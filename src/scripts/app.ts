@@ -63,6 +63,7 @@ import {
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
 import { installNodeAddedTelemetry } from '@/platform/telemetry/nodeAdded/installNodeAddedTelemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { groupMissingNodesByPack } from '@/platform/telemetry/utils/groupMissingNodesByPack'
@@ -1009,6 +1010,7 @@ export class ComfyApp implements IComfyApp {
     })
     this.addAfterConfigureHandler(graph)
     installNodeAddedTelemetry(graph)
+    installErrorClearingHooks(graph)
     applyLegacyGraphPatches(this, graph)
     return graph
   }

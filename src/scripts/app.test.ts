@@ -6554,29 +6554,25 @@ describe('ComfyApp', () => {
         const nodeReplacementStore = useNodeReplacementStore()
         vi.spyOn(nodeReplacementStore, 'load').mockResolvedValue()
 
-        const cleanup = installErrorClearingHooks(graph)
-        try {
-          await app.loadApiJson(output, '')
-          expect(
-            useMissingNodesErrorStore().missingNodesErrorFor(rootGraphIdOf(app))
-              ?.nodeTypes
-          ).toEqual([
-            expect.objectContaining({
-              type: 'UninstalledPackNode',
-              cnrId: properties.cnr_id ?? properties.aux_id
-            })
-          ])
+        installErrorClearingHooks(graph)
+        await app.loadApiJson(output, '')
+        expect(
+          useMissingNodesErrorStore().missingNodesErrorFor(rootGraphIdOf(app))
+            ?.nodeTypes
+        ).toEqual([
+          expect.objectContaining({
+            type: 'UninstalledPackNode',
+            cnrId: properties.cnr_id ?? properties.aux_id
+          })
+        ])
 
-          const saved = graph.serialize()
-          expect(saved.nodes[0].properties).toEqual(properties)
-          expect(zComfyWorkflow.safeParse(saved).success).toBe(true)
-          const reloaded = new LGraph()
-          reloaded.configure({ ...saved, id: reloaded.id })
-          expect(reloaded.nodes[0].properties).toEqual(properties)
-          expect(reloaded.serialize().nodes[0].properties).toEqual(properties)
-        } finally {
-          cleanup()
-        }
+        const saved = graph.serialize()
+        expect(saved.nodes[0].properties).toEqual(properties)
+        expect(zComfyWorkflow.safeParse(saved).success).toBe(true)
+        const reloaded = new LGraph()
+        reloaded.configure({ ...saved, id: reloaded.id })
+        expect(reloaded.nodes[0].properties).toEqual(properties)
+        expect(reloaded.serialize().nodes[0].properties).toEqual(properties)
       }
     )
 
@@ -6632,7 +6628,7 @@ describe('ComfyApp', () => {
       async ({ metadata, expectedProperties, expectedCnrId }) => {
         const graph = new LGraph()
         Reflect.set(app, 'rootGraphInternal', graph)
-        const cleanupErrorHooks = installErrorClearingHooks(graph)
+        installErrorClearingHooks(graph)
         const missingNodesStore = useMissingNodesErrorStore()
         const nodeReplacementStore = useNodeReplacementStore()
         vi.spyOn(nodeReplacementStore, 'load').mockResolvedValue()
@@ -6648,23 +6644,18 @@ describe('ComfyApp', () => {
         }
         assert(app.isApiJson(apiData), 'Expected valid API JSON')
 
-        try {
-          await app.loadApiJson(apiData, '')
+        await app.loadApiJson(apiData, '')
 
-          const [placeholder] = graph.nodes
-          expect(placeholder.properties).toEqual(expectedProperties)
-          expect(
-            missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))
-              ?.nodeTypes
-          ).toEqual([
-            expect.objectContaining({
-              type: 'UninstalledPackNode',
-              cnrId: expectedCnrId
-            })
-          ])
-        } finally {
-          cleanupErrorHooks()
-        }
+        const [placeholder] = graph.nodes
+        expect(placeholder.properties).toEqual(expectedProperties)
+        expect(
+          missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))?.nodeTypes
+        ).toEqual([
+          expect.objectContaining({
+            type: 'UninstalledPackNode',
+            cnrId: expectedCnrId
+          })
+        ])
       }
     )
 
@@ -6689,10 +6680,7 @@ describe('ComfyApp', () => {
           }
         }
         LiteGraph.registerNodeType(nodeType, ReplacementText)
-        const cleanupErrorHooks = installErrorClearingHooks(graph)
-        onTestFinished(() => {
-          cleanupErrorHooks()
-        })
+        installErrorClearingHooks(graph)
         useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
         const replacementStore = useNodeReplacementStore()
         replacementStore.isLoaded = true
@@ -6919,7 +6907,7 @@ describe('ComfyApp', () => {
     it('remaps flattened subgraph ids to colon-free local ids', async () => {
       const graph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', graph)
-      const cleanupErrorHooks = installErrorClearingHooks(graph)
+      installErrorClearingHooks(graph)
       const missingNodesStore = useMissingNodesErrorStore()
       const nodeReplacementStore = useNodeReplacementStore()
       vi.spyOn(nodeReplacementStore, 'load').mockResolvedValue()
@@ -6940,49 +6928,45 @@ describe('ComfyApp', () => {
       LiteGraph.registerNodeType(sourceType, FlattenedSourceNode)
       LiteGraph.registerNodeType(targetType, FlattenedTargetNode)
 
-      try {
-        await app.loadApiJson(
-          {
-            '194:45': {
-              class_type: sourceType,
-              inputs: {},
-              _meta: { title: 'Inner source' }
-            },
-            '7': {
-              class_type: targetType,
-              inputs: { samples: ['194:45', 0] },
-              _meta: { title: 'Root target' }
-            },
-            '194:46': {
-              class_type: 'UninstalledInnerNode',
-              inputs: {},
-              _meta: { title: 'Missing inner' }
-            },
-            '194_45': {
-              class_type: targetType,
-              inputs: { samples: ['194:45', 0] },
-              _meta: { title: 'Occupies the remap target' }
-            }
+      await app.loadApiJson(
+        {
+          '194:45': {
+            class_type: sourceType,
+            inputs: {},
+            _meta: { title: 'Inner source' }
           },
-          ''
-        )
+          '7': {
+            class_type: targetType,
+            inputs: { samples: ['194:45', 0] },
+            _meta: { title: 'Root target' }
+          },
+          '194:46': {
+            class_type: 'UninstalledInnerNode',
+            inputs: {},
+            _meta: { title: 'Missing inner' }
+          },
+          '194_45': {
+            class_type: targetType,
+            inputs: { samples: ['194:45', 0] },
+            _meta: { title: 'Occupies the remap target' }
+          }
+        },
+        ''
+      )
 
-        expect(graph.nodes.every((n) => !String(n.id).includes(':'))).toBe(true)
-        // "194_45" was already taken by a literal id, so the remap suffixes.
-        expect(graph.getNodeById(toNodeId('194_45'))?.type).toBe(targetType)
-        expect(graph.getNodeById(toNodeId('194_45_'))?.type).toBe(sourceType)
-        expect(graph.links.size).toBe(2)
-        expect(
-          missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))?.nodeTypes
-        ).toEqual([
-          expect.objectContaining({
-            type: 'UninstalledInnerNode',
-            nodeId: '194_46'
-          })
-        ])
-      } finally {
-        cleanupErrorHooks()
-      }
+      expect(graph.nodes.every((n) => !String(n.id).includes(':'))).toBe(true)
+      // "194_45" was already taken by a literal id, so the remap suffixes.
+      expect(graph.getNodeById(toNodeId('194_45'))?.type).toBe(targetType)
+      expect(graph.getNodeById(toNodeId('194_45_'))?.type).toBe(sourceType)
+      expect(graph.links.size).toBe(2)
+      expect(
+        missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))?.nodeTypes
+      ).toEqual([
+        expect.objectContaining({
+          type: 'UninstalledInnerNode',
+          nodeId: '194_46'
+        })
+      ])
     })
 
     it('unwraps exported widget values on API JSON import', async () => {
@@ -7133,7 +7117,7 @@ describe('ComfyApp', () => {
     it('creates a removable placeholder for an API JSON missing node', async () => {
       const graph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', graph)
-      const cleanupErrorHooks = installErrorClearingHooks(graph)
+      installErrorClearingHooks(graph)
       const missingNodesStore = useMissingNodesErrorStore()
       const missingNodeType = 'Uninstalled<&Node>'
       const replacement: NodeReplacement = {
@@ -7158,45 +7142,41 @@ describe('ComfyApp', () => {
       }
       if (!app.isApiJson(apiData)) throw new Error('Expected valid API JSON')
 
-      try {
-        await app.loadApiJson(apiData, 'api-missing')
+      await app.loadApiJson(apiData, 'api-missing')
 
-        const placeholder = graph.nodes.at(0)
-        if (!placeholder) throw new Error('Expected missing-node placeholder')
-        expect(placeholder).toMatchObject({
-          type: 'UninstalledNode',
-          title: missingNodeType,
-          has_errors: true
-        })
-        expect(placeholder.id).not.toBe(toNodeId(-1))
-        expect(placeholder.serialize()).toMatchObject({
-          id: placeholder.id,
+      const placeholder = graph.nodes.at(0)
+      if (!placeholder) throw new Error('Expected missing-node placeholder')
+      expect(placeholder).toMatchObject({
+        type: 'UninstalledNode',
+        title: missingNodeType,
+        has_errors: true
+      })
+      expect(placeholder.id).not.toBe(toNodeId(-1))
+      expect(placeholder.serialize()).toMatchObject({
+        id: placeholder.id,
+        type: missingNodeType,
+        title: missingNodeType
+      })
+      expect(
+        missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))?.nodeTypes
+      ).toEqual([
+        {
           type: missingNodeType,
-          title: missingNodeType
-        })
-        expect(
-          missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))?.nodeTypes
-        ).toEqual([
-          {
-            type: missingNodeType,
-            nodeId: String(placeholder.id),
-            isReplaceable: true,
-            replacement
-          }
-        ])
-        expect(loadReplacements).toHaveBeenCalledOnce()
-        expect(getReplacement).toHaveBeenCalled()
-        expect(loadReplacements.mock.invocationCallOrder[0]).toBeLessThan(
-          getReplacement.mock.invocationCallOrder[0]
-        )
+          nodeId: String(placeholder.id),
+          isReplaceable: true,
+          replacement
+        }
+      ])
+      expect(loadReplacements).toHaveBeenCalledOnce()
+      expect(getReplacement).toHaveBeenCalled()
+      expect(loadReplacements.mock.invocationCallOrder[0]).toBeLessThan(
+        getReplacement.mock.invocationCallOrder[0]
+      )
 
-        graph.remove(placeholder)
-        expect(
-          missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))
-        ).toBeNull()
-      } finally {
-        cleanupErrorHooks()
-      }
+      graph.remove(placeholder)
+      expect(
+        missingNodesStore.missingNodesErrorFor(rootGraphIdOf(app))
+      ).toBeNull()
     })
 
     it('preserves API JSON inputs on a missing node across reload', async () => {

@@ -1,25 +1,17 @@
-/**
- * Installs per-node error-clearing callbacks (onConnectionsChange,
- * onWidgetChanged) on all current and future nodes in a graph.
- *
- * Decoupled from the Vue rendering lifecycle so that error auto-clearing
- * works in legacy canvas mode as well.
- */
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import { resolvePromotedWidgetSource } from '@/core/graph/subgraph/resolvePromotedWidgetSource'
-import { createPromotionErrorReconciler } from '@/core/graph/subgraph/createPromotionErrorReconciler'
-import type {
-  NodeBeforeRemovedEvent,
-  NodeLifecycleEvent
-} from '@comfyorg/graph-model/LGraphEventMap'
 import { LiteGraph, Subgraph } from '@/lib/litegraph/src/litegraph'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type {
+  LGraph,
+  LGraphNode,
+  SubgraphNode
+} from '@/lib/litegraph/src/litegraph'
 import {
   LGraphEventMode,
   NodeSlotType
 } from '@comfyorg/graph-model/globalEnums'
-import type { LGraphTriggerEvent } from '@comfyorg/graph-model/graphTriggers'
 import { isGraphLoading } from '@/core/graph/graphLoadState'
+import { onRootGraphReleased } from '@/core/graph/rootGraphRelease'
 import { assetService } from '@/platform/assets/services/assetService'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
@@ -47,6 +39,7 @@ import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOve
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   collectAllNodes,
   getExecutionIdByNode,
@@ -60,13 +53,6 @@ import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 const hookedNodes = new WeakSet<LGraphNode>()
 
-type OriginalCallbacks = {
-  onConnectionsChange: LGraphNode['onConnectionsChange']
-  onWidgetChanged: LGraphNode['onWidgetChanged']
-}
-
-const originalCallbacks = new WeakMap<LGraphNode, OriginalCallbacks>()
-
 function getRemovedNodeExecutionId(graph: LGraph, nodeId: NodeId): string {
   return (
     getExecutionIdForNodeInGraph(graph.rootGraph, graph, nodeId) ??
@@ -77,11 +63,6 @@ function getRemovedNodeExecutionId(graph: LGraph, nodeId: NodeId): string {
 function installNodeHooks(node: LGraphNode): void {
   if (hookedNodes.has(node)) return
   hookedNodes.add(node)
-
-  originalCallbacks.set(node, {
-    onConnectionsChange: node.onConnectionsChange,
-    onWidgetChanged: node.onWidgetChanged
-  })
 
   node.onConnectionsChange = useChainCallback(
     node.onConnectionsChange,
@@ -139,45 +120,6 @@ function installNodeHooks(node: LGraphNode): void {
       })
     }
   )
-}
-
-function restoreNodeHooks(node: LGraphNode): void {
-  const originals = originalCallbacks.get(node)
-  if (!originals) return
-  node.onConnectionsChange = originals.onConnectionsChange
-  node.onWidgetChanged = originals.onWidgetChanged
-  originalCallbacks.delete(node)
-  hookedNodes.delete(node)
-}
-
-function installNodeHooksRecursive(
-  node: LGraphNode,
-  visited: Set<Subgraph> = new Set()
-): void {
-  installNodeHooks(node)
-  if (node.isSubgraphNode()) {
-    if (visited.has(node.subgraph)) return
-    visited.add(node.subgraph)
-    for (const innerNode of node.subgraph._nodes) {
-      installNodeHooksRecursive(innerNode, visited)
-    }
-    visited.delete(node.subgraph)
-  }
-}
-
-function restoreNodeHooksRecursive(
-  node: LGraphNode,
-  visited: Set<Subgraph> = new Set()
-): void {
-  restoreNodeHooks(node)
-  if (node.isSubgraphNode()) {
-    if (visited.has(node.subgraph)) return
-    visited.add(node.subgraph)
-    for (const innerNode of node.subgraph._nodes) {
-      restoreNodeHooksRecursive(innerNode, visited)
-    }
-    visited.delete(node.subgraph)
-  }
 }
 
 function isNodeInactive(mode: number): boolean {
@@ -422,10 +364,21 @@ async function runAddedNodeScan(
   }
 }
 
-function scheduleAddedNodeScan(
-  node: LGraphNode,
-  pendingScans: Map<() => void, LGraphNode>
-): void {
+type PendingScan = { node: LGraphNode; rootGraph: LGraph }
+
+const pendingScans = new Map<() => void, PendingScan>()
+
+function finishPendingScans(isFinished: (scan: PendingScan) => boolean): void {
+  for (const [finish, scan] of pendingScans) {
+    if (isFinished(scan)) finish()
+  }
+}
+
+onRootGraphReleased((rootGraphId) =>
+  finishPendingScans((scan) => scan.rootGraph.id === rootGraphId)
+)
+
+function scheduleAddedNodeScan(node: LGraphNode): void {
   const rootGraph = node.graph?.rootGraph
   if (!rootGraph || isGraphLoading(rootGraph)) return
   if (isNodeInactive(node.mode)) return
@@ -441,7 +394,7 @@ function scheduleAddedNodeScan(
     finishPendingScan()
     pendingScans.delete(finish)
   }
-  pendingScans.set(finish, node)
+  pendingScans.set(finish, { node, rootGraph })
   void runAddedNodeScan(rootGraph, node)
     .catch((error: unknown) => {
       console.warn('[useErrorClearingHooks] added-node scan failed:', error)
@@ -474,9 +427,12 @@ function handleNodeModeChange(
   } else {
     scanAndAddNodeErrors(node)
     scanAncestorSubgraphHosts(rootGraph, execId)
-    const executionErrorStore = useExecutionErrorStore()
-    if (executionErrorStore.diagnosticsFor(rootGraph).hasMissingError) {
-      useErrorOverlayStore().showErrorOverlay(toRootGraphId(rootGraph.id))
+    const rootGraphId = toRootGraphId(rootGraph.id)
+    if (
+      useCanvasStore().rootGraphId === rootGraphId &&
+      useExecutionErrorStore().diagnosticsFor(rootGraph).hasMissingError
+    ) {
+      useErrorOverlayStore().showErrorOverlay(rootGraphId)
     }
   }
 }
@@ -531,93 +487,93 @@ function dropOutOfScopeMissingMedia(rootGraph: LGraph): void {
   mediaStore.setMissingMedia(rootGraphId, inScope)
 }
 
-export function installErrorClearingHooks(graph: LGraph): () => void {
-  const pendingScans = new Map<() => void, LGraphNode>()
-  let disposed = false
-  let pendingOutOfScopeDrop = false
+function removeDemotedHostCandidate(
+  subgraphNode: SubgraphNode,
+  widgetName: string
+): void {
+  const rootGraph = subgraphNode.graph?.rootGraph
+  if (!rootGraph) return
+  const executionId = getExecutionIdByNode(rootGraph, subgraphNode)
+  if (!executionId) return
+  useMissingMediaStore().removeMissingMediaByWidget(
+    toRootGraphId(rootGraph.id),
+    executionId,
+    widgetName
+  )
+}
 
-  const scheduleDropOutOfScopeMissingMedia = (): void => {
-    if (pendingOutOfScopeDrop) return
-    pendingOutOfScopeDrop = true
-    queueMicrotask(() => {
-      pendingOutOfScopeDrop = false
-      if (disposed) return
-      dropOutOfScopeMissingMedia(graph.rootGraph)
-    })
-  }
+function reconcilePromotedMediaAfterOwnershipSettles(
+  subgraphNode: SubgraphNode
+): void {
+  queueMicrotask(() => {
+    const rootGraph = subgraphNode.graph?.rootGraph
+    if (!rootGraph) return
+    dropOutOfScopeMissingMedia(rootGraph)
+    scanNodeErrorTargets(subgraphNode, scanSingleNodeMedia)
+  })
+}
 
-  const promotionErrors = createPromotionErrorReconciler({
-    dropOutOfScope: () => dropOutOfScopeMissingMedia(graph.rootGraph),
-    rescanHost: (subgraphNode) =>
-      scanNodeErrorTargets(subgraphNode, scanSingleNodeMedia),
-    removeHostWidgetCandidate: (subgraphNode, widgetName) => {
-      const rootGraph = subgraphNode.graph?.rootGraph
-      if (!rootGraph) return
-      const executionId = getExecutionIdByNode(rootGraph, subgraphNode)
-      if (!executionId) return
-      useMissingMediaStore().removeMissingMediaByWidget(
-        toRootGraphId(rootGraph.id),
-        executionId,
-        widgetName
-      )
-    }
+function watchPromotions(subgraph: Subgraph): void {
+  subgraph.events.addEventListener('widget-demoted', (event) => {
+    const { subgraphNode, widget } = event.detail
+    removeDemotedHostCandidate(subgraphNode, widget.name)
+    reconcilePromotedMediaAfterOwnershipSettles(subgraphNode)
+  })
+  subgraph.events.addEventListener('widget-promoted', (event) => {
+    reconcilePromotedMediaAfterOwnershipSettles(event.detail.subgraphNode)
+  })
+}
+
+const hookedGraphs = new WeakSet<LGraph>()
+const pendingOutOfScopeDrops = new WeakSet<LGraph>()
+
+function scheduleDropOutOfScopeMissingMedia(rootGraph: LGraph): void {
+  if (pendingOutOfScopeDrops.has(rootGraph)) return
+  pendingOutOfScopeDrops.add(rootGraph)
+  queueMicrotask(() => {
+    pendingOutOfScopeDrops.delete(rootGraph)
+    dropOutOfScopeMissingMedia(rootGraph)
+  })
+}
+
+function hookNode(node: LGraphNode): void {
+  installNodeHooks(node)
+  if (node.isSubgraphNode()) installErrorClearingHooks(node.subgraph)
+}
+
+/** Keeps a graph's error diagnostics current for its lifetime, including every subgraph its nodes host. */
+export function installErrorClearingHooks(graph: LGraph): void {
+  if (hookedGraphs.has(graph)) return
+  hookedGraphs.add(graph)
+
+  if (graph instanceof Subgraph) watchPromotions(graph)
+  for (const node of graph._nodes) hookNode(node)
+
+  graph.events.addEventListener('node:added', ({ detail: { node } }) => {
+    hookNode(node)
+    scheduleAddedNodeScan(node)
   })
 
-  if (graph instanceof Subgraph) promotionErrors.attach(graph)
-  for (const node of graph._nodes) {
-    installNodeHooksRecursive(node)
-    promotionErrors.attachNode(node)
-  }
-
-  const onNodeAdded = ({ detail: { node } }: NodeLifecycleEvent) => {
-    if (disposed) return
-    installNodeHooksRecursive(node)
-    promotionErrors.attachNode(node)
-    scheduleAddedNodeScan(node, pendingScans)
-  }
-
-  const onNodeRemoved = ({ detail: { node } }: NodeBeforeRemovedEvent) => {
-    if (disposed) return
-    for (const [finish, scanned] of pendingScans) {
-      if (scanned === node) finish()
+  graph.events.addEventListener(
+    'node:before-removed',
+    ({ detail: { node } }) => {
+      finishPendingScans((scan) => scan.node === node)
+      const execId = getRemovedNodeExecutionId(graph, node.id)
+      removeNodeErrors(graph.rootGraph, node, execId)
+      scheduleDropOutOfScopeMissingMedia(graph.rootGraph)
     }
-    const execId = getRemovedNodeExecutionId(graph, node.id)
-    removeNodeErrors(graph.rootGraph, node, execId)
-    scheduleDropOutOfScopeMissingMedia()
-    restoreNodeHooksRecursive(node)
-    promotionErrors.detachNode(node)
-  }
+  )
 
-  graph.events.addEventListener('node:added', onNodeAdded)
-  graph.events.addEventListener('node:before-removed', onNodeRemoved)
-
-  const originalOnTrigger = graph.onTrigger
-  graph.onTrigger = (event: LGraphTriggerEvent) => {
-    if (disposed) {
-      originalOnTrigger?.(event)
-      return
-    }
-    if (event.type === 'node:property:changed' && event.property === 'mode') {
+  graph.events.addEventListener(
+    'node:property:changed',
+    ({ detail: { nodeId, property, oldValue, newValue } }) => {
+      if (property !== 'mode') return
       handleNodeModeChange(
         graph,
-        toNodeId(event.nodeId),
-        event.oldValue as number,
-        event.newValue as number
+        toNodeId(nodeId),
+        oldValue as number,
+        newValue as number
       )
     }
-    originalOnTrigger?.(event)
-  }
-
-  return () => {
-    if (disposed) return
-    disposed = true
-    for (const finish of pendingScans.keys()) finish()
-    for (const node of graph._nodes) {
-      restoreNodeHooksRecursive(node)
-    }
-    graph.events.removeEventListener('node:added', onNodeAdded)
-    graph.events.removeEventListener('node:before-removed', onNodeRemoved)
-    graph.onTrigger = originalOnTrigger || undefined
-    promotionErrors.dispose()
-  }
+  )
 }
