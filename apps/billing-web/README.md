@@ -104,7 +104,10 @@ and offer a retry if it cannot load. Show the limit before the buyer continues.
 
 For taxed auto top-up, Add Credits opens a purchase even on desktop, with
 a blocked popup or with unified billing off. Reopen uses the same purchase.
-If that fails, let the buyer retry or uncheck auto top-up for credits only.
+If the enrollment offer is unavailable, let the buyer retry or uncheck
+auto top-up for credits only. After they uncheck it, open a new purchase
+without auto top-up. This replaces the earlier purchase even if its response
+was lost. If the replacement fails, keep the buyer in Add Credits.
 For a handoff or direct link without a purchase ID, create the purchase on
 **Review auto top-up terms**. If the quote predates the tax rollout,
 `TOPUP_ENROLLMENT_PURCHASE_REQUIRED` also starts this step. Keep the original

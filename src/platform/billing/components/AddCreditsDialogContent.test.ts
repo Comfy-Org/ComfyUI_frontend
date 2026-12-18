@@ -889,41 +889,83 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
     }
   )
 
-  it('offers a credits-only retry only after the buyer unticks enrollment', async () => {
-    hoisted.hostedCheckoutRequired = true
-    hoisted.openTopupPurchase.mockResolvedValue(undefined)
-    const user = await enroll()
-    expect(
-      await screen.findByText(/uncheck auto top-up to buy credits only/)
-    ).toBeVisible()
-    expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
-    const choice = screen.getByRole('checkbox', { name: /Turn on auto top-up/ })
-    expect(choice).toBeChecked()
-    await user.click(choice)
-    await user.click(continueButton())
-    await waitFor(() =>
-      expect(hoisted.cloudTabNavigate).toHaveBeenCalledWith(CHECKOUT_URL)
-    )
-    expect(hoisted.createHostedCheckout).toHaveBeenCalledExactlyOnceWith(
-      5000,
-      expect.any(String),
-      expect.any(AbortSignal),
-      undefined
-    )
-  })
+  it.for(['desktop', 'blocked popup', 'flag off', 'unanswered request'])(
+    'opens a new credits-only purchase after declining unavailable enrollment with %s',
+    async (route) => {
+      hoisted.hostedCheckoutRequired = true
+      vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled =
+        route !== 'flag off'
+      if (route === 'desktop') vi.stubGlobal('__comfyDesktop2', {})
+      if (route === 'blocked popup')
+        vi.mocked(window.open)
+          .mockReturnValueOnce(null)
+          .mockReturnValueOnce(null)
+      hoisted.openTopupPurchase
+        .mockResolvedValueOnce(
+          route === 'unanswered request'
+            ? undefined
+            : { purchaseId: 'tpp_1', offersEnrollment: false }
+        )
+        .mockResolvedValueOnce({ purchaseId: 'tpp_2', offersEnrollment: false })
+      const user = await enroll()
+      expect(
+        await screen.findByText(/uncheck auto top-up to buy credits only/)
+      ).toBeVisible()
+      expect(hoisted.billingWebTopupUrl).not.toHaveBeenCalled()
+      expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
+      const choice = screen.getByRole('checkbox', {
+        name: /Turn on auto top-up/
+      })
+      expect(choice).toBeChecked()
+      await user.click(choice)
+      await user.click(continueButton())
+      expect(hoisted.openTopupPurchase).toHaveBeenCalledTimes(2)
+      expect(hoisted.openTopupPurchase).toHaveBeenLastCalledWith(
+        5000,
+        expect.any(AbortSignal),
+        undefined
+      )
+      expect(hoisted.billingWebTopupUrl).toHaveBeenCalledExactlyOnceWith(
+        5000,
+        undefined,
+        undefined,
+        'tpp_2'
+      )
+      if (route === 'desktop') {
+        expect(window.open).toHaveBeenCalledWith(TOPUP_PAGE, '_blank')
+      } else if (route === 'blocked popup') {
+        const link = await screen.findByTestId('add-credits-open-checkout')
+        expect(link).toHaveAttribute('href', TOPUP_PAGE)
+        link.addEventListener('click', (event) => event.preventDefault())
+        await user.click(link)
+        await user.click(
+          await screen.findByRole('button', { name: 'Reopen checkout' })
+        )
+        expect(hoisted.openTopupPurchase).toHaveBeenCalledTimes(2)
+        expect(hoisted.cloudTabNavigate).toHaveBeenCalledWith(TOPUP_PAGE)
+      } else {
+        expect(hoisted.cloudTabNavigate).toHaveBeenCalledWith(TOPUP_PAGE)
+      }
+      expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
+    }
+  )
 
-  it('keeps the buyer in Add Credits if enrollment is still disabled', async () => {
+  it('never falls back to ordinary checkout if replacing enrollment fails', async () => {
     hoisted.hostedCheckoutRequired = true
-    hoisted.openTopupPurchase.mockResolvedValue({
-      purchaseId: 'tpp_1',
-      offersEnrollment: false
-    })
-    await enroll()
+    hoisted.openTopupPurchase
+      .mockResolvedValueOnce({ purchaseId: 'tpp_1', offersEnrollment: false })
+      .mockResolvedValueOnce(undefined)
+    const user = await enroll()
+    await screen.findByText(/uncheck auto top-up to buy credits only/)
+    await user.click(
+      screen.getByRole('checkbox', { name: /Turn on auto top-up/ })
+    )
+    await user.click(continueButton())
     expect(
-      await screen.findByText(/uncheck auto top-up to buy credits only/)
+      await screen.findByText('Nothing was charged. Try again.')
     ).toBeVisible()
-    expect(hoisted.billingWebTopupUrl).not.toHaveBeenCalled()
     expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
+    expect(hoisted.billingWebTopupUrl).not.toHaveBeenCalled()
   })
 
   it('opens a purchase if tax became required after the quote', async () => {

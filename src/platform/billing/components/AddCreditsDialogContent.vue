@@ -235,12 +235,12 @@ let quotedPayment:
       hostedCheckoutRequired: boolean
     }
   | undefined
-let enrollmentLink:
+let requiredPurchase:
   | {
       generation: number
       amountCents: number
-      selection: AutoTopUpActivation
-      url: string
+      selection: AutoTopUpActivation | undefined
+      url: string | undefined
     }
   | undefined
 
@@ -281,7 +281,7 @@ async function openBillingWebCheckout(
   amountCents: number,
   signal: AbortSignal,
   autoTopUp: AutoTopUpActivation | undefined,
-  requiresEnrollment: boolean
+  requiresPurchase: boolean
 ): ReturnType<AddCreditsPorts['createCheckout']> {
   const checkout = {
     generation: workspaceIdentity.workspaceTransitionGeneration,
@@ -294,13 +294,22 @@ async function openBillingWebCheckout(
     amountCents,
     signal,
     autoTopUp,
-    requiresEnrollment
+    requiresPurchase && autoTopUp !== undefined
   )
   if (signal.aborted || !ownsCheckout(checkout))
     return { status: 'error', refusal: { kind: 'checkout_failed' } }
+  if (requiresPurchase)
+    requiredPurchase = {
+      generation: checkout.generation,
+      amountCents,
+      selection: autoTopUp,
+      url
+    }
   if (url === undefined) {
-    if (!requiresEnrollment)
+    if (!requiresPurchase)
       return createHostedTopupCheckout(amountCents, signal, autoTopUp)
+    if (autoTopUp === undefined)
+      return { status: 'error', refusal: { kind: 'checkout_failed' } }
     return {
       status: 'error',
       refusal: {
@@ -309,13 +318,6 @@ async function openBillingWebCheckout(
       }
     }
   }
-  if (requiresEnrollment && autoTopUp)
-    enrollmentLink = {
-      generation: checkout.generation,
-      amountCents,
-      selection: autoTopUp,
-      url
-    }
   ownedCheckout = checkout
   return { status: 'ok', url }
 }
@@ -396,28 +398,29 @@ const ports: AddCreditsPorts = {
       void reopenForCurrentFlag()
       return { status: 'error', refusal: { kind: 'checkout_failed' } }
     }
-    if (
-      enrollmentLink &&
-      enrollmentLink.generation ===
+    const retry =
+      requiredPurchase?.generation ===
         workspaceIdentity.workspaceTransitionGeneration &&
-      enrollmentLink.amountCents === amountCents &&
-      enrollmentLink.selection === autoTopUp
-    )
-      return { status: 'ok', url: enrollmentLink.url }
-    const requiresEnrollment =
-      autoTopUp !== undefined &&
-      quotedPayment?.amountCents === amountCents &&
-      quotedPayment.hostedCheckoutRequired
+      requiredPurchase.amountCents === amountCents
+        ? requiredPurchase
+        : undefined
+    if (retry?.url && retry.selection === autoTopUp)
+      return { status: 'ok', url: retry.url }
+    const requiresPurchase =
+      retry !== undefined ||
+      (autoTopUp !== undefined &&
+        quotedPayment?.amountCents === amountCents &&
+        quotedPayment.hostedCheckoutRequired)
     const startedAt = Date.now()
     trackTopupStarted(amountCents)
     const result = await (opensHandoff
       ? createHandoffCheckout(amountCents, signal, autoTopUp)
-      : requiresEnrollment || opensBillingWeb(amountCents)
+      : requiresPurchase || opensBillingWeb(amountCents)
         ? openBillingWebCheckout(
             amountCents,
             signal,
             autoTopUp,
-            requiresEnrollment
+            requiresPurchase
           )
         : createHostedTopupCheckout(amountCents, signal, autoTopUp))
     if (result.status === 'error') trackTopupCheckoutFailed(startedAt)
