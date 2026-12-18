@@ -4216,7 +4216,42 @@
           "title": "Payment processing"
         }
       },
-      "tryAgain": "Try again"
+      "tryAgain": "Try again",
+      "taxExemption": {
+        "title": "Tax exemptions",
+        "empty": "Have a tax exemption certificate? Upload it and our finance team will review it.",
+        "uploadCertificate": "Upload certificate",
+        "uploadNewVersion": "Upload new version",
+        "uploadNewCertificate": "Upload new certificate",
+        "contactSupport": "Contact support",
+        "status": {
+          "under_review": "Under review",
+          "needs_changes": "Needs changes",
+          "declined": "Declined",
+          "approved": "Approved",
+          "expired": "Expired"
+        },
+        "underReview": "Sent {date}. Your current tax stays in place until we approve it.",
+        "needsChanges": "{reason} Upload a new version to keep going.",
+        "declined": "We couldn’t accept this certificate, so tax still applies. Contact support if you have questions.",
+        "approved": "No tax on covered purchases from {from} to {to}.",
+        "expired": "This certificate expired on {date}, so tax applies again. Upload a new certificate to renew it.",
+        "received": "We received your certificate. We’ll review it and update its status here.",
+        "dialog": {
+          "title": "Upload tax exemption certificate",
+          "description": "Upload your tax exemption certificate for review. Your current tax treatment stays in place until we verify and apply the exemption.",
+          "billingAccount": "Billing account",
+          "dropOr": "Drop a PDF here or",
+          "chooseFile": "choose a file",
+          "fileSize": "{size} KB",
+          "ready": "Ready",
+          "tryAgain": "Try again",
+          "failed": "The upload didn’t finish. Check your connection and try again.",
+          "rejected": "We couldn’t accept this file. Choose a PDF certificate and try again.",
+          "cancel": "Cancel",
+          "send": "Send for review"
+        }
+      }
     },
     "billingStatus": {
       "billingAddress": {

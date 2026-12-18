@@ -2315,6 +2315,36 @@ export interface BillingAddressReturnedMetadata {
   status: BillingAddressReturnStatus
 }
 
+/** The served tax exemption certificate review state. */
+export type TaxExemptionTelemetryStatus =
+  | 'none'
+  | 'under_review'
+  | 'needs_changes'
+  | 'declined'
+  | 'approved'
+  | 'expired'
+
+export interface TaxExemptionStatusMetadata {
+  workspace_id: string
+  status: TaxExemptionTelemetryStatus
+}
+
+export interface TaxExemptionSubmittedMetadata {
+  workspace_id: string
+}
+
+/** Why a certificate upload did not submit: 403, a refused file (400/413/415/422), 5xx or network, or any other response. */
+export type TaxExemptionUploadFailure =
+  | 'forbidden'
+  | 'rejected'
+  | 'server_error'
+  | 'unexpected_response'
+
+export interface TaxExemptionUploadFailedMetadata {
+  workspace_id: string
+  reason: TaxExemptionUploadFailure
+}
+
 export interface PaymentRecoveryClickedMetadata {
   surface: PaymentRecoverySurface
   workspace_id: string | null
@@ -2486,6 +2516,12 @@ export interface TelemetryProvider {
   ): void
   trackBillingAddressCorrectionReturned?(
     metadata: BillingAddressReturnedMetadata
+  ): void
+  trackTaxExemptionViewed?(metadata: TaxExemptionStatusMetadata): void
+  trackTaxExemptionUploadOpened?(metadata: TaxExemptionStatusMetadata): void
+  trackTaxExemptionSubmitted?(metadata: TaxExemptionSubmittedMetadata): void
+  trackTaxExemptionUploadFailed?(
+    metadata: TaxExemptionUploadFailedMetadata
   ): void
   trackAutoTopUpSkipShown?(metadata: AutoTopUpSkipShownMetadata): void
   trackAutoTopUpSkipRecoveryClicked?(
@@ -2776,6 +2812,10 @@ export const TelemetryEvents = {
   BILLING_ADDRESS_CORRECTION_SESSION_FAILED:
     'billing:address_correction_session_failed',
   BILLING_ADDRESS_CORRECTION_RETURNED: 'billing:address_correction_returned',
+  TAX_EXEMPTION_VIEWED: 'billing:tax_exemption_viewed',
+  TAX_EXEMPTION_UPLOAD_OPENED: 'billing:tax_exemption_upload_opened',
+  TAX_EXEMPTION_SUBMITTED: 'billing:tax_exemption_submitted',
+  TAX_EXEMPTION_UPLOAD_FAILED: 'billing:tax_exemption_upload_failed',
   AUTO_TOP_UP_SKIP_SHOWN: 'billing:auto_top_up_skip_shown',
   AUTO_TOP_UP_SKIP_RECOVERY_CLICKED:
     'billing:auto_top_up_skip_recovery_clicked',
@@ -3088,6 +3128,9 @@ export type TelemetryEventProperties =
   | BillingAddressCorrectionMetadata
   | BillingAddressSessionFailedMetadata
   | BillingAddressReturnedMetadata
+  | TaxExemptionStatusMetadata
+  | TaxExemptionSubmittedMetadata
+  | TaxExemptionUploadFailedMetadata
   | AutoTopUpSkipShownMetadata
   | AutoTopUpSkipRecoveryClickedMetadata
   | CheckoutJourneyTelemetryEventPayload

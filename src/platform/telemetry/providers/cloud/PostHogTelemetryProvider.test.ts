@@ -905,6 +905,38 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('captures the tax exemption funnel by workspace and status', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+      const workspace = { workspace_id: 'ws-tax' }
+
+      provider.trackTaxExemptionViewed({ ...workspace, status: 'expired' })
+      provider.trackTaxExemptionUploadOpened({
+        ...workspace,
+        status: 'expired'
+      })
+      provider.trackTaxExemptionSubmitted(workspace)
+      provider.trackTaxExemptionUploadFailed({
+        ...workspace,
+        reason: 'rejected'
+      })
+
+      expect(hoisted.mockCapture.mock.calls).toEqual(
+        expect.arrayContaining([
+          ['billing:tax_exemption_viewed', { ...workspace, status: 'expired' }],
+          [
+            'billing:tax_exemption_upload_opened',
+            { ...workspace, status: 'expired' }
+          ],
+          ['billing:tax_exemption_submitted', workspace],
+          [
+            'billing:tax_exemption_upload_failed',
+            { ...workspace, reason: 'rejected' }
+          ]
+        ])
+      )
+    })
+
     it('captures the billing address correction funnel by workspace', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()

@@ -1,0 +1,155 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { TaxExemptionUploadFailure } from '@comfyorg/telemetry/types'
+import { z } from 'zod'
+
+import { api } from '@/scripts/api'
+
+const zCertificate = { file_name: z.string().min(1) }
+
+const zTaxExemptionBody = z.discriminatedUnion('status', [
+  z.object({ workspace_id: z.string().min(1), status: z.literal('none') }),
+  z.object({
+    workspace_id: z.string().min(1),
+    status: z.literal('under_review'),
+    ...zCertificate,
+    submitted_at: z.iso.datetime({ offset: true })
+  }),
+  z.object({
+    workspace_id: z.string().min(1),
+    status: z.literal('needs_changes'),
+    ...zCertificate,
+    reason: z.string().min(1)
+  }),
+  z.object({
+    workspace_id: z.string().min(1),
+    status: z.literal('declined'),
+    ...zCertificate
+  }),
+  z.object({
+    workspace_id: z.string().min(1),
+    status: z.literal('approved'),
+    ...zCertificate,
+    effective_from: z.iso.date(),
+    effective_to: z.iso.date()
+  }),
+  z.object({
+    workspace_id: z.string().min(1),
+    status: z.literal('expired'),
+    ...zCertificate,
+    effective_to: z.iso.date()
+  })
+])
+
+/** The workspace's tax exemption certificate review state, as served. */
+export type TaxExemption = z.infer<typeof zTaxExemptionBody>
+
+export type TaxExemptionStatus = TaxExemption['status']
+
+export type TaxExemptionUpload =
+  | { kind: 'submitted'; exemption: TaxExemption }
+  | { kind: 'failed'; reason: TaxExemptionUploadFailure }
+
+/** How Billing settings reads the certificate review state and sends a certificate for review. */
+export interface TaxExemptionPort {
+  read(workspaceId: string): Promise<TaxExemption | null>
+  upload(workspaceId: string, file: File): Promise<TaxExemptionUpload>
+}
+
+/** Reads a tax exemption body for `workspaceId`; anything malformed or about another workspace is `null`. */
+export function parseTaxExemption(
+  body: unknown,
+  workspaceId: string
+): TaxExemption | null {
+  const parsed = zTaxExemptionBody.safeParse(body)
+  return parsed.success && parsed.data.workspace_id === workspaceId
+    ? parsed.data
+    : null
+}
+
+function failed(reason: TaxExemptionUploadFailure): TaxExemptionUpload {
+  return { kind: 'failed', reason }
+}
+
+/** Reads an upload response by its HTTP status and body. */
+export function parseTaxExemptionUpload(
+  status: number,
+  body: unknown,
+  workspaceId: string
+): TaxExemptionUpload {
+  if (status === 403) return failed('forbidden')
+  if ([400, 413, 415, 422].includes(status)) return failed('rejected')
+  if (status >= 500) return failed('server_error')
+  const exemption = status === 200 ? parseTaxExemption(body, workspaceId) : null
+  return exemption
+    ? { kind: 'submitted', exemption }
+    : failed('unexpected_response')
+}
+
+const READ_FAILURE = 'tax_exemption_read_failure'
+const UPLOAD_FAILURE = 'tax_exemption_upload_failure'
+
+function reportRouteFailure(
+  errorType: string,
+  detail: string,
+  sentryMode?: 'never'
+) {
+  reportError(new Error(`Tax exemption route failed: ${detail}`), {
+    errorType,
+    surface: 'billing',
+    ...(sentryMode && { sentryMode })
+  })
+}
+
+async function readJson(response: Response): Promise<unknown> {
+  return response.json().catch(() => null)
+}
+
+const ROUTE = '/billing/tax-exemption'
+
+/** The port backed by `GET` and `POST /api/billing/tax-exemption`. */
+export const httpTaxExemptionPort: TaxExemptionPort = {
+  async read(workspaceId) {
+    try {
+      const response = await api.fetchApi(
+        `${ROUTE}?${new URLSearchParams({ workspace_id: workspaceId })}`,
+        { cache: 'no-store' }
+      )
+      if (!response.ok) {
+        reportRouteFailure(READ_FAILURE, `HTTP ${response.status}`)
+        return null
+      }
+      const exemption = parseTaxExemption(await readJson(response), workspaceId)
+      if (!exemption) reportRouteFailure(READ_FAILURE, 'unexpected body')
+      return exemption
+    } catch {
+      reportRouteFailure(READ_FAILURE, 'no response', 'never')
+      return null
+    }
+  },
+  async upload(workspaceId, file) {
+    const body = new FormData()
+    body.append('workspace_id', workspaceId)
+    body.append('file', file)
+    try {
+      const response = await api.fetchApi(ROUTE, { method: 'POST', body })
+      const upload = parseTaxExemptionUpload(
+        response.status,
+        await readJson(response),
+        workspaceId
+      )
+      if (
+        upload.kind === 'failed' &&
+        (upload.reason === 'server_error' ||
+          upload.reason === 'unexpected_response')
+      )
+        reportRouteFailure(
+          UPLOAD_FAILURE,
+          `${upload.reason} (HTTP ${response.status})`
+        )
+      return upload
+    } catch {
+      reportRouteFailure(UPLOAD_FAILURE, 'no response', 'never')
+      return failed('server_error')
+    }
+  }
+}
