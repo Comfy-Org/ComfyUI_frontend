@@ -107,9 +107,10 @@ export function useComboOptions(
   })
   const openingDirectory = computed(() => {
     const selected = selection.value.option?.value ?? ''
-    const lock = config.lockedDirectory.value
-    return lock && !isInDirectory(selected, lock)
-      ? [...lock]
+    const scope =
+      config.lockedDirectory.value ?? options.value?.openingDirectory
+    return scope && !isInDirectory(selected, scope)
+      ? [...scope]
       : hasFolders.value
         ? (fileParts(selected)?.slice(0, -1) ?? [])
         : []

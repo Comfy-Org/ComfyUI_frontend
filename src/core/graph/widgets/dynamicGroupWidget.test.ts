@@ -20,6 +20,8 @@ import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetStore } from '@/stores/widgetStore'
+import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { promotedInputWidget } from '@/core/graph/subgraph/promotedInputWidget'
 import { multiClone } from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
@@ -1124,6 +1126,45 @@ describe('DynamicGroup widgets', () => {
       'C',
       'D'
     ])
+  })
+
+  it.for([
+    { mode: 'Lock Folder', lock: ['sdxl', 'styles'], opening: undefined },
+    { mode: 'Open Folder', lock: undefined, opening: ['sdxl', 'styles'] },
+    { mode: 'Off', lock: undefined, opening: undefined }
+  ] as const)(
+    'gives an added row the folder of the row above with $mode',
+    ({ mode, lock, opening }) => {
+      useSettingStore().settingValues['Comfy.VueNodes.NewRowFolder'] = mode
+      const { widget } = setup(1)
+      const folderLocks = useWidgetFolderLockStore()
+      const above = widget('loras.0.lora_name').widgetId
+      assert.exists(above)
+      folderLocks.set(above, { directory: ['sdxl', 'styles'] })
+
+      widget('loras.$add').callback?.(undefined)
+
+      const added = widget('loras.1.lora_name')
+      assert.exists(added.widgetId)
+      expect(folderLocks.get(added.widgetId)?.directory).toEqual(lock)
+      expect(added.options.openingDirectory).toEqual(opening)
+    }
+  )
+
+  it('leaves an added row unlocked when the row directly above is unlocked', () => {
+    useSettingStore().settingValues['Comfy.VueNodes.NewRowFolder'] =
+      'Lock Folder'
+    const { widget } = setup(2)
+    const folderLocks = useWidgetFolderLockStore()
+    const first = widget('loras.0.lora_name').widgetId
+    assert.exists(first)
+    folderLocks.set(first, { directory: ['sdxl'] })
+
+    widget('loras.$add').callback?.(undefined)
+
+    const added = widget('loras.2.lora_name').widgetId
+    assert.exists(added)
+    expect(folderLocks.get(added)).toBeUndefined()
   })
 
   it('submits no group fields for zero rows, then creates complete rows up to max', async () => {

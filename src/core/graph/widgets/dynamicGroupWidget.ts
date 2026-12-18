@@ -18,7 +18,9 @@ import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration
 import type { InputSpec } from '@comfyorg/object-info-parser'
 import { zDynamicGroupInputSpec } from '@comfyorg/object-info-parser'
 import { useLitegraphServiceAccess } from '@/core/graph/litegraphServiceAccess'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { deriveWidgetSurfaces } from '@/types/widgetVisibility'
 import { mapUniqueNodes } from '@/utils/graphTraversalUtil'
@@ -90,12 +92,35 @@ export function dynamicGroupWidget(
     callback: () =>
       changeRows(() => {
         if (
-          rows().length < max &&
-          rows().length < dynamicGroupRowAllocationBound(controller)
+          rows().length >= max ||
+          rows().length >= dynamicGroupRowAllocationBound(controller)
         )
-          controller.value = rows().length + 1
+          return
+        const index = rows().length
+        controller.value = index + 1
+        if (rows().length > index) inheritRowFolders(index)
       })
   })
+
+  function inheritRowFolders(index: number) {
+    const mode = useSettingStore().get('Comfy.VueNodes.NewRowFolder')
+    if (index < 1 || mode === 'Off') return
+    const folderLocks = useWidgetFolderLockStore()
+    for (const field of Object.keys(fields)) {
+      const above = rowWidget(index - 1, field)?.widgetId
+      const lock = above && folderLocks.get(above)?.directory
+      const widget = rowWidget(index, field)
+      if (!lock || !widget?.widgetId) continue
+      if (mode === 'Lock Folder')
+        folderLocks.set(widget.widgetId, { directory: [...lock] })
+      else widget.options.openingDirectory = [...lock]
+    }
+  }
+
+  function rowWidget(index: number, field: string) {
+    const name = `${inputName}.${index}.${field}`
+    return node.widgets?.find((widget) => widget.name === name)
+  }
 
   function rows() {
     return (node.widgets ?? []).filter(

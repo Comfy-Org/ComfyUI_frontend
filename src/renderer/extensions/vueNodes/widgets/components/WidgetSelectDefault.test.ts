@@ -443,6 +443,33 @@ describe('WidgetSelectDefault', () => {
     expect(onUpdate).not.toHaveBeenCalled()
   })
 
+  it.for([
+    { value: 'None', folder: 'studio' },
+    { value: 'studio/models/portrait.safetensors', folder: 'studio / models' }
+  ])(
+    'opens an unlocked widget with an opening folder in $folder for $value',
+    async ({ value, folder }) => {
+      const { user } = renderComponent(
+        createWidget(
+          [
+            'None',
+            'studio/portrait.safetensors',
+            'studio/models/portrait.safetensors'
+          ],
+          { openingDirectory: ['studio'] }
+        ),
+        value
+      )
+      await openDropdown(user)
+      expect(
+        screen.getByRole('button', { name: `Back: ${folder}` })
+      ).toBeVisible()
+      expect(
+        screen.getByRole('button', { name: `Lock folder: ${folder}` })
+      ).toBeVisible()
+    }
+  )
+
   it('keeps empty-search status and focus outside the option list', async () => {
     const { user } = renderComponent(
       createWidget([
