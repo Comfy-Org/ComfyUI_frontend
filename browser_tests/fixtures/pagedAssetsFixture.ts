@@ -9,6 +9,7 @@ const PAGED_ASSETS_NEWEST_FIRST = generateOutputAssets(400).reverse()
 
 export const NEWEST_PAGED_ASSET_ID = PAGED_ASSETS_NEWEST_FIRST[0].id
 export const OLDEST_PAGED_ASSET_ID = PAGED_ASSETS_NEWEST_FIRST.at(-1)!.id
+export const ADDED_PAGED_ASSET_ID = 'gen-output-added'
 
 /** Position of an asset in the source list, by the id its card carries. */
 export function pagedAssetPosition(id: string) {
@@ -90,7 +91,7 @@ export const pagedAssetsFixture = comfyPageFixture.extend<{
         canPageFurther: () =>
           furthestServed() + PAGE_SIZE < PAGED_ASSETS_NEWEST_FIRST.length,
         addNewest: () => {
-          served.unshift({ ...served[0], id: 'gen-output-added' })
+          served.unshift({ ...served[0], id: ADDED_PAGED_ASSET_ID })
         }
       })
 
