@@ -34,6 +34,36 @@ it.for([false, true])('balances connection history when veto=%s', (veto) => {
   expect(closedAt).not.toContain(0)
 })
 
+it.for([false, true])(
+  'commits only admitted ports when retarget=%s',
+  (retarget) => {
+    const graph = new LGraph()
+    const source = createTestNode(graph, [], ['STRING'])
+    const target = createTestNode(graph, ['STRING', 'INT'])
+    const link = source.connectSlots(
+      source.outputs[0],
+      target,
+      target.inputs[0],
+      undefined,
+      {
+        beforeCommit: (link) => {
+          source.outputs[0].type = 'INT'
+          target.inputs[0].type = 'INT'
+          if (retarget) link.target_slot = 1
+        }
+      }
+    )
+    expect(target.getInputLink(1)).toBeNull()
+    if (retarget) {
+      expect(link).toBeNull()
+      expect(graph.links.size).toBe(0)
+    } else {
+      expect(target.getInputLink(0)).toBe(link)
+      expect(link?.type).toBe('INT')
+    }
+  }
+)
+
 it('keeps event replacement in one outer history bracket', () => {
   const previous = LiteGraph.allow_multi_output_for_events
   onTestFinished(() => {
@@ -128,11 +158,13 @@ it.for([
         : throwingKind === NodeSlotType.INPUT
           ? target
           : removed
+    const failure = new Error('disconnect observer failed')
     throwingNode.onConnectionsChange = (kind, _slot, connected) => {
       notified()
       if (connected || kind !== throwingKind) return
       unrelated.connect(0, unrelatedTarget, 0)
-      throw new Error('disconnect observer failed')
+      unrelated.connect(0, removed, 0)
+      throw failure
     }
     let depth = 1
     graph.onBeforeChange = () => depth++
@@ -149,6 +181,10 @@ it.for([
       [...graph.links.values()].map((link) => [link.origin_id, link.target_id])
     ).toEqual([[unrelated.id, unrelatedTarget.id]])
     expect(reportError).toHaveBeenCalledOnce()
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({ errors: expect.arrayContaining([failure]) }),
+      expect.objectContaining({ errorType: 'failure_removing_graph_node' })
+    )
   }
 )
 

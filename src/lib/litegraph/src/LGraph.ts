@@ -97,7 +97,10 @@ import {
   withGraphIntentSource
 } from './graphIntents'
 import { inputHasLink, outputLinks } from './node/slotLinks'
-import { disconnectNodeForRemoval } from './connectivitySystem'
+import {
+  disconnectNodeForRemoval,
+  nodesBeingRemoved
+} from './connectivitySystem'
 import { isOwnedPayload, ownPayload } from './ownedPayload'
 import {
   cloneConfiguredGraphData,
@@ -341,8 +344,6 @@ export interface BaseLGraph {
   /** The root graph. */
   readonly rootGraph: LGraph
 }
-
-const nodesBeingRemoved = new WeakSet<LGraphNode>()
 
 function getRuntimeRootGraph(graph: LGraph): LGraph | undefined {
   return graph.rootGraph
@@ -1481,19 +1482,22 @@ export class LGraph
 
       this.setDirtyCanvas(true, true)
     } finally {
-      this.afterChange()
-      if (disconnectErrors.length) {
-        reportError(
-          new AggregateError(
-            disconnectErrors,
-            'Node disconnect observers failed'
-          ),
-          {
-            surface: 'graph',
-            errorType: 'failure_removing_graph_node',
-            context: { nodeId: node.id }
-          }
-        )
+      try {
+        this.afterChange()
+      } finally {
+        if (disconnectErrors.length) {
+          reportError(
+            new AggregateError(
+              disconnectErrors,
+              'Node disconnect observers failed'
+            ),
+            {
+              surface: 'graph',
+              errorType: 'failure_removing_graph_node',
+              context: { nodeId: node.id }
+            }
+          )
+        }
       }
     }
     this.change()

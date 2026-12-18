@@ -38,6 +38,7 @@ import { legacyArrayItem } from './utils/collections'
 import { commonType } from './utils/type'
 
 const reportedMissingTargets = new WeakMap<LGraph, Set<string>>()
+export const nodesBeingRemoved = new WeakSet<LGraphNode>()
 
 function shouldReportMissingTarget(graph: LGraph, key: string): boolean {
   let seen = reportedMissingTargets.get(graph)
@@ -225,6 +226,8 @@ export function connectSlots(
   afterRerouteId: RerouteId | undefined,
   options?: ConnectSlotsOptions
 ): LLink | null | undefined {
+  if (nodesBeingRemoved.has(outputNode) || nodesBeingRemoved.has(inputNode))
+    return null
   const link = allocateConnection(
     graph,
     outputNode,
@@ -255,6 +258,7 @@ export function connectSlots(
     )
       return null
 
+    link.type = connectionType(input, output)
     const replacingLink = inputLink(graph, inputNode.id, inputIndex)
     if (!replaceLinkTopology(graph, replacingLink, link)) return
     graph._addLink(link)
@@ -392,8 +396,15 @@ function connectionStillValid(
   link: LLink
 ): boolean {
   return (
+    !nodesBeingRemoved.has(outputNode) &&
+    !nodesBeingRemoved.has(inputNode) &&
     outputNode.graph === graph &&
     inputNode.graph === graph &&
+    link.origin_id === outputNode.id &&
+    link.target_id === inputNode.id &&
+    link.origin_slot === outputIndex &&
+    link.target_slot === inputIndex &&
+    link.id !== toLinkId(-1) &&
     LiteGraph.isValidConnection(output.type, input.type) &&
     outputNode.outputs[outputIndex] === output &&
     inputNode.inputs[inputIndex] === input &&
@@ -695,7 +706,10 @@ export function disconnectNodeForRemoval(node: LGraphNode): unknown[] {
       errors.push(error)
     }
   }
+  const { graph } = node
+  if (!graph) return errors
   for (const slot of node.inputs.keys()) {
+    if (!inputLink(graph, node.id, slot)) continue
     attempt(() => {
       disconnectInputWithNotifications(
         node,
@@ -706,6 +720,7 @@ export function disconnectNodeForRemoval(node: LGraphNode): unknown[] {
     })
   }
   for (const slot of node.outputs.keys()) {
+    if (!outputHasLinks(graph, node.id, slot)) continue
     attempt(() => {
       disconnectOutputWithNotifications(node, slot, undefined, attempt)
     })
