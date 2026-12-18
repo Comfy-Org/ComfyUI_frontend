@@ -74,10 +74,25 @@ const SECTIONS: Record<string, { title: string; note: string }> = {
 
 export const isAcceptanceProject = (project: string) => project in SECTIONS
 
-/** Whether a run's first error came from a fixture or hook rather than from the test itself. */
-export const failedInSetup = (
-  steps: readonly { category: string; error?: unknown }[]
-) => steps.find((step) => step.error !== undefined)?.category === 'hook'
+interface StepOutcome {
+  category: string
+  error?: unknown
+  steps?: readonly StepOutcome[]
+}
+
+const failedCheckWithin = (step: StepOutcome): boolean =>
+  (step.category === 'expect' && step.error !== undefined) ||
+  (step.steps ?? []).some(failedCheckWithin)
+
+/**
+ * Whether a run's first error came from a fixture or hook rather than from the
+ * test itself. A failed `expect` inside a fixture, such as waiting for Nodes
+ * 2.0 to render the graph, is a check, not setup.
+ */
+export function failedInSetup(steps: readonly StepOutcome[]) {
+  const first = steps.find((step) => step.error !== undefined)
+  return first?.category === 'hook' && !failedCheckWithin(first)
+}
 
 /** The assertion label and expected/received lines of a Playwright error. */
 export function summarizeError(message: string): string {

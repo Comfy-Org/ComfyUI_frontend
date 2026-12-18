@@ -619,13 +619,49 @@ describe('orderedSections', () => {
 
 describe('failedInSetup', () => {
   it.for([
-    ['a fixture error', true, [{ category: 'hook', error: {} }]],
+    [
+      'a fixture error',
+      true,
+      [
+        {
+          category: 'hook',
+          error: {},
+          steps: [{ category: 'fixture', error: {} }]
+        }
+      ]
+    ],
+    [
+      'a failed expect inside a fixture',
+      false,
+      [
+        {
+          category: 'hook',
+          error: {},
+          steps: [
+            {
+              category: 'fixture',
+              error: {},
+              steps: [{ category: 'expect', error: {} }]
+            }
+          ]
+        }
+      ]
+    ],
     [
       'an expect error after setup',
       false,
       [{ category: 'hook' }, { category: 'expect', error: {} }]
     ],
     ['a throw in the test body', false, [{ category: 'hook' }]],
+    [
+      'a teardown error after a failed expect',
+      false,
+      [
+        { category: 'hook' },
+        { category: 'expect', error: {} },
+        { category: 'hook', error: {} }
+      ]
+    ],
     [
       'a teardown error after a passing body',
       true,
