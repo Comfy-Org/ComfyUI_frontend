@@ -24,7 +24,7 @@ import {
   renameNamedLinks,
   setOutputName
 } from './namedOutputs'
-import type { SourceRef } from './namedOutputs'
+import type { NameTakeover, SourceRef } from './namedOutputs'
 
 /** A canvas that can open the name field: it clears its node selection so the toolbox anchors at the socket. */
 export interface NameFieldHost extends LinkMutationHost {
@@ -125,13 +125,14 @@ export function submitNameField(
   graph: LGraph,
   target: NameFieldTarget,
   value: string
-): boolean {
+): NameTakeover {
+  const renamed: NameTakeover = { ok: true, disconnected: [] }
   if (target.kind === 'links') {
     renameNamedLinks(host, graph, target.linkIds, value)
     if (target.stackKey)
       collapseRenamedLinkBadgeStack(host, target.stackKey, value.trim())
-    return true
+    return renamed
   }
   const output = resolveOutput(graph, target)
-  return !output || setOutputName(host, graph, output, value)
+  return output ? setOutputName(host, graph, output, value) : renamed
 }

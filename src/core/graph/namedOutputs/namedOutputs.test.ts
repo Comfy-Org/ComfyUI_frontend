@@ -616,8 +616,14 @@ describe('named outputs', () => {
       connectWithHiddenLink(host, subgraph, input, { node: reader, slot: 0 })
     vetoing.onConnectInput = (...args) => args[3] === subgraph.inputNode
 
-    setOutputName(host, subgraph, { node: inner, slot: 0 }, 'clip')
+    const takeover = setOutputName(
+      host,
+      subgraph,
+      { node: inner, slot: 0 },
+      'clip'
+    )
 
+    expect(takeover).toEqual({ ok: true, disconnected: ['Vetoing'] })
     expect([
       getOutputLabels(subgraph, input),
       nameOf(subgraph, inner),
@@ -786,7 +792,9 @@ describe('named outputs', () => {
     const target = useNameFieldStore().target
     assert.exists(target)
 
-    expect(submitNameField(host, graph, target, 'value')).toBe(false)
+    expect(submitNameField(host, graph, target, 'value')).toEqual({
+      ok: false
+    })
 
     expect(
       readers.map((node) => inputLink(graph, node.id, 0)?.origin_id)
@@ -799,37 +807,96 @@ describe('named outputs', () => {
     )
   })
 
-  it.for(['callback', 'subgraph output'])(
-    'refuses the whole subgraph input takeover when a getter is rejected by $0',
-    (refusal) => {
-      const graph = createTestSubgraph({
-        inputs: [{ name: 'clip', type: 'CLIP' }],
-        outputs: [{ name: 'clip', type: 'CLIP' }]
-      })
-      const original = createTestNode(graph, [], ['CLIP'])
-      const first = createTestNode(graph, ['CLIP'])
-      const second = createTestNode(graph, ['CLIP'])
-      const host = createHost()
-      const source = { node: original, slot: 0 }
-      for (const target of [
-        { node: first, slot: 0 },
-        { node: refusal === 'callback' ? second : graph.outputNode, slot: 0 }
-      ])
-        connectWithHiddenLink(host, graph, source, target, 'clip')
-      second.onConnectInput = (...args) => args[3] !== graph.inputNode
-      const before = graph.asSerialisable()
+  it('refuses the whole subgraph input takeover when a getter feeds a subgraph output', () => {
+    const graph = createTestSubgraph({
+      inputs: [{ name: 'clip', type: 'CLIP' }],
+      outputs: [{ name: 'clip', type: 'CLIP' }]
+    })
+    const original = createTestNode(graph, [], ['CLIP'])
+    const first = createTestNode(graph, ['CLIP'])
+    const host = createHost()
+    const source = { node: original, slot: 0 }
+    for (const target of [
+      { node: first, slot: 0 },
+      { node: graph.outputNode, slot: 0 }
+    ])
+      connectWithHiddenLink(host, graph, source, target, 'clip')
+    const before = graph.asSerialisable()
 
-      const applied = makeSetter(
-        host,
-        graph,
-        { ...source, label: 'clip' },
-        { node: graph.inputNode, slot: 0 }
+    const takeover = makeSetter(
+      host,
+      graph,
+      { ...source, label: 'clip' },
+      { node: graph.inputNode, slot: 0 }
+    )
+
+    expect(graph.asSerialisable()).toEqual(before)
+    expect(takeover).toEqual({ ok: false })
+  })
+
+  it('takes over a subgraph input name, disconnecting and reporting a getter whose callback refuses the subgraph input', () => {
+    const graph = createTestSubgraph({
+      inputs: [{ name: 'clip', type: 'CLIP' }]
+    })
+    const original = createTestNode(graph, [], ['CLIP'])
+    const [accepting, refusing] = ['Accepting', 'Refusing'].map((title) =>
+      createTestNode(graph, ['CLIP'], [], title)
+    )
+    const host = createHost()
+    const source = { node: original, slot: 0 }
+    for (const node of [accepting, refusing])
+      connectWithHiddenLink(host, graph, source, { node, slot: 0 }, 'clip')
+    refusing.onConnectInput = (...args) => args[3] !== graph.inputNode
+
+    const takeover = makeSetter(
+      host,
+      graph,
+      { ...source, label: 'clip' },
+      { node: graph.inputNode, slot: 0 }
+    )
+
+    expect(takeover).toEqual({ ok: true, disconnected: ['Refusing'] })
+    expect(
+      [accepting, refusing].map(
+        (node) => inputLink(graph, node.id, 0)?.origin_id
       )
+    ).toEqual([graph.inputNode.id, undefined])
+    expect(getOutputLabels(graph, { node: graph.inputNode, slot: 0 })).toEqual([
+      'clip'
+    ])
+  })
 
-      expect(graph.asSerialisable()).toEqual(before)
-      expect(applied).toBe(false)
-    }
-  )
+  it('runs a getter callback once, during the move, so a callback that clears its input before connecting keeps the getter', () => {
+    const graph = createTestSubgraph({
+      inputs: [{ name: 'clip', type: 'CLIP' }]
+    })
+    const original = createTestNode(graph, [], ['CLIP'])
+    const getter = createTestNode(graph, ['CLIP'])
+    const host = createHost()
+    const source = { node: original, slot: 0 }
+    connectWithHiddenLink(
+      host,
+      graph,
+      source,
+      { node: getter, slot: 0 },
+      'clip'
+    )
+    const clearInputFirst = vi.fn((slot: number) => {
+      getter.disconnectInput(slot)
+      return true
+    })
+    getter.onConnectInput = clearInputFirst
+
+    makeSetter(
+      host,
+      graph,
+      { ...source, label: 'clip' },
+      { node: graph.inputNode, slot: 0 }
+    )
+
+    expect(inputLink(graph, getter.id, 0)?.origin_id).toBe(graph.inputNode.id)
+    expect(clearInputFirst).toHaveBeenCalledTimes(1)
+  })
 
   it('refuses a subgraph input takeover before an accepting getter callback can disconnect its other inputs', () => {
     const graph = createTestSubgraph({
@@ -860,7 +927,7 @@ describe('named outputs', () => {
     )
 
     expect(graph.asSerialisable()).toEqual(before)
-    expect(applied).toBe(false)
+    expect(applied).toEqual({ ok: false })
   })
 
   it('keeps node and subgraph input names separate when their owner IDs match', () => {

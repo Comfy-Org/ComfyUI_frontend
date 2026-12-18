@@ -53,6 +53,7 @@ import {
 } from '@/core/graph/namedOutputs/namedOutputs'
 import type {
   NamedSource,
+  NameTakeover,
   SourceRef,
   TargetRef
 } from '@/core/graph/namedOutputs/namedOutputs'
@@ -67,6 +68,25 @@ import type {
   TargetNode
 } from '@/lib/litegraph/src/subgraph/linkEndNodes'
 import { isSubgraph } from '@/lib/litegraph/src/subgraph/subgraphTypeGuards'
+
+/** Tells the user when taking over a name was refused or disconnected getters whose nodes refused the new source. */
+export function reportNameTakeover(takeover: NameTakeover): void {
+  if (!takeover.ok) {
+    useToast().error(t('g.error'), {
+      description: t('namedLinks.takeoverRefused')
+    })
+    return
+  }
+  const { disconnected } = takeover
+  if (!disconnected.length) return
+  useToast().warning(t('g.warning'), {
+    description: t(
+      'namedLinks.gettersDisconnected',
+      { count: disconnected.length, nodes: disconnected.join(', ') },
+      disconnected.length
+    )
+  })
+}
 
 function slotLabel(slot: INodeSlot): string {
   return slot.label || slot.localized_name || slot.name
@@ -405,12 +425,9 @@ function namedLinkOptions(
       'makeSetter',
       t('contextMenu.Make Setter'),
       'icon-[lucide--arrow-down-to-dot]',
-      setterNamePicker(graph, ref, (holder) => {
-        if (!makeSetter(host, graph, holder, ref))
-          useToast().error(t('g.error'), {
-            description: t('namedLinks.takeoverRefused')
-          })
-      })
+      setterNamePicker(graph, ref, (holder) =>
+        reportNameTakeover(makeSetter(host, graph, holder, ref))
+      )
     ),
     singleOrPicker(
       picker(

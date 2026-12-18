@@ -172,7 +172,6 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 import AlignButton from '@/components/graph/selectionToolbox/AlignButton.vue'
 import AskAgentButton from '@/components/graph/selectionToolbox/AskAgentButton.vue'
@@ -191,9 +190,11 @@ import { toggleNodeOptions } from '@/renderer/extensions/graphContextMenu/useMor
 import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
 import { st } from '@/i18n'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { isCloud } from '@/platform/distribution/types'
-import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
+import {
+  getSlotLinkOptions,
+  reportNameTakeover
+} from '@/composables/graph/slotLinkMenu'
 import {
   areSelectedLinksHidden,
   getSelectedLinkIds,
@@ -222,7 +223,6 @@ import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/ag
 
 import VerticalDivider from '@comfyorg/design-system/common/VerticalDivider'
 
-const { t } = useI18n()
 const commandStore = useCommandStore()
 const { can } = useProjectPermissions()
 const canvasStore = useCanvasStore()
@@ -356,15 +356,8 @@ function submitName(value: string): void {
   const graph = canvas?.graph
   const target = nameFieldStore.target
   closeName()
-  if (
-    canvas &&
-    graph &&
-    target &&
-    !submitNameField(canvas, graph, target, value)
-  )
-    useToast().error(t('g.error'), {
-      description: t('namedLinks.takeoverRefused')
-    })
+  if (canvas && graph && target)
+    reportNameTakeover(submitNameField(canvas, graph, target, value))
 }
 
 watch(visible, (shown) => {

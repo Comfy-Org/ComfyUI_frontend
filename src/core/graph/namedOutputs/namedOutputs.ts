@@ -475,12 +475,20 @@ export function connectWithHiddenLink(
   mutateLink(host, () => connectGetter(graph, output, input, label))
 }
 
+/** What taking over a name did: refused, or moved it and disconnected the getters whose nodes refused the new source, by node title. */
+export type NameTakeover =
+  | { ok: false }
+  | { ok: true; disconnected: readonly string[] }
+
+const tookOver: NameTakeover = { ok: true, disconnected: [] }
+
 function moveGetters(
   graph: LGraph,
   from: NamedSource,
   to: () => SourceRef
-): void {
+): string[] {
   const scope = graphScopeOf(graph)
+  const disconnected = []
   for (const link of getters(graph, from)) {
     const node = targetNodeById(graph, link.target_id)
     const input = node && { node, slot: link.target_slot }
@@ -488,55 +496,61 @@ function moveGetters(
       scope,
       link.id
     )
-    const moved =
-      input && canConnect(to(), input) ? connectFrom(to(), input) : undefined
+    if (!input || !canConnect(to(), input)) {
+      graph.removeLink(link.id)
+      continue
+    }
+    const moved = connectFrom(to(), input)
     if (!moved) {
       graph.removeLink(link.id)
+      disconnected.push(
+        isSubgraphOutputNode(input.node)
+          ? input.node.slots[input.slot].displayName
+          : input.node.title
+      )
       continue
     }
     transferLinkPresentation(scope, presentation, moved.id)
   }
+  return disconnected
+}
+
+function canMoveGetters(
+  graph: LGraph,
+  holder: NamedSource,
+  output: SourceRef
+): boolean {
+  const targets = []
+  for (const link of getters(graph, holder)) {
+    const node = targetNodeById(graph, link.target_id)
+    if (!node || node === output.node) continue
+    const target = { node, slot: link.target_slot }
+    if (!canConnect(output, target)) return false
+    targets.push(target)
+  }
+  if (!isSubgraphInputNode(output.node)) return true
+  const port = output.node.slots[output.slot]
+  const widgets = targets.flatMap(({ node, slot }) =>
+    isSubgraphOutputNode(node)
+      ? []
+      : (node.getWidgetFromSlot(node.inputs[slot]) ?? [])
+  )
+  const reference = port._widget ?? widgets[0]
+  return widgets.every((widget) => port.matchesWidget(widget, reference))
 }
 
 function rebind(
   graph: LGraph,
   holder: NamedSource,
   output: SourceRef
-): boolean {
-  if (!canHoldName(output.node)) return false
-  if (isSubgraphInputNode(output.node)) {
-    const port = output.node.slots[output.slot]
-    const targets = []
-    for (const link of getters(graph, holder)) {
-      const node = targetNodeById(graph, link.target_id)
-      if (
-        !node ||
-        isSubgraphOutputNode(node) ||
-        !canConnect(output, { node, slot: link.target_slot })
-      )
-        return false
-      targets.push({ node, slot: link.target_slot })
-    }
-    const widgets = targets.flatMap(
-      ({ node, slot }) => node.getWidgetFromSlot(node.inputs[slot]) ?? []
-    )
-    const reference = port._widget ?? widgets[0]
-    if (widgets.some((widget) => !port.matchesWidget(widget, reference)))
-      return false
-    if (
-      targets.some(
-        ({ node, slot }) =>
-          node.onConnectInput?.(slot, port.type, port, output.node, -1) ===
-          false
-      )
-    )
-      return false
-  }
+): NameTakeover {
+  if (!canHoldName(output.node) || !canMoveGetters(graph, holder, output))
+    return { ok: false }
   const previous = tracked(holder)
   const current = tracked(output)
-  moveGetters(graph, holder, current)
+  const disconnected = moveGetters(graph, holder, current)
   moveOutputName(graph, { ...previous(), label: holder.label }, current())
-  return true
+  return { ok: true, disconnected }
 }
 
 function adoptUnlabelledLinks(graph: LGraph, output: SourceRef, label: string) {
@@ -554,22 +568,23 @@ export function setOutputName(
   graph: LGraph,
   output: SourceRef,
   value: string
-): boolean {
+): NameTakeover {
   const label = value.trim()
-  if (!label) return true
-  if (!canHoldName(output.node)) return false
+  if (!label) return tookOver
+  if (!canHoldName(output.node)) return { ok: false }
   const current = tracked(output)
   return mutateLink(host, () => {
     const holder = sameTypeNames(graph, output).find(
       (named) => named.label === label
     )
-    if (holder && !rebind(graph, holder, output)) return false
+    const takeover = holder ? rebind(graph, holder, output) : tookOver
+    if (!takeover.ok) return takeover
     adoptUnlabelledLinks(
       graph,
       current(),
       holder?.label ?? claimName(graph, current(), label)
     )
-    return true
+    return takeover
   })
 }
 
@@ -591,7 +606,7 @@ export function makeSetter(
   graph: LGraph,
   holder: NamedSource,
   output: SourceRef
-): boolean {
+): NameTakeover {
   return mutateLink(host, () => rebind(graph, holder, output))
 }
 
