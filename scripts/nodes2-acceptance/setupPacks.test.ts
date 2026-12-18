@@ -1,5 +1,6 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -9,6 +10,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it, onTestFinished } from 'vitest'
 
 import {
@@ -285,15 +287,52 @@ describe('setUpPatched', () => {
 describe('stagedPatchError', () => {
   const packs = [{ directory: 'Patched_Pack' }, { directory: 'Plain-Pack' }]
 
-  it('names a staged patch key that is no pinned pack, and the pinned packs', () => {
+  it('names a staged patch key that is no pinned pack, the nearest pinned pack, and every pinned pack', () => {
     expect(
       stagedPatchError(packs, {
         'Plain-Pack': ['a.patch'],
-        Plain_Pack: ['b.patch']
+        plain_pack: ['b.patch'],
+        Other: ['c.patch']
       })
     ).toBe(
-      '--staged-patch names no pinned pack: Plain_Pack. Pinned packs: Patched_Pack, Plain-Pack'
+      'A staged patch (--staged-patch, NODES2_ACCEPTANCE_STAGED_PATCHES) names no pinned pack: plain_pack (did you mean Plain-Pack?), Other. Pinned packs: Patched_Pack, Plain-Pack'
     )
+  })
+
+  it('stops setup before it touches the backend', () => {
+    const root = mkdtempSync(join(tmpdir(), 'nodes2-acceptance-staged-'))
+    onTestFinished(() => rmSync(root, { recursive: true, force: true }))
+    mkdirSync(join(root, 'bin'))
+    writeFileSync(join(root, 'bin', 'git'), '#!/bin/sh\nexit 1\n', {
+      mode: 0o755
+    })
+    const backend = join(root, 'backend')
+
+    const run = spawnSync(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        fileURLToPath(new URL('./setupPacks.ts', import.meta.url)),
+        '--backend',
+        backend,
+        '--python',
+        '/usr/bin/false',
+        '--staged-patch',
+        'No-Such-Pack=fix.patch'
+      ],
+      {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          PATH: `${join(root, 'bin')}:${process.env.PATH}`
+        }
+      }
+    )
+
+    expect(run.status).toBe(2)
+    expect(run.stderr).toContain('names no pinned pack: No-Such-Pack.')
+    expect(existsSync(backend)).toBe(false)
   })
 
   it('accepts staged patches for pinned packs', () => {

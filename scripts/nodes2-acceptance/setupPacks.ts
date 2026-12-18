@@ -418,7 +418,11 @@ export function stagedPatchError(
     (directory) => !known.includes(directory)
   )
   if (!unknown.length) return undefined
-  return `--staged-patch names no pinned pack: ${unknown.join(', ')}. Pinned packs: ${known.join(', ')}`
+  const named = unknown.map((directory) => {
+    const near = known.find((pack) => packKey(pack) === packKey(directory))
+    return near ? `${directory} (did you mean ${near}?)` : directory
+  })
+  return `A staged patch (--staged-patch, NODES2_ACCEPTANCE_STAGED_PATCHES) names no pinned pack: ${named.join(', ')}. Pinned packs: ${known.join(', ')}`
 }
 
 /** A backend beside `backend` whose packs have their ComfyCompatibilityNodes upstream.patch and then any staged patches applied, each in its own worktree; packs without a patch are linked unchanged. */
