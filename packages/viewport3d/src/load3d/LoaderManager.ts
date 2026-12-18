@@ -4,6 +4,7 @@ import { MeshModelAdapter } from './MeshModelAdapter'
 import {
   createAdapterRef,
   fetchModelData,
+  fileExtensionOf,
   isNotFoundError
 } from './ModelAdapter'
 import type {
@@ -170,17 +171,29 @@ export class LoaderManager implements LoaderManagerInterface {
     url: string,
     originalFileName?: string
   ): string | undefined {
+    const filename = new URLSearchParams(url.split('?')[1]).get('filename')
     if (originalFileName) {
       this.modelManager.originalFileName =
         originalFileName.split('/').pop()?.split('.')[0] || 'model'
-      return originalFileName.split('.').pop()?.toLowerCase()
+    } else {
+      this.modelManager.originalFileName = filename
+        ? filename.split('.')[0] || 'model'
+        : 'model'
     }
 
-    const filename = new URLSearchParams(url.split('?')[1]).get('filename')
-    this.modelManager.originalFileName = filename
-      ? filename.split('.')[0] || 'model'
-      : 'model'
-    return filename?.split('.').pop()?.toLowerCase()
+    const extension = fileExtensionOf(originalFileName || filename || '')
+    if (extension && this.isSupportedExtension(extension)) return extension
+
+    const displayName = filename
+      ? this.host.getDisplayFileName?.(filename)
+      : undefined
+    return (displayName && fileExtensionOf(displayName)) || extension
+  }
+
+  private isSupportedExtension(extension: string): boolean {
+    return this.adapters.some((adapter) =>
+      adapter.extensions.includes(extension)
+    )
   }
 
   private handleLoadError(
@@ -257,8 +270,6 @@ export class LoaderManager implements LoaderManagerInterface {
     const filename = params.get('filename')
 
     if (!filename) {
-      // Silent loads may carry a credential-bearing URL; never log it on the
-      // caller's behalf.
       if (!silent) console.error('Missing filename in URL:', url)
       return null
     }
@@ -293,7 +304,8 @@ export class LoaderManager implements LoaderManagerInterface {
       this.createLoadContext(loadId, signal),
       path,
       filename,
-      fetchBytes
+      fetchBytes,
+      fileExtension
     )
     return loadResult
       ? {

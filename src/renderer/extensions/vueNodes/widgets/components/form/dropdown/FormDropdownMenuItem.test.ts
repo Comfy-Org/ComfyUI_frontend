@@ -201,18 +201,22 @@ describe('FormDropdownMenuItem', () => {
       expect(mockFindServerPreviewUrl).not.toHaveBeenCalled()
     })
 
-    it('ignores the previewUrl prop for mesh kind', async () => {
-      mockFindServerPreviewUrl.mockResolvedValue(null)
+    it('shows the row preview for mesh kind without looking one up', async () => {
+      mockFindServerPreviewUrl.mockResolvedValue('/api/preview/by-hash.png')
       renderItem(
         {
           name: '3d/model.glb',
-          previewUrl: '/api/view?filename=model.glb&type=input'
+          previewUrl: '/api/assets/row-thumb/content'
         },
         { assetKind: 'mesh' }
       )
       fireIntersection(true)
       await flushPromises()
-      expect(screen.queryByAltText('3d/model.glb')).toBeNull()
+      expect(mockFindServerPreviewUrl).not.toHaveBeenCalled()
+      expect(screen.getByAltText('3d/model.glb')).toHaveAttribute(
+        'src',
+        '/api/assets/row-thumb/content'
+      )
     })
   })
 

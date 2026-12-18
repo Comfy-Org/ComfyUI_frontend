@@ -252,6 +252,7 @@ export interface Load3dHost {
   fetchApi(route: string, init: { signal?: AbortSignal }): Promise<Response>
   getPLYEngine(): 'threejs' | 'fastply'
   resolveImageURL(uploadPath: string): string
+  getDisplayFileName?(servedFileName: string): string | undefined
 }
 
 export interface LoadModelOptions {
