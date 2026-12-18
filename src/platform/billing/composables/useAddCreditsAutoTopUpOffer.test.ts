@@ -65,20 +65,23 @@ vi.mock(import('@/platform/workspace/utils/platformLink'), () => ({
 function offerFor({
   status,
   rollout = true,
-  atCheckout = false
+  atCheckout = false,
+  taxNotice = false
 }: {
   status: Parameters<typeof loadedAutoTopUp>[0]
   rollout?: boolean
   atCheckout?: boolean
+  taxNotice?: boolean
 }) {
   vi.mocked(useFeatureFlags().flags).billingAutoTopUpAtCheckoutEnabled =
     atCheckout
+  vi.mocked(useFeatureFlags().flags).autoTopUpTaxNoticeEnabled = taxNotice
   const capabilities = useBillingCapabilities()
   capabilities.autoTopUpEnabled = autoTopUpEnabledFact(rollout)
   capabilities.canManageAutoTopUp = canManageAutoTopUpFact(true)
   capabilities.autoTopUpSetup = computed(() => ({ state: 'ready' }))
   vi.mocked(useBillingAutoTopUpCard).mockReturnValue(
-    autoTopUpCard(loadedAutoTopUp(status))
+    autoTopUpCard(loadedAutoTopUp(status, { monthly_limit_includes_tax: true }))
   )
   const scope = effectScope()
   onTestFinished(() => scope.stop())
@@ -261,6 +264,27 @@ describe('useAddCreditsAutoTopUpOffer', () => {
         })
       )
     })
+
+    it.for([
+      { taxNotice: true, limitIncludesTax: true },
+      { taxNotice: false, limitIncludesTax: false }
+    ])(
+      'says the limit includes tax only as served while the tax notice flag is $taxNotice',
+      async ({ taxNotice, limitIncludesTax }) => {
+        const { offer } = offerFor({
+          status: 'off',
+          atCheckout: true,
+          taxNotice
+        })
+
+        await vi.waitFor(() =>
+          expect(offer.value).toMatchObject({
+            kind: 'checkbox',
+            limitIncludesTax
+          })
+        )
+      }
+    )
 
     it('reads no saved cards when auto top-up at checkout is off', () => {
       offerFor({ status: 'off', atCheckout: false })

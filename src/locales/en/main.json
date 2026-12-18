@@ -7862,6 +7862,7 @@
       "limit": "Monthly limit",
       "limitOff": "Up to {max} a month, the maximum. Turn on to set a lower limit.",
       "limitHint": "Most you can set here: {max} a month.",
+      "limitIncludesTax": "Your monthly limit includes tax. You get credits for the price before tax.",
       "consentNoCard": "Top-ups are charged to the card you pay with at checkout, up to {max} a month. Turn this off anytime in {billing}.",
       "consentDefaultCard": "Top-ups are charged to your default card, {card}, up to {max} a month. Turn this off anytime in {billing}.",
       "card": "{brand} ···· {last4}",

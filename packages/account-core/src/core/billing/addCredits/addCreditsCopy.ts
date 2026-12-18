@@ -93,6 +93,8 @@ export const ADD_CREDITS_COPY = {
   'autoTopUp.limitOff':
     'Up to {max} a month, the maximum. Turn on to set a lower limit.',
   'autoTopUp.limitHint': 'Most you can set here: {max} a month.',
+  'autoTopUp.limitIncludesTax':
+    'Your monthly limit includes tax. You get credits for the price before tax.',
   'autoTopUp.consentNoCard':
     'Top-ups are charged to the card you pay with at checkout, up to {max} a month. Turn this off anytime in {billing}.',
   'autoTopUp.consentDefaultCard':

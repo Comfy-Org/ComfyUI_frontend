@@ -1074,6 +1074,23 @@ describe('AddCreditsDialog auto top-up with the purchase', () => {
     }
   )
 
+  it.for([
+    { name: 'says', limitIncludesTax: true, shown: 1 },
+    { name: 'does not say', limitIncludesTax: false, shown: 0 }
+  ])(
+    '$name the monthly limit includes tax as the offer serves it',
+    async ({ limitIncludesTax, shown }) => {
+      const { user } = renderOffered({ ...CHECKBOX, limitIncludesTax })
+      await user.click(checkbox())
+
+      expect(
+        screen.queryAllByText(
+          'Your monthly limit includes tax. You get credits for the price before tax.'
+        )
+      ).toHaveLength(shown)
+    }
+  )
+
   it('sends the settings shown with the purchase', async () => {
     const { user, ports } = renderOffered()
     await user.click(checkbox())
