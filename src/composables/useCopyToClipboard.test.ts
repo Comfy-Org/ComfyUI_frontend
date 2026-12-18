@@ -135,6 +135,42 @@ describe('useCopyToClipboard', () => {
     }
   })
 
+  it('keeps copied off when the latest overlapping write fails', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.mocked(navigator.clipboard.writeText)
+        .mockImplementationOnce(
+          () => new Promise<void>((resolve) => setTimeout(resolve, 100))
+        )
+        .mockImplementationOnce(
+          () =>
+            new Promise<void>((_, reject) =>
+              setTimeout(() => reject(new Error('denied')), 500)
+            )
+        )
+      document.execCommand = vi.fn(() => false)
+      onTestFinished(() => {
+        Reflect.deleteProperty(document, 'execCommand')
+      })
+      const { copied, copyToClipboard } = useCopyToClipboard({
+        copiedDuring: 1600,
+        showSuccessToast: false
+      })
+
+      const firstCopy = copyToClipboard('first')
+      const secondCopy = copyToClipboard('second')
+      await vi.advanceTimersByTimeAsync(500)
+
+      await expect(Promise.all([firstCopy, secondCopy])).resolves.toEqual([
+        true,
+        false
+      ])
+      expect(copied.value).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('schedules no copied reset once its scope is disposed mid-write', async () => {
     vi.useFakeTimers()
     try {

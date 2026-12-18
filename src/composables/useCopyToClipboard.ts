@@ -29,6 +29,7 @@ export function useCopyToClipboard({
   const copied = ref(false)
   let copiedReset: ReturnType<typeof setTimeout> | undefined
   let disposed = false
+  let latestRequest = 0
 
   async function copyToClipboard(
     text: string,
@@ -42,15 +43,17 @@ export function useCopyToClipboard({
       toastOnError?: boolean
     } = {}
   ): Promise<boolean> {
+    const request = ++latestRequest
     copied.value = false
     clearTimeout(copiedReset)
     const success = await writeToClipboard(text, clipboardItems)
 
     if (success) {
-      clearTimeout(copiedReset)
-      copied.value = true
-      if (copiedDuring !== undefined && !disposed) {
-        copiedReset = setTimeout(() => (copied.value = false), copiedDuring)
+      if (request === latestRequest) {
+        copied.value = true
+        if (copiedDuring !== undefined && !disposed) {
+          copiedReset = setTimeout(() => (copied.value = false), copiedDuring)
+        }
       }
       if (toastOnSuccess) {
         toast.success(t('g.success'), {
