@@ -189,6 +189,7 @@ function interiorStructureChanges(
   const resolve = interiorResolver(doc, docInteriorId)
   const docLinks = readSubgraphInteriorLinks(doc)
   const owned = ownedInputs(resolve, newer)
+  const deleted = deletedInteriors(resolve, ops)
   const out: InteriorStructure = {
     interiorDeletes: new Map(),
     interiorUnpairedDeletes: new Map(),
@@ -203,6 +204,7 @@ function interiorStructureChanges(
       revertInteriorConnect(resolve, docLinks.get(definitionId), op, {
         definitionId,
         owned,
+        deleted,
         out
       })
   }
@@ -227,6 +229,26 @@ function ownedInputs(
   )
 }
 
+/**
+ * Interior nodes a routed delete in the refused batch removed. Refused
+ * interior deletes are not put back, so document links touching these nodes
+ * cannot be rebuilt.
+ */
+function deletedInteriors(
+  resolve: InteriorResolver,
+  ops: readonly Op[]
+): Set<string> {
+  const deleted = new Set<string>()
+  for (const op of ops) {
+    if (op.op !== 'delete_node' || !op.path?.length) continue
+    const definitionId = resolve.definitionOf(op.path)
+    if (definitionId === undefined) continue
+    const nodeId = resolve.docId(definitionId, op.node_id)
+    if (nodeId !== undefined) deleted.add(`${definitionId}:${nodeId}`)
+  }
+  return deleted
+}
+
 function revertInteriorAdd(
   resolve: InteriorResolver,
   definitionId: string,
@@ -249,10 +271,12 @@ function revertInteriorConnect(
   {
     definitionId,
     owned,
+    deleted,
     out
   }: {
     definitionId: string
     owned: ReadonlySet<string>
+    deleted: ReadonlySet<string>
     out: InteriorStructure
   }
 ): void {
@@ -261,8 +285,11 @@ function revertInteriorConnect(
     addKeyed(out.interiorLinkDeletes, definitionId, linkKey)
   const input = resolve.inputOf(op)
   if (!input || owned.has(inputKey(input))) return
-  for (const key of docLinksInto(links, input))
+  for (const key of docLinksInto(links, input)) {
+    const origin = links?.get(key)?.origin
+    if (deleted.has(`${definitionId}:${origin}`)) continue
     addKeyed(out.interiorLinkAdds, definitionId, key)
+  }
 }
 
 /**

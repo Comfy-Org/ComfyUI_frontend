@@ -46,6 +46,7 @@ class InteriorSink extends LGraphNode {
   constructor() {
     super('interior-sink')
     this.addInput('value', 'INT')
+    this.addInput('other', 'INT')
   }
 }
 
@@ -55,6 +56,8 @@ interface WorkflowOptions {
   docLink?: boolean
   /** A document link with the routed link's id but other endpoints. */
   collidingDocLink?: boolean
+  /** A document link with the routed link's id on the same nodes, slot 0. */
+  sameNodesDocLink?: boolean
   /** A root node holds the source's id, so the source gets another live id. */
   rootIdCollidesWithSource?: boolean
 }
@@ -62,6 +65,7 @@ interface WorkflowOptions {
 function workflow({
   docLink,
   collidingDocLink,
+  sameNodesDocLink,
   rootIdCollidesWithSource
 }: WorkflowOptions): WorkflowJSON {
   const graph = new LGraph()
@@ -83,6 +87,10 @@ function workflow({
     })
   if (collidingDocLink)
     source.connect(0, otherSink, 0, undefined, {
+      requestedId: toLinkId(ROUTED_LINK_ID)
+    })
+  if (sameNodesDocLink)
+    source.connect(0, sink, 0, undefined, {
       requestedId: toLinkId(ROUTED_LINK_ID)
     })
   graph.add(createTestSubgraphNode(subgraph, { id: HOST_ID }))
@@ -146,7 +154,7 @@ function routedAdd(nodeId: number): Op {
   }
 }
 
-function routedConnect(linkId: number, fromNode: number): Op {
+function routedConnect(linkId: number, fromNode: number, toSlot = 0): Op {
   return {
     ...envelope,
     op_id: `op-connect-${linkId}`,
@@ -156,8 +164,19 @@ function routedConnect(linkId: number, fromNode: number): Op {
     from_node: fromNode,
     from_slot: 0,
     to_node: SINK_ID,
-    to_slot: 0,
+    to_slot: toSlot,
     link_type: 'INT'
+  }
+}
+
+function routedDelete(nodeId: number): Op {
+  return {
+    ...envelope,
+    op_id: `op-delete-${nodeId}`,
+    op: 'delete_node',
+    path: [String(HOST_ID)],
+    node_id: nodeId,
+    removed_links: []
   }
 }
 
@@ -211,6 +230,18 @@ describe('revertRejected on a refused routed interior add', () => {
     expect(subgraph.getNodeById(remapped!.id)).toBe(remapped)
   })
 
+  it('removes an added node marked as not removable', () => {
+    const { adapter, subgraph } = startFollower()
+    const added = LiteGraph.createNode('interior-source')!
+    added.id = toNodeId(ADDED_ID)
+    added.ignore_remove = true
+    subgraph.add(added)
+
+    adapter.revertRejected('workflow', [routedAdd(ADDED_ID)])
+
+    expect(subgraph.getNodeById(toNodeId(ADDED_ID))).toBeFalsy()
+  })
+
   it('keeps an interior node the document holds', () => {
     const { adapter, subgraph } = startFollower()
     const kept = liveNode(subgraph, SOURCE_ID)
@@ -261,6 +292,43 @@ describe('revertRejected on a refused routed interior connect', () => {
     ])
 
     expect(sinkFeed(subgraph)).toBeNull()
+  })
+
+  it('removes the refused link on another input of the nodes a document link with its id joins', () => {
+    const { adapter, subgraph } = startFollower({ sameNodesDocLink: true })
+    subgraph.removeLink(toLinkId(ROUTED_LINK_ID))
+    const sink = liveNode(subgraph, SINK_ID)
+    liveNode(subgraph, SOURCE_ID).connect(0, sink, 1, undefined, {
+      requestedId: toLinkId(ROUTED_LINK_ID)
+    })
+    expect(sink.inputs[1].link).toBe(toLinkId(ROUTED_LINK_ID))
+
+    adapter.revertRejected('workflow', [
+      routedConnect(ROUTED_LINK_ID, SOURCE_ID, 1)
+    ])
+
+    expect(sink.inputs[1].link).toBeNull()
+  })
+
+  it('does not replay a document link whose origin the same refused batch deleted', () => {
+    const { adapter, subgraph } = startFollower({ docLink: true })
+    subgraph.remove(liveNode(subgraph, SOURCE_ID))
+    liveNode(subgraph, OTHER_SOURCE_ID).connect(
+      0,
+      liveNode(subgraph, SINK_ID),
+      0,
+      undefined,
+      { requestedId: toLinkId(ROUTED_LINK_ID) }
+    )
+
+    const outcome = adapter.revertRejected('workflow', [
+      routedDelete(SOURCE_ID),
+      routedConnect(ROUTED_LINK_ID, OTHER_SOURCE_ID)
+    ])
+
+    expect(sinkFeed(subgraph)).toBeNull()
+    expect(outcome).toMatchObject({ applied: true, failureCount: 0 })
+    expect(adapter.hasPendingFailure('workflow')).toBe(false)
   })
 
   it('puts back the document link the refused connect replaced', () => {

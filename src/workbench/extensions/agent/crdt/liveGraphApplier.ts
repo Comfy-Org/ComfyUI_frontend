@@ -2096,7 +2096,8 @@ export class LiveGraphApplier {
       for (const nodeId of nodeIds) {
         if (kept?.has(nodeId)) continue
         const live = this.takeInteriorNode(subgraph, definitionId, nodeId)
-        if (live) this.try(context, () => subgraph?.remove(live))
+        if (live)
+          this.try(context, () => subgraph?.remove(live, { force: true }))
       }
     }
   }
@@ -2109,32 +2110,53 @@ export class LiveGraphApplier {
   ): void {
     if (!deletes || deletes.size === 0) return
     const docLinks = readSubgraphInteriorLinks(doc)
+    const slotNames = readSubgraphInteriorSlotNames(doc)
     for (const [definitionId, linkKeys] of deletes) {
       const subgraph = graph.rootGraph.subgraphs.get(definitionId)
       if (!subgraph) continue
       const kept = docLinks.get(definitionId)
+      const names = slotNames.get(definitionId)
       for (const key of linkKeys) {
         const linkId = parseLinkId(key)
         const live =
           linkId === undefined ? undefined : subgraph.links.get(linkId)
-        if (!live || this.joinsDocLink(definitionId, live, kept?.get(key)))
+        if (
+          !live ||
+          this.joinsDocLink(subgraph, definitionId, live, kept?.get(key), names)
+        )
           continue
         this.try(context, () => subgraph.removeLink(live.id))
       }
     }
   }
 
+  /** Whether `live` joins the same nodes and slots as document `link`. */
   private joinsDocLink(
+    subgraph: LGraph,
     definitionId: string,
     live: LLink,
-    link: InteriorLink | undefined
+    link: InteriorLink | undefined,
+    slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined
   ): boolean {
-    if (!link) return false
-    const liveId = (docId: string) =>
-      this.liveInteriorId(definitionId, docId)?.toString()
+    if (!link || isInteriorIoEndpoint(link)) return false
+    const origin = this.liveInteriorNode(subgraph, definitionId, link.origin)
+    const target = this.liveInteriorNode(subgraph, definitionId, link.target)
+    if (!origin || !target) return false
     return (
-      String(live.origin_id) === liveId(link.origin) &&
-      String(live.target_id) === liveId(link.target)
+      live.origin_id === origin.id &&
+      live.target_id === target.id &&
+      live.origin_slot ===
+        liveOutputSlot(
+          origin,
+          slotNames?.get(link.origin)?.outputs,
+          link.originSlot
+        ) &&
+      live.target_slot ===
+        resolveLiveInputSlot(
+          target,
+          slotNames?.get(link.target)?.inputs,
+          link.targetSlot
+        )
     )
   }
 
@@ -2154,7 +2176,8 @@ export class LiveGraphApplier {
         if (this.docInteriorId(definitionId, liveId, types) !== undefined)
           continue
         const live = subgraph.getNodeById(toNodeId(liveId))
-        if (live) this.try(context, () => subgraph.remove(live))
+        if (live)
+          this.try(context, () => subgraph.remove(live, { force: true }))
       }
     }
   }
