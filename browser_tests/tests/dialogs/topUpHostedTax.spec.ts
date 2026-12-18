@@ -99,6 +99,55 @@ test.describe(
       })
     })
 
+    test('on a 390 px phone the tax summary fits and the note sits between Total due and the buttons', async ({
+      comfyPage
+    }) => {
+      const page = comfyPage.page
+      await page.setViewportSize({ width: 390, height: 844 })
+      const dialog = await openWithTwentyDollars(page, true)
+      await expect(dialog.summary).toContainText('$20.00 plus tax at checkout')
+
+      await continueToCheckout(page, dialog)
+
+      const totalDue = dialog.root.getByTestId('add-credits-opened-total-due')
+      const note = dialog.root.getByTestId('add-credits-opened-tax-note')
+      await expect(totalDue).toContainText('Total due$20.00 + tax')
+      await expect(note).toHaveText(TAX_NOTE)
+      await expect(
+        dialog.root.getByRole('button', { name: /tax/i })
+      ).toHaveCount(0)
+
+      const card = await dialog.root
+        .getByTestId('add-credits-dialog')
+        .boundingBox()
+      const totalBox = await totalDue.boundingBox()
+      const noteBox = await note.boundingBox()
+      const reopenBox = await dialog.reopenButton.boundingBox()
+      expect(card).not.toBeNull()
+      expect(totalBox).not.toBeNull()
+      expect(noteBox).not.toBeNull()
+      expect(reopenBox).not.toBeNull()
+      expect(
+        card!.x,
+        'dialog starts inside the viewport'
+      ).toBeGreaterThanOrEqual(0)
+      expect(
+        card!.x + card!.width,
+        'dialog ends inside the viewport'
+      ).toBeLessThanOrEqual(390)
+      expect(noteBox!.y, 'note sits below Total due').toBeGreaterThanOrEqual(
+        totalBox!.y + totalBox!.height
+      )
+      expect(
+        noteBox!.y + noteBox!.height,
+        'note sits above the footer buttons'
+      ).toBeLessThanOrEqual(reopenBox!.y)
+      expect(
+        await note.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        'note wraps instead of overflowing'
+      ).toBe(true)
+    })
+
     for (const served of [false, 'absent'] as const) {
       test(`a quote with hosted_checkout_required ${served} keeps the paid-at-checkout copy`, async ({
         comfyPage

@@ -1,17 +1,20 @@
 <template>
   <div :class="cn('flex flex-col gap-4 p-4', ui.body)">
     <p class="m-0 text-muted-foreground">{{ translate('opened.body') }}</p>
-    <dl
-      :class="
-        cn('m-0 flex flex-col gap-1 rounded-lg bg-secondary p-3', ui.summary)
-      "
+    <div
+      v-if="taxAtCheckout"
+      class="flex flex-col gap-2"
       data-testid="add-credits-opened-summary"
     >
-      <div class="flex justify-between">
-        <dt class="text-muted-foreground">{{ translate('opened.credits') }}</dt>
-        <dd class="m-0 tabular-nums">{{ credits }}</dd>
-      </div>
-      <template v-if="taxAtCheckout">
+      <dl :class="summaryBoxClass">
+        <div class="flex justify-between">
+          <dt class="text-muted-foreground">
+            {{ translate('opened.credits') }}
+          </dt>
+          <dd class="m-0 tabular-nums">{{ credits }}</dd>
+        </div>
+      </dl>
+      <dl :class="summaryBoxClass">
         <div class="flex justify-between">
           <dt class="text-muted-foreground">
             {{ translate('opened.subtotal') }}
@@ -22,12 +25,17 @@
           <dt class="text-muted-foreground">
             {{ translate('opened.estimatedTax') }}
           </dt>
-          <dd class="m-0">{{ translate('opened.taxShownOnStripe') }}</dd>
+          <dd class="m-0 text-muted-foreground">
+            {{ translate('opened.taxShownOnStripe') }}
+          </dd>
         </div>
-        <div class="flex justify-between">
-          <dt class="text-muted-foreground">
-            {{ translate('opened.totalDue') }}
-          </dt>
+      </dl>
+      <dl :class="summaryBoxClass">
+        <div
+          class="flex justify-between font-semibold"
+          data-testid="add-credits-opened-total-due"
+        >
+          <dt>{{ translate('opened.totalDue') }}</dt>
           <dd class="m-0 tabular-nums">
             {{
               translate('opened.totalPlusTax', {
@@ -36,8 +44,18 @@
             }}
           </dd>
         </div>
-      </template>
-      <div v-else class="flex justify-between">
+      </dl>
+    </div>
+    <dl
+      v-else
+      :class="summaryBoxClass"
+      data-testid="add-credits-opened-summary"
+    >
+      <div class="flex justify-between">
+        <dt class="text-muted-foreground">{{ translate('opened.credits') }}</dt>
+        <dd class="m-0 tabular-nums">{{ credits }}</dd>
+      </div>
+      <div class="flex justify-between">
         <dt class="text-muted-foreground">{{ translate('opened.amount') }}</dt>
         <dd class="m-0 tabular-nums">{{ format.money(amountCents) }}</dd>
       </div>
@@ -124,6 +142,10 @@ const {
 }>()
 
 const emit = defineEmits<{ reopen: []; close: [] }>()
+
+const summaryBoxClass = computed(() =>
+  cn('m-0 flex flex-col gap-1 rounded-lg bg-secondary p-3', ui.summary)
+)
 
 const refusalCopy = computed(() =>
   noticeCopyFor(refusal && { kind: 'refusal', refusal }, { translate, format })
