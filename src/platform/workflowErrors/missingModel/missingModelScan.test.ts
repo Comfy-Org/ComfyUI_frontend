@@ -2414,6 +2414,38 @@ describe('remote combo inventory', () => {
     expect(candidates[0].isMissing).toBeUndefined()
   })
 
+  it('corrects a shared definition value while a later host stays active', async () => {
+    const widget = makeComboWidget('file_name', 'sub\\selected.safetensors')
+    const inventory: { status: ComboWidgetInventoryStatus } = {
+      status: 'loading'
+    }
+    let release = () => {}
+    const settled = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    registerComboWidgetInventory(widget, {
+      getStatus: () => inventory.status,
+      waitForSettled: () => settled
+    })
+    const firstHost = makeNode(3, 'SharedHost')
+    const secondHost = makeNode(7, 'SharedHost')
+    const interior = Object.assign(
+      makeNode(5, 'RemoteFileNode', [widget], '3:5'),
+      { _testActiveExecutionIds: ['7:5'] }
+    )
+    const graph = makeGraph([firstHost, secondHost, interior])
+    const candidates = scanNodeModelCandidates(graph, interior, noAssetSupport)
+    firstHost.mode = 4
+
+    const verifying = verifyAssetSupportedCandidates(candidates)
+    widget.options.values = ['sub/selected.safetensors']
+    inventory.status = 'ready'
+    release()
+    await verifying
+
+    expect(widget.value).toBe('sub/selected.safetensors')
+  })
+
   it('leaves a promoted host value untouched once its last consumer is muted', async () => {
     const outerWidgetId = widgetId('graph', toNodeId(65), 'outer_ckpt')
     let release = () => {}

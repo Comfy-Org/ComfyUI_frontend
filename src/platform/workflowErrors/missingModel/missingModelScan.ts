@@ -406,7 +406,7 @@ function isValueNodeLive({
   ) {
     return false
   }
-  if (!promotedSources) return isExecutionPathActive(rootGraph, executionId)
+  if (!promotedSources) return true
   return promotedSources.some((source) =>
     isExecutionPathActive(rootGraph, source.executionId)
   )
