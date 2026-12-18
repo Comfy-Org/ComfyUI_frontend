@@ -21,6 +21,7 @@ export const MISSING_PACK_WORKFLOW = assetPath(
 
 const NO_BUILDS: WorkspaceDeploymentList = {
   builds_visible: true,
+  pick_required: false,
   pick_source: 'browser',
   items: []
 }

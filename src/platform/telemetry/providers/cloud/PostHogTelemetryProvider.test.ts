@@ -905,6 +905,38 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('captures the billing address correction funnel by workspace', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+      const workspace = { workspace_id: 'ws-tax' }
+
+      provider.trackBillingAddressCorrectionShown(workspace)
+      provider.trackBillingAddressCorrectionClicked(workspace)
+      provider.trackBillingAddressCorrectionSessionFailed({
+        ...workspace,
+        reason: 'conflict'
+      })
+      provider.trackBillingAddressCorrectionReturned({
+        ...workspace,
+        status: 'verified'
+      })
+
+      expect(hoisted.mockCapture.mock.calls).toEqual(
+        expect.arrayContaining([
+          ['billing:address_correction_shown', workspace],
+          ['billing:address_correction_clicked', workspace],
+          [
+            'billing:address_correction_session_failed',
+            { ...workspace, reason: 'conflict' }
+          ],
+          [
+            'billing:address_correction_returned',
+            { ...workspace, status: 'verified' }
+          ]
+        ])
+      )
+    })
+
     it('captures version update surface impressions with metadata', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick } from 'vue'
 
 import { ComfyApi } from '@comfyorg/api-client/ComfyApi'
+import { agentSocketPolicy } from '@comfyorg/api-client/agentWsPolicy'
 import { api } from '@/scripts/api'
 
 interface MockWebSocket {
@@ -56,7 +57,8 @@ describe('API Feature Flags', () => {
       const resettingApi = new ComfyApi({
         isCloud: false,
         featureFlagOverride: () => undefined,
-        onFreeMemory: () => {}
+        onFreeMemory: () => {},
+        socketPolicy: agentSocketPolicy
       })
       resettingApi.serverFeatureFlags.value = {
         account_a_feature: true,
@@ -203,7 +205,8 @@ describe('API Feature Flags', () => {
         const socketApi = new ComfyApi({
           isCloud: false,
           featureFlagOverride: () => undefined,
-          onFreeMemory: () => {}
+          onFreeMemory: () => {},
+          socketPolicy: agentSocketPolicy
         })
         void socketApi.init()
         wsEventHandlers['message']({
@@ -219,7 +222,8 @@ describe('API Feature Flags', () => {
       const socketApi = new ComfyApi({
         isCloud: false,
         featureFlagOverride: () => undefined,
-        onFreeMemory: () => {}
+        onFreeMemory: () => {},
+        socketPolicy: agentSocketPolicy
       })
       void socketApi.init()
       const onDelta = vi.fn()

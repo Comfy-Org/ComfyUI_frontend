@@ -532,6 +532,7 @@ describe('GraphView - deployment pick at startup', () => {
     mockDeploymentListing({
       items: [],
       builds_visible: true,
+      pick_required: false,
       gone_picked_deployment_id: 'dep-gone'
     })
     vi.spyOn(useDeploymentPickStore(), 'loadOnce')

@@ -4219,6 +4219,13 @@
       "tryAgain": "Try again"
     },
     "billingStatus": {
+      "billingAddress": {
+        "title": "Update your billing address",
+        "body": "We need a valid billing address to calculate tax on your next invoice.",
+        "action": "Update billing address",
+        "updated": "Your billing address is updated.",
+        "openFailed": "Couldn't open your billing profile. Try again."
+      },
       "outOfCredits": {
         "title": "Out of credits",
         "body": "Your team has used all its credits. Add more credits or wait until credits refill on {date}.",
@@ -4252,8 +4259,7 @@
           "title": "Auto top-up needs your billing address",
           "body": "We can’t work out tax without a billing address, so we skipped this top-up. You weren’t charged."
         },
-        "changeMonthlyLimit": "Change monthly limit",
-        "updateBillingAddress": "Update billing address"
+        "changeMonthlyLimit": "Change monthly limit"
       },
       "autoTopUpOff": {
         "title": "Auto top-up turned off",
@@ -5994,6 +6000,9 @@
       "description": "This workflow uses custom nodes you haven't installed yet.",
       "replacementInstruction": "Install these nodes to run this workflow, or replace them with installed alternatives. Missing nodes are highlighted in red on the canvas."
     }
+  },
+  "setGetConversion": {
+    "convertAll": "Convert Set/Get Nodes to Named Links"
   },
   "rerouteConversion": {
     "title": "Reroute nodes",

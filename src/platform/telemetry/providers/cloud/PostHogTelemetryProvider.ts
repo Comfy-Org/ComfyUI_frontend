@@ -114,6 +114,9 @@ import type {
   PageViewMetadata,
   PageVisibilityMetadata,
   PaymentRecoveryClickedMetadata,
+  BillingAddressCorrectionMetadata,
+  BillingAddressReturnedMetadata,
+  BillingAddressSessionFailedMetadata,
   AutoTopUpSkipRecoveryClickedMetadata,
   AutoTopUpSkipShownMetadata,
   PaymentRecoveryShownMetadata,
@@ -656,6 +659,39 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
 
   trackPaymentRecoveryClicked(metadata: PaymentRecoveryClickedMetadata): void {
     this.trackEvent(TelemetryEvents.PAYMENT_RECOVERY_CLICKED, metadata)
+  }
+
+  trackBillingAddressCorrectionShown(
+    metadata: BillingAddressCorrectionMetadata
+  ): void {
+    this.trackEvent(TelemetryEvents.BILLING_ADDRESS_CORRECTION_SHOWN, metadata)
+  }
+
+  trackBillingAddressCorrectionClicked(
+    metadata: BillingAddressCorrectionMetadata
+  ): void {
+    this.trackEvent(
+      TelemetryEvents.BILLING_ADDRESS_CORRECTION_CLICKED,
+      metadata
+    )
+  }
+
+  trackBillingAddressCorrectionSessionFailed(
+    metadata: BillingAddressSessionFailedMetadata
+  ): void {
+    this.trackEvent(
+      TelemetryEvents.BILLING_ADDRESS_CORRECTION_SESSION_FAILED,
+      metadata
+    )
+  }
+
+  trackBillingAddressCorrectionReturned(
+    metadata: BillingAddressReturnedMetadata
+  ): void {
+    this.trackEvent(
+      TelemetryEvents.BILLING_ADDRESS_CORRECTION_RETURNED,
+      metadata
+    )
   }
 
   trackAutoTopUpSkipShown(metadata: AutoTopUpSkipShownMetadata): void {

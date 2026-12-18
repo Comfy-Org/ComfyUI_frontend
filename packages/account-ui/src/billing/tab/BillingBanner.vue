@@ -78,26 +78,32 @@
             {{ copy.dismiss }}
           </CheckoutButton>
         </slot>
-        <slot
+        <div
           v-if="look.action"
-          name="action"
-          :action="look.action"
-          :href="look.href"
-          :label="copy.actions[look.action]"
-          :variant="actionVariant"
+          :class="
+            cn(
+              'flex w-full *:flex-1',
+              look.windowBreakpoint ? 'sm:w-auto' : '@2xl:w-auto'
+            )
+          "
         >
-          <BillingBannerActionButton
-            :class="
-              cn('w-full', look.windowBreakpoint ? 'sm:w-auto' : '@2xl:w-auto')
-            "
+          <slot
+            name="action"
+            :action="look.action"
             :href="look.href"
             :label="copy.actions[look.action]"
             :variant="actionVariant"
-            :size
-            :loading
-            @click="emit('action', look.action)"
-          />
-        </slot>
+          >
+            <BillingBannerActionButton
+              :href="look.href"
+              :label="copy.actions[look.action]"
+              :variant="actionVariant"
+              :size
+              :loading
+              @click="emit('action', look.action)"
+            />
+          </slot>
+        </div>
         <slot name="additional-actions" />
       </div>
     </div>

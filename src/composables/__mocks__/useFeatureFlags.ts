@@ -46,6 +46,7 @@ const defaultFlags: FeatureFlags = {
   workspaceBudgetsHardCapsEnabled: false,
   billingNewUxEnabled: false,
   billingAutoTopUpAtCheckoutEnabled: false,
+  billingAddressCorrectionEnabled: false,
   billingSdkRailEnabled: false,
   unifiedBillingSettingsEnabled: false,
   autoTopUpTaxNoticeEnabled: false,

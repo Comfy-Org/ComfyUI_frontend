@@ -11,6 +11,7 @@ type TestItem = { key: string; name: string }
 
 let mockedWidth: Ref<number>
 let mockedHeight: Ref<number>
+let mockedItemHeight: number
 
 vi.mock(import('@vueuse/core'), { spy: true })
 
@@ -22,7 +23,22 @@ beforeEach(() => {
     height: mockedHeight,
     stop: vi.fn()
   }))
+  mockedItemHeight = 100
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+    function (this: HTMLElement) {
+      return this.hasAttribute('data-virtual-grid-item')
+        ? new DOMRect(0, 0, 100, mockedItemHeight)
+        : new DOMRect()
+    }
+  )
 })
+
+function gridOf(cols: number) {
+  return {
+    display: 'grid',
+    gridTemplateColumns: Array.from({ length: cols }, () => '100px').join(' ')
+  }
+}
 
 function createItems(count: number): TestItem[] {
   return Array.from({ length: count }, (_, i) => ({
@@ -32,11 +48,7 @@ function createItems(count: number): TestItem[] {
 }
 
 describe('VirtualGrid', () => {
-  const defaultGridStyle = {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(4, 1fr)',
-    gap: '1rem'
-  }
+  const defaultGridStyle = gridOf(4)
 
   it.for([
     {
@@ -83,92 +95,50 @@ describe('VirtualGrid', () => {
     }
   )
 
-  it('renders items within the visible range', async () => {
-    const items = createItems(100)
-    mockedWidth.value = 400
-    mockedHeight.value = 200
+  function renderedNames() {
+    return screen.queryAllByText(/^Item \d+$/).map((el) => el.textContent)
+  }
 
-    render(VirtualGrid, {
-      props: {
-        items,
-        gridStyle: defaultGridStyle,
-        defaultItemHeight: 100,
-        defaultItemWidth: 100,
-        maxColumns: 4,
-        bufferRows: 1
-      },
-      slots: {
-        item: `<template #item="{ item }">
-          <div class="test-item">{{ item.name }}</div>
-        </template>`
-      },
-      container: document.body.appendChild(document.createElement('div'))
-    })
+  function firstScreenOf(cols: number) {
+    return createItems(2 * cols).map((item) => item.name)
+  }
 
-    await nextTick()
-
-    const renderedItems = screen.getAllByText(/^Item \d+$/)
-    expect(renderedItems.length).toBeGreaterThan(0)
-    expect(renderedItems.length).toBeLessThan(items.length)
-  })
-
-  it('provides correct index in slot props', async () => {
-    const items = createItems(20)
-    const receivedIndices: number[] = []
-    mockedWidth.value = 400
-    mockedHeight.value = 200
-
-    render(VirtualGrid, {
-      props: {
-        items,
-        gridStyle: defaultGridStyle,
-        defaultItemHeight: 50,
-        defaultItemWidth: 100,
-        maxColumns: 1,
-        bufferRows: 0
-      },
-      slots: {
-        item: ({ index }: { index: number }) => {
-          receivedIndices.push(index)
-          return null
+  it.for([1, 3, 4])(
+    'shows the first screen of a %i-column grid in order, without the end of the list',
+    async (cols) => {
+      render(VirtualGrid, {
+        props: { items: createItems(40), gridStyle: gridOf(cols) },
+        slots: {
+          item: `<template #item="{ item }"><div>{{ item.name }}</div></template>`
         }
-      },
-      container: document.body.appendChild(document.createElement('div'))
-    })
+      })
 
-    await nextTick()
+      await nextTick()
+      await nextTick()
 
-    expect(receivedIndices.length).toBeGreaterThan(0)
-    expect(receivedIndices[0]).toBe(0)
-    for (let i = 1; i < receivedIndices.length; i++) {
-      expect(receivedIndices[i]).toBe(receivedIndices[i - 1] + 1)
+      const firstScreen = firstScreenOf(cols)
+      expect(renderedNames().slice(0, firstScreen.length)).toEqual(firstScreen)
+      expect(renderedNames()).not.toContain('Item 39')
     }
-  })
+  )
 
-  it('respects maxColumns prop', async () => {
-    const items = createItems(10)
-    mockedWidth.value = 400
-    mockedHeight.value = 200
-
-    const { container } = render(VirtualGrid, {
-      props: {
-        items,
-        gridStyle: defaultGridStyle,
-        maxColumns: 2
-      },
-      container: document.body.appendChild(document.createElement('div'))
+  it('gives each slot the index of the item it shows', async () => {
+    render(VirtualGrid, {
+      props: { items: createItems(20), gridStyle: gridOf(3) },
+      slots: {
+        item: `<template #item="{ item, index }"><span>{{ index }}:{{ item.name }}</span></template>`
+      }
     })
 
     await nextTick()
+    await nextTick()
 
-    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
-    const gridElement = container.querySelector(
-      '[style*="display: grid"]'
-    ) as HTMLElement
-    expect(gridElement).not.toBeNull()
-    expect(gridElement.style.gridTemplateColumns).toBe(
-      'repeat(2, minmax(0, 1fr))'
-    )
+    const entries = screen.getAllByText(/^\d+:Item \d+$/)
+    expect(entries.length).toBeGreaterThan(0)
+    for (const entry of entries) {
+      const [index, name] = entry.textContent.split(':')
+      expect(name).toBe(`Item ${index}`)
+    }
   })
 
   it('renders empty when no items provided', async () => {
@@ -190,121 +160,27 @@ describe('VirtualGrid', () => {
     expect(renderedItems.length).toBe(0)
   })
 
-  it('forces cols to maxColumns when maxColumns is finite', async () => {
-    mockedWidth.value = 100
-    mockedHeight.value = 200
-
-    const items = createItems(20)
-    render(VirtualGrid, {
-      props: {
-        items,
-        gridStyle: defaultGridStyle,
-        defaultItemHeight: 50,
-        defaultItemWidth: 200,
-        maxColumns: 4,
-        bufferRows: 0
-      },
+  it('shows a fuller first screen when the grid style adds columns', async () => {
+    const { rerender } = render(VirtualGrid, {
+      props: { items: createItems(40), gridStyle: gridOf(2) },
       slots: {
-        item: `<template #item="{ item }">
-          <div class="test-item">{{ item.name }}</div>
-        </template>`
-      },
-      container: document.body.appendChild(document.createElement('div'))
+        item: `<template #item="{ item }"><div>{{ item.name }}</div></template>`
+      }
     })
 
     await nextTick()
+    await nextTick()
+    expect(renderedNames()).not.toContain('Item 7')
 
-    const renderedItems = screen.getAllByText(/^Item \d+$/)
-    expect(renderedItems.length).toBeGreaterThan(0)
-    expect(renderedItems.length % 4).toBe(0)
-  })
+    await rerender({ gridStyle: gridOf(4) })
+    await nextTick()
 
-  it.for([
-    { width: 400, expectedCols: 4 },
-    { width: 399, expectedCols: 3 },
-    { width: 1000, expectedCols: 4 },
-    { width: 50, expectedCols: 1 }
-  ])(
-    'fits $expectedCols columns of minItemWidth 100 in a $width px grid capped at 4',
-    async ({ width, expectedCols }) => {
-      mockedWidth.value = width
-      mockedHeight.value = 200
-
-      render(VirtualGrid, {
-        props: {
-          items: createItems(40),
-          gridStyle: defaultGridStyle,
-          defaultItemHeight: 100,
-          maxColumns: 4,
-          minItemWidth: 100,
-          bufferRows: 0
-        },
-        slots: {
-          item: `<template #item="{ item }">
-            <div>{{ item.name }}</div>
-          </template>`
-        },
-        container: document.body.appendChild(document.createElement('div'))
-      })
-
-      await nextTick()
-
-      expect(screen.getAllByText(/^Item \d+$/)).toHaveLength(2 * expectedCols)
-    }
-  )
-
-  it('remeasures items when the grid style changes', async () => {
-    const items = createItems(20)
-    let itemWidth = 200
-    const widthSpy = vi
-      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
-      .mockImplementation(function (this: HTMLElement) {
-        return this.hasAttribute('data-virtual-grid-item') ? itemWidth : 0
-      })
-    const heightSpy = vi
-      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
-      .mockImplementation(function (this: HTMLElement) {
-        return this.hasAttribute('data-virtual-grid-item') ? 100 : 0
-      })
-
-    try {
-      const { rerender } = render(VirtualGrid, {
-        props: {
-          items,
-          gridStyle: defaultGridStyle,
-          defaultItemHeight: 100,
-          defaultItemWidth: 200,
-          bufferRows: 0
-        },
-        slots: {
-          item: `<template #item="{ item }">
-            <div>{{ item.name }}</div>
-          </template>`
-        }
-      })
-
-      await nextTick()
-      expect(screen.getAllByText(/^Item \d+$/)).toHaveLength(4)
-
-      itemWidth = 100
-      await rerender({
-        gridStyle: {
-          ...defaultGridStyle,
-          gridTemplateColumns: 'repeat(4, 1fr)'
-        }
-      })
-      await nextTick()
-
-      expect(screen.getAllByText(/^Item \d+$/)).toHaveLength(8)
-    } finally {
-      widthSpy.mockRestore()
-      heightSpy.mockRestore()
-    }
+    const firstScreen = firstScreenOf(4)
+    expect(renderedNames().slice(0, firstScreen.length)).toEqual(firstScreen)
   })
 })
 
 const TILE_HEIGHT = 190
-const TILE_WIDTH = 129
 const PANEL_WIDTH = 414
 const PANEL_HEIGHT = 700
 const LIBRARY_SIZE = 2000
@@ -321,11 +197,7 @@ function createLibrary(): TestItem[] {
 }
 
 describe('VirtualGrid scrolled deep into a large library', () => {
-  const gridStyle = {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
-    gap: '0.5rem'
-  }
+  const gridStyle = gridOf(3)
 
   function renderLibrary(items: TestItem[]) {
     return render(VirtualGrid, {
@@ -333,7 +205,6 @@ describe('VirtualGrid scrolled deep into a large library', () => {
         items,
         gridStyle,
         defaultItemHeight: TILE_HEIGHT,
-        defaultItemWidth: TILE_WIDTH,
         bufferRows: 1
       },
       attrs: { 'data-testid': 'virtual-grid' },
@@ -353,6 +224,7 @@ describe('VirtualGrid scrolled deep into a large library', () => {
   beforeEach(() => {
     mockedWidth.value = PANEL_WIDTH
     mockedHeight.value = PANEL_HEIGHT
+    mockedItemHeight = TILE_HEIGHT
   })
 
   async function scrollTo(offset: number) {
@@ -397,13 +269,14 @@ describe('VirtualGrid scrolled deep into a large library', () => {
   })
 
   it('does not blank when the column count grows while scrolled deep', async () => {
-    renderLibrary(createLibrary())
+    const { rerender } = renderLibrary(createLibrary())
     await nextTick()
 
     await scrollTo(100_000)
     await nextTick()
 
     mockedWidth.value = PANEL_WIDTH * 2
+    await rerender({ gridStyle: gridOf(6) })
     await nextTick()
 
     expect(renderedNames().length).toBeGreaterThan(0)

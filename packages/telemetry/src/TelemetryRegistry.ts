@@ -91,6 +91,9 @@ import type {
   PageViewMetadata,
   PageVisibilityMetadata,
   PaymentRecoveryClickedMetadata,
+  BillingAddressCorrectionMetadata,
+  BillingAddressReturnedMetadata,
+  BillingAddressSessionFailedMetadata,
   AutoTopUpSkipRecoveryClickedMetadata,
   AutoTopUpSkipShownMetadata,
   PaymentRecoveryShownMetadata,
@@ -270,6 +273,38 @@ export class TelemetryRegistry implements TelemetryDispatcher {
   trackPaymentRecoveryClicked(metadata: PaymentRecoveryClickedMetadata): void {
     this.dispatch((provider) =>
       provider.trackPaymentRecoveryClicked?.(metadata)
+    )
+  }
+
+  trackBillingAddressCorrectionShown(
+    metadata: BillingAddressCorrectionMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackBillingAddressCorrectionShown?.(metadata)
+    )
+  }
+
+  trackBillingAddressCorrectionClicked(
+    metadata: BillingAddressCorrectionMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackBillingAddressCorrectionClicked?.(metadata)
+    )
+  }
+
+  trackBillingAddressCorrectionSessionFailed(
+    metadata: BillingAddressSessionFailedMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackBillingAddressCorrectionSessionFailed?.(metadata)
+    )
+  }
+
+  trackBillingAddressCorrectionReturned(
+    metadata: BillingAddressReturnedMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackBillingAddressCorrectionReturned?.(metadata)
     )
   }
 
