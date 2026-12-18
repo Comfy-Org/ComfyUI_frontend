@@ -12,6 +12,7 @@ import Menu from '@comfyorg/design-system/menu/Menu'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
+import { openSlotLabelField } from '@/core/graph/nameField/nameField'
 import { resolveInputValueSources } from '@/core/graph/subgraph/resolveInputValueSource'
 import type {
   EditableInputValueSource,
@@ -38,7 +39,6 @@ import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDra
 import NodeResizeHandle from '@/renderer/extensions/vueNodes/components/NodeResizeHandle.vue'
 import SlotConnectionDot from '@/renderer/extensions/vueNodes/components/SlotConnectionDot.vue'
 import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
-import { useDialogService } from '@/services/dialogService'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { getNodeByState } from '@/utils/graphTraversalUtil'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
@@ -250,13 +250,20 @@ function hidePortLinks(port: Port) {
     hideLinks(canvas, graphScopeOf(ioNode.subgraph), toHide.linkIds)
 }
 
-async function renamePort(port: Port) {
-  const name = await useDialogService().prompt({
-    title: t('g.rename'),
-    message: t('g.enterNewNamePrompt'),
-    defaultValue: port.displayName
-  })
-  if (name) editPort((node) => node.renameSlot(port, name))
+function renamePort(port: Port) {
+  const { canvas } = canvasStore
+  if (!canvas) return
+  const [x, y] = port.pos
+  openSlotLabelField(
+    canvas,
+    ioNode.subgraph,
+    {
+      nodeId: ioNode.id,
+      slot: ioNode.allSlots.findIndex((slot) => slot === port),
+      direction: ioNode.slotDirection
+    },
+    { x, y }
+  )
 }
 
 function isEditable(port: Port) {
@@ -331,7 +338,7 @@ function completesDoubleClick(event: PointerEvent, port: Port) {
   )
 }
 
-async function renameOnDoubleClick(event: PointerEvent, port: Port) {
+function renameOnDoubleClick(event: PointerEvent, port: Port) {
   const onControl =
     event.target instanceof Element &&
     !!event.target.closest('.lg-node-widgets, button')
@@ -345,7 +352,7 @@ async function renameOnDoubleClick(event: PointerEvent, port: Port) {
   if (!completesDoubleClick(event, port)) return
   pressing = undefined
   event.stopPropagation()
-  await renamePort(port)
+  renamePort(port)
 }
 
 function openPortMenu(event: MouseEvent, port: Port) {

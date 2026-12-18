@@ -28,8 +28,8 @@ import { renameNamedLinks } from '@/core/graph/namedOutputs/namedOutputs'
 import {
   nameFieldValue,
   submitNameField
-} from '@/core/graph/namedOutputs/nameField'
-import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
+} from '@/core/graph/nameField/nameField'
+import { useNameFieldStore } from '@/core/graph/nameField/nameFieldStore'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { CanvasItem } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
