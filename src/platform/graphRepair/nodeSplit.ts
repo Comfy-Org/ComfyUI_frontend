@@ -31,6 +31,7 @@ interface SplitNode {
 /** One node type replaced by several linked nodes: what each new node takes from it, how they link, and where its links land. */
 export interface NodeSplitRule {
   type: string
+  canRemove?: (node: LGraphNode) => boolean
   nodes: Readonly<Record<string, SplitNode>>
   connect: GraphRewrite['connect']
   /** By input name of the replaced node: the input its link moves to. */
@@ -39,7 +40,11 @@ export interface NodeSplitRule {
   outputs: Readonly<Record<string, OutputEnd>>
 }
 
-type NodeSplitSkipReason = RewriteBlocker | 'unmappedLink' | 'outOfRange'
+type NodeSplitSkipReason =
+  | RewriteBlocker
+  | 'unmappedLink'
+  | 'outOfRange'
+  | 'retainedData'
 
 export interface NodeSplitPlan {
   rewrites: GraphRewrite[]
@@ -124,6 +129,7 @@ function splitRewrite(
 ): GraphRewrite | NodeSplitSkipReason {
   const blocker = rewriteBlocker(graph, node)
   if (blocker) return blocker
+  if (rule.canRemove && !rule.canRemove(node)) return 'retainedData'
   const rewire = rewiredLinks(graph, node, rule)
   if (!rewire) return 'unmappedLink'
   const add: GraphRewrite['add'] = Object.entries(rule.nodes).map(

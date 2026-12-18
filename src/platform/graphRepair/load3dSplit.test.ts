@@ -1,7 +1,11 @@
 import type { InputSpec } from '@comfyorg/object-info-parser'
+import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
+import type { RecordingManager } from '@comfyorg/viewport3d/load3d/RecordingManager'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 
@@ -100,6 +104,50 @@ function origin(graph: LGraph, node: LGraphNode) {
 }
 
 describe('retiring Load 3D', () => {
+  it.for([
+    { name: 'active recording', active: true, retained: false },
+    { name: 'completed recording', active: false, retained: true },
+  ])(
+    'keeps the viewer with a $name until its recording is cleared',
+    ({ active, retained }) => {
+      const graph = new LGraph()
+      const old = LiteGraph.createNode('Load3D')
+      assert.exists(old)
+      graph.add(old)
+      old.widgets![2].value = 512
+      old.widgets![3].value = 768
+      const target = sink(graph, 'IMAGE')
+      old.connect('image', target, 0)
+      const hasRecording = vi.fn(() => retained)
+      const recording = fromPartial<RecordingManager>({ hasRecording })
+      const isRecording = vi.fn(() => active)
+      vi.spyOn(useLoad3dService(), 'getLoad3d').mockReturnValue(
+        fromPartial<Load3d>({
+          isRecording,
+          getRecordingManager: () => recording,
+        }),
+      )
+
+      expect(planNodeSplit(graph, [old], load3dSplit)).toEqual({
+        rewrites: [],
+        skipped: [{ node: old, reason: 'retainedData' }],
+      })
+      expect(planNodeSplit(graph, [old], load3dMeshSplit)).toEqual({
+        rewrites: [],
+        skipped: [{ node: old, reason: 'retainedData' }],
+      })
+      expect(graph.nodes).toEqual([old, target])
+      expect(origin(graph, target)).toBe('Load3D.image')
+
+      isRecording.mockReturnValue(false)
+      hasRecording.mockReturnValue(false)
+      expect(planNodeSplit(graph, [old], load3dSplit).rewrites).toHaveLength(1)
+      expect(
+        planNodeSplit(graph, [old], load3dMeshSplit).rewrites,
+      ).toHaveLength(1)
+    },
+  )
+
   it('moves its pictures to Render 3D and its scene data to Load 3D (Advanced)', () => {
     const graph = new LGraph()
     const old = LiteGraph.createNode('Load3D')

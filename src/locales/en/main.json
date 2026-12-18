@@ -6199,6 +6199,7 @@
       "virtualSource": "fed by a frontend-only node",
       "unmappedLink": "uses mesh_path or recording_video, which have no replacement",
       "outOfRange": "has a width or height the new nodes do not accept",
+      "retainedData": "has a video recording; stop, export if needed, then clear it before converting",
       "failed": "could not be converted"
     }
   },
@@ -6216,6 +6217,7 @@
       "virtualSource": "fed by a frontend-only node",
       "unmappedLink": "uses mesh_path, normal or recording_video, which Render Mesh does not replace",
       "outOfRange": "has a width or height outside what Render Mesh accepts",
+      "retainedData": "has a video recording; stop, export if needed, then clear it before converting",
       "failed": "could not be converted"
     }
   },
