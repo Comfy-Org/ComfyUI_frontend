@@ -142,7 +142,10 @@ import {
   restoreReroutes,
 } from './configureGraphPhases'
 import type { ConfiguredGraphData } from './configureGraphPhases'
-import { disconnectNodeForRemoval } from './connectivitySystem'
+import {
+  disconnectNodeForRemoval,
+  nodesBeingRemoved,
+} from './connectivitySystem'
 import { idMintModeFor } from './docBoundGraphs'
 import type { GraphCanonicalField } from './extensionPersistence'
 import {
@@ -345,8 +348,6 @@ export interface BaseLGraph {
   /** The root graph. */
   readonly rootGraph: LGraph
 }
-
-const nodesBeingRemoved = new WeakSet<LGraphNode>()
 
 function getRuntimeRootGraph(graph: LGraph): LGraph | undefined {
   return graph.rootGraph
@@ -1478,19 +1479,22 @@ export class LGraph
 
       this.setDirtyCanvas(true, true)
     } finally {
-      this.afterChange()
-      if (disconnectErrors.length) {
-        reportError(
-          new AggregateError(
-            disconnectErrors,
-            'Node disconnect observers failed',
-          ),
-          {
-            surface: 'graph',
-            errorType: 'failure_removing_graph_node',
-            context: { nodeId: node.id },
-          },
-        )
+      try {
+        this.afterChange()
+      } finally {
+        if (disconnectErrors.length) {
+          reportError(
+            new AggregateError(
+              disconnectErrors,
+              'Node disconnect observers failed',
+            ),
+            {
+              surface: 'graph',
+              errorType: 'failure_removing_graph_node',
+              context: { nodeId: node.id },
+            },
+          )
+        }
       }
     }
     this.change()
