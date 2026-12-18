@@ -70,13 +70,6 @@ export async function widgetValue(comfyPage: ComfyPage, name: string) {
   }, name)
 }
 
-export async function callbackCount(comfyPage: ComfyPage, name: string) {
-  return comfyPage.page.evaluate((widgetName) => {
-    const node = window.app!.graph.nodes.find((n) => n.type === 'KSampler')!
-    return Number(node.properties[`${widgetName}_callbacks`])
-  }, name)
-}
-
 export async function widgetRow(
   comfyPage: ComfyPage,
   name: string
