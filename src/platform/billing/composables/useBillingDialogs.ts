@@ -18,9 +18,6 @@ import { isCloud } from '@/platform/distribution/types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
-import InsufficientCreditsMemberDialog from '@/platform/billing/components/InsufficientCreditsMemberDialog.vue'
-import AddCreditsDialogContent from '@/platform/billing/components/AddCreditsDialogContent.vue'
-import TopUpCreditsDialogContentWorkspace from '@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import {
@@ -75,9 +72,11 @@ export function useBillingDialogs() {
     if (!canTopUp.value) {
       const outcome = DENIED_TOP_UP_OUTCOME[topUpDenial.value ?? 'unresolved']
       if (outcome === 'member') {
+        const { default: component } =
+          await import('@/platform/billing/components/InsufficientCreditsMemberDialog.vue')
         return dialogStore.showDialog({
           key: 'insufficient-credits-member',
-          component: InsufficientCreditsMemberDialog,
+          component,
           props: {
             onClose: () =>
               dialogStore.closeDialog({ key: 'insufficient-credits-member' })
@@ -99,11 +98,12 @@ export function useBillingDialogs() {
 
     const opensAddCreditsDialog =
       useFeatureFlags().flags.billingNewUxEnabled || opensLocalBillingHandoff()
+    const { default: component } = opensAddCreditsDialog
+      ? await import('@/platform/billing/components/AddCreditsDialogContent.vue')
+      : await import('@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue')
     return dialogStore.showDialog({
       key: 'top-up-credits',
-      component: opensAddCreditsDialog
-        ? AddCreditsDialogContent
-        : TopUpCreditsDialogContentWorkspace,
+      component,
       props: options,
       dialogComponentProps: {
         headless: true,
