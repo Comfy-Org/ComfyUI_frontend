@@ -843,7 +843,7 @@ describe('useCreditBanner', () => {
         case: 'over the monthly limit',
         skippedReload: OVER_LIMIT,
         title: 'Auto top-up skipped',
-        body: 'This top-up would cost $21.73 with tax, which is more than the $21.72 left in your monthly limit. You weren’t charged and no credits were added.',
+        body: 'This top-up would cost $21.73 with tax, which is more than the $21.72 left in your monthly limit. You weren’t charged.',
         action: 'Change monthly limit',
         href: 'https://platform.test/profile/billing',
         opened: [{ target: 'auto_top_up', action: 'manage' }]
@@ -852,7 +852,7 @@ describe('useCreditBanner', () => {
         case: 'without a billing address',
         skippedReload: NO_ADDRESS,
         title: 'Auto top-up needs your billing address',
-        body: 'We can’t work out tax without a billing address, so we skipped this top-up. You weren’t charged and no credits were added.',
+        body: 'We can’t work out tax without a billing address, so we skipped this top-up. You weren’t charged.',
         action: 'Update billing address',
         href: `${window.location.origin}/?settings=plan-credits&workspace=ws-billing`,
         opened: []

@@ -41,7 +41,6 @@ export function useAutoTopUpCardCopy() {
     limitTooltipNoDate: t(`${k}.limitTooltipNoDate`),
     limitTooltipWithTax: (date) => t(`${k}.limitTooltipWithTax`, { date }),
     limitTooltipWithTaxNoDate: t(`${k}.limitTooltipWithTaxNoDate`),
-    taxNote: t(`${k}.taxNote`),
     paused: (date) => t(`${k}.paused`, { date }),
     pausedNoDate: t(`${k}.pausedNoDate`),
     pausedByRemainder: (date) => t(`${k}.pausedByRemainder`, { date }),

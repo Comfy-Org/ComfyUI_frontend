@@ -42,7 +42,15 @@
             {{ view.title }}
           </span>
         </div>
-        <p :class="cn('m-0 pl-6 text-sm text-muted-foreground', classes?.body)">
+        <p
+          :class="
+            cn(
+              'm-0 text-sm text-muted-foreground',
+              look.windowBreakpoint ? 'sm:pl-6' : '@2xl:pl-6',
+              classes?.body
+            )
+          "
+        >
           {{ view.body }}
         </p>
       </div>
@@ -53,11 +61,7 @@
           $slots['additional-actions']
         "
         :class="
-          cn(
-            'flex shrink-0 flex-wrap items-center gap-2 pl-6',
-            look.windowBreakpoint ? 'sm:pl-0' : '@2xl:pl-0',
-            classes?.actions
-          )
+          cn('flex shrink-0 flex-wrap items-center gap-2', classes?.actions)
         "
       >
         <slot
@@ -83,6 +87,9 @@
           :variant="actionVariant"
         >
           <BillingBannerActionButton
+            :class="
+              cn('w-full', look.windowBreakpoint ? 'sm:w-auto' : '@2xl:w-auto')
+            "
             :href="look.href"
             :label="copy.actions[look.action]"
             :variant="actionVariant"

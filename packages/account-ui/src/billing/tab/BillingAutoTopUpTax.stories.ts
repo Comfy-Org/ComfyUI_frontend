@@ -17,7 +17,7 @@ import { billingBannerCopy } from './__fixtures__/bannerCopy'
 const OVER_LIMIT: BillingBannerView = {
   kind: 'autoTopUpSkipped',
   title: 'Auto top-up skipped',
-  body: 'This top-up would cost $21.73 with tax, which is more than the $21.72 left in your monthly limit. You weren’t charged and no credits were added.',
+  body: 'This top-up would cost $21.73 with tax, which is more than the $21.72 left in your monthly limit. You weren’t charged.',
   action: 'changeMonthlyLimit',
   href: 'https://platform.test/profile/billing'
 }
@@ -25,7 +25,7 @@ const OVER_LIMIT: BillingBannerView = {
 const NO_ADDRESS: BillingBannerView = {
   kind: 'autoTopUpSkipped',
   title: 'Auto top-up needs your billing address',
-  body: 'We can’t work out tax without a billing address, so we skipped this top-up. You weren’t charged and no credits were added.',
+  body: 'We can’t work out tax without a billing address, so we skipped this top-up. You weren’t charged.',
   action: 'updateBillingAddress',
   href: 'https://cloud.comfy.org/?settings=plan-credits&workspace=ws-1'
 }
