@@ -335,13 +335,6 @@ const INPUTS: Requirement[] = [
   },
   {
     group: 'Value behavior',
-    text: 'Single-line text runs the widget callback on each keystroke, not on Enter',
-    decision: INTENDED,
-    notTested:
-      'Team decision (RC1 item 8); the row above checks the node is still notified once, on commit.'
-  },
-  {
-    group: 'Value behavior',
     text: 'Disabled toggle ignores clicks',
     priority: 'MUST',
     tests: [
@@ -440,6 +433,11 @@ const INPUTS: Requirement[] = [
       {
         group: 'Value behavior',
         text: 'Read-only slider ignores clicks',
+        decision: INTENDED
+      },
+      {
+        group: 'Value behavior',
+        text: 'Single-line text runs the widget callback on each keystroke',
         decision: INTENDED
       },
       {
@@ -1081,7 +1079,7 @@ const PERF: Requirement[] = [
   },
   {
     group: 'Responsiveness',
-    text: 'Typing key-to-paint within 1.2× classic at 1,000 nodes',
+    text: 'Typing key-to-paint (p90) within 1.2× classic at 1,000 nodes; differences within one 8 ms Event Timing step count as equal',
     priority: 'MUST',
     tests: [
       t(
@@ -1092,7 +1090,7 @@ const PERF: Requirement[] = [
   },
   {
     group: 'Responsiveness',
-    text: 'Typing key-to-paint within 1.2× classic at 200 nodes',
+    text: 'Typing key-to-paint (p90) within 1.2× classic at 200 nodes; differences within one 8 ms Event Timing step count as equal',
     priority: 'MUST',
     tests: [
       t(

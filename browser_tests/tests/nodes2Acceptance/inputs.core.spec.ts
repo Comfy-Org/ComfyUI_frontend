@@ -260,9 +260,9 @@ for (const renderer of RENDERERS) {
             changes: [['acceptance_text', 'hello']],
             property: 'hello'
           })
-        expect((await notified()).version, 'graph version').toBeGreaterThan(
-          before.version
-        )
+        const after = await notified()
+        expect(after.version, 'graph version').toBeGreaterThan(before.version)
+        expect(after.changes, 'still one onWidgetChanged call').toHaveLength(1)
       })
 
       test('a disabled toggle with on/off labels ignores the click that turns an enabled one on', async ({
