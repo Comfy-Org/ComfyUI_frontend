@@ -195,6 +195,7 @@ export interface TopupQuoteFacts {
   readonly credits: number
   readonly paymentConfigured: boolean
   readonly balanceAfter?: TopupBalanceAfter
+  readonly hostedCheckoutRequired?: boolean
 }
 
 export type HostedCheckoutSession = Pick<

@@ -156,7 +156,11 @@ function trackTopupStarted(amountCents: number): void {
     outcome: 'pending',
     payment_intent_source: source,
     amount_cents: amountCents,
-    plan_line: planLine.value ?? 'none'
+    plan_line: planLine.value ?? 'none',
+    hosted_checkout_required:
+      quotedPayment?.amountCents === amountCents
+        ? quotedPayment.hostedCheckoutRequired
+        : undefined
   })
   if (checkoutReached) return
   const journey = activeOwnedJourney()
@@ -225,7 +229,13 @@ async function createHandoffCheckout(
 }
 
 let popupBlocked = false
-let quotedPayment: { amountCents: number; configured: boolean } | undefined
+let quotedPayment:
+  | {
+      amountCents: number
+      configured: boolean
+      hostedCheckoutRequired: boolean | undefined
+    }
+  | undefined
 
 function reservePurchaseTab() {
   const tab = reserveBillingTab()
@@ -317,11 +327,20 @@ const ports: AddCreditsPorts = {
   async quote(amountCents, signal) {
     const quoted = await quoteTopup(amountCents, signal)
     if (quoted === null) return { status: 'error' }
-    quotedPayment = { amountCents, configured: quoted.paymentConfigured }
-    const { credits, balanceAfter } = quoted
-    return balanceAfter === undefined
-      ? { status: 'ok', credits }
-      : { status: 'ok', credits, balanceAfter }
+    quotedPayment = {
+      amountCents,
+      configured: quoted.paymentConfigured,
+      hostedCheckoutRequired: quoted.hostedCheckoutRequired
+    }
+    const { credits, balanceAfter, hostedCheckoutRequired } = quoted
+    return {
+      status: 'ok',
+      credits,
+      ...(balanceAfter === undefined ? {} : { balanceAfter }),
+      ...(hostedCheckoutRequired === undefined
+        ? {}
+        : { hostedCheckoutRequired })
+    }
   },
   get activatesAutoTopUp() {
     return autoTopUpChoice.activatesAtCheckout()

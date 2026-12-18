@@ -7781,6 +7781,7 @@
     "credits": "{credits} credits",
     "creditsUnavailable": "— credits",
     "paidAtCheckout": "{amount}, paid at checkout",
+    "plusTaxAtCheckout": "{amount} plus tax at checkout",
     "continue": "Continue",
     "opening": "Opening…",
     "processing": {
@@ -7839,6 +7840,13 @@
       "body": "Credits are added to this workspace as soon as your payment goes through.",
       "credits": "Credits",
       "amount": "Amount",
+      "topUpCredits": "Top-up credits",
+      "subtotal": "Subtotal",
+      "estimatedTax": "Estimated tax",
+      "taxShownOnStripe": "Shown on Stripe",
+      "totalDue": "Total due",
+      "totalPlusTax": "{amount} + tax",
+      "taxNote": "Tax depends on your billing address. Stripe shows the exact amount before you pay.",
       "reopen": "Reopen checkout"
     },
     "close": "Close",

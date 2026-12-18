@@ -80,6 +80,7 @@ const hoisted = vi.hoisted(() => ({
   showSubscription: vi.fn<() => Promise<boolean>>(async () => true),
   cloudTabNavigate: vi.fn<(url: string) => void>(),
   paymentConfigured: true,
+  hostedCheckoutRequired: undefined as boolean | undefined,
   planLine: undefined as AddCreditsPlanLine | undefined,
   openTopupPurchase:
     vi.fn<
@@ -128,7 +129,10 @@ vi.mock(
         openTopupPurchase: hoisted.openTopupPurchase,
         quoteTopup: async () => ({
           credits: 10_550,
-          paymentConfigured: hoisted.paymentConfigured
+          paymentConfigured: hoisted.paymentConfigured,
+          ...(hoisted.hostedCheckoutRequired === undefined
+            ? {}
+            : { hostedCheckoutRequired: hoisted.hostedCheckoutRequired })
         })
       })
     }
@@ -1077,6 +1081,35 @@ describe('AddCreditsDialogContent top-up telemetry', () => {
     }
   )
 
+  it.for([true, false, undefined])(
+    'reports the served hosted checkout fact %s on each top-up started, including Reopen',
+    async (served) => {
+      hoisted.hostedCheckoutRequired = served
+      onTestFinished(() => {
+        hoisted.hostedCheckoutRequired = undefined
+      })
+      hoisted.createHostedCheckout.mockResolvedValue({
+        url: CHECKOUT_URL,
+        sessionId: 'cs_1'
+      })
+      const { user } = renderDialog({ atCheckout: false })
+      await screen.findByText('10,550 credits')
+
+      await user.click(continueButton())
+      await user.click(
+        await screen.findByRole('button', { name: /Reopen checkout/ })
+      )
+
+      const started = vi
+        .mocked(useTelemetry()!.trackBillingEvent)
+        .mock.calls.map(([event]) => event)
+        .filter((event) => event.stage === 'started')
+      expect(started).toHaveLength(2)
+      for (const event of started)
+        expect(event).toMatchObject({ hosted_checkout_required: served })
+    }
+  )
+
   it('offers no Choose a plan when the server denies opening Plans', async () => {
     hoisted.planLine = 'ended'
     onTestFinished(() => {
@@ -1241,6 +1274,31 @@ describe('AddCreditsDialogContent top-up telemetry', () => {
     )
     expect(hoisted.balanceIncreased).toBeUndefined()
   })
+})
+
+describe('AddCreditsDialogContent when tax is added at checkout', () => {
+  beforeEach(() => {
+    stubFirebaseAuthHarness()
+    hoisted.setupUrl.mockResolvedValue(null)
+  })
+  afterEach(() => {
+    hoisted.hostedCheckoutRequired = undefined
+  })
+
+  it.for([
+    { served: true, footer: '$50.00 plus tax at checkout' },
+    { served: false, footer: '$50.00, paid at checkout' },
+    { served: undefined, footer: '$50.00, paid at checkout' }
+  ])(
+    'reads "$footer" for a served hosted checkout fact of $served',
+    async ({ served, footer }) => {
+      hoisted.hostedCheckoutRequired = served
+      renderDialog({ atCheckout: false })
+
+      expect(await screen.findByText('10,550 credits')).toBeVisible()
+      expect(screen.getByText(footer)).toBeVisible()
+    }
+  )
 })
 
 describe('AddCreditsDialogContent above the served maximum', () => {
