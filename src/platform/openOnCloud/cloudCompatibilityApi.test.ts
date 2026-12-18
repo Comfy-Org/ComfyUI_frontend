@@ -98,6 +98,26 @@ describe(checkCloudCompatibility, () => {
     })
   })
 
+  it('reports that an older response cannot resolve a missing model', async () => {
+    registerCheckpointLoader()
+    workflowHas(
+      node('CheckpointLoaderSimple', { ckpt_name: 'sdxl.safetensors' })
+    )
+    cloudAnswers(
+      Response.json({
+        cloud: {
+          missing_node_types: [],
+          missing_models: [{ folder: 'checkpoints', name: 'sdxl.safetensors' }]
+        }
+      })
+    )
+
+    await expect(checkCloudCompatibility()).resolves.toEqual({
+      kind: 'checkFailed',
+      reason: 'busy'
+    })
+  })
+
   it.for([
     {
       uploadsEnabled: true,
@@ -306,6 +326,7 @@ describe(checkCloudCompatibility, () => {
 
   it('checks a previous upload by model in the signed-in workspace', async () => {
     const model = { folder: 'loras', name: 'model.safetensors' }
+    const missingModel = { ...model, requires_deployment: false }
     vi.mocked(useAuthStore().getWorkspaceAuthContext).mockResolvedValue({
       headers: { Authorization: 'Bearer workspace' },
       workspaceId: 'ws-upload'
@@ -314,14 +335,14 @@ describe(checkCloudCompatibility, () => {
       Response.json({
         cloud: {
           missing_node_types: [],
-          missing_models: [model]
+          missing_models: [missingModel]
         }
       })
     )
 
-    await expect(readCloudMissingModels([model], 'ws-upload')).resolves.toEqual(
-      [model]
-    )
+    await expect(
+      readCloudMissingModels([missingModel], 'ws-upload')
+    ).resolves.toEqual([missingModel])
     expect(requestBody()).toEqual({ node_types: [], models: [model] })
     expect(vi.mocked(fetch).mock.calls[0][1]?.headers).toMatchObject({
       Authorization: 'Bearer workspace'
@@ -457,7 +478,11 @@ describe(checkCloudCompatibility, () => {
         cloud: {
           missing_node_types: [],
           missing_models: [
-            { folder: 'text_encoders', name: 't5xxl_fp16.safetensors' }
+            {
+              folder: 'text_encoders',
+              name: 't5xxl_fp16.safetensors',
+              requires_deployment: false
+            }
           ]
         }
       })
@@ -467,7 +492,13 @@ describe(checkCloudCompatibility, () => {
       kind: 'missing',
       gaps: {
         nodePacks: [],
-        models: [{ folder: 'text_encoders', name: 't5xxl_fp16.safetensors' }]
+        models: [
+          {
+            folder: 'text_encoders',
+            name: 't5xxl_fp16.safetensors',
+            requires_deployment: false
+          }
+        ]
       }
     })
     expect(requestBody().models).toEqual([
