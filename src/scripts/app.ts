@@ -1,5 +1,5 @@
 import { insertItems } from '@/core/graph/clipboard/graphTransfer'
-import { until, useEventListener, useResizeObserver } from '@vueuse/core'
+import { useEventListener, useResizeObserver } from '@vueuse/core'
 import _ from 'es-toolkit/compat'
 import { reactive, unref, shallowRef } from 'vue'
 
@@ -451,9 +451,6 @@ export class ComfyApp implements IComfyApp {
   nodePreviewImages: Partial<Record<string, string[]>>
 
   private readonly rootGraphRef = shallowRef<LGraph | undefined>(undefined)
-  private readonly startupNodeTypesSettled = shallowRef(false)
-  private startupNodeTypesFailed = false
-  private graphLoadRequestCount = 0
 
   private get rootGraphInternal(): LGraph | undefined {
     return this.rootGraphRef.value
@@ -1221,17 +1218,11 @@ export class ComfyApp implements IComfyApp {
 
     await useSettingStore().activateExtensionSettingCallbacks()
 
-    let nodeTypesRegistered = false
-    try {
-      await bootstrapTracer.settle('bootstrap/extensions-init', () =>
-        useExtensionService().invokeExtensionsAsync('init')
-      )
-      await this.registerNodes()
-      nodeTypesRegistered = true
-    } finally {
-      this.startupNodeTypesFailed = !nodeTypesRegistered
-      this.startupNodeTypesSettled.value = true
-    }
+    await bootstrapTracer.settle('bootstrap/extensions-init', () =>
+      useExtensionService().invokeExtensionsAsync('init')
+    )
+
+    await this.registerNodes()
 
     this.addDropHandler()
 
@@ -1426,17 +1417,6 @@ export class ComfyApp implements IComfyApp {
     workflow: string | null | ComfyWorkflow = null,
     options: LoadGraphDataOptions & GraphActivationOptions = {}
   ): Promise<LoadedComfyWorkflow | boolean | undefined> {
-    const eligible =
-      options.isCurrent?.() !== false && options.isReady?.() !== false
-    const request = eligible
-      ? ++this.graphLoadRequestCount
-      : this.graphLoadRequestCount
-    if (
-      eligible &&
-      !this.isGraphReady &&
-      (await this.isHeldOrSuperseded(request))
-    )
-      return false
     return useMissingModelStore().whileWorkflowLoads(async () => {
       const { loaded, surfaceWarnings } = await this.enqueueGraphLoad(() =>
         this.loadGraphDataNow(graphData, clean, restore_view, workflow, options)
@@ -1459,11 +1439,6 @@ export class ComfyApp implements IComfyApp {
     }
   }
 
-  private async isHeldOrSuperseded(request: number): Promise<boolean> {
-    await until(this.startupNodeTypesSettled).toBe(true)
-    return this.startupNodeTypesFailed || request !== this.graphLoadRequestCount
-  }
-
   private async loadGraphDataNow(
     graphData: ComfyWorkflowJSON | undefined,
     clean: boolean,
@@ -1477,6 +1452,15 @@ export class ComfyApp implements IComfyApp {
     if (options.isCurrent?.() === false || options.isReady?.() === false)
       return { loaded: false }
     if (!clean && workflow instanceof ComfyWorkflow && !workflow.graph) {
+      return { loaded: false }
+    }
+    if (!this.isGraphReady) {
+      await useExtensionService().invokeExtensionsAsync(
+        'onGraphLoadError',
+        new Error(
+          'A workflow load was requested before the app finished starting'
+        )
+      )
       return { loaded: false }
     }
 
