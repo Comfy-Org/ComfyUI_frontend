@@ -136,7 +136,12 @@ In `report.html`:
 
 - **PASS**: Nodes 2.0 meets the requirement.
 - **FAIL**: Nodes 2.0 does not; the result column shows the measured value.
-- **TEST FAILED**: required results are missing, the Litegraph control failed, the test timed out, every failed Nodes 2.0 attempt failed in a fixture or hook rather than in the test itself (except on punted rows), or attempts disagreed across retries or repeated runs. The row says nothing about Nodes 2.0.
+- **TEST FAILED**: required results are missing, the Litegraph control failed, a test timed out, every failed Nodes 2.0 attempt failed in a fixture or hook rather than in the test itself, or attempts disagreed across retries or repeated runs. The row says nothing about Nodes 2.0. Two exceptions keep a real result visible:
+  - A test in the row that failed in the test itself makes the row FAIL, even if another of its tests timed out or failed in setup.
+  - A punted row stays FAIL (shown as SKIP on the acceptance page) when its Nodes 2.0 test times out or fails in setup, so neither can make a WON'T FIX row block.
+
+  A failed `expect` inside a fixture or hook, such as the wait for Nodes 2.0 to render the graph, counts as a failed check. The exception is the pack-load check (`expectPackLoaded`, step "Check the pack under test loaded"), whose failures are setup.
+
 - **NOT TESTED**: there is no reliable test for the requirement yet; the row says why.
 
 Criteria the acceptance review marked SKIP (not important), DON’T CARE (the difference does not matter), CHANGE (an intended Nodes 2.0 change) or DONE (behavior accepted) are left out of the results and totals and listed under **Left out by team decision** at the end. Record a decision with `decision` on the requirement in `browser_tests/reporters/nodes2Acceptance/requirements.ts`; its tests still run.

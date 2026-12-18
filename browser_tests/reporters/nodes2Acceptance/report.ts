@@ -74,15 +74,20 @@ const SECTIONS: Record<string, { title: string; note: string }> = {
 
 export const isAcceptanceProject = (project: string) => project in SECTIONS
 
+/** The step that checks a pack loaded; its failures are setup, not checks. */
+export const PACK_LOAD_STEP = 'Check the pack under test loaded'
+
 interface StepOutcome {
   category: string
+  title?: string
   error?: unknown
   steps?: readonly StepOutcome[]
 }
 
 const failedCheckWithin = (step: StepOutcome): boolean =>
-  (step.category === 'expect' && step.error !== undefined) ||
-  (step.steps ?? []).some(failedCheckWithin)
+  step.title !== PACK_LOAD_STEP &&
+  ((step.category === 'expect' && step.error !== undefined) ||
+    (step.steps ?? []).some(failedCheckWithin))
 
 /**
  * Whether a run's first error came from a fixture or hook rather than from the
@@ -202,9 +207,19 @@ function labeled(tested: RefRuns[], entry: RefRuns, text: string) {
   return tested.length > 1 ? `${entry.ref.title}: ${text}` : text
 }
 
+const unfinished = (run: RecordedTest) =>
+  run.status !== 'passed' && run.status !== 'failed'
+
 function invalidResult(tested: RefRuns[], punted: boolean): string | undefined {
+  const subjectVerdicts = (entry: RefRuns) =>
+    punted
+      ? entry.subject.map((run) => ({
+          ...run,
+          status: run.status === 'passed' ? 'passed' : 'failed'
+        }))
+      : entry.subject
   const inconsistent = tested.filter(
-    (entry) => !consistent(entry.subject) || !consistent(entry.classic)
+    (entry) => !consistent(subjectVerdicts(entry)) || !consistent(entry.classic)
   )
   if (inconsistent.length)
     return inconsistent
@@ -244,10 +259,14 @@ function invalidResult(tested: RefRuns[], punted: boolean): string | undefined {
     )
   if (incompleteComparison)
     return `Comparison did not complete: ${incompleteComparison.error || incompleteComparison.status}`
-  const unfinished = tested
-    .flatMap((entry) => entry.subject)
-    .find((run) => run.status !== 'passed' && run.status !== 'failed')
-  if (unfinished) return `Test ${unfinished.status} before reaching a result`
+  const failedInTest = failed.some(({ run }) => !run.failedInSetup)
+  const timedOut = tested.find((entry) => entry.subject.some(unfinished))
+  if (timedOut && !punted && !failedInTest)
+    return labeled(
+      tested,
+      timedOut,
+      `Test ${timedOut.subject.find(unfinished)!.status} before reaching a result`
+    )
   const missing = tested.filter(
     (entry) =>
       entry.subject.length === 0 ||
@@ -279,7 +298,7 @@ function measuredResult(runs: RecordedTest[]) {
 
 function outcome(tested: RefRuns[]): Pick<Row, 'nodes2' | 'result'> {
   const failed = tested.filter((entry) =>
-    entry.subject.some((run) => run.status === 'failed')
+    entry.subject.some((run) => run.status !== 'passed')
   )
   const measured = measuredResult(tested.flatMap((entry) => entry.subject))
   if (failed.length === 0)
@@ -294,7 +313,7 @@ function outcome(tested: RefRuns[]): Pick<Row, 'nodes2' | 'result'> {
         entry,
         (
           entry.subject.findLast(
-            (run) => run.status === 'failed' && !run.failedInSetup
+            (run) => run.status !== 'passed' && !run.failedInSetup
           ) ?? entry.subject.at(-1)!
         ).error
       )

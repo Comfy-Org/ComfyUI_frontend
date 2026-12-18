@@ -6,10 +6,11 @@ import type {
   Row
 } from '@e2e/reporters/nodes2Acceptance/report'
 import {
+  PACK_LOAD_STEP,
   buildSection,
+  failedInSetup,
   orderedSections,
   renderReport,
-  failedInSetup,
   summarizeError,
   summarizeMeasurement,
   totals
@@ -288,6 +289,81 @@ describe('buildSection', () => {
 
     expect(row.nodes2).toBe('fail')
   })
+
+  const TIMEOUT = 'Test timeout of 30000ms exceeded.'
+
+  it('fails a row on another test failure when one of its tests timed out', () => {
+    const row = rowNamed(
+      rows(
+        [
+          ...packPair(LORA_TEST, {
+            status: 'failed',
+            error: 'Expected: 3',
+            failedInSetup: false
+          }),
+          ...packPair(SEED_TEST, { status: 'timedOut', error: TIMEOUT })
+        ],
+        'nodes2-acceptance-packs'
+      ),
+      LORA_REQUIREMENT
+    )
+
+    expect(row.nodes2).toBe('fail')
+    expect(row.result).toContain('Expected: 3')
+  })
+
+  it('names the test that timed out when no other test in the row failed', () => {
+    const row = rowNamed(
+      rows(
+        [
+          ...packPair(LORA_TEST, {}),
+          ...packPair(SEED_TEST, { status: 'timedOut', error: TIMEOUT })
+        ],
+        'nodes2-acceptance-packs'
+      ),
+      LORA_REQUIREMENT
+    )
+
+    expect(row).toMatchObject({
+      nodes2: 'testFailed',
+      result: `${SEED_TEST}: Test timedOut before reaching a result`
+    })
+  })
+
+  it.for([
+    ['times out', [{ status: 'timedOut', error: TIMEOUT }]],
+    [
+      'times out on one retry and fails on the next',
+      [
+        { status: 'timedOut', error: TIMEOUT },
+        { status: 'failed', error: 'Expected: 1', failedInSetup: false }
+      ]
+    ]
+  ] as const)(
+    'keeps a punted row failing when its Nodes 2.0 test %s',
+    ([, attempts]) => {
+      const row = rowNamed(
+        rows(
+          [
+            recorded({ title: SLIDER_TEST, renderer: 'classic' }),
+            ...attempts.map((attempt) =>
+              recorded({
+                title: SLIDER_TEST,
+                describe: 'Node input acceptance: Nodes 2.0',
+                renderer: 'nodes2',
+                ...attempt
+              })
+            ),
+            ...pair({ title: SLIDER_2D_TEST }, {})
+          ],
+          'nodes2-acceptance-packs'
+        ),
+        SLIDERS_REQUIREMENT
+      )
+
+      expect(row.nodes2).toBe('fail')
+    }
+  )
 
   it('judges a row without its compatibility-pack stand-in checks when they did not run', () => {
     const tests = [
@@ -653,6 +729,24 @@ describe('failedInSetup', () => {
       [{ category: 'hook' }, { category: 'expect', error: {} }]
     ],
     ['a throw in the test body', false, [{ category: 'hook' }]],
+    [
+      'a failed expect inside the pack-load step',
+      true,
+      [
+        {
+          category: 'hook',
+          error: {},
+          steps: [
+            {
+              category: 'test.step',
+              title: PACK_LOAD_STEP,
+              error: {},
+              steps: [{ category: 'expect', error: {} }]
+            }
+          ]
+        }
+      ]
+    ],
     [
       'a teardown error after a failed expect',
       false,
