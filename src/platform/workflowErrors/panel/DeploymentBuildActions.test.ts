@@ -346,6 +346,7 @@ describe('DeploymentBuildActions', () => {
     function listingOn(running: WorkspaceDeployment): WorkspaceDeploymentList {
       return {
         builds_visible: true,
+        pick_required: false,
         picked_deployment_id: running.deployment_id,
         pick_source: 'browser',
         items: [running]

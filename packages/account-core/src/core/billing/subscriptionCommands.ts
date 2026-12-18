@@ -153,6 +153,7 @@ const PlanInfoSchema = zPreviewPlanInfo.extend({
 })
 
 const PreviewSchema = zPreviewSubscribeResponse.extend({
+  tax_cents: wireCents.nonnegative().optional(),
   amount_due_cents: wireCents.optional(),
   cost_next_period_cents: wireCents,
   cost_today_cents: wireCents,
