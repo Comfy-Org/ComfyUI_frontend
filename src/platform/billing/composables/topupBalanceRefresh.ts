@@ -90,8 +90,24 @@ export function watchForTopupBalanceUpdate({
     }
   }
 
-  function shouldCheckPayment(increased: boolean): boolean {
-    return increased || (canVerifyReceipt?.() ?? verifyingPayment)
+  let pendingBalance: Promise<boolean> | undefined
+  function refreshBalance() {
+    pendingBalance ??= refresh().finally(() => {
+      pendingBalance = undefined
+    })
+    return pendingBalance
+  }
+
+  async function checkPayment() {
+    const balance = refreshBalance()
+    const bound = canVerifyReceipt?.()
+    if (!bound) {
+      const increased = await balance
+      const retry = bound === undefined && verifyingPayment
+      if (stopped || !(increased || retry)) return
+    }
+    verifyingPayment = (await refreshDependents()) === 'retry'
+    if (!verifyingPayment) stop()
   }
 
   async function onReturn() {
@@ -103,13 +119,9 @@ export function watchForTopupBalanceUpdate({
     const isStopped = () => stopped
 
     for (const gap of gaps) {
-      await wait(gap)
+      if (gap > 0) await wait(gap)
       if (isStopped()) return
-      const increased = await refresh()
-      if (isStopped()) return
-      if (!shouldCheckPayment(increased)) continue
-      verifyingPayment = (await refreshDependents()) === 'retry'
-      if (!verifyingPayment) return stop()
+      await checkPayment()
       if (isStopped()) return
     }
 

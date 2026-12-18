@@ -411,6 +411,26 @@ describe('AddCreditsDialogContent auto top-up with the purchase', () => {
     ).toBeVisible()
   })
 
+  it('lands the hosted payment while billing status is still loading', async () => {
+    vi.mocked(watchForTopupBalanceUpdate).mockReset()
+    const status = deferred<void>()
+    const billing = mockBillingContext()
+    vi.mocked(billing.fetchStatus).mockReturnValue(status.promise)
+    await payWithAutoTopUp(ACTIVATED_CHECKOUT)
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+
+    try {
+      document.dispatchEvent(new Event('visibilitychange'))
+      await waitFor(() => expect(billing.fetchStatus).toHaveBeenCalled())
+      expect(
+        await screen.findByTestId('add-credits-auto-top-up-on')
+      ).toBeVisible()
+      expect(hoisted.createHostedCheckout).toHaveBeenCalledOnce()
+    } finally {
+      status.resolve(undefined)
+    }
+  })
+
   it('checks the hosted session when spending masks the credit grant', async () => {
     vi.mocked(watchForTopupBalanceUpdate).mockReset()
     const balance: BalanceInfo = {
@@ -563,6 +583,67 @@ describe('AddCreditsDialogContent auto top-up with the purchase', () => {
     }
     expect(screen.getByTestId('add-credits-reopen')).toBeEnabled()
   })
+
+  it('keeps the original checkout while a delayed payment is processing', async () => {
+    const { user } = await payWithAutoTopUp({ state: 'payment_processing' })
+    expect(await hoisted.balanceIncreased!()).toBe('retry')
+    const reopen = screen.getByTestId('add-credits-reopen')
+    await user.click(reopen)
+    expect(hoisted.createHostedCheckout).toHaveBeenCalledOnce()
+    expect(reopen).toBeDisabled()
+    expect(screen.queryByText('Credits added')).toBeNull()
+
+    vi.mocked(billingApi.getTopupCheckout)
+      .mockResolvedValueOnce(servedCheckout({ state: 'open' }))
+      .mockResolvedValueOnce(
+        servedCheckout({ session_id: 'cs_other', state: 'failed' })
+      )
+      .mockResolvedValueOnce(servedCheckout(ACTIVATED_CHECKOUT))
+    expect(await hoisted.balanceIncreased!()).toBe('retry')
+    expect(await hoisted.balanceIncreased!()).toBe('retry')
+    await nextTick()
+    expect(reopen).toBeDisabled()
+
+    await hoisted.balanceIncreased!()
+    expect(billingApi.getTopupCheckout).toHaveBeenLastCalledWith(
+      'cs_1',
+      expect.any(AbortSignal)
+    )
+    expect(
+      await screen.findByTestId('add-credits-auto-top-up-on')
+    ).toBeVisible()
+  })
+
+  it.for(['failed', 'expired'] as const)(
+    'cancels an in-flight Reopen during processing and allows retry after %s',
+    async (state) => {
+      const { user } = await payWithAutoTopUp({ state: 'payment_processing' })
+      const replacement = deferred<{ url: string; sessionId: string }>()
+      hoisted.createHostedCheckout.mockReturnValueOnce(replacement.promise)
+      await user.click(screen.getByTestId('add-credits-reopen'))
+      await waitFor(() =>
+        expect(hoisted.createHostedCheckout).toHaveBeenCalledTimes(2)
+      )
+
+      expect(await hoisted.balanceIncreased!()).toBe('retry')
+      replacement.resolve({ url: CHECKOUT_URL, sessionId: 'cs_2' })
+      await waitFor(() => expect(openedTabs[1].close).toHaveBeenCalledOnce())
+      expect(hoisted.cloudTabNavigate).toHaveBeenCalledOnce()
+      const reopen = screen.getByTestId('add-credits-reopen')
+      expect(reopen).toBeDisabled()
+
+      vi.mocked(billingApi.getTopupCheckout).mockResolvedValueOnce(
+        servedCheckout({ state })
+      )
+      expect(await hoisted.balanceIncreased!()).toBe('retry')
+      await nextTick()
+      expect(reopen).toBeEnabled()
+      await user.click(reopen)
+      await waitFor(() =>
+        expect(hoisted.cloudTabNavigate).toHaveBeenCalledTimes(2)
+      )
+    }
+  )
 
   it('closes a pending Reopen tab when payment lands before setup loads', async () => {
     const { user } = await payWithAutoTopUp({

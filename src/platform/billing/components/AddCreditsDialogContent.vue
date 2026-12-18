@@ -496,7 +496,7 @@ const ports: AddCreditsPorts = {
     return result
   },
   reserveTab: opensHandoff ? reserveBillingHandoffTab : reservePurchaseTab,
-  watchPayment(landed, purchasePaid) {
+  watchPayment(landed, paymentChanged) {
     if (!ownsCheckout(ownedCheckout)) return () => {}
     paymentWatched = true
     usePendingTopup().startPendingTopup()
@@ -533,10 +533,21 @@ const ports: AddCreditsPorts = {
         receipt.session_id !== sessionId
       )
         return undefined
-      if (receipt.state !== 'fulfilled' && receipt.state !== 'credits_applying')
-        return undefined
-      purchasePaid()
-      return receipt
+      switch (receipt.state) {
+        case 'payment_processing':
+          paymentChanged('processing')
+          return undefined
+        case 'failed':
+        case 'expired':
+          paymentChanged('failed')
+          return undefined
+        case 'fulfilled':
+        case 'credits_applying':
+          paymentChanged('paid')
+          return receipt
+        case 'open':
+          return undefined
+      }
     }
 
     let warnedFor: OwnedCheckout | undefined
@@ -558,7 +569,7 @@ const ports: AddCreditsPorts = {
       if (!checkout.enrollmentRequested) return landed()
       if (receipt.autoTopUpActivation !== 'pending')
         return landed(purchaseActivationOutcome(receipt))
-      purchasePaid()
+      paymentChanged('paid')
       return finishActivation(checkout, () =>
         waitForPurchaseActivation(
           (signal) => readTopupPurchaseReceipt(purchaseId, signal),

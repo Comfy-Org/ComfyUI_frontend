@@ -163,6 +163,29 @@ describe('watchForTopupBalanceUpdate', () => {
     expect(fetchBalance).toHaveBeenCalledTimes(2)
   })
 
+  it('retries a bound receipt without overlapping slow balance requests', async () => {
+    let finish!: (value: number) => void
+    fetchBalance.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve
+      })
+    )
+    const onBalanceIncreased = vi
+      .fn<() => Promise<'retry' | void>>()
+      .mockResolvedValueOnce('retry')
+      .mockResolvedValue(undefined)
+    watchForTopupBalanceUpdate({
+      source,
+      onBalanceIncreased,
+      canVerifyReceipt: () => true
+    })
+    returnToApp()
+    await vi.advanceTimersByTimeAsync(2_000)
+    finish(6_000)
+    expect(onBalanceIncreased).toHaveBeenCalledTimes(2)
+    expect(fetchBalance).toHaveBeenCalledOnce()
+  })
+
   it('leaves dependents alone while the balance is unchanged', async () => {
     const onBalanceIncreased = vi.fn(async () => {})
 
