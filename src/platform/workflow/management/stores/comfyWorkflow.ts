@@ -608,10 +608,14 @@ export class ComfyWorkflow extends UserFile {
     return this.storedGraphId ?? undefined
   }
 
-  readStoredContent(): Promise<void> {
-    return loadStoredWorkflowContent(this, workflowRuntime(), false, () =>
+  async readStoredContent(): Promise<void> {
+    await loadStoredWorkflowContent(this, workflowRuntime(), false, () =>
       super.load()
     )
+    if (this.changeTracker) return
+    const content = readDraftContent(this) ?? this.originalContent ?? ''
+    this.storedGraphId = parseGraphId(content) ?? null
+    super.unload()
   }
 
   /** Take ownership of `graph`, disposing any previously owned instance. */
