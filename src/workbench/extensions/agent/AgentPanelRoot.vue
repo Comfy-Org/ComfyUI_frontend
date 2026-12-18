@@ -273,6 +273,8 @@ onBeforeUnmount(startCrdtLog())
 
 const rest = createAgentRestClient()
 
+const composerStore = useAgentComposerStore()
+const promptQueueStore = useAgentPromptQueueStore()
 const authStore = useAuthStore()
 const apiKeyAuthStore = useApiKeyAuthStore()
 const teamWorkspaceStore = useTeamWorkspaceStore()
@@ -290,7 +292,12 @@ const {
       teamWorkspaceStore.activeWorkspaceId,
       desktopHostUser.value?.workspaceId
     ),
-  () => authStore.isInitialized
+  () => authStore.isInitialized,
+  (previousAccount) => {
+    promptQueueStore.clearAccountQueues()
+    composerStore.clearAccountDrafts(previousAccount)
+    conversationStore.resetForAccountChange()
+  }
 )
 
 retainIdentity({
@@ -531,18 +538,6 @@ function onStandingPaywallShown(): void {
 const workflowStore = useWorkflowStore()
 const workflowService = useWorkflowService()
 const bindingStore = useAgentWorkflowTabBindingStore()
-const composerStore = useAgentComposerStore()
-if (isCloud) {
-  watch(
-    () => authStore.userId ?? apiKeyAuthStore.currentUser?.id,
-    (_, previous) => {
-      if (previous == null) return
-      composerStore.clearAccountDrafts()
-      conversationStore.resetForAccountChange()
-    }
-  )
-}
-const promptQueueStore = useAgentPromptQueueStore()
 const { selectedWorkflow: selectedTarget } = storeToRefs(agentPanelStore)
 const { dismissedSelectionSignature } = storeToRefs(agentPanelStore)
 const workflowResolver = useAgentWorkflowResolver({

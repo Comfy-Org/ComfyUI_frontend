@@ -16,6 +16,7 @@ import {
   getWorkspaceId,
   StorageKeys
 } from '@/platform/workflow/persistence/base/storageKeys'
+import { removeAccountDrafts } from './removeAccountDrafts'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 
 import type { AgentInputMethod } from '@comfyorg/telemetry/types'
@@ -1348,7 +1349,8 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
 
   const deferredReloadBackups = shallowRef<PendingSendBackup[]>([])
 
-  function clearAccountDrafts(): void {
+  function clearAccountDrafts(previousAccount: string): void {
+    removeAccountDrafts(previousAccount)
     keptDrafts.clear()
     activeCaptures.clear()
     draftOwners.clear()

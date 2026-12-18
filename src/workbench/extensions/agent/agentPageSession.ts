@@ -84,7 +84,8 @@ let session: PageSessionInternals | null = null
 
 function create(
   readIdentity: SocketIdentitySource,
-  authInitialized: () => boolean
+  authInitialized: () => boolean,
+  onAccountExit: (account: string) => void
 ): PageSessionInternals {
   assert(
     session === null,
@@ -113,6 +114,15 @@ function create(
     })
 
     const identity = computed<SocketIdentity>(() => readIdentity())
+    if (isCloud) {
+      watch(
+        () => identity.value[0],
+        (_, previous) => {
+          if (previous !== null) onAccountExit(previous)
+        },
+        { flush: 'sync' }
+      )
+    }
     let identityResetPending = false
     const signedOut = computed(
       () => isCloud && identity.value[0] === null && authInitialized()
@@ -178,9 +188,10 @@ function create(
 /** Resolve the page's agent resources, installing only the first call's sources. */
 export function useAgentPageSession(
   readIdentity: SocketIdentitySource,
-  authInitialized: () => boolean = () => true
+  authInitialized: () => boolean = () => true,
+  onAccountExit: (account: string) => void = () => {}
 ): AgentPageSession {
-  session ??= create(readIdentity, authInitialized)
+  session ??= create(readIdentity, authInitialized, onAccountExit)
   return session
 }
 
