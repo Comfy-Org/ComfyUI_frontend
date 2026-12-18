@@ -735,6 +735,35 @@ function liveTargetInput(
   }
 }
 
+/**
+ * Pairs live widgets with the slots of a saved positional array. Rows past a
+ * group controller's saved count are pending inserts with no saved slot, so
+ * when `skipInserted` is set they do not consume a position.
+ */
+function savedSlots(saved: readonly unknown[], skipInserted: boolean) {
+  const rows = new Map<string, number>()
+  let next = 0
+  const pendingRow = (name: string): boolean =>
+    [...rows].some(([controller, count]) => {
+      if (!name.startsWith(`${controller}.`)) return false
+      const row = Number(name.slice(controller.length + 1).split('.')[0])
+      return Number.isInteger(row) && row >= count
+    })
+  return {
+    get exhausted() {
+      return next >= saved.length
+    },
+    claim(widget: IBaseWidget): { value: unknown } | null {
+      if (next >= saved.length) return null
+      if (skipInserted && pendingRow(widget.name)) return null
+      const value = saved[next++]
+      if (isDynamicGroupController(widget) && typeof value === 'number')
+        rows.set(widget.name, value)
+      return { value }
+    }
+  }
+}
+
 function serializableWidgets(node: LGraphNode): IBaseWidget[] {
   return (node.widgets ?? []).filter((widget) => widget.serialize !== false)
 }
@@ -2065,6 +2094,30 @@ export class LiveGraphApplier {
     return subgraph.getNodeById(liveId) ?? null
   }
 
+  /**
+   * The document id of live interior node `liveId` in `definitionId`, pairing
+   * the definition's interiors first if no frame has yet.
+   */
+  docInteriorId(
+    definitionId: string,
+    liveId: string,
+    docTypes: ReadonlyMap<string, string | undefined> | undefined
+  ): string | undefined {
+    const subgraph = this.deps.getGraph()?.rootGraph.subgraphs.get(definitionId)
+    if (subgraph && docTypes && !this.interiorIds.has(definitionId)) {
+      this.recordInteriorMapping(
+        definitionId,
+        [...docTypes].map(([id, type]) => ({ id, type })),
+        subgraph.nodes
+      )
+    }
+    const mapping = this.interiorIds.get(definitionId)
+    if (!mapping) return liveId
+    for (const [docId, mapped] of mapping)
+      if (String(mapped) === liveId) return docId
+    return mapping.has(liveId) ? undefined : liveId
+  }
+
   private liveInteriorId(
     definitionId: string,
     nodeId: string
@@ -2381,8 +2434,17 @@ export class LiveGraphApplier {
     names: ReadonlySet<string> | 'all',
     mode: ApplyMode
   ): void {
-    if (names === 'all' || Array.isArray(widgets)) {
+    if (names === 'all') {
       this.applyWidgets(live, widgets as DocNode['widgets'], mode)
+      return
+    }
+    if (Array.isArray(widgets)) {
+      if (live.isSubgraphNode()) {
+        this.applyWidgets(live, widgets as DocNode['widgets'], mode)
+        return
+      }
+      this.applyPositionalWidgets(live, widgets, names)
+      this.unappliedRegrownRows.delete(live)
       return
     }
     const regrown = this.regrownRows(live, Object.keys(widgets), names)
@@ -2488,17 +2550,24 @@ export class LiveGraphApplier {
     }
   }
 
-  private applyPositionalWidgets(node: LGraphNode, widgets: unknown[]): void {
+  private applyPositionalWidgets(
+    node: LGraphNode,
+    widgets: readonly unknown[],
+    only?: ReadonlySet<string>
+  ): void {
     let live = serializableWidgets(node)
-    for (
-      let index = 0;
-      index < Math.min(widgets.length, live.length);
-      index++
-    ) {
+    const slots = savedSlots(widgets, only !== undefined)
+    for (let index = 0; index < live.length; index++) {
       const widget = live[index]
-      const entry: [string, unknown] = [widget.name, widgets[index]]
+      const slot = slots.claim(widget)
+      if (slot === null) {
+        if (slots.exhausted) return
+        continue
+      }
+      if (only && !only.has(widget.name)) continue
+      const entry: [string, unknown] = [widget.name, slot.value]
       if (!isWidgetEntry(entry)) continue
-      this.applyWidgetRound(node, [entry], widgets)
+      this.applyWidgetRound(node, [entry], widgets as unknown[])
       if (!isDynamicGroupController(widget)) continue
       if (!reachesDynamicGroupRowCount(widget, entry[1])) return
       live = serializableWidgets(node)
