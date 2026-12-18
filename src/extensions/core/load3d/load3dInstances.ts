@@ -1,6 +1,4 @@
 import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
-import { adoptClonedModel } from '@comfyorg/viewport3d/load3d/quadWireframe/adoptClonedModel'
-import { shareObject3DResources } from '@comfyorg/viewport3d/load3d/SceneModelManager'
 import type { Object3D } from 'three'
 import { toRaw } from 'vue'
 
@@ -13,7 +11,7 @@ interface SceneConfig {
   backgroundImage?: string
 }
 
-let cachedNodeToLoad3dMap: Map<LGraphNode, Load3d> | null = null
+export const nodeToLoad3dMap = new Map<LGraphNode, Load3d>()
 let cachedSkeletonUtils: SkeletonUtilsModule | null = null
 const load3dsKeepingModel = new WeakSet<Load3d>()
 
@@ -30,14 +28,6 @@ export function isKeepingLoadedModel(load3d: Load3d): boolean {
   return load3dsKeepingModel.has(load3d)
 }
 
-export function getNodeToLoad3dMapSync(): Map<LGraphNode, Load3d> | null {
-  return cachedNodeToLoad3dMap
-}
-
-export function cacheNodeToLoad3dMap(map: Map<LGraphNode, Load3d>): void {
-  cachedNodeToLoad3dMap = map
-}
-
 async function loadSkeletonUtils() {
   if (!cachedSkeletonUtils) {
     cachedSkeletonUtils = await import('three/examples/jsm/utils/SkeletonUtils')
@@ -46,9 +36,7 @@ async function loadSkeletonUtils() {
 }
 
 export function getNodeByLoad3d(load3d: Load3d): LGraphNode | null {
-  const map = getNodeToLoad3dMapSync()
-  if (!map) return null
-  for (const [node, instance] of map) {
+  for (const [node, instance] of nodeToLoad3dMap) {
     if (instance === load3d) {
       return node
     }
@@ -58,14 +46,11 @@ export function getNodeByLoad3d(load3d: Load3d): LGraphNode | null {
 
 export function removeLoad3d(node: LGraphNode) {
   const rawNode = toRaw(node)
-  const map = getNodeToLoad3dMapSync()
-  if (!map) return
-
-  const instance = map.get(rawNode)
+  const instance = nodeToLoad3dMap.get(rawNode)
 
   if (instance) {
     instance.remove()
-    map.delete(rawNode)
+    nodeToLoad3dMap.delete(rawNode)
   }
 }
 
@@ -87,6 +72,10 @@ export async function copyLoad3dState(source: Load3d, target: Load3d) {
         if (outcome !== 'loaded') return
       }
     } else {
+      const { adoptClonedModel } =
+        await import('@comfyorg/viewport3d/load3d/quadWireframe/adoptClonedModel')
+      const { shareObject3DResources } =
+        await import('@comfyorg/viewport3d/load3d/SceneModelManager')
       const SkeletonUtils = await loadSkeletonUtils()
       const modelClone = SkeletonUtils.clone(sourceModel)
       adoptClonedModel(

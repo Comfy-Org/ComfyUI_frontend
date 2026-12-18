@@ -1358,6 +1358,7 @@
           "src/extensions/core/load3d/saveMesh.ts",
           "src/extensions/core/load3d/saveMesh.test.ts",
           "src/extensions/core/load3d/services/load3dService.ts",
+          "src/extensions/core/load3d/services/load3dService.deferredImport.test.ts",
           "src/extensions/core/load3d/services/load3dService.test.ts",
           "src/components/sidebar/tabs/ModelLibrarySidebarTab.vue",
           "src/components/sidebar/tabs/ModelLibrarySidebarTab.test.ts",

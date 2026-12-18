@@ -21,7 +21,6 @@ import {
   getLoad3dSceneRevision,
   isLoad3dSceneDirty,
   markLoad3dSceneDirty,
-  nodeToLoad3dMap,
   onLoad3dReady,
   setLoad3dOutputCache,
   waitForLoad3d,
@@ -30,6 +29,7 @@ import type { Load3dCachedOutput } from '@/extensions/core/load3d/composables/us
 import { createNodeExportMenuItems } from '@/extensions/core/load3d/exportMenuHelper'
 import { findNumericWidget } from '@/extensions/core/load3d/findNumericWidget'
 import Load3DConfiguration from '@/extensions/core/load3d/Load3DConfiguration'
+import { nodeToLoad3dMap } from '@/extensions/core/load3d/load3dInstances'
 import { snapshotLoad3dState } from '@/extensions/core/load3d/load3dSerialize'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import type { Model3DOutput } from '@/extensions/core/load3d/model3dOutput'

@@ -58,16 +58,16 @@ vi.mock(import('@/utils/graphTraversalUtil'), { spy: true })
 
 vi.mock(import('@/i18n'))
 
+import {
+  commitNodeReplacement,
+  prepareNodeReplacement,
+} from '@/core/graph/nodeShell/nodeShellLifecycle'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { app } from '@/scripts/app'
 import { collectAllNodes } from '@/utils/graphTraversalUtil'
 
 import { useNodeReplacementStore } from './nodeReplacementStore'
-import {
-  commitNodeReplacement,
-  prepareNodeReplacement,
-  useNodeReplacement,
-} from './useNodeReplacement'
+import { useNodeReplacement } from './useNodeReplacement'
 
 beforeEach(() => {
   vi.mocked(canTransferReplacementOwnership).mockReturnValue(true)
@@ -373,12 +373,18 @@ describe('useNodeReplacement', () => {
     )
     assert.exists(competing)
     competing.newNode.properties.finalValue = 42
-    expect(commitNodeReplacement(competing)).toBe(true)
+    const description = {
+      editorOnly: true,
+      assignedWidgets: [],
+      outputSources: [],
+      topologyPlan: { updates: [], removals: [] },
+    }
+    expect(commitNodeReplacement(competing, description)).toBe(true)
     expect(graph.getNodeById(placeholder.id)?.properties.finalValue).toBe(42)
     const afterReplacement = graph.serialize()
     vi.mocked(transferReplacementOwnership).mockClear()
 
-    expect(commitNodeReplacement(prepared)).toBe(false)
+    expect(commitNodeReplacement(prepared, description)).toBe(false)
     expect(graph.serialize()).toEqual(afterReplacement)
     expect(transferReplacementOwnership).not.toHaveBeenCalled()
     expect(newNode.onAdded).not.toHaveBeenCalled()

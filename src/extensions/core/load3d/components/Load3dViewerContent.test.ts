@@ -26,7 +26,7 @@ const {
   dragState,
   capturedDragOptions,
   serviceSourceLoad3d,
-  getLoad3dAsyncMock,
+  getLoad3dMock,
 } = vi.hoisted(() => {
   const serviceSourceLoad3d: { current: unknown } = { current: null }
   return {
@@ -40,7 +40,7 @@ const {
       current: null as { onModelDrop?: (file: File) => Promise<void> } | null,
     },
     serviceSourceLoad3d,
-    getLoad3dAsyncMock: vi.fn(),
+    getLoad3dMock: vi.fn(),
   }
 })
 
@@ -118,7 +118,7 @@ vi.mock<unknown>(
   () => ({
     useLoad3dService: () => ({
       getOrCreateViewerSync: () => viewerState.current,
-      getLoad3dAsync: getLoad3dAsyncMock,
+      getLoad3d: getLoad3dMock,
     }),
   }),
 )
@@ -155,7 +155,7 @@ async function renderViewerContent(options: RenderOptions = {}) {
   }
   dragState.current = dragStub
 
-  getLoad3dAsyncMock.mockResolvedValue(serviceSourceLoad3d.current)
+  getLoad3dMock.mockReturnValue(serviceSourceLoad3d.current)
 
   const result = render(Load3dViewerContent, {
     props: {
@@ -239,7 +239,7 @@ describe('Load3dViewerContent', () => {
           source,
         ),
       )
-      expect(getLoad3dAsyncMock).toHaveBeenCalledWith(MOCK_NODE)
+      expect(getLoad3dMock).toHaveBeenCalledWith(MOCK_NODE)
       expect(viewer.initializeStandaloneViewer).not.toHaveBeenCalled()
     })
 
@@ -248,7 +248,7 @@ describe('Load3dViewerContent', () => {
       const { viewer } = await renderViewerContent({ node: MOCK_NODE })
 
       await vi.waitFor(() =>
-        expect(getLoad3dAsyncMock).toHaveBeenCalledWith(MOCK_NODE),
+        expect(getLoad3dMock).toHaveBeenCalledWith(MOCK_NODE),
       )
       expect(viewer.initializeViewer).not.toHaveBeenCalled()
     })
