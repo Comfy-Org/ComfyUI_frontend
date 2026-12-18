@@ -38,6 +38,7 @@ import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 
 import { addAutogrow } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpers'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import type { CurveData } from '@comfyorg/graph-model/curve'
 import type { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { isGraphLoadHookOrigin } from '@/platform/extensions/services/extensionService'
@@ -47,7 +48,6 @@ import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
 import {
   LGraph,
   LGraphCanvas,
-  LGraphEventMode,
   LGraphNode,
   LiteGraph,
   SubgraphNode
