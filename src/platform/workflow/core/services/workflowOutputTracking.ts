@@ -1,28 +1,41 @@
-import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { JobId } from '@comfyorg/api-client/executionTypes'
+import { toRaw } from 'vue'
 
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import { api } from '@/scripts/api'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useExecutionStore } from '@/stores/executionStore'
-import { mergeNodeOutput } from '@/utils/nodeOutputUtil'
+import type { QueuedJob } from '@/stores/executionStore'
+
+function applyJobOutputs(workflow: ComfyWorkflow, job: QueuedJob) {
+  const changeTracker = workflow.changeTracker
+  if (!changeTracker || !job.outputs) return
+  changeTracker.nodeOutputs = {
+    ...changeTracker.nodeOutputs,
+    ...toRaw(job.outputs)
+  }
+}
+
+function deliverJobOutputs(jobId: JobId) {
+  const executionStore = useExecutionStore()
+  const job = executionStore.queuedJobs[jobId]
+  if (!(jobId in executionStore.queuedJobs) || !job.outputs) return
+  const workflow = executionStore.outputOwnerFor(jobId)
+  if (!workflow) return
+  if (workflow.changeTracker) {
+    applyJobOutputs(workflow, job)
+    return
+  }
+  void useWorkflowService()
+    .loadWorkflowInBackground(workflow)
+    .then(() => {
+      if (!useWorkflowStore().isOpen(workflow)) return
+      if ((executionStore.focusedJobFor(workflow) ?? jobId) !== jobId) return
+      applyJobOutputs(workflow, job)
+    })
+    .catch(() => undefined)
+}
 
 export function trackWorkflowOutputs() {
-  api.addEventListener('executed', (e: CustomEvent<ExecutedWsMessage>) => {
-    const detail = e.detail
-    const workflow = useExecutionStore().outputOwnerFor(detail.prompt_id)
-    if (!workflow) return
-    const changeTracker = workflow.changeTracker
-    if (!changeTracker) {
-      void useWorkflowService()
-        .loadWorkflowInBackground(workflow)
-        .catch(() => undefined)
-      return
-    }
-    changeTracker.nodeOutputs ??= {}
-    const nodeOutputs = changeTracker.nodeOutputs
-    const output = nodeOutputs[detail.node]
-    nodeOutputs[detail.node] =
-      detail.merge && output
-        ? mergeNodeOutput(output, detail.output)
-        : detail.output
-  })
+  useExecutionStore().onJobOutputsChanged(deliverJobOutputs)
 }

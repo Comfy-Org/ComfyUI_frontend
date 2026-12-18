@@ -236,6 +236,7 @@ export const useExecutionStore = defineStore('execution', () => {
   const activeJobId = ref<JobId | null>(null)
   const queuedJobs = ref<Record<JobId, QueuedJob>>({})
   const jobReset = createEventHook<QueuedJob>()
+  const jobOutputsChanged = createEventHook<JobId>()
   // This is the progress of all nodes in the currently executing workflow
   const nodeProgressStates = ref<Record<string, NodeProgressState>>({})
   const nodeProgressStatesByJob = ref<
@@ -663,6 +664,8 @@ export const useExecutionStore = defineStore('execution', () => {
         )
     )
     tabGraphIdsSettled = true
+    for (const [jobId, job] of Object.entries(queuedJobs.value))
+      if (!job.workflow) soleOpenWorkflowForJob(jobId)
   }
 
   function outputOwnerFor(jobId: JobId): ComfyWorkflow | undefined {
@@ -904,6 +907,7 @@ export const useExecutionStore = defineStore('execution', () => {
     const queuedJob = queuedJobs.value[jobId]
     queuedJob.nodes[e.detail.node] = true
     recordJobOutput(queuedJob, e.detail)
+    void jobOutputsChanged.trigger(jobId)
   }
 
   function recordJobOutput(queuedJob: QueuedJob, detail: ExecutedWsMessage) {
@@ -1483,6 +1487,7 @@ export const useExecutionStore = defineStore('execution', () => {
     flushPendingWorkflowStatus(id, workflow)
     flushPendingExecutionError(id)
     flushPendingSkippedOutputs(id)
+    void jobOutputsChanged.trigger(id)
     if (id === activeJobId.value) showActiveJobProgress()
     else if (
       id in queuedJobs.value &&
@@ -1683,6 +1688,7 @@ export const useExecutionStore = defineStore('execution', () => {
     bindExecutionEvents,
     unbindExecutionEvents,
     onJobReset: jobReset.on,
+    onJobOutputsChanged: jobOutputsChanged.on,
     storeJob,
     registerJobOwner,
     registerJobWorkflowIdMapping,

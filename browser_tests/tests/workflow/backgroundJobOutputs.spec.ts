@@ -51,32 +51,41 @@ test(
         workflow_id: BACKGROUND_GRAPH_ID
       })
     ])
+    const backgroundRead = /background\.json$/
+    let releaseRead!: () => void
+    const readHeld = new Promise<void>((resolve) => (releaseRead = resolve))
+    await page.route(backgroundRead, async (route) => {
+      await readHeld
+      await route.fallback()
+    })
+    const readStarted = page.waitForRequest(backgroundRead)
     const socket = nextWebSocket()
     await page.reload()
-    await waitForCloudApp(page)
     const ws = await socket
+    await readStarted
+
+    const send = (type: string, data: object) =>
+      ws.send(JSON.stringify({ type, data: { prompt_id: 'job-bg', ...data } }))
+    send('progress_state', {
+      nodes: { '1': { node_id: '1', display_node_id: '1', state: 'running' } }
+    })
+    send('executed', {
+      node: '1',
+      display_node: '1',
+      output: { text: ['done'] }
+    })
+    releaseRead()
 
     await expect
-      .poll(() => {
-        ws.send(
-          JSON.stringify({
-            type: 'executed',
-            data: {
-              prompt_id: 'job-bg',
-              node: '1',
-              display_node: '1',
-              output: { text: ['done'] }
-            }
-          })
-        )
-        return page.evaluate(
+      .poll(() =>
+        page.evaluate(
           () =>
             (
               window.app!.extensionManager as WorkspaceStore
             ).workflow.getWorkflowByPath('workflows/background.json')
               ?.changeTracker?.nodeOutputs?.['1']
         )
-      })
+      )
       .toEqual({ text: ['done'] })
     await expect(page.getByRole('tab', { name: 'foreground' })).toHaveAttribute(
       'aria-selected',
