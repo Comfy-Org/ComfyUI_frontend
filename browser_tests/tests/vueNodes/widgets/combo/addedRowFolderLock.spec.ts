@@ -23,17 +23,20 @@ test.describe(
         const id =
           await comfyPage.searchBoxV2.addNodeAndGetId('Load LoRA (Model)')
         const node = comfyPage.vueNodes.getNodeLocator(id)
-        const row = (number: number) =>
-          new WidgetSelectDefaultFixture(
+        function row(number: number) {
+          return new WidgetSelectDefaultFixture(
             node.getByRole('group', { name: `LoRA #${number}`, exact: true }),
             `LoRA #${number} lora_name`
           )
-        const savedLocks = async () =>
-          (await comfyPage.workflow.getExportedWorkflow()).nodes.find(
+        }
+        async function savedLocks() {
+          return (await comfyPage.workflow.getExportedWorkflow()).nodes.find(
             (saved) => String(saved.id) === id
           )?.properties.widget_folder_locks
+        }
 
         await test.step('lock the first row to its folder', async () => {
+          await row(1).selectOption('native-lora-e2e/A.safetensors')
           await row(1).open()
           await expect(row(1).folderLock).toHaveAccessibleName(
             'Lock folder: native-lora-e2e'
@@ -99,6 +102,7 @@ test.describe(
           'LoRA #2 lora_name'
         )
 
+        await first.selectOption('native-lora-e2e/A.safetensors')
         await first.open()
         await first.folderLock.click()
         await expect(first.folderLock).toHaveAttribute('aria-pressed', 'true')
