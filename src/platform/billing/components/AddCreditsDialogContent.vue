@@ -495,7 +495,7 @@ const ports: AddCreditsPorts = {
     return result
   },
   reserveTab: opensHandoff ? reserveBillingHandoffTab : reservePurchaseTab,
-  watchPayment(landed) {
+  watchPayment(landed, purchasePaid) {
     if (!ownsCheckout(ownedCheckout)) return () => {}
     paymentWatched = true
     usePendingTopup().startPendingTopup()
@@ -535,6 +535,7 @@ const ports: AddCreditsPorts = {
         toast.warning(t('addCreditsDialog.paymentUnverified'))
       }
       if (receipt?.status !== 'paid') return 'retry'
+      purchasePaid()
       if (!checkout.enrollmentRequested) return landed()
       if (receipt.autoTopUpActivation !== 'pending')
         return landed(purchaseActivationOutcome(receipt))

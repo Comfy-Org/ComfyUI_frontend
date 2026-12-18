@@ -2593,43 +2593,83 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     ).toBeNull()
   })
 
-  it('shows the frozen cap during carried-balance recovery without sending an owner limit', async () => {
-    const reader = autoTopUpReader()
-    const { fake } = renderPurchase(
-      {
-        status: 'ok',
-        value: {
-          status: 'open',
-          purchaseId: 'tpp_1',
-          billingOpId: carriedBalance.id,
-          amountCents: 2500,
-          effectiveMonthlyBudgetCents: 7500,
-          autoTopUp: { threshold_credits: 1055, target_credits: 11605 }
-        }
-      },
-      {
-        topupQuote: HOSTED_QUOTE,
-        recover: { status: 'ok', value: carriedBalance }
-      },
-      `${AUTO_TOP_UP_PATH}&purchase=tpp_1`,
-      reader
-    )
-    const hosted = vi
-      .spyOn(fake.client.topup, 'createHostedTopupCheckout')
-      .mockResolvedValue(hostedRefusal('TOPUP_CHECKOUT_NOT_PAYABLE'))
-    const checkout = await screen.findByRole('button', {
-      name: 'Continue to Stripe Checkout'
-    })
-    expect(
-      screen.getByTestId('checkout-auto-top-up-consent')
-    ).toHaveTextContent('$75.00 a month')
-    expect(reader.read).not.toHaveBeenCalled()
-    await userEvent.click(checkout)
-    expect(hosted.mock.calls[0][0].autoTopUp).toStrictEqual({
-      threshold_credits: 1055,
-      target_credits: 11605
-    })
-  })
+  const frozenPurchase: TopupPurchaseResult = {
+    status: 'ok',
+    value: {
+      status: 'open',
+      purchaseId: 'tpp_1',
+      billingOpId: carriedBalance.id,
+      amountCents: 2500,
+      effectiveMonthlyBudgetCents: 7500,
+      autoTopUp: { threshold_credits: 1055, target_credits: 11605 }
+    }
+  }
+
+  it.for([
+    {
+      name: 'a different top-up',
+      operation: { ...carriedBalance, id: 'op_other' }
+    },
+    {
+      name: 'a subscription',
+      operation: { ...carriedBalance, kind: 'subscription' as const }
+    }
+  ])(
+    'refuses a frozen purchase when recovery returns $name',
+    async ({ operation }) => {
+      const { fake } = renderPurchase(
+        frozenPurchase,
+        { topupQuote: PAYS_ONCE, recover: { status: 'ok', value: operation } },
+        `${AUTO_TOP_UP_PATH}&purchase=tpp_1`,
+        autoTopUpReader()
+      )
+      await screen.findByRole('heading', { name: 'Checkout not available' })
+      expect(
+        screen.queryByRole('button', { name: 'Continue to Stripe Checkout' })
+      ).toBeNull()
+      expect(form.mounts).toBe(0)
+      expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+    }
+  )
+
+  it.for([
+    { path: 'hosted tax', topupQuote: HOSTED_QUOTE },
+    { path: 'in-page', topupQuote: PAYS_ONCE }
+  ])(
+    'preserves the frozen cap during $path carried-balance recovery without sending an owner limit',
+    async ({ topupQuote }) => {
+      const reader = autoTopUpReader()
+      const { fake } = renderPurchase(
+        frozenPurchase,
+        {
+          topupQuote,
+          recover: { status: 'ok', value: carriedBalance }
+        },
+        `${AUTO_TOP_UP_PATH}&purchase=tpp_1`,
+        reader
+      )
+      const hosted = vi
+        .spyOn(fake.client.topup, 'createHostedTopupCheckout')
+        .mockResolvedValue(hostedRefusal('TOPUP_CHECKOUT_NOT_PAYABLE'))
+      const checkout = await screen.findByRole('button', {
+        name: 'Continue to Stripe Checkout'
+      })
+      expect(
+        screen.getByTestId('checkout-auto-top-up-consent')
+      ).toHaveTextContent('$75.00 a month')
+      expect(reader.read).not.toHaveBeenCalled()
+      await userEvent.click(checkout)
+      expect(hosted.mock.calls[0][0].autoTopUp).toStrictEqual({
+        threshold_credits: 1055,
+        target_credits: 11605
+      })
+      expect(hosted.mock.calls[0][0].carriedBalance).toStrictEqual({
+        purchaseId: 'tpp_1',
+        expectedBillingOpId: carriedBalance.id
+      })
+      expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+    }
+  )
 
   it.for([
     { path: 'in-page', topupQuote: PAYS_ONCE },
@@ -3370,17 +3410,8 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     await screen.findByText('Add credits · Acme Team')
     await userEvent.click(payButton())
     await waitFor(() => expect(payButton()).toBeEnabled())
-    purchase.read = purchaseRead('open', 'op_topup')
-    fake.recover.mockResolvedValue({
-      status: 'ok',
-      value: {
-        ...pendingOperation('op_topup'),
-        phase: 'failed',
-        declineReason: 'generic',
-        retryable: false,
-        hostedCheckoutAmountCents: 2500
-      }
-    })
+    purchase.read = purchaseRead('open', carriedBalance.id)
+    fake.recover.mockResolvedValue({ status: 'ok', value: carriedBalance })
 
     await userEvent.click(payButton())
 

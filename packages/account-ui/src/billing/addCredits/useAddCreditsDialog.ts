@@ -56,7 +56,8 @@ export interface AddCreditsPorts {
   readonly reserveTab: () => AddCreditsCheckoutTab | null
   /** Calls `landed` once the server reports the top-up went through, with the activation outcome when one was requested; returns its stop. */
   readonly watchPayment: (
-    landed: (activation?: AutoTopUpActivationOutcome) => void
+    landed: (activation?: AutoTopUpActivationOutcome) => void,
+    purchasePaid: () => void
   ) => () => void
   /** True when a checkout URL works once: none is created without a reserved tab, and the blocked step requests one again in its own click. */
   readonly singleUseCheckout?: boolean
@@ -226,11 +227,14 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
 
   function armPaymentWatch() {
     if (stopWatch) return
-    stopWatch = ports.watchPayment((activation) => {
-      stopWatch?.()
-      stopWatch = undefined
-      void land(activation)
-    })
+    stopWatch = ports.watchPayment(
+      (activation) => {
+        stopWatch?.()
+        stopWatch = undefined
+        void land(activation)
+      },
+      () => checkoutScope?.abort()
+    )
   }
 
   async function setupUrl(): Promise<string | null> {
@@ -311,6 +315,7 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
 
   function reopenCheckout() {
     const current = state.value
+    if (checkoutScope?.signal.aborted && ports.ownsCheckout?.()) return
     if (
       (current.step !== 'checkout_opened' &&
         current.step !== 'checkout_blocked') ||

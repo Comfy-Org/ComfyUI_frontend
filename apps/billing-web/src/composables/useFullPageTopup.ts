@@ -518,9 +518,14 @@ export function useFullPageTopup() {
       )
     if (purchaseId !== undefined && failedAttempt(recovered)) held = undefined
     if (recovered.status === 'ok' && options.operation !== undefined)
-      recordCarriedBalance(recovered.value)
+      recordCarriedBalance(
+        recovered.value?.kind === 'topup' &&
+          recovered.value.id === options.operation.id
+          ? recovered.value
+          : undefined
+      )
     dispatch(reconciledEvent(recovered, 'topup'))
-    if (page.value.kind === 'capture' && hostedTax.value)
+    if (page.value.kind === 'capture' && (hostedTax.value || hasFrozenTerms()))
       refuseUnpayablePurchase()
   }
 
@@ -596,16 +601,19 @@ export function useFullPageTopup() {
     )
   }
 
+  function hasFrozenTerms() {
+    const purchase = purchaseState.value
+    return (
+      purchase?.effectiveMonthlyBudgetCents !== undefined ||
+      purchase?.autoTopUpConsentToken !== undefined
+    )
+  }
+
   function purchaseHasPaymentPath() {
     if (purchaseId === undefined) return true
-    const purchase = purchaseState.value
-    if (!hostedTax.value) {
-      if (purchase?.effectiveMonthlyBudgetCents !== undefined) return false
-      if (purchase?.autoTopUpConsentToken !== undefined) return false
-      return paysOnce.value
-    }
-    if (canStartHostedPurchase()) return true
-    return carriedBalanceOffer.value !== undefined
+    const recovery = carriedBalanceOffer.value !== undefined
+    if (hostedTax.value) return canStartHostedPurchase() || recovery
+    return paysOnce.value && (recovery || !hasFrozenTerms())
   }
 
   async function readCapture() {
@@ -812,6 +820,7 @@ export function useFullPageTopup() {
     () =>
       (enrollment.value.kind !== 'offered' || enrollmentConfirmed.value) &&
       !offersCarriedBalanceCheckout.value &&
+      (hostedTax.value || !hasFrozenTerms()) &&
       railAcceptsPay(page.value) &&
       quote.value !== undefined &&
       !moneyInFlight.value

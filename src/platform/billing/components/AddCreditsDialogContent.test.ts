@@ -1148,7 +1148,7 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
     expect(hoisted.openTopupPurchase).toHaveBeenCalledOnce()
   })
 
-  it('keeps verifying the replacement when the old activation finishes late', async () => {
+  it('keeps a paid purchase while an older expiry read finishes during activation', async () => {
     servesHostedCheckout(true)
     const user = await enroll()
     let expire!: () => void
@@ -1178,6 +1178,39 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
       expect(waitForPurchaseActivation).toHaveBeenCalledOnce()
     )
     expire()
+    await waitFor(() => expect(openedTabs[1].close).toHaveBeenCalledOnce())
+    expect(hoisted.openTopupPurchase).toHaveBeenCalledOnce()
+    expect(hoisted.cloudTabNavigate).toHaveBeenCalledOnce()
+    settle()
+    await landing
+    expect(await screen.findByText(/changed during checkout/i)).toBeVisible()
+  })
+
+  it('keeps verifying the replacement when the old hosted activation finishes late', async () => {
+    const { user } = await payWithAutoTopUp(ACTIVATED_CHECKOUT)
+    let replace!: () => void
+    hoisted.createHostedCheckout.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          replace = () => resolve({ url: CHECKOUT_URL, sessionId: 'cs_2' })
+        })
+    )
+    let settle!: () => void
+    vi.mocked(readAutoTopUpActivation).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          settle = () => resolve({ status: 'consent_changed' })
+        })
+    )
+    await user.click(
+      await screen.findByRole('button', { name: 'Reopen checkout' })
+    )
+    await waitFor(() =>
+      expect(hoisted.createHostedCheckout).toHaveBeenCalledTimes(2)
+    )
+    const landing = hoisted.balanceIncreased!()
+    await waitFor(() => expect(readAutoTopUpActivation).toHaveBeenCalledOnce())
+    replace()
     await waitFor(() =>
       expect(hoisted.cloudTabNavigate).toHaveBeenCalledTimes(2)
     )
@@ -1186,8 +1219,8 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
     expect(screen.queryByText(/changed during checkout/i)).toBeNull()
     expect(screen.getByTestId('add-credits-reopen')).toBeEnabled()
     await hoisted.balanceIncreased!()
-    expect(hoisted.readTopupPurchaseReceipt).toHaveBeenLastCalledWith(
-      'tpp_2',
+    expect(billingApi.getTopupCheckout).toHaveBeenLastCalledWith(
+      'cs_2',
       expect.any(AbortSignal)
     )
   })
@@ -1390,6 +1423,38 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
     expect(balanceRead).toBeLessThan(
       hoisted.cloudTabNavigate.mock.invocationCallOrder[0]
     )
+  })
+
+  it('discards a stale open receipt when payment lands during Reopen', async () => {
+    vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = true
+    servesHostedCheckout(false)
+    const user = await enroll()
+    let release!: () => void
+    hoisted.readTopupPurchaseReceipt
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve({ status: 'open' })
+          })
+      )
+      .mockResolvedValueOnce({
+        status: 'paid',
+        autoTopUpActivation: 'failed',
+        autoTopUpActivationReason: 'consent_changed'
+      })
+    await user.click(
+      await screen.findByRole('button', { name: 'Reopen checkout' })
+    )
+    await waitFor(() =>
+      expect(hoisted.readTopupPurchaseReceipt).toHaveBeenCalledOnce()
+    )
+    await hoisted.balanceIncreased!()
+    expect(await screen.findByText(/changed during checkout/i)).toBeVisible()
+    release()
+    await waitFor(() => expect(openedTabs[1].close).toHaveBeenCalledOnce())
+    expect(hoisted.openTopupPurchase).toHaveBeenCalledOnce()
+    expect(hoisted.cloudTabNavigate).toHaveBeenCalledOnce()
+    expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
   })
 
   it.for(['paid', 'processing', undefined] as const)(
