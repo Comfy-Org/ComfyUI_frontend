@@ -131,7 +131,7 @@ export const graphToPrompt = async (
     // widget.serialize controls workflow persistence (checked by LGraphNode).
     if (widgets) {
       for (const [i, widget] of widgets.entries()) {
-        if (!widget.name || widget.options.serialize === false) continue
+        if (!widget.name || widget.options?.serialize === false) continue
 
         const widgetValue = widget.serializeValue
           ? await widget.serializeValue(node, i)
