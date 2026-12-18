@@ -331,7 +331,7 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
     amountView,
     pickedCents: computed(() => pickedView.value?.amountCents),
     quote,
-    /** The quote accepted at Continue, which the opened checkout keeps; the live quote until one was read. */
+    /** The quote accepted at Continue, or the later quote read for the same workspace, amount and balance. */
     openedQuote: computed(() =>
       acceptedQuote.value?.status === 'ok'
         ? acceptedQuote.value

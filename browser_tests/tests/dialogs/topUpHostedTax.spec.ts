@@ -158,11 +158,11 @@ test.describe(
 
       await continueToCheckout(page, dialog)
 
-      await expect(dialog.reopenButton).toBeInViewport()
+      await expect(dialog.reopenButton).toBeInViewport({ ratio: 1 })
       const note = dialog.root.getByTestId('add-credits-opened-tax-note')
       await note.scrollIntoViewIfNeeded()
       await expect(note).toBeInViewport()
-      await expect(dialog.reopenButton).toBeInViewport()
+      await expect(dialog.reopenButton).toBeInViewport({ ratio: 1 })
     })
 
     for (const served of [false, 'absent'] as const) {
