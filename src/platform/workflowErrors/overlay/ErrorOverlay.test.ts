@@ -16,11 +16,19 @@ import type { NodeError } from '@comfyorg/api-client/types'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { downloadModel } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 
 import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 
 import { useIssuesToastBuildOffer } from '@/platform/workspace/composables/useIssuesToastBuildOffer'
+import {
+  trackBuildOfferClicked,
+  trackBuildOfferShown
+} from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
+
+import { issuesToastBuildOfferButton } from '@/platform/workspace/issuesToastBuildOfferButton'
 
 import ErrorOverlay from './ErrorOverlay.vue'
 
@@ -33,6 +41,7 @@ const distribution = vi.hoisted(() => ({
 vi.mock(import('@/platform/distribution/types'), () => distribution)
 
 vi.mock(import('@/platform/workspace/composables/useIssuesToastBuildOffer'))
+vi.mock(import('@/platform/workspace/platformFrame/customDeploymentTelemetry'))
 
 type BuildOffer = ReturnType<typeof useIssuesToastBuildOffer>['offer']['value']
 
@@ -59,6 +68,15 @@ const mockErrorGroups = await vi.hoisted(async () => {
 })
 
 const mockAllErrorGroups = mockErrorGroups.allErrorGroups
+
+const missingPortrait = {
+  nodeId: '3',
+  nodeType: 'LoadImage',
+  widgetName: 'image',
+  mediaType: 'image' as const,
+  name: 'portrait.png',
+  isMissing: true
+}
 
 vi.mock<unknown>(
   import('@/platform/workflowErrors/panel/useErrorGroups'),
@@ -105,6 +123,7 @@ function createTestI18n() {
           switchBuild: 'Switch build',
           switchBuildTo: 'Switch to {build}',
           createCustomBuild: 'Create Custom Build',
+          checkingBuilds: 'Checking which builds can run this workflow',
           missingNodesOnCloud:
             "Required custom nodes aren't supported on Cloud."
         },
@@ -204,6 +223,7 @@ describe('ErrorOverlay', () => {
         blockedLastRun: false
       }
     ]
+    useMissingMediaStore().setMissingMedia([missingPortrait])
     useExecutionErrorStore().showErrorOverlay()
     renderOverlay()
 
@@ -248,9 +268,11 @@ describe('ErrorOverlay', () => {
 
   function renderMissingModelOnlyOverlay(names: string[] = ['a.safetensors']) {
     mockAllErrorGroups.value = [missingModelErrorGroup(names.length)]
-    mockErrorGroups.missingModelGroups.value = [
-      downloadableMissingModelGroup(names)
-    ]
+    const group = downloadableMissingModelGroup(names)
+    mockErrorGroups.missingModelGroups.value = [group]
+    useMissingModelStore().setMissingModels(
+      group.models.map(({ representative }) => representative)
+    )
     useExecutionErrorStore().showErrorOverlay()
     return renderOverlay()
   }
@@ -286,6 +308,7 @@ describe('ErrorOverlay', () => {
     mockErrorGroups.missingModelGroups.value = [
       downloadableMissingModelGroup(['a.safetensors'])
     ]
+    useMissingMediaStore().setMissingMedia([missingPortrait])
     useExecutionErrorStore().showErrorOverlay()
     renderOverlay()
 
@@ -428,14 +451,7 @@ describe('ErrorOverlay', () => {
           {
             name: 'portrait.png',
             mediaType: 'image',
-            representative: {
-              nodeId: '3',
-              nodeType: 'LoadImage',
-              widgetName: 'image',
-              mediaType: 'image',
-              name: 'portrait.png',
-              isMissing: true
-            },
+            representative: missingPortrait,
             referencingNodes: [
               { nodeId: '3', nodeType: 'LoadImage', widgetName: 'image' }
             ]
@@ -443,6 +459,7 @@ describe('ErrorOverlay', () => {
         ]
       }
     ]
+    useMissingMediaStore().setMissingMedia([missingPortrait])
     renderOverlay()
     useExecutionErrorStore().showErrorOverlay()
     await nextTick()
@@ -476,6 +493,7 @@ describe('ErrorOverlay', () => {
         blockedLastRun: false
       }
     ]
+    useMissingMediaStore().setMissingMedia([missingPortrait])
     renderOverlay()
     useExecutionErrorStore().showErrorOverlay()
     await nextTick()
@@ -502,10 +520,14 @@ describe('ErrorOverlay', () => {
       }
     ]
     askAgentMock.canAskAgent.value = false
+    useExecutionErrorStore().recordNodeErrors({
+      '1': makeNodeError(['Only error'])
+    })
     renderOverlay()
     useExecutionErrorStore().showErrorOverlay()
     await nextTick()
 
+    expect(screen.getByRole('status')).toBeVisible()
     expect(screen.queryByTestId('error-overlay-ask-agent')).toBeNull()
   })
 
@@ -571,6 +593,9 @@ describe('ErrorOverlay', () => {
       }
     ]
     const { emitted } = renderOverlay()
+    useExecutionErrorStore().recordNodeErrors({
+      '1': makeNodeError(['Required input is missing'])
+    })
     useExecutionErrorStore().showErrorOverlay()
     await nextTick()
 
@@ -594,13 +619,14 @@ describe('ErrorOverlay', () => {
           type: 'missing_node',
           severity: 'missing',
           groupKey: 'missing_node',
-          displayTitle: 'Unsupported Node Packs',
+          displayTitle: 'Missing node packs',
           displayMessage: CLOUD_MISSING_NODES_MESSAGE,
           count: 1,
           priority: 1,
           blockedLastRun: false
         }
       ]
+      useMissingNodesErrorStore().setMissingNodeTypes(['MissingNode'])
       renderOverlay(props)
       useExecutionErrorStore().showErrorOverlay()
       await nextTick()
@@ -629,21 +655,59 @@ describe('ErrorOverlay', () => {
     })
 
     it('offers to create a Custom Build and opens the offer on click', async () => {
-      buildOffer.value = { kind: 'create' }
+      buildOffer.value = { kind: 'create', basis: 'editor_missing_list' }
       await showMissingNodesToast()
+      const offer = {
+        surface: 'issues_toast',
+        offer: 'create',
+        basis: 'editor_missing_list'
+      }
+      expect(trackBuildOfferShown).toHaveBeenCalledExactlyOnceWith(offer)
 
       await userEvent
         .setup()
         .click(screen.getByRole('button', { name: 'Create Custom Build' }))
 
       expect(openBuildOffer).toHaveBeenCalledOnce()
+      expect(trackBuildOfferClicked).toHaveBeenCalledExactlyOnceWith(offer)
       expect(
         screen.getByTestId('error-overlay-custom-build')
       ).not.toHaveAttribute('title')
     })
 
+    it('holds the Custom Build button disabled and spinning while the check runs', async () => {
+      buildOffer.value = { kind: 'checking' }
+      await showMissingNodesToast()
+
+      expect(trackBuildOfferShown).not.toHaveBeenCalled()
+
+      const button = screen.getByTestId('error-overlay-custom-build')
+      expect(button).toBeDisabled()
+      expect(button).toHaveAttribute('aria-busy', 'true')
+      expect(button).toHaveTextContent(
+        'Checking which builds can run this workflow'
+      )
+      expect(screen.getByRole('status')).not.toHaveTextContent(
+        'Replace them with supported nodes.'
+      )
+    })
+
+    it('lets the Custom Build dialog hand focus back to the offer until the toast goes', async () => {
+      buildOffer.value = { kind: 'create', basis: 'check' }
+      await showMissingNodesToast()
+
+      expect(issuesToastBuildOfferButton.value).toBe(
+        screen.getByTestId('error-overlay-custom-build')
+      )
+
+      useExecutionErrorStore().dismissErrorOverlay()
+      await nextTick()
+
+      expect(issuesToastBuildOfferButton.value).toBeNull()
+    })
+
     it('offers no Custom Build on a toast that shows no missing nodes', async () => {
-      buildOffer.value = { kind: 'create' }
+      buildOffer.value = { kind: 'create', basis: 'check' }
       mockAllErrorGroups.value = [
         {
           type: 'missing_model',
@@ -656,6 +720,10 @@ describe('ErrorOverlay', () => {
           blockedLastRun: false
         }
       ]
+      const { models } = downloadableMissingModelGroup(['a.safetensors'])
+      useMissingModelStore().setMissingModels(
+        models.map(({ representative }) => representative)
+      )
       renderOverlay()
       useExecutionErrorStore().showErrorOverlay()
       await nextTick()
@@ -667,7 +735,7 @@ describe('ErrorOverlay', () => {
     })
 
     it('offers no Custom Build in app mode', async () => {
-      buildOffer.value = { kind: 'create' }
+      buildOffer.value = { kind: 'create', basis: 'check' }
       await showMissingNodesToast({ appMode: true })
 
       expect(screen.queryByTestId('error-overlay-custom-build')).toBeNull()

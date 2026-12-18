@@ -463,7 +463,7 @@ describe('doc_reset — a lineage break drops the doc and resubscribes from zero
       lineage_seq: 43
     })
 
-    // The lineage break is honoured even though the resubscribe cannot leave.
+    // The lineage break is honored even though the resubscribe cannot leave.
     expect(bridge.follower.updatesApplied).toBe(0)
     expect(bridge.subscribedWorkflowId).toBeNull()
     expect(bridge.hasPendingSubscribe).toBe(true)
@@ -708,7 +708,11 @@ describe('FE-GAP-1 — a seq jump means a dropped frame and forces a resync', ()
       'doc_update',
       docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 6)
     )
-    expect(projected).toHaveLength(3)
+    expect(projected).toMatchObject([
+      { beforeSubscribeAck: true, catchUp: false },
+      { beforeSubscribeAck: false, catchUp: true },
+      { beforeSubscribeAck: false, catchUp: false }
+    ])
     expect(bridge.lastSequence).toBe(6)
     expect(transport.framesOfType('doc_subscribe')).toHaveLength(1)
   })
@@ -1175,31 +1179,37 @@ describe('subscribe catch-up state', () => {
     expect(bridge.isSubscribeBaselineIntegrated).toBe(true)
   })
 
-  it('closes when a rejection follows an accepted acknowledgement', () => {
-    const { transport, bridge } = wire()
-    transport.open = true
-    bridge.subscribe(WORKFLOW_ID)
-    bridge.resubscribe()
-    transport.deliver('doc_subscribed', {
-      v: 1,
-      workflow_id: WORKFLOW_ID,
-      ok: true,
-      seq: 1
-    })
-    transport.deliver(
-      'doc_update',
-      docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1)
-    )
+  it.for([
+    { code: 'overloaded', remainsIntegrated: true },
+    { code: 'resubscribe', remainsIntegrated: false },
+    { code: 'unsupported', remainsIntegrated: false }
+  ])(
+    'handles $code after the subscription confirmed',
+    ({ code, remainsIntegrated }) => {
+      const { transport, bridge } = wire()
+      transport.open = true
+      bridge.subscribe(WORKFLOW_ID)
+      transport.deliver('doc_subscribed', {
+        v: 1,
+        workflow_id: WORKFLOW_ID,
+        ok: true,
+        seq: 1
+      })
+      transport.deliver(
+        'doc_update',
+        docUpdateFrame(hostDocUpdate(), WORKFLOW_ID, 1)
+      )
 
-    transport.deliver('doc_subscribed', {
-      v: 1,
-      workflow_id: WORKFLOW_ID,
-      ok: false,
-      reason: 'not_found'
-    })
+      transport.deliver('doc_subscribed', {
+        v: 1,
+        workflow_id: WORKFLOW_ID,
+        ok: false,
+        code
+      })
 
-    expect(bridge.isSubscribeBaselineIntegrated).toBe(false)
-  })
+      expect(bridge.isSubscribeBaselineIntegrated).toBe(remainsIntegrated)
+    }
+  )
 
   it('stays closed while the caught-up document fails the schema gate', () => {
     const { transport, bridge } = wire()
@@ -1658,7 +1668,7 @@ describe('FEB-5 — switching workflows is a lineage break, never a fold', () =>
     transport.open = false
     bridge.subscribe('wf-2')
 
-    // The lineage break is honoured even though the subscribe cannot leave,
+    // The lineage break is honored even though the subscribe cannot leave,
     // and consumers are told to rebind — the old doc is destroyed.
     expect(bridge.follower.updatesApplied).toBe(0)
     expect(replaced).toEqual([{ workflowId: 'wf-2' }])

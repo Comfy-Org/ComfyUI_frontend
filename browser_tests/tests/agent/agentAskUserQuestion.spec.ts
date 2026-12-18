@@ -6,7 +6,7 @@ import { agentAskTest as test } from '@e2e/fixtures/agentAskTurnFixture'
 import {
   ASK_USER_QUESTION,
   answerPath,
-  askCancelled,
+  askCanceled,
   askIdFor,
   askResolved,
   askUserQuestionFrame,
@@ -103,7 +103,7 @@ test.describe(
         send(
           singleChoiceQuestionFrame(askIdFor('call-closed'), 'Which palette?')
         )
-        send(askCancelled(askIdFor('call-closed')))
+        send(askCanceled(askIdFor('call-closed')))
         await expect(questionCard('Which palette?')).toContainText(
           enMessages.agent.askUser.closed
         )

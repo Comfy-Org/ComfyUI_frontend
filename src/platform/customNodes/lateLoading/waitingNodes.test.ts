@@ -16,7 +16,7 @@ class KnownNode extends LGraphNode {
 }
 
 function graphWith(types: string[], title?: string): LGraph {
-  const serialised: ISerialisedGraph = {
+  const serialized: ISerialisedGraph = {
     id: createUuidv4(),
     revision: 0,
     version: 0.4,
@@ -37,7 +37,7 @@ function graphWith(types: string[], title?: string): LGraph {
     groups: []
   }
   const graph = new LGraph()
-  graph.configure(serialised)
+  graph.configure(serialized)
   return graph
 }
 

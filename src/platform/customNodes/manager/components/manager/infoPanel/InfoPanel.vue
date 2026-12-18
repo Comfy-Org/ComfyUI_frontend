@@ -62,6 +62,7 @@
               nodePack.status as components['schemas']['NodeVersionStatus']
             "
             :has-compatibility-issues="hasCompatibilityIssues"
+            :is-version-verified="isShownVersionVerified"
           />
         </ModelInfoField>
         <ModelInfoField :label="t('manager.version')">
@@ -103,12 +104,13 @@
 </template>
 
 <script setup lang="ts">
-import { whenever } from '@vueuse/core'
-import { computed, provide, ref } from 'vue'
+import { computedAsync, whenever } from '@vueuse/core'
+import { computed, onMounted, provide, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
 import ModelInfoField from '@comfyorg/design-system/field/ModelInfoField'
+import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import type { components } from '@/types/comfyRegistryTypes'
 import PackStatusMessage from '@/platform/customNodes/manager/components/manager/PackStatusMessage.vue'
 import PackVersionBadge from '@/platform/customNodes/manager/components/manager/PackVersionBadge.vue'
@@ -134,6 +136,7 @@ import type {
   ConflictDetectionResult
 } from '@/platform/customNodes/manager/types/conflictDetectionTypes'
 import { ImportFailedKey } from '@/platform/customNodes/manager/types/importFailedTypes'
+import { isVerifiedVersion } from '@/platform/customNodes/manager/utils/packStatusPresentation'
 
 interface InfoItem {
   key: string
@@ -156,13 +159,17 @@ whenever(isInstalled, () => {
   isInstalling.value = false
 })
 
-const { canTryNightlyUpdate, isNightlyPack } = usePackUpdateStatus(
-  () => nodePack
-)
+const { canTryNightlyUpdate, isNightlyPack, installedVersion } =
+  usePackUpdateStatus(() => nodePack)
 
 const isAllInstalled = computed(() => isPackInstalled(nodePack.id))
 
-const { checkNodeCompatibility } = useConflictDetection()
+const { checkNodeCompatibility, collectSystemEnvironment, systemEnvironment } =
+  useConflictDetection()
+
+onMounted(() => {
+  void collectSystemEnvironment()
+})
 
 const conflictInfo = computed<ConflictDetail[]>(() => {
   const compatibility = checkNodeCompatibility(nodePack)
@@ -199,6 +206,50 @@ const conflictResult = computed((): ConflictDetectionResult | null => {
 
 const hasCompatibilityIssues = computed(() => {
   return conflictResult.value?.has_conflict
+})
+
+const registryStore = useComfyRegistryStore()
+
+const shownVersionPath = computed(() => {
+  const nodeId = nodePack.id
+  const versionId = installedVersion.value ?? nodePack.latest_version?.version
+  if (
+    !nodeId ||
+    !versionId ||
+    nodePack.status !== 'NodeStatusActive' ||
+    isNightlyPack.value
+  ) {
+    return null
+  }
+  return { nodeId, versionId }
+})
+
+const fetchedShownVersion = computedAsync(async () => {
+  const path = shownVersionPath.value
+  if (!path) return null
+  const record = await registryStore.getPackByVersion.call(path)
+  if (!record) registryStore.getPackByVersion.evict(path)
+  return { path, record }
+}, null)
+
+const shownVersionRecord = computed(() => {
+  const fetched = fetchedShownVersion.value
+  const path = shownVersionPath.value
+  if (!fetched || !path) return null
+  const isCurrent =
+    fetched.path.nodeId === path.nodeId &&
+    fetched.path.versionId === path.versionId
+  return isCurrent ? fetched.record : null
+})
+
+const isShownVersionVerified = computed(() => {
+  const record = shownVersionRecord.value
+  if (!record || !systemEnvironment.value?.comfyui_version) return false
+  return isVerifiedVersion({
+    packStatus: nodePack.status,
+    versionStatus: record.status,
+    hasConflict: checkNodeCompatibility(record).hasConflict
+  })
 })
 
 const packageId = computed(() => nodePack.id || '')

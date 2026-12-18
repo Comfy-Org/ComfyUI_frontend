@@ -6,6 +6,10 @@ type TemplateDetailRowStatus =
       label: string
     }
   | {
+      kind: 'replaced'
+      label: string
+    }
+  | {
       kind: 'downloadable'
       label: string
       downloadState?: TemplateModelDownloadState

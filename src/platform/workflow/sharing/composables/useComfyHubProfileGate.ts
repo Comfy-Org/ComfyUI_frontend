@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { useComfyHubService } from '@/platform/workflow/sharing/services/comfyHubService'

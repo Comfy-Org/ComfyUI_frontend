@@ -187,3 +187,15 @@ export const SessionAccount: Story = {
     }
   }
 }
+
+export const DesktopAccountSignIn: Story = {
+  args: {
+    initialChallenge: {
+      ...baseChallenge,
+      scopes: ['comfy-cloud:user:read', 'comfy-cloud:workspace-token:mint'],
+      user_email: 'ada@example.com',
+      user_display_name: 'Ada Lovelace',
+      account_sign_in: { workspace_id: 'personal-workspace' }
+    }
+  }
+}

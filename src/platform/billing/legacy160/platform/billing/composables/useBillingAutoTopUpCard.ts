@@ -12,10 +12,11 @@ import {
   isSubscriptionChangeInProgress,
   MAX_BUSY_REREADS
 } from '@/platform/billing/composables/autoTopUpReadBusy'
+import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 import type { AutoReloadSettings } from '@comfyorg/billing-core'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 type AutoTopUpCardState =
   | { kind: 'loading' }
@@ -84,7 +85,8 @@ function useBillingAutoTopUpCardInternal() {
       if (!busy) {
         reportError(error, {
           errorType: 'auto_top_up_read_failed',
-          surface: 'billing'
+          surface: 'billing',
+          ...transientReadReporting(error)
         })
       }
       if (serial !== refreshSerial) return committed

@@ -16,7 +16,7 @@
         "
       />
       <template #actions>
-        <Menu v-if="isCloud" :modal="false">
+        <Menu v-if="showFilters" :modal="false">
           <template #trigger>
             <Button
               :tooltip="$t('assetBrowser.filterBy')"
@@ -37,7 +37,7 @@
             <MediaAssetSettingsMenu
               v-model:view-mode="viewMode"
               v-model:sort-by="sortBy"
-              :show-sort-options="isCloud"
+              :show-sort-options
               :show-generation-time-sort
             />
           </template>
@@ -84,7 +84,6 @@ import SidebarTopArea from '@comfyorg/design-system/navigation/SidebarTopArea'
 import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
-import { isCloud } from '@/platform/distribution/types'
 import {
   dateFilterOptions,
   mediaTypeFilterOptions
@@ -97,7 +96,13 @@ import MediaAssetSettingsMenu from './MediaAssetSettingsMenu.vue'
 import type { SortBy } from './MediaAssetSettingsMenu.vue'
 import type { MediaAssetViewMode } from './mediaAssetViewOptions'
 
-const { showGenerationTimeSort = false } = defineProps<{
+const {
+  showFilters,
+  showSortOptions,
+  showGenerationTimeSort = false
+} = defineProps<{
+  showFilters: boolean
+  showSortOptions: boolean
   showGenerationTimeSort?: boolean
 }>()
 

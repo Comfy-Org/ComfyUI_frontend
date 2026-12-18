@@ -458,7 +458,7 @@ describe('per-merge measurement wiring', () => {
   })
 
   // Resolving by commit here would re-pick the newest run for that sha —
-  // including a cancelled one, whose tracefile may be truncated — and discard
+  // including a canceled one, whose tracefile may be truncated — and discard
   // the verdict check that chose this run.
   it('downloads the ancestor baseline by resolved run id, not by commit', () => {
     const download = notifyStep(

@@ -9,12 +9,15 @@ import type {
   WorkflowPublishStatus
 } from '@/platform/workflow/sharing/types/shareTypes'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { publishRefusalFromError } from '@/platform/workflow/sharing/services/publishRefusal'
+import type { PublishRefusal } from '@/platform/workflow/sharing/services/publishRefusal'
 import type { ThumbnailType } from '@/platform/workflow/sharing/types/comfyHubTypes'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import {
   zPublishRecordResponse,
   zSharedWorkflowResponse
 } from '@/platform/workflow/sharing/schemas/shareSchemas'
+import { errorResponseFromBody } from '@/platform/remote/comfyui/errors'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 
@@ -152,6 +155,10 @@ const UNPUBLISHED = {
   prefill: null
 } as const satisfies WorkflowPublishStatus
 
+export type WorkflowPublishOutcome =
+  | ({ ok: true } & WorkflowPublishResult)
+  | PublishRefusal
+
 export function useWorkflowShareService() {
   async function fetchHubWorkflowPrefill(
     shareId: string
@@ -172,7 +179,7 @@ export function useWorkflowShareService() {
   async function publishWorkflow(
     workflowPath: string,
     shareableAssets: AssetInfo[]
-  ): Promise<WorkflowPublishResult> {
+  ): Promise<WorkflowPublishOutcome> {
     const assetIds = shareableAssets.map((a) => a.id)
     const response = await api.fetchApi(
       `/userdata/${encodeURIComponent(workflowPath)}/publish`,
@@ -184,7 +191,14 @@ export function useWorkflowShareService() {
     )
 
     if (!response.ok) {
-      throw new Error(`Failed to publish workflow: ${response.status}`)
+      const body = await response.json().catch(() => null)
+      const error = errorResponseFromBody(
+        body,
+        `Failed to publish workflow: ${response.status}`
+      )
+      const refusal = publishRefusalFromError(error)
+      if (refusal) return refusal
+      throw new Error(error.message)
     }
 
     const record = decodePublishRecord(await response.json())
@@ -193,6 +207,7 @@ export function useWorkflowShareService() {
     }
 
     return {
+      ok: true,
       shareId: record.shareId,
       shareUrl: normalizeShareUrl(record.shareId),
       publishedAt: record.publishedAt

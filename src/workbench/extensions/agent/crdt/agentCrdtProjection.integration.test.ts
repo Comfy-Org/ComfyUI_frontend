@@ -1,10 +1,11 @@
-import { applyOps, mint, nodesMap } from '@comfyorg/comfy-multi-player'
-import { fromPartial } from '@total-typescript/shoehorn'
-import type {
-  Op,
-  WidgetCatalog,
-  WorkflowJSON
+import {
+  applyOps,
+  linksMap,
+  mint,
+  nodesMap
 } from '@comfyorg/comfy-multi-player'
+import { fromPartial } from '@total-typescript/shoehorn'
+import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import * as Y from 'yjs'
 
@@ -18,9 +19,15 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
+import {
+  createTestSubgraph,
+  createTestSubgraphNode
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'
 import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
+import { toWorkflowJson } from './__fixtures__/workflowJson'
 
 class TestSource extends LGraphNode {
   static override title = 'Test Source'
@@ -66,17 +73,7 @@ function applyHostOp(host: Y.Doc, op: Op) {
 }
 
 type FrameClassification = Pick<ClassifiedDocUpdate, 'actor'> &
-  Partial<Pick<ClassifiedDocUpdate, 'catchUp'>>
-
-function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
-  return {
-    ...rest,
-    nodes: nodes.map(({ flags, ...node }) => ({
-      ...node,
-      flags: { ...flags }
-    }))
-  }
-}
+  Partial<Pick<ClassifiedDocUpdate, 'catchUp' | 'beforeSubscribeAck'>>
 
 function createRegisteredNode<T extends LGraphNode>(
   type: string,
@@ -208,13 +205,128 @@ beforeEach(() => {
   LiteGraph.registerNodeType('TestNote', TestNote)
 })
 
+describe('AgentCrdtProjection catch-up deferred until the graph loads', () => {
+  function convertedGraphAwaitingCatchUp(
+    initial: FrameClassification = {
+      actor: 'agent:comfy:host',
+      catchUp: true
+    }
+  ) {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraph({ rootGraph: graph, inputs: [] })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    const interior = createRegisteredNode('TestSource', TestSource)
+    interior.id = toNodeId(1)
+    subgraph.add(interior)
+    graph.add(createTestSubgraphNode(subgraph, { id: 501 }))
+    const host = mint(
+      {
+        nodes: [
+          {
+            id: 1,
+            type: 'TestSource',
+            pos: [0, 0],
+            size: [210, 100],
+            flags: {},
+            order: 0,
+            mode: 0,
+            outputs: [{ name: 'image', type: 'IMAGE', links: [] }],
+            properties: {},
+            widgets_values: [20, 7]
+          }
+        ],
+        links: []
+      },
+      CATALOG
+    )
+    const follower = new FollowerDoc()
+    let loaded: LGraph | null = null
+    const projection = new AgentCrdtProjection(() => loaded)
+    projection.bind(WORKFLOW_ID, follower)
+    onTestFinished(() => {
+      projection.destroy()
+      follower.destroy()
+    })
+    let seq = 0
+    const deliver = (
+      update: Uint8Array,
+      classification: FrameClassification
+    ) => {
+      follower.applyRemoteUpdate(update)
+      expect(
+        projection.applyFrame({
+          workflowId: WORKFLOW_ID,
+          seq: ++seq,
+          update,
+          opIds: [],
+          ...classification
+        })
+      ).toMatchObject({ applied: false })
+    }
+    deliver(Y.encodeStateAsUpdate(host), initial)
+    const rootTypes = () => graph._nodes.map((node) => node.type)
+    return {
+      graph,
+      host,
+      deliver,
+      rootTypes,
+      load: () => {
+        loaded = graph
+        return projection.applyCollected(WORKFLOW_ID)
+      }
+    }
+  }
+
+  it('keeps a converted node in its subgraph when only the catch-up was held', () => {
+    const { load, rootTypes } = convertedGraphAwaitingCatchUp()
+
+    expect(load()).toMatchObject({ applied: true, failureCount: 0 })
+
+    expect(rootTypes()).not.toContain('TestSource')
+  })
+
+  it.for([
+    { beforeSubscribeAck: true, actor: undefined, added: false },
+    { beforeSubscribeAck: false, actor: undefined, added: true },
+    { beforeSubscribeAck: true, actor: 'agent-remote', added: true }
+  ])(
+    'projects a deferred frame with beforeSubscribeAck=$beforeSubscribeAck and actor=$actor',
+    ({ beforeSubscribeAck, actor, added }) => {
+      const { load, rootTypes } = convertedGraphAwaitingCatchUp({
+        beforeSubscribeAck,
+        actor,
+        catchUp: false
+      })
+      expect(load()).toMatchObject({
+        applied: true,
+        failureCount: added ? 1 : 0
+      })
+      expect(rootTypes().includes('TestSource')).toBe(added)
+    }
+  )
+
+  it('adds the node when a live frame was held after the catch-up', () => {
+    const { host, deliver, load, rootTypes } = convertedGraphAwaitingCatchUp()
+    const before = Y.encodeStateVector(host)
+    host.getMap('meta').set('touched', true)
+    deliver(Y.encodeStateAsUpdate(host, before), {
+      actor: 'agent:test:turn-1',
+      catchUp: false
+    })
+
+    load()
+
+    expect(rootTypes()).toContain('TestSource')
+  })
+})
+
 describe('AgentCrdtProjection catch-up over a live graph', () => {
   it.for([
     {
       name: 'live agent frame',
       actor: 'agent:test:turn-1',
       catchUp: false,
-      expected: [680, 20]
+      expected: [20, 230]
     },
     {
       name: 'agent catch-up frame',
@@ -523,7 +635,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     ]).toEqual([-20, -20])
     expect([...group.size]).toEqual([300, 200])
   })
-  it('places a connected insertion with a new frame beside the existing hull', () => {
+  it('moves a connected insertion with a new frame as one block', () => {
     const { graph, source, note } = buildLiveGraph()
     source.setSize([200, 100])
     note.setSize([200, 100])
@@ -584,7 +696,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     )
     const group = graph.groups.find(({ title }) => title === 'Inserted group')
     assert(inserted && group, 'the insertion reached the canvas')
-    expect([...group.pos]).toEqual([8280, 0])
+    expect([...group.pos]).toEqual([0, 210])
     expect(note.getInputLink(0)?.origin_id).toBe(inserted.id)
     expect([
       group.pos[0] - inserted.pos[0],
@@ -861,7 +973,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
       (node) => node !== source && node !== note
     )
     assert(inserted, 'the insertion reached the canvas')
-    expect([...inserted.pos]).toEqual([680, 20])
+    expect([...inserted.pos]).toEqual([10, 230])
   })
   it('moves a new node clear of an existing node that moved since the last frame', () => {
     const { graph, source, note } = buildLiveGraph()
@@ -1144,7 +1256,11 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
           workflow: {
             nodes: [],
             groups: [
-              { id: 1, title: 'Inserted group', bounding: [150, 0, 100, 300] }
+              {
+                id: 1,
+                title: 'Inserted group',
+                bounding: [150, -200, 100, 300]
+              }
             ]
           }
         }),
@@ -1153,9 +1269,11 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
 
     const group = graph.groups.find(({ title }) => title === 'Inserted group')
     assert(group, 'the inserted group reached the canvas')
+    const gutter = 80
+    const groupHeight = 300
     expect([...group.pos]).toEqual([
-      680,
-      source.pos[1] - LiteGraph.NODE_TITLE_HEIGHT
+      150,
+      source.pos[1] - LiteGraph.NODE_TITLE_HEIGHT - gutter - groupHeight
     ])
   })
   it('places a group-only insertion clear of the groups already on the canvas', () => {
@@ -1188,6 +1306,171 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
 
     const group = graph.groups.find(({ title }) => title === 'Inserted group')
     assert(group, 'the inserted group reached the canvas')
-    expect([...group.pos]).toEqual([380, 10])
+    expect([...group.pos]).toEqual([0, 290])
+  })
+})
+
+describe('AgentCrdtProjection document links held for a waiting local edit', () => {
+  function heldInput(note: LGraphNode) {
+    return { nodeId: String(note.id), inputName: 'image' }
+  }
+
+  function heldScenario() {
+    const { graph, source, note } = buildLiveGraph()
+    let holding = false
+    const bound = bindAndCatchUp(graph, structuredClone(graph.serialize()), {
+      holdsLocalLink: ({ nodeId, inputName }) =>
+        holding && nodeId === String(note.id) && inputName === 'image'
+    })
+    onTestFinished(bound.destroy)
+    const seeded = String(note.inputs[0].link)
+    const other = createRegisteredNode('TestSource', TestSource)
+    graph.add(other)
+    const local = other.connect(0, note, 0)
+    assert(local, 'local link connects')
+    holding = true
+    bound.hostEdit(() => {
+      linksMap(bound.host).delete(seeded)
+      linksMap(bound.host).set('50', [50, source.id, 0, note.id, 0, 'IMAGE'])
+    })
+    expect(note.inputs[0].link).toBe(local.id)
+    return {
+      ...bound,
+      graph,
+      note,
+      local,
+      release: () => {
+        holding = false
+      }
+    }
+  }
+
+  it('reads a held document link again once the waiting edit ends', () => {
+    const { projection, note, release } = heldScenario()
+    release()
+
+    expect(
+      projection.replayHeldLinks(WORKFLOW_ID, heldInput(note))
+    ).toMatchObject({
+      applied: true,
+      failureCount: 0
+    })
+    expect(note.inputs[0].link).toBe(50)
+  })
+
+  it('does not revive a held link the document has since removed', () => {
+    const { host, hostEdit, projection, note, local, release } = heldScenario()
+    hostEdit(() => {
+      linksMap(host).delete('50')
+    })
+    release()
+
+    expect(projection.replayHeldLinks(WORKFLOW_ID, heldInput(note))).toBeNull()
+    expect(note.inputs[0].link).toBe(local.id)
+  })
+
+  it('keeps holding a link whose edit is still waiting', () => {
+    const { projection, note, local, release } = heldScenario()
+
+    projection.replayHeldLinks(WORKFLOW_ID, heldInput(note))
+    expect(note.inputs[0].link).toBe(local.id)
+
+    release()
+    projection.replayHeldLinks(WORKFLOW_ID, heldInput(note))
+    expect(note.inputs[0].link).toBe(50)
+  })
+
+  it('restores a held link when the waiting edit is rejected', () => {
+    const { projection, note, local, release } = heldScenario()
+    release()
+
+    projection.revertRejected(WORKFLOW_ID, [
+      fromPartial<Op>({
+        op: 'connect',
+        op_id: 'rejected-connect',
+        link_id: Number(local.id),
+        to_node: note.id,
+        to_slot: 0
+      })
+    ])
+
+    expect(note.inputs[0].link).toBe(50)
+  })
+
+  it('replays only the held links of the input whose edit ended', () => {
+    const { projection, note, local, release } = heldScenario()
+    release()
+
+    expect(
+      projection.replayHeldLinks(WORKFLOW_ID, {
+        nodeId: String(note.id),
+        inputName: 'other'
+      })
+    ).toBeNull()
+    expect(note.inputs[0].link).toBe(local.id)
+
+    projection.replayHeldLinks(WORKFLOW_ID, heldInput(note))
+    expect(note.inputs[0].link).toBe(50)
+  })
+
+  it('leaves a held link alone while a newer local edit owns its input', () => {
+    const { projection, note, local, release } = heldScenario()
+    release()
+
+    expect(
+      projection.replayHeldLinks(
+        WORKFLOW_ID,
+        heldInput(note),
+        (nodeId, slot) => nodeId === String(note.id) && slot === 0
+      )
+    ).toBeNull()
+    expect(note.inputs[0].link).toBe(local.id)
+  })
+
+  it('does not restore a document link over a newer local edit on rejection', () => {
+    const { projection, note, local, release } = heldScenario()
+    release()
+
+    projection.revertRejected(
+      WORKFLOW_ID,
+      [
+        fromPartial<Op>({
+          op: 'connect',
+          op_id: 'rejected-connect',
+          link_id: 999,
+          to_node: note.id,
+          to_slot: 0
+        })
+      ],
+      (nodeId, slot) => nodeId === String(note.id) && slot === 0
+    )
+
+    expect(note.inputs[0].link).toBe(local.id)
+  })
+
+  it('replays no held or document link for a rejected grow without a slot', () => {
+    const { projection, note, local, release } = heldScenario()
+    release()
+
+    projection.revertRejected(WORKFLOW_ID, [
+      fromPartial<Op>({
+        op: 'connect',
+        op_id: 'rejected-grow',
+        link_id: 999,
+        to_node: note.id,
+        to_slot: null,
+        grow: { name: 'image_2', type: 'IMAGE' }
+      })
+    ])
+
+    expect(note.inputs[0].link).toBe(local.id)
+  })
+
+  it('forgets held links on a lineage reset', () => {
+    const { projection, note, release } = heldScenario()
+    projection.replaceOnNextFrame(WORKFLOW_ID)
+    release()
+
+    expect(projection.replayHeldLinks(WORKFLOW_ID, heldInput(note))).toBeNull()
   })
 })

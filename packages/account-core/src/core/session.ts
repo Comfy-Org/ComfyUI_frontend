@@ -5,7 +5,7 @@
  * The exchange contract, response schema, and error taxonomy are extracted
  * from the cloud app's production implementation of this same POST
  * /auth/token call (`requestToken` in
- * src/platform/workspace/stores/workspaceAuthStore.ts) — keep the two in
+ * src/platform/auth/workspace/workspaceAuthStore.ts) — keep the two in
  * step. Only the freshness strategy differs: valid-on-read (callers await
  * `ensureFresh` at the moment they need a token; it never resolves with
  * less than `freshMarginMs` of validity) rather than a proactive refresh
@@ -170,7 +170,7 @@ export interface SessionClient<TUser extends AccountUser = AccountUser> {
    * Concurrent callers for one user share one in-flight mint, which runs
    * with the first caller's `timeoutMs`; a later caller's own `signal`
    * still releases that caller (with a transient failure) without
-   * cancelling the shared mint.
+   * canceling the shared mint.
    *
    * An explicit-user call made before the identity port has ever fired
    * (the popup path) resolves with the result, and the credential is

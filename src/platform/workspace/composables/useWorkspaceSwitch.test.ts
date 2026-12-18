@@ -42,7 +42,8 @@ describe('useWorkspaceSwitch', () => {
 
       expect(result).toBe(false)
       expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith(
-        'workspace-1'
+        'workspace-1',
+        undefined
       )
     })
 
@@ -54,7 +55,8 @@ describe('useWorkspaceSwitch', () => {
 
       expect(result).toBe(true)
       expect(useTeamWorkspaceStore().switchWorkspace).toHaveBeenCalledWith(
-        'workspace-2'
+        'workspace-2',
+        undefined
       )
     })
 

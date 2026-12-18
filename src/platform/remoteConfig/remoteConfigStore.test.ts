@@ -5,6 +5,32 @@ import { useRemoteConfigStore } from './remoteConfigStore'
 type RemoteConfigStore = ReturnType<typeof useRemoteConfigStore>
 
 describe('useRemoteConfigStore', () => {
+  it('preserves the disabled assets flag during invalidation', () => {
+    const store = useRemoteConfigStore()
+    store.acceptConfig({ assets: false }, false)
+
+    store.invalidate()
+
+    expect(store.config.assets).toBe(false)
+  })
+
+  it.for([401, 403])(
+    'preserves disabled assets and clears the Agent grant on HTTP %i',
+    (status) => {
+      const store = useRemoteConfigStore()
+      store.acceptConfig(
+        { assets: false, 'agent-in-app-experience': true },
+        true
+      )
+
+      store.failLoad(true, { reason: 'http', status })
+
+      expect(store.config).toEqual({ assets: false })
+      expect(store.agentGrant).toBeUndefined()
+      expect(store.errorStatus).toBe(status)
+    }
+  )
+
   it.for([
     {
       name: 'unloaded',

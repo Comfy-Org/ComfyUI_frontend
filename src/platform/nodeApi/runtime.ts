@@ -8,6 +8,7 @@ import { reportWarning } from './shared/reportWarning'
 
 /** The one runtime every served version is built over. */
 export interface NodeApiRuntime {
+  isInteracting(): boolean
   /** The context of the pack whose module `meta` is; a refused module gets an aborted context, one per refusal, reported once. */
   registerPack(meta: unknown): ComfyExtensionContext
 }
@@ -15,7 +16,8 @@ export interface NodeApiRuntime {
 /** Joins pack identity to the extension runtime that holds each pack's context. */
 export function createNodeApiRuntime(
   identifyPack: (meta: unknown) => PackLookup,
-  extensions: ExtensionRuntime
+  extensions: ExtensionRuntime,
+  isInteracting: () => boolean = () => false
 ): NodeApiRuntime {
   const refusals = new Map<string, ComfyExtensionContext>()
   provideDocumentReaders((uid) => extensions.getDocumentReader(uid))
@@ -30,6 +32,7 @@ export function createNodeApiRuntime(
   }
 
   return {
+    isInteracting,
     registerPack(meta) {
       const found = identifyPack(meta)
       if (found.ok) {

@@ -18,6 +18,7 @@ export type {
   BillingTransport
 } from './billingContracts'
 export {
+  isPreviousOperationFailed,
   isPurchaseRefusal,
   matchesServerCode,
   PURCHASE_REFUSAL_SERVER_CODES,
@@ -336,6 +337,7 @@ export {
   paymentCopyKeys
 } from './paymentCopy'
 export type {
+  CarriedBalanceCheckoutBinding,
   CreateHostedTopupCheckoutInput,
   CreateInteractiveTopupInput,
   CreateTopupCheckoutInput,

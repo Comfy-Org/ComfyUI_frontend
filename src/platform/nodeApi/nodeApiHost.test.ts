@@ -56,6 +56,20 @@ function hostOver(version: VersionHost) {
 }
 
 describe('the node API host', () => {
+  it('reports live canvas interaction through the served module', async () => {
+    const comfy = await servedApi()
+    expect(comfy.isInteracting()).toBe(false)
+    const linkConnector = { isConnecting: true }
+    useNodeApiHost().provideCanvas(
+      fromPartial({
+        canvas: () => fromPartial<LGraphCanvas>({ linkConnector })
+      })
+    )
+    expect(comfy.isInteracting()).toBe(true)
+    linkConnector.isConnecting = false
+    expect(comfy.isInteracting()).toBe(false)
+  })
+
   it('joins no runtime while no pack loads the node API', async () => {
     const { version, heard } = recordingVersion()
     const { join, host } = hostOver(version)

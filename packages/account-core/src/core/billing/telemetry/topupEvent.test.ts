@@ -40,6 +40,34 @@ describe('the top-up started event', () => {
     })
   })
 
+  it.for([true, false])(
+    'reports the served hosted checkout fact %s as a bool',
+    (served) => {
+      const event: BillingTelemetryEvent = {
+        operation: 'topup',
+        stage: 'started',
+        outcome: 'pending',
+        hosted_checkout_required: served
+      }
+
+      expect(getCloudAppBillingTelemetryEventPayload(event)).toMatchObject({
+        hosted_checkout_required: served
+      })
+    }
+  )
+
+  it('omits the hosted checkout fact when no quote was read', () => {
+    const event: BillingTelemetryEvent = {
+      operation: 'topup',
+      stage: 'started',
+      outcome: 'pending'
+    }
+
+    expect(getCloudAppBillingTelemetryEventPayload(event)).not.toHaveProperty(
+      'hosted_checkout_required'
+    )
+  })
+
   it('reports the plan line the customer saw before paying', () => {
     const event: BillingTelemetryEvent = {
       operation: 'topup',

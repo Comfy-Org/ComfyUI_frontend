@@ -18,6 +18,7 @@ declare global {
   interface Window {
     __nodeApiFixtureContexts?: {
       readonly module: string
+      readonly isInteracting: () => boolean
       readonly ctx: ComfyExtensionContext
     }[]
   }
@@ -59,6 +60,20 @@ function packContexts(page: Page) {
 test.describe('A pack folder of two modules that import /comfy/api/v4.js', () => {
   test.describe('with the folder listed by /extension_packs', () => {
     test.beforeEach(({ page }) => serveFixturePack(page, true))
+
+    test('lets the imported module read the idle canvas', async ({
+      comfyPage
+    }) => {
+      await expect
+        .poll(() =>
+          comfyPage.page.evaluate(() =>
+            window.__nodeApiFixtureContexts?.map((entry) =>
+              entry.isInteracting()
+            )
+          )
+        )
+        .toEqual([false, false])
+    })
 
     test('gives both modules one live context with the listed id', async ({
       comfyPage

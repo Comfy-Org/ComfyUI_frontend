@@ -1,4 +1,5 @@
 import { partnerRunGateBlocksAutoQueue } from '@/platform/auth/partnerNode/usePartnerNodesRunGate'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import {
@@ -10,11 +11,13 @@ import { useQueuePendingTaskCountStore } from '@/platform/queue/stores/queueStor
 export function setupAutoQueueHandler() {
   const queueCountStore = useQueuePendingTaskCountStore()
   const queueSettingsStore = useQueueSettingsStore()
+  const { can } = useProjectPermissions()
 
   let graphHasChanged = false
   let internalCount = queueCountStore.count
   const onGraphChanged = () => {
-    if (partnerRunGateBlocksAutoQueue()) return
+    if (partnerRunGateBlocksAutoQueue() || !can('project.queue', 'write_own'))
+      return
     if (queueSettingsStore.mode === 'change') {
       if (internalCount) {
         graphHasChanged = true
@@ -35,7 +38,8 @@ export function setupAutoQueueHandler() {
       if (
         !internalCount &&
         !useApp().lastExecutionError &&
-        !partnerRunGateBlocksAutoQueue()
+        !partnerRunGateBlocksAutoQueue() &&
+        can('project.queue', 'write_own')
       ) {
         if (
           isInstantRunningMode(queueSettingsStore.mode) ||

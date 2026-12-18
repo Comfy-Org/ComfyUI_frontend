@@ -48,6 +48,7 @@ Comfy.getApiVersion: () => ApiVersion
 Comfy.groups: ComfyGroups
 Comfy.hasFeature: (name: string) => boolean
 Comfy.isApiVersionAtLeast: (version: string) => boolean | undefined
+Comfy.isInteracting: () => boolean
 Comfy.links: ComfyLinks
 Comfy.nodes: ComfyNodes
 Comfy.registerPack: (meta: { readonly url: string; }) => ComfyExtensionContext

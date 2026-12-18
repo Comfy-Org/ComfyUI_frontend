@@ -5,8 +5,10 @@ import { assert } from '@/base/assert'
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import type { LLink } from '@/lib/litegraph/src/LLink'
 import { isSubgraphInput } from '@/lib/litegraph/src/subgraph/subgraphTypeGuards'
 import { commonType } from '@/lib/litegraph/src/utils/type'
@@ -23,6 +25,11 @@ import {
   zMatchTypeOptions
 } from '@comfyorg/object-info-parser'
 import { useLitegraphServiceAccess } from '@/core/graph/litegraphServiceAccess'
+import {
+  claimOutputNames,
+  followOutputMoves,
+  readOutputNames
+} from '@/core/graph/namedOutputs/namedOutputs'
 import { useApp } from '@/scripts/appInstance'
 import type { ComfyApp } from '@/types/comfy'
 import {
@@ -38,6 +45,7 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { dynamicGroupWidget } from './dynamicGroupWidget'
+import { findLastIndex } from '@/utils/arrayUtil'
 import { realignInputLinkSlots } from '@/lib/litegraph/src/linkDeduplication'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 
@@ -104,6 +112,32 @@ function carryLinks(
   }
 }
 
+function withLinkedWidgets(
+  node: LGraphNode,
+  widgets: readonly IBaseWidget[]
+): IBaseWidget[] {
+  const owned = new Set<IBaseWidget>()
+  for (const widget of widgets) {
+    owned.add(widget)
+    for (const linked of widget.linkedWidgets ?? []) owned.add(linked)
+  }
+  return (node.widgets ?? []).filter((widget) => owned.has(widget))
+}
+
+function getWidgetName(widget: IBaseWidget) {
+  return widget.name
+}
+
+const LINKED_WIDGET_KEY = '\u0000linked:'
+
+function linkedWidgetKey(owner: IBaseWidget, index: number): string {
+  return `${owner.name}${LINKED_WIDGET_KEY}${index}`
+}
+
+function isLinkedWidgetKey(key: string): boolean {
+  return key.includes(LINKED_WIDGET_KEY)
+}
+
 function syncNodeWidgetOrder(node: LGraphNode) {
   const graphId = resolveNodeRootGraphId(node)
   if (!graphId || !node.widgets) return
@@ -159,14 +193,16 @@ function dynamicComboWidget(
   }
   function restoreRemovedValues(
     value: string | undefined,
-    widgetNames: string[]
+    addedWidgets: IBaseWidget[]
   ) {
+    const widgetNames = addedWidgets.filter(isInGroup).map(getWidgetName)
     const widgets = node.widgets
     if (!widgets) return
     const graphId = resolveNodeRootGraphId(node)
     const removedValues = removedWidgetValues.get(value)
     const names = new Set(widgetNames)
-    for (const name of removedValues?.keys() ?? []) names.add(name)
+    for (const name of removedValues?.keys() ?? [])
+      if (!isLinkedWidgetKey(name)) names.add(name)
     for (const name of names) {
       const addedWidget = widgets.find((widget) => widget.name === name)
       if (!addedWidget) continue
@@ -187,6 +223,11 @@ function dynamicComboWidget(
       else if (removed?.type === addedWidget.type)
         addedWidget.value = removed.value
     }
+    for (const owner of widgets.filter(isInGroup))
+      owner.linkedWidgets?.forEach((linked, index) => {
+        const removed = removedValues?.get(linkedWidgetKey(owner, index))
+        if (removed?.type === linked.type) linked.value = removed.value
+      })
   }
   function addOptionInputs(spec: (typeof options)[string] | undefined) {
     const inputTypes: [Record<string, InputSpec> | undefined, boolean][] = [
@@ -224,8 +265,17 @@ function dynamicComboWidget(
     const previous = captureInputLayout(node)
     const inputLinks = new Map(previous.links)
     const removedInputs = remove(node.inputs, isInGroup)
-    for (const child of node.widgets.filter(isInGroup)) {
-      optionValues.set(child.name, { type: child.type, value: child.value })
+    const children = node.widgets.filter(isInGroup)
+    for (const child of children)
+      child.linkedWidgets?.forEach((linked, index) =>
+        optionValues.set(linkedWidgetKey(child, index), {
+          type: linked.type,
+          value: linked.value
+        })
+      )
+    for (const child of withLinkedWidgets(node, children)) {
+      if (isInGroup(child))
+        optionValues.set(child.name, { type: child.type, value: child.value })
       const restoreComponents = child.widgetId
         ? useWidgetComponents().keep(child.widgetId)
         : undefined
@@ -250,10 +300,7 @@ function dynamicComboWidget(
     const result = commitMutatedInputs(node, previous, inputLinks)
     if (!result.ok) return
     notifyRelinked(node, result.replacements)
-    restoreRemovedValues(
-      value,
-      addedWidgets.map(({ name }) => name)
-    )
+    restoreRemovedValues(value, addedWidgets)
     if (!node.graph) return
     node._setConcreteSlots()
     node.arrange()
@@ -374,10 +421,12 @@ function changeOutputType(
 ) {
   const output = node.outputs[slot]
   if (output.type === combinedType) return
+  const previousNames = node.graph ? readOutputNames(node.graph, node) : []
   output.type = combinedType
 
-  //check and potentially remove links
   if (!node.graph) return
+  followOutputMoves(node.graph, node, previousNames, [...node.outputs.keys()])
+  claimOutputNames(node.graph, node)
   const topologies = useLinkStore().getOutputSlotLinks(
     graphScopeOf(node.graph),
     node.id,
@@ -408,7 +457,7 @@ function withComfyMatchType(node: LGraphNode): asserts node is MatchTypeNode {
   node.comfyDynamic ??= {}
   node.comfyDynamic.matchType = {}
 
-  const outputGroups = node.constructor.nodeData?.output_matchtypes
+  const outputGroups = nodeDefinition(node)?.output_matchtypes
   node.onConnectionsChange = useChainCallback(
     node.onConnectionsChange,
     function (
@@ -431,7 +480,6 @@ function withComfyMatchType(node: LGraphNode): asserts node is MatchTypeNode {
         const connectingType = (output ?? subgraphInput)?.type
         if (connectingType) linf.type = connectingType
       }
-      //NOTE: inputs contains input
       const groupInputs: INodeInputSlot[] = node.inputs.filter(
         (inp) => inp.name in matchGroup
       )
@@ -441,11 +489,6 @@ function withComfyMatchType(node: LGraphNode): asserts node is MatchTypeNode {
         const { output, subgraphInput } = link.resolve(graph)
         return (output ?? subgraphInput)?.type ?? '*'
       })
-      //An input slot can accept a connection that is
-      // - Compatible with original type
-      // - Compatible with all other input types
-      //An output slot can output
-      // - Only what every input can output
       groupInputs.forEach((input, idx) => {
         const otherConnected = [
           ...connectedTypes.slice(0, idx),
@@ -566,7 +609,8 @@ function addAutogrowGroup(
     groupName,
     node
   ).name
-  const lastIndex = node.inputs.findLastIndex(
+  const lastIndex = findLastIndex(
+    node.inputs,
     (inp) => inp.name.startsWith(targetName) || inp.name === groupName
   )
   const insertionIndex =
@@ -623,15 +667,6 @@ export function liveAutogrowGroupOf(
     }
   }
   return undefined
-}
-
-export function autogrowInputRole(
-  node: LGraphNode,
-  input: INodeInputSlot
-): 'group' | 'child' | undefined {
-  if (!hasAutogrowGroups(node) || input.widget) return undefined
-  if (Object.hasOwn(node.comfyDynamic.autogrow, input.name)) return 'group'
-  return liveAutogrowGroupOf(node, input.name) ? 'child' : undefined
 }
 
 /**
@@ -742,7 +777,10 @@ function reconcileAutogrowGroup(
 
   notifyRelinked(node, moved)
   const removedNames = new Set(removed.map((input) => input.widget?.name))
-  for (const widget of node.widgets.filter((w) => removedNames.has(w.name)))
+  for (const widget of withLinkedWidgets(
+    node,
+    node.widgets.filter((w) => removedNames.has(w.name))
+  ))
     node.removeWidget(widget)
   syncNodeWidgetOrder(node)
   refitHeight(node)
@@ -805,8 +843,10 @@ function removeGroupChildren(node: LGraphNode, groupName: string) {
   if (finalInputs.length === previous.inputs.length) return
   const result = replaceNodeInputs(node, previous, finalInputs)
   if (!result.ok) return
-  for (const widget of node.widgets?.filter((w) => w.name.startsWith(prefix)) ??
-    [])
+  for (const widget of withLinkedWidgets(
+    node,
+    node.widgets?.filter((w) => w.name.startsWith(prefix)) ?? []
+  ))
     node.removeWidget(widget)
   forgetDynamicChildren(node, groupName)
   syncNodeWidgetOrder(node)

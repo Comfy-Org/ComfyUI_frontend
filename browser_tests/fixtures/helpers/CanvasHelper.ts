@@ -4,6 +4,7 @@ import type { Locator, Page } from '@playwright/test'
 import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { Position, Size } from '@e2e/fixtures/types'
+import { heightOf } from '@e2e/fixtures/utils/locatorBox'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -205,7 +206,9 @@ export class CanvasHelper {
   }
 
   async moveMouseToEmptyArea(): Promise<void> {
-    await this.page.mouse.move(10, 10)
+    const box = await this.canvas.boundingBox()
+    if (!box) throw new Error('Canvas has no bounding box')
+    await this.page.mouse.move(box.x + box.width - 2, box.y + box.height - 2)
   }
 
   async isReadOnly(): Promise<boolean> {
@@ -220,10 +223,33 @@ export class CanvasHelper {
     })
   }
 
+  /** The locator's rendered height in graph units, or a negative value while it has no box. */
+  async graphHeightOf(locator: Locator): Promise<number> {
+    return (await heightOf(locator)) / (await this.getScale())
+  }
+
   async setScale(scale: number): Promise<void> {
     await this.page.evaluate((s) => {
       window.app!.canvas.ds.scale = s
     }, scale)
+    await nextFrame(this.page)
+  }
+
+  /** Set the zoom and pan so the graph-space point sits at the canvas center. */
+  async centerOn(scale: number, center: Position): Promise<void> {
+    await this.page.evaluate(
+      ([nextScale, { x, y }]) => {
+        const canvas = window.app!.canvas
+        const bounds = canvas.canvas.getBoundingClientRect()
+        canvas.ds.scale = nextScale
+        canvas.ds.offset = [
+          bounds.width / 2 / nextScale - x,
+          bounds.height / 2 / nextScale - y
+        ]
+        canvas.setDirty(true, true)
+      },
+      [scale, center] as const
+    )
     await nextFrame(this.page)
   }
 
@@ -456,6 +482,13 @@ export class CanvasHelper {
     await this.dragAndDrop(from, to)
     await this.page.keyboard.up('Shift')
     await this.page.keyboard.up('Control')
+  }
+
+  /** Hold `Shift` and drag from `from` to `to` using page-absolute coordinates. */
+  async shiftDrag(from: Position, to: Position): Promise<void> {
+    await this.page.keyboard.down('Shift')
+    await this.dragAndDrop(from, to)
+    await this.page.keyboard.up('Shift')
   }
 
   async convertOffsetToCanvas(

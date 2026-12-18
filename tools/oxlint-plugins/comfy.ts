@@ -1,4 +1,5 @@
 import { preferArrayContaining } from './arrayContaining.ts'
+import { noBritishSpelling } from './britishSpelling.ts'
 import { noDuplicateIngestType } from './comfyIngestTypes.ts'
 import {
   noComfyPageSetupCall,
@@ -13,7 +14,9 @@ import {
   noUselessPathSegments
 } from './importPaths.ts'
 import { noAppSingletonImport } from './noAppSingletonImport.ts'
+import { noFloatingSettingWrite } from './noFloatingSettingWrite.ts'
 import { noDirectWebStorage } from './noDirectWebStorage.ts'
+import { noDirectErrorSinkCall } from './errorSinkCalls.ts'
 import { noNewErrorThrow } from './noNewErrorThrow.ts'
 import { noReexports } from './noReexports.ts'
 import { noThrowInExpectPoll } from './playwrightPoll.ts'
@@ -23,7 +26,7 @@ import {
   noDirectSelectionWrite,
   noDirectTransformWrite,
   noDomInComputed,
-  noEs2023ArrayCopyMethod,
+  noEs2023ArrayMethod,
   noJsPrivateClassMembers,
   noMisplacedSpecFiles,
   noNewZodForRemoteApiTypes,
@@ -45,6 +48,7 @@ import {
   noRedundantLiteGraphCleanup,
   noRedundantVitestCleanup
 } from './vitestCleanup.ts'
+import { tsExpectErrorAssertsCompilerError } from './tsExpectError.ts'
 import { noUnreadHoistedMockState } from './vitestHoisted.ts'
 import { noRenderInWatchEffect } from './watchEffectRendering.ts'
 
@@ -52,8 +56,10 @@ export default {
   meta: { name: 'comfy' },
   rules: {
     'no-app-singleton-import': noAppSingletonImport,
+    'no-british-spelling': noBritishSpelling,
     'no-comfy-page-setup-call': noComfyPageSetupCall,
     'no-deprecated-api-schema': noDeprecatedApiSchema,
+    'no-direct-error-sink-call': noDirectErrorSinkCall,
     'no-direct-selection-write': noDirectSelectionWrite,
     'no-direct-web-storage': noDirectWebStorage,
     'no-direct-transform-write': noDirectTransformWrite,
@@ -61,7 +67,8 @@ export default {
     'no-js-extension-imports': noJsExtensionImports,
     'no-js-private-class-members': noJsPrivateClassMembers,
     'no-duplicate-ingest-type': noDuplicateIngestType,
-    'no-es2023-array-copy-method': noEs2023ArrayCopyMethod,
+    'no-es2023-array-method': noEs2023ArrayMethod,
+    'no-floating-setting-write': noFloatingSettingWrite,
     'no-import-actual': noImportActual,
     'no-misplaced-spec-files': noMisplacedSpecFiles,
     'no-mocked-in-expect': noMockedInExpect,
@@ -91,6 +98,7 @@ export default {
     'no-vitest-mock-method-names': noVitestMockMethodNames,
     'prefer-array-containing': preferArrayContaining,
     'prefer-initial-settings': preferInitialSettings,
+    'ts-expect-error-asserts-compiler-error': tsExpectErrorAssertsCompilerError,
     'use-global-pinia': useGlobalPinia
   }
 }

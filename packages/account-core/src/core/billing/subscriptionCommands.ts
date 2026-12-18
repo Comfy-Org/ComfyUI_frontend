@@ -127,7 +127,7 @@ export type SubscriptionCommandResult =
 export type CancelRefusalCode = (typeof CANCEL_REFUSAL_SERVER_CODES)[number]
 
 /**
- * The server's answer to cancelling a pending operation. `canceled`: dropped,
+ * The server's answer to canceling a pending operation. `canceled`: dropped,
  * nothing charged, also for one already discarded. `cancel_requested`: the
  * cancel was delivered but has not settled; asking again is safe.
  */
@@ -153,6 +153,7 @@ const PlanInfoSchema = zPreviewPlanInfo.extend({
 })
 
 const PreviewSchema = zPreviewSubscribeResponse.extend({
+  tax_cents: wireCents.nonnegative().optional(),
   amount_due_cents: wireCents.optional(),
   cost_next_period_cents: wireCents,
   cost_today_cents: wireCents,
@@ -185,6 +186,9 @@ export interface PreviewSubscribeInput {
   readonly promotionCode?: string
   readonly teamCreditStopId?: string
   readonly checkoutAttemptId?: string
+  readonly billingAddress?: z.infer<
+    typeof zPreviewSubscribeRequest
+  >['billing_address']
 }
 
 export interface PreviewSubscribeOptions {
@@ -225,7 +229,10 @@ export interface BillingCommands {
    * authentication. Any answer that names the operation's fate wakes the
    * lifecycle, so the operation it follows catches up with the server.
    */
-  cancelOperation: (operationId: string) => Promise<CancelOperationResult>
+  cancelOperation: (
+    operationId: string,
+    signal?: AbortSignal
+  ) => Promise<CancelOperationResult>
   /** Returns the portal URL; the host decides how to open it. */
   openPaymentPortal: (input: {
     readonly returnUrl?: string
@@ -295,10 +302,19 @@ function dropEmpty(value: string | undefined): string | undefined {
 }
 
 function previewRequestBody(input: PreviewSubscribeInput): unknown {
-  const { planSlug, promotionCode, teamCreditStopId, checkoutAttemptId } = input
+  const {
+    planSlug,
+    promotionCode,
+    teamCreditStopId,
+    checkoutAttemptId,
+    billingAddress
+  } = input
   return {
     plan_slug: planSlug,
     ...(promotionCode === undefined ? {} : { promotion_code: promotionCode }),
+    ...(billingAddress === undefined
+      ? {}
+      : { billing_address: billingAddress }),
     ...(teamCreditStopId === undefined
       ? {}
       : { team_credit_stop_id: teamCreditStopId }),
@@ -329,7 +345,8 @@ export function createBillingCommands(
     route: string,
     body: unknown,
     parse: (body: unknown) => ParsedBillingBody<T>,
-    key?: string
+    key?: string,
+    signal?: AbortSignal
   ) {
     return readValidatedBillingResponse(
       transport,
@@ -337,7 +354,8 @@ export function createBillingCommands(
         method: 'POST',
         route,
         body,
-        ...(key === undefined ? {} : { idempotencyKey: key })
+        ...(key === undefined ? {} : { idempotencyKey: key }),
+        ...(signal === undefined ? {} : { signal })
       },
       parse
     )
@@ -531,12 +549,15 @@ export function createBillingCommands(
   }
 
   async function cancelOperation(
-    operationId: string
+    operationId: string,
+    signal?: AbortSignal
   ): Promise<CancelOperationResult> {
     const response = await post(
       cancelOperationRoute(operationId),
       undefined,
-      (body) => zCancelBillingOpResponse.safeParse(body)
+      (body) => zCancelBillingOpResponse.safeParse(body),
+      undefined,
+      signal
     )
     if (response.status === 'error') {
       const refusal = CANCEL_REFUSAL_SERVER_CODES.find((code) =>

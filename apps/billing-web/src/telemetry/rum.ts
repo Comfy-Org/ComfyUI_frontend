@@ -5,6 +5,7 @@ import { datadogRum } from '@datadog/browser-rum'
 import type { DeployEnv } from '@comfyorg/shared-frontend-utils/telemetry'
 import {
   COMFY_RUM_APPLICATION,
+  COMFY_RUM_SESSION_PERSISTENCE,
   isRumErrorNoise,
   redactSensitiveText,
   REPORTED_ERROR_PREFIX,
@@ -79,7 +80,8 @@ export function initBillingWebRum({
     version,
     beforeSend: billingWebRumBeforeSend,
     sessionSampleRate: 100,
-    sessionReplaySampleRate: 0
+    sessionReplaySampleRate: 0,
+    sessionPersistence: COMFY_RUM_SESSION_PERSISTENCE
   })
 }
 

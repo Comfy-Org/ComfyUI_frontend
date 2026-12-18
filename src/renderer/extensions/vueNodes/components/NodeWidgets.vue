@@ -79,7 +79,7 @@ const fallbackWidgetModel = useProcessedWidgets(
 const widgetModel = computed(
   () =>
     processedWidgetModel ?? {
-      processedWidgets: fallbackWidgetModel.gridRows.value,
+      processedWidgets: fallbackWidgetModel.processedWidgets.value,
       nodeType: fallbackWidgetModel.nodeType.value,
       canSelectInputs: fallbackWidgetModel.canSelectInputs.value
     }

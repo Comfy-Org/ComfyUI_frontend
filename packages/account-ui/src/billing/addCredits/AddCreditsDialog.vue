@@ -41,7 +41,7 @@
       :reissues="
         state.step === 'checkout_blocked' && state.checkoutUrl === undefined
       "
-      :can-reissue="canTopUp"
+      :can-reissue="dialog.canReopen.value"
       :translate
       :ui
       @follow="dialog.followBlockedLink"
@@ -54,6 +54,7 @@
       :bounds
       :negative-balance-credits
       :plan-line
+      :can-choose-plan
       :support-url
       :translate
       :format
@@ -61,6 +62,7 @@
       @preset="pickPreset"
       @type="typeAmount"
       @continue="dialog.continueToCheckout"
+      @choose-plan="emit('choosePlan')"
     >
       <template #description><slot name="description" /></template>
       <template #autoTopUp>
@@ -69,6 +71,7 @@
           v-model:checked="autoTopUpFields.checked.value"
           :rules="autoTopUpOffer.rules"
           :default-card="autoTopUpOffer.defaultCard"
+          :limit-includes-tax="autoTopUpOffer.limitIncludesTax ?? false"
           :input="autoTopUpFields.input.value"
           :values="autoTopUpFields.values.value"
           :errors="autoTopUpFields.errors.value"
@@ -105,8 +108,11 @@
       v-else-if="state.step === 'checkout_opened'"
       :amount-cents="state.amountCents"
       :credits="openedCredits"
+      :tax-at-checkout="taxAddedAtCheckout(dialog.openedQuote.value)"
       :refusal="state.refusal"
-      :can-reopen="canTopUp && !addCreditsRefusalBlocks(state.refusal)"
+      :can-reopen="
+        dialog.canReopen.value && !addCreditsRefusalBlocks(state.refusal)
+      "
       :support-url
       :translate
       :format
@@ -168,7 +174,7 @@ import type {
   AddCreditsBillingLinkTarget,
   AddCreditsUi
 } from './addCreditsPresentation'
-import { addCreditsFormat } from './addCreditsPresentation'
+import { addCreditsFormat, taxAddedAtCheckout } from './addCreditsPresentation'
 import type { AddCreditsPorts } from './useAddCreditsDialog'
 import { useAddCreditsAutoTopUp } from './useAddCreditsAutoTopUp'
 import { useAddCreditsDialog } from './useAddCreditsDialog'
@@ -184,6 +190,7 @@ const {
   quoteScope,
   pendingTopup,
   planLine,
+  canChoosePlan = false,
   autoTopUp = { kind: 'hidden' },
   billingUrl,
   autoTopUpSetupHidden = false,
@@ -206,6 +213,8 @@ const {
   quoteScope?: string
   pendingTopup?: AddCreditsPendingTopup
   planLine?: AddCreditsPlanLine
+  /** Offers "Choose a plan" in the plan callout; pass the server's `can_open_plans` fact. */
+  canChoosePlan?: boolean
   autoTopUp?: AddCreditsAutoTopUpOffer
   billingUrl?: string
   /** Withdraws a setup link the dialog already holds, e.g. once Platform links stop being offered. */
@@ -225,6 +234,7 @@ const emit = defineEmits<{
   setUpAutoTopUp: []
   declineAutoTopUp: []
   openBilling: []
+  choosePlan: []
 }>()
 
 function linkTo<Url extends string | undefined>(
@@ -315,7 +325,12 @@ const autoTopUpResult = computed(() => {
     return { unconfirmed: true, linkUrl: billingLink.value }
   if (current.step === 'auto_top_up_failed')
     return {
-      linkUrl: linkTo(autoTopUpSetupHidden ? undefined : current.setupUrl)
+      consentChanged: current.consentChanged,
+      linkUrl: linkTo(
+        autoTopUpSetupHidden || current.consentChanged
+          ? undefined
+          : current.setupUrl
+      )
     }
   return undefined
 })
@@ -359,7 +374,7 @@ const title = computed(() => {
 })
 
 const openedCredits = computed(() => {
-  const quote = dialog.quote.value
+  const quote = dialog.openedQuote.value
   return quote?.status === 'ok' ? format.value.count(quote.credits) : '—'
 })
 </script>

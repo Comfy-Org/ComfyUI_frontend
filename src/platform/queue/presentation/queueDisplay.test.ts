@@ -9,8 +9,10 @@ import type {
 import {
   buildJobDisplay,
   iconForJobState,
+  jobStateFromTask,
   withDeploymentBuildName
 } from '@/platform/queue/presentation/queueDisplay'
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 
 type QueueDisplayTask = Parameters<typeof buildJobDisplay>[0]
 type PreviewOutput = NonNullable<QueueDisplayTask['previewOutput']>
@@ -78,13 +80,56 @@ describe('iconForJobState', () => {
     ['initialization', 'icon-[lucide--server-crash]'],
     ['running', 'icon-[lucide--zap]'],
     ['completed', 'icon-[lucide--check-check]'],
-    ['failed', 'icon-[lucide--alert-circle]']
+    ['failed', 'icon-[lucide--alert-circle]'],
+    ['cancelled', 'icon-[lucide--circle-slash]']
   ])('maps %s to its icon', ([state, icon]) => {
     expect(iconForJobState(state)).toBe(icon)
   })
 })
 
+describe('jobStateFromTask', () => {
+  it('maps a budget-held job to the held state', () => {
+    const task = new TaskItemImpl(createJob('held_budget', { id: 'held-1' }))
+
+    expect(jobStateFromTask(task)).toBe('held')
+  })
+
+  it.for<{ status: JobListItem['status']; state: JobState }>([
+    { status: 'failed', state: 'failed' },
+    { status: 'cancelled', state: 'cancelled' }
+  ])('maps a $status job to the $state state', ({ status, state }) => {
+    const task = new TaskItemImpl(createJob(status, { id: 'done-1' }))
+
+    expect(jobStateFromTask(task)).toBe(state)
+  })
+})
+
 describe('buildJobDisplay', () => {
+  it.for([
+    { reason: 'workspace_cap_exceeded', secondary: 'queue.heldBudgetUsedUp' },
+    { reason: 'user_cap_exceeded', secondary: 'queue.heldBudgetUsedUp' },
+    { reason: 'api_key_cap_exceeded', secondary: 'queue.heldBudgetUsedUp' },
+    {
+      reason: 'budget_check_unavailable',
+      secondary: 'queue.heldBudgetCheckUnavailable'
+    },
+    { reason: 'something_new', secondary: '' }
+  ])('shows a held job as on hold for $reason', ({ reason, secondary }) => {
+    const task = createTask({
+      job: {
+        status: 'held_budget',
+        budget_hold: { reason, can_resume: false }
+      }
+    })
+
+    expect(buildJobDisplay(task, 'held', createCtx())).toEqual({
+      iconName: 'icon-[lucide--circle-pause]',
+      primary: 'queue.onHold',
+      secondary,
+      showClear: false
+    })
+  })
+
   it('shows the added hint for pending jobs when requested', () => {
     expect(
       buildJobDisplay(
@@ -231,6 +276,15 @@ describe('buildJobDisplay', () => {
       iconName: 'icon-[lucide--alert-circle]',
       primary: 'g.failed',
       secondary: 'g.failed',
+      showClear: true
+    })
+  })
+
+  it('shows cancelled jobs as cancelled with their queued time', () => {
+    expect(buildJobDisplay(createTask(), 'cancelled', createCtx())).toEqual({
+      iconName: 'icon-[lucide--circle-slash]',
+      primary: 'g.cancelled',
+      secondary: 'en-US:1710000000000',
       showClear: true
     })
   })

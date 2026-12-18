@@ -17,12 +17,12 @@ export class OpenOnCloudDialog extends BaseDialog {
       page,
       page.getByRole('dialog').filter({
         has: page.getByRole('heading', {
-          name: /^(Run your workflows on Comfy Cloud|Missing 1 model)$/
+          name: /^(Run your workflows on Comfy Cloud|Deploy a Build to run this on Comfy Cloud|Missing 1 model)$/
         })
       })
     )
     this.deployHeading = this.root.getByRole('heading', {
-      name: 'Run your workflows on Comfy Cloud',
+      name: 'Deploy a Build to run this on Comfy Cloud',
       exact: true
     })
     this.deployWithAgentButton = this.root.getByRole('button', {

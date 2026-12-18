@@ -15,7 +15,7 @@ export interface LGraphBadgeOptions {
   onClick?: (e: MouseEvent) => void
   xOffset?: number
   yOffset?: number
-  /** Centres the text on its cap height instead of the em box. */
+  /** Centers the text on its cap height instead of the em box. */
   centerOnCapHeight?: boolean
 }
 

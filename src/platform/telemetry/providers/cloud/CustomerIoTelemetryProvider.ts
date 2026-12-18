@@ -2,7 +2,7 @@ import type { AnalyticsBrowser } from '@customerio/cdp-analytics-browser'
 import { omit, withTimeout } from 'es-toolkit'
 import { watch } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { i18n } from '@/i18n'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { whenStoresReady } from '@/platform/telemetry/storeReadiness'

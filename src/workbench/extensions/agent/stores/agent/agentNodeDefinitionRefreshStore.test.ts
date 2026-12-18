@@ -273,7 +273,7 @@ describe('agentNodeDefinitionRefreshStore', () => {
   it('refreshes on a reconnect 10 minutes after the restart', async () => {
     const refresh = registerRefreshCommand()
     useAgentNodeDefinitionRefreshStore().observeAgentEvent(restartSucceeded)
-    await vi.advanceTimersByTimeAsync(RESTART_WINDOW_MS)
+    vi.setSystemTime(Date.now() + RESTART_WINDOW_MS)
 
     api.dispatchCustomEvent('reconnected')
     await vi.advanceTimersByTimeAsync(0)
