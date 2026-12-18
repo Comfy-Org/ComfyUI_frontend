@@ -33,7 +33,7 @@ export type AgentIdentityState =
 
 export interface ResolvedAgentIdentity {
   /** `lookup: false` forgets the user without asking who the next one is. */
-  reset(options?: { lookup: boolean }): void
+  reset(options?: { lookup: boolean | (() => boolean) }): void
   state: Readonly<Ref<AgentIdentityState>>
   stop(): void
 }
@@ -147,7 +147,12 @@ export function resolveAgentIdentity(
       exhausted = false
       inFlight = false
       cancelRetry()
-      if (lookup) void attempt()
+      if (typeof lookup === 'function') {
+        const resetGeneration = generation
+        queueMicrotask(() => {
+          if (resetGeneration === generation && lookup()) void attempt()
+        })
+      } else if (lookup) void attempt()
     },
     stop() {
       stopped = true

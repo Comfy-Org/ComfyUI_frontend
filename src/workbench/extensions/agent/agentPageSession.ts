@@ -127,15 +127,15 @@ function create(
           return
         identityResetPending = true
         captureOutgoingCredentialForHandoff()
-        agentIdentity.value?.reset({ lookup: !isCloud })
+        agentIdentity.value?.reset({
+          lookup: isCloud ? () => !signedOut.value : true
+        })
       },
       { flush: 'sync' }
     )
     watch([identity, signedOut], () => {
       if (!identityResetPending) return
       identityResetPending = false
-      if (isCloud && !signedOut.value)
-        agentIdentity.value?.reset({ lookup: true })
       events.reconnect()
       listeners.forEach((listener) => listener())
     })

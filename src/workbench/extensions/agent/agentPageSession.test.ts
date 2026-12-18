@@ -217,25 +217,23 @@ describe('useAgentPageSession', () => {
     async ({ isCloud, lookup }) => {
       isCloudMock.mockReturnValue(isCloud)
       identity.value = ['account-a', 'ws-a', null]
+      vi.mocked(resolveAgentIdentity).mockReset()
+      const getIdentity = vi.fn(async () => ({ userId: 'agent-user' }))
       useAgentPageSession(readIdentity).retainIdentity({
-        getIdentity: vi.fn(),
+        getIdentity,
         isRetryable: vi.fn(),
         onFailure: vi.fn()
       })
-
+      getIdentity.mockClear()
       identity.value = [null, 'ws-a', null]
       await nextTick()
       identity.value = [null, null, null]
       await nextTick()
-
-      expect(vi.mocked(resolvedIdentity.reset).mock.calls).toEqual([
-        [{ lookup }],
-        [{ lookup }]
-      ])
-
+      expect(getIdentity).toHaveBeenCalledTimes(lookup ? 2 : 0)
+      getIdentity.mockClear()
       identity.value = ['account-b', null, null]
       await nextTick()
-      expect(resolvedIdentity.reset).toHaveBeenLastCalledWith({ lookup: true })
+      expect(getIdentity).toHaveBeenCalledOnce()
     }
   )
 
@@ -262,6 +260,7 @@ describe('useAgentPageSession', () => {
     expect(session.userId.value).toBeNull()
     identity.value = [null, 'two', null]
     identity.value = ['b', 'two', null]
+    await nextTick()
     await nextTick()
     expect(session.userId.value).toBe('b')
     expect(getIdentity).toHaveBeenCalledTimes(2)
