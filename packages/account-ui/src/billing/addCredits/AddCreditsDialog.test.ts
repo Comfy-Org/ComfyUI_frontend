@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import userEvent from '@testing-library/user-event'
-import { render, screen, within } from '@testing-library/vue'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import type {
@@ -748,6 +748,27 @@ describe('AddCreditsDialog when tax is added at checkout', () => {
 
     expect(ports.quotes).toEqual([5000, 5000])
     expectTaxRows('$50.00')
+  })
+
+  it('keeps another workspace quote out of a checkout continued while its own quote loaded', async () => {
+    const { ports, user, rerender } = renderTaxDialog(true, {
+      quoteScope: 'workspace-a'
+    })
+    await within(summary()).findByText('$50.00 plus tax at checkout')
+    ports.quoteHeld = true
+    await user.click(preset('$10'))
+    await user.click(continueButton())
+
+    ports.quoteHeld = false
+    await rerender({ quoteScope: 'workspace-b' })
+
+    await waitFor(() => expect(ports.quotes).toEqual([5000, 1000, 1000]))
+    await new Promise((settled) => setTimeout(settled))
+    expect(within(openedSummary()).getByText('Amount')).toBeVisible()
+    expect(
+      within(openedSummary()).queryByText('Subtotal')
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText(TAX_NOTE)).not.toBeInTheDocument()
   })
 
   it('shows the tax rows after following the blocked pop-up link', async () => {
