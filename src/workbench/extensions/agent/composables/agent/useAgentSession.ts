@@ -433,6 +433,8 @@ export function trackAgentError(
     diagnostics?: AgentRequestFailureDiagnostics
     syncErrorCode?: AgentWorkflowSyncErrorCode
     syncRefusalCode?: AgentSyncRefusalCode
+    refusedClasses?: string[]
+    refusedTotal?: number
   } = {}
 ): void {
   useTelemetry()?.trackAgentError({
@@ -442,6 +444,12 @@ export function trackAgentError(
     }),
     ...(overrides.syncRefusalCode !== undefined && {
       sync_refusal_code: overrides.syncRefusalCode
+    }),
+    ...(overrides.refusedClasses !== undefined && {
+      refused_classes: overrides.refusedClasses
+    }),
+    ...(overrides.refusedTotal !== undefined && {
+      refused_total: overrides.refusedTotal
     }),
     error_class: errorClass,
     failure_stage: stage,

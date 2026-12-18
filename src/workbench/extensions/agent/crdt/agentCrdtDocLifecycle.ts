@@ -11,6 +11,7 @@ import {
   SUBSCRIBE_CATCHUP_GRACE_MS
 } from './lifecycleTiming'
 import type {
+  CatalogRefusalDetail,
   PermanentDocSubscribeRefusalCode,
   RetryableDocSubscribeRefusalTelemetryCode
 } from './docFrameCodes'
@@ -55,6 +56,23 @@ const DOC_ID_REFRESH_INTERVAL_MS = DOC_ID_TTL_MS / 2
 // with bounded exponential backoff while the desired doc is unchanged.
 const SUBSCRIBE_RETRY_BASE_MS = 500
 const SUBSCRIBE_RETRY_MAX_ATTEMPTS = 6
+
+const MAX_TAG_VALUE_LENGTH = 200
+
+function catalogRefusalTags(
+  catalog: CatalogRefusalDetail | undefined
+): Record<string, string | number | undefined> {
+  if (!catalog) return {}
+  let joined = ''
+  for (const name of catalog.refusedClasses ?? []) {
+    const next = joined === '' ? name : `${joined},${name}`
+    if (next.length <= MAX_TAG_VALUE_LENGTH) joined = next
+  }
+  return {
+    ...(joined !== '' && { refused_classes: joined }),
+    refused_total: catalog.refusedTotal
+  }
+}
 
 export type SubscribeGiveUpReason = 'refused' | 'retry_exhausted' | 'timeout'
 
@@ -228,7 +246,7 @@ export class AgentCrdtDocLifecycle {
   }
 
   /** Returns whether this refusal newly triggered a give-up notification. */
-  onSubscribeRefused(code?: string): boolean {
+  onSubscribeRefused(code?: string, catalog?: CatalogRefusalDetail): boolean {
     if (this.isLateSubscribeRefusal(code)) return false
     this.confirmedSinceLastSend = false
     if (code !== undefined && isPermanentSubscribeRefusalCode(code)) {
@@ -237,7 +255,11 @@ export class AgentCrdtDocLifecycle {
       if (supersedesRecoverableGiveUp) this.gaveUp = false
       this.clearAckTimer()
       this.clearStaleProbe()
-      return this.giveUpPermanently(code, isNotifyingPermanentRefusalCode(code))
+      return this.giveUpPermanently(
+        code,
+        isNotifyingPermanentRefusalCode(code),
+        code === 'catalog_mismatch' ? catalog : undefined
+      )
     }
     this.clearAckTimer()
     this.clearStaleProbe()
@@ -448,7 +470,11 @@ export class AgentCrdtDocLifecycle {
   }
 
   /** Returns whether this call actually notified (reportError + onGaveUp). */
-  private giveUpPermanently(code: string, notify: boolean): boolean {
+  private giveUpPermanently(
+    code: string,
+    notify: boolean,
+    catalog?: CatalogRefusalDetail
+  ): boolean {
     // A redelivered/duplicate refusal frame answers nothing new once the
     // latch is already set — without this guard it would re-run the report
     // and the caller's `onGaveUp` (toast/telemetry) a second time.
@@ -475,7 +501,17 @@ export class AgentCrdtDocLifecycle {
       surface: 'agent',
       errorType: 'failure_confirming_agent_doc_subscribe',
       level: 'warning',
-      tags: { feature_area: 'agent', operation: 'sync', outcome: 'gave_up' }
+      tags: {
+        feature_area: 'agent',
+        operation: 'sync',
+        outcome: 'gave_up',
+        ...catalogRefusalTags(catalog)
+      },
+      ...(catalog && {
+        context: {
+          refused_class_list: catalog.refusedClasses
+        }
+      })
     })
     this.onGaveUp('refused')
     return true

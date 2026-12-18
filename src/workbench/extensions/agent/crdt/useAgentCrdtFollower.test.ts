@@ -1922,6 +1922,28 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
+  it('passes catalog_mismatch refused classes to onSyncError', () => {
+    const onSyncError = vi.fn()
+    const { unmount } = mountFollower('wf-1', true, () => null, {
+      onSyncError
+    })
+
+    dispatchFrame('doc_subscribed', {
+      ok: false,
+      code: 'catalog_mismatch',
+      message: 'catalog v3 required',
+      refusedClasses: ['KSampler'],
+      refusedTotal: 3
+    })
+
+    expect(onSyncError).toHaveBeenCalledExactlyOnceWith(
+      'catalog v3 required',
+      'catalog_mismatch',
+      { refusedClasses: ['KSampler'], refusedTotal: 3 }
+    )
+    unmount()
+  })
+
   it('PM-1604 / BE-11437: does not retry unsupported and never surfaces it', () => {
     vi.useFakeTimers()
     const onSyncError = vi.fn()

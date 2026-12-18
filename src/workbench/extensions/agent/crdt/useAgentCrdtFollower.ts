@@ -50,7 +50,10 @@ import type {
   FollowerSessionLease,
   FollowerSessionRegistry
 } from './followerSessionRegistry'
-import type { RetryableDocSubscribeRefusalTelemetryCode } from './docFrameCodes'
+import type {
+  CatalogRefusalDetail,
+  RetryableDocSubscribeRefusalTelemetryCode
+} from './docFrameCodes'
 import {
   RESEED_CONFLICT,
   SOCKET_CREDENTIAL_REFUSED,
@@ -152,6 +155,20 @@ interface SubscribeRefusalOutcome {
   shouldNotify: boolean
   message?: string
   code?: string
+  catalog?: CatalogRefusalDetail
+}
+
+function catalogRefusalOf(
+  detail: CatalogRefusalDetail | null
+): CatalogRefusalDetail | undefined {
+  const refusedClasses = detail?.refusedClasses
+  const refusedTotal = detail?.refusedTotal
+  if (refusedClasses === undefined && refusedTotal === undefined)
+    return undefined
+  return {
+    ...(refusedClasses !== undefined && { refusedClasses }),
+    ...(refusedTotal !== undefined && { refusedTotal })
+  }
 }
 
 // PM-1604 / BE-11437: a subscribe refusal carries a `code` that is either
@@ -166,15 +183,18 @@ interface SubscribeRefusalOutcome {
 // rides along so the presentation layer can pick accurate copy instead of
 // collapsing every permanent code to the same message.
 function handleSubscribeRefusal(
-  detail: { code?: unknown; message?: unknown } | null,
+  detail: ({ code?: unknown; message?: unknown } & CatalogRefusalDetail) | null,
   lifecycle: AgentCrdtDocLifecycle
 ): SubscribeRefusalOutcome {
   const code = typeof detail?.code === 'string' ? detail.code : undefined
-  const shouldNotify = lifecycle.onSubscribeRefused(code)
+  const catalog =
+    code === 'catalog_mismatch' ? catalogRefusalOf(detail) : undefined
+  const shouldNotify = lifecycle.onSubscribeRefused(code, catalog)
   return {
     shouldNotify,
     message: typeof detail?.message === 'string' ? detail.message : undefined,
-    code
+    code,
+    ...(catalog && { catalog })
   }
 }
 
@@ -257,7 +277,11 @@ interface AgentCrdtFollowerEvents {
    * presentation layer can choose accurate localized copy instead of a
    * single message for every permanent reason.
    */
-  onSyncError?: (message?: string, code?: string) => void
+  onSyncError?: (
+    message?: string,
+    code?: string,
+    catalog?: CatalogRefusalDetail
+  ) => void
   onSyncGaveUp?: (event: {
     reason: Extract<SubscribeGiveUpReason, 'retry_exhausted' | 'timeout'>
     refusalCode?: RetryableDocSubscribeRefusalTelemetryCode
@@ -413,8 +437,8 @@ function createOwner(
           onReset: (id) => consumer.value?.events.onReset?.(id),
           onLineageConfirmed: (event) =>
             consumer.value?.events.onLineageConfirmed?.(event),
-          onSyncError: (message, code) =>
-            consumer.value?.events.onSyncError?.(message, code),
+          onSyncError: (...args) =>
+            consumer.value?.events.onSyncError?.(...args),
           onSyncGaveUp: (event) => consumer.value?.events.onSyncGaveUp?.(event)
         }
       }
@@ -1230,12 +1254,14 @@ function startAgentCrdtFollower(
   }
 
   function handleRejectedSubscription(
-    detail: {
-      workflowId?: unknown
-      ok?: unknown
-      code?: unknown
-      message?: unknown
-    } | null
+    detail:
+      | ({
+          workflowId?: unknown
+          ok?: unknown
+          code?: unknown
+          message?: unknown
+        } & CatalogRefusalDetail)
+      | null
   ): void {
     const reseeding = tryReseed()
     const refusal = reseeding
@@ -1249,8 +1275,10 @@ function startAgentCrdtFollower(
     )
       terminal.value = 'refused'
     abortRefusedSender()
-    if (refusal.shouldNotify)
-      events.onSyncError?.(refusal.message, refusal.code)
+    if (!refusal.shouldNotify) return
+    if (refusal.catalog)
+      events.onSyncError?.(refusal.message, refusal.code, refusal.catalog)
+    else events.onSyncError?.(refusal.message, refusal.code)
   }
 
   function answerRefusedSubscription(
