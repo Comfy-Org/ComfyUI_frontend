@@ -82,7 +82,7 @@
           v-if="look.action"
           :class="
             cn(
-              'flex w-full *:flex-1',
+              'flex w-full flex-wrap gap-2 *:flex-1',
               look.windowBreakpoint ? 'sm:w-auto' : '@2xl:w-auto'
             )
           "
