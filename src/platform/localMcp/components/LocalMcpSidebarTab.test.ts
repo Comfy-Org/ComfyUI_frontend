@@ -152,6 +152,12 @@ describe('LocalMcpSidebarTab', () => {
         screen.getByTestId('local-mcp-desktop-installing')
       ).toBeInTheDocument()
       expect(screen.queryByTestId('local-mcp-install')).not.toBeInTheDocument()
+      expect(
+        within(screen.getByTestId('local-mcp-client-cursor')).getByRole(
+          'button',
+          { name: /copy/i }
+        )
+      ).toBeDisabled()
     })
 
     it.for<{ name: string; result: () => Promise<typeof tools | null> }>([

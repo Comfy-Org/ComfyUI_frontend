@@ -76,6 +76,7 @@
             <Button
               variant="secondary"
               size="sm"
+              :disabled="installing"
               @click="copyConfig(client.id, client.config)"
             >
               {{ $t('localMcp.copyConfig') }}
