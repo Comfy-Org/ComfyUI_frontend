@@ -44,7 +44,8 @@ function withPanelPreferences(open: boolean) {
   return () => {
     const keys = [
       'Comfy.Agent.CrdtDevPanel.open',
-      'Comfy.Agent.CrdtDevPanel.hidden'
+      'Comfy.Agent.CrdtDevPanel.hidden',
+      'Comfy.Agent.CrdtDevPanel.note'
     ]
     const previous = keys.map((key) => localStorage.getItem(key))
     localStorage.setItem(keys[0], String(open))
