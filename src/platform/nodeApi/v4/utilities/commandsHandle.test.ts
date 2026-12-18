@@ -8,7 +8,6 @@ import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { CommandDef } from '@/platform/nodeApi/v4/types'
-import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
 
 function commandsApi() {
   return createComfyApi({ getGraph: () => null }).comfy.commands
@@ -200,7 +199,7 @@ describe('registering a command', () => {
       commands.register(command({ label: 'Other', keybinding: { key: 'q' } }))
     ).toThrow(
       new TypeError(
-        "commands.register needs an id no other command has, not 'MyPack.go'."
+        "commands.register needs id as an unregistered command id, not 'MyPack.go'."
       )
     )
     expect(useCommandStore().getCommand('MyPack.go').label).toBe('Go')
@@ -349,13 +348,10 @@ describe('running a command', () => {
     ])
   })
 
-  it.for([undefined, '', 4])('refuses %j as an id', (id) => {
+  it.for([undefined, '', 4])('refuses %j as an id', async (id) => {
     const commands = commandsApi()
 
-    expectRefusal(
-      () => Reflect.apply(commands.run, commands, [id]),
-      'commands.run'
-    )
+    expect(await Reflect.apply(commands.run, commands, [id])).toBe(false)
   })
 })
 

@@ -96,6 +96,28 @@ describe('useNodeMenuOptions.getBypassOption', () => {
 })
 
 describe('useNodeMenuOptions.getNodeVisualOptions', () => {
+  it.for([true, false])(
+    'respects node collapse and resize permission %s',
+    (enabled) => {
+      let ids: (string | undefined)[] = []
+      const Wrapper = defineComponent({
+        setup() {
+          ids = useNodeMenuOptions()
+            .getNodeVisualOptions(
+              { collapsed: false, pinned: false },
+              () => {},
+              [{ collapsible: enabled, resizable: enabled }]
+            )
+            .map((option) => option.id)
+          return () => null
+        }
+      })
+      render(Wrapper, { global: { plugins: [i18n] } })
+      expect(ids.includes('fitHeight')).toBe(enabled)
+      expect(ids.includes('collapse')).toBe(enabled)
+    }
+  )
+
   it.for([
     { name: 'offers', collapsed: false, pinned: false, offered: true },
     { name: 'hides', collapsed: true, pinned: false, offered: false },
