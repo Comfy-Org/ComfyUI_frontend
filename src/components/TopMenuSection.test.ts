@@ -30,6 +30,10 @@ import type { JobListItem, JobStatus } from '@comfyorg/api-client/jobs/jobTypes'
 import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
 import { useLocalModelUploadStore } from '@/platform/openOnCloud/stores/localModelUploadStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { DEPLOYMENT_LISTING_EXTENSIONS_WAIT_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 import {
   loadedEvent,
@@ -1029,6 +1033,52 @@ describe('TopMenuSection', () => {
         'w-0'
       )
     })
+  })
+
+  describe('Share button', () => {
+    it.for([
+      {
+        action: 'hides',
+        where: 'a named project',
+        projectId: 'proj-studio',
+        count: 0
+      },
+      {
+        action: 'offers',
+        where: 'the default project',
+        projectId: 'proj-default',
+        count: 1
+      },
+      {
+        action: 'offers',
+        where: 'Projects unavailable',
+        projectId: null,
+        count: 1
+      }
+    ] as const)(
+      '$action Share on Cloud in $where',
+      async ({ projectId, count }) => {
+        distribution.isCloud = true
+        onTestFinished(() => {
+          distribution.isCloud = false
+          setSelectedProjectId(undefined)
+        })
+        if (projectId) {
+          vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+            listProjectsByRole.owner
+          )
+          const store = useProjectsStore()
+          await store.load()
+          store.select(projectId)
+        }
+
+        createWrapper({ stubs: { FreeTierQuota: true } })
+
+        expect(
+          screen.queryAllByRole('button', { name: 'actionbar.shareTooltip' })
+        ).toHaveLength(count)
+      }
+    )
   })
 
   it('coalesces legacy topbar mutation scans to one check per frame', async () => {
