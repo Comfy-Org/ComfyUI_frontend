@@ -38,6 +38,7 @@ import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import {
   collectAllNodes,
   getExecutionIdByNode,
+  getNodeByExecutionId,
   isExecutionPathActive
 } from '@/utils/graphTraversalUtil'
 import { resolveComboValues } from '@/utils/litegraphUtil'
@@ -393,6 +394,24 @@ function scanAssetWidget(
   return candidate
 }
 
+function isValueNodeLive({
+  rootGraph,
+  valueNode,
+  promotedSources
+}: ModelWidgetScanTarget): boolean {
+  const executionId = getExecutionIdByNode(rootGraph, valueNode)
+  if (
+    !executionId ||
+    getNodeByExecutionId(rootGraph, executionId) !== valueNode
+  ) {
+    return false
+  }
+  if (!promotedSources) return isExecutionPathActive(rootGraph, executionId)
+  return promotedSources.some((source) =>
+    isExecutionPathActive(rootGraph, source.executionId)
+  )
+}
+
 function rewriteModelValue(target: ModelWidgetScanTarget, value: string) {
   target.valueWidget.value = value
   target.valueNode.graph?.incrementVersion()
@@ -467,10 +486,7 @@ function scanComboWidget(
       if (signal?.aborted || inventory.getStatus() !== 'ready') {
         return { isMissing: undefined }
       }
-      if (
-        target.valueWidget.value !== value ||
-        !isExecutionPathActive(target.rootGraph, target.executionId)
-      ) {
+      if (target.valueWidget.value !== value || !isValueNodeLive(target)) {
         return { isMissing: undefined }
       }
       return verifyAgainstOptions()
