@@ -34,7 +34,7 @@ const CORE_PACKAGES_NOT_NEEDED =
   /^comfyui[-_](frontend[-_]package|workflow[-_]templates)/i
 
 const USAGE =
-  'usage: pnpm exec tsx scripts/nodes2-acceptance/setupPacks.ts --backend <dir> --python <ComfyUI python> [--comfyui <ComfyUI dir> [--resolve-deps]] [--patched <dir> --patches <ComfyCompatibilityNodes checkout> [--staged-patch <pack directory>=<patch>]...]'
+  'usage: pnpm exec tsx scripts/nodes2-acceptance/setupPacks.ts [--check] --backend <dir> --python <ComfyUI python> [--comfyui <ComfyUI dir> [--resolve-deps]] [--patched <dir> --patches <ComfyCompatibilityNodes checkout> [--staged-patch <pack directory>=<patch>]...]'
 
 const PIP_NAMES: Record<string, string> = {
   cv2: 'opencv-python-headless',
@@ -500,15 +500,20 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       'resolve-deps': { type: 'boolean' },
       patched: { type: 'string' },
       patches: { type: 'string' },
-      'staged-patch': { type: 'string', multiple: true }
+      'staged-patch': { type: 'string', multiple: true },
+      check: { type: 'boolean' }
     }
   })
-  if (!values.backend || !values.python) {
+  const stagedEntries = values['staged-patch'] ?? []
+  if (
+    Boolean(values.patched) !== Boolean(values.patches) ||
+    (stagedEntries.length > 0 && !values.patched)
+  ) {
     console.error(USAGE)
     process.exit(2)
   }
   const stagedPatches: Record<string, string[]> = {}
-  for (const entry of values['staged-patch'] ?? []) {
+  for (const entry of stagedEntries) {
     const [directory, patch] = entry.split('=')
     if (!directory || !patch) {
       console.error(USAGE)
@@ -519,6 +524,11 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const stagedError = stagedPatchError(packData.packs, stagedPatches)
   if (stagedError) {
     console.error(stagedError)
+    process.exit(2)
+  }
+  if (values.check) process.exit(0)
+  if (!values.backend || !values.python) {
+    console.error(USAGE)
     process.exit(2)
   }
   const backend = resolve(values.backend)
@@ -536,11 +546,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     }
     resolveDependencies(resolve(values.comfyui), values.python, backend)
   }
-  if (values.patched || values.patches) {
-    if (!values.patched || !values.patches) {
-      console.error(USAGE)
-      process.exit(2)
-    }
+  if (values.patched && values.patches) {
     const patchedPacks = setUpPatched(
       packData.packs,
       backend,

@@ -34,6 +34,9 @@ if [[ -n $upstream_patches ]]; then
     patch_args+=(--staged-patch "$staged")
   done
 fi
+if [[ ${#staged_patches[@]} -gt 0 ]]; then
+  (cd "$repo_root" && pnpm exec tsx "$here/setupPacks.ts" --check "${patch_args[@]}")
+fi
 grep_args=()
 [[ -n ${NODES2_ACCEPTANCE_GREP:-} ]] && grep_args=(--grep "$NODES2_ACCEPTANCE_GREP")
 

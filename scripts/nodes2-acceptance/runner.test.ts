@@ -127,6 +127,24 @@ describe('acceptance runner', () => {
     )
   })
 
+  it('checks the staged patches before building anything', async () => {
+    const f = runnerFixture()
+    f.script(
+      `${f.root}/bin/pnpm`,
+      'echo "$*" >>"$FIXTURE/pnpm"; [[ " $* " != *" --check "* ]] || exit 2'
+    )
+    const run = await result(`${f.scripts}/run.sh`, [], {
+      ...f.env,
+      NODES2_ACCEPTANCE_TEST_BUILD: '',
+      NODES2_ACCEPTANCE_UPSTREAM_PATCHES: `${f.root}/compat`,
+      NODES2_ACCEPTANCE_STAGED_PATCHES: 'No-Such-Pack=fix.patch'
+    })
+    expect(run.code).toBe(2)
+    expect(readFileSync(`${f.root}/pnpm`, 'utf8')).toBe(
+      `exec tsx ${f.scripts}/setupPacks.ts --check --patched ${f.root}/work/packs-patched --patches ${f.root}/compat --staged-patch No-Such-Pack=fix.patch\n`
+    )
+  })
+
   it('allocates different implicit identities with a fixed timestamp', async () => {
     const f = runnerFixture()
     const env = { ...f.env, NODES2_ACCEPTANCE_PROJECTS: 'inputs' }

@@ -299,7 +299,7 @@ describe('stagedPatchError', () => {
     )
   })
 
-  it('stops setup before it touches the backend', () => {
+  function runSetup(args: string[]) {
     const root = mkdtempSync(join(tmpdir(), 'nodes2-acceptance-staged-'))
     onTestFinished(() => rmSync(root, { recursive: true, force: true }))
     mkdirSync(join(root, 'bin'))
@@ -307,7 +307,6 @@ describe('stagedPatchError', () => {
       mode: 0o755
     })
     const backend = join(root, 'backend')
-
     const run = spawnSync(
       process.execPath,
       [
@@ -318,21 +317,59 @@ describe('stagedPatchError', () => {
         backend,
         '--python',
         '/usr/bin/false',
-        '--staged-patch',
-        'No-Such-Pack=fix.patch'
+        ...args.map((arg) => arg.replace('<root>', root))
       ],
       {
         encoding: 'utf8',
+        timeout: 10_000,
         env: {
           ...process.env,
           PATH: `${join(root, 'bin')}:${process.env.PATH}`
         }
       }
     )
+    return { ...run, touched: existsSync(backend) }
+  }
+
+  const patched = ['--patched', '<root>/patched', '--patches', '<root>/compat']
+
+  it.for([
+    { run: 'setup', flags: [] },
+    { run: 'a check', flags: ['--check'] }
+  ])(
+    'stops $run on an unknown staged patch before it touches the backend',
+    ({ flags }) => {
+      const run = runSetup([
+        ...flags,
+        ...patched,
+        '--staged-patch',
+        'No-Such-Pack=fix.patch'
+      ])
+
+      expect(run.status).toBe(2)
+      expect(run.stderr).toContain('names no pinned pack: No-Such-Pack.')
+      expect(run.touched).toBe(false)
+    }
+  )
+
+  it('rejects a staged patch without a patched backend to apply it to', () => {
+    const run = runSetup(['--staged-patch', 'rgthree-comfy=fix.patch'])
 
     expect(run.status).toBe(2)
-    expect(run.stderr).toContain('names no pinned pack: No-Such-Pack.')
-    expect(existsSync(backend)).toBe(false)
+    expect(run.stderr).toContain('usage:')
+    expect(run.touched).toBe(false)
+  })
+
+  it('only checks the staged patches when asked to', () => {
+    const run = runSetup([
+      '--check',
+      ...patched,
+      '--staged-patch',
+      'rgthree-comfy=fix.patch'
+    ])
+
+    expect(run.status).toBe(0)
+    expect(run.touched).toBe(false)
   })
 
   it('accepts staged patches for pinned packs', () => {
