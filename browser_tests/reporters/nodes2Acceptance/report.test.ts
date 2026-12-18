@@ -331,61 +331,89 @@ describe('buildSection', () => {
     failedInSetup: true
   } as const
 
+  const SLIDER_2D_PASSES = pair({ title: SLIDER_2D_TEST }, {})
+  const sliderControl = (attempt: Partial<RecordedTest> = {}) =>
+    recorded({ title: SLIDER_TEST, ...attempt })
+
   it.for([
     [
       'times out',
-      [recorded({ title: SLIDER_TEST }), nodes2Attempt({ status: 'timedOut' })],
-      true
+      true,
+      [
+        sliderControl(),
+        nodes2Attempt({ status: 'timedOut' }),
+        ...SLIDER_2D_PASSES
+      ]
     ],
     [
       'fails in setup',
-      [recorded({ title: SLIDER_TEST }), nodes2Attempt(SETUP_FAILURE)],
-      true
+      true,
+      [sliderControl(), nodes2Attempt(SETUP_FAILURE), ...SLIDER_2D_PASSES]
     ],
     [
       'times out on one retry and fails on the next',
+      true,
       [
-        recorded({ title: SLIDER_TEST }),
+        sliderControl(),
         nodes2Attempt({ status: 'timedOut', error: TIMEOUT }),
-        nodes2Attempt(IN_TEST_FAILURE)
-      ],
-      true
+        nodes2Attempt(IN_TEST_FAILURE),
+        ...SLIDER_2D_PASSES
+      ]
     ],
     [
       'times out on one retry and passes on the next',
+      true,
       [
-        recorded({ title: SLIDER_TEST }),
+        sliderControl(),
         nodes2Attempt({ status: 'timedOut', error: TIMEOUT }),
-        nodes2Attempt({})
-      ],
-      true
+        nodes2Attempt({}),
+        ...SLIDER_2D_PASSES
+      ]
     ],
     [
       'passes behind a Litegraph control that timed out',
+      true,
       [
-        recorded({ title: SLIDER_TEST, status: 'timedOut', error: TIMEOUT }),
-        nodes2Attempt({})
-      ],
-      true
+        sliderControl({ status: 'timedOut', error: TIMEOUT }),
+        nodes2Attempt({}),
+        ...SLIDER_2D_PASSES
+      ]
     ],
     [
       'fails in the test on one retry and passes on the next',
+      false,
       [
-        recorded({ title: SLIDER_TEST }),
+        sliderControl(),
         nodes2Attempt(IN_TEST_FAILURE),
-        nodes2Attempt({})
-      ],
-      false
+        nodes2Attempt({}),
+        ...SLIDER_2D_PASSES
+      ]
     ],
-    ['has no Nodes 2.0 result', [recorded({ title: SLIDER_TEST })], false]
+    ['has no Nodes 2.0 result', false, [sliderControl(), ...SLIDER_2D_PASSES]],
+    [
+      'times out beside a test with no Nodes 2.0 result',
+      false,
+      [
+        sliderControl(),
+        nodes2Attempt({ status: 'timedOut', error: TIMEOUT }),
+        recorded({ title: SLIDER_2D_TEST })
+      ]
+    ],
+    [
+      'times out behind a Litegraph control that also failed in the test',
+      false,
+      [
+        sliderControl({ status: 'failed', error: 'Expected: 1' }),
+        sliderControl({ status: 'timedOut', error: TIMEOUT }),
+        nodes2Attempt({}),
+        ...SLIDER_2D_PASSES
+      ]
+    ]
   ] as const)(
-    'marks whether a test failure on a row whose test %s came only from timeouts or setup: %s',
-    ([, runs, noVerdict]) => {
+    'marks a test failure on a row whose test %s as coming only from timeouts or setup: %s',
+    ([, noVerdict, runs]) => {
       const row = rowNamed(
-        rows(
-          [...runs, ...pair({ title: SLIDER_2D_TEST }, {})],
-          'nodes2-acceptance-packs'
-        ),
+        rows([...runs], 'nodes2-acceptance-packs'),
         SLIDERS_REQUIREMENT
       )
 
