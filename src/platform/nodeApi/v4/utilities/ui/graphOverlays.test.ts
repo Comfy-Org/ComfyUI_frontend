@@ -110,6 +110,10 @@ describe('mounting a graph overlay', () => {
 
   it('draws on a cleared canvas sized as the graph, in viewport pixels, at the next frame', () => {
     const { view, canvas, ui } = appShowingGraph()
+    vi.stubGlobal('devicePixelRatio', 2)
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
     canvas.dpr = 2
     canvas.ds.scale = 1.5
     const draw = vi.fn<GraphOverlayDef['draw']>()

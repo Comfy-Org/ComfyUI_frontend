@@ -2,6 +2,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
 
 import { useThemeStore } from '@/platform/theme/themeStore'
@@ -42,22 +43,29 @@ export function useNodeMenuOptions() {
 
   const getNodeVisualOptions = (
     states: NodeSelectionState,
-    bump: () => void
+    bump: () => void,
+    nodes: readonly Pick<LGraphNode, 'collapsible' | 'resizable'>[] = []
   ): MenuOption[] => [
-    {
-      id: 'collapse',
-      label: states.collapsed
-        ? t('contextMenu.Expand Node')
-        : t('contextMenu.Minimize Node'),
-      icon: states.collapsed
-        ? 'icon-[lucide--maximize-2]'
-        : 'icon-[lucide--minimize-2]',
-      action: () => {
-        toggleNodeCollapse()
-        bump()
-      }
-    },
-    ...(states.collapsed || states.pinned
+    ...(nodes.length && !nodes.some((node) => node.collapsible)
+      ? []
+      : [
+          {
+            id: 'collapse',
+            label: states.collapsed
+              ? t('contextMenu.Expand Node')
+              : t('contextMenu.Minimize Node'),
+            icon: states.collapsed
+              ? 'icon-[lucide--maximize-2]'
+              : 'icon-[lucide--minimize-2]',
+            action: () => {
+              toggleNodeCollapse()
+              bump()
+            }
+          } satisfies MenuOption
+        ]),
+    ...(states.collapsed ||
+    states.pinned ||
+    (nodes.length && !nodes.some((node) => node.resizable !== false))
       ? []
       : [
           {
