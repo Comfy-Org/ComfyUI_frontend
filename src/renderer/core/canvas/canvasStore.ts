@@ -1,6 +1,6 @@
 import { useEventListener, whenever } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAppMode } from '@/composables/useAppMode'
@@ -21,9 +21,10 @@ import type {
 } from '@/lib/litegraph/src/litegraph'
 import { resolveSelectable } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import { useSelectionStore } from '@/core/selection/selectionStore'
+import { provideViewedRootGraph } from '@/platform/workflow/management/viewedRootGraph'
 import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
 import { LayoutSource } from '@/renderer/core/layout/types'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 import { createPositionBounds } from '@/utils/positionBounds'
@@ -138,7 +139,11 @@ export const useCanvasStore = defineStore('canvas', () => {
   }
 
   const currentGraph = shallowRef<LGraph | null>(null)
-  const rootGraphId = computed(() => currentGraph.value?.rootGraph.id)
+  const rootGraph = computed(() => currentGraph.value?.rootGraph ?? null)
+  const rootGraphId = computed(() =>
+    rootGraph.value ? toRootGraphId(rootGraph.value.id) : undefined
+  )
+  onScopeDispose(provideViewedRootGraph(() => rootGraph.value))
   const isInSubgraph = ref(false)
   const isGhostPlacing = ref(false)
   const isPickingNodes = ref(false)
@@ -255,6 +260,7 @@ export const useCanvasStore = defineStore('canvas', () => {
     initScaleSync,
     cleanupScaleSync,
     currentGraph,
+    rootGraph,
     rootGraphId,
     isInSubgraph,
     isGhostPlacing,

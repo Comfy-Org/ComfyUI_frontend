@@ -341,28 +341,29 @@ export function setWidgetValue(id: WidgetId, value: WidgetValue): void {
     live.node.widgets?.forEach((w) => w.triggerDraw?.())
   }
 
+  const rootGraph = live?.node.graph?.rootGraph ?? liveRootGraph(id)
+  if (!rootGraph) return
   const { min, max } = widgetOptions(id)
   const executionErrorStore = useExecutionErrorStore()
   const errorTarget = widgetErrorTarget(id)
   if (errorTarget)
-    executionErrorStore.clearWidgetRelatedErrors(
-      errorTarget.executionId,
-      errorTarget.widgetName,
-      errorTarget.widgetName,
-      value,
-      { min, max }
-    )
+    executionErrorStore.clearWidgetRelatedErrors({
+      rootGraph,
+      executionId: errorTarget.executionId,
+      errorInputName: errorTarget.widgetName,
+      widgetName: errorTarget.widgetName,
+      newValue: value,
+      bounds: { min, max }
+    })
   const nodeExecId = widgetNodeExecutionId(id)
   const name = widgetName(id)
   if (nodeExecId)
-    executionErrorStore.clearWidgetRelatedErrors(
-      nodeExecId,
-      name,
-      name,
-      value,
-      {
-        min,
-        max
-      }
-    )
+    executionErrorStore.clearWidgetRelatedErrors({
+      rootGraph,
+      executionId: nodeExecId,
+      errorInputName: name,
+      widgetName: name,
+      newValue: value,
+      bounds: { min, max }
+    })
 }

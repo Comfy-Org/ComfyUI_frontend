@@ -1,3 +1,6 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import {
   assert,
   beforeEach,
@@ -9,7 +12,7 @@ import {
 } from 'vitest'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
-import { nextTick, reactive, toRaw } from 'vue'
+import { computed, nextTick, reactive, toRaw } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -1256,6 +1259,18 @@ describe('useWorkflowStore', () => {
       expect(clearSecond).not.toHaveBeenCalled()
       expect(previous.onRemoved).toHaveBeenCalledOnce()
     })
+
+    it('updates the active workflow graph when the raw instance adopts one', async () => {
+      const workflow = store.createTemporary('adopted.json')
+      await store.openWorkflow(workflow)
+      const activeGraph = computed(() => store.activeWorkflow?.graph ?? null)
+      expect(activeGraph.value).toBeNull()
+      const graph = new LGraph()
+
+      toRaw(workflow).adoptGraph(graph)
+
+      expect(activeGraph.value).toBe(graph)
+    })
   })
 
   describe('closeWorkflow', () => {
@@ -1274,11 +1289,18 @@ describe('useWorkflowStore', () => {
       const graph = new LGraph()
       const clear = vi.spyOn(graph, 'clear')
       workflow.adoptGraph(graph)
+      const releasedRootGraphId = toRootGraphId(graph.id)
+      useExecutionErrorStore().recordNodeErrors(releasedRootGraphId, {
+        '1': nodeError([validationError('required_input_missing', 'clip')])
+      })
 
       await store.closeWorkflow(workflow)
 
       expect(workflow.graph).toBeNull()
       expect(clear).toHaveBeenCalledOnce()
+      expect(
+        useExecutionErrorStore().nodeErrorsFor(releasedRootGraphId)
+      ).toBeNull()
     })
     it('forgets a closed temporary workflow even when releasing its graph throws', async () => {
       const workflow = store.createTemporary('test.json')
