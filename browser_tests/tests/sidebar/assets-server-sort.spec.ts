@@ -32,7 +32,10 @@ test.describe('Assets sidebar - server sort', { tag: '@oss' }, () => {
   test('Shows no sort options while asset management is off', async ({
     comfyPage
   }) => {
-    await comfyPage.featureFlags.setServerFlagsPersistent({ assets: true })
+    await comfyPage.featureFlags.setServerFlagsPersistent({
+      assets: true,
+      asset_management: false
+    })
     const tab = comfyPage.menu.assetsTab
     await tab.open()
 
