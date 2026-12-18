@@ -1084,6 +1084,7 @@ describe('useCoreCommands', () => {
       })
       vi.spyOn(workspaceApi, 'listDeployments').mockResolvedValue({
         builds_visible: true,
+        pick_required: false,
         picked_deployment_id: 'dep-1',
         items: [
           {
@@ -1126,6 +1127,7 @@ describe('useCoreCommands', () => {
         await promise
         return {
           builds_visible: true,
+          pick_required: false,
           picked_deployment_id: 'dep-1',
           items: [
             {

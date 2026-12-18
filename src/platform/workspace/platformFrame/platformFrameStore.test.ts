@@ -615,7 +615,7 @@ const VERSION_PAGE = `${PLATFORM}/profile/builds/b-1/releases/r-2?workspace=ws-1
 function listing(items: Deployment[]) {
   return reduceDeploymentPick(
     { phase: 'idle' },
-    loadedEvent({ builds_visible: true, items })
+    loadedEvent({ builds_visible: true, pick_required: false, items })
   )
 }
 
@@ -1271,6 +1271,7 @@ describe('following a build after the dialog closes', () => {
       { phase: 'idle' },
       loadedEvent({
         builds_visible: true,
+        pick_required: false,
         items,
         picked_deployment_id: picked
       })
@@ -3130,7 +3131,11 @@ describe('following a build another editor started', () => {
     const pickStore = useDeploymentPickStore()
     pickStore.state = reduceDeploymentPick(
       { phase: 'idle' },
-      loadedEvent({ builds_visible: false, items: [BUILDING] })
+      loadedEvent({
+        builds_visible: false,
+        pick_required: false,
+        items: [BUILDING]
+      })
     )
     const store = usePlatformFrameStore()
 

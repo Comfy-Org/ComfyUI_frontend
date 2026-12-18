@@ -35,6 +35,7 @@ function listingOn(
 ): WorkspaceDeploymentList {
   return {
     builds_visible: true,
+    pick_required: false,
     picked_deployment_id: deploymentId,
     pick_source: pickSource,
     default_deployment_id:

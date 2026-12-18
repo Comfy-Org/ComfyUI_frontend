@@ -109,7 +109,7 @@ function listing(
   store.state = served
     ? reduceDeploymentPick(
         { phase: 'idle' },
-        loadedEvent({ builds_visible: true, items })
+        loadedEvent({ builds_visible: true, pick_required: false, items })
       )
     : { phase: 'hidden' }
   store.bootDeployment = bootDeployment
