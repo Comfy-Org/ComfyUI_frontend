@@ -28,7 +28,6 @@ import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
 
 import { LGraphEventMode, TitleMode } from '@comfyorg/graph-model/globalEnums'
-import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type {
   INodeOutputSlot,
   LGraphNode as LiteGraphNode
