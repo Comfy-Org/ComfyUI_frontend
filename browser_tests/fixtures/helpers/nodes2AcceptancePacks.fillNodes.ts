@@ -11,6 +11,7 @@ import {
   widgetState
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import { legacyWidgetRow } from '@e2e/fixtures/helpers/legacyWidgetRow'
+import { nodeHeightsWithoutWidgets } from '@e2e/fixtures/helpers/nodeHeightsWithoutWidgets'
 import { nodeLocalRect } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a1'
 
 export const BLACK: Rgb = [0, 0, 0]
@@ -182,15 +183,7 @@ export async function expectImageAdjusterInputsHidden(
     return
   }
   const [withOriginals, withoutOriginals] = await comfyPage.page.evaluate(
-    ({ nodeId, names }) => {
-      const node = window.app!.graph.getNodeById(nodeId)!
-      const widgets = node.widgets!
-      const withOriginals = node.computeSize()[1]
-      node.widgets = widgets.filter((widget) => !names.includes(widget.name))
-      const withoutOriginals = node.computeSize()[1]
-      node.widgets = widgets
-      return [withOriginals, withoutOriginals]
-    },
+    nodeHeightsWithoutWidgets,
     { nodeId: id, names: IMAGE_ADJUSTER_ORIGINAL_INPUTS }
   )
   expect(withOriginals, 'the hidden original inputs take no space').toBe(
