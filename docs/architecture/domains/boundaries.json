@@ -577,6 +577,7 @@
           "src/platform/billing/composables/useBillingDialogs.dialogLoadFailure.test.ts",
           "src/platform/billing/composables/useBillingDialogs.downgrade.test.ts",
           "src/platform/billing/composables/useBillingDialogs.localBillingHandoff.test.ts",
+          "src/platform/billing/composables/useBillingDialogs.pendingDialogChunk.test.ts",
           "src/platform/billing/composables/useBillingDialogs.subscriptionRequired.test.ts",
           "src/platform/billing/composables/useBillingDialogs.topUpCredits.test.ts",
           "src/platform/billing/composables/useBillingRouting.ts",
