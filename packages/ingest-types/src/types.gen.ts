@@ -6272,7 +6272,7 @@ export type CloudWorkflowCompatibility = {
   /**
    * The posted models Comfy Cloud's model list does not have in the posted folder and, for a signed-in caller, whose upload a run would pick (the newest with that name among the caller's own uploads and the public model catalog) is not in the posted folder either, in the order they were posted. A value VAELoader offers that is not a file in `vae` (`pixel_space`, a TAESD name), posted under `vae`, is not listed when the VAELoader a browser on Comfy Cloud (no pick) is served lists it. Absent when the request has no `models`.
    */
-  missing_models?: Array<CompatibilityModel>
+  missing_models?: Array<MissingCompatibilityModel>
   /**
    * The posted node types a browser on Comfy Cloud (no pick) is not served, hidden ones included, in the order they were posted.
    */
@@ -6280,7 +6280,7 @@ export type CloudWorkflowCompatibility = {
 }
 
 /**
- * A model file and the ComfyUI model folder it is read from.
+ * A model loader value and the ComfyUI model folder its input reads.
  */
 export type CompatibilityModel = {
   /**
@@ -6288,7 +6288,7 @@ export type CompatibilityModel = {
    */
   folder: string
   /**
-   * The file name, such as `sd_xl_base_1.0.safetensors`.
+   * The loader value, such as `sd_xl_base_1.0.safetensors` or `pixel_space`.
    */
   name: string
 }
@@ -8899,6 +8899,24 @@ export type Member = {
    * Whether this member is a Workspace admin: a member who may create projects, act as Project admin in every project other than the default, and invite and remove ordinary members. `role` stays `member`. Absent where Projects is not enabled for the workspace, which reads as false. It does not answer whether the member may manage billing or change roles; only an owner may.
    */
   workspace_admin?: boolean
+}
+
+/**
+ * A missing model loader value and how to address it in Run on Comfy Cloud.
+ */
+export type MissingCompatibilityModel = {
+  /**
+   * The posted ComfyUI model folder.
+   */
+  folder: string
+  /**
+   * The posted model loader value.
+   */
+  name: string
+  /**
+   * True directs Run on Comfy Cloud to Deploy because this value is supplied by the loader rather than by a file in the posted folder (for example, a missing VAELoader TAESD value in `vae`). False directs the editor to the missing-models card; upload eligibility still depends on the file, folder, and workspace. Current servers include this field on every entry. When an older server omits it, the resolution is unknown.
+   */
+  requires_deployment?: boolean
 }
 
 /**
