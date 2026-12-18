@@ -2100,6 +2100,7 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
     )
     const outerHost = createSettledDomHostSubgraphNode(outerSubgraph)
     innerSubgraph.inputNode.slots[0].connect(textNode.inputs[0], textNode)
+    expect(domStoreEntryCount(innerHost)).toBe(1)
 
     unregisterDomWidgets(rootGraph)
     await collectGarbage()
@@ -2109,6 +2110,8 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
     assert.exists(innerSlot)
     outerSubgraph.inputNode.slots[0].connect(innerSlot, innerHost)
 
+    expect(textRowCount(outerHost)).toBe(1)
+    expect(domStoreEntryCount(outerHost)).toBe(1)
     const widget = outerHost.inputs[0]._widget
     expect(widget && 'element' in widget && widget.element).toBeInstanceOf(
       HTMLTextAreaElement
