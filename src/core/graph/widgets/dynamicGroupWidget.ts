@@ -109,8 +109,9 @@ export function dynamicGroupWidget(
       const lock = folderLocks.get(above.widgetId)
       if (lock) folderLocks.set(added.widgetId, lock)
       if (!isComboWidget(above)) continue
-      const next = computeNextControlledValue(above, 'increment-wrap', {
-        directory: lock?.directory
+      const next = computeNextControlledValue(added, 'increment-wrap', {
+        directory: lock?.directory,
+        from: above.value
       })
       if (next !== undefined) added.value = next
     }

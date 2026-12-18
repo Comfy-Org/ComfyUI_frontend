@@ -1084,7 +1084,7 @@ describe('DynamicGroup widgets', () => {
     expect(widget('mode.rows.1.text').value).toBe('saved')
   })
 
-  it('uses refreshed template options when adding another row', () => {
+  it('continues an added row through refreshed template options', () => {
     const { node, widget } = setup()
     node.type = 'DynamicGroupTest'
     widget('loras').value = 1
@@ -1116,9 +1116,11 @@ describe('DynamicGroup widgets', () => {
       }
     }
     useNodeDefStore().updateNodeDefs([definition])
+    widget('loras.0.lora_name').value = 'C'
 
     widget('loras.$add').callback?.(undefined)
 
+    expect(widget('loras.1.lora_name').value).toBe('D')
     expect(widget('loras.1.lora_name').options.values).toEqual([
       'A',
       'B',
