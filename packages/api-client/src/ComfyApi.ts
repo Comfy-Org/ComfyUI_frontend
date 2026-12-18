@@ -504,6 +504,15 @@ export interface ServerSocketPolicy {
   readonly isMirroredFrame: (type: string) => boolean
 }
 
+async function bufferBody(response: Response): Promise<Response> {
+  const { status, statusText, headers } = response
+  return new Response(await response.arrayBuffer(), {
+    status,
+    statusText,
+    headers
+  })
+}
+
 function readLaunchContext(isCloud: boolean): LaunchContext {
   return {
     host: location.host,
@@ -1572,11 +1581,11 @@ export class ComfyApi extends EventTarget {
   prefetchNodeDefs(): void {
     this.nodeDefsPrefetch ??= this.fetchApi('/object_info', {
       cache: 'no-store'
-    })
+    }).then(bufferBody)
     this.nodeDefsPrefetch.catch(() => undefined)
   }
 
-  /** The `/object_info` response: the prefetched one when it succeeded, else a fresh one whatever its HTTP status. */
+  /** The `/object_info` response: the prefetched one when its status and body both arrived, else a fresh one whatever its HTTP status. */
   async fetchNodeDefs(): Promise<Response> {
     const prefetched = this.nodeDefsPrefetch
     this.nodeDefsPrefetch = undefined

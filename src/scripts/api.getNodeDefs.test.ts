@@ -30,6 +30,18 @@ describe('api.getNodeDefs', () => {
       prefetch: 'got a server error',
       settle: () =>
         Promise.resolve(new Response('upstream down', { status: 503 }))
+    },
+    {
+      prefetch: 'lost its body after a successful status',
+      settle: () =>
+        Promise.resolve(
+          new Response(
+            new ReadableStream({
+              pull: (controller) =>
+                controller.error(new TypeError('network error'))
+            })
+          )
+        )
     }
   ])(
     'fetches fresh definitions when the prefetch $prefetch',
