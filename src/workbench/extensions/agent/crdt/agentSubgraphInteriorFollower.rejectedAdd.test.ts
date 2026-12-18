@@ -39,6 +39,7 @@ class InteriorSource extends LGraphNode {
   constructor() {
     super('interior-source')
     this.addOutput('value', 'INT')
+    this.addOutput('other', 'INT')
   }
 }
 
@@ -154,7 +155,12 @@ function routedAdd(nodeId: number): Op {
   }
 }
 
-function routedConnect(linkId: number, fromNode: number, toSlot = 0): Op {
+function routedConnect(
+  linkId: number,
+  fromNode: number,
+  toSlot = 0,
+  fromSlot = 0
+): Op {
   return {
     ...envelope,
     op_id: `op-connect-${linkId}`,
@@ -162,7 +168,7 @@ function routedConnect(linkId: number, fromNode: number, toSlot = 0): Op {
     path: [String(HOST_ID)],
     link_id: linkId,
     from_node: fromNode,
-    from_slot: 0,
+    from_slot: fromSlot,
     to_node: SINK_ID,
     to_slot: toSlot,
     link_type: 'INT'
@@ -308,6 +314,24 @@ describe('revertRejected on a refused routed interior connect', () => {
     ])
 
     expect(sink.inputs[1].link).toBeNull()
+  })
+
+  it('removes the refused link from another output of the nodes a document link with its id joins', () => {
+    const { adapter, subgraph } = startFollower({ sameNodesDocLink: true })
+    subgraph.removeLink(toLinkId(ROUTED_LINK_ID))
+    const sink = liveNode(subgraph, SINK_ID)
+    liveNode(subgraph, SOURCE_ID).connect(1, sink, 0, undefined, {
+      requestedId: toLinkId(ROUTED_LINK_ID)
+    })
+    expect(subgraph.links.get(toLinkId(ROUTED_LINK_ID))?.origin_slot).toBe(1)
+
+    adapter.revertRejected('workflow', [
+      routedConnect(ROUTED_LINK_ID, SOURCE_ID, 0, 1)
+    ])
+
+    const feed = subgraph.links.get(sink.inputs[0].link!)
+    expect(feed?.origin_id).toBe(toNodeId(SOURCE_ID))
+    expect(feed?.origin_slot).toBe(0)
   })
 
   it('does not replay a document link whose origin the same refused batch deleted', () => {
