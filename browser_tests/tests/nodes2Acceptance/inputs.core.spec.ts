@@ -207,10 +207,10 @@ for (const renderer of RENDERERS) {
             (n) => n.type === 'KSampler'
           )!
           node.properties.acceptance_text_property = ''
-          const changes: [string, unknown][] = []
+          const changes: [string, unknown, unknown, string][] = []
           node.properties.acceptance_text_changes = changes
-          node.onWidgetChanged = (name, value) => {
-            changes.push([name, value])
+          node.onWidgetChanged = (name, value, oldValue, widget) => {
+            changes.push([name, value, oldValue, widget.name])
           }
         })
         const notified = () =>
@@ -257,7 +257,7 @@ for (const renderer of RENDERERS) {
             message: 'one onWidgetChanged call and the bound property'
           })
           .toMatchObject({
-            changes: [['acceptance_text', 'hello']],
+            changes: [['acceptance_text', 'hello', '', 'acceptance_text']],
             property: 'hello'
           })
         const after = await notified()
