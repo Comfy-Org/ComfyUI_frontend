@@ -907,7 +907,7 @@ describe('realignGroupWidgetChildLinks (FE-258)', () => {
     }
     realignGroupWidgetChildLinks(target, info)
     expect(console.error).not.toHaveBeenCalled()
-    return { graph, target, info }
+    return { graph, target, info, child }
   }
 
   it('reports a move rejected by both passes only once', () => {
@@ -965,6 +965,28 @@ describe('realignGroupWidgetChildLinks (FE-258)', () => {
     realignInputLinkSlots(graph, [[target.id, info]])
 
     expect(first.target_slot).toBe(2)
+    expect(console.error).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports a deferred rejection whose link was moved to another node', () => {
+    const { graph, target, info, child } = blockedChildMove()
+    const other = new LGraphNode('Other')
+    for (const input of target.inputs) other.addInput(input.name, 'number')
+    graph.add(other)
+    const moved = useLinkStore().updateEndpoints(
+      graphScopeOf(graph),
+      [
+        {
+          topology: child._state,
+          patch: { targetNodeId: other.id, targetSlot: 2 }
+        }
+      ],
+      []
+    )
+    expect(moved.ok).toBe(true)
+
+    realignInputLinkSlots(graph, [[target.id, info]])
+
     expect(console.error).toHaveBeenCalledTimes(1)
   })
 

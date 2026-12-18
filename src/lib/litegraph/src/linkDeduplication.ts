@@ -232,6 +232,7 @@ function reportUnrecoveredRejections(graph: LGraph, node: LGraphNode): void {
   for (const [link, { names, error }] of pending.links) {
     const aligned =
       graph.links.get(link.id) === link &&
+      link.target_id === node.id &&
       names.includes(node.inputs[link.target_slot]?.name ?? '')
     if (!aligned) unrecovered.add(error)
   }
