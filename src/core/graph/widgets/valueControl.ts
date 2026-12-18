@@ -73,6 +73,7 @@ interface NextValueOptions {
   comboFilter?: string
   nodeId?: unknown
   directory?: readonly string[]
+  from?: string | number
 }
 
 export function computeNextControlledValue(
@@ -92,7 +93,7 @@ export function computeNextControlledValue(
 function computeNextComboValue(
   target: IComboWidget,
   mode: ValueControlMode,
-  { comboFilter, nodeId, directory }: NextValueOptions
+  { comboFilter, nodeId, directory, from = target.value }: NextValueOptions
 ): IBaseWidget['value'] | undefined {
   const rawValues = target.options.values
   if (!Array.isArray(rawValues)) return undefined
@@ -100,10 +101,9 @@ function computeNextComboValue(
   const allValues = orderLikeComboWidget(
     rawValues.filter(
       (value): value is string | number =>
-        (typeof value === 'string' || typeof value === 'number') &&
-        (!directory || isInDirectory(String(value), directory))
+        typeof value === 'string' || typeof value === 'number'
     )
-  )
+  ).filter((value) => !directory || isInDirectory(String(value), directory))
   const check = buildComboFilter(comboFilter, nodeId)
   const values = check
     ? allValues.filter((value) => check(String(value)))
@@ -119,7 +119,7 @@ function computeNextComboValue(
     return undefined
   }
 
-  let currentIndex = findComboValueIndex(values, target.value)
+  let currentIndex = findComboValueIndex(values, from)
   const length = values.length
 
   switch (mode) {
