@@ -491,7 +491,8 @@ const ports: AddCreditsPorts = {
             requiresPurchase
           )
         : createHostedTopupCheckout(amountCents, signal, autoTopUp))
-    if (result.status === 'error') trackTopupCheckoutFailed(startedAt)
+    if (result.status === 'error' && !signal.aborted)
+      trackTopupCheckoutFailed(startedAt)
     return result
   },
   reserveTab: opensHandoff ? reserveBillingHandoffTab : reservePurchaseTab,
@@ -535,10 +536,10 @@ const ports: AddCreditsPorts = {
         toast.warning(t('addCreditsDialog.paymentUnverified'))
       }
       if (receipt?.status !== 'paid') return 'retry'
-      purchasePaid()
       if (!checkout.enrollmentRequested) return landed()
       if (receipt.autoTopUpActivation !== 'pending')
         return landed(purchaseActivationOutcome(receipt))
+      purchasePaid()
       return finishActivation(checkout, () =>
         waitForPurchaseActivation(
           (signal) => readTopupPurchaseReceipt(purchaseId, signal),

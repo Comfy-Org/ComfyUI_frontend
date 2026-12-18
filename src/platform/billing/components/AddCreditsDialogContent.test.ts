@@ -508,6 +508,58 @@ describe('AddCreditsDialogContent auto top-up with the purchase', () => {
     expect(screen.getByTestId('add-credits-reopen')).toBeEnabled()
   })
 
+  it.for([
+    { timing: 'already pending', pending: true },
+    { timing: 'clicked after confirmation', pending: false }
+  ])(
+    'prevents a second hosted checkout with Reopen $timing while setup loads',
+    async ({ pending }) => {
+      const { user } = await payWithAutoTopUp({
+        auto_top_up_activation: 'failed'
+      })
+      let finishSetup!: () => void
+      hoisted.setupUrl.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishSetup = () => resolve(null)
+          })
+      )
+      let finishReopen!: () => void
+      if (pending) {
+        hoisted.createHostedCheckout.mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              finishReopen = () =>
+                resolve({ url: CHECKOUT_URL, sessionId: 'cs_2' })
+            })
+        )
+        await user.click(screen.getByTestId('add-credits-reopen'))
+        await waitFor(() =>
+          expect(hoisted.createHostedCheckout).toHaveBeenCalledTimes(2)
+        )
+      }
+
+      await hoisted.balanceIncreased!()
+      await waitFor(() => expect(hoisted.setupUrl).toHaveBeenCalledOnce())
+      if (pending) {
+        finishReopen()
+        await waitFor(() => expect(openedTabs[1].close).toHaveBeenCalledOnce())
+      } else {
+        await user.click(screen.getByTestId('add-credits-reopen'))
+        expect(hoisted.createHostedCheckout).toHaveBeenCalledOnce()
+      }
+      expect(screen.getByTestId('add-credits-reopen')).toBeDisabled()
+      expect(hoisted.cloudTabNavigate).toHaveBeenCalledOnce()
+      expect(useTelemetry()!.trackBillingEvent).not.toHaveBeenCalledWith(
+        expect.objectContaining({ operation: 'topup', stage: 'failed' })
+      )
+      finishSetup()
+      expect(
+        await screen.findByTestId('add-credits-auto-top-up-failed')
+      ).toBeVisible()
+    }
+  )
+
   it('drops a failed activation once this tab switches workspace while its setup link is read', async () => {
     let serveLink!: (url: string | null) => void
     hoisted.setupUrl.mockReturnValue(
@@ -1126,6 +1178,30 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
       expect(hoisted.openTopupPurchase).toHaveBeenCalledOnce()
     }
   )
+
+  it('disables Reopen while a paid purchase waits for the setup link', async () => {
+    servesHostedCheckout(true)
+    hoisted.readTopupPurchaseReceipt.mockResolvedValueOnce({
+      status: 'paid',
+      autoTopUpActivation: 'failed'
+    })
+    let finishSetup!: () => void
+    hoisted.setupUrl.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishSetup = () => resolve(null)
+        })
+    )
+    await enroll()
+    await waitFor(() => expect(hoisted.balanceIncreased).toBeDefined())
+    await hoisted.balanceIncreased!()
+    await waitFor(() => expect(hoisted.setupUrl).toHaveBeenCalledOnce())
+    expect(screen.getByTestId('add-credits-reopen')).toBeDisabled()
+    finishSetup()
+    expect(
+      await screen.findByTestId('add-credits-auto-top-up-failed')
+    ).toBeVisible()
+  })
 
   it('unlocks Reopen after a failed workspace switch cancels activation', async () => {
     servesHostedCheckout(true)

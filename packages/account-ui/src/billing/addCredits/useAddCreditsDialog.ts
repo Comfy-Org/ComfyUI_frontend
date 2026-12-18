@@ -225,16 +225,27 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
   const acceptedQuote = shallowRef<AddCreditsQuote>()
   const acceptedKey = shallowRef<string>()
 
+  const paymentConfirmed = shallowRef(false)
+  const canReopen = computed(
+    () =>
+      toValue(options.facts).canTopUp &&
+      (!paymentConfirmed.value || ports.ownsCheckout?.() === false)
+  )
+
+  function confirmPayment() {
+    if (ports.ownsCheckout?.() === false) return
+    paymentConfirmed.value = true
+    checkoutScope?.abort()
+  }
+
   function armPaymentWatch() {
     if (stopWatch) return
-    stopWatch = ports.watchPayment(
-      (activation) => {
-        stopWatch?.()
-        stopWatch = undefined
-        void land(activation)
-      },
-      () => checkoutScope?.abort()
-    )
+    stopWatch = ports.watchPayment((activation) => {
+      confirmPayment()
+      stopWatch?.()
+      stopWatch = undefined
+      void land(activation)
+    }, confirmPayment)
   }
 
   async function setupUrl(): Promise<string | null> {
@@ -275,6 +286,7 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
       tabReserved: tab !== null
     })
     const scope = new AbortController()
+    paymentConfirmed.value = false
     checkoutScope = scope
     const session = await ports
       .createCheckout(
@@ -315,11 +327,10 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
 
   function reopenCheckout() {
     const current = state.value
-    if (checkoutScope?.signal.aborted && ports.ownsCheckout?.()) return
     if (
       (current.step !== 'checkout_opened' &&
         current.step !== 'checkout_blocked') ||
-      !toValue(options.facts).canTopUp
+      !canReopen.value
     )
       return
     return openCheckout(current.amountCents, acceptedRequest)
@@ -348,6 +359,7 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
     pickPreset: (cents: number) => dispatch({ type: 'preset_picked', cents }),
     typeAmount: (input: string) => dispatch({ type: 'amount_typed', input }),
     continueToCheckout,
+    canReopen,
     reopenCheckout,
     followBlockedLink: () => {
       dispatch({ type: 'blocked_link_followed' })
