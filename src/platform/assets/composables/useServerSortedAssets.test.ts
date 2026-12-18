@@ -82,6 +82,25 @@ describe('useServerSortedAssets', () => {
     ])
   })
 
+  it('links a file to its own job as a single card whatever its stored metadata says', async () => {
+    fetchApiMock.mockImplementation(async () =>
+      Response.json({
+        assets: [
+          {
+            ...outputFile('a', JOB_1, '2026-01-01T00:00:00Z'),
+            user_metadata: { jobId: JOB_2, outputCount: 3, allOutputs: [] }
+          }
+        ],
+        total: 1,
+        has_more: false
+      })
+    )
+
+    const [file] = await listSorted('output', 'az')
+
+    expect(file.user_metadata).toEqual({ jobId: JOB_1, subfolder: '' })
+  })
+
   it('groups the files of a job into one card when sorted by date', async () => {
     const assets = await listSorted('output', 'oldest')
 

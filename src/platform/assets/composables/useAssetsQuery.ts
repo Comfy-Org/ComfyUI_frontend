@@ -170,6 +170,7 @@ function assetsQueryInternal(
   }
 
   async function refreshIfNew(signal: AbortSignal) {
+    await until(backingOff).toBe(false)
     const hadMorePages = morePages.value
     if (isByDate && hadMorePages) return
     const newest = await doQuery(

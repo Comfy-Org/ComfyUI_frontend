@@ -315,6 +315,26 @@ describe('useAssetsQuery loadNew in other orders', () => {
     expect(toValue(list.hasMore)).toBe(true)
   })
 
+  it('waits out a server error before checking for a new asset again', async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const list = await createSortedList('name', ['a'])
+    fetchApiMock.mockResolvedValueOnce(new Response(null, { status: 500 }))
+    await list.loadNew()
+    fetchApiMock.mockClear()
+    fetchApiMock.mockImplementation(async () => response(['a']))
+
+    const retried = list.loadNew()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(fetchApiMock).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(1500)
+    await retried
+    expect(fetchApiMock).toHaveBeenCalled()
+  })
+
   it('puts a new asset where the server sorts it by name', async () => {
     const list = await createSortedList('name', ['a', 'c'], {
       hasMore: true,

@@ -163,11 +163,16 @@ export function unflattenOutputAssets(
 /** One card per file, linked to the job that made it. */
 export function mapOutputFileToAssetItem(asset: AssetItem): AssetItem {
   if (!asset.job_id) return asset
+  const {
+    outputCount: _outputCount,
+    allOutputs: _allOutputs,
+    ...metadata
+  } = asset.user_metadata ?? {}
   return {
     ...asset,
     user_metadata: {
+      ...metadata,
       jobId: asset.job_id,
-      ...asset.user_metadata,
       subfolder: getOutputSubfolder(asset) ?? ''
     }
   }
