@@ -7,7 +7,7 @@ on:
       - completed
 
 concurrency:
-  group: e2e-coverage-${{ github.event.workflow_run.head_sha }}
+  group: e2e-coverage-${{ github.event.workflow_run.head_sha }}${{ startsWith(github.event.workflow_run.display_title, 'E2E metadata for ') && '-metadata' || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -19,6 +19,7 @@ jobs:
   publish:
     if: >
       github.repository == 'Comfy-Org/ComfyUI_frontend' &&
+      !(startsWith(github.event.workflow_run.display_title, 'E2E metadata for ')) &&
       github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ubuntu-latest
     timeout-minutes: 10

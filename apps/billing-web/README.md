@@ -25,6 +25,81 @@ The billing backend remains owned by the Cloud repository. The existing
 frontend Pinia, workspace API, and dialog orchestration are not copied into
 this app.
 
+### Subscription tax
+
+Full-page and embedded checkout require a billing address and a current tax
+quote whenever Cloud returns `automatic_tax: true`. Cloud currently sets the
+field on first invoices. A plan change without that requirement keeps its
+existing payment flow. If the on-file flow cannot collect a required address,
+both layouts ask the buyer to retry the preview before paying. Full-page
+checkout shows support code `TAX_ADDRESS_FORM_UNAVAILABLE` and reports
+`tax_address_form_unavailable` as a validation failure on the
+`billing.checkout.preview_failed` event.
+
+The optional `billing_address_prefill` comes from the Stripe Customer first,
+then its default payment method. For a saved card, a complete address appears
+read-only and requests a quote automatically. **Update** opens the prefilled
+Stripe Address Element. New cards and incomplete addresses open the editor
+directly. Automatic quotes require a city and postal code, plus a region in
+the US, Canada or Australia.
+The editor handles addresses without postal codes. With no suggestion, the
+form starts blank.
+
+Address collection can start before the first binding quote, including for a
+zero-dollar preview. Embedded checkout waits for the amount, currency and
+Stripe configuration. Retry restores a failed form and requires a fresh quote.
+A promotion submitted during an edit is priced at the latest
+address. A response that turns off automatic tax clears the address step.
+
+The headline shows the plan price before tax, including all seats. Only
+`/billing/preview-subscribe` receives the selected address. Editing hides
+the previous tax and total and disables Pay until the latest preview supplies
+`tax_cents`, a quote ID and a version. Zero tax is a completed result.
+Subscribe sends the accepted quote ID and version. If the price changes,
+the buyer must review the replacement before paying again. A replacement
+Stripe form must confirm the address again, even if the old form failed
+while Pay was in progress.
+
+## Manual credit top-ups
+
+The Cloud quote's `hosted_checkout_required` field selects Stripe Checkout
+when the buyer must review tax. The quote reports a credit amount and expiry,
+but the saved-card API cannot bind payment to a confirmed tax-inclusive total.
+The page shows the selected amount plus tax (for example, **$20.00 + tax**).
+Stripe displays the exact tax and final total before confirmation.
+An absent or false field keeps ordinary payment selection.
+If payment returns `HOSTED_CHECKOUT_REQUIRED`, the page asks the buyer to
+continue to Stripe and waits for another click.
+
+For a fresh Cloud purchase, direct payment sends the purchase ID to
+`/api/billing/topup/interactive`. Tax-required hosted checkout sends that ID
+to `/api/billing/topup/checkout/purchase`. If the server lacks the hosted
+route, payment stops. Checkout never drops the purchase ID to fall back to
+an unbound payment.
+
+When checkout sends a purchase ID, retry `TOPUP_CHECKOUT_BUSY` with the same
+ID. After `TOPUP_CHECKOUT_NOT_PAYABLE`, check the purchase again before
+offering Add credits. If payment is processing, complete or needs support,
+show that outcome and keep the buyer out of a second payment. The optional
+WeChat Pay or Alipay request sends no purchase ID. If Cloud refuses it and
+the original purchase is still open, the buyer can still pay by card.
+If a paid purchase names an operation and the receipt is temporarily
+unavailable, keep payment closed and recheck that operation for the receipt
+and auto top-up status. While a purchase has no operation ID, ignore other
+workspace receipts. Poll a processing purchase by its ID. For an already paid
+purchase with no operation ID, check the same purchase once more for the
+receipt and keep payment closed even if the receipt remains unavailable.
+
+For a link without an owner-selected limit, label the current workspace
+maximum explicitly and leave the buyer’s own limit unset in the request.
+
+Carried balance recovery requires both the original purchase ID and the failed
+operation ID. This route preserves the original auto top-up terms even when
+tax applies. If the link omits a monthly limit, wait for the workspace maximum
+and offer a retry if it cannot load. Show the limit before the buyer continues.
+The fresh hosted route still rejects a purchase with enrollment or an earlier
+direct attempt.
+
 ## Authentication
 
 Every route but `/sign-in` requires an authenticated workspace session; the

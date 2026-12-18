@@ -16,7 +16,10 @@ import {
   zWorkflowResponse
 } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
-import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
+import {
+  combineAbortSignals,
+  throwIfAborted
+} from '@comfyorg/api-client/abortSignal'
 
 import type {
   AuthRejectionStatus,
@@ -26,6 +29,7 @@ import {
   authRejectionTags,
   isAuthRejectionStatus
 } from '@/platform/auth/authRejection'
+import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
 import { markErrorReported, reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 import type { AuthCredential, AuthScheme } from '@comfyorg/api-client/authTypes'
@@ -37,7 +41,8 @@ import { takePendingPreviousCredential } from './agentOwnerHandoff'
 import {
   agentRequestFailureFingerprint,
   describeAgentRequestFailure,
-  rememberAgentRequestFailure
+  rememberAgentRequestFailure,
+  rememberSendAckTiming
 } from './agentRequestFailure'
 import type { AgentRequestFailureDiagnostics } from './agentRequestFailure'
 import {
@@ -92,6 +97,7 @@ const POST_MESSAGE_TIMEOUT_MS = 60_000
  * still raises fetchApi's own telemetry.
  */
 const ANSWER_ASK_TIMEOUT_MS = 15_000
+const BUFFERED_UPLOAD_MAX_BYTES = 25 * 1024 * 1024
 
 /**
  * The agent client's operation vocabulary, used as the telemetry identity of a
@@ -228,6 +234,15 @@ export function isLoopbackOnlyRefusal(error: unknown): error is AgentApiError {
     error.status === 403 &&
     zLoopbackOnlyRefusal.safeParse(error.body).success
   )
+}
+
+/** Keeps a 429 `AgentApiError` out of Sentry; Datadog still counts it. */
+export function rateLimitReporting(
+  error: unknown
+): Pick<ReportErrorOptions, 'sentryMode'> {
+  return error instanceof AgentApiError && error.status === 429
+    ? { sentryMode: 'never' }
+    : {}
 }
 
 export function isCredentialNotOwnerRefusal(
@@ -1155,12 +1170,17 @@ export function createAgentRestClient() {
     route: string,
     init: Parameters<typeof api.fetchApi>[1],
     schema: z.ZodType<T>,
-    treatBodyFailureAsUnreadable = false
+    treatBodyFailureAsUnreadable = false,
+    /** Annotates the failure before it is thrown; must not replace it. */
+    onFailure?: (cause: unknown) => void
   ): Promise<T> {
     const result = await requestResult(operation, route, init, schema, {
       treatBodyFailureAsUnreadable
     })
-    if (!result.ok) throw rememberAgentRequestFailure(result.cause, route)
+    if (!result.ok) {
+      onFailure?.(result.cause)
+      throw rememberAgentRequestFailure(result.cause, route)
+    }
     return result.value
   }
 
@@ -1274,6 +1294,7 @@ export function createAgentRestClient() {
       client_version: CLIENT_VERSION
     })
     const controller = new AbortController()
+    const startedAt = Date.now()
     const timeoutId = setTimeout(
       () =>
         controller.abort(
@@ -1287,7 +1308,13 @@ export function createAgentRestClient() {
         `/agent/threads/${encodeURIComponent(threadId)}/messages`,
         { ...jsonInit('POST', body), signal: controller.signal },
         zAgentTurnAccepted,
-        true
+        true,
+        (cause) =>
+          // The controller is ours alone, so an aborted signal is our deadline.
+          rememberSendAckTiming(cause, {
+            timedOut: controller.signal.aborted,
+            elapsedMs: Date.now() - startedAt
+          })
       )
     } finally {
       clearTimeout(timeoutId)
@@ -1418,12 +1445,15 @@ export function createAgentRestClient() {
     )
   }
 
+  /** `name` narrows the listing to names containing it, ignoring case; callers keep exact matches. */
   async function listCloudWorkflows(
-    options: { signal?: AbortSignal } = {}
+    options: { signal?: AbortSignal; name?: string } = {}
   ): Promise<CloudWorkflowListing> {
     const result = await listAllPages(
       'list_cloud_workflows',
-      '/workflows',
+      options.name === undefined
+        ? '/workflows'
+        : `/workflows?name=${encodeURIComponent(options.name)}`,
       zCloudWorkflowIndex,
       (page) => page.data,
       {
@@ -1533,8 +1563,13 @@ export function createAgentRestClient() {
     filename: string,
     signal?: AbortSignal
   ): Promise<UploadImageResponse> {
+    const body =
+      image.size <= BUFFERED_UPLOAD_MAX_BYTES
+        ? new File([await image.arrayBuffer()], filename, { type: image.type })
+        : image
+    throwIfAborted(signal)
     const form = new FormData()
-    form.append('image', image, filename)
+    form.append('image', body, filename)
     return request(
       'upload_image',
       '/upload/image',

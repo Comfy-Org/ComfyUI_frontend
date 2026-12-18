@@ -850,6 +850,26 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('captures a skipped auto top-up notice and its fix by reason', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      provider.trackAutoTopUpSkipShown({ reason: 'monthly_limit' })
+      provider.trackAutoTopUpSkipRecoveryClicked({
+        reason: 'monthly_limit',
+        action: 'change_monthly_limit'
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        'billing:auto_top_up_skip_shown',
+        { reason: 'monthly_limit' }
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        'billing:auto_top_up_skip_recovery_clicked',
+        { reason: 'monthly_limit', action: 'change_monthly_limit' }
+      )
+    })
+
     it('captures payment recovery impressions and clicks by surface', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
@@ -882,6 +902,38 @@ describe('PostHogTelemetryProvider', () => {
           workspace_id: 'ws-paused',
           action: 'update_payment'
         }
+      )
+    })
+
+    it('captures the billing address correction funnel by workspace', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+      const workspace = { workspace_id: 'ws-tax' }
+
+      provider.trackBillingAddressCorrectionShown(workspace)
+      provider.trackBillingAddressCorrectionClicked(workspace)
+      provider.trackBillingAddressCorrectionSessionFailed({
+        ...workspace,
+        reason: 'conflict'
+      })
+      provider.trackBillingAddressCorrectionReturned({
+        ...workspace,
+        status: 'verified'
+      })
+
+      expect(hoisted.mockCapture.mock.calls).toEqual(
+        expect.arrayContaining([
+          ['billing:address_correction_shown', workspace],
+          ['billing:address_correction_clicked', workspace],
+          [
+            'billing:address_correction_session_failed',
+            { ...workspace, reason: 'conflict' }
+          ],
+          [
+            'billing:address_correction_returned',
+            { ...workspace, status: 'verified' }
+          ]
+        ])
       )
     })
 
@@ -1451,8 +1503,11 @@ describe('PostHogTelemetryProvider', () => {
       {
         event: TelemetryEvents.AGENT_SKILL_SELECTED,
         track: (provider: PostHogTelemetryProvider) =>
-          provider.trackAgentSkillSelected({ source: 'slash_picker' }),
-        properties: { source: 'slash_picker' }
+          provider.trackAgentSkillSelected({
+            source: 'slash_picker',
+            skill_kind: 'built_in'
+          }),
+        properties: { source: 'slash_picker', skill_kind: 'built_in' }
       },
       {
         event: TelemetryEvents.AGENT_SKILL_SAVED,

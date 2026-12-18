@@ -12,6 +12,7 @@ import {
 } from '@/lib/litegraph/src/idAllocation'
 import type { LGraphState } from '@/lib/litegraph/src/idAllocation'
 import {
+  normalizeConfiguredLink,
   normalizeConfiguredTopology,
   remapLinkReferences
 } from '@/lib/litegraph/src/linkDeduplication'
@@ -57,6 +58,7 @@ export function normalizeSubgraphDefinitions(
   const clonedRootNodes = normalizedIds.rootNodes
 
   for (const [index, subgraph] of clonedSubgraphs.entries()) {
+    subgraph.links = subgraph.links?.map(normalizeConfiguredLink)
     dropSameOwnerDuplicates(subgraph)
     clonedSubgraphs[index] = normalizeConfiguredTopology(subgraph)
   }

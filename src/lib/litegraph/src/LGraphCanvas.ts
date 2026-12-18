@@ -701,7 +701,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     type: T,
     detail: LGraphCanvasEventMap[T]
   ): boolean
-  dispatch<T extends keyof PickNevers<LGraphCanvasEventMap>>(type: T): boolean
+  dispatch(type: keyof PickNevers<LGraphCanvasEventMap>): boolean
   dispatch<T extends keyof LGraphCanvasEventMap>(
     type: T,
     detail?: LGraphCanvasEventMap[T]
@@ -1649,7 +1649,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   static onShowPropertyEditor(
     item: { property?: 'title' | 'font_size' },
     _options: IContextMenuOptions<string>,
-    e: MouseEvent,
+    e: MouseEvent | null | undefined,
     _menu: ContextMenu<string>,
     node: { title: string; font_size?: number }
   ): void {
@@ -1704,8 +1704,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const offsetx = -20 - rect.left
     const offsety = -20 - rect.top
 
-    dialog.style.left = `${e.clientX + offsetx}px`
-    dialog.style.top = `${e.clientY + offsety}px`
+    const [clientX, clientY] = e ? [e.clientX, e.clientY] : canvas.mouse
+    dialog.style.left = `${clientX + offsetx}px`
+    dialog.style.top = `${clientY + offsety}px`
 
     button.addEventListener('click', inner)
 
@@ -4232,16 +4233,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (changed) this.notifySelectionChange()
   }
 
-  /**
-   * Determines whether to select or deselect an item that has received a pointer event.  Will deselect other nodes if
-   * @param item Canvas item to select/deselect
-   * @param e The MouseEvent to handle
-   * @param sticky Prevents deselecting individual nodes (as used by aux/right-click)
-   * @remarks
-   * Accessibility: anyone using {@link mutli_select} always deselects when clicking empty space.
-   */
-  processSelect<TPositionable extends Positionable = LGraphNode>(
-    item: TPositionable | null | undefined,
+  processSelect(
+    item: Positionable | null | undefined,
     e: Pick<MouseEvent, 'shiftKey' | 'ctrlKey' | 'metaKey'> | undefined,
     sticky: boolean = false
   ): void {
@@ -4263,13 +4256,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.setDirty(true)
   }
 
-  /**
-   * Selects a {@link Positionable} item.
-   * @param item The canvas item to add to the selection.
-   * @param options.notify `false` skips the {@link onSelectionChange} report; selection hooks still run.
-   */
-  select<TPositionable extends Positionable = LGraphNode>(
-    item: TPositionable,
+  select(
+    item: Positionable,
     {
       notify = true,
       selectGroupChildren = this.groupSelectChildren
@@ -4282,13 +4270,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (changed && notify) this.notifySelectionChange()
   }
 
-  /**
-   * Deselects a {@link Positionable} item.
-   * @param item The canvas item to remove from the selection.
-   * @param options.notify `false` skips the {@link onSelectionChange} report; selection hooks still run.
-   */
-  deselect<TPositionable extends Positionable = LGraphNode>(
-    item: TPositionable,
+  deselect(
+    item: Positionable,
     { notify = true }: { notify?: boolean } = {}
   ): void {
     const changed = this.withSelectionNotificationsSuppressed(() =>
@@ -7901,7 +7884,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   ): void {
     if (graphMenuHooks.openContextMenu?.(this, node, event)) return
 
-    let menu_info: (IContextMenuValue | string | null)[]
+    let menu_info: (IContextMenuValue | string | null)[] | null | undefined
     const options: IContextMenuOptions = {
       event,
       callback: inner_option_clicked,
@@ -8014,6 +7997,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         })
       }
     }
+
+    if (!menu_info) return
 
     if (node) new LiteGraph.ContextMenu(menu_info, options)
     else showMenu(menu_info, options)

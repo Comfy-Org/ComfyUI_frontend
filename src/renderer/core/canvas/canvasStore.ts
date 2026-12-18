@@ -4,6 +4,7 @@ import { computed, ref, shallowRef } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAppMode } from '@/composables/useAppMode'
+import { useApp } from '@/scripts/appInstance'
 import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 
 import type {
@@ -108,8 +109,12 @@ export const useCanvasStore = defineStore('canvas', () => {
   }
 
   const getCanvas = () => {
-    if (!canvas.value) throw new Error('getCanvas: canvas is null')
-    return canvas.value
+    // GraphCanvas registers the app's canvas only after app setup finishes.
+    // Graph loads, camera fits and the search box can run before that, so
+    // fall back to the same canvas on the app instead of throwing.
+    const current = canvas.value ?? useApp().canvasOrUndefined
+    if (!current) throw new Error('getCanvas: canvas is null')
+    return current
   }
 
   /**
