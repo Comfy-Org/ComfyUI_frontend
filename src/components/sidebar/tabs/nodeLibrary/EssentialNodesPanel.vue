@@ -63,6 +63,7 @@
 </template>
 
 <script setup lang="ts">
+import { createTermMatcher } from '@/base/common/termSearch'
 import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -86,14 +87,14 @@ const previewPanel = useTemplateRef('previewPanel')
 const nodeDefStore = useNodeDefStore()
 
 const filteredSections = computed<EssentialSection[]>(() => {
-  const query = searchQuery.trim().toLowerCase()
-  if (!query) return ESSENTIAL_SECTIONS
+  const matches = createTermMatcher(searchQuery)
+  if (!matches) return ESSENTIAL_SECTIONS
 
   const matchesQuery = (tile: EssentialTile) => {
     const name =
       resolveEssentialTileNodeDef(tile, nodeDefStore)?.display_name ??
       tile.nodeName
-    return name.toLowerCase().includes(query)
+    return matches([name])
   }
   return ESSENTIAL_SECTIONS.flatMap<EssentialSection>((section) => {
     if (section.tiles?.length) {

@@ -1,11 +1,11 @@
 import { until } from '@vueuse/core'
 
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { canHandOffToCloud } from '@/platform/openOnCloud/localHandoffProtocol'
 import { bindLocalOpenOnCloudGrant } from '@/platform/openOnCloud/localOpenOnCloudRollout'
 import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import type { MissingModel } from '@/platform/openOnCloud/stores/localModelUploadStore'
 import {

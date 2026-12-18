@@ -113,7 +113,7 @@ export const zComboInputOptions = zBaseInputOptions.extend({
   multi_select: zMultiSelectOption.optional()
 })
 
-/** The backend serialises `("IMAGE",)` as `["IMAGE"]`, so options may be absent. */
+/** The backend serializes `("IMAGE",)` as `["IMAGE"]`, so options may be absent. */
 function zInputSpecTuple<T extends z.ZodTypeAny, O extends z.ZodTypeAny>(
   type: T,
   options: O

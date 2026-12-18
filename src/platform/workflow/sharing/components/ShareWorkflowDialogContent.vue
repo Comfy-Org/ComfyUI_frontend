@@ -212,9 +212,9 @@ import { useWorkflowShareService } from '@/platform/workflow/sharing/services/wo
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useShareFlowContext } from '@/platform/workflow/sharing/composables/useShareFlowContext'
+import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { appendJsonExt } from '@/utils/formatUtil'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -224,6 +224,7 @@ const { onClose } = defineProps<{
 
 const { t, locale } = useI18n()
 const toast = useToast()
+const { toastErrorHandler } = useErrorHandling()
 const { flags } = useFeatureFlags()
 const publishDialog = useComfyHubPublishDialog()
 const shareService = useWorkflowShareService()
@@ -336,15 +337,6 @@ function stripJsonExtension(filename: string): string {
   return filename.replace(/\.json$/i, '')
 }
 
-function buildWorkflowPath(directory: string, filename: string): string {
-  const normalizedDirectory = directory.replace(/\/+$/, '')
-  const normalizedFilename = appendJsonExt(stripJsonExtension(filename))
-
-  return normalizedDirectory
-    ? `${normalizedDirectory}/${normalizedFilename}`
-    : normalizedFilename
-}
-
 async function refreshDialogState() {
   const workflow = workflowStore.activeWorkflow
 
@@ -354,9 +346,7 @@ async function refreshDialogState() {
       step: 'save_prompted',
       ...shareFlowContext.value
     })
-    if (workflow) {
-      workflowName.value = stripJsonExtension(workflow.filename)
-    }
+    syncWorkflowName()
     return
   }
 
@@ -373,6 +363,13 @@ async function refreshDialogState() {
   }
 }
 
+function syncWorkflowName() {
+  const workflow = workflowStore.activeWorkflow
+  if (workflow) workflowName.value = stripJsonExtension(workflow.filename)
+}
+
+watch(() => workflowStore.activeWorkflow?.path, syncWorkflowName)
+
 onMounted(() => {
   void refreshDialogState()
 })
@@ -382,15 +379,12 @@ const { isLoading: isSaving, execute: handleSave } = useAsyncState(
     const workflow = workflowStore.activeWorkflow
     if (!workflow) return
 
-    if (workflow.isTemporary) {
-      const name = workflowName.value.trim()
-      if (!name) return
-      const newPath = buildWorkflowPath(workflow.directory, name)
-      if (!(await workflowService.renameWorkflow(workflow, newPath))) return
-      await workflowStore.saveWorkflow(workflow)
-    } else {
-      await workflowService.saveWorkflow(workflow)
-    }
+    const saved = workflow.isTemporary
+      ? await workflowService.saveWorkflowAs(workflow, {
+          filename: workflowName.value.trim()
+        })
+      : await workflowService.saveWorkflow(workflow)
+    if (!saved) return
 
     acknowledged.value = false
     await reloadAssets()
@@ -400,12 +394,7 @@ const { isLoading: isSaving, execute: handleSave } = useAsyncState(
   undefined,
   {
     immediate: false,
-    onError: (error) => {
-      console.error('Failed to save workflow:', error)
-      toast.error(t('shareWorkflow.saveFailedTitle'), {
-        description: t('shareWorkflow.saveFailedDescription')
-      })
-    }
+    onError: toastErrorHandler
   }
 )
 
@@ -428,6 +417,10 @@ const {
       workflow.path,
       publishableAssets
     )
+    if (!result.ok) {
+      toast.error(t('g.error'), { description: result.message })
+      return null
+    }
     dialogState.value = 'shared'
     acknowledged.value = false
     useTelemetry()?.trackShareFlow({

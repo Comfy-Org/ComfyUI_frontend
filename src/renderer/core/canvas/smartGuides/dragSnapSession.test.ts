@@ -112,10 +112,10 @@ function subgraphScene(side: 'input' | 'output') {
   const wiredSlotY = () =>
     (side === 'input' ? wired.getInputPos(0) : wired.getOutputPos(0))[1]
 
-  const neighbour = new LGraphNode('Neighbour')
-  neighbour.pos = [-400, bar.boundingRect[1] + 3]
-  neighbour.size = [150, 60]
-  subgraph.add(neighbour)
+  const neighbor = new LGraphNode('Neighbour')
+  neighbor.pos = [-400, bar.boundingRect[1] + 3]
+  neighbor.size = [150, 60]
+  subgraph.add(neighbor)
 
   function placeWired(slotOffset: number) {
     wired.pos = [600, 0]

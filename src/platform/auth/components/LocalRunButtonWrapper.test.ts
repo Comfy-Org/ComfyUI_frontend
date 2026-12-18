@@ -1,4 +1,4 @@
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -29,7 +29,7 @@ vi.mock<unknown>(
 )
 
 vi.mock(import('@/services/dialogService'))
-vi.mock(import('@/composables/auth/useAuthDialogs'))
+vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
 
 vi.mock<unknown>(
   import('@/platform/queue/components/run/ComfyQueueButton.vue'),

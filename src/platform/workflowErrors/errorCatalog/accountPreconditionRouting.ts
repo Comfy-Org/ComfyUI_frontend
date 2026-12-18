@@ -236,6 +236,16 @@ export function ownerBudgetRefusal(
   }
 }
 
+/** The i18n key of the Owner's budget sentence: it offers Raise only when Billing says the Owner can set budgets. */
+export function ownerBudgetRefusalKey(
+  cap: BudgetCapScope | 'heldApiKey',
+  { canSetBudgets }: { canSetBudgets: boolean }
+): string {
+  return canSetBudgets
+    ? `subscription.plansLink.budgetRefused.owner.${cap}`
+    : `subscription.plansLink.budgetRefused.owner.cannotRaise.${cap}`
+}
+
 /** The `denied_reason` of a hard-cap refusal Cloud served, and whether its budget names a reset date. */
 export function servedBudgetCapRefusal(
   response: unknown

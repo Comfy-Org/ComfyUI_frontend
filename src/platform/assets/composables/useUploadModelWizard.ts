@@ -225,7 +225,8 @@ export function useUploadModelWizard(
       const previewAsset = await assetService.uploadAssetFromBase64({
         data: wizardData.value.previewImage,
         name: `${baseFilename}_preview.${extension}`,
-        tags: ['preview']
+        tags: ['preview'],
+        inDefaultProject: true
       })
       return {
         id: previewAsset.id,

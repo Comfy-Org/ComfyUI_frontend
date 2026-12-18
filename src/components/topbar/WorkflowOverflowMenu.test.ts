@@ -134,3 +134,34 @@ it('shows nothing next to an overflow workflow with no active status', async () 
     )
   ).toBeNull()
 })
+
+it('marks an overflow workflow whose hand edit has not reached the agent', async () => {
+  const stalled = markRaw(
+    new ComfyWorkflow({ path: 'workflows/stalled.json', modified: 0, size: 0 })
+  )
+  useWorkflowStore().attachWorkflow(stalled, 0)
+  useWorkflowTabActivityStore().setWaitingEditPaths([stalled.path])
+
+  render(WorkflowOverflowMenu, {
+    props: { workflows: [stalled], activeWorkflow: null },
+    global: {
+      plugins: [
+        createI18n({
+          legacy: false,
+          locale: 'en',
+          messages: { en: enMessages }
+        })
+      ]
+    }
+  })
+
+  const user = userEvent.setup({ pointerEventsCheck: 0 })
+  await user.click(
+    screen.getByRole('button', { name: enMessages.g.moreWorkflows })
+  )
+  expect(
+    await screen.findByRole('menuitem', {
+      name: `stalled, ${enMessages.g.agentEditNotSent}`
+    })
+  ).toBeInTheDocument()
+})

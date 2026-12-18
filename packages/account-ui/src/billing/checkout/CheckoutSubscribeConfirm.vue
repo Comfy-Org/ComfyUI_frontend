@@ -24,6 +24,7 @@
           :locale
           :preview-data
           :billing-cycle
+          :tax
           :compact="usePaymentElement"
         />
         <CheckoutPromotionCode
@@ -45,7 +46,11 @@
     </div>
 
     <div :class="layout.footer">
+      <slot v-if="formUnavailable" name="payment-unavailable" />
+      <slot v-else name="before-payment" />
       <CheckoutSubscribeActions
+        :collect-address
+        :address-locked="Boolean(tax) && interactionLocked"
         :pay-action
         :copy
         :plan-name="plan.name"
@@ -64,6 +69,7 @@
         @add-credit-card="emit('addCreditCard')"
         @confirm-payment="(token, type) => emit('confirmPayment', token, type)"
         @submitting-change="stripeSubmissionPending = $event"
+        @billing-address-change="emit('billingAddressChange', $event)"
         @payment-phase="emit('paymentPhase', $event)"
       />
     </div>
@@ -78,7 +84,7 @@
  * following a payment it did not quote here replaces the plan and charge
  * through the `summary` slot and `summaryReplaced`.
  */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import type {
   BillingAuthenticationState,
@@ -87,7 +93,10 @@ import type {
 } from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
 
-import type { StripePaymentPhase } from '#/billing/stripe/stripePaymentPhase'
+import type {
+  BillingAddressChange,
+  StripePaymentPhase
+} from '#/billing/stripe/stripePaymentPhase'
 import CheckoutButton from './CheckoutButton.vue'
 import CheckoutPromotionCode from './CheckoutPromotionCode.vue'
 import CheckoutSavedMethods from './CheckoutSavedMethods.vue'
@@ -95,7 +104,11 @@ import CheckoutSubscribeActions from './CheckoutSubscribeActions.vue'
 import CheckoutSubscribeSummary from './CheckoutSubscribeSummary.vue'
 import CheckoutTitle from './CheckoutTitle.vue'
 import type { CheckoutCopy } from './checkoutCopy'
-import type { CheckoutBillingCycle, CheckoutPlan } from './checkoutQuote'
+import type {
+  CheckoutBillingCycle,
+  CheckoutPlan,
+  CheckoutTax
+} from './checkoutQuote'
 import type { CheckoutPayAction } from './checkoutRecovery'
 import {
   isVerificationOffered,
@@ -104,6 +117,7 @@ import {
 
 const {
   plan,
+  tax,
   copy,
   locale,
   publishableKey,
@@ -124,6 +138,7 @@ const {
   summaryReplaced = false
 } = defineProps<{
   plan: CheckoutPlan
+  tax?: CheckoutTax
   copy: CheckoutCopy
   locale: string
   publishableKey: string
@@ -150,6 +165,7 @@ const {
 }>()
 
 const emit = defineEmits<{
+  billingAddressChange: [address: BillingAddressChange]
   addCreditCard: []
   confirmPayment: [confirmationToken: string, paymentMethodType: string]
   back: []
@@ -207,14 +223,20 @@ const layout = computed(() => {
 })
 
 const amountDueCents = computed(() => previewData?.amount_due_cents ?? 0)
-// Stripe Elements are configured once, on mount, from the amount and
-// currency. Mounting before the quote arrives permanently latches the
-// "payment options are unavailable" error, because nothing re-initializes
-// the element when the props later fill in.
+const hasCurrency = computed(() => Boolean(previewData?.currency?.trim()))
+const collectAddress = computed(
+  () =>
+    Boolean(tax) &&
+    !tax?.formFailed &&
+    hasCurrency.value &&
+    (previewData?.amount_due_cents ?? -1) >= 0 &&
+    Boolean(previewData?.payment_method_configuration_id?.trim())
+)
+const formUnavailable = computed(() => Boolean(tax) && !collectAddress.value)
 const quoteReady = computed(
   () =>
     amountDueCents.value > 0 &&
-    Boolean(previewData?.currency) &&
+    hasCurrency.value &&
     Boolean(previewData?.quote_id) &&
     previewData?.quote_version !== undefined
 )
@@ -233,18 +255,23 @@ const verificationRecoveryActive = computed(() =>
 const quoteIsUsable = computed(() => !embeddedCheckoutEnabled || quoteIsCurrent)
 
 const stripeSubmissionPending = ref(false)
+watch(formUnavailable, (unavailable) => {
+  if (unavailable) stripeSubmissionPending.value = false
+})
 const interactionLocked = computed(
   () => isLoading || isApplyingPromotionCode || stripeSubmissionPending.value
 )
 const payAction = computed<CheckoutPayAction>(() => {
   if (parkedCheckoutRecovery) return 'parked'
-  if (captureMode.value) return quoteReady.value ? 'form' : 'pay'
+  if (captureMode.value)
+    return (tax ? collectAddress.value : quoteReady.value) ? 'form' : 'pay'
   return savedMethods?.length ? 'pay' : 'subscribe'
 })
 
 const payDisabled = computed(
   () =>
     interactionLocked.value ||
+    formUnavailable.value ||
     !quoteIsUsable.value ||
     verificationRecoveryActive.value
 )

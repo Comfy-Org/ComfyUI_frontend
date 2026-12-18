@@ -1,10 +1,13 @@
 import { fromAny } from '@total-typescript/shoehorn'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
   ExportedSubgraphInstance,
   INodeInputSlot,
   ISlotType,
+  LGraph,
   LGraphCanvas,
   Subgraph,
   TWidgetType
@@ -12,6 +15,10 @@ import type {
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
+import {
+  registerDomWidgets,
+  unregisterDomWidgets
+} from '@/scripts/rootGraphDomWidgets'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import {
   LegacyWidget,
@@ -50,6 +57,17 @@ import {
 } from './__fixtures__/subgraphHelpers'
 
 vi.mock(import('@/services/litegraphService'))
+
+setFlagsFromString('--expose-gc')
+const forceGc = runInNewContext('gc') as () => void
+
+async function collectGarbage(): Promise<void> {
+  vi.clearAllMocks()
+  const canary = new WeakRef({})
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  forceGc()
+  if (canary.deref()) throw new Error('garbage collection did not run')
+}
 
 function createNodeWithWidget(
   title: string,
@@ -1859,7 +1877,7 @@ describe('SubgraphWidgetPromotion', () => {
 // `queueMicrotask`, leaving `hostNode.widgets.length` and the store's tracked
 // id count for that node disagreeing for one tick -- exactly the window the
 // Vue widget grid (useProcessedWidgets) reads from two different sources to
-// render. The fix defers the demotion itself by a microtask, cancelled by a
+// render. The fix defers the demotion itself by a microtask, canceled by a
 // same-tick reconnect, so a rewire never drops the widget at all.
 describe('Promoted widget rewire desync (PM-1328 / PM-1253 / PM-1254)', () => {
   function makeInteriorNode(title: string, value: WidgetValue = 1) {
@@ -1954,10 +1972,12 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
     }
   }
 
-  function createSettledDomHostSubgraphNode(subgraph: Subgraph): SubgraphNode {
-    const rootGraph = subgraph.rootGraph
+  function createSettledDomHostSubgraphNode(
+    subgraph: Subgraph,
+    parentGraph: LGraph = subgraph.rootGraph
+  ): SubgraphNode {
     const instanceData: ExportedSubgraphInstance = {
-      id: rootGraph.state.lastNodeId + 1,
+      id: subgraph.rootGraph.state.lastNodeId + 1,
       type: subgraph.id,
       pos: [100, 100],
       size: [200, 100],
@@ -1968,8 +1988,8 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
       mode: 0,
       order: 0
     }
-    const node = new DomHostSubgraphNode(rootGraph, subgraph, instanceData)
-    rootGraph.add(node)
+    const node = new DomHostSubgraphNode(parentGraph, subgraph, instanceData)
+    parentGraph.add(node)
     return node
   }
 
@@ -2038,5 +2058,80 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
 
     expect(textRowCount(hostNode)).toBe(1)
     expect(domStoreEntryCount(hostNode)).toBe(1)
+  })
+
+  it('keeps the promoted textarea after its graph is deactivated and garbage is collected', async () => {
+    const subgraph = createTestSubgraph({
+      inputs: [{ name: 'text', type: 'STRING' }]
+    })
+    const textNode = makeTextareaInteriorNode('TextNode')
+    subgraph.add(textNode)
+
+    const hostNode = createSettledDomHostSubgraphNode(subgraph)
+    subgraph.inputNode.slots[0].connect(textNode.inputs[0], textNode)
+    expect(domStoreEntryCount(hostNode)).toBe(1)
+
+    unregisterDomWidgets(hostNode.rootGraph)
+    await collectGarbage()
+    registerDomWidgets(hostNode.rootGraph)
+
+    expect(textRowCount(hostNode)).toBe(1)
+    expect(domStoreEntryCount(hostNode)).toBe(1)
+    const widget = hostNode.inputs[0]._widget
+    expect(widget && 'element' in widget && widget.element).toBeInstanceOf(
+      HTMLTextAreaElement
+    )
+  })
+
+  it('promotes a nested textarea as a textarea after the inner host was deactivated and garbage is collected', async () => {
+    const innerSubgraph = createTestSubgraph({
+      inputs: [{ name: 'text', type: 'STRING' }]
+    })
+    const rootGraph = innerSubgraph.rootGraph
+    const textNode = makeTextareaInteriorNode('TextNode')
+    innerSubgraph.add(textNode)
+    const outerSubgraph = createTestSubgraph({
+      rootGraph,
+      inputs: [{ name: 'text', type: 'STRING' }]
+    })
+    const innerHost = createSettledDomHostSubgraphNode(
+      innerSubgraph,
+      outerSubgraph
+    )
+    const outerHost = createSettledDomHostSubgraphNode(outerSubgraph)
+    innerSubgraph.inputNode.slots[0].connect(textNode.inputs[0], textNode)
+
+    unregisterDomWidgets(rootGraph)
+    await collectGarbage()
+    registerDomWidgets(rootGraph)
+
+    const innerSlot = innerHost.inputs.find((input) => input.name === 'text')
+    assert.exists(innerSlot)
+    outerSubgraph.inputNode.slots[0].connect(innerSlot, innerHost)
+
+    const widget = outerHost.inputs[0]._widget
+    expect(widget && 'element' in widget && widget.element).toBeInstanceOf(
+      HTMLTextAreaElement
+    )
+  })
+
+  it('releases a directly unbound promoted widget on the next widgets read', async () => {
+    const subgraph = createTestSubgraph({
+      inputs: [{ name: 'text', type: 'STRING' }]
+    })
+    const textNode = makeTextareaInteriorNode('TextNode')
+    subgraph.add(textNode)
+
+    const hostNode = createSettledDomHostSubgraphNode(subgraph)
+    subgraph.inputNode.slots[0].connect(textNode.inputs[0], textNode)
+    const released = new WeakRef(hostNode.inputs[0]._widget!)
+
+    unregisterDomWidgets(hostNode.rootGraph)
+    hostNode.inputs[0].widgetId = undefined
+    hostNode.inputs[0]._widget = undefined
+    void hostNode.widgets
+    await collectGarbage()
+
+    expect(released.deref()).toBeUndefined()
   })
 })

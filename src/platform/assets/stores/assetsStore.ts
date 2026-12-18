@@ -32,7 +32,8 @@ import type {
 import {
   useAssetsQuery,
   invalidateAll as invalidateAllQueries,
-  loadNewAll
+  loadNewAll,
+  refreshAll
 } from '@/platform/assets/composables/useAssetsQuery'
 import { useJobOutputHistory } from '@/platform/assets/composables/useJobOutputHistory'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
@@ -51,7 +52,23 @@ import { WrappedList } from '@/utils/pagedList'
 import type { PagedList } from '@/utils/pagedList'
 
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
+import { isAbortError } from '@/utils/typeGuardUtil'
+
+const IMAGE_COMPARE_COPY_PREFIXES = ['comfy.compare.', 'rgthree.compare.']
+
+export function withoutImageCompareCopies(
+  assets: readonly AssetItem[]
+): AssetItem[] {
+  return assets.filter(
+    (asset) =>
+      !asset.tags.includes('temp') ||
+      !IMAGE_COMPARE_COPY_PREFIXES.some((prefix) =>
+        asset.name.startsWith(prefix)
+      )
+  )
+}
 
 /**
  * Fetch input files from the internal API (OSS version)
@@ -107,7 +124,9 @@ export const useAssetsStore = defineStore('assets', () => {
     immediate: false,
     resetOnExecute: false,
     onError: (err) => {
-      console.error('Error fetching input assets:', err)
+      if (!isAbortError(err)) {
+        console.error('Error fetching input assets:', err)
+      }
     }
   })
 
@@ -173,16 +192,18 @@ export const useAssetsStore = defineStore('assets', () => {
       assetsScope.run(() => {
         if (isAssets) {
           inputAssets.value = useAssetsQuery({ tags_any: ['input'] })
-          flatOutputAssets.value = useAssetsQuery({
-            tags_any: ['output', 'temp']
-          })
+          flatOutputAssets.value = new WrappedList(
+            useAssetsQuery({ tags_any: ['output', 'temp'] }),
+            withoutImageCompareCopies
+          )
           outputAssets.value = new WrappedList(
             flatOutputAssets.value,
             unflattenOutputAssets
           )
-          allAssets.value = useAssetsQuery({
-            tags_any: ['input', 'output', 'temp']
-          })
+          allAssets.value = new WrappedList(
+            useAssetsQuery({ tags_any: ['input', 'output', 'temp'] }),
+            withoutImageCompareCopies
+          )
         } else {
           inputAssets.value = historyInputs
           ;[outputAssets.value, flatOutputAssets.value] = useHistoryAssets()
@@ -223,7 +244,8 @@ export const useAssetsStore = defineStore('assets', () => {
     api,
     'assets.seed.completed',
     async ({ detail }: CustomEvent<AssetSeedCompletedWsMessage>) => {
-      if (detail.phase !== 'fast') return invalidateAll()
+      if (detail.phase !== 'fast')
+        return flags.assetsEnabled ? refreshAll() : invalidateAll()
       if (flags.assetsEnabled) {
         if (detail.created) await loadNewAll()
         return
@@ -380,7 +402,8 @@ export const useAssetsStore = defineStore('assets', () => {
     watch(
       [
         () => workspaceStore.workspaceId,
-        () => workspaceStore.identityGeneration
+        () => workspaceStore.identityGeneration,
+        () => currentProjectId()
       ],
       () => {
         for (const controller of abortByCategory.values()) controller.abort()

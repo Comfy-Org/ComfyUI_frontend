@@ -29,6 +29,7 @@ import {
   toMediaSelection
 } from '@/utils/mediaUploadUtil'
 import { isResultItemType } from '@/utils/typeGuardUtil'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 
 const BYTES_PER_MB = 1024 * 1024
 interface UploadResponse extends UploadImageResponse {
@@ -182,6 +183,7 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
 
   const handleFilesUpdate = wrapWithErrorHandlingAsync(
     async (files: File[]) => {
+      if (blockForSignUp()) return
       if (files.length === 0) return
       const isRejectedVideo = toValue(options.videoOnly)
         ? isUntypedOrVideoWithoutExtension

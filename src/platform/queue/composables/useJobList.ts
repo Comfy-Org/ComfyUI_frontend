@@ -239,8 +239,11 @@ export function useJobList() {
     }))
   )
 
+  const isInFailedTab = (state: JobState) =>
+    state === 'failed' || state === 'cancelled'
+
   const hasFailedJobs = computed(() =>
-    tasksWithJobState.value.some(({ state }) => state === 'failed')
+    tasksWithJobState.value.some(({ state }) => isInFailedTab(state))
   )
 
   const hasHeldJobs = computed(() =>
@@ -267,7 +270,7 @@ export function useJobList() {
     if (selectedJobTab.value === 'Completed') {
       entries = entries.filter(({ state }) => state === 'completed')
     } else if (selectedJobTab.value === 'Failed') {
-      entries = entries.filter(({ state }) => state === 'failed')
+      entries = entries.filter(({ state }) => isInFailedTab(state))
     } else if (selectedJobTab.value === 'OnHold') {
       entries = entries.filter(({ state }) => state === 'held')
     }
@@ -392,7 +395,11 @@ export function useJobList() {
     const localeValue = locale.value
     for (const { task, state } of searchableTaskEntries.value) {
       let ts: number | undefined
-      if (state === 'completed' || state === 'failed') {
+      if (
+        state === 'completed' ||
+        state === 'failed' ||
+        state === 'cancelled'
+      ) {
         ts = optionalValue(task.executionEndTimestamp ?? task.createTime)
       } else {
         ts = optionalValue(task.createTime)

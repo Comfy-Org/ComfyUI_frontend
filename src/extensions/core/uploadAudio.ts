@@ -27,6 +27,7 @@ import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 import { previewedMediaFile } from '@/utils/mediaUploadUtil'
+import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
@@ -63,7 +64,8 @@ async function uploadFile(
     if (pasted) body.append('subfolder', 'pasted')
     const resp = await api.fetchApi('/upload/image', {
       method: 'POST',
-      body
+      body,
+      timeoutMs: uploadTimeoutMs([file])
     })
 
     if (resp.status === 200) {
@@ -96,11 +98,15 @@ async function uploadFile(
       return false
     }
   } catch (error) {
-    useToast().warning(
-      t('g.uploadFailed', {
-        reason: getErrorMessage(error) ?? t('g.unknownError')
-      })
-    )
+    if (error instanceof DOMException && error.name === 'TimeoutError') {
+      useToast().warning(t('g.uploadTimedOut'))
+    } else {
+      useToast().warning(
+        t('g.uploadFailed', {
+          reason: getErrorMessage(error) ?? t('g.unknownError')
+        })
+      )
+    }
     return false
   }
 }

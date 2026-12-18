@@ -75,29 +75,30 @@ const ownershipSelected = defineModel<OwnershipOption>('ownershipSelected')
 const baseModelSelected = defineModel<Set<string>>('baseModelSelected')
 
 type LayoutConfig = {
-  maxColumns: number
+  columns: string
   itemHeight: number
-  minItemWidth?: number
-  maxItemWidth?: number
   gap: string
+}
+
+function tracksOf(width: number): string {
+  return `repeat(auto-fill, minmax(min(${width}px, 100%), 1fr))`
 }
 
 const LAYOUT_CONFIGS: Record<LayoutMode, LayoutConfig> = {
   grid: {
-    maxColumns: 16,
+    columns: tracksOf(THUMBNAIL_SIZE.default),
     itemHeight: 120,
-    minItemWidth: THUMBNAIL_SIZE.default,
-    gap: 'var(--spacing-4) var(--spacing-2)'
+    gap: 'calc(var(--spacing) * 4) calc(var(--spacing) * 2)'
   },
   list: {
-    maxColumns: 1,
+    columns: 'minmax(0, 1fr)',
     itemHeight: 64,
-    gap: 'var(--spacing-2)'
+    gap: 'calc(var(--spacing) * 2)'
   },
   'list-small': {
-    maxColumns: 1,
+    columns: 'minmax(0, 1fr)',
     itemHeight: 40,
-    gap: 'var(--spacing-1)'
+    gap: 'var(--spacing)'
   }
 }
 
@@ -110,21 +111,23 @@ const layoutConfig = computed<LayoutConfig>(() => {
   const tileWidth = zoomThumbnail(thumbnailSize.value, 1)
   return {
     ...LAYOUT_CONFIGS.grid,
-    minItemWidth: tileWidth,
-    maxItemWidth: tileWidth
+    columns: tracksOf(tileWidth)
   }
 })
 
 const gridStyle = computed<CSSProperties>(() => ({
   display: 'grid',
+  gridTemplateColumns: layoutConfig.value.columns,
   gap: layoutConfig.value.gap,
-  justifyContent: 'center',
   padding: '1rem',
   width: '100%'
 }))
 
 const menuItems = computed(() => pagedItems(items))
 const hasMore = computed(() => isPaged(items) && toValue(items.hasMore))
+const revealIndex = computed(() =>
+  searchQuery.value ? candidateIndex : menuItems.value.findIndex(isSelected)
+)
 const isLoadingMore = computed(() => isPaged(items) && toValue(items.isLoading))
 
 function loadMore() {
@@ -190,11 +193,9 @@ useThumbnailZoom(
       :key="layoutMode"
       :items="menuItems"
       :grid-style
-      :max-columns="layoutConfig.maxColumns"
       :default-item-height="layoutConfig.itemHeight"
-      :min-item-width="layoutConfig.minItemWidth"
-      :max-item-width="layoutConfig.maxItemWidth"
       :buffer-rows="2"
+      :reveal-index
       class="mt-2 min-h-0 flex-1"
       :on-load-more="loadMore"
       :can-load-more="hasMore"

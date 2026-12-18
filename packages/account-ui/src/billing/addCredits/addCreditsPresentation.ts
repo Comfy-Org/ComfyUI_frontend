@@ -243,6 +243,13 @@ function notVerifiedFooter(
       }
 }
 
+/** True only when the served quote says Stripe adds tax at checkout. */
+export function taxAddedAtCheckout(
+  quote: AddCreditsQuote | undefined
+): boolean {
+  return quote?.status === 'ok' && quote.hostedCheckoutRequired === true
+}
+
 export function footerCopyFor(
   view: AddCreditsAmountView,
   quote: AddCreditsQuote | undefined,
@@ -260,7 +267,11 @@ export function footerCopyFor(
     credits: quotedCredits(quote, context),
     loading: quote?.status === 'loading',
     detail: context.translate(
-      verifying ? 'needsVerification.footer' : 'paidAtCheckout',
+      verifying
+        ? 'needsVerification.footer'
+        : taxAddedAtCheckout(quote)
+          ? 'plusTaxAtCheckout'
+          : 'paidAtCheckout',
       { amount: context.format.money(amountCents ?? 0) }
     )
   }

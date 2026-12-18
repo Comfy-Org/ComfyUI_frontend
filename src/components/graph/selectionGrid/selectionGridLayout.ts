@@ -113,12 +113,12 @@ function joinsBand(
     spansOverlap(spanOf(box, axis), spanOf(member, axis))
   )
   const reference = longestAlong(stacked.length > 0 ? stacked : members, axis)
-  const centre = start + size / 2
-  const centreInReference =
-    centre >= reference.start && centre <= endOf(reference)
+  const center = start + size / 2
+  const centerInReference =
+    center >= reference.start && center <= endOf(reference)
   const nearbyStart =
     Math.abs(start - reference.start) <= Math.min(reference.size, size) / 2
-  return overlapsStacked && (centreInReference || nearbyStart)
+  return overlapsStacked && (centerInReference || nearbyStart)
 }
 
 function clusterAlong(boxes: LayoutBox[], axis: GapAxis): LayoutBox[][] {
@@ -210,7 +210,7 @@ function anyPair(
   return boxes.some((a, i) => boxes.slice(i + 1).some((b) => matches(a, b)))
 }
 
-function neighbourPairs(
+function neighborPairs(
   cells: readonly GridCell[],
   axis: GapAxis
 ): Array<[GridCell, GridCell]> {
@@ -262,8 +262,7 @@ function canAdjustGaps(
     isAlignedAlong(cells, 'x', columnCount) &&
     isAlignedAlong(cells, 'y', rowCount)
   const linkedBothWays =
-    neighbourPairs(cells, 'x').length > 0 &&
-    neighbourPairs(cells, 'y').length > 0
+    neighborPairs(cells, 'x').length > 0 && neighborPairs(cells, 'y').length > 0
   return aligned && linkedBothWays
 }
 
@@ -322,14 +321,14 @@ function reachBefore(
   const pastPrevious = Math.min(
     ...previous.map((member) => startOf(member) + sizeAlong(member, axis))
   )
-  const pastLineNeighbours = grid.cells
+  const pastLineNeighbors = grid.cells
     .filter(
       (other) =>
         lineIndexOf(other, axis) === lineIndexOf(cell, axis) &&
         trackIndexOf(other, axis) < track
     )
     .map((other) => startOf(other) + sizeAlong(other, axis))
-  return Math.max(pastPrevious, ...pastLineNeighbours)
+  return Math.max(pastPrevious, ...pastLineNeighbors)
 }
 
 function laterTracks(grid: SelectionGrid, axis: GapAxis): number[] {
@@ -569,7 +568,7 @@ function axisClearances(grid: SelectionGrid, axis: GapAxis): number[] {
   })
 }
 
-function overlapCentre(a: AxisSpan, b: AxisSpan): number {
+function overlapCenter(a: AxisSpan, b: AxisSpan): number {
   const start = Math.max(a.start, b.start)
   const end = Math.min(endOf(a), endOf(b))
   return start <= end
@@ -588,7 +587,7 @@ function barBetween(
   const gapEnd = startAlong(after, axis)
   const gap = gapEnd - gapStart
   const along = (gapStart + gapEnd) / 2
-  const across = overlapCentre(
+  const across = overlapCenter(
     spanOf(before.box, crossAxis),
     spanOf(after.box, crossAxis)
   )
@@ -607,7 +606,7 @@ export function computeGapBars(grid: SelectionGrid): GapBar[] {
   if (!grid.canAdjustGaps) return []
   return AXES.flatMap((axis) => {
     const clearances = axisClearances(grid, axis)
-    return neighbourPairs(grid.cells, axis).map(([before, after]) =>
+    return neighborPairs(grid.cells, axis).map(([before, after]) =>
       barBetween(before, after, axis, clearances[trackIndexOf(before, axis)])
     )
   })

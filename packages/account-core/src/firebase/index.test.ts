@@ -24,6 +24,12 @@ const sdk = vi.hoisted(() => {
     browserSessionPersistence: { persistence: 'session' },
     getAuth: vi.fn(() => resolvedAuth),
     initializeAuth: vi.fn(() => resolvedAuth),
+    inMemoryPersistence: { persistence: 'memory' },
+    updateCurrentUser: vi.fn(
+      async (auth: { currentUser: unknown }, user: unknown) => {
+        auth.currentUser = user
+      }
+    ),
     onAuthStateChanged: vi.fn(
       (_auth: unknown, next: (user: unknown) => void) => {
         listeners.push(next)
@@ -35,6 +41,7 @@ const sdk = vi.hoisted(() => {
       return unsubscribe
     }),
     signInWithEmailAndPassword: vi.fn(() => new Promise(() => {})),
+    signInWithCustomToken: vi.fn(() => new Promise(() => {})),
     createUserWithEmailAndPassword: vi.fn(() => new Promise(() => {})),
     sendPasswordResetEmail: vi.fn(() => new Promise(() => {})),
     signInWithPopup: vi.fn(() => new Promise(() => {})),
@@ -45,7 +52,8 @@ const sdk = vi.hoisted(() => {
 
 const app = vi.hoisted(() => ({
   existing: [] as Array<{ name: string; options?: unknown }>,
-  initializeApp: vi.fn((_options: unknown, name: string) => ({ name }))
+  initializeApp: vi.fn((_options: unknown, name: string) => ({ name })),
+  deleteApp: vi.fn(async () => {})
 }))
 
 vi.mock<unknown>(import('firebase/app'), () => ({
@@ -57,6 +65,7 @@ vi.mock<unknown>(import('firebase/app'), () => ({
       super(message)
     }
   },
+  deleteApp: app.deleteApp,
   getApps: () => app.existing,
   initializeApp: app.initializeApp
 }))
@@ -114,10 +123,13 @@ vi.mock<unknown>(import('firebase/auth'), () => ({
   browserSessionPersistence: sdk.browserSessionPersistence,
   getAuth: sdk.getAuth,
   initializeAuth: sdk.initializeAuth,
+  inMemoryPersistence: sdk.inMemoryPersistence,
+  updateCurrentUser: sdk.updateCurrentUser,
   onAuthStateChanged: sdk.onAuthStateChanged,
   onIdTokenChanged: sdk.onIdTokenChanged,
   signInWithPopup: sdk.signInWithPopup,
   signInWithEmailAndPassword: sdk.signInWithEmailAndPassword,
+  signInWithCustomToken: sdk.signInWithCustomToken,
   createUserWithEmailAndPassword: sdk.createUserWithEmailAndPassword,
   sendPasswordResetEmail: sdk.sendPasswordResetEmail,
   signOut: sdk.signOut,
@@ -768,6 +780,152 @@ describe('sign-in and sign-out delegation', () => {
     await expect(
       identity.signInWithEmail('a@b.example', 'wrong')
     ).rejects.toThrow('auth/wrong-password')
+  })
+
+  it('signs in with a custom token on the identity Auth', async () => {
+    sdk.signInWithCustomToken.mockResolvedValueOnce(testCredential)
+    const identity = await makeIdentity()
+
+    await expect(identity.signInWithCustomToken('custom-token')).resolves.toBe(
+      testCredential
+    )
+    expect(sdk.signInWithCustomToken).toHaveBeenLastCalledWith(
+      sdk.resolvedAuth,
+      'custom-token'
+    )
+  })
+
+  it('promotes a completed custom-token sign-in from in-memory Firebase Auth', async () => {
+    const primary = {
+      currentUser: null,
+      app: { name: 'primary', options: { apiKey: 'test' } }
+    } as unknown as Auth
+    sdk.signInWithCustomToken.mockResolvedValueOnce(testCredential)
+    const { createFirebaseIdentity } = await import('./index')
+    const identity = createFirebaseIdentity({ auth: primary })
+
+    const result = await identity.signInWithCustomToken(
+      'custom-token',
+      new AbortController().signal
+    )
+
+    expect(sdk.initializeAuth).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: expect.stringMatching(/^primary-custom-token-/)
+      }),
+      { persistence: sdk.inMemoryPersistence }
+    )
+    expect(sdk.signInWithCustomToken).toHaveBeenCalledWith(
+      sdk.resolvedAuth,
+      'custom-token'
+    )
+    expect(sdk.updateCurrentUser).toHaveBeenCalledWith(primary, testUser)
+    expect(result.user).toBe(primary.currentUser)
+    expect(app.deleteApp).toHaveBeenCalledOnce()
+  })
+
+  it('discards a custom-token result that arrives after a manual sign-in', async () => {
+    const manualUser = { uid: 'manual' }
+    const primary = {
+      currentUser: null as unknown,
+      app: { name: 'primary', options: { apiKey: 'test' } }
+    }
+    const pending = deferred<UserCredential>()
+    sdk.signInWithCustomToken.mockImplementationOnce(() => pending.promise)
+    const { createFirebaseIdentity } = await import('./index')
+    const identity = createFirebaseIdentity({
+      auth: primary as unknown as Auth
+    })
+    const controller = new AbortController()
+    const result = identity.signInWithCustomToken(
+      'custom-token',
+      controller.signal
+    )
+
+    controller.abort()
+    primary.currentUser = manualUser
+    pending.resolve(testCredential)
+
+    await expect(result).rejects.toBe(controller.signal.reason)
+    expect(primary.currentUser).toBe(manualUser)
+    expect(sdk.updateCurrentUser).not.toHaveBeenCalled()
+    expect(app.deleteApp).toHaveBeenCalledOnce()
+  })
+
+  it('restores the remembered user when Firebase changes the account but rejects persistence', async () => {
+    const remembered = { uid: 'remembered' }
+    const primary = {
+      currentUser: remembered as unknown,
+      app: { name: 'primary', options: { apiKey: 'test' } }
+    }
+    sdk.signInWithCustomToken.mockResolvedValueOnce(testCredential)
+    sdk.updateCurrentUser.mockImplementationOnce(async () => {
+      primary.currentUser = testUser
+      throw new Error('persistence failed')
+    })
+    const { createFirebaseIdentity } = await import('./index')
+    const identity = createFirebaseIdentity({
+      auth: primary as unknown as Auth
+    })
+
+    await expect(
+      identity.signInWithCustomToken(
+        'custom-token',
+        new AbortController().signal
+      )
+    ).rejects.toThrow('persistence failed')
+    expect(primary.currentUser).toBe(remembered)
+  })
+
+  it('does not report a successful sign-in when Firebase finishes promotion after cancellation', async () => {
+    const primary = {
+      currentUser: null as unknown,
+      app: { name: 'primary', options: { apiKey: 'test' } }
+    }
+    const promotion = deferred<void>()
+    sdk.signInWithCustomToken.mockResolvedValueOnce(testCredential)
+    sdk.updateCurrentUser.mockImplementationOnce(async () => {
+      await promotion.promise
+      primary.currentUser = testUser
+    })
+    const { createFirebaseIdentity } = await import('./index')
+    const identity = createFirebaseIdentity({
+      auth: primary as unknown as Auth
+    })
+    const controller = new AbortController()
+    const result = identity.signInWithCustomToken(
+      'custom-token',
+      controller.signal
+    )
+    await vi.waitFor(() => expect(sdk.updateCurrentUser).toHaveBeenCalledOnce())
+    controller.abort()
+    promotion.resolve()
+
+    await expect(result).rejects.toMatchObject({ name: 'AbortError' })
+    expect(primary.currentUser).toBe(testUser)
+  })
+
+  it('rejects cancellation while the isolated Firebase app is being cleaned up', async () => {
+    const primary = {
+      currentUser: null,
+      app: { name: 'primary', options: { apiKey: 'test' } }
+    } as unknown as Auth
+    const cleanup = deferred<void>()
+    sdk.signInWithCustomToken.mockResolvedValueOnce(testCredential)
+    app.deleteApp.mockReturnValueOnce(cleanup.promise)
+    const { createFirebaseIdentity } = await import('./index')
+    const identity = createFirebaseIdentity({ auth: primary })
+    const controller = new AbortController()
+    const result = identity.signInWithCustomToken(
+      'custom-token',
+      controller.signal
+    )
+
+    await vi.waitFor(() => expect(app.deleteApp).toHaveBeenCalledOnce())
+    controller.abort()
+    cleanup.resolve()
+
+    await expect(result).rejects.toBe(controller.signal.reason)
   })
 
   it('signs out through the SDK', async () => {

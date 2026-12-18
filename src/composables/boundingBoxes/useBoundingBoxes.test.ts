@@ -11,6 +11,7 @@ import {
   shallowRef
 } from 'vue'
 
+import { isBoundingBox } from './boundingBoxesUtil'
 import { useBoundingBoxes } from './useBoundingBoxes'
 import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -152,17 +153,22 @@ const flush = async () => {
 type Api = ReturnType<typeof useBoundingBoxes>
 interface Captured extends Api {
   canvasEl: ShallowRef<HTMLCanvasElement | null>
-  modelValue: Ref<BoundingBox[]>
+  modelValue: Ref<unknown>
 }
 
-const modelBoxes = (c: Captured) => c.modelValue.value
+function modelBoxes(c: Captured): BoundingBox[] {
+  const value = c.modelValue.value
+  if (!Array.isArray(value) || !value.every(isBoundingBox))
+    throw new Error(`not a box list: ${JSON.stringify(value)}`)
+  return value as BoundingBox[]
+}
 
 function bboxesWidget(name: string): WidgetId {
   return registerTestWidget({ name, nodeId: toNodeId('1'), value: [] })
 }
 
 function setup(
-  initial: BoundingBox[] = [],
+  initial: unknown = [],
   widgetId: WidgetId = bboxesWidget('bboxes'),
   maxBoxes?: number
 ) {
@@ -238,6 +244,15 @@ describe('useBoundingBoxes initialization', () => {
     })
   })
 
+  it.for([
+    ['an object', { x: 0, y: 0, width: 10, height: 10 }],
+    ['a string', '[{"x":0}]']
+  ])('opens empty and keeps a saved value that is %s', ([, saved]) => {
+    const c = setup(saved)
+    expect(c.hasRegions.value).toBe(false)
+    expect(c.modelValue.value).toEqual(saved)
+  })
+
   it('starts with no active region when empty', () => {
     const c = setup()
     expect(c.hasRegions.value).toBe(false)
@@ -287,6 +302,24 @@ describe('useBoundingBoxes after the graph is reloaded', () => {
 
     expect(modelBoxes(c)).toEqual(restored)
     expect(c.regions.value[0]).toMatchObject({ x: 0.5, w: 0.5 })
+  })
+
+  it('keeps a saved value that is not a list when the size changes', async () => {
+    const saved = '[{"x":0}]'
+    const c = setup(saved)
+    reloadGraphWithWidth(1024)
+    await flush()
+
+    expect(c.canvasStyle.value).toEqual({ aspectRatio: '1024 / 512' })
+    expect(c.modelValue.value).toBe(saved)
+  })
+
+  it('rewrites a saved list in pixels of the new size', async () => {
+    const c = setup([box({ x: 256, y: 0, width: 256, height: 256 })])
+    reloadGraphWithWidth(1024)
+    await flush()
+
+    expect(modelBoxes(c)[0]).toMatchObject({ x: 512, width: 512 })
   })
 })
 

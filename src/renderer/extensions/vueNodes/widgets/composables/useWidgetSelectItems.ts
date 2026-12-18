@@ -152,7 +152,12 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
         (name) =>
           name &&
           !missingMediaValues.value.has(name) &&
-          !availableItems.value.some((item) => item.name === name)
+          !availableItems.value.some((item) => item.name === name) &&
+          !(
+            toValue(options.isAssetMode) &&
+            assetData &&
+            !assetItems.value.some((item) => item.name === name)
+          )
       )
       .map((name) => ({
         id: `missing-${name}`,

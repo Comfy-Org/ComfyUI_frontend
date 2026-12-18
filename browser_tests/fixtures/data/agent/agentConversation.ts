@@ -20,11 +20,13 @@ const [
   messageDelta,
   messageDraft,
   thinkingDraft,
+  toolCallDraft,
   messageDone,
   activeTab,
   ask,
   askResolved,
-  extensionChanged
+  extensionChanged,
+  turnStatus
 ] = zAgentWsEvent.options
 
 export const zRecordedWsEvent = z.discriminatedUnion('type', [
@@ -33,13 +35,15 @@ export const zRecordedWsEvent = z.discriminatedUnion('type', [
   messageDelta.extend({ data: messageDelta.shape.data.omit(mintedIds) }),
   messageDraft.extend({ data: messageDraft.shape.data.omit(mintedIds) }),
   thinkingDraft.extend({ data: thinkingDraft.shape.data.omit(mintedIds) }),
+  toolCallDraft.extend({ data: toolCallDraft.shape.data.omit(mintedIds) }),
   messageDone.extend({ data: messageDone.shape.data.omit(mintedIds) }),
   activeTab.extend({ data: activeTab.shape.data.omit(mintedIds) }),
   ask.extend({ data: ask.shape.data.omit(mintedIds) }),
   askResolved.extend({ data: askResolved.shape.data.omit(mintedIds) }),
   extensionChanged.extend({
     data: extensionChanged.shape.data.omit(mintedIds)
-  })
+  }),
+  turnStatus.extend({ data: turnStatus.shape.data.omit(mintedIds) })
 ])
 export type RecordedWsEvent = z.infer<typeof zRecordedWsEvent>
 

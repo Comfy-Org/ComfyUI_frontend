@@ -1,7 +1,7 @@
 import type { BillingTelemetryFailure } from '@comfyorg/account-core/billing'
 
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import { AuthStoreError } from '@/stores/authStore'
+import { AuthStoreError } from '@/platform/auth/stores/authStore'
 
 export class BillingFailureError extends Error {
   constructor(

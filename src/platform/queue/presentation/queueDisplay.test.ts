@@ -80,7 +80,8 @@ describe('iconForJobState', () => {
     ['initialization', 'icon-[lucide--server-crash]'],
     ['running', 'icon-[lucide--zap]'],
     ['completed', 'icon-[lucide--check-check]'],
-    ['failed', 'icon-[lucide--alert-circle]']
+    ['failed', 'icon-[lucide--alert-circle]'],
+    ['cancelled', 'icon-[lucide--circle-slash]']
   ])('maps %s to its icon', ([state, icon]) => {
     expect(iconForJobState(state)).toBe(icon)
   })
@@ -91,6 +92,15 @@ describe('jobStateFromTask', () => {
     const task = new TaskItemImpl(createJob('held_budget', { id: 'held-1' }))
 
     expect(jobStateFromTask(task)).toBe('held')
+  })
+
+  it.for<{ status: JobListItem['status']; state: JobState }>([
+    { status: 'failed', state: 'failed' },
+    { status: 'cancelled', state: 'cancelled' }
+  ])('maps a $status job to the $state state', ({ status, state }) => {
+    const task = new TaskItemImpl(createJob(status, { id: 'done-1' }))
+
+    expect(jobStateFromTask(task)).toBe(state)
   })
 })
 
@@ -266,6 +276,15 @@ describe('buildJobDisplay', () => {
       iconName: 'icon-[lucide--alert-circle]',
       primary: 'g.failed',
       secondary: 'g.failed',
+      showClear: true
+    })
+  })
+
+  it('shows cancelled jobs as cancelled with their queued time', () => {
+    expect(buildJobDisplay(createTask(), 'cancelled', createCtx())).toEqual({
+      iconName: 'icon-[lucide--circle-slash]',
+      primary: 'g.cancelled',
+      secondary: 'en-US:1710000000000',
       showClear: true
     })
   })

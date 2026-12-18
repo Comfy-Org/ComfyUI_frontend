@@ -10,6 +10,8 @@ import {
   trackHeldJobsEvent
 } from '@/platform/queue/components/heldJobsTelemetry'
 import { useErrorHandling } from '@/composables/useErrorHandling'
+import { showOwnerBudgetRefusalDialog } from '@/platform/billing/budgetRefusalDialog'
+import { ownerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { api } from '@/scripts/api'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 
@@ -32,6 +34,14 @@ const BUDGET_REFUSAL_KEY_BY_DENIED_REASON: Record<string, string> = {
   api_key_cap_exceeded: 'apiKey',
   deployment_cap_exceeded: 'deployment'
 }
+
+const CARD_REASON_ORDER = [
+  'budget_exceeded',
+  'budget_check_unavailable',
+  'spend_denied',
+  'no_free_slot',
+  'failed'
+] as const satisfies readonly BudgetHeldJobNotResumed['reason'][]
 
 const NOT_ON_HOLD_REASONS: ReadonlySet<BudgetHeldJobNotResumed['reason']> =
   new Set(['not_held', 'not_found'])
@@ -71,14 +81,21 @@ export function useHeldJobResume() {
   const toast = useToast()
   const queueStore = useQueueStore()
   const { wrapWithErrorHandlingAsync, toastErrorHandler } = useErrorHandling()
-  const savedResult = ref<{ resumed: number; heldIds: string[] } | null>(null)
+  const savedResult = ref<{
+    resumed: number
+    heldIds: string[]
+    notResumed: BudgetHeldJobNotResumed[]
+  } | null>(null)
   const lastResult = computed(() => {
     if (!savedResult.value) return null
     const heldNow = new Set(queueStore.heldTasks.map((task) => task.jobId))
     return {
       resumed: savedResult.value.resumed,
       stillHeld: savedResult.value.heldIds.filter((id) => heldNow.has(id))
-        .length
+        .length,
+      reasons: stillHeldReasons(
+        savedResult.value.notResumed.filter(({ job_id }) => heldNow.has(job_id))
+      )
     }
   })
 
@@ -102,10 +119,41 @@ export function useHeldJobResume() {
     return t(base, { resetDate })
   }
 
-  function refusalDescription(notResumed: BudgetHeldJobNotResumed[]) {
-    const capRefusal = notResumed.find(
-      ({ reason }) => reason === 'budget_exceeded'
+  function stillHeldReasons(notResumed: BudgetHeldJobNotResumed[]) {
+    const held = new Set(notResumed.map(({ reason }) => reason))
+    return CARD_REASON_ORDER.filter((reason) => held.has(reason)).flatMap(
+      (reason) => {
+        const key =
+          reason === 'budget_exceeded'
+            ? 'queue.heldBudgetUsedUp'
+            : RETRY_KEY_BY_REASON[reason]
+        return key ? [t(key)] : []
+      }
     )
+  }
+
+  function refreshReasons(
+    jobIds: string[],
+    notResumed: BudgetHeldJobNotResumed[]
+  ) {
+    if (!savedResult.value) return
+    const inResult = new Set(savedResult.value.heldIds)
+    const retried = new Set(jobIds.filter((id) => inResult.has(id)))
+    savedResult.value = {
+      ...savedResult.value,
+      notResumed: [
+        ...savedResult.value.notResumed.filter(
+          ({ job_id }) => !retried.has(job_id)
+        ),
+        ...notResumed.filter(({ job_id }) => retried.has(job_id))
+      ]
+    }
+  }
+
+  function refusalDescription(
+    notResumed: BudgetHeldJobNotResumed[],
+    capRefusal: BudgetHeldJobNotResumed | undefined
+  ) {
     if (capRefusal) return budgetRefusalSentence(capRefusal)
     const retryKey = notResumed
       .map(({ reason }) => RETRY_KEY_BY_REASON[reason])
@@ -114,7 +162,21 @@ export function useHeldJobResume() {
   }
 
   function showRefusal(notResumed: BudgetHeldJobNotResumed[]) {
-    const description = refusalDescription(notResumed)
+    const capRefusal = notResumed.find(
+      ({ reason }) => reason === 'budget_exceeded'
+    )
+    const ownerRefusal =
+      capRefusal &&
+      ownerBudgetRefusal({
+        error_type: capRefusal.reason,
+        denied_reason: capRefusal.denied_reason,
+        budget: capRefusal.budget
+      })
+    if (ownerRefusal) {
+      showOwnerBudgetRefusalDialog(ownerRefusal, { heldJob: true })
+      return
+    }
+    const description = refusalDescription(notResumed, capRefusal)
     if (description) {
       toast.warning(t('queue.held.stillOnHold'), { description })
     }
@@ -135,11 +197,15 @@ export function useHeldJobResume() {
         ])
         savedResult.value = {
           resumed: outcome.resumed.length,
-          heldIds: jobIds.filter((id) => !leftHold.has(id))
+          heldIds: jobIds.filter((id) => !leftHold.has(id)),
+          notResumed: outcome.not_resumed
         }
         if (!outcome.ok) toast.error(t('queue.held.notMoved'))
-      } else if (!outcome.ok) toast.error(t('queue.held.resumeFailed'))
-      else showRefusal(outcome.not_resumed)
+      } else {
+        refreshReasons(jobIds, outcome.not_resumed)
+        if (!outcome.ok) toast.error(t('queue.held.resumeFailed'))
+        else showRefusal(outcome.not_resumed)
+      }
       return outcome
     }
   )

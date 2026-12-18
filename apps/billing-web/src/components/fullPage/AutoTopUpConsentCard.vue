@@ -43,12 +43,12 @@ const consentLine = computed(() => {
     card.kind === 'default'
       ? { card: t('checkout.fullPage.autoTopUp.card', { ...card.card }) }
       : {}
-  return monthlyLimitCents === undefined
-    ? t(keys.noLimit, named)
-    : t(keys.limit, {
-        ...named,
-        max: formatQuoteMoney(monthlyLimitCents, 'usd', locale.value)
-      })
+  if (monthlyLimitCents === undefined) return t(keys.noLimit, named)
+  const amount = formatQuoteMoney(monthlyLimitCents, 'usd', locale.value)
+  const max = consent.usesWorkspaceMaximum
+    ? t('checkout.fullPage.autoTopUp.workspaceMaximum', { amount })
+    : amount
+  return t(keys.limit, { ...named, max })
 })
 </script>
 

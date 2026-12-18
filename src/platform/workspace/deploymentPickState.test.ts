@@ -29,6 +29,7 @@ const loaded: DeploymentPickEvent = {
   pickSource: 'browser',
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
   buildsVisible: true
 }
@@ -40,6 +41,7 @@ const ready: DeploymentPickState = {
   pickSource: 'browser',
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
   buildsVisible: true
 }
@@ -150,6 +152,7 @@ describe('reduceDeploymentPick', () => {
       pickSource: null,
       defaultDeploymentId: 'dep-1',
       gonePickedDeploymentId: null,
+      pickRequired: false,
       goneDefaultDeploymentId: null,
       buildsVisible: true
     })
@@ -248,6 +251,7 @@ describe('loadedEvent', () => {
       loadedEvent({
         items: [deployment],
         builds_visible: true,
+        pick_required: false,
         gone_picked_deployment_id: 'dep-9',
         gone_default_deployment_id: 'dep-8'
       })
@@ -255,6 +259,7 @@ describe('loadedEvent', () => {
       pickedDeploymentId: null,
       defaultDeploymentId: null,
       gonePickedDeploymentId: 'dep-9',
+      pickRequired: false,
       goneDefaultDeploymentId: 'dep-8'
     })
   })
@@ -264,7 +269,8 @@ describe('loadedEvent', () => {
       loadedEvent({
         items: [deployment],
         pick_source: 'browser',
-        builds_visible: false
+        builds_visible: false,
+        pick_required: false
       })
     ).toEqual({
       type: 'loaded',
@@ -273,6 +279,7 @@ describe('loadedEvent', () => {
       pickSource: 'browser',
       defaultDeploymentId: null,
       gonePickedDeploymentId: null,
+      pickRequired: false,
       goneDefaultDeploymentId: null,
       buildsVisible: false
     })
@@ -285,7 +292,8 @@ describe('loadedEvent', () => {
         picked_deployment_id: 'dep-1',
         pick_source: 'workspace_default',
         default_deployment_id: 'dep-1',
-        builds_visible: true
+        builds_visible: true,
+        pick_required: false
       })
     ).toMatchObject({
       pickedDeploymentId: 'dep-1',

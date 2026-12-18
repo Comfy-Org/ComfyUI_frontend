@@ -67,9 +67,10 @@ const mockSetAssetDeleting = vi.hoisted(() =>
 const mockHasCategory = vi.hoisted(() => vi.fn())
 const mockInputAssets = vi.hoisted(() => ({ items: [] as AssetItem[] }))
 
+const mockCopyToClipboard = vi.hoisted(() => vi.fn())
 vi.mock(import('@/composables/useCopyToClipboard'), () => ({
   useCopyToClipboard: () => ({
-    copyToClipboard: vi.fn()
+    copyToClipboard: mockCopyToClipboard
   })
 }))
 
@@ -152,6 +153,10 @@ beforeEach(() => {
 const mockAppGraph = vi.hoisted(() => ({
   value: { nodes: [] as unknown[] }
 }))
+const mockCanvas = vi.hoisted(() => ({
+  selectedItems: new Set<unknown>(),
+  read_only: false
+}))
 const mockLoadApiJson = vi.hoisted(() => vi.fn())
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
@@ -163,6 +168,7 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
     get rootGraph() {
       return mockAppGraph.value
     },
+    canvas: mockCanvas,
     isApiJson: (data: unknown) => !!data && typeof data === 'object',
     loadApiJson: mockLoadApiJson
   }
@@ -365,9 +371,29 @@ describe('useMediaAssetActions', () => {
           hash: 'hash123.jpeg'
         })
 
-        await actions.addWorkflow(asset)
+        await expect(actions.addWorkflow(asset)).resolves.toBe(true)
 
         expect(getImageWidgetValues(addedNodes)).toEqual(['my-image.jpeg'])
+      })
+
+      it('warns and reports that no node was added for an unsupported file', async () => {
+        mockDetectNodeTypeFromFilename.mockReturnValue({
+          nodeType: null,
+          widgetName: null
+        })
+        const actions = useMediaAssetActions()
+
+        await expect(
+          actions.addWorkflow(createMockAsset({ name: 'notes.txt' }))
+        ).resolves.toBe(false)
+
+        expect(useLitegraphService().addNodeOnGraph).not.toHaveBeenCalled()
+        expect(useToast().warning).toHaveBeenCalledWith(
+          i18n.global.t('g.warning'),
+          expect.objectContaining({
+            description: i18n.global.t('mediaAsset.unsupportedFileType')
+          })
+        )
       })
     })
 
@@ -465,6 +491,48 @@ describe('useMediaAssetActions', () => {
     })
   })
 
+  describe('addToSelectedNode', () => {
+    it.for([
+      {
+        selection: 'the loader',
+        select: (loader: LGraphNode) => [loader],
+        took: true,
+        file: 'photo.png',
+        toast: 'success' as const,
+        message: 'mediaAsset.fileSetOnSelectedNode'
+      },
+      {
+        selection: 'nothing',
+        select: () => [],
+        took: false,
+        file: 'previous.png',
+        toast: 'warning' as const,
+        message: 'mediaAsset.noLoaderNodeSelected'
+      }
+    ])(
+      'returns $took and leaves $file on the loader when $selection is selected',
+      ({ select, took, file, toast, message }) => {
+        const loader = new LGraphNode('LoadImage', 'LoadImage')
+        const widget = loader.addWidget('text', 'image', 'previous.png', null)
+        mockCanvas.selectedItems = new Set(select(loader))
+
+        expect(
+          useMediaAssetActions().addToSelectedNode(
+            createMockAsset({ name: 'photo.png' })
+          )
+        ).toBe(took)
+
+        expect(widget.value).toBe(file)
+        expect(useToast()[toast]).toHaveBeenCalledWith(
+          i18n.global.t(`g.${toast}`),
+          expect.objectContaining({
+            description: i18n.global.t(message, { nodeType: 'LoadImage' })
+          })
+        )
+      }
+    )
+  })
+
   describe('addMultipleToWorkflow', () => {
     describe('Cloud mode (isCloud = true)', () => {
       beforeEach(() => {
@@ -531,7 +599,7 @@ describe('useMediaAssetActions', () => {
       })
       const actions = useMediaAssetActions()
 
-      await actions.openWorkflow(createMockAsset())
+      await expect(actions.openWorkflow(createMockAsset())).resolves.toBe(true)
 
       expect(mockOpenWorkflowAction).toHaveBeenCalledWith(
         { version: 0.4 },
@@ -670,10 +738,27 @@ describe('useMediaAssetActions', () => {
       })
       const actions = useMediaAssetActions()
 
-      await actions.openWorkflow(createMockAsset())
+      await expect(actions.openWorkflow(createMockAsset())).resolves.toBe(false)
 
       expect(mockLoadApiJson).not.toHaveBeenCalled()
       expect(useToast().warning).toHaveBeenCalled()
+    })
+  })
+
+  describe('copyFileName', () => {
+    it('copies the display title rather than the stored file name', async () => {
+      const actions = useMediaAssetActions()
+
+      await actions.copyFileName(
+        createMockAsset({
+          name: 'c885097ab185ced82f017bcbc98948918499f7480315fd5b928b5bb8d4951efc.png',
+          user_metadata: { name: 'My Sunset Render' }
+        })
+      )
+
+      expect(mockCopyToClipboard).toHaveBeenCalledExactlyOnceWith(
+        'My Sunset Render'
+      )
     })
   })
 
@@ -699,7 +784,7 @@ describe('useMediaAssetActions', () => {
 
   describe('exportWorkflow', () => {
     const successResult = { success: true } as const
-    const cancelledResult = { success: false, cancelled: true } as const
+    const canceledResult = { success: false, cancelled: true } as const
     const failureResult = { success: false, error: 'boom' } as const
     const noWorkflowResult = {
       success: false,
@@ -714,7 +799,7 @@ describe('useMediaAssetActions', () => {
     })
 
     it('does not show a toast when the user cancels the filename prompt', async () => {
-      mockExportWorkflowAction.mockResolvedValue(cancelledResult)
+      mockExportWorkflowAction.mockResolvedValue(canceledResult)
       const actions = useMediaAssetActions()
 
       await actions.exportWorkflow(createMockAsset())
@@ -750,7 +835,7 @@ describe('useMediaAssetActions', () => {
     })
 
     it('shows no toast when every asset in a bulk export is cancelled', async () => {
-      mockExportWorkflowAction.mockResolvedValue(cancelledResult)
+      mockExportWorkflowAction.mockResolvedValue(canceledResult)
       const actions = useMediaAssetActions()
 
       await actions.exportMultipleWorkflows([
@@ -764,7 +849,7 @@ describe('useMediaAssetActions', () => {
     it('shows a success toast for the succeeded subset when some bulk exports are cancelled', async () => {
       mockExportWorkflowAction
         .mockResolvedValueOnce(successResult)
-        .mockResolvedValueOnce(cancelledResult)
+        .mockResolvedValueOnce(canceledResult)
       const actions = useMediaAssetActions()
 
       await actions.exportMultipleWorkflows([
@@ -1738,6 +1823,141 @@ describe('useMediaAssetActions', () => {
     })
   })
 
+  async function flushMicrotasks() {
+    for (let i = 0; i < 20; i++) await Promise.resolve()
+  }
+
+  const heldRequests: { releaseAll: () => void }[] = []
+  afterEach(() => {
+    for (const requests of heldRequests.splice(0)) requests.releaseAll()
+  })
+
+  function createHeldRequests() {
+    const pending = new Map<
+      string,
+      { resolve: (value: never) => void; reject: (error: Error) => void }
+    >()
+    const started: string[] = []
+    let autoRelease = false
+    let inFlight = 0
+    let peak = 0
+    function finish(label: string, settle: () => void) {
+      inFlight--
+      pending.delete(label)
+      settle()
+    }
+    const held = {
+      started,
+      peak: () => peak,
+      hold<T>(label: string, result?: T): Promise<T> {
+        started.push(label)
+        inFlight++
+        peak = Math.max(peak, inFlight)
+        return new Promise<T>((resolve, reject) => {
+          pending.set(label, {
+            resolve: () => finish(label, () => resolve(result as T)),
+            reject: (error) => finish(label, () => reject(error))
+          })
+          if (autoRelease) pending.get(label)?.resolve(undefined as never)
+        })
+      },
+      release: (label: string) =>
+        pending.get(label)?.resolve(undefined as never),
+      fail: (label: string, error: Error) => pending.get(label)?.reject(error),
+      releaseAll() {
+        autoRelease = true
+        for (const request of pending.values())
+          request.resolve(undefined as never)
+      }
+    }
+    heldRequests.push(held)
+    return held
+  }
+
+  describe('deleteAssets - concurrency cap', () => {
+    const total = 12
+
+    beforeEach(() => {
+      mockIsCloud.value = true
+      vi.mocked(api.getServerFeature).mockReturnValue(true)
+      mockGetAssetType.mockReturnValue('input')
+      mockShowDialog.mockImplementation(
+        ({ props }: { props: { onConfirm: (confirmed: boolean) => void } }) =>
+          props.onConfirm(true)
+      )
+      mockAppGraph.value = { nodes: [] }
+    })
+
+    const assets = Array.from({ length: total }, (_, i) =>
+      createMockAsset({ id: `asset-${i}`, name: `file-${i}.png` })
+    )
+
+    it('starts at most the cap of delete requests and refills as each one finishes', async () => {
+      const requests = createHeldRequests()
+      mockDeleteAsset.mockImplementation((id) => requests.hold(id))
+
+      const deletion = useMediaAssetActions().deleteAssets(assets)
+      await vi.waitFor(() => expect(requests.started).toHaveLength(4))
+      await flushMicrotasks()
+      expect(requests.started).toHaveLength(4)
+
+      requests.release('asset-0')
+      await vi.waitFor(() => expect(requests.started).toHaveLength(5))
+      await flushMicrotasks()
+      expect(requests.started).toHaveLength(5)
+
+      requests.releaseAll()
+      await expect(deletion).resolves.toBe(true)
+
+      expect(requests.started).toHaveLength(total)
+      expect(new Set(requests.started).size).toBe(total)
+      expect(requests.peak()).toBe(4)
+      expect(useToast().success).toHaveBeenCalled()
+    })
+
+    it('frees the permit of a failed request and still reports the failure', async () => {
+      const requests = createHeldRequests()
+      mockDeleteAsset.mockImplementation((id) => requests.hold(id))
+
+      const deletion = useMediaAssetActions().deleteAssets(assets)
+      await vi.waitFor(() => expect(requests.started).toHaveLength(4))
+
+      requests.fail('asset-1', new Error('503 Service Unavailable'))
+      await vi.waitFor(() => expect(requests.started).toHaveLength(5))
+      await flushMicrotasks()
+      expect(requests.started).toHaveLength(5)
+
+      requests.releaseAll()
+      await deletion
+
+      expect(requests.started).toHaveLength(total)
+      expect(requests.peak()).toBeLessThanOrEqual(4)
+      expect(useToast().warning).toHaveBeenCalled()
+      expect(useToast().success).not.toHaveBeenCalled()
+    })
+    it('shares one cap across overlapping bulk deletes', async () => {
+      const requests = createHeldRequests()
+      mockDeleteAsset.mockImplementation((id) => requests.hold(id))
+      const second = assets
+        .slice(0, 4)
+        .map((asset) =>
+          createMockAsset({ id: `other-${asset.id}`, name: asset.name })
+        )
+
+      const first = useMediaAssetActions().deleteAssets(assets.slice(4, 8))
+      const other = useMediaAssetActions().deleteAssets(second)
+      await vi.waitFor(() => expect(requests.started).toHaveLength(4))
+      await flushMicrotasks()
+      expect(requests.started).toHaveLength(4)
+
+      requests.releaseAll()
+      await Promise.all([first, other])
+
+      expect(requests.started).toHaveLength(8)
+      expect(requests.peak()).toBe(4)
+    })
+  })
+
   describe('deleteAssets - job-backed App history', () => {
     const record = createMockAsset({
       id: 'real-asset-record',
@@ -1808,6 +2028,162 @@ describe('useMediaAssetActions', () => {
         ).toEqual(deletedHistory)
       }
     )
+
+    it('caps in-flight asset detail reads while planning a job deletion, in order', async () => {
+      const ids = Array.from({ length: 12 }, (_, i) => `member-${i}`)
+      const job = createMockAsset({
+        id: 'job-0',
+        name: 'job-0.png',
+        tags: ['output'],
+        user_metadata: { jobId: 'job-0' }
+      })
+      vi.mocked(api.getJobAssets).mockResolvedValue({
+        assets: ids.map((id) => createMockAsset({ id, tags: ['output'] })),
+        complete: true
+      })
+      const reads = createHeldRequests()
+      vi.mocked(assetService.getAssetDetails).mockImplementation((id) =>
+        reads.hold(
+          id,
+          createMockAsset({ id, name: `${id}.png`, tags: ['output'] })
+        )
+      )
+      const deletes = createHeldRequests()
+      mockDeleteAsset.mockImplementation((id) => deletes.hold(id))
+      vi.mocked(api.deleteItem).mockResolvedValue(true)
+
+      const deletion = useMediaAssetActions().deleteAssets(job)
+      await vi.waitFor(() => expect(reads.started).toHaveLength(4))
+      await flushMicrotasks()
+      expect(reads.started).toEqual(ids.slice(0, 4))
+
+      reads.release('member-0')
+      await vi.waitFor(() => expect(reads.started).toHaveLength(5))
+
+      reads.releaseAll()
+      deletes.releaseAll()
+      await deletion
+
+      expect(reads.started).toEqual(ids)
+      expect(reads.peak()).toBeLessThanOrEqual(4)
+      expect(deletes.started).toEqual(ids)
+    })
+
+    it('does not let stalled detail reads in one plan block another deletion plan', async () => {
+      const jobs = ['job-a', 'job-b'].map((id) =>
+        createMockAsset({
+          id,
+          name: `${id}.png`,
+          tags: ['output'],
+          user_metadata: { jobId: id }
+        })
+      )
+      vi.mocked(api.getJobAssets).mockImplementation(async (jobId) => ({
+        assets: Array.from({ length: jobId === 'job-a' ? 4 : 1 }, (_, i) =>
+          createMockAsset({ id: `${jobId}-${i}`, tags: ['output'] })
+        ),
+        complete: true
+      }))
+      const reads = createHeldRequests()
+      vi.mocked(assetService.getAssetDetails).mockImplementation((id) =>
+        reads.hold(id, createMockAsset({ id, tags: ['output'] }))
+      )
+      mockDeleteAsset.mockResolvedValue(undefined)
+      vi.mocked(api.deleteItem).mockResolvedValue(true)
+
+      const first = useMediaAssetActions().deleteAssets(jobs[0])
+      await vi.waitFor(() => expect(reads.started).toHaveLength(4))
+      const second = useMediaAssetActions().deleteAssets(jobs[1])
+      await vi.waitFor(() => expect(reads.started).toContain('job-b-0'))
+
+      reads.releaseAll()
+      await Promise.all([first, second])
+    })
+
+    it('skips queued detail reads once one read in the plan fails', async () => {
+      const ids = Array.from({ length: 8 }, (_, i) => `member-${i}`)
+      const job = createMockAsset({
+        id: 'job-0',
+        name: 'job-0.png',
+        tags: ['output'],
+        user_metadata: { jobId: 'job-0' }
+      })
+      vi.mocked(api.getJobAssets).mockResolvedValue({
+        assets: ids.map((id) => createMockAsset({ id, tags: ['output'] })),
+        complete: true
+      })
+      const reads = createHeldRequests()
+      vi.mocked(assetService.getAssetDetails).mockImplementation((id) =>
+        reads.hold(id, createMockAsset({ id, tags: ['output'] }))
+      )
+
+      const deletion = useMediaAssetActions().deleteAssets(job)
+      await vi.waitFor(() => expect(reads.started).toHaveLength(4))
+      const failure = new Error('503 Service Unavailable')
+      reads.fail('member-0', failure)
+      reads.releaseAll()
+
+      await expect(deletion).resolves.toBe(false)
+      await flushMicrotasks()
+      expect(reads.started).toEqual(ids.slice(0, 4))
+      expect(mockDeleteAsset).not.toHaveBeenCalled()
+      expect(mockReportError).toHaveBeenCalledWith(failure, {
+        errorType: 'failure_resolving_asset_deletion',
+        surface: 'assets'
+      })
+    })
+
+    it('caps in-flight requests across jobs with dependents without hanging', async () => {
+      const jobIds = Array.from({ length: 6 }, (_, i) => `job-${i}`)
+      const selections = jobIds.map((id) =>
+        createMockAsset({
+          id,
+          name: `${id}.png`,
+          tags: ['output'],
+          user_metadata: { jobId: id }
+        })
+      )
+      vi.mocked(api.getJobAssets).mockImplementation(async (jobId) => ({
+        assets: [createMockAsset({ id: `${jobId}-asset`, tags: ['output'] })],
+        complete: true
+      }))
+      vi.mocked(assetService.getAssetDetails).mockImplementation(async (id) =>
+        createMockAsset({ id, name: `${id}.png`, tags: ['output'] })
+      )
+      const requests = createHeldRequests()
+      mockDeleteAsset.mockImplementation((id) => requests.hold(`asset:${id}`))
+      vi.mocked(api.deleteItem).mockImplementation((_type, id) =>
+        requests.hold(`job:${id}`, true)
+      )
+
+      const deletion = useMediaAssetActions().deleteAssets(selections)
+      await vi.waitFor(() => expect(requests.started).toHaveLength(4))
+      await flushMicrotasks()
+      expect(requests.started).toEqual(
+        jobIds.slice(0, 4).map((id) => `asset:${id}-asset`)
+      )
+
+      requests.release('asset:job-0-asset')
+      await vi.waitFor(() => expect(requests.started).toHaveLength(5))
+      await flushMicrotasks()
+      for (const id of ['job-1', 'job-2', 'job-3'])
+        expect(requests.started).not.toContain(`job:${id}`)
+
+      requests.releaseAll()
+      await deletion
+
+      const expected = jobIds.flatMap((id) => [
+        `asset:${id}-asset`,
+        `job:${id}`
+      ])
+      expect(requests.started).toHaveLength(expected.length)
+      expect(requests.started).toEqual(expect.arrayContaining(expected))
+      expect(requests.peak()).toBeLessThanOrEqual(4)
+      for (const id of jobIds)
+        expect(requests.started.indexOf(`asset:${id}-asset`)).toBeLessThan(
+          requests.started.indexOf(`job:${id}`)
+        )
+    })
 
     it.for([
       {
@@ -1948,6 +2324,9 @@ describe('useMediaAssetActions', () => {
       await expect(
         actions.deleteAssets(createMockAsset({ id: 'job-cover' }))
       ).resolves.toBe(false)
+      await expect(
+        actions.deleteAssetsWithOutcome(createMockAsset({ id: 'job-cover' }))
+      ).resolves.toBe('cancelled')
 
       expect(mockShowDialog).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -2080,10 +2459,12 @@ describe('useMediaAssetActions', () => {
       ])
       const actions = useMediaAssetActions()
 
-      await actions.deleteAssets([
-        createMockAsset({ id: 'asset-success', name: 'shared.png' }),
-        createMockAsset({ id: 'asset-failed', name: 'failed.png' })
-      ])
+      await expect(
+        actions.deleteAssetsWithOutcome([
+          createMockAsset({ id: 'asset-success', name: 'shared.png' }),
+          createMockAsset({ id: 'asset-failed', name: 'failed.png' })
+        ])
+      ).resolves.toBe('warning')
 
       expect(mockMarkMissingMedia).toHaveBeenCalledWith(
         mockAppGraph.value,
@@ -2193,7 +2574,7 @@ describe('useMediaAssetActions', () => {
         hash: 'failhash.png'
       })
 
-      await actions.deleteAssets(asset)
+      await expect(actions.deleteAssets(asset)).resolves.toBe(true)
 
       await vi.waitFor(() => {
         expect(mockDeleteAsset).toHaveBeenCalled()
@@ -2203,6 +2584,24 @@ describe('useMediaAssetActions', () => {
       expect(mockMarkMissingMedia).not.toHaveBeenCalled()
       expect(mockCaptureCanvasState).not.toHaveBeenCalled()
     })
+
+    it.for([
+      { deleteAsset: () => Promise.resolve(), outcome: 'success' },
+      {
+        deleteAsset: () => Promise.reject(new Error('boom')),
+        outcome: 'error'
+      }
+    ])(
+      'reports a confirmed delete as $outcome',
+      async ({ deleteAsset, outcome }) => {
+        mockDeleteAsset.mockImplementation(deleteAsset)
+        const asset = createMockAsset({ id: 'asset-1', name: 'one.png' })
+
+        await expect(
+          useMediaAssetActions().deleteAssetsWithOutcome(asset)
+        ).resolves.toBe(outcome)
+      }
+    )
   })
 
   describe('deleteAssets — references added from the deleted asset', () => {

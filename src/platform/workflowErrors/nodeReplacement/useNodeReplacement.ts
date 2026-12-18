@@ -3,6 +3,11 @@ import {
   transferReplacementOwnership
 } from '@/core/graph/nodeShell/nodeShellState'
 import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
+import {
+  claimOutputNames,
+  followOutputMoves,
+  readOutputNames
+} from '@/core/graph/namedOutputs/namedOutputs'
 import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -21,22 +26,27 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { t } from '@/i18n'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import type {
   MissingNodeType,
   NodeReplacement
 } from '@/platform/workflowErrors/nodeReplacement/types'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { sanitizeNodeName } from '@/scripts/app'
+import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharacters'
 import { useApp } from '@/scripts/appInstance'
 import { clearNodeOwnedStoreState } from '@/stores/clearNodeOwnedStoreState'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWidgetComponents } from '@/stores/widgetComponents'
 import type { EndpointPatch, EndpointUpdate } from '@/stores/linkStore'
 import { useLinkStore } from '@/stores/linkStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
-import { collectAllNodes } from '@/utils/graphTraversalUtil'
+import {
+  collectAllNodes,
+  getExecutionIdByNode
+} from '@/utils/graphTraversalUtil'
 
 interface WidgetAssignment {
   name: string
@@ -50,13 +60,20 @@ interface ReplacementGroup {
 
 /** Compares sanitized type strings to match placeholder → missing node type. */
 function findMatchingType(
+  graph: LGraph,
   node: LGraphNode,
   selectedTypes: MissingNodeType[]
 ): Extract<MissingNodeType, { type: string }> | undefined {
   const nodeType = node.type
   for (const selected of selectedTypes) {
     if (typeof selected !== 'object' || !selected.isReplaceable) continue
-    if (sanitizeNodeName(selected.type) === nodeType) return selected
+    if (
+      selected.replacement?.editorOnly &&
+      selected.nodeId !== getExecutionIdByNode(graph, node)
+    )
+      continue
+    if (stripUnsafeNodeNameCharacters(selected.type) === nodeType)
+      return selected
   }
   return undefined
 }
@@ -299,6 +316,11 @@ function replaceWithMapping(
   if (serialized.title != null) newNode.title = serialized.title
   if (serialized.properties) {
     newNode.properties = { ...newNode.properties, ...serialized.properties }
+    if (replacement.editorOnly) {
+      delete newNode.properties.cnr_id
+      delete newNode.properties.aux_id
+      delete newNode.properties.ver
+    }
     if ('Node name for S&R' in newNode.properties) {
       newNode.properties['Node name for S&R'] = replacement.new_node_id
     }
@@ -317,6 +339,7 @@ function replaceWithMapping(
   )
   newNode.has_errors = false
 
+  if (replacement.editorOnly && topologyPlan.removals.length) return false
   if (topologyPlan.error) {
     console.error(`Cannot replace node ${node.id}: ${topologyPlan.error}`)
     return false
@@ -408,6 +431,18 @@ function replaceWithMapping(
   nodeGraph._nodes_by_id[newNode.id] = newNode
   nodeGraph.incrementVersion()
   components.adoptNode(scope.rootGraphId, newNode.id, newNode.properties)
+  followOutputMoves(
+    nodeGraph,
+    newNode,
+    readOutputNames(nodeGraph, node),
+    newNode.outputs.map((_, slot) =>
+      replacement.output_mapping
+        ? replacement.output_mapping.find(({ new_idx }) => new_idx === slot)
+            ?.old_idx
+        : slot
+    )
+  )
+  claimOutputNames(nodeGraph, newNode)
 
   for (const { name, value } of assignedWidgets) {
     const widget = newNode.widgets?.find((w) => w.name === name)
@@ -467,8 +502,25 @@ function replaceWithMapping(
   return true
 }
 
-function removeReplacedMissingNodeTypes(types: string[]): void {
-  useMissingNodesErrorStore().removeMissingNodesByType(types)
+function removeReplacedServerTypes(
+  selected: MissingNodeType[],
+  replaced: string[]
+): void {
+  const types = replaced.filter((type) =>
+    selected.some(
+      (entry) =>
+        typeof entry === 'object' &&
+        entry.type === type &&
+        entry.replacement &&
+        !entry.replacement.editorOnly
+    )
+  )
+  if (!types.length) return
+  const missingNodesStore = useMissingNodesErrorStore()
+  const hadMissingNodes = missingNodesStore.missingNodesError !== null
+  missingNodesStore.removeMissingNodesByType(types)
+  if (hadMissingNodes)
+    useExecutionErrorStore().retireResolvedMissingNodePromptError()
   useDeprecatedNodesStore().removeByType(types)
 }
 
@@ -501,8 +553,78 @@ function replacePlaceholder(
   return replaceWithMapping(node, newNode, effectiveReplacement, nodeGraph, idx)
 }
 
+function replaceMissingNode(
+  node: LGraphNode,
+  match: Extract<MissingNodeType, { type: string }>,
+  suggested: NodeReplacement
+): boolean {
+  if (!suggested.editorOnly) return replacePlaceholder(node, suggested)
+  if (!node.last_serialization || match.nodeId == null) return false
+
+  const replacement = useNodeReplacementStore().getMissingNodeReplacement(
+    node.last_serialization
+  )
+  if (!replacement?.editorOnly || !replacePlaceholder(node, replacement))
+    return false
+
+  const missingNodesStore = useMissingNodesErrorStore()
+  const hadMissingNodes = missingNodesStore.missingNodesError !== null
+  missingNodesStore.removeMissingNodesByNodeId(String(match.nodeId))
+  if (hadMissingNodes)
+    useExecutionErrorStore().retireResolvedMissingNodePromptError()
+  return true
+}
+
 export function useNodeReplacement() {
   const toast = useToast()
+
+  function replaceInstalledNodes(nodes: readonly LGraphNode[]): void {
+    const { canvas, rootGraph } = useApp()
+    const graph = canvas.graph
+    if (!graph || canvas.state.readOnly) return
+
+    const store = useNodeReplacementStore()
+    const changeTracker = useWorkflowStore().activeWorkflow?.changeTracker
+    changeTracker?.beforeChange()
+    let failed = false
+    let replaced = false
+    try {
+      for (const node of nodes) {
+        if (node.graph !== graph) continue
+        const replacement = store.getInstalledNodeReplacement(node)
+        if (!replacement) continue
+        try {
+          if (!replacePlaceholder(node, replacement)) {
+            failed = true
+            continue
+          }
+          replaced = true
+          const newNode = graph.getNodeById(node.id)
+          if (newNode && canvas.selectedItems.has(node)) {
+            canvas.deselect(node)
+            canvas.selectItems([newNode], true)
+          }
+        } catch (error) {
+          failed = true
+          reportError(error, {
+            surface: 'graph',
+            errorType: 'failure_replacing_installed_node'
+          })
+        }
+      }
+      if (replaced) {
+        rootGraph.updateExecutionOrder()
+        graph.setDirtyCanvas(true, true)
+      }
+    } finally {
+      changeTracker?.afterChange()
+    }
+    if (failed) {
+      toast.error(t('g.error'), {
+        description: t('nodeReplacement.replaceFailed')
+      })
+    }
+  }
 
   function replaceNodesInPlace(selectedTypes: MissingNodeType[]): string[] {
     const replacedTypes: string[] = []
@@ -526,7 +648,7 @@ export function useNodeReplacement() {
     const targetTypes = new Set([
       ...selectedTypes.map((t) => (typeof t === 'string' ? t : t.type)),
       ...selectedTypes.map((t) =>
-        sanitizeNodeName(typeof t === 'string' ? t : t.type)
+        stripUnsafeNodeNameCharacters(typeof t === 'string' ? t : t.type)
       )
     ])
 
@@ -539,15 +661,14 @@ export function useNodeReplacement() {
       })
 
       for (const node of new Set(placeholders)) {
-        const match = findMatchingType(node, selectedTypes)
+        const match = findMatchingType(graph, node, selectedTypes)
         if (!match?.replacement) continue
 
-        if (!replacePlaceholder(node, match.replacement)) {
+        if (!replaceMissingNode(node, match, match.replacement)) {
           recordReplacementFailure(match.type)
           continue
         }
         anyNodeReplaced = true
-
         if (
           !failedTypes.has(match.type) &&
           !replacedTypes.includes(match.type)
@@ -591,9 +712,7 @@ export function useNodeReplacement() {
    */
   function replaceGroup(group: ReplacementGroup): void {
     const replaced = replaceNodesInPlace(group.nodeTypes)
-    if (replaced.length > 0) {
-      removeReplacedMissingNodeTypes(replaced)
-    }
+    removeReplacedServerTypes(group.nodeTypes, replaced)
   }
 
   /**
@@ -603,12 +722,11 @@ export function useNodeReplacement() {
   function replaceAllGroups(groups: ReplacementGroup[]): void {
     const allNodeTypes = groups.flatMap((g) => g.nodeTypes)
     const replaced = replaceNodesInPlace(allNodeTypes)
-    if (replaced.length > 0) {
-      removeReplacedMissingNodeTypes(replaced)
-    }
+    removeReplacedServerTypes(allNodeTypes, replaced)
   }
 
   return {
+    replaceInstalledNodes,
     replaceNodesInPlace,
     replaceGroup,
     replaceAllGroups

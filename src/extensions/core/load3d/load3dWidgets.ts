@@ -9,6 +9,7 @@ import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import { reportLoadModelOutcome } from '@/extensions/core/load3d/reportLoadModelOutcome'
 import { recordModelChange } from '@/extensions/core/load3d/recordModelChange'
 import { isSupportedModelFilename } from '@/extensions/core/load3d/supportedModelFile'
+import { viewportMinHeight } from '@/extensions/core/load3d/viewportMinHeight'
 import { t } from '@/i18n'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
@@ -26,6 +27,8 @@ import {
   LOAD3D_NONE_MODEL,
   SUPPORTED_EXTENSIONS_ACCEPT
 } from '@comfyorg/viewport3d/load3d/constants'
+
+const VIEWPORT_SHELL_MIN_HEIGHT = 300
 
 const Load3D = defineAsyncComponent(
   () => import('@/extensions/core/load3d/components/Load3D.vue')
@@ -78,10 +81,10 @@ async function handleModelUpload(file: File, node: LGraphNode) {
       )
     )
 
-    const { useLoad3d, markLoad3dSceneDirty } =
+    const { waitForLoad3d, markLoad3dSceneDirty } =
       await import('@/extensions/core/load3d/composables/useLoad3d')
 
-    useLoad3d(node).waitForLoad3d(async (load3d) => {
+    waitForLoad3d(node, async (load3d) => {
       try {
         reportLoadModelOutcome(await load3d.loadModel(modelUrl))
       } catch {
@@ -215,7 +218,10 @@ function addViewportWidget(
     name: inputSpec.name,
     component,
     inputSpec,
-    options: { hideInPanel: true }
+    options: {
+      hideInPanel: true,
+      getMinHeight: () => viewportMinHeight(node)
+    }
   })
   widget.type = type
   addWidget(node, widget)
@@ -271,7 +277,11 @@ export const load3dWidgets: Record<string, CustomComfyWidgetConstructor> = {
         type: 'CAMERA_INFO_STATE',
         isPreview: false
       },
-      options: { serialize: false, hideInPanel: true }
+      options: {
+        serialize: false,
+        hideInPanel: true,
+        getMinHeight: () => VIEWPORT_SHELL_MIN_HEIGHT
+      }
     })
     widget.type = 'cameraInfo'
     widget.serialize = false
@@ -293,6 +303,7 @@ export const load3dWidgets: Record<string, CustomComfyWidgetConstructor> = {
       options: {
         serialize: false,
         hideInPanel: true,
+        getMinHeight: () => VIEWPORT_SHELL_MIN_HEIGHT,
         getValue: () => viewMode,
         setValue: (value) => {
           if (isViewMode(value)) viewMode = value

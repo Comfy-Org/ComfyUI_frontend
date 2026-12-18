@@ -31,11 +31,11 @@ import { useSubscriptionCheckout } from '@/platform/billing/composables/useSubsc
 import { useWorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkspaceAuthStore } from '@/platform/workspace/stores/workspaceAuthStore'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import {
   stubAccountIdentityPort,
   stubFirebaseAuthHarness
-} from '@/utils/__tests__/stubAccountIdentityPort'
+} from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/composables/useFeatureFlags'))

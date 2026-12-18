@@ -10,10 +10,12 @@ import SavedMethodSelect from '@/components/fullPage/SavedMethodSelect.vue'
 const {
   saved,
   methods,
+  payTarget,
   locked = false
 } = defineProps<{
   saved: 'loading' | 'ready' | 'failed'
   methods: readonly SavedPaymentMethod[]
+  payTarget?: string
   /** Money is on its way: the list is inert, the pay slot is not. */
   locked?: boolean
 }>()
@@ -44,7 +46,7 @@ function pay() {
     @retry="emit('retry')"
   />
   <div v-else-if="saved === 'loading'" class="h-10 rounded-lg bg-accent" />
-  <form v-else class="flex flex-col gap-6" @submit.prevent="pay">
+  <div v-else class="flex flex-col gap-6">
     <div v-if="chosenMethodId !== undefined" :inert="locked">
       <SavedMethodSelect
         :methods
@@ -52,6 +54,10 @@ function pay() {
         @update:model-value="pickedMethodId = $event"
       />
     </div>
-    <slot name="pay" />
-  </form>
+    <Teleport defer :to="'#' + payTarget" :disabled="!payTarget">
+      <form @submit.prevent="pay">
+        <slot name="pay" />
+      </form>
+    </Teleport>
+  </div>
 </template>

@@ -181,7 +181,6 @@ async function updateFiles(files: File[]) {
       :input-id
       :selected
       :items
-      :placeholder
       :multiple="selectionLimits?.max ?? false"
       :min-selected="selectionLimits?.min"
       :uploadable
@@ -193,6 +192,12 @@ async function updateFiles(files: File[]) {
       :base-model-options
       :is-uploading
       v-bind="combinedProps"
+      :placeholder="
+        (props.isAssetMode &&
+          typeof selectionModelValue === 'string' &&
+          selectionModelValue) ||
+        placeholder
+      "
       class="w-full"
       @update:selected="updateSelectedItems"
       @update:files="updateFiles"
