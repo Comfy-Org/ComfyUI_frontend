@@ -204,7 +204,7 @@ CI runs everything.
 3. Use vue-i18n in composition API for any string literals. Place new translation entries in src/locales/en/main.json. Use the plurals system in i18n instead of hardcoding pluralization in templates.
 4. PrimeVue has been removed. Its imports are permanently banned; use components from `@comfyorg/design-system`.
 5. Add tests for changed behavioral contracts or reproduced bugs when existing tests do not cover them. Behavior-preserving refactors need no new tests. Follow `docs/guidance/testing-principles.md` before proposing or writing tests.
-6. Do not write code comments. Make the code say it with names, extracted functions, types, and tests. Only machine instructions are allowed (see Common Pitfalls)
+6. Do not write code comments. Make the code say it with names, extracted functions, types, and tests. Only machine instructions are allowed, plus JSDoc on exported symbols of the published types (see Common Pitfalls)
 7. Whenever a new piece of code is written, the author should ask themselves 'is there a simpler way to introduce the same functionality?'. If the answer is yes, the simpler course should be chosen
 8. Avoid mutable state, prefer immutability and assignment at point of declaration
 9. Favor pure functions (especially testable ones)
