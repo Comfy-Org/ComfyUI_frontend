@@ -90,7 +90,7 @@
           <Button
             variant="primary"
             size="md"
-            :disabled="phase.kind === 'empty'"
+            :disabled="phase.kind === 'empty' || phase.kind === 'failed'"
             :loading="phase.kind === 'uploading'"
             @click="send"
           >

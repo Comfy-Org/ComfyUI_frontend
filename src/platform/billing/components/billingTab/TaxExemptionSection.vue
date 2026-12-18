@@ -112,7 +112,12 @@ const detail = computed(() => {
         date: d(new Date(current.submitted_at), { dateStyle: 'medium' })
       })
     case 'needs_changes':
-      return t(`${k}.needsChanges`, { reason: current.reason })
+      return t(
+        canUpload.value
+          ? 'workspacePanel.billingTab.taxExemption.needsChangesResubmit'
+          : 'workspacePanel.billingTab.taxExemption.needsChanges',
+        { reason: current.reason }
+      )
     case 'declined':
       return t(`${k}.declined`)
     case 'approved':
@@ -121,7 +126,12 @@ const detail = computed(() => {
         to: calendarDate(current.effective_to)
       })
     case 'expired':
-      return t(`${k}.expired`, { date: calendarDate(current.effective_to) })
+      return t(
+        canUpload.value
+          ? 'workspacePanel.billingTab.taxExemption.expiredRenew'
+          : 'workspacePanel.billingTab.taxExemption.expired',
+        { date: calendarDate(current.effective_to) }
+      )
     default:
       return ''
   }

@@ -183,7 +183,10 @@ test.describe('Tax exemption certificate', { tag: '@cloud' }, () => {
       status: 'expired'
     })
 
-    await expect(section).toContainText('Expired')
+    await expect(section).toContainText(
+      'This certificate expired on Jan 11, 2028, so tax applies again.'
+    )
+    await expect(section).not.toContainText('Upload a new certificate')
     await expect(
       section.getByRole('button', { name: 'Upload new certificate' })
     ).toHaveCount(0)

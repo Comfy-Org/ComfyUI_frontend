@@ -131,13 +131,23 @@ describe('TaxExemptionSection', () => {
     }
   )
 
-  it.for<TaxExemptionStatus>(['none', 'needs_changes', 'expired'])(
-    'shows the %s state read-only to a user without billing permission',
-    async (status) => {
+  it.for<{ status: TaxExemptionStatus; text: string }>([
+    {
+      status: 'none',
+      text: 'Have a tax exemption certificate? Upload it and our finance team will review it.'
+    },
+    { status: 'needs_changes', text: FIXTURE_NEEDS_CHANGES_REASON },
+    {
+      status: 'expired',
+      text: 'This certificate expired on Jan 11, 2028, so tax applies again.'
+    }
+  ])(
+    'shows the $status state read-only, without asking for an upload, to a user without billing permission',
+    async ({ status, text }) => {
       setCanManageBilling(false)
       renderSection(fixtureTaxExemptionPort(status))
 
-      expect(await screen.findByText(SECTION_TITLE)).toBeInTheDocument()
+      expect(await screen.findByText(text)).toBeInTheDocument()
       expect(screen.queryByRole('button')).not.toBeInTheDocument()
     }
   )
@@ -228,6 +238,7 @@ describe('TaxExemptionSection', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       CONNECTION_FAILED
     )
+    expect(screen.getByRole('button', { name: SEND })).toBeDisabled()
     expect(useTelemetry()?.trackTaxExemptionUploadFailed).toHaveBeenCalledWith({
       workspace_id: FIXTURE_WORKSPACE_ID,
       reason: 'server_error'
