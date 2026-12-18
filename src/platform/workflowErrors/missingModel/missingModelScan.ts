@@ -408,10 +408,10 @@ function isValueNodeLive({
     return false
   }
   if (!promotedSources) return true
-  return buildPromotedWidgetExecutionSources(
-    executionId,
+  return (
     resolveActivePromotedWidgetConsumers(valueNode, candidateWidgetName)
-  ).some((source) => isExecutionPathActive(rootGraph, source.executionId))
+      .length > 0
+  )
 }
 
 function rewriteModelValue(target: ModelWidgetScanTarget, value: string) {

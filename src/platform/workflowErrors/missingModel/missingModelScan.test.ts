@@ -147,7 +147,9 @@ function makeNestedPromotedModelGraph({
   sourceOptions = ['existing_model.safetensors'],
   sourceValue = 'stale_model.safetensors',
   sourceInventory,
-  secondLeafExecutionId
+  secondLeafExecutionId,
+  outerExecutionId = '65',
+  extraNodes = []
 }: {
   hostValue?: string
   leafActiveExecutionIds?: string[]
@@ -158,6 +160,8 @@ function makeNestedPromotedModelGraph({
   sourceValue?: string
   sourceInventory?: ComboWidgetInventory
   secondLeafExecutionId?: string
+  outerExecutionId?: string
+  extraNodes?: LGraphNode[]
 } = {}): LGraph {
   const outerLinkId = toLinkId(12)
   const innerLinkId = toLinkId(13)
@@ -274,15 +278,17 @@ function makeNestedPromotedModelGraph({
       getNodeById: (id: string | number) =>
         String(id) === String(innerNode.id) ? innerNode : null
     },
-    _testExecutionId: '65'
+    _testExecutionId: outerExecutionId
   })
   stampInputConnectivity(outerNode)
 
-  return makeGraph(
-    secondLeaf
-      ? [outerNode, innerNode, leafNode, secondLeaf]
-      : [outerNode, innerNode, leafNode]
-  )
+  return makeGraph([
+    ...extraNodes,
+    outerNode,
+    innerNode,
+    leafNode,
+    ...(secondLeaf ? [secondLeaf] : [])
+  ])
 }
 
 function makePromotedLeaf(
@@ -2519,6 +2525,46 @@ describe('remote combo inventory', () => {
     release()
     await verifying
 
+    expect(useWidgetValueStore().getWidget(outerWidgetId)?.value).toBe(
+      'sub/selected.safetensors'
+    )
+  })
+
+  it('corrects a nested promoted host value after the first owning host is bypassed', async () => {
+    const outerWidgetId = widgetId('graph', toNodeId(65), 'outer_ckpt')
+    let release = () => {}
+    const settled = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const inventory: { status: ComboWidgetInventoryStatus } = {
+      status: 'loading'
+    }
+    const sourceOptions: string[] = []
+    const firstOwner = makeNode(3, 'SharedHost')
+    const graph = makeNestedPromotedModelGraph({
+      hostValue: 'sub\\selected.safetensors',
+      sourceOptions,
+      sourceInventory: {
+        getStatus: () => inventory.status,
+        waitForSettled: () => settled
+      },
+      outerExecutionId: '3:65',
+      innerExecutionId: '3:65:77',
+      leafExecutionId: '3:65:77:42',
+      extraNodes: [firstOwner]
+    })
+    const host = getNodeByExecutionId(graph, '3:65')
+    assert.exists(host)
+    const candidates = scanNodeModelCandidates(graph, host, noAssetSupport)
+    firstOwner.mode = 4
+
+    const verifying = verifyAssetSupportedCandidates(candidates)
+    sourceOptions.push('sub/selected.safetensors')
+    inventory.status = 'ready'
+    release()
+    await verifying
+
+    expect(candidates).toHaveLength(1)
     expect(useWidgetValueStore().getWidget(outerWidgetId)?.value).toBe(
       'sub/selected.safetensors'
     )
