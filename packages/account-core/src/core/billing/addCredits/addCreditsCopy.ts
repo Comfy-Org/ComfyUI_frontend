@@ -49,6 +49,8 @@ export const ADD_CREDITS_COPY = {
   'notVerified.action': 'Contact support',
   'checkoutFailed.title': "Couldn't open checkout",
   'checkoutFailed.body': 'Nothing was charged. Try again.',
+  'checkoutFailed.enrollment':
+    'Nothing was charged. Try again, or uncheck auto top-up to buy credits only.',
   'amountAboveMax.title': "This amount is above your workspace's top-up limit.",
   'amountAboveMax.body':
     'Nothing has been charged. Choose a smaller amount, or contact support to raise your limit.',
