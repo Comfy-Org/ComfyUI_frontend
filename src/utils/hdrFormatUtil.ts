@@ -1,4 +1,4 @@
-import { api } from '@/scripts/api'
+import { assetContentUrl } from '@/platform/assets/utils/assetUrlUtil'
 import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 
 export function getImageFilenameFromUrl(url: string): string | undefined {
@@ -25,7 +25,7 @@ export function getHdrPreviewUrl(url: string | undefined): string | undefined {
     url &&
     isHdrImageUrl(url) &&
     new URL(url, window.location.origin).searchParams.get('preview_id')
-  return previewId ? hdrPreviewAssetUrl(previewId) : undefined
+  return previewId ? assetContentUrl(previewId) : undefined
 }
 
 export function fullResolutionSrc(img: HTMLImageElement): string {
@@ -40,10 +40,6 @@ export function getImageFileUrl(img: HTMLImageElement): URL {
   )
   url.searchParams.delete('preview')
   return url
-}
-
-export function hdrPreviewAssetUrl(previewId: string): string {
-  return api.apiURL(`/assets/${previewId}/content?disposition=inline`)
 }
 
 export function toFullResolutionUrl(url: string): string {

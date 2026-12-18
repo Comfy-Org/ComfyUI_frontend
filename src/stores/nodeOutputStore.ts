@@ -38,6 +38,7 @@ import {
   getNodeByLocatorId
 } from '@/utils/graphTraversalUtil'
 import { parseImageWidgetValue } from '@/utils/imageUtil'
+import { isResultItemType } from '@/utils/typeGuardUtil'
 import {
   isAnimatedOutput,
   isVideoNode,
@@ -53,17 +54,22 @@ const PREVIEW_REVOKE_DELAY_MS = 400
 
 const createOutputs = (
   filenames: string[],
-  type: ResultItemType,
+  fallbackType: ResultItemType,
   isAnimated: boolean
 ): ExecutedWsMessage['output'] => {
+  const paths = filenames.map((image) =>
+    parseAnnotatedPath(image, fallbackType)
+  )
   return {
-    images: filenames.map((image) => ({ type, ...parseFilePath(image) })),
-    animated: filenames.map((image) => {
-      const { filepath } = parseAnnotatedPath(image, type)
-      return (
+    isInputPreview: true,
+    images: paths.map(({ filepath, rootFolder }) => ({
+      type: isResultItemType(rootFolder) ? rootFolder : fallbackType,
+      ...parseFilePath(filepath)
+    })),
+    animated: paths.map(
+      ({ filepath }) =>
         isAnimated && (filepath.endsWith('.webp') || filepath.endsWith('.png'))
-      )
-    })
+    )
   }
 }
 
@@ -123,10 +129,13 @@ function nextOutput(
     Array.isArray(incomingImages) && incomingImages.length > 0
   const outputs =
     !hasIncomingImages && isInputPreviewOutput(existing)
-      ? { ...incoming, images: existing.images }
+      ? { ...incoming, images: existing.images, isInputPreview: true }
       : incoming
   return options.merge && existing
-    ? mergeNodeOutput(existing, outputs)
+    ? {
+        ...mergeNodeOutput(existing, outputs),
+        isInputPreview: !hasIncomingImages && isInputPreviewOutput(existing)
+      }
     : outputs
 }
 

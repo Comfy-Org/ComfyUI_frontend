@@ -25,6 +25,7 @@ import {
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import * as graphTraversalUtil from '@/utils/graphTraversalUtil'
 import * as litegraphUtil from '@/utils/litegraphUtil'
+import { isInputPreviewOutput } from '@/utils/nodeOutputUtil'
 import { resultItemPreviewUrl } from '@/utils/resultItemUrl'
 
 vi.mock<unknown>(import('@/utils/litegraphUtil'), () => ({
@@ -741,25 +742,30 @@ describe('nodeOutputStore input preview preservation', () => {
     app.nodePreviewImages = {}
   })
 
-  it('should preserve input preview when execution sends empty output', () => {
-    const store = useNodeOutputStore()
-    const executionId = createNodeExecutionId([toNodeId(3)])
+  it.for(['input', 'output', 'temp'])(
+    'preserves a selected %s preview across empty execution updates',
+    (folder) => {
+      const store = useNodeOutputStore()
+      const node = createMockNode({ id: 3 })
+      const executionId = createNodeExecutionId([toNodeId(3)])
 
-    const inputPreview = createMockOutputs([
-      { filename: 'example.png', subfolder: '', type: 'input' }
-    ])
-    store.setNodeOutputsByExecutionId(executionId, inputPreview)
+      store.setNodeOutputs(node, `example.png [${folder}]`)
+      expect(isInputPreviewOutput(store.nodeOutputs[executionId])).toBe(true)
 
-    expect(store.nodeOutputs[executionId]?.images).toHaveLength(1)
+      const emptyExecutionOutput = createMockOutputs()
+      store.setNodeOutputsByExecutionId(executionId, emptyExecutionOutput)
+      store.setNodeOutputsByExecutionId(executionId, createMockOutputs([]), {
+        merge: true
+      })
 
-    const emptyExecutionOutput = createMockOutputs()
-    store.setNodeOutputsByExecutionId(executionId, emptyExecutionOutput)
-
-    expect(store.nodeOutputs[executionId]?.images).toHaveLength(1)
-    expect(store.nodeOutputs[executionId]?.images?.[0].filename).toBe(
-      'example.png'
-    )
-  })
+      expect(isInputPreviewOutput(store.nodeOutputs[executionId])).toBe(true)
+      expect(store.nodeOutputs[executionId]?.images).toContainEqual({
+        filename: 'example.png',
+        subfolder: '',
+        type: folder
+      })
+    }
+  )
 
   it('should preserve input preview when execution sends output with empty images array', () => {
     const store = useNodeOutputStore()
@@ -777,25 +783,29 @@ describe('nodeOutputStore input preview preservation', () => {
     expect(store.nodeOutputs[executionId]?.images?.[0].type).toBe('input')
   })
 
-  it('should allow execution output with images to overwrite input preview', () => {
-    const store = useNodeOutputStore()
-    const executionId = createNodeExecutionId([toNodeId(3)])
+  it.for([
+    { merge: false, filenames: ['output.png'] },
+    { merge: true, filenames: ['example.png', 'output.png'] }
+  ])(
+    'shows execution images after a local preview with merge=$merge',
+    ({ merge, filenames }) => {
+      const store = useNodeOutputStore()
+      const node = createMockNode({ id: 3 })
+      const executionId = createNodeExecutionId([toNodeId(3)])
 
-    const inputPreview = createMockOutputs([
-      { filename: 'example.png', subfolder: '', type: 'input' }
-    ])
-    store.setNodeOutputsByExecutionId(executionId, inputPreview)
+      store.setNodeOutputs(node, 'example.png [output]')
 
-    const executionOutput = createMockOutputs([
-      { filename: 'output.png', subfolder: '', type: 'output' }
-    ])
-    store.setNodeOutputsByExecutionId(executionId, executionOutput)
+      const executionOutput = createMockOutputs([
+        { filename: 'output.png', subfolder: '', type: 'output' }
+      ])
+      store.setNodeOutputsByExecutionId(executionId, executionOutput, { merge })
 
-    expect(store.nodeOutputs[executionId]?.images).toHaveLength(1)
-    expect(store.nodeOutputs[executionId]?.images?.[0].filename).toBe(
-      'output.png'
-    )
-  })
+      expect(isInputPreviewOutput(store.nodeOutputs[executionId])).toBe(false)
+      expect(
+        store.nodeOutputs[executionId]?.images?.map((image) => image.filename)
+      ).toEqual(filenames)
+    }
+  )
 
   it('should not preserve non-input outputs from being overwritten', () => {
     const store = useNodeOutputStore()
@@ -1401,9 +1411,9 @@ describe('nodeOutputStore setNodeOutputs (widget path)', () => {
     })
 
     expect(store.nodeOutputs['5']?.images?.[0]).toMatchObject({
-      filename: 'preview.png [temp]',
+      filename: 'preview.png',
       subfolder: 'nested',
-      type: 'input'
+      type: 'temp'
     })
     const previewUrl = new URL(
       store.getNodeImageUrls(node)?.[0] ?? '',

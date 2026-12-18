@@ -18,7 +18,10 @@ import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+import {
+  getMediaTypeFromFilename,
+  isHdrImageFilename
+} from '@comfyorg/shared-frontend-utils/formatUtil'
 import { parseImageWidgetValue } from '@/utils/imageUtil'
 import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 import {
@@ -78,14 +81,21 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
   function setPreviewImage(image: ResultItem) {
     const locatorId = toValue(options.locatorId)
     if (locatorId)
-      useNodeOutputStore().nodeOutputs[locatorId] = { images: [image] }
+      useNodeOutputStore().nodeOutputs[locatorId] = {
+        images: [image],
+        isInputPreview: true
+      }
   }
 
   const showHdrPreviewIfApplicable = wrapWithErrorHandlingAsync(
     async (widgetValue: string | undefined) => {
       if (!widgetValue) return
       const { filename, subfolder, type } = parseImageWidgetValue(widgetValue)
-      if (!isHdrImageFilename(filename)) return
+      if (
+        !isHdrImageFilename(filename) &&
+        getMediaTypeFromFilename(filename) !== 'video'
+      )
+        return
 
       const asset = await resolveWidgetValueAsset(widgetValue)
       if (!asset?.preview_id || modelValue.value !== widgetValue) return
