@@ -21,9 +21,13 @@ export function pagedAssetPosition(id: string) {
 }
 
 function sortedFor(url: URL, newestFirst: Asset[]) {
+  const descending =
+    url.searchParams.get('sort') === 'name'
+      ? newestFirst.toSorted((a, b) => (a.name < b.name ? 1 : -1))
+      : newestFirst
   return url.searchParams.get('order') === 'asc'
-    ? newestFirst.toReversed()
-    : newestFirst
+    ? descending.toReversed()
+    : descending
 }
 
 function pageFor(
@@ -59,7 +63,10 @@ export interface PagedAssets {
   furthestServed(): number
   /** Assets remain beyond the furthest page served. */
   canPageFurther(): boolean
-  /** Makes the server list one more asset, newer than all the others. */
+  /**
+   * Makes the server list one more asset, newer than all the others. Its name
+   * sorts just below the previously newest asset's.
+   */
   addNewest(): void
 }
 
@@ -92,7 +99,11 @@ export const pagedAssetsFixture = comfyPageFixture.extend<{
           furthestServed() + PAGED_ASSETS_PAGE_SIZE <
           PAGED_ASSETS_NEWEST_FIRST.length,
         addNewest: () => {
-          served.unshift({ ...served[0], id: ADDED_PAGED_ASSET_ID })
+          served.unshift({
+            ...served[0],
+            id: ADDED_PAGED_ASSET_ID,
+            name: served[1].name.replace('_.png', '_added.png')
+          })
         }
       })
 

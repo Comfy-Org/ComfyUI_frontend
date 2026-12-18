@@ -88,37 +88,36 @@ test.describe(
         .poll(async () => (await renderedPositions()).at(0))
         .toBe(oldest)
 
-      await test.step('Scrolling past the first page shows later pages in the same order', async () => {
+      await test.step('Scrolling past the first page shows every later asset in order', async () => {
+        const seen = new Set(await renderedPositions())
         await expect
           .poll(
             async () => {
               await tab.scrollAssetGridDown()
-              return (await renderedPositions()).at(0)
+              const positions = await renderedPositions()
+              for (const position of positions) seen.add(position)
+              return positions.at(0)
             },
             { timeout: 8_000 }
           )
-          .toBeLessThan(oldest - PAGED_ASSETS_PAGE_SIZE)
+          .toBeLessThanOrEqual(oldest - PAGED_ASSETS_PAGE_SIZE)
 
-        await expect
-          .poll(async () => {
-            const positions = await renderedPositions()
-            return (
-              positions.length > 1 &&
-              positions.every((value, i) => i === 0 || value < positions[i - 1])
-            )
-          })
-          .toBe(true)
+        const reached = Math.min(...seen)
+        expect([...seen].toSorted((a, b) => b - a)).toEqual(
+          Array.from({ length: oldest - reached + 1 }, (_, i) => oldest - i)
+        )
       })
     })
 
-    test('Refreshes a name-sorted list when a job finishes', async ({
+    test('Places an asset a finished job added by its name', async ({
       comfyPage,
       getWebSocket,
       pagedAssets
     }) => {
       const tab = comfyPage.menu.assetsTab
       await tab.open()
-      const firstRenderedId = async () => (await tab.renderedAssetIds()).at(0)
+      const firstTwoRenderedIds = async () =>
+        (await tab.renderedAssetIds()).slice(0, 2)
 
       await tab.openSettingsMenu()
       const nameSortedPage = comfyPage.page.waitForResponse(
@@ -127,13 +126,21 @@ test.describe(
       )
       await tab.sortZToA.click()
       await nameSortedPage
-      await expect.poll(firstRenderedId).toBe(NEWEST_PAGED_ASSET_ID)
+      await expect
+        .poll(async () => (await firstTwoRenderedIds()).at(0))
+        .toBe(NEWEST_PAGED_ASSET_ID)
 
       pagedAssets.addNewest()
       const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+      // Resent on each attempt: a refresh already running swallows a new one
+      // (https://github.com/Comfy-Org/ComfyUI_frontend/issues/25730), and the
+      // backend sends status events of its own.
       await expect(async () => {
         execution.status(0)
-        expect(await firstRenderedId()).toBe(ADDED_PAGED_ASSET_ID)
+        expect(await firstTwoRenderedIds()).toEqual([
+          NEWEST_PAGED_ASSET_ID,
+          ADDED_PAGED_ASSET_ID
+        ])
       }).toPass({ timeout: 5_000 })
     })
   }
