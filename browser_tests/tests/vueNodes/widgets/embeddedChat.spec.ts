@@ -47,7 +47,7 @@ test.describe(
         await expect(entries).toHaveText(transcript.slice(0, 2), {
           useInnerText: true
         })
-        await chat.expectYoursRightOfReply(firstPrompt, firstReply)
+        await chat.expectPromptRightAligned(firstPrompt, firstReply)
         await expect(status).toHaveText('One run = one turn')
       })
 
@@ -63,7 +63,7 @@ test.describe(
           return code ? `Your code was ${code}.` : 'I do not know your code.'
         })
         await expect(entries).toHaveText(transcript, { useInnerText: true })
-        await chat.expectYoursRightOfReply(secondPrompt, secondReply)
+        await chat.expectPromptRightAligned(secondPrompt, secondReply)
         await expect(status).toHaveText('One run = one turn')
       })
 
@@ -81,7 +81,7 @@ test.describe(
         ])
         await expect(conversation).toBeVisible()
         await expect(entries).toHaveText(transcript, { useInnerText: true })
-        await chat.expectYoursRightOfReply(firstPrompt, firstReply)
+        await chat.expectPromptRightAligned(firstPrompt, firstReply)
         await expect(message).toHaveValue('')
       })
     })

@@ -22,26 +22,29 @@ export class EmbeddedChat {
     this.status = this.region.getByRole('status')
   }
 
-  async expectYoursRightOfReply(yours: string, reply: string) {
-    const mine = this.conversation.getByText(yours, { exact: true })
-    const theirs = this.conversation.getByText(reply, { exact: true })
+  async expectPromptRightAligned(prompt: string, reply: string) {
+    const promptText = this.conversation.getByText(prompt, { exact: true })
+    const replyText = this.conversation.getByText(reply, { exact: true })
     await expect
       .poll(
         async () => {
-          const [a, b] = await Promise.all([
-            mine.boundingBox(),
-            theirs.boundingBox()
+          const [promptBox, replyBox] = await Promise.all([
+            promptText.boundingBox(),
+            replyText.boundingBox()
           ])
           return (
-            a &&
-            b && {
-              yoursStartsRightOfReply: a.x > b.x,
-              sameRightEdge: Math.abs(a.x + a.width - (b.x + b.width)) < 1
+            promptBox &&
+            replyBox && {
+              promptStartsRightOfReply: promptBox.x > replyBox.x,
+              sameRightEdge:
+                Math.abs(
+                  promptBox.x + promptBox.width - (replyBox.x + replyBox.width)
+                ) < 1
             }
           )
         },
-        { message: `"${yours}" sits on the right, "${reply}" on the left` }
+        { message: `"${prompt}" sits on the right, "${reply}" on the left` }
       )
-      .toEqual({ yoursStartsRightOfReply: true, sameRightEdge: true })
+      .toEqual({ promptStartsRightOfReply: true, sameRightEdge: true })
   }
 }
