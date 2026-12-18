@@ -718,6 +718,35 @@ function liveTargetInput(
   }
 }
 
+/**
+ * Pairs live widgets with the slots of a saved positional array. Rows past a
+ * group controller's saved count are pending inserts with no saved slot, so
+ * when `skipInserted` is set they do not consume a position.
+ */
+function savedSlots(saved: readonly unknown[], skipInserted: boolean) {
+  const rows = new Map<string, number>()
+  let next = 0
+  const pendingRow = (name: string): boolean =>
+    [...rows].some(([controller, count]) => {
+      if (!name.startsWith(`${controller}.`)) return false
+      const row = Number(name.slice(controller.length + 1).split('.')[0])
+      return Number.isInteger(row) && row >= count
+    })
+  return {
+    get exhausted() {
+      return next >= saved.length
+    },
+    claim(widget: IBaseWidget): { value: unknown } | null {
+      if (next >= saved.length) return null
+      if (skipInserted && pendingRow(widget.name)) return null
+      const value = saved[next++]
+      if (isDynamicGroupController(widget) && typeof value === 'number')
+        rows.set(widget.name, value)
+      return { value }
+    }
+  }
+}
+
 function serializableWidgets(node: LGraphNode): IBaseWidget[] {
   return (node.widgets ?? []).filter((widget) => widget.serialize !== false)
 }
@@ -2315,14 +2344,16 @@ export class LiveGraphApplier {
     only?: ReadonlySet<string>
   ): void {
     let live = serializableWidgets(node)
-    for (
-      let index = 0;
-      index < Math.min(widgets.length, live.length);
-      index++
-    ) {
+    const slots = savedSlots(widgets, only !== undefined)
+    for (let index = 0; index < live.length; index++) {
       const widget = live[index]
+      const slot = slots.claim(widget)
+      if (slot === null) {
+        if (slots.exhausted) return
+        continue
+      }
       if (only && !only.has(widget.name)) continue
-      const entry: [string, unknown] = [widget.name, widgets[index]]
+      const entry: [string, unknown] = [widget.name, slot.value]
       if (!isWidgetEntry(entry)) continue
       this.applyWidgetRound(node, [entry], widgets as unknown[])
       if (!isDynamicGroupController(widget)) continue
