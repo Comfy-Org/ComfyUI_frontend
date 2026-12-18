@@ -949,6 +949,29 @@ describe('HostTelemetrySink', () => {
     )
   })
 
+  it('forwards a skipped auto top-up notice and its fix to the host bridge', () => {
+    const sink = new HostTelemetrySink()
+    sink.trackAutoTopUpSkipShown({ reason: 'billing_address_missing' })
+    sink.trackAutoTopUpSkipRecoveryClicked({
+      reason: 'billing_address_missing',
+      action: 'update_billing_address'
+    })
+
+    expect(state.capture.mock.calls).toEqual([
+      [
+        TelemetryEvents.AUTO_TOP_UP_SKIP_SHOWN,
+        withBuild({ reason: 'billing_address_missing' })
+      ],
+      [
+        TelemetryEvents.AUTO_TOP_UP_SKIP_RECOVERY_CLICKED,
+        withBuild({
+          reason: 'billing_address_missing',
+          action: 'update_billing_address'
+        })
+      ]
+    ])
+  })
+
   it('forwards payment recovery clicks to the host bridge', () => {
     new HostTelemetrySink().trackPaymentRecoveryClicked({
       surface: 'status_banner',

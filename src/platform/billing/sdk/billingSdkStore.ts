@@ -436,13 +436,20 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
   ): Promise<TopupQuoteFacts | null> {
     const quoted = await sdk.topup.quoteTopup({ amountCents, signal })
     if (quoted.status !== 'ok') return null
-    const { credits, paymentMethodConfigurationId, balanceAfter } = quoted.value
-    const facts = {
+    const {
+      credits,
+      paymentMethodConfigurationId,
+      balanceAfter,
+      hostedCheckoutRequired
+    } = quoted.value
+    return {
       credits,
       paymentConfigured: paymentMethodConfigurationId !== undefined,
-      hostedCheckoutRequired: quoted.value.hostedCheckoutRequired === true
+      ...(balanceAfter === undefined ? {} : { balanceAfter }),
+      ...(hostedCheckoutRequired === undefined
+        ? {}
+        : { hostedCheckoutRequired })
     }
-    return balanceAfter === undefined ? facts : { ...facts, balanceAfter }
   }
 
   async function isTopupPurchaseExpired(

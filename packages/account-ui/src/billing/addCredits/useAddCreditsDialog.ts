@@ -26,6 +26,8 @@ export type AddCreditsQuoteResult =
       readonly status: 'ok'
       readonly credits: number
       readonly balanceAfter?: TopupBalanceAfter
+      /** Served `hosted_checkout_required`: Stripe adds tax at checkout, so the amount is pre-tax. */
+      readonly hostedCheckoutRequired?: boolean
     }
   | { readonly status: 'error' }
 
@@ -99,10 +101,15 @@ export function addCreditsClientPorts(
     async quote(amountCents, signal) {
       const quoted = await client.topup.quoteTopup({ amountCents, signal })
       if (quoted.status !== 'ok') return { status: 'error' }
-      const { credits, balanceAfter } = quoted.value
-      return balanceAfter === undefined
-        ? { status: 'ok', credits }
-        : { status: 'ok', credits, balanceAfter }
+      const { credits, balanceAfter, hostedCheckoutRequired } = quoted.value
+      return {
+        status: 'ok',
+        credits,
+        ...(balanceAfter === undefined ? {} : { balanceAfter }),
+        ...(hostedCheckoutRequired === undefined
+          ? {}
+          : { hostedCheckoutRequired })
+      }
     },
     async createCheckout(amountCents, signal) {
       const session = await client.topup.createHostedTopupCheckout({
@@ -214,6 +221,7 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
   let stopWatch: (() => void) | undefined
   let disposed = false
   let acceptedRequest: AddCreditsAutoTopUpRequest = { kind: 'not_offered' }
+  const acceptedQuote = shallowRef<AddCreditsQuote>()
 
   function armPaymentWatch() {
     if (stopWatch) return
@@ -295,6 +303,7 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
     const view = amountView.value
     if (!view?.canContinue || view.amountCents === undefined) return
     acceptedRequest = autoTopUpRequest()
+    acceptedQuote.value = quote.value
     return openCheckout(view.amountCents, acceptedRequest)
   }
 
@@ -321,6 +330,10 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
     amountView,
     pickedCents: computed(() => pickedView.value?.amountCents),
     quote,
+    /** The quote accepted at Continue, which the opened checkout keeps; the live quote until one was read. */
+    openedQuote: computed(() =>
+      acceptedQuote.value?.status === 'ok' ? acceptedQuote.value : quote.value
+    ),
     pickPreset: (cents: number) => dispatch({ type: 'preset_picked', cents }),
     typeAmount: (input: string) => dispatch({ type: 'amount_typed', input }),
     continueToCheckout,

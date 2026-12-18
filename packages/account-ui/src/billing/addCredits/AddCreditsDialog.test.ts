@@ -63,6 +63,7 @@ class FakePorts implements AddCreditsPorts {
   quoteRejects = false
   checkoutRejects = false
   balanceAfter: TopupBalanceAfter | undefined
+  hostedCheckoutRequired: boolean | undefined
 
   quote = (amountCents: number): Promise<AddCreditsQuoteResult> => {
     this.quotes.push(amountCents)
@@ -71,11 +72,16 @@ class FakePorts implements AddCreditsPorts {
       return Promise.reject(new TypeError('Failed to fetch'))
     if (this.quoteFails) return Promise.resolve({ status: 'error' })
     const credits = Math.round(amountCents * CREDITS_PER_CENT)
-    return Promise.resolve(
-      this.balanceAfter === undefined
-        ? { status: 'ok', credits }
-        : { status: 'ok', credits, balanceAfter: this.balanceAfter }
-    )
+    return Promise.resolve({
+      status: 'ok',
+      credits,
+      ...(this.balanceAfter === undefined
+        ? {}
+        : { balanceAfter: this.balanceAfter }),
+      ...(this.hostedCheckoutRequired === undefined
+        ? {}
+        : { hostedCheckoutRequired: this.hostedCheckoutRequired })
+    })
   }
 
   createCheckout = (
@@ -118,10 +124,12 @@ type Props = InstanceType<typeof AddCreditsDialog>['$props']
 
 function renderDialog(
   props: Partial<Props> = {},
-  balanceAfter?: TopupBalanceAfter
+  balanceAfter?: TopupBalanceAfter,
+  hostedCheckoutRequired?: boolean
 ) {
   const ports = new FakePorts()
   ports.balanceAfter = balanceAfter
+  ports.hostedCheckoutRequired = hostedCheckoutRequired
   const user = userEvent.setup()
   const rendered = render(AddCreditsDialog, {
     props: {
@@ -629,6 +637,146 @@ describe('AddCreditsDialog checkout hand-off', () => {
   })
 })
 
+function renderTaxDialog(
+  hostedCheckoutRequired: boolean | undefined,
+  props: Partial<Props> = {}
+) {
+  return renderDialog(props, undefined, hostedCheckoutRequired)
+}
+
+const TAX_NOTE =
+  'Tax depends on your billing address. Stripe shows the exact amount before you pay.'
+
+const openedSummary = () => screen.getByTestId('add-credits-opened-summary')
+
+function openedRow(label: string) {
+  return within(openedSummary()).getByText(label).closest('div')
+}
+
+function expectTaxRows(amount: string) {
+  const opened = openedSummary()
+  expect(openedRow('Top-up credits')).toHaveTextContent(
+    `Top-up credits${amount}`
+  )
+  expect(openedRow('Subtotal')).toHaveTextContent(`Subtotal${amount}`)
+  expect(openedRow('Estimated tax')).toHaveTextContent(
+    'Estimated taxShown on Stripe'
+  )
+  expect(openedRow('Total due')).toHaveTextContent(`Total due${amount} + tax`)
+  expect(within(opened).queryByText('Credits')).not.toBeInTheDocument()
+  expect(within(opened).queryByText('Amount')).not.toBeInTheDocument()
+  expect(screen.getByTestId('add-credits-opened-tax-note')).toHaveTextContent(
+    TAX_NOTE
+  )
+  expect(screen.queryByRole('button', { name: /tax/i })).not.toBeInTheDocument()
+}
+
+describe('AddCreditsDialog when tax is added at checkout', () => {
+  it.for([
+    { served: true, footer: '$50.00 plus tax at checkout', taxRows: true },
+    { served: false, footer: '$50.00, paid at checkout', taxRows: false },
+    { served: undefined, footer: '$50.00, paid at checkout', taxRows: false }
+  ])(
+    'a served hosted checkout fact of $served reads "$footer"',
+    async ({ served, footer, taxRows }) => {
+      const { user } = renderTaxDialog(served)
+
+      expect(await within(summary()).findByText('10,550 credits')).toBeVisible()
+      expect(within(summary()).getByText(footer)).toBeVisible()
+
+      await user.click(continueButton())
+
+      if (taxRows) {
+        expectTaxRows('$50.00')
+        expect(
+          within(openedSummary()).queryByText('10,550')
+        ).not.toBeInTheDocument()
+        return
+      }
+      expect(within(openedSummary()).getByText('10,550')).toBeVisible()
+      expect(within(openedSummary()).getByText('Amount')).toBeVisible()
+      expect(within(openedSummary()).getByText('$50.00')).toBeVisible()
+      expect(
+        within(openedSummary()).queryByText('Subtotal')
+      ).not.toBeInTheDocument()
+      expect(screen.queryByText(TAX_NOTE)).not.toBeInTheDocument()
+    }
+  )
+
+  it('describes a custom amount with its own quoted credits', async () => {
+    const { user } = renderTaxDialog(true)
+
+    await user.clear(field())
+    await user.type(field(), '20')
+
+    expect(
+      await within(summary()).findByText('$20.00 plus tax at checkout')
+    ).toBeVisible()
+    expect(within(summary()).getByText('4,220 credits')).toBeVisible()
+
+    await user.click(continueButton())
+
+    expectTaxRows('$20.00')
+  })
+
+  it('drops the tax line once the quote for another workspace says no tax', async () => {
+    const { ports, rerender } = renderTaxDialog(true, {
+      quoteScope: 'workspace-a'
+    })
+    expect(
+      await within(summary()).findByText('$50.00 plus tax at checkout')
+    ).toBeVisible()
+
+    ports.quoteHeld = true
+    await rerender({ quoteScope: 'workspace-b' })
+
+    expect(screen.getByTestId('add-credits-credits-loading')).toBeVisible()
+    expect(
+      within(summary()).queryByText('$50.00 plus tax at checkout')
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps the accepted quote for the opened checkout after the workspace changes', async () => {
+    const { ports, user, rerender } = renderTaxDialog(true, {
+      quoteScope: 'workspace-a'
+    })
+    await within(summary()).findByText('$50.00 plus tax at checkout')
+    await user.click(continueButton())
+
+    ports.hostedCheckoutRequired = false
+    await rerender({ quoteScope: 'workspace-b' })
+
+    expect(ports.quotes).toEqual([5000, 5000])
+    expectTaxRows('$50.00')
+  })
+
+  it('shows the tax rows after following the blocked pop-up link', async () => {
+    const { ports, user, emitted } = renderTaxDialog(true)
+    await within(summary()).findByText('$50.00 plus tax at checkout')
+    ports.popupsBlocked = true
+
+    await user.click(continueButton())
+    const link = screen.getByTestId('add-credits-open-checkout')
+    link.addEventListener('click', (event) => event.preventDefault())
+    await user.click(link)
+
+    expectTaxRows('$50.00')
+    expect(emitted().close).toBeUndefined()
+  })
+
+  it('reopening keeps the tax rows and never reports the payment', async () => {
+    const { ports, user, emitted } = renderTaxDialog(true)
+    await within(summary()).findByText('$50.00 plus tax at checkout')
+    await user.click(continueButton())
+
+    await user.click(screen.getByTestId('add-credits-reopen'))
+
+    expect(ports.checkouts).toEqual([5000, 5000])
+    expectTaxRows('$50.00')
+    expect(emitted().close).toBeUndefined()
+  })
+})
+
 describe('AddCreditsDialog with a single-use checkout', () => {
   it('never offers the checkout as a link when the pop-up is blocked, and opens a fresh one from the blocked step', async () => {
     const { ports, user } = renderDialog()
@@ -1071,6 +1219,23 @@ describe('AddCreditsDialog auto top-up with the purchase', () => {
       expect(
         within(line).getByRole('link', { name: 'Billing' })
       ).toHaveAttribute('href', BILLING_URL)
+    }
+  )
+
+  it.for([
+    { name: 'says', limitIncludesTax: true, shown: 1 },
+    { name: 'does not say', limitIncludesTax: false, shown: 0 }
+  ])(
+    '$name the monthly limit includes tax as the offer serves it',
+    async ({ limitIncludesTax, shown }) => {
+      const { user } = renderOffered({ ...CHECKBOX, limitIncludesTax })
+      await user.click(checkbox())
+
+      expect(
+        screen.queryAllByText(
+          'Your monthly limit includes tax. You get credits for the price before tax.'
+        )
+      ).toHaveLength(shown)
     }
   )
 

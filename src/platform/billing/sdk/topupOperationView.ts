@@ -194,8 +194,8 @@ export function projectTopupResult(
 export interface TopupQuoteFacts {
   readonly credits: number
   readonly paymentConfigured: boolean
-  readonly hostedCheckoutRequired: boolean
   readonly balanceAfter?: TopupBalanceAfter
+  readonly hostedCheckoutRequired?: boolean
 }
 
 export interface OpenedTopupPurchase {

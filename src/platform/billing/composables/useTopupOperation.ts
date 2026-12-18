@@ -161,7 +161,9 @@ export function useTopupOperation() {
       const facts = {
         credits: quoted.credits,
         paymentConfigured: quoted.payment_method_configuration_id !== undefined,
-        hostedCheckoutRequired: quoted.hosted_checkout_required === true
+        ...(quoted.hosted_checkout_required === undefined
+          ? {}
+          : { hostedCheckoutRequired: quoted.hosted_checkout_required })
       }
       return quoted.balance_after_credits === undefined ||
         quoted.runs_paused_after === undefined

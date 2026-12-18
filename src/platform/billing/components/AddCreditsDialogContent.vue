@@ -167,7 +167,11 @@ function trackTopupStarted(amountCents: number): void {
     outcome: 'pending',
     payment_intent_source: source,
     amount_cents: amountCents,
-    plan_line: planLine.value ?? 'none'
+    plan_line: planLine.value ?? 'none',
+    hosted_checkout_required:
+      quotedPayment?.amountCents === amountCents
+        ? quotedPayment.hostedCheckoutRequired
+        : undefined
   })
   if (checkoutReached) return
   const journey = activeOwnedJourney()
@@ -240,7 +244,7 @@ let quotedPayment:
   | {
       amountCents: number
       configured: boolean
-      hostedCheckoutRequired: boolean
+      hostedCheckoutRequired: boolean | undefined
     }
   | undefined
 interface RequiredPurchase {
@@ -267,7 +271,9 @@ async function reopenPurchase(
   const expired = await isTopupPurchaseExpired(link.purchaseId, signal)
   if (signal.aborted || !ownsCheckout(retry) || retry !== requiredPurchase)
     return { status: 'error', refusal: { kind: 'checkout_failed' } }
-  return expired ? undefined : { status: 'ok', url: link.url }
+  if (expired) return undefined
+  trackTopupStarted(retry.amountCents)
+  return { status: 'ok', url: link.url }
 }
 
 function reservePurchaseTab() {
@@ -408,10 +414,15 @@ const ports: AddCreditsPorts = {
       configured: quoted.paymentConfigured,
       hostedCheckoutRequired: quoted.hostedCheckoutRequired
     }
-    const { credits, balanceAfter } = quoted
-    return balanceAfter === undefined
-      ? { status: 'ok', credits }
-      : { status: 'ok', credits, balanceAfter }
+    const { credits, balanceAfter, hostedCheckoutRequired } = quoted
+    return {
+      status: 'ok',
+      credits,
+      ...(balanceAfter === undefined ? {} : { balanceAfter }),
+      ...(hostedCheckoutRequired === undefined
+        ? {}
+        : { hostedCheckoutRequired })
+    }
   },
   get activatesAutoTopUp() {
     return autoTopUpChoice.activatesAtCheckout()
@@ -437,7 +448,7 @@ const ports: AddCreditsPorts = {
       retry !== undefined ||
       (autoTopUp !== undefined &&
         quotedPayment?.amountCents === amountCents &&
-        quotedPayment.hostedCheckoutRequired)
+        quotedPayment.hostedCheckoutRequired === true)
     const startedAt = Date.now()
     trackTopupStarted(amountCents)
     const result = await (opensHandoff
