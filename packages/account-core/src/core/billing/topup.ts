@@ -301,6 +301,7 @@ export interface TopupPurchaseState {
   readonly autoTopUpConsentToken?: string
   readonly autoTopUpSaveCard?: boolean
   readonly autoTopUpActivation?: TopupPurchase['auto_top_up_activation']
+  readonly autoTopUpActivationReason?: TopupPurchase['auto_top_up_activation_reason']
 }
 
 export type TopupPurchaseResult =
@@ -511,7 +512,8 @@ function purchaseStateOf(purchase: TopupPurchase): TopupPurchaseState {
     effectiveMonthlyBudgetCents: purchase.effective_monthly_budget_cents,
     autoTopUpConsentToken: purchase.auto_top_up_consent_token,
     autoTopUpSaveCard: purchase.auto_top_up_save_card,
-    autoTopUpActivation: purchase.auto_top_up_activation
+    autoTopUpActivation: purchase.auto_top_up_activation,
+    autoTopUpActivationReason: purchase.auto_top_up_activation_reason
   }
 }
 

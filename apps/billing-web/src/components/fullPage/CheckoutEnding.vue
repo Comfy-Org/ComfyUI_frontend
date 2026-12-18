@@ -85,14 +85,17 @@ const {
   workspace,
   plan,
   breakdown,
-  hostedActivation,
+  paidPurchase,
   closesItself = false
 } = defineProps<{
   screen: EndingScreen
   workspace: string
   plan?: EndingPlan
   breakdown?: SuccessBreakdown
-  hostedActivation?: TopupPurchaseState['autoTopUpActivation']
+  paidPurchase?: Pick<
+    TopupPurchaseState,
+    'autoTopUpActivation' | 'autoTopUpActivationReason'
+  >
   closesItself?: boolean
 }>()
 
@@ -174,8 +177,13 @@ const showsCode = computed(
     !receipt.value.rowsReplaceCode
 )
 const autoTopUpNote = computed(() => {
+  if (
+    paidPurchase?.autoTopUpActivation === 'failed' &&
+    paidPurchase.autoTopUpActivationReason === 'consent_changed'
+  )
+    return 'consentChanged'
   const activation =
-    hostedActivation ??
+    paidPurchase?.autoTopUpActivation ??
     ('receipt' in screen ? screen.receipt?.autoTopUpActivation : undefined)
   return activation === 'pending' || activation === 'failed'
     ? activation

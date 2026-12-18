@@ -203,10 +203,8 @@ export function useFullPageTopup() {
       purchaseState.value?.status === 'processing' &&
       purchaseState.value.effectiveMonthlyBudgetCents !== undefined
   )
-  const hostedActivation = computed(() =>
-    purchaseState.value?.status === 'paid'
-      ? purchaseState.value.autoTopUpActivation
-      : undefined
+  const paidPurchase = computed(() =>
+    purchaseState.value?.status === 'paid' ? purchaseState.value : undefined
   )
 
   const autoTopUpCeilingCents = shallowRef<number>()
@@ -438,7 +436,10 @@ export function useFullPageTopup() {
     }
     if (recovery.kind === 'paid') {
       page.value = { kind: 'terminal', attribution: 'settled' }
-      if (!paidRecovery.value && hostedActivation.value !== 'pending')
+      if (
+        !paidRecovery.value &&
+        paidPurchase.value?.autoTopUpActivation !== 'pending'
+      )
         receiptLookup.start()
       return
     }
@@ -716,7 +717,8 @@ export function useFullPageTopup() {
   const awaitingActivation = computed(
     () =>
       page.value.kind === 'terminal' &&
-      (processingEnrollment.value || hostedActivation.value === 'pending')
+      (processingEnrollment.value ||
+        paidPurchase.value?.autoTopUpActivation === 'pending')
   )
   let checkingActivation = false
   let activationChecksLeft = 0
@@ -1076,7 +1078,7 @@ export function useFullPageTopup() {
     paysOnce,
     autoTopUpConsent,
     enrollmentConfirmed,
-    hostedActivation,
+    paidPurchase,
     autoTopUpPaysHosted,
     hostedTax,
     onPaymentPhase,

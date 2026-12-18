@@ -1151,6 +1151,29 @@ describe('server-owned top-up purchases', () => {
     ])
   })
 
+  it('preserves the reason that a paid purchase left auto top-up unchanged', async () => {
+    const { command, answer } = harness()
+    answer(
+      'GET',
+      `${TOPUP_PURCHASES_ROUTE}/tpp_1`,
+      httpOk({
+        ...PURCHASE,
+        status: 'paid',
+        billing_op_status: 'succeeded',
+        auto_top_up_activation: 'failed',
+        auto_top_up_activation_reason: 'consent_changed'
+      })
+    )
+    await expect(command.readTopupPurchase('tpp_1')).resolves.toMatchObject({
+      status: 'ok',
+      value: {
+        status: 'paid',
+        autoTopUpActivation: 'failed',
+        autoTopUpActivationReason: 'consent_changed'
+      }
+    })
+  })
+
   it('sends the purchase with a Pay, and keeps a refusal of another account’s purchase apart from a missing route', async () => {
     const { command, answer, calls } = harness()
     answer(

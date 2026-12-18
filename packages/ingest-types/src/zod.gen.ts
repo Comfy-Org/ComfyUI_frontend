@@ -1345,7 +1345,7 @@ export const zAutoReloadSettingsRequest = z.object({
 })
 
 /**
- * Did auto top-up turn on with a purchase sent with auto_top_up; absent otherwise, so absence is not "off". pending: payment or activation has not finished; keep polling. on: on with auto_top_up's settings. failed: payment and credits stand but auto top-up did not turn on; send the owner to set it up in Billing. not_attempted: the payment did not succeed (or the checkout expired). Not the current status; read GET /api/billing/auto-reload.
+ * Did auto top-up turn on with a purchase sent with auto_top_up; absent otherwise, so absence is not "off". pending: payment or activation has not finished; keep polling. on: on with auto_top_up's settings. failed: payment and credits stand but this purchase did not enable auto top-up. Respect consent_changed without prompting the owner to re-enable it. not_attempted: the payment did not succeed (or the checkout expired). Not the current status; read GET /api/billing/auto-reload.
  */
 export const zAutoTopUpActivation = z.enum([
   'pending',
@@ -1355,7 +1355,7 @@ export const zAutoTopUpActivation = z.enum([
 ])
 
 /**
- * Only when auto_top_up_activation is failed. An auto_top_up_setup reason (GET /api/billing/capabilities) or activation_error. For support and analytics, not copy.
+ * Only when auto_top_up_activation is failed. A setup reason, activation_error or consent_changed. For consent_changed the terms changed during checkout. Never display a raw code.
  */
 export const zAutoTopUpActivationReason = z.string()
 
@@ -7074,6 +7074,7 @@ export const zTopupPurchase = z.object({
   auto_top_up_activation: z
     .enum(['pending', 'on', 'failed', 'not_attempted'])
     .optional(),
+  auto_top_up_activation_reason: z.string().optional(),
   auto_top_up_consent_token: z.string().optional(),
   auto_top_up_save_card: z.boolean().optional(),
   billing_op_id: z.string().optional(),

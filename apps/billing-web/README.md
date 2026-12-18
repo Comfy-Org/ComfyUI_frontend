@@ -131,6 +131,9 @@ logs. The submitted settings omit the budget when the original purchase used
 the default, even though the buyer reviews its exact dollar limit. The public
 Stripe return page remains neutral. Reopening the authenticated purchase link
 shows pending or failed activation separately from the paid credit purchase.
+When the purchase reports `failed` with `auto_top_up_activation_reason` set
+to `consent_changed`, confirm the credits and leave out the prompt to turn
+auto top-up back on. Other or missing reasons keep the setup guidance.
 
 ## Authentication
 

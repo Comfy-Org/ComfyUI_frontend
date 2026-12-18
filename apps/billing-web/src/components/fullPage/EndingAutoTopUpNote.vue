@@ -5,7 +5,7 @@ import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const { activation } = defineProps<{
-  activation?: 'pending' | 'failed'
+  activation?: 'pending' | 'failed' | 'consentChanged'
 }>()
 
 const emit = defineEmits<{

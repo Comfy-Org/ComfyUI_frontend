@@ -1638,6 +1638,27 @@ describe('FullPageTopupView confirming hosted enrollment', () => {
     }
   )
 
+  it('explains changed consent without asking the buyer to turn auto top-up back on', async () => {
+    renderPurchase(
+      offer({
+        status: 'paid',
+        autoTopUpActivation: 'failed',
+        autoTopUpActivationReason: 'consent_changed'
+      }),
+      { topupQuote: HOSTED_QUOTE },
+      path
+    )
+    expect(
+      await screen.findByText(
+        /credits were added.*didn't turn on auto top-up because the settings, card, or spending limit changed/i
+      )
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: 'Turn it on in Billing settings' })
+    ).toBeNull()
+    expect(screen.queryByText(/auto top-up couldn't be turned on/)).toBeNull()
+  })
+
   it('keeps checking activation after a slow read and reports a delayed failure', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const pending = offer({ status: 'paid', autoTopUpActivation: 'pending' })
@@ -1659,6 +1680,9 @@ describe('FullPageTopupView confirming hosted enrollment', () => {
     await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
     expect(
       screen.getByText(/credits were added.*auto top-up couldn't be turned on/)
+    ).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: 'Turn it on in Billing settings' })
     ).toBeVisible()
     expect(screen.queryByRole('checkbox')).toBeNull()
   })
