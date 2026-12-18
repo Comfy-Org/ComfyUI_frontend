@@ -2,7 +2,10 @@ import { nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
 import type * as Y from 'yjs'
 
-import { readSubgraphInteriorTypes } from './agentSubgraphDefinitions'
+import {
+  readSubgraphInteriorLinks,
+  readSubgraphInteriorTypes
+} from './agentSubgraphDefinitions'
 import type { FrameChanges, NodeChange } from './liveGraphApplier'
 import { docLinksIncident, readDocLink } from './liveGraphApplier'
 
@@ -53,8 +56,11 @@ export function withoutOwnedInputs(
  * A rejected interior `set_widget` replays the interior node's widget from
  * the document, since a person's own write leaves the rejected value live,
  * unless a `newer` write still waiting on the host addresses the same widget.
- * Other interior (`path`) ops are skipped: a rejected agent write echoed back
- * leaves the live interior at the document value already.
+ * A rejected interior `add_node` removes the live node when the document
+ * lacks it, and a rejected interior `connect` removes its live link when the
+ * document lacks it and replays the document links into the addressed input,
+ * unless a `newer` interior connect still waiting on the host addresses that
+ * input. Other interior ops are skipped.
  */
 export function changesForRejectedOps(
   doc: Y.Doc,
@@ -67,6 +73,7 @@ export function changesForRejectedOps(
   const resyncNodes = new Map<string, Set<string>>()
   const links = new Set<string>()
   const interiors = interiorChanges(doc, ops, interior)
+  const structure = interiorStructureChanges(doc, ops, interior)
   const docNodes = nodesMap(doc)
   const settleNode = (id: string): void => {
     if (!docNodes.has(id)) {
@@ -114,8 +121,108 @@ export function changesForRejectedOps(
     widgets,
     resyncNodes,
     links: withoutOwnedInputs(doc, links, ownsInput),
-    ...(interiors.size > 0 ? { interiors } : {})
+    ...(interiors.size > 0 ? { interiors } : {}),
+    ...structure
   }
+}
+
+type KeyedIds = Map<string, Set<string>>
+
+function addKeyed(keyed: KeyedIds, definitionId: string, id: string): void {
+  const ids = keyed.get(definitionId) ?? new Set<string>()
+  ids.add(id)
+  keyed.set(definitionId, ids)
+}
+
+interface InteriorInput {
+  definitionId: string
+  nodeId: string
+  slot: number
+}
+
+function interiorStructureChanges(
+  doc: Y.Doc,
+  ops: readonly Op[],
+  { newer = [], docInteriorId = SAME_INTERIOR_ID }: InteriorRejection
+): Pick<
+  FrameChanges,
+  'interiorDeletes' | 'interiorLinkDeletes' | 'interiorLinkAdds'
+> {
+  const routed = ops.filter(isRoutedStructureOp)
+  if (routed.length === 0) return {}
+  let interiorTypes: InteriorTypes | undefined
+  const readTypes = () => (interiorTypes ??= readSubgraphInteriorTypes(doc))
+  const docLinks = readSubgraphInteriorLinks(doc)
+  const definitionOf = (path: readonly (string | number)[]) => {
+    const [hostId, ...route] = path.map(String)
+    return routeDefinition(
+      nodesMap(doc).get(hostId)?.get('type'),
+      route,
+      readTypes,
+      docInteriorId
+    )
+  }
+  const docId = (definitionId: string, liveId: string | number) =>
+    docInteriorId(definitionId, String(liveId), readTypes().get(definitionId))
+  const inputOf = (op: RoutedConnect): InteriorInput | undefined => {
+    const definitionId = definitionOf(op.path)
+    if (definitionId === undefined || typeof op.to_slot !== 'number') return
+    const nodeId = docId(definitionId, op.to_node)
+    if (nodeId === undefined) return
+    return { definitionId, nodeId, slot: op.to_slot }
+  }
+  const inputKey = ({ definitionId, nodeId, slot }: InteriorInput) =>
+    JSON.stringify([definitionId, nodeId, slot])
+  const owned = new Set(
+    newer.filter(isRoutedConnect).flatMap((op) => {
+      const input = inputOf(op)
+      return input ? [inputKey(input)] : []
+    })
+  )
+  const interiorDeletes: KeyedIds = new Map()
+  const interiorLinkDeletes: KeyedIds = new Map()
+  const interiorLinkAdds: KeyedIds = new Map()
+  for (const op of routed) {
+    const definitionId = definitionOf(op.path)
+    if (definitionId === undefined) continue
+    if (op.op === 'add_node') {
+      const nodeId = docId(definitionId, op.node_id)
+      if (nodeId !== undefined && !readTypes().get(definitionId)?.has(nodeId))
+        addKeyed(interiorDeletes, definitionId, nodeId)
+      continue
+    }
+    const links = docLinks.get(definitionId)
+    const linkKey = String(op.link_id)
+    if (!links?.has(linkKey))
+      addKeyed(interiorLinkDeletes, definitionId, linkKey)
+    const input = inputOf(op)
+    if (!input || owned.has(inputKey(input))) continue
+    for (const [key, link] of links ?? [])
+      if (link.target === input.nodeId && link.targetSlot === input.slot)
+        addKeyed(interiorLinkAdds, definitionId, key)
+  }
+  return {
+    ...(interiorDeletes.size > 0 ? { interiorDeletes } : {}),
+    ...(interiorLinkDeletes.size > 0 ? { interiorLinkDeletes } : {}),
+    ...(interiorLinkAdds.size > 0 ? { interiorLinkAdds } : {})
+  }
+}
+
+type RoutedConnect = Extract<Op, { op: 'connect' }> & {
+  path: [string | number, ...(string | number)[]]
+}
+
+type RoutedStructureOp =
+  | (Extract<Op, { op: 'add_node' }> & { path: [string, ...string[]] })
+  | RoutedConnect
+
+function isRoutedConnect(op: Op): op is RoutedConnect {
+  return op.op === 'connect' && op.path != null && op.path.length > 0
+}
+
+function isRoutedStructureOp(op: Op): op is RoutedStructureOp {
+  if (op.op === 'add_node') return op.path != null && op.path.length > 0
+  return isRoutedConnect(op)
 }
 
 type InteriorTypes = ReturnType<typeof readSubgraphInteriorTypes>

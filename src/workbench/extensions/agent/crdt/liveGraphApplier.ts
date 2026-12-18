@@ -134,6 +134,9 @@ export interface FrameChanges {
   /** Interior link keys each definition's document `links` map gained. */
   interiorLinkAdds?: ReadonlyMap<string, ReadonlySet<string>>
 
+  /** Interior link keys to drop from the canvas when the document lacks them. */
+  interiorLinkDeletes?: ReadonlyMap<string, ReadonlySet<string>>
+
   /** Root group ids that `meta.groups` gained or lost. */
   groups?: ReadonlySet<string>
 }
@@ -1341,6 +1344,12 @@ export class LiveGraphApplier {
         const created: NodeId[] = []
         const touchedNodes = new Set<string>()
         this.applyInteriorDeletes(graph, doc, changes.interiorDeletes, context)
+        this.applyInteriorLinkDeletes(
+          graph,
+          doc,
+          changes.interiorLinkDeletes,
+          context
+        )
         this.registerDefinitions(graph, doc)
 
         for (const [id, change] of changes.nodes) {
@@ -2079,6 +2088,27 @@ export class LiveGraphApplier {
         if (kept?.has(nodeId)) continue
         const live = this.takeInteriorNode(subgraph, definitionId, nodeId)
         if (live) this.try(context, () => subgraph?.remove(live))
+      }
+    }
+  }
+
+  private applyInteriorLinkDeletes(
+    graph: LGraph,
+    doc: Y.Doc,
+    deletes: FrameChanges['interiorLinkDeletes'],
+    context: RemoteApplyContext
+  ): void {
+    if (!deletes || deletes.size === 0) return
+    const docLinks = readSubgraphInteriorLinks(doc)
+    for (const [definitionId, linkKeys] of deletes) {
+      const subgraph = graph.rootGraph.subgraphs.get(definitionId)
+      if (!subgraph) continue
+      const kept = docLinks.get(definitionId)
+      for (const key of linkKeys) {
+        const linkId = parseLinkId(key)
+        if (kept?.has(key) || linkId === undefined) continue
+        if (subgraph.links.has(linkId))
+          this.try(context, () => subgraph.removeLink(linkId))
       }
     }
   }
