@@ -25,6 +25,7 @@ import {
   devServerAgentRoutes
 } from './build/devAgentConfig.ts'
 import { comfyAPIPlugin } from './build/plugins/comfyAPIPlugin.ts'
+import { devShareSnapshots } from './build/plugins/devShareSnapshots.ts'
 import { vueDevtoolsKitStub } from './build/plugins/vueDevtoolsKitStub.ts'
 import { publishedNodeApiPlugin } from './build/plugins/publishedNodeApiPlugin.ts'
 import {
@@ -557,6 +558,7 @@ export default defineConfig({
     typegpuPlugin({}),
     comfyAPIPlugin(IS_DEV),
     publishedNodeApiPlugin(),
+    devShareSnapshots(resolve(import.meta.dirname, 'dev-share-snapshots')),
     {
       name: 'emit-build-manifest',
       generateBundle() {
@@ -599,15 +601,6 @@ export default defineConfig({
                 rel: 'stylesheet',
                 type: 'text/css',
                 href: 'user.css'
-              },
-              injectTo: 'head-prepend'
-            },
-            {
-              tag: 'link',
-              attrs: {
-                rel: 'stylesheet',
-                type: 'text/css',
-                href: 'api/userdata/user.css'
               },
               injectTo: 'head-prepend'
             }

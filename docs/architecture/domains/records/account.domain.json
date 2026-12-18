@@ -7,6 +7,12 @@
       "path": "src/platform/account/auth/WorkspaceAuthGate.vue"
     },
     {
+      "path": "src/platform/account/components/CurrentUserButton.vue"
+    },
+    {
+      "path": "src/platform/account/components/CurrentUserPopoverLegacy.vue"
+    },
+    {
       "path": "src/platform/account/components/CurrentUserPopoverWorkspace.vue"
     },
     {
@@ -67,7 +73,8 @@
     "src/platform/account/composables/useCreateWorkspaceUrlLoader.ts",
     "src/platform/account/composables/useInviteUrlLoader.ts",
     "src/platform/account/composables/useWorkspaceDialogs.ts",
-    "src/platform/account/composables/__mocks__/useWorkspaceDialogs.ts"
+    "src/platform/account/composables/__mocks__/useWorkspaceDialogs.ts",
+    "src/platform/account/components/CurrentUserButton.vue"
   ],
   "characterizationScenarios": [
     {
@@ -95,6 +102,13 @@
       "checks": [
         "src/platform/account/composables/useCreateWorkspaceUrlLoader.test.ts",
         "src/platform/account/composables/useInviteUrlLoader.test.ts"
+      ]
+    },
+    {
+      "name": "The current user button opens the workspace or legacy account menu, and the legacy popover reflects the signed-in account",
+      "checks": [
+        "src/platform/account/components/CurrentUserButton.test.ts",
+        "src/platform/account/components/CurrentUserPopoverLegacy.test.ts"
       ]
     }
   ],

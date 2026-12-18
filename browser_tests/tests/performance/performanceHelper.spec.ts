@@ -14,9 +14,9 @@ test.describe('PerformanceHelper', { tag: '@perf' }, () => {
     try {
       await perf.startMeasuring()
       await page.evaluate(() => {
-        const end = performance.now() + 80
+        const end = performance.now() + 160
         while (performance.now() < end) {
-          // Deliberately block the renderer to falsify a missing first interval.
+          continue
         }
       })
       const measurement = await perf.stopMeasuring('immediate-block')

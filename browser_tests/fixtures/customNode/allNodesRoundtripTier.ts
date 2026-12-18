@@ -137,10 +137,6 @@ const ROUNDTRIP_VALUE_ALLOWLIST: Record<string, Record<string, string>> = {
   'WhatDreamsCost-ComfyUI': {
     LTXDirector:
       'director UI canonicalizes timeline JSON and its derived prompt fields on configure'
-  },
-  'comfyui-sam3': {
-    SAM3VideoSegmentation:
-      'point mode removes text_prompt before positional serialization, so configure shifts frame_idx and score_threshold through the missing widget slot'
   }
 }
 

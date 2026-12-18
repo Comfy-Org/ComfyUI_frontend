@@ -62,3 +62,20 @@ export const ShortcutInAnotherLanguage: Story = {
     text: '选中第二个放大节点后按 Ctrl+B 旁路它，然后重新运行。'
   }
 }
+
+export const WideTable: Story = {
+  args: {
+    text: [
+      'Here are the four end-frame logo images and where each one feeds:',
+      '',
+      '| Model | Saved file | Feeds | Size |',
+      '| --- | --- | --- | --- |',
+      '| GPT Image | `rogluess_endframe_logo_gpt` | Seedance ref 8 | 1024×1024 |',
+      '| Krea | `rogluess_endframe_logo_krea` | Kling clip 7 | 1024×1024 |',
+      '| MOSS | `rogluess_endframe_logo_moss` | LTX clip 7 | 1280×720 |',
+      '| Ideogram | `rogluess_endframe_logo_ideogram` | Vidu clip 7 | 1280×720 |',
+      '',
+      'Run the keyframe stage first, then repoint all four reload nodes to these files.'
+    ].join('\n')
+  }
+}

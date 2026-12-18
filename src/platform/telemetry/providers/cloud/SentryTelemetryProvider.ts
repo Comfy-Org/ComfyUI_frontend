@@ -1,6 +1,6 @@
 import { addBreadcrumb, setContext, setUser } from '@sentry/vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 import type {

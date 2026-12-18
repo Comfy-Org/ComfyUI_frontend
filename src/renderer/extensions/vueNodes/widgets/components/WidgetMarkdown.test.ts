@@ -116,7 +116,7 @@ describe('WidgetMarkdown Dual Mode Display', () => {
       const displayContent = screen.getByRole('region', {
         name: 'test_markdown'
       })
-      expect(displayContent).toHaveClass('visible')
+      expect(displayContent).not.toHaveClass('invisible')
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
 
       await dblClickToEdit(container)
@@ -151,7 +151,7 @@ describe('WidgetMarkdown Dual Mode Display', () => {
       expect(displayContent).toHaveClass('invisible')
 
       await blurTextarea()
-      expect(displayContent).toHaveClass('visible')
+      expect(displayContent).not.toHaveClass('invisible')
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     })
   })
@@ -164,7 +164,7 @@ describe('WidgetMarkdown Dual Mode Display', () => {
 
       await dblClickToEdit(container)
 
-      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
       expect(textarea.value).toBe('# Original Content')
     })
 
@@ -347,13 +347,11 @@ Another line with more content.`
       const widget = createMarkdownWidget(longMarkdown)
       const { container } = renderComponent(widget, longMarkdown)
 
-      // Should render without issues
       const displayDiv = screen.getByRole('region', { name: 'test_markdown' })
       expect(displayDiv).toBeInTheDocument()
 
-      // Should switch to edit mode
       await dblClickToEdit(container)
-      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
       expect(textarea.value).toBe(longMarkdown)
     })
 
@@ -363,7 +361,7 @@ Another line with more content.`
       const { container } = renderComponent(widget, specialChars)
 
       await dblClickToEdit(container)
-      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
       expect(textarea.value).toBe(specialChars)
     })
 
@@ -374,7 +372,7 @@ Another line with more content.`
       const { container } = renderComponent(widget, unicode, onUpdateModelValue)
 
       await dblClickToEdit(container)
-      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
       expect(textarea.value).toBe(unicode)
 
       await fireEvent.update(textarea, unicode + ' more unicode')
@@ -394,9 +392,9 @@ Another line with more content.`
       expect(screen.getByRole('textbox')).toBeInTheDocument()
 
       await blurTextarea()
-      expect(screen.getByRole('region', { name: 'test_markdown' })).toHaveClass(
-        'visible'
-      )
+      expect(
+        screen.getByRole('region', { name: 'test_markdown' })
+      ).not.toHaveClass('invisible')
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
 
       await dblClickToEdit(container)

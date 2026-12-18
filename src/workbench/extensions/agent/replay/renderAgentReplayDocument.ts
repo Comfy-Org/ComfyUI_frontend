@@ -91,12 +91,12 @@ function replayStyle(): string {
     .summary { position: sticky; top: 0; z-index: 2; padding: 20px 0; background: linear-gradient(#111318 70%, transparent); }
     .summary h1 { margin: 0 0 8px; font-size: 24px; }
     .summary p { margin: 0; color: #a1a1aa; }
-    .fidelity { display: inline-flex; margin-top: 14px; border: 1px solid #52525b; border-radius: 999px; padding: 6px 10px; color: #d4d4d8; font-size: 13px; }
+    .fidelity { display: inline-flex; margin-top: 14px; border: 1px solid #52525b; border-radius: 999px; padding: 6px 10px; color: #d4d4d8; font-size: 12px; }
     .timeline { display: grid; gap: 14px; }
     .entry { border: 1px solid #323641; border-radius: 14px; padding: 16px 18px; background: rgba(28, 31, 39, .94); box-shadow: 0 12px 36px rgba(0, 0, 0, .22); }
     .entry[hidden] { display: none; }
     .entry header { display: flex; justify-content: space-between; gap: 16px; color: #d4d4d8; font-weight: 650; }
-    .entry time { color: #71717a; font-size: 13px; font-weight: 500; }
+    .entry time { color: #71717a; font-size: 12px; font-weight: 500; }
     .entry pre { margin: 12px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #fafafa; font: inherit; line-height: 1.55; }
     .entry p { margin: 10px 0 0; color: #d4d4d8; }
     .tool-outcome { border-left: 4px solid #71717a; }

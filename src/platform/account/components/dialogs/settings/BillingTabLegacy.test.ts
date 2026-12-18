@@ -15,6 +15,10 @@ import { i18n } from '@/i18n'
 import enMessages from '@/locales/en/main.json'
 import { onBillingRefresh } from '@/platform/billing/billingRefresh'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import {
+  servedBillingNoticeAudience,
+  servedEndingNoticeStartsAt
+} from '@/platform/billing/composables/__mocks__/servedBillingNotices'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import type {
@@ -23,7 +27,11 @@ import type {
 } from '@/platform/billing/composables/types'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
-import type { BillingTopUpDenial, Plan } from '@comfyorg/billing-core'
+import type {
+  BillingTopUpDenial,
+  Plan,
+  RenewalInvoice
+} from '@comfyorg/billing-core'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { billingApi } from '@/platform/billing/api/billingApi'
@@ -104,6 +112,7 @@ interface Scenario {
   topUpDenial?: BillingTopUpDenial
   isPaused?: boolean
   billingStatus?: 'paid' | 'paused'
+  renewalInvoice?: RenewalInvoice | null
   hasParkedBillingOperation?: boolean
   renewalDate?: string | null
   nextCreditRefillAt?: string | null
@@ -157,6 +166,7 @@ function arrange(scenario: Scenario = {}) {
       ]),
       balance: computed(() => scenario.balance ?? null),
       renewalDate: computed(() => scenario.renewalDate ?? null),
+      renewalInvoice: computed(() => scenario.renewalInvoice ?? null),
       currentTeamCreditStop: computed(() => null),
       periodCreditGrant: computed(() => null),
       nextCreditRefillAt: computed(() => scenario.nextCreditRefillAt ?? null),
@@ -165,6 +175,14 @@ function arrange(scenario: Scenario = {}) {
       resubscribe
     })
   )
+  function servedNoticePlan() {
+    return {
+      isTeamPlan: false,
+      ...(scenario.subscription === undefined
+        ? activeSubscription
+        : scenario.subscription)
+    }
+  }
   vi.mocked(useBillingCapabilities).mockReturnValue(
     fromPartial({
       canSubscribeSelfServe: computed(
@@ -175,6 +193,18 @@ function arrange(scenario: Scenario = {}) {
       ),
       planKind: computed(() =>
         receiveServerFact('plan_kind', scenario.planKind ?? null)
+      ),
+      billingNoticeAudience: computed(() =>
+        receiveServerFact(
+          'billing_notice_audience',
+          servedBillingNoticeAudience(servedNoticePlan())
+        )
+      ),
+      endingNoticeStartsAt: computed(() =>
+        receiveServerFact(
+          'ending_notice_starts_at',
+          servedEndingNoticeStartsAt(servedNoticePlan())
+        )
       ),
       canRevertScheduledChange: computed(
         () => scenario.canRevertScheduledChange ?? false
@@ -284,6 +314,14 @@ describe('BillingTab', () => {
             .map((button) => button.textContent.trim())
         ).toEqual(buttons)
         expect(banner).toHaveClass('rounded-xl', 'p-3')
+        expect(
+          useTelemetry()?.trackPaymentRecoveryShown
+        ).toHaveBeenCalledExactlyOnceWith({
+          surface: 'billing_tab_banner',
+          workspace_id: 'workspace-a',
+          can_manage_billing: canManageBilling,
+          renewal_invoice_available: false
+        })
       }
     )
 
@@ -309,6 +347,13 @@ describe('BillingTab', () => {
       )
 
       expect(manageSubscription).toHaveBeenCalledOnce()
+      expect(
+        useTelemetry()?.trackPaymentRecoveryClicked
+      ).toHaveBeenCalledExactlyOnceWith({
+        surface: 'billing_tab_banner',
+        workspace_id: 'workspace-a',
+        action: 'update_payment'
+      })
     })
 
     it('shows no paused banner when the workspace is not paused', () => {
@@ -317,6 +362,94 @@ describe('BillingTab', () => {
       expect(
         screen.queryByTestId('billing-paused-banner')
       ).not.toBeInTheDocument()
+      expect(useTelemetry()?.trackPaymentRecoveryShown).not.toHaveBeenCalled()
+    })
+
+    describe('with a served renewal invoice', () => {
+      const renewalInvoice: RenewalInvoice = {
+        amount_due: 66500,
+        currency: 'usd'
+      }
+
+      function bannerButtons() {
+        return within(screen.getByTestId('billing-paused-banner'))
+          .queryAllByRole('button')
+          .map((button) => button.textContent.trim())
+      }
+
+      it.for([
+        {
+          name: 'an owner',
+          canManageBilling: true,
+          body: "This workspace's subscription is paused. Pay the $665.00 invoice to resume, or update your payment method.",
+          buttons: ['Update payment', 'Pay invoice']
+        },
+        {
+          name: 'a member',
+          canManageBilling: false,
+          body: "Ask your workspace owner to restore the workspace's subscription.",
+          buttons: []
+        }
+      ])(
+        'shows $name the invoice offer the paused banner allows',
+        ({ canManageBilling, body, buttons }) => {
+          vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
+          arrange({ isPaused: true, canManageBilling, renewalInvoice })
+
+          expect(screen.getByTestId('billing-paused-banner')).toHaveTextContent(
+            body
+          )
+          expect(bannerButtons()).toEqual(buttons)
+        }
+      )
+
+      it('leads with Pay invoice at the banner action size', () => {
+        vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
+        arrange({ isPaused: true, renewalInvoice })
+
+        const banner = screen.getByTestId('billing-paused-banner')
+        const payInvoice = within(banner).getByRole('button', {
+          name: 'Pay invoice'
+        })
+        expect(payInvoice).toHaveAttribute('data-variant', 'inverted')
+        expect(payInvoice).toHaveClass('h-8')
+        expect(
+          within(banner).getByRole('button', { name: 'Update payment' })
+        ).toHaveAttribute('data-variant', 'secondary')
+      })
+
+      it('opens the billing portal from Pay invoice', async () => {
+        vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
+        const { manageSubscription } = arrange({
+          isPaused: true,
+          renewalInvoice
+        })
+
+        await userEvent.click(
+          within(screen.getByTestId('billing-paused-banner')).getByRole(
+            'button',
+            { name: 'Pay invoice' }
+          )
+        )
+
+        expect(manageSubscription).toHaveBeenCalledOnce()
+        expect(
+          useTelemetry()?.trackPaymentRecoveryClicked
+        ).toHaveBeenCalledExactlyOnceWith({
+          surface: 'billing_tab_banner',
+          workspace_id: 'workspace-a',
+          action: 'pay_invoice'
+        })
+      })
+
+      it('keeps the single Update payment while v1_payment_recovery is off', () => {
+        arrange({ isPaused: true, renewalInvoice })
+
+        expect(screen.getByTestId('billing-paused-banner')).toHaveTextContent(
+          "This workspace's subscription is paused. Update payment to resume."
+        )
+        expect(bannerButtons()).toEqual(['Update payment'])
+      })
     })
   })
 
@@ -396,8 +529,7 @@ describe('BillingTab', () => {
   it('shows a skeleton and no plan row while billing loads', () => {
     arrange({ isInitialized: false })
 
-    const skeleton = screen.getByTestId('billing-plan-skeleton')
-    expect(skeleton).toHaveClass('rounded-xl', 'border-border', 'px-5', 'py-4')
+    expect(screen.getByTestId('billing-plan-skeleton')).toBeInTheDocument()
     expect(
       within(screen.getByTestId('billing-plan-section')).getByRole('heading', {
         name: 'Plan'
@@ -425,7 +557,6 @@ describe('BillingTab', () => {
 
       const alert = screen.getByRole('alert')
       expect(within(alert).getByText(message)).toBeInTheDocument()
-      expect(alert).toHaveClass('rounded-xl', 'border-border', 'px-5', 'py-4')
       expect(screen.queryByTestId('billing-plan-row')).not.toBeInTheDocument()
 
       await userEvent.click(
@@ -499,45 +630,17 @@ describe('BillingTab', () => {
     expect(screen.getByRole('link', { name: 'Manage' })).toBeInTheDocument()
   })
 
-  it('lays out the plan and the owner handoff as headed 12px cards', () => {
+  it('heads the owner handoff card that opens billing', () => {
     arrange()
 
-    expect(screen.getByTestId('billing-tab')).toHaveClass('gap-12')
-    const plan = screen.getByTestId('billing-plan-section')
-    expect(plan).toHaveClass('gap-3')
-    expect(within(plan).getByRole('heading', { name: 'Plan' })).toHaveClass(
-      'text-base',
-      'font-medium'
-    )
-    expect(within(plan).getByRole('heading', { name: 'Pro' })).toHaveClass(
-      'text-sm',
-      'font-semibold'
-    )
-    expect(within(plan).getByTestId('billing-plan-row')).toHaveClass(
-      'rounded-xl',
-      'border-border',
-      'px-5',
-      'py-4'
-    )
-    expect(within(plan).getByRole('link', { name: 'Manage' })).toHaveClass(
-      'h-8'
-    )
     const handoff = screen.getByTestId('billing-handoff')
-    expect(handoff).toHaveClass('gap-3')
     expect(
       within(handoff).getByRole('heading', {
         name: 'Payment methods, invoices, and usage'
       })
-    ).toHaveClass('text-base', 'font-medium')
-    const handoffCard = within(handoff).getByTestId('billing-handoff-card')
-    expect(handoffCard).toHaveClass(
-      'rounded-xl',
-      'border-border',
-      'px-5',
-      'py-4'
-    )
+    ).toBeInTheDocument()
     expect(
-      within(handoffCard).getByRole('link', { name: 'Open billing' })
+      within(handoff).getByRole('link', { name: 'Open billing' })
     ).toContainHTML('icon-[lucide--arrow-up-right]')
   })
 

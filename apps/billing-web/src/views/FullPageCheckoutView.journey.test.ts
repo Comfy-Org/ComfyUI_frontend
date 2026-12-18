@@ -16,7 +16,7 @@ import { parseBillingEntry } from '@comfyorg/billing-contract'
 
 import {
   awaitPlanChangeCardChoice,
-  awaitPromoAutoApply
+  awaitServedPromotion
 } from '@/config/checkoutUi'
 import { recordBillingEntry } from '@/entry/billingEntry'
 import { createBillingI18n } from '@/i18n'
@@ -193,7 +193,7 @@ const vueErrors: unknown[] = []
 
 beforeEach(() => {
   vi.mocked(awaitPlanChangeCardChoice).mockResolvedValue(false)
-  vi.mocked(awaitPromoAutoApply).mockResolvedValue(false)
+  vi.mocked(awaitServedPromotion).mockResolvedValue(null)
   vueErrors.length = 0
 })
 
@@ -291,6 +291,20 @@ describe('the full-page checkout journey', () => {
       }
     },
     {
+      name: 'a taxed on-file upgrade reports an unavailable address form',
+      options: {
+        preview: {
+          status: 'ok',
+          value: previewOf({ transition_type: 'upgrade', automatic_tax: true })
+        }
+      },
+      last: {
+        phase: 'preview_failed',
+        failure_category: 'validation',
+        error_code: 'tax_address_form_unavailable'
+      }
+    },
+    {
       name: 'a quote the server answered with an error fails as a rejection',
       options: {
         preview: {
@@ -338,6 +352,35 @@ describe('the full-page checkout journey', () => {
       ])
     )
     expect(journey()[1]).toMatchObject(last)
+  })
+
+  it('reports a required address on a stale on-file upgrade without resubmitting', async () => {
+    const fake = await renderCheckout({
+      preview: {
+        status: 'ok',
+        value: previewOf({ transition_type: 'upgrade' })
+      },
+      subscribe: { status: 'error', code: 'QUOTE_STALE' }
+    })
+    const confirm = await screen.findByRole('button', {
+      name: 'Confirm upgrade'
+    })
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({ transition_type: 'upgrade', automatic_tax: true })
+    })
+    await userEvent.click(confirm)
+    expect(await screen.findByTestId('checkout-ending-code')).toHaveTextContent(
+      'TAX_ADDRESS_FORM_UNAVAILABLE'
+    )
+    expect(journey()).toContainEqual(
+      expect.objectContaining({
+        phase: 'preview_failed',
+        failure_category: 'validation',
+        error_code: 'tax_address_form_unavailable'
+      })
+    )
+    expect(fake.subscribe).toHaveBeenCalledOnce()
   })
 
   it.for<{
@@ -721,9 +764,12 @@ describe('the full-page checkout promo journey', () => {
     }
   )
 
-  describe('with billing_web_promo_auto_apply on', () => {
+  describe('with an auto-applying promotion served', () => {
     beforeEach(() => {
-      vi.mocked(awaitPromoAutoApply).mockResolvedValue(true)
+      vi.mocked(awaitServedPromotion).mockResolvedValue({
+        promotionCode: 'BLACKFRIDAY26',
+        autoApply: true
+      })
     })
 
     function quotesCampaign(fake: FakeBillingClient) {

@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
+import { useSettingStore } from '@/platform/settings/settingStore'
+
 import { IS_CONTROL_WIDGET } from './controlWidgetMarker'
 import {
   computeNextControlledValue,
@@ -83,6 +85,23 @@ describe('computeNextControlledValue (number)', () => {
     expect(computeNextControlledValue(widget, 'decrement')).toBe(0)
   })
 
+  it.for([
+    { value: 0.2, round: 0.01, expected: 0.3 },
+    { value: 0.123456, round: 0.05, expected: 0.2 }
+  ])(
+    'snaps a float stepped from $value to the declared round $round',
+    ({ value, round, expected }) => {
+      const widget = makeNumberWidget(value, {
+        min: 0,
+        max: 10,
+        step2: 0.1,
+        round,
+        precision: 2
+      })
+      expect(computeNextControlledValue(widget, 'increment')).toBe(expected)
+    }
+  )
+
   it('randomizes within range using a seeded random', () => {
     const widget = makeNumberWidget(0, { min: 10, max: 20, step2: 1 })
     vi.spyOn(Math, 'random').mockReturnValue(0.5)
@@ -101,6 +120,27 @@ describe('computeNextControlledValue (number)', () => {
 })
 
 describe('computeNextControlledValue (combo)', () => {
+  it.for([
+    { vueNodes: true, caseInsensitive: true, expected: 'Beta.pt' },
+    { vueNodes: true, caseInsensitive: false, expected: 'alpha.pt' },
+    { vueNodes: false, caseInsensitive: true, expected: 'alpha.pt' }
+  ])(
+    'increments alpha.pt to $expected with Nodes 2.0 $vueNodes and case-insensitive sorting $caseInsensitive',
+    ({ vueNodes, caseInsensitive, expected }) => {
+      const settings = useSettingStore()
+      settings.settingValues['Comfy.VueNodes.Enabled'] = vueNodes
+      settings.settingValues['Comfy.VueNodes.CaseInsensitiveModelSort'] =
+        caseInsensitive
+      const widget = makeComboWidget('alpha.pt', [
+        'Beta.pt',
+        'Zeta.pt',
+        'alpha.pt'
+      ])
+
+      expect(computeNextControlledValue(widget, 'increment')).toBe(expected)
+    }
+  )
+
   it('increments a zero-valued numeric combo to the next option', () => {
     const widget = makeComboWidget(0, [0, 1, 2])
 

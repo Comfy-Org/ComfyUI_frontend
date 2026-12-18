@@ -4,7 +4,11 @@ import type { EffectScope } from 'vue'
 
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import type { SubscriptionInfo } from '@/platform/billing/composables/types'
-import { runDeniedPaymentPastDueFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
+import {
+  billingNoticeAudienceFact,
+  runDeniedPaymentPastDueFact,
+  serveBillingNotices
+} from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { BillingStatus } from '@comfyorg/billing-core'
@@ -71,6 +75,10 @@ describe('useBillingBanner', () => {
         : null
     )
     vi.mocked(useBillingContext).mockReturnValue(billingContext)
+    serveBillingNotices(() => ({
+      isTeamPlan: billing.isTeamPlan.value,
+      tier: billing.tier.value
+    }))
     return billing
   }
 
@@ -106,6 +114,19 @@ describe('useBillingBanner', () => {
     vi.mocked(useFeatureFlags().flags).billingControlEnabled = false
     await nextTick()
     expect(kind.value).toBeNull()
+  })
+
+  it('stays quiet when the server serves no audience to a team-priced plan', async () => {
+    const billing = setupBilling()
+    useBillingCapabilities().billingNoticeAudience =
+      billingNoticeAudienceFact('none')
+    const { kind, audience } = useBillingBanner()
+
+    billing.subscription.value = { hasFunds: false }
+    await nextTick()
+
+    expect(kind.value).toBeNull()
+    expect(audience.value).toBeNull()
   })
 
   it('stays quiet off cloud, including when unified billing settings is on', async () => {

@@ -12,6 +12,7 @@ import {
 } from '@/lib/litegraph/src/idAllocation'
 import type { LGraphState } from '@/lib/litegraph/src/idAllocation'
 import {
+  normalizeConfiguredLink,
   normalizeConfiguredTopology,
   remapLinkReferences
 } from '@/lib/litegraph/src/linkDeduplication'
@@ -57,6 +58,7 @@ export function normalizeSubgraphDefinitions(
   const clonedRootNodes = normalizedIds.rootNodes
 
   for (const [index, subgraph] of clonedSubgraphs.entries()) {
+    subgraph.links = subgraph.links?.map(normalizeConfiguredLink)
     dropSameOwnerDuplicates(subgraph)
     clonedSubgraphs[index] = normalizeConfiguredTopology(subgraph)
   }
@@ -225,6 +227,12 @@ function deduplicateClonedSubgraphNodeIds(
 ): void {
   const usedNodeIdKeys = new Set(reservedNodeIdKeys)
   const usedNodeIds = collectNumericNodeIds(reservedNodeIdKeys)
+  for (const subgraph of clonedSubgraphs) {
+    for (const node of subgraph.nodes ?? []) {
+      const numericId = numericSerializedNodeId(node.id)
+      if (numericId !== null) usedNodeIds.add(numericId)
+    }
+  }
   const subgraphIdSet = new Set(clonedSubgraphs.map((sg) => sg.id))
   const remapBySubgraph = new Map<string, Map<NodeId, SerializedNodeId>>()
 
@@ -276,7 +284,7 @@ function remapSubgraphNodeIds(
     state
   )
   if (remappedIds.size === 0) return remappedIds
-  patchSerialisedLinks(
+  patchSerializedLinks(
     [...(subgraph.links ?? []), ...(subgraph.floatingLinks ?? [])],
     remappedIds
   )
@@ -315,7 +323,6 @@ function remapNodeIds(
     } else {
       usedNodeIdKeys.add(key)
       if (numericId !== null) {
-        usedNodeIds.add(numericId)
         observeNodeId(state, toNodeId(numericId))
       }
     }
@@ -334,7 +341,7 @@ function numericSerializedNodeId(id: SerializedNodeId): number | null {
 }
 
 /** Patches origin_id / target_id in serialized links. */
-function patchSerialisedLinks(
+function patchSerializedLinks(
   links: SerialisableLLink[],
   remappedIds: Map<NodeId, SerializedNodeId>
 ): void {

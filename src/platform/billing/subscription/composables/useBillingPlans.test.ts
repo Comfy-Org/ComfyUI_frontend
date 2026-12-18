@@ -11,7 +11,7 @@ const railState = vi.hoisted(() => ({
   rail: null as { readPlans: ReturnType<typeof vi.fn> } | null
 }))
 const identityState = vi.hoisted(() => ({ userId: 'user-1' }))
-vi.mock<unknown>(import('@/composables/auth/useCurrentUser'), () => ({
+vi.mock<unknown>(import('@/platform/auth/composables/useCurrentUser'), () => ({
   useCurrentUser: () => ({
     resolvedUserInfo: computed(() => ({ id: identityState.userId }))
   })
@@ -127,6 +127,30 @@ describe('useBillingPlans', () => {
       await fetchPlans()
 
       expect(teamCreditStops.value).toEqual(stops)
+    })
+
+    it('exposes the project change a cancellation would cause', async () => {
+      const { useBillingPlans, billingApi } = await importUseBillingPlans()
+      const cancelProjectChange = {
+        freezes_projects: [{ id: 'p1', name: 'Marketing' }],
+        over_project_limit: false
+      }
+      vi.mocked(billingApi.getBillingPlans).mockResolvedValue({
+        plans: [buildPlan()],
+        cancel_project_change: cancelProjectChange
+      })
+
+      const {
+        fetchPlans,
+        cancelProjectChange: exposed,
+        catalogRevision
+      } = useBillingPlans()
+      const revisionBefore = catalogRevision.value
+
+      await fetchPlans()
+
+      expect(exposed.value).toEqual(cancelProjectChange)
+      expect(catalogRevision.value).toBe(revisionBefore + 1)
     })
 
     it.for([

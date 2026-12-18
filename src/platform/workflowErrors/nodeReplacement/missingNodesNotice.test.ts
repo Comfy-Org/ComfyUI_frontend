@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import {
   setMissingNodesNotice,
   showMissingNodesNotice
@@ -13,6 +14,7 @@ describe(showMissingNodesNotice, () => {
   it('shows the notice a surface set in place of the error overlay, until the surface takes it back', () => {
     const notice = vi.fn()
     const restore = setMissingNodesNotice(notice)
+    useMissingNodesErrorStore().surfaceMissingNodes(NODES)
     showMissingNodesNotice(NODES)
 
     expect(notice).toHaveBeenCalledWith(NODES, 'brought_in')

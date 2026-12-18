@@ -14,7 +14,7 @@ test.describe('Graph Canvas Menu', { tag: ['@screenshot', '@canvas'] }, () => {
   })
 
   test(
-    'Can toggle link visibility',
+    'Can cycle link visibility to hiding all links and back',
     { tag: '@screenshot' },
     async ({ comfyPage }) => {
       const button = comfyPage.page.getByTestId(
@@ -25,6 +25,9 @@ test.describe('Graph Canvas Menu', { tag: ['@screenshot', '@canvas'] }, () => {
         await comfyPage.nodeOps.getAllNodeRefs()
       )
       await button.click()
+      await expect(button).toHaveAccessibleName('Links: showing all')
+      await button.click()
+      await expect(button).toHaveAccessibleName('Links: hiding all')
       await comfyPage.nextFrame()
       await region.expectScreenshot('canvas-with-hidden-links.png')
       const hiddenLinkRenderMode = await comfyPage.page.evaluate(() => {
@@ -35,6 +38,7 @@ test.describe('Graph Canvas Menu', { tag: ['@screenshot', '@canvas'] }, () => {
         .toBe(hiddenLinkRenderMode)
 
       await button.click()
+      await expect(button).toHaveAccessibleName('Links: hiding hidden links')
       await comfyPage.nextFrame()
       await region.expectScreenshot('canvas-with-visible-links.png')
       await expect

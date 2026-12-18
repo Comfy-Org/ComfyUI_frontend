@@ -47,18 +47,23 @@ describe('searchWidgets', () => {
     expect(searchWidgets(widgets, 'image')).toHaveLength(1)
   })
 
-  it('should support fuzzy matching (e.g., "high" matches both "height" and value "high")', () => {
-    const widgets = [
-      createWidget('width', 'number', '100', 'Size Control'),
-      createWidget('height', 'slider', '200', 'Image Height'),
-      createWidget('quality', 'text', 'high', 'Quality')
-    ]
+  it.for([
+    { query: 'high', expected: ['quality'] },
+    { query: 'hieght', expected: ['height'] }
+  ])(
+    'matches "$query" literally or with a typo in a long term',
+    ({ query, expected }) => {
+      const widgets = [
+        createWidget('width', 'number', '100', 'Size Control'),
+        createWidget('height', 'slider', '200', 'Image Height'),
+        createWidget('quality', 'text', 'high', 'Quality')
+      ]
 
-    const results = searchWidgets(widgets, 'high')
-    expect(results).toHaveLength(2)
-    expect(results.some((r) => r.widget.name === 'height')).toBe(true)
-    expect(results.some((r) => r.widget.name === 'quality')).toBe(true)
-  })
+      const results = searchWidgets(widgets, query)
+
+      expect(results.map((r) => r.widget.name)).toEqual(expected)
+    }
+  )
 
   it('should handle multiple search words', () => {
     const widgets = [

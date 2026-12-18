@@ -41,7 +41,10 @@ export class ComfyList {
     const items =
       this._type === 'history'
         ? { history: await api.getHistory() }
-        : await api.getQueue()
+        : await api.getQueue().then(({ Running, Pending }) => ({
+            Running,
+            Pending
+          }))
     this.element.replaceChildren(
       ...Object.entries(items).flatMap(([section, sectionItems]) => [
         $el('h4', {

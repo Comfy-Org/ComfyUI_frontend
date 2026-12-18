@@ -118,6 +118,11 @@ export function defineCommandStore(
       interactionMode = mode
     }
 
+    let allowsCommand: (commandId: string) => boolean = () => true
+    const setCommandGate = (gate: (commandId: string) => boolean) => {
+      allowsCommand = gate
+    }
+
     const defaultErrorHandler = useDefaultErrorHandler()
     const execute = async (
       commandId: string,
@@ -134,6 +139,7 @@ export function defineCommandStore(
       }
       const command = getCommand(commandId)
       if (isBlockedByInteractionMode(command, interactionMode)) return
+      if (!allowsCommand(commandId)) return
       try {
         return await command.function(metadata)
       } catch (error) {
@@ -177,6 +183,7 @@ export function defineCommandStore(
       unregisterCommand,
       isRegistered,
       setInteractionMode,
+      setCommandGate,
       loadExtensionCommands,
       formatKeySequence
     }

@@ -66,7 +66,8 @@ const PaymentFormStub = defineComponent({
   name: 'CheckoutPaymentForm',
   props: {
     submitLabel: { type: String, default: '' },
-    canSubmit: { type: Boolean, default: true }
+    canSubmit: { type: Boolean, default: true },
+    isLoading: { type: Boolean, default: false }
   },
   emits: ['confirm', 'phase'],
   setup(props, { emit }) {
@@ -74,7 +75,7 @@ const PaymentFormStub = defineComponent({
     return () =>
       h(
         'button',
-        { type: 'submit', disabled: !props.canSubmit },
+        { type: 'submit', disabled: !props.canSubmit || props.isLoading },
         props.submitLabel
       )
   }
@@ -216,7 +217,11 @@ describe('the embedded checkout journey beside the attempt and the SDK stream', 
         stubs: { CheckoutPaymentForm: PaymentFormStub }
       }
     })
-    await screen.findByRole('button', { name: 'Pay and subscribe' })
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Pay and subscribe' })
+      ).toBeEnabled()
+    )
 
     reportConfirm('ctoken_1', 'card')
 

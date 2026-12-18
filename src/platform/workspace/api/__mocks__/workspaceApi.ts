@@ -32,7 +32,11 @@ export const workspaceApi = vi.mockObject<typeof realWorkspaceApi>(
       created_at: '2026-01-01T00:00:00Z',
       joined_at: '2026-01-01T00:00:00Z'
     }),
-    listDeployments: async () => ({ items: [], builds_visible: true }),
+    listDeployments: async () => ({
+      items: [],
+      builds_visible: true,
+      pick_required: false
+    }),
     pickDeployment: async () => {},
     clearDeployment: async () => {},
     startDeployment: async () => ({ deployment_id: '', status: 'starting' }),

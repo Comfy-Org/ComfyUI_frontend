@@ -63,6 +63,7 @@
             :locale
             :classes="{ available: classes?.available, note: classes?.note }"
             @retry="emit('retry')"
+            @choose-plan="emit('choosePlan')"
           >
             <template v-if="$slots.retry" #retry="{ label }">
               <slot name="retry" :label />
@@ -104,6 +105,7 @@ import type {
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { cn } from '@comfyorg/tailwind-utils'
 
+import type { PlanRequiredNote } from '#/billing/PlanRequiredCallout.vue'
 import BillingInfoTip from './BillingInfoTip.vue'
 import AddCreditsAction from './AddCreditsAction.vue'
 import BillingCreditsBalance from './BillingCreditsBalance.vue'
@@ -134,14 +136,14 @@ const {
 } = defineProps<{
   state: CreditsCardState
   addCredits: AddCreditsAvailability
-  planCreditNote: string | null
+  planCreditNote: PlanRequiredNote | null
   copy: CreditsCardCopy
   locale: string
   addCreditsVariant?: 'secondary' | 'inverted'
   classes?: Partial<Record<CreditsCardPart, string>>
 }>()
 
-const emit = defineEmits<{ retry: []; addCredits: [] }>()
+const emit = defineEmits<{ retry: []; addCredits: []; choosePlan: [] }>()
 
 const [DefineAddCredits, ReuseAddCredits] = createReusableTemplate()
 

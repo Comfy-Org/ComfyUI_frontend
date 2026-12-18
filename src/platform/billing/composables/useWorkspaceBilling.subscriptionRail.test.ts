@@ -18,7 +18,7 @@ import {
 import type { BillingSdk } from '@comfyorg/billing-core/sdk'
 import { useWorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 const flagState = vi.hoisted(() => ({
   billingSdkRailEnabled: false

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 
 import { assert, expect, it } from 'vitest'
-import { parse, parseDocument } from 'yaml'
+import { isSeq, parse, parseDocument } from 'yaml'
 import { z } from 'zod'
 
 const action = z
@@ -96,9 +96,13 @@ it('requires E2E for an earlier source change followed by a unit-test-only queue
   const workflow = parseDocument(
     readFileSync('.github/workflows/ci-tests-e2e.yaml', 'utf8')
   )
-  const command = z
-    .string()
-    .parse(workflow.getIn(['jobs', 'e2e-status', 'steps', 0, 'run']))
+  const sequence = workflow.getIn(['jobs', 'e2e-status', 'steps'])
+  assert(isSeq(sequence))
+  const steps = z
+    .array(z.object({ id: z.string().optional(), run: z.string().optional() }))
+    .parse(sequence.toJSON())
+  const command = steps.find((step) => step.id === 'matrix-verdict')?.run
+  assert.exists(command)
   const result = spawnSync('bash', ['-eo', 'pipefail', '-c', command], {
     encoding: 'utf8',
     env: {

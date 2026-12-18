@@ -165,7 +165,9 @@ const mocks = vi.hoisted(() => ({
   trackTemplateLibraryClosed: vi.fn(),
   reportError: vi.fn(),
   modelDownloadNeedsFolderPaths: vi.fn(() => true),
-  loadFolderPathsOnce: vi.fn(async () => ({
+  loadFolderPathsOnce: vi.fn<
+    () => Promise<Record<string, string[]> | undefined>
+  >(async () => ({
     checkpoints: ['/models/checkpoints']
   }))
 }))
@@ -207,7 +209,7 @@ vi.mock(
         allTemplateGroups: computed<WorkflowTemplates[]>(() => []),
         loadTemplates: mocks.loadTemplates,
         selectFirstTemplateCategory: vi.fn(),
-        // Narrowing predicate the dialog never calls; satisfied, not modelled.
+        // Narrowing predicate the dialog never calls; satisfied, not modeled.
         selectTemplateCategory: (
           category: WorkflowTemplates | null
         ): category is WorkflowTemplates => category !== null,
@@ -1255,7 +1257,7 @@ describe('WorkflowTemplateSelectorDialog detail routing', () => {
   })
 
   it('opens Detail with empty paths when the folder lookup fails', async () => {
-    mocks.loadFolderPathsOnce.mockRejectedValueOnce(new Error('offline'))
+    mocks.loadFolderPathsOnce.mockResolvedValueOnce(undefined)
 
     renderDialog()
     await clickTemplateCard()

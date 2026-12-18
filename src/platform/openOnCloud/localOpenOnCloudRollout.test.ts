@@ -485,6 +485,46 @@ it('sends a Cloud server failure to Sentry once per page, scoped to its status',
   )
 })
 
+it('reports a missing credential once per account however often the window regains focus', async () => {
+  const getToken = vi
+    .fn<() => Promise<string | undefined>>()
+    .mockResolvedValue(undefined)
+  const { userId } = start(getToken)
+  vi.mocked(fetch).mockResolvedValue(Response.json(denied))
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+  userId.value = 'stale-desktop-login'
+  await vi.advanceTimersByTimeAsync(2_000)
+
+  for (const event of ['focus', 'online', 'focus']) {
+    window.dispatchEvent(new Event(event))
+    await vi.advanceTimersByTimeAsync(2_000)
+  }
+
+  expect(getToken).toHaveBeenCalledTimes(12)
+  expect(reportError).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      message: 'Cloud rollout credential unavailable'
+    }),
+    expect.objectContaining({
+      errorType: 'error_loading_open_on_cloud_rollout_credential',
+      tags: { outcome: 'degraded', failureKind: 'credential' }
+    })
+  )
+})
+
+it('reports a missing credential again for the next account', async () => {
+  const { userId } = start(async () => undefined)
+  vi.mocked(fetch).mockResolvedValue(Response.json(denied))
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+
+  userId.value = 'first-account'
+  await vi.advanceTimersByTimeAsync(2_000)
+  userId.value = 'second-account'
+  await vi.advanceTimersByTimeAsync(2_000)
+
+  expect(reportError).toHaveBeenCalledTimes(2)
+})
+
 it('still sends a credential failure to Sentry, in its own kind', async () => {
   const cause = new TypeError('token provider broke')
   const { userId } = start(() => Promise.reject(cause))

@@ -2,6 +2,7 @@ import type { Response } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { WorkflowOverrides } from '@e2e/fixtures/helpers/WorkflowHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 
@@ -15,9 +16,10 @@ export async function dismissErrorOverlay(comfyPage: ComfyPage): Promise<void> {
 
 export async function loadWorkflowAndOpenErrorsTab(
   comfyPage: ComfyPage,
-  workflow: string
+  workflow: string,
+  overrides?: WorkflowOverrides
 ) {
-  await comfyPage.workflow.loadWorkflow(workflow)
+  await comfyPage.workflow.loadWorkflow(workflow, overrides)
 
   const errorOverlay = comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
   await expect(errorOverlay).toBeVisible()

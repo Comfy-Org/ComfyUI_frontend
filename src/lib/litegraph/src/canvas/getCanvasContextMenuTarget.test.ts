@@ -62,9 +62,9 @@ describe('getCanvasContextMenuTarget', () => {
     return getCanvasContextMenuTarget(canvas, 10, 20)
   }
 
-  function createLink(id: number, centre: [number, number] = [12, 18]): LLink {
+  function createLink(id: number, center: [number, number] = [12, 18]): LLink {
     const link = new LLink(toLinkId(id), 'MODEL', 4, 0, 5, 0)
-    link._pos = centre
+    link._pos = center
     graph.links.set(link.id, link)
     return link
   }

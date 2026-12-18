@@ -1,4 +1,10 @@
-import type { APIRequestContext } from '@playwright/test'
+import type {
+  APIRequestContext,
+  BrowserContext,
+  Page,
+  Request,
+  Route
+} from '@playwright/test'
 import { expect, test as base } from '@playwright/test'
 import { config as dotenvConfig } from 'dotenv'
 
@@ -6,9 +12,13 @@ import { HERO_SLIDES } from '@/platform/cloud/onboarding/constants/heroSlides'
 import { installSeededServerFlags } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
 import type { LiveCloudBillingConfig } from '@e2e/fixtures/utils/liveCloudBillingConfig'
-import { installLiveCloudBillingRouting } from '@e2e/fixtures/utils/liveCloudBillingContext'
+import {
+  getLiveCloudMutationViolation,
+  installLiveCloudBillingRouting
+} from '@e2e/fixtures/utils/liveCloudBillingContext'
 import {
   getBlockedRequestViolation,
+  getLiveCloudDestinationViolation,
   isLiveCloudMutationAllowed,
   isReportedViolation
 } from '@e2e/fixtures/utils/liveCloudBillingPolicy'
@@ -58,6 +68,33 @@ function guardApiRequests(
   }
 }
 
+function blockAndRecord({ unexpected, violation }: NetworkPolicy) {
+  return (route: Route) => {
+    const entry = violation(route.request())
+    if (entry) unexpected.add(entry)
+    return route.abort('blockedbyclient')
+  }
+}
+
+async function blockPage(page: Page, block: (route: Route) => Promise<void>) {
+  try {
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await page.route('**/*', block)
+  } catch (error) {
+    if (!page.isClosed()) throw error
+  }
+}
+
+async function dropRoutesInFlight(
+  context: BrowserContext,
+  networkPolicy: NetworkPolicy
+) {
+  const block = blockAndRecord(networkPolicy)
+  for (const page of context.pages()) await blockPage(page, block)
+  await context.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.route('**/*', block)
+}
+
 export const networkIsolationFixture = base.extend<{
   liveCloudBillingConfig: LiveCloudBillingConfig | undefined
   liveNetworkOrigins: string[]
@@ -96,7 +133,26 @@ export const networkIsolationFixture = base.extend<{
             ].flatMap((url) => (url ? [new URL(url).origin] : []))
           )
       const unexpected = new Set<string>()
-      await use({ origins, unexpected })
+      function violation(request: Request) {
+        const url = new URL(request.url())
+        return (
+          getLiveCloudDestinationViolation(
+            url,
+            origins,
+            request.isNavigationRequest()
+          ) ??
+          (liveCloudBillingConfig &&
+            getLiveCloudMutationViolation(
+              request,
+              origins,
+              liveCloudBillingConfig
+            )) ??
+          (origins.has(url.origin)
+            ? undefined
+            : getBlockedRequestViolation(url, request.method()))
+        )
+      }
+      await use({ origins, unexpected, violation })
       const blocked = [...unexpected]
       if (liveCloudBillingConfig) {
         await testInfo.attach('blocked-egress.json', {
@@ -177,6 +233,7 @@ export const networkIsolationFixture = base.extend<{
     )
     if (liveNetworkOrigins.length > 0) {
       await use(context)
+      await dropRoutesInFlight(context, networkPolicy)
       restore()
       return
     }
@@ -243,6 +300,7 @@ export const networkIsolationFixture = base.extend<{
       await mockDeploymentRolloutRefusal(context)
     }
     await use(context)
+    await dropRoutesInFlight(context, networkPolicy)
     endLiveCloudBillingRouting?.()
     restore()
   },

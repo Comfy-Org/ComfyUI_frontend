@@ -3,6 +3,10 @@ import {
   comfyExpect as expect
 } from '@e2e/fixtures/ComfyPage'
 import { setupBuilder } from '@e2e/fixtures/utils/builderTestUtils'
+import { assetPath } from '@e2e/fixtures/utils/paths'
+
+const SAVE_IMAGE_NODE_ID = '9'
+const ARRANGE_OUTPUT = 'arrange-fit-widescreen.webp'
 
 test.describe('App mode arrange step', { tag: '@ui' }, () => {
   test.use({
@@ -65,5 +69,51 @@ test.describe('App mode arrange step', { tag: '@ui' }, () => {
       'aria-current',
       'step'
     )
+  })
+
+  test('Existing output is centred inside the padded arrange preview', async ({
+    comfyPage
+  }) => {
+    const { page } = comfyPage
+    await page.route(`**/view?*filename=${ARRANGE_OUTPUT}*`, (route) =>
+      route.fulfill({
+        path: assetPath('images/picker-widescreen-1280x720.webp'),
+        contentType: 'image/webp'
+      })
+    )
+
+    await setupBuilder(comfyPage)
+    await comfyPage.appMode.steps.goToPreview()
+    await page.evaluate(
+      ({ nodeId, filename }) => {
+        window.app!.nodeOutputs[nodeId] = {
+          images: [{ filename, subfolder: '', type: 'output' }]
+        }
+      },
+      { nodeId: SAVE_IMAGE_NODE_ID, filename: ARRANGE_OUTPUT }
+    )
+
+    const image = page.locator(`img[src*="${ARRANGE_OUTPUT}"]`)
+    await expect(image).toBeVisible()
+    await expect(image).toHaveJSProperty('complete', true)
+    const pane = page.getByTestId('linear-image-zoom-pane')
+
+    await expect
+      .poll(async () => {
+        const [imageBox, paneBox] = await Promise.all([
+          image.boundingBox(),
+          pane.boundingBox()
+        ])
+        if (!imageBox || !paneBox) return null
+        return {
+          x: Math.round(
+            imageBox.x + imageBox.width / 2 - (paneBox.x + paneBox.width / 2)
+          ),
+          y: Math.round(
+            imageBox.y + imageBox.height / 2 - (paneBox.y + paneBox.height / 2)
+          )
+        }
+      })
+      .toEqual({ x: 0, y: 0 })
   })
 })

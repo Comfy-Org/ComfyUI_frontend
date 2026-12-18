@@ -66,6 +66,23 @@ describe('platformLink', () => {
     expect(url.searchParams.has('utm_campaign')).toBe(false)
   })
 
+  it('carries a hand-off id as correlation_id on a surface link and a tagged URL', () => {
+    expect(
+      new URL(
+        platformSurfaceLink('/profile/deploy', 'deploy-setup-card', 'hand-1')
+      ).searchParams.get('correlation_id')
+    ).toBe('hand-1')
+    expect(
+      new URL(
+        tagPlatformUrl(
+          'https://platform.comfy.org/profile/builds/new?bundle=b-1',
+          'deploy-installation-button',
+          'hand-2'
+        )
+      ).searchParams.get('correlation_id')
+    ).toBe('hand-2')
+  })
+
   it('carries the active workspace', () => {
     setActiveWorkspace('ws_team-1')
 

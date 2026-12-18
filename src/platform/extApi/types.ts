@@ -1357,7 +1357,7 @@ export interface PresentService {
   forAllNodes(
     rule: (node: NodeRecord) => NodePresentationResult | undefined
   ): Unsubscribe
-  /** Reactive topbar/action-bar chrome presentation driven by host environment. */
+  /** Preview only. The host stores these rules but does not yet apply them to the top bar. */
   appChrome(
     rule: (env: AppChromeEnv) => AppChromePresentation | undefined
   ): Unsubscribe
@@ -1404,6 +1404,7 @@ export interface PromptTransformInput {
   readonly doc: DocumentReader
   readonly node: NodeRecord
   readonly widget: WidgetRecord
+  /** Reserved for widget metadata. The host currently supplies an empty object. */
   readonly widgetMeta: Readonly<Record<string, JsonValue>>
   readonly value: JsonValue
 }
@@ -1468,6 +1469,8 @@ export interface Comfy {
   hasFeature(name: string): boolean
   /** The context of the pack whose module `meta` is, one per served pack folder; it never throws, and a refused module gets a context whose signal is already aborted. */
   registerPack(meta: { readonly url: string }): ComfyExtensionContext
+  /** True during a link drag, node resize or widget drag on the active canvas. */
+  isInteracting(): boolean
   /** Builds schemas that type and check settings, storage, components and node widgets. */
   readonly t: SchemaBuilder
   /** A setting token, for `ctx.settings.register`. */
