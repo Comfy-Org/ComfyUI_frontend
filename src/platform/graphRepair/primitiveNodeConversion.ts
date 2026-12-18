@@ -5,21 +5,25 @@ import {
   isValueControlWidget,
   numberControlRange
 } from '@/core/graph/widgets/valueControl'
-import { SUBGRAPH_OUTPUT_ID } from '@/lib/litegraph/src/constants'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
+import {
+  applyGraphRewrite,
+  rewriteBlocker
+} from '@/platform/graphRepair/graphRewrite'
+import type {
+  GraphRewrite,
+  RewriteBlocker,
+  RewriteNode
+} from '@/platform/graphRepair/graphRewrite'
 import { processDynamicPrompt } from '@/utils/formatUtil'
-import type { NodeReplacement } from '@/platform/workflowErrors/nodeReplacement/types'
-import { replacePlaceholder } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
 
 export type PrimitiveNodeSkipReason =
-  | 'bypassed'
-  | 'locked'
+  | RewriteBlocker
   | 'noOutput'
   | 'combo'
   | 'unsupportedType'
-  | 'subgraphIO'
   | 'unsupportedTarget'
   | 'textReplacement'
   | 'dynamicPrompts'
@@ -31,8 +35,7 @@ type RangeProperties = Record<string, number>
 
 interface PrimitiveNodeConversion {
   node: LGraphNode
-  replacement: NodeReplacement
-  properties: RangeProperties
+  rewrite: GraphRewrite
 }
 
 export interface PrimitiveNodeConversionPlan {
@@ -41,7 +44,7 @@ export interface PrimitiveNodeConversionPlan {
 }
 
 type Planned =
-  | { ok: true; replacement: NodeReplacement; properties: RangeProperties }
+  | { ok: true; target: RewriteNode; output: string }
   | { ok: false; reason: PrimitiveNodeSkipReason }
 
 interface DrivenWidget {
@@ -71,7 +74,6 @@ function drivenWidgets(
 ): DrivenWidget[] | PrimitiveNodeSkipReason {
   const driven: DrivenWidget[] = []
   for (const link of outputLinks(graph, node.id, 0)) {
-    if (link.target_id === SUBGRAPH_OUTPUT_ID) return 'subgraphIO'
     const target = graph.getNodeById(link.target_id)
     const input = target?.inputs.at(link.target_slot)
     const widget = target?.widgets?.find(
@@ -164,51 +166,85 @@ function keepsValue(widget: IBaseWidget, value: IBaseWidget['value']) {
   }
 }
 
+function targetBehavior(
+  valueWidget: IBaseWidget,
+  source: IBaseWidget,
+  control: IBaseWidget | undefined,
+  mode: IBaseWidget['value']
+): PrimitiveNodeSkipReason | undefined {
+  if (mode !== 'fixed' && (!control || !sameControlRange(valueWidget, source)))
+    return 'controlMode'
+  if (rounding(valueWidget) !== rounding(source)) return 'rounding'
+  if (!keepsValue(valueWidget, source.value)) return 'valueChanged'
+}
+
 function planTarget(
   type: string,
+  node: LGraphNode,
   source: IBaseWidget,
   sourceControl: IBaseWidget | undefined
 ): Planned {
   const probe = LiteGraph.createNode(type)
   const valueWidget = probe?.widgets?.at(0)
-  if (!probe || !valueWidget || valueWidget.type !== source.type)
+  const output = probe?.outputs.at(0)
+  if (!probe || !valueWidget || !output || valueWidget.type !== source.type)
     return skip('unsupportedTarget')
   const properties = legacyRange(type, source)
   Object.assign(probe.properties, properties)
   const control = probe.widgets?.slice(1).find(isValueControlWidget)
   const mode = sourceControl?.value ?? 'fixed'
-  if (mode !== 'fixed' && (!control || !sameControlRange(valueWidget, source)))
-    return skip('controlMode')
-  if (rounding(valueWidget) !== rounding(source)) return skip('rounding')
-  if (!keepsValue(valueWidget, source.value)) return skip('valueChanged')
+  const reason = targetBehavior(valueWidget, source, control, mode)
+  if (reason) return skip(reason)
 
-  const inputMapping: NonNullable<NodeReplacement['input_mapping']> = [
-    { old_id: source.name, new_id: valueWidget.name }
-  ]
-  if (control && sourceControl)
-    inputMapping.push({ old_id: sourceControl.name, new_id: control.name })
-  else if (control) inputMapping.push({ new_id: control.name, set_value: mode })
   return {
     ok: true,
-    replacement: {
-      old_node_id: 'PrimitiveNode',
-      new_node_id: type,
-      old_widget_ids: [
-        source.name,
-        ...(sourceControl ? [sourceControl.name] : [])
-      ],
-      input_mapping: inputMapping,
-      output_mapping: null,
-      editorOnly: true
+    target: {
+      type,
+      replaces: node,
+      widgets: {
+        [valueWidget.name]: source.value,
+        ...(control ? { [control.name]: mode } : {})
+      },
+      properties
     },
-    properties
+    output: output.name
   }
 }
 
+function drivenBehavior(
+  graph: LGraph,
+  node: LGraphNode,
+  drivenType: string,
+  value: IBaseWidget['value']
+): PrimitiveNodeSkipReason | undefined {
+  const driven = drivenWidgets(graph, node)
+  if (typeof driven === 'string') return driven
+  if (
+    driven.some(
+      ({ inputType }) => !LiteGraph.isValidConnection(drivenType, inputType)
+    )
+  )
+    return 'unsupportedTarget'
+  if (drivenType === 'STRING' && node.properties[textReplacementProperty])
+    return 'textReplacement'
+  if (expandsDynamicPrompts(driven, value)) return 'dynamicPrompts'
+}
+
+function planCandidates(
+  node: LGraphNode,
+  source: IBaseWidget,
+  candidates: readonly string[]
+): Planned {
+  const sourceControl = node.widgets?.slice(1).find(isValueControlWidget)
+  const planned = candidates.map((type) =>
+    planTarget(type, node, source, sourceControl)
+  )
+  return planned.find((plan) => plan.ok) ?? planned[0]
+}
+
 function planConversion(graph: LGraph, node: LGraphNode): Planned {
-  if (node.mode !== LGraphEventMode.ALWAYS) return skip('bypassed')
-  if (node.removable === false || node.block_delete || node.ignore_remove)
-    return skip('locked')
+  const blocker = rewriteBlocker(graph, node)
+  if (blocker) return skip(blocker)
   const source = node.widgets?.at(0)
   if (!source || !outputLinks(graph, node.id, 0).length) return skip('noOutput')
   const drivenType = node.outputs[0]?.type
@@ -216,27 +252,11 @@ function planConversion(graph: LGraph, node: LGraphNode): Planned {
   if (typeof drivenType !== 'string') return skip('unsupportedType')
   const candidates = candidateTypes(drivenType, source)
   if (!candidates.length) return skip('unsupportedType')
-
-  const driven = drivenWidgets(graph, node)
-  if (typeof driven === 'string') return skip(driven)
-  if (
-    driven.some(
-      ({ inputType }) => !LiteGraph.isValidConnection(drivenType, inputType)
-    )
-  )
-    return skip('unsupportedTarget')
-  if (drivenType === 'STRING' && node.properties[textReplacementProperty])
-    return skip('textReplacement')
-  if (expandsDynamicPrompts(driven, source.value)) return skip('dynamicPrompts')
-
-  const sourceControl = node.widgets?.slice(1).find(isValueControlWidget)
-  const planned = candidates.map((type) =>
-    planTarget(type, source, sourceControl)
-  )
-  return planned.find((plan) => plan.ok) ?? planned[0]
+  const reason = drivenBehavior(graph, node, drivenType, source.value)
+  if (reason) return skip(reason)
+  return planCandidates(node, source, candidates)
 }
 
-/** Splits legacy Primitive nodes into those that can become typed core primitives and those left unchanged, with the reason. */
 export function planPrimitiveNodeConversion(
   graph: LGraph,
   nodes: Iterable<LGraphNode>
@@ -248,26 +268,31 @@ export function planPrimitiveNodeConversion(
     if (planned.ok)
       plan.convertible.push({
         node,
-        replacement: planned.replacement,
-        properties: planned.properties
+        rewrite: {
+          remove: [],
+          nodes: [planned.target],
+          outputs: [
+            {
+              from: { node, slot: node.outputs[0] },
+              to: { node: planned.target, output: planned.output }
+            }
+          ]
+        }
       })
     else plan.skipped.push({ node, reason: planned.reason })
   }
   return plan
 }
 
-/** Replaces each planned Primitive node with its core primitive in place; returns the replacements. */
 export function convertPrimitiveNodes(
   graph: LGraph,
   conversions: readonly PrimitiveNodeConversion[]
 ): LGraphNode[] {
-  const converted = conversions.flatMap(({ node, replacement, properties }) => {
-    if (node.graph !== graph || !replacePlaceholder(node, replacement))
-      return []
+  const converted = conversions.flatMap(({ node, rewrite }) => {
+    if (node.graph !== graph || !applyGraphRewrite(graph, rewrite)) return []
     const replaced = graph.getNodeById(node.id)
     if (!replaced) return []
     delete replaced.properties[textReplacementProperty]
-    Object.assign(replaced.properties, properties)
     return [replaced]
   })
   if (converted.length) {

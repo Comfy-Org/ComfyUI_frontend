@@ -14,76 +14,62 @@ const loaderOutputs = ['model_3d', 'model_3d_info', 'camera_info'] as const
 
 const loader = {
   type: 'Load3DAdvanced',
-  offset: () => [0, 0] as const,
-  widgets: { model_file: 'model_file', width: 'width', height: 'height' },
-  properties: viewerProperties
+  copyWidgets: ['model_file', 'width', 'height'],
+  copyProperties: viewerProperties
 }
 
 const loaderOutputEnds = Object.fromEntries(
-  loaderOutputs.map((name) => [name, { key: 'loader', output: name }])
+  loaderOutputs.map((name) => [name, ['loader', name] as const])
 )
 
-/** Load 3D becomes Load 3D (Advanced) feeding Render 3D. */
 export const load3dSplit: NodeSplitRule = {
   type: 'Load3D',
   nodes: {
     loader,
-    render: {
-      type: 'Render3D',
-      offset: (replaced) => [replaced.size[0] + 60, 0],
-      widgets: {},
-      properties: []
-    }
+    render: { type: 'Render3D' }
   },
-  connect: loaderOutputs.map((name) => ({
-    origin: { key: 'loader', output: name },
-    target: { key: 'render', input: name }
-  })),
-  inputs: {},
+  connect: loaderOutputs.map((name) => [
+    ['loader', name],
+    ['render', name]
+  ]),
   outputs: {
-    image: { key: 'render', output: 'image' },
-    mask: { key: 'render', output: 'mask' },
-    normal: { key: 'render', output: 'normal' },
+    image: ['render', 'image'],
+    mask: ['render', 'mask'],
+    normal: ['render', 'normal'],
     ...loaderOutputEnds
   }
 }
 
-/** Load 3D becomes Load 3D (Advanced) feeding Get 3D Components and Render Mesh. */
 export const load3dMeshSplit: NodeSplitRule = {
   type: 'Load3D',
   nodes: {
     loader,
-    components: {
-      type: 'Get3DComponents',
-      offset: (replaced) => [replaced.size[0] + 60, 0],
-      widgets: {},
-      properties: []
-    },
+    components: { type: 'Get3DComponents' },
     render: {
       type: 'RenderMesh',
-      offset: (replaced) => [replaced.size[0] + 360, 0],
-      widgets: { width: 'width', height: 'height' },
-      properties: []
+      copyWidgets: ['width', 'height']
     }
   },
   connect: [
-    {
-      origin: { key: 'loader', output: 'model_3d' },
-      target: { key: 'components', input: 'model_3d' }
-    },
-    {
-      origin: { key: 'components', output: 'mesh' },
-      target: { key: 'render', input: 'mesh' }
-    },
-    ...(['model_3d_info', 'camera_info'] as const).map((name) => ({
-      origin: { key: 'loader', output: name },
-      target: { key: 'render', input: name }
-    }))
+    [
+      ['loader', 'model_3d'],
+      ['components', 'model_3d']
+    ],
+    [
+      ['components', 'mesh'],
+      ['render', 'mesh']
+    ],
+    ...(['model_3d_info', 'camera_info'] as const).map(
+      (name) =>
+        [
+          ['loader', name],
+          ['render', name]
+        ] as const
+    )
   ],
-  inputs: {},
   outputs: {
-    image: { key: 'render', output: 'image' },
-    mask: { key: 'render', output: 'mask' },
+    image: ['render', 'image'],
+    mask: ['render', 'mask'],
     ...loaderOutputEnds
   }
 }
