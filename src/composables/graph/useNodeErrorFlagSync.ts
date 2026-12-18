@@ -23,6 +23,7 @@ function setNodeHasErrors(node: LGraphNode, hasErrors: boolean): void {
     oldValue,
     newValue: hasErrors
   })
+  node.setDirtyCanvas(true)
 }
 
 /**

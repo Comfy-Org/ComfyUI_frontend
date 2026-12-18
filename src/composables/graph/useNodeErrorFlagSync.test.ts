@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -11,6 +11,11 @@ import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplace
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import {
+  createMockCanvasRenderingContext2D,
+  createTestCanvas
+} from '@/utils/__tests__/canvasTestUtils'
+import { nodeError } from '@/utils/__tests__/nodeErrorHelpers'
 
 describe('reconcileNodeErrorFlags (via lastNodeErrors watcher)', () => {
   function setupGraphWithStore() {
@@ -31,6 +36,13 @@ describe('reconcileNodeErrorFlags (via lastNodeErrors watcher)', () => {
 
     const store = useExecutionErrorStore()
     return { graph, nodeA, nodeB, store }
+  }
+
+  function attachCanvas(graph: LGraph) {
+    const canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
+    onTestFinished(() => canvas.unbindEvents())
+    canvas.dirty_canvas = false
+    return canvas
   }
 
   it('follows the missing nodes warning for legacy has_errors flags', async () => {
@@ -102,8 +114,30 @@ describe('reconcileNodeErrorFlags (via lastNodeErrors watcher)', () => {
     expect(nodeA.inputs[1].hasErrors).toBe(false)
   })
 
-  it('clears has_errors and slot hasErrors when errors are removed', async () => {
-    const { nodeA, store } = setupGraphWithStore()
+  it('marks the foreground dirty when it sets has_errors, so the classic canvas draws the error ring at once', async () => {
+    const { graph, nodeA, store } = setupGraphWithStore()
+    const canvas = attachCanvas(graph)
+
+    store.recordNodeErrors({
+      [String(nodeA.id)]: nodeError(
+        [
+          {
+            type: 'virtual_node_failed',
+            message: 'Preset missing',
+            details: 'Preset missing'
+          }
+        ],
+        'KSampler'
+      )
+    })
+    await nextTick()
+
+    expect(nodeA.has_errors).toBe(true)
+    expect(canvas.dirty_canvas).toBe(true)
+  })
+
+  it('clears has_errors and slot hasErrors and marks the foreground dirty when errors are removed', async () => {
+    const { graph, nodeA, store } = setupGraphWithStore()
 
     store.recordNodeErrors({
       [String(nodeA.id)]: {
@@ -122,12 +156,14 @@ describe('reconcileNodeErrorFlags (via lastNodeErrors watcher)', () => {
     await nextTick()
     expect(nodeA.has_errors).toBe(true)
     expect(nodeA.inputs[1].hasErrors).toBe(true)
+    const canvas = attachCanvas(graph)
 
     store.recordNodeErrors(null)
     await nextTick()
 
     expect(nodeA.has_errors).toBeFalsy()
     expect(nodeA.inputs[1].hasErrors).toBe(false)
+    expect(canvas.dirty_canvas).toBe(true)
   })
 
   it('propagates has_errors to parent subgraph node', async () => {

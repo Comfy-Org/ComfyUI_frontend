@@ -47,14 +47,23 @@ export function unwrapExportedWidgetValue(value: unknown): unknown {
   return value
 }
 
+export type VirtualNodeFailure = Pick<ExecutableLGraphNode, 'id' | 'type'>
+
+const virtualNodeFailures = new WeakMap<object, VirtualNodeFailure>()
+
+/** Takes, once, the virtual node whose `applyToGraph` threw `error`. */
+export function takeVirtualNodeFailure(
+  error: unknown
+): VirtualNodeFailure | undefined {
+  if (typeof error !== 'object' || error === null) return undefined
+  const failure = virtualNodeFailures.get(error)
+  virtualNodeFailures.delete(error)
+  return failure
+}
+
 /**
- * Converts the current graph workflow for sending to the API.
- * @note Node widgets are updated before serialization to prepare queueing.
- *
- * @param graph The graph to convert.
- * @param options The options for the conversion.
- *  - `sortNodes`: Whether to sort the nodes by execution order.
- * @returns The workflow and node links
+ * Serializes `graph` for the API. Rejects with the error that a virtual
+ * node's `applyToGraph` threw.
  */
 export const graphToPrompt = async (
   graph: LGraph,
@@ -67,8 +76,16 @@ export const graphToPrompt = async (
       ? node.getInnerNodes(new Map())
       : [node]
     for (const innerNode of innerNodes) {
-      if (innerNode.isVirtualNode) {
+      if (!innerNode.isVirtualNode) continue
+      try {
         innerNode.applyToGraph?.()
+      } catch (error) {
+        if (typeof error === 'object' && error !== null)
+          virtualNodeFailures.set(error, {
+            id: innerNode.id,
+            type: innerNode.type
+          })
+        return Promise.reject(error)
       }
     }
   }

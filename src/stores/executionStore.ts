@@ -1224,7 +1224,11 @@ export const useExecutionStore = defineStore('execution', () => {
       bufferByJobId(pendingSkippedOutputsByJobId, jobId, nodeErrors)
       return
     }
-    executionErrorStore.surfaceNodeErrors(nodeErrors, runErrorKey, jobId)
+    executionErrorStore.surfaceNodeErrors({
+      nodeErrors,
+      key: runErrorKey,
+      jobId
+    })
   }
 
   function flushPendingSkippedOutputs(jobId: string) {

@@ -1,5 +1,6 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
-import type { PromptError } from '@comfyorg/api-client/types'
+import type { NodeError, PromptError } from '@comfyorg/api-client/types'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
@@ -83,6 +84,8 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { ComfyApp, QueuePromptOptions } from '@/types/comfy'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
+import { takeVirtualNodeFailure } from '@/utils/executionUtil'
+import type { VirtualNodeFailure } from '@/utils/executionUtil'
 import {
   collectAllNodes,
   forEachNode,
@@ -90,6 +93,20 @@ import {
   isExecutionPathActive
 } from '@/utils/graphTraversalUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
+
+function virtualNodeFailureErrors(
+  { id, type }: VirtualNodeFailure,
+  error: unknown
+): Record<string, NodeError> {
+  const message = getErrorMessage(error) ?? ''
+  return {
+    [id]: {
+      class_type: type,
+      dependent_outputs: [],
+      errors: [{ type: 'virtual_node_failed', message, details: message }]
+    }
+  }
+}
 
 function ordinaryRunWithoutChat(
   output: ComfyApiWorkflow,
@@ -499,7 +516,7 @@ export class QueueSubmission {
           const queuedRunErrorKey = executionErrorStore.captureRunErrorKey()
           const queuedMode = getWorkflowMode(queuedWorkflow)
           const startTime = performance.now()
-          const p = await this.app
+          const builtPrompt = await this.app
             .graphToPrompt(queueingGraph)
             .catch((error: unknown) => {
               telemetry?.trackExecutionOutcome({
@@ -515,6 +532,19 @@ export class QueueSubmission {
                 fingerprint: promptBuildErrorFingerprint(error),
                 logToConsole: false
               })
+              const failedNode = takeVirtualNodeFailure(error)
+              if (
+                failedNode &&
+                !hasQueueingGraphReloadedInPlace(
+                  queueingGraph,
+                  queueingGraphGeneration
+                )
+              ) {
+                executionErrorStore.surfaceNodeErrors({
+                  nodeErrors: virtualNodeFailureErrors(failedNode, error),
+                  key: queuedRunErrorKey
+                })
+              }
               throw error
             })
           if (
@@ -529,7 +559,7 @@ export class QueueSubmission {
           let workflowContext: WorkflowExecutionContext | undefined
           if (executionContext) {
             workflowContext = toWorkflowExecutionContext(executionContext, {
-              executableNodeCount: Object.keys(p.output).length,
+              executableNodeCount: Object.keys(builtPrompt.output).length,
               executionScope: isPartialExecution ? 'partial' : 'full',
               viewMode: queuedMode
             })
@@ -552,10 +582,10 @@ export class QueueSubmission {
           }
           const ordinaryRun = submission
             ? undefined
-            : ordinaryRunWithoutChat(p.output, queueNodeIds)
+            : ordinaryRunWithoutChat(builtPrompt.output, queueNodeIds)
           const output = submission
-            ? submission.prepare(p.output)
-            : (ordinaryRun?.output ?? p.output)
+            ? submission.prepare(builtPrompt.output)
+            : (ordinaryRun?.output ?? builtPrompt.output)
           if (!output) break
           const targets = ordinaryRun?.targets
           if (
@@ -593,7 +623,7 @@ export class QueueSubmission {
             )
             const res = await api.queuePrompt(
               number,
-              { ...p, output },
+              { ...builtPrompt, output },
               {
                 partialExecutionTargets: ordinaryRun ? targets : queueNodeIds,
                 previewMethod,

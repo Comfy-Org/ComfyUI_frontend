@@ -230,11 +230,11 @@ function getValidationCopyKeys(
     return getRawDetailsCopyKeys(error)
   }
 
-  if (error.type === 'custom_validation_failed') {
-    return getRawDetailsOnlyCopyKeys(error)
-  }
-
-  if (error.type === 'dependency_cycle') {
+  if (
+    error.type === 'custom_validation_failed' ||
+    error.type === 'dependency_cycle' ||
+    error.type === 'virtual_node_failed'
+  ) {
     return getRawDetailsOnlyCopyKeys(error)
   }
 
