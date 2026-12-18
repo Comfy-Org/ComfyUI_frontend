@@ -1581,7 +1581,7 @@ export class ComfyApi extends EventTarget {
   prefetchNodeDefs(): void {
     this.nodeDefsPrefetch ??= this.fetchApi('/object_info', {
       cache: 'no-store'
-    }).then(bufferBody)
+    }).then((response) => (response.ok ? bufferBody(response) : response))
     this.nodeDefsPrefetch.catch(() => undefined)
   }
 

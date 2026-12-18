@@ -32,6 +32,11 @@ describe('api.getNodeDefs', () => {
         Promise.resolve(new Response('upstream down', { status: 503 }))
     },
     {
+      prefetch: 'got a server error whose body never ends',
+      settle: () =>
+        Promise.resolve(new Response(new ReadableStream(), { status: 503 }))
+    },
+    {
       prefetch: 'lost its body after a successful status',
       settle: () =>
         Promise.resolve(
