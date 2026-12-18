@@ -235,6 +235,14 @@ const i18n = createI18n({
   messages: { en: enMessages }
 })
 
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((accept) => {
+    resolve = accept
+  })
+  return { promise, resolve }
+}
+
 function servedCheckout(
   fields: Partial<HostedTopupCheckout>
 ): HostedTopupCheckout {
@@ -508,55 +516,113 @@ describe('AddCreditsDialogContent auto top-up with the purchase', () => {
     expect(screen.getByTestId('add-credits-reopen')).toBeEnabled()
   })
 
-  it.for([
-    { timing: 'already pending', pending: true },
-    { timing: 'clicked after confirmation', pending: false }
-  ])(
-    'prevents a second hosted checkout with Reopen $timing while setup loads',
-    async ({ pending }) => {
-      const { user } = await payWithAutoTopUp({
-        auto_top_up_activation: 'failed'
-      })
-      let finishSetup!: () => void
-      hoisted.setupUrl.mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            finishSetup = () => resolve(null)
-          })
+  it('closes a pending Reopen tab when payment lands before setup loads', async () => {
+    const { user } = await payWithAutoTopUp({
+      auto_top_up_activation: 'failed'
+    })
+    const setup = deferred<string | null>()
+    const reopen = deferred<{ url: string; sessionId: string }>()
+    hoisted.setupUrl.mockReturnValueOnce(setup.promise)
+    hoisted.createHostedCheckout.mockReturnValueOnce(reopen.promise)
+    await user.click(screen.getByTestId('add-credits-reopen'))
+    await waitFor(() =>
+      expect(hoisted.createHostedCheckout).toHaveBeenCalledTimes(2)
+    )
+
+    await hoisted.balanceIncreased!()
+    await waitFor(() => expect(hoisted.setupUrl).toHaveBeenCalledOnce())
+    reopen.resolve({ url: CHECKOUT_URL, sessionId: 'cs_2' })
+
+    await waitFor(() => expect(openedTabs[1].close).toHaveBeenCalledOnce())
+    expect(screen.getByTestId('add-credits-reopen')).toBeDisabled()
+    expect(hoisted.cloudTabNavigate).toHaveBeenCalledOnce()
+    expect(useTelemetry()!.trackBillingEvent).not.toHaveBeenCalledWith(
+      expect.objectContaining({ operation: 'topup', stage: 'failed' })
+    )
+    setup.resolve(null)
+    expect(
+      await screen.findByTestId('add-credits-auto-top-up-failed')
+    ).toBeVisible()
+  })
+
+  it('prevents another checkout when Reopen is clicked while setup loads', async () => {
+    const { user } = await payWithAutoTopUp({
+      auto_top_up_activation: 'failed'
+    })
+    const setup = deferred<string | null>()
+    hoisted.setupUrl.mockReturnValueOnce(setup.promise)
+    await hoisted.balanceIncreased!()
+    await waitFor(() => expect(hoisted.setupUrl).toHaveBeenCalledOnce())
+
+    const reopen = screen.getByTestId('add-credits-reopen')
+    await user.click(reopen)
+
+    expect(reopen).toBeDisabled()
+    expect(hoisted.createHostedCheckout).toHaveBeenCalledOnce()
+    expect(hoisted.cloudTabNavigate).toHaveBeenCalledOnce()
+    expect(useTelemetry()!.trackBillingEvent).not.toHaveBeenCalledWith(
+      expect.objectContaining({ operation: 'topup', stage: 'failed' })
+    )
+    setup.resolve(null)
+    expect(
+      await screen.findByTestId('add-credits-auto-top-up-failed')
+    ).toBeVisible()
+  })
+
+  it.for(['fulfilled', 'credits_applying'] as const)(
+    'keeps a paid hosted session when Reopen finishes during pending activation (%s)',
+    async (state) => {
+      const { user } = await payWithAutoTopUp(ACTIVATED_CHECKOUT)
+      const reopen = deferred<{ url: string; sessionId: string }>()
+      hoisted.createHostedCheckout.mockReturnValueOnce(reopen.promise)
+      vi.mocked(billingApi.getTopupCheckout).mockResolvedValueOnce(
+        servedCheckout({ state, auto_top_up_activation: 'pending' })
       )
-      let finishReopen!: () => void
-      if (pending) {
-        hoisted.createHostedCheckout.mockImplementationOnce(
-          () =>
-            new Promise((resolve) => {
-              finishReopen = () =>
-                resolve({ url: CHECKOUT_URL, sessionId: 'cs_2' })
-            })
-        )
-        await user.click(screen.getByTestId('add-credits-reopen'))
-        await waitFor(() =>
-          expect(hoisted.createHostedCheckout).toHaveBeenCalledTimes(2)
-        )
+      await user.click(screen.getByTestId('add-credits-reopen'))
+      await waitFor(() =>
+        expect(hoisted.createHostedCheckout).toHaveBeenCalledTimes(2)
+      )
+
+      vi.useFakeTimers()
+      try {
+        const landing = hoisted.balanceIncreased!()
+        await vi.advanceTimersByTimeAsync(0)
+        reopen.resolve({ url: CHECKOUT_URL, sessionId: 'cs_2' })
+        await vi.advanceTimersByTimeAsync(0)
+        expect(hoisted.cloudTabNavigate).toHaveBeenCalledOnce()
+        expect(openedTabs[1].close).toHaveBeenCalledOnce()
+        await vi.advanceTimersByTimeAsync(1500)
+        await landing
+      } finally {
+        vi.useRealTimers()
       }
 
-      await hoisted.balanceIncreased!()
-      await waitFor(() => expect(hoisted.setupUrl).toHaveBeenCalledOnce())
-      if (pending) {
-        finishReopen()
-        await waitFor(() => expect(openedTabs[1].close).toHaveBeenCalledOnce())
-      } else {
-        await user.click(screen.getByTestId('add-credits-reopen'))
-        expect(hoisted.createHostedCheckout).toHaveBeenCalledOnce()
-      }
-      expect(screen.getByTestId('add-credits-reopen')).toBeDisabled()
-      expect(hoisted.cloudTabNavigate).toHaveBeenCalledOnce()
-      expect(useTelemetry()!.trackBillingEvent).not.toHaveBeenCalledWith(
-        expect.objectContaining({ operation: 'topup', stage: 'failed' })
+      expect(billingApi.getTopupCheckout).toHaveBeenLastCalledWith(
+        'cs_1',
+        expect.any(AbortSignal)
       )
-      finishSetup()
       expect(
-        await screen.findByTestId('add-credits-auto-top-up-failed')
+        await screen.findByTestId('add-credits-auto-top-up-on')
       ).toBeVisible()
+    }
+  )
+
+  it.for([
+    { name: 'unpaid', receipt: servedCheckout({ state: 'open' }) },
+    {
+      name: 'a different session',
+      receipt: servedCheckout({ session_id: 'cs_other', ...ACTIVATED_CHECKOUT })
+    }
+  ])(
+    'keeps Reopen available when the hosted receipt is for $name',
+    async ({ receipt }) => {
+      const { user } = await payWithAutoTopUp(receipt)
+      expect(await hoisted.balanceIncreased!()).toBe('retry')
+      await user.click(screen.getByTestId('add-credits-reopen'))
+      await waitFor(() =>
+        expect(hoisted.cloudTabNavigate).toHaveBeenCalledTimes(2)
+      )
+      expect(screen.queryByTestId('add-credits-auto-top-up-on')).toBeNull()
     }
   )
 

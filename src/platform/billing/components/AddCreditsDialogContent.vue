@@ -507,17 +507,36 @@ const ports: AddCreditsPorts = {
     )
     async function finishActivation(
       checkout: OwnedCheckout,
-      read: () => Promise<AutoTopUpActivationOutcome | undefined>
+      read: () => Promise<AutoTopUpActivationOutcome | 'retry' | undefined>
     ): Promise<'retry' | void> {
       readingActivation.value = true
       try {
         const outcome = await read().catch(() => null)
         if (scope.signal.aborted || !ownsCheckout(checkout)) return
-        if (checkout !== ownedCheckout) return 'retry'
+        if (checkout !== ownedCheckout || outcome === 'retry') return 'retry'
         if (outcome !== null) landed(outcome)
       } finally {
         readingActivation.value = false
       }
+    }
+
+    async function readHostedReceipt(
+      checkout: OwnedCheckout,
+      sessionId: string,
+      signal: AbortSignal
+    ) {
+      const receipt = await billingApi.getTopupCheckout(sessionId, signal)
+      if (
+        signal.aborted ||
+        checkout !== ownedCheckout ||
+        !ownsCheckout(checkout) ||
+        receipt.session_id !== sessionId
+      )
+        return undefined
+      if (receipt.state !== 'fulfilled' && receipt.state !== 'credits_applying')
+        return undefined
+      purchasePaid()
+      return receipt
     }
 
     let warnedFor: OwnedCheckout | undefined
@@ -564,7 +583,7 @@ const ports: AddCreditsPorts = {
         return finishActivation(checkout, () =>
           readAutoTopUpActivation(
             (signal) =>
-              billingApi.getTopupCheckout(activationSessionId, signal),
+              readHostedReceipt(checkout, activationSessionId, signal),
             scope.signal
           )
         )

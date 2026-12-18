@@ -67,19 +67,22 @@ function autoTopUpActivationOutcome(
   }
 }
 
-/** Reads the checkout until activation leaves pending; undefined if it never does. Rejects on abort. */
 export async function readAutoTopUpActivation(
-  read: (signal: AbortSignal) => Promise<HostedTopupCheckout>,
+  read: (signal: AbortSignal) => Promise<HostedTopupCheckout | undefined>,
   signal: AbortSignal
-): Promise<AutoTopUpActivationOutcome | undefined> {
+): Promise<AutoTopUpActivationOutcome | 'retry' | undefined> {
+  let fulfilled = false
   for (let attempt = 0; attempt < READ_ATTEMPTS; attempt++) {
     throwIfAborted(signal)
     const checkout = await read(signal).catch(() => null)
     throwIfAborted(signal)
-    if (checkout && checkout.auto_top_up_activation !== 'pending') {
-      return autoTopUpActivationOutcome(checkout)
+    if (checkout === undefined) return 'retry'
+    if (checkout?.state === 'fulfilled') {
+      fulfilled = true
+      if (checkout.auto_top_up_activation !== 'pending')
+        return autoTopUpActivationOutcome(checkout)
     }
     await delay(READ_INTERVAL_MS, { signal })
   }
-  return undefined
+  return fulfilled ? undefined : 'retry'
 }
