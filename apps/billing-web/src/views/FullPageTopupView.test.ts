@@ -1881,6 +1881,49 @@ describe('FullPageTopupView confirming hosted enrollment', () => {
     expect(hosted).not.toHaveBeenCalled()
   })
 
+  it.for([undefined, 'on', 'failed'] as const)(
+    'keeps the settled receipt when purchase reads time out with operation activation %s',
+    async (autoTopUpActivation) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const receipt = settledTopup({
+        amountChargedCents: 2716,
+        creditsAdded: 5275,
+        autoTopUpActivation
+      })
+      const { purchase, fake, readTopupPurchase } = renderPurchase(
+        offer({
+          status: 'processing',
+          billingOpId: receipt.id,
+          autoTopUpConsentToken: undefined,
+          autoTopUpSaveCard: undefined
+        }),
+        { topupQuote: HOSTED_QUOTE, recover: { status: 'ok', value: receipt } },
+        path
+      )
+      await screen.findByRole('heading', { name: 'Already completed' })
+      purchase.read = purchaseRefused('TOPUP_PURCHASE_UNAVAILABLE', 503)
+      await vi.advanceTimersByTimeAsync(OPERATION_POLL_BUDGET.defaultMs)
+      const reads = readTopupPurchase.mock.calls.length
+      await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+      expect(readTopupPurchase).toHaveBeenCalledTimes(reads)
+      expect(screen.getByTestId('checkout-ending-receipt')).toHaveTextContent(
+        'Added+5,275Amount paid$27.16'
+      )
+      if (autoTopUpActivation === undefined)
+        expect(
+          screen.getByTestId('checkout-ending-auto-top-up')
+        ).toHaveTextContent(/couldn't confirm.*check.*Billing/i)
+      else if (autoTopUpActivation === 'failed')
+        expect(
+          screen.getByTestId('checkout-ending-auto-top-up')
+        ).toHaveTextContent(/couldn't be turned on/)
+      else
+        expect(screen.queryByTestId('checkout-ending-auto-top-up')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Add credits' })).toBeNull()
+      expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+    }
+  )
+
   it('follows enrollment after the operation settles ahead of its purchase', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { purchase, fake } = renderPurchase(

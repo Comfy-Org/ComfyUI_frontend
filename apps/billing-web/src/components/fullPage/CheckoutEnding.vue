@@ -188,8 +188,8 @@ const autoTopUpNote = computed(() => {
       operation?.autoTopUpActivationReason
     return reason === 'consent_changed' ? 'consentChanged' : 'failed'
   }
-  if (activation === 'pending')
-    return activationUnconfirmed ? 'unconfirmed' : 'pending'
+  if (activation === 'pending' || activation === undefined)
+    return activationUnconfirmed ? 'unconfirmed' : activation
   return undefined
 })
 const creditsAdded = computed(() =>
