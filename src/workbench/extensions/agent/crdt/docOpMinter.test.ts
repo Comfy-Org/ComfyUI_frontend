@@ -2362,6 +2362,81 @@ describe('attachDocOpMinter', () => {
     }
   })
 
+  describe('a peer write between refused shared interior writes', () => {
+    function sharedInterior(): TestSource {
+      const subgraph = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const first = createTestSubgraphNode(subgraph)
+      const second = createTestSubgraphNode(subgraph)
+      const interior = new TestSource()
+      withGraphIntentSource('load', () => {
+        graph.add(first)
+        graph.add(second)
+        subgraph.add(interior)
+        interior.widgets![0].value = 20
+      })
+      return interior
+    }
+
+    it.for([
+      { label: 'a different', second: 4 },
+      { label: 'the same', second: 3 }
+    ])(
+      'keeps the peer value when $label refused value follows it',
+      async ({ second }) => {
+        vi.useFakeTimers()
+        try {
+          const interior = sharedInterior()
+          interior.widgets![0].value = 3
+          withGraphIntentSource('agent-remote', () => {
+            interior.widgets![0].value = 30
+          })
+          interior.widgets![0].value = second
+          await vi.runAllTimersAsync()
+
+          expect(interior.widgets![0].value).toBe(30)
+          expect(minted).toEqual([])
+        } finally {
+          vi.useRealTimers()
+        }
+      }
+    )
+
+    it('leaves the peer value alone when no refusal follows it', async () => {
+      vi.useFakeTimers()
+      try {
+        const interior = sharedInterior()
+        interior.widgets![0].value = 3
+        withGraphIntentSource('agent-remote', () => {
+          interior.widgets![0].value = 30
+        })
+        await vi.runAllTimersAsync()
+
+        expect(interior.widgets![0].value).toBe(30)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('restores nothing once the minter detaches', async () => {
+      vi.useFakeTimers()
+      try {
+        const interior = sharedInterior()
+        interior.widgets![0].value = 3
+        withGraphIntentSource('agent-remote', () => {
+          interior.widgets![0].value = 30
+        })
+        interior.widgets![0].value = 4
+        minter.detach()
+        await vi.runAllTimersAsync()
+
+        expect(interior.widgets![0].value).toBe(4)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+  })
+
   it('reports but shows no notice when value control writes a shared interior widget', async () => {
     const subgraph = createTestSubgraph({ rootGraph: graph })
     graph.subgraphs.set(subgraph.id, subgraph)

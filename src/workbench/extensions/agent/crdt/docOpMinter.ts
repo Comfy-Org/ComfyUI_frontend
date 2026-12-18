@@ -1174,6 +1174,22 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   >()
   let restoringIntents = false
 
+  function refusedRestoreKey(event: IntentOf<'set_widget'>): string {
+    return `${event.graphId}:${event.nodeId}:${event.name}`
+  }
+
+  function rebaseRefusedRestore(event: IntentOf<'set_widget'>): void {
+    const key = refusedRestoreKey(event)
+    const queued = pendingRefusedRestores.get(key)
+    if (!queued) return
+    if (isWidgetValue(event.value)) {
+      queued.previous = event.value
+      return
+    }
+    clearTimeout(queued.timer)
+    pendingRefusedRestores.delete(key)
+  }
+
   function scheduleRefusedRestore(
     owner: LGraphNode,
     event: IntentOf<'set_widget'>
@@ -1181,7 +1197,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const { name, value, previous } = event
     if (previous === undefined || !isWidgetValue(previous)) return
     const graph = owner.graph
-    const key = `${graph?.id}:${owner.id}:${name}`
+    const key = refusedRestoreKey(event)
     const queued = pendingRefusedRestores.get(key)
     if (queued) {
       queued.value = value
@@ -2264,7 +2280,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   }
 
   function onIntent(event: GraphIntentEvent): void {
-    if (event.source !== 'local') return
+    if (event.source !== 'local') {
+      if (event.type === 'set_widget') rebaseRefusedRestore(event)
+      return
+    }
     if (deps.isEnabled() && deps.isDocBound()) {
       mintIntent(event)
       return
