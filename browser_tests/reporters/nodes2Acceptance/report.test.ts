@@ -295,6 +295,25 @@ describe('buildSection', () => {
     expect(row.result).toContain(`${SEED_TEST}: ${TIMEOUT}`)
   })
 
+  it('shows the status of a failing test that left no error text', () => {
+    const row = rowNamed(
+      rows(
+        [
+          ...packPair(LORA_TEST, {
+            status: 'failed',
+            error: 'Expected: 3',
+            failedInSetup: false
+          }),
+          ...packPair(SEED_TEST, { status: 'interrupted' })
+        ],
+        'nodes2-acceptance-packs'
+      ),
+      LORA_REQUIREMENT
+    )
+
+    expect(row.result).toContain(`${SEED_TEST}: interrupted`)
+  })
+
   it('names the test that timed out when no other test in the row failed', () => {
     const row = rowNamed(
       rows(
@@ -385,6 +404,36 @@ describe('buildSection', () => {
       [
         sliderControl(),
         nodes2Attempt(IN_TEST_FAILURE),
+        nodes2Attempt({}),
+        ...SLIDER_2D_PASSES
+      ]
+    ],
+    [
+      'fails in setup on one retry and passes on the next',
+      true,
+      [
+        sliderControl(),
+        nodes2Attempt(SETUP_FAILURE),
+        nodes2Attempt({}),
+        ...SLIDER_2D_PASSES
+      ]
+    ],
+    [
+      'is cut off on one retry and passes on the next',
+      true,
+      [
+        sliderControl(),
+        nodes2Attempt({ status: 'interrupted' }),
+        nodes2Attempt({}),
+        ...SLIDER_2D_PASSES
+      ]
+    ],
+    [
+      'passes behind a Litegraph control that fails in the test on one retry and passes on the next',
+      false,
+      [
+        sliderControl({ status: 'failed', error: 'Expected: 1' }),
+        sliderControl(),
         nodes2Attempt({}),
         ...SLIDER_2D_PASSES
       ]

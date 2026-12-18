@@ -144,11 +144,11 @@ describe('acceptanceItems', () => {
   )
 
   it.for([
-    ['punted', "WON'T FIX: minor", 'SKIP', false],
-    ['open', undefined, 'NO RESULT', true]
+    ['punted', 'SKIP', false, "WON'T FIX: minor"],
+    ['non-punted', 'NO RESULT', true, undefined]
   ] as const)(
     'shows a %s pack test that failed only through timeouts or setup as %s',
-    ([text, punted, outcome, blocks]) => {
+    ([text, outcome, blocks, punted]) => {
       expect(
         outcomes([
           section(PACKS, [

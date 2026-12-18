@@ -245,7 +245,6 @@ const invalidWithVerdict = (tested: RefRuns[]) =>
   tested.some(
     (entry) =>
       !consistent(withVerdict(entry.subject)) ||
-      !consistent(withVerdict(entry.classic)) ||
       withVerdict(entry.classic).some((run) => run.status !== 'passed')
   ) ||
   missingEntries(tested).length > 0 ||
