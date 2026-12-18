@@ -146,7 +146,8 @@ function makeNestedPromotedModelGraph({
   innerExecutionId = '65:77',
   sourceOptions = ['existing_model.safetensors'],
   sourceValue = 'stale_model.safetensors',
-  sourceInventory
+  sourceInventory,
+  secondLeafExecutionId
 }: {
   hostValue?: string
   leafActiveExecutionIds?: string[]
@@ -156,6 +157,7 @@ function makeNestedPromotedModelGraph({
   sourceOptions?: string[]
   sourceValue?: string
   sourceInventory?: ComboWidgetInventory
+  secondLeafExecutionId?: string
 } = {}): LGraph {
   const outerLinkId = toLinkId(12)
   const innerLinkId = toLinkId(13)
@@ -183,6 +185,11 @@ function makeNestedPromotedModelGraph({
       input === leafNode.inputs[0] ? sourceWidget : undefined
   })
 
+  const secondLinkId = toLinkId(14)
+  const secondLeaf = secondLeafExecutionId
+    ? makePromotedLeaf(43, sourceWidget, secondLinkId, secondLeafExecutionId)
+    : undefined
+
   const innerWidgetId = widgetId('graph', toNodeId(77), 'inner_ckpt')
   const innerInput = createMockNodeInputSlot({
     name: 'inner_ckpt',
@@ -203,17 +210,24 @@ function makeNestedPromotedModelGraph({
         : undefined,
     subgraph: {
       inputNode: {
-        slots: [{ name: 'inner_ckpt', linkIds: [innerLinkId] }]
+        slots: [
+          {
+            name: 'inner_ckpt',
+            linkIds: secondLeaf ? [innerLinkId, secondLinkId] : [innerLinkId]
+          }
+        ]
       },
-      getLink: (id: number) =>
-        id === innerLinkId
-          ? {
-              resolve: () => ({
-                inputNode: leafNode,
-                input: leafNode.inputs[0]
-              })
-            }
-          : null,
+      getLink: (id: number) => {
+        const leaf =
+          id === innerLinkId
+            ? leafNode
+            : id === secondLinkId
+              ? secondLeaf
+              : null
+        return leaf
+          ? { resolve: () => ({ inputNode: leaf, input: leaf.inputs[0] }) }
+          : null
+      },
       getNodeById: (id: string | number) =>
         String(id) === String(leafNode.id) ? leafNode : null
     },
@@ -264,7 +278,30 @@ function makeNestedPromotedModelGraph({
   })
   stampInputConnectivity(outerNode)
 
-  return makeGraph([outerNode, innerNode, leafNode])
+  return makeGraph(
+    secondLeaf
+      ? [outerNode, innerNode, leafNode, secondLeaf]
+      : [outerNode, innerNode, leafNode]
+  )
+}
+
+function makePromotedLeaf(
+  id: number,
+  widget: IBaseWidget,
+  linkId: ReturnType<typeof toLinkId>,
+  executionId: string
+): LGraphNode {
+  const input = createMockNodeInputSlot({ name: widget.name, link: linkId })
+  const leaf = makeNode(id, 'CheckpointLoaderSimple', [widget], executionId)
+  return Object.assign(leaf, {
+    inputs: [input],
+    isSubgraphNode: () => false,
+    isInputConnected: (slot: number) => slot === 0,
+    getSlotFromWidget: (candidate: IBaseWidget | undefined) =>
+      candidate === widget ? leaf.inputs[0] : undefined,
+    getWidgetFromSlot: (slot: INodeInputSlot | undefined) =>
+      slot === leaf.inputs[0] ? widget : undefined
+  })
 }
 
 const noAssetSupport = () => false
@@ -2444,6 +2481,47 @@ describe('remote combo inventory', () => {
     await verifying
 
     expect(widget.value).toBe('sub/selected.safetensors')
+  })
+
+  it('corrects a promoted host value through a consumer that became active after the scan', async () => {
+    const outerWidgetId = widgetId('graph', toNodeId(65), 'outer_ckpt')
+    let release = () => {}
+    const settled = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const inventory: { status: ComboWidgetInventoryStatus } = {
+      status: 'loading'
+    }
+    const sourceOptions: string[] = []
+    const graph = makeNestedPromotedModelGraph({
+      hostValue: 'sub\\selected.safetensors',
+      sourceOptions,
+      sourceInventory: {
+        getStatus: () => inventory.status,
+        waitForSettled: () => settled
+      },
+      secondLeafExecutionId: '65:77:43'
+    })
+    const scannedConsumer = getNodeByExecutionId(graph, '65:77:42')
+    const laterConsumer = getNodeByExecutionId(graph, '65:77:43')
+    const host = getNodeByExecutionId(graph, '65')
+    assert.exists(scannedConsumer)
+    assert.exists(laterConsumer)
+    assert.exists(host)
+    laterConsumer.mode = 2
+    const candidates = scanNodeModelCandidates(graph, host, noAssetSupport)
+    laterConsumer.mode = 0
+    scannedConsumer.mode = 2
+
+    const verifying = verifyAssetSupportedCandidates(candidates)
+    sourceOptions.push('sub/selected.safetensors')
+    inventory.status = 'ready'
+    release()
+    await verifying
+
+    expect(useWidgetValueStore().getWidget(outerWidgetId)?.value).toBe(
+      'sub/selected.safetensors'
+    )
   })
 
   it('leaves a promoted host value untouched once its last consumer is muted', async () => {

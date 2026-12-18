@@ -397,6 +397,7 @@ function scanAssetWidget(
 function isValueNodeLive({
   rootGraph,
   valueNode,
+  candidateWidgetName,
   promotedSources
 }: ModelWidgetScanTarget): boolean {
   const executionId = getExecutionIdByNode(rootGraph, valueNode)
@@ -407,9 +408,10 @@ function isValueNodeLive({
     return false
   }
   if (!promotedSources) return true
-  return promotedSources.some((source) =>
-    isExecutionPathActive(rootGraph, source.executionId)
-  )
+  return buildPromotedWidgetExecutionSources(
+    executionId,
+    resolveActivePromotedWidgetConsumers(valueNode, candidateWidgetName)
+  ).some((source) => isExecutionPathActive(rootGraph, source.executionId))
 }
 
 function rewriteModelValue(target: ModelWidgetScanTarget, value: string) {
