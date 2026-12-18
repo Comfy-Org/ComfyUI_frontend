@@ -76,7 +76,7 @@ export async function readAutoTopUpActivation(
     throwIfAborted(signal)
     const checkout = await read(signal).catch(() => null)
     throwIfAborted(signal)
-    if (checkout === undefined) return 'retry'
+    if (checkout === undefined && !fulfilled) return 'retry'
     if (checkout?.state === 'fulfilled') {
       fulfilled = true
       if (checkout.auto_top_up_activation !== 'pending')

@@ -155,7 +155,7 @@ describe('watchForTopupBalanceUpdate', () => {
     watchForTopupBalanceUpdate({
       source,
       onBalanceIncreased,
-      hasPurchase: () => true
+      canVerifyReceipt: () => true
     })
     returnToApp()
     await vi.advanceTimersByTimeAsync(60_000)

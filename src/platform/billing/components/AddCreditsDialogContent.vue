@@ -514,7 +514,7 @@ const ports: AddCreditsPorts = {
         const outcome = await read().catch(() => null)
         if (scope.signal.aborted || !ownsCheckout(checkout)) return
         if (checkout !== ownedCheckout || outcome === 'retry') return 'retry'
-        if (outcome !== null) landed(outcome)
+        if (outcome !== null) landed(outcome ?? { status: 'unconfirmed' })
       } finally {
         readingActivation.value = false
       }
@@ -568,8 +568,10 @@ const ports: AddCreditsPorts = {
     }
 
     const stop = watchForTopupBalanceUpdate({
-      hasPurchase: () =>
-        ownsCheckout(ownedCheckout) && ownedCheckout.purchaseId !== undefined,
+      canVerifyReceipt: () =>
+        ownsCheckout(ownedCheckout) &&
+        (ownedCheckout.purchaseId !== undefined ||
+          ownedCheckout.activationSessionId !== undefined),
       onBalanceIncreased: async () => {
         const checkout = ownedCheckout
         if (!ownsCheckout(checkout)) return
