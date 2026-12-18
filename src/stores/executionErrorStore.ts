@@ -448,6 +448,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     }
   }
 
+  /** Opens `rootGraphId`'s error overlay only while it is the root graph on the canvas. */
   function showErrorOverlayIfViewed(rootGraphId: RootGraphId) {
     if (useCanvasStore().rootGraphId === rootGraphId)
       errorOverlayStore.showErrorOverlayIfErrorsTabShown(rootGraphId)
@@ -768,6 +769,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     recordNodeErrors,
     recordSubmissionNodeErrors,
     surfaceNodeErrors,
+    showErrorOverlayIfViewed,
     recordExecutionError,
     recordPromptError,
     recordNodeWarning,

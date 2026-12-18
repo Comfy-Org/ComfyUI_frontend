@@ -3504,6 +3504,7 @@ describe('ComfyApp', () => {
       })
       Reflect.set(target, 'rootGraphInternal', graph)
       onTestFinished(attachLegacyUI(target))
+      useCanvasStore().currentGraph = graph
       workflow.adoptGraph(graph)
       useWorkflowStore().activeWorkflow = markLoaded(workflow)
       vi.spyOn(target, 'graphToPrompt').mockResolvedValue({
@@ -4842,6 +4843,7 @@ describe('ComfyApp', () => {
       }
       Reflect.set(app, 'rootGraphInternal', graph)
       onTestFinished(attachLegacyUI(app))
+      useCanvasStore().currentGraph = graph
       useWorkflowStore().activeWorkflow = markLoaded(workflow)
       vi.spyOn(app, 'graphToPrompt').mockResolvedValue({
         output: promptOutput,
@@ -4869,6 +4871,55 @@ describe('ComfyApp', () => {
       )
       expect(mockCanvas.draw).toHaveBeenCalledWith(true, true)
     })
+
+    it.for([
+      {
+        name: 'an accepted response with node errors',
+        respond: (nodeErrors: Record<string, NodeError>) => ({
+          prompt_id: 'job-1',
+          node_errors: nodeErrors
+        })
+      },
+      {
+        name: 'a rejected submission',
+        respond: (nodeErrors: Record<string, NodeError>) => {
+          throw new PromptExecutionError(
+            {
+              node_errors: nodeErrors,
+              error: {
+                type: 'prompt_outputs_failed_validation',
+                message: 'Prompt outputs failed validation',
+                details: ''
+              }
+            },
+            400
+          )
+        }
+      }
+    ])(
+      'records but does not open the overlay for $name after its workflow leaves the canvas',
+      async ({ respond }) => {
+        prepareEmptyPromptQueue()
+        const queuedRootGraphId = rootGraphIdOf(app)
+        const nodeErrors: Record<string, NodeError> = {
+          '1': nodeError(
+            [validationError('required_input_missing', 'source')],
+            'PreviewAny'
+          )
+        }
+        vi.spyOn(api, 'queuePrompt').mockImplementation(async () => {
+          useCanvasStore().currentGraph = new LGraph()
+          return respond(nodeErrors)
+        })
+
+        await app.queuePrompt(0)
+
+        expect([
+          useExecutionErrorStore().nodeErrorsFor(queuedRootGraphId),
+          useErrorOverlayStore().isErrorOverlayOpenFor(queuedRootGraphId)
+        ]).toEqual([nodeErrors, false])
+      }
+    )
 
     function prepareSkippedOutputsRun() {
       prepareEmptyPromptQueue()
