@@ -18,10 +18,10 @@ import type {
   ResolvedAgentIdentity
 } from './services/agent/agentIdentity'
 
-const distribution = vi.hoisted(() => ({ isCloud: false }))
+const isCloudMock = vi.hoisted(() => vi.fn(() => false))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
-    return distribution.isCloud
+    return isCloudMock()
   }
 }))
 vi.mock(import('@/scripts/api'))
@@ -38,7 +38,6 @@ const identity = ref<SocketIdentity>([null, null, null])
 const readIdentity = () => identity.value
 
 beforeEach(() => {
-  distribution.isCloud = false
   identity.value = [null, null, null]
   agentSocket = createFakeAgentSocket()
   vi.mocked(createAgentEventSource).mockReturnValue(agentSocket.socket)
@@ -216,7 +215,7 @@ describe('useAgentPageSession', () => {
   ])(
     'looks the agent user up after a sign-out: $lookup (cloud: $isCloud)',
     async ({ isCloud, lookup }) => {
-      distribution.isCloud = isCloud
+      isCloudMock.mockReturnValue(isCloud)
       identity.value = ['account-a', 'ws-a', null]
       useAgentPageSession(readIdentity).retainIdentity({
         getIdentity: vi.fn(),
