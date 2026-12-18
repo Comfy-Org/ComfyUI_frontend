@@ -1,4 +1,5 @@
 import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { until } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { compare, valid } from 'semver'
@@ -389,7 +390,15 @@ export const useReleaseStore = defineStore('release', () => {
     if (!isCloud) return null
     const authStore = useAuthStore()
     watchSignedInUser(authStore)
-    return authStore.getAuthHeader().catch(() => null)
+    return authStore.getAuthHeader().catch((cause: unknown) => {
+      reportError(cause, {
+        errorType: 'release_notes_auth_header_failed',
+        surface: 'auth',
+        level: 'warning',
+        sentryMode: 'once_per_page'
+      })
+      return null
+    })
   }
 
   function shouldSkipFetch(): boolean {

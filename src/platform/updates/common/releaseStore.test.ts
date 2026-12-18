@@ -36,6 +36,11 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 
 vi.mock(import('@comfyorg/telemetry'))
 
+const mockReportError = vi.hoisted(() => vi.fn())
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: mockReportError
+}))
+
 // getReleases is shared so tests can stub it, while each service instance
 // keeps its own error, as the real composable does.
 vi.mock(import('@/platform/updates/common/releaseService'), () => {
@@ -883,9 +888,8 @@ describe('useReleaseStore', () => {
     it('still fetches untargeted release notes when auth fails', async () => {
       const store = useReleaseStore()
       const releaseService = useReleaseService()
-      vi.mocked(useAuthStore().getAuthHeader).mockRejectedValue(
-        new Error('not signed in')
-      )
+      const cause = new Error('not signed in')
+      vi.mocked(useAuthStore().getAuthHeader).mockRejectedValue(cause)
       vi.mocked(releaseService.getReleases).mockResolvedValue([mockRelease])
 
       await store.initialize()
@@ -893,6 +897,14 @@ describe('useReleaseStore', () => {
       expect(releaseService.getReleases).toHaveBeenCalledWith(
         expect.objectContaining({ project: 'cloud' }),
         { deployEnvironment: undefined }
+      )
+      expect(mockReportError).toHaveBeenCalledWith(
+        cause,
+        expect.objectContaining({
+          errorType: 'release_notes_auth_header_failed',
+          surface: 'auth',
+          sentryMode: 'once_per_page'
+        })
       )
     })
 
