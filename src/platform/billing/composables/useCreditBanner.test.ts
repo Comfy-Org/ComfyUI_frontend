@@ -6,6 +6,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref, toValue } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { useTelemetry } from '@comfyorg/telemetry'
+import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
+
 import type {
   BalanceInfo,
   SubscriptionInfo
@@ -27,6 +30,7 @@ import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { CreditBannerHarness } from '@/platform/billing/__tests__/CreditBannerHarness'
 
 const open = vi.fn()
+const telemetry = vi.mockObject(new TelemetryRegistry())
 const PLATFORM_URL = 'https://platform.test/profile/billing'
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 
@@ -35,6 +39,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
     return distribution.isCloud
   }
 }))
+vi.mock(import('@comfyorg/telemetry'), { spy: true })
 vi.mock(import('@/platform/billing/composables/useAutoTopUpBannerKind'))
 vi.mock(import('@/platform/billing/composables/useAutoTopUpTaxFacts'))
 vi.mock(import('@/platform/workspace/ports/workspaceIdentity'), () => ({
@@ -104,6 +109,7 @@ function arrange(options: {
     skippedReload: computed(() => skippedReload.value)
   })
   distribution.isCloud = options.isCloud ?? false
+  vi.mocked(useTelemetry).mockReturnValue(telemetry)
   vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled =
     options.unified ?? true
   const subscription = ref(options.subscription ?? personalSubscription)
@@ -117,6 +123,7 @@ function arrange(options: {
       renewalDate: computed(() => '2026-12-15T00:00:00Z'),
       nextCreditRefillAt: computed(() => options.nextCreditRefillAt ?? null),
       billingStatus: computed(() => 'paid' as const),
+      renewalInvoice: computed(() => null),
       manageSubscription: vi.fn(async () => ({ ok: true as const }))
     })
   )
@@ -930,6 +937,67 @@ describe('useCreditBanner', () => {
       expect(
         screen.queryByTestId('billing-banner-credit')
       ).not.toBeInTheDocument()
+    })
+
+    it.for([
+      {
+        skippedReload: OVER_LIMIT,
+        action: 'Change monthly limit',
+        reported: { reason: 'monthly_limit', action: 'change_monthly_limit' }
+      },
+      {
+        skippedReload: NO_ADDRESS,
+        action: 'Update billing address',
+        reported: {
+          reason: 'billing_address_missing',
+          action: 'update_billing_address'
+        }
+      }
+    ] as const)(
+      'reports the $reported.reason notice and its fix without amounts',
+      async ({ skippedReload, action, reported }) => {
+        arrange({ isCloud: true, skippedReload, linkPerDestination: true })
+        const link = within(
+          screen.getByTestId('billing-banner-autoTopUpSkipped')
+        ).getByRole('link', { name: action })
+        link.addEventListener('click', (event) => event.preventDefault())
+
+        await userEvent.click(link)
+
+        expect(
+          telemetry.trackAutoTopUpSkipShown
+        ).toHaveBeenCalledExactlyOnceWith({ reason: reported.reason })
+        expect(
+          telemetry.trackAutoTopUpSkipRecoveryClicked
+        ).toHaveBeenCalledExactlyOnceWith(reported)
+      }
+    )
+
+    it('reports a skipped reload once however often billing re-reads it', async () => {
+      const { skippedReload } = arrange({
+        isCloud: true,
+        skippedReload: OVER_LIMIT
+      })
+
+      skippedReload.value = { ...OVER_LIMIT }
+      await nextTick()
+      skippedReload.value = { ...NO_ADDRESS }
+      await nextTick()
+
+      expect(vi.mocked(telemetry.trackAutoTopUpSkipShown).mock.calls).toEqual([
+        [{ reason: 'monthly_limit' }],
+        [{ reason: 'billing_address_missing' }]
+      ])
+    })
+
+    it('reports no skipped notice that a higher banner hides', () => {
+      arrange({
+        isCloud: true,
+        autoTopUp: 'autoTopUpFailed',
+        skippedReload: OVER_LIMIT
+      })
+
+      expect(telemetry.trackAutoTopUpSkipShown).not.toHaveBeenCalled()
     })
 
     it('hides the skipped notice behind a suppressing banner', () => {

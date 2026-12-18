@@ -850,6 +850,26 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('captures a skipped auto top-up notice and its fix by reason', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      provider.trackAutoTopUpSkipShown({ reason: 'monthly_limit' })
+      provider.trackAutoTopUpSkipRecoveryClicked({
+        reason: 'monthly_limit',
+        action: 'change_monthly_limit'
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        'billing:auto_top_up_skip_shown',
+        { reason: 'monthly_limit' }
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        'billing:auto_top_up_skip_recovery_clicked',
+        { reason: 'monthly_limit', action: 'change_monthly_limit' }
+      )
+    })
+
     it('captures payment recovery impressions and clicks by surface', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
