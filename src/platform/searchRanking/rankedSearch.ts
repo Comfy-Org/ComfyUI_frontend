@@ -1,6 +1,10 @@
 import { isString, memoize } from 'es-toolkit'
 
-import { createTermMatchSearch } from '@/platform/searchRanking/termSearch'
+import type { TermMatch } from '@/platform/searchRanking/termSearch'
+import {
+  createTermMatchSearch,
+  termMatches
+} from '@/platform/searchRanking/termSearch'
 
 type RankScore = number[]
 
@@ -84,10 +88,6 @@ interface RankQuery {
   parts: string[]
 }
 
-type TermMatch = 'literal' | 'typo' | 'approximate'
-
-const matchTiers: readonly TermMatch[] = ['literal', 'typo', 'approximate']
-
 function compactText(text: string): string {
   return text.replace(/[^\p{L}\p{N}]/gu, '')
 }
@@ -141,6 +141,9 @@ export const defaultRankWeights = {
 
 export type RankWeights = typeof defaultRankWeights
 
+/** Tier of a field the query does not match; tuned tiers stay below it. */
+export const unmatchedTier = 9
+
 type RankReason = Exclude<keyof RankWeights, 'deprecated'> | 'unmatched'
 
 interface TextRank {
@@ -153,15 +156,10 @@ function rankText(
   value: RankText,
   weights: RankWeights
 ): TextRank {
-  const [reason, ...rest] = rankTextReason(query, value)
-  const tier = reason === 'unmatched' ? 9 : weights[reason]
-  return { reason, score: [tier, ...rest] }
-}
-
-function rankTextReason(
-  query: RankQuery,
-  value: RankText
-): [RankReason, ...RankScore] {
+  const ranked = (reason: RankReason, ...rest: RankScore): TextRank => ({
+    reason,
+    score: [reason === 'unmatched' ? unmatchedTier : weights[reason], ...rest]
+  })
   const { lower: item, words } = value
   const { text, parts } = query
   const lengthPenalty =
@@ -170,20 +168,20 @@ function rankTextReason(
       Math.min(item.length, text.length) / Math.max(item.length, text.length))
   const length = item.length
   if (item === text || value.compact === query.compact)
-    return ['exact', 0, 0, lengthPenalty]
-  if (item.startsWith(text)) return ['prefix', 0, length, lengthPenalty]
+    return ranked('exact', 0, 0, lengthPenalty)
+  if (item.startsWith(text)) return ranked('prefix', 0, length, lengthPenalty)
   const position = item.indexOf(text)
   if (position !== -1)
-    return [
+    return ranked(
       words.includes(text) ? 'word' : 'substring',
       position + length * 0.5,
       length,
       lengthPenalty
-    ]
+    )
   if (parts.every((part) => words.includes(part))) {
     const indexes = parts.map((part) => words.indexOf(part))
     const span = spanScore(item, Math.min(...indexes), Math.max(...indexes))
-    return ['words', span, length, lengthPenalty]
+    return ranked('words', span, length, lengthPenalty)
   }
   if (parts.every((part) => item.includes(part))) {
     const starts = parts.map((part) => item.indexOf(part))
@@ -192,14 +190,14 @@ function rankTextReason(
     const startsWords = parts.every((part) =>
       words.some((word) => word.startsWith(part))
     )
-    return [
+    return ranked(
       startsWords ? 'wordStarts' : 'substrings',
       span,
       length,
       lengthPenalty
-    ]
+    )
   }
-  return ['unmatched', 0, 0, lengthPenalty]
+  return ranked('unmatched', 0, 0, lengthPenalty)
 }
 
 /** Scores how closely `item` matches `query`, lower first: tier, then position, length and length difference. */
@@ -223,42 +221,37 @@ interface ItemRank extends TextRank {
   deprecated: boolean
 }
 
+const noField: ItemRank = {
+  reason: 'unmatched',
+  field: undefined,
+  deprecated: false,
+  score: [unmatchedTier]
+}
+
 function rankItem(
   query: RankQuery,
   texts: readonly RankText[],
   tieBreak: number | undefined,
   weights: RankWeights
 ): ItemRank {
-  const ranks = texts.map((text) => ({
-    field: text.value,
-    ...rankText(query, text, weights)
-  }))
-  const best = ranks.reduce<(typeof ranks)[number] | undefined>(
-    (best, rank) =>
-      !best || compareRankScores(rank.score, best.score) < 0 ? rank : best,
-    undefined
-  )
-  const [tier = 9, ...rest] = best?.score ?? []
   const deprecated = texts.some(({ lower }) => lower.includes('deprecated'))
-  const penalized =
-    tier + (deprecated && best?.reason !== 'exact' ? weights.deprecated : 0)
-  return {
-    reason: best?.reason ?? 'unmatched',
-    field: best?.field,
-    deprecated,
-    score:
-      tieBreak === undefined
-        ? [penalized, ...rest]
-        : [penalized, tieBreak, ...rest]
-  }
+  const [best = noField] = texts
+    .map((text) => {
+      const { reason, score } = rankText(query, text, weights)
+      const [tier, ...rest] = score
+      const penalty = deprecated && reason !== 'exact' ? weights.deprecated : 0
+      return { reason, field: text.value, score: [tier + penalty, ...rest] }
+    })
+    .sort((a, b) => compareRankScores(a.score, b.score))
+  const [tier, ...rest] = best.score
+  const tieBreaks = tieBreak === undefined ? [] : [tieBreak]
+  return { ...best, deprecated, score: [tier, ...tieBreaks, ...rest] }
 }
 
 /** How a search result ranked: its full score, compared value by value, and why it scored that way. */
 export interface RankedResult<T> extends ItemRank {
   item: T
   match: TermMatch
-  looseTerms: number
-  tieBreak: number | undefined
 }
 
 /** Searches `data` with the shared term matcher, optionally ranking results by match quality instead of keeping data order. */
@@ -305,9 +298,7 @@ export class RankedSearch<T> {
             ...rank,
             item,
             match,
-            looseTerms,
-            tieBreak,
-            score: [matchTiers.indexOf(match), looseTerms, ...rank.score]
+            score: [termMatches.indexOf(match), looseTerms, ...rank.score]
           }
         })
         .sort((a, b) => compareRankScores(a.score, b.score))

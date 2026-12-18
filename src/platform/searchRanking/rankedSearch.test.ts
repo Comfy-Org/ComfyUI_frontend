@@ -5,7 +5,8 @@ import {
   RankedSearch,
   compareRankScores,
   defaultRankWeights,
-  rankScore
+  rankScore,
+  unmatchedTier
 } from '@/platform/searchRanking/rankedSearch'
 
 interface FilterItem {
@@ -23,28 +24,29 @@ const makeSearch = <T extends { name: string }>(
   })
 
 describe('RankedSearch', () => {
-  it('assigns stable ranking tiers for exact, prefix, word, substring, and multi-part matches', () => {
-    const cases = [
-      { query: 'load image', item: 'load image', tier: 0 },
-      { query: 'acmeimage', item: 'ACME_IMAGE', tier: 0 },
-      { query: 'load', item: 'Load Image', tier: 1 },
-      { query: 'image', item: 'LoadImage', tier: 2 },
-      { query: 'cast', item: 'broadcast', tier: 3 },
-      { query: 'batch latent', item: 'LatentBatch', tier: 4 },
-      { query: 'ten bat', item: 'LatentBatch', tier: 5 },
-      { query: 'vae', item: 'KSampler', tier: 9 }
-    ]
+  const tierWeights = {
+    exact: 8,
+    prefix: 7,
+    word: 6,
+    substring: 5,
+    words: 4,
+    wordStarts: 3,
+    substrings: 2,
+    deprecated: 0
+  }
 
-    for (const { query, item, tier } of cases) {
-      expect(rankScore(query, item)[0]).toBe(tier)
-    }
-  })
-
-  it('scores multi-part matches that start words apart from mid-word ones', () => {
-    const weights = { ...defaultRankWeights, wordStarts: 6, substrings: 7 }
-
-    expect(rankScore('prev ima', 'Preview Image', weights)[0]).toBe(6)
-    expect(rankScore('ew age', 'Preview Image', weights)[0]).toBe(7)
+  it.for([
+    { query: 'load image', item: 'load image', tier: tierWeights.exact },
+    { query: 'acmeimage', item: 'ACME_IMAGE', tier: tierWeights.exact },
+    { query: 'load', item: 'Load Image', tier: tierWeights.prefix },
+    { query: 'image', item: 'LoadImage', tier: tierWeights.word },
+    { query: 'cast', item: 'broadcast', tier: tierWeights.substring },
+    { query: 'batch latent', item: 'LatentBatch', tier: tierWeights.words },
+    { query: 'prev ima', item: 'Preview Image', tier: tierWeights.wordStarts },
+    { query: 'ew age', item: 'Preview Image', tier: tierWeights.substrings },
+    { query: 'vae', item: 'KSampler', tier: unmatchedTier }
+  ])('ranks "$query" against $item at tier $tier', ({ query, item, tier }) => {
+    expect(rankScore(query, item, tierWeights)[0]).toBe(tier)
   })
 
   it('penalizes deprecated non-exact matches without penalizing exact matches', () => {
@@ -79,11 +81,30 @@ describe('RankedSearch', () => {
       prefix,
       deprecatedPrefix
     ])
+    expect(
+      new RankedSearch([prefix, deprecatedPrefix], {
+        keys: ['name', 'category'],
+        advancedScoring: true,
+        weights: { ...weights, deprecated: 0 }
+      }).search('image')
+    ).toEqual([deprecatedPrefix, prefix])
+  })
+
+  it('exempts an exact match of a deprecated item even when exact weighs more than prefix', () => {
+    const deprecatedExact = { name: 'Crop', category: 'Crop (DEPRECATED)' }
+    const substring = { name: 'Autocrop', category: 'masks' }
+    const search = new RankedSearch([substring, deprecatedExact], {
+      keys: ['name', 'category'],
+      advancedScoring: true,
+      weights: { ...defaultRankWeights, exact: 2 }
+    })
+
+    expect(search.search('crop')).toEqual([deprecatedExact, substring])
   })
 
   it('orders equally matching items by the tie-breaker', () => {
-    const rare = { name: 'Image Loader' }
-    const frequent = { name: 'Image Saver' }
+    const rare = { name: 'Image Saver' }
+    const frequent = { name: 'Image Loader' }
 
     expect(
       makeSearch(
@@ -113,6 +134,13 @@ describe('RankedSearch', () => {
       camelCaseWord,
       substring,
       deprecated
+    ])
+    expect(search.explain('image').map(({ reason }) => reason)).toEqual([
+      'exact',
+      'prefix',
+      'word',
+      'substring',
+      'prefix'
     ])
   })
 

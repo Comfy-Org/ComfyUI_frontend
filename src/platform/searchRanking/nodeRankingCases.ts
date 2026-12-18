@@ -21,13 +21,11 @@ interface RankingCaseResult {
   top: string | undefined
 }
 
-/** Searches the pinned core nodes as the node search box does, returning the results it shows. */
+const coreNodeSearch = (weights?: RankWeights) =>
+  createNodeRankedSearch(nodes, () => coreNodes.frequencies, weights)
+
 export function searchCoreNodes(weights?: RankWeights) {
-  const search = createNodeRankedSearch(
-    nodes,
-    () => coreNodes.frequencies,
-    weights
-  )
+  const search = coreNodeSearch(weights)
   return (query: string) =>
     search.search(query, shownResults).slice(0, shownResults)
 }
@@ -35,7 +33,7 @@ export function searchCoreNodes(weights?: RankWeights) {
 /** Ranks every case in `nodeSearchRankingCases.json`, giving the 1-based position of its preferred node, or `undefined` when the search does not show it. */
 export function rankCoreNodeCases(weights?: RankWeights): RankingCaseResult[] {
   const search = searchCoreNodes(weights)
-  return rankingCases.map(({ query, first }) => {
+  return Object.entries(rankingCases).map(([query, first]) => {
     const names = search(query).map(({ name }) => name)
     const index = names.indexOf(first)
     return {
@@ -56,16 +54,13 @@ function isNumericColumn(rows: readonly (readonly string[])[], column: number) {
 }
 
 /** Lays out rows, the first being the header, as columns padded to their widest cell, right-aligning columns of numbers. */
-export function formatTable(
-  rows: readonly (readonly string[])[],
-  indent = '  '
-): string[] {
+export function formatTable(rows: readonly (readonly string[])[]): string[] {
   const widths = rows[0].map((_, column) =>
     Math.max(...rows.map((row) => row[column].length))
   )
   const numeric = widths.map((_, column) => isNumericColumn(rows, column))
   return rows.map((row) =>
-    `${indent}${row
+    `  ${row
       .map((cell, column) =>
         numeric[column]
           ? cell.padStart(widths[column])
@@ -119,13 +114,8 @@ function resultRow(
 const caseHeading = ({ query, first, rank }: RankingCaseResult) =>
   `${rank === 1 ? '✓' : '✗'} "${query}" wants ${first} (${rank === undefined ? 'not shown' : `rank ${rank}`})`
 
-/** Explains the top results of every ranking case: each one's score, compared column by column, and the match and tier behind it. */
 export function explainCoreNodeCases(weights?: RankWeights): string {
-  const search = createNodeRankedSearch(
-    nodes,
-    () => coreNodes.frequencies,
-    weights
-  )
+  const search = coreNodeSearch(weights)
   const legend = [
     'Results sort by Match (literal, typo, approximate), then each number left to right: lower first, except Uses, higher first.',
     'Tier comes from the weight named in Reason, plus the deprecated penalty.'

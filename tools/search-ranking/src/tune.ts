@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util'
 
-import { groupBy, mapValues } from 'es-toolkit'
+import { groupBy, mapValues, range } from 'es-toolkit'
 import { z } from 'zod'
 
 import {
@@ -9,15 +9,27 @@ import {
   rankCoreNodeCases
 } from '../../../src/platform/searchRanking/nodeRankingCases'
 import type { RankWeights } from '../../../src/platform/searchRanking/rankedSearch'
-import { defaultRankWeights } from '../../../src/platform/searchRanking/rankedSearch'
+import {
+  defaultRankWeights,
+  unmatchedTier
+} from '../../../src/platform/searchRanking/rankedSearch'
 
 type CaseResults = ReturnType<typeof rankCoreNodeCases>
 
-const sweptValues = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+const sweptValues = range(unmatchedTier)
 
 const weightOverrides = z
-  .object(mapValues(defaultRankWeights, () => z.number().optional()))
+  .object(
+    mapValues(defaultRankWeights, (_, key) =>
+      (key === 'deprecated'
+        ? z.number()
+        : z.number().lt(unmatchedTier)
+      ).optional()
+    )
+  )
   .strict()
+
+const weightKeys = weightOverrides.keyof().options
 
 function parseWeights(json: string | undefined): RankWeights {
   return {
@@ -54,7 +66,7 @@ function singleWeightChanges(
   weights: RankWeights,
   baseline: CaseResults
 ): WeightChange[] {
-  return (Object.keys(weights) as (keyof RankWeights)[]).flatMap((key) =>
+  return weightKeys.flatMap((key) =>
     sweptValues
       .filter((value) => value !== weights[key])
       .map((value) => ({
@@ -101,77 +113,72 @@ function valueRuns(values: number[]): string {
     .join(',')
 }
 
-function section(title: string, lines: string[], none: string): string[] {
-  return [title, ...(lines.length ? lines : [`  ${none}`])]
+function section(
+  title: string,
+  header: string[],
+  rows: string[][],
+  none: string
+): string[] {
+  return [
+    title,
+    ...(rows.length ? formatTable([header, ...rows]) : [`  ${none}`])
+  ]
 }
 
 function weightsSection(weights: RankWeights): string[] {
-  return section(
+  return [
     'Weights',
-    formatTable([
+    ...formatTable([
       ['Weight', 'Value', ''],
-      ...(Object.keys(weights) as (keyof RankWeights)[]).map((key) => [
+      ...weightKeys.map((key) => [
         key,
         String(weights[key]),
         weights[key] === defaultRankWeights[key]
           ? ''
           : `was ${defaultRankWeights[key]}`
       ])
-    ]),
-    'none'
-  )
+    ])
+  ]
 }
 
 function comparisonSection(results: CaseResults): string[] {
   const { fixed, broken } = changedCases(rankCoreNodeCases(), results)
-  return section(
+  return [
     'Against the current weights',
-    formatTable([
-      ['', 'Cases'],
-      ['Fixes', listQueries(fixed)],
-      ['Breaks', listQueries(broken)]
-    ]).slice(1),
-    'no change'
-  )
+    `  Fixes   ${listQueries(fixed)}`,
+    `  Breaks  ${listQueries(broken)}`
+  ]
 }
 
 function failingSection(results: CaseResults): string[] {
-  const failing = results.filter(({ rank }) => rank !== 1)
   return section(
     'Failing cases',
-    failing.length
-      ? formatTable([
-          ['Query', 'Wants', 'Rank', 'Top'],
-          ...failing.map(({ query, first, rank, top }) => [
-            query,
-            first,
-            rank === undefined ? 'not shown' : String(rank),
-            top ?? 'nothing'
-          ])
-        ])
-      : [],
+    ['Query', 'Wants', 'Rank', 'Top'],
+    results
+      .filter(({ rank }) => rank !== 1)
+      .map(({ query, first, rank, top }) => [
+        query,
+        first,
+        rank === undefined ? 'not shown' : String(rank),
+        top ?? 'nothing'
+      ]),
     'none'
   )
 }
 
 function sweepSection(weights: RankWeights, results: CaseResults): string[] {
-  const changes = sweep(weights, results)
   return section(
     'Changing one weight at a time',
-    changes.length
-      ? formatTable([
-          ['Change', 'Fixes', 'Breaks', 'Cases'],
-          ...changes.map(({ key, values, fixed, broken }) => [
-            `${key}=${valueRuns(values)}`,
-            String(fixed.length),
-            String(broken.length),
-            [
-              ...fixed.map(({ query }) => `+${query}`),
-              ...broken.map(({ query }) => `-${query}`)
-            ].join(', ')
-          ])
-        ])
-      : [],
+    ['Change', 'Fixes', 'Breaks', 'Cases'],
+    sweep(weights, results).map(({ key, values, fixed, broken }) => [
+      `${key}=${valueRuns(values)}`,
+      String(fixed.length),
+      String(broken.length),
+      [
+        ...fixed.map(({ query }) => `+${query}`),
+        ...broken.map(({ query }) => `-${query}`)
+      ].join(', ')
+    ]),
     'no single change alters any case'
   )
 }
