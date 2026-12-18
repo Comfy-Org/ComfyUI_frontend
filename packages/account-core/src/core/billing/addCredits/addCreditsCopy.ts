@@ -118,6 +118,8 @@ export const ADD_CREDITS_COPY = {
   'autoTopUpOn.noLimit': 'No monthly limit.',
   'autoTopUpOn.done': 'Done',
   'autoTopUpFailed.title': "Auto top-up didn't turn on",
+  'autoTopUpFailed.consentChanged':
+    "Your credits were added. We didn't turn on auto top-up because the settings, card, or spending limit changed during checkout.",
   'autoTopUpFailed.body':
     'Your credits were added. Set up auto top-up in Billing to try again.',
   'autoTopUpUnconfirmed.title': 'Credits added',

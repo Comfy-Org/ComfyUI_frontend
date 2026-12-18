@@ -11,7 +11,10 @@ function autoTopUpActivationOutcome(
   checkout: HostedTopupCheckout
 ): AutoTopUpActivationOutcome | undefined {
   const settings = checkout.auto_top_up
-  if (checkout.auto_top_up_activation === 'failed') return { status: 'failed' }
+  if (checkout.auto_top_up_activation === 'failed')
+    return checkout.auto_top_up_activation_reason === 'consent_changed'
+      ? { status: 'consent_changed' }
+      : { status: 'failed' }
   if (checkout.auto_top_up_activation !== 'on' || !settings) return undefined
   return {
     status: 'on',

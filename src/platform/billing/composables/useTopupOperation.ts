@@ -109,6 +109,21 @@ export function useTopupOperation() {
       : { url: checkout_url, sessionId: session_id }
   }
 
+  async function isTopupPurchaseExpired(
+    purchaseId: string,
+    signal: AbortSignal
+  ) {
+    if (sdkStore) return sdkStore.isTopupPurchaseExpired(purchaseId, signal)
+    try {
+      const purchase = await billingApi.getTopupPurchase(purchaseId, signal)
+      return (
+        purchase.purchase_id === purchaseId && purchase.status === 'expired'
+      )
+    } catch {
+      return false
+    }
+  }
+
   async function openTopupPurchase(
     amountCents: number,
     signal: AbortSignal,
@@ -187,6 +202,7 @@ export function useTopupOperation() {
     dismissOperation,
     adoptPendingOperation,
     openTopupPurchase,
+    isTopupPurchaseExpired,
     quoteTopup
   }
 }

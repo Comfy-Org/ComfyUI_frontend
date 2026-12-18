@@ -23,6 +23,7 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { readAutoTopUpActivation } from '@/platform/billing/addCredits/autoTopUpActivation'
 import { billingApi } from '@/platform/billing/api/billingApi'
+import type { useTopupOperation } from '@/platform/billing/composables/useTopupOperation'
 import {
   autoTopUpCard,
   loadedAutoTopUp
@@ -69,6 +70,8 @@ type BalanceIncreased = Parameters<
 const RETURN_URL = 'https://billing.comfy.org/return/topup'
 const CHECKOUT_URL = 'https://checkout.stripe.com/c/pay/cs_1'
 
+type TopupOperation = ReturnType<typeof useTopupOperation>
+
 const hoisted = vi.hoisted(() => ({
   createHostedCheckout: vi.fn(),
   setupUrl: vi.fn<() => Promise<string | null>>(),
@@ -79,19 +82,16 @@ const hoisted = vi.hoisted(() => ({
   reopenTopUp: vi.fn<() => Promise<unknown>>(async () => undefined),
   showSubscription: vi.fn<() => Promise<boolean>>(async () => true),
   cloudTabNavigate: vi.fn<(url: string) => void>(),
-  paymentConfigured: true,
-  hostedCheckoutRequired: false,
+  quoteTopup: vi.fn<TopupOperation['quoteTopup']>(async () => ({
+    credits: 10_550,
+    paymentConfigured: true,
+    hostedCheckoutRequired: false
+  })),
+  isTopupPurchaseExpired: vi.fn<TopupOperation['isTopupPurchaseExpired']>(
+    async () => false
+  ),
   planLine: undefined as AddCreditsPlanLine | undefined,
-  openTopupPurchase:
-    vi.fn<
-      (
-        amountCents: number,
-        signal: AbortSignal,
-        autoTopUp: unknown
-      ) => Promise<
-        { purchaseId: string; offersEnrollment: boolean } | undefined
-      >
-    >(),
+  openTopupPurchase: vi.fn<TopupOperation['openTopupPurchase']>(),
   billingWebTopupUrl:
     vi.fn<
       (
@@ -129,11 +129,8 @@ vi.mock(
         dismissOperation: vi.fn(),
         adoptPendingOperation: vi.fn(),
         openTopupPurchase: hoisted.openTopupPurchase,
-        quoteTopup: async () => ({
-          credits: 10_550,
-          paymentConfigured: hoisted.paymentConfigured,
-          hostedCheckoutRequired: hoisted.hostedCheckoutRequired
-        })
+        quoteTopup: hoisted.quoteTopup,
+        isTopupPurchaseExpired: hoisted.isTopupPurchaseExpired
       })
     }
   }
@@ -386,6 +383,22 @@ describe('AddCreditsDialogContent auto top-up with the purchase', () => {
     expect(
       await screen.findByTestId('add-credits-auto-top-up-on')
     ).toBeVisible()
+  })
+
+  it('keeps changed consent separate from setup failures on a paid session', async () => {
+    hoisted.setupUrl.mockResolvedValue(
+      'https://platform.test/profile/billing?auto_top_up=setup'
+    )
+    await payWithAutoTopUp({
+      auto_top_up_activation: 'failed',
+      auto_top_up_activation_reason: 'consent_changed'
+    })
+    await hoisted.balanceIncreased!()
+    expect(
+      await screen.findByText(/credits were added.*changed during checkout/i)
+    ).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Set up' })).toBeNull()
+    expect(hoisted.setupUrl).not.toHaveBeenCalled()
   })
 
   it('shows the served activation failure', async () => {
@@ -815,7 +828,6 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
       sessionId: 'cs_1'
     })
     hoisted.billingWebTopupUrl.mockReturnValue(TOPUP_PAGE)
-    hoisted.paymentConfigured = true
     hoisted.openTopupPurchase.mockReset()
     let purchases = 0
     hoisted.openTopupPurchase.mockImplementation(async () => ({
@@ -825,9 +837,19 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
   })
 
   afterEach(() => {
-    hoisted.hostedCheckoutRequired = false
     vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = false
   })
+
+  function quoteForCheckout(
+    hostedCheckoutRequired: boolean,
+    paymentConfigured = true
+  ) {
+    hoisted.quoteTopup.mockResolvedValue({
+      credits: 10_550,
+      paymentConfigured,
+      hostedCheckoutRequired
+    })
+  }
 
   async function enroll() {
     const { user } = renderDialog({ atCheckout: true })
@@ -841,8 +863,7 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
   it.for(['desktop', 'flag off', 'blocked popup', 'no payment configuration'])(
     'keeps taxed enrollment on the same purchase with %s',
     async (route) => {
-      hoisted.hostedCheckoutRequired = true
-      hoisted.paymentConfigured = route !== 'no payment configuration'
+      quoteForCheckout(true, route !== 'no payment configuration')
       vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled =
         route !== 'flag off'
       if (route === 'desktop') vi.stubGlobal('__comfyDesktop2', {})
@@ -892,7 +913,7 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
   it.for(['desktop', 'blocked popup', 'flag off', 'unanswered request'])(
     'opens a new credits-only purchase after declining unavailable enrollment with %s',
     async (route) => {
-      hoisted.hostedCheckoutRequired = true
+      quoteForCheckout(true)
       vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled =
         route !== 'flag off'
       if (route === 'desktop') vi.stubGlobal('__comfyDesktop2', {})
@@ -950,8 +971,35 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
     }
   )
 
+  it.for([false, true])(
+    'only replaces the reopened purchase on confirmed expiry (%s)',
+    async (expired) => {
+      quoteForCheckout(true)
+      hoisted.isTopupPurchaseExpired.mockResolvedValue(expired)
+      const user = await enroll()
+      await user.click(
+        await screen.findByRole('button', { name: 'Reopen checkout' })
+      )
+      await waitFor(() =>
+        expect(hoisted.cloudTabNavigate).toHaveBeenCalledTimes(2)
+      )
+      expect(hoisted.isTopupPurchaseExpired).toHaveBeenCalledExactlyOnceWith(
+        'tpp_1',
+        expect.any(AbortSignal)
+      )
+      expect(hoisted.openTopupPurchase).toHaveBeenCalledTimes(expired ? 2 : 1)
+      expect(hoisted.billingWebTopupUrl).toHaveBeenLastCalledWith(
+        5000,
+        expect.objectContaining({ threshold_credits: 1000 }),
+        undefined,
+        expired ? 'tpp_2' : 'tpp_1'
+      )
+      expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
+    }
+  )
+
   it('never falls back to ordinary checkout if replacing enrollment fails', async () => {
-    hoisted.hostedCheckoutRequired = true
+    quoteForCheckout(true)
     hoisted.openTopupPurchase
       .mockResolvedValueOnce({ purchaseId: 'tpp_1', offersEnrollment: false })
       .mockResolvedValueOnce(undefined)
@@ -1029,7 +1077,7 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
     async ({ on, page, opens, noPurchase, unconfigured }) => {
       vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = on
       hoisted.billingWebTopupUrl.mockReturnValue(page)
-      hoisted.paymentConfigured = !unconfigured
+      quoteForCheckout(false, !unconfigured)
       if (noPurchase) hoisted.openTopupPurchase.mockResolvedValue(undefined)
       const { user } = renderDialog({ atCheckout: false })
 

@@ -702,11 +702,15 @@ export function useFullPageTopup() {
     recovery: PurchaseRecovery
   ) {
     purchaseState.value = purchase
-    if (
-      page.value.kind === 'terminal' &&
-      (page.value.operation || paidRecovery.value)
-    )
-      return
+    if (page.value.kind === 'terminal') {
+      if (page.value.operation || paidRecovery.value) return
+      if (recovery.kind === 'paid') {
+        const activation = purchase.autoTopUpActivation
+        if (activation === 'failed' || activation === 'on')
+          receiptLookup.start()
+        return
+      }
+    }
     if (recovery.kind !== 'follow') return stopPurchase(recovery)
     paidRecovery.value = recovery
     if (page.value.kind === 'capture')
@@ -720,16 +724,17 @@ export function useFullPageTopup() {
       (processingEnrollment.value ||
         paidPurchase.value?.autoTopUpActivation === 'pending')
   )
+  const activationUnconfirmed = shallowRef(false)
   let checkingActivation = false
   let activationChecksLeft = 0
   async function checkActivation() {
-    if (!purchaseId || checkingActivation) return
-    if (activationChecksLeft === 0) return activationPoll.pause()
+    if (!purchaseId || checkingActivation || activationChecksLeft === 0) return
     activationChecksLeft--
     checkingActivation = true
     try {
       const read = await topup.readTopupPurchase(purchaseId)
       if (
+        activationPoll.isActive.value &&
         awaitingActivation.value &&
         read.status === 'ok' &&
         read.value.purchaseId === purchaseId &&
@@ -738,6 +743,10 @@ export function useFullPageTopup() {
         await followPaidEnrollment(read.value, purchaseRecovery(read))
     } finally {
       checkingActivation = false
+      if (activationChecksLeft === 0 && awaitingActivation.value) {
+        activationPoll.pause()
+        activationUnconfirmed.value = true
+      }
     }
   }
   const activationPoll = useIntervalFn(
@@ -746,6 +755,7 @@ export function useFullPageTopup() {
     { immediate: false }
   )
   watch(awaitingActivation, (pending) => {
+    activationUnconfirmed.value = false
     if (!pending) return activationPoll.pause()
     activationChecksLeft = Math.ceil(
       OPERATION_POLL_BUDGET.defaultMs / OPERATION_POLL_TIMING.parkedMs
@@ -1078,6 +1088,7 @@ export function useFullPageTopup() {
     paysOnce,
     autoTopUpConsent,
     enrollmentConfirmed,
+    activationUnconfirmed,
     paidPurchase,
     autoTopUpPaysHosted,
     hostedTax,

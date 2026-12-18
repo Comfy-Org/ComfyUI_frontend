@@ -27,6 +27,7 @@ const {
   paysOnce,
   autoTopUpConsent,
   enrollmentConfirmed,
+  activationUnconfirmed,
   paidPurchase,
   autoTopUpPaysHosted,
   hostedTax,
@@ -141,6 +142,7 @@ function openBillingSettings() {
     v-if="ending"
     :screen="ending"
     :paid-purchase
+    :activation-unconfirmed
     :workspace="endingWorkspace"
     :closes-itself="openedByScript"
     @close="close"

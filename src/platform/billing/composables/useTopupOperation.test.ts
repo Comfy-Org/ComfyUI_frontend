@@ -162,6 +162,43 @@ describe('useTopupOperation', () => {
     }
   )
 
+  it.for([false, true])(
+    'requires a matching expired purchase to restart with SDK %s',
+    async (enabled) => {
+      flagState.billingSdkRailEnabled = enabled
+      const { isTopupPurchaseExpired } = useTopupOperation()
+      const signal = new AbortController().signal
+      for (const [purchaseId, status, expired] of [
+        ['other', 'expired', false],
+        ['tpp_1', 'processing', false],
+        ['tpp_1', 'paid', false],
+        ['tpp_1', 'expired', true]
+      ] as const) {
+        vi.spyOn(billingApi, 'getTopupPurchase').mockResolvedValue({
+          purchase_id: purchaseId,
+          status,
+          amount_cents: 5000,
+          expires_at: '2026-01-01T00:00:00Z'
+        })
+        vi.mocked(harness.sdk.topup.readTopupPurchase).mockResolvedValue({
+          status: 'ok',
+          value: { purchaseId, status, amountCents: 5000 }
+        })
+        await expect(isTopupPurchaseExpired('tpp_1', signal)).resolves.toBe(
+          expired
+        )
+      }
+      vi.mocked(billingApi.getTopupPurchase).mockRejectedValue(
+        new Error('offline')
+      )
+      vi.mocked(harness.sdk.topup.readTopupPurchase).mockResolvedValue({
+        status: 'error',
+        code: 'REQUEST_FAILED'
+      })
+      await expect(isTopupPurchaseExpired('tpp_1', signal)).resolves.toBe(false)
+    }
+  )
+
   it('issues through the billing context while the SDK rail is off', async () => {
     flagState.billingSdkRailEnabled = false
     const response: CreateTopupResponse = {

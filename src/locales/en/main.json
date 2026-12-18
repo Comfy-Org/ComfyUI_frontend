@@ -7887,6 +7887,7 @@
     },
     "autoTopUpFailed": {
       "title": "Auto top-up didn't turn on",
+      "consentChanged": "Your credits were added. We didn't turn on auto top-up because the settings, card, or spending limit changed during checkout.",
       "body": "Your credits were added. Set up auto top-up in Billing to try again."
     },
     "autoTopUpUnconfirmed": {

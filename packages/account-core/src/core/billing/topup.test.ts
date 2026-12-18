@@ -1151,6 +1151,43 @@ describe('server-owned top-up purchases', () => {
     ])
   })
 
+  it('reads the same numeric enrollment terms on purchase creation and retrieval', async () => {
+    const { command, answer } = harness()
+    const settings = {
+      threshold_credits: 1000,
+      target_credits: 5000,
+      monthly_budget_cents: 7500
+    }
+    const offer = {
+      purchase_id: 'tpp_1',
+      status: 'open',
+      amount_cents: 2500,
+      expires_at: PURCHASE.expires_at,
+      auto_top_up: settings,
+      effective_monthly_budget_cents: 7500,
+      auto_top_up_consent_token: 'consent-1',
+      auto_top_up_save_card: false
+    }
+    answer('POST', TOPUP_PURCHASES_ROUTE, httpOk(offer))
+    answer('GET', `${TOPUP_PURCHASES_ROUTE}/tpp_1`, httpOk(offer))
+    const expected = {
+      status: 'ok',
+      value: {
+        purchaseId: 'tpp_1',
+        autoTopUp: settings,
+        effectiveMonthlyBudgetCents: 7500,
+        autoTopUpConsentToken: 'consent-1',
+        autoTopUpSaveCard: false
+      }
+    }
+    await expect(
+      command.createTopupPurchase({ amountCents: 2500, autoTopUp: settings })
+    ).resolves.toMatchObject(expected)
+    await expect(command.readTopupPurchase('tpp_1')).resolves.toMatchObject(
+      expected
+    )
+  })
+
   it('preserves the reason that a paid purchase left auto top-up unchanged', async () => {
     const { command, answer } = harness()
     answer(

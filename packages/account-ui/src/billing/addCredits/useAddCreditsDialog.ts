@@ -233,6 +233,7 @@ export function useAddCreditsDialog(options: AddCreditsDialogOptions) {
   function setupUrlAfterPaying(
     activation: AutoTopUpActivationOutcome | undefined
   ): Promise<string | null> {
+    if (activation?.status === 'consent_changed') return Promise.resolve(null)
     const asks =
       activation?.status === 'failed' || acceptedRequest.kind === 'not_offered'
     return asks ? setupUrl() : Promise.resolve(null)

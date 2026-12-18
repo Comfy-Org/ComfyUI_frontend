@@ -321,7 +321,12 @@ const autoTopUpResult = computed(() => {
     return { unconfirmed: true, linkUrl: billingLink.value }
   if (current.step === 'auto_top_up_failed')
     return {
-      linkUrl: linkTo(autoTopUpSetupHidden ? undefined : current.setupUrl)
+      consentChanged: current.consentChanged,
+      linkUrl: linkTo(
+        autoTopUpSetupHidden || current.consentChanged
+          ? undefined
+          : current.setupUrl
+      )
     }
   return undefined
 })

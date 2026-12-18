@@ -1659,6 +1659,60 @@ describe('FullPageTopupView confirming hosted enrollment', () => {
     expect(screen.queryByText(/auto top-up couldn't be turned on/)).toBeNull()
   })
 
+  it('finds a late receipt after activation settles without an operation ID', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { purchase, fake, readTopupPurchase } = renderPurchase(
+      offer({ status: 'paid', autoTopUpActivation: 'pending' }),
+      { topupQuote: HOSTED_QUOTE },
+      path
+    )
+    await screen.findByText(/Turning on auto top-up/)
+    purchase.read = offer({ status: 'paid', autoTopUpActivation: 'failed' })
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+    expect(screen.getByTestId('checkout-ending-auto-top-up')).toHaveTextContent(
+      /couldn't be turned on/
+    )
+    const receipt = settledTopup({
+      amountChargedCents: 2716,
+      creditsAdded: 5275
+    })
+    purchase.read = offer({ status: 'paid', billingOpId: receipt.id })
+    fake.recover.mockResolvedValue({ status: 'ok', value: receipt })
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+    expect(screen.getByTestId('checkout-ending-receipt')).toHaveTextContent(
+      'Added+5,275Amount paid$27.16'
+    )
+    expect(screen.getByTestId('checkout-ending-auto-top-up')).toHaveTextContent(
+      /couldn't be turned on/
+    )
+    const reads = readTopupPurchase.mock.calls.length
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+    expect(readTopupPurchase).toHaveBeenCalledTimes(reads)
+    expect(fake.createInteractiveTopup).not.toHaveBeenCalled()
+  })
+
+  it('respects changed consent on the bound operation when the purchase lacks an outcome', async () => {
+    const receipt = settledTopup({
+      amountChargedCents: 2500,
+      creditsAdded: 5275,
+      autoTopUpActivation: 'failed',
+      autoTopUpActivationReason: 'consent_changed'
+    })
+    renderPurchase(
+      offer({ status: 'paid', billingOpId: receipt.id }),
+      { topupQuote: HOSTED_QUOTE, recover: { status: 'ok', value: receipt } },
+      path
+    )
+    const note = await screen.findByTestId('checkout-ending-auto-top-up')
+    expect(screen.getByRole('status')).toContainElement(note)
+    expect(note).toHaveTextContent(
+      /credits were added.*changed during checkout/i
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Turn it on in Billing settings' })
+    ).toBeNull()
+  })
+
   it('keeps checking activation after a slow read and reports a delayed failure', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const pending = offer({ status: 'paid', autoTopUpActivation: 'pending' })
@@ -1735,6 +1789,9 @@ describe('FullPageTopupView confirming hosted enrollment', () => {
       value: settledTopup({ amountChargedCents: 2500, creditsAdded: 5275 })
     })
     await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
+    expect(screen.getByTestId('checkout-ending-receipt')).toHaveTextContent(
+      'Added+5,275Amount paid$25.00'
+    )
     expect(
       screen.getByText(/credits were added.*auto top-up couldn't be turned on/)
     ).toBeVisible()
@@ -1813,7 +1870,13 @@ describe('FullPageTopupView confirming hosted enrollment', () => {
     expect(reads).toBeGreaterThan(2)
     await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
     expect(readTopupPurchase).toHaveBeenCalledTimes(reads)
-    expect(screen.getByText(/Turning on auto top-up/)).toBeVisible()
+    expect(screen.getByTestId('checkout-ending-auto-top-up')).toHaveTextContent(
+      /couldn't confirm.*check.*Billing/i
+    )
+    expect(screen.queryByText(/Turning on auto top-up/)).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Turn it on in Billing settings' })
+    ).toBeNull()
     expect(screen.queryByRole('button', { name: 'Add credits' })).toBeNull()
     expect(hosted).not.toHaveBeenCalled()
   })

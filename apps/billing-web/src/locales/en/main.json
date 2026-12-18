@@ -327,6 +327,7 @@
         },
         "autoTopUp": {
           "pending": "Turning on auto top-up…",
+          "unconfirmed": "Your credits were added. We couldn't confirm whether auto top-up turned on. Check your settings in Billing.",
           "consentChanged": "Your credits were added. We didn't turn on auto top-up because the settings, card, or spending limit changed during checkout.",
           "failed": "Your credits were added, but auto top-up couldn't be turned on.",
           "openBilling": "Turn it on in Billing settings"

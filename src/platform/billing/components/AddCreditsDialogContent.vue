@@ -124,8 +124,13 @@ const { canTopUp, topUpDenial, canOpenPlans } = useBillingCapabilities()
 const autoTopUpOffer = useAutoTopUpSetupOffer()
 const autoTopUpChoice = useAddCreditsAutoTopUpOffer()
 const { payment: processingPayment } = useProcessingTopupPayment()
-const { topupOperation, createHostedCheckout, openTopupPurchase, quoteTopup } =
-  useTopupOperation()
+const {
+  topupOperation,
+  createHostedCheckout,
+  openTopupPurchase,
+  isTopupPurchaseExpired,
+  quoteTopup
+} = useTopupOperation()
 const planLine = useAddCreditsPlanLine()
 
 const negativeBalanceCredits = computed(() => {
@@ -240,7 +245,7 @@ let requiredPurchase:
       generation: number
       amountCents: number
       selection: AutoTopUpActivation | undefined
-      url: string | undefined
+      link: { purchaseId: string; url: string } | undefined
     }
   | undefined
 
@@ -260,21 +265,24 @@ function opensBillingWeb(amountCents: number): boolean {
   )
 }
 
-async function billingWebPurchaseUrl(
+async function billingWebPurchaseLink(
   amountCents: number,
   signal: AbortSignal,
   autoTopUp: AutoTopUpActivation | undefined,
   requiresEnrollment: boolean
-): Promise<string | undefined> {
+) {
   const purchase = await openTopupPurchase(amountCents, signal, autoTopUp)
   if (!purchase || (requiresEnrollment && !purchase.offersEnrollment))
     return undefined
-  return billingWebTopupUrl(
+  const url = billingWebTopupUrl(
     amountCents,
     autoTopUp,
     workspaceIdentity.activeWorkspaceId ?? undefined,
     purchase.purchaseId
   )
+  return url === undefined
+    ? undefined
+    : { url, purchaseId: purchase.purchaseId }
 }
 
 async function openBillingWebCheckout(
@@ -290,7 +298,7 @@ async function openBillingWebCheckout(
   if (!balance.value) await Promise.allSettled([fetchBalance()])
   if (signal.aborted || !ownsCheckout(checkout))
     return { status: 'error', refusal: { kind: 'checkout_failed' } }
-  const url = await billingWebPurchaseUrl(
+  const link = await billingWebPurchaseLink(
     amountCents,
     signal,
     autoTopUp,
@@ -303,8 +311,9 @@ async function openBillingWebCheckout(
       generation: checkout.generation,
       amountCents,
       selection: autoTopUp,
-      url
+      link
     }
+  const url = link?.url
   if (url === undefined) {
     if (!requiresPurchase)
       return createHostedTopupCheckout(amountCents, signal, autoTopUp)
@@ -404,8 +413,15 @@ const ports: AddCreditsPorts = {
       requiredPurchase.amountCents === amountCents
         ? requiredPurchase
         : undefined
-    if (retry?.url && retry.selection === autoTopUp)
-      return { status: 'ok', url: retry.url }
+    if (retry?.link && retry.selection === autoTopUp) {
+      const expired = await isTopupPurchaseExpired(
+        retry.link.purchaseId,
+        signal
+      )
+      if (signal.aborted || !ownsCheckout(retry) || retry !== requiredPurchase)
+        return { status: 'error', refusal: { kind: 'checkout_failed' } }
+      if (!expired) return { status: 'ok', url: retry.link.url }
+    }
     const requiresPurchase =
       retry !== undefined ||
       (autoTopUp !== undefined &&
