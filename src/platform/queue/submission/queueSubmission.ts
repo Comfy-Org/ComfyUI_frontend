@@ -64,7 +64,11 @@ import {
   servedRunRefusal,
   withRefusalReason
 } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
-import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
+import {
+  currentProjectId,
+  isAbortError,
+  isProjectChangedAbort
+} from '@/platform/remote/ingest/selectedProject'
 import { rescanAndSurfaceMissingNodes } from '@/platform/workflowErrors/nodeReplacement/missingNodeScan'
 import {
   handledReleaseChange,
@@ -149,6 +153,7 @@ interface QueueingScope {
   queueingWorkflowKey: string | undefined
   queueingGraph: LGraph
   queueingGraphGeneration: number
+  queueingProjectId: string | undefined
 }
 
 function hasQueueingScopeChanged(
@@ -360,6 +365,7 @@ export class QueueSubmission {
         queueingWorkflow?.instanceId ?? queueingWorkflow?.path,
       queueingGraph,
       queueingGraphGeneration: getGraphLoadGeneration(queueingGraph),
+      queueingProjectId: currentProjectId(),
       imageRun
     })
     api.dispatchCustomEvent('promptQueueing', {
@@ -457,7 +463,9 @@ export class QueueSubmission {
         } = this.queueItems.pop()!
         activeSubmission = submission
         activeImageRun = imageRun
-        const { queueingGraph, queueingGraphGeneration } = queueingScope
+        const { queueingGraph, queueingGraphGeneration, queueingProjectId } =
+          queueingScope
+        const projectChanged = () => currentProjectId() !== queueingProjectId
         let queuedCount = 0
         let acceptedCount = 0
         const workflowExecutionIntent: WorkflowExecutionIntent = {
@@ -472,6 +480,7 @@ export class QueueSubmission {
         const isPartialExecution = !!queueNodeIds?.length
         let stoppedOnWorkflowChange = false
         for (let i = 0; i < batchCount; i++) {
+          if (projectChanged()) break
           if (hasQueueingScopeChanged(this.app.rootGraph, queueingScope)) {
             stoppedOnWorkflowChange = true
             break
@@ -584,6 +593,7 @@ export class QueueSubmission {
             break
           }
           if (submission && !api.clientId) break
+          if (projectChanged()) break
           const runSentAt = Date.now()
           const runProjectId = currentProjectId()
           try {
@@ -672,6 +682,13 @@ export class QueueSubmission {
                 : 'unknown'
             activeSubmission?.settle(outcome)
             activeSubmission = undefined
+            if (
+              isProjectChangedAbort(error) ||
+              (isAbortError(error) && projectChanged())
+            ) {
+              queueResultOverride = false
+              break
+            }
             telemetry?.trackExecutionOutcome({
               startTime,
               endTime: performance.now(),

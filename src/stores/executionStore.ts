@@ -1413,6 +1413,15 @@ export const useExecutionStore = defineStore('execution', () => {
     }
   }
 
+  /** Drops every followed job, e.g. when the socket now serves another project. */
+  function forgetAllJobs() {
+    initializationCheck?.abort()
+    clearInitializationByJobIds([...initializingJobIds.value])
+    forgetFinishedJobs(Object.keys(queuedJobs.value))
+    cancelPendingProgressUpdates()
+    setActiveJob(null)
+  }
+
   function hasStartedJobForWorkflow(workflow: ComfyWorkflow): boolean {
     return Object.entries(queuedJobs.value).some(
       ([jobId, job]) =>
@@ -1709,6 +1718,7 @@ export const useExecutionStore = defineStore('execution', () => {
     recordJobIdsAtLoad,
     clearActiveJobIfStale,
     forgetFinishedJobs,
+    forgetAllJobs,
     bindExecutionEvents,
     unbindExecutionEvents,
     onJobReset: jobReset.on,

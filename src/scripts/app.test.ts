@@ -132,6 +132,10 @@ import { useExecutionStore } from '@/stores/executionStore'
 import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useDialogStore } from '@/stores/dialogStore'
+import {
+  projectChangedAbort,
+  setSelectedProjectId
+} from '@/platform/remote/ingest/selectedProject'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
@@ -4245,6 +4249,79 @@ describe('ComfyApp', () => {
         ['promptQueued', { number: 11, batchCount: 1, requestId: 1 }],
         ['promptQueued', { number: 22, batchCount: 1, requestId: 2 }]
       ])
+    })
+
+    describe('a project switch during a batch', () => {
+      function selectProject(projectId: string | undefined) {
+        setSelectedProjectId(projectId)
+        onTestFinished(() => setSelectedProjectId(undefined))
+      }
+
+      const errorDialogOpen = () =>
+        useDialogStore().isDialogOpen('global-error')
+
+      it('stops the batch without an error dialog when the switch aborts a submission', async () => {
+        selectProject('project-a')
+        prepareEmptyPromptQueue()
+        const queuePrompt = vi
+          .spyOn(api, 'queuePrompt')
+          .mockResolvedValueOnce({ prompt_id: 'job-1' })
+          .mockImplementationOnce(() => {
+            setSelectedProjectId('project-b')
+            return Promise.reject(projectChangedAbort())
+          })
+
+        await expect(app.queuePrompt(0, 5)).resolves.toBe(false)
+
+        expect(queuePrompt).toHaveBeenCalledTimes(2)
+        expect(errorDialogOpen()).toBe(false)
+      })
+
+      it('stops quietly when the switch surfaces as a plain AbortError', async () => {
+        selectProject('project-a')
+        prepareEmptyPromptQueue()
+        vi.spyOn(api, 'queuePrompt').mockImplementationOnce(() => {
+          setSelectedProjectId('project-b')
+          return Promise.reject(new DOMException('Aborted', 'AbortError'))
+        })
+
+        await expect(app.queuePrompt(0, 3)).resolves.toBe(false)
+
+        expect(errorDialogOpen()).toBe(false)
+      })
+
+      it('does not submit the rest of a batch into the newly selected project', async () => {
+        selectProject('project-a')
+        prepareEmptyPromptQueue()
+        const queuePrompt = vi
+          .spyOn(api, 'queuePrompt')
+          .mockImplementationOnce(() => {
+            setSelectedProjectId('project-b')
+            return Promise.resolve({ prompt_id: 'job-1' })
+          })
+          .mockResolvedValue({ prompt_id: 'job-2' })
+
+        await app.queuePrompt(0, 5)
+
+        expect(queuePrompt).toHaveBeenCalledOnce()
+        expect(errorDialogOpen()).toBe(false)
+      })
+
+      it.for([
+        {
+          failure: 'another abort',
+          error: () => new DOMException('Aborted', 'AbortError')
+        },
+        { failure: 'a network failure', error: () => new Error('offline') }
+      ])('still reports $failure as a failed run', async ({ error }) => {
+        selectProject('project-a')
+        prepareEmptyPromptQueue()
+        vi.spyOn(api, 'queuePrompt').mockRejectedValue(error())
+
+        await app.queuePrompt(0, 1)
+
+        expect(errorDialogOpen()).toBe(true)
+      })
     })
 
     function addSeedNode(graph: LGraph) {
