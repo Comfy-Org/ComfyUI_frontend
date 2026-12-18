@@ -6068,6 +6068,7 @@
       "outOfRange": "has a width or height the new nodes do not accept",
       "missingWidget": "is missing a value required by the replacement",
       "invalidTemplate": "has an incompatible replacement rule",
+      "retainedData": "has a video recording; stop, export if needed, then clear it before converting",
       "failed": "could not be converted"
     }
   },
@@ -6087,6 +6088,7 @@
       "outOfRange": "has a width or height outside what Render Mesh accepts",
       "missingWidget": "is missing a value required by the replacement",
       "invalidTemplate": "has an incompatible replacement rule",
+      "retainedData": "has a video recording; stop, export if needed, then clear it before converting",
       "failed": "could not be converted"
     }
   },

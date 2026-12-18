@@ -1,3 +1,5 @@
+import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { NodeSplitRule } from '@/platform/graphRepair/nodeSplit'
 
 const viewerProperties = [
@@ -22,8 +24,17 @@ const loaderOutputEnds = Object.fromEntries(
   loaderOutputs.map((name) => [name, ['loader', name] as const])
 )
 
+function canRetireViewer(node: LGraphNode): boolean {
+  const viewer = useLoad3dService().getLoad3d(node)
+  return (
+    !viewer ||
+    (!viewer.isRecording() && !viewer.getRecordingManager().hasRecording())
+  )
+}
+
 export const load3dSplit: NodeSplitRule = {
   type: 'Load3D',
+  canRemove: canRetireViewer,
   nodes: {
     loader,
     render: { type: 'Render3D' }
@@ -42,6 +53,7 @@ export const load3dSplit: NodeSplitRule = {
 
 export const load3dMeshSplit: NodeSplitRule = {
   type: 'Load3D',
+  canRemove: canRetireViewer,
   nodes: {
     loader,
     components: { type: 'Get3DComponents' },

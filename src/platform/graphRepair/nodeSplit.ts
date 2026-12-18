@@ -29,6 +29,7 @@ type SplitEnd = readonly [nodeKey: string, portName: string]
 
 export interface NodeSplitRule {
   type: string
+  canRemove?: (node: LGraphNode) => boolean
   nodes: Readonly<Record<string, SplitNode>>
   connect: readonly (readonly [SplitEnd, SplitEnd])[]
   inputs?: Readonly<Record<string, SplitEnd | null>>
@@ -41,6 +42,7 @@ type NodeSplitSkipReason =
   | 'outOfRange'
   | 'missingWidget'
   | 'invalidTemplate'
+  | 'retainedData'
 
 export interface NodeSplitPlan {
   rewrites: GraphRewrite[]
@@ -100,6 +102,7 @@ function splitNodes(
 ): Map<string, RewriteNode> | NodeSplitSkipReason {
   const blocker = rewriteBlocker(graph, node)
   if (blocker) return blocker
+  if (rule.canRemove && !rule.canRemove(node)) return 'retainedData'
   const nodes = new Map<string, RewriteNode>()
   for (const [key, spec] of Object.entries(rule.nodes)) {
     const widgets = widgetValues(node, spec)
