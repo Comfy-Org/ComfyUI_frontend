@@ -328,19 +328,17 @@ export function getConnectableNames(
   graph: LGraph,
   input: TargetRef
 ): NamedSource[] {
-  return sources(graph)
-    .filter(canHoldName)
-    .flatMap((node) =>
-      sourceSlots(node).flatMap((_, slot) =>
-        canConnect({ node, slot }, input)
-          ? getOutputLabels(graph, { node, slot }).map((label) => ({
-              node,
-              slot,
-              label
-            }))
-          : []
-      )
-    )
+  function namesOf(node: SourceNode): NamedSource[] {
+    return sourceSlots(node).flatMap((_, slot) => {
+      if (!canConnect({ node, slot }, input)) return []
+      return getOutputLabels(graph, { node, slot }).map((label) => ({
+        node,
+        slot,
+        label
+      }))
+    })
+  }
+  return sources(graph).filter(canHoldName).flatMap(namesOf)
 }
 
 function moveOutputName(graph: LGraph, from: NamedSource, to: SourceRef): void {
