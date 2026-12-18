@@ -111,7 +111,6 @@ function create(readIdentity: SocketIdentitySource): PageSessionInternals {
 
     const identity = computed<SocketIdentity>(() => readIdentity())
     let identityResetPending = false
-    // Cloud has no agent user to look up between a sign-out and the next sign-in
     let signedOut = false
     watch(
       identity,
