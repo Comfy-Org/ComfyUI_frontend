@@ -108,7 +108,11 @@ const {
   quote,
   reset: resetQuote
 } = taxQuote
-const { methods, defaultMethod } = usePaymentMethods()
+const {
+  methods,
+  defaultMethod,
+  loading: readingSavedMethods
+} = usePaymentMethods()
 const { plans } = usePlans()
 
 // Reactive: `stripeKey` still reflects a server key that resolves after this
@@ -822,7 +826,16 @@ const frameStep = computed(() => {
     : 'confirm'
 })
 
-const quoting = computed(() => loading.value && preview.value === undefined)
+const awaitingSavedMethods = computed(
+  () =>
+    isNewSubscription.value &&
+    methods.value === undefined &&
+    readingSavedMethods.value
+)
+const quoting = computed(
+  () =>
+    (loading.value && preview.value === undefined) || awaitingSavedMethods.value
+)
 
 const returnLink = computed(() => {
   const arrival = entry.value
