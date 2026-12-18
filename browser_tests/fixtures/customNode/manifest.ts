@@ -10,7 +10,7 @@ const VALID_TIERS = ['load', 'run', 'connectivity'] as const
 export type CustomNodeTier = (typeof VALID_TIERS)[number]
 
 // Which pack list to test. The local gate tests the CLOUD pack list against a
-// LOCAL backend, so this must NOT also select backend behaviour: Cloud's
+// LOCAL backend, so this must NOT also select backend behavior: Cloud's
 // coreDisabledNodes describe Cloud, and applying them here would expect nodes
 // to be absent that this backend serves.
 const VALID_MANIFESTS = ['core', 'cloud'] as const
@@ -878,7 +878,7 @@ export function loadManifest(): (CoreManifestEntry | CloudManifestEntry)[] {
   // filtered list instead made shard composition depend on the exclusion
   // ledgers: moving four packs out of quarantine moved 26 of 81 packs to a
   // different shard. All packs in a shard share one Python environment, so a
-  // pack's neighbours decide which of its optional imports resolve and how
+  // pack's neighbors decide which of its optional imports resolve and how
   // many node classes it registers - WanVideoWrapper measured 141, 142 and 146
   // across three runs without its own pin changing. Composition now moves only
   // when the manifest does.
@@ -915,4 +915,20 @@ export function loadApplicableAutogrowCases() {
       ? [{ autogrowCase, manifestEntry }]
       : []
   })
+}
+
+function sliceHasPack(...names: string[]): boolean {
+  const wanted = new Set(names.map((name) => name.toLowerCase()))
+  return loadManifest().some(({ pack }) => wanted.has(pack.toLowerCase()))
+}
+
+export function sliceHasVideoHelperSuite(): boolean {
+  return sliceHasPack('ComfyUI-VideoHelperSuite')
+}
+
+export function sliceHasPromptCombinator(): boolean {
+  return (
+    customNodesManifest() === 'cloud' &&
+    sliceHasPack('ComfyUI-Prompt-Combinator')
+  )
 }

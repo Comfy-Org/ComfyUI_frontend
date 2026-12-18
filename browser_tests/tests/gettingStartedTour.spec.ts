@@ -15,6 +15,10 @@ import type { BillingStatusResponse } from '@comfyorg/billing-core'
 
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
+import {
+  HelpCenterHelper,
+  createMockRelease
+} from '@e2e/fixtures/helpers/HelpCenterHelper'
 import { onboardingFixture } from '@e2e/fixtures/tourFixture'
 import type { Position } from '@e2e/fixtures/types'
 import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
@@ -59,20 +63,6 @@ const FIRST_RUN_SETTINGS = {
   'Comfy.VueNodes.Enabled': true,
   'Comfy.TutorialCompleted': false,
   'Comfy.OnboardingCoachmarks.Seen': ['appMode']
-}
-
-const ACTIVE_SUBSCRIPTION: BillingStatusResponse = {
-  is_active: true,
-  max_seats: 1,
-  occupied_seats: 1,
-  ended_at: null,
-  team_credit_stop: null,
-  scheduled_change: null,
-  next_charge: null,
-  subscription_tier: 'PRO',
-  subscription_duration: 'MONTHLY',
-  renewal_date: '2099-01-01T00:00:00Z',
-  has_funds: true
 }
 
 const INACTIVE_SUBSCRIPTION: BillingStatusResponse = {
@@ -230,15 +220,13 @@ test.describe(
       initialSettings: FIRST_RUN_SETTINGS
     })
 
-    test.beforeEach(async ({ page }) => {
+    test.beforeEach(async ({ page, initialSettings }) => {
       await mockCloudBootRoutes(page, {
         features: TOUR_FEATURE_FLAGS,
-        settings: FIRST_RUN_SETTINGS,
+        settings: initialSettings,
         objectInfo: 'server'
       })
-      await page.route('**/api/billing/status', (route) =>
-        route.fulfill(jsonRoute(ACTIVE_SUBSCRIPTION))
-      )
+      await mockBilling(page)
       await page.route('**/api/assets**', (route) =>
         route.fulfill(jsonRoute(NO_ASSETS))
       )
@@ -306,6 +294,84 @@ test.describe(
 
       return { spotlight, card, totalSteps }
     }
+
+    test.describe(
+      'intro preview ownership',
+      {
+        annotation: {
+          type: 'source',
+          description:
+            'https://github.com/Comfy-Org/ComfyUI_frontend/pull/19013'
+        }
+      },
+      () => {
+        test.use({
+          initialSettings: {
+            ...FIRST_RUN_SETTINGS,
+            'Comfy.Notification.ShowVersionUpdates': true,
+            'Comfy.Release.Version': '0.3.10',
+            'Comfy.Release.Status': "what's new seen"
+          },
+          mockReleases: false
+        })
+
+        let releaseLoaded: Promise<unknown>
+
+        test.beforeEach(async ({ page }) => {
+          await new HelpCenterHelper(page).mockReleases([
+            createMockRelease({ version: '0.3.10', attention: 'high' })
+          ])
+          releaseLoaded = page.waitForResponse('**/releases**')
+        })
+
+        test('keeps the release popup behind the tour during preview', async ({
+          comfyPage
+        }) => {
+          test.slow()
+          const { page } = comfyPage
+          const screen = page.getByRole('dialog', {
+            name: GETTING_STARTED_TITLE
+          })
+          const spotlight = page.getByTestId('coach-spotlight')
+          const popup = page.locator('.whats-new-popup')
+
+          await releaseLoaded
+          await expect(screen).toBeVisible()
+          await expect(popup).toBeHidden()
+
+          await test.step('choose a workflow and hold the preview', async () => {
+            await page.clock.install()
+            await page.clock.pauseAt(Date.now() + 60_000)
+            const tutorialSaved = page.waitForResponse(
+              '**/api/settings/Comfy.TutorialCompleted'
+            )
+            const templateId = await firstPinnedTemplateOnScreen(page)
+            await page.getByTestId(`${CARD_TESTID_PREFIX}${templateId}`).click()
+            await tutorialSaved
+            await expect(screen).toBeHidden()
+          })
+
+          await test.step('make the release eligible during the preview', async () => {
+            await page.evaluate(() =>
+              window.app!.extensionManager.setting.set(
+                'Comfy.Release.Status',
+                'skipped'
+              )
+            )
+            await page.clock.runFor(100)
+
+            await expect(spotlight).toBeHidden()
+            await expect(popup).toBeHidden()
+          })
+
+          await test.step('open the tour over the held release', async () => {
+            await page.clock.resume()
+            await expect(spotlight).toBeVisible()
+            await expect(popup).toBeHidden()
+          })
+        })
+      }
+    )
 
     /** Clicks Run and waits for the Result step to admit the run is in flight. */
     async function runFromTourStep(

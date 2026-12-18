@@ -4,7 +4,12 @@ import { zDocSubscribedData, zDocUpdateData } from '@comfyorg/ingest-types/zod'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { SERVER_DOC_FRAME_TYPES } from './docFrameCodes'
+import type { CatalogRefusalDetail } from './docFrameCodes'
+import {
+  MAX_REFUSED_CLASS_LENGTH,
+  MAX_REFUSED_CLASSES,
+  SERVER_DOC_FRAME_TYPES
+} from './docFrameCodes'
 
 export const DOC_PROTOCOL_VERSION = 1
 /** Keep this encoded-field cap aligned with cloud's `MaxDocFrameB64Len`. */
@@ -36,7 +41,7 @@ export interface DocUpdate {
   opIds?: string[]
 }
 
-export interface DocSubscribed {
+export interface DocSubscribed extends CatalogRefusalDetail {
   workflowId: string
   ok: boolean
   seq?: number
@@ -144,6 +149,8 @@ interface WireData {
   op_id?: unknown
   outcome?: unknown
   lineage_seq?: unknown
+  refused_classes?: unknown
+  refused_total?: unknown
 }
 
 function decodeBase64(value: string): Uint8Array | null {
@@ -260,7 +267,7 @@ function parseBoundedString(
 }
 
 /**
- * The relay serialises `applied`/`skipped` with `omitempty`, so an empty list
+ * The relay serializes `applied`/`skipped` with `omitempty`, so an empty list
  * arrives as an absent field. Absent means empty; present-but-malformed is a
  * protocol violation.
  */
@@ -290,7 +297,7 @@ function parseDocOpFailure(value: unknown): DocOpFailure | null {
   }
 }
 
-// Defence in depth behind the server's identical cap. The counts are not
+// Defense in depth behind the server's identical cap. The counts are not
 // byte-identical: Go's json.Marshal HTML-escapes `<`, `>` and `&`, so the
 // server always counts >= this and is the stricter of the two.
 function encodedJsonSize(value: Record<string, unknown>): number | null {
@@ -346,7 +353,34 @@ function parseDocSubscribed(
     ...(lineageSeq !== undefined && { lineageSeq }),
     ...(isSequence(data.expected_seq) && { expectedSeq: data.expected_seq }),
     ...(code !== undefined && { code }),
-    ...(message !== undefined && { message })
+    ...(message !== undefined && { message }),
+    ...(!ok && code === 'catalog_mismatch' && parseCatalogRefusal(data))
+  }
+}
+
+function isRefusedClassName(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= MAX_REFUSED_CLASS_LENGTH
+  )
+}
+
+function parseRefusedClasses(value: unknown): string[] | undefined {
+  if (!Array.isArray(value) || value.length > MAX_REFUSED_CLASSES)
+    return undefined
+  const names: unknown[] = value
+  return names.every(isRefusedClassName) ? [...names] : undefined
+}
+
+function parseCatalogRefusal(data: WireData): CatalogRefusalDetail {
+  const refusedClasses = parseRefusedClasses(data.refused_classes)
+  const total = data.refused_total
+  const validTotal =
+    typeof total === 'number' && Number.isSafeInteger(total) && total >= 0
+  return {
+    ...(refusedClasses !== undefined && { refusedClasses }),
+    ...(validTotal && { refusedTotal: total })
   }
 }
 

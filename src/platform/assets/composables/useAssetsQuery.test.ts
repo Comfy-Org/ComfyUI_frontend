@@ -253,6 +253,161 @@ describe('useAssetsQuery stale invalidation', () => {
   })
 })
 
+describe('useAssetsQuery loadNew in other orders', () => {
+  async function createSortedList(
+    sort: 'created_at' | 'name',
+    initialIds: string[],
+    options: { hasMore?: boolean; nextCursor?: string } = {}
+  ) {
+    fetchApiMock.mockResolvedValueOnce(response(initialIds, options))
+    const scope = effectScope()
+    const list = scope.run(() => useAssetsQuery({ sort, order: 'asc' }))!
+    onTestFinished(() => scope.stop())
+    await vi.waitFor(() => expect(toValue(list.isLoading)).toBe(false))
+    fetchApiMock.mockClear()
+    return list
+  }
+
+  const listedIds = (list: Awaited<ReturnType<typeof createSortedList>>) =>
+    toValue(list.items).map(({ id }) => id)
+
+  it('leaves oldest first alone while later pages are still to be loaded', async () => {
+    const list = await createSortedList('created_at', ['oldest'], {
+      hasMore: true,
+      nextCursor: 'page-2'
+    })
+
+    await list.loadNew()
+
+    expect(fetchApiMock).not.toHaveBeenCalled()
+    expect(listedIds(list)).toEqual(['oldest'])
+  })
+
+  it('adds a new asset at the end of a fully loaded oldest first list', async () => {
+    const loaded = Array.from({ length: 100 }, (_, i) => `asset-${i}`)
+    const list = await createSortedList('created_at', loaded)
+    const served = [...loaded, 'new']
+    fetchApiMock.mockImplementation(async (url) => {
+      const { searchParams } = new URL(url, 'http://localhost')
+      const ids =
+        searchParams.get('order') === 'desc' ? served.toReversed() : served
+      const limit = Number(searchParams.get('limit'))
+      return response(ids.slice(0, limit), {
+        hasMore: limit < ids.length,
+        nextCursor: 'rest'
+      })
+    })
+
+    await list.loadNew()
+
+    expect(listedIds(list)).toEqual(served)
+  })
+
+  it('can still load more after the check for a new asset fails', async () => {
+    const list = await createSortedList('name', ['a'], {
+      hasMore: true,
+      nextCursor: 'after-a'
+    })
+    fetchApiMock.mockResolvedValueOnce(new Response(null, { status: 400 }))
+
+    await list.loadNew()
+
+    expect(toValue(list.hasMore)).toBe(true)
+  })
+
+  it('waits out a server error before checking for a new asset again', async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const list = await createSortedList('name', ['a'])
+    fetchApiMock.mockResolvedValueOnce(new Response(null, { status: 500 }))
+    await list.loadNew()
+    fetchApiMock.mockClear()
+    fetchApiMock.mockImplementation(async () => response(['a']))
+
+    const retried = list.loadNew()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(fetchApiMock).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(1500)
+    await retried
+    expect(fetchApiMock).toHaveBeenCalled()
+  })
+
+  it('stops waiting when the list is dropped during a backoff', async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    fetchApiMock.mockResolvedValueOnce(response(['a']))
+    const scope = effectScope()
+    const list = scope.run(() =>
+      useAssetsQuery({ sort: 'name', order: 'desc', name_contains: 'dropped' })
+    )!
+    await vi.waitFor(() => expect(toValue(list.isLoading)).toBe(false))
+    fetchApiMock.mockResolvedValueOnce(new Response(null, { status: 500 }))
+    await list.loadNew()
+    fetchApiMock.mockImplementation(async () => response(['a']))
+    const settled = vi.fn()
+
+    void list.loadNew().then(settled)
+    scope.stop()
+    await vi.advanceTimersByTimeAsync(2500)
+
+    expect(settled).toHaveBeenCalled()
+  })
+
+  it('puts a new asset where the server sorts it by name', async () => {
+    const list = await createSortedList('name', ['a', 'c'], {
+      hasMore: true,
+      nextCursor: 'after-c'
+    })
+    fetchApiMock
+      .mockResolvedValueOnce(response(['b']))
+      .mockResolvedValueOnce(
+        response(['a', 'b', 'c'], { hasMore: true, nextCursor: 'after-c' })
+      )
+
+    await list.loadNew()
+
+    expect(listedIds(list)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('lists an older new file when the newest one is already listed by name', async () => {
+    const list = await createSortedList('name', ['a', 'newest'])
+    fetchApiMock
+      .mockResolvedValueOnce(response(['newest']))
+      .mockResolvedValueOnce(response(['a', 'new', 'newest']))
+
+    await list.loadNew()
+
+    expect(listedIds(list)).toEqual(['a', 'new', 'newest'])
+  })
+
+  it('refreshes once for a new asset that sorts beyond the loaded range', async () => {
+    const list = await createSortedList('name', ['a', 'b'], {
+      hasMore: true,
+      nextCursor: 'after-b'
+    })
+    const loadedRange = () =>
+      response(['a', 'b'], { hasMore: true, nextCursor: 'after-b' })
+    fetchApiMock
+      .mockResolvedValueOnce(response(['z']))
+      .mockResolvedValueOnce(loadedRange())
+      .mockResolvedValueOnce(response(['z']))
+
+    await list.loadNew()
+    await list.loadNew()
+
+    expect(
+      fetchApiMock.mock.calls.map(([url]) =>
+        new URL(url, 'http://localhost').searchParams.get('limit')
+      )
+    ).toEqual(['1', '100', '1'])
+  })
+})
+
 describe('useAssetsQuery joined pagination', () => {
   it('reports shared progress to a caller joining a completed page task', async () => {
     const list = await createList('joined-progress', ['newest'], {
@@ -496,5 +651,22 @@ describe('useAssetsQuery capped totals', () => {
     expect(toValue(list.items).map(({ id }) => id)).toEqual(['newest', 'older'])
     expect(toValue(list.hasMore)).toBe(true)
     expect(requestedAfterCursors()).toEqual(['page-2'])
+  })
+
+  it('stays silent and avoids backoff on AbortError', async () => {
+    fetchApiMock.mockRejectedValueOnce(
+      new DOMException('The selected project changed', 'AbortError')
+    )
+    const scope = effectScope()
+    const list = scope.run(() =>
+      useAssetsQuery({ name_contains: 'project-switch-abort' })
+    )!
+    onTestFinished(() => scope.stop())
+
+    await vi.waitFor(() => expect(fetchApiMock).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(toValue(list.isLoading)).toBe(false))
+
+    expect(console.error).not.toHaveBeenCalled()
+    expect(toValue(list.hasMore)).toBe(true)
   })
 })

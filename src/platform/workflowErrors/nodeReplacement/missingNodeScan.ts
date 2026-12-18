@@ -1,29 +1,57 @@
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { LiteGraph, SubgraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
+import type {
+  MissingNodeType,
+  NodeReplacement
+} from '@/platform/workflowErrors/nodeReplacement/types'
 import {
   collectAllNodes,
   getExecutionIdByNode
 } from '@/utils/graphTraversalUtil'
 import { getCnrIdFromNode } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
+import { getCoreEquivalent } from './coreEquivalentAllowlist'
 
-function replacementFieldsFor(nodeType: string) {
-  const replacement = useNodeReplacementStore().getReplacementFor(nodeType)
+function replacementFieldsFor(replacement: NodeReplacement | null) {
   return {
     isReplaceable: replacement !== null,
     replacement: replacement ?? undefined
   }
 }
 
+export function missingNodeReplacementFields(
+  type: string,
+  saved?: Parameters<typeof getCoreEquivalent>[0] | null
+) {
+  const candidate = saved ? getCoreEquivalent(saved) : null
+  return {
+    editorReplacementCandidate: candidate ?? undefined,
+    ...replacementFieldsFor(
+      useNodeReplacementStore().resolveMissingNodeReplacement(type, candidate)
+    )
+  }
+}
+
 function withCurrentReplacement(nodeType: MissingNodeType): MissingNodeType {
   if (typeof nodeType === 'string') return nodeType
-  return { ...nodeType, ...replacementFieldsFor(nodeType.type) }
+  const replacement = useNodeReplacementStore().resolveMissingNodeReplacement(
+    nodeType.type,
+    nodeType.editorReplacementCandidate
+  )
+  return { ...nodeType, ...replacementFieldsFor(replacement) }
+}
+
+function isRegisteredFor(node: LGraphNode, type: string): boolean {
+  if (!(type in LiteGraph.registered_node_types)) return false
+  const registered = LiteGraph.registered_node_types[type]
+  return (
+    !(registered.prototype instanceof SubgraphNode) || node.isSubgraphNode()
+  )
 }
 
 /** Scan the live graph for unregistered node types and build a full MissingNodeType list. */
@@ -41,7 +69,7 @@ function scanMissingNodes(rootGraph: LGraph): MissingNodeType[] {
 
     const originalType = node.last_serialization?.type ?? node.type
 
-    if (originalType in LiteGraph.registered_node_types) continue
+    if (isRegisteredFor(node, originalType)) continue
 
     const cnrId = getCnrIdFromNode(node)
     const executionId = getExecutionIdByNode(rootGraph, node)
@@ -50,7 +78,7 @@ function scanMissingNodes(rootGraph: LGraph): MissingNodeType[] {
       type: originalType,
       nodeId: executionId ?? String(node.id),
       cnrId,
-      ...replacementFieldsFor(originalType)
+      ...missingNodeReplacementFields(originalType, node.last_serialization)
     })
   }
 
@@ -60,9 +88,13 @@ function scanMissingNodes(rootGraph: LGraph): MissingNodeType[] {
 /** Re-scan the graph for missing nodes and update the error store. */
 export function rescanAndSurfaceMissingNodes(rootGraph: LGraph): void {
   const types = scanMissingNodes(rootGraph)
-  if (useMissingNodesErrorStore().surfaceMissingNodes(types)) {
+  const missingNodesStore = useMissingNodesErrorStore()
+  const hadMissingNodes = missingNodesStore.missingNodesError !== null
+  if (missingNodesStore.surfaceMissingNodes(types)) {
     useExecutionErrorStore().showErrorOverlay()
   }
+  if (hadMissingNodes && !types.length)
+    useExecutionErrorStore().retireResolvedMissingNodePromptError()
 }
 
 /** Re-resolve replacements on surfaced and pending missing nodes, for replacements that loaded after the workflow. */
@@ -78,4 +110,12 @@ export function refreshMissingNodeReplacements(): void {
       missingNodeTypes: pending.map(withCurrentReplacement)
     })
   }
+}
+
+export async function reloadMissingNodeReplacements(): Promise<void> {
+  refreshMissingNodeReplacements()
+  const store = useNodeReplacementStore()
+  if (!store.isEnabled || store.isLoaded) return
+  await store.load()
+  refreshMissingNodeReplacements()
 }

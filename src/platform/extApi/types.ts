@@ -11,7 +11,11 @@ export type GraphScopeId = string & { readonly __brand: 'GraphScopeId' }
 export type NodeId = string & { readonly __brand: 'comfy.NodeId' }
 export type PendingNodeId = `pending:${string}`
 export type LinkId = string & { readonly __brand: 'comfy.LinkId' }
-/** A widget, by its node and name, for as long as its node keeps its `NodeId`; one removed and added again under its name has the same id. */
+/**
+ * Identifies a widget name on one node through undo and redo. If legacy code
+ * replaces that widget under the same name, the id resolves to its replacement.
+ * Read the current record before relying on the widget's type or value.
+ */
 export type WidgetId = string & { readonly __brand: 'comfy.WidgetId' }
 /** A slot, by its node, side and name and occurrence, or by index for an unnamed slot; it lives as long as its node's `NodeId`. */
 export type SlotId = string & { readonly __brand: 'comfy.SlotId' }
@@ -218,7 +222,7 @@ export interface DocumentReader {
     build: (tx: EditBuilder) => void,
     options?: { readonly coalesceKey?: string }
   ): DispatchResult
-  /** Preflight-validated batch executed as one ChangeTracker undo step. */
+  /** Checks the list before applying it as one undo step. See DispatchResult for partial application. */
   dispatch(
     ops: readonly GraphOp[],
     options?: { readonly coalesceKey?: string }
@@ -436,7 +440,12 @@ export type DispatchFailureReason =
   | 'node_creation_failed'
   | 'apply_failed'
 
-/** What an edit did: on success the value its call names, on failure the refused operation and the stage that refused it, `check` having changed nothing. */
+/**
+ * A failure at `check` leaves the document untouched. At `apply`, an earlier
+ * operation may already have changed it. For example, a legacy node may veto
+ * the link after a title change. Use `failedIndex` and `createdNodes` to inspect
+ * partial progress. One undo reverts the step. Retrying every op can duplicate work.
+ */
 export type DispatchResult<Value = never> =
   | {
       readonly ok: true
@@ -1418,7 +1427,7 @@ export interface PresentService {
   forAllNodes(
     rule: (node: NodeRecord) => NodePresentationResult | undefined
   ): Unsubscribe
-  /** Reactive topbar/action-bar chrome presentation driven by host environment. */
+  /** Preview only. The host stores these rules but does not yet apply them to the top bar. */
   appChrome(
     rule: (env: AppChromeEnv) => AppChromePresentation | undefined
   ): Unsubscribe
@@ -1465,6 +1474,7 @@ export interface PromptTransformInput {
   readonly doc: DocumentReader
   readonly node: NodeRecord
   readonly widget: WidgetRecord
+  /** Reserved for widget metadata. The host currently supplies an empty object. */
   readonly widgetMeta: Readonly<Record<string, JsonValue>>
   readonly value: JsonValue
 }
@@ -1529,6 +1539,8 @@ export interface Comfy {
   hasFeature(name: string): boolean
   /** The context of the pack whose module `meta` is, one per served pack folder; it never throws, and a refused module gets a context whose signal is already aborted. */
   registerPack(meta: { readonly url: string }): ComfyExtensionContext
+  /** True during a link drag, node resize or widget drag on the active canvas. */
+  isInteracting(): boolean
   /** Builds schemas that type and check settings, storage, components and node widgets. */
   readonly t: SchemaBuilder
   /** A setting token, for `ctx.settings.register`. */
@@ -1576,7 +1588,12 @@ export interface Comfy {
   readonly links: ComfyLinks
   /** Calls about one group, named by its `GroupId`; frozen, and owned by no pack. */
   readonly groups: ComfyGroups
-  /** Runs `fn` as one undo step and returns its value; each edit inside is its own dispatch, and a throw from `fn` passes through after the step closes. `undefined`, running nothing, for an async `fn` or inside a locked callback. */
+  /**
+   * Groups synchronous edits in one undo step. Each edit is dispatched separately.
+   * Check each result and stop on failure. Earlier edits remain until undone.
+   * If `fn` throws, the step closes and the error propagates.
+   * Returns `undefined` without running async functions or callbacks in locked phases.
+   */
   batch<T>(fn: () => T): T | undefined
 }
 
@@ -1664,9 +1681,9 @@ export interface ComfyNodeEdits {
   setMode(id: NodeId, mode: NodeMode): DispatchResult
   /** Collapses or expands the node; `invalid_edit` for a value that is not a boolean. */
   setCollapsed(id: NodeId, collapsed: boolean): DispatchResult
-  /** Sets the node's colour, `null` for none; `unsupported_in_shared_doc` in a shared document. */
+  /** Sets the node's color. Use `null` to clear it. Shared documents return `unsupported_in_shared_doc`. */
   setColor(id: NodeId, color: string | null): DispatchResult
-  /** Sets the node's background colour, `null` for none; `unsupported_in_shared_doc` in a shared document. */
+  /** Sets the node's background color. Use `null` to clear it. Shared documents return `unsupported_in_shared_doc`. */
   setBgColor(id: NodeId, color: string | null): DispatchResult
   /** Moves the node; `invalid_edit` for a point with a coordinate that is not finite. */
   setPosition(id: NodeId, position: Point): DispatchResult

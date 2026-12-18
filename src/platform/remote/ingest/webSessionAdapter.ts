@@ -44,10 +44,37 @@ function statusError(
   )
 }
 
+type RequestErrorOptions = {
+  error: unknown
+  signal: AbortSignal
+  config: InternalAxiosRequestConfig
+}
+
+function requestError({
+  error,
+  signal,
+  config
+}: RequestErrorOptions): AxiosError {
+  if (!signal.aborted) {
+    return AxiosError.from(error, AxiosError.ERR_NETWORK, config)
+  }
+  if (
+    signal.reason instanceof DOMException &&
+    signal.reason.name === 'TimeoutError'
+  ) {
+    return AxiosError.from(error, AxiosError.ETIMEDOUT, config)
+  }
+  return new axios.CanceledError(
+    signal.reason instanceof Error ? signal.reason.message : undefined,
+    config
+  )
+}
+
 export function createWebSessionAdapter(send: WebSessionSend): AxiosAdapter {
   return async (config) => {
     const signal = requestSignal(config)
     let response: Response
+    let data: string
     try {
       response = await send(axios.getUri(config), {
         method: config.method?.toUpperCase(),
@@ -55,21 +82,13 @@ export function createWebSessionAdapter(send: WebSessionSend): AxiosAdapter {
         body: config.data,
         signal
       })
+      data = await response.text()
     } catch (error) {
-      throw AxiosError.from(
-        error,
-        signal.aborted
-          ? signal.reason instanceof DOMException &&
-            signal.reason.name === 'TimeoutError'
-            ? AxiosError.ETIMEDOUT
-            : AxiosError.ERR_CANCELED
-          : AxiosError.ERR_NETWORK,
-        config
-      )
+      throw requestError({ error, signal, config })
     }
 
     const result: AxiosResponse<string> = {
-      data: await response.text(),
+      data,
       status: response.status,
       statusText: response.statusText,
       headers: Object.fromEntries(response.headers),

@@ -96,6 +96,28 @@ describe('foldActivity', () => {
     ])
   })
 
+  it('shows the latest download progress on a folded step', () => {
+    const rows = foldActivity([
+      { ...tool('bash'), download: 'ae.safetensors', downloadBytes: 10 },
+      {
+        ...tool('bash'),
+        download: 'ae.safetensors',
+        state: 'streaming',
+        downloadBytes: 50,
+        downloadTotalBytes: 100
+      }
+    ])
+
+    expect(rows).toEqual([
+      expect.objectContaining({
+        download: 'ae.safetensors',
+        downloadBytes: 50,
+        downloadTotalBytes: 100,
+        count: 2
+      })
+    ])
+  })
+
   it('uses the latest settled outcome and retains the in-flight state', () => {
     const rows = foldActivity([
       tool('add_node', true, 100),

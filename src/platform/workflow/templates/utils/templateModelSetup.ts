@@ -10,6 +10,7 @@ import { getModelFileKey } from '@/platform/workflow/core/utils/modelRequirement
 
 type TemplateModelSetupStatus =
   | 'installed'
+  | 'replaced'
   | 'downloadable'
   | 'manual'
   | 'unavailable'
@@ -29,7 +30,11 @@ export type TemplateModelSetupRow =
       href: string
     })
   | (TemplateModelSetupRowBase & {
-      status: Exclude<TemplateModelSetupStatus, 'manual'>
+      status: 'replaced'
+      replacement: string
+    })
+  | (TemplateModelSetupRowBase & {
+      status: Exclude<TemplateModelSetupStatus, 'manual' | 'replaced'>
     })
 
 type TemplateModelDeclarationTotal = {
@@ -80,6 +85,9 @@ function deriveRow(
 
   if (availability?.status === 'installed') {
     return { ...row, status: 'installed' }
+  }
+  if (availability?.status === 'replaced') {
+    return { ...row, status: 'replaced', replacement: availability.replacement }
   }
   if (availability?.status !== 'missing') {
     return { ...row, status: 'unknown' }
@@ -151,7 +159,7 @@ export function isModelRowComplete(
   row: TemplateModelSetupRow,
   stateFor: (model: ModelWithUrl) => RowDownloadStatus
 ): boolean {
-  if (row.status === 'installed') return true
+  if (row.status === 'installed' || row.status === 'replaced') return true
   return stateFor(row.model).status === 'done'
 }
 

@@ -106,7 +106,9 @@ describe('useUploadModelWizard', () => {
 
     const upload = wizard.uploadModel()
     await vi.waitFor(() => {
-      expect(assetService.uploadAssetFromBase64).toHaveBeenCalledOnce()
+      expect(assetService.uploadAssetFromBase64).toHaveBeenCalledWith(
+        expect.objectContaining({ tags: ['preview'], inDefaultProject: true })
+      )
     })
     wizard.resetWizard()
     finishPreview()
@@ -511,7 +513,7 @@ describe('useUploadModelWizard', () => {
     await nextTick()
 
     expect(wizard.uploadStatus.value).toBe('error')
-    expect(wizard.uploadError.value).toBe('Cancelled')
+    expect(wizard.uploadError.value).toBe('Canceled')
 
     handler(
       new CustomEvent('asset_download', {

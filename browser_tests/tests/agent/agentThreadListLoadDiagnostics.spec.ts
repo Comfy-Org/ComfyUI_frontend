@@ -29,7 +29,7 @@ test.describe(
     })
 
     test('reports one bounded auth failure for a refused thread-list load', async ({
-      hostTelemetry,
+      hostTelemetryWithoutBuildStamp,
       hostErrorReports,
       page
     }) => {
@@ -63,7 +63,7 @@ test.describe(
       ).toHaveLength(0)
 
       const properties = JSON.stringify([
-        hostTelemetry.map(({ properties }) => properties),
+        hostTelemetryWithoutBuildStamp.map(({ properties }) => properties),
         hostErrorReports.map(({ properties }) => properties)
       ])
       expect(properties).not.toContain('unauthorized')

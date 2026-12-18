@@ -17,6 +17,7 @@ import {
   parseFilePath
 } from '@/utils/formatUtil'
 import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
+import { findLast } from '@/utils/arrayUtil'
 
 /**
  * Extract asset type from tags array
@@ -116,7 +117,8 @@ function flatAssetToResultItem(asset: AssetItem): AugmentedResultItem {
  * metadata pass through ungrouped.
  */
 export function unflattenOutputAssets(
-  flatAssets: readonly AssetItem[]
+  flatAssets: readonly AssetItem[],
+  order: 'asc' | 'desc' = 'desc'
 ): AssetItem[] {
   const assetsByJob = new Map<string, AssetItem[]>()
   const ungrouped: AssetItem[] = []
@@ -135,15 +137,13 @@ export function unflattenOutputAssets(
   const grouped = [...assetsByJob.entries()].map(([job_id, assets]) => {
     const ordered = [...assets].sort(byCreatedAtAsc)
     const representative =
-      [...ordered]
-        .sort(byIsTemp)
-        .findLast((asset) =>
-          isPreviewableMediaType(getMediaTypeFromFilename(asset.name))
-        ) ?? ordered.at(-1)!
+      findLast([...ordered].sort(byIsTemp), (asset) =>
+        isPreviewableMediaType(getMediaTypeFromFilename(asset.name))
+      ) ?? ordered.at(-1)!
     return {
       ...representative,
       id: job_id,
-      created_at: ordered.at(-1)!.created_at,
+      created_at: (order === 'asc' ? ordered[0] : ordered.at(-1)!).created_at,
       user_metadata: {
         jobId: job_id,
         ...representative.user_metadata,
@@ -155,7 +155,28 @@ export function unflattenOutputAssets(
     }
   })
 
-  return [...grouped, ...ungrouped].sort(byCreatedAtDesc)
+  return [...grouped, ...ungrouped].sort((a, b) =>
+    order === 'asc' ? byCreatedAtDesc(b, a) : byCreatedAtDesc(a, b)
+  )
+}
+
+/** One card per file, linked to the job that made it. */
+export function mapOutputFileToAssetItem(asset: AssetItem): AssetItem {
+  if (!asset.job_id) return asset
+  const {
+    outputCount: _outputCount,
+    allOutputs: _allOutputs,
+    ...metadata
+  } = asset.user_metadata ?? {}
+  return {
+    ...asset,
+    user_metadata: {
+      ...metadata,
+      jobId: asset.job_id,
+      subfolder: getOutputSubfolder(asset) ?? '',
+      assetId: asset.id
+    }
+  }
 }
 
 /**

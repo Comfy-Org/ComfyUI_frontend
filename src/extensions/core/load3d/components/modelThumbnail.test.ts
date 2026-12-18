@@ -173,6 +173,21 @@ describe('generateModelThumbnail', () => {
     expect(instance.remove).toHaveBeenCalledTimes(1)
   })
 
+  it('returns missing without reporting when the model file is gone (404)', async () => {
+    const instance = mockInstance({
+      loadModel: vi
+        .fn()
+        .mockRejectedValue(new Error('Failed to fetch model: 404'))
+    })
+    createLoad3d.mockReturnValue(instance)
+
+    await expect(
+      generateModelThumbnail('/api/view?filename=gone.glb', 'gone.glb')
+    ).resolves.toEqual({ status: 'missing' })
+    expect(reportErrorMock).not.toHaveBeenCalled()
+    expect(instance.remove).toHaveBeenCalledTimes(1)
+  })
+
   it('reports non-Error loader rejections as sanitized errors', async () => {
     const instance = mockInstance({
       loadModel: vi

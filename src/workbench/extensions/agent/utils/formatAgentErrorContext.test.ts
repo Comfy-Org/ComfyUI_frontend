@@ -27,6 +27,185 @@ function context(
   }
 }
 
+function manyProblems(n: number) {
+  return Array.from({ length: n }, (_, i) => ({
+    category: 'execution_failure' as const,
+    message: `problem ${i + 1}`
+  }))
+}
+
+describe('formatAgentErrorContext redaction', () => {
+  it.for([
+    { category: 'validation', reportAttached: false },
+    { category: 'validation', reportAttached: true },
+    { category: 'execution_failure', reportAttached: true }
+  ] as const)(
+    'redacts secrets, URLs and local paths from messages and details ($category, report attached: $reportAttached)',
+    (options) => {
+      const ctx = context({
+        problems: [
+          {
+            category: options.category,
+            message: 'Request failed: api_key=sk-live-123456',
+            details:
+              'File "/home/robin/ComfyUI/nodes.py"\nGET https://host.test/v1?sig=abc123'
+          }
+        ]
+      })
+
+      const block = formatAgentErrorContext(ctx, '', options)
+
+      expect(block).toContain('Request failed: api_key=')
+      expect(block).not.toContain('sk-live-123456')
+      expect(block).not.toContain('/home/robin')
+      expect(block).not.toContain('abc123')
+    }
+  )
+
+  it.for([
+    {
+      field: 'message',
+      message: `${'x '.repeat(243)}Bearer abcdefghijklmnopqrstuvwxyz`
+    },
+    {
+      field: 'details',
+      message: 'Request failed',
+      details: `${'x '.repeat(743)}Bearer abcdefghijklmnopqrstuvwxyz`
+    }
+  ])(
+    'redacts a secret that straddles the $field cap',
+    ({ message, details }) => {
+      const ctx = context({
+        problems: [{ category: 'validation', message, details }]
+      })
+
+      expect(formatAgentErrorContext(ctx)).not.toContain('abcdefg')
+    }
+  )
+
+  it('omits a diagnostic cut in the middle of an oversized line', () => {
+    const ctx = context({
+      problems: [
+        {
+          category: 'validation',
+          message: 'Invalid input',
+          details: 'First line\n' + 'private-fragment'.repeat(5000)
+        }
+      ]
+    })
+    const block = formatAgentErrorContext(ctx)
+    expect(block).toContain('First line… (truncated)')
+    expect(block).not.toContain('private-fragment')
+  })
+
+  it('leaves typed text and workflow and node names unchanged', () => {
+    const typed = 'why does /home/robin/model.bin fail?'
+    const ctx = context({
+      workflowName: '/home/robin/flow.json',
+      problems: [
+        {
+          category: 'validation',
+          message: 'Request failed',
+          nodeTitle: '/home/robin/node.bin'
+        }
+      ]
+    })
+
+    const block = formatAgentErrorContext(ctx, typed)
+
+    expect(block).toContain(typed)
+    expect(block).toContain('/home/robin/flow.json')
+    expect(block).toContain('/home/robin/node.bin')
+  })
+})
+
+describe('formatAgentErrorContext with the report attached as a file', () => {
+  it('lists more than 40 short problems', () => {
+    const ctx = context({ count: 45, problems: manyProblems(45) })
+
+    const capped = formatAgentErrorContext(ctx, '')
+    const full = formatAgentErrorContext(ctx, '', { reportAttached: true })
+
+    expect(capped).toContain('5 more problems not listed')
+    expect(capped).not.toContain('problem 45')
+    expect(full).toContain('problem 45')
+    expect(full).not.toContain('more problems not listed')
+  })
+
+  it('keeps details in the attached file and summarizes inline', () => {
+    const details = 'x'.repeat(1600)
+    const ctx = context({
+      problems: [{ category: 'execution_failure', message: 'boom', details }]
+    })
+
+    const capped = formatAgentErrorContext(ctx, '')
+    const full = formatAgentErrorContext(ctx, '', { reportAttached: true })
+
+    expect(capped).toContain('… (truncated)')
+    expect(full).toContain('1. [Execution failure]: boom')
+    expect(full).not.toContain('Details:')
+  })
+
+  it('keeps bounded validation details inline beside a runtime report', () => {
+    const ctx = context({
+      scope: 'all',
+      count: 2,
+      problems: [
+        { category: 'execution_failure', message: 'boom', details: 'trace' },
+        {
+          category: 'validation',
+          message: 'Invalid input',
+          details: `Expected an integer: ${'x'.repeat(1600)}`
+        }
+      ]
+    })
+
+    const message = formatAgentErrorContext(ctx, '', { reportAttached: true })
+
+    expect(message).toContain('1. [Execution failure]: boom')
+    expect(message).not.toContain('Details: trace')
+    expect(message).toContain('Details: Expected an integer:')
+    expect(message).toContain('… (truncated)')
+  })
+
+  it('keeps validation problems beyond the attached preview budget', () => {
+    const validationProblems = Array.from({ length: 41 }, (_, index) => ({
+      category: 'validation' as const,
+      message: `Invalid input ${index + 1}`,
+      details: index < 25 ? 'x'.repeat(1500) : 'Expected an integer'
+    }))
+    const ctx = context({
+      count: 86,
+      problems: [...manyProblems(45), ...validationProblems]
+    })
+
+    const message = formatAgentErrorContext(ctx, '', { reportAttached: true })
+
+    expect(message).toContain('[Validation error]\n   Invalid input 40')
+    expect(message).not.toContain('Invalid input 41')
+    expect(message).toContain('1 more problems not listed')
+    expect(message).not.toContain('(see attached report)')
+  })
+
+  it('bounds summaries and points to the report for omitted problems', () => {
+    const ctx = context({
+      count: 80,
+      problems: manyProblems(80).map((problem) => ({
+        ...problem,
+        message: 'y'.repeat(900),
+        details: 'x'.repeat(100000)
+      }))
+    })
+
+    const preview = formatAgentErrorContext(ctx, '', { reportAttached: true })
+
+    expect(preview).toContain(`${'y'.repeat(500)}…`)
+    expect(preview).not.toContain('Details:')
+    expect(preview).toContain('more problems not listed (see attached report)')
+    expect(preview.length).toBeLessThan(33000)
+  })
+})
+
 describe('formatAgentErrorContext', () => {
   it('opens with the entry point intro instead of the issue count', () => {
     const block = formatAgentErrorContext(

@@ -51,10 +51,14 @@
 </template>
 
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
+import {
+  defaultSurveyDeliveryDeps,
+  gateSurveyDelivery
+} from '@/platform/messaging/surveyDelivery'
 
 import TypeformEmbed from './TypeformEmbed.vue'
 import type { FeatureSurveyConfig } from './useSurveyEligibility'
@@ -97,6 +101,12 @@ watch(openModel, (open) => {
 
 let showTimeout: ReturnType<typeof setTimeout> | null = null
 
+const wantedFeature = ref<string | null>(null)
+const delivery = gateSurveyDelivery(
+  computed(() => (mode === 'eligible' ? wantedFeature.value : null)),
+  defaultSurveyDeliveryDeps()
+)
+
 watch(
   isEligible,
   (eligible) => {
@@ -106,34 +116,55 @@ watch(
         clearTimeout(showTimeout)
         showTimeout = null
       }
+      if (!openModel.value) wantedFeature.value = null
       return
     }
 
-    if (openModel.value || showTimeout) return
+    if (openModel.value || showTimeout || wantedFeature.value) return
 
     showTimeout = setTimeout(() => {
       showTimeout = null
       if (!isTypeformIdValid(config.typeformId)) return
       if (openModel.value) return
-      openModel.value = true
-      markSurveyShown()
-      emit('shown')
+      wantedFeature.value = config.featureId
     }, delayMs.value)
   },
   { immediate: true }
 )
 
+watch(delivery.allowed, async (allowed) => {
+  if (mode !== 'eligible') return
+  if (allowed === null) {
+    if (wantedFeature.value) openModel.value = false
+    return
+  }
+  if (allowed !== wantedFeature.value || openModel.value) return
+  openModel.value = true
+  await nextTick()
+  delivery.confirmShown()
+  if (delivery.allowed.value !== allowed) return
+  markSurveyShown()
+  emit('shown')
+})
+
 onUnmounted(() => {
   if (showTimeout) {
     clearTimeout(showTimeout)
   }
+  delivery.stop()
 })
+
+function endDelivery() {
+  delivery.dismiss()
+  wantedFeature.value = null
+}
 
 function handleDismiss() {
   if (showTimeout) {
     clearTimeout(showTimeout)
     showTimeout = null
   }
+  endDelivery()
   openModel.value = false
   emit('dismissed')
 }
@@ -144,6 +175,7 @@ function handleOptOut() {
     clearTimeout(showTimeout)
     showTimeout = null
   }
+  endDelivery()
   openModel.value = false
   emit('optedOut')
 }

@@ -31,6 +31,30 @@ test.describe('Errors tab - Execution errors', { tag: '@ui' }, () => {
     ).toBeVisible()
   })
 
+  test('Shows the explanation and traceback when system stats are unavailable', async ({
+    comfyPage
+  }) => {
+    await comfyPage.page.route('**/system_stats', (route) =>
+      route.fulfill({ status: 503, body: 'System stats unavailable' })
+    )
+    await comfyPage.page.reload()
+    await comfyPage.waitForAppReady()
+
+    await queueWorkflowAndOpenExecutionErrors(comfyPage)
+
+    const report = comfyPage.page.getByTestId(TestIds.dialogs.runtimeErrorPanel)
+    await expect(report).toContainText(
+      '**Exception Message:** Exception: Error node was called!'
+    )
+    await expect(report).toContainText(
+      '**Explanation:** Node threw an error during execution.'
+    )
+    await expect(report).toContainText(/## Stack Trace\s+```text\s+File /)
+    await expect(report).toContainText(
+      /## System Information\s+_Source unavailable\._/
+    )
+  })
+
   test('Should show runtime error log in the execution error group', async ({
     comfyPage
   }) => {
@@ -113,6 +137,67 @@ test.describe('Errors tab - Execution error lifecycle', { tag: '@ui' }, () => {
     await openErrorsTab(comfyPage)
     await expect(runtimePanel).toBeVisible()
   })
+})
+
+webSocketTest.describe('Errors tab - node warnings', { tag: '@ui' }, () => {
+  webSocketTest.use({
+    initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true }
+  })
+
+  webSocketTest(
+    "Should keep a run's node warning until the next run starts",
+    async ({ comfyPage, getWebSocket }) => {
+      await comfyPage.workflow.loadWorkflow('nodes/execution_error')
+      const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+      const warningText = 'Falling back to CPU'
+      const warning = comfyPage.page.getByText(warningText)
+
+      const jobId = await execution.run()
+      execution.executionWarning(jobId, '17', warningText)
+
+      await openErrorsTab(comfyPage)
+      await expect(warning).toBeVisible()
+
+      execution.executionSuccess(jobId)
+      await expect(warning).toBeVisible()
+
+      await execution.run()
+      await expect(warning).toBeHidden()
+    }
+  )
+
+  webSocketTest(
+    'Should keep a node warning received before the prompt response',
+    { tag: '@vue-nodes' },
+    async ({ comfyPage, getWebSocket }) => {
+      await comfyPage.workflow.loadWorkflow('nodes/execution_error')
+      const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+      const warningText = 'Falling back to CPU'
+      const warningReceived = comfyPage.page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            window.app!.api.addEventListener(
+              'execution_warning',
+              () => resolve(),
+              { once: true }
+            )
+          })
+      )
+
+      await execution.run({
+        beforePromptResponse: async (jobId) => {
+          execution.executionWarning(jobId, '17', warningText)
+          await warningReceived
+        }
+      })
+
+      await expect(comfyPage.vueNodes.getNodeInnerWrapper('17')).toHaveClass(
+        /ring-warning/
+      )
+      await openErrorsTab(comfyPage)
+      await expect(comfyPage.page.getByText(warningText)).toBeVisible()
+    }
+  )
 })
 
 webSocketTest.describe(

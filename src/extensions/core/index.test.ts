@@ -36,6 +36,7 @@ describe('core extensions', () => {
     await registerCoreExtensions()
 
     expect(registeredNames()).toEqual([
+      'Comfy.Chat',
       'Comfy.Clipspace',
       'Comfy.ContextMenuFilter',
       'Comfy.CreateBoundingBoxes',

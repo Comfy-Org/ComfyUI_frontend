@@ -319,6 +319,11 @@ const extraRows = computed<DetailRow[]>(() => {
     }
     return rows
   }
+  if (jobState.value === 'cancelled') {
+    return [
+      { label: t('queue.jobDetails.queuedAt'), value: queuedAtValue.value }
+    ]
+  }
   if (jobState.value === 'failed') {
     const task = taskForJob.value
     const execMs: number | undefined = task?.executionTime

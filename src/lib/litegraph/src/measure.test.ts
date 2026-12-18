@@ -7,7 +7,7 @@ import type {
 } from '@comfyorg/shared-frontend-utils/geometry'
 import {
   addDirectionalOffset,
-  containsCentre,
+  containsCenter,
   containsRect,
   createBounds,
   dist2,
@@ -73,15 +73,15 @@ test('overlapBounding correctly identifies overlapping rectangles', ({
   expect(overlapBounding(rect1, rect3)).toBe(false)
 })
 
-test('containsCentre correctly identifies if rectangle contains center of another', ({
+test('containsCenter correctly identifies if rectangle contains center of another', ({
   expect
 }) => {
   const container: Rect = [0, 0, 20, 20]
   const inside: Rect = [5, 5, 10, 10] // Center at 10,10
   const outside: Rect = [15, 15, 10, 10] // Center at 20,20
 
-  expect(containsCentre(container, inside)).toBe(true)
-  expect(containsCentre(container, outside)).toBe(false)
+  expect(containsCenter(container, inside)).toBe(true)
+  expect(containsCenter(container, outside)).toBe(false)
 })
 
 test('addDirectionalOffset correctly adds offsets', ({ expect }) => {

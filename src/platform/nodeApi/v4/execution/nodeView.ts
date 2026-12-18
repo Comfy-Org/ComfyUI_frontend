@@ -2,10 +2,11 @@ import { once } from 'es-toolkit'
 
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { containsCentre } from '@/lib/litegraph/src/measure'
+import { containsCenter } from '@/lib/litegraph/src/measure'
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 
-import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
+import { invalidArgumentText } from '@/platform/nodeApi/shared/invalidArgument'
+import { reportWarning } from '@/platform/nodeApi/shared/reportWarning'
 import { savedCopy, savedRecord } from '@/platform/nodeApi/shared/savedCopy'
 import type { SavedCopier } from '@/platform/nodeApi/shared/savedCopy'
 import { MODE_NAMES, boundsOnCanvas } from '@/platform/nodeApi/v4/nodeHandle'
@@ -41,7 +42,11 @@ export function createNodeViews(copyOfSaved: SavedCopier): NodeViews {
     viewOf,
     nodesOfType(graph, type) {
       if (typeof type !== 'string') {
-        throw invalidArgument('nodesOfType', 'a type name', type)
+        reportWarning(
+          'node_api_invalid_argument',
+          invalidArgumentText('nodesOfType', 'a type name', type)
+        )
+        return Object.freeze([])
       }
       return Object.freeze(
         graph.nodes
@@ -65,7 +70,11 @@ function inputIndexOf(node: LGraphNode, ref: unknown): number | undefined {
     return index === -1 ? undefined : index
   }
   if (typeof ref !== 'number' || !Number.isInteger(ref)) {
-    throw invalidArgument('input', 'an input index or name', ref)
+    reportWarning(
+      'node_api_invalid_argument',
+      invalidArgumentText('input', 'an input index or name', ref)
+    )
+    return undefined
   }
   return ref >= 0 && ref < node.inputs.length ? ref : undefined
 }
@@ -101,7 +110,11 @@ function nodeView(
     },
     widgetValue(name: string) {
       if (typeof name !== 'string') {
-        throw invalidArgument('widgetValue', 'a widget name', name)
+        reportWarning(
+          'node_api_invalid_argument',
+          invalidArgumentText('widgetValue', 'a widget name', name)
+        )
+        return undefined
       }
       const widget = node.widgets?.find((candidate) => candidate.name === name)
       return widget && copyOfSaved('widgetValue', widget.value)
@@ -118,7 +131,7 @@ function groupsHolding(
   return Object.freeze(
     graph.groups
       .filter((group) =>
-        containsCentre(group.boundingRect, [x, y, width, height])
+        containsCenter(group.boundingRect, [x, y, width, height])
       )
       .map((group) =>
         Object.freeze({ id: String(group.id), title: group.title })

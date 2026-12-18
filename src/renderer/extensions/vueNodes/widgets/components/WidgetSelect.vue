@@ -42,6 +42,7 @@ import type { LayoutMode } from '@/renderer/extensions/vueNodes/widgets/componen
 import {
   widgetControl,
   widgetName,
+  widgetSourceInput,
   widgetSpec,
   widgetType
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
@@ -59,9 +60,13 @@ const { widgetId, displayLabel, nodeType } = defineProps<{
 }>()
 
 const modelValue = defineModel<WidgetValue>()
-const filenameSummary = computed(() =>
-  assetService.isAssetBrowserEligible(nodeType ?? '', widgetName(widgetId))
-)
+const filenameSummary = computed(() => {
+  const source = widgetSourceInput(widgetId)
+  return assetService.isAssetBrowserEligible(
+    source.nodeType ?? nodeType,
+    source.name
+  )
+})
 
 const comboSpec = computed<ComboInputSpec | undefined>(() => {
   const spec = widgetSpec(widgetId)

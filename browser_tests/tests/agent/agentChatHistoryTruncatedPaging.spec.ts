@@ -38,10 +38,12 @@ test.describe(
           .and(toast.toastWarnings)
       ).toBeVisible()
       await expect(
-        panel.getByRole('button', {
-          name: thirtyAgentThreadPages.first.threads[0].title,
-          exact: true
-        })
+        panel
+          .getByRole('region', { name: enMessages.agent.historyRecent })
+          .getByRole('button', {
+            name: thirtyAgentThreadPages.first.threads[0].title,
+            exact: true
+          })
       ).toBeVisible()
       await expect(page.getByTestId(TestIds.dialogs.errorOverlay)).toBeHidden()
     })

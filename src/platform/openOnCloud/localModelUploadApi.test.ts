@@ -7,8 +7,8 @@ import { bindLocalOpenOnCloudGrant } from '@/platform/openOnCloud/localOpenOnClo
 import { ModelUploadRolloutDisabled } from '@/platform/assets/services/modelFileUploadApi'
 import type { UploadRouteRequest } from '@/platform/assets/services/modelFileUploadApi'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/stores/authStore'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 import {
   cloudUploadRequest,

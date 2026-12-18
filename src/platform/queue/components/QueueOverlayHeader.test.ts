@@ -1,8 +1,12 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { i18n } from '@/i18n'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
@@ -58,6 +62,36 @@ describe('QueueOverlayHeader', () => {
     expect(screen.getByRole('button', { name: 'Clear queued' })).toBeDisabled()
     expect(screen.getByText('Clear queue')).toBeInTheDocument()
   })
+
+  it.for([
+    ['viewer in project', listProjectsByRole.viewer, 'proj-studio', false],
+    ['editor in project', listProjectsByRole.editor, 'proj-studio', true],
+    [
+      'viewer in default project',
+      listProjectsByRole.viewer,
+      'proj-default',
+      true
+    ],
+    ['projects off', null, null, true]
+  ] as const)(
+    'gates Clear queue header control by project.queue permission for %s',
+    async ([, response, projectId, expected]) => {
+      onTestFinished(() => setSelectedProjectId(undefined))
+      if (response) {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+        const store = useProjectsStore()
+        await store.load()
+        store.select(projectId)
+      }
+
+      renderHeader({ queuedCount: 4 })
+
+      expect(
+        screen.queryByRole('button', { name: 'Clear queued' }) !== null
+      ).toBe(expected)
+      expect(screen.queryByText('Clear queue') !== null).toBe(expected)
+    }
+  )
 
   it('emits clear history from the menu', async () => {
     const user = userEvent.setup()

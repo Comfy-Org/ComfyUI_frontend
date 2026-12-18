@@ -13,7 +13,12 @@ import type {
 } from '@/lib/litegraph/src/canvas/gestureSnap'
 import { getLinkEndpointPositions } from '@/lib/litegraph/src/canvas/linkGeometry'
 import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
+import {
+  LGraphGroup,
+  LGraphNode,
+  LLink,
+  Subgraph
+} from '@/lib/litegraph/src/litegraph'
 import { containsRect, overlapBounding } from '@/lib/litegraph/src/measure'
 import { SubgraphInputNode } from '@/lib/litegraph/src/subgraph/SubgraphInputNode'
 import { SubgraphOutputNode } from '@/lib/litegraph/src/subgraph/SubgraphOutputNode'
@@ -41,16 +46,32 @@ export interface SmartGuidesConfig extends SnapOptions {
   enabled: boolean
 }
 
-function targetsIn(
-  graph: LGraph,
+function boxesIn(
+  items: Positionable[],
   area: ReadOnlyRect,
   excluded: ReadonlySet<unknown>
 ): VisualBox[] {
-  return [...graph.nodes, ...graph.groups]
+  return items
     .filter(
       (item) => !excluded.has(item) && overlapBounding(area, item.boundingRect)
     )
     .map(positionableBox)
+}
+
+function targetsIn(
+  graph: LGraph,
+  area: ReadOnlyRect,
+  excluded: ReadonlySet<unknown>,
+  includeIo = false
+) {
+  const targets = boxesIn([...graph.nodes, ...graph.groups], area, excluded)
+  if (!includeIo || !(graph instanceof Subgraph)) return targets
+  return [
+    ...targets,
+    ...boxesIn([graph.inputNode, graph.outputNode], area, excluded).map(
+      (box) => ({ ...box, horizontalSpacingOnly: true })
+    )
+  ]
 }
 
 function toPoint(point: ArrayLike<number>): Point2D {
@@ -153,7 +174,9 @@ function moveSnap(
     ...ioNodes.flatMap((ioNode) => ioWiresOf(graph, ioNode, moving))
   ]
   const options =
-    ioNodes.length > 0 ? { ...config, edges: false, spacing: false } : config
+    ioNodes.length > 0
+      ? { ...config, edges: false, horizontalSpacingOnly: true }
+      : config
   function buildScene(
     graph: LGraph,
     start: VisualBox
@@ -161,10 +184,14 @@ function moveSnap(
     const area = snapSearchArea(canvas.visible_area)
     return {
       area,
-      index: buildSnapIndex(targetsIn(graph, area, moving), options, {
-        movingStart: start,
-        wires
-      })
+      index: buildSnapIndex(
+        targetsIn(graph, area, moving, options.spacing),
+        options,
+        {
+          movingStart: start,
+          wires
+        }
+      )
     }
   }
   let scene = buildScene(graph, start)
@@ -204,10 +231,15 @@ function resizeSnap(
 
   const shift = item instanceof LGraphNode ? item.boundingOffset[1] : 0
   const { titleHeight } = positionableBox(item)
-  const index = buildSnapIndex(
-    targetsIn(graph, snapSearchArea(canvas.visible_area), new Set([item])),
-    { ...config, spacing: false, wires: false }
+  const area = snapSearchArea(canvas.visible_area)
+  const excluded = new Set([item])
+  const targets = targetsIn(graph, area, excluded)
+  const sameKind = boxesIn(
+    item instanceof LGraphGroup ? graph.groups : graph.nodes,
+    area,
+    excluded
   )
+  let index: SnapIndex | undefined
   let attachment: SnapAttachment = {}
 
   return {
@@ -224,10 +256,16 @@ function resizeSnap(
         height: bounds.height + shift,
         titleHeight
       }
+      const edges = resizeEdgesOf(corner)
+      index ??= buildSnapIndex(
+        targets,
+        { ...config, spacing: false, wires: false },
+        { movingStart: box, resize: { edges, targets: sameKind } }
+      )
       const result = snapResize(
         index,
         box,
-        resizeEdgesOf(corner),
+        edges,
         {
           threshold: thresholdAt(canvas.ds.scale, config.distance),
           attachment

@@ -2,9 +2,16 @@ import { expect } from '@playwright/test'
 import type { Locator } from '@playwright/test'
 
 import type { RootCategoryId } from '@/components/searchbox/v2/rootCategories'
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
+import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
+import type { WorkflowHelper } from '@e2e/fixtures/helpers/WorkflowHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { Position } from '@e2e/fixtures/types'
+
+type ComfyPageHost = ComfyPageCore & {
+  readonly command: CommandHelper
+  readonly workflow: WorkflowHelper
+}
 
 const { searchBoxV2 } = TestIds
 
@@ -21,7 +28,7 @@ export class ComfyNodeSearchBoxV2 {
   readonly sidebarBackdrop: Locator
   readonly filterChipsScroll: Locator
 
-  constructor(private comfyPage: ComfyPage) {
+  constructor(private comfyPage: ComfyPageHost) {
     const page = comfyPage.page
     this.dialog = page.getByRole('search')
     this.input = this.dialog.getByRole('combobox')
@@ -54,6 +61,12 @@ export class ComfyNodeSearchBoxV2 {
   /** Top filter-bar input/output type popover trigger. */
   typeFilterButton(key: 'input' | 'output'): Locator {
     return this.dialog.getByTestId(searchBoxV2.typeFilter(key))
+  }
+
+  async getOptionCount(): Promise<number> {
+    return this.results.evaluateAll((mountedOptions) =>
+      Number(mountedOptions[0]?.getAttribute('aria-setsize') ?? 0)
+    )
   }
 
   async applyTypeFilter(
@@ -101,11 +114,21 @@ export class ComfyNodeSearchBoxV2 {
     await this.input.fill(query)
     await expect(this.results.first()).toContainText(query)
     await this.comfyPage.page.keyboard.press('Enter')
+    await this.waitForClosed()
+    await this.comfyPage.page.mouse.click(position.x, position.y)
+  }
+
+  /** Close with Escape and wait until the canvas receives pointer input again. */
+  async dismiss(): Promise<void> {
+    await this.comfyPage.page.keyboard.press('Escape')
+    await this.waitForClosed()
+  }
+
+  private async waitForClosed(): Promise<void> {
     await expect(this.dialog).toBeHidden()
     await expect(this.comfyPage.page.getByTestId('dialog-overlay')).toHaveCount(
       0
     )
-    await this.comfyPage.page.mouse.click(position.x, position.y)
   }
 
   /** {@link addNode}, returning the id the graph gave the added node. */

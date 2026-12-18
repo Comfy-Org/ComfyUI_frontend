@@ -1,10 +1,9 @@
 import type { CapabilityDenialReason } from '#/core/billing/capabilityDenials'
-import type { BillingSurface } from './billingTelemetryEvent'
 import type {
   BillingTelemetryErrorCode,
   BillingTelemetryFailureCategory
 } from './stages'
-import type { PaymentIntentSource } from './vocabulary'
+import type { BillingSurface, PaymentIntentSource } from './vocabulary'
 
 /**
  * Checkout-journey lifecycle events for the embedded-checkout rollout.
@@ -73,7 +72,10 @@ type CheckoutJourneyPreviewReady = {
   preview_revision?: string
 }
 /** Refusals the checkout names itself, beside the codes the billing events share. */
-type CheckoutPreviewErrorCode = 'quote_not_allowed' | 'plan_unavailable'
+type CheckoutPreviewErrorCode =
+  | 'quote_not_allowed'
+  | 'plan_unavailable'
+  | 'tax_address_form_unavailable'
 type CheckoutJourneyPreviewFailed = {
   phase: 'preview_failed'
   failure_category: BillingTelemetryFailureCategory

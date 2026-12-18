@@ -1,6 +1,6 @@
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphGroup } from '@/lib/litegraph/src/LGraphGroup'
-import { containsCentre } from '@/lib/litegraph/src/measure'
+import { containsCenter } from '@/lib/litegraph/src/measure'
 
 import { isReissuable } from '@/platform/nodeApi/shared/documentHandles'
 import type { DocumentHandles } from '@/platform/nodeApi/shared/documentHandles'
@@ -92,7 +92,7 @@ function groupReads(
         const area = group.boundingRect
         return nodes.list([graph], (node) => {
           const { x, y, width, height } = boundsOnCanvas(node)
-          return containsCentre(area, [x, y, width, height])
+          return containsCenter(area, [x, y, width, height])
         })
       })
   }

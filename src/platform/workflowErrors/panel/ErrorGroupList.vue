@@ -33,60 +33,78 @@
         v-else-if="filteredGroups.length > 0"
         class="overflow-hidden rounded-lg border border-secondary"
       >
-        <!-- Errors summary hero -->
         <div data-testid="errors-summary-hero" class="bg-foreground/5">
-          <div role="status" class="flex items-center gap-2 p-2">
+          <div role="status" class="flex flex-col gap-1 p-2">
             <span v-if="hasMixedSeverityTotals" class="sr-only">
-              {{
-                t('rightSidePanel.severityCountsStatus', {
-                  errors: errorCount,
-                  setup: missingCount
-                })
-              }}
+              {{ severityCountsStatus }}
             </span>
-            <span
-              :class="
-                cn(
-                  'flex h-12 min-w-9 shrink-0 items-center justify-center px-1 text-[2rem]/none font-extrabold tabular-nums',
-                  hero.countClass
-                )
-              "
-            >
-              {{ hero.count }}
-            </span>
-            <span aria-hidden="true" class="h-9 w-px shrink-0 bg-border" />
-            <div class="flex min-w-0 flex-1 flex-col gap-1 px-2 text-xs/tight">
-              <span class="font-semibold">
+            <div class="flex items-center gap-2">
+              <span
+                :class="
+                  cn(
+                    'flex h-9 min-w-9 shrink-0 items-center justify-center px-1 text-[2rem]/none font-extrabold tabular-nums',
+                    hero.countClass
+                  )
+                "
+              >
+                {{ hero.count }}
+              </span>
+              <span aria-hidden="true" class="h-6 w-px shrink-0 bg-border" />
+              <span
+                data-testid="errors-summary-title"
+                class="min-w-0 flex-1 px-1 text-xs/tight font-semibold"
+              >
                 {{ hero.title }}
               </span>
-              <span class="text-muted-foreground">
-                {{ hero.description }}
-              </span>
+              <Button
+                v-if="canAskAgent && !showsCustomDeploymentActions"
+                variant="outline"
+                size="sm"
+                class="shrink-0"
+                data-testid="error-card-ask-agent"
+                :aria-label="askAgentLabel"
+                @click="handleAskAgent"
+              >
+                {{ t('rightSidePanel.askAgent') }}
+              </Button>
             </div>
+            <p
+              data-testid="errors-summary-description"
+              class="m-0 text-xs/tight text-pretty text-muted-foreground"
+            >
+              {{ hero.description }}
+            </p>
+          </div>
+          <div
+            v-if="showsCustomDeploymentActions"
+            data-testid="errors-summary-custom-deployment"
+            class="flex flex-wrap items-center gap-2 px-2 pb-2"
+          >
+            <RunningBuildLink
+              v-if="firstBuild"
+              :build="firstBuild"
+              surface="errors-summary"
+              class="w-auto min-w-0 flex-1"
+            />
+            <Button
+              v-else
+              variant="inverted"
+              size="md"
+              class="flex-1"
+              @click="customDeploymentSetup?.setUp()"
+            >
+              {{ t('rightSidePanel.setUpCustomDeployment') }}
+            </Button>
             <Button
               v-if="canAskAgent"
               variant="outline"
-              size="sm"
+              size="md"
               class="shrink-0"
               data-testid="error-card-ask-agent"
               :aria-label="askAgentLabel"
               @click="handleAskAgent"
             >
               {{ t('rightSidePanel.askAgent') }}
-            </Button>
-          </div>
-          <div
-            v-if="offersCustomDeployment"
-            data-testid="errors-summary-custom-deployment"
-            class="px-2 pb-2"
-          >
-            <Button
-              variant="inverted"
-              size="md"
-              class="w-full"
-              @click="customDeploymentSetup?.setUp()"
-            >
-              {{ t('rightSidePanel.setUpCustomDeployment') }}
             </Button>
           </div>
           <DeploymentBuildActions
@@ -468,6 +486,9 @@ import CloudErrorAction from '@/platform/openOnCloud/components/CloudErrorAction
 import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import DeploymentBuildActions from './DeploymentBuildActions.vue'
+import RunningBuildLink from './RunningBuildLink.vue'
+import { useBuildInstall } from './useBuildInstall'
+import { useRunningBuild } from './useRunningBuild'
 import {
   useBootBuildName,
   useBootDeploymentLabel
@@ -480,6 +501,8 @@ import {
 } from './buildAgentErrorContext'
 import { useErrorGroups } from './useErrorGroups'
 import type { SwapNodeGroup } from './useErrorGroups'
+import { buildErrorReportForHandoff } from './buildErrorReportForHandoff'
+
 import type { ErrorGroup, ErrorGroupSeverity } from './types'
 import { isExecutionItemListGroup } from './executionItemList'
 import { selectionEmphasisClass } from './selectionEmphasis'
@@ -523,7 +546,11 @@ const SUMMARY_KEYPATHS = {
   }
 } as const
 
-const HIDDEN_BY_FILTER = { error: 'missing', missing: 'error' } as const
+const SEVERITIES = [
+  'error',
+  'missing',
+  'warning'
+] as const satisfies readonly ErrorGroupSeverity[]
 
 const SEVERITY_CHIP_CLASS = {
   error: {
@@ -531,6 +558,10 @@ const SEVERITY_CHIP_CLASS = {
     active: 'border-destructive/45 text-destructive'
   },
   missing: {
+    idle: 'border-border text-warning',
+    active: 'border-warning/50 text-warning'
+  },
+  warning: {
     idle: 'border-border text-warning',
     active: 'border-warning/50 text-warning'
   }
@@ -637,18 +668,28 @@ const hasNoResults = computed(
     filteredGroups.value.length === 0 && deprecatedNodeGroups.value.length === 0
 )
 
-const errorCount = computed(() =>
-  filteredGroups.value
-    .filter((group) => group.severity === 'error')
+function countFilteredSeverity(severity: ErrorGroupSeverity): number {
+  return filteredGroups.value
+    .filter((group) => group.severity === severity)
     .reduce((sum, group) => sum + group.count, 0)
-)
-const missingCount = computed(() =>
-  filteredGroups.value
-    .filter((group) => group.severity === 'missing')
-    .reduce((sum, group) => sum + group.count, 0)
-)
+}
+const errorCount = computed(() => countFilteredSeverity('error'))
+const missingCount = computed(() => countFilteredSeverity('missing'))
+const warningCount = computed(() => countFilteredSeverity('warning'))
 const hasMixedSeverity = computed(
   () => errorCount.value > 0 && missingCount.value > 0
+)
+const severityCountsStatus = computed(() =>
+  [
+    errorCount.value > 0 &&
+      t('rightSidePanel.severityBlockingCount', { count: errorCount.value }),
+    missingCount.value > 0 &&
+      t('rightSidePanel.severitySetupCount', { count: missingCount.value }),
+    warningCount.value > 0 &&
+      t('rightSidePanel.severityWarningCount', warningCount.value)
+  ]
+    .filter(Boolean)
+    .join(', ')
 )
 
 const BUILD_FIXABLE_TYPES: ReadonlySet<ErrorGroup['type']> = new Set([
@@ -678,11 +719,32 @@ const buildFixesAllSetup = computed(
     )
 )
 
+const { installsModelsInFrame } = useBuildInstall(
+  missingPackGroups,
+  missingModelGroups
+)
+
 const customDeploymentSetup = isCloud ? useCustomDeploymentSetup() : null
 const offersCustomDeployment = computed(
   () =>
     (customDeploymentSetup?.offered.value ?? false) &&
     filteredGroups.value.some((group) => group.type === 'missing_node')
+)
+const runningFirstBuild = useRunningBuild(
+  (build, followed) =>
+    isCloud &&
+    bootDeployment.value === null &&
+    build.kind === 'new' &&
+    !build.adopted &&
+    (followed || build.deploymentId !== '')
+)
+const firstBuild = computed(() =>
+  filteredGroups.value.some((group) => group.type === 'missing_node')
+    ? runningFirstBuild.value
+    : null
+)
+const showsCustomDeploymentActions = computed(
+  () => offersCustomDeployment.value || firstBuild.value !== null
 )
 const customDeploymentFixesAllSetup = computed(
   () =>
@@ -694,7 +756,11 @@ const customDeploymentFixesAllSetup = computed(
 )
 
 const severityTotals = computed(() => {
-  const totals: Record<ErrorGroupSeverity, number> = { error: 0, missing: 0 }
+  const totals: Record<ErrorGroupSeverity, number> = {
+    error: 0,
+    missing: 0,
+    warning: 0
+  }
   for (const group of allErrorGroups.value) {
     totals[group.severity] += group.count
   }
@@ -702,10 +768,8 @@ const severityTotals = computed(() => {
 })
 
 const severityFilter = ref<ErrorGroupSeverity | null>(null)
-// Workflow-wide, not search-scoped: a search emptying one severity must not
-// disable an engaged filter.
 const hasMixedSeverityTotals = computed(
-  () => severityTotals.value.error > 0 && severityTotals.value.missing > 0
+  () => Object.values(severityTotals.value).filter((n) => n > 0).length > 1
 )
 const activeSeverityFilter = computed(() =>
   hasMixedSeverityTotals.value ? severityFilter.value : null
@@ -736,21 +800,23 @@ const selectionEmphasisSignature = computed(() =>
     : ''
 )
 
-/** Issue identity per severity — membership, so same-count replacements are visible. */
-const severityIssueKeys = computed<Record<ErrorGroupSeverity, Set<string>>>(
-  () => ({
-    error: new Set(
-      allErrorGroups.value
-        .filter((group) => group.type === 'execution')
-        .flatMap((group) =>
-          group.cards.flatMap((card) =>
-            card.errors.map(
-              (error, index) =>
-                `${group.groupKey}|${card.id}|${error.message}#${index}`
-            )
+function executionIssueKeys(severity: ErrorGroupSeverity): string[] {
+  return allErrorGroups.value.flatMap((group) =>
+    group.type === 'execution' && group.severity === severity
+      ? group.cards.flatMap((card) =>
+          card.errors.map(
+            (error, index) =>
+              `${group.groupKey}|${card.id}|${error.message}#${index}`
           )
         )
-    ),
+      : []
+  )
+}
+
+const severityIssueKeys = computed<Record<ErrorGroupSeverity, Set<string>>>(
+  () => ({
+    error: new Set(executionIssueKeys('error')),
+    warning: new Set(executionIssueKeys('warning')),
     missing: new Set([
       ...missingPackGroups.value.flatMap((pack) =>
         pack.nodeTypes.map(
@@ -784,14 +850,13 @@ const severityIssueKeys = computed<Record<ErrorGroupSeverity, Set<string>>>(
   })
 )
 
-// Release-only, never auto-select; an unchanged selection does not release,
-// since engaging the filter against it is the user's explicit call.
 watch(severityIssueKeys, (next, prev) => {
   const active = severityFilter.value
   if (!active) return
-  const hidden = HIDDEN_BY_FILTER[active]
-  const hiddenGainedMember = [...next[hidden]].some(
-    (key) => !prev[hidden].has(key)
+  const hiddenGainedMember = SEVERITIES.some(
+    (hidden) =>
+      hidden !== active &&
+      [...next[hidden]].some((key) => !prev[hidden].has(key))
   )
   if (hiddenGainedMember || next[active].size === 0) {
     severityFilter.value = null
@@ -803,14 +868,25 @@ watch(selectionEmphasisSignature, () => {
   if (!active) return
   const matchedKeys = selectionMatchedGroupKeys.value
   if (matchedKeys.size === 0) return
-  const hidden = HIDDEN_BY_FILTER[active]
   const selectionHasHiddenSeverity = allErrorGroups.value.some(
-    (group) => matchedKeys.has(group.groupKey) && group.severity === hidden
+    (group) => matchedKeys.has(group.groupKey) && group.severity !== active
   )
   if (selectionHasHiddenSeverity) severityFilter.value = null
 })
 
 function setupDescription(): string {
+  if (buildFixesAllSetup.value && installsModelsInFrame.value)
+    return bootBuildName.value
+      ? t(
+          'rightSidePanel.addModelsToBuild',
+          { build: bootBuildName.value },
+          { escapeParameter: false }
+        )
+      : t(
+          'rightSidePanel.addModelsToDeploymentBuild',
+          { deployment: bootDeploymentLabel.value },
+          { escapeParameter: false }
+        )
   if (buildFixesAllSetup.value && bootBuildName.value)
     return t(
       'rightSidePanel.addToBuild',
@@ -846,6 +922,14 @@ const hero = computed(() => {
       description: setupDescription()
     }
   }
+  if (errorCount.value === 0) {
+    return {
+      count: warningCount.value,
+      countClass: 'text-warning',
+      title: t('rightSidePanel.warningsDetected', warningCount.value),
+      description: t('rightSidePanel.warningsFromRun')
+    }
+  }
   return {
     count: errorCount.value,
     countClass: 'text-destructive',
@@ -854,21 +938,28 @@ const hero = computed(() => {
   }
 })
 
-const severityChips = computed(() => [
-  {
-    severity: 'error' as const,
-    active: activeSeverityFilter.value === 'error',
-    label:
-      activeSeverityFilter.value === 'error'
+function severityChipLabel(severity: ErrorGroupSeverity): string {
+  switch (severity) {
+    case 'error':
+      return activeSeverityFilter.value === 'error'
         ? t('rightSidePanel.errorsFilterActive', errorCount.value)
         : t('rightSidePanel.errorsFilter', errorCount.value)
-  },
-  {
-    severity: 'missing' as const,
-    active: activeSeverityFilter.value === 'missing',
-    label: t('rightSidePanel.setupFilter', missingCount.value)
+    case 'missing':
+      return t('rightSidePanel.setupFilter', missingCount.value)
+    case 'warning':
+      return t('rightSidePanel.warningsFilter', warningCount.value)
   }
-])
+}
+
+const severityChips = computed(() =>
+  SEVERITIES.filter((severity) => severityTotals.value[severity] > 0).map(
+    (severity) => ({
+      severity,
+      active: activeSeverityFilter.value === severity,
+      label: severityChipLabel(severity)
+    })
+  )
+)
 
 const hasSelectionEmphasis = computed(
   () => hasSelection.value && selectionErrorCount.value > 0
@@ -877,14 +968,11 @@ const selectionStripNodeLabel = computed(
   () => selectedNodeTitle.value ?? t('g.untitled')
 )
 
-// The strip is a status line, not a view of the current filter — summary
-// numbers are workflow-wide, never search-filtered.
-const workflowErrorCount = computed(
-  () => severityTotals.value.error + severityTotals.value.missing
+const workflowErrorCount = computed(() =>
+  Object.values(severityTotals.value).reduce((sum, n) => sum + n, 0)
 )
 const workflowBlockingErrorCount = computed(() => severityTotals.value.error)
 const hasErrorSeverity = computed(() => severityTotals.value.error > 0)
-const hasMissingSeverity = computed(() => severityTotals.value.missing > 0)
 
 const strip = computed<ContextStrip>(() => {
   if (hasSelectionEmphasis.value) {
@@ -897,7 +985,7 @@ const strip = computed<ContextStrip>(() => {
       count: selectionErrorCount.value
     }
   }
-  if (hasErrorSeverity.value && hasMissingSeverity.value) {
+  if (hasMixedSeverityTotals.value) {
     return {
       keypath:
         errorNodeCount.value === 0
@@ -1088,12 +1176,23 @@ watch(
   { immediate: true }
 )
 
+function cardsOf(groups: readonly ErrorGroup[]) {
+  return groups.flatMap((group) =>
+    group.type === 'execution' ? group.cards : []
+  )
+}
+
+function reportFor(groups: readonly ErrorGroup[]) {
+  return { report: () => buildErrorReportForHandoff(cardsOf(groups)) }
+}
+
 function handleAskAgent() {
   const groups = filteredGroups.value
   if (groups.length === 0) return
   if (groups.length === 1) {
     askAgentAboutIssues(
-      buildGroupErrorContext(groups[0], missingGroupContext.value)
+      buildGroupErrorContext(groups[0], missingGroupContext.value),
+      reportFor(groups)
     )
     return
   }
@@ -1101,13 +1200,14 @@ function handleAskAgent() {
     buildAllErrorContext(groups, missingGroupContext.value, {
       label: hero.value.title,
       scope: 'card'
-    })
+    }),
+    reportFor(groups)
   )
 }
 
 function askAboutAllIssues() {
   if (allIssuesContext.value.count === 0) return
-  askAgentAboutIssues(allIssuesContext.value)
+  askAgentAboutIssues(allIssuesContext.value, reportFor(allErrorGroups.value))
 }
 
 defineExpose({ askAboutAllIssues })

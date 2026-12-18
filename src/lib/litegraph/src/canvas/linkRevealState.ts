@@ -13,6 +13,13 @@ const revealsByKind = {
 
 export type LinkRevealKind = keyof typeof revealsByKind
 
+let allHiddenLinksRevealed = false
+
+/** Draws every hidden link as its wire, as hovering its nametag does, until turned off. */
+export function setAllHiddenLinksRevealed(revealed: boolean): void {
+  allHiddenLinksRevealed = revealed
+}
+
 function setsEqual(first: ReadonlySet<LinkId>, second: ReadonlySet<LinkId>) {
   return (
     first.size === second.size &&
@@ -58,6 +65,7 @@ export function isLinkRevealed(
   linkId: LinkId
 ): boolean {
   return (
+    allHiddenLinksRevealed ||
     revealsByKind.hover.get(rootGraphId)?.linkIds.has(linkId) === true ||
     revealsByKind.drag.get(rootGraphId)?.linkIds.has(linkId) === true
   )

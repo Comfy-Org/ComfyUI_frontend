@@ -36,7 +36,7 @@ export interface BillingOperationRecordView {
   readonly canRetryAuthentication: boolean
   /** The declined-attempt line a surface shows under its own summary. */
   readonly errorMessage: string | null
-  /** True only when the server says cancelling this pending operation would take effect. */
+  /** True only when the server says canceling this pending operation would take effect. */
   readonly cancelable: boolean
 }
 

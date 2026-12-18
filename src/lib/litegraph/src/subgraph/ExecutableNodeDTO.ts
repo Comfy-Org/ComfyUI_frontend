@@ -17,7 +17,7 @@ import { SlotIndexError } from '@/lib/litegraph/src/infrastructure/SlotIndexErro
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
+import { bypassInputIndex } from '@/lib/litegraph/src/node/bypassInputIndex'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 export type ExecutionId = string
@@ -251,10 +251,22 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
       link.origin_id
     ].join(':')
     const outputNodeDto = this.nodesByExecutionId.get(outputNodeExecutionId)
-    if (!outputNodeDto)
-      throw new Error(
-        `No output node DTO found for id [${outputNodeExecutionId}]`
+    if (!outputNodeDto) {
+      const details = {
+        id: this.id,
+        nodeType: this.type,
+        inputName: input.name,
+        linkId: link.id,
+        originId: link.origin_id,
+        originSlot: link.origin_slot
+      }
+      console.warn(
+        `[ExecutableNodeDTO] Input link has no origin node; skipping input [${slot}] ${input.name}`,
+        details
       )
+      reportDanglingInputLink(this.graph, details)
+      return
+    }
     return outputNodeDto.resolveOutput(
       link.origin_slot,
       type ?? input.type,
@@ -306,15 +318,16 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     }
     visited.add(uniqueId)
 
-    // Muted nodes produce no output
     if (this.mode === LGraphEventMode.NEVER) return
 
-    // Upstreamed: Bypass nodes are bypassed using the first input with matching type
     if (this.mode === LGraphEventMode.BYPASS) {
-      // Bypass nodes by finding first input with matching type
-      const matchingIndex = this._getBypassSlotIndex(slot, type)
+      const matchingIndex = bypassInputIndex(
+        this.inputs,
+        this.node.outputs[slot].type,
+        slot,
+        type
+      )
 
-      // No input types match - bypass not possible
       if (matchingIndex === -1) {
         console.warn(
           `[ExecutableNodeDTO.resolveOutput] No input types match type [${type}] for id [${this.id}] slot [${slot}]`,
@@ -331,7 +344,6 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
       return this._resolveSubgraphOutput(slot, type, visited)
 
     if (node.isVirtualNode) {
-      // Cross-graph virtual nodes (e.g. Set/Get) resolve their source directly.
       const virtualSource = this.node.resolveVirtualOutput?.(slot)
       if (virtualSource) {
         const inputNodeDto = [...this.nodesByExecutionId.values()].find(
@@ -364,7 +376,6 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
         return inputNodeDto.resolveInput(virtualLink.target_slot, visited, type)
       }
 
-      // Virtual nodes without a matching input should be discarded.
       return
     }
 
@@ -373,44 +384,6 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
       origin_id: this.id,
       origin_slot: slot
     }
-  }
-
-  /**
-   * Finds the index of the input slot on this node that matches the given output {@link slot} index.
-   * Used when bypassing nodes.
-   * @param slot The output slot index on this node
-   * @param type The type of the final target input (so type list matches are accurate)
-   * @returns The index of the input slot on this node, otherwise `-1`.
-   */
-  private _getBypassSlotIndex(slot: number, type: ISlotType) {
-    const { inputs } = this
-    const oppositeInput = inputs.at(slot)
-    const outputType = this.node.outputs[slot].type
-
-    // Any type short circuit - match slot ID, fallback to first slot
-    if (type === '*' || type === '') {
-      return inputs.length > slot ? slot : 0
-    }
-
-    // Prefer input with the same slot ID
-    if (
-      oppositeInput &&
-      litegraph().isValidConnection(oppositeInput.type, outputType) &&
-      litegraph().isValidConnection(oppositeInput.type, type)
-    ) {
-      return slot
-    }
-
-    // Preserve legacy behaviour; use exact match first.
-    const exactMatch = inputs.findIndex((input) => input.type === type)
-    if (exactMatch !== -1) return exactMatch
-
-    // Find first matching slot - prefer exact type
-    return inputs.findIndex(
-      (input) =>
-        litegraph().isValidConnection(input.type, outputType) &&
-        litegraph().isValidConnection(input.type, type)
-    )
   }
 
   /**
@@ -502,6 +475,23 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
 }
 
 const reportedDanglingSubgraphs = new WeakSet<object>()
+const reportedDanglingInputGraphs = new WeakSet<object>()
+
+function reportDanglingInputLink(
+  graph: object,
+  context: Record<string, unknown>
+): void {
+  if (reportedDanglingInputGraphs.has(graph)) return
+  reportedDanglingInputGraphs.add(graph)
+  reportError(new Error('Input link has no origin node'), {
+    surface: 'graph',
+    context,
+    errorType: 'error_resolving_input_link_origin',
+    level: 'warning',
+    fingerprint: ['error_resolving_input_link_origin'],
+    logToConsole: false
+  })
+}
 
 function reportDanglingSubgraphOutput(subgraph: object): void {
   if (reportedDanglingSubgraphs.has(subgraph)) return

@@ -24,7 +24,7 @@ import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { LLink } from '@/lib/litegraph/src/LLink'
 import { Reroute } from '@/lib/litegraph/src/Reroute'
 import { NullGraphError } from '@/lib/litegraph/src/infrastructure/NullGraphError'
-import { detachSerialisedLinks } from '@/lib/litegraph/src/linkDeduplication'
+import { detachSerializedLinks } from '@/lib/litegraph/src/linkDeduplication'
 import { restoringLinks } from '@/lib/litegraph/src/linkQuestion'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
@@ -35,6 +35,7 @@ import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { forEachNode } from '@/utils/graphTraversalUtil'
 import { createUuidv4 } from '@/utils/uuid'
 import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
+import { claimedLabel } from '@/core/graph/namedOutputs/namedOutputs'
 
 export interface InsertResult {
   created: Positionable[]
@@ -59,10 +60,17 @@ interface ClipboardPasteContext {
   graph: LGraph
   items: InitializedClipboardItems
   result: InsertResult
-  targetSlotByLink: Map<LinkId, number>
+  documentSlotNames: Map<LGraphNode, DocumentSlotNames>
+  targetNameByLink: Map<LinkId, string>
+}
+
+interface DocumentSlotNames {
+  inputs: readonly string[]
+  outputs: readonly string[]
 }
 
 export interface InsertOptions {
+  finalizeNode?: (node: LGraphNode) => void
   connectInputs?: boolean
 
   position?: Point
@@ -72,7 +80,7 @@ export function serializeItems(
   canvas: LGraphCanvas,
   items?: Iterable<Positionable>
 ): ClipboardItems {
-  const serialisable: Required<ClipboardItems> = {
+  const serializable: Required<ClipboardItems> = {
     nodes: [],
     groups: [],
     reroutes: [],
@@ -91,7 +99,7 @@ export function serializeItems(
       cloned.inputs = item
         .serialize()
         .inputs?.map((input) => ({ ...input, link: null }))
-      serialisable.nodes.push(cloned)
+      serializable.nodes.push(cloned)
       for (const { link: linkId } of item.inputs) {
         if (linkId == null) continue
 
@@ -99,7 +107,7 @@ export function serializeItems(
         const link = graph?.links.get(linkId)
         if (!graph || !link) continue
 
-        serialisable.links.push({
+        serializable.links.push({
           ...link.asSerialisable(),
           ...useLinkPresentationStore().getPresentation(
             graphScopeOf(graph),
@@ -111,9 +119,9 @@ export function serializeItems(
         subgraphs.add(item.subgraph)
       }
     } else if (item instanceof LGraphGroup) {
-      serialisable.groups.push(item.serialize())
+      serializable.groups.push(item.serialize())
     } else if (item instanceof Reroute) {
-      serialisable.reroutes.push(item.asSerialisable())
+      serializable.reroutes.push(item.asSerialisable())
     }
   }
   for (const subgraph of subgraphs) {
@@ -122,9 +130,9 @@ export function serializeItems(
         subgraphs.add(node.subgraph)
       }
     }
-    serialisable.subgraphs.push(structuredClone(subgraph.asSerialisable()))
+    serializable.subgraphs.push(structuredClone(subgraph.asSerialisable()))
   }
-  return serialisable
+  return serializable
 }
 
 export function insertItems(
@@ -163,7 +171,8 @@ export function insertItems(
       graph,
       items,
       result,
-      targetSlotByLink: new Map()
+      documentSlotNames: new Map(),
+      targetNameByLink: new Map()
     }
 
     remapClipboardSubgraphIds(items)
@@ -176,12 +185,14 @@ export function insertItems(
       result.created.push(group)
     }
     for (const info of items.nodes) {
-      const node = LiteGraph.createNode(info.type)
+      const node = LiteGraph.createNode(info.type, undefined, {
+        targetGraph: graph
+      })
       if (!node) continue
 
       result.nodes.set(serializeNodeId(info.id), node)
       info.id = -1
-      const linkByInputName = detachSerialisedLinks(info)
+      recordDocumentSlots(context, node, info)
       node.pos = [info.pos[0] + context.dx, info.pos[1] + context.dy]
       try {
         graph.add(node)
@@ -192,11 +203,6 @@ export function insertItems(
       }
       node.configure(info)
 
-      recordClipboardTargetSlots(
-        info,
-        linkByInputName,
-        context.targetSlotByLink
-      )
       configurePastedSubgraphNode(node, info)
     }
     createClipboardReroutes(context)
@@ -210,6 +216,9 @@ export function insertItems(
     canvas.selectItems(result.created)
     forEachNode(graph, (n) => n.onGraphConfigured?.())
     forEachNode(graph, (n) => n.onAfterGraphConfigured?.())
+    if (options.finalizeNode) {
+      for (const node of result.nodes.values()) options.finalizeNode(node)
+    }
   } catch (error) {
     operationFailed = true
     operationError = error
@@ -337,17 +346,33 @@ function createClipboardSubgraphs(context: ClipboardPasteContext): void {
   }
 }
 
-function recordClipboardTargetSlots(
-  info: ISerialisedNode,
-  linkByInputName: Map<string, LinkId>,
-  targetSlotByLink: Map<LinkId, number>
+function recordDocumentSlots(
+  context: ClipboardPasteContext,
+  node: LGraphNode,
+  info: ISerialisedNode
 ): void {
-  for (const [slot, input] of (info.inputs ?? []).entries()) {
-    const linkId = linkByInputName.get(input.name)
-    if (linkId != null && !targetSlotByLink.has(linkId)) {
-      targetSlotByLink.set(linkId, slot)
-    }
-  }
+  const { documentSlotNames, targetNameByLink } = context
+  for (const [name, linkId] of detachSerializedLinks(info))
+    if (!targetNameByLink.has(linkId)) targetNameByLink.set(linkId, name)
+  documentSlotNames.set(node, {
+    inputs: (info.inputs ?? []).map((input) => input.name),
+    outputs: (info.outputs ?? []).map((output) => output.name)
+  })
+}
+
+/**
+ * Index of the one live slot named `name`, else `savedSlot` when no slot or
+ * several slots have that name.
+ */
+export function liveSlotByName(
+  slots: readonly { name: string }[],
+  name: string | undefined,
+  savedSlot: number
+): number {
+  const matches = slots.flatMap((slot, index) =>
+    slot.name === name ? [index] : []
+  )
+  return matches.length === 1 ? matches[0] : savedSlot
 }
 
 function configurePastedSubgraphNode(
@@ -384,15 +409,29 @@ function createClipboardLink(
   context: ClipboardPasteContext,
   info: InitializedClipboardItems['links'][number]
 ): void {
-  const { graph, result, targetSlotByLink } = context
+  const { graph, result, documentSlotNames, targetNameByLink } = context
   const targetNode = result.nodes.get(serializeNodeId(info.target_id))
   if (!targetNode) return
 
+  const targetSlot = liveSlotByName(
+    targetNode.inputs,
+    targetNameByLink.get(toLinkId(info.id)) ??
+      documentSlotNames.get(targetNode)?.inputs[info.target_slot],
+    info.target_slot
+  )
+
   const [originNode, afterRerouteId] = clipboardLinkOrigin(context, info)
-  const link = originNode?.connect(
-    info.origin_slot,
+  if (!originNode) return
+
+  const originSlot = liveSlotByName(
+    originNode.outputs,
+    documentSlotNames.get(originNode)?.outputs[info.origin_slot],
+    info.origin_slot
+  )
+  const link = originNode.connect(
+    originSlot,
     targetNode,
-    targetSlotByLink.get(toLinkId(info.id)) ?? info.target_slot,
+    targetSlot,
     afterRerouteId
   )
   if (!link) return
@@ -401,7 +440,10 @@ function createClipboardLink(
     graphScopeOf(graph),
     {
       hidden: info.hidden === true,
-      label: typeof info.label === 'string' ? info.label : undefined
+      label:
+        typeof info.label === 'string'
+          ? claimedLabel(originNode, link.origin_slot, info.label)
+          : undefined
     },
     link.id
   )

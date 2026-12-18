@@ -604,7 +604,7 @@ function isSyncCallback(fn: unknown): boolean {
   }
 }
 
-/** `comfy.batch`: runs `fn` as one undo step; `undefined`, running nothing, for an async `fn` or inside a locked callback. */
+/** Groups synchronous edits for undo. A later refusal does not roll back earlier writes. */
 export function batch<T>(fn: () => T): T | undefined {
   const candidate: unknown = fn
   if (!isSyncCallback(candidate)) {

@@ -59,7 +59,7 @@ export interface ReportIdentifiers {
   deployEnv: string | null
   backendUrl: string
 }
-export const EMPTY_REPORT_IDENTIFIERS: ReportIdentifiers = {
+const EMPTY_REPORT_IDENTIFIERS: ReportIdentifiers = {
   userId: null,
   organizationId: null,
   workspaceId: null,

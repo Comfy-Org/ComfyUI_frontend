@@ -37,7 +37,7 @@
         data-testid="sidebar-top-group"
         :class="groupClasses"
       >
-        <ComfyMenuButton />
+        <ComfyMenuButton v-if="!hideMenuButton" />
         <SidebarExtensionTabButton
           v-for="tab in tabs"
           :key="tab.id"
@@ -52,7 +52,7 @@
 
       <div ref="bottomToolbarRef" :class="cn('mt-auto', groupClasses)">
         <SidebarLogoutIcon v-if="userStore.isMultiUserServer" :is-small />
-        <SidebarHelpCenterIcon :is-small />
+        <SidebarHelpCenterIcon :is-small :is-visible="!isHidden" />
         <SidebarBottomPanelToggleButton
           v-if="!isCloud && !hideWorkspaceToggles"
           :is-small
@@ -98,9 +98,9 @@ import ComfyMenuButton from '@/components/sidebar/ComfyMenuButton.vue'
 import SidebarBottomPanelToggleButton from '@/components/sidebar/SidebarBottomPanelToggleButton.vue'
 import SidebarSettingsButton from '@/components/sidebar/SidebarSettingsButton.vue'
 import SidebarShortcutsToggleButton from '@/components/sidebar/SidebarShortcutsToggleButton.vue'
-import CurrentUserButton from '@/components/topbar/CurrentUserButton.vue'
-import LoginButton from '@/components/topbar/LoginButton.vue'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import CurrentUserButton from '@/platform/account/components/CurrentUserButton.vue'
+import LoginButton from '@/platform/auth/components/LoginButton.vue'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { isCloud, isDesktop, isNightly } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -108,24 +108,26 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
-import { useUserStore } from '@/stores/userStore'
+import { useUserStore } from '@/platform/localUsers/userStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { SidebarTabExtension } from '@/types/extensionTypes'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import SidebarHelpCenterIcon from './SidebarHelpCenterIcon.vue'
 import SidebarExtensionTabButton from './SidebarExtensionTabButton.vue'
-import SidebarLogoutIcon from './SidebarLogoutIcon.vue'
+import SidebarLogoutIcon from '@/platform/localUsers/SidebarLogoutIcon.vue'
 import SidebarTemplatesButton from './SidebarTemplatesButton.vue'
 
 const {
   visibleTabIds,
   forceConnected = false,
-  hideWorkspaceToggles = false
+  hideWorkspaceToggles = false,
+  hideMenuButton = false
 } = defineProps<{
   visibleTabIds?: string[]
   forceConnected?: boolean
   hideWorkspaceToggles?: boolean
+  hideMenuButton?: boolean
 }>()
 
 const NightlySurveyController =
@@ -285,6 +287,13 @@ onMounted(() => {
 
   checkOverflow()
   watch([showProfileButton, showLoginButton], checkOverflow)
+  watch(
+    () => hideMenuButton,
+    async () => {
+      await nextTick()
+      checkOverflow()
+    }
+  )
 
   onBeforeUnmount(() => {
     overflowObserver.stop()

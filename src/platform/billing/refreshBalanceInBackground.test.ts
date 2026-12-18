@@ -57,6 +57,19 @@ describe('refreshBalanceInBackground', () => {
     })
   })
 
+  it('keeps a read that got no answer in Datadog only', async () => {
+    const dropped = new WorkspaceApiError('Failed to fetch')
+
+    await refreshBalanceInBackground(() => Promise.reject(dropped))
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(dropped, {
+      surface: 'billing',
+      errorType: 'error_refreshing_balance',
+      level: 'warning',
+      sentryMode: 'never'
+    })
+  })
+
   it('reports at most one failure every five minutes, whatever succeeds in between', async () => {
     await Promise.all([
       refreshBalanceInBackground(fail),

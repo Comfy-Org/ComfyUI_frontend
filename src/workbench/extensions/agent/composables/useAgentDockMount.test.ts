@@ -4,12 +4,13 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { computed, nextTick, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import type {
   BillingStatusReadOptions,
   SubscriptionInfo
 } from '@/platform/billing/composables/types'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import type { AuthUserInfo } from '@comfyorg/api-client/authTypes'
 import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
@@ -21,7 +22,7 @@ import { useAgentDockMount } from './useAgentDockMount'
 vi.mock(import('firebase/auth'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
 const accountApi = vi.hoisted(() => ({
@@ -760,6 +761,23 @@ describe('useAgentDockMount', () => {
         expect(reportError).toHaveBeenCalledWith(failure, {
           errorType: 'error_refreshing_agent_billing_status',
           surface: 'agent'
+        })
+      })
+
+      it('keeps an acceptance read that got no answer in Datadog only', async () => {
+        const dropped = new WorkspaceApiError('Failed to fetch')
+        const { consent, store, fetchStatusFresh } = mountWithFreshBilling()
+        fetchStatusFresh.mockRejectedValueOnce(dropped)
+
+        consent.confirmedAcceptances += 1
+
+        await vi.waitFor(() =>
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+        )
+        expect(reportError).toHaveBeenCalledWith(dropped, {
+          errorType: 'error_refreshing_agent_billing_status',
+          surface: 'agent',
+          sentryMode: 'never'
         })
       })
 

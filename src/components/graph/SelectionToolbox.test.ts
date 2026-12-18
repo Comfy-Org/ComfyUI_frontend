@@ -16,6 +16,10 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { createMockCanvas } from '@/utils/__tests__/canvasTestUtils'
@@ -34,11 +38,18 @@ vi.mock(import('@/platform/extensions/services/extensionService'), () => {
     registerExtensionNow: vi.fn(),
     invokeExtensions: vi.fn(() => []),
     invokeExtensionsAsync: vi.fn(async () => []),
-    invokeStartupHook: vi.fn(async () => [])
+    invokeStartupHook: vi.fn(async () => []),
+    invokeNodeCreated: vi.fn()
   }
   return { useExtensionService: () => service }
 })
 vi.mock(import('@/utils/litegraphUtil'))
+const distribution = vi.hoisted(() => ({ isCloud: true }))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return distribution.isCloud
+  }
+}))
 const askAgentAboutNodes = vi.hoisted(() => vi.fn())
 vi.mock(
   import('@/workbench/extensions/agent/composables/agent/useAskAgentAboutNodes'),
@@ -277,6 +288,40 @@ describe('SelectionToolbox', () => {
   })
 
   it.for([
+    ['viewer in project', listProjectsByRole.viewer, 'proj-studio', false],
+    ['editor in project', listProjectsByRole.editor, 'proj-studio', true],
+    [
+      'viewer in default project',
+      listProjectsByRole.viewer,
+      'proj-default',
+      true
+    ],
+    ['projects off', null, null, true]
+  ] as const)(
+    'gates ExecuteButton by project.queue permission for %s',
+    async ([, response, projectId, expected]) => {
+      onTestFinished(() => setSelectedProjectId(undefined))
+      class OutputNode extends LGraphNode {
+        static override nodeData = { output_node: true }
+      }
+      if (response) {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+        const store = useProjectsStore()
+        await store.load()
+        store.select(projectId)
+      }
+      setCanvasSelection([new OutputNode('Output')])
+      renderToolbox()
+
+      expect(
+        screen.queryByRole('button', {
+          name: 'Execute to selected output nodes'
+        }) !== null
+      ).toBe(expected)
+    }
+  )
+
+  it.for([
     {
       id: 'Comfy.Graph.UnpackSubgraph',
       label: 'Untranslated command label',
@@ -364,6 +409,18 @@ describe('SelectionToolbox Ask agent', () => {
     setCanvasSelection(nodes(1))
     renderToolbox()
     expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull()
+  })
+
+  it('shows no Ask agent button outside Cloud', () => {
+    distribution.isCloud = false
+    try {
+      useAgentPanelStore().enabled = true
+      setCanvasSelection(nodes(1))
+      renderToolbox()
+      expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull()
+    } finally {
+      distribution.isCloud = true
+    }
   })
 
   it('turns the toolbar into the composer and tracks the button click', async () => {

@@ -15,7 +15,7 @@ import { billingOperation } from '@/platform/billing/composables/billingOperatio
 import { useTopupOperation } from '@/platform/billing/composables/useTopupOperation'
 import type { HostedCheckoutSession } from '@/platform/billing/sdk/topupOperationView'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { stubAccountIdentityPort } from '@/utils/__tests__/stubAccountIdentityPort'
+import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'))
 
@@ -93,14 +93,16 @@ describe('useTopupOperation', () => {
       .mockResolvedValueOnce({
         amount_cents: 5000,
         credits: 10550,
-        expires_at: '2027-11-02'
+        expires_at: '2027-11-02',
+        hosted_checkout_required: true
       })
       .mockRejectedValueOnce(new WorkspaceApiError('down', 503))
     const view = useTopupOperation()
 
     await expect(view.quoteTopup(5000, signal)).resolves.toStrictEqual({
       credits: 10550,
-      paymentConfigured: false
+      paymentConfigured: false,
+      hostedCheckoutRequired: true
     })
     await expect(view.quoteTopup(5000, signal)).resolves.toBeNull()
   })
@@ -115,7 +117,8 @@ describe('useTopupOperation', () => {
           amountCents: 5000,
           credits: 10550,
           expiresAt: '2027-11-02',
-          paymentMethodConfigurationId: 'pmc_topup'
+          paymentMethodConfigurationId: 'pmc_topup',
+          hostedCheckoutRequired: true
         }
       })
       .mockResolvedValueOnce({ status: 'error', code: 'REQUEST_FAILED' })
@@ -123,10 +126,158 @@ describe('useTopupOperation', () => {
 
     await expect(view.quoteTopup(5000, signal)).resolves.toStrictEqual({
       credits: 10550,
-      paymentConfigured: true
+      paymentConfigured: true,
+      hostedCheckoutRequired: true
     })
     await expect(view.quoteTopup(5000, signal)).resolves.toBeNull()
   })
+
+  it.for([false, true])(
+    'projects only the purchase ID and availability of consent with SDK %s',
+    async (enabled) => {
+      flagState.billingSdkRailEnabled = enabled
+      vi.spyOn(billingApi, 'createTopupPurchase').mockResolvedValue({
+        purchase_id: 'tpp_1',
+        amount_cents: 5000,
+        status: 'open',
+        expires_at: '2027-11-02T00:00:00Z',
+        auto_top_up_consent_token: 'secret'
+      })
+      vi.mocked(harness.sdk.topup.createTopupPurchase).mockResolvedValue({
+        status: 'ok',
+        value: {
+          purchaseId: 'tpp_1',
+          amountCents: 5000,
+          status: 'open',
+          autoTopUpConsentToken: 'secret'
+        }
+      })
+      const view = useTopupOperation()
+      await expect(
+        view.openTopupPurchase(5000, new AbortController().signal, {
+          threshold_credits: 1000,
+          target_credits: 11550
+        })
+      ).resolves.toStrictEqual({ purchaseId: 'tpp_1', offersEnrollment: true })
+    }
+  )
+
+  it.for([false, true])(
+    'reads enrollment from the paid purchase without leaking the token with SDK %s',
+    async (enabled) => {
+      flagState.billingSdkRailEnabled = enabled
+      const settings = { threshold_credits: 1000, target_credits: 11550 }
+      vi.spyOn(billingApi, 'getTopupPurchase').mockResolvedValue({
+        purchase_id: 'tpp_1',
+        status: 'paid',
+        amount_cents: 5000,
+        expires_at: '2027-11-02T00:00:00Z',
+        auto_top_up: settings,
+        effective_monthly_budget_cents: 8000,
+        auto_top_up_activation: 'failed',
+        auto_top_up_activation_reason: 'consent_changed',
+        auto_top_up_consent_token: 'secret'
+      })
+      const outcome = {
+        status: 'paid',
+        autoTopUp: settings,
+        effectiveMonthlyBudgetCents: 8000,
+        autoTopUpActivation: 'failed',
+        autoTopUpActivationReason: 'consent_changed'
+      } as const
+      vi.mocked(harness.sdk.topup.readTopupPurchase).mockResolvedValue({
+        status: 'ok',
+        value: {
+          ...outcome,
+          purchaseId: 'tpp_1',
+          amountCents: 5000,
+          autoTopUpConsentToken: 'secret'
+        }
+      })
+      await expect(
+        useTopupOperation().readTopupPurchaseReceipt(
+          'tpp_1',
+          new AbortController().signal
+        )
+      ).resolves.toStrictEqual(outcome)
+    }
+  )
+
+  it.for([false, true])(
+    'reads payment and expiry only for the matching purchase with SDK %s',
+    async (enabled) => {
+      flagState.billingSdkRailEnabled = enabled
+      const { readTopupPurchaseReceipt } = useTopupOperation()
+      const signal = new AbortController().signal
+      for (const [purchaseId, status, expected] of [
+        ['other', 'expired', undefined],
+        ['other', 'paid', undefined],
+        ['tpp_1', 'processing', 'processing'],
+        ['tpp_1', 'paid', 'paid'],
+        ['tpp_1', 'expired', 'expired']
+      ] as const) {
+        vi.spyOn(billingApi, 'getTopupPurchase').mockResolvedValue({
+          purchase_id: purchaseId,
+          status,
+          amount_cents: 5000,
+          expires_at: '2026-01-01T00:00:00Z'
+        })
+        vi.mocked(harness.sdk.topup.readTopupPurchase).mockResolvedValue({
+          status: 'ok',
+          value: { purchaseId, status, amountCents: 5000 }
+        })
+        const receipt = await readTopupPurchaseReceipt('tpp_1', signal)
+        expect(receipt?.status).toBe(expected)
+      }
+      vi.mocked(billingApi.getTopupPurchase).mockRejectedValue(
+        new Error('offline')
+      )
+      vi.mocked(harness.sdk.topup.readTopupPurchase).mockResolvedValue({
+        status: 'error',
+        code: 'REQUEST_FAILED'
+      })
+      await expect(
+        readTopupPurchaseReceipt('tpp_1', signal)
+      ).resolves.toBeUndefined()
+    }
+  )
+
+  it.for([
+    { rail: 'legacy', served: true },
+    { rail: 'legacy', served: false },
+    { rail: 'legacy', served: undefined },
+    { rail: 'SDK', served: true },
+    { rail: 'SDK', served: false },
+    { rail: 'SDK', served: undefined }
+  ] as const)(
+    'passes the $rail rail hosted checkout fact $served as served',
+    async ({ rail, served }) => {
+      flagState.billingSdkRailEnabled = rail === 'SDK'
+      vi.spyOn(billingApi, 'quoteTopup').mockResolvedValueOnce({
+        amount_cents: 2000,
+        credits: 4220,
+        expires_at: '2027-11-02',
+        ...(served === undefined ? {} : { hosted_checkout_required: served })
+      })
+      vi.mocked(harness.sdk.topup.quoteTopup).mockResolvedValueOnce({
+        status: 'ok',
+        value: {
+          amountCents: 2000,
+          credits: 4220,
+          expiresAt: '2027-11-02',
+          ...(served === undefined ? {} : { hostedCheckoutRequired: served })
+        }
+      })
+
+      await expect(
+        useTopupOperation().quoteTopup(2000, new AbortController().signal)
+      ).resolves.toStrictEqual({
+        credits: 4220,
+        paymentConfigured: false,
+        ...(served === undefined ? {} : { hostedCheckoutRequired: served })
+      })
+    }
+  )
 
   it('issues through the billing context while the SDK rail is off', async () => {
     flagState.billingSdkRailEnabled = false
