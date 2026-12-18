@@ -2117,7 +2117,7 @@ export type AutoReloadSettingsRequest = {
 }
 
 /**
- * Did auto top-up turn on with a purchase sent with auto_top_up; absent otherwise, so absence is not "off". pending: payment or activation has not finished; keep polling. on: on with auto_top_up's settings. failed: payment and credits stand but this purchase did not enable auto top-up. Respect consent_changed without prompting the owner to re-enable it. not_attempted: the payment did not succeed (or the checkout expired). Not the current status; read GET /api/billing/auto-reload.
+ * Did auto top-up turn on with a purchase sent with auto_top_up; absent otherwise, so absence is not "off". pending: payment or activation has not finished; keep polling. on: on with auto_top_up's settings. failed: payment and credits stand but this purchase did not enable auto top-up. Direct the owner to set it up in Billing unless auto_top_up_activation_reason is consent_changed. In that case, explain that the terms changed without prompting the owner to re-enable it. not_attempted: the payment did not succeed (or the checkout expired). Read GET /api/billing/auto-reload for the current status.
  */
 export type AutoTopUpActivation = 'pending' | 'on' | 'failed' | 'not_attempted'
 
