@@ -713,7 +713,7 @@ export interface AssetMetadata {
   readonly badges?: readonly string[]
 }
 
-export type MenuTarget = 'node' | 'selection' | 'group' | 'canvas'
+export type MenuTarget = 'node' | 'selection' | 'group' | 'canvas' | 'link'
 
 export type MenuActionDefinition = {
   readonly target: MenuTarget
@@ -749,6 +749,8 @@ export interface MenuContext {
   readonly nodeId?: NodeId
   readonly selectedNodeIds: readonly NodeId[]
   readonly groupId?: GroupId
+  /** Present for link actions. Resolve against the active graph at invocation. */
+  readonly linkId?: LinkId
   /** Pack-scoped ephemeral presentation writer for updating previews from menu actions. */
   readonly ephemeral?: EphemeralPresentWriter
 }

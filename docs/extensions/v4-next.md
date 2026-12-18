@@ -36,6 +36,12 @@ function rename(nodeId, title) {
 - `ctx.onLocalCommit` listens to local edits. `doc.onCommit` also reports load, undo, redo and remote changes. For example, use `comfy.nodes.forEach(event.changedNodeIds, 'KSampler', fn)` to select one type. Synchronous responses can join the original step. Delivery stops after four passes.
 - During undo and redo, refresh the view only. During a remote reaction, the host permits a direct layout-only dispatch for that document at the current checkpoint. A mixed dispatch is refused as a whole. `comfy.batch` would open a local step, so it returns `undefined` without calling its function. Avoid saved writes after awaiting work started by a remote update. The host cannot infer the origin of a later callback.
 
+## Link menu actions
+
+Register a link action with `ctx.menus.addAction` using `target: 'link'`. The callback receives a document and a link ID. Resolve the ID in the active graph, since other graphs can reuse it. The host checks that the original link is still present when the action starts. If the callback awaits other work, check again before writing.
+
+This gives the KJNodes port a way to offer Convert to Set/Get through the host menu. Its Set and Get classes still use legacy node hooks.
+
 ## How this relates to Proposal H
 
 The [hybrid guide](./ext-api-hybrid/README.md) describes a prototype with an `activate(ctx)` entry point. V4-next keeps its context services, schemas, tokens, document queries, fluent edits, presentation rules and abort-based cleanup. The published module adds folder registration and ID-based functions so automated ports can keep ordinary call sites. This combined experiment leaves the long-term packaging decision open.

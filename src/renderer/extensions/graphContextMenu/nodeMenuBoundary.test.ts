@@ -98,6 +98,7 @@ describe('node menu compatibility boundary', () => {
         {
           content: 'Layout',
           submenu: {
+            title: 'Choose layout',
             options: ['Left', 'Right'],
             extra: { nodeId: 42 },
             callback: (value) => {
@@ -108,6 +109,7 @@ describe('node menu compatibility boundary', () => {
       ],
       undefined
     )
+    expect(parent).toMatchObject({ submenuLabel: 'Choose layout' })
     choose(parent.items?.[1])
     expect(seen).toEqual(['Right'])
   })
