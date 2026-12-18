@@ -189,7 +189,7 @@ import { useFrameNodes } from '@/composables/graph/useFrameNodes'
 import { toggleNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
-import { st } from '@/i18n'
+import { st, t } from '@/i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { isCloud } from '@/platform/distribution/types'
 import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
@@ -360,8 +360,8 @@ function submitName(value: string): void {
     target &&
     !submitNameField(canvas, graph, target, value)
   )
-    useToast().error(st('g.error'), {
-      description: st('namedLinks.takeoverRefused')
+    useToast().error(t('g.error'), {
+      description: t('namedLinks.takeoverRefused')
     })
 }
 
