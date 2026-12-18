@@ -55,6 +55,12 @@ const views: Record<BillingBannerKind, BillingBannerView> = {
     action: 'updatePayment',
     href: 'https://platform.test/profile/billing'
   },
+  autoTopUpSkipped: {
+    kind: 'autoTopUpSkipped',
+    ...text,
+    action: 'changeMonthlyLimit',
+    href: null
+  },
   credit: {
     kind: 'credit',
     ...text,

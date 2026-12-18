@@ -147,6 +147,7 @@ export type RemoteConfig = Partial<GetFeaturesResponses[200]> & {
   billing_address_correction_enabled?: boolean
   v1_payment_recovery?: boolean
   unified_billing_settings?: boolean
+  auto_top_up_tax_notice_enabled?: boolean
   oauth_consent_switch_account_enabled?: boolean
   sentry_dsn?: string
   turnstile_sitekey?: string

@@ -17,6 +17,7 @@ import {
 } from '@/base/credits/comfyCredits'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useAutoTopUpBannerKind } from '@/platform/billing/composables/useAutoTopUpBannerKind'
+import { useAutoTopUpTaxFacts } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
@@ -27,11 +28,21 @@ import {
   usePaymentRecoveryDialog
 } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatformHandoff'
+import { formatUsdCents } from '@/utils/numberUtil'
+import { platformAutoTopUpPath } from '@/platform/billing/platformAutoTopUpPath'
 import { isCloud } from '@/platform/distribution/types'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 type CreditAction = 'addCredits' | 'updatePayment' | null
 
 const bs = 'workspacePanel.billingStatus'
+
+function cloudBillingSettingsUrl(workspaceId: string): string {
+  const url = new URL('/', window.location.origin)
+  url.searchParams.set('settings', 'plan-credits')
+  url.searchParams.set('workspace', workspaceId)
+  return url.href
+}
 
 /** The Billing tab's credit or auto top-up banner, its copy and its handlers. */
 export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
@@ -57,14 +68,21 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
   const { subscription, subscriptionState, balance, isTeamPlan } = billing
 
   const autoTopUp = useAutoTopUpBannerKind()
+  const { skippedReload } = useAutoTopUpTaxFacts()
   const { href, open } = usePlatformBillingLink('/profile/billing', {
     target: 'auto_top_up',
     action: 'update_payment'
   })
+  const limitLink = usePlatformBillingLink(platformAutoTopUpPath('manage'), {
+    target: 'auto_top_up',
+    action: 'manage'
+  })
+  const workspace = useWorkspaceIdentity()
 
   const kind = computed(() => {
     if (toValue(suppressed)) return null
     if (isCloud && autoTopUp.value) return autoTopUp.value
+    if (!autoTopUp.value && skippedReload.value) return 'autoTopUpSkipped'
     return deriveLocalCreditBanner({
       autoTopUp: autoTopUp.value,
       unifiedBillingSettingsEnabled: flags.unifiedBillingSettingsEnabled,
@@ -224,8 +242,42 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
     )
   }
 
+  function addressRecovery(permitted: boolean) {
+    const workspaceId = workspace.activeWorkspaceId
+    return permitted && workspaceId
+      ? {
+          action: 'updateBillingAddress' as const,
+          href: cloudBillingSettingsUrl(workspaceId)
+        }
+      : { action: null, href: null }
+  }
+
+  function skippedView(): BillingBannerView | null {
+    const skipped = skippedReload.value
+    if (!skipped) return null
+    if (skipped.reason === 'billing_address_missing') {
+      return {
+        kind: 'autoTopUpSkipped',
+        title: t(`${bs}.autoTopUpSkipped.noAddress.title`),
+        body: t(`${bs}.autoTopUpSkipped.noAddress.body`),
+        ...addressRecovery(skipped.action !== null)
+      }
+    }
+    return {
+      kind: 'autoTopUpSkipped',
+      title: t(`${bs}.autoTopUpSkipped.overLimit.title`),
+      body: t(`${bs}.autoTopUpSkipped.overLimit.body`, {
+        attempted: formatUsdCents(locale.value, skipped.attempted_total_cents),
+        remaining: formatUsdCents(locale.value, skipped.remaining_limit_cents)
+      }),
+      action: skipped.action ? 'changeMonthlyLimit' : null,
+      href: limitLink.href.value ?? null
+    }
+  }
+
   const view = computed<BillingBannerView | null>(() => {
     const shown = kind.value
+    if (shown === 'autoTopUpSkipped') return skippedView()
     if (shown === 'autoTopUpFailed' || shown === 'autoTopUpOff') {
       return {
         kind: 'autoTopUp',
@@ -257,6 +309,7 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
       contactSales: t(`${bs}.ending.contactSales`),
       finishPayment: t('subscription.signupPaymentRecovery.finishPayment'),
       viewPlans: t(`${bs}.planNotStarted.viewPlans`),
+      changeMonthlyLimit: t(`${bs}.autoTopUpSkipped.changeMonthlyLimit`),
       updateBillingAddress: t(`${bs}.billingAddress.action`)
     }
   }))
@@ -273,6 +326,7 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
 
   function act(action: BillingBannerAction) {
     if (view.value?.kind === 'autoTopUp') open()
+    else if (action === 'changeMonthlyLimit') limitLink.open()
     else if (action === 'addCredits') void showTopUpCreditsDialog()
     else if (action === 'updatePayment') void updatePayment('credit_banner')
   }

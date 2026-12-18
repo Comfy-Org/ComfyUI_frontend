@@ -116,6 +116,29 @@ test.describe('Billing address correction banner', { tag: '@cloud' }, () => {
     await expect(banner.getByRole('button', { name: ACTION })).toBeVisible()
   })
 
+  test('stacks the address fix full width under body text at the icon edge on a 390 px screen', async ({
+    comfyPage
+  }) => {
+    const { page } = comfyPage
+    const { banner } = await openBillingTab({
+      page,
+      statuses: ['correction_required']
+    })
+    await page.setViewportSize({ width: 390, height: 844 })
+    const fix = banner.getByRole('button', { name: ACTION })
+    const icon = banner.getByTestId('billing-banner-icon')
+    const body = banner.getByText(
+      'We need a valid billing address to calculate tax on your next invoice.'
+    )
+
+    await expect(fix).toBeVisible()
+    const [fixBox, bannerBox, iconBox, bodyBox] = await Promise.all(
+      [fix, banner, icon, body].map((locator) => locator.boundingBox())
+    )
+    expect(fixBox?.width).toBeGreaterThan((bannerBox?.width ?? 0) * 0.8)
+    expect(bodyBox?.x).toBeCloseTo(iconBox?.x ?? -1, 0)
+  })
+
   test('shows no banner to a member the server does not ask', async ({
     comfyPage
   }) => {

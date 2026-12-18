@@ -110,6 +110,7 @@ const copy: Pick<BillingBannerCopy, 'dismiss' | 'actions'> = {
     contactSales: t(`${bs}.ending.contactSales`),
     finishPayment: t('subscription.signupPaymentRecovery.finishPayment'),
     viewPlans: t(`${bs}.planNotStarted.viewPlans`),
+    changeMonthlyLimit: t(`${bs}.autoTopUpSkipped.changeMonthlyLimit`),
     updateBillingAddress: t(`${bs}.billingAddress.action`)
   }
 }
