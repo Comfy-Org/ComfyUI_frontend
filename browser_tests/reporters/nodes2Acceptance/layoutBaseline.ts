@@ -80,7 +80,8 @@ export function readBaseline(json: {
   return json.entries.filter(isBaselineEntry)
 }
 
-const matches = (
+/** Whether a baseline entry is about this surveyed node, under its own type or its Nodes 2.0 stand-in's. */
+export const entryMatches = (
   entry: BaselineEntry,
   pack: string,
   { type, nodes2Type }: SurveyedNode
@@ -91,7 +92,7 @@ export function triageNode(
   node: SurveyedNode,
   baseline: readonly BaselineEntry[]
 ): TriagedNode {
-  const entries = baseline.filter((entry) => matches(entry, pack, node))
+  const entries = baseline.filter((entry) => entryMatches(entry, pack, node))
   const findings = layoutFindings(node).map((finding) => {
     if (UNAVAILABLE_KINDS.has(finding.kind))
       return { finding, status: 'unavailable' as const }

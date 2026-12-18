@@ -9,6 +9,7 @@ import type {
   BaselineEntry,
   TriagedNode
 } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
+import { entryMatches } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
 import type { Row, Section } from '@e2e/reporters/nodes2Acceptance/report'
 import {
   SKIP_LABELS,
@@ -137,6 +138,14 @@ function rowItem(section: string, row: Row): Item[] {
 
 const nodeKey = (pack: string, type: string) => `${packKey(pack)}\u0000${type}`
 
+const isKnownBroken = (
+  baseline: readonly BaselineEntry[],
+  { pack, node }: TriagedNode
+) =>
+  baseline.some(
+    (entry) => entry.status === 'broken' && entryMatches(entry, pack, node)
+  )
+
 const usersNote = (users: number | undefined) =>
   users ? `Layout survey · ${users} Comfy Cloud users` : 'Layout survey'
 
@@ -236,9 +245,6 @@ function surveyItems(
   triaged: TriagedNode[],
   baseline: readonly BaselineEntry[]
 ): { item: Item; users: number }[] {
-  const surveyed = new Map(
-    triaged.map((node) => [nodeKey(node.pack, node.node.type), node])
-  )
   const known = new Map<string, BaselineEntry[]>()
   for (const entry of baseline) {
     if (entry.status !== 'broken') continue
@@ -246,17 +252,20 @@ function surveyItems(
     known.set(key, [...(known.get(key) ?? []), entry])
   }
   return [
-    ...[...known].map(([key, entries]) => ({
-      item: knownBrokenItem(entries, surveyed.get(key)),
-      users: surveyed.get(key)?.node.cloudUsers ?? 0
-    })),
-    ...triaged.flatMap((node) =>
-      untriagedItem(node, known.has(nodeKey(node.pack, node.node.type))).map(
-        (item) => ({
-          item,
-          users: node.node.cloudUsers ?? 0
-        })
+    ...[...known.values()].map((entries) => {
+      const surveyed = triaged.find((node) =>
+        entryMatches(entries[0], node.pack, node.node)
       )
+      return {
+        item: knownBrokenItem(entries, surveyed),
+        users: surveyed?.node.cloudUsers ?? 0
+      }
+    }),
+    ...triaged.flatMap((node) =>
+      untriagedItem(node, isKnownBroken(baseline, node)).map((item) => ({
+        item,
+        users: node.node.cloudUsers ?? 0
+      }))
     )
   ]
 }
@@ -572,13 +581,8 @@ export function renderAcceptance(
     (item) => item.priority !== 'SHOULD' || item.category === PACKS
   )
   const allCategories = allTotals(sections, items)
-  const knownBroken = new Set(
-    baseline
-      .filter((entry) => entry.status === 'broken')
-      .map((entry) => nodeKey(entry.pack, entry.type))
-  )
   const probeGaps = (triaged ?? []).filter((node) => {
-    const known = knownBroken.has(nodeKey(node.pack, node.node.type))
+    const known = isKnownBroken(baseline, node)
     return node.findings.some(
       (item) =>
         item.status === 'unavailable' &&

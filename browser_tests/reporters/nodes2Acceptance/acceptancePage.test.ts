@@ -329,6 +329,27 @@ describe('acceptanceItems', () => {
     ])
   })
 
+  it('matches a known breakage of a stand-in to the node surveyed through it', () => {
+    const entry = broken({ type: 'Broken Node (Compat)' })
+    const standIn = (rendered: boolean) =>
+      triageNode(
+        PACK,
+        {
+          ...surveyed({}, rendered ? {} : { rendered: false }),
+          type: 'Broken Node',
+          nodes2Type: 'Broken Node (Compat)'
+        },
+        [entry]
+      )
+
+    expect(outcomes([], [standIn(false)], [entry])).toEqual([
+      ['Broken Node (Compat)', 'FAIL', true]
+    ])
+    expect(outcomes([], [standIn(true)], [entry])).toEqual([
+      ['Broken Node (Compat)', 'PASS', false]
+    ])
+  })
+
   it('blocks on a node the survey could not compare, but not on one probe point it could not compare', () => {
     const node = (type: string, classic = {}, probes = {}) =>
       triageNode(PACK, { ...surveyed(classic, {}, probes), type }, [])
