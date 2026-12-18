@@ -2193,8 +2193,17 @@ export class LiveGraphApplier {
     names: ReadonlySet<string> | 'all',
     mode: ApplyMode
   ): void {
-    if (names === 'all' || Array.isArray(widgets)) {
+    if (names === 'all') {
       this.applyWidgets(live, widgets as DocNode['widgets'], mode)
+      return
+    }
+    if (Array.isArray(widgets)) {
+      if (live.isSubgraphNode()) {
+        this.applyWidgets(live, widgets as DocNode['widgets'], mode)
+        return
+      }
+      this.applyPositionalWidgets(live, widgets, names)
+      this.unappliedRegrownRows.delete(live)
       return
     }
     const regrown = this.regrownRows(live, Object.keys(widgets), names)
@@ -2300,7 +2309,11 @@ export class LiveGraphApplier {
     }
   }
 
-  private applyPositionalWidgets(node: LGraphNode, widgets: unknown[]): void {
+  private applyPositionalWidgets(
+    node: LGraphNode,
+    widgets: readonly unknown[],
+    only?: ReadonlySet<string>
+  ): void {
     let live = serializableWidgets(node)
     for (
       let index = 0;
@@ -2308,9 +2321,10 @@ export class LiveGraphApplier {
       index++
     ) {
       const widget = live[index]
+      if (only && !only.has(widget.name)) continue
       const entry: [string, unknown] = [widget.name, widgets[index]]
       if (!isWidgetEntry(entry)) continue
-      this.applyWidgetRound(node, [entry], widgets)
+      this.applyWidgetRound(node, [entry], widgets as unknown[])
       if (!isDynamicGroupController(widget)) continue
       if (!reachesDynamicGroupRowCount(widget, entry[1])) return
       live = serializableWidgets(node)
