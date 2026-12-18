@@ -84,7 +84,7 @@ describe('check-json.sh', () => {
         )
       const command = z.string().parse(
         workflow.jobs['update-locales'].steps
-          .find((step) => step.name === 'Commit updated locales')
+          .find((step) => step.name === 'Save locale patch')
           ?.run?.split('\n')
           .find((line) => line.includes('check-json.sh'))
       )

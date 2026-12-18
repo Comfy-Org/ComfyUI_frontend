@@ -110,9 +110,15 @@ jobs:
       - name: Commit and push updated locales
         env:
           TARGET_BRANCH: ${{ github.head_ref || github.ref_name }}
+          BASE_SHA: ${{ needs.update-locales.outputs.locales-base }}
         run: |
           set -euo pipefail
           git apply --index "$RUNNER_TEMP/locales.patch"
+          if git diff --cached --name-only --no-renames | grep -v '^src/locales/'; then
+            echo "::error::Locale patch changes files outside src/locales/; refusing to push it." >&2
+            exit 1
+          fi
           git -c user.name=github-actions -c user.email=github-actions@github.com \
             commit -m 'Update locales'
-          git push origin "HEAD:refs/heads/$TARGET_BRANCH"
+          git push --force-with-lease="refs/heads/$TARGET_BRANCH:$BASE_SHA" \
+            origin "HEAD:refs/heads/$TARGET_BRANCH"

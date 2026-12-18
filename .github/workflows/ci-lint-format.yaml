@@ -163,12 +163,18 @@ jobs:
       - name: Commit and push auto-fixes
         env:
           TARGET_BRANCH: ${{ github.head_ref }}
+          BASE_SHA: ${{ needs.lint.outputs.autofix-base }}
         run: |
           set -euo pipefail
           git apply --index "$RUNNER_TEMP/autofix.patch"
+          if git diff --cached --name-only --no-renames | grep '^\.github/'; then
+            echo "::error::Auto-fix patch changes .github/; refusing to push it." >&2
+            exit 1
+          fi
           git -c user.name="GitHub Action" -c user.email=action@github.com \
             commit -m "[automated] Apply ESLint and Oxfmt fixes"
-          git push origin "HEAD:refs/heads/$TARGET_BRANCH"
+          git push --force-with-lease="refs/heads/$TARGET_BRANCH:$BASE_SHA" \
+            origin "HEAD:refs/heads/$TARGET_BRANCH"
 
       - name: Comment on PR about auto-fix
         continue-on-error: true
