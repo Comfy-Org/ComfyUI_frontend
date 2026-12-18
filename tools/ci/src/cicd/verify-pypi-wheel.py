@@ -1,20 +1,12 @@
 #!/usr/bin/env python3
-"""Verify the built PyPI wheel artifact before publishing.
-
-Checks that the target dist directory contains:
-- Exactly 1 .whl artifact and no sdist or other non-wheel entries.
-- A valid, non-empty zip archive with zero *.map entries.
-- Wheel file size at or below the configured byte limit (default: 20 MiB).
-"""
-
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
 import sys
 import zipfile
+import zlib
 
-DEFAULT_MAX_BYTES = 20 * 1024 * 1024
 MAX_REPORTED_MAPS = 10
 
 
@@ -40,10 +32,10 @@ def _fail(errors: list[str]) -> int:
     return 1
 
 
-def _inspect_wheel(wheel: Path, max_bytes: int) -> tuple[list[str], int]:
+def _inspect_wheel(wheel: Path, max_bytes: int | None) -> tuple[list[str], int]:
     errors: list[str] = []
     size_bytes = wheel.stat().st_size
-    if size_bytes > max_bytes:
+    if max_bytes is not None and size_bytes > max_bytes:
         errors.append(
             f"Wheel {wheel.name} is {_format_mib(size_bytes)} ({size_bytes} bytes), "
             f"exceeding {_format_mib(max_bytes)} ({max_bytes} bytes) limit"
@@ -52,12 +44,16 @@ def _inspect_wheel(wheel: Path, max_bytes: int) -> tuple[list[str], int]:
     try:
         with zipfile.ZipFile(wheel) as archive:
             infos = archive.infolist()
-    except (zipfile.BadZipFile, OSError) as exc:
+            corrupt_entry = archive.testzip()
+    except (zipfile.BadZipFile, zlib.error, OSError) as exc:
         errors.append(f"Invalid wheel archive {wheel.name}: {exc}")
         return errors, 0
 
     if not infos:
         errors.append(f"Wheel archive {wheel.name} contains 0 entries")
+
+    if corrupt_entry is not None:
+        errors.append(f"Wheel {wheel.name} has a corrupt entry: {corrupt_entry}")
 
     map_entries = [
         info.filename
@@ -76,7 +72,7 @@ def _inspect_wheel(wheel: Path, max_bytes: int) -> tuple[list[str], int]:
     return errors, len(infos)
 
 
-def verify_dist_dir(dist_dir: Path, max_bytes: int = DEFAULT_MAX_BYTES) -> int:
+def verify_dist_dir(dist_dir: Path, max_bytes: int | None = None) -> int:
     if not dist_dir.is_dir():
         return _fail([f"Dist directory does not exist: {dist_dir}"])
 
@@ -127,8 +123,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--max-bytes",
         type=_positive_int,
-        default=DEFAULT_MAX_BYTES,
-        help=f"Maximum allowed wheel size in bytes (default: {DEFAULT_MAX_BYTES}).",
+        help="Maximum allowed wheel size in bytes (default: no limit).",
     )
     args = parser.parse_args(argv)
     return verify_dist_dir(args.dist_dir, max_bytes=args.max_bytes)

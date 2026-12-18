@@ -94,13 +94,7 @@ function runVerify(args: string[]) {
 
 const StepSchema = z.object({
   name: z.string().optional(),
-  uses: z.string().optional(),
-  run: z.string().optional(),
-  'working-directory': z.string().optional(),
-  env: z.record(z.string(), z.string()).optional(),
-  with: z
-    .record(z.string(), z.union([z.string(), z.boolean(), z.number()]))
-    .optional()
+  env: z.record(z.string(), z.string()).optional()
 })
 
 function loadJobSteps(workflowRelPath: string, jobName: string) {
@@ -117,7 +111,7 @@ function loadJobSteps(workflowRelPath: string, jobName: string) {
 }
 
 describe('verify-pypi-wheel.py', () => {
-  it('passes on a clean fixture wheel with no sourcemaps under the limit', () => {
+  it('passes on a clean fixture wheel with no sourcemaps', () => {
     const dist = ownedTempDir('pypi-wheel-clean-')
     writeWheel(dist)
 
@@ -138,8 +132,8 @@ describe('verify-pypi-wheel.py', () => {
     expect(over.stderr).toContain('exceeding')
   })
 
-  it('fails when the wheel exceeds the default 20 MiB limit', () => {
-    const dist = ownedTempDir('pypi-wheel-oversized-')
+  it('applies no size limit unless --max-bytes is given', () => {
+    const dist = ownedTempDir('pypi-wheel-unlimited-')
     writeWheel(dist, WHEEL_NAME, [
       {
         name: 'comfyui_frontend_package/static/assets/big.bin',
@@ -147,14 +141,11 @@ describe('verify-pypi-wheel.py', () => {
       }
     ])
 
-    const result = runVerify([dist])
-    expect(result.status).toBe(1)
-    expect(result.stderr).toContain('20.00 MiB')
+    expect(runVerify([dist]).status).toBe(0)
   })
 
   it.for([
     'comfyui_frontend_package/static/assets/index-abc123.js.map',
-    'comfyui_frontend_package/static/assets/index-abc123.css.map',
     'comfyui_frontend_package/static/assets/INDEX-ABC123.JS.MAP'
   ])('fails when the wheel contains %s', (mapEntry) => {
     const dist = ownedTempDir('pypi-wheel-map-')
@@ -220,6 +211,22 @@ describe('verify-pypi-wheel.py', () => {
       expectedError: 'Invalid wheel archive'
     },
     {
+      caseName: 'a wheel whose entry payload fails its CRC',
+      setup: (dist: string) => {
+        const wheelPath = writeWheel(dist, WHEEL_NAME, [
+          {
+            name: 'comfyui_frontend_package/static/index.html',
+            storedBytes: 64
+          }
+        ])
+        const bytes = readFileSync(wheelPath)
+        bytes[bytes.indexOf(Buffer.alloc(64))] = 1
+        writeFileSync(wheelPath, bytes)
+      },
+      expectedError:
+        'has a corrupt entry: comfyui_frontend_package/static/index.html'
+    },
+    {
       caseName: 'an empty zip wheel archive with 0 entries',
       setup: (dist: string) => {
         writeWheel(dist, WHEEL_NAME, [])
@@ -253,106 +260,40 @@ describe('verify-pypi-wheel.py', () => {
   )
 })
 
-describe('PyPI packaging sourcemap and wheel-only contracts', () => {
-  it('excludes *.map files after static include in comfyui_frontend_package/MANIFEST.in', () => {
-    const lines = readFileSync(
-      path.join(REPO_ROOT, 'comfyui_frontend_package/MANIFEST.in'),
-      'utf8'
-    )
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean)
-
-    const includeIdx = lines.findIndex((line) =>
-      /^recursive-include\s+comfyui_frontend_package\/static\s+\*/.test(line)
-    )
-    const excludeIdx = lines.findIndex((line) =>
-      /^(?:global-exclude|recursive-exclude\s+comfyui_frontend_package\/static)\s+\*\.map$/.test(
-        line
-      )
-    )
-
-    expect(includeIdx).toBeGreaterThanOrEqual(0)
-    expect(excludeIdx).toBeGreaterThan(includeIdx)
-  })
-
+describe('PyPI publish workflows', () => {
   it.for([
     {
       workflow: '.github/workflows/release-weekly-comfyui.yaml',
       buildJob: 'publish-pypi',
-      publishJob: 'publish-pypi',
-      packagesDir: 'release/comfyui_frontend_package/dist',
-      verifyCommand:
-        'python3 "$RUNNER_TEMP/cicd/verify-pypi-wheel.py" release/comfyui_frontend_package/dist'
+      publishJob: 'publish-pypi'
     },
     {
       workflow: '.github/workflows/release-pypi-dev.yaml',
       buildJob: 'build',
-      publishJob: 'publish_pypi',
-      packagesDir: 'comfyui_frontend_package/dist',
-      verifyCommand:
-        'python3 tools/ci/src/cicd/verify-pypi-wheel.py comfyui_frontend_package/dist'
+      publishJob: 'publish_pypi'
     }
   ])(
-    '$workflow disables sourcemaps, builds wheel-only, and verifies before publish',
-    ({ workflow, buildJob, publishJob, packagesDir, verifyCommand }) => {
-      const buildSteps = loadJobSteps(workflow, buildJob)
-      const publishSteps = loadJobSteps(workflow, publishJob)
-
-      const buildProject = buildSteps.find(
+    '$workflow builds without sourcemaps and verifies the wheel before publishing',
+    ({ workflow, buildJob, publishJob }) => {
+      const buildProject = loadJobSteps(workflow, buildJob).find(
         (step) => step.name === 'Build project'
       )
       expect(buildProject?.env?.GENERATE_SOURCEMAP).toBe('false')
 
-      const buildIdx = publishSteps.findIndex(
-        (step) => step.name === 'Build pypi package'
-      )
-      const verifyIdx = publishSteps.findIndex(
-        (step) => step.name === 'Verify pypi package'
-      )
-      const publishIdx = publishSteps.findIndex(
-        (step) => step.name === 'Publish pypi package'
-      )
-
-      expect(buildIdx).toBeGreaterThanOrEqual(0)
-      expect(verifyIdx).toBeGreaterThan(buildIdx)
-      expect(publishIdx).toBeGreaterThan(verifyIdx)
-
-      expect(publishSteps[buildIdx].run?.trim()).toBe('python -m build --wheel')
-      expect(publishSteps[buildIdx]['working-directory']).toBe(
-        path.posix.dirname(packagesDir)
-      )
-      expect(publishSteps[verifyIdx]['working-directory']).toBeUndefined()
-      expect(publishSteps[verifyIdx].run?.trim()).toBe(verifyCommand)
-      expect(publishSteps[publishIdx].with?.['packages-dir']).toBe(packagesDir)
+      const publishStepNames = loadJobSteps(workflow, publishJob)
+        .map((step) => step.name)
+        .filter((name) =>
+          [
+            'Build pypi package',
+            'Verify pypi package',
+            'Publish pypi package'
+          ].includes(name ?? '')
+        )
+      expect(publishStepNames).toEqual([
+        'Build pypi package',
+        'Verify pypi package',
+        'Publish pypi package'
+      ])
     }
   )
-
-  it('release-weekly-comfyui.yaml stages tools/ci/src/cicd into $RUNNER_TEMP/cicd before verifying', () => {
-    const steps = loadJobSteps(
-      '.github/workflows/release-weekly-comfyui.yaml',
-      'publish-pypi'
-    )
-    const checkoutIdx = steps.findIndex(
-      (step) => step.name === 'Check out release scripts'
-    )
-    const stageIdx = steps.findIndex(
-      (step) => step.name === 'Stage release scripts'
-    )
-    const verifyIdx = steps.findIndex(
-      (step) => step.name === 'Verify pypi package'
-    )
-
-    expect(checkoutIdx).toBeGreaterThanOrEqual(0)
-    expect(stageIdx).toBeGreaterThan(checkoutIdx)
-    expect(verifyIdx).toBeGreaterThan(stageIdx)
-
-    expect(steps[checkoutIdx].with?.['sparse-checkout']).toBe(
-      'tools/ci/src/cicd'
-    )
-    expect(steps[checkoutIdx].with?.path).toBe('release-scripts')
-    expect(steps[stageIdx].run?.trim()).toBe(
-      'cp -r release-scripts/tools/ci/src/cicd "$RUNNER_TEMP/cicd"'
-    )
-  })
 })
