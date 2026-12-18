@@ -108,12 +108,12 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       )
     }
 
-    private async persistingWithoutHiddenInputs<T>(
+    private persistingWithoutHiddenInputs<T>(
       persist: () => Promise<T>
     ): Promise<T> {
       const tracker = this.changeTracker
       const state = tracker?.activeState
-      if (!tracker || !state) return await persist()
+      if (!tracker || !state) return persist()
       const sanitized = {
         ...state,
         nodes: state.nodes.map(withoutHiddenInputs),
@@ -124,7 +124,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       }
       tracker.activeState = sanitized as ComfyWorkflowJSON
       try {
-        return await persist()
+        return persist()
       } finally {
         if (this.changeTracker === tracker) tracker.activeState = state
       }
