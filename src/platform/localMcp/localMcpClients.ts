@@ -31,8 +31,14 @@ interface LocalMcpClientConfig {
   readonly locationKey?: string
 }
 
-function shellQuote(value: string): string {
-  return `'${value.replaceAll("'", `'\\''`)}'`
+function isWindowsPath(value: string): boolean {
+  return /^[A-Za-z]:[\\/]|^\\\\/.test(value)
+}
+
+/** POSIX shells escape `'` as `'\\''`; PowerShell, the Windows default, doubles it. */
+function shellQuote(value: string, windows: boolean): string {
+  const escaped = value.replaceAll("'", windows ? "''" : `'\\''`)
+  return `'${escaped}'`
 }
 
 /**
@@ -52,10 +58,11 @@ export function getLocalMcpClients(
   const command = tools?.comfyMcp ?? 'comfy-mcp'
   const server = { command, ...(hasEnv && { env }) }
   const json = JSON.stringify({ mcpServers: { 'comfy-mcp': server } }, null, 2)
+  const windows = tools !== undefined && isWindowsPath(command)
   const envFlags = Object.entries(env)
-    .map(([key, value]) => ` -e ${shellQuote(`${key}=${value}`)}`)
+    .map(([key, value]) => ` -e ${shellQuote(`${key}=${value}`, windows)}`)
     .join('')
-  const shellCommand = tools ? shellQuote(command) : command
+  const shellCommand = tools ? shellQuote(command, windows) : command
   return [
     {
       id: 'claude_code',

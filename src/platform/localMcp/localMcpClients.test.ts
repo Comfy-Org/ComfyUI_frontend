@@ -152,5 +152,15 @@ describe('localMcpClients', () => {
         "claude mcp add comfy-mcp -e 'COMFY_BIN=/Users/o'\\''neil/comfy' -- '/Users/o'\\''neil/comfy-mcp'"
       )
     })
+
+    it('doubles a single quote inside a Windows path for PowerShell', () => {
+      const claudeCode = getLocalMcpClients(undefined, {
+        comfyMcp: "C:\\Users\\O'Neil\\comfy-mcp.exe",
+        comfy: "C:\\Users\\O'Neil\\comfy.exe"
+      }).find((c) => c.id === 'claude_code')
+      expect(claudeCode?.config).toBe(
+        "claude mcp add comfy-mcp -e 'COMFY_BIN=C:\\Users\\O''Neil\\comfy.exe' -- 'C:\\Users\\O''Neil\\comfy-mcp.exe'"
+      )
+    })
   })
 })
