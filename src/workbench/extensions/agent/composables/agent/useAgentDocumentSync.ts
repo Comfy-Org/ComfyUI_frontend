@@ -108,15 +108,14 @@ export function useAgentDocumentSync({
           lineageSeq
         })
       },
-      onBaselineReady({ workflowId, seq, lineageSeq, refreshAttemptId }) {
+      onBaselineReady({ workflowId, seq, lineageSeq }) {
         conversationStore.notifyCanvasCaughtUp({
           workflowId,
           opIds: [],
           isLive: false,
           seq,
           lineageSeq,
-          baselineReady: true,
-          refreshAttemptId
+          baselineReady: true
         })
       },
       onMaterialized({ workflowId, nodeIds }) {

@@ -103,6 +103,10 @@ function setup({
   )
   const conversationStore = useAgentConversationStore()
   const setCanvasSyncGate = vi.spyOn(conversationStore, 'setCanvasSyncGate')
+  const notifyCanvasCaughtUp = vi.spyOn(
+    conversationStore,
+    'notifyCanvasCaughtUp'
+  )
 
   let sync: ReturnType<typeof useAgentDocumentSync> | undefined
   const { unmount } = render(
@@ -152,6 +156,7 @@ function setup({
     deliverHeldRestores,
     lineage,
     setCanvasSyncGate,
+    notifyCanvasCaughtUp,
     gate: gate[0],
     outcomeCount: gate[1]!,
     unmount
@@ -207,6 +212,25 @@ describe(useAgentDocumentSync, () => {
       lineageSeq: 2
     })
     expect(lineage.size).toBe(0)
+  })
+
+  it('forwards baseline readiness without an unproven refresh owner', () => {
+    const { followerOptions, notifyCanvasCaughtUp } = setup()
+
+    followerOptions.events?.onBaselineReady?.({
+      workflowId: 'wf-1',
+      seq: 8,
+      lineageSeq: 3
+    })
+
+    expect(notifyCanvasCaughtUp).toHaveBeenCalledExactlyOnceWith({
+      workflowId: 'wf-1',
+      opIds: [],
+      isLive: false,
+      seq: 8,
+      lineageSeq: 3,
+      baselineReady: true
+    })
   })
 
   it('passes the open-tab node lookup to the op producer so background-tab writes are attributed', () => {

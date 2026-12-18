@@ -620,7 +620,7 @@ describe('useAgentCrdtFollower', () => {
       unmount()
     })
 
-    it('binds baseline readiness to the refresh attempt whose subscribe was sent', () => {
+    it('keeps refresh baseline readiness unowned without wire correlation', () => {
       const onBaselineReady = vi.fn()
       const { refresh, unmount } = mountFollower('wf-1', true, () => null, {
         onBaselineReady
@@ -653,13 +653,12 @@ describe('useAgentCrdtFollower', () => {
       expect(onBaselineReady).toHaveBeenLastCalledWith({
         workflowId: 'wf-1',
         seq: 41,
-        lineageSeq: 7,
-        refreshAttemptId: 'refresh-a'
+        lineageSeq: 7
       })
       unmount()
     })
 
-    it('serializes parallel refresh owners through distinct baselines', async () => {
+    it('advances queued refreshes only after the current owner expires', () => {
       const onBaselineReady = vi.fn()
       const { refresh, unmount } = mountFollower('wf-1', true, () => null, {
         onBaselineReady
@@ -683,22 +682,71 @@ describe('useAgentCrdtFollower', () => {
         workflow_id: 'wf-1',
         seq: 41
       })
-      expect(onBaselineReady).toHaveBeenLastCalledWith(
-        expect.objectContaining({ refreshAttemptId: 'refresh-a' })
-      )
+      expect(onBaselineReady).toHaveBeenLastCalledWith({
+        workflowId: 'wf-1',
+        seq: 41,
+        lineageSeq: 7
+      })
+      expect(bridge().resubscribe).toHaveBeenCalledTimes(1)
 
-      await Promise.resolve()
-      expect(bridge().resubscribe).toHaveBeenCalledTimes(2)
+      vi.advanceTimersByTime(STALE_AFTER_MS)
+      expect(bridge().resubscribe.mock.calls.length).toBeGreaterThanOrEqual(2)
       dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
       dispatchFrame('doc_subscribed', {
         ok: true,
         workflow_id: 'wf-1',
         seq: 41
       })
-      expect(onBaselineReady).toHaveBeenLastCalledWith(
-        expect.objectContaining({ refreshAttemptId: 'refresh-b' })
-      )
+      expect(onBaselineReady).toHaveBeenLastCalledWith({
+        workflowId: 'wf-1',
+        seq: 41,
+        lineageSeq: 7
+      })
       unmount()
+    })
+
+    it('discards queued refresh owners when the workflow is replaced', () => {
+      const { refresh, unmount } = mountFollower('wf-1')
+      dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-1' })
+      bridge().resubscribe.mockClear()
+
+      refresh('refresh-a')
+      refresh('refresh-b')
+      expect(bridge().resubscribe).toHaveBeenCalledOnce()
+      dispatchFrame('doc_reset', { workflowId: 'wf-1', lineageSeq: 8 })
+      bridge().resubscribe.mockClear()
+      vi.advanceTimersByTime(STALE_AFTER_MS)
+
+      expect(bridge().resubscribe).not.toHaveBeenCalled()
+      unmount()
+    })
+
+    it('discards queued refresh owners when the follower retargets', async () => {
+      const { refresh, workflowId, unmount } = mountFollower('wf-1')
+      dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-1' })
+
+      refresh('refresh-a')
+      refresh('refresh-b')
+      workflowId.value = 'wf-2'
+      await nextTick()
+      bridge().resubscribe.mockClear()
+      vi.advanceTimersByTime(STALE_AFTER_MS)
+
+      expect(bridge().resubscribe).not.toHaveBeenCalled()
+      unmount()
+    })
+
+    it('discards queued refresh owners when the follower is disposed', () => {
+      const { refresh, unmount } = mountFollower('wf-1')
+      dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-1' })
+
+      refresh('refresh-a')
+      refresh('refresh-b')
+      unmount()
+      bridge().resubscribe.mockClear()
+      vi.advanceTimersByTime(STALE_AFTER_MS)
+
+      expect(bridge().resubscribe).not.toHaveBeenCalled()
     })
 
     it('does not report a gap as ready until matching-lineage catch-up projects cleanly', () => {

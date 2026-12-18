@@ -2895,6 +2895,38 @@ describe('agentEventTransport partial edit recovery', () => {
     ).toEqual(['ready', 'pending'])
   })
 
+  it('times out parallel recoveries independently without correlated evidence', () => {
+    const message = createAssistantMessage(T)
+    const { requestCanvasRefresh, transport } = createPartialTransport(message)
+    transport.ingest(partialRunScript('call-a'))
+    vi.advanceTimersByTime(1)
+    transport.ingest(
+      partialRunScript('call-b', {
+        op_ids: ['op-call-b'],
+        doc_seq: 9
+      })
+    )
+
+    expect(requestCanvasRefresh).toHaveBeenCalledTimes(2)
+    transport.notifyCanvasCaughtUp({
+      workflowId: 'wf-a',
+      opIds: ['op-call-a', 'op-call-b'],
+      isLive: false,
+      seq: 9,
+      lineageSeq: 3,
+      baselineReady: true
+    })
+    vi.advanceTimersByTime(STALE_AFTER_MS - 1)
+    expect(
+      toolParts(message).map((part) => part.partialEdit?.recovery)
+    ).toEqual(['unavailable', 'pending'])
+
+    vi.advanceTimersByTime(1)
+    expect(
+      toolParts(message).map((part) => part.partialEdit?.recovery)
+    ).toEqual(['unavailable', 'unavailable'])
+  })
+
   it('degrades malformed metadata and unavailable refresh without changing ordinary failures', () => {
     const message = createAssistantMessage(T)
     const requestCanvasRefresh = vi.fn(() => false)

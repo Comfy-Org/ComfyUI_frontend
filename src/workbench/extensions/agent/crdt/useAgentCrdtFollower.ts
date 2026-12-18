@@ -274,7 +274,6 @@ interface AgentCrdtFollowerEvents {
     workflowId: string
     seq: number
     lineageSeq: number
-    refreshAttemptId?: string
   }) => void
   onMaterialized?: (event: {
     workflowId: string
@@ -856,13 +855,6 @@ function startAgentCrdtFollower(
     refreshAwaitingSend = null
   }
 
-  function completeRefreshAttempt(workflowId: string): void {
-    if (refreshInFlight?.workflowId !== workflowId) return
-    refreshInFlight = null
-    clearRefreshAttemptTimer()
-    queueMicrotask(startNextRefreshAttempt)
-  }
-
   function resetRefreshAttempts(): void {
     refreshQueue.length = 0
     refreshAwaitingSend = null
@@ -937,17 +929,11 @@ function startAgentCrdtFollower(
     markDocumentCaughtUp(workflowId)
     const lineageSeq = bridge.currentLineageSeq
     if (lineageSeq === null) return
-    const refreshAttemptId =
-      refreshInFlight?.workflowId === workflowId
-        ? refreshInFlight.id
-        : undefined
     events.onBaselineReady?.({
       workflowId,
       seq: bridge.lastSequence,
-      lineageSeq,
-      refreshAttemptId
+      lineageSeq
     })
-    completeRefreshAttempt(workflowId)
   }
 
   const applyRejectedOps = (
@@ -1616,6 +1602,7 @@ function startAgentCrdtFollower(
     incrementOutcome('reset')
     if (typeof detail?.workflowId !== 'string') return
     if (detail.workflowId !== subscribedWorkflowId.value) return
+    resetRefreshAttempts()
     lifecycle.clearForNewDocument()
     if (!isTargetActive.value) return
     projection.replaceOnNextFrame(detail.workflowId)

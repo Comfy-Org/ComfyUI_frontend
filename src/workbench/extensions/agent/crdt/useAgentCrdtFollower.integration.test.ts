@@ -22,7 +22,7 @@ import {
 } from './__fixtures__/docHostMintedSink'
 import { encodeBase64 } from './docFrameClient'
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
-import { useAgentCrdtFollower } from './useAgentCrdtFollower'
+import { STALE_AFTER_MS, useAgentCrdtFollower } from './useAgentCrdtFollower'
 
 const sent: string[] = []
 
@@ -141,6 +141,78 @@ describe('useAgentCrdtFollower over a live graph', () => {
       await nextTick()
 
       expect(graph.value?.getNodeById(toNodeId(99))?.type).toBe('Sink')
+    } finally {
+      view.unmount()
+    }
+  })
+
+  it('does not attribute reordered same-fence acknowledgements to local refresh owners', async () => {
+    const baselines: Array<{
+      workflowId: string
+      seq: number
+      lineageSeq: number
+      refreshAttemptId?: string
+    }> = []
+    let follower!: ReturnType<typeof useAgentCrdtFollower>
+    const view = render(
+      defineComponent({
+        setup() {
+          follower = useAgentCrdtFollower(ref(WORKFLOW_ID), {
+            transport: agentSocket.transport,
+            events: {
+              onBaselineReady: (baseline) => baselines.push(baseline)
+            }
+          })
+          return () => null
+        }
+      }),
+      { global: { plugins: [getActivePinia()!] } }
+    )
+    const subscribeFrames = () =>
+      sent.filter((frame) => JSON.parse(frame).type === 'doc_subscribe')
+
+    try {
+      deliver('doc_subscribed', {
+        v: 1,
+        workflow_id: WORKFLOW_ID,
+        ok: true,
+        seq: 0,
+        lineage_seq: 3
+      } satisfies DocSubscribedData)
+      expect(baselines).toEqual([
+        { workflowId: WORKFLOW_ID, seq: 0, lineageSeq: 3 }
+      ])
+      baselines.length = 0
+      sent.length = 0
+      vi.advanceTimersByTime(1)
+
+      follower.refreshSubscription('refresh-a')
+      follower.refreshSubscription('refresh-b')
+      follower.refreshSubscription('refresh-c')
+      expect(subscribeFrames()).toHaveLength(1)
+
+      vi.advanceTimersByTime(STALE_AFTER_MS - 1)
+      const framesBeforeExpiry = subscribeFrames().length
+      vi.advanceTimersByTime(1)
+      await Promise.resolve()
+      expect(subscribeFrames()).toHaveLength(framesBeforeExpiry + 1)
+
+      const sameFenceAck = {
+        v: 1,
+        workflow_id: WORKFLOW_ID,
+        ok: true,
+        seq: 0,
+        lineage_seq: 3
+      } satisfies DocSubscribedData
+      deliver('doc_subscribed', sameFenceAck)
+      deliver('doc_subscribed', sameFenceAck)
+      await Promise.resolve()
+
+      expect(baselines).toEqual([
+        { workflowId: WORKFLOW_ID, seq: 0, lineageSeq: 3 },
+        { workflowId: WORKFLOW_ID, seq: 0, lineageSeq: 3 }
+      ])
+      expect(subscribeFrames()).toHaveLength(framesBeforeExpiry + 1)
     } finally {
       view.unmount()
     }

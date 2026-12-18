@@ -26,6 +26,10 @@ a local edit is live on the canvas at once and held until its echo or
 rejection; the frontend keeps no optimistic overlay. See
 "Amendment (2026-10-22)"; the passages it supersedes are marked.
 
+Amended 2026-12-18: a subscribe acknowledgement cannot prove which local
+refresh request it answers until the wire protocol carries correlation. See
+"Amendment (2026-12-18)".
+
 ## Context
 
 The In-App Agent runs server-side and needs to read a user's live workflow and
@@ -513,6 +517,28 @@ it lands.
 
 `agentCrdtProjection.localEdits.test.ts` asserts one canvas value at each step
 of a widget edit, a conflicting host frame, and the edit's rejection.
+
+## Amendment (2026-12-18): recovery readiness requires wire correlation
+
+`doc_subscribe` and `doc_subscribed` identify a workflow but carry no request
+nonce. Sequence and lineage fences describe document state, not which
+subscribe produced an acknowledgement. After a local refresh expires, a late
+acknowledgement for it can therefore be indistinguishable from the response to
+the next refresh for the same document.
+
+The frontend continues to apply and project valid acknowledgements normally,
+but does not label one with a local refresh identity. Partial-edit recovery
+remains pending and then becomes unavailable when its bounded timer expires;
+it never becomes ready from an uncorrelated response. Refresh requests remain
+serialized and advance on their own expiry so one missing response cannot
+starve the queue. Retargeting, replacement, and disposal still discard queued
+refreshes.
+
+The protocol prerequisite for verified recovery is an opaque client nonce in
+`doc_subscribe` that the host returns unchanged in `doc_subscribed`. The
+frontend may attribute readiness only after that field is supported and
+validated on the actual wire path. A local token attached to whichever
+request is currently in flight is not correlation.
 
 ## Notes
 

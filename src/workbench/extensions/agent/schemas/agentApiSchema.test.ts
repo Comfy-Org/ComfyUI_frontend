@@ -180,6 +180,10 @@ describe('agentApiSchema contract subtleties', () => {
     ['over-bound count', { staged_count: 257 }],
     ['zero accepted prefix', { applied_count: 0 }],
     ['accepted count beyond staged edits', { applied_count: 3 }],
+    [
+      'adversarial overflow counts',
+      { applied_count: 255, remaining_count: 255, failed_index: 0 }
+    ],
     ['failed index beyond staged edits', { failed_index: 2 }],
     ['remaining suffix inconsistent with failure', { remaining_count: 2 }],
     ['unbounded failure code', { failure_code: 'Invalid slot' }],
