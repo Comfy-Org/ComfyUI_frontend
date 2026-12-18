@@ -13,8 +13,7 @@ import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMo
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { AutoTopUpSkippedReload } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
 
-const TAX_NOTE =
-  'Your monthly limit includes tax. You get credits for the price before tax.'
+const TAX_TOOLTIP = /^Counts only auto top-up charges, including tax\./
 
 const AUTO_TOP_UP_ON: AutoReloadSettings = {
   ...AUTO_TOP_UP_OFF,
@@ -105,8 +104,12 @@ test.describe('Auto top-up tax notice', { tag: '@cloud' }, () => {
       const content = await billing.openPlanAndCreditsSettings('Billing')
       const card = content.getByTestId('billing-auto-top-up-card')
 
-      await expect(card).toBeVisible()
-      await expect(card).not.toContainText(TAX_NOTE)
+      await expect(
+        card.getByRole('button', { name: /^Counts only auto top-up charges\./ })
+      ).toBeVisible()
+      await expect(card.getByRole('button', { name: TAX_TOOLTIP })).toHaveCount(
+        0
+      )
       await expect(
         content.getByTestId('billing-banner-autoTopUpSkipped')
       ).toHaveCount(0)
@@ -116,9 +119,11 @@ test.describe('Auto top-up tax notice', { tag: '@cloud' }, () => {
   test('says the monthly limit includes tax', async ({ billing }) => {
     const content = await billing.openPlanAndCreditsSettings('Billing')
 
-    await expect(content.getByTestId('billing-auto-top-up-card')).toContainText(
-      TAX_NOTE
-    )
+    await expect(
+      content
+        .getByTestId('billing-auto-top-up-card')
+        .getByRole('button', { name: TAX_TOOLTIP })
+    ).toBeVisible()
     await expect(
       content.getByTestId('billing-banner-autoTopUpSkipped')
     ).toHaveCount(0)
@@ -163,6 +168,31 @@ test.describe('Auto top-up tax notice', { tag: '@cloud' }, () => {
       await expect(
         banner.getByRole('link', { name: 'Update billing address' })
       ).toHaveAttribute('href', cloudBilling.href)
+    })
+  })
+
+  test.describe('on a 390 px screen', () => {
+    test.use({ lastSkippedReload: SKIPPED_OVER_LIMIT })
+
+    test('stacks the fix full width and Manage under the card text', async ({
+      billing,
+      page
+    }) => {
+      const content = await billing.openPlanAndCreditsSettings('Billing')
+      await page.setViewportSize({ width: 390, height: 844 })
+      const banner = content.getByTestId('billing-banner-autoTopUpSkipped')
+      const fix = banner.getByRole('link', { name: 'Change monthly limit' })
+      const card = content.getByTestId('billing-auto-top-up-card')
+      const heading = card.getByRole('heading')
+      const manage = card.getByRole('link', { name: 'Manage' })
+
+      await expect(fix).toBeVisible()
+      await expect(manage).toBeVisible()
+      const [fixBox, bannerBox, headingBox, manageBox] = await Promise.all(
+        [fix, banner, heading, manage].map((locator) => locator.boundingBox())
+      )
+      expect(fixBox?.width).toBeGreaterThan((bannerBox?.width ?? 0) * 0.8)
+      expect(manageBox?.x).toBeCloseTo(headingBox?.x ?? -1, 0)
     })
   })
 
