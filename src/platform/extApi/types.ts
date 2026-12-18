@@ -11,7 +11,11 @@ export type GraphScopeId = string & { readonly __brand: 'GraphScopeId' }
 export type NodeId = string & { readonly __brand: 'comfy.NodeId' }
 export type PendingNodeId = `pending:${string}`
 export type LinkId = string & { readonly __brand: 'comfy.LinkId' }
-/** A widget, by its node and name, for as long as its node keeps its `NodeId`; one removed and added again under its name has the same id. */
+/**
+ * Identifies a widget name on one node through undo and redo. If legacy code
+ * replaces that widget under the same name, the id resolves to its replacement.
+ * Read the current record before relying on the widget's type or value.
+ */
 export type WidgetId = string & { readonly __brand: 'comfy.WidgetId' }
 /** A slot, by its node, side and name and occurrence, or by index for an unnamed slot; it lives as long as its node's `NodeId`. */
 export type SlotId = string & { readonly __brand: 'comfy.SlotId' }
