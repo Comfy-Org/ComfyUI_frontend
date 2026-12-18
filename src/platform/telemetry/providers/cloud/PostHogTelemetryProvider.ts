@@ -117,6 +117,8 @@ import type {
   BillingAddressCorrectionMetadata,
   BillingAddressReturnedMetadata,
   BillingAddressSessionFailedMetadata,
+  AutoTopUpSkipRecoveryClickedMetadata,
+  AutoTopUpSkipShownMetadata,
   PaymentRecoveryShownMetadata,
   ResubscribeClickMetadata,
   RunButtonProperties,
@@ -690,6 +692,16 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
       TelemetryEvents.BILLING_ADDRESS_CORRECTION_RETURNED,
       metadata
     )
+  }
+
+  trackAutoTopUpSkipShown(metadata: AutoTopUpSkipShownMetadata): void {
+    this.trackEvent(TelemetryEvents.AUTO_TOP_UP_SKIP_SHOWN, metadata)
+  }
+
+  trackAutoTopUpSkipRecoveryClicked(
+    metadata: AutoTopUpSkipRecoveryClickedMetadata
+  ): void {
+    this.trackEvent(TelemetryEvents.AUTO_TOP_UP_SKIP_RECOVERY_CLICKED, metadata)
   }
 
   trackApiCreditTopupButtonPurchaseClicked(amount: number): void {

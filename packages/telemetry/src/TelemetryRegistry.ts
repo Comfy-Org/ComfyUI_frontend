@@ -94,6 +94,8 @@ import type {
   BillingAddressCorrectionMetadata,
   BillingAddressReturnedMetadata,
   BillingAddressSessionFailedMetadata,
+  AutoTopUpSkipRecoveryClickedMetadata,
+  AutoTopUpSkipShownMetadata,
   PaymentRecoveryShownMetadata,
   ResubscribeClickMetadata,
   RunButtonProperties,
@@ -303,6 +305,18 @@ export class TelemetryRegistry implements TelemetryDispatcher {
   ): void {
     this.dispatch((provider) =>
       provider.trackBillingAddressCorrectionReturned?.(metadata)
+    )
+  }
+
+  trackAutoTopUpSkipShown(metadata: AutoTopUpSkipShownMetadata): void {
+    this.dispatch((provider) => provider.trackAutoTopUpSkipShown?.(metadata))
+  }
+
+  trackAutoTopUpSkipRecoveryClicked(
+    metadata: AutoTopUpSkipRecoveryClickedMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackAutoTopUpSkipRecoveryClicked?.(metadata)
     )
   }
 
