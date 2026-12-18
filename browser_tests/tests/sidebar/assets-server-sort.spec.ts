@@ -4,9 +4,11 @@ import {
   ADDED_PAGED_ASSET_ID,
   NEWEST_PAGED_ASSET_ID,
   OLDEST_PAGED_ASSET_ID,
+  PAGED_ASSETS_PAGE_SIZE,
   pagedAssetPosition,
   pagedAssetsFixture
 } from '@e2e/fixtures/pagedAssetsFixture'
+import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 
 const test = mergeTests(pagedAssetsFixture, webSocketFixture)
@@ -67,30 +69,39 @@ test.describe(
     }) => {
       const tab = comfyPage.menu.assetsTab
       await tab.open()
-      const firstRenderedId = async () => (await tab.renderedAssetIds()).at(0)
-      await expect.poll(firstRenderedId).toBe(NEWEST_PAGED_ASSET_ID)
-      expect(pagedAssets.canPageFurther()).toBe(true)
+      const renderedPositions = async () =>
+        (await tab.renderedAssetIds()).map(pagedAssetPosition)
+      const newest = pagedAssetPosition(NEWEST_PAGED_ASSET_ID)
+      const oldest = pagedAssetPosition(OLDEST_PAGED_ASSET_ID)
+
+      await expect
+        .poll(async () => (await renderedPositions()).at(0))
+        .toBe(newest)
+      expect(
+        pagedAssets.canPageFurther(),
+        'the oldest asset is on a page the newest-first list has not loaded'
+      ).toBe(true)
 
       await tab.openSettingsMenu()
       await tab.sortOldestFirst.click()
-      await expect.poll(firstRenderedId).toBe(OLDEST_PAGED_ASSET_ID)
+      await expect
+        .poll(async () => (await renderedPositions()).at(0))
+        .toBe(oldest)
 
-      await test.step('Scrolling loads older-to-newer pages past the first', async () => {
+      await test.step('Scrolling past the first page shows later pages in the same order', async () => {
         await expect
           .poll(
             async () => {
               await tab.scrollAssetGridDown()
-              return firstRenderedId()
+              return (await renderedPositions()).at(0)
             },
-            { timeout: 20_000 }
+            { timeout: 8_000 }
           )
-          .not.toBe(OLDEST_PAGED_ASSET_ID)
+          .toBeLessThan(oldest - PAGED_ASSETS_PAGE_SIZE)
 
         await expect
           .poll(async () => {
-            const positions = (await tab.renderedAssetIds()).map(
-              pagedAssetPosition
-            )
+            const positions = await renderedPositions()
             return (
               positions.length > 1 &&
               positions.every((value, i) => i === 0 || value < positions[i - 1])
@@ -100,7 +111,7 @@ test.describe(
       })
     })
 
-    test('Shows an asset a finished job added while sorted by name', async ({
+    test('Refreshes a name-sorted list when a job finishes', async ({
       comfyPage,
       getWebSocket,
       pagedAssets
@@ -110,23 +121,20 @@ test.describe(
       const firstRenderedId = async () => (await tab.renderedAssetIds()).at(0)
 
       await tab.openSettingsMenu()
-      const nameSortedPage = comfyPage.page.waitForResponse((response) =>
-        new URL(response.url()).searchParams.has('sort', 'name')
+      const nameSortedPage = comfyPage.page.waitForResponse(
+        (response) =>
+          new URL(response.url()).searchParams.get('sort') === 'name'
       )
-      await tab.sortNameZToA.click()
+      await tab.sortZToA.click()
       await nameSortedPage
       await expect.poll(firstRenderedId).toBe(NEWEST_PAGED_ASSET_ID)
 
       pagedAssets.addNewest()
-      const socket = await getWebSocket()
-      socket.send(
-        JSON.stringify({
-          type: 'status',
-          data: { status: { exec_info: { queue_remaining: 0 } } }
-        })
-      )
-
-      await expect.poll(firstRenderedId).toBe(ADDED_PAGED_ASSET_ID)
+      const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+      await expect(async () => {
+        execution.status(0)
+        expect(await firstRenderedId()).toBe(ADDED_PAGED_ASSET_ID)
+      }).toPass({ timeout: 5_000 })
     })
   }
 )

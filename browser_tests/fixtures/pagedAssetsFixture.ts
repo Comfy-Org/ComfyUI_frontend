@@ -3,7 +3,7 @@ import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { generateOutputAssets } from '@e2e/fixtures/data/assetFixtures'
 
-const PAGE_SIZE = 8
+export const PAGED_ASSETS_PAGE_SIZE = 8
 
 const PAGED_ASSETS_NEWEST_FIRST = generateOutputAssets(400).reverse()
 
@@ -34,7 +34,7 @@ function pageFor(
   const start = after
     ? served.findIndex((asset) => asset.id === after) + 1
     : Number(url.searchParams.get('offset') ?? '0')
-  const end = start + PAGE_SIZE
+  const end = start + PAGED_ASSETS_PAGE_SIZE
   const page = served.slice(start, end)
   const hasMore = end < served.length
 
@@ -89,7 +89,8 @@ export const pagedAssetsFixture = comfyPageFixture.extend<{
       await use({
         furthestServed,
         canPageFurther: () =>
-          furthestServed() + PAGE_SIZE < PAGED_ASSETS_NEWEST_FIRST.length,
+          furthestServed() + PAGED_ASSETS_PAGE_SIZE <
+          PAGED_ASSETS_NEWEST_FIRST.length,
         addNewest: () => {
           served.unshift({ ...served[0], id: ADDED_PAGED_ASSET_ID })
         }
