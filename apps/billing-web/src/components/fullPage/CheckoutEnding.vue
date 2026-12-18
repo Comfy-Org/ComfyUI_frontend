@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import type { TopupPurchaseState } from '@comfyorg/account-core/billing'
 import { formatQuoteMoney } from '@comfyorg/account-ui/billing/checkout'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -84,12 +85,19 @@ const {
   workspace,
   plan,
   breakdown,
+  activationOutcome,
+  activationUnconfirmed = false,
   closesItself = false
 } = defineProps<{
   screen: EndingScreen
   workspace: string
   plan?: EndingPlan
   breakdown?: SuccessBreakdown
+  activationUnconfirmed?: boolean
+  activationOutcome?: Pick<
+    TopupPurchaseState,
+    'autoTopUpActivation' | 'autoTopUpActivationReason'
+  >
   closesItself?: boolean
 }>()
 
@@ -171,11 +179,16 @@ const showsCode = computed(
     !receipt.value.rowsReplaceCode
 )
 const autoTopUpNote = computed(() => {
-  const activation =
-    'receipt' in screen ? screen.receipt?.autoTopUpActivation : undefined
-  return activation === 'pending' || activation === 'failed'
-    ? activation
-    : undefined
+  const outcome =
+    activationOutcome ?? ('receipt' in screen ? screen.receipt : undefined)
+  if (outcome?.autoTopUpActivation === 'failed')
+    return outcome.autoTopUpActivationReason === 'consent_changed'
+      ? 'consentChanged'
+      : 'failed'
+  const activation = outcome?.autoTopUpActivation
+  if (activation === 'pending' || activation === undefined)
+    return activationUnconfirmed ? 'unconfirmed' : activation
+  return undefined
 })
 const creditsAdded = computed(() =>
   'receipt' in screen ? screen.receipt?.creditsAdded : undefined

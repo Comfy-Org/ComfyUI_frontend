@@ -46,8 +46,20 @@ const consentLine = computed(() => {
   if (monthlyLimitCents === undefined) return t(keys.noLimit, named)
   const amount = formatQuoteMoney(monthlyLimitCents, 'usd', locale.value)
   const max = consent.usesWorkspaceMaximum
-    ? t('checkout.fullPage.autoTopUp.workspaceMaximum', { amount })
+    ? t(
+        consent.hostedCard
+          ? 'checkout.fullPage.autoTopUp.originalWorkspaceMaximum'
+          : 'checkout.fullPage.autoTopUp.workspaceMaximum',
+        { amount }
+      )
     : amount
+  if (consent.hostedCard)
+    return t(
+      consent.hostedCard === 'save'
+        ? 'checkout.fullPage.autoTopUp.saveCard'
+        : 'checkout.fullPage.autoTopUp.existingCard',
+      { max }
+    )
   return t(keys.limit, { ...named, max })
 })
 </script>
@@ -58,7 +70,11 @@ const consentLine = computed(() => {
     data-testid="checkout-auto-top-up"
   >
     <h3 class="m-0 text-base font-normal text-foreground">
-      {{ t('checkout.fullPage.autoTopUp.title') }}
+      {{
+        consent.hostedCard
+          ? t('checkout.fullPage.autoTopUp.review')
+          : t('checkout.fullPage.autoTopUp.title')
+      }}
     </h3>
     <p class="m-0 text-sm text-muted-foreground">{{ rule }}</p>
     <p
