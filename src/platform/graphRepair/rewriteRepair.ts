@@ -9,18 +9,25 @@ import {
 } from '@/platform/graphRepair/load3dSplit'
 import { mathExpressionFold } from '@/platform/graphRepair/mathExpressionFold'
 import { planNodeSplit } from '@/platform/graphRepair/nodeSplit'
+import {
+  convertPrimitiveNodes,
+  planPrimitiveNodeConversion
+} from '@/platform/graphRepair/primitiveNodeConversion'
 import { reportRepair } from '@/platform/graphRepair/repairReport'
 import { textFormatFold } from '@/platform/graphRepair/textFormatFold'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useApp } from '@/scripts/appInstance'
 
 interface RewritePlan {
-  rewrites: GraphRewrite[]
+  sourceCount: number
   skipped: { reason: string }[]
+  execute: () => number
 }
 
 interface RewriteRepair {
   plan: (graph: LGraph, nodes: readonly LGraphNode[]) => RewritePlan
   namespace:
+    | 'primitiveConversion'
     | 'textFormatFold'
     | 'mathExpressionFold'
     | 'load3dSplit'
@@ -30,30 +37,87 @@ interface RewriteRepair {
 
 const repairs: readonly RewriteRepair[] = [
   {
-    plan: (graph, nodes) => planExpressionFold(graph, nodes, textFormatFold),
+    plan: (graph, nodes) => {
+      const plan = planPrimitiveNodeConversion(graph, nodes)
+      return {
+        sourceCount: plan.convertible.length,
+        skipped: plan.skipped,
+        execute: () => {
+          const canvas = useApp().canvas
+          const selectedSources = plan.convertible
+            .map(({ node }) => node)
+            .filter((node) => canvas.selectedItems.has(node))
+          const selectedIds = new Set(selectedSources.map(({ id }) => id))
+          const converted = convertPrimitiveNodes(graph, plan.convertible)
+          const selected = converted.filter(({ id }) => selectedIds.has(id))
+          if (selected.length) {
+            const replacedIds = new Set(selected.map(({ id }) => id))
+            for (const node of selectedSources.filter(({ id }) =>
+              replacedIds.has(id)
+            ))
+              canvas.deselect(node)
+            canvas.selectItems(selected, true)
+          }
+          return converted.length
+        }
+      }
+    },
+    namespace: 'primitiveConversion',
+    id: 'PrimitiveNodes'
+  },
+  {
+    plan: (graph, nodes) =>
+      planRewrites(graph, planExpressionFold(graph, nodes, textFormatFold)),
     namespace: 'textFormatFold',
     id: 'ConcatenateText'
   },
   {
     plan: (graph, nodes) =>
-      planExpressionFold(graph, nodes, mathExpressionFold),
+      planRewrites(graph, planExpressionFold(graph, nodes, mathExpressionFold)),
     namespace: 'mathExpressionFold',
     id: 'MathNodes'
   },
   {
-    plan: (graph, nodes) => planNodeSplit(graph, nodes, load3dSplit),
+    plan: (graph, nodes) =>
+      planRewrites(graph, planNodeSplit(graph, nodes, load3dSplit)),
     namespace: 'load3dSplit',
     id: 'Load3D'
   },
   {
-    plan: (graph, nodes) => planNodeSplit(graph, nodes, load3dMeshSplit),
+    plan: (graph, nodes) =>
+      planRewrites(graph, planNodeSplit(graph, nodes, load3dMeshSplit)),
     namespace: 'load3dMeshSplit',
     id: 'Load3DRenderMesh'
   }
 ]
 
-function nodeCount(rewrites: readonly GraphRewrite[]): number {
-  return rewrites.reduce((count, rewrite) => count + rewrite.remove.length, 0)
+function planRewrites(
+  graph: LGraph,
+  {
+    rewrites,
+    skipped
+  }: { rewrites: GraphRewrite[]; skipped: { reason: string }[] }
+): RewritePlan {
+  return {
+    sourceCount: rewrites.reduce(
+      (count, rewrite) => count + rewrite.remove.length,
+      0
+    ),
+    skipped,
+    execute: () => {
+      const applied = rewrites.filter((rewrite) =>
+        applyGraphRewrite(graph, rewrite)
+      )
+      if (applied.length) {
+        graph.rootGraph.updateExecutionOrder()
+        graph.setDirtyCanvas(true, true)
+      }
+      return applied.reduce(
+        (count, rewrite) => count + rewrite.remove.length,
+        0
+      )
+    }
+  }
 }
 
 function convertInOneUndoStep(
@@ -65,17 +129,10 @@ function convertInOneUndoStep(
   const changeTracker = useWorkflowStore().activeWorkflow?.changeTracker
   changeTracker?.beforeChange()
   try {
-    const applied = plan.rewrites.filter((rewrite) =>
-      applyGraphRewrite(graph, rewrite)
-    )
-    if (applied.length) {
-      graph.rootGraph.updateExecutionOrder()
-      graph.setDirtyCanvas(true, true)
-    }
-    const converted = nodeCount(applied)
+    const converted = plan.execute()
     const unchanged = [
       ...plan.skipped.map(({ reason }) => reason),
-      ...Array<string>(nodeCount(plan.rewrites) - converted).fill('failed')
+      ...Array<string>(plan.sourceCount - converted).fill('failed')
     ]
     reportRepair({ namespace, changed: converted, unchanged })
   } finally {
@@ -89,9 +146,8 @@ function repairItem(
   nodes: readonly LGraphNode[],
   scope: 'convert' | 'convertAll'
 ) {
-  const { rewrites } = repair.plan(graph, nodes)
-  if (!rewrites.length) return undefined
-  const count = nodeCount(rewrites)
+  const { sourceCount: count } = repair.plan(graph, nodes)
+  if (!count) return undefined
   return {
     id: `${scope}${repair.id}`,
     label:
@@ -102,7 +158,6 @@ function repairItem(
   }
 }
 
-/** One repair per rewrite rule that can convert at least one of `nodes`. */
 export function nodeRewriteRepairs(
   graph: LGraph,
   nodes: readonly LGraphNode[]
@@ -110,7 +165,6 @@ export function nodeRewriteRepairs(
   return repairs.map((repair) => repairItem(repair, graph, nodes, 'convert'))
 }
 
-/** One repair per rewrite rule that can convert at least one node in the graph. */
 export function canvasRewriteRepairs(graph: LGraph) {
   return repairs.map((repair) =>
     repairItem(repair, graph, graph.nodes, 'convertAll')

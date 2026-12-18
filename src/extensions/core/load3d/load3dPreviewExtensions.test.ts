@@ -32,6 +32,10 @@ const {
   }
 })
 
+vi.mock(import('@/extensions/core/load3d/load3dInstances'), () => ({
+  nodeToLoad3dMap: nodeToLoad3dMapMock
+}))
+
 vi.mock(import('@/extensions/core/load3d/services/load3dService'), () => ({
   useLoad3dService: () =>
     fromPartial<ReturnType<typeof useLoad3dService>>({
@@ -41,8 +45,7 @@ vi.mock(import('@/extensions/core/load3d/services/load3dService'), () => ({
 
 vi.mock(import('@/extensions/core/load3d/composables/useLoad3d'), () => ({
   waitForLoad3d: (_node, callback) => waitForLoad3dMock(callback),
-  onLoad3dReady: (_node, callback) => onLoad3dReadyMock(callback),
-  nodeToLoad3dMap: nodeToLoad3dMapMock
+  onLoad3dReady: (_node, callback) => onLoad3dReadyMock(callback)
 }))
 
 vi.mock<unknown>(

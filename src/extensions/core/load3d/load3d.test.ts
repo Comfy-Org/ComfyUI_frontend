@@ -36,6 +36,10 @@ const {
   }
 })
 
+vi.mock(import('@/extensions/core/load3d/load3dInstances'), () => ({
+  nodeToLoad3dMap: fromAny(nodeToLoad3dMap)
+}))
+
 vi.mock(import('@/extensions/core/load3d/services/load3dService'), () => ({
   useLoad3dService: () =>
     fromPartial<ReturnType<typeof useLoad3dService>>({
@@ -51,7 +55,6 @@ vi.mock(import('@/extensions/core/load3d/composables/useLoad3d'), () => {
   return {
     waitForLoad3d: (_node, callback) => waitForLoad3dMock(callback),
     onLoad3dReady: (_node, callback) => onLoad3dReadyMock(callback),
-    nodeToLoad3dMap: fromAny(nodeToLoad3dMap),
     markLoad3dSceneDirty: (node: LGraphNode | null) => {
       if (!node) return
       sceneRevisions.set(node, (sceneRevisions.get(node) ?? 0) + 1)
@@ -1081,7 +1084,7 @@ describe('Comfy.Load3D scene widget serializeValue caching', () => {
     ]
     const node = makeLoad3DNode({ widgets, properties: {} })
     const load3d = makeFullFakeLoad3d()
-    useLoad3dModule.nodeToLoad3dMap.set(node, load3d as never)
+    nodeToLoad3dMap.set(node, load3d)
 
     await load3dExtension.nodeCreated!(node, app)
     const serialize = widgets[3].serializeValue! as () => Promise<{

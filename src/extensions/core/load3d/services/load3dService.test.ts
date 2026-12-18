@@ -6,6 +6,7 @@ import {
   copyLoad3dState,
   getNodeByLoad3d,
   handleViewportRefresh,
+  nodeToLoad3dMap as nodeMap,
   removeLoad3d
 } from '@/extensions/core/load3d/load3dInstances'
 import { QuadWireframeOverlay } from '@comfyorg/viewport3d/load3d/quadWireframe/QuadWireframeManager'
@@ -13,14 +14,9 @@ import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
-const { nodeMap, useLoad3dViewerMock, skeletonCloneMock } = vi.hoisted(() => ({
-  nodeMap: new Map<LGraphNode, Load3d>(),
+const { useLoad3dViewerMock, skeletonCloneMock } = vi.hoisted(() => ({
   useLoad3dViewerMock: vi.fn(),
   skeletonCloneMock: vi.fn()
-}))
-
-vi.mock(import('@/extensions/core/load3d/composables/useLoad3d'), () => ({
-  nodeToLoad3dMap: nodeMap
 }))
 
 vi.mock(import('@/extensions/core/load3d/composables/useLoad3dViewer'), () => ({
@@ -72,78 +68,40 @@ describe('load3dService', () => {
   })
 
   describe('getLoad3d (sync)', () => {
-    it('returns null when the load3d module has not been loaded yet', () => {
-      // Before any async accessor has been called, the cache is empty.
-      // We can't easily simulate "module never loaded" because vi.mock makes
-      // it eagerly available, so this test verifies the behavior via missing
-      // entries instead.
+    it('returns null when no instance is registered', () => {
       const node = makeNode('missing')
       expect(useLoad3dService().getLoad3d(node)).toBeNull()
     })
 
-    it('returns null after async load when the node has no entry in the map', async () => {
-      const svc = useLoad3dService()
-      // Trigger the async loader so the sync path has a populated cache.
-      await svc.getLoad3dAsync(makeNode('anything'))
-
-      expect(svc.getLoad3d(makeNode('still-missing'))).toBeNull()
-    })
-
-    it('returns the registered Load3d instance once the map has been populated', async () => {
+    it('returns the registered Load3d instance without an async lookup', () => {
       const svc = useLoad3dService()
       const node = makeNode('a')
       const load3d = makeLoad3d()
       nodeMap.set(node, load3d)
-      await svc.getLoad3dAsync(node)
 
       expect(svc.getLoad3d(node)).toBe(load3d)
     })
   })
 
-  describe('getLoad3dAsync', () => {
-    it('returns the Load3d for a registered node', async () => {
-      const svc = useLoad3dService()
-      const node = makeNode('async-a')
-      const load3d = makeLoad3d()
-      nodeMap.set(node, load3d)
-
-      await expect(svc.getLoad3dAsync(node)).resolves.toBe(load3d)
-    })
-
-    it('returns null for an unregistered node', async () => {
-      const svc = useLoad3dService()
-      await expect(
-        svc.getLoad3dAsync(makeNode('async-missing'))
-      ).resolves.toBeNull()
-    })
-  })
-
   describe('getNodeByLoad3d', () => {
-    it('finds the node owning a given Load3d instance', async () => {
-      const svc = useLoad3dService()
+    it('finds the node owning a given Load3d instance', () => {
       const node = makeNode('owner')
       const load3d = makeLoad3d()
       nodeMap.set(node, load3d)
-      await svc.getLoad3dAsync(node)
 
       expect(getNodeByLoad3d(load3d)).toBe(node)
     })
 
-    it('returns null when the Load3d instance is not in the map', async () => {
-      const svc = useLoad3dService()
-      await svc.getLoad3dAsync(makeNode('warmup'))
-
+    it('returns null when the Load3d instance is not in the map', () => {
       expect(getNodeByLoad3d(makeLoad3d())).toBeNull()
     })
   })
 
   describe('removeLoad3d', () => {
-    it('calls remove() on the instance and drops it from the map', async () => {
-      const svc = useLoad3dService()
+    it('calls remove() on the instance and drops it from the map', () => {
       const node = makeNode('to-remove')
       const load3d = makeLoad3d()
       nodeMap.set(node, load3d)
-      await svc.getLoad3dAsync(node)
 
       removeLoad3d(node)
 
@@ -151,16 +109,13 @@ describe('load3dService', () => {
       expect(nodeMap.has(node)).toBe(false)
     })
 
-    it('is a no-op when the node has no registered Load3d', async () => {
-      const svc = useLoad3dService()
-      await svc.getLoad3dAsync(makeNode('warmup'))
-
+    it('is a no-op when the node has no registered Load3d', () => {
       expect(() => removeLoad3d(makeNode('not-there'))).not.toThrow()
     })
   })
 
   describe('clear', () => {
-    it('removes every registered Load3d', async () => {
+    it('removes every registered Load3d', () => {
       const svc = useLoad3dService()
       const a = makeNode('a')
       const b = makeNode('b')
@@ -168,7 +123,6 @@ describe('load3dService', () => {
       const ld2 = makeLoad3d()
       nodeMap.set(a, ld1)
       nodeMap.set(b, ld2)
-      await svc.getLoad3dAsync(a)
 
       svc.clear()
 
@@ -928,8 +882,6 @@ describe('load3dService', () => {
       createdNodes.add(node)
       const source = makeSource({ backgroundInfo: { type: 'image' } })
       nodeMap.set(node, source)
-      // Warm the cache so `getNodeByLoad3d` finds the source.
-      await useLoad3dService().getLoad3dAsync(node)
       const { target } = makeTarget()
 
       await copyLoad3dState(source, target)

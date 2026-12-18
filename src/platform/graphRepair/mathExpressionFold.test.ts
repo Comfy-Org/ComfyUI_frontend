@@ -239,6 +239,45 @@ function expressions(graph: LGraph) {
 }
 
 describe('folding pack math nodes into Math Expression', () => {
+  it.for([
+    {
+      initial: 'Add',
+      next: 'Pow',
+      initialRewrites: 1,
+      nextRewrites: 0,
+      reasons: ['unsupportedOperation']
+    },
+    {
+      initial: 'Pow',
+      next: 'Add',
+      initialRewrites: 0,
+      nextRewrites: 1,
+      reasons: []
+    }
+  ])(
+    'rechecks a changed operation from $initial to $next on the next plan',
+    ({ initial, next, initialRewrites, nextRewrites, reasons }) => {
+      const graph = new LGraph()
+      const x = source(graph, 'X', 'INT')
+      const node = mathNode(
+        graph,
+        'CM_IntBinaryOperation',
+        { a: x, b: 2 },
+        initial
+      )
+      const operation = node.widgets?.find(({ name }) => name === 'op')
+      assert.exists(operation)
+      const before = planExpressionFold(graph, [node], mathExpressionFold)
+
+      operation.value = next
+      const after = planExpressionFold(graph, [node], mathExpressionFold)
+
+      expect(before.rewrites).toHaveLength(initialRewrites)
+      expect(after.rewrites).toHaveLength(nextRewrites)
+      expect(after.skipped.map(({ reason }) => reason)).toEqual(reasons)
+    }
+  )
+
   it('writes a chain across both packs with the grouping the old nodes implied', () => {
     const graph = new LGraph()
     const x = source(graph, 'X', 'INT')

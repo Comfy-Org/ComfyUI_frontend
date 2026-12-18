@@ -1112,7 +1112,7 @@ describe('applyGraphRewrite', () => {
   it('removes the whole chain when a disconnection callback of one node throws', () => {
     const graph = new LGraph()
     const first = concatenate(graph, 'a', 'b')
-    concatenate(graph, first, 'c')
+    const last = concatenate(graph, first, 'c')
     const failure = new Error('extension disconnection callback failed')
     first.onConnectionsChange = (_type, _slot, connected) => {
       if (!connected) throw failure
@@ -1122,10 +1122,14 @@ describe('applyGraphRewrite', () => {
 
     expect(applied).toEqual([true])
     expect(titlesIn(graph)).toEqual(['Format Text'])
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
-      surface: 'graph',
-      errorType: 'failure_removing_graph_rewrite_node'
-    })
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ errors: [failure] }),
+      {
+        surface: 'graph',
+        errorType: 'failure_removing_graph_node',
+        context: { nodeId: last.id }
+      }
+    )
   })
 
   it('removes the rest of the chain when the removal hook of one node throws', () => {

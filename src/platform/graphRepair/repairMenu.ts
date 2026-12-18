@@ -5,10 +5,6 @@ import type {
 } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
-  canvasPrimitiveRepair,
-  nodePrimitiveRepair
-} from '@/platform/graphRepair/primitiveNodeRepair'
-import {
   canvasRerouteRepair,
   nodeRerouteRepair
 } from '@/platform/graphRepair/rerouteNodeRepair'
@@ -30,7 +26,6 @@ function compact(items: (RepairMenuItem | undefined)[]): RepairMenuItem[] {
   return items.filter((item): item is RepairMenuItem => item !== undefined)
 }
 
-/** Repairs for a node menu: the selection when the node is selected, otherwise the node. */
 export function getNodeRepairItems(
   canvas: LGraphCanvas,
   node: LGraphNode
@@ -40,23 +35,24 @@ export function getNodeRepairItems(
   const nodes = canvas.selectedItems.has(node)
     ? [...canvas.selectedItems].filter((item) => item instanceof LGraphNode)
     : [node]
+  const [primitive, ...rewrites] = nodeRewriteRepairs(graph, nodes)
   return compact([
     coreEquivalentRepair(nodes),
-    nodePrimitiveRepair(graph, nodes),
+    primitive,
     nodeRerouteRepair(graph, nodes),
-    ...nodeRewriteRepairs(graph, nodes)
+    ...rewrites
   ])
 }
 
-/** Repairs for the canvas menu, scoped to the graph the canvas shows. */
 export function getCanvasRepairItems(canvas: LGraphCanvas): RepairMenuItem[] {
   const graph = canvas.graph
   if (!graph || canvas.state.readOnly) return []
+  const [primitive, ...rewrites] = canvasRewriteRepairs(graph)
   return compact([
-    canvasPrimitiveRepair(graph),
+    primitive,
     canvasRerouteRepair(graph),
     canvasSetGetRepair(canvas, graph),
-    ...canvasRewriteRepairs(graph)
+    ...rewrites
   ])
 }
 

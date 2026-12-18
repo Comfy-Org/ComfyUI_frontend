@@ -1,10 +1,10 @@
 import { nextTick } from 'vue'
 
 import {
-  nodeToLoad3dMap,
   onLoad3dReady,
   waitForLoad3d
 } from '@/extensions/core/load3d/composables/useLoad3d'
+import { nodeToLoad3dMap } from '@/extensions/core/load3d/load3dInstances'
 import { createExportMenuItems } from '@/extensions/core/load3d/exportMenuHelper'
 import type { CameraConfig } from '@comfyorg/viewport3d/load3d/interfaces'
 import Load3DConfiguration from '@/extensions/core/load3d/Load3DConfiguration'

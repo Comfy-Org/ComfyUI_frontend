@@ -7,12 +7,12 @@ import {
   getLoad3dSceneRevision,
   isLoad3dSceneDirty,
   markLoad3dSceneDirty,
-  nodeToLoad3dMap,
   onLoad3dReady,
   setLoad3dOutputCache,
   waitForLoad3d
 } from '@/extensions/core/load3d/composables/useLoad3d'
 import type { Load3dCachedOutput } from '@/extensions/core/load3d/composables/useLoad3d'
+import { nodeToLoad3dMap } from '@/extensions/core/load3d/load3dInstances'
 import { createNodeExportMenuItems } from '@/extensions/core/load3d/exportMenuHelper'
 import type {
   CameraConfig,

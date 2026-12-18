@@ -96,7 +96,8 @@ import {
   emitGraphIntent,
   withGraphIntentSource
 } from './graphIntents'
-import { inputHasLink, outputHasLinks, outputLinks } from './node/slotLinks'
+import { inputHasLink, outputLinks } from './node/slotLinks'
+import { disconnectNodeForRemoval } from './connectivitySystem'
 import { isOwnedPayload, ownPayload } from './ownedPayload'
 import {
   cloneConfiguredGraphData,
@@ -1366,7 +1367,6 @@ export class LGraph
     node: LGraphNode | LGraphGroup,
     options: GraphRemoveOptions = {}
   ): void {
-    // LEGACY: This was changed from constructor === LiteGraph.LGraphGroup
     if (node instanceof LGraphGroup) {
       if (!this._groups.includes(node)) return
 
@@ -1389,12 +1389,10 @@ export class LGraph
 
     if (nodesBeingRemoved.has(node)) return
 
-    // not found
     if (this._nodes_by_id[node.id] == null) {
       console.warn('LiteGraph: node not found', node)
       return
     }
-    // cannot be removed
     if (node.ignore_remove && !options.force) {
       console.warn('LiteGraph: node cannot be removed', node)
       return
@@ -1415,75 +1413,89 @@ export class LGraph
 
   private removeNode(node: LGraphNode, options: GraphRemoveOptions): void {
     this.beforeChange()
-
-    this.events.dispatch('node:before-removed', { node })
-
-    const removedLinkIds: LinkId[] = []
-    const { inputs, outputs } = node
-
-    collectingSeveredLinks(removedLinkIds, () => {
-      for (const [i] of inputs.entries()) {
-        if (inputHasLink(this, node.id, i)) node.disconnectInput(i, true)
-      }
-
-      for (const i of outputs.keys()) {
-        if (outputHasLinks(this, node.id, i)) node.disconnectOutput(i)
-      }
-    })
-
-    for (const link of this.floatingLinks.values()) {
-      if (link.origin_id === node.id || link.target_id === node.id) {
-        this.removeFloatingLink(link)
-      }
-    }
-
-    if (node.isSubgraphNode() && !options.preserveSubgraphDefinitions) {
-      this.releaseSubgraphs(findReleasableSubgraphs(this.rootGraph, node))
-    }
-
+    const disconnectErrors: unknown[] = []
     try {
-      closeSubgraphNodeLifetime(node)
-      node.onRemoved?.()
-    } finally {
-      const order = node.order
-      try {
-        clearNodeOwnedStoreState(node)
-        useExecutionOrderStore().remove(graphScopeOf(this), node.id)
-        detachNodeFromStores(this, node)
-        detachNodeLayout(node)
-        retireMountedNodeSize(this, node.id)
+      this.events.dispatch('node:before-removed', { node })
 
-        const { list_of_graphcanvas } = this
-        if (list_of_graphcanvas) {
-          for (const canvas of list_of_graphcanvas) {
-            changeCanvasSelection(canvas, [node], false)
+      const removedLinkIds: LinkId[] = []
+
+      collectingSeveredLinks(removedLinkIds, () => {
+        disconnectErrors.push(...disconnectNodeForRemoval(node))
+      })
+
+      for (const link of this.floatingLinks.values()) {
+        if (link.origin_id === node.id || link.target_id === node.id) {
+          this.removeFloatingLink(link)
+        }
+      }
+
+      if (node.isSubgraphNode() && !options.preserveSubgraphDefinitions) {
+        this.releaseSubgraphs(findReleasableSubgraphs(this.rootGraph, node))
+      }
+
+      try {
+        closeSubgraphNodeLifetime(node)
+        node.onRemoved?.()
+      } finally {
+        const order = node.order
+        try {
+          clearNodeOwnedStoreState(node)
+          useExecutionOrderStore().remove(graphScopeOf(this), node.id)
+          detachNodeFromStores(this, node)
+          detachNodeLayout(node)
+          retireMountedNodeSize(this, node.id)
+
+          const { list_of_graphcanvas } = this
+          if (list_of_graphcanvas) {
+            for (const canvas of list_of_graphcanvas) {
+              changeCanvasSelection(canvas, [node], false)
+            }
+          }
+          useSelectionStore().apply(graphScopeOf(this), {
+            type: 'selection.remove',
+            key: toSelectableKey('node', node.id)
+          })
+        } finally {
+          node.graph = null
+          node.order = order
+          this.incrementVersion()
+
+          const pos = this._nodes.indexOf(node)
+          if (pos != -1) this._nodes.splice(pos, 1)
+
+          if (this._nodes_by_id[node.id] === node) {
+            delete this._nodes_by_id[node.id]
           }
         }
-        useSelectionStore().apply(graphScopeOf(this), {
-          type: 'selection.remove',
-          key: toSelectableKey('node', node.id)
-        })
-      } finally {
-        node.graph = null
-        node.order = order
-        this.incrementVersion()
+      }
+      this.onNodeRemoved?.(node)
+      this.events.dispatch('node:removed', { node })
+      emitGraphIntent({
+        type: 'remove_node',
+        graph: this,
+        node,
+        removedLinkIds
+      })
 
-        const pos = this._nodes.indexOf(node)
-        if (pos != -1) this._nodes.splice(pos, 1)
+      this.canvasAction((c) => c.checkPanels())
 
-        if (this._nodes_by_id[node.id] === node) {
-          delete this._nodes_by_id[node.id]
-        }
+      this.setDirtyCanvas(true, true)
+    } finally {
+      this.afterChange()
+      if (disconnectErrors.length) {
+        reportError(
+          new AggregateError(
+            disconnectErrors,
+            'Node disconnect observers failed'
+          ),
+          {
+            surface: 'graph',
+            errorType: 'failure_removing_graph_node',
+            context: { nodeId: node.id }
+          }
+        )
       }
     }
-    this.onNodeRemoved?.(node)
-    this.events.dispatch('node:removed', { node })
-    emitGraphIntent({ type: 'remove_node', graph: this, node, removedLinkIds })
-
-    this.canvasAction((c) => c.checkPanels())
-
-    this.setDirtyCanvas(true, true)
-    this.afterChange()
     this.change()
 
     this.updateExecutionOrder()
