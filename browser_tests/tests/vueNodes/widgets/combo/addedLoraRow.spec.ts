@@ -9,7 +9,7 @@ test.describe('Added LoRA row', { tag: ['@vue-nodes', '@widget'] }, () => {
     initialSettings: { 'Comfy.ModelLibrary.UseAssetBrowser': false }
   })
 
-  test('starts an added row at the next LoRA in the locked folder until Undo', async ({
+  test('starts an added row at the next LoRA in the locked folder through Undo and Redo', async ({
     comfyPage
   }) => {
     await comfyPage.workflow.loadWorkflow('inputs/native_lora_model')
@@ -57,9 +57,23 @@ test.describe('Added LoRA row', { tag: ['@vue-nodes', '@widget'] }, () => {
 
     await test.step('Undo removes the added row with its lock', async () => {
       await comfyPage.command.executeCommand('Comfy.Undo')
-      await expect.soft(secondRow).toHaveCount(0)
+      await expect(secondRow).toHaveCount(0)
       await expect.soft.poll(savedLocks).toEqual({
         'loras.0.lora_name': ['native-lora-e2e']
+      })
+    })
+
+    await test.step('Redo restores the added row with its value and lock', async () => {
+      await comfyPage.command.executeCommand('Comfy.Redo')
+      await expect(second.trigger).toHaveText('B')
+      await second.open()
+      await expect
+        .soft(second.folderLock)
+        .toHaveAccessibleName('Unlock folder: native-lora-e2e')
+      await second.close()
+      await expect.soft.poll(savedLocks).toEqual({
+        'loras.0.lora_name': ['native-lora-e2e'],
+        'loras.1.lora_name': ['native-lora-e2e']
       })
     })
   })
