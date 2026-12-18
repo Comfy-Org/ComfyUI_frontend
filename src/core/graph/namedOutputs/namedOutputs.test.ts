@@ -6,14 +6,17 @@ import {
   LGraphNode,
   LinkConnector
 } from '@/lib/litegraph/src/litegraph'
-import type { Positionable } from '@/lib/litegraph/src/litegraph'
+import type { Positionable, Subgraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
   createTestSubgraphNode,
   enableSubgraphNodeCreation
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { reorderSubgraphOutputs } from '@/lib/litegraph/src/subgraph/subgraphUtils'
+import {
+  reorderSubgraphInputs,
+  reorderSubgraphOutputs
+} from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
@@ -28,6 +31,12 @@ import {
 } from '@/utils/__tests__/canvasTestUtils'
 
 import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
+import {
+  nameFieldValue,
+  openOutputNameField,
+  submitNameField
+} from './nameField'
+import { useNameFieldStore } from './nameFieldStore'
 import {
   connectWithHiddenLink,
   convertOutputsToNamedLinks,
@@ -613,6 +622,252 @@ describe('named outputs', () => {
       nameOf(subgraph, first)
     ]).toEqual([second.id, 'clip', undefined])
   })
+
+  it.for([
+    { min: 0, owner: 'original', names: [[], ['value']] },
+    { min: 1, owner: 'destination', names: [['value'], []] }
+  ])(
+    'preserves all getter bindings when widget min=$min takes a min=1 name',
+    ({ min, owner, names }) => {
+      const graph = createTestSubgraph({
+        inputs: [
+          { name: 'destination', type: 'INT' },
+          { name: 'original', type: 'INT' }
+        ]
+      })
+      const [destination, original] = graph.inputs
+      const host = createHost()
+      const local = createTestNode(graph, ['INT'])
+      local.inputs[0].widget = {
+        name: local.addWidget('number', 'local', 0, () => {}, { min }).name
+      }
+      destination.connect(local.inputs[0], local)
+      const plain = createTestNode(graph, ['INT'])
+      const numeric = createTestNode(graph, ['INT'])
+      numeric.inputs[0].widget = {
+        name: numeric.addWidget('number', 'value', 1, () => {}, { min: 1 }).name
+      }
+      connectWithHiddenLink(
+        host,
+        graph,
+        { node: graph.inputNode, slot: graph.inputs.indexOf(original) },
+        { node: plain, slot: 0 },
+        'value'
+      )
+      connectWithHiddenLink(
+        host,
+        graph,
+        { node: graph.inputNode, slot: graph.inputs.indexOf(original) },
+        { node: numeric, slot: 0 },
+        'value'
+      )
+
+      setOutputName(
+        host,
+        graph,
+        { node: graph.inputNode, slot: graph.inputs.indexOf(destination) },
+        'value'
+      )
+
+      expect(
+        [plain, numeric].map((node) => {
+          const link = inputLink(graph, node.id, 0)
+          assert.exists(link)
+          return [graph.inputs[link.origin_slot].name, getterLabel(graph, link)]
+        })
+      ).toEqual([
+        [owner, 'value'],
+        [owner, 'value']
+      ])
+      expect(
+        [destination, original].map((input) =>
+          getOutputLabels(graph, {
+            node: graph.inputNode,
+            slot: graph.inputs.indexOf(input)
+          })
+        )
+      ).toEqual(names)
+    }
+  )
+
+  it('moves the name with its getter when taking over a widget reorders both subgraph inputs', () => {
+    const graph = createTestSubgraph({
+      inputs: [
+        { name: 'destination', type: 'INT' },
+        { name: 'original', type: 'INT' }
+      ]
+    })
+    const [destination, original] = graph.inputs
+    const reader = createTestNode(graph, ['INT'])
+    reader.inputs[0].widget = {
+      name: reader.addWidget('number', 'value', 1, () => {}, { min: 1 }).name
+    }
+    const host = createHost()
+    connectWithHiddenLink(
+      host,
+      graph,
+      { node: graph.inputNode, slot: 1 },
+      { node: reader, slot: 0 },
+      'value'
+    )
+
+    setOutputName(host, graph, { node: graph.inputNode, slot: 0 }, 'value')
+
+    const link = inputLink(graph, reader.id, 0)
+    assert.exists(link)
+    expect(graph.inputs[link.origin_slot]).toBe(destination)
+    expect(
+      [destination, original].map((input) =>
+        getOutputLabels(graph, {
+          node: graph.inputNode,
+          slot: graph.inputs.indexOf(input)
+        })
+      )
+    ).toEqual([['value'], []])
+    expect(
+      isUnboundGetter(
+        graph,
+        link,
+        useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id)
+      )
+    ).toBe(false)
+  })
+
+  it('refuses a widgetless subgraph input takeover when the getters have incompatible widgets', () => {
+    const graph = createTestSubgraph({
+      inputs: [{ name: 'value', type: 'INT' }]
+    })
+    const original = createTestNode(graph, [], ['INT'])
+    const host = createHost()
+    const readers = [1, 2].map((min) => {
+      const node = createTestNode(graph, ['INT'])
+      node.inputs[0].widget = {
+        name: node.addWidget('number', 'value', min, () => {}, { min }).name
+      }
+      connectWithHiddenLink(
+        host,
+        graph,
+        { node: original, slot: 0 },
+        { node, slot: 0 },
+        'value'
+      )
+      return node
+    })
+
+    setOutputName(host, graph, { node: graph.inputNode, slot: 0 }, 'value')
+
+    expect(
+      readers.map((node) => inputLink(graph, node.id, 0)?.origin_id)
+    ).toEqual([original.id, original.id])
+    expect(getOutputLabels(graph, { node: original, slot: 0 })).toEqual([
+      'value'
+    ])
+    expect(getOutputLabels(graph, { node: graph.inputNode, slot: 0 })).toEqual(
+      []
+    )
+  })
+
+  it.for(['reorder', 'remove'])(
+    'keeps the name editor from targeting another input after $0',
+    (edit) => {
+      const graph = createTestSubgraph({
+        inputs: [
+          { name: 'first', type: 'CLIP' },
+          { name: 'second', type: 'CLIP' }
+        ]
+      })
+      const host = createHost()
+      openOutputNameField(host, graph, { node: graph.inputNode, slot: 0 })
+      const target = useNameFieldStore().target
+      assert.exists(target)
+
+      if (edit === 'reorder') reorderSubgraphInputs(graph, [1, 0])
+      else graph.removeInput(graph.inputs[0])
+
+      expect(nameFieldValue(graph, target)).toBe(
+        edit === 'reorder' ? 'first' : ''
+      )
+      submitNameField(host, graph, target, 'clip')
+      expect(
+        graph.inputs.map((_, slot) =>
+          getOutputLabels(graph, { node: graph.inputNode, slot })
+        )
+      ).toEqual(edit === 'reorder' ? [[], ['clip']] : [[]])
+    }
+  )
+
+  it.for<{
+    edit: string
+    apply: (graph: Subgraph) => void
+    expected: string[][]
+  }>([
+    {
+      edit: 'remove earlier duplicate',
+      apply: (graph) => graph.removeInput(graph.inputs[0]),
+      expected: [['survivor'], ['suffix']]
+    },
+    {
+      edit: 'remove reserved suffix',
+      apply: (graph) => graph.removeInput(graph.inputs[2]),
+      expected: [['first'], ['survivor']]
+    },
+    {
+      edit: 'reorder duplicates',
+      apply: (graph) => {
+        reorderSubgraphInputs(graph, [1, 2, 0])
+      },
+      expected: [['survivor'], ['suffix'], ['first']]
+    },
+    {
+      edit: 'add reserved suffix',
+      apply: (graph) => {
+        graph.addInput('clip#2', 'CLIP')
+      },
+      expected: [['first'], ['survivor'], ['suffix'], []]
+    }
+  ])(
+    'keeps surviving duplicate-named inputs bound after $edit',
+    ({ apply, expected }) => {
+      const graph = createTestSubgraph({
+        inputs: [
+          { name: 'clip', type: 'CLIP' },
+          { name: 'clip', type: 'CLIP' },
+          { name: 'clip#1', type: 'CLIP' }
+        ]
+      })
+      const reader = createTestNode(graph, ['CLIP'])
+      const host = createHost()
+      setOutputName(host, graph, { node: graph.inputNode, slot: 0 }, 'first')
+      setOutputName(host, graph, { node: graph.inputNode, slot: 2 }, 'suffix')
+      connectWithHiddenLink(
+        host,
+        graph,
+        { node: graph.inputNode, slot: 1 },
+        { node: reader, slot: 0 },
+        'survivor'
+      )
+
+      apply(graph)
+
+      expect(
+        graph.inputs.map((_, slot) =>
+          getOutputLabels(graph, { node: graph.inputNode, slot })
+        )
+      ).toEqual(expected)
+      const link = inputLink(graph, reader.id, 0)
+      assert.exists(link)
+      expect(
+        isUnboundGetter(
+          graph,
+          link,
+          useLinkPresentationStore().getPresentation(
+            graphScopeOf(graph),
+            link.id
+          )
+        )
+      ).toBe(false)
+    }
+  )
 
   it('names the outputs of labelled hidden links saved before output names, only on the first load', () => {
     const saved = createTestRootGraph()

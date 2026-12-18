@@ -62,7 +62,7 @@ import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import { useLinkStore } from '@/stores/linkStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
 import {
-  subgraphInputKeys,
+  keepSubgraphInputNames,
   subgraphInputOwner,
   useOutputNameStore
 } from '@/stores/outputNameStore'
@@ -3040,6 +3040,11 @@ export class Subgraph
     }
     this._configureBase(cloned)
     this._configureSubgraph(cloned)
+    this.events.addEventListener('inputs-reordered', ({ detail }) => {
+      const inputs = new Map(this.inputs.map((input) => [input.id, input]))
+      const previous = detail.oldOrder.flatMap((id) => inputs.get(id) ?? [])
+      keepSubgraphInputNames(this, previous)()
+    })
   }
 
   /** Clones and registers the subgraph under a new ID. */
@@ -3144,7 +3149,9 @@ export class Subgraph
     )
     sortInputsWhenRelinked(input)
 
+    const restoreNames = keepSubgraphInputNames(this)
     this.inputs.push(input)
+    restoreNames()
     this.events.dispatch('input-added', { input })
     sortWidgetlessInputsFirst(this)
 
@@ -3233,13 +3240,15 @@ export class Subgraph
     const mayContinue = this.events.dispatch('removing-input', { input, index })
     if (!mayContinue) return
 
+    const restoreNames = keepSubgraphInputNames(this)
     input.disconnect()
 
-    useOutputNameStore().set(subgraphInputKeys(this)[index], undefined)
-    this.inputs.splice(index, 1)
+    const currentIndex = this.inputs.indexOf(input)
+    this.inputs.splice(currentIndex, 1)
+    restoreNames()
 
     const { length } = this.inputs
-    for (let i = index; i < length; i++) {
+    for (let i = currentIndex; i < length; i++) {
       this.inputs[i].decrementSlots('inputs')
     }
   }

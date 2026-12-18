@@ -490,11 +490,29 @@ function moveGetters(
   }
 }
 
-function rebind(graph: LGraph, holder: NamedSource, output: SourceRef): void {
-  if (!canHoldName(output.node)) return
+function rebind(
+  graph: LGraph,
+  holder: NamedSource,
+  output: SourceRef
+): boolean {
+  if (!canHoldName(output.node)) return false
+  if (isSubgraphInputNode(output.node)) {
+    const port = output.node.slots[output.slot]
+    const widgets = getters(graph, holder).flatMap((link) => {
+      const node = targetNodeById(graph, link.target_id)
+      if (!node || isSubgraphOutputNode(node)) return []
+      const widget = node.getWidgetFromSlot(node.inputs[link.target_slot])
+      return widget ? [widget] : []
+    })
+    const reference = port._widget ?? widgets[0]
+    if (widgets.some((widget) => !port.matchesWidget(widget, reference)))
+      return false
+  }
+  const previous = tracked(holder)
   const current = tracked(output)
   moveGetters(graph, holder, current)
-  moveOutputName(graph, holder, current())
+  moveOutputName(graph, { ...previous(), label: holder.label }, current())
+  return true
 }
 
 function adoptUnlabelledLinks(graph: LGraph, output: SourceRef, label: string) {
@@ -520,15 +538,16 @@ export function setOutputName(
 ): void {
   const label = value.trim()
   if (!label || !canHoldName(output.node)) return
+  const current = tracked(output)
   mutateLink(host, () => {
     const holder = sameTypeNames(graph, output).find(
       (named) => named.label === label
     )
-    if (holder) rebind(graph, holder, output)
+    if (holder && !rebind(graph, holder, output)) return
     adoptUnlabelledLinks(
       graph,
-      output,
-      holder?.label ?? claimName(graph, output, label)
+      current(),
+      holder?.label ?? claimName(graph, current(), label)
     )
   })
 }

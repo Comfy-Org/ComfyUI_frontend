@@ -56,3 +56,22 @@ export function subgraphInputKeys(
 ): WidgetId[] {
   return slotKeys(subgraph, subgraphInputOwner(subgraph), subgraph.inputs)
 }
+
+export function keepSubgraphInputNames(
+  subgraph: Subgraph,
+  inputs: Readonly<Subgraph['inputs']> = subgraph.inputs
+): () => void {
+  const store = useOutputNameStore()
+  const keys = slotKeys(subgraph, subgraphInputOwner(subgraph), inputs)
+  const names = new Map(
+    inputs.map((input, slot) => [input.id, store.get(keys[slot])])
+  )
+  return () => {
+    store.clearNode(subgraph.rootGraph.id, subgraphInputOwner(subgraph))
+    const nextKeys = subgraphInputKeys(subgraph)
+    for (const [slot, input] of subgraph.inputs.entries()) {
+      const previous = names.get(input.id)
+      store.set(nextKeys[slot], previous && [...previous])
+    }
+  }
+}
