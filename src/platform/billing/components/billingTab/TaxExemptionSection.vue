@@ -14,7 +14,13 @@
         v-if="exemption.status === 'none'"
         class="m-0 text-sm text-muted-foreground"
       >
-        {{ $t(`${k}.empty`) }}
+        {{
+          $t(
+            exemption.can_upload
+              ? 'workspacePanel.billingTab.taxExemption.empty'
+              : 'workspacePanel.billingTab.taxExemption.emptyReadOnly'
+          )
+        }}
       </p>
       <div v-else class="flex min-w-0 gap-3">
         <i

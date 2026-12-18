@@ -2,6 +2,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -146,7 +147,7 @@ describe('TaxExemptionSection', () => {
   it.for<{ status: TaxExemptionStatus; text: string }>([
     {
       status: 'none',
-      text: 'Have a tax exemption certificate? Upload it and our finance team will review it.'
+      text: 'No tax exemption certificate has been submitted. A billing manager can upload one.'
     },
     { status: 'needs_changes', text: FIXTURE_NEEDS_CHANGES_REASON },
     {
@@ -338,7 +339,7 @@ describe('TaxExemptionSection', () => {
       expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull()
       expect(screen.queryByRole('button')).toBeNull()
       expect(useToast().toasts.map((toast) => toast.description)).toContain(
-        'We couldn’t send your certificate. Its status is now up to date.'
+        'We couldn’t send your certificate.'
       )
       expect(
         useTelemetry()?.trackTaxExemptionUploadFailed
@@ -414,7 +415,8 @@ describe('TaxExemptionSection', () => {
       'Have a tax exemption certificate? Upload it and our finance team will review it.'
     )
     release()
-    await Promise.resolve()
+    await vi.mocked(port.read).mock.results[0].value
+    await nextTick()
 
     expect(
       screen.queryByText(

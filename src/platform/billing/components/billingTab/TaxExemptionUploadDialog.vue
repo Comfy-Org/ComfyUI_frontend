@@ -71,7 +71,10 @@
             >
               {{ $t(`${k}.tryAgain`) }}
             </Button>
-            <span v-else class="ml-auto shrink-0 text-muted-foreground">
+            <span
+              v-else-if="phase.kind === 'ready'"
+              class="ml-auto shrink-0 text-muted-foreground"
+            >
               {{ $t(`${k}.ready`) }}
             </span>
           </div>
@@ -150,7 +153,10 @@ const FILE_FAILURE: Partial<Record<TaxExemptionUploadFailure, string>> = {
 const phase = shallowRef<UploadPhase>({ kind: 'empty' })
 const dragging = ref(false)
 
+let session = 0
+
 watch(open, (isOpen) => {
+  session++
   if (isOpen) phase.value = { kind: 'empty' }
 })
 
@@ -179,7 +185,9 @@ async function send() {
   const current = phase.value
   if (current.kind !== 'ready' && current.kind !== 'failed') return
   phase.value = { kind: 'uploading', file: current.file }
+  const sending = session
   const outcome = await upload(current.file)
+  if (sending !== session) return
   if (outcome === 'submitted' || outcome === 'refreshed') {
     open.value = false
     return

@@ -4220,6 +4220,7 @@
       "taxExemption": {
         "title": "Tax exemptions",
         "empty": "Have a tax exemption certificate? Upload it and our finance team will review it.",
+        "emptyReadOnly": "No tax exemption certificate has been submitted. A billing manager can upload one.",
         "uploadCertificate": "Upload certificate",
         "uploadNewVersion": "Upload new version",
         "uploadNewCertificate": "Upload new certificate",
@@ -4256,7 +4257,7 @@
           "cancel": "Cancel",
           "send": "Send for review"
         },
-        "refused": "We couldn’t send your certificate. Its status is now up to date."
+        "refused": "We couldn’t send your certificate."
       }
     },
     "billingStatus": {

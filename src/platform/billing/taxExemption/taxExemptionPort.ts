@@ -125,7 +125,7 @@ export const httpTaxExemptionPort: TaxExemptionPort = {
         `${ROUTE}?${new URLSearchParams({ workspace_id: workspaceId })}`,
         { cache: 'no-store' }
       )
-      if (!response.ok) {
+      if (response.status !== 200) {
         reportRouteFailure(READ_FAILURE, `HTTP ${response.status}`)
         return null
       }
@@ -145,7 +145,7 @@ export const httpTaxExemptionPort: TaxExemptionPort = {
       const response = await api.fetchApi(ROUTE, { method: 'POST', body })
       const upload = parseTaxExemptionUpload(
         response.status,
-        await readJson(response),
+        response.status === 200 ? await readJson(response) : null,
         workspaceId
       )
       if (

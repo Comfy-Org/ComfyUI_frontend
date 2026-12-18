@@ -82,7 +82,10 @@ export function useTaxExemption(port: TaxExemptionPort) {
     }
     useTelemetry()?.trackTaxExemptionSubmitted({ workspace_id: workspaceId })
     toast.success(t('workspacePanel.billingTab.taxExemption.received'))
-    if (workspace.activeWorkspaceId === workspaceId) {
+    if (
+      flags.taxExemptionUploadEnabled &&
+      workspace.activeWorkspaceId === workspaceId
+    ) {
       readGeneration++
       show(result.exemption)
     }
