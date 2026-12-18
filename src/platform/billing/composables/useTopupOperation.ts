@@ -113,7 +113,8 @@ export function useTopupOperation() {
     purchaseId: string,
     signal: AbortSignal
   ) {
-    if (sdkStore) return sdkStore.isTopupPurchaseExpired(purchaseId, signal)
+    if (sdkStore)
+      return useBillingSdkStore().isTopupPurchaseExpired(purchaseId, signal)
     try {
       const purchase = await billingApi.getTopupPurchase(purchaseId, signal)
       return (
