@@ -4078,7 +4078,6 @@
         "limitTooltipNoDate": "Counts only auto top-up charges.",
         "limitTooltipWithTax": "Counts only auto top-up charges, including tax. Resets {date}.",
         "limitTooltipWithTaxNoDate": "Counts only auto top-up charges, including tax.",
-        "taxNote": "Your monthly limit includes tax. You get credits for the price before tax.",
         "off": "Refills credits when your balance runs low.",
         "noPaymentMethod": "Auto top-up needs a payment method. Add one to turn it on.",
         "noDefaultPaymentMethod": "Auto top-up needs a default payment method. Set one to turn it on.",
@@ -4247,11 +4246,11 @@
       "autoTopUpSkipped": {
         "overLimit": {
           "title": "Auto top-up skipped",
-          "body": "This top-up would cost {attempted} with tax, which is more than the {remaining} left in your monthly limit. You weren’t charged and no credits were added."
+          "body": "This top-up would cost {attempted} with tax, which is more than the {remaining} left in your monthly limit. You weren’t charged."
         },
         "noAddress": {
           "title": "Auto top-up needs your billing address",
-          "body": "We can’t work out tax without a billing address, so we skipped this top-up. You weren’t charged and no credits were added."
+          "body": "We can’t work out tax without a billing address, so we skipped this top-up. You weren’t charged."
         },
         "changeMonthlyLimit": "Change monthly limit",
         "updateBillingAddress": "Update billing address"

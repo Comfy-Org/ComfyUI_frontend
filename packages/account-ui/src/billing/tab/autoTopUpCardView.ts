@@ -51,7 +51,6 @@ export interface AutoTopUpCardCopy {
   readonly limitTooltipNoDate: string
   readonly limitTooltipWithTax: (date: string) => string
   readonly limitTooltipWithTaxNoDate: string
-  readonly taxNote: string
   readonly paused: (date: string) => string
   readonly pausedNoDate: string
   readonly pausedByRemainder: (date: string) => string
@@ -148,15 +147,7 @@ export function autoTopUpViewKey(
   return status
 }
 
-const TAX_NOTE_KEYS: ReadonlySet<AutoTopUpViewKey> = new Set([
-  'off',
-  'on',
-  'on_hold',
-  'paused_by_budget',
-  'maximumReached'
-])
-
-/** The status, action and lines the card shows for served settings; `limitIncludesTax` adds the tax-inclusive limit wording. */
+/** The status, action and lines the card shows for served settings; `limitIncludesTax` says the limit tooltip includes tax. */
 export function autoTopUpCardView(
   settings: AutoReloadSettings,
   offView: AutoTopUpOffView,
@@ -165,14 +156,10 @@ export function autoTopUpCardView(
   limitIncludesTax = false
 ): AutoTopUpCardView {
   const key = autoTopUpViewKey(settings, offView)
-  const lines = linesFor(key, settings, copy, locale, limitIncludesTax)
   return {
     key,
     ...KEYS[key],
-    lines:
-      limitIncludesTax && TAX_NOTE_KEYS.has(key)
-        ? [...lines, { text: copy.taxNote }]
-        : lines
+    lines: linesFor(key, settings, copy, locale, limitIncludesTax)
   }
 }
 

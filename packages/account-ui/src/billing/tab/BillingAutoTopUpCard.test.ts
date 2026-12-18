@@ -237,19 +237,16 @@ describe('BillingAutoTopUpCard', () => {
   })
 
   describe('when the monthly limit includes tax', () => {
-    const TAX_NOTE =
-      'Your monthly limit includes tax. You get credits for the price before tax.'
-
     it.for<{ case: string; state: AutoTopUpCardState; lines: string[] }>([
       {
         case: 'an existing enrollment',
         state: loaded(),
-        lines: [RULE, 'Monthly limit: $50 of $200 used', TAX_NOTE]
+        lines: [RULE, 'Monthly limit: $50 of $200 used']
       },
       {
         case: 'a new enrollment',
         state: OFF,
-        lines: ['Refills credits when your balance runs low.', TAX_NOTE]
+        lines: ['Refills credits when your balance runs low.']
       },
       {
         case: 'a skipped reload over the limit',
@@ -260,18 +257,10 @@ describe('BillingAutoTopUpCard', () => {
         }),
         lines: [
           RULE,
-          'Next top-up would go over your monthly limit. Resumes November 28.',
-          TAX_NOTE
-        ]
-      },
-      {
-        case: 'a failed reload',
-        state: loaded({ status: 'failed' }),
-        lines: [
-          "Your charge didn't go through. Update your payment method or add credits manually."
+          'Next top-up would go over your monthly limit. Resumes November 28.'
         ]
       }
-    ])('shows the tax wording for $case', ({ state, lines: expected }) => {
+    ])('adds no card line for $case', ({ state, lines: expected }) => {
       renderCard(state, { limitIncludesTax: true })
 
       expect(lines()).toEqual(expected)

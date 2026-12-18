@@ -1,7 +1,7 @@
 <template>
   <section
     v-if="!isAutoTopUpNotAvailable(setup)"
-    :class="cn('flex flex-col', classes?.root)"
+    :class="cn('@container flex flex-col', classes?.root)"
     data-testid="billing-auto-top-up-card"
   >
     <div
@@ -35,7 +35,7 @@
       v-else-if="view"
       :class="
         cn(
-          'flex items-center justify-between gap-4 rounded-xl border px-5 py-4',
+          'flex flex-col items-start gap-3 rounded-xl border px-5 py-4 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-4',
           tone.border,
           classes?.card
         )
