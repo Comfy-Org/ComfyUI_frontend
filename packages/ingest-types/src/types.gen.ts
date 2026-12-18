@@ -657,7 +657,7 @@ export type AgentLlmError = {
      */
     message: string
     /**
-     * Set only on the proxy's admission refusals: the capacity wait (`queue_full`, `queue_position`, `user_inflight`, `workspace_inflight` or `lease_capped`) or the pause (`agent_paused` or `workspace_paused`). Absent on Anthropic's own errors.
+     * Set only on the proxy's own refusals: the capacity wait (`queue_full`, `queue_position`, `user_inflight`, `workspace_inflight` or `lease_capped`), the pause (`agent_paused` or `workspace_paused`), or a CSAM 403 `content_restricted` (`csam_known`, `csam_turn_stopped` or `csam_unscannable`). Absent on Anthropic's own errors.
      */
     reason?: string
     /**
@@ -13774,7 +13774,7 @@ export type AgentLlmChatCompletionsErrors = {
    */
   402: AgentAdmissionError
   /**
-   * Refused, with one of two bodies. ErrorResponse: an ingest refusal of a request that changes data (see SessionWriteForbidden). AgentLLMOpenAIError: the LLM proxy does not serve this caller in this request format; today it refuses every local caller with `error.type` `permission_error`, so nothing ran and nothing was spent. Read it as "not served on this target", not as a credential problem.
+   * Refused, with one of two bodies. ErrorResponse: an ingest refusal of a request that changes data (see SessionWriteForbidden). AgentLLMOpenAIError: the LLM proxy does not serve this caller in this request format; today it refuses every local caller with `error.type` `permission_error`, so nothing ran and nothing was spent. Read it as "not served on this target", not as a credential problem. The LLM proxy also answers 403 with `error.type` `permission_error` and message `content_restricted` (reason `csam_known`, `csam_turn_stopped` or `csam_unscannable`) when the round carries a known CSAM image, an image link, file part or repeated key the scan cannot check, or its turn was stopped after a match (BE-25688, off by default): nothing was forwarded, and the turn must end without a retry or another model.
    */
   403: ErrorResponse | AgentLlmOpenAiError
   /**
@@ -13943,7 +13943,7 @@ export type AgentLlmResponsesErrors = {
    */
   402: AgentAdmissionError
   /**
-   * Refused, with one of two bodies. ErrorResponse: an ingest refusal of a request that changes data (see SessionWriteForbidden). AgentLLMOpenAIError: the LLM proxy does not serve this caller in this request format; today it refuses every local caller with `error.type` `permission_error`, so nothing ran and nothing was spent. Read it as "not served on this target", not as a credential problem.
+   * Refused, with one of two bodies. ErrorResponse: an ingest refusal of a request that changes data (see SessionWriteForbidden). AgentLLMOpenAIError: the LLM proxy does not serve this caller in this request format; today it refuses every local caller with `error.type` `permission_error`, so nothing ran and nothing was spent. Read it as "not served on this target", not as a credential problem. The LLM proxy also answers 403 with `error.type` `permission_error` and message `content_restricted` (reason `csam_known`, `csam_turn_stopped` or `csam_unscannable`) when the round carries a known CSAM image, an image link, file part or repeated key the scan cannot check, or its turn was stopped after a match (BE-25688, off by default): nothing was forwarded, and the turn must end without a retry or another model.
    */
   403: ErrorResponse | AgentLlmOpenAiError
   /**
