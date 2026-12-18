@@ -214,10 +214,6 @@ vi.mock(import('@/composables/useUrlActionLoaders'), () => ({
   }
 }))
 
-vi.mock(import('@/composables/graph/useErrorClearingHooks'), () => ({
-  installErrorClearingHooks: () => vi.fn()
-}))
-
 vi.mock<unknown>(import('@/platform/theme/themeService'), () => ({
   useThemeService: () => ({
     setActiveTheme: vi.fn(),

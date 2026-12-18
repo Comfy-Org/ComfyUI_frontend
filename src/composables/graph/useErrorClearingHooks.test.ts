@@ -126,8 +126,7 @@ function setNodeMode(
 ): void {
   const oldMode = node.mode
   node.mode = newMode
-  graph.onTrigger?.({
-    type: 'node:property:changed',
+  graph.trigger('node:property:changed', {
     nodeId: node.id,
     property: 'mode',
     oldValue: oldMode,
@@ -453,51 +452,37 @@ describe('installErrorClearingHooks lifecycle', () => {
     expect(store.nodeErrorsFor(rootIdOf(graph))).toBeNull()
   })
 
-  it('stops hooking added nodes after cleanup, leaving onNodeAdded alone', () => {
-    const graph = new LGraph()
-    const originalHook = vi.fn()
-    graph.onNodeAdded = originalHook
+  it('clears errors on nodes added to a subgraph that was never opened', () => {
+    const rootGraph = new LGraph()
+    installErrorClearingHooks(rootGraph)
+    const subgraph = createTestSubgraph({ rootGraph })
+    const host = createTestSubgraphNode(subgraph, {
+      parentGraph: rootGraph,
+      id: 10
+    })
+    rootGraph.add(host)
 
-    const cleanup = installErrorClearingHooks(graph)
-    expect(graph.onNodeAdded).toBe(originalHook)
+    const inner = new LGraphNode('inner')
+    inner.addInput('value', 'INT')
+    subgraph.add(inner)
 
-    const hooked = new LGraphNode('hooked')
-    hooked.onConnectionsChange = vi.fn()
-    graph.add(hooked)
-    expect(graph.onNodeAdded).toBe(originalHook)
+    const store = useExecutionErrorStore()
+    seedRequiredInputMissingNodeError(
+      store,
+      rootIdOf(rootGraph),
+      createNodeExecutionId([host.id, inner.id]),
+      'value'
+    )
 
-    cleanup()
+    inner.onConnectionsChange?.(
+      NodeSlotType.INPUT,
+      0,
+      true,
+      null,
+      inner.inputs[0]
+    )
 
-    const afterCleanup = new LGraphNode('after-cleanup')
-    const untouched = vi.fn()
-    afterCleanup.onConnectionsChange = untouched
-    graph.add(afterCleanup)
-
-    expect(afterCleanup.onConnectionsChange).toBe(untouched)
-  })
-
-  it('restores original node callbacks when a node is removed', () => {
-    const graph = new LGraph()
-    const node = new LGraphNode('test')
-    node.addInput('clip', 'CLIP')
-    node.addWidget('number', 'steps', 20, () => undefined, {})
-    const originalOnConnectionsChange = vi.fn()
-    const originalOnWidgetChanged = vi.fn()
-    node.onConnectionsChange = originalOnConnectionsChange
-    node.onWidgetChanged = originalOnWidgetChanged
-    graph.add(node)
-
-    installErrorClearingHooks(graph)
-
-    // Callbacks should be chained (not the originals)
-    expect(node.onConnectionsChange).not.toBe(originalOnConnectionsChange)
-    expect(node.onWidgetChanged).not.toBe(originalOnWidgetChanged)
-
-    graph.remove(node)
-
-    // Original callbacks should be restored
-    expect(node.onConnectionsChange).toBe(originalOnConnectionsChange)
-    expect(node.onWidgetChanged).toBe(originalOnWidgetChanged)
+    expect(store.nodeErrorsFor(rootIdOf(rootGraph))).toBeNull()
   })
 
   it('does not double-wrap callbacks when installErrorClearingHooks is called twice', () => {
@@ -514,26 +499,21 @@ describe('installErrorClearingHooks lifecycle', () => {
     expect(node.onConnectionsChange).toBe(chainedAfterFirst)
   })
 
-  it('restores hooks when disposing a retained self-referencing subgraph', () => {
+  it('hooks a self-referencing subgraph without recursing forever', () => {
     const { rootGraph, hostNode, innerSelfReference } =
       createSelfReferencingSubgraphRuntime()
     const originalHostCallback = hostNode.onConnectionsChange
     const originalInnerCallback = innerSelfReference.onConnectionsChange
-    const cleanup = installErrorClearingHooks(rootGraph)
+    installErrorClearingHooks(rootGraph)
 
     expect(() => rootGraph.add(hostNode)).not.toThrow()
     expect(hostNode.onConnectionsChange).not.toBe(originalHostCallback)
     expect(innerSelfReference.onConnectionsChange).not.toBe(
       originalInnerCallback
     )
-
-    cleanup()
-
-    expect(hostNode.onConnectionsChange).toBe(originalHostCallback)
-    expect(innerSelfReference.onConnectionsChange).toBe(originalInnerCallback)
   })
 
-  it('restores hooks when disposing a retained ancestor subgraph cycle', () => {
+  it('hooks every node in an ancestor subgraph cycle', () => {
     const rootGraph = new LGraph()
     const first = createTestSubgraph({ rootGraph })
     const second = createTestSubgraph({ rootGraph })
@@ -555,34 +535,19 @@ describe('installErrorClearingHooks lifecycle', () => {
     const nodes = [host, middle, back]
     const originals = nodes.map((node) => node.onConnectionsChange)
 
-    const cleanup = installErrorClearingHooks(rootGraph)
+    installErrorClearingHooks(rootGraph)
 
     expect(
       nodes.map((node, index) => node.onConnectionsChange === originals[index])
     ).toEqual([false, false, false])
-
-    cleanup()
-
-    expect(nodes.map((node) => node.onConnectionsChange)).toEqual(originals)
   })
 
-  it('restores hooks without stack-overflowing when a self-referencing subgraph host is removed', () => {
-    const { rootGraph, hostNode, innerSelfReference } =
-      createSelfReferencingSubgraphRuntime()
-    const originalOnConnectionsChange = hostNode.onConnectionsChange
-    const originalInnerOnConnectionsChange =
-      innerSelfReference.onConnectionsChange
-
-    const cleanup = installErrorClearingHooks(rootGraph)
+  it('removes a self-referencing subgraph host without stack-overflowing', () => {
+    const { rootGraph, hostNode } = createSelfReferencingSubgraphRuntime()
+    installErrorClearingHooks(rootGraph)
     rootGraph.add(hostNode)
 
     expect(() => rootGraph.remove(hostNode)).not.toThrow()
-    expect(hostNode.onConnectionsChange).toBe(originalOnConnectionsChange)
-    expect(innerSelfReference.onConnectionsChange).toBe(
-      originalInnerOnConnectionsChange
-    )
-
-    cleanup()
   })
 
   it('scans added-node missing models after widget values are restored', async () => {
@@ -786,9 +751,9 @@ describe('installErrorClearingHooks lifecycle', () => {
     )
   })
 
-  it('releases a pending added-node scan when hooks are disposed', () => {
+  it('releases a pending added-node scan when its root graph is released', () => {
     const graph = new LGraph()
-    const cleanup = installErrorClearingHooks(graph)
+    installErrorClearingHooks(graph)
     const node = new LGraphNode('test')
     graph.add(node)
 
@@ -796,12 +761,12 @@ describe('installErrorClearingHooks lifecycle', () => {
     const executionId = createNodeExecutionId([node.id])
     expect(store.hasPendingAddedNodeErrorScan(graph, executionId)).toBe(true)
 
-    cleanup()
+    releaseRootGraph(rootIdOf(graph))
 
     expect(store.hasPendingAddedNodeErrorScan(graph, executionId)).toBe(false)
   })
 
-  it('continues async verification after hooks are disposed', async () => {
+  it('stores verified models from an added node and releases its scan', async () => {
     const graph = new LGraph()
     const candidate: MissingModelCandidate = {
       nodeId: '1',
@@ -825,7 +790,7 @@ describe('installErrorClearingHooks lifecycle', () => {
       })
       candidate.isMissing = true
     })
-    const cleanup = installErrorClearingHooks(graph)
+    installErrorClearingHooks(graph)
     const node = new LGraphNode('CheckpointLoaderSimple')
     node.id = toNodeId(1)
     node.addWidget(
@@ -842,7 +807,6 @@ describe('installErrorClearingHooks lifecycle', () => {
         missingModelScan.verifyAssetSupportedCandidates
       ).toHaveBeenCalledOnce()
     )
-    cleanup()
     resolveVerification()
     await vi.waitFor(() => expect(candidate.isMissing).toBe(true))
 
@@ -880,14 +844,13 @@ describe('installErrorClearingHooks lifecycle', () => {
         })
         candidate.isMissing = true
       })
-    const cleanup = installErrorClearingHooks(graph)
+    installErrorClearingHooks(graph)
     const node = new LGraphNode('CheckpointLoaderSimple')
     node.id = toNodeId(1)
     graph.add(node)
     await vi.waitFor(() => expect(verifySpy).toHaveBeenCalledOnce())
     const disposedRootGraphId = rootIdOf(graph)
 
-    cleanup()
     releaseRootGraph(disposedRootGraphId)
     graph.clear()
     resolveVerification()
@@ -902,7 +865,7 @@ describe('installErrorClearingHooks lifecycle', () => {
     const graphA = new LGraph()
     const graphB = new LGraph()
     const modelScan = vi.spyOn(missingModelScan, 'scanNodeModelCandidates')
-    const cleanup = installErrorClearingHooks(graphA)
+    installErrorClearingHooks(graphA)
     const nodeA = new LGraphNode('CheckpointLoaderSimple')
     nodeA.id = toNodeId(1)
     const nodeB = new LGraphNode('CheckpointLoaderSimple')
@@ -911,7 +874,6 @@ describe('installErrorClearingHooks lifecycle', () => {
     const releasedRootGraphId = rootIdOf(graphA)
 
     graphA.add(nodeA)
-    cleanup()
     releaseRootGraph(releasedRootGraphId)
     graphA.clear()
     await Promise.resolve()
@@ -945,7 +907,7 @@ describe('installErrorClearingHooks lifecycle', () => {
         })
         candidate.isMissing = true
       })
-    const cleanup = installErrorClearingHooks(graph)
+    installErrorClearingHooks(graph)
     const oldNode = new LGraphNode('CheckpointLoaderSimple')
     oldNode.id = toNodeId(1)
     oldNode.addWidget(
@@ -958,7 +920,6 @@ describe('installErrorClearingHooks lifecycle', () => {
     graph.add(oldNode)
     await vi.waitFor(() => expect(verifySpy).toHaveBeenCalledOnce())
 
-    cleanup()
     graph.remove(oldNode)
     const replacement = new LGraphNode('CheckpointLoaderSimple')
     replacement.id = toNodeId(1)
@@ -1094,25 +1055,6 @@ describe('installErrorClearingHooks lifecycle', () => {
     expect(
       useMissingMediaStore().missingMediaCandidatesFor(rootIdOf(graph))
     ).toBeNull()
-  })
-
-  it('does not schedule scans through a retained disposed callback', () => {
-    const graph = new LGraph()
-    const cleanup = installErrorClearingHooks(graph)
-    const disposedOnNodeAdded = graph.onNodeAdded
-    cleanup()
-
-    const node = new LGraphNode('test')
-    node.id = toNodeId(1)
-    graph.add(node, true)
-    disposedOnNodeAdded?.(node)
-
-    expect(
-      useExecutionErrorStore().hasPendingAddedNodeErrorScan(
-        graph,
-        createNodeExecutionId([node.id])
-      )
-    ).toBe(false)
   })
 })
 
@@ -1611,8 +1553,7 @@ describe('realtime scan verifies pending cloud candidates', () => {
 
     // Simulate un-bypass (BYPASS → NEVER_BY_USER is not active; use 0 = active)
     node.mode = LGraphEventMode.ALWAYS
-    graph.onTrigger?.({
-      type: 'node:property:changed',
+    graph.trigger('node:property:changed', {
       nodeId: node.id,
       property: 'mode',
       oldValue: LGraphEventMode.BYPASS,
@@ -1659,8 +1600,7 @@ describe('realtime scan verifies pending cloud candidates', () => {
     installErrorClearingHooks(graph)
 
     node.mode = LGraphEventMode.ALWAYS
-    graph.onTrigger?.({
-      type: 'node:property:changed',
+    graph.trigger('node:property:changed', {
       nodeId: node.id,
       property: 'mode',
       oldValue: LGraphEventMode.BYPASS,
@@ -1729,8 +1669,7 @@ describe('realtime scan verifies pending cloud candidates', () => {
     installErrorClearingHooks(graph)
 
     node.mode = LGraphEventMode.ALWAYS
-    graph.onTrigger?.({
-      type: 'node:property:changed',
+    graph.trigger('node:property:changed', {
       nodeId: node.id,
       property: 'mode',
       oldValue: LGraphEventMode.BYPASS,
@@ -1778,8 +1717,7 @@ describe('realtime verification staleness guards', () => {
 
     // Un-bypass: kicks off verification (still pending)
     node.mode = LGraphEventMode.ALWAYS
-    graph.onTrigger?.({
-      type: 'node:property:changed',
+    graph.trigger('node:property:changed', {
       nodeId: node.id,
       property: 'mode',
       oldValue: LGraphEventMode.BYPASS,
@@ -1856,8 +1794,7 @@ describe('realtime verification staleness guards', () => {
 
     installErrorClearingHooks(graph)
     node.mode = LGraphEventMode.ALWAYS
-    graph.onTrigger?.({
-      type: 'node:property:changed',
+    graph.trigger('node:property:changed', {
       nodeId: node.id,
       property: 'mode',
       oldValue: LGraphEventMode.BYPASS,
@@ -1903,8 +1840,7 @@ describe('realtime verification staleness guards', () => {
 
     installErrorClearingHooks(graph)
     node.mode = LGraphEventMode.ALWAYS
-    graph.onTrigger?.({
-      type: 'node:property:changed',
+    graph.trigger('node:property:changed', {
       nodeId: node.id,
       property: 'mode',
       oldValue: LGraphEventMode.BYPASS,
@@ -1954,8 +1890,7 @@ describe('realtime verification staleness guards', () => {
     installErrorClearingHooks(graph)
 
     node.mode = LGraphEventMode.ALWAYS
-    graph.onTrigger?.({
-      type: 'node:property:changed',
+    graph.trigger('node:property:changed', {
       nodeId: node.id,
       property: 'mode',
       oldValue: LGraphEventMode.BYPASS,
@@ -2049,8 +1984,7 @@ describe('realtime verification staleness guards', () => {
     installErrorClearingHooks(graphA)
 
     nodeA.mode = LGraphEventMode.ALWAYS
-    graphA.onTrigger?.({
-      type: 'node:property:changed',
+    graphA.trigger('node:property:changed', {
       nodeId: nodeA.id,
       property: 'mode',
       oldValue: LGraphEventMode.BYPASS,
@@ -2194,8 +2128,7 @@ describe('scan skips interior of bypassed subgraph containers', () => {
     ])
 
     innerSubgraphNode.mode = LGraphEventMode.BYPASS
-    outerSubgraph.onTrigger?.({
-      type: 'node:property:changed',
+    outerSubgraph.trigger('node:property:changed', {
       nodeId: innerSubgraphNode.id,
       property: 'mode',
       oldValue: LGraphEventMode.ALWAYS,

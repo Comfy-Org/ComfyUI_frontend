@@ -212,7 +212,6 @@ import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useCanvasContextMenus } from '@/renderer/extensions/graphContextMenu/useCanvasContextMenus'
-import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { useNodeBadge } from '@/composables/node/useNodeBadge'
 import { useNodeEmphasis } from '@/systems/nodeEmphasisSystem'
@@ -437,16 +436,6 @@ const minimapEnabled = computed(() => settingStore.get('Comfy.Minimap.Visible'))
 
 // Feature flags
 const { shouldRenderVueNodes } = useVueFeatureFlags()
-
-// Error-clearing hooks run regardless of rendering mode (Vue or legacy canvas).
-let cleanupErrorHooks: (() => void) | null = null
-watch(
-  () => canvasStore.currentGraph,
-  (graph) => {
-    cleanupErrorHooks?.()
-    cleanupErrorHooks = graph ? installErrorClearingHooks(graph) : null
-  }
-)
 
 function exitToLegacyRendering(graph: LGraph | null) {
   layoutStore.clearViewGeometry()
@@ -1297,10 +1286,6 @@ onMounted(async () => {
 
     comfyAppReady.value = true
 
-    if (comfyApp.canvas?.graph) {
-      cleanupErrorHooks = installErrorClearingHooks(comfyApp.canvas.graph)
-    }
-
     const loaded = await bootstrapTracer.settle(
       'bootstrap/workflow-restore',
       async () => {
@@ -1351,8 +1336,6 @@ onUnmounted(() => {
     workspaceStore.spinner = false
     bootstrapTracer.suspendWatchdog()
   })
-  cleanupErrorHooks?.()
-  cleanupErrorHooks = null
 })
 
 useEventListener(

@@ -55,8 +55,7 @@ function setNodeMode(
 ): void {
   const oldMode = node.mode
   node.mode = newMode
-  graph.onTrigger?.({
-    type: 'node:property:changed',
+  graph.trigger('node:property:changed', {
     nodeId: node.id,
     property: 'mode',
     oldValue: oldMode,
