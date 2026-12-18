@@ -700,7 +700,7 @@ describe('TopMenuSection', () => {
       listing: 'was served',
       state: reduceDeploymentPick(
         { phase: 'idle' },
-        loadedEvent({ builds_visible: true, items: [] })
+        loadedEvent({ builds_visible: true, items: [], pick_required: false })
       ),
       pitchCount: 1,
       surveyCount: 0
@@ -709,7 +709,7 @@ describe('TopMenuSection', () => {
       listing: 'was served without Build names',
       state: reduceDeploymentPick(
         { phase: 'idle' },
-        loadedEvent({ builds_visible: false, items: [] })
+        loadedEvent({ builds_visible: false, items: [], pick_required: false })
       ),
       pitchCount: 1,
       surveyCount: 0

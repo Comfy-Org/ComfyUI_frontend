@@ -39,7 +39,7 @@ const {
 } = defineProps<
   PayContext & {
     /** A top-up buys credits once, so it authorizes no recurring charge. */
-    purchase?: PlanPurchase | 'credits'
+    purchase?: PlanPurchase | 'credits' | 'hostedCredits' | 'reviewEnrollment'
     disabled: boolean
     loading?: boolean
     /** The submit area's phase; only the visible pay action carries one, so the page has one live region. */
@@ -73,6 +73,14 @@ const PURCHASE_COPY = {
   change: {
     pay: 'checkout.fullPage.confirmChange',
     agreement: 'checkout.fullPage.terms.agreement'
+  },
+  reviewEnrollment: {
+    pay: 'checkout.fullPage.autoTopUp.reviewTerms',
+    agreement: 'checkout.fullPage.terms.agreementOnce'
+  },
+  hostedCredits: {
+    pay: 'checkout.fullPage.carriedBalance.continue',
+    agreement: 'checkout.fullPage.terms.agreementOnce'
   },
   credits: {
     pay: 'checkout.fullPage.payForCredits',

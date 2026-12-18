@@ -28,6 +28,7 @@ import {
   projectWorkflowDraftKey
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { trackWorkflowDeleted } from '@/platform/workspace/projects/projectsTelemetry'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
@@ -1143,20 +1144,38 @@ export const useWorkflowService = () => {
     }
   ): Promise<boolean> => {
     if (workflow.isModified && options.warnIfUnsaved) {
-      const confirmed = await dialogService.confirm({
-        title: t('sideToolbar.workflowTab.dirtyCloseTitle'),
-        type: 'dirtyClose',
-        message: t('sideToolbar.workflowTab.dirtyClose'),
-        itemList: [workflow.path],
-        hint: options.hint,
-        denyLabel: t('sideToolbar.workflowTab.dirtyCloseAnyway')
-      })
-      // Cancel
-      if (confirmed === null) return false
+      const { canWriteWorkflow } = useProjectPermissions()
+      const confirmDiscardClose = () =>
+        dialogService.confirm({
+          title: t('sideToolbar.workflowTab.dirtyCloseReadOnlyTitle'),
+          type: 'discardClose',
+          message: t('sideToolbar.workflowTab.dirtyCloseReadOnly'),
+          itemList: [workflow.path],
+          hint: options.hint,
+          confirmLabel: t('sideToolbar.workflowTab.dirtyCloseAnyway')
+        })
 
-      if (confirmed) {
-        const saved = await saveWorkflow(workflow)
-        if (!saved) return false
+      if (!canWriteWorkflow(workflow)) {
+        if (!(await confirmDiscardClose())) return false
+      } else {
+        const confirmed = await dialogService.confirm({
+          title: t('sideToolbar.workflowTab.dirtyCloseTitle'),
+          type: 'dirtyClose',
+          message: t('sideToolbar.workflowTab.dirtyClose'),
+          itemList: [workflow.path],
+          hint: options.hint,
+          denyLabel: t('sideToolbar.workflowTab.dirtyCloseAnyway')
+        })
+        if (confirmed === null) return false
+
+        if (confirmed) {
+          if (!canWriteWorkflow(workflow)) {
+            if (!(await confirmDiscardClose())) return false
+          } else {
+            const saved = await saveWorkflow(workflow)
+            if (!saved) return false
+          }
+        }
       }
     }
 
@@ -1765,11 +1784,17 @@ export const useWorkflowService = () => {
     useDeprecatedNodesStore().rescan(rootGraph)
     if (nodeTypesMayStillArrive()) {
       if (rootGraph) showPlaceholdersAsWaiting(rootGraph)
-    } else if (
-      missingNodesErrorStore.surfaceMissingNodes(missingNodeTypes ?? []) &&
-      !options?.silent
-    ) {
-      showMissingNodesNotice(missingNodeTypes ?? [], opening)
+    } else {
+      const hadMissingNodes = missingNodesErrorStore.missingNodesError !== null
+      const shouldShowNotice = missingNodesErrorStore.surfaceMissingNodes(
+        missingNodeTypes ?? []
+      )
+      if (hadMissingNodes && wf === workflowStore.activeWorkflow) {
+        useExecutionErrorStore().retireResolvedMissingNodePromptError()
+      }
+      if (shouldShowNotice && !options?.silent) {
+        showMissingNodesNotice(missingNodeTypes ?? [], opening)
+      }
     }
     if (missingModelCandidates?.length) {
       useMissingModelStore().setMissingModels(missingModelCandidates)

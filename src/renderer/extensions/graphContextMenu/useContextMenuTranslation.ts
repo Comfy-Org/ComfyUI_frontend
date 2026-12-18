@@ -111,7 +111,7 @@ function nodeRepairSection(node: LGraphNode): (IContextMenuValue | null)[] {
   return toLitegraphRepairSection(getNodeRepairItems(canvas, node))
 }
 
-/** Installs the graph menu hooks: translation, extension menu items, and showing litegraph menus in the Vue menu. */
+/** Installs the graph menu hooks: translation, extension and Repair menu items, and showing litegraph menus in the Vue menu. */
 export const useContextMenuTranslation = () => {
   legacyMenuCompat.install(LGraphCanvas.prototype, 'getCanvasMenuOptions')
 

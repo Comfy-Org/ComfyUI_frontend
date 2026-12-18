@@ -32,6 +32,7 @@ import type {
   JobId,
   NodeProgressState,
   ProgressStateWsMessage,
+  ProgressTextWsMessage,
   ProgressWsMessage
 } from '@comfyorg/api-client/executionTypes'
 import type { zPromptOutputsSkippedData } from '@comfyorg/ingest-types/zod'
@@ -108,6 +109,7 @@ export interface QueuedJob {
    * This stays stable even if the user switches workflows or edits the canvas.
    */
   nodeLookup?: Record<string, ExecutionNodeInfo>
+  loopIterations?: Record<string, number>
   outputs?: Partial<Record<string, ExecutedWsMessage['output']>>
   /**
    * Share attribution snapshotted at queue time. Read this instead of
@@ -169,6 +171,58 @@ function findPrimaryRunningNode(
     if (nodes[nodeId].state === 'running') return [nodeId, nodes[nodeId]]
   }
   return findRunningNode(nodes)
+}
+
+function lookupProgressNode(
+  lookup: Record<string, ExecutionNodeInfo> | undefined,
+  nodeId: string,
+  state: NodeProgressState | undefined
+): ExecutionNodeInfo | null {
+  if (!lookup) return null
+  for (const id of [nodeId, state?.display_node_id, state?.real_node_id]) {
+    if (id && Object.hasOwn(lookup, id)) return lookup[id]
+  }
+  return null
+}
+
+const LOOP_ITERATION_TEXT = /^Iteration \d+ \/ (\d+)$/
+
+function loopCopyShare(
+  copy: NodeProgressState,
+  states: Record<string, NodeProgressState>,
+  iterations: Record<string, number>
+): number {
+  let share = 1
+  let openerId = copy.parent_node_id
+  while (openerId) {
+    const count = Object.hasOwn(iterations, openerId) ? iterations[openerId] : 0
+    if (!count) return 0
+    share /= count
+    openerId = states[openerId]?.parent_node_id
+  }
+  return share
+}
+
+function loopBodyProgress(
+  states: Record<string, NodeProgressState>,
+  iterations: Record<string, number>
+): Map<string, number> {
+  const progress = new Map<string, number>()
+  for (const copy of Object.values(states)) {
+    const { display_node_id: displayId, parent_node_id: openerId } = copy
+    if (copy.state !== 'finished' || !displayId || !openerId) continue
+    if (displayId === (states[openerId]?.display_node_id ?? openerId)) continue
+    const bodyId = String(displayId)
+    const share = loopCopyShare(copy, states, iterations)
+    progress.set(bodyId, Math.min(1, (progress.get(bodyId) ?? 0) + share))
+  }
+  return progress
+}
+
+function nodeFinishedRatio(states: Record<string, NodeProgressState>): number {
+  const nodes = Object.values(states)
+  if (nodes.length === 0) return 0
+  return nodes.filter((n) => n.state === 'finished').length / nodes.length
 }
 
 function startedJobIdsByStart(jobs: Record<JobId, QueuedJob>): JobId[] {
@@ -499,11 +553,14 @@ export const useExecutionStore = defineStore('execution', () => {
     () => new Set(executingNodeIds.value.map(String))
   )
 
-  // For backward compatibility - returns the primary executing node info
   const executingNode = computed<ExecutionNodeInfo | null>(() => {
-    if (!executingNodeId.value) return null
-
-    return activeJob.value?.nodeLookup?.[executingNodeId.value] ?? null
+    const nodeId = executingNodeId.value
+    if (!nodeId) return null
+    return lookupProgressNode(
+      activeJob.value?.nodeLookup,
+      nodeId,
+      nodeProgressStates.value[nodeId]
+    )
   })
 
   // This is the progress of the currently executing node (for backward compatibility)
@@ -532,20 +589,28 @@ export const useExecutionStore = defineStore('execution', () => {
     const job = Object.hasOwn(queuedJobs.value, jobId)
       ? queuedJobs.value[jobId]
       : undefined
-    const done = job?.nodeLookup ? Object.values(job.nodes) : []
-    if (done.length > 0) return done.filter(Boolean).length / done.length
-    const states = Object.values(nodeProgressStatesByJob.value[jobId] ?? {})
-    if (states.length === 0) return 0
-    return states.filter((n) => n.state === 'finished').length / states.length
+    const states = nodeProgressStatesByJob.value[jobId] ?? {}
+    const queued = Object.keys(job?.nodeLookup ?? {})
+    if (!job || queued.length === 0) return nodeFinishedRatio(states)
+    const loopProgress = loopBodyProgress(states, job.loopIterations ?? {})
+    const nodeProgress = (id: string) =>
+      job.nodes[id] || states[id]?.state === 'finished'
+        ? 1
+        : (loopProgress.get(id) ?? 0)
+    return queued.reduce((sum, id) => sum + nodeProgress(id), 0) / queued.length
   }
 
   function executingNodeForJob(jobId: JobId): ExecutionNodeInfo | null {
-    const nodeId = findPrimaryRunningNode(
+    const running = findPrimaryRunningNode(
       nodeProgressStatesByJob.value[jobId] ?? {},
       runningStartOrderByJob.get(jobId)
-    )?.[0]
-    if (!nodeId || !Object.hasOwn(queuedJobs.value, jobId)) return null
-    return queuedJobs.value[jobId].nodeLookup?.[nodeId] ?? null
+    )
+    if (!running || !Object.hasOwn(queuedJobs.value, jobId)) return null
+    return lookupProgressNode(
+      queuedJobs.value[jobId].nodeLookup,
+      running[0],
+      running[1]
+    )
   }
 
   function executingNodeProgressForJob(jobId: JobId): number | null {
@@ -566,6 +631,7 @@ export const useExecutionStore = defineStore('execution', () => {
     api.addEventListener('executed', handleExecuted)
     api.addEventListener('progress', handleProgress)
     api.addEventListener('progress_state', handleProgressState)
+    api.addEventListener('progress_text', handleProgressText)
     api.addEventListener('execution_warning', handleExecutionWarning)
     api.addEventListener('status', handleStatus)
     api.addEventListener('execution_error', handleExecutionError)
@@ -580,6 +646,7 @@ export const useExecutionStore = defineStore('execution', () => {
     api.removeEventListener('executed', handleExecuted)
     api.removeEventListener('progress', handleProgress)
     api.removeEventListener('progress_state', handleProgressState)
+    api.removeEventListener('progress_text', handleProgressText)
     api.removeEventListener('execution_warning', handleExecutionWarning)
     api.removeEventListener('status', handleStatus)
     api.removeEventListener('execution_error', handleExecutionError)
@@ -1041,6 +1108,22 @@ export const useExecutionStore = defineStore('execution', () => {
     pendingProgressByJob.delete(jobId)
     pendingProgressByJob.set(jobId, e.detail)
     progressCoalescer.push(null)
+  }
+
+  function onlyJobRunningNode(nodeId: string): JobId | undefined {
+    const jobIds = [...runningStartOrderByJob]
+      .filter(([, runningIds]) => runningIds.includes(nodeId))
+      .map(([jobId]) => jobId)
+    return jobIds.length === 1 ? jobIds[0] : undefined
+  }
+
+  function handleProgressText(e: CustomEvent<ProgressTextWsMessage>) {
+    const { nodeId, text, prompt_id } = e.detail
+    const jobId = prompt_id || onlyJobRunningNode(String(nodeId))
+    const iterations = Number(LOOP_ITERATION_TEXT.exec(text)?.[1])
+    if (!iterations || !jobId || !Object.hasOwn(queuedJobs.value, jobId)) return
+    const job = queuedJobs.value[jobId]
+    job.loopIterations = { ...job.loopIterations, [nodeId]: iterations }
   }
 
   function cancelPendingProgressUpdates(jobId?: JobId | null) {

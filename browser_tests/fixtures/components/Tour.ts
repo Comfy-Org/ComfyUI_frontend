@@ -69,9 +69,9 @@ export class OnboardingCoachmarks {
   async seen(tour: CoachTour): Promise<boolean> {
     const seen = await this.page.evaluate(
       async (key) =>
-        (await window.app!.extensionManager.setting.get(key)) as
-          | string[]
-          | undefined,
+        await window.app!.extensionManager.setting.get<string[] | undefined>(
+          key
+        ),
       TOUR_SEEN_SETTING
     )
     return !!seen?.includes(tour)

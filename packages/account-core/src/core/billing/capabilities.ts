@@ -26,6 +26,7 @@ import type { BillingScope, BillingScopeSource } from './billingScope'
 import { sameBillingScope } from './billingScope'
 import type { CapabilityDenials } from './capabilityDenials'
 import { decodeCapabilityDenials } from './capabilityDenials'
+import type { ScopedReadOptions } from './scopedReader'
 import { createScopedReader } from './scopedReader'
 import type { ValidatedBillingResponse } from './sharedRead'
 import { wireCents } from './wireCents'
@@ -142,11 +143,7 @@ export interface CapabilitiesSnapshot {
   readonly freshUntil: number
 }
 
-export interface CapabilitiesReadOptions {
-  readonly signal?: AbortSignal
-  /** Bypasses a fresh cached snapshot; still joins an in-flight read. */
-  readonly forceRefresh?: boolean
-}
+export type CapabilitiesReadOptions = ScopedReadOptions
 
 export interface CapabilitiesReader {
   read: (
@@ -199,10 +196,9 @@ function freshUntilFrom(expiresAt: string, now: number): number {
 function freshSnapshot(
   snapshot: CapabilitiesSnapshot | undefined,
   scope: CapabilityScope,
-  forceRefresh: boolean,
   now: number
 ): CapabilitiesSnapshot | undefined {
-  if (forceRefresh || snapshot === undefined) return undefined
+  if (snapshot === undefined) return undefined
   if (!sameBillingScope(snapshot.scope, scope)) return undefined
   return snapshot.freshUntil > now ? snapshot : undefined
 }
@@ -268,8 +264,7 @@ export function createCapabilitiesReader(
     route: CAPABILITIES_ROUTE,
     parse: (body) => CapabilitiesBodySchema.safeParse(body),
     timeoutMs: () => CAPABILITIES_TIMEOUT_MS,
-    cached: (snapshot, scope, readOptions) =>
-      freshSnapshot(snapshot, scope, readOptions?.forceRefresh === true, now()),
+    cached: (snapshot, scope) => freshSnapshot(snapshot, scope, now()),
     project: projectCapabilities,
     publish: snapshotAfterInvalidation
   })

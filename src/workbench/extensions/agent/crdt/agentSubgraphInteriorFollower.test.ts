@@ -28,6 +28,7 @@ import {
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
@@ -54,12 +55,38 @@ class SourceNode extends LGraphNode {
   }
 }
 
+class FlakyConfigureNode extends LGraphNode {
+  static failNextConfigure = false
+  initialized = false
+  constructor() {
+    super('flaky-configure')
+    this.addOutput('value', 'NUMBER')
+  }
+  override onConfigure() {
+    if (FlakyConfigureNode.failNextConfigure) {
+      FlakyConfigureNode.failNextConfigure = false
+      throw new Error('extension not ready')
+    }
+    this.initialized = true
+  }
+}
+
+class DualOutputNode extends LGraphNode {
+  constructor() {
+    super('dual-output')
+    this.addOutput('image', 'NUMBER')
+    this.addOutput('image', 'NUMBER')
+  }
+}
+
 const HOST_INITIAL_VALUE = 3
 
 const CATALOG: WidgetCatalog = {
   types: {
     'interior-node': { widget_order: ['value', 'detail'] },
-    source: { widget_order: [] }
+    source: { widget_order: [] },
+    'dual-output': { widget_order: [] },
+    'flaky-configure': { widget_order: [] }
   }
 }
 
@@ -198,6 +225,27 @@ function interiorDelete(
   }
 }
 
+function peerNode(id: number, pos: [number, number]) {
+  return {
+    id,
+    type: 'source',
+    pos,
+    inputs: [],
+    outputs: [{ name: 'value', type: 'NUMBER', links: [] }]
+  }
+}
+
+function peerAdd(id: number, pos: [number, number]): GraphOperation {
+  return {
+    op: 'add_node',
+    path: ['1'],
+    node_id: id,
+    class_type: 'source',
+    pos,
+    node: peerNode(id, pos)
+  }
+}
+
 function interiorOf(state: ReturnType<typeof startFollower>) {
   const node = state.instance.subgraph.nodes[0]
   assert.exists(node)
@@ -227,6 +275,9 @@ function storedSurfaceWidgets(state: ReturnType<typeof startFollower>) {
 beforeEach(() => {
   LiteGraph.registerNodeType('interior-node', InteriorNode)
   LiteGraph.registerNodeType('source', SourceNode)
+  LiteGraph.registerNodeType('dual-output', DualOutputNode)
+  LiteGraph.registerNodeType('flaky-configure', FlakyConfigureNode)
+  FlakyConfigureNode.failNextConfigure = false
 })
 
 describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
@@ -385,6 +436,78 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(state.graph.getNodeById(toNodeId(1))).toBe(state.instance)
   })
 
+  it('removes an interior node this tab added after subscribe when the document deletes it', () => {
+    const state = startFollower()
+    const added = LiteGraph.createNode('source')!
+    added.id = toNodeId(50)
+    state.instance.subgraph.add(added)
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'source',
+        pos: [0, 0],
+        node: { id: 50, type: 'source', pos: [0, 0], inputs: [], outputs: [] }
+      },
+      1
+    )
+    deliver(
+      state,
+      { op: 'delete_node', path: ['1'], node_id: 50, removed_links: [] },
+      2
+    )
+
+    expect(state.instance.subgraph.getNodeById(toNodeId(50))).toBeFalsy()
+    expect(state.instance.subgraph.nodes).toHaveLength(1)
+  })
+
+  it('preserves the remapped node when a later document node claims its live id', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    const original = interiorOf(state)
+    const id = original.id
+    expect(id).not.toBe(toNodeId(7))
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: id,
+        class_type: 'interior-node',
+        pos: [0, 0],
+        node: {
+          id,
+          type: 'interior-node',
+          pos: [0, 0],
+          inputs: [],
+          outputs: [],
+          widgets_values: [1, 10]
+        }
+      },
+      1
+    )
+    deliver(
+      state,
+      {
+        op: 'set_widget',
+        node_id: id,
+        widget: 'value',
+        value: 42,
+        path: ['1', String(id)],
+        inner_widget: 'value'
+      },
+      2
+    )
+    expect(interiorWidgets(state)).toEqual({ value: 1, detail: 10 })
+    deliver(
+      state,
+      { op: 'delete_node', path: ['1'], node_id: id, removed_links: [] },
+      3
+    )
+    expect(state.instance.subgraph.getNodeById(id)).toBe(original)
+  })
+
   it('removes the remapped live interior node, not the root node sharing its id', () => {
     const state = startFollower({ rootIdCollidesWithInterior: true })
     const rootNode = state.graph.getNodeById(toNodeId(7))
@@ -423,5 +546,351 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
         errorType: 'agent_graph_interior_type_mismatch'
       })
     )
+  })
+
+  it('builds the interior node a peer added through the host', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [120, 40]), 1)
+
+    const built = state.instance.subgraph.getNodeById(toNodeId(50))
+    assert.exists(built)
+    expect(built.type).toBe('source')
+    expect([...built.pos]).toEqual([120, 40])
+    expect(state.instance.subgraph.nodes).toHaveLength(2)
+    expect(state.graph.getNodeById(toNodeId(50))).toBeFalsy()
+  })
+
+  it('builds the interior link a peer connected through the host', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliver(
+      state,
+      {
+        op: 'connect',
+        path: ['1'],
+        link_id: 60,
+        from_node: 50,
+        from_slot: 0,
+        to_node: 7,
+        to_slot: 1,
+        link_type: 'NUMBER'
+      },
+      2
+    )
+
+    const interior = interiorOf(state)
+    const linkId = interior.inputs[1].link
+    assert.exists(linkId)
+    const link = state.instance.subgraph.links.get(linkId)
+    assert.exists(link)
+    expect(link.origin_id).toBe(toNodeId(50))
+    expect(link.origin_slot).toBe(0)
+    expect(link.target_id).toBe(interior.id)
+    expect(interior.inputs[0].link).not.toBeNull()
+  })
+
+  it('keeps the node this tab added when the document echoes it', () => {
+    const state = startFollower()
+    const added = LiteGraph.createNode('source')!
+    added.id = toNodeId(50)
+    state.instance.subgraph.add(added)
+    deliver(state, peerAdd(50, [0, 0]), 1)
+
+    expect(state.instance.subgraph.getNodeById(toNodeId(50))).toBe(added)
+    expect(state.instance.subgraph.nodes).toHaveLength(2)
+  })
+
+  it('does not bring back an interior node this tab removed on an unrelated definition change', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    const built = state.instance.subgraph.getNodeById(toNodeId(50))
+    assert.exists(built)
+    state.instance.subgraph.remove(built)
+    forwardDefinitionEdit(state, 'value', 42, 2)
+
+    expect(state.instance.subgraph.getNodeById(toNodeId(50))).toBeFalsy()
+  })
+
+  it('builds a peer node beside the remapped node under a fresh live id', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    const original = interiorOf(state)
+    deliver(state, peerAdd(Number(original.id), [0, 0]), 1)
+
+    expect(state.instance.subgraph.nodes).toHaveLength(2)
+    const built = state.instance.subgraph.nodes.find((n) => n !== original)
+    assert.exists(built)
+    expect(built.type).toBe('source')
+    expect(built.id).not.toBe(original.id)
+  })
+
+  it('builds a peer interior link whose document id a root link already uses', () => {
+    const state = startFollower()
+    deliver(
+      state,
+      {
+        op: 'connect',
+        link_id: 2,
+        from_node: 2,
+        from_slot: 0,
+        to_node: 1,
+        to_slot: 0,
+        link_type: 'NUMBER'
+      },
+      1
+    )
+    deliver(state, peerAdd(50, [0, 0]), 2)
+    deliver(
+      state,
+      {
+        op: 'connect',
+        path: ['1'],
+        link_id: 2,
+        from_node: 50,
+        from_slot: 0,
+        to_node: 7,
+        to_slot: 1,
+        link_type: 'NUMBER'
+      },
+      3
+    )
+
+    const linkId = interiorOf(state).inputs[1].link
+    assert.exists(linkId)
+    expect(state.instance.subgraph.links.get(linkId)?.origin_id).toBe(
+      toNodeId(50)
+    )
+    expect(state.graph.links.get(toLinkId(2))?.target_id).toBe(toNodeId(1))
+  })
+
+  it('wires a peer interior link from the second of two same-named outputs', () => {
+    const state = startFollower()
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'dual-output',
+        pos: [0, 0],
+        node: {
+          id: 50,
+          type: 'dual-output',
+          pos: [0, 0],
+          inputs: [],
+          outputs: [
+            { name: 'image', type: 'NUMBER', links: [] },
+            { name: 'image', type: 'NUMBER', links: [] }
+          ]
+        }
+      },
+      1
+    )
+    deliver(
+      state,
+      {
+        op: 'connect',
+        path: ['1'],
+        link_id: 60,
+        from_node: 50,
+        from_slot: 1,
+        to_node: 7,
+        to_slot: 1,
+        link_type: 'NUMBER'
+      },
+      2
+    )
+
+    const linkId = interiorOf(state).inputs[1].link
+    assert.exists(linkId)
+    expect(state.instance.subgraph.links.get(linkId)?.origin_slot).toBe(1)
+  })
+
+  it('leaves a peer interior link unwired when its named input no longer exists live', () => {
+    const state = startFollower()
+    const interior = interiorOf(state)
+    interior.inputs[1].name = 'other'
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliver(
+      state,
+      {
+        op: 'connect',
+        path: ['1'],
+        link_id: 60,
+        from_node: 50,
+        from_slot: 0,
+        to_node: 7,
+        to_slot: 1,
+        link_type: 'NUMBER'
+      },
+      2
+    )
+
+    expect(interior.inputs[1].name).toBe('other')
+    expect(interior.inputs[1].link).toBeNull()
+  })
+
+  it('applies the node fields a peer add carries', () => {
+    const state = startFollower()
+    deliver(
+      state,
+      {
+        ...peerAdd(50, [0, 0]),
+        node: { ...peerNode(50, [0, 0]), mode: 4, title: 'Peer source' }
+      } as GraphOperation,
+      1
+    )
+
+    const built = state.instance.subgraph.getNodeById(toNodeId(50))
+    assert.exists(built)
+    expect(built.mode).toBe(4)
+    expect(built.title).toBe('Peer source')
+    expect(built.outputs.map((o) => o.name)).toEqual(['value'])
+  })
+
+  it('keeps a removed remapped node id reserved for its document node', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    const original = interiorOf(state)
+    const remappedId = original.id
+    state.instance.subgraph.remove(original)
+    deliver(state, peerAdd(Number(remappedId), [0, 0]), 1)
+    const built = state.instance.subgraph.nodes.find((n) => n.type === 'source')
+    assert.exists(built)
+    deliver(state, interiorDelete(state), 2)
+
+    expect(state.instance.subgraph.nodes).toEqual([built])
+  })
+
+  it('reports a peer node whose record the canvas cannot read, without building it', () => {
+    const state = startFollower()
+    const vector = Y.encodeStateVector(state.hostDoc)
+    const result = applyOps(
+      state.hostDoc,
+      [operation('op-broken', 1, peerAdd(50, [0, 0]))],
+      CATALOG
+    )
+    expect(result.outcomes).toEqual([
+      { op_id: 'op-broken', outcome: 'applied' }
+    ])
+    state.hostDoc.transact(() => {
+      state.hostDoc
+        .getMap<Y.Map<unknown>>('definitions')
+        .forEach((definition) => {
+          const nodes = definition.get('nodes')
+          if (!(nodes instanceof Y.Map)) return
+          const peer = nodes.get('50')
+          if (peer instanceof Y.Map) peer.set('inputs', 'broken')
+        })
+    })
+    const update = Y.encodeStateAsUpdate(state.hostDoc, vector)
+    state.follower.applyRemoteUpdate(update)
+    state.adapter.applyFrame({
+      workflowId: 'workflow',
+      seq: 2,
+      update,
+      actor: 'agent:test',
+      opIds: ['op-broken']
+    })
+
+    expect(state.instance.subgraph.getNodeById(toNodeId(50))).toBeFalsy()
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Cannot read document interior node 50'
+      }),
+      expect.objectContaining({ errorType: 'agent_graph_apply_failed' })
+    )
+  })
+
+  it('keeps the widget values of a peer node whose type is not installed', () => {
+    const state = startFollower()
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'NotInstalledNode',
+        pos: [0, 0],
+        node: {
+          id: 50,
+          type: 'NotInstalledNode',
+          pos: [0, 0],
+          inputs: [],
+          outputs: [],
+          widgets_values: [5, 'six']
+        }
+      },
+      1
+    )
+
+    const built = state.instance.subgraph.getNodeById(toNodeId(50))
+    assert.exists(built)
+    expect(built.has_errors).toBe(true)
+    expect(built.serialize().widgets_values).toEqual([5, 'six'])
+  })
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25693#discussion_r4967268180
+  it('configures a peer interior node and its link once on retry after configure threw', () => {
+    const state = startFollower()
+    FlakyConfigureNode.failNextConfigure = true
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'flaky-configure',
+        pos: [0, 0],
+        node: {
+          id: 50,
+          type: 'flaky-configure',
+          pos: [0, 0],
+          inputs: [],
+          outputs: [{ name: 'value', type: 'NUMBER', links: [] }]
+        }
+      },
+      1
+    )
+    deliver(
+      state,
+      {
+        op: 'connect',
+        path: ['1'],
+        link_id: 60,
+        from_node: 50,
+        from_slot: 0,
+        to_node: 7,
+        to_slot: 1,
+        link_type: 'NUMBER'
+      },
+      2
+    )
+    expect(state.adapter.hasPendingFailure('workflow')).toBe(true)
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Cannot configure document interior node 50'
+      }),
+      expect.objectContaining({ errorType: 'agent_graph_apply_failed' })
+    )
+
+    expect(state.adapter.retryFailed('workflow')).toMatchObject({
+      failureCount: 0
+    })
+
+    const built = state.instance.subgraph.nodes.filter(
+      (node): node is FlakyConfigureNode => node instanceof FlakyConfigureNode
+    )
+    expect(built).toHaveLength(1)
+    expect(built[0].initialized).toBe(true)
+    expect(state.instance.subgraph.nodes).toHaveLength(2)
+    const linkId = interiorOf(state).inputs[1].link
+    assert.exists(linkId)
+    expect(state.instance.subgraph.links.get(linkId)?.origin_id).toBe(
+      built[0].id
+    )
+    expect(
+      [...state.instance.subgraph.links.values()].filter(
+        (link) => link.origin_id === built[0].id
+      )
+    ).toHaveLength(1)
+    expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
   })
 })

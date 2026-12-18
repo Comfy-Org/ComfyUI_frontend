@@ -4,6 +4,7 @@ import { effectScope, nextTick } from 'vue'
 
 import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
 import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
+import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { app } from '@/scripts/app'
 import { useComfyRegistryService } from '@/services/comfyRegistryService'
@@ -271,5 +272,28 @@ describe('useWorkflowPacks', () => {
         fromPartial<NodePack>({ id: 'pack-slow' })
       ])
     ).toEqual([fromPartial<NodePack>({ id: 'pack-fast' })])
+  })
+
+  it('reports only nodes with no local definition and no registry match as unresolved', async () => {
+    LiteGraph.registered_node_types.Note = fromPartial({})
+    onTestFinished(() => {
+      delete LiteGraph.registered_node_types.Note
+    })
+    const graph = installEmptyRootGraph()
+    graph.nodes.push(
+      createMockLGraphNode({ type: 'MysteryNode', properties: {} }),
+      createMockLGraphNode({ type: 'MysteryNode', properties: {} }),
+      createMockLGraphNode({
+        type: 'RetiredCoreNode',
+        properties: { cnr_id: 'comfy-core' }
+      }),
+      createMockLGraphNode({ type: 'Note', properties: {} }),
+      createMockLGraphNode({ type: 'constructor', properties: {} })
+    )
+
+    const { startFetchWorkflowPacks, unresolvedNodeNames } = useWorkflowPacks()
+    await startFetchWorkflowPacks()
+
+    expect(unresolvedNodeNames.value).toEqual(['MysteryNode', 'constructor'])
   })
 })

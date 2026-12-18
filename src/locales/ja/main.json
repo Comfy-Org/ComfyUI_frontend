@@ -850,7 +850,6 @@
     "missingModelImportUnknownType": "別のモデルタイプ",
     "missingModelImportWillReplace": "このインポートは以下の {model} を置き換えます：",
     "modelAssociatedWithLink": "ご提供いただいたリンクに関連付けられているモデル：",
-    "modelAvailableInAllProjects": "このワークスペース内のすべてのプロジェクトで利用可能",
     "modelInfo": {
       "addBaseModel": "ベースモデルを追加...",
       "addTag": "タグを追加...",
@@ -5265,7 +5264,6 @@
   },
   "projects": {
     "assetOpenError": "この項目を開けませんでした",
-    "assetsVisibilityNotice": "管理者はこのプロジェクト内のアップロード済みおよび生成済みファイルを閲覧できます。",
     "copy": {
       "copied": "{project}にコピーしました",
       "copiedDescription": "{name} は現在 {project} にあります。元のワークフローは変更されません。",

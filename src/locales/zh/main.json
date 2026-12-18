@@ -850,7 +850,6 @@
     "missingModelImportUnknownType": "其他模型类型",
     "missingModelImportWillReplace": "此导入将在以下位置替换{model}：",
     "modelAssociatedWithLink": "您提供的链接的模型：",
-    "modelAvailableInAllProjects": "此工作区中的所有项目均可使用",
     "modelInfo": {
       "addBaseModel": "添加基础模型...",
       "addTag": "添加标签...",
@@ -5265,7 +5264,6 @@
   },
   "projects": {
     "assetOpenError": "无法打开此项目",
-    "assetsVisibilityNotice": "管理员可以查看此项目中上传和生成的文件。",
     "copy": {
       "copied": "已复制到 {project}",
       "copiedDescription": "{name} 现已位于 {project} 中。原件未更改。",

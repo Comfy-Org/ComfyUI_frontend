@@ -291,6 +291,33 @@ describe('ReleaseNotificationToast', () => {
 
     expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledWith(error)
     expect(mockWindowOpen).not.toHaveBeenCalled()
+    expect(delivery.dismiss).toHaveBeenCalledOnce()
+  })
+
+  it('records a dismissal, not an expiry, while the desktop updater is still open', async () => {
+    mockData.isDesktop = true
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        id: 1,
+        project: 'comfyui',
+        version: '1.2.3',
+        content: '# Test Release',
+        published_at: '2023-12-01T00:00:00Z',
+        attention: 'high'
+      } satisfies ReleaseNote
+    })
+    vi.mocked(useCommandStore().execute).mockReturnValueOnce(
+      new Promise<void>(() => {})
+    )
+
+    renderComponent()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    await user.click(screen.getByRole('button', { name: /update/i }))
+
+    expect(delivery.dismiss).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(0)
+    expect(screen.queryByText('New update is out!')).not.toBeInTheDocument()
   })
 
   it('calls handleShowChangelog when learn more link is clicked', async () => {

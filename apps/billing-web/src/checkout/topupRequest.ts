@@ -33,10 +33,11 @@ type AutoTopUpConsentCard =
 
 /** What a top-up link's auto top-up consent names: the rule, the monthly limit, and the card it charges. */
 export interface AutoTopUpConsent {
+  readonly hostedCard?: 'save' | 'existing'
   readonly thresholdCredits: number
   readonly targetCredits: number
-  /** The customer's own limit, else the ceiling served for no limit; undefined until that read lands. */
   readonly monthlyLimitCents: number | undefined
+  readonly usesWorkspaceMaximum: boolean
   readonly card: AutoTopUpConsentCard
 }
 
@@ -67,6 +68,7 @@ export function autoTopUpConsentOf(
     thresholdCredits: choice.thresholdCredits,
     targetCredits: choice.targetCredits,
     monthlyLimitCents: choice.monthlyBudgetCents ?? ceilingCents,
+    usesWorkspaceMaximum: choice.monthlyBudgetCents === undefined,
     card: consentCardOf(methods)
   }
 }
