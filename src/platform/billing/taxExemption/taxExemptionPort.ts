@@ -4,13 +4,18 @@ import { z } from 'zod'
 
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { api } from '@/scripts/api'
+import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 
 const zServed = {
   workspace_id: z.string().min(1),
   can_upload: z
     .boolean()
     .transform((value) => receiveServerFact('can_upload', value)),
-  legal_name: z.string().min(1).optional()
+  legal_name: z
+    .string()
+    .min(1)
+    .nullish()
+    .transform((name) => name ?? undefined)
 }
 
 const zCertificate = { ...zServed, file_name: z.string().min(1) }
@@ -142,7 +147,11 @@ export const httpTaxExemptionPort: TaxExemptionPort = {
     body.append('workspace_id', workspaceId)
     body.append('file', file)
     try {
-      const response = await api.fetchApi(ROUTE, { method: 'POST', body })
+      const response = await api.fetchApi(ROUTE, {
+        method: 'POST',
+        body,
+        timeoutMs: uploadTimeoutMs([file])
+      })
       const upload = parseTaxExemptionUpload(
         response.status,
         response.status === 200 ? await readJson(response) : null,

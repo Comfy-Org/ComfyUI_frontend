@@ -12,6 +12,7 @@ import {
   parseTaxExemptionUpload
 } from '@/platform/billing/taxExemption/taxExemptionPort'
 import { api } from '@/scripts/api'
+import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
@@ -70,6 +71,15 @@ it('reads an optional legal name when the billing profile has one', () => {
       FIXTURE_WORKSPACE_ID
     )
   ).toEqual({ ...taxExemptionBodies.none, legal_name: 'Comfy Studios, Inc.' })
+})
+
+it('reads a null legal name as absent instead of hiding the section', () => {
+  expect(
+    parseTaxExemption(
+      { ...taxExemptionBodies.none, legal_name: null },
+      FIXTURE_WORKSPACE_ID
+    )
+  ).toEqual(taxExemptionBodies.none)
 })
 
 describe('parseTaxExemptionUpload', () => {
@@ -160,6 +170,7 @@ describe('httpTaxExemptionPort', () => {
     const [route, init] = vi.mocked(api.fetchApi).mock.calls[0]
     expect(route).toBe('/billing/tax-exemption')
     expect(init?.method).toBe('POST')
+    expect(init?.timeoutMs).toBe(uploadTimeoutMs([PDF]))
     const body = init?.body
     expect(body).toBeInstanceOf(FormData)
     if (!(body instanceof FormData)) return
