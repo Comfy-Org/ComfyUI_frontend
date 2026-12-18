@@ -13,6 +13,8 @@ import { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, LGraphGroup } from '@/lib/litegraph/src/litegraph'
 import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
+import { getExtensionNodeId } from '@/platform/extApi/nodeIdentity'
+import { collectExtMenuActionsForActiveDoc } from '@/platform/extApi/registryAccess'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   shouldHideLinkedCoreMediaInputActions,
@@ -116,6 +118,36 @@ export function registerNodeOptionsInstance(
   instance: null | NodeOptionsInstance
 ) {
   nodeOptionsInstance = instance
+}
+
+function buildExtMenuOptions(
+  groupContext: LGraphGroup | null,
+  selectedNodes: readonly LGraphNode[],
+  node: LGraphNode | undefined
+): MenuOption[] {
+  const target = groupContext
+    ? 'group'
+    : selectedNodes.length > 1
+      ? 'selection'
+      : node
+        ? 'node'
+        : undefined
+  if (!target) return []
+  return collectExtMenuActionsForActiveDoc(target, {
+    nodeId: node?.graph ? getExtensionNodeId(node.graph, node) : undefined,
+    selectedNodeIds: selectedNodes.flatMap((n) =>
+      n.graph ? [getExtensionNodeId(n.graph, n)] : []
+    ),
+    groupId: groupContext ? String(groupContext.id) : undefined
+  }).map((action) => ({
+    label: action.label,
+    action: action.run ? () => void action.run?.() : undefined,
+    hasSubmenu: Boolean(action.children && action.children.length > 0),
+    submenu: action.children?.map((child) => ({
+      label: child.label,
+      action: child.run
+    }))
+  }))
 }
 
 export function useMoreOptionsMenu() {
@@ -269,7 +301,7 @@ export function useMoreOptionsMenu() {
     if (groupContext) {
       options.push(getFitGroupToNodesOption(groupContext))
     } else {
-      options.push(...getNodeVisualOptions(states, bump))
+      options.push(...getNodeVisualOptions(states, bump, selectedNodes.value))
     }
 
     if (canOpenNodeInfo.value) {
@@ -366,6 +398,10 @@ export function useMoreOptionsMenu() {
           (node) => node.removable === false || node.block_delete
         )
       )
+    )
+
+    options.push(
+      ...buildExtMenuOptions(groupContext, selectedNodes.value, node)
     )
 
     return buildStructuredMenu(

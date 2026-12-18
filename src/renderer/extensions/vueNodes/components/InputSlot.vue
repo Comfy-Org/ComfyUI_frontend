@@ -28,6 +28,8 @@
   >
     <SlotConnectionDot
       :slot-key
+      :color-override="props.decoration?.color"
+      :shape-override="props.decoration?.shape"
       :class="
         cn(
           'w-3 -translate-x-1/2',
@@ -75,6 +77,7 @@ import EditableText from '@comfyorg/design-system/common/EditableText'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
+import type { SlotDecoration } from '@/platform/extApi/types'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { activeSubgraphInputDragType } from '@/lib/litegraph/src/node/autogrowGroupInput'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
@@ -100,12 +103,14 @@ interface InputSlotProps {
   socketless?: boolean
   /** The slot is the input's only rendered representation, so the dot carries the accessible name. */
   standalone?: boolean
+  decoration?: SlotDecoration
 }
 
 const props = defineProps<InputSlotProps>()
 
 const hasNoLabel = computed(
   () =>
+    !props.decoration?.label &&
     !props.slotData.label &&
     !props.slotData.localized_name &&
     props.slotData.name === ''
@@ -113,12 +118,14 @@ const hasNoLabel = computed(
 const effectiveDotOnly = computed(() => props.dotOnly || hasNoLabel.value)
 const label = computed(
   () =>
+    props.decoration?.label ||
     props.slotData.label ||
     props.slotData.localized_name ||
     (props.slotData.name ?? `Input ${props.index}`)
 )
 const accessibleName = computed(
   () =>
+    props.decoration?.label ||
     props.slotData.label ||
     props.slotData.localized_name ||
     props.slotData.name ||

@@ -24,6 +24,8 @@ import type {
   TerminalSize
 } from '@comfyorg/api-client/executionTypes'
 import type { Settings } from '@comfyorg/settings-core/types'
+import type * as v4 from '@/platform/extApi/types'
+export type { v4 }
 import type { ComfyApp } from '@/types/comfy'
 import type { ContextMenu } from '@/lib/litegraph/src/ContextMenu'
 import type { DragAndScale } from '@/lib/litegraph/src/DragAndScale'

@@ -96,7 +96,7 @@ export default defineConfig({
             use: { ...devices['Desktop Chrome'] },
             timeout: 30_000,
             grepInvert:
-              /@mobile|@perf|@audit|@cloud|@desktop|@custom-nodes|@agent-harness/
+              /@mobile|@perf|@audit|@cloud|@desktop|@custom-nodes|@agent-harness|@ext-api-lab/
           },
 
           {
@@ -104,6 +104,15 @@ export default defineConfig({
             use: { ...devices['Desktop Chrome'] },
             timeout: 15000,
             grep: /@desktop/
+          },
+
+          // The lab and its simulacra exist only in a Vite dev build. Production
+          // exercises the served module in tests/nodeApi/registerPack.spec.ts.
+          {
+            name: 'ext-api-lab',
+            use: { ...devices['Desktop Chrome'] },
+            timeout: 30000,
+            grep: /@ext-api-lab/
           },
 
           // Runs only against the local agent integration harness

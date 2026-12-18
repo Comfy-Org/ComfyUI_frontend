@@ -1,3 +1,4 @@
+import { getExtensionMenuSection } from '@/lib/litegraph/src/types/nodeMenu'
 import { resolveNodeDefText, st, t, te } from '@/i18n'
 import { legacyMenuCompat } from '@/lib/litegraph/src/contextMenuCompat'
 import type {
@@ -20,7 +21,7 @@ import { markNodeMenuCallback } from '@/renderer/extensions/graphContextMenu/nod
 import { useApp } from '@/scripts/appInstance'
 
 import { withAddNodeSearch } from './addNodeMenu'
-import { projectLegacyMenu } from './nodeMenuBoundary'
+import { projectLegacyMenu, legacyNodeMenuItemId } from './nodeMenuBoundary'
 import { showGraphMenuItems } from './useMoreOptionsMenu'
 
 const translatedItems = new WeakSet<IContextMenuValue>()
@@ -119,11 +120,18 @@ export const useContextMenuTranslation = () => {
     ...useApp().collectCanvasMenuItems(canvas),
     ...toLitegraphRepairSection(getCanvasRepairItems(canvas))
   ]
-  graphMenuHooks.nodeMenuItems = (node) => [
-    ...coreReplacementMenuItems(node),
-    ...useApp().collectNodeMenuItems(node),
-    ...nodeRepairSection(node)
-  ]
+  graphMenuHooks.nodeMenuItems = (node, options) => {
+    const items = useApp().collectNodeMenuItems(node)
+    insertExtensionSections(
+      options,
+      items.filter((item) => getExtensionMenuSection(item) !== undefined)
+    )
+    return [
+      ...coreReplacementMenuItems(node),
+      ...items.filter((item) => getExtensionMenuSection(item) === undefined),
+      ...nodeRepairSection(node)
+    ]
+  }
   graphMenuHooks.prepareMenu = (values, options) => {
     if (options.title)
       options.title = resolveNodeDefText('display_name', options.title)
@@ -136,4 +144,33 @@ export const useContextMenuTranslation = () => {
       options.event,
       options.title
     )
+}
+
+function insertExtensionSections(
+  options: (IContextMenuValue | null)[],
+  sectioned: readonly IContextMenuValue[]
+): void {
+  if (!sectioned.length) return
+  const remove = options.findIndex(
+    (option) =>
+      !!option &&
+      (option.callback === LGraphCanvas.onMenuNodeRemove ||
+        legacyNodeMenuItemId(option) === 'delete')
+  )
+  const before =
+    remove > 0 && options[remove - 1] === null
+      ? remove - 1
+      : remove !== -1
+        ? remove
+        : options.length
+  const block = sectioned.flatMap((entry, index) =>
+    index > 0 &&
+    getExtensionMenuSection(sectioned[index - 1]) !==
+      getExtensionMenuSection(entry)
+      ? [null, entry]
+      : [entry]
+  )
+  const opening = before > 0 && options[before - 1] !== null ? [null] : []
+  const closing = options[before] === null ? [] : [null]
+  options.splice(before, 0, ...opening, ...block, ...closing)
 }

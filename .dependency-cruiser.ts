@@ -4,6 +4,9 @@ import { escapeRegExp } from 'es-toolkit'
 import jobQueue from './docs/architecture/domains/records/job-queue.domain.json' with { type: 'json' }
 
 const testFile = '\\.(test|spec|stories)\\.ts$|/__tests?__/|/test/'
+const nodeApiFixture = '^browser_tests/fixtures/data/nodeApiFixturePack\\.ts$'
+const nodeApiBuilders =
+  '^(scripts/prepare-types|build/plugins/publishedNodeApiPlugin)\\.ts$'
 const sourceRoots =
   'src|__mocks__|packages|scripts|tools|browser_tests|build|\\.storybook|node_modules'
 const rootSourceFile = '[^/]+\\.[cm]?[jt]s$'
@@ -70,6 +73,154 @@ export default {
       severity: 'error',
       from: { path: '^src/platform/remote/ingest/', pathNot: testFile },
       to: { path: '^src/platform/(workspace|billing|account)/' }
+    },
+    {
+      name: 'node-api-host-entry',
+      comment:
+        'The host reaches the node API at run time only through its dispatcher over every version and the always-enabled extension name (ADR-EXTENSIONS-NODE-API-0070 decision 7, ADR-EXTENSIONS-NODE-API-0071 Consequences).',
+      severity: 'error',
+      from: {
+        pathNot: [
+          '^src/platform/nodeApi/',
+          testFile,
+          nodeApiFixture,
+          nodeApiBuilders
+        ]
+      },
+      to: {
+        path: '^src/platform/nodeApi/',
+        pathNot:
+          '^src/platform/nodeApi/(nodeApiHost|shared/canvasSource|v4/defs/nodeTypeHooksName|v4/types)\\.ts$'
+      }
+    },
+    {
+      name: 'node-api-build-entry',
+      comment:
+        'The declaration and module builders need only the version list. Keep the application runtime out of both.',
+      severity: 'error',
+      from: { path: nodeApiBuilders },
+      to: {
+        path: '^src/platform/nodeApi/',
+        pathNot: '^src/platform/nodeApi/versionNames\\.ts$'
+      }
+    },
+    {
+      name: 'node-api-host-types-only',
+      comment:
+        'The host reads the published types and the canvas seam, and does not import them at run time.',
+      severity: 'error',
+      from: {
+        pathNot: '^src/platform/nodeApi/'
+      },
+      to: {
+        path: '^src/platform/nodeApi/(v4/types|shared/canvasSource)\\.ts$',
+        dependencyTypesNot: ['type-only']
+      }
+    },
+    {
+      name: 'node-api-store-is-host-only',
+      comment:
+        "Only the host dispatcher reaches a version's store (ADR-EXTENSIONS-NODE-API-0070 decision 7).",
+      severity: 'error',
+      from: {
+        path: '^src/platform/nodeApi/',
+        pathNot: ['^src/platform/nodeApi/nodeApiHost\\.ts$', testFile]
+      },
+      to: {
+        path: '^src/platform/nodeApi/v[0-9]+/comfyApiStore\\.ts$'
+      }
+    },
+    {
+      name: 'node-api-shared-is-version-free',
+      severity: 'error',
+      from: {
+        path: '^src/platform/nodeApi/shared/'
+      },
+      to: {
+        path: '^src/platform/nodeApi/v[0-9]+/'
+      }
+    },
+    {
+      name: 'node-api-only-the-root-composes',
+      comment:
+        'Only comfyApi.ts imports the feature folders; the other root files are the read layer every feature uses.',
+      severity: 'error',
+      from: {
+        path: '^src/platform/nodeApi/v4/[^/]+\\.ts$',
+        pathNot: [
+          '^src/platform/nodeApi/v4/(comfyApi|comfyApiStore)\\.ts$',
+          testFile
+        ]
+      },
+      to: {
+        path: '^src/platform/nodeApi/v4/[^/]+/'
+      }
+    },
+    {
+      name: 'node-api-edit-layer',
+      comment:
+        'Features import downward only: edit, widgets, defs, execution; events sit over edit.',
+      severity: 'error',
+      from: {
+        path: '^src/platform/nodeApi/v4/edit/',
+        pathNot: testFile
+      },
+      to: {
+        path: '^src/platform/nodeApi/v4/(widgets|defs|events|execution|utilities)/'
+      }
+    },
+    {
+      name: 'node-api-widgets-layer',
+      severity: 'error',
+      from: {
+        path: '^src/platform/nodeApi/v4/widgets/'
+      },
+      to: {
+        path: '^src/platform/nodeApi/v4/(defs|events|execution|utilities)/'
+      }
+    },
+    {
+      name: 'node-api-defs-layer',
+      severity: 'error',
+      from: {
+        path: '^src/platform/nodeApi/v4/defs/'
+      },
+      to: {
+        path: '^src/platform/nodeApi/v4/(events|execution|utilities)/'
+      }
+    },
+    {
+      name: 'node-api-execution-layer',
+      severity: 'error',
+      from: {
+        path: '^src/platform/nodeApi/v4/execution/'
+      },
+      to: {
+        path: '^src/platform/nodeApi/v4/(events|utilities)/'
+      }
+    },
+    {
+      name: 'node-api-events-layer',
+      severity: 'error',
+      from: {
+        path: '^src/platform/nodeApi/v4/events/'
+      },
+      to: {
+        path: '^src/platform/nodeApi/v4/(widgets|defs|execution|utilities)/'
+      }
+    },
+    {
+      name: 'node-api-utilities-layer',
+      comment:
+        'The platform services stand beside the graph features and import none of them.',
+      severity: 'error',
+      from: {
+        path: '^src/platform/nodeApi/v4/utilities/',
+        pathNot: testFile
+      },
+      to: {
+        path: '^src/platform/nodeApi/v4/(edit|widgets|defs|events|execution)/'
+      }
     }
   ],
   options: {

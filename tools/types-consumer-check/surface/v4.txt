@@ -1,0 +1,497 @@
+AppChromeEnv.isCloud: boolean
+AppChromeEnv.themeName?: string | undefined
+AppChromePresentation.actionBarButtons?: readonly { readonly id: string; readonly commandId: string; readonly icon: string; readonly label?: string | undefined; readonly tooltip?: string | undefined; }[] | undefined
+AppChromePresentation.topBarBadges?: readonly { readonly id: string; readonly text: string; readonly tone?: "error" | "info" | "warning" | undefined; readonly tooltip?: string | undefined; }[] | undefined
+AssetMetadata.badges?: readonly string[] | undefined
+AssetMetadata.baseModel?: string | undefined
+AssetMetadata.description?: string | undefined
+AssetMetadata.previewUrl?: string | undefined
+AssetMetadata.triggerWords?: readonly string[] | undefined
+AssetMetadataProvider.folders: readonly string[]
+AssetMetadataProvider.getMetadata: (folder: string, filename: string, signal: AbortSignal) => Promise<AssetMetadata | undefined>
+AssetMetadataProvider.id: string
+AssetsService.registerMetadataProvider: (provider: AssetMetadataProvider) => Unsubscribe
+AssetsService.upload: (blob: Blob, options: { readonly type: "input" | "temp"; readonly filename: string; readonly subfolder?: string | undefined; }) => Promise<UploadedAssetResult | undefined>
+AttachedWidgetDefinition.id: string
+AttachedWidgetDefinition.interaction?: WidgetInteractionSpec | undefined
+AttachedWidgetDefinition.render: (container: HTMLElement, binding: WidgetBinding, signal: AbortSignal) => void
+AttachedWidgetDefinition.serialize?: false | undefined
+AttachedWidgetDefinition.sizing?: WidgetSizingSpec | undefined
+BackendService.assetUrl: (route: string) => string
+BackendService.fetch: (route: string, init?: RequestInit | undefined) => Promise<Response>
+BackendService.getApiVersion: () => Promise<string | undefined>
+BackendService.hasFeature: (name: string) => Promise<boolean>
+BackendService.on: (event: string, listener: (payload: JsonValue) => void) => Unsubscribe
+BackendService.url: (route: string) => string
+BooleanSchemaOptions.category?: readonly string[] | undefined
+BooleanSchemaOptions.default?: boolean | undefined
+BooleanSchemaOptions.max?: number | undefined
+BooleanSchemaOptions.min?: number | undefined
+BooleanSchemaOptions.name?: string | undefined
+BooleanSchemaOptions.options?: readonly (string | { readonly value: string | number; readonly label: string; })[] | undefined
+BooleanSchemaOptions.step?: number | undefined
+BooleanSchemaOptions.tooltip?: string | undefined
+Bounds.height: number
+Bounds.width: number
+Bounds.x: number
+Bounds.y: number
+Comfy.STABLE: false
+Comfy.abortPrompt: (reason: string) => PromptAbortSignal
+Comfy.defineCommand: (id: string, options: DefineCommandOptions) => CommandToken
+Comfy.defineComponent: <T = JsonValue, Target extends ComponentTarget = "node", Persist extends boolean = true>(key: string, options: DefineComponentOptions<T, Target, Persist>) => ComponentToken<T, Target, Persist>
+Comfy.defineNodeSpec: <const TType extends string, TWidgets extends Record<string, ExtSchema>>(type: TType, spec: DefineNodeSpecOptions<TWidgets>) => NodeSpec<TWidgets, TType>
+Comfy.defineSetting: <T extends string | number | boolean>(id: string, schema: ExtSchema<T> & { readonly defaultValue?: T | undefined; }, extra?: DefineSettingOptions | undefined) => SettingToken<T>
+Comfy.defineStorage: <T>(path: string, schema: ExternalSchema<T>, options: DefineStorageOptions<T>) => StorageToken<T>
+Comfy.documents: ComfyDocuments
+Comfy.getApiVersion: () => ApiVersion
+Comfy.groups: ComfyGroups
+Comfy.hasFeature: (name: string) => boolean
+Comfy.isApiVersionAtLeast: (version: string) => boolean | undefined
+Comfy.isInteracting: () => boolean
+Comfy.links: ComfyLinks
+Comfy.nodes: ComfyNodes
+Comfy.registerPack: (meta: { readonly url: string; }) => ComfyExtensionContext
+Comfy.slots: ComfySlots
+Comfy.t: SchemaBuilder
+Comfy.widgets: ComfyWidgets
+ComfyExtensionContext.assets: AssetsService
+ComfyExtensionContext.backend: BackendService
+ComfyExtensionContext.commands: CommandsService
+ComfyExtensionContext.components: ComponentsService
+ComfyExtensionContext.defs: DefinitionsService
+ComfyExtensionContext.documents: DocumentsService
+ComfyExtensionContext.editors: EditorsService
+ComfyExtensionContext.menus: MenusService
+ComfyExtensionContext.models: ModelsService
+ComfyExtensionContext.nodes: NodeOverlayService
+ComfyExtensionContext.pack: { readonly id: PackId; readonly version: string | undefined; }
+ComfyExtensionContext.present: PresentService
+ComfyExtensionContext.queue: QueueService
+ComfyExtensionContext.rules: InteractionRulesService
+ComfyExtensionContext.settings: SettingsService
+ComfyExtensionContext.signal: AbortSignal
+ComfyExtensionContext.storage: StorageService
+ComfyExtensionContext.ui: UiService
+ComfyExtensionContext.widgets: WidgetsService
+CommandToken.__tokenKind: "CommandToken"
+CommandToken.id: string
+CommandToken.keybinding?: string | undefined
+CommandToken.label: string
+CommandToken.scope?: "canvas" | "global" | undefined
+CommandsService.register: { (cmd: { readonly id: string; readonly label: string; readonly keybinding?: string | undefined; readonly scope?: "canvas" | "global" | undefined; run(): void | Promise<void>; }): Unsubscribe; (token: CommandToken, run: () => void | Promise<void>): Unsubscribe; }
+CommandsService.run: (id: string | CommandToken) => Promise<boolean>
+CommitEvent.changedLinks?: readonly LinkId_2[] | undefined
+CommitEvent.changedNodeIds?: readonly NodeId_2[] | undefined
+CommitEvent.documentUid: DocumentUid
+CommitEvent.ops: readonly GraphOp[]
+CommitEvent.reloaded?: boolean | undefined
+CommitEvent.source: CommitSource
+CompletionItem.detail?: string | undefined
+CompletionItem.insertText: string
+CompletionItem.label: string
+CompletionItem.previewUrl?: string | undefined
+CompletionItem.replaceRange?: readonly [start: number, end: number] | undefined
+CompletionProvider.id: string
+CompletionProvider.inputTypes?: readonly string[] | undefined
+CompletionProvider.provideCompletions: (query: CompletionQuery, signal: AbortSignal) => Promise<readonly CompletionItem[]>
+CompletionProvider.triggerOnWord?: boolean | undefined
+CompletionProvider.triggers: readonly string[]
+CompletionQuery.cursor: number
+CompletionQuery.nodeType: string
+CompletionQuery.text: string
+CompletionQuery.trigger: string
+CompletionQuery.widgetName?: string | undefined
+ComponentRef.__type?: T | undefined
+ComponentRef.key: string
+ComponentRef.target: ComponentTarget
+ComponentToken.__type?: T | undefined
+ComponentToken.key: string
+ComponentToken.migrateLegacy?: ((legacy: Readonly<Record<string, unknown>>) => T | undefined) | undefined
+ComponentToken.parse: (raw: unknown) => T | undefined
+ComponentToken.persist: Persist
+ComponentToken.schema: ExternalSchema<T>
+ComponentToken.target: Target
+ComponentsService.define: <T = JsonValue>(def: { readonly key: string; readonly target: ComponentTarget; readonly parse: (raw: unknown) => T | undefined; readonly migrateLegacy?: ((legacy: Readonly<Record<string, unknown>>) => T | undefined) | undefined; readonly persist?: boolean | undefined; }) => ComponentRef<T>
+ComponentsService.register: <T, Target extends ComponentTarget, Persist extends boolean>(token: ComponentToken<T, Target, Persist>) => ComponentToken<T, Target, Persist>
+ConnectionCandidate.doc: DocumentReader
+ConnectionCandidate.source: { readonly nodeId: NodeId_2; readonly type: string; readonly slot: SlotRef; readonly slotType: string; }
+ConnectionCandidate.target: { readonly nodeId: NodeId_2; readonly type: string; readonly slot: SlotRef; readonly slotType: string; }
+DefineCommandOptions.keybinding?: string | undefined
+DefineCommandOptions.label: string
+DefineCommandOptions.scope?: "canvas" | "global" | undefined
+DefineComponentOptions.migrateLegacy?: ((legacy: Readonly<Record<string, unknown>>) => T | undefined) | undefined
+DefineComponentOptions.persist?: Persist | undefined
+DefineComponentOptions.schema: ExternalSchema<T>
+DefineComponentOptions.target: Target
+DefineNodeSpecOptions.inputs?: readonly string[] | undefined
+DefineNodeSpecOptions.outputs?: readonly string[] | undefined
+DefineNodeSpecOptions.widgets: TWidgets
+DefineSettingOptions.category?: readonly string[] | undefined
+DefineSettingOptions.name?: string | undefined
+DefineSettingOptions.tooltip?: string | undefined
+DefineStorageOptions.default: T
+DefinitionsService.all: () => readonly NodeDefInfo[]
+DefinitionsService.get: (type: string) => NodeDefInfo | undefined
+DefinitionsService.getTypeColor: (slotType: string) => string | undefined
+DefinitionsService.has: (type: string) => boolean
+DefinitionsService.isTypeCompatible: (outputType: string, inputType: string) => boolean
+DefinitionsService.onRefreshed: (listener: () => void) => Unsubscribe
+DefinitionsService.refresh: () => Promise<boolean>
+DefinitionsService.setTypeColor: (slotType: string, color: string) => Unsubscribe
+DocumentInfo.name: string | undefined
+DocumentInfo.path: string | undefined
+DocumentInfo.rootGraphId: GraphScopeId
+DocumentInfo.uid: DocumentUid
+DocumentReader.activeGraphId: () => GraphScopeId
+DocumentReader.centerOn: (nodeId: NodeId_2) => boolean
+DocumentReader.dispatch: (ops: readonly GraphOp[], options?: { readonly coalesceKey?: string | undefined; } | undefined) => DispatchResult
+DocumentReader.edit: (build: (tx: EditBuilder) => void, options?: { readonly coalesceKey?: string | undefined; } | undefined) => DispatchResult
+DocumentReader.getComponent: <T = JsonValue>(ref: ComponentRef<T>, targetId: DocumentUid | NodeId_2 | WidgetId) => T | undefined
+DocumentReader.getGroupNodeIds: (groupId: string) => readonly NodeId_2[]
+DocumentReader.getGroups: (graphId?: GraphScopeId | undefined) => readonly GroupRecord[]
+DocumentReader.getLinks: (filter?: { readonly graphId?: GraphScopeId | undefined; readonly sourceNodeId?: NodeId_2 | undefined; readonly targetNodeId?: NodeId_2 | undefined; } | undefined) => readonly LinkRecord[]
+DocumentReader.getNode: (nodeId: NodeId_2) => NodeRecord | undefined
+DocumentReader.getScreenRect: (nodeId: NodeId_2) => Bounds | undefined
+DocumentReader.getSelection: () => readonly NodeId_2[]
+DocumentReader.getWidgetValue: (nodeId: NodeId_2, widgetName: string) => JsonValue | undefined
+DocumentReader.info: DocumentInfo
+DocumentReader.measureNodesBounds: (nodeIds: readonly NodeId_2[], options?: { readonly padding?: number | undefined; } | undefined) => Bounds | undefined
+DocumentReader.onCommit: (listener: (event: CommitEvent) => void) => Unsubscribe
+DocumentReader.queryNodes: (query?: NodeQuery | undefined) => readonly NodeRecord[]
+DocumentReader.select: (nodeIds: readonly NodeId_2[]) => boolean
+DocumentReader.snapshot: () => Readonly<Record<string, JsonValue>>
+DocumentReader.subgraphs: () => readonly { readonly id: GraphScopeId; readonly name: string; }[]
+DocumentsService.active: () => DocumentReader | undefined
+DocumentsService.all: () => readonly DocumentInfo[]
+DocumentsService.createEdit: (build: (tx: EditBuilder) => void) => GraphEditResult
+DocumentsService.get: (uid: DocumentUid) => DocumentReader | undefined
+DocumentsService.onLifecycle: (listener: (event: { readonly phase: DocumentLifecyclePhase; readonly doc: DocumentInfo; }) => void) => Unsubscribe
+DocumentsService.onLocalCommit: (listener: (event: LocalCommitEvent) => void) => Unsubscribe
+DocumentsService.open: (workflow: Readonly<Record<string, JsonValue>>) => Promise<DocumentUid | undefined>
+DocumentsService.registerImporter: (importer: WorkflowImporter) => Unsubscribe
+EditBuilder.addGroup: (group: Omit<{ readonly op: "addGroup"; readonly graphId?: GraphScopeId | undefined; readonly title: string; readonly bounds: Bounds; readonly color?: string | undefined; }, "op">) => EditBuilder
+EditBuilder.addNode: (type: string, options?: Pick<{ readonly op: "addNode"; readonly graphId?: GraphScopeId | undefined; readonly type: string; readonly title?: string | undefined; readonly position?: Point_2 | undefined; readonly tempId?: string | undefined; }, "title" | "position" | "graphId"> | undefined) => NodeDraft
+EditBuilder.connect: (source: { readonly nodeId: NodeId_2 | `pending:${string}`; readonly slot: SlotRef; }, target: { readonly nodeId: NodeId_2 | `pending:${string}`; readonly slot: SlotRef; }) => EditBuilder
+EditBuilder.disconnect: (target: Omit<{ readonly op: "disconnect"; readonly linkId?: LinkId_2 | undefined; readonly target?: { readonly nodeId: NodeId_2 | `pending:${string}`; readonly slot: SlotRef; } | undefined; }, "op">) => EditBuilder
+EditBuilder.group: (groupId: string) => GroupDraft
+EditBuilder.node: (id: NodeId_2 | `pending:${string}`) => NodeDraft
+EditorsService.registerCompletionProvider: (provider: CompletionProvider) => Unsubscribe
+EditorsService.registerTextCommand: (command: TextCommandDefinition) => Unsubscribe
+EnumSchemaOptions.category?: readonly string[] | undefined
+EnumSchemaOptions.default?: V | undefined
+EnumSchemaOptions.max?: number | undefined
+EnumSchemaOptions.min?: number | undefined
+EnumSchemaOptions.name?: string | undefined
+EnumSchemaOptions.options?: readonly (string | { readonly value: string | number; readonly label: string; })[] | undefined
+EnumSchemaOptions.step?: number | undefined
+EnumSchemaOptions.tooltip?: string | undefined
+EphemeralMediaPreviewItem.kind: "audio" | "video" | "image"
+EphemeralMediaPreviewItem.url: string
+EphemeralPresentWriter.requestEdit: (docUid: DocumentUid, reason: string, build: (tx: EditBuilder) => void) => void
+EphemeralPresentWriter.setComponent: <T = JsonValue>(nodeId: NodeId_2, token: ComponentToken<T, "node", false>, value: T | undefined) => boolean
+EphemeralPresentWriter.setNodeData: (nodeId: NodeId_2, key: string, value: JsonValue) => void
+EphemeralPresentWriter.setPreview: (nodeId: NodeId_2, preview: EphemeralPreviewInput) => void
+EphemeralPresentWriter.setProgress: (nodeId: NodeId_2, fraction: number | null) => void
+EphemeralPresentWriter.setStatus: (nodeId: NodeId_2, status: NodeStatusOverlay | null) => void
+EphemeralTextPreviewItem.kind: "text"
+EphemeralTextPreviewItem.lines: readonly string[]
+ExecutionStartEvent.docUid: DocumentUid
+ExecutionStartEvent.promptId?: string | undefined
+ExtSchema.defaultValue?: T | undefined
+ExtSchema.kind: "string" | "number" | "boolean" | "object" | "optional" | "array" | "enum" | "literal" | "nullable" | "custom"
+ExtSchema.meta?: SettingSchemaMeta | undefined
+ExtSchema.parse: (raw: unknown) => T | undefined
+GroupDraft.bounds: (bounds: Bounds, patch?: { readonly title?: string | undefined; readonly color?: string | null | undefined; } | undefined) => GroupDraft
+GroupDraft.id: string
+GroupDraft.remove: () => void
+GroupRecord.bounds: Bounds
+GroupRecord.color: string | undefined
+GroupRecord.graphId: GraphScopeId
+GroupRecord.id: string
+GroupRecord.nodeIds: readonly NodeId_2[]
+GroupRecord.title: string
+InteractionRulesService.onNodeDoubleClick: (listener: (event: { readonly doc: DocumentReader; readonly nodeId: NodeId_2; }) => void) => Unsubscribe
+InteractionRulesService.registerConnectionRule: (rule: (candidate: ConnectionCandidate) => boolean) => Unsubscribe
+InteractionRulesService.registerNodeDropHandler: (handler: NodeDropHandler) => Unsubscribe
+InteractionRulesService.registerWidgetNormalizer: (rule: (event: WidgetNormalizeEvent) => JsonValue | undefined) => Unsubscribe
+InteractionRulesService.registerWidgetPresentationRule: (rule: (node: NodeRecord, widget: WidgetRecord) => WidgetPresentation | undefined) => Unsubscribe
+LegacyVirtualResolverDefinition.id: string
+LegacyVirtualResolverDefinition.nodeTypes: readonly string[]
+LegacyVirtualResolverDefinition.resolve: (input: { readonly doc: DocumentReader; readonly nodeId: NodeId_2; }) => { readonly omitFromPrompt?: boolean | undefined; readonly overrides?: Readonly<Record<string, JsonValue>> | undefined; } | undefined
+LinkRecord.graphId: GraphScopeId
+LinkRecord.id: LinkId_2
+LinkRecord.isFloating: boolean
+LinkRecord.source: { readonly nodeId: NodeId_2; readonly slot: SlotRef; }
+LinkRecord.target: { readonly nodeId: NodeId_2; readonly slot: SlotRef; }
+LinkRecord.type: string
+LocalCommitEvent.changedLinks?: readonly LinkId_2[] | undefined
+LocalCommitEvent.changedNodeIds?: readonly NodeId_2[] | undefined
+LocalCommitEvent.doc: DocumentReader
+LocalCommitEvent.documentUid: DocumentUid
+LocalCommitEvent.ops: readonly GraphOp[]
+LocalCommitEvent.pass: number
+LocalCommitEvent.reloaded?: boolean | undefined
+LocalCommitEvent.source: "local"
+MenuContext.doc: DocumentReader
+MenuContext.ephemeral?: EphemeralPresentWriter | undefined
+MenuContext.groupId?: string | undefined
+MenuContext.nodeId?: NodeId_2 | undefined
+MenuContext.selectedNodeIds: readonly NodeId_2[]
+MenusService.addAction: (action: MenuActionDefinition) => Unsubscribe
+ModelsService.list: (folder: string) => Promise<readonly string[] | undefined>
+NodeDefInfo.category: string
+NodeDefInfo.description: string
+NodeDefInfo.inputs: readonly { readonly name: string; readonly type: string; readonly options: Readonly<Record<string, JsonValue>>; }[]
+NodeDefInfo.isOutputNode: boolean
+NodeDefInfo.outputs: readonly { readonly name: string; readonly type: string; }[]
+NodeDefInfo.title: string
+NodeDefInfo.type: string
+NodeDraft.addInput: (slot: { readonly name: string; readonly type: string; }) => NodeDraft
+NodeDraft.addOutput: (slot: { readonly name: string; readonly type: string; }) => NodeDraft
+NodeDraft.bgColor: (value: string | null) => NodeDraft
+NodeDraft.collapsed: (value: boolean) => NodeDraft
+NodeDraft.color: (value: string | null) => NodeDraft
+NodeDraft.deleteLegacyProperty: (key: string) => NodeDraft
+NodeDraft.id: NodeId_2 | `pending:${string}`
+NodeDraft.mode: (value: NodeMode) => NodeDraft
+NodeDraft.move: (position: Point_2) => NodeDraft
+NodeDraft.pinned: (value: boolean) => NodeDraft
+NodeDraft.remove: () => void
+NodeDraft.removeInput: (slot: string | SlotRef) => NodeDraft
+NodeDraft.removeOutput: (slot: string | SlotRef) => NodeDraft
+NodeDraft.resize: (size: Size_2) => NodeDraft
+NodeDraft.set: <T = JsonValue>(ref: ComponentRef<T>, value: T | undefined) => NodeDraft
+NodeDraft.title: (value: string) => NodeDraft
+NodeDraft.widgets: (values: Readonly<Record<string, JsonValue>>) => NodeDraft
+NodeDropHandler.canDrop: (file: { readonly name?: string | undefined; readonly type: string; }) => boolean
+NodeDropHandler.nodeTypes: readonly string[]
+NodeDropHandler.onDrop: (doc: DocumentReader, nodeId: NodeId_2, file: File) => boolean | Promise<boolean>
+NodeExecutedEvent.at?: number | undefined
+NodeExecutedEvent.docUid: DocumentUid
+NodeExecutedEvent.nodeId: NodeId_2
+NodeExecutedEvent.nodeType?: string | undefined
+NodeExecutedEvent.output: Readonly<Record<string, JsonValue>>
+NodeExecutingEvent.at: number
+NodeExecutingEvent.docUid: DocumentUid
+NodeExecutingEvent.nodeId: NodeId_2
+NodeExecutingEvent.nodeType?: string | undefined
+NodeOverlayService.setProgress: (docUid: DocumentUid, nodeId: NodeId_2, fraction: number | null) => void
+NodeOverlayService.setStatus: (docUid: DocumentUid, nodeId: NodeId_2, status: NodeStatusOverlay | null) => void
+NodePresentationResult.node?: NodeSizeConstraints | undefined
+NodePresentationResult.slots?: Readonly<Record<string, SlotDecoration>> | undefined
+NodePresentationResult.widgets?: WidgetDirectiveMap<WidgetNames> | undefined
+NodeQuery.scope?: "all" | "active" | GraphScopeId | undefined
+NodeQuery.type?: string | readonly string[] | undefined
+NodeRecord.bgColor: string | undefined
+NodeRecord.collapsed: boolean
+NodeRecord.color: string | undefined
+NodeRecord.graphId: GraphScopeId
+NodeRecord.id: NodeId_2
+NodeRecord.inputs: readonly SlotRecord[]
+NodeRecord.mode: NodeMode
+NodeRecord.outputs: readonly SlotRecord[]
+NodeRecord.pinned: boolean
+NodeRecord.position: Point_2
+NodeRecord.size: Size_2
+NodeRecord.title: string
+NodeRecord.type: string
+NodeRecord.widgets: readonly WidgetRecord[]
+NodeSizeConstraints.fitHeight?: boolean | undefined
+NodeSizeConstraints.hideOutputImages?: boolean | undefined
+NodeSizeConstraints.maxSize?: readonly [width: number, height: number] | undefined
+NodeSizeConstraints.minSize?: readonly [width: number, height: number] | undefined
+NodeSizeConstraints.resizable?: boolean | undefined
+NodeSpec.__tokenKind: "NodeSpec"
+NodeSpec.inputs?: readonly string[] | undefined
+NodeSpec.outputs?: readonly string[] | undefined
+NodeSpec.type: TType
+NodeSpec.widgets: TWidgets
+NodeStatusOverlay.level: "error" | "info" | "warning"
+NodeStatusOverlay.text: string
+NumberSchemaOptions.category?: readonly string[] | undefined
+NumberSchemaOptions.default?: number | undefined
+NumberSchemaOptions.int?: boolean | undefined
+NumberSchemaOptions.max?: number | undefined
+NumberSchemaOptions.min?: number | undefined
+NumberSchemaOptions.name?: string | undefined
+NumberSchemaOptions.options?: readonly (string | { readonly value: string | number; readonly label: string; })[] | undefined
+NumberSchemaOptions.step?: number | undefined
+NumberSchemaOptions.tooltip?: string | undefined
+Point_2.x: number
+Point_2.y: number
+PresentService.appChrome: (rule: (env: AppChromeEnv) => AppChromePresentation | undefined) => Unsubscribe
+PresentService.forAllNodes: (rule: (node: NodeRecord) => NodePresentationResult<string> | undefined) => Unsubscribe
+PresentService.forNode: { <S extends NodeSpec>(spec: S, rule: (node: TypedNodeView<S>) => NodePresentationResult<Extract<keyof S["widgets"], string>> | WidgetDirectiveMap<Extract<keyof S["widgets"], string>> | undefined): Unsubscribe; (nodeType: string, rule: (node: NodeRecord) => NodePresentationResult<string> | WidgetDirectiveMap<string> | undefined): Unsubscribe; }
+PresentService.getEphemeralWriter: (docUid: DocumentUid) => EphemeralPresentWriter | undefined
+PromptAbortSignal.__abortPrompt: true
+PromptAbortSignal.reason: string
+PromptAssetsHelper.upload: (blob: Blob, options: { readonly type: "input" | "temp"; readonly filename: string; readonly subfolder?: string | undefined; }) => Promise<UploadedAssetResult | undefined>
+PromptTransformContext.assets: PromptAssetsHelper
+PromptTransformContext.present: EphemeralPresentWriter
+PromptTransformContext.signal: AbortSignal
+PromptTransformDefinition.id: string
+PromptTransformDefinition.nodeTypes?: readonly string[] | undefined
+PromptTransformDefinition.stage: PromptTransformStage
+PromptTransformDefinition.transform: (input: PromptTransformInput, runtime: PromptTransformContext) => JsonValue | PromptAbortSignal | Promise<JsonValue | PromptAbortSignal>
+PromptTransformInput.doc: DocumentReader
+PromptTransformInput.node: NodeRecord
+PromptTransformInput.value: JsonValue
+PromptTransformInput.widget: WidgetRecord
+PromptTransformInput.widgetMeta: Readonly<Record<string, JsonValue>>
+QueueService.interrupt: () => Promise<void>
+QueueService.onAfterRun: (listener: (event: { readonly docUid: DocumentUid; readonly promptIds: readonly string[]; }) => void) => Unsubscribe
+QueueService.onExecutionStart: (listener: (event: ExecutionStartEvent, present: EphemeralPresentWriter) => void) => Unsubscribe
+QueueService.onNodeExecuted: (listener: (event: NodeExecutedEvent, present: EphemeralPresentWriter) => void) => Unsubscribe
+QueueService.onNodeExecuting: (listener: (event: NodeExecutingEvent, present: EphemeralPresentWriter) => void) => Unsubscribe
+QueueService.onNodePreview: (listener: (event: { readonly docUid: DocumentUid; readonly nodeId: NodeId_2; readonly blob: Blob; }) => void) => Unsubscribe
+QueueService.onPendingChanged: (listener: (pending: number) => void) => Unsubscribe
+QueueService.onRejected: (listener: (docUid: DocumentUid) => void) => Unsubscribe
+QueueService.pending: () => number
+QueueService.registerLegacyVirtualResolver: (def: LegacyVirtualResolverDefinition) => Unsubscribe
+QueueService.registerPromptTransform: (def: PromptTransformDefinition) => Unsubscribe
+QueueService.run: (docUid: DocumentUid, options?: { readonly targetNodeIds?: readonly NodeId_2[] | undefined; } | undefined) => Promise<boolean>
+SchemaBuilder.array: <Item>(itemSchema: ExtSchema<Item>, options?: { readonly default?: readonly Item[] | undefined; } | undefined) => ExtSchema<readonly Item[]>
+SchemaBuilder.boolean: (options?: BooleanSchemaOptions | undefined) => ExtSchema<boolean>
+SchemaBuilder.custom: <T>(parse: (raw: unknown) => T | undefined) => ExtSchema<T>
+SchemaBuilder.enum: <const Values extends readonly [string, ...string[]]>(values: Values, options?: EnumSchemaOptions<Values[number]> | undefined) => ExtSchema<Values[number]>
+SchemaBuilder.literal: <const V extends string | number | boolean>(value: V) => ExtSchema<V>
+SchemaBuilder.nullable: <T>(inner: ExtSchema<T>) => ExtSchema<T | null>
+SchemaBuilder.number: (options?: NumberSchemaOptions | undefined) => ExtSchema<number>
+SchemaBuilder.object: <Shape extends Record<string, ExtSchema>>(shape: Shape) => ExtSchema<ShapeOutput<Shape>>
+SchemaBuilder.optional: <T>(inner: ExtSchema<T>) => ExtSchema<T | undefined>
+SchemaBuilder.string: (options?: StringSchemaOptions | undefined) => ExtSchema<string>
+SettingDefinition.attrs?: { readonly min?: number | undefined; readonly max?: number | undefined; readonly step?: number | undefined; } | undefined
+SettingDefinition.category?: readonly string[] | undefined
+SettingDefinition.defaultValue: string | number | boolean
+SettingDefinition.id: string
+SettingDefinition.name: string
+SettingDefinition.options?: readonly (string | { readonly value: string | number; readonly label: string; })[] | undefined
+SettingDefinition.tooltip?: string | undefined
+SettingDefinition.type: "number" | "boolean" | "slider" | "color" | "text" | "combo"
+SettingSchemaMeta.category?: readonly string[] | undefined
+SettingSchemaMeta.max?: number | undefined
+SettingSchemaMeta.min?: number | undefined
+SettingSchemaMeta.name?: string | undefined
+SettingSchemaMeta.options?: readonly (string | { readonly value: string | number; readonly label: string; })[] | undefined
+SettingSchemaMeta.step?: number | undefined
+SettingSchemaMeta.tooltip?: string | undefined
+SettingToken.__tokenKind: "SettingToken"
+SettingToken.defaultValue: T
+SettingToken.definition: SettingDefinition
+SettingToken.id: string
+SettingToken.schema: ExtSchema<T>
+SettingsService.declare: (def: SettingDefinition) => void
+SettingsService.get: { <T extends string | number | boolean>(token: SettingToken<T>): T; (id: string): JsonValue | undefined; }
+SettingsService.onChange: { <T extends string | number | boolean>(token: SettingToken<T>, listener: (value: T, previous: T) => void): Unsubscribe; (id: string, listener: (value: JsonValue | undefined, previous: JsonValue | undefined) => void): Unsubscribe; }
+SettingsService.register: <T extends string | number | boolean>(token: SettingToken<T>) => void
+SettingsService.set: { <T extends string | number | boolean>(token: SettingToken<T>, value: T): Promise<void>; (id: string, value: JsonValue): Promise<void>; }
+Size_2.height: number
+Size_2.width: number
+SlotDecoration.color?: string | undefined
+SlotDecoration.label?: string | undefined
+SlotDecoration.shape?: "grid" | "circle" | "box" | "arrow" | undefined
+SlotRecord.index: number
+SlotRecord.isConnected: boolean
+SlotRecord.isWidgetInput: boolean
+SlotRecord.label: string
+SlotRecord.name: string
+SlotRecord.occurrence: number
+SlotRecord.type: string
+StorageService.get: { <T>(token: StorageToken<T>): Promise<T>; (relativePath: string): Promise<string | undefined>; }
+StorageService.list: (folder?: string | undefined) => Promise<readonly string[] | undefined>
+StorageService.remove: (relativePath: string) => Promise<boolean>
+StorageService.set: { <T>(token: StorageToken<T>, value: T): Promise<boolean>; (relativePath: string, text: string): Promise<boolean>; }
+StorageToken.__tokenKind: "StorageToken"
+StorageToken.defaultValue: T
+StorageToken.parse: (raw: unknown) => T | undefined
+StorageToken.path: string
+StorageToken.schema: ExternalSchema<T>
+StringSchemaOptions.category?: readonly string[] | undefined
+StringSchemaOptions.default?: string | undefined
+StringSchemaOptions.max?: number | undefined
+StringSchemaOptions.maxLength?: number | undefined
+StringSchemaOptions.min?: number | undefined
+StringSchemaOptions.minLength?: number | undefined
+StringSchemaOptions.name?: string | undefined
+StringSchemaOptions.options?: readonly (string | { readonly value: string | number; readonly label: string; })[] | undefined
+StringSchemaOptions.step?: number | undefined
+StringSchemaOptions.tooltip?: string | undefined
+TextCommandDefinition.apply: (input: TextCommandInput) => TextCommandEdit | undefined
+TextCommandDefinition.id: string
+TextCommandDefinition.inputTypes?: readonly string[] | undefined
+TextCommandDefinition.keybinding: string
+TextCommandEdit.selectionEnd: number
+TextCommandEdit.selectionStart: number
+TextCommandEdit.text: string
+TextCommandInput.nodeType: string
+TextCommandInput.selectionEnd: number
+TextCommandInput.selectionStart: number
+TextCommandInput.text: string
+TextCommandInput.widgetName?: string | undefined
+ThemeTokens.accent: string
+ThemeTokens.border: string
+ThemeTokens.surface: string
+ThemeTokens.surfaceHover: string
+ThemeTokens.text: string
+ThemeTokens.textMuted: string
+TopBarBadgePatch.label?: string | undefined
+TopBarBadgePatch.text?: string | undefined
+TopBarBadgePatch.tooltip?: string | undefined
+TopBarBadgePatch.variant?: "error" | "info" | "warning" | undefined
+TypedNodeView.id: TypedNodeId<S>
+TypedNodeView.record: NodeRecord
+TypedNodeView.widgets: NodeSpecWidgets<S>
+UiService.addActionBarButton: (button: { readonly id: string; readonly icon: string; readonly label?: string | undefined; readonly tooltip?: string | undefined; run(): void; }) => { remove(): void; }
+UiService.addBottomPanel: (panel: { readonly id: string; readonly title: string; render(el: HTMLElement, signal: AbortSignal): void; }) => Unsubscribe
+UiService.addSidebarTab: (tab: { readonly id: string; readonly title: string; readonly icon?: string | undefined; render(el: HTMLElement, signal: AbortSignal): void; }) => Unsubscribe
+UiService.addTopBarBadge: (badge: { readonly id: string; readonly text: string; readonly label?: string | undefined; readonly variant?: "error" | "info" | "warning" | undefined; readonly tooltip?: string | undefined; }) => { update(patch: TopBarBadgePatch): void; remove(): void; }
+UiService.notify: (opts: { readonly severity?: "success" | "error" | "info" | "warn" | undefined; readonly summary: string; readonly detail?: string | undefined; readonly life?: number | undefined; }) => void
+UiService.openDialog: (dialog: { readonly key: string; readonly title?: string | undefined; render(el: HTMLElement, signal: AbortSignal): void; }) => { close(): void; }
+UiService.prompt: (opts: { readonly label: string; readonly value?: string | undefined; readonly placeholder?: string | undefined; }) => Promise<string | undefined>
+UploadedAssetResult.name: string
+UploadedAssetResult.subfolder: string
+UploadedAssetResult.type: "output" | "input" | "temp"
+UploadedAssetResult.url: string
+WidgetBinding.documentUid: DocumentUid
+WidgetBinding.ephemeral?: EphemeralPresentWriter | undefined
+WidgetBinding.getSiblingValue?: ((widgetName: string) => JsonValue | undefined) | undefined
+WidgetBinding.getValue: () => JsonValue | undefined
+WidgetBinding.name: string
+WidgetBinding.nodeId: NodeId_2
+WidgetBinding.onChange: (listener: (next: JsonValue | undefined) => void) => Unsubscribe
+WidgetBinding.onThemeChange: (listener: (theme: ThemeTokens) => void) => Unsubscribe
+WidgetBinding.options: Readonly<Record<string, JsonValue>>
+WidgetBinding.setValue: (value: JsonValue, options?: { readonly coalesceKey?: string | undefined; } | undefined) => boolean
+WidgetBinding.theme: ThemeTokens
+WidgetBinding.widgetId: WidgetId
+WidgetInteractionSpec.captureDrag?: boolean | undefined
+WidgetInteractionSpec.captureWheel?: boolean | undefined
+WidgetNormalizeEvent.doc: DocumentReader
+WidgetNormalizeEvent.nodeId: NodeId_2
+WidgetNormalizeEvent.nodeType: string
+WidgetNormalizeEvent.value: JsonValue
+WidgetNormalizeEvent.widgetName: string
+WidgetPresentation.disabled?: boolean | undefined
+WidgetPresentation.hidden?: boolean | undefined
+WidgetRecord.disabled: boolean
+WidgetRecord.hidden: boolean
+WidgetRecord.id: WidgetId
+WidgetRecord.label: string | undefined
+WidgetRecord.name: string
+WidgetRecord.type: string
+WidgetRecord.value: JsonValue
+WidgetSizingSpec.grow?: boolean | undefined
+WidgetSizingSpec.maxHeight?: number | undefined
+WidgetSizingSpec.minHeight?: number | undefined
+WidgetTypeDefinition.defaultValue?: JsonValue | undefined
+WidgetTypeDefinition.interaction?: WidgetInteractionSpec | undefined
+WidgetTypeDefinition.render: (container: HTMLElement, binding: WidgetBinding, signal: AbortSignal) => void
+WidgetTypeDefinition.serialize?: boolean | undefined
+WidgetTypeDefinition.sizing?: WidgetSizingSpec | undefined
+WidgetsService.attachToNodeTypes: (nodeTypes: readonly string[], def: AttachedWidgetDefinition) => Unsubscribe
+WidgetsService.defineType: (type: string, def: WidgetTypeDefinition) => Unsubscribe
+WorkflowImporter.extensions?: readonly string[] | undefined
+WorkflowImporter.id: string
+WorkflowImporter.maxBytes: number
+WorkflowImporter.mimeTypes?: readonly string[] | undefined
+WorkflowImporter.parse: (bytes: Uint8Array<ArrayBufferLike>, meta: { readonly name: string; readonly type: string; }) => Promise<{ readonly workflow: string | Record<string, JsonValue>; } | { readonly prompt: string | Record<string, JsonValue>; } | undefined>

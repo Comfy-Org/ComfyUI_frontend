@@ -77,6 +77,10 @@ export interface WorkflowChangeTracker {
   leftEmpty: boolean
   nodeOutputs?: Partial<Record<string, ExecutedWsMessage['output']>>
   reset(state?: ComfyWorkflowJSON): void
+  beginLoadHooks(): void
+  endLoadHooks(): void
+  adoptLoadedGraph(hooksRan: boolean): void
+  userActed(): void
   store(): void
   deactivate(): void
   prepareForSave(): void

@@ -1,7 +1,8 @@
 import type {
   ExecutableLGraphNode,
   ExecutionId,
-  LGraph
+  LGraph,
+  LGraphNode
 } from '@/lib/litegraph/src/litegraph'
 import {
   ExecutableNodeDTO,
@@ -16,6 +17,17 @@ import type {
 import { zNodePackMetadata } from '@comfyorg/graph-model/workflowSchema'
 
 import { compressWidgetInputSlots } from './litegraphUtil'
+
+class PromptTransformAbortError extends Error {
+  constructor(
+    readonly transformId: string,
+    readonly stage: string,
+    reason: string
+  ) {
+    super(`Prompt aborted by "${transformId}" (${stage}): ${reason}`)
+    this.name = 'PromptTransformAbortError'
+  }
+}
 
 type ExportedWidgetValueWrapper = {
   __type__?: unknown
@@ -48,6 +60,41 @@ export function unwrapExportedWidgetValue(value: unknown): unknown {
   return value
 }
 
+/** What a prompt build asks of the node API. */
+export interface FrontendExecution {
+  /** Puts its own executable form in place of each node whose outputs or inputs a pack resolves. */
+  adoptNodes(nodes: Map<ExecutionId, ExecutableLGraphNode>): void
+  /** The inputs to leave out of a node's entry in the prompt. */
+  omittedInputs(node: ExecutableLGraphNode): readonly string[]
+}
+
+/** What a prompt build asks of the node API and of the extension API's prompt stages. */
+export interface PromptBuildHooks extends FrontendExecution {
+  /** Whether a legacy resolver leaves `node` out of the prompt, and the inputs it writes into its entry. */
+  resolveNode(
+    graph: LGraph,
+    node: LGraphNode
+  ): {
+    readonly omitFromPrompt: boolean
+    readonly overrides: Readonly<Record<string, unknown>>
+  }
+  /** A widget's value after the prompt transforms, or the transform that stopped the prompt. */
+  transformWidgetValue(
+    graph: LGraph,
+    node: LGraphNode,
+    widgetName: string,
+    value: unknown
+  ): Promise<
+    | { readonly ok: true; readonly value: unknown }
+    | {
+        readonly ok: false
+        readonly failedTransformId: string
+        readonly stage: string
+        readonly cause: unknown
+      }
+  >
+}
+
 /**
  * Converts the current graph workflow for sending to the API.
  * @note Node widgets are updated before serialization to prepare queueing.
@@ -55,13 +102,14 @@ export function unwrapExportedWidgetValue(value: unknown): unknown {
  * @param graph The graph to convert.
  * @param options The options for the conversion.
  *  - `sortNodes`: Whether to sort the nodes by execution order.
+ *  - `frontendExecution`: The node API's resolvers, suppliers and prompt hooks.
  * @returns The workflow and node links
  */
 export const graphToPrompt = async (
   graph: LGraph,
-  options: { sortNodes?: boolean } = {}
+  options: { sortNodes?: boolean; frontendExecution?: PromptBuildHooks } = {}
 ): Promise<{ workflow: ComfyWorkflowJSON; output: ComfyApiWorkflow }> => {
-  const { sortNodes = false } = options
+  const { sortNodes = false, frontendExecution } = options
 
   for (const node of graph.computeExecutionOrder(false)) {
     const innerNodes = node.getInnerNodes
@@ -76,7 +124,6 @@ export const graphToPrompt = async (
 
   const workflow = graph.serialize({ sortNodes })
 
-  // Remove localized_name from the workflow
   for (const node of workflow.nodes) {
     for (const slot of node.inputs ?? []) {
       delete slot.localized_name
@@ -91,6 +138,10 @@ export const graphToPrompt = async (
   workflow.extra.frontendVersion = __COMFYUI_FRONTEND_VERSION__
 
   const nodeDtoMap = new Map<ExecutionId, ExecutableLGraphNode>()
+  const dtoSourceNodeMap = new Map<
+    ExecutionId,
+    { readonly graph: LGraph; readonly node: LGraphNode }
+  >()
   for (const node of graph.computeExecutionOrder(false)) {
     const dto: ExecutableLGraphNode = new ExecutableNodeDTO(
       node,
@@ -99,6 +150,7 @@ export const graphToPrompt = async (
     )
 
     nodeDtoMap.set(dto.id, dto)
+    dtoSourceNodeMap.set(dto.id, { graph: node.graph ?? graph, node })
 
     if (
       node.mode === LGraphEventMode.NEVER ||
@@ -111,11 +163,10 @@ export const graphToPrompt = async (
       nodeDtoMap.set(innerNode.id, innerNode)
     }
   }
+  frontendExecution?.adoptNodes(nodeDtoMap)
 
   const output: ComfyApiWorkflow = {}
-  // Process nodes in order of execution
   for (const node of nodeDtoMap.values()) {
-    // Don't serialize muted nodes
     if (
       node.isVirtualNode ||
       node.mode === LGraphEventMode.NEVER ||
@@ -124,26 +175,50 @@ export const graphToPrompt = async (
       continue
     }
 
+    const source = dtoSourceNodeMap.get(node.id)
+    const legacyResolution =
+      source && frontendExecution?.resolveNode(source.graph, source.node)
+    if (legacyResolution?.omitFromPrompt) {
+      continue
+    }
+
     const inputs: ComfyApiWorkflow[string]['inputs'] = {}
     const { widgets } = node
 
-    // Store all widget values in the API prompt.
-    // Note: widget.options.serialize controls prompt inclusion (checked here).
-    // widget.serialize controls workflow persistence (checked by LGraphNode).
     if (widgets) {
       for (const [i, widget] of widgets.entries()) {
         // Custom-node widgets can arrive without an options object.
         const { options } = widget as Partial<Pick<IBaseWidget, 'options'>>
         if (!widget.name || options?.serialize === false) continue
 
-        const widgetValue = widget.serializeValue
+        let widgetValue = widget.serializeValue
           ? await widget.serializeValue(node, i)
           : widget.value
-        // By default, Array values are reserved to represent node connections.
-        // We need to wrap the array as an object to avoid the misinterpretation
-        // of the array as a node connection.
-        // The backend automatically unwraps the object to an array during
-        // execution.
+
+        if (source && frontendExecution) {
+          const transformed = await frontendExecution.transformWidgetValue(
+            source.graph,
+            source.node,
+            widget.name,
+            widgetValue
+          )
+          if (!transformed.ok) {
+            const reason =
+              transformed.cause instanceof Error
+                ? transformed.cause.message
+                : String(transformed.cause)
+            // graphToPrompt callers handle a rejected build before submitting to the queue.
+            return Promise.reject(
+              new PromptTransformAbortError(
+                transformed.failedTransformId,
+                transformed.stage,
+                reason
+              )
+            )
+          }
+          widgetValue = transformed.value
+        }
+
         inputs[widget.name] =
           widget.type === 'curve' && widgetValue != null
             ? { __type__: 'CURVE', __value__: widgetValue }
@@ -153,12 +228,16 @@ export const graphToPrompt = async (
       }
     }
 
-    // Store all node links
+    for (const [overrideKey, overrideValue] of Object.entries(
+      legacyResolution?.overrides ?? {}
+    )) {
+      inputs[overrideKey] = overrideValue
+    }
+
     for (const [i, input] of node.inputs.entries()) {
       const resolvedInput = node.resolveInput(i)
       if (!resolvedInput) continue
 
-      // Resolved to an actual widget value rather than a node connection
       if (resolvedInput.widgetInfo) {
         const { value } = resolvedInput.widgetInfo
         inputs[input.name] = Array.isArray(value) ? { __value__: value } : value
@@ -166,6 +245,9 @@ export const graphToPrompt = async (
       }
 
       inputs[input.name] = [resolvedInput.origin_id, resolvedInput.origin_slot]
+    }
+    for (const name of frontendExecution?.omittedInputs(node) ?? []) {
+      delete inputs[name]
     }
 
     const cnrId = zNodePackMetadata.shape.cnr_id.safeParse(
@@ -179,11 +261,7 @@ export const graphToPrompt = async (
     ).data
     output[node.id] = {
       inputs,
-      // TODO(huchenlei): Filter out all nodes that cannot be mapped to a
-      // comfyClass.
       class_type: node.comfyClass!,
-      // Ignored by the backend. Pack identity rides along so a re-imported
-      // prompt can offer install/locate for missing types.
       _meta: {
         title: node.title,
         ...(cnrId && { cnr_id: cnrId }),
@@ -193,7 +271,6 @@ export const graphToPrompt = async (
     }
   }
 
-  // Remove inputs connected to removed nodes
   for (const { inputs } of Object.values(output)) {
     for (const [i, input] of Object.entries(inputs)) {
       if (

@@ -35,6 +35,8 @@ import {
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { isCloud } from '@/platform/distribution/types'
+import { useNodeApiHost } from '@/platform/nodeApi/nodeApiHost'
+import type { AcceptedPrompt } from '@/platform/nodeApi/nodeApiHost'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   forwardDesktopRunImageOutput,
@@ -456,6 +458,7 @@ export class QueueSubmission {
         const { queueingGraph, queueingGraphGeneration } = queueingScope
         let queuedCount = 0
         let acceptedCount = 0
+        const acceptedPrompts: AcceptedPrompt[] = []
         const workflowExecutionIntent: WorkflowExecutionIntent = {
           trigger_source: normalizeExecutionTriggerSource(
             workflowQueueIntent?.trigger_source
@@ -610,7 +613,13 @@ export class QueueSubmission {
               res.prompt_id === submission?.promptId ? 'accepted' : 'unknown'
             )
             activeSubmission = undefined
-            if (!res.prompt_id) {
+            if (res.prompt_id) {
+              acceptedPrompts.push({
+                promptId: res.prompt_id,
+                nodeCount: Object.keys(p.output).length
+              })
+            } else {
+              useNodeApiHost().queue.promptRejected(queueingGraph.id)
               telemetry?.trackExecutionOutcome({
                 startTime,
                 endTime: responseReceivedAt,
@@ -675,6 +684,7 @@ export class QueueSubmission {
               ...workflowExecutionIntent,
               ...(workflowContext && { workflowContext })
             })
+            useNodeApiHost().queue.promptRejected(queueingGraph.id)
             if (error instanceof PromptExecutionError) {
               queueResultOverride = !error.response.node_errors
             }
@@ -863,6 +873,14 @@ export class QueueSubmission {
           )
         }
 
+        if (acceptedPrompts.length > 0) {
+          useNodeApiHost().queue.promptsAccepted(
+            queueingGraph.id,
+            requestId,
+            acceptedPrompts
+          )
+        }
+
         if (queuedCount > 0) {
           this.app.canvas.draw(true, true)
           void this.app.ui.queue.update().catch((error) => {
@@ -887,6 +905,7 @@ export class QueueSubmission {
         return false
       })
       this.processingQueue = false
+      useNodeApiHost().queue.queueSettled()
     }
     return queueResultOverride ?? !executionErrorStore.lastNodeErrors
   }

@@ -8,15 +8,35 @@ import type { NodeBadgeProps } from '@/renderer/extensions/vueNodes/components/N
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { nodeBadges } from '@/systems/badgeSystem'
+import type { BadgeData } from '@/types/badgeData'
 import { NodeBadgeMode } from '@/types/nodeSource'
 import { resolveNode } from '@/utils/litegraphUtil'
 
 export interface NodeBadgeGroup {
-  kind: 'core' | 'source' | 'extension' | 'credits'
+  kind: 'core' | 'source' | 'extension' | 'status' | 'credits'
   badges: NodeBadgeProps[]
 }
 
 const COMFY_CLOUD_PYTHON_MODULE = 'comfy_api_nodes.nodes_comfy_cloud'
+
+function isNotStatus(
+  row: BadgeData
+): row is Exclude<BadgeData, { kind: 'status' }> {
+  return row.kind !== 'status'
+}
+
+function statusBadge(row: BadgeData): NodeBadgeProps[] {
+  return row.kind === 'status'
+    ? [
+        {
+          text: row.text,
+          fgColor: row.fgColor,
+          bgColor: row.bgColor,
+          title: row.tooltip
+        }
+      ]
+    : []
+}
 
 export function usePartitionedBadges(nodeData: NodeState) {
   const settingStore = useSettingStore()
@@ -39,8 +59,10 @@ export function usePartitionedBadges(nodeData: NodeState) {
       .map(toValue)
       .filter((badge) => badge.text)
     const credits: NodeBadgeProps[] = []
+    const rows = node ? nodeBadges(node) : []
+    const status = rows.flatMap(statusBadge)
 
-    for (const row of node ? nodeBadges(node) : []) {
+    for (const row of rows.filter(isNotStatus)) {
       if (row.kind === 'credits') {
         credits.push({
           text: row.text,
@@ -70,6 +92,7 @@ export function usePartitionedBadges(nodeData: NodeState) {
       { kind: 'core', badges: core },
       { kind: 'source', badges: source },
       { kind: 'extension', badges: extension },
+      { kind: 'status', badges: status },
       { kind: 'credits', badges: credits }
     ]
 

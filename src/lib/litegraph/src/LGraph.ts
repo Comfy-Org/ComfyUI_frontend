@@ -87,6 +87,7 @@ import {
 import type { LGraphState, ReservedIdIndex } from './idAllocation'
 import { idMintModeFor } from './docBoundGraphs'
 import { closeSubgraphNodeLifetime } from './subgraph/subgraphNodeLifetime'
+import { savedStateApplied } from './awaitingSavedState'
 import {
   collectingSeveredLinks,
   emitGraphIntent,
@@ -149,6 +150,7 @@ import {
   unregisterAllLinkTopologies,
   unregisterLinkTopology
 } from './LLink'
+import { restoringLinks } from './linkQuestion'
 import { LinkMap } from './LinkMap'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
@@ -2073,7 +2075,7 @@ export class LGraph
     this.canvasAction((c) => c.emitBeforeChange())
 
     try {
-      return this._convertToSubgraphImpl(items)
+      return restoringLinks(() => this._convertToSubgraphImpl(items))
     } finally {
       // Mark state change complete for proper undo support
       this.afterChange()
@@ -2446,7 +2448,9 @@ export class LGraph
     this.beforeChange()
 
     try {
-      this._unpackSubgraphImpl(subgraphNode, options?.onceMounted)
+      restoringLinks(() =>
+        this._unpackSubgraphImpl(subgraphNode, options?.onceMounted)
+      )
     } finally {
       this.afterChange()
     }
@@ -2917,6 +2921,7 @@ export class LGraph
         finalizeConfiguredGraph(this, data, created.nodeDataMap)
         return created.missingNodeTypes || !endpointsFollowed
       } finally {
+        for (const node of this._nodes) savedStateApplied(node)
         endNamedValuesShadowDiffLoad()
         this.events.dispatch('configured')
       }

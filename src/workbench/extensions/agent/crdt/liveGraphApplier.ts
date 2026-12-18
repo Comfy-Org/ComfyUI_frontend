@@ -36,6 +36,7 @@ import {
 import type { NodeConstructionResult } from '@/lib/litegraph/src/nodeConstruction'
 import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
 import { detachSerializedLinks } from '@/lib/litegraph/src/linkDeduplication'
+import { restoringLinks } from '@/lib/litegraph/src/linkQuestion'
 import {
   LGraphGroup,
   LGraphNode,
@@ -1466,7 +1467,7 @@ export class LiveGraphApplier {
       try {
         return withLiveAgentTurnWrites(
           { isLiveAgentTurn: context.liveAgentTurn === true },
-          () => withGraphIntentSource('agent-remote', fn)
+          () => withGraphIntentSource('agent-remote', () => restoringLinks(fn))
         )
       } finally {
         if (canvas) canvas.setDirty(true, true)

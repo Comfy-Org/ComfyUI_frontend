@@ -1,3 +1,4 @@
+import { markAwaitingSavedState } from './awaitingSavedState'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toGroupId } from '@comfyorg/graph-model/groupId'
 import { parseLinkId, toLinkId } from '@comfyorg/graph-model/linkId'
@@ -206,6 +207,7 @@ export function createConfiguredNodes(
     const requestedId = toNodeId(nodeInfo.id)
     node.id = requestedId
     captureWidgetRestorationSlots(node)
+    markAwaitingSavedState(node)
     graph.add(node, true)
     if (node.id !== requestedId) {
       recordUnambiguousRemint(

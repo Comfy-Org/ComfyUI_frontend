@@ -31,6 +31,7 @@
     "build:types": "vite build --config vite.types.config.mts && tsx scripts/prepare-types.ts",
     "build:analyze": "cross-env ANALYZE_BUNDLE=true pnpm build",
     "build": "pnpm typecheck && vite build --config vite.config.mts",
+    "check:lazy-node-api": "tsx scripts/check-lazy-node-api.ts",
     "check:pending-server-facts": "tsx scripts/pending-server-facts.ts",
     "check:types-consumer": "tsx tools/types-consumer-check/src/cli.ts",
     "clean": "pnpm dlx rimraf dist dist-ssr coverage playwright-report blob-report test-results node_modules/.vite apps/billing-web/dist",

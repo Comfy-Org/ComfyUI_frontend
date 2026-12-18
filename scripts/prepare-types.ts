@@ -3,6 +3,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { z } from 'zod'
 
+import { VERSION_NAMES } from '../src/platform/nodeApi/versionNames'
 import { catalogRanges } from './sdk-release-plan'
 
 const mainPackageSchema = z.object({
@@ -42,7 +43,7 @@ const typesPackage = {
   name: `${mainPackage.name}-types`,
   version: mainPackage.version,
   types: './index.d.ts',
-  files: ['index.d.ts'],
+  files: ['index.d.ts', 'api/*.d.ts'],
   publishConfig: {
     access: 'public'
   },
@@ -65,3 +66,12 @@ fs.writeFileSync(
   path.join(distDir, 'package.json'),
   JSON.stringify(typesPackage, null, 2)
 )
+
+const apiDir = path.join(distDir, 'api')
+fs.mkdirSync(apiDir, { recursive: true })
+for (const name of VERSION_NAMES) {
+  fs.writeFileSync(
+    path.join(apiDir, `${name}.d.ts`),
+    `import type { ${name} } from '../index'\n\nexport declare const comfy: ${name}.Comfy\n`
+  )
+}

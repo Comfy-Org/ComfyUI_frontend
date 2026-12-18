@@ -12,7 +12,10 @@ import type {
 /** Points where the app shapes litegraph's context menus without patching its classes. */
 interface GraphMenuHooks {
   canvasMenuItems?(canvas: LGraphCanvas): (IContextMenuValue | null)[]
-  nodeMenuItems?(node: LGraphNode): (IContextMenuValue | null)[]
+  nodeMenuItems?(
+    node: LGraphNode,
+    items: (IContextMenuValue | null)[]
+  ): (IContextMenuValue | null)[]
   openNodeMenu?(
     canvas: LGraphCanvas,
     node: LGraphNode,
@@ -33,11 +36,13 @@ type MenuValues = readonly (IContextMenuValue | string | null)[]
 export const graphMenuHooks: GraphMenuHooks = {}
 
 /** A node menu followed by the items the app adds to every node menu. */
-export function withNodeMenuHookItems<T>(
+export function withNodeMenuHookItems(
   node: LGraphNode,
-  items: T[]
-): (T | IContextMenuValue | null)[] {
-  return [...items, ...(graphMenuHooks.nodeMenuItems?.(node) ?? [])]
+  items: (IContextMenuValue | null)[]
+): (IContextMenuValue | null)[] {
+  const result = [...items]
+  const extra = graphMenuHooks.nodeMenuItems?.(node, result) ?? []
+  return [...result, ...extra]
 }
 
 /** Shows a litegraph-built menu in the app's menu; false leaves it to the native `ContextMenu`. */

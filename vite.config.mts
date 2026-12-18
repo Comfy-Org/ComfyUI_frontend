@@ -27,6 +27,7 @@ import {
 import { comfyAPIPlugin } from './build/plugins/comfyAPIPlugin.ts'
 import { devShareSnapshots } from './build/plugins/devShareSnapshots.ts'
 import { vueDevtoolsKitStub } from './build/plugins/vueDevtoolsKitStub.ts'
+import { publishedNodeApiPlugin } from './build/plugins/publishedNodeApiPlugin.ts'
 import {
   hasCompleteSentryUploadConfig,
   resolveSentryUploadConfig
@@ -556,6 +557,7 @@ export default defineConfig({
     tailwindcss(),
     typegpuPlugin({}),
     comfyAPIPlugin(IS_DEV),
+    publishedNodeApiPlugin(),
     devShareSnapshots(resolve(import.meta.dirname, 'dev-share-snapshots')),
     {
       name: 'emit-build-manifest',

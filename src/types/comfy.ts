@@ -96,7 +96,6 @@ export interface LoadGraphDataOptions {
   opening?: WorkflowOpening
   skipAssetScans?: boolean
   silentAssetErrors?: boolean
-  restoreHistory?: boolean
   workflowNavigationId?: number
   isCurrent?: () => boolean
   beforeActivate?: () => void
@@ -105,6 +104,11 @@ export interface LoadGraphDataOptions {
   isReady?: () => boolean
   /** Graph to load, produced at the front of the queue; undefined skips the load. */
   resolveGraphData?: () => ComfyWorkflowJSON | undefined
+  /**
+   * Set by the change tracker when an undo or redo rebuilds the open document; keeps the saved and mounted node
+   * sizes and API handles. Extensions must not set it.
+   */
+  restoreHistory?: boolean
   initiator?: 'user'
   newWorkflow?: boolean
   /** Telemetry detail for a workflow opened from a dropped file. */

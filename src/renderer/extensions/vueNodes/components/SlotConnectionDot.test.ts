@@ -42,6 +42,28 @@ describe('SlotConnectionDot', () => {
     expect(dot.tagName).toBe('DIV')
   })
 
+  it.for([
+    ['circle', 'DIV'],
+    ['box', 'svg'],
+    ['arrow', 'svg'],
+    ['grid', 'DIV']
+  ] as const)(
+    'applies the %s override to a list slot',
+    ([shapeOverride, tagName]) => {
+      render(SlotConnectionDot, {
+        props: {
+          slotData: { ...defaultSlot, shape: RenderShape.GRID },
+          shapeOverride
+        }
+      })
+      const dot = screen.getByTestId('slot-dot')
+      expect(dot.tagName).toBe(tagName)
+      expect(dot.classList.contains('rounded-[1px]')).toBe(
+        shapeOverride === 'grid'
+      )
+    }
+  )
+
   it('identifies the visual dot as the measured slot element', () => {
     const slotKey = slotId(toNodeId('node-with-hyphen'), 'input', 2)
     render(SlotConnectionDot, {

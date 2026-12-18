@@ -28,7 +28,8 @@ import {
   onTestFinished,
   vi
 } from 'vitest'
-import { effectScope, markRaw, nextTick, ref } from 'vue'
+import { render } from '@testing-library/vue'
+import { defineComponent, effectScope, markRaw, nextTick, ref } from 'vue'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -37,6 +38,7 @@ import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 
 import { addAutogrow } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpers'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import type { CurveData } from '@comfyorg/graph-model/curve'
 import type { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { isGraphLoadHookOrigin } from '@/platform/extensions/services/extensionService'
@@ -46,7 +48,6 @@ import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
 import {
   LGraph,
   LGraphCanvas,
-  LGraphEventMode,
   LGraphNode,
   LiteGraph,
   SubgraphNode
@@ -64,10 +65,15 @@ import {
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowAutoSave } from '@/platform/workflow/persistence/composables/useWorkflowAutoSave'
 import type { useWorkflowValidation } from '@/platform/workflow/validation/composables/useWorkflowValidation'
 import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 import { ChangeTracker } from '@/scripts/changeTracker'
-import { isCanvasOwner } from '@/platform/workflow/core/canvasTrackerOwnership'
+import { beginChangeCaptureSuppression } from '@/services/changeCaptureSuppression'
+import {
+  isCanvasOwner,
+  bindCanvasTracker
+} from '@/platform/workflow/core/canvasTrackerOwnership'
 import { isGraphLoading } from '@/core/graph/graphLoadState'
 import {
   createTestCanvas,
@@ -98,6 +104,26 @@ import {
 } from '@/renderer/core/clipboard/mediaClipboard'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
+import { joinedV4Handles } from '@/platform/nodeApi/v4/__tests__/publishedApi'
+import { useComfyApiStore } from '@/platform/nodeApi/v4/comfyApiStore'
+import { bindMountedNodeSize } from '@/renderer/core/layout/store/mountedNodeSizes'
+import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
+import {
+  hostNodeDef,
+  registerHostType
+} from '@/platform/nodeApi/v4/defs/__fixtures__/hostNodeTypes'
+import { dragEvent } from '@/platform/nodeApi/v4/__tests__/dragEvents'
+import {
+  addBackendNode,
+  addNodeOfType
+} from '@/platform/nodeApi/v4/execution/__fixtures__/promptGraphs'
+import type {
+  ComfyHandles,
+  NodeCreatedEvent,
+  NodeHandle,
+  WidgetCollection,
+  WidgetHandle
+} from '@/platform/nodeApi/v4/types'
 import { runMissingModelPipeline } from '@/platform/workflowErrors/missingModel/missingModelPipeline'
 import * as missingMediaPipeline from '@/platform/workflowErrors/missingMedia/missingMediaPipeline'
 import * as missingMediaScan from '@/platform/workflowErrors/missingMedia/missingMediaScan'
@@ -134,11 +160,13 @@ import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
 import {
   createTestRootGraph,
   createTestSubgraph,
   createTestSubgraphData,
-  createTestSubgraphNode
+  createTestSubgraphNode,
+  enableSubgraphNodeCreation
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
@@ -149,6 +177,10 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { graphsAwaitingNodeTypes } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import type { importA1111 } from './pnginfo'
+import {
+  registerPublishedTestPack,
+  registerTestPack
+} from '@/platform/nodeApi/v4/__tests__/testPack'
 import { markAltDropUsed, showAltDropHint } from './altDropHint'
 
 type WorkflowService = ReturnType<typeof useWorkflowService>
@@ -165,6 +197,7 @@ const {
   mockValidateWorkflow
 } = vi.hoisted(() => ({
   mockExtensionService: {
+    registerExtension: vi.fn(),
     invokeExtensions: vi.fn(),
     invokeExtensionsAsync: vi.fn(),
     invokeNodeCreated: vi.fn()
@@ -175,7 +208,9 @@ const {
     beforeLoadNewGraph: vi.fn<WorkflowService['beforeLoadNewGraph']>(),
     afterLoadNewGraph: vi.fn<WorkflowService['afterLoadNewGraph']>(),
     showPendingWarnings: vi.fn<WorkflowService['showPendingWarnings']>(),
-    restoreRetainedWorkflow: vi.fn<WorkflowService['restoreRetainedWorkflow']>()
+    restoreRetainedWorkflow:
+      vi.fn<WorkflowService['restoreRetainedWorkflow']>(),
+    saveWorkflow: vi.fn<WorkflowService['saveWorkflow']>()
   },
   mockValidateWorkflow: vi.fn<WorkflowValidation['validateWorkflow']>()
 }))
@@ -484,7 +519,7 @@ describe('ComfyApp', () => {
       useTeamWorkspaceStore().waitForWorkspaceSwitch
     ).mockResolvedValue()
     mockExtensionService.invokeExtensions.mockReturnValue([])
-    mockExtensionService.invokeExtensionsAsync.mockResolvedValue(undefined)
+    mockExtensionService.invokeExtensionsAsync.mockResolvedValue([])
     vi.mocked(extractFilesFromDragEvent).mockResolvedValue([])
     mockImportA1111.mockResolvedValue('imported')
     mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
@@ -1238,6 +1273,7 @@ describe('ComfyApp', () => {
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
         async (hook) => {
           if (hook === 'afterConfigureGraph') owned.extra.normalized = true
+          return []
         }
       )
 
@@ -1567,6 +1603,7 @@ describe('ComfyApp', () => {
         mockExtensionService.invokeExtensionsAsync.mockImplementation(
           async (hook) => {
             if (hook === releaseHook) workflow.releaseGraph()
+            return []
           }
         )
 
@@ -2179,11 +2216,12 @@ describe('ComfyApp', () => {
       })
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
         async (hook) => {
-          if (hook !== 'afterConfigureGraph') return
+          if (hook !== 'afterConfigureGraph') return []
           const steps = app.rootGraph
             .findNodesByType('KSampler')[0]
             ?.widgets?.find((widget) => widget.name === 'steps')
           if (steps) steps.value = 47
+          return []
         }
       )
 
@@ -2419,6 +2457,7 @@ describe('ComfyApp', () => {
                 reachedPause = true
                 await pause
               }
+              return []
             }
           )
         }
@@ -2525,6 +2564,7 @@ describe('ComfyApp', () => {
               reachedPause = true
               await pause
             }
+            return []
           }
         )
 
@@ -2616,6 +2656,7 @@ describe('ComfyApp', () => {
             reachedPause = true
             await pause
           }
+          return []
         }
       )
 
@@ -2658,6 +2699,7 @@ describe('ComfyApp', () => {
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
         async (hook) => {
           if (hook === 'beforeConfigureGraph') tracker.captureCanvasState()
+          return []
         }
       )
 
@@ -3147,11 +3189,12 @@ describe('ComfyApp', () => {
         })
         mockExtensionService.invokeExtensionsAsync.mockImplementation(
           async (hook) => {
-            if (hook !== 'afterConfigureGraph') return
+            if (hook !== 'afterConfigureGraph') return []
             const steps = app.rootGraph
               .findNodesByType('KSampler')[0]
               ?.widgets?.find((widget) => widget.name === 'steps')
             if (steps) steps.value = 47
+            return []
           }
         )
 
@@ -3263,6 +3306,7 @@ describe('ComfyApp', () => {
         mockExtensionService.invokeExtensionsAsync.mockImplementation(
           async (hook) => {
             if (hook === 'afterConfigureGraph') tracker.captureCanvasState()
+            return []
           }
         )
 
@@ -3323,6 +3367,7 @@ describe('ComfyApp', () => {
           async (hook) => {
             if (hook === 'beforeLoadGraph')
               graph.nodes[0].title = 'edited-during-preparation'
+            return []
           }
         )
 
@@ -3333,6 +3378,2223 @@ describe('ComfyApp', () => {
         ])
       }
     )
+  })
+
+  describe('node API handles across loads', () => {
+    const DOCUMENT_ID = '11111111-1111-4111-8111-111111111111'
+
+    beforeEach(joinedV4Handles)
+
+    function workflowWithFixedIdAndOneNode(): ComfyWorkflowJSON {
+      return {
+        ...createWorkflowGraphData(),
+        id: DOCUMENT_ID,
+        last_node_id: 1,
+        nodes: [
+          {
+            id: 1,
+            type: 'HandleProbe',
+            pos: [0, 0],
+            size: [200, 100],
+            flags: {},
+            order: 0,
+            mode: 0,
+            properties: {}
+          }
+        ]
+      }
+    }
+
+    function nodeApiWithNodeTypeThatTakesItsHandleWhenAdded() {
+      app.canvasElRef.value = document.createElement('canvas')
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      mockCanvas.graph = graph
+      useComfyApiStore().host.publish()
+      const { comfy } = useComfyApiStore()
+      const packId = registerPublishedTestPack(comfy)
+
+      const takenWhileLoading: NodeHandle[] = []
+      class HandleProbe extends LGraphNode {
+        override onAdded() {
+          const handle = comfy.graph.node(String(this.id))
+          if (handle) takenWhileLoading.push(handle)
+        }
+      }
+      LiteGraph.registerNodeType('HandleProbe', HandleProbe)
+      return { comfy, packId, takenWhileLoading }
+    }
+
+    it('retires a handle when a load replaces the document, even one that reuses its ids', async () => {
+      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+      const kept = comfy.graph.node('1')
+      assert(kept)
+      expect(kept.isDeleted).toBe(false)
+
+      await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+
+      expect(app.rootGraph.id).toBe(DOCUMENT_ID)
+      expect(kept.isDeleted).toBe(true)
+      expect(comfy.graph.node('1')?.isDeleted).toBe(false)
+      expect(comfy.graph.node('1')).not.toBe(kept)
+    })
+
+    it.for([{ restoreHistory: false }, { restoreHistory: true }])(
+      'keeps the handles of the document on screen, and gives a hook a retired handle, when a restore (restoreHistory $restoreHistory) rebuilds a workflow not on screen',
+      async ({ restoreHistory }) => {
+        const { comfy, packId } =
+          nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        const [[nodeTypeHooks]] = vi.mocked(
+          mockExtensionService.registerExtension
+        ).mock.calls
+        nodeTypeHooks.beforeRegisterNodeDef?.(
+          LiteGraph.registered_node_types.HandleProbe,
+          hostNodeDef('HandleProbe'),
+          app
+        )
+        const created: NodeHandle[] = []
+        onTestFinished(
+          comfy.defs.extend(packId, 'HandleProbe', (builder) =>
+            builder.onCreated((node) => created.push(node))
+          )
+        )
+        await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+        const onScreen = comfy.graph.node('1')
+        assert(onScreen)
+        const background = markLoaded(
+          new ComfyWorkflow({ path: 'workflows/bg.json', modified: 0, size: 0 })
+        )
+        const hidden = new LGraph()
+        background.adoptGraph(hidden)
+        created.length = 0
+
+        await app.loadGraphData(
+          { ...workflowWithFixedIdAndOneNode(), id: hidden.id },
+          false,
+          false,
+          background,
+          { restoreHistory }
+        )
+
+        const [madeOffScreen] = created
+        assert(madeOffScreen)
+        expect(onScreen.isDeleted).toBe(false)
+        expect(madeOffScreen.isDeleted).toBe(true)
+        expect(madeOffScreen.setTitle('Edited off screen')).toBe(false)
+        expect(hidden.getNodeById(toNodeId(1))?.title).toBe('HandleProbe')
+      }
+    )
+
+    async function twoLiveTabs(
+      extendProbe?: Parameters<ComfyHandles['defs']['extend']>[2]
+    ) {
+      const { comfy, packId } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      if (extendProbe) {
+        const [[nodeTypeHooks]] = vi.mocked(
+          mockExtensionService.registerExtension
+        ).mock.calls
+        nodeTypeHooks.beforeRegisterNodeDef?.(
+          LiteGraph.registered_node_types.HandleProbe,
+          hostNodeDef('HandleProbe'),
+          app
+        )
+        onTestFinished(comfy.defs.extend(packId, 'HandleProbe', extendProbe))
+      }
+      onTestFinished(attachLegacyUI(app))
+      vi.mocked(mockCanvas.setGraph).mockImplementation((graph) => {
+        mockCanvas.graph = graph
+      })
+      const workflowService = await useRealWorkflowService()
+      const workflowStore = useWorkflowStore()
+      workflowStore.provideChangeTracker(ChangeTracker)
+      Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
+      vi.mocked(workflowStore.createNewTemporary).mockRestore()
+      vi.mocked(workflowStore.getWorkflowByPath).mockRestore()
+      vi.mocked(workflowStore.isActive).mockRestore()
+      vi.mocked(workflowStore.openWorkflow).mockRestore()
+      const probe = { '1': { class_type: 'HandleProbe', inputs: {} } }
+      await app.loadApiJson(probe, 'tab-a')
+      const tabA = workflowStore.activeWorkflow
+      assert(tabA?.graph && tabA.changeTracker)
+      await app.loadApiJson(probe, 'tab-b')
+      const tabB = workflowStore.activeWorkflow
+      assert(tabB?.graph && tabB.changeTracker)
+      return {
+        comfy,
+        workflowService,
+        tabA,
+        graphA: tabA.graph,
+        tabB,
+        graphB: tabB.graph
+      }
+    }
+
+    it('retires the handles of the open workflow when a tab switch shows the live graph of another, and gives working ones there', async () => {
+      const { comfy, workflowService, tabA, graphA } = await twoLiveTabs()
+      const inB = comfy.graph.node('1')
+      assert(inB)
+
+      await expect(workflowService.openWorkflow(tabA)).resolves.toBe(true)
+
+      expect(app.rootGraph).toBe(graphA)
+      expect(inB.isDeleted).toBe(true)
+      expect(inB.setTitle('Edited in a tab not shown')).toBe(false)
+      const inA = comfy.graph.node('1')
+      assert(inA)
+      expect(inA.isDeleted).toBe(false)
+      expect(inA.setTitle('Edited on screen')).toBe(true)
+      expect(graphA.getNodeById(toNodeId(1))?.title).toBe('Edited on screen')
+    })
+
+    it('calls onRemoved for no node of a tab a switch leaves, and for each node of a tab that closes, leaving the tab on screen intact', async () => {
+      const removed: string[] = []
+      const { workflowService, tabA, graphA, tabB, graphB } = await twoLiveTabs(
+        (builder) => builder.onRemoved((node) => removed.push(node.graphId))
+      )
+
+      await workflowService.openWorkflow(tabA)
+      await workflowService.openWorkflow(tabB)
+      expect(app.rootGraph).toBe(graphB)
+      expect(removed).toEqual([])
+      const idOfA = graphA.id
+
+      await expect(
+        workflowService.closeWorkflow(tabA, { warnIfUnsaved: false })
+      ).resolves.toBe(true)
+
+      expect(removed).toEqual([idOfA])
+      expect(app.rootGraph).toBe(graphB)
+      expect(graphB.nodes.map((node) => node.type)).toEqual(['HandleProbe'])
+    })
+
+    it('calls onRemoved for each node of a saved tab not on screen whose file a sync finds changed, which stays open', async () => {
+      const removed: string[] = []
+      const { tabA, graphA, graphB } = await twoLiveTabs((builder) =>
+        builder.onRemoved((node) => removed.push(node.graphId))
+      )
+      tabA.size = 1
+      tabA.isModified = false
+      const idOfA = graphA.id
+      vi.spyOn(api, 'listUserDataFullInfo').mockResolvedValue([
+        {
+          path: tabA.path.replace('workflows/', ''),
+          modified: tabA.lastModified + 1,
+          size: 2
+        }
+      ])
+
+      await useWorkflowStore().syncWorkflows()
+
+      expect(removed).toEqual([idOfA])
+      expect(useWorkflowStore().openWorkflows).toContain(tabA)
+      expect(app.rootGraph).toBe(graphB)
+      expect(graphB.nodes.map((node) => node.type)).toEqual(['HandleProbe'])
+    })
+
+    it('tells onWorkflowLoaded listeners about the tab a switch shows from its live graph, after its afterLoadGraph hooks', async () => {
+      const { comfy, workflowService, tabA } = await twoLiveTabs()
+      const heard: string[] = []
+      mockExtensionService.invokeExtensionsAsync.mockImplementation(
+        async (hook) => {
+          heard.push(hook)
+          return []
+        }
+      )
+      onTestFinished(
+        comfy.onWorkflowLoaded((document) =>
+          heard.push(`loaded ${document?.name}`)
+        )
+      )
+
+      await workflowService.openWorkflow(tabA)
+
+      expect(heard).toEqual([
+        'beforeLoadGraph',
+        'afterLoadGraph',
+        'loaded tab-a'
+      ])
+    })
+
+    it('records what a legacy afterLoadGraph hook changes on a switch to a live tab as an undo step, and keeps that tab’s saved baseline', async () => {
+      const { workflowService, tabA, graphA } = await twoLiveTabs()
+      const tracker = tabA.changeTracker
+      assert(tracker)
+      const baseline = structuredClone(tracker.initialState)
+      mockExtensionService.invokeExtensionsAsync.mockImplementation(
+        async (hook) => {
+          const node = graphA.getNodeById(toNodeId(1))
+          if (hook === 'afterLoadGraph' && node)
+            node.title = 'Set on the switch'
+          return []
+        }
+      )
+
+      await workflowService.openWorkflow(tabA)
+      tracker.captureCanvasState()
+
+      expect(tracker.undoQueue).toHaveLength(1)
+      expect(tracker.activeState.nodes[0]?.title).toBe('Set on the switch')
+      expect(tracker.initialState).toEqual(baseline)
+      expect(tabA.isModified).toBe(true)
+    })
+
+    it('records what a legacy afterLoadGraph hook changes on a switch to a live tab as an undo step, after an undo made there while it was not shown', async () => {
+      const { comfy, workflowService, tabA, tabB, graphB } = await twoLiveTabs()
+      const tracker = tabB.changeTracker
+      comfy.graph.node('1')?.setTitle('Edited in B')
+      await workflowService.openWorkflow(tabA)
+      await tracker.undo()
+      expect(graphB.getNodeById(toNodeId(1))?.title).toBe('HandleProbe')
+      let hookRunsLeft = 1
+      mockExtensionService.invokeExtensionsAsync.mockImplementation(
+        async (hook) => {
+          const node = graphB.getNodeById(toNodeId(1))
+          if (hook !== 'afterLoadGraph' || !node || !hookRunsLeft--) return []
+          node.title = 'Set on the switch'
+          return [undefined]
+        }
+      )
+
+      await workflowService.openWorkflow(tabB)
+      tracker.captureCanvasState()
+
+      expect(tracker.activeState.nodes[0]?.title).toBe('Set on the switch')
+      expect(tracker.undoQueue).toHaveLength(1)
+      await tracker.undo()
+      expect(graphB.getNodeById(toNodeId(1))?.title).toBe('HandleProbe')
+    })
+
+    it.for([
+      { restoreHistory: true, drawn: [320, 180] },
+      { restoreHistory: false, drawn: [200, 100] }
+    ])(
+      'draws a node at its mounted size after a restore of the open document, and at its saved size after a load (restoreHistory $restoreHistory)',
+      async ({ restoreHistory, drawn }) => {
+        nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+        const vueNodesMode = LiteGraph.vueNodesMode
+        LiteGraph.vueNodesMode = true
+        onTestFinished(() => {
+          LiteGraph.vueNodesMode = vueNodesMode
+        })
+        bindMountedNodeSize(app.rootGraph, toNodeId(1), () => {}).report(
+          { width: 320, height: 180 },
+          false
+        )
+
+        await app.loadGraphData(
+          workflowWithFixedIdAndOneNode(),
+          false,
+          false,
+          null,
+          { restoreHistory }
+        )
+
+        const node = app.rootGraph.getNodeById(toNodeId(1))
+        expect(Array.from(node?.size ?? [])).toEqual([200, 100])
+        expect(Array.from(node?.renderingSize ?? [])).toEqual(drawn)
+      }
+    )
+
+    it('keeps a handle through undo and redo, which rebuild the open document', async () => {
+      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+      const kept = comfy.graph.node('1')
+      assert(kept)
+
+      await app.loadGraphData(
+        workflowWithFixedIdAndOneNode(),
+        false,
+        false,
+        null,
+        {
+          restoreHistory: true
+        }
+      )
+
+      expect(kept.isDeleted).toBe(false)
+      expect(comfy.graph.node('1')).toBe(kept)
+    })
+
+    it('keeps the handle to a node an undo removed deleted, even after another node takes its id', async () => {
+      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+      const beforeAdding = structuredClone(
+        app.rootGraph.serialize()
+      ) as ComfyWorkflowJSON
+      const undone = new LGraphNode('added, then undone')
+      app.rootGraph.add(undone)
+      const kept = comfy.graph.node(undone.id)
+      assert(kept)
+
+      await app.loadGraphData(beforeAdding, false, false, null, {
+        restoreHistory: true
+      })
+      app.rootGraph.add(new LGraphNode('added after undo'))
+
+      expect(kept.isDeleted).toBe(true)
+    })
+
+    it('does not bring a handle back when redo restores the node it lost to undo', async () => {
+      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+      const beforeAdding = structuredClone(
+        app.rootGraph.serialize()
+      ) as ComfyWorkflowJSON
+      const added = new LGraphNode('added, undone, then redone')
+      app.rootGraph.add(added)
+      const afterAdding = structuredClone(
+        app.rootGraph.serialize()
+      ) as ComfyWorkflowJSON
+      const kept = comfy.graph.node(added.id)
+      assert(kept)
+
+      await app.loadGraphData(beforeAdding, false, false, null, {
+        restoreHistory: true
+      })
+      await app.loadGraphData(afterAdding, false, false, null, {
+        restoreHistory: true
+      })
+
+      expect(kept.isDeleted).toBe(true)
+      expect(comfy.graph.node(added.id)).not.toBe(kept)
+      expect(comfy.graph.node(added.id)?.isDeleted).toBe(false)
+    })
+
+    describe('through the change tracker', () => {
+      function historyOfTheOpenWorkflow() {
+        onTestFinished(attachLegacyUI(app))
+        const workflow = markLoaded(
+          new ComfyWorkflow({
+            path: 'workflows/history.json',
+            modified: 0,
+            size: 0
+          })
+        )
+        const tracker = markRaw(
+          new ChangeTracker(
+            workflow,
+            structuredClone(app.rootGraph.serialize()) as ComfyWorkflowJSON
+          )
+        )
+        workflow.changeTracker = tracker
+        workflow.adoptGraph(app.rootGraph)
+        useWorkflowStore().activeWorkflow = workflow
+        vi.mocked(useWorkflowStore().getWorkflowByPath).mockReturnValue(
+          workflow
+        )
+        mockWorkflowService.afterLoadNewGraph.mockImplementation(
+          async (_workflow: unknown, state: ComfyWorkflowJSON) => {
+            bindCanvasTracker(tracker)
+            tracker.reset(state)
+          }
+        )
+        return { tracker, workflow }
+      }
+
+      function afterLoadGraphHookThatWaits(change?: () => void) {
+        let resume = () => {}
+        const resumed = new Promise<void>((resolve) => {
+          resume = resolve
+        })
+        let started = () => {}
+        const hasStarted = new Promise<void>((resolve) => {
+          started = resolve
+        })
+        let hookRunsLeft = 1
+        mockExtensionService.invokeExtensionsAsync.mockImplementation(
+          async (hook) => {
+            if (hook !== 'afterLoadGraph' || !hookRunsLeft--) return []
+            change?.()
+            started()
+            await resumed
+            return [undefined]
+          }
+        )
+        return { started: hasStarted, resume: () => resume() }
+      }
+
+      it('keeps the recorded size of a node an undo rebuilds, where a load grows it to its content', async () => {
+        nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        class GrowsToContent extends LGraphNode {
+          override computeSize(): [number, number] {
+            return [400, 300]
+          }
+        }
+        LiteGraph.registerNodeType('GrowsToContent', GrowsToContent)
+        const saved = workflowWithFixedIdAndOneNode()
+        await app.loadGraphData(
+          {
+            ...saved,
+            nodes: saved.nodes.map((node) => ({
+              ...node,
+              type: 'GrowsToContent'
+            }))
+          },
+          false
+        )
+        const { tracker } = historyOfTheOpenWorkflow()
+        const sizeNow = () => [
+          ...(app.rootGraph.getNodeById(toNodeId(1))?.size ?? [])
+        ]
+        expect(sizeNow()).toEqual([400, 300])
+        app.rootGraph.getNodeById(toNodeId(1))?.setSize([120, 80])
+        tracker.captureCanvasState()
+        tracker.userActed()
+        const node = app.rootGraph.getNodeById(toNodeId(1))
+        assert(node)
+        node.title = 'Titled'
+        tracker.captureCanvasState()
+
+        await tracker.undo()
+
+        expect(sizeNow()).toEqual([120, 80])
+        await app.loadGraphData(
+          structuredClone(app.rootGraph.serialize()) as ComfyWorkflowJSON,
+          false
+        )
+        expect(sizeNow()).toEqual([400, 300])
+      })
+
+      async function addedProbe(comfy: ComfyHandles): Promise<NodeHandle> {
+        const added = comfy.graph.add('HandleProbe')
+        assert(added)
+        return added
+      }
+
+      describe('a pack that fits a mounted widget to its content each time the node mounts', () => {
+        function packThatFitsWhenMounted() {
+          const { comfy, packId } =
+            nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+          class Fitted extends LGraphNode {
+            constructor(title?: string) {
+              super(title ?? 'Fitted')
+              this.serialize_widgets = true
+              this.addWidget('number', 'width', 512, () => {}, {})
+            }
+          }
+          LiteGraph.registerNodeType('Fitted', Fitted)
+          const [[nodeTypeHooks]] = vi.mocked(
+            mockExtensionService.registerExtension
+          ).mock.calls
+          nodeTypeHooks.beforeRegisterNodeDef?.(
+            LiteGraph.registered_node_types.Fitted,
+            hostNodeDef('Fitted'),
+            app
+          )
+          const resized: (() => void)[] = []
+          onTestFinished(
+            comfy.defs.extend(packId, 'Fitted', (builder) =>
+              builder.onCreated((node) => {
+                const mounted = node.widgets.mount({
+                  name: 'preview',
+                  render: () => {}
+                })
+                resized.push(() => {
+                  mounted?.setHeight(40)
+                  node.fitHeight()
+                })
+              })
+            )
+          )
+          const observeResizes = () => {
+            for (const resize of resized.splice(0)) resize()
+          }
+          return { comfy, observeResizes }
+        }
+
+        it.for([
+          {
+            step: 'a widget value',
+            take: (node: NodeHandle) => node.widgets.get('width')?.setValue(513)
+          },
+          {
+            step: 'removing the node',
+            take: (node: NodeHandle) => node.remove()
+          }
+        ])(
+          'keeps redo after undoing $step, when the fit runs again as the restored node mounts',
+          async ({ take }) => {
+            const { comfy, observeResizes } = packThatFitsWhenMounted()
+            await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+            const { tracker } = historyOfTheOpenWorkflow()
+            const added = comfy.graph.add('Fitted')
+            assert(added)
+            observeResizes()
+            take(added)
+            const taken = structuredClone(
+              app.rootGraph.serialize()
+            ) as ComfyWorkflowJSON
+            const undoSteps = tracker.undoQueue.length
+
+            await tracker.undo()
+            observeResizes()
+
+            expect([
+              tracker.undoQueue.length,
+              tracker.redoQueue.length
+            ]).toEqual([undoSteps - 1, 1])
+            await tracker.redo()
+            expect(
+              ChangeTracker.graphEqual(
+                app.rootGraph.serialize() as ComfyWorkflowJSON,
+                taken
+              )
+            ).toBe(true)
+          }
+        )
+      })
+
+      describe('a pack that settles the types of a node’s slots some time after the node is created', () => {
+        const later = {
+          'a microtask': () =>
+            new Promise<void>((done) => queueMicrotask(done)),
+          'a frame': () =>
+            new Promise<void>((done) => requestAnimationFrame(() => done()))
+        }
+
+        function packThatSettlesSlotTypes(when: keyof typeof later) {
+          const { comfy, packId } =
+            nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+          class AnySwitch extends LGraphNode {
+            constructor(title?: string) {
+              super(title ?? 'AnySwitch')
+              this.addInput('any', '*')
+            }
+          }
+          LiteGraph.registerNodeType('AnySwitch', AnySwitch)
+          const [[nodeTypeHooks]] = vi.mocked(
+            mockExtensionService.registerExtension
+          ).mock.calls
+          nodeTypeHooks.beforeRegisterNodeDef?.(
+            LiteGraph.registered_node_types.AnySwitch,
+            hostNodeDef('AnySwitch'),
+            app
+          )
+          const settled: Promise<void>[] = []
+          onTestFinished(
+            comfy.defs.extend(packId, 'AnySwitch', (builder) =>
+              builder.onCreated((node) => {
+                settled.push(
+                  later[when]().then(() => {
+                    node.inputs.byName('any')?.modify({ type: '*' })
+                    node.inputs.byName('any')?.modify({ type: 'STRING' })
+                  })
+                )
+              })
+            )
+          )
+          const settle = () => Promise.all(settled.splice(0))
+          return { comfy, settle }
+        }
+
+        async function titledAfterSettling(when: keyof typeof later) {
+          const { comfy, settle } = packThatSettlesSlotTypes(when)
+          await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+          const { tracker } = historyOfTheOpenWorkflow()
+          const added = comfy.graph.add('AnySwitch')
+          assert(added)
+          await settle()
+          tracker.userActed()
+          added.setTitle('Titled by the user')
+          const titled = structuredClone(
+            app.rootGraph.serialize()
+          ) as ComfyWorkflowJSON
+          return {
+            tracker,
+            settle,
+            titled,
+            undoSteps: tracker.undoQueue.length
+          }
+        }
+
+        const queues = (tracker: ChangeTracker) => [
+          tracker.undoQueue.length,
+          tracker.redoQueue.length
+        ]
+
+        it.for(Object.keys(later) as (keyof typeof later)[])(
+          'takes what the pack settles after %s following an undo into the restored state, and keeps redo',
+          async (when) => {
+            const { tracker, settle, titled, undoSteps } =
+              await titledAfterSettling(when)
+
+            await tracker.undo()
+            await settle()
+
+            expect(queues(tracker)).toEqual([undoSteps - 1, 1])
+            await tracker.redo()
+            expect(
+              ChangeTracker.graphEqual(
+                app.rootGraph.serialize() as ComfyWorkflowJSON,
+                titled
+              )
+            ).toBe(true)
+          }
+        )
+
+        it('records each change the pack makes after the user’s next input as an undo step of its own, which drops redo', async () => {
+          const { tracker, settle, undoSteps } =
+            await titledAfterSettling('a frame')
+
+          await tracker.undo()
+          tracker.userActed()
+          await settle()
+
+          expect(queues(tracker)).toEqual([undoSteps + 1, 0])
+          await tracker.undo()
+          expect(
+            app.rootGraph.nodes.find(({ type }) => type === 'AnySwitch')
+              ?.inputs[0].type
+          ).toBe('*')
+        })
+      })
+
+      it('gives back the same handle when undo restores a node that redo removed again', async () => {
+        const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+        const { tracker } = historyOfTheOpenWorkflow()
+        const kept = await addedProbe(comfy)
+        expect(kept.remove()).toBe(true)
+        expect(tracker.undoQueue).toHaveLength(2)
+
+        await tracker.undo()
+        expect(comfy.graph.node(kept.id)).toBe(kept)
+        await tracker.redo()
+        expect(kept.isDeleted).toBe(true)
+        await tracker.undo()
+
+        expect(kept.isDeleted).toBe(false)
+        expect(comfy.graph.node(kept.id)).toBe(kept)
+        expect(kept.type).toBe('HandleProbe')
+      })
+
+      describe('a widget change made after the node is, rebuilt from the saved state', () => {
+        class ThreeWidgets extends LGraphNode {
+          constructor(title?: string) {
+            super(title ?? 'ThreeWidgets')
+            this.serialize_widgets = true
+            this.addWidget('number', 'a', 1, () => {}, {})
+            this.addWidget('number', 'b', 2, () => {}, {})
+            this.addWidget('number', 'c', 3, () => {}, {})
+          }
+        }
+
+        function savedThreeWidgets(): ComfyWorkflowJSON {
+          const workflow = workflowWithFixedIdAndOneNode()
+          return {
+            ...workflow,
+            nodes: workflow.nodes.map((node) => ({
+              ...node,
+              type: 'ThreeWidgets',
+              widgets_values: [10, 20, 30]
+            }))
+          }
+        }
+
+        function shown(): string {
+          const widgets = app.rootGraph.getNodeById(toNodeId(1))?.widgets
+          return (widgets ?? [])
+            .map(({ name, value }) => `${name}=${String(value)}`)
+            .join(' ')
+        }
+
+        async function stepsAfter(
+          named: boolean,
+          change: (widgets: WidgetCollection) => void
+        ) {
+          const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+          LiteGraph.registerNodeType('ThreeWidgets', ThreeWidgets)
+          const before = LiteGraph.namedValuesRestore
+          LiteGraph.namedValuesRestore = named
+          onTestFinished(() => {
+            LiteGraph.namedValuesRestore = before
+          })
+          await app.loadGraphData(savedThreeWidgets(), false)
+          const { tracker } = historyOfTheOpenWorkflow()
+          const node = comfy.graph.node('1')
+          assert(node)
+          change(node.widgets)
+          const made = shown()
+          await tracker.undo()
+          const undone = shown()
+          await tracker.redo()
+          const redone = shown()
+          tracker.userActed()
+          comfy.graph.node('1')?.setTitle('a later edit')
+          await tracker.undo()
+          const laterUndone = shown()
+          await app.loadGraphData(
+            structuredClone(app.rootGraph.serialize()) as ComfyWorkflowJSON,
+            false
+          )
+          return { made, undone, redone, laterUndone, reloaded: shown() }
+        }
+
+        const changes: Record<string, (widgets: WidgetCollection) => void> = {
+          reorder: (widgets) => widgets.reorder(['c', 'a', 'b']),
+          move: (widgets) => widgets.move('c', 0),
+          remove: (widgets) => {
+            widgets.remove('a')
+          },
+          add: (widgets) => {
+            widgets.add({ type: 'number', name: 'd', value: 40 })
+          }
+        }
+
+        it.for([
+          {
+            change: 'reorder',
+            named: false,
+            made: 'c=30 a=10 b=20',
+            rebuilt: 'a=30 b=10 c=20'
+          },
+          {
+            change: 'reorder',
+            named: true,
+            made: 'c=30 a=10 b=20',
+            rebuilt: 'a=10 b=20 c=30'
+          },
+          {
+            change: 'move',
+            named: false,
+            made: 'c=30 a=10 b=20',
+            rebuilt: 'a=30 b=10 c=20'
+          },
+          {
+            change: 'move',
+            named: true,
+            made: 'c=30 a=10 b=20',
+            rebuilt: 'a=10 b=20 c=30'
+          },
+          {
+            change: 'remove',
+            named: false,
+            made: 'b=20 c=30',
+            rebuilt: 'a=20 b=30 c=3'
+          },
+          {
+            change: 'remove',
+            named: true,
+            made: 'b=20 c=30',
+            rebuilt: 'a=1 b=20 c=30'
+          },
+          {
+            change: 'add',
+            named: false,
+            made: 'a=10 b=20 c=30 d=40',
+            rebuilt: 'a=10 b=20 c=30'
+          },
+          {
+            change: 'add',
+            named: true,
+            made: 'a=10 b=20 c=30 d=40',
+            rebuilt: 'a=10 b=20 c=30'
+          }
+        ])(
+          'after $change with named restore $named, undo gives back the state before it, and redo, a later undo and a reload give the type’s widgets with the values the host restores',
+          async ({ change, named, made, rebuilt }) => {
+            const steps = await stepsAfter(named, changes[change])
+
+            expect(steps).toEqual({
+              made,
+              undone: 'a=10 b=20 c=30',
+              redone: rebuilt,
+              laterUndone: rebuilt,
+              reloaded: rebuilt
+            })
+          }
+        )
+      })
+
+      function showTheRootGraph() {
+        useComfyApiStore().host.provideCanvas({
+          visibleGraph: () => app.rootGraph,
+          canvas: () => null,
+          followMoves: () => () => {},
+          followDragEnds: () => () => {}
+        })
+      }
+
+      it('reports what a pack changes, not what an undo or redo gives back, and a saved mode or color the rebuilt node did not start with', async () => {
+        const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+        showTheRootGraph()
+        const { tracker } = historyOfTheOpenWorkflow()
+        const heard: string[] = []
+        onTestFinished(
+          comfy.onNodeChanged(({ property, to }) =>
+            heard.push(`${property} ${String(to)}`)
+          )
+        )
+        const node = comfy.graph.node('1')
+        assert(node)
+        node.setTitle('Renamed')
+        node.setMode('bypass')
+        node.setColor('#123456')
+
+        expect(heard.splice(0)).toEqual([
+          'title Renamed',
+          'mode bypass',
+          'color #123456'
+        ])
+
+        const heardPerStep: string[][] = []
+        for (const step of ['undo', 'undo', 'undo', 'redo', 'redo', 'redo']) {
+          await (step === 'undo' ? tracker.undo() : tracker.redo())
+          heardPerStep.push(heard.splice(0))
+        }
+
+        expect(node.getTitle()).toBe('Renamed')
+        expect(heardPerStep).toEqual([
+          ['mode bypass'],
+          [],
+          [],
+          [],
+          ['mode bypass'],
+          ['mode bypass', 'color #123456']
+        ])
+
+        await app.loadGraphData(
+          structuredClone(app.rootGraph.serialize()) as ComfyWorkflowJSON,
+          false
+        )
+
+        expect(heard).toEqual(['mode bypass', 'color #123456'])
+      })
+
+      it('gives back the same handle to a node in a subgraph when undo restores the subgraph node that redo removed again', async () => {
+        const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+        onTestFinished(enableSubgraphNodeCreation(app.rootGraph))
+        const subgraph = app.rootGraph.createSubgraph(createTestSubgraphData())
+        const interior = LiteGraph.createNode('HandleProbe')
+        assert(interior)
+        subgraph.add(interior)
+        const placement = createTestSubgraphNode(subgraph, { id: 100 })
+        app.rootGraph.add(placement)
+        const { tracker } = historyOfTheOpenWorkflow()
+        const kept = comfy.graph.subgraphs()[0]?.node(String(interior.id))
+        assert(kept)
+        expect(comfy.graph.node(String(placement.id))?.remove()).toBe(true)
+
+        await tracker.undo()
+        await tracker.redo()
+        expect(app.rootGraph.subgraphs.has(subgraph.id)).toBe(false)
+        expect(kept.isDeleted).toBe(true)
+        await tracker.undo()
+
+        expect(kept.isDeleted).toBe(false)
+        expect(comfy.graph.subgraphs()[0]?.node(String(interior.id))).toBe(kept)
+      })
+
+      it.for([
+        {
+          format: 'a workflow',
+          load: () => app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+        },
+        {
+          format: 'API JSON',
+          load: () =>
+            app.loadApiJson(
+              { '1': { class_type: 'HandleProbe', inputs: {} } },
+              'probe.json'
+            )
+        },
+        { format: 'an A1111 image', load: () => importA1111ImageWithProbe() }
+      ])(
+        'makes an edit a pack makes when told $format loaded the first undo step, marking the workflow modified',
+        async ({ load }) => {
+          const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+          await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+          const { tracker, workflow } = historyOfTheOpenWorkflow()
+          const unsubscribe = comfy.onWorkflowLoaded(() =>
+            comfy.graph.node('1')?.setTitle('Set when loaded')
+          )
+          await load()
+          unsubscribe()
+
+          expect(tracker.undoQueue).toHaveLength(1)
+          expect(workflow.isModified).toBe(true)
+          comfy.graph.node('1')?.setTitle('Edited by the user')
+          await tracker.undo()
+
+          expect(app.rootGraph.getNodeById(toNodeId(1))?.title).toBe(
+            'Set when loaded'
+          )
+          await tracker.undo()
+          expect(app.rootGraph.getNodeById(toNodeId(1))?.title).not.toBe(
+            'Set when loaded'
+          )
+          expect(workflow.isModified).toBe(false)
+        }
+      )
+
+      const loadFormats = [
+        {
+          format: 'a workflow',
+          load: () => app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+        },
+        {
+          format: 'API JSON',
+          load: () =>
+            app.loadApiJson(
+              { '1': { class_type: 'HandleProbe', inputs: {} } },
+              'probe.json'
+            )
+        },
+        { format: 'an A1111 image', load: () => importA1111ImageWithProbe() }
+      ]
+
+      it.for(loadFormats)(
+        'keeps what an afterLoadGraph hook changes when $format loads as part of the loaded workflow, which the next undo does not take back',
+        async ({ load }) => {
+          const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+          await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+          const { tracker, workflow } = historyOfTheOpenWorkflow()
+          let hookRunsLeft = 1
+          mockExtensionService.invokeExtensionsAsync.mockImplementation(
+            async (hook) => {
+              const node = app.rootGraph.nodes.at(0)
+              if (hook !== 'afterLoadGraph' || !node || !hookRunsLeft--)
+                return []
+              node.title = 'Set by a hook'
+              return [undefined]
+            }
+          )
+          await load()
+
+          expect(tracker.undoQueue).toHaveLength(0)
+          expect(workflow.isModified).toBe(false)
+          comfy.graph.nodes()[0]?.setTitle('Edited by the user')
+          const restores = vi.spyOn(app, 'loadGraphData')
+          await tracker.undo()
+
+          expect(app.rootGraph.nodes[0]?.title).toBe('Set by a hook')
+          expect(
+            restores.mock.calls.map(
+              ([, , , , options]) => options?.restoreHistory
+            )
+          ).toEqual([true])
+        }
+      )
+
+      it.for(loadFormats)(
+        'makes a user edit while an afterLoadGraph hook of $format waits an undo step that marks the workflow modified, after what the hook changed first',
+        async ({ load }) => {
+          nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+          await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+          const { tracker, workflow } = historyOfTheOpenWorkflow()
+          const hook = afterLoadGraphHookThatWaits(() => {
+            const node = app.rootGraph.nodes.at(0)
+            if (node) node.title = 'Set by a hook'
+          })
+          const loading = load()
+          await hook.started
+          tracker.userActed()
+          const node = app.rootGraph.nodes[0]
+          assert(node)
+          node.color = '#123456'
+          hook.resume()
+          await loading
+
+          expect(tracker.undoQueue).toHaveLength(1)
+          expect(workflow.isModified).toBe(true)
+          await tracker.undo()
+          expect(app.rootGraph.nodes[0]?.color).toBeUndefined()
+          expect(app.rootGraph.nodes[0]?.title).toBe('Set by a hook')
+          expect(workflow.isModified).toBe(false)
+        }
+      )
+
+      it('makes a user edit while an afterLoadGraph hook of an undo waits an undo step of its own, which drops redo', async () => {
+        const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+        const { tracker } = historyOfTheOpenWorkflow()
+        comfy.graph.node('1')?.setTitle('Edited by the user')
+        const hook = afterLoadGraphHookThatWaits()
+        const undoing = tracker.undo()
+        await hook.started
+        tracker.userActed()
+        const node = app.rootGraph.nodes[0]
+        assert(node)
+        node.color = '#123456'
+        hook.resume()
+        await undoing
+
+        expect(tracker.redoQueue).toHaveLength(0)
+        expect(tracker.undoQueue).toHaveLength(1)
+        await tracker.undo()
+        expect(app.rootGraph.nodes[0]?.color).toBeUndefined()
+        expect(app.rootGraph.nodes[0]?.title).toBe('HandleProbe')
+      })
+
+      it.for([
+        {
+          kind: 'a load',
+          reload: async () => {
+            await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+          }
+        },
+        {
+          kind: 'an undo',
+          reload: (tracker: ChangeTracker) => tracker.undo()
+        }
+      ])(
+        'keeps an edit an afterLoadGraph hook makes through a handle during $kind in the state it loads, which the next user undo does not take back',
+        async ({ reload }) => {
+          const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+          await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+          const { tracker } = historyOfTheOpenWorkflow()
+          comfy.graph.node('1')?.setColor('#000000')
+          const edits: (boolean | undefined)[] = []
+          let hookRunsLeft = 1
+          mockExtensionService.invokeExtensionsAsync.mockImplementation(
+            async (hook) => {
+              if (hook !== 'afterLoadGraph' || !hookRunsLeft--) return []
+              edits.push(comfy.graph.node('1')?.setTitle('Set by a hook'))
+              return [undefined]
+            }
+          )
+          await reload(tracker)
+          const undoAfterLoad = tracker.undoQueue.length
+
+          tracker.userActed()
+          expect(comfy.graph.node('1')?.setMode('bypass')).toBe(true)
+          expect(comfy.graph.node('1')?.getMode()).toBe('bypass')
+          await tracker.undo()
+
+          expect(edits).toEqual([true])
+          expect(comfy.graph.node('1')?.getMode()).toBe('always')
+          expect(tracker.undoQueue).toHaveLength(undoAfterLoad)
+          expect(app.rootGraph.getNodeById(toNodeId(1))?.title).toBe(
+            'Set by a hook'
+          )
+        }
+      )
+
+      it('takes what an afterLoadGraph hook changes in a reload of the open workflow without making the undo before it a load', async () => {
+        const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+        const { tracker } = historyOfTheOpenWorkflow()
+        comfy.graph.node('1')?.setTitle('Edited by the user')
+        let hookRunsLeft = 1
+        mockExtensionService.invokeExtensionsAsync.mockImplementation(
+          async (hook) => {
+            const node = app.rootGraph.nodes.at(0)
+            if (hook !== 'afterLoadGraph' || !node || !hookRunsLeft--) return []
+            node.color = '#123456'
+            return [undefined]
+          }
+        )
+        await app.loadGraphData(structuredClone(tracker.activeState), false)
+        expect(app.rootGraph.nodes[0]?.color).toBe('#123456')
+        expect(tracker.activeState.nodes[0]?.color).toBe('#123456')
+        const restores = vi.spyOn(app, 'loadGraphData')
+
+        await tracker.undo()
+
+        expect(
+          restores.mock.calls.map(
+            ([, , , , options]) => options?.restoreHistory
+          )
+        ).toEqual([true])
+      })
+
+      it('refuses an edit a beforeConfigureGraph hook makes during an undo, which the restore would overwrite, and keeps undo and redo whole', async () => {
+        const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+        const { tracker } = historyOfTheOpenWorkflow()
+        const titleNow = () => app.rootGraph.getNodeById(toNodeId(1))?.title
+        const titlesIn = (states: ComfyWorkflowJSON[]) =>
+          states.map((state) => state.nodes[0]?.title)
+        const before = comfy.graph.node('1')
+        assert(before)
+        expect(before.setTitle('Edited before the undo')).toBe(true)
+        expect(tracker.activeState.nodes[0]?.title).toBe(
+          'Edited before the undo'
+        )
+        expect(tracker.undoQueue).toHaveLength(1)
+        const edits: (boolean | undefined)[] = []
+        let hookRunsLeft = 1
+        mockExtensionService.invokeExtensionsAsync.mockImplementation(
+          async (hook) => {
+            if (hook !== 'beforeConfigureGraph' || !hookRunsLeft--) return []
+            edits.push(
+              before.setTitle('Set during the undo'),
+              comfy.graph.node('1')?.setTitle('Set during the undo too')
+            )
+            return []
+          }
+        )
+
+        await tracker.undo()
+
+        expect(edits).toEqual([false, false])
+        expect(titleNow()).toBe('HandleProbe')
+        expect(tracker.undoQueue).toHaveLength(0)
+        expect(titlesIn(tracker.redoQueue)).toEqual(['Edited before the undo'])
+        expect(before.isDeleted).toBe(false)
+        expect(comfy.graph.node('1')).toBe(before)
+        await tracker.redo()
+        expect(titleNow()).toBe('Edited before the undo')
+        await tracker.undo()
+        expect(titleNow()).toBe('HandleProbe')
+        tracker.userActed()
+        expect(before.setTitle('Edited after the undo')).toBe(true)
+        expect(tracker.activeState.nodes[0]?.title).toBe(
+          'Edited after the undo'
+        )
+        expect(tracker.undoQueue).toHaveLength(1)
+        expect(tracker.redoQueue).toHaveLength(0)
+        await tracker.undo()
+        expect(titleNow()).toBe('HandleProbe')
+      })
+      it.for(['a history restore', 'an undo across a load'])(
+        'keeps an onWorkflowLoaded edit made during %s in the restored state, so the next undo leaves it and redo is kept',
+        async (kind) => {
+          const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+          await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+          const { tracker } = historyOfTheOpenWorkflow()
+          comfy.graph.node('1')?.setTitle('Edited by the user')
+          if (kind === 'an undo across a load') {
+            const replacement = workflowWithFixedIdAndOneNode()
+            replacement.nodes[0].title = 'Replacement'
+            await app.loadGraphData(replacement, false)
+          }
+          let armed = true
+          onTestFinished(
+            comfy.onWorkflowLoaded(() => {
+              if (!armed) return
+              armed = false
+              comfy.graph.node('1')?.setColor('#123456')
+            })
+          )
+
+          await tracker.undo()
+          const redoAfterUndo = tracker.redoQueue.length
+          tracker.userActed()
+          tracker.captureCanvasState()
+          const redoAfterClick = tracker.redoQueue.length
+          comfy.graph.node('1')?.setMode('bypass')
+          await tracker.undo()
+
+          expect(redoAfterClick).toBe(redoAfterUndo)
+          expect(app.rootGraph.getNodeById(toNodeId(1))?.color).toBe('#123456')
+        }
+      )
+
+      it('retires the handle to a node of a replacement load when undo goes back across that load', async () => {
+        const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+        const { tracker } = historyOfTheOpenWorkflow()
+        comfy.graph.node('1')?.setTitle('Before the replacement')
+        const replacement = workflowWithFixedIdAndOneNode()
+        replacement.nodes[0].title = 'Replacement'
+        await app.loadGraphData(replacement, false)
+        const replacementNode = comfy.graph.node('1')
+        assert(replacementNode)
+
+        await tracker.undo()
+
+        expect(app.rootGraph.getNodeById(toNodeId(1))?.title).toBe(
+          'HandleProbe'
+        )
+        expect(replacementNode.isDeleted).toBe(true)
+        expect(replacementNode.getTitle()).toBeUndefined()
+      })
+
+      it('gives a removal hook the pack’s own handle when redo removes a node undo restored, and undo gives that handle back', async () => {
+        const { comfy, packId } =
+          nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        const [[nodeTypeHooks]] = vi.mocked(
+          mockExtensionService.registerExtension
+        ).mock.calls
+        nodeTypeHooks.beforeRegisterNodeDef?.(
+          LiteGraph.registered_node_types.HandleProbe,
+          hostNodeDef('HandleProbe'),
+          app
+        )
+        const removed: NodeHandle[] = []
+        onTestFinished(
+          comfy.defs.extend(packId, 'HandleProbe', (builder) =>
+            builder.onRemoved((node) => removed.push(node))
+          )
+        )
+        await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+        const { tracker } = historyOfTheOpenWorkflow()
+        const kept = await addedProbe(comfy)
+        expect(kept.remove()).toBe(true)
+        await tracker.undo()
+        expect(comfy.graph.node(kept.id)).toBe(kept)
+        removed.length = 0
+
+        await tracker.redo()
+        const removedByRedo = removed.filter(({ id }) => id === kept.id)
+        await tracker.undo()
+
+        expect(removedByRedo).toEqual([kept])
+        expect(removedByRedo[0]).toBe(kept)
+        expect(kept.isDeleted).toBe(false)
+        expect(comfy.graph.node(kept.id)).toBe(kept)
+      })
+
+      it('gives a removal hook the pack’s own widget handle, still reading its widget, when redo removes a node undo restored', async () => {
+        const { comfy, packId } =
+          nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        const [[nodeTypeHooks]] = vi.mocked(
+          mockExtensionService.registerExtension
+        ).mock.calls
+        nodeTypeHooks.beforeRegisterNodeDef?.(
+          LiteGraph.registered_node_types.HandleProbe,
+          hostNodeDef('HandleProbe'),
+          app
+        )
+        const removed: [string, WidgetHandle | undefined, unknown][] = []
+        onTestFinished(
+          comfy.defs.extend(packId, 'HandleProbe', (builder) => {
+            builder.onCreated((node) => {
+              node.widgets.add({ type: 'number', name: 'level', value: 3 })
+            })
+            builder.onRemoved((node) => {
+              const widget = node.widgets.get('level')
+              removed.push([node.id, widget, widget?.getValue()])
+            })
+          })
+        )
+        await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+        const { tracker } = historyOfTheOpenWorkflow()
+        const kept = await addedProbe(comfy)
+        expect(kept.remove()).toBe(true)
+        await tracker.undo()
+        const keptWidget = kept.widgets.get('level')
+        assert(keptWidget)
+        removed.length = 0
+
+        await tracker.redo()
+        const [[, widget, value], ...more] = removed.filter(
+          ([id]) => id === kept.id
+        )
+
+        expect(more).toEqual([])
+        expect(widget).toBe(keptWidget)
+        expect(value).toBe(3)
+      })
+
+      it('retires the handle when undo goes back to before the node was added, so redo does not bring it back, and the next node added gets a new id', async () => {
+        const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+        const { tracker } = historyOfTheOpenWorkflow()
+        const kept = await addedProbe(comfy)
+        expect(kept.remove()).toBe(true)
+
+        await tracker.undo()
+        await tracker.undo()
+        expect(kept.isDeleted).toBe(true)
+        await tracker.redo()
+        const redone = comfy.graph.node(kept.id)
+        assert(redone)
+        expect(redone).not.toBe(kept)
+        expect(redone.isDeleted).toBe(false)
+        expect(kept.isDeleted).toBe(true)
+        await tracker.undo()
+        tracker.userActed()
+        const next = await addedProbe(comfy)
+
+        expect(next.id).not.toBe(kept.id)
+        expect(comfy.graph.node(kept.id)).toBeUndefined()
+        expect(kept.isDeleted).toBe(true)
+        expect(tracker.redoQueue).toHaveLength(0)
+      })
+
+      it('runs the serializers of a loaded graph once when no load hook ran, and again to take what one changed', async () => {
+        nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        let serialized = 0
+        class CountsItsSerializations extends LGraphNode {
+          override onSerialize() {
+            serialized++
+          }
+        }
+        LiteGraph.registerNodeType(
+          'CountsItsSerializations',
+          CountsItsSerializations
+        )
+        const saved = workflowWithFixedIdAndOneNode()
+        const counted = {
+          ...saved,
+          nodes: saved.nodes.map((node) => ({
+            ...node,
+            type: 'CountsItsSerializations'
+          }))
+        }
+        await app.loadGraphData(structuredClone(counted), false)
+        const { tracker } = historyOfTheOpenWorkflow()
+
+        serialized = 0
+        await app.loadGraphData(structuredClone(counted), false)
+        const withoutHooks = serialized
+        mockExtensionService.invokeExtensionsAsync.mockImplementation(
+          async (hook) => {
+            if (hook !== 'afterLoadGraph') return []
+            const node = app.rootGraph.nodes.at(0)
+            if (node) node.title = 'Set by a hook'
+            return [undefined]
+          }
+        )
+        serialized = 0
+        await app.loadGraphData(structuredClone(counted), false)
+
+        expect([withoutHooks, serialized]).toEqual([1, 2])
+        expect(tracker.activeState.nodes[0]?.title).toBe('Set by a hook')
+      })
+
+      describe('a saved workflow opened with a recovered draft', () => {
+        const AUTOSAVE_DELAY = 1000
+
+        async function recoveredDraft() {
+          const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+          onTestFinished(attachLegacyUI(app))
+          const service = await useRealWorkflowService()
+          const workflowStore = useRealWorkflowLifecycle()
+          Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
+          const saved = workflowWithFixedIdAndOneNode()
+          const draft = workflowWithFixedIdAndOneNode()
+          draft.nodes[0].title = 'Edited in the draft'
+          const workflow = new ComfyWorkflow({
+            path: 'workflows/draft.json',
+            modified: 0,
+            size: 0
+          })
+          workflow.originalContent = JSON.stringify(saved)
+          workflow.content = JSON.stringify(draft)
+          const tracker = markRaw(new ChangeTracker(workflow, saved))
+          tracker.activeState = draft
+          workflow.changeTracker = tracker
+          workflow.isModified = true
+          workflowStore.attachWorkflow(workflow)
+          return { comfy, service, workflow, tracker }
+        }
+
+        function afterLoadGraphHook(change: () => void = () => {}) {
+          mockExtensionService.invokeExtensionsAsync.mockImplementation(
+            async (hook) => {
+              if (hook !== 'afterLoadGraph') return []
+              change()
+              return [undefined]
+            }
+          )
+        }
+
+        function autoSaveAfterDelay() {
+          useSettingStore().settingValues['Comfy.Workflow.AutoSave'] =
+            'after delay'
+          useSettingStore().settingValues['Comfy.Workflow.AutoSaveDelay'] =
+            AUTOSAVE_DELAY
+          mockWorkflowService.saveWorkflow.mockResolvedValue(true)
+          const { unmount } = render(
+            defineComponent({
+              setup() {
+                useWorkflowAutoSave()
+                return () => null
+              }
+            })
+          )
+          onTestFinished(unmount)
+          return mockWorkflowService.saveWorkflow
+        }
+
+        it('schedules no save when it opens, though a load hook ran, and one save for the next edit', async () => {
+          const { comfy, service, workflow } = await recoveredDraft()
+          afterLoadGraphHook()
+          const saves = autoSaveAfterDelay()
+
+          await expect(service.openWorkflow(workflow)).resolves.toBe(true)
+          await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY)
+
+          expect(workflow.isModified).toBe(true)
+          expect(saves).not.toHaveBeenCalled()
+          expect(comfy.graph.node('1')?.setTitle('Edited after opening')).toBe(
+            true
+          )
+          await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY)
+          expect(saves).toHaveBeenCalledOnce()
+        })
+
+        it('keeps what a load hook changes in the loaded draft and the saved file as the baseline, so undoing the next edit leaves the draft modified', async () => {
+          const { comfy, service, workflow, tracker } = await recoveredDraft()
+          let hookRunsLeft = 1
+          afterLoadGraphHook(() => {
+            const node = app.rootGraph.nodes.at(0)
+            if (node && hookRunsLeft--) node.color = '#123456'
+          })
+
+          await service.openWorkflow(workflow)
+          expect(tracker.undoQueue).toHaveLength(0)
+          expect(comfy.graph.node('1')?.setTitle('Edited by the user')).toBe(
+            true
+          )
+          expect(tracker.undoQueue).toHaveLength(1)
+          await tracker.undo()
+
+          const node = app.rootGraph.getNodeById(toNodeId(1))
+          expect([node?.title, node?.color]).toEqual([
+            'Edited in the draft',
+            '#123456'
+          ])
+          expect(tracker.initialState.nodes[0]?.title).toBeUndefined()
+          expect(tracker.initialState.nodes[0]?.color).toBeUndefined()
+          expect(workflow.isModified).toBe(true)
+        })
+      })
+    })
+
+    it('retires the handle to a node undo removed before the load hands the graph to extensions', async () => {
+      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+      const beforeAdding = structuredClone(
+        app.rootGraph.serialize()
+      ) as ComfyWorkflowJSON
+      const undone = new LGraphNode('added, then undone')
+      app.rootGraph.add(undone)
+      const kept = comfy.graph.node(undone.id)
+      assert(kept)
+      let added = false
+      mockExtensionService.invokeExtensions.mockImplementation((hook) => {
+        if (hook === 'loadedGraphNode' && !added) {
+          added = true
+          app.rootGraph.add(new LGraphNode('added by an extension on load'))
+        }
+        return []
+      })
+
+      await app.loadGraphData(beforeAdding, false, false, null, {
+        restoreHistory: true
+      })
+
+      expect(added).toBe(true)
+      expect(app.rootGraph.getNodeById(undone.id)?.title).toBe(
+        'added by an extension on load'
+      )
+      expect(kept.isDeleted).toBe(true)
+    })
+
+    it('retires the handle to a node an undo removed before a restored node can give its id to a node it adds', async () => {
+      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      const spawned: (NodeHandle | undefined)[] = []
+      class AddsANodeOnRestore extends LGraphNode {
+        static adding = false
+        override onAdded(graph: LGraph) {
+          if (!AddsANodeOnRestore.adding) return
+          const added = new LGraphNode('added by a restored node')
+          added.addWidget('number', 'level', 2, () => {})
+          graph.add(added)
+          spawned.push(comfy.graph.node(String(added.id)))
+        }
+      }
+      LiteGraph.registerNodeType('AddsANodeOnRestore', AddsANodeOnRestore)
+      onTestFinished(() => {
+        AddsANodeOnRestore.adding = false
+      })
+      await app.loadGraphData(
+        {
+          ...workflowWithFixedIdAndOneNode(),
+          nodes: workflowWithFixedIdAndOneNode().nodes.map((node) => ({
+            ...node,
+            type: 'AddsANodeOnRestore'
+          }))
+        },
+        false
+      )
+      const beforeAdding = structuredClone(
+        app.rootGraph.serialize()
+      ) as ComfyWorkflowJSON
+      const undone = new LGraphNode('added, then undone')
+      undone.addWidget('number', 'level', 1, () => {})
+      app.rootGraph.add(undone)
+      const kept = comfy.graph.node(String(undone.id))
+      assert(kept)
+      const keptWidget = kept.widgets.get('level')
+      assert(keptWidget)
+
+      AddsANodeOnRestore.adding = true
+      await app.loadGraphData(beforeAdding, false, false, null, {
+        restoreHistory: true
+      })
+
+      const [taken] = spawned
+      expect(taken?.id).toBe(kept.id)
+      expect(kept.isDeleted).toBe(true)
+      expect(taken).not.toBe(kept)
+      expect(taken?.isDeleted).toBe(false)
+      expect(comfy.graph.node(kept.id)).toBe(taken)
+      expect(keptWidget.getValue()).toBeUndefined()
+      expect(taken?.widgets.get('level')?.getValue()).toBe(2)
+    })
+
+    it.for(['a legacy onRemoved', 'a V4 onRemoved hook'])(
+      'retires a handle %s first takes while an undo removes its node, before a restored node gives that id to a node it adds',
+      async (removal) => {
+        const { comfy, packId } =
+          nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        const takenInRemoval: (NodeHandle | undefined)[] = []
+        const spawned: (NodeHandle | undefined)[] = []
+        class RemovedByUndo extends LGraphNode {
+          override onRemoved() {
+            if (removal === 'a legacy onRemoved')
+              takenInRemoval.push(comfy.graph.node(String(this.id)))
+          }
+        }
+        class AddsANodeOnRestore extends LGraphNode {
+          static adding = false
+          override onAdded(graph: LGraph) {
+            if (!AddsANodeOnRestore.adding) return
+            AddsANodeOnRestore.adding = false
+            const added = new LGraphNode('added by a restored node')
+            graph.add(added)
+            spawned.push(comfy.graph.node(String(added.id)))
+          }
+        }
+        LiteGraph.registerNodeType('RemovedByUndo', RemovedByUndo)
+        LiteGraph.registerNodeType('AddsANodeOnRestore', AddsANodeOnRestore)
+        onTestFinished(() => {
+          AddsANodeOnRestore.adding = false
+        })
+        if (removal === 'a V4 onRemoved hook') {
+          const [[nodeTypeHooks]] = vi.mocked(
+            mockExtensionService.registerExtension
+          ).mock.calls
+          nodeTypeHooks.beforeRegisterNodeDef?.(
+            LiteGraph.registered_node_types.RemovedByUndo,
+            hostNodeDef('RemovedByUndo'),
+            app
+          )
+          onTestFinished(
+            comfy.defs.extend(packId, 'RemovedByUndo', (builder) =>
+              builder.onRemoved((node) => takenInRemoval.push(node))
+            )
+          )
+        }
+        await app.loadGraphData(
+          {
+            ...workflowWithFixedIdAndOneNode(),
+            nodes: workflowWithFixedIdAndOneNode().nodes.map((node) => ({
+              ...node,
+              type: 'AddsANodeOnRestore'
+            }))
+          },
+          false
+        )
+        const beforeAdding = structuredClone(
+          app.rootGraph.serialize()
+        ) as ComfyWorkflowJSON
+        const undone = LiteGraph.createNode('RemovedByUndo')
+        assert(undone)
+        app.rootGraph.add(undone)
+
+        AddsANodeOnRestore.adding = true
+        await app.loadGraphData(beforeAdding, false, false, null, {
+          restoreHistory: true
+        })
+
+        const [removed] = takenInRemoval
+        const [taken] = spawned
+        expect(taken?.id).toBe(String(undone.id))
+        expect(removed?.id).toBe(String(undone.id))
+        expect(removed).not.toBe(taken)
+        expect(removed?.isDeleted).toBe(true)
+        expect(removed?.getTitle()).toBeUndefined()
+        expect(comfy.graph.node(String(undone.id))).toBe(taken)
+      }
+    )
+
+    it('keeps the handle to a node an undo would remove when a listener cancels the configure', async () => {
+      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+      const beforeAdding = structuredClone(
+        app.rootGraph.serialize()
+      ) as ComfyWorkflowJSON
+      const kept = comfy.graph.add('HandleProbe')
+      assert(kept)
+      let vetoes = 0
+      app.rootGraph.events.addEventListener('configuring', (event) => {
+        vetoes++
+        event.preventDefault()
+      })
+
+      await app.loadGraphData(beforeAdding, false, false, null, {
+        restoreHistory: true
+      })
+
+      expect(vetoes).toBe(1)
+      expect(app.rootGraph.getNodeById(toNodeId(kept.id))).toBeDefined()
+      expect(kept.isDeleted).toBe(false)
+      expect(kept.getTitle()).toBe('HandleProbe')
+      expect(comfy.graph.node(kept.id)).toBe(kept)
+    })
+
+    it('retires the handle to a node a failed undo lost, even after another node is added', async () => {
+      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      class FailsToConfigure extends LGraphNode {
+        static failing = false
+        override onConfigure() {
+          if (FailsToConfigure.failing) throw new Error('onConfigure failed')
+        }
+      }
+      LiteGraph.registerNodeType('FailsToConfigure', FailsToConfigure)
+      onTestFinished(() => {
+        FailsToConfigure.failing = false
+      })
+      await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+      const fragile = LiteGraph.createNode('FailsToConfigure')
+      assert(fragile)
+      app.rootGraph.add(fragile)
+      const beforeAdding = structuredClone(
+        app.rootGraph.serialize()
+      ) as ComfyWorkflowJSON
+      const undone = new LGraphNode('added, then lost by the failed undo')
+      app.rootGraph.add(undone)
+      const kept = comfy.graph.node(undone.id)
+      assert(kept)
+
+      FailsToConfigure.failing = true
+      await expect(
+        app.loadGraphData(beforeAdding, false, false, null, {
+          restoreHistory: true
+        })
+      ).resolves.toBe(false)
+      FailsToConfigure.failing = false
+      app.rootGraph.add(new LGraphNode('added after the failed undo'))
+
+      expect(kept.isDeleted).toBe(true)
+      expect(kept.getTitle()).toBeUndefined()
+    })
+
+    describe('a mounted widget a pack listens to', () => {
+      function packThatMountsAndListens() {
+        const { comfy, packId } =
+          nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        const [[nodeTypeHooks]] = vi.mocked(
+          mockExtensionService.registerExtension
+        ).mock.calls
+        nodeTypeHooks.beforeRegisterNodeDef?.(
+          LiteGraph.registered_node_types.HandleProbe,
+          hostNodeDef('HandleProbe'),
+          app
+        )
+        const heard: string[] = []
+        onTestFinished(
+          comfy.defs.extend(packId, 'HandleProbe', (builder) => {
+            builder.setSerializeWidgets(true)
+            builder.onCreated((node) => {
+              const mounted = node.widgets.mount({
+                name: 'm',
+                defaultValue: 'default',
+                render: () => {}
+              })
+              mounted?.on('change', (to, from) =>
+                heard.push(`change ${String(from)} ${String(to)}`)
+              )
+              mounted?.on('activate', (value) =>
+                heard.push(`activate ${String(value)}`)
+              )
+            })
+          })
+        )
+        return { heard }
+      }
+
+      function savedWithValue(value: string): ComfyWorkflowJSON {
+        const workflow = workflowWithFixedIdAndOneNode()
+        return {
+          ...workflow,
+          nodes: workflow.nodes.map((node) => ({
+            ...node,
+            widgets_values: [value]
+          }))
+        }
+      }
+
+      function mountedWidget() {
+        const widget = app.rootGraph
+          .getNodeById(toNodeId(1))
+          ?.widgets?.find(({ name }) => name === 'm')
+        assert(widget instanceof BaseWidget)
+        return widget
+      }
+
+      it('hears nothing while a load or an undo restores its value, and hears the next commit', async () => {
+        const { heard } = packThatMountsAndListens()
+
+        await app.loadGraphData(savedWithValue('loaded'), false)
+        await app.loadGraphData(savedWithValue('undone'), false, false, null, {
+          restoreHistory: true
+        })
+
+        expect(mountedWidget().value).toBe('undone')
+        expect(heard).toEqual([])
+
+        mountedWidget().value = 'typed'
+
+        expect(heard).toEqual(['change undone typed', 'activate typed'])
+      })
+
+      it('hears a canvas commit once as a change and twice as an activation, as the DOM widget runs its callback twice', async () => {
+        const { heard } = packThatMountsAndListens()
+        await app.loadGraphData(savedWithValue('loaded'), false)
+        const node = app.rootGraph.getNodeById(toNodeId(1))
+        assert(node)
+
+        mountedWidget().setValue('typed', { node })
+
+        expect(heard).toEqual([
+          'change loaded typed',
+          'activate typed',
+          'activate typed'
+        ])
+      })
+
+      it('hears nothing while the host suppresses change capture for an import, and hears again after', async () => {
+        const { heard } = packThatMountsAndListens()
+        await app.loadGraphData(savedWithValue('loaded'), false)
+
+        const release = beginChangeCaptureSuppression()
+        mountedWidget().value = 'imported'
+        release()
+        mountedWidget().value = 'typed'
+
+        expect(heard).toEqual(['change imported typed', 'activate typed'])
+      })
+    })
+
+    it('retires the handles of the open document when a load freezes it, and gives working ones once that load is replaced before it configures the graph', async () => {
+      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+      const outgoing = comfy.graph.node('1')
+      assert(outgoing)
+      let checks = 0
+
+      await expect(
+        app.loadGraphData(workflowWithFixedIdAndOneNode(), false, true, null, {
+          isCurrent: () => ++checks === 1
+        })
+      ).resolves.toBe(false)
+
+      expect(checks).toBeGreaterThan(1)
+      expect(outgoing.isDeleted).toBe(true)
+      const fresh = comfy.graph.node('1')
+      expect(fresh).not.toBe(outgoing)
+      expect(fresh?.setTitle('Still on screen')).toBe(true)
+      expect(app.rootGraph.getNodeById(toNodeId(1))?.title).toBe(
+        'Still on screen'
+      )
+    })
+
+    it('gives working handles in the open document once a load that froze it fails before it configures the graph', async () => {
+      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+      mockExtensionService.invokeExtensionsAsync.mockImplementation(
+        async (hook) => {
+          if (hook === 'beforeConfigureGraph') throw new Error('Refused')
+          return []
+        }
+      )
+
+      await expect(
+        app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+      ).resolves.toBe(false)
+
+      expect(comfy.graph.node('1')?.setTitle('Still on screen')).toBe(true)
+      expect(app.rootGraph.getNodeById(toNodeId(1))?.title).toBe(
+        'Still on screen'
+      )
+    })
+
+    it('refuses an edit through a handle to the outgoing document once the load freezes it, through a handle taken before or after the freeze', async () => {
+      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+      const before = comfy.graph.node('1')
+      assert(before)
+      const edits: (boolean | undefined)[] = []
+      let takenDuringLoad: NodeHandle | undefined
+      mockExtensionService.invokeExtensionsAsync.mockImplementation(
+        async (hook) => {
+          if (hook !== 'beforeConfigureGraph') return []
+          takenDuringLoad = comfy.graph.node('1')
+          edits.push(
+            before.setTitle('Lost'),
+            takenDuringLoad?.setTitle('Lost too')
+          )
+          return []
+        }
+      )
+
+      await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+
+      expect(edits).toEqual([false, false])
+      expect(takenDuringLoad?.isDeleted).toBe(true)
+      expect(comfy.graph.node('1')?.isDeleted).toBe(false)
+      expect(comfy.graph.node('1')).not.toBe(takenDuringLoad)
+    })
+
+    it.for([{ clean: true }, { clean: false }])(
+      'refuses an edit to the graph between the freeze and the configure, which would discard it (clean $clean)',
+      async ({ clean }) => {
+        const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+        const staged: (NodeHandle | undefined)[] = []
+        let hookRunsLeft = 1
+        mockExtensionService.invokeExtensionsAsync.mockImplementation(
+          async (hook) => {
+            if (hook !== 'beforeConfigureGraph' || !hookRunsLeft--) return []
+            staged.push(comfy.graph.add('HandleProbe'))
+            return []
+          }
+        )
+
+        await app.loadGraphData(workflowWithFixedIdAndOneNode(), clean)
+
+        expect(staged).toEqual([undefined])
+        expect(app.rootGraph.nodes.map(({ id }) => String(id))).toEqual(['1'])
+      }
+    )
+
+    async function importA1111ImageWithProbe() {
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
+        parameters: 'positive\nNegative prompt: negative\nSteps: 20'
+      })
+      mockImportA1111.mockImplementation(
+        async (incomingGraph, _parameters, beforeGraphClear) => {
+          await beforeGraphClear?.()
+          incomingGraph.clear()
+          const probe = LiteGraph.createNode('HandleProbe')
+          assert(probe)
+          incomingGraph.add(probe)
+          return 'imported'
+        }
+      )
+      await app.handleFile(createTestFile('a1111.png', 'image/png'))
+    }
+
+    it.for([
+      {
+        format: 'API JSON',
+        load: () =>
+          app.loadApiJson(
+            { '1': { class_type: 'HandleProbe', inputs: {} } },
+            'probe.json'
+          )
+      },
+      { format: 'an A1111 image', load: () => importA1111ImageWithProbe() }
+    ])(
+      'refuses an edit to the outgoing document once $format freezes it, and keeps the handles of the import',
+      async ({ load }) => {
+        const { comfy, takenWhileLoading } =
+          nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+        const before = comfy.graph.node('1')
+        assert(before)
+        takenWhileLoading.length = 0
+        const edits: (boolean | undefined)[] = []
+        app.rootGraph.nodes[0].onRemoved = () => {
+          edits.push(
+            before.setTitle('Lost'),
+            comfy.graph.node('1')?.setTitle('Lost too')
+          )
+        }
+
+        await load()
+
+        expect(edits).toEqual([false, false])
+        expect(before.isDeleted).toBe(true)
+        expect(takenWhileLoading.map(({ isDeleted }) => isDeleted)).toEqual([
+          false
+        ])
+      }
+    )
+
+    it.for(['a legacy onRemoved', 'a V4 onRemoved hook'])(
+      'gives %s the outgoing node retired when a load that does not clean first replaces it with a node of the same id',
+      async (removal) => {
+        const { comfy, packId } =
+          nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        const removed: (NodeHandle | undefined)[] = []
+        class RemovedByLoad extends LGraphNode {
+          override onRemoved() {
+            if (removal === 'a legacy onRemoved')
+              removed.push(comfy.graph.node(String(this.id)))
+          }
+        }
+        LiteGraph.registerNodeType('RemovedByLoad', RemovedByLoad)
+        if (removal === 'a V4 onRemoved hook') {
+          const [[nodeTypeHooks]] = vi.mocked(
+            mockExtensionService.registerExtension
+          ).mock.calls
+          nodeTypeHooks.beforeRegisterNodeDef?.(
+            LiteGraph.registered_node_types.RemovedByLoad,
+            hostNodeDef('RemovedByLoad'),
+            app
+          )
+          onTestFinished(
+            comfy.defs.extend(packId, 'RemovedByLoad', (builder) =>
+              builder.onRemoved((node) => removed.push(node))
+            )
+          )
+        }
+        const workflow = (): ComfyWorkflowJSON => ({
+          ...workflowWithFixedIdAndOneNode(),
+          nodes: workflowWithFixedIdAndOneNode().nodes.map((node) => ({
+            ...node,
+            type: 'RemovedByLoad'
+          }))
+        })
+        await app.loadGraphData(workflow(), false)
+
+        await app.loadGraphData(workflow(), false)
+
+        const [outgoing] = removed
+        expect(removed).toHaveLength(1)
+        expect(outgoing?.isDeleted).toBe(true)
+        expect(outgoing?.setTitle('Lost')).toBe(false)
+        expect(comfy.graph.node('1')).not.toBe(outgoing)
+        expect(app.rootGraph.getNodeById(toNodeId(1))?.title).toBe(
+          'RemovedByLoad'
+        )
+      }
+    )
+
+    it('keeps a handle when a load is refused before it starts', async () => {
+      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+      const kept = comfy.graph.node('1')
+      assert(kept)
+
+      await expect(
+        app.loadGraphData(workflowWithFixedIdAndOneNode(), false, true, null, {
+          isCurrent: () => false
+        })
+      ).resolves.toBe(false)
+
+      expect(kept.isDeleted).toBe(false)
+    })
+
+    it.for([
+      {
+        format: 'a workflow',
+        load: () => app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+      },
+      {
+        format: 'API JSON',
+        load: () =>
+          app.loadApiJson(
+            { '1': { class_type: 'HandleProbe', inputs: {} } },
+            'probe.json'
+          )
+      }
+    ])(
+      'tells a hook that a node joins while $format loads',
+      async ({ load }) => {
+        const { comfy, packId } =
+          nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        const [[nodeTypeHooks]] = vi.mocked(
+          mockExtensionService.registerExtension
+        ).mock.calls
+        nodeTypeHooks.beforeRegisterNodeDef?.(
+          LiteGraph.registered_node_types.HandleProbe,
+          hostNodeDef('HandleProbe'),
+          app
+        )
+        const events: NodeCreatedEvent[] = []
+        onTestFinished(
+          comfy.defs.extend(packId, 'HandleProbe', (builder) =>
+            builder.onCreated((_, event) => events.push(event))
+          )
+        )
+
+        await load()
+
+        expect(events).toEqual([{ restored: true, loading: true }])
+      }
+    )
+
+    it.for([
+      {
+        format: 'a workflow',
+        load: () => app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+      },
+      {
+        format: 'API JSON',
+        load: () =>
+          app.loadApiJson(
+            { '1': { class_type: 'HandleProbe', inputs: {} } },
+            'probe.json'
+          )
+      },
+      {
+        format: 'an A1111 image',
+        load: async () => {
+          vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
+            parameters: 'positive\nNegative prompt: negative\nSteps: 20'
+          })
+          mockImportA1111.mockImplementation(
+            async (incomingGraph, _parameters, beforeGraphClear) => {
+              await beforeGraphClear?.()
+              incomingGraph.clear()
+              const probe = LiteGraph.createNode('HandleProbe')
+              assert(probe)
+              incomingGraph.add(probe)
+              return 'imported'
+            }
+          )
+          await app.handleFile(createTestFile('a1111.png', 'image/png'))
+        }
+      }
+    ])(
+      'retires earlier handles and keeps the ones taken while $format loads',
+      async ({ load }) => {
+        const { comfy, takenWhileLoading } =
+          nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        const earlier = new LGraphNode('earlier')
+        app.rootGraph.add(earlier)
+        const kept = comfy.graph.node(earlier.id)
+        assert(kept)
+
+        await load()
+
+        expect(kept.isDeleted).toBe(true)
+        expect(takenWhileLoading.map((handle) => handle.isDeleted)).toEqual([
+          false
+        ])
+      }
+    )
+
+    it.for([
+      {
+        format: 'a workflow',
+        load: () => app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+      },
+      {
+        format: 'an undo or redo',
+        load: () =>
+          app.loadGraphData(
+            workflowWithFixedIdAndOneNode(),
+            false,
+            false,
+            null,
+            {
+              restoreHistory: true
+            }
+          )
+      },
+      {
+        format: 'API JSON',
+        load: () =>
+          app.loadApiJson(
+            { '1': { class_type: 'HandleProbe', inputs: {} } },
+            'probe.json'
+          )
+      },
+      { format: 'an A1111 image', load: importA1111ImageWithProbe }
+    ])('tells packs once that $format loaded', async ({ load }) => {
+      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      const loaded = vi.fn()
+      onTestFinished(comfy.onWorkflowLoaded(loaded))
+
+      await load()
+
+      expect(loaded).toHaveBeenCalledOnce()
+    })
+
+    it('does not tell packs a workflow loaded when the load fails', async () => {
+      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      const loaded = vi.fn()
+      onTestFinished(comfy.onWorkflowLoaded(loaded))
+      vi.spyOn(app.rootGraph, 'configure').mockImplementationOnce(() => {
+        throw new Error('broken workflow')
+      })
+
+      await expect(
+        app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+      ).resolves.toBe(false)
+      expect(loaded).not.toHaveBeenCalled()
+
+      await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+
+      expect(loaded).toHaveBeenCalledOnce()
+    })
+
+    it('keeps the document id through undo and redo', async () => {
+      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      useWorkflowStore().activeWorkflow = markLoaded(
+        new ComfyWorkflow({ path: 'workflows/open.json', modified: 0, size: 0 })
+      )
+      const before = comfy.workflow.documentId()
+      const seen: (string | undefined)[] = []
+      onTestFinished(
+        comfy.onWorkflowLoaded((document) => seen.push(document?.id))
+      )
+
+      await app.loadGraphData(
+        workflowWithFixedIdAndOneNode(),
+        false,
+        false,
+        null,
+        {
+          restoreHistory: true
+        }
+      )
+
+      expect(before).toBeDefined()
+      expect(seen).toEqual([before])
+    })
+
+    it('opens a workflow a pack hands it through the real loader', async () => {
+      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+
+      await expect(
+        comfy.workflow.open(workflowWithFixedIdAndOneNode())
+      ).resolves.toBe(true)
+
+      expect(app.rootGraph.id).toBe(DOCUMENT_ID)
+      expect(comfy.graph.node('1')?.type).toBe('HandleProbe')
+    })
+
+    it('loads the workflow a pack importer reads from a file the host cannot read', async () => {
+      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValue(undefined)
+      comfy.workflow.registerImporter({
+        id: 'test.importer',
+        extensions: ['bin'],
+        maxBytes: 1024,
+        parse: () => ({ workflow: workflowWithFixedIdAndOneNode() })
+      })
+
+      await app.handleFile(createTestFile('graph.bin', ''))
+
+      expect(app.rootGraph.id).toBe(DOCUMENT_ID)
+    })
+  })
+
+  describe('node API in the prompt', () => {
+    it('builds the prompt with the resolvers packs defined', async () => {
+      const comfy = await joinedV4Handles()
+      const packId = registerPublishedTestPack(comfy)
+      onTestFinished(
+        comfy.defs.define(packId, {
+          type: 'Pack/Constant',
+          outputs: [{ name: 'out', type: 'STRING' }],
+          resolve: () => ({ 0: { literal: 'answered' } })
+        })
+      )
+      const graph = new LGraph()
+      const constant = addNodeOfType(graph, 'Pack/Constant')
+      const consumer = addBackendNode(graph, 'Consumer', { inputs: ['x'] })
+      constant.connect(0, consumer, 0)
+
+      const { output } = await app.graphToPrompt(graph)
+
+      expect(output[String(consumer.id)].inputs).toEqual({ x: 'answered' })
+    })
   })
 
   describe('nodeOutputs', () => {
@@ -4288,9 +6550,10 @@ describe('ComfyApp', () => {
       let hookReached = false
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
         async (hook: string) => {
-          if (hook !== 'afterConfigureGraph') return
+          if (hook !== 'afterConfigureGraph') return []
           hookReached = true
           await hookHeld
+          return []
         }
       )
       let load: Promise<unknown> | undefined
@@ -6059,6 +8322,288 @@ describe('ComfyApp', () => {
     })
   })
 
+  describe('the node API queue', () => {
+    beforeEach(joinedV4Handles)
+
+    function queueOnTheApp() {
+      const workflow = new ComfyWorkflow({
+        path: 'workflows/queued.json',
+        modified: 0,
+        size: 0
+      })
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      app.canvas = fromPartial<LGraphCanvas>({ graph, draw: vi.fn() })
+      onTestFinished(attachLegacyUI(app))
+      useWorkflowStore().activeWorkflow = markLoaded(workflow)
+      vi.spyOn(app, 'graphToPrompt').mockResolvedValue({
+        output: { '1': { class_type: 'PreviewAny', inputs: {} } },
+        workflow: createWorkflowGraphData()
+      })
+      useComfyApiStore().host.publish()
+      return useComfyApiStore().comfy.queue
+    }
+
+    const NODE_ERRORS: Record<string, NodeError> = {
+      '1': {
+        class_type: 'PreviewAny',
+        dependent_outputs: ['1'],
+        errors: [
+          {
+            type: 'required_input_missing',
+            message: 'Required input is missing: source',
+            details: ''
+          }
+        ]
+      }
+    }
+
+    it('runs a pack listener as each run call starts, and its cleanup once the queue settles', async () => {
+      const queue = queueOnTheApp()
+      const order: string[] = []
+      vi.spyOn(api, 'queuePrompt').mockImplementation(async () => {
+        order.push('submitted')
+        return { prompt_id: 'job-1' }
+      })
+      queue.onBeforeRun(() => {
+        order.push('before run')
+        return () => order.push('cleanup')
+      })
+
+      await app.queuePrompt(0, 2)
+
+      expect(order).toEqual(['before run', 'submitted', 'submitted', 'cleanup'])
+    })
+
+    it.for([
+      {
+        stop: 'a failed workspace switch',
+        arrange: () =>
+          vi
+            .mocked(useTeamWorkspaceStore().waitForWorkspaceSwitch)
+            .mockRejectedValueOnce(new Error('Token exchange failed'))
+      },
+      {
+        stop: 'a missing workspace credential',
+        arrange: () =>
+          vi
+            .mocked(useAuthStore().getWorkspaceAuthToken)
+            .mockResolvedValueOnce(undefined)
+      },
+      {
+        stop: 'a prompt that cannot be built',
+        arrange: () =>
+          vi
+            .spyOn(app, 'graphToPrompt')
+            .mockRejectedValueOnce(new Error('cannot build'))
+      }
+    ])(
+      'runs the cleanup when the queue stops early on $stop',
+      async ({ arrange }) => {
+        const queue = queueOnTheApp()
+        const cleanup = vi.fn()
+        queue.onBeforeRun(() => cleanup)
+        arrange()
+        const submit = vi.spyOn(api, 'queuePrompt')
+
+        await app.queuePrompt(0).catch(() => false)
+
+        expect(submit).not.toHaveBeenCalled()
+        expect(cleanup).toHaveBeenCalledOnce()
+      }
+    )
+
+    it('tells a pack the ids of the prompts a run call submitted', async () => {
+      const queue = queueOnTheApp()
+      let next = 0
+      vi.spyOn(api, 'queuePrompt').mockImplementation(async () => ({
+        prompt_id: `job-${++next}`
+      }))
+      const submitted = vi.fn()
+      queue.onAfterRun(submitted)
+
+      await app.queuePrompt(0, 2)
+
+      expect(submitted).toHaveBeenCalledExactlyOnceWith({
+        promptIds: ['job-1', 'job-2'],
+        submissions: [
+          { promptId: 'job-1', nodeCount: 1 },
+          { promptId: 'job-2', nodeCount: 1 }
+        ]
+      })
+    })
+
+    it('tells a pack about a refusal on the ordinary validation failure, and nothing after it', async () => {
+      const queue = queueOnTheApp()
+      vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+        new PromptExecutionError(
+          {
+            error: {
+              type: 'prompt_outputs_failed_validation',
+              message: 'Prompt outputs failed validation',
+              details: ''
+            },
+            node_errors: NODE_ERRORS
+          },
+          400
+        )
+      )
+      const rejected = vi.fn()
+      const submitted = vi.fn()
+      queue.onRejected(rejected)
+      queue.onAfterRun(submitted)
+
+      await app.queuePrompt(0)
+
+      expect(rejected).toHaveBeenCalledOnce()
+      expect(submitted).not.toHaveBeenCalled()
+    })
+
+    it('tells a pack about a refusal because the deployment moved to another release', async () => {
+      const queue = queueOnTheApp()
+      vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+        new PromptExecutionError(
+          {
+            error: {
+              type: 'RELEASE_CHANGED',
+              message: 'The deployment moved to another release.',
+              release_id: 'r-3'
+            }
+          },
+          409
+        )
+      )
+      const rejected = vi.fn()
+      queue.onRejected(rejected)
+
+      await app.queuePrompt(0)
+
+      expect(rejected).toHaveBeenCalledOnce()
+    })
+
+    it('tells a pack about a refusal the backend answers without a prompt id', async () => {
+      const queue = queueOnTheApp()
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({
+        node_errors: NODE_ERRORS
+      })
+      const rejected = vi.fn()
+      queue.onRejected(rejected)
+
+      await app.queuePrompt(0)
+
+      expect(rejected).toHaveBeenCalledOnce()
+    })
+
+    it.for([
+      {
+        outcome: 'submits its prompt',
+        respond: async () => ({ prompt_id: 'job-1' }),
+        resolves: true
+      },
+      {
+        outcome: 'is answered with neither a prompt id nor an error',
+        respond: async () => ({}),
+        resolves: true
+      },
+      {
+        outcome: 'fails before the backend answers',
+        respond: async () => {
+          throw new TypeError('Failed to fetch')
+        },
+        resolves: true
+      },
+      {
+        outcome: 'is accepted with node errors',
+        respond: async () => ({ prompt_id: 'job-1', node_errors: NODE_ERRORS }),
+        resolves: false
+      },
+      {
+        outcome: 'is refused with node errors',
+        respond: async () => {
+          throw new PromptExecutionError({
+            error: { type: 'invalid_prompt', message: 'Invalid', details: '' },
+            node_errors: NODE_ERRORS
+          })
+        },
+        resolves: false
+      },
+      {
+        outcome: 'is refused with a prompt error',
+        respond: async () => {
+          throw new PromptExecutionError({
+            error: {
+              type: 'prompt_no_outputs',
+              message: 'No outputs',
+              details: ''
+            },
+            node_errors: {}
+          })
+        },
+        resolves: false
+      }
+    ])(
+      'resolves $resolves from queue.run() when the run $outcome',
+      async ({ respond, resolves }) => {
+        const queue = queueOnTheApp()
+        const submit = vi.spyOn(api, 'queuePrompt').mockImplementation(respond)
+
+        await expect(queue.run()).resolves.toBe(resolves)
+        expect(submit).toHaveBeenCalledOnce()
+      }
+    )
+
+    it('resolves false from queue.run() when the queue stops before sending', async () => {
+      const queue = queueOnTheApp()
+      vi.mocked(
+        useTeamWorkspaceStore().waitForWorkspaceSwitch
+      ).mockRejectedValueOnce(new Error('Token exchange failed'))
+      const submit = vi.spyOn(api, 'queuePrompt')
+
+      await expect(queue.run()).resolves.toBe(false)
+      expect(submit).not.toHaveBeenCalled()
+    })
+
+    it('resolves false from queue.run() when it is folded into a run in progress', async () => {
+      const queue = queueOnTheApp()
+      let finishFirst: () => void = () => {}
+      vi.spyOn(api, 'queuePrompt').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finishFirst = () => resolve({ prompt_id: 'job-1' })
+          })
+      )
+      const first = app.queuePrompt(0)
+      await vi.waitFor(() => expect(api.queuePrompt).toHaveBeenCalledOnce())
+
+      await expect(queue.run()).resolves.toBe(false)
+
+      finishFirst()
+      await vi.waitFor(() => expect(api.queuePrompt).toHaveBeenCalledTimes(2))
+      finishFirst()
+      await expect(first).resolves.toBe(true)
+    })
+
+    it('submits only the nodes a pack names', async () => {
+      const queue = queueOnTheApp()
+      const root = app.rootGraph
+      const outer = new LGraphNode('Outer')
+      root.add(outer)
+      const submit = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job-1' })
+      const handle = useComfyApiStore().comfy.graph.node(String(outer.id))
+      assert(handle)
+
+      await expect(queue.run({ nodes: [handle] })).resolves.toBe(true)
+
+      expect(submit).toHaveBeenCalledWith(
+        0,
+        expect.anything(),
+        expect.objectContaining({ partialExecutionTargets: [String(outer.id)] })
+      )
+    })
+  })
+
   describe('workflow lifecycle', () => {
     it.for([
       { indices: ['1', '3'], nested: false },
@@ -7248,6 +9793,7 @@ describe('ComfyApp', () => {
         async (hook) => {
           if (hook === 'afterLoadGraph')
             loadedMarkers.push(app.rootGraph.extra.marker)
+          return []
         }
       )
 
@@ -7311,6 +9857,7 @@ describe('ComfyApp', () => {
           async (hook) => {
             if (hook === 'afterLoadGraph')
               loadedMarkers.push(app.rootGraph.extra.marker)
+            return []
           }
         )
 
@@ -7393,6 +9940,7 @@ describe('ComfyApp', () => {
         async (hook) => {
           if (hook === 'beforeConfigureGraph')
             nodesDuringPreparation = app.rootGraph.nodes.length
+          return []
         }
       )
 
@@ -7752,6 +10300,103 @@ describe('ComfyApp', () => {
       expect(
         nodeOutputStore.getNodePreviewImagesByExecutionId(executionId)
       ).toEqual(['blob:1'])
+    })
+
+    it('calls the onExecuted of the node an executed event names', () => {
+      const graph = new LGraph()
+      const node = new LGraphNode('Executed')
+      node.onExecuted = vi.fn()
+      graph.add(node)
+      Reflect.set(app, 'rootGraphInternal', graph)
+      const workflow = markLoaded(
+        new ComfyWorkflow({ path: 'workflows/a.json', modified: 0, size: 0 })
+      )
+      workflow.changeTracker.activeState = workflowGraphData(workflowAId)
+      useWorkflowStore().activeWorkflow = workflow
+      const addEventListener = vi
+        .spyOn(api, 'addEventListener')
+        .mockImplementation(() => {})
+      vi.spyOn(api, 'init').mockResolvedValue()
+      Reflect.apply(Reflect.get(app, 'addApiUpdateHandlers'), app, [])
+      const handler = addEventListener.mock.calls.find(
+        ([name]) => name === 'executed'
+      )?.[1]
+      assert(typeof handler === 'function')
+      useExecutionStore().activeJobId = 'job'
+
+      handler(
+        new CustomEvent('executed', {
+          detail: {
+            node: String(node.id),
+            display_node: String(node.id),
+            prompt_id: 'job',
+            workflow_id: workflowAId,
+            output: { text: ['done'] }
+          }
+        })
+      )
+
+      expect(node.onExecuted).toHaveBeenCalledExactlyOnceWith({
+        text: ['done']
+      })
+    })
+
+    it("gives a preview of the open workflow's run to the onPreview hooks of a node in a subgraph, and not another workflow's", async () => {
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      const workflowA = markLoaded(
+        new ComfyWorkflow({ path: 'workflows/a.json', modified: 0, size: 0 })
+      )
+      workflowA.changeTracker.activeState = workflowGraphData(workflowAId)
+      useWorkflowStore().activeWorkflow = workflowA
+      const comfy = await joinedV4Handles()
+      const { defs } = comfy
+      const packId = registerPublishedTestPack(comfy)
+      onTestFinished(defs.define(packId, { type: 'Pack/Preview' }))
+      const previews: [string | undefined, Blob][] = []
+      onTestFinished(
+        defs.extend(packId, 'Pack/Preview', (builder) =>
+          builder.onPreview((node, frame) =>
+            previews.push([node.graphId, frame.blob])
+          )
+        )
+      )
+      const subgraph = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const inner = addNodeOfType(subgraph, 'Pack/Preview')
+      const placement = createTestSubgraphNode(subgraph)
+      graph.add(placement)
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview')
+      const addEventListener = vi
+        .spyOn(api, 'addEventListener')
+        .mockImplementation(() => {})
+      vi.spyOn(api, 'init').mockResolvedValue()
+      Reflect.apply(Reflect.get(app, 'addApiUpdateHandlers'), app, [])
+      const previewHandler = addEventListener.mock.calls.find(
+        ([name]) => name === 'b_preview_with_metadata'
+      )?.[1]
+      assert(typeof previewHandler === 'function')
+      const preview = (blob: Blob, workflowId: string) =>
+        previewHandler(
+          new CustomEvent('b_preview_with_metadata', {
+            detail: {
+              blob,
+              nodeId: String(inner.id),
+              parentNodeId: String(placement.id),
+              displayNodeId: `${placement.id}:${inner.id}`,
+              realNodeId: String(inner.id),
+              jobId: `job-${workflowId}`,
+              workflowId
+            }
+          })
+        )
+      const own = new Blob(['own'])
+      useExecutionStore().activeJobId = `job-${workflowAId}`
+
+      preview(own, workflowAId)
+      preview(new Blob(['foreign']), workflowBId)
+
+      expect(previews).toEqual([[subgraph.id, own]])
     })
 
     it('restores the failed run state when returning to a workflow tab', async () => {
@@ -8517,6 +11162,7 @@ describe('ComfyApp', () => {
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
         async (method: string, defs: Record<string, ComfyNodeDef>) => {
           if (method === 'addCustomNodeDefs') defs.Custom = custom
+          return []
         }
       )
       useExtensionStore().oweNodeDefHooks()
@@ -8598,6 +11244,31 @@ describe('ComfyApp', () => {
           'addCustomNodeDefs',
           { Server: expect.objectContaining({ name: 'Server' }) }
         ]
+      ])
+    })
+
+    it('refuses a refused refresh when no definitions are owed, reports it, and keeps the definitions it has', async () => {
+      Reflect.set(app, 'rootGraphInternal', createTestRootGraph())
+      const registerNodeDef = vi
+        .spyOn(app, 'registerNodeDef')
+        .mockResolvedValue(undefined)
+      vi.spyOn(api, 'fetchApi').mockResolvedValueOnce(
+        Response.json({ code: 'unavailable' }, { status: 503 })
+      )
+
+      await expect(app.reloadNodeDefs()).resolves.toBe(false)
+
+      expect(registerNodeDef).not.toHaveBeenCalled()
+      expect(mockExtensionService.invokeExtensionsAsync).not.toHaveBeenCalled()
+      expect(
+        vi
+          .mocked(reportError)
+          .mock.calls.map(([error, options]) => [
+            String(error),
+            options.errorType
+          ])
+      ).toEqual([
+        ['Error: GET /object_info answered 503', 'node_defs_reload_failed']
       ])
     })
   })
@@ -9392,6 +12063,84 @@ describe('ComfyApp', () => {
         releaseOpenWorkflow()
       }
     })
+
+    it('marks a node as the drag target when a canDrop hook of the node API takes a dragged file', () => {
+      const graph = new LGraph()
+      const { comfy, host } = createComfyApi({ getGraph: () => graph })
+      const packId = registerTestPack({ comfy, host })
+      registerHostType(host.nodeTypeHooks, hostNodeDef('DragTargetProbe'))
+      let takes = true
+      onTestFinished(
+        comfy.defs.extend(packId, 'DragTargetProbe', (builder) =>
+          builder.canDrop(() => takes)
+        )
+      )
+      const node = LiteGraph.createNode('DragTargetProbe')
+      assert(node)
+      graph.add(node)
+      const canvasElement = document.createElement('canvas')
+      app.canvasElRef.value = canvasElement
+      app.canvas = fromPartial<LGraphCanvas>({
+        adjustMouseEvent: vi.fn(),
+        setDirty: vi.fn(),
+        graph: fromPartial<LGraph>({ getNodeOnPos: () => node })
+      })
+      addScopedDropHandler()
+
+      canvasElement.dispatchEvent(dragEvent('dragover'))
+      expect(app.dragOverNode).toBe(node)
+
+      takes = false
+      canvasElement.dispatchEvent(dragEvent('dragover'))
+      expect(app.dragOverNode).toBeNull()
+    })
+
+    it.for([
+      { canDrop: 'takes the file', takes: true, editorReadsFiles: 0 },
+      { canDrop: 'leaves it', takes: false, editorReadsFiles: 1 }
+    ])(
+      'hands a file dropped on the drag target to onDrop, and the editor handles the drop only when canDrop $canDrop',
+      async ({ takes, editorReadsFiles }) => {
+        const graph = new LGraph()
+        const { comfy, host } = createComfyApi({ getGraph: () => graph })
+        const packId = registerTestPack({ comfy, host })
+        registerHostType(host.nodeTypeHooks, hostNodeDef('DropTargetProbe'))
+        const dropped: [string, string][] = []
+        let dragging = true
+        onTestFinished(
+          comfy.defs.extend(packId, 'DropTargetProbe', (builder) => {
+            builder.canDrop(() => dragging || takes)
+            builder.onDrop(async (handle, file) => {
+              dropped.push([handle.id, file.name])
+            })
+          })
+        )
+        const node = LiteGraph.createNode('DropTargetProbe')
+        assert(node)
+        graph.add(node)
+        const canvasElement = document.createElement('canvas')
+        app.canvasElRef.value = canvasElement
+        app.canvas = fromPartial<LGraphCanvas>({
+          ...createMockCanvas(),
+          graph_mouse: [0, 0],
+          adjustMouseEvent: vi.fn(),
+          graph: fromPartial<LGraph>({ getNodeOnPos: () => node })
+        })
+        const delivered = vi.spyOn(node, 'onDragDrop')
+        addScopedDropHandler()
+        canvasElement.dispatchEvent(dragEvent('dragover'))
+        dragging = false
+
+        document.dispatchEvent(dragEvent('drop'))
+
+        await vi.waitFor(() => expect(delivered).toHaveBeenCalledOnce())
+        await delivered.mock.results[0].value
+        expect(dropped).toEqual(takes ? [[String(node.id), 'image.png']] : [])
+        expect(extractFilesFromDragEvent).toHaveBeenCalledTimes(
+          editorReadsFiles
+        )
+      }
+    )
 
     it('tells the warnings a dropped workflow was brought in', async () => {
       app.canvas = fromPartial<LGraphCanvas>({

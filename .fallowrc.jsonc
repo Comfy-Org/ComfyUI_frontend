@@ -35,6 +35,7 @@
   "entry": [
     "index.html",
     "src/main.ts",
+    "src/platform/nodeApi/v4/publishedModule.ts",
     ".github/scripts/preview-auth.mts",
     ".github/scripts/preview-auth.fixture.mts"
   ],

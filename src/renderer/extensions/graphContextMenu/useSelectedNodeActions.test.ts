@@ -42,7 +42,13 @@ describe('useSelectedNodeActions.fitSelectedNodeHeights', () => {
 
   it.for([
     { name: 'pinned', lock: (node: LGraphNode) => node.pin(true) },
-    { name: 'collapsed', lock: (node: LGraphNode) => node.collapse() }
+    { name: 'collapsed', lock: (node: LGraphNode) => node.collapse() },
+    {
+      name: 'fixed-size',
+      lock: (node: LGraphNode) => {
+        node.resizable = false
+      }
+    }
   ])('leaves a $name node at its size', ({ lock }) => {
     const graph = createTestSubgraph().rootGraph
     const node = new LGraphNode('Locked')

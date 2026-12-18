@@ -21,13 +21,56 @@ function sources(overrides: Partial<BadgeSources> = {}): BadgeSources {
       lifecycle: NodeBadgeMode.ShowAll,
       source: NodeBadgeMode.ShowAll
     },
-    colors: { fgColor: '#fff', bgColor: '#0b8', creditsBgColor: '#8D6932' },
+    colors: {
+      fgColor: '#fff',
+      bgColor: '#0b8',
+      creditsBgColor: '#8D6932',
+      statusBgColors: { info: '#0b8', warning: '#750', error: '#822' }
+    },
+    statuses: [],
     pricing: { kind: 'none' },
     ...overrides
   }
 }
 
 describe('computeBadges', () => {
+  it('puts each pack status after the core rows and before credits, in its level’s color', () => {
+    const rows = computeBadges(
+      sources({
+        badgeModes: {
+          id: NodeBadgeMode.None,
+          lifecycle: NodeBadgeMode.None,
+          source: NodeBadgeMode.None
+        },
+        statuses: [
+          { owner: 'a', level: 'warning', text: 'Slow', tooltip: undefined },
+          { owner: 'b', level: 'error', text: 'Cut…', tooltip: 'Cut text' }
+        ],
+        pricing: { kind: 'api-node', label: '2 credits' }
+      })
+    )
+
+    expect(rows).toEqual([
+      {
+        kind: 'status',
+        level: 'warning',
+        text: 'Slow',
+        tooltip: undefined,
+        fgColor: '#fff',
+        bgColor: '#750'
+      },
+      {
+        kind: 'status',
+        level: 'error',
+        text: 'Cut…',
+        tooltip: 'Cut text',
+        fgColor: '#fff',
+        bgColor: '#822'
+      },
+      expect.objectContaining({ kind: 'credits', text: '2 credits' })
+    ])
+  })
+
   it('projects part-tagged core rows carrying raw source text', () => {
     expect(computeBadges(sources())).toEqual([
       {

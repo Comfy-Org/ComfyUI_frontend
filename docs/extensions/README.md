@@ -6,6 +6,7 @@ Extensions are the primary way to add functionality to ComfyUI. They can be cust
 
 ## Documentation Structure
 
+- **[Hybrid Extension API Guide (Preview)](./ext-api-hybrid/README.md)** - Narrative developer guide, architecture diagrams, rationales, **[12 Custom Node Recipes](./ext-api-hybrid/recipes.md)**, and **[1-Page Mental Model Cheat Sheet](./ext-api-hybrid/mental-model-cheat-sheet.md)** for the Proposal H hybrid runtime (`src/platform/extApi/`)
 - **[Development Guide](./development.md)** - How to develop extensions, including:
   - Extension architecture and terminology
   - How extensions load (backend vs frontend)
@@ -17,6 +18,7 @@ Extensions are the primary way to add functionality to ComfyUI. They can be cust
   - Hook execution sequence
   - Best practices for extension development
 - **[Frontend migration guides](https://docs.comfy.org/custom-nodes/js/node-id-migration)** - Node ID, link registration, widget, connection and serialization callback, node geometry, and PrimeVue removal changes, on docs.comfy.org
+- **[V4 Node API](./node-api-v4/README.md)** - The versioned API a pack imports from `/comfy/api/v4.js`: guides, types, and converting a V2 pack
 - **[Node menu compatibility](./node-menu-compatibility.md)** - Preserve extension mutations and run legacy callbacks in the Vue menu
 - **[Widget Value Recipe Book](./widget-value-recipe-book.md)** - General guidance for choosing between `computed`, `watch`, direct calls, and `effectScope()` when building widget-driven reactive UI
 

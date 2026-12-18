@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/vue'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import type { RenderOptions } from '@testing-library/vue'
 import {
+  afterEach,
   assert,
   beforeEach,
   describe,
@@ -46,8 +47,15 @@ import {
   useWorkflowStore
 } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
+import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { LayoutSource } from '@/renderer/core/layout/types'
 import { api } from '@/scripts/api'
 import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
+import { useNodeApiHost } from '@/platform/nodeApi/nodeApiHost'
+import { useComfyApiStore } from '@/platform/nodeApi/v4/comfyApiStore'
+import { NODE_TYPE_HOOKS_NAME } from '@/platform/nodeApi/v4/defs/nodeTypeHooksName'
 import { app } from '@/scripts/app'
 import { useBootstrapStore } from '@/stores/bootstrapStore'
 import { useExecutionStore } from '@/stores/executionStore'
@@ -314,12 +322,15 @@ async function mountGraphCanvas(
     }
   } as RenderOptions<typeof GraphCanvas>)
 
+  await flushStartup()
+  return router
+}
+
+async function flushStartup() {
   for (let i = 0; i < 50; i++) {
     await nextTick()
     await Promise.resolve()
   }
-
-  return router
 }
 
 it('keeps the canvas unavailable until saved custom themes are ready', async () => {
@@ -351,6 +362,132 @@ it('does not expose a disposed canvas after custom themes finish loading', async
   await vi.advanceTimersByTimeAsync(0)
 
   expect(useCanvasStore().canvas).toBeNull()
+})
+
+describe('GraphCanvas node API', () => {
+  const NODE_API_LOADER = Symbol.for('comfyui.nodeApi')
+
+  async function mountWhileAPackLoads(duringLoad: () => Promise<void>) {
+    let loaded: Promise<void> = Promise.resolve()
+    vi.mocked(loadExtensions).mockImplementationOnce(async () => {
+      loaded = duringLoad()
+      await loaded
+    })
+    await mountGraphCanvas()
+    await loaded
+    await flushStartup()
+  }
+
+  async function handlesOnceAPackLoadsTheApi() {
+    await useNodeApiHost().load('v4')
+    return useComfyApiStore().comfy
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, NODE_API_LOADER)
+  })
+
+  it('serves comfy through the loader it installs before extension modules load', async () => {
+    let served: unknown
+    await mountWhileAPackLoads(async () => {
+      const load: unknown = Reflect.get(globalThis, NODE_API_LOADER)
+      assert(typeof load === 'function')
+      served = await Reflect.apply(load, undefined, ['v4'])
+    })
+
+    expect(served).toBe(await useNodeApiHost().load('v4'))
+  })
+
+  it('installs the node-type hooks once a pack loads the node API, before extension modules finish loading', async () => {
+    const installedWhileLoading = vi.fn()
+    await mountWhileAPackLoads(async () => {
+      await handlesOnceAPackLoadsTheApi()
+      installedWhileLoading(
+        useExtensionStore().isExtensionInstalled(NODE_TYPE_HOOKS_NAME)
+      )
+    })
+
+    expect(installedWhileLoading).toHaveBeenCalledExactlyOnceWith(true)
+  })
+
+  it('installs no node-type hooks when no pack loads the node API', async () => {
+    await mountGraphCanvas()
+
+    expect(useExtensionStore().isExtensionInstalled(NODE_TYPE_HOOKS_NAME)).toBe(
+      false
+    )
+  })
+
+  it('tells a pack the app is ready only once setup has run', async () => {
+    const setupCallsWhenReady: number[] = []
+    const setupCallsWhileLoading: number[] = []
+    await mountWhileAPackLoads(async () => {
+      setupCallsWhileLoading.push(vi.mocked(app.setup).mock.calls.length)
+      const comfy = await handlesOnceAPackLoadsTheApi()
+      comfy.onReady(() =>
+        setupCallsWhenReady.push(vi.mocked(app.setup).mock.calls.length)
+      )
+    })
+
+    expect(setupCallsWhileLoading).toEqual([0])
+    expect(setupCallsWhenReady).toEqual([1])
+  })
+
+  it('tells a pack the app is ready before the first workflow loads', async () => {
+    const order: string[] = []
+    mocks.initializeWorkflow.mockImplementationOnce(async () => {
+      order.push('first workflow loads')
+    })
+    await mountWhileAPackLoads(async () => {
+      const comfy = await handlesOnceAPackLoadsTheApi()
+      comfy.onReady(() => order.push('ready'))
+    })
+
+    expect(order).toEqual(['ready', 'first workflow loads'])
+  })
+
+  it('does not tell packs the app is ready when the canvas unmounts during setup', async () => {
+    const ready = vi.fn()
+    let finishLoading = () => {}
+    mocks.loadCustomThemePresets.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishLoading = resolve
+      })
+    )
+    await mountWhileAPackLoads(async () => {
+      const comfy = await handlesOnceAPackLoadsTheApi()
+      comfy.onReady(ready)
+    })
+
+    cleanup()
+    finishLoading()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(app.setup).toHaveBeenCalledOnce()
+    expect(ready).not.toHaveBeenCalled()
+  })
+
+  it('gives the node API the canvas, so a pack hears a node move', async () => {
+    const moved = vi.fn()
+    await mountWhileAPackLoads(async () => {
+      const comfy = await handlesOnceAPackLoadsTheApi()
+      comfy.onNodeMoved(moved)
+    })
+    const graph = new LGraph()
+    const node = new LGraphNode('Moved')
+    graph.add(node)
+    useCanvasStore().currentGraph = graph
+
+    useLayoutMutations(LayoutSource.Canvas).moveNode(graph.id, node.id, {
+      x: 12,
+      y: 34
+    })
+    layoutStore.flushPendingChanges()
+
+    expect(moved).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ position: { x: 12, y: 34 } })
+    )
+  })
 })
 
 describe('GraphCanvas first-run tour wiring', () => {

@@ -695,7 +695,8 @@ export const widgetInputsExtension: ComfyExtension = {
     LiteGraph.registerNodeType(
       FrontendOnlyNodeType.PrimitiveNode,
       Object.assign(PrimitiveNode, {
-        title: 'Primitive'
+        title: 'Primitive',
+        widgetsHoldUserContent: true
       })
     )
     PrimitiveNode.category = 'utilities/primitive'
