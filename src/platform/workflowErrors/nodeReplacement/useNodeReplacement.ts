@@ -290,16 +290,30 @@ function generateDefaultMapping(
   }
 }
 
-function replaceWithMapping(
+interface PreparedNodeReplacement {
+  node: LGraphNode
+  newNode: LGraphNode
+  graph: LGraph
+  idx: number
+  editorOnly: boolean
+  assignedWidgets: WidgetAssignment[]
+  outputMapping: NodeReplacement['output_mapping']
+  topologyPlan: ReplacementTopologyPlan
+}
+
+export function prepareNodeReplacement(
   node: LGraphNode,
   newNode: LGraphNode,
-  replacement: NodeReplacement,
-  nodeGraph: LGraph,
-  idx: number
-): boolean {
-  const order = node.order
+  snapshot?: ISerialisedNode
+): PreparedNodeReplacement | undefined {
+  const nodeGraph = node.graph
+  if (!nodeGraph) return undefined
+
+  const idx = nodeGraph._nodes.indexOf(node)
+  if (idx === -1) return undefined
+
   newNode.id = node.id
-  newNode.order = order
+  newNode.order = node.order
   newNode.mode = node.mode
   newNode.flags = { ...node.flags }
 
@@ -309,47 +323,33 @@ function replaceWithMapping(
     !canTransferReplacementOwnership(node, newNode)
   ) {
     console.error(`Cannot replace node ${node.id}: ownership is invalid`)
-    return false
+    return undefined
   }
 
-  const serialized = node.last_serialization ?? node.serialize()
+  const serialized = snapshot ?? node.last_serialization ?? node.serialize()
   if (serialized.title != null) newNode.title = serialized.title
-  if (serialized.properties) {
+  if (serialized.properties)
     newNode.properties = { ...newNode.properties, ...serialized.properties }
-    if (replacement.editorOnly) {
-      delete newNode.properties.cnr_id
-      delete newNode.properties.aux_id
-      delete newNode.properties.ver
-    }
-    if ('Node name for S&R' in newNode.properties) {
-      newNode.properties['Node name for S&R'] = replacement.new_node_id
-    }
-  }
-  const assignedWidgets = assignMappedInputs(
-    newNode,
-    replacement,
-    savedWidgetValues(serialized, replacement)
-  )
-
-  const topologyPlan = planReplacementTopology(
-    node,
-    newNode,
-    replacement,
-    nodeGraph
-  )
   newNode.has_errors = false
 
-  if (replacement.editorOnly && topologyPlan.removals.length) return false
-  if (topologyPlan.error) {
-    console.error(`Cannot replace node ${node.id}: ${topologyPlan.error}`)
-    return false
+  return {
+    node,
+    newNode,
+    graph: nodeGraph,
+    idx,
+    editorOnly: true,
+    assignedWidgets: [],
+    outputMapping: null,
+    topologyPlan: { updates: [], removals: [] }
   }
+}
 
-  const linkStore = useLinkStore()
-  const scope = graphScopeOf(nodeGraph)
-  const removalTopologies = topologyPlan.removals.map(
-    ({ topology }) => topology
-  )
+function validateReplacementTopology(
+  { node, topologyPlan }: PreparedNodeReplacement,
+  linkStore: ReturnType<typeof useLinkStore>,
+  scope: ReturnType<typeof graphScopeOf>,
+  removalTopologies: LinkTopology[]
+): boolean {
   const endpointError = linkStore.validateEndpointUpdates(
     scope,
     topologyPlan.updates,
@@ -359,8 +359,26 @@ function replaceWithMapping(
     console.error(`Cannot replace node ${node.id}: ${endpointError.message}`)
     return false
   }
+  return true
+}
+
+function transferPreparedOwnership({
+  node,
+  newNode,
+  graph: nodeGraph,
+  idx,
+  editorOnly
+}: PreparedNodeReplacement): boolean {
+  if (editorOnly) {
+    delete newNode.properties.cnr_id
+    delete newNode.properties.aux_id
+    delete newNode.properties.ver
+  }
+  if ('Node name for S&R' in newNode.properties)
+    newNode.properties['Node name for S&R'] = newNode.type
 
   if (
+    node.graph !== nodeGraph ||
     nodeGraph._nodes[idx] !== node ||
     nodeGraph._nodes_by_id[node.id] !== node ||
     !canTransferReplacementOwnership(node, newNode) ||
@@ -371,51 +389,63 @@ function replaceWithMapping(
     )
     return false
   }
+  return true
+}
 
-  const topologyResult = linkStore.updateEndpoints(
-    scope,
-    topologyPlan.updates,
-    removalTopologies
-  )
-  if (!topologyResult.ok) {
-    transferReplacementOwnership(newNode, node)
-    console.error(
-      `Cannot replace node ${node.id}: ${topologyResult.error.message}`
-    )
-    return false
+function notifyDisconnectedLink({
+  connection,
+  link,
+  topology
+}: ReplacementTopologyPlan['removals'][number]): void {
+  if (connection.inputNode && connection.input) {
+    try {
+      connection.inputNode.onConnectionsChange?.(
+        NodeSlotType.INPUT,
+        topology.targetSlot,
+        false,
+        link,
+        connection.input
+      )
+    } catch (error) {
+      console.error(`Failed to notify disconnected link ${link.id}`, error)
+    }
   }
+  if (connection.outputNode && connection.output) {
+    try {
+      connection.outputNode.onConnectionsChange?.(
+        NodeSlotType.OUTPUT,
+        topology.originSlot,
+        false,
+        link,
+        connection.output
+      )
+    } catch (error) {
+      console.error(`Failed to notify disconnected link ${link.id}`, error)
+    }
+  }
+}
 
-  for (const { connection, link, topology } of topologyPlan.removals) {
-    link.disconnect(nodeGraph)
+function disconnectUnmappedLinks({
+  graph: nodeGraph,
+  topologyPlan
+}: PreparedNodeReplacement): void {
+  for (const removal of topologyPlan.removals) {
+    removal.link.disconnect(nodeGraph)
     nodeGraph.incrementVersion()
-    if (connection.inputNode && connection.input) {
-      try {
-        connection.inputNode.onConnectionsChange?.(
-          NodeSlotType.INPUT,
-          topology.targetSlot,
-          false,
-          link,
-          connection.input
-        )
-      } catch (error) {
-        console.error(`Failed to notify disconnected link ${link.id}`, error)
-      }
-    }
-    if (connection.outputNode && connection.output) {
-      try {
-        connection.outputNode.onConnectionsChange?.(
-          NodeSlotType.OUTPUT,
-          topology.originSlot,
-          false,
-          link,
-          connection.output
-        )
-      } catch (error) {
-        console.error(`Failed to notify disconnected link ${link.id}`, error)
-      }
-    }
+    notifyDisconnectedLink(removal)
   }
+}
 
+function attachReplacementNode(
+  {
+    node,
+    newNode,
+    graph: nodeGraph,
+    idx,
+    outputMapping
+  }: PreparedNodeReplacement,
+  scope: ReturnType<typeof graphScopeOf>
+): void {
   try {
     node.onRemoved?.()
   } catch (error) {
@@ -436,9 +466,8 @@ function replaceWithMapping(
     newNode,
     readOutputNames(nodeGraph, node),
     newNode.outputs.map((_, slot) =>
-      replacement.output_mapping
-        ? replacement.output_mapping.find(({ new_idx }) => new_idx === slot)
-            ?.old_idx
+      outputMapping
+        ? outputMapping.find(({ new_idx }) => new_idx === slot)?.old_idx
         : slot
     )
   )
@@ -448,7 +477,12 @@ function replaceWithMapping(
   } catch (error) {
     console.error(`Failed to add replacement node ${newNode.id}`, error)
   }
+}
 
+function restoreReplacementWidgetValues(
+  newNode: LGraphNode,
+  assignedWidgets: WidgetAssignment[]
+): void {
   for (const { name, value } of assignedWidgets) {
     const widget = newNode.widgets?.find((w) => w.name === name)
     if (!widget) continue
@@ -459,10 +493,13 @@ function replaceWithMapping(
       reportError(error, {
         surface: 'graph',
         errorType: 'failure_invoking_replacement_widget_callback',
-        tags: { node_type: replacement.new_node_id, widget_name: name }
+        tags: { node_type: newNode.type, widget_name: name }
       })
     }
   }
+}
+
+function bindReplacementWidgets(newNode: LGraphNode): void {
   for (const widget of newNode.widgets ?? []) {
     if (!isNodeBindable(widget)) continue
     try {
@@ -471,6 +508,12 @@ function replaceWithMapping(
       console.error(`Failed to bind replacement widget ${widget.name}`, error)
     }
   }
+}
+
+function notifyReplacementInputConnections(
+  newNode: LGraphNode,
+  nodeGraph: LGraph
+): void {
   const connectedInputs = newNode.inputs.flatMap((input, slot) => {
     const link = inputLink(nodeGraph, newNode.id, slot)
     return link ? [{ input, link }] : []
@@ -488,11 +531,16 @@ function replaceWithMapping(
       reportError(error, {
         surface: 'graph',
         errorType: 'failure_notifying_replacement_input_connection',
-        tags: { node_type: replacement.new_node_id, input_name: input.name }
+        tags: { node_type: newNode.type, input_name: input.name }
       })
     }
   }
+}
 
+function notifyReplacementNodeAdded(
+  newNode: LGraphNode,
+  nodeGraph: LGraph
+): void {
   try {
     nodeGraph.onNodeAdded?.(newNode)
   } catch (error) {
@@ -504,6 +552,48 @@ function replaceWithMapping(
     console.error(`Failed to dispatch replacement node ${newNode.id}`, error)
   }
   graphNodeEvents.dispatch('node:attached', { node: newNode })
+}
+
+export function commitNodeReplacement(
+  prepared: PreparedNodeReplacement
+): boolean {
+  const { node, newNode, graph, editorOnly, assignedWidgets, topologyPlan } =
+    prepared
+  if (editorOnly && topologyPlan.removals.length) return false
+  if (topologyPlan.error) {
+    console.error(`Cannot replace node ${node.id}: ${topologyPlan.error}`)
+    return false
+  }
+  const linkStore = useLinkStore()
+  const scope = graphScopeOf(graph)
+  const removalTopologies = topologyPlan.removals.map(
+    ({ topology }) => topology
+  )
+  if (
+    !validateReplacementTopology(prepared, linkStore, scope, removalTopologies)
+  )
+    return false
+  if (!transferPreparedOwnership(prepared)) return false
+
+  const topologyResult = linkStore.updateEndpoints(
+    scope,
+    topologyPlan.updates,
+    removalTopologies
+  )
+  if (!topologyResult.ok) {
+    transferReplacementOwnership(newNode, node)
+    console.error(
+      `Cannot replace node ${node.id}: ${topologyResult.error.message}`
+    )
+    return false
+  }
+
+  disconnectUnmappedLinks(prepared)
+  attachReplacementNode(prepared, scope)
+  restoreReplacementWidgetValues(newNode, assignedWidgets)
+  bindReplacementWidgets(newNode)
+  notifyReplacementInputConnections(newNode, graph)
+  notifyReplacementNodeAdded(newNode, graph)
   return true
 }
 
@@ -529,34 +619,38 @@ function removeReplacedServerTypes(
   useDeprecatedNodesStore().removeByType(types)
 }
 
-/** Swaps a node for a new node of the replacement's type in place, keeping its id and links; returns whether it did. */
-export function replacePlaceholder(
+function replacePlaceholder(
   node: LGraphNode,
   replacement: NodeReplacement
 ): boolean {
-  const nodeGraph = node.graph
-  if (!nodeGraph) return false
-
-  const idx = nodeGraph._nodes.indexOf(node)
-  if (idx === -1) return false
-
+  const graph = node.graph
+  if (!graph) return false
   const newNode = LiteGraph.createNode(replacement.new_node_id, undefined, {
-    targetGraph: nodeGraph
+    targetGraph: graph
   })
   if (!newNode) return false
-
+  const serialized = node.last_serialization ?? node.serialize()
   const hasMapping =
     replacement.input_mapping != null || replacement.output_mapping != null
-  const effectiveReplacement = hasMapping
+  const effective = hasMapping
     ? replacement
-    : {
-        ...replacement,
-        ...generateDefaultMapping(
-          node.last_serialization ?? node.serialize(),
-          newNode
-        )
-      }
-  return replaceWithMapping(node, newNode, effectiveReplacement, nodeGraph, idx)
+    : { ...replacement, ...generateDefaultMapping(serialized, newNode) }
+  const prepared = prepareNodeReplacement(node, newNode, serialized)
+  if (!prepared) return false
+  prepared.editorOnly = effective.editorOnly === true
+  prepared.outputMapping = effective.output_mapping
+  prepared.assignedWidgets = assignMappedInputs(
+    newNode,
+    effective,
+    savedWidgetValues(serialized, effective)
+  )
+  prepared.topologyPlan = planReplacementTopology(
+    node,
+    newNode,
+    effective,
+    graph
+  )
+  return commitNodeReplacement(prepared)
 }
 
 function replaceMissingNode(

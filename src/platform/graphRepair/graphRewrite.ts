@@ -1,6 +1,10 @@
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
+import type {
+  INodeInputSlot,
+  INodeOutputSlot
+} from '@comfyorg/graph-model/slots'
 import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
@@ -14,48 +18,62 @@ import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LLink } from '@/lib/litegraph/src/LLink'
 import { slotFloatingLinks } from '@/lib/litegraph/src/LLink'
+import { overlapBounding } from '@/lib/litegraph/src/measure'
 import { inputLink, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
+import {
+  commitNodeReplacement,
+  prepareNodeReplacement
+} from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
 import type { EndpointUpdate } from '@/stores/linkStore'
 import { useLinkStore } from '@/stores/linkStore'
 
-interface RewriteNode {
-  key: string
+export interface RewriteNode {
   type: string
-  pos: readonly [number, number]
+  replaces?: LGraphNode
+  pos?: readonly [number, number]
   widgets: Readonly<Record<string, TWidgetValue>>
   properties?: Readonly<Record<string, NodeProperty>>
 }
 
-/** An output of an added node, by name. */
-export interface OutputEnd {
-  key: string
-  output: string
+export type OutputEnd = ExistingOutput | { node: RewriteNode; output: string }
+
+export type InputEnd = ExistingInput | { node: RewriteNode; input: string }
+
+export interface ExistingInput {
+  node: LGraphNode
+  slot: INodeInputSlot
 }
 
-/** An input of an added node, by name. */
-export interface InputEnd {
-  key: string
-  input: string
+interface ExistingOutput {
+  node: LGraphNode
+  slot: INodeOutputSlot
 }
 
-/** A link kept across a rewrite: the end that sat on a removed node moves to an added node. */
-export type RewiredLink =
+type RewiredLink =
   | { link: LLink; target: InputEnd }
   | { link: LLink; origin: OutputEnd }
 
-/** The nodes a rewrite removes, the nodes that take their place, the links it draws between them, and where each kept link lands. */
 export interface GraphRewrite {
   remove: readonly LGraphNode[]
-  add: readonly RewriteNode[]
-  connect: readonly { origin: OutputEnd; target: InputEnd }[]
+  nodes: readonly RewriteNode[]
+  inputs?: readonly { from: ExistingInput; to: InputEnd | null }[]
+  outputs?: readonly { from: ExistingOutput; to: OutputEnd }[]
+  connect?: readonly { from: OutputEnd; to: InputEnd }[]
+}
+
+interface CompiledRewrite {
+  remove: readonly LGraphNode[]
+  nodes: readonly RewriteNode[]
+  connect: readonly { from: OutputEnd; to: InputEnd }[]
   rewire: readonly RewiredLink[]
+  links: ReadonlySet<LLink>
 }
 
 interface PlacedConnection {
   origin: LGraphNode
-  output: number
+  output: INodeOutputSlot
   target: LGraphNode
-  input: number
+  input: INodeInputSlot
 }
 
 export type RewriteBlocker =
@@ -108,85 +126,241 @@ interface PlacedLink {
   slot: number
 }
 
-function dropsOutgoingLink(graph: LGraph, rewrite: GraphRewrite): boolean {
-  const removed = new Set(rewrite.remove)
-  const kept = new Set(rewrite.rewire.map(({ link }) => link))
-  return rewrite.remove
-    .flatMap((node) =>
-      node.outputs.flatMap((_, slot) => outputLinks(graph, node.id, slot))
+function boundaryMap<Slot, End>(
+  routes: readonly { from: { node: LGraphNode; slot: Slot }; to: End }[],
+  removed: ReadonlySet<LGraphNode>,
+  slots: (node: LGraphNode) => readonly Slot[]
+) {
+  const mapped = new Map<Slot, End>()
+  for (const { from, to } of routes) {
+    if (
+      !removed.has(from.node) ||
+      !slots(from.node).includes(from.slot) ||
+      mapped.has(from.slot)
     )
-    .some((link) => {
-      const target = graph.getNodeById(link.target_id)
-      return !(target && removed.has(target)) && !kept.has(link)
-    })
+      return undefined
+    mapped.set(from.slot, to)
+  }
+  return mapped
 }
 
-function hasRoomFor(graph: LGraph, rewrite: GraphRewrite): boolean {
+function compileLink(
+  graph: LGraph,
+  link: LLink,
+  removed: ReadonlySet<LGraphNode>,
+  maps: {
+    inputs: ReadonlyMap<INodeInputSlot, InputEnd | null>
+    outputs: ReadonlyMap<INodeOutputSlot, OutputEnd>
+  }
+): RewiredLink[] | undefined {
+  const origin = graph.getNodeById(link.origin_id)
+  const target = graph.getNodeById(link.target_id)
+  if (!origin || !target) return undefined
+  const output = maps.outputs.get(origin.outputs[link.origin_slot])
+  const input = maps.inputs.get(target.inputs[link.target_slot])
+  if (!removed.has(origin)) {
+    if (input === undefined) return undefined
+    return input === null ? [] : [{ link, target: input }]
+  }
+  if (!removed.has(target))
+    return output ? [{ link, origin: output }] : undefined
+  return internalLinkEdits(link, output, input)
+}
+
+function internalLinkEdits(
+  link: LLink,
+  output: OutputEnd | undefined,
+  input: InputEnd | null | undefined
+): RewiredLink[] | undefined {
+  if (!output || !input) return input ? undefined : []
+  return [
+    { link, origin: output },
+    { link, target: input }
+  ]
+}
+
+function removedNodes(graph: LGraph, rewrite: GraphRewrite) {
+  const replaced = rewrite.nodes.flatMap((node) => node.replaces ?? [])
+  if (
+    new Set(replaced).size !== replaced.length ||
+    replaced.some(
+      (node) => node.graph !== graph || rewrite.remove.includes(node)
+    )
+  )
+    return undefined
+  return new Set([...rewrite.remove, ...replaced])
+}
+
+function compileRewrite(
+  graph: LGraph,
+  rewrite: GraphRewrite
+): CompiledRewrite | undefined {
+  const removed = removedNodes(graph, rewrite)
+  if (!removed) return undefined
+  const inputs = boundaryMap(
+    rewrite.inputs ?? [],
+    removed,
+    (node) => node.inputs
+  )
+  const outputs = boundaryMap(
+    rewrite.outputs ?? [],
+    removed,
+    (node) => node.outputs
+  )
+  if (!inputs || !outputs) return undefined
+  const links = new Set(
+    [...removed].flatMap((node) => [
+      ...node.inputs.flatMap(
+        (_, slot) => inputLink(graph, node.id, slot) ?? []
+      ),
+      ...node.outputs.flatMap((_, slot) => outputLinks(graph, node.id, slot))
+    ])
+  )
+  const rewire: RewiredLink[] = []
+  for (const link of links) {
+    const compiled = compileLink(graph, link, removed, { inputs, outputs })
+    if (!compiled) return undefined
+    rewire.push(...compiled)
+  }
+  return {
+    remove: [...removed],
+    nodes: rewrite.nodes,
+    connect: rewrite.connect ?? [],
+    rewire,
+    links
+  }
+}
+
+function hasRoomFor(graph: LGraph, rewrite: CompiledRewrite): boolean {
   return (
-    graph.nodes.length + rewrite.add.length <= LiteGraph.MAX_NUMBER_OF_NODES
+    graph.nodes.length +
+      rewrite.nodes.filter((node) => !node.replaces).length <=
+    LiteGraph.MAX_NUMBER_OF_NODES
   )
 }
 
 function createNodes(
-  rewrite: GraphRewrite
-): Map<string, LGraphNode> | undefined {
-  const created = new Map<string, LGraphNode>()
-  for (const spec of rewrite.add) {
-    const node = LiteGraph.createNode(spec.type)
+  graph: LGraph,
+  rewrite: CompiledRewrite
+): Map<RewriteNode, LGraphNode> | undefined {
+  const created = new Map<RewriteNode, LGraphNode>()
+  for (const spec of rewrite.nodes) {
+    if (created.has(spec)) return undefined
+    const node = LiteGraph.createNode(
+      spec.type,
+      undefined,
+      spec.replaces ? { targetGraph: graph } : undefined
+    )
     if (!node) return undefined
     const widgetNames = new Set(node.widgets?.map((widget) => widget.name))
     if (Object.keys(spec.widgets).some((name) => !widgetNames.has(name)))
       return undefined
-    node.pos = [spec.pos[0], spec.pos[1]]
-    Object.assign(node.properties, spec.properties)
-    created.set(spec.key, node)
+    if (!spec.replaces) Object.assign(node.properties, spec.properties)
+    created.set(spec, node)
   }
   return created
 }
 
 function outputSlot(node: LGraphNode | undefined, name: string): number {
-  return node?.outputs.findIndex((output) => output.name === name) ?? -1
+  const slots = node?.outputs ?? []
+  return slots.filter((output) => output.name === name).length === 1
+    ? slots.findIndex((output) => output.name === name)
+    : -1
 }
 
 function inputSlot(node: LGraphNode | undefined, name: string): number {
-  return node?.inputs.findIndex((input) => input.name === name) ?? -1
+  const slots = node?.inputs ?? []
+  return slots.filter((input) => input.name === name).length === 1
+    ? slots.findIndex((input) => input.name === name)
+    : -1
 }
 
 function placeLinks(
-  rewrite: GraphRewrite,
-  created: ReadonlyMap<string, LGraphNode>
+  graph: LGraph,
+  rewrite: CompiledRewrite,
+  created: ReadonlyMap<RewriteNode, LGraphNode>
 ): PlacedLink[] | undefined {
-  for (const rewired of rewrite.rewire) {
-    if (!('target' in rewired)) continue
-    const node = created.get(rewired.target.key)
-    if (node) growAutogrowInput(node, rewired.target.input)
-  }
   const placed = rewrite.rewire.flatMap((rewired): PlacedLink[] => {
-    const node = created.get(
-      'origin' in rewired ? rewired.origin.key : rewired.target.key
-    )
-    const slot =
+    const end =
       'origin' in rewired
-        ? outputSlot(node, rewired.origin.output)
-        : inputSlot(node, rewired.target.input)
-    return node && slot !== -1 ? [{ rewired, node, slot }] : []
+        ? resolveOutput(graph, rewrite, created, rewired.origin)
+        : resolveInput(graph, rewrite, created, rewired.target)
+    return end ? [{ rewired, ...end }] : []
   })
   return placed.length === rewrite.rewire.length ? placed : undefined
 }
 
+function resolveInput(
+  graph: LGraph,
+  rewrite: CompiledRewrite,
+  created: ReadonlyMap<RewriteNode, LGraphNode>,
+  end: InputEnd
+): { node: LGraphNode; slot: number } | undefined {
+  if ('slot' in end) {
+    const slot = end.node.inputs.indexOf(end.slot)
+    return end.node.graph === graph &&
+      graph.getNodeById(end.node.id) === end.node &&
+      !rewrite.remove.includes(end.node) &&
+      slot !== -1
+      ? { node: end.node, slot }
+      : undefined
+  }
+  const node = created.get(end.node)
+  if (!node) return undefined
+  growAutogrowInput(node, end.input)
+  const slot = inputSlot(node, end.input)
+  return slot !== -1 ? { node, slot } : undefined
+}
+
+function resolveOutput(
+  graph: LGraph,
+  rewrite: CompiledRewrite,
+  created: ReadonlyMap<RewriteNode, LGraphNode>,
+  end: OutputEnd
+): { node: LGraphNode; slot: number } | undefined {
+  if ('slot' in end) {
+    const slot = end.node.outputs.indexOf(end.slot)
+    return end.node.graph === graph &&
+      graph.getNodeById(end.node.id) === end.node &&
+      !rewrite.remove.includes(end.node) &&
+      slot !== -1
+      ? { node: end.node, slot }
+      : undefined
+  }
+  const node = created.get(end.node)
+  const slot = outputSlot(node, end.output)
+  return node && slot !== -1 ? { node, slot } : undefined
+}
+
 function placeConnections(
-  rewrite: GraphRewrite,
-  created: ReadonlyMap<string, LGraphNode>
+  graph: LGraph,
+  rewrite: CompiledRewrite,
+  created: ReadonlyMap<RewriteNode, LGraphNode>
 ): PlacedConnection[] | undefined {
-  const placed = rewrite.connect.flatMap(({ origin, target }) => {
-    const originNode = created.get(origin.key)
-    const targetNode = created.get(target.key)
-    const output = outputSlot(originNode, origin.output)
-    const input = inputSlot(targetNode, target.input)
-    return originNode && targetNode && output !== -1 && input !== -1
-      ? [{ origin: originNode, output, target: targetNode, input }]
+  const placed = rewrite.connect.flatMap(({ from, to }) => {
+    const origin = resolveOutput(graph, rewrite, created, from)
+    const target = resolveInput(graph, rewrite, created, to)
+    return origin && target
+      ? [
+          {
+            origin: origin.node,
+            output: origin.node.outputs[origin.slot],
+            target: target.node,
+            input: target.node.inputs[target.slot]
+          }
+        ]
       : []
   })
+  const destinations = new Set<INodeInputSlot>()
+  for (const { target, input } of placed) {
+    if (
+      destinations.has(input) ||
+      (target.graph === graph &&
+        inputLink(graph, target.id, target.inputs.indexOf(input)))
+    )
+      return undefined
+    destinations.add(input)
+  }
   return placed.length === rewrite.connect.length ? placed : undefined
 }
 
@@ -196,27 +370,33 @@ function endpointUpdates(
 ): EndpointUpdate[] {
   const linkStore = useLinkStore()
   const { rootGraphId } = graphScopeOf(graph)
-  return placed.flatMap(({ rewired, node, slot }) => {
+  const updates = new Map<LLink, EndpointUpdate>()
+  for (const { rewired, node, slot } of placed) {
     const topology = linkStore.getTopology(rootGraphId, rewired.link.id)
     if (!topology) return []
     const patch =
       'target' in rewired
         ? { targetNodeId: node.id, targetSlot: slot }
         : { originNodeId: node.id, originSlot: slot }
-    return [{ topology, patch }]
-  })
+    updates.set(rewired.link, {
+      topology,
+      patch: { ...updates.get(rewired.link)?.patch, ...patch }
+    })
+  }
+  return [...updates.values()]
 }
 
-function notifyConnected(
+function notifyConnection(
   node: LGraphNode | null,
   type: NodeSlotType,
   slot: number,
-  link: LLink
+  link: LLink,
+  connected: boolean
 ) {
   if (!node) return
   const slots = type === NodeSlotType.INPUT ? node.inputs : node.outputs
   try {
-    node.onConnectionsChange?.(type, slot, true, link, slots[slot])
+    node.onConnectionsChange?.(type, slot, connected, link, slots[slot])
   } catch (error) {
     reportError(error, {
       surface: 'graph',
@@ -225,21 +405,22 @@ function notifyConnected(
   }
 }
 
-function notifyPlacedLinks(graph: LGraph, placed: readonly PlacedLink[]) {
-  for (const { rewired } of placed) {
-    const { link } = rewired
-    notifyConnected(
+function notifyPlacedLinks(
+  graph: LGraph,
+  placed: readonly PlacedLink[],
+  notifiedInput?: LGraphNode
+) {
+  for (const link of new Set(placed.map(({ rewired }) => rewired.link))) {
+    notifyConnection(
       graph.getNodeById(link.origin_id),
       NodeSlotType.OUTPUT,
       link.origin_slot,
-      link
+      link,
+      true
     )
-    notifyConnected(
-      graph.getNodeById(link.target_id),
-      NodeSlotType.INPUT,
-      link.target_slot,
-      link
-    )
+    const target = graph.getNodeById(link.target_id)
+    if (target !== notifiedInput)
+      notifyConnection(target, NodeSlotType.INPUT, link.target_slot, link, true)
   }
 }
 
@@ -286,7 +467,7 @@ function removeNodes(
 function moveLinks(graph: LGraph, placed: readonly PlacedLink[]): boolean {
   const updates = endpointUpdates(graph, placed)
   const result =
-    updates.length === placed.length
+    updates.length === new Set(placed.map(({ rewired }) => rewired.link)).size
       ? useLinkStore().updateEndpoints(graphScopeOf(graph), updates)
       : undefined
   if (result?.ok) return true
@@ -297,18 +478,148 @@ function moveLinks(graph: LGraph, placed: readonly PlacedLink[]): boolean {
   return false
 }
 
-function connectAddedNodes(connections: readonly PlacedConnection[]): boolean {
-  try {
-    if (
-      connections.every(({ origin, output, target, input }) =>
-        origin.connect(output, target, input)
-      )
+function placedConnections(
+  graph: LGraph,
+  placed: readonly PlacedLink[]
+): PlacedConnection[] | undefined {
+  const connections = new Map<LLink, PlacedConnection>()
+  for (const { rewired, node, slot } of placed) {
+    const { link } = rewired
+    let connection = connections.get(link)
+    if (!connection) {
+      const origin = graph.getNodeById(link.origin_id)
+      const target = graph.getNodeById(link.target_id)
+      if (!origin || !target) return undefined
+      connection = {
+        origin,
+        output: origin.outputs[link.origin_slot],
+        target,
+        input: target.inputs[link.target_slot]
+      }
+    }
+    connections.set(
+      link,
+      'origin' in rewired
+        ? { ...connection, origin: node, output: node.outputs[slot] }
+        : { ...connection, target: node, input: node.inputs[slot] }
     )
-      return true
-    reportError('link refused', {
+  }
+  return [...connections.values()]
+}
+
+function acceptsInputSlot(node: LGraphNode, slot: number): boolean {
+  return (
+    !node.onBeforeConnectInput || node.onBeforeConnectInput(slot, slot) === slot
+  )
+}
+
+function acceptsRetainedInput({
+  origin,
+  output,
+  target,
+  input
+}: PlacedConnection): boolean {
+  const inputIndex = target.inputs.indexOf(input)
+  return (
+    acceptsInputSlot(target, inputIndex) &&
+    target.onConnectInput?.(
+      inputIndex,
+      output.type,
+      output,
+      origin,
+      origin.outputs.indexOf(output)
+    ) !== false
+  )
+}
+
+function acceptsPlacedLinks(
+  graph: LGraph,
+  placed: readonly PlacedLink[],
+  created: ReadonlyMap<RewriteNode, LGraphNode>
+): boolean {
+  const connections = placedConnections(graph, placed)
+  if (!connections) return false
+  const fresh = new Set(created.values())
+  try {
+    return connections.every((connection) => {
+      const { origin, output, target, input } = connection
+      if (!LiteGraph.isValidConnection(output.type, input.type)) return false
+      const outputIndex = origin.outputs.indexOf(output)
+      const inputIndex = target.inputs.indexOf(input)
+      if (!fresh.has(target) && !acceptsRetainedInput(connection)) return false
+      if (
+        !fresh.has(origin) &&
+        origin.onConnectOutput?.(
+          outputIndex,
+          input.type,
+          input,
+          target,
+          inputIndex
+        ) === false
+      )
+        return false
+      return (
+        origin.outputs[outputIndex] === output &&
+        target.inputs[inputIndex] === input
+      )
+    })
+  } catch (error) {
+    reportError(error, {
       surface: 'graph',
       errorType: 'failure_connecting_graph_rewrite_nodes'
     })
+    return false
+  }
+}
+
+function connectionIsFree(
+  graph: LGraph,
+  { origin, output, target, input }: PlacedConnection
+): boolean {
+  const outputIndex = origin.outputs.indexOf(output)
+  const inputIndex = target.inputs.indexOf(input)
+  return (
+    origin !== target &&
+    origin.graph === graph &&
+    target.graph === graph &&
+    outputIndex !== -1 &&
+    inputIndex !== -1 &&
+    !inputLink(graph, target.id, inputIndex) &&
+    (output.type !== LiteGraph.EVENT ||
+      LiteGraph.allow_multi_output_for_events ||
+      !outputLinks(graph, origin.id, outputIndex).length)
+  )
+}
+
+function connectAddedNodes(
+  graph: LGraph,
+  connections: readonly PlacedConnection[],
+  added: Set<LLink>
+): boolean {
+  try {
+    for (const connection of connections) {
+      const { origin, output, target, input } = connection
+      const inputIndex = target.inputs.indexOf(input)
+      if (
+        !connectionIsFree(graph, connection) ||
+        !acceptsInputSlot(target, inputIndex)
+      )
+        return false
+      try {
+        const link = origin.connectSlots(output, target, input, undefined, {
+          beforeCommit: () => connectionIsFree(graph, connection)
+        })
+        if (!link) return false
+      } finally {
+        const link = inputLink(graph, target.id, target.inputs.indexOf(input))
+        if (
+          link?.origin_id === origin.id &&
+          link.origin_slot === origin.outputs.indexOf(output)
+        )
+          added.add(link)
+      }
+    }
+    return true
   } catch (error) {
     reportError(error, {
       surface: 'graph',
@@ -320,17 +631,37 @@ function connectAddedNodes(connections: readonly PlacedConnection[]): boolean {
 
 function addAndConnect(
   graph: LGraph,
-  created: ReadonlyMap<string, LGraphNode>,
+  created: ReadonlyMap<RewriteNode, LGraphNode>,
   connections: readonly PlacedConnection[],
   placed: readonly PlacedLink[]
 ): boolean {
   const nodes = [...created.values()]
+  const added = new Set<LLink>()
   if (
     addNodes(graph, nodes) &&
-    connectAddedNodes(connections) &&
+    connectAddedNodes(graph, connections, added) &&
+    acceptsPlacedLinks(graph, placed, created) &&
     moveLinks(graph, placed)
   )
     return true
+  for (const link of added) {
+    if (graph.links.get(link.id) !== link) continue
+    link.disconnect(graph)
+    notifyConnection(
+      graph.getNodeById(link.origin_id),
+      NodeSlotType.OUTPUT,
+      link.origin_slot,
+      link,
+      false
+    )
+    notifyConnection(
+      graph.getNodeById(link.target_id),
+      NodeSlotType.INPUT,
+      link.target_slot,
+      link,
+      false
+    )
+  }
   removeNodes(
     graph,
     nodes.filter((node) => node.graph === graph),
@@ -353,33 +684,126 @@ function setWidget(widget: IBaseWidget, value: TWidgetValue): boolean {
 }
 
 function setWidgets(
-  rewrite: GraphRewrite,
-  created: ReadonlyMap<string, LGraphNode>
+  rewrite: CompiledRewrite,
+  created: ReadonlyMap<RewriteNode, LGraphNode>
 ): boolean {
-  return rewrite.add.every((spec) =>
-    (created.get(spec.key)?.widgets ?? [])
+  return rewrite.nodes.every((spec) =>
+    (created.get(spec)?.widgets ?? [])
       .filter((widget) => Object.hasOwn(spec.widgets, widget.name))
       .every((widget) => setWidget(widget, spec.widgets[widget.name]))
   )
 }
 
-/**
- * Applies a rewrite: adds its nodes, links them to each other, moves each kept link onto them, then removes the old nodes.
- * Returns false and leaves the graph unchanged when the rewrite no longer fits the graph, or a new node cannot be added or given its widget values.
- */
+function singleReplacement(
+  rewrite: CompiledRewrite,
+  created: ReadonlyMap<RewriteNode, LGraphNode>
+) {
+  const [spec] = rewrite.nodes
+  const old = spec.replaces
+  const node = created.get(spec)
+  if (
+    !old ||
+    !node ||
+    rewrite.nodes.length !== 1 ||
+    rewrite.remove.length !== 1 ||
+    rewrite.remove[0] !== old ||
+    rewrite.links.size !==
+      new Set(rewrite.rewire.map(({ link }) => link)).size ||
+    rewrite.connect.length
+  )
+    return undefined
+  return { spec, old, node }
+}
+
+function applyReplacement(
+  graph: LGraph,
+  rewrite: CompiledRewrite,
+  created: ReadonlyMap<RewriteNode, LGraphNode>
+): boolean {
+  const replacement = singleReplacement(rewrite, created)
+  if (!replacement) return false
+  const { spec, old, node } = replacement
+  const prepared = prepareNodeReplacement(old, node)
+  if (!prepared) return false
+  Object.assign(node.properties, spec.properties)
+  if (!setWidgets(rewrite, created)) return false
+  prepared.assignedWidgets = Object.entries(spec.widgets).map(
+    ([name, value]) => ({ name, value })
+  )
+  const placed = placeLinks(graph, rewrite, created)
+  if (!placed || !acceptsPlacedLinks(graph, placed, created)) return false
+  const updates = endpointUpdates(graph, placed)
+  if (
+    updates.length !== new Set(placed.map(({ rewired }) => rewired.link)).size
+  )
+    return false
+  prepared.topologyPlan.updates = updates.filter(changesEndpoint)
+  if (!commitNodeReplacement(prepared)) return false
+  notifyPlacedLinks(graph, placed, node)
+  return true
+}
+
+function changesEndpoint({ topology, patch }: EndpointUpdate): boolean {
+  return (
+    (patch.originNodeId ?? topology.originNodeId) !== topology.originNodeId ||
+    (patch.originSlot ?? topology.originSlot) !== topology.originSlot ||
+    (patch.targetNodeId ?? topology.targetNodeId) !== topology.targetNodeId ||
+    (patch.targetSlot ?? topology.targetSlot) !== topology.targetSlot
+  )
+}
+
+function clearNodeOverlaps(
+  node: LGraphNode,
+  surviving: readonly LGraphNode[]
+): boolean {
+  let remaining = surviving.length
+  for (;;) {
+    const occupied = surviving.find((other) =>
+      overlapBounding(
+        [node.pos[0], node.pos[1], node.size[0], node.size[1]],
+        [other.pos[0], other.pos[1], other.size[0], other.size[1]]
+      )
+    )
+    if (!occupied) return true
+    if (!remaining--) return false
+    const previousX = node.pos[0]
+    node.pos = [occupied.pos[0] + occupied.size[0] + 60, node.pos[1]]
+    if (!Number.isFinite(node.pos[0]) || node.pos[0] <= previousX) return false
+  }
+}
+
+function positionNodes(
+  graph: LGraph,
+  rewrite: CompiledRewrite,
+  created: ReadonlyMap<RewriteNode, LGraphNode>
+): boolean {
+  const surviving = graph.nodes.filter((node) => !rewrite.remove.includes(node))
+  const [initialX, y] = rewrite.remove[0]?.pos ?? [0, 0]
+  let x = initialX
+  for (const [spec, node] of created) {
+    node.pos = spec.pos ? [spec.pos[0], spec.pos[1]] : [x, y]
+    if (!spec.pos && !clearNodeOverlaps(node, surviving)) return false
+    x = node.pos[0] + node.size[0] + 60
+  }
+  return true
+}
+
 export function applyGraphRewrite(
   graph: LGraph,
   rewrite: GraphRewrite
 ): boolean {
   if (rewrite.remove.some((node) => node.graph !== graph)) return false
-  if (dropsOutgoingLink(graph, rewrite)) return false
-  if (!hasRoomFor(graph, rewrite)) return false
-  const created = createNodes(rewrite)
-  const placed = created && placeLinks(rewrite, created)
-  const connections = created && placeConnections(rewrite, created)
-  if (!created || !placed || !connections) return false
-  if (!setWidgets(rewrite, created)) return false
-
+  const compiled = compileRewrite(graph, rewrite)
+  if (!compiled || !hasRoomFor(graph, compiled)) return false
+  const created = createNodes(graph, compiled)
+  if (!created) return false
+  if (rewrite.nodes.some((node) => node.replaces))
+    return applyReplacement(graph, compiled, created)
+  const placed = placeLinks(graph, compiled, created)
+  const connections = placeConnections(graph, compiled, created)
+  if (!placed || !connections) return false
+  if (!setWidgets(compiled, created)) return false
+  if (!positionNodes(graph, compiled, created)) return false
   if (!addAndConnect(graph, created, connections, placed)) return false
   notifyPlacedLinks(graph, placed)
   removeNodes(graph, rewrite.remove)
