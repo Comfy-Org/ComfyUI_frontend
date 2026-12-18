@@ -1375,6 +1375,7 @@ export class LiveGraphApplier {
         this.applyInteriors(graph, doc, changes, context, mode)
 
         this.applyLinks(graph, doc, [...changes.links], context)
+        this.reapplyHiddenInputs(graph, doc, changes, touchedNodes, context)
         const createdGroups = this.applyGroups(
           graph,
           doc,
@@ -1393,6 +1394,30 @@ export class LiveGraphApplier {
     } finally {
       this.failureCounts.pop()
       this.frameDocs.pop()
+    }
+  }
+
+  private reapplyHiddenInputs(
+    graph: LGraph,
+    doc: Y.Doc,
+    changes: FrameChanges,
+    touchedNodes: ReadonlySet<string>,
+    context: RemoteApplyContext
+  ): void {
+    const ids = new Set(touchedNodes)
+    for (const [id, keys] of changes.resyncNodes)
+      if (keys.has('properties')) ids.add(id)
+    for (const id of ids) {
+      this.try(context, () => {
+        const node = graph.getNodeById(toNodeId(id))
+        const docNode = this.readDocNode(doc, id)
+        if (!node?.isSubgraphNode() || !docNode || node.type !== docNode.type)
+          return
+        node.setProperty(
+          HIDDEN_INPUTS_PROPERTY,
+          docNode.serialised.properties?.[HIDDEN_INPUTS_PROPERTY] ?? []
+        )
+      })
     }
   }
 

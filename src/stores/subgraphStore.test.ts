@@ -9,6 +9,10 @@ import {
   vi
 } from 'vitest'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import type {
+  ComfyNode,
+  ComfyWorkflowJSON
+} from '@comfyorg/graph-model/workflowSchema'
 import { ref } from 'vue'
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
@@ -235,6 +239,70 @@ describe('useSubgraphStore', () => {
     assert(publishedNested)
     expect(publishedNested.properties).not.toHaveProperty('hiddenInputs')
     expect(isInputHidden(nestedHost, 'seed')).toBe(true)
+    expect(isInputHidden(subgraphNode, 'seed')).toBe(true)
+  })
+
+  it('saves an edited blueprint without Hide while the live host keeps it', async () => {
+    const { subgraph, subgraphNode } = selectSubgraphNodeToPublish()
+    const source = new LGraphNode('Source')
+    subgraph.add(source)
+    const input = source.addInput('seed', 'INT')
+    const widget = source.addWidget('number', 'seed', 1, () => {})
+    input.widget = { name: widget.name }
+    subgraph.addInput('seed', 'INT')
+    subgraph.inputNode.slots[0].connect(input, source)
+    vi.mocked(api.listUserDataFullInfo).mockResolvedValue([])
+    vi.mocked(api.getUserData).mockImplementation(async () =>
+      Response.json(mockGraph)
+    )
+    await store.publishSubgraph()
+
+    const workflow = useWorkflowStore().getWorkflowByPath(
+      'subgraphs/testname.json'
+    )
+    assert(workflow?.activeState)
+    hideInput(subgraphNode, 'seed')
+    const hiddenNode = subgraphNode.serialize()
+    expect(hiddenNode.properties).toHaveProperty('hiddenInputs', ['seed'])
+    workflow.activeState.nodes = [
+      {
+        ...workflow.activeState.nodes[0],
+        properties: hiddenNode.properties as ComfyNode['properties']
+      }
+    ]
+    for (const definition of (workflow.activeState.definitions?.subgraphs ??
+      []) as { nodes?: unknown[] }[])
+      definition.nodes = [
+        ...(definition.nodes ?? []),
+        { ...hiddenNode, id: 999 }
+      ]
+    vi.mocked(api.storeUserData).mockClear()
+    vi.mocked(api.storeUserData).mockImplementation(async () =>
+      Response.json({
+        path: 'subgraphs/testname.json',
+        modified: Date.now(),
+        size: 2
+      })
+    )
+
+    await workflow.save({ overwrite: true })
+
+    const saved: ComfyWorkflowJSON = JSON.parse(
+      String(vi.mocked(api.storeUserData).mock.calls[0][1])
+    )
+    expect(saved.nodes[0].properties).not.toHaveProperty('hiddenInputs')
+    const savedNested = (
+      (saved.definitions?.subgraphs ?? []) as {
+        nodes?: { id: number; properties?: object }[]
+      }[]
+    ).flatMap((definition) => definition.nodes ?? [])
+    expect(savedNested).toContainEqual(expect.objectContaining({ id: 999 }))
+    for (const node of savedNested)
+      expect(node.properties).not.toHaveProperty('hiddenInputs')
+
+    const reinserted = createTestSubgraphNode(subgraph, { id: 77 })
+    reinserted.configure(saved.nodes[0] as never)
+    expect(isInputHidden(reinserted, 'seed')).toBe(false)
     expect(isInputHidden(subgraphNode, 'seed')).toBe(true)
   })
 

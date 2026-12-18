@@ -32,20 +32,22 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import type { UserFile, UserFileSaveOptions } from '@/stores/userFileStore'
 import { BLUEPRINT_TYPE_PREFIX } from '@/utils/blueprintUtils'
 import { HIDDEN_INPUTS_PROPERTY } from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
-import type {
-  ExportedSubgraph,
-  ISerialisedNode
-} from '@comfyorg/graph-model/serialisation'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 
-function withoutHiddenInputs(node: ISerialisedNode): ISerialisedNode {
+interface HasProperties {
+  properties?: object
+}
+
+function withoutHiddenInputs<T extends HasProperties>(node: T): T {
   if (!node.properties || !(HIDDEN_INPUTS_PROPERTY in node.properties))
     return node
   const { [HIDDEN_INPUTS_PROPERTY]: _hidden, ...properties } = node.properties
   return { ...node, properties }
 }
 
-function toPublishedDefinition(definition: ExportedSubgraph): ExportedSubgraph {
+function toPublishedDefinition<T extends { nodes?: HasProperties[] }>(
+  definition: T
+): T {
   return { ...definition, nodes: definition.nodes?.map(withoutHiddenInputs) }
 }
 
@@ -106,6 +108,28 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       )
     }
 
+    private async persistingWithoutHiddenInputs<T>(
+      persist: () => Promise<T>
+    ): Promise<T> {
+      const tracker = this.changeTracker
+      const state = tracker?.activeState
+      if (!tracker || !state) return await persist()
+      const sanitized = {
+        ...state,
+        nodes: state.nodes.map(withoutHiddenInputs),
+        definitions: state.definitions && {
+          ...state.definitions,
+          subgraphs: state.definitions.subgraphs.map(toPublishedDefinition)
+        }
+      }
+      tracker.activeState = sanitized as ComfyWorkflowJSON
+      try {
+        return await persist()
+      } finally {
+        if (this.changeTracker === tracker) tracker.activeState = state
+      }
+    }
+
     override async save(
       options?: Pick<UserFileSaveOptions, 'overwrite'>
     ): Promise<UserFile> {
@@ -119,7 +143,9 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       }
       // Extract metadata from subgraph.extra to workflow.extra before saving
       this.extractMetadataToWorkflowExtra()
-      const ret = await super.save(options)
+      const ret = await this.persistingWithoutHiddenInputs(() =>
+        super.save(options)
+      )
       // Force reload to update initialState with saved metadata
       registerNodeDef(await this.load({ force: true }), {
         category: 'Subgraph Blueprints/User'
@@ -154,7 +180,9 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       this.hasPromptedSave = true
       // Extract metadata from subgraph.extra to workflow.extra before saving
       this.extractMetadataToWorkflowExtra()
-      const ret = await super.saveAs(path)
+      const ret = await this.persistingWithoutHiddenInputs(() =>
+        super.saveAs(path)
+      )
       // Force reload to update initialState with saved metadata
       registerNodeDef(await this.load({ force: true }), {
         category: 'Subgraph Blueprints/User'
