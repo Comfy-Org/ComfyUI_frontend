@@ -102,6 +102,14 @@ operation ID. This route preserves the original auto top-up terms even when
 tax applies. If the link omits a monthly limit, wait for the workspace maximum
 and offer a retry if it cannot load. Show the limit before the buyer continues.
 
+For taxed auto top-up, Add Credits opens a purchase even on desktop, with
+a blocked popup or with unified billing off. Reopen uses the same purchase.
+If that fails, let the buyer retry or uncheck auto top-up for credits only.
+For a handoff or direct link without a purchase ID, create the purchase on
+**Review auto top-up terms**. If the quote predates the tax rollout,
+`TOPUP_ENROLLMENT_PURCHASE_REQUIRED` also starts this step. Keep the original
+settings in the link and the consent token out of it.
+
 A fresh purchase with auto top-up can continue to hosted checkout only when
 Cloud offers a consent token, a frozen monthly limit including tax and a card
 policy. Billing Web compares the original amount, threshold, target and

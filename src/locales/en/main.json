@@ -7778,7 +7778,8 @@
     },
     "checkoutFailed": {
       "title": "Couldn't open checkout",
-      "body": "Nothing was charged. Try again."
+      "body": "Nothing was charged. Try again.",
+      "enrollment": "Nothing was charged. Try again, or uncheck auto top-up to buy credits only."
     },
     "amountAboveMax": {
       "title": "This amount is above your workspace's top-up limit.",

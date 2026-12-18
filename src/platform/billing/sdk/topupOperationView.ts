@@ -194,7 +194,13 @@ export function projectTopupResult(
 export interface TopupQuoteFacts {
   readonly credits: number
   readonly paymentConfigured: boolean
+  readonly hostedCheckoutRequired: boolean
   readonly balanceAfter?: TopupBalanceAfter
+}
+
+export interface OpenedTopupPurchase {
+  readonly purchaseId: string
+  readonly offersEnrollment: boolean
 }
 
 export type HostedCheckoutSession = Pick<

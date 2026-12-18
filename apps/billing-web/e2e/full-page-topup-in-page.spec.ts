@@ -255,15 +255,66 @@ for (const device of ['desktop', 'mobile']) {
     cloud.reply('POST', binding, () => ({
       body: { checkout_url: checkoutUrl }
     }))
+    cloud.reply('GET', '/billing/auto-reload', () => ({
+      body: {
+        auto_top_up_conflict: false,
+        card_expiry: null,
+        configured: false,
+        cycle_resets_at: null,
+        declined_payment_method: null,
+        disabled_reason: null,
+        enabled: false,
+        last_failure_at: null,
+        last_failure_reason: null,
+        max_monthly_budget_cents: 5000,
+        max_reload_credits: 100000,
+        min_reload_credits: 1000,
+        monthly_budget_cents: null,
+        monthly_budget_is_default: true,
+        paused_by_budget: false,
+        paused_by_budget_remainder: false,
+        paused_by_decline: false,
+        reload_amount_cents: null,
+        reload_credits: null,
+        spent_this_cycle_cents: 0,
+        status: 'off',
+        target_credits: null,
+        threshold_credits: null
+      }
+    }))
+    cloud.reply('POST', '/billing/topup/purchases', () => ({
+      status: 201,
+      body: {
+        ...purchase('open').body,
+        amount_cents: 2000,
+        auto_top_up: settings
+      }
+    }))
     await signIn(
       entryPath('top-up', {
         amount_cents: '2000',
-        purchase: 'tpp_e2e',
+        ...(mobile ? {} : { purchase: 'tpp_e2e' }),
         auto_top_up_threshold_credits: '1055',
         auto_top_up_target_credits: '5275',
         ...(mobile ? {} : { auto_top_up_monthly_budget_cents: '5000' })
       })
     )
+    if (mobile) {
+      const review = page.getByRole('button', {
+        name: 'Review auto top-up terms'
+      })
+      await expect(review).toBeVisible()
+      expect(
+        cloud.requests.some(({ path }) => path === '/billing/topup/purchases')
+      ).toBe(false)
+      await review.click()
+      await expect(page).toHaveURL(/purchase=tpp_e2e/)
+      expect(
+        cloud.requests
+          .filter(({ path }) => path === '/billing/topup/purchases')
+          .map(({ body }) => body)
+      ).toEqual([{ amount_cents: 2000, auto_top_up: settings }])
+    }
     const confirm = page.getByRole('checkbox', {
       name: /I authorize automatic charges/
     })

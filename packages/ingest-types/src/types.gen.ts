@@ -19372,7 +19372,7 @@ export type CreateTopupCheckoutErrors = {
    */
   404: ErrorResponse
   /**
-   * Checkout cannot proceed. `TOPUP_CHECKOUT_BUSY` means retry shortly; `TOPUP_CHECKOUT_NOT_PAYABLE` requires a new purchase key.
+   * Checkout cannot proceed. `TOPUP_CHECKOUT_BUSY` means retry shortly. `TOPUP_CHECKOUT_NOT_PAYABLE` requires a new purchase key. `TOPUP_ENROLLMENT_PURCHASE_REQUIRED` requires a purchase with confirmed auto top-up terms.
    */
   409: ErrorResponse
   /**

@@ -41,7 +41,10 @@ import type {
   AddCreditsTranslate,
   AutoTopUpActivation
 } from '@comfyorg/account-core/billing'
-import { addCreditsRefusalFor } from '@comfyorg/account-core/billing'
+import {
+  addCreditsRefusalFor,
+  matchesServerCode
+} from '@comfyorg/account-core/billing'
 import type { AddCreditsPorts } from '@comfyorg/account-ui/billing'
 import { AddCreditsDialog } from '@comfyorg/account-ui/billing'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
@@ -225,7 +228,21 @@ async function createHandoffCheckout(
 }
 
 let popupBlocked = false
-let quotedPayment: { amountCents: number; configured: boolean } | undefined
+let quotedPayment:
+  | {
+      amountCents: number
+      configured: boolean
+      hostedCheckoutRequired: boolean
+    }
+  | undefined
+let enrollmentLink:
+  | {
+      generation: number
+      amountCents: number
+      selection: AutoTopUpActivation
+      url: string
+    }
+  | undefined
 
 function reservePurchaseTab() {
   const tab = reserveBillingTab()
@@ -246,34 +263,59 @@ function opensBillingWeb(amountCents: number): boolean {
 async function billingWebPurchaseUrl(
   amountCents: number,
   signal: AbortSignal,
-  autoTopUp: AutoTopUpActivation | undefined
+  autoTopUp: AutoTopUpActivation | undefined,
+  requiresEnrollment: boolean
 ): Promise<string | undefined> {
-  const purchaseId = await openTopupPurchase(amountCents, signal, autoTopUp)
-  if (purchaseId === undefined) return undefined
+  const purchase = await openTopupPurchase(amountCents, signal, autoTopUp)
+  if (!purchase || (requiresEnrollment && !purchase.offersEnrollment))
+    return undefined
   return billingWebTopupUrl(
     amountCents,
     autoTopUp,
     workspaceIdentity.activeWorkspaceId ?? undefined,
-    purchaseId
+    purchase.purchaseId
   )
 }
 
 async function openBillingWebCheckout(
   amountCents: number,
   signal: AbortSignal,
-  autoTopUp: AutoTopUpActivation | undefined
+  autoTopUp: AutoTopUpActivation | undefined,
+  requiresEnrollment: boolean
 ): ReturnType<AddCreditsPorts['createCheckout']> {
   const checkout = {
     generation: workspaceIdentity.workspaceTransitionGeneration,
     activationUnreadable: autoTopUp !== undefined
   }
   if (!balance.value) await Promise.allSettled([fetchBalance()])
-  const url = await billingWebPurchaseUrl(amountCents, signal, autoTopUp)
-  if (url === undefined)
-    return createHostedTopupCheckout(amountCents, signal, autoTopUp)
-  if (!ownsCheckout(checkout)) {
+  if (signal.aborted || !ownsCheckout(checkout))
     return { status: 'error', refusal: { kind: 'checkout_failed' } }
+  const url = await billingWebPurchaseUrl(
+    amountCents,
+    signal,
+    autoTopUp,
+    requiresEnrollment
+  )
+  if (signal.aborted || !ownsCheckout(checkout))
+    return { status: 'error', refusal: { kind: 'checkout_failed' } }
+  if (url === undefined) {
+    if (!requiresEnrollment)
+      return createHostedTopupCheckout(amountCents, signal, autoTopUp)
+    return {
+      status: 'error',
+      refusal: {
+        kind: 'checkout_failed',
+        serverMessage: t('addCreditsDialog.checkoutFailed.enrollment')
+      }
+    }
   }
+  if (requiresEnrollment && autoTopUp)
+    enrollmentLink = {
+      generation: checkout.generation,
+      amountCents,
+      selection: autoTopUp,
+      url
+    }
   ownedCheckout = checkout
   return { status: 'ok', url }
 }
@@ -306,18 +348,34 @@ async function createHostedTopupCheckout(
     ownedCheckout = checkout
     return { status: 'ok', url }
   } catch (error) {
-    return {
-      status: 'error',
-      refusal: addCreditsRefusalFor(topupCheckoutFailure(error))
-    }
+    const failure = topupCheckoutFailure(error)
+    if (
+      autoTopUp &&
+      !signal.aborted &&
+      generation === workspaceIdentity.workspaceTransitionGeneration &&
+      'serverCode' in failure &&
+      matchesServerCode(failure, 'TOPUP_ENROLLMENT_PURCHASE_REQUIRED')
+    )
+      return openBillingWebCheckout(amountCents, signal, autoTopUp, true)
+    return { status: 'error', refusal: addCreditsRefusalFor(failure) }
   }
 }
 
 const ports: AddCreditsPorts = {
   async quote(amountCents, signal) {
+    const generation = workspaceIdentity.workspaceTransitionGeneration
     const quoted = await quoteTopup(amountCents, signal)
-    if (quoted === null) return { status: 'error' }
-    quotedPayment = { amountCents, configured: quoted.paymentConfigured }
+    if (
+      quoted === null ||
+      signal.aborted ||
+      generation !== workspaceIdentity.workspaceTransitionGeneration
+    )
+      return { status: 'error' }
+    quotedPayment = {
+      amountCents,
+      configured: quoted.paymentConfigured,
+      hostedCheckoutRequired: quoted.hostedCheckoutRequired
+    }
     const { credits, balanceAfter } = quoted
     return balanceAfter === undefined
       ? { status: 'ok', credits }
@@ -338,12 +396,29 @@ const ports: AddCreditsPorts = {
       void reopenForCurrentFlag()
       return { status: 'error', refusal: { kind: 'checkout_failed' } }
     }
+    if (
+      enrollmentLink &&
+      enrollmentLink.generation ===
+        workspaceIdentity.workspaceTransitionGeneration &&
+      enrollmentLink.amountCents === amountCents &&
+      enrollmentLink.selection === autoTopUp
+    )
+      return { status: 'ok', url: enrollmentLink.url }
+    const requiresEnrollment =
+      autoTopUp !== undefined &&
+      quotedPayment?.amountCents === amountCents &&
+      quotedPayment.hostedCheckoutRequired
     const startedAt = Date.now()
     trackTopupStarted(amountCents)
     const result = await (opensHandoff
       ? createHandoffCheckout(amountCents, signal, autoTopUp)
-      : opensBillingWeb(amountCents)
-        ? openBillingWebCheckout(amountCents, signal, autoTopUp)
+      : requiresEnrollment || opensBillingWeb(amountCents)
+        ? openBillingWebCheckout(
+            amountCents,
+            signal,
+            autoTopUp,
+            requiresEnrollment
+          )
         : createHostedTopupCheckout(amountCents, signal, autoTopUp))
     if (result.status === 'error') trackTopupCheckoutFailed(startedAt)
     return result

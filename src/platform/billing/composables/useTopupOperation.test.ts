@@ -93,14 +93,16 @@ describe('useTopupOperation', () => {
       .mockResolvedValueOnce({
         amount_cents: 5000,
         credits: 10550,
-        expires_at: '2027-11-02'
+        expires_at: '2027-11-02',
+        hosted_checkout_required: true
       })
       .mockRejectedValueOnce(new WorkspaceApiError('down', 503))
     const view = useTopupOperation()
 
     await expect(view.quoteTopup(5000, signal)).resolves.toStrictEqual({
       credits: 10550,
-      paymentConfigured: false
+      paymentConfigured: false,
+      hostedCheckoutRequired: true
     })
     await expect(view.quoteTopup(5000, signal)).resolves.toBeNull()
   })
@@ -115,7 +117,8 @@ describe('useTopupOperation', () => {
           amountCents: 5000,
           credits: 10550,
           expiresAt: '2027-11-02',
-          paymentMethodConfigurationId: 'pmc_topup'
+          paymentMethodConfigurationId: 'pmc_topup',
+          hostedCheckoutRequired: true
         }
       })
       .mockResolvedValueOnce({ status: 'error', code: 'REQUEST_FAILED' })
@@ -123,10 +126,41 @@ describe('useTopupOperation', () => {
 
     await expect(view.quoteTopup(5000, signal)).resolves.toStrictEqual({
       credits: 10550,
-      paymentConfigured: true
+      paymentConfigured: true,
+      hostedCheckoutRequired: true
     })
     await expect(view.quoteTopup(5000, signal)).resolves.toBeNull()
   })
+
+  it.for([false, true])(
+    'projects only the purchase ID and availability of consent with SDK %s',
+    async (enabled) => {
+      flagState.billingSdkRailEnabled = enabled
+      vi.spyOn(billingApi, 'createTopupPurchase').mockResolvedValue({
+        purchase_id: 'tpp_1',
+        amount_cents: 5000,
+        status: 'open',
+        expires_at: '2027-11-02T00:00:00Z',
+        auto_top_up_consent_token: 'secret'
+      })
+      vi.mocked(harness.sdk.topup.createTopupPurchase).mockResolvedValue({
+        status: 'ok',
+        value: {
+          purchaseId: 'tpp_1',
+          amountCents: 5000,
+          status: 'open',
+          autoTopUpConsentToken: 'secret'
+        }
+      })
+      const view = useTopupOperation()
+      await expect(
+        view.openTopupPurchase(5000, new AbortController().signal, {
+          threshold_credits: 1000,
+          target_credits: 11550
+        })
+      ).resolves.toStrictEqual({ purchaseId: 'tpp_1', offersEnrollment: true })
+    }
+  )
 
   it('issues through the billing context while the SDK rail is off', async () => {
     flagState.billingSdkRailEnabled = false

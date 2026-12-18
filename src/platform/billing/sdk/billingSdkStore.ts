@@ -89,6 +89,7 @@ import {
 } from './subscriptionOperationView'
 import type {
   HostedCheckoutSession,
+  OpenedTopupPurchase,
   TopupQuoteFacts
 } from './topupOperationView'
 import {
@@ -436,23 +437,29 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     const quoted = await sdk.topup.quoteTopup({ amountCents, signal })
     if (quoted.status !== 'ok') return null
     const { credits, paymentMethodConfigurationId, balanceAfter } = quoted.value
-    const paymentConfigured = paymentMethodConfigurationId !== undefined
-    return balanceAfter === undefined
-      ? { credits, paymentConfigured }
-      : { credits, paymentConfigured, balanceAfter }
+    const facts = {
+      credits,
+      paymentConfigured: paymentMethodConfigurationId !== undefined,
+      hostedCheckoutRequired: quoted.value.hostedCheckoutRequired === true
+    }
+    return balanceAfter === undefined ? facts : { ...facts, balanceAfter }
   }
 
   async function openTopupPurchase(
     amountCents: number,
     signal: AbortSignal,
     autoTopUp: TopupAutoTopUpSettings | undefined
-  ): Promise<string | undefined> {
+  ): Promise<OpenedTopupPurchase | undefined> {
     const opened = await sdk.topup.createTopupPurchase({
       amountCents,
       signal,
       ...(autoTopUp === undefined ? {} : { autoTopUp })
     })
-    return opened.status === 'ok' ? opened.value.purchaseId : undefined
+    if (opened.status !== 'ok') return undefined
+    return {
+      purchaseId: opened.value.purchaseId,
+      offersEnrollment: Boolean(opened.value.autoTopUpConsentToken?.trim())
+    }
   }
 
   async function createHostedTopupCheckout(

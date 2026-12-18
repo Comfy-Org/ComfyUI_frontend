@@ -523,6 +523,7 @@
         "consentEitherCard": "Top-ups are charged to your default card, or to the card you pay with if you have none, up to {max} a month. Turn this off anytime in Billing.",
         "consentEitherCardNoLimit": "Top-ups are charged to your default card, or to the card you pay with if you have none, up to the monthly maximum. Turn this off anytime in Billing.",
         "card": "{brand} ···· {last4}",
+        "reviewTerms": "Review auto top-up terms",
         "hostedNote": "You'll pay on Stripe's secure checkout next."
       }
     },

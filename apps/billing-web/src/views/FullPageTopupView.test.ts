@@ -3390,23 +3390,35 @@ describe('FullPageTopupView with auto top-up from the link', () => {
     form.mounts = 0
   })
 
-  it('keeps the auto top-up limit when Stripe collects tax', async () => {
-    vi.spyOn(window.location, 'assign').mockImplementation(() => {})
+  it('opens a purchase with the chosen limit before confirming taxed enrollment', async () => {
+    const replace = vi
+      .spyOn(window.location, 'replace')
+      .mockImplementation(() => {})
     const { fake, createHostedTopupCheckout } = renderAutoTopUp(
       `${AUTO_TOP_UP_PATH}&auto_top_up_monthly_budget_cents=5000`,
       { status: 'ok', value: [{ ...VISA, is_default: true }] },
       HOSTED_QUOTE
     )
+    const create = vi
+      .spyOn(fake.client.topup, 'createTopupPurchase')
+      .mockResolvedValue(purchaseRead('open'))
     const next = await screen.findByRole('button', {
-      name: 'Continue to Stripe Checkout'
+      name: 'Review auto top-up terms'
     })
+    expect(create).not.toHaveBeenCalled()
     expect(
       screen.getByTestId('checkout-auto-top-up-consent')
     ).toHaveTextContent('$50')
     await userEvent.click(next)
-    expect(createHostedTopupCheckout).toHaveBeenCalledExactlyOnceWith({
+    expect(createHostedTopupCheckout).not.toHaveBeenCalled()
+    expect(replace).toHaveBeenCalledOnce()
+    const url = new URL(replace.mock.calls[0][0])
+    expect(url.searchParams.get('purchase')).toBe('tpp_1')
+    expect(url.searchParams.get('auto_top_up_monthly_budget_cents')).toBe(
+      '5000'
+    )
+    expect(create).toHaveBeenCalledExactlyOnceWith({
       amountCents: 2500,
-      returnUrl: `${window.location.origin}/return/topup`,
       autoTopUp: {
         threshold_credits: 1055,
         target_credits: 11605,
@@ -3418,7 +3430,9 @@ describe('FullPageTopupView with auto top-up from the link', () => {
   })
 
   it('waits for the served maximum and allows a retry when it cannot load', async () => {
-    vi.spyOn(window.location, 'assign').mockImplementation(() => {})
+    const replace = vi
+      .spyOn(window.location, 'replace')
+      .mockImplementation(() => {})
     const reader = autoTopUpReader()
     const settings = await autoTopUpReader().read()
     type Answer = Awaited<ReturnType<AutoTopUpReader['read']>>
@@ -3436,10 +3450,13 @@ describe('FullPageTopupView with auto top-up from the link', () => {
       undefined,
       reader
     )
+    const create = vi
+      .spyOn(fake.client.topup, 'createTopupPurchase')
+      .mockResolvedValue(purchaseRead('open'))
     await waitFor(() => expect(reader.read).toHaveBeenCalledOnce())
     await nextTick()
     expect(
-      screen.queryByRole('button', { name: 'Continue to Stripe Checkout' })
+      screen.queryByRole('button', { name: 'Review auto top-up terms' })
     ).toBeNull()
     settle({ status: 'error', code: 'REQUEST_FAILED' })
     const retry = await screen.findByRole('button', { name: 'Try again' })
@@ -3448,22 +3465,78 @@ describe('FullPageTopupView with auto top-up from the link', () => {
     await userEvent.click(retry)
     expect(reader.read).toHaveBeenCalledTimes(2)
     expect(
-      screen.queryByRole('button', { name: 'Continue to Stripe Checkout' })
+      screen.queryByRole('button', { name: 'Review auto top-up terms' })
     ).toBeNull()
     settle(settings)
     const checkout = await screen.findByRole('button', {
-      name: 'Continue to Stripe Checkout'
+      name: 'Review auto top-up terms'
     })
     expect(checkout).toBeEnabled()
     expect(
       screen.getByTestId('checkout-auto-top-up-consent')
     ).toHaveTextContent('$1,000.00 a month')
     await userEvent.click(checkout)
-    expect(createHostedTopupCheckout).toHaveBeenCalledOnce()
-    expect(createHostedTopupCheckout.mock.calls[0][0].autoTopUp).toStrictEqual({
+    expect(createHostedTopupCheckout).not.toHaveBeenCalled()
+    expect(replace).toHaveBeenCalledOnce()
+    expect(
+      new URL(replace.mock.calls[0][0]).searchParams.has(
+        'auto_top_up_monthly_budget_cents'
+      )
+    ).toBe(false)
+    expect(create).toHaveBeenCalledOnce()
+    expect(create.mock.calls[0][0].autoTopUp).toStrictEqual({
       threshold_credits: 1055,
       target_credits: 11605
     })
+  })
+
+  it('moves a stale quote to consent review only for the enrollment conflict', async () => {
+    const replace = vi
+      .spyOn(window.location, 'replace')
+      .mockImplementation(() => {})
+    const { fake, createHostedTopupCheckout } = renderAutoTopUp(
+      `${AUTO_TOP_UP_PATH}&auto_top_up_monthly_budget_cents=5000`
+    )
+    createHostedTopupCheckout.mockResolvedValue(
+      hostedRefusal('TOPUP_ENROLLMENT_PURCHASE_REQUIRED')
+    )
+    const create = vi
+      .spyOn(fake.client.topup, 'createTopupPurchase')
+      .mockResolvedValue(purchaseRead('open'))
+    await screen.findByTestId('checkout-auto-top-up-consent')
+    await userEvent.click(payButton())
+    await waitFor(() => expect(replace).toHaveBeenCalledOnce())
+    expect(createHostedTopupCheckout).toHaveBeenCalledOnce()
+    expect(create).toHaveBeenCalledExactlyOnceWith({
+      amountCents: 2500,
+      autoTopUp: {
+        threshold_credits: 1055,
+        target_credits: 11605,
+        monthly_budget_cents: 5000
+      }
+    })
+  })
+
+  it('stops before Stripe when opening the enrollment purchase fails', async () => {
+    const replace = vi
+      .spyOn(window.location, 'replace')
+      .mockImplementation(() => {})
+    const { fake, createHostedTopupCheckout } = renderAutoTopUp(
+      AUTO_TOP_UP_PATH,
+      undefined,
+      HOSTED_QUOTE
+    )
+    const create = vi
+      .spyOn(fake.client.topup, 'createTopupPurchase')
+      .mockResolvedValue({ status: 'error', code: 'REQUEST_FAILED' })
+    const review = await screen.findByRole('button', {
+      name: 'Review auto top-up terms'
+    })
+    await userEvent.click(review)
+    await waitFor(() => expect(review).toBeEnabled())
+    expect(create).toHaveBeenCalledOnce()
+    expect(replace).not.toHaveBeenCalled()
+    expect(createHostedTopupCheckout).not.toHaveBeenCalled()
   })
 
   it('shows an above-limit hosted Pay refusal inline', async () => {

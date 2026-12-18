@@ -13,6 +13,7 @@ import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
 import type {
   HostedCheckoutSession,
+  OpenedTopupPurchase,
   TopupQuoteFacts
 } from '@/platform/billing/sdk/topupOperationView'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
@@ -112,7 +113,7 @@ export function useTopupOperation() {
     amountCents: number,
     signal: AbortSignal,
     autoTopUp: TopupAutoTopUpSettings | undefined
-  ): Promise<string | undefined> {
+  ): Promise<OpenedTopupPurchase | undefined> {
     if (sdkStore)
       return useBillingSdkStore().openTopupPurchase(
         amountCents,
@@ -120,9 +121,15 @@ export function useTopupOperation() {
         autoTopUp
       )
     try {
-      return (
-        await billingApi.createTopupPurchase(amountCents, signal, autoTopUp)
-      ).purchase_id
+      const opened = await billingApi.createTopupPurchase(
+        amountCents,
+        signal,
+        autoTopUp
+      )
+      return {
+        purchaseId: opened.purchase_id,
+        offersEnrollment: Boolean(opened.auto_top_up_consent_token?.trim())
+      }
     } catch {
       return undefined
     }
@@ -137,7 +144,8 @@ export function useTopupOperation() {
       const quoted = await billingApi.quoteTopup(amountCents, signal)
       const facts = {
         credits: quoted.credits,
-        paymentConfigured: quoted.payment_method_configuration_id !== undefined
+        paymentConfigured: quoted.payment_method_configuration_id !== undefined,
+        hostedCheckoutRequired: quoted.hosted_checkout_required === true
       }
       return quoted.balance_after_credits === undefined ||
         quoted.runs_paused_after === undefined

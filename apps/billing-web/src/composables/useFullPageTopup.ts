@@ -849,6 +849,30 @@ export function useFullPageTopup() {
     return undefined
   }
 
+  async function openEnrollmentPurchase(
+    mine: number,
+    amount: number,
+    choice: EntryAutoTopUp
+  ) {
+    const workspace = billedWorkspace()
+    const opened = await topup.createTopupPurchase({
+      amountCents: amount,
+      autoTopUp: topupAutoTopUpOf(choice)
+    })
+    if (mine !== payGeneration) return
+    if (!arrival || workspace !== billedWorkspace())
+      return stopPurchase({ kind: 'restart' })
+    if (opened.status !== 'ok') return follow(refusalVerdict(opened))
+    const url = topupReturnUrl(
+      { ...arrival, purchaseId: opened.value.purchaseId },
+      workspace,
+      window.location.origin
+    )
+    if (!url || opened.value.amountCents !== amount)
+      return stopPurchase({ kind: 'restart' })
+    window.location.replace(url)
+  }
+
   async function requestHostedCheckout(
     mine: number,
     amount: number,
@@ -857,6 +881,8 @@ export function useFullPageTopup() {
   ) {
     if (requiresNewPurchase) return
     const binding = hostedPurchaseBinding(carriedBalance)
+    if (!purchaseId && choice && hostedTax.value)
+      return openEnrollmentPurchase(mine, amount, choice)
     const result = await topup.createHostedTopupCheckout({
       amountCents: amount,
       returnUrl: new URL(TOPUP_RETURN_PATH, window.location.origin).href,
@@ -865,6 +891,13 @@ export function useFullPageTopup() {
     })
     if (mine !== payGeneration) return
     if (result.status === 'ok') return window.location.assign(result.url)
+    if (
+      !purchaseId &&
+      choice &&
+      'serverCode' in result &&
+      matchesServerCode(result, 'TOPUP_ENROLLMENT_PURCHASE_REQUIRED')
+    )
+      return openEnrollmentPurchase(mine, amount, choice)
     if (
       binding !== undefined &&
       'serverCode' in result &&

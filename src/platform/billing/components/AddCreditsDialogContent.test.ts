@@ -80,6 +80,7 @@ const hoisted = vi.hoisted(() => ({
   showSubscription: vi.fn<() => Promise<boolean>>(async () => true),
   cloudTabNavigate: vi.fn<(url: string) => void>(),
   paymentConfigured: true,
+  hostedCheckoutRequired: false,
   planLine: undefined as AddCreditsPlanLine | undefined,
   openTopupPurchase:
     vi.fn<
@@ -87,7 +88,9 @@ const hoisted = vi.hoisted(() => ({
         amountCents: number,
         signal: AbortSignal,
         autoTopUp: unknown
-      ) => Promise<string | undefined>
+      ) => Promise<
+        { purchaseId: string; offersEnrollment: boolean } | undefined
+      >
     >(),
   billingWebTopupUrl:
     vi.fn<
@@ -128,7 +131,8 @@ vi.mock(
         openTopupPurchase: hoisted.openTopupPurchase,
         quoteTopup: async () => ({
           credits: 10_550,
-          paymentConfigured: hoisted.paymentConfigured
+          paymentConfigured: hoisted.paymentConfigured,
+          hostedCheckoutRequired: hoisted.hostedCheckoutRequired
         })
       })
     }
@@ -814,13 +818,128 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
     hoisted.paymentConfigured = true
     hoisted.openTopupPurchase.mockReset()
     let purchases = 0
-    hoisted.openTopupPurchase.mockImplementation(
-      async () => `tpp_${++purchases}`
-    )
+    hoisted.openTopupPurchase.mockImplementation(async () => ({
+      purchaseId: `tpp_${++purchases}`,
+      offersEnrollment: true
+    }))
   })
 
   afterEach(() => {
+    hoisted.hostedCheckoutRequired = false
     vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = false
+  })
+
+  async function enroll() {
+    const { user } = renderDialog({ atCheckout: true })
+    await user.click(
+      await screen.findByRole('checkbox', { name: /Turn on auto top-up/ })
+    )
+    await user.click(continueButton())
+    return user
+  }
+
+  it.for(['desktop', 'flag off', 'blocked popup', 'no payment configuration'])(
+    'keeps taxed enrollment on the same purchase with %s',
+    async (route) => {
+      hoisted.hostedCheckoutRequired = true
+      hoisted.paymentConfigured = route !== 'no payment configuration'
+      vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled =
+        route !== 'flag off'
+      if (route === 'desktop') vi.stubGlobal('__comfyDesktop2', {})
+      if (route === 'blocked popup')
+        vi.mocked(window.open).mockReturnValueOnce(null)
+      const user = await enroll()
+      if (route === 'desktop') {
+        await waitFor(() =>
+          expect(window.open).toHaveBeenCalledWith(TOPUP_PAGE, '_blank')
+        )
+      } else if (route === 'blocked popup') {
+        const link = await screen.findByTestId('add-credits-open-checkout')
+        expect(link).toHaveAttribute('href', TOPUP_PAGE)
+        link.addEventListener('click', (event) => event.preventDefault())
+        await user.click(link)
+        await user.click(
+          await screen.findByRole('button', { name: 'Reopen checkout' })
+        )
+        await waitFor(() =>
+          expect(hoisted.cloudTabNavigate).toHaveBeenCalledWith(TOPUP_PAGE)
+        )
+      } else {
+        await waitFor(() =>
+          expect(hoisted.cloudTabNavigate).toHaveBeenCalledWith(TOPUP_PAGE)
+        )
+      }
+      const selection = {
+        threshold_credits: 1000,
+        target_credits: 11_550,
+        monthly_budget_cents: null
+      }
+      expect(hoisted.openTopupPurchase).toHaveBeenCalledExactlyOnceWith(
+        5000,
+        expect.any(AbortSignal),
+        selection
+      )
+      expect(hoisted.billingWebTopupUrl).toHaveBeenCalledWith(
+        5000,
+        selection,
+        undefined,
+        'tpp_1'
+      )
+      expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
+    }
+  )
+
+  it('offers a credits-only retry only after the buyer unticks enrollment', async () => {
+    hoisted.hostedCheckoutRequired = true
+    hoisted.openTopupPurchase.mockResolvedValue(undefined)
+    const user = await enroll()
+    expect(
+      await screen.findByText(/uncheck auto top-up to buy credits only/)
+    ).toBeVisible()
+    expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
+    const choice = screen.getByRole('checkbox', { name: /Turn on auto top-up/ })
+    expect(choice).toBeChecked()
+    await user.click(choice)
+    await user.click(continueButton())
+    await waitFor(() =>
+      expect(hoisted.cloudTabNavigate).toHaveBeenCalledWith(CHECKOUT_URL)
+    )
+    expect(hoisted.createHostedCheckout).toHaveBeenCalledExactlyOnceWith(
+      5000,
+      expect.any(String),
+      expect.any(AbortSignal),
+      undefined
+    )
+  })
+
+  it('keeps the buyer in Add Credits if enrollment is still disabled', async () => {
+    hoisted.hostedCheckoutRequired = true
+    hoisted.openTopupPurchase.mockResolvedValue({
+      purchaseId: 'tpp_1',
+      offersEnrollment: false
+    })
+    await enroll()
+    expect(
+      await screen.findByText(/uncheck auto top-up to buy credits only/)
+    ).toBeVisible()
+    expect(hoisted.billingWebTopupUrl).not.toHaveBeenCalled()
+    expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
+  })
+
+  it('opens a purchase if tax became required after the quote', async () => {
+    hoisted.createHostedCheckout.mockRejectedValueOnce(
+      new WorkspaceApiError(
+        'confirm terms',
+        409,
+        'TOPUP_ENROLLMENT_PURCHASE_REQUIRED'
+      )
+    )
+    await enroll()
+    await waitFor(() =>
+      expect(hoisted.cloudTabNavigate).toHaveBeenCalledWith(TOPUP_PAGE)
+    )
+    expect(hoisted.createHostedCheckout).toHaveBeenCalledOnce()
+    expect(hoisted.openTopupPurchase).toHaveBeenCalledOnce()
   })
 
   it.for<{
@@ -975,6 +1094,7 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
     await user.click(continueButton())
     const link = await screen.findByTestId('add-credits-open-checkout')
     expect(link).toHaveAttribute('href', CHECKOUT_URL)
+    link.addEventListener('click', (event) => event.preventDefault())
     await user.click(link)
     await user.click(
       await screen.findByRole('button', { name: 'Reopen checkout' })

@@ -23,6 +23,10 @@ const { t } = useI18n()
 const confirmed = defineModel<boolean>('confirmed', { required: true })
 const termsId = useId()
 
+const purchase = computed(() => {
+  if (!hostedTax) return 'credits'
+  return consent && !consent.hostedCard ? 'reviewEnrollment' : 'hostedCredits'
+})
 const locked = computed(() => isLocked(page))
 const phase = computed(() => submitPhaseOf(page))
 const outcome = computed(() =>
@@ -61,7 +65,7 @@ const outcome = computed(() =>
         }}
       </p>
       <CheckoutPayAction
-        :purchase="hostedTax ? 'hostedCredits' : 'credits'"
+        :purchase
         :outcome
         :disabled="!canPay"
         :loading="locked"
