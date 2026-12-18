@@ -11,6 +11,7 @@ import {
   setupRealGraph
 } from '@/platform/extApi/__tests__/realGraph'
 import type { DocumentCommitEvent, NodeId } from '@/platform/extApi/types'
+import { provideDocumentReaders } from '@/platform/nodeApi/shared/edits'
 import { runningUpdate } from '@/platform/nodeApi/shared/runningAs'
 import { createApi } from '@/platform/nodeApi/v4/api'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -622,6 +623,8 @@ it('reports the applied title even if a pack reuses its operation before the bat
 
 it('rejects a new undo batch during a remote reaction but accepts a direct layout update', async () => {
   const real = await setupRealGraph()
+  provideDocumentReaders((uid) => real.runtime.getDocumentReader(uid))
+  onTestFinished(() => provideDocumentReaders(() => undefined))
   const events = heardBy(real, 'observer')
   setMood(real, real.sourceId, 'bright')
   const [commit] = events
