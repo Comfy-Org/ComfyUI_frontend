@@ -44,6 +44,14 @@
       )
     "
   >
+    <div
+      v-for="row in taxRows"
+      :key="row.kind"
+      class="flex items-center justify-between gap-2 text-muted-foreground"
+    >
+      <span>{{ row.label }}</span>
+      <span class="tabular-nums">{{ row.amount }}</span>
+    </div>
     <div class="flex items-center justify-between text-base text-foreground">
       <span>
         {{ copy.totalDueToday }}
@@ -52,7 +60,7 @@
         {{ totalDueToday }}
       </span>
     </div>
-    <span class="text-sm text-muted-foreground">
+    <span v-if="!tax?.pending" class="text-sm text-muted-foreground">
       {{ renewalTerms }}
     </span>
   </div>
@@ -83,7 +91,11 @@ import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import type { CheckoutCopy } from './checkoutCopy'
-import type { CheckoutBillingCycle, CheckoutPlan } from './checkoutQuote'
+import type {
+  CheckoutBillingCycle,
+  CheckoutPlan,
+  CheckoutTax
+} from './checkoutQuote'
 import {
   formatAmountDueToday,
   formatNumber,
@@ -95,6 +107,7 @@ import {
 
 const {
   plan,
+  tax,
   copy,
   locale,
   previewData,
@@ -102,6 +115,7 @@ const {
   compact = false
 } = defineProps<{
   plan: CheckoutPlan
+  tax?: CheckoutTax
   copy: CheckoutCopy
   locale: string
   previewData: SubscriptionPreview | null
@@ -147,8 +161,28 @@ const refillCredits = computed(() =>
   )
 )
 
-const totalDueToday = computed(() =>
-  previewData ? formatAmountDueToday(previewData, locale) : ''
+const taxRows = computed(() => {
+  if (!tax || !previewData) return []
+  const money = (cents: number) =>
+    formatQuoteMoney(cents, previewData?.currency, locale)
+  const amount =
+    tax.pending ??
+    (previewData.tax_cents === undefined ? '' : money(previewData.tax_cents))
+  const taxRow = { kind: 'tax', label: tax.label, amount }
+  if (previewData.subtotal_cents === undefined) return [taxRow]
+  return [
+    {
+      kind: 'subtotal',
+      label: tax.subtotal,
+      amount: money(previewData.subtotal_cents)
+    },
+    taxRow
+  ]
+})
+const totalDueToday = computed(
+  () =>
+    tax?.pending ??
+    (previewData ? formatAmountDueToday(previewData, locale) : '')
 )
 
 const renewalTerms = computed(() => {

@@ -40,10 +40,10 @@ export function createLGraphState(): LGraphState {
 
 export function collectReservedNodeIds(
   rootGraph: Pick<LGraph, 'nodes' | 'subgraphs'>,
-  rootNodes: ISerialisedNode[] = []
+  rootNodes?: ISerialisedNode[] | null
 ): Set<NodeId> {
   return new Set([
-    ...rootNodes.map((node) => toNodeId(node.id)),
+    ...(rootNodes ?? []).map((node) => toNodeId(node.id)),
     ...[rootGraph, ...rootGraph.subgraphs.values()].flatMap((owner) =>
       owner.nodes.map((node) => node.id)
     )
@@ -52,10 +52,10 @@ export function collectReservedNodeIds(
 
 export function collectReservedGroupIds(
   graph: Pick<LGraph, 'groups' | 'subgraphs'>,
-  serializedGroups: ISerialisedGroup[] = []
+  serializedGroups?: ISerialisedGroup[] | null
 ): Set<number> {
   return new Set<number>([
-    ...serializedGroups.map((group) => group.id),
+    ...(serializedGroups ?? []).map((group) => group.id),
     ...[graph, ...graph.subgraphs.values()].flatMap((owner) =>
       owner.groups.map((group) => group.id)
     )
@@ -64,10 +64,10 @@ export function collectReservedGroupIds(
 
 export function collectReservedLinkIds(
   graph: Pick<LGraph, 'links' | 'floatingLinks' | 'subgraphs'>,
-  serializedFloatingLinks: SerialisableLLink[] = []
+  serializedFloatingLinks?: SerialisableLLink[] | null
 ): Set<number> {
   return new Set([
-    ...serializedFloatingLinks.map((link) => link.id),
+    ...(serializedFloatingLinks ?? []).map((link) => link.id),
     ...[graph, ...graph.subgraphs.values()].flatMap((owner) => [
       ...owner.links.keys(),
       ...owner.floatingLinks.keys()
@@ -138,7 +138,7 @@ function mintSequentialId(lastId: number, reservedIds: ReservedIds): number {
  * at the boundary.
  * `'crdt-disjoint'` is for a graph bound to the in-app agent's collaborative
  * doc, where a local mint can otherwise land on an id the agent independently
- * mints for the same doc — see {@link mintCrdtDisjointNodeId}.
+ * mints for the same doc — see {@link mintCrdtDisjointId}.
  */
 export type NodeIdMintMode = 'sequential' | 'crdt-disjoint'
 
@@ -162,7 +162,7 @@ export const AGENT_RESERVED_BIT = 1n << 40n
 export const CRDT_DISJOINT_FLOOR = 1n << 41n
 const CRDT_RANDOM_BIT_COUNT = 52
 
-function mintCrdtDisjointNodeId(reservedIds: ReservedIds): NodeId {
+function mintCrdtDisjointId(reservedIds: ReservedIds): number {
   const random = BigInt(Math.floor(Math.random() * 2 ** CRDT_RANDOM_BIT_COUNT))
   let id = (random & ~AGENT_RESERVED_BIT) | CRDT_DISJOINT_FLOOR
   const partitionStart = id & ~((1n << 40n) - 1n)
@@ -170,7 +170,7 @@ function mintCrdtDisjointNodeId(reservedIds: ReservedIds): NodeId {
     const lowBits = (id + 1n) & ((1n << 40n) - 1n)
     id = partitionStart | lowBits
   }
-  return toNodeId(Number(id))
+  return Number(id)
 }
 
 /**
@@ -249,8 +249,9 @@ export function mintNodeId(
   mode: NodeIdMintMode,
   reservedIds: ReservedIds
 ): NodeId {
-  if (mode === 'crdt-disjoint') return mintCrdtDisjointNodeId(reservedIds)
-  const id = mintSequentialId(state.lastNodeId, reservedIds)
+  if (mode === 'crdt-disjoint') return toNodeId(mintCrdtDisjointId(reservedIds))
+  const next = mintSequentialId(state.lastNodeId, reservedIds)
+  const id = next < AGENT_RESERVED_BIT ? next : mintSequentialId(0, reservedIds)
   state.lastNodeId = id
   return toNodeId(id)
 }
@@ -266,8 +267,10 @@ export function mintGroupId(
 
 export function mintLinkId(
   state: LGraphState,
-  reservedIds: ReservedIds
+  reservedIds: ReservedIds,
+  mode: NodeIdMintMode = 'sequential'
 ): LinkId {
+  if (mode === 'crdt-disjoint') return toLinkId(mintCrdtDisjointId(reservedIds))
   const lastLinkId = Number(state.lastLinkId)
   const id = mintSequentialId(lastLinkId, reservedIds)
   state.lastLinkId = toLinkId(id)
@@ -289,6 +292,7 @@ export function observeNodeId(state: LGraphState, id: NodeId): void {
   if (
     Number.isSafeInteger(numericId) &&
     numericId >= 0 &&
+    numericId < AGENT_RESERVED_BIT &&
     numericId > state.lastNodeId
   ) {
     state.lastNodeId = numericId
@@ -301,8 +305,17 @@ export function observeGroupId(state: LGraphState, id: GroupId): void {
   }
 }
 
-export function observeLinkId(state: LGraphState, id: LinkId): void {
-  if (Number.isSafeInteger(id) && id >= 0 && id > state.lastLinkId) {
+export function observeLinkId(
+  state: LGraphState,
+  id: LinkId,
+  mode: NodeIdMintMode = 'sequential'
+): void {
+  if (
+    Number.isSafeInteger(id) &&
+    id >= 0 &&
+    (mode === 'sequential' || id < AGENT_RESERVED_BIT) &&
+    id > state.lastLinkId
+  ) {
     state.lastLinkId = id
   }
 }

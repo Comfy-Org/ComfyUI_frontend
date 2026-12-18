@@ -185,17 +185,17 @@ const filteredItems = computedAsync(
     }
 
     const query = debouncedSearchQuery.value
-    let cancelled = false
+    let canceled = false
     let cleanupFn: (() => void) | undefined
     onCancel(() => {
-      cancelled = true
+      canceled = true
       cleanupFn?.()
     })
 
     const result = await searcher(query, pagedItems(items).slice(), (cb) => {
       cleanupFn = cb
     })
-    if (!cancelled) displayedSearchQuery.value = query
+    if (!canceled) displayedSearchQuery.value = query
     return result
   },
   pagedItems(items).slice(),

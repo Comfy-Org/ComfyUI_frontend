@@ -13,7 +13,7 @@
     </template>
     <template #header-actions="{ hasResults }">
       <Button
-        v-if="hasResults"
+        v-if="hasResults && can('project.workflow', 'write_own')"
         variant="secondary"
         size="md"
         @click="createApp"
@@ -26,9 +26,21 @@
       <NoResultsPlaceholder
         button-variant="secondary"
         text-class="text-muted-foreground text-sm"
-        :message="`${$t('linearMode.appModeToolbar.appsEmptyMessage')}\n${$t('linearMode.appModeToolbar.appsEmptyMessageAction')}`"
-        button-icon="icon-[lucide--plus]"
-        :button-label="$t('linearMode.appModeToolbar.createApp')"
+        :message="
+          can('project.workflow', 'write_own')
+            ? `${$t('linearMode.appModeToolbar.appsEmptyMessage')}\n${$t('linearMode.appModeToolbar.appsEmptyMessageAction')}`
+            : $t('linearMode.appModeToolbar.appsEmptyMessage')
+        "
+        :button-icon="
+          can('project.workflow', 'write_own')
+            ? 'icon-[lucide--plus]'
+            : undefined
+        "
+        :button-label="
+          can('project.workflow', 'write_own')
+            ? $t('linearMode.appModeToolbar.createApp')
+            : undefined
+        "
         @action="createApp"
       />
     </template>
@@ -42,8 +54,10 @@ import BaseWorkflowsSidebarTab from '@/components/sidebar/tabs/BaseWorkflowsSide
 import Button from '@comfyorg/design-system/button/Button'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 
 const commandStore = useCommandStore()
+const { can } = useProjectPermissions()
 
 function isAppWorkflow(workflow: ComfyWorkflow): boolean {
   return workflow.suffix === 'app.json'

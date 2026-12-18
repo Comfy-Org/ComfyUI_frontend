@@ -85,6 +85,24 @@ test.describe(
   'A hand-wired autogrow link survives a later agent turn',
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
   () => {
+    test('exports the hand-wired link without advancing the sequential counter', async ({
+      autogrowHandWiredLink: { page }
+    }) => {
+      test.info().annotations.push({
+        type: 'issue',
+        description: 'https://linear.app/comfyorg/issue/FRONT-5234'
+      })
+      const workflow = await page.evaluate(
+        async () => (await window.app!.graphToPrompt()).workflow
+      )
+      const ids = [...linkOriginsById(workflow)]
+        .filter(([, origin]) => origin === String(SOURCE_HAND_ID))
+        .map(([id]) => id)
+      expect(ids).toHaveLength(1)
+      expect(ids[0]).toBeGreaterThanOrEqual(2 ** 41)
+      expect(workflow.last_link_id).toBe(SEED_LINK_ID)
+    })
+
     test('keeps the hand-wired link on its own slot name after the agent reconnects another slot and sends', async ({
       autogrowHandWiredLink
     }) => {

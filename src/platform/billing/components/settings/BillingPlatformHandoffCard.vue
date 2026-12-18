@@ -1,6 +1,6 @@
 <template>
   <section
-    v-if="audience === 'owner' || href"
+    v-if="audience === 'owner' || (href && memberUsageVisible)"
     class="flex flex-col gap-3"
     data-testid="billing-handoff"
   >
@@ -58,7 +58,10 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatformHandoff'
 
-const { audience } = defineProps<{ audience: 'owner' | 'member' }>()
+const { audience, memberUsageVisible = true } = defineProps<{
+  audience: 'owner' | 'member'
+  memberUsageVisible?: boolean
+}>()
 
 const HANDOFF = {
   owner: { path: '/profile/billing', target: 'open_billing' },

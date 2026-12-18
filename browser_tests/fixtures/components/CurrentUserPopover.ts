@@ -21,4 +21,16 @@ export class CurrentUserPopover {
     await this.trigger.click()
     await expect(this.root).toBeHidden()
   }
+
+  async expectTruncatedName(name: string): Promise<void> {
+    const heading = this.root.getByRole('heading', { name })
+    await expect(heading).toBeVisible()
+    await expect
+      .poll(() => this.root.evaluate((el) => el.scrollWidth - el.clientWidth))
+      .toBe(0)
+    await expect
+      .poll(() => heading.evaluate((el) => el.scrollWidth - el.clientWidth))
+      .toBeGreaterThan(0)
+    await expect(heading).toHaveAttribute('title', name)
+  }
 }

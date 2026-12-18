@@ -771,6 +771,10 @@ describe('fetchWithRetry status retry telemetry', () => {
       'https://cloud.comfy.org/api/userdata/my-secret-project',
       '/userdata/:resource'
     ],
+    [
+      'https://cloud.comfy.org/api/agent/threads/thr_8f2a91/messages',
+      '/agent/:resource'
+    ],
     ['https://cloud.comfy.org/api/someone/alice', '/other']
   ])('reports %s only by its route group', async ([url, route]) => {
     const fetchImpl = scriptedFetch(respond(503), respond(200))

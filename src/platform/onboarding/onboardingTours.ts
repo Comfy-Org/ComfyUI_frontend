@@ -16,9 +16,9 @@ export type CoachPlacement =
   | 'right'
   | 'center'
   | 'bottom'
-  /** Left of the target, vertically centred on it (clamps to the viewport edge). */
+  /** Left of the target, vertically centered on it (clamps to the viewport edge). */
   | 'leftCenter'
-  /** Right of the target, vertically centred on it (clamps to the viewport edge). */
+  /** Right of the target, vertically centered on it (clamps to the viewport edge). */
   | 'rightCenter'
   /** Sits on whichever horizontal side of the target has more room. */
   | 'auto'
@@ -50,6 +50,20 @@ export type CoachId =
   | (typeof COACH_IDS)[keyof typeof COACH_IDS]
   | (typeof FIRST_RUN_COACH_IDS)[keyof typeof FIRST_RUN_COACH_IDS]
 
+const RUN_COACH_IDS = new Set<CoachId>([
+  COACH_IDS.appRunButton,
+  FIRST_RUN_COACH_IDS.runButton
+])
+
+/** Whether a tour step targets a Run button that requires queue write permission. */
+export function isRunCoachStep(step: CoachStep): boolean {
+  return (
+    step.kind === 'spotlight' &&
+    step.coachId !== undefined &&
+    RUN_COACH_IDS.has(step.coachId)
+  )
+}
+
 interface StepBase {
   /**
    * Derives the step's translation keys:
@@ -68,7 +82,7 @@ interface LandingStep extends StepBase {
   image?: string
 }
 
-/** Spotlights a target, or centres itself when the step names none. */
+/** Spotlights a target, or centers itself when the step names none. */
 export interface SpotlightStep extends StepBase {
   kind: 'spotlight'
   /** Element to spotlight (the first laid-out registered candidate wins). */

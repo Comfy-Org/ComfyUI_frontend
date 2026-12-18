@@ -2479,7 +2479,7 @@ describe('billingOperationStore', () => {
       expect(store.getOperation('op-topup')?.status).toBe('pending')
     })
 
-    // The phase moves on while the server finalises the invoice the customer
+    // The phase moves on while the server finalizes the invoice the customer
     // just authenticated. Elapsed time is still counted from the start, so
     // re-reading the phase would measure the whole parked wait against the
     // short budget and fail the operation exactly as the payment settles.

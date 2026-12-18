@@ -10,6 +10,7 @@ import {
   createMediaNodeDef,
   seedMediaNodeDefs
 } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
+import { guestShareFileUrl } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { api } from '@/scripts/api'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -67,6 +68,8 @@ vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => {
 vi.mock(import('@/composables/useFeatureFlags'))
 
 vi.mock(import('@/scripts/api'))
+
+vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'))
 
 function makeCandidate(
   nodeId: string,
@@ -210,6 +213,25 @@ describe('scanNodeMediaCandidates', () => {
       isMissing: true
     })
   })
+
+  it.for([false, true])(
+    "does not report the share's own input file to a guest (asset API %s)",
+    (assetsEnabled) => {
+      vi.mocked(useFeatureFlags().flags).assetsEnabled = assetsEnabled
+      vi.mocked(guestShareFileUrl).mockImplementation((filename) =>
+        filename === 'abc.png'
+          ? 'https://storage.example.com/abc.png'
+          : undefined
+      )
+      const node = makeMediaNode(1, 'LoadImage', [
+        makeMediaCombo('image', 'abc.png [input]')
+      ])
+
+      expect(scanNodeMediaCandidates(makeGraph([node]), node)).toEqual([
+        expect.objectContaining({ name: 'abc.png [input]', isMissing: false })
+      ])
+    }
+  )
 
   it('returns empty for non-media node types', () => {
     const node = makeMediaNode(

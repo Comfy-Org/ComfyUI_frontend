@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import type { ReleaseNote } from '@/platform/updates/common/releaseService'
 import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 import WhatsNewPopup from './WhatsNewPopup.vue'
@@ -87,6 +88,7 @@ const meta: Meta<StoryArgs> = {
     (_story, context) => {
       // Set up the store with mock data for this story
       const releaseStore = useReleaseStore()
+      safeLocalStorage.removeItem('Comfy.Messaging.DailyBudget')
 
       // Override store data with story args
       releaseStore.releases = [context.args.releaseData]

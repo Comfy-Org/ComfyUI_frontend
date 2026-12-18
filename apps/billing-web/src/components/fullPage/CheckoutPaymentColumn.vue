@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import type { StripeAddressElementChangeEvent } from '@stripe/stripe-js'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { SavedPaymentMethod } from '@comfyorg/account-core/billing'
+import type {
+  SavedPaymentMethod,
+  SubscriptionPreview
+} from '@comfyorg/account-core/billing'
 import type {
   StripePaymentCopy,
   StripePaymentPhase
@@ -18,6 +22,7 @@ import type { KeepSubscriptionCopy } from '@/checkout/keepSubscription'
 import type { PlanPurchase } from '@/checkout/summaryLedger'
 import { isLocked, railView, submitPhaseOf } from '@/checkout/checkoutPage'
 import type { PayContext } from '@/components/fullPage/CheckoutPayAction.vue'
+import CheckoutReplacementAction from '@/components/fullPage/CheckoutReplacementAction.vue'
 import CheckoutPayAction from '@/components/fullPage/CheckoutPayAction.vue'
 import MethodOnFile from '@/components/fullPage/MethodOnFile.vue'
 import PaymentFormError from '@/components/fullPage/PaymentFormError.vue'
@@ -25,6 +30,9 @@ import PaymentTabsRail from '@/components/fullPage/PaymentTabsRail.vue'
 import type { PayChoice } from '@/composables/useFullPageCheckout'
 
 export interface CheckoutCharge {
+  readonly quoteId?: string
+  readonly quoteVersion?: number
+  readonly billingAddressPrefill?: SubscriptionPreview['billing_address_prefill']
   readonly amountCents: number
   readonly currency: string
   readonly paymentMethodConfigurationId: string
@@ -40,7 +48,8 @@ const {
   savedMethods = [],
   purchase = 'subscribe',
   savesCardOffSession = false,
-  optionBelow = false
+  optionBelow = false,
+  requiresBillingAddress = false
 } = defineProps<{
   page: Extract<CheckoutPage, { kind: 'resolving' | 'capture' | 'waiting' }>
   charge?: CheckoutCharge
@@ -56,10 +65,14 @@ const {
   savesCardOffSession?: boolean
   /** Another way to pay sits under Pay, so the terms note moves below it. */
   optionBelow?: boolean
+  requiresBillingAddress?: boolean
 }>()
 
 const emit = defineEmits<{
   phase: [phase: StripePaymentPhase]
+  billingAddressChange: [
+    address: StripeAddressElementChangeEvent['value']['address'] | undefined
+  ]
   pay: [choice: PayChoice]
   retryElement: []
   retrySaved: []
@@ -132,9 +145,35 @@ const elementLive = computed(() => {
 })
 
 const formMounted = computed(() => elementLive.value && charge !== undefined)
+const savedPayId = useId()
+const savedPayTarget = computed(() =>
+  requiresBillingAddress ? savedPayId : undefined
+)
+const showSavedPay = computed(
+  () =>
+    requiresBillingAddress &&
+    tabbed.value?.tab === 'saved' &&
+    tabbed.value.saved === 'ready'
+)
+const addressOnly = computed(() => requiresBillingAddress && !formShown.value)
+const canSubmit = computed(() => canPay && formShown.value)
+const formVisible = computed(() => formShown.value || requiresBillingAddress)
+const formPhase = computed(() => (formShown.value ? phase.value : undefined))
 
 watch(formMounted, (mounted) => {
   if (!mounted) tokenizing.value = false
+})
+
+const offerReplacement = computed(() => {
+  const capture = tabbed.value
+  const outcome = payContext.value.outcome
+  return (
+    purchase === 'subscribe' &&
+    capture?.tab === 'saved' &&
+    capture.element !== 'failed' &&
+    outcome?.kind === 'declined' &&
+    outcome.replacePaymentMethod === true
+  )
 })
 
 const outcomeBesideColumn = computed(() =>
@@ -149,6 +188,7 @@ const copy = computed<StripePaymentCopy>(() => ({
   paymentMethod: t('checkout.paymentMethod'),
   methodChoice: t('checkout.methodChoice'),
   billingAddress: t('checkout.billingAddress'),
+  updateAddress: t('checkout.updateAddress'),
   alipayRenewalNote: t('checkout.alipayRenewalNote'),
   unavailable: t('checkout.unavailable'),
   genericError: t('checkout.genericError')
@@ -216,11 +256,17 @@ const copy = computed<StripePaymentCopy>(() => ({
       </form>
       <div v-else class="flex flex-col gap-3">
         <h3 :class="SECTION_LABEL">{{ t('checkout.paymentMethod') }}</h3>
+        <CheckoutReplacementAction
+          :available="offerReplacement"
+          :disabled="tabsLocked"
+          @replace="emit('selectTab', 'new')"
+        />
         <PaymentTabsRail
           v-if="tabbed"
           :rail="tabbed"
           :methods="savedMethods"
           :locked="tabsLocked"
+          :saved-pay-target
           @select-tab="emit('selectTab', $event)"
           @pay-saved="
             emit('pay', {
@@ -249,19 +295,24 @@ const copy = computed<StripePaymentCopy>(() => ({
         </PaymentTabsRail>
         <StripePaymentForm
           v-if="elementLive && charge"
-          v-show="formShown"
+          v-show="formVisible"
+          :address-only
+          :quote-id="charge.quoteId"
+          :quote-version="charge.quoteVersion"
+          :billing-address-prefill="charge.billingAddressPrefill"
           :publishable-key
           :amount-cents="charge.amountCents"
           :currency="charge.currency"
           :copy
           :payment-method-configuration-id="charge.paymentMethodConfigurationId"
           :is-loading="locked"
-          :can-submit="canPay"
+          :can-submit
           :locked
           :pay-once="purchase === 'credits'"
           :saves-card-off-session
           page-layout
           @phase="emit('phase', $event)"
+          @billing-address-change="emit('billingAddressChange', $event)"
           @submitting-change="tokenizing = $event"
           @confirm="
             (token, methodType) =>
@@ -276,7 +327,7 @@ const copy = computed<StripePaymentCopy>(() => ({
               :loading
               :locked
               :reopening
-              :phase="formShown ? phase : undefined"
+              :phase="formPhase"
               @confirm-reactivation="emit('confirmReactivation', $event)"
               @consent-missing="emit('consentMissing')"
               @cancel="emit('cancel')"
@@ -284,6 +335,7 @@ const copy = computed<StripePaymentCopy>(() => ({
             />
           </template>
         </StripePaymentForm>
+        <div v-if="showSavedPay" :id="savedPayId" />
       </div>
       <slot name="after" :busy="tabsLocked" :outcome="outcomeBesideColumn" />
     </div>

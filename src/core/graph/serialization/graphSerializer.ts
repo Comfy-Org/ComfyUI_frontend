@@ -13,7 +13,7 @@ import type {
   LLink,
   Subgraph
 } from '@comfyorg/graph-model/entityRegistry'
-import { serialisableLinkType } from '@/lib/litegraph/src/LLink'
+import { serializableLinkType } from '@/lib/litegraph/src/LLink'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkStore } from '@/stores/linkStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
@@ -35,22 +35,22 @@ type GraphDocumentParts = Required<
   Pick<SerialisableGraph, 'nodes' | 'groups' | 'extra'>
 >
 
-/** The current `version` of serialised graph and subgraph documents. */
+/** The current `version` of serialized graph and subgraph documents. */
 export const GRAPH_SCHEMA_VERSION = 1
 
-export type SerialisedGraphDocument = SerialisableGraph & GraphDocumentParts
+export type SerializedGraphDocument = SerialisableGraph & GraphDocumentParts
 
-export type SerialisedSubgraphDocument = ExportedSubgraph & GraphDocumentParts
+export type SerializedSubgraphDocument = ExportedSubgraph & GraphDocumentParts
 
 export interface GraphSerializeOptions {
   sortNodes: boolean
 }
 
-function serialiseOwnedTopology(owner: LGraph) {
+function serializeOwnedTopology(owner: LGraph) {
   const scope = graphScopeOf(owner)
   const topologies = [...useLinkStore().graphTopologies(scope)]
   const presentationStore = useLinkPresentationStore()
-  const serialiseLink = (link: (typeof topologies)[number]) => {
+  const serializeLink = (link: (typeof topologies)[number]) => {
     const presentation = presentationStore.getPresentation(scope, link.id)
     return {
       id: link.id,
@@ -58,7 +58,7 @@ function serialiseOwnedTopology(owner: LGraph) {
       origin_slot: link.originSlot,
       target_id: serializeNodeId(link.targetNodeId),
       target_slot: link.targetSlot,
-      type: serialisableLinkType(link.type),
+      type: serializableLinkType(link.type),
       ...(link.parentId !== undefined && { parentId: link.parentId }),
       ...presentation
     }
@@ -69,9 +69,9 @@ function serialiseOwnedTopology(owner: LGraph) {
     reroute.asSerialisable()
   )
   return {
-    links: links.length ? links.map(serialiseLink) : undefined,
+    links: links.length ? links.map(serializeLink) : undefined,
     floatingLinks: floatingLinks.length
-      ? floatingLinks.map(serialiseLink)
+      ? floatingLinks.map(serializeLink)
       : undefined,
     reroutes: reroutes.length ? reroutes : undefined
   }
@@ -138,51 +138,62 @@ function describeNodeStateMismatch(
   }
 }
 
-function serialiseLiveNodesAfterMismatch(
+const reportedMismatches = new Set<string>()
+const MAX_REPORTED_MISMATCHES = 200
+
+function isFirstReportOf(key: string): boolean {
+  if (reportedMismatches.has(key)) return false
+  if (reportedMismatches.size >= MAX_REPORTED_MISMATCHES) return false
+  reportedMismatches.add(key)
+  return true
+}
+
+function serializeLiveNodesAfterMismatch(
   owner: LGraph,
   states: readonly NodeState[],
   liveNodes: readonly LGraphNode[],
   sortNodes: boolean
 ) {
-  reportError(new Error('Graph serialization state mismatch'), {
-    surface: 'graph',
-    errorType: 'graph_serialization_state_mismatch',
-    sentryMode: 'once_per_page',
-    tags: { outcome: 'degraded' },
-    context: {
-      graphId: owner.id,
-      rootGraphId: owner.rootGraph.id,
-      ...describeNodeStateMismatch(states, liveNodes)
-    }
-  })
+  const description = describeNodeStateMismatch(states, liveNodes)
+  const graphId = owner.id
+  const rootGraphId = owner.rootGraph.id
+  if (isFirstReportOf(`${rootGraphId}|${graphId}|${description.mismatch}`)) {
+    reportError(new Error('Graph serialization state mismatch'), {
+      surface: 'graph',
+      errorType: 'graph_serialization_state_mismatch',
+      sentryMode: 'once_per_page',
+      tags: { outcome: 'degraded', mismatch_kind: description.mismatchKind },
+      context: { graphId, rootGraphId, ...description }
+    })
+  }
   return sortedByNodeId(liveNodes, sortNodes).map((node) => node.serialize())
 }
 
-function serialiseStoredNodes(owner: LGraph, sortNodes: boolean) {
+function serializeStoredNodes(owner: LGraph, sortNodes: boolean) {
   const adapters = new Map(owner._nodes.map((node) => [node.id, node]))
   const states = sortedByNodeId(
     useNodeDataStore().getGraphNodesFor(owner.rootGraph.id, owner.id),
     sortNodes
   )
-  const serialisers = states.flatMap((state) => {
+  const serializers = states.flatMap((state) => {
     const adapter = adapters.get(state.id)
     return adapter ? [{ adapter, state }] : []
   })
-  if (serialisers.length !== states.length || states.length !== adapters.size)
-    return serialiseLiveNodesAfterMismatch(
+  if (serializers.length !== states.length || states.length !== adapters.size)
+    return serializeLiveNodesAfterMismatch(
       owner,
       states,
       [...adapters.values()],
       sortNodes
     )
-  return serialisers.map(({ adapter, state }) =>
+  return serializers.map(({ adapter, state }) =>
     adapter.serialize === LGraphNode.prototype.serialize
       ? adapter.serializeFromStoreState(state)
       : adapter.serialize()
   )
 }
 
-function serialiseStoredGroups(owner: LGraph) {
+function serializeStoredGroups(owner: LGraph) {
   return owner._groups.map((group) => group.serialize())
 }
 
@@ -236,15 +247,15 @@ function writeReroutes(
 export function serializeGraphDocument(
   graph: LGraph,
   options?: GraphSerializeOptions
-): SerialisedGraphDocument {
+): SerializedGraphDocument {
   const { id, revision, config, state } = graph
 
-  const nodes = serialiseStoredNodes(graph, options?.sortNodes ?? false)
-  const groups = serialiseStoredGroups(graph)
-  const topology = serialiseOwnedTopology(graph)
+  const nodes = serializeStoredNodes(graph, options?.sortNodes ?? false)
+  const groups = serializeStoredGroups(graph)
+  const topology = serializeOwnedTopology(graph)
   const extra = writeViewport({ ...graph.extra }, graph)
 
-  const data: SerialisedGraphDocument = {
+  const data: SerializedGraphDocument = {
     id,
     revision,
     version: GRAPH_SCHEMA_VERSION,
@@ -323,8 +334,8 @@ export function serializeWorkflow(
 /** Builds the document for a subgraph definition. */
 export function serializeSubgraphDocument(
   subgraph: Subgraph
-): SerialisedSubgraphDocument {
-  const topology = serialiseOwnedTopology(subgraph)
+): SerializedSubgraphDocument {
+  const topology = serializeOwnedTopology(subgraph)
   return {
     id: subgraph.id,
     version: GRAPH_SCHEMA_VERSION,
@@ -338,8 +349,8 @@ export function serializeSubgraphDocument(
     inputs: subgraph.inputs.map((input) => input.asSerialisable()),
     outputs: subgraph.outputs.map((output) => output.asSerialisable()),
     widgets: [...subgraph.widgets],
-    nodes: serialiseStoredNodes(subgraph, false),
-    groups: serialiseStoredGroups(subgraph),
+    nodes: serializeStoredNodes(subgraph, false),
+    groups: serializeStoredGroups(subgraph),
     ...topology,
     links: topology.links ?? [],
     extra: subgraph.extra

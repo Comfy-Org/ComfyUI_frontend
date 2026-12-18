@@ -545,47 +545,6 @@ describe('WidgetGrid', () => {
     )
   })
 
-  it('renders hidden converted widgets as input sockets without controls', () => {
-    render(WidgetGrid, {
-      props: {
-        nodeId: toNodeId(1),
-        nodeType: 'TestNode',
-        processedWidgets: [
-          { ...widget('seed', 'converted-widget', 0), visible: false },
-          {
-            ...widget('control_after_generate', 'converted-widget:seed', 1),
-            slotMetadata: undefined
-          },
-          widget('replacement', 'number', 2),
-          widget('converted-widget-picker', 'converted-widget-picker', 3),
-          { ...widget('hidden', 'number', 4), visible: false }
-        ]
-      },
-      global: {
-        stubs: {
-          AppInput: AppInputStub,
-          InputSlot: InputSlotStub
-        }
-      }
-    })
-
-    expect(
-      screen.getAllByTestId('input-slot').map((element) => element.dataset.name)
-    ).toEqual(['seed', 'replacement', 'converted-widget-picker'])
-    expect(
-      screen
-        .getAllByTestId('input-slot')
-        .map((element) => element.dataset.standalone)
-    ).toEqual(['false', 'false', 'false'])
-    expect(screen.getAllByTestId('node-widget')).toHaveLength(2)
-    expect(
-      screen
-        .getAllByTestId('app-input')
-        .map((element) => element.dataset.widgetName)
-    ).toEqual(['replacement', 'converted-widget-picker'])
-    expect(screen.getAllByTestId('widget-control')).toHaveLength(2)
-  })
-
   it('anchors widget tooltips to async widgets that drop attrs inside fragment-root AppInputs', async () => {
     const user = userEvent.setup()
     const processedWidgets = [
@@ -629,6 +588,73 @@ describe('WidgetGrid', () => {
     )
   })
 
+  it.for([
+    {
+      part: 'previous',
+      expected: /^Checkpoint$/,
+      hovered: () => screen.getByRole('button', { name: /Previous/ })
+    },
+    {
+      part: 'number input',
+      expected: /^Steps Row tip$/,
+      hovered: () => screen.getByRole('spinbutton')
+    }
+  ])(
+    'shows $expected over the $part of a widget whose label is truncated',
+    async ({ expected, hovered }) => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      vi.spyOn(Range.prototype, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 1, 20)
+      )
+      const processedWidgets = [
+        {
+          ...registeredRow(
+            {
+              name: 'ckpt_name',
+              type: 'combo',
+              value: 'B',
+              label: 'Checkpoint',
+              options: { values: ['A', 'B', 'C'] }
+            },
+            WidgetSelectDefault
+          ),
+          tooltipText: ''
+        },
+        {
+          ...registeredRow(
+            { name: 'steps', type: 'number', value: 20, label: 'Steps' },
+            WidgetInputNumberInput
+          ),
+          tooltipText: 'Row tip'
+        }
+      ]
+      render(
+        () =>
+          h(TooltipProvider, { delayDuration: 100 }, () => [
+            h(WidgetGrid, {
+              nodeId: toNodeId(1),
+              nodeType: 'TestNode',
+              processedWidgets
+            }),
+            h(SharedNodeTooltip)
+          ]),
+        {
+          global: {
+            plugins: [testI18n],
+            stubs: { AppInput: AppInputStub, InputSlot: InputSlotStub }
+          }
+        }
+      )
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+      await user.hover(hovered())
+      await vi.advanceTimersByTimeAsync(100)
+
+      expect(screen.getByRole('tooltip')).toHaveTextContent(expected)
+      expect(screen.queryByTitle('Checkpoint')).toBeNull()
+    }
+  )
+
   it('passes execution errors to the widget control API', () => {
     render(WidgetGrid, {
       props: {
@@ -670,6 +696,10 @@ describe('WidgetGrid', () => {
         ...widget('hidden_by_extension', 'text', 2),
         visible: false
       },
+      {
+        ...widget('hidden_converted', 'converted-widget', 4),
+        visible: false
+      },
       widget('steps', 'number', 3)
     ])
 
@@ -678,6 +708,7 @@ describe('WidgetGrid', () => {
     expect(screen.queryByText('value_1')).not.toBeInTheDocument()
     expect(screen.queryByText('hidden_no_slot')).not.toBeInTheDocument()
     expect(screen.queryByText('hidden_by_extension')).not.toBeInTheDocument()
+    expect(screen.queryByText('hidden_converted')).not.toBeInTheDocument()
     expect(screen.getAllByTestId('slot-connection-dot')).toHaveLength(2)
     expect(screen.getAllByTestId('widget-control')).toHaveLength(1)
     expect(screen.getAllByTestId('node-widget')).toHaveLength(1)

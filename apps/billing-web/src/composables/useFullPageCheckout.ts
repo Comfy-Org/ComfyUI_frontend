@@ -1,3 +1,4 @@
+import type { StripeAddressElementChangeEvent } from '@stripe/stripe-js'
 import {
   tryOnScopeDispose,
   useEventListener,
@@ -8,8 +9,7 @@ import { computed, nextTick, shallowReadonly, shallowRef, watch } from 'vue'
 import {
   useBillingClient,
   useCheckout,
-  usePaymentMethods,
-  usePreviewSubscribe
+  usePaymentMethods
 } from '@comfyorg/account-ui/billing'
 import type { StripePaymentPhase } from '@comfyorg/account-ui/billing/stripe'
 import type {
@@ -44,13 +44,19 @@ import {
   cancelTarget,
   challengeToReopen,
   isCancelAsked,
-  isCanceling,
+  isLocked,
+  cancelingOperationId,
   isParked,
   needsConsent,
   railAcceptsPay,
   reduceCheckoutPage
 } from '@/checkout/checkoutPage'
 import { createNamedSignup } from '@/checkout/namedSignup'
+import { withinCancellationDeadline } from '@/checkout/cancellationDeadline'
+import {
+  cancellationSettled,
+  useUnsettledCancellation
+} from '@/checkout/unsettledCancellation'
 import { methodKindOf } from '@/checkout/checkoutJourney'
 import { endingOf } from '@/checkout/endingScreen'
 import { platformPlansUrl } from '@/checkout/platformLinks'
@@ -76,9 +82,11 @@ import {
   buildSubscribeRequest,
   checkoutReturnUrl
 } from '@/checkout/subscribeRequest'
+import { requiresSubscriptionTax } from '@/checkout/subscriptionTax'
 import { acceptsPromoCode } from '@/checkout/summaryLedger'
 import { useBilledWorkspace } from '@/composables/useBilledWorkspace'
 import { useCheckoutExit } from '@/composables/useCheckoutExit'
+import { useCheckoutTaxQuote } from '@/composables/useCheckoutTaxQuote'
 import { useCheckoutJourney } from '@/composables/useCheckoutJourney'
 import { useCheckoutPromo } from '@/composables/useCheckoutPromo'
 import {
@@ -180,17 +188,21 @@ function capabilityStop(
   }
 }
 
-/**
- * A quote the page cannot capture: one the server refuses, or a team plan
- * named without its stop.
- */
 function quotedStop(
   quoted: SubscriptionPreview,
-  arrival: PlannedEntry
-): CheckoutPageEvent | undefined {
+  arrival: BillingEntry,
+  onFile: boolean
+):
+  | Extract<
+      CheckoutPageEvent,
+      { type: 'notAllowed' | 'planUnavailable' | 'taxAddressUnavailable' }
+    >
+  | undefined {
   if (!quoted.allowed) return { type: 'notAllowed' }
   if (quoted.new_plan.tier === 'TEAM' && arrival.teamCreditStopId === undefined)
     return { type: 'planUnavailable', reason: 'team_stop_missing' }
+  if (onFile && requiresSubscriptionTax(quoted))
+    return { type: 'taxAddressUnavailable' }
   return undefined
 }
 
@@ -242,7 +254,15 @@ export function useFullPageCheckout() {
   const { capabilities, commands, lifecycle, plans, status } = useBillingClient<
     'capabilities' | 'commands' | 'lifecycle' | 'plans' | 'status'
   >(undefined)
-  const { preview, quote } = usePreviewSubscribe()
+  const taxQuote = useCheckoutTaxQuote(() =>
+    checkoutIdentity(entry.value, billedWorkspace())
+  )
+  const {
+    preview,
+    quote,
+    ready: taxQuoteReady,
+    failed: taxQuoteFailed
+  } = taxQuote
   const saved = usePaymentMethods({ immediate: false })
   const journey = useCheckoutJourney('full_page')
   journey.enter()
@@ -286,32 +306,108 @@ export function useFullPageCheckout() {
   })
   const attempts = createSubscriptionCheckoutTelemetry({ ui: 'full_page' })
 
-  /** A page sent back to resolving by the lifecycle reads its capture again. */
+  let disposed = false
+  let payGeneration = 0
+  let cancelGeneration = 0
+
   function dispatch(event: CheckoutPageEvent) {
     journey.observe(event, preview.value)
     const before = page.value
-    page.value = reduceCheckoutPage(before, event)
-    if (before.kind !== 'resolving' && page.value.kind === 'resolving')
+    const next = reduceCheckoutPage(before, event)
+    const cancelId = cancelingOperationId(before)
+    if (cancelId !== undefined && cancelingOperationId(next) !== cancelId) {
+      cancelGeneration++
+      if (event.type === 'operationChanged' || event.type === 'reconciled')
+        payGeneration++
+    }
+    page.value = next
+    if (before.kind !== 'resolving' && page.value.kind === 'resolving') {
+      taxQuote.change(undefined, requoteTaxAddress)
       void readCapture()
+    }
   }
 
   let generation = 0
   let latest: Promise<void> = Promise.resolve()
   const namedSignup = createNamedSignup()
+  const unsettledCancellation = useUnsettledCancellation(billedWorkspace())
 
-  async function reconcileOnce(): Promise<void> {
+  function recoverPayment(cancelId: string | undefined, signal?: AbortSignal) {
+    const named =
+      cancelId === undefined
+        ? namedSignup.recoverOptions(entry.value)
+        : { operation: { id: cancelId, kind: 'subscription' as const } }
+    return lifecycle
+      .recover({
+        includeSettled: true,
+        ...(signal === undefined ? {} : { signal }),
+        ...(named.operation && cancelId === undefined
+          ? { preferWorkspacePending: true }
+          : {}),
+        ...named
+      })
+      .catch((): BillingResult<never> => ({
+        status: 'error',
+        code: 'REQUEST_FAILED'
+      }))
+  }
+
+  function reconcileCancellation(
+    id: string,
+    recovered: BillingResult<BillingOperationState | undefined>
+  ) {
+    if (cancelingOperationId(page.value) !== id || recovered.status === 'error')
+      return
+    if (recovered.value === undefined) {
+      dispatch({ type: 'cancelFailed' })
+    } else if (recovered.value.id === id) {
+      if (cancellationSettled(recovered.value)) unsettledCancellation.clear(id)
+      dispatch(reconciledEvent(recovered, 'subscription'))
+    }
+  }
+
+  function reconcileRememberedCancellation(
+    remembered: string | undefined,
+    recovered: BillingResult<BillingOperationState | undefined>
+  ) {
+    if (
+      remembered === undefined ||
+      remembered !== unsettledCancellation.operationId.value
+    )
+      return false
+    const operation = recovered.status === 'ok' ? recovered.value : undefined
+    if (operation?.id === remembered) return retainCancellation(operation)
+    if (page.value.kind === 'resolving')
+      dispatch({ type: 'cancelUnconfirmed', operationId: remembered })
+    return true
+  }
+
+  async function reconcileOnce(signal?: AbortSignal): Promise<void> {
     const mine = ++generation
-    const recovered = await lifecycle.recover({
-      includeSettled: true,
-      ...namedSignup.recoverOptions(entry.value)
-    })
-    if (mine !== generation) return
+    const workspace = billedWorkspace()
+    const activeCancel = cancelingOperationId(page.value)
+    const remembered = unsettledCancellation.operationId.value
+    const cancelRequest = cancelGeneration
+    const recovered = await recoverPayment(activeCancel ?? remembered, signal)
+    if (
+      signal?.aborted ||
+      disposed ||
+      mine !== generation ||
+      billedWorkspace() !== workspace
+    )
+      return
+    if (activeCancel !== undefined) {
+      if (cancelRequest === cancelGeneration)
+        reconcileCancellation(activeCancel, recovered)
+      return
+    }
+    if (reconcileRememberedCancellation(remembered, recovered)) return
     dispatch(reconciledEvent(recovered, 'subscription'))
   }
 
   /** Re-reads what the workspace is waiting on; the newest run's answer wins. */
-  function reconcile(): Promise<void> {
-    latest = reconcileOnce()
+  function reconcile(signal?: AbortSignal): Promise<void> {
+    latest = reconcileOnce(signal)
     return latest
   }
 
@@ -324,14 +420,91 @@ export function useFullPageCheckout() {
     }
   }
 
-  function quoteArrival(arrival: PlannedEntry, promotionCode?: string) {
-    return quote({
-      planSlug: arrival.plan,
-      ...(arrival.teamCreditStopId === undefined
-        ? {}
-        : { teamCreditStopId: arrival.teamCreditStopId }),
-      ...(promotionCode === undefined ? {} : { promotionCode })
+  function quoteArrival(
+    arrival: PlannedEntry,
+    promotionCode?: string,
+    intent?: 'promotion'
+  ) {
+    return quote(
+      {
+        planSlug: arrival.plan,
+        ...(arrival.teamCreditStopId === undefined
+          ? {}
+          : { teamCreditStopId: arrival.teamCreditStopId }),
+        ...(promotionCode === undefined ? {} : { promotionCode })
+      },
+      intent
+    )
+  }
+
+  let addressRefresh: typeof taxQuote.address.value
+
+  function mayRefreshTaxAddress() {
+    return (
+      !disposed &&
+      page.value.kind === 'capture' &&
+      !isLocked(page.value) &&
+      !promo.busy.value
+    )
+  }
+
+  function applyRequote(
+    quoted: SubscriptionPreview,
+    arrival: BillingEntry,
+    expiredPromo?: string,
+    because?: Extract<PayVerdict, { kind: 'requote' }>['because']
+  ) {
+    const onFile =
+      page.value.kind === 'capture' && page.value.rail.method === 'on_file'
+    const stop = quotedStop(quoted, arrival, onFile)
+    if (stop) return dispatch({ type: 'requoteStopped', stop })
+    if (expiredPromo !== undefined) promo.expire()
+    dispatch({
+      type: 'requoted',
+      reactivation: consentAsked(
+        because === 'reactivation_required' || asksReactivation(quoted)
+      ),
+      priceUpdated: because === 'quote_expired',
+      ...(expiredPromo === undefined ? {} : { expiredPromo })
     })
+  }
+
+  function pendingTaxAddress() {
+    const address = taxQuote.address.value
+    if (taxQuoteReady.value || address === addressRefresh) return
+    return address
+  }
+
+  async function requoteTaxAddress() {
+    const arrival = entry.value
+    const address = pendingTaxAddress()
+    if (!mayRefreshTaxAddress() || !address || arrival?.plan === undefined)
+      return
+
+    addressRefresh = address
+    const workspace = billedWorkspace()
+    const isCurrent = () =>
+      mayRefreshTaxAddress() &&
+      billedWorkspace() === workspace &&
+      entry.value === arrival &&
+      (!taxQuote.requiresAddress.value || taxQuote.address.value === address)
+
+    try {
+      const { requoted, expiredPromo } = await requoteWithPromo(
+        { ...arrival, plan: arrival.plan },
+        isCurrent
+      )
+      if (!isCurrent() || requoted.status !== 'ok') return
+      applyRequote(requoted.value, arrival, expiredPromo)
+    } finally {
+      if (addressRefresh === address) addressRefresh = undefined
+    }
+  }
+
+  function changeBillingAddress(
+    value: StripeAddressElementChangeEvent['value']['address'] | undefined
+  ) {
+    taxQuote.change(value, () => void requoteTaxAddress())
   }
 
   /** When the plan is set to end, for the notice's title; read only once a quote asks for consent. */
@@ -373,14 +546,10 @@ export function useFullPageCheckout() {
         return { status: 'error', code: 'REQUEST_FAILED' }
       const quoted = await quoteArrival(
         { ...arrival, plan: arrival.plan },
-        promotionCode
+        promotionCode,
+        'promotion'
       )
-      if (quoted.status === 'ok')
-        dispatch({
-          type: 'requoted',
-          reactivation: consentAsked(asksReactivation(quoted.value)),
-          priceUpdated: false
-        })
+      if (quoted.status === 'ok') applyRequote(quoted.value, arrival)
       return quoted
     }
   })
@@ -388,6 +557,9 @@ export function useFullPageCheckout() {
   watch(promo.entry, (after, before) =>
     journey.promoEntryChanged(before, after)
   )
+  watch(mayRefreshTaxAddress, (available) => {
+    if (available && !taxQuoteFailed.value) void requoteTaxAddress()
+  })
 
   const asksReactivation = (quoted: SubscriptionPreview) =>
     quoted.requires_reactivation_confirmation === true
@@ -428,8 +600,9 @@ export function useFullPageCheckout() {
 
   /** A capture read again after the page went back to resolving keeps the applied code, or says it lapsed. */
   async function captureEvent(
-    arrival: PlannedEntry
-  ): Promise<CheckoutPageEvent> {
+    arrival: PlannedEntry,
+    isCurrent: () => boolean
+  ): Promise<CheckoutPageEvent | undefined> {
     const [
       allowed,
       { requoted: quoted, expiredPromo },
@@ -438,16 +611,22 @@ export function useFullPageCheckout() {
       cardChoice
     ] = await Promise.all([
       capabilities.read(),
-      requoteWithPromo(arrival),
+      requoteWithPromo(arrival, isCurrent),
       saved.refresh(),
       awaitBillingWebStripeKey(),
       planChangeCardChoice
     ])
+    if (!isCurrent()) return undefined
     if (expiredPromo !== undefined) promo.expire()
     const stopped = capabilityStop(allowed)
     if (stopped !== undefined) return withScheduledChange(stopped)
     if (quoted.status === 'error') return quoteFailureEvent(quoted, arrival)
-    const unquotable = quotedStop(quoted.value, arrival)
+    const rail = railOf(quoted.value, arrivalOf(methods), stripeKey, cardChoice)
+    const unquotable = quotedStop(
+      quoted.value,
+      arrival,
+      rail.method === 'on_file'
+    )
     if (unquotable !== undefined) return unquotable
     const facts = {
       reactivation: consentAsked(asksReactivation(quoted.value)),
@@ -455,7 +634,7 @@ export function useFullPageCheckout() {
     }
     return {
       type: 'quoted',
-      ...railOf(quoted.value, arrivalOf(methods), stripeKey, cardChoice),
+      ...rail,
       ...facts
     }
   }
@@ -497,15 +676,24 @@ export function useFullPageCheckout() {
     )
   }
 
-  /** Capture never renders before reconciliation has answered (rule 3). */
+  let captureGeneration = 0
+
   async function readCapture() {
     const arrival = entry.value
     if (arrival?.plan === undefined) return
-    const event = await captureEvent({ ...arrival, plan: arrival.plan })
+    const mine = ++captureGeneration
+    const isCurrent = () => !disposed && mine === captureGeneration
+    const event = await captureEvent(
+      { ...arrival, plan: arrival.plan },
+      isCurrent
+    )
+    if (!isCurrent() || event === undefined) return
     if (preview.value && !acceptsPromoCode(preview.value)) promo.withdraw()
     await reconciliationSettled()
+    if (!isCurrent()) return
     dispatch(event)
-    if (autoAppliesCode(await promotion, arrival.promotionCode))
+    const served = await promotion
+    if (isCurrent() && autoAppliesCode(served, arrival.promotionCode))
       await autoApplyCarriedPromo()
   }
 
@@ -605,7 +793,6 @@ export function useFullPageCheckout() {
       ? undefined
       : createOperationChannel(scope.uid, scope.workspace.id)
   const unsubscribe = channel?.subscribe(() => void reconcile())
-  let disposed = false
   tryOnScopeDispose(() => {
     disposed = true
     unsubscribe?.()
@@ -628,9 +815,30 @@ export function useFullPageCheckout() {
     })
   }
 
+  function retainCancellation(operation: BillingOperationState) {
+    if (operation.id !== unsettledCancellation.operationId.value) return false
+    if (cancellationSettled(operation)) {
+      unsettledCancellation.clear(operation.id)
+      return false
+    }
+    if (
+      operation.phase === 'pending' &&
+      cancelingOperationId(page.value) === undefined
+    ) {
+      dispatch({ type: 'cancelStillPending', operation })
+      return true
+    }
+    if (operation.phase !== 'pending' && page.value.kind === 'resolving') {
+      dispatch({ type: 'cancelUnconfirmed', operationId: operation.id })
+      return true
+    }
+    return false
+  }
+
   watch(checkout.operation, (operation) => {
     if (operation === undefined) return
     journey.operationIssued(operation.id)
+    if (retainCancellation(operation)) return
     const own =
       page.value.kind === 'capture' && page.value.attempt.kind === 'sent'
     dispatch({
@@ -680,19 +888,19 @@ export function useFullPageCheckout() {
     journey.track(phase)
     if (phase.phase === 'payment_element_ready' && phase.element === 'payment')
       dispatch({ type: 'elementReady' })
-    else if (phase.phase === 'payment_element_failed')
+    else if (phase.phase === 'payment_element_failed') {
+      taxQuote.change(undefined, requoteTaxAddress)
       dispatch({ type: 'elementFailed' })
+    }
   }
 
-  /**
-   * Money in flight keeps Pay locked, so a second click cannot charge twice.
-   * A re-quote for a promo code holds Pay until the price settles.
-   */
   const canPay = computed(
     () =>
       railAcceptsPay(page.value) &&
       preview.value?.allowed === true &&
+      taxQuoteReady.value &&
       !moneyInFlight.value &&
+      unsettledCancellation.operationId.value === undefined &&
       !promo.busy.value
   )
 
@@ -785,11 +993,14 @@ export function useFullPageCheckout() {
     })
   }
 
-  /** A code the server now refuses has lapsed since Apply, so the plan is priced without it. */
-  async function requoteWithPromo(arrival: PlannedEntry) {
+  async function requoteWithPromo(
+    arrival: PlannedEntry,
+    isCurrent = () => !disposed
+  ) {
     const code = promo.appliedCode.value
     const withCode = await quoteArrival(arrival, code)
     if (
+      !isCurrent() ||
       code === undefined ||
       withCode.status === 'ok' ||
       promoRejectionOf(withCode) !== 'invalid'
@@ -799,9 +1010,14 @@ export function useFullPageCheckout() {
   }
 
   /** A Pay the server refused for an operation already under way re-reads it, never a decline (rule 18). */
-  async function settle(verdict: PayVerdict, arrival: PlannedEntry) {
+  async function settle(
+    verdict: ReturnType<typeof payVerdictOf>,
+    arrival: PlannedEntry
+  ) {
     if (verdict.kind === 'settled') {
       dispatch({ type: 'paySettled' })
+    } else if (verdict.kind === 'needsSupport') {
+      dispatch({ type: 'operationChanged', operation: verdict.operation })
     } else if (verdict.kind === 'outcome') {
       if (verdict.outcome.kind === 'reconciling') {
         dispatch({ type: 'payRejectedAsPending' })
@@ -825,15 +1041,7 @@ export function useFullPageCheckout() {
       dispatch({ type: 'requoteFailed', code: requoted.code })
       return
     }
-    if (expiredPromo !== undefined) promo.expire()
-    dispatch({
-      type: 'requoted',
-      reactivation: consentAsked(
-        because === 'reactivation_required' || asksReactivation(requoted.value)
-      ),
-      priceUpdated: because === 'quote_expired',
-      ...(expiredPromo === undefined ? {} : { expiredPromo })
-    })
+    applyRequote(requoted.value, arrival, expiredPromo, because)
   }
 
   /** Pay stays live over an unticked consent; the click marks it invalid and sends nothing. */
@@ -845,69 +1053,129 @@ export function useFullPageCheckout() {
     journey.methodSelected(selectedRailOf(choice), choice?.methodType)
   }
 
-  let payGeneration = 0
   let canceling: Promise<void> | undefined
-  let releasing: Promise<unknown> | undefined
+  let release:
+    | {
+        operationId: string
+        workspace: string | undefined
+        answer: Promise<CancelOperationResult | undefined> | undefined
+      }
+    | undefined
 
-  /**
-   * One cancel per challenge: a click while one is unanswered sends nothing.
-   * A cancel the server has not settled yet is asked again, which it answers
-   * the same way until it settles, for as long as the page still waits on
-   * it; one that never settles, like a refusal, re-reads the payment and
-   * follows it from there.
-   */
   async function cancelPayment() {
     const operationId = cancelTarget(page.value)
     if (operationId === undefined) return
     dispatch({ type: 'cancelRequested' })
-    canceling = askToCancel(operationId)
-    await canceling
-    canceling = undefined
-  }
-
-  const askOnce = (operationId: string) =>
-    commands.cancelOperation(operationId).catch((): CancelOperationResult => ({
-      status: 'error',
-      code: 'REQUEST_FAILED'
-    }))
-
-  /** Asks again while the server is still settling the cancel and `waiting` holds. */
-  async function askUntilSettled(operationId: string, waiting: () => boolean) {
-    let answer = await askOnce(operationId)
-    for (let asked = 1; asksAgain(answer, asked) && waiting(); asked++) {
-      await new Promise((resolve) => setTimeout(resolve, CANCEL_REASK_MS))
-      if (disposed) return answer
-      answer = await askOnce(operationId)
-    }
-    return answer
-  }
-
-  const asksAgain = (answer: CancelOperationResult, asked: number) =>
-    !disposed && answer.status === 'cancel_requested' && asked < CANCEL_ASKS
-
-  async function askToCancel(operationId: string) {
-    const answer = await askUntilSettled(operationId, () =>
-      isCanceling(page.value)
+    unsettledCancellation.remember(operationId)
+    const request = ++cancelGeneration
+    const workspace = billedWorkspace()
+    const current = () =>
+      !disposed &&
+      cancelGeneration === request &&
+      billedWorkspace() === workspace &&
+      cancelingOperationId(page.value) === operationId
+    const cancellation = withinCancellationDeadline((signal) =>
+      askToCancel(operationId, () => !signal.aborted && current(), signal)
     )
-    if (disposed) return
-    if (answer.status === 'canceled' || isCanceling(page.value))
-      settleCancel(operationId, answer)
+    canceling = cancellation
+    await cancellation
+    if (canceling === cancellation) canceling = undefined
+    if (!disposed && cancelGeneration === request)
+      dispatch({ type: 'cancelFailed' })
   }
 
-  /**
-   * Closing Stripe's window is how the customer cancels a challenge it
-   * covers, so the page asks the server to drop that payment; the card it
-   * already earned, Payment not completed, stays. A refusal changes nothing:
-   * the next Pay resubmits the payment, as it always did. That Pay waits for
-   * the answer, so a late cancel never drops it.
-   */
-  watch(
-    () => abandonedChallengeOf(checkout.operation.value),
-    (operationId) => {
-      if (operationId !== undefined)
-        releasing = askUntilSettled(operationId, () => true)
+  const askOnce = (operationId: string, signal: AbortSignal) =>
+    commands
+      .cancelOperation(operationId, signal)
+      .catch((): CancelOperationResult => ({
+        status: 'error',
+        code: 'REQUEST_FAILED'
+      }))
+
+  function releaseChallenge(
+    operationId: string,
+    workspace: string | undefined
+  ) {
+    return withinCancellationDeadline(async (signal) => {
+      let answer = await askOnce(operationId, signal)
+      for (
+        let asked = 1;
+        answer.status === 'cancel_requested' && asked < CANCEL_ASKS;
+        asked++
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, CANCEL_REASK_MS))
+        if (signal.aborted || disposed || billedWorkspace() !== workspace)
+          return answer
+        answer = await askOnce(operationId, signal)
+      }
+      return answer
+    })
+  }
+
+  async function askToCancel(
+    operationId: string,
+    current: () => boolean,
+    signal: AbortSignal
+  ) {
+    const answer = await askOnce(operationId, signal)
+    if (!current()) return
+    if (answer.status === 'canceled' || answer.status === 'not_canceled') {
+      unsettledCancellation.clear(operationId)
+      settleCancel(operationId, answer)
+      return
     }
-  )
+    for (let attempt = 0; attempt < CANCEL_ASKS && current(); attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, CANCEL_REASK_MS))
+      if (current()) await reconcile(signal)
+    }
+  }
+
+  watch(checkout.operation, (operation) => {
+    const operationId = abandonedChallengeOf(operation)
+    if (operationId === release?.operationId) return
+    release = undefined
+    if (operationId === undefined) return
+    const workspace = billedWorkspace()
+    release = {
+      operationId,
+      workspace,
+      answer: releaseChallenge(operationId, workspace)
+    }
+  })
+
+  async function finishChallengeRelease(
+    pending: NonNullable<typeof release>,
+    current: () => boolean
+  ): Promise<boolean> {
+    const { operationId, workspace } = pending
+    const answer = await (pending.answer ??= releaseChallenge(
+      operationId,
+      workspace
+    ))
+    if (!current() || !submitting.value) return false
+    if (release !== pending) {
+      if (!moneyInFlight.value) return true
+      dispatch({ type: 'payRejectedAsPending' })
+      await reconcile()
+      return false
+    }
+    if (
+      answer === undefined ||
+      answer.status === 'cancel_requested' ||
+      answer.status === 'error' ||
+      (answer.status === 'not_canceled' && answer.code === 'PAYMENT_IN_FLIGHT')
+    ) {
+      pending.answer = undefined
+      dispatch({
+        type: 'payFailed',
+        outcome: { kind: 'processing_error', operationId }
+      })
+      if (answer?.status === 'not_canceled') void reconcile()
+      return false
+    }
+    release = undefined
+    return true
+  }
 
   function settleCancel(operationId: string, answer: CancelOperationResult) {
     if (answer.status === 'canceled') {
@@ -922,6 +1190,16 @@ export function useFullPageCheckout() {
     )
     void reconcile()
   }
+
+  watch(
+    billedWorkspace,
+    () => {
+      if (!submitting.value) return
+      payGeneration++
+      dispatch({ type: 'payScopeChanged' })
+    },
+    { flush: 'sync' }
+  )
 
   /**
    * A code still typed in the field is priced first, and this click ends
@@ -942,7 +1220,10 @@ export function useFullPageCheckout() {
     }
     if (needsConsent(page.value)) return payWithoutConsent()
     const planned = { ...arrival, plan: arrival.plan }
+    const workspace = billedWorkspace()
     const mine = ++payGeneration
+    const isCurrent = () =>
+      !disposed && mine === payGeneration && billedWorkspace() === workspace
     const redirectMethod = redirectMethodOf(choice)
     reportMethodSelected(choice)
     const press = journey.submitted()
@@ -951,11 +1232,18 @@ export function useFullPageCheckout() {
       quote: quoted,
       ...(redirectMethod === undefined ? {} : { redirectMethod })
     })
-    await releasing
-    namedSignup.replaced(arrival)
-    generation++
     let result: SubscriptionCommandResult
     try {
+      const pendingRelease = release
+      if (
+        pendingRelease?.workspace === workspace &&
+        pendingRelease &&
+        !(await finishChallengeRelease(pendingRelease, isCurrent))
+      )
+        return
+      if (!isCurrent()) return
+      namedSignup.replaced(arrival)
+      generation++
       result = await attempts.run(checkoutAttemptOf(quoted, arrival), () =>
         checkout.subscribe(requestFor(planned, quoted, choice))
       )
@@ -963,7 +1251,7 @@ export function useFullPageCheckout() {
       journey.submitSettled(press)
     }
     await canceling
-    if (mine !== payGeneration) return
+    if (!isCurrent()) return
     await settle(payVerdictOf(result), planned)
   }
 
@@ -971,6 +1259,11 @@ export function useFullPageCheckout() {
     page: shallowReadonly(page),
     preview,
     canPay,
+    changeBillingAddress,
+    requoteTaxAddress,
+    taxQuoteFailed,
+    taxQuoteReady,
+    requiresBillingAddress: taxQuote.requiresAddress,
     submitting,
     returnLink,
     viewPlansLink,

@@ -74,6 +74,13 @@
         <p v-else class="m-0 text-muted-foreground">
           {{ translate('autoTopUp.limitOff', { max: maxLimit }) }}
         </p>
+        <p
+          v-if="limitIncludesTax"
+          class="m-0 text-muted-foreground"
+          data-testid="add-credits-auto-top-up-limit-tax"
+        >
+          {{ translate('autoTopUp.limitIncludesTax') }}
+        </p>
       </div>
       <p
         class="m-0 text-muted-foreground"
@@ -132,6 +139,7 @@ import {
 const {
   rules,
   defaultCard,
+  limitIncludesTax = false,
   input,
   values,
   errors,
@@ -143,6 +151,7 @@ const {
 } = defineProps<{
   rules: AutoTopUpRules
   defaultCard: AutoTopUpDefaultCard | null
+  limitIncludesTax?: boolean
   input: AutoTopUpFormInput
   values: AutoTopUpFormValues
   errors: AutoTopUpErrors

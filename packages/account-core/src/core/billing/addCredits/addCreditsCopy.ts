@@ -4,6 +4,7 @@ import type { AddCreditsWait } from './addCreditsRefusal'
 /** One English table every host translates by key; `{support}` marks where the support link renders. */
 export const ADD_CREDITS_COPY = {
   title: 'Add credits',
+  plansOpenFailed: 'Couldn’t open plans. Try again.',
   customAmountLabel: 'Or enter an amount',
   'amountError.below_min': 'Minimum is {amount}.',
   'amountError.above_max':
@@ -12,17 +13,23 @@ export const ADD_CREDITS_COPY = {
   negativeBalance: 'Your balance is −{credits} credits.',
   balanceAfter: 'After this top-up: {credits} credits.',
   stillNegativeAfter: 'Still negative after this top-up: −{credits} credits.',
-  'planLine.no_plan':
-    "Buying credits doesn't start a Cloud plan. Subscribe to run workflows on Cloud.",
-  'planLine.ended':
-    "Buying credits doesn't restart your Cloud plan. Resubscribe to run workflows on Cloud.",
+  'planTitle.no_plan': 'You need a Cloud plan to run workflows on Cloud',
+  'planTitle.ended': 'You need an active Cloud plan to run workflows on Cloud',
+  'planTitle.ended_sales_managed':
+    'You need an active Cloud plan to run workflows on Cloud',
+  'planTitle.free_runs':
+    'You need a Cloud plan to keep running workflows on Cloud',
+  'planLine.no_plan': "Buying credits doesn't start a plan.",
+  'planLine.ended': "Buying credits doesn't restart your plan.",
   'planLine.ended_sales_managed':
-    "Buying credits doesn't restart your Cloud plan. Contact sales to renew it.",
+    "Buying credits doesn't restart your plan. Contact sales to renew it.",
   'planLine.free_runs':
-    "Buying credits doesn't start a Cloud plan. Subscribe to keep running workflows once your free runs are used.",
+    "Buying credits doesn't start a plan. Once your free runs are used, running workflows needs a plan.",
+  choosePlan: 'Choose a plan',
   credits: '{credits} credits',
   creditsUnavailable: '— credits',
   paidAtCheckout: '{amount}, paid at checkout',
+  plusTaxAtCheckout: '{amount} plus tax at checkout',
   continue: 'Continue',
   opening: 'Opening…',
   'processing.title': 'A {amount} payment is still processing',
@@ -66,6 +73,14 @@ export const ADD_CREDITS_COPY = {
     'Credits are added to this workspace as soon as your payment goes through.',
   'opened.credits': 'Credits',
   'opened.amount': 'Amount',
+  'opened.topUpCredits': 'Top-up credits',
+  'opened.subtotal': 'Subtotal',
+  'opened.estimatedTax': 'Estimated tax',
+  'opened.taxShownOnStripe': 'Shown on Stripe',
+  'opened.totalDue': 'Total due',
+  'opened.totalPlusTax': '{amount} + tax',
+  'opened.taxNote':
+    'Tax depends on your billing address. Stripe shows the exact amount before you pay.',
   'opened.reopen': 'Reopen checkout',
   close: 'Close',
   'blocked.title': "Checkout didn't open",
@@ -87,6 +102,8 @@ export const ADD_CREDITS_COPY = {
   'autoTopUp.limitOff':
     'Up to {max} a month, the maximum. Turn on to set a lower limit.',
   'autoTopUp.limitHint': 'Most you can set here: {max} a month.',
+  'autoTopUp.limitIncludesTax':
+    'Your monthly limit includes tax. You get credits for the price before tax.',
   'autoTopUp.consentNoCard':
     'Top-ups are charged to the card you pay with at checkout, up to {max} a month. Turn this off anytime in {billing}.',
   'autoTopUp.consentDefaultCard':

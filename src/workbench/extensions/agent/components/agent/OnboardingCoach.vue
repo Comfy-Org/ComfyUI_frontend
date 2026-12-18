@@ -33,10 +33,9 @@ const COACH_HOVER_ATTRIBUTE = 'data-coach-hover'
 const NUDGE_MS = 1200
 const ARROW_CORNER_CLEARANCE = 20
 
-const { steps, storageKey, holdNotice } = defineProps<{
+const { steps, storageKey } = defineProps<{
   steps: CoachStep[]
   storageKey?: string
-  holdNotice?: string
 }>()
 const emit = defineEmits<{
   finished: [action: 'finish' | 'skip' | 'elsewhere']
@@ -61,10 +60,6 @@ defineExpose({
 
 const titleId = useId()
 const bodyId = useId()
-const holdNoticeId = useId()
-const describedBy = computed(() =>
-  holdNotice ? `${bodyId} ${holdNoticeId}` : bodyId
-)
 const advanceLabelKey = computed(() =>
   isLast.value ? 'onboardingCoachmarks.done' : 'g.next'
 )
@@ -330,7 +325,7 @@ useEventListener(
           role="dialog"
           aria-modal="true"
           :aria-labelledby="titleId"
-          :aria-describedby="describedBy"
+          :aria-describedby="bodyId"
           tabindex="-1"
           :data-nudged="nudgedAttribute"
           :style="cardStyle"
@@ -377,14 +372,6 @@ useEventListener(
                 class="m-0 text-sm/normal text-pretty text-muted-foreground"
               >
                 {{ step.body }}
-              </p>
-              <p
-                v-if="holdNotice"
-                :id="holdNoticeId"
-                class="m-0 text-xs/normal text-muted-foreground"
-                data-testid="agent-coach-hold-notice"
-              >
-                {{ holdNotice }}
               </p>
             </div>
             <div class="flex justify-end gap-3">

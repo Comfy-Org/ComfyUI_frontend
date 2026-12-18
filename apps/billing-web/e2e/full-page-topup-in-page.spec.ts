@@ -159,6 +159,175 @@ const interactiveTopups = (cloud: { requests: readonly { path: string }[] }) =>
     (request) => request.path === '/billing/topup/interactive'
   )
 
+test('a busy Stripe checkout retries the same purchase until Cloud requires a new purchase', async ({
+  page,
+  cloud,
+  signIn
+}, testInfo) => {
+  cloud.scenario.unifiedBillingSettings = true
+  cloud.scenario.topupQuote = {
+    ...cloud.scenario.topupQuote,
+    hosted_checkout_required: true
+  }
+  cloud.reply('GET', PURCHASE_PATH, () => purchase('open'))
+  const binding = '/billing/topup/checkout/purchase'
+  let attempts = 0
+  cloud.reply('POST', binding, () => ({
+    status: 409,
+    body: {
+      code:
+        ++attempts === 1 ? 'TOPUP_CHECKOUT_BUSY' : 'TOPUP_CHECKOUT_NOT_PAYABLE',
+      message: 'Checkout conflict'
+    }
+  }))
+  await signIn(
+    entryPath('top-up', { amount_cents: '2500', purchase: 'tpp_e2e' })
+  )
+
+  const checkout = page.getByRole('button', {
+    name: 'Continue to Stripe Checkout'
+  })
+  await expect(
+    page.getByRole('region', { name: 'Order summary' })
+  ).toContainText('Total due today$25.00 + tax')
+  await expect(checkout).toBeEnabled()
+  await page.screenshot({
+    path: testInfo.outputPath('hosted-topup.png'),
+    fullPage: true
+  })
+  await checkout.click()
+  await expect.poll(() => attempts).toBe(1)
+  await expect(checkout).toBeEnabled()
+  await checkout.click()
+  await expect(page.getByRole('button', { name: 'Add credits' })).toBeEnabled()
+  await expect(checkout).toHaveCount(0)
+  const hosted = cloud.requests.filter(({ path }) =>
+    path.startsWith('/billing/topup/checkout')
+  )
+  expect(hosted).toHaveLength(2)
+  for (const request of hosted) {
+    expect(request.path).toBe(binding)
+    expect(request.body).toMatchObject({
+      purchase_id: 'tpp_e2e',
+      amount_cents: 2500
+    })
+  }
+  expect(interactiveTopups(cloud)).toHaveLength(0)
+})
+
+test('taxed carried-balance recovery shows the monthly limit and sends the same terms with both IDs', async ({
+  page,
+  cloud,
+  signIn
+}) => {
+  cloud.scenario.unifiedBillingSettings = true
+  cloud.scenario.topupQuote = {
+    ...cloud.scenario.topupQuote,
+    hosted_checkout_required: true
+  }
+  cloud.scenario.operations.op_topup = {
+    ...pendingOperation('op_topup'),
+    status: 'failed',
+    error_message: 'topup_carried_invoice_balance',
+    retryable: false,
+    topup_checkout_recovery: { amount_cents: 2500, currency: 'usd' },
+    topup_purchase_amount: { amount_cents: 2500, currency: 'usd' },
+    completed_at: new Date().toISOString()
+  }
+  cloud.reply('GET', PURCHASE_PATH, () => purchase('open', 'op_topup'))
+  const recovery = '/billing/topup/checkout/recover'
+  cloud.reply('POST', recovery, () => ({
+    status: 409,
+    body: { code: 'TOPUP_CHECKOUT_NOT_PAYABLE', message: 'Purchase ended' }
+  }))
+  await signIn(
+    entryPath('top-up', {
+      ...AUTO_TOP_UP,
+      auto_top_up_monthly_budget_cents: '5000',
+      amount_cents: '2500',
+      purchase: 'tpp_e2e'
+    })
+  )
+  await expect(page.getByTestId('checkout-auto-top-up-consent')).toContainText(
+    '$50.00 a month'
+  )
+  const summary = page.getByRole('region', { name: 'Order summary' })
+  await expect(summary).toContainText('TaxShown at checkout')
+  await expect(summary).toContainText('Total due today$25.00 + tax')
+  await page
+    .getByRole('button', { name: 'Continue to Stripe Checkout' })
+    .click()
+  await expect(page.getByRole('button', { name: 'Add credits' })).toBeEnabled()
+  const hosted = cloud.requests.filter(({ path }) =>
+    path.startsWith('/billing/topup/checkout')
+  )
+  expect(hosted).toHaveLength(1)
+  expect(hosted[0]).toMatchObject({
+    path: recovery,
+    body: {
+      purchase_id: 'tpp_e2e',
+      expected_billing_op_id: 'op_topup',
+      amount_cents: 2500,
+      auto_top_up: {
+        threshold_credits: 1000,
+        target_credits: 11550,
+        monthly_budget_cents: 5000
+      }
+    }
+  })
+  expect(interactiveTopups(cloud)).toHaveLength(0)
+})
+
+test('a failed status read with a previous receipt retries the processing purchase', async ({
+  page,
+  cloud,
+  signIn
+}) => {
+  cloud.scenario.unifiedBillingSettings = true
+  cloud.scenario.operations.op_topup = {
+    ...succeededOperation('op_topup'),
+    amount_charged_cents: 2500,
+    credits_added: 5275
+  }
+  await page.clock.install()
+  await signIn(entryPath('top-up', { amount_cents: '2500' }))
+  await payWithMastercard(page)
+  const receipt = page.getByTestId('checkout-ending-receipt')
+  await expect(receipt).toContainText('Amount paid$25.00')
+
+  let paid = false
+  cloud.reply('GET', PURCHASE_PATH, () =>
+    purchase(paid ? 'paid' : 'processing', 'op_expected')
+  )
+  let statusReads = 0
+  cloud.reply('GET', '/billing/status', () => {
+    statusReads += 1
+    return statusReads === 1
+      ? { status: 503, body: { error: 'unavailable' } }
+      : { body: cloud.scenario.status }
+  })
+  await page.goto(
+    entryPath('top-up', { amount_cents: '2500', purchase: 'tpp_e2e' })
+  )
+  await expect(
+    page.getByRole('heading', { name: "We couldn't confirm your payment" })
+  ).toBeVisible()
+  await expect(receipt).toBeHidden()
+  await expect(
+    page.getByRole('button', { name: 'Pay', exact: true })
+  ).toBeHidden()
+
+  paid = true
+  cloud.scenario.operations.op_expected = {
+    ...succeededOperation('op_expected'),
+    amount_charged_cents: 2716,
+    credits_added: 5275
+  }
+  await page.clock.fastForward(30_000)
+  await expect(receipt).toContainText('Amount paid$27.16')
+  expect(interactiveTopups(cloud)).toHaveLength(1)
+})
+
 test('a Cloud purchase link pays through its purchase, and a reload while the payment is unresolved follows it and offers no second Pay', async ({
   page,
   cloud,
@@ -420,3 +589,56 @@ test('a $25 top-up blocked by a 26-cent invoice carry offers Stripe Checkout at 
   expect(hosted[1]?.body).toEqual(hosted[0]?.body)
   expect(interactiveTopups(cloud)).toHaveLength(1)
 })
+
+test('a Pay Cloud ended unpaid under its key says nothing was charged, and the same card pays again under a new key', async ({
+  page,
+  cloud,
+  signIn
+}) => {
+  cloud.scenario.unifiedBillingSettings = true
+  let answered = 0
+  cloud.reply('POST', '/billing/topup/interactive', () => {
+    answered += 1
+    if (answered === 1)
+      return {
+        status: 409,
+        body: {
+          code: 'PREVIOUS_OPERATION_FAILED',
+          message: 'previous top-up failed; use a new idempotency key to retry'
+        }
+      }
+    cloud.scenario.operations.op_topup = succeededOperation('op_topup')
+    return {
+      body: {
+        amount_cents: 2500,
+        billing_op_id: 'op_topup',
+        status: 'pending',
+        topup_id: 'op_topup'
+      }
+    }
+  })
+  await signIn(entryPath('top-up', { amount_cents: '2500' }))
+
+  await payWithMastercard(page)
+
+  await expect(page.getByRole('alert')).toContainText(
+    'Your payment didn’t go through, so nothing was charged. Please try again.'
+  )
+  const pay = page.getByRole('button', { name: 'Pay', exact: true })
+  await expect(pay).toBeEnabled()
+  await pay.click()
+
+  await expect.poll(() => interactiveTopups(cloud)).toHaveLength(2)
+  const [first, retry] = cloud.requests
+    .filter((request) => request.path === '/billing/topup/interactive')
+    .map((request) => request.body)
+  expect(retry).toMatchObject({ saved_payment_method_id: 'pm_e2e_mastercard' })
+  expect(idempotencyKeyOf(retry)).toBeTruthy()
+  expect(idempotencyKeyOf(retry)).not.toBe(idempotencyKeyOf(first))
+})
+
+function idempotencyKeyOf(body: unknown): string | undefined {
+  return typeof body === 'object' && body !== null && 'idempotency_key' in body
+    ? String(body.idempotency_key)
+    : undefined
+}

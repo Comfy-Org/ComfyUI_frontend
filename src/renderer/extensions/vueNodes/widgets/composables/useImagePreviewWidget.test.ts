@@ -4,14 +4,18 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { CanvasPointer, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type {
+  CanvasPointer,
+  LGraphCanvas,
+  LGraphNode
+} from '@/lib/litegraph/src/litegraph'
 import type { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 
 const mockCanvas = vi.hoisted(() => ({
   graph_mouse: [0, 0] as [number, number],
   pointer_is_down: false,
-  canvas: { style: { cursor: '' } },
+  canvas: document.createElement('canvas'),
   setDirty: vi.fn()
 }))
 
@@ -119,7 +123,7 @@ const defaultInputSpec = fromPartial<InputSpec>({
 })
 
 beforeEach(() => {
-  vi.mocked(useCanvasStore().getCanvas).mockReturnValue(fromPartial(mockCanvas))
+  useCanvasStore().canvas = fromPartial<LGraphCanvas>(mockCanvas)
 })
 
 describe('useImagePreviewWidget', () => {
@@ -319,6 +323,53 @@ describe('useImagePreviewWidget', () => {
       widget.drawWidget(ctx, { width: 300 })
 
       expect(ctx.drawImage).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('drawWidget — no canvas in the canvas store', () => {
+    beforeEach(() => {
+      useCanvasStore().canvas = null
+    })
+
+    it('still draws a single image', async () => {
+      const constructor = useImagePreviewWidget()
+      const node = createMockNode({
+        imgs: [createMockImage(200, 100), createMockImage(200, 100)],
+        imageIndex: 0
+      })
+      constructor(node, defaultInputSpec)
+
+      const widget = getWidget(node)
+      widget.computedHeight = 220
+      const ctx = createMockCtx()
+
+      expect(() => widget.drawWidget(ctx, { width: 300 })).not.toThrow()
+
+      await vi.waitFor(() => {
+        expect(ctx.drawImage).toHaveBeenCalled()
+      })
+    })
+
+    it('still draws the thumbnail grid without hover state', () => {
+      const constructor = useImagePreviewWidget()
+      const imgs = [createMockImage(100, 100), createMockImage(100, 100)]
+      const node = createMockNode({
+        imgs,
+        imageIndex: null,
+        overIndex: 1,
+        pointerDown: { index: 0, pos: [0, 0] }
+      })
+      constructor(node, defaultInputSpec)
+
+      const widget = getWidget(node)
+      widget.computedHeight = 220
+      const ctx = createMockCtx()
+
+      expect(() => widget.drawWidget(ctx, { width: 300 })).not.toThrow()
+
+      expect(node.imageRects).toHaveLength(2)
+      expect(node.overIndex).toBeNull()
+      expect(node.pointerDown).toBeNull()
     })
   })
 

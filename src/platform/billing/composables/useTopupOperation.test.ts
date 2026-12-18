@@ -15,7 +15,7 @@ import { billingOperation } from '@/platform/billing/composables/billingOperatio
 import { useTopupOperation } from '@/platform/billing/composables/useTopupOperation'
 import type { HostedCheckoutSession } from '@/platform/billing/sdk/topupOperationView'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { stubAccountIdentityPort } from '@/utils/__tests__/stubAccountIdentityPort'
+import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'))
 
@@ -127,6 +127,43 @@ describe('useTopupOperation', () => {
     })
     await expect(view.quoteTopup(5000, signal)).resolves.toBeNull()
   })
+
+  it.for([
+    { rail: 'legacy', served: true },
+    { rail: 'legacy', served: false },
+    { rail: 'legacy', served: undefined },
+    { rail: 'SDK', served: true },
+    { rail: 'SDK', served: false },
+    { rail: 'SDK', served: undefined }
+  ] as const)(
+    'passes the $rail rail hosted checkout fact $served as served',
+    async ({ rail, served }) => {
+      flagState.billingSdkRailEnabled = rail === 'SDK'
+      vi.spyOn(billingApi, 'quoteTopup').mockResolvedValueOnce({
+        amount_cents: 2000,
+        credits: 4220,
+        expires_at: '2027-11-02',
+        ...(served === undefined ? {} : { hosted_checkout_required: served })
+      })
+      vi.mocked(harness.sdk.topup.quoteTopup).mockResolvedValueOnce({
+        status: 'ok',
+        value: {
+          amountCents: 2000,
+          credits: 4220,
+          expiresAt: '2027-11-02',
+          ...(served === undefined ? {} : { hostedCheckoutRequired: served })
+        }
+      })
+
+      await expect(
+        useTopupOperation().quoteTopup(2000, new AbortController().signal)
+      ).resolves.toStrictEqual({
+        credits: 4220,
+        paymentConfigured: false,
+        ...(served === undefined ? {} : { hostedCheckoutRequired: served })
+      })
+    }
+  )
 
   it('issues through the billing context while the SDK rail is off', async () => {
     flagState.billingSdkRailEnabled = false

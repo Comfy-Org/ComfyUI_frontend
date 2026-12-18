@@ -3,6 +3,7 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { NodeLifecycleEvent } from '@comfyorg/graph-model/LGraphEventMap'
+import { AGENT_RESERVED_BIT } from '@/lib/litegraph/src/idAllocation'
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
@@ -432,9 +433,9 @@ describe('LGraph', () => {
     })
   })
 
-  test('can be instantiated', ({ expect, minimalSerialisableGraph }) => {
+  test('can be instantiated', ({ expect, minimalSerializableGraph }) => {
     const extra = { consumerData: 'TestGraph' }
-    const graph = new LGraph({ ...minimalSerialisableGraph, extra })
+    const graph = new LGraph({ ...minimalSerializableGraph, extra })
     expect(graph).toBeInstanceOf(LGraph)
     expect(graph.extra).toEqual(extra)
   })
@@ -444,8 +445,8 @@ describe('LGraph', () => {
     expect(LiteGraph.LGraph).toBe(LGraph)
   })
 
-  test('populates optional values', ({ expect, minimalSerialisableGraph }) => {
-    const dGraph = new LGraph(minimalSerialisableGraph)
+  test('populates optional values', ({ expect, minimalSerializableGraph }) => {
+    const dGraph = new LGraph(minimalSerializableGraph)
     expect(dGraph.links).toBeInstanceOf(Map)
     expect(dGraph.nodes).toBeInstanceOf(Array)
     expect(dGraph.groups).toBeInstanceOf(Array)
@@ -522,6 +523,111 @@ describe('node id minting for a graph that shares its id space', () => {
     expect(graph.state.lastNodeId).toBe(0)
   })
 
+  it('mints a hand-drawn link id from the disjoint range while the root graph is doc-bound', () => {
+    const graph = new LGraph()
+    const source = new DummyNode()
+    const target = new DummyNode()
+    source.addOutput('value', 'number')
+    target.addInput('value', 'number')
+    graph.add(source)
+    graph.add(target)
+    const unbind = bindRootGraph(graph.id)
+
+    const link = source.connect(0, target, 0)
+    unbind()
+
+    const mintedId = BigInt(link!.id)
+    expect((mintedId >> 40n) & 1n).toBe(0n)
+    expect((mintedId >> 41n) & 1n).toBe(1n)
+    expect(graph.state.lastLinkId).toBe(0)
+  })
+
+  it('keeps two tabs minting links on one document from colliding', () => {
+    const makeTab = () => {
+      const graph = new LGraph()
+      const source = new DummyNode()
+      const target = new DummyNode()
+      source.addOutput('value', 'number')
+      target.addInput('value', 'number')
+      graph.add(source)
+      graph.add(target)
+      const unbind = bindRootGraph(graph.id)
+      const link = source.connect(0, target, 0)
+      unbind()
+      return link!.id
+    }
+
+    expect(makeTab()).not.toBe(makeTab())
+  })
+
+  it('mints a sequential link id when no collaborator shares the root graph', () => {
+    const graph = new LGraph()
+    const source = new DummyNode()
+    const target = new DummyNode()
+    source.addOutput('value', 'number')
+    target.addInput('value', 'number')
+    graph.add(source)
+    graph.add(target)
+
+    expect(source.connect(0, target, 0)!.id).toBe(1)
+  })
+
+  it.for([
+    {
+      name: 'a node id',
+      load: (graph: LGraph) => {
+        const node = new DummyNode()
+        node.id = toNodeId(9_000_000_000_000)
+        graph.add(node)
+      }
+    },
+    {
+      name: 'a counter at the edge of the range',
+      load: (graph: LGraph) => {
+        graph.last_node_id = Number(AGENT_RESERVED_BIT) - 1
+      }
+    },
+    {
+      name: 'a saved v1 counter',
+      load: (graph: LGraph) => {
+        const data = graph.asSerialisable()
+        data.state.lastNodeId = 9_000_000_000_000
+        graph.configure(data)
+      }
+    },
+    {
+      name: 'a saved v0.4 counter',
+      load: (graph: LGraph) => {
+        const data = graph.serialize()
+        data.last_node_id = 9_000_000_000_000
+        graph.configure(data)
+      }
+    }
+  ])(
+    'keeps sequential mints out of the reserved range after $name',
+    ({ load }) => {
+      const graph = new LGraph()
+      load(graph)
+
+      const node = new DummyNode()
+      graph.add(node)
+
+      expect(Number(node.id)).toBeLessThan(Number(AGENT_RESERVED_BIT))
+    }
+  )
+
+  it('continues above a saved ordinary legacy counter', () => {
+    const graph = new LGraph()
+    const data = graph.serialize()
+    data.last_node_id = 37
+    graph.configure(data)
+
+    const node = new DummyNode()
+    graph.add(node)
+
+    expect(node.id).toBe(toNodeId(38))
+  })
+
   it('returns to sequential mints once the graph is no longer doc-bound', () => {
     const graph = new LGraph()
     const unbind = bindRootGraph(graph.id)
@@ -534,13 +640,24 @@ describe('node id minting for a graph that shares its id space', () => {
     expect(node.id).toBe(toNodeId(1))
   })
 
-  it('leaves a subgraph-interior mint sequential even when its root graph is doc-bound', () => {
+  it('mints a subgraph-interior node from the disjoint range when its root graph is doc-bound', () => {
     const subgraph = createTestSubgraph()
     const unbind = bindRootGraph(subgraph.rootGraph.id)
 
     const node = new DummyNode()
     subgraph.add(node)
     unbind()
+
+    const minted = BigInt(node.id)
+    expect((minted >> 40n) & 1n).toBe(0n)
+    expect((minted >> 41n) & 1n).toBe(1n)
+  })
+
+  it('leaves a subgraph-interior mint sequential when its root graph is not doc-bound', () => {
+    const subgraph = createTestSubgraph()
+
+    const node = new DummyNode()
+    subgraph.add(node)
 
     expect(node.id).toBe(toNodeId(1))
   })
@@ -710,6 +827,53 @@ describe('Floating Links / Reroutes', () => {
     expect(graph.reroutes.size).toBe(1)
     expect(graph.reroutes.values().next().value!.floating).not.toBeUndefined()
   })
+
+  for (const { removedFirst, removedLast } of [
+    { removedFirst: 'target_id', removedLast: 'origin_id' },
+    { removedFirst: 'origin_id', removedLast: 'target_id' }
+  ] as const) {
+    test(`removes a rerouted floating chain after ${removedFirst} is removed first`, ({
+      expect,
+      linkedNodesGraph
+    }) => {
+      const graph = new LGraph(linkedNodesGraph)
+      const connectedLink = graph.links.values().next().value
+      assert(connectedLink)
+      const reroute = graph.createReroute([0, 0], connectedLink)
+      assert(reroute)
+      const remainingId = connectedLink[removedLast]
+      const firstEndpoint = graph.getNodeById(connectedLink[removedFirst])
+      assert(firstEndpoint)
+      const expectedFloating = {
+        [removedFirst]: UNASSIGNED_NODE_ID,
+        [removedLast]: remainingId,
+        parentId: reroute.id
+      }
+
+      graph.remove(firstEndpoint)
+
+      const [floatingLink] = graph.floatingLinks.values()
+      expect(floatingLink).toMatchObject(expectedFloating)
+      expect(graph.reroutes.get(reroute.id)?.floatingLinkIds).toEqual(
+        new Set([floatingLink.id])
+      )
+
+      const restored = new LGraph(graph.asSerialisable())
+      const remainingEndpoint = restored.getNodeById(remainingId)
+      assert(remainingEndpoint)
+      expect(restored.floatingLinks.get(floatingLink.id)).toMatchObject(
+        expectedFloating
+      )
+
+      restored.remove(remainingEndpoint)
+
+      expect(restored.floatingLinks.has(floatingLink.id)).toBe(false)
+      expect(restored.reroutes.has(reroute.id)).toBe(false)
+      const pruned = restored.asSerialisable()
+      expect(pruned.floatingLinks).toBeUndefined()
+      expect(pruned.reroutes).toBeUndefined()
+    })
+  }
 
   test('Create floating reroute when one side of link is removed', ({
     expect,
@@ -944,7 +1108,10 @@ describe('Store-driven serialization parity', () => {
         surface: 'graph',
         errorType: 'graph_serialization_state_mismatch',
         sentryMode: 'once_per_page',
-        tags: { outcome: 'degraded' },
+        tags: {
+          outcome: 'degraded',
+          mismatch_kind: 'stored_without_live_adapter'
+        },
         context: {
           graphId: graph.id,
           rootGraphId: rootGraph.id,
@@ -992,6 +1159,33 @@ describe('Store-driven serialization parity', () => {
 })
 
 describe('Graph Clearing and Callbacks', () => {
+  it('reports configured and keeps its nodes when a payload cannot be copied', () => {
+    const graph = new LGraph()
+    const existing = new LGraphNode('Existing')
+    graph.add(existing)
+    const configured = vi.fn()
+    graph.events.addEventListener('configured', configured)
+    const cyclic: Record<string, unknown> = {}
+    cyclic.self = cyclic
+    const saved: ISerialisedGraph = {
+      id: createUuidv4(),
+      revision: 0,
+      last_node_id: 0,
+      last_link_id: 0,
+      nodes: [],
+      links: [],
+      groups: [],
+      config: {},
+      extra: { cyclic },
+      version: 0.4
+    }
+
+    expect(() => graph.configure(saved)).toThrow(TypeError)
+    expect({ calls: configured.mock.calls.length, nodes: graph.nodes }).toEqual(
+      { calls: 1, nodes: [existing] }
+    )
+  })
+
   test('clear() calls both node.onRemoved() and graph.onNodeRemoved()', ({
     expect
   }) => {
@@ -2019,7 +2213,7 @@ describe('Subgraph Unpacking', () => {
 
     rootGraph.unpackSubgraph(subgraphNode)
 
-    // Unpacking centres the subgraph contents on the wrapper node, moving the
+    // Unpacking centers the subgraph contents on the wrapper node, moving the
     // group from [10, 20] to [100, 75].
     const unpacked = rootGraph.groups.find((g) => g.title === 'inner')!
     expect(
@@ -2438,9 +2632,8 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
     })
   })
 
-  it('remaps duplicate subgraph IDs when a reserved-range mint has raised the counters', () => {
+  it('remaps duplicate subgraph IDs when a reserved-range mint is in the workflow', () => {
     const graph = new LGraph()
-    const observedNodeId = 4_462_758_126_524_329
     const observedLinkId = toLinkId(7_729_209_487_955_825)
 
     expect(() => {
@@ -2448,13 +2641,9 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
     }).not.toThrow()
 
     expect(nodeIdSet(graph, SUBGRAPH_B)).toEqual(
-      new Set([
-        toNodeId(observedNodeId + 2),
-        toNodeId(observedNodeId + 3),
-        toNodeId(observedNodeId + 4)
-      ])
+      new Set([toNodeId(38), toNodeId(39), toNodeId(40)])
     )
-    expect(graph.state.lastNodeId).toBe(observedNodeId + 4)
+    expect(graph.state.lastNodeId).toBe(103)
 
     expect(nodeIdSet(graph, SUBGRAPH_A)).toEqual(
       new Set([toNodeId(3), toNodeId(8), toNodeId(37)])
@@ -2505,6 +2694,16 @@ describe('Zero UUID handling in configure', () => {
     expect(subgraph.id).toBe(id)
     expect(graph.subgraphs.get(id)).toBe(subgraph)
     expect(graph.subgraphs.has(zeroUuid)).toBe(false)
+  })
+
+  it('gives a root graph a new ID on clear()', () => {
+    const graph = new LGraph()
+    const { id } = graph
+
+    graph.clear()
+
+    expect(graph.id).not.toBe(id)
+    expect(graph.id).not.toBe(zeroUuid)
   })
 
   it('creates a subgraph exposing IO without warning', () => {

@@ -64,6 +64,23 @@ describe('ActivityTrace', () => {
       ).toBeTruthy()
     })
 
+    it.for([
+      { downloadBytes: 29, downloadTotalBytes: 100, percent: 29 },
+      {
+        downloadBytes: 990_791_918_021_509,
+        downloadTotalBytes: Number.MAX_SAFE_INTEGER,
+        percent: 10
+      }
+    ])(
+      'shows exactly $percent% for $downloadBytes of $downloadTotalBytes bytes',
+      ({ downloadBytes, downloadTotalBytes, percent }) => {
+        renderTrace([downloading({ downloadBytes, downloadTotalBytes })])
+        expect(
+          screen.getByText(`Downloading flux1-dev.safetensors (${percent}%)`)
+        ).toBeTruthy()
+      }
+    )
+
     it('refreshes an existing streaming row as bytes arrive', async () => {
       const { rerender } = renderTrace([
         downloading({ downloadBytes: 2_500, downloadTotalBytes: 10_000 })
