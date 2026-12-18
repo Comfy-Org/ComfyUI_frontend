@@ -6063,6 +6063,42 @@
       "failed": "could not be converted"
     }
   },
+  "load3dSplit": {
+    "title": "Load 3D nodes",
+    "convertSelected": "Convert to Load 3D (Advanced) + Render 3D | Convert {count} Load 3D Nodes to Load 3D (Advanced) + Render 3D",
+    "convertAll": "Convert All Load 3D Nodes to Load 3D (Advanced) + Render 3D",
+    "converted": "Converted {count} Load 3D node to Load 3D (Advanced) + Render 3D | Converted {count} Load 3D nodes to Load 3D (Advanced) + Render 3D",
+    "leftUnchanged": "Left {count} Load 3D node unchanged: {reasons} | Left {count} Load 3D nodes unchanged: {reasons}",
+    "reasons": {
+      "bypassed": "bypassed or muted",
+      "locked": "cannot be removed",
+      "floatingLink": "has a floating link",
+      "subgraphIO": "connects to a subgraph input or output",
+      "virtualSource": "fed by a frontend-only node",
+      "unmappedLink": "uses mesh_path or recording_video, which have no replacement",
+      "outOfRange": "has a width or height the new nodes do not accept",
+      "retainedData": "has a video recording; stop, export if needed, then clear it before converting",
+      "failed": "could not be converted"
+    }
+  },
+  "load3dMeshSplit": {
+    "title": "Load 3D nodes",
+    "convertSelected": "Convert to Load 3D (Advanced) + Render Mesh | Convert {count} Load 3D Nodes to Load 3D (Advanced) + Render Mesh",
+    "convertAll": "Convert All Load 3D Nodes to Load 3D (Advanced) + Render Mesh",
+    "converted": "Converted {count} Load 3D node to Load 3D (Advanced) + Render Mesh | Converted {count} Load 3D nodes to Load 3D (Advanced) + Render Mesh",
+    "leftUnchanged": "Left {count} Load 3D node unchanged: {reasons} | Left {count} Load 3D nodes unchanged: {reasons}",
+    "reasons": {
+      "bypassed": "bypassed or muted",
+      "locked": "cannot be removed",
+      "floatingLink": "has a floating link",
+      "subgraphIO": "connects to a subgraph input or output",
+      "virtualSource": "fed by a frontend-only node",
+      "unmappedLink": "uses mesh_path, normal or recording_video, which Render Mesh does not replace",
+      "outOfRange": "has a width or height outside what Render Mesh accepts",
+      "retainedData": "has a video recording; stop, export if needed, then clear it before converting",
+      "failed": "could not be converted"
+    }
+  },
   "mathExpressionFold": {
     "title": "Math nodes",
     "convertSelected": "Convert to Math Expression | Convert {count} Math Nodes to Math Expression",

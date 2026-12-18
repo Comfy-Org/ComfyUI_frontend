@@ -44,10 +44,14 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
-import { keepingLoadedModel } from '@/extensions/core/load3d/load3dInstances'
+import {
+  cacheNodeToLoad3dMap,
+  keepingLoadedModel
+} from '@/extensions/core/load3d/load3dInstances'
 
 type Load3dReadyCallback = (load3d: Load3d) => void
 export const nodeToLoad3dMap = new Map<LGraphNode, Load3d>()
+cacheNodeToLoad3dMap(nodeToLoad3dMap)
 
 export type Load3dCachedOutput = {
   image: string
