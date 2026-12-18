@@ -161,11 +161,11 @@ describe('Composer toolbar Skills button', () => {
   })
 
   it.for([
-    { group: 'user skill', name: 'portrait' },
-    { group: 'Comfy skill', name: 'batch-generation' }
+    { group: 'user skill', name: 'portrait', kind: 'user' },
+    { group: 'Comfy skill', name: 'batch-generation', kind: 'built_in' }
   ])(
     'inserts a picked $group without a slash, returns focus to the editor, and reports skills_button once',
-    async ({ name }) => {
+    async ({ name, kind }) => {
       const { composer, emitted } = mountComposer()
       await userEvent.click(screen.getByRole('textbox'))
       await userEvent.paste('Compare ')
@@ -184,12 +184,13 @@ describe('Composer toolbar Skills button', () => {
       expect(emitted().send).toBeUndefined()
       expect(telemetry.trackAgentSkillSelected).toHaveBeenCalledExactlyOnceWith(
         {
-          source: 'skills_button'
+          source: 'skills_button',
+          skill_kind: kind
         }
       )
       expect(
         Object.keys(telemetry.trackAgentSkillSelected.mock.calls[0][0])
-      ).toEqual(['source'])
+      ).toEqual(['source', 'skill_kind'])
 
       await userEvent.keyboard('closely')
       expect(composer.prompt.text).toBe('Compare  closely')
@@ -243,7 +244,8 @@ describe('Composer toolbar Skills button', () => {
     ])
     expect(screen.getByRole('textbox')).toHaveFocus()
     expect(telemetry.trackAgentSkillSelected).toHaveBeenCalledExactlyOnceWith({
-      source: 'skills_button'
+      source: 'skills_button',
+      skill_kind: 'user'
     })
   })
 

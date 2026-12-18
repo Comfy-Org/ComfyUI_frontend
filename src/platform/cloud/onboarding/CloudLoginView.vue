@@ -1,6 +1,7 @@
 <template>
   <div class="flex w-full flex-col">
     <h1
+      data-testid="cloud-login-title"
       class="mt-8 mb-0 text-2xl/snug font-light tracking-tighter text-primary-comfy-canvas sm:text-3xl/snug lg:text-4xl/snug xl:text-5xl/snug 2xl:text-6xl/snug"
     >
       {{ t('auth.login.title') }}
@@ -73,6 +74,7 @@
         <button
           type="button"
           :class="CLOUD_AUTH_LINK_BUTTON_CLASS"
+          data-testid="cloud-login-email"
           @click="switchToEmailForm"
         >
           {{ t('auth.login.useEmailInstead') }}

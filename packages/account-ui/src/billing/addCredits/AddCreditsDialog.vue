@@ -71,6 +71,7 @@
           v-model:checked="autoTopUpFields.checked.value"
           :rules="autoTopUpOffer.rules"
           :default-card="autoTopUpOffer.defaultCard"
+          :limit-includes-tax="autoTopUpOffer.limitIncludesTax ?? false"
           :input="autoTopUpFields.input.value"
           :values="autoTopUpFields.values.value"
           :errors="autoTopUpFields.errors.value"
@@ -107,6 +108,7 @@
       v-else-if="state.step === 'checkout_opened'"
       :amount-cents="state.amountCents"
       :credits="openedCredits"
+      :tax-at-checkout="taxAddedAtCheckout(dialog.openedQuote.value)"
       :refusal="state.refusal"
       :can-reopen="canTopUp && !addCreditsRefusalBlocks(state.refusal)"
       :support-url
@@ -170,7 +172,7 @@ import type {
   AddCreditsBillingLinkTarget,
   AddCreditsUi
 } from './addCreditsPresentation'
-import { addCreditsFormat } from './addCreditsPresentation'
+import { addCreditsFormat, taxAddedAtCheckout } from './addCreditsPresentation'
 import type { AddCreditsPorts } from './useAddCreditsDialog'
 import { useAddCreditsAutoTopUp } from './useAddCreditsAutoTopUp'
 import { useAddCreditsDialog } from './useAddCreditsDialog'
@@ -365,7 +367,7 @@ const title = computed(() => {
 })
 
 const openedCredits = computed(() => {
-  const quote = dialog.quote.value
+  const quote = dialog.openedQuote.value
   return quote?.status === 'ok' ? format.value.count(quote.credits) : '—'
 })
 </script>

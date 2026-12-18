@@ -63,7 +63,8 @@ export function useOutputStacks({ assets }: UseOutputStacksOptions) {
 
   function getStackJobId(asset: AssetItem): string | null {
     const metadata = getOutputAssetMetadata(asset.user_metadata)
-    return metadata?.jobId ?? null
+    if (!metadata || (metadata.outputCount ?? 0) <= 1) return null
+    return metadata.jobId
   }
 
   function isStackExpanded(asset: AssetItem): boolean {

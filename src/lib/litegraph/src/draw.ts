@@ -35,15 +35,15 @@ export interface IDrawBoundingOptions {
   shape?: RenderShape
   /** The radius of the rounded corners for {@link RenderShape.ROUND} and {@link RenderShape.CARD} */
   round_radius?: number
-  /** Shape will extend above the Y-axis 0 by this amount @deprecated This is node-specific: it should be removed entirely, and behaviour defined by the caller more explicitly */
+  /** Shape will extend above the Y-axis 0 by this amount @deprecated This is node-specific: it should be removed entirely, and behavior defined by the caller more explicitly */
   title_height?: number
-  /** @deprecated This is node-specific: it should be removed entirely, and behaviour defined by the caller more explicitly */
+  /** @deprecated This is node-specific: it should be removed entirely, and behavior defined by the caller more explicitly */
   title_mode?: TitleMode
   /** The color that should be drawn */
   color?: CanvasColour
   /** The distance between the edge of the {@link area} and the middle of the line */
   padding?: number
-  /** @deprecated This is node-specific: it should be removed entirely, and behaviour defined by the caller more explicitly */
+  /** @deprecated This is node-specific: it should be removed entirely, and behavior defined by the caller more explicitly */
   collapsed?: boolean
   /** Thickness of the line drawn (`lineWidth`) */
   lineWidth?: number
@@ -143,7 +143,7 @@ export function strokeShape(
   ctx.lineWidth = lineWidth
   ctx.strokeStyle = strokeStyle
 
-  // TODO: Store and reset value properly.  Callers currently expect this behaviour (e.g. muted nodes).
+  // TODO: Store and reset value properly.  Callers currently expect this behavior (e.g. muted nodes).
   ctx.globalAlpha = 1
 }
 
@@ -215,13 +215,13 @@ export function drawTextInArea({
   area,
   align = 'left'
 }: IDrawTextInAreaOptions) {
-  const { left, right, bottom, width, centreX } = area
+  const { left, right, bottom, width, centreX: centerX } = area
 
   // Text already fits
   const fullWidth = cachedMeasureText(ctx, text)
   if (fullWidth <= width) {
     ctx.textAlign = align
-    const x = align === 'left' ? left : align === 'right' ? right : centreX
+    const x = align === 'left' ? left : align === 'right' ? right : centerX
     ctx.fillText(text, x, bottom)
     return
   }

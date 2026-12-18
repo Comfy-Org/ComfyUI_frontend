@@ -29,6 +29,7 @@ export const ADD_CREDITS_COPY = {
   credits: '{credits} credits',
   creditsUnavailable: '— credits',
   paidAtCheckout: '{amount}, paid at checkout',
+  plusTaxAtCheckout: '{amount} plus tax at checkout',
   continue: 'Continue',
   opening: 'Opening…',
   'processing.title': 'A {amount} payment is still processing',
@@ -72,6 +73,14 @@ export const ADD_CREDITS_COPY = {
     'Credits are added to this workspace as soon as your payment goes through.',
   'opened.credits': 'Credits',
   'opened.amount': 'Amount',
+  'opened.topUpCredits': 'Top-up credits',
+  'opened.subtotal': 'Subtotal',
+  'opened.estimatedTax': 'Estimated tax',
+  'opened.taxShownOnStripe': 'Shown on Stripe',
+  'opened.totalDue': 'Total due',
+  'opened.totalPlusTax': '{amount} + tax',
+  'opened.taxNote':
+    'Tax depends on your billing address. Stripe shows the exact amount before you pay.',
   'opened.reopen': 'Reopen checkout',
   close: 'Close',
   'blocked.title': "Checkout didn't open",
@@ -93,6 +102,8 @@ export const ADD_CREDITS_COPY = {
   'autoTopUp.limitOff':
     'Up to {max} a month, the maximum. Turn on to set a lower limit.',
   'autoTopUp.limitHint': 'Most you can set here: {max} a month.',
+  'autoTopUp.limitIncludesTax':
+    'Your monthly limit includes tax. You get credits for the price before tax.',
   'autoTopUp.consentNoCard':
     'Top-ups are charged to the card you pay with at checkout, up to {max} a month. Turn this off anytime in {billing}.',
   'autoTopUp.consentDefaultCard':

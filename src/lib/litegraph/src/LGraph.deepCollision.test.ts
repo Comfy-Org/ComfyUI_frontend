@@ -21,7 +21,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { registerTestSubgraphNodeTypes } from './subgraph/__fixtures__/subgraphHelpers'
 
 /**
- * Characterises a workflow assembled from several copies of the same subgraph
+ * Characterizes a workflow assembled from several copies of the same subgraph
  * definition, where node, link, reroute and group IDs collide simultaneously
  * across the root graph and three nested/shared definitions.
  *
@@ -30,10 +30,10 @@ import { registerTestSubgraphNodeTypes } from './subgraph/__fixtures__/subgraphH
  * patching that follows it (links, promoted widgets, proxyWidgets), so this
  * file only adds what those tests do not reach: identity-preserving reference
  * remapping under a *simultaneous* collision, the scoping rule for the three
- * non-node ID spaces, and idempotence of the whole normalisation under a
+ * non-node ID spaces, and idempotence of the whole normalization under a
  * second save/load.
  *
- * Normalisation is value-idempotent but not byte-stable on the first re-save:
+ * Normalization is value-idempotent but not byte-stable on the first re-save:
  * every ID and reference is reproduced exactly, while the root `extra` object's
  * key order flips once and then settles. The last two tests pin both halves.
  */
@@ -324,7 +324,7 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
     expect(new Set(groupIds.flat()).size).toBe(scopes.length)
 
     for (const { graph: scope } of scopes) {
-      // The reroute survives normalisation attached to its own scope's link,
+      // The reroute survives normalization attached to its own scope's link,
       // rather than being dropped as broken.
       const [linkId] = [...scope.links.keys()]
       const [rerouteId] = [...scope.reroutes.keys()]

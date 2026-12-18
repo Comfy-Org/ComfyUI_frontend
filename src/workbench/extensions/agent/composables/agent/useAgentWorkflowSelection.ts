@@ -139,6 +139,7 @@ export function useAgentWorkflowSelection({
   const {
     refreshCloudWorkflowIds,
     cloudIdFor,
+    lookUpSavedCloudId,
     cloudWorkflowName,
     nextSaveFilename,
     boundOrOpenWorkflowFor,
@@ -199,7 +200,8 @@ export function useAgentWorkflowSelection({
       if (workflowId === undefined) {
         if (!(await refreshCloudWorkflowIds())) return fail()
         if (!isCurrent()) return
-        workflowId = cloudIdFor(tab)
+        workflowId = cloudIdFor(tab) ?? (await lookUpSavedCloudId(tab))
+        if (!isCurrent()) return
       }
       if (workflowId === undefined) warnWorkflowUnavailable()
       return workflowId

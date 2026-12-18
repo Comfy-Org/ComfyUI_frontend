@@ -392,16 +392,16 @@ describe('prepareMessageDelivery', () => {
   })
 
   it('keeps the slot when a shown subscriber tries to cancel', async () => {
-    let cancelled: LifecycleEvent | null | undefined
+    let canceled: LifecycleEvent | null | undefined
     const { tracker, attempt, locks } = await readyWithSubscriber((event) => {
       if (event.kind === 'shown') {
-        cancelled = attempt.cancel(NOW + 1, 'deferred')
+        canceled = attempt.cancel(NOW + 1, 'deferred')
       }
     })
 
     expect(attempt.confirmShown(NOW + 1)).toBe(true)
 
-    expect(cancelled).toBeNull()
+    expect(canceled).toBeNull()
     await vi.advanceTimersByTimeAsync(0)
     const contender = await prepareMessageDelivery(
       tracker,

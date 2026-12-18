@@ -1,3 +1,4 @@
+import { Semaphore } from 'es-toolkit'
 import { inject } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useI18n } from 'vue-i18n'
@@ -44,6 +45,20 @@ import type { AssetFileDownload } from '@/platform/assets/types/assetDownload'
 import { useAssetZipExport } from './useAssetZipExport'
 
 const EXCLUDED_TAGS = new Set(['models', 'input', 'output'])
+const MAX_CONCURRENT_DELETES = 4
+const MAX_CONCURRENT_DETAIL_READS = 4
+const deleteSlots = new Semaphore(MAX_CONCURRENT_DELETES)
+async function withSlot<T>(
+  slots: Semaphore,
+  request: () => Promise<T>
+): Promise<T> {
+  await slots.acquire()
+  try {
+    return await request()
+  } finally {
+    slots.release()
+  }
+}
 
 type AssetDeleteOutcome = 'cancelled' | 'success' | 'warning' | 'error'
 
@@ -339,6 +354,8 @@ export function useMediaAssetActions() {
         return buildAssetDeletionPlan(assets, { assetsEnabled: false })
       }
       const operations: DeleteOperation[] = []
+      const detailSlots = new Semaphore(MAX_CONCURRENT_DETAIL_READS)
+      let failure: { error: unknown } | undefined
       for (const asset of assets) {
         const metadata = getOutputAssetMetadata(asset.user_metadata)
         if (metadata?.jobId !== asset.id || metadata.assetId) {
@@ -350,7 +367,16 @@ export function useMediaAssetActions() {
         const jobAssets = await api.getJobAssets(metadata.jobId)
         if (!jobAssets.complete) return null
         const records = await Promise.all(
-          jobAssets.assets.map(({ id }) => assetService.getAssetDetails(id))
+          jobAssets.assets.map(({ id }) =>
+            withSlot(detailSlots, () =>
+              failure
+                ? Promise.reject(failure.error)
+                : assetService.getAssetDetails(id).catch((error) => {
+                    failure ??= { error }
+                    return Promise.reject(error)
+                  })
+            )
+          )
         )
         operations.push({
           kind: 'job',
@@ -367,7 +393,7 @@ export function useMediaAssetActions() {
     const invalidatedModelTags = new Set<string>()
     let deletedAssetCount = 0
     async function deleteAsset(operation: AssetDeletion) {
-      await assetService.deleteAsset(operation.id)
+      await withSlot(deleteSlots, () => assetService.deleteAsset(operation.id))
       deletedAssetCount++
       for (const variant of operation.variants) deletedVariants.add(variant)
       for (const tag of operation.tags ?? []) {
@@ -378,7 +404,9 @@ export function useMediaAssetActions() {
     }
     let deletedJobCount = 0
     async function deleteJob(operation: JobDeletion) {
-      const deleted = await api.deleteItem('history', operation.id)
+      const deleted = await withSlot(deleteSlots, () =>
+        api.deleteItem('history', operation.id)
+      )
       if (deleted) deletedJobCount++
       return deleted
     }

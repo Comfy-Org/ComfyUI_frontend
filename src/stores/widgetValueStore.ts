@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { reactive, ref } from 'vue'
 
 import { useWidgetComponents } from './widgetComponents'
+import { useWidgetPreviewStore } from './widgetPreviewStore'
 
 import { isUuidShapedSubgraphId } from '@/schemas/subgraphIdSchema'
 import type { UUID } from '@/utils/uuid'
@@ -618,6 +619,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
 
   function clearNode(graphId: UUID, nodeId: NodeId): void {
     components.clearNode(graphId, nodeId)
+    useWidgetPreviewStore().clearNode(graphId, nodeId)
     graphWidgetRestorations.get(graphId)?.delete(nodeId)
     const widgets = graphWidgets.value.get(graphId)
     if (widgets) {
@@ -635,6 +637,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
 
   function clearGraph(graphId: UUID): void {
     components.clearGraph(graphId)
+    useWidgetPreviewStore().clearGraph(graphId)
     graphWidgets.value.delete(graphId)
     graphNodeWidgetOrders.value.delete(graphId)
     graphWidgetRestorations.delete(graphId)

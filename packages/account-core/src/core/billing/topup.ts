@@ -14,6 +14,7 @@ import type {
   CreateTopupCheckoutRequest,
   ErrorResponse,
   InteractiveTopupRequest,
+  PurchaseTopupCheckoutData,
   RecoverTopupCheckoutData,
   TopupAutoTopUpSettings,
   TopupPurchase
@@ -25,6 +26,7 @@ import {
   zCreateTopupRequest,
   zCreateTopupResponse,
   zInteractiveTopupRequest,
+  zPurchaseTopupCheckoutBody,
   zRecoverTopupCheckoutBody,
   zTopupPurchase,
   zTopupQuoteResponse
@@ -59,6 +61,7 @@ export const TOPUP_ROUTE = '/billing/topup'
  * through a webhook, so completion is the host's return plus a balance watch.
  */
 export const TOPUP_CHECKOUT_ROUTE = '/billing/topup/checkout'
+const PURCHASE_CHECKOUT_ROUTE = `${TOPUP_CHECKOUT_ROUTE}/purchase`
 /** A read the backend shapes as a POST: nothing is charged or reserved. */
 export const TOPUP_QUOTE_ROUTE = '/billing/topup/quote'
 /** Pay once with a new card or an explicitly chosen saved card; an older backend answers 404. */
@@ -88,6 +91,7 @@ export interface TopupBalanceAfter {
  * move, so a host never states the expiry policy itself.
  */
 export interface TopupQuote {
+  readonly hostedCheckoutRequired?: boolean
   readonly amountCents: number
   readonly credits: number
   readonly expiresAt: string
@@ -95,6 +99,33 @@ export interface TopupQuote {
   readonly paymentMethodConfigurationId?: string
   /** Absent when the server could not read the balance. */
   readonly balanceAfter?: TopupBalanceAfter
+}
+
+function toTopupQuote(
+  quote: ReturnType<typeof TopupQuoteSchema.parse>
+): TopupQuote {
+  return {
+    amountCents: quote.amount_cents,
+    credits: quote.credits,
+    expiresAt: quote.expires_at,
+    ...(quote.hosted_checkout_required === undefined
+      ? {}
+      : { hostedCheckoutRequired: quote.hosted_checkout_required }),
+    ...(quote.payment_method_configuration_id === undefined
+      ? {}
+      : {
+          paymentMethodConfigurationId: quote.payment_method_configuration_id
+        }),
+    ...(quote.balance_after_credits === undefined ||
+    quote.runs_paused_after === undefined
+      ? {}
+      : {
+          balanceAfter: {
+            credits: quote.balance_after_credits,
+            runsPaused: quote.runs_paused_after
+          }
+        })
+  }
 }
 
 export type TopupQuoteResult =
@@ -215,6 +246,7 @@ export interface CarriedBalanceCheckoutBinding {
 }
 
 export interface CreateHostedTopupCheckoutInput {
+  readonly purchaseId?: string
   readonly carriedBalance?: CarriedBalanceCheckoutBinding
   readonly amountCents: number
   /** Where the provider returns the customer; the backend allowlists its origin. */
@@ -339,6 +371,13 @@ type HostedCheckoutRequest = BillingRequest & {
   body: CreateTopupCheckoutRequest
 }
 
+function hasConflictingPurchaseBinding(input: CreateHostedTopupCheckoutInput) {
+  return (
+    input.purchaseId !== undefined &&
+    (input.carriedBalance !== undefined || input.autoTopUp !== undefined)
+  )
+}
+
 function hostedCheckoutRequest(
   input: CreateHostedTopupCheckoutInput
 ): HostedCheckoutRequest {
@@ -347,6 +386,13 @@ function hostedCheckoutRequest(
     route: TOPUP_CHECKOUT_ROUTE,
     body: hostedCheckoutBody(input),
     ...(input.signal === undefined ? {} : { signal: input.signal })
+  }
+  if (input.purchaseId !== undefined) {
+    const body: PurchaseTopupCheckoutData['body'] = {
+      ...base.body,
+      purchase_id: input.purchaseId
+    }
+    return { ...base, route: PURCHASE_CHECKOUT_ROUTE, body }
   }
   const binding = input.carriedBalance
   if (binding !== undefined) {
@@ -365,12 +411,17 @@ function hostedCheckoutRequest(
 }
 
 function validateHostedCheckoutRequest(
-  request: HostedCheckoutRequest
+  request: HostedCheckoutRequest,
+  input: CreateHostedTopupCheckoutInput
 ): TopupInvalidAmount | TopupInvalidReturnUrl | BillingFailure | undefined {
+  if (hasConflictingPurchaseBinding(input))
+    return { status: 'error', code: 'REQUEST_FAILED' }
   const schema =
     request.route === TOPUP_CHECKOUT_ROUTE
       ? zCreateTopupCheckoutRequest
-      : zRecoverTopupCheckoutBody
+      : request.route === PURCHASE_CHECKOUT_ROUTE
+        ? zPurchaseTopupCheckoutBody
+        : zRecoverTopupCheckoutBody
   const parsed = schema.safeParse(request.body)
   if (parsed.success) return undefined
   const fields = new Set(parsed.error.issues.map((issue) => issue.path[0]))
@@ -651,7 +702,7 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
     input: CreateHostedTopupCheckoutInput
   ): Promise<HostedTopupCheckoutResult> {
     const request = hostedCheckoutRequest(input)
-    const invalid = validateHostedCheckoutRequest(request)
+    const invalid = validateHostedCheckoutRequest(request, input)
     if (invalid) return invalid
 
     const refused = await readTopupEligibility(input.signal)
@@ -704,26 +755,7 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
     const quote = response.value.data
     return {
       status: 'ok',
-      value: {
-        amountCents: quote.amount_cents,
-        credits: quote.credits,
-        expiresAt: quote.expires_at,
-        ...(quote.payment_method_configuration_id === undefined
-          ? {}
-          : {
-              paymentMethodConfigurationId:
-                quote.payment_method_configuration_id
-            }),
-        ...(quote.balance_after_credits === undefined ||
-        quote.runs_paused_after === undefined
-          ? {}
-          : {
-              balanceAfter: {
-                credits: quote.balance_after_credits,
-                runsPaused: quote.runs_paused_after
-              }
-            })
-      }
+      value: toTopupQuote(quote)
     }
   }
 

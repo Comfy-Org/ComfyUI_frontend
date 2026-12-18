@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { config as dotenvConfig } from 'dotenv'
-import MCR from 'monocart-coverage-reports'
+import { MCR } from 'monocart-coverage-reports'
 
 import { COVERAGE_OUTPUT_DIR } from '@e2e/coverageConfig'
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
@@ -307,10 +307,16 @@ export class ComfyPage {
 
     if (clearStorage) {
       await this.page.goto(`${this.url}/api/users`)
-      await this.page.evaluate((id) => {
+      await this.page.evaluate(async (id) => {
         localStorage.clear()
         sessionStorage.clear()
         localStorage.setItem('Comfy.userId', id)
+        await new Promise<void>((resolve) => {
+          const request = indexedDB.deleteDatabase('comfy-workflow-drafts')
+          request.onsuccess = () => resolve()
+          request.onerror = () => resolve()
+          request.onblocked = () => resolve()
+        })
       }, this.id)
 
       for (const [k, v] of Object.entries(initialLocalStorage))
@@ -321,6 +327,7 @@ export class ComfyPage {
 
     await this.page.waitForFunction(() => document.fonts.ready)
     await this.waitForAppReady()
+    await this.page.mouse.move(-1, -1)
     if ((await this.settings.getSetting('Comfy.UseNewMenu')) === 'Disabled')
       await this.startInFocusMode()
   }

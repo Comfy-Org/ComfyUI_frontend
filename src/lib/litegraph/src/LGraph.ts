@@ -12,10 +12,14 @@ import {
 } from '@/core/graph/serialization/graphSerializer'
 import type {
   GraphSerializeOptions,
-  SerialisedGraphDocument,
-  SerialisedSubgraphDocument
+  SerializedGraphDocument,
+  SerializedSubgraphDocument
 } from '@/core/graph/serialization/graphSerializer'
 import { adoptPromotedWidgetValue } from '@/core/graph/subgraph/adoptPromotedWidgetValue'
+import {
+  adoptLegacyGetters,
+  inheritOutputName
+} from '@/core/graph/namedOutputs/namedOutputs'
 import { toSelectableKey } from '@/core/selection/selectionState'
 import {
   getAgreedLinkPresentation,
@@ -80,12 +84,8 @@ import {
   observeRerouteId,
   rerouteIdReservations
 } from './idAllocation'
-import type {
-  LGraphState,
-  NodeIdMintMode,
-  ReservedIdIndex
-} from './idAllocation'
-import { isRootGraphDocBound } from './docBoundGraphs'
+import type { LGraphState, ReservedIdIndex } from './idAllocation'
+import { idMintModeFor } from './docBoundGraphs'
 import { closeSubgraphNodeLifetime } from './subgraph/subgraphNodeLifetime'
 import {
   collectingSeveredLinks,
@@ -218,7 +218,7 @@ import {
   splitPositionables
 } from './subgraph/subgraphUtils'
 import {
-  captureSerialisedInputLinks,
+  captureSerializedInputLinks,
   pruneDanglingSubgraphLinks
 } from './subgraph/pruneDanglingSubgraphLinks'
 import { Alignment, LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
@@ -235,7 +235,7 @@ import type {
   ISerialisedGraph,
   ISerialisedNode,
   RendererType,
-  Serialisable,
+  Serializable,
   SerialisableGraph,
   SerialisableReroute
 } from '@comfyorg/graph-model/serialisation'
@@ -271,7 +271,7 @@ function executionPriority(node: LGraphNode): number {
   return node.constructor.priority || node.priority || 0
 }
 
-/** Copies serialised fields that {@link LGraph.configure} does not handle explicitly. */
+/** Copies serialized fields that {@link LGraph.configure} does not handle explicitly. */
 function copyUnhandledCanonicalFields(
   target: Partial<Record<GraphCanonicalField, unknown>>,
   source: Partial<Record<GraphCanonicalField, unknown>>
@@ -310,7 +310,7 @@ export interface LGraphConfig {
 export interface GraphAddOptions {
   /** If true, skip recomputing execution order after adding the node. */
   skipComputeOrder?: boolean
-  /** If true, the node will be semi-transparent and follow the cursor until placed or cancelled. */
+  /** If true, the node will be semi-transparent and follow the cursor until placed or canceled. */
   ghost?: boolean
   /** Mouse event for ghost placement. Used to position node under cursor. */
   dragEvent?: MouseEvent
@@ -328,6 +328,7 @@ export interface LGraphExtra extends Dictionary<unknown> {
   reroutes?: SerialisableReroute[]
   linkExtensions?: { id: LinkId; parentId: RerouteId | undefined }[]
   linkPresentation?: Record<string, LinkPresentation>
+  outputNamesVersion?: number
   ds?: DragAndScaleState
   workflowRendererVersion?: RendererType
 }
@@ -460,21 +461,6 @@ function walkSegment(
   return { segment, complete: true }
 }
 
-/**
- * `idAllocation.ts` stays pure and context-free, so the mode is decided here:
- * `'crdt-disjoint'` only for a mint landing directly on a root graph that
- * shares its id space with the agent's collaborative doc — subgraph-owned
- * nodes are outside the doc's scope and keep plain sequential ids.
- */
-function nodeIdMintModeFor(graph: {
-  isRootGraph: boolean
-  id: string
-}): NodeIdMintMode {
-  return graph.isRootGraph && isRootGraphDocBound(graph.id)
-    ? 'crdt-disjoint'
-    : 'sequential'
-}
-
 function migrateSubgraphNodeProxyWidgets(
   graph: LGraph,
   nodeDataMap: ReadonlyMap<NodeId, ISerialisedNode>
@@ -507,9 +493,11 @@ function finalizeConfiguredGraph(
   migrateSubgraphNodeProxyWidgets(graph, nodeDataMap)
 
   for (const node of graph._nodes) node.updateComputedDisabled()
-  if (graph.isRootGraph)
+  if (graph.isRootGraph) {
     for (const subgraph of graph._subgraphs.values())
       sortWidgetlessInputsFirst(subgraph)
+    adoptLegacyGetters(graph)
+  }
 
   graph.onConfigure?.(extensionConfigureView(graph, data))
   graph.incrementVersion()
@@ -529,7 +517,7 @@ function finalizeConfiguredGraph(
  * + onNodeRemoved: when a node inside this graph is removed
  */
 export class LGraph
-  implements LinkNetwork, BaseLGraph, Serialisable<SerialisableGraph>
+  implements LinkNetwork, BaseLGraph, Serializable<SerialisableGraph>
 {
   static serialisedSchemaVersion: typeof GRAPH_SCHEMA_VERSION =
     GRAPH_SCHEMA_VERSION
@@ -684,7 +672,7 @@ export class LGraph
   iteration: number = 0
   _last_trigger_time?: number
   filter?: string
-  /** Must contain serialisable values, e.g. primitive types */
+  /** Must contain serializable values, e.g. primitive types */
   get config(): LGraphConfig {
     return useGraphMetadataStore().get(
       getRuntimeRootGraph(this)?.id ?? this.id,
@@ -714,7 +702,7 @@ export class LGraph
     ).extra = value
   }
 
-  /** @deprecated Deserialising a workflow sets this unused property. */
+  /** @deprecated Deserializing a workflow sets this unused property. */
   version?: number
 
   /** @returns Whether the graph has no items */
@@ -1301,7 +1289,7 @@ export class LGraph
 
     // give him an id
     if (node.id === UNASSIGNED_NODE_ID) {
-      const mintMode = nodeIdMintModeFor(this)
+      const mintMode = idMintModeFor(this)
       node.id = mintNodeId(state, mintMode, reservedNodeIds)
     } else {
       observeNodeId(state, node.id)
@@ -1317,7 +1305,7 @@ export class LGraph
     node.graph = this
 
     attachNodeToStores(this, node, () =>
-      mintNodeId(state, nodeIdMintModeFor(this), reservedNodeIds)
+      mintNodeId(state, idMintModeFor(this), reservedNodeIds)
     )
 
     this._nodes.push(node)
@@ -1755,11 +1743,15 @@ export class LGraph
 
   addFloatingLink(link: LLink): LLink | undefined {
     if (link.id === -1) {
-      link.id = mintLinkId(this.state, linkIdReservations(this.rootGraph))
+      link.id = mintLinkId(
+        this.state,
+        linkIdReservations(this.rootGraph),
+        idMintModeFor(this)
+      )
     }
 
     if (!registerLinkTopology(this, link)) return
-    observeLinkId(this.state, link.id)
+    observeLinkId(this.state, link.id, idMintModeFor(this))
     const target = this.getNodeById(link.target_id)
     if (target instanceof SubgraphNode)
       showInputIfCabled(target, link.target_slot)
@@ -1786,7 +1778,7 @@ export class LGraph
   _addLink(link: LLink): boolean {
     if (this.links.get(link.id) !== link && !registerLinkTopology(this, link))
       return false
-    observeLinkId(this.state, link.id)
+    observeLinkId(this.state, link.id, idMintModeFor(this))
     this.getNodeById(link.target_id)?.updateComputedDisabled()
     emitGraphIntent({ type: 'connect', graph: this, link })
     return true
@@ -1856,9 +1848,9 @@ export class LGraph
   }
 
   /**
-   * Configures a reroute on the graph where ID is already known (probably deserialisation).
+   * Configures a reroute on the graph where ID is already known (probably deserialization).
    * Creates the object if it does not exist.
-   * @param serialisedReroute See {@link SerialisableReroute}
+   * @param serializedReroute See {@link SerializableReroute}
    */
   setReroute({
     id,
@@ -1996,7 +1988,7 @@ export class LGraph
 
   /**
    * Creates a new subgraph definition, and adds it to the graph.
-   * @param data Exported data (typically serialised) to configure the new subgraph with
+   * @param data Exported data (typically serialized) to configure the new subgraph with
    * @returns The newly created subgraph definition.
    */
   createSubgraph(data: ExportedSubgraph): Subgraph {
@@ -2191,7 +2183,7 @@ export class LGraph
 
     // Remove the originals before configuring the subgraph: its internal links
     // reuse the boundary links' target slots, and the link store's first-wins
-    // registration would otherwise reject them in favour of the soon-removed
+    // registration would otherwise reject them in favor of the soon-removed
     // originals that still hold those slots.
     for (const resolved of resolvedInputLinks)
       resolved.inputNode?.disconnectInput(
@@ -2256,16 +2248,20 @@ export class LGraph
 
     // Center the subgraph node. The title height is included in the bounding
     // box but not in pos/size, so correct for it in the same assignment.
-    const centred = new Rectangle(
+    const centered = new Rectangle(
       subgraphNode.pos[0],
       subgraphNode.pos[1],
       subgraphNode.size[0],
       subgraphNode.size[1]
     )
-    alignToContainer(centred, Alignment.Centre | Alignment.Middle, boundingRect)
+    alignToContainer(
+      centered,
+      Alignment.Center | Alignment.Middle,
+      boundingRect
+    )
     subgraphNode.setPos(
-      centred[0],
-      centred[1] + LiteGraph.NODE_TITLE_HEIGHT / 2
+      centered[0],
+      centered[1] + LiteGraph.NODE_TITLE_HEIGHT / 2
     )
 
     // Add the subgraph node to the graph
@@ -2376,6 +2372,10 @@ export class LGraph
           presentations.get(link.id),
           boundaryLink?.id
         )
+        inheritOutputName(this, presentations.get(link.id), {
+          node: subgraphNode,
+          slot: i - 1
+        })
       }
     }
 
@@ -2781,7 +2781,7 @@ export class LGraph
 
   /**
    * Creates a Object containing all the info about this graph, it can be serialized
-   * @deprecated Use {@link asSerialisable}, which returns the newer schema version.
+   * @deprecated Use {@link asSerializable}, which returns the newer schema version.
    * @returns value of the node
    */
   serialize(option?: GraphSerializeOptions): ISerialisedGraph {
@@ -2797,14 +2797,14 @@ export class LGraph
   }
 
   /**
-   * Prepares a shallow copy of this object for immediate serialisation or structuredCloning.
+   * Prepares a shallow copy of this object for immediate serialization or structuredCloning.
    * The return value should be discarded immediately.
-   * @param options Serialise options = currently `sortNodes: boolean`, whether to sort nodes by ID.
-   * @returns A shallow copy of parts of this graph, with shallow copies of its serialisable objects.
+   * @param options Serialize options = currently `sortNodes: boolean`, whether to sort nodes by ID.
+   * @returns A shallow copy of parts of this graph, with shallow copies of its serializable objects.
    * Mutating the properties of the return object may result in changes to your graph.
    * It is intended for use with {@link structuredClone} or {@link JSON.stringify}.
    */
-  asSerialisable(options?: GraphSerializeOptions): SerialisedGraphDocument {
+  asSerialisable(options?: GraphSerializeOptions): SerializedGraphDocument {
     return serializeGraphDocument(this, options)
   }
 
@@ -2823,14 +2823,14 @@ export class LGraph
     // Extra
     this.extra = extra ? structuredClone(extra) : {}
 
-    // Ensure auto-generated serialisation data is removed from extra
+    // Ensure auto-generated serialization data is removed from extra
     delete this.extra.linkExtensions
     delete this.extra.linkPresentation
   }
 
   /**
    * Configure a graph from a JSON string
-   * @param data The deserialised object to configure this graph from
+   * @param data The deserialized object to configure this graph from
    * @param keep_old If `true`, the graph will not be cleared prior to
    * adding the configuration.
    */
@@ -2982,7 +2982,7 @@ export type GraphOrSubgraph = LGraph | Subgraph
 /** A subgraph definition. */
 export class Subgraph
   extends LGraph
-  implements BaseLGraph, Serialisable<ExportedSubgraph>
+  implements BaseLGraph, Serializable<ExportedSubgraph>
 {
   override readonly events = new CustomEventTarget<SubgraphEventMap>()
 
@@ -3094,12 +3094,12 @@ export class Subgraph
   ): boolean | undefined {
     const normalized = normalizeConfiguredTopology(data)
     if (isOwnedPayload(data)) ownPayload(normalized)
-    const serialisedInputLinks = captureSerialisedInputLinks(normalized.nodes)
+    const serializedInputLinks = captureSerializedInputLinks(normalized.nodes)
     const r = super.configure(normalized, keep_old, viewOptions)
 
     this._configureSubgraph(normalized)
     withGraphIntentSource('load', () =>
-      pruneDanglingSubgraphLinks(this, serialisedInputLinks)
+      pruneDanglingSubgraphLinks(this, serializedInputLinks)
     )
     return r
   }
@@ -3266,7 +3266,7 @@ export class Subgraph
     this.outputNode.draw(ctx, colorContext, fromSlot, editorAlpha)
   }
 
-  override asSerialisable(): SerialisedSubgraphDocument {
+  override asSerialisable(): SerializedSubgraphDocument {
     return serializeSubgraphDocument(this)
   }
 }

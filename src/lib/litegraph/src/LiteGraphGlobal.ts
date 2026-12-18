@@ -81,7 +81,7 @@ export class LiteGraphGlobal {
   SlotType = SlotType
   LabelPosition = LabelPosition
 
-  /** Used in serialised graphs at one point. */
+  /** Used in serialized graphs at one point. */
   VERSION = 0.4 as const
 
   CANVAS_GRID_SIZE = 10
@@ -160,7 +160,7 @@ export class LiteGraphGlobal {
 
   /** helper, will add "On Request" and more in the future */
   NODE_MODES = ['Always', 'On Event', 'Never', 'On Trigger']
-  /** use with node_box_coloured_by_mode */
+  /** use with node_box_colored_by_mode */
   NODE_MODES_COLORS = ['#666', '#422', '#333', '#224', '#626']
   ALWAYS = LGraphEventMode.ALWAYS
   ON_EVENT = LGraphEventMode.ON_EVENT
@@ -209,7 +209,7 @@ export class LiteGraphGlobal {
   /** @deprecated Unused and will be deleted. */
   searchbox_extras: Dictionary<unknown> = {}
 
-  /** [true!] this make the nodes box (top left circle) coloured when triggered (execute/action), visual feedback */
+  /** [true!] this make the nodes box (top left circle) colored when triggered (execute/action), visual feedback */
   node_box_coloured_when_on = false
   /** [true!] nodebox based on node mode, visual feedback */
   node_box_coloured_by_mode = false
@@ -438,7 +438,7 @@ export class LiteGraphGlobal {
   saveViewportWithGraph: boolean = true
 
   /**
-   * If `true`, widgets values are deserialised using a map of widget names to values instead of a list.
+   * If `true`, widgets values are deserialized using a map of widget names to values instead of a list.
    * This is intended as a temporary setting. It is planned to be made the default and eventually removed.
    * @default false
    */
@@ -980,7 +980,7 @@ export class LiteGraphGlobal {
   }
 
   // Convert a hex value to its decimal value - the inputted hex must be in the
-  // format of a hex triplet - the kind we use for HTML colours. The function
+  // format of a hex triplet - the kind we use for HTML colors. The function
   // will return an array with three values.
   hex2num(hex: string): number[] {
     if (hex.charAt(0) == '#') {
