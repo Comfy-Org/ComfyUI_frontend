@@ -1,15 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, effectScope } from 'vue'
+import { computed, effectScope, ref } from 'vue'
 import type { EffectScope } from 'vue'
 
 import { useAppMode } from '@/composables/useAppMode'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useChromeZoomForwarding } from '@/renderer/core/canvas/useChromeZoomForwarding'
+import { createMockCanvas } from '@/utils/__tests__/canvasTestUtils'
+
+type WheelOnOptions = WheelEventInit
+type ChromeOptions = { html?: string }
+type MountForwardingOptions = { appMode?: boolean }
 
 function wheelOn(
   target: EventTarget,
-  init: WheelEventInit = { ctrlKey: true, deltaY: -10 }
+  init: WheelOnOptions = { ctrlKey: true, deltaY: -10 }
 ): WheelEvent {
   const event = new WheelEvent('wheel', {
     ...init,
@@ -23,14 +27,14 @@ function wheelOn(
 
 vi.mock(import('@/composables/useAppMode'))
 
-function mockAppMode(isAppMode: boolean) {
-  const appMode: Partial<ReturnType<typeof useAppMode>> = {
-    isAppMode: computed(() => isAppMode),
-    setMode: vi.fn()
-  }
-  vi.mocked(useAppMode).mockReturnValue(
-    appMode as ReturnType<typeof useAppMode>
-  )
+const appModeActive = ref(false)
+
+function mockAppMode() {
+  const appMode = useAppMode()
+  vi.mocked(useAppMode).mockReturnValue({
+    ...appMode,
+    isAppMode: computed(() => appModeActive.value)
+  })
 }
 
 describe('useChromeZoomForwarding', () => {
@@ -38,16 +42,15 @@ describe('useChromeZoomForwarding', () => {
   let canvasEl: HTMLCanvasElement
   let forwarded: WheelEvent[]
 
-  function mountForwarding({ appMode = false } = {}) {
-    mockAppMode(appMode)
-    const canvas: Partial<LGraphCanvas> = { canvas: canvasEl }
-    useCanvasStore().canvas = canvas as LGraphCanvas
+  function mountForwarding({ appMode = false }: MountForwardingOptions = {}) {
+    appModeActive.value = appMode
+    mockAppMode()
+    useCanvasStore().canvas = createMockCanvas({ canvas: canvasEl })
     scope = effectScope()
     scope.run(() => useChromeZoomForwarding())
   }
 
   beforeEach(() => {
-    document.body.innerHTML = ''
     canvasEl = document.createElement('canvas')
     document.body.append(canvasEl)
     forwarded = []
@@ -59,7 +62,9 @@ describe('useChromeZoomForwarding', () => {
     scope = undefined
   })
 
-  function chrome(html = '<aside><input /></aside>'): HTMLElement {
+  function chrome({
+    html = '<aside><input /></aside>'
+  }: ChromeOptions = {}): HTMLElement {
     const host = document.createElement('div')
     host.innerHTML = html
     document.body.append(host)
@@ -101,7 +106,7 @@ describe('useChromeZoomForwarding', () => {
     '<div data-slot="dialog-overlay"><input /></div>'
   ])('keeps browser handling inside an open overlay: %s', (html) => {
     mountForwarding()
-    const event = wheelOn(chrome(html))
+    const event = wheelOn(chrome({ html }))
 
     expect(event.defaultPrevented).toBe(false)
     expect(forwarded).toHaveLength(0)
@@ -112,7 +117,9 @@ describe('useChromeZoomForwarding', () => {
     const modal = document.createElement('div')
     modal.setAttribute('aria-modal', 'true')
     document.body.append(modal)
-    const event = wheelOn(chrome('<div class="scrim"><input /></div>'))
+    const event = wheelOn(
+      chrome({ html: '<div class="scrim"><input /></div>' })
+    )
 
     expect(event.defaultPrevented).toBe(false)
     expect(forwarded).toHaveLength(0)
@@ -148,5 +155,22 @@ describe('useChromeZoomForwarding', () => {
 
     expect(event.defaultPrevented).toBe(false)
     expect(forwarded).toHaveLength(0)
+  })
+  it('follows a switch to app mode made after mounting', () => {
+    mountForwarding()
+    appModeActive.value = true
+    const event = wheelOn(chrome())
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(forwarded).toHaveLength(0)
+  })
+
+  it('follows a switch back to graph mode made after mounting', () => {
+    mountForwarding({ appMode: true })
+    appModeActive.value = false
+    const event = wheelOn(chrome())
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(forwarded).toHaveLength(1)
   })
 })
