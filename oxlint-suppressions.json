@@ -1103,11 +1103,6 @@
       "count": 6
     }
   },
-  "src/renderer/extensions/painter/composables/usePainter.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 4
-    }
-  },
   "src/renderer/extensions/vueNodes/composables/useProcessedWidgets.ts": {
     "comfy/no-reexports": {
       "count": 2
@@ -1185,6 +1180,11 @@
   },
   "src/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation.ts": {
     "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
+  "src/renderer/extensions/vueNodes/widgets/composables/usePainterWidget.ts": {
+    "comfy/no-new-error-throw": {
       "count": 1
     }
   },

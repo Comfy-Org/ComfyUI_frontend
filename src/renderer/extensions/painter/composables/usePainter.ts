@@ -1,8 +1,6 @@
-import type { UploadImageResponse } from '@comfyorg/ingest-types'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { computed, onMounted, onUnmounted, ref, toValue, watch } from 'vue'
 import { useElementSize } from '@vueuse/core'
-import { useI18n } from 'vue-i18n'
 
 import {
   getEffectiveBrushSize,
@@ -23,19 +21,17 @@ import type { CanvasRect } from '@/renderer/extensions/painter/composables/usePa
 import { setNodeWidgetValue } from '@/core/graph/widgets/nodeWidgetValues'
 import { hexToRgb } from '@comfyorg/shared-frontend-utils/colorUtil'
 import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
 import { api } from '@/scripts/api'
+import { usePainterDraftStore } from '@/renderer/extensions/painter/painterDraftStore'
+import type { PainterDraft } from '@/renderer/extensions/painter/painterDraftStore'
 import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
 import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
-import { createAnnotatedPath } from '@/utils/createAnnotatedPath'
 
 type PainterTool = 'brush' | 'eraser'
 
@@ -78,11 +74,9 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     modelValue,
     historyScope = () => null
   } = options
-  const { t } = useI18n()
-  const toast = useToast()
-
-  const isDirty = ref(false)
   let canvasMask = ''
+  let isMounted = false
+  let awaitingDrawing = false
   let pendingMaskImage: HTMLImageElement | null = null
 
   const cursorVisible = ref(false)
@@ -227,13 +221,11 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     scope: historyScope,
     context: getCtx,
     canRestore: () => !isDrawing,
-    onRestore: () => {
-      isDirty.value = true
-      publishDrawing()
-    }
+    onRestore: saveDrawing
   })
 
   const widgetPreviewStore = useWidgetPreviewStore()
+  const painterDrafts = usePainterDraftStore()
   let publication = 0
 
   function drawingId(): WidgetId | undefined {
@@ -242,18 +234,46 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     return node && graphId ? widgetId(graphId, node.id, 'mask') : undefined
   }
 
+  function showDrawing(target: WidgetId, blob: Blob | null) {
+    if (!widgetValueStore.getWidget(target)) return
+    widgetPreviewStore.setImageUrl(
+      target,
+      blob ? URL.createObjectURL(blob) : undefined
+    )
+  }
+
   function publishDrawing() {
     const el = canvasEl.value
     const target = drawingId()
-    if (!el || !target) return
+    if (!el || !target) return undefined
     const current = ++publication
-    el.toBlob((blob) => {
-      if (current !== publication || !widgetValueStore.getWidget(target)) return
-      widgetPreviewStore.setImageUrl(
-        target,
-        blob ? URL.createObjectURL(blob) : undefined
+    const image = new Promise<Blob | null>((resolve) =>
+      el.toBlob((blob) => {
+        if (current === publication) showDrawing(target, blob)
+        resolve(blob)
+      }, 'image/png')
+    )
+    return { target, image }
+  }
+
+  function saveDrawing() {
+    const published = publishDrawing()
+    if (published)
+      painterDrafts.saveDraft(
+        published.target,
+        modelValue.value,
+        published.image
       )
-    }, 'image/png')
+  }
+
+  function currentDraft(): PainterDraft | undefined {
+    const target = drawingId()
+    return target ? painterDrafts.getDraft(target) : undefined
+  }
+
+  function discardDraft() {
+    const target = drawingId()
+    if (target) painterDrafts.discardDraft(target)
   }
 
   function unpublishDrawing() {
@@ -500,7 +520,6 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     }
 
     isDrawing = true
-    isDirty.value = true
     pendingMaskImage = null
     strokeBounds = null
     snapshotBrush()
@@ -563,7 +582,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
 
     compositeStrokeToMain()
     recordStroke()
-    publishDrawing()
+    saveDrawing()
 
     isDrawing = false
     strokeProcessor = null
@@ -617,9 +636,9 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     )
     if (rect) history.record(() => captureCanvasRegion(el, rect))
     ctx.clearRect(0, 0, el.width, el.height)
-    isDirty.value = true
     pendingMaskImage = null
     canvasMask = ''
+    discardDraft()
     modelValue.value = ''
     unpublishDrawing()
   }
@@ -719,85 +738,50 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     return { filename, subfolder, type }
   }
 
-  async function serializeValue(): Promise<string> {
-    const el = canvasEl.value
-    if (!el) return modelValue.value
-
-    if (!isDirty.value && modelValue.value) return modelValue.value
-
-    const blob = await new Promise<Blob | null>((resolve) =>
-      el.toBlob(resolve, 'image/png')
-    )
-    if (!blob) return modelValue.value
-
-    const name = `painter-${nodeId}-${Date.now()}.png`
-    const body = new FormData()
-    body.append('image', blob, name)
-    body.append('type', 'input')
-    body.append('subfolder', 'painter')
-
-    let resp: Response
-    try {
-      resp = await api.fetchApi('/upload/image', {
-        method: 'POST',
-        body
-      })
-    } catch (e) {
-      const err = t('painter.uploadError', {
-        status: 0,
-        statusText: getErrorMessage(e) ?? t('g.unknownError')
-      })
-      toast.warning(err)
-      throw new Error(err, { cause: e })
-    }
-
-    if (resp.status !== 200) {
-      const bodyText = await resp.text().catch(() => '')
-      const err = t('painter.uploadError', {
-        status: resp.status,
-        statusText: bodyText || resp.statusText || 'unknown error'
-      })
-      toast.warning(err)
-      throw new Error(err)
-    }
-
-    let data: UploadImageResponse
-    try {
-      data = await resp.json()
-    } catch (e) {
-      const err = t('painter.uploadError', {
-        status: resp.status,
-        statusText: getErrorMessage(e) ?? t('g.unknownError')
-      })
-      toast.warning(err)
-      throw new Error(err, { cause: e })
-    }
-
-    if (!data.name) {
-      toast.warning(t('painter.uploadMissingName'))
-      throw new Error(
-        `Painter upload succeeded (${resp.status}) but response is missing 'name'`
-      )
-    }
-
-    const result = createAnnotatedPath(data.name, {
-      subfolder: data.subfolder
-    })
-    canvasMask = result
-    modelValue.value = result
-    isDirty.value = false
-    return result
+  async function decodeDrawing(image: Promise<Blob | null>) {
+    const blob = await image
+    if (!blob) return null
+    const bitmap = await createImageBitmap(blob).catch(() => null)
+    return bitmap && { blob, bitmap }
   }
 
-  function registerWidgetSerialization() {
-    const node = litegraphNode.value
-    if (!node?.widgets) return
-    const targetWidget = node.widgets.find(
-      (w: IBaseWidget) => w.name === 'mask'
-    )
-    if (targetWidget) {
-      targetWidget.serializeValue = serializeValue
+  async function restoreDraft(target: WidgetId, image: Promise<Blob | null>) {
+    canvasMask = modelValue.value
+    const decoded = await decodeDrawing(image)
+    const draft = painterDrafts.getDraft(target)
+    const el = canvasEl.value
+    if (!isMounted || !el || !draft || (draft.image ?? image) !== image) {
+      decoded?.bitmap.close()
+      return
     }
+    if (!decoded) {
+      restoreCanvas()
+      return
+    }
+    const { blob, bitmap } = decoded
+    canvasWidth.value = bitmap.width
+    canvasHeight.value = bitmap.height
+    el.width = bitmap.width
+    el.height = bitmap.height
+    mainCtx = null
+    getCtx()?.drawImage(bitmap, 0, 0)
+    bitmap.close()
+    publication++
+    showDrawing(target, blob)
+  }
+
+  function restoreDrawing() {
+    const target = drawingId()
+    awaitingDrawing = !target
+    if (!target) return
+    const draft = painterDrafts.getDraft(target)
+    if (draft && draft.mask !== modelValue.value) {
+      painterDrafts.discardDraft(target)
+    } else if (draft?.image) {
+      void restoreDraft(target, draft.image)
+      return
+    }
+    restoreCanvas()
   }
 
   function restoreCanvas() {
@@ -827,7 +811,6 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
       mainCtx = null
       getCtx()?.drawImage(img, 0, 0)
       canvasMask = requestedMask
-      isDirty.value = false
       publishDrawing()
     }
     img.onerror = () => {
@@ -840,14 +823,19 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
 
   watch(modelValue, (mask) => {
     if (mask === canvasMask) return
+    if (currentDraft()?.mask === mask) {
+      canvasMask = mask
+      return
+    }
+    discardDraft()
     history.discard()
     if (mask) restoreCanvas()
     else clearToEmptyMask()
   })
 
   watch(litegraphNode, () => {
-    registerWidgetSerialization()
     restoreSettingsFromProperties()
+    if (awaitingDrawing) restoreDrawing()
   })
   watch([canvasWidth, canvasHeight], () => {
     resizeCanvas()
@@ -860,15 +848,16 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
   )
 
   function initialize() {
+    isMounted = true
     resizeCanvas()
-    registerWidgetSerialization()
     restoreSettingsFromProperties()
-    restoreCanvas()
+    restoreDrawing()
   }
 
   onMounted(initialize)
 
   onUnmounted(() => {
+    isMounted = false
     if (rafId) {
       cancelAnimationFrame(rafId)
       rafId = null

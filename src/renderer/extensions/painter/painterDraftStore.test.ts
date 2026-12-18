@@ -1,0 +1,91 @@
+import { assert, describe, expect, it } from 'vitest'
+
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+
+import { usePainterDraftStore } from './painterDraftStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+
+const graph = '4b2f1a9e-7c3d-4e5f-8a6b-1c2d3e4f5a6b'
+const mask = widgetId(graph, toNodeId(1), 'mask')
+
+function drawing(content: string): Promise<Blob | null> {
+  return Promise.resolve(new Blob([content]))
+}
+
+describe('painterDraftStore', () => {
+  it('keeps a saved drawing until it is discarded', () => {
+    const store = usePainterDraftStore()
+    const image = drawing('stroke')
+
+    store.saveDraft(mask, 'painter/base.png [input]', image)
+    expect(store.getDraft(mask)).toEqual({
+      mask: 'painter/base.png [input]',
+      image
+    })
+
+    store.discardDraft(mask)
+    expect(store.getDraft(mask)).toBeUndefined()
+  })
+
+  it.for([
+    {
+      reset: 'clearGraph',
+      clear: () => useWidgetValueStore().clearGraph(graph)
+    },
+    {
+      reset: 'clearNode',
+      clear: () => useWidgetValueStore().clearNode(graph, toNodeId(1))
+    }
+  ])(
+    'keeps the drawing when the widget values are reset by $reset',
+    ({ clear }) => {
+      const store = usePainterDraftStore()
+      const image = drawing('stroke')
+      store.saveDraft(mask, '', image)
+
+      clear()
+
+      expect(store.getDraft(mask)).toEqual({ mask: '', image })
+    }
+  )
+
+  it('marks the uploaded drawing as matching the uploaded file', () => {
+    const store = usePainterDraftStore()
+    store.saveDraft(mask, '', drawing('stroke'))
+    const uploaded = store.getDraft(mask)
+    assert.exists(uploaded)
+
+    store.markUploaded(mask, uploaded, 'painter/uploaded.png')
+
+    expect(store.getDraft(mask)).toEqual({ mask: 'painter/uploaded.png' })
+  })
+
+  it('keeps a drawing made during the upload unsent, on top of the uploaded file', () => {
+    const store = usePainterDraftStore()
+    store.saveDraft(mask, '', drawing('first stroke'))
+    const uploaded = store.getDraft(mask)
+    assert.exists(uploaded)
+    const newer = drawing('second stroke')
+    store.saveDraft(mask, '', newer)
+
+    store.markUploaded(mask, uploaded, 'painter/uploaded.png')
+
+    expect(store.getDraft(mask)).toEqual({
+      mask: 'painter/uploaded.png',
+      image: newer
+    })
+  })
+
+  it('keeps a drawing discarded during the upload discarded', () => {
+    const store = usePainterDraftStore()
+    store.saveDraft(mask, '', drawing('stroke'))
+    const uploaded = store.getDraft(mask)
+    assert.exists(uploaded)
+    store.discardDraft(mask)
+
+    store.markUploaded(mask, uploaded, 'painter/uploaded.png')
+
+    expect(store.getDraft(mask)).toBeUndefined()
+  })
+})
