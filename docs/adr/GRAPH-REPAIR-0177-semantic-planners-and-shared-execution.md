@@ -60,3 +60,30 @@ precise reproduction of each rule's former offsets is not a requirement.
 The executor preserves retained link identity and validates endpoint updates as
 a batch. Extension callbacks can still mutate arbitrary external state. This
 separation does not promise transaction isolation or rollback of those effects.
+
+## Extension compatibility
+
+Repairs use exact boundary ports. A surviving endpoint can refuse a retained
+connection through its connection-admission callback. An input-redirection hook
+must accept the declared input; repair does not follow it to another slot.
+Creating a connection must not implicitly displace an occupied input or a
+single-link event output. Extensions should keep admission callbacks free of
+mutations and update connection-dependent state in `onConnectionsChange`.
+
+Failed batches disconnect provisional links and notify both endpoints with
+`connected=false`. A throwing observer does not suppress the other endpoint's
+notification or the remaining cleanup. Extensions must handle a connection
+followed by a disconnection when a later operation in the repair fails.
+
+Same-ID replacement runs the replacement node's `onAdded`, restores mapped
+widgets and invokes their callbacks, binds node-aware widgets, and notifies
+connected replacement inputs before graph-level node-added notifications.
+Each retained replacement input receives one connected notification. Surviving
+endpoints receive their retained-link notifications after replacement commit.
+Same-ID rewrites that consume incoming links are refused until their commit
+path supports explicit link removals.
+
+This lifecycle follows the extension-callback boundary in
+[ADR-ECS-0008](ECS-0008-entity-component-system.md). Repair extensions should
+read final widget values at graph-level node-added notification rather than
+depend on intermediate preparation state.

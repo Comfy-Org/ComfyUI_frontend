@@ -509,6 +509,266 @@ describe('folding Concatenate Text chains into Format Text', () => {
 })
 
 describe('applyGraphRewrite', () => {
+  it('refuses an input redirect without displacing its incumbent link', () => {
+    const graph = new LGraph()
+    const source = textSource(graph, 'Requested')
+    const incumbent = textSource(graph, 'Incumbent')
+    const target = textSink(graph)
+    target.addInput('other', 'STRING')
+    const original = incumbent.connect(0, target, 1)
+    target.onBeforeConnectInput = () => 1
+
+    expect(
+      applyGraphRewrite(graph, {
+        remove: [],
+        nodes: [],
+        connect: [
+          {
+            from: { node: source, slot: source.outputs[0] },
+            to: { node: target, slot: target.inputs[0] }
+          }
+        ]
+      })
+    ).toBe(false)
+    expect(inputLink(graph, target.id, 0)).toBeUndefined()
+    expect(inputLink(graph, target.id, 1)).toBe(original)
+    expect(graph.links.size).toBe(1)
+  })
+
+  it('preserves a connection installed by admission instead of implicitly replacing it', () => {
+    const graph = new LGraph()
+    const source = textSource(graph, 'Requested')
+    const incumbent = textSource(graph, 'Admission source')
+    const target = textSink(graph)
+    target.onConnectInput = vi
+      .fn(() => true)
+      .mockImplementationOnce(() => {
+        incumbent.connect(0, target, 0)
+        return true
+      })
+
+    expect(
+      applyGraphRewrite(graph, {
+        remove: [],
+        nodes: [],
+        connect: [
+          {
+            from: { node: source, slot: source.outputs[0] },
+            to: { node: target, slot: target.inputs[0] }
+          }
+        ]
+      })
+    ).toBe(false)
+    expect(inputLink(graph, target.id, 0)?.origin_id).toBe(incumbent.id)
+    expect(graph.links.size).toBe(1)
+  })
+
+  it('does not displace a surviving single-link event output', () => {
+    const graph = new LGraph()
+    const source = new LGraphNode('Events')
+    source.addOutput('event', LiteGraph.EVENT)
+    graph.add(source)
+    const incumbent = new LGraphNode('Incumbent')
+    incumbent.addInput('event', LiteGraph.ACTION)
+    graph.add(incumbent)
+    const target = new LGraphNode('Requested')
+    target.addInput('event', LiteGraph.ACTION)
+    graph.add(target)
+    const original = source.connect(0, incumbent, 0)
+    const previous = LiteGraph.allow_multi_output_for_events
+    onTestFinished(() => {
+      LiteGraph.allow_multi_output_for_events = previous
+    })
+    LiteGraph.allow_multi_output_for_events = false
+
+    expect(
+      applyGraphRewrite(graph, {
+        remove: [],
+        nodes: [],
+        connect: [
+          {
+            from: { node: source, slot: source.outputs[0] },
+            to: { node: target, slot: target.inputs[0] }
+          }
+        ]
+      })
+    ).toBe(false)
+    expect(inputLink(graph, incumbent.id, 0)).toBe(original)
+    expect(inputLink(graph, target.id, 0)).toBeUndefined()
+    expect(graph.links.size).toBe(1)
+  })
+
+  it('clears both surviving observers during rollback even if one throws', () => {
+    const graph = new LGraph()
+    const first = textSource(graph, 'First')
+    const second = textSource(graph, 'Second')
+    const firstSink = textSink(graph)
+    const secondSink = textSink(graph)
+    const connected = { source: false, target: false }
+    first.onConnectionsChange = (_type, _slot, value) => {
+      connected.source = value
+      if (!value) throw new Error('disconnect observer failed')
+    }
+    firstSink.onConnectionsChange = (_type, _slot, value) => {
+      connected.target = value
+    }
+    second.onConnectOutput = () => false
+
+    expect(
+      applyGraphRewrite(graph, {
+        remove: [],
+        nodes: [],
+        connect: [
+          {
+            from: { node: first, slot: first.outputs[0] },
+            to: { node: firstSink, slot: firstSink.inputs[0] }
+          },
+          {
+            from: { node: second, slot: second.outputs[0] },
+            to: { node: secondSink, slot: secondSink.inputs[0] }
+          }
+        ]
+      })
+    ).toBe(false)
+    expect(connected).toEqual({ source: false, target: false })
+    expect(graph.links.size).toBe(0)
+  })
+
+  it.for([
+    { name: 'incompatible type', type: 'INT', accepts: true },
+    { name: 'connection veto', type: 'STRING', accepts: false }
+  ])(
+    'refuses a retained link at a surviving input with $name',
+    ({ type, accepts }) => {
+      const graph = new LGraph()
+      const source = textSource(graph, 'Source')
+      const old = concatenate(graph, source, 'tail')
+      const target = new LGraphNode('Survivor')
+      const slot = target.addInput('value', type)
+      target.onConnectInput = () => accepts
+      graph.add(target)
+      const original = inputLink(graph, old.id, 0)
+
+      expect(
+        applyGraphRewrite(graph, {
+          remove: [old],
+          nodes: [],
+          inputs: [
+            {
+              from: { node: old, slot: old.inputs[0] },
+              to: { node: target, slot }
+            }
+          ]
+        })
+      ).toBe(false)
+      expect(graph.getNodeById(old.id)).toBe(old)
+      expect(inputLink(graph, old.id, 0)).toBe(original)
+      expect(inputLink(graph, target.id, 0)).toBeUndefined()
+    }
+  )
+
+  it('refuses same-ID replacement input drops before transferring ownership', () => {
+    const graph = new LGraph()
+    const source = textSource(graph, 'Source')
+    const old = concatenate(graph, source, 'tail')
+    const original = inputLink(graph, old.id, 0)
+
+    expect(
+      applyGraphRewrite(graph, {
+        remove: [],
+        nodes: [{ type: 'StringConcatenate', replaces: old, widgets: {} }],
+        inputs: [{ from: { node: old, slot: old.inputs[0] }, to: null }]
+      })
+    ).toBe(false)
+    expect(graph.getNodeById(old.id)).toBe(old)
+    expect(inputLink(graph, old.id, 0)).toBe(original)
+  })
+
+  it('refuses to implicitly consume a same-ID replacement self-link', () => {
+    const graph = new LGraph()
+    const old = concatenate(graph, 'left', 'right')
+    const original = old.connectSlots(
+      old.outputs[0],
+      old,
+      old.inputs[0],
+      undefined
+    )
+    assert.exists(original)
+    LiteGraph.registerNodeType('NoPorts', class extends LGraphNode {})
+
+    expect(
+      applyGraphRewrite(graph, {
+        remove: [],
+        nodes: [{ type: 'NoPorts', replaces: old, widgets: {} }]
+      })
+    ).toBe(false)
+    expect(graph.getNodeById(old.id)).toBe(old)
+    expect(inputLink(graph, old.id, 0)).toBe(original)
+  })
+
+  it('notifies a same-ID replacement input once for its retained link', () => {
+    const graph = new LGraph()
+    const source = textSource(graph, 'Source')
+    const old = concatenate(graph, source, 'tail')
+    const connected = vi.fn()
+    LiteGraph.registerNodeType(
+      'InputObserver',
+      class extends LGraphNode {
+        constructor() {
+          super('Input observer')
+          this.addInput('text', 'STRING')
+          this.onConnectionsChange = connected
+        }
+      }
+    )
+    const replacement: RewriteNode = {
+      type: 'InputObserver',
+      replaces: old,
+      widgets: {}
+    }
+    const original = inputLink(graph, old.id, 0)
+
+    expect(
+      applyGraphRewrite(graph, {
+        remove: [],
+        nodes: [replacement],
+        inputs: [
+          {
+            from: { node: old, slot: old.inputs[0] },
+            to: { node: replacement, input: 'text' }
+          }
+        ]
+      })
+    ).toBe(true)
+    expect(inputLink(graph, old.id, 0)).toBe(original)
+    expect(connected).toHaveBeenCalledTimes(1)
+  })
+
+  it.for([
+    { name: 'rounding prevents progress', x: 2 ** 60, width: 100 },
+    {
+      name: 'placement overflows',
+      x: Number.MAX_VALUE,
+      width: Number.MAX_VALUE
+    }
+  ])('refuses automatic placement when $name', ({ x, width }) => {
+    const graph = new LGraph()
+    const old = concatenate(graph, 'left', 'right')
+    old.pos = [x, 200]
+    const survivor = textSink(graph)
+    survivor.pos = [x, 200]
+    survivor.size = [width, 100]
+
+    expect(
+      applyGraphRewrite(graph, {
+        remove: [old],
+        nodes: [{ type: 'StringFormat', widgets: {} }]
+      })
+    ).toBe(false)
+    expect(graph.nodes).toEqual([old, survivor])
+    expect([...survivor.pos]).toEqual([x, 200])
+  })
+
   it.for([
     { accepts: true, linkCount: 2 },
     { accepts: false, linkCount: 0 }

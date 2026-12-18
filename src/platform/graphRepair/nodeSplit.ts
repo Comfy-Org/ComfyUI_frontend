@@ -4,7 +4,7 @@ import {
   isFloatInputSpec,
   isIntInputSpec
 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { toRaw } from 'vue'
+import { cloneDeep } from 'es-toolkit'
 
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -43,6 +43,7 @@ type NodeSplitSkipReason =
   | 'missingWidget'
   | 'invalidTemplate'
   | 'retainedData'
+  | 'failed'
 
 export interface NodeSplitPlan {
   rewrites: GraphRewrite[]
@@ -62,7 +63,7 @@ function widgetValues(
   for (const [name, from] of copies) {
     const widget = node.widgets?.find((widget) => widget.name === from)
     if (!widget) return undefined
-    values.set(name, structuredClone(toRaw(widget.value)))
+    values.set(name, structuredClone(cloneDeep(widget.value)))
   }
   return Object.fromEntries(values)
 }
@@ -90,7 +91,7 @@ function properties(
     (spec.copyProperties ?? []).flatMap((name) => {
       const value = node.properties[name]
       if (value === undefined) return []
-      return [[name, structuredClone(toRaw(value))]]
+      return [[name, structuredClone(cloneDeep(value))]]
     })
   )
 }
@@ -104,15 +105,19 @@ function splitNodes(
   if (blocker) return blocker
   if (rule.canRemove && !rule.canRemove(node)) return 'retainedData'
   const nodes = new Map<string, RewriteNode>()
-  for (const [key, spec] of Object.entries(rule.nodes)) {
-    const widgets = widgetValues(node, spec)
-    if (!widgets) return 'missingWidget'
-    if (outsideInputRange(spec.type, widgets)) return 'outOfRange'
-    nodes.set(key, {
-      type: spec.type,
-      widgets,
-      properties: properties(node, spec)
-    })
+  try {
+    for (const [key, spec] of Object.entries(rule.nodes)) {
+      const widgets = widgetValues(node, spec)
+      if (!widgets) return 'missingWidget'
+      if (outsideInputRange(spec.type, widgets)) return 'outOfRange'
+      nodes.set(key, {
+        type: spec.type,
+        widgets,
+        properties: properties(node, spec)
+      })
+    }
+  } catch {
+    return 'failed'
   }
   return nodes
 }
@@ -136,11 +141,11 @@ function splitTemplate(
   rule: NodeSplitRule,
   nodes: ReadonlyMap<string, RewriteNode>
 ) {
-  const inputEnd = ([key, input]: SplitEnd): InputEnd | undefined => {
+  function inputEnd([key, input]: SplitEnd): InputEnd | undefined {
     const node = nodes.get(key)
     return node && { node, input }
   }
-  const outputEnd = ([key, output]: SplitEnd): OutputEnd | undefined => {
+  function outputEnd([key, output]: SplitEnd): OutputEnd | undefined {
     const node = nodes.get(key)
     return node && { node, output }
   }

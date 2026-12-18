@@ -290,7 +290,7 @@ function generateDefaultMapping(
   }
 }
 
-export interface PreparedNodeReplacement {
+interface PreparedNodeReplacement {
   node: LGraphNode
   newNode: LGraphNode
   graph: LGraph
@@ -303,7 +303,8 @@ export interface PreparedNodeReplacement {
 
 export function prepareNodeReplacement(
   node: LGraphNode,
-  newNode: LGraphNode
+  newNode: LGraphNode,
+  snapshot?: ISerialisedNode
 ): PreparedNodeReplacement | undefined {
   const nodeGraph = node.graph
   if (!nodeGraph) return undefined
@@ -325,7 +326,7 @@ export function prepareNodeReplacement(
     return undefined
   }
 
-  const serialized = node.last_serialization ?? node.serialize()
+  const serialized = snapshot ?? node.last_serialization ?? node.serialize()
   if (serialized.title != null) newNode.title = serialized.title
   if (serialized.properties)
     newNode.properties = { ...newNode.properties, ...serialized.properties }
@@ -634,7 +635,7 @@ function replacePlaceholder(
   const effective = hasMapping
     ? replacement
     : { ...replacement, ...generateDefaultMapping(serialized, newNode) }
-  const prepared = prepareNodeReplacement(node, newNode)
+  const prepared = prepareNodeReplacement(node, newNode, serialized)
   if (!prepared) return false
   prepared.editorOnly = effective.editorOnly === true
   prepared.outputMapping = effective.output_mapping
