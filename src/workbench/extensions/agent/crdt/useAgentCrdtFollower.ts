@@ -803,7 +803,11 @@ function startAgentCrdtFollower(
     },
     () => transport.reconnect()
   )
-  type RefreshAttempt = { id: string; workflowId: string }
+  type RefreshAttempt = {
+    id: string
+    workflowId: string
+    expiresAt: number
+  }
   const refreshQueue: RefreshAttempt[] = []
   let refreshAwaitingSend: RefreshAttempt | null = null
   let refreshInFlight: RefreshAttempt | null = null
@@ -816,6 +820,22 @@ function startAgentCrdtFollower(
     refreshAttemptTimer = null
   }
 
+  function takeNextRefreshAttempt():
+    | { attempt: RefreshAttempt; timeoutMs: number }
+    | undefined {
+    for (;;) {
+      const attempt = refreshQueue.shift()
+      if (attempt === undefined) return
+      const timeoutMs = attempt.expiresAt - Date.now()
+      if (
+        attempt.workflowId === subscribedWorkflowId.value &&
+        isTargetActive.value &&
+        timeoutMs > 0
+      )
+        return { attempt, timeoutMs }
+    }
+  }
+
   function startNextRefreshAttempt(): void {
     if (
       refreshDisposed ||
@@ -823,29 +843,26 @@ function startAgentCrdtFollower(
       refreshInFlight !== null
     )
       return
-    const next = refreshQueue.shift()
+    const next = takeNextRefreshAttempt()
     if (next === undefined) return
-    if (
-      next.workflowId !== subscribedWorkflowId.value ||
-      !isTargetActive.value
-    ) {
-      startNextRefreshAttempt()
-      return
-    }
-    refreshAwaitingSend = next
+    refreshAwaitingSend = next.attempt
     refreshAttemptTimer = setTimeout(() => {
       refreshAttemptTimer = null
       refreshAwaitingSend = null
       refreshInFlight = null
       startNextRefreshAttempt()
-    }, STALE_AFTER_MS)
+    }, next.timeoutMs)
     lifecycle.refresh()
   }
 
   function enqueueRefreshAttempt(id: string): void {
     const workflowId = subscribedWorkflowId.value
     if (workflowId === null) return
-    refreshQueue.push({ id, workflowId })
+    refreshQueue.push({
+      id,
+      workflowId,
+      expiresAt: Date.now() + STALE_AFTER_MS
+    })
     startNextRefreshAttempt()
   }
 

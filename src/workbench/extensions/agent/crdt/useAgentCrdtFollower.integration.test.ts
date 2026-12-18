@@ -13,6 +13,13 @@ import { render } from '@testing-library/vue'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import {
+  toTurnId,
+  zAgentWsEvent
+} from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import type { AgentChatEvent } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
+import { createAgentEventTransport } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
+import { createAssistantMessage } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import {
@@ -38,6 +45,36 @@ let agentSocket = createFakeAgentSocket()
 
 function deliver(type: string, data: unknown): void {
   agentSocket.receive(type, data)
+}
+
+function partialRunScript(callId: string): AgentChatEvent {
+  const event = zAgentWsEvent.parse({
+    type: 'agent_tool_call',
+    data: {
+      tool_call_id: callId,
+      tool_name: 'run_script',
+      status: 'error',
+      error_code: 'edits_partial',
+      workflow_id: WORKFLOW_ID,
+      op_ids: [`op-${callId}`],
+      doc_seq: 8,
+      doc_lineage_seq: 3,
+      edit_outcome: {
+        state: 'partial',
+        staged_count: 2,
+        applied_count: 1,
+        remaining_count: 1,
+        failed_index: 1,
+        failure_code: 'invalid_slot',
+        requires_canvas_refresh: true
+      },
+      message_id: 'message-1',
+      thread_id: 'thread-1'
+    }
+  })
+  if (event.type !== 'agent_tool_call')
+    throw new TypeError('Expected a parsed agent tool call')
+  return event
 }
 
 describe('useAgentCrdtFollower over a live graph', () => {
@@ -213,6 +250,66 @@ describe('useAgentCrdtFollower over a live graph', () => {
         { workflowId: WORKFLOW_ID, seq: 0, lineageSeq: 3 }
       ])
       expect(subscribeFrames()).toHaveLength(framesBeforeExpiry + 1)
+    } finally {
+      view.unmount()
+    }
+  })
+
+  it('does not send queued refreshes after their recovery owners expire', () => {
+    let follower!: ReturnType<typeof useAgentCrdtFollower>
+    const view = render(
+      defineComponent({
+        setup() {
+          follower = useAgentCrdtFollower(ref(WORKFLOW_ID), {
+            transport: agentSocket.transport
+          })
+          return () => null
+        }
+      }),
+      { global: { plugins: [getActivePinia()!] } }
+    )
+    const subscribeFrames = () =>
+      sent.filter((frame) => JSON.parse(frame).type === 'doc_subscribe')
+
+    try {
+      deliver('doc_subscribed', {
+        v: 1,
+        workflow_id: WORKFLOW_ID,
+        ok: true,
+        seq: 0,
+        lineage_seq: 3
+      } satisfies DocSubscribedData)
+      sent.length = 0
+
+      const message = createAssistantMessage(toTurnId('turn-1'))
+      const eventTransport = createAgentEventTransport(
+        message,
+        vi.fn(),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        ({ workflowId, refreshAttemptId }) => {
+          if (workflowId !== WORKFLOW_ID) return false
+          follower.refreshSubscription(refreshAttemptId)
+          return true
+        }
+      )
+      eventTransport.ingest(partialRunScript('call-a'))
+      eventTransport.ingest(partialRunScript('call-b'))
+      eventTransport.ingest(partialRunScript('call-c'))
+
+      expect(subscribeFrames()).toHaveLength(1)
+      vi.advanceTimersByTime(STALE_AFTER_MS)
+      expect(
+        message.parts.flatMap((part) =>
+          part.type === 'tool' ? [part.partialEdit?.recovery] : []
+        )
+      ).toEqual(['unavailable', 'unavailable', 'unavailable'])
+
+      vi.advanceTimersByTime(STALE_AFTER_MS)
+      expect(subscribeFrames()).toHaveLength(3)
     } finally {
       view.unmount()
     }
