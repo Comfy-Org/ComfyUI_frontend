@@ -5,6 +5,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 
 import type { MissingPackGroup } from './useErrorGroups'
 
@@ -15,13 +16,17 @@ export function useBuildInstall(
   const platformFrames = usePlatformFrameStore()
   const workflows = useWorkflowStore()
   const missingNodes = useMissingNodesErrorStore()
+  const executionErrorStore = useExecutionErrorStore()
 
-  const workflowLacksNodes = computed(
-    () =>
+  const workflowLacksNodes = computed(() => {
+    const viewedRootGraphId = executionErrorStore.viewedDiagnostics?.rootGraphId
+    return (
       toValue(missingPackGroups).length > 0 ||
-      missingNodes.missingNodesError !== null ||
+      (viewedRootGraphId !== undefined &&
+        missingNodes.missingNodesErrorFor(viewedRootGraphId) !== null) ||
       !!workflows.activeWorkflow?.pendingWarnings?.missingNodeTypes?.length
-  )
+    )
+  })
   const lacksOnlyModels = computed(
     () => !workflowLacksNodes.value && toValue(missingModelGroups).length > 0
   )
