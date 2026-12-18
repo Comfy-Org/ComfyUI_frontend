@@ -23,9 +23,9 @@ import {
 import { renderLayoutGallery } from '@e2e/reporters/nodes2Acceptance/layoutGallery'
 import {
   isAcceptanceProject,
+  isAssertionFailure,
   orderedSections,
   renderReport,
-  isAssertionFailure,
   summarizeError
 } from '@e2e/reporters/nodes2Acceptance/report'
 import {

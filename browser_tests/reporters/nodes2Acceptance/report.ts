@@ -74,13 +74,13 @@ const SECTIONS: Record<string, { title: string; note: string }> = {
 
 export const isAcceptanceProject = (project: string) => project in SECTIONS
 
-/** The assertion label and expected/received lines of a Playwright error. */
 /** Whether a failure came from an `expect` check rather than from setup or a thrown error. */
 export const isAssertionFailure = (message: string) =>
   stripVTControlCharacters(message)
     .split('\n')
     .some((line) => /^(Error:\s*)?expect(\.\w+)?\(/.test(line.trim()))
 
+/** The assertion label and expected/received lines of a Playwright error. */
 export function summarizeError(message: string): string {
   const lines = stripVTControlCharacters(message)
     .split('\n')
@@ -209,8 +209,11 @@ function invalidResult(tested: RefRuns[]): string | undefined {
     return `Litegraph control failed, so the Nodes 2.0 result is not valid: ${classicFailure.error}`
   const failedBeforeCheck = tested
     .filter((entry) => entry.ref.litegraphConstant)
-    .flatMap((entry) => entry.subject)
-    .find((run) => run.status === 'failed' && run.failedAtCheck === false)
+    .map((entry) => entry.subject.filter((run) => run.status === 'failed'))
+    .find(
+      (failed) =>
+        failed.length > 0 && failed.every((run) => run.failedAtCheck === false)
+    )?.[0]
   if (failedBeforeCheck)
     return `Test failed before reaching its check: ${failedBeforeCheck.error}`
   const incompleteComparison = tested

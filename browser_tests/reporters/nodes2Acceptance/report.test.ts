@@ -167,6 +167,28 @@ describe('buildSection', () => {
     }
   )
 
+  it('fails a LiteGraph-constant row whose retries fail at the check after one setup failure', () => {
+    const row = rowNamed(
+      rows([
+        recorded({
+          renderer: 'nodes2',
+          status: 'failed',
+          error: 'Failed to setup settings: Internal Server Error',
+          failedAtCheck: false
+        }),
+        recorded({
+          renderer: 'nodes2',
+          status: 'failed',
+          error: 'Expected: 20',
+          failedAtCheck: true
+        })
+      ]),
+      ROW_HEIGHT_REQUIREMENT
+    )
+
+    expect(row.nodes2).toBe('fail')
+  })
+
   it('judges a row without its compatibility-pack stand-in checks when they did not run', () => {
     const tests = [
       'Image Adjuster hides its original inputs',

@@ -193,15 +193,20 @@ export class Nodes2PerfHelper {
       const reported = await this.measureTyping(keys)
       return {
         p90: keyLatencyPercentile(reported, keys, 90),
+        slowest: Math.max(KEY_TIMING_THRESHOLD_MS, ...reported),
         measured: reported.length
       }
     })
-    const measured = (renderer: RendererName) =>
-      samples[renderer].map((sample) => sample.measured).join(', ')
+    const perRun = (field: 'p90' | 'slowest' | 'measured') =>
+      `Litegraph ${samples.classic.map((sample) => sample[field]).join(', ')}; Nodes 2.0 ${samples['Nodes 2.0'].map((sample) => sample[field]).join(', ')}`
     return {
       ...compareRenderers(samples, (sample) => sample.p90),
       floor: KEY_TIMING_THRESHOLD_MS,
-      note: `keys measured at ${KEY_TIMING_THRESHOLD_MS} ms or more, of ${keys} per run: Litegraph ${measured('classic')}; Nodes 2.0 ${measured('Nodes 2.0')}`
+      note: [
+        `p90 ms per run, from Event Timing durations rounded to 8 ms: ${perRun('p90')}`,
+        `slowest key ms per run: ${perRun('slowest')}`,
+        `keys measured at ${KEY_TIMING_THRESHOLD_MS} ms or more, of ${keys} per run: ${perRun('measured')}`
+      ].join('; ')
     }
   }
 
