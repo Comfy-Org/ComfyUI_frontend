@@ -408,7 +408,7 @@ void nextTick(() => {
 const onGraphReady = () => {
   graphReady.value = true
   runWhenGlobalIdle(() => {
-    if (isCloud) void loadTopUpDialogs()
+    if (isCloud) loadTopUpDialogs()
 
     // Track user login when app is ready in graph view (cloud only)
     if (isCloud && authStore.isAuthenticated && !hasTrackedLogin) {

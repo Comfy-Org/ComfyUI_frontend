@@ -50,21 +50,42 @@ const DENIED_TOP_UP_OUTCOME: Record<
   unresolved: { toast: 'subscription.planUnavailable.billingStateUnknown' }
 }
 
-export async function loadTopUpDialogs() {
-  const [member, addCredits, workspaceTopUp] = await Promise.allSettled([
-    import('@/platform/billing/components/InsufficientCreditsMemberDialog.vue'),
-    import('@/platform/billing/components/AddCreditsDialogContent.vue'),
-    import('@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue')
-  ])
+function defaultExport(module: { default: Component }) {
+  return module.default
+}
+
+function loadFailed() {
+  return null
+}
+
+export function loadTopUpDialogs() {
   return {
-    memberDialog: member.status === 'fulfilled' ? member.value.default : null,
+    memberDialog:
+      import('@/platform/billing/components/InsufficientCreditsMemberDialog.vue').then(
+        defaultExport,
+        loadFailed
+      ),
     addCreditsDialog:
-      addCredits.status === 'fulfilled' ? addCredits.value.default : null,
+      import('@/platform/billing/components/AddCreditsDialogContent.vue').then(
+        defaultExport,
+        loadFailed
+      ),
     workspaceTopUpDialog:
-      workspaceTopUp.status === 'fulfilled'
-        ? workspaceTopUp.value.default
-        : null
+      import('@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue').then(
+        defaultExport,
+        loadFailed
+      )
   }
+}
+
+function showDialogLoadFailed() {
+  useToast().error(t('credits.topUp.dialogLoadFailed'))
+}
+
+function showMemberOutOfCredits() {
+  useToast().error(t('credits.insufficient.memberTitle'), {
+    description: t('credits.insufficient.memberDescription')
+  })
 }
 
 function isSameWorkspaceLater(): () => boolean {
@@ -94,26 +115,32 @@ function trackAddCreditsClicked(options?: TopUpCreditsDialogOptions) {
 export function useBillingDialogs() {
   const dialogStore = useDialogStore()
 
-  function showLoadedDialog(
-    options: Omit<ShowDialogOptions, 'component'> & {
-      component: Component | null
+  async function showLoadedDialog(
+    isOpeningCurrent: () => boolean,
+    {
+      component,
+      onLoadFailed = showDialogLoadFailed,
+      ...options
+    }: Omit<ShowDialogOptions, 'component'> & {
+      component: Promise<Component | null>
+      onLoadFailed?: () => void
     }
   ) {
-    const { component } = options
-    if (component) return dialogStore.showDialog({ ...options, component })
-    useToast().error(t('credits.topUp.dialogLoadFailed'))
+    const loaded = await component
+    if (!isOpeningCurrent()) return undefined
+    if (loaded) return dialogStore.showDialog({ ...options, component: loaded })
+    onLoadFailed()
     return undefined
   }
 
   async function showTopUpCreditsDialog(options?: TopUpCreditsDialogOptions) {
     trackAddCreditsClicked(options)
     const isOpeningCurrent = isSameWorkspaceLater()
-    const dialogsLoad = loadTopUpDialogs()
+    const { memberDialog, addCreditsDialog, workspaceTopUpDialog } =
+      loadTopUpDialogs()
     const { canTopUp, topUpDenial, isReady, initialize } =
       useBillingCapabilities()
     if (!isReady.value) await initialize()
-    const { memberDialog, addCreditsDialog, workspaceTopUpDialog } =
-      await dialogsLoad
     if (!isOpeningCurrent()) return
     if (!isReady.value) return
 
@@ -124,9 +151,10 @@ export function useBillingDialogs() {
     if (!canTopUp.value) {
       const outcome = DENIED_TOP_UP_OUTCOME[topUpDenial.value ?? 'unresolved']
       if (outcome === 'member') {
-        return showLoadedDialog({
+        return showLoadedDialog(isOpeningCurrent, {
           key: 'insufficient-credits-member',
           component: memberDialog,
+          onLoadFailed: showMemberOutOfCredits,
           props: {
             onClose: () =>
               dialogStore.closeDialog({ key: 'insufficient-credits-member' })
@@ -148,7 +176,7 @@ export function useBillingDialogs() {
 
     const opensAddCreditsDialog =
       useFeatureFlags().flags.billingNewUxEnabled || opensLocalBillingHandoff()
-    return showLoadedDialog({
+    return showLoadedDialog(isOpeningCurrent, {
       key: 'top-up-credits',
       component: opensAddCreditsDialog
         ? addCreditsDialog
