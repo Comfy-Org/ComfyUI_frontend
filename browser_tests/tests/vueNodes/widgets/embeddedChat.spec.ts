@@ -1,4 +1,5 @@
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
+import { EmbeddedChat } from '@e2e/fixtures/components/EmbeddedChat'
 import { conversationFilename } from '@e2e/fixtures/data/embeddedChat'
 import { embeddedChatFixture as test } from '@e2e/fixtures/embeddedChatFixture'
 
@@ -14,18 +15,8 @@ test.describe(
       comfyPage,
       chatServer
     }) => {
-      const chat = comfyPage.page.getByRole('region', {
-        name: 'Chat',
-        exact: true
-      })
-      const conversation = chat.getByRole('log', { name: 'Conversation' })
-      const entries = conversation.getByRole('article')
-      const message = chat.getByRole('textbox', {
-        name: 'Message',
-        exact: true
-      })
-      const send = chat.getByRole('button', { name: 'Send', exact: true })
-      const status = chat.getByRole('status')
+      const chat = new EmbeddedChat(comfyPage.page)
+      const { conversation, entries, message, send, status } = chat
       const firstPrompt = 'Remember this code: ORCHID-42.'
       const firstReply = 'I will remember your code.'
       const secondPrompt = 'What code did I ask you to remember?'
@@ -56,6 +47,7 @@ test.describe(
         await expect(entries).toHaveText(transcript.slice(0, 2), {
           useInnerText: true
         })
+        await chat.expectYoursRightOfReply(firstPrompt, firstReply)
         await expect(status).toHaveText('One run = one turn')
       })
 
@@ -71,6 +63,7 @@ test.describe(
           return code ? `Your code was ${code}.` : 'I do not know your code.'
         })
         await expect(entries).toHaveText(transcript, { useInnerText: true })
+        await chat.expectYoursRightOfReply(secondPrompt, secondReply)
         await expect(status).toHaveText('One run = one turn')
       })
 
@@ -88,6 +81,7 @@ test.describe(
         ])
         await expect(conversation).toBeVisible()
         await expect(entries).toHaveText(transcript, { useInnerText: true })
+        await chat.expectYoursRightOfReply(firstPrompt, firstReply)
         await expect(message).toHaveValue('')
       })
     })
