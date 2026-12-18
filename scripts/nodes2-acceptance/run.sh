@@ -34,6 +34,11 @@ if [[ -n $upstream_patches ]]; then
     patch_args+=(--staged-patch "$staged")
   done
 fi
+startup_attempts="${NODES2_ACCEPTANCE_STARTUP_ATTEMPTS:-90}"
+[[ $startup_attempts =~ ^[1-9][0-9]*$ ]] || {
+  echo "NODES2_ACCEPTANCE_STARTUP_ATTEMPTS must be a whole number above 0, not '$startup_attempts'" >&2
+  exit 2
+}
 if [[ ${#staged_patches[@]} -gt 0 ]]; then
   (cd "$repo_root" && pnpm exec tsx "$here/setupPacks.ts" --check "${patch_args[@]}")
 fi

@@ -145,6 +145,21 @@ describe('acceptance runner', () => {
     )
   })
 
+  it('rejects invalid readiness attempts before building anything', async () => {
+    const f = runnerFixture()
+    f.script(`${f.root}/bin/pnpm`, 'echo "$*" >>"$FIXTURE/pnpm"')
+    const run = await result(`${f.scripts}/run.sh`, [], {
+      ...f.env,
+      NODES2_ACCEPTANCE_TEST_BUILD: '',
+      NODES2_ACCEPTANCE_STARTUP_ATTEMPTS: 'abc'
+    })
+    expect(run.code).toBe(2)
+    expect(run.stderr).toContain(
+      "NODES2_ACCEPTANCE_STARTUP_ATTEMPTS must be a whole number above 0, not 'abc'"
+    )
+    expect(existsSync(`${f.root}/pnpm`)).toBe(false)
+  })
+
   it('allocates different implicit identities with a fixed timestamp', async () => {
     const f = runnerFixture()
     const env = { ...f.env, NODES2_ACCEPTANCE_PROJECTS: 'inputs' }
