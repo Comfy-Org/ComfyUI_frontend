@@ -8604,6 +8604,14 @@
         "name": "images",
         "tooltip": "選用的參考影像，最多 14 張。"
       },
+      "input_detail": {
+        "name": "輸入細節",
+        "tooltip": "模型從每張輸入影像讀取的細節量。這很少改變結果；較高等級的成本會略高。'auto' 使用 Google 的預設值（高）。使用遮罩時，影像 1 一律使用預設值。"
+      },
+      "mask": {
+        "name": "遮罩",
+        "tooltip": "以白色塗繪影像 1 中應變更的部分（包括陰影），且只描述該項變更。灰階值高於 50% 視為白色，因此柔邊沒有效果，且編輯結果可能會稍微超出邊緣進行混合。輸出會保留影像 1 的尺寸，必要時會調整至 512 x 512 到 2048 x 2048 的範圍內；會忽略解析度。"
+      },
       "prompt": {
         "name": "prompt",
         "tooltip": "描述要生成的影像或要套用之編輯的文字提示詞。"
@@ -8624,7 +8632,7 @@
       },
       "system_prompt": {
         "name": "system_prompt",
-        "tooltip": "用以規範 AI 行為的基礎指令。"
+        "tooltip": "用於規範 AI 行為的基本指示。使用遮罩時不會傳送：Google 的遮罩編輯不接受系統提示詞。"
       },
       "thinking_level": {
         "name": "thinking_level"
@@ -8681,6 +8689,26 @@
       "1": {
         "name": "影像",
         "tooltip": "Google 對最終設計的原始渲染結果。"
+      }
+    }
+  },
+  "GeminiNanoBanana3Upscale": {
+    "description": "使用 Gemini Nano Banana 3 放大影像。模型會重新繪製精細細節，因此小型文字和紋理可能會改變。",
+    "display_name": "Gemini Nano Banana 3 放大",
+    "inputs": {
+      "image": {
+        "name": "影像",
+        "tooltip": "批次中的每張影像都會分別放大並分別計費。"
+      },
+      "resolution": {
+        "name": "解析度",
+        "tooltip": "2K：2 倍，最高約 4 MP。4K：對最高約 2 MP 的輸入為 4 倍，否則為 2 倍，最高約 16.7 MP。8K：4 倍，需要輸入大於約 2 MP，或長邊為 4096 px。已達上限的輸入會以限制尺寸傳回，該尺寸可能小於輸入尺寸。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "影像",
+        "tooltip": "相同尺寸的影像會作為一個批次輸出。若尺寸不同，每張影像會分別輸出，且後續節點會針對每張影像執行一次。"
       }
     }
   },
@@ -10406,6 +10434,270 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DImageToModelNode": {
+    "description": "使用 Hi3D v3.0 從單張影像生成 3D 模型。",
+    "display_name": "Hi3D：影像轉模型",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "image": {
+        "name": "影像"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "Flash 最快，並會自行選擇面數。"
+      },
+      "model_format": {
+        "name": "格式"
+      },
+      "model_remove_background": {
+        "name": "移除背景"
+      },
+      "model_seed": {
+        "name": "種子"
+      },
+      "model_texture": {
+        "name": "紋理"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "3D 模型",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DImageToReliefNode": {
+    "description": "使用 Hi3D 將影像轉換為可列印的浮雕網格。尺寸單位為毫米。",
+    "display_name": "Hi3D：影像轉浮雕",
+    "inputs": {
+      "background": {
+        "name": "背景",
+        "tooltip": "「移除」會沿主體輪廓裁切浮雕；「保留」會在底板上建立浮雕。"
+      },
+      "background_strength": {
+        "name": "強度"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "format": {
+        "name": "格式"
+      },
+      "height_mm": {
+        "name": "高度（毫米）",
+        "tooltip": "浮雕高度。"
+      },
+      "image": {
+        "name": "影像"
+      },
+      "model": {
+        "name": "模型"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子控制節點是否應重新執行；無論種子為何，結果都不具確定性。"
+      },
+      "style": {
+        "name": "風格"
+      },
+      "width_mm": {
+        "name": "寬度（毫米）",
+        "tooltip": "整張影像的寬度，包括透明邊界。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMultiViewToModelNode": {
+    "description": "使用 Hi3D v3.0，根據前視圖以及可選的後、左、右視圖生成 3D 模型。",
+    "display_name": "Hi3D：多視角轉模型",
+    "inputs": {
+      "back": {
+        "name": "後"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "front": {
+        "name": "前"
+      },
+      "left": {
+        "name": "左"
+      },
+      "model": {
+        "name": "模型"
+      },
+      "model_face_count": {
+        "name": "face_count"
+      },
+      "model_format": {
+        "name": "格式"
+      },
+      "model_remove_background": {
+        "name": "remove_background"
+      },
+      "model_seed": {
+        "name": "種子"
+      },
+      "model_texture": {
+        "name": "紋理"
+      },
+      "right": {
+        "name": "右"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMulticolorModelNode": {
+    "description": "使用 Hi3D 將帶有紋理的模型簡化為少數幾種純色，以進行多材料 3D 列印。",
+    "display_name": "Hi3D：多色模型",
+    "inputs": {
+      "colors": {
+        "name": "顏色",
+        "tooltip": "0 會使用所需數量的顏色。"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "format": {
+        "name": "格式",
+        "tooltip": "3MF 可在切片軟體中開啟；無法預覽。"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "帶有紋理的 GLB 模型。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子控制節點是否應重新執行；無論種子為何，結果皆不具決定性。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DSplitModelNode": {
+    "description": "使用 Hi3D 將模型切割為可列印的零件。每個零件都是 GLB 中獨立的網格。",
+    "display_name": "Hi3D：分割模型",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "mode": {
+        "name": "模式"
+      },
+      "mode_joint": {
+        "name": "joint"
+      },
+      "mode_merge_joints": {
+        "name": "merge_joints"
+      },
+      "mode_template": {
+        "name": "template"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "最大 200 MB 的 GLB、STL 或 OBJ 模型。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子控制節點是否應重新執行；無論種子為何，結果皆不具決定性。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelMultiViewNode": {
+    "description": "使用 Hi3D 依據正面視圖及可選的背面、左側與右側視圖為現有 GLB 模型繪製材質。會保留幾何結構。",
+    "display_name": "Hi3D：紋理模型（多視角）",
+    "inputs": {
+      "back": {
+        "name": "背面"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "front": {
+        "name": "正面"
+      },
+      "left": {
+        "name": "左側"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "任何 GLB 模型，無論是否已有材質。"
+      },
+      "pbr": {
+        "name": "pbr",
+        "tooltip": "加入金屬度－粗糙度貼圖。"
+      },
+      "right": {
+        "name": "右側"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子可控制節點是否應重新執行；無論種子為何，結果皆不具決定性。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelNode": {
+    "description": "使用 Hi3D 依據一張參考影像為現有 GLB 模型繪製材質。會保留幾何結構。",
+    "display_name": "Hi3D：模型材質",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "image": {
+        "name": "影像"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "Flash 會產生 4096 px 材質，Quality 則為 8192 px。"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "任何 GLB 模型，無論是否已有材質。"
+      },
+      "pbr": {
+        "name": "pbr",
+        "tooltip": "加入金屬度－粗糙度貼圖。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子可控制節點是否應重新執行；無論種子為何，結果皆不具決定性。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -15541,11 +15833,15 @@
     }
   },
   "LtxApiVideoAlphaGen": {
-    "description": "擷取與輸入影片逐影格相符的灰階 Alpha 遮罩（白色為前景）。使用 Get Video Components 和 Image To Mask 將其轉換為 mask。不會保留音訊。",
+    "description": "逐幀擷取與輸入影片相符的灰階 Alpha 遮罩（白色為前景）。可選的遮罩可指定要去背的主體。使用 Get Video Components 與 Image To Mask 將去背遮罩轉換為 mask。不會保留音訊。",
     "display_name": "LTX Video AlphaGen",
     "inputs": {
       "control_after_generate": {
         "name": "生成後控制"
+      },
+      "mask_count": {
+        "name": "mask_count",
+        "tooltip": "要傳送多少個主體遮罩。設為 0 時，LTX 會對主要主體去背。從第 0 幀的遮罩開始；在片段中分散加入更多遮罩，可持續追蹤快速移動的主體。"
       },
       "seed": {
         "name": "種子",
@@ -15553,7 +15849,7 @@
       },
       "video": {
         "name": "影片",
-        "tooltip": "最長 10 秒，任一方向最高 3840x2160。"
+        "tooltip": "任一方向的解析度最高為 3840x2160，短邊至少為 480。1080p 最多 3072 幀、1440p 最多 2800 幀，4K 最多 720 幀。"
       }
     },
     "outputs": {
@@ -15581,6 +15877,40 @@
       "video": {
         "name": "影片",
         "tooltip": "初步合成結果：已放置於素材畫面上的元素。每秒 20 至 60 影格，最長 20 秒；橫向或直向皆至少 448x256、至多 3840x2176。1080p 最多 761 個影格，1440p 最多 417 個影格，4K 最多 185 個影格。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoLayoutToRender": {
+    "description": "將 3D 版面配置（例如黏土渲染或視窗 playblast）渲染成參考影像的風格。版面配置決定鏡頭、動作與時序；風格影像會成為第一幀。會保留尺寸、幀率、幀數與音訊。",
+    "display_name": "LTX 影片版面配置轉渲染",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "keyframes": {
+        "name": "關鍵影格",
+        "tooltip": "要額外固定到片段中的已渲染版面配置影格數量。"
+      },
+      "look": {
+        "name": "風格",
+        "tooltip": "以最終風格渲染的版面配置第一幀，例如使用影像編輯模型。會以中央裁切方式配合影片。若風格顯示其他場景，會取代版面配置的內容。"
+      },
+      "prompt": {
+        "name": "提示詞",
+        "tooltip": "描述渲染結果。風格影像會主導結果，因此當它與版面配置相符時，預設值即可運作。即使版面配置中沒有，這裡命名的物件仍可能出現。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "用於決定節點是否應重新執行的種子；無論種子為何，實際結果皆為非決定性的。"
+      },
+      "video": {
+        "name": "影片",
+        "tooltip": "版面配置。每秒 20 至 60 幀，最多 385 幀，長邊最高 1920，短邊至少 512。"
       }
     },
     "outputs": {
@@ -24410,6 +24740,43 @@
       }
     }
   },
+  "RecastProNode": {
+    "description": "將影片中的一或兩個人物或動物替換為您照片中的人物或動物，同時保留影片的動作、鏡頭、剪輯與聲音。",
+    "display_name": "Recast Pro",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "keep_original_outfit": {
+        "name": "保留原始服裝",
+        "tooltip": "開啟：新人物一律保留所替換人物的衣著。關閉：除非提示詞要求使用照片中的服裝，否則仍會保留。"
+      },
+      "prompt": {
+        "name": "提示詞",
+        "tooltip": "選填：指定誰要變成誰。請以 @Image1、@Image2、... 指涉照片，例如「將左邊的男子替換為 @Image1，並將女子替換為 @Image2。」必須為每張照片命名，或完全不命名。最多兩個人物或動物。"
+      },
+      "reference_images": {
+        "name": "參考影像",
+        "tooltip": "新人物或動物的一至十張照片，或兩個新人物或動物的照片，至少 256x256，長寬比須介於 0.4 至 2.5。若未提供提示詞，所有照片必須顯示同一個人物或動物。"
+      },
+      "resolution": {
+        "name": "解析度"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子控制節點是否應重新執行；無論種子為何，結果皆為非決定性的。"
+      },
+      "video": {
+        "name": "影片",
+        "tooltip": "來源影片，長度為 5 至 45 秒，至少 256x256。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "RecordAudio": {
     "display_name": "錄製音訊",
     "inputs": {
@@ -29411,7 +29778,7 @@
       },
       "generate_type": {
         "name": "generate_type",
-        "tooltip": "Geometry 僅會以 GLB 格式傳回未貼圖的網格。"
+        "tooltip": "Geometry 僅以 GLB 傳回未貼圖的網格，OBJ 輸出也會隨之包含該網格。"
       },
       "generate_type_bake_lighting": {
         "name": "bake_lighting"
@@ -29479,7 +29846,7 @@
       },
       "generate_type": {
         "name": "生成類型",
-        "tooltip": "幾何只會以 GLB 格式回傳無紋理網格。"
+        "tooltip": "Geometry 僅以 GLB 傳回未貼圖的網格，OBJ 輸出也會隨之包含該網格。"
       },
       "generate_type_bake_lighting": {
         "name": "烘焙光照"
@@ -30289,7 +30656,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "使用檢查點的多 Token 預測頭進行推測解碼。沒有 MTP 權重時無效果。auto 會依觀察到的 Token 匹配情況與執行成本調整草稿深度和寬度；2-5 會固定草稿深度；tree 模式則同時固定寬度與深度。採樣輸出仍維持正確分布，但相同種子下會與非 MTP 輸出不同。"
+        "tooltip": "推測式解碼。auto 會在可用時使用自適應原生 MTP。dflash8 與 dflash16 會固定內建 DFlash 的驗證寬度；dflash auto 會在兩者之間自適應調整。off 使用一般生成。即使使用相同種子，取樣輸出也會與一般生成不同。"
       },
       "prompt": {
         "name": "提示詞"
@@ -30367,7 +30734,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "使用檢查點的多 Token 預測頭進行推測解碼。沒有 MTP 權重時無效果。auto 會依觀察到的 Token 匹配情況與執行成本調整草稿深度和寬度；2-5 會固定草稿深度；tree 模式則同時固定寬度與深度。採樣輸出仍維持正確分布，但相同種子下會與非 MTP 輸出不同。"
+        "tooltip": "推測式解碼。auto 會在可用時使用自適應原生 MTP。dflash8 與 dflash16 會固定內建 DFlash 的驗證寬度；dflash auto 會在兩者之間自適應調整。off 使用一般生成。即使使用相同種子，取樣輸出也會與一般生成不同。"
       },
       "prompt": {
         "name": "提示詞"
@@ -30445,7 +30812,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "使用檢查點的多詞元預測頭進行推測式解碼。沒有 MTP 權重時不會有效果。auto 會根據觀察到的詞元匹配情況與執行成本，自動調整草稿深度和廣度；2-5 會固定草稿深度；樹狀模式會同時固定廣度與深度。採樣輸出仍會維持正確的分布，但即使使用相同種子，也會與非 MTP 輸出不同。"
+        "tooltip": "推測式解碼。auto 會在可用時使用自適應原生 MTP。dflash8 與 dflash16 會固定內建 DFlash 的驗證寬度；dflash auto 會在兩者之間自適應調整。off 使用一般生成。即使使用相同種子，取樣輸出也會與一般生成不同。"
       },
       "prompt": {
         "name": "提示詞"
@@ -31287,7 +31654,7 @@
       },
       "quad": {
         "name": "四邊形",
-        "tooltip": "四邊形網格輸出。Tripo 會將四邊形網格以 FBX 提供，因此結果會出現在 FBX 輸出，而 GLB 輸出會保持空白。"
+        "tooltip": "四邊形網格輸出。Tripo 會以 FBX 提供四邊形網格。"
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31327,11 +31694,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "啟用 quad 時為空白。"
+        "tooltip": "Tripo 傳回的模型：啟用 quad 時為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "僅在啟用 quad 時才會填入。"
+        "tooltip": "Tripo 傳回的模型：啟用 quad 時為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       }
     }
   },
@@ -31368,7 +31735,7 @@
       },
       "quad": {
         "name": "四邊形網格",
-        "tooltip": "四邊形網格輸出。Tripo 會以 FBX 提供四邊形網格，因此結果會出現在 FBX 輸出，GLB 輸出會保持空白。"
+        "tooltip": "四邊形網格輸出。Tripo 會以 FBX 提供四邊形網格。"
       },
       "smart_low_poly": {
         "name": "智慧低多邊形",
@@ -31400,11 +31767,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "啟用四邊形網格時為空白。"
+        "tooltip": "Tripo 傳回的模型：啟用 quad 時為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "僅在啟用四邊形網格時填入。"
+        "tooltip": "Tripo 傳回的模型：啟用 quad 時為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       }
     }
   },
@@ -31524,7 +31891,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "四邊形網格輸出。Tripo 會將四邊形網格以 FBX 提供，因此結果會出現在 FBX 輸出，而 GLB 輸出會保持空白。"
+        "tooltip": "四邊形網格輸出。Tripo 會以 FBX 提供四邊形網格。"
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31560,11 +31927,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "啟用 quad 時為空。"
+        "tooltip": "Tripo 傳回的模型：啟用 quad 時為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "僅在啟用 quad 時才會填入。"
+        "tooltip": "Tripo 傳回的模型：啟用 quad 時為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       }
     }
   },
@@ -31786,11 +32153,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "啟用 quad 時為空。"
+        "tooltip": "Tripo 傳回的模型：啟用 quad 時為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "僅在啟用 quad 時填入。"
+        "tooltip": "Tripo 傳回的模型：啟用 quad 時為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       }
     }
   },
@@ -31846,11 +32213,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "啟用 quad 時為空。"
+        "tooltip": "Tripo 傳回的模型：啟用 quad 時為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "僅在啟用 quad 時提供。"
+        "tooltip": "Tripo 傳回的模型：啟用 quad 時為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       }
     }
   },
@@ -31909,11 +32276,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "啟用 quad 時為空。"
+        "tooltip": "Tripo 傳回的模型：啟用 quad 時為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "僅在啟用 quad 時提供。"
+        "tooltip": "Tripo 傳回的模型：啟用 quad 時為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       }
     }
   },
@@ -31951,11 +32318,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "當 out_format 為 glb 時會填入。"
+        "tooltip": "採用 out_format 格式的模型。GLB 與 FBX 包含相同檔案。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "當 out_format 為 fbx 時會填入。"
+        "tooltip": "採用 out_format 格式的模型。GLB 與 FBX 包含相同檔案。"
       }
     }
   },
@@ -31980,7 +32347,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "四邊形網格輸出。Tripo 會以 FBX 提供四邊形網格，因此結果會出現在 FBX 輸出，GLB 輸出會維持空白。"
+        "tooltip": "四邊形網格輸出。Tripo 會以 FBX 提供四邊形網格。"
       }
     },
     "outputs": {
@@ -31994,11 +32361,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "啟用 quad 時為空。"
+        "tooltip": "Tripo 傳回的模型：啟用 quad 時為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "僅在啟用 quad 時才會填入。"
+        "tooltip": "Tripo 傳回的模型：啟用 quad 時為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       }
     }
   },
@@ -32055,11 +32422,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "當 out_format 為 glb 時會填入。"
+        "tooltip": "採用 out_format 格式的模型。GLB 與 FBX 包含相同檔案。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "當 out_format 為 fbx 時會填入。"
+        "tooltip": "採用 out_format 格式的模型。GLB 與 FBX 包含相同檔案。"
       }
     }
   },
@@ -32151,11 +32518,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "當來源模型為 FBX 時，此欄位為空。"
+        "tooltip": "採用來源模型格式的模型：若來源為 FBX（例如四邊形網格），則為 FBX；否則為 GLB。GLB 與 FBX 包含相同檔案。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "僅當來源模型為 FBX 時才會填入，例如四邊形網格。"
+        "tooltip": "採用來源模型格式的模型：若來源為 FBX（例如四邊形網格），則為 FBX；否則為 GLB。GLB 與 FBX 包含相同檔案。"
       },
       "3": {
         "name": "UV 圖集",
@@ -32294,7 +32661,7 @@
       },
       "quad": {
         "name": "四邊形",
-        "tooltip": "四邊形網格輸出。Tripo 會以 FBX 提供四邊形網格，因此結果會出現在 FBX 輸出端，而 GLB 輸出端會保持空白。"
+        "tooltip": "四邊形網格輸出。Tripo 會以 FBX 提供四邊形網格。"
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -32331,11 +32698,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "啟用 quad 時為空白。"
+        "tooltip": "Tripo 傳回的模型：啟用 quad 時為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "僅在啟用 quad 時填入。"
+        "tooltip": "Tripo 傳回的模型：啟用 quad 時為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       }
     }
   },
@@ -32375,7 +32742,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "四邊形網格輸出。Tripo 會以 FBX 格式提供四邊形網格，因此結果會出現在 FBX 輸出，而 GLB 輸出會維持空白。"
+        "tooltip": "四邊形網格輸出。Tripo 會以 FBX 提供四邊形網格。"
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -32404,11 +32771,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "啟用 quad 時為空白。"
+        "tooltip": "Tripo 傳回的模型：啟用 quad 時為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "僅在啟用 quad 時填入。"
+        "tooltip": "Tripo 傳回的模型：啟用 quad 時為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       }
     }
   },
@@ -32467,11 +32834,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "若來源為四邊形網格或 FBX 匯入，則為空。"
+        "tooltip": "Tripo 傳回的模型：四邊形網格與 FBX 匯入檔為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Tripo 會為四邊形網格與 FBX 匯入回傳 FBX；否則為空。"
+        "tooltip": "Tripo 傳回的模型：四邊形網格與 FBX 匯入檔為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       }
     }
   },
@@ -32522,11 +32889,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "當來源為四邊形網格或 FBX 匯入時為空白。"
+        "tooltip": "Tripo 傳回的模型：四邊形網格與 FBX 匯入檔為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Tripo 會為四邊形網格和 FBX 匯入傳回 FBX；否則為空白。"
+        "tooltip": "Tripo 傳回的模型：四邊形網格與 FBX 匯入檔為 FBX，否則為 GLB。GLB 與 FBX 包含相同檔案。"
       }
     }
   },
@@ -33415,6 +33782,35 @@
       },
       "model_target_language": {
         "name": "目標語言"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "VeedFabric2Node": {
+    "description": "使用 VEED Fabric 2.0，將靜態影像與語音音軌製作成會說話且嘴型同步的影片。專為最長 5 分鐘的長鏡頭設計；影片長度與音訊相同。",
+    "display_name": "VEED Fabric 2.0",
+    "inputs": {
+      "audio": {
+        "name": "音訊",
+        "tooltip": "用於嘴型同步的語音，長度為 1 至 300 秒。決定影片長度。"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "image": {
+        "name": "影像",
+        "tooltip": "臉部清晰可見的影像。影片比例為 16:9、9:16、1:1，或接近 3:2 或 2:3；影像會裁切為最接近的比例。"
+      },
+      "resolution": {
+        "name": "解析度"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子控制節點是否應重新執行；無論種子為何，結果皆非確定性。"
       }
     },
     "outputs": {

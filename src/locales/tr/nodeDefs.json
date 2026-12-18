@@ -8604,6 +8604,14 @@
         "name": "görüntüler",
         "tooltip": "En fazla 14 isteğe bağlı referans görüntüsü."
       },
+      "input_detail": {
+        "name": "input_detail",
+        "tooltip": "Modelin her giriş görüntüsünden ne kadar ayrıntı okuyacağı. Sonuçları nadiren değiştirir; daha yüksek düzeyler biraz daha maliyetlidir. 'auto', Google'ın varsayılanını (high) kullanır. Maske kullanıldığında görüntü 1 her zaman varsayılanı kullanır."
+      },
+      "mask": {
+        "name": "maske",
+        "tooltip": "Görüntü 1'de değişmesi gereken kısmı, gölgeler de dahil olmak üzere, beyaza boyayın ve yalnızca bu değişikliği açıklayın. %50'nin üzerindeki gri beyaz sayılır; bu nedenle yumuşak kenarların etkisi olmaz ve düzenleme kenarın biraz dışına taşarak harmanlanabilir. Çıktı, gerekirse 512 x 512 ile 2048 x 2048 aralığına yeniden boyutlandırılmış olarak görüntü 1'in boyutunu korur; çözünürlük dikkate alınmaz."
+      },
       "prompt": {
         "name": "istem",
         "tooltip": "Oluşturulacak görüntüyü veya uygulanacak düzenlemeleri açıklayan metin istemi."
@@ -8624,7 +8632,7 @@
       },
       "system_prompt": {
         "name": "system_prompt",
-        "tooltip": "Bir yapay zekânın davranışını belirleyen temel talimatlar."
+        "tooltip": "Bir yapay zekânın davranışını belirleyen temel talimatlar. Maske ile gönderilmez: Google'ın maske düzenlemeleri sistem istemi kabul etmez."
       },
       "thinking_level": {
         "name": "thinking_level"
@@ -8681,6 +8689,26 @@
       "1": {
         "name": "görüntü",
         "tooltip": "Nihai tasarımın Google tarafından oluşturulan render'ı."
+      }
+    }
+  },
+  "GeminiNanoBanana3Upscale": {
+    "description": "Görüntüleri Gemini Nano Banana 3 ile büyütün. Model ince ayrıntıları yeniden çizer; bu nedenle küçük metinler ve dokular değişebilir.",
+    "display_name": "Gemini Nano Banana 3 Büyütme",
+    "inputs": {
+      "image": {
+        "name": "görüntü",
+        "tooltip": "Bir toplu işteki her görüntü ayrı ayrı büyütülür ve ücretlendirilir."
+      },
+      "resolution": {
+        "name": "çözünürlük",
+        "tooltip": "2K: yaklaşık 4 MP'ye kadar 2x. 4K: yaklaşık 2 MP'ye kadar olan girdiler için 4x, aksi hâlde yaklaşık 16,7 MP'ye kadar 2x. 8K: 4x; yaklaşık 2 MP'den büyük veya uzun kenarı 4096 px olan bir girdi gerekir. Zaten sınırda olan girdiler, girdiden daha küçük olabilen sınır boyutunda geri gelir."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "görüntüler",
+        "tooltip": "Aynı boyuttaki görüntüler tek bir toplu iş olarak çıkar. Boyutlar farklıysa her görüntü ayrı çıkar ve sonraki düğümler görüntü başına bir kez çalışır."
       }
     }
   },
@@ -10406,6 +10434,270 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DImageToModelNode": {
+    "description": "Hi3D v3.0 ile tek bir görüntüden 3B model oluşturun.",
+    "display_name": "Hi3D: Görüntüden Modele",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "image": {
+        "name": "görüntü"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Flash en hızlısıdır ve yüz sayısını kendisi seçer."
+      },
+      "model_format": {
+        "name": "biçim"
+      },
+      "model_remove_background": {
+        "name": "remove_background"
+      },
+      "model_seed": {
+        "name": "tohum"
+      },
+      "model_texture": {
+        "name": "doku"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DImageToReliefNode": {
+    "description": "Bir görüntüyü Hi3D ile yazdırılabilir bir rölyef ağına dönüştürün. Boyutlar milimetre cinsindendir.",
+    "display_name": "Hi3D: Görüntüden Rölyefe",
+    "inputs": {
+      "background": {
+        "name": "arka plan",
+        "tooltip": "remove, rölyefi öznenin dış hattına göre keser; keep ise onu bir taban plakası üzerinde oluşturur."
+      },
+      "background_strength": {
+        "name": "güç"
+      },
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "format": {
+        "name": "biçim"
+      },
+      "height_mm": {
+        "name": "height_mm",
+        "tooltip": "Rölyef yüksekliği."
+      },
+      "image": {
+        "name": "görüntü"
+      },
+      "model": {
+        "name": "model"
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Tohum, düğümün yeniden çalıştırılıp çalıştırılmayacağını kontrol eder; tohumdan bağımsız olarak sonuçlar deterministik değildir."
+      },
+      "style": {
+        "name": "stil"
+      },
+      "width_mm": {
+        "name": "width_mm",
+        "tooltip": "Saydam kenar boşlukları dahil, tüm görüntünün genişliği."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "3B model",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMultiViewToModelNode": {
+    "description": "Hi3D v3.0 ile ön görünüm ve isteğe bağlı arka, sol ve sağ görünümlerden bir 3B model oluşturun.",
+    "display_name": "Hi3D: Çoklu Görünümden Modele",
+    "inputs": {
+      "back": {
+        "name": "arka"
+      },
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "front": {
+        "name": "ön"
+      },
+      "left": {
+        "name": "sol"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_face_count": {
+        "name": "yüz_sayısı"
+      },
+      "model_format": {
+        "name": "biçim"
+      },
+      "model_remove_background": {
+        "name": "arka_planı_kaldır"
+      },
+      "model_seed": {
+        "name": "tohum"
+      },
+      "model_texture": {
+        "name": "doku"
+      },
+      "right": {
+        "name": "sağ"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "3B model",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMulticolorModelNode": {
+    "description": "Hi3D ile çok malzemeli 3B baskı için dokulu bir modeli birkaç düz renge indirgeyin.",
+    "display_name": "Hi3D: Çok Renkli Model",
+    "inputs": {
+      "colors": {
+        "name": "renkler",
+        "tooltip": "0, gerektiği kadar renk kullanır."
+      },
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "format": {
+        "name": "biçim",
+        "tooltip": "3MF, dilimleyicilerde açılır; önizlemesi yoktur."
+      },
+      "model_3d": {
+        "name": "3B model",
+        "tooltip": "Dokulu bir GLB modeli."
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Tohum, düğümün yeniden çalışıp çalışmayacağını kontrol eder; sonuçlar tohumdan bağımsız olarak deterministik değildir."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "3B model",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DSplitModelNode": {
+    "description": "Hi3D ile bir modeli yazdırılabilir parçalara ayırın. Her parça, GLB içinde ayrı bir mesh'tir.",
+    "display_name": "Hi3D: Modeli Böl",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "mode": {
+        "name": "mod"
+      },
+      "mode_joint": {
+        "name": "eklem"
+      },
+      "mode_merge_joints": {
+        "name": "eklemleri_birleştir"
+      },
+      "mode_template": {
+        "name": "şablon"
+      },
+      "model_3d": {
+        "name": "3B model",
+        "tooltip": "200 MB'a kadar GLB, STL veya OBJ modeli."
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Tohum, düğümün yeniden çalışıp çalışmayacağını kontrol eder; sonuçlar tohumdan bağımsız olarak deterministik değildir."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelMultiViewNode": {
+    "description": "Mevcut bir GLB modeli, Hi3D ile önden ve isteğe bağlı olarak arkadan, soldan ve sağdan görünümleri kullanarak boyayın. Geometri korunur.",
+    "display_name": "Hi3D: Doku Modeli (Çoklu Görünüm)",
+    "inputs": {
+      "back": {
+        "name": "arka"
+      },
+      "control_after_generate": {
+        "name": "oluşturmadan sonra kontrol"
+      },
+      "front": {
+        "name": "ön"
+      },
+      "left": {
+        "name": "sol"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Dokulu olsun ya da olmasın, herhangi bir GLB modeli."
+      },
+      "pbr": {
+        "name": "pbr",
+        "tooltip": "Metalik-pürüzlülük haritası ekleyin."
+      },
+      "right": {
+        "name": "sağ"
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Tohum, düğümün yeniden çalıştırılıp çalıştırılmayacağını kontrol eder; sonuçlar tohumdan bağımsız olarak deterministik değildir."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelNode": {
+    "description": "Mevcut bir GLB modelini, Hi3D ile tek bir referans görüntüsünden boyayın. Geometri korunur.",
+    "display_name": "Hi3D: Modeli Dokula",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturmadan sonra kontrol"
+      },
+      "image": {
+        "name": "görüntü"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Flash 4096 px doku, Quality ise 8192 px doku oluşturur."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Dokulu olsun ya da olmasın, herhangi bir GLB modeli."
+      },
+      "pbr": {
+        "name": "pbr",
+        "tooltip": "Metalik-pürüzlülük haritası ekleyin."
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Tohum, düğümün yeniden çalıştırılıp çalıştırılmayacağını kontrol eder; sonuçlar tohumdan bağımsız olarak deterministik değildir."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -15541,11 +15833,15 @@
     }
   },
   "LtxApiVideoAlphaGen": {
-    "description": "Girdi videosuyla kare kare eşleşen gri tonlamalı bir alfa matı çıkarın (beyaz ön plandır). Bunu bir mask'e dönüştürmek için Get Video Components ve Image To Mask kullanın. Ses korunmaz.",
+    "description": "Girdi videosuyla kare kare eşleşen gri tonlamalı bir alfa matı çıkarın (beyaz ön plandır). İsteğe bağlı maskeler, matı çıkarılacak özneyi seçer. Matı maskeye dönüştürmek için Get Video Components ve Image To Mask kullanın. Ses korunmaz.",
     "display_name": "LTX Video AlphaGen",
     "inputs": {
       "control_after_generate": {
         "name": "oluşturma sonrası kontrol"
+      },
+      "mask_count": {
+        "name": "mask_count",
+        "tooltip": "Gönderilecek özne maskelerinin sayısı. 0 değerinde LTX, ana öznenin matını çıkarır. 0. karede bir maskeyle başlayın; klibe yayılmış daha fazla maske, hızlı hareket eden bir öznenin takipte kalmasını sağlar."
       },
       "seed": {
         "name": "tohum",
@@ -15553,7 +15849,7 @@
       },
       "video": {
         "name": "video",
-        "tooltip": "En fazla 10 saniye, her iki yönde de en çok 3840x2160."
+        "tooltip": "Her iki yönlendirmede de en fazla 3840x2160, kısa kenar en az 480. 1080p'de en fazla 3072 kare, 1440p'de 2800 kare ve 4K'da 720 kare."
       }
     },
     "outputs": {
@@ -15581,6 +15877,40 @@
       "video": {
         "name": "video",
         "tooltip": "Kaba kompozit: öğe görüntülerin üzerine zaten yerleştirilmiş olmalıdır. 20 ila 60 fps, en fazla 20 saniye, her iki yönde de en az 448x256 ve en fazla 3840x2176. 1080p'de en fazla 761 kare, 1440p'de 417 kare ve 4K'da 185 kare."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoLayoutToRender": {
+    "description": "Kil renderı veya viewport playblast'i gibi bir 3D düzeni, referans görüntüsünün görünümünde renderlayın. Düzen; kamerayı, hareketi ve zamanlamayı belirler; görünüm görüntüsü ilk kare olur. Boyutu, kare hızını, kare sayısını ve sesi korur.",
+    "display_name": "LTX Video Düzenini Renderla",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası denetim"
+      },
+      "keyframes": {
+        "name": "anahtar kareler",
+        "tooltip": "Klibe sabitlenecek ek renderlanmış düzen karelerinin sayısı."
+      },
+      "look": {
+        "name": "görünüm",
+        "tooltip": "Düzenin son görünümde renderlanmış ilk karesi; örneğin bir görüntü düzenleme modeliyle. Videoya göre merkezden kırpılır. Başka bir sahneyi gösteren bir görünüm, düzenin içeriğini değiştirir."
+      },
+      "prompt": {
+        "name": "istem",
+        "tooltip": "Renderı açıklayın. Görünüm görüntüsü sonucu belirler; bu nedenle düzenle eşleştiğinde varsayılan istem işe yarar. Burada adlandırılan nesneler, düzende hiçbiri olmasa bile görünebilir."
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Düğümün yeniden çalıştırılıp çalıştırılmayacağını belirleyen tohum; gerçek sonuçlar tohumdan bağımsız olarak deterministik değildir."
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "Düzen. 20 ila 60 fps, en fazla 385 kare, uzun kenar en fazla 1920, kısa kenar en az 512."
       }
     },
     "outputs": {
@@ -24410,6 +24740,43 @@
       }
     }
   },
+  "RecastProNode": {
+    "description": "Videodaki bir veya iki insanı ya da hayvanı, videonun hareketini, kamerasını, kesmelerini ve sesini koruyarak fotoğraflarınızdakilerle değiştirin.",
+    "display_name": "Recast Pro",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası denetim"
+      },
+      "keep_original_outfit": {
+        "name": "keep_original_outfit",
+        "tooltip": "Açık: yeni kişiler, yerlerine geçtikleri kişilerin kıyafetlerini her zaman korur. Kapalı: istem fotoğraflardaki kıyafetleri istemediği sürece onları yine korurlar."
+      },
+      "prompt": {
+        "name": "istem",
+        "tooltip": "İsteğe bağlı: kimin kime dönüşeceği. Fotoğraflardan @Image1, @Image2, ... olarak söz edin; örn. 'Soldaki adamı @Image1 ile, kadını da @Image2 ile değiştir.' Her fotoğrafı adlandırın veya hiçbirini adlandırmayın. En fazla iki insan veya hayvan."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "Yeni kişi veya hayvana ya da iki yeni kişiye veya hayvana ait, en az 256x256 boyutunda ve en-boy oranı 0.4 ila 2.5 arasında olan 1 ila 10 fotoğraf. İstem olmadan tüm fotoğraflar aynı kişiyi veya hayvanı göstermelidir."
+      },
+      "resolution": {
+        "name": "çözünürlük"
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Tohum, düğümün yeniden çalıştırılıp çalıştırılmayacağını denetler; sonuçlar tohumdan bağımsız olarak deterministik değildir."
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "Kaynak video; 5 ila 45 saniye uzunluğunda ve en az 256x256 olmalıdır."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "RecordAudio": {
     "display_name": "Ses Kaydet",
     "inputs": {
@@ -29411,7 +29778,7 @@
       },
       "generate_type": {
         "name": "generate_type",
-        "tooltip": "Geometry, yalnızca GLB olarak dokusuz bir mesh döndürür."
+        "tooltip": "Geometry, yalnızca GLB olarak dokusuz bir mesh döndürür; OBJ çıktısı da bunu taşır."
       },
       "generate_type_bake_lighting": {
         "name": "bake_lighting"
@@ -29479,7 +29846,7 @@
       },
       "generate_type": {
         "name": "oluşturma_türü",
-        "tooltip": "Geometri, yalnızca GLB olarak dokusuz bir mesh döndürür."
+        "tooltip": "Geometry, yalnızca GLB olarak dokusuz bir mesh döndürür; OBJ çıktısı da bunu taşır."
       },
       "generate_type_bake_lighting": {
         "name": "aydınlatmayı_işle"
@@ -30289,7 +30656,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Kontrol noktasının çoklu belirteç tahmini başlığıyla spekülatif kod çözme. MTP ağırlıkları olmadan etkisi yoktur. auto, taslak derinliğini ve genişliğini gözlemlenen belirteç eşleşmelerine ve yürütme maliyetine göre uyarlar; 2-5 sabit bir taslak derinliği belirler; tree modları hem genişliği hem de derinliği belirler. Örneklenen çıktı doğru dağılımı korur ancak aynı seed için MTP olmayan çıktından farklıdır."
+        "tooltip": "Spekülatif kod çözme. auto, kullanılabilir olduğunda uyarlanabilir yerel MTP kullanır. dflash8 ve dflash16, paketlenmiş DFlash doğrulama genişliğini sabitler; dflash auto bunlar arasında uyarlanır. off, normal oluşturmayı kullanır. Örneklenen çıktı, aynı tohum için normal oluşturmadan farklıdır."
       },
       "prompt": {
         "name": "istem"
@@ -30367,7 +30734,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Kontrol noktasının çoklu belirteç tahmini başlığıyla spekülatif kod çözme. MTP ağırlıkları olmadan etkisi yoktur. auto, taslak derinliğini ve genişliğini gözlemlenen belirteç eşleşmelerine ve yürütme maliyetine göre uyarlar; 2-5 sabit bir taslak derinliği belirler; tree modları hem genişliği hem de derinliği belirler. Örneklenen çıktı doğru dağılımı korur ancak aynı seed için MTP olmayan çıktından farklıdır."
+        "tooltip": "Spekülatif kod çözme. auto, kullanılabilir olduğunda uyarlanabilir yerel MTP kullanır. dflash8 ve dflash16, paketlenmiş DFlash doğrulama genişliğini sabitler; dflash auto bunlar arasında uyarlanır. off, normal oluşturmayı kullanır. Örneklenen çıktı, aynı tohum için normal oluşturmadan farklıdır."
       },
       "prompt": {
         "name": "istem"
@@ -30445,7 +30812,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Kontrol noktasının multi-token-prediction başlığıyla spekülatif kod çözme. MTP ağırlıkları olmadan etkisi yoktur. auto, taslak derinliğini ve genişliğini gözlemlenen belirteç eşleşmelerine ve yürütme maliyetine göre uyarlar; 2-5 sabit bir taslak derinliği belirler; tree modları hem genişliği hem de derinliği sabitler. Örneklenmiş çıktı doğru dağılımını korur, ancak aynı tohum için MTP olmayan çıktıdan farklıdır."
+        "tooltip": "Spekülatif kod çözme. auto, kullanılabilir olduğunda uyarlanabilir yerel MTP kullanır. dflash8 ve dflash16, paketlenmiş DFlash doğrulama genişliğini sabitler; dflash auto bunlar arasında uyarlanır. off, normal oluşturmayı kullanır. Örneklenen çıktı, aynı tohum için normal oluşturmadan farklıdır."
       },
       "prompt": {
         "name": "istem"
@@ -31287,7 +31654,7 @@
       },
       "quad": {
         "name": "dörtlü",
-        "tooltip": "Dörtgen ağ çıktısı. Tripo, dörtgen ağları FBX olarak sunar; bu nedenle sonuç FBX çıktısına gelir ve GLB çıktısı boş kalır."
+        "tooltip": "Dörtgen mesh çıktısı. Tripo, dörtgen mesh'leri FBX olarak sunar."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31327,11 +31694,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "quad etkinleştirildiğinde boştur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Yalnızca quad etkinleştirildiğinde doldurulur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       }
     }
   },
@@ -31368,7 +31735,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Quad mesh çıktısı. Tripo quad mesh'leri FBX olarak sunar; bu nedenle sonuç FBX çıkışına gelir ve GLB çıkışı boş kalır."
+        "tooltip": "Dörtgen mesh çıktısı. Tripo, dörtgen mesh'leri FBX olarak sunar."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31400,11 +31767,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "quad etkin olduğunda boştur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Yalnızca quad etkin olduğunda doldurulur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       }
     }
   },
@@ -31524,7 +31891,7 @@
       },
       "quad": {
         "name": "dörtgen",
-        "tooltip": "Dörtgen ağ çıktısı. Tripo, dörtgen ağları FBX olarak sunar; bu nedenle sonuç FBX çıktısına gelir ve GLB çıktısı boş kalır."
+        "tooltip": "Dörtgen mesh çıktısı. Tripo, dörtgen mesh'leri FBX olarak sunar."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31560,11 +31927,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "quad etkinleştirildiğinde boştur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Yalnızca quad etkinleştirildiğinde doldurulur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       }
     }
   },
@@ -31786,11 +32153,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "quad etkinleştirildiğinde boştur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Yalnızca quad etkinleştirildiğinde doldurulur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       }
     }
   },
@@ -31846,11 +32213,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "quad etkinleştirildiğinde boştur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Yalnızca quad etkinleştirildiğinde doldurulur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       }
     }
   },
@@ -31909,11 +32276,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "quad etkinleştirildiğinde boştur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Yalnızca quad etkinleştirildiğinde doldurulur."
+        "tooltip": "Tripo'nun döndürdüğü model: quad etkinse FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       }
     }
   },
@@ -31951,11 +32318,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "out_format glb olduğunda doldurulur."
+        "tooltip": "out_format içindeki model. GLB ve FBX aynı dosyayı taşır."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "out_format fbx olduğunda doldurulur."
+        "tooltip": "out_format içindeki model. GLB ve FBX aynı dosyayı taşır."
       }
     }
   },
@@ -31980,7 +32347,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Dörtgen mesh çıktısı. Tripo, dörtgen mesh'leri FBX olarak sunar; bu nedenle sonuç FBX çıktısına gelir ve GLB çıktısı boş kalır."
+        "tooltip": "Dörtgen mesh çıktısı. Tripo, dörtgen mesh'leri FBX olarak sunar."
       }
     },
     "outputs": {
@@ -31994,11 +32361,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "quad etkinleştirildiğinde boştur."
+        "tooltip": "Model, Tripo'nun döndürdüğü biçimdedir: quad etkinleştirildiğinde FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Yalnızca quad etkinleştirildiğinde doldurulur."
+        "tooltip": "Model, Tripo'nun döndürdüğü biçimdedir: quad etkinleştirildiğinde FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       }
     }
   },
@@ -32055,11 +32422,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "out_format glb olduğunda doldurulur."
+        "tooltip": "out_format içindeki model. GLB ve FBX aynı dosyayı taşır."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "out_format fbx olduğunda doldurulur."
+        "tooltip": "out_format içindeki model. GLB ve FBX aynı dosyayı taşır."
       }
     }
   },
@@ -32151,11 +32518,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Kaynak model FBX olduğunda boştur."
+        "tooltip": "Kaynak modelin biçimindeki model: quad mesh gibi bir FBX kaynağı için FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Yalnızca kaynak model FBX olduğunda, örneğin dörtgen bir ağ olduğunda doldurulur."
+        "tooltip": "Kaynak modelin biçimindeki model: quad mesh gibi bir FBX kaynağı için FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       },
       "3": {
         "name": "UV atlası",
@@ -32294,7 +32661,7 @@
       },
       "quad": {
         "name": "dörtgen",
-        "tooltip": "Dörtgen ağ çıktısı. Tripo dörtgen ağları FBX olarak sunar; bu nedenle sonuç FBX çıktısında görünür ve GLB çıktısı boş kalır."
+        "tooltip": "Quad mesh çıktısı. Tripo, quad mesh'leri FBX olarak sunar."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -32331,11 +32698,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "quad etkin olduğunda boştur."
+        "tooltip": "Model, Tripo'nun döndürdüğü biçimdedir: quad etkinleştirildiğinde FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Yalnızca quad etkin olduğunda doldurulur."
+        "tooltip": "Model, Tripo'nun döndürdüğü biçimdedir: quad etkinleştirildiğinde FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       }
     }
   },
@@ -32375,7 +32742,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Quad ağ çıktısı. Tripo quad ağları FBX olarak sunar; bu nedenle sonuç FBX çıkışına gelir ve GLB çıkışı boş kalır."
+        "tooltip": "Quad mesh çıktısı. Tripo, quad mesh'leri FBX olarak sunar."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -32404,11 +32771,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "quad etkin olduğunda boştur."
+        "tooltip": "Model, Tripo'nun döndürdüğü biçimdedir: quad etkinleştirildiğinde FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Yalnızca quad etkin olduğunda doldurulur."
+        "tooltip": "Model, Tripo'nun döndürdüğü biçimdedir: quad etkinleştirildiğinde FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       }
     }
   },
@@ -32467,11 +32834,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Kaynak bir dörtgen ağ veya FBX içe aktarımı olduğunda boştur."
+        "tooltip": "Model, Tripo'nun döndürdüğü biçimdedir: quad mesh'ler ve FBX içe aktarmaları için FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Tripo, dörtgen ağlar ve FBX içe aktarımları için FBX döndürür; aksi halde boştur."
+        "tooltip": "Model, Tripo'nun döndürdüğü biçimdedir: quad mesh'ler ve FBX içe aktarmaları için FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       }
     }
   },
@@ -32522,11 +32889,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Kaynak bir dörtgen ağ veya FBX içe aktarması olduğunda boştur."
+        "tooltip": "Model, Tripo'nun döndürdüğü biçimdedir: quad mesh'ler ve FBX içe aktarmaları için FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Tripo, dörtgen ağlar ve FBX içe aktarmaları için FBX döndürür; aksi hâlde boştur."
+        "tooltip": "Model, Tripo'nun döndürdüğü biçimdedir: quad mesh'ler ve FBX içe aktarmaları için FBX, aksi hâlde GLB. GLB ve FBX aynı dosyayı taşır."
       }
     }
   },
@@ -33415,6 +33782,35 @@
       },
       "model_target_language": {
         "name": "hedef_dil"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "VeedFabric2Node": {
+    "description": "Sabit bir görüntüyü ve konuşma parçasını VEED Fabric 2.0 ile konuşan, dudak senkronlu bir videoya dönüştürün. 5 dakikaya kadar uzun çekimler için tasarlanmıştır; video, ses kadar uzun olur.",
+    "display_name": "VEED Fabric 2.0",
+    "inputs": {
+      "audio": {
+        "name": "ses",
+        "tooltip": "Dudak senkronu yapılacak konuşma, 1 ila 300 saniye. Video uzunluğunu belirler."
+      },
+      "control_after_generate": {
+        "name": "oluşturmadan sonra denetim"
+      },
+      "image": {
+        "name": "görüntü",
+        "tooltip": "Yüzün net biçimde göründüğü görüntü. Video 16:9, 9:16, 1:1 ya da 3:2 veya 2:3'e yakındır; görüntü bunlardan en yakınına kırpılır."
+      },
+      "resolution": {
+        "name": "çözünürlük"
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Tohum, düğümün yeniden çalıştırılıp çalıştırılmayacağını denetler; tohumdan bağımsız olarak sonuçlar deterministik değildir."
       }
     },
     "outputs": {

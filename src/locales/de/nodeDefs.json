@@ -8604,6 +8604,14 @@
         "name": "Bilder",
         "tooltip": "Optionale Referenzbilder, bis zu 14."
       },
+      "input_detail": {
+        "name": "Eingabedetail",
+        "tooltip": "Wie viele Details das Modell aus jedem Eingabebild liest. Dies verändert die Ergebnisse nur selten; höhere Stufen kosten etwas mehr. „auto“ verwendet den Google-Standard (hoch). Mit einer Maske verwendet Bild 1 immer den Standard."
+      },
+      "mask": {
+        "name": "Maske",
+        "tooltip": "Malen Sie in Bild 1 weiß aus, was geändert werden soll, einschließlich Schatten, und beschreiben Sie nur diese Änderung. Grau über 50 % zählt als Weiß, daher haben weiche Kanten keine Wirkung und die Bearbeitung kann leicht über die Kante hinaus überblenden. Die Ausgabe behält die Größe von Bild 1 bei und wird bei Bedarf in den Bereich von 512 x 512 bis 2048 x 2048 skaliert – die Auflösung wird ignoriert."
+      },
       "prompt": {
         "name": "Prompt",
         "tooltip": "Text-Prompt, der das zu erzeugende Bild oder die anzuwendenden Bearbeitungen beschreibt."
@@ -8624,7 +8632,7 @@
       },
       "system_prompt": {
         "name": "system_prompt",
-        "tooltip": "Grundlegende Anweisungen, die das Verhalten einer KI bestimmen."
+        "tooltip": "Grundlegende Anweisungen, die das Verhalten einer KI bestimmen. Wird nicht zusammen mit einer Maske gesendet: Googles Maskenbearbeitungen akzeptieren keinen System-Prompt."
       },
       "thinking_level": {
         "name": "thinking_level"
@@ -8681,6 +8689,26 @@
       "1": {
         "name": "Bild",
         "tooltip": "Googles eigene Darstellung des finalen Designs."
+      }
+    }
+  },
+  "GeminiNanoBanana3Upscale": {
+    "description": "Skalieren Sie Bilder mit Gemini Nano Banana 3 hoch. Das Modell zeichnet feine Details neu, daher können sich kleiner Text und Texturen ändern.",
+    "display_name": "Gemini Nano Banana 3 Hochskalieren",
+    "inputs": {
+      "image": {
+        "name": "Bild",
+        "tooltip": "Jedes Bild eines Batch wird separat hochskaliert und abgerechnet."
+      },
+      "resolution": {
+        "name": "Auflösung",
+        "tooltip": "2K: 2x, bis etwa 4 MP. 4K: 4x für Eingaben bis etwa 2 MP, andernfalls 2x, bis etwa 16,7 MP. 8K: 4x, erfordert eine Eingabe größer als etwa 2 MP oder mit einer langen Seite von 4096 px. Eingaben, die bereits am Limit liegen, werden in der Maximalgröße zurückgegeben, die kleiner als die Eingabe sein kann."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "Bilder",
+        "tooltip": "Bilder gleicher Größe werden als ein Batch ausgegeben. Wenn sich die Größen unterscheiden, wird jedes Bild separat ausgegeben und die nächsten Nodes werden einmal pro Bild ausgeführt."
       }
     }
   },
@@ -10406,6 +10434,270 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DImageToModelNode": {
+    "description": "Generieren Sie mit Hi3D v3.0 aus einem Bild ein 3D-Modell.",
+    "display_name": "Hi3D: Bild zu Modell",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "image": {
+        "name": "Bild"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Flash ist am schnellsten und wählt seine eigene Flächenanzahl."
+      },
+      "model_format": {
+        "name": "Format"
+      },
+      "model_remove_background": {
+        "name": "Hintergrund entfernen"
+      },
+      "model_seed": {
+        "name": "Seed"
+      },
+      "model_texture": {
+        "name": "Textur"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "3D-Modell",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DImageToReliefNode": {
+    "description": "Wandeln Sie ein Bild mit Hi3D in ein druckbares Relief-Mesh um. Größenangaben erfolgen in Millimetern.",
+    "display_name": "Hi3D: Bild zu Relief",
+    "inputs": {
+      "background": {
+        "name": "Hintergrund",
+        "tooltip": "Entfernen schneidet das Relief entlang der Kontur des Motivs aus; Behalten erstellt es auf einer Grundplatte."
+      },
+      "background_strength": {
+        "name": "Stärke"
+      },
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "format": {
+        "name": "Format"
+      },
+      "height_mm": {
+        "name": "Höhe_mm",
+        "tooltip": "Reliefhöhe."
+      },
+      "image": {
+        "name": "Bild"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Der Seed steuert, ob der Node erneut ausgeführt werden soll; die Ergebnisse sind unabhängig vom Seed nicht deterministisch."
+      },
+      "style": {
+        "name": "Stil"
+      },
+      "width_mm": {
+        "name": "Breite_mm",
+        "tooltip": "Breite des gesamten Bildes, einschließlich transparenter Ränder."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMultiViewToModelNode": {
+    "description": "Erzeugt mit Hi3D v3.0 ein 3D-Modell aus einer Vorderansicht sowie optionalen Ansichten von hinten, links und rechts.",
+    "display_name": "Hi3D: Multi-View zu Modell",
+    "inputs": {
+      "back": {
+        "name": "Rückansicht"
+      },
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "front": {
+        "name": "Vorderansicht"
+      },
+      "left": {
+        "name": "Linke Ansicht"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_face_count": {
+        "name": "face_count"
+      },
+      "model_format": {
+        "name": "Format"
+      },
+      "model_remove_background": {
+        "name": "remove_background"
+      },
+      "model_seed": {
+        "name": "Seed"
+      },
+      "model_texture": {
+        "name": "Textur"
+      },
+      "right": {
+        "name": "Rechte Ansicht"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DMulticolorModelNode": {
+    "description": "Reduziert ein texturiertes Modell mit Hi3D für den 3D-Druck mit mehreren Materialien auf wenige flache Farben.",
+    "display_name": "Hi3D: Mehrfarbiges Modell",
+    "inputs": {
+      "colors": {
+        "name": "Farben",
+        "tooltip": "0 verwendet so viele Farben wie nötig."
+      },
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "format": {
+        "name": "Format",
+        "tooltip": "3MF wird in Slicern geöffnet; es hat keine Vorschau."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Ein texturiertes GLB-Modell."
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Der Seed steuert, ob der Node erneut ausgeführt werden soll; die Ergebnisse sind unabhängig vom Seed nicht deterministisch."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DSplitModelNode": {
+    "description": "Schneidet ein Modell mit Hi3D in druckbare Teile. Jedes Teil ist ein separates Mesh im GLB.",
+    "display_name": "Hi3D: Modell aufteilen",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "mode": {
+        "name": "Modus"
+      },
+      "mode_joint": {
+        "name": "Gelenk"
+      },
+      "mode_merge_joints": {
+        "name": "Gelenke zusammenführen"
+      },
+      "mode_template": {
+        "name": "Vorlage"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "GLB-, STL- oder OBJ-Modell mit bis zu 200 MB."
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Der Seed steuert, ob der Node erneut ausgeführt werden soll; die Ergebnisse sind unabhängig vom Seed nicht deterministisch."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelMultiViewNode": {
+    "description": "Bemalen Sie ein bestehendes GLB-Modell anhand einer Vorderansicht sowie optionaler Rück-, linker und rechter Ansichten mit Hi3D. Die Geometrie bleibt erhalten.",
+    "display_name": "Hi3D: Modell texturieren (Multi-View)",
+    "inputs": {
+      "back": {
+        "name": "Rückseite"
+      },
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "front": {
+        "name": "Vorderseite"
+      },
+      "left": {
+        "name": "links"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Beliebiges GLB-Modell, mit oder ohne Textur."
+      },
+      "pbr": {
+        "name": "pbr",
+        "tooltip": "Fügt eine Metallic-Roughness-Map hinzu."
+      },
+      "right": {
+        "name": "rechts"
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Der Seed steuert, ob der Node erneut ausgeführt werden soll; die Ergebnisse sind unabhängig vom Seed nicht deterministisch."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Hi3DTextureModelNode": {
+    "description": "Bemalen Sie ein bestehendes GLB-Modell anhand eines Referenzbilds mit Hi3D. Die Geometrie bleibt erhalten.",
+    "display_name": "Hi3D: Modell texturieren",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "image": {
+        "name": "Bild"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Flash erstellt eine Textur mit 4096 px, Quality eine mit 8192 px."
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "Beliebiges GLB-Modell, mit oder ohne Textur."
+      },
+      "pbr": {
+        "name": "pbr",
+        "tooltip": "Fügt eine Metallic-Roughness-Map hinzu."
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Der Seed steuert, ob der Node erneut ausgeführt werden soll; die Ergebnisse sind unabhängig vom Seed nicht deterministisch."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
         "tooltip": null
       }
     }
@@ -15541,11 +15833,15 @@
     }
   },
   "LtxApiVideoAlphaGen": {
-    "description": "Extrahieren Sie eine Graustufen-Alpha-Matte (Weiß ist Vordergrund), die dem Eingabevideo Frame für Frame entspricht. Verwenden Sie Get Video Components und Image To Mask, um sie in eine mask umzuwandeln. Audio wird nicht beibehalten.",
+    "description": "Extrahiert Bild für Bild eine Graustufen-Alpha-Matte (weiß ist der Vordergrund), die dem Eingabevideo entspricht. Optionale Masken wählen aus, welches Motiv freigestellt werden soll. Verwenden Sie Get Video Components und Image To Mask, um die Matte in eine Maske umzuwandeln. Audio bleibt nicht erhalten.",
     "display_name": "LTX Video AlphaGen",
     "inputs": {
       "control_after_generate": {
         "name": "Steuerung nach Generierung"
+      },
+      "mask_count": {
+        "name": "mask_count",
+        "tooltip": "Wie viele Motivmasken gesendet werden sollen. Bei 0 stellt LTX das Hauptmotiv frei. Beginnen Sie mit einer Maske bei Frame 0; weitere über den Clip verteilte Masken sorgen dafür, dass ein sich schnell bewegendes Motiv im Tracking bleibt."
       },
       "seed": {
         "name": "Seed",
@@ -15553,7 +15849,7 @@
       },
       "video": {
         "name": "Video",
-        "tooltip": "Bis zu 10 Sekunden, maximal 3840x2160 in jeder Ausrichtung."
+        "tooltip": "In beiden Ausrichtungen maximal 3840x2160, die kurze Seite mindestens 480. Bis zu 3072 Frames bei 1080p, 2800 Frames bei 1440p und 720 Frames bei 4K."
       }
     },
     "outputs": {
@@ -15581,6 +15877,40 @@
       "video": {
         "name": "Video",
         "tooltip": "Das grobe Composite: das bereits über dem Footage platzierte Element. 20 bis 60 fps, bis zu 20 Sekunden, mindestens 448x256 und höchstens 3840x2176 in jeder Ausrichtung. Bis zu 761 Frames bei 1080p, 417 Frames bei 1440p und 185 Frames bei 4K."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoLayoutToRender": {
+    "description": "Rendern Sie ein 3D-Layout, etwa einen Clay-Render oder Viewport-Playblast, im Look eines Referenzbilds. Das Layout legt Kamera, Bewegung und Timing fest; das Look-Bild wird zum ersten Frame. Größe, Framerate, Frame-Anzahl und Audio bleiben erhalten.",
+    "display_name": "LTX-Video-Layout zum Rendern",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "keyframes": {
+        "name": "Keyframes",
+        "tooltip": "Wie viele weitere gerenderte Layout-Frames am Clip angeheftet werden sollen."
+      },
+      "look": {
+        "name": "Look",
+        "tooltip": "Der erste Frame des Layouts, im finalen Look gerendert, z. B. mit einem Bildbearbeitungsmodell. Er wird mittig auf das Video zugeschnitten. Ein Look, der eine andere Szene zeigt, ersetzt den Inhalt des Layouts."
+      },
+      "prompt": {
+        "name": "Prompt",
+        "tooltip": "Beschreiben Sie das Rendering. Das Look-Bild bestimmt das Ergebnis, daher funktioniert der Standardwert, wenn es zum Layout passt. Hier genannte Objekte können erscheinen, auch wenn das Layout keine enthält."
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Seed bestimmt, ob der Node erneut ausgeführt werden soll; die tatsächlichen Ergebnisse sind unabhängig vom Seed nicht deterministisch."
+      },
+      "video": {
+        "name": "Video",
+        "tooltip": "Das Layout. 20 bis 60 fps, bis zu 385 Frames, lange Seite maximal 1920, kurze Seite mindestens 512."
       }
     },
     "outputs": {
@@ -24410,6 +24740,43 @@
       }
     }
   },
+  "RecastProNode": {
+    "description": "Ersetzen Sie eine oder zwei Personen oder Tiere in einem Video durch die in Ihren Fotos, wobei Bewegung, Kamera, Schnitte und Ton des Videos beibehalten werden.",
+    "display_name": "Recast Pro",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "keep_original_outfit": {
+        "name": "Originaloutfit beibehalten",
+        "tooltip": "Ein: Die neuen Personen behalten immer die Kleidung der Personen, die sie ersetzen. Aus: Sie behalten sie ebenfalls, außer wenn der Prompt nach dem Outfit auf den Fotos verlangt."
+      },
+      "prompt": {
+        "name": "Prompt",
+        "tooltip": "Optional: Wer wird zu wem? Beziehen Sie sich auf die Fotos als @Image1, @Image2, ..., z. B. „Ersetzen Sie den Mann links durch @Image1 und die Frau durch @Image2.“ Benennen Sie entweder jedes Foto oder keines. Höchstens zwei Personen oder Tiere."
+      },
+      "reference_images": {
+        "name": "Referenzbilder",
+        "tooltip": "1 bis 10 Fotos der neuen Person oder des neuen Tiers bzw. der zwei neuen Personen oder Tiere, mindestens 256x256 und mit einem Seitenverhältnis von 0.4 bis 2.5. Ohne Prompt müssen alle Fotos dieselbe Person bzw. dasselbe Tier zeigen."
+      },
+      "resolution": {
+        "name": "Auflösung"
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Der Seed bestimmt, ob der Node erneut ausgeführt werden soll; die Ergebnisse sind unabhängig vom Seed nicht deterministisch."
+      },
+      "video": {
+        "name": "Video",
+        "tooltip": "Quellvideo mit einer Länge von 5 bis 45 Sekunden und mindestens 256x256."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "RecordAudio": {
     "display_name": "Audio aufnehmen",
     "inputs": {
@@ -29411,7 +29778,7 @@
       },
       "generate_type": {
         "name": "generate_type",
-        "tooltip": "Geometry gibt nur ein untexturiertes Mesh als GLB zurück."
+        "tooltip": "Geometry gibt ein untexturiertes Mesh nur als GLB zurück, das dann auch vom OBJ-Ausgang ausgegeben wird."
       },
       "generate_type_bake_lighting": {
         "name": "bake_lighting"
@@ -29479,7 +29846,7 @@
       },
       "generate_type": {
         "name": "Generierungstyp",
-        "tooltip": "Geometry gibt ein untexturiertes Mesh nur als GLB zurück."
+        "tooltip": "Geometry gibt ein untexturiertes Mesh nur als GLB zurück, das dann auch vom OBJ-Ausgang ausgegeben wird."
       },
       "generate_type_bake_lighting": {
         "name": "Beleuchtung backen"
@@ -30289,7 +30656,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Spekulatives Decoding mit dem Multi-Token-Prediction-Head des Checkpoints. Ohne MTP-Gewichte keine Wirkung. auto passt Tiefe und Breite des Entwurfs an beobachtete Token-Übereinstimmungen und Ausführungskosten an; 2-5 fixiert eine konstante Entwurfstiefe; Baum-Modi fixieren sowohl Breite als auch Tiefe. Die gesampelte Ausgabe behält die korrekte Verteilung bei, unterscheidet sich jedoch bei gleichem Seed von der Ausgabe ohne MTP."
+        "tooltip": "Spekulatives Decoding. auto verwendet adaptives natives MTP, wenn verfügbar. dflash8 und dflash16 legen die gebündelte DFlash-Verifikationsbreite fest; dflash auto passt sich zwischen ihnen an. off verwendet die gewöhnliche Generierung. Die gesampelte Ausgabe unterscheidet sich bei demselben Seed von der gewöhnlichen Generierung."
       },
       "prompt": {
         "name": "Prompt"
@@ -30367,7 +30734,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Spekulatives Decoding mit dem Multi-Token-Prediction-Head des Checkpoints. Ohne MTP-Gewichte keine Wirkung. auto passt Tiefe und Breite des Entwurfs an beobachtete Token-Übereinstimmungen und Ausführungskosten an; 2-5 fixiert eine konstante Entwurfstiefe; Baum-Modi fixieren sowohl Breite als auch Tiefe. Die gesampelte Ausgabe behält die korrekte Verteilung bei, unterscheidet sich jedoch bei gleichem Seed von der Ausgabe ohne MTP."
+        "tooltip": "Spekulatives Decoding. auto verwendet adaptives natives MTP, wenn verfügbar. dflash8 und dflash16 legen die gebündelte DFlash-Verifikationsbreite fest; dflash auto passt sich zwischen ihnen an. off verwendet die gewöhnliche Generierung. Die gesampelte Ausgabe unterscheidet sich bei demselben Seed von der gewöhnlichen Generierung."
       },
       "prompt": {
         "name": "Prompt"
@@ -30445,7 +30812,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "Spekulatives Decoding mit dem Multi-Token-Prediction-Head des Checkpoints. Ohne MTP-Gewichte keine Wirkung. auto passt Entwurfstiefe und -breite an beobachtete Token-Übereinstimmungen und Ausführungskosten an; 2–5 legt eine konstante Entwurfstiefe fest; Baum-Modi legen sowohl Breite als auch Tiefe fest. Die gesampelte Ausgabe bleibt korrekt verteilt, unterscheidet sich jedoch bei gleichem Seed von der Ausgabe ohne MTP."
+        "tooltip": "Spekulatives Decoding. auto verwendet adaptives natives MTP, wenn verfügbar. dflash8 und dflash16 legen die gebündelte DFlash-Verifikationsbreite fest; dflash auto passt sich zwischen ihnen an. off verwendet die gewöhnliche Generierung. Die gesampelte Ausgabe unterscheidet sich bei demselben Seed von der gewöhnlichen Generierung."
       },
       "prompt": {
         "name": "Prompt"
@@ -31287,7 +31654,7 @@
       },
       "quad": {
         "name": "Quad",
-        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX, daher erscheint das Ergebnis am FBX-Ausgang und der GLB-Ausgang bleibt leer."
+        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31327,11 +31694,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Leer, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Nur befüllt, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -31368,7 +31735,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX, daher erscheint das Ergebnis am FBX-Ausgang und der GLB-Ausgang bleibt leer."
+        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31400,11 +31767,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Leer, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Nur belegt, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -31524,7 +31891,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX, daher erscheint das Ergebnis am FBX-Ausgang und der GLB-Ausgang bleibt leer."
+        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31560,11 +31927,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Leer, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Nur gefüllt, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -31786,11 +32153,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Leer, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Wird nur befüllt, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -31846,11 +32213,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Leer, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Nur ausgefüllt, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -31909,11 +32276,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Leer, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Nur ausgefüllt, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie Tripo es zurückgegeben hat: FBX, wenn quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -31951,11 +32318,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Gefüllt, wenn out_format glb ist."
+        "tooltip": "Das Modell im out_format. GLB und FBX enthalten dieselbe Datei."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Gefüllt, wenn out_format fbx ist."
+        "tooltip": "Das Modell im out_format. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -31980,7 +32347,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Quad-Mesh-Output. Tripo liefert Quad-Meshes als FBX, daher erscheint das Ergebnis am FBX-Output und der GLB-Output bleibt leer."
+        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX."
       }
     },
     "outputs": {
@@ -31994,11 +32361,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Leer, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie es von Tripo zurückgegeben wurde: FBX, wenn Quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Nur gefüllt, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie es von Tripo zurückgegeben wurde: FBX, wenn Quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -32055,11 +32422,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Wird befüllt, wenn out_format glb ist."
+        "tooltip": "Das Modell im out_format. GLB und FBX enthalten dieselbe Datei."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Wird befüllt, wenn out_format fbx ist."
+        "tooltip": "Das Modell im out_format. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -32151,11 +32518,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Leer, wenn das Quellmodell FBX ist."
+        "tooltip": "Das Modell im Format des Quellmodells: FBX für eine FBX-Quelle wie ein Quad-Mesh, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Nur ausgefüllt, wenn das Quellmodell FBX ist, z. B. ein Quad-Mesh."
+        "tooltip": "Das Modell im Format des Quellmodells: FBX für eine FBX-Quelle wie ein Quad-Mesh, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "3": {
         "name": "UV-Atlas",
@@ -32294,7 +32661,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX, daher wird das Ergebnis am FBX-Output bereitgestellt und der GLB-Output bleibt leer."
+        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -32331,11 +32698,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Leer, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie es von Tripo zurückgegeben wurde: FBX, wenn Quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Wird nur befüllt, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie es von Tripo zurückgegeben wurde: FBX, wenn Quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -32375,7 +32742,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX, daher erscheint das Ergebnis am FBX-Ausgang und der GLB-Ausgang bleibt leer."
+        "tooltip": "Quad-Mesh-Ausgabe. Tripo liefert Quad-Meshes als FBX."
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -32404,11 +32771,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Leer, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie es von Tripo zurückgegeben wurde: FBX, wenn Quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Nur belegt, wenn quad aktiviert ist."
+        "tooltip": "Das Modell, wie es von Tripo zurückgegeben wurde: FBX, wenn Quad aktiviert ist, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -32467,11 +32834,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "Leer, wenn die Quelle ein Quad-Mesh oder ein FBX-Import ist."
+        "tooltip": "Das Modell, wie es von Tripo zurückgegeben wurde: FBX für Quad-Meshes und FBX-Importe, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Tripo gibt FBX für Quad-Meshes und FBX-Importe zurück; andernfalls leer."
+        "tooltip": "Das Modell, wie es von Tripo zurückgegeben wurde: FBX für Quad-Meshes und FBX-Importe, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -32522,11 +32889,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "Leer, wenn die Quelle ein Quad-Mesh oder ein FBX-Import ist."
+        "tooltip": "Das Modell, wie es von Tripo zurückgegeben wurde: FBX für Quad-Meshes und FBX-Importe, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Tripo gibt FBX für Quad-Meshes und FBX-Importe zurück; andernfalls leer."
+        "tooltip": "Das Modell, wie es von Tripo zurückgegeben wurde: FBX für Quad-Meshes und FBX-Importe, andernfalls GLB. GLB und FBX enthalten dieselbe Datei."
       }
     }
   },
@@ -33415,6 +33782,35 @@
       },
       "model_target_language": {
         "name": "Zielsprache"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "VeedFabric2Node": {
+    "description": "Verwandeln Sie ein Standbild und eine Sprachaufnahme mit VEED Fabric 2.0 in ein sprechendes, lippensynchrones Video. Entwickelt für lange Aufnahmen von bis zu 5 Minuten; das Video ist genauso lang wie das Audio.",
+    "display_name": "VEED Fabric 2.0",
+    "inputs": {
+      "audio": {
+        "name": "Audio",
+        "tooltip": "Sprache zur Lippensynchronisation, 1 bis 300 Sekunden. Legt die Videolänge fest."
+      },
+      "control_after_generate": {
+        "name": "Steuerung nach der Generierung"
+      },
+      "image": {
+        "name": "Bild",
+        "tooltip": "Bild mit einem deutlich sichtbaren Gesicht. Das Video hat das Format 16:9, 9:16, 1:1 oder annähernd 3:2 bzw. 2:3; das Bild wird auf das nächstgelegene dieser Formate zugeschnitten."
+      },
+      "resolution": {
+        "name": "Auflösung"
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Der Seed steuert, ob der Node erneut ausgeführt werden soll; die Ergebnisse sind unabhängig vom Seed nicht deterministisch."
       }
     },
     "outputs": {
