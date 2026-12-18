@@ -16,6 +16,7 @@ import {
   agentSubgraphNodeDefs
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
+import { nextFrame } from '@e2e/fixtures/utils/timing'
 import workflow from '@e2e/assets/subgraphs/agent-shared-seed.json' with { type: 'json' }
 import messages from '@/locales/en/main.json' with { type: 'json' }
 
@@ -85,10 +86,19 @@ async function openSharedSeed(page: Page, agentFlagEnabled: boolean) {
   const seed = page.getByRole('spinbutton', { name: 'seed', exact: true })
   await expect(seed).toHaveValue('5')
 
-  return { seed, execution, host }
+  return { seed, execution, host, socket }
 }
 
-function expectSavedSeedUnchanged(host: HostDoc) {
+async function expectSavedSeedUnchanged(
+  page: Page,
+  host: HostDoc,
+  socket: AgentFollowerHostSocket
+) {
+  await socket.waitForDelivery()
+  await nextFrame(page)
+  expect(
+    socket.heldClientOps().filter(({ op }) => op === 'set_widget')
+  ).toEqual([])
   expect(host.projection()).toMatchObject({
     definitions: {
       subgraphs: [{ nodes: [{ id: 7, widgets_values: [5, 'increment'] }] }]
@@ -98,9 +108,18 @@ function expectSavedSeedUnchanged(host: HostDoc) {
 
 test(
   'Queue advances a shared seed silently but leaves the saved seed unchanged',
-  details,
+  {
+    ...details,
+    annotation: [
+      details.annotation,
+      {
+        type: 'issue',
+        description: 'https://linear.app/comfyorg/issue/FRONT-5355'
+      }
+    ]
+  },
   async ({ page, agentFlagEnabled, toast }) => {
-    const { seed, execution, host } = await openSharedSeed(
+    const { seed, execution, host, socket } = await openSharedSeed(
       page,
       agentFlagEnabled
     )
@@ -113,7 +132,11 @@ test(
     await page
       .getByRole('button', { name: messages.menu.run, exact: true })
       .click()
-    await expect(seed).not.toHaveValue('5')
+
+    await test.step('Known double increment with two instances (FRONT-5355)', async () => {
+      await expect(seed).toHaveValue('7')
+    })
+
     const jobId = execution.lastSubmittedJobId()
     await execution.startJob(jobId)
     await execution.completeJob(jobId, {
@@ -126,9 +149,8 @@ test(
     expect(await Promise.race([warned, warning.isVisible()]), rejection).toBe(
       false
     )
-    expect(Number(await seed.inputValue())).toBeGreaterThan(5)
 
-    expectSavedSeedUnchanged(host)
+    await expectSavedSeedUnchanged(page, host, socket)
   }
 )
 
@@ -136,12 +158,12 @@ test(
   'Typing a shared seed warns and leaves the saved seed unchanged',
   details,
   async ({ page, agentFlagEnabled, toast }) => {
-    const { seed, host } = await openSharedSeed(page, agentFlagEnabled)
+    const { seed, host, socket } = await openSharedSeed(page, agentFlagEnabled)
     const warning = toast.withText(rejection)
     await expect(warning).toHaveCount(0)
     await seed.fill('42')
     await seed.blur()
     await expect(warning).toBeVisible()
-    expectSavedSeedUnchanged(host)
+    await expectSavedSeedUnchanged(page, host, socket)
   }
 )
