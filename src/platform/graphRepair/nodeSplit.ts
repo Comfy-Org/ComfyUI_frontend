@@ -4,6 +4,7 @@ import {
   isFloatInputSpec,
   isIntInputSpec,
 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { toRaw } from 'vue'
 
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -14,33 +15,33 @@ import type {
   GraphRewrite,
   InputEnd,
   OutputEnd,
-  RewiredLink,
   RewriteBlocker,
+  RewriteNode,
 } from '@/platform/graphRepair/graphRewrite'
 
 interface SplitNode {
   type: string
-  offset(replaced: LGraphNode): readonly [number, number]
-  widgets: Readonly<Record<string, string>>
-  properties: readonly string[]
+  copyWidgets?: readonly string[] | Readonly<Record<string, string>>
+  copyProperties?: readonly string[]
 }
 
-/** One node type replaced by several linked nodes: what each new node takes from it, how they link, and where its links land. */
+type SplitEnd = readonly [nodeKey: string, portName: string]
+
 export interface NodeSplitRule {
   type: string
   blocker?: (node: LGraphNode) => NodeSplitSkipReason | undefined
   nodes: Readonly<Record<string, SplitNode>>
-  connect: GraphRewrite['connect']
-  /** By input name of the replaced node: the input its link moves to. */
-  inputs: Readonly<Record<string, InputEnd>>
-  /** By output name of the replaced node: the output its links move to. */
-  outputs: Readonly<Record<string, OutputEnd>>
+  connect: readonly (readonly [SplitEnd, SplitEnd])[]
+  inputs?: Readonly<Record<string, SplitEnd | null>>
+  outputs: Readonly<Record<string, SplitEnd>>
 }
 
 type NodeSplitSkipReason =
   | RewriteBlocker
   | 'unmappedLink'
   | 'outOfRange'
+  | 'missingWidget'
+  | 'invalidTemplate'
   | 'retainedData'
   | 'unsupportedFormat'
 
@@ -49,42 +50,22 @@ export interface NodeSplitPlan {
   skipped: { node: LGraphNode; reason: NodeSplitSkipReason }[]
 }
 
-function rewiredLinks(
-  graph: LGraph,
-  node: LGraphNode,
-  rule: NodeSplitRule,
-): RewiredLink[] | undefined {
-  const incoming = node.inputs.flatMap((input, slot) => {
-    const link = inputLink(graph, node.id, slot)
-    return link ? [{ link, name: input.name }] : []
-  })
-  const outgoing = node.outputs.flatMap((output, slot) =>
-    outputLinks(graph, node.id, slot).map((link) => ({
-      link,
-      name: output.name,
-    })),
-  )
-  if (
-    incoming.some(({ name }) => !Object.hasOwn(rule.inputs, name)) ||
-    outgoing.some(({ name }) => !Object.hasOwn(rule.outputs, name))
-  )
-    return undefined
-  return [
-    ...incoming.map(({ link, name }) => ({ link, target: rule.inputs[name] })),
-    ...outgoing.map(({ link, name }) => ({ link, origin: rule.outputs[name] })),
-  ]
-}
-
 function widgetValues(
   node: LGraphNode,
   spec: SplitNode,
-): Record<string, TWidgetValue> {
-  return Object.fromEntries(
-    Object.entries(spec.widgets).flatMap(([name, from]) => {
-      const widget = node.widgets?.find((widget) => widget.name === from)
-      return widget ? [[name, structuredClone(widget.value)]] : []
-    }),
+): Record<string, TWidgetValue> | undefined {
+  const copies: readonly (readonly [string, string])[] = Array.isArray(
+    spec.copyWidgets,
   )
+    ? spec.copyWidgets.map((name: string) => [name, name])
+    : Object.entries(spec.copyWidgets ?? {})
+  const values = new Map<string, TWidgetValue>()
+  for (const [name, from] of copies) {
+    const widget = node.widgets?.find((widget) => widget.name === from)
+    if (!widget) return undefined
+    values.set(name, structuredClone(toRaw(widget.value)))
+  }
+  return Object.fromEntries(values)
 }
 
 function outsideInputRange(
@@ -107,17 +88,79 @@ function properties(
   spec: SplitNode,
 ): Record<string, NodeProperty> {
   return Object.fromEntries(
-    spec.properties.flatMap((name) => {
+    (spec.copyProperties ?? []).flatMap((name) => {
       const value = node.properties[name]
       if (value === undefined) return []
-      return [
-        [
-          name,
-          typeof value === 'object' ? LiteGraph.cloneObject(value) : value,
-        ],
-      ]
+      return [[name, structuredClone(toRaw(value))]]
     }),
   )
+}
+
+function splitNodes(
+  graph: LGraph,
+  node: LGraphNode,
+  rule: NodeSplitRule,
+): Map<string, RewriteNode> | NodeSplitSkipReason {
+  const blocker = rewriteBlocker(graph, node)
+  if (blocker) return blocker
+  const ruleBlocker = rule.blocker?.(node)
+  if (ruleBlocker) return ruleBlocker
+  const nodes = new Map<string, RewriteNode>()
+  for (const [key, spec] of Object.entries(rule.nodes)) {
+    const widgets = widgetValues(node, spec)
+    if (!widgets) return 'missingWidget'
+    if (outsideInputRange(spec.type, widgets)) return 'outOfRange'
+    nodes.set(key, {
+      type: spec.type,
+      widgets,
+      properties: properties(node, spec),
+    })
+  }
+  return nodes
+}
+
+function splitConnections(
+  connections: NodeSplitRule['connect'],
+  inputEnd: (end: SplitEnd) => InputEnd | undefined,
+  outputEnd: (end: SplitEnd) => OutputEnd | undefined,
+) {
+  const connect: NonNullable<GraphRewrite['connect']>[number][] = []
+  for (const [origin, target] of connections) {
+    const from = outputEnd(origin)
+    const to = inputEnd(target)
+    if (!from || !to) return undefined
+    connect.push({ from, to })
+  }
+  return connect
+}
+
+function splitTemplate(
+  rule: NodeSplitRule,
+  nodes: ReadonlyMap<string, RewriteNode>,
+) {
+  const inputEnd = ([key, input]: SplitEnd): InputEnd | undefined => {
+    const node = nodes.get(key)
+    return node && { node, input }
+  }
+  const outputEnd = ([key, output]: SplitEnd): OutputEnd | undefined => {
+    const node = nodes.get(key)
+    return node && { node, output }
+  }
+  const inputEnds = new Map<string, InputEnd | null>()
+  for (const [name, end] of Object.entries(rule.inputs ?? {})) {
+    const to = end === null ? null : inputEnd(end)
+    if (to === undefined) return 'invalidTemplate'
+    inputEnds.set(name, to)
+  }
+  const outputEnds = new Map<string, OutputEnd>()
+  for (const [name, end] of Object.entries(rule.outputs)) {
+    const to = outputEnd(end)
+    if (!to) return 'invalidTemplate'
+    outputEnds.set(name, to)
+  }
+  const connect = splitConnections(rule.connect, inputEnd, outputEnd)
+  if (!connect) return 'invalidTemplate'
+  return { inputEnds, outputEnds, connect }
 }
 
 function splitRewrite(
@@ -125,33 +168,34 @@ function splitRewrite(
   node: LGraphNode,
   rule: NodeSplitRule,
 ): GraphRewrite | NodeSplitSkipReason {
-  const blocker = rewriteBlocker(graph, node)
-  if (blocker) return blocker
-  const ruleBlocker = rule.blocker?.(node)
-  if (ruleBlocker) return ruleBlocker
-  const rewire = rewiredLinks(graph, node, rule)
-  if (!rewire) return 'unmappedLink'
-  const add: GraphRewrite['add'] = Object.entries(rule.nodes).map(
-    ([key, spec]) => {
-      const [x, y] = spec.offset(node)
-      return {
-        key,
-        type: spec.type,
-        pos: [node.pos[0] + x, node.pos[1] + y],
-        widgets: widgetValues(node, spec),
-        properties: properties(node, spec),
-      }
-    },
-  )
-  if (add.some(({ type, widgets }) => outsideInputRange(type, widgets)))
-    return 'outOfRange'
-  return { remove: [node], add, connect: rule.connect, rewire }
+  const nodes = splitNodes(graph, node, rule)
+  if (typeof nodes === 'string') return nodes
+  const template = splitTemplate(rule, nodes)
+  if (typeof template === 'string') return template
+  const { inputEnds, outputEnds, connect } = template
+  const inputs: NonNullable<GraphRewrite['inputs']>[number][] = []
+  for (const [slot, input] of node.inputs.entries()) {
+    if (!inputLink(graph, node.id, slot)) continue
+    const to = inputEnds.get(input.name)
+    if (to === undefined) return 'unmappedLink'
+    inputs.push({ from: { node, slot: input }, to })
+  }
+  const outputs: NonNullable<GraphRewrite['outputs']>[number][] = []
+  for (const [slot, output] of node.outputs.entries()) {
+    if (!outputLinks(graph, node.id, slot).length) continue
+    const to = outputEnds.get(output.name)
+    if (!to) return 'unmappedLink'
+    outputs.push({ from: { node, slot: output }, to })
+  }
+  return {
+    remove: [node],
+    nodes: [...nodes.values()],
+    inputs,
+    outputs,
+    connect,
+  }
 }
 
-/**
- * Plans one rewrite per node of the rule's type among `nodes`, replacing it with the rule's linked nodes.
- * Plans nothing while one of those node types is not registered. Lists every node it leaves unchanged, with the reason.
- */
 export function planNodeSplit(
   graph: LGraph,
   nodes: Iterable<LGraphNode>,

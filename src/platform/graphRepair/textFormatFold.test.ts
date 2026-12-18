@@ -22,6 +22,7 @@ import { useLitegraphService } from '@/services/litegraphService'
 
 import { planExpressionFold } from './expressionFold'
 import { applyGraphRewrite } from './graphRewrite'
+import type { RewriteNode } from './graphRewrite'
 import { textFormatFold } from './textFormatFold'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
@@ -509,6 +510,202 @@ describe('folding Concatenate Text chains into Format Text', () => {
 })
 
 describe('applyGraphRewrite', () => {
+  it.for([
+    { accepts: true, linkCount: 2 },
+    { accepts: false, linkCount: 0 },
+  ])(
+    'connects surviving ports without leaving partial links when acceptance is $accepts',
+    ({ accepts, linkCount }) => {
+      const graph = new LGraph()
+      const first = textSource(graph, 'First')
+      const second = textSource(graph, 'Second')
+      const firstSink = textSink(graph)
+      const secondSink = textSink(graph)
+      second.onConnectOutput = () => accepts
+
+      expect(
+        applyGraphRewrite(graph, {
+          remove: [],
+          nodes: [],
+          connect: [
+            {
+              from: { node: first, slot: first.outputs[0] },
+              to: { node: firstSink, slot: firstSink.inputs[0] },
+            },
+            {
+              from: { node: second, slot: second.outputs[0] },
+              to: { node: secondSink, slot: secondSink.inputs[0] },
+            },
+          ],
+        }),
+      ).toBe(accepts)
+
+      expect(graph.links.size).toBe(linkCount)
+      expect(graph.nodes).toEqual([first, second, firstSink, secondSink])
+    },
+  )
+
+  it('bypasses a removed node onto a surviving source and preserves its fan-out links', () => {
+    const graph = new LGraph()
+    const source = textSource(graph, 'Subject')
+    const old = concatenate(graph, source, 'tail')
+    const first = textSink(graph)
+    const second = textSink(graph)
+    const firstLink = old.connect(0, first, 0)
+    const secondLink = old.connect(0, second, 0)
+
+    expect(
+      applyGraphRewrite(graph, {
+        remove: [old],
+        nodes: [],
+        inputs: [{ from: { node: old, slot: old.inputs[0] }, to: null }],
+        outputs: [
+          {
+            from: { node: old, slot: old.outputs[0] },
+            to: { node: source, slot: source.outputs[0] },
+          },
+        ],
+      }),
+    ).toBe(true)
+
+    expect(graph.nodes).toEqual([source, first, second])
+    expect(inputLink(graph, first.id, 0)).toBe(firstLink)
+    expect(inputLink(graph, second.id, 0)).toBe(secondLink)
+    expect(firstLink?.origin_id).toBe(source.id)
+    expect(secondLink?.origin_id).toBe(source.id)
+  })
+
+  it('moves an incoming link to a surviving input after its slot index changes', () => {
+    const graph = new LGraph()
+    const source = textSource(graph, 'Subject')
+    const old = concatenate(graph, source, 'tail')
+    const survivor = new LGraphNode('Survivor')
+    survivor.addInput('unused', 'STRING')
+    const slot = survivor.addInput('text', 'STRING')
+    graph.add(survivor)
+    const incoming = inputLink(graph, old.id, 0)
+    survivor.removeInput(0)
+
+    expect(
+      applyGraphRewrite(graph, {
+        remove: [old],
+        nodes: [],
+        inputs: [
+          {
+            from: { node: old, slot: old.inputs[0] },
+            to: { node: survivor, slot },
+          },
+        ],
+      }),
+    ).toBe(true)
+
+    expect(inputLink(graph, survivor.id, 0)).toBe(incoming)
+    expect(incoming?.target_id).toBe(survivor.id)
+    expect(incoming?.target_slot).toBe(0)
+  })
+
+  it('refuses surviving endpoints in another graph without changing either graph', () => {
+    const graph = new LGraph()
+    const other = new LGraph()
+    const source = textSource(other, 'Elsewhere')
+    const old = concatenate(graph, 'left', 'right')
+    const sink = textSink(graph)
+    const link = old.connect(0, sink, 0)
+
+    expect(
+      applyGraphRewrite(graph, {
+        remove: [old],
+        nodes: [],
+        outputs: [
+          {
+            from: { node: old, slot: old.outputs[0] },
+            to: { node: source, slot: source.outputs[0] },
+          },
+        ],
+      }),
+    ).toBe(false)
+
+    expect(graph.nodes).toEqual([old, sink])
+    expect(other.nodes).toEqual([source])
+    expect(inputLink(graph, sink.id, 0)).toBe(link)
+  })
+
+  it('replaces a multi-node region while retaining a link mapped at both ends', () => {
+    const graph = new LGraph()
+    const source = textSource(graph, 'Subject')
+    const first = concatenate(graph, source, 'left', '|')
+    const last = concatenate(graph, first, 'right', '/')
+    const firstSink = textSink(graph)
+    const lastSink = textSink(graph)
+    const firstConsumer = first.connect(0, firstSink, 0)
+    const lastConsumer = last.connect(0, lastSink, 0)
+    const internal = inputLink(graph, last.id, 0)
+    const incoming = inputLink(graph, first.id, 0)
+    const firstSpec: RewriteNode = {
+      type: 'StringFormat',
+      widgets: { f_string: '{a}|left' },
+    }
+    const lastSpec: RewriteNode = {
+      type: 'StringFormat',
+      widgets: { f_string: '{a}/right' },
+    }
+
+    expect(
+      applyGraphRewrite(graph, {
+        remove: [first, last],
+        nodes: [firstSpec, lastSpec],
+        inputs: [
+          {
+            from: { node: first, slot: first.inputs[0] },
+            to: { node: firstSpec, input: 'values.a' },
+          },
+          {
+            from: { node: last, slot: last.inputs[0] },
+            to: { node: lastSpec, input: 'values.a' },
+          },
+        ],
+        outputs: [
+          {
+            from: { node: first, slot: first.outputs[0] },
+            to: { node: firstSpec, output: 'STRING' },
+          },
+          {
+            from: { node: last, slot: last.outputs[0] },
+            to: { node: lastSpec, output: 'STRING' },
+          },
+        ],
+      }),
+    ).toBe(true)
+
+    const [newFirst, newLast] = formatNodes(graph)
+    expect(
+      formatNodes(graph).map((node) => describeFormat(graph, node)),
+    ).toEqual([
+      { f_string: '{a}|left', values: { 'values.a': 'Subject' } },
+      { f_string: '{a}/right', values: { 'values.a': 'Format Text' } },
+    ])
+    expect(concatenateNodes(graph)).toEqual([])
+    expect(inputLink(graph, firstSink.id, 0)).toBe(firstConsumer)
+    expect(inputLink(graph, lastSink.id, 0)).toBe(lastConsumer)
+    expect(inputLink(graph, newFirst.id, 1)).toBe(incoming)
+    expect(inputLink(graph, newLast.id, 1)).toBe(internal)
+    expect(internal?.origin_id).toBe(newFirst.id)
+    expect(internal?.target_id).toBe(newLast.id)
+  })
+
+  it('refuses a rewrite that would discard an unmapped incoming link', () => {
+    const graph = new LGraph()
+    const source = textSource(graph, 'Subject')
+    const old = concatenate(graph, source, 'tail')
+    const incoming = inputLink(graph, old.id, 0)
+    const [rewrite] = planExpressionFold(graph, [old], textFormatFold).rewrites
+
+    expect(applyGraphRewrite(graph, { ...rewrite, inputs: [] })).toBe(false)
+
+    expect(graph.nodes).toEqual([source, old])
+    expect(inputLink(graph, old.id, 0)).toBe(incoming)
+  })
+
   it('refuses a rewrite that would drop a link leaving the removed nodes', () => {
     const graph = new LGraph()
     const first = concatenate(graph, 'a', 'b')
@@ -521,7 +718,7 @@ describe('applyGraphRewrite', () => {
       textFormatFold,
     ).rewrites
 
-    const applied = applyGraphRewrite(graph, { ...rewrite, rewire: [] })
+    const applied = applyGraphRewrite(graph, { ...rewrite, outputs: [] })
 
     expect(applied).toBe(false)
     expect(formatNodes(graph)).toEqual([])
