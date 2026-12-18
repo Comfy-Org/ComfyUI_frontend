@@ -107,4 +107,50 @@ describe('localMcpClients', () => {
       expect(getLocalMcpAddress(location)).toBe(expected)
     })
   })
+
+  describe('tools installed by Desktop', () => {
+    const tools = {
+      comfyMcp: '/Users/a b/ComfyUI/.venv/bin/comfy-mcp',
+      comfy: '/Users/a b/ComfyUI/.venv/bin/comfy'
+    }
+
+    it.for(['claude_desktop', 'cursor'])(
+      'runs the absolute comfy-mcp with COMFY_BIN in the %s JSON config',
+      (id) => {
+        const client = getLocalMcpClients('http://127.0.0.1:8000', tools).find(
+          (c) => c.id === id
+        )!
+        expect(JSON.parse(client.config)).toEqual({
+          mcpServers: {
+            'comfy-mcp': {
+              command: tools.comfyMcp,
+              env: {
+                COMFY_BIN: tools.comfy,
+                COMFY_LOCAL_URL: 'http://127.0.0.1:8000'
+              }
+            }
+          }
+        })
+      }
+    )
+
+    it('quotes the absolute paths for claude mcp add', () => {
+      const claudeCode = getLocalMcpClients(undefined, tools).find(
+        (c) => c.id === 'claude_code'
+      )
+      expect(claudeCode?.config).toBe(
+        "claude mcp add comfy-mcp -e 'COMFY_BIN=/Users/a b/ComfyUI/.venv/bin/comfy' -- '/Users/a b/ComfyUI/.venv/bin/comfy-mcp'"
+      )
+    })
+
+    it('escapes a single quote inside a path', () => {
+      const claudeCode = getLocalMcpClients(undefined, {
+        comfyMcp: "/Users/o'neil/comfy-mcp",
+        comfy: "/Users/o'neil/comfy"
+      }).find((c) => c.id === 'claude_code')
+      expect(claudeCode?.config).toBe(
+        "claude mcp add comfy-mcp -e 'COMFY_BIN=/Users/o'\\''neil/comfy' -- '/Users/o'\\''neil/comfy-mcp'"
+      )
+    })
+  })
 })
