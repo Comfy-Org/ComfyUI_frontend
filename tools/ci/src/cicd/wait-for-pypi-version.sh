@@ -6,7 +6,6 @@ set -euo pipefail
 
 timeout_seconds=${TIMEOUT_SECONDS:-900}
 poll_seconds=${POLL_SECONDS:-20}
-fail_on_timeout=${FAIL_ON_TIMEOUT:-false}
 readonly DIST_NAME="${PACKAGE//-/_}"
 
 escape_ere() {
@@ -52,7 +51,6 @@ if ((timeout_seconds > 0)); then
   while true; do
     if installable; then
       echo "${PACKAGE}==${TARGET_VERSION} is installable."
-      echo "confirmed=true" >>"${GITHUB_OUTPUT:-/dev/null}"
       exit 0
     fi
     ((deadline - SECONDS > poll_seconds)) || break
@@ -60,9 +58,5 @@ if ((timeout_seconds > 0)); then
   done
 fi
 
-echo "confirmed=false" >>"${GITHUB_OUTPUT:-/dev/null}"
-if [[ "$fail_on_timeout" == "true" ]]; then
-  echo "::error::${PACKAGE}==${TARGET_VERSION} still not installable after $((timeout_seconds / 60))m (${timeout_seconds}s)."
-  exit 1
-fi
-echo "::warning::${PACKAGE}==${TARGET_VERSION} still not installable after $((timeout_seconds / 60))m."
+echo "::error::${PACKAGE}==${TARGET_VERSION} still not installable after $((timeout_seconds / 60))m (${timeout_seconds}s)."
+exit 1

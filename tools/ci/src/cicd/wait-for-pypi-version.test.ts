@@ -13,7 +13,6 @@ interface RunOptions {
   simpleResponses?: string[]
   timeoutSeconds?: number
   pollSeconds?: number
-  failOnTimeout?: 'true' | 'false'
 }
 
 function writeWaitStubs(binDir: string): void {
@@ -60,7 +59,6 @@ function setOptionalEnv(
 function buildWaitEnv(
   dir: string,
   binDir: string,
-  outputFile: string,
   countFile: string,
   simpleCount: number,
   {
@@ -68,14 +66,12 @@ function buildWaitEnv(
     timeoutSeconds = 1,
     pollSeconds = 0,
     packageName,
-    targetVersion,
-    failOnTimeout
+    targetVersion
   }: RunOptions
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     PATH: `${binDir}${path.delimiter}${process.env.PATH ?? ''}`,
-    GITHUB_OUTPUT: outputFile,
     STUB_DIR: dir,
     STUB_COUNT_FILE: countFile,
     STUB_SIMPLE_MAX: String(Math.max(0, simpleCount - 1)),
@@ -85,7 +81,6 @@ function buildWaitEnv(
   }
   setOptionalEnv(env, 'PACKAGE', packageName, 'comfyui-frontend-package')
   setOptionalEnv(env, 'TARGET_VERSION', targetVersion, '1.62.1')
-  setOptionalEnv(env, 'FAIL_ON_TIMEOUT', failOnTimeout)
   return env
 }
 
@@ -93,9 +88,7 @@ function runWait(options: RunOptions) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wait-pypi-'))
   const binDir = path.join(dir, 'bin')
   fs.mkdirSync(binDir)
-  const outputFile = path.join(dir, 'github-output')
   const countFile = path.join(dir, 'simple-count')
-  fs.writeFileSync(outputFile, '')
   fs.writeFileSync(countFile, '0')
 
   const simpleResponses = options.simpleResponses ?? ['']
@@ -107,23 +100,14 @@ function runWait(options: RunOptions) {
   const result = spawnSync('bash', [SCRIPT], {
     cwd: dir,
     encoding: 'utf8',
-    env: buildWaitEnv(
-      dir,
-      binDir,
-      outputFile,
-      countFile,
-      simpleResponses.length,
-      options
-    )
+    env: buildWaitEnv(dir, binDir, countFile, simpleResponses.length, options)
   })
 
-  const githubOutput = fs.readFileSync(outputFile, 'utf8')
   const simpleCalls = Number(fs.readFileSync(countFile, 'utf8'))
   fs.rmSync(dir, { recursive: true, force: true })
   return {
     status: result.status,
     output: `${result.stdout}${result.stderr}`,
-    githubOutput,
     simpleCalls
   }
 }
@@ -146,7 +130,6 @@ describe('wait-for-pypi-version.sh', () => {
     const res = runWait({ simpleResponses: [html], timeoutSeconds: 30 })
 
     expect(res.status).toBe(0)
-    expect(res.githubOutput).toBe('confirmed=true\n')
   })
 
   it.for([
@@ -181,13 +164,11 @@ describe('wait-for-pypi-version.sh', () => {
   ])('rejects $label when waiting for 1.62.1', ({ html }) => {
     const res = runWait({
       simpleResponses: [html],
-      timeoutSeconds: 1,
-      failOnTimeout: 'true'
+      timeoutSeconds: 1
     })
 
     expect(res.status).toBe(1)
     expect(res.simpleCalls).toBeGreaterThan(0)
-    expect(res.githubOutput).toBe('confirmed=false\n')
   })
 
   it('retries while /simple/ lags behind the JSON API and succeeds once published', () => {
@@ -201,7 +182,6 @@ describe('wait-for-pypi-version.sh', () => {
     })
 
     expect(res.status).toBe(0)
-    expect(res.githubOutput).toBe('confirmed=true\n')
     expect(res.simpleCalls).toBe(2)
   })
 
@@ -212,35 +192,20 @@ describe('wait-for-pypi-version.sh', () => {
         '<a href="/files/comfyui_frontend_package-1.62.1-py3-none-any.whl">new</a>'
       ],
       timeoutSeconds: 1,
-      pollSeconds: 20,
-      failOnTimeout: 'true'
+      pollSeconds: 20
     })
 
     expect(res.status).toBe(1)
     expect(res.simpleCalls).toBe(1)
-    expect(res.githubOutput).toBe('confirmed=false\n')
   })
 
-  it('defaults FAIL_ON_TIMEOUT to false for backward compatibility', () => {
+  it('fails with an error annotation when the wait expires', () => {
     const res = runWait({
       jsonAvailable: false,
       timeoutSeconds: 0
     })
 
-    expect(res.status).toBe(0)
-    expect(res.githubOutput).toBe('confirmed=false\n')
-    expect(res.output).toContain('::warning::')
-  })
-
-  it('exits non-zero when FAIL_ON_TIMEOUT=true and the wait expires', () => {
-    const res = runWait({
-      jsonAvailable: false,
-      timeoutSeconds: 0,
-      failOnTimeout: 'true'
-    })
-
     expect(res.status).toBe(1)
-    expect(res.githubOutput).toBe('confirmed=false\n')
     expect(res.output).toContain('::error::')
   })
 

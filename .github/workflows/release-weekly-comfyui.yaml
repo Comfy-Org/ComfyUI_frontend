@@ -305,11 +305,9 @@ jobs:
           packages-dir: release/comfyui_frontend_package/dist
 
       - name: Wait for the version to be installable
-        id: pypi-wait
         env:
           PACKAGE: comfyui-frontend-package
           TARGET_VERSION: ${{ needs.resolve-version.outputs.target_version }}
-          FAIL_ON_TIMEOUT: 'true'
         run: '$RUNNER_TEMP/cicd/wait-for-pypi-version.sh'
 
       - name: Summary
@@ -318,7 +316,7 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "- Package: comfyui-frontend-package" >> $GITHUB_STEP_SUMMARY
           echo "- Version: ${{ needs.resolve-version.outputs.target_version }}" >> $GITHUB_STEP_SUMMARY
-          echo "- Installable from PyPI: ${{ steps.pypi-wait.outputs.confirmed }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Installable from PyPI: confirmed" >> $GITHUB_STEP_SUMMARY
 
   create-comfyui-pr:
     needs:
