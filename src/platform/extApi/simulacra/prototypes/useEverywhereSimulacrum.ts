@@ -1,3 +1,4 @@
+import { nodeIn } from '@/platform/extApi/simulacra/readerNodes'
 import { t } from '@/platform/extApi/schema'
 import { defineComponent } from '@/platform/extApi/tokens'
 import type {
@@ -250,13 +251,13 @@ export const activateUseEverywhereSimulacrum: SimulacrumActivate = (ctx) => {
     label: 'Materialize Broadcast Links',
     when: (menuCtx) => {
       if (!menuCtx.nodeId) return false
-      const node = menuCtx.doc.getNode(menuCtx.nodeId)
+      const node = nodeIn(menuCtx.doc, menuCtx.nodeId)
       return node !== undefined && node.outputs.length > 0
     },
     run(menuCtx) {
       if (!menuCtx.nodeId) return
       const sourceId = menuCtx.nodeId
-      const source = menuCtx.doc.getNode(sourceId)
+      const source = nodeIn(menuCtx.doc, sourceId)
       if (!source) return
 
       const rule =

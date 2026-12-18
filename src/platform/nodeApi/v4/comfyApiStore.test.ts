@@ -122,7 +122,7 @@ describe("the app's node API", () => {
     assert(staysHandle && removedHandle)
 
     graph.configure(beforeAdding)
-    useComfyApiStore().host.afterHistoryRestore()
+    useComfyApiStore().host.afterHistoryRestore(graph)
     const sameId = new LGraphNode('Added under the removed id')
     graph.add(sameId)
 

@@ -1,5 +1,6 @@
 import { clamp } from 'es-toolkit'
 
+import { nodeIn } from '@/platform/extApi/simulacra/readerNodes'
 import { t } from '@/platform/extApi/schema'
 import { defineComponent } from '@/platform/extApi/tokens'
 import type {
@@ -355,7 +356,7 @@ function buildDroppedWidgetPatch(
   nodeId: NodeId,
   file: File
 ): Readonly<Record<string, JsonValue>> {
-  const node = doc.getNode(nodeId)
+  const node = nodeIn(doc, nodeId)
   if (!node) return {}
   const patch: Record<string, JsonValue> = {}
   const durationSec = estimateAudioDurationSec(file.size)

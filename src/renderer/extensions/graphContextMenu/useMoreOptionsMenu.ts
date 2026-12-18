@@ -13,8 +13,8 @@ import { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, LGraphGroup } from '@/lib/litegraph/src/litegraph'
 import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
-import { getExtensionNodeId } from '@/platform/extApi/nodeIdentity'
 import { collectExtMenuActionsForActiveDoc } from '@/platform/extApi/registryAccess'
+import { groupIdOf, idOf } from '@/platform/nodeApi/shared/identities'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   shouldHideLinkedCoreMediaInputActions,
@@ -134,11 +134,11 @@ function buildExtMenuOptions(
         : undefined
   if (!target) return []
   return collectExtMenuActionsForActiveDoc(target, {
-    nodeId: node?.graph ? getExtensionNodeId(node.graph, node) : undefined,
-    selectedNodeIds: selectedNodes.flatMap((n) =>
-      n.graph ? [getExtensionNodeId(n.graph, n)] : []
-    ),
-    groupId: groupContext ? String(groupContext.id) : undefined
+    nodeId: node ? idOf(node) : undefined,
+    selectedNodeIds: selectedNodes.flatMap((n) => idOf(n) ?? []),
+    groupId: groupContext?.graph
+      ? groupIdOf(groupContext.graph, groupContext)
+      : undefined
   }).map((action) => ({
     label: action.label,
     action: action.run ? () => void action.run?.() : undefined,

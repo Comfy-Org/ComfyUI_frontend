@@ -27,6 +27,20 @@ import {
 } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import {
+  documentOfRoot,
+  documentUid,
+  idOf,
+  provideDocuments,
+  resolveGroup,
+  resolveMember,
+  resolveNode
+} from '@/platform/nodeApi/shared/identities'
+import {
+  groupRecord,
+  nodeRecord,
+  toSafeJson
+} from '@/platform/nodeApi/shared/records'
 import { useQueuePendingTaskCountStore } from '@/platform/queue/stores/queueStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -48,12 +62,7 @@ import {
 import { backendHasNodeApiFeature, backendNodeApiVersion } from './backendFlags'
 import type { ExtApiHost, HostDocumentBackend } from './host'
 import {
-  getExtensionNodeId,
-  resolveExtensionNode as findNodeInRoot
-} from './nodeIdentity'
-import {
   dispatchExtNodeDoubleClick,
-  documentUidForGraphId,
   evaluateExtConnectionRules,
   extRegistryVersion,
   listExtCustomTypeColors,
@@ -61,58 +70,34 @@ import {
   onExtQueueAfterRun,
   onExtQueueRejected
 } from './registryAccess'
-import { toSafeJsonValue } from './schema'
 import { buildSlotRecords, resolveSlotRef, slotRefFromSlot } from './slotRef'
+import type { SlotShape } from './slotRef'
 import type {
-  Bounds,
   CommitEvent,
   ComponentTarget,
   DocumentInfo,
   DocumentUid,
   GraphOp,
   GraphScopeId,
-  GroupRecord,
   JsonValue,
   LinkId,
   LinkRecord,
   NodeDefInfo,
   NodeId,
   NodeMode,
-  NodeRecord,
-  SlotRecord,
-  WidgetId,
-  WidgetRecord
+  WidgetId
 } from './types'
 
-const documentUidMap = new WeakMap<object, DocumentUid>()
+type OpenWorkflow = ReturnType<typeof useWorkflowStore>['openWorkflows'][number]
+
 const trackerCoalesceState = new WeakMap<
   object,
   { key: string; undoLength: number }
 >()
-let nextDocumentSeq = 1
-
-function getOrCreateDocumentUid(graph: LGraph): DocumentUid {
-  const existing = documentUidMap.get(graph)
-  if (existing) return existing
-  const uid = documentUidForGraphId(graph.id || String(nextDocumentSeq++))
-  documentUidMap.set(graph, uid)
-  return uid
-}
-
-function toNodeMode(mode: LGraphEventMode | undefined): NodeMode {
-  if (mode === LGraphEventMode.NEVER) return 'never'
-  if (mode === LGraphEventMode.BYPASS) return 'bypass'
-  return 'always'
-}
-
 function fromNodeMode(mode: NodeMode): LGraphEventMode {
   if (mode === 'never') return LGraphEventMode.NEVER
   if (mode === 'bypass') return LGraphEventMode.BYPASS
   return LGraphEventMode.ALWAYS
-}
-
-function toSafeJson(value: unknown): JsonValue {
-  return toSafeJsonValue(value) ?? null
 }
 
 function toNodeDefInfo(def: ComfyNodeDefImpl): NodeDefInfo {
@@ -153,6 +138,14 @@ function findGraphByScope(
   return undefined
 }
 
+function findNodeInRoot(
+  root: LGraph | undefined,
+  id: string
+): { readonly graph: LGraph; readonly node: LGraphNode } | undefined {
+  const found = resolveNode(id)
+  return root && found?.graph.rootGraph === root ? found : undefined
+}
+
 function resolveQueueTargets(
   root: LGraph,
   targetNodeIds: readonly NodeId[]
@@ -167,61 +160,13 @@ function resolveQueueTargets(
   return executionIds
 }
 
-function buildNodeRecord(graph: LGraph, node: LGraphNode): NodeRecord {
-  const id = getExtensionNodeId(graph, node)
-  const inputs = buildSlotRecords(
-    node.inputs.map((input) => ({
-      name: input.name,
-      label: input.label ?? input.name,
-      type: String(input.type),
-      isWidgetInput: Boolean(input.widget),
-      isConnected: input.link != null
-    }))
-  )
-  const outputs = buildSlotRecords(
-    node.outputs.map((output) => ({
-      name: output.name,
-      label: output.label ?? output.name,
-      type: String(output.type),
-      isWidgetInput: false,
-      isConnected: Boolean(output.links && output.links.length > 0)
-    }))
-  )
-  const widgets: WidgetRecord[] = (node.widgets ?? []).map((widget) => ({
-    id: `${id.length}:${id}${widget.name}` as WidgetId,
-    name: widget.name,
-    type: widget.type,
-    label: widget.label,
-    value: toSafeJson(widget.value),
-    disabled: Boolean(widget.disabled),
-    hidden: Boolean(widget.hidden)
-  }))
-
-  return {
-    id,
-    graphId: graph.id as GraphScopeId,
-    type: node.type,
-    title: node.title,
-    mode: toNodeMode(node.mode),
-    collapsed: Boolean(node.flags.collapsed),
-    pinned: Boolean(node.flags.pinned),
-    color: node.color || undefined,
-    bgColor: node.bgcolor || undefined,
-    position: { x: node.pos[0], y: node.pos[1] },
-    size: { width: node.size[0], height: node.size[1] },
-    inputs,
-    outputs,
-    widgets
-  }
-}
-
 function buildSlotRecordList(
   raw: readonly {
     readonly name: string
     readonly label?: string
     readonly type: unknown
   }[]
-): readonly SlotRecord[] {
+): readonly SlotShape[] {
   return buildSlotRecords(
     raw.map((entry) => ({
       name: entry.name,
@@ -254,11 +199,8 @@ function findGroupInRoot(
   rootGraph: LGraph,
   groupId: string
 ): { readonly graph: LGraph; readonly group: LGraphGroup } | undefined {
-  for (const graph of allGraphsInRoot(rootGraph)) {
-    const group = graph.groups.find((g) => String(g.id) === groupId)
-    if (group) return { graph, group }
-  }
-  return undefined
+  const found = resolveGroup(groupId)
+  return found?.graph.rootGraph === rootGraph ? found : undefined
 }
 
 function applyNodeFields(
@@ -482,16 +424,24 @@ function finalizeCoalesceUndo(
   }
 }
 
-function createHostDocumentBackend(rootGraph: LGraph): HostDocumentBackend {
+function createHostDocumentBackend(
+  uid: DocumentUid,
+  workflow: OpenWorkflow | undefined,
+  rootOf: () => LGraph | undefined
+): HostDocumentBackend {
   const workflowStore = useWorkflowStore()
   const widgetValueStore = useWidgetValueStore()
-  const uid = getOrCreateDocumentUid(rootGraph)
 
   const info: DocumentInfo = {
     uid,
-    name: workflowStore.activeWorkflow?.filename,
-    path: workflowStore.activeWorkflow?.path,
-    rootGraphId: rootGraph.id as GraphScopeId
+    name: workflow?.filename,
+    path: workflow?.path,
+    rootGraphId: (rootOf()?.id ?? workflow?.instanceId) as GraphScopeId
+  }
+
+  function graphs(): LGraph[] {
+    const root = rootOf()
+    return root ? allGraphsInRoot(root) : []
   }
 
   function resolveOwner(
@@ -499,72 +449,60 @@ function createHostDocumentBackend(rootGraph: LGraph): HostDocumentBackend {
     targetId: NodeId | WidgetId | DocumentUid
   ): object | undefined {
     if (target === 'document') {
-      return targetId === uid ? rootGraph : undefined
+      return targetId === uid ? rootOf() : undefined
     }
     if (target === 'node') {
-      return findNodeInRoot(rootGraph, targetId as NodeId)?.node
+      return findNodeInRoot(rootOf(), targetId)?.node
     }
-    const separator = targetId.indexOf(':')
-    if (separator < 1) return undefined
-    const nodeIdStart = separator + 1
-    const nodeIdEnd = nodeIdStart + Number(targetId.slice(0, separator))
-    const nodeId = targetId.slice(nodeIdStart, nodeIdEnd) as NodeId
-    const widgetName = targetId.slice(nodeIdEnd)
-    const found = findNodeInRoot(rootGraph, nodeId)
-    return found?.node.widgets?.find((w) => w.name === widgetName)
+    const owner = resolveMember(targetId)
+    if (owner?.member.kind !== 'widget') return undefined
+    const { name } = owner.member
+    const found = findNodeInRoot(rootOf(), owner.nodeId)
+    return found?.node.widgets?.find((w) => w.name === name)
   }
 
   return {
     info,
-    isOpen: () => useApp().rootGraphOrUndefined === rootGraph,
-    isSharedDoc: () => isRootGraphDocBound(rootGraph.id),
-    activeGraphId: () =>
-      (useApp().canvasOrUndefined?.graph?.id ?? rootGraph.id) as GraphScopeId,
+    isOpen: () => {
+      const root = rootOf()
+      return root !== undefined && useApp().rootGraphOrUndefined === root
+    },
+    isSharedDoc: () => isRootGraphDocBound(rootOf()?.id ?? info.rootGraphId),
+    activeGraphId: () => {
+      const shown = useApp().canvasOrUndefined?.graph
+      const root = rootOf()
+      return (
+        root && shown?.rootGraph === root
+          ? shown.id
+          : (root?.id ?? info.rootGraphId)
+      ) as GraphScopeId
+    },
     subgraphs: () =>
-      [...rootGraph.subgraphs.values()].map((sg) => ({
+      [...(rootOf()?.subgraphs.values() ?? [])].map((sg) => ({
         id: sg.id as GraphScopeId,
         name: sg.name
       })),
 
     getNode(nodeId) {
-      const found = findNodeInRoot(rootGraph, nodeId)
-      return found ? buildNodeRecord(found.graph, found.node) : undefined
+      const found = findNodeInRoot(rootOf(), nodeId)
+      return found && nodeRecord(found.graph, found.node)
     },
 
     getAllNodes() {
-      const result: NodeRecord[] = []
-      for (const graph of allGraphsInRoot(rootGraph)) {
-        for (const node of graph.nodes) {
-          result.push(buildNodeRecord(graph, node))
-        }
-      }
-      return result
-    },
-
-    getScreenRect(nodeId): Bounds | undefined {
-      const found = findNodeInRoot(rootGraph, nodeId)
-      const canvas = useApp().canvasOrUndefined
-      if (!found || !canvas) return undefined
-      const { node } = found
-      const ds = canvas.ds
-      const canvasRect = canvas.canvas.getBoundingClientRect()
-      const x = canvasRect.left + (node.pos[0] + ds.offset[0]) * ds.scale
-      const y = canvasRect.top + (node.pos[1] + ds.offset[1]) * ds.scale
-      return {
-        x,
-        y,
-        width: node.size[0] * ds.scale,
-        height: node.size[1] * ds.scale
-      }
+      return graphs().flatMap((graph) =>
+        graph.nodes.flatMap((node) => nodeRecord(graph, node) ?? [])
+      )
     },
 
     getLinks() {
       const records: LinkRecord[] = []
-      for (const graph of allGraphsInRoot(rootGraph)) {
+      for (const graph of graphs()) {
         for (const link of graph.links.values()) {
           const originNode = graph.getNodeById(link.origin_id)
           const targetNode = graph.getNodeById(link.target_id)
-          if (!originNode || !targetNode) continue
+          const originId = originNode && idOf(originNode)
+          const targetId = targetNode && idOf(targetNode)
+          if (!originNode || !targetNode || !originId || !targetId) continue
           const originSlots = buildSlotRecordList(originNode.outputs)
           const targetSlots = buildSlotRecordList(targetNode.inputs)
           const originSlot = originSlots.at(link.origin_slot)
@@ -573,13 +511,13 @@ function createHostDocumentBackend(rootGraph: LGraph): HostDocumentBackend {
             id: String(link.id) as LinkId,
             graphId: graph.id as GraphScopeId,
             source: {
-              nodeId: getExtensionNodeId(graph, originNode),
+              nodeId: originId,
               slot: originSlot
                 ? slotRefFromSlot(originSlots, originSlot)
                 : { index: link.origin_slot }
             },
             target: {
-              nodeId: getExtensionNodeId(graph, targetNode),
+              nodeId: targetId,
               slot: targetSlot
                 ? slotRefFromSlot(targetSlots, targetSlot)
                 : { index: link.target_slot }
@@ -593,49 +531,24 @@ function createHostDocumentBackend(rootGraph: LGraph): HostDocumentBackend {
     },
 
     getGroups(graphId) {
-      const graphs = graphId
-        ? [findGraphByScope(rootGraph, graphId)].filter(
+      const root = rootOf()
+      const scoped = graphId
+        ? [root && findGraphByScope(root, graphId)].filter(
             (g): g is LGraph => g !== undefined
           )
-        : allGraphsInRoot(rootGraph)
-      const result: GroupRecord[] = []
-      for (const graph of graphs) {
-        for (const group of graph.groups) {
-          result.push({
-            id: String(group.id),
-            graphId: graph.id as GraphScopeId,
-            title: group.title,
-            color: group.color || undefined,
-            bounds: {
-              x: group.pos[0],
-              y: group.pos[1],
-              width: group.size[0],
-              height: group.size[1]
-            },
-            nodeIds: [...group.children]
-              .filter((child): child is LGraphNode => 'type' in child)
-              .map((child) => getExtensionNodeId(graph, child))
-          })
-        }
-      }
-      return result
+        : graphs()
+      return scoped.flatMap((graph) =>
+        graph.groups.map((group) => groupRecord(graph, group))
+      )
     },
 
     getSelection() {
       const selected = useApp().canvasOrUndefined?.selected_nodes
       if (!selected) return []
+      const root = rootOf()
       return Object.values(selected).flatMap((node) =>
-        node.graph?.rootGraph === rootGraph
-          ? [getExtensionNodeId(node.graph, node)]
-          : []
+        root && node.graph?.rootGraph === root ? (idOf(node) ?? []) : []
       )
-    },
-
-    getWidgetValue(nodeId, widgetName) {
-      const found = findNodeInRoot(rootGraph, nodeId)
-      if (!found) return undefined
-      const widget = found.node.widgets?.find((w) => w.name === widgetName)
-      return widget ? toSafeJson(widget.value) : undefined
     },
 
     select(nodeIds) {
@@ -643,33 +556,25 @@ function createHostDocumentBackend(rootGraph: LGraph): HostDocumentBackend {
       if (!canvas) return false
       const nodes: LGraphNode[] = []
       for (const id of nodeIds) {
-        const found = findNodeInRoot(rootGraph, id)
+        const found = findNodeInRoot(rootOf(), id)
         if (found) nodes.push(found.node)
       }
       canvas.selectNodes(nodes)
       return true
     },
 
-    centerOn(nodeId) {
-      const canvas = useApp().canvasOrUndefined
-      const found = findNodeInRoot(rootGraph, nodeId)
-      if (!canvas || !found) return false
-      canvas.centerOnNode(found.node)
-      return true
-    },
-
     setStatus(packId, nodeId, status) {
-      const found = findNodeInRoot(rootGraph, nodeId)
+      const found = findNodeInRoot(rootOf(), nodeId)
       if (found) setNodeStatus(found.node, packId, status)
     },
 
     setProgress(packId, nodeId, fraction) {
-      const found = findNodeInRoot(rootGraph, nodeId)
+      const found = findNodeInRoot(rootOf(), nodeId)
       if (found) setNodeProgress(found.node, packId, fraction)
     },
 
     snapshot() {
-      return toSafeJson(rootGraph.serialize()) as Readonly<
+      return toSafeJson(rootOf()?.serialize() ?? {}) as Readonly<
         Record<string, JsonValue>
       >
     },
@@ -719,7 +624,8 @@ function createHostDocumentBackend(rootGraph: LGraph): HostDocumentBackend {
     },
 
     createNode(op) {
-      const targetGraph = findGraphByScope(rootGraph, op.graphId)
+      const root = rootOf()
+      const targetGraph = root && findGraphByScope(root, op.graphId)
       if (!targetGraph) {
         return { ok: false, message: 'The target graph no longer exists' }
       }
@@ -735,7 +641,11 @@ function createHostDocumentBackend(rootGraph: LGraph): HostDocumentBackend {
         if (targetGraph.add(node) !== node) {
           return { ok: false, message: `Could not add node type "${op.type}"` }
         }
-        return { ok: true, nodeId: getExtensionNodeId(targetGraph, node) }
+        const nodeId = idOf(node)
+        if (!nodeId) {
+          return { ok: false, message: `Could not add node type "${op.type}"` }
+        }
+        return { ok: true, nodeId }
       } catch (cause) {
         return {
           ok: false,
@@ -746,19 +656,22 @@ function createHostDocumentBackend(rootGraph: LGraph): HostDocumentBackend {
     },
 
     applyOp(op, resolvedNodes) {
-      return applyHostGraphOp(
-        { rootGraph, widgetValueStore, resolvedNodes },
-        op
-      )
+      const root = rootOf()
+      if (root)
+        applyHostGraphOp(
+          { rootGraph: root, widgetValueStore, resolvedNodes },
+          op
+        )
     },
 
     onCommit(listener: (event: CommitEvent) => void) {
       return onGraphIntent((intent) => {
+        const root = rootOf()
         const matchesDoc =
           'graph' in intent
-            ? intent.graph.rootGraph === rootGraph
-            : intent.graphId === rootGraph.id
-        if (!matchesDoc) return
+            ? intent.graph.rootGraph === root
+            : intent.graphId === root?.id
+        if (!root || !matchesDoc) return
         const source =
           intent.source === 'agent-remote'
             ? 'remote'
@@ -774,6 +687,14 @@ function createHostDocumentBackend(rootGraph: LGraph): HostDocumentBackend {
       })
     }
   }
+}
+
+function backendOf(workflow: OpenWorkflow): HostDocumentBackend {
+  return createHostDocumentBackend(
+    documentUid(workflow),
+    workflow,
+    () => workflow.graph ?? undefined
+  )
 }
 
 function createMountedElementComponent(
@@ -799,6 +720,10 @@ function createMountedElementComponent(
 /** Creates the live ComfyUI_frontend `ExtApiHost` backed by Pinia stores and LiteGraph. */
 export function createComfyExtApiHost(): ExtApiHost {
   const defRefreshListeners = new Set<() => void>()
+  provideDocuments(() => {
+    const { activeWorkflow, openWorkflows } = useWorkflowStore()
+    return activeWorkflow ? [activeWorkflow, ...openWorkflows] : openWorkflows
+  })
 
   function getActiveRootGraph(): LGraph | undefined {
     try {
@@ -812,7 +737,6 @@ export function createComfyExtApiHost(): ExtApiHost {
     (output, input) =>
       !output.node.graph ||
       evaluateExtConnectionRules(
-        output.node.graph,
         output.node,
         output.index,
         input.node,
@@ -845,6 +769,17 @@ export function createComfyExtApiHost(): ExtApiHost {
     { flush: 'sync' }
   )
 
+  function activeBackend(): HostDocumentBackend | undefined {
+    const root = getActiveRootGraph()
+    const workflow = useWorkflowStore().activeWorkflow
+    if (!root) return undefined
+    if (workflow?.graph === root) return backendOf(workflow)
+    const uid = documentOfRoot(root)
+    return createHostDocumentBackend(uid, undefined, () =>
+      documentOfRoot(root) === uid ? root : undefined
+    )
+  }
+
   let attachedCanvasEl: HTMLCanvasElement | undefined
   const handleClassicCanvasEvent: EventListener = (rawEvent) => {
     const detail = (
@@ -853,7 +788,7 @@ export function createComfyExtApiHost(): ExtApiHost {
       >
     ).detail
     if (detail?.subType !== 'node-double-click' || !detail.node?.graph) return
-    dispatchExtNodeDoubleClick(detail.node.graph, detail.node)
+    dispatchExtNodeDoubleClick(detail.node)
   }
 
   function ensureClassicDoubleClickHook(): void {
@@ -876,18 +811,20 @@ export function createComfyExtApiHost(): ExtApiHost {
     documents: {
       active() {
         ensureClassicDoubleClickHook()
-        const root = getActiveRootGraph()
-        return root ? createHostDocumentBackend(root) : undefined
+        return activeBackend()
       },
       get(uid) {
-        const root = getActiveRootGraph()
-        if (!root) return undefined
-        const backend = createHostDocumentBackend(root)
-        return backend.info.uid === uid ? backend : undefined
+        const workflow = useWorkflowStore().openWorkflows.find(
+          (open) => documentUid(open) === uid
+        )
+        if (workflow) return backendOf(workflow)
+        const active = activeBackend()
+        return active?.info.uid === uid ? active : undefined
       },
       all() {
-        const root = getActiveRootGraph()
-        return root ? [createHostDocumentBackend(root).info] : []
+        return useWorkflowStore().openWorkflows.map(
+          (workflow) => backendOf(workflow).info
+        )
       },
       async open(workflow) {
         try {
@@ -896,7 +833,7 @@ export function createComfyExtApiHost(): ExtApiHost {
             true
           )
           const root = getActiveRootGraph()
-          return root ? getOrCreateDocumentUid(root) : undefined
+          return root ? documentOfRoot(root) : undefined
         } catch (error) {
           reportError(error, {
             errorType: 'ext_api_document_open_failed',
@@ -908,26 +845,11 @@ export function createComfyExtApiHost(): ExtApiHost {
       onLifecycle(listener) {
         const workflowStore = useWorkflowStore()
         const knownOpen = new Map<string, DocumentInfo>()
-        const buildDocInfo = (
-          wf: (typeof workflowStore.openWorkflows)[number]
-        ): DocumentInfo => {
-          const graph = wf.graph
-          const rootGraphId = (graph?.id ?? wf.instanceId) as GraphScopeId
-          const uid = graph
-            ? getOrCreateDocumentUid(graph)
-            : documentUidForGraphId(rootGraphId)
-          return {
-            uid,
-            name: wf.filename || wf.key || undefined,
-            path: wf.path,
-            rootGraphId
-          }
-        }
         for (const wf of workflowStore.openWorkflows) {
-          knownOpen.set(wf.key, buildDocInfo(wf))
+          knownOpen.set(wf.key, backendOf(wf).info)
         }
         let previousActiveInfo = workflowStore.activeWorkflow
-          ? buildDocInfo(workflowStore.activeWorkflow)
+          ? backendOf(workflowStore.activeWorkflow).info
           : undefined
         const stopOpenWatch = watch(
           () => workflowStore.openWorkflows.map((wf) => wf.key),
@@ -936,7 +858,7 @@ export function createComfyExtApiHost(): ExtApiHost {
             for (const wf of workflowStore.openWorkflows) {
               currentKeys.add(wf.key)
               if (!knownOpen.has(wf.key)) {
-                const info = buildDocInfo(wf)
+                const info = backendOf(wf).info
                 knownOpen.set(wf.key, info)
                 listener({ phase: 'open', doc: info })
               }
@@ -960,7 +882,7 @@ export function createComfyExtApiHost(): ExtApiHost {
               previousActiveInfo = undefined
               return
             }
-            const info = buildDocInfo(active)
+            const info = backendOf(active).info
             previousActiveInfo = info
             listener({ phase: 'activate', doc: info })
           }
@@ -1011,7 +933,7 @@ export function createComfyExtApiHost(): ExtApiHost {
     queue: {
       async run(docUid, options) {
         const root = getActiveRootGraph()
-        if (!root || getOrCreateDocumentUid(root) !== docUid) return false
+        if (!root || documentOfRoot(root) !== docUid) return false
         const queueNodeIds = resolveQueueTargets(
           root,
           options?.targetNodeIds ?? []
@@ -1065,10 +987,11 @@ export function createComfyExtApiHost(): ExtApiHost {
           const execId = event.detail
           if (!root || !execId) return
           const node = getNodeByExecutionId(root, String(execId))
-          if (!node?.graph) return
+          const nodeId = node && idOf(node)
+          if (!node || !nodeId) return
           listener({
-            docUid: getOrCreateDocumentUid(root),
-            nodeId: getExtensionNodeId(node.graph, node),
+            docUid: documentOfRoot(root),
+            nodeId,
             nodeType: node.type,
             at: Date.now()
           })
@@ -1084,10 +1007,11 @@ export function createComfyExtApiHost(): ExtApiHost {
             root,
             String(event.detail.display_node || event.detail.node)
           )
-          if (!node?.graph) return
+          const nodeId = node && idOf(node)
+          if (!node || !nodeId) return
           listener({
-            docUid: getOrCreateDocumentUid(root),
-            nodeId: getExtensionNodeId(node.graph, node),
+            docUid: documentOfRoot(root),
+            nodeId,
             nodeType: node.type,
             at: Date.now(),
             output: toSafeJson(event.detail.output) as Readonly<
@@ -1106,10 +1030,11 @@ export function createComfyExtApiHost(): ExtApiHost {
           const detail = event.detail
           if (!root || !detail?.blob || !detail.nodeId) return
           const node = getNodeByExecutionId(root, detail.nodeId)
-          if (!node?.graph) return
+          const nodeId = node && idOf(node)
+          if (!node || !nodeId) return
           listener({
-            docUid: getOrCreateDocumentUid(root),
-            nodeId: getExtensionNodeId(node.graph, node),
+            docUid: documentOfRoot(root),
+            nodeId,
             blob: detail.blob
           })
         }

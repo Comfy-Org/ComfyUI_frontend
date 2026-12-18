@@ -2,8 +2,9 @@ import { assert, describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
+import { idOf } from '@/platform/nodeApi/shared/identities'
+
 import { createEdit } from './edits'
-import { getExtensionNodeId } from './nodeIdentity'
 import type { NodeDraft } from './types'
 
 function createNodeIds() {
@@ -12,7 +13,9 @@ function createNodeIds() {
   const second = new LGraphNode('Second')
   graph.add(first)
   graph.add(second)
-  return [getExtensionNodeId(graph, first), getExtensionNodeId(graph, second)]
+  const ids = [idOf(first), idOf(second)]
+  assert(ids[0] && ids[1])
+  return [ids[0], ids[1]]
 }
 
 describe('write-only edits', () => {

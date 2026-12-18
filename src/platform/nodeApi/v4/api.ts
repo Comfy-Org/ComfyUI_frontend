@@ -10,6 +10,12 @@ import {
 import { STABLE } from '@/platform/extApi/types'
 import type { Comfy } from '@/platform/extApi/types'
 import type { NodeApiRuntime } from '@/platform/nodeApi/runtime'
+import {
+  groupReads,
+  nodeReads,
+  slotReads,
+  widgetReads
+} from '@/platform/nodeApi/shared/reads'
 import { versionMembers } from '@/platform/nodeApi/versionMembers'
 
 import { FEATURES, VERSION } from './features'
@@ -29,10 +35,10 @@ export function createApi(runtime: NodeApiRuntime): Comfy {
     defineComponent,
     abortPrompt,
     documents: Object.freeze({}),
-    nodes: Object.freeze({}),
-    widgets: Object.freeze({}),
-    slots: Object.freeze({}),
+    nodes: nodeReads,
+    widgets: widgetReads,
+    slots: slotReads,
     links: Object.freeze({}),
-    groups: Object.freeze({})
+    groups: groupReads
   })
 }

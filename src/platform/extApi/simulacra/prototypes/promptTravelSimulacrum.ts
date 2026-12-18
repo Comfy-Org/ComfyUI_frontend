@@ -1,3 +1,4 @@
+import { nodeIn, widgetValueIn } from '@/platform/extApi/simulacra/readerNodes'
 import type {
   ComfyExtensionContext,
   DocumentReader,
@@ -175,11 +176,11 @@ function resolveScheduleRows(
   doc: DocumentReader,
   nodeId: NodeId
 ): KeyframeRow[] {
-  const node = doc.getNode(nodeId)
+  const node = nodeIn(doc, nodeId)
   const widget = node?.widgets.find((w) => w.type === 'FIZZ_PROMPT_SCHEDULE')
   const raw = widget
-    ? doc.getWidgetValue(nodeId, widget.name)
-    : doc.getWidgetValue(nodeId, 'prompt_schedule')
+    ? widgetValueIn(doc, nodeId, widget.name)
+    : widgetValueIn(doc, nodeId, 'prompt_schedule')
   const parsed = parseSchedule(raw)
   return parsed.length > 0 ? parsed : [...DEFAULT_SCHEDULE]
 }
@@ -362,7 +363,7 @@ export const activatePromptTravelSimulacrum: SimulacrumActivate = (ctx) => {
   })
 
   ctx.rules.onNodeDoubleClick(({ doc, nodeId }) => {
-    const node = doc.getNode(nodeId)
+    const node = nodeIn(doc, nodeId)
     if (!node?.widgets.some((w) => w.type === 'FIZZ_PROMPT_SCHEDULE')) return
     const rows = resolveScheduleRows(doc, nodeId)
     applyKeyframeStepOverlay(ctx, stepCursors, doc.info.uid, nodeId, rows)

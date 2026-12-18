@@ -120,7 +120,7 @@ describe('group handles', () => {
     const [handle] = comfy.graph.groups()
 
     shown().configure(shown().serialize())
-    host.afterHistoryRestore()
+    host.afterHistoryRestore(shown())
 
     expect(handle.isDeleted).toBe(false)
     expect(handle.getTitle()).toBe('Kept')
@@ -137,7 +137,7 @@ describe('group handles', () => {
     const [handle] = comfy.graph.groups()
 
     shown().configure(beforeAdding)
-    host.afterHistoryRestore()
+    host.afterHistoryRestore(shown())
     const next = addGroup('New', [0, 0, 100, 100])
 
     expect(String(next.id)).toBe(handle.id)
@@ -154,10 +154,10 @@ describe('group handles', () => {
     const withoutGroup = shown().serialize()
 
     shown().configure(withoutGroup)
-    host.afterHistoryRestore()
+    host.afterHistoryRestore(shown())
     expect(handle.isDeleted).toBe(true)
     shown().configure(withGroup)
-    host.afterHistoryRestore()
+    host.afterHistoryRestore(shown())
 
     expect(handle.isDeleted).toBe(false)
     expect(handle.getTitle()).toBe('Back')
@@ -170,7 +170,7 @@ describe('group handles', () => {
     shown().remove(group)
 
     shown().configure(shown().serialize())
-    host.afterHistoryRestore()
+    host.afterHistoryRestore(shown())
     const next = addGroup('Next', [0, 0, 100, 100])
 
     expect(String(next.id)).toBe(handle.id)

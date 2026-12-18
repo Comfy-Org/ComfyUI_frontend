@@ -76,7 +76,8 @@ export function savedCopy(value: unknown): SavableValue | undefined {
   return saved.value
 }
 
-function deepFreeze<T>(value: T): T {
+/** `value`, with it and every object it holds frozen. */
+export function deepFreeze<T>(value: T): T {
   if (typeof value !== 'object' || value === null) return value
   for (const child of Object.values(value)) deepFreeze(child)
   return Object.freeze(value)

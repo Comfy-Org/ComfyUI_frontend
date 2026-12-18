@@ -1,3 +1,7 @@
+import {
+  groupNodeIds,
+  widgetValueIn
+} from '@/platform/extApi/simulacra/readerNodes'
 import { abortPrompt } from '@/platform/extApi/promptPipeline'
 import { t } from '@/platform/extApi/schema'
 import {
@@ -55,7 +59,7 @@ export const activateGroupOptionsHybrid: SimulacrumActivate = (ctx) => {
     when: ({ groupId }) => groupId !== undefined,
     run({ doc, groupId }) {
       if (!groupId) return
-      const bounds = doc.measureNodesBounds(doc.getGroupNodeIds(groupId), {
+      const bounds = doc.measureNodesBounds(groupNodeIds(doc, groupId), {
         padding: 30
       })
       if (bounds) {
@@ -70,7 +74,7 @@ export const activateGroupOptionsHybrid: SimulacrumActivate = (ctx) => {
     when: ({ groupId }) => groupId !== undefined,
     run({ doc, groupId }) {
       if (!groupId) return
-      const members = doc.getGroupNodeIds(groupId)
+      const members = groupNodeIds(doc, groupId)
       if (members.length === 0) return
       doc.edit((tx) => {
         for (const id of members) tx.node(id).mode('bypass')
@@ -150,7 +154,7 @@ export const activateSaveImageTemplatesHybrid: SimulacrumActivate = (ctx) => {
               n.title === alias
           )
         if (!target) return full
-        const val = doc.getWidgetValue(target.id, field)
+        const val = widgetValueIn(doc, target.id, field)
         return val === undefined ? full : String(val)
       })
     }

@@ -160,7 +160,7 @@ export function useNodeMouseCallbacks(
     const node = interactiveNode(canvas)
     deliver(node, 'onDblClick', event)
     if (node && canvas.graph) {
-      dispatchExtNodeDoubleClick(canvas.graph, node)
+      dispatchExtNodeDoubleClick(node)
     }
   })
 

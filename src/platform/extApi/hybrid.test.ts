@@ -26,8 +26,9 @@ import {
 } from './simulacra/hybrid/videoExportHybrid'
 import { createExtensionRuntime } from './runtime'
 import { isSavableJsonValue, t, toFrozenSavable } from './schema'
-import { buildSlotRecords } from './slotRef'
 import { defineComponent } from './tokens'
+import { fakeSlotRecords } from './__tests__/testing'
+import { nodeIn, widgetValueIn } from './simulacra/readerNodes'
 import { STABLE } from './types'
 import type {
   CommitEvent,
@@ -36,6 +37,7 @@ import type {
   DocumentUid,
   GraphOp,
   GraphScopeId,
+  GroupId,
   GroupRecord,
   JsonValue,
   LinkId,
@@ -329,7 +331,7 @@ function createHybridTestHost() {
 
   const groups: GroupRecord[] = [
     {
-      id: 'grp:1',
+      id: 'grp:1' as GroupId,
       graphId: rootGraphId,
       title: 'Main Group',
       color: undefined,
@@ -344,6 +346,7 @@ function createHybridTestHost() {
   function toNodeRecord(n: MutableNode): NodeRecord {
     return {
       id: n.id,
+      savedId: n.id,
       graphId: n.graphId,
       type: n.type,
       title: n.title,
@@ -354,7 +357,9 @@ function createHybridTestHost() {
       bgColor: n.bgColor,
       position: { ...n.position },
       size: { ...n.size },
-      inputs: buildSlotRecords(
+      inputs: fakeSlotRecords(
+        n.id,
+        'input',
         n.inputs.map((inp) => ({
           name: inp.name,
           type: inp.type,
@@ -362,7 +367,9 @@ function createHybridTestHost() {
           isConnected: inp.isConnected
         }))
       ),
-      outputs: buildSlotRecords(
+      outputs: fakeSlotRecords(
+        n.id,
+        'output',
         n.outputs.map((out) => ({
           name: out.name,
           type: out.type,
@@ -372,6 +379,7 @@ function createHybridTestHost() {
       ),
       widgets: n.widgets.map((w) => ({
         id: `${n.id}:${w.name}` as WidgetId,
+        nodeId: n.id,
         name: w.name,
         type: w.type,
         label: w.name,
@@ -406,17 +414,13 @@ function createHybridTestHost() {
       return found ? toNodeRecord(found) : undefined
     },
     getAllNodes: () => [...nodes.values()].map(toNodeRecord),
-    getScreenRect: () => undefined,
     getLinks: () => [...links],
     getGroups: () => [...groups],
     getSelection: () => [...selection],
-    getWidgetValue: (nodeId, widgetName) =>
-      nodes.get(nodeId)?.widgets.find((w) => w.name === widgetName)?.value,
     select: (ids) => {
       selection = [...ids]
       return true
     },
-    centerOn: (id) => nodes.has(id),
     setStatus: () => {},
     setProgress: () => {},
     snapshot: () => ({ nodes: nodes.size }),
@@ -506,7 +510,7 @@ function createHybridTestHost() {
         }
         case 'addGroup': {
           groups.push({
-            id: `grp:${groups.length + 1}`,
+            id: `grp:${groups.length + 1}` as GroupId,
             graphId: op.graphId ?? rootGraphId,
             title: op.title,
             color: op.color,
@@ -736,7 +740,7 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     })
 
     const doc = runtime.getActiveDocumentReader()!
-    const videoNode = doc.getNode('n:video' as NodeId)!
+    const videoNode = nodeIn(doc, 'n:video' as NodeId)!
     const merged = runtime.presentation.evaluateNode(videoNode, {
       owningPackId: 'video-owner' as PackId
     })
@@ -796,7 +800,7 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     const doc = runtime.getActiveDocumentReader()!
     doc.edit((tx) => tx.node('n:res' as NodeId).set(SrAliasComponent, 'res'))
 
-    const saveNode = doc.getNode('n:save' as NodeId)!
+    const saveNode = nodeIn(doc, 'n:save' as NodeId)!
     const widget = saveNode.widgets[0]
     const makeCtx = (packId: PackId) => ({
       assets: state.host.assets!,
@@ -825,7 +829,7 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     )
     expect(res).toEqual({ ok: true, value: 'cat_512' })
 
-    const webcamNode = doc.getNode('n:webcam' as NodeId)!
+    const webcamNode = nodeIn(doc, 'n:webcam' as NodeId)!
     const captureOk = vi.fn(
       async () => new Blob(['img'], { type: 'image/png' })
     )
@@ -895,7 +899,7 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     const groupActions = runtime.registries.collectMenuActions('group', {
       doc,
       selectedNodeIds: [],
-      groupId: 'grp:1'
+      groupId: 'grp:1' as GroupId
     })
     const bypassAction = groupActions.find((a) => a.id === 'comfy:bypassGroup')
     expect(bypassAction).toBeDefined()
@@ -940,7 +944,7 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
         reason: 'compositor:reset-stale-state'
       }
     ])
-    expect(doc.getWidgetValue('n:comp' as NodeId, 'compositor_state')).toBe('')
+    expect(widgetValueIn(doc, 'n:comp' as NodeId, 'compositor_state')).toBe('')
 
     state.emitExecuted({
       docUid: state.docUid,
@@ -1004,13 +1008,13 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     doc.edit((tx) => tx.node('n:res' as NodeId).widgets({ width: 530 }), {
       coalesceKey: 'res-drag'
     })
-    expect(doc.getWidgetValue('n:res' as NodeId, 'width')).toBe(512)
+    expect(widgetValueIn(doc, 'n:res' as NodeId, 'width')).toBe(512)
     expect(state.getUndoSteps() - stepsBefore).toBe(1)
     expect(state.coalesceKeys.at(-1)).toBe('res-drag')
 
-    expect(doc.getNode('n:res' as NodeId)?.collapsed).toBe(false)
+    expect(nodeIn(doc, 'n:res' as NodeId)?.collapsed).toBe(false)
     runtime.registries.dispatchNodeDoubleClick(doc, 'n:res' as NodeId)
-    expect(doc.getNode('n:res' as NodeId)?.collapsed).toBe(true)
+    expect(nodeIn(doc, 'n:res' as NodeId)?.collapsed).toBe(true)
 
     expect(runtime.registries.getCustomTypeColor('MYPACK_BUS')).toBe('#f59e0b')
     await activateSimulacrum(runtime, 'bad-color-pack', (ctx) => {
@@ -1027,7 +1031,7 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     expect(state.deprecations[0].feature).toBe(
       'queue.registerLegacyVirtualResolver'
     )
-    const setNode = doc.getNode('n:set' as NodeId)!
+    const setNode = nodeIn(doc, 'n:set' as NodeId)!
     expect(
       runtime.promptPipeline.resolveLegacyVirtualNode(doc, setNode)
     ).toEqual({ omitFromPrompt: true, overrides: {} })

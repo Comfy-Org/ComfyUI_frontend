@@ -1,9 +1,7 @@
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { FlattenableWorkflowGraph } from '@/platform/workflow/core/utils/workflowFlattening'
-import {
-  collectSubgraphDefinitions,
-  parseFlattenableSubgraphDefinitions
-} from '@/platform/workflow/core/utils/workflowFlattening'
+
+import { nodeIdsByGraph } from './identities'
+import type { RestoredState } from './identities'
 
 /** Finds a handle's graph again, or nothing once its document or graph is gone. */
 export type GraphResolver = () => LGraph | undefined
@@ -42,8 +40,6 @@ interface CacheOptions<TLive> {
   readonly entityOf?: (live: TLive) => object
 }
 
-export type RestoredState = FlattenableWorkflowGraph & { readonly id?: string }
-
 type Ending =
   | { readonly phase: 'staging'; readonly graph: LGraph }
   | { readonly phase: 'configuring'; readonly outgoingState: LGraph['state'] }
@@ -71,7 +67,7 @@ export interface DocumentHandles {
   /** Until settlement, handles to nodes omitted by this restore read only their outgoing entities. */
   beforeHistoryRestore(graph: LGraph, state: RestoredState): void
   /** Retires missing handles with reissuable keys and set-aside handles whose keys another entity took. */
-  afterHistoryRestore(): void
+  afterHistoryRestore(graph: LGraph): void
   createCache<THandle extends object, TLive>(
     options?: CacheOptions<TLive>
   ): HandleCache<THandle, TLive>
@@ -103,7 +99,10 @@ export function createDocumentHandles(
     const { id } = graph
     let standing = standingAtBirth
     const resolveRoot: GraphResolver = () =>
-      standing === 'live' && documentNumber === madeInDocument && root !== held
+      standing === 'live' &&
+      documentNumber === madeInDocument &&
+      root !== held &&
+      !isOffScreen(root)
         ? root
         : undefined
     const resolveGraph: GraphResolver = () => {
@@ -146,15 +145,17 @@ export function createDocumentHandles(
         ending = { phase: 'configuring', outgoingState: ending.graph.state }
     },
     startHistoryRestore(graph) {
-      held = graph.rootGraph
+      if (!isOffScreen(graph)) held = graph.rootGraph
     },
     beforeHistoryRestore(graph, state) {
+      if (isOffScreen(graph)) return
       held = undefined
       const nodesByGraph = nodeIdsByGraph(state)
       restoring = { outgoingState: graph.state, nodesByGraph }
       for (const cache of caches) cache.setAsideAbsent(nodesByGraph)
     },
-    afterHistoryRestore() {
+    afterHistoryRestore(graph) {
+      if (isOffScreen(graph)) return
       restoring = undefined
       for (const cache of caches) cache.retireGone()
     },
@@ -292,22 +293,6 @@ export function createDocumentHandles(
       }
     }
   }
-}
-
-function nodeIdsByGraph(
-  state: RestoredState
-): Map<string, ReadonlySet<string>> {
-  const subgraphs = collectSubgraphDefinitions(
-    parseFlattenableSubgraphDefinitions(state.definitions?.subgraphs ?? [])
-  )
-  const graphs = [{ id: state.id, nodes: state.nodes ?? [] }, ...subgraphs]
-  return new Map(
-    graphs.flatMap(({ id, nodes }) =>
-      id === undefined
-        ? []
-        : [[id, new Set(nodes.map((node) => String(node.id)))]]
-    )
-  )
 }
 
 /** True unless `id` is a counted id at or below `lastIssued`, which the graph's counter will not give out again. */

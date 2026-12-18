@@ -1,5 +1,4 @@
 import type {
-  Bounds,
   CommitEvent,
   ComponentTarget,
   DocumentInfo,
@@ -34,14 +33,11 @@ export interface HostDocumentBackend {
 
   getNode(nodeId: NodeId): NodeRecord | undefined
   getAllNodes(): readonly NodeRecord[]
-  getScreenRect(nodeId: NodeId): Bounds | undefined
   getLinks(): readonly LinkRecord[]
   getGroups(graphId?: GraphScopeId): readonly GroupRecord[]
   getSelection(): readonly NodeId[]
-  getWidgetValue(nodeId: NodeId, widgetName: string): JsonValue | undefined
 
   select(nodeIds: readonly NodeId[]): boolean
-  centerOn(nodeId: NodeId): boolean
   /** Gives `packId` one status on the node, in place of its last; `null` clears it. */
   setStatus(
     packId: PackId,

@@ -12,6 +12,7 @@ import type { PromptBuildHooks } from '@/utils/executionUtil'
 
 import type { NodeApiRuntime } from './runtime'
 import type { CanvasSource } from './shared/canvasSource'
+import { beginRestore, endRestore, holdDocument } from './shared/identities'
 import type {
   ImportedWorkflow,
   ServedPack,
@@ -136,13 +137,16 @@ export function createNodeApiHost(join: () => Promise<JoinedRuntime>) {
       joined?.beginDocument()
     },
     startHistoryRestore(graph) {
+      holdDocument(graph)
       joined?.startHistoryRestore(graph)
     },
     beforeHistoryRestore(graph, state) {
+      beginRestore(graph, state)
       joined?.beforeHistoryRestore(graph, state)
     },
-    afterHistoryRestore() {
-      joined?.afterHistoryRestore()
+    afterHistoryRestore(graph) {
+      endRestore(graph)
+      joined?.afterHistoryRestore(graph)
     },
     workflowLoaded: () => joined?.workflowLoaded() ?? false,
     deliverPreview(rootGraph, executionId, blob) {

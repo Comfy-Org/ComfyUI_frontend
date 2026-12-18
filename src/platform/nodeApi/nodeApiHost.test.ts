@@ -165,7 +165,7 @@ describe('the node API host', () => {
     { call: 'beginDocument', args: [] },
     { call: 'startHistoryRestore', args: ['graph'] },
     { call: 'beforeHistoryRestore', args: ['graph', { nodes: [] }] },
-    { call: 'afterHistoryRestore', args: [] },
+    { call: 'afterHistoryRestore', args: ['graph'] },
     { call: 'workflowLoaded', args: [] },
     { call: 'deliverPreview', args: ['root', '3', 'blob'] }
   ] as const)(
@@ -234,7 +234,7 @@ describe("the app's node API host", () => {
     newcomer.id = outgoing.id
     graph.add(newcomer)
     const during = node.getTitle()
-    host.afterHistoryRestore()
+    host.afterHistoryRestore(graph)
 
     expect(during).toBeUndefined()
     expect(node.isDeleted).toBe(true)

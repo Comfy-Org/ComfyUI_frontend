@@ -57,6 +57,7 @@ import { isCloud } from '@/platform/distribution/types'
 import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import { useNodeApiHost } from '@/platform/nodeApi/nodeApiHost'
+import { retireDocument } from '@/platform/nodeApi/shared/identities'
 import {
   graphsAwaitingNodeTypes,
   markOpenGraphsAwaitingNodeTypes
@@ -712,9 +713,7 @@ export class ComfyApp implements IComfyApp {
             let claimedAll = true
             let claimedAny = false
             for (const droppedFile of files) {
-              if (
-                await handleExtNodeDrop(dropNode.graph, dropNode, droppedFile)
-              ) {
+              if (await handleExtNodeDrop(dropNode, droppedFile)) {
                 claimedAny = true
               } else {
                 claimedAll = false
@@ -1593,10 +1592,9 @@ export class ComfyApp implements IComfyApp {
         if (!backgroundRestore) {
           const replaceCanvas = useWorkflowService().beforeLoadNewGraph(clean)
           replaceCanvas()
-          if (restoreHistory)
-            useNodeApiHost().startHistoryRestore(this.rootGraph)
-          else useNodeApiHost().endDocument(this.rootGraph)
+          if (!restoreHistory) useNodeApiHost().endDocument(this.rootGraph)
         }
+        if (restoreHistory) useNodeApiHost().startHistoryRestore(graph)
         if (clean || graph === this.rootGraph)
           presentRootGraph(this, graph, { clean, skipAssetScans })
         if (clean) withGraphIntentSource('load', () => this.clean())
@@ -1798,16 +1796,18 @@ export class ComfyApp implements IComfyApp {
           return { loaded: false }
         }
         try {
-          const restoresShown = restoreHistory && !backgroundRestore
-          if (restoresShown)
+          if (restoreHistory)
             useNodeApiHost().beforeHistoryRestore(graph, graphData)
-          else if (!backgroundRestore) useNodeApiHost().beginDocument()
+          else {
+            retireDocument(graph)
+            if (!backgroundRestore) useNodeApiHost().beginDocument()
+          }
           try {
             graph.configure(graphData as ISerialisedGraph, undefined, {
               preserveMountedNodeSizes: restoreHistory
             })
           } finally {
-            if (restoresShown) useNodeApiHost().afterHistoryRestore()
+            if (restoreHistory) useNodeApiHost().afterHistoryRestore(graph)
           }
 
           const originalMainGraphRenderer = graph.extra.workflowRendererVersion

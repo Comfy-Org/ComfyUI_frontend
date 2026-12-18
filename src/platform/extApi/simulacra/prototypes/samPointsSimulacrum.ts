@@ -1,3 +1,4 @@
+import { nodeIn, widgetValueIn } from '@/platform/extApi/simulacra/readerNodes'
 import type {
   DocumentReader,
   JsonValue,
@@ -296,7 +297,7 @@ function renderSamPointsWidget(
 }
 
 function resolvePointsWidgetName(doc: DocumentReader, nodeId: NodeId): string {
-  const node = doc.getNode(nodeId)
+  const node = nodeIn(doc, nodeId)
   const match = node?.widgets.find(
     (widget) => widget.type === 'SAM_POINT_EDITOR'
   )
@@ -332,7 +333,7 @@ export const activateSamPointsSimulacrum: SimulacrumActivate = (ctx) => {
             heightPx: 320,
             theme: FALLBACK_THEME,
             getState: () =>
-              parsePointsState(doc.getWidgetValue(targetNodeId, widgetName)),
+              parsePointsState(widgetValueIn(doc, targetNodeId, widgetName)),
             commitState: (next) => {
               doc.edit((tx) => {
                 tx.node(targetNodeId).widgets({
@@ -363,7 +364,7 @@ export const activateSamPointsSimulacrum: SimulacrumActivate = (ctx) => {
   }
 
   ctx.rules.onNodeDoubleClick(({ doc, nodeId }) => {
-    const node = doc.getNode(nodeId)
+    const node = nodeIn(doc, nodeId)
     if (!node?.widgets.some((w) => w.type === 'SAM_POINT_EDITOR')) return
     openExpandedEditor(doc, nodeId)
   })

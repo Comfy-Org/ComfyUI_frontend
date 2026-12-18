@@ -73,6 +73,18 @@ ComfyExtensionContext.signal: AbortSignal
 ComfyExtensionContext.storage: StorageService
 ComfyExtensionContext.ui: UiService
 ComfyExtensionContext.widgets: WidgetsService
+ComfyGroups.get: (id: GroupId | undefined) => GroupRecord | undefined
+ComfyNodes.centerOn: (id: NodeId_2 | undefined) => boolean
+ComfyNodes.find: (doc: DocumentUid | undefined, savedId: string, graphId?: GraphScopeId | undefined) => NodeId_2 | undefined
+ComfyNodes.findByExecutionId: (executionId: string, doc?: DocumentUid | undefined) => NodeId_2 | undefined
+ComfyNodes.get: (id: NodeId_2 | undefined) => NodeRecord | undefined
+ComfyNodes.getProperties: (id: NodeId_2 | undefined) => Readonly<Record<string, JsonValue>> | undefined
+ComfyNodes.getProperty: (id: NodeId_2 | undefined, name: string) => JsonValue | undefined
+ComfyNodes.getScreenRect: (id: NodeId_2 | undefined) => Bounds | undefined
+ComfySlots.find: (nodeId: NodeId_2 | undefined, side: SlotSide, name: string, occurrence?: number | undefined) => SlotId_2 | undefined
+ComfyWidgets.find: (nodeId: NodeId_2 | undefined, name: string) => WidgetId | undefined
+ComfyWidgets.get: (id: WidgetId | undefined) => WidgetRecord | undefined
+ComfyWidgets.getValue: (id: WidgetId | undefined) => JsonValue | undefined
 CommandToken.__tokenKind: "CommandToken"
 CommandToken.id: string
 CommandToken.keybinding?: string | undefined
@@ -137,23 +149,19 @@ DefinitionsService.has: (type: string) => boolean
 DefinitionsService.isTypeCompatible: (outputType: string, inputType: string) => boolean
 DefinitionsService.onRefreshed: (listener: () => void) => Unsubscribe
 DefinitionsService.refresh: () => Promise<boolean>
+DefinitionsService.setSerializeWidgets: (nodeTypes: string | readonly string[], serialize: boolean) => Unsubscribe
 DefinitionsService.setTypeColor: (slotType: string, color: string) => Unsubscribe
 DocumentInfo.name: string | undefined
 DocumentInfo.path: string | undefined
 DocumentInfo.rootGraphId: GraphScopeId
 DocumentInfo.uid: DocumentUid
 DocumentReader.activeGraphId: () => GraphScopeId
-DocumentReader.centerOn: (nodeId: NodeId_2) => boolean
 DocumentReader.dispatch: (ops: readonly GraphOp[], options?: { readonly coalesceKey?: string | undefined; } | undefined) => DispatchResult
 DocumentReader.edit: (build: (tx: EditBuilder) => void, options?: { readonly coalesceKey?: string | undefined; } | undefined) => DispatchResult
 DocumentReader.getComponent: <T = JsonValue>(ref: ComponentRef<T>, targetId: DocumentUid | NodeId_2 | WidgetId) => T | undefined
-DocumentReader.getGroupNodeIds: (groupId: string) => readonly NodeId_2[]
 DocumentReader.getGroups: (graphId?: GraphScopeId | undefined) => readonly GroupRecord[]
 DocumentReader.getLinks: (filter?: { readonly graphId?: GraphScopeId | undefined; readonly sourceNodeId?: NodeId_2 | undefined; readonly targetNodeId?: NodeId_2 | undefined; } | undefined) => readonly LinkRecord[]
-DocumentReader.getNode: (nodeId: NodeId_2) => NodeRecord | undefined
-DocumentReader.getScreenRect: (nodeId: NodeId_2) => Bounds | undefined
 DocumentReader.getSelection: () => readonly NodeId_2[]
-DocumentReader.getWidgetValue: (nodeId: NodeId_2, widgetName: string) => JsonValue | undefined
 DocumentReader.info: DocumentInfo
 DocumentReader.measureNodesBounds: (nodeIds: readonly NodeId_2[], options?: { readonly padding?: number | undefined; } | undefined) => Bounds | undefined
 DocumentReader.onCommit: (listener: (event: CommitEvent) => void) => Unsubscribe
@@ -173,7 +181,7 @@ EditBuilder.addGroup: (group: Omit<{ readonly op: "addGroup"; readonly graphId?:
 EditBuilder.addNode: (type: string, options?: Pick<{ readonly op: "addNode"; readonly graphId?: GraphScopeId | undefined; readonly type: string; readonly title?: string | undefined; readonly position?: Point_2 | undefined; readonly tempId?: string | undefined; }, "title" | "position" | "graphId"> | undefined) => NodeDraft
 EditBuilder.connect: (source: { readonly nodeId: NodeId_2 | `pending:${string}`; readonly slot: SlotRef; }, target: { readonly nodeId: NodeId_2 | `pending:${string}`; readonly slot: SlotRef; }) => EditBuilder
 EditBuilder.disconnect: (target: Omit<{ readonly op: "disconnect"; readonly linkId?: LinkId_2 | undefined; readonly target?: { readonly nodeId: NodeId_2 | `pending:${string}`; readonly slot: SlotRef; } | undefined; }, "op">) => EditBuilder
-EditBuilder.group: (groupId: string) => GroupDraft
+EditBuilder.group: (groupId: GroupId) => GroupDraft
 EditBuilder.node: (id: NodeId_2 | `pending:${string}`) => NodeDraft
 EditorsService.registerCompletionProvider: (provider: CompletionProvider) => Unsubscribe
 EditorsService.registerTextCommand: (command: TextCommandDefinition) => Unsubscribe
@@ -202,12 +210,12 @@ ExtSchema.kind: "string" | "number" | "boolean" | "object" | "optional" | "array
 ExtSchema.meta?: SettingSchemaMeta | undefined
 ExtSchema.parse: (raw: unknown) => T | undefined
 GroupDraft.bounds: (bounds: Bounds, patch?: { readonly title?: string | undefined; readonly color?: string | null | undefined; } | undefined) => GroupDraft
-GroupDraft.id: string
+GroupDraft.id: GroupId
 GroupDraft.remove: () => void
 GroupRecord.bounds: Bounds
 GroupRecord.color: string | undefined
 GroupRecord.graphId: GraphScopeId
-GroupRecord.id: string
+GroupRecord.id: GroupId
 GroupRecord.nodeIds: readonly NodeId_2[]
 GroupRecord.title: string
 InteractionRulesService.onNodeDoubleClick: (listener: (event: { readonly doc: DocumentReader; readonly nodeId: NodeId_2; }) => void) => Unsubscribe
@@ -234,7 +242,7 @@ LocalCommitEvent.reloaded?: boolean | undefined
 LocalCommitEvent.source: "local"
 MenuContext.doc: DocumentReader
 MenuContext.ephemeral?: EphemeralPresentWriter | undefined
-MenuContext.groupId?: string | undefined
+MenuContext.groupId?: GroupId | undefined
 MenuContext.nodeId?: NodeId_2 | undefined
 MenuContext.selectedNodeIds: readonly NodeId_2[]
 MenusService.addAction: (action: MenuActionDefinition) => Unsubscribe
@@ -275,6 +283,7 @@ NodeExecutingEvent.at: number
 NodeExecutingEvent.docUid: DocumentUid
 NodeExecutingEvent.nodeId: NodeId_2
 NodeExecutingEvent.nodeType?: string | undefined
+NodeOverlayService.createState: <T>() => NodeState<T>
 NodeOverlayService.setProgress: (docUid: DocumentUid, nodeId: NodeId_2, fraction: number | null) => void
 NodeOverlayService.setStatus: (docUid: DocumentUid, nodeId: NodeId_2, status: NodeStatusOverlay | null) => void
 NodePresentationResult.node?: NodeSizeConstraints | undefined
@@ -292,6 +301,7 @@ NodeRecord.mode: NodeMode
 NodeRecord.outputs: readonly SlotRecord[]
 NodeRecord.pinned: boolean
 NodeRecord.position: Point_2
+NodeRecord.savedId: string
 NodeRecord.size: Size_2
 NodeRecord.title: string
 NodeRecord.type: string
@@ -306,6 +316,10 @@ NodeSpec.inputs?: readonly string[] | undefined
 NodeSpec.outputs?: readonly string[] | undefined
 NodeSpec.type: TType
 NodeSpec.widgets: TWidgets
+NodeState.delete: (nodeId: NodeId_2) => boolean
+NodeState.get: (nodeId: NodeId_2) => T | undefined
+NodeState.has: (nodeId: NodeId_2) => boolean
+NodeState.set: (nodeId: NodeId_2, value: T) => boolean
 NodeStatusOverlay.level: "error" | "info" | "warning"
 NodeStatusOverlay.text: string
 NumberSchemaOptions.category?: readonly string[] | undefined
@@ -390,12 +404,15 @@ Size_2.width: number
 SlotDecoration.color?: string | undefined
 SlotDecoration.label?: string | undefined
 SlotDecoration.shape?: "grid" | "circle" | "box" | "arrow" | undefined
+SlotRecord.id: SlotId_2
 SlotRecord.index: number
 SlotRecord.isConnected: boolean
 SlotRecord.isWidgetInput: boolean
 SlotRecord.label: string
 SlotRecord.name: string
+SlotRecord.nodeId: NodeId_2
 SlotRecord.occurrence: number
+SlotRecord.side: SlotSide
 SlotRecord.type: string
 StorageService.get: { <T>(token: StorageToken<T>): Promise<T>; (relativePath: string): Promise<string | undefined>; }
 StorageService.list: (folder?: string | undefined) => Promise<readonly string[] | undefined>
@@ -478,6 +495,7 @@ WidgetRecord.hidden: boolean
 WidgetRecord.id: WidgetId
 WidgetRecord.label: string | undefined
 WidgetRecord.name: string
+WidgetRecord.nodeId: NodeId_2
 WidgetRecord.type: string
 WidgetRecord.value: JsonValue
 WidgetSizingSpec.grow?: boolean | undefined

@@ -2,7 +2,7 @@ import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { FrontendExecution } from '@/utils/executionUtil'
 
 import type { CanvasSource } from './canvasSource'
-import type { RestoredState } from './documentHandles'
+import type { RestoredState } from './identities'
 
 /** A V4 pack the backend verified, served at `/extensions/<segment>/`. */
 export interface ServedPack {
@@ -40,12 +40,12 @@ export interface VersionHost {
   loadEnded(): void
   /** Just before the host configures a graph from a saved document, or builds one to import, or shows an open tab's live graph; not for an undo or redo. */
   beginDocument(): void
-  /** When an undo or redo starts loading into `graph`, before `beforeConfigureGraph`; edits through its handles are refused until the configure. */
+  /** When an undo or redo starts loading into the root graph `graph`, on screen or not, before `beforeConfigureGraph`; edits through its handles are refused until the configure. */
   startHistoryRestore(graph: LGraph): void
-  /** Just before an undo or redo configures `state` into `graph`. */
+  /** Just before an undo or redo configures `state` into the root graph `graph`, on screen or not. */
   beforeHistoryRestore(graph: LGraph, state: RestoredState): void
-  /** When the configure of an undo or redo ends, even if it failed or was cancelled. */
-  afterHistoryRestore(): void
+  /** When the configure of an undo or redo into `graph` ends, even if it failed or was cancelled. */
+  afterHistoryRestore(graph: LGraph): void
   /** Tells packs a workflow finished loading, or an undo or redo restored one; true if a pack listens. */
   workflowLoaded(): boolean
   /** Gives a preview the server sent for the node with `executionId` to packs. */

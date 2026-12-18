@@ -1,3 +1,4 @@
+import { nodeIn, widgetValueIn } from '@/platform/extApi/simulacra/readerNodes'
 import { defineCommand } from '@/platform/extApi/tokens'
 import type {
   ComfyExtensionContext,
@@ -73,7 +74,7 @@ function findPromptWidgetName(
   nodeId: NodeId
 ): string | undefined {
   const doc = ctx.documents.get(docUid)
-  const node = doc?.getNode(nodeId)
+  const node = doc && nodeIn(doc, nodeId)
   if (!node) return undefined
   for (const candidate of PROMPT_WIDGET_CANDIDATES) {
     if (node.widgets.some((w) => w.name === candidate)) {
@@ -107,7 +108,7 @@ function appendWildcardToNode(
   )
   if (!targetWidget) return
 
-  const existing = doc.getWidgetValue(binding.nodeId, targetWidget)
+  const existing = widgetValueIn(doc, binding.nodeId, targetWidget)
   const currentText = typeof existing === 'string' ? existing.trimEnd() : ''
   const nextText = formatWildcardAppend(currentText, token)
   doc.edit((tx) => {

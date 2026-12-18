@@ -22,6 +22,10 @@ import { checkedWidgetDef } from '@/platform/nodeApi/v4/widgets/widgetDef'
 import { checkedMenuItem } from './nodeMenu'
 import { checkedReadable } from '@/platform/nodeApi/shared/readableInput'
 import { callListener } from '@/platform/nodeApi/shared/listeners'
+import {
+  checkedSerializeChoice,
+  userContentRefusal
+} from '@/platform/nodeApi/shared/serializeWidgets'
 import { asking } from '@/platform/nodeApi/v4/edit/questionHooks'
 import type { CheckedMenuItem } from './nodeMenu'
 
@@ -214,17 +218,19 @@ export function createNodeDefBuilder(
       )
     ),
     setSerializeWidgets: adder('setSerializeWidgets', (serialize: unknown) => {
-      if (typeof serialize !== 'boolean') {
-        throw invalidArgument('setSerializeWidgets', 'a boolean', serialize)
-      }
-      if (!serialize && widgetsHoldUserContent) {
-        throw invalidArgument(
-          'setSerializeWidgets',
-          'a type whose widget values are not the user’s content, to stop saving them',
-          def.type
-        )
-      }
-      return serialize
+      const types = checkedSerializeChoice(
+        'setSerializeWidgets',
+        def.type,
+        serialize
+      )
+      const refusal = userContentRefusal(
+        'setSerializeWidgets',
+        types,
+        { serialize: serialize === true },
+        () => widgetsHoldUserContent
+      )
+      if (refusal) throw refusal
+      return serialize === true
     }),
     addWidget: adder('onCreated', widgetAdder, 'addWidget'),
     hideWidget: adder('onCreated', widgetHider, 'hideWidget'),

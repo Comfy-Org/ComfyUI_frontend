@@ -1,5 +1,7 @@
 import { assert, describe, expect, it } from 'vitest'
 
+import { nodeIn } from '@/platform/extApi/simulacra/readerNodes'
+
 import { t } from '@/platform/extApi/schema'
 import {
   createTestDocument,
@@ -120,9 +122,11 @@ describe('Proposal H 6-pack empirical gap closures', () => {
       doc?.edit((tx) => tx.node('n:1' as NodeId).widgets({ steps: 30 }))
     })
 
-    expect(standaloneDoc.backend.getWidgetValue('n:1' as NodeId, 'steps')).toBe(
-      30
-    )
+    expect(
+      standaloneDoc.backend
+        .getNode('n:1' as NodeId)
+        ?.widgets.find((widget) => widget.name === 'steps')?.value
+    ).toBe(30)
     expect(harness.failures).toEqual([])
     harness.dispose()
   })
@@ -499,7 +503,7 @@ describe('Proposal H 6-pack empirical gap closures', () => {
           new AbortController().signal
         )
 
-      const vhsNode = doc.getNode('n:vhs' as NodeId)!
+      const vhsNode = nodeIn(doc, 'n:vhs' as NodeId)!
       const vhsRes = await harness.runtime.promptPipeline.runWidgetTransforms(
         {
           doc,
@@ -514,7 +518,7 @@ describe('Proposal H 6-pack empirical gap closures', () => {
       expect(executionTrace).toEqual(['vhs-targeted', 'wildcard'])
 
       executionTrace.length = 0
-      const saveNode = doc.getNode('n:save' as NodeId)!
+      const saveNode = nodeIn(doc, 'n:save' as NodeId)!
       const saveRes = await harness.runtime.promptPipeline.runWidgetTransforms(
         {
           doc,
@@ -555,7 +559,7 @@ describe('Proposal H 6-pack empirical gap closures', () => {
 
     const doc = harness.runtime.getActiveDocumentReader()!
     const merged = harness.runtime.presentation.evaluateNode(
-      doc.getNode('n:vhs' as NodeId)!
+      nodeIn(doc, 'n:vhs' as NodeId)!
     )
     expect(merged.widgets.crf).toEqual({
       state: 'disabled',

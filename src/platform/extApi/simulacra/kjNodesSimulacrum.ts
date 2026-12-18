@@ -1,3 +1,4 @@
+import { nodeIn } from '@/platform/extApi/simulacra/readerNodes'
 import { t } from '@/platform/extApi/schema'
 import { defineCommand, defineComponent } from '@/platform/extApi/tokens'
 import type { JsonValue, Point, WidgetBinding } from '@/platform/extApi/types'
@@ -134,7 +135,7 @@ export const activateKjNodesSimulacrum: SimulacrumActivate = (ctx) => {
     selectedNodeIds: readonly (typeof doc extends never ? never : string)[]
   ) => {
     const nodes = selectedNodeIds
-      .map((id) => doc.getNode(id as never))
+      .map((id) => nodeIn(doc, id as never))
       .filter((node): node is NonNullable<typeof node> => node !== undefined)
     if (nodes.length < 2) return
     const targetY = nodes[0].position.y

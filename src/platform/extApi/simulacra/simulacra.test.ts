@@ -1,10 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ExtApiHost, HostDocumentBackend } from '@/platform/extApi/host'
-import {
-  documentUidForGraphId,
-  setActiveExtensionRuntime
-} from '@/platform/extApi/registryAccess'
+import { setActiveExtensionRuntime } from '@/platform/extApi/registryAccess'
 import { createExtensionRuntime } from '@/platform/extApi/runtime'
 import {
   SIMULACRUM_PACKS,
@@ -15,6 +12,7 @@ import type {
   DocumentInfo,
   GraphOp,
   GraphScopeId,
+  GroupId,
   JsonValue,
   NodeId,
   NodeRecord,
@@ -24,6 +22,7 @@ import type {
   WidgetId
 } from '@/platform/extApi/types'
 import { activateSimulacrum } from '@/platform/extApi/simulacra/activate'
+import { documentUid } from '@/platform/nodeApi/shared/identities'
 
 const TEST_THEME: ThemeTokens = {
   surface: '#111',
@@ -47,9 +46,12 @@ interface FakeSimHost {
   readonly progress: Map<NodeId, number>
 }
 
+const SIM_DOCUMENT = documentUid({ graph: null })
+
 function makeNode(id: string, x: number, y: number): NodeRecord {
   return {
     id: id as NodeId,
+    savedId: id,
     graphId: 'root-sim' as GraphScopeId,
     type: 'KSampler',
     title: `Node ${id}`,
@@ -68,7 +70,7 @@ function makeNode(id: string, x: number, y: number): NodeRecord {
 
 function createSimHost(): FakeSimHost {
   const docInfo: DocumentInfo = {
-    uid: documentUidForGraphId('root-sim'),
+    uid: SIM_DOCUMENT,
     name: 'sim.json',
     path: undefined,
     rootGraphId: 'root-sim' as GraphScopeId
@@ -94,11 +96,10 @@ function createSimHost(): FakeSimHost {
     subgraphs: () => [],
     getNode: (nodeId) => nodes.get(nodeId),
     getAllNodes: () => [...nodes.values()],
-    getScreenRect: () => undefined,
     getLinks: () => [],
     getGroups: () => [
       {
-        id: 'g-1',
+        id: 'g-1' as GroupId,
         graphId: docInfo.rootGraphId,
         title: 'Main',
         color: undefined,
@@ -107,9 +108,7 @@ function createSimHost(): FakeSimHost {
       }
     ],
     getSelection: () => ['1' as NodeId, '2' as NodeId],
-    getWidgetValue: () => undefined,
     select: () => true,
-    centerOn: () => true,
     setStatus: (_packId, nodeId, status) => {
       if (status) statuses.set(nodeId, status)
       else statuses.delete(nodeId)
@@ -257,7 +256,7 @@ function makeBinding(initial: JsonValue | undefined) {
     return true
   })
   const binding: WidgetBinding = {
-    documentUid: documentUidForGraphId('root-sim'),
+    documentUid: SIM_DOCUMENT,
     nodeId: '1' as NodeId,
     widgetId: 'w-1' as WidgetId,
     name: 'sim_widget',
@@ -541,6 +540,7 @@ describe('extApi devtools simulacra packs', () => {
     expect(
       runtime.registries.evaluateWidgetPresentation(node, {
         id: 'w:1' as WidgetId,
+        nodeId: '1' as NodeId,
         name: 'advanced_cfg',
         type: 'number',
         label: undefined,
@@ -566,7 +566,7 @@ describe('extApi devtools simulacra packs', () => {
         title: 'Refiner',
         bounds: { x: 0, y: 0, width: 400, height: 300 }
       })
-      tx.group('g-1')
+      tx.group('g-1' as GroupId)
         .bounds({ x: 10, y: 20, width: 500, height: 320 }, { title: 'Updated' })
         .remove()
     })
@@ -581,6 +581,7 @@ describe('extApi devtools simulacra packs', () => {
     expect(
       runtime.registries.evaluateWidgetPresentation(node, {
         id: 'w:1' as WidgetId,
+        nodeId: '1' as NodeId,
         name: 'advanced_cfg',
         type: 'number',
         label: undefined,
@@ -622,6 +623,7 @@ describe('extApi devtools simulacra packs', () => {
       widgets: [
         {
           id: 'w:fmt' as WidgetId,
+          nodeId: '10' as NodeId,
           name: 'format',
           type: 'combo',
           label: undefined,
@@ -645,6 +647,7 @@ describe('extApi devtools simulacra packs', () => {
         node: makeNode('1', 0, 0),
         widget: {
           id: 'w:p' as WidgetId,
+          nodeId: '1' as NodeId,
           name: 'text',
           type: 'STRING',
           label: undefined,
@@ -692,6 +695,7 @@ describe('extApi devtools simulacra packs', () => {
         node: makeNode('1', 0, 0),
         widget: {
           id: 'w:sched' as WidgetId,
+          nodeId: '1' as NodeId,
           name: 'schedule',
           type: 'FIZZ_PROMPT_SCHEDULE',
           label: undefined,

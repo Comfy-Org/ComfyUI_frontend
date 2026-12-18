@@ -873,7 +873,6 @@ export const useWorkflowService = () => {
       try {
         beforeLoadNewGraph(true)()
         const app = useApp()
-        useNodeApiHost().beginDocument()
         presentRootGraph(app, graph, { clean: true, skipAssetScans: true })
         missingNodesErrorStore.setMissingNodeTypes([])
         const loaded = await workflowStore.openWorkflow(workflow)
