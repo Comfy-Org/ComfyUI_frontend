@@ -13,22 +13,19 @@ import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
-import { getWidgetDefaultValue, promptWidgetLabel } from '@/utils/widgetUtil'
-import type { WidgetValue } from '@/utils/widgetUtil'
+import {
+  setWidgetValue,
+  widgetValue
+} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { getWidgetIdForNode } from '@/utils/litegraphUtil'
+import { getWidgetDefaultValue, promptRenameWidget } from '@/utils/widgetUtil'
 
 const { widget, node, host } = defineProps<{
   widget: IBaseWidget
   node: LGraphNode
   host?: SubgraphNode
 }>()
-
-const emit = defineEmits<{
-  resetToDefault: [value: WidgetValue]
-}>()
-
-const label = defineModel<string>('label', { required: true })
 
 const favoritedWidgetsStore = useFavoritedWidgetsStore()
 const nodeDefStore = useNodeDefStore()
@@ -51,11 +48,11 @@ const defaultValue = computed(() => getWidgetDefaultValue(inputSpec.value))
 
 const hasDefault = computed(() => defaultValue.value !== undefined)
 
-const currentValue = computed(() => {
-  if (!widget.widgetId) return widget.value
-  const state = useWidgetValueStore().getWidget(widget.widgetId)
-  return state ? state.value : widget.value
-})
+const widgetId = computed(() => getWidgetIdForNode(node, widget))
+
+const currentValue = computed(() =>
+  widgetId.value ? widgetValue(widgetId.value) : widget.value
+)
 
 const isCurrentValueDefault = computed(() => {
   if (!hasDefault.value) return true
@@ -63,8 +60,7 @@ const isCurrentValueDefault = computed(() => {
 })
 
 async function handleRename() {
-  const newLabel = await promptWidgetLabel(widget, t)
-  if (newLabel !== null) label.value = newLabel
+  await promptRenameWidget(widget, node, t)
 }
 
 function handleShowInput() {
@@ -84,8 +80,9 @@ function handleToggleFavorite() {
 }
 
 function handleResetToDefault() {
-  if (!hasDefault.value) return
-  emit('resetToDefault', defaultValue.value)
+  if (hasDefault.value && widgetId.value) {
+    setWidgetValue(widgetId.value, defaultValue.value)
+  }
 }
 
 const menuItems = computed<MenuItem[]>(() => [

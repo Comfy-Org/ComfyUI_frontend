@@ -73,8 +73,7 @@ import {
   getWidgetState,
   getWidgetTextareaAttributes,
   isWidgetAttached,
-  isWidgetReadOnly,
-  useSetWidgetValue
+  isWidgetReadOnly
 } from '@/composables/graph/widgetValue'
 import PromptEditor from '@/renderer/extensions/textEditor/promptPanel/PromptEditor.vue'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -86,14 +85,14 @@ import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/wi
 import type { PromptPanelTarget } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
-import { isLGraphNode } from '@/utils/litegraphUtil'
+import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { getWidgetIdForNode, isLGraphNode } from '@/utils/litegraphUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const promptPanelStore = usePromptPanelStore()
 const propertiesPanelStore = usePropertiesPanelStore()
 const canvasStore = useCanvasStore()
 const settingStore = useSettingStore()
-const setWidgetValue = useSetWidgetValue()
 
 const promptlessNode = ref<LGraphNode | null>(null)
 const editing = computed(() =>
@@ -156,7 +155,8 @@ function openFocusView({ node, widget }: PromptPanelTarget) {
         promptPanelStore.close()
         return
       }
-      setWidgetValue(node, widget, text)
+      const id = getWidgetIdForNode(node, widget)
+      if (id) setWidgetValue(id, text)
     }
   })
 }

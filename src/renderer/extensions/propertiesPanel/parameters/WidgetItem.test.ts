@@ -9,13 +9,16 @@ import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import WidgetButton from '@/renderer/extensions/vueNodes/widgets/components/WidgetButton.vue'
+import WidgetToggleSwitch from '@/renderer/extensions/vueNodes/widgets/components/WidgetToggleSwitch.vue'
 import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import { app } from '@/scripts/app'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
+import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 
 import WidgetItem from './WidgetItem.vue'
 
@@ -92,6 +95,7 @@ function createMockNode(overrides: Partial<LGraphNode> = {}): LGraphNode {
   return fromAny<LGraphNode, unknown>({
     id: 1,
     type: 'TestNode',
+    _state: { id: 1, type: 'TestNode' },
     isSubgraphNode: () => false,
     graph: { id: 'test-graph-id', rootGraph: { id: 'test-graph-id' } },
     ...overrides
@@ -225,15 +229,10 @@ describe('WidgetItem', () => {
       })
     })
 
-    it('renders a widget missing from the store without the live widget value or options', () => {
-      const { container } = renderWidgetItem(createMockWidget())
+    it('renders no control for a widget missing from the store', () => {
+      renderWidgetItem(createMockWidget())
 
-      expect(getStubWidget(container)).toEqual({
-        name: 'test_widget',
-        type: '',
-        value: 'undefined',
-        options: {}
-      })
+      expect(screen.queryByRole('button', { name: 'test_widget' })).toBeNull()
     })
 
     it('passes name from widget state to the widget component', () => {
@@ -249,6 +248,44 @@ describe('WidgetItem', () => {
       const stub = getStubWidget(container)
 
       expect(stub.name).toBe('ckpt_name')
+    })
+
+    it('writes an edited value to the graph widget', async () => {
+      vi.mocked(getComponent).mockReturnValue(WidgetToggleSwitch)
+      const graph = new LGraph()
+      vi.mocked(app).rootGraph = graph
+      const node = new LGraphNode('TestNode')
+      graph.add(node)
+      const widget = node.addWidget('toggle', 'enabled', false, () => {})
+      const user = userEvent.setup()
+      renderWidgetItem(widget, node)
+
+      await user.click(screen.getByRole('switch', { name: 'enabled' }))
+
+      expect(widget.value).toBe(true)
+    })
+
+    it('marks the control invalid when its input has a validation error', () => {
+      const graph = new LGraph()
+      vi.mocked(app).rootGraph = graph
+      const node = new LGraphNode('TestNode')
+      graph.add(node)
+      const widget = node.addWidget('combo', 'choice', 'a', () => {}, {
+        values: ['a']
+      })
+      useExecutionErrorStore().recordNodeErrors({
+        [String(node.id)]: nodeError(
+          [validationError('value_not_in_list', 'choice')],
+          'TestNode'
+        )
+      })
+
+      renderWidgetItem(widget, node)
+
+      expect(screen.getByRole('button', { name: 'choice' })).toHaveAttribute(
+        'aria-invalid',
+        'true'
+      )
     })
 
     it('updates disabled options when the widget input is linked', async () => {

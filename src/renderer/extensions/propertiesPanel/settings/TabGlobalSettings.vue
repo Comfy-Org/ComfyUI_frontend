@@ -8,9 +8,9 @@ import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
 import NumberField from '@comfyorg/design-system/number-field/NumberField'
 import NumberFieldInput from '@comfyorg/design-system/number-field/NumberFieldInput'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
 import { LinkMarkerShape } from '@comfyorg/graph-model/globalEnums'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { WidgetInputBaseClass } from '@/renderer/extensions/vueNodes/widgets/components/layout'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -22,8 +22,8 @@ import LayoutField from '@comfyorg/design-system/field/LayoutField'
 const { t } = useI18n()
 const settingStore = useSettingStore()
 const settingsDialog = useSettingsDialog()
+const commandStore = useCommandStore()
 
-// NODES settings
 const showAdvancedParameters = computed({
   get: () => settingStore.get('Comfy.Node.AlwaysShowAdvancedWidgets'),
   set: (value) =>
@@ -41,7 +41,6 @@ const nodes2Enabled = computed({
   set: (value) => settingStore.setInBackground('Comfy.VueNodes.Enabled', value)
 })
 
-// CANVAS settings
 const gridSpacing = computed({
   get: () => settingStore.get('Comfy.SnapToGrid.GridSize'),
   set: (value) =>
@@ -53,7 +52,6 @@ const snapToGrid = computed({
   set: (value) => settingStore.setInBackground('pysssss.SnapToGrid', value)
 })
 
-// CONNECTION LINKS settings
 const linkShape = computed({
   get: () => settingStore.get('Comfy.Graph.LinkMarkers'),
   set: (value) => settingStore.setInBackground('Comfy.Graph.LinkMarkers', value)
@@ -65,16 +63,11 @@ const linkShapeOptions = computed(() => [
   { value: LinkMarkerShape.Arrow, name: t('shape.arrow') }
 ])
 
-let theOldLinkRenderMode: LinkRenderType = LiteGraph.SPLINE_LINK
 const showConnectedLinks = computed({
   get: () => settingStore.get('Comfy.LinkRenderMode') !== LiteGraph.HIDDEN_LINK,
   set: (value) => {
-    let oldLinkRenderMode = settingStore.get('Comfy.LinkRenderMode')
-    if (oldLinkRenderMode !== LiteGraph.HIDDEN_LINK) {
-      theOldLinkRenderMode = oldLinkRenderMode
-    }
-    const newMode = value ? theOldLinkRenderMode : LiteGraph.HIDDEN_LINK
-    settingStore.setInBackground('Comfy.LinkRenderMode', newMode)
+    if (value === showConnectedLinks.value) return
+    void commandStore.execute('Comfy.Canvas.ToggleLinkVisibility')
   }
 })
 
@@ -86,15 +79,10 @@ function updateGridSpacingFromSlider(values?: number[]) {
   if (!values?.length) return
   gridSpacing.value = values[0]
 }
-
-function openFullSettings() {
-  settingsDialog.show()
-}
 </script>
 
 <template>
   <div class="flex flex-col border-t">
-    <!-- NODES Section -->
     <PropertiesAccordionItem class="border-b">
       <template #label>
         {{ t('rightSidePanel.globalSettings.nodes') }}
@@ -118,7 +106,6 @@ function openFullSettings() {
       </div>
     </PropertiesAccordionItem>
 
-    <!-- CANVAS Section -->
     <PropertiesAccordionItem class="border-b">
       <template #label>
         {{ t('rightSidePanel.globalSettings.canvas') }}
@@ -161,7 +148,6 @@ function openFullSettings() {
       </div>
     </PropertiesAccordionItem>
 
-    <!-- CONNECTION LINKS Section -->
     <PropertiesAccordionItem class="border-b">
       <template #label>
         {{ t('rightSidePanel.globalSettings.connectionLinks') }}
@@ -185,13 +171,12 @@ function openFullSettings() {
       </div>
     </PropertiesAccordionItem>
 
-    <!-- View all settings button -->
     <div class="flex items-center justify-center border-b p-4">
       <Button
         variant="muted-textonly"
         size="sm"
         class="text-sm"
-        @click="openFullSettings"
+        @click="settingsDialog.show()"
       >
         {{ t('rightSidePanel.globalSettings.viewAllSettings') }}
         <i class="icon-[lucide--settings]" />

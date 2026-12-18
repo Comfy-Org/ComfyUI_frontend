@@ -67,13 +67,20 @@ describe('computedSectionDataList', () => {
       value: connectedVisibility
     })
 
-    const { widgetsSectionDataList } = computedSectionDataList([node])
+    const { widgetsSectionDataList, advancedWidgetsSectionDataList } =
+      computedSectionDataList([node])
     const shownNames = () =>
       widgetsSectionDataList.value[0].widgets.map(({ widget }) => widget.name)
+    const advancedNames = () =>
+      advancedWidgetsSectionDataList.value.flatMap(({ widgets }) =>
+        widgets.map(({ widget }) => widget.name)
+      )
 
     expect(shownNames()).toEqual(['shown'])
+    expect(advancedNames()).toEqual(['advanced'])
     useSettingStore().settingValues['Comfy.Node.AlwaysShowAdvancedWidgets'] =
       true
     expect(shownNames()).toEqual(['shown', 'advanced'])
+    expect(advancedNames()).toEqual([])
   })
 })

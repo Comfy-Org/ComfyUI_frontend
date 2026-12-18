@@ -10,7 +10,6 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 
 import { promotedInputWidget } from '@/core/graph/subgraph/promotedInputWidget'
@@ -76,9 +75,9 @@ describe('SubgraphEditor', () => {
         sourcePreviewName: '$$canvas-image-preview'
       }
     )
-    setCanvasSelection([host])
 
     render(SubgraphEditor, {
+      props: { node: host },
       container: document.body.appendChild(document.createElement('div')),
       global: {
         plugins: [i18n],
@@ -123,7 +122,6 @@ describe('SubgraphEditor', () => {
     secondInput.widget = { name: secondWidget.name }
     promoteValueWidgetViaSubgraphInput(host, firstNode, firstWidget)
     promoteValueWidgetViaSubgraphInput(host, secondNode, secondWidget)
-    setCanvasSelection([host])
 
     let listSetter: ((value: PromotedRow[]) => void) | undefined
     const draggableListStub = {
@@ -144,6 +142,7 @@ describe('SubgraphEditor', () => {
       }
     }
     render(SubgraphEditor, {
+      props: { node: host },
       container: document.body.appendChild(document.createElement('div')),
       global: {
         plugins: [i18n],
@@ -192,9 +191,9 @@ describe('SubgraphEditor', () => {
     const sourceInput = sourceNode.addInput('first', 'STRING')
     const sourceWidget = sourceNode.addWidget('text', 'first', '', () => {})
     sourceInput.widget = { name: sourceWidget.name }
-    setCanvasSelection([host])
 
     render(SubgraphEditor, {
+      props: { node: host },
       container: document.body.appendChild(document.createElement('div')),
       global: {
         plugins: [i18n],
@@ -232,9 +231,9 @@ describe('SubgraphEditor', () => {
     hiddenWidget.visibility.surfaces.vueNode = 'never'
     pseudoWidget.visibility.surfaces.vueNode = 'never'
     useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
-    setCanvasSelection([host])
 
     render(SubgraphEditor, {
+      props: { node: host },
       container: document.body.appendChild(document.createElement('div')),
       global: { plugins: [i18n] }
     })
@@ -262,9 +261,9 @@ describe('SubgraphEditor', () => {
     secondInput.widget = { name: secondWidget.name }
     promoteValueWidgetViaSubgraphInput(host, firstNode, firstWidget)
     promoteValueWidgetViaSubgraphInput(host, secondNode, secondWidget)
-    setCanvasSelection([host])
 
     render(SubgraphEditor, {
+      props: { node: host },
       container: document.body.appendChild(document.createElement('div')),
       global: {
         plugins: [i18n],
@@ -295,9 +294,9 @@ describe('SubgraphEditor', () => {
     const sourceWidget = sourceNode.addWidget('text', 'first', '', () => {})
     sourceInput.widget = { name: sourceWidget.name }
     promoteValueWidgetViaSubgraphInput(host, sourceNode, sourceWidget)
-    setCanvasSelection([host])
 
     render(SubgraphEditor, {
+      props: { node: host },
       container: document.body.appendChild(document.createElement('div')),
       global: {
         plugins: [i18n],
@@ -322,9 +321,9 @@ describe('SubgraphEditor', () => {
     const sourceInput = sourceNode.addInput('first', 'STRING')
     const sourceWidget = sourceNode.addWidget('text', 'first', '', () => {})
     sourceInput.widget = { name: sourceWidget.name }
-    setCanvasSelection([host])
 
     render(SubgraphEditor, {
+      props: { node: host },
       container: document.body.appendChild(document.createElement('div')),
       global: {
         plugins: [i18n],
@@ -356,9 +355,8 @@ describe('SubgraphEditor', () => {
       sourcePreviewName: '$$canvas-image-preview'
     })
 
-    setCanvasSelection([host])
-
     render(SubgraphEditor, {
+      props: { node: host },
       container: document.body.appendChild(document.createElement('div')),
       global: {
         plugins: [i18n],

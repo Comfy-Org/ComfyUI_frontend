@@ -70,6 +70,7 @@ export interface ComputeProcessedWidgetsOptions {
   isGraphReady: boolean
   rootGraph: LGraph | null
   ui: WidgetUiCallbacks
+  mountDomWidgets?: boolean
 }
 
 function getHostNode(
@@ -148,16 +149,20 @@ interface WidgetProcessingContext {
   missingModelStore: ReturnType<typeof useMissingModelStore>
   missingMediaStore: ReturnType<typeof useMissingMediaStore>
   ui: WidgetUiCallbacks
+  mountDomWidgets: boolean
 }
 
 function resolveWidgetComponent(
   type: string,
-  renderState: WidgetRenderState
+  renderState: WidgetRenderState,
+  mountDomWidgets: boolean
 ): ProcessedWidget['vueComponent'] {
-  if (renderState.renderer === 'dom') return WidgetDOM
+  const domComponent = mountDomWidgets ? WidgetDOM : WidgetLegacy
+  if (renderState.renderer === 'dom') return domComponent
   if (renderState.renderer === 'legacy') return WidgetLegacy
   return (
-    getComponent(type) || (renderState.isDOMWidget ? WidgetDOM : WidgetLegacy)
+    getComponent(type) ||
+    (renderState.isDOMWidget ? domComponent : WidgetLegacy)
   )
 }
 
@@ -212,7 +217,11 @@ function processWidget(
     )
   )
 
-  const vueComponent = resolveWidgetComponent(type, renderState)
+  const vueComponent = resolveWidgetComponent(
+    type,
+    renderState,
+    ctx.mountDomWidgets
+  )
   const rendersTextarea = vueComponent === getComponent('textarea')
 
   return {
@@ -260,7 +269,8 @@ export function computeProcessedWidgets({
   showAdvanced,
   isGraphReady,
   rootGraph,
-  ui
+  ui,
+  mountDomWidgets = true
 }: ComputeProcessedWidgetsOptions): ProcessedWidget[] {
   if (!nodeData) return []
 
@@ -299,7 +309,8 @@ export function computeProcessedWidgets({
     executionErrorStore,
     missingModelStore,
     missingMediaStore,
-    ui
+    ui,
+    mountDomWidgets
   }
 
   return Array.from(new Set(ids))

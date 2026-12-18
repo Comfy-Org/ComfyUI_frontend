@@ -32,18 +32,18 @@ import {
   getWidgetState,
   getWidgetTextareaAttributes,
   isWidgetAttached,
-  isWidgetReadOnly,
-  useSetWidgetValue
+  isWidgetReadOnly
 } from '@/composables/graph/widgetValue'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { PromptPanelTarget } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
+import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { getWidgetIdForNode } from '@/utils/litegraphUtil'
 
 const { target } = defineProps<{ target: PromptPanelTarget }>()
 
 const promptPanelStore = usePromptPanelStore()
-const setWidgetValue = useSetWidgetValue()
 const textareaRef = useTemplateRef('textareaRef')
 
 const widgetState = computed(() => getWidgetState(target.node, target.widget))
@@ -65,7 +65,8 @@ const text = computed({
       return
     }
     isEdited = true
-    setWidgetValue(target.node, target.widget, value)
+    const id = getWidgetIdForNode(target.node, target.widget)
+    if (id) setWidgetValue(id, value)
     promptPanelStore.recordInput()
     useWorkflowStore().activeWorkflow?.changeTracker.markModified()
   }

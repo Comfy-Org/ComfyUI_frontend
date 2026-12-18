@@ -114,7 +114,7 @@ test.describe('Properties panel - Node selection', () => {
           .then((m) => m.clickMenuItemExact('Convert to Subgraph'))
 
         await panel.contentArea
-          .getByRole('button', { name: 'ADVANCED INPUTS' })
+          .getByRole('button', { name: 'OTHER INPUTS' })
           .click()
         await expect(panel.contentArea.getByText('steps')).toBeVisible()
         await expect(
