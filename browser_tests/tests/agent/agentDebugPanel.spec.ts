@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -32,11 +34,16 @@ test.describe('Agent debug log', { tag: ['@cloud', '@agent', '@ui'] }, () => {
 
       const filter = page.getByTestId('crdt-dev-panel-filter')
       await filter.click()
-      await page
+      await expect(filter).toHaveAttribute('aria-controls', /.+/)
+      const listboxId = await filter.getAttribute('aria-controls')
+      assert.ok(listboxId)
+      const listbox = page.locator(`[id="${listboxId}"]`)
+      await expect(listbox).toBeVisible()
+      await listbox
         .getByRole('option', { name: 'agent_node_adapters_materialized' })
         .click()
       await expect(filter).toContainText('agent_node_adapters_materialized')
-      await expect(filter).toHaveAttribute('aria-expanded', 'false')
+      await expect(listbox).toHaveCount(0)
 
       await filter.click()
       await page
