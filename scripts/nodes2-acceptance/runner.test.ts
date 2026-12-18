@@ -191,7 +191,11 @@ function startupFixture() {
   f.script(`${f.root}/bin/lsof`, '[[ " $* " == *" -p "* ]]')
   f.script(`${f.root}/bin/curl`, '[[ " $* " != *" -fsS "* ]]')
   const backend = `${f.root}/backend`
-  const env = { ...f.env, COMFYUI_PYTHON: `${f.root}/bin/python` }
+  const env = {
+    ...f.env,
+    COMFYUI_PYTHON: `${f.root}/bin/python`,
+    NODES2_ACCEPTANCE_STARTUP_ATTEMPTS: '2'
+  }
   onTestFinished(() => {
     if (existsSync(`${f.root}/child.pid`)) {
       const pid = Number(readFileSync(`${f.root}/child.pid`, 'utf8'))
@@ -213,8 +217,10 @@ function startupFixture() {
 describe('acceptance startup', () => {
   it('rejects HTTP errors and removes the failed child pidfile', async () => {
     const f = startupFixture()
+    f.script(`${f.root}/bin/sleep`, 'echo >>"$FIXTURE/sleeps"')
     const run = await result(`${f.scripts}/serve.sh`, f.args, f.env)
     expect(run.code).toBe(1)
+    expect(readFileSync(`${f.root}/sleeps`, 'utf8')).toBe('\n\n')
     expect(existsSync(`${f.backend}/server.pid`)).toBe(false)
     const pid = Number(readFileSync(`${f.root}/child.pid`, 'utf8'))
     expect(() => process.kill(pid, 0)).toThrow()

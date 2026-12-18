@@ -59,7 +59,7 @@ trap 'exit 143' TERM
 server_pid=$!
 echo "$server_pid" >"$backend/server.pid"
 
-for _ in $(seq 1 90); do
+for _ in $(seq 1 "${NODES2_ACCEPTANCE_STARTUP_ATTEMPTS:-90}"); do
   kill -0 "$server_pid" 2>/dev/null || break
   if lsof -nP -a -p "$server_pid" -iTCP:"$port" -sTCP:LISTEN -t >/dev/null &&
     curl -fsS -m 2 "http://127.0.0.1:$port/api/system_stats" >/dev/null &&
