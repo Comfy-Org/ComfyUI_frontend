@@ -31,7 +31,9 @@ import type {
   CheckOutcome,
   CompatibilityCheck
 } from '@/platform/workspace/workflowDeploymentOffer'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 /** How long the dialog waits for the compatibility check to settle what to offer before it stays closed. */
 export const COMPATIBILITY_WAIT_MS = 8000
@@ -100,6 +102,7 @@ function knowsWhatToOffer(
 }
 
 async function offerCustomDeployment(
+  rootGraphId: RootGraphId,
   missingNodes: readonly MissingNodeType[],
   check: CompatibilityCheck,
   opening: WorkflowOpening
@@ -114,7 +117,7 @@ async function offerCustomDeployment(
   if (!(await cardLoaded)) return
   const stillNoticed =
     workflowStore.activeWorkflow === noticedWorkflow &&
-    useExecutionErrorStore().isErrorOverlayOpen &&
+    useExecutionErrorStore().isErrorOverlayOpenFor(rootGraphId) &&
     !useAppMode().isAppMode.value &&
     !usePlatformFrameStore().isShown
   if (
@@ -137,14 +140,15 @@ async function offerCustomDeployment(
 
 /** Shows the error overlay for missing nodes and, once per page, the Custom Build dialog when it has an offer. */
 export async function noticeMissingNodes(
+  rootGraphId: RootGraphId,
   nodeTypes: readonly MissingNodeType[],
   check: CompatibilityCheck,
   opening: WorkflowOpening = 'brought_in'
 ): Promise<void> {
-  useExecutionErrorStore().showErrorOverlay()
+  useErrorOverlayStore().showErrorOverlay(rootGraphId)
   const missingNodes = nodesNeedingDeployment(nodeTypes)
   if (!useDeploymentSwitcherOffered().value || missingNodes.length === 0) return
-  await offerCustomDeployment(missingNodes, check, opening).catch(
+  await offerCustomDeployment(rootGraphId, missingNodes, check, opening).catch(
     (error: unknown) => {
       reportError(error, {
         errorType: 'error_offering_custom_deployment',

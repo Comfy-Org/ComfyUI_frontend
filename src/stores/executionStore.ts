@@ -38,11 +38,16 @@ import type {
 import type { zPromptOutputsSkippedData } from '@comfyorg/ingest-types/zod'
 import type { NodeError } from '@comfyorg/api-client/types'
 import { api } from '@/scripts/api'
+import { findLiveRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useExtensionServiceAccess } from '@/platform/extensions/services/extensionServiceAccess'
 import { useJobPreviewStore } from '@/stores/jobPreviewStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type { AppMode } from '@comfyorg/graph-model/appMode'
@@ -284,6 +289,14 @@ export const WORKFLOW_STATUS_I18N_KEYS: Record<
 export const useExecutionStore = defineStore('execution', () => {
   const workflowStore = useWorkflowStore()
   const executionErrorStore = useExecutionErrorStore()
+
+  function showExecutionErrorIfViewed(
+    rootGraphId: RootGraphId,
+    detail: ExecutionErrorWsMessage
+  ) {
+    if (useCanvasStore().rootGraphId === rootGraphId)
+      useErrorOverlayStore().showExecutionError(rootGraphId, detail)
+  }
   const { mode, isAppMode } = useAppMode()
 
   const clientId = ref<string | null>(null)
@@ -716,9 +729,7 @@ export const useExecutionStore = defineStore('execution', () => {
     workflowId: string | undefined
   ): boolean | undefined {
     if (!predatesLoad(jobId)) return
-    const activeGraphId = routableWorkflowId(
-      activeWorkflow.activeState?.id ?? activeWorkflow.initialState?.id
-    )
+    const activeGraphId = routableWorkflowId(serializedGraphId(activeWorkflow))
     const frameWorkflowId =
       routableWorkflowId(workflowId) ?? jobIdToStampedWorkflowId.get(jobId)
     if (!frameWorkflowId || !activeGraphId) return
@@ -805,8 +816,9 @@ export const useExecutionStore = defineStore('execution', () => {
         ? (nodeProgressStatesByJob.value[jobId] ?? {})
         : {}
     nodeProgressStates.value = shown
-    if (jobId)
-      executionErrorStore.showNodeWarningsOfJob(jobId, runErrorKeyForJob(jobId))
+    const rootGraphId = jobId && rootGraphIdForJob(jobId)
+    if (rootGraphId)
+      executionErrorStore.showNodeWarningsOfJob(rootGraphId, jobId)
     pruneNodeWarnings()
   }
 
@@ -852,10 +864,12 @@ export const useExecutionStore = defineStore('execution', () => {
     })
 
     rememberStampedWorkflowId(jobId, e.detail.workflow_id)
-    executionErrorStore.clearExecutionStartErrors(
-      runErrorKeyForJob(jobId),
-      queuedJobs.value[jobId].submissionAcceptedAt
-    )
+    const rootGraphId = rootGraphIdForJob(jobId)
+    if (rootGraphId)
+      executionErrorStore.clearExecutionStartErrors(
+        rootGraphId,
+        queuedJobs.value[jobId].submissionAcceptedAt
+      )
     activateIfIdle(jobId)
     activateOverForeignJob(jobId)
     if (!queuedJobs.value[jobId].nodeLookup) void adoptRunningPrompt(jobId)
@@ -1150,57 +1164,41 @@ export const useExecutionStore = defineStore('execution', () => {
     }
   }
 
-  /**
-   * Queue and history polling supply a workflow id but no path, so the open
-   * workflow carrying that root graph provides it. Two open workflows can share
-   * a root graph id — an imported copy of one already on screen — and those runs
-   * belong to different error buckets, so an ambiguous match resolves to
-   * nothing rather than the wrong workflow.
-   */
-  function openWorkflowPathForGraph(graphId: WorkflowId): string | undefined {
-    const matches = workflowStore.openWorkflows.filter(
-      (w) => (w.activeState?.id ?? w.initialState?.id) === graphId
-    )
-    return matches.length === 1 ? matches[0].path : undefined
+  function serializedGraphId(workflow: ComfyWorkflow): WorkflowId | undefined {
+    return workflow.activeState?.id ?? workflow.initialState?.id
   }
 
-  /**
-   * Run-error key of the workflow that produced `jobId`, for filing its errors
-   * against that workflow rather than whichever one is currently on screen.
-   *
-   * `null` means the job cannot be attributed to one known workflow, so
-   * recording is suppressed rather than assigning it to whichever workflow is
-   * currently visible.
-   */
-  function runErrorKeyForJob(jobId: string): string | null {
-    const workflow = jobIdToWorkflow.get(jobId)
+  function rootGraphIdForJob(jobId: JobId): RootGraphId | null {
+    const carriers = carriersOfJobGraph(jobId)
+    const workflow =
+      namedWorkflowForJob(jobId) ??
+      (carriers.length === 1 ? carriers[0] : undefined)
+    if (!workflow) return null
+    if (workflow.graph) return toRootGraphId(workflow.graph.id)
     const graphId =
-      workflow?.activeState?.id ??
-      workflow?.initialState?.id ??
-      jobIdToStampedWorkflowId.get(jobId)
-    if (graphId === undefined) return null
+      serializedGraphId(workflow) ?? jobIdToStampedWorkflowId.get(jobId)
+    if (!graphId || openWorkflowsCarrying(graphId).some((w) => w !== workflow))
+      return null
+    const rootGraphId = toRootGraphId(graphId)
+    return findLiveRootGraph(rootGraphId) ? null : rootGraphId
+  }
 
-    const path =
-      workflow?.path ??
-      jobIdToSessionWorkflowPath.value.get(jobId) ??
-      openWorkflowPathForGraph(graphId)
-    if (path === undefined) return null
-
-    return executionErrorStore.runErrorKey(graphId, path)
+  function openWorkflowsCarrying(graphId: string): ComfyWorkflow[] {
+    return workflowStore.openWorkflows.filter(
+      (w) => serializedGraphId(w) === graphId
+    )
   }
 
   function handleExecutionError(e: CustomEvent<ExecutionErrorWsMessage>) {
     const endTime = performance.now()
-    // Resolved up front: resetExecutionState() drops the job's workflow entry
-    // before the handlers below record anything.
-    const runErrorKey = runErrorKeyForJob(e.detail.prompt_id)
-    if (runErrorKey === null) {
+    const rootGraphId = rootGraphIdForJob(e.detail.prompt_id)
+    if (rootGraphId === null) {
       bufferPendingExecutionError({ detail: e.detail, endTime })
       resetExecutionState(e.detail.prompt_id)
       return
     }
 
-    processExecutionError(e.detail, runErrorKey, endTime)
+    processExecutionError(e.detail, rootGraphId, endTime)
   }
 
   function handlePromptOutputsSkipped(
@@ -1219,12 +1217,12 @@ export const useExecutionStore = defineStore('execution', () => {
     jobId: string,
     nodeErrors: Record<string, NodeError>
   ) {
-    const runErrorKey = runErrorKeyForJob(jobId)
-    if (runErrorKey === null) {
+    const rootGraphId = rootGraphIdForJob(jobId)
+    if (rootGraphId === null) {
       bufferByJobId(pendingSkippedOutputsByJobId, jobId, nodeErrors)
       return
     }
-    executionErrorStore.surfaceNodeErrors(nodeErrors, runErrorKey, jobId)
+    executionErrorStore.surfaceNodeErrors(rootGraphId, nodeErrors, jobId)
   }
 
   function flushPendingSkippedOutputs(jobId: string) {
@@ -1236,7 +1234,7 @@ export const useExecutionStore = defineStore('execution', () => {
 
   function processExecutionError(
     detail: ExecutionErrorWsMessage,
-    runErrorKey: string,
+    rootGraphId: RootGraphId,
     endTime: number
   ) {
     setWorkflowStatus(detail.prompt_id, {
@@ -1261,8 +1259,8 @@ export const useExecutionStore = defineStore('execution', () => {
     if (isCloud) {
       // Cloud wraps validation errors (400) in exception_message as embedded JSON.
       // Pre-flight validation isn't a runtime failure — no badge.
-      if (handleCloudValidationError(detail, runErrorKey)) {
-        executionErrorStore.showExecutionError(detail, runErrorKey)
+      if (handleCloudValidationError(detail, rootGraphId)) {
+        showExecutionErrorIfViewed(rootGraphId, detail)
         return
       }
     }
@@ -1272,8 +1270,8 @@ export const useExecutionStore = defineStore('execution', () => {
     if (handleAccountPreconditionError(detail)) return
 
     // Service-level errors (e.g. "Job has stagnated") have no associated node.
-    if (handleServiceLevelError(detail, runErrorKey)) {
-      executionErrorStore.showExecutionError(detail, runErrorKey)
+    if (handleServiceLevelError(detail, rootGraphId)) {
+      showExecutionErrorIfViewed(rootGraphId, detail)
       return
     }
 
@@ -1282,8 +1280,8 @@ export const useExecutionStore = defineStore('execution', () => {
       endTime,
       failureReason: 'execution_failed'
     })
-    executionErrorStore.recordExecutionError(detail, runErrorKey)
-    executionErrorStore.showExecutionError(detail, runErrorKey)
+    executionErrorStore.recordExecutionError(rootGraphId, detail)
+    showExecutionErrorIfViewed(rootGraphId, detail)
     clearInitializationByJobId(detail.prompt_id)
     resetExecutionState(detail.prompt_id)
   }
@@ -1306,7 +1304,7 @@ export const useExecutionStore = defineStore('execution', () => {
 
   function handleServiceLevelError(
     detail: RuntimeExecutionError,
-    runErrorKey: string | null | undefined
+    rootGraphId: RootGraphId
   ): boolean {
     const { node_id: nodeId } = detail
     if (nodeId !== null && nodeId !== undefined && String(nodeId) !== '')
@@ -1314,22 +1312,19 @@ export const useExecutionStore = defineStore('execution', () => {
 
     clearInitializationByJobId(detail.prompt_id)
     resetExecutionState(detail.prompt_id)
-    executionErrorStore.recordPromptError(
-      {
-        type: detail.exception_type || 'error',
-        message: detail.exception_type
-          ? `${detail.exception_type}: ${detail.exception_message}`
-          : detail.exception_message || '',
-        details: detail.traceback?.join('\n') ?? ''
-      },
-      runErrorKey
-    )
+    executionErrorStore.recordPromptError(rootGraphId, {
+      type: detail.exception_type || 'error',
+      message: detail.exception_type
+        ? `${detail.exception_type}: ${detail.exception_message}`
+        : detail.exception_message || '',
+      details: detail.traceback?.join('\n') ?? ''
+    })
     return true
   }
 
   function handleCloudValidationError(
     detail: ExecutionErrorWsMessage,
-    runErrorKey: string | null | undefined
+    rootGraphId: RootGraphId
   ): boolean {
     const result = classifyCloudValidationError(detail)
     if (!result) return false
@@ -1337,14 +1332,17 @@ export const useExecutionStore = defineStore('execution', () => {
     clearInitializationByJobId(detail.prompt_id)
     resetExecutionState(detail.prompt_id)
 
-    if (result.kind === 'nodeErrors') {
-      executionErrorStore.recordNodeErrors(
-        result.nodeErrors,
-        runErrorKey,
-        detail.prompt_id
-      )
-    } else {
-      executionErrorStore.recordPromptError(result.promptError, runErrorKey)
+    switch (result.kind) {
+      case 'nodeErrors':
+        executionErrorStore.recordNodeErrors(
+          rootGraphId,
+          result.nodeErrors,
+          detail.prompt_id
+        )
+        break
+      case 'promptError':
+        executionErrorStore.recordPromptError(rootGraphId, result.promptError)
+        break
     }
     return true
   }
@@ -1415,6 +1413,15 @@ export const useExecutionStore = defineStore('execution', () => {
     }
   }
 
+  /** Drops every followed job, e.g. when the socket now serves another project. */
+  function forgetAllJobs() {
+    initializationCheck?.abort()
+    clearInitializationByJobIds([...initializingJobIds.value])
+    forgetFinishedJobs(Object.keys(queuedJobs.value))
+    cancelPendingProgressUpdates()
+    setActiveJob(null)
+  }
+
   function hasStartedJobForWorkflow(workflow: ComfyWorkflow): boolean {
     return Object.entries(queuedJobs.value).some(
       ([jobId, job]) =>
@@ -1452,14 +1459,15 @@ export const useExecutionStore = defineStore('execution', () => {
    */
   function resetExecutionState(jobIdParam?: JobId | null) {
     const jobId = jobIdParam ?? activeJobId.value ?? null
-    const runErrorKey = jobId ? runErrorKeyForJob(jobId) : undefined
+    const rootGraphId = jobId ? rootGraphIdForJob(jobId) : null
     const jobSubmittedAt = jobId
       ? queuedJobs.value[jobId]?.submissionAcceptedAt
       : undefined
     if (jobId) forgetJob(jobId)
     else cancelPendingProgressUpdates()
     if (!activeJobId.value || jobId === activeJobId.value) handOffActiveJob()
-    executionErrorStore.clearPromptError(runErrorKey, jobSubmittedAt)
+    if (rootGraphId)
+      executionErrorStore.clearPromptError(rootGraphId, jobSubmittedAt)
   }
 
   function storeJob({
@@ -1509,10 +1517,7 @@ export const useExecutionStore = defineStore('execution', () => {
     const queuedJob = queuedJobs.value[id]
     queuedJob.workflow = workflow
     jobIdToWorkflow.set(id, workflow)
-    rememberStampedWorkflowId(
-      id,
-      workflow.activeState?.id ?? workflow.initialState?.id
-    )
+    rememberStampedWorkflowId(id, serializedGraphId(workflow))
     if (workflow.path) {
       ensureSessionWorkflowPath(id, workflow.path, workflow.instanceId)
     }
@@ -1531,11 +1536,11 @@ export const useExecutionStore = defineStore('execution', () => {
     const pending = pendingExecutionErrorsByJobId.get(jobId)
     if (!pending) return
 
-    const runErrorKey = runErrorKeyForJob(jobId)
-    if (runErrorKey === null) return
+    const rootGraphId = rootGraphIdForJob(jobId)
+    if (rootGraphId === null) return
 
     pendingExecutionErrorsByJobId.delete(jobId)
-    processExecutionError(pending.detail, runErrorKey, pending.endTime)
+    processExecutionError(pending.detail, rootGraphId, pending.endTime)
   }
 
   function flushPendingWorkflowStatus(
@@ -1640,7 +1645,7 @@ export const useExecutionStore = defineStore('execution', () => {
     setActiveJob((workflow && focusedJobFor(workflow)) ?? activeJobId.value)
   }
 
-  function openWorkflowForJob(jobId: JobId): ComfyWorkflow | undefined {
+  function namedWorkflowForJob(jobId: JobId): ComfyWorkflow | undefined {
     const workflow = jobIdToWorkflow.get(jobId)
     if (workflow && workflowStore.isOpen(workflow)) return workflow
     const instanceId = jobIdToWorkflowInstanceId.get(jobId)
@@ -1651,12 +1656,16 @@ export const useExecutionStore = defineStore('execution', () => {
     const path = jobIdToSessionWorkflowPath.value.get(jobId)
     const byPath = path && workflowStore.getWorkflowByPath(path)
     if (byPath && workflowStore.isOpen(byPath)) return byPath
-    if (!predatesLoad(jobId)) return
+  }
+
+  function carriersOfJobGraph(jobId: JobId): ComfyWorkflow[] {
+    if (!predatesLoad(jobId)) return []
     const graphId = jobIdToStampedWorkflowId.get(jobId)
-    if (!graphId) return
-    return workflowStore.openWorkflows.find(
-      (w) => (w.activeState?.id ?? w.initialState?.id) === graphId
-    )
+    return graphId ? openWorkflowsCarrying(graphId) : []
+  }
+
+  function openWorkflowForJob(jobId: JobId): ComfyWorkflow | undefined {
+    return namedWorkflowForJob(jobId) ?? carriersOfJobGraph(jobId)[0]
   }
 
   function focusJob(jobId: JobId): boolean {
@@ -1709,6 +1718,7 @@ export const useExecutionStore = defineStore('execution', () => {
     recordJobIdsAtLoad,
     clearActiveJobIfStale,
     forgetFinishedJobs,
+    forgetAllJobs,
     bindExecutionEvents,
     unbindExecutionEvents,
     onJobReset: jobReset.on,
