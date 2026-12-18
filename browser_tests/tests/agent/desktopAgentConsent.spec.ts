@@ -88,7 +88,7 @@ test.describe('Desktop Agent consent', { tag: ['@desktop', '@ui'] }, () => {
 
   for (const { name, autoOpenAgent } of [
     { name: 'says no', autoOpenAgent: false },
-    { name: 'has no auto-open hook', autoOpenAgent: undefined }
+    { name: 'has no auto-open hook', autoOpenAgent: null }
   ]) {
     test.describe(`when Desktop ${name}`, () => {
       test.use({ desktopAutoOpenAgent: autoOpenAgent, desktopSignedIn: true })
@@ -117,7 +117,7 @@ test.describe('Desktop Agent consent', { tag: ['@desktop', '@ui'] }, () => {
           await expect(agentPanel.consentDialog).toBeVisible()
           await agentPanel.consentDialog
             .getByRole('button', {
-              name: enMessages.agent.consent.agreeAndContinue
+              name: enMessages.agent.consent.accept
             })
             .click()
           await expect(agentPanel.consentDialog).toHaveCount(0)

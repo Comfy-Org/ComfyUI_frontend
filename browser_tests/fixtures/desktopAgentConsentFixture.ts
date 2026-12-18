@@ -58,7 +58,7 @@ export const desktopAgentConsentTest = mergeTests(
   desktopSignedIn: boolean
   desktopWorkspaceToken: string | null
   desktopPartnerNodeToken: string | null | undefined
-  desktopAutoOpenAgent: boolean | undefined
+  desktopAutoOpenAgent: boolean | null
 }>({
   desktopSignedIn: [false, { option: true }],
   desktopConsentSignIn: async ({ desktopSignedIn }, use) => {
@@ -125,7 +125,7 @@ export const desktopAgentConsentTest = mergeTests(
               })
         } satisfies DesktopHostAuthBridge
         const shouldAutoOpenAgent =
-          autoOpenAgent === undefined ? undefined : () => autoOpenAgent
+          autoOpenAgent === null ? undefined : () => autoOpenAgent
         Object.assign(window, {
           electronAPI,
           __desktopAutoOpenAgentAsks: 0,
