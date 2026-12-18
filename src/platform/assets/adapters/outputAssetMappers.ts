@@ -7,6 +7,7 @@ import {
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getStoredOutputIdentity } from '@/platform/assets/adapters/outputAssetResolver'
+import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
 import { getAssetViewUrl } from '@/platform/assets/utils/assetUrlUtil'
 import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
@@ -87,6 +88,16 @@ export function isGeneratedTempOutput(asset: AssetItem): boolean {
   return (
     !asset.tags.some((tag) => NON_OUTPUT_TAGS.has(tag)) && isTempOutput(asset)
   )
+}
+
+/**
+ * Root recorded in the asset's stored output identity, if it has one.
+ * `undefined` when the asset was not built from a job result.
+ */
+export function getStoredAssetRoot(
+  asset: AssetItem
+): ResultItemType | undefined {
+  return getStoredOutputIdentity(asset)?.type
 }
 
 const byIsTemp = (a: AssetItem, b: AssetItem): number =>

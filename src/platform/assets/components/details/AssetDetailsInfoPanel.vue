@@ -135,6 +135,7 @@ import { useI18n } from 'vue-i18n'
 
 import {
   getAssetType as getTagAssetType,
+  getStoredAssetRoot,
   isGeneratedTempOutput
 } from '@/platform/assets/adapters/outputAssetMappers'
 import AssetDetailsActionsMenu from '@/platform/assets/components/details/AssetDetailsActionsMenu.vue'
@@ -308,6 +309,8 @@ function isImported(item: AssetItem) {
 }
 
 function savedInRoot(item: AssetItem): SavedInRoot {
+  const storedRoot = getStoredAssetRoot(item)
+  if (storedRoot) return storedRoot
   if (isGeneratedTempOutput(item)) return 'temp'
   return isImported(item) ? 'input' : 'output'
 }

@@ -7,7 +7,10 @@ import { appendCloudResParam } from '@/platform/distribution/cloudPreviewUtil'
 import { isCloud } from '@/platform/distribution/types'
 import { useAssetFilterOptions } from '@/platform/assets/composables/useAssetFilterOptions'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-import { isGeneratedTempOutput } from '@/platform/assets/adapters/outputAssetMappers'
+import {
+  getStoredAssetRoot,
+  isGeneratedTempOutput
+} from '@/platform/assets/adapters/outputAssetMappers'
 import {
   filterItemByBaseModels,
   filterItemByOwnership
@@ -60,6 +63,8 @@ function getMediaUrl(
   return `/api/view?${params}`
 }
 function assetRoot(asset: AssetItem): 'input' | 'output' | 'temp' | undefined {
+  const storedRoot = getStoredAssetRoot(asset)
+  if (storedRoot) return storedRoot
   if (isGeneratedTempOutput(asset)) return 'temp'
   for (const testTag of ['input', 'output', 'temp'] as const) {
     if (asset.tags.includes(testTag)) return testTag

@@ -8,6 +8,8 @@ import {
 } from '@/platform/assets/integration/assetDrop'
 import { api } from '@/scripts/api'
 import { createAnnotatedPath } from '@/utils/createAnnotatedPath'
+import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
+import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 
 import { startAssetDrag } from './assetDragUtil'
 
@@ -223,5 +225,43 @@ describe('asset drag on browsers without URL.parse or URL.canParse', () => {
         'http://localhost:8188/api/assets/video-id/content?disposition=inline',
       previewUrl: 'http://localhost:8188/api/view?filename=poster.png'
     })
+  })
+})
+
+describe('asset drag root', () => {
+  async function jobResultAsset(type: 'input' | 'output' | 'temp') {
+    const [asset] = await resolveOutputAssetItems({
+      jobId: 'job-1',
+      nodeId: '5',
+      subfolder: '',
+      outputCount: 1,
+      allOutputs: [
+        {
+          filename: 'shot.png',
+          subfolder: '',
+          type,
+          nodeId: '5',
+          mediaType: 'images',
+          url: 'https://example.com/shot.png'
+        }
+      ]
+    })
+    return asset
+  }
+
+  function draggedInfo(asset: AssetItem) {
+    const dataTransfer = new DataTransfer()
+    const event = new DragEvent('dragstart', { cancelable: true })
+    Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+    startAssetDrag(event, asset)
+    return JSON.parse(dataTransfer.getData(MIME_ASSET_INFO)) as { type: string }
+  }
+
+  it('drags a job result stored as input as an input file', async () => {
+    expect(draggedInfo(await jobResultAsset('input')).type).toBe('input')
+  })
+
+  it('drags a job result stored as output as an output file', async () => {
+    expect(draggedInfo(await jobResultAsset('output')).type).toBe('output')
   })
 })

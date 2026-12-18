@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
@@ -5,9 +6,11 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { api } from '@/scripts/api'
 
 import {
+  getStoredAssetRoot,
   mapInputFileToAssetItem,
   unflattenOutputAssets
 } from '@/platform/assets/adapters/outputAssetMappers'
+import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 
 vi.mock(import('@/scripts/api'))
 
@@ -274,5 +277,51 @@ describe('unflattenOutputAssets', () => {
       'earlier-id',
       'later-id'
     ])
+  })
+})
+
+describe('getStoredAssetRoot', () => {
+  async function jobResultAsset(type: 'input' | 'output' | 'temp') {
+    const [asset] = await resolveOutputAssetItems({
+      jobId: 'job-1',
+      nodeId: '5',
+      subfolder: '',
+      outputCount: 1,
+      allOutputs: [
+        {
+          filename: 'shot.png',
+          subfolder: '',
+          type,
+          nodeId: '5',
+          mediaType: 'images',
+          url: 'https://example.com/shot.png'
+        }
+      ]
+    })
+    return asset
+  }
+
+  it('reports the input root of a job result tagged output', async () => {
+    const asset = await jobResultAsset('input')
+
+    expect(asset.tags).toEqual(['output'])
+    expect(
+      new URLSearchParams(asset.preview_url?.split('?')[1] ?? '').get('type')
+    ).toBeNull()
+    expect(getStoredAssetRoot(asset)).toBe('input')
+  })
+
+  it('reports the temp root', async () => {
+    expect(getStoredAssetRoot(await jobResultAsset('temp'))).toBe('temp')
+  })
+
+  it('reports the output root', async () => {
+    expect(getStoredAssetRoot(await jobResultAsset('output'))).toBe('output')
+  })
+
+  it('is undefined for an asset that was not built from a job result', () => {
+    expect(
+      getStoredAssetRoot(fromPartial({ tags: ['output'] }))
+    ).toBeUndefined()
   })
 })
