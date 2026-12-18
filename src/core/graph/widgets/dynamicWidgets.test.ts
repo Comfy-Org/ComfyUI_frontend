@@ -231,7 +231,7 @@ describe('Dynamic Combos', () => {
       restored.onAfterGraphConfigured?.()
 
       expect(restored.widgets[0].value).toBe(value)
-      expect(restored.widgets.length).toBe(widgetCount)
+      expect(restored.widgets).toHaveLength(widgetCount)
       expect(restored.size[1]).toBe(500)
     }
   )
