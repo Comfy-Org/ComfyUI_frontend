@@ -268,17 +268,20 @@ describe('retiring Load 3D', () => {
     expect(planNodeSplit(graph, [old], load3dSplit).rewrites).toHaveLength(1)
   })
 
-  it('leaves a Load 3D smaller than Render Mesh accepts unchanged when converting to Render Mesh', () => {
-    const graph = new LGraph()
-    const old = LiteGraph.createNode('Load3D')
-    assert.exists(old)
-    graph.add(old)
-    old.widgets![2].value = 32
-    old.widgets![3].value = 768
+  it.for([32, 4104])(
+    'leaves a Load 3D with width %i outside Render Mesh limits unchanged',
+    (width) => {
+      const graph = new LGraph()
+      const old = LiteGraph.createNode('Load3D')
+      assert.exists(old)
+      graph.add(old)
+      old.widgets![2].value = width
+      old.widgets![3].value = 768
 
-    expect(planNodeSplit(graph, [old], load3dMeshSplit).skipped).toEqual([
-      { node: old, reason: 'outOfRange' },
-    ])
-    expect(planNodeSplit(graph, [old], load3dSplit).rewrites).toHaveLength(1)
-  })
+      expect(planNodeSplit(graph, [old], load3dMeshSplit).skipped).toEqual([
+        { node: old, reason: 'outOfRange' },
+      ])
+      expect(planNodeSplit(graph, [old], load3dSplit).rewrites).toHaveLength(1)
+    },
+  )
 })

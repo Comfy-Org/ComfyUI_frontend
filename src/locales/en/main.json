@@ -6154,10 +6154,12 @@
     "reasons": {
       "bypassed": "bypassed or muted",
       "locked": "cannot be removed",
+      "floatingLink": "has a floating link",
+      "virtualSource": "fed by a frontend-only node",
       "noOutput": "not connected to a widget",
       "combo": "drives a combo, which has no core primitive yet",
       "unsupportedType": "drives an unsupported type",
-      "subgraphIO": "connects to a subgraph output",
+      "subgraphIO": "connects to a subgraph input or output",
       "unsupportedTarget": "drives an input the core primitive cannot",
       "textReplacement": "uses text replacement",
       "dynamicPrompts": "value would lose dynamic prompt expansion",
@@ -6199,6 +6201,8 @@
       "virtualSource": "fed by a frontend-only node",
       "unmappedLink": "uses mesh_path or recording_video, which have no replacement",
       "outOfRange": "has a width or height the new nodes do not accept",
+      "missingWidget": "is missing a value required by the replacement",
+      "invalidTemplate": "has an incompatible replacement rule",
       "retainedData": "has a video recording; stop, export if needed, then clear it before converting",
       "failed": "could not be converted"
     }
@@ -6217,6 +6221,8 @@
       "virtualSource": "fed by a frontend-only node",
       "unmappedLink": "uses mesh_path, normal or recording_video, which Render Mesh does not replace",
       "outOfRange": "has a width or height outside what Render Mesh accepts",
+      "missingWidget": "is missing a value required by the replacement",
+      "invalidTemplate": "has an incompatible replacement rule",
       "retainedData": "has a video recording; stop, export if needed, then clear it before converting",
       "unsupportedFormat": "uses a format Get 3D Components cannot read; convert the model to GLB before converting this node",
       "failed": "could not be converted"
