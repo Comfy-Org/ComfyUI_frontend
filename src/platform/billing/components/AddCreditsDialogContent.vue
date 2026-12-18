@@ -45,7 +45,10 @@ import {
   addCreditsRefusalFor,
   matchesServerCode
 } from '@comfyorg/account-core/billing'
-import type { AddCreditsPorts } from '@comfyorg/account-ui/billing'
+import type {
+  AddCreditsCheckoutResult,
+  AddCreditsPorts
+} from '@comfyorg/account-ui/billing'
 import { AddCreditsDialog } from '@comfyorg/account-ui/billing'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -240,14 +243,32 @@ let quotedPayment:
       hostedCheckoutRequired: boolean
     }
   | undefined
-let requiredPurchase:
-  | {
-      generation: number
-      amountCents: number
-      selection: AutoTopUpActivation | undefined
-      link: { purchaseId: string; url: string } | undefined
-    }
-  | undefined
+interface RequiredPurchase {
+  generation: number
+  amountCents: number
+  selection: AutoTopUpActivation | undefined
+  link: { purchaseId: string; url: string } | undefined
+}
+
+let requiredPurchase: RequiredPurchase | undefined
+
+function currentPurchase(amountCents: number) {
+  return ownsCheckout(requiredPurchase) &&
+    requiredPurchase.amountCents === amountCents
+    ? requiredPurchase
+    : undefined
+}
+
+async function reopenPurchase(
+  retry: RequiredPurchase,
+  link: NonNullable<RequiredPurchase['link']>,
+  signal: AbortSignal
+): Promise<AddCreditsCheckoutResult | undefined> {
+  const expired = await isTopupPurchaseExpired(link.purchaseId, signal)
+  if (signal.aborted || !ownsCheckout(retry) || retry !== requiredPurchase)
+    return { status: 'error', refusal: { kind: 'checkout_failed' } }
+  return expired ? undefined : { status: 'ok', url: link.url }
+}
 
 function reservePurchaseTab() {
   const tab = reserveBillingTab()
@@ -407,20 +428,10 @@ const ports: AddCreditsPorts = {
       void reopenForCurrentFlag()
       return { status: 'error', refusal: { kind: 'checkout_failed' } }
     }
-    const retry =
-      requiredPurchase?.generation ===
-        workspaceIdentity.workspaceTransitionGeneration &&
-      requiredPurchase.amountCents === amountCents
-        ? requiredPurchase
-        : undefined
+    const retry = currentPurchase(amountCents)
     if (retry?.link && retry.selection === autoTopUp) {
-      const expired = await isTopupPurchaseExpired(
-        retry.link.purchaseId,
-        signal
-      )
-      if (signal.aborted || !ownsCheckout(retry) || retry !== requiredPurchase)
-        return { status: 'error', refusal: { kind: 'checkout_failed' } }
-      if (!expired) return { status: 'ok', url: retry.link.url }
+      const reopened = await reopenPurchase(retry, retry.link, signal)
+      if (reopened) return reopened
     }
     const requiresPurchase =
       retry !== undefined ||
