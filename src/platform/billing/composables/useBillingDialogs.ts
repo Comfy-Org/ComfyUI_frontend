@@ -1,3 +1,4 @@
+import type { Component } from 'vue'
 import { watch } from 'vue'
 
 import ConfirmationDialogContent from '@/components/dialog/content/ConfirmationDialogContent.vue'
@@ -26,6 +27,7 @@ import {
 } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { opensLocalBillingHandoff } from '@/platform/billing/localBillingWebEnabled'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
+import type { ShowDialogOptions } from '@/stores/dialogStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 
@@ -49,21 +51,31 @@ const DENIED_TOP_UP_OUTCOME: Record<
 }
 
 async function loadTopUpDialogs(opensAddCreditsDialog: boolean) {
-  try {
-    const [member, topUp] = await Promise.all([
-      import('@/platform/billing/components/InsufficientCreditsMemberDialog.vue'),
-      opensAddCreditsDialog
-        ? import('@/platform/billing/components/AddCreditsDialogContent.vue')
-        : import('@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue')
-    ])
-    return { memberDialog: member.default, topUpDialog: topUp.default }
-  } catch {
-    return undefined
+  const [member, topUp] = await Promise.allSettled([
+    import('@/platform/billing/components/InsufficientCreditsMemberDialog.vue'),
+    opensAddCreditsDialog
+      ? import('@/platform/billing/components/AddCreditsDialogContent.vue')
+      : import('@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue')
+  ])
+  return {
+    memberDialog: member.status === 'fulfilled' ? member.value.default : null,
+    topUpDialog: topUp.status === 'fulfilled' ? topUp.value.default : null
   }
 }
 
 export function useBillingDialogs() {
   const dialogStore = useDialogStore()
+
+  function showLoadedDialog(
+    options: Omit<ShowDialogOptions, 'component'> & {
+      component: Component | null
+    }
+  ) {
+    const { component } = options
+    if (component) return dialogStore.showDialog({ ...options, component })
+    useToast().error(t('credits.topUp.dialogLoadFailed'))
+    return undefined
+  }
 
   async function showTopUpCreditsDialog(options?: TopUpCreditsDialogOptions) {
     useTelemetry()?.trackBillingEvent({
@@ -80,11 +92,7 @@ export function useBillingDialogs() {
     const { canTopUp, topUpDenial, isReady, initialize } =
       useBillingCapabilities()
     if (!isReady.value) await initialize()
-    const dialogs = await dialogsLoad
-    if (!dialogs) {
-      useToast().error(t('credits.topUp.dialogLoadFailed'))
-      return
-    }
+    const { memberDialog, topUpDialog } = await dialogsLoad
     if (!isReady.value) return
 
     if (isTopUpDeniedPastDue(topUpDenial.value)) {
@@ -94,9 +102,9 @@ export function useBillingDialogs() {
     if (!canTopUp.value) {
       const outcome = DENIED_TOP_UP_OUTCOME[topUpDenial.value ?? 'unresolved']
       if (outcome === 'member') {
-        return dialogStore.showDialog({
+        return showLoadedDialog({
           key: 'insufficient-credits-member',
-          component: dialogs.memberDialog,
+          component: memberDialog,
           props: {
             onClose: () =>
               dialogStore.closeDialog({ key: 'insufficient-credits-member' })
@@ -116,9 +124,9 @@ export function useBillingDialogs() {
       return
     }
 
-    return dialogStore.showDialog({
+    return showLoadedDialog({
       key: 'top-up-credits',
-      component: dialogs.topUpDialog,
+      component: topUpDialog,
       props: options,
       dialogComponentProps: {
         headless: true,

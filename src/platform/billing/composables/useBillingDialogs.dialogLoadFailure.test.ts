@@ -1,6 +1,8 @@
+import { computed } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(import('firebase/auth'))
@@ -22,7 +24,7 @@ vi.mock(
 const { useBillingDialogs } =
   await import('@/platform/billing/composables/useBillingDialogs')
 
-describe('showTopUpCreditsDialog when its dialog chunk fails to load', () => {
+describe('showTopUpCreditsDialog when the top-up dialog chunk fails to load', () => {
   it('tells the user to reload instead of opening nothing silently', async () => {
     await useBillingDialogs().showTopUpCreditsDialog()
 
@@ -30,5 +32,17 @@ describe('showTopUpCreditsDialog when its dialog chunk fails to load', () => {
     expect(useToast().error).toHaveBeenCalledExactlyOnceWith(
       'credits.topUp.dialogLoadFailed'
     )
+  })
+
+  it('still shows the member notice, which does not need that chunk', async () => {
+    useBillingCapabilities().canTopUp = computed(() => false)
+    useBillingCapabilities().topUpDenial = computed(() => 'not_workspace_owner')
+
+    await useBillingDialogs().showTopUpCreditsDialog()
+
+    expect(useDialogStore().showDialog).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ key: 'insufficient-credits-member' })
+    )
+    expect(useToast().error).not.toHaveBeenCalled()
   })
 })
