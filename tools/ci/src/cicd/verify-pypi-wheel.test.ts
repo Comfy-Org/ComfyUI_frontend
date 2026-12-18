@@ -135,6 +135,7 @@ describe('verify-pypi-wheel.py', () => {
   it('applies no size limit unless --max-bytes is given', () => {
     const dist = ownedTempDir('pypi-wheel-unlimited-')
     writeWheel(dist, WHEEL_NAME, [
+      ...DEFAULT_ENTRIES,
       {
         name: 'comfyui_frontend_package/static/assets/big.bin',
         storedBytes: 20 * MIB + 1
@@ -227,11 +228,18 @@ describe('verify-pypi-wheel.py', () => {
         'has a corrupt entry: comfyui_frontend_package/static/index.html'
     },
     {
-      caseName: 'an empty zip wheel archive with 0 entries',
+      caseName: 'an empty zip wheel archive',
       setup: (dist: string) => {
         writeWheel(dist, WHEEL_NAME, [])
       },
-      expectedError: 'contains 0 entries'
+      expectedError: 'missing comfyui_frontend_package/static/index.html'
+    },
+    {
+      caseName: 'a wheel without the frontend index.html',
+      setup: (dist: string) => {
+        writeWheel(dist, WHEEL_NAME, DEFAULT_ENTRIES.slice(1))
+      },
+      expectedError: 'missing comfyui_frontend_package/static/index.html'
     }
   ])('fails on $caseName', ({ setup, expectedError }) => {
     const dist = ownedTempDir('pypi-wheel-layout-')

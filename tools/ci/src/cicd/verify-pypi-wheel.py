@@ -8,6 +8,7 @@ import zipfile
 import zlib
 
 MAX_REPORTED_MAPS = 10
+REQUIRED_ENTRY = "comfyui_frontend_package/static/index.html"
 
 
 def _format_mib(num_bytes: int) -> str:
@@ -49,8 +50,8 @@ def _inspect_wheel(wheel: Path, max_bytes: int | None) -> tuple[list[str], int]:
         errors.append(f"Invalid wheel archive {wheel.name}: {exc}")
         return errors, 0
 
-    if not infos:
-        errors.append(f"Wheel archive {wheel.name} contains 0 entries")
+    if REQUIRED_ENTRY not in {info.filename for info in infos}:
+        errors.append(f"Wheel {wheel.name} is missing {REQUIRED_ENTRY}")
 
     if corrupt_entry is not None:
         errors.append(f"Wheel {wheel.name} has a corrupt entry: {corrupt_entry}")
