@@ -8,6 +8,7 @@ import { createLargePng } from '@e2e/fixtures/data/largePng'
 import { NODES2_ACCEPTANCE_SETTINGS } from '@e2e/fixtures/data/nodes2AcceptanceSettings'
 import { realisticPipelineGraph } from '@e2e/fixtures/data/realisticPipelineGraph'
 import {
+  EVENT_TIMING_STEP_MS,
   KEY_TIMING_THRESHOLD_MS,
   keyLatencyPercentile,
   median,
@@ -203,7 +204,7 @@ export class Nodes2PerfHelper {
       ...compareRenderers(samples, (sample) => sample.p90),
       floor: KEY_TIMING_THRESHOLD_MS,
       note: [
-        `p90 ms per run, from Event Timing durations rounded to 8 ms: ${perRun('p90')}`,
+        `p90 ms per run, from Event Timing durations rounded to ${EVENT_TIMING_STEP_MS} ms; differences within one ${EVENT_TIMING_STEP_MS} ms Event Timing step count as equal: ${perRun('p90')}`,
         `slowest key ms per run: ${perRun('slowest')}`,
         `keys measured at ${KEY_TIMING_THRESHOLD_MS} ms or more, of ${keys} per run: ${perRun('measured')}`
       ].join('; ')

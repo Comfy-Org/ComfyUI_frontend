@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import {
   gestureFrameStats,
-  keyLatencyPercentile
+  keyLatencyPercentile,
+  typingWithinRatio
 } from '@e2e/fixtures/utils/nodes2PerfStats'
 
 describe('keyLatencyPercentile', () => {
@@ -13,6 +14,22 @@ describe('keyLatencyPercentile', () => {
   it('reads the timing floor when too few keys were slow to be reported', () => {
     expect(keyLatencyPercentile([120, 40], 30, 90)).toBe(16)
   })
+})
+
+describe('typingWithinRatio', () => {
+  it.for([
+    [24, 32, true],
+    [16, 24, true],
+    [40, 48, true],
+    [24, 40, false],
+    [32, 80, false],
+    [80, 96, true]
+  ] as const)(
+    'judges classic %i ms against Nodes 2.0 %i ms as within 1.2x: %s',
+    ([classic, nodes2, within]) => {
+      expect(typingWithinRatio(classic, nodes2, 1.2)).toBe(within)
+    }
+  )
 })
 
 describe('gesture frame evidence', () => {

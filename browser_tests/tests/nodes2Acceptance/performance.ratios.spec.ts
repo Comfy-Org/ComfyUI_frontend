@@ -4,6 +4,7 @@ import {
   PERF_VIEWPORT,
   annotatePerf
 } from '@e2e/fixtures/helpers/Nodes2PerfHelper'
+import { typingWithinRatio } from '@e2e/fixtures/utils/nodes2PerfStats'
 
 const GRAPH_SIZES = [
   { nodes: 200, idle: false, wholeGraphVisit: true, tags: [] },
@@ -61,7 +62,7 @@ test.describe(
             ).toBeLessThanOrEqual(IDLE_RATIO)
           })
 
-        test(`typing in a prompt paints each key within ${TYPING_RATIO}x classic latency`, async ({
+        test(`typing in a prompt paints 90% of keys within ${TYPING_RATIO}x classic latency`, async ({
           nodes2Perf
         }) => {
           const latency = await nodes2Perf.compareTyping({
@@ -71,9 +72,13 @@ test.describe(
           })
           annotatePerf({ scenario: 'typing', latency })
           expect(
-            latency.ratio,
-            'p90 key-to-paint latency, Nodes 2.0 / classic'
-          ).toBeLessThanOrEqual(TYPING_RATIO)
+            typingWithinRatio(
+              latency.classic.median,
+              latency.nodes2.median,
+              TYPING_RATIO
+            ),
+            `p90 key-to-paint latency within ${TYPING_RATIO}x classic or one Event Timing step: Nodes 2.0 ${latency.nodes2.median} ms, classic ${latency.classic.median} ms (${latency.ratio}x)`
+          ).toBe(true)
         })
 
         if (size.wholeGraphVisit)

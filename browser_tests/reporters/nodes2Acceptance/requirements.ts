@@ -235,7 +235,6 @@ const INPUTS: Requirement[] = [
   {
     group: 'Value behavior',
     text: 'Numbers display the value they were given beyond their precision, as main keeps it since #25429',
-    decision: INTENDED,
     tests: [t('a number shows the value it was given beyond its precision')]
   },
   {
@@ -325,6 +324,7 @@ const INPUTS: Requirement[] = [
   {
     group: 'Value behavior',
     text: 'A combo with object-valued options lists their labels',
+    ticket: 'FRONT-5394',
     tests: [t('a combo whose values are an object lists their labels')]
   },
   {
@@ -356,6 +356,7 @@ const INPUTS: Requirement[] = [
     group: 'Value behavior',
     text: 'Upload combos step through files with previous/next arrows',
     priority: 'NICE',
+    ticket: 'FRONT-5395',
     tests: [t('Load Image steps to the next file with its next arrow')]
   },
   {
@@ -1076,7 +1077,7 @@ const PERF: Requirement[] = [
     priority: 'MUST',
     tests: [
       t(
-        'typing in a prompt paints each key within 1.2x classic latency',
+        'typing in a prompt paints 90% of keys within 1.2x classic latency',
         '1000 nodes'
       )
     ]
@@ -1087,7 +1088,7 @@ const PERF: Requirement[] = [
     priority: 'MUST',
     tests: [
       t(
-        'typing in a prompt paints each key within 1.2x classic latency',
+        'typing in a prompt paints 90% of keys within 1.2x classic latency',
         '200 nodes'
       )
     ]

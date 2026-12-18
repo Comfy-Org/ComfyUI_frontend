@@ -30,6 +30,21 @@ export function median(values: readonly number[]) {
 /** Event Timing reports only keys that took at least this long. */
 export const KEY_TIMING_THRESHOLD_MS = 16
 
+/** Event Timing rounds each duration to a multiple of this. */
+export const EVENT_TIMING_STEP_MS = 8
+
+/**
+ * Whether Nodes 2.0's key latency is within `ratio` of classic's, counting a
+ * difference of one Event Timing step or less as equal.
+ */
+export function typingWithinRatio(
+  classic: number,
+  nodes2: number,
+  ratio: number
+) {
+  return nodes2 - classic <= EVENT_TIMING_STEP_MS || nodes2 <= classic * ratio
+}
+
 /**
  * The key-to-paint latency at `percentile` over `keys` typed keys, counting
  * each key Event Timing did not report as under its threshold.
