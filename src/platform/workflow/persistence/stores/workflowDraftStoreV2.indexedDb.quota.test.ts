@@ -28,7 +28,6 @@ vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const OTHER = 'other'
 const BIG = 'x'.repeat(4000)
-const SMALL_DRAFT_CHARS = 120
 
 function quota(): DOMException {
   return new DOMException('The quota has been exceeded.', 'QuotaExceededError')
@@ -95,22 +94,6 @@ function v3IndexKeys(): string[] {
   )
 }
 
-function legacyEntriesWithoutPayloadOrV3Index(): string[] {
-  const missing: string[] = []
-  for (const key of Object.keys(localStorage)) {
-    if (!key.startsWith(StorageKeys.prefixes.draftIndex)) continue
-    const scope = key.slice(StorageKeys.prefixes.draftIndex.length)
-    if (localStorage.getItem(StorageKeys.draftIndexV3(scope)) !== null) continue
-    const index: unknown = JSON.parse(localStorage.getItem(key) ?? 'null')
-    if (!isDraftIndexV2(index)) continue
-    for (const draftKey of index.order) {
-      const payloadKey = `${StorageKeys.prefixes.draftPayload}${scope}:${draftKey}`
-      if (localStorage.getItem(payloadKey) === null) missing.push(payloadKey)
-    }
-  }
-  return missing
-}
-
 function reportedErrorTypes(): string[] {
   return vi
     .mocked(reportError)
@@ -137,53 +120,67 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     expect(reportedErrorTypes()).toEqual([])
   })
 
-  it('keeps every legacy draft listed while IndexedDB writes are pending', async () => {
-    seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
-    seedOtherWorkspaceDraft('workflows/o.json', BIG)
-    capLocalStorageAtCurrentUsage()
-    const { backend, passNextWrite, failNextWrite } = createMemoryBackend()
-    const update = backend.update.getMockImplementation()
-    const violations: string[][] = []
+  it('never frees a legacy draft while IndexedDB writes are pending', async () => {
+    seedLegacyDraft({ path: 'workflows/a.json', data: 'a', updatedAt: 1000 })
+    seedOtherWorkspaceDraft('workflows/o.json', 'o')
+    const before = legacySnapshot()
+    capLocalStorageAtCurrentUsage(0)
+    const { data, backend } = createMemoryBackend()
+    const update = backend.update.getMockImplementation()!
+    const seen: Record<string, string | null>[] = []
     backend.update.mockImplementation(async (...args) => {
-      const missing = legacyEntriesWithoutPayloadOrV3Index()
-      if (missing.length > 0) violations.push(missing)
-      const result = await update!(...args)
-      const after = legacyEntriesWithoutPayloadOrV3Index()
-      if (after.length > 0) violations.push(after)
+      seen.push(legacySnapshot())
+      const result = await update(...args)
+      seen.push(legacySnapshot())
       return result
     })
-    passNextWrite()
-    passNextWrite()
-    failNextWrite()
 
     await hydrateWith(backend)
 
-    expect(violations).toEqual([])
-    expect(legacyEntriesWithoutPayloadOrV3Index()).toEqual([])
+    expect(seen.length).toBeGreaterThan(0)
+    for (const snapshot of seen) expect(snapshot).toEqual(before)
+    expect(legacySnapshot()).toEqual(before)
+    expect(v3IndexKeys()).toEqual([])
+    expect(data.size).toBe(0)
+    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
   })
 
-  it('rolls back a workspace that made room when a later workspace fails', async () => {
+  it('frees nothing another tab could cache until every copy is durable', async () => {
     seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
+    seedLegacyDraft({ path: 'workflows/b.json', data: 'b', updatedAt: 2000 })
     seedOtherWorkspaceDraft('workflows/o.json', BIG)
     const before = legacySnapshot()
     capLocalStorageAtCurrentUsage()
-    const { data, backend, passNextWrite, failNextWrite } =
-      createMemoryBackend()
-    passNextWrite()
-    passNextWrite()
-    failNextWrite()
-    const published: string[] = []
-    const setItem = vi.mocked(localStorage.setItem)
-    const limited = setItem.getMockImplementation()!
-    setItem.mockImplementation((key, value) => {
-      limited(key, value)
-      if (key === V3_INDEX_KEY) published.push(key)
+    const { data, backend } = createMemoryBackend()
+    const update = backend.update.getMockImplementation()!
+    const seenByOlderTab: Record<string, string | null>[] = []
+    backend.update.mockImplementation(async (...args) => {
+      seenByOlderTab.push(legacySnapshot())
+      return update(...args)
     })
 
     await hydrateWith(backend)
 
-    expect(published).toEqual([V3_INDEX_KEY])
-    expect(backend.update).toHaveBeenCalledWith(
+    expect(seenByOlderTab.length).toBeGreaterThan(0)
+    for (const snapshot of seenByOlderTab) expect(snapshot).toEqual(before)
+    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
+    expect(data.get(payloadId('workflows/a.json'))?.data).toBe(BIG)
+    expect(data.get(payloadId('workflows/b.json'))?.data).toBe('b')
+    expect(Object.keys(legacySnapshot())).toEqual([])
+  })
+
+  it('rolls back without making room when another workspace fails to move', async () => {
+    seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
+    seedOtherWorkspaceDraft('workflows/o.json', 'o')
+    const before = legacySnapshot()
+    const full = capLocalStorageAtCurrentUsage(1000)
+    full.refuse = (key) => key === V3_INDEX_KEY
+    const { data, backend, failNextWrite } = createMemoryBackend()
+    failNextWrite()
+
+    await hydrateWith(backend)
+
+    expect(backend.update).not.toHaveBeenCalledWith(
       payloadId('workflows/a.json'),
       expect.any(Function),
       null
@@ -197,104 +194,94 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     )
   })
 
-  it('keeps a freed draft in IndexedDB when localStorage refuses to take it back', async () => {
+  it('keeps a freed draft listed when localStorage refuses to take it back', async () => {
     seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
     seedOtherWorkspaceDraft('workflows/o.json', BIG)
     const freedKey = `${V2_PAYLOAD_PREFIX}${hashPath('workflows/a.json')}`
+    const otherIndexKey = StorageKeys.draftIndexV3(OTHER)
     const full = capLocalStorageAtCurrentUsage()
+    let freed = false
+    full.refuse = (key) => key === otherIndexKey || (freed && key === freedKey)
     const { data, backend, passNextWrite, failNextWrite } =
       createMemoryBackend()
-    passNextWrite()
     passNextWrite()
     failNextWrite()
     const removeItem = localStorage.removeItem.bind(localStorage)
     vi.spyOn(localStorage, 'removeItem').mockImplementation((key) => {
-      if (key === freedKey) full.refuse = (name) => name === freedKey
+      if (key === freedKey) freed = true
       removeItem(key)
     })
 
     await hydrateWith(backend)
 
+    expect(freed).toBe(true)
     expect(reportedErrorTypes()).toContain(
       'workflow_draft_localstorage_write_failed'
     )
+    expect(localStorage.getItem(freedKey)).toBeNull()
+    expect(localStorage.getItem(V3_INDEX_KEY)).not.toBeNull()
     vi.restoreAllMocks()
     await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
     expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
-    expect(useWorkflowDraftStoreV2().getDraft('workflows/a.json')?.data).toBe(
-      BIG
-    )
+    const store = useWorkflowDraftStoreV2()
+    expect(store.getDraft('workflows/a.json')?.data).toBe(BIG)
+    expect(store.getDraft('workflows/o.json')).toBeNull()
   })
 
-  it('keeps every freed draft listed when another tab takes the space rollback needs', async () => {
-    const SMALL = 'x'.repeat(SMALL_DRAFT_CHARS)
-    seedLegacyDraft({ path: 'workflows/a.json', data: SMALL, updatedAt: 1000 })
-    seedLegacyDraft({ path: 'workflows/b.json', data: SMALL, updatedAt: 2000 })
-    seedOtherWorkspaceDraft('workflows/o.json', BIG)
-    const writeAsOtherTab = localStorage.setItem.bind(localStorage)
-    const budget = usedChars()
-    capLocalStorageAtCurrentUsage(0)
-    const { data, backend, passNextWrite, failNextWrite } =
-      createMemoryBackend()
-    let filled = false
-    const freedBeforePublish: string[] = []
-    const removeItem = localStorage.removeItem.bind(localStorage)
-    vi.spyOn(localStorage, 'removeItem').mockImplementation((key) => {
-      if (!filled && key.startsWith(V2_PAYLOAD_PREFIX))
-        freedBeforePublish.push(key)
-      removeItem(key)
-    })
-    const update = backend.update.getMockImplementation()!
-    backend.update.mockImplementation(async (...args) => {
-      if (!filled && localStorage.getItem(V3_INDEX_KEY) !== null) {
-        filled = true
-        writeAsOtherTab('other-tab', 'f'.repeat(budget - usedChars() - 9))
-      }
-      return update(...args)
-    })
-    passNextWrite()
-    passNextWrite()
-    passNextWrite()
-    passNextWrite()
-    failNextWrite()
+  it('keeps an older tab edit made during the copy and drops the staged copies', async () => {
+    seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
+    seedLegacyDraft({ path: 'workflows/b.json', data: 'b', updatedAt: 2000 })
+    const keyB = `${V2_PAYLOAD_PREFIX}${hashPath('workflows/b.json')}`
+    capLocalStorageAtCurrentUsage()
+    const { data, backend, holdNextWrite } = createMemoryBackend()
+    const copy = holdNextWrite()
+    const hydrated = hydrateWith(backend)
+    await vi.waitFor(() => expect(copy.started()).toBe(true))
+    const writeAsOlderTab = vi
+      .mocked(localStorage.setItem)
+      .getMockImplementation()!
+    const legacy: unknown = JSON.parse(localStorage.getItem(V2_INDEX_KEY)!)
+    assert(isDraftIndexV2(legacy))
+    const entryB = legacy.entries[hashPath('workflows/b.json')]
+    writeAsOlderTab(
+      V2_INDEX_KEY,
+      JSON.stringify({
+        ...legacy,
+        updatedAt: 3000,
+        entries: {
+          ...legacy.entries,
+          [hashPath('workflows/b.json')]: { ...entryB, updatedAt: 3000 }
+        }
+      })
+    )
+    writeAsOlderTab(keyB, JSON.stringify({ data: 'edited', updatedAt: 3000 }))
+    copy.release()
+    await hydrated
 
-    await hydrateWith(backend)
-
-    expect(freedBeforePublish).toHaveLength(2)
-    expect(legacyEntriesWithoutPayloadOrV3Index()).toEqual([])
+    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
+    expect(v3IndexKeys()).toEqual([])
+    expect(data.size).toBe(0)
     vi.restoreAllMocks()
     await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
     const store = useWorkflowDraftStoreV2()
-    expect(store.getDraft('workflows/a.json')?.data).toBe(SMALL)
-    expect(store.getDraft('workflows/b.json')?.data).toBe(SMALL)
+    expect(store.getDraft('workflows/a.json')?.data).toBe(BIG)
+    expect(store.getDraft('workflows/b.json')?.data).toBe('edited')
   })
 
-  it('keeps a draft deleted after a republished rollback deleted across reload', async () => {
-    seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
+  it('keeps a draft deleted after a refused make-room deleted across reload', async () => {
+    seedLegacyDraft({ path: 'workflows/a.json', data: 'a', updatedAt: 1000 })
     seedLegacyDraft({ path: 'workflows/b.json', data: 'b', updatedAt: 2000 })
-    seedOtherWorkspaceDraft('workflows/o.json', BIG)
-    const writeAsOtherTab = localStorage.setItem.bind(localStorage)
-    const budget = usedChars()
+    seedOtherWorkspaceDraft('workflows/o.json', 'o')
     capLocalStorageAtCurrentUsage(0)
-    const { data, backend, passNextWrite, failNextWrite } =
-      createMemoryBackend()
-    let filled = false
-    const update = backend.update.getMockImplementation()!
-    backend.update.mockImplementation(async (...args) => {
-      if (!filled && localStorage.getItem(V3_INDEX_KEY) !== null) {
-        filled = true
-        writeAsOtherTab('other-tab', 'f'.repeat(budget - usedChars() - 9))
-      }
-      return update(...args)
-    })
-    passNextWrite()
-    passNextWrite()
-    passNextWrite()
-    passNextWrite()
-    failNextWrite()
-
-    await hydrateWith(backend)
+    const { data, backend, holdNextWrite } = createMemoryBackend()
+    const copy = holdNextWrite()
+    const hydrated = hydrateWith(backend)
+    await vi.waitFor(() => expect(copy.started()).toBe(true))
+    const cachedByOlderTab = localStorage.getItem(V2_INDEX_KEY)
+    copy.release()
+    await hydrated
     expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
+    expect(localStorage.getItem(V2_INDEX_KEY)).toBe(cachedByOlderTab)
     expect(useWorkflowDraftStoreV2().getDraft('workflows/b.json')?.data).toBe(
       'b'
     )
@@ -305,143 +292,46 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
     const store = useWorkflowDraftStoreV2()
     expect(store.getDraft('workflows/b.json')).toBeNull()
-    expect(store.getDraft('workflows/a.json')?.data).toBe(BIG)
+    expect(store.getDraft('workflows/a.json')?.data).toBe('a')
   })
 
-  it('keeps a freed draft when an older tab drops it from the legacy index mid-migration', async () => {
+  it('drops the copy of a draft an older tab deletes while it is copied', async () => {
     seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
-    seedOtherWorkspaceDraft('workflows/o.json', BIG)
-    const freedKey = `${V2_PAYLOAD_PREFIX}${hashPath('workflows/a.json')}`
+    const key = `${V2_PAYLOAD_PREFIX}${hashPath('workflows/a.json')}`
     capLocalStorageAtCurrentUsage()
-    const { data, backend, passNextWrite, holdNextWrite, failNextWrite } =
-      createMemoryBackend()
-    passNextWrite()
-    const move = holdNextWrite()
-    failNextWrite()
+    const { data, backend, holdNextWrite } = createMemoryBackend()
+    const copy = holdNextWrite()
     const hydrated = hydrateWith(backend)
-    await vi.waitFor(() => expect(move.started()).toBe(true))
-    expect(localStorage.getItem(freedKey)).toBeNull()
+    await vi.waitFor(() => expect(copy.started()).toBe(true))
+    expect(localStorage.getItem(key)).not.toBeNull()
     vi.mocked(localStorage.setItem).getMockImplementation()!(
       V2_INDEX_KEY,
       JSON.stringify({ v: 2, updatedAt: 3000, order: [], entries: {} })
     )
-    move.release()
+    localStorage.removeItem(key)
+    copy.release()
     await hydrated
 
+    expect(data.has(payloadId('workflows/a.json'))).toBe(false)
+    expect(v3IndexKeys()).toEqual([])
     vi.restoreAllMocks()
     await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
-    expect(useWorkflowDraftStoreV2().getDraft('workflows/a.json')?.data).toBe(
-      BIG
-    )
+    expect(useWorkflowDraftStoreV2().getDraft('workflows/a.json')).toBeNull()
   })
 
-  it('keeps a pruned freed draft listed when restoring its sibling is refused', async () => {
-    const SMALL = 'x'.repeat(SMALL_DRAFT_CHARS)
-    seedLegacyDraft({ path: 'workflows/a.json', data: SMALL, updatedAt: 1000 })
-    seedLegacyDraft({ path: 'workflows/b.json', data: SMALL, updatedAt: 2000 })
-    seedOtherWorkspaceDraft('workflows/o.json', BIG)
-    const keyB = `${V2_PAYLOAD_PREFIX}${hashPath('workflows/b.json')}`
-    const full = capLocalStorageAtCurrentUsage(0)
-    const { data, backend, passNextWrite, holdNextWrite, failNextWrite } =
-      createMemoryBackend()
-    passNextWrite()
-    passNextWrite()
-    passNextWrite()
-    const move = holdNextWrite()
-    failNextWrite()
-    const hydrated = hydrateWith(backend)
-    await vi.waitFor(() => expect(move.started()).toBe(true))
-    const writeAsOtherTab = vi
-      .mocked(localStorage.setItem)
-      .getMockImplementation()!
-    writeAsOtherTab(
-      V2_INDEX_KEY,
-      JSON.stringify({
-        v: 2,
-        updatedAt: 3000,
-        order: [hashPath('workflows/b.json')],
-        entries: {
-          [hashPath('workflows/b.json')]: {
-            path: 'workflows/b.json',
-            name: 'workflows/b.json',
-            isTemporary: true,
-            updatedAt: 2000
-          }
-        }
-      })
-    )
-    full.refuse = (name) => name === keyB
-    move.release()
-    await hydrated
-
-    vi.restoreAllMocks()
-    await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
-    expect(useWorkflowDraftStoreV2().getDraft('workflows/a.json')?.data).toBe(
-      SMALL
-    )
-  })
-
-  it('keeps a draft an older tab saved back deleted after a refused restore and reload', async () => {
-    const SMALL = 'x'.repeat(SMALL_DRAFT_CHARS)
-    seedLegacyDraft({ path: 'workflows/a.json', data: SMALL, updatedAt: 1000 })
-    seedLegacyDraft({ path: 'workflows/b.json', data: SMALL, updatedAt: 2000 })
-    seedOtherWorkspaceDraft('workflows/o.json', BIG)
-    const keyA = `${V2_PAYLOAD_PREFIX}${hashPath('workflows/a.json')}`
-    const keyB = `${V2_PAYLOAD_PREFIX}${hashPath('workflows/b.json')}`
-    const rawB = localStorage.getItem(keyB)!
-    const otherTabRoom = 'other-tab'
-    localStorage.setItem(
-      otherTabRoom,
-      'f'.repeat(keyB.length + rawB.length - otherTabRoom.length)
-    )
-    const writeAsOtherTab = localStorage.setItem.bind(localStorage)
-    const full = capLocalStorageAtCurrentUsage(0)
-    const { data, backend, passNextWrite, holdNextWrite, failNextWrite } =
-      createMemoryBackend()
-    passNextWrite()
-    passNextWrite()
-    passNextWrite()
-    const move = holdNextWrite()
-    failNextWrite()
-    const hydrated = hydrateWith(backend)
-    await vi.waitFor(() => expect(move.started()).toBe(true))
-    expect(localStorage.getItem(keyB)).toBeNull()
-    localStorage.removeItem(otherTabRoom)
-    writeAsOtherTab(keyB, rawB)
-    full.refuse = (name) => name === keyA
-    move.release()
-    await hydrated
-    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
-    expect(useWorkflowDraftStoreV2().getDraft('workflows/b.json')?.data).toBe(
-      SMALL
-    )
-
-    useWorkflowDraftStoreV2().removeDraft('workflows/b.json')
-    useWorkflowDraftStoreV2().reset()
-    vi.restoreAllMocks()
-    await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
-    const store = useWorkflowDraftStoreV2()
-    expect(store.getDraft('workflows/b.json')).toBeNull()
-    expect(store.getDraft('workflows/a.json')?.data).toBe(SMALL)
-  })
-
-  it('keeps a freed draft when an older tab gives its key to a colliding workflow', async () => {
+  it('never lets a staged copy shadow a colliding draft written while it was copied', async () => {
     const original = 'workflows/ewip.json'
     const replacement = 'workflows/4hbab.json'
     const draftKey = hashPath(original)
     expect(hashPath(replacement)).toBe(draftKey)
-    seedLegacyDraft({ path: original, data: BIG, updatedAt: 1000 })
+    seedLegacyDraft({ path: original, data: BIG, updatedAt: 5000 })
     seedOtherWorkspaceDraft('workflows/o.json', BIG)
-    const freedKey = `${V2_PAYLOAD_PREFIX}${draftKey}`
+    const key = `${V2_PAYLOAD_PREFIX}${draftKey}`
     capLocalStorageAtCurrentUsage()
-    const { data, backend, passNextWrite, holdNextWrite, failNextWrite } =
-      createMemoryBackend()
-    passNextWrite()
-    const move = holdNextWrite()
-    failNextWrite()
+    const { data, backend, holdNextWrite } = createMemoryBackend()
+    const copy = holdNextWrite()
     const hydrated = hydrateWith(backend)
-    await vi.waitFor(() => expect(move.started()).toBe(true))
-    expect(localStorage.getItem(freedKey)).toBeNull()
+    await vi.waitFor(() => expect(copy.started()).toBe(true))
     const writeAsOlderTab = vi
       .mocked(localStorage.setItem)
       .getMockImplementation()!
@@ -455,15 +345,14 @@ describe('IndexedDB draft migration with a full localStorage', () => {
         entries: { [draftKey]: { ...meta, updatedAt: 3000 } }
       })
     )
-    writeAsOlderTab(freedKey, JSON.stringify({ data: 'r', updatedAt: 3000 }))
-    move.release()
+    writeAsOlderTab(key, JSON.stringify({ data: 'r', updatedAt: 3000 }))
+    copy.release()
     await hydrated
 
+    expect(data.has(payloadId(original))).toBe(false)
     vi.restoreAllMocks()
     await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
-    const store = useWorkflowDraftStoreV2()
-    expect(store.getDraft(original)?.data).toBe(BIG)
-    expect(store.getDraft(replacement)?.data).toBe('r')
+    expect(useWorkflowDraftStoreV2().getDraft(replacement)?.data).toBe('r')
   })
 
   it('never lets a retained copy of a replaced draft shadow its colliding replacement', async () => {
@@ -502,120 +391,6 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     vi.restoreAllMocks()
     await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
     expect(useWorkflowDraftStoreV2().getDraft(replacement)?.data).toBe('r')
-  })
-
-  it('keeps a draft deleted after rollback deleted across reload', async () => {
-    seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
-    seedLegacyDraft({ path: 'workflows/b.json', data: 'b', updatedAt: 2000 })
-    seedOtherWorkspaceDraft('workflows/o.json', BIG)
-    capLocalStorageAtCurrentUsage()
-    const { data, backend, passNextWrite, holdNextWrite, failNextWrite } =
-      createMemoryBackend()
-    passNextWrite()
-    passNextWrite()
-    const move = holdNextWrite()
-    passNextWrite()
-    failNextWrite()
-    const hydrated = hydrateWith(backend)
-    await vi.waitFor(() => expect(move.started()).toBe(true))
-    const keyB = hashPath('workflows/b.json')
-    const legacy: unknown = JSON.parse(localStorage.getItem(V2_INDEX_KEY)!)
-    assert(isDraftIndexV2(legacy))
-    vi.mocked(localStorage.setItem).getMockImplementation()!(
-      V2_INDEX_KEY,
-      JSON.stringify({
-        ...legacy,
-        order: [keyB],
-        entries: { [keyB]: legacy.entries[keyB] }
-      })
-    )
-    move.release()
-    await hydrated
-    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
-    expect(useWorkflowDraftStoreV2().getDraft('workflows/b.json')?.data).toBe(
-      'b'
-    )
-
-    useWorkflowDraftStoreV2().removeDraft('workflows/b.json')
-    useWorkflowDraftStoreV2().reset()
-    vi.restoreAllMocks()
-    await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
-    const store = useWorkflowDraftStoreV2()
-    expect(store.getDraft('workflows/b.json')).toBeNull()
-    expect(store.getDraft('workflows/a.json')?.data).toBe(BIG)
-  })
-
-  it('lets another workspace make room on reload after rollback kept an index', async () => {
-    seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
-    seedOtherWorkspaceDraft('workflows/o.json', BIG)
-    capLocalStorageAtCurrentUsage()
-    const { data, backend, passNextWrite, holdNextWrite, failNextWrite } =
-      createMemoryBackend()
-    passNextWrite()
-    const move = holdNextWrite()
-    failNextWrite()
-    const hydrated = hydrateWith(backend)
-    await vi.waitFor(() => expect(move.started()).toBe(true))
-    vi.mocked(localStorage.setItem).getMockImplementation()!(
-      V2_INDEX_KEY,
-      JSON.stringify({ v: 2, updatedAt: 3000, order: [], entries: {} })
-    )
-    move.release()
-    await hydrated
-    expect(v3IndexKeys()).toEqual([V3_INDEX_KEY])
-
-    vi.mocked(localStorage.setItem).mockRestore()
-    capLocalStorageAtCurrentUsage()
-    const reload = createMemoryBackend({ seed: [...data] })
-    await hydrateWith(reload.backend)
-
-    const otherId = `${OTHER}:${hashPath('workflows/o.json')}`
-    expect(reload.data.get(otherId)?.data).toBe(BIG)
-    expect(localStorage.getItem(StorageKeys.draftIndexV3(OTHER))).not.toBeNull()
-    expect(localStorage.getItem(StorageKeys.draftIndex(OTHER))).toBeNull()
-  })
-
-  it('keeps the other drafts of a split rollback readable on a full reload', async () => {
-    const kept = 'y'.repeat(2000)
-    seedLegacyDraft({ path: 'workflows/a.json', data: BIG, updatedAt: 1000 })
-    seedLegacyDraft({ path: 'workflows/b.json', data: kept, updatedAt: 2000 })
-    seedOtherWorkspaceDraft('workflows/o.json', BIG)
-    capLocalStorageAtCurrentUsage()
-    const { data, backend, passNextWrite, holdNextWrite, failNextWrite } =
-      createMemoryBackend()
-    passNextWrite()
-    passNextWrite()
-    const move = holdNextWrite()
-    passNextWrite()
-    failNextWrite()
-    const hydrated = hydrateWith(backend)
-    await vi.waitFor(() => expect(move.started()).toBe(true))
-    const keyB = hashPath('workflows/b.json')
-    const legacy: unknown = JSON.parse(localStorage.getItem(V2_INDEX_KEY)!)
-    assert(isDraftIndexV2(legacy))
-    vi.mocked(localStorage.setItem).getMockImplementation()!(
-      V2_INDEX_KEY,
-      JSON.stringify({
-        ...legacy,
-        order: [keyB],
-        entries: { [keyB]: legacy.entries[keyB] }
-      })
-    )
-    move.release()
-    await hydrated
-    expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
-
-    useWorkflowDraftStoreV2().reset()
-    vi.mocked(localStorage.setItem).mockRestore()
-    localStorage.removeItem(StorageKeys.draftIndex(OTHER))
-    localStorage.removeItem(
-      `${StorageKeys.prefixes.draftPayload}${OTHER}:${hashPath('workflows/o.json')}`
-    )
-    capLocalStorageAtCurrentUsage()
-    await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
-    const store = useWorkflowDraftStoreV2()
-    expect(store.getDraft('workflows/b.json')?.data).toBe(kept)
-    expect(store.getDraft('workflows/a.json')?.data).toBe(BIG)
   })
 
   it('never makes room without the migration lock', async () => {
@@ -724,4 +499,80 @@ describe('IndexedDB draft migration with a full localStorage', () => {
     expect(localStorage.getItem(V2_INDEX_KEY)).not.toBeNull()
     expect(data.size).toBe(0)
   })
+
+  function seedWorkspace(scope: string, path: string, data: string): void {
+    const draftKey = hashPath(path)
+    const meta = { path, name: path, isTemporary: true, updatedAt: 1000 }
+    localStorage.setItem(
+      StorageKeys.draftIndex(scope),
+      JSON.stringify({
+        v: 2,
+        updatedAt: 1000,
+        order: [draftKey],
+        entries: { [draftKey]: meta }
+      })
+    )
+    localStorage.setItem(
+      `${StorageKeys.prefixes.draftPayload}${scope}:${draftKey}`,
+      JSON.stringify({ data, updatedAt: 1000 })
+    )
+  }
+
+  function v3IndexChars(scope: string): number {
+    return (
+      StorageKeys.draftIndexV3(scope).length +
+      (localStorage.getItem(StorageKeys.draftIndex(scope))?.length ?? 0)
+    )
+  }
+
+  it.for([
+    ['large', 'short'],
+    ['short', 'large']
+  ])(
+    'migrates when there is room for exactly one index (%s workspace first)',
+    async (order) => {
+      const drafts: Record<string, string> = { large: BIG, short: 's' }
+      for (const scope of order)
+        seedWorkspace(scope, 'workflows/w.json', drafts[scope])
+      capLocalStorageAtCurrentUsage(v3IndexChars('large') + 5)
+      const { data, backend } = createMemoryBackend()
+
+      await hydrateWith(backend)
+
+      expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
+      for (const scope of order)
+        expect(data.get(`${scope}:${hashPath('workflows/w.json')}`)?.data).toBe(
+          drafts[scope]
+        )
+      expect(Object.keys(legacySnapshot())).toEqual([])
+    }
+  )
+
+  it.for([
+    ['a', 'b', 'c'],
+    ['c', 'b', 'a'],
+    ['b', 'a', 'c']
+  ])(
+    'pools room across three workspaces in any order (%s, %s, %s)',
+    async (order) => {
+      const drafts: Record<string, string> = {
+        a: 'a'.repeat(300),
+        b: 'b'.repeat(1000),
+        c: 'c'.repeat(520)
+      }
+      for (const scope of order)
+        seedWorkspace(scope, 'workflows/w.json', drafts[scope])
+      capLocalStorageAtCurrentUsage(0)
+      const { data, backend } = createMemoryBackend()
+
+      await hydrateWith(backend)
+
+      expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
+      for (const scope of order)
+        expect(data.get(`${scope}:${hashPath('workflows/w.json')}`)?.data).toBe(
+          drafts[scope]
+        )
+      expect(v3IndexKeys()).toHaveLength(3)
+    }
+  )
 })

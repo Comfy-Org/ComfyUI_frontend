@@ -122,47 +122,34 @@ synchronously whether recovery is certain.
   a sign-out, their keys include the persistence generation so deleting an old
   copy cannot delete a concurrent new save at the same draft path. Hydration
   migrates that generation's fallback payloads when IndexedDB is available.
-- (2026-12-16, after first production builds) A localStorage that is already
-  full cannot take the new index. A scope whose index write hits quota then
-  makes room, only under the migration lock, in this order:
-  1. Copy each legacy payload into its planned IndexedDB slot, only where the
-     slot is empty or already holds the same version; a slot holding anything
-     else is left alone and its legacy key is never freed. Copies are not put
-     in the mirror or broadcast yet.
-  2. In one synchronous step with no await: stop if the legacy index changed
-     or its v3 index changed; free only legacy keys whose value is unchanged
-     and which localStorage accepts rewriting in place, largest first, retrying
-     the index write after each; on success the scope continues as a normal
-     migration (mirror, broadcast, legacy keys removed after commit).
-  3. If the index still does not fit, put every freed key back in the same
-     step and undo the copies.
-     Between awaits a localStorage reader (this build's fallback or an older
-     frontend) therefore always sees either every legacy payload or the published
-     v3 index. A scope blocked by quota is retried once after a later scope
-     freed room, so workspace order does not decide the outcome. If a scope
-     fails the first migration, rollback runs in one synchronous step. A freed
-     draft counts as still listed only when its legacy entry has the same
-     workflow path (an older tab can reuse the key for a colliding path). A
-     scope with a freed draft that is no longer listed (an older tab pruned or
-     replaced it) keeps a v3 index that lists only those drafts, with their
-     IndexedDB copies; its other drafts go back to the legacy layout, so a
-     draft deleted in the fallback session stays deleted after reload. Every
-     other scope returns to its previous index or removes the new index if
-     it had none. Rollback then restores the remaining freed keys all-or-none.
-     If localStorage refuses a write, rollback removes the keys it just restored.
-     Each affected scope publishes a v3 index listing only the slots it already
-     kept plus the slots it could not restore. A freed slot whose legacy payload
-     is readable again (an older tab saved it back) is not listed, and its
-     IndexedDB copy is undone. This keeps a pruned draft visible
-     when its sibling cannot be restored, without bringing back drafts deleted
-     during fallback. The listed drafts keep their IndexedDB copies. Copies are
-     undone only for drafts that returned to the legacy layout, so every draft
-     stays listed by a durable index. Any later page load can make room the same
-     way, including for a scope whose narrowed v3 index rollback kept, so its
-     other drafts migrate once their backend writes succeed. Local storage failures report as
-     `workflow_draft_localstorage_write_failed`, with their own
-     once-per-page-session budget: a session with both storage failure classes can
-     emit one additional report.
+- (2026-12-16, after first production builds; one-step commit 2026-12-18) A
+  localStorage that is already full cannot take the new index. Under the
+  migration lock, workspaces whose index write hits quota are set aside
+  untouched while the others migrate as usual. If any other workspace failed a
+  first migration, nothing is freed and the usual rollback runs. Otherwise:
+  1. Copy each set-aside legacy payload into its planned IndexedDB slot, only
+     where the slot is empty or already holds the same version. A slot holding
+     anything else is left alone and its legacy key is never freed. Nothing is
+     freed while these copies await, so a copy is never the only holder of a
+     draft and every tab keeps seeing the unchanged legacy layout.
+  2. In one synchronous step with no await: stop unless every set-aside
+     workspace's legacy index, v3 index and legacy payloads are unchanged since
+     planning. Then free legacy payloads that IndexedDB already holds (the
+     copies, plus payloads already moved by workspaces that migrated normally),
+     largest first, and write every set-aside index, freeing more only when a
+     write hits quota. Room is pooled across workspaces, so their order does
+     not decide the outcome.
+  3. If an index still does not fit, the same step removes the indexes it wrote
+     and puts every freed key back, and the copies it created are deleted. The
+     page stays on localStorage with every draft intact, as before this change.
+     Once that step publishes, the migration is committed and never rolled back,
+     so no tab can observe a state that is later undone (an older tab caching a
+     pruned index during an await and writing it after rollback can no longer
+     lose a restored draft). A copy whose draft an older tab deleted or rewrote
+     during step 1 is deleted, because the step refuses and nothing was freed.
+     Local storage failures report as `workflow_draft_localstorage_write_failed`,
+     with their own once-per-page-session budget: a session with both storage
+     failure classes can emit one additional report.
 - (2026-12-15) The browser can close a connection (another tab deleting the
   database, storage pressure, a backgrounded mobile page). The backend reopens
   it on the next operation instead of sending every later save to a
@@ -187,18 +174,19 @@ synchronously whether recovery is certain.
 - Free localStorage room for the migration index by evicting the oldest
   legacy drafts. Rejected: loses user work.
 - Free localStorage room by moving legacy payloads to IndexedDB, awaiting
-  IndexedDB between freeing a key and publishing the index. Rejected: review
-  reproduced lost or crossed drafts when a rename, a concurrent save or an
-  older reader ran in that window. The adopted order copies first and frees
-  and publishes in one synchronous step.
+  IndexedDB between freeing a key and publishing the index, with a rollback
+  that restores freed keys if a later workspace fails. Rejected after review
+  (https://github.com/Comfy-Org/ComfyUI_frontend/pull/25655): every await
+  after a free let an older tab observe, cache or edit a state that rollback
+  later undid, and each fix found another interleaving (pruned, replaced,
+  saved-back and stale-cached drafts).
+- Commit each workspace once it makes room and retry the rest on the next
+  load. Rejected: still awaits between workspaces with keys freed, leaves a
+  mixed layout when a later workspace fails, and keeps workspace order
+  deciding the outcome.
 - An atomic migration record in IndexedDB naming the freed keys. Not needed
   while freeing and publishing share one synchronous step; revisit if a
   browser is seen refusing to restore a key it just freed.
-- Copy every scope first, then free and publish all scopes in one synchronous
-  step, so no rollback ever follows an await after a key is freed. Removes the
-  class of older-tab edits landing between freeing and rollback, at the cost
-  of rewriting the migration loop. Revisit if review finds another rollback
-  interleaving.
 - Use workflow timestamps as the sign-out cutoff. Rejected: server timestamps
   and browser clock rollback can leave pre-sign-out private content behind.
 - Clear IndexedDB immediately without identifying each write's generation.
@@ -222,14 +210,13 @@ synchronously whether recovery is certain.
   blocked) does not see the IndexedDB drafts until IndexedDB works again; it
   never deletes them.
 - Making room relies on localStorage accepting back, in the same task, the
-  bytes it just released. If it refuses after the index also failed to fit,
-  that draft is left only in IndexedDB without a v3 index and is reported;
-  another tab's localStorage write landing inside that one synchronous step is
-  the only known way to reach this.
-- An older tab cannot say whether it pruned or discarded a freed draft. Rollback
-  keeps such a draft in IndexedDB, so a draft explicitly discarded by an older
-  tab during the migration can return once after reload. Losing a pruned draft
-  is the worse outcome.
+  bytes it just released. If it refuses, the workspace owning that draft
+  publishes its index instead, so the IndexedDB copy stays listed; if that
+  write is also refused, the draft is left only in IndexedDB and is reported.
+  Another process writing localStorage inside that one synchronous step is the
+  only known way to reach this.
+- A busy older tab that keeps editing drafts during the copies makes the step
+  refuse; that page load stays on localStorage and the next load tries again.
 - Migration is not downgrade-compatible. A pinned older frontend reads only
   v2 drafts and cannot recover drafts moved to IndexedDB. The drafts remain
   intact and become available again after returning to this frontend. Before
