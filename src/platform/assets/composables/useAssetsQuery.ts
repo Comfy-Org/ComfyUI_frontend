@@ -30,6 +30,8 @@ const BASE_PARAMS = {
   tags_none: ['missing']
 } satisfies ListAssetsData['query']
 
+const BACKOFF_MS = 2000
+
 function assetsQueryInternal(
   params: ListAssetsData['query'] = {},
   options: QueryOptions = {}
@@ -45,7 +47,7 @@ function assetsQueryInternal(
   const seenCursors = new Set<string | undefined>()
   let loadGeneration = 0
   const morePages = ref(true)
-  const backingOff = refAutoReset(false, 2000)
+  const backingOff = refAutoReset(false, BACKOFF_MS)
   const hasMore = computed(() => morePages.value && !backingOff.value)
   const items = ref<AssetItem[]>([])
 
@@ -170,7 +172,8 @@ function assetsQueryInternal(
   }
 
   async function refreshIfNew(signal: AbortSignal) {
-    await until(backingOff).toBe(false)
+    await until(backingOff).toBe(false, { timeout: BACKOFF_MS })
+    if (signal.aborted) return
     const hadMorePages = morePages.value
     if (isByDate && hadMorePages) return
     const newest = await doQuery(

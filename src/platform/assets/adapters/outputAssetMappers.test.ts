@@ -95,6 +95,28 @@ describe('unflattenOutputAssets', () => {
     }
   )
 
+  it('places a job by its first file when listed oldest first', () => {
+    const file = (id: string, job_id: string, created_at: string) => ({
+      id,
+      name: `${id}.png`,
+      size: 1,
+      job_id,
+      tags: ['output'],
+      created_at,
+      updated_at: created_at
+    })
+    const assets = [
+      file('a1', 'job-a', '2026-01-01T00:00:00Z'),
+      file('b1', 'job-b', '2026-01-02T00:00:00Z'),
+      file('a2', 'job-a', '2026-01-03T00:00:00Z')
+    ]
+
+    expect(unflattenOutputAssets(assets, 'asc').map(({ id }) => id)).toEqual([
+      'job-a',
+      'job-b'
+    ])
+  })
+
   it('preserves each output directory type', () => {
     const asset = {
       job_id: 'job-id',

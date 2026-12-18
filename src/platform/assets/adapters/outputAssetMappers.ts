@@ -143,7 +143,7 @@ export function unflattenOutputAssets(
     return {
       ...representative,
       id: job_id,
-      created_at: ordered.at(-1)!.created_at,
+      created_at: (order === 'asc' ? ordered[0] : ordered.at(-1)!).created_at,
       user_metadata: {
         jobId: job_id,
         ...representative.user_metadata,
@@ -173,7 +173,8 @@ export function mapOutputFileToAssetItem(asset: AssetItem): AssetItem {
     user_metadata: {
       ...metadata,
       jobId: asset.job_id,
-      subfolder: getOutputSubfolder(asset) ?? ''
+      subfolder: getOutputSubfolder(asset) ?? '',
+      assetId: asset.id
     }
   }
 }

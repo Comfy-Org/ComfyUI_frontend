@@ -335,6 +335,29 @@ describe('useAssetsQuery loadNew in other orders', () => {
     expect(fetchApiMock).toHaveBeenCalled()
   })
 
+  it('stops waiting when the list is dropped during a backoff', async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    fetchApiMock.mockResolvedValueOnce(response(['a']))
+    const scope = effectScope()
+    const list = scope.run(() =>
+      useAssetsQuery({ sort: 'name', order: 'desc', name_contains: 'dropped' })
+    )!
+    await vi.waitFor(() => expect(toValue(list.isLoading)).toBe(false))
+    fetchApiMock.mockResolvedValueOnce(new Response(null, { status: 500 }))
+    await list.loadNew()
+    fetchApiMock.mockImplementation(async () => response(['a']))
+    const settled = vi.fn()
+
+    void list.loadNew().then(settled)
+    scope.stop()
+    await vi.advanceTimersByTimeAsync(2500)
+
+    expect(settled).toHaveBeenCalled()
+  })
+
   it('puts a new asset where the server sorts it by name', async () => {
     const list = await createSortedList('name', ['a', 'c'], {
       hasMore: true,

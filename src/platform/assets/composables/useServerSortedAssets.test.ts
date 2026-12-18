@@ -88,7 +88,12 @@ describe('useServerSortedAssets', () => {
         assets: [
           {
             ...outputFile('a', JOB_1, '2026-01-01T00:00:00Z'),
-            user_metadata: { jobId: JOB_2, outputCount: 3, allOutputs: [] }
+            user_metadata: {
+              jobId: JOB_2,
+              assetId: 'other',
+              outputCount: 3,
+              allOutputs: []
+            }
           }
         ],
         total: 1,
@@ -98,7 +103,11 @@ describe('useServerSortedAssets', () => {
 
     const [file] = await listSorted('output', 'az')
 
-    expect(file.user_metadata).toEqual({ jobId: JOB_1, subfolder: '' })
+    expect(file.user_metadata).toEqual({
+      jobId: JOB_1,
+      subfolder: '',
+      assetId: 'a'
+    })
   })
 
   it('groups the files of a job into one card when sorted by date', async () => {
