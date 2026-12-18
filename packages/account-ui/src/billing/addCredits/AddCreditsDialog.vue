@@ -71,6 +71,7 @@
           v-model:checked="autoTopUpFields.checked.value"
           :rules="autoTopUpOffer.rules"
           :default-card="autoTopUpOffer.defaultCard"
+          :limit-includes-tax="autoTopUpOffer.limitIncludesTax ?? false"
           :input="autoTopUpFields.input.value"
           :values="autoTopUpFields.values.value"
           :errors="autoTopUpFields.errors.value"
