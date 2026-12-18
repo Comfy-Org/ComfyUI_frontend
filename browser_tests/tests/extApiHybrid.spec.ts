@@ -15,7 +15,7 @@ type WindowWithExtApiGlobals = Window & {
 
 test.describe(
   'Proposal H Hybrid Extension API',
-  { tag: ['@ui', '@canvas'] },
+  { tag: ['@ui', '@canvas', '@ext-api-lab'] },
   () => {
     test.afterEach(async ({ page }) => {
       await page.evaluate(() => {

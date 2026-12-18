@@ -18,6 +18,7 @@ const ctx = comfy.registerPack(import.meta)
 window.__nodeApiFixtureContexts ??= []
 window.__nodeApiFixtureContexts.push({
   module: new URL(import.meta.url).pathname,
+  isInteracting: comfy.isInteracting,
   ctx
 })
 `

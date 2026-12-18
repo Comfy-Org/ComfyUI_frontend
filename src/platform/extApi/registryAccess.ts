@@ -107,7 +107,9 @@ export function getExtWidgetType(
   return activeRuntime?.registries.getWidgetType(type)
 }
 
-export function listExtAttachedWidgets(nodeType: string) {
+export function listExtAttachedWidgets(
+  nodeType: string
+): ReturnType<ExtensionRuntime['registries']['listAttachedWidgets']> {
   void extRegistryVersion.value
   return activeRuntime?.registries.listAttachedWidgets(nodeType) ?? []
 }

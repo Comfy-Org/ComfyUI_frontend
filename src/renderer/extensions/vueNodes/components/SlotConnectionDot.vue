@@ -22,6 +22,7 @@ const props = defineProps<{
 const clipPath = computed(() => {
   if (props.shapeOverride === 'box') return 'url(#square)'
   if (props.shapeOverride === 'arrow') return 'url(#hollow)'
+  if (props.shapeOverride) return undefined
   switch (props.slotData?.shape) {
     case 6:
       return 'url(#square)'
@@ -47,9 +48,10 @@ const types = computed(() => {
     .slice(0, MAX_MULTITYPE_SLICES)
 })
 
-const isListShape = computed(
-  () =>
-    props.shapeOverride === 'grid' || props.slotData?.shape === RenderShape.GRID
+const isListShape = computed(() =>
+  props.shapeOverride
+    ? props.shapeOverride === 'grid'
+    : props.slotData?.shape === RenderShape.GRID
 )
 
 const slotClass = computed(() =>
@@ -79,8 +81,9 @@ const slotClass = computed(() =>
     <div
       v-if="
         types.length === 1 &&
-        !clipPath &&
-        (slotData?.shape == undefined || isListShape)
+        (isListShape ||
+          props.shapeOverride === 'circle' ||
+          (props.shapeOverride == null && props.slotData?.shape == null))
       "
       :data-slot-key="slotKey"
       :style="{ backgroundColor: types.length === 1 ? types[0] : undefined }"
