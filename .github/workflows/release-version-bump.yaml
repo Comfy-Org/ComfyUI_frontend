@@ -61,15 +61,13 @@ jobs:
           WEEKLY_CUT='false'
           LABELS='Release'
 
-          if [[ "$EVENT_NAME" == "schedule" ]]; then
-            LABELS="$LABELS,nightly-release"
-          fi
-
           if [[ "$EVENT_NAME" == "schedule" && "$SCHEDULE" == '0 20 * * 1' ]]; then
             VERSION_TYPE='minor'
             TARGET_BRANCH='main'
             WEEKLY_CUT='true'
             LABELS="$LABELS,weekly-release-cut"
+          elif [[ "$EVENT_NAME" == "schedule" ]]; then
+            LABELS="$LABELS,nightly-bump"
           fi
 
           if [[ -z "$VERSION_TYPE" ]]; then
@@ -112,10 +110,7 @@ jobs:
                 continue
               }
 
-              // The scheduled minor RC cut is also a `version-bump-*` PR, but
-              // it must survive until it auto-merges and cuts the release
-              // branches. Never close the PR carrying the weekly-cut marker.
-              if (pr.labels?.some((label) => label.name === 'weekly-release-cut')) {
+              if (!pr.labels?.some((label) => label.name === 'nightly-bump')) {
                 continue
               }
 
@@ -123,8 +118,6 @@ jobs:
                 continue
               }
 
-              // Only clean up stale nightly PRs targeting main.
-              // Adjust here if other target branches should be cleaned.
               if (pr.base?.ref !== 'main') {
                 continue
               }
@@ -243,8 +236,6 @@ jobs:
           # treatment (Chromatic in ci-tests-storybook.yaml, i18n-update-core.yaml).
           # The base slug after the prefix keeps heads unique per base branch
           # while every `startsWith('version-bump-')` filter still matches.
-          # The `weekly-release-cut` marker label — added here for scheduled cuts —
-          # is what exempts it from the stale-PR closer above.
           branch: version-bump-${{ steps.prepared-inputs.outputs.branch_slug }}-${{ steps.bump-version.outputs.NEW_VERSION }}
           base: ${{ steps.prepared-inputs.outputs.branch }}
           labels: ${{ steps.prepared-inputs.outputs.labels }}

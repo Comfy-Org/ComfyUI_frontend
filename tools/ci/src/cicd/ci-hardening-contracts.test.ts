@@ -58,10 +58,10 @@ describe('PR_GH_TOKEN isolation from PR code', () => {
   )
 })
 
-describe('release-version-bump stale PR closer author filter', () => {
+describe('release-version-bump stale PR closer', () => {
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
 
-  it('closes stale version-bump-* PRs authored by comfy-pr-bot or github-actions[bot] without closing human or weekly-cut PRs', async () => {
+  it('closes only nightly-bump PRs from comfy-pr-bot or github-actions[bot] on main', async () => {
     const workflow = loadWorkflow('.github/workflows/release-version-bump.yaml')
     const closeStep = workflow.jobs['bump-version'].steps.find(
       (step) => step.name === 'Close stale nightly version bump PRs'
@@ -77,14 +77,14 @@ describe('release-version-bump stale PR closer author filter', () => {
         head: { ref: 'version-bump-main-20260401' },
         base: { ref: 'main' },
         user: { login: 'comfy-pr-bot' },
-        labels: []
+        labels: [{ name: 'Release' }, { name: 'nightly-bump' }]
       },
       {
         number: 102,
         head: { ref: 'version-bump-main-20260402' },
         base: { ref: 'main' },
         user: { login: 'github-actions[bot]' },
-        labels: []
+        labels: [{ name: 'nightly-bump' }]
       },
       {
         number: 103,
@@ -92,6 +92,20 @@ describe('release-version-bump stale PR closer author filter', () => {
         base: { ref: 'main' },
         user: { login: 'comfy-pr-bot' },
         labels: [{ name: 'weekly-release-cut' }]
+      },
+      {
+        number: 107,
+        head: { ref: 'version-bump-main-1.63.1' },
+        base: { ref: 'main' },
+        user: { login: 'comfy-pr-bot' },
+        labels: [{ name: 'Release' }]
+      },
+      {
+        number: 108,
+        head: { ref: 'version-bump-human-nightly' },
+        base: { ref: 'main' },
+        user: { login: 'human-dev' },
+        labels: [{ name: 'nightly-bump' }]
       },
       {
         number: 104,
