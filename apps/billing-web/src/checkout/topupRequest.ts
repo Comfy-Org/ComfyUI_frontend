@@ -33,6 +33,7 @@ type AutoTopUpConsentCard =
 
 /** What a top-up link's auto top-up consent names: the rule, the monthly limit, and the card it charges. */
 export interface AutoTopUpConsent {
+  readonly hostedCard?: 'save' | 'existing'
   readonly thresholdCredits: number
   readonly targetCredits: number
   readonly monthlyLimitCents: number | undefined

@@ -28,6 +28,7 @@ import {
   zInteractiveTopupRequest,
   zPurchaseTopupCheckoutBody,
   zRecoverTopupCheckoutBody,
+  zTopupAutoTopUpSettings,
   zTopupPurchase,
   zTopupQuoteResponse
 } from '@comfyorg/ingest-types/zod'
@@ -247,6 +248,7 @@ export interface CarriedBalanceCheckoutBinding {
 
 export interface CreateHostedTopupCheckoutInput {
   readonly purchaseId?: string
+  readonly autoTopUpConsentToken?: string
   readonly carriedBalance?: CarriedBalanceCheckoutBinding
   readonly amountCents: number
   /** Where the provider returns the customer; the backend allowlists its origin. */
@@ -293,6 +295,13 @@ export interface TopupPurchaseState {
   readonly purchaseId: string
   readonly status: TopupPurchase['status']
   readonly billingOpId?: string
+  readonly amountCents: number
+  readonly autoTopUp?: TopupAutoTopUpSettings
+  readonly effectiveMonthlyBudgetCents?: number
+  readonly autoTopUpConsentToken?: string
+  readonly autoTopUpSaveCard?: boolean
+  readonly autoTopUpActivation?: TopupPurchase['auto_top_up_activation']
+  readonly autoTopUpActivationReason?: TopupPurchase['auto_top_up_activation_reason']
 }
 
 export type TopupPurchaseResult =
@@ -372,9 +381,13 @@ type HostedCheckoutRequest = BillingRequest & {
 }
 
 function hasConflictingPurchaseBinding(input: CreateHostedTopupCheckoutInput) {
+  const { purchaseId, carriedBalance, autoTopUp, autoTopUpConsentToken } = input
+  if (purchaseId === undefined) return autoTopUpConsentToken !== undefined
+  if (carriedBalance !== undefined) return true
+  if (autoTopUp === undefined) return autoTopUpConsentToken !== undefined
   return (
-    input.purchaseId !== undefined &&
-    (input.carriedBalance !== undefined || input.autoTopUp !== undefined)
+    !autoTopUpConsentToken?.trim() ||
+    !EnrollmentSettings.safeParse(autoTopUp).success
   )
 }
 
@@ -390,7 +403,10 @@ function hostedCheckoutRequest(
   if (input.purchaseId !== undefined) {
     const body: PurchaseTopupCheckoutData['body'] = {
       ...base.body,
-      purchase_id: input.purchaseId
+      purchase_id: input.purchaseId,
+      ...(input.autoTopUpConsentToken === undefined
+        ? {}
+        : { auto_top_up_consent_token: input.autoTopUpConsentToken })
     }
     return { ...base, route: PURCHASE_CHECKOUT_ROUTE, body }
   }
@@ -469,19 +485,39 @@ function commandFailure(failure: BillingFailure): TopupFailure {
   return mapTopupAmountFailure(failure)
 }
 
-function purchaseStateOf(
-  purchase: Pick<TopupPurchase, 'purchase_id' | 'status' | 'billing_op_id'>
-): TopupPurchaseState {
+const PurchaseSettings = zTopupAutoTopUpSettings.extend({
+  threshold_credits: wireCents,
+  target_credits: wireCents,
+  monthly_budget_cents: wireCents.nullish()
+})
+
+const EnrollmentSettings = PurchaseSettings.extend({
+  threshold_credits: wireCents.positive(),
+  monthly_budget_cents: wireCents.positive().nullish()
+}).refine((settings) => settings.target_credits > settings.threshold_credits)
+
+const TopupPurchaseSchema = zTopupPurchase.extend({
+  amount_cents: wireCents,
+  auto_top_up: PurchaseSettings.optional(),
+  auto_top_up_activation_reason:
+    zTopupPurchase.shape.auto_top_up_activation_reason.catch(undefined),
+  effective_monthly_budget_cents: wireCents.optional()
+})
+
+function purchaseStateOf(purchase: TopupPurchase): TopupPurchaseState {
   return {
     purchaseId: purchase.purchase_id,
     status: purchase.status,
-    ...(purchase.billing_op_id === undefined
-      ? {}
-      : { billingOpId: purchase.billing_op_id })
+    amountCents: purchase.amount_cents,
+    billingOpId: purchase.billing_op_id,
+    autoTopUp: purchase.auto_top_up,
+    effectiveMonthlyBudgetCents: purchase.effective_monthly_budget_cents,
+    autoTopUpConsentToken: purchase.auto_top_up_consent_token,
+    autoTopUpSaveCard: purchase.auto_top_up_save_card,
+    autoTopUpActivation: purchase.auto_top_up_activation,
+    autoTopUpActivationReason: purchase.auto_top_up_activation_reason
   }
 }
-
-const TopupPurchaseSchema = zTopupPurchase.extend({ amount_cents: wireCents })
 
 export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
   const {

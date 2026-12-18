@@ -41,7 +41,7 @@
       :reissues="
         state.step === 'checkout_blocked' && state.checkoutUrl === undefined
       "
-      :can-reissue="canTopUp"
+      :can-reissue="dialog.canReopen.value"
       :translate
       :ui
       @follow="dialog.followBlockedLink"
@@ -110,7 +110,9 @@
       :credits="openedCredits"
       :tax-at-checkout="taxAddedAtCheckout(dialog.openedQuote.value)"
       :refusal="state.refusal"
-      :can-reopen="canTopUp && !addCreditsRefusalBlocks(state.refusal)"
+      :can-reopen="
+        dialog.canReopen.value && !addCreditsRefusalBlocks(state.refusal)
+      "
       :support-url
       :translate
       :format
@@ -323,7 +325,12 @@ const autoTopUpResult = computed(() => {
     return { unconfirmed: true, linkUrl: billingLink.value }
   if (current.step === 'auto_top_up_failed')
     return {
-      linkUrl: linkTo(autoTopUpSetupHidden ? undefined : current.setupUrl)
+      consentChanged: current.consentChanged,
+      linkUrl: linkTo(
+        autoTopUpSetupHidden || current.consentChanged
+          ? undefined
+          : current.setupUrl
+      )
     }
   return undefined
 })

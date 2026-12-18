@@ -48,8 +48,14 @@ export const ADD_CREDITS_COPY = {
   'notVerified.footerTitle': '{amount} top-up',
   'notVerified.footer': 'Not verified',
   'notVerified.action': 'Contact support',
+  purchaseReplaced:
+    'A newer checkout replaced this one. Review your top-up before continuing.',
+  paymentUnverified:
+    "We couldn't confirm this payment. Check Billing before paying again.",
   'checkoutFailed.title': "Couldn't open checkout",
   'checkoutFailed.body': 'Nothing was charged. Try again.',
+  'checkoutFailed.enrollment':
+    'Nothing was charged. Try again, or uncheck auto top-up to buy credits only.',
   'amountAboveMax.title': "This amount is above your workspace's top-up limit.",
   'amountAboveMax.body':
     'Nothing has been charged. Choose a smaller amount, or contact support to raise your limit.',
@@ -127,6 +133,8 @@ export const ADD_CREDITS_COPY = {
   'autoTopUpOn.noLimit': 'No monthly limit.',
   'autoTopUpOn.done': 'Done',
   'autoTopUpFailed.title': "Auto top-up didn't turn on",
+  'autoTopUpFailed.consentChanged':
+    "Your credits were added. We didn't turn on auto top-up because the settings, card, or spending limit changed during checkout.",
   'autoTopUpFailed.body':
     'Your credits were added. Set up auto top-up in Billing to try again.',
   'autoTopUpUnconfirmed.title': 'Credits added',
