@@ -133,5 +133,9 @@ export const inviteCopy: CheckoutInviteCopy = {
     count === 1
       ? `An invite was sent to ${emails}`
       : `Invites were sent to ${emails}`,
+  alreadyInvitedOrMember: (emails, count) =>
+    count === 1
+      ? `${emails} is already a member or has a pending invite.`
+      : `${emails} are already members or have pending invites.`,
   failedCount: (count) => `Couldn't send ${count} invite(s). Try again.`
 }

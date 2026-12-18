@@ -13,6 +13,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
+import { asAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
 import { isRootGraphDocBound } from '@/lib/litegraph/src/docBoundGraphs'
 import {
   emitGraphIntent,
@@ -53,7 +54,11 @@ import {
   attachDocOpMinter,
   wireNodeSnapshot
 } from './docOpMinter'
-import type { DocOpMinter, DocOpMinterDeps } from './docOpMinter'
+import type {
+  DeferredLinkInput,
+  DocOpMinter,
+  DocOpMinterDeps
+} from './docOpMinter'
 import type { GraphOperation } from './graphOperations'
 import { readDocPromotedWidgets } from './agentSubgraphDefinitions'
 import { followedDoc } from './__fixtures__/followedDoc'
@@ -391,6 +396,7 @@ describe('attachDocOpMinter', () => {
   let backgroundWorkflowRootIds: Set<string>
   let liveBoundGraph: LGraph | null
   let heldByUnboundTab: boolean
+  let endedLinkIntents: DeferredLinkInput[]
   let boundDoc: ReturnType<NonNullable<DocOpMinterDeps['boundDoc']>>
 
   function registeredDynamicComboScenario() {
@@ -428,6 +434,7 @@ describe('attachDocOpMinter', () => {
     backgroundWorkflowRootIds = new Set()
     liveBoundGraph = null
     heldByUnboundTab = false
+    endedLinkIntents = []
     boundDoc = null
     minter = attachDocOpMinter({
       isEnabled: () => enabled,
@@ -467,7 +474,8 @@ describe('attachDocOpMinter', () => {
       docInteriorInputNames: (address) => docInteriorInputNames(address),
       boundDoc: () => boundDoc,
       onWidgetWriteRefused: (nodeId, widgetName) =>
-        refusals.push([nodeId, widgetName])
+        refusals.push([nodeId, widgetName]),
+      onDeferredLinkIntentEnded: (input) => endedLinkIntents.push(input)
     })
   })
 
@@ -2309,6 +2317,149 @@ describe('attachDocOpMinter', () => {
     ])
   })
 
+  it('refuses an interior widget write on a definition with several instances', async () => {
+    const subgraph = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    const first = createTestSubgraphNode(subgraph)
+    const second = createTestSubgraphNode(subgraph)
+    const interior = new TestSource()
+    withGraphIntentSource('load', () => {
+      graph.add(first)
+      graph.add(second)
+      subgraph.add(interior)
+    })
+    interior.widgets![0].value = 3
+    await afterFlush()
+
+    expect(minted).toEqual([])
+    expect(reportedErrorTypes()).toEqual([
+      'agent_crdt_unrepresentable_subgraph_set_widget'
+    ])
+    expect(refusals).toEqual([[interior.id, 'steps']])
+  })
+
+  it('restores the earliest value once when a refused widget is written twice', async () => {
+    vi.useFakeTimers()
+    try {
+      const subgraph = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const first = createTestSubgraphNode(subgraph)
+      const second = createTestSubgraphNode(subgraph)
+      const interior = new TestSource()
+      withGraphIntentSource('load', () => {
+        graph.add(first)
+        graph.add(second)
+        subgraph.add(interior)
+      })
+      const original = interior.widgets![0].value
+      interior.widgets![0].value = 3
+      interior.widgets![0].value = 4
+      await vi.runAllTimersAsync()
+
+      expect(interior.widgets![0].value).toBe(original)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  describe('a peer write between refused shared interior writes', () => {
+    function sharedInterior(): TestSource {
+      const subgraph = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const first = createTestSubgraphNode(subgraph)
+      const second = createTestSubgraphNode(subgraph)
+      const interior = new TestSource()
+      withGraphIntentSource('load', () => {
+        graph.add(first)
+        graph.add(second)
+        subgraph.add(interior)
+        interior.widgets![0].value = 20
+      })
+      return interior
+    }
+
+    it.for([
+      { label: 'a different', second: 4 },
+      { label: 'the same', second: 3 }
+    ])(
+      'keeps the peer value when $label refused value follows it',
+      async ({ second }) => {
+        vi.useFakeTimers()
+        try {
+          const interior = sharedInterior()
+          interior.widgets![0].value = 3
+          withGraphIntentSource('agent-remote', () => {
+            interior.widgets![0].value = 30
+          })
+          interior.widgets![0].value = second
+          await vi.runAllTimersAsync()
+
+          expect(interior.widgets![0].value).toBe(30)
+          expect(minted).toEqual([])
+        } finally {
+          vi.useRealTimers()
+        }
+      }
+    )
+
+    it('leaves the peer value alone when no refusal follows it', async () => {
+      vi.useFakeTimers()
+      try {
+        const interior = sharedInterior()
+        interior.widgets![0].value = 3
+        withGraphIntentSource('agent-remote', () => {
+          interior.widgets![0].value = 30
+        })
+        await vi.runAllTimersAsync()
+
+        expect(interior.widgets![0].value).toBe(30)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('restores nothing once the minter detaches', async () => {
+      vi.useFakeTimers()
+      try {
+        const interior = sharedInterior()
+        interior.widgets![0].value = 3
+        withGraphIntentSource('agent-remote', () => {
+          interior.widgets![0].value = 30
+        })
+        interior.widgets![0].value = 4
+        minter.detach()
+        await vi.runAllTimersAsync()
+
+        expect(interior.widgets![0].value).toBe(4)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+  })
+
+  it('reports but shows no notice when value control writes a shared interior widget', async () => {
+    const subgraph = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    const first = createTestSubgraphNode(subgraph)
+    const second = createTestSubgraphNode(subgraph)
+    const interior = new TestSource()
+    withGraphIntentSource('load', () => {
+      graph.add(first)
+      graph.add(second)
+      subgraph.add(interior)
+    })
+    asAutomaticWidgetWrite(() => {
+      interior.widgets![0].value = 3
+    })
+    await afterFlush()
+
+    expect(minted).toEqual([])
+    expect(reportedErrorTypes()).toEqual([
+      'agent_crdt_unrepresentable_subgraph_set_widget'
+    ])
+    expect(refusals).toEqual([])
+  })
+
   function seedPromotedHost(hostWidgetValues?: unknown[]) {
     const subgraph = createTestSubgraph({
       rootGraph: graph,
@@ -2684,6 +2835,110 @@ describe('attachDocOpMinter', () => {
       doc.destroy()
     }
   )
+
+  describe('a link edit deferred until the document learns a grown input', () => {
+    const IMAGE_3 = `${IMAGES_GROUP}.image_3`
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+    })
+
+    async function sentGrow() {
+      const sources = [new TestSource(), new TestSource(), new TestSource()]
+      const sink = new TestAutogrowSink()
+      withGraphIntentSource('load', () => {
+        for (const source of sources) graph.add(source)
+        graph.add(sink)
+        sources[0].connect(0, sink, 1)
+      })
+      const doc = mintDocFrom(graph)
+      docInputNames = (nodeId) =>
+        readDocSlotNames(doc, String(nodeId), 'inputs')
+      sources[1].connect(0, sink, 2)
+      await afterFlush()
+      expect(applyMinted(doc, minted)).toEqual(['applied'])
+      minted.length = 0
+      sources[2].connect(0, sink, 3)
+      await afterFlush()
+      expect(minted).toEqual([
+        expect.objectContaining({ op: 'connect', grow: expect.anything() })
+      ])
+      const grow = [...minted]
+      minted.length = 0
+      return { sources, sink, doc, grow }
+    }
+
+    it('reports the input only while an edit on it waits for the grown slot', async () => {
+      const { sources, sink, doc, grow } = await sentGrow()
+      const defers = (graphId: string = graph.id) =>
+        minter.defersLinkIntent(graphId, sink.id, IMAGE_3)
+      expect(defers()).toBe(false)
+
+      sources[0].connect(0, sink, 3)
+      await afterFlush()
+      expect(minted).toEqual([])
+      expect(defers()).toBe(true)
+      expect(defers('another-root-graph')).toBe(false)
+      expect(minter.defersLinkIntent(graph.id, sink.id, 'image_1')).toBe(false)
+
+      expect(applyMinted(doc, grow)).toEqual(['applied'])
+      expect(defers()).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      expect(defers()).toBe(false)
+      expect(minted).toContainEqual(
+        expect.objectContaining({
+          op: 'connect',
+          from_node: sources[0].id,
+          to_slot: 3
+        })
+      )
+      expect(endedLinkIntents).toEqual([])
+      doc.destroy()
+    })
+
+    it('announces a deferred edit dropped because the grow never landed', async () => {
+      const { sources, sink, doc } = await sentGrow()
+      sources[0].connect(0, sink, 3)
+      await afterFlush()
+      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_CATCH_UP_DEADLINE_MS)
+
+      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(false)
+      expect(minted).toEqual([])
+      expect(endedLinkIntents).toEqual([
+        { rootGraphId, nodeId: String(sink.id), inputName: IMAGE_3 }
+      ])
+      doc.destroy()
+    })
+
+    it('announces a released edit that mints nothing', async () => {
+      const { sink, doc, grow } = await sentGrow()
+      sink.disconnectInput(3)
+      await afterFlush()
+      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(true)
+
+      expect(applyMinted(doc, grow)).toEqual(['applied'])
+      let released = false
+      docInputNames = (nodeId) => {
+        const names = readDocSlotNames(doc, String(nodeId), 'inputs')
+        if (!released || names === null) {
+          released = names?.includes(IMAGE_3) ?? false
+          return names
+        }
+        return names.filter((name) => name !== IMAGE_3)
+      }
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+
+      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(false)
+      expect(minted).toEqual([])
+      expect(endedLinkIntents).toEqual([
+        { rootGraphId, nodeId: String(sink.id), inputName: IMAGE_3 }
+      ])
+      doc.destroy()
+    })
+  })
 
   describe('PM-2003: a promoted write made while the document is catching up', () => {
     beforeEach(() => {

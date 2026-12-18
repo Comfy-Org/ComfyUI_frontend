@@ -1502,6 +1502,22 @@ describe('uploadImage multipart', () => {
     appendSpy.mockRestore()
   })
 
+  it('sends nothing when the upload is cancelled while the file is read', async () => {
+    const file = new File(['x'], 'a.jpg', { type: 'image/jpeg' })
+    const controller = new AbortController()
+    const read = file.arrayBuffer.bind(file)
+    vi.spyOn(file, 'arrayBuffer').mockImplementation(async () => {
+      controller.abort()
+      return read()
+    })
+    const callsBefore = vi.mocked(api.fetchApi).mock.calls.length
+
+    await expect(
+      makeClient().uploadImage(file, 'a.jpg', controller.signal)
+    ).rejects.toMatchObject({ name: 'AbortError' })
+    expect(vi.mocked(api.fetchApi).mock.calls.length).toBe(callsBefore)
+  })
+
   it('streams a file above the in-memory cap as is', async () => {
     respond(jsonResponse(200, { name: 'v.mp4', subfolder: '', type: 'input' }))
     const appendSpy = vi.spyOn(FormData.prototype, 'append')
@@ -2765,7 +2781,36 @@ describe('postMessage request timeout', () => {
       expect(lastCall().init.signal?.aborted).toBe(true)
       expect(describeAgentRequestFailure(failure)).toEqual({
         request_path: '/agent/threads/{threadId}/messages',
-        request_error: 'AgentResponseUnreadableError'
+        request_error: 'AgentResponseUnreadableError',
+        request_timed_out: true,
+        request_elapsed_s: 60
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('records a send that failed before its deadline as not timed out, with its elapsed seconds', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.mocked(api.fetchApi).mockImplementationOnce(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 2_400))
+        return jsonResponse(500, { error: 'boom' })
+      })
+
+      const caught = makeClient()
+        .postMessage('t1', { content: 'slow fail' })
+        .catch((error: unknown) => error)
+      await vi.advanceTimersByTimeAsync(2_400)
+
+      const failure = await caught
+      expect(failure).toBeInstanceOf(AgentApiError)
+      expect(describeAgentRequestFailure(failure)).toEqual({
+        request_path: '/agent/threads/{threadId}/messages',
+        request_status: 500,
+        request_error: 'AgentApiError',
+        request_timed_out: false,
+        request_elapsed_s: 2
       })
     } finally {
       vi.useRealTimers()

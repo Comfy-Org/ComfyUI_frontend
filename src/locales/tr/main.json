@@ -850,7 +850,6 @@
     "missingModelImportUnknownType": "başka bir model türü",
     "missingModelImportWillReplace": "Bu içe aktarma, şurada {model} modelinin yerini alacak:",
     "modelAssociatedWithLink": "Sağladığınız bağlantı ile ilişkili model:",
-    "modelAvailableInAllProjects": "Bu çalışma alanındaki tüm projelerde kullanılabilir",
     "modelInfo": {
       "addBaseModel": "Taban model ekle...",
       "addTag": "Etiket ekle...",
@@ -5265,7 +5264,6 @@
   },
   "projects": {
     "assetOpenError": "Bu öğe açılamadı",
-    "assetsVisibilityNotice": "Yöneticiler bu projedeki yüklenen ve oluşturulan dosyaları görebilir.",
     "copy": {
       "copied": "{project} projesine kopyalandı",
       "copiedDescription": "{name} artık {project} içinde. Özgün sürüm değişmedi.",

@@ -11,6 +11,8 @@ import {
 } from 'vitest'
 import { h } from 'vue'
 
+import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
+
 import type {
   StripePaymentCopy,
   StripePaymentPhase
@@ -24,10 +26,12 @@ const stripeMocks = vi.hoisted(() => {
   const addressMount = vi.fn()
   const addressDestroy = vi.fn()
   const addressOn = vi.fn()
+  const getAddressValue = vi.fn()
   const submit = vi.fn()
   const update = vi.fn()
   const paymentElement = { mount, destroy, on }
   const addressElement = {
+    getValue: getAddressValue,
     mount: addressMount,
     destroy: addressDestroy,
     on: addressOn
@@ -48,6 +52,7 @@ const stripeMocks = vi.hoisted(() => {
     addressMount,
     addressDestroy,
     addressOn,
+    getAddressValue,
     submit,
     update,
     create,
@@ -66,6 +71,7 @@ const COPY: StripePaymentCopy = {
   paymentMethod: 'Payment method',
   methodChoice: 'Choose a payment method',
   billingAddress: 'Billing address',
+  updateAddress: 'Update',
   alipayRenewalNote: 'Alipay renewal note',
   unavailable: 'Stripe is unavailable',
   genericError: 'Error'
@@ -74,10 +80,23 @@ const COPY: StripePaymentCopy = {
 /** What the host would send to its telemetry sink. */
 let phaseEvents: StripePaymentPhase[] = []
 
+const suggestedAddress = {
+  line1: '5 River Road',
+  line2: 'Unit 4',
+  city: 'Portland',
+  state: 'OR',
+  postal_code: '97201',
+  country: 'US'
+}
+
 function renderForm(
   amountCents = 66500,
   paymentMethodConfigurationId = 'pmc_test',
   props: {
+    quoteId?: string
+    quoteVersion?: number
+    addressOnly?: boolean
+    billingAddressPrefill?: SubscriptionPreview['billing_address_prefill']
     canSubmit?: boolean
     verificationPending?: boolean
     locked?: boolean
@@ -137,7 +156,8 @@ describe('StripePaymentForm', () => {
         ? {
             mount: stripeMocks.addressMount,
             destroy: stripeMocks.addressDestroy,
-            on: stripeMocks.addressOn
+            on: stripeMocks.addressOn,
+            getValue: stripeMocks.getAddressValue
           }
         : {
             mount: stripeMocks.mount,
@@ -617,7 +637,7 @@ describe('StripePaymentForm', () => {
     stripeMocks.submit.mockResolvedValue({
       error: { message: 'Payment details are incomplete' }
     })
-    const { emitted } = renderForm()
+    const { emitted, rerender } = renderForm()
 
     await waitFor(() => expect(stripeMocks.mount).toHaveBeenCalledTimes(1))
     await user.click(
@@ -631,7 +651,317 @@ describe('StripePaymentForm', () => {
     ).toBeTruthy()
     expect(stripeMocks.createConfirmationToken).not.toHaveBeenCalled()
     expect(emitted().confirm).toBeUndefined()
+
+    await rerender({ addressOnly: true })
+    expect(screen.queryByText('Payment details are incomplete')).toBeNull()
+    expect(stripeMocks.addressMount).toHaveBeenCalledTimes(1)
   })
+
+  it.for([
+    { country: 'US', line1: '5 River Road' },
+    { ...suggestedAddress, city: ' ' },
+    { ...suggestedAddress, state: '' },
+    { ...suggestedAddress, postal_code: '9720' },
+    { country: 'GB', line1: ' ' },
+    { country: 'GB', line1: '5 River Road' },
+    { country: 'GB', line1: '5 River Road', city: 'London' },
+    { ...suggestedAddress, country: 'CA', state: '', postal_code: 'K1A 0B1' },
+    { ...suggestedAddress, country: 'AU', state: ' ', postal_code: '2000' }
+  ])(
+    'opens the editor for an incomplete suggested address %o',
+    async (address) => {
+      const { emitted } = renderForm(3500, 'pmc_test', {
+        addressOnly: true,
+        billingAddressPrefill: address
+      })
+      await waitFor(() => expect(stripeMocks.mount).toHaveBeenCalledOnce())
+      expect(screen.queryByRole('button', { name: 'Update' })).toBeNull()
+      expect(stripeMocks.create).toHaveBeenCalledWith('address', {
+        mode: 'billing',
+        defaultValues: { address }
+      })
+      expect(emitted().billingAddressChange).toBeUndefined()
+    }
+  )
+
+  it('allows review for a complete UK address without a region', () => {
+    renderForm(3500, 'pmc_test', {
+      addressOnly: true,
+      billingAddressPrefill: {
+        country: 'GB',
+        line1: '5 River Road',
+        city: 'London',
+        postal_code: 'SW1A 1AA'
+      }
+    })
+    expect(screen.getByRole('button', { name: 'Update' })).toBeTruthy()
+  })
+
+  it('defers a hidden payment load failure until the buyer switches to card entry', async () => {
+    const { emitted, rerender } = renderForm(3500, 'pmc_test', {
+      addressOnly: true,
+      billingAddressPrefill: suggestedAddress
+    })
+    await waitFor(() => expect(stripeMocks.mount).toHaveBeenCalledOnce())
+    fireStripeElementEvent('loaderror', {
+      error: { code: 'payment_unavailable' }
+    })
+    expect(phaseEvents).toEqual([])
+    expect(emitted().billingAddressChange).toEqual([[suggestedAddress]])
+    await rerender({ addressOnly: false })
+    expect(phaseEvents).toMatchObject([
+      {
+        phase: 'payment_element_failed',
+        element: 'payment',
+        error_code: 'payment_unavailable'
+      }
+    ])
+  })
+
+  it('does not report a recovered hidden load failure on switching to a new card', async () => {
+    const { rerender } = renderForm(3500, 'pmc_test', { addressOnly: true })
+    await waitFor(() => expect(stripeMocks.mount).toHaveBeenCalledOnce())
+    fireStripeElementEvent('loaderror', {
+      error: { code: 'payment_unavailable' }
+    })
+    fireStripeElementEvent('ready')
+    await rerender({ addressOnly: false })
+    expect(phaseEvents).toEqual([
+      { phase: 'payment_element_ready', element: 'payment' }
+    ])
+  })
+
+  it('keeps a hidden payment load failure when an amount update recovers', async () => {
+    const { rerender } = renderForm(3500, 'pmc_test', { addressOnly: true })
+    await waitFor(() => expect(stripeMocks.mount).toHaveBeenCalledOnce())
+    fireStripeElementEvent('loaderror', {
+      error: { code: 'payment_unavailable' }
+    })
+    stripeMocks.update.mockRejectedValueOnce(new Error('failed update'))
+    await rerender({ amountCents: 3700 })
+    await rerender({ amountCents: 3800 })
+    expect(phaseEvents).toEqual([])
+    await rerender({ addressOnly: false })
+    expect(phaseEvents).toEqual([
+      {
+        phase: 'payment_element_failed',
+        element: 'payment',
+        element_phase: 'mount',
+        error_code: 'payment_unavailable'
+      }
+    ])
+  })
+
+  it('forgets a failed hidden amount update after the latest amount succeeds', async () => {
+    const { rerender } = renderForm(3500, 'pmc_test', { addressOnly: true })
+    await waitFor(() => expect(stripeMocks.mount).toHaveBeenCalledOnce())
+    stripeMocks.update.mockRejectedValueOnce(new Error('failed update'))
+    await rerender({ amountCents: 3700 })
+    await rerender({ amountCents: 3800 })
+    await rerender({ addressOnly: false })
+    expect(stripeMocks.update).toHaveBeenCalledTimes(2)
+    expect(
+      phaseEvents.some((event) => event.phase === 'payment_element_failed')
+    ).toBe(false)
+  })
+
+  it('quotes a saved address once on display and clears it on Update', async () => {
+    const user = userEvent.setup()
+    const { emitted, rerender } = renderForm(3500, 'pmc_test', {
+      addressOnly: true,
+      billingAddressPrefill: suggestedAddress
+    })
+    await waitFor(() => expect(stripeMocks.mount).toHaveBeenCalledOnce())
+    expect(screen.getByText('Unit 4')).toBeTruthy()
+    expect(screen.getByText('Portland, OR 97201')).toBeTruthy()
+    expect(stripeMocks.addressMount).not.toHaveBeenCalled()
+    expect(
+      screen.queryByRole('button', { name: 'Use this address' })
+    ).toBeNull()
+    expect(emitted().billingAddressChange).toEqual([[suggestedAddress]])
+    expect(stripeMocks.createConfirmationToken).not.toHaveBeenCalled()
+    await rerender({ quoteId: 'rated', billingAddressPrefill: undefined })
+    expect(emitted().billingAddressChange).toEqual([[suggestedAddress]])
+    await user.click(screen.getByRole('button', { name: 'Update' }))
+    expect(emitted().billingAddressChange).toEqual([
+      [suggestedAddress],
+      [undefined]
+    ])
+    expect(stripeMocks.create).toHaveBeenCalledWith('address', {
+      mode: 'billing',
+      defaultValues: { address: suggestedAddress }
+    })
+    const edited = { ...suggestedAddress, line1: '2 Elm Street' }
+    fireAddressElementEvent('change', {
+      complete: true,
+      value: { address: edited }
+    })
+    await rerender({
+      quoteId: 'edited',
+      billingAddressPrefill: suggestedAddress
+    })
+    expect(stripeMocks.addressMount).toHaveBeenCalledOnce()
+    expect(emitted().billingAddressChange).toEqual([
+      [suggestedAddress],
+      [undefined],
+      [edited]
+    ])
+    expect(screen.queryByText('Unit 4')).toBeNull()
+  })
+
+  it('switching to a new card opens a prefilled editor and invalidates the saved quote', async () => {
+    const { emitted, rerender } = renderForm(3500, 'pmc_test', {
+      addressOnly: true,
+      billingAddressPrefill: suggestedAddress
+    })
+    await waitFor(() => expect(stripeMocks.mount).toHaveBeenCalledOnce())
+    await rerender({ addressOnly: false, billingAddressPrefill: undefined })
+    expect(emitted().billingAddressChange).toEqual([
+      [suggestedAddress],
+      [undefined]
+    ])
+    expect(stripeMocks.create).toHaveBeenCalledWith('address', {
+      mode: 'billing',
+      defaultValues: { address: suggestedAddress }
+    })
+    await rerender({ addressOnly: true })
+    expect(stripeMocks.addressMount).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('button', { name: 'Update' })).toBeNull()
+  })
+
+  it('opens the editor directly for a new card with an address and for a saved card without one', async () => {
+    const first = renderForm(3500, 'pmc_test', {
+      billingAddressPrefill: suggestedAddress
+    })
+    await waitFor(() => expect(stripeMocks.addressMount).toHaveBeenCalledOnce())
+    expect(stripeMocks.create).toHaveBeenCalledWith('address', {
+      mode: 'billing',
+      defaultValues: { address: suggestedAddress }
+    })
+    expect(first.emitted().billingAddressChange).toBeUndefined()
+    first.unmount()
+    renderForm(3500, 'pmc_test', { addressOnly: true })
+    await waitFor(() =>
+      expect(stripeMocks.addressMount).toHaveBeenCalledTimes(2)
+    )
+    expect(stripeMocks.create).toHaveBeenLastCalledWith('address', {
+      mode: 'billing'
+    })
+    expect(screen.queryByRole('button', { name: 'Update' })).toBeNull()
+  })
+
+  it.for([true, false])(
+    'reads an untouched prefill on ready and quotes only complete addresses (%s)',
+    async (complete) => {
+      stripeMocks.getAddressValue.mockResolvedValueOnce({
+        complete,
+        value: { address: suggestedAddress }
+      })
+      const { emitted } = renderForm(3500, 'pmc_test', {
+        billingAddressPrefill: suggestedAddress
+      })
+      await waitFor(() =>
+        expect(stripeMocks.addressMount).toHaveBeenCalledOnce()
+      )
+      fireAddressElementEvent('ready')
+      await Promise.resolve()
+      expect(stripeMocks.getAddressValue).toHaveBeenCalledOnce()
+      expect(emitted().billingAddressChange).toEqual(
+        complete ? [[suggestedAddress]] : undefined
+      )
+    }
+  )
+
+  it('keeps an edit made before the prefill read finishes', async () => {
+    let finish: (value: unknown) => void = () => {}
+    stripeMocks.getAddressValue.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve
+      })
+    )
+    const { emitted } = renderForm(3500, 'pmc_test', {
+      billingAddressPrefill: suggestedAddress
+    })
+    await waitFor(() => expect(stripeMocks.addressMount).toHaveBeenCalledOnce())
+    fireAddressElementEvent('ready')
+    const changed = { ...suggestedAddress, postal_code: '97202' }
+    fireAddressElementEvent('change', {
+      complete: true,
+      value: { address: changed }
+    })
+    finish({ complete: true, value: { address: suggestedAddress } })
+    await Promise.resolve()
+    expect(emitted().billingAddressChange).toEqual([[changed]])
+  })
+
+  it('offers recovery when the prefill cannot be read', async () => {
+    stripeMocks.getAddressValue.mockRejectedValueOnce(new Error('unavailable'))
+    renderForm(3500, 'pmc_test', { billingAddressPrefill: suggestedAddress })
+    await waitFor(() => expect(stripeMocks.addressMount).toHaveBeenCalledOnce())
+    fireAddressElementEvent('ready')
+    await waitFor(() =>
+      expect(phaseEvents).toContainEqual({
+        phase: 'payment_element_failed',
+        element: 'address',
+        element_phase: 'mount'
+      })
+    )
+  })
+
+  it('reports only complete address details and clears an incomplete edit', async () => {
+    const { emitted } = renderForm()
+    await waitFor(() => expect(stripeMocks.addressMount).toHaveBeenCalledOnce())
+    const address = {
+      line1: '123 Market Street',
+      city: 'San Francisco',
+      state: 'CA',
+      postal_code: '94105',
+      country: 'US'
+    }
+    fireAddressElementEvent('change', {
+      complete: true,
+      value: { address, name: 'Test Buyer' }
+    })
+    fireAddressElementEvent('change', { complete: false, value: { address } })
+    expect(emitted().billingAddressChange).toEqual([[address], [undefined]])
+  })
+
+  it.for([
+    { quoteId: 'new', quoteVersion: 1 },
+    { quoteId: 'old', quoteVersion: 2 }
+  ])(
+    'drops a token minted before a tax quote changes to %o',
+    async (replacement) => {
+      let resolveToken: (value: unknown) => void = () => {}
+      stripeMocks.createConfirmationToken.mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveToken = resolve
+        })
+      )
+      const { emitted, rerender } = renderForm(2173, 'pmc_test', {
+        quoteId: 'old',
+        quoteVersion: 1
+      })
+      await waitFor(() => expect(stripeMocks.mount).toHaveBeenCalledOnce())
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Pay and subscribe' })
+      )
+      await waitFor(() =>
+        expect(stripeMocks.createConfirmationToken).toHaveBeenCalledOnce()
+      )
+      await rerender(replacement)
+      resolveToken({
+        confirmationToken: {
+          id: 'ctoken_old',
+          payment_method_preview: { type: 'card' }
+        }
+      })
+      await waitFor(() =>
+        expect(emitted().submittingChange).toEqual([[true], [false]])
+      )
+      expect(emitted().confirm).toBeUndefined()
+    }
+  )
 
   it('shows Stripe confirmation-token errors without leaving the form', async () => {
     const user = userEvent.setup()
@@ -737,7 +1067,8 @@ describe('StripePaymentForm payment method configuration', () => {
         ? {
             mount: stripeMocks.addressMount,
             destroy: stripeMocks.addressDestroy,
-            on: stripeMocks.addressOn
+            on: stripeMocks.addressOn,
+            getValue: stripeMocks.getAddressValue
           }
         : {
             mount: stripeMocks.mount,

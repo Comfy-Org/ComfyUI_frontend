@@ -18,6 +18,7 @@ import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useExecutionErrorStore } from './executionErrorStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useBottomPanelStore } from './workspace/bottomPanelStore'
@@ -128,6 +129,7 @@ function workspaceStoreSetup() {
   }
 
   const executionErrorStore = useExecutionErrorStore()
+  const canvasStore = useCanvasStore()
 
   return {
     spinner,
@@ -146,8 +148,16 @@ function workspaceStoreSetup() {
     bottomPanel,
     user: partialUserStore,
 
-    lastNodeErrors: computed(() => executionErrorStore.lastNodeErrors),
-    lastExecutionError: computed(() => executionErrorStore.lastExecutionError),
+    lastNodeErrors: computed(() =>
+      canvasStore.rootGraphId
+        ? executionErrorStore.nodeErrorsFor(canvasStore.rootGraphId)
+        : null
+    ),
+    lastExecutionError: computed(() =>
+      canvasStore.rootGraphId
+        ? executionErrorStore.executionErrorFor(canvasStore.rootGraphId)
+        : null
+    ),
 
     registerSidebarTab,
     registerSidebarTabForExtension,

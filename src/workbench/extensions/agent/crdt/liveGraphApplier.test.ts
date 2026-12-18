@@ -61,6 +61,7 @@ import {
   readDocWidgetValue
 } from './liveGraphApplier'
 import type {
+  HeldLinkInput,
   LiveGraphApplierDeps,
   RemoteApplyContext
 } from './liveGraphApplier'
@@ -2633,6 +2634,36 @@ describe('LiveGraphApplier', () => {
     expect(widget.value).toBe(42)
   })
 
+  it('restores the document link into an input a rejected connect replaced', () => {
+    const { graph, doc, applier, applyCollected } = setup({
+      nodes: [sourceNode(1), sinkNode(2), sourceNode(3)],
+      links: [[7, 1, 0, 2, 0, 'IMAGE']]
+    })
+    applyCollected()
+    const target = graph.getNodeById(toNodeId(2))
+    const local = graph.getNodeById(toNodeId(3))?.connect(0, target, 0)
+    if (!local) throw new Error('local link was not created')
+    expect(graph.links.has(toLinkId(7))).toBe(false)
+
+    applier.applyChanges(
+      doc,
+      changesForRejectedOps(doc, [
+        fromPartial<Op>({
+          op: 'connect',
+          link_id: Number(local.id),
+          from_node: 3,
+          from_slot: 0,
+          to_node: 2,
+          to_slot: 0
+        })
+      ]),
+      CONTEXT
+    )
+
+    expect(target?.inputs[0]?.link).toBe(toLinkId(7))
+    expect(graph.links.has(local.id)).toBe(false)
+  })
+
   it('reverts only the rejected flag register', () => {
     const { graph, doc, applier, applyCollected } = setup({
       nodes: [sourceNode(1, { flags: { pinned: true } })],
@@ -4215,6 +4246,111 @@ describe('LiveGraphApplier', () => {
         })
       )
     })
+  })
+
+  it('leaves an input alone while a local link edit on it waits to be sent', () => {
+    let waiting = true
+    const held: HeldLinkInput[] = []
+    const { graph, doc, applyCollected, applyEdit } = setup(
+      {
+        nodes: [sourceNode(1), sinkNode(2), sourceNode(3)],
+        links: []
+      },
+      {
+        holdsLocalLink: (input) => {
+          held.push(input)
+          return waiting && input.nodeId === '2' && input.inputName === 'image'
+        }
+      }
+    )
+    applyCollected()
+    const target = graph.getNodeById(toNodeId(2))
+    const local = graph.getNodeById(toNodeId(3))?.connect(0, target, 0)
+    if (!local) throw new Error('local link was not created')
+
+    applyEdit(() => {
+      linksMap(doc).set('7', [7, 1, 0, 2, 0, 'IMAGE'])
+    })
+    expect(target?.inputs[0]?.link).toBe(local.id)
+    expect(graph.links.has(toLinkId(7))).toBe(false)
+    expect(held.at(-1)).toEqual({
+      graphId: graph.id,
+      nodeId: '2',
+      inputName: 'image',
+      linkId: 7
+    })
+    expect(reportError).not.toHaveBeenCalled()
+
+    waiting = false
+    applyEdit(() => {
+      linksMap(doc).set('8', [8, 1, 0, 2, 0, 'IMAGE'])
+    })
+    expect(target?.inputs[0]?.link).toBe(toLinkId(8))
+  })
+
+  it('mints a later local link above a document link it held back', () => {
+    const { graph, doc, applyCollected, applyEdit } = setup(
+      {
+        nodes: [sourceNode(1), sinkNode(2), sourceNode(3), sinkNode(4)],
+        links: []
+      },
+      { holdsLocalLink: ({ nodeId }) => nodeId === '2' }
+    )
+    applyCollected()
+    applyEdit(() => {
+      linksMap(doc).set('70', [70, 1, 0, 2, 0, 'IMAGE'])
+    })
+    expect(graph.links.has(toLinkId(70))).toBe(false)
+
+    const local = graph
+      .getNodeById(toNodeId(3))
+      ?.connect(0, graph.getNodeById(toNodeId(4)), 0)
+    expect(local?.id).toBeGreaterThan(70)
+  })
+
+  it('holds a document link by the live input name when the document lists no inputs', () => {
+    const { graph, doc, applyCollected, applyEdit } = setup(
+      {
+        nodes: [sourceNode(1), sinkNode(2), sourceNode(3)],
+        links: []
+      },
+      {
+        holdsLocalLink: ({ nodeId, inputName }) =>
+          nodeId === '2' && inputName === 'image'
+      }
+    )
+    applyCollected()
+    const target = graph.getNodeById(toNodeId(2))
+    const local = graph.getNodeById(toNodeId(3))?.connect(0, target, 0)
+    if (!local) throw new Error('local link was not created')
+
+    applyEdit(() => {
+      nodesMap(doc).get('2')?.delete('inputs')
+      linksMap(doc).set('7', [7, 1, 0, 2, 0, 'IMAGE'])
+    })
+    expect(target?.inputs[0]?.link).toBe(local.id)
+    expect(graph.links.has(toLinkId(7))).toBe(false)
+  })
+
+  it('keeps a waiting local link when a reset replaces the graph', () => {
+    const { graph, doc, collector, applier, applyCollected } = setup(
+      {
+        nodes: [sourceNode(1), sinkNode(2), sourceNode(3)],
+        links: []
+      },
+      { holdsLocalLink: ({ nodeId }) => nodeId === '2' }
+    )
+    applyCollected()
+    const target = graph.getNodeById(toNodeId(2))
+    const local = graph.getNodeById(toNodeId(3))?.connect(0, target, 0)
+    if (!local) throw new Error('local link was not created')
+
+    doc.transact(() => {
+      linksMap(doc).set('7', [7, 1, 0, 2, 0, 'IMAGE'])
+    })
+    applier.applyChanges(doc, collector.take(), CONTEXT, 'replace')
+    expect(target?.inputs[0]?.link).toBe(local.id)
+    expect(graph.links.has(toLinkId(7))).toBe(false)
   })
 
   it('mints a later local link above every document link id', () => {

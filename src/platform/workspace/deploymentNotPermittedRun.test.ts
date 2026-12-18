@@ -78,6 +78,7 @@ describe('handledDeploymentNotPermitted', () => {
     })
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
+      pick_required: false,
       items: []
     } satisfies WorkspaceDeploymentList)
   })
@@ -99,6 +100,7 @@ describe('handledDeploymentNotPermitted', () => {
 
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
+      pick_required: false,
       items: [
         {
           deployment_id: 'dep-other',
@@ -347,6 +349,7 @@ describe('handledDeploymentNotPermitted', () => {
 
     const validListing: WorkspaceDeploymentList = {
       builds_visible: true,
+      pick_required: false,
       items: [
         {
           deployment_id: 'dep-other',

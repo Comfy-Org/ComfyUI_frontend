@@ -850,7 +850,6 @@
     "missingModelImportUnknownType": "outro tipo de modelo",
     "missingModelImportWillReplace": "Esta importação irá substituir {model} em:",
     "modelAssociatedWithLink": "O modelo associado ao link fornecido:",
-    "modelAvailableInAllProjects": "Disponível em todos os projetos neste espaço de trabalho",
     "modelInfo": {
       "addBaseModel": "Adicionar modelo base...",
       "addTag": "Adicionar tag...",
@@ -5265,7 +5264,6 @@
   },
   "projects": {
     "assetOpenError": "Não foi possível abrir este item",
-    "assetsVisibilityNotice": "Os administradores podem ver os arquivos enviados e gerados neste projeto.",
     "copy": {
       "copied": "Copiado para {project}",
       "copiedDescription": "{name} agora está em {project}. O original não foi alterado.",

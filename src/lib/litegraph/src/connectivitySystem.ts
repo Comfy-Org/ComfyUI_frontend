@@ -20,6 +20,7 @@ import type {
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { SUBGRAPH_INPUT_ID, SUBGRAPH_OUTPUT_ID } from './constants'
+import { idMintModeFor } from './docBoundGraphs'
 import { linkIdReservations, mintLinkId } from './idAllocation'
 import { NullGraphError } from './infrastructure/NullGraphError'
 import { LLink, replaceLinkTopology, slotFloatingLinks } from './LLink'
@@ -301,7 +302,8 @@ export function connectSlots(
     if (replacingLink) graph.afterChange()
     return null
   }
-  const linkId = requestedId ?? mintLinkId(graph.state, reservedIds)
+  const linkId =
+    requestedId ?? mintLinkId(graph.state, reservedIds, idMintModeFor(graph))
 
   const link = new LLink(
     linkId,

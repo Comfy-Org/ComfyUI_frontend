@@ -1,4 +1,4 @@
-import type { ListAssetsResponse } from '@comfyorg/ingest-types'
+import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
 
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { generateOutputAssets } from '@e2e/fixtures/data/assetFixtures'
@@ -8,6 +8,7 @@ const PAGE_SIZE = 8
 const PAGED_ASSETS_NEWEST_FIRST = generateOutputAssets(400).reverse()
 
 export const NEWEST_PAGED_ASSET_ID = PAGED_ASSETS_NEWEST_FIRST[0].id
+export const OLDEST_PAGED_ASSET_ID = PAGED_ASSETS_NEWEST_FIRST.at(-1)!.id
 
 /** Position of an asset in the source list, by the id its card carries. */
 export function pagedAssetPosition(id: string) {
@@ -18,20 +19,29 @@ export function pagedAssetPosition(id: string) {
   return position
 }
 
-function pageFor(url: URL): { response: ListAssetsResponse; start: number } {
+function sortedFor(url: URL, newestFirst: Asset[]) {
+  return url.searchParams.get('order') === 'asc'
+    ? newestFirst.toReversed()
+    : newestFirst
+}
+
+function pageFor(
+  url: URL,
+  served: Asset[]
+): { response: ListAssetsResponse; start: number } {
   const after = url.searchParams.get('after')
   const start = after
-    ? PAGED_ASSETS_NEWEST_FIRST.findIndex((asset) => asset.id === after) + 1
+    ? served.findIndex((asset) => asset.id === after) + 1
     : Number(url.searchParams.get('offset') ?? '0')
   const end = start + PAGE_SIZE
-  const page = PAGED_ASSETS_NEWEST_FIRST.slice(start, end)
-  const hasMore = end < PAGED_ASSETS_NEWEST_FIRST.length
+  const page = served.slice(start, end)
+  const hasMore = end < served.length
 
   return {
     start,
     response: {
       assets: page,
-      total: PAGED_ASSETS_NEWEST_FIRST.length,
+      total: served.length,
       has_more: hasMore,
       next_cursor: hasMore ? page.at(-1)?.id : undefined
     }
@@ -48,6 +58,8 @@ export interface PagedAssets {
   furthestServed(): number
   /** Assets remain beyond the furthest page served. */
   canPageFurther(): boolean
+  /** Makes the server list one more asset, newer than all the others. */
+  addNewest(): void
 }
 
 export const pagedAssetsFixture = comfyPageFixture.extend<{
@@ -57,11 +69,12 @@ export const pagedAssetsFixture = comfyPageFixture.extend<{
   pagedAssets: [
     async ({ page }, use) => {
       const starts: number[] = []
+      const served = [...PAGED_ASSETS_NEWEST_FIRST]
       const pattern = /\/api\/assets(?:\?.*)?$/
 
       await page.route(pattern, (route) => {
         const url = new URL(route.request().url())
-        const { response, start } = pageFor(url)
+        const { response, start } = pageFor(url, sortedFor(url, served))
         if (isGeneratedGridQuery(url)) starts.push(start)
         return route.fulfill({
           status: 200,
@@ -75,7 +88,10 @@ export const pagedAssetsFixture = comfyPageFixture.extend<{
       await use({
         furthestServed,
         canPageFurther: () =>
-          furthestServed() + PAGE_SIZE < PAGED_ASSETS_NEWEST_FIRST.length
+          furthestServed() + PAGE_SIZE < PAGED_ASSETS_NEWEST_FIRST.length,
+        addNewest: () => {
+          served.unshift({ ...served[0], id: 'gen-output-added' })
+        }
       })
 
       await page.unroute(pattern)

@@ -850,7 +850,6 @@
     "missingModelImportUnknownType": "סוג מודל אחר",
     "missingModelImportWillReplace": "ייבוא זה יחליף את {model} ב:",
     "modelAssociatedWithLink": "המודל המשויך לקישור שסיפקת:",
-    "modelAvailableInAllProjects": "זמין בכל הפרויקטים במרחב עבודה זה",
     "modelInfo": {
       "addBaseModel": "הוסף מודל בסיס...",
       "addTag": "הוסף תגית...",
@@ -5265,7 +5264,6 @@
   },
   "projects": {
     "assetOpenError": "לא ניתן לפתוח פריט זה",
-    "assetsVisibilityNotice": "מנהלים יכולים לראות קבצים שהועלו ונוצרו בפרויקט זה.",
     "copy": {
       "copied": "הועתק אל {project}",
       "copiedDescription": "{name} נמצא כעת ב-{project}. המקור לא השתנה.",

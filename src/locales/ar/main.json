@@ -850,7 +850,6 @@
     "missingModelImportUnknownType": "نوع نموذج آخر",
     "missingModelImportWillReplace": "سيؤدي هذا الاستيراد إلى استبدال {model} في:",
     "modelAssociatedWithLink": "النموذج المرتبط بالرابط الذي قدمته:",
-    "modelAvailableInAllProjects": "متاح في جميع المشاريع ضمن مساحة العمل هذه",
     "modelInfo": {
       "addBaseModel": "أضف نموذجًا أساسيًا...",
       "addTag": "أضف وسمًا...",
@@ -5265,7 +5264,6 @@
   },
   "projects": {
     "assetOpenError": "تعذر فتح هذا العنصر",
-    "assetsVisibilityNotice": "يمكن للمسؤولين رؤية الملفات المرفوعة والمُنشأة في هذا المشروع.",
     "copy": {
       "copied": "تم النسخ إلى {project}",
       "copiedDescription": "{name} موجود الآن في {project}. لم يتغير الأصل.",

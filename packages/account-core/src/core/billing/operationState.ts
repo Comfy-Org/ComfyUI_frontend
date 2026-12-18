@@ -176,6 +176,7 @@ export interface BillingOperationReceipt {
   readonly autoTopUpActivation?: NonNullable<
     BillingOpStatus['auto_top_up_activation']
   >
+  readonly autoTopUpActivationReason?: 'consent_changed'
   readonly chargeBreakdown?: BillingChargeBreakdown
   readonly creditsAdded?: number
   readonly plan?: BillingOperationPlan
@@ -350,6 +351,10 @@ function receiptOf(
     ...(status.auto_top_up_activation === undefined
       ? {}
       : { autoTopUpActivation: status.auto_top_up_activation }),
+    ...(status.auto_top_up_activation === 'failed' &&
+    status.auto_top_up_activation_reason === 'consent_changed'
+      ? { autoTopUpActivationReason: status.auto_top_up_activation_reason }
+      : {}),
     ...(status.charge_breakdown === undefined
       ? {}
       : { chargeBreakdown: status.charge_breakdown }),

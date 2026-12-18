@@ -32,6 +32,7 @@ const D2 = 'dep-a2a2a2a2-0000-4000-8000-000000000002'
 
 const booted: WorkspaceDeploymentList = {
   builds_visible: true,
+  pick_required: false,
   picked_deployment_id: D2,
   pick_source: 'browser',
   items: [
