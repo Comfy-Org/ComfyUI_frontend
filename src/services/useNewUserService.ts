@@ -96,7 +96,7 @@ function _useNewUserService() {
       return
     }
 
-    await settingStore.set(
+    settingStore.setInBackground(
       'Comfy.InstalledVersion',
       __COMFYUI_FRONTEND_VERSION__
     )

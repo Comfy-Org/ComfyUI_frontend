@@ -71,12 +71,7 @@ describe('sendsToSso', () => {
 describe('discoverSso', () => {
   it.for<{ name: string; response: () => Response; expected: SsoDiscovery }>([
     {
-      name: 'an SSO domain names its organization',
-      response: () => json(200, { sso: true, organization_name: 'Acme' }),
-      expected: { kind: 'sso', required: true, organizationName: 'Acme' }
-    },
-    {
-      name: 'an SSO domain without a name is still SSO',
+      name: 'an SSO domain signs in through its organization',
       response: () => json(200, { sso: true }),
       expected: { kind: 'sso', required: true }
     },

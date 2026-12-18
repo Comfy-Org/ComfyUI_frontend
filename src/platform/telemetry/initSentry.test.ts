@@ -392,6 +392,36 @@ it('tags every Sentry event with the frontend commit', () => {
     tags: { frontend_commit: __COMFYUI_FRONTEND_COMMIT__ }
   })
   expect(initOptions(false).initialScope).toEqual({
-    tags: { frontend_commit: __COMFYUI_FRONTEND_COMMIT__ }
+    tags: expect.objectContaining({
+      frontend_commit: __COMFYUI_FRONTEND_COMMIT__
+    })
+  })
+})
+
+it.for(['electronAPI', '__comfyDesktop2'])(
+  'identifies Desktop from the %s bridge on local Sentry events',
+  (bridge) => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32')
+    vi.stubGlobal(bridge, {})
+    expect(initOptions(false).initialScope).toEqual({
+      tags: {
+        frontend_commit: __COMFYUI_FRONTEND_COMMIT__,
+        distribution: __DISTRIBUTION__,
+        desktop_host: 'true',
+        os_platform: 'Win32'
+      }
+    })
+  }
+)
+
+it('reports a browser host and unknown platform when neither is exposed', () => {
+  vi.spyOn(navigator, 'platform', 'get').mockReturnValue('')
+  expect(initOptions(false).initialScope).toEqual({
+    tags: {
+      frontend_commit: __COMFYUI_FRONTEND_COMMIT__,
+      distribution: __DISTRIBUTION__,
+      desktop_host: 'false',
+      os_platform: 'unknown'
+    }
   })
 })

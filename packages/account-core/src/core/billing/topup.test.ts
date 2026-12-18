@@ -857,6 +857,40 @@ describe('createHostedTopupCheckout', () => {
     expect(routes()).not.toContain(`POST ${TOPUP_CHECKOUT_ROUTE}`)
   })
 
+  it('posts only to the purchase route even if an older server rejects it', async () => {
+    const { command, answer, calls, routes } = harness()
+    const route = '/billing/topup/checkout/purchase'
+    answer('POST', route, httpStatus(404))
+    await expect(
+      command.createHostedTopupCheckout({
+        amountCents: 2000,
+        returnUrl: RETURN_URL,
+        purchaseId: 'tpp_original'
+      })
+    ).resolves.toEqual({ status: 'error', code: 'NOT_AVAILABLE' })
+
+    expect(routes().filter((request) => request.startsWith('POST'))).toEqual([
+      'POST /billing/topup/checkout/purchase'
+    ])
+    expect(postedBodies(calls)[0].body).toEqual({
+      amount_cents: 2000,
+      return_url: RETURN_URL,
+      purchase_id: 'tpp_original'
+    })
+  })
+
+  it('rejects an empty hosted purchase binding before network reads', async () => {
+    const { command, calls } = harness()
+    await expect(
+      command.createHostedTopupCheckout({
+        amountCents: 2000,
+        returnUrl: RETURN_URL,
+        purchaseId: ''
+      })
+    ).resolves.toEqual({ status: 'error', code: 'REQUEST_FAILED' })
+    expect(calls).toHaveLength(0)
+  })
+
   it('rejects an amount or return URL outside the generated contract without sending anything', async () => {
     const { command, calls } = harness()
 
@@ -1177,6 +1211,24 @@ describe('quoteTopup', () => {
       code
     })
   })
+
+  it.for([true, false])(
+    'preserves hosted checkout required = %s',
+    async (required) => {
+      const { command, answer } = harness()
+      answer(
+        'POST',
+        TOPUP_QUOTE_ROUTE,
+        httpOk({ ...QUOTE, hosted_checkout_required: required })
+      )
+      await expect(
+        command.quoteTopup({ amountCents: 2500 })
+      ).resolves.toMatchObject({
+        status: 'ok',
+        value: { hostedCheckoutRequired: required }
+      })
+    }
+  )
 
   it('carries the payment configuration the server quotes for a pay-once card form', async () => {
     const { command, answer } = harness()

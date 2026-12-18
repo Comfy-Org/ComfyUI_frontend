@@ -3,7 +3,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, toValue } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import type {
@@ -18,6 +18,9 @@ import { canManageBillingFact } from '@/platform/billing/composables/__mocks__/u
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatformHandoff'
 import { useAutoTopUpBannerKind } from '@/platform/billing/composables/useAutoTopUpBannerKind'
+import { useAutoTopUpTaxFacts } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
+import type { AutoTopUpSkippedReload } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
@@ -33,6 +36,10 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   }
 }))
 vi.mock(import('@/platform/billing/composables/useAutoTopUpBannerKind'))
+vi.mock(import('@/platform/billing/composables/useAutoTopUpTaxFacts'))
+vi.mock(import('@/platform/workspace/ports/workspaceIdentity'), () => ({
+  useWorkspaceIdentity: () => fromPartial({ activeWorkspaceId: 'ws-billing' })
+}))
 vi.mock(import('@/platform/billing/composables/usePlatformHandoff'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -65,6 +72,9 @@ function arrange(options: {
   canManageBilling?: boolean
   canManageSubscription?: boolean
   autoTopUp?: 'autoTopUpFailed' | 'autoTopUpOff'
+  skippedReload?: AutoTopUpSkippedReload
+  suppressed?: boolean
+  linkPerDestination?: boolean
   throughHandoff?: boolean
   workspaceType?: 'personal' | 'team'
   addCreditsVariant?: 'secondary' | 'inverted'
@@ -78,9 +88,21 @@ function arrange(options: {
     ),
     open
   })
+  if (options.linkPerDestination) {
+    vi.mocked(usePlatformBillingLink).mockImplementation((path) => ({
+      href: computed(() => `https://platform.test${toValue(path)}`),
+      button: computed(() => ({ as: 'button' })),
+      open: vi.fn()
+    }))
+  }
   vi.mocked(useAutoTopUpBannerKind).mockReturnValue(
     computed(() => options.autoTopUp ?? null)
   )
+  const skippedReload = ref(options.skippedReload ?? null)
+  vi.mocked(useAutoTopUpTaxFacts).mockReturnValue({
+    limitIncludesTax: computed(() => pendingServerFact('BE-29598', false)),
+    skippedReload: computed(() => skippedReload.value)
+  })
   distribution.isCloud = options.isCloud ?? false
   vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled =
     options.unified ?? true
@@ -115,7 +137,10 @@ function arrange(options: {
   workspace.workspaceType = computed(() => options.workspaceType ?? 'personal')
 
   render(CreditBannerHarness, {
-    props: { addCreditsVariant: options.addCreditsVariant },
+    props: {
+      addCreditsVariant: options.addCreditsVariant,
+      suppressed: options.suppressed
+    },
     global: {
       plugins: [
         createI18n({
@@ -127,7 +152,7 @@ function arrange(options: {
     }
   })
 
-  return { subscription, balance }
+  return { subscription, balance, skippedReload }
 }
 
 describe('useCreditBanner', () => {
@@ -770,5 +795,149 @@ describe('useCreditBanner', () => {
     expect(open).toHaveBeenCalledOnce()
     expect(within(banner).queryByRole('link')).not.toBeInTheDocument()
     expect(banner.innerHTML).not.toContain('platform.test')
+  })
+
+  describe('skipped auto top-up', () => {
+    const OVER_LIMIT: AutoTopUpSkippedReload = {
+      id: 'skip_1',
+      skipped_at: '2027-01-14T08:00:00Z',
+      reason: 'monthly_limit',
+      attempted_total_cents: 2173,
+      remaining_limit_cents: 2172,
+      action: 'change_monthly_limit'
+    }
+    const NO_ADDRESS: AutoTopUpSkippedReload = {
+      id: 'skip_2',
+      skipped_at: '2027-01-14T08:00:00Z',
+      reason: 'billing_address_missing',
+      action: 'update_billing_address'
+    }
+
+    function openedDestinations(): unknown[] {
+      const opens = vi.mocked(usePlatformBillingLink).mock.results
+      return vi
+        .mocked(usePlatformBillingLink)
+        .mock.calls.filter(
+          (_, index) => vi.mocked(opens[index].value.open).mock.calls.length > 0
+        )
+        .map(([, destination]) => toValue(destination))
+    }
+
+    it('shows no skipped notice while billing reports no skipped reload', () => {
+      arrange({ isCloud: true })
+
+      expect(
+        screen.queryByTestId('billing-banner-autoTopUpSkipped')
+      ).not.toBeInTheDocument()
+    })
+
+    it.for([
+      {
+        case: 'over the monthly limit',
+        skippedReload: OVER_LIMIT,
+        title: 'Auto top-up skipped',
+        body: 'This top-up would cost $21.73 with tax, which is more than the $21.72 left in your monthly limit. You weren’t charged.',
+        action: 'Change monthly limit',
+        href: 'https://platform.test/profile/billing',
+        opened: [{ target: 'auto_top_up', action: 'manage' }]
+      },
+      {
+        case: 'without a billing address',
+        skippedReload: NO_ADDRESS,
+        title: 'Auto top-up needs your billing address',
+        body: 'We can’t work out tax without a billing address, so we skipped this top-up. You weren’t charged.',
+        action: 'Update billing address',
+        href: `${window.location.origin}/?settings=plan-credits&workspace=ws-billing`,
+        opened: []
+      }
+    ] as const)(
+      'explains a reload skipped $case and links to its fix',
+      async ({ skippedReload, title, body, action, href, opened }) => {
+        arrange({ isCloud: true, skippedReload, linkPerDestination: true })
+        const banner = screen.getByTestId('billing-banner-autoTopUpSkipped')
+        const link = within(banner).getByRole('link', { name: action })
+        link.addEventListener('click', (event) => event.preventDefault())
+
+        await userEvent.click(link)
+
+        expect(banner).toHaveTextContent(title)
+        expect(banner).toHaveTextContent(body)
+        expect(link).toHaveAttribute('href', href)
+        expect(openedDestinations()).toEqual(opened)
+      }
+    )
+
+    it.for([
+      { ...OVER_LIMIT, action: null },
+      { ...NO_ADDRESS, action: null }
+    ] as const)(
+      'offers no fix for $reason when billing permits none',
+      (skippedReload) => {
+        arrange({ isCloud: true, skippedReload })
+
+        const banner = screen.getByTestId('billing-banner-autoTopUpSkipped')
+        expect(within(banner).queryByRole('link')).not.toBeInTheDocument()
+        expect(within(banner).queryByRole('button')).not.toBeInTheDocument()
+      }
+    )
+
+    it('keeps a missing address apart from the monthly limit', () => {
+      arrange({ isCloud: true, skippedReload: NO_ADDRESS })
+
+      const banner = screen.getByTestId('billing-banner-autoTopUpSkipped')
+      expect(banner).not.toHaveTextContent('monthly limit')
+      expect(
+        within(banner).queryByRole('link', { name: 'Change monthly limit' })
+      ).not.toBeInTheDocument()
+    })
+
+    it('shows one notice when billing reports the same skipped reload again', async () => {
+      const { skippedReload } = arrange({
+        isCloud: true,
+        skippedReload: OVER_LIMIT
+      })
+
+      skippedReload.value = { ...OVER_LIMIT }
+      await nextTick()
+
+      expect(
+        screen.getAllByTestId('billing-banner-autoTopUpSkipped')
+      ).toHaveLength(1)
+    })
+
+    it('ranks a failed auto top-up above a skipped one', () => {
+      arrange({
+        isCloud: true,
+        autoTopUp: 'autoTopUpFailed',
+        skippedReload: OVER_LIMIT
+      })
+
+      expect(screen.getByTestId('billing-banner-autoTopUp')).toBeInTheDocument()
+      expect(
+        screen.queryByTestId('billing-banner-autoTopUpSkipped')
+      ).not.toBeInTheDocument()
+    })
+
+    it('ranks a skipped auto top-up above low credits', () => {
+      arrange({
+        skippedReload: OVER_LIMIT,
+        balance: { amountMicros: 500, currency: 'usd', lowBalance: true }
+      })
+
+      expect(
+        screen.getByTestId('billing-banner-autoTopUpSkipped')
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByTestId('billing-banner-credit')
+      ).not.toBeInTheDocument()
+    })
+
+    it('hides the skipped notice behind a suppressing banner', () => {
+      arrange({ isCloud: true, skippedReload: OVER_LIMIT, suppressed: true })
+
+      expect(
+        screen.queryByTestId('billing-banner-autoTopUpSkipped')
+      ).not.toBeInTheDocument()
+    })
   })
 })

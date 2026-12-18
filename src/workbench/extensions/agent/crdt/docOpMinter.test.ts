@@ -13,6 +13,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
+import { asAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
 import { isRootGraphDocBound } from '@/lib/litegraph/src/docBoundGraphs'
 import {
   emitGraphIntent,
@@ -2314,6 +2315,50 @@ describe('attachDocOpMinter', () => {
         inner_widget: 'steps'
       }
     ])
+  })
+
+  it('refuses an interior widget write on a definition with several instances', async () => {
+    const subgraph = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    const first = createTestSubgraphNode(subgraph)
+    const second = createTestSubgraphNode(subgraph)
+    const interior = new TestSource()
+    withGraphIntentSource('load', () => {
+      graph.add(first)
+      graph.add(second)
+      subgraph.add(interior)
+    })
+    interior.widgets![0].value = 3
+    await afterFlush()
+
+    expect(minted).toEqual([])
+    expect(reportedErrorTypes()).toEqual([
+      'agent_crdt_unrepresentable_subgraph_set_widget'
+    ])
+    expect(refusals).toEqual([[interior.id, 'steps']])
+  })
+
+  it('reports but shows no notice when value control writes a shared interior widget', async () => {
+    const subgraph = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    const first = createTestSubgraphNode(subgraph)
+    const second = createTestSubgraphNode(subgraph)
+    const interior = new TestSource()
+    withGraphIntentSource('load', () => {
+      graph.add(first)
+      graph.add(second)
+      subgraph.add(interior)
+    })
+    asAutomaticWidgetWrite(() => {
+      interior.widgets![0].value = 3
+    })
+    await afterFlush()
+
+    expect(minted).toEqual([])
+    expect(reportedErrorTypes()).toEqual([
+      'agent_crdt_unrepresentable_subgraph_set_widget'
+    ])
+    expect(refusals).toEqual([])
   })
 
   function seedPromotedHost(hostWidgetValues?: unknown[]) {

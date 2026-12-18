@@ -126,6 +126,11 @@ describe('requestAccountDeletion', () => {
       { status: 'recent_sign_in_required' }
     ],
     [
+      401,
+      { code: 'UNAUTHORIZED', message: 'invalid credentials' },
+      { status: 'recent_sign_in_required' }
+    ],
+    [
       400,
       { code: 'EMAIL_MISMATCH', message: 'x' },
       { status: 'email_mismatch' }
@@ -166,7 +171,7 @@ describe('requestAccountDeletion', () => {
       expect.not.objectContaining({ config: expect.anything() }),
       expect.objectContaining({
         errorType: 'account_deletion_request_failed',
-        context: { status: 500, code: 'X' }
+        context: { status: 500, reason: 'X' }
       })
     )
     expect(vi.mocked(reportError).mock.calls[0][0]).not.toBeInstanceOf(
@@ -188,13 +193,17 @@ describe('requestAccountDeletion', () => {
     )
   })
 
-  it('leaves the refusals the dialog explains out of telemetry', async () => {
-    post.mockRejectedValue(
-      rejection(400, { code: 'EMAIL_MISMATCH', message: 'x' })
-    )
+  it.for([
+    [400, { code: 'EMAIL_MISMATCH', message: 'x' }],
+    [401, { code: 'UNAUTHORIZED', message: 'x' }]
+  ] as const)(
+    'leaves the %i refusal the dialog explains out of telemetry',
+    async ([status, body]) => {
+      post.mockRejectedValue(rejection(status, body))
 
-    await requestAccountDeletion('me@example.com')
+      await requestAccountDeletion('me@example.com')
 
-    expect(reportError).not.toHaveBeenCalled()
-  })
+      expect(reportError).not.toHaveBeenCalled()
+    }
+  )
 })

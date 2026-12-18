@@ -43,6 +43,7 @@ vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 
 const listing: WorkspaceDeploymentList = {
   builds_visible: true,
+  pick_required: false,
   picked_deployment_id: 'dep-2',
   pick_source: 'browser',
   items: [

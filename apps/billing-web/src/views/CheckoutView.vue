@@ -26,9 +26,9 @@ import {
   useBillingClient,
   useCheckout,
   usePaymentMethods,
-  usePlans,
-  usePreviewSubscribe
+  usePlans
 } from '@comfyorg/account-ui/billing'
+import type { StripePaymentPhase } from '@comfyorg/account-ui/billing/stripe'
 import type { CheckoutPlan } from '@comfyorg/account-ui/billing/checkout'
 import {
   CheckoutSubscribeConfirm,
@@ -41,6 +41,7 @@ import {
   buildReturnUrl
 } from '@comfyorg/billing-contract'
 
+import { promoRejectionOf } from '@/checkout/promoEntry'
 import { supportLinkWithCode } from '@/checkout/payVerdict'
 import { createNamedSignup } from '@/checkout/namedSignup'
 import { withinCancellationDeadline } from '@/checkout/cancellationDeadline'
@@ -58,12 +59,15 @@ import {
 } from '@/checkout/checkoutRequest'
 import { operationPlanLabel, operationPlanOf } from '@/checkout/operationPlan'
 import SignupRecoveryActions from '@/components/SignupRecoveryActions.vue'
+import CheckoutRefusal from '@/components/CheckoutRefusal.vue'
+import CheckoutTaxAlert from '@/components/CheckoutTaxAlert.vue'
 import CheckoutFrame from '@/components/CheckoutFrame.vue'
 import type { CheckoutToastItem } from '@/components/CheckoutToasts.vue'
 import CheckoutToasts from '@/components/CheckoutToasts.vue'
 import OperationPlanSummary from '@/components/OperationPlanSummary.vue'
 import { useBilledWorkspace } from '@/composables/useBilledWorkspace'
 import { useCheckoutCopy } from '@/composables/useCheckoutCopy'
+import { useCheckoutTaxQuote } from '@/composables/useCheckoutTaxQuote'
 import { useCheckoutJourney } from '@/composables/useCheckoutJourney'
 import { useHostedCopy } from '@/composables/useHostedCopy'
 import { BILLING_WEB_ENV } from '@/config/env'
@@ -93,19 +97,24 @@ journey.enter()
 const planSlug = computed(() => entry.value?.plan)
 const teamCreditStopId = computed(() => entry.value?.teamCreditStopId)
 
+const taxQuote = useCheckoutTaxQuote(() => billedWorkspace() ?? '')
 const {
+  ready: taxReady,
+  failed: taxFailed,
+  requiresAddress,
   preview,
   loading,
   failure,
   quote,
   reset: resetQuote
-} = usePreviewSubscribe()
+} = taxQuote
 const { methods, defaultMethod } = usePaymentMethods()
 const { plans } = usePlans()
 
 // Reactive: `stripeKey` still reflects a server key that resolves after this
 // setup runs, instead of the fallback this ref started with.
 const stripeKey = useBillingWebStripeKey()
+const publishableKey = computed(() => stripeKey.value ?? '')
 
 const { lifecycle, status, commands } = useBillingClient<
   'lifecycle' | 'status' | 'commands'
@@ -136,8 +145,10 @@ const attempts = createSubscriptionCheckoutTelemetry({ ui: 'embedded' })
 const quotedPlan = ref<string | undefined>()
 const quotedTeamCreditStopId = ref<string | undefined>()
 const quoteIsCurrent = ref(false)
+const needsTaxRefresh = ref(false)
 const applyingPromotionCode = ref(false)
 const submitFailure = ref<string | undefined>()
+const inviteSkipped = ref<string | undefined>()
 const inviteFailure = ref<string | undefined>()
 
 let latestQuoteCall = 0
@@ -145,19 +156,26 @@ let latestQuoteCall = 0
 async function quotePlan(
   slug: string | undefined,
   stopId: string | undefined,
-  promotionCode?: string
+  promotionCode?: string,
+  intent?: 'promotion'
 ) {
   quotedPlan.value = slug
   quotedTeamCreditStopId.value = stopId
   if (slug === undefined) return
   const call = ++latestQuoteCall
-  const result = await quote({
-    planSlug: slug,
-    ...(stopId === undefined ? {} : { teamCreditStopId: stopId }),
-    ...(promotionCode ? { promotionCode } : {})
-  })
+  const result = await quote(
+    {
+      planSlug: slug,
+      ...(stopId === undefined ? {} : { teamCreditStopId: stopId }),
+      ...(promotionCode ? { promotionCode } : {})
+    },
+    intent
+  )
   if (call === latestQuoteCall) {
-    if (result.status === 'ok') quoteIsCurrent.value = true
+    if (result.status === 'ok') {
+      quoteIsCurrent.value = true
+      needsTaxRefresh.value = false
+    }
     if (promotionCode === undefined) journey.quoted(result)
     else journey.promoQuoted(result, promotionCode)
     if (failure.value && !preview.value)
@@ -288,13 +306,19 @@ watch(preview, () => {
   submitFailure.value = undefined
 })
 
+function invalidateQuote() {
+  needsTaxRefresh.value = false
+  quoteIsCurrent.value = false
+}
+
 async function applyPromotionCode(code: string) {
   applyingPromotionCode.value = true
   submitFailure.value = undefined
   const result = await quotePlan(
     planSlug.value,
     teamCreditStopId.value,
-    code.trim()
+    code.trim(),
+    'promotion'
   )
   applyingPromotionCode.value = false
   if (result?.status === 'error') submitFailure.value = refusal(result)
@@ -705,6 +729,12 @@ const toasts = computed(() => {
       summary: t('checkout.error'),
       detail: submitFailure.value
     })
+  if (inviteSkipped.value)
+    shown.push({
+      key: 'invite-skipped',
+      severity: 'warn',
+      summary: inviteSkipped.value
+    })
   if (inviteFailure.value)
     shown.push({
       key: 'invite',
@@ -720,10 +750,16 @@ const toasts = computed(() => {
   return shown
 })
 
+function clearInviteMessages() {
+  inviteSkipped.value = undefined
+  inviteFailure.value = undefined
+}
+
 function closeToast(key: string) {
   if (key === 'operation')
     dismissedOperationToast.value = operationToastKey.value
   if (key === 'failure') submitFailure.value = undefined
+  if (key === 'invite-skipped') inviteSkipped.value = undefined
   if (key === 'invite') inviteFailure.value = undefined
   if (key === 'success') dismissSuccessToast()
 }
@@ -833,10 +869,131 @@ function methodTypeOf(choice: PaymentChoice): string | undefined {
   )
 }
 
+const taxFormFailed = ref(false)
+watch([requiresAddress, planSlug, teamCreditStopId, billedWorkspace], () => {
+  taxFormFailed.value = false
+})
+
+const tax = computed(() =>
+  requiresAddress.value
+    ? {
+        label: t('checkout.fullPage.summary.tax'),
+        formFailed: taxFormFailed.value,
+        subtotal: t('checkout.fullPage.summary.subtotal'),
+        pending: taxReady.value
+          ? undefined
+          : t('checkout.fullPage.summary.taxPending')
+      }
+    : undefined
+)
+
+const canRefreshAddress = computed(
+  () =>
+    taxQuote.address.value &&
+    !taxReady.value &&
+    !paying.value &&
+    !applyingPromotionCode.value &&
+    !(loading.value && taxFailed.value)
+)
+
+async function refreshAppliedPromo(
+  code: string | undefined,
+  request: (code?: string) => ReturnType<typeof quotePlan>
+) {
+  const address = taxQuote.address.value
+  const isCurrent = () =>
+    !disposed && (!requiresAddress.value || taxQuote.address.value === address)
+  const priced = await request(code)
+  if (!isCurrent()) return
+  if (
+    !code ||
+    priced?.status !== 'error' ||
+    promoRejectionOf(priced) !== 'invalid'
+  )
+    return priced
+  const replacement = await request()
+  if (!isCurrent()) return
+  if (replacement?.status === 'ok')
+    submitFailure.value = t('checkout.fullPage.outcome.promo_expired.body', {
+      code
+    })
+  return replacement
+}
+
+async function requoteAddress() {
+  const plan = planSlug.value
+  if (!plan || !canRefreshAddress.value) return
+  const refreshed = await refreshAppliedPromo(
+    preview.value?.promotion_code,
+    (promotionCode) =>
+      quote({
+        planSlug: plan,
+        teamCreditStopId: teamCreditStopId.value,
+        ...(promotionCode ? { promotionCode } : {})
+      })
+  )
+  if (refreshed?.status === 'ok' && needsTaxRefresh.value) {
+    quoteIsCurrent.value = true
+    needsTaxRefresh.value = false
+  }
+}
+
+function changeBillingAddress(address: Parameters<typeof taxQuote.change>[0]) {
+  taxQuote.change(address, () => void requoteAddress())
+}
+
+function onPaymentPhase(phase: StripePaymentPhase) {
+  journey.track(phase)
+  if (phase.phase !== 'payment_element_failed' || !requiresAddress.value) return
+  taxFormFailed.value = true
+  changeBillingAddress(undefined)
+}
+
+function refreshPlanQuote(promotionCode?: string) {
+  return refreshAppliedPromo(promotionCode, (code) =>
+    quotePlan(planSlug.value, teamCreditStopId.value, code)
+  )
+}
+
+async function retryTaxForm() {
+  if (paying.value || applyingPromotionCode.value || loading.value) return
+  if (taxFormFailed.value) {
+    taxFormFailed.value = false
+    return
+  }
+  changeBillingAddress(undefined)
+  await refreshPlanQuote(preview.value?.promotion_code)
+}
+
+watch([paying, applyingPromotionCode], () => {
+  if (!loading.value && !taxFailed.value) void requoteAddress()
+})
+
+const refusalMessage = computed(() =>
+  failure.value ? refusal(failure.value) : undefined
+)
+const checkoutRefused = computed(
+  () => (failure.value && !preview.value) || preview.value?.allowed === false
+)
+const canResumeWithoutAddress = computed(
+  () => parkedCheckoutRecovery.value && !requiresAddress.value
+)
+const canRetryTransitionTax = computed(
+  () =>
+    requiresAddress.value &&
+    !taxReady.value &&
+    !loading.value &&
+    !paying.value &&
+    !applyingPromotionCode.value
+)
+const currentSubscriptionQuote = computed(
+  () => quoteIsCurrent.value && taxReady.value && !taxFormFailed.value
+)
 const canPay = computed(
   () =>
     !loading.value &&
-    quoteIsCurrent.value &&
+    currentSubscriptionQuote.value &&
+    preview.value?.allowed === true &&
     !paying.value &&
     reconciliationOperationId.value === null &&
     !(isNewSubscription.value && actionUrl.value !== null)
@@ -880,15 +1037,25 @@ async function pay(choice: PaymentChoice) {
     result.code === 'REACTIVATION_CONFIRMATION_REQUIRED' ||
     result.code === 'QUOTE_STALE'
   ) {
-    quoteIsCurrent.value = false
-    const requoted = await quotePlan(planSlug.value, teamCreditStopId.value)
-    if (requoted?.status !== 'ok')
-      submitFailure.value = coded('failure', 'QUOTE_REFRESH_FAILED')
-    else if (result.code === 'QUOTE_STALE')
-      submitFailure.value = coded('failure', 'QUOTE_STALE')
-    return
+    return refreshAfterRefusal(result.code, quoted.promotion_code)
   }
   submitFailure.value = refusal(result)
+}
+
+async function refreshAfterRefusal(
+  reason: 'REACTIVATION_CONFIRMATION_REQUIRED' | 'QUOTE_STALE',
+  promotionCode?: string
+) {
+  quoteIsCurrent.value = false
+  needsTaxRefresh.value = requiresAddress.value
+  const requoted = await refreshPlanQuote(
+    requiresAddress.value ? promotionCode : undefined
+  )
+  if (!requoted) return
+  if (requoted.status !== 'ok')
+    submitFailure.value = coded('failure', 'QUOTE_REFRESH_FAILED')
+  else if (reason === 'QUOTE_STALE' && !submitFailure.value)
+    submitFailure.value = coded('failure', 'QUOTE_STALE')
 }
 
 function payWithoutCard() {
@@ -923,22 +1090,12 @@ useEventListener(window, 'pagehide', () => {
       <p v-if="quoting" class="m-0 text-sm text-muted-foreground">
         {{ t('hosted.loading') }}
       </p>
-      <section
-        v-else-if="failure && !preview"
-        class="rounded-xl border border-border/50 bg-secondary p-6 text-sm"
-      >
-        <p class="m-0 text-destructive">
-          {{ refusal(failure) }}
-        </p>
-        <button
-          v-if="returnLink"
-          type="button"
-          class="mt-4 cursor-pointer text-foreground underline underline-offset-4"
-          @click="leaveForHost('back')"
-        >
-          {{ t('checkout.back') }}
-        </button>
-      </section>
+      <CheckoutRefusal
+        v-else-if="checkoutRefused"
+        :message="refusalMessage"
+        :can-return="Boolean(returnLink)"
+        @back="leaveForHost('back')"
+      />
       <template v-else-if="preview && checkoutPlan">
         <CheckoutFrame
           :step="frameStep"
@@ -959,6 +1116,8 @@ useEventListener(window, 'pagehide', () => {
             :plan-replaced="recoveredPlan !== undefined"
             :invites
             @invited="readSeats"
+            @sending="clearInviteMessages"
+            @invites-skipped="inviteSkipped = $event"
             @invites-failed="inviteFailure = $event"
             @close="leaveForHost('success_close')"
           >
@@ -975,7 +1134,7 @@ useEventListener(window, 'pagehide', () => {
             :plan="checkoutPlan"
             :copy
             :locale
-            :publishable-key="stripeKey ?? ''"
+            :publishable-key
             :billing-cycle
             :is-loading="paying"
             :preview-data="preview"
@@ -985,11 +1144,13 @@ useEventListener(window, 'pagehide', () => {
             :authentication-state
             :authentication-error
             :reconciliation-operation-id
-            :parked-checkout-recovery
-            :quote-is-current
+            :parked-checkout-recovery="canResumeWithoutAddress"
+            :tax
+            :quote-is-current="currentSubscriptionQuote"
             :is-applying-promotion-code="applyingPromotionCode"
             :embedded-checkout-enabled="true"
             :summary-replaced="recoveredPlan !== undefined"
+            @billing-address-change="changeBillingAddress"
             @update:selected-saved-method-id="selectSavedMethod"
             @change-payment-method="selectSavedMethod(null)"
             @add-credit-card="payWithoutCard"
@@ -998,10 +1159,19 @@ useEventListener(window, 'pagehide', () => {
                 pay({ confirmationToken: token, methodType })
             "
             @apply-promotion-code="applyPromotionCode"
-            @invalidate-quote="quoteIsCurrent = false"
-            @payment-phase="journey.track"
+            @invalidate-quote="invalidateQuote"
+            @payment-phase="onPaymentPhase"
             @back="leaveForHost('back')"
           >
+            <template #payment-unavailable>
+              <CheckoutTaxAlert
+                :message="copy.payment.unavailable"
+                @retry="retryTaxForm"
+              />
+            </template>
+            <template #before-payment>
+              <CheckoutTaxAlert :visible="taxFailed" @retry="requoteAddress" />
+            </template>
             <template #summary>
               <OperationPlanSummary :recovered="recoveredPlan" />
             </template>
@@ -1019,7 +1189,7 @@ useEventListener(window, 'pagehide', () => {
             :authentication-state
             :authentication-error
             :reconciliation-operation-id
-            :quote-is-current
+            :quote-is-current="currentSubscriptionQuote"
             :is-applying-promotion-code="applyingPromotionCode"
             :embedded-checkout-enabled="true"
             :summary-replaced="recoveredPlan !== undefined"
@@ -1034,6 +1204,13 @@ useEventListener(window, 'pagehide', () => {
           >
             <template #summary>
               <OperationPlanSummary :recovered="recoveredPlan" />
+            </template>
+            <template #notice>
+              <CheckoutTaxAlert
+                :visible="canRetryTransitionTax"
+                :message="t('checkout.fullPage.summary.taxAddressRequired')"
+                @retry="refreshPlanQuote(preview.promotion_code)"
+              />
             </template>
           </CheckoutTransitionConfirm>
         </CheckoutFrame>

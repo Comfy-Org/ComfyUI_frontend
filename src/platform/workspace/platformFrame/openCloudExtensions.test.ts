@@ -52,6 +52,7 @@ function listing(items: WorkspaceDeployment[], picked: string | null = null) {
     { phase: 'idle' },
     loadedEvent({
       builds_visible: true,
+      pick_required: false,
       items,
       ...(picked
         ? { picked_deployment_id: picked, pick_source: 'browser' as const }
