@@ -484,16 +484,17 @@ function moveGetters(
   for (const link of getters(graph, from)) {
     const node = targetNodeById(graph, link.target_id)
     const input = node && { node, slot: link.target_slot }
-    if (!input || !canConnect(to(), input)) {
-      graph.removeLink(link.id)
-      continue
-    }
     const presentation = useLinkPresentationStore().getPresentation(
       scope,
       link.id
     )
-    const moved = connectFrom(to(), input)
-    transferLinkPresentation(scope, presentation, moved?.id)
+    const moved =
+      input && canConnect(to(), input) ? connectFrom(to(), input) : undefined
+    if (!moved) {
+      graph.removeLink(link.id)
+      continue
+    }
+    transferLinkPresentation(scope, presentation, moved.id)
   }
 }
 

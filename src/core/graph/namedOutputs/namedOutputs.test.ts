@@ -601,6 +601,31 @@ describe('named outputs', () => {
     ]).toEqual([[], 'clip', inner.id])
   })
 
+  it('disconnects a getter that vetoes the output taking over a subgraph input name', () => {
+    const subgraph = createTestSubgraph({
+      inputs: [{ name: 'clip', type: 'CLIP' }]
+    })
+    const host = createHost()
+    const input = { node: subgraph.inputNode, slot: 0 }
+    const inner = createTestNode(subgraph, [], ['CLIP'], 'Inner')
+    const [vetoing, accepting] = ['Vetoing', 'Accepting'].map((title) =>
+      createTestNode(subgraph, ['CLIP'], [], title)
+    )
+    setOutputName(host, subgraph, input, 'clip')
+    for (const reader of [vetoing, accepting])
+      connectWithHiddenLink(host, subgraph, input, { node: reader, slot: 0 })
+    vetoing.onConnectInput = (...args) => args[3] === subgraph.inputNode
+
+    setOutputName(host, subgraph, { node: inner, slot: 0 }, 'clip')
+
+    expect([
+      getOutputLabels(subgraph, input),
+      nameOf(subgraph, inner),
+      inputLink(subgraph, vetoing.id, 0),
+      inputLink(subgraph, accepting.id, 0)?.origin_id
+    ]).toEqual([[], 'clip', undefined, inner.id])
+  })
+
   it('connects a getter to a subgraph output like a node input, and moves it with its name to the output that takes the name over', () => {
     const subgraph = createTestSubgraph({
       outputs: [{ name: 'out', type: 'CLIP' }]
