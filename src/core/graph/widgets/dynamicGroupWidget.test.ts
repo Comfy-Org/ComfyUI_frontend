@@ -20,6 +20,7 @@ import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetStore } from '@/stores/widgetStore'
+import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
 import { promotedInputWidget } from '@/core/graph/subgraph/promotedInputWidget'
 import { multiClone } from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
@@ -33,7 +34,7 @@ import { graphToPrompt } from '@/utils/executionUtil'
 import { isWidgetVisibleOnSurface } from '@/types/widgetVisibility'
 import { renameWidget } from '@/utils/widgetUtil'
 
-function setup(min = 0, max = 3) {
+function setup(min = 0, max = 3, loraNames = ['A', 'B', 'C']) {
   const graph = new LGraph()
   const node = new LGraphNode('DynamicGroupTest')
   node.comfyClass = 'DynamicGroupTest'
@@ -55,7 +56,7 @@ function setup(min = 0, max = 3) {
     group_name: 'LoRA',
     template: {
       required: {
-        lora_name: ['COMBO', { options: ['A', 'B', 'C'] }],
+        lora_name: ['COMBO', { options: loraNames }],
         strength: ['FLOAT', { default: 1 }]
       },
       optional: { enabled: ['BOOLEAN', { default: true }] }
@@ -1083,7 +1084,7 @@ describe('DynamicGroup widgets', () => {
     expect(widget('mode.rows.1.text').value).toBe('saved')
   })
 
-  it('uses refreshed template options when adding another row', () => {
+  it('continues an added row through refreshed template options', () => {
     const { node, widget } = setup()
     node.type = 'DynamicGroupTest'
     widget('loras').value = 1
@@ -1115,15 +1116,101 @@ describe('DynamicGroup widgets', () => {
       }
     }
     useNodeDefStore().updateNodeDefs([definition])
+    widget('loras.0.lora_name').value = 'C'
 
     widget('loras.$add').callback?.(undefined)
 
+    expect(widget('loras.1.lora_name').value).toBe('D')
     expect(widget('loras.1.lora_name').options.values).toEqual([
       'A',
       'B',
       'C',
       'D'
     ])
+  })
+
+  it('locks an added row to the folder lock of the row above', () => {
+    const { widget } = setup(1)
+    const folderLocks = useWidgetFolderLockStore()
+    const above = widget('loras.0.lora_name').widgetId
+    assert.exists(above)
+    folderLocks.set(above, { directory: ['sdxl', 'styles'] })
+
+    widget('loras.$add').callback?.(undefined)
+
+    const added = widget('loras.1.lora_name').widgetId
+    assert.exists(added)
+    expect(folderLocks.get(added)?.directory).toEqual(['sdxl', 'styles'])
+  })
+
+  it.for([
+    {
+      case: 'the next model',
+      above: 'sdxl/a.safetensors',
+      lock: undefined,
+      added: 'sdxl/b.safetensors'
+    },
+    {
+      case: 'the first model after the last',
+      above: 'zeta/z.safetensors',
+      lock: undefined,
+      added: 'other/a.safetensors'
+    },
+    {
+      case: 'the first model in the lock after the last in it',
+      above: 'sdxl/b.safetensors',
+      lock: { directory: ['sdxl'] },
+      added: 'sdxl/a.safetensors'
+    },
+    {
+      case: 'the first model in the lock when the row above is outside it',
+      above: 'other/a.safetensors',
+      lock: { directory: ['sdxl'] },
+      added: 'sdxl/a.safetensors'
+    }
+  ])('starts an added row at $case', ({ above, lock, added }) => {
+    const { widget } = setup(1, 3, [
+      'other/a.safetensors',
+      'sdxl/a.safetensors',
+      'sdxl/b.safetensors',
+      'zeta/z.safetensors'
+    ])
+    const first = widget('loras.0.lora_name')
+    assert.exists(first.widgetId)
+    first.value = above
+    useWidgetFolderLockStore().set(first.widgetId, lock)
+
+    widget('loras.$add').callback?.(undefined)
+
+    expect(widget('loras.1.lora_name').value).toBe(added)
+  })
+
+  it('leaves an added row unlocked when the row directly above is unlocked', () => {
+    const { widget } = setup(2)
+    const folderLocks = useWidgetFolderLockStore()
+    const first = widget('loras.0.lora_name').widgetId
+    assert.exists(first)
+    folderLocks.set(first, { directory: ['sdxl'] })
+
+    widget('loras.$add').callback?.(undefined)
+
+    const added = widget('loras.2.lora_name').widgetId
+    assert.exists(added)
+    expect(folderLocks.get(added)).toBeUndefined()
+  })
+
+  it('leaves rows created by a row-count write unlocked', () => {
+    const { widget } = setup(1)
+    const folderLocks = useWidgetFolderLockStore()
+    const first = widget('loras.0.lora_name').widgetId
+    assert.exists(first)
+    folderLocks.set(first, { directory: ['sdxl'] })
+
+    widget('loras').value = 2
+
+    const added = widget('loras.1.lora_name').widgetId
+    assert.exists(added)
+    expect(folderLocks.get(added)).toBeUndefined()
   })
 
   it('submits no group fields for zero rows, then creates complete rows up to max', async () => {
@@ -1141,10 +1228,10 @@ describe('DynamicGroup widgets', () => {
       'loras.0.lora_name': 'A',
       'loras.0.strength': 1,
       'loras.0.enabled': true,
-      'loras.1.lora_name': 'A',
+      'loras.1.lora_name': 'B',
       'loras.1.strength': 1,
       'loras.1.enabled': true,
-      'loras.2.lora_name': 'A',
+      'loras.2.lora_name': 'C',
       'loras.2.strength': 1,
       'loras.2.enabled': true
     })

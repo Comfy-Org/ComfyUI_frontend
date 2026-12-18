@@ -5,6 +5,7 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { VueOnlyWidget } from '@/lib/litegraph/src/widgets/VueOnlyWidget'
+import { isComboWidget } from '@/lib/litegraph/src/widgets/widgetMap'
 import {
   captureInputLayout,
   inputLink,
@@ -18,7 +19,9 @@ import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration
 import type { InputSpec } from '@comfyorg/object-info-parser'
 import { zDynamicGroupInputSpec } from '@comfyorg/object-info-parser'
 import { useLitegraphServiceAccess } from '@/core/graph/litegraphServiceAccess'
+import { computeNextControlledValue } from '@/core/graph/widgets/valueControl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { deriveWidgetSurfaces } from '@/types/widgetVisibility'
 import { mapUniqueNodes } from '@/utils/graphTraversalUtil'
@@ -89,13 +92,35 @@ export function dynamicGroupWidget(
     },
     callback: () =>
       changeRows(() => {
-        if (
-          rows().length < max &&
-          rows().length < dynamicGroupRowAllocationBound(controller)
-        )
-          controller.value = rows().length + 1
+        const index = rows().length
+        if (index >= max || index >= dynamicGroupRowAllocationBound(controller))
+          return
+        controller.value = index + 1
+        continueRowAbove(index)
       })
   })
+
+  function continueRowAbove(index: number) {
+    const folderLocks = useWidgetFolderLockStore()
+    for (const field of Object.keys(fields)) {
+      const above = rowWidget(index - 1, field)
+      const added = rowWidget(index, field)
+      if (!above?.widgetId || !added?.widgetId) continue
+      const lock = folderLocks.get(above.widgetId)
+      if (lock) folderLocks.set(added.widgetId, lock)
+      if (!isComboWidget(above)) continue
+      const next = computeNextControlledValue(added, 'increment-wrap', {
+        directory: lock?.directory,
+        from: above.value
+      })
+      if (next !== undefined) added.value = next
+    }
+  }
+
+  function rowWidget(index: number, field: string) {
+    const name = `${inputName}.${index}.${field}`
+    return node.widgets?.find((widget) => widget.name === name)
+  }
 
   function rows() {
     return (node.widgets ?? []).filter(
