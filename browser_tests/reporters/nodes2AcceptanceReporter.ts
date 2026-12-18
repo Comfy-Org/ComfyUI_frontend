@@ -17,6 +17,7 @@ import type {
 import type { LayoutData } from '@e2e/reporters/nodes2Acceptance/layout'
 import layoutBaseline from '@e2e/fixtures/data/nodes2LayoutBaseline.json' with { type: 'json' }
 import {
+  baselineForRun,
   readBaseline,
   triageNode
 } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
@@ -102,6 +103,12 @@ function readJsonFiles<T>(dataDir: string): T[] {
 const readAllProjectData = () =>
   readJsonFiles<ProjectData>(path.join(OUTPUT_DIR, 'data'))
 
+const runBaseline = (layout: LayoutData[]) =>
+  baselineForRun(
+    readBaseline(layoutBaseline),
+    layout.find((data) => data.mode)?.mode
+  )
+
 function writeLayoutGallery() {
   const layout = readJsonFiles<LayoutData>(
     path.join(OUTPUT_DIR, 'layout', 'data')
@@ -109,7 +116,7 @@ function writeLayoutGallery() {
   if (layout.length === 0) return false
   writeReportFile(
     path.join(OUTPUT_DIR, 'layout.html'),
-    renderLayoutGallery(layout, readBaseline(layoutBaseline))
+    renderLayoutGallery(layout, runBaseline(layout))
   )
   return true
 }
@@ -119,7 +126,7 @@ function writeAcceptancePage(generatedAt: string) {
   const layout = readJsonFiles<LayoutData>(
     path.join(OUTPUT_DIR, 'layout', 'data')
   )
-  const baseline = readBaseline(layoutBaseline)
+  const baseline = runBaseline(layout)
   const triaged = layout.length
     ? layout.flatMap((data) =>
         data.nodes.map((node) => triageNode(data.pack, node, baseline))

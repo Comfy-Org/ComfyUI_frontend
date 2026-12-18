@@ -5,7 +5,10 @@ import {
   renderAcceptance
 } from '@e2e/reporters/nodes2Acceptance/acceptancePage'
 import type { BaselineEntry } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
-import { triageNode } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
+import {
+  baselineForRun,
+  triageNode
+} from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
 import { BODY_POINT_SKIPPED } from '@e2e/reporters/nodes2Acceptance/layout'
 import {
   hookDrawingOf,
@@ -352,6 +355,33 @@ describe('acceptanceItems', () => {
       renderAcceptance([], [standIn(false)], [entry], ['main abc'], 'now')
     ).toContain('layout/img/pack/0.nodes2.png')
   })
+
+  it.for([
+    { mode: 'plain', expected: [] },
+    { mode: 'Run A', expected: [['Broken Node (Compat)', 'FAIL', true]] },
+    { mode: 'Run B', expected: [] }
+  ] as const)(
+    "applies a stand-in's known breakage only in Run A: $mode",
+    ({ mode, expected }) => {
+      const baseline = baselineForRun(
+        [broken({ type: 'Broken Node (Compat)' })],
+        mode
+      )
+      const node = triageNode(
+        PACK,
+        mode === 'Run A'
+          ? {
+              ...surveyed({}, { rendered: false }),
+              type: 'Broken Node',
+              nodes2Type: 'Broken Node (Compat)'
+            }
+          : { ...surveyed({}, {}), type: 'Broken Node' },
+        baseline
+      )
+
+      expect(outcomes([], [node], baseline)).toEqual(expected)
+    }
+  )
 
   it('treats a stand-in with a known breakage as known when the survey could not compare it', () => {
     const entry = broken({ type: 'Broken Node (Compat)' })

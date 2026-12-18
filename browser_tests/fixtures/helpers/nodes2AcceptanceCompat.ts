@@ -3,6 +3,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { openErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
+import { STAND_IN_TYPE } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
 
 /** Run A: the ComfyCompatibilityNodes pack is installed beside the packs. */
 export const COMPAT_PACK_INSTALLED = !!process.env.NODES2_ACCEPTANCE_COMPAT_PACK
@@ -60,7 +61,7 @@ async function expectStandIns(comfyPage: ComfyPage, ids: readonly NodeId[]) {
         ),
       { message: 'nodes swapped for their compatible replacements' }
     )
-    .toEqual(ids.map(() => expect.stringMatching(/ \(Compat\)$/)))
+    .toEqual(ids.map(() => expect.stringMatching(STAND_IN_TYPE)))
   await comfyPage.page.evaluate(() => window.app!.canvas.deselectAll())
 }
 

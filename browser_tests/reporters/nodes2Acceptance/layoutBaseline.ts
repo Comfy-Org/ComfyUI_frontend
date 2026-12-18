@@ -9,6 +9,7 @@ import {
 } from '@e2e/reporters/nodes2Acceptance/layout'
 import { isPunted } from '@e2e/reporters/nodes2Acceptance/requirements'
 import type { Punted } from '@e2e/reporters/nodes2Acceptance/requirements'
+import type { RunMode } from '@e2e/reporters/nodes2Acceptance/runMode'
 
 export interface BaselineEntry {
   pack: string
@@ -79,6 +80,18 @@ export function readBaseline(json: {
     throw new Error(`Invalid baseline entries: ${JSON.stringify(invalid)}`)
   return json.entries.filter(isBaselineEntry)
 }
+
+/** The type ComfyCompatibilityNodes gives the stand-in it registers for a node. */
+export const STAND_IN_TYPE = / \(Compat\)$/
+
+/** The entries that apply to a layout run: a stand-in's apply only in Run A, where Nodes 2.0 measures the stand-in. */
+export const baselineForRun = (
+  baseline: BaselineEntry[],
+  mode: RunMode | undefined
+) =>
+  mode === 'Run A'
+    ? baseline
+    : baseline.filter((entry) => !STAND_IN_TYPE.test(entry.type))
 
 /** Whether a baseline entry is about this surveyed node, under its own type or its Nodes 2.0 stand-in's. */
 export const entryMatches = (
