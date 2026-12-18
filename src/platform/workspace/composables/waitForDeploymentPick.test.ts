@@ -35,6 +35,7 @@ function listingOn(
 ): WorkspaceDeploymentList {
   return {
     builds_visible: true,
+    pick_required: false,
     picked_deployment_id: deploymentId,
     pick_source: pickSource,
     default_deployment_id:
@@ -275,6 +276,7 @@ describe('waitForDeploymentPick', () => {
         answer: 'names no deployment',
         respond: async () => ({
           builds_visible: true,
+          pick_required: false,
           picked_deployment_id: null,
           pick_source: null,
           items: []
@@ -354,6 +356,7 @@ describe('waitForDeploymentPick', () => {
       await afterAFailedListing()
       answersAfter(1_000, async () => ({
         builds_visible: true,
+        pick_required: false,
         picked_deployment_id: null,
         pick_source: null,
         items: []

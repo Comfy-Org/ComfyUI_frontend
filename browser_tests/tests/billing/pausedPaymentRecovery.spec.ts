@@ -79,6 +79,30 @@ test.describe('Paused workspace payment recovery', { tag: '@cloud' }, () => {
 
       await recovery.expectOnlyPortalHomeOpened()
     })
+
+    for (const width of [1280, 390]) {
+      test(`keeps the Billing tab paused banner buttons apart at ${width} px`, async ({
+        recovery,
+        page
+      }) => {
+        await recovery.openSettings('Billing')
+        await page.setViewportSize({ width, height: 844 })
+        const buttons = recovery.billingTabBanner.getByRole('button', {
+          name: PAYMENT_RECOVERY_BUTTON
+        })
+        await expect(buttons).toHaveText(['Update payment', 'Pay invoice'])
+
+        const [first, second] = await Promise.all([
+          buttons.first().boundingBox(),
+          buttons.last().boundingBox()
+        ])
+        const gap = Math.max(
+          (second?.x ?? 0) - ((first?.x ?? 0) + (first?.width ?? 0)),
+          (second?.y ?? 0) - ((first?.y ?? 0) + (first?.height ?? 0))
+        )
+        expect(gap).toBeGreaterThanOrEqual(8)
+      })
+    }
   })
 
   test.describe('for a personal owner with a renewal invoice', () => {

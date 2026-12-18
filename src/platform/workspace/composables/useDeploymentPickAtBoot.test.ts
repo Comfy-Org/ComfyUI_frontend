@@ -15,6 +15,7 @@ vi.mock(import('@/platform/workspace/api/workspaceApi'))
 
 const listing: WorkspaceDeploymentList = {
   builds_visible: true,
+  pick_required: false,
   items: [
     {
       deployment_id: 'dep-1',

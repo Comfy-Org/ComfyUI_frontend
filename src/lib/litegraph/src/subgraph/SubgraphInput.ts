@@ -6,6 +6,7 @@ import type {
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 
 import { LLink, replaceLinkTopology } from '@/lib/litegraph/src/LLink'
+import { idMintModeFor } from '@/lib/litegraph/src/docBoundGraphs'
 import {
   linkIdReservations,
   mintLinkId
@@ -82,7 +83,8 @@ export class SubgraphInput extends SubgraphSlot {
 
     const linkId = mintLinkId(
       subgraph.state,
-      linkIdReservations(subgraph.rootGraph)
+      linkIdReservations(subgraph.rootGraph),
+      idMintModeFor(subgraph)
     )
 
     const link = new LLink(

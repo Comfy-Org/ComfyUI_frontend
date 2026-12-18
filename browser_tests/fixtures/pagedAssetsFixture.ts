@@ -8,6 +8,7 @@ const PAGE_SIZE = 8
 const PAGED_ASSETS_NEWEST_FIRST = generateOutputAssets(400).reverse()
 
 export const NEWEST_PAGED_ASSET_ID = PAGED_ASSETS_NEWEST_FIRST[0].id
+export const OLDEST_PAGED_ASSET_ID = PAGED_ASSETS_NEWEST_FIRST.at(-1)!.id
 
 /** Position of an asset in the source list, by the id its card carries. */
 export function pagedAssetPosition(id: string) {
@@ -16,6 +17,12 @@ export function pagedAssetPosition(id: string) {
   )
   if (position === -1) throw new Error(`Rendered unknown asset id: ${id}`)
   return position
+}
+
+function sortedFor(url: URL, newestFirst: Asset[]) {
+  return url.searchParams.get('order') === 'asc'
+    ? newestFirst.toReversed()
+    : newestFirst
 }
 
 function pageFor(
@@ -67,7 +74,7 @@ export const pagedAssetsFixture = comfyPageFixture.extend<{
 
       await page.route(pattern, (route) => {
         const url = new URL(route.request().url())
-        const { response, start } = pageFor(url, served)
+        const { response, start } = pageFor(url, sortedFor(url, served))
         if (isGeneratedGridQuery(url)) starts.push(start)
         return route.fulfill({
           status: 200,

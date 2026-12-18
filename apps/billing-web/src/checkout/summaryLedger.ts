@@ -1,4 +1,5 @@
 import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
+import { requiresSubscriptionTax } from './subscriptionTax'
 import { formatQuoteMoney } from '@comfyorg/account-ui/billing/checkout'
 
 import { longDate, monthDay } from '@/checkout/longDate'
@@ -67,6 +68,7 @@ export interface SummaryLedger {
   readonly subtotal?: string
   /** Credit already on the account that the server applied to today's charge. */
   readonly balance?: DiscountRow
+  readonly tax?: string
   readonly chips: readonly PromoChip[]
   /** Codes apply to a charge made today, so only those families take one. */
   readonly acceptsPromo: boolean
@@ -178,6 +180,7 @@ function readQuote(quote: SubscriptionPreview, context: LedgerContext) {
       : new Intl.NumberFormat(locale).format(count)
 
   return {
+    automaticTax: requiresSubscriptionTax(quote),
     quote,
     t,
     tierName,
@@ -255,7 +258,9 @@ function moneyItems(
   rows: readonly LedgerRow[]
 ): readonly LedgerRow[] {
   const itemized =
-    r.promotions.length > 0 || r.quote.balance_applied_cents !== undefined
+    r.promotions.length > 0 ||
+    r.quote.balance_applied_cents !== undefined ||
+    r.automaticTax
   return netCents === r.dueCents || itemized ? rows : []
 }
 
@@ -542,11 +547,33 @@ function chargeNowLedger(r: QuoteReading): FamilyLedger {
  */
 export function buildSummaryLedger(
   quote: SubscriptionPreview,
-  context: LedgerContext
+  context: LedgerContext,
+  taxQuoteReady = true
 ): SummaryLedger {
   const reading = readQuote(quote, context)
   const ledger = familyLedger(reading)
-  return { ...ledger, ...discountSlots(reading, ledger.items.length) }
+  const discounts = discountSlots(reading, ledger.items.length)
+  if (!reading.automaticTax) return { ...ledger, ...discounts }
+  const summary = {
+    ...ledger,
+    ...discounts,
+    headline: {
+      amount: reading.headlineMoney(reading.next.seat_summary.total_cost_cents),
+      currency: reading.currency,
+      rate: reading.t(reading.byNew.rate, {})
+    }
+  }
+  if (taxQuoteReady && quote.tax_cents !== undefined)
+    return { ...summary, tax: reading.money(quote.tax_cents) }
+
+  const pending = context.t(`${S}.taxPending`, {})
+  const { balance: _balance, ...pendingSummary } = summary
+  return {
+    ...pendingSummary,
+    tax: pending,
+    total: pending,
+    trailing: []
+  }
 }
 
 function familyLedger(r: QuoteReading): FamilyLedger {
@@ -661,14 +688,24 @@ function discountSlots(r: QuoteReading, moneyRows: number): DiscountSlots {
   const held = r.promotions.filter(
     (discount) => discount.code.toUpperCase() !== enteredCode
   )
-  const subtotal = subtotalOf(r, moneyRows, r.promotions.length)
+  const discounts = r.automaticTax ? (r.quote.discounts ?? []) : r.promotions
+  const subtotal =
+    r.automaticTax && r.quote.subtotal_cents !== undefined
+      ? r.money(r.quote.subtotal_cents)
+      : subtotalOf(r, moneyRows, discounts.length)
   const format = { t: r.t, money: r.money }
   const balanceCents = r.quote.balance_applied_cents
   const balance =
     balanceCents === undefined ? undefined : balanceRow(format, balanceCents)
   return {
-    discounts: r.promotions.map((discount) =>
-      discountRow(format, discount, discount.amount_off_cents)
+    discounts: discounts.map((discount) =>
+      discountRow(
+        format,
+        discount.kind === 'plan' && !discount.name
+          ? { ...discount, name: r.t('checkout.preview.discount.plan', {}) }
+          : discount,
+        discount.amount_off_cents
+      )
     ),
     ...(subtotal === undefined ? {} : { subtotal }),
     ...(balance === undefined ? {} : { balance }),

@@ -159,6 +159,366 @@ const interactiveTopups = (cloud: { requests: readonly { path: string }[] }) =>
     (request) => request.path === '/billing/topup/interactive'
   )
 
+test('a paid enrollment with changed terms confirms credits without offering to re-enable', async ({
+  page,
+  cloud,
+  signIn
+}) => {
+  cloud.scenario.unifiedBillingSettings = true
+  cloud.reply('GET', PURCHASE_PATH, () => ({
+    body: {
+      ...purchase('paid').body,
+      auto_top_up: {
+        threshold_credits: 1000,
+        target_credits: 11550,
+        monthly_budget_cents: 10000
+      },
+      effective_monthly_budget_cents: 10000,
+      auto_top_up_activation: 'failed',
+      auto_top_up_activation_reason: 'consent_changed'
+    }
+  }))
+  await signIn(
+    entryPath('top-up', {
+      amount_cents: '2500',
+      purchase: 'tpp_e2e',
+      ...AUTO_TOP_UP
+    })
+  )
+  await expect(page.getByTestId('checkout-ending-auto-top-up')).toHaveText(
+    /credits were added.*changed during checkout/i
+  )
+  await expect(
+    page.getByRole('button', { name: 'Turn it on in Billing settings' })
+  ).toHaveCount(0)
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+  expect(interactiveTopups(cloud)).toHaveLength(0)
+  expect(
+    cloud.requests.filter(({ path }) =>
+      path.startsWith('/billing/topup/checkout')
+    )
+  ).toHaveLength(0)
+})
+
+test('a busy Stripe checkout retries the same purchase until Cloud requires a new purchase', async ({
+  page,
+  cloud,
+  signIn
+}, testInfo) => {
+  cloud.scenario.unifiedBillingSettings = true
+  cloud.scenario.topupQuote = {
+    ...cloud.scenario.topupQuote,
+    hosted_checkout_required: true
+  }
+  cloud.reply('GET', PURCHASE_PATH, () => purchase('open'))
+  const binding = '/billing/topup/checkout/purchase'
+  let attempts = 0
+  cloud.reply('POST', binding, () => ({
+    status: 409,
+    body: {
+      code:
+        ++attempts === 1 ? 'TOPUP_CHECKOUT_BUSY' : 'TOPUP_CHECKOUT_NOT_PAYABLE',
+      message: 'Checkout conflict'
+    }
+  }))
+  await signIn(
+    entryPath('top-up', { amount_cents: '2500', purchase: 'tpp_e2e' })
+  )
+
+  const checkout = page.getByRole('button', {
+    name: 'Continue to Stripe Checkout'
+  })
+  await expect(
+    page.getByRole('region', { name: 'Order summary' })
+  ).toContainText('Total due today$25.00 + tax')
+  await expect(checkout).toBeEnabled()
+  await page.screenshot({
+    path: testInfo.outputPath('hosted-topup.png'),
+    fullPage: true
+  })
+  await checkout.click()
+  await expect.poll(() => attempts).toBe(1)
+  await expect(checkout).toBeEnabled()
+  await checkout.click()
+  await expect(page.getByRole('button', { name: 'Add credits' })).toBeEnabled()
+  await expect(checkout).toHaveCount(0)
+  const hosted = cloud.requests.filter(({ path }) =>
+    path.startsWith('/billing/topup/checkout')
+  )
+  expect(hosted).toHaveLength(2)
+  for (const request of hosted) {
+    expect(request.path).toBe(binding)
+    expect(request.body).toMatchObject({
+      purchase_id: 'tpp_e2e',
+      amount_cents: 2500
+    })
+  }
+  expect(interactiveTopups(cloud)).toHaveLength(0)
+})
+
+for (const device of ['desktop', 'mobile']) {
+  test(`${device} confirms fresh hosted enrollment before visiting Stripe`, async ({
+    page,
+    cloud,
+    signIn
+  }, testInfo) => {
+    const mobile = device === 'mobile'
+    await page.setViewportSize(
+      mobile ? { width: 390, height: 1120 } : { width: 1280, height: 800 }
+    )
+    cloud.scenario.unifiedBillingSettings = true
+    cloud.scenario.topupQuote = {
+      ...cloud.scenario.topupQuote,
+      amount_cents: 2000,
+      credits: 4220,
+      hosted_checkout_required: true
+    }
+    const settings = {
+      threshold_credits: 1055,
+      target_credits: 5275,
+      ...(mobile ? {} : { monthly_budget_cents: 5000 })
+    }
+    const binding = '/billing/topup/checkout/purchase'
+    const checkoutUrl = 'https://checkout.stripe.com/c/pay/cs_test_enrollment'
+    await page.route(checkoutUrl, (route) =>
+      route.fulfill({ status: 200, body: 'Simulated checkout' })
+    )
+    cloud.reply('GET', PURCHASE_PATH, () => ({
+      body: {
+        ...purchase('open').body,
+        amount_cents: 2000,
+        auto_top_up: settings,
+        effective_monthly_budget_cents: 5000,
+        auto_top_up_save_card: mobile,
+        auto_top_up_consent_token: 'test-consent'
+      }
+    }))
+    cloud.reply('POST', binding, () => ({
+      body: { checkout_url: checkoutUrl }
+    }))
+    cloud.reply('GET', '/billing/auto-reload', () => ({
+      body: {
+        auto_top_up_conflict: false,
+        card_expiry: null,
+        configured: false,
+        cycle_resets_at: null,
+        declined_payment_method: null,
+        disabled_reason: null,
+        enabled: false,
+        last_failure_at: null,
+        last_failure_reason: null,
+        max_monthly_budget_cents: 5000,
+        max_reload_credits: 100000,
+        min_reload_credits: 1000,
+        monthly_budget_cents: null,
+        monthly_budget_is_default: true,
+        paused_by_budget: false,
+        paused_by_budget_remainder: false,
+        paused_by_decline: false,
+        reload_amount_cents: null,
+        reload_credits: null,
+        spent_this_cycle_cents: 0,
+        status: 'off',
+        target_credits: null,
+        threshold_credits: null
+      }
+    }))
+    cloud.reply('POST', '/billing/topup/purchases', () => ({
+      status: 201,
+      body: {
+        ...purchase('open').body,
+        amount_cents: 2000,
+        auto_top_up: settings
+      }
+    }))
+    await signIn(
+      entryPath('top-up', {
+        amount_cents: '2000',
+        ...(mobile ? {} : { purchase: 'tpp_e2e' }),
+        auto_top_up_threshold_credits: '1055',
+        auto_top_up_target_credits: '5275',
+        ...(mobile ? {} : { auto_top_up_monthly_budget_cents: '5000' })
+      })
+    )
+    if (mobile) {
+      const review = page.getByRole('button', {
+        name: 'Review auto top-up terms'
+      })
+      await expect(review).toBeVisible()
+      expect(
+        cloud.requests.some(({ path }) => path === '/billing/topup/purchases')
+      ).toBe(false)
+      await review.click()
+      await expect(page).toHaveURL(/purchase=tpp_e2e/)
+      expect(
+        cloud.requests
+          .filter(({ path }) => path === '/billing/topup/purchases')
+          .map(({ body }) => body)
+      ).toEqual([{ amount_cents: 2000, auto_top_up: settings }])
+    }
+    const confirm = page.getByRole('checkbox', {
+      name: /I authorize automatic charges/
+    })
+    const proceed = page.getByRole('button', {
+      name: 'Continue to Stripe Checkout'
+    })
+    await expect(confirm).not.toBeChecked()
+    await expect(proceed).toBeDisabled()
+    const consent = page.getByTestId('checkout-auto-top-up-consent')
+    await expect(consent).toContainText(
+      mobile
+        ? 'original workspace maximum of $50.00, including tax'
+        : 'monthly limit is $50.00, including tax'
+    )
+    await expect(consent).toContainText(
+      mobile ? 'save the card you pay with' : 'existing default card'
+    )
+    const summary = page.getByRole('region', { name: 'Order summary' })
+    await expect(summary).toContainText('4,220 credits')
+    await expect(
+      page.getByText(
+        "You'll review tax and the final total on Stripe before paying."
+      )
+    ).toBeVisible()
+    await expect(summary).toContainText('TaxShown at checkout')
+    await expect(summary).toContainText('Total due today$20.00 + tax')
+    await expect(page).not.toHaveURL(/test-consent/)
+    await page.screenshot({
+      path: testInfo.outputPath(`enrollment-${device}.png`),
+      fullPage: true
+    })
+    await confirm.check()
+    await proceed.click()
+    await expect(page).toHaveURL(checkoutUrl)
+    const hosted = cloud.requests.filter(({ path }) =>
+      path.startsWith('/billing/topup/checkout')
+    )
+    expect(hosted).toHaveLength(1)
+    expect(hosted[0]?.path).toBe(binding)
+    expect(hosted[0]?.body).toEqual({
+      amount_cents: 2000,
+      purchase_id: 'tpp_e2e',
+      auto_top_up: settings,
+      auto_top_up_consent_token: 'test-consent',
+      return_url: new URL('/return/topup', testInfo.project.use.baseURL).href
+    })
+    expect(interactiveTopups(cloud)).toHaveLength(0)
+  })
+}
+
+test('taxed carried-balance recovery shows the monthly limit and sends the same terms with both IDs', async ({
+  page,
+  cloud,
+  signIn
+}) => {
+  cloud.scenario.unifiedBillingSettings = true
+  cloud.scenario.topupQuote = {
+    ...cloud.scenario.topupQuote,
+    hosted_checkout_required: true
+  }
+  cloud.scenario.operations.op_topup = {
+    ...pendingOperation('op_topup'),
+    status: 'failed',
+    error_message: 'topup_carried_invoice_balance',
+    retryable: false,
+    topup_checkout_recovery: { amount_cents: 2500, currency: 'usd' },
+    topup_purchase_amount: { amount_cents: 2500, currency: 'usd' },
+    completed_at: new Date().toISOString()
+  }
+  cloud.reply('GET', PURCHASE_PATH, () => purchase('open', 'op_topup'))
+  const recovery = '/billing/topup/checkout/recover'
+  cloud.reply('POST', recovery, () => ({
+    status: 409,
+    body: { code: 'TOPUP_CHECKOUT_NOT_PAYABLE', message: 'Purchase ended' }
+  }))
+  await signIn(
+    entryPath('top-up', {
+      ...AUTO_TOP_UP,
+      auto_top_up_monthly_budget_cents: '5000',
+      amount_cents: '2500',
+      purchase: 'tpp_e2e'
+    })
+  )
+  await expect(page.getByTestId('checkout-auto-top-up-consent')).toContainText(
+    '$50.00 a month'
+  )
+  const summary = page.getByRole('region', { name: 'Order summary' })
+  await expect(summary).toContainText('TaxShown at checkout')
+  await expect(summary).toContainText('Total due today$25.00 + tax')
+  await page
+    .getByRole('button', { name: 'Continue to Stripe Checkout' })
+    .click()
+  await expect(page.getByRole('button', { name: 'Add credits' })).toBeEnabled()
+  const hosted = cloud.requests.filter(({ path }) =>
+    path.startsWith('/billing/topup/checkout')
+  )
+  expect(hosted).toHaveLength(1)
+  expect(hosted[0]).toMatchObject({
+    path: recovery,
+    body: {
+      purchase_id: 'tpp_e2e',
+      expected_billing_op_id: 'op_topup',
+      amount_cents: 2500,
+      auto_top_up: {
+        threshold_credits: 1000,
+        target_credits: 11550,
+        monthly_budget_cents: 5000
+      }
+    }
+  })
+  expect(interactiveTopups(cloud)).toHaveLength(0)
+})
+
+test('a failed status read with a previous receipt retries the processing purchase', async ({
+  page,
+  cloud,
+  signIn
+}) => {
+  cloud.scenario.unifiedBillingSettings = true
+  cloud.scenario.operations.op_topup = {
+    ...succeededOperation('op_topup'),
+    amount_charged_cents: 2500,
+    credits_added: 5275
+  }
+  await page.clock.install()
+  await signIn(entryPath('top-up', { amount_cents: '2500' }))
+  await payWithMastercard(page)
+  const receipt = page.getByTestId('checkout-ending-receipt')
+  await expect(receipt).toContainText('Amount paid$25.00')
+
+  let paid = false
+  cloud.reply('GET', PURCHASE_PATH, () =>
+    purchase(paid ? 'paid' : 'processing', 'op_expected')
+  )
+  let statusReads = 0
+  cloud.reply('GET', '/billing/status', () => {
+    statusReads += 1
+    return statusReads === 1
+      ? { status: 503, body: { error: 'unavailable' } }
+      : { body: cloud.scenario.status }
+  })
+  await page.goto(
+    entryPath('top-up', { amount_cents: '2500', purchase: 'tpp_e2e' })
+  )
+  await expect(
+    page.getByRole('heading', { name: "We couldn't confirm your payment" })
+  ).toBeVisible()
+  await expect(receipt).toBeHidden()
+  await expect(
+    page.getByRole('button', { name: 'Pay', exact: true })
+  ).toBeHidden()
+
+  paid = true
+  cloud.scenario.operations.op_expected = {
+    ...succeededOperation('op_expected'),
+    amount_charged_cents: 2716,
+    credits_added: 5275
+  }
+  await page.clock.fastForward(30_000)
+  await expect(receipt).toContainText('Amount paid$27.16')
+  expect(interactiveTopups(cloud)).toHaveLength(1)
+})
+
 test('a Cloud purchase link pays through its purchase, and a reload while the payment is unresolved follows it and offers no second Pay', async ({
   page,
   cloud,
