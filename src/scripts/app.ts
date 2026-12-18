@@ -1469,6 +1469,15 @@ export class ComfyApp implements IComfyApp {
     if (!clean && workflow instanceof ComfyWorkflow && !workflow.graph) {
       return { loaded: false }
     }
+    if (!this.isGraphReady) {
+      await useExtensionService().invokeExtensionsAsync(
+        'onGraphLoadError',
+        new Error(
+          'A workflow load was requested before the app finished starting'
+        )
+      )
+      return { loaded: false }
+    }
 
     const {
       checkForRerouteMigration = false,

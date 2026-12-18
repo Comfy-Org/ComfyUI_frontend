@@ -1065,6 +1065,28 @@ describe('ComfyApp', () => {
         42
       )
     })
+    it('skips a load requested before the root graph exists instead of crashing', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      const workflow = new ComfyWorkflow({
+        path: 'workflows/early.json',
+        modified: 0,
+        size: 0
+      })
+
+      await expect(
+        app.loadGraphData(createWorkflowGraphData(), true, true, workflow)
+      ).resolves.toBe(false)
+
+      expect(mockWorkflowService.beforeLoadNewGraph).not.toHaveBeenCalled()
+      expect(mockExtensionService.invokeExtensionsAsync).toHaveBeenCalledWith(
+        'onGraphLoadError',
+        expect.objectContaining({
+          message: expect.stringContaining('before the app finished starting')
+        })
+      )
+      expect(app.isGraphReady).toBe(false)
+    })
+
     it('suppresses the workflow reset for a default clean load', async () => {
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(app, 'rootGraphInternal', new LGraph())
