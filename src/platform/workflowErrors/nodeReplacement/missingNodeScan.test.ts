@@ -1,7 +1,7 @@
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
@@ -39,6 +39,8 @@ import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplaceme
 import { rescanAndSurfaceMissingNodes } from './missingNodeScan'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { provideViewedRootGraph } from '@/platform/workflow/management/viewedRootGraph'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
@@ -193,6 +195,33 @@ describe('scanMissingNodes (via rescanAndSurfaceMissingNodes)', () => {
     expect(missingNodesStore.missingNodesErrorFor(ROOT_GRAPH_ID)).toBeNull()
     expect(executionErrorStore.promptErrorFor(ROOT_GRAPH_ID)).toBeNull()
   })
+
+  it.for([
+    { place: 'on the canvas', viewedRootGraphId: ROOT_GRAPH_ID, opens: true },
+    {
+      place: 'in the background',
+      viewedRootGraphId: toRootGraphId('0f4c2b9e-7a1d-4e3b-9c8f-5d6a2e1b7c40'),
+      opens: false
+    }
+  ])(
+    'opens the overlay for newly found missing nodes only when the graph is $place',
+    ({ viewedRootGraphId, opens }) => {
+      vi.mocked(collectAllNodes).mockReturnValue([mockNode(1, 'OldNode')])
+      vi.mocked(getExecutionIdByNode).mockReturnValue(null)
+      onTestFinished(
+        provideViewedRootGraph(() =>
+          fromAny<LGraph, unknown>({ id: viewedRootGraphId })
+        )
+      )
+
+      rescanAndSurfaceMissingNodes(mockGraph())
+
+      expect([
+        getMissingNodesError(useMissingNodesErrorStore()).nodeTypes.length,
+        useErrorOverlayStore().isErrorOverlayOpenFor(ROOT_GRAPH_ID)
+      ]).toEqual([1, opens])
+    }
+  )
 
   it('detects unregistered nodes as missing', () => {
     vi.mocked(collectAllNodes).mockReturnValue([

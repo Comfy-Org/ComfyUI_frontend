@@ -7851,7 +7851,7 @@ describe('ComfyApp', () => {
       ])
     })
 
-    it('keeps the run errors of an owned root graph it clears under its id', () => {
+    it('drops the run errors of an owned root graph it clears under its id', () => {
       const graph = new LGraph()
       const owner = new ComfyWorkflow({
         path: 'workflows/cleared-owned.json',
@@ -7865,13 +7865,15 @@ describe('ComfyApp', () => {
         '1': nodeError([validationError('required_input_missing', 'clip')])
       }
       const executionErrorStore = useExecutionErrorStore()
-      executionErrorStore.recordNodeErrors(toRootGraphId(graph.id), nodeErrors)
+      const rootGraphId = toRootGraphId(graph.id)
+      executionErrorStore.recordNodeErrors(rootGraphId, nodeErrors)
 
       app.clean()
 
-      expect(
-        executionErrorStore.nodeErrorsFor(toRootGraphId(graph.id))
-      ).toEqual(nodeErrors)
+      expect([
+        graph.id,
+        executionErrorStore.nodeErrorsFor(rootGraphId)
+      ]).toEqual([rootGraphId, null])
     })
 
     it('drops the resource candidates of an owned root graph it clears', () => {
@@ -8067,35 +8069,15 @@ describe('ComfyApp', () => {
       return { ...createWorkflowGraphData(), id }
     }
 
-    function serializedGraph(id: string): SerialisableGraph {
-      return {
-        id,
-        revision: 0,
-        version: 1,
-        state: {
-          lastGroupId: 0,
-          lastNodeId: 0,
-          lastLinkId: 0,
-          lastRerouteId: 0
-        },
-        nodes: [],
-        links: []
-      }
-    }
-
     async function switchToWorkflow(
-      workflowService: WorkflowService,
-      graph: LGraph,
       workflow: ComfyWorkflow,
       workflowId: string
     ) {
-      workflowService.beforeLoadNewGraph()
-      app.clean()
-      graph.configure(serializedGraph(workflowId))
-      await workflowService.afterLoadNewGraph(
-        workflow,
+      await app.loadGraphData(
         workflowGraphData(workflowId),
-        graph
+        true,
+        false,
+        workflow
       )
     }
 
@@ -8351,7 +8333,7 @@ describe('ComfyApp', () => {
     })
 
     it('restores the failed run state when returning to a workflow tab', async () => {
-      const workflowService = await useRealWorkflowService()
+      await useRealWorkflowService()
       const graph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', graph)
 
@@ -8363,7 +8345,7 @@ describe('ComfyApp', () => {
       )
       useWorkflowStore().attachWorkflow(workflowA)
       useWorkflowStore().attachWorkflow(workflowB)
-      await switchToWorkflow(workflowService, graph, workflowA, workflowAId)
+      await switchToWorkflow(workflowA, workflowAId)
 
       const executionErrorStore = useExecutionErrorStore()
       executionErrorStore.recordNodeErrors(
@@ -8371,11 +8353,11 @@ describe('ComfyApp', () => {
         failedKSamplerErrors
       )
 
-      await switchToWorkflow(workflowService, graph, workflowB, workflowBId)
+      await switchToWorkflow(workflowB, workflowBId)
 
       expect(executionErrorStore.nodeErrorsFor(rootGraphIdOf(app))).toBeNull()
 
-      await switchToWorkflow(workflowService, graph, workflowA, workflowAId)
+      await switchToWorkflow(workflowA, workflowAId)
 
       expect(executionErrorStore.nodeErrorsFor(rootGraphIdOf(app))).toEqual(
         failedKSamplerErrors

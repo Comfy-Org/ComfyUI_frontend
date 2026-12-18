@@ -292,6 +292,22 @@ describe('missingModelStore', () => {
 
       expect(store.importTaskIds['shared.safetensors']).toBeUndefined()
     })
+
+    it('drops interaction state when it clears the last root graph listing the model', () => {
+      const store = useMissingModelStore()
+      store.setMissingModels(ROOT, [makeModelCandidate('only.safetensors')])
+      store.importTaskIds['only.safetensors'] = 'task-a'
+      store.selectedLibraryModel['only.safetensors'] = 'replacement'
+      store.modelExpandState['only.safetensors'] = true
+
+      store.clearMissingModels(ROOT)
+
+      expect([
+        store.importTaskIds['only.safetensors'],
+        store.selectedLibraryModel['only.safetensors'],
+        store.modelExpandState['only.safetensors']
+      ]).toEqual([undefined, undefined, undefined])
+    })
   })
 
   describe('isWidgetMissingModel', () => {

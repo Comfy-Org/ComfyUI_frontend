@@ -139,7 +139,10 @@ export function useRootGraphCandidates<T extends RootGraphCandidate>({
 
   function clear(rootGraphId: RootGraphId) {
     abortVerification(rootGraphId)
+    const removed = candidatesByRoot.get(rootGraphId)
+    if (!removed) return
     candidatesByRoot.delete(rootGraphId)
+    onRemoved?.(removed)
   }
 
   return {

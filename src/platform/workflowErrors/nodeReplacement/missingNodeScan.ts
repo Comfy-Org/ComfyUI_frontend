@@ -5,6 +5,7 @@ import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWar
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import type {
   MissingNodeType,
@@ -94,7 +95,10 @@ export function rescanAndSurfaceMissingNodes(rootGraph: LGraph): void {
   const missingNodesStore = useMissingNodesErrorStore()
   const hadMissingNodes =
     missingNodesStore.missingNodesErrorFor(rootGraphId) !== null
-  if (missingNodesStore.surfaceMissingNodes(rootGraphId, types)) {
+  if (
+    missingNodesStore.surfaceMissingNodes(rootGraphId, types) &&
+    viewedRootGraphId() === rootGraphId
+  ) {
     useErrorOverlayStore().showErrorOverlay(rootGraphId)
   }
   if (hadMissingNodes && !types.length)

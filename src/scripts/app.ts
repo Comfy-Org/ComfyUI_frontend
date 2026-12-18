@@ -1554,7 +1554,10 @@ export class ComfyApp implements IComfyApp {
         if (clean) {
           presentRootGraph(this, graph)
           withGraphIntentSource('load', () =>
-            this.cleanRootGraph({ keepResourceVerdicts: skipAssetScans })
+            this.cleanRootGraph({
+              keepRunErrors: true,
+              keepResourceVerdicts: skipAssetScans
+            })
           )
         }
 
@@ -2813,12 +2816,14 @@ export class ComfyApp implements IComfyApp {
    * Clean current state
    */
   clean() {
-    this.cleanRootGraph({ keepResourceVerdicts: false })
+    this.cleanRootGraph({ keepRunErrors: false, keepResourceVerdicts: false })
   }
 
   private cleanRootGraph({
+    keepRunErrors,
     keepResourceVerdicts
   }: {
+    keepRunErrors: boolean
     keepResourceVerdicts: boolean
   }) {
     const nodeOutputStore = useNodeOutputStore()
@@ -2830,7 +2835,8 @@ export class ComfyApp implements IComfyApp {
       useMissingModelStore().abortVerification(rootGraphId)
       useMissingMediaStore().abortVerification(rootGraphId)
       const owned = isOwnedByWorkflow(this.rootGraph)
-      if (!owned) useExecutionErrorStore().clearRunErrors(rootGraphId)
+      if (!owned || !keepRunErrors)
+        useExecutionErrorStore().clearRunErrors(rootGraphId)
       if (!owned || !keepResourceVerdicts) {
         useMissingModelStore().clearMissingModels(rootGraphId)
         useMissingMediaStore().clearMissingMedia(rootGraphId)
