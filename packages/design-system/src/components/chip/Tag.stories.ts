@@ -17,6 +17,10 @@ const meta: Meta<ComponentPropsAndSlots<typeof Tag>> = {
       control: 'select',
       options: ['square', 'rounded', 'overlay']
     },
+    size: {
+      control: 'select',
+      options: ['default', 'sm']
+    },
     state: {
       control: 'select',
       options: ['default', 'unselected', 'selected']
@@ -26,6 +30,7 @@ const meta: Meta<ComponentPropsAndSlots<typeof Tag>> = {
   args: {
     label: 'Tag',
     shape: 'square',
+    size: 'default',
     state: 'default',
     interactive: false,
     onRemove: fn()
@@ -41,6 +46,13 @@ export const Rounded: Story = {
   args: {
     label: 'Tag',
     shape: 'rounded'
+  }
+}
+
+export const Small: Story = {
+  args: {
+    label: 'Tag',
+    size: 'sm'
   }
 }
 
@@ -93,6 +105,8 @@ export const AllStates: Story = {
           <div class="flex items-center gap-2">
             <Tag label="png" shape="overlay" />
             <Tag label="1.2 MB" shape="overlay" />
+            <Tag label="png" shape="overlay" size="sm" />
+            <Tag label="1.2 MB" shape="overlay" size="sm" />
           </div>
         </div>
       </div>

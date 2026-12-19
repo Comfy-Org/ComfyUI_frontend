@@ -2,12 +2,16 @@ import type { VariantProps } from 'cva'
 import { cva } from 'cva'
 
 export const tagVariants = cva({
-  base: 'inline-flex h-6 max-w-full shrink-0 items-center justify-center gap-1 text-xs ring-offset-background backdrop-blur-sm data-[selected=true]:ring-2 data-[selected=true]:ring-foreground data-[selected=true]:ring-offset-1 data-[state=active]:ring-2 data-[state=active]:ring-foreground data-[state=active]:ring-offset-1 [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-foreground [&.ProseMirror-selectednode]:ring-offset-1',
+  base: 'inline-flex max-w-full shrink-0 items-center justify-center gap-1 text-xs ring-offset-background backdrop-blur-sm data-[selected=true]:ring-2 data-[selected=true]:ring-foreground data-[selected=true]:ring-offset-1 data-[state=active]:ring-2 data-[state=active]:ring-foreground data-[state=active]:ring-offset-1 [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-foreground [&.ProseMirror-selectednode]:ring-offset-1',
   variants: {
     shape: {
       square: 'rounded-sm bg-muted',
       rounded: 'rounded-full bg-secondary',
       overlay: 'rounded-sm bg-zinc-500/40 text-white/90'
+    },
+    size: {
+      default: 'h-6',
+      sm: 'h-5'
     },
     state: {
       default: 'text-foreground',
@@ -23,8 +27,13 @@ export const tagVariants = cva({
       false: ''
     }
   },
+  compoundVariants: [
+    { size: 'sm', removable: false, class: 'px-1.5 py-0.5' },
+    { size: 'sm', removable: true, class: 'py-0.5 pr-0.5 pl-1.5' }
+  ],
   defaultVariants: {
     shape: 'square',
+    size: 'default',
     state: 'default',
     removable: false,
     interactive: false
