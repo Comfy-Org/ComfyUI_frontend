@@ -59,12 +59,25 @@ describe('changedRanges', () => {
       '--- a/src/a.ts',
       '+++ b/src/a.ts',
       '@@ -10,2 +10,3 @@ function a() {',
+      "-  const role = 'member'",
+      '-  return role',
+      "+  const role = 'owner'",
+      '+  log(role)',
+      '+  return role',
       '@@ -20 +21 @@',
+      '-  a: 1',
+      '+  a: 2',
       '@@ -30,2 +31,0 @@',
+      '-  b,',
+      '-  c',
       'diff --git a/src/new.vue b/src/new.vue',
       '--- /dev/null',
       '+++ b/src/new.vue',
       '@@ -0,0 +1,4 @@',
+      '+<template>',
+      '+  <div />',
+      '+</template>',
+      '+',
     ].join('\n')
 
     expect(Object.fromEntries(changedRanges(diff))).toEqual({
@@ -74,6 +87,28 @@ describe('changedRanges', () => {
         { kind: 'deleted', after: 31 },
       ],
       'src/new.vue': [{ kind: 'added', start: 1, end: 4 }],
+    })
+  })
+
+  it('ignores hunks that only add trailing commas or re-wrap lines', () => {
+    const diff = [
+      'diff --git a/src/a.ts b/src/a.ts',
+      '--- a/src/a.ts',
+      '+++ b/src/a.ts',
+      '@@ -5 +5 @@',
+      "-  isOwner: role === 'owner'",
+      "+  isOwner: role === 'owner',",
+      '@@ -9,2 +9 @@',
+      '-  canInvite(a, b',
+      '-  )',
+      '+  canInvite(a, b,)',
+      '@@ -14 +13 @@',
+      "-  isOwner: role === 'owner'",
+      "+  isOwner: role === 'admin',",
+    ].join('\n')
+
+    expect(Object.fromEntries(changedRanges(diff))).toEqual({
+      'src/a.ts': [{ kind: 'added', start: 13, end: 13 }],
     })
   })
 })
