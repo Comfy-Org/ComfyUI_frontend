@@ -93,7 +93,9 @@ import AgentGraphActivityBar from './components/AgentGraphActivityBar.vue'
 import OnboardingCoach from './components/agent/OnboardingCoach.vue'
 import { useAgentAttachments } from './composables/agent/useAgentAttachments'
 import type { ActiveTab } from './types/activeTab'
+import type { ComposerAttachment } from './types/composerAttachment'
 import type {
+  WorkflowReference,
   WorkflowReferenceMetadata,
   WorkflowReferenceOption
 } from './types/workflowReference'
@@ -795,6 +797,9 @@ const {
   entries,
   editableTurnId,
   isStreaming,
+  sendDismissesAsk,
+  checkUnconfirmedSend,
+  settleBeforeDelete,
   status,
   notices,
   threadId,
@@ -1802,7 +1807,8 @@ const {
       meta,
       releaseGate,
       undefined,
-      stagedTarget
+      stagedTarget,
+      sendDismissesAsk.value
     )
 })
 
@@ -1828,8 +1834,31 @@ const { handleComposerSend, retryPendingSend: onRetryPendingSend } =
     }
   })
 
-function onDeletePendingSend(clientMessageId: string): void {
-  discardPendingSend(clientMessageId)
+function onComposerSend(
+  text: string,
+  attachments: ComposerAttachment[],
+  references: WorkflowReference[] = []
+): void {
+  if (
+    sendDismissesAsk.value &&
+    promptQueueStore.editingId === null &&
+    !promptQueueStore.hasWaiting &&
+    !isSending.value
+  ) {
+    void submitDraft(text, attachments, references).catch((error) =>
+      reportError(error, {
+        surface: 'agent',
+        errorType: 'agent_send_message_failed'
+      })
+    )
+    return
+  }
+  handleComposerSend(text, attachments, references)
+}
+
+async function onDeletePendingSend(clientMessageId: string): Promise<void> {
+  if (await settleBeforeDelete(clientMessageId))
+    discardPendingSend(clientMessageId)
 }
 
 function matchesNodeAskWorkflow(
@@ -2479,7 +2508,7 @@ watch(
       :free-use-placement="freeUsePlacement"
       :show-agent-cost-notice="showAgentCostNotice"
       @free-use-notice="onFreeUseNotice"
-      @send="handleComposerSend"
+      @send="onComposerSend"
       @stop="onStop"
       @attach="onAttach"
       @attach-files="onAttachFiles"
@@ -2497,6 +2526,7 @@ watch(
       @open-reference-workflow="onNavigateToReferenceWorkflow"
       @show-target="onShowTarget"
       @paywall-action="onPaywallAction"
+      @check-pending="checkUnconfirmedSend"
       @retry-pending="onRetryPendingSend"
       @delete-pending="onDeletePendingSend"
       @standing-paywall-shown="onStandingPaywallShown"

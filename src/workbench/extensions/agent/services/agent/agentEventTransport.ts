@@ -4,6 +4,7 @@ import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApi
 
 import { STALE_AFTER_MS } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
 import type {
+  AskMark,
   AskUserResolution,
   AssistantMessage,
   TextPart,
@@ -13,6 +14,7 @@ import type {
 } from './agentMessageParts'
 import {
   askIdOf,
+  markAskParts,
   creditsFromChargeMicroUsd,
   retireAskParts,
   snapshotMessage,
@@ -140,6 +142,7 @@ export interface AgentEventTransport {
   notifyCanvasCaughtUp: (evidence?: CanvasSyncEvidence) => void
   hasPendingCanvasSync: () => boolean
   retireAskPart: (askId: string, resolution: AskUserResolution) => void
+  markAsks: (mark: AskMark) => void
   waitEpisodeSeed: () => TurnWaitEpisodeSeed
   /**
    * Tears the transport down for a reason other than natural completion
@@ -850,6 +853,13 @@ export function createAgentEventTransport(
     emit(snapshotMessage(message))
   }
 
+  function markAsks(mark: AskMark): void {
+    const parts = markAskParts(message.parts, mark)
+    if (parts === message.parts) return
+    message.parts = parts
+    emit(snapshotMessage(message))
+  }
+
   function retireAskPart(askId: string, resolution: AskUserResolution): void {
     const parts = retireAskParts(message.parts, askId, resolution)
     if (parts === message.parts) return
@@ -864,6 +874,7 @@ export function createAgentEventTransport(
     hasPendingCanvasSync,
     dispose,
     retireAskPart,
+    markAsks,
     waitEpisodeSeed
   }
 }

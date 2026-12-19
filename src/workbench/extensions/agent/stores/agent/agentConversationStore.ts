@@ -23,6 +23,7 @@ import type {
 } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
 import { createAgentEventTransport } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
 import type {
+  AskMark,
   AskUserResolution,
   AssistantMessage,
   ToolPart
@@ -33,7 +34,10 @@ import {
   askKindOf,
   askMinSelectionsOf,
   createAssistantMessage,
+  markAskParts,
+  isDismissibleAskPart,
   isOpenAskPart,
+  isOpenOrDismissedAskPart,
   isPendingAskPart,
   retireKnownAskParts,
   retireAskParts,
@@ -100,6 +104,7 @@ export interface PendingSendFailure {
   retryAtMs?: number
   retryable?: boolean
   uncertain?: boolean
+  check?: 'ready' | 'running'
 }
 
 export interface PendingSendEntryState {
@@ -234,6 +239,39 @@ const ASK_RESOLUTION_GRACE_MS = 15_000
 
 function isLoadSkillPart(part: AssistantMessage['parts'][number]): boolean {
   return part.type === 'tool' && part.name === 'load_skill'
+}
+
+function withAsksMarked<T extends Pick<AssistantMessage, 'parts'>>(
+  message: T,
+  mark: AskMark
+): T {
+  const parts = markAskParts(message.parts, mark)
+  return parts === message.parts ? message : { ...message, parts }
+}
+
+function markTransports(
+  transports: Iterable<AgentEventTransport | undefined>,
+  mark: AskMark
+): void {
+  for (const transport of transports) transport?.markAsks(mark)
+}
+
+function markTurnMessages(
+  turns: readonly { message: AssistantMessage }[],
+  mark: AskMark
+): void {
+  for (const turn of turns) turn.message = withAsksMarked(turn.message, mark)
+}
+
+function dismissibleAskIdsOf(
+  messages: readonly AssistantMessage[],
+  answering: ReadonlySet<string>
+): string[] {
+  return messages.flatMap((message) =>
+    message.parts.flatMap((part) =>
+      isDismissibleAskPart(part, answering) ? [part.askId] : []
+    )
+  )
 }
 
 function pendingAskIdsOf(message: AssistantMessage): string[] {
@@ -637,6 +675,8 @@ export const useAgentConversationStore = defineStore(
     >()
     const snapshotTurnSettled = createEventHook<LiveTurn>()
     const pendingSendsReconciled = createEventHook<readonly string[]>()
+    const acceptedTurnIds = new Set<TurnId>()
+    const stoppedTurns = new Map<string, PendingSendStop>()
     const transcriptHydrated = createEventHook<TranscriptHydratedEvent>()
     const blankChatFailuresBound =
       createEventHook<BlankChatFailuresBoundEvent>()
@@ -948,6 +988,55 @@ export const useAgentConversationStore = defineStore(
         submittedAskAnswers.delete(askId)
       }
       setAskAnswering(askId, false)
+    }
+
+    function liveThreadMessages(owner: string): AssistantMessage[] {
+      const background = [...backgroundTurns.values()]
+        .filter((entry) => entry.threadId === owner && !entry.settled)
+        .map((entry) => entry.message)
+      return owner === threadKey() && activeMessage.value
+        ? [activeMessage.value, ...background]
+        : background
+    }
+
+    function dismissAsks(owner: string): string[] {
+      const askIds = dismissibleAskIdsOf(
+        liveThreadMessages(owner),
+        answeringAskIds.value
+      )
+      if (askIds.length > 0) markThreadAsks(owner, { askIds, dismissed: true })
+      return askIds
+    }
+
+    function restoreAsks(askIds: readonly string[], owner: string): void {
+      if (askIds.length === 0) return
+      markThreadAsks(owner, { askIds, dismissed: false })
+      for (const askId of askIds) {
+        const retired = retiredAsksFor(owner).get(askId)
+        const { resolution } =
+          retired ?? provisionalRetiredAsksFor(owner).get(askId) ?? {}
+        if (resolution)
+          retireAsk(askId, resolution, owner, retired !== undefined)
+      }
+    }
+
+    function markThreadAsks(owner: string, mark: AskMark): void {
+      if (owner === threadKey()) {
+        messages.value = messages.value.map((message) =>
+          withAsksMarked(message, mark)
+        )
+        markTransports(
+          [activeSlot.value?.transport, ...settledActiveTransports],
+          mark
+        )
+      }
+      markTransports(
+        [...backgroundTurns.values()]
+          .filter((entry) => entry.threadId === owner)
+          .map((entry) => entry.transport),
+        mark
+      )
+      markTurnMessages(knownChats.get(owner)?.localTurns ?? [], mark)
     }
 
     type RetiredAsk = { turnId?: TurnId; resolution: AskUserResolution }
@@ -1635,14 +1724,36 @@ export const useAgentConversationStore = defineStore(
       return updated
     }
 
+    const reportedCostEstimates = new Set<string>()
+
+    function markCostEstimateReported(askId: string): boolean {
+      if (reportedCostEstimates.has(askId)) return false
+      reportedCostEstimates.add(askId)
+      return true
+    }
+
+    function activeServerTurnId(): string | undefined {
+      const turnId = activeSlot.value?.turnId
+      return turnId && (hydratedTurnIds.get(turnId) ?? turnId)
+    }
+
+    function wasSentOverActiveTurn(send: PendingSend): boolean {
+      const turnId = activeServerTurnId()
+      return [...(send.knownTurnIdsAtSend ?? [])].some(
+        (id) => (hydratedTurnIds.get(id) ?? id) === turnId
+      )
+    }
+
     function markPendingSendStopped(
       origin: PendingSendOrigin,
       method?: PendingSendStop['method']
     ): boolean {
       let marked = false
       for (const [id, send] of pendingSends) {
-        if (send.status !== 'sending' || !originsEqual(send.origin, origin))
-          continue
+        const mayBeRunning =
+          send.status === 'sending' ||
+          (send.failure?.check !== undefined && wasSentOverActiveTurn(send))
+        if (!mayBeRunning || !originsEqual(send.origin, origin)) continue
         pendingSends.set(id, { ...send, stopRequested: { method } })
         marked = true
       }
@@ -2714,7 +2825,7 @@ export const useAgentConversationStore = defineStore(
       const message = liveTurnMessage(turn)
       if (message === null) return []
       const stale = message.parts.flatMap((part) => {
-        if (!isOpenAskPart(part)) return []
+        if (!isOpenOrDismissedAskPart(part)) return []
         const askId = askIdOf(part)
         return askId !== undefined &&
           (pendingAskId === undefined || askId !== pendingAskId) &&
@@ -2754,7 +2865,7 @@ export const useAgentConversationStore = defineStore(
     function isAskShown(turn: LiveTurn, askId: string): boolean {
       return (
         liveTurnMessage(turn)?.parts.some(
-          (part) => isOpenAskPart(part) && askIdOf(part) === askId
+          (part) => isOpenOrDismissedAskPart(part) && askIdOf(part) === askId
         ) ?? false
       )
     }
@@ -2926,7 +3037,9 @@ export const useAgentConversationStore = defineStore(
       activeThreadId: string,
       userTurns: readonly HydratedUserTurn[]
     ): void {
-      const claimedTurns = new Set<string>()
+      const claimedTurns = new Set<string>(
+        [...acceptedTurnIds].map((id) => hydratedTurnIds.get(id) ?? id)
+      )
       const reconciledIds: string[] = []
       for (const [id, send] of pendingSends) {
         if (!isUncertainFailedThreadSend(send, activeThreadId)) continue
@@ -2937,11 +3050,20 @@ export const useAgentConversationStore = defineStore(
         )
         if (matchedTurnId === undefined) continue
         claimedTurns.add(matchedTurnId)
+        if (send.stopRequested)
+          stoppedTurns.set(matchedTurnId, send.stopRequested)
         pendingSends.delete(id)
         reconciledIds.push(id)
       }
       if (reconciledIds.length > 0)
         void pendingSendsReconciled.trigger(reconciledIds)
+    }
+
+    function takeActiveTurnStop(): PendingSendStop | undefined {
+      const turnId = activeServerTurnId() ?? ''
+      const stop = stoppedTurns.get(turnId)
+      stoppedTurns.delete(turnId)
+      return stop
     }
 
     function restoreReportedCredits(
@@ -3191,6 +3313,13 @@ export const useAgentConversationStore = defineStore(
 
     const activeMessageId = computed(() => activeMessage.value?.id ?? null)
     const isStreaming = computed(() => activeMessage.value?.streaming ?? false)
+    const activeAskOpen = computed(
+      () =>
+        dismissibleAskIdsOf(
+          activeMessage.value ? [activeMessage.value] : [],
+          answeringAskIds.value
+        ).length > 0
+    )
 
     function awaitsAnswer(pendingAskIds: readonly string[]): boolean {
       return pendingAskIds.some((askId) => !answeringAskIds.value.has(askId))
@@ -3361,6 +3490,7 @@ export const useAgentConversationStore = defineStore(
       tags?: string[]
       workflowReferences?: WorkflowReference[]
     }): void {
+      acceptedTurnIds.add(input.turnId)
       let known = knownChats.get(input.threadId)
       if (known || input.createdHere) {
         known ??= {
@@ -3981,6 +4111,8 @@ export const useAgentConversationStore = defineStore(
       onTurnCompleted: turnCompleted.on,
       onSnapshotTurnSettled: snapshotTurnSettled.on,
       onPendingSendsReconciled: pendingSendsReconciled.on,
+      takeActiveTurnStop,
+      wasSentOverActiveTurn,
       onTranscriptHydrated: transcriptHydrated.on,
       onBlankChatFailuresBound: blankChatFailuresBound.on,
       knownUserTurnIds,
@@ -4006,6 +4138,7 @@ export const useAgentConversationStore = defineStore(
       failPendingSend,
       retryPendingSend,
       markPendingSendStopped,
+      markCostEstimateReported,
       takePendingSend,
       bindCertainBlankChatFailures,
       getPendingSend,
@@ -4014,6 +4147,7 @@ export const useAgentConversationStore = defineStore(
       updatePendingAttachmentPreview,
       startBackgroundTurn,
       isStreaming,
+      activeAskOpen,
       status,
       latestWorkflowId,
       recordApprovalShown,
@@ -4045,6 +4179,9 @@ export const useAgentConversationStore = defineStore(
       commitAsk,
       hasPendingAskCommit,
       retireAsk,
+      dismissAsks,
+      restoreAsks,
+      activeTurnOwnsAsk,
       isAskRetired,
       isAskPermanentlyRetired,
       confirmAskPending,

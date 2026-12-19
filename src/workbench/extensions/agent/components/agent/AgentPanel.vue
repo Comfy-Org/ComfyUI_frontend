@@ -29,7 +29,7 @@ import type {
   AgentPaywallAction,
   AgentPaywallPresentation
 } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
-import { isOpenAskPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
+import { isOpenOrDismissedAskPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { isOwnLimitWait } from '@/workbench/extensions/agent/services/agent/turnWaitHint'
 import type { FollowLanding } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowChatFollow'
 import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
@@ -161,6 +161,7 @@ const emit = defineEmits<{
   removeWorkflowReference: [id: string]
   feedback: [turnId: string, vote: 'up' | 'down' | null]
   paywallAction: [action: AgentPaywallAction, surface: AgentPaywallSurface]
+  checkPending: [clientMessageId: string]
   retryPending: [clientMessageId: string]
   deletePending: [clientMessageId: string]
   standingPaywallShown: []
@@ -214,7 +215,7 @@ function activeOwnLimitWait(
     !entry.streaming ||
     entry.waitHint === undefined ||
     !isOwnLimitWait(entry.waitHint) ||
-    entry.parts.some(isOpenAskPart)
+    entry.parts.some(isOpenOrDismissedAskPart)
   )
     return null
   const key = `${entry.waitHint.messageId ?? entry.id}:${entry.waitHint.episode}`
@@ -530,6 +531,7 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
           @paywall-action="
             (action, surface) => emit('paywallAction', action, surface)
           "
+          @check-pending="emit('checkPending', $event)"
           @retry-pending="emit('retryPending', $event)"
           @delete-pending="emit('deletePending', $event)"
           @new-chat="emit('newChat', 'new_chat_button')"

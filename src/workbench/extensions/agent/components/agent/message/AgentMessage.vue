@@ -14,6 +14,7 @@ import type {
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import {
   askIdOf,
+  isOpenOrDismissedAskPart,
   isOpenAskPart
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { classifyTurnWaitReason } from '@/workbench/extensions/agent/services/agent/turnWaitHint'
@@ -118,6 +119,9 @@ const replyAssets = computed(() =>
 )
 
 const hasOpenAsk = computed(() => message.parts.some(isOpenAskPart))
+const askHidesWait = computed(() =>
+  message.parts.some(isOpenOrDismissedAskPart)
+)
 
 const composing = computed(
   () =>
@@ -134,7 +138,11 @@ const narrating = computed(
 )
 
 const waitingStatus = computed(() => {
-  if (!message.streaming || message.waitHint === undefined || hasOpenAsk.value)
+  if (
+    !message.streaming ||
+    message.waitHint === undefined ||
+    askHidesWait.value
+  )
     return null
   return {
     icon: 'icon-[lucide--hourglass]',
