@@ -123,6 +123,13 @@ watch(
   { immediate: true }
 )
 
+watch(
+  () => latestRelease.value?.document_id ?? latestRelease.value?.id,
+  () => {
+    isDismissed.value = false
+  }
+)
+
 // Generate changelog URL with version anchor (language-aware)
 const changelogUrl = computed(() => {
   const changelogBaseUrl = buildDocsUrl('/changelog', {

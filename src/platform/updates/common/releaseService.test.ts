@@ -141,6 +141,38 @@ describe('useReleaseService', () => {
       })
     })
 
+    it('should send the auth header alongside Comfy-Env when provided', async () => {
+      mockAxiosInstance.get.mockResolvedValue({ data: mockReleases })
+
+      await service.getReleases(
+        { project: 'cloud' },
+        {
+          deployEnvironment: 'cloud',
+          authHeader: { Authorization: 'Bearer token' }
+        }
+      )
+
+      expect(mockAxiosInstance.get).toHaveBeenCalledWith('/releases', {
+        baseURL: 'https://api.example.com',
+        params: { project: 'cloud' },
+        signal: undefined,
+        headers: { 'Comfy-Env': 'cloud', Authorization: 'Bearer token' }
+      })
+    })
+
+    it('should send no headers when the auth header is null', async () => {
+      mockAxiosInstance.get.mockResolvedValue({ data: mockReleases })
+
+      await service.getReleases({ project: 'cloud' }, { authHeader: null })
+
+      expect(mockAxiosInstance.get).toHaveBeenCalledWith('/releases', {
+        baseURL: 'https://api.example.com',
+        params: { project: 'cloud' },
+        signal: undefined,
+        headers: undefined
+      })
+    })
+
     it('should handle API errors with response', async () => {
       const errorResponse = {
         response: {
