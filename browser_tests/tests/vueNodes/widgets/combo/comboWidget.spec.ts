@@ -4,6 +4,7 @@ import {
   comfyExpect as expect,
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
+import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { intersection } from '@e2e/fixtures/utils/boundsUtils'
@@ -233,6 +234,60 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
       )
       .toBe(0)
   })
+
+  const wrapCases = [
+    {
+      title: 'ArrowUp on the first option highlights the last for Enter',
+      key: 'ArrowUp',
+      from: 0,
+      to: -1
+    },
+    {
+      title: 'ArrowDown on the last option highlights the first for Enter',
+      key: 'ArrowDown',
+      from: -1,
+      to: 0
+    }
+  ]
+  for (const { title, key, from, to } of wrapCases) {
+    test(title, async ({ comfyPage }) => {
+      await comfyPage.workflow.loadWorkflow('vueNodes/linked-int-widget')
+      const { start, expected } = await comfyPage.page.evaluate(
+        ({ from, to }) => {
+          const sampler = window
+            .app!.graph.nodes.find((node) => node.type === 'KSampler')
+            ?.widgets?.find((widget) => widget.name === 'sampler_name')
+          const options = sampler?.options.values
+          if (!sampler || !Array.isArray(options))
+            throw new Error('KSampler sampler options not found')
+          sampler.value = options.at(from)
+          return {
+            start: String(options.at(from)),
+            expected: String(options.at(to))
+          }
+        },
+        { from, to }
+      )
+      const combo = new WidgetSelectDefaultFixture(
+        comfyPage.vueNodes.getNodeByTitle('KSampler'),
+        'sampler_name'
+      )
+      await expect(combo.trigger).toHaveText(start)
+      await combo.open()
+      await expect(
+        combo.menu.getByRole('option', { name: start, exact: true })
+      ).toHaveAttribute('data-highlighted')
+
+      await comfyPage.page.keyboard.press(key)
+      await expect(
+        combo.menu.getByRole('option', { name: expected, exact: true })
+      ).toHaveAttribute('data-highlighted')
+      await comfyPage.page.keyboard.press('Enter')
+
+      await expect(combo.menu).toBeHidden()
+      await expect(combo.trigger).toHaveText(expected)
+    })
+  }
 
   test('closes the dropdown when clicking outside', async ({ comfyPage }) => {
     const viewport = await openSamplerDropdown(comfyPage)

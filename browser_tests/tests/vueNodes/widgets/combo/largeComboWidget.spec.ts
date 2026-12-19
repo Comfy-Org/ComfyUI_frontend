@@ -101,7 +101,7 @@ test.describe(
       })
     })
 
-    test('keyboard navigation reaches both ends of the list', async ({
+    test('keyboard navigation reaches and wraps between both ends of the list', async ({
       comfyPage
     }) => {
       const combo = loraCombo(comfyPage, 'LoRA first')
@@ -115,6 +115,18 @@ test.describe(
 
       await test.step('End highlights the last option', async () => {
         await comfyPage.page.keyboard.press('End')
+        await expect(option(LORA_NAMES[LORA_COUNT - 1])).toHaveAttribute(
+          'data-highlighted'
+        )
+      })
+
+      await test.step('ArrowDown on the last option wraps to the first', async () => {
+        await comfyPage.page.keyboard.press('ArrowDown')
+        await expect(option(LORA_NAMES[0])).toHaveAttribute('data-highlighted')
+      })
+
+      await test.step('ArrowUp on the first option wraps to the last', async () => {
+        await comfyPage.page.keyboard.press('ArrowUp')
         await expect(option(LORA_NAMES[LORA_COUNT - 1])).toHaveAttribute(
           'data-highlighted'
         )
