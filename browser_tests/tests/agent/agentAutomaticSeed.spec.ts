@@ -32,12 +32,12 @@ const details = {
 async function openSharedSeed(
   page: Page,
   agentFlagEnabled: boolean,
-  scenario: 'single' | 'shared' | 'muted' | 'independent' = 'shared'
+  scenario: 'single' | 'shared' | 'muted' | 'independent' | 'before' = 'shared'
 ) {
   const workflow = structuredClone(template)
   if (scenario === 'muted') {
     workflow.nodes[1].mode = 2
-  } else if (scenario !== 'shared') {
+  } else if (scenario !== 'shared' && scenario !== 'before') {
     workflow.nodes.pop()
   }
   if (scenario === 'independent') {
@@ -60,7 +60,10 @@ async function openSharedSeed(
   await page.setViewportSize({ width: 1920, height: 1280 })
   await bootAgentApp(page, agentFlagEnabled, {
     onboardingCompleted: true,
-    settings: { 'Comfy.VueNodes.Enabled': true },
+    settings: {
+      'Comfy.VueNodes.Enabled': true,
+      ...(scenario === 'before' && { 'Comfy.WidgetControlMode': 'before' })
+    },
     objectInfo: {
       KSampler: {
         ...agentSubgraphNodeDefs.KSampler,
@@ -128,7 +131,13 @@ async function expectSavedSeedUnchanged(
   })
 }
 
-for (const scenario of ['single', 'shared', 'muted', 'independent'] as const) {
+for (const scenario of [
+  'single',
+  'shared',
+  'muted',
+  'independent',
+  'before'
+] as const) {
   test(
     `Queue advances each seed once per Run (${scenario})`,
     {
@@ -156,13 +165,21 @@ for (const scenario of ['single', 'shared', 'muted', 'independent'] as const) {
       if (scenario === 'independent')
         await expect(seeds.nth(1)).toHaveValue('20')
       for (const run of [1, 2]) {
+        const submission = page.waitForResponse(
+          (response) =>
+            response.url().endsWith('/api/prompt') &&
+            response.request().method() === 'POST'
+        )
         await page
           .getByRole('button', { name: messages.menu.run, exact: true })
           .click()
 
-        await expect(seed).toHaveValue(String(5 + run))
+        if (scenario !== 'before')
+          await expect(seed).toHaveValue(String(5 + run))
         if (scenario === 'independent')
           await expect(seeds.nth(1)).toHaveValue(String(20 + run))
+        await (await submission).finished()
+        await nextFrame(page)
         const jobId = execution.lastSubmittedJobId()
         await execution.startJob(jobId)
         await execution.completeJob(jobId, {
@@ -172,12 +189,18 @@ for (const scenario of ['single', 'shared', 'muted', 'independent'] as const) {
         await expect(
           page.locator(`img[src*="/api/view"][src*="seed-${run}.png"]`)
         ).toBeVisible()
+        if (scenario === 'before')
+          await expect(seed).toHaveValue(String(4 + run))
         expect(
           await Promise.race([warned, warning.isVisible()]),
           rejection
         ).toBe(false)
 
-        if (scenario === 'shared' || scenario === 'muted')
+        if (
+          scenario === 'shared' ||
+          scenario === 'muted' ||
+          scenario === 'before'
+        )
           await expectSavedSeedUnchanged(page, host, socket)
       }
     }

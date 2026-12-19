@@ -90,7 +90,6 @@ import type { ComfyApp, QueuePromptOptions } from '@/types/comfy'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
 import {
   collectAllNodes,
-  forEachNode,
   getExecutionIdByNode,
   isExecutionPathActive,
   mapUniqueNodes
@@ -499,15 +498,14 @@ export class QueueSubmission {
             }
           }
 
-          // Shared definitions own one set of widgets across all instances.
           const queuedNodes = mapUniqueNodes(queueingGraph, (node) => node)
 
-          forEachNode(queueingGraph, (node) => {
+          for (const node of queuedNodes) {
             for (const widget of node.widgets ?? []) {
               widget.beforeQueued?.({ isPartialExecution })
             }
             applyPromotedWidgetControl(node, 'beforeQueued')
-          })
+          }
 
           const queuedWorkflow = useWorkspaceStore().workflow
             .activeWorkflow as ComfyWorkflow
