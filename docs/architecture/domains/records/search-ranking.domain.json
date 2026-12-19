@@ -29,7 +29,7 @@
       "checks": ["src/platform/searchRanking/nodeRankingCases.test.ts"]
     }
   ],
-  "adrs": ["docs/adr/NODE-MENU-0068-render-canvas-and-link-menus-in-vue.md"],
+  "adrs": ["docs/adr/NODE-MENU-render-canvas-and-link-menus-in-vue.md"],
   "compatibilityPromises": [
     "Every case in the ranking cases file lists its preferred node first with the default weights.",
     "Callers import only the public entry points; the ranking cases and fixtures stay internal."
