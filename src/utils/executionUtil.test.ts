@@ -150,6 +150,17 @@ describe('graphToPrompt widget serialization', () => {
 
     expect(await promptInputs(graph, node)).toEqual({ seed: 42, preview: 7 })
   })
+
+  it('includes a custom widget that has no options object', async () => {
+    const graph = new LGraph()
+    const node = addNode(graph, 'CustomNode')
+    node.addWidget('number', 'seed', 42, () => undefined, {})
+    // Custom-node widgets can reach prompt building without an options object.
+    const custom = node.addWidget('text', 'label', 'hi', () => undefined, {})
+    Object.defineProperty(custom, 'options', { value: undefined })
+
+    expect(await promptInputs(graph, node)).toEqual({ seed: 42, label: 'hi' })
+  })
 })
 
 describe('graphToPrompt', () => {

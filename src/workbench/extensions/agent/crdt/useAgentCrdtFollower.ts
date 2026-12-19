@@ -870,7 +870,8 @@ function startAgentCrdtFollower(
     const projectionOutcome = projection.revertRejected(
       workflowId,
       rejected,
-      pendingLinkInputs(workflowId)
+      pendingLinkInputs(workflowId),
+      pendingOpsOf(workflowId)
     )
     if (!projectionOutcome.applied) return true
     reportMaterialized(workflowId, projectionOutcome.createdNodeIds)
@@ -885,12 +886,13 @@ function startAgentCrdtFollower(
     return true
   }
 
+  const pendingOpsOf = (workflowId: string): Op[] =>
+    (senders.get(workflowId)?.pendingOps() ?? [])
+      .filter((group) => group.workflowId === workflowId)
+      .flatMap((group) => group.ops)
+
   const pendingLinkInputs = (workflowId: string): OwnsLinkInput => {
-    const inputs = new Set<string>()
-    for (const group of senders.get(workflowId)?.pendingOps() ?? []) {
-      if (group.workflowId !== workflowId) continue
-      for (const key of addressedLinkInputs(group.ops)) inputs.add(key)
-    }
+    const inputs = addressedLinkInputs(pendingOpsOf(workflowId))
     return (nodeId, slot) => inputs.has(linkInputKey(nodeId, slot))
   }
 

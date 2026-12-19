@@ -59,6 +59,15 @@ inert behind `unified_cloud_auth`:
    `browserPopupRedirectResolver`, which `initializeAuth` does not wire on its
    own and popup sign-in needs; vuefire no longer initializes Firebase, and
    `main.ts` calls `initialize()` explicitly after remote config loads.
+   Quota exception (Sentry CLOUD-FRONTEND-PROD-41Y): at `initialize()`, when
+   localStorage holds no signed-in user and refuses a 16 KiB probe, IndexedDB
+   goes first for that page load, so a session saved there is restored in
+   place instead of its move into localStorage rejecting Auth
+   initialization. A session already in localStorage always keeps it first,
+   so no open tab's session is moved and sign-out stays on one store.
+   Rejected: reordering on the probe alone, or IndexedDB-first for everyone;
+   both migrate live localStorage sessions, which signs other tabs out and
+   splits sign-out across two stores.
 6. **Seam deletion (this slice).** `attachIdentity`, `AttachIdentityOptions`,
    and the `isAccountIdentity` runtime gate are removed. The `AccountIdentity`
    brand is a compile-time gate only: the package's Firebase entry and

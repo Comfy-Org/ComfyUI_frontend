@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 
+import { cn } from '@comfyorg/tailwind-utils'
 import { api } from '@/scripts/api'
 
 import type { ChatMedia } from './chatSchema'
@@ -32,12 +33,25 @@ function mediaAttributes({ kind, filename, subfolder, type }: ChatMedia) {
 
 <template>
   <article
-    class="chat-entry mb-4 border-l-2 border-(--color-border-default) pl-3"
+    :class="
+      cn(
+        'chat-entry mb-4 flex flex-col',
+        message.kind === 'user' && 'ml-12 items-end'
+      )
+    "
   >
-    <div class="text-xs text-muted-foreground">
+    <div class="sr-only">
       {{ message.kind === 'user' ? t('chat.you') : t('chat.assistant') }}
     </div>
-    <div class="wrap-anywhere whitespace-pre-wrap">
+    <div
+      :class="
+        cn(
+          'wrap-anywhere whitespace-pre-wrap',
+          message.kind === 'user' &&
+            'w-fit max-w-full rounded-lg bg-accent px-3 py-2'
+        )
+      "
+    >
       <template v-for="part in messageParts(message)" :key="part.key">
         <template v-if="'text' in part">{{ part.text }}</template>
         <div v-else class="chat-media">

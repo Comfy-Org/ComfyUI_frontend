@@ -238,6 +238,29 @@ describe('createFirebaseIdentity over package-initialized Firebase', () => {
     expect(sdk.getAuth).not.toHaveBeenCalled()
   })
 
+  it('picks the host persistence from the resolved options when Auth is first resolved, not when the identity is created', async () => {
+    const { createFirebaseIdentity } = await import('./index')
+    const persistenceFor = vi.fn(() => [indexedDbStore, localStore])
+    const identity = createFirebaseIdentity({
+      options: () => ({ apiKey: 'runtime' }),
+      appName: '[DEFAULT]',
+      persistenceFor
+    })
+
+    expect(persistenceFor).not.toHaveBeenCalled()
+
+    identity.initialize()
+    identity.initialize()
+
+    expect(persistenceFor).toHaveBeenCalledExactlyOnceWith({
+      apiKey: 'runtime'
+    })
+    expect(sdk.initializeAuth).toHaveBeenCalledWith(expect.anything(), {
+      persistence: [indexedDbStore, localStore],
+      popupRedirectResolver: sdk.browserPopupRedirectResolver
+    })
+  })
+
   it('runs the host config thunk before reusing an existing app, so a resolve before remote config loads still fails closed', async () => {
     app.existing.push({ name: '[DEFAULT]', options: { apiKey: 'test' } })
     const options = vi.fn(() => {

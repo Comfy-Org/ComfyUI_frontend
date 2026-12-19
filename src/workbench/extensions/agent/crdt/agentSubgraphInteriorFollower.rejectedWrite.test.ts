@@ -50,10 +50,10 @@ function workflow(): WorkflowJSON {
   return graph.serialize() as unknown as WorkflowJSON
 }
 
-function startFollower() {
+function startFollower(catalog: WidgetCatalog = CATALOG) {
   const graph = new LGraph()
   const disable = enableSubgraphNodeCreation(graph)
-  const hostDoc = mint(workflow(), CATALOG)
+  const hostDoc = mint(workflow(), catalog)
   const follower = new FollowerDoc()
   const adapter = new AgentCrdtProjection(() => graph)
   adapter.bind('workflow', follower)
@@ -113,4 +113,26 @@ describe('revertRejected on a rejected interior widget write (FRONT-5238)', () =
 
     expect(widgetValue(interior, 'detail')).toBe(55)
   })
+
+  it.for<[string, WidgetCatalog]>([
+    ['named', CATALOG],
+    ['positional', { types: {} } satisfies WidgetCatalog]
+  ])(
+    'keeps a newer pending write to another widget of a %s interior node',
+    ([, catalog]) => {
+      const { adapter, interior } = startFollower(catalog)
+      interior.widgets![0].value = 99
+      interior.widgets![1].value = 55
+
+      adapter.revertRejected(
+        'workflow',
+        [interiorWidgetWrite('value', 99)],
+        undefined,
+        [interiorWidgetWrite('detail', 55)]
+      )
+
+      expect(widgetValue(interior, 'value')).toBe(1)
+      expect(widgetValue(interior, 'detail')).toBe(55)
+    }
+  )
 })

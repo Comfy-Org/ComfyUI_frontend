@@ -577,3 +577,151 @@ describe('WidgetLegacy growable pointer events', () => {
     ])
   })
 })
+
+describe('WidgetLegacy when a pack replaces its widget', () => {
+  const coords = { offsetX: 28, offsetY: 11 }
+
+  function customWidget() {
+    const draw = vi.fn()
+    const mouse = vi.fn<NonNullable<IBaseWidget['mouse']>>(() => true)
+    const widget: IBaseWidget = {
+      name: 'compare',
+      type: 'custom',
+      value: undefined,
+      y: 0,
+      options: {},
+      draw,
+      mouse
+    }
+    return { widget, draw, mouse }
+  }
+
+  async function renderLegacyWidget(node: LGraphNode) {
+    const graph = app.rootGraph
+    graph.add(node)
+    stubCanvasGetContext()
+    useCanvasStore().canvas = new LGraphCanvas(
+      document.createElement('canvas'),
+      graph,
+      { skip_render: true, skip_events: true }
+    )
+    await nextTick()
+    render(WidgetLegacy, {
+      props: {
+        nodeId: node.id,
+        widgetId: widgetId(graph.id, node.id, 'compare')
+      }
+    })
+    return screen.getByTestId('legacy-widget-canvas')
+  }
+
+  async function replaceWidget(node: LGraphNode, replaced: IBaseWidget) {
+    node.widgets = (node.widgets ?? []).filter((w) => w !== replaced)
+    const current = customWidget()
+    node.addCustomWidget(current.widget)
+    await nextTick()
+    return current
+  }
+
+  it('draws and routes clicks to the widget now on the node, not the one it replaced', async () => {
+    const node = new LGraphNode('Legacy')
+    const replaced = customWidget()
+    node.addCustomWidget(replaced.widget)
+    const target = await renderLegacyWidget(node)
+    expect(replaced.draw).toHaveBeenCalled()
+
+    const current = await replaceWidget(node, replaced.widget)
+    replaced.draw.mockClear()
+    current.draw.mockClear()
+    current.widget.triggerDraw?.()
+    replaced.widget.triggerDraw?.()
+    await userEvent.pointer([
+      { keys: '[MouseLeft>]', target, coords },
+      { keys: '[/MouseLeft]', target, coords }
+    ])
+
+    expect(current.draw).toHaveBeenCalled()
+    expect(current.mouse).toHaveBeenCalled()
+    expect(replaced.draw).not.toHaveBeenCalled()
+    expect(replaced.mouse).not.toHaveBeenCalled()
+  })
+
+  it('binds a widget that appears after mount', async () => {
+    const node = new LGraphNode('Legacy')
+    const target = await renderLegacyWidget(node)
+
+    const appeared = customWidget()
+    node.addCustomWidget(appeared.widget)
+    await nextTick()
+    await userEvent.pointer([
+      { keys: '[MouseLeft>]', target, coords },
+      { keys: '[/MouseLeft]', target, coords }
+    ])
+
+    expect(appeared.draw).toHaveBeenCalled()
+    expect(appeared.mouse).toHaveBeenCalled()
+  })
+
+  it('stops a drag that began on the widget it replaced', async () => {
+    const node = new LGraphNode('Legacy')
+    const replaced = customWidget()
+    node.addCustomWidget(replaced.widget)
+    const target = await renderLegacyWidget(node)
+    await userEvent.pointer({ keys: '[MouseLeft>]', target, coords })
+
+    const current = await replaceWidget(node, replaced.widget)
+    replaced.mouse.mockClear()
+    const dragTo = { offsetX: 60, offsetY: 11 }
+    await userEvent.pointer([
+      { target, coords: dragTo },
+      { keys: '[/MouseLeft]', target, coords: dragTo }
+    ])
+
+    expect(replaced.mouse).not.toHaveBeenCalled()
+    expect(current.mouse).not.toHaveBeenCalled()
+  })
+
+  it('keeps a drag going when another widget is added to the node', async () => {
+    const node = new LGraphNode('Legacy')
+    const dragged = customWidget()
+    node.addCustomWidget(dragged.widget)
+    const target = await renderLegacyWidget(node)
+    await userEvent.pointer({ keys: '[MouseLeft>]', target, coords })
+
+    node.addCustomWidget({ ...customWidget().widget, name: 'other' })
+    await nextTick()
+    dragged.mouse.mockClear()
+    const dragTo = { offsetX: 60, offsetY: 11 }
+    await userEvent.pointer([
+      { target, coords: dragTo },
+      { keys: '[/MouseLeft]', target, coords: dragTo }
+    ])
+
+    expect(dragged.mouse).toHaveBeenCalled()
+  })
+
+  it('rebinds to the reloaded node when the graph is configured again', async () => {
+    const created: ReturnType<typeof customWidget>[] = []
+    class CompareNode extends LGraphNode {
+      constructor() {
+        super('CompareNode')
+        const compare = customWidget()
+        this.addCustomWidget(compare.widget)
+        created.push(compare)
+      }
+    }
+    LiteGraph.registerNodeType('CompareNode', CompareNode)
+    const target = await renderLegacyWidget(new CompareNode())
+
+    app.rootGraph.configure(app.rootGraph.serialize())
+    await nextTick()
+    await userEvent.pointer([
+      { keys: '[MouseLeft>]', target, coords },
+      { keys: '[/MouseLeft]', target, coords }
+    ])
+
+    const [loaded, reloaded] = created
+    expect(reloaded.mouse).toHaveBeenCalled()
+    expect(loaded.mouse).not.toHaveBeenCalled()
+  })
+})

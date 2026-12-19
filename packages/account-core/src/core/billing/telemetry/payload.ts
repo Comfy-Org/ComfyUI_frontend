@@ -53,6 +53,7 @@ export const BILLING_PAYLOAD_FIELD_HANDLING = {
   duration_ms: 'optional',
   error_code: 'optional',
   has_reset_date: 'optional',
+  hosted_checkout_required: 'optional',
   method_kind: 'optional',
   payment_intent_source: 'optional',
   plan_line: 'optional',

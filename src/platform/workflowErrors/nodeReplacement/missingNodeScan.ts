@@ -4,7 +4,8 @@ import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import type {
   MissingNodeType,
@@ -16,6 +17,8 @@ import {
 } from '@/utils/graphTraversalUtil'
 import { getCnrIdFromNode } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import { getCoreEquivalent } from './coreEquivalentAllowlist'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 
 function replacementFieldsFor(replacement: NodeReplacement | null) {
   return {
@@ -88,21 +91,23 @@ function scanMissingNodes(rootGraph: LGraph): MissingNodeType[] {
 /** Re-scan the graph for missing nodes and update the error store. */
 export function rescanAndSurfaceMissingNodes(rootGraph: LGraph): void {
   const types = scanMissingNodes(rootGraph)
+  const rootGraphId = toRootGraphId(rootGraph.id)
   const missingNodesStore = useMissingNodesErrorStore()
-  const hadMissingNodes = missingNodesStore.missingNodesError !== null
-  if (missingNodesStore.surfaceMissingNodes(types)) {
-    useExecutionErrorStore().showErrorOverlay()
+  const hadMissingNodes =
+    missingNodesStore.missingNodesErrorFor(rootGraphId) !== null
+  if (
+    missingNodesStore.surfaceMissingNodes(rootGraphId, types) &&
+    viewedRootGraphId() === rootGraphId
+  ) {
+    useErrorOverlayStore().showErrorOverlay(rootGraphId)
   }
   if (hadMissingNodes && !types.length)
-    useExecutionErrorStore().retireResolvedMissingNodePromptError()
+    useExecutionErrorStore().retireResolvedMissingNodePromptError(rootGraphId)
 }
 
 /** Re-resolve replacements on surfaced and pending missing nodes, for replacements that loaded after the workflow. */
 export function refreshMissingNodeReplacements(): void {
-  const store = useMissingNodesErrorStore()
-  const surfaced = store.missingNodesError?.nodeTypes
-  if (surfaced) store.setMissingNodeTypes(surfaced.map(withCurrentReplacement))
-
+  useMissingNodesErrorStore().updateEveryMissingNodeType(withCurrentReplacement)
   for (const workflow of useWorkflowStore().openWorkflows) {
     const pending = workflow.pendingWarnings?.missingNodeTypes
     if (!pending) continue

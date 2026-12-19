@@ -27,10 +27,11 @@ module `WeakMap` keyed by that object, then returns `Promise.reject(error)`.
 `takeVirtualNodeFailure(error)` is the only reader, and it removes the entry
 it returns.
 
-Queue submission's existing `.catch` takes the entry for the rejection. It marks the node
-with one `virtual_node_failed` node error through `surfaceNodeErrors` only
-when the lookup finds an entry and the queueing graph has not been reloaded in
-place since the queue started. The rejection then propagates as before, so the
+Queue submission's existing `.catch` takes the entry for the rejection. It
+records one `virtual_node_failed` node error under the queued root graph ID
+only when the lookup finds an entry, the queueing graph still has that ID, and
+it has not been reloaded in place since the queue started. These are the
+guards the queue's other node-error writes use. The rejection then propagates as before, so the
 Run command's toast is unchanged.
 
 Keying by the error object marks the node only when the error that reaches the
