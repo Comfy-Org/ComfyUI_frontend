@@ -23,7 +23,7 @@ for (const location of ['left', 'right'] as const) {
         })
       ).toBeVisible()
 
-      const dividerColor = await comfyPage.menu.topbar.workflowTabs.evaluate(
+      const dividerColor = await comfyPage.menu.topbar.tabBarDivider.evaluate(
         (element) => getComputedStyle(element).borderBottomColor
       )
       const gutter = comfyPage.page.locator(

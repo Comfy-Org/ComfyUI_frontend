@@ -95,6 +95,7 @@
           <ComfyMenuButton tooltip-side="bottom" />
         </div>
         <div
+          data-testid="topbar-tab-bar-divider"
           class="flex h-full min-w-0 flex-1 items-center border-b border-border/50 shadow-md"
         >
           <ProjectSwitcher :show-divider="workflowTabsPosition === 'Topbar'" />
