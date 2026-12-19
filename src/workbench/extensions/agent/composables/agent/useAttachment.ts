@@ -40,7 +40,23 @@ const MIME_TYPE_PATTERN =
   /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+\/[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
 const UPLOAD_ERROR_CODE_PATTERN = /^[a-z0-9_.-]{1,64}$/i
 const MAX_UPLOAD_ERROR_DETAIL_LENGTH = 120
-const ERROR_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,63}$/
+const UPLOAD_ERROR_NAMES = new Set([
+  'Error',
+  'RangeError',
+  'ReferenceError',
+  'SyntaxError',
+  'TypeError',
+  'EncodingError',
+  'InvalidStateError',
+  'NetworkError',
+  'NotAllowedError',
+  'NotSupportedError',
+  'OperationError',
+  'QuotaExceededError',
+  'SecurityError',
+  'TimeoutError',
+  'UnknownError'
+])
 const REDACTED_UPLOAD_ERROR_WORD = '<redacted>'
 
 interface UploadResult {
@@ -175,7 +191,8 @@ function uploadErrorDetail(
 function uploadErrorName(cause: unknown): string {
   if (!(cause instanceof Error) && !(cause instanceof DOMException))
     return cause === null ? 'null' : typeof cause
-  return ERROR_NAME_PATTERN.test(cause.name) ? cause.name : 'unnamed'
+  const { name } = cause
+  return UPLOAD_ERROR_NAMES.has(name) ? name : 'unnamed'
 }
 
 function definedTags(
