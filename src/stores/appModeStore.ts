@@ -108,15 +108,17 @@ export const useAppModeStore = defineStore('appMode', () => {
         })
       }
     }
-    const seenInputIds = new Set<LinearInput[0]>()
+    const inputsById = new Map<LinearInput[0], LinearInput>()
+    for (const rawInput of rawInputs) {
+      const entry = upgradeAndValidateInput(rawInput, rootGraph)
+      if (!entry) continue
+      const [id, , config] = entry
+      const first = inputsById.get(id)
+      if (!first) inputsById.set(id, entry)
+      else if (config) first[2] = { ...first[2], ...config }
+    }
     return {
-      inputs: rawInputs
-        .map((input) => upgradeAndValidateInput(input, rootGraph))
-        .filter((entry): entry is LinearInput => {
-          if (entry === null || seenInputIds.has(entry[0])) return false
-          seenInputIds.add(entry[0])
-          return true
-        }),
+      inputs: [...inputsById.values()],
       outputs: rawOutputs.flatMap((nodeId) => {
         const parsedNodeId = parseNodeId(nodeId)
         if (!parsedNodeId) return []

@@ -254,19 +254,26 @@ describe('appModeStore', () => {
       expect(store.selectedInputs).toEqual([[entityPrompt, 'prompt']])
     })
 
-    it('keeps one entry when two saved ids resolve to the same widget', () => {
-      nodeWithWidgets(1, ['prompt'])
+    it('merges two saved ids that resolve to the same widget into the first entry', () => {
+      nodeWithWidgets(1, ['prompt', 'seed'])
       const copiedFrom = '22222222-2222-4222-8222-222222222222'
 
       store.loadSelections({
         inputs: [
-          [`${copiedFrom}:1:prompt` as WidgetId, 'prompt', { height: 150 }],
-          [entityPrompt, 'prompt']
+          [
+            `${copiedFrom}:1:prompt` as WidgetId,
+            'prompt',
+            { height: 150, description: 'old' }
+          ],
+          [entitySeed, 'seed'],
+          [entityPrompt, 'prompt', { description: 'new' }],
+          [`${copiedFrom}:1:seed` as WidgetId, 'seed']
         ]
       })
 
       expect(store.selectedInputs).toEqual([
-        [entityPrompt, 'prompt', { height: 150 }]
+        [entityPrompt, 'prompt', { height: 150, description: 'new' }],
+        [entitySeed, 'seed']
       ])
     })
 
