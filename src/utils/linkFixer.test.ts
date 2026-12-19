@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { LGraph, LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
 import { NodeOutputSlot } from '@/lib/litegraph/src/node/NodeOutputSlot'
 import { useLinkStore } from '@/stores/linkStore'
-import type { SerialisedLLinkArray } from '@/lib/litegraph/src/LLink'
+import type { SerializedLLinkArray } from '@/lib/litegraph/src/LLink'
 import type {
   ISerialisedGraph,
   ISerialisedNode
@@ -16,23 +16,23 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { fixBadLinks } from './linkFixer'
 
-type SerialisedInput = NonNullable<ISerialisedNode['inputs']>[number]
-type SerialisedOutput = NonNullable<ISerialisedNode['outputs']>[number]
+type SerializedInput = NonNullable<ISerialisedNode['inputs']>[number]
+type SerializedOutput = NonNullable<ISerialisedNode['outputs']>[number]
 
-function createInput(link: number | null): SerialisedInput {
+function createInput(link: number | null): SerializedInput {
   return {
     name: 'input',
     type: '*',
     link
-  } satisfies Partial<SerialisedInput>
+  } satisfies Partial<SerializedInput>
 }
 
-function createOutput(links: number[]): SerialisedOutput {
+function createOutput(links: number[]): SerializedOutput {
   return {
     name: 'output',
     type: '*',
     links
-  } satisfies Partial<SerialisedOutput>
+  } satisfies Partial<SerializedOutput>
 }
 
 function createNode({
@@ -41,8 +41,8 @@ function createNode({
   outputs = []
 }: {
   id: number
-  inputs?: SerialisedInput[]
-  outputs?: SerialisedOutput[]
+  inputs?: SerializedInput[]
+  outputs?: SerializedOutput[]
 }): ISerialisedNode {
   return {
     id,
@@ -62,9 +62,9 @@ function createGraph({
   links
 }: {
   nodes: ISerialisedNode[]
-  links: (SerialisedLLinkArray | null)[]
+  links: (SerializedLLinkArray | null)[]
 }): Omit<ISerialisedGraph, 'links'> & {
-  links: (SerialisedLLinkArray | null)[]
+  links: (SerializedLLinkArray | null)[]
 } {
   return {
     id: 'b4e984f1-b421-4d24-b8b4-ff895793af13',

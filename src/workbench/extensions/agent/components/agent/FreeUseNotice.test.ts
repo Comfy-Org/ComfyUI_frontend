@@ -3,12 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { i18n } from '@/i18n'
 import FreeUseNotice from './FreeUseNotice.vue'
 import { freeUseNoticeDismissedKey } from './freeUseNoticeDismissal'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 function signIn(id: string) {
   vi.mocked(useCurrentUser).mockReturnValue({
@@ -18,11 +18,11 @@ function signIn(id: string) {
 }
 
 /**
- * `Learn more` is a real `target="_blank"` anchor, and happy-dom honours the
+ * `Learn more` is a real `target="_blank"` anchor, and happy-dom honors the
  * click by navigating a detached frame to the live docs page with its own
  * fetcher — so `vitest.network.setup.ts`, which guards `globalThis.fetch`, and
  * a `window.open` spy, which happy-dom's anchor handler does not call, both
- * miss it. Cancelling the default action is what stops the request; the click
+ * miss it. Canceling the default action is what stops the request; the click
  * still propagates, so the component's own handler runs.
  */
 function withoutNavigation() {

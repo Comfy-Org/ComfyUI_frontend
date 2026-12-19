@@ -1,12 +1,7 @@
-import type { Ref } from 'vue'
 import { computed, watch } from 'vue'
 
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import type { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-import type { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useApp } from '@/scripts/appInstance'
 import type { NodeError } from '@comfyorg/api-client/types'
 import { getParentExecutionIds } from '@comfyorg/graph-model/nodeIdentification'
 import { hasErrorForSlot } from '@/utils/executionErrorUtil'
@@ -87,48 +82,33 @@ function reconcileNodeErrorFlags(
   })
 }
 
+interface NodeErrorFlagSources {
+  nodeErrors: Record<string, NodeError> | null
+  missingModelExecutionIds: Set<string>
+  missingMediaExecutionIds: Set<string>
+  missingNodeExecutionIds: Set<string>
+}
+
 export function useNodeErrorFlagSync(
-  nodeErrors: Ref<Record<string, NodeError> | null>,
-  missingModelStore: ReturnType<typeof useMissingModelStore>,
-  missingMediaStore: ReturnType<typeof useMissingMediaStore>,
-  missingNodesStore: ReturnType<typeof useMissingNodesErrorStore>
+  rootGraph: LGraph,
+  sources: () => NodeErrorFlagSources
 ): () => void {
   const settingStore = useSettingStore()
   const showErrorsTab = computed(() =>
     settingStore.get('Comfy.RightSidePanel.ShowErrorsTab')
   )
 
-  const stop = watch(
-    [
-      nodeErrors,
-      () => missingModelStore.missingModelNodeIds,
-      () => missingMediaStore.missingMediaNodeIds,
-      () => missingNodesStore.missingAncestorExecutionIds,
-      showErrorsTab
-    ],
-    () => {
-      const rootGraph = useApp().rootGraphOrUndefined
-      if (!rootGraph) return
-      // Legacy (LGraphNode) only: suppress missing-resource error flags
-      // when the Errors tab is hidden, since legacy nodes lack the per-widget
-      // red highlight that Vue nodes use to indicate *why* a node has errors.
-      // Vue nodes compute hasAnyError independently and are unaffected.
+  return watch(
+    [sources, showErrorsTab],
+    ([current, showsErrorsTab]) => {
       reconcileNodeErrorFlags(
         rootGraph,
-        nodeErrors.value,
-        showErrorsTab.value
-          ? missingModelStore.missingModelAncestorExecutionIds
-          : new Set(),
-        showErrorsTab.value
-          ? missingMediaStore.missingMediaAncestorExecutionIds
-          : new Set(),
-        // Placeholders for missing nodes are flagged at creation regardless
-        // of the Errors tab, so keep that and let only the nodes warning
-        // setting clear them.
-        missingNodesStore.missingAncestorExecutionIds
+        current.nodeErrors,
+        showsErrorsTab ? current.missingModelExecutionIds : new Set(),
+        showsErrorsTab ? current.missingMediaExecutionIds : new Set(),
+        current.missingNodeExecutionIds
       )
     },
-    { flush: 'post' }
+    { flush: 'post', immediate: true }
   )
-  return stop
 }

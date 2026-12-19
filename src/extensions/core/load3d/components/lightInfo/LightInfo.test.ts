@@ -158,6 +158,20 @@ describe('LightInfo lifecycle', () => {
     expect(state.cleanup).toHaveBeenCalledOnce()
   })
 
+  it('releases the viewport while its container is still in the document', () => {
+    const state = lightState()
+    const { unmount } = renderComponent()
+    const container = vi.mocked(state.initialize).mock.lastCall?.[0]
+    const connectedAtCleanup: boolean[] = []
+    vi.mocked(state.cleanup).mockImplementationOnce(() => {
+      connectedAtCleanup.push(container?.isConnected ?? false)
+    })
+
+    unmount()
+
+    expect(connectedAtCleanup).toEqual([true])
+  })
+
   it('starts the viewport again, keeping the toolbar state, for the node a reloaded graph holds', async () => {
     const state = lightState([spot])
     const { user } = renderComponent()

@@ -23,6 +23,7 @@ import {
   getSelectedLinkDestinations,
   getSelectedLinkIds,
   getSelectedLinksAnchor,
+  getSelectedSocket,
   hideSelectedLinks,
   selectLinkDestination,
   selectLinksInMarquee,
@@ -96,7 +97,7 @@ describe('link marquee selection', () => {
   it('selects the link behind a reroute segment drawn under the marquee', () => {
     const { graph, links } = createGraphWithLinks()
     const reroute = graph.createReroute([50, 10], links[0])
-    if (!reroute) throw new Error('createReroute failed')
+    assert.exists(reroute, 'createReroute failed')
     drawHorizontalLink(reroute, 10)
 
     selectLinks(graph, [reroute])
@@ -213,7 +214,7 @@ describe('link marquee selection', () => {
     const origin = createTestNode(subgraph, [], ['number'])
     const outputSlot = subgraph.outputNode.slots[0]
     const link = outputSlot.connect(origin.outputs[0], origin)
-    if (!link) throw new Error('connect failed')
+    assert.exists(link, 'connect failed')
     drawHorizontalLink(link, 10)
     selectLinks(subgraph, [link])
 
@@ -313,14 +314,21 @@ describe('slot link selection', () => {
     expect(host.deselectAll).not.toHaveBeenCalled()
   })
 
-  it('does nothing for a slot without links', () => {
+  it('selects a slot without links, anchored at the slot', () => {
     const graph = new LGraph()
     const node = createTestNode(graph, [], ['number'])
     const host = slotHost(graph)
 
-    expect(selectSlotLinks(host, node, 'output', 0, { x: 0, y: 0 })).toBe(false)
-    expect(host.deselectAll).not.toHaveBeenCalled()
+    expect(selectSlotLinks(host, node, 'output', 0, { x: 30, y: 40 })).toBe(
+      true
+    )
     expect(getSelectedLinkIds(graph)).toEqual([])
+    expect(getSelectedSocket(graph)).toMatchObject({
+      node,
+      slot: 0,
+      direction: 'output'
+    })
+    expect(getSelectedLinksAnchor(graph)).toEqual({ x: 30, y: 40 })
   })
 
   it('does nothing while links are hidden on the whole canvas', () => {
@@ -847,7 +855,7 @@ describe('node link toggle', () => {
   it('hides a link through a reroute along its whole length', () => {
     const { graph, links } = createGraphWithLinks()
     const reroute = graph.createReroute([50, 10], links[0])
-    if (!reroute) throw new Error('createReroute failed')
+    assert.exists(reroute, 'createReroute failed')
 
     toggleNodeLinks(toggleHost(graph), [graph.nodes[1]])
 

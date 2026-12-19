@@ -17,7 +17,7 @@ import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { NodeSourceType } from '@/types/nodeSource'
-import type { FuseFilterWithValue } from '@/utils/fuseUtil'
+import type { OptionFilterWithValue } from '@/platform/searchRanking/rankedSearch'
 
 import { useCanInstallNodePacks } from '@/components/searchbox/nodeSearchAgentContext'
 
@@ -33,6 +33,9 @@ describe('NodeSearchContent', () => {
     vi.mocked(useCanInstallNodePacks).mockReturnValue(computed(() => true))
     vi.useRealTimers()
     setViewport(DESKTOP_VIEWPORT)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(
+      DESKTOP_VIEWPORT.height
+    )
     const settings = useSettingStore()
     settings.settingValues['Comfy.NodeLibrary.Bookmarks.V2'] = []
     settings.settingValues['Comfy.NodeLibrary.BookmarksCustomization'] = {}
@@ -44,7 +47,7 @@ describe('NodeSearchContent', () => {
     const onAddNode = vi.fn()
     const onHoverNode = vi.fn()
     const onRemoveFilter =
-      vi.fn<(f: FuseFilterWithValue<ComfyNodeDefImpl>) => void>()
+      vi.fn<(f: OptionFilterWithValue<ComfyNodeDefImpl>) => void>()
     const onAddFilter = vi.fn()
     render(NodeSearchContent, {
       props: {

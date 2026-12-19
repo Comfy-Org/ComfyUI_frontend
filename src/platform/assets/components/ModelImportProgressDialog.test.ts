@@ -243,7 +243,7 @@ describe('ModelImportProgressDialog announcements', () => {
     { status: 'running', announcement: 'Importing Models' },
     { status: 'failed', announcement: '1 download failed' },
     { status: 'completed', announcement: 'All downloads completed' },
-    { status: 'cancelled', announcement: 'Cancelled' }
+    { status: 'cancelled', announcement: 'Canceled' }
   ] as const)(
     'announces "$announcement" when the import is $status',
     async ({ status, announcement }) => {

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import type { TopupPurchaseState } from '@comfyorg/account-core/billing'
 import { formatQuoteMoney } from '@comfyorg/account-ui/billing/checkout'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -84,12 +85,19 @@ const {
   workspace,
   plan,
   breakdown,
+  activationOutcome,
+  activationUnconfirmed = false,
   closesItself = false
 } = defineProps<{
   screen: EndingScreen
   workspace: string
   plan?: EndingPlan
   breakdown?: SuccessBreakdown
+  activationUnconfirmed?: boolean
+  activationOutcome?: Pick<
+    TopupPurchaseState,
+    'autoTopUpActivation' | 'autoTopUpActivationReason'
+  >
   closesItself?: boolean
 }>()
 
@@ -109,11 +117,13 @@ const credits = (count: number) =>
 const money = (cents: number) => formatQuoteMoney(cents, 'usd', locale.value)
 
 const ending = computed(() => ENDINGS[screen.kind])
-const copyKey = computed(() =>
-  screen.kind === 'success' && screen.purchase === 'credits'
-    ? 'checkout.fullPage.ending.success_credits'
-    : `checkout.fullPage.ending.${screen.kind}`
-)
+const copyKey = computed(() => {
+  if (screen.kind === 'success' && screen.purchase === 'credits')
+    return 'checkout.fullPage.ending.success_credits'
+  if (screen.kind === 'unconfirmed' && screen.creditSupport)
+    return 'checkout.fullPage.ending.credit_support'
+  return `checkout.fullPage.ending.${screen.kind}`
+})
 /** A top-up's Success leads with the credits the server counted, when it has. */
 const title = computed(() => {
   const added =
@@ -169,11 +179,16 @@ const showsCode = computed(
     !receipt.value.rowsReplaceCode
 )
 const autoTopUpNote = computed(() => {
-  const activation =
-    'receipt' in screen ? screen.receipt?.autoTopUpActivation : undefined
-  return activation === 'pending' || activation === 'failed'
-    ? activation
-    : undefined
+  const outcome =
+    activationOutcome ?? ('receipt' in screen ? screen.receipt : undefined)
+  if (outcome?.autoTopUpActivation === 'failed')
+    return outcome.autoTopUpActivationReason === 'consent_changed'
+      ? 'consentChanged'
+      : 'failed'
+  const activation = outcome?.autoTopUpActivation
+  if (activation === 'pending' || activation === undefined)
+    return activationUnconfirmed ? 'unconfirmed' : activation
+  return undefined
 })
 const creditsAdded = computed(() =>
   'receipt' in screen ? screen.receipt?.creditsAdded : undefined
@@ -203,7 +218,11 @@ function rowValue(row: ReceiptRow): string | undefined {
   }
 }
 const supportLink = computed(() => supportLinkWithCode(code.value))
-const primary = computed(() => ending.value.primary)
+const primary = computed(() =>
+  screen.kind === 'refused' && screen.code === 'PURCHASE_NOT_PAYABLE_HERE'
+    ? 'add_credits'
+    : ending.value.primary
+)
 
 function act() {
   if (primary.value === 'close') {

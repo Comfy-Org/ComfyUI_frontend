@@ -325,9 +325,10 @@ describe('load3dService', () => {
       appliedTexture: unknown
       gizmoEnabled: boolean
       hasAnimations: boolean
+      appliedAnimation: { clip: number; time: number } | null
       cameraType: 'perspective' | 'orthographic'
       backgroundInfo: { type: 'image' | 'color' }
-      lightsIntensity: number | undefined
+      lightIntensity: number
       fov: number
       originalMaterials: WeakMap<THREE.Mesh, THREE.Material | THREE.Material[]>
     }>
@@ -344,13 +345,14 @@ describe('load3dService', () => {
         appliedTexture = null,
         gizmoEnabled = false,
         hasAnimations = false,
+        appliedAnimation = null,
         cameraType = 'perspective',
         backgroundInfo = { type: 'color' },
-        lightsIntensity = 0.8,
+        lightIntensity = 3,
         fov = 35
       } = overrides
-      const ambient = { intensity: 0.5 }
-      const main = { intensity: lightsIntensity }
+      const ambient = { intensity: lightIntensity * 0.5 }
+      const main = { intensity: lightIntensity * 0.8 }
       return {
         modelManager: { currentModel, originalURL },
         getGizmoManager: () => ({
@@ -375,6 +377,7 @@ describe('load3dService', () => {
           scale: { x: 10, y: 11, z: 12 }
         }),
         hasAnimations: () => hasAnimations,
+        getAppliedAnimation: () => appliedAnimation,
         getCurrentCameraType: () => cameraType,
         getCameraState: () => ({ snapshot: true }),
         getSceneManager: () => ({
@@ -383,7 +386,10 @@ describe('load3dService', () => {
           gridHelper: { visible: true },
           getCurrentBackgroundInfo: () => backgroundInfo
         }),
-        getLightingManager: () => ({ lights: [ambient, main] }),
+        getLightingManager: () => ({
+          currentIntensity: lightIntensity,
+          lights: [ambient, main]
+        }),
         getCameraManager: () => ({ perspectiveCamera: { fov } })
       } as unknown as Load3d
     }
@@ -503,6 +509,8 @@ describe('load3dService', () => {
         }),
         applyGizmoTransform: vi.fn(),
         setGizmoEnabled: vi.fn(),
+        updateSelectedAnimation: vi.fn(),
+        setAnimationTime: vi.fn(),
         animationManager,
         toggleCamera: vi.fn(),
         setCameraState: vi.fn(),
@@ -535,7 +543,7 @@ describe('load3dService', () => {
     }
 
     it('copies camera/scene/lighting/FOV even when there is no source model', async () => {
-      const source = makeSource({ currentModel: null, lightsIntensity: 2 })
+      const source = makeSource({ currentModel: null, lightIntensity: 2 })
       const { target } = makeTarget()
       skeletonCloneMock.mockReturnValue(makeModel())
 
@@ -757,9 +765,11 @@ describe('load3dService', () => {
       await copyLoad3dState(source, target)
 
       const line = clone.children[0]
-      if (!(line instanceof THREE.LineSegments)) {
-        throw new Error('Expected the copied child to be line segments')
-      }
+      assert.instanceOf(
+        line,
+        THREE.LineSegments,
+        'Expected the copied child to be line segments'
+      )
       expect(line.geometry).toBe(geometry)
       expect(line.material).not.toBe(material)
     })
@@ -872,6 +882,33 @@ describe('load3dService', () => {
       )
     })
 
+    it.for([
+      {
+        appliedAnimation: { clip: 2, time: 0.75 },
+        selected: [[2]],
+        times: [[0.75]]
+      },
+      { appliedAnimation: null, selected: [], times: [] }
+    ])(
+      'carries the applied animation frame over: $appliedAnimation',
+      async ({ appliedAnimation, selected, times }) => {
+        const source = makeSource({
+          currentModel: makeModel(),
+          hasAnimations: true,
+          appliedAnimation
+        })
+        const { target } = makeTarget()
+        skeletonCloneMock.mockReturnValue(makeModel())
+
+        await copyLoad3dState(source, target)
+
+        expect(vi.mocked(target.updateSelectedAnimation).mock.calls).toEqual(
+          selected
+        )
+        expect(vi.mocked(target.setAnimationTime).mock.calls).toEqual(times)
+      }
+    )
+
     it('does not forward animation setup when the source has none', async () => {
       const source = makeSource({
         currentModel: makeModel(),
@@ -911,13 +948,13 @@ describe('load3dService', () => {
       expect(target.setBackgroundImage).toHaveBeenCalledWith('')
     })
 
-    it('falls back to setLightIntensity(1) when the second light intensity is falsy', async () => {
-      const source = makeSource({ lightsIntensity: 0 })
+    it('copies the light intensity setting instead of a scaled light value', async () => {
+      const source = makeSource({ lightIntensity: 3 })
       const { target } = makeTarget()
 
       await copyLoad3dState(source, target)
 
-      expect(target.setLightIntensity).toHaveBeenCalledWith(1)
+      expect(target.setLightIntensity).toHaveBeenCalledWith(3)
     })
 
     it('skips setFOV when the source camera is orthographic', async () => {

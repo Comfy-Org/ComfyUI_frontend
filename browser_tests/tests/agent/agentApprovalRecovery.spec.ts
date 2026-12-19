@@ -89,6 +89,56 @@ test.describe(
       await expect.poll(() => turnLock.answeredAsks()).toEqual(['run'])
     })
 
+    // https://linear.app/comfyorg/issue/PM-2729
+    test('a late approval across panel remount belongs only to its original chat', async ({
+      page,
+      turnLock
+    }) => {
+      await turnLock.minimizePanel()
+      turnLock.holdNextTranscript()
+      try {
+        await turnLock.beginRestorePanel()
+        await turnLock.waitForHeldTranscript()
+        await expect(turnLock.approvalCard).toHaveCount(0)
+
+        // The approval reaches the socket while the remounted panel is still
+        // restoring the chat from a transcript that predates the approval.
+        turnLock.push(await turnLock.liveSocket(), RUN_APPROVAL_EVENT)
+        // Give the page two frames to take the message before history lands.
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve())
+              )
+            )
+        )
+      } finally {
+        turnLock.releaseHeldTranscript()
+      }
+
+      await expect(turnLock.userBubbles).toHaveText([PROMPT])
+      await expect(turnLock.approvalCard).toHaveCount(1)
+      await expect(turnLock.runApprovalButton).toBeEnabled()
+
+      // Subsequent history reads can now see the persisted approval.
+      turnLock.parkOnApproval()
+      await turnLock.selectHistoryThread('Earlier workflow')
+      await expect(turnLock.userBubbles).toHaveText([
+        'show my earlier workflow'
+      ])
+      await expect(turnLock.approvalCard).toHaveCount(0)
+      await expect(turnLock.runApprovalButton).toHaveCount(0)
+
+      await turnLock.selectHistoryThread('Audio workflow')
+      await expect(turnLock.userBubbles).toHaveText([PROMPT])
+      await expect(turnLock.approvalCard).toHaveCount(1)
+      await turnLock.runApprovalButton.click()
+      await expect.poll(() => turnLock.answeredAsks()).toEqual(['run'])
+      turnLock.resolveApproval(await turnLock.liveSocket())
+      await expect(turnLock.approvalCard).toHaveCount(0)
+    })
+
     test('a refresh restores the persisted approval ask', async ({
       page,
       turnLock

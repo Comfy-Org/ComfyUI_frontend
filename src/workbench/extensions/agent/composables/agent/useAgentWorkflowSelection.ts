@@ -2,9 +2,16 @@ import { until } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onScopeDispose, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { z } from 'zod'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import {
+  validateComfyWorkflow,
+  zComfyNode,
+  zComfyWorkflow,
+  zComfyWorkflow1
+} from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   AgentTargetUnavailableCause,
@@ -100,6 +107,19 @@ interface WorkflowSelectionOptions {
   ) => void
 }
 
+const zSparseAgentNode = zComfyNode.extend({
+  flags: zComfyNode.shape.flags.default({}),
+  order: zComfyNode.shape.order.default(0),
+  mode: zComfyNode.shape.mode.default(0),
+  properties: zComfyNode.shape.properties.default({})
+})
+const zSparseAgentWorkflow = zComfyWorkflow.extend({
+  nodes: z.array(zSparseAgentNode)
+})
+const zSparseAgentWorkflow1 = zComfyWorkflow1.extend({
+  nodes: z.array(zSparseAgentNode)
+})
+
 export function useAgentWorkflowSelection({
   resolver,
   warnWorkflowUnavailable,
@@ -119,6 +139,7 @@ export function useAgentWorkflowSelection({
   const {
     refreshCloudWorkflowIds,
     cloudIdFor,
+    lookUpSavedCloudId,
     cloudWorkflowName,
     nextSaveFilename,
     boundOrOpenWorkflowFor,
@@ -179,7 +200,8 @@ export function useAgentWorkflowSelection({
       if (workflowId === undefined) {
         if (!(await refreshCloudWorkflowIds())) return fail()
         if (!isCurrent()) return
-        workflowId = cloudIdFor(tab)
+        workflowId = cloudIdFor(tab) ?? (await lookUpSavedCloudId(tab))
+        if (!isCurrent()) return
       }
       if (workflowId === undefined) warnWorkflowUnavailable()
       return workflowId
@@ -495,16 +517,7 @@ export function useAgentWorkflowSelection({
     const graph =
       server.outcome === 'none'
         ? null
-        : await validateComfyWorkflow(server.content, (validationError) => {
-            reportError(
-              new Error('The server copy of the chat workflow is invalid'),
-              {
-                surface: 'agent',
-                errorType: 'agent_workflow_rebuild_invalid',
-                context: { workflowId: row.id, validationError }
-              }
-            )
-          })
+        : await loadableServerWorkflow(server.content, row.id)
     if (!isCurrent()) return RESTORE_ABANDONED
     if (graph === null) {
       panelStore.markWorkflowTargetUnavailable({
@@ -528,6 +541,27 @@ export function useAgentWorkflowSelection({
     if (restoration.committedWorkflowId === null && !known.has(draft))
       await workflowStore.closeWorkflow(draft)
     return restoration
+  }
+
+  async function loadableServerWorkflow(
+    content: Record<string, unknown>,
+    workflowId: string
+  ): Promise<ComfyWorkflowJSON | null> {
+    let schemaMismatch = ''
+    const strict = await validateComfyWorkflow(content, (detail) => {
+      schemaMismatch = detail
+    })
+    if (strict) return strict
+    const sparse = (
+      content.version === 1 ? zSparseAgentWorkflow1 : zSparseAgentWorkflow
+    ).safeParse(content)
+    if (sparse.success) return sparse.data
+    reportError(new Error('The server copy of the chat workflow is invalid'), {
+      surface: 'agent',
+      errorType: 'agent_workflow_rebuild_invalid',
+      context: { workflowId, validationError: schemaMismatch }
+    })
+    return null
   }
 
   function failRestore(

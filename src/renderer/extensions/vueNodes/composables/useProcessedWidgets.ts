@@ -9,16 +9,13 @@ import type {
   ProcessedWidget,
   WidgetUiCallbacks
 } from '@/renderer/extensions/vueNodes/composables/processedWidgetRenderModel'
-import {
-  computeInputRows,
-  computeProcessedWidgets,
-  withInputRows
-} from '@/renderer/extensions/vueNodes/composables/processedWidgetRenderModel'
+import { computeProcessedWidgets } from '@/renderer/extensions/vueNodes/composables/processedWidgetRenderModel'
 import { useNodeEventHandlers } from '@/renderer/extensions/vueNodes/composables/useNodeEventHandlers'
 import { useNodeTooltips } from '@/renderer/extensions/vueNodes/composables/useNodeTooltips'
 import { nodeHasError } from '@/renderer/extensions/vueNodes/utils/nodeErrorState'
 import { useApp } from '@/scripts/appInstance'
 import { nodeTypeValidForApp } from '@/stores/appModeStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { getNodeByState } from '@/utils/graphTraversalUtil'
@@ -37,6 +34,7 @@ export function useProcessedWidgets(
   { contextMenu = true }: { contextMenu?: boolean } = {}
 ) {
   const canvasStore = useCanvasStore()
+  const executionErrorStore = useExecutionErrorStore()
   const settingStore = useSettingStore()
   const { isSelectInputsMode } = useAppMode()
   const { handleNodeRightClick } = useNodeEventHandlers()
@@ -62,7 +60,11 @@ export function useProcessedWidgets(
       isSelectInputsMode.value &&
       nodeData.mode === LGraphEventMode.ALWAYS &&
       nodeTypeValidForApp(nodeData.type) &&
-      !nodeHasError(nodeData, canvasStore.rootGraphId, getHostNode(nodeData))
+      !nodeHasError(
+        nodeData,
+        executionErrorStore.viewedDiagnostics,
+        getHostNode(nodeData)
+      )
     )
   })
 
@@ -78,17 +80,8 @@ export function useProcessedWidgets(
     })
   )
 
-  const inputRows = computed(() =>
-    computeInputRows(nodeDataGetter(), useApp().rootGraphOrUndefined ?? null)
-  )
-
-  const gridRows = computed(() =>
-    withInputRows(processedWidgets.value, inputRows.value)
-  )
-
   return {
     canSelectInputs,
-    gridRows,
     nodeType,
     processedWidgets
   }

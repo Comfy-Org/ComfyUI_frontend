@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyPageFixture as test,
   comfyExpect as expect
@@ -166,8 +167,7 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
     // State 1: Disabled "Save as" (no outputs selected)
     await expect(appMode.footer.saveAsButton).toBeVisible()
     const disabledBox = await appMode.footer.saveAsButton.boundingBox()
-    if (!disabledBox)
-      throw new Error('saveAsButton boundingBox returned null while visible')
+    assert(disabledBox, 'saveAsButton boundingBox returned null while visible')
     const disabledWidth = disabledBox.width
 
     // Select I/O to enable the button
@@ -246,6 +246,24 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
   test('save as app View App button enters app mode', async ({ comfyPage }) => {
     await setupBuilder(comfyPage)
     await builderSaveAs(comfyPage.appMode, `${Date.now()} app-view`, 'App')
+
+    await comfyPage.appMode.saveAs.viewAppButton.click()
+    await expect(comfyPage.appMode.saveAs.successDialog).toBeHidden()
+
+    await expect
+      .poll(() => comfyPage.workflow.getActiveWorkflowActiveAppMode())
+      .toBe('app')
+  })
+
+  test('save as node graph View App button enters app mode', async ({
+    comfyPage
+  }) => {
+    await setupBuilder(comfyPage)
+    await builderSaveAs(
+      comfyPage.appMode,
+      `${Date.now()} graph-view`,
+      'Node graph'
+    )
 
     await comfyPage.appMode.saveAs.viewAppButton.click()
     await expect(comfyPage.appMode.saveAs.successDialog).toBeHidden()

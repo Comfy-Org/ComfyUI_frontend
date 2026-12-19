@@ -7,7 +7,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 /**
  * Follows serialized link endpoints through node-id remints during
- * `LGraph.configure` (ADR-ECS-0008, "Collision recovery lives at the remint
+ * `LGraph.configure` (ADR-ECS-entity-component-system, "Collision recovery lives at the remint
  * site").
  *
  * A payload's links name its nodes by their serialized (requested) ids. When
@@ -18,7 +18,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
  *
  * Only unambiguous remints are remapped: a serialized id requested by more
  * than one payload node cannot name a single node, so links referencing it
- * keep the first claimant (the pre-remap behaviour). Chained remints (a
+ * keep the first claimant (the pre-remap behavior). Chained remints (a
  * minted id colliding with a later node's requested id) stay correct because
  * every endpoint is looked up exactly once against requested ids, never
  * re-resolved through intermediate mints.

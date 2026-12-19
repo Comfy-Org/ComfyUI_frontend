@@ -6,6 +6,7 @@ import type {
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 
 import { LLink, replaceLinkTopology } from '@/lib/litegraph/src/LLink'
+import { idMintModeFor } from '@/lib/litegraph/src/docBoundGraphs'
 import {
   linkIdReservations,
   mintLinkId
@@ -35,7 +36,7 @@ import { isNodeSlot, isSubgraphOutput } from './subgraphTypeGuards'
  * IMPORTANT: A subgraph "input" is both an input AND an output.  It creates an extra link connection point between
  * a parent graph and a subgraph, so is conceptually similar to a reroute.
  *
- * This can be a little confusing, but is easier to visualise when imagining editing a subgraph.
+ * This can be a little confusing, but is easier to visualize when imagining editing a subgraph.
  * You have "Subgraph Inputs", because they are coming into the subgraph, which then connect to "node inputs".
  *
  * Functionally, however, when editing a subgraph, that "subgraph input" is the "origin" or "output side" of a link.
@@ -82,7 +83,8 @@ export class SubgraphInput extends SubgraphSlot {
 
     const linkId = mintLinkId(
       subgraph.state,
-      linkIdReservations(subgraph.rootGraph)
+      linkIdReservations(subgraph.rootGraph),
+      idMintModeFor(subgraph)
     )
 
     const link = new LLink(
@@ -176,14 +178,7 @@ export class SubgraphInput extends SubgraphSlot {
     return widgets
   }
 
-  /**
-   * Validates that the connection between the new slot and the existing widget is valid.
-   * Used to prevent connections between widgets that are not of the same type.
-   * @param otherWidget The widget to compare to.
-   * @returns `true` if the connection is valid, otherwise `false`.
-   */
-  matchesWidget(otherWidget: IBaseWidget): boolean {
-    const widget = this._widgetRef?.deref()
+  matchesWidget(otherWidget: IBaseWidget, widget = this._widget): boolean {
     if (!widget) return true
 
     if (

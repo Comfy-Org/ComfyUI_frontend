@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
@@ -64,7 +65,7 @@ test.describe('Connections beside gap handles', () => {
         await handle.press('Shift+ArrowRight')
         await expect(handle).toHaveAttribute('aria-valuenow', '10')
         const bounds = await handle.boundingBox()
-        if (!bounds) throw new Error('Gap handle is not visible')
+        assert(bounds, 'Gap handle is not visible')
         await handle.hover()
         await comfyMouse.drag({
           x: bounds.x + bounds.width / 2 + 25,
@@ -165,7 +166,7 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
     const before = await position()
 
     const bounds = await slider.boundingBox()
-    if (!bounds) throw new Error('Gap slider is not visible')
+    assert(bounds, 'Gap slider is not visible')
     const origin = {
       x: bounds.x + bounds.width / 2,
       y: bounds.y + bounds.height / 2
@@ -238,7 +239,7 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
       await handle.hover()
       await page.mouse.down()
       const bounds = await handle.boundingBox()
-      if (!bounds) throw new Error('Gap handle is not visible')
+      assert(bounds, 'Gap handle is not visible')
       await page.mouse.move(
         bounds.x + bounds.width / 2,
         bounds.y + bounds.height / 2 + 25,
@@ -259,7 +260,7 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
       const beforeDrag = await position()
       await page.mouse.down()
       const bounds = await handle.boundingBox()
-      if (!bounds) throw new Error('Gap handle is not visible')
+      assert(bounds, 'Gap handle is not visible')
       await page.mouse.move(
         bounds.x + bounds.width / 2,
         bounds.y + bounds.height / 2 + 25,

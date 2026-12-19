@@ -1,16 +1,16 @@
 import { computed } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 const SYFT_SRC = 'https://cdn.sy-d.io/syftnext/syft.umd.js'
 
 async function importProvider() {
   const [{ SyftTelemetryProvider }, { useCurrentUser }] = await Promise.all([
     import('@/platform/telemetry/providers/cloud/SyftTelemetryProvider'),
-    import('@/composables/auth/useCurrentUser')
+    import('@/platform/auth/composables/useCurrentUser')
   ])
   return { SyftTelemetryProvider, useCurrentUser }
 }
@@ -73,9 +73,11 @@ describe('SyftTelemetryProvider', () => {
 
     expect(appendChild).toHaveBeenCalledTimes(1)
     const appended = appendChild.mock.calls[0]?.[0]
-    if (!(appended instanceof HTMLScriptElement)) {
-      throw new Error('Expected Syft script to be appended')
-    }
+    assert.instanceOf(
+      appended,
+      HTMLScriptElement,
+      'Expected Syft script to be appended'
+    )
 
     expect(window.syftc).toEqual({ sourceId: 'src-123' })
     expect(appended.src).toBe(SYFT_SRC)

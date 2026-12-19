@@ -21,10 +21,12 @@ import { LINEAR_RUN_ERROR_WARNING_DESCRIPTION_ID } from '@/renderer/extensions/l
 import { useAppModeStore } from '@/stores/appModeStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { app } from '@/scripts/app'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 
 const overlayMock = vi.hoisted(() => ({
   overlayMessage: 'KSampler is missing a required input: model',
@@ -32,6 +34,15 @@ const overlayMock = vi.hoisted(() => ({
 }))
 
 const distributionMock = vi.hoisted(() => ({ isCloud: true }))
+
+const guestMock = vi.hoisted(() => ({ blocked: false, asked: 0 }))
+
+vi.mock(import('@/platform/cloud/signedOutPreview/signUpGate'), () => ({
+  blockForSignUp: () => {
+    guestMock.asked += 1
+    return guestMock.blocked
+  }
+}))
 
 vi.mock(import('@/scripts/app'))
 
@@ -116,6 +127,10 @@ const missingMediaCandidate: MissingMediaCandidate = {
 
 type MissingResource = 'nodes' | 'models' | 'media'
 
+function viewedRootGraphId() {
+  return toRootGraphId(app.rootGraph.id)
+}
+
 function renderControls({
   hasError = false,
   missingResource,
@@ -139,15 +154,17 @@ function renderControls({
   const pinia = getActivePinia()!
 
   useAppModeStore().selectedOutputs = [toNodeId(1)]
+  useCanvasStore().currentGraph = app.rootGraph
+  const rootId = viewedRootGraphId()
   if (hasError) {
-    useExecutionErrorStore().recordNodeErrors(nodeErrors)
+    useExecutionErrorStore().recordNodeErrors(rootId, nodeErrors)
   }
   if (missingResource === 'nodes') {
-    useMissingNodesErrorStore().setMissingNodeTypes(['MissingNode'])
+    useMissingNodesErrorStore().setMissingNodeTypes(rootId, ['MissingNode'])
   } else if (missingResource === 'models') {
-    useMissingModelStore().setMissingModels([missingModelCandidate])
+    useMissingModelStore().setMissingModels(rootId, [missingModelCandidate])
   } else if (missingResource === 'media') {
-    useMissingMediaStore().setMissingMedia([missingMediaCandidate])
+    useMissingMediaStore().setMissingMedia(rootId, [missingMediaCandidate])
   }
 
   const toastTarget = document.createElement('div')
@@ -180,12 +197,13 @@ function getRunButtonIcon() {
 }
 
 function clearMissingResource(resource: MissingResource) {
+  const rootId = viewedRootGraphId()
   if (resource === 'nodes') {
-    useMissingNodesErrorStore().setMissingNodeTypes([])
+    useMissingNodesErrorStore().setMissingNodeTypes(rootId, [])
   } else if (resource === 'models') {
-    useMissingModelStore().setMissingModels([])
+    useMissingModelStore().setMissingModels(rootId, [])
   } else {
-    useMissingMediaStore().setMissingMedia([])
+    useMissingMediaStore().setMissingMedia(rootId, [])
   }
 }
 
@@ -198,6 +216,20 @@ describe('LinearControls', () => {
     useTemplateInputDownloadStore().clear()
     overlayMock.overlayMessage = 'KSampler is missing a required input: model'
     overlayMock.overlayTitle = 'Required input missing'
+    guestMock.blocked = false
+    guestMock.asked = 0
+  })
+
+  it('asks a signed-out guest to sign up instead of queueing a run', async () => {
+    guestMock.blocked = true
+    const execute = vi.spyOn(useCommandStore(), 'execute')
+    const user = userEvent.setup()
+
+    renderControls()
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+
+    expect(guestMock.asked).toBe(1)
+    expect(execute).not.toHaveBeenCalled()
   })
 
   it('shows a selected widget value on hover inside the App controls', async () => {

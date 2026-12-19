@@ -63,6 +63,7 @@ function scriptOperation(cloud: MockCloud) {
 
 const processing = (): BillingOpStatusResponse => ({
   ...challengeRequiredOperation(OPERATION, CLIENT_SECRET),
+  cancelable: false,
   authentication_state: 'processing'
 })
 
@@ -588,34 +589,30 @@ test('342-4767: a cancel the payment won the race against shows Phase B and foll
   expect(cancelRequests(cloud)).toHaveLength(1)
 })
 
-test('786-16245: a second click while the cancel is settling sends nothing more, and the page asks again until it settles', async ({
+test('786-16245: a second click while the cancel is settling sends nothing more, and the page polls until it settles', async ({
   page,
   cloud,
   signIn
 }) => {
   cloud.scenario.paymentMethods = []
   const moveOperation = scriptOperation(cloud)
-  const asked = { times: 0 }
-  cloud.reply('POST', CANCEL_PATH, () => {
-    asked.times += 1
-    if (asked.times === 1)
-      return {
-        status: 202,
-        body: { billing_op_id: OPERATION, status: 'cancel_requested' }
-      }
-    moveOperation(canceledOperation())
-    return { body: { billing_op_id: OPERATION, status: 'canceled' } }
-  })
+  cloud.reply('POST', CANCEL_PATH, () => ({
+    status: 202,
+    body: { billing_op_id: OPERATION, status: 'cancel_requested' }
+  }))
   await payIntoPhaseA(page, signIn, moveOperation)
 
   await cancelPayment(page).dblclick()
 
   await expect(page.getByRole('button', { name: 'Canceling…' })).toBeDisabled()
   await expect(footnote(page)).toHaveText(PHASE_A)
+  const reads = operationReads(cloud)
+  await expect.poll(() => operationReads(cloud)).toBeGreaterThan(reads)
+  moveOperation(canceledOperation())
   await expect(cancelPayment(page)).toBeHidden()
   await expect(footnote(page)).toHaveText('')
   await expect(page.getByRole('alert')).toBeHidden()
-  expect(cancelRequests(cloud)).toHaveLength(2)
+  expect(cancelRequests(cloud)).toHaveLength(1)
 })
 
 test('786-16314: a payment the server will not cancel hides Cancel payment and says why', async ({
@@ -707,7 +704,10 @@ test("Cancel payment while the page is about to re-open the challenge keeps Stri
     payment_intent_client_secret: CLIENT_SECRET
   }
   const moveOperation = scriptOperation(cloud)
-  cancelSettlingOnce(cloud, moveOperation)
+  cloud.reply('POST', CANCEL_PATH, () => ({
+    status: 202,
+    body: { billing_op_id: OPERATION, status: 'cancel_requested' }
+  }))
   await page.addInitScript(() => {
     Object.assign(window, { __e2eStripeHoldRetrieve: true })
   })
@@ -721,8 +721,9 @@ test("Cancel payment while the page is about to re-open the challenge keeps Stri
   await expect(page.getByRole('button', { name: 'Canceling…' })).toBeDisabled()
   await page.evaluate('window.__e2eFakeStripe.releaseRetrieve()')
 
+  moveOperation(canceledOperation())
   await expect(payButton(page)).toBeEnabled()
   await expect(cancelPayment(page)).toBeHidden()
-  expect(cancelRequests(cloud)).toHaveLength(2)
+  expect(cancelRequests(cloud)).toHaveLength(1)
   expect(await nextActionCalls(page)).toEqual([])
 })

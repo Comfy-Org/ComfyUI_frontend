@@ -23,20 +23,27 @@ import type {
   AgentFreeUseNoticeMetadata,
   AgentGraphProjectionMetadata,
   AgentMessageSentMetadata,
+  ProactiveGreetingEnrolledMetadata,
   AgentMessageFeedbackMetadata,
   AgentNodeTaggedMetadata,
   AgentOnboardingNotShownMetadata,
   AgentSendGatedMetadata,
   AgentOnboardingStepMetadata,
   AgentPanelClosedMetadata,
+  AgentCompareInspectedMetadata,
+  AgentCompareMetadata,
   AgentPanelOpenedMetadata,
+  NewTabActionMetadata,
+  NewTabScreenShownMetadata,
   AgentPanelRenderStalledMetadata,
+  AgentReplyMediaLoadFailureMetadata,
   AgentRunApprovalAnswerFailedMetadata,
   AgentRunApprovalRecoveryAttemptedMetadata,
   AgentRunApprovalRecoveryOutcomeMetadata,
   AgentRunApprovalRecoverySkippedMetadata,
   AgentRunApprovalResolvedMetadata,
   AgentRunApprovalShownMetadata,
+  AgentRunCostEstimateShownMetadata,
   AgentRunModeChangedMetadata,
   AgentSkillSavedMetadata,
   AgentSkillSelectedMetadata,
@@ -52,11 +59,14 @@ import type {
   BeginCheckoutMetadata,
   BootstrapCompleteMetadata,
   CustomDeploymentTelemetryEvent,
+  ProjectsTelemetryEvent,
   DefaultViewSetMetadata,
   EnterLinearMetadata,
   ExecutionErrorMetadata,
   ExecutionOutcomeMetadata,
+  RunImageOutputMetadata,
   ExecutionSuccessMetadata,
+  FirstRunScreenDismissedMetadata,
   HelpCenterClosedMetadata,
   HelpCenterOpenedMetadata,
   VersionUpdateSurfaceResolvedMetadata,
@@ -80,6 +90,16 @@ import type {
   SearchQueryMetadata,
   PageViewMetadata,
   PageVisibilityMetadata,
+  PaymentRecoveryClickedMetadata,
+  BillingAddressCorrectionMetadata,
+  BillingAddressReturnedMetadata,
+  TaxExemptionStatusMetadata,
+  TaxExemptionSubmittedMetadata,
+  TaxExemptionUploadFailedMetadata,
+  BillingAddressSessionFailedMetadata,
+  AutoTopUpSkipRecoveryClickedMetadata,
+  AutoTopUpSkipShownMetadata,
+  PaymentRecoveryShownMetadata,
   ResubscribeClickMetadata,
   RunButtonProperties,
   LocalMcpTelemetryEvent,
@@ -105,6 +125,7 @@ import type {
   UiButtonClickMetadata,
   UnifiedAuthRefreshMetadata,
   UnifiedAuthRetryMetadata,
+  UnroutableJobFrameMetadata,
   WidgetFavoriteToggledMetadata,
   PromptEditorClosedMetadata,
   PromptEditorExposureMetadata,
@@ -176,6 +197,14 @@ export class TelemetryRegistry implements TelemetryDispatcher {
     this.dispatch((provider) => provider.trackImageLoadFailed?.(metadata))
   }
 
+  trackAgentReplyMediaLoadFailed(
+    metadata: AgentReplyMediaLoadFailureMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackAgentReplyMediaLoadFailed?.(metadata)
+    )
+  }
+
   trackAssetDownload(metadata: AssetDownloadMetadata): void {
     this.dispatch((provider) => provider.trackAssetDownload?.(metadata))
   }
@@ -192,6 +221,16 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackUserLoggedIn(): void {
     this.dispatch((provider) => provider.trackUserLoggedIn?.())
+  }
+
+  trackCatalogTemplatesSessionStarted(): void {
+    this.dispatch((provider) =>
+      provider.trackCatalogTemplatesSessionStarted?.()
+    )
+  }
+
+  trackCatalogTemplatesRecovered(): void {
+    this.dispatch((provider) => provider.trackCatalogTemplatesRecovered?.())
   }
 
   trackSubscription(
@@ -228,6 +267,82 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackResubscribeClicked(metadata: ResubscribeClickMetadata): void {
     this.dispatch((provider) => provider.trackResubscribeClicked?.(metadata))
+  }
+
+  trackPaymentRecoveryShown(metadata: PaymentRecoveryShownMetadata): void {
+    this.dispatch((provider) => provider.trackPaymentRecoveryShown?.(metadata))
+  }
+
+  trackPaymentRecoveryClicked(metadata: PaymentRecoveryClickedMetadata): void {
+    this.dispatch((provider) =>
+      provider.trackPaymentRecoveryClicked?.(metadata)
+    )
+  }
+
+  trackBillingAddressCorrectionShown(
+    metadata: BillingAddressCorrectionMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackBillingAddressCorrectionShown?.(metadata)
+    )
+  }
+
+  trackBillingAddressCorrectionClicked(
+    metadata: BillingAddressCorrectionMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackBillingAddressCorrectionClicked?.(metadata)
+    )
+  }
+
+  trackBillingAddressCorrectionSessionFailed(
+    metadata: BillingAddressSessionFailedMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackBillingAddressCorrectionSessionFailed?.(metadata)
+    )
+  }
+
+  trackBillingAddressCorrectionReturned(
+    metadata: BillingAddressReturnedMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackBillingAddressCorrectionReturned?.(metadata)
+    )
+  }
+
+  trackTaxExemptionViewed(metadata: TaxExemptionStatusMetadata): void {
+    this.dispatch((provider) => provider.trackTaxExemptionViewed?.(metadata))
+  }
+
+  trackTaxExemptionUploadOpened(metadata: TaxExemptionStatusMetadata): void {
+    this.dispatch((provider) =>
+      provider.trackTaxExemptionUploadOpened?.(metadata)
+    )
+  }
+
+  trackTaxExemptionSubmitted(metadata: TaxExemptionSubmittedMetadata): void {
+    this.dispatch((provider) => provider.trackTaxExemptionSubmitted?.(metadata))
+  }
+
+  trackTaxExemptionUploadFailed(
+    metadata: TaxExemptionUploadFailedMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackTaxExemptionUploadFailed?.(metadata)
+    )
+  }
+
+  trackAutoTopUpSkipShown(metadata: AutoTopUpSkipShownMetadata): void {
+    this.dispatch((provider) => provider.trackAutoTopUpSkipShown?.(metadata))
+  }
+
+  trackAutoTopUpSkipRecoveryClicked(
+    metadata: AutoTopUpSkipRecoveryClickedMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackAutoTopUpSkipRecoveryClicked?.(metadata)
+    )
   }
 
   trackAddApiCreditButtonClicked(metadata?: AddCreditsClickMetadata): void {
@@ -443,6 +558,10 @@ export class TelemetryRegistry implements TelemetryDispatcher {
     this.dispatch((provider) => provider.trackWorkflowExecution?.())
   }
 
+  trackRunImageOutput(metadata: RunImageOutputMetadata): void {
+    this.dispatch((provider) => provider.trackRunImageOutput?.(metadata))
+  }
+
   trackExecutionOutcome(metadata: ExecutionOutcomeMetadata): void {
     this.dispatch((provider) => provider.trackExecutionOutcome?.(metadata))
   }
@@ -479,12 +598,36 @@ export class TelemetryRegistry implements TelemetryDispatcher {
     this.dispatch((provider) => provider.trackCustomDeploymentEvent?.(event))
   }
 
+  trackProjectsEvent(event: ProjectsTelemetryEvent): void {
+    this.dispatch((provider) => provider.trackProjectsEvent?.(event))
+  }
+
   trackAgentMessageFeedback(metadata: AgentMessageFeedbackMetadata): void {
     this.dispatch((provider) => provider.trackAgentMessageFeedback?.(metadata))
   }
 
+  trackAgentCompareShown(metadata: AgentCompareMetadata): void {
+    this.dispatch((provider) => provider.trackAgentCompareShown?.(metadata))
+  }
+
+  trackAgentCompareDragged(metadata: AgentCompareMetadata): void {
+    this.dispatch((provider) => provider.trackAgentCompareDragged?.(metadata))
+  }
+
+  trackAgentCompareInspected(metadata: AgentCompareInspectedMetadata): void {
+    this.dispatch((provider) => provider.trackAgentCompareInspected?.(metadata))
+  }
+
   trackAgentPanelOpened(metadata: AgentPanelOpenedMetadata): void {
     this.dispatch((provider) => provider.trackAgentPanelOpened?.(metadata))
+  }
+
+  trackNewTabScreenShown(metadata: NewTabScreenShownMetadata): void {
+    this.dispatch((provider) => provider.trackNewTabScreenShown?.(metadata))
+  }
+
+  trackNewTabAction(metadata: NewTabActionMetadata): void {
+    this.dispatch((provider) => provider.trackNewTabAction?.(metadata))
   }
 
   trackAgentPanelClosed(metadata: AgentPanelClosedMetadata): void {
@@ -529,6 +672,24 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackAgentMessageSent(metadata: AgentMessageSentMetadata): void {
     this.dispatch((provider) => provider.trackAgentMessageSent?.(metadata))
+  }
+
+  async trackProactiveGreetingEnrolled(
+    metadata: ProactiveGreetingEnrolledMetadata,
+    signal?: AbortSignal
+  ): Promise<boolean> {
+    const owner = this.providers.find(
+      (provider) => provider.trackProactiveGreetingEnrolled !== undefined
+    )
+    try {
+      const admitted = signal
+        ? await owner?.trackProactiveGreetingEnrolled?.(metadata, signal)
+        : await owner?.trackProactiveGreetingEnrolled?.(metadata)
+      return admitted === true
+    } catch (error) {
+      console.error('[Telemetry] Provider dispatch failed', error)
+      return false
+    }
   }
 
   trackAgentStarterPromptClicked(
@@ -605,6 +766,14 @@ export class TelemetryRegistry implements TelemetryDispatcher {
     this.dispatch((provider) => provider.trackAgentRunApprovalShown?.(metadata))
   }
 
+  trackAgentRunCostEstimateShown(
+    metadata: AgentRunCostEstimateShownMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackAgentRunCostEstimateShown?.(metadata)
+    )
+  }
+
   trackAgentRunApprovalResolved(
     metadata: AgentRunApprovalResolvedMetadata
   ): void {
@@ -675,6 +844,14 @@ export class TelemetryRegistry implements TelemetryDispatcher {
     )
   }
 
+  trackFirstRunScreenDismissed(
+    metadata: FirstRunScreenDismissedMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackFirstRunScreenDismissed?.(metadata)
+    )
+  }
+
   trackAgentSendGated(metadata: AgentSendGatedMetadata): void {
     this.dispatch((provider) => provider.trackAgentSendGated?.(metadata))
   }
@@ -725,5 +902,9 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackFetchStatusRetry(metadata: FetchStatusRetryMetadata): void {
     this.dispatch((provider) => provider.trackFetchStatusRetry?.(metadata))
+  }
+
+  trackUnroutableJobFrame(metadata: UnroutableJobFrameMetadata): void {
+    this.dispatch((provider) => provider.trackUnroutableJobFrame?.(metadata))
   }
 }

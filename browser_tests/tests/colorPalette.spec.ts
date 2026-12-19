@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 import type { Locator } from '@playwright/test'
 
@@ -507,7 +508,7 @@ test.describe(
       )
       await comfyPage.settings.setSetting('Comfy.Node.Opacity', 0.5)
 
-      await comfyPage.page.mouse.move(0, 0)
+      await comfyPage.canvasOps.moveMouseToEmptyArea()
       await comfyPage.nextFrame()
       await region.expectScreenshot('node-opacity-0.5.png')
 
@@ -523,7 +524,7 @@ test.describe(
     }) => {
       await comfyPage.settings.setSetting('Comfy.Node.Opacity', 0.2)
       await comfyPage.settings.setSetting('Comfy.ColorPalette', 'arc')
-      await comfyPage.page.mouse.move(0, 0)
+      await comfyPage.page.mouse.move(-1, -1)
       await comfyPage.nextFrame()
       await expectRegionScreenshot(
         comfyPage.page,
@@ -593,18 +594,18 @@ test.describe(
 
       test.beforeEach(async ({ comfyPage }) => {
         const node = await comfyPage.nodeOps.getFirstNodeRef()
-        await node?.clickContextMenuOption('Colors')
+        await node?.clickContextMenuOption('Color')
       })
 
       test('should persist color adjustments when changing custom node colors', async ({
         comfyPage
       }) => {
         await comfyPage.page
-          .locator('.litemenu-entry.submenu span:has-text("red")')
-          .click()
+          .getByRole('menuitem', { name: 'Red', exact: true })
+          .press('Enter')
         await comfyPage.contextMenu.waitForHidden()
         const node = await comfyPage.nodeOps.getFirstNodeRef()
-        if (!node) throw new Error('Workflow should have a first node')
+        assert(node, 'Workflow should have a first node')
         await expectRegionScreenshot(
           comfyPage.page,
           [node],
@@ -616,11 +617,11 @@ test.describe(
         comfyPage
       }) => {
         await comfyPage.page
-          .locator('.litemenu-entry.submenu span:has-text("No color")')
-          .click()
+          .getByRole('menuitem', { name: 'No Color', exact: true })
+          .press('Enter')
         await comfyPage.contextMenu.waitForHidden()
         const node = await comfyPage.nodeOps.getFirstNodeRef()
-        if (!node) throw new Error('Workflow should have a first node')
+        assert(node, 'Workflow should have a first node')
         await expectRegionScreenshot(
           comfyPage.page,
           [node],

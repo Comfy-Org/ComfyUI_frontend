@@ -11,6 +11,7 @@ import type { SavedPaymentMethod } from '@comfyorg/billing-core'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import { reportSavedPaymentMethodsReadFailure } from '@/platform/billing/composables/reportSavedPaymentMethodsReadFailure'
+import { useAutoTopUpTaxFacts } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
 import { useBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import {
@@ -106,6 +107,7 @@ export function useAddCreditsAutoTopUpOffer() {
   const { autoTopUpEnabled, canManageAutoTopUp, autoTopUpSetup } =
     useBillingCapabilities()
   const { state, ensureRead } = useBillingAutoTopUpCard()
+  const { limitIncludesTax } = useAutoTopUpTaxFacts()
   const { href, track } = usePlatformHandoff('/profile/billing', {
     target: 'auto_top_up',
     action: 'manage'
@@ -137,10 +139,9 @@ export function useAddCreditsAutoTopUpOffer() {
       settings: read.kind === 'loaded' ? read.settings : null,
       defaultCard: card.kind === 'loaded' ? card.card : null
     })
-    return served.kind === 'checkbox' &&
-      (!offersCheckbox() || card.kind !== 'loaded')
-      ? { kind: 'hidden' }
-      : served
+    if (served.kind !== 'checkbox') return served
+    if (!offersCheckbox() || card.kind !== 'loaded') return { kind: 'hidden' }
+    return { ...served, limitIncludesTax: limitIncludesTax.value }
   })
 
   return {

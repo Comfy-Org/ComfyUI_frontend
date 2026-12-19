@@ -1,14 +1,17 @@
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 import type { ComfyDesktop2Bridge } from '@comfyorg/comfyui-desktop-bridge-types'
 import type { ElectronAPI } from '@comfyorg/comfyui-electron-types'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 import { setupAutoQueueHandler } from '@/platform/queue/runtime/autoQueueService'
 import { useServerReconnectLifecycle } from '@/composables/useServerReconnectLifecycle'
 import type * as DistributionTypes from '@/platform/distribution/types'
 import { useVersionCompatibilityStore } from '@/platform/updates/common/versionCompatibilityStore'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { showMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import { noticeMissingNodes } from '@/platform/workspace/noticeMissingNodes'
@@ -19,7 +22,6 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { app } from '@/scripts/app'
 import { api as apiMock } from '@/scripts/api'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useMenuItemStore } from '@/stores/menuItemStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
@@ -531,6 +533,7 @@ describe('GraphView - deployment pick at startup', () => {
     mockDeploymentListing({
       items: [],
       builds_visible: true,
+      pick_required: false,
       gone_picked_deployment_id: 'dep-gone'
     })
     vi.spyOn(useDeploymentPickStore(), 'loadOnce')
@@ -560,6 +563,7 @@ describe('GraphView - missing nodes notice', () => {
   const nodeTypes: MissingNodeType[] = [
     { type: 'BiRefNet', cnrId: 'comfyui-birefnet', isReplaceable: false }
   ]
+  const rootGraphId = toRootGraphId('3d9a7b2c-1e4f-4c5d-8a6b-7c8d9e0f1a2b')
 
   afterEach(() => {
     distribution.isCloud = false
@@ -569,11 +573,16 @@ describe('GraphView - missing nodes notice', () => {
     distribution.isCloud = true
     render(GraphView, { global: { plugins: [i18n] } })
 
-    showMissingNodesNotice(nodeTypes)
+    showMissingNodesNotice(rootGraphId, nodeTypes)
 
     expect(noticeMissingNodes).toHaveBeenCalledWith(
+      rootGraphId,
       nodeTypes,
-      expect.any(Function),
+      {
+        markFor: expect.any(Function),
+        failedCheckNodeTypes: expect.any(Function),
+        retryPending: expect.any(Function)
+      },
       'brought_in'
     )
   })
@@ -582,11 +591,16 @@ describe('GraphView - missing nodes notice', () => {
     distribution.isCloud = true
     render(GraphView, { global: { plugins: [i18n] } })
 
-    showMissingNodesNotice(nodeTypes, 'reopened')
+    showMissingNodesNotice(rootGraphId, nodeTypes, 'reopened')
 
     expect(noticeMissingNodes).toHaveBeenCalledWith(
+      rootGraphId,
       nodeTypes,
-      expect.any(Function),
+      {
+        markFor: expect.any(Function),
+        failedCheckNodeTypes: expect.any(Function),
+        retryPending: expect.any(Function)
+      },
       'reopened'
     )
   })
@@ -594,10 +608,11 @@ describe('GraphView - missing nodes notice', () => {
   it('shows only the error overlay on a local build', () => {
     render(GraphView, { global: { plugins: [i18n] } })
 
-    showMissingNodesNotice(nodeTypes)
+    useMissingNodesErrorStore().surfaceMissingNodes(rootGraphId, nodeTypes)
+    showMissingNodesNotice(rootGraphId, nodeTypes)
 
     expect(noticeMissingNodes).not.toHaveBeenCalled()
-    expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+    expect(useErrorOverlayStore().isErrorOverlayOpenFor(rootGraphId)).toBe(true)
   })
 })
 

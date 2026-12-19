@@ -47,6 +47,7 @@ async function mockReplyAssetPreviews(
       id: `asset-${name}`,
       name,
       hash: name,
+      can_modify: true,
       preview_id:
         seen <= (previewMissesBefore[name] ?? 0) ? null : `preview-${name}`,
       created_at: '2026-10-01T00:00:00Z',
@@ -115,6 +116,75 @@ test.describe('Agent reply assets', { tag: '@cloud' }, () => {
       await expect(agentPanel.replyAssetThumbnails).toHaveCount(MODEL_COUNT)
       await expect.poll(() => new Set(lookedUpModels).size).toBe(MODEL_COUNT)
       expect(lookedUpModels).toContain(HIDDEN_MODEL)
+    })
+  })
+
+  test('keeps the missing 3D tile while a transient failure retries', async ({
+    agentPanel,
+    page,
+    getWebSocket,
+    getAgentSocket
+  }) => {
+    test.info().annotations.push({
+      type: 'issue',
+      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25676'
+    })
+    await page.clock.install()
+    const lookups = await mockReplyAssetPreviews(page, {
+      previewMissesBefore: {
+        'mesh-0.glb': Number.POSITIVE_INFINITY,
+        'mesh-1.glb': 2
+      }
+    })
+    let misses = 0
+    await page.route(
+      (url) =>
+        url.pathname.endsWith('/api/view') &&
+        url.searchParams.get('filename')?.startsWith('mesh-') === true,
+      (route) => {
+        if (
+          new URL(route.request().url()).searchParams.get('filename') ===
+          'mesh-0.glb'
+        ) {
+          misses++
+          return route.fulfill({ status: 404 })
+        }
+        return route.abort()
+      }
+    )
+    await agentPanel.open()
+    await agentPanel.sendMessage('show me both meshes')
+    await agentPanel.expectUserMessages(['show me both meshes'])
+    const ws = await getWebSocket()
+    ws.send(JSON.stringify({ type: 'feature_flags', data: { assets: true } }))
+    const socket = await getAgentSocket()
+    const reply =
+      'Two models\n\n- ![mesh-0](/api/view?filename=mesh-0.glb)\n- ![mesh-1](/api/view?filename=mesh-1.glb)'
+    const missingFile = page.waitForResponse(
+      (response) =>
+        response.status() === 404 &&
+        new URL(response.url()).searchParams.get('filename') === 'mesh-0.glb'
+    )
+    pushAgentEvent(socket, agentMessageDeltaEvent(reply))
+    pushAgentEvent(socket, MESSAGE_DONE_EVENT)
+    await missingFile
+    const missingLookups = () => lookups.filter((name) => name === 'mesh-0.glb')
+    const initialLookups = missingLookups()
+    await expect(
+      agentPanel.root.getByRole('img', { name: 'mesh-1', exact: true })
+    ).toBeVisible({ timeout: 15000 })
+    const tile = agentPanel.root.getByRole('button', {
+      name: 'mesh-0',
+      exact: true
+    })
+    await expect(tile).toBeVisible()
+    await expect(tile.locator('[class*="lucide--box"]')).toBeVisible()
+
+    await test.step('Check both retry delays after the other preview recovers', async () => {
+      await page.clock.fastForward(2_500)
+      await page.clock.fastForward(2_500)
+      expect(missingLookups()).toEqual(initialLookups)
+      expect(misses).toBe(1)
     })
   })
 

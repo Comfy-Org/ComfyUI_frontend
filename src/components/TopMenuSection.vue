@@ -7,11 +7,12 @@
   >
     <div class="flex gap-x-0.5">
       <div
-        :inert="isActionBarsHidden"
-        :aria-hidden="isActionBarsHidden"
+        :inert="isActionBarsHidden || isChromeHiddenByStartScreen"
+        :aria-hidden="isActionBarsHidden || isChromeHiddenByStartScreen"
         :class="
           cn(
             'max-h-16 min-w-0 flex-1 transition-all duration-300 ease-in-out',
+            startScreenChromeClass,
             isActionBarsHidden &&
               'max-h-0 -translate-x-8 overflow-hidden opacity-0'
           )
@@ -23,11 +24,12 @@
       <div class="ml-(--comfy-canvas-gutter) flex flex-col items-end gap-1">
         <div
           data-testid="top-menu-actionbars"
-          :inert="isActionBarsHidden"
-          :aria-hidden="isActionBarsHidden"
+          :inert="isActionBarsHidden || isChromeHiddenByStartScreen"
+          :aria-hidden="isActionBarsHidden || isChromeHiddenByStartScreen"
           :class="
             cn(
               'flex max-h-24 items-start gap-2 transition-all duration-300 ease-in-out',
+              startScreenChromeClass,
               isActionBarsHidden &&
                 'max-h-0 translate-x-8 overflow-hidden opacity-0'
             )
@@ -113,7 +115,7 @@
                 <i class="icon-[lucide--rocket]" />
               </Button>
               <Button
-                v-if="isCloud"
+                v-if="isCloud && canShareWorkflow()"
                 :tooltip="t('actionbar.shareTooltip')"
                 tooltip-side="bottom"
                 variant="secondary"
@@ -199,8 +201,9 @@ import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useStartScreenChrome } from '@/renderer/extensions/newTabStart/startScreenShell'
 import ComfyActionbar from '@/components/actionbar/ComfyActionbar.vue'
-import PartnerNodesRunCaption from '@/components/actionbar/PartnerNodesRunCaption.vue'
+import PartnerNodesRunCaption from '@/platform/auth/partnerNode/PartnerNodesRunCaption.vue'
 import SubgraphBreadcrumb from '@/components/breadcrumb/SubgraphBreadcrumb.vue'
 import QueueInlineProgressSummary from '@/platform/queue/components/QueueInlineProgressSummary.vue'
 import QueueNotificationBannerHost from '@/platform/queue/components/QueueNotificationBannerHost.vue'
@@ -208,11 +211,11 @@ import QueueProgressOverlay from '@/platform/queue/components/QueueProgressOverl
 import ErrorOverlay from '@/platform/workflowErrors/overlay/ErrorOverlay.vue'
 import { useViewErrorsInGraph } from '@/composables/useViewErrorsInGraph'
 import ActionBarButtons from '@/components/topbar/ActionBarButtons.vue'
-import CurrentUserButton from '@/components/topbar/CurrentUserButton.vue'
-import LoginButton from '@/components/topbar/LoginButton.vue'
+import CurrentUserButton from '@/platform/account/components/CurrentUserButton.vue'
+import LoginButton from '@/platform/auth/components/LoginButton.vue'
 import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useQueueFeatureFlags } from '@/platform/queue/composables/useQueueFeatureFlags'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -241,6 +244,7 @@ import {
 import { useConflictAcknowledgment } from '@/platform/customNodes/manager/composables/useConflictAcknowledgment'
 import { useManagerDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerDialog'
 import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useManagerSurveyDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerSurveyDialog'
 import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -251,12 +255,17 @@ const workspaceStore = useWorkspaceStore()
 const propertiesPanelStore = usePropertiesPanelStore()
 const canvasStore = useCanvasStore()
 const isActionBarsHidden = computed(() => canvasStore.isPickingNodes)
+const {
+  hidden: isChromeHiddenByStartScreen,
+  chromeClass: startScreenChromeClass
+} = useStartScreenChrome('top')
 const managerState = useManagerState()
 const managerSurveyDialog = useManagerSurveyDialog()
 const { isLoggedIn } = useCurrentUser()
 const { t } = useI18n()
 const { toastErrorHandler } = useErrorHandling()
 const { flags } = useFeatureFlags()
+const { canShareWorkflow } = useProjectPermissions()
 const cloudWorkflowCheck = isCloud ? undefined : useCloudWorkflowCheckStore()
 const isCloudButtonShown = computed(
   () =>
@@ -352,19 +361,23 @@ const shouldShowRedDot = computed((): boolean => {
   return shouldShowConflictRedDot.value
 })
 
-const { hasAnyError, isErrorOverlayOpen } = storeToRefs(executionErrorStore)
 const { viewErrorsInGraph } = useViewErrorsInGraph()
 
 const isErrorsTabEnabled = computed(() =>
   settingStore.get('Comfy.RightSidePanel.ShowErrorsTab')
 )
 
-const showErrorIndicatorOnPanelButton = computed(
+const hasErrorsToShow = computed(
   () =>
     isErrorsTabEnabled.value &&
-    hasAnyError.value &&
+    !!executionErrorStore.viewedDiagnostics?.hasAnyError
+)
+
+const showErrorIndicatorOnPanelButton = computed(
+  () =>
+    hasErrorsToShow.value &&
     !isPropertiesPanelOpen.value &&
-    !isErrorOverlayOpen.value
+    !executionErrorStore.isErrorOverlayOpenFor(canvasStore.rootGraphId)
 )
 
 const { isOpen: isPropertiesPanelOpen } = storeToRefs(propertiesPanelStore)
@@ -374,7 +387,7 @@ function openPropertiesPanel() {
     button_id: 'right_side_panel_opened',
     element_group: 'top_menu'
   })
-  propertiesPanelStore.togglePanel()
+  propertiesPanelStore.openPanel(hasErrorsToShow.value ? 'errors' : undefined)
 }
 
 const legacyCommandsContainerRef = ref<HTMLElement>()

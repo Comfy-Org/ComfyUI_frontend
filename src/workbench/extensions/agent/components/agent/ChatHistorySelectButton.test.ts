@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { defineComponent } from 'vue'
 
 import { i18n } from '@/i18n'
+import { WORKFLOW_STATUS_I18N_KEYS } from '@/stores/executionStore'
 
 import ChatHistorySelectButton from './ChatHistorySelectButton.vue'
 
@@ -84,5 +85,50 @@ describe('ChatHistorySelectButton', () => {
     expect(second).toHaveAccessibleDescription(
       i18n.global.t('agent.historyOpenFailed')
     )
+  })
+
+  it('renders the workflow subtitle while keeping the button accessible name equal to the title', () => {
+    render(ChatHistorySelectButton, {
+      props: { title: 'Portrait chat', subtitle: 'Portrait retouch' },
+      global: { plugins: [i18n] }
+    })
+
+    expect(screen.getByRole('button', { name: 'Portrait chat' })).toBeVisible()
+    expect(screen.getByText('Portrait retouch')).toBeVisible()
+  })
+
+  it.for([
+    ['waiting', 'g.agentNeedsApproval'],
+    ['failed', WORKFLOW_STATUS_I18N_KEYS.failed],
+    ['busy', 'g.agentWorking'],
+    ['unseen', 'g.agentFinishedUnseen']
+  ] as const)(
+    'renders the %s tab status icon in the leading slot',
+    ([kind, labelKey]) => {
+      render(ChatHistorySelectButton, {
+        props: {
+          title: 'Portrait chat',
+          status: { kind, labelKey }
+        },
+        global: { plugins: [i18n] }
+      })
+
+      const icon = screen.getByTestId('workflow-tab-status')
+      expect(icon).toHaveAttribute('data-status', kind)
+      expect(icon).toHaveAttribute('aria-label', i18n.global.t(labelKey))
+    }
+  )
+
+  it('reserves leading space without rendering an icon when status is absent', () => {
+    render(ChatHistorySelectButton, {
+      props: { title: 'Portrait chat' },
+      global: { plugins: [i18n] }
+    })
+
+    expect(screen.getByTestId('workflow-tab-status-slot')).toHaveAttribute(
+      'aria-hidden',
+      'true'
+    )
+    expect(screen.queryByTestId('workflow-tab-status')).toBeNull()
   })
 })

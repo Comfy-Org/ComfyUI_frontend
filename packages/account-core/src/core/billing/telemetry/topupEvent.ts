@@ -33,6 +33,8 @@ type TopupStarted = BillingStarted & {
   amount_preset?: TopupAmountPreset
   /** The plan line shown before paying, or `none` when the dialog showed none. */
   plan_line?: AddCreditsPlanLine | 'none'
+  /** The served quote's `hosted_checkout_required`: Stripe adds tax at checkout. Absent when no quote for this amount was read. */
+  hosted_checkout_required?: boolean
 }
 
 export type TopupBillingEvent = {

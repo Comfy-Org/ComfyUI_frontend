@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 
 vi.mock(import('firebase/auth'), { spy: true })
@@ -18,7 +18,7 @@ import {
 import type { BillingSdk } from '@comfyorg/billing-core/sdk'
 import { useWorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 const flagState = vi.hoisted(() => ({
   billingSdkRailEnabled: false
@@ -458,7 +458,7 @@ describe('subscribe on the billing SDK rail', () => {
       await setupBilling().subscribe('pro-monthly', options)
 
       const trackBillingEvent = useTelemetry()?.trackBillingEvent
-      if (!trackBillingEvent) throw new Error('Telemetry mock unavailable')
+      assert.exists(trackBillingEvent, 'Telemetry mock unavailable')
       expect(
         vi
           .mocked(trackBillingEvent)

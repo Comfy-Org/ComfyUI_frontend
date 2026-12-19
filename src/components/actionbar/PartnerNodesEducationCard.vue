@@ -36,7 +36,7 @@
                 size="icon"
                 :class="
                   cn(
-                    'absolute bottom-2 size-7 rounded-full bg-black/40 text-white backdrop-blur-sm hover:bg-black/60 hover:text-white',
+                    'absolute bottom-2 z-20 size-7 rounded-full bg-black/40 text-white backdrop-blur-sm hover:bg-black/60 hover:text-white',
                     control.position
                   )
                 "
@@ -49,7 +49,7 @@
               <Button
                 variant="textonly"
                 size="icon"
-                class="absolute top-1.5 right-1.5 size-7 rounded-full bg-charcoal-600/50 text-white opacity-50 transition-opacity hover:bg-charcoal-600/50 hover:opacity-100"
+                class="absolute top-1.5 right-1.5 z-20 size-7 rounded-full bg-charcoal-600/50 text-white opacity-50 transition-opacity hover:bg-charcoal-600/50 hover:opacity-100"
                 data-testid="partner-nodes-education-dismiss"
                 :aria-label="t('g.close')"
                 @click="educationStore.dismissCard"
@@ -180,7 +180,7 @@ import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import { usePartnerNodesRunGate } from '@/platform/auth/partnerNode/usePartnerNodesRunGate'
 import { usePartnerNodesInGraph } from '@/composables/node/usePartnerNodesInGraph'
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { usePartnerNodesEducationStore } from '@/platform/workflow/templates/stores/partnerNodesEducationStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { cn } from '@comfyorg/tailwind-utils'

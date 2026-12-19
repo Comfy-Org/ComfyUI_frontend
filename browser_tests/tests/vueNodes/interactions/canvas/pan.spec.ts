@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -155,7 +156,7 @@ test.describe('Vue Nodes Canvas Pan', { tag: '@vue-nodes' }, () => {
       const node = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
       const nodeRef = await comfyPage.nodeOps.getNodeRefByTitle('KSampler')
       const headerBox = await node.header.boundingBox()
-      if (!headerBox) throw new Error('KSampler is not rendered')
+      assert(headerBox, 'KSampler is not rendered')
       const start = {
         x: headerBox.x + headerBox.width / 2,
         y: headerBox.y + headerBox.height / 2
@@ -180,7 +181,7 @@ test.describe('Vue Nodes Canvas Pan', { tag: '@vue-nodes' }, () => {
 
       await test.step('Further pointer movement leaves the node in place', async () => {
         const headerAfterRelease = await node.header.boundingBox()
-        if (!headerAfterRelease) throw new Error('KSampler is not rendered')
+        assert(headerAfterRelease, 'KSampler is not rendered')
         await comfyPage.page.mouse.move(
           headerAfterRelease.x + 5,
           headerAfterRelease.y + 5

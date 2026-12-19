@@ -4,7 +4,11 @@ import { computed, nextTick, ref } from 'vue'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { OwnershipOption } from '@comfyorg/assets-core/filtering'
 import { useWidgetSelectActions } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetSelectActions'
 import { useWidgetSelectItems } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetSelectItems'
@@ -289,6 +293,44 @@ describe('useWidgetSelectItems', () => {
         ])
       }
     )
+
+    it.for([
+      {
+        source: 'its own stored preview',
+        preview: { preview_id: 'mesh-thumb' },
+        expectedPreview: '/api/assets/mesh-thumb/content'
+      },
+      {
+        source: 'the preview URL of its stored preview',
+        preview: {
+          preview_id: 'mesh-thumb',
+          preview_url: '/view?filename=mesh-thumb.png&type=output'
+        },
+        expectedPreview: '/api/view?filename=mesh-thumb.png&type=output'
+      },
+      {
+        source: 'no stored preview',
+        preview: { preview_url: '/api/view?filename=tiger.glb&type=input' },
+        expectedPreview: ''
+      }
+    ])('previews a 3D row from $source', ({ preview, expectedPreview }) => {
+      storeAssets.input = [
+        makeAsset('mesh-0', 'tiger.glb', {
+          metadata: { kind: 'mesh' },
+          ...preview
+        })
+      ]
+      const { dropdownItems } = useWidgetSelectItems(
+        createDefaultOptions({
+          assetKind: () => 'mesh' as const,
+          modelValue: ref(undefined)
+        })
+      )
+
+      expect(pagedItems(dropdownItems.value)).toMatchObject([
+        { id: 'mesh-0', preview_url: expectedPreview }
+      ])
+    })
 
     it('annotates output assets with [output]', async () => {
       storeAssets.flatOutput = [makeOutput('out-1', 'kept.png')]
@@ -597,52 +639,47 @@ describe('useWidgetSelectItems', () => {
       ])
     })
 
-    it('surfaces the missing current value when no cloud assets', () => {
-      const assetData = assetDataFor([])
-
-      const { dropdownItems } = useWidgetSelectItems(
-        createDefaultOptions({
-          modelValue: ref('missing.safetensors'),
-          assetKind: () => 'model',
-          isAssetMode: () => true,
-          assetData
-        })
-      )
-
-      expect(pagedItems(dropdownItems.value)).toHaveLength(1)
-      expect(pagedItems(dropdownItems.value)[0].name).toBe(
-        'missing.safetensors'
-      )
-    })
-
-    it('includes missing cloud asset in dropdownItems', () => {
-      const assetData = assetDataFor([
-        createTestAsset(
-          'asset-1',
-          'existing_model.safetensors',
-          'https://x.jpg'
-        )
-      ])
-
+    it('keeps an empty model library empty for a saved filename', () => {
       const { dropdownItems, selectedSet } = useWidgetSelectItems(
         createDefaultOptions({
-          modelValue: ref('missing_model.safetensors'),
-          assetKind: () => 'model',
-          isAssetMode: () => true,
-          assetData
+          modelValue: 'missing.safetensors',
+          assetKind: 'model',
+          isAssetMode: true,
+          assetData: assetDataFor([])
         })
       )
 
-      expect(pagedItems(dropdownItems.value)).toHaveLength(2)
-      expect(pagedItems(dropdownItems.value)[0].name).toBe(
-        'missing_model.safetensors'
+      expect(pagedItems(dropdownItems.value)).toEqual([])
+      expect(selectedSet.value.size).toBe(0)
+    })
+
+    it('checks the saved model only when it appears in the library', () => {
+      const name = 'SUPIR-v0Q_fp16.safetensors'
+      const saved = ref(name)
+      const assets = ref([createTestAsset('other', 'other.safetensors', '')])
+      const { dropdownItems, selectedSet } = useWidgetSelectItems(
+        createDefaultOptions({
+          modelValue: saved,
+          assetKind: 'unknown',
+          isAssetMode: true,
+          assetData: assetDataFor(assets.value)
+        })
       )
-      expect(pagedItems(dropdownItems.value)[0].id).toBe(
-        'missing-missing_model.safetensors'
-      )
-      expect(selectedSet.value.has('missing-missing_model.safetensors')).toBe(
-        true
-      )
+
+      expect(pagedItems(dropdownItems.value).map((item) => item.id)).toEqual([
+        'other'
+      ])
+      expect(selectedSet.value.size).toBe(0)
+
+      assets.value.push({
+        ...createTestAsset('supir', 'patch.safetensors', ''),
+        loader_path: name
+      })
+      expect(selectedSet.value).toEqual(new Set(['supir']))
+
+      assets.value.pop()
+      expect(selectedSet.value.size).toBe(0)
+      expect(saved.value).toBe(name)
     })
   })
 
@@ -672,6 +709,14 @@ describe('useWidgetSelectItems', () => {
   })
 
   describe('missing-media placeholder suppression', () => {
+    let rootId: RootGraphId
+
+    beforeEach(() => {
+      const rootGraph = new LGraph()
+      useCanvasStore().currentGraph = rootGraph
+      rootId = toRootGraphId(rootGraph.id)
+    })
+
     it.for([
       { value: 'same.png', kept: 'same.png [output]' },
       { value: 'same.png [output]', kept: 'same.png' }
@@ -687,7 +732,7 @@ describe('useWidgetSelectItems', () => {
           pagedItems(dropdownItems.value).map((item) => item.name)
         ).toEqual(['same.png', 'same.png [output]'])
 
-        useMissingMediaStore().setMissingMedia([
+        useMissingMediaStore().setMissingMedia(rootId, [
           {
             nodeId: '7',
             nodeType: 'LoadImage',
@@ -709,7 +754,7 @@ describe('useWidgetSelectItems', () => {
       const modelValue = ref<string | undefined>('gone.png [output]')
 
       const store = useMissingMediaStore()
-      store.setMissingMedia([
+      store.setMissingMedia(rootId, [
         {
           nodeId: '7',
           nodeType: 'LoadImage',

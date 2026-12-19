@@ -7,6 +7,7 @@ import {
   ExecutableNodeDTO,
   LGraphEventMode
 } from '@/lib/litegraph/src/litegraph'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type {
   ComfyApiWorkflow,
   ComfyWorkflowJSON
@@ -131,7 +132,9 @@ export const graphToPrompt = async (
     // widget.serialize controls workflow persistence (checked by LGraphNode).
     if (widgets) {
       for (const [i, widget] of widgets.entries()) {
-        if (!widget.name || widget.options.serialize === false) continue
+        // Custom-node widgets can arrive without an options object.
+        const { options } = widget as Partial<Pick<IBaseWidget, 'options'>>
+        if (!widget.name || options?.serialize === false) continue
 
         const widgetValue = widget.serializeValue
           ? await widget.serializeValue(node, i)
