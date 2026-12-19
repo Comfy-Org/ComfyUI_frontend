@@ -27,7 +27,11 @@ import {
 import { parseNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import { isWidgetId, parseWidgetId } from '@comfyorg/graph-model/widgetId'
+import {
+  isWidgetId,
+  parseWidgetId,
+  widgetId
+} from '@comfyorg/graph-model/widgetId'
 import type { ViewMode } from '@comfyorg/graph-model/appMode'
 
 function findWidgetByEntityId(
@@ -135,9 +139,13 @@ export const useAppModeStore = defineStore('appMode', () => {
     if (typeof storedId === 'string' && isWidgetId(storedId)) {
       const widget = findWidgetByEntityId(rootGraph, storedId)
       if (widget) return buildEntry(storedId, widgetName, config)
-      const { nodeId } = parseWidgetId(storedId)
+      const { nodeId, name } = parseWidgetId(storedId)
       if (rootGraph.getNodeById(nodeId)) {
-        return buildEntry(storedId, widgetName, config)
+        return buildEntry(
+          widgetId(rootGraph.id, nodeId, name),
+          widgetName,
+          config
+        )
       }
       return null
     }

@@ -243,6 +243,17 @@ describe('appModeStore', () => {
       expect(store.selectedInputs).toEqual([[entityPrompt, 'prompt']])
     })
 
+    it('re-keys entity ids saved under another graph id to the current graph', () => {
+      nodeWithWidgets(1, ['prompt'])
+      const copiedFrom = '22222222-2222-4222-8222-222222222222'
+
+      store.loadSelections({
+        inputs: [[`${copiedFrom}:1:prompt` as WidgetId, 'prompt']]
+      })
+
+      expect(store.selectedInputs).toEqual([[entityPrompt, 'prompt']])
+    })
+
     it('drops legacy entries whose widget no longer exists', () => {
       nodeWithWidgets(1, ['prompt'])
 
