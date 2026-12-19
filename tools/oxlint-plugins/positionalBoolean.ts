@@ -46,28 +46,18 @@ function isThisParameter(parameter: Parameter): boolean {
   return parameter.type === 'Identifier' && parameter.name === 'this'
 }
 
-function isExportedFunction(fn: FunctionNode): boolean {
+function isNamedFunction(fn: FunctionNode): boolean {
   const { parent } = fn
-  if (parent.type === 'ExportDefaultDeclaration') return true
-  if (fn.type === 'FunctionDeclaration') {
-    return parent.type === 'ExportNamedDeclaration'
-  }
   return (
-    parent.type === 'VariableDeclarator' &&
-    parent.parent.type === 'VariableDeclaration' &&
-    parent.parent.parent.type === 'ExportNamedDeclaration'
+    fn.type === 'FunctionDeclaration' ||
+    parent.type === 'ExportDefaultDeclaration' ||
+    parent.type === 'VariableDeclarator'
   )
 }
 
-function isPublicMethod(fn: FunctionNode): boolean {
+function isMethod(fn: FunctionNode): boolean {
   const { parent } = fn
-  return (
-    parent.type === 'MethodDefinition' &&
-    parent.kind === 'method' &&
-    parent.key.type !== 'PrivateIdentifier' &&
-    parent.accessibility !== 'private' &&
-    parent.accessibility !== 'protected'
-  )
+  return parent.type === 'MethodDefinition' && parent.kind === 'method'
 }
 
 export const noPositionalBooleanParams: Rule = {
@@ -75,7 +65,7 @@ export const noPositionalBooleanParams: Rule = {
     type: 'suggestion',
     docs: {
       description:
-        'Pass flags to exported functions and public methods through an options object'
+        'Pass flags to named functions and methods through an options object'
     },
     schema: [],
     messages: {
@@ -85,7 +75,7 @@ export const noPositionalBooleanParams: Rule = {
   },
   create(context) {
     function check(fn: FunctionNode) {
-      if (!fn.body || (!isExportedFunction(fn) && !isPublicMethod(fn))) return
+      if (!fn.body || (!isNamedFunction(fn) && !isMethod(fn))) return
       const parameters = fn.params.filter(
         (parameter) => !isThisParameter(parameter)
       )
