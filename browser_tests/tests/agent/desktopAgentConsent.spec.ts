@@ -86,6 +86,48 @@ test.describe('Desktop Agent consent', { tag: ['@desktop', '@ui'] }, () => {
     })
   })
 
+  for (const { name, autoOpenAgent } of [
+    { name: 'says no', autoOpenAgent: false },
+    { name: 'has no auto-open hook', autoOpenAgent: null }
+  ]) {
+    test.describe(`when Desktop ${name}`, () => {
+      test.use({ desktopAutoOpenAgent: autoOpenAgent, desktopSignedIn: true })
+
+      test('startup opens neither the panel nor the card, and the Agent button still opens the panel', async ({
+        comfyPage,
+        agentPanel,
+        agentConsentWrites
+      }) => {
+        await test.step('Startup asks Desktop and stays closed', async () => {
+          await expect
+            .poll(() =>
+              comfyPage.page.evaluate(() => window.__desktopAutoOpenAgentAsks)
+            )
+            .toBeGreaterThanOrEqual(2)
+          await expect(agentPanel.openButton).toHaveAttribute(
+            'aria-pressed',
+            'false'
+          )
+          await expect(agentPanel.root).toHaveCount(0)
+          await expect(agentPanel.consentDialog).toHaveCount(0)
+        })
+
+        await test.step('The Agent button asks for consent, then opens the panel', async () => {
+          await agentPanel.openButton.click()
+          await expect(agentPanel.consentDialog).toBeVisible()
+          await agentPanel.consentDialog
+            .getByRole('button', {
+              name: enMessages.agent.consent.accept
+            })
+            .click()
+          await expect(agentPanel.consentDialog).toHaveCount(0)
+          await expect(agentPanel.root).toBeVisible()
+          await expect.poll(() => agentConsentWrites).toEqual([true])
+        })
+      })
+    })
+  }
+
   for (const { name, whileSignInPending } of [
     {
       name: 'with the sign-in dialog open',
