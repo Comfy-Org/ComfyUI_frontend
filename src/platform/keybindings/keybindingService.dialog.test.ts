@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { registerCoreKeybindingCommands } from '@/platform/keybindings/__fixtures__/registerCoreKeybindingCommands'
 import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
@@ -25,6 +26,10 @@ function createTestDialogInstance(
   }
 }
 
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: vi.fn()
+}))
+
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
     canvas: null
@@ -40,6 +45,7 @@ describe('keybindingService - dialog gate', () => {
 
   beforeEach(() => {
     vi.mocked(useCommandStore().execute).mockResolvedValue(undefined)
+    vi.mocked(reportError).mockClear()
 
     const dialogStore = useDialogStore()
     dialogStore.dialogStack.length = 0
@@ -260,5 +266,62 @@ describe('keybindingService - dialog gate', () => {
     } finally {
       document.body.removeChild(popper)
     }
+  })
+
+  it('reports a save shortcut blocked by a managed dialog', async () => {
+    useDialogStore().dialogStack.push(
+      createTestDialogInstance('templates-dialog')
+    )
+
+    const event = createKeyboardEvent('s', document.body, { ctrlKey: true })
+    await keybindingService.keybindHandler(event)
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      errorType: 'keybinding_blocked_by_modal',
+      surface: 'workspace',
+      level: 'warning',
+      sentryMode: 'never',
+      logToConsole: false,
+      tags: { command_id: 'Comfy.SaveWorkflow', modal_source: 'managed_dialog' }
+    })
+  })
+
+  it('names the DOM modal that blocked a save shortcut', async () => {
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.setAttribute('aria-modal', 'true')
+    document.body.appendChild(dialog)
+
+    try {
+      const event = createKeyboardEvent('s', document.body, { ctrlKey: true })
+      await keybindingService.keybindHandler(event)
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        expect.any(Error),
+        expect.objectContaining({
+          tags: { command_id: 'Comfy.SaveWorkflow', modal_source: 'aria_modal' }
+        })
+      )
+    } finally {
+      document.body.removeChild(dialog)
+    }
+  })
+
+  it('does not report a blocked shortcut that is not a save', async () => {
+    useDialogStore().dialogStack.push(
+      createTestDialogInstance('templates-dialog')
+    )
+
+    await keybindingService.keybindHandler(createKeyboardEvent('w'))
+
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('does not report a save that runs', async () => {
+    const event = createKeyboardEvent('s', document.body, { ctrlKey: true })
+    await keybindingService.keybindHandler(event)
+
+    expect(useCommandStore().execute).toHaveBeenCalledWith('Comfy.SaveWorkflow')
+    expect(reportError).not.toHaveBeenCalled()
   })
 })
