@@ -50,7 +50,7 @@ async function resolveMeshPreview() {
 
 useIntersectionObserver(mediaContainerRef, ([entry]) => {
   if (!entry.isIntersecting) return
-  if (!isMesh.value || meshPreviewAttempted.value) return
+  if (!isMesh.value || props.previewUrl || meshPreviewAttempted.value) return
   meshPreviewAttempted.value = true
   void resolveMeshPreview()
 })
@@ -84,7 +84,9 @@ watch(
 )
 
 const displayedPreviewUrl = computed(() =>
-  isMesh.value ? resolvedMeshPreview.value : props.previewUrl
+  isMesh.value
+    ? props.previewUrl || resolvedMeshPreview.value
+    : props.previewUrl
 )
 
 function handleClick() {

@@ -4,6 +4,7 @@ import { MeshModelAdapter } from './MeshModelAdapter'
 import {
   createAdapterRef,
   fetchModelData,
+  fileExtensionOf,
   isNotFoundError
 } from './ModelAdapter'
 import type {
@@ -92,11 +93,14 @@ export class LoaderManager implements LoaderManagerInterface {
 
       this.modelManager.originalURL = url
 
-      const fileExtension = this.setOriginalFileName(url, originalFileName)
+      const nameExtension = this.setOriginalFileName(url, originalFileName)
+      const fileExtension =
+        nameExtension && this.isSupportedExtension(nameExtension)
+          ? nameExtension
+          : (await this.displayNameExtension(url)) || nameExtension
+      if (loadId !== this.currentLoadId) return 'cancelled'
 
       if (!fileExtension) {
-        // The agent path may pass a credential-bearing URL, so keep this
-        // error URL-free; the thumbnail caller redacts what it reports.
         if (options?.silent) throw new TypeError('Unknown model file type')
         this.eventManager.emitEvent('modelLoadingEnd', null)
         return 'unknown-type'
@@ -170,17 +174,34 @@ export class LoaderManager implements LoaderManagerInterface {
     url: string,
     originalFileName?: string
   ): string | undefined {
+    const filename = new URLSearchParams(url.split('?')[1]).get('filename')
     if (originalFileName) {
       this.modelManager.originalFileName =
         originalFileName.split('/').pop()?.split('.')[0] || 'model'
-      return originalFileName.split('.').pop()?.toLowerCase()
+    } else {
+      this.modelManager.originalFileName = filename
+        ? filename.split('.')[0] || 'model'
+        : 'model'
     }
 
+    return fileExtensionOf(originalFileName || filename || '')
+  }
+
+  private async displayNameExtension(url: string): Promise<string | undefined> {
     const filename = new URLSearchParams(url.split('?')[1]).get('filename')
-    this.modelManager.originalFileName = filename
-      ? filename.split('.')[0] || 'model'
-      : 'model'
-    return filename?.split('.').pop()?.toLowerCase()
+    if (!filename || !this.host.getDisplayFileName) return undefined
+    try {
+      const displayName = await this.host.getDisplayFileName(filename)
+      return displayName ? fileExtensionOf(displayName) : undefined
+    } catch {
+      return undefined
+    }
+  }
+
+  private isSupportedExtension(extension: string): boolean {
+    return this.adapters.some((adapter) =>
+      adapter.extensions.includes(extension)
+    )
   }
 
   private handleLoadError(
@@ -257,8 +278,6 @@ export class LoaderManager implements LoaderManagerInterface {
     const filename = params.get('filename')
 
     if (!filename) {
-      // Silent loads may carry a credential-bearing URL; never log it on the
-      // caller's behalf.
       if (!silent) console.error('Missing filename in URL:', url)
       return null
     }
@@ -293,7 +312,8 @@ export class LoaderManager implements LoaderManagerInterface {
       this.createLoadContext(loadId, signal),
       path,
       filename,
-      fetchBytes
+      fetchBytes,
+      fileExtension
     )
     return loadResult
       ? {
