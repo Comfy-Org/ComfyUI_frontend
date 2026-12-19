@@ -117,6 +117,8 @@ interface QueuePromptRequestBody {
   prompt: ComfyApiWorkflow
   partial_execution_targets?: NodeExecutionId[]
   workflow_metadata?: Pick<PromptWorkflowMetadata, 'workflow_id'>
+  workflow_id?: string
+  workflow_version_id?: string
   extra_data: {
     extra_pnginfo: {
       workflow: ComfyWorkflowJSON
@@ -196,6 +198,8 @@ interface QueuePromptOptions {
    * 'default' uses the server's CLI setting and is not sent to backend.
    */
   previewMethod?: PreviewMethod
+  /** Cloud workflow entity and version the run was queued from. */
+  cloudWorkflow?: { workflowId: string; workflowVersionId?: string }
 }
 
 /** Dictionary of Frontend-generated API calls */
@@ -1623,6 +1627,12 @@ export class ComfyApi extends EventTarget {
         workflow.id !== zeroUuid && {
           workflow_metadata: { workflow_id: workflow.id }
         }),
+      ...(options?.cloudWorkflow && {
+        workflow_id: options.cloudWorkflow.workflowId,
+        ...(options.cloudWorkflow.workflowVersionId && {
+          workflow_version_id: options.cloudWorkflow.workflowVersionId
+        })
+      }),
       extra_data: {
         auth_token_comfy_org: this.authToken,
         api_key_comfy_org: this.apiKey,

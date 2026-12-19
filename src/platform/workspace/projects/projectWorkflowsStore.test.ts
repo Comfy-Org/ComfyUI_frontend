@@ -56,7 +56,8 @@ import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwit
 import {
   clearProjectWorkflowMeta,
   getProjectWorkflowMeta,
-  projectWorkflowDraftKey
+  projectWorkflowDraftKey,
+  projectWorkflowRunIds
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import {
   formatProjectWorkflowError,
@@ -1010,6 +1011,59 @@ describe('project workflows panel integration', () => {
         description: 'Version conflict (version_conflict)'
       })
     )
+  })
+
+  it('tracks the loaded version id for runs across load, refresh and save', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-1', 'lineage-flow', { latest_version: 2 })
+    ])
+    const store = useWorkflowStore()
+    await store.syncWorkflows()
+    const workflow = store.getWorkflowByPath('workflows/lineage-flow.json')
+    assert.exists(workflow)
+    expect(projectWorkflowRunIds(workflow)).toEqual({
+      workflowId: 'wf-1',
+      workflowVersionId: undefined
+    })
+
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValueOnce(
+      row('wf-1', 'lineage-flow', { latest_version: 2 })
+    )
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce({
+      id: 'ver-2',
+      version: 2,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph)
+    })
+    store.activeWorkflow = await workflow.load()
+    expect(projectWorkflowRunIds(workflow)).toEqual({
+      workflowId: 'wf-1',
+      workflowVersionId: 'ver-2'
+    })
+
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-1', 'lineage-flow', {
+        latest_version: 3,
+        updated_at: '2026-01-03T00:00:00Z'
+      })
+    ])
+    await store.syncWorkflows()
+    expect(projectWorkflowRunIds(workflow)?.workflowVersionId).toBe('ver-2')
+
+    vi.mocked(projectWorkflowsApi.saveVersion).mockResolvedValueOnce({
+      id: 'ver-4',
+      version: 4,
+      latest_version: 4,
+      created_at: '2026-01-04T00:00:00Z',
+      created_by: 'u-alice'
+    })
+    await store.saveWorkflow(workflow)
+    expect(projectWorkflowRunIds(workflow)).toEqual({
+      workflowId: 'wf-1',
+      workflowVersionId: 'ver-4'
+    })
   })
 
   it('keeps retained modified project workflows observable while userdata sync is pending', async () => {

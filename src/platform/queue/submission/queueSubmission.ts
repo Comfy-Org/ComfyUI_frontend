@@ -74,6 +74,7 @@ import {
   handledReleaseChange,
   loadedReleaseId
 } from '@/platform/workspace/loadedRelease'
+import { projectWorkflowRunIds } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { handledDeploymentNotPermitted } from '@/platform/workspace/deploymentNotPermittedRun'
 import { handledNotRunningDeployment } from '@/platform/workspace/notRunningDeploymentRun'
 import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
@@ -509,6 +510,7 @@ export class QueueSubmission {
 
           const queuedWorkflow = useWorkspaceStore().workflow
             .activeWorkflow as ComfyWorkflow
+          const queuedCloudWorkflow = projectWorkflowRunIds(queuedWorkflow)
           const queuedRootGraphId = toRootGraphId(queueingGraph.id)
           const queueingGraphKeepsId = () =>
             queueingGraph.id === queuedRootGraphId
@@ -613,7 +615,8 @@ export class QueueSubmission {
               {
                 partialExecutionTargets: ordinaryRun ? targets : queueNodeIds,
                 previewMethod,
-                promptId: submission?.promptId
+                promptId: submission?.promptId,
+                cloudWorkflow: queuedCloudWorkflow
               }
             )
             const responseReceivedAt = performance.now()
