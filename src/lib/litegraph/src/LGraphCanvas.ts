@@ -2375,7 +2375,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.graph_mouse[1] = e.canvasY
     this.last_click_position = [this.mouse[0], this.mouse[1]]
 
-    pointer.isDouble = pointer.isDown && e.isPrimary
+    const pressHeld = pointer.isDown
+    pointer.isDouble = pressHeld && e.isPrimary
     pointer.isDown = true
 
     this.canvas.focus()
@@ -2384,8 +2385,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     if (this.onMouse?.(e) == true) return
 
+    let declined = false
     if (e.button === 0 && !pointer.isDouble) {
-      this._processPrimaryButton(e, node)
+      declined = this._processPrimaryButton(e, node) === 'declined'
+      if (declined && e.isPrimary) pointer.reset()
+      else if (declined) pointer.isDown = pressHeld
     } else if (isMiddleButtonEvent(e)) {
       this._processMiddleButton(e, node)
     } else if (
@@ -2444,7 +2448,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     ) {
       e.preventDefault()
     }
-    e.stopPropagation()
+    if (!declined) e.stopPropagation()
 
     this.onMouseDown?.(e)
   }
@@ -2452,13 +2456,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   private _processPrimaryButton(
     e: CanvasPointerEvent,
     node: LGraphNode | undefined
-  ) {
+  ): 'declined' | undefined {
     const { pointer, graph, linkConnector } = this
     if (!graph) throw new NullGraphError()
 
     const ctrlOrMeta = e.ctrlKey || e.metaKey
 
-    // Multi-select drag rectangle
     if (
       ctrlOrMeta &&
       !e.altKey &&
@@ -2484,7 +2487,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       return
     }
 
-    // clone node ALT dragging
     if (
       !LiteGraph.vueNodesMode &&
       LiteGraph.alt_drag_do_clone_nodes &&
@@ -2523,6 +2525,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const target = resolvePointerTarget(this, graph, e, node)
     switch (target.kind) {
       case 'node':
+        if (LiteGraph.vueNodesMode) return 'declined'
         this._processNodeClick(e, target.node)
         break
 
@@ -2532,8 +2535,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           e.shiftKey &&
           target.side === 'output' &&
           moveBadgeLinks(linkConnector, graph, [link])
-        )
-          return this._linkConnectorDrop()
+        ) {
+          this._linkConnectorDrop()
+          return
+        }
         pointer.onDoubleClick = () => {
           cancelPendingLinkBadgeStackExpansion(this)
           openLinkNameField(this, graph, [link.id])
@@ -2548,8 +2553,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           e.shiftKey &&
           target.side === 'output' &&
           moveBadgeLinks(linkConnector, graph, target.links)
-        )
-          return this._linkConnectorDrop()
+        ) {
+          this._linkConnectorDrop()
+          return
+        }
         cancelPendingLinkBadgeStackExpansion(this, target.stackKey)
         pointer.onClick = () =>
           requestLinkBadgeStackToggle(this, target.stackKey, {
@@ -2774,10 +2781,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   private _processNodeClick(e: CanvasPointerEvent, node: LGraphNode): void {
-    if (LiteGraph.vueNodesMode) {
-      return
-    }
-
     const { pointer, graph, linkConnector } = this
     if (!graph) throw new NullGraphError()
 
@@ -3806,6 +3809,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (!graph) return
 
     this._finishDragZoom()
+    const stopsRelease = pointer.isDown || !LiteGraph.vueNodesMode
 
     this.adjustMouseEvent(e)
 
@@ -3874,7 +3878,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     graph.change()
 
-    e.stopPropagation()
+    if (stopsRelease) e.stopPropagation()
     e.preventDefault()
     return
   }

@@ -13,6 +13,9 @@ export type Modifiers = Partial<
 >
 
 export type PointerEventOptions = Modifiers & {
+  bubbles?: boolean
+  cancelable?: boolean
+  isPrimary?: boolean
   button?: number
   buttons?: number
   pointerId?: number
@@ -56,7 +59,7 @@ export function pointerEvent(
     buttons,
     pointerId = 1,
     timeStamp,
-    ...modifiers
+    ...eventInit
   }: PointerEventOptions = {}
 ): CanvasPointerEvent {
   const pressed = type === 'pointerdown' || type === 'pointermove'
@@ -67,7 +70,7 @@ export function pointerEvent(
     clientY: y,
     isPrimary: true,
     pointerId,
-    ...modifiers
+    ...eventInit
   })
   if (timeStamp !== undefined) {
     Object.defineProperty(event, 'timeStamp', { value: timeStamp })
