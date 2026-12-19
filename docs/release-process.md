@@ -205,6 +205,141 @@ rotation member turned up without a GitHub login. PR-triggered runs still go
 red on the PR itself; the alert rides the hourly sweep instead, so a new
 breakage is announced within the hour rather than on the spot.
 
+### Editing schedule tags
+
+To change a GitHub login, edit the roster above. For rotation changes, use the
+Datadog UI. The following procedure changes only the schedule's tags. Datadog
+replaces the entire schedule on PUT, so an omitted layer or member can remove
+someone from the rotation.
+
+Ask a Datadog organization administrator for a separate local
+`DATADOG_WRITE_APP_KEY` with `on_call_write`. Keep the workflow key read-only.
+Export the local write key and both read credentials above. Set `EDITOR` to one
+executable that waits for the edit to finish. Save this script outside the
+repository and run it with Bash.
+
+Coordinate a freeze with other schedule administrators through verification.
+The final read detects earlier changes, but another write between that read
+and the PUT can still be lost. Check both lists before confirming. An empty
+list clears every tag.
+
+```bash
+set -euo pipefail
+umask 077
+
+BASE=https://api.us5.datadoghq.com/api/v2/on-call/schedules
+SCHEDULE_ID=f3258942-c040-4c33-8228-63a03e9092d6
+WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/release-sheriff.XXXXXX")
+trap 'rm -rf "$WORK_DIR"' EXIT
+READ_CONFIG="$WORK_DIR/read.curl"
+WRITE_CONFIG="$WORK_DIR/write.curl"
+PUT_FILTER="$WORK_DIR/to-put.jq"
+printf 'header = "DD-API-KEY: %s"\nheader = "DD-APPLICATION-KEY: %s"\n' \
+  "$DATADOG_API_KEY" "$DATADOG_APP_KEY" >"$READ_CONFIG"
+printf 'header = "DD-API-KEY: %s"\nheader = "DD-APPLICATION-KEY: %s"\n' \
+  "$DATADOG_API_KEY" "$DATADOG_WRITE_APP_KEY" >"$WRITE_CONFIG"
+
+read -r -p 'Confirm a schedule change freeze is active? [y/N] ' CONFIRM_FREEZE
+test "$CONFIRM_FREEZE" = y
+
+cat >"$PUT_FILTER" <<'JQ'
+  def included($response; $type; $id):
+    [$response.included[] | select(.type == $type and .id == $id)]
+    | if length == 1 then .[0]
+      else error("expected exactly one included \($type) resource with id \($id)")
+      end;
+
+  . as $response
+  | .data as $schedule
+  | {
+      data: {
+        id: $schedule.id,
+        type: $schedule.type,
+        attributes: (
+          $schedule.attributes
+          | .layers = [
+              $schedule.relationships.layers.data[] as $layer_ref
+              | included($response; "layers"; $layer_ref.id)
+              | . as $layer
+              | $layer.attributes + {
+                  id: $layer.id,
+                  members: [
+                    $layer.relationships.members.data[] as $member_ref
+                    | included($response; "members"; $member_ref.id)
+                    | .relationships.user.data.id as $user_id
+                    | if ($user_id | type == "string" and length > 0)
+                      then {user: {id: $user_id}}
+                      else error("member \($member_ref.id) has no user id")
+                      end
+                  ]
+                }
+            ]
+        ),
+        relationships: {teams: $schedule.relationships.teams}
+      }
+    }
+JQ
+
+curl --fail-with-body -sS --config "$READ_CONFIG" \
+  "$BASE/$SCHEDULE_ID?include=teams,layers,layers.members,layers.members.user" \
+  --output "$WORK_DIR/schedule.response.original.json"
+jq -e -f "$PUT_FILTER" "$WORK_DIR/schedule.response.original.json" \
+  >"$WORK_DIR/schedule.put.original.json"
+cp "$WORK_DIR/schedule.put.original.json" \
+  "$WORK_DIR/schedule.put.edited.json"
+"${EDITOR:?Set EDITOR to one blocking executable path}" \
+  "$WORK_DIR/schedule.put.edited.json"
+
+jq -e '.data.attributes.tags | type == "array" and all(.[]; type == "string")' \
+  "$WORK_DIR/schedule.put.edited.json" >/dev/null
+jq -s '{before: .[0].data.attributes.tags, after: .[1].data.attributes.tags}' \
+  "$WORK_DIR/schedule.put.original.json" "$WORK_DIR/schedule.put.edited.json"
+read -r -p 'Replace the complete tag list as shown? [y/N] ' CONFIRM_TAGS
+test "$CONFIRM_TAGS" = y
+
+curl --fail-with-body -sS --config "$READ_CONFIG" \
+  "$BASE/$SCHEDULE_ID?include=teams,layers,layers.members,layers.members.user" \
+  --output "$WORK_DIR/schedule.response.latest.json"
+jq -e -f "$PUT_FILTER" "$WORK_DIR/schedule.response.latest.json" \
+  >"$WORK_DIR/schedule.put.latest.json"
+diff -u "$WORK_DIR/schedule.put.original.json" \
+  "$WORK_DIR/schedule.put.latest.json"
+jq -es 'map(del(.data.attributes.tags)) | length == 2 and .[0] == .[1]' \
+  "$WORK_DIR/schedule.put.original.json" "$WORK_DIR/schedule.put.edited.json" >/dev/null
+
+# Keep only the original payload outside the temporary credentials directory.
+RECOVERY=$(mktemp -d "$HOME/release-sheriff.XXXXXX")
+cp "$WORK_DIR/schedule.put.original.json" "$RECOVERY/original.json"
+printf 'Recovery copy: %s/original.json\n' "$RECOVERY" >&2
+
+curl --fail-with-body -sS -X PUT --config "$WRITE_CONFIG" \
+  -H 'Content-Type: application/json' \
+  "$BASE/$SCHEDULE_ID" -d @"$WORK_DIR/schedule.put.edited.json"
+curl --fail-with-body -sS --config "$READ_CONFIG" \
+  "$BASE/$SCHEDULE_ID?include=teams,layers,layers.members,layers.members.user" \
+  --output "$WORK_DIR/schedule.response.verified.json"
+jq -e -f "$PUT_FILTER" "$WORK_DIR/schedule.response.verified.json" \
+  >"$WORK_DIR/schedule.put.verified.json"
+jq -es 'map(.data.attributes.tags |= (map(ascii_downcase) | sort))
+  | length == 2 and .[0] == .[1]' \
+  "$WORK_DIR/schedule.put.edited.json" "$WORK_DIR/schedule.put.verified.json" >/dev/null
+rm "$RECOVERY/original.json"
+rmdir "$RECOVERY"
+```
+
+If the write or verification fails, keep the freeze in place. The script prints
+the private recovery path before writing and removes the copy only after a
+successful comparison. The exit trap removes temporary credentials separately.
+
+Fetch the schedule again with the same includes and convert it with the same
+jq filter. Compare it with the saved payload. If the original is already in
+place, no restore is needed. If only tags changed, rerun the script and copy
+the original tag list into the fresh edit. If any other field changed, reconcile
+it with the schedule administrators before restoring layers or members in the
+UI. Never replay a stale full replacement over someone else's changes. Verify
+the restored schedule against the agreed values, then remove the retained
+copy and lift the freeze.
+
 ## Publishing
 
 Merged PRs with the `Release` label trigger `release-draft-create.yaml`,
