@@ -1,10 +1,9 @@
-import { render, screen } from '@testing-library/vue'
+import AsyncSearchInput from '@comfyorg/design-system/search-input/AsyncSearchInput'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
-
-import AsyncSearchInput from '@comfyorg/design-system/search-input/AsyncSearchInput'
 
 type Searcher = NonNullable<ComponentProps<typeof AsyncSearchInput>['searcher']>
 

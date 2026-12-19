@@ -1,13 +1,12 @@
+import type { SavedPaymentMethod } from '@comfyorg/account-core/billing'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
-import type { SavedPaymentMethod } from '@comfyorg/account-core/billing'
-
-import CheckoutSubscribeConfirm from './CheckoutSubscribeConfirm.vue'
 import { checkoutCopy, creatorPlan, teamPlan } from './__fixtures__/copy'
 import { exactPreview, legacyPreview, plan } from './__fixtures__/preview'
+import CheckoutSubscribeConfirm from './CheckoutSubscribeConfirm.vue'
 
 const PaymentFormStub = defineComponent({
   name: 'CheckoutPaymentForm',
