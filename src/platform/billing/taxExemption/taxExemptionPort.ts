@@ -1,54 +1,19 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { TaxExemptionUploadFailure } from '@comfyorg/telemetry/types'
-import { z } from 'zod'
+import { zTaxExemption } from '@comfyorg/ingest-types/zod'
+import type { z } from 'zod'
 
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { api } from '@/scripts/api'
 import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 
-const zServed = {
-  workspace_id: z.string().min(1),
-  can_upload: z
-    .boolean()
-    .transform((value) => receiveServerFact('can_upload', value)),
-  legal_name: z
-    .string()
-    .min(1)
-    .nullish()
-    .transform((name) => name ?? undefined)
-}
-
-const zCertificate = { ...zServed, file_name: z.string().min(1) }
-
-const zTaxExemptionBody = z.discriminatedUnion('status', [
-  z.object({ ...zServed, status: z.literal('not_eligible') }),
-  z.object({ ...zServed, status: z.literal('none') }),
-  z.object({
-    ...zCertificate,
-    status: z.literal('under_review'),
-    submitted_at: z.iso.datetime({ offset: true })
-  }),
-  z.object({
-    ...zCertificate,
-    status: z.literal('needs_changes'),
-    reason: z.string().min(1)
-  }),
-  z.object({ ...zCertificate, status: z.literal('declined') }),
-  z.object({
-    ...zCertificate,
-    status: z.literal('approved'),
-    effective_from: z.iso.date(),
-    effective_to: z.iso.date()
-  }),
-  z.object({
-    ...zCertificate,
-    status: z.literal('expired'),
-    effective_to: z.iso.date()
-  })
-])
+const zTaxExemptionReceived = zTaxExemption.transform((exemption) => ({
+  ...exemption,
+  can_upload: receiveServerFact('can_upload', exemption.can_upload)
+}))
 
 /** The workspace's tax exemption certificate review state, as served. */
-export type TaxExemption = z.infer<typeof zTaxExemptionBody>
+export type TaxExemption = z.output<typeof zTaxExemptionReceived>
 
 export type TaxExemptionStatus = TaxExemption['status']
 
@@ -67,7 +32,7 @@ export function parseTaxExemption(
   body: unknown,
   workspaceId: string
 ): TaxExemption | null {
-  const parsed = zTaxExemptionBody.safeParse(body)
+  const parsed = zTaxExemptionReceived.safeParse(body)
   return parsed.success && parsed.data.workspace_id === workspaceId
     ? parsed.data
     : null
