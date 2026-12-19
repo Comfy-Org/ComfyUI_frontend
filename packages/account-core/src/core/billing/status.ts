@@ -6,6 +6,7 @@ import type { z } from 'zod'
 
 import type { BillingResult, BillingTransport } from './billingContracts'
 import type { BillingScope, BillingScopeSource } from './billingScope'
+import type { ScopedReadOptions } from './scopedReader'
 import { createScopedReader } from './scopedReader'
 
 export const BILLING_STATUS_ROUTE = '/billing/status'
@@ -34,8 +35,7 @@ export interface BillingStatusSnapshot {
   readonly readAt: number
 }
 
-export interface BillingStatusReadOptions {
-  readonly signal?: AbortSignal
+export interface BillingStatusReadOptions extends ScopedReadOptions {
   /**
    * Start a new request instead of joining one in flight. The older request
    * stops publishing.
@@ -82,7 +82,7 @@ export function createBillingStatusReader(
 
   return {
     read: (readOptions) => {
-      if (readOptions?.fresh === true) reader.fenceInFlight({ detach: true })
+      if (readOptions?.fresh === true) reader.fenceInFlight()
       return reader.read(readOptions)
     },
     getSnapshot: reader.getSnapshot,

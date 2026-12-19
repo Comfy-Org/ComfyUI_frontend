@@ -8,7 +8,9 @@ import { createI18n } from 'vue-i18n'
 
 import { useTelemetry } from '@comfyorg/telemetry'
 
+import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import ShareWorkflowDialogContent from '@/platform/workflow/sharing/components/ShareWorkflowDialogContent.vue'
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -19,6 +21,7 @@ vi.mock(import('@formkit/auto-animate/vue'), () => ({
 
 const mockShowPublishDialog = vi.hoisted(() => vi.fn())
 
+vi.mock(import('@/composables/useErrorHandling'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock<unknown>(
   import('@/platform/workflow/sharing/composables/useComfyHubPublishDialog'),
@@ -431,6 +434,104 @@ describe('ShareWorkflowDialogContent', () => {
 
     expect(container.textContent).toContain('Anyone with this link...')
     expect(container.textContent).not.toContain('Update link')
+  })
+
+  describe('saving an unsaved workflow', () => {
+    const temporaryWorkflow = {
+      path: 'workflows/Unsaved Workflow.json',
+      directory: 'workflows',
+      filename: 'Unsaved Workflow',
+      isTemporary: true,
+      isModified: false,
+      lastModified: 1000
+    }
+
+    async function saveAs(name: string) {
+      const nameInput = screen.getByRole('textbox', { name: 'Workflow name' })
+      await userEvent.clear(nameInput)
+      await userEvent.type(nameInput, name)
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Save workflow' })
+      )
+      await flushPromises()
+    }
+
+    beforeEach(() => {
+      Object.assign(useWorkflowStore(), { activeWorkflow: temporaryWorkflow })
+    })
+
+    it('saves under the typed name and offers the share link', async () => {
+      vi.mocked(useWorkflowService().saveWorkflowAs).mockImplementation(
+        async (_, options) => {
+          Object.assign(useWorkflowStore(), {
+            activeWorkflow: {
+              ...temporaryWorkflow,
+              path: `workflows/${options?.filename}.json`,
+              isTemporary: false
+            }
+          })
+          return true
+        }
+      )
+      renderComponent()
+      await flushPromises()
+
+      await saveAs('portrait')
+
+      expect(mockGetPublishStatus).toHaveBeenCalledWith(
+        'workflows/portrait.json'
+      )
+      expect(
+        screen.getByRole('button', { name: 'Create link' })
+      ).toBeInTheDocument()
+    })
+
+    it('keeps the save step and the typed name when the save is declined', async () => {
+      vi.mocked(useWorkflowService().saveWorkflowAs).mockResolvedValue(false)
+      renderComponent()
+      await flushPromises()
+
+      await saveAs('portrait')
+
+      expect(
+        screen.getByRole('textbox', { name: 'Workflow name' })
+      ).toHaveValue('portrait')
+    })
+
+    it('drops the folder from the name once a declined save has moved the workflow there', async () => {
+      vi.mocked(useWorkflowService().saveWorkflowAs).mockImplementation(
+        async () => {
+          Object.assign(useWorkflowStore(), {
+            activeWorkflow: {
+              ...temporaryWorkflow,
+              path: 'workflows/clients/portrait.json',
+              directory: 'workflows/clients',
+              filename: 'portrait'
+            }
+          })
+          return false
+        }
+      )
+      renderComponent()
+      await flushPromises()
+
+      await saveAs('clients/portrait')
+
+      expect(
+        screen.getByRole('textbox', { name: 'Workflow name' })
+      ).toHaveValue('portrait')
+    })
+
+    it('hands a failed save to the shared error handler', async () => {
+      const failure = new Error('Error storing user data file')
+      vi.mocked(useWorkflowService().saveWorkflowAs).mockRejectedValue(failure)
+      renderComponent()
+      await flushPromises()
+
+      await saveAs('portrait')
+
+      expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledWith(failure)
+    })
   })
 
   describe('error and edge cases', () => {

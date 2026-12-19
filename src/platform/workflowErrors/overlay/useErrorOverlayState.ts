@@ -1,9 +1,9 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { storeToRefs } from 'pinia'
 
 import { isIssuesTabEnabled } from '@/platform/settings/missingWarningVisibility'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
 import { useErrorGroups } from '@/platform/workflowErrors/panel/useErrorGroups'
 import type {
   MissingPackGroup,
@@ -148,8 +148,6 @@ function shouldUseAggregateCopyForSingleGroup(
 
 export function useErrorOverlayState() {
   const { t } = useI18n()
-  const executionErrorStore = useExecutionErrorStore()
-  const { isErrorOverlayOpen } = storeToRefs(executionErrorStore)
   const {
     allErrorGroups,
     missingPackGroups,
@@ -162,14 +160,21 @@ export function useErrorOverlayState() {
     allErrorGroups.value.some((group) => group.severity === 'error')
   )
 
+  const overlayGroups = computed(() => {
+    const actionable = allErrorGroups.value.filter(
+      (group) => group.severity !== 'warning'
+    )
+    return actionable.length > 0 ? actionable : allErrorGroups.value
+  })
+
   const downloadableMissingModelGroups = computed(() =>
-    allErrorGroups.value.every((group) => group.type === 'missing_model')
+    overlayGroups.value.every((group) => group.type === 'missing_model')
       ? missingModelGroups.value
       : []
   )
 
   const totalErrorCount = computed(() =>
-    allErrorGroups.value.reduce((sum, group) => sum + group.count, 0)
+    overlayGroups.value.reduce((sum, group) => sum + group.count, 0)
   )
 
   const multipleIssueCountLabel = computed(() =>
@@ -187,7 +192,7 @@ export function useErrorOverlayState() {
   }))
 
   const overlayCopy = computed<OverlayCopy | undefined>(() => {
-    const groups = allErrorGroups.value
+    const groups = overlayGroups.value
     if (groups.length === 0) return undefined
     if (groups.length > 1) return aggregateOverlayCopy.value
 
@@ -221,7 +226,7 @@ export function useErrorOverlayState() {
   )
 
   const askAgentContext = computed(() => {
-    const groups = allErrorGroups.value
+    const groups = overlayGroups.value
     if (groups.length === 0) return undefined
     const context = {
       missingPackGroups: missingPackGroups.value,
@@ -240,13 +245,14 @@ export function useErrorOverlayState() {
       : base
   })
 
-  const isVisible = computed(
-    () =>
-      isErrorOverlayOpen.value &&
+  const isVisible = computed(() => {
+    return (
+      useExecutionErrorStore().isErrorOverlayOpenFor(viewedRootGraphId()) &&
       isIssuesTabEnabled() &&
       totalErrorCount.value > 0 &&
       overlayMessage.value.trim().length > 0
-  )
+    )
+  })
 
   return {
     hasError,

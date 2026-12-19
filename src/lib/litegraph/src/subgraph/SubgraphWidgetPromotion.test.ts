@@ -7,6 +7,7 @@ import type {
   ExportedSubgraphInstance,
   INodeInputSlot,
   ISlotType,
+  LGraph,
   LGraphCanvas,
   Subgraph,
   TWidgetType
@@ -174,7 +175,7 @@ describe('SubgraphWidgetPromotion', () => {
 
       const subgraphNode = setupPromotedWidget(subgraph, node)
       const input = promotedInputs(subgraphNode).at(0)
-      if (!input) throw new Error('Missing promoted input')
+      assert.exists(input, 'Missing promoted input')
 
       expect(widget.visibility.suppression.byConnection).toBe(true)
       expect(useWidgetValueStore().getWidgetVisibility(input.widgetId)).toEqual(
@@ -194,7 +195,7 @@ describe('SubgraphWidgetPromotion', () => {
 
       const subgraphNode = setupPromotedWidget(subgraph, node)
       const input = promotedInputs(subgraphNode).at(0)
-      if (!input) throw new Error('Missing promoted input')
+      assert.exists(input, 'Missing promoted input')
       const promotedWidget = promotedWidgetStateByName(subgraphNode, 'value')
 
       expect(widget.visibility.suppression.byConnection).toBe(true)
@@ -255,10 +256,10 @@ describe('SubgraphWidgetPromotion', () => {
       registerTestSubgraphNodeTypes(rootGraph)
 
       const source = LiteGraph.createNode(sourceType)
-      if (!source) throw new Error('Failed to create source node')
+      assert.exists(source, 'Failed to create source node')
       subgraph.add(source)
       const link = subgraph.inputNode.slots[0].connect(source.inputs[0], source)
-      if (!link) throw new Error('Failed to connect promoted input')
+      assert.exists(link, 'Failed to connect promoted input')
 
       const host = createTestSubgraphNode(subgraph)
       rootGraph.add(host)
@@ -1629,9 +1630,14 @@ describe('SubgraphWidgetPromotion', () => {
           firstHost.serialize().properties?.previewExposures
         const secondExposures =
           secondHost.serialize().properties?.previewExposures
-        if (!Array.isArray(firstExposures) || !Array.isArray(secondExposures)) {
-          throw new Error('Expected serialized previewExposures arrays')
-        }
+        assert(
+          Array.isArray(firstExposures),
+          'Expected serialized previewExposures arrays'
+        )
+        assert(
+          Array.isArray(secondExposures),
+          'Expected serialized previewExposures arrays'
+        )
 
         expect(firstExposures).toEqual([named12])
         expect(secondExposures).toEqual([named14])
@@ -1971,10 +1977,12 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
     }
   }
 
-  function createSettledDomHostSubgraphNode(subgraph: Subgraph): SubgraphNode {
-    const rootGraph = subgraph.rootGraph
+  function createSettledDomHostSubgraphNode(
+    subgraph: Subgraph,
+    parentGraph: LGraph = subgraph.rootGraph
+  ): SubgraphNode {
     const instanceData: ExportedSubgraphInstance = {
-      id: rootGraph.state.lastNodeId + 1,
+      id: subgraph.rootGraph.state.lastNodeId + 1,
       type: subgraph.id,
       pos: [100, 100],
       size: [200, 100],
@@ -1985,8 +1993,8 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
       mode: 0,
       order: 0
     }
-    const node = new DomHostSubgraphNode(rootGraph, subgraph, instanceData)
-    rootGraph.add(node)
+    const node = new DomHostSubgraphNode(parentGraph, subgraph, instanceData)
+    parentGraph.add(node)
     return node
   }
 
@@ -2075,6 +2083,41 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
     expect(textRowCount(hostNode)).toBe(1)
     expect(domStoreEntryCount(hostNode)).toBe(1)
     const widget = hostNode.inputs[0]._widget
+    expect(widget && 'element' in widget && widget.element).toBeInstanceOf(
+      HTMLTextAreaElement
+    )
+  })
+
+  it('promotes a nested textarea as a textarea after the inner host was deactivated and garbage is collected', async () => {
+    const innerSubgraph = createTestSubgraph({
+      inputs: [{ name: 'text', type: 'STRING' }]
+    })
+    const rootGraph = innerSubgraph.rootGraph
+    const textNode = makeTextareaInteriorNode('TextNode')
+    innerSubgraph.add(textNode)
+    const outerSubgraph = createTestSubgraph({
+      rootGraph,
+      inputs: [{ name: 'text', type: 'STRING' }]
+    })
+    const innerHost = createSettledDomHostSubgraphNode(
+      innerSubgraph,
+      outerSubgraph
+    )
+    const outerHost = createSettledDomHostSubgraphNode(outerSubgraph)
+    innerSubgraph.inputNode.slots[0].connect(textNode.inputs[0], textNode)
+    expect(domStoreEntryCount(innerHost)).toBe(1)
+
+    unregisterDomWidgets(rootGraph)
+    await collectGarbage()
+    registerDomWidgets(rootGraph)
+
+    const innerSlot = innerHost.inputs.find((input) => input.name === 'text')
+    assert.exists(innerSlot)
+    outerSubgraph.inputNode.slots[0].connect(innerSlot, innerHost)
+
+    expect(textRowCount(outerHost)).toBe(1)
+    expect(domStoreEntryCount(outerHost)).toBe(1)
+    const widget = outerHost.inputs[0]._widget
     expect(widget && 'element' in widget && widget.element).toBeInstanceOf(
       HTMLTextAreaElement
     )

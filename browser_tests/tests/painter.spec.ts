@@ -1,18 +1,31 @@
+import assert from 'node:assert/strict'
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
 
 import { expect } from '@playwright/test'
+import type { Request } from '@playwright/test'
 
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   drawStroke,
   hasCanvasContent,
-  triggerSerialization
+  triggerSerialization,
+  uploadHasPaintedPixels
 } from '@e2e/fixtures/utils/painter'
+import { imagePixel, isInverted } from '@e2e/fixtures/utils/imagePixel'
+import type { Rgb } from '@e2e/fixtures/utils/imagePixel'
 import type { TestGraphAccess } from '@e2e/types/globals'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 const HIDDEN_PAINTER_WIDGET_NAMES = ['width', 'height', 'bg_color'] as const
 const HIDDEN_PAINTER_NUMBER_WIDGET_NAMES = ['width', 'height'] as const
+
+async function togglePainterCollapse(comfyPage: ComfyPage) {
+  await comfyPage.page.evaluate(() => {
+    const graph = window.graph as TestGraphAccess | undefined
+    graph?._nodes_by_id['1']?.collapse()
+  })
+}
 
 test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
   test.beforeEach(async ({ comfyPage }) => {
@@ -163,7 +176,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(cursor).toBeHidden()
 
       const box = await canvas.boundingBox()
-      if (!box) throw new Error('Canvas bounding box not found')
+      assert(box, 'Canvas bounding box not found')
 
       await comfyPage.page.mouse.move(
         box.x + box.width * 0.3,
@@ -195,7 +208,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
         .locator('.widget-expands')
       const canvas = painterWidget.locator('canvas')
       const box = await canvas.boundingBox()
-      if (!box) throw new Error('Canvas bounding box not found')
+      assert(box, 'Canvas bounding box not found')
 
       await comfyPage.page.mouse.move(
         box.x + box.width * 0.3,
@@ -306,7 +319,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(hardnessDisplay).toHaveText('100%')
 
       const box = await track.boundingBox()
-      if (!box) throw new Error('Hardness slider has no bounds')
+      assert(box, 'Hardness slider has no bounds')
       await comfyPage.page.mouse.click(
         box.x + box.width / 4,
         box.y + box.height / 2 - 6
@@ -562,6 +575,28 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
     })
   })
 
+  test('Drawing survives collapsing and expanding the node', async ({
+    comfyPage
+  }) => {
+    const canvas = comfyPage.vueNodes
+      .getNodeLocator('1')
+      .locator('.widget-expands canvas')
+
+    await drawStroke(comfyPage.page, canvas)
+    await expect.poll(() => hasCanvasContent(canvas)).toBe(true)
+
+    await togglePainterCollapse(comfyPage)
+    await expect(canvas).toBeHidden()
+    await togglePainterCollapse(comfyPage)
+    await expect(canvas).toBeVisible()
+
+    await expect
+      .poll(() => hasCanvasContent(canvas), {
+        message: 'the stroke should be back on the canvas after expanding'
+      })
+      .toBe(true)
+  })
+
   test.describe('Serialization', () => {
     test('Drawing triggers upload on serialization', async ({ comfyPage }) => {
       const mockUploadResponse: UploadImageResponse = {
@@ -610,6 +645,43 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
         uploadCount,
         'empty canvas should upload a transparent PNG so the backend receives a valid asset reference (Painter.execute treats painter_alpha=0 as no-mask)'
       ).toBe(1)
+    })
+
+    test('Drawing on a collapsed node uploads once on serialization', async ({
+      comfyPage
+    }) => {
+      const uploads: Request[] = []
+
+      await comfyPage.page.route('**/upload/image', async (route) => {
+        uploads.push(route.request())
+        const mockResponse: UploadImageResponse = { name: 'painter-test.png' }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(mockResponse)
+        })
+      })
+
+      const canvas = comfyPage.vueNodes
+        .getNodeLocator('1')
+        .locator('.widget-expands canvas')
+
+      await drawStroke(comfyPage.page, canvas)
+      await expect.poll(() => hasCanvasContent(canvas)).toBe(true)
+
+      await togglePainterCollapse(comfyPage)
+      await expect(canvas).toBeHidden()
+
+      await triggerSerialization(comfyPage.page)
+
+      expect(
+        uploads,
+        'the drawing should upload once while the node is collapsed'
+      ).toHaveLength(1)
+      expect(
+        await uploadHasPaintedPixels(comfyPage.page, uploads[0]),
+        'the uploaded image should contain the stroke drawn before collapsing'
+      ).toBe(true)
     })
 
     test('Upload failure shows error toast', async ({ comfyPage }) => {
@@ -987,7 +1059,7 @@ test.describe(
       // Use dispatchEvent to bypass the LiteGraph canvas z-index overlay that
       // intercepts coordinate-based hit testing from page.mouse
       const box = await canvas.boundingBox()
-      if (!box) throw new Error('Canvas bounding box not found')
+      assert(box, 'Canvas bounding box not found')
       const startX = box.x + box.width * 0.3
       const endX = box.x + box.width * 0.7
       const midY = box.y + box.height * 0.5
@@ -1021,6 +1093,98 @@ test.describe(
           message: 'drawing over input image should produce canvas content'
         })
         .toBe(true)
+    })
+  }
+)
+
+test.describe(
+  'Painter — input image behind an unrun filter',
+  { tag: ['@widget', '@vue-nodes'] },
+  () => {
+    test('Paint over an image seen through an unrun filter, then mute and unmute the filter', async ({
+      comfyPage
+    }) => {
+      await comfyPage.workflow.loadWorkflow('widgets/painter_through_filter')
+      const painterWidget = comfyPage.vueNodes
+        .getNodeLocator('1')
+        .locator('.widget-expands')
+      const inputImage = painterWidget.locator('img')
+      const canvas = painterWidget.getByTestId('painter-canvas')
+      const loadedImage = comfyPage.vueNodes.getNodeLocator('2').locator('img')
+      const downstreamImage = comfyPage.vueNodes
+        .getNodeLocator('4')
+        .locator('img')
+      const strokeRow = 0.85
+      const isWhite = (pixel: Rgb) => pixel.every((channel) => channel > 239)
+      const expectDownstreamStroke = () =>
+        expect
+          .poll(
+            async () =>
+              isWhite(await imagePixel(downstreamImage, 0.5, strokeRow)),
+            { message: 'Crop Image after Painter shows the painted stroke' }
+          )
+          .toBe(true)
+
+      await test.step('Open the workflow without running it', async () => {
+        await expect
+          .poll(
+            async () =>
+              isInverted(
+                await imagePixel(loadedImage, 0.5, strokeRow),
+                await imagePixel(inputImage, 0.5, strokeRow)
+              ),
+            { message: 'Painter shows Load Image with its colours inverted' }
+          )
+          .toBe(true)
+        await expect(
+          painterWidget.getByTestId('painter-dimension-text')
+        ).toHaveText('768 x 768')
+        await expect
+          .poll(
+            async () =>
+              isInverted(
+                await imagePixel(loadedImage, 0.5, strokeRow),
+                await imagePixel(downstreamImage, 0.5, strokeRow)
+              ),
+            { message: 'Crop Image after Painter shows the inverted image' }
+          )
+          .toBe(true)
+      })
+
+      await test.step('Draw a white stroke across the image', async () => {
+        await drawStroke(comfyPage.page, canvas, { yPct: strokeRow })
+        await expect
+          .poll(() => hasCanvasContent(canvas), {
+            message: 'stroke should land on the canvas'
+          })
+          .toBe(true)
+        await expectDownstreamStroke()
+      })
+
+      await test.step('Mute Invert Image Colors with Ctrl+M', async () => {
+        await comfyPage.vueNodes.selectNode('3')
+        await comfyPage.page.keyboard.press('Control+m')
+        await expect(
+          inputImage,
+          'a muted node passes no image through'
+        ).toHaveCount(0)
+        await expect
+          .poll(() => hasCanvasContent(canvas), {
+            message: 'the stroke stays on the canvas'
+          })
+          .toBe(true)
+      })
+
+      await test.step('Unmute Invert Image Colors with Ctrl+M', async () => {
+        await comfyPage.page.keyboard.press('Control+m')
+        await expect(inputImage).toBeVisible()
+        await expect
+          .poll(() => hasCanvasContent(canvas), {
+            message: 'the stroke stays over the returning image'
+          })
+          .toBe(true)
+        await expectDownstreamStroke()
+      })
     })
   }
 )

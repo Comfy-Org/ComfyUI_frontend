@@ -114,7 +114,8 @@ export interface ModelAdapter {
     ctx: ModelLoadContext,
     path: string,
     filename: string,
-    fetchBytes: () => Promise<ArrayBuffer>
+    fetchBytes: () => Promise<ArrayBuffer>,
+    extension: string
   ): Promise<ModelLoadResult | null>
   /**
    * Optional. Return a world-space AABB for the given model. Adapters for
@@ -139,6 +140,12 @@ export interface ModelAdapter {
    * the camera at a known-good distance.
    */
   defaultCameraPose?(): { size: THREE.Vector3; center: THREE.Vector3 }
+}
+
+export function fileExtensionOf(name: string): string | undefined {
+  const baseName = name.slice(name.lastIndexOf('/') + 1)
+  const dot = baseName.lastIndexOf('.')
+  return dot === -1 ? undefined : baseName.slice(dot + 1).toLowerCase()
 }
 
 export function isNotFoundError(error: unknown): boolean {

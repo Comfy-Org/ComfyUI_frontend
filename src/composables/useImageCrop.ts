@@ -4,11 +4,10 @@ import { computed, ref, toValue, watch } from 'vue'
 
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import { locateWidgetNode } from '@/composables/widgetHistoryScope'
-import { resolveWidgetInputSource } from '@/composables/widgetInputSource'
+import { useWidgetInputImageUrl } from '@/composables/widgetInputSource'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
@@ -71,18 +70,17 @@ interface UseImageCropOptions {
   onEditEnd?: () => void
 }
 
-function imageInputSlot(node: LGraphNode): number {
-  if (node.isSubgraphNode()) return 0
-
-  const slot = node.inputs.findIndex((input) =>
-    LiteGraph.isValidConnection('IMAGE', input.type)
-  )
-  return slot === -1 ? 0 : slot
+function imageInputName(node: LGraphNode): string | undefined {
+  const image = node.isSubgraphNode()
+    ? undefined
+    : node.inputs.find((input) =>
+        LiteGraph.isValidConnection('IMAGE', input.type)
+      )
+  return (image ?? node.inputs.at(0))?.name
 }
 
 export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
   const { widgetId, imageEl, containerEl, modelValue, onEditEnd } = options
-  const nodeOutputStore = useNodeOutputStore()
 
   const node = useLiveGraphNode(() => {
     const location = locateWidgetNode(toValue(widgetId), nodeId)
@@ -199,19 +197,11 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
     }
   })
 
-  const inputImageUrl = computed<string | null>(() => {
-    const cropNode = node.value
-    if (!cropNode) return null
-
-    const sourceNode = resolveWidgetInputSource(
-      cropNode,
-      imageInputSlot(cropNode),
-      nodeId
-    )
-    if (!sourceNode) return null
-
-    return nodeOutputStore.getNodeImageUrls(sourceNode)?.[0] ?? null
-  })
+  const inputImageUrl = useWidgetInputImageUrl(
+    node,
+    () => node.value && imageInputName(node.value),
+    nodeId
+  )
 
   watch(
     inputImageUrl,

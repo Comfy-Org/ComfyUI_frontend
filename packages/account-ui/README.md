@@ -65,7 +65,8 @@ const copy: Pick<BillingBannerCopy, 'dismiss' | 'actions'> = {
     choosePlan: 'Choose a plan',
     contactSales: 'Contact sales',
     finishPayment: 'Finish payment',
-    viewPlans: 'View on Plans'
+    viewPlans: 'View on Plans',
+    updateBillingAddress: 'Update billing address'
   }
 }
 

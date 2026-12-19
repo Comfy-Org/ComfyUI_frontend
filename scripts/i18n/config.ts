@@ -51,6 +51,8 @@ Keep widely-recognized technical terms in English rather than inventing German e
 German compounds are written closed, not spaced: "Bildgenerierung", not "Bild Generierung". Where a compound joins an English technical term to a German noun, hyphenate: "Node-Editor", "Workflow-Vorlage".
 Prefer the imperative for button labels ("Speichern", "Abbrechen") and avoid the infinitive-with-zu form, which reads like documentation rather than an interface.`
 
+const spanishGuidance = `Preferred glossary: deployment = despliegue, deploy = desplegar, build = compilación, Custom Build = compilación personalizada.`
+
 const generationDefaults = {
   model: 'gpt-5.6-terra',
   reasoningEffort: 'high',
@@ -88,7 +90,7 @@ const appTranslationConfig: TranslationPipelineConfig = {
     { code: 'ja', name: 'Japanese' },
     { code: 'ko', name: 'Korean' },
     { code: 'fr', name: 'French' },
-    { code: 'es', name: 'Spanish' },
+    { code: 'es', name: 'Spanish', guidance: spanishGuidance },
     { code: 'ar', name: 'Arabic' },
     { code: 'tr', name: 'Turkish' },
     { code: 'pt-BR', name: 'Brazilian Portuguese' },

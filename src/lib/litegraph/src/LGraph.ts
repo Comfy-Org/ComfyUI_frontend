@@ -58,8 +58,14 @@ import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForL
 import { changeCanvasSelection } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
+import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import { useLinkStore } from '@/stores/linkStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
+import {
+  subgraphInputKeys,
+  subgraphInputOwner,
+  useSubgraphInputNameStore
+} from '@/stores/outputNameStore'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 import { useRerouteStore } from '@/stores/rerouteStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
@@ -84,12 +90,8 @@ import {
   observeRerouteId,
   rerouteIdReservations
 } from './idAllocation'
-import type {
-  LGraphState,
-  NodeIdMintMode,
-  ReservedIdIndex
-} from './idAllocation'
-import { isRootGraphDocBound } from './docBoundGraphs'
+import type { LGraphState, ReservedIdIndex } from './idAllocation'
+import { idMintModeFor } from './docBoundGraphs'
 import { closeSubgraphNodeLifetime } from './subgraph/subgraphNodeLifetime'
 import {
   collectingSeveredLinks,
@@ -332,6 +334,7 @@ export interface LGraphExtra extends Dictionary<unknown> {
   linkExtensions?: { id: LinkId; parentId: RerouteId | undefined }[]
   linkPresentation?: Record<string, LinkPresentation>
   outputNamesVersion?: number
+  outputNames?: NodeProperty
   ds?: DragAndScaleState
   workflowRendererVersion?: RendererType
 }
@@ -462,21 +465,6 @@ function walkSegment(
     id = hop.next
   }
   return { segment, complete: true }
-}
-
-/**
- * `idAllocation.ts` stays pure and context-free, so the mode is decided here:
- * `'crdt-disjoint'` only for a mint landing directly on a root graph that
- * shares its id space with the agent's collaborative doc — subgraph-owned
- * nodes are outside the doc's scope and keep plain sequential ids.
- */
-function nodeIdMintModeFor(graph: {
-  isRootGraph: boolean
-  id: string
-}): NodeIdMintMode {
-  return graph.isRootGraph && isRootGraphDocBound(graph.id)
-    ? 'crdt-disjoint'
-    : 'sequential'
 }
 
 function migrateSubgraphNodeProxyWidgets(
@@ -1307,7 +1295,7 @@ export class LGraph
 
     // give him an id
     if (node.id === UNASSIGNED_NODE_ID) {
-      const mintMode = nodeIdMintModeFor(this)
+      const mintMode = idMintModeFor(this)
       node.id = mintNodeId(state, mintMode, reservedNodeIds)
     } else {
       observeNodeId(state, node.id)
@@ -1323,7 +1311,7 @@ export class LGraph
     node.graph = this
 
     attachNodeToStores(this, node, () =>
-      mintNodeId(state, nodeIdMintModeFor(this), reservedNodeIds)
+      mintNodeId(state, idMintModeFor(this), reservedNodeIds)
     )
 
     this._nodes.push(node)
@@ -1761,11 +1749,15 @@ export class LGraph
 
   addFloatingLink(link: LLink): LLink | undefined {
     if (link.id === -1) {
-      link.id = mintLinkId(this.state, linkIdReservations(this.rootGraph))
+      link.id = mintLinkId(
+        this.state,
+        linkIdReservations(this.rootGraph),
+        idMintModeFor(this)
+      )
     }
 
     if (!registerLinkTopology(this, link)) return
-    observeLinkId(this.state, link.id)
+    observeLinkId(this.state, link.id, idMintModeFor(this))
     return link
   }
 
@@ -1789,7 +1781,7 @@ export class LGraph
   _addLink(link: LLink): boolean {
     if (this.links.get(link.id) !== link && !registerLinkTopology(this, link))
       return false
-    observeLinkId(this.state, link.id)
+    observeLinkId(this.state, link.id, idMintModeFor(this))
     this.getNodeById(link.target_id)?.updateComputedDisabled()
     emitGraphIntent({ type: 'connect', graph: this, link })
     return true
@@ -3076,6 +3068,13 @@ export class Subgraph
         this.events.dispatch('input-added', { input: subgraphInput })
       }
     }
+    const { outputNames } = this.extra
+    delete this.extra.outputNames
+    useSubgraphInputNameStore().adoptNode(
+      this.rootGraph.id,
+      subgraphInputOwner(this),
+      { outputNames }
+    )
 
     if (outputs) {
       this.outputs.length = 0
@@ -3228,6 +3227,7 @@ export class Subgraph
 
     input.disconnect()
 
+    useSubgraphInputNameStore().set(subgraphInputKeys(this)[index], undefined)
     this.inputs.splice(index, 1)
 
     const { length } = this.inputs

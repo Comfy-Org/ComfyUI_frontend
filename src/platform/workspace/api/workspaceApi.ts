@@ -27,7 +27,7 @@ import type {
   UpdateWorkspaceRequest,
   WorkspaceDeployment,
   WorkspaceDeploymentCpuServer,
-  WorkspaceDeploymentList as GeneratedWorkspaceDeploymentList,
+  WorkspaceDeploymentList,
   WorkspaceWithRole
 } from '@comfyorg/ingest-types'
 import {
@@ -81,9 +81,7 @@ export type { ListWorkspacesResponse }
 export type { CurrentWorkspaceResponse }
 
 export type { WorkspaceDeployment }
-export type WorkspaceDeploymentList = GeneratedWorkspaceDeploymentList & {
-  pick_required?: boolean
-}
+export type { WorkspaceDeploymentList }
 
 export type { DeploymentCompatibility }
 

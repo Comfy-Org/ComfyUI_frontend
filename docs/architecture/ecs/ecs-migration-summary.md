@@ -57,7 +57,7 @@ transactions, and CRDT support beyond layout are later work outside this phase.
 | What changes affect extensions?                                | [Extension compatibility audit](ecs-extension-compatibility-audit.md) |
 
 The ADRs remain the decision records:
-[ADR-CRDT-LAYOUT-0003](../../adr/CRDT-LAYOUT-0003-crdt-layout-intent-and-local-measurement.md) governs centralized
-CRDT layout, and [ADR-ECS-0008](../../adr/ECS-0008-entity-component-system.md) governs
+[ADR-CRDT-LAYOUT-crdt-layout-intent-and-local-measurement](../../adr/CRDT-LAYOUT-crdt-layout-intent-and-local-measurement.md) governs centralized
+CRDT layout, and [ADR-ECS-entity-component-system](../../adr/ECS-entity-component-system.md) governs
 the ECS direction. These audits report implementation status without
 modifying those decisions.

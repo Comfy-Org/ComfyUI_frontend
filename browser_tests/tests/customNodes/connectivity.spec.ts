@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import type { Page } from '@playwright/test'
 
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
@@ -883,10 +884,10 @@ for (const vueNodesEnabled of [false, true]) {
           comfyPage.page,
           packPlan.pairs
         )
-        if (!inPack)
-          throw new Error(
-            `${entry.pack} has planned pairs but every declared socket is widget-only on instances - add an exact reviewed applicability expectation`
-          )
+        assert(
+          inPack,
+          `${entry.pack} has planned pairs but every declared socket is widget-only on instances - add an exact reviewed applicability expectation`
+        )
         dragEdges.push(inPack)
       }
       for (const pack of Object.keys(zeroPairDragExpectedNodeCounts)) {

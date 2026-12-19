@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 
-import { createTermMatcher } from '@/base/common/termSearch'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import { st } from '@/i18n'
 import { getSettingInfo } from '@comfyorg/settings-core/settingStore'
 import { useSettingStore } from '@/platform/settings/settingStore'

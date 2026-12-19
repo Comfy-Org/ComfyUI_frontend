@@ -121,3 +121,14 @@ export const PlatformRestyled: Story = {
     }
   }
 }
+
+export const BillingAddress: Story = {
+  args: {
+    view: {
+      kind: 'billingAddress',
+      title: 'Update your billing address',
+      body: 'We need a valid billing address to calculate tax on your next invoice.',
+      action: 'updateBillingAddress'
+    }
+  }
+}

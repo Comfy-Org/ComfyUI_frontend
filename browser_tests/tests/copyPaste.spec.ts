@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -41,7 +42,7 @@ test.describe(
       await comfyPage.expectNodeCount(originalGraphNodeCount + 1)
       const nodes = await comfyPage.nodeOps.getNodeRefsByType(nodeType)
       const pasted = nodes.find(({ id }) => !originalIds.has(id))
-      if (!pasted) throw new Error('Pasted node not found')
+      assert(pasted, 'Pasted node not found')
       await expect
         .poll(async () => {
           const { x, y } = await pasted.getPosition()

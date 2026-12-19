@@ -9,14 +9,15 @@ import {
   isUnboundGetter
 } from '@/core/graph/namedOutputs/namedOutputs'
 import {
+  isSubgraphInputNode,
+  sourceSlots
+} from '@/lib/litegraph/src/subgraph/linkEndNodes'
+import {
   layoutHiddenLinkBadges,
   queryLinkBadgeAtPoint,
   queryLinkBadgeHitAtPoint
 } from './linkBadges'
-import {
-  getLinkEndpointPositions,
-  renderedSocketPosition
-} from './linkGeometry'
+import { getLinkEndpointPositions, sourceSocketPosition } from './linkGeometry'
 import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
 
 export function queryHiddenLinkBadgeAtPoint(
@@ -104,16 +105,22 @@ export function layoutGraphLinkBadges(
       unbound: isUnboundGetter(graph, link, presentation)
     })
   }
-  const nameTags = getUnshownOutputNames(graph)
-    .filter(({ node }) => !node.flags.collapsed)
-    .map(({ node, slot, label }) => ({
-      nodeId: node.id,
-      slot,
-      label,
-      socket: renderedSocketPosition(node, slot, 'output'),
-      color:
-        linkTypeColors[slotTypeKey(node.outputs[slot].type)] || defaultLinkColor
-    }))
+  const nameTags = getUnshownOutputNames(graph).flatMap(
+    ({ node, slot, label }) => {
+      if (!isSubgraphInputNode(node) && node.flags.collapsed) return []
+      return [
+        {
+          nodeId: node.id,
+          slot,
+          label,
+          socket: sourceSocketPosition(node, slot),
+          color:
+            linkTypeColors[slotTypeKey(sourceSlots(node)[slot].type)] ||
+            defaultLinkColor
+        }
+      ]
+    }
+  )
   return layoutHiddenLinkBadges(
     host,
     ctx,

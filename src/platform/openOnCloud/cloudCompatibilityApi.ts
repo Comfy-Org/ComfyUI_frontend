@@ -402,7 +402,10 @@ async function requestCompatibility(
     const response = await fetch(new URL('/api/cloud/compatibility', origin), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...auth.headers },
-      body: JSON.stringify({ node_types: nodeTypes, models }),
+      body: JSON.stringify({
+        node_types: nodeTypes,
+        models: models.map(({ folder, name }) => ({ folder, name }))
+      }),
       redirect: 'error',
       signal: requestSignal
     })
@@ -442,6 +445,14 @@ function workflowVerdict(
   workspaceId?: string
 ): CloudWorkflowCheckResult {
   const { missing_node_types: nodePacks, missing_models: models } = verdict
+  if (
+    !nodePacks.length &&
+    models?.some(({ requires_deployment }) => requires_deployment === undefined)
+  )
+    return giveUp(
+      'busy',
+      new Error('Cloud compatibility omitted missing model deployment guidance')
+    )
   if (nodePacks.length || models?.length)
     return { kind: 'missing', gaps: { nodePacks, models: models ?? [] } }
   if (requireModelVerdict && models === undefined)

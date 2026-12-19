@@ -1,4 +1,4 @@
-import { createTermMatcher } from '@/base/common/termSearch'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import type {
   IContextMenuOptions,
   IContextMenuValue
@@ -20,7 +20,6 @@ function addFilter(
   values: readonly (string | IContextMenuValue | null)[],
   options: IContextMenuOptions = {}
 ): ContextMenu {
-  // If we are a dark menu (only used for combo boxes) then add a filter input
   if (options.className === 'dark' && values.length > 4) {
     const filter = document.createElement('input')
     filter.classList.add('comfy-context-menu-filter')
@@ -29,12 +28,11 @@ function addFilter(
     ctx.root.prepend(filter)
 
     const items = Array.from(
-      ctx.root.querySelectorAll('.litemenu-entry')
-    ) as HTMLElement[]
+      ctx.root.querySelectorAll<HTMLElement>('.litemenu-entry')
+    )
     let displayedItems = [...items]
     let itemCount = displayedItems.length
 
-    // We must request an animation frame for the current node of the active canvas to update.
     requestAnimationFrame(() => {
       const currentNode = LGraphCanvas.active_canvas.current_node
       const clickedComboValue = currentNode?.widgets
@@ -57,7 +55,6 @@ function addFilter(
       let selectedItem = displayedItems.at(selectedIndex)
       updateSelected()
 
-      // Apply highlighting to the selected item
       function updateSelected() {
         selectedItem?.style.setProperty('background-color', '')
         selectedItem?.style.setProperty('color', '')
@@ -69,7 +66,6 @@ function addFilter(
       const positionList = () => {
         const rect = ctx.root.getBoundingClientRect()
 
-        // If the top is off-screen then shift the element with scaling applied
         if (rect.top < 0) {
           const scale =
             1 - ctx.root.getBoundingClientRect().height / ctx.root.clientHeight
@@ -80,7 +76,6 @@ function addFilter(
         }
       }
 
-      // Arrow up/down to select items
       filter.addEventListener('keydown', (event) => {
         switch (event.key) {
           case 'ArrowUp':
@@ -121,9 +116,7 @@ function addFilter(
       })
 
       filter.addEventListener('input', () => {
-        // Hide all items that don't match our filter
         const matches = createTermMatcher(filter.value)
-        // When filtering, recompute which items are visible for arrow up/down and maintain selection.
         displayedItems = items.filter((item) => {
           const isVisible = !matches || matches([item.textContent])
           item.style.display = isVisible ? 'block' : 'none'
@@ -138,7 +131,6 @@ function addFilter(
 
         updateSelected()
 
-        // If we have an event then we can try and position the list under the source
         if (options.event) {
           let top = options.event.clientY - 10
 
@@ -155,7 +147,6 @@ function addFilter(
       })
 
       requestAnimationFrame(() => {
-        // Focus the filter box when opening
         filter.focus()
 
         positionList()

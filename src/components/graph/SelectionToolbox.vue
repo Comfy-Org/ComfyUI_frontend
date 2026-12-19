@@ -191,7 +191,10 @@ import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
 import { st } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
-import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
+import {
+  getSlotLinkOptions,
+  reportNameTakeover
+} from '@/composables/graph/slotLinkMenu'
 import {
   areSelectedLinksHidden,
   getSelectedLinkIds,
@@ -353,7 +356,8 @@ function submitName(value: string): void {
   const graph = canvas?.graph
   const target = nameFieldStore.target
   closeName()
-  if (canvas && graph && target) submitNameField(canvas, graph, target, value)
+  if (canvas && graph && target)
+    reportNameTakeover(submitNameField(canvas, graph, target, value))
 }
 
 watch(visible, (shown) => {

@@ -398,8 +398,7 @@ describe('ChangeTracker', () => {
         const keydown = addEventListener.mock.calls.find(
           ([type]) => type === 'keydown'
         )?.[1]
-        if (typeof keydown !== 'function')
-          throw new Error('keydown listener missing')
+        assert(typeof keydown === 'function', 'keydown listener missing')
         onTestFinished(() => {
           app.canvas.selectOnly = false
         })
@@ -577,8 +576,7 @@ describe('ChangeTracker', () => {
         const keydown = addEventListener.mock.calls.find(
           ([type]) => type === 'keydown'
         )?.[1]
-        if (typeof keydown !== 'function')
-          throw new Error('keydown listener missing')
+        assert(typeof keydown === 'function', 'keydown listener missing')
 
         keydown(new KeyboardEvent('keydown', { key: 'a' }))
 
@@ -605,8 +603,7 @@ describe('ChangeTracker', () => {
       const keydown = addEventListener.mock.calls.find(
         ([type]) => type === 'keydown'
       )?.[1]
-      if (typeof keydown !== 'function')
-        throw new Error('keydown listener missing')
+      assert(typeof keydown === 'function', 'keydown listener missing')
 
       keydown(new KeyboardEvent('keydown', { key: 'a' }))
       expect(frames).toHaveLength(1)
@@ -681,6 +678,36 @@ describe('ChangeTracker', () => {
         'graphChanged',
         expect.anything()
       )
+    })
+  })
+
+  describe('unserializable state', () => {
+    function cyclicState() {
+      const state = createState(2)
+      const node = state.nodes[0] as unknown as Record<string, unknown>
+      node.mode = { 0: { graph: state } }
+      return state
+    }
+
+    it('skips the debounced squash instead of throwing from its timer', async () => {
+      const initial = createState(1)
+      const tracker = createTracker(initial)
+      mockCanvasState(cyclicState())
+
+      const squash = tracker.squashState()
+      await vi.advanceTimersByTimeAsync(50)
+
+      await expect(squash).resolves.toBeUndefined()
+      expect(tracker.activeState).toEqual(initial)
+      expect(tracker.undoQueue).toEqual([])
+    })
+
+    it('still fails the save instead of saving the last captured state', () => {
+      const tracker = createTracker(createState(1))
+      mockCanvasState(cyclicState())
+
+      expect(() => tracker.captureCanvasState()).toThrow(/circular/)
+      expect(() => tracker.prepareForSave()).toThrow(/circular/)
     })
   })
 
@@ -1287,9 +1314,8 @@ describe('ChangeTracker', () => {
           ]
         })
         const initialLink = initial.links?.[0]
-        if (!initialLink || Array.isArray(initialLink)) {
-          throw new Error('Expected a v1 object link')
-        }
+        assert.exists(initialLink, 'Expected a v1 object link')
+        assert(!Array.isArray(initialLink), 'Expected a v1 object link')
         Object.assign(initialLink, {
           origin_slot: '1',
           target_slot: '2'
@@ -1358,9 +1384,8 @@ describe('ChangeTracker', () => {
         })
         const changed = structuredClone(initial)
         const changedLink = changed.links?.[0]
-        if (!changedLink || Array.isArray(changedLink)) {
-          throw new Error('Expected a v1 object link')
-        }
+        assert.exists(changedLink, 'Expected a v1 object link')
+        assert(!Array.isArray(changedLink), 'Expected a v1 object link')
         changedLink.target_slot = 3
         const tracker = createTracker(initial)
         mockCanvasState(changed)
@@ -1449,17 +1474,14 @@ describe('ChangeTracker', () => {
           [2, initial.nodes[1].id, 0, initial.nodes[2].id, 0, '*']
         ]
         const changed = structuredClone(initial)
-        if (!changed.links) throw new Error('links missing')
+        assert.exists(changed.links, 'links missing')
         changed.links.reverse()
         const tracker = createTracker(initial)
         mockCanvasState(changed)
 
         tracker.captureCanvasState()
 
-        expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
-          'graphChanged',
-          changed
-        )
+        expect(tracker.undoQueue).toHaveLength(0)
         expectAutoQueueGraphChangedNotDispatched()
       })
 
@@ -1552,35 +1574,34 @@ describe('ChangeTracker', () => {
           nodesPerLevel: 1
         })
         const leafNode = nested.leafSubgraph?.nodes[0]
-        if (!leafNode) throw new Error('nested leaf node missing')
+        assert.exists(leafNode, 'nested leaf node missing')
         for (const subgraph of nested.subgraphs) {
           nested.rootGraph.subgraphs.set(subgraph.id, subgraph)
         }
         const initial = await requireValidWorkflow(nested.rootGraph.serialize())
         const leafId = nested.leafSubgraph?.id
-        if (!leafId) throw new Error('nested leaf id missing')
+        assert(leafId, 'nested leaf id missing')
         const rootDefinitions = initial.definitions?.subgraphs
-        if (!rootDefinitions) throw new Error('subgraph definitions missing')
+        assert.exists(rootDefinitions, 'subgraph definitions missing')
         const leafIndex = rootDefinitions.findIndex(
           (subgraph) => subgraph.id === leafId
         )
         const parent = rootDefinitions.find(
           (subgraph) => subgraph.id !== leafId
         )
-        if (leafIndex === -1 || !parent) {
-          throw new Error('nested subgraph definitions missing')
-        }
+        assert(leafIndex !== -1, 'nested subgraph definitions missing')
+        assert.exists(parent, 'nested subgraph definitions missing')
         const [leaf] = rootDefinitions.splice(leafIndex, 1)
         parent.definitions = { subgraphs: [leaf] }
         const initialLeaf = findSubgraphDefinition(initial, leafId)
-        if (!initialLeaf) throw new Error('nested leaf definition missing')
+        assert.exists(initialLeaf, 'nested leaf definition missing')
         const initialLeafNode = initialLeaf.nodes[0]
         initialLeafNode.widgets_values = [1]
         const tracker = createTracker(initial)
 
         const changed = structuredClone(initial)
         const changedLeaf = findSubgraphDefinition(changed, leafId)
-        if (!changedLeaf) throw new Error('nested leaf definition missing')
+        assert.exists(changedLeaf, 'nested leaf definition missing')
         const changedLeafNode = changedLeaf.nodes[0]
         changedLeafNode.widgets_values = [2]
         mockCanvasState(changed)
@@ -1653,7 +1674,7 @@ describe('ChangeTracker', () => {
         const tracker = createTracker(initial)
         const changed = structuredClone(initial)
         const subgraphs = changed.definitions?.subgraphs
-        if (!subgraphs) throw new Error('subgraph definitions missing')
+        assert.exists(subgraphs, 'subgraph definitions missing')
         subgraphs.reverse()
         mockCanvasState(changed)
 
@@ -2462,6 +2483,25 @@ describe('ChangeTracker', () => {
       counters.lastLinkId += 10
 
       expect(ChangeTracker.graphEqual(state, raised)).toBe(true)
+    })
+
+    it('ignores link insertion order in the root and subgraphs without ignoring changed endpoints', async () => {
+      const state = await createSubgraphState()
+      state.links = [
+        [1, 1, 0, 2, 0, 'CLIP'],
+        [2, 1, 1, 2, 1, 'MODEL']
+      ]
+      const reordered = structuredClone(state)
+      reordered.links?.reverse()
+      const subgraph = getSubgraphDefinition(reordered)
+      subgraph.links?.reverse()
+
+      expect(ChangeTracker.graphEqual(state, reordered)).toBe(true)
+
+      const link = subgraph.links?.[0]
+      if (!link) throw new Error('Expected a subgraph link')
+      link.origin_slot += 1
+      expect(ChangeTracker.graphEqual(state, reordered)).toBe(false)
     })
   })
 
