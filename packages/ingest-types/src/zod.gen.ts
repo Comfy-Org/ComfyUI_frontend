@@ -1181,109 +1181,6 @@ export const zAutoReloadPreview = z.object({
 })
 
 /**
- * billing-api's automatic top-up settings, server prices and automatic
- * spend this cycle, passed through unchanged. Credits are whole credits;
- * amounts are US cents. When `configured` is false, `enabled` is false
- * and the other setting fields are null.
- *
- */
-export const zAutoReloadSettings = z.object({
-  auto_top_up_conflict: z.boolean(),
-  card_expiring_soon: z.boolean().nullish(),
-  card_expiry: zAutoReloadCardExpiry.nullable(),
-  configured: z.boolean(),
-  cycle_resets_at: z.iso.datetime().nullable(),
-  declined_payment_method: zAutoReloadDeclinedPaymentMethod.nullable(),
-  disabled_reason: z.string().nullable(),
-  enabled: z.boolean(),
-  last_failure_at: z.iso.datetime().nullable(),
-  last_failure_reason: z.string().nullable(),
-  max_monthly_budget_cents: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    }),
-  max_reload_credits: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    })
-    .nullable(),
-  min_reload_credits: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    }),
-  monthly_budget_cents: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    })
-    .nullable(),
-  monthly_budget_is_default: z.boolean(),
-  paused_by_budget: z.boolean(),
-  paused_by_budget_remainder: z.boolean(),
-  paused_by_decline: z.boolean(),
-  reload_amount_cents: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    })
-    .nullable(),
-  reload_credits: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    })
-    .nullable(),
-  spent_this_cycle_cents: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    }),
-  status: z.enum(['failed', 'off', 'on_hold', 'paused_by_budget', 'on']),
-  target_credits: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    })
-    .nullable(),
-  threshold_credits: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    })
-    .nullable()
-})
-
-/**
  * Every listed field is required, and one of target_credits or
  * reload_credits. reload_credits alone means target_credits =
  * threshold_credits + reload_credits. On every save, disabled included,
@@ -1436,6 +1333,13 @@ export const zBillingAddress = z.object({
   line2: z.string().optional(),
   postal_code: z.string().optional(),
   state: z.string().optional()
+})
+
+export const zBillingAddressSkip = z.object({
+  action: z.enum(['update_billing_address']).nullable(),
+  id: z.string().min(1),
+  reason: z.enum(['billing_address_missing']),
+  skipped_at: z.iso.datetime()
 })
 
 export const zBillingAddressStatus = z.object({
@@ -2754,9 +2658,12 @@ export const zCccStaffPermissions = z.object({
   display_name: z.string().max(200).optional(),
   updated_at: z.iso.datetime(),
   updated_by: z.string(),
-  version: z.coerce.bigint().gte(BigInt(1)).max(BigInt('9223372036854775807'), {
-    error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-  })
+  version: z.coerce
+    .bigint()
+    .gte(BigInt(1))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
 })
 
 export const zCccStagingMediaUse = z.object({
@@ -4772,6 +4679,15 @@ export const zModelUploadTransferReport = z.object({
   size_bytes: z.coerce.bigint().gte(BigInt(1)).lte(BigInt(26843545600))
 })
 
+export const zMonthlyLimitSkip = z.object({
+  action: z.enum(['change_monthly_limit']).nullable(),
+  attempted_total_cents: z.int().gte(0),
+  id: z.string().min(1),
+  reason: z.enum(['monthly_limit']),
+  remaining_limit_cents: z.int().gte(0),
+  skipped_at: z.iso.datetime()
+})
+
 /**
  * The next charge to the card on file, as Stripe's invoice preview reported it, after proration, discounts, tax and account credit.
  */
@@ -5961,6 +5877,116 @@ export const zServerDocFrame = z.union([
  */
 export const zSetProjectMemberRequest = z.object({
   role: zProjectRole
+})
+
+export const zSkippedAutoReload = z.discriminatedUnion('reason', [
+  zMonthlyLimitSkip.extend({ reason: z.literal('monthly_limit') }),
+  zBillingAddressSkip.extend({ reason: z.literal('billing_address_missing') })
+])
+
+/**
+ * billing-api's automatic top-up settings, server prices and automatic
+ * spend this cycle, passed through unchanged. Credits are whole credits;
+ * amounts are US cents. When `configured` is false, `enabled` is false
+ * and the other setting fields are null.
+ *
+ */
+export const zAutoReloadSettings = z.object({
+  auto_top_up_conflict: z.boolean(),
+  card_expiring_soon: z.boolean().nullish(),
+  card_expiry: zAutoReloadCardExpiry.nullable(),
+  configured: z.boolean(),
+  cycle_resets_at: z.iso.datetime().nullable(),
+  declined_payment_method: zAutoReloadDeclinedPaymentMethod.nullable(),
+  disabled_reason: z.string().nullable(),
+  enabled: z.boolean(),
+  last_failure_at: z.iso.datetime().nullable(),
+  last_failure_reason: z.string().nullable(),
+  last_skipped_reload: zSkippedAutoReload.nullish(),
+  max_monthly_budget_cents: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    }),
+  max_reload_credits: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .nullable(),
+  min_reload_credits: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    }),
+  monthly_budget_cents: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .nullable(),
+  monthly_budget_is_default: z.boolean(),
+  monthly_limit_includes_tax: z.boolean().optional(),
+  paused_by_budget: z.boolean(),
+  paused_by_budget_remainder: z.boolean(),
+  paused_by_decline: z.boolean(),
+  reload_amount_cents: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .nullable(),
+  reload_credits: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .nullable(),
+  spent_this_cycle_cents: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    }),
+  status: z.enum(['failed', 'off', 'on_hold', 'paused_by_budget', 'on']),
+  target_credits: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .nullable(),
+  threshold_credits: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .nullable()
 })
 
 /**
@@ -11134,9 +11160,12 @@ export const zGetCccPublicCacheAuthorityResponse = z.object({
 })
 
 export const zGetCccRevisionItemPath = z.object({
-  rev: z.coerce.bigint().gte(BigInt(1)).max(BigInt('9223372036854775807'), {
-    error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-  }),
+  rev: z.coerce
+    .bigint()
+    .gte(BigInt(1))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    }),
   uid: z.uuid()
 })
 
