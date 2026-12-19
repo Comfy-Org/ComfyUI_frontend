@@ -1,6 +1,6 @@
 import { createEventHook } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowReactive, shallowRef, toRaw, watch } from 'vue'
 
 import { useAppMode } from '@/composables/useAppMode'
 import { isCloud } from '@/platform/distribution/types'
@@ -552,15 +552,18 @@ export const useExecutionStore = defineStore('execution', () => {
       .map(([nodeId, _]) => nodeId)
   })
 
-  // @deprecated For backward compatibility - stores the primary executing node ID
-  const executingNodeId = computed<string | null>(() => {
-    const startOrder = activeJobId.value
-      ? runningStartOrderByJob.get(activeJobId.value)
-      : undefined
-    return (
-      findPrimaryRunningNode(nodeProgressStates.value, startOrder)?.[0] ?? null
-    )
-  })
+  function primaryRunningNodeId(
+    nodes: Record<string, NodeProgressState>,
+    jobId: JobId | null
+  ): string | null {
+    const startOrder = jobId ? runningStartOrderByJob.get(jobId) : undefined
+    return findPrimaryRunningNode(nodes, startOrder)?.[0] ?? null
+  }
+
+  /** @deprecated Names one node while several can run; use executingNodeIds. */
+  const executingNodeId = computed<string | null>(() =>
+    primaryRunningNodeId(nodeProgressStates.value, activeJobId.value)
+  )
 
   const uniqueExecutingNodeIdStrings = computed(
     () => new Set(executingNodeIds.value.map(String))
@@ -1031,12 +1034,39 @@ export const useExecutionStore = defineStore('execution', () => {
     nodeProgressStatesByJob.value = pruned
   }
 
-  const pendingProgressStatesByJob = new Map<JobId, ProgressStateWsMessage>()
+  const pendingProgressStatesByJob = shallowReactive(
+    new Map<JobId, ProgressStateWsMessage>()
+  )
   const progressStateCoalescer = createRafCoalescer<null>(() => {
-    const updates = [...pendingProgressStatesByJob.values()]
-    pendingProgressStatesByJob.clear()
-    for (const detail of updates) applyProgressState(detail)
+    const updates = [...pendingProgressStatesByJob]
+    for (const [jobId, detail] of updates) {
+      if (pendingProgressStatesByJob.get(jobId) !== detail) continue
+      let applied = false
+      try {
+        applyProgressState(detail)
+        applied = true
+      } finally {
+        if (pendingProgressStatesByJob.get(jobId) === detail)
+          pendingProgressStatesByJob.delete(jobId)
+        if (!applied && pendingProgressStatesByJob.size > 0)
+          progressStateCoalescer.push(null)
+      }
+    }
   }, 'raf:progress_state')
+
+  /** The executing node, counting a progress_state waiting for its frame. */
+  function pendingExecutingNodeId(): string | null {
+    const jobId = activeJobId.value
+    const pending = jobId ? pendingProgressStatesByJob.get(jobId) : undefined
+    const activeWorkflow = workflowStore.activeWorkflow
+    if (
+      !pending ||
+      !activeWorkflow ||
+      !isJobOwnedBy(pending.prompt_id, activeWorkflow, pending.workflow_id)
+    )
+      return executingNodeId.value
+    return primaryRunningNodeId(pending.nodes, pending.prompt_id)
+  }
 
   function handleProgressState(e: CustomEvent<ProgressStateWsMessage>) {
     const jobId = e.detail.prompt_id
@@ -1055,7 +1085,7 @@ export const useExecutionStore = defineStore('execution', () => {
       if (runningStartOrderByJob.size <= MAX_RUNNING_START_ORDER_JOBS) break
       runningStartOrderByJob.delete(staleJobId)
     }
-    pendingProgressStatesByJob.delete(jobId)
+    toRaw(pendingProgressStatesByJob).delete(jobId)
     pendingProgressStatesByJob.set(jobId, e.detail)
     progressStateCoalescer.push(null)
   }
@@ -1690,6 +1720,7 @@ export const useExecutionStore = defineStore('execution', () => {
     activeJobId,
     queuedJobs,
     executingNodeId,
+    pendingExecutingNodeId,
     executingNodeIds,
     activeJob,
     executionProgress,

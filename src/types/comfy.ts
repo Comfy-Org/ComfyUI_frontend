@@ -160,7 +160,7 @@ export interface ComfyApp {
   readonly lastNodeErrors: Record<string, NodeError> | null
   /** @deprecated Use app.extensionManager.lastExecutionError instead */
   readonly lastExecutionError: ExecutionErrorWsMessage | null
-  /** @deprecated Use useExecutionStore().executingNodeId instead */
+  /** @deprecated Names one node while several can run. */
   readonly runningNodeId: SerializedNodeId | null
   /** @deprecated Use useWorkspaceStore().shiftDown instead */
   readonly shiftDown: boolean
