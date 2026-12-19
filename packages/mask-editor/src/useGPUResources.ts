@@ -45,6 +45,10 @@ export function useGPUResources() {
 
   const isRecreatingTextures = ref(false)
 
+  let readbackQueue: Promise<unknown> = Promise.resolve()
+  let pendingReadbacks = 0
+  let hasPendingMaskColorSync = false
+
   // ── Watchers ────────────────────────────────────────────────────────────────
 
   watch(
@@ -58,6 +62,18 @@ export function useGPUResources() {
       if (isSavingHistory.value) return
       await updateGPUFromCanvas()
       if (renderer && previewContext) renderer.clearPreview(previewContext)
+    }
+  )
+
+  watch(
+    () => store.maskColorSyncTrigger,
+    async () => {
+      if (isSavingHistory.value) return
+      if (pendingReadbacks > 0) {
+        hasPendingMaskColorSync = true
+        return
+      }
+      await syncGPUFromCanvas()
     }
   )
 
@@ -225,6 +241,11 @@ export function useGPUResources() {
       const message = error instanceof Error ? error.message : String(error)
       console.warn('Failed to initialize TypeGPU:', message)
     }
+  }
+
+  async function syncGPUFromCanvas(): Promise<void> {
+    await updateGPUFromCanvas()
+    if (renderer && previewContext) renderer.clearPreview(previewContext)
   }
 
   async function updateGPUFromCanvas(): Promise<void> {
@@ -407,10 +428,26 @@ export function useGPUResources() {
     /* c8 ignore stop */
   }
 
-  async function copyGpuToCanvas(): Promise<{
-    maskData: ImageData
-    rgbData: ImageData
-  }> {
+  type ReadbackResult = { maskData: ImageData; rgbData: ImageData }
+
+  function copyGpuToCanvas(): Promise<ReadbackResult> {
+    const rect = dirtyRect.value
+    pendingReadbacks++
+    const result = readbackQueue.then(() => readbackToCanvas(rect))
+    readbackQueue = result.catch(() => {})
+    return result.finally(async () => {
+      pendingReadbacks--
+      if (pendingReadbacks > 0 || !hasPendingMaskColorSync) return
+      hasPendingMaskColorSync = false
+      try {
+        await syncGPUFromCanvas()
+      } catch (error) {
+        console.warn('Failed to re-upload mask colour after readback:', error)
+      }
+    })
+  }
+
+  async function readbackToCanvas(rect: DirtyRect): Promise<ReadbackResult> {
     if (
       !device ||
       !maskTexture ||
@@ -449,24 +486,40 @@ export function useGPUResources() {
     )
     device.queue.submit([encoder.finish()])
 
-    await Promise.all([
-      readbackStagingMask!.mapAsync(GPUMapMode.READ),
-      readbackStagingRgb!.mapAsync(GPUMapMode.READ)
-    ])
+    const stagingBuffers = [readbackStagingMask!, readbackStagingRgb!]
+    const mappings = await Promise.allSettled(
+      stagingBuffers.map((buffer) => buffer.mapAsync(GPUMapMode.READ))
+    )
+    let maskDataArr: Uint8ClampedArray<ArrayBuffer>
+    let rgbDataArr: Uint8ClampedArray<ArrayBuffer>
+    try {
+      const failed = mappings.find((mapping) => mapping.status === 'rejected')
+      if (failed) throw failed.reason
 
-    const maskDataArr = new Uint8ClampedArray(
-      readbackStagingMask!.getMappedRange().slice(0)
-    )
-    const rgbDataArr = new Uint8ClampedArray(
-      readbackStagingRgb!.getMappedRange().slice(0)
-    )
-    readbackStagingMask!.unmap()
-    readbackStagingRgb!.unmap()
+      maskDataArr = new Uint8ClampedArray(
+        readbackStagingMask!.getMappedRange().slice(0)
+      )
+      if (hasPendingMaskColorSync) {
+        const { r, g, b } = store.maskColor
+        for (let i = 0; i < maskDataArr.length; i += 4) {
+          maskDataArr[i] = r
+          maskDataArr[i + 1] = g
+          maskDataArr[i + 2] = b
+        }
+      }
+      rgbDataArr = new Uint8ClampedArray(
+        readbackStagingRgb!.getMappedRange().slice(0)
+      )
+    } finally {
+      mappings.forEach((mapping, index) => {
+        if (mapping.status === 'fulfilled') stagingBuffers[index].unmap()
+      })
+    }
 
     const maskImageData = new ImageData(maskDataArr, width, height)
     const rgbImageData = new ImageData(rgbDataArr, width, height)
 
-    const { dx, dy, dw, dh } = clampDirtyRect(dirtyRect.value, width, height)
+    const { dx, dy, dw, dh } = clampDirtyRect(rect, width, height)
     store.maskCtx.putImageData(maskImageData, 0, 0, dx, dy, dw, dh)
     store.rgbCtx.putImageData(rgbImageData, 0, 0, dx, dy, dw, dh)
 
