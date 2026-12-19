@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type {
   DropdownMenuRadioItemEmits,
-  DropdownMenuRadioItemProps
+  DropdownMenuRadioItemProps,
 } from 'reka-ui'
 import { DropdownMenuRadioItem, useForwardPropsEmits } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'

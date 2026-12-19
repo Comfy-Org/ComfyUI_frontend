@@ -6,10 +6,10 @@ export const inputGroupAddonVariants = cva({
   variants: {
     align: {
       'inline-start': 'order-first pl-3 has-[>button]:pl-1',
-      'inline-end': 'order-last pr-3 has-[>button]:pr-1'
-    }
+      'inline-end': 'order-last pr-3 has-[>button]:pr-1',
+    },
   },
-  defaultVariants: { align: 'inline-start' }
+  defaultVariants: { align: 'inline-start' },
 })
 
 export type InputGroupAddonVariants = VariantProps<
@@ -23,10 +23,10 @@ export const inputGroupButtonVariants = cva({
       xs: 'h-6 gap-1 rounded-sm px-2',
       sm: 'h-8 gap-1.5 rounded-md px-2.5',
       'icon-xs': 'size-6 rounded-sm p-0',
-      'icon-sm': 'size-8 p-0'
-    }
+      'icon-sm': 'size-8 p-0',
+    },
   },
-  defaultVariants: { size: 'xs' }
+  defaultVariants: { size: 'xs' },
 })
 
 export type InputGroupButtonVariants = VariantProps<

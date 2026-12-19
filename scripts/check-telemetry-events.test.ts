@@ -9,7 +9,7 @@ import {
   compareBaselines,
   expiredExceptions,
   loadRegistry,
-  readBaseline
+  readBaseline,
 } from './check-telemetry-events'
 
 const rules = { requirePastTense: true, domains: null }
@@ -19,7 +19,7 @@ function baseline(overrides: Partial<Baseline> = {}): Baseline {
     rules,
     events: { 'TelemetryEvents.WORKFLOW_SAVED': 'app:workflow_saved' },
     exceptions: {},
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -33,7 +33,7 @@ describe('checkEventName', () => {
     'app:dialog_shown',
     'agent:workflow_bound',
     'app:user_logged_in',
-    'app:user_opted_out'
+    'app:user_opted_out',
   ])('accepts %s', (name) => {
     expect(checkEventName(name, rules)).toEqual([])
   })
@@ -46,7 +46,7 @@ describe('checkEventName', () => {
     ['app:run_button_click', 'past tense'],
     ['app:checkout_succeed', 'past tense'],
     ['app:image_embed', 'past tense'],
-    ['app:sign_in', 'past tense']
+    ['app:sign_in', 'past tense'],
   ])('rejects %s', ([name, problem]) => {
     expect(checkEventName(name, rules).join()).toContain(problem)
   })
@@ -55,8 +55,8 @@ describe('checkEventName', () => {
     expect(
       checkEventName('app:run_button_click', {
         requirePastTense: false,
-        domains: null
-      })
+        domains: null,
+      }),
     ).toEqual([])
   })
 
@@ -64,7 +64,7 @@ describe('checkEventName', () => {
     const fixed = { requirePastTense: true, domains: ['app'] }
     expect(checkEventName('app:workflow_saved', fixed)).toEqual([])
     expect(checkEventName('cloud:workflow_saved', fixed).join()).toContain(
-      'domain "cloud"'
+      'domain "cloud"',
     )
   })
 })
@@ -74,8 +74,8 @@ describe('checkRegistry', () => {
     expect(
       checkRegistry(
         { 'TelemetryEvents.WORKFLOW_SAVED': 'app:workflow_saved' },
-        baseline()
-      )
+        baseline(),
+      ),
     ).toEqual([])
   })
 
@@ -83,12 +83,12 @@ describe('checkRegistry', () => {
     const problems = checkRegistry(
       {
         'TelemetryEvents.WORKFLOW_SAVED': 'app:workflow_saved',
-        'TelemetryEvents.WORKFLOW_RENAMED': 'app:workflow_renamed'
+        'TelemetryEvents.WORKFLOW_RENAMED': 'app:workflow_renamed',
       },
-      baseline()
+      baseline(),
     )
     expect(problems).toEqual([
-      expect.stringContaining('TelemetryEvents.WORKFLOW_RENAMED: not in')
+      expect.stringContaining('TelemetryEvents.WORKFLOW_RENAMED: not in'),
     ])
   })
 
@@ -96,14 +96,14 @@ describe('checkRegistry', () => {
     const problems = checkRegistry(
       {
         'TelemetryEvents.WORKFLOW_SAVED': 'app:workflow_saved',
-        'TelemetryEvents.WORKFLOW_RENAME': 'app:workflow_rename'
+        'TelemetryEvents.WORKFLOW_RENAME': 'app:workflow_rename',
       },
       baseline({
         events: {
           'TelemetryEvents.WORKFLOW_SAVED': 'app:workflow_saved',
-          'TelemetryEvents.WORKFLOW_RENAME': 'app:workflow_rename'
-        }
-      })
+          'TelemetryEvents.WORKFLOW_RENAME': 'app:workflow_rename',
+        },
+      }),
     )
     expect(problems.join()).toContain('app:workflow_rename: verb must be past')
   })
@@ -112,11 +112,11 @@ describe('checkRegistry', () => {
     expect(
       checkRegistry(
         { 'TelemetryEvents.WORKFLOW_SAVED': 'app:workflow_stored' },
-        baseline()
-      ).join()
+        baseline(),
+      ).join(),
     ).toContain('disagree')
     expect(checkRegistry({}, baseline()).join()).toContain(
-      'no longer in the registry'
+      'no longer in the registry',
     )
   })
 
@@ -124,7 +124,7 @@ describe('checkRegistry', () => {
     const events = {
       'TelemetryEvents.RUN_BUTTON_CLICKED': 'app:run_button_click',
       'TelemetryEvents.IN_APP_SURVEY_SHOWN': 'survey shown',
-      'TelemetryEvents.PAGEVIEW': '$pageview'
+      'TelemetryEvents.PAGEVIEW': '$pageview',
     }
     expect(
       checkRegistry(
@@ -135,11 +135,11 @@ describe('checkRegistry', () => {
             'app:run_button_click': {
               owner: '@robinjhuang',
               reason: 'Dashboards select it',
-              sunset: '2027-06-05'
-            }
-          }
-        })
-      )
+              sunset: '2027-06-05',
+            },
+          },
+        }),
+      ),
     ).toEqual([])
   })
 
@@ -151,11 +151,11 @@ describe('checkRegistry', () => {
           'app:workflow_saved': {
             owner: '',
             reason: 'x',
-            sunset: '2027-06-05'
+            sunset: '2027-06-05',
           },
-          'app:gone': { owner: '@a', reason: 'x', sunset: '2027-06-05' }
-        }
-      })
+          'app:gone': { owner: '@a', reason: 'x', sunset: '2027-06-05' },
+        },
+      }),
     )
     expect(problems.join('\n')).toContain('app:workflow_saved: exception needs')
     expect(problems.join('\n')).toContain('app:gone: exception for a name')
@@ -167,8 +167,8 @@ describe('compareBaselines', () => {
     const head = baseline({
       events: {
         'TelemetryEvents.WORKFLOW_SAVED': 'app:workflow_saved',
-        'TelemetryEvents.WORKFLOW_RENAMED': 'app:workflow_renamed'
-      }
+        'TelemetryEvents.WORKFLOW_RENAMED': 'app:workflow_renamed',
+      },
     })
     expect(compareBaselines(baseline(), head)).toEqual([])
   })
@@ -177,8 +177,8 @@ describe('compareBaselines', () => {
     const base = baseline({
       events: {
         'TelemetryEvents.WORKFLOW_SAVED': 'app:workflow_saved',
-        'TelemetryEvents.WORKFLOW_OPENED': 'app:workflow_opened'
-      }
+        'TelemetryEvents.WORKFLOW_OPENED': 'app:workflow_opened',
+      },
     })
     const head = baseline({
       rules: { requirePastTense: false, domains: null },
@@ -187,15 +187,15 @@ describe('compareBaselines', () => {
         'app:workflow_stored': {
           owner: '@a',
           reason: 'x',
-          sunset: '2027-06-05'
-        }
-      }
+          sunset: '2027-06-05',
+        },
+      },
     })
     expect(compareBaselines(base, head)).toEqual([
       'renamed TelemetryEvents.WORKFLOW_SAVED from app:workflow_saved to app:workflow_stored',
       'removed TelemetryEvents.WORKFLOW_OPENED (app:workflow_opened)',
       'new exception app:workflow_stored',
-      'changed naming rules'
+      'changed naming rules',
     ])
   })
 })
@@ -203,19 +203,19 @@ describe('compareBaselines', () => {
 describe('compareBaselines on exceptions and rules', () => {
   const exception = { owner: '@a', reason: 'x', sunset: '2027-06-05' }
   const withException = baseline({
-    exceptions: { 'app:workflow_saved': exception }
+    exceptions: { 'app:workflow_saved': exception },
   })
 
   it.for([
     ['sunset', { ...exception, sunset: '2099-01-01' }],
     ['owner', { ...exception, owner: '@b' }],
-    ['reason', { ...exception, reason: '' }]
+    ['reason', { ...exception, reason: '' }],
   ] as const)('needs the label when an exception %s changes', ([, edited]) => {
     expect(
       compareBaselines(
         withException,
-        baseline({ exceptions: { 'app:workflow_saved': edited } })
-      )
+        baseline({ exceptions: { 'app:workflow_saved': edited } }),
+      ),
     ).toEqual(['changed exception app:workflow_saved'])
   })
 
@@ -223,12 +223,12 @@ describe('compareBaselines on exceptions and rules', () => {
     expect(
       compareBaselines(
         baseline({
-          rules: { requirePastTense: true, domains: ['app', 'agent'] }
+          rules: { requirePastTense: true, domains: ['app', 'agent'] },
         }),
         baseline({
-          rules: { domains: ['agent', 'app'], requirePastTense: true }
-        })
-      )
+          rules: { domains: ['agent', 'app'], requirePastTense: true },
+        }),
+      ),
     ).toEqual([])
   })
 })
@@ -238,11 +238,11 @@ describe('expiredExceptions', () => {
     const withExceptions = baseline({
       exceptions: {
         'app:old': { owner: '@a', reason: 'x', sunset: '2027-01-01' },
-        'app:new': { owner: '@b', reason: 'x', sunset: '2027-06-05' }
-      }
+        'app:new': { owner: '@b', reason: 'x', sunset: '2027-06-05' },
+      },
     })
     expect(expiredExceptions(withExceptions, '2027-03-01')).toEqual([
-      expect.stringContaining('app:old')
+      expect.stringContaining('app:old'),
     ])
   })
 })

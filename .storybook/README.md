@@ -61,8 +61,8 @@ const meta: Meta<typeof MyComponent> = {
   title: 'Components/MyComponent',
   component: MyComponent,
   parameters: {
-    layout: 'centered'
-  }
+    layout: 'centered',
+  },
 }
 
 export default meta
@@ -70,15 +70,15 @@ type Story = StoryObj<typeof meta>
 
 export const Default: Story = {
   args: {
-    title: 'Hello World'
-  }
+    title: 'Hello World',
+  },
 }
 
 export const WithVariant: Story = {
   args: {
     title: 'Variant Example',
-    variant: 'secondary'
-  }
+    variant: 'secondary',
+  },
 }
 ```
 
@@ -147,20 +147,20 @@ export const WithVariant: Story = {
 // Example: Testing different component states
 export const Loading: Story = {
   args: {
-    isLoading: true
-  }
+    isLoading: true,
+  },
 }
 
 export const Error: Story = {
   args: {
-    error: 'Failed to load data'
-  }
+    error: 'Failed to load data',
+  },
 }
 
 export const WithLongText: Story = {
   args: {
-    description: 'Very long description that might cause layout issues...'
-  }
+    description: 'Very long description that might cause layout issues...',
+  },
 }
 ```
 

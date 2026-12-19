@@ -63,7 +63,7 @@ describe('toConcreteWidget', () => {
       type: 'button' as const,
       value: undefined,
       clicked: false,
-      y: 0
+      y: 0,
     }
 
     const result = new ButtonWidget(widget, node)
@@ -80,7 +80,7 @@ describe('toConcreteWidget', () => {
       type: 'text',
       value: 'hello',
       options: {},
-      y: 0
+      y: 0,
     }
 
     const result = toConcreteWidget(widget, node)
@@ -96,7 +96,7 @@ describe('toConcreteWidget', () => {
       type: 'legacy_test',
       value: 0,
       options: {},
-      y: 0
+      y: 0,
     }
 
     const result = toConcreteWidget(widget, node)
@@ -112,7 +112,7 @@ describe('toConcreteWidget', () => {
       name: 'ghost',
       type: 'GHOST',
       value: 0,
-      y: 0
+      y: 0,
     })
 
     const result = toConcreteWidget(widget, node)
@@ -130,7 +130,7 @@ describe('toConcreteWidget', () => {
       type: 'legacy_test',
       value: 0,
       options: {},
-      y: 0
+      y: 0,
     })
 
     const result = toConcreteWidget(widget, node)
@@ -147,7 +147,7 @@ describe('toConcreteWidget', () => {
       type: 'legacy_test',
       value: 0,
       options: {},
-      y: 0
+      y: 0,
     }
     Object.defineProperty(widget, 'name', { configurable: false })
 
@@ -188,7 +188,7 @@ describe('toConcreteWidget', () => {
       type: 'number',
       value: 20,
       options: {},
-      y: 0
+      y: 0,
     }
 
     const result = toConcreteWidget(widget, node)
@@ -207,7 +207,7 @@ describe('toConcreteWidget', () => {
       type: 'number',
       value: 20,
       options: {},
-      y: 0
+      y: 0,
     }
 
     const result = toConcreteWidget(widget, node)
@@ -229,23 +229,23 @@ describe('toConcreteWidget', () => {
       value: 20,
       options: {},
       y: 0,
-      hidden: true
+      hidden: true,
     }
 
     const result = toConcreteWidget(widget, node)
 
     expect(Object.keys(result)).toContain('hidden')
     expect(Object.fromEntries(Object.entries(result))).toMatchObject({
-      hidden: true
+      hidden: true,
     })
     expect(Object.getOwnPropertyDescriptor(result, 'hidden')).toEqual(
-      expect.objectContaining({ enumerable: true, get: expect.any(Function) })
+      expect.objectContaining({ enumerable: true, get: expect.any(Function) }),
     )
     expect(JSON.stringify(result, ['hidden'])).toBe('{"hidden":true}')
 
     result.hidden = false
     expect(Object.fromEntries(Object.entries(result))).toMatchObject({
-      hidden: false
+      hidden: false,
     })
   })
 
@@ -259,7 +259,7 @@ describe('toConcreteWidget', () => {
       type: 'number',
       value: 20,
       options: {},
-      y: 0
+      y: 0,
     }
 
     const result = toConcreteWidget(widget, node)

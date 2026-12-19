@@ -1,6 +1,6 @@
 import type {
   NodeExecutionOutput,
-  ResultItem
+  ResultItem,
 } from '@comfyorg/api-client/executionTypes'
 import { zResultItem } from '@comfyorg/api-client/executionTypes'
 import type { AugmentedResultItem } from './resultItem'
@@ -21,7 +21,7 @@ function isResultItem(item: unknown, mediaType: string): item is ResultItem {
 
 export function parseNodeOutput(
   nodeId: string | number,
-  nodeOutput: Record<string, unknown> | null | undefined
+  nodeOutput: Record<string, unknown> | null | undefined,
 ): AugmentedResultItem[] {
   if (!nodeOutput) return []
 
@@ -31,7 +31,7 @@ export function parseNodeOutput(
       .map((item) =>
         mediaType === 'text' && typeof item === 'string'
           ? { content: item }
-          : item
+          : item,
       )
       .filter((item) => isResultItem(item, mediaType))
       .map((item) => ({
@@ -39,15 +39,15 @@ export function parseNodeOutput(
         ...item,
         filename: item.filename ?? '',
         mediaType,
-        nodeId
+        nodeId,
       }))
   })
 }
 
 export function parseTaskOutput(
-  taskOutput: Record<string, NodeExecutionOutput | null | undefined>
+  taskOutput: Record<string, NodeExecutionOutput | null | undefined>,
 ): AugmentedResultItem[] {
   return Object.entries(taskOutput).flatMap(([nodeId, nodeOutput]) =>
-    parseNodeOutput(nodeId, nodeOutput)
+    parseNodeOutput(nodeId, nodeOutput),
   )
 }

@@ -19,11 +19,11 @@ const PORTAL_URL = 'https://billing.stripe.test/session'
 
 async function renderPaymentMethods(
   query: string,
-  options: FakeBillingClientOptions = {}
+  options: FakeBillingClientOptions = {},
 ) {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: SURFACE_PATH, component: PaymentMethodsView }]
+    routes: [{ path: SURFACE_PATH, component: PaymentMethodsView }],
   })
   const fake = createFakeBillingClient(options)
   await router.push(`${SURFACE_PATH}?${query}`)
@@ -31,8 +31,8 @@ async function renderPaymentMethods(
   render(PaymentMethodsView, {
     global: {
       plugins: [createBillingI18n(), router],
-      provide: { [BILLING_CLIENT_KEY]: fake.client }
-    }
+      provide: { [BILLING_CLIENT_KEY]: fake.client },
+    },
   })
   return { ...fake, router }
 }
@@ -61,7 +61,7 @@ describe('PaymentMethodsView', () => {
 
     await vi.waitFor(() => expect(assign).toHaveBeenCalledWith(PORTAL_URL))
     expect(fake.openPaymentPortal).toHaveBeenCalledWith({
-      returnUrl: expect.stringContaining('portal=return')
+      returnUrl: expect.stringContaining('portal=return'),
     })
     expect(fake.readPaymentMethods).not.toHaveBeenCalled()
   })
@@ -73,10 +73,10 @@ describe('PaymentMethodsView', () => {
 
     expect(fake.openPaymentPortal).not.toHaveBeenCalled()
     expect(fake.router.currentRoute.value.fullPath).toBe(
-      `${SURFACE_PATH}?${ENTRY_QUERY}`
+      `${SURFACE_PATH}?${ENTRY_QUERY}`,
     )
     expect(
-      screen.getByRole('button', { name: 'Manage payment methods' })
+      screen.getByRole('button', { name: 'Manage payment methods' }),
     ).toBeInTheDocument()
   })
 
@@ -86,7 +86,7 @@ describe('PaymentMethodsView', () => {
     await portalReturnHandled(fake.router)
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Manage payment methods' })
+      screen.getByRole('button', { name: 'Manage payment methods' }),
     )
 
     expect(assign).toHaveBeenCalledWith(PORTAL_URL)
@@ -94,14 +94,14 @@ describe('PaymentMethodsView', () => {
 
   it('explains a portal it could not open and offers to try again', async () => {
     await renderPaymentMethods(ENTRY_QUERY, {
-      portal: { status: 'error', code: 'NOT_FOUND', httpStatus: 404 }
+      portal: { status: 'error', code: 'NOT_FOUND', httpStatus: 404 },
     })
 
     expect(
-      await screen.findByText("We couldn't find that billing record.")
+      await screen.findByText("We couldn't find that billing record."),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Manage payment methods' })
+      screen.getByRole('button', { name: 'Manage payment methods' }),
     ).toBeInTheDocument()
     expect(screen.queryByText('Opening your payment methods…')).toBeNull()
   })
@@ -120,15 +120,15 @@ describe('PaymentMethodsView', () => {
           stage: 'opened',
           outcome: 'pending',
           target: 'payment_methods',
-          billing_client: 'sdk'
-        }
+          billing_client: 'sdk',
+        },
       ])
     })
 
     it('reports a portal it could not open as a failed open', async () => {
       const sent = trackedBillingEvents()
       await renderPaymentMethods(ENTRY_QUERY, {
-        portal: { status: 'error', code: 'NOT_FOUND', httpStatus: 404 }
+        portal: { status: 'error', code: 'NOT_FOUND', httpStatus: 404 },
       })
 
       await vi.waitFor(() => {
@@ -139,8 +139,8 @@ describe('PaymentMethodsView', () => {
             outcome: 'failure',
             target: 'payment_methods',
             billing_client: 'sdk',
-            failure_category: 'api_rejected'
-          }
+            failure_category: 'api_rejected',
+          },
         ])
       })
     })
@@ -157,8 +157,8 @@ describe('PaymentMethodsView', () => {
           stage: 'returned',
           outcome: 'pending',
           target: 'payment_methods',
-          billing_client: 'sdk'
-        }
+          billing_client: 'sdk',
+        },
       ])
     })
   })

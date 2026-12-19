@@ -4,7 +4,7 @@
     :class="
       cn(
         'transition-[height] duration-200 ease-out motion-reduce:transition-none',
-        lockedHeight !== undefined && 'overflow-hidden'
+        lockedHeight !== undefined && 'overflow-hidden',
       )
     "
     :style="
@@ -24,7 +24,7 @@
 import {
   useResizeObserver,
   usePreferredReducedMotion,
-  useTimeoutFn
+  useTimeoutFn,
 } from '@vueuse/core'
 import { nextTick, ref, useTemplateRef } from 'vue'
 
@@ -39,7 +39,7 @@ const lockedHeight = ref<number>()
 let settledHeight: number | undefined
 
 const fallback = useTimeoutFn(() => settle(), SETTLE_FALLBACK_MS, {
-  immediate: false
+  immediate: false,
 })
 
 function settle(event?: TransitionEvent): void {

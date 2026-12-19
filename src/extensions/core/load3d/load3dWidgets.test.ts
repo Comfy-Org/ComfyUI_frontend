@@ -17,8 +17,8 @@ const { waitForLoad3d, markLoad3dSceneDirty, useLoad3dModule } = vi.hoisted(
   () => ({
     waitForLoad3d: vi.fn(),
     markLoad3dSceneDirty: vi.fn(),
-    useLoad3dModule: { unavailable: false }
-  })
+    useLoad3dModule: { unavailable: false },
+  }),
 )
 
 vi.mock(import('@/extensions/core/load3d/composables/useLoad3d'), () => ({
@@ -27,15 +27,15 @@ vi.mock(import('@/extensions/core/load3d/composables/useLoad3d'), () => ({
     if (useLoad3dModule.unavailable)
       throw new TypeError('Failed to fetch dynamically imported module')
     return markLoad3dSceneDirty
-  }
+  },
 }))
 vi.mock(import('@/extensions/core/load3d/Load3dUtils'), () => ({
   default: fromAny({
     splitFilePath: (path: string) => ['', path],
     getResourceURL: () => '/view',
     uploadFile: vi.fn(),
-    uploadMultipleFiles: vi.fn()
-  })
+    uploadMultipleFiles: vi.fn(),
+  }),
 }))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/i18n'))
@@ -64,7 +64,7 @@ function captureFileInputs() {
 
 function dropEvent({
   files = [],
-  assetInfo
+  assetInfo,
 }: {
   files?: File[]
   assetInfo?: object
@@ -77,8 +77,8 @@ function dropEvent({
       items: files.map(() => ({ kind: 'file' })),
       files,
       types: assetInfo ? [MIME_ASSET_INFO] : ['Files'],
-      getData: (format: string) => data[format] ?? ''
-    }
+      getData: (format: string) => data[format] ?? '',
+    },
   })
 }
 
@@ -101,14 +101,14 @@ describe('load3dWidgets LOAD_3D', () => {
         'upload 3d model',
         'upload extra resources',
         'clear',
-        'image'
-      ]
+        'image',
+      ],
     },
     {
       comfyClass: 'Preview3DAdvanced',
       widgets: [],
-      expected: ['viewport_state']
-    }
+      expected: ['viewport_state'],
+    },
   ])(
     'adds $expected to a $comfyClass node',
     ({ comfyClass, widgets, expected }) => {
@@ -117,14 +117,32 @@ describe('load3dWidgets LOAD_3D', () => {
       load3dWidgets.LOAD_3D(node, 'image', ['LOAD_3D', {}], app)
 
       expect(node.widgets?.map(({ name }) => name)).toEqual(expected)
-    }
+    },
+  )
+
+  it.for([
+    { type: 'LOAD_3D', minHeight: 280 },
+    { type: 'PREVIEW_3D', minHeight: 280 },
+    { type: 'LOAD_3D_ADVANCED', minHeight: 280 },
+    { type: 'CAMERA_INFO_STATE', minHeight: 300 },
+    { type: 'CAMERA_ANGLE_VIEW', minHeight: 300 },
+  ])(
+    'keeps the $type viewport row at least $minHeight px tall',
+    ({ type, minHeight }) => {
+      const node = makeNode('Preview3DAdvanced', [])
+
+      load3dWidgets[type](node, 'view', [type, {}], app)
+
+      const viewport = node.widgets?.at(-1)
+      expect(viewport?.computeLayoutSize?.(node).minHeight).toBe(minHeight)
+    },
   )
 
   it('uploads the chosen model to input/3d, selects it and loads it into the viewer', async () => {
     const node = makeNode('Load3D', ['model_file'])
     const load3d = { loadModel: vi.fn().mockResolvedValue('loaded') }
     waitForLoad3d.mockImplementation((cb: (l: typeof load3d) => void) =>
-      cb(load3d)
+      cb(load3d),
     )
     vi.mocked(Load3dUtils.uploadFile).mockResolvedValue('3d/model.glb')
     const fileInputs = captureFileInputs()
@@ -136,7 +154,7 @@ describe('load3dWidgets LOAD_3D', () => {
 
     expect(Load3dUtils.uploadFile).toHaveBeenCalledWith(file, '3d')
     expect(node.widgets?.find(({ name }) => name === 'model_file')?.value).toBe(
-      '3d/model.glb'
+      '3d/model.glb',
     )
     expect(load3d.loadModel).toHaveBeenCalledOnce()
     expect(markLoad3dSceneDirty).toHaveBeenCalledWith(node)
@@ -149,9 +167,9 @@ describe('load3dWidgets LOAD_3D', () => {
     waitForLoad3d.mockImplementation(
       (cb: (l: { loadModel: () => Promise<never> }) => Promise<void>) => {
         loadFailed = cb({
-          loadModel: () => Promise.reject(new Error('bad glb'))
+          loadModel: () => Promise.reject(new Error('bad glb')),
         })
-      }
+      },
     )
     vi.mocked(Load3dUtils.uploadFile).mockResolvedValue('model.glb')
     const fileInputs = captureFileInputs()
@@ -162,7 +180,7 @@ describe('load3dWidgets LOAD_3D', () => {
     await loadFailed
 
     expect(useToast().toasts.map(({ kind, title }) => [kind, title])).toEqual([
-      ['warning', 'toastMessages.failedToLoadModel']
+      ['warning', 'toastMessages.failedToLoadModel'],
     ])
   })
   it('keeps the model when clearing cannot load the 3D module, and clears it on retry', async () => {
@@ -177,15 +195,15 @@ describe('load3dWidgets LOAD_3D', () => {
     await vi.waitFor(() =>
       expect(reportError).toHaveBeenCalledWith(
         expect.any(TypeError),
-        expect.objectContaining({ errorType: 'error_loading_3d_extensions' })
-      )
+        expect.objectContaining({ errorType: 'error_loading_3d_extensions' }),
+      ),
     )
     expect(modelWidget.value).toBe('3d/model.glb')
 
     useLoad3dModule.unavailable = false
     clearButton.callback?.(clearButton.value)
     await vi.waitFor(() =>
-      expect(markLoad3dSceneDirty).toHaveBeenCalledWith(node)
+      expect(markLoad3dSceneDirty).toHaveBeenCalledWith(node),
     )
     expect(modelWidget.value).toBe(LOAD3D_NONE_MODEL)
   })
@@ -201,7 +219,7 @@ describe('load3dWidgets model drop onto the node', () => {
         node,
         'viewport_state',
         ['LOAD_3D_ADVANCED', {}],
-        app
+        app,
       )
     return node
   }
@@ -218,7 +236,7 @@ describe('load3dWidgets model drop onto the node', () => {
       expect(claimed).toBe(true)
       expect(Load3dUtils.uploadFile).toHaveBeenCalledWith(file, '3d')
       expect(modelValue(node)).toBe('3d/dropped.glb')
-    }
+    },
   )
 
   it.for(['Load3D', 'Load3DAdvanced'] as const)(
@@ -228,17 +246,17 @@ describe('load3dWidgets model drop onto the node', () => {
 
       const claimed = await node.onDragDrop?.(
         dropEvent({
-          assetInfo: { filename: 'mesh.glb', subfolder: '3d', type: 'output' }
-        })
+          assetInfo: { filename: 'mesh.glb', subfolder: '3d', type: 'output' },
+        }),
       )
 
       expect(claimed).toBe(true)
       expect(Load3dUtils.uploadFile).not.toHaveBeenCalled()
       expect(modelValue(node)).toBe('3d/mesh.glb [output]')
       expect(
-        node.widgets?.find(({ name }) => name === 'model_file')?.options.values
+        node.widgets?.find(({ name }) => name === 'model_file')?.options.values,
       ).toContain('3d/mesh.glb [output]')
-    }
+    },
   )
 
   it('warns and keeps the model when the dropped asset is not a 3D model', async () => {
@@ -248,13 +266,13 @@ describe('load3dWidgets model drop onto the node', () => {
 
     await node.onDragDrop?.(
       dropEvent({
-        assetInfo: { filename: 'photo.png', subfolder: '', type: 'output' }
-      })
+        assetInfo: { filename: 'photo.png', subfolder: '', type: 'output' },
+      }),
     )
 
     expect(modelWidget.value).toBe('3d/kept.glb')
     expect(useToast().toasts.map(({ kind, title }) => [kind, title])).toEqual([
-      ['warning', 'load3d.unsupportedFileType']
+      ['warning', 'load3d.unsupportedFileType'],
     ])
   })
 
@@ -262,7 +280,7 @@ describe('load3dWidgets model drop onto the node', () => {
     const node = makeLoad3dNode('Load3D')
 
     const claimed = await node.onDragDrop?.(
-      dropEvent({ files: [new File(['x'], 'photo.png')] })
+      dropEvent({ files: [new File(['x'], 'photo.png')] }),
     )
 
     expect(claimed).toBe(false)
@@ -283,8 +301,8 @@ describe('load3dWidgets model changes in the undo history', () => {
     const snapshots: unknown[] = []
     useWorkflowStore().activeWorkflow = fromPartial({
       changeTracker: {
-        captureCanvasState: () => snapshots.push(modelValue(node))
-      }
+        captureCanvasState: () => snapshots.push(modelValue(node)),
+      },
     })
     return snapshots
   }
@@ -301,7 +319,7 @@ describe('load3dWidgets model changes in the undo history', () => {
     vi.mocked(Load3dUtils.uploadFile).mockResolvedValue('3d/dropped.glb')
 
     await node.onDragDrop?.(
-      dropEvent({ files: [new File(['x'], 'dropped.glb')] })
+      dropEvent({ files: [new File(['x'], 'dropped.glb')] }),
     )
 
     expect(snapshots).toEqual(['3d/dropped.glb'])
@@ -313,8 +331,8 @@ describe('load3dWidgets model changes in the undo history', () => {
 
     await node.onDragDrop?.(
       dropEvent({
-        assetInfo: { filename: 'mesh.glb', subfolder: '', type: 'output' }
-      })
+        assetInfo: { filename: 'mesh.glb', subfolder: '', type: 'output' },
+      }),
     )
 
     expect(snapshots).toEqual(['mesh.glb [output]'])
@@ -350,8 +368,8 @@ describe('load3dWidgets model changes in the undo history', () => {
 
     await node.onDragDrop?.(
       dropEvent({
-        assetInfo: { filename: 'photo.png', subfolder: '', type: 'output' }
-      })
+        assetInfo: { filename: 'photo.png', subfolder: '', type: 'output' },
+      }),
     )
 
     expect(snapshots).toEqual([])

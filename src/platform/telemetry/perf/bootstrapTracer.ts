@@ -83,7 +83,7 @@ const SAFE_ERROR_NAMES = new Set([
   'SyntaxError',
   'TypeError',
   'UnauthorizedError',
-  'URIError'
+  'URIError',
 ])
 
 function safeErrorName(error: unknown): string {
@@ -110,14 +110,14 @@ const BOOTSTRAP_PHASES = {
     'local-auth',
     'firebase-init',
     'router',
-    'sentry-init'
+    'sentry-init',
   ],
   'auth-gate': [
     'initialized',
     'identity',
     'sign-in',
     'user-store',
-    'needs-login'
+    'needs-login',
   ],
   bootstrap: [
     'settings',
@@ -135,8 +135,8 @@ const BOOTSTRAP_PHASES = {
     'extensions',
     'vue-node-defs',
     'extensions-setup',
-    'workflow-restore'
-  ]
+    'workflow-restore',
+  ],
 } as const satisfies Record<string, readonly string[]>
 
 type BootstrapPhaseNamespace = keyof typeof BOOTSTRAP_PHASES
@@ -179,7 +179,7 @@ class HiddenTimeMeter {
       'visibilitychange',
       () =>
         this._record(document.visibilityState === 'hidden', performance.now()),
-      { signal: this._listening.signal }
+      { signal: this._listening.signal },
     )
   }
 
@@ -241,7 +241,7 @@ export class BootstrapTracer {
     this._timings.push({
       name: phase,
       startMs: Math.round(span.startMs),
-      durationMs: Math.round(durationMs)
+      durationMs: Math.round(durationMs),
     })
     return durationMs
   }
@@ -277,7 +277,7 @@ export class BootstrapTracer {
     this._timings.push({
       name: phase,
       startMs: 0,
-      durationMs: Math.round(durationMs)
+      durationMs: Math.round(durationMs),
     })
   }
 
@@ -315,7 +315,7 @@ export class BootstrapTracer {
 
   complete(
     outcome: 'completed' | 'failed' = 'completed',
-    terminal?: { error: unknown }
+    terminal?: { error: unknown },
   ): void {
     if (this._completed) return
     this._completed = true
@@ -330,14 +330,14 @@ export class BootstrapTracer {
   }
 
   private _failureCause(
-    terminal: { error: unknown } | undefined
+    terminal: { error: unknown } | undefined,
   ): Pick<BootstrapCompleteMetadata, 'failure_phase' | 'failure_error'> {
     const newestOpen = Array.from(this._spans.keys()).at(-1)
     if (terminal) {
       return {
         failure_phase:
           this._failurePhases.get(terminal.error) ?? newestOpen ?? 'untraced',
-        failure_error: safeErrorName(terminal.error)
+        failure_error: safeErrorName(terminal.error),
       }
     }
     const first = this._failurePhases.entries().next().value
@@ -345,7 +345,7 @@ export class BootstrapTracer {
       const [error, phase] = first
       return {
         failure_phase: phase,
-        failure_error: safeErrorName(error)
+        failure_error: safeErrorName(error),
       }
     }
     return { failure_phase: newestOpen ?? 'untraced' }
@@ -381,7 +381,10 @@ export class BootstrapTracer {
   private _report(
     outcome: BootstrapCompleteMetadata['outcome'],
     pending?: BootstrapPhase[],
-    failure?: Pick<BootstrapCompleteMetadata, 'failure_phase' | 'failure_error'>
+    failure?: Pick<
+      BootstrapCompleteMetadata,
+      'failure_phase' | 'failure_error'
+    >,
   ): void {
     try {
       const totalMs = Math.round(performance.now())
@@ -396,7 +399,7 @@ export class BootstrapTracer {
         visible_ms: totalMs - hiddenMs,
         phases: Object.fromEntries(rows.map((r) => [r.name, r.durationMs])),
         ...(pending?.length ? { pending } : {}),
-        ...failure
+        ...failure,
       }
       getDatadogRum()?.addAction(TelemetryEvents.BOOTSTRAP_COMPLETE, metadata)
       useTelemetry()?.trackBootstrapComplete(metadata)
@@ -424,7 +427,7 @@ export class BootstrapTracer {
           .map((r) => `  ${r.startMs}ms  ${r.name}: ${r.durationMs}ms`)
           .join('\n') +
         `\n  Total wall-clock: ${totalMs}ms` +
-        `\n  Untraced: ${untracedMs(rows, totalMs)}ms`
+        `\n  Untraced: ${untracedMs(rows, totalMs)}ms`,
     )
   }
 }

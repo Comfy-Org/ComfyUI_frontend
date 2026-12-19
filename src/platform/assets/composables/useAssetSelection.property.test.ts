@@ -18,7 +18,7 @@ vi.mock(import('@vueuse/core'), () => ({
     if (key === 'Control') return mockCtrlKey
     if (key === 'Meta') return mockMetaKey
     return ref(false)
-  }
+  },
 }))
 
 import { useAssetSelection } from './useAssetSelection'
@@ -31,8 +31,8 @@ function arbAssets(minLength = 1, maxLength = 20): fc.Arbitrary<AssetItem[]> {
     .uniqueArray(arbAssetId, { minLength, maxLength })
     .map((ids) =>
       ids.map((id) =>
-        fromPartial<AssetItem>({ id, name: `${id}.png`, tags: [] })
-      )
+        fromPartial<AssetItem>({ id, name: `${id}.png`, tags: [] }),
+      ),
     )
 }
 
@@ -60,8 +60,8 @@ describe('useAssetSelection properties', () => {
             for (const id of store.selectedAssetIds) {
               expect(visibleIds.has(id)).toBe(true)
             }
-          }
-        )
+          },
+        ),
       )
     })
 
@@ -82,8 +82,8 @@ describe('useAssetSelection properties', () => {
             for (const id of store.selectedAssetIds) {
               expect(initialIds.has(id)).toBe(true)
             }
-          }
-        )
+          },
+        ),
       )
     })
 
@@ -99,7 +99,7 @@ describe('useAssetSelection properties', () => {
           selection.reconcileSelection(assets)
 
           expect(store.selectedAssetIds.size).toBe(selectedIds.length)
-        })
+        }),
       )
     })
 
@@ -113,7 +113,7 @@ describe('useAssetSelection properties', () => {
           selection.reconcileSelection([])
 
           expect(store.selectedAssetIds.size).toBe(0)
-        })
+        }),
       )
     })
   })
@@ -128,7 +128,7 @@ describe('useAssetSelection properties', () => {
           const selected = selection.getSelectedAssets(assets)
 
           expect(selected.length).toBe(assets.length)
-        })
+        }),
       )
     })
   })
@@ -145,11 +145,11 @@ describe('useAssetSelection properties', () => {
               outputCount: fc.oneof(
                 fc.integer(),
                 fc.constant(undefined),
-                fc.constant(null)
-              )
+                fc.constant(null),
+              ),
             }),
-            { nil: undefined }
-          )
+            { nil: undefined },
+          ),
         })
         .map((r) => fromPartial<AssetItem>(r))
 
@@ -157,7 +157,7 @@ describe('useAssetSelection properties', () => {
         fc.property(arbAssetWithMeta, (asset) => {
           const selection = useAssetSelection()
           expect(selection.getOutputCount(asset)).toBeGreaterThanOrEqual(1)
-        })
+        }),
       )
     })
 
@@ -171,11 +171,11 @@ describe('useAssetSelection properties', () => {
             fc.record({
               outputCount: fc.oneof(
                 fc.integer({ min: 1, max: 100 }),
-                fc.constant(undefined)
-              )
+                fc.constant(undefined),
+              ),
             }),
-            { nil: undefined }
-          )
+            { nil: undefined },
+          ),
         })
         .map((r) => fromPartial<AssetItem>(r))
 
@@ -183,9 +183,9 @@ describe('useAssetSelection properties', () => {
         fc.property(fc.array(arbAssetWithMeta, { maxLength: 20 }), (assets) => {
           const selection = useAssetSelection()
           expect(selection.getTotalOutputCount(assets)).toBeGreaterThanOrEqual(
-            assets.length
+            assets.length,
           )
-        })
+        }),
       )
     })
   })

@@ -5,7 +5,7 @@ import type {
   BillingFailure,
   BillingPlansData,
   BillingResult,
-  PlansSnapshot
+  PlansSnapshot,
 } from '@comfyorg/account-core/billing'
 
 import type { BillingClient } from './billingClient'
@@ -66,6 +66,6 @@ export function usePlans(options: PlansOptions = {}): Plans {
     plans: shallowReadonly(plans),
     loading: shallowReadonly(loading),
     failure: shallowReadonly(failure),
-    refresh
+    refresh,
   }
 }

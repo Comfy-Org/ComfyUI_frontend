@@ -2,7 +2,9 @@ import { useEventListener } from '@vueuse/core'
 import { onUnmounted, ref } from 'vue'
 
 import type { LogsWsMessage } from '@comfyorg/api-client/executionTypes'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
+import { useLogSubscriptionStore } from '@/stores/logSubscriptionStore'
 import type { components } from '@comfyorg/api-client/generatedManagerTypes'
 
 const LOGS_MESSAGE_TYPE = 'logs'
@@ -22,11 +24,13 @@ export const useServerLogs = (options: UseServerLogsOptions = {}) => {
   const {
     ui_id,
     immediate = false,
-    messageFilter = (msg: string) => Boolean(msg.trim())
+    messageFilter = (msg: string) => Boolean(msg.trim()),
   } = options
 
+  const { setSubscribed } = useLogSubscriptionStore()
+  const subscription = Symbol('serverLogs')
   const logs = ref<string[]>([])
-  const isTaskStarted = ref(!ui_id) // If no ui_id, capture all logs immediately
+  const isTaskStarted = ref(!ui_id)
   let stopLogs: ReturnType<typeof useEventListener> | null = null
   let stopTaskDone: ReturnType<typeof useEventListener> | null = null
   let stopTaskStarted: ReturnType<typeof useEventListener> | null = null
@@ -62,21 +66,22 @@ export const useServerLogs = (options: UseServerLogsOptions = {}) => {
   }
 
   const start = async () => {
-    await api.subscribeLogs(true)
     stopLogs = useEventListener(api, LOGS_MESSAGE_TYPE, handleLogMessage)
 
     if (ui_id) {
       stopTaskStarted = useEventListener(
         api,
         MANAGER_WS_TASK_STARTED_NAME,
-        handleTaskStarted
+        handleTaskStarted,
       )
       stopTaskDone = useEventListener(
         api,
         MANAGER_WS_TASK_DONE_NAME,
-        handleTaskDone
+        handleTaskDone,
       )
     }
+
+    await setSubscribed(subscription, true)
   }
 
   const stopListening = async () => {
@@ -86,11 +91,16 @@ export const useServerLogs = (options: UseServerLogsOptions = {}) => {
     stopLogs = null
     stopTaskStarted = null
     stopTaskDone = null
-    await api.subscribeLogs(false)
+    await setSubscribed(subscription, false)
   }
 
   if (immediate) {
-    void start()
+    start().catch((error: unknown) => {
+      reportError(error, {
+        surface: 'platform',
+        errorType: 'failure_starting_server_log_stream',
+      })
+    })
   }
 
   onUnmounted(async () => {
@@ -101,6 +111,6 @@ export const useServerLogs = (options: UseServerLogsOptions = {}) => {
   return {
     logs,
     startListening: start,
-    stopListening
+    stopListening,
   }
 }

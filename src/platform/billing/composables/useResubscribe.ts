@@ -35,7 +35,7 @@ export function useResubscribe() {
       operation: 'resubscribe',
       stage: 'started',
       outcome: 'pending',
-      source
+      source,
     })
     isResubscribing.value = true
     try {
@@ -46,7 +46,7 @@ export function useResubscribe() {
           stage: 'succeeded',
           outcome: 'success',
           source,
-          duration_ms: Date.now() - startedAt
+          duration_ms: Date.now() - startedAt,
         })
       }
       toast.success(t('subscription.resubscribeSuccess'), { duration: 5000 })
@@ -61,11 +61,11 @@ export function useResubscribe() {
         source,
         failure_category: categorizeBillingApiError(error),
         ...(isWorkspaceResubscribe && {
-          duration_ms: Date.now() - startedAt
-        })
+          duration_ms: Date.now() - startedAt,
+        }),
       })
       toast.error(t('g.error'), {
-        description: serverMessage ?? t('subscription.resubscribeFailed')
+        description: serverMessage ?? t('subscription.resubscribeFailed'),
       })
       return { ok: false, serverMessage }
     } finally {

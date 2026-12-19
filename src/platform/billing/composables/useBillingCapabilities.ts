@@ -1,7 +1,7 @@
 import {
   createSharedComposable,
   defaultDocument,
-  useEventListener
+  useEventListener,
 } from '@vueuse/core'
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 
@@ -80,13 +80,13 @@ interface ActiveCapabilityRequest {
  */
 function readCapabilitiesResponse(
   signal: AbortSignal,
-  revalidating: boolean
+  revalidating: boolean,
 ): Promise<BillingCapabilitiesRead | undefined> {
   const rail = useBillingReadRail()
   if (rail === null) return billingApi.getBillingCapabilities(signal)
   return readOnRail(
     () => rail.readCapabilities({ signal, forceRefresh: revalidating }),
-    'getBillingCapabilities'
+    'getBillingCapabilities',
   )
 }
 
@@ -100,7 +100,7 @@ function useBillingCapabilitiesInternal() {
   const apiKeyAuthStore = useApiKeyAuthStore()
   const workspaceStore = useWorkspaceIdentity()
   const actorId = computed(
-    () => authStore.userId ?? apiKeyAuthStore.currentUser?.id
+    () => authStore.userId ?? apiKeyAuthStore.currentUser?.id,
   )
   const readState = shallowRef<CapabilityReadState>({ status: 'idle' })
   let initialized = false
@@ -128,181 +128,181 @@ function useBillingCapabilitiesInternal() {
     return state.response
   })
   const capabilities = computed(
-    () => resolvedResponse.value?.capabilities ?? null
+    () => resolvedResponse.value?.capabilities ?? null,
   )
   const hasResolvedCapabilities = computed(() => capabilities.value !== null)
   const canTopUp = computed(() => capabilities.value?.can_top_up ?? false)
   const canViewWorkspaceUsage = computed(() =>
     receiveServerFact(
       'can_view_workspace_usage',
-      capabilities.value?.can_view_workspace_usage ?? false
-    )
+      capabilities.value?.can_view_workspace_usage ?? false,
+    ),
   )
   const topUpDenial = computed(() =>
-    parseBillingTopUpDenial(resolvedResponse.value?.denied_reasons?.can_top_up)
+    parseBillingTopUpDenial(resolvedResponse.value?.denied_reasons?.can_top_up),
   )
   const canManageBilling = computed(() =>
     receiveServerFact(
       'can_manage_billing',
-      capabilities.value?.can_manage_billing ?? false
-    )
+      capabilities.value?.can_manage_billing ?? false,
+    ),
   )
   const canSubscribeSelfServe = computed(
-    () => capabilities.value?.can_subscribe_self_serve ?? false
+    () => capabilities.value?.can_subscribe_self_serve ?? false,
   )
   const canOpenPlans = computed(() =>
     receiveServerFact(
       'can_open_plans',
-      capabilities.value?.can_open_plans ?? false
-    )
+      capabilities.value?.can_open_plans ?? false,
+    ),
   )
   const openPlansDenial = computed(() =>
     receiveServerFact(
       'denied_reasons.can_open_plans',
-      resolvedResponse.value?.denied_reasons?.can_open_plans
-    )
+      resolvedResponse.value?.denied_reasons?.can_open_plans,
+    ),
   )
   const canCancel = computed(() => capabilities.value?.can_cancel ?? false)
   const canReactivate = computed(
-    () => capabilities.value?.can_reactivate ?? false
+    () => capabilities.value?.can_reactivate ?? false,
   )
   const canRevertScheduledChange = computed(() =>
     receiveServerFact(
       'can_revert_scheduled_change',
-      capabilities.value?.can_revert_scheduled_change ?? false
-    )
+      capabilities.value?.can_revert_scheduled_change ?? false,
+    ),
   )
   const canChangeSeats = computed(
-    () => capabilities.value?.can_change_seats ?? false
+    () => capabilities.value?.can_change_seats ?? false,
   )
   const canManageMembers = computed(() =>
     receiveServerFact(
       'can_manage_members',
-      capabilities.value?.can_manage_members ?? false
-    )
+      capabilities.value?.can_manage_members ?? false,
+    ),
   )
   const canInviteMembers = computed(() =>
     receiveServerFact(
       'can_invite_members',
-      capabilities.value?.can_invite_members ?? false
-    )
+      capabilities.value?.can_invite_members ?? false,
+    ),
   )
   const canDeleteWorkspace = computed(() =>
     receiveServerFact(
       'can_delete_workspace',
-      capabilities.value?.can_delete_workspace ?? false
-    )
+      capabilities.value?.can_delete_workspace ?? false,
+    ),
   )
   const deleteWorkspaceDenial = computed<string | undefined>(
-    () => resolvedResponse.value?.denied_reasons?.can_delete_workspace
+    () => resolvedResponse.value?.denied_reasons?.can_delete_workspace,
   )
   const canEditWorkspace = computed(() =>
     receiveServerFact(
       'can_edit_workspace',
-      capabilities.value?.can_edit_workspace ?? false
-    )
+      capabilities.value?.can_edit_workspace ?? false,
+    ),
   )
   const canLeaveWorkspace = computed(() =>
     receiveServerFact(
       'can_leave_workspace',
-      capabilities.value?.can_leave_workspace ?? false
-    )
+      capabilities.value?.can_leave_workspace ?? false,
+    ),
   )
   const leaveWorkspaceDenial = computed<string | undefined>(
-    () => resolvedResponse.value?.denied_reasons?.can_leave_workspace
+    () => resolvedResponse.value?.denied_reasons?.can_leave_workspace,
   )
   const canManageSubscription = computed(() =>
     receiveServerFact(
       'can_manage_subscription',
-      capabilities.value?.can_manage_subscription ?? false
-    )
+      capabilities.value?.can_manage_subscription ?? false,
+    ),
   )
   const canDowngradeToPersonal = computed(
-    () => capabilities.value?.can_downgrade_to_personal ?? false
+    () => capabilities.value?.can_downgrade_to_personal ?? false,
   )
   const canManageAutoTopUp = computed(() =>
     receiveServerFact(
       'can_manage_auto_top_up',
-      capabilities.value?.can_manage_auto_top_up ?? false
-    )
+      capabilities.value?.can_manage_auto_top_up ?? false,
+    ),
   )
   const canViewAutoTopUpCard = computed(() =>
     receiveServerFact(
       'can_view_auto_top_up',
-      capabilities.value?.can_view_auto_top_up ?? false
-    )
+      capabilities.value?.can_view_auto_top_up ?? false,
+    ),
   )
   const canViewAutoTopUpMemberNotice = computed(() =>
     receiveServerFact(
       'can_view_auto_top_up_member_notice',
-      capabilities.value?.can_view_auto_top_up_member_notice ?? false
-    )
+      capabilities.value?.can_view_auto_top_up_member_notice ?? false,
+    ),
   )
   const canViewProjectsOwnerNotice = computed(() =>
     receiveServerFact(
       'can_view_projects_owner_notice',
-      capabilities.value?.can_view_projects_owner_notice === true
-    )
+      capabilities.value?.can_view_projects_owner_notice === true,
+    ),
   )
   const autoTopUpEnabled = computed(() =>
     receiveServerFact(
       'auto_top_up_enabled',
-      resolvedResponse.value?.auto_top_up_enabled ?? false
-    )
+      resolvedResponse.value?.auto_top_up_enabled ?? false,
+    ),
   )
   const autoTopUpSetup = computed(
-    () => resolvedResponse.value?.auto_top_up_setup ?? null
+    () => resolvedResponse.value?.auto_top_up_setup ?? null,
   )
   const autoTopUpMemberView = computed(() =>
     receiveServerFact(
       'auto_top_up_member_view',
-      resolvedResponse.value?.auto_top_up_member_view ?? null
-    )
+      resolvedResponse.value?.auto_top_up_member_view ?? null,
+    ),
   )
   const canSetBudgets = computed(() =>
     receiveServerFact(
       'can_set_budgets',
-      capabilities.value?.can_set_budgets ?? false
-    )
+      capabilities.value?.can_set_budgets ?? false,
+    ),
   )
   const canRunWorkflows = computed(
-    () => capabilities.value?.can_run_workflows ?? false
+    () => capabilities.value?.can_run_workflows ?? false,
   )
   const planKind = computed(() =>
-    receiveServerFact('plan_kind', resolvedResponse.value?.plan_kind ?? null)
+    receiveServerFact('plan_kind', resolvedResponse.value?.plan_kind ?? null),
   )
   const paymentRecoveryAvailable = computed(() =>
     receiveServerFact(
       'payment_recovery_available',
-      resolvedResponse.value?.payment_recovery_available ?? false
-    )
+      resolvedResponse.value?.payment_recovery_available ?? false,
+    ),
   )
   const hasParkedBillingOperation = computed(() =>
     receiveServerFact(
       'has_parked_billing_operation',
-      resolvedResponse.value?.has_parked_billing_operation === true
-    )
+      resolvedResponse.value?.has_parked_billing_operation === true,
+    ),
   )
   const billingNoticeAudience = computed(() =>
     receiveServerFact(
       'billing_notice_audience',
-      resolvedResponse.value?.billing_notice_audience ?? null
-    )
+      resolvedResponse.value?.billing_notice_audience ?? null,
+    ),
   )
   const endingNoticeStartsAt = computed(() =>
     receiveServerFact(
       'ending_notice_starts_at',
-      resolvedResponse.value?.ending_notice_starts_at ?? null
-    )
+      resolvedResponse.value?.ending_notice_starts_at ?? null,
+    ),
   )
   const runWorkflowsDenial = computed(() =>
     receiveServerFact(
       'denied_reasons.can_run_workflows',
-      resolvedResponse.value?.denied_reasons?.can_run_workflows
-    )
+      resolvedResponse.value?.denied_reasons?.can_run_workflows,
+    ),
   )
   const runDeniedPaymentPastDue = computed(
-    () => runWorkflowsDenial.value === 'payment_past_due'
+    () => runWorkflowsDenial.value === 'payment_past_due',
   )
   const isReady = computed(() => {
     const state = readState.value
@@ -326,7 +326,7 @@ function useBillingCapabilitiesInternal() {
     useTelemetry()?.trackBillingEvent({
       operation: 'capability_read',
       stage: 'failed',
-      outcome: 'failure'
+      outcome: 'failure',
     })
   }
 
@@ -344,17 +344,17 @@ function useBillingCapabilitiesInternal() {
   /** Requires `readFailures` to already count this failure. */
   function unavailableState(
     authUid: string,
-    workspaceId: string
+    workspaceId: string,
   ): CapabilityReadState {
     const delay = Math.min(
       FALLBACK_REFRESH_DELAY_MS * 2 ** (readFailures - 1),
-      MAX_RETRY_DELAY_MS
+      MAX_RETRY_DELAY_MS,
     )
     return {
       status: 'unavailable',
       authUid,
       workspaceId,
-      retryAt: Date.now() + delay / 2 + Math.random() * (delay / 2)
+      retryAt: Date.now() + delay / 2 + Math.random() * (delay / 2),
     }
   }
 
@@ -473,7 +473,7 @@ function useBillingCapabilitiesInternal() {
       readState.value = {
         status: 'pending',
         authUid: userId,
-        workspaceId
+        workspaceId,
       }
     }
 
@@ -482,7 +482,7 @@ function useBillingCapabilitiesInternal() {
       try {
         const response = await readCapabilitiesResponse(
           controller.signal,
-          revalidating
+          revalidating,
         )
         if (
           requestId !== latestRequestId ||
@@ -499,7 +499,7 @@ function useBillingCapabilitiesInternal() {
           readState.value = priorSnapshot
             ? {
                 ...priorSnapshot,
-                refreshAt: Date.now() + FALLBACK_REFRESH_DELAY_MS
+                refreshAt: Date.now() + FALLBACK_REFRESH_DELAY_MS,
               }
             : unavailableState(userId, workspaceId)
           scheduleRefresh()
@@ -515,7 +515,7 @@ function useBillingCapabilitiesInternal() {
             authUid: userId,
             workspaceId,
             response,
-            refreshAt: nextRefreshAt(response)
+            refreshAt: nextRefreshAt(response),
           }
         } else {
           trackCapabilityReadFailed()
@@ -523,7 +523,7 @@ function useBillingCapabilitiesInternal() {
           readState.value = unavailableState(userId, workspaceId)
           reportWorkspaceScopeMismatch(
             workspaceId,
-            response.resolved_for.workspace_id
+            response.resolved_for.workspace_id,
           )
         }
         scheduleRefresh()
@@ -557,7 +557,7 @@ function useBillingCapabilitiesInternal() {
         if (priorSnapshot && !denied) {
           readState.value = {
             ...priorSnapshot,
-            refreshAt: Date.now() + FALLBACK_REFRESH_DELAY_MS
+            refreshAt: Date.now() + FALLBACK_REFRESH_DELAY_MS,
           }
         } else {
           readState.value = denied
@@ -583,9 +583,9 @@ function useBillingCapabilitiesInternal() {
               error instanceof WorkspaceApiError
                 ? (error.status ?? 'unknown')
                 : 'unknown',
-            outcome: denied ? 'denied' : 'unavailable'
+            outcome: denied ? 'denied' : 'unavailable',
           },
-          ...sessionEndedReporting(error)
+          ...sessionEndedReporting(error),
         })
       } finally {
         signal?.removeEventListener('abort', abortRequest)
@@ -604,7 +604,7 @@ function useBillingCapabilitiesInternal() {
       authUid: userId,
       workspaceId,
       controller,
-      promise
+      promise,
     }
     return promise
   }
@@ -634,13 +634,13 @@ function useBillingCapabilitiesInternal() {
     [
       () => actorId.value,
       () => workspaceStore.activeWorkspaceId,
-      () => workspaceStore.activeWorkspace?.role
+      () => workspaceStore.activeWorkspace?.role,
     ],
     () => {
       readFailures = 0
       resetRead()
       if (initialized) void fetchCapabilities()
-    }
+    },
   )
 
   watch(
@@ -655,7 +655,7 @@ function useBillingCapabilitiesInternal() {
       ) {
         void fetchCapabilities()
       }
-    }
+    },
   )
 
   return {
@@ -699,10 +699,10 @@ function useBillingCapabilitiesInternal() {
     hasResolvedCapabilities,
     snapshotAuthoritative,
     initialize,
-    refresh
+    refresh,
   }
 }
 
 export const useBillingCapabilities = createSharedComposable(
-  useBillingCapabilitiesInternal
+  useBillingCapabilitiesInternal,
 )

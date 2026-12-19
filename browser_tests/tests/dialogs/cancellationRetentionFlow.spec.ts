@@ -4,7 +4,7 @@ import { cloudAppFixture as test } from '@e2e/fixtures/cloudAppFixture'
 import type { CancellationFlowDialog } from '@e2e/fixtures/components/CancellationFlowDialog'
 import {
   CONTROL_ARM_FLOW,
-  OFFER_ARM_FLOW
+  OFFER_ARM_FLOW,
 } from '@e2e/fixtures/data/retentionFlow'
 import { RetentionFlowMockHelper } from '@e2e/fixtures/helpers/RetentionFlowMockHelper'
 
@@ -37,10 +37,10 @@ test.describe(
 
         expect(retention.events).toEqual([
           { session_id: OFFER_ARM_FLOW.session_id, event: 'flow_opened' },
-          { session_id: OFFER_ARM_FLOW.session_id, event: 'offer_shown' }
+          { session_id: OFFER_ARM_FLOW.session_id, event: 'offer_shown' },
         ])
         expect(retention.acceptRequests).toEqual([
-          { session_id: OFFER_ARM_FLOW.session_id }
+          { session_id: OFFER_ARM_FLOW.session_id },
         ])
         expect(retention.cancelRequests).toHaveLength(0)
       })
@@ -101,10 +101,10 @@ test.describe(
         await flow.waitForHidden()
 
         expect(retention.events).toEqual([
-          { session_id: CONTROL_ARM_FLOW.session_id, event: 'flow_opened' }
+          { session_id: CONTROL_ARM_FLOW.session_id, event: 'flow_opened' },
         ])
         expect(retention.cancelRequests).toHaveLength(1)
       })
     })
-  }
+  },
 )

@@ -5,7 +5,7 @@ const showDialog = vi.hoisted(() => vi.fn())
 
 import {
   registerSettingDialogComponent,
-  useSettingsDialog
+  useSettingsDialog,
 } from '@/platform/settings/composables/useSettingsDialog'
 
 const SettingDialogStub = { name: 'SettingDialogStub' }

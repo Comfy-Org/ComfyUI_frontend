@@ -10,7 +10,7 @@ const {
   removeLegacyCustomStorageState,
   runCommand,
   storageStateKey,
-  storageStatePath
+  storageStatePath,
 } = vi.hoisted(() => ({
   cleanupRecordedCode: vi.fn(),
   cleanupRecordingTemplate: vi.fn(),
@@ -24,10 +24,10 @@ const {
     stdout: Buffer.alloc(0),
     stderr: Buffer.alloc(0),
     status: 1,
-    signal: null
+    signal: null,
   })),
   storageStateKey: vi.fn(() => 'custom-key'),
-  storageStatePath: vi.fn((key: string) => `/state/storage-state.${key}.json`)
+  storageStatePath: vi.fn((key: string) => `/state/storage-state.${key}.json`),
 }))
 
 vi.mock(import('./template'), () => ({
@@ -40,14 +40,14 @@ vi.mock(import('./template'), () => ({
   recordingTarget,
   removeLegacyCustomStorageState,
   storageStateKey,
-  storageStatePath
+  storageStatePath,
 }))
 vi.mock(import('../checks/devServerUrl'), () => ({
-  devServerUrl: vi.fn(() => 'http://localhost:5173')
+  devServerUrl: vi.fn(() => 'http://localhost:5173'),
 }))
 vi.mock(import('../cli/run'), () => ({ runCommand }))
 vi.mock(import('../featureFlags'), () => ({
-  buildFfQuery: vi.fn(() => '')
+  buildFfQuery: vi.fn(() => ''),
 }))
 vi.mock(import('../ui/logger'), () => ({ box: vi.fn(), info: vi.fn() }))
 
@@ -61,13 +61,13 @@ describe('runRecording', () => {
       hint: '',
       script: 'dev',
       needsLocalBackend: false,
-      backendUrl: 'http://localhost:8100/'
+      backendUrl: 'http://localhost:8100/',
     } as const
 
     await runRecording({
       testName: 'custom backend',
       projectRoot: '/project',
-      distribution
+      distribution,
     })
 
     const storageStateFile = '/state/storage-state.custom-key.json'
@@ -75,12 +75,12 @@ describe('runRecording', () => {
     expect(storageStatePath).toHaveBeenCalledWith('custom-key')
     expect(removeLegacyCustomStorageState).toHaveBeenCalledOnce()
     expect(removeLegacyCustomStorageState).toHaveBeenCalledWith(
-      storageStateFile
+      storageStateFile,
     )
     expect(ensureStorageStateDir).toHaveBeenCalledWith(storageStateFile)
     expect(generateRecordingTemplate).toHaveBeenCalledWith(
       expect.objectContaining({ storageStateFile }),
-      '/project/browser_tests'
+      '/project/browser_tests',
     )
   })
 })

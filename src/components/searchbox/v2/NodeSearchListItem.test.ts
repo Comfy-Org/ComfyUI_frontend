@@ -9,7 +9,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 
 function renderItem(
-  props: Partial<ComponentProps<typeof NodeSearchListItem>> = {}
+  props: Partial<ComponentProps<typeof NodeSearchListItem>> = {},
 ) {
   return render(NodeSearchListItem, {
     props: { nodeDef: createMockNodeDef(), currentQuery: '', ...props },
@@ -18,10 +18,10 @@ function renderItem(
       stubs: {
         NodePricingBadge: {
           template: '<div data-testid="pricing-badge" />',
-          props: ['nodeDef']
-        }
-      }
-    }
+          props: ['nodeDef'],
+        },
+      },
+    },
   })
 }
 
@@ -29,7 +29,7 @@ describe('NodeSearchListItem', () => {
   it('renders node names as text rather than HTML', () => {
     const displayName = '<img src=x onerror=alert(1)>Node'
     renderItem({
-      nodeDef: createMockNodeDef({ display_name: displayName })
+      nodeDef: createMockNodeDef({ display_name: displayName }),
     })
 
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
@@ -43,8 +43,8 @@ describe('NodeSearchListItem', () => {
       renderItem({
         nodeDef: createMockNodeDef({
           name: 'KSamplerNode',
-          display_name: 'KSampler'
-        })
+          display_name: 'KSampler',
+        }),
       })
       expect(screen.getByText('KSamplerNode')).toBeInTheDocument()
     })
@@ -53,8 +53,8 @@ describe('NodeSearchListItem', () => {
       renderItem({
         nodeDef: createMockNodeDef({
           name: 'KSamplerNode',
-          display_name: 'KSampler'
-        })
+          display_name: 'KSampler',
+        }),
       })
       expect(screen.queryByText('KSamplerNode')).not.toBeInTheDocument()
     })
@@ -66,8 +66,8 @@ describe('NodeSearchListItem', () => {
         nodeDef: createMockNodeDef({
           name: 'SubgraphBlueprint.e21be61fc452df75e1324e3cc97c41fb0c01a08a5dad4dcd3a2ac118d8907025',
           display_name: 'My Blueprint',
-          python_module: 'blueprint'
-        })
+          python_module: 'blueprint',
+        }),
       })
       expect(screen.queryByTestId('node-id-badge')).not.toBeInTheDocument()
     })
@@ -77,7 +77,7 @@ describe('NodeSearchListItem', () => {
     it('renders description text', () => {
       renderItem({
         nodeDef: createMockNodeDef({ description: 'A sampler node' }),
-        showDescription: true
+        showDescription: true,
       })
       expect(screen.getByText('A sampler node')).toBeInTheDocument()
     })
@@ -87,7 +87,7 @@ describe('NodeSearchListItem', () => {
         true
       renderItem({
         nodeDef: createMockNodeDef({ category: 'sampling/advanced' }),
-        showDescription: true
+        showDescription: true,
       })
       expect(screen.getByText('sampling / advanced')).toBeInTheDocument()
     })
@@ -95,7 +95,7 @@ describe('NodeSearchListItem', () => {
     it('hides category by default', () => {
       renderItem({
         nodeDef: createMockNodeDef({ category: 'sampling' }),
-        showDescription: true
+        showDescription: true,
       })
       expect(screen.queryByText('sampling')).not.toBeInTheDocument()
     })
@@ -106,7 +106,7 @@ describe('NodeSearchListItem', () => {
       renderItem({
         nodeDef: createMockNodeDef({ python_module: 'nodes' }),
         showDescription: true,
-        showSourceBadge: true
+        showSourceBadge: true,
       })
       expect(screen.getByText('Comfy')).toBeInTheDocument()
     })
@@ -115,10 +115,10 @@ describe('NodeSearchListItem', () => {
       renderItem({
         nodeDef: createMockNodeDef({
           python_module: 'custom_nodes.my_extension',
-          display_name: 'CustomNode'
+          display_name: 'CustomNode',
         }),
         showDescription: true,
-        showSourceBadge: true
+        showSourceBadge: true,
       })
       expect(screen.getByText('my_extension')).toBeInTheDocument()
     })
@@ -127,7 +127,7 @@ describe('NodeSearchListItem', () => {
       renderItem({
         nodeDef: createMockNodeDef({ python_module: 'nodes' }),
         showDescription: true,
-        showSourceBadge: false
+        showSourceBadge: false,
       })
       expect(screen.queryByText('Comfy')).not.toBeInTheDocument()
     })
@@ -136,10 +136,10 @@ describe('NodeSearchListItem', () => {
       renderItem({
         nodeDef: createMockNodeDef({
           name: 'LoadImage',
-          python_module: 'nodes'
+          python_module: 'nodes',
         }),
         showDescription: true,
-        showSourceBadge: true
+        showSourceBadge: true,
       })
       expect(screen.getByText('Essentials')).toBeInTheDocument()
     })
@@ -148,10 +148,10 @@ describe('NodeSearchListItem', () => {
       renderItem({
         nodeDef: createMockNodeDef({
           name: 'NotCurated',
-          python_module: 'nodes'
+          python_module: 'nodes',
         }),
         showDescription: true,
-        showSourceBadge: true
+        showSourceBadge: true,
       })
       expect(screen.queryByText('Essentials')).not.toBeInTheDocument()
     })
@@ -160,10 +160,10 @@ describe('NodeSearchListItem', () => {
       renderItem({
         nodeDef: createMockNodeDef({
           python_module: 'custom_nodes.my_essentials',
-          essentials_category: 'essentials'
+          essentials_category: 'essentials',
         }),
         showDescription: true,
-        showSourceBadge: true
+        showSourceBadge: true,
       })
       expect(screen.getByText('my_essentials')).toBeInTheDocument()
     })
@@ -171,10 +171,10 @@ describe('NodeSearchListItem', () => {
     it('renders blueprint badge for blueprint node when showSourceBadge is true', () => {
       renderItem({
         nodeDef: createMockNodeDef({
-          python_module: 'blueprint.my_blueprint'
+          python_module: 'blueprint.my_blueprint',
         }),
         showDescription: true,
-        showSourceBadge: true
+        showSourceBadge: true,
       })
       expect(screen.getByText('Blueprint')).toBeInTheDocument()
     })
@@ -185,8 +185,8 @@ describe('NodeSearchListItem', () => {
       renderItem({
         nodeDef: createMockNodeDef({
           api_node: true,
-          category: 'api/image/BFL'
-        })
+          category: 'api/image/BFL',
+        }),
       })
       expect(screen.getByText('BFL')).toBeInTheDocument()
     })
@@ -195,8 +195,8 @@ describe('NodeSearchListItem', () => {
       renderItem({
         nodeDef: createMockNodeDef({
           api_node: false,
-          category: 'api/image/BFL'
-        })
+          category: 'api/image/BFL',
+        }),
       })
       expect(screen.queryByText('BFL')).not.toBeInTheDocument()
     })
@@ -221,7 +221,7 @@ describe('NodeSearchListItem', () => {
     it('does not show flags in description mode', () => {
       renderItem({
         nodeDef: createMockNodeDef({ deprecated: true, experimental: true }),
-        showDescription: true
+        showDescription: true,
       })
       expect(screen.queryByText('DEPR')).not.toBeInTheDocument()
       expect(screen.queryByText('BETA')).not.toBeInTheDocument()
@@ -234,7 +234,7 @@ describe('NodeSearchListItem', () => {
         'Comfy.NodeSearchBoxImpl.ShowNodeFrequency'
       ] = true
       vi.spyOn(useNodeFrequencyStore(), 'getNodeFrequency').mockReturnValue(
-        1500
+        1500,
       )
       renderItem({ nodeDef: createMockNodeDef() })
       const badge = screen.getByTestId('frequency-badge')
@@ -256,7 +256,7 @@ describe('NodeSearchListItem', () => {
         'Comfy.NodeSearchBoxImpl.ShowNodeFrequency'
       ] = false
       vi.spyOn(useNodeFrequencyStore(), 'getNodeFrequency').mockReturnValue(
-        9999
+        9999,
       )
       renderItem({ nodeDef: createMockNodeDef() })
       expect(screen.queryByTestId('frequency-badge')).not.toBeInTheDocument()
@@ -266,31 +266,31 @@ describe('NodeSearchListItem', () => {
   describe('bookmark icon', () => {
     it('shows bookmark icon when node is bookmarked', () => {
       useSettingStore().settingValues['Comfy.NodeLibrary.Bookmarks.V2'] = [
-        'TestNode'
+        'TestNode',
       ]
       renderItem({ nodeDef: createMockNodeDef({ name: 'TestNode' }) })
       expect(
-        screen.getByRole('img', { name: 'Bookmarked' })
+        screen.getByRole('img', { name: 'Bookmarked' }),
       ).toBeInTheDocument()
     })
 
     it('does not show bookmark icon when node is not bookmarked', () => {
       renderItem({ nodeDef: createMockNodeDef({ name: 'TestNode' }) })
       expect(
-        screen.queryByRole('img', { name: 'Bookmarked' })
+        screen.queryByRole('img', { name: 'Bookmarked' }),
       ).not.toBeInTheDocument()
     })
 
     it('hides bookmark icon when hideBookmarkIcon prop is true', () => {
       useSettingStore().settingValues['Comfy.NodeLibrary.Bookmarks.V2'] = [
-        'TestNode'
+        'TestNode',
       ]
       renderItem({
         nodeDef: createMockNodeDef({ name: 'TestNode' }),
-        hideBookmarkIcon: true
+        hideBookmarkIcon: true,
       })
       expect(
-        screen.queryByRole('img', { name: 'Bookmarked' })
+        screen.queryByRole('img', { name: 'Bookmarked' }),
       ).not.toBeInTheDocument()
     })
   })
@@ -299,20 +299,20 @@ describe('NodeSearchListItem', () => {
     it('wraps matching portion of display_name in a highlight span', () => {
       renderItem({
         nodeDef: createMockNodeDef({ display_name: 'KSampler Advanced' }),
-        currentQuery: 'Sampler'
+        currentQuery: 'Sampler',
       })
       expect(
-        screen.getByText('Sampler', { selector: 'span.highlight' })
+        screen.getByText('Sampler', { selector: 'span.highlight' }),
       ).toBeInTheDocument()
     })
 
     it('does not wrap anything when currentQuery is empty', () => {
       renderItem({
         nodeDef: createMockNodeDef({ display_name: 'KSampler' }),
-        currentQuery: ''
+        currentQuery: '',
       })
       expect(
-        screen.queryByText('KSampler', { selector: 'span.highlight' })
+        screen.queryByText('KSampler', { selector: 'span.highlight' }),
       ).not.toBeInTheDocument()
     })
   })
@@ -321,8 +321,8 @@ describe('NodeSearchListItem', () => {
     it('shows custom node source displayText in non-description mode', () => {
       renderItem({
         nodeDef: createMockNodeDef({
-          python_module: 'custom_nodes.my_extension'
-        })
+          python_module: 'custom_nodes.my_extension',
+        }),
       })
       expect(screen.getByText('my_extension')).toBeInTheDocument()
     })

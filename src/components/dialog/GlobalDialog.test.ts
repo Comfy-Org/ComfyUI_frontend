@@ -47,10 +47,10 @@ vi.mock<unknown>(
         handleAddCreditCard: vi.fn(),
         handleConfirmTransition: vi.fn(),
         handleTeamSubscribe: vi.fn(),
-        handleResubscribe: vi.fn()
-      })
+        handleResubscribe: vi.fn(),
+      }),
     }
-  }
+  },
 )
 
 vi.mock(
@@ -67,9 +67,9 @@ vi.mock(
       isUpdatingPayment: computed(() => false),
       payInvoiceAmount: computed(() => null),
       paymentRecoveryLock: computed(() => null),
-      refreshCapabilities: vi.fn()
-    })
-  })
+      refreshCapabilities: vi.fn(),
+    }),
+  }),
 )
 
 const i18n = createI18n({
@@ -82,7 +82,7 @@ const i18n = createI18n({
         close: 'Close',
         maximizeDialog: 'Maximize',
         restoreDialog: 'Restore',
-        save: 'Save'
+        save: 'Save',
       },
       builderToolbar: {
         app: 'App',
@@ -91,7 +91,7 @@ const i18n = createI18n({
         filename: 'Filename',
         nodeGraph: 'Node graph',
         nodeGraphDescription: 'Opens as node graph by default',
-        saveAs: 'Save as'
+        saveAs: 'Save as',
       },
       workspacePanel: {
         members: {
@@ -102,24 +102,24 @@ const i18n = createI18n({
             noLimit: 'No limit',
             warning: 'Already spent {credits}',
             invalidLimit: 'Invalid limit',
-            update: 'Update limit'
-          }
-        }
-      }
-    }
+            update: 'Update limit',
+          },
+        },
+      },
+    },
   },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 const Body = defineComponent({
   name: 'Body',
-  setup: () => () => h('p', { 'data-testid': 'body' }, 'body content')
+  setup: () => () => h('p', { 'data-testid': 'body' }, 'body content'),
 })
 
 function mountDialog() {
   return render(GlobalDialog, {
-    global: { plugins: [getActivePinia()!, i18n] }
+    global: { plugins: [getActivePinia()!, i18n] },
   })
 }
 
@@ -132,7 +132,7 @@ describe('GlobalDialog', () => {
       key: 'reka-not-closable',
       title: 'No close',
       component: Body,
-      dialogComponentProps: { closable: false }
+      dialogComponentProps: { closable: false },
     })
 
     await screen.findByRole('dialog')
@@ -146,7 +146,7 @@ describe('GlobalDialog', () => {
     store.showDialog({
       key: 'reka-closable',
       title: 'Closable',
-      component: Body
+      component: Body,
     })
 
     await screen.findByRole('dialog')
@@ -161,7 +161,7 @@ describe('GlobalDialog', () => {
       key: 'reka-headless',
       title: 'Hidden title',
       component: Body,
-      dialogComponentProps: { headless: true }
+      dialogComponentProps: { headless: true },
     })
 
     await screen.findByRole('dialog')
@@ -175,7 +175,7 @@ describe('GlobalDialog', () => {
     store.showDialog({
       key: 'reka-titled',
       title: 'Visible title',
-      component: Body
+      component: Body,
     })
 
     await screen.findByRole('dialog')
@@ -190,16 +190,16 @@ describe('GlobalDialog', () => {
         memberId: 'member-1',
         memberName: 'Jane',
         creditsUsed: 645,
-        currentLimit: 3000
+        currentLimit: 3000,
       },
-      name: 'Set a monthly credit limit for Jane'
+      name: 'Set a monthly credit limit for Jane',
     },
     {
       frame: 'a custom layout',
       component: CancellationStepLayout,
       props: { title: 'Cancel your plan', onClose: () => {} },
-      name: 'Cancel your plan'
-    }
+      name: 'Cancel your plan',
+    },
   ])(
     'names a headless dialog by the DialogTitle in $frame',
     async ({ component, props, name }) => {
@@ -209,11 +209,11 @@ describe('GlobalDialog', () => {
         key: 'headless-named',
         component,
         props,
-        dialogComponentProps: { headless: true }
+        dialogComponentProps: { headless: true },
       })
 
       expect(await screen.findByRole('dialog', { name })).toBeInTheDocument()
-    }
+    },
   )
 
   it('names an untitled framed dialog by the DialogTitle in its content', async () => {
@@ -221,16 +221,16 @@ describe('GlobalDialog', () => {
     const contentTitle = ref('Original title')
     const TitledBody = defineComponent({
       name: 'TitledBody',
-      setup: () => () => h(DialogTitle, () => contentTitle.value)
+      setup: () => () => h(DialogTitle, () => contentTitle.value),
     })
 
     useDialogStore().showDialog({
       key: 'framed-content-titled',
-      component: TitledBody
+      component: TitledBody,
     })
 
     const dialog = await screen.findByRole('dialog', {
-      name: 'Original title'
+      name: 'Original title',
     })
     contentTitle.value = 'Translated title'
     await waitFor(() => expect(dialog).toHaveAccessibleName('Translated title'))
@@ -244,7 +244,7 @@ describe('GlobalDialog', () => {
       key: 'builder-save',
       component: BuilderSaveDialogContent,
       props: { defaultFilename: 'workflow.json' },
-      dialogComponentProps: { headless: true }
+      dialogComponentProps: { headless: true },
     })
 
     const dialog = await screen.findByRole('dialog', { name: 'Save as' })
@@ -261,7 +261,7 @@ describe('GlobalDialog', () => {
     store.showDialog({
       key: 'reka-esc-default',
       title: 'Esc closes',
-      component: Body
+      component: Body,
     })
 
     await screen.findByRole('dialog')
@@ -283,7 +283,7 @@ describe('GlobalDialog', () => {
       key: 'reka-return-focus',
       title: 'Return focus',
       component: Body,
-      dialogComponentProps: { returnFocusTo: () => outside }
+      dialogComponentProps: { returnFocusTo: () => outside },
     })
 
     await screen.findByRole('dialog')
@@ -311,7 +311,7 @@ describe('GlobalDialog', () => {
       key: 'reka-return-focus-pointer',
       title: 'Return focus',
       component: Body,
-      dialogComponentProps: { returnFocusTo: () => outside }
+      dialogComponentProps: { returnFocusTo: () => outside },
     })
 
     await user.click(await screen.findByRole('button', { name: 'Close' }))
@@ -332,13 +332,13 @@ describe('GlobalDialog', () => {
       key: 'reka-return-focus-under',
       title: 'Return focus',
       component: Body,
-      dialogComponentProps: { returnFocusTo: () => outside }
+      dialogComponentProps: { returnFocusTo: () => outside },
     })
     await screen.findByRole('dialog')
     store.showDialog({
       key: 'reka-return-focus-over',
       title: 'Opened over it',
-      component: Body
+      component: Body,
     })
     const over = await screen.findByRole('dialog', { name: 'Opened over it' })
     const overClose = within(over).getByRole('button', { name: 'Close' })
@@ -348,7 +348,7 @@ describe('GlobalDialog', () => {
     store.closeDialog({ key: 'reka-return-focus-under' })
 
     await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'Return focus' })).toBeNull()
+      expect(screen.queryByRole('dialog', { name: 'Return focus' })).toBeNull(),
     )
     await waitFor(() => expect(overClose).toHaveFocus())
   })
@@ -365,24 +365,24 @@ describe('GlobalDialog', () => {
     store.showDialog({
       key: 'reka-return-focus-below',
       title: 'Settings',
-      component: Body
+      component: Body,
     })
     const settings = await screen.findByRole('dialog', { name: 'Settings' })
     store.showDialog({
       key: 'reka-return-focus-top',
       title: 'Return focus',
       component: Body,
-      dialogComponentProps: { returnFocusTo: () => outside }
+      dialogComponentProps: { returnFocusTo: () => outside },
     })
     await screen.findByRole('dialog', { name: 'Return focus' })
 
     await user.keyboard('{Escape}')
 
     await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'Return focus' })).toBeNull()
+      expect(screen.queryByRole('dialog', { name: 'Return focus' })).toBeNull(),
     )
     const settingsClose = within(settings).getByRole('button', {
-      name: 'Close'
+      name: 'Close',
     })
     await waitFor(() => expect(settingsClose).toHaveFocus())
     expect(outside).not.toHaveFocus()
@@ -402,7 +402,7 @@ describe('GlobalDialog', () => {
       key: 'reka-return-focus-gone',
       title: 'Return focus',
       component: Body,
-      dialogComponentProps: { returnFocusTo: () => null }
+      dialogComponentProps: { returnFocusTo: () => null },
     })
 
     await screen.findByRole('dialog')
@@ -429,8 +429,8 @@ describe('GlobalDialog', () => {
       dialogComponentProps: {
         returnFocusTo: () => {
           throw failure
-        }
-      }
+        },
+      },
     })
 
     await screen.findByRole('dialog')
@@ -439,7 +439,7 @@ describe('GlobalDialog', () => {
     await waitFor(() => expect(opener).toHaveFocus())
     expect(reportError).toHaveBeenCalledWith(
       failure,
-      expect.objectContaining({ errorType: 'dialog_return_focus_failed' })
+      expect.objectContaining({ errorType: 'dialog_return_focus_failed' }),
     )
   })
 
@@ -452,18 +452,18 @@ describe('GlobalDialog', () => {
       key: 'reka-esc-lower',
       title: 'Lower',
       component: Body,
-      priority: 1
+      priority: 1,
     })
     await screen.findByRole('dialog', { name: 'Lower' })
     store.showDialog({
       key: 'reka-esc-active',
       title: 'Active',
       component: Body,
-      priority: 2
+      priority: 2,
     })
 
     await waitFor(() =>
-      expect(screen.getAllByRole('dialog', { hidden: true })).toHaveLength(2)
+      expect(screen.getAllByRole('dialog', { hidden: true })).toHaveLength(2),
     )
     await user.keyboard('{Escape}')
 
@@ -473,7 +473,7 @@ describe('GlobalDialog', () => {
     store.showDialog({
       key: 'reka-esc-active',
       title: 'Active',
-      component: Body
+      component: Body,
     })
     await screen.findByRole('dialog', { name: 'Active', hidden: true })
     store.riseDialog({ key: 'reka-esc-lower' })
@@ -492,7 +492,7 @@ describe('GlobalDialog', () => {
       key: 'reka-esc-blocked',
       title: 'Esc blocked',
       component: Body,
-      dialogComponentProps: { closable: false }
+      dialogComponentProps: { closable: false },
     })
 
     await screen.findByRole('dialog')
@@ -507,14 +507,14 @@ describe('GlobalDialog', () => {
     const user = userEvent.setup()
     const MaximizeAwareBody = defineComponent({
       props: { maximized: Boolean },
-      setup: (props) => () => h('p', props.maximized ? 'maximized' : 'framed')
+      setup: (props) => () => h('p', props.maximized ? 'maximized' : 'framed'),
     })
 
     store.showDialog({
       key: 'reka-maximize',
       title: 'Maximizable',
       component: MaximizeAwareBody,
-      dialogComponentProps: { maximizable: true }
+      dialogComponentProps: { maximizable: true },
     })
 
     const dialog = await screen.findByRole('dialog', { name: 'Maximizable' })
@@ -536,7 +536,7 @@ describe('GlobalDialog Reka overlay scrim', () => {
     store.showDialog({
       key: 'reka-modal-scrim',
       title: 'Modal',
-      component: Body
+      component: Body,
     })
 
     await screen.findByRole('dialog')
@@ -551,14 +551,14 @@ describe('GlobalDialog Reka overlay scrim', () => {
     store.showDialog({
       key: 'reka-scrim-dismiss',
       title: 'Scrim',
-      component: Body
+      component: Body,
     })
 
     await screen.findByRole('dialog')
     await user.click(screen.getByTestId('dialog-overlay'))
 
     await waitFor(() =>
-      expect(store.isDialogOpen('reka-scrim-dismiss')).toBe(false)
+      expect(store.isDialogOpen('reka-scrim-dismiss')).toBe(false),
     )
   })
 
@@ -570,9 +570,9 @@ describe('GlobalDialog Reka overlay scrim', () => {
           UnifiedPricingTable: true,
           SubscriptionAddPaymentPreviewWorkspace: true,
           SubscriptionTransitionPreviewWorkspace: true,
-          SubscriptionSuccessWorkspace: true
-        }
-      }
+          SubscriptionSuccessWorkspace: true,
+        },
+      },
     })
     const store = useDialogStore()
     const user = userEvent.setup()
@@ -585,8 +585,8 @@ describe('GlobalDialog Reka overlay scrim', () => {
         props: { onClose: () => store.closeDialog({ key }) },
         dialogComponentProps: {
           headless: true,
-          dismissOnPointerDownOutside: false
-        }
+          dismissOnPointerDownOutside: false,
+        },
       })
     }
 
@@ -619,7 +619,7 @@ describe('shouldPreventRekaDismiss', () => {
       },
       get defaultPrevented() {
         return prevented
-      }
+      },
     } as unknown as CustomEvent<{ originalEvent: PointerEvent }> & {
       defaultPrevented: boolean
     }
@@ -647,22 +647,22 @@ describe('shouldPreventRekaDismiss', () => {
     {
       name: 'a Reka dismissable layer',
       mark: (layer: HTMLElement) =>
-        layer.setAttribute('data-dismissable-layer', '')
+        layer.setAttribute('data-dismissable-layer', ''),
     },
     {
       name: 'a Reka popper content wrapper',
       mark: (layer: HTMLElement) =>
-        layer.setAttribute('data-reka-popper-content-wrapper', '')
+        layer.setAttribute('data-reka-popper-content-wrapper', ''),
     },
     {
       name: 'a toast',
       mark: (layer: HTMLElement) =>
-        layer.setAttribute('data-toast-kind', 'info')
+        layer.setAttribute('data-toast-kind', 'info'),
     },
     {
       name: 'the toast dock',
-      mark: (layer: HTMLElement) => layer.setAttribute('data-toast-dock', '')
-    }
+      mark: (layer: HTMLElement) => layer.setAttribute('data-toast-dock', ''),
+    },
   ])('prevents dismiss when the target is inside $name', ({ mark }) => {
     expect(pointerDownOn(appendLayer(mark)).defaultPrevented).toBe(true)
   })
@@ -672,7 +672,7 @@ describe('shouldPreventRekaDismiss', () => {
     (role) => {
       const target = appendLayer((layer) => layer.setAttribute('role', role))
       expect(pointerDownOn(target).defaultPrevented).toBe(false)
-    }
+    },
   )
 
   it('allows dismiss from a dialog scrim', () => {

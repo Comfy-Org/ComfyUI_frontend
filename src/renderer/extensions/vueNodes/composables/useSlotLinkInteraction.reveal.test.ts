@@ -3,16 +3,16 @@ import { effectScope, nextTick } from 'vue'
 
 import {
   useCanvasPositionConversion,
-  useSharedCanvasPositionConversion
+  useSharedCanvasPositionConversion,
 } from '@/composables/element/useCanvasPositionConversion'
 import {
   clearRootLinkReveals,
-  isLinkRevealed
+  isLinkRevealed,
 } from '@/lib/litegraph/src/canvas/linkRevealState'
 import {
   CanvasPointer,
   LGraph,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
@@ -21,19 +21,19 @@ import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import {
   createMockCanvasRenderingContext2D,
-  createTestCanvas
+  createTestCanvas,
 } from '@/utils/__tests__/canvasTestUtils'
 import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
 
 import {
   isRerouteVisibleForLinkDrag,
-  useSlotLinkInteraction
+  useSlotLinkInteraction,
 } from './useSlotLinkInteraction'
 import { useSlotLinkReveal } from './useSlotLinkReveal'
 
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/composables/element/useCanvasPositionConversion'), {
-  spy: true
+  spy: true,
 })
 
 function createFixture() {
@@ -46,7 +46,7 @@ function createFixture() {
   vi.spyOn(document, 'elementFromPoint').mockReturnValue(null)
   const scope = effectScope()
   const converter = scope.run(() =>
-    useCanvasPositionConversion(canvas.canvas, canvas)
+    useCanvasPositionConversion(canvas.canvas, canvas),
   )
   assert.exists(converter)
   vi.mocked(useSharedCanvasPositionConversion).mockReturnValue(converter)
@@ -79,7 +79,7 @@ function createFixture() {
     const options = { nodeId: node.id, index: 0, type }
     const handlers = slotScope.run(() => ({
       ...useSlotLinkInteraction(options),
-      ...useSlotLinkReveal(options)
+      ...useSlotLinkReveal(options),
     }))
     assert.exists(handlers)
     const { onPointerDown } = handlers
@@ -90,8 +90,8 @@ function createFixture() {
           button: 0,
           clientX: 400,
           clientY: 300,
-          ...modifiers
-        })
+          ...modifiers,
+        }),
       )
     }
     function drag(pointerId = 1, modifiers: PointerEventInit = {}) {
@@ -100,8 +100,8 @@ function createFixture() {
         new PointerEvent('pointermove', {
           pointerId,
           clientX: 400 + CanvasPointer.maxClickDrift + 1,
-          clientY: 300
-        })
+          clientY: 300,
+        }),
       )
     }
     return { ...handlers, down, drag, stop: () => slotScope.stop() }
@@ -116,7 +116,7 @@ function createFixture() {
     link,
     otherLink,
     graphScope,
-    slot
+    slot,
   }
 }
 
@@ -126,8 +126,8 @@ function finish(type: 'pointerup' | 'pointercancel') {
       pointerId: 1,
       button: 0,
       clientX: 400,
-      clientY: 300
-    })
+      clientY: 300,
+    }),
   )
 }
 
@@ -138,7 +138,7 @@ describe('hidden link visibility during slot drags', () => {
 
     expect([
       f.canvas.linkConnector.isConnecting,
-      isLinkRevealed(f.graphScope.rootGraphId, f.link.id)
+      isLinkRevealed(f.graphScope.rootGraphId, f.link.id),
     ]).toEqual([false, false])
   })
 
@@ -154,7 +154,7 @@ describe('hidden link visibility during slot drags', () => {
       slot.unrevealLinks()
 
       expect(isRerouteVisibleForLinkDrag(f.graph, reroute)).toBe(true)
-    }
+    },
   )
 
   it('cancels the slot drag and hides revealed links on window blur', async () => {
@@ -183,12 +183,12 @@ describe('hidden link visibility during slot drags', () => {
       const endings = {
         pointerup: () => finish('pointerup'),
         pointercancel: () => finish('pointercancel'),
-        dispose: slot.stop
+        dispose: slot.stop,
       }
       endings[ending]()
 
       expect(isLinkRevealed(f.graphScope.rootGraphId, f.link.id)).toBe(false)
-    }
+    },
   )
 
   it('preserves the drag reveal across another hover and preserves that hover on completion', async () => {
@@ -221,11 +221,11 @@ describe('hidden link visibility during slot drags', () => {
       f.slot(f.source).drag(1)
       f.slot({ input: f.otherTarget, output: f.otherSource }[type], type).drag(
         2,
-        { ctrlKey: true, altKey: true }
+        { ctrlKey: true, altKey: true },
       )
 
       expect(f.graph.getLink(f.otherLink.id)).toBeUndefined()
-    }
+    },
   )
 
   it('does not retain a reveal when an extension cancels the drag start', () => {
@@ -233,7 +233,7 @@ describe('hidden link visibility during slot drags', () => {
     f.canvas.linkConnector.events.addEventListener(
       'before-move-input',
       (event) => event.preventDefault(),
-      { once: true }
+      { once: true },
     )
     const slot = f.slot(f.target, 'input')
     slot.revealLinks()
@@ -258,7 +258,7 @@ describe('hidden link visibility during slot drags', () => {
     f.canvas.linkConnector.events.addEventListener(
       'reset',
       (event) => event.preventDefault(),
-      { once: true }
+      { once: true },
     )
     f.canvas.linkConnector.reset()
     await Promise.resolve()
@@ -277,20 +277,24 @@ describe('hidden link visibility during slot drags', () => {
         'reset',
         (event) => event.preventDefault(),
         {
-          once: true
-        }
+          once: true,
+        },
       )
 
-      if (ending === 'blur') window.dispatchEvent(new Event('blur'))
-      else finish(ending)
+      const endings = {
+        blur: () => window.dispatchEvent(new Event('blur')),
+        pointerup: () => finish('pointerup'),
+        pointercancel: () => finish('pointercancel'),
+      }
+      endings[ending]()
       expect(connector.isConnecting).toBe(true)
       expect(useSlotLinkDragUIState().state.active).toBe(false)
 
       f.slot(f.otherSource).drag()
       expect(isLinkRevealed(f.graphScope.rootGraphId, f.otherLink.id)).toBe(
-        true
+        true,
       )
-    }
+    },
   )
 
   it('respects a repeated reset veto until the extension releases the link', async () => {

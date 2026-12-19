@@ -4,7 +4,7 @@ import { detectPlatform } from '../checks/platform'
 type ClipboardResult = { ok: true } | { ok: false; reason: string }
 
 export async function copyToClipboard(
-  content: string
+  content: string,
 ): Promise<ClipboardResult> {
   const platform = detectPlatform()
 
@@ -23,30 +23,30 @@ export async function copyToClipboard(
       ? [
           ['wl-copy', []],
           ['xclip', ['-selection', 'clipboard']],
-          ['xsel', ['--clipboard', '--input']]
+          ['xsel', ['--clipboard', '--input']],
         ]
       : [
           ['xclip', ['-selection', 'clipboard']],
           ['xsel', ['--clipboard', '--input']],
-          ['wl-copy', []]
+          ['wl-copy', []],
         ]
 
     for (const [candidate, candidateArgs] of candidates) {
       const attempt = spawnSync(candidate, candidateArgs, {
         input: content,
-        stdio: 'pipe'
+        stdio: 'pipe',
       })
       if (attempt.status === 0) return { ok: true }
     }
     return {
       ok: false,
-      reason: 'no clipboard tool found (tried wl-copy, xclip, xsel)'
+      reason: 'no clipboard tool found (tried wl-copy, xclip, xsel)',
     }
   }
 
   const result = spawnSync(cmd, args, {
     input: content,
-    stdio: 'pipe'
+    stdio: 'pipe',
   })
   return result.status === 0
     ? { ok: true }

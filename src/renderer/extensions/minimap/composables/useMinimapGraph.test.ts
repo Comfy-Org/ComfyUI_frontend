@@ -5,7 +5,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { effectScope, nextTick, shallowRef } from 'vue'
 
@@ -24,7 +24,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   createMockLGraph,
   createMockLGraphGroup,
-  createMockLGraphNode
+  createMockLGraphNode,
 } from '@/utils/__tests__/litegraphTestUtils'
 
 function createReader(initialGraph: LGraph | null) {
@@ -44,14 +44,14 @@ function createGraph(isRootGraph = true) {
       createMockLGraphNode({
         id: toNodeId('1'),
         pos: [100, 100],
-        size: [150, 80]
+        size: [150, 80],
       }),
       createMockLGraphNode({
         id: toNodeId('2'),
         pos: [300, 200],
-        size: [120, 60]
-      })
-    ]
+        size: [120, 60],
+      }),
+    ],
   })
 }
 
@@ -60,7 +60,7 @@ function registerLink(
   source: string,
   target: string,
   sourceSlot = 0,
-  targetSlot = 0
+  targetSlot = 0,
 ) {
   const scope = graphScopeOf(graph)
   const previous = useLinkStore().getTopology(scope.rootGraphId, toLinkId(1))
@@ -72,7 +72,7 @@ function registerLink(
     targetNodeId: toNodeId(target),
     originSlot: sourceSlot,
     targetSlot,
-    type: 'INT'
+    type: 'INT',
   })
 }
 
@@ -85,7 +85,7 @@ describe('useMinimapGraph', () => {
     const reader = createReader(createGraph())
     expect(reader.checkForChanges()).toBe('geometry')
     expect(Array.from({ length: 10 }, () => reader.checkForChanges())).toEqual(
-      Array(10).fill('none')
+      Array(10).fill('none'),
     )
   })
 
@@ -103,9 +103,9 @@ describe('useMinimapGraph', () => {
         y: 100,
         width: 150,
         height: 80,
-        executionState: null
+        executionState: null,
       })
-    }
+    },
   )
 
   it('establishes a baseline even for an empty graph', () => {
@@ -123,9 +123,9 @@ describe('useMinimapGraph', () => {
     [
       'rendered size',
       (node: LGraphNode) =>
-        Object.defineProperty(node, 'renderingSize', { value: [240, 180] })
+        Object.defineProperty(node, 'renderingSize', { value: [240, 180] }),
     ],
-    ['identity', (node: LGraphNode) => (node.id = toNodeId('replacement'))]
+    ['identity', (node: LGraphNode) => (node.id = toNodeId('replacement'))],
   ])('classifies changed node %s as geometry', ([, mutate]) => {
     const graph = createGraph()
     const reader = createReader(graph)
@@ -138,7 +138,7 @@ describe('useMinimapGraph', () => {
   it.for<[string, (node: LGraphNode) => unknown]>([
     ['background', (node: LGraphNode) => (node.bgcolor = '#ff0000')],
     ['errors', (node: LGraphNode) => (node.has_errors = true)],
-    ['mode', (node: LGraphNode) => (node.mode = 4)]
+    ['mode', (node: LGraphNode) => (node.mode = 4)],
   ])('classifies changed node %s as picture only', ([, mutate]) => {
     const graph = createGraph()
     const reader = createReader(graph)
@@ -178,7 +178,7 @@ describe('useMinimapGraph', () => {
       expect(reader.checkForChanges()).toBe('none')
       graph._nodes[0].pos = [120, 150]
       expect(reader.checkForChanges()).toBe('geometry')
-    }
+    },
   )
 
   it('keeps global store-only geometry invalidation but ignores z-index', () => {
@@ -194,10 +194,10 @@ describe('useMinimapGraph', () => {
         size: { width: 150, height: 80 },
         bounds: { x: 100, y: 100, width: 150, height: 80 },
         zIndex: 0,
-        visible: true
+        visible: true,
       },
       timestamp: Date.now(),
-      source: LayoutSource.Vue
+      source: LayoutSource.Vue,
     })
     const reader = createReader(graph)
     reader.checkForChanges()
@@ -216,7 +216,7 @@ describe('useMinimapGraph', () => {
   it.for<[string, (graph: LGraph) => unknown]>([
     ['node color', (graph) => (graph._nodes[0].bgcolor = '#2B0000')],
     ['group color', (graph) => (graph._groups[0].color = '#2B0000')],
-    ['group position', (graph) => (graph._groups[0].pos = [201, 169])]
+    ['group position', (graph) => (graph._groups[0].pos = [201, 169])],
   ])('detects colliding %s changes without rebuilding bounds', ([, mutate]) => {
     const graph = createGraph()
     graph._nodes[0].bgcolor = '#1a0000'
@@ -224,8 +224,8 @@ describe('useMinimapGraph', () => {
       createMockLGraphGroup({
         pos: [200, 200],
         size: [400, 300],
-        color: '#1a0000'
-      })
+        color: '#1a0000',
+      }),
     ]
     const reader = createReader(graph)
     reader.checkForChanges()
@@ -237,7 +237,7 @@ describe('useMinimapGraph', () => {
   it('classifies group geometry, color and removal as picture only', () => {
     const graph = createGraph()
     graph._groups = [
-      createMockLGraphGroup({ pos: [0, 0], size: [400, 300], color: '#111' })
+      createMockLGraphGroup({ pos: [0, 0], size: [400, 300], color: '#111' }),
     ]
     const reader = createReader(graph)
     reader.checkForChanges()
@@ -261,15 +261,15 @@ describe('useMinimapGraph', () => {
       vi.spyOn(
         useExecutionStore(),
         'nodeLocationProgressStates',
-        'get'
+        'get',
       ).mockReturnValue(states)
       const locatorId = createNodeLocatorId(
         isRootGraph ? null : graph.id,
-        toNodeId('1')
+        toNodeId('1'),
       )
       const unrelatedId = createNodeLocatorId(
         isRootGraph ? graph.id : null,
-        toNodeId('1')
+        toNodeId('1'),
       )
       const reader = createReader(graph)
       reader.checkForChanges()
@@ -278,7 +278,7 @@ describe('useMinimapGraph', () => {
         value: 1,
         max: 10,
         node_id: '1',
-        prompt_id: 'job-1'
+        prompt_id: 'job-1',
       }
       expect(reader.checkForChanges()).toBe('none')
       states[locatorId] = {
@@ -286,7 +286,7 @@ describe('useMinimapGraph', () => {
         value: 1,
         max: 10,
         node_id: '1',
-        prompt_id: 'job-1'
+        prompt_id: 'job-1',
       }
       expect(reader.checkForChanges()).toBe('picture')
       states[locatorId].value = 5
@@ -295,7 +295,7 @@ describe('useMinimapGraph', () => {
       expect(reader.checkForChanges()).toBe('picture')
       delete states[locatorId]
       expect(reader.checkForChanges()).toBe('picture')
-    }
+    },
   )
 
   it.for<[string, string, string, string, string, number, number]>([
@@ -305,7 +305,7 @@ describe('useMinimapGraph', () => {
     ['delimiters', 'a:b', 'c', 'a', 'b:c', 0, 0],
     ['direction', 'alpha', 'beta', 'beta', 'alpha', 0, 0],
     ['source slot', 'alpha', 'beta', 'alpha', 'beta', 1, 0],
-    ['target slot', 'alpha', 'beta', 'alpha', 'beta', 0, 1]
+    ['target slot', 'alpha', 'beta', 'alpha', 'beta', 0, 1],
   ])(
     'detects same-count scoped rewiring: %s',
     ([, source, target, nextSource, nextTarget, sourceSlot, targetSlot]) => {
@@ -323,8 +323,8 @@ describe('useMinimapGraph', () => {
           'a:b',
           'c',
           'a',
-          'b:c'
-        ].map((id) => createMockLGraphNode({ id: toNodeId(id) }))
+          'b:c',
+        ].map((id) => createMockLGraphNode({ id: toNodeId(id) })),
       })
       registerLink(graph, source, target)
       const reader = createReader(graph)
@@ -332,7 +332,7 @@ describe('useMinimapGraph', () => {
       registerLink(graph, nextSource, nextTarget, sourceSlot, targetSlot)
       expect(reader.checkForChanges()).toBe('picture')
       expect(reader.checkForChanges()).toBe('none')
-    }
+    },
   )
 
   it('ignores foreign topology and missing endpoints, then detects drawable links', () => {
@@ -354,7 +354,7 @@ describe('useMinimapGraph', () => {
     const sibling = createMockLGraph({
       id: 'sibling',
       rootGraph: graph.rootGraph,
-      _nodes: graph._nodes
+      _nodes: graph._nodes,
     })
     const reader = createReader(graph)
     reader.checkForChanges()
@@ -367,7 +367,7 @@ describe('useMinimapGraph', () => {
       id: 'subgraph',
       isRootGraph: false,
       rootGraph: createGraph(),
-      _nodes: createGraph()._nodes
+      _nodes: createGraph()._nodes,
     })
     const reader = createReader(graph)
     reader.checkForChanges()
@@ -392,7 +392,7 @@ describe('useMinimapGraph', () => {
     const reader = createReader(graph)
     expect(add).toHaveBeenCalledExactlyOnceWith(
       'configured',
-      expect.any(Function)
+      expect.any(Function),
     )
     expect(graph.onConnectionChange).toBe(callback)
     reader.scope.stop()
@@ -409,7 +409,7 @@ describe('useMinimapGraph', () => {
     await nextTick()
     expect(remove).toHaveBeenCalledExactlyOnceWith(
       'configured',
-      expect.any(Function)
+      expect.any(Function),
     )
     graph.events.dispatch('configured')
     expect(reader.checkForChanges()).toBe('none')
@@ -445,7 +445,7 @@ describe('useMinimapGraph', () => {
     reader.scope.stop()
     expect(remove).toHaveBeenCalledExactlyOnceWith(
       'configured',
-      add.mock.calls[0][1]
+      add.mock.calls[0][1],
     )
     graph.events.dispatch('configured')
     expect(reader.checkForChanges()).toBe('none')
@@ -465,13 +465,13 @@ describe('useMinimapGraph', () => {
       reader.scope.stop()
       expect(remove).toHaveBeenCalledExactlyOnceWith(
         'configured',
-        add.mock.calls[0][1]
+        add.mock.calls[0][1],
       )
       graph.events.dispatch('configured')
       await nextTick()
       expect(replacementAdd).not.toHaveBeenCalled()
       expect(reader.checkForChanges()).toBe('none')
-    }
+    },
   )
 
   it('handles an initially null graph without subscriptions', () => {

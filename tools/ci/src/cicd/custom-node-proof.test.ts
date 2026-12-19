@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import {
   assertNoCommittedSourceTierSwitch,
   mutateExecutionSource,
-  proofIdentity
+  proofIdentity,
 } from './custom-node-proof'
 
 // The guard greps `src/` only, so this literal is inert here in `scripts/`.
@@ -58,16 +58,16 @@ describe('custom-node detection proof', () => {
       `export const tier = globalThis.${SOURCE_TIER_SWITCH}\n`,
       (root) => {
         expect(() => assertNoCommittedSourceTierSwitch(root)).toThrow(
-          /detection proof switch leaked into src\//
+          /detection proof switch leaked into src\//,
         )
-      }
+      },
     )
   })
 
   it('rejects a working tree it cannot inspect', () => {
     withTempDir('proof-switch-nogit-', (root) => {
       expect(() => assertNoCommittedSourceTierSwitch(root)).toThrow(
-        /could not inspect src\//
+        /could not inspect src\//,
       )
     })
   })
@@ -90,26 +90,26 @@ NODE_CLASS_MAPPINGS = {"VHS_LoadAudioUpload": LoadAudioUpload}
         row: '2',
         sha: 'b'.repeat(40),
         mutationPath: 'row-02.patch',
-        mutationDigest: 'a'.repeat(64)
-      })
+        mutationDigest: 'a'.repeat(64),
+      }),
     ).toContain(
-      'test_identity=S2: every enrolled registered node mounts on the DOM renderer'
+      'test_identity=S2: every enrolled registered node mounts on the DOM renderer',
     )
     expect(() =>
       proofIdentity({
         row: '2',
         sha: 'b'.repeat(40),
         mutationPath: '',
-        mutationDigest: 'a'.repeat(64)
-      })
+        mutationDigest: 'a'.repeat(64),
+      }),
     ).toThrow(/path/)
     expect(() =>
       proofIdentity({
         row: '2',
         sha: 'b'.repeat(40),
         mutationPath: 'row-02.patch',
-        mutationDigest: 'bad'
-      })
+        mutationDigest: 'bad',
+      }),
     ).toThrow(/digest/)
   })
 })

@@ -8,7 +8,7 @@ function createWidget(overrides: Partial<IBaseWidget> = {}): IBaseWidget {
   return {
     name: 'seed',
     type: 'number',
-    ...overrides
+    ...overrides,
   } as IBaseWidget
 }
 

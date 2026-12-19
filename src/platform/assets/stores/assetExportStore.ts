@@ -8,7 +8,7 @@ import type { TaskResponse, TaskStatus } from '@comfyorg/api-client/taskSchema'
 import type { TaskId, TaskResult } from '@/platform/tasks/services/taskService'
 import {
   TaskNotFoundError,
-  taskService
+  taskService,
 } from '@/platform/tasks/services/taskService'
 import type { AssetExportWsMessage } from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
@@ -43,12 +43,12 @@ const MAX_TASK_NOT_FOUND_ATTEMPTS = 2
 const finishedExportStatuses = new Set<TaskStatus>([
   'completed',
   'failed',
-  'cancelled'
+  'cancelled',
 ])
 const wireExportStatuses = new Set<string>([
   'created',
   'running',
-  ...finishedExportStatuses
+  ...finishedExportStatuses,
 ])
 
 function stringValue(value: unknown, fallback: string): string {
@@ -61,7 +61,7 @@ function numberValue(value: unknown, fallback: number): number {
 
 function shouldIgnoreExportUpdate(
   existing: AssetExport | undefined,
-  data: AssetExportWsMessage
+  data: AssetExportWsMessage,
 ): boolean {
   const ignoresCompleted =
     existing?.status === 'completed' &&
@@ -79,7 +79,7 @@ function shouldIgnoreExportUpdate(
 
 function settleUnknownExportStatus(
   existing: AssetExport | undefined,
-  data: AssetExportWsMessage
+  data: AssetExportWsMessage,
 ): boolean {
   if (wireExportStatuses.has(data.status)) return false
   if (existing) {
@@ -91,7 +91,7 @@ function settleUnknownExportStatus(
 }
 
 function resolveExportDownloadUrl(
-  url: string
+  url: string,
 ): { ok: true; value: URL } | { ok: false; error: string } {
   const trimmedUrl = url.trim()
   if (
@@ -125,11 +125,11 @@ export const useAssetExportStore = defineStore('assetExport', () => {
   const exportList = computed(() => Array.from(exports.value.values()))
   const activeExports = computed(() =>
     exportList.value.filter(
-      (e) => e.status === 'created' || e.status === 'running'
-    )
+      (e) => e.status === 'created' || e.status === 'running',
+    ),
   )
   const finishedExports = computed(() =>
-    exportList.value.filter((e) => finishedExportStatuses.has(e.status))
+    exportList.value.filter((e) => finishedExportStatuses.has(e.status)),
   )
   const hasActiveExports = computed(() => activeExports.value.length > 0)
   const hasExports = computed(() => exports.value.size > 0)
@@ -148,7 +148,7 @@ export const useAssetExportStore = defineStore('assetExport', () => {
       progress: 0,
       status: 'created',
       lastUpdate: Date.now(),
-      downloadTriggered: false
+      downloadTriggered: false,
     })
   }
 
@@ -165,7 +165,7 @@ export const useAssetExportStore = defineStore('assetExport', () => {
         exp.downloadTriggered = false
         useToast().error(
           t('exportToast.downloadFailed', { name: exp.exportName }),
-          { description: resolvedUrl.error }
+          { description: resolvedUrl.error },
         )
         return
       }
@@ -185,9 +185,9 @@ export const useAssetExportStore = defineStore('assetExport', () => {
 
       useToast().error(
         t('exportToast.downloadFailed', {
-          name: exp.exportName
+          name: exp.exportName,
         }),
-        { description: message }
+        { description: message },
       )
     }
   }
@@ -215,7 +215,7 @@ export const useAssetExportStore = defineStore('assetExport', () => {
       status: data.status,
       error: data.error,
       lastUpdate: Date.now(),
-      downloadTriggered: existing?.downloadTriggered ?? false
+      downloadTriggered: existing?.downloadTriggered ?? false,
     }
 
     exports.value.set(data.task_id, exp)
@@ -228,7 +228,7 @@ export const useAssetExportStore = defineStore('assetExport', () => {
   async function pollStaleExports() {
     const now = Date.now()
     const staleExports = activeExports.value.filter(
-      (e) => now - e.lastUpdate >= STALE_THRESHOLD_MS
+      (e) => now - e.lastUpdate >= STALE_THRESHOLD_MS,
     )
 
     if (staleExports.length === 0) return
@@ -251,13 +251,13 @@ export const useAssetExportStore = defineStore('assetExport', () => {
         bytes_processed: exp.bytesProcessed,
         progress: exp.progress,
         status: 'failed',
-        error: t('progressToast.taskUnavailable')
+        error: t('progressToast.taskUnavailable'),
       })
     }
 
     function applyFinishedExport(
       exp: AssetExport,
-      result: Extract<TaskResult<TaskResponse>, { ok: true }>
+      result: Extract<TaskResult<TaskResponse>, { ok: true }>,
     ) {
       const task = result.value
       if (!finishedExportStatuses.has(task.status)) return
@@ -268,14 +268,14 @@ export const useAssetExportStore = defineStore('assetExport', () => {
         assets_total: numberValue(taskResult.assets_total, exp.assetsTotal),
         assets_attempted: numberValue(
           taskResult.assets_attempted,
-          exp.assetsAttempted
+          exp.assetsAttempted,
         ),
         assets_failed: numberValue(taskResult.assets_failed, exp.assetsFailed),
         bytes_total: exp.bytesTotal,
         bytes_processed: exp.bytesTotal,
         progress: task.status === 'completed' ? 1 : exp.progress,
         status: task.status,
-        error: task.error_message ?? stringValue(taskResult.error, '')
+        error: task.error_message ?? stringValue(taskResult.error, ''),
       })
     }
 
@@ -309,7 +309,7 @@ export const useAssetExportStore = defineStore('assetExport', () => {
   const { pause, resume } = useIntervalFn(
     () => void pollStaleExports(),
     POLL_INTERVAL_MS,
-    { immediate: false }
+    { immediate: false },
   )
 
   watch(
@@ -318,7 +318,7 @@ export const useAssetExportStore = defineStore('assetExport', () => {
       if (hasActive) resume()
       else pause()
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   api.addEventListener('asset_export', (e) => handleAssetExport(e.detail))
@@ -338,6 +338,6 @@ export const useAssetExportStore = defineStore('assetExport', () => {
     exportList,
     trackExport,
     triggerDownload,
-    clearFinishedExports
+    clearFinishedExports,
   }
 })

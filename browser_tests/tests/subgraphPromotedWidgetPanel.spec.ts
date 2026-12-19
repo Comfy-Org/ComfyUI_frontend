@@ -2,7 +2,7 @@ import type { Locator } from '@playwright/test'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 
@@ -17,7 +17,7 @@ async function ensurePropertiesPanel(comfyPage: ComfyPage) {
 
 async function selectSubgraphAndOpenEditor(
   comfyPage: ComfyPage,
-  nodeTitle: string
+  nodeTitle: string,
 ) {
   const subgraphNodes = await comfyPage.nodeOps.getNodeRefsByTitle(nodeTitle)
   expect(subgraphNodes.length).toBeGreaterThan(0)
@@ -30,7 +30,7 @@ async function selectSubgraphAndOpenEditor(
   await editorToggle.click()
 
   const shownSection = comfyPage.page.getByTestId(
-    TestIds.subgraphEditor.shownSection
+    TestIds.subgraphEditor.shownSection,
   )
   await expect(shownSection).toBeVisible()
   return shownSection
@@ -48,18 +48,18 @@ test.describe(
   () => {
     test.describe('SubgraphEditor (Settings panel)', () => {
       test('linked promoted widgets have hide toggle disabled', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/subgraph-nested-promotion'
+          'subgraphs/subgraph-nested-promotion',
         )
         const shownSection = await selectSubgraphAndOpenEditor(
           comfyPage,
-          'Sub 0'
+          'Sub 0',
         )
 
         const toggleButtons = shownSection.getByTestId(
-          TestIds.subgraphEditor.widgetToggle
+          TestIds.subgraphEditor.widgetToggle,
         )
         await expect(toggleButtons.first()).toBeVisible()
 
@@ -70,36 +70,36 @@ test.describe(
       })
 
       test('linked promoted widgets show link icon instead of eye icon', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/subgraph-nested-promotion'
+          'subgraphs/subgraph-nested-promotion',
         )
         const shownSection = await selectSubgraphAndOpenEditor(
           comfyPage,
-          'Sub 0'
+          'Sub 0',
         )
 
         const linkIcons = shownSection.getByTestId(
-          TestIds.subgraphEditor.iconLink
+          TestIds.subgraphEditor.iconLink,
         )
         await expect(linkIcons.first()).toBeVisible()
 
         const eyeIcons = shownSection.getByTestId(
-          TestIds.subgraphEditor.iconEye
+          TestIds.subgraphEditor.iconEye,
         )
         await expect(eyeIcons).toHaveCount(0)
       })
 
       test('widget labels display renamed values instead of raw names', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/test-values-input-subgraph'
+          'subgraphs/test-values-input-subgraph',
         )
         const shownSection = await selectSubgraphAndOpenEditor(
           comfyPage,
-          'Input Test Subgraph'
+          'Input Test Subgraph',
         )
 
         await expect
@@ -107,8 +107,8 @@ test.describe(
           .toEqual(
             expect.arrayContaining([
               expect.anything(),
-              'renamed_from_sidepanel'
-            ])
+              'renamed_from_sidepanel',
+            ]),
           )
         await expect
           .poll(() => collectWidgetLabels(shownSection))
@@ -126,21 +126,21 @@ test.describe(
 
           await expect(
             editor.promotionItems.first(),
-            'some promotion item is visible'
+            'some promotion item is visible',
           ).toBeVisible()
 
           const widgetName = 'control_after_generate'
           await expect(editor.resolveItem({ widgetName })).toBeHidden()
-        }
+        },
       )
     })
 
     test.describe('Parameters tab (WidgetActions menu)', () => {
       test('linked promoted widget menu should not show Hide/Show input', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/subgraph-nested-promotion'
+          'subgraphs/subgraph-nested-promotion',
         )
         const subgraphNodes =
           await comfyPage.nodeOps.getNodeRefsByTitle('Sub 0')
@@ -150,7 +150,7 @@ test.describe(
         const panel = await ensurePropertiesPanel(comfyPage)
 
         const moreButtons = panel.getByTestId(
-          TestIds.subgraphEditor.widgetActionsMenuButton
+          TestIds.subgraphEditor.widgetActionsMenuButton,
         )
         await expect(moreButtons.first()).toBeVisible()
         await moreButtons.first().click()
@@ -162,5 +162,5 @@ test.describe(
         await expect(menu.getByText('Rename')).toBeVisible()
       })
     })
-  }
+  },
 )

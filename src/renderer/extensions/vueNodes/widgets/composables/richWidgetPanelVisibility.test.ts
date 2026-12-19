@@ -5,7 +5,7 @@ import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/sche
 import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 import {
   deriveWidgetVisibility,
-  isWidgetVisibleOnSurface
+  isWidgetVisibleOnSurface,
 } from '@/types/widgetVisibility'
 
 import { useBoundingBoxWidget } from './useBoundingBoxWidget'
@@ -25,33 +25,33 @@ describe('rich widget panel visibility', () => {
     {
       widgetType: 'imagecrop',
       construct: useBoundingBoxWidget(),
-      inputSpec: { type: 'BOUNDING_BOX', name: 'crop', component: 'ImageCrop' }
+      inputSpec: { type: 'BOUNDING_BOX', name: 'crop', component: 'ImageCrop' },
     },
     {
       widgetType: 'boundingbox',
       construct: useBoundingBoxWidget(),
-      inputSpec: { type: 'BOUNDING_BOX', name: 'bbox' }
+      inputSpec: { type: 'BOUNDING_BOX', name: 'bbox' },
     },
     {
       widgetType: 'curve',
       construct: useCurveWidget(),
-      inputSpec: { type: 'CURVE', name: 'curve' }
+      inputSpec: { type: 'CURVE', name: 'curve' },
     },
     {
       widgetType: 'painter',
       construct: usePainterWidget(),
-      inputSpec: { type: 'PAINTER', name: 'mask' }
+      inputSpec: { type: 'PAINTER', name: 'mask' },
     },
     {
       widgetType: 'compositor',
       construct: useCompositorWidget(),
-      inputSpec: { type: 'COMPOSITOR', name: 'layers' }
+      inputSpec: { type: 'COMPOSITOR', name: 'layers' },
     },
     {
       widgetType: 'imagecompare',
       construct: useImageCompareWidget(),
-      inputSpec: { type: 'IMAGECOMPARE', name: 'compare' }
-    }
+      inputSpec: { type: 'IMAGECOMPARE', name: 'compare' },
+    },
   ])(
     'renders $widgetType on the node body but not in the properties panel',
     ({ widgetType, construct, inputSpec }) => {
@@ -63,6 +63,6 @@ describe('rich widget panel visibility', () => {
       expect(widget.type).toBe(widgetType)
       expect(isWidgetVisibleOnSurface(visibility, 'vueNode', view)).toBe(true)
       expect(isWidgetVisibleOnSurface(visibility, 'panel', view)).toBe(false)
-    }
+    },
   )
 })

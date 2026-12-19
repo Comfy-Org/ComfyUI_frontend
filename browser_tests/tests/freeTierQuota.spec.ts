@@ -12,7 +12,7 @@ const wstest = mergeTests(test, webSocketFixture)
 test.describe('Free Tier Quota', { tag: ['@cloud', '@vue-nodes'] }, () => {
   test.beforeEach(async ({ page }) => {
     const features = {
-      free_tier_balance: { allowance: 5, remaining: 3, used: 0 }
+      free_tier_balance: { allowance: 5, remaining: 3, used: 0 },
     }
     await page.route('**/api/features', (r) => r.fulfill(jsonRoute(features)))
     await page.route('**/api/billing/status', (r) =>
@@ -26,9 +26,9 @@ test.describe('Free Tier Quota', { tag: ['@cloud', '@vue-nodes'] }, () => {
           occupied_seats: 1,
           next_charge: null,
           scheduled_change: null,
-          team_credit_stop: null
-        } satisfies BillingStatusResponse)
-      )
+          team_credit_stop: null,
+        } satisfies BillingStatusResponse),
+      ),
     )
   })
 

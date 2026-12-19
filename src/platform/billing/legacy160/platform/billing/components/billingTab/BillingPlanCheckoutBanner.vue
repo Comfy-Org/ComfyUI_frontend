@@ -70,7 +70,7 @@ const copy = computed(() => {
   const prefix = `workspacePanel.billingStatus.planCheckout.${key}`
   return {
     title: t(`${prefix}.title`),
-    body: t(`${prefix}.body`)
+    body: t(`${prefix}.body`),
   }
 })
 </script>

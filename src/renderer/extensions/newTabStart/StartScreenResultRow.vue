@@ -10,7 +10,7 @@
           ? 'bg-foreground/12 hover:bg-foreground/12'
           : 'hover:bg-foreground/8',
         !plain && 'min-h-12.5',
-        busy && 'pointer-events-none opacity-60'
+        busy && 'pointer-events-none opacity-60',
       )
     "
     :aria-busy="busy"
@@ -26,7 +26,7 @@
         cn(
           'relative flex shrink-0 items-center justify-center overflow-hidden rounded-md text-muted-foreground',
           plain ? 'size-6' : 'size-9',
-          leadingClass
+          leadingClass,
         )
       "
       aria-hidden="true"
@@ -74,7 +74,7 @@ const {
   plain = false,
   showEnter = true,
   leadingClass,
-  optionId
+  optionId,
 } = defineProps<{
   active?: boolean
   busy?: boolean

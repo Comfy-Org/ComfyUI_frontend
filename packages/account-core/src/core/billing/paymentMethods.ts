@@ -12,6 +12,7 @@ import type { z } from 'zod'
 
 import type { BillingResult, BillingTransport } from './billingContracts'
 import type { BillingScope, BillingScopeSource } from './billingScope'
+import type { ScopedReadOptions } from './scopedReader'
 import { createScopedReader } from './scopedReader'
 
 export const PAYMENT_METHODS_ROUTE = '/billing/payment-methods'
@@ -27,8 +28,7 @@ export interface PaymentMethodsSnapshot {
   readonly readAt: number
 }
 
-export interface PaymentMethodsReadOptions {
-  readonly signal?: AbortSignal
+export interface PaymentMethodsReadOptions extends ScopedReadOptions {
   /** Bounds the request, when this caller is the one that issues it. */
   readonly timeoutMs?: number
 }
@@ -38,7 +38,7 @@ export interface PaymentMethodsReader {
    * Always requests. Concurrent callers for one scope share a single request.
    */
   read: (
-    options?: PaymentMethodsReadOptions
+    options?: PaymentMethodsReadOptions,
   ) => Promise<BillingResult<PaymentMethodsSnapshot>>
   /** The last list published for the current scope. */
   getSnapshot: () => PaymentMethodsSnapshot | undefined
@@ -59,7 +59,7 @@ export interface PaymentMethodsReaderOptions {
 }
 
 export function createPaymentMethodsReader(
-  options: PaymentMethodsReaderOptions
+  options: PaymentMethodsReaderOptions,
 ): PaymentMethodsReader {
   const { transport, scopeSource, now = Date.now } = options
 
@@ -75,11 +75,9 @@ export function createPaymentMethodsReader(
     timeoutMs: (readOptions) => readOptions?.timeoutMs,
     project: ({ data }, scope) => ({
       status: 'ok',
-      value: { scope, methods: data, readAt: now() }
+      value: { scope, methods: data, readAt: now() },
     }),
-    // A list resolved before the change the host is reporting may be served to
-    // the callers already waiting on it, but must not be published.
-    publish: (value, fenced) => (fenced ? undefined : value)
+    publish: (value, fenced) => (fenced ? undefined : value),
   })
 
   return {
@@ -87,8 +85,8 @@ export function createPaymentMethodsReader(
     getSnapshot: reader.getSnapshot,
     invalidate: () => {
       reader.setSnapshot(undefined)
-      reader.fenceInFlight({ detach: true })
+      reader.fenceInFlight()
     },
-    dispose: reader.dispose
+    dispose: reader.dispose,
   }
 }

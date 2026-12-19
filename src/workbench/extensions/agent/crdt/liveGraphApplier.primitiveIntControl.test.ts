@@ -1,7 +1,7 @@
 import { nodesMap } from '@comfyorg/comfy-multi-player'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { assert, beforeEach, describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -27,7 +27,7 @@ import { LiveGraphApplier } from './liveGraphApplier'
  */
 const PRIMITIVE_INT_VALUE: InputSpec = [
   'INT',
-  { default: 0, min: 0, max: 2147483647, control_after_generate: 'fixed' }
+  { default: 0, min: 0, max: 2147483647, control_after_generate: 'fixed' },
 ]
 
 class PrimitiveInt extends LGraphNode {
@@ -41,7 +41,9 @@ class PrimitiveInt extends LGraphNode {
 }
 
 const CATALOG: WidgetCatalog = {
-  types: { PrimitiveInt: { widget_order: ['value', 'control_after_generate'] } }
+  types: {
+    PrimitiveInt: { widget_order: ['value', 'control_after_generate'] },
+  },
 }
 const CONTEXT = { actor: 'agent:test', opIds: ['op-1'] }
 
@@ -56,10 +58,10 @@ const WORKFLOW: WorkflowJSON = {
       // Deliberately not the constructor default `fixed`: keyed by the live
       // widget's name, a mismatch keeps the default and the assertion would
       // pass on the parent for the wrong reason.
-      widgets_values: [5, 'increment']
-    }
+      widgets_values: [5, 'increment'],
+    },
   ],
-  links: []
+  links: [],
 }
 
 function setup() {
@@ -84,7 +86,7 @@ function liveWidgets(graph: LGraph): Record<string, unknown> {
   const node = graph.getNodeById(toNodeId(143))
   if (!node) throw new Error('node 143 was not created')
   return Object.fromEntries(
-    (node.widgets ?? []).map((widget) => [widget.name, widget.value])
+    (node.widgets ?? []).map((widget) => [widget.name, widget.value]),
   )
 }
 
@@ -100,7 +102,7 @@ describe('PrimitiveInt control_after_generate projection', () => {
     const { graph, applyCollected, docWidgets } = setup()
     expect(Object.fromEntries(docWidgets().entries())).toEqual({
       value: 5,
-      control_after_generate: 'increment'
+      control_after_generate: 'increment',
     })
 
     applyCollected()
@@ -127,7 +129,7 @@ describe('PrimitiveInt control_after_generate projection', () => {
     const { graph, applyCollected, applyEdit, docWidgets } = setup()
     applyCollected()
     const node = graph.getNodeById(toNodeId(143))
-    if (!node) throw new Error('node 143 was not created')
+    assert.exists(node, 'node 143 was not created')
 
     applyEdit(() => {
       docWidgets().set('control_after_generate', 'randomize')
@@ -135,7 +137,7 @@ describe('PrimitiveInt control_after_generate projection', () => {
     expect(node.serialize().widgets_values).toEqual([5, 'randomize'])
     expect(node.serialize().widgets_values_named).toEqual({
       value: 5,
-      control_after_generate: 'randomize'
+      control_after_generate: 'randomize',
     })
   })
 
@@ -149,21 +151,21 @@ describe('PrimitiveInt control_after_generate projection', () => {
 
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: "Node 143 (PrimitiveInt) has no widget 'cfg'"
+        message: "Node 143 (PrimitiveInt) has no widget 'cfg'",
       }),
       expect.objectContaining({
         errorType: 'agent_graph_widget_missing',
         context: expect.objectContaining({
           nodeId: '143',
           type: 'PrimitiveInt',
-          name: 'cfg'
+          name: 'cfg',
         }),
         tags: expect.objectContaining({
           layer: 'graph-api',
           subsystem: 'agent-crdt',
-          outcome: 'degraded'
-        })
-      })
+          outcome: 'degraded',
+        }),
+      }),
     )
   })
 })

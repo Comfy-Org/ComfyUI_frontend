@@ -1,5 +1,5 @@
 import { effectScope, ref } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -19,7 +19,7 @@ describe('useCanvasSelection', () => {
       selection,
       isTracking,
       isLive: true,
-      onNodesAdded
+      onNodesAdded,
     })
     replace([nodeA])
     selection.value = [nodeA]
@@ -55,7 +55,7 @@ describe('useCanvasSelection', () => {
     const { staged } = useCanvasSelection({
       selection,
       isLive: ref(true),
-      enabled
+      enabled,
     })
 
     expect(staged.value).toEqual([])
@@ -72,7 +72,7 @@ describe('useCanvasSelection', () => {
     const { staged, remove } = useCanvasSelection({
       selection,
       isLive: ref(true),
-      enabled
+      enabled,
     })
 
     remove(selectedNodeKey(nodeA))
@@ -91,10 +91,10 @@ describe('useCanvasSelection', () => {
         useCanvasSelection({
           selection,
           isLive: ref(true),
-          enabled
-        }).staged
+          enabled,
+        }).staged,
     )
-    if (!staged) throw new Error('selection scope did not run')
+    assert.exists(staged, 'selection scope did not run')
 
     enabled.value = true
     expect(staged.value).toEqual([nodeA])
@@ -108,7 +108,7 @@ describe('useCanvasSelection', () => {
     const selection = ref<SelectedNode[]>([nodeA])
     const { staged, consume } = useCanvasSelection({
       selection,
-      isLive: ref(true)
+      isLive: ref(true),
     })
     expect(staged.value).toEqual([nodeA])
 
@@ -124,7 +124,7 @@ describe('useCanvasSelection', () => {
     const selection = ref<SelectedNode[]>([nodeA])
     const { staged, consume } = useCanvasSelection({
       selection,
-      isLive: ref(true)
+      isLive: ref(true),
     })
     consume()
     selection.value = [nodeA, nodeB]
@@ -137,7 +137,7 @@ describe('useCanvasSelection', () => {
     const { staged, add } = useCanvasSelection({
       selection,
       isLive: ref(true),
-      isTracking
+      isTracking,
     })
     add(nodeB)
 
@@ -151,7 +151,7 @@ describe('useCanvasSelection', () => {
   it('retains staged nodes outside the projected selection scope', () => {
     const offScopeNode = {
       ...nodeB,
-      locatorId: createNodeLocatorId(null, toNodeId(2))
+      locatorId: createNodeLocatorId(null, toNodeId(2)),
     }
     const selection = ref<SelectedNode[]>([])
     const isTracking = ref(false)
@@ -160,7 +160,7 @@ describe('useCanvasSelection', () => {
       isLive: ref(true),
       isTracking,
       retainStagedNode: (node) =>
-        selectedNodeKey(node) === selectedNodeKey(offScopeNode)
+        selectedNodeKey(node) === selectedNodeKey(offScopeNode),
     })
     add(offScopeNode)
 
@@ -173,7 +173,7 @@ describe('useCanvasSelection', () => {
   it('replaces staged references during an explicit restore', () => {
     const { staged, replace } = useCanvasSelection({
       selection: ref<SelectedNode[]>([nodeA]),
-      isLive: ref(true)
+      isLive: ref(true),
     })
 
     replace([nodeB])
@@ -185,19 +185,19 @@ describe('useCanvasSelection', () => {
     const rootNode: SelectedNode = {
       id: 'shared',
       locatorId: createNodeLocatorId(null, toNodeId('shared')),
-      title: 'Root twin'
+      title: 'Root twin',
     }
     const subgraphNode: SelectedNode = {
       id: 'shared',
       locatorId: createNodeLocatorId(
         '00000000-0000-0000-0000-000000000001',
-        toNodeId('shared')
+        toNodeId('shared'),
       ),
-      title: 'Subgraph twin'
+      title: 'Subgraph twin',
     }
     const { staged, add } = useCanvasSelection({
       selection: ref<SelectedNode[]>([]),
-      isLive: ref(true)
+      isLive: ref(true),
     })
 
     add(rootNode)
@@ -211,7 +211,7 @@ describe('useCanvasSelection', () => {
     const selection = ref<SelectedNode[]>([nodeA, nodeB])
     const { staged, remove } = useCanvasSelection({
       selection,
-      isLive: ref(true)
+      isLive: ref(true),
     })
     remove(selectedNodeKey(nodeA))
     expect(staged.value).toEqual([nodeB])
@@ -225,15 +225,15 @@ describe('useCanvasSelection', () => {
         id: '1',
         locatorId: createNodeLocatorId(
           '00000000-0000-0000-0000-000000000001',
-          toNodeId('1')
+          toNodeId('1'),
         ),
         address: '11/1',
         hostPath: ['11'],
-        title: 'Interior'
+        title: 'Interior',
       }
       const { staged, add, remove } = useCanvasSelection({
         selection: [],
-        isLive: true
+        isLive: true,
       })
 
       add(root)
@@ -241,14 +241,14 @@ describe('useCanvasSelection', () => {
       expect(staged.value).toEqual([root, interior])
       remove(selectedNodeKey(interior))
       expect(staged.value).toEqual([root])
-    }
+    },
   )
 
   it('keeps a cleared selection dismissed until the selection changes', () => {
     const selection = ref<SelectedNode[]>([nodeA])
     const { staged, dismissed, remove } = useCanvasSelection({
       selection,
-      isLive: ref(true)
+      isLive: ref(true),
     })
 
     remove(selectedNodeKey(nodeA))
@@ -271,7 +271,7 @@ describe('useCanvasSelection', () => {
       selection,
       isLive,
       scope,
-      dismissedSignature
+      dismissedSignature,
     })
 
     remove(selectedNodeKey(nodeA))

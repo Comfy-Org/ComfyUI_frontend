@@ -4,7 +4,7 @@ import {
   agentTest as test,
   bootAgentApp,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -27,7 +27,7 @@ import {
   otherDefault,
   otherWidget,
   overflowMarkerId,
-  refusedValue
+  refusedValue,
 } from '@e2e/fixtures/data/agent/agentFollowerMissingWidgetRefusal'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 
@@ -38,24 +38,24 @@ test.describe(
     annotation: {
       type: 'source',
       description:
-        'https://linear.app/comfyorg/issue/PM-2356/sentry-alert-on-cloud-frontend-prod-node-39-bytedance2referencenodev2'
-    }
+        'https://linear.app/comfyorg/issue/PM-2356/sentry-alert-on-cloud-frontend-prod-node-39-bytedance2referencenodev2',
+    },
   },
   () => {
     test('refuses the write, leaves the visible values alone, and stays usable', async ({
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
 
       const host = new HostDoc(
         missingWidgetWorkflowId,
         missingWidgetSeed,
-        missingWidgetCatalog
+        missingWidgetCatalog,
       )
       const hostSocket = new AgentFollowerHostSocket(
         page,
         missingWidgetWorkflowId,
-        host
+        host,
       )
       await hostSocket.install()
 
@@ -66,10 +66,10 @@ test.describe(
           await mockAgentTurnApi(page, {
             thread_id: missingWidgetThreadId,
             message_id: missingWidgetMessageId,
-            workflow_id: missingWidgetWorkflowId
+            workflow_id: missingWidgetWorkflowId,
           })
           await mockWorkflowPersistence(page, missingWidgetWorkflowId)
-        }
+        },
       })
 
       const refusalReports: string[] = []
@@ -89,8 +89,8 @@ test.describe(
           type: 'agent_message_done',
           data: {
             message_id: missingWidgetMessageId,
-            thread_id: missingWidgetThreadId
-          }
+            thread_id: missingWidgetThreadId,
+          },
         })
         await hostSocket.waitForSubscribe()
       })
@@ -111,13 +111,13 @@ test.describe(
           host.setDocumentWidget(
             missingWidgetNodeId,
             absentDottedWidget,
-            refusedValue
-          )
+            refusedValue,
+          ),
         )
         hostSocket.send(host.apply([createDeliveryBarrierAdd(dottedMarkerId)]))
 
         await expect(
-          vueNodes.getNodeLocator(String(dottedMarkerId))
+          vueNodes.getNodeLocator(String(dottedMarkerId)),
         ).toBeVisible()
         await expect(keptInput).toHaveValue(keptValue)
         await expect(otherInput).toHaveValue(otherDefault)
@@ -132,9 +132,9 @@ test.describe(
               op: 'set_widget',
               node_id: missingWidgetNodeId,
               widget: keptWidget,
-              value: laterValue
-            }
-          ])
+              value: laterValue,
+            },
+          ]),
         )
 
         await expect(keptInput).toHaveValue(laterValue)
@@ -146,15 +146,15 @@ test.describe(
           host.setDocumentWidget(
             missingWidgetNodeId,
             absentOverflowAlias,
-            refusedValue
-          )
+            refusedValue,
+          ),
         )
         hostSocket.send(
-          host.apply([createDeliveryBarrierAdd(overflowMarkerId)])
+          host.apply([createDeliveryBarrierAdd(overflowMarkerId)]),
         )
 
         await expect(
-          vueNodes.getNodeLocator(String(overflowMarkerId))
+          vueNodes.getNodeLocator(String(overflowMarkerId)),
         ).toBeVisible()
         await expect(otherInput).toHaveValue(otherDefault)
         await expect(keptInput).toHaveValue(laterValue)
@@ -162,5 +162,5 @@ test.describe(
         await expect.poll(() => refusalReports.length).toBeGreaterThan(1)
       })
     })
-  }
+  },
 )

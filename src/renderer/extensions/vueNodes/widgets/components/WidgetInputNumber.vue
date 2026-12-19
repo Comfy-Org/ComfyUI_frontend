@@ -3,7 +3,7 @@ import { computed } from 'vue'
 
 import {
   widgetControl,
-  widgetType
+  widgetType,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 

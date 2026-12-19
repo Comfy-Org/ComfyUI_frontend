@@ -83,7 +83,7 @@
             >
               {{
                 $t('sideToolbar.nodeLibraryTab.noMatchingNodes', {
-                  query: searchQuery
+                  query: searchQuery,
                 })
               }}
             </div>
@@ -116,7 +116,7 @@ import {
   onMounted,
   ref,
   useTemplateRef,
-  watchEffect
+  watchEffect,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -137,7 +137,7 @@ import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSear
 import {
   DEFAULT_SORTING_ID,
   DEFAULT_TAB_ID,
-  nodeOrganizationService
+  nodeOrganizationService,
 } from '@/services/nodeOrganizationService'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { buildNodeDefTree, useNodeDefStore } from '@/stores/nodeDefStore'
@@ -146,11 +146,11 @@ import type {
   NodeLibrarySection,
   NodeSection,
   SortingStrategyId,
-  TabId
+  TabId,
 } from '@/types/nodeOrganizationTypes'
 import type {
   RenderedTreeExplorerNode,
-  TreeNode
+  TreeNode,
 } from '@/types/treeExplorerTypes'
 import { getProviderIcon } from '@/utils/categoryUtil'
 import { flattenTree, sortedTree, unwrapTreeRoot } from '@/utils/treeUtil'
@@ -159,7 +159,7 @@ import AllNodesPanel from './nodeLibrary/AllNodesPanel.vue'
 import NodeLibraryAskAgentRow from './nodeLibrary/NodeLibraryAskAgentRow.vue'
 import {
   nodeSearchAgentContext,
-  useCanInstallNodePacks
+  useCanInstallNodePacks,
 } from '@/components/searchbox/nodeSearchAgentContext'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import EssentialNodesPanel from './nodeLibrary/EssentialNodesPanel.vue'
@@ -172,7 +172,7 @@ const scrollContainerRef = useTemplateRef('scrollContainerRef')
 
 const selectedTab = useSafeLocalStorage<TabId>(
   'Comfy.NodeLibrary.Tab',
-  DEFAULT_TAB_ID
+  DEFAULT_TAB_ID,
 )
 
 watchEffect(() => {
@@ -190,23 +190,23 @@ const sortOrderByTab = useSafeLocalStorage<Record<TabId, SortingStrategyId>>(
   {
     essentials: DEFAULT_SORTING_ID,
     all: DEFAULT_SORTING_ID,
-    blueprints: 'alphabetical'
-  }
+    blueprints: 'alphabetical',
+  },
 )
 const sortOrder = usePerTabState(selectedTab, sortOrderByTab)
 
 const sortingOptions = computed(() =>
   nodeOrganizationService.getSortingStrategies().map((strategy) => ({
     value: strategy.id,
-    label: t(strategy.label)
-  }))
+    label: t(strategy.label),
+  })),
 )
 
 const nodeFilterLabels: Record<NodeCategoryId, string> = {
   blueprints: 'sideToolbar.nodeLibraryTab.filterOptions.blueprints',
   comfyNodes: 'sideToolbar.nodeLibraryTab.filterOptions.comfyNodes',
   partnerNodes: 'sideToolbar.nodeLibraryTab.filterOptions.partnerNodes',
-  extensions: 'sideToolbar.nodeLibraryTab.filterOptions.extensions'
+  extensions: 'sideToolbar.nodeLibraryTab.filterOptions.extensions',
 } as const
 const nodeFilters = ref(mapValues(nodeFilterLabels, () => true))
 const essentialsFilterLabels = {
@@ -214,7 +214,7 @@ const essentialsFilterLabels = {
   video: 'sideToolbar.mediaAssets.filterVideo',
   text: 'sideToolbar.mediaAssets.filterText',
   audio: 'sideToolbar.mediaAssets.filterAudio',
-  '3d': 'sideToolbar.mediaAssets.filter3D'
+  '3d': 'sideToolbar.mediaAssets.filter3D',
 } as const
 const essentialsFilters = ref(mapValues(essentialsFilterLabels, () => true))
 
@@ -225,7 +225,7 @@ const searchQuery = ref('')
 const expandedKeysByTab = ref<Record<TabId, string[]>>({
   essentials: [],
   all: [],
-  blueprints: []
+  blueprints: [],
 })
 const expandedKeys = usePerTabState(selectedTab, expandedKeysByTab)
 
@@ -240,32 +240,32 @@ const filteredNodeDefs = computed(() => {
     searchQuery.value,
     [],
     { limit: 64 },
-    { matchWildcards: false }
+    { matchWildcards: false },
   )
 })
 
 const activeNodes = computed(() =>
   searchQuery.value.length === 0
     ? nodeDefStore.visibleNodeDefs
-    : filteredNodeDefs.value
+    : filteredNodeDefs.value,
 )
 
 useSearchQueryTracking('node_sidebar', searchQuery, filteredNodeDefs)
 
 const hasNoMatches = computed(
-  () => searchQuery.value.length > 0 && filteredNodeDefs.value.length === 0
+  () => searchQuery.value.length > 0 && filteredNodeDefs.value.length === 0,
 )
 
 const askAgentPort = useAskAgentPort()
 const canInstallPacks = useCanInstallNodePacks()
 const agentQuery = computed(() =>
-  askAgentPort.canAskAgent.value ? searchQuery.value.trim() : ''
+  askAgentPort.canAskAgent.value ? searchQuery.value.trim() : '',
 )
 function askAgentAboutSearch() {
   void askAgentPort.askAgentAboutIssues(
     nodeSearchAgentContext(agentQuery.value, 'node library', {
-      canInstallPacks: canInstallPacks.value
-    })
+      canInstallPacks: canInstallPacks.value,
+    }),
   )
 }
 
@@ -285,7 +285,7 @@ function getFolderIcon(node: TreeNode<ComfyNodeDefImpl>): string {
 }
 
 function findFirstLeaf(
-  node: TreeNode<ComfyNodeDefImpl>
+  node: TreeNode<ComfyNodeDefImpl>,
 ): TreeNode<ComfyNodeDefImpl> | undefined {
   if (node.leaf) return node
   for (const child of node.children ?? []) {
@@ -296,7 +296,7 @@ function findFirstLeaf(
 }
 
 function fillNodeInfo(
-  node: TreeNode<ComfyNodeDefImpl>
+  node: TreeNode<ComfyNodeDefImpl>,
 ): RenderedTreeExplorerNode<ComfyNodeDefImpl> {
   const children = node.children?.map(fillNodeInfo)
   const totalLeaves = node.leaf
@@ -311,12 +311,12 @@ function fillNodeInfo(
     icon: node.leaf ? 'icon-[comfy--node]' : getFolderIcon(node),
     type: node.leaf ? 'node' : 'folder',
     totalLeaves,
-    children
+    children,
   }
 }
 
 function applySorting(
-  tree: TreeNode<ComfyNodeDefImpl>
+  tree: TreeNode<ComfyNodeDefImpl>,
 ): TreeNode<ComfyNodeDefImpl> {
   if (sortOrder.value === 'alphabetical') {
     return sortedTree(tree, { groupLeaf: true })
@@ -326,13 +326,13 @@ function applySorting(
 
 function renderSections(
   nodeSections: NodeSection[],
-  filter?: (section: NodeSection) => boolean
+  filter?: (section: NodeSection) => boolean,
 ): NodeLibrarySection<ComfyNodeDefImpl>[] {
   const filtered = filter ? nodeSections.filter(filter) : nodeSections
 
   if (sortOrder.value === 'alphabetical') {
     const allNodes = filtered.flatMap((section) =>
-      flattenTree<ComfyNodeDefImpl>(section.tree)
+      flattenTree<ComfyNodeDefImpl>(section.tree),
     )
     const mergedTree = unwrapTreeRoot(buildNodeDefTree(allNodes))
     return [{ root: fillNodeInfo(applySorting(mergedTree)) }]
@@ -341,15 +341,15 @@ function renderSections(
   return filtered.map((section) => ({
     category: section.category,
     title: section.title,
-    root: fillNodeInfo(applySorting(section.tree))
+    root: fillNodeInfo(applySorting(section.tree)),
   }))
 }
 
 const renderedSections = computed(() =>
   renderSections(
     sections.value,
-    (section) => !section.category || nodeFilters.value[section.category]
-  )
+    (section) => !section.category || nodeFilters.value[section.category],
+  ),
 )
 
 function collectFolderKeys(node: TreeNode<ComfyNodeDefImpl>): string[] {
@@ -387,7 +387,7 @@ async function handleSearch() {
 function smoothScrollTo(
   container: HTMLElement,
   target: number,
-  duration = 300
+  duration = 300,
 ) {
   const start = container.scrollTop
   const distance = target - start
@@ -424,7 +424,7 @@ async function jumpToSection(sectionKey: string) {
 async function jumpToSubgroup(subgroupKey: string) {
   await scrollToId(
     `essentials-subgroup-${subgroupKey}`,
-    STICKY_SECTION_HEADER_HEIGHT
+    STICKY_SECTION_HEADER_HEIGHT,
   )
 }
 
@@ -433,12 +433,12 @@ const jumpMenuEntries = computed<MenuItem[]>(() => {
     if (!section.subgroups)
       return {
         label: t(`essentials.${section.key}`),
-        command: () => jumpToSection(section.key)
+        command: () => jumpToSection(section.key),
       }
 
     const items = section.subgroups.map((subgroup) => ({
       label: t(`essentials.${subgroup.key}`),
-      command: () => jumpToSubgroup(subgroup.key)
+      command: () => jumpToSubgroup(subgroup.key),
     }))
     return { label: t(`essentials.${section.key}`), items }
   })
@@ -447,15 +447,15 @@ const jumpMenuEntries = computed<MenuItem[]>(() => {
 const tabs = computed<Array<{ value: TabId; label: string }>>(() => {
   const allNodesTab = {
     value: 'all',
-    label: t('sideToolbar.nodeLibraryTab.allNodes')
+    label: t('sideToolbar.nodeLibraryTab.allNodes'),
   } as const
   if (!flags.nodeLibraryEssentialsEnabled) return [allNodesTab]
   return [
     {
       value: 'essentials',
-      label: t('sideToolbar.nodeLibraryTab.essentials')
+      label: t('sideToolbar.nodeLibraryTab.essentials'),
     },
-    allNodesTab
+    allNodesTab,
   ]
 })
 

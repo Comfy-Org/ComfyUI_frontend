@@ -14,33 +14,33 @@ import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHa
 import DeploySetupCard from './DeploySetupCard.vue'
 
 vi.mock(import('@/config/comfyApi'), () => ({
-  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org'
+  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org',
 }))
 
 vi.mock(import('@/composables/useExternalLink'), () => ({
   useExternalLink: () =>
     fromPartial<ReturnType<typeof useExternalLink>>({
-      buildDocsUrl: (path: string) => `https://docs.comfy.org${path}`
-    })
+      buildDocsUrl: (path: string) => `https://docs.comfy.org${path}`,
+    }),
 }))
 
 const handoff = vi.hoisted(() => ({
   needsSave: vi.fn(() => false),
-  saveActiveWorkflow: vi.fn(async () => true)
+  saveActiveWorkflow: vi.fn(async () => true),
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/workspace/platformWorkflowHandoff'), () => ({
-  handOverWorkflowOnClick: vi.fn()
+  handOverWorkflowOnClick: vi.fn(),
 }))
 vi.mock(import('@/platform/openOnCloud/useRunOnCloudHandoff'), () => ({
   useRunOnCloudHandoff: () =>
-    fromPartial<ReturnType<typeof useRunOnCloudHandoff>>(handoff)
+    fromPartial<ReturnType<typeof useRunOnCloudHandoff>>(handoff),
 }))
 
 function renderCard(
   props: ComponentProps<typeof DeploySetupCard> = {},
-  errorHandler?: () => void
+  errorHandler?: () => void,
 ) {
   return render(DeploySetupCard, {
     props,
@@ -50,11 +50,11 @@ function renderCard(
         createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en: enMessages }
-        })
+          messages: { en: enMessages },
+        }),
       ],
-      stubs: { DeploySetupAgentMenu: true }
-    }
+      stubs: { DeploySetupAgentMenu: true },
+    },
   })
 }
 
@@ -67,7 +67,7 @@ async function clickPlatformDuringSave() {
   handoff.saveActiveWorkflow.mockReturnValue(saving)
   const tab = fromPartial<Window>({
     opener: window,
-    document: document.implementation.createHTMLDocument()
+    document: document.implementation.createHTMLDocument(),
   })
   const open = vi.spyOn(window, 'open').mockReturnValue(tab)
   const view = renderCard()
@@ -91,12 +91,12 @@ describe('DeploySetupCard', () => {
     await user.click(screen.getByRole('link', { name: 'Deploy on Platform' }))
 
     const [[{ correlation_id: clickedId }]] = vi.mocked(
-      useTelemetry()!.trackUiButtonClicked
+      useTelemetry()!.trackUiButtonClicked,
     ).mock.calls
     expect(handOverWorkflowOnClick).toHaveBeenCalledExactlyOnceWith(
       expect.any(MouseEvent),
       'deploy-setup-card',
-      clickedId
+      clickedId,
     )
     expect(handoff.saveActiveWorkflow).not.toHaveBeenCalled()
     expect(open).not.toHaveBeenCalled()
@@ -127,7 +127,7 @@ describe('DeploySetupCard', () => {
     const { open, saving, finishSave } = await clickPlatformDuringSave()
     const link = screen.getByRole('link', { name: 'Deploy on Platform' })
     const [[{ correlation_id: clickedId }]] = vi.mocked(
-      useTelemetry()!.trackUiButtonClicked
+      useTelemetry()!.trackUiButtonClicked,
     ).mock.calls
 
     await userEvent.setup({ pointerEventsCheck: 0 }).click(link)
@@ -138,10 +138,10 @@ describe('DeploySetupCard', () => {
     expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledOnce()
     const tab = open.mock.results[0].value as Window
     const opened = within(tab.document.body).getByRole('link', {
-      hidden: true
+      hidden: true,
     })
     expect(
-      new URL(opened.getAttribute('href')!).searchParams.get('correlation_id')
+      new URL(opened.getAttribute('href')!).searchParams.get('correlation_id'),
     ).toBe(clickedId)
   })
 
@@ -151,15 +151,15 @@ describe('DeploySetupCard', () => {
     renderCard()
     const link = screen.getByRole('link', { name: 'Deploy on Platform' })
     const firstId = new URL(link.getAttribute('href')!).searchParams.get(
-      'correlation_id'
+      'correlation_id',
     )
 
     await userEvent.setup({ pointerEventsCheck: 0 }).click(link)
 
     await vi.waitFor(() =>
       expect(
-        new URL(link.getAttribute('href')!).searchParams.get('correlation_id')
-      ).not.toBe(firstId)
+        new URL(link.getAttribute('href')!).searchParams.get('correlation_id'),
+      ).not.toBe(firstId),
     )
   })
 
@@ -170,15 +170,15 @@ describe('DeploySetupCard', () => {
     renderCard({}, reported)
     const link = screen.getByRole('link', { name: 'Deploy on Platform' })
     const firstId = new URL(link.getAttribute('href')!).searchParams.get(
-      'correlation_id'
+      'correlation_id',
     )
 
     await userEvent.setup({ pointerEventsCheck: 0 }).click(link)
 
     await vi.waitFor(() =>
       expect(
-        new URL(link.getAttribute('href')!).searchParams.get('correlation_id')
-      ).not.toBe(firstId)
+        new URL(link.getAttribute('href')!).searchParams.get('correlation_id'),
+      ).not.toBe(firstId),
     )
     expect(reported).toHaveBeenCalledOnce()
   })
@@ -189,7 +189,7 @@ describe('DeploySetupCard', () => {
     const link = screen.getByRole('link', { name: 'Deploy on Platform' })
 
     expect(link.getAttribute('href')).toMatch(
-      /^https:\/\/platform\.comfy\.org\/profile\/deploy\?onboarding=custom_comfy_cloud&utm_source=comfyui&utm_medium=app&utm_content=deploy-setup-card&correlation_id=[\w-]+$/
+      /^https:\/\/platform\.comfy\.org\/profile\/deploy\?onboarding=custom_comfy_cloud&utm_source=comfyui&utm_medium=app&utm_content=deploy-setup-card&correlation_id=[\w-]+$/,
     )
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
@@ -199,23 +199,23 @@ describe('DeploySetupCard', () => {
     renderCard()
     const link = screen.getByRole('link', { name: 'Deploy on Platform' })
     const firstId = new URL(link.getAttribute('href')!).searchParams.get(
-      'correlation_id'
+      'correlation_id',
     )
     link.addEventListener('click', (event) => event.preventDefault())
 
     await userEvent.setup().click(link)
 
     expect(
-      useTelemetry()?.trackUiButtonClicked
+      useTelemetry()?.trackUiButtonClicked,
     ).toHaveBeenCalledExactlyOnceWith({
       button_id: 'run_on_cloud_platform_clicked',
       element_group: 'run_on_cloud',
-      correlation_id: firstId
+      correlation_id: firstId,
     })
     await vi.waitFor(() =>
       expect(
-        new URL(link.getAttribute('href')!).searchParams.get('correlation_id')
-      ).not.toBe(firstId)
+        new URL(link.getAttribute('href')!).searchParams.get('correlation_id'),
+      ).not.toBe(firstId),
     )
   })
 
@@ -226,19 +226,19 @@ describe('DeploySetupCard', () => {
     link.addEventListener('click', (event) => event.preventDefault())
 
     expect(
-      new URL(link.getAttribute('href')!).searchParams.get('correlation_id')
+      new URL(link.getAttribute('href')!).searchParams.get('correlation_id'),
     ).toBe('dialog-id')
 
     await userEvent.setup().click(link)
 
     expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledWith(
-      expect.objectContaining({ correlation_id: 'dialog-id' })
+      expect.objectContaining({ correlation_id: 'dialog-id' }),
     )
     expect(onPlatformClicked).toHaveBeenCalledOnce()
     await vi.waitFor(() =>
       expect(
-        new URL(link.getAttribute('href')!).searchParams.get('correlation_id')
-      ).not.toBe('dialog-id')
+        new URL(link.getAttribute('href')!).searchParams.get('correlation_id'),
+      ).not.toBe('dialog-id'),
     )
   })
 
@@ -249,32 +249,32 @@ describe('DeploySetupCard', () => {
     renderCard()
     const link = screen.getByRole('link', { name: 'Deploy on Platform' })
     const id = new URL(link.getAttribute('href')!).searchParams.get(
-      'correlation_id'
+      'correlation_id',
     )
 
     await userEvent.setup({ pointerEventsCheck: 0 }).click(link)
 
     await vi.waitFor(() =>
       expect(
-        useTelemetry()?.trackRunOnCloudEvent
+        useTelemetry()?.trackRunOnCloudEvent,
       ).toHaveBeenCalledExactlyOnceWith({
         name: 'app:run_on_cloud_platform_tab_blocked',
-        properties: { correlation_id: id }
-      })
+        properties: { correlation_id: id },
+      }),
     )
   })
 
   it('shows the poster with a play control before its video plays', () => {
     renderCard({
       videoSources: [
-        { src: 'https://example.test/a.webm', type: 'video/webm' }
+        { src: 'https://example.test/a.webm', type: 'video/webm' },
       ],
-      posterSrc: 'https://example.test/a.jpg'
+      posterSrc: 'https://example.test/a.jpg',
     })
 
     expect(screen.getByAltText('')).toHaveAttribute(
       'src',
-      'https://example.test/a.jpg'
+      'https://example.test/a.jpg',
     )
     expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
   })
@@ -287,19 +287,21 @@ describe('DeploySetupCard', () => {
           label: '2 missing node packs',
           name: 'rgthree-comfy',
           more: '+1 more',
-          others: 'comfyui_ultimatesdupscale'
-        }
+          others: 'comfyui_ultimatesdupscale',
+        },
       ],
-      videoSources: [{ src: 'https://example.test/a.webm', type: 'video/webm' }]
+      videoSources: [
+        { src: 'https://example.test/a.webm', type: 'video/webm' },
+      ],
     })
 
     expect(
       screen.getByRole('heading', {
-        name: 'Deploy a Build to run this on Comfy Cloud'
-      })
+        name: 'Deploy a Build to run this on Comfy Cloud',
+      }),
     ).toBeVisible()
     expect(screen.getByTestId('deploy-setup-missing')).toHaveTextContent(
-      '2 missing node packs'
+      '2 missing node packs',
     )
     expect(screen.getByText('rgthree-comfy')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Play' })).toBeNull()

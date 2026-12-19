@@ -12,13 +12,13 @@ vi.mock(import('@/scripts/appInstance'), () => ({
   useApp: () =>
     fromPartial({
       rootGraph: { id: 'root' },
-      canvas: { graph: { id: 'root' } }
-    })
+      canvas: { graph: { id: 'root' } },
+    }),
 }))
 
 const scope = {
   rootGraphId: 'root',
-  widgetId: widgetId('root', toNodeId(7), 'mask')
+  widgetId: widgetId('root', toNodeId(7), 'mask'),
 }
 
 function mountNode(nodeId: string) {
@@ -40,8 +40,8 @@ function mountWidget() {
       scope: () => scope,
       canTravel: (direction) =>
         direction === 'undo' ? store.canUndo(scope) : store.canRedo(scope),
-      travel
-    })
+      travel,
+    }),
   )
   store.record(scope, 'before')
   return travel
@@ -65,8 +65,8 @@ describe(travelFocusedNodeHistory, () => {
         const field = document.createElement('input')
         mountNode('7').append(field)
         field.focus()
-      }
-    }
+      },
+    },
   ])('leaves the shortcut to graph history when $case', ({ focus }) => {
     const travel = mountWidget()
     focus()

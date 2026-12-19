@@ -34,7 +34,7 @@ function updateModelValue(value: number | undefined) {
     :class="
       cn(
         'flex h-10 w-full items-center rounded-lg bg-secondary text-foreground focus-within:ring-1 focus-within:ring-ring hover:bg-accent data-disabled:pointer-events-none data-disabled:opacity-50',
-        className
+        className,
       )
     "
     @update:model-value="updateModelValue"

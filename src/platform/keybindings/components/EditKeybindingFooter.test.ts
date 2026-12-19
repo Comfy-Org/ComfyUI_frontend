@@ -22,11 +22,11 @@ function renderFooter(existingKeybindingOnCombo: KeybindingImpl | null) {
     newCombo: new KeyComboImpl(ctrlK),
     currentCombo: null,
     mode: 'add',
-    existingBinding: null
+    existingBinding: null,
   })
   return render(EditKeybindingFooter, {
     props: { dialogState, existingKeybindingOnCombo },
-    global: { plugins: [testI18n] }
+    global: { plugins: [testI18n] },
   })
 }
 
@@ -37,7 +37,7 @@ describe('EditKeybindingFooter', () => {
     const store = useKeybindingStore()
     const holder = new KeybindingImpl({
       commandId: 'test.holder',
-      combo: ctrlK
+      combo: ctrlK,
     })
     store.addDefaultKeybinding(holder)
     renderFooter(holder)
@@ -48,7 +48,7 @@ describe('EditKeybindingFooter', () => {
     expect(store.getKeybindingsByCommandId('test.holder')).toEqual([])
     expect(settingStore.setMany).toHaveBeenCalledOnce()
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: EDIT_KEYBINDING_DIALOG_KEY
+      key: EDIT_KEYBINDING_DIALOG_KEY,
     })
   })
 
@@ -57,7 +57,7 @@ describe('EditKeybindingFooter', () => {
     const store = useKeybindingStore()
     const holder = new KeybindingImpl({
       commandId: 'test.holder',
-      combo: ctrlK
+      combo: ctrlK,
     })
     store.addDefaultKeybinding(holder)
     renderFooter(null)

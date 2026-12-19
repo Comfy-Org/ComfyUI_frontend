@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
   ComfyNode,
-  ComfyWorkflowJSON
+  ComfyWorkflowJSON,
 } from '@comfyorg/graph-model/workflowSchema'
 import { api } from '@/scripts/api'
 
@@ -23,7 +23,7 @@ function videoNode(id = 35, file = 'kitten_cop.mp4'): ComfyNode {
     mode: 0,
     properties: {},
     widgets_values: [file, 'image'],
-    widgets_values_named: { file, upload: 'image' }
+    widgets_values_named: { file, upload: 'image' },
   }
 }
 
@@ -37,7 +37,7 @@ function input(file = 'kitten_cop.mp4') {
     nodeType: 'LoadVideo',
     file,
     mediaType: 'video',
-    sourceRevision
+    sourceRevision,
   }
 }
 
@@ -46,11 +46,11 @@ function prepare(
   inputs: unknown = [input()],
   signal = new AbortController().signal,
   restoreNamed = false,
-  inputUrls?: Record<string, string>
+  inputUrls?: Record<string, string>,
 ) {
   return prepareTemplateInputs(graph, inputs, signal, {
     restoreNamed,
-    inputUrls
+    inputUrls,
   })
 }
 
@@ -60,8 +60,8 @@ beforeEach(() => {
     Response.json({
       name: 'kitten_cop.mp4',
       subfolder: '',
-      type: 'input'
-    })
+      type: 'input',
+    }),
   )
 })
 
@@ -71,32 +71,32 @@ describe('template input preparation', () => {
       nodeType: 'LoadImage',
       widget: 'image',
       file: 'input-aspect-ratio-converter',
-      mediaType: 'image'
+      mediaType: 'image',
     },
     {
       nodeType: 'LoadAudio',
       widget: 'audio',
       file: 'sample.mp3',
-      mediaType: 'audio'
-    }
+      mediaType: 'audio',
+    },
   ])(
     'prepares declared $mediaType samples through the same upload path',
     async ({ nodeType, widget, file, mediaType }) => {
       const node: ComfyNode = {
         ...videoNode(35, file),
         type: nodeType,
-        widgets_values_named: { [widget]: file }
+        widgets_values_named: { [widget]: file },
       }
       vi.mocked(api.fetchApi).mockResolvedValue(
-        Response.json({ name: `saved-${file}` })
+        Response.json({ name: `saved-${file}` }),
       )
       const result = await prepare(workflow([node]), [
-        { nodeId: 35, nodeType, file, mediaType, sourceRevision }
+        { nodeId: 35, nodeType, file, mediaType, sourceRevision },
       ])
       expect(result.workflow.nodes[0].widgets_values_named).toEqual({
-        [widget]: `saved-${file}`
+        [widget]: `saved-${file}`,
       })
-    }
+    },
   )
   it('uploads the downloaded video and binds every matching node to the saved filename', async () => {
     const original = workflow([videoNode(), videoNode(36)])
@@ -115,7 +115,7 @@ describe('template input preparation', () => {
       return Response.json({
         name: 'kitten_cop (1).mp4',
         subfolder: '',
-        type: 'input'
+        type: 'input',
       })
     })
 
@@ -125,13 +125,13 @@ describe('template input preparation', () => {
       expect(node.widgets_values).toEqual(['kitten_cop (1).mp4', 'image'])
       expect(node.widgets_values_named).toEqual({
         file: 'kitten_cop (1).mp4',
-        upload: 'image'
+        upload: 'image',
       })
     }
     expect(result.uploadedCount).toBe(1)
     expect(original.nodes[0].widgets_values).toEqual([
       'kitten_cop.mp4',
-      'image'
+      'image',
     ])
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(fetch).toHaveBeenCalledWith(githubUrl, expect.any(Object))
@@ -145,29 +145,29 @@ describe('template input preparation', () => {
       delete positional.widgets_values_named
       const keyed: ComfyNode = {
         ...videoNode(36),
-        widgets_values: { file: 'kitten_cop.mp4' }
+        widgets_values: { file: 'kitten_cop.mp4' },
       }
       delete keyed.widgets_values_named
       vi.mocked(api.fetchApi).mockResolvedValue(
-        Response.json({ name: 'saved.mp4', subfolder: 'examples' })
+        Response.json({ name: 'saved.mp4', subfolder: 'examples' }),
       )
 
       const result = await prepare(
         workflow([positional, keyed]),
         [input()],
         new AbortController().signal,
-        restoreNamed
+        restoreNamed,
       )
 
       expect(result.workflow.nodes[0].widgets_values).toEqual([
         'examples/saved.mp4',
-        'image'
+        'image',
       ])
       expect(result.workflow.nodes[0].widgets_values_named).toBeUndefined()
       expect(result.workflow.nodes[1].widgets_values).toEqual({
-        file: 'examples/saved.mp4'
+        file: 'examples/saved.mp4',
       })
-    }
+    },
   )
 
   it.for([{}, { file: null }])(
@@ -178,13 +178,13 @@ describe('template input preparation', () => {
         graph,
         [input()],
         new AbortController().signal,
-        true
+        true,
       )
 
       expect(result).toEqual({ workflow: graph, uploadedCount: 0, errors: [] })
       expect(fetch).not.toHaveBeenCalled()
       expect(api.fetchApi).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for([
@@ -194,19 +194,19 @@ describe('template input preparation', () => {
     { revision: 'v1.0.0' },
     { revision: '0123456' },
     { revision: '../main' },
-    { revision: 42 }
+    { revision: 42 },
   ])(
     'opens without downloading when the catalog has no immutable revision: $revision',
     async ({ revision }) => {
       const graph = workflow()
       const result = await prepare(graph, [
-        { ...input(), sourceRevision: revision }
+        { ...input(), sourceRevision: revision },
       ])
       expect(result).toEqual({ workflow: graph, uploadedCount: 0, errors: [] })
       expect(result.workflow).toBe(graph)
       expect(fetch).not.toHaveBeenCalled()
       expect(api.fetchApi).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('uses each catalog revision to download the corresponding sample bytes', async () => {
@@ -231,16 +231,16 @@ describe('template input preparation', () => {
     expect(
       (
         await prepare(workflow(), [
-          { ...input(), sourceRevision: nextRevision }
+          { ...input(), sourceRevision: nextRevision },
         ])
-      ).errors
+      ).errors,
     ).toEqual([])
     expect(uploadedBytes).toEqual(['old video', 'new video'])
   })
 
   it.for([
     { name: 'with a revision', revision: sourceRevision },
-    { name: 'without a revision', revision: undefined }
+    { name: 'without a revision', revision: undefined },
   ])(
     'downloads a sample the catalog lists from catalog media ($name)',
     async ({ revision }) => {
@@ -249,23 +249,23 @@ describe('template input preparation', () => {
         [{ ...input(), sourceRevision: revision }],
         new AbortController().signal,
         false,
-        { 'kitten_cop.mp4': catalogInput }
+        { 'kitten_cop.mp4': catalogInput },
       )
 
       expect(result.uploadedCount).toBe(1)
       expect(fetch).toHaveBeenCalledExactlyOnceWith(
         api.fileURL(catalogInput),
-        expect.any(Object)
+        expect.any(Object),
       )
-    }
+    },
   )
 
   it.for<{ name: string; inputUrls: Record<string, string> }>([
     {
       name: 'outside catalog media',
-      inputUrls: { 'kitten_cop.mp4': 'https://example.com/v.mp4' }
+      inputUrls: { 'kitten_cop.mp4': 'https://example.com/v.mp4' },
     },
-    { name: 'for another file', inputUrls: { 'other.mp4': catalogInput } }
+    { name: 'for another file', inputUrls: { 'other.mp4': catalogInput } },
   ])(
     'keeps the GitHub path when inputUrls has no catalog path $name',
     async ({ inputUrls }) => {
@@ -274,14 +274,14 @@ describe('template input preparation', () => {
         [input()],
         new AbortController().signal,
         false,
-        inputUrls
+        inputUrls,
       )
 
       expect(fetch).toHaveBeenCalledExactlyOnceWith(
         githubUrl,
-        expect.any(Object)
+        expect.any(Object),
       )
-    }
+    },
   )
 
   it('only fetches declared files that are still used by supported input nodes', async () => {
@@ -289,17 +289,17 @@ describe('template input preparation', () => {
     expect(await prepare(graph)).toEqual({
       workflow: graph,
       uploadedCount: 0,
-      errors: []
+      errors: [],
     })
     expect(await prepare(workflow(), [])).toEqual({
       errors: [],
       uploadedCount: 0,
-      workflow: workflow()
+      workflow: workflow(),
     })
     expect(await prepare(workflow(), [{ ...input(), nodeId: 99 }])).toEqual({
       errors: [],
       uploadedCount: 0,
-      workflow: workflow()
+      workflow: workflow(),
     })
     expect(fetch).not.toHaveBeenCalled()
     expect(api.fetchApi).not.toHaveBeenCalled()
@@ -309,32 +309,32 @@ describe('template input preparation', () => {
     'skips unsupported sample filename %s before downloading',
     async (file) => {
       await expect(
-        prepare(workflow([videoNode(35, file)]), [input(file)])
+        prepare(workflow([videoNode(35, file)]), [input(file)]),
       ).resolves.toMatchObject({ errors: [expect.any(Error)] })
       expect(fetch).not.toHaveBeenCalled()
       expect(api.fetchApi).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('does not upload an HTTP error page as a video', async () => {
     vi.mocked(fetch).mockResolvedValue(
-      new Response('Not found', { status: 404 })
+      new Response('Not found', { status: 404 }),
     )
     await expect(prepare()).resolves.toMatchObject({
       uploadedCount: 0,
       errors: [
         expect.objectContaining({
           message: `Template sample download failed: kitten_cop.mp4 (${githubUrl})`,
-          cause: expect.objectContaining({ message: 'HTTP 404' })
-        })
-      ]
+          cause: expect.objectContaining({ message: 'HTTP 404' }),
+        }),
+      ],
     })
     expect(api.fetchApi).not.toHaveBeenCalled()
   })
 
   it.for([
     Response.json({}, { status: 500 }),
-    Response.json({ type: 'input' })
+    Response.json({ type: 'input' }),
   ])(
     'reports an input failure when the backend answers HTTP $status without a saved file',
     async (response) => {
@@ -344,16 +344,16 @@ describe('template input preparation', () => {
         errors: [
           expect.objectContaining({
             message: `Template sample upload failed: kitten_cop.mp4 (${githubUrl})`,
-            cause: expect.any(Error)
-          })
-        ]
+            cause: expect.any(Error),
+          }),
+        ],
       })
-    }
+    },
   )
 
   it.for([
     { operation: 'download', request: () => vi.mocked(fetch) },
-    { operation: 'upload', request: () => vi.mocked(api.fetchApi) }
+    { operation: 'upload', request: () => vi.mocked(api.fetchApi) },
   ])(
     'preserves the cause of a $operation failure',
     async ({ operation, request }) => {
@@ -366,17 +366,17 @@ describe('template input preparation', () => {
       expect(result.errors).toEqual([
         expect.objectContaining({
           message: `Template sample ${operation} failed: kitten_cop.mp4 (${githubUrl})`,
-          cause
-        })
+          cause,
+        }),
       ])
-    }
+    },
   )
 
   it('keeps successful uploads around failures and malformed declarations', async () => {
     const graph = workflow([
       videoNode(35, 'first.mp4'),
       videoNode(36, 'failed.mp4'),
-      videoNode(37, 'last.mp4')
+      videoNode(37, 'last.mp4'),
     ])
     vi.mocked(fetch).mockImplementation(async (url) => {
       if (String(url).endsWith('/failed.mp4'))
@@ -390,14 +390,14 @@ describe('template input preparation', () => {
       input('first.mp4'),
       { file: 'malformed.mp4' },
       { ...input('failed.mp4'), nodeId: 36 },
-      { ...input('last.mp4'), nodeId: 37 }
+      { ...input('last.mp4'), nodeId: 37 },
     ])
     expect(result.uploadedCount).toBe(2)
     expect(result.errors).toHaveLength(2)
     expect(result.workflow.nodes.map((node) => node.widgets_values)).toEqual([
       ['first (1).mp4', 'image'],
       ['failed.mp4', 'image'],
-      ['last (1).mp4', 'image']
+      ['last (1).mp4', 'image'],
     ])
     expect(graph.nodes[0].widgets_values).toEqual(['first.mp4', 'image'])
     expect(api.fetchApi).toHaveBeenCalledTimes(2)
@@ -407,7 +407,7 @@ describe('template input preparation', () => {
     [],
     [{ file: 'malformed.mp4' }],
     [input('unused.mp4')],
-    [{ ...input(), sourceRevision: undefined }]
+    [{ ...input(), sourceRevision: undefined }],
   ])(
     'does not start progress when no inputs are eligible: %j',
     async (inputs) => {
@@ -416,11 +416,11 @@ describe('template input preparation', () => {
         workflow(),
         inputs,
         new AbortController().signal,
-        { restoreNamed: false, onStart }
+        { restoreNamed: false, onStart },
       )
       expect(onStart).not.toHaveBeenCalled()
       expect(fetch).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('starts progress once before the first download', async () => {
@@ -433,7 +433,7 @@ describe('template input preparation', () => {
       workflow(),
       [input()],
       new AbortController().signal,
-      { restoreNamed: false, onStart }
+      { restoreNamed: false, onStart },
     )
     expect(result.errors).toEqual([])
     expect(onStart).toHaveBeenCalledOnce()
@@ -447,7 +447,7 @@ describe('template input preparation', () => {
       return new Response('unused')
     })
     await expect(
-      prepare(workflow(), [input()], controller.signal)
+      prepare(workflow(), [input()], controller.signal),
     ).rejects.toMatchObject({ name: 'AbortError' })
     expect(api.fetchApi).not.toHaveBeenCalled()
   })

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type {
   CleanExtensionDrawContext,
-  CleanExtensionScheduler
+  CleanExtensionScheduler,
 } from '@/lib/litegraph/test/fixtures/cleanExtensionCompatFixture'
 import {
   createRgthreeLifecycleInstaller,
@@ -11,12 +11,12 @@ import {
   getRgthreePrototypeWrapperDepth,
   installRgthreeLifecycleFixture,
   RGTHREE_LIFECYCLE_FIXTURE_IDENTITY,
-  RgthreeLabelFixtureNode
+  RgthreeLabelFixtureNode,
 } from '@/lib/litegraph/test/fixtures/rgthreeLifecycleCompatFixture'
 import type {
   RgthreeLifecycleCanvas,
   RgthreeLifecycleHost,
-  RgthreeLifecycleInstallation
+  RgthreeLifecycleInstallation,
 } from '@/lib/litegraph/test/fixtures/rgthreeLifecycleCompatFixture'
 
 class ManualScheduler implements CleanExtensionScheduler {
@@ -38,7 +38,7 @@ class ManualScheduler implements CleanExtensionScheduler {
 
 class TestCanvas implements RgthreeLifecycleCanvas {
   readonly coreDraws = vi.fn<(node: LGraphNode) => string>(
-    (node) => `${node.id}:${node.title}`
+    (node) => `${node.id}:${node.title}`,
   )
 
   drawNode(node: LGraphNode, _context: CleanExtensionDrawContext): unknown {
@@ -89,14 +89,14 @@ function createScaleSetup(scale: number): ScaleSetup {
     host: { events: new EventTarget(), setDirty: dirtyRequests },
     scheduler: new ManualScheduler(),
     dirtyRequests,
-    measurements
+    measurements,
   }
 }
 
 describe('rgthree clean-room lifecycle compatibility fixture', () => {
   const installations = new Set<RgthreeLifecycleInstallation>()
   const track = <T extends RgthreeLifecycleInstallation>(
-    installation: T
+    installation: T,
   ): T => {
     installations.add(installation)
     return installation
@@ -121,12 +121,12 @@ describe('rgthree clean-room lifecycle compatibility fixture', () => {
         installRgthreeLifecycleFixture(
           TestCanvas.prototype,
           setup.host,
-          setup.scheduler
-        )
+          setup.scheduler,
+        ),
       )
 
       const outputs = setup.nodes.map((node) =>
-        setup.canvas.drawNode(node, setup.context)
+        setup.canvas.drawNode(node, setup.context),
       )
       setup.scheduler.tick()
       setup.host.events.dispatchEvent(new Event('fixture:refresh'))
@@ -148,10 +148,10 @@ describe('rgthree clean-room lifecycle compatibility fixture', () => {
         outputLinksReads: scale,
         graphLinkReads: scale,
         positionComponentReads: scale * 2,
-        sizeComponentReads: scale * 2
+        sizeComponentReads: scale * 2,
       })
       expect(outputs).toEqual(
-        setup.nodes.map((node) => `${node.id}:${node.title}`)
+        setup.nodes.map((node) => `${node.id}:${node.title}`),
       )
       expect(setup.canvas.coreDraws).toHaveBeenCalledTimes(scale * 2 + 1)
       expect(setup.measurements).toHaveBeenCalledTimes(scale * 2)
@@ -161,7 +161,7 @@ describe('rgthree clean-room lifecycle compatibility fixture', () => {
 
       installation.dispose()
       expect(TestCanvas.prototype.drawNode).toBe(originalDrawNode)
-    }
+    },
   )
 
   it('makes reload idempotent and install/dispose cycles leak-free', () => {
@@ -172,21 +172,21 @@ describe('rgthree clean-room lifecycle compatibility fixture', () => {
 
     for (let cycle = 0; cycle < 4; cycle++) {
       const installation = track(
-        firstModuleInstaller(TestCanvas.prototype, setup.host, setup.scheduler)
+        firstModuleInstaller(TestCanvas.prototype, setup.host, setup.scheduler),
       )
       const reload = track(
         reloadedModuleInstaller(
           TestCanvas.prototype,
           setup.host,
-          setup.scheduler
-        )
+          setup.scheduler,
+        ),
       )
 
       expect(reload).toBe(installation)
       expect(installation.counters).toMatchObject({
         registrations: 1,
         listenerRegistrations: 1,
-        timerRegistrations: 1
+        timerRegistrations: 1,
       })
       expect(installation.wrapperDepth).toBe(1)
       expect(getRgthreePrototypeWrapperDepth(TestCanvas.prototype)).toBe(1)
@@ -201,14 +201,14 @@ describe('rgthree clean-room lifecycle compatibility fixture', () => {
         labelActivations: 1,
         listenerCalls: 1,
         timerTicks: 1,
-        dirtyRequests: 1
+        dirtyRequests: 1,
       })
 
       installation.dispose()
       installation.dispose()
       expect(installation.counters).toMatchObject({
         listenerRemovals: 1,
-        timerCancellations: 1
+        timerCancellations: 1,
       })
       expect(setup.scheduler.activeTimers).toBe(0)
       expect(getRgthreePrototypeWrapperDepth(TestCanvas.prototype)).toBe(0)
@@ -229,8 +229,8 @@ describe('rgthree clean-room lifecycle compatibility fixture', () => {
       installRgthreeLifecycleFixture(
         TestCanvas.prototype,
         setup.host,
-        setup.scheduler
-      )
+        setup.scheduler,
+      ),
     )
     const typeOnlyImpostor = new LGraphNode('Type-only impostor')
     typeOnlyImpostor.type = 'fixture/label'
@@ -250,8 +250,8 @@ describe('rgthree clean-room lifecycle compatibility fixture', () => {
       installRgthreeLifecycleFixture(
         TestCanvas.prototype,
         setup.host,
-        setup.scheduler
-      )
+        setup.scheduler,
+      ),
     )
     const rgthreeWrapper = TestCanvas.prototype.drawNode
     const competingCalls = vi.fn()
@@ -264,7 +264,7 @@ describe('rgthree clean-room lifecycle compatibility fixture', () => {
       disposeRgthreeLifecycleDrawNodeWrapper(
         TestCanvas.prototype,
         competingWrapper,
-        rgthreeWrapper
+        rgthreeWrapper,
       )
     }
 
@@ -287,8 +287,8 @@ describe('rgthree clean-room lifecycle compatibility fixture', () => {
       installRgthreeLifecycleFixture(
         TestCanvas.prototype,
         setup.host,
-        setup.scheduler
-      )
+        setup.scheduler,
+      ),
     )
     const firstRgthreeWrapper = TestCanvas.prototype.drawNode
     const competingCalls = vi.fn()
@@ -301,7 +301,7 @@ describe('rgthree clean-room lifecycle compatibility fixture', () => {
       disposeRgthreeLifecycleDrawNodeWrapper(
         TestCanvas.prototype,
         competingWrapper,
-        firstRgthreeWrapper
+        firstRgthreeWrapper,
       )
     }
 
@@ -310,8 +310,8 @@ describe('rgthree clean-room lifecycle compatibility fixture', () => {
       installRgthreeLifecycleFixture(
         TestCanvas.prototype,
         setup.host,
-        setup.scheduler
-      )
+        setup.scheduler,
+      ),
     )
     const secondRgthreeWrapper = TestCanvas.prototype.drawNode
     disposeCompetingWrapper()
@@ -319,7 +319,7 @@ describe('rgthree clean-room lifecycle compatibility fixture', () => {
     expect(TestCanvas.prototype.drawNode).toBe(secondRgthreeWrapper)
     expect(getRgthreePrototypeWrapperDepth(TestCanvas.prototype)).toBe(1)
     expect(setup.canvas.drawNode(setup.nodes[1], setup.context)).toBe(
-      `${setup.nodes[1].id}:${setup.nodes[1].title}`
+      `${setup.nodes[1].id}:${setup.nodes[1].title}`,
     )
     expect(secondInstallation.counters.wrapperCalls).toBe(1)
     expect(competingCalls).not.toHaveBeenCalled()

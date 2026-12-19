@@ -7,7 +7,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type {
   ProcessedWidget,
-  WidgetUiCallbacks
+  WidgetUiCallbacks,
 } from '@/renderer/extensions/vueNodes/composables/processedWidgetRenderModel'
 import { computeProcessedWidgets } from '@/renderer/extensions/vueNodes/composables/processedWidgetRenderModel'
 import { useNodeEventHandlers } from '@/renderer/extensions/vueNodes/composables/useNodeEventHandlers'
@@ -15,6 +15,7 @@ import { useNodeTooltips } from '@/renderer/extensions/vueNodes/composables/useN
 import { nodeHasError } from '@/renderer/extensions/vueNodes/utils/nodeErrorState'
 import { useApp } from '@/scripts/appInstance'
 import { nodeTypeValidForApp } from '@/stores/appModeStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { getNodeByState } from '@/utils/graphTraversalUtil'
@@ -30,9 +31,10 @@ function getHostNode(nodeData: NodeState): LGraphNode | null {
 export function useProcessedWidgets(
   nodeDataGetter: () => NodeState | undefined,
   widgetIdsGetter: () => readonly WidgetId[] | undefined = () => undefined,
-  { contextMenu = true }: { contextMenu?: boolean } = {}
+  { contextMenu = true }: { contextMenu?: boolean } = {},
 ) {
   const canvasStore = useCanvasStore()
+  const executionErrorStore = useExecutionErrorStore()
   const settingStore = useSettingStore()
   const { isSelectInputsMode } = useAppMode()
   const { handleNodeRightClick } = useNodeEventHandlers()
@@ -42,13 +44,13 @@ export function useProcessedWidgets(
 
   const ui: WidgetUiCallbacks = {
     getTooltipText: getWidgetTooltip,
-    handleNodeRightClick: contextMenu ? handleNodeRightClick : undefined
+    handleNodeRightClick: contextMenu ? handleNodeRightClick : undefined,
   }
 
   const showAdvanced = computed(
     () =>
       nodeDataGetter()?.showAdvanced ||
-      settingStore.get('Comfy.Node.AlwaysShowAdvancedWidgets')
+      settingStore.get('Comfy.Node.AlwaysShowAdvancedWidgets'),
   )
 
   const canSelectInputs = computed(() => {
@@ -58,7 +60,11 @@ export function useProcessedWidgets(
       isSelectInputsMode.value &&
       nodeData.mode === LGraphEventMode.ALWAYS &&
       nodeTypeValidForApp(nodeData.type) &&
-      !nodeHasError(nodeData, canvasStore.rootGraphId, getHostNode(nodeData))
+      !nodeHasError(
+        nodeData,
+        executionErrorStore.viewedDiagnostics,
+        getHostNode(nodeData),
+      )
     )
   })
 
@@ -70,13 +76,13 @@ export function useProcessedWidgets(
       showAdvanced: showAdvanced.value,
       isGraphReady: useApp().isGraphReady,
       rootGraph: useApp().rootGraphOrUndefined ?? null,
-      ui
-    })
+      ui,
+    }),
   )
 
   return {
     canSelectInputs,
     nodeType,
-    processedWidgets
+    processedWidgets,
   }
 }

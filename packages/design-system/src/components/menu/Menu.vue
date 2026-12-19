@@ -25,7 +25,7 @@ const {
   items = [],
   modal = true,
   side,
-  sideOffset = 2
+  sideOffset = 2,
 } = defineProps<MenuProps>()
 
 const open = defineModel<boolean>('open', { default: false })

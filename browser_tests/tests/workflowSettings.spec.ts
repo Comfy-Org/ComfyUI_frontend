@@ -5,7 +5,7 @@ import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 function isUserdataWorkflowSave(request: Request): boolean {
@@ -25,7 +25,7 @@ function collectSaves(page: Page): Disposable & { readonly saves: string[] } {
     saves,
     [Symbol.dispose]() {
       page.off('request', onRequest)
-    }
+    },
   }
 }
 
@@ -53,7 +53,7 @@ async function triggerGraphChange(comfyPage: ComfyPage): Promise<void> {
 
 async function setupAutoSaveAfterDelay(
   comfyPage: ComfyPage,
-  delayMs: number
+  delayMs: number,
 ): Promise<void> {
   await comfyPage.menu.topbar.saveWorkflow('autosave')
   await comfyPage.settings.setSetting('Comfy.Workflow.AutoSaveDelay', delayMs)
@@ -67,7 +67,7 @@ test.describe('Workflow settings', { tag: '@canvas' }, () => {
     })
 
     test("'off' does not save modified workflow after delay", async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.menu.topbar.saveWorkflow('autosave')
       await comfyPage.settings.setSetting('Comfy.Workflow.AutoSaveDelay', 50)
@@ -79,18 +79,18 @@ test.describe('Workflow settings', { tag: '@canvas' }, () => {
       const sawSave = await waitForSave(comfyPage.page, 500)
       expect(
         sawSave,
-        'AutoSave=off must not write back after a graph change'
+        'AutoSave=off must not write back after a graph change',
       ).toBe(false)
     })
 
     test("'after delay' saves the workflow after a graph change", async ({
-      comfyPage
+      comfyPage,
     }) => {
       await setupAutoSaveAfterDelay(comfyPage, 100)
 
       const savePromise = comfyPage.page.waitForRequest(
         isUserdataWorkflowSave,
-        { timeout: 4000 }
+        { timeout: 4000 },
       )
       await triggerGraphChange(comfyPage)
       await savePromise
@@ -107,7 +107,7 @@ test.describe('Workflow settings', { tag: '@canvas' }, () => {
     })
 
     test('long delay defers save until at least the configured duration has elapsed', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const LONG_DELAY_MS = 1000
       const EARLY_WINDOW_MS = 500
@@ -122,12 +122,12 @@ test.describe('Workflow settings', { tag: '@canvas' }, () => {
       const sawEarlySave = await waitForSave(comfyPage.page, EARLY_WINDOW_MS)
       expect(
         sawEarlySave,
-        `No save should fire within ${EARLY_WINDOW_MS}ms when the configured delay is ${LONG_DELAY_MS}ms`
+        `No save should fire within ${EARLY_WINDOW_MS}ms when the configured delay is ${LONG_DELAY_MS}ms`,
       ).toBe(false)
 
       // Eventually the save does fire.
       await comfyPage.page.waitForRequest(isUserdataWorkflowSave, {
-        timeout: 3000
+        timeout: 3000,
       })
       expect(tracker.saves).toHaveLength(1)
     })
@@ -135,10 +135,10 @@ test.describe('Workflow settings', { tag: '@canvas' }, () => {
 
   test.describe('Comfy.Workflow.SortNodeIdOnSave', () => {
     async function getSerializedNodeIds(
-      comfyPage: ComfyPage
+      comfyPage: ComfyPage,
     ): Promise<SerializedNodeId[]> {
       return (await comfyPage.workflow.getExportedWorkflow()).nodes.map(
-        (n) => n.id
+        (n) => n.id,
       )
     }
 
@@ -151,42 +151,42 @@ test.describe('Workflow settings', { tag: '@canvas' }, () => {
 
       await comfyPage.settings.setSetting(
         'Comfy.Workflow.SortNodeIdOnSave',
-        false
+        false,
       )
       const ids = await getSerializedNodeIds(comfyPage)
 
       expect(ids, 'default workflow nodes already sorted').not.toEqual(
-        ascendingById(ids)
+        ascendingById(ids),
       )
     })
 
     test('true sorts nodes by id ascending', async ({ comfyPage }) => {
       await comfyPage.settings.setSetting(
         'Comfy.Workflow.SortNodeIdOnSave',
-        true
+        true,
       )
       const ids = await getSerializedNodeIds(comfyPage)
       expect(ids).toEqual(ascendingById(ids))
     })
 
     test('toggling sort preserves node set in both workflow JSON and API prompt', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting(
         'Comfy.Workflow.SortNodeIdOnSave',
-        false
+        false,
       )
       const expectedIds = ascendingById(await getSerializedNodeIds(comfyPage))
 
       await comfyPage.settings.setSetting(
         'Comfy.Workflow.SortNodeIdOnSave',
-        true
+        true,
       )
 
       // Workflow JSON nodes (the surface controlled by SortNodeIdOnSave) must
       // still contain the same set of ids — sort changes order, not membership.
       expect(ascendingById(await getSerializedNodeIds(comfyPage))).toEqual(
-        expectedIds
+        expectedIds,
       )
 
       // The API prompt is independently derived from execution order, but it
@@ -194,7 +194,7 @@ test.describe('Workflow settings', { tag: '@canvas' }, () => {
       const apiPrompt: ComfyApiWorkflow =
         await comfyPage.workflow.getExportedWorkflow({ api: true })
       expect(ascendingById(Object.keys(apiPrompt).map(Number))).toEqual(
-        expectedIds
+        expectedIds,
       )
     })
   })

@@ -3,7 +3,7 @@ import type {
   RectEdges as CameraFrustum,
   Vector3,
   Quaternion,
-  Size2D
+  Size2D,
 } from '@comfyorg/shared-frontend-utils/geometry'
 // Use type-only imports to avoid pulling THREE.js into the main bundle
 // These imports are erased at compile time and don't create runtime dependencies
@@ -11,6 +11,8 @@ import type * as THREE from 'three'
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls'
 import type { ViewHelper } from 'three/examples/jsm/helpers/ViewHelper'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader'
+
+import type { LightInfoSet } from '#/lightInfo/types'
 
 export type MaterialMode =
   | 'original'
@@ -44,6 +46,12 @@ export interface Model3DTransform {
   position: Vector3
   quaternion: Quaternion
   scale: Vector3
+  animation?: ModelAnimationState
+}
+
+export interface ModelAnimationState {
+  clip: number
+  time: number
 }
 
 export type Model3DInfo = Model3DTransform[]
@@ -172,6 +180,7 @@ export interface ControlsManagerInterface extends BaseManager {
 export interface LightingManagerInterface extends BaseManager {
   lights: THREE.Light[]
   setLightIntensity(intensity: number): void
+  getLightInfo(): LightInfoSet
 }
 
 export interface ViewHelperManagerInterface extends BaseManager {
@@ -198,7 +207,7 @@ export interface AnimationManagerInterface extends BaseManager {
 
   setupModelAnimations(
     model: THREE.Object3D,
-    originalModel: THREE.Object3D | THREE.BufferGeometry | GLTF | null
+    originalModel: THREE.Object3D | THREE.BufferGeometry | GLTF | null,
   ): void
   updateAnimationList(): void
   setAnimationSpeed(speed: number): void
@@ -208,6 +217,7 @@ export interface AnimationManagerInterface extends BaseManager {
   getAnimationTime(): number
   getAnimationDuration(): number
   setAnimationTime(time: number): void
+  getAppliedAnimation(): ModelAnimationState | null
 }
 
 export interface ModelManagerInterface {
@@ -242,6 +252,9 @@ export interface Load3dHost {
   fetchApi(route: string, init: { signal?: AbortSignal }): Promise<Response>
   getPLYEngine(): 'threejs' | 'fastply'
   resolveImageURL(uploadPath: string): string
+  getDisplayFileName?(
+    servedFileName: string,
+  ): string | undefined | Promise<string | undefined>
 }
 
 export interface LoadModelOptions {
@@ -291,6 +304,6 @@ export interface LoaderManagerInterface {
   loadModel(
     url: string,
     originalFileName?: string,
-    options?: LoadModelOptions
+    options?: LoadModelOptions,
   ): Promise<LoadModelOutcome>
 }

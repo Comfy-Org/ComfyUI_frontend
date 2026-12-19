@@ -15,7 +15,7 @@ export class AgentSharedHostFixture {
   constructor(
     private readonly workflowId: string,
     seed: WorkflowJSON,
-    catalog: WidgetCatalog
+    catalog: WidgetCatalog,
   ) {
     this.host = new HostDoc(workflowId, seed, catalog)
   }
@@ -26,7 +26,7 @@ export class AgentSharedHostFixture {
       this.workflowId,
       this.host,
       'apply',
-      (frame) => this.broadcast(frame)
+      (frame) => this.broadcast(frame),
     )
     this.sockets.push(socket)
     await socket.install()

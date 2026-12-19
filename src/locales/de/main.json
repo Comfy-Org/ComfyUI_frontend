@@ -749,7 +749,7 @@
     },
     "errorAccessForbidden": "Der Zugriff auf diese Ressource ist verboten.",
     "errorConnectionRefused": "Verbindung zur Quelle nicht möglich. Bitte versuchen Sie es später erneut.",
-    "errorDownloadCancelled": "Download wurde abgebrochen.",
+    "errorDownloadCancelled": "Der Download wurde abgebrochen.",
     "errorFileTooLarge": "Die Datei überschreitet die maximal zulässige Größe.",
     "errorFormatNotAllowed": "Nur das SafeTensor-Format ist zulässig.",
     "errorHttpError": "Beim Abrufen der Metadaten ist ein Fehler aufgetreten.",
@@ -763,7 +763,7 @@
     "errorNetworkError": "Ein Netzwerkfehler ist aufgetreten. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
     "errorNetworkTimeout": "Zeitüberschreitung bei der Anfrage. Bitte versuchen Sie es erneut.",
     "errorRateLimited": "Zu viele Anfragen. Bitte versuchen Sie es in einigen Minuten erneut.",
-    "errorRequestCancelled": "Anfrage wurde abgebrochen.",
+    "errorRequestCancelled": "Die Anfrage wurde abgebrochen.",
     "errorResourceNotFound": "Die Datei wurde nicht gefunden. Bitte prüfen Sie die URL und versuchen Sie es erneut.",
     "errorServiceUnavailable": "Dienst vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut.",
     "errorSourceServerError": "Beim Quellserver treten Probleme auf. Bitte versuchen Sie es später erneut.",
@@ -850,7 +850,6 @@
     "missingModelImportUnknownType": "ein anderer Modelltyp",
     "missingModelImportWillReplace": "Dieser Import ersetzt {model} in:",
     "modelAssociatedWithLink": "Das mit dem von Ihnen angegebenen Link verknüpfte Modell:",
-    "modelAvailableInAllProjects": "In allen Projekten dieses Arbeitsbereichs verfügbar",
     "modelInfo": {
       "addBaseModel": "Basismodell hinzufügen...",
       "addTag": "Tag hinzufügen...",
@@ -1114,7 +1113,9 @@
     },
     "showPassword": "Passwort anzeigen",
     "signOut": {
-      "saveFailed": "Abmeldung abgebrochen, da das Speichern von \"{workflow}\" fehlgeschlagen ist.",
+      "cleanupFailed": "Sie sind abgemeldet, aber dieser Browser konnte Ihre lokalen Workflow-Entwürfe nicht löschen. Löschen Sie die Daten dieser Website, bevor Sie diesen Browser teilen.",
+      "continueToSignIn": "Weiter zur Anmeldung",
+      "saveFailed": "Abmeldung abgebrochen, weil das Speichern von „{workflow}“ fehlgeschlagen ist.",
       "signOut": "Abmelden",
       "signOutAnyway": "Trotzdem abmelden",
       "success": "Erfolgreich abgemeldet",
@@ -1666,6 +1667,9 @@
     "Collapse": "Einklappen",
     "Color": "Farbe",
     "Colors": "Farben",
+    "Connect to Input": "Mit Input verbinden",
+    "Connect to Named Output": "Mit benanntem Output verbinden",
+    "Convert to Named Links": "In benannte Verbindungen umwandeln",
     "Convert to Subgraph": "In Subgraph umwandeln",
     "Copy": "Kopieren",
     "Copy (Clipspace)": "Kopieren (Clipspace)",
@@ -1681,15 +1685,19 @@
     "Extensions": "Erweiterungen",
     "FavoriteWidget": "Widget zu Favoriten hinzufügen",
     "Fit Height": "An Höhe anpassen",
+    "Getters": "Getter",
+    "Go to Setter": "Zum Setter wechseln",
     "Hide Advanced": "Erweiterte Optionen ausblenden",
     "Hide Link": "Verknüpfung ausblenden",
     "Hide Links": "Verbindungen ausblenden",
     "Horizontal": "Horizontal",
     "Inputs": "Eingänge",
     "Left": "Links",
+    "Make Setter": "Setter erstellen",
     "Manage": "Verwalten",
     "Minimize Node": "Node minimieren",
     "Mode": "Modus",
+    "Name Output": "Output benennen",
     "Node Info": "Node-Informationen",
     "Node Templates": "Node-Vorlagen",
     "Open Image": "Bild öffnen",
@@ -1703,6 +1711,7 @@
     "Properties Panel": "Eigenschaften-Panel",
     "Remove": "Entfernen",
     "Remove Bypass": "Bypass entfernen",
+    "Remove Name": "Name entfernen",
     "Remove Slot": "Slot entfernen",
     "Rename": "Umbenennen",
     "Rename Slot": "Slot umbenennen",
@@ -2205,7 +2214,7 @@
     "reinstall": "Neu installieren"
   },
   "desktopStart": {
-    "initialising": "Initialisierung..."
+    "initialising": "Wird initialisiert ..."
   },
   "desktopUpdate": {
     "description": "ComfyUI Desktop installiert neue Abhängigkeiten. Dies kann einige Minuten dauern.",
@@ -2577,7 +2586,7 @@
       "run_cancelled": {
         "itemLabel": "{nodeName}",
         "message": "Die Ausführung wurde abgebrochen, bevor sie abgeschlossen war.",
-        "title": "Durchlauf abgebrochen",
+        "title": "Ausführung abgebrochen",
         "toastMessage": "Die Ausführung wurde abgebrochen, bevor sie abgeschlossen war.",
         "toastTitle": "Ausführung abgebrochen"
       },
@@ -3397,6 +3406,11 @@
     "focusMode": "Fokusmodus",
     "hand": "Hand",
     "hideLinks": "Verbindungen ausblenden",
+    "linkVisibility": {
+      "hideAll": "Verbindungen: alle werden ausgeblendet",
+      "hideHidden": "Verbindungen: ausgeblendete Verbindungen werden ausgeblendet",
+      "showAll": "Verbindungen: alle werden angezeigt"
+    },
     "panMode": "Verschiebemodus",
     "resetView": "Ansicht zurücksetzen",
     "select": "Auswählen",
@@ -3950,6 +3964,7 @@
     },
     "connected": "Verbunden: Ein Agent hat hier über Comfy MCP einen Workflow ausgeführt.",
     "copyConfig": "Kopieren",
+    "copyInstall": "Befehl kopieren",
     "description": "Lassen Sie einen KI-Agenten wie Claude oder Cursor über Comfy MCP Workflows auf diesem ComfyUI ausführen. Es wird auf Ihrem Computer ausgeführt.",
     "label": "Agent",
     "locations": {
@@ -4312,6 +4327,7 @@
   },
   "menu": {
     "autoQueue": "Automatische Queue",
+    "backHome": "Zurück zur Startseite",
     "batchCount": "Batch-Anzahl",
     "batchCountTooltip": "Die Anzahl, wie oft die Workflow-Generierung in die Queue eingereiht werden soll",
     "clear": "Workflow leeren",
@@ -4352,6 +4368,7 @@
     "Bottom Panel": "Unteres Panel",
     "Browse Templates": "Vorlagen durchsuchen",
     "Bypass/Unbypass Selected Nodes": "Ausgewählte Nodes umgehen/Umgehung aufheben",
+    "Canvas Cycle Link Visibility": "Verbindungssichtbarkeit im Canvas durchschalten",
     "Canvas Performance": "Canvas-Leistung",
     "Canvas Toggle Lock": "Canvas-Sperre umschalten",
     "Check for Custom Node Updates": "Nach Updates für Custom Nodes suchen",
@@ -4366,6 +4383,7 @@
     "ComfyUI Forum": "ComfyUI-Forum",
     "ComfyUI Issues": "ComfyUI-Probleme",
     "Contact Support": "Support kontaktieren",
+    "Convert Outputs of Selected Nodes to Named Links": "Outputs ausgewählter Nodes in benannte Verbindungen umwandeln",
     "Convert Selection to Subgraph": "Auswahl in Subgraph konvertieren",
     "Copy": "Kopieren",
     "Custom Nodes (Legacy)": "Custom Nodes (Legacy)",
@@ -4590,6 +4608,7 @@
     "Gemini": "Gemini",
     "Grok": "Grok",
     "HeyGen": "HeyGen",
+    "Hi3D": "Hi3D",
     "Higgsfield": "Higgsfield",
     "HitPaw": "HitPaw",
     "Ideogram": "Ideogram",
@@ -4638,6 +4657,7 @@
     "bernini": "bernini",
     "boogu": "boogu",
     "camera": "Kamera",
+    "chat": "Chat",
     "chroma radiance": "chroma radiance",
     "clip": "clip",
     "color": "Farbe",
@@ -5244,7 +5264,6 @@
   },
   "projects": {
     "assetOpenError": "Dieses Element konnte nicht geöffnet werden",
-    "assetsVisibilityNotice": "Administratoren können hochgeladene und generierte Dateien in diesem Projekt sehen.",
     "copy": {
       "copied": "In {project} kopiert",
       "copiedDescription": "{name} befindet sich jetzt in {project}. Das Original bleibt unverändert.",
@@ -5604,6 +5623,7 @@
     "noErrors": "Keine Probleme",
     "noSelection": "Wählen Sie einen Node aus, um seine Eigenschaften und Informationen anzuzeigen.",
     "nodeState": "Node-Status",
+    "nodeWarningsTitle": "Node-Warnung | Node-Warnungen",
     "nodes": "Nodes",
     "nodesAffected": "{count} Node betroffen | {count} Nodes betroffen",
     "nodesNoneDesc": "KEINE NODES",
@@ -5628,14 +5648,20 @@
     "setupNodesSummary": "{nodes} Nodes — {count} Element | {nodes} Nodes — {count} Elemente",
     "setupRequired": "Einrichtung erforderlich",
     "setupSummary": "{count} Element | {count} Elemente",
-    "severityCountsStatus": "{errors} blockierend, {setup} Einrichtung erforderlich",
+    "severityBlockingCount": "{count} blockierend",
     "severityErrorLabel": "Blockierende Fehler",
+    "severitySetupCount": "{count} Einrichtung erforderlich",
     "severitySetupLabel": "Einrichtung erforderlich",
+    "severityWarningCount": "{count} Warnung | {count} Warnungen",
+    "severityWarningLabel": "Warnungen",
     "showAdvancedInputsButton": "Erweiterte Eingaben anzeigen",
     "showAdvancedShort": "Erweitert anzeigen",
     "showInput": "Eingabe anzeigen",
     "title": "Keine Elemente ausgewählt | 1 Element ausgewählt | {count} Elemente ausgewählt",
     "togglePanel": "Eigenschaftenbereich ein-/ausblenden",
+    "warningsDetected": "Warnung erkannt | Warnungen erkannt",
+    "warningsFilter": "{count} Warnung | {count} Warnungen",
+    "warningsFromRun": "Nodes haben während der Ausführung Warnungen gemeldet",
     "workflowOverview": "Workflow-Übersicht"
   },
   "secrets": {
@@ -6286,7 +6312,7 @@
     },
     "cancelFlow": {
       "cancelled": {
-        "title": "Ihr Plan wurde gekündigt"
+        "title": "Ihr Plan ist gekündigt"
       },
       "confirm": {
         "cancelPlan": "Meinen Plan kündigen",
@@ -6314,7 +6340,7 @@
         "loseAccess": "Nach dem {date} verlieren Sie den Zugriff auf:",
         "title": "Ihren Plan kündigen?"
       },
-      "continueCancelling": "Kündigung fortsetzen",
+      "continueCancelling": "Mit Kündigung fortfahren",
       "done": "Fertig",
       "genericPlanName": "Comfy Cloud",
       "keepPlan": "Meinen Plan behalten",
@@ -6358,8 +6384,8 @@
     "descriptionWorkspace": "Plan wählen",
     "downgrade": {
       "body": "Alle anderen Mitglieder dieses Workspace werden sofort entfernt.",
-      "bodyReactivation": "Ihr Abonnement wurde gekündigt. Wenn Sie Ihren Plan ändern, wird es wieder aktiviert und Ihnen werden heute {amount} berechnet.",
-      "bodyRemovalAndReactivation": "Alle anderen Mitglieder dieses Workspace werden sofort entfernt. Ihr Abonnement wurde gekündigt. Wenn Sie Ihren Plan ändern, wird es ebenfalls wieder aktiviert und Ihnen werden heute {amount} berechnet.",
+      "bodyReactivation": "Ihr Abonnement ist gekündigt. Wenn Sie Ihren Plan ändern, wird es fortgesetzt, und Ihnen werden heute {amount} berechnet.",
+      "bodyRemovalAndReactivation": "Alle anderen Mitglieder dieses Workspace werden sofort entfernt. Ihr Abonnement ist gekündigt, daher wird es durch eine Änderung Ihres Plans ebenfalls fortgesetzt, und Ihnen werden heute {amount} berechnet.",
       "confirm": "Plan ändern",
       "confirmationPhrase": "Ich verstehe",
       "confirmationPrompt": "Geben Sie „{phrase}“ ein, um zu bestätigen.",
@@ -6446,10 +6472,15 @@
       "memberDescription": "Bitten Sie den Workspace-Inhaber, das Abonnement des Workspace wiederherzustellen.",
       "memberRunLabel": "Ausführen",
       "memberRunTooltip": "Bitten Sie den Workspace-Inhaber, dieses Abonnement wiederherzustellen",
+      "outstandingPaymentDescription": "Aktualisieren Sie Ihre Zahlungsmethode, um den Tarif zu wechseln.",
+      "outstandingPaymentInvoiceDescription": "Bezahlen Sie die Rechnung über {amount}, um den Tarif zu wechseln, oder aktualisieren Sie Ihre Zahlungsmethode.",
+      "outstandingPaymentTitle": "Sie haben eine ausstehende Zahlung",
       "ownerCta": "Zahlung aktualisieren",
       "ownerDescription": "Aktualisieren Sie Ihre Zahlungsmethode, um das Abonnement des Workspace wiederherzustellen und Workflows auszuführen.",
+      "ownerInvoiceDescription": "Bezahlen Sie die Rechnung über {amount}, um das Abonnement des Workspace wiederherzustellen und Workflows auszuführen, oder aktualisieren Sie Ihre Zahlungsmethode.",
       "ownerRunLabel": "Zahlung zum Ausführen aktualisieren",
       "ownerRunTooltip": "Aktualisieren Sie die Zahlung, um dieses Abonnement wiederherzustellen",
+      "payInvoiceCta": "Rechnung bezahlen",
       "paymentFailedMemberDescription": "Bitten Sie den Workspace-Inhaber, die Zahlungsmethode des Workspace zu aktualisieren.",
       "paymentFailedMemberTitle": "Die Zahlung dieses Workspace konnte nicht verarbeitet werden",
       "paymentFailedOwnerDescription": "Aktualisieren Sie Ihre Zahlungsmethode, damit Sie weiterhin Workflows ausführen können.",
@@ -6683,11 +6714,11 @@
       "appliedBody": "{percent}% Rabatt werden ab {date} auf Ihre nächste Zahlung angewendet. | {percent}% Rabatt werden ab {date} auf Ihre nächsten {months} Zahlungen angewendet.",
       "appliedTitle": "Sie bleiben bei {plan}",
       "checkAgain": "Erneut prüfen",
-      "declinedBody": "Ihr {plan}-Plan wurde nicht geändert. Sie können ihn zum aktuellen Preis behalten oder die Kündigung fortsetzen.",
+      "declinedBody": "Ihr {plan}-Plan wurde nicht geändert. Sie können ihn zum aktuellen Preis behalten oder mit der Kündigung fortfahren.",
       "expiredBody": "Es ist abgelaufen oder Ihr Plan hat sich geändert, seit das Angebot erstellt wurde. Schließen Sie die Kündigung und öffnen Sie sie erneut, um Ihre aktuellen Optionen zu sehen.",
       "expiredTitle": "Dieses Angebot ist nicht mehr verfügbar",
       "failed": "Wir konnten dieses Angebot nicht anwenden und Ihr Plan wurde nicht geändert. Sie können weiterhin kündigen.",
-      "failedBody": "Bei uns ist ein Fehler aufgetreten und Ihr {plan}-Plan wurde nicht geändert. Versuchen Sie es erneut oder setzen Sie die Kündigung fort.",
+      "failedBody": "Auf unserer Seite ist ein Fehler aufgetreten und Ihr {plan}-Plan wurde nicht geändert. Versuchen Sie es erneut oder fahren Sie mit der Kündigung fort.",
       "failedTitle": "Wir konnten Ihren Rabatt nicht anwenden",
       "finePrint": "Einmaliges Angebot. Nach 1 Verlängerung kostet {plan} wieder {regular}/Monat. Jederzeit kündbar. | Einmaliges Angebot. Nach {months} Verlängerungen kostet {plan} wieder {regular}/Monat. Jederzeit kündbar.",
       "keepCredits": "Behalten Sie Ihre {credits} monatlichen Credits und alles andere in {plan}.",
@@ -7389,7 +7420,8 @@
         "title": "Bei einer kürzlichen Zahlung ist etwas schiefgelaufen"
       },
       "paused": {
-        "body": "Das Abonnement dieses Workspace ist pausiert. Aktualisieren Sie die Zahlungsmethode, um es fortzusetzen."
+        "body": "Das Abonnement dieses Workspace ist pausiert. Aktualisieren Sie die Zahlungsmethode, um es fortzusetzen.",
+        "invoiceBody": "Das Abonnement dieses Workspace ist pausiert. Bezahlen Sie die Rechnung über {amount}, um es fortzusetzen, oder aktualisieren Sie Ihre Zahlungsmethode."
       },
       "planChange": {
         "body": "Ihr aktueller Plan bleibt bis dahin aktiv.",

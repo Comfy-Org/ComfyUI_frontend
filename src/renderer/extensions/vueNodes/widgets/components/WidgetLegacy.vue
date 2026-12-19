@@ -7,7 +7,7 @@ import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   getWidgetSizing,
-  minRowHeight
+  minRowHeight,
 } from '@/lib/litegraph/src/utils/widgetLayout'
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
@@ -21,7 +21,7 @@ import { useWidgetHostNode } from '@/renderer/extensions/vueNodes/widgets/compos
 import {
   readLegacyWidgetGeometry,
   rememberGeometryBeforeVueNodes,
-  writeLegacyWidgetGeometry
+  writeLegacyWidgetGeometry,
 } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetName } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
@@ -56,6 +56,7 @@ function findLegacyWidget():
 
 function bindWidget() {
   if (widgetInstance) widgetInstance.triggerDraw = () => {}
+  pointer?.reset()
 
   const resolved = findLegacyWidget()
   if (!resolved) {
@@ -70,7 +71,7 @@ function bindWidget() {
       widgetInstance.callback,
       function (this: IBaseWidget) {
         this.triggerDraw?.()
-      }
+      },
     )
   widgetInstance.triggerDraw = draw
   draw()
@@ -79,7 +80,6 @@ function bindWidget() {
 onMounted(() => {
   canvasEl.value.width *= scaleFactor
   bindWidget()
-  if (!widgetInstance) return
   useResizeObserver(canvasEl.value.parentElement, draw)
   watch(() => useThemeStore().activePresetId, draw)
   pointer = new CanvasPointer(canvasEl.value)
@@ -89,12 +89,12 @@ onBeforeUnmount(() => {
 })
 
 whenever(() => !canvasStore.linearMode, bindWidget)
-watch(owner, bindWidget, { flush: 'post' })
+watch(() => findLegacyWidget()?.widget, bindWidget, { flush: 'post' })
 
 function getRowHeights(
   widget: IBaseWidget,
   node: LGraphNode,
-  row: HTMLElement
+  row: HTMLElement,
 ): { minHeight: number; height: number; grows: boolean } {
   const sizing = getWidgetSizing(widget, node, row.clientWidth)
   if (sizing?.kind === 'growable') {
@@ -104,7 +104,7 @@ function getRowHeights(
   }
   const minHeight = Math.max(
     0,
-    widget.computedHeight ?? (sizing ? minRowHeight(sizing) : 20)
+    widget.computedHeight ?? (sizing ? minRowHeight(sizing) : 20),
   )
   const height = Math.max(minHeight, row.clientHeight)
   return { minHeight, height, grows: false }
@@ -112,7 +112,7 @@ function getRowHeights(
 
 function classicDrawY(
   node: LGraphNode,
-  { minHeight, height, grows }: ReturnType<typeof getRowHeights>
+  { minHeight, height, grows }: ReturnType<typeof getRowHeights>,
 ) {
   return !grows && height > minHeight ? node.size[1] - height : 1
 }
@@ -128,7 +128,7 @@ function withRowGeometry(run: () => void) {
     y: rowGeometry.y,
     last_y: rowGeometry.y,
     width: rowGeometry.width,
-    canvasHeight: rowGeometry.canvasHeight
+    canvasHeight: rowGeometry.canvasHeight,
   })
   try {
     run()
@@ -163,13 +163,13 @@ function draw() {
 }
 function augmentToWidgetPointerEvent(
   e: PointerEvent,
-  node: LGraphNode
+  node: LGraphNode,
 ): asserts e is CanvasPointerEvent {
   augmentToCanvasPointerEvent(e, node, canvas)
   canvas.graph_mouse[1] += widgetInstance?.y ?? 0
   Object.assign(e, {
     canvasX: canvas.graph_mouse[0],
-    canvasY: canvas.graph_mouse[1]
+    canvasY: canvas.graph_mouse[1],
   })
 }
 function isInWidgetBand(e: PointerEvent) {

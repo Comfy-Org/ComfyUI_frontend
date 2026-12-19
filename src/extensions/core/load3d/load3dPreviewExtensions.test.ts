@@ -13,7 +13,7 @@ import {
   previewGaussianSplatExtension,
   previewPointCloudExtension,
   saveGaussianSplatExtension,
-  savePointCloudExtension
+  savePointCloudExtension,
 } from '@/extensions/core/load3d/load3dPreviewExtensions'
 
 const {
@@ -21,28 +21,28 @@ const {
   onLoad3dReadyMock,
   configureForSaveMeshMock,
   getLoad3dMock,
-  nodeToLoad3dMapMock
+  nodeToLoad3dMapMock,
 } = vi.hoisted(() => {
   return {
     waitForLoad3dMock: vi.fn(),
     onLoad3dReadyMock: vi.fn(),
     configureForSaveMeshMock: vi.fn(),
     getLoad3dMock: vi.fn(),
-    nodeToLoad3dMapMock: new Map<LGraphNode, Load3d>()
+    nodeToLoad3dMapMock: new Map<LGraphNode, Load3d>(),
   }
 })
 
 vi.mock(import('@/extensions/core/load3d/services/load3dService'), () => ({
   useLoad3dService: () =>
     fromPartial<ReturnType<typeof useLoad3dService>>({
-      getLoad3d: getLoad3dMock
-    })
+      getLoad3d: getLoad3dMock,
+    }),
 }))
 
 vi.mock(import('@/extensions/core/load3d/composables/useLoad3d'), () => ({
   waitForLoad3d: (_node, callback) => waitForLoad3dMock(callback),
   onLoad3dReady: (_node, callback) => onLoad3dReadyMock(callback),
-  nodeToLoad3dMap: nodeToLoad3dMapMock
+  nodeToLoad3dMap: nodeToLoad3dMapMock,
 }))
 
 vi.mock<unknown>(
@@ -50,8 +50,8 @@ vi.mock<unknown>(
   () => ({
     default: class {
       configureForSaveMesh = configureForSaveMeshMock
-    }
-  })
+    },
+  }),
 )
 
 vi.mock(import('@/scripts/app'))
@@ -71,8 +71,10 @@ function makeLoad3dMock(): Load3d {
     getCurrentCameraType: vi.fn(() => 'perspective'),
     getCameraState: vi.fn(() => ({ position: { x: 0, y: 0, z: 0 } })),
     getModelInfo: vi.fn(() => null),
+    getAppliedAnimation: vi.fn(() => null),
+    getLightInfo: vi.fn(() => ({ lights: [] })),
     cameraManager: { perspectiveCamera: { fov: 75 } },
-    currentLoadGeneration: 0
+    currentLoadGeneration: 0,
   })
 }
 
@@ -86,16 +88,16 @@ function makePreviewNode(
     comfyClass: string
     properties: Record<string, unknown>
     widgets: FakeWidget[]
-  }> = {}
+  }> = {},
 ): LGraphNode {
   return {
     constructor: {
-      comfyClass: overrides.comfyClass ?? 'PreviewGaussianSplat'
+      comfyClass: overrides.comfyClass ?? 'PreviewGaussianSplat',
     },
     size: [400, 550],
     setSize: vi.fn(),
     widgets: overrides.widgets ?? [{ name: 'model_file', value: '' }],
-    properties: overrides.properties ?? {}
+    properties: overrides.properties ?? {},
   } as unknown as LGraphNode
 }
 
@@ -115,7 +117,7 @@ describe('load3dPreviewExtensions model folders', () => {
   it('save extensions load the saved file from the output folder, not temp', async () => {
     const load3d = makeLoad3dMock()
     waitForLoad3dMock.mockImplementation((cb: (l: Load3d) => void) =>
-      cb(load3d)
+      cb(load3d),
     )
 
     const splatNode = makePreviewNode({ comfyClass: 'SaveGaussianSplat' })
@@ -125,7 +127,7 @@ describe('load3dPreviewExtensions model folders', () => {
     expect(configureForSaveMeshMock).toHaveBeenLastCalledWith(
       'output',
       '3d/ComfyUI_00001_.ply',
-      expect.objectContaining({ silentOnNotFound: true })
+      expect.objectContaining({ silentOnNotFound: true }),
     )
 
     const pcNode = makePreviewNode({ comfyClass: 'SavePointCloud' })
@@ -135,14 +137,14 @@ describe('load3dPreviewExtensions model folders', () => {
     expect(configureForSaveMeshMock).toHaveBeenLastCalledWith(
       'output',
       '3d/ComfyUI_00002_.ply',
-      expect.objectContaining({ silentOnNotFound: true })
+      expect.objectContaining({ silentOnNotFound: true }),
     )
   })
 
   it('restores persisted models from the output folder on nodeCreated, not temp', async () => {
     const node = makePreviewNode({
       comfyClass: 'SaveGaussianSplat',
-      properties: { 'Last Time Model File': '3d/ComfyUI_00001_.ply' }
+      properties: { 'Last Time Model File': '3d/ComfyUI_00001_.ply' },
     })
 
     await saveGaussianSplatExtension.nodeCreated!(node, app)
@@ -150,7 +152,7 @@ describe('load3dPreviewExtensions model folders', () => {
     expect(configureForSaveMeshMock).toHaveBeenCalledWith(
       'output',
       '3d/ComfyUI_00001_.ply',
-      expect.objectContaining({ silentOnNotFound: true })
+      expect.objectContaining({ silentOnNotFound: true }),
     )
   })
 
@@ -161,11 +163,11 @@ describe('load3dPreviewExtensions model folders', () => {
     previewGaussianSplatExtension.onNodeOutputsUpdated!({
       [createNodeLocatorId(null, toNodeId(4))]: {
         '3d': [
-          { filename: 'preview_splat_1.spz', subfolder: '', type: 'temp' }
+          { filename: 'preview_splat_1.spz', subfolder: '', type: 'temp' },
         ],
         camera_info: [null],
-        model_3d_info: []
-      }
+        model_3d_info: [],
+      },
     })
 
     expect(node.properties['Last Time Model File']).toBe('preview_splat_1.spz')
@@ -173,7 +175,7 @@ describe('load3dPreviewExtensions model folders', () => {
     expect(configureForSaveMeshMock).toHaveBeenCalledWith(
       'temp',
       'preview_splat_1.spz',
-      expect.objectContaining({ silentOnNotFound: true })
+      expect.objectContaining({ silentOnNotFound: true }),
     )
   })
 
@@ -181,28 +183,28 @@ describe('load3dPreviewExtensions model folders', () => {
     const previewNode = makePreviewNode({
       properties: {
         'Last Time Model File': '3d/kept.spz',
-        'Last Time Model Folder': 'output'
-      }
+        'Last Time Model Folder': 'output',
+      },
     })
     await previewGaussianSplatExtension.nodeCreated!(previewNode, app)
     expect(configureForSaveMeshMock).toHaveBeenLastCalledWith(
       'output',
       '3d/kept.spz',
-      expect.objectContaining({ silentOnNotFound: true })
+      expect.objectContaining({ silentOnNotFound: true }),
     )
 
     const saveNode = makePreviewNode({
       comfyClass: 'SaveGaussianSplat',
       properties: {
         'Last Time Model File': 'preview_splat_1.spz',
-        'Last Time Model Folder': 'temp'
-      }
+        'Last Time Model Folder': 'temp',
+      },
     })
     await saveGaussianSplatExtension.nodeCreated!(saveNode, app)
     expect(configureForSaveMeshMock).toHaveBeenLastCalledWith(
       'temp',
       'preview_splat_1.spz',
-      expect.objectContaining({ silentOnNotFound: true })
+      expect.objectContaining({ silentOnNotFound: true }),
     )
   })
 })
@@ -222,7 +224,7 @@ describe('Comfy.PreviewGaussianSplat.nodeCreated', () => {
   it('triggers a model load against the output folder on execute', async () => {
     const load3d = makeLoad3dMock()
     waitForLoad3dMock.mockImplementation((cb: (l: Load3d) => void) =>
-      cb(load3d)
+      cb(load3d),
     )
     const node = makePreviewNode()
 
@@ -233,21 +235,21 @@ describe('Comfy.PreviewGaussianSplat.nodeCreated', () => {
     expect(configureForSaveMeshMock).toHaveBeenLastCalledWith(
       'temp',
       'scene.ply',
-      expect.objectContaining({ silentOnNotFound: true })
+      expect.objectContaining({ silentOnNotFound: true }),
     )
   })
 
   it('persists backend-provided camera_info into node.properties so onLoad3dReady can restore it after remount', async () => {
     const load3d = makeLoad3dMock()
     waitForLoad3dMock.mockImplementation((cb: (l: Load3d) => void) =>
-      cb(load3d)
+      cb(load3d),
     )
     const node = makePreviewNode()
     const cameraState = {
       position: { x: 1, y: 2, z: 3 },
       target: { x: 0, y: 0, z: 0 },
       zoom: 1,
-      cameraType: 'perspective'
+      cameraType: 'perspective',
     }
 
     await previewGaussianSplatExtension.nodeCreated!(node, app)
@@ -262,7 +264,7 @@ describe('Comfy.PreviewGaussianSplat.nodeCreated', () => {
   it('applies onExecuted results to the remounted instance, not the disposed closure', async () => {
     const original = makeLoad3dMock()
     waitForLoad3dMock.mockImplementation((cb: (l: Load3d) => void) =>
-      cb(original)
+      cb(original),
     )
     const node = makePreviewNode()
 
@@ -272,7 +274,7 @@ describe('Comfy.PreviewGaussianSplat.nodeCreated', () => {
     nodeToLoad3dMapMock.set(node, remounted)
 
     node.onExecuted!({
-      result: ['scene.ply', { position: { x: 1, y: 2, z: 3 } }]
+      result: ['scene.ply', { position: { x: 1, y: 2, z: 3 } }],
     })
     await new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -283,13 +285,13 @@ describe('Comfy.PreviewGaussianSplat.nodeCreated', () => {
   it('re-applies the model transform from result[2] on execute', async () => {
     const load3d = makeLoad3dMock()
     waitForLoad3dMock.mockImplementation((cb: (l: Load3d) => void) =>
-      cb(load3d)
+      cb(load3d),
     )
     const node = makePreviewNode({ comfyClass: 'SaveGaussianSplat' })
     const transform = {
       position: { x: 1, y: 2, z: 3 },
       quaternion: { x: 0, y: 0, z: 0, w: 1 },
-      scale: { x: 1, y: 1, z: 1 }
+      scale: { x: 1, y: 1, z: 1 },
     }
 
     await saveGaussianSplatExtension.nodeCreated!(node, app)
@@ -302,23 +304,23 @@ describe('Comfy.PreviewGaussianSplat.nodeCreated', () => {
   it('syncs width/height widgets to load3d.setTargetSize and registers callbacks', async () => {
     const load3d = makeLoad3dMock()
     waitForLoad3dMock.mockImplementation((cb: (l: Load3d) => void) =>
-      cb(load3d)
+      cb(load3d),
     )
     const widthWidget: FakeWidget & { callback?: (v: number) => void } = {
       name: 'width',
-      value: 800
+      value: 800,
     }
     const heightWidget: FakeWidget & { callback?: (v: number) => void } = {
       name: 'height',
-      value: 600
+      value: 600,
     }
     const node = makePreviewNode({
       widgets: [
         { name: 'model_file', value: '' },
         { name: 'viewport_state', value: '' },
         widthWidget,
-        heightWidget
-      ]
+        heightWidget,
+      ],
     })
 
     await previewGaussianSplatExtension.nodeCreated!(node, app)
@@ -334,22 +336,22 @@ describe('Comfy.PreviewGaussianSplat.nodeCreated', () => {
   it("installs a sceneWidget.serializeValue that returns the viewer's current camera_info + model_3d_info", async () => {
     const load3d = makeLoad3dMock()
     const cameraState = fromPartial<ReturnType<Load3d['getCameraState']>>({
-      position: { x: 1, y: 2, z: 3 }
+      position: { x: 1, y: 2, z: 3 },
     })
     load3d.getCameraState = vi.fn(() => cameraState)
     load3d.getModelInfo = vi.fn(() => ({
       position: { x: 0, y: 0, z: 0 },
       quaternion: { x: 0, y: 0, z: 0, w: 1 },
-      scale: { x: 1, y: 1, z: 1 }
+      scale: { x: 1, y: 1, z: 1 },
     }))
     waitForLoad3dMock.mockImplementation((cb: (l: Load3d) => void) =>
-      cb(load3d)
+      cb(load3d),
     )
     const sceneWidget: FakeWidget & {
       serializeValue?: () => Promise<unknown>
     } = { name: 'viewport_state', value: '' }
     const node = makePreviewNode({
-      widgets: [{ name: 'model_file', value: '' }, sceneWidget]
+      widgets: [{ name: 'model_file', value: '' }, sceneWidget],
     })
     nodeToLoad3dMapMock.set(node, load3d)
 
@@ -371,7 +373,7 @@ describe('Comfy.PreviewGaussianSplat.nodeCreated', () => {
     node.onExecuted!({ result: [] })
 
     expect(useToast().warning).toHaveBeenCalledWith(
-      'toastMessages.unableToGetModelFilePath'
+      'toastMessages.unableToGetModelFilePath',
     )
   })
 })
@@ -391,7 +393,7 @@ describe('Comfy.PreviewPointCloud.nodeCreated', () => {
   it('triggers a model load against the output folder on execute', async () => {
     const load3d = makeLoad3dMock()
     waitForLoad3dMock.mockImplementation((cb: (l: Load3d) => void) =>
-      cb(load3d)
+      cb(load3d),
     )
     const node = makePreviewNode({ comfyClass: 'PreviewPointCloud' })
 
@@ -402,7 +404,7 @@ describe('Comfy.PreviewPointCloud.nodeCreated', () => {
     expect(configureForSaveMeshMock).toHaveBeenLastCalledWith(
       'temp',
       'pointcloud.ply',
-      expect.objectContaining({ silentOnNotFound: true })
+      expect.objectContaining({ silentOnNotFound: true }),
     )
   })
 })
@@ -414,11 +416,11 @@ describe('Comfy.PreviewGaussianSplat.onNodeOutputsUpdated', () => {
 
   it('skips entries whose comfyClass is not PreviewGaussianSplat', async () => {
     vi.mocked(graphTraversal.getNodeByLocatorId).mockReturnValue(
-      makePreviewNode({ comfyClass: 'X' })
+      makePreviewNode({ comfyClass: 'X' }),
     )
 
     previewGaussianSplatExtension.onNodeOutputsUpdated!({
-      [nodeLocatorId]: { result: ['scene.ply'] }
+      [nodeLocatorId]: { result: ['scene.ply'] },
     })
 
     expect(waitForLoad3dMock).not.toHaveBeenCalled()
@@ -426,11 +428,11 @@ describe('Comfy.PreviewGaussianSplat.onNodeOutputsUpdated', () => {
 
   it('skips entries with no result file path', async () => {
     vi.mocked(graphTraversal.getNodeByLocatorId).mockReturnValue(
-      makePreviewNode()
+      makePreviewNode(),
     )
 
     previewGaussianSplatExtension.onNodeOutputsUpdated!({
-      [nodeLocatorId]: { result: [] }
+      [nodeLocatorId]: { result: [] },
     })
 
     expect(waitForLoad3dMock).not.toHaveBeenCalled()
@@ -442,7 +444,7 @@ describe('Comfy.PreviewGaussianSplat.getNodeMenuItems', () => {
 
   it('returns [] for non-PreviewGaussianSplat nodes', async () => {
     const items = previewGaussianSplatExtension.getNodeMenuItems!(
-      makePreviewNode({ comfyClass: 'OtherNode' })
+      makePreviewNode({ comfyClass: 'OtherNode' }),
     )
     expect(items).toEqual([])
   })

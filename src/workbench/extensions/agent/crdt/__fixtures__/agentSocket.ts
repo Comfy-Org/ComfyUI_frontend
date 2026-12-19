@@ -26,7 +26,7 @@ export function createFakeAgentSocket() {
       statusListeners.add(listener)
       listener(live)
       return () => statusListeners.delete(listener)
-    }
+    },
   }
   return {
     socket,
@@ -42,6 +42,6 @@ export function createFakeAgentSocket() {
     receive(type: string, data: unknown): void {
       listeners.forEach((listener) => listener({ type, data }))
     },
-    listenerCount: () => listeners.size
+    listenerCount: () => listeners.size,
   }
 }

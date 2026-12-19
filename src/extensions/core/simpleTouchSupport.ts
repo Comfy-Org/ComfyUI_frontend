@@ -17,7 +17,7 @@ function touchesInside(e: TouchEvent): number {
   const root = e.currentTarget
   if (!(root instanceof Node)) return e.touches.length
   return Array.from(e.touches).filter(
-    (touch) => !(touch.target instanceof Node) || root.contains(touch.target)
+    (touch) => !(touch.target instanceof Node) || root.contains(touch.target),
   ).length
 }
 
@@ -30,7 +30,7 @@ function zoomCanvasAroundPinch(
   canvas: LGraphCanvas,
   requestedScale: number,
   center: TouchPoint,
-  lastTouch: TouchPoint
+  lastTouch: TouchPoint,
 ) {
   let scale = requestedScale
 
@@ -54,7 +54,7 @@ function zoomCanvasAroundPinch(
 
   const convertScaleToOffset = (scale: number) => [
     center.clientX / scale - canvas.ds.offset[0],
-    center.clientY / scale - canvas.ds.offset[1]
+    center.clientY / scale - canvas.ds.offset[1],
   ]
   const oldCenter = convertScaleToOffset(oldScale)
   const newCenter = convertScaleToOffset(newScale)
@@ -84,14 +84,14 @@ export const simpleTouchSupportExtension: ComfyExtension = {
     function getMultiTouchPos(e: TouchEvent) {
       return Math.hypot(
         e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
+        e.touches[0].clientY - e.touches[1].clientY,
       )
     }
 
     function getMultiTouchCenter(e: TouchEvent) {
       return {
         clientX: (e.touches[0].clientX + e.touches[1].clientX) / 2,
-        clientY: (e.touches[0].clientY + e.touches[1].clientY) / 2
+        clientY: (e.touches[0].clientY + e.touches[1].clientY) / 2,
       }
     }
 
@@ -118,7 +118,7 @@ export const simpleTouchSupportExtension: ComfyExtension = {
           }
         }
       },
-      { capture: true, signal }
+      { capture: true, signal },
     )
 
     useApp().canvasEl.parentElement?.addEventListener(
@@ -135,14 +135,14 @@ export const simpleTouchSupportExtension: ComfyExtension = {
                 clientX: e.changedTouches[0].clientX,
                 clientY: e.changedTouches[0].clientY,
                 pointerId: 1,
-                isPrimary: true
+                isPrimary: true,
               }
               useApp().canvasEl.dispatchEvent(
-                new PointerEvent('pointerdown', touch)
+                new PointerEvent('pointerdown', touch),
               )
               setTimeout(() => {
                 useApp().canvasEl.dispatchEvent(
-                  new PointerEvent('pointerup', touch)
+                  new PointerEvent('pointerup', touch),
                 )
               })
               e.preventDefault()
@@ -151,7 +151,7 @@ export const simpleTouchSupportExtension: ComfyExtension = {
           touchTime = null
         }
       },
-      { signal }
+      { signal },
     )
 
     const resetTouchState = () => {
@@ -170,13 +170,13 @@ export const simpleTouchSupportExtension: ComfyExtension = {
           resetTouchState()
         }
       },
-      { signal }
+      { signal },
     )
 
     useApp().canvasEl.parentElement?.addEventListener(
       'touchcancel',
       resetTouchState,
-      { signal }
+      { signal },
     )
 
     function handlePinchMove(e: TouchEvent) {
@@ -220,7 +220,7 @@ export const simpleTouchSupportExtension: ComfyExtension = {
           handlePinchMove(e)
         }
       },
-      { capture: true, signal }
+      { capture: true, signal },
     )
-  }
+  },
 }

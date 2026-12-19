@@ -5,7 +5,7 @@ import type { InputSpec, IntInputSpec } from '@comfyorg/object-info-parser'
 import { CONTROL_OPTIONS } from '@/core/graph/widgets/controlWidget'
 import {
   addValueControlWidget,
-  addValueControlWidgets
+  addValueControlWidgets,
 } from '@/core/graph/widgets/valueControlWidgets'
 
 function intNode() {
@@ -23,7 +23,7 @@ function comboNode() {
   node.serialize_widgets = true
   graph.add(node)
   const target = node.addWidget('combo', 'ckpt_name', 'a', () => {}, {
-    values: ['a', 'b']
+    values: ['a', 'b'],
   })
   return { node, target }
 }
@@ -49,12 +49,12 @@ describe('value control widget naming', () => {
         mode,
         undefined,
         undefined,
-        intSpec({ control_after_generate: mode })
+        intSpec({ control_after_generate: mode }),
       )
 
       expect(control.name).toBe('control_after_generate')
       expect(control.value).toBe(mode)
-    }
+    },
   )
 
   it('still honours a group node’s prefixed name override', () => {
@@ -67,8 +67,8 @@ describe('value control widget naming', () => {
       undefined,
       undefined,
       looseIntSpec({
-        control_after_generate: 'Sampler control_after_generate'
-      })
+        control_after_generate: 'Sampler control_after_generate',
+      }),
     )
 
     expect(control.name).toBe('Sampler control_after_generate')
@@ -77,7 +77,7 @@ describe('value control widget naming', () => {
   it('seats a mode when the caller forwards a name override as the value', () => {
     const { node, target } = intNode()
     const spec = looseIntSpec({
-      control_after_generate: 'Sampler control_after_generate'
+      control_after_generate: 'Sampler control_after_generate',
     })
 
     const control = addValueControlWidget(
@@ -86,7 +86,7 @@ describe('value control widget naming', () => {
       'Sampler control_after_generate',
       undefined,
       undefined,
-      spec
+      spec,
     )
 
     expect(control.value).toBe('randomize')
@@ -111,8 +111,8 @@ describe('value control widget naming', () => {
       undefined,
       looseIntSpec({
         control_after_generate: '  ',
-        control_prefix: 'Sampler'
-      })
+        control_prefix: 'Sampler',
+      }),
     )
 
     expect(control.name).toBe('Sampler control_after_generate')
@@ -126,7 +126,7 @@ describe('value control widget naming', () => {
       'fixed',
       undefined,
       undefined,
-      intSpec({ control_after_generate: 'fixed' })
+      intSpec({ control_after_generate: 'fixed' }),
     )
     const { node: comboHost, target: comboTarget } = comboNode()
     const [comboControl] = addValueControlWidgets(
@@ -134,13 +134,13 @@ describe('value control widget naming', () => {
       comboTarget,
       'fixed',
       undefined,
-      intSpec({ control_after_generate: 'fixed' })
+      intSpec({ control_after_generate: 'fixed' }),
     )
 
     expect(intControl.options.values).toEqual(CONTROL_OPTIONS)
     expect(comboControl.options.values).toEqual([
       ...CONTROL_OPTIONS,
-      'increment-wrap'
+      'increment-wrap',
     ])
   })
 
@@ -153,7 +153,7 @@ describe('value control widget naming', () => {
       'randomize',
       undefined,
       undefined,
-      intSpec({ control_after_generate: true, control_prefix: 'Sampler' })
+      intSpec({ control_after_generate: true, control_prefix: 'Sampler' }),
     )
 
     expect(control.name).toBe('Sampler control_after_generate')
@@ -168,7 +168,7 @@ describe('value control widget naming', () => {
       'fixed',
       undefined,
       'Sampler control_after_generate',
-      intSpec({ control_after_generate: 'fixed' })
+      intSpec({ control_after_generate: 'fixed' }),
     )
 
     expect(control.name).toBe('Sampler control_after_generate')
@@ -184,13 +184,13 @@ describe('value control widget naming', () => {
         target,
         mode,
         undefined,
-        looseIntSpec({ control_after_generate: mode })
+        looseIntSpec({ control_after_generate: mode }),
       )
 
       expect(control.name).toBe('control_after_generate')
       expect(control.value).toBe(mode)
       expect(filter.name).toBe('control_filter_list')
-    }
+    },
   )
 
   it('still honours a name override for the filter list', () => {
@@ -203,8 +203,8 @@ describe('value control widget naming', () => {
       undefined,
       intSpec({
         control_after_generate: 'fixed',
-        control_filter_list: 'Loader control_filter_list'
-      })
+        control_filter_list: 'Loader control_filter_list',
+      }),
     )
 
     expect(filter.name).toBe('Loader control_filter_list')

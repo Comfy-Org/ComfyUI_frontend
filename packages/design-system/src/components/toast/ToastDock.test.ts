@@ -14,7 +14,7 @@ describe('ToastDock', () => {
         PopoverContent,
         PopoverRoot,
         PopoverTrigger,
-        ToastDock
+        ToastDock,
       },
       template: `
         <ConfigProvider dir="rtl">
@@ -25,11 +25,11 @@ describe('ToastDock', () => {
             </PopoverRoot>
           </ToastDock>
         </ConfigProvider>
-      `
+      `,
     })
     render({
       template:
-        '<section class="fixed z-overlay" data-testid="existing-overlay" />'
+        '<section class="fixed z-overlay" data-testid="existing-overlay" />',
     })
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Details' }))
@@ -38,10 +38,10 @@ describe('ToastDock', () => {
     expect(dock).toHaveClass('z-toast')
     expect(await within(dock).findByRole('dialog')).toHaveAttribute(
       'dir',
-      'rtl'
+      'rtl',
     )
     expect(
-      within(dock).getByRole('button', { name: 'Popover action' })
+      within(dock).getByRole('button', { name: 'Popover action' }),
     ).toBeVisible()
   })
 })

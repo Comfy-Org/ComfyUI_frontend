@@ -20,11 +20,11 @@ vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/services/dialogService'))
 vi.mock(
-  import('@/platform/billing/subscription/composables/useSubscriptionDialog')
+  import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
 )
 
 const stubs = {
-  MembersPanelContent: { template: '<div data-testid="members-body" />' }
+  MembersPanelContent: { template: '<div data-testid="members-body" />' },
 }
 
 const i18n = createI18n({
@@ -32,12 +32,12 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function renderComponent() {
   return render(WorkspaceMembersPanelContent, {
-    global: { stubs, plugins: [i18n] }
+    global: { stubs, plugins: [i18n] },
   })
 }
 
@@ -56,14 +56,14 @@ describe('WorkspaceMembersPanelContent', () => {
 
   beforeEach(() => {
     useBillingCapabilities().canManageMembers = computed(() =>
-      receiveServerFact('can_manage_members', true)
+      receiveServerFact('can_manage_members', true),
     )
     const workspaceUI = vi.mocked(useWorkspaceUI())
     workspaceUI.workspaceRole = computed(() => 'owner')
     const ownerPermissions = workspaceUI.permissions.value
     workspaceUI.permissions = computed(() => ({
       ...ownerPermissions,
-      canViewPendingInvites: true
+      canViewPendingInvites: true,
     }))
     workspaceStore = useTeamWorkspaceStore()
     vi.mocked(workspaceStore.fetchMembers).mockResolvedValue([])
@@ -74,13 +74,13 @@ describe('WorkspaceMembersPanelContent', () => {
     'uses the members-panel permission when workspace role defaults disagree (management: %s)',
     async (canManage) => {
       useBillingCapabilities().canManageMembers = computed(() =>
-        receiveServerFact('can_manage_members', canManage)
+        receiveServerFact('can_manage_members', canManage),
       )
       const workspaceUI = vi.mocked(useWorkspaceUI())
       const rolePermissions = workspaceUI.permissions.value
       workspaceUI.permissions = computed(() => ({
         ...rolePermissions,
-        canViewPendingInvites: !canManage
+        canViewPendingInvites: !canManage,
       }))
 
       renderComponent()
@@ -88,9 +88,9 @@ describe('WorkspaceMembersPanelContent', () => {
 
       expect(workspaceStore.fetchMembers).toHaveBeenCalledTimes(1)
       expect(workspaceStore.fetchPendingInvites).toHaveBeenCalledTimes(
-        canManage ? 1 : 0
+        canManage ? 1 : 0,
       )
-    }
+    },
   )
 
   it('fetches members and pending invites on mount', () => {
@@ -101,13 +101,13 @@ describe('WorkspaceMembersPanelContent', () => {
 
   it('surfaces a retryable error when a fetch fails, and clears it on retry', async () => {
     vi.mocked(workspaceStore.fetchMembers).mockRejectedValueOnce(
-      new Error('members failed')
+      new Error('members failed'),
     )
 
     renderComponent()
 
     expect(
-      await screen.findByText('workspacePanel.members.loadFailed')
+      await screen.findByText('workspacePanel.members.loadFailed'),
     ).toBeInTheDocument()
     expect(screen.getByTestId('members-body')).toBeInTheDocument()
 
@@ -115,8 +115,8 @@ describe('WorkspaceMembersPanelContent', () => {
 
     await waitFor(() =>
       expect(
-        screen.queryByText('workspacePanel.members.loadFailed')
-      ).not.toBeInTheDocument()
+        screen.queryByText('workspacePanel.members.loadFailed'),
+      ).not.toBeInTheDocument(),
     )
     expect(workspaceStore.fetchMembers).toHaveBeenCalledTimes(2)
   })
@@ -126,13 +126,13 @@ describe('WorkspaceMembersPanelContent', () => {
     const permissions = workspaceUI.permissions.value
     workspaceUI.permissions = computed(() => ({
       ...permissions,
-      canViewPendingInvites: false
+      canViewPendingInvites: false,
     }))
     useBillingCapabilities().canManageMembers = computed(() =>
-      receiveServerFact('can_manage_members', false)
+      receiveServerFact('can_manage_members', false),
     )
     vi.mocked(workspaceStore.fetchPendingInvites).mockRejectedValue(
-      new Error('403')
+      new Error('403'),
     )
 
     renderComponent()
@@ -141,20 +141,20 @@ describe('WorkspaceMembersPanelContent', () => {
     expect(workspaceStore.fetchMembers).toHaveBeenCalled()
     expect(workspaceStore.fetchPendingInvites).not.toHaveBeenCalled()
     expect(
-      screen.queryByText('workspacePanel.members.loadFailed')
+      screen.queryByText('workspacePanel.members.loadFailed'),
     ).not.toBeInTheDocument()
   })
 
   it('loads personal-owner pending invites once management resolves', async () => {
     const canManage = ref(false)
     useBillingCapabilities().canManageMembers = computed(() =>
-      receiveServerFact('can_manage_members', canManage.value)
+      receiveServerFact('can_manage_members', canManage.value),
     )
     const workspaceUI = vi.mocked(useWorkspaceUI())
     const permissions = workspaceUI.permissions.value
     workspaceUI.permissions = computed(() => ({
       ...permissions,
-      canViewPendingInvites: false
+      canViewPendingInvites: false,
     }))
 
     renderComponent()
@@ -163,7 +163,7 @@ describe('WorkspaceMembersPanelContent', () => {
     canManage.value = true
 
     await waitFor(() =>
-      expect(workspaceStore.fetchPendingInvites).toHaveBeenCalledTimes(1)
+      expect(workspaceStore.fetchPendingInvites).toHaveBeenCalledTimes(1),
     )
     expect(workspaceStore.fetchMembers).toHaveBeenCalledTimes(1)
   })
@@ -173,10 +173,10 @@ describe('WorkspaceMembersPanelContent', () => {
       deferred<Awaited<ReturnType<typeof workspaceStore.fetchMembers>>>()
     vi.mocked(workspaceStore.fetchMembers).mockReturnValueOnce(initial.promise)
     vi.mocked(workspaceStore.fetchPendingInvites).mockRejectedValueOnce(
-      new Error('invites failed')
+      new Error('invites failed'),
     )
     vi.mocked(workspaceStore.fetchMembers).mockRejectedValueOnce(
-      new Error('retry failed')
+      new Error('retry failed'),
     )
 
     renderComponent()
@@ -185,7 +185,7 @@ describe('WorkspaceMembersPanelContent', () => {
     await waitFor(() => {
       expect(workspaceStore.fetchMembers).toHaveBeenCalledTimes(2)
       expect(
-        screen.getByText('workspacePanel.members.loadFailed')
+        screen.getByText('workspacePanel.members.loadFailed'),
       ).toBeInTheDocument()
     })
 
@@ -194,7 +194,7 @@ describe('WorkspaceMembersPanelContent', () => {
     await nextTick()
 
     expect(
-      screen.getByText('workspacePanel.members.loadFailed')
+      screen.getByText('workspacePanel.members.loadFailed'),
     ).toBeInTheDocument()
   })
 
@@ -203,7 +203,7 @@ describe('WorkspaceMembersPanelContent', () => {
       deferred<Awaited<ReturnType<typeof workspaceStore.fetchMembers>>>()
     vi.mocked(workspaceStore.fetchMembers).mockReturnValueOnce(initial.promise)
     vi.mocked(workspaceStore.fetchPendingInvites).mockRejectedValueOnce(
-      new Error('invites failed')
+      new Error('invites failed'),
     )
 
     renderComponent()
@@ -212,7 +212,7 @@ describe('WorkspaceMembersPanelContent', () => {
     await waitFor(() => {
       expect(workspaceStore.fetchMembers).toHaveBeenCalledTimes(2)
       expect(
-        screen.queryByText('workspacePanel.members.loadFailed')
+        screen.queryByText('workspacePanel.members.loadFailed'),
       ).not.toBeInTheDocument()
     })
 
@@ -221,35 +221,35 @@ describe('WorkspaceMembersPanelContent', () => {
     await nextTick()
 
     expect(
-      screen.queryByText('workspacePanel.members.loadFailed')
+      screen.queryByText('workspacePanel.members.loadFailed'),
     ).not.toBeInTheDocument()
   })
 
   it('preserves a member failure when a later invite-only load succeeds', async () => {
     const canManage = ref(false)
     useBillingCapabilities().canManageMembers = computed(() =>
-      receiveServerFact('can_manage_members', canManage.value)
+      receiveServerFact('can_manage_members', canManage.value),
     )
     vi.mocked(workspaceStore.fetchMembers).mockRejectedValueOnce(
-      new Error('members failed')
+      new Error('members failed'),
     )
     renderComponent()
     await screen.findByText('workspacePanel.members.loadFailed')
 
     canManage.value = true
     await waitFor(() =>
-      expect(workspaceStore.fetchPendingInvites).toHaveBeenCalledTimes(1)
+      expect(workspaceStore.fetchPendingInvites).toHaveBeenCalledTimes(1),
     )
     expect(
-      screen.getByText('workspacePanel.members.loadFailed')
+      screen.getByText('workspacePanel.members.loadFailed'),
     ).toBeInTheDocument()
     expect(workspaceStore.fetchMembers).toHaveBeenCalledTimes(1)
 
     await userEvent.click(screen.getByRole('button', { name: 'g.retry' }))
     await waitFor(() =>
       expect(
-        screen.queryByText('workspacePanel.members.loadFailed')
-      ).not.toBeInTheDocument()
+        screen.queryByText('workspacePanel.members.loadFailed'),
+      ).not.toBeInTheDocument(),
     )
     expect(workspaceStore.fetchMembers).toHaveBeenCalledTimes(2)
     expect(workspaceStore.fetchPendingInvites).toHaveBeenCalledTimes(2)
@@ -258,12 +258,12 @@ describe('WorkspaceMembersPanelContent', () => {
   it('ignores invite failures after permission is revoked and retries on a new grant', async () => {
     const canManage = ref(true)
     useBillingCapabilities().canManageMembers = computed(() =>
-      receiveServerFact('can_manage_members', canManage.value)
+      receiveServerFact('can_manage_members', canManage.value),
     )
     const initial =
       deferred<Awaited<ReturnType<typeof workspaceStore.fetchPendingInvites>>>()
     vi.mocked(workspaceStore.fetchPendingInvites).mockReturnValueOnce(
-      initial.promise
+      initial.promise,
     )
     renderComponent()
 
@@ -273,23 +273,23 @@ describe('WorkspaceMembersPanelContent', () => {
     await initial.promise.catch(() => {})
     await nextTick()
     expect(
-      screen.queryByText('workspacePanel.members.loadFailed')
+      screen.queryByText('workspacePanel.members.loadFailed'),
     ).not.toBeInTheDocument()
 
     canManage.value = true
     await waitFor(() =>
-      expect(workspaceStore.fetchPendingInvites).toHaveBeenCalledTimes(2)
+      expect(workspaceStore.fetchPendingInvites).toHaveBeenCalledTimes(2),
     )
     expect(workspaceStore.fetchMembers).toHaveBeenCalledTimes(1)
     expect(
-      screen.queryByText('workspacePanel.members.loadFailed')
+      screen.queryByText('workspacePanel.members.loadFailed'),
     ).not.toBeInTheDocument()
   })
 
   it('ignores failures from the previous workspace after switching', async () => {
     const workspaceId = ref('first')
     vi.spyOn(workspaceStore, 'activeWorkspaceId', 'get').mockImplementation(
-      () => workspaceId.value
+      () => workspaceId.value,
     )
     const initial =
       deferred<Awaited<ReturnType<typeof workspaceStore.fetchMembers>>>()
@@ -298,14 +298,14 @@ describe('WorkspaceMembersPanelContent', () => {
 
     workspaceId.value = 'second'
     await waitFor(() =>
-      expect(workspaceStore.fetchMembers).toHaveBeenCalledTimes(2)
+      expect(workspaceStore.fetchMembers).toHaveBeenCalledTimes(2),
     )
     expect(workspaceStore.fetchPendingInvites).toHaveBeenCalledTimes(2)
     initial.reject(new Error('previous workspace failure'))
     await initial.promise.catch(() => {})
     await nextTick()
     expect(
-      screen.queryByText('workspacePanel.members.loadFailed')
+      screen.queryByText('workspacePanel.members.loadFailed'),
     ).not.toBeInTheDocument()
   })
 
@@ -314,7 +314,7 @@ describe('WorkspaceMembersPanelContent', () => {
     await Promise.resolve()
 
     expect(
-      screen.queryByText('workspacePanel.members.loadFailed')
+      screen.queryByText('workspacePanel.members.loadFailed'),
     ).not.toBeInTheDocument()
   })
 })

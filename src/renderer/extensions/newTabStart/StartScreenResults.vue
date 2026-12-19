@@ -118,13 +118,13 @@ import StartScreenTemplateResult from './StartScreenTemplateResult.vue'
 import { recentLabel } from './search/recentWorkflows'
 import type {
   StartScreenResults,
-  StartScreenTarget
+  StartScreenTarget,
 } from './search/startScreenResults'
 import { sameTarget } from './search/startScreenResults'
 import {
   RESULTS_LISTBOX_ID,
   SECTION_LABEL,
-  resultOptionId
+  resultOptionId,
 } from './startScreenShared'
 
 const MENU_GROUP_LABEL = 'm-0 text-xs font-normal text-muted-foreground'
@@ -140,7 +140,7 @@ const {
   isPending = false,
   canAskAgent = false,
   isOpeningAgent = false,
-  busyTemplateId = null
+  busyTemplateId = null,
 } = defineProps<{
   query: string
   results: StartScreenResults
@@ -164,12 +164,12 @@ const hasRows = computed(() => hasRecent.value || hasTemplates.value)
 const showRows = computed(() => !isPending && hasRows.value)
 const showAgentRow = computed(() => !isPending && canAskAgent)
 const templatesHeadingClass = computed(() =>
-  cn(MENU_GROUP_LABEL, 'pr-2 pb-1.5 pl-1.5', hasRecent.value ? 'pt-5' : 'pt-2')
+  cn(MENU_GROUP_LABEL, 'pr-2 pb-1.5 pl-1.5', hasRecent.value ? 'pt-5' : 'pt-2'),
 )
 
 function optionIdFor(target: StartScreenTarget): string {
   return resultOptionId(
-    results.targets.findIndex((candidate) => sameTarget(candidate, target))
+    results.targets.findIndex((candidate) => sameTarget(candidate, target)),
   )
 }
 

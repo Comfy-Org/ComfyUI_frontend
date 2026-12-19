@@ -29,8 +29,8 @@ export function useShiftKeySync() {
       new KeyboardEvent(isShiftPressed ? 'keydown' : 'keyup', {
         key: 'Shift',
         shiftKey: isShiftPressed,
-        bubbles: true
-      })
+        bubbles: true,
+      }),
     )
   }
 
@@ -65,10 +65,10 @@ export function useShiftKeySync() {
     }
 
     const stopKeydown = useEventListener(window, 'keydown', handleKeyEvent, {
-      passive: true
+      passive: true,
     })
     const stopKeyup = useEventListener(window, 'keyup', handleKeyEvent, {
-      passive: true
+      passive: true,
     })
 
     // Return cleanup function that stops both listeners

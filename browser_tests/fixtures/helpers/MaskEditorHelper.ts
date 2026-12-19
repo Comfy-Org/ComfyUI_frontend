@@ -15,7 +15,7 @@ class MaskEditorHelper {
 
   constructor(private comfyPage: ComfyPage) {
     this.dialog = comfyPage.page.locator(
-      '[data-dialog-key="global-mask-editor"]'
+      '[data-dialog-key="global-mask-editor"]',
     )
     this.previewImage = comfyPage.page.locator('.image-preview img').first()
   }
@@ -30,7 +30,7 @@ class MaskEditorHelper {
     const { x, y } = await loadImageNode.getPosition()
 
     await this.comfyPage.dragDrop.dragAndDropFile('image64x64.webp', {
-      dropPosition: { x, y }
+      dropPosition: { x, y },
     })
 
     const imagePreview = this.page.locator('.image-preview')
@@ -40,7 +40,7 @@ class MaskEditorHelper {
 
     return {
       imagePreview,
-      nodeId: String(loadImageNode.id)
+      nodeId: String(loadImageNode.id),
     }
   }
 
@@ -53,7 +53,7 @@ class MaskEditorHelper {
     const dialog = this.dialog
     await expect(dialog).toBeVisible()
     await expect(
-      dialog.getByRole('heading', { name: 'Mask Editor' })
+      dialog.getByRole('heading', { name: 'Mask Editor' }),
     ).toBeVisible()
 
     const canvasContainer = dialog.locator('#maskEditorCanvasContainer')
@@ -104,7 +104,7 @@ class MaskEditorHelper {
   getCanvasPixelData(canvasIndex: number) {
     return this.page.evaluate((idx) => {
       const canvases = document.querySelectorAll(
-        '#maskEditorCanvasContainer canvas'
+        '#maskEditorCanvasContainer canvas',
       )
       const canvas = canvases[idx] as HTMLCanvasElement | undefined
       if (!canvas) return null
@@ -121,20 +121,20 @@ class MaskEditorHelper {
 
   pollMaskPixelCount(): Promise<number> {
     return this.getCanvasPixelData(MASK_CANVAS_INDEX).then(
-      (d) => d?.nonTransparentPixels ?? 0
+      (d) => d?.nonTransparentPixels ?? 0,
     )
   }
 
   pollRgbPixelCount(): Promise<number> {
     return this.getCanvasPixelData(RGB_CANVAS_INDEX).then(
-      (d) => d?.nonTransparentPixels ?? 0
+      (d) => d?.nonTransparentPixels ?? 0,
     )
   }
 
   getCanvasSnapshot(canvasIndex: number): Promise<string> {
     return this.page.evaluate((idx) => {
       const canvas = document.querySelectorAll(
-        '#maskEditorCanvasContainer canvas'
+        '#maskEditorCanvasContainer canvas',
       )[idx] as HTMLCanvasElement | undefined
       return canvas?.toDataURL() ?? ''
     }, canvasIndex)
@@ -150,5 +150,5 @@ export const maskEditorTest = comfyPageFixture.extend<{
 }>({
   maskEditor: async ({ comfyPage }, use) => {
     await use(new MaskEditorHelper(comfyPage))
-  }
+  },
 })

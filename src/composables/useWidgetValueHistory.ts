@@ -14,7 +14,7 @@ interface UseWidgetValueHistoryOptions {
 export function useWidgetValueHistory({
   scope,
   read,
-  apply
+  apply,
 }: UseWidgetValueHistoryOptions) {
   const store = useWidgetHistoryStore()
   let committed = cloneDeep(read())
@@ -79,8 +79,8 @@ export function useWidgetValueHistory({
       scope,
       canTravel: (direction) =>
         direction === 'undo' ? canUndo.value : canRedo.value,
-      travel: (direction) => (direction === 'undo' ? undo() : redo())
-    })
+      travel: (direction) => (direction === 'undo' ? undo() : redo()),
+    }),
   )
 
   return {
@@ -90,6 +90,6 @@ export function useWidgetValueHistory({
     syncBaseline,
     discardHistory,
     undo,
-    redo
+    redo,
   }
 }

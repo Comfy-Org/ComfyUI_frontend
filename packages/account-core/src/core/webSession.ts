@@ -9,7 +9,7 @@ import {
   zErrorResponse,
   zGetSessionResponse,
   zRevokeAllSessionsResponse,
-  zWebSessionUser
+  zWebSessionUser,
 } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
@@ -17,13 +17,13 @@ import { COMFY_CLIENT } from './requestAuth'
 import { timedSignal } from './requestTimeout'
 import {
   SSO_REQUIRED_SERVER_CODE,
-  ssoRequiredOrganizationId
+  ssoRequiredOrganizationId,
 } from './ssoRequired'
 import type {
   WebSessionCommandResult,
   WebSessionErrorCode,
   WebSessionFailure,
-  WebSessionResult
+  WebSessionResult,
 } from './sessionContracts'
 
 export type {
@@ -32,7 +32,7 @@ export type {
   WebSessionErrorCode,
   WebSessionFailure,
   WebSessionResult,
-  WebSessionUser
+  WebSessionUser,
 } from './sessionContracts'
 
 export interface WebSessionOptions {
@@ -48,34 +48,35 @@ const UNAUTHORIZED_CODES: Readonly<Record<string, WebSessionErrorCode>> = {
   no_session: 'NO_SESSION',
   session_expired: 'SESSION_EXPIRED',
   session_revoked: 'SESSION_REVOKED',
-  TOKEN_REVOKED: 'SESSION_REVOKED'
+  SESSION_REVOKED: 'SESSION_REVOKED',
+  TOKEN_REVOKED: 'SESSION_REVOKED',
 }
 
 const FORBIDDEN_CODES: Readonly<Record<string, WebSessionErrorCode>> = {
   csrf_invalid: 'CSRF_STALE',
   workspace_access_denied: 'WORKSPACE_ACCESS_DENIED',
-  [SSO_REQUIRED_SERVER_CODE]: 'SSO_REQUIRED'
+  [SSO_REQUIRED_SERVER_CODE]: 'SSO_REQUIRED',
 }
 
 function failure(
   code: WebSessionErrorCode,
   httpStatus?: number,
-  serverCode?: string
+  serverCode?: string,
 ): WebSessionFailure {
   return {
     status: 'error',
     code,
     retryable: code === 'SESSION_UNAVAILABLE',
     ...(httpStatus === undefined ? {} : { httpStatus }),
-    ...(serverCode === undefined ? {} : { serverCode })
+    ...(serverCode === undefined ? {} : { serverCode }),
   }
 }
 
 /** Adds `has_personal_workspace` until ingest-types carries it. */
 const zSessionResponse = zGetSessionResponse.extend({
   user: zWebSessionUser.extend({
-    has_personal_workspace: z.boolean().optional()
-  })
+    has_personal_workspace: z.boolean().optional(),
+  }),
 })
 
 async function readJson(response: Response): Promise<unknown> {
@@ -89,7 +90,7 @@ async function readJson(response: Response): Promise<unknown> {
 /** Classifies an ingest refusal the way every session call does. */
 export function classifyWebSessionFailure(
   status: number,
-  body: unknown
+  body: unknown,
 ): WebSessionFailure {
   if (status === 429 || status >= 500) {
     return failure('SESSION_UNAVAILABLE', status)
@@ -119,13 +120,13 @@ interface Answered {
 async function send(
   options: WebSessionOptions,
   path: string,
-  init: RequestInit
+  init: RequestInit,
 ): Promise<Answered | WebSessionFailure> {
   const { signal, release } = timedSignal(options.signal, options.timeoutMs)
   try {
     const response = await options.fetchImpl(
       `${options.apiBaseUrl.replace(/\/+$/, '')}${path}`,
-      { ...init, credentials: 'include', signal }
+      { ...init, credentials: 'include', signal },
     )
     const body = await readJson(response)
     if (signal?.aborted) return failure('SESSION_UNAVAILABLE')
@@ -142,11 +143,11 @@ async function send(
 
 export async function readWebSession(
   options: WebSessionOptions,
-  { expectedUserId }: { readonly expectedUserId?: string } = {}
+  { expectedUserId }: { readonly expectedUserId?: string } = {},
 ): Promise<WebSessionResult> {
   const sent = await send(options, '/auth/session', {
     method: 'GET',
-    cache: 'no-store'
+    cache: 'no-store',
   })
   if ('code' in sent) return sent
 
@@ -166,12 +167,12 @@ export async function readWebSession(
         name: user.name,
         emailVerified: user.email_verified,
         signInProvider: user.sign_in_provider,
-        hasPersonalWorkspace: user.has_personal_workspace
+        hasPersonalWorkspace: user.has_personal_workspace,
       },
       csrfToken: csrf_token,
       expiresAt: Date.parse(expires_at),
-      absoluteExpiresAt: Date.parse(absolute_expires_at)
-    }
+      absoluteExpiresAt: Date.parse(absolute_expires_at),
+    },
   }
 }
 
@@ -182,12 +183,12 @@ export async function readWebSession(
 export async function createWebSession(
   options: WebSessionOptions,
   getIdentityProof: () => Promise<string>,
-  { expectedUserId }: { readonly expectedUserId?: string } = {}
+  { expectedUserId }: { readonly expectedUserId?: string } = {},
 ): Promise<WebSessionResult> {
   const proof = await getIdentityProof()
   const sent = await send(options, '/auth/session', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${proof}` }
+    headers: { Authorization: `Bearer ${proof}` },
   })
   if ('code' in sent) return sent
 
@@ -200,7 +201,7 @@ export async function createWebSession(
 
 /** Sends no CSRF token: sign-out must work against a dead session. */
 export async function deleteWebSession(
-  options: WebSessionOptions
+  options: WebSessionOptions,
 ): Promise<WebSessionCommandResult> {
   const sent = await send(options, '/auth/session', { method: 'DELETE' })
   if ('code' in sent) return sent
@@ -219,11 +220,11 @@ export async function deleteWebSession(
  */
 export async function revokeAllWebSessions(
   options: WebSessionOptions,
-  csrfToken: string
+  csrfToken: string,
 ): Promise<WebSessionCommandResult> {
   const sent = await send(options, '/auth/sessions/revoke-all', {
     method: 'POST',
-    headers: { 'X-Comfy-Client': COMFY_CLIENT, 'X-CSRF-Token': csrfToken }
+    headers: { 'X-Comfy-Client': COMFY_CLIENT, 'X-CSRF-Token': csrfToken },
   })
   if ('code' in sent) return sent
 

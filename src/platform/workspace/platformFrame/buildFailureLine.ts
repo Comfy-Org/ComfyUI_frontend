@@ -9,30 +9,30 @@ const MISSING_REPOSITORY = 'repository not found or not accessible'
 const MISSING_VERSION = [
   'ref not found in remote advertisement',
   'commit not found in remote',
-  'registry node version not found'
+  'registry node version not found',
 ]
 
 const STAGES: ReadonlyArray<readonly [string, string]> = [
   [
     "a custom node's GitHub repository is missing or private",
-    'platformFrame.buildFailure.repositoryPrivate'
+    'platformFrame.buildFailure.repositoryPrivate',
   ],
   [
     'a custom node is pinned to a commit its repository does not have',
-    'platformFrame.buildFailure.commitMissing'
+    'platformFrame.buildFailure.commitMissing',
   ],
   [
     'the dependencies could not be installed',
-    'platformFrame.buildFailure.dependencies'
+    'platformFrame.buildFailure.dependencies',
   ],
   ['a source could not be downloaded', 'platformFrame.buildFailure.download'],
   ['ComfyUI did not start', 'platformFrame.buildFailure.comfyuiStart'],
   ["a custom node's test failed", 'platformFrame.buildFailure.nodeTest'],
   [
     'the package index was temporarily unavailable',
-    'platformFrame.buildFailure.packageIndex'
+    'platformFrame.buildFailure.packageIndex',
   ],
-  ['build exceeded its active deadline', 'platformFrame.buildFailure.tooLong']
+  ['build exceeded its active deadline', 'platformFrame.buildFailure.tooLong'],
 ]
 
 function shownRepository(address: string): string | undefined {
@@ -44,11 +44,11 @@ function shownRepository(address: string): string | undefined {
 
 function stageLine(reason: string): string | undefined {
   const found = STAGES.map(
-    ([said, key]) => [reason.lastIndexOf(said), key] as const
+    ([said, key]) => [reason.lastIndexOf(said), key] as const,
   ).filter(([at]) => at >= 0)
   if (found.length === 0) return undefined
   const [, key] = found.reduce((latest, next) =>
-    next[0] > latest[0] ? next : latest
+    next[0] > latest[0] ? next : latest,
   )
   return t(key)
 }
@@ -68,20 +68,20 @@ function pinnedNodeLine(reason: string): string | undefined {
   const params = {
     pack,
     version,
-    repository: (address && shownRepository(address)) || pack
+    repository: (address && shownRepository(address)) || pack,
   }
   if (cause.includes(MISSING_REPOSITORY))
     return t('platformFrame.buildFailure.repositoryNotFound', params, {
-      escapeParameter: false
+      escapeParameter: false,
     })
   if (version && MISSING_VERSION.some((missing) => cause.includes(missing)))
     return t('platformFrame.buildFailure.versionNotFound', params, {
-      escapeParameter: false
+      escapeParameter: false,
     })
   return (
     stageLine(reason) ??
     t('platformFrame.buildFailure.packUnavailable', params, {
-      escapeParameter: false
+      escapeParameter: false,
     })
   )
 }

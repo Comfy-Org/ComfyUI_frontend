@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type {
   ReleaseNotification,
-  SlackMessage
+  SlackMessage,
 } from './release-slack-changelog'
 import {
   SLACK_CHUNK_CHAR_LIMIT,
@@ -17,7 +17,7 @@ import {
   createSlackPoster,
   postChangelog,
   readRelease,
-  toSlackMrkdwn
+  toSlackMrkdwn,
 } from './release-slack-changelog'
 
 const PR = 'https://github.com/Comfy-Org/ComfyUI_frontend/pull'
@@ -30,7 +30,7 @@ const REAL_BODY = [
   `* 1.54.12 by @comfy-pr-bot in ${PR}/19917`,
   '',
   '',
-  '**Full Changelog**: https://github.com/Comfy-Org/ComfyUI_frontend/compare/v1.54.11...v1.54.12'
+  '**Full Changelog**: https://github.com/Comfy-Org/ComfyUI_frontend/compare/v1.54.11...v1.54.12',
 ].join('\n')
 
 function release(overrides: Partial<ReleaseNotification> = {}) {
@@ -40,7 +40,7 @@ function release(overrides: Partial<ReleaseNotification> = {}) {
     htmlUrl: `https://github.com/Comfy-Org/ComfyUI_frontend/releases/tag/v1.54.12`,
     body: REAL_BODY,
     prerelease: false,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -49,8 +49,8 @@ function bodyWithPullRequests(count: number): string {
     "## What's Changed",
     ...pullNumbers(count).map(
       (pull, index) =>
-        `* fix: change number ${index + 1} by @someone in ${PR}/${pull}`
-    )
+        `* fix: change number ${index + 1} by @someone in ${PR}/${pull}`,
+    ),
   ].join('\n')
 }
 
@@ -61,7 +61,7 @@ function pullNumbers(count: number): string[] {
 /** Every pull number the replies actually carry, in order. */
 function postedPullNumbers(replies: string[]): string[] {
   return [...replies.join('\n').matchAll(/\/pull\/(\d+)/g)].map(
-    (match) => match[1]
+    (match) => match[1],
   )
 }
 
@@ -79,7 +79,7 @@ describe('countMergedPullRequests', () => {
       '## New Contributors',
       `* @newbie made their first contribution in ${PR}/100`,
       '',
-      '**Full Changelog**: https://example.com/compare'
+      '**Full Changelog**: https://example.com/compare',
     ].join('\n')
 
     expect(countMergedPullRequests(body)).toBe(2)
@@ -99,7 +99,7 @@ describe('countNewContributors', () => {
       '',
       '## New Contributors',
       `* @newbie made their first contribution in ${PR}/100`,
-      `* @alsonew made their first contribution in ${PR}/101`
+      `* @alsonew made their first contribution in ${PR}/101`,
     ].join('\n')
 
     expect(countNewContributors(body)).toBe(2)
@@ -113,14 +113,14 @@ describe('countNewContributors', () => {
 describe('toSlackMrkdwn', () => {
   it('links each entry on its pull request and keeps the author readable', () => {
     expect(toSlackMrkdwn(`* fix: a thing by @someone in ${PR}/42`)).toBe(
-      `• <${PR}/42|fix: a thing> by @someone`
+      `• <${PR}/42|fix: a thing> by @someone`,
     )
   })
 
   it('converts headings and bold to Slack mrkdwn', () => {
     expect(toSlackMrkdwn("## What's Changed")).toBe("*What's Changed*")
     expect(toSlackMrkdwn('**Full Changelog**: https://x/y')).toBe(
-      '*Full Changelog*: https://x/y'
+      '*Full Changelog*: https://x/y',
     )
   })
 
@@ -128,7 +128,7 @@ describe('toSlackMrkdwn', () => {
     // An unescaped `>` closes the surrounding <url|text> link and swallows the
     // rest of the line.
     expect(
-      toSlackMrkdwn(`* fix: handle <div> & <span> by @dev in ${PR}/7`)
+      toSlackMrkdwn(`* fix: handle <div> & <span> by @dev in ${PR}/7`),
     ).toBe(`• <${PR}/7|fix: handle &lt;div&gt; &amp; &lt;span&gt;> by @dev`)
   })
 
@@ -174,7 +174,7 @@ describe('buildSlackChangelogPost', () => {
     const { headline } = buildSlackChangelogPost(release())
 
     expect(headline).toBe(
-      '🎨 <https://github.com/Comfy-Org/ComfyUI_frontend/releases/tag/v1.54.12|ComfyUI_frontend v1.54.12> is out — 3 merged PRs. Full changelog in this thread.'
+      '🎨 <https://github.com/Comfy-Org/ComfyUI_frontend/releases/tag/v1.54.12|ComfyUI_frontend v1.54.12> is out — 3 merged PRs. Full changelog in this thread.',
     )
     expect(headline.split(/[.!?](?:\s|$)/).filter(Boolean)).toHaveLength(2)
   })
@@ -184,7 +184,7 @@ describe('buildSlackChangelogPost', () => {
 
     expect(headline).not.toContain('backport core/1.54')
     expect(postedPullNumbers(replies)).toEqual(
-      expect.arrayContaining(['19838', '19848', '19917'])
+      expect.arrayContaining(['19838', '19848', '19917']),
     )
   })
 
@@ -197,16 +197,16 @@ describe('buildSlackChangelogPost', () => {
     expect(headline).toContain('110 merged PRs')
     expect(headline.length).toBeLessThan(200)
     expect(
-      replies.filter((chunk) => chunk.length > SLACK_CHUNK_CHAR_LIMIT)
+      replies.filter((chunk) => chunk.length > SLACK_CHUNK_CHAR_LIMIT),
     ).toEqual([])
     expect(postedPullNumbers(replies)).toEqual(
-      expect.arrayContaining(pullNumbers(110))
+      expect.arrayContaining(pullNumbers(110)),
     )
   })
 
   it('names a pre-release as one', () => {
     const { headline } = buildSlackChangelogPost(
-      release({ tagName: 'v1.57.0-rc.1', prerelease: true })
+      release({ tagName: 'v1.57.0-rc.1', prerelease: true }),
     )
 
     expect(headline).toContain('is a pre-release')
@@ -217,11 +217,11 @@ describe('buildSlackChangelogPost', () => {
       "## What's Changed",
       `* feat: only change by @newbie in ${PR}/1`,
       '## New Contributors',
-      `* @newbie made their first contribution in ${PR}/1`
+      `* @newbie made their first contribution in ${PR}/1`,
     ].join('\n')
 
     expect(buildSlackChangelogPost(release({ body })).headline).toContain(
-      '1 merged PR, 1 new contributor.'
+      '1 merged PR, 1 new contributor.',
     )
   })
 
@@ -234,10 +234,10 @@ describe('buildSlackChangelogPost', () => {
 
   it('does not promise a changelog the thread cannot deliver', () => {
     expect(
-      buildSlackChangelogPost(release({ body: '' })).headline
+      buildSlackChangelogPost(release({ body: '' })).headline,
     ).not.toContain('Full changelog')
     expect(buildSlackChangelogPost(release()).headline).toContain(
-      'Full changelog in this thread.'
+      'Full changelog in this thread.',
     )
   })
 })
@@ -247,7 +247,7 @@ describe('postChangelog', () => {
     const sent: SlackMessage[] = []
     const post = {
       headline: 'headline',
-      replies: ['one', 'two', 'three']
+      replies: ['one', 'two', 'three'],
     }
 
     const parent = await postChangelog(
@@ -256,7 +256,7 @@ describe('postChangelog', () => {
         sent.push(message)
         return sent.length === 1 ? '1700000000.000100' : '1700000000.000200'
       },
-      { pacingMs: 0 }
+      { pacingMs: 0 },
     )
 
     expect(parent).toBe('1700000000.000100')
@@ -264,7 +264,7 @@ describe('postChangelog', () => {
     expect(sent.slice(1)).toEqual([
       { text: 'one', threadTs: '1700000000.000100' },
       { text: 'two', threadTs: '1700000000.000100' },
-      { text: 'three', threadTs: '1700000000.000100' }
+      { text: 'three', threadTs: '1700000000.000100' },
     ])
   })
 
@@ -276,7 +276,7 @@ describe('postChangelog', () => {
         order.push(text)
         return '1.1'
       },
-      { pacingMs: 0 }
+      { pacingMs: 0 },
     )
 
     expect(order).toEqual(['h', 'a', 'b', 'c'])
@@ -293,8 +293,8 @@ describe('postChangelog', () => {
         pacingMs: 1100,
         sleep: async (ms) => {
           slept.push(ms)
-        }
-      }
+        },
+      },
     )
 
     expect(slept).toEqual([1100, 1100])
@@ -307,7 +307,7 @@ describe('createSlackPoster', () => {
       status?: number
       headers?: Record<string, string>
       body?: unknown
-    }[]
+    }[],
   ) {
     const calls: { url: string; body: Record<string, unknown> }[] = []
     let index = 0
@@ -317,7 +317,7 @@ describe('createSlackPoster', () => {
 
         calls.push({
           url,
-          body: JSON.parse(String(init.body)) as Record<string, unknown>
+          body: JSON.parse(String(init.body)) as Record<string, unknown>,
         })
         const next = responses[Math.min(index++, responses.length - 1)]
         // A real Response, so `.json()` and `.headers.get()` behave as they do
@@ -325,9 +325,9 @@ describe('createSlackPoster', () => {
         // proving the poster checks the status before parsing.
         return new Response(
           next.body === undefined ? null : JSON.stringify(next.body),
-          { status: next.status ?? 200, headers: next.headers ?? {} }
+          { status: next.status ?? 200, headers: next.headers ?? {} },
         )
-      }
+      },
     )
     return calls
   }
@@ -337,10 +337,10 @@ describe('createSlackPoster', () => {
 
     const ts = await createSlackPoster(
       'xoxb-tok',
-      'C123'
+      'C123',
     )({
       text: 'hello',
-      threadTs: '1700000000.000001'
+      threadTs: '1700000000.000001',
     })
 
     expect(ts).toBe('1700000000.000100')
@@ -350,7 +350,7 @@ describe('createSlackPoster', () => {
       text: 'hello',
       thread_ts: '1700000000.000001',
       unfurl_links: false,
-      unfurl_media: false
+      unfurl_media: false,
     })
   })
 
@@ -358,7 +358,7 @@ describe('createSlackPoster', () => {
     stubFetch([{ body: { ok: false, error: 'channel_not_found' } }])
 
     await expect(
-      createSlackPoster('xoxb-tok', 'C123')({ text: 'x' })
+      createSlackPoster('xoxb-tok', 'C123')({ text: 'x' }),
     ).rejects.toThrow('Slack rejected chat.postMessage: channel_not_found')
   })
 
@@ -367,14 +367,14 @@ describe('createSlackPoster', () => {
     // here instead of backing off.
     stubFetch([
       { status: 429, headers: { 'retry-after': '3' } },
-      { body: { ok: true, ts: '1700000000.000200' } }
+      { body: { ok: true, ts: '1700000000.000200' } },
     ])
     const slept: number[] = []
 
     const ts = await createSlackPoster('xoxb-tok', 'C123', {
       sleep: async (ms) => {
         slept.push(ms)
-      }
+      },
     })({ text: 'x' })
 
     expect(ts).toBe('1700000000.000200')
@@ -384,14 +384,14 @@ describe('createSlackPoster', () => {
   it('retries a ratelimited payload returned with HTTP 200', async () => {
     stubFetch([
       { body: { ok: false, error: 'ratelimited' } },
-      { body: { ok: true, ts: '1700000000.000300' } }
+      { body: { ok: true, ts: '1700000000.000300' } },
     ])
     const slept: number[] = []
 
     const ts = await createSlackPoster('xoxb-tok', 'C123', {
       sleep: async (ms) => {
         slept.push(ms)
-      }
+      },
     })({ text: 'x' })
 
     expect(ts).toBe('1700000000.000300')
@@ -404,8 +404,8 @@ describe('createSlackPoster', () => {
     await expect(
       createSlackPoster('xoxb-tok', 'C123', {
         maxAttempts: 3,
-        sleep: async () => {}
-      })({ text: 'x' })
+        sleep: async () => {},
+      })({ text: 'x' }),
     ).rejects.toThrow('Slack rejected chat.postMessage: ratelimited')
     expect(calls).toHaveLength(3)
   })
@@ -414,7 +414,9 @@ describe('createSlackPoster', () => {
     const calls = stubFetch([{ body: { ok: false, error: 'invalid_auth' } }])
 
     await expect(
-      createSlackPoster('bad', 'C123', { sleep: async () => {} })({ text: 'x' })
+      createSlackPoster('bad', 'C123', { sleep: async () => {} })({
+        text: 'x',
+      }),
     ).rejects.toThrow('invalid_auth')
     expect(calls).toHaveLength(1)
   })
@@ -428,8 +430,8 @@ describe('findAnnouncement', () => {
     const ts = await findAnnouncement(url, async () => ({
       messages: [
         { text: 'unrelated chatter', ts: '1.1' },
-        { text: `🎨 <${url}|ComfyUI_frontend v1.56.1> is out.`, ts: '2.2' }
-      ]
+        { text: `🎨 <${url}|ComfyUI_frontend v1.56.1> is out.`, ts: '2.2' },
+      ],
     }))
 
     expect(ts).toBe('2.2')
@@ -440,9 +442,9 @@ describe('findAnnouncement', () => {
       messages: [
         {
           text: '🎨 <https://github.com/Comfy-Org/ComfyUI_frontend/releases/tag/v1.56.10|x> is out.',
-          ts: '2.2'
-        }
-      ]
+          ts: '2.2',
+        },
+      ],
     }))
 
     expect(ts).toBeUndefined()
@@ -458,7 +460,7 @@ describe('findAnnouncement', () => {
           ? { messages: [], nextCursor: `c${cursors.length}` }
           : { messages: [{ text: url, ts: '9.9' }] }
       },
-      3
+      3,
     )
 
     expect(cursors).toEqual([undefined, 'c1', 'c2'])
@@ -473,7 +475,7 @@ describe('findAnnouncement', () => {
         pages++
         return { messages: [], nextCursor: 'more' }
       },
-      2
+      2,
     )
 
     expect(pages).toBe(2)
@@ -493,20 +495,20 @@ describe('readRelease', () => {
       tag_name: 'v1.54.12',
       html_url: 'https://example.com/tag',
       body: 'notes',
-      prerelease: true
+      prerelease: true,
     })
 
     expect(
       readRelease({
         GITHUB_REPOSITORY: 'Comfy-Org/ComfyUI_frontend',
-        RELEASE_JSON
-      })
+        RELEASE_JSON,
+      }),
     ).toEqual({
       repo: 'Comfy-Org/ComfyUI_frontend',
       tagName: 'v1.54.12',
       htmlUrl: 'https://example.com/tag',
       body: 'notes',
-      prerelease: true
+      prerelease: true,
     })
   })
 
@@ -514,7 +516,7 @@ describe('readRelease', () => {
     const RELEASE_JSON = releaseFile({
       tag_name: 'v1',
       html_url: 'https://example.com',
-      body: null
+      body: null,
     })
 
     const release = readRelease({ GITHUB_REPOSITORY: 'o/r', RELEASE_JSON })
@@ -526,13 +528,13 @@ describe('readRelease', () => {
     const RELEASE_JSON = releaseFile({ html_url: 'https://example.com' })
 
     expect(() =>
-      readRelease({ GITHUB_REPOSITORY: 'o/r', RELEASE_JSON })
+      readRelease({ GITHUB_REPOSITORY: 'o/r', RELEASE_JSON }),
     ).toThrow('has no tag_name')
   })
 
   it('fails loudly when the workflow did not point at a release file', () => {
     expect(() => readRelease({ GITHUB_REPOSITORY: 'o/r' })).toThrow(
-      'RELEASE_JSON is required'
+      'RELEASE_JSON is required',
     )
   })
 })

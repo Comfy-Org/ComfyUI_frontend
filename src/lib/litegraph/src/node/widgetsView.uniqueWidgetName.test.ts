@@ -9,7 +9,7 @@ import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 
 function createNode(): LGraphNode {
@@ -24,7 +24,7 @@ function pinName(widget: IBaseWidget, name: string): void {
     value: name,
     writable: false,
     configurable: false,
-    enumerable: true
+    enumerable: true,
   })
 }
 
@@ -67,8 +67,8 @@ describe('unique widget name invariant', () => {
       expect.any(Error),
       expect.objectContaining({
         errorType: 'failure_renaming_widget_duplicate_name',
-        surface: 'graph'
-      })
+        surface: 'graph',
+      }),
     )
   })
 
@@ -86,8 +86,8 @@ describe('unique widget name invariant', () => {
     expect(first.value).toBe(1)
     expect(
       useWidgetValueStore().getWidget(
-        widgetId(node.graph!.rootGraph.id, node.id, 'seed')
-      )?.value
+        widgetId(node.graph!.rootGraph.id, node.id, 'seed'),
+      )?.value,
     ).toBe(1)
   })
 
@@ -132,8 +132,8 @@ describe('unique widget name invariant', () => {
     expect(first.value).toBe(1)
     expect(
       useWidgetValueStore().getWidget(
-        widgetId(node.graph!.rootGraph.id, node.id, 'seed')
-      )?.value
+        widgetId(node.graph!.rootGraph.id, node.id, 'seed'),
+      )?.value,
     ).toBe(1)
   })
 
@@ -158,7 +158,7 @@ describe('unique widget name invariant', () => {
       type: 'legacy_test',
       value: 5,
       options: {},
-      y: 0
+      y: 0,
     }
     pinName(raw, 'seed')
 
@@ -185,8 +185,8 @@ describe('unique widget name invariant', () => {
       expect.any(Error),
       expect.objectContaining({
         errorType: 'failure_renaming_widget_duplicate_name',
-        surface: 'graph'
-      })
+        surface: 'graph',
+      }),
     )
   })
 
@@ -226,18 +226,18 @@ describe('unique widget name invariant', () => {
       get(): string {
         throw new Error('name is not readable')
       },
-      configurable: false
+      configurable: false,
     })
 
     Object.defineProperty(hostile, 'type', {
       get(): string {
         throw new Error('type is not readable either')
       },
-      configurable: false
+      configurable: false,
     })
 
     expect(() =>
-      node.addWidget('number', 'cfg', 3, () => undefined, {})
+      node.addWidget('number', 'cfg', 3, () => undefined, {}),
     ).not.toThrow()
 
     expect(names(node)).toEqual(['seed', 'cfg'])
@@ -245,8 +245,8 @@ describe('unique widget name invariant', () => {
       expect.any(Error),
       expect.objectContaining({
         errorType: 'failure_reading_widget_name',
-        context: expect.objectContaining({ widgetName: undefined })
-      })
+        context: expect.objectContaining({ widgetName: undefined }),
+      }),
     )
   })
 
@@ -259,27 +259,27 @@ describe('unique widget name invariant', () => {
       type: 'number',
       value: 2,
       y: 0,
-      options: {}
+      options: {},
     }
     Object.defineProperty(hostile, 'name', {
       get(): string {
         throw new Error('name is not readable')
-      }
+      },
     })
 
     expect(() => node.widgets!.push(hostile)).not.toThrow()
     expect(node.widgets!.indexOf(hostile)).toBe(-1)
 
     expect(() =>
-      node.addWidget('number', 'steps', 3, () => undefined, {})
+      node.addWidget('number', 'steps', 3, () => undefined, {}),
     ).not.toThrow()
     expect(names(node)).toEqual(['seed', 'steps'])
     expect(storedNames(node)).toEqual(['seed', 'steps'])
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.any(Error),
       expect.objectContaining({
-        errorType: 'failure_reading_widget_name'
-      })
+        errorType: 'failure_reading_widget_name',
+      }),
     )
   })
 
@@ -292,14 +292,14 @@ describe('unique widget name invariant', () => {
       type: 'number',
       value: 2,
       y: 0,
-      options: {}
+      options: {},
     }
     Object.defineProperty(flaky, 'name', {
       get(): string {
         reads++
         if (reads === 1) throw new Error('name is not readable yet')
         return 'steps'
-      }
+      },
     })
 
     expect(() => node.widgets!.push(flaky)).not.toThrow()
@@ -317,7 +317,7 @@ describe('unique widget name invariant', () => {
           throw new Error('name is not readable')
         return 'seed'
       },
-      configurable: true
+      configurable: true,
     })
 
     node.addWidget('number', 'cfg', 3, () => undefined, {})
@@ -326,8 +326,8 @@ describe('unique widget name invariant', () => {
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.any(Error),
       expect.objectContaining({
-        errorType: 'failure_reading_widget_name'
-      })
+        errorType: 'failure_reading_widget_name',
+      }),
     )
   })
 
@@ -340,12 +340,12 @@ describe('unique widget name invariant', () => {
       type: 'number',
       value: 2,
       y: 0,
-      options: {}
+      options: {},
     }
     Object.defineProperty(hostile, 'type', {
       get(): string {
         throw new Error('type is not readable')
-      }
+      },
     })
 
     expect(() => node.widgets!.push(hostile)).toThrow('type is not readable')
@@ -423,7 +423,7 @@ describe('unique widget name invariant', () => {
     pinName(second, 'seed')
 
     expect(() =>
-      node.addWidget('number', 'cfg', 3, () => undefined, {})
+      node.addWidget('number', 'cfg', 3, () => undefined, {}),
     ).not.toThrow()
 
     const errorTypes = vi
@@ -433,8 +433,8 @@ describe('unique widget name invariant', () => {
     expect(errorTypes).toEqual(
       expect.arrayContaining([
         'failure_tearing_down_refused_widget',
-        'failure_renaming_widget_duplicate_name'
-      ])
+        'failure_renaming_widget_duplicate_name',
+      ]),
     )
   })
 
@@ -449,7 +449,7 @@ describe('unique widget name invariant', () => {
     Object.defineProperty(node, 'widgets', {
       get: () => ownList,
       set: () => {},
-      configurable: true
+      configurable: true,
     })
 
     graph.add(node)
@@ -466,7 +466,7 @@ describe('unique widget name invariant', () => {
       'steps',
       2,
       () => undefined,
-      {}
+      {},
     )
     let stored = 'seed'
     Object.defineProperty(normalizing, 'name', {
@@ -474,7 +474,7 @@ describe('unique widget name invariant', () => {
       set: (value: string) => {
         stored = `${value}-normalised`
       },
-      configurable: true
+      configurable: true,
     })
 
     node.addWidget('number', 'cfg', 3, () => undefined, {})
@@ -484,8 +484,8 @@ describe('unique widget name invariant', () => {
       expect.any(Error),
       expect.objectContaining({
         errorType: 'failure_resolving_widget_duplicate_name',
-        context: expect.objectContaining({ widgetName: 'seed' })
-      })
+        context: expect.objectContaining({ widgetName: 'seed' }),
+      }),
     )
     expect(node.widgets).toContain(normalizing)
   })
@@ -494,8 +494,8 @@ describe('unique widget name invariant', () => {
     const subgraph = createTestSubgraph({
       inputs: [
         { name: 'first', type: 'INT' },
-        { name: 'second', type: 'INT' }
-      ]
+        { name: 'second', type: 'INT' },
+      ],
     })
     const host = createTestSubgraphNode(subgraph)
     const store = useWidgetValueStore()
@@ -506,12 +506,12 @@ describe('unique widget name invariant', () => {
     store.registerWidget(firstPromoted, {
       type: 'number',
       value: 0,
-      options: {}
+      options: {},
     })
     store.registerWidget(secondPromoted, {
       type: 'number',
       value: 1,
-      options: {}
+      options: {},
     })
     host.inputs[0].widgetId = firstPromoted
     host.inputs[1].widgetId = secondPromoted
@@ -541,7 +541,7 @@ describe('unique widget name invariant', () => {
     expect(storedNames(node)).toEqual(['seed', 'steps'])
     expect(kept.value).toBe(1)
     expect(
-      node.addWidget('number', 'seed#1', 7, () => undefined, {}).value
+      node.addWidget('number', 'seed#1', 7, () => undefined, {}).value,
     ).toBe(7)
   })
 })

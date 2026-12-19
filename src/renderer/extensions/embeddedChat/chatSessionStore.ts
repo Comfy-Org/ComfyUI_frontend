@@ -6,7 +6,7 @@ import {
   shallowReactive,
   shallowRef,
   toRefs,
-  watch
+  watch,
 } from 'vue'
 import { z } from 'zod'
 
@@ -19,7 +19,7 @@ import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   getGraphLoadGeneration,
-  isGraphLoading
+  isGraphLoading,
 } from '@/core/graph/graphLoadState'
 import { t } from '@/i18n'
 import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
@@ -33,7 +33,7 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import {
   getExecutionIdByNode,
   getNodeByExecutionId,
-  getNodeByState
+  getNodeByState,
 } from '@/utils/graphTraversalUtil'
 import { createUuidv4 } from '@/utils/uuid'
 import type { QueuePromptOptions } from '@/types/comfy'
@@ -44,13 +44,13 @@ import {
   zChatHistoryMessage,
   zChatInputClosed,
   zChatMessage,
-  zChatWaiter
+  zChatWaiter,
 } from './chatSchema'
 import type { TranscriptMessage } from './chatTranscript'
 import {
   assistantPreview,
   restoreMessages,
-  upsertMessage
+  upsertMessage,
 } from './chatTranscript'
 
 type SubmissionOutcome = Parameters<
@@ -91,7 +91,7 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
   const nodes = useNodeDataStore()
   const effects = effectScope()
   const sessions = shallowReactive(
-    new Map<WidgetId, { controller: ChatController; dispose: () => void }>()
+    new Map<WidgetId, { controller: ChatController; dispose: () => void }>(),
   )
   const prompts = new Map<
     string,
@@ -140,7 +140,7 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
     })
     const result = await chatRequest(
       `/chat/waiting?client_id=${encodeURIComponent(api.clientId)}`,
-      async (response) => z.array(zChatWaiter).parse(await response.json())
+      async (response) => z.array(zChatWaiter).parse(await response.json()),
     )
     if (connection !== requestedConnection) return
     if (!result.ok) {
@@ -149,7 +149,7 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
       return
     }
     const waiters = new Map(
-      result.data.map((waiter) => [waiter.prompt_id, waiter])
+      result.data.map((waiter) => [waiter.prompt_id, waiter]),
     )
     reconcileAbandonedWaiters(result.data)
     for (const { protocol, turn } of turns)
@@ -169,7 +169,7 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
       )
         attachNode(node)
     },
-    options
+    options,
   )
   api.addCustomEventListener(
     'chat.waiting',
@@ -177,7 +177,7 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
       const result = zChatWaiter.safeParse(detail)
       if (result.success) waiting(result.data)
     },
-    options
+    options,
   )
   api.addCustomEventListener(
     'chat.input_closed',
@@ -186,7 +186,7 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
       if (result.success)
         prompts.get(result.data.prompt_id)?.inputClosed(result.data)
     },
-    options
+    options,
   )
   api.addCustomEventListener(
     'chat.output',
@@ -195,7 +195,7 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
       if (result.success)
         prompts.get(result.data.prompt_id)?.output(result.data)
     },
-    options
+    options,
   )
   api.addEventListener(
     'executed',
@@ -213,14 +213,14 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
       if (result.success)
         result.data.chat.forEach((message) => protocol.output(message))
     },
-    options
+    options,
   )
   api.addEventListener(
     'execution_start',
     ({ detail }) => {
       executingPromptId = detail.prompt_id
     },
-    options
+    options,
   )
   api.addEventListener(
     'progress_text',
@@ -231,12 +231,12 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
           .get(promptId)
           ?.preview(promptId, String(detail.nodeId), detail.text)
     },
-    options
+    options,
   )
   for (const type of [
     'execution_success',
     'execution_interrupted',
-    'execution_error'
+    'execution_error',
   ] as const)
     api.addEventListener(
       type,
@@ -248,10 +248,10 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
         void protocol?.finish(
           promptId,
           type === 'execution_error' ? t('chat.executionFailed') : '',
-          type === 'execution_success' && !protocol.activeTurn()?.receivedReply
+          type === 'execution_success' && !protocol.activeTurn()?.receivedReply,
         )
       },
-      options
+      options,
     )
   api.addEventListener(
     'reconnecting',
@@ -259,7 +259,7 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
       executingPromptId = undefined
       connection++
     },
-    options
+    options,
   )
   api.addEventListener('reconnected', () => void resume(), options)
   api.addEventListener(
@@ -267,7 +267,7 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
     () => {
       for (const protocol of prompts.values()) protocol.reconcileStatus()
     },
-    options
+    options,
   )
 
   function getSession(rootId: string, nodeId: NodeId) {
@@ -301,8 +301,8 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
           release: (promptId) => prompts.delete(promptId),
           abandon: (promptId) => abandonedPrompts.add(promptId),
           isExecuting: (promptId) => executingPromptId === promptId,
-          resume
-        }
+          resume,
+        },
       )
       const stopWatchingOwner = watch(owner, () => close(), { flush: 'sync' })
       function close() {
@@ -329,14 +329,14 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
 async function chatRequest<T>(
   path: string,
   read: (response: Response) => Promise<T>,
-  options?: RequestInit
+  options?: RequestInit,
 ) {
   try {
     const response = await api.fetchApi(path, options)
     if (!response.ok)
       return {
         ok: false,
-        error: new Error(`${path.split('?')[0]}: ${response.status}`)
+        error: new Error(`${path.split('?')[0]}: ${response.status}`),
       } as const
     return { ok: true, data: await read(response) } as const
   } catch (error) {
@@ -348,7 +348,7 @@ function postChat(path: string, body: object) {
   return chatRequest(path, async () => undefined, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
   })
 }
 
@@ -361,7 +361,7 @@ function createChatSession(
     abandon: (promptId: string) => void
     isExecuting: (promptId: string) => boolean
     resume: (promptId: string) => Promise<void>
-  }
+  },
 ) {
   const app = useApp()
   const rootId = root.id
@@ -373,7 +373,7 @@ function createChatSession(
     messages: [],
     draft: '',
     error: '',
-    run: { phase: 'idle' }
+    run: { phase: 'idle' },
   })
   const { messages, error, run } = toRefs(session)
   let draftRevision = 0
@@ -383,7 +383,7 @@ function createChatSession(
       if (text === session.draft) return
       draftRevision++
       session.draft = text
-    }
+    },
   })
   const pendingAnswer = shallowRef<{
     draft: DraftRevision
@@ -406,7 +406,7 @@ function createChatSession(
   function reportFailure(
     problem: unknown,
     message: string,
-    errorType: `chat_${string}`
+    errorType: `chat_${string}`,
   ) {
     error.value = message
     reportError(problem, { surface: 'graph', errorType })
@@ -424,7 +424,7 @@ function createChatSession(
 
   function thinking(generatorId: string) {
     return !!getNodeByExecutionId(root, generatorId)?.widgets?.find(
-      ({ name }) => name === 'thinking'
+      ({ name }) => name === 'thinking',
     )?.value
   }
 
@@ -435,7 +435,7 @@ function createChatSession(
       (run.value.phase === 'idle' ||
         (run.value.phase === 'turn' &&
           !!run.value.waiter &&
-          !run.value.stopping))
+          !run.value.stopping)),
   )
   const status = computed(() => {
     if (error.value) return error.value
@@ -473,7 +473,7 @@ function createChatSession(
     const result = await chatRequest(
       `/chat/history?filename=${encodeURIComponent(name)}`,
       async (response) =>
-        z.array(zChatHistoryMessage).parse(await response.json())
+        z.array(zChatHistoryMessage).parse(await response.json()),
     )
     if (request !== historyRequest) return
     run.value = { phase: 'idle' }
@@ -481,7 +481,7 @@ function createChatSession(
       reportFailure(
         result.error,
         t('chat.historyFailed'),
-        'chat_loading_history'
+        'chat_loading_history',
       )
       return
     }
@@ -493,11 +493,11 @@ function createChatSession(
 
   function restoreHistory(
     name: string,
-    history: Parameters<typeof restoreMessages>[0]
+    history: Parameters<typeof restoreMessages>[0],
   ) {
     messages.value = restoreMessages(
       history,
-      historyFilename === name ? messages.value : []
+      historyFilename === name ? messages.value : [],
     )
     historyFilename = name
   }
@@ -547,7 +547,7 @@ function createChatSession(
       prompt_id: waiter.prompt_id,
       request_id: waiter.request_id,
       client_id: api.clientId,
-      text: submittedDraft.text
+      text: submittedDraft.text,
     })
     if (pendingAnswer.value !== answer) return
     if (result.ok) acceptAnswer(answer)
@@ -604,7 +604,7 @@ function createChatSession(
                     error.value = t(
                       turn.reason === 'generator'
                         ? 'chat.connectGenerator'
-                        : 'chat.connectInput'
+                        : 'chat.connectInput',
                     )
                     return
                   }
@@ -620,16 +620,16 @@ function createChatSession(
                     waiter: null,
                     seen: new Set(),
                     initial: submittedDraft,
-                    receivedReply: false
+                    receivedReply: false,
                   }
                   prompts.claim(promptId)
                   return turn.output
                 },
-                settle: resolve
-              }
+                settle: resolve,
+              },
             })
             .catch(reject)
-        }
+        },
       )
       settleSubmission(promptId, outcome)
     } catch (problem) {
@@ -647,7 +647,7 @@ function createChatSession(
     } else {
       run.value = {
         ...current,
-        submission: current.submission === 'accepted' ? 'accepted' : outcome
+        submission: current.submission === 'accepted' ? 'accepted' : outcome,
       }
       if (detached) void stop()
       else if (outcome === 'unknown') void prompts.resume(promptId)
@@ -688,7 +688,7 @@ function createChatSession(
       ...current,
       submission: 'accepted',
       waiter,
-      seen: new Set([...current.seen, waiter.request_id])
+      seen: new Set([...current.seen, waiter.request_id]),
     }
     if (current.initial !== null) void submitWaiting(current.initial)
   }
@@ -700,7 +700,7 @@ function createChatSession(
 
   async function reconcileWaiterSnapshot(
     current: Turn,
-    waiter: ChatWaiter | undefined
+    waiter: ChatWaiter | undefined,
   ) {
     const updated = turnFor(current.promptId)
     if (!updated || updated.waiter !== current.waiter) return
@@ -717,7 +717,7 @@ function createChatSession(
   async function applyJobResponse(
     promptId: string,
     response: Response,
-    missingIsTerminal: boolean
+    missingIsTerminal: boolean,
   ) {
     if (response.status === 404) {
       if (missingIsTerminal && reconcilingPromptId === promptId)
@@ -727,7 +727,7 @@ function createChatSession(
     if (!response.ok)
       return resumeFailed(
         promptId,
-        new Error(`Chat job lookup: ${response.status}`)
+        new Error(`Chat job lookup: ${response.status}`),
       )
     const { status } = zJobState.parse(await response.json())
     switch (status) {
@@ -747,7 +747,7 @@ function createChatSession(
     jobLookup = promptId
     try {
       const response = await api.fetchApi(
-        `/jobs/${encodeURIComponent(promptId)}`
+        `/jobs/${encodeURIComponent(promptId)}`,
       )
       await applyJobResponse(promptId, response, missingIsTerminal)
     } catch (problem) {
@@ -784,7 +784,7 @@ function createChatSession(
 
   async function settleCancellation(
     promptId: string,
-    canceled: boolean | undefined
+    canceled: boolean | undefined,
   ) {
     const current = turnFor(promptId)
     if (!current) return
@@ -792,7 +792,7 @@ function createChatSession(
       return reportFailure(
         new Error('Chat cancellation failed'),
         t('chat.stopFailed'),
-        'chat_stopping_turn'
+        'chat_stopping_turn',
       )
     if (!canceled) return settleUnconfirmedStop(current)
     if (!prompts.isExecuting(promptId) && !current.seen.size)
@@ -832,7 +832,7 @@ function createChatSession(
         reportFailure(
           result.error,
           t('chat.resetFailed'),
-          'chat_resetting_conversation'
+          'chat_resetting_conversation',
         )
       }
       run.value = { phase: 'idle' }
@@ -847,7 +847,9 @@ function createChatSession(
       ...current,
       seen: new Set([...current.seen, detail.request_id]),
       waiter:
-        current.waiter?.request_id === detail.request_id ? null : current.waiter
+        current.waiter?.request_id === detail.request_id
+          ? null
+          : current.waiter,
     }
   }
 
@@ -863,9 +865,9 @@ function createChatSession(
           message_id: `${promptId}:${current.nodeId}:assistant:0`,
           kind: 'assistant',
           text,
-          replacements: []
+          replacements: [],
         },
-        true
+        true,
       )
   }
   function seedDraft(value: string) {
@@ -881,13 +883,13 @@ function createChatSession(
         return links.getInputSlotLink(
           graphScopeOf(node.graph),
           nodeId,
-          node.findInputSlot('text')
+          node.findInputSlot('text'),
         )
     },
     () => {
       const node = liveNode()
       if (node?.graph && !app.configuringGraph) seedDraft(connectChat(node))
-    }
+    },
   )
   function dispose() {
     stopWatchingFilename()
@@ -910,7 +912,7 @@ function createChatSession(
     stop,
     reset,
     loadHistory,
-    seedDraft
+    seedDraft,
   }
   const protocol = {
     activeTurn,
@@ -921,7 +923,7 @@ function createChatSession(
     reconcileStatus,
     reconcileWaiterSnapshot,
     resumeFailed,
-    waiting
+    waiting,
   }
   return { controller, dispose, protocol }
 }

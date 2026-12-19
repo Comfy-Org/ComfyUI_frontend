@@ -1,19 +1,19 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { BAD_DO_NOT_DO_THIS_LegacyApiHelper } from '@e2e/fixtures/helpers/BAD_DO_NOT_DO_THIS_LegacyApiHelper'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 test.describe('Legacy widget array mutation', { tag: '@vue-nodes' }, () => {
   test('Should display widgets in the order of the live widget array', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const legacyApi = new BAD_DO_NOT_DO_THIS_LegacyApiHelper(comfyPage.page)
     const nodeId = await legacyApi.addWidgetsForLegacyArrayReordering()
     await legacyApi.reorderWidgetsWithSplice(nodeId, [
       ['quoll-upload', 'saola-workflow'],
-      ['olm-link', 'quoll-upload']
+      ['olm-link', 'quoll-upload'],
     ])
 
     await comfyPage.nextFrame()
@@ -27,7 +27,7 @@ test.describe('Legacy widget array mutation', { tag: '@vue-nodes' }, () => {
       'quoll-upload',
       'olm-link',
       'okapi-resolution',
-      'numbat-stage'
+      'numbat-stage',
     ])
   })
 
@@ -35,11 +35,11 @@ test.describe('Legacy widget array mutation', { tag: '@vue-nodes' }, () => {
     const nodeId = toNodeId(
       await comfyPage.page.evaluate(() => {
         const node = window.app!.graph.nodes.find(
-          (node) => node.type === 'KSampler'
+          (node) => node.type === 'KSampler',
         )
         if (!node) throw new Error('KSampler node not found')
         return String(node.id)
-      })
+      }),
     )
 
     const widgets = comfyPage.vueNodes

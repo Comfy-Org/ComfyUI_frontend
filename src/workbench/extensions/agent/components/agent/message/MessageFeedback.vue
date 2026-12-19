@@ -35,7 +35,7 @@ function setVote(next: 'up' | 'down'): void {
 function copyPlainText(): void {
   const doc = new DOMParser().parseFromString(
     renderAgentMarkdownToHtml(markdown),
-    'text/html'
+    'text/html',
   )
   void copy(doc.body.textContent?.trim() ?? '')
 }
@@ -44,8 +44,8 @@ const downloading = ref(false)
 const copyMenuItems = computed<MenuItem[]>(() => [
   {
     label: t('agent.copyMarkdown'),
-    command: () => copy(markdown)
-  }
+    command: () => copy(markdown),
+  },
 ])
 
 async function downloadAssets(): Promise<void> {
@@ -53,7 +53,7 @@ async function downloadAssets(): Promise<void> {
   downloading.value = true
   try {
     await downloadFiles(
-      await Promise.all(assets.map(resolveReplyAssetDownload))
+      await Promise.all(assets.map(resolveReplyAssetDownload)),
     )
   } finally {
     downloading.value = false
@@ -113,7 +113,7 @@ async function downloadAssets(): Promise<void> {
             :class="
               cn(
                 'h-6 w-8 rounded-l-lg rounded-r-none focus-visible:z-10',
-                copied ? 'text-foreground' : 'text-inherit'
+                copied ? 'text-foreground' : 'text-inherit',
               )
             "
             @click="copyPlainText()"
@@ -123,7 +123,7 @@ async function downloadAssets(): Promise<void> {
               :class="
                 cn(
                   'size-3',
-                  copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]'
+                  copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]',
                 )
               "
             />

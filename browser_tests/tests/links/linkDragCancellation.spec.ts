@@ -1,12 +1,12 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { getMiddlePoint } from '@e2e/fixtures/utils/litegraphUtils'
 
 for (const { renderer, tag } of [
   { renderer: 'the classic canvas', tag: ['@canvas'] },
-  { renderer: 'Nodes 2.0', tag: ['@canvas', '@vue-nodes'] }
+  { renderer: 'Nodes 2.0', tag: ['@canvas', '@vue-nodes'] },
 ]) {
   test(
     `window blur cancels a link drag in ${renderer} and allows a fresh connection`,
@@ -21,7 +21,7 @@ for (const { renderer, tag } of [
       const end = await input.getPosition()
       const isConnecting = () =>
         comfyPage.page.evaluate(
-          () => window.app!.canvas.linkConnector.isConnecting
+          () => window.app!.canvas.linkConnector.isConnecting,
         )
 
       await comfyMouse.move(start)
@@ -29,7 +29,7 @@ for (const { renderer, tag } of [
       await expect.poll(isConnecting).toBe(true)
 
       await comfyPage.page.evaluate(() =>
-        window.dispatchEvent(new Event('blur'))
+        window.dispatchEvent(new Event('blur')),
       )
       await comfyPage.nextFrame()
       await expect.poll(isConnecting).toBe(false)
@@ -39,7 +39,7 @@ for (const { renderer, tag } of [
 
       await comfyMouse.dragAndDrop(start, end)
       await input.expectLinkCount(1)
-    }
+    },
   )
 }
 
@@ -48,7 +48,7 @@ test(
   { tag: ['@canvas', '@subgraph'] },
   async ({ comfyPage, comfyMouse }) => {
     await comfyPage.workflow.loadWorkflow(
-      'subgraphs/shared-definition-two-hosts-promoted-text'
+      'subgraphs/shared-definition-two-hosts-promoted-text',
     )
     const host = await comfyPage.nodeOps.getNodeRefById(11)
     await host.navigateIntoSubgraph()
@@ -59,7 +59,7 @@ test(
     const start = await comfyPage.subgraph.getInputSlot('clip').getPosition()
     const isConnecting = () =>
       comfyPage.page.evaluate(
-        () => window.app!.canvas.linkConnector.isConnecting
+        () => window.app!.canvas.linkConnector.isConnecting,
       )
 
     await comfyMouse.move(start)
@@ -71,5 +71,5 @@ test(
     await expect.poll(isConnecting).toBe(false)
     await comfyMouse.drop()
     await expect.poll(() => input.getLink()).toEqual(existingLink)
-  }
+  },
 )

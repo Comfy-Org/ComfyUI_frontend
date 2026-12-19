@@ -10,8 +10,8 @@ vi.mock<unknown>(import('@comfyorg/design-system/slider/Slider'), () => ({
     name: 'SliderStub',
     props: ['modelValue', 'min', 'max', 'step', 'disabled', 'ariaLabelledby'],
     emits: ['update:modelValue'],
-    template: `<button data-slider="true" :aria-labelledby="ariaLabelledby" :disabled="disabled" :data-min="min" :data-max="max" :data-step="step" @click="$emit('update:modelValue', [7])">{{ modelValue?.[0] }}</button>`
-  }
+    template: `<button data-slider="true" :aria-labelledby="ariaLabelledby" :disabled="disabled" :data-min="min" :data-max="max" :data-step="step" @click="$emit('update:modelValue', [7])">{{ modelValue?.[0] }}</button>`,
+  },
 }))
 
 const renderField = (onUpdate?: (value: number) => void) =>
@@ -23,8 +23,8 @@ const renderField = (onUpdate?: (value: number) => void) =>
       max: 100,
       step: 1,
       suffix: '%',
-      'onUpdate:modelValue': onUpdate
-    }
+      'onUpdate:modelValue': onUpdate,
+    },
   })
 
 describe('SliderField', () => {
@@ -39,7 +39,7 @@ describe('SliderField', () => {
     const onUpdate = vi.fn()
     renderField(onUpdate)
     const input = screen.getByRole<HTMLInputElement>('spinbutton', {
-      name: 'Opacity'
+      name: 'Opacity',
     })
 
     input.value = '12'
@@ -52,7 +52,7 @@ describe('SliderField', () => {
     const onUpdate = vi.fn()
     renderField(onUpdate)
     const input = screen.getByRole<HTMLInputElement>('spinbutton', {
-      name: 'Opacity'
+      name: 'Opacity',
     })
 
     input.value = ''
@@ -65,7 +65,7 @@ describe('SliderField', () => {
     const onUpdate = vi.fn()
     renderField(onUpdate)
     const input = screen.getByRole<HTMLInputElement>('spinbutton', {
-      name: 'Opacity'
+      name: 'Opacity',
     })
 
     input.value = '400'
@@ -78,7 +78,7 @@ describe('SliderField', () => {
     const onUpdate = vi.fn()
     renderField(onUpdate)
     const input = screen.getByRole<HTMLInputElement>('spinbutton', {
-      name: 'Opacity'
+      name: 'Opacity',
     })
 
     input.value = '400'
@@ -94,7 +94,7 @@ describe('SliderField', () => {
     const onUpdate = vi.fn()
     renderField(onUpdate)
     const input = screen.getByRole<HTMLInputElement>('spinbutton', {
-      name: 'Opacity'
+      name: 'Opacity',
     })
 
     input.value = ''
@@ -129,7 +129,7 @@ describe('SliderField', () => {
   describe('slider position mode', () => {
     const renderThickness = (
       onSliderUpdate: (position: number) => void,
-      onUpdate?: (value: number) => void
+      onUpdate?: (value: number) => void,
     ) =>
       render(SliderField, {
         props: {
@@ -140,8 +140,8 @@ describe('SliderField', () => {
           step: 1,
           slider: { value: 0.5, min: 0, max: 1, step: 0.001 },
           onSliderUpdate,
-          'onUpdate:modelValue': onUpdate
-        }
+          'onUpdate:modelValue': onUpdate,
+        },
       })
 
     it('should drive the slider from the position config', () => {

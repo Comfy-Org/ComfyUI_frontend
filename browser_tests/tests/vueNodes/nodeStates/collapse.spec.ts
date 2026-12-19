@@ -1,13 +1,14 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe('Vue Node Collapse', { tag: '@vue-nodes' }, () => {
   test.use({ initialSettings: { 'Comfy.EnableTooltips': true } })
 
   test('should allow collapsing node with collapse icon', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const vueNode = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
     await expect(vueNode.root).toBeVisible()
@@ -16,8 +17,10 @@ test.describe('Vue Node Collapse', { tag: '@vue-nodes' }, () => {
     const body = vueNode.body
     await expect(body).toBeVisible()
     const expandedBoundingBox = await vueNode.boundingBox()
-    if (!expandedBoundingBox)
-      throw new Error('Failed to get node bounding box before collapse')
+    assert(
+      expandedBoundingBox,
+      'Failed to get node bounding box before collapse',
+    )
 
     // Collapse the node
     await vueNode.toggleCollapse()
@@ -57,7 +60,7 @@ test.describe('Vue Node Collapse', { tag: '@vue-nodes' }, () => {
   })
 
   test('should keep a resized width across a collapsed save and reload', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.setTimeout(30000)
 
@@ -104,7 +107,7 @@ test.describe('Vue Node Collapse', { tag: '@vue-nodes' }, () => {
   })
 
   test('should preserve title when collapsing/expanding', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const vueNode = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
     await expect(vueNode.root).toBeVisible()

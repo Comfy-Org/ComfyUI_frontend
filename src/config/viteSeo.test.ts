@@ -8,8 +8,8 @@ describe('canonical tags', () => {
       {
         tag: 'link',
         attrs: { rel: 'canonical', href: 'https://cloud.comfy.org/' },
-        injectTo: 'head'
-      }
+        injectTo: 'head',
+      },
     ])
   })
 

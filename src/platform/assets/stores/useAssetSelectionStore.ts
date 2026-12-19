@@ -72,6 +72,6 @@ export const useAssetSelectionStore = defineStore('assetSelection', () => {
     toggleSelection,
     isSelected,
     setLastSelectedIndex,
-    setLastSelectedAssetId
+    setLastSelectedAssetId,
   }
 })

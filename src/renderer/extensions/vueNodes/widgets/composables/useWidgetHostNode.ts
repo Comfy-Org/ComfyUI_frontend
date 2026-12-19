@@ -10,7 +10,7 @@ import { getNodeByLocatorId, getNodeByState } from '@/utils/graphTraversalUtil'
 
 export function useWidgetHostNode(
   nodeId: MaybeRefOrGetter<NodeId>,
-  nodeLocatorId?: MaybeRefOrGetter<NodeLocatorId | undefined>
+  nodeLocatorId?: MaybeRefOrGetter<NodeLocatorId | undefined>,
 ) {
   const canvasStore = useCanvasStore()
   const nodeDataStore = useNodeDataStore()

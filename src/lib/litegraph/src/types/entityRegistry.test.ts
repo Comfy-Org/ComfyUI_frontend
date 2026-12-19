@@ -8,7 +8,7 @@ import type {
   LGraph,
   LGraphNode,
   LGraphNodeConstructor,
-  Subgraph
+  Subgraph,
 } from '@/lib/litegraph/src/litegraph'
 import type { GraphOrSubgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
 import type { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'

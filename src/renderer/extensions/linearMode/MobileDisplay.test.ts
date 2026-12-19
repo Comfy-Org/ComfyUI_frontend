@@ -16,8 +16,8 @@ import MobileDisplay from '@/renderer/extensions/linearMode/MobileDisplay.vue'
 vi.mock(import('@/platform/auth/composables/useCurrentUser'), () => ({
   useCurrentUser: () =>
     fromPartial<ReturnType<typeof useCurrentUser>>({
-      isLoggedIn: computed(() => false)
-    })
+      isLoggedIn: computed(() => false),
+    }),
 }))
 
 let capturedMenuItems: MenuItem[] = []
@@ -26,13 +26,13 @@ const MenuStub = defineComponent({
   props: {
     items: {
       type: Array as () => MenuItem[],
-      default: () => []
-    }
+      default: () => [],
+    },
   },
   setup(props) {
     if (props.items.length > 0) capturedMenuItems = props.items
     return () => null
-  }
+  },
 })
 
 const i18n = createI18n({
@@ -40,7 +40,7 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function registerFileCommands() {
@@ -58,12 +58,12 @@ function registerFileCommands() {
     'Comfy.RefreshNodeDefinitions',
     'Comfy.Memory.UnloadModels',
     'Comfy.Memory.UnloadModelsAndExecutionCache',
-    'Comfy.ShowSettingsDialog'
+    'Comfy.ShowSettingsDialog',
   ]) {
     commandStore.registerCommand({
       id,
       label: id,
-      function: () => undefined
+      function: () => undefined,
     })
   }
 }
@@ -80,9 +80,9 @@ function renderMobileDisplay() {
         LinearPreview: true,
         MobileError: true,
         AssetsSidebarTab: true,
-        CurrentUserButton: true
-      }
-    }
+        CurrentUserButton: true,
+      },
+    },
   })
 }
 
@@ -93,10 +93,10 @@ function visibleFileEntries() {
     .filter((item) =>
       typeof item.visible === 'function'
         ? item.visible()
-        : item.visible !== false
+        : item.visible !== false,
     )
     .map((item) =>
-      item.separator ? 'sep' : 'commandId' in item ? item.commandId : ''
+      item.separator ? 'sep' : 'commandId' in item ? item.commandId : '',
     )
 }
 
@@ -115,11 +115,11 @@ describe('MobileDisplay File submenu separators', () => {
       'Comfy.SaveWorkflowAs',
       'sep',
       'Comfy.ExportWorkflow',
-      'Comfy.ExportWorkflowAPI'
+      'Comfy.ExportWorkflowAPI',
     ])
 
     vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-      listProjectsByRole.viewer
+      listProjectsByRole.viewer,
     )
     const projectsStore = useProjectsStore()
     await projectsStore.load()
@@ -127,7 +127,7 @@ describe('MobileDisplay File submenu separators', () => {
 
     expect(visibleFileEntries()).toEqual([
       'Comfy.ExportWorkflow',
-      'Comfy.ExportWorkflowAPI'
+      'Comfy.ExportWorkflowAPI',
     ])
   })
 })

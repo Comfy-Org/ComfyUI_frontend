@@ -171,18 +171,18 @@
         var admission = fetch('/api/signed_out/shares/' + shareId, {
           credentials: 'omit',
           priority: 'high',
-          signal: deadline.signal
+          signal: deadline.signal,
         })
         var served = {
           status: 'loading',
           shareId: shareId,
-          admission: admission
+          admission: admission,
         }
         window.__SHARE_SNAPSHOT__ = served
         var size = window.innerWidth < window.innerHeight ? 'phone' : 'desktop'
         var copy = fetch(
           '/api/signed_out/shares/' + shareId + '/snapshot/' + size,
-          { credentials: 'omit', priority: 'high' }
+          { credentials: 'omit', priority: 'high' },
         ).then(function (response) {
           return response.ok ? response.text() : ''
         })
@@ -220,13 +220,13 @@
                 'scale(' +
                 Math.min(
                   window.innerWidth / width,
-                  window.innerHeight / height
+                  window.innerHeight / height,
                 ) +
                 ')'
               )
             }
             var background = /^(#[0-9a-f]{3,8}|rgba?\([0-9., %]+\))$/i.test(
-              info.background
+              info.background,
             )
               ? info.background
               : '#171718'
@@ -249,7 +249,7 @@
             served.view = info.view
             served.viewport = info.viewport
             var documentStyle = root.querySelector(
-              'style[data-share-snapshot-document]'
+              'style[data-share-snapshot-document]',
             )
             if (documentStyle) document.head.appendChild(documentStyle)
             document.body.appendChild(host)

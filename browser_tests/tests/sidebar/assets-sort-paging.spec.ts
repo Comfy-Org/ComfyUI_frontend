@@ -3,13 +3,13 @@ import { expect } from '@playwright/test'
 import {
   NEWEST_PAGED_ASSET_ID,
   pagedAssetPosition,
-  pagedAssetsFixture as test
+  pagedAssetsFixture as test,
 } from '@e2e/fixtures/pagedAssetsFixture'
 
 test.describe('Assets sidebar - sort while paging', { tag: '@cloud' }, () => {
   test('Changing sort while scrolled partway down re-sorts the list and keeps paging', async ({
     comfyPage,
-    pagedAssets
+    pagedAssets,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -35,7 +35,7 @@ test.describe('Assets sidebar - sort while paging', { tag: '@cloud' }, () => {
             await tab.scrollAssetGridDown()
             return firstRenderedId()
           },
-          { timeout: 20_000 }
+          { timeout: 20_000 },
         )
         .not.toBe(NEWEST_PAGED_ASSET_ID)
 
@@ -73,7 +73,7 @@ test.describe('Assets sidebar - sort while paging', { tag: '@cloud' }, () => {
             await tab.scrollAssetGridDown()
             return pagedAssets.furthestServed()
           },
-          { timeout: 20_000 }
+          { timeout: 20_000 },
         )
         .toBeGreaterThan(servedBeforeSort)
     })

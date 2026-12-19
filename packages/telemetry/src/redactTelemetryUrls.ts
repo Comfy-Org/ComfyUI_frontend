@@ -10,7 +10,7 @@ export function redactTelemetryUrls(text: string): string {
 
 function hasAmbiguousMetadata(
   text: string,
-  withoutBareMetadata: string
+  withoutBareMetadata: string,
 ): boolean {
   return (
     hasAmbiguousQuoteBoundary(withoutBareMetadata) ||
@@ -70,7 +70,7 @@ function hasAmbiguousBareMetadataTail(text: string): boolean {
   const matches = [...text.matchAll(BARE_METADATA_PATTERN)]
   const scanLimits = [
     ...matches.map((match) => match.index),
-    ...urlTokenStartsWithOwnTail(text)
+    ...urlTokenStartsWithOwnTail(text),
   ].sort((a, b) => a - b)
   for (const match of matches) {
     const end = match.index + match[0].length
@@ -83,7 +83,7 @@ function hasAmbiguousBareMetadataTail(text: string): boolean {
 
 function findNextAtOrAfter(
   sortedPositions: number[],
-  position: number
+  position: number,
 ): number | undefined {
   let low = 0
   let high = sortedPositions.length
@@ -101,7 +101,7 @@ function findNextAtOrAfter(
 function isAmbiguousTail(
   text: string,
   matchEnd: number,
-  scanLimit: number | undefined
+  scanLimit: number | undefined,
 ): boolean {
   const limit = scanLimit === undefined ? text.length : scanLimit
   let pos = matchEnd
@@ -122,7 +122,7 @@ function isAmbiguousTail(
 function findNextQuoteIndex(
   text: string,
   from: number,
-  limit: number
+  limit: number,
 ): number | undefined {
   const quotePattern = /['"]/g
   quotePattern.lastIndex = from
@@ -171,7 +171,7 @@ const URL_START_BOUNDED = `(?:${ABSOLUTE_URL_START_BOUNDED}|${ROOT_RELATIVE_URL_
 const QUOTE_IMMEDIATE_END = `\\s|$`
 const QUOTE_TRAILING_PUNCTUATION = /[)\]}.,;!:>]/.source
 const UNQUOTED_CONTINUATION_PATTERN = new RegExp(
-  `'${QUOTE_TRAILING_PUNCTUATION}+(?!${QUOTE_IMMEDIATE_END}|'|${QUOTE_TRAILING_PUNCTUATION})`
+  `'${QUOTE_TRAILING_PUNCTUATION}+(?!${QUOTE_IMMEDIATE_END}|'|${QUOTE_TRAILING_PUNCTUATION})`,
 )
 
 const METADATA_KEY_CHAR = `[^\\s"'<>?#=&]`
@@ -181,7 +181,7 @@ const QUOTED_URL_RESTART = `(?:https?:)?\\/\\/|\\/[A-Z0-9._~%/-]*[?#]|${RELATIVE
 const QUOTED_DIAGNOSTIC = `[^\\n'<>]+'(?=${QUOTE_IMMEDIATE_END}|${QUOTE_TRAILING_PUNCTUATION})`
 const QUOTE_CLOSES_RUN = `${QUOTE_IMMEDIATE_END}|${QUOTE_TRAILING_PUNCTUATION}+(?:${QUOTE_IMMEDIATE_END}|'(?=${QUOTED_URL_RESTART}|${QUOTED_DIAGNOSTIC}))`
 const ORDINARY_QUOTE_CLOSE = new RegExp(
-  `^(?:${QUOTE_IMMEDIATE_END}|${QUOTE_TRAILING_PUNCTUATION}+(?:${QUOTE_IMMEDIATE_END}))`
+  `^(?:${QUOTE_IMMEDIATE_END}|${QUOTE_TRAILING_PUNCTUATION}+(?:${QUOTE_IMMEDIATE_END}))`,
 )
 
 const URL_TOKEN_UNIT = `[^\\s"'<>]|'(?!(?:${QUOTE_CLOSES_RUN}))`
@@ -191,7 +191,7 @@ const SPACED_TOKEN_UNIT = `[^\\n"'<>]|'(?!(?:${QUOTE_CLOSES_RUN}))`
 const SPACED_QUERY_TAIL = `(?:${SPACED_TOKEN_UNIT}){0,200}`
 const SPACED_QUERY_URL_PATTERN = new RegExp(
   `${URL_START_BOUNDED}\\?(?:${URL_TOKEN_UNIT}){0,200}\\s${SPACED_QUERY_TAIL}&${METADATA_KEY}=${URL_TOKEN_REMAINDER}`,
-  'gi'
+  'gi',
 )
 const RELATIVE_QUERY_KEY_PREFIX_LIMIT = 32
 const RELATIVE_QUERY_KEY_PREFIX = `(?:(?:${METADATA_KEY})?&){0,${RELATIVE_QUERY_KEY_PREFIX_LIMIT}}`
@@ -200,18 +200,18 @@ const URL_TOKEN_PATTERN = new RegExp(
     `|${RELATIVE_URL_START}\\?${RELATIVE_QUERY_KEY_PREFIX}(?:${METADATA_KEY})?=${URL_TOKEN_REMAINDER}` +
     `|${RELATIVE_URL_START_WITH_SEPARATOR}#${NONEMPTY_URL_TOKEN_REMAINDER}` +
     `|${RELATIVE_URL_START}#${RELATIVE_QUERY_KEY_PREFIX}(?:${METADATA_KEY})?=${URL_TOKEN_REMAINDER}`,
-  'gi'
+  'gi',
 )
 const BARE_METADATA_PATTERN = new RegExp(
   `(?<!${WORD_OR_PATH_CHAR})[?#]${METADATA_KEY_CHAR}*(?:=|&)${URL_TOKEN_REMAINDER}(?:\\s${SPACED_QUERY_TAIL}&${METADATA_KEY}=${URL_TOKEN_REMAINDER})?`,
-  'gi'
+  'gi',
 )
 
 const QUERY_TAIL_TERMINATOR = /[\s"'<>?#]/
 const DANGLING_METADATA_PATTERN = new RegExp(`&${METADATA_KEY}=`)
 const RELATIVE_QUERY_OPENER_PATTERN = new RegExp(
   `${RELATIVE_URL_START}[?#]`,
-  'gi'
+  'gi',
 )
 
 function redactUrlToken(token: string): string {
@@ -247,7 +247,7 @@ function redactSingleUrlToken(token: string): string {
 function findGluedUrlBoundary(
   token: string,
   tokenStart: number,
-  metadataStart: number
+  metadataStart: number,
 ): { separator: number; nextUrl: number } | undefined {
   const urlStartPattern = /(?:https?:)?\/\//gi
   urlStartPattern.lastIndex = tokenStart + 1
@@ -262,7 +262,7 @@ function findGluedUrlBoundary(
     ) {
       return {
         separator: token[nextUrl - 1] === '/' ? nextUrl - 1 : separator,
-        nextUrl
+        nextUrl,
       }
     }
   }
@@ -300,7 +300,7 @@ function peelTrailingPunctuation(token: string): {
 function countExcessClosingBrackets(token: string, suffix: string): number {
   const counts = {
     parens: countCharacter(token, ')') - countCharacter(token, '('),
-    brackets: countCharacter(token, ']') - countCharacter(token, '[')
+    brackets: countCharacter(token, ']') - countCharacter(token, '['),
   }
   let count = 0
   for (let index = suffix.length - 1; index >= 0; index--) {
@@ -320,7 +320,7 @@ function countCharacter(text: string, target: string): number {
 
 function consumeExcessClosingBracket(
   bracket: string,
-  counts: { parens: number; brackets: number }
+  counts: { parens: number; brackets: number },
 ): boolean {
   if (bracket === ')' && counts.parens > 0) {
     counts.parens--
@@ -342,7 +342,7 @@ const MAX_REDACTION_NODES = 1_000
  * string.
  */
 export function redactTelemetryValues(
-  values: Record<string, unknown> | undefined
+  values: Record<string, unknown> | undefined,
 ): Record<string, unknown> | undefined {
   if (!values) return values
   return redactPlainObject(
@@ -350,9 +350,9 @@ export function redactTelemetryValues(
     {
       ancestors: new WeakSet<object>(),
       memo: new WeakMap<object, unknown>(),
-      nodesRemaining: MAX_REDACTION_NODES
+      nodesRemaining: MAX_REDACTION_NODES,
     },
-    0
+    0,
   )
 }
 
@@ -372,9 +372,9 @@ export function redactTelemetryError(error: unknown): Error {
     {
       ancestors: new WeakSet<object>(),
       memo: new WeakMap<object, unknown>(),
-      nodesRemaining: MAX_REDACTION_NODES
+      nodesRemaining: MAX_REDACTION_NODES,
     },
-    0
+    0,
   )
 }
 
@@ -387,7 +387,7 @@ interface RedactionContext {
 function redactValue(
   value: unknown,
   context: RedactionContext,
-  depth = 0
+  depth = 0,
 ): unknown {
   if (typeof value === 'string') return redactTelemetryUrls(value)
   if (typeof value === 'function') return REDACTION_SENTINEL
@@ -401,7 +401,7 @@ function redactClassifiedValue(
   classification: ObjectClassification,
   value: object,
   context: RedactionContext,
-  depth: number
+  depth: number,
 ): unknown {
   switch (classification.kind) {
     case 'error':
@@ -421,7 +421,7 @@ function redactClassifiedValue(
 function guardedRedactionValue(
   value: object,
   context: RedactionContext,
-  depth: number
+  depth: number,
 ): { value: unknown } | undefined {
   if (context.ancestors.has(value)) return { value: '[Circular]' }
   if (context.memo.has(value)) return { value: context.memo.get(value) }
@@ -433,7 +433,7 @@ function guardedRedactionValue(
 function redactArray(
   value: unknown[],
   context: RedactionContext,
-  depth: number
+  depth: number,
 ): unknown[] {
   const output: unknown[] = []
   output.length = value.length
@@ -465,7 +465,7 @@ function isArrayIndex(key: string, length: number): boolean {
 function redactPlainObject(
   value: object,
   context: RedactionContext,
-  depth: number
+  depth: number,
 ): Record<string, unknown> {
   const entries = ownDataEntries(value)
   if (!entries) return { redaction: REDACTION_SENTINEL }
@@ -474,14 +474,14 @@ function redactPlainObject(
   context.ancestors.add(value)
   try {
     const redactedKeys = assignUniqueRedactedKeys(
-      entries.map(([key]) => redactTelemetryUrls(key))
+      entries.map(([key]) => redactTelemetryUrls(key)),
     )
     for (let index = 0; index < entries.length; index++) {
       Object.defineProperty(output, redactedKeys[index], {
         configurable: true,
         enumerable: true,
         value: redactValue(entries[index][1], context, depth + 1),
-        writable: true
+        writable: true,
       })
     }
     return output
@@ -535,7 +535,7 @@ function ownDataEntries(value: object): [string, unknown][] | null {
   try {
     return Object.entries(Object.getOwnPropertyDescriptors(value))
       .filter(
-        ([, descriptor]) => descriptor.enumerable && 'value' in descriptor
+        ([, descriptor]) => descriptor.enumerable && 'value' in descriptor,
       )
       .map(([key, descriptor]) => [key, descriptor.value])
   } catch {
@@ -546,7 +546,7 @@ function ownDataEntries(value: object): [string, unknown][] | null {
 function redactError(
   source: Error,
   context: RedactionContext,
-  depth: number
+  depth: number,
 ): Error {
   const properties = ownDataProperties(source)
   if (!properties) return new Error(REDACTION_SENTINEL)
@@ -575,7 +575,7 @@ function redactError(
 function readErrorString(
   source: Error,
   properties: Record<string, unknown>,
-  key: 'message' | 'name' | 'stack'
+  key: 'message' | 'name' | 'stack',
 ): string | undefined {
   if (typeof properties[key] === 'string') return properties[key]
   try {
@@ -590,7 +590,7 @@ function readErrorString(
 function readOwnDescriptor(
   source: Error,
   key: 'message' | 'name' | 'stack',
-  descriptor: PropertyDescriptor
+  descriptor: PropertyDescriptor,
 ): string | undefined {
   if (!('value' in descriptor)) return readAccessor(source, key, descriptor)
   return descriptor.value === undefined ? undefined : REDACTION_SENTINEL
@@ -598,7 +598,7 @@ function readOwnDescriptor(
 
 function readInheritedString(
   source: Error,
-  key: 'message' | 'name' | 'stack'
+  key: 'message' | 'name' | 'stack',
 ): string | undefined {
   let prototype = Object.getPrototypeOf(source)
   while (prototype) {
@@ -616,7 +616,7 @@ function readInheritedString(
 
 const NATIVE_STACK_GETTER = Object.getOwnPropertyDescriptor(
   new Error(),
-  'stack'
+  'stack',
 )?.get
 
 function hasCustomStackFormatter(): boolean {
@@ -624,7 +624,7 @@ function hasCustomStackFormatter(): boolean {
   while (current) {
     const descriptor = Object.getOwnPropertyDescriptor(
       current,
-      'prepareStackTrace'
+      'prepareStackTrace',
     )
     if (descriptor) {
       return !('value' in descriptor) || descriptor.value !== undefined
@@ -652,7 +652,7 @@ function hasUnsafeStackHeader(value: object, key: string): boolean {
 function readAccessor(
   source: Error,
   key: 'message' | 'name' | 'stack',
-  descriptor: PropertyDescriptor
+  descriptor: PropertyDescriptor,
 ): string {
   if (
     key !== 'stack' ||
@@ -673,7 +673,7 @@ function ownDataProperties(value: object): Record<string, unknown> | null {
     return Object.fromEntries(
       Object.entries(Object.getOwnPropertyDescriptors(value))
         .filter(([, descriptor]) => 'value' in descriptor)
-        .map(([key, descriptor]) => [key, descriptor.value])
+        .map(([key, descriptor]) => [key, descriptor.value]),
     )
   } catch {
     return null

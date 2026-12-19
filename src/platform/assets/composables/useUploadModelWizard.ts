@@ -7,7 +7,7 @@ import { st } from '@/i18n'
 import {
   civitaiImportSource,
   huggingfaceImportSource,
-  validateSourceUrl
+  validateSourceUrl,
 } from '@comfyorg/assets-core/imports'
 import type { AssetItem, AssetMetadata } from '@comfyorg/assets-core/schema'
 import { assetService } from '@/platform/assets/services/assetService'
@@ -15,14 +15,14 @@ import type { ImportSource } from '@comfyorg/assets-core/imports'
 import {
   getAssetFilename,
   stripModelTypePrefix,
-  toModelTypeTag
+  toModelTypeTag,
 } from '@comfyorg/assets-core/metadata'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import type {
   UploadModelSuccess,
-  UploadModelTypeMismatch
+  UploadModelTypeMismatch,
 } from '@/platform/assets/types/modelImport'
 
 interface WizardData {
@@ -46,7 +46,7 @@ interface UploadModelWizardOptions {
 
 export function useUploadModelWizard(
   modelTypes: Ref<ModelTypeOption[]>,
-  options: UploadModelWizardOptions = {}
+  options: UploadModelWizardOptions = {},
 ) {
   const { t } = useI18n()
   const { flags } = useFeatureFlags()
@@ -75,17 +75,17 @@ export function useUploadModelWizard(
   const wizardData = ref<WizardData>({
     url: '',
     name: '',
-    tags: []
+    tags: [],
   })
 
   const selectedModelType = ref<string | undefined>(requiredModelType)
   const resolvedModelType = computed(
-    () => requiredModelType ?? selectedModelType.value
+    () => requiredModelType ?? selectedModelType.value,
   )
 
   const importSources: ImportSource[] = [
     civitaiImportSource,
-    huggingfaceImportSource
+    huggingfaceImportSource,
   ]
 
   // Detected import source based on URL
@@ -103,7 +103,7 @@ export function useUploadModelWizard(
     () => {
       uploadError.value = ''
       uploadTypeMismatch.value = null
-    }
+    },
   )
 
   if (requiredModelType) {
@@ -114,7 +114,7 @@ export function useUploadModelWizard(
           selectedModelType.value = requiredModelType
         }
       },
-      { immediate: true }
+      { immediate: true },
     )
   }
 
@@ -144,7 +144,7 @@ export function useUploadModelWizard(
     if (!source) {
       const supportedSources = importSources.map((s) => s.name).join(', ')
       uploadError.value = t('assetBrowser.unsupportedUrlSource', {
-        sources: supportedSources
+        sources: supportedSources,
       })
       return
     }
@@ -184,7 +184,7 @@ export function useUploadModelWizard(
         wizardData.value.tags = metadata.tags
         // Try to detect model type from tags
         const typeTag = metadata.tags.find((tag) =>
-          modelTypes.value.some((type) => type.value === tag)
+          modelTypes.value.some((type) => type.value === tag),
         )
         if (typeTag) {
           selectedModelType.value = typeTag
@@ -199,7 +199,7 @@ export function useUploadModelWizard(
           ? error.message
           : st(
               'assetBrowser.uploadModelFailedToRetrieveMetadata',
-              'Failed to retrieve metadata. Please check the link and try again.'
+              'Failed to retrieve metadata. Please check the link and try again.',
             )
       currentStep.value = 1
     } finally {
@@ -208,7 +208,7 @@ export function useUploadModelWizard(
   }
 
   async function uploadPreviewImage(
-    filename: string
+    filename: string,
   ): Promise<{ id: string; createdNew: boolean } | undefined> {
     if (!wizardData.value.previewImage) return undefined
 
@@ -216,7 +216,7 @@ export function useUploadModelWizard(
       const baseFilename = filename.split('.')[0]
       let extension = 'png'
       const mimeMatch = wizardData.value.previewImage.match(
-        /^data:image\/([^;]+);/
+        /^data:image\/([^;]+);/,
       )
       if (mimeMatch) {
         extension = mimeMatch[1] === 'jpeg' ? 'jpg' : mimeMatch[1]
@@ -225,11 +225,12 @@ export function useUploadModelWizard(
       const previewAsset = await assetService.uploadAssetFromBase64({
         data: wizardData.value.previewImage,
         name: `${baseFilename}_preview.${extension}`,
-        tags: ['preview']
+        tags: ['preview'],
+        inDefaultProject: true,
       })
       return {
         id: previewAsset.id,
-        createdNew: previewAsset.created_new
+        createdNew: previewAsset.created_new,
       }
     } catch (error) {
       console.error('Failed to upload preview image:', error)
@@ -243,14 +244,14 @@ export function useUploadModelWizard(
     const providers = modelToNodeStore.getAllNodeProviders(modelType)
     const results = await Promise.allSettled(
       providers.map((provider) =>
-        assetsStore.updateModelsForNodeType(provider.nodeDef.name)
-      )
+        assetsStore.updateModelsForNodeType(provider.nodeDef.name),
+      ),
     )
     results.forEach((result, index) => {
       if (result.status === 'rejected') {
         console.error(
           `Failed to refresh ${providers[index].nodeDef.name}:`,
-          result.reason
+          result.reason,
         )
       }
     })
@@ -269,14 +270,14 @@ export function useUploadModelWizard(
       .map(stripModelTypePrefix)
     return (
       subtypeTags.find((tag) =>
-        modelTypes.value.some((type) => type.value === tag)
+        modelTypes.value.some((type) => type.value === tag),
       ) ?? subtypeTags[0]
     )
   }
 
   function blockMismatchedImportedModel(
     asset: AssetItem,
-    requiredType: string
+    requiredType: string,
   ): boolean {
     if (asset.tags.map(stripModelTypePrefix).includes(requiredType))
       return false
@@ -290,7 +291,7 @@ export function useUploadModelWizard(
         ? getModelTypeLabel(importedType)
         : undefined,
       requiredModelType: requiredType,
-      requiredModelTypeLabel: getModelTypeLabel(requiredType)
+      requiredModelTypeLabel: getModelTypeLabel(requiredType),
     }
     return true
   }
@@ -298,19 +299,19 @@ export function useUploadModelWizard(
   function watchAsyncUpload(
     taskId: string,
     filename: string,
-    modelType: string | undefined
+    modelType: string | undefined,
   ): UploadModelSuccess {
     uploadStatus.value = 'processing'
     const uploadSuccess: UploadModelSuccess = {
       filename,
       modelType,
       taskId,
-      status: 'processing'
+      status: 'processing',
     }
 
     activeAsyncTaskId = taskId
     const watchState: { resolved: boolean; stop?: () => void } = {
-      resolved: false
+      resolved: false,
     }
     const stop = watch(
       () =>
@@ -339,7 +340,7 @@ export function useUploadModelWizard(
           // Keep watching because an authoritative completion can replace
           // provisional failure and cancellation states.
           const download = assetDownloadStore.downloadList.find(
-            (d) => d.taskId === taskId
+            (d) => d.taskId === taskId,
           )
           uploadStatus.value = 'error'
           uploadError.value =
@@ -347,11 +348,11 @@ export function useUploadModelWizard(
               ? t('electronFileDownload.cancelled')
               : download?.error ||
                 t('assetBrowser.downloadFailed', {
-                  name: download?.assetName || ''
+                  name: download?.assetName || '',
                 })
         }
       },
-      { immediate: true }
+      { immediate: true },
     )
     watchState.stop = stop
     if (watchState.resolved) {
@@ -410,14 +411,14 @@ export function useUploadModelWizard(
       const userMetadata = {
         source: source.type,
         source_url: wizardData.value.url,
-        model_type: modelType
+        model_type: modelType,
       }
 
       const result = await assetService.uploadAssetAsync({
         source_url: wizardData.value.url,
         tags,
         user_metadata: userMetadata,
-        preview_id: preview?.id
+        preview_id: preview?.id,
       })
 
       if (result.type === 'async' && result.task.status !== 'completed') {
@@ -425,7 +426,7 @@ export function useUploadModelWizard(
           assetDownloadStore.trackDownload(
             result.task.task_id,
             modelType,
-            filename
+            filename,
           )
         }
       }
@@ -441,7 +442,7 @@ export function useUploadModelWizard(
         uploadSuccess = watchAsyncUpload(
           result.task.task_id,
           filename,
-          modelType
+          modelType,
         )
       } else {
         if (
@@ -461,7 +462,7 @@ export function useUploadModelWizard(
           filename:
             result.type === 'sync' ? getAssetFilename(result.asset) : filename,
           modelType,
-          status: 'success'
+          status: 'success',
         }
       }
       currentStep.value = 3
@@ -500,7 +501,7 @@ export function useUploadModelWizard(
     wizardData.value = {
       url: '',
       name: '',
-      tags: []
+      tags: [],
     }
     selectedModelType.value = requiredModelType
   }
@@ -525,6 +526,6 @@ export function useUploadModelWizard(
     fetchMetadata,
     uploadModel,
     goToPreviousStep,
-    resetWizard
+    resetWizard,
   }
 }

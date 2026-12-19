@@ -43,7 +43,7 @@ import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
 import { trackDeploymentLinkOpened } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import {
   platformSurfaceLink,
-  platformLinkRel
+  platformLinkRel,
 } from '@/platform/workspace/utils/platformLink'
 import { switcherItemClass } from './deploymentSwitcherStyles'
 
@@ -53,6 +53,6 @@ const { hasDeployments, canCreate = true } = defineProps<{
 }>()
 const emit = defineEmits<{ createCustomDeployment: [] }>()
 const buildsUrl = computed(() =>
-  platformSurfaceLink('/profile/builds', 'deployment-switcher')
+  platformSurfaceLink('/profile/builds', 'deployment-switcher'),
 )
 </script>

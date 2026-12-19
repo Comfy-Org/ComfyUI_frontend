@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   NoWorkspaceAccessError,
-  WorkspaceApiError
+  WorkspaceApiError,
 } from '@/platform/remote/ingest/ingestApiError'
 
 import { sentryBeforeSend } from './sentryBeforeSend'
@@ -12,7 +12,7 @@ function eventFor(error: Error): ErrorEvent {
   return {
     type: undefined,
     tags: { surface: 'billing' },
-    exception: { values: [{ type: error.name, value: error.message }] }
+    exception: { values: [{ type: error.name, value: error.message }] },
   }
 }
 
@@ -25,19 +25,19 @@ describe('sentryBeforeSend', () => {
         409,
         'ALREADY_SUBSCRIBED',
         undefined,
-        'subscribe'
+        'subscribe',
       ),
       fingerprint: [
         'WorkspaceApiError',
         'subscribe',
         '409',
-        'ALREADY_SUBSCRIBED'
+        'ALREADY_SUBSCRIBED',
       ],
       tags: {
         workspace_api_operation: 'subscribe',
         workspace_api_status: '409',
-        workspace_api_code: 'ALREADY_SUBSCRIBED'
-      }
+        workspace_api_code: 'ALREADY_SUBSCRIBED',
+      },
     },
     {
       name: 'a request that got no response',
@@ -46,14 +46,14 @@ describe('sentryBeforeSend', () => {
         undefined,
         undefined,
         undefined,
-        'getBillingStatus'
+        'getBillingStatus',
       ),
       fingerprint: ['WorkspaceApiError', 'getBillingStatus', 'none', 'none'],
       tags: {
         workspace_api_operation: 'getBillingStatus',
         workspace_api_status: 'none',
-        workspace_api_code: 'none'
-      }
+        workspace_api_code: 'none',
+      },
     },
     {
       name: 'a no-workspace refusal',
@@ -62,24 +62,24 @@ describe('sentryBeforeSend', () => {
         'NoWorkspaceAccessError',
         'list',
         '403',
-        'no_workspace_access'
+        'no_workspace_access',
       ],
       tags: {
         workspace_api_operation: 'list',
         workspace_api_status: '403',
-        workspace_api_code: 'no_workspace_access'
-      }
-    }
+        workspace_api_code: 'no_workspace_access',
+      },
+    },
   ])(
     'groups $name by operation, status and code',
     ({ error, fingerprint, tags }) => {
       expect(
-        sentryBeforeSend(eventFor(error), { originalException: error })
+        sentryBeforeSend(eventFor(error), { originalException: error }),
       ).toMatchObject({
         fingerprint,
-        tags: { surface: 'billing', ...tags }
+        tags: { surface: 'billing', ...tags },
       })
-    }
+    },
   )
 
   it('tags but keeps default grouping when the operation is unknown', () => {
@@ -91,7 +91,7 @@ describe('sentryBeforeSend', () => {
     expect(sent?.tags).toEqual({
       surface: 'billing',
       workspace_api_status: '402',
-      workspace_api_code: 'card_declined'
+      workspace_api_code: 'card_declined',
     })
   })
 
@@ -106,7 +106,7 @@ describe('sentryBeforeSend', () => {
     const error = new DOMException('aborted', 'AbortError')
 
     expect(
-      sentryBeforeSend(eventFor(error), { originalException: error })
+      sentryBeforeSend(eventFor(error), { originalException: error }),
     ).toBeNull()
   })
 
@@ -117,14 +117,14 @@ describe('sentryBeforeSend', () => {
         values: [
           {
             value: 'undefined is not a function',
-            stacktrace: { frames: [{ function: 'withDirectives' }] }
-          }
-        ]
-      }
+            stacktrace: { frames: [{ function: 'withDirectives' }] },
+          },
+        ],
+      },
     } satisfies ErrorEvent
 
     expect(sentryBeforeSend(event, {})?.tags?.diagnostic).toBe(
-      'vue_directive_runtime'
+      'vue_directive_runtime',
     )
   })
 
@@ -140,24 +140,24 @@ describe('sentryBeforeSend', () => {
               frames: [
                 {
                   abs_path:
-                    'https://cloud.comfy.org/extensions/radiance/radiance_viewer.js'
+                    'https://cloud.comfy.org/extensions/radiance/radiance_viewer.js',
                 },
                 {
-                  filename: '/extensions/radiance/radiance_webgl.js'
-                }
-              ]
-            }
-          }
-        ]
-      }
+                  filename: '/extensions/radiance/radiance_webgl.js',
+                },
+              ],
+            },
+          },
+        ],
+      },
     } satisfies ErrorEvent
 
     expect(sentryBeforeSend(event, {})).toMatchObject({
       tags: {
         surface: 'platform',
         error_origin: 'extension',
-        extension: 'radiance'
-      }
+        extension: 'radiance',
+      },
     })
   })
 
@@ -172,17 +172,17 @@ describe('sentryBeforeSend', () => {
               frames: [
                 {
                   abs_path:
-                    'https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js'
-                }
-              ]
-            }
-          }
-        ]
-      }
+                    'https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js',
+                },
+              ],
+            },
+          },
+        ],
+      },
     } satisfies ErrorEvent
 
     expect(sentryBeforeSend(event, {})).toMatchObject({
-      tags: { error_origin: 'third_party' }
+      tags: { error_origin: 'third_party' },
     })
   })
 
@@ -196,17 +196,73 @@ describe('sentryBeforeSend', () => {
             stacktrace: {
               frames: [
                 { abs_path: 'https://www.googletagmanager.com/gtm.js' },
-                { filename: '<anonymous>' }
-              ]
-            }
-          }
-        ]
-      }
+                { filename: '<anonymous>' },
+              ],
+            },
+          },
+        ],
+      },
     } satisfies ErrorEvent
 
     expect(sentryBeforeSend(event, {})).toMatchObject({
-      tags: { error_origin: 'third_party' }
+      tags: { error_origin: 'third_party' },
     })
+  })
+
+  function eventWithFrames(
+    value: string,
+    frames: { abs_path?: string; filename?: string; function?: string }[],
+  ): ErrorEvent {
+    return {
+      type: undefined,
+      exception: { values: [{ value, stacktrace: { frames } }] },
+    }
+  }
+
+  const APP_CHUNK = 'https://cloud.comfy.org/assets/main-BoyDzBo-.js'
+  const GTM = 'https://www.googletagmanager.com/gtm.js'
+
+  it('tags a vendor tag script inserted through the insertBefore patch', () => {
+    const event = eventWithFrames('ym is not defined', [
+      { abs_path: GTM, function: 'TS' },
+      { abs_path: APP_CHUNK, function: 'e.insertBefore' },
+      { abs_path: '<anonymous>' },
+    ])
+
+    expect(sentryBeforeSend(event, {})).toMatchObject({
+      tags: { error_origin: 'third_party' },
+    })
+  })
+
+  it.for([
+    {
+      case: 'the app inserts through the patch',
+      frames: [
+        { abs_path: APP_CHUNK, function: 'mountWidget' },
+        { abs_path: APP_CHUNK, function: 'e.insertBefore' },
+      ],
+    },
+    {
+      case: 'the patch is the only located frame',
+      frames: [
+        { abs_path: APP_CHUNK, function: 'e.insertBefore' },
+        { abs_path: '<anonymous>' },
+      ],
+    },
+    {
+      case: 'a vendor script calls a non-insert app frame',
+      frames: [
+        { abs_path: GTM, function: 'TS' },
+        { abs_path: APP_CHUNK, function: 'handleTagEvent' },
+      ],
+    },
+  ])('keeps the error first-party when $case', ({ frames }) => {
+    const result = sentryBeforeSend(
+      eventWithFrames('x is undefined', frames),
+      {},
+    )
+    expect(result).not.toBeNull()
+    expect(result?.tags?.error_origin).toBeUndefined()
   })
 
   it('keeps a first-party top frame actionable when an extension appears below it', () => {
@@ -221,12 +277,12 @@ describe('sentryBeforeSend', () => {
                 { filename: '/extensions/comfyui-foo/main.js' },
                 { filename: 'https://cloud.comfy.org/assets/app.js' },
                 { filename: 'native' },
-                { filename: '<anonymous>' }
-              ]
-            }
-          }
-        ]
-      }
+                { filename: '<anonymous>' },
+              ],
+            },
+          },
+        ],
+      },
     } satisfies ErrorEvent
 
     const result = sentryBeforeSend(event, {})
@@ -238,7 +294,7 @@ describe('sentryBeforeSend', () => {
   it.for([
     '/extensions/core/slotDefaults.js',
     '/extensions/cloud/agentPanel.js',
-    '../../src/extensions/core/slotDefaults.ts'
+    '../../src/extensions/core/slotDefaults.ts',
   ])('keeps the first-party extension path %s actionable', (filename) => {
     const event = {
       type: undefined,
@@ -246,10 +302,10 @@ describe('sentryBeforeSend', () => {
         values: [
           {
             value: 'Application failed',
-            stacktrace: { frames: [{ filename }] }
-          }
-        ]
-      }
+            stacktrace: { frames: [{ filename }] },
+          },
+        ],
+      },
     } satisfies ErrorEvent
 
     const result = sentryBeforeSend(event, {})
@@ -267,24 +323,24 @@ describe('sentryBeforeSend', () => {
           values: [
             {
               value: 'Application failed',
-              stacktrace: { frames: [{ filename: path }] }
-            }
-          ]
-        }
+              stacktrace: { frames: [{ filename: path }] },
+            },
+          ],
+        },
       } satisfies ErrorEvent
 
       const result = sentryBeforeSend(event, {})
       expect(result).not.toBeNull()
       expect(result?.tags?.error_origin).toBeUndefined()
       expect(result?.tags?.extension).toBeUndefined()
-    }
+    },
   )
 
   it.for([
     "Cannot destructure property 'useSessionCookie' of '(intermediate value)' as it is undefined.",
     "Cannot read properties of undefined (reading 'useWorkspaceAuthStore')",
     "undefined is not an object (evaluating 'workspaceAuthStore.user')",
-    'undefined has no properties'
+    'undefined has no properties',
   ])(
     'tags an immediate undefined follow-on from a stale chunk: %s',
     (value) => {
@@ -297,26 +353,26 @@ describe('sentryBeforeSend', () => {
             timestamp: 99.998,
             category: 'console',
             message:
-              '[Reported error]: vite_preload_error TypeError: Failed to fetch dynamically imported module'
+              '[Reported error]: vite_preload_error TypeError: Failed to fetch dynamically imported module',
           },
           {
             timestamp: 99.999,
             category: 'sentry.event',
-            message: 'TypeError: Failed to fetch dynamically imported module'
-          }
+            message: 'TypeError: Failed to fetch dynamically imported module',
+          },
         ],
         exception: {
-          values: [{ value }]
-        }
+          values: [{ value }],
+        },
       } satisfies ErrorEvent
 
       expect(sentryBeforeSend(event, {})).toMatchObject({
         tags: {
           error_type: 'workspace_auth_gate_initialization_failure',
-          error_cause: 'vite_preload_error'
-        }
+          error_cause: 'vite_preload_error',
+        },
       })
-    }
+    },
   )
 
   it('does not attribute an unrelated error inside the follow-on window', () => {
@@ -327,12 +383,12 @@ describe('sentryBeforeSend', () => {
         {
           timestamp: 99.998,
           message:
-            '[Reported error]: vite_preload_error TypeError: Failed to fetch dynamically imported module'
-        }
+            '[Reported error]: vite_preload_error TypeError: Failed to fetch dynamically imported module',
+        },
       ],
       exception: {
-        values: [{ value: 'Billing request failed with status 500' }]
-      }
+        values: [{ value: 'Billing request failed with status 500' }],
+      },
     } satisfies ErrorEvent
 
     expect(sentryBeforeSend(event, {})?.tags?.error_cause).toBeUndefined()
@@ -348,10 +404,10 @@ describe('sentryBeforeSend', () => {
         breadcrumbs: [
           {
             timestamp: 99.999,
-            message: '[Reported error]: vite_preload_error TypeError: import'
-          }
-        ]
-      }
+            message: '[Reported error]: vite_preload_error TypeError: import',
+          },
+        ],
+      },
     },
     {
       name: 'an error more than five seconds later',
@@ -361,10 +417,10 @@ describe('sentryBeforeSend', () => {
         breadcrumbs: [
           {
             timestamp: 100,
-            message: '[Reported error]: vite_preload_error TypeError: import'
-          }
-        ]
-      }
+            message: '[Reported error]: vite_preload_error TypeError: import',
+          },
+        ],
+      },
     },
     {
       name: 'an event without a client timestamp',
@@ -373,16 +429,16 @@ describe('sentryBeforeSend', () => {
         breadcrumbs: [
           {
             timestamp: 100,
-            message: '[Reported error]: vite_preload_error TypeError: import'
-          }
-        ]
-      }
-    }
+            message: '[Reported error]: vite_preload_error TypeError: import',
+          },
+        ],
+      },
+    },
   ] satisfies Array<{ name: string; event: ErrorEvent }>)(
     'does not attribute $name to a stale chunk',
     ({ event }) => {
       expect(sentryBeforeSend(event, {})).toBe(event)
       expect(sentryBeforeSend(event, {})?.tags?.error_cause).toBeUndefined()
-    }
+    },
   )
 })

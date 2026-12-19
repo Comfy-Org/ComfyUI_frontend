@@ -23,54 +23,54 @@ test.describe('Errors tab - Missing media', { tag: '@ui' }, () => {
       const overlay = getErrorOverlay(comfyPage)
       await expect(overlay).toBeVisible()
       await expect(
-        overlay.getByTestId(TestIds.dialogs.errorOverlayMessages)
+        overlay.getByTestId(TestIds.dialogs.errorOverlayMessages),
       ).toContainText(/Load Image/)
 
       await overlay.getByTestId(TestIds.dialogs.errorOverlaySeeErrors).click()
       await expect(overlay).toBeHidden()
 
       const missingMediaGroup = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingMediaGroup
+        TestIds.dialogs.missingMediaGroup,
       )
       await expect(missingMediaGroup).toBeVisible()
       await expect(
-        missingMediaGroup.getByTestId(TestIds.dialogs.errorGroupDisplayMessage)
+        missingMediaGroup.getByTestId(TestIds.dialogs.errorGroupDisplayMessage),
       ).toHaveText(/\S/)
     })
 
     test('Shows correct number of missing media rows', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(
         comfyPage,
-        'missing/missing_media_multiple'
+        'missing/missing_media_multiple',
       )
 
       await expect(getMediaRow(comfyPage)).toHaveCount(2)
     })
 
     test('Shows missing item label and locate action', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(
         comfyPage,
-        'missing/missing_media_single'
+        'missing/missing_media_single',
       )
 
       await expect(getMediaRow(comfyPage)).toHaveText(/Load Image - image/)
       await expect(
-        comfyPage.page.getByTestId(TestIds.dialogs.missingMediaLocateButton)
+        comfyPage.page.getByTestId(TestIds.dialogs.missingMediaLocateButton),
       ).toBeVisible()
     })
   })
 
   test.describe('List behavior', () => {
     test('Clicking the missing item label navigates canvas to the node', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(
         comfyPage,
-        'missing/missing_media_single'
+        'missing/missing_media_single',
       )
 
       const offsetBefore = await comfyPage.page.evaluate(() => {
@@ -99,11 +99,11 @@ test.describe('Errors tab - Missing media', { tag: '@ui' }, () => {
 
   test.describe('Locate node', () => {
     test('Locate button navigates canvas to the missing media node', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(
         comfyPage,
-        'missing/missing_media_single'
+        'missing/missing_media_single',
       )
 
       const offsetBefore = await comfyPage.page.evaluate(() => {
@@ -114,7 +114,7 @@ test.describe('Errors tab - Missing media', { tag: '@ui' }, () => {
       })
 
       const locateButton = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingMediaLocateButton
+        TestIds.dialogs.missingMediaLocateButton,
       )
       await expect(locateButton).toBeVisible()
       await locateButton.click()

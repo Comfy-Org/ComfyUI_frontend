@@ -23,25 +23,25 @@ function addWidgetFromValue(node: LGraphNode, value: unknown) {
     widget = StringWidget(node, {
       type: 'STRING',
       name,
-      multiline: value.length > 20
+      multiline: value.length > 20,
     })
   } else if (typeof value === 'number') {
     widget = FloatWidget(node, {
       type: 'FLOAT',
       name,
-      default: value
+      default: value,
     })
   } else if (typeof value === 'boolean') {
     widget = BooleanWidget(node, {
       type: 'BOOLEAN',
       name,
-      default: value
+      default: value,
     })
   } else {
     widget = StringWidget(node, {
       type: 'STRING',
       name,
-      multiline: true
+      multiline: true,
     })
     widget.value = JSON.stringify(value)
     widget.label = 'UNKNOWN'
@@ -54,7 +54,7 @@ function addWidgetFromValue(node: LGraphNode, value: unknown) {
 
 function addWidgetsFromSerializedValues(
   this: LGraphNode,
-  info: ISerialisedNode
+  info: ISerialisedNode,
 ) {
   if (!this.has_errors || !info.widgets_values) return
 
@@ -76,6 +76,6 @@ export function installErrorNodeWidgets() {
   installed = true
   LGraphNode.prototype.onConfigure = useChainCallback(
     LGraphNode.prototype.onConfigure,
-    addWidgetsFromSerializedValues
+    addWidgetsFromSerializedValues,
   )
 }

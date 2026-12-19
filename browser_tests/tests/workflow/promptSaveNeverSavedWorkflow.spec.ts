@@ -45,7 +45,7 @@ test.describe('Save a never-saved workflow', { tag: ['@ui'] }, () => {
   })
 
   test('first Save on a fresh workflow completes without an uncaught crash', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await expect
       .poll(() => comfyPage.menu.topbar.getTabNames())
@@ -62,15 +62,15 @@ test.describe('Save a never-saved workflow', { tag: ['@ui'] }, () => {
 
       expect(
         consoleErrors.errors.filter((error) =>
-          error.startsWith('Uncaught page error:')
+          error.startsWith('Uncaught page error:'),
         ),
-        'Save must not surface an uncaught page error (see PR #18121)'
+        'Save must not surface an uncaught page error (see PR #18121)',
       ).toEqual([])
       expect(
         consoleErrors.errors.filter((error) =>
-          error.includes('useDialogService')
+          error.includes('useDialogService'),
         ),
-        'promptSave() must not crash on the dialogService import (see PR #18121)'
+        'promptSave() must not crash on the dialogService import (see PR #18121)',
       ).toEqual([])
     } finally {
       consoleErrors.stop()

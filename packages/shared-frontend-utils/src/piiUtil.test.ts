@@ -16,18 +16,18 @@ describe('createPostHogBeforeSend', () => {
         prompt: 'hello',
         user_email: 'b@example.com',
         $email: 'c@example.com',
-        method: 'google'
+        method: 'google',
       },
       $set: {
         email: 'd@example.com',
         user_email: 'e@example.com',
         $email: 'f@example.com',
-        name: 'keep me'
+        name: 'keep me',
       },
       $set_once: {
         email: 'g@example.com',
-        plan: 'free'
-      }
+        plan: 'free',
+      },
     }
 
     const result = beforeSend(event)!
