@@ -32,7 +32,7 @@ const {
   confirmText,
   confirmClass,
   confirmVariant,
-  optionsDisabled
+  optionsDisabled,
 } = defineProps<{
   cancelText: string
   confirmText: string

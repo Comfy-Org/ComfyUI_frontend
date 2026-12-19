@@ -11,7 +11,7 @@ import { toLinkId } from '@comfyorg/graph-model/linkId'
 import {
   clipTiles as tiles,
   placeClipTiles as placeTiles,
-  pressClipTile as press
+  pressClipTile as press,
 } from './__fixtures__/clipTiles'
 import VideoConcatPanel from './VideoConcatPanel.vue'
 
@@ -34,11 +34,11 @@ vi.mock<unknown>(import('@/composables/video/useVideoFilmstrip'), async () => {
         duration: createRef(0),
         width: createRef(0),
         height: createRef(0),
-        loading: createRef(true)
+        loading: createRef(true),
       }
       filmstrips.set(toValue(url) ?? '', filmstrip)
       return filmstrip
-    }
+    },
   }
 })
 
@@ -58,7 +58,7 @@ const i18n = createI18n({
         unmute: 'Unmute',
         seekVideo: 'Seek video',
         durationZero: '0s',
-        durationSeconds: '{count}s'
+        durationSeconds: '{count}s',
       },
       videoConcat: {
         noClips: 'Connect videos to preview and order them',
@@ -68,10 +68,10 @@ const i18n = createI18n({
         mixedDimensions: 'Mixed sizes',
         mixedDimensionsWarning:
           'All clips must match clip {position} ({width} x {height}): {clips}.',
-        clipSize: 'clip {position} is {width} x {height}'
-      }
-    }
-  }
+        clipSize: 'clip {position} is {width} x {height}',
+      },
+    },
+  },
 })
 
 function clip(name: string, linkId: number): ConcatClip {
@@ -83,18 +83,18 @@ const clips = [clip('video0', 1), clip('video1', 2), clip('video2', 3)]
 function renderPanel(panelClips: ConcatClip[] = clips) {
   return render(VideoConcatPanel, {
     props: { clips: panelClips },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
 function loadMetadata(
   video: Element,
-  { duration, width = 320, height = 180 }: Record<string, number>
+  { duration, width = 320, height = 180 }: Record<string, number>,
 ) {
   Object.defineProperties(video, {
     duration: { configurable: true, value: duration },
     videoWidth: { configurable: true, value: width },
-    videoHeight: { configurable: true, value: height }
+    videoHeight: { configurable: true, value: height },
   })
   return fireEvent(video, new Event('loadedmetadata'))
 }
@@ -136,11 +136,11 @@ describe('VideoConcatPanel', () => {
     expect(
       screen
         .getAllByTestId('video-concat-clip-thumbnail')
-        .map((image) => image.getAttribute('src'))
+        .map((image) => image.getAttribute('src')),
     ).toEqual([
       'data:image/jpeg;base64,video0',
       'data:image/jpeg;base64,video1',
-      'data:image/jpeg;base64,video2'
+      'data:image/jpeg;base64,video2',
     ])
     expect(tiles()[1].textContent).toContain('0:03')
   })
@@ -151,12 +151,12 @@ describe('VideoConcatPanel', () => {
     expect(tiles().map((tile) => tile.dataset.clipName)).toEqual([
       'video0',
       'video1',
-      'video2'
+      'video2',
     ])
     expect(tiles().map((tile) => tile.textContent.trim())).toEqual([
       '1',
       '2',
-      '3'
+      '3',
     ])
     expect(previewSource()).toBe('/api/view?filename=video0')
   })
@@ -169,7 +169,7 @@ describe('VideoConcatPanel', () => {
     expect(screen.getByText('6.5s')).toBeTruthy()
     expect(screen.getByText('320 x 180')).toBeTruthy()
     expect(screen.getByTestId('video-concat-timecode').textContent).toBe(
-      '0:00 / 0:07'
+      '0:00 / 0:07',
     )
   })
 
@@ -180,12 +180,12 @@ describe('VideoConcatPanel', () => {
 
     expect(screen.getByText('Mixed sizes')).toBeTruthy()
     expect(
-      screen.getByTestId('video-concat-size-warning').textContent.trim()
+      screen.getByTestId('video-concat-size-warning').textContent.trim(),
     ).toBe('All clips must match clip 1 (320 x 180): clip 2 is 400 x 180.')
     expect(
       tiles().map((tile) =>
-        Boolean(within(tile).queryByTestId('video-concat-clip-size-warning'))
-      )
+        Boolean(within(tile).queryByTestId('video-concat-clip-size-warning')),
+      ),
     ).toEqual([false, true, false])
   })
 
@@ -221,13 +221,13 @@ describe('VideoConcatPanel', () => {
     expect(tiles().map((tile) => tile.dataset.clipName)).toEqual([
       'video2',
       'video0',
-      'video1'
+      'video1',
     ])
     expect(screen.getByTestId('video-concat-drag-ghost').textContent).toBe('1')
     expect(
       screen
         .getByTestId('video-concat-drag-ghost-thumbnail')
-        .getAttribute('src')
+        .getAttribute('src'),
     ).toBe('data:image/jpeg;base64,video2')
     window.dispatchEvent(new PointerEvent('pointercancel'))
     await nextTick()
@@ -254,12 +254,12 @@ describe('VideoConcatPanel', () => {
     await userEvent.click(screen.getByTestId('video-concat-playback-toggle'))
     await fireEvent(
       screen.getByTestId('video-concat-preview'),
-      new Event('ended')
+      new Event('ended'),
     )
 
     expect(previewSource()).toBe('/api/view?filename=video1')
     await loadMetadata(screen.getByTestId('video-concat-preview'), {
-      duration: 3
+      duration: 3,
     })
     expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2)
   })
@@ -283,20 +283,20 @@ describe('VideoConcatPanel', () => {
 
     expect(emitted('reorder')).toEqual([
       [1, 2],
-      [1, 0]
+      [1, 0],
     ])
   })
 
   it.for([
     { clipName: 'Clip 1', key: 'ArrowLeft' },
-    { clipName: 'Clip 3', key: 'ArrowRight' }
+    { clipName: 'Clip 3', key: 'ArrowRight' },
   ])('keeps $clipName in place and swallows Alt+$key', ({ clipName, key }) => {
     const { emitted } = renderPanel()
     const shortcut = new KeyboardEvent('keydown', {
       key,
       altKey: true,
       bubbles: true,
-      cancelable: true
+      cancelable: true,
     })
 
     screen.getByRole('listitem', { name: clipName }).dispatchEvent(shortcut)
@@ -321,7 +321,7 @@ describe('VideoConcatPanel', () => {
 
     await fireEvent(
       screen.getByTestId('video-concat-preview'),
-      new Event('error')
+      new Event('error'),
     )
 
     expect(previewSource()).toBe('/api/view?filename=video1')
@@ -333,7 +333,7 @@ describe('VideoConcatPanel', () => {
 
     await fireEvent(
       screen.getByTestId('video-concat-preview'),
-      new Event('error')
+      new Event('error'),
     )
 
     expect(previewSource()).toBe('/api/view?filename=video0')

@@ -21,28 +21,28 @@ import { useUserStore } from '@/platform/localUsers/userStore'
 
 function reportSaveFirstBlock(
   action: RunOnCloudHandoffAction,
-  workflow: LoadedComfyWorkflow | null
+  workflow: LoadedComfyWorkflow | null,
 ) {
   useTelemetry()?.trackRunOnCloudEvent({
     name: 'app:run_on_cloud_save_first_blocked',
     properties: {
       action,
-      reason: workflow?.isPersisted ? 'modified' : 'unsaved'
-    }
+      reason: workflow?.isPersisted ? 'modified' : 'unsaved',
+    },
   })
 }
 
 let isSaving = false
 
 export function useRunOnCloudHandoff(
-  distribution: Distribution = DISTRIBUTION
+  distribution: Distribution = DISTRIBUTION,
 ) {
   const workflowStore = useWorkflowStore()
   const userStore = useUserStore()
   const toast = useToast()
   const { copyToClipboard } = useCopyToClipboard()
   const save = useErrorHandling().wrapWithErrorHandlingAsync(
-    useWorkflowService().saveWorkflow
+    useWorkflowService().saveWorkflow,
   )
 
   function needsSave(): boolean {
@@ -73,13 +73,13 @@ export function useRunOnCloudHandoff(
 
   function prepareHandoff(
     action: RunOnCloudHandoffAction,
-    workflow: LoadedComfyWorkflow | null
+    workflow: LoadedComfyWorkflow | null,
   ) {
     if (workflowStore.activeWorkflow !== workflow) return null
     workflow?.changeTracker.prepareForSave()
     if (distribution === 'cloud') {
       const fileName = handoffFileName(
-        workflow?.filename.replace(/\.json$/i, '') || 'workflow'
+        workflow?.filename.replace(/\.json$/i, '') || 'workflow',
       )
       return {
         brief: runOnCloudPrompt({ kind: 'download', fileName }),
@@ -88,10 +88,10 @@ export function useRunOnCloudHandoff(
           blob: new Blob(
             [JSON.stringify(workflow?.activeState ?? {}, null, 2)],
             {
-              type: 'application/json'
-            }
-          )
-        }
+              type: 'application/json',
+            },
+          ),
+        },
       }
     }
     if (!workflow?.isPersisted || workflow.isModified) {
@@ -104,19 +104,19 @@ export function useRunOnCloudHandoff(
         kind: 'server',
         workflowPath: workflow.path,
         serverUrl: new URL(api.fileURL('/'), window.location.origin).href,
-        user: userStore.isMultiUserServer ? api.user : undefined
+        user: userStore.isMultiUserServer ? api.user : undefined,
       }),
-      download: null
+      download: null,
     }
   }
 
   function reportHandoffFailure(error: unknown) {
     reportError(error, {
       errorType: 'error_preparing_run_on_cloud_agent_prompt',
-      surface: 'platform'
+      surface: 'platform',
     })
     toast.error(t('g.error'), {
-      description: t('deployToComfyApi.briefFailed')
+      description: t('deployToComfyApi.briefFailed'),
     })
   }
 
@@ -164,7 +164,7 @@ export function useRunOnCloudHandoff(
         downloadBlob(handoff.download.fileName, handoff.download.blob)
       const copying = copyToClipboard(handoff.brief, {
         toastOnSuccess: false,
-        toastOnError: false
+        toastOnError: false,
       })
       openAgentApp(app, handoff.brief)
       if (await copying)

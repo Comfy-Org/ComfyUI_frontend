@@ -16,17 +16,17 @@ export interface NodeBodyLayout {
 export function layoutNodeBody(
   bodyHeight: number,
   startY: number,
-  rows: readonly WidgetSizing[]
+  rows: readonly WidgetSizing[],
 ): NodeBodyLayout {
   const fixedHeight = rows.reduce(
     (sum, sizing) => sum + (sizing.kind === 'fixed' ? sizing.height : 0),
-    0
+    0,
   )
   const freeSpace = bodyHeight - startY - fixedHeight
   const growableRequests = rows.flatMap((sizing) =>
     sizing.kind === 'growable'
       ? [{ minSize: sizing.minHeight, maxSize: sizing.maxHeight }]
-      : []
+      : [],
   )
   const allocations = distributeSpace(Math.max(0, freeSpace), growableRequests)
 

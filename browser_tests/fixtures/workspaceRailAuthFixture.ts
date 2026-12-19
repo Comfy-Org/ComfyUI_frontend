@@ -7,7 +7,7 @@ import { createBillingCapabilities } from '@e2e/fixtures/data/billingCapabilitie
 import { EMPTY_BILLING_PLANS } from '@e2e/fixtures/data/cloudWorkspace'
 import {
   createSubscriptionHelper,
-  withUnsubscribed
+  withUnsubscribed,
 } from '@e2e/fixtures/helpers/SubscriptionHelper'
 import { mockWorkspace, workspace } from '@e2e/fixtures/utils/workspaceMocks'
 import { mockTopupQuote } from '@e2e/fixtures/utils/topupQuoteRoute'
@@ -26,7 +26,7 @@ export const workspaceRailAuthFixture = base.extend<{ comfyPage: ComfyPage }>({
 
     const comfyPage = new ComfyPage(page, request)
     const userId = await comfyPage.setupUser(
-      `playwright-workspace-rail-${testInfo.parallelIndex}`
+      `playwright-workspace-rail-${testInfo.parallelIndex}`,
     )
     await comfyPage.setupSettings({ userId })
 
@@ -34,32 +34,36 @@ export const workspaceRailAuthFixture = base.extend<{ comfyPage: ComfyPage }>({
     const personalWorkspace = workspace('personal', 'owner')
     await mockWorkspace(page, personalWorkspace, [])
     await page.route('**/api/billing/capabilities', (route) =>
-      route.fulfill({ json: createBillingCapabilities(personalWorkspace.id) })
+      route.fulfill({ json: createBillingCapabilities(personalWorkspace.id) }),
     )
     await page.route('https://{api,stagingapi}.comfy.org/releases**', (route) =>
-      route.fulfill({ json: [] })
+      route.fulfill({ json: [] }),
     )
     await page.route('**/api/billing/plans', (route) =>
-      route.fulfill({ json: EMPTY_BILLING_PLANS })
+      route.fulfill({ json: EMPTY_BILLING_PLANS }),
     )
     await page.route('**/api/billing/payment-methods', (route) =>
-      route.fulfill({ json: [] satisfies ListSavedPaymentMethodsResponse })
+      route.fulfill({ json: [] satisfies ListSavedPaymentMethodsResponse }),
     )
     await mockTopupQuote(page)
     await page.route('**/customers', (route) =>
       route.fulfill({
         status: 201,
-        json: { id: 'test-user-e2e' } satisfies CreateCustomerResponse
-      })
+        json: { id: 'test-user-e2e' } satisfies CreateCustomerResponse,
+      }),
     )
     await page.route('**/api/billing/balance', (route) =>
       route.fulfill({
-        json: { amount_micros: 0, currency: 'usd', effective_balance_micros: 0 }
-      })
+        json: {
+          amount_micros: 0,
+          currency: 'usd',
+          effective_balance_micros: 0,
+        },
+      }),
     )
     const subscriptionHelper = createSubscriptionHelper(
       page,
-      withUnsubscribed()
+      withUnsubscribed(),
     )
     await subscriptionHelper.mock()
 
@@ -75,5 +79,5 @@ export const workspaceRailAuthFixture = base.extend<{ comfyPage: ComfyPage }>({
 
     await use(comfyPage)
     await subscriptionHelper.clearMocks()
-  }
+  },
 })

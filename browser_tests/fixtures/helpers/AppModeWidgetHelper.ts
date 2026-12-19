@@ -59,14 +59,14 @@ export class AppModeWidgetHelper {
 
     const bottomRightCorner = {
       x: box.x + box.width - 3,
-      y: box.y + box.height - 3
+      y: box.y + box.height - 3,
     }
     await this.page.mouse.move(bottomRightCorner.x, bottomRightCorner.y)
     await this.page.mouse.down()
     await this.page.mouse.move(
       bottomRightCorner.x,
       bottomRightCorner.y + deltaY,
-      { steps: 10 }
+      { steps: 10 },
     )
     await this.page.mouse.up()
   }
@@ -93,7 +93,7 @@ export class AppModeWidgetHelper {
   /** Select an option from a combo/select widget. */
   async selectOption(key: string, optionName: string) {
     await new WidgetSelectDefaultFixture(this.getWidgetItem(key)).selectOption(
-      optionName
+      optionName,
     )
   }
 
@@ -112,11 +112,11 @@ export class AppModeWidgetHelper {
           body: JSON.stringify({
             prompt_id: 'test-id',
             number: 1,
-            node_errors: {}
-          })
+            node_errors: {},
+          }),
         })
       },
-      { times: 1 }
+      { times: 1 },
     )
 
     const responsePromise = this.page.waitForResponse('**/api/prompt')

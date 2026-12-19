@@ -13,7 +13,7 @@ import {
   askIdFor,
   deleteApprovalFrame,
   runApprovalAsk,
-  toolCall
+  toolCall,
 } from '@e2e/fixtures/data/agent/agentAskFrames'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
@@ -31,21 +31,21 @@ test.describe(
   { tag: ['@cloud', '@agent'] },
   () => {
     test('in Ask mode the run waits on the card, and only the user’s click answers it', async ({
-      startAskTurn
+      startAskTurn,
     }) => {
       test.setTimeout(60_000)
       const { panel, send, answers } = await startAskTurn(
         'Run it.',
-        'ask_approval'
+        'ask_approval',
       )
       const cardLead = panel.getByText(enMessages.agent.runApproval.leadBound)
       const runButton = panel.getByRole('button', {
         name: enMessages.agent.runApproval.run,
-        exact: true
+        exact: true,
       })
       const cancelButton = panel.getByRole('button', {
         name: enMessages.agent.runApproval.cancel,
-        exact: true
+        exact: true,
       })
 
       await test.step('the card alone answers nothing', async () => {
@@ -61,7 +61,7 @@ test.describe(
         await expect.poll(() => answers().length).toBe(1)
         expect(answers()[0]).toEqual({
           path: answerPath(RUN_ASK_ID),
-          body: { selected: ['run'] }
+          body: { selected: ['run'] },
         })
         await expect(runButton).toBeDisabled()
         await expect(cancelButton).toBeDisabled()
@@ -84,11 +84,11 @@ test.describe(
         const done = 'Submitted. I will report back when it finishes.'
         send({
           type: 'agent_message_delta',
-          data: { delta: done, ...askTurnIds }
+          data: { delta: done, ...askTurnIds },
         })
         send({
           type: 'agent_message_done',
-          data: { ...askTurnIds, usage: null }
+          data: { ...askTurnIds, usage: null },
         })
         await expect(panel.getByText(done, { exact: true })).toBeVisible()
         expect(answers()).toHaveLength(1)
@@ -96,12 +96,12 @@ test.describe(
     })
 
     test('declining the card answers cancel exactly once', async ({
-      startAskTurn
+      startAskTurn,
     }) => {
       test.setTimeout(60_000)
       const { panel, send, answers } = await startAskTurn(
         'Run it.',
-        'ask_approval'
+        'ask_approval',
       )
       const cardLead = panel.getByText(enMessages.agent.runApproval.leadBound)
 
@@ -110,13 +110,13 @@ test.describe(
       await panel
         .getByRole('button', {
           name: enMessages.agent.runApproval.cancel,
-          exact: true
+          exact: true,
         })
         .click()
       await expect.poll(() => answers().length).toBe(1)
       expect(answers()[0]).toEqual({
         path: answerPath(RUN_ASK_ID),
-        body: { selected: ['cancel'] }
+        body: { selected: ['cancel'] },
       })
 
       send(askResolved(['cancel']))
@@ -124,7 +124,7 @@ test.describe(
       const done = 'Understood — I won’t run it.'
       send({
         type: 'agent_message_delta',
-        data: { delta: done, ...askTurnIds }
+        data: { delta: done, ...askTurnIds },
       })
       send({ type: 'agent_message_done', data: { ...askTurnIds, usage: null } })
       await expect(panel.getByText(done, { exact: true })).toBeVisible()
@@ -132,16 +132,16 @@ test.describe(
     })
 
     test('an expired card closes without answering', async ({
-      startAskTurn
+      startAskTurn,
     }) => {
       const { panel, send, answers } = await startAskTurn(
         'Run it.',
-        'ask_approval'
+        'ask_approval',
       )
       const cardLead = panel.getByText(enMessages.agent.runApproval.leadBound)
       const runButton = panel.getByRole('button', {
         name: enMessages.agent.runApproval.run,
-        exact: true
+        exact: true,
       })
 
       send(runApprovalAsk())
@@ -155,21 +155,21 @@ test.describe(
       const draft = 'The approval expired.'
       send({
         type: 'agent_message_draft',
-        data: { text: draft, ...askTurnIds }
+        data: { text: draft, ...askTurnIds },
       })
       await expect(panel.getByText(draft, { exact: true })).toBeVisible()
       expect(answers()).toHaveLength(0)
     })
 
     test('the panel never answers a run approval by itself, whatever the stored preference says', async ({
-      startAskTurn
+      startAskTurn,
     }) => {
       test.setTimeout(60_000)
       const { panel, send, answers } = await startAskTurn('Run it.', 'auto')
       const cardLead = panel.getByText(enMessages.agent.runApproval.leadBound)
       const runButton = panel.getByRole('button', {
         name: enMessages.agent.runApproval.run,
-        exact: true
+        exact: true,
       })
 
       send(runApprovalAsk())
@@ -180,7 +180,7 @@ test.describe(
         const draft = 'Waiting on your approval.'
         send({
           type: 'agent_message_draft',
-          data: { text: draft, ...askTurnIds }
+          data: { text: draft, ...askTurnIds },
         })
         await expect(panel.getByText(draft, { exact: true })).toBeVisible()
       })
@@ -189,7 +189,7 @@ test.describe(
       await expect(runButton).toBeEnabled()
       await expect(cardLead).toBeVisible()
     })
-  }
+  },
 )
 
 test.describe(
@@ -199,23 +199,23 @@ test.describe(
     test.use({ viewport: { width: 1920, height: 1280 } })
 
     test('the card names the nodes and answers only the ask it shows', async ({
-      startAskTurn
+      startAskTurn,
     }) => {
       const askId = askIdFor('call-delete')
       const { panel, send, answers, holdAnswer } = await startAskTurn(
         'Tidy up.',
-        'auto'
+        'auto',
       )
       const nodes = panel.getByRole('list', {
-        name: enMessages.agent.deleteApproval.nodes
+        name: enMessages.agent.deleteApproval.nodes,
       })
       const deleteButton = panel.getByRole('button', {
         name: enMessages.agent.deleteApproval.delete,
-        exact: true
+        exact: true,
       })
       const keepButton = panel.getByRole('button', {
         name: enMessages.agent.deleteApproval.keep,
-        exact: true
+        exact: true,
       })
 
       await test.step('the card lists the nodes it would delete', async () => {
@@ -223,15 +223,15 @@ test.describe(
         await expect(panel.getByText(DELETE_APPROVAL_PROMPT)).toBeVisible()
         await expect(nodes.getByRole('listitem')).toHaveText([
           /Hero sampler\s*#12/,
-          /VAEDecode\s*#13/
+          /VAEDecode\s*#13/,
         ])
         await expect(deleteButton).toBeEnabled()
         await expect(keepButton).toBeEnabled()
         await expectElementScreenshot(
           panel.getByRole('group', {
-            name: enMessages.agent.deleteApproval.card
+            name: enMessages.agent.deleteApproval.card,
           }),
-          'agent-delete-approval-card.png'
+          'agent-delete-approval-card.png',
         )
       })
 
@@ -245,17 +245,19 @@ test.describe(
         await expect.poll(() => answers().length).toBe(1)
         expect(answers()[0]).toEqual({
           path: answerPath(askId),
-          body: { selected: ['delete'] }
+          body: { selected: ['delete'] },
         })
       })
 
       await test.step('the resolved card reads back the answer', async () => {
         send(askResolved(['delete'], askId))
         await expect(
-          panel.getByRole('status').filter({ hasText: 'Answered: delete them' })
+          panel
+            .getByRole('status')
+            .filter({ hasText: 'Answered: delete them' }),
         ).toBeVisible()
         await expect(deleteButton).toHaveCount(0)
       })
     })
-  }
+  },
 )

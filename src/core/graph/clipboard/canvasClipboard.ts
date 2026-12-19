@@ -9,7 +9,7 @@ import { createUuidv4 } from '@/utils/uuid'
 import {
   discardClipboardStorage,
   readClipboardStorage,
-  writeClipboardStorage
+  writeClipboardStorage,
 } from './clipboardStorage'
 import { insertItems, serializeItems } from './graphTransfer'
 import type { InsertOptions, InsertResult } from './graphTransfer'
@@ -38,7 +38,7 @@ export function isCurrentCanvasCopy(serialized: string): boolean {
 
 export function copyToCanvasClipboard(
   canvas: LGraphCanvas,
-  items?: Iterable<Positionable>
+  items?: Iterable<Positionable>,
 ):
   | { serialized: string; stored: boolean }
   | { serialized: undefined; stored: false } {
@@ -46,12 +46,12 @@ export function copyToCanvasClipboard(
   try {
     serialized = JSON.stringify({
       ...serializeItems(canvas, items),
-      clipboardId: createUuidv4()
+      clipboardId: createUuidv4(),
     })
   } catch (error) {
     reportError(error, {
       errorType: 'error_serializing_clipboard_items',
-      surface: 'graph'
+      surface: 'graph',
     })
     return { serialized: undefined, stored: false }
   }
@@ -61,7 +61,7 @@ export function copyToCanvasClipboard(
 }
 
 export function discardCanvasCopy(
-  copy: ReturnType<typeof copyToCanvasClipboard> | undefined
+  copy: ReturnType<typeof copyToCanvasClipboard> | undefined,
 ): void {
   if (copy?.serialized !== undefined && copy.stored)
     discardClipboardStorage(copy.serialized)
@@ -69,7 +69,7 @@ export function discardCanvasCopy(
 
 export function pasteFromCanvasClipboard(
   canvas: LGraphCanvas,
-  options: InsertOptions = {}
+  options: InsertOptions = {},
 ): InsertResult | undefined {
   const serialized = readClipboardStorage()
   if (!serialized) return
@@ -80,7 +80,7 @@ export function pasteFromCanvasClipboard(
   } catch (error) {
     reportError(error, {
       errorType: 'error_reading_clipboard_storage',
-      surface: 'graph'
+      surface: 'graph',
     })
     return
   }
@@ -101,9 +101,9 @@ export function pasteFromCanvasClipboard(
           label:
             'label' in link && typeof link.label === 'string'
               ? link.label
-              : undefined
+              : undefined,
         }
-      })
+      }),
     }
   }
 
@@ -111,7 +111,7 @@ export function pasteFromCanvasClipboard(
   if (!items.success) {
     reportError(items.error, {
       errorType: 'error_reading_clipboard_storage',
-      surface: 'graph'
+      surface: 'graph',
     })
     return
   }

@@ -23,16 +23,16 @@ export async function checkPython(): Promise<CheckResult> {
           '',
           '  brew install python3',
           '',
-          'Or download from: https://www.python.org/downloads/'
+          'Or download from: https://www.python.org/downloads/',
         ]
       : platform === 'windows'
         ? [
             'Download Python from: https://www.python.org/downloads/',
-            'Check "Add Python to PATH" during install.'
+            'Check "Add Python to PATH" during install.',
           ]
         : [
             '  sudo apt install python3    # Debian/Ubuntu',
-            '  sudo dnf install python3    # Fedora'
+            '  sudo dnf install python3    # Fedora',
           ]
   info(instructions)
   return { name: 'Python 3', ok: false, installInstructions: instructions }

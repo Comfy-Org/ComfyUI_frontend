@@ -24,7 +24,7 @@ const {
   landing = null,
   userName,
   hasSelection = false,
-  greeting
+  greeting,
 } = defineProps<{
   openingWorkflowName?: string
   landing?: FollowLanding | null
@@ -45,7 +45,7 @@ const { totalErrorCount, askAgentContext } = useErrorOverlayState()
 const fixableIssueCount = computed(() =>
   askAgentPort.canAskAgent.value && askAgentContext.value
     ? totalErrorCount.value
-    : 0
+    : 0,
 )
 const composerStore = useAgentComposerStore()
 function askAgentAboutIssues(prompt: AgentStarterPromptAttribution): void {
@@ -59,11 +59,11 @@ function askAgentAboutIssues(prompt: AgentStarterPromptAttribution): void {
     prompt_text_hash: prompt.promptTextHash,
     locale: prompt.locale,
     click_id: uuidv4(),
-    draft_was_empty: !composerStore.hasDraft
+    draft_was_empty: !composerStore.hasDraft,
   })
   void askAgentPort.askAgentAboutIssues({
     ...context,
-    entryPoint: 'workflow_issues'
+    entryPoint: 'workflow_issues',
   })
 }
 
@@ -73,12 +73,12 @@ const retryImmediate = ref(false)
 const {
   ready: loadingStateReady,
   start: startLoadingDelay,
-  stop: stopLoadingDelay
+  stop: stopLoadingDelay,
 } = useTimeout(LOADING_STATE_DELAY_MS, { controls: true, immediate: false })
 const showLandingLoading = computed(
   () =>
     landing?.status === 'loading' &&
-    (loadingStateReady.value || retryImmediate.value)
+    (loadingStateReady.value || retryImmediate.value),
 )
 watch(
   [openingTabChat, () => landing],
@@ -107,7 +107,7 @@ watch(
       startLoadingDelay()
     }
   },
-  { immediate: true, flush: 'sync' }
+  { immediate: true, flush: 'sync' },
 )
 </script>
 
@@ -165,7 +165,7 @@ watch(
       <span class="min-w-0 flex-1 text-destructive">
         {{
           t('agent.followedChatOpenFailed', {
-            workflowName: landing.workflowName
+            workflowName: landing.workflowName,
           })
         }}
       </span>

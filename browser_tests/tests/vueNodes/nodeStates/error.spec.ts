@@ -1,18 +1,19 @@
+import assert from 'node:assert/strict'
 import { mergeTests } from '@playwright/test'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   cleanupFakeModel,
-  dismissErrorOverlay
+  dismissErrorOverlay,
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import {
   ExecutionHelper,
-  buildKSamplerError
+  buildKSamplerError,
 } from '@e2e/fixtures/helpers/ExecutionHelper'
 import type { NodeError } from '@comfyorg/api-client/types'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
@@ -40,19 +41,19 @@ function buildLoadImageRequiredInputError(): NodeError {
         type: 'required_input_missing',
         message: `Required input is missing: ${LOAD_IMAGE_INPUT_NAME}`,
         details: '',
-        extra_info: { input_name: LOAD_IMAGE_INPUT_NAME }
-      }
-    ]
+        extra_info: { input_name: LOAD_IMAGE_INPUT_NAME },
+      },
+    ],
   }
 }
 
 async function surfaceLoadImageMissingInputError(
   comfyPage: ComfyPage,
-  loadImageId: string
+  loadImageId: string,
 ): Promise<void> {
   const exec = new ExecutionHelper(comfyPage)
   await exec.mockValidationFailure({
-    [loadImageId]: buildLoadImageRequiredInputError()
+    [loadImageId]: buildLoadImageRequiredInputError(),
   })
   await comfyPage.runButton.click()
   await dismissErrorOverlay(comfyPage)
@@ -60,7 +61,7 @@ async function surfaceLoadImageMissingInputError(
 
 async function selectLoadImageNodeForPaste(
   comfyPage: ComfyPage,
-  loadImageId: string
+  loadImageId: string,
 ): Promise<void> {
   const localLoadImageId = toNodeId(loadImageId)
   await comfyPage.page.evaluate((nodeId) => {
@@ -74,7 +75,7 @@ async function selectLoadImageNodeForPaste(
 async function getInputSlotIndexByName(
   comfyPage: ComfyPage,
   nodeId: string,
-  inputName: string
+  inputName: string,
 ): Promise<number> {
   return comfyPage.page.evaluate(
     ({ inputName, nodeId }) => {
@@ -86,7 +87,7 @@ async function getInputSlotIndexByName(
       }
       return index
     },
-    { inputName, nodeId: toNodeId(nodeId) }
+    { inputName, nodeId: toNodeId(nodeId) },
   )
 }
 
@@ -100,23 +101,23 @@ async function setupLoadImageErrorScenario(comfyPage: ComfyPage) {
   return {
     loadImageId,
     innerWrapper: comfyPage.vueNodes.getNodeInnerWrapper(loadImageId),
-    imageWidget: await loadImageNode.getWidgetByName(LOAD_IMAGE_INPUT_NAME)
+    imageWidget: await loadImageNode.getWidgetByName(LOAD_IMAGE_INPUT_NAME),
   }
 }
 
 test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
   test('should display warning state when node is missing (node from workflow is not installed)', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('missing/missing_nodes')
 
     await expect(
-      comfyPage.vueNodes.getNodeInnerWrapper(UNKNOWN_NODE_ID)
+      comfyPage.vueNodes.getNodeInnerWrapper(UNKNOWN_NODE_ID),
     ).toHaveClass(WARNING_CLASS)
   })
 
   test('should display error state when node causes execution error', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('nodes/execution_error')
     const raiseErrorId =
@@ -124,13 +125,13 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
     await comfyPage.runButton.click()
 
     await expect(
-      comfyPage.vueNodes.getNodeInnerWrapper(raiseErrorId)
+      comfyPage.vueNodes.getNodeInnerWrapper(raiseErrorId),
     ).toHaveClass(ERROR_CLASS)
   })
 
   test.describe('validation errors', () => {
     test.use({
-      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true }
+      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
     })
 
     test.beforeEach(async ({ comfyPage }) => {
@@ -138,7 +139,7 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
     })
 
     test('shows error ring when a validation error is returned for a node', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const ksamplerId = await comfyPage.vueNodes.getNodeIdByTitle('KSampler')
       const exec = new ExecutionHelper(comfyPage)
@@ -146,14 +147,14 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
         [ksamplerId]: buildKSamplerError(
           'value_bigger_than_max',
           'steps',
-          'steps: 99999 is bigger than max 10000'
-        )
+          'steps: 99999 is bigger than max 10000',
+        ),
       })
 
       await comfyPage.runButton.click()
 
       await expect(
-        comfyPage.vueNodes.getNodeInnerWrapper(ksamplerId)
+        comfyPage.vueNodes.getNodeInnerWrapper(ksamplerId),
       ).toHaveClass(ERROR_CLASS)
     })
 
@@ -166,24 +167,24 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
         const modelInputIndex = await getInputSlotIndexByName(
           comfyPage,
           ksamplerId,
-          KSAMPLER_MODEL_INPUT_NAME
+          KSAMPLER_MODEL_INPUT_NAME,
         )
         const modelInputSlotRow = comfyPage.vueNodes.getInputSlotRow(
           ksamplerId,
-          modelInputIndex
+          modelInputIndex,
         )
         const modelInputSlotHighlight =
           comfyPage.vueNodes.getInputSlotConnectionDot(
             ksamplerId,
-            modelInputIndex
+            modelInputIndex,
           )
         const exec = new ExecutionHelper(comfyPage)
         await exec.mockValidationFailure({
           [ksamplerId]: buildKSamplerError(
             'required_input_missing',
             KSAMPLER_MODEL_INPUT_NAME,
-            `Required input is missing: ${KSAMPLER_MODEL_INPUT_NAME}`
-          )
+            `Required input is missing: ${KSAMPLER_MODEL_INPUT_NAME}`,
+          ),
         })
 
         await comfyPage.runButton.click()
@@ -194,17 +195,17 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
         await expect(modelInputSlotRow).toBeInViewport()
         await expect(modelInputSlotHighlight).toHaveClass(SLOT_ERROR_CLASS)
         await expect(
-          comfyPage.vueNodes.getNodeInnerWrapper(ksamplerId)
+          comfyPage.vueNodes.getNodeInnerWrapper(ksamplerId),
         ).toHaveClass(ERROR_CLASS)
         await expectElementScreenshot(
           ksamplerNode,
-          'vue-node-required-input-missing-slot-error.png'
+          'vue-node-required-input-missing-slot-error.png',
         )
-      }
+      },
     )
 
     test('clears error ring when user edits an out-of-range number widget back into range', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const ksamplerId = await comfyPage.vueNodes.getNodeIdByTitle('KSampler')
       const innerWrapper = comfyPage.vueNodes.getNodeInnerWrapper(ksamplerId)
@@ -215,8 +216,8 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
           [ksamplerId]: buildKSamplerError(
             'value_bigger_than_max',
             'steps',
-            'steps: 99999 is bigger than max 10000'
-          )
+            'steps: 99999 is bigger than max 10000',
+          ),
         })
         await comfyPage.runButton.click()
         await dismissErrorOverlay(comfyPage)
@@ -235,7 +236,7 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
     })
 
     test('clears error ring when user picks a different combo option', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const ksamplerId = await comfyPage.vueNodes.getNodeIdByTitle('KSampler')
       const innerWrapper = comfyPage.vueNodes.getNodeInnerWrapper(ksamplerId)
@@ -246,8 +247,8 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
           [ksamplerId]: buildKSamplerError(
             'value_not_in_list',
             'sampler_name',
-            'sampler_name: bogus_sampler is not in list'
-          )
+            'sampler_name: bogus_sampler is not in list',
+          ),
         })
         await comfyPage.runButton.click()
         await dismissErrorOverlay(comfyPage)
@@ -258,7 +259,7 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
         await comfyPage.vueNodes.selectComboOption(
           'KSampler',
           'sampler_name',
-          'dpmpp_2m'
+          'dpmpp_2m',
         )
       })
 
@@ -266,7 +267,7 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
     })
 
     test('clears error ring when user drops an image file onto Load Image', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { loadImageId, innerWrapper, imageWidget } =
         await setupLoadImageErrorScenario(comfyPage)
@@ -279,13 +280,14 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
       await test.step('drop an image onto the Load Image node', async () => {
         const dropPosition =
           await comfyPage.canvasOps.getNodeCenterByTitle('Load Image')
-        if (!dropPosition) {
-          throw new Error('Load Image node center must be available for drop')
-        }
+        assert(
+          dropPosition,
+          'Load Image node center must be available for drop',
+        )
 
         await comfyPage.dragDrop.dragAndDropFile(LOAD_IMAGE_UPLOAD_FILE, {
           dropPosition,
-          waitForUpload: true
+          waitForUpload: true,
         })
         await expect
           .poll(() => imageWidget.getValue())
@@ -296,7 +298,7 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
     })
 
     test('clears error ring when user pastes an image file onto Load Image', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { loadImageId, innerWrapper, imageWidget } =
         await setupLoadImageErrorScenario(comfyPage)
@@ -311,18 +313,20 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
         await selectLoadImageNodeForPaste(comfyPage, loadImageId)
         await expect
           .poll(() =>
-            comfyPage.page.evaluate(() => window.app!.canvas.current_node?.type)
+            comfyPage.page.evaluate(
+              () => window.app!.canvas.current_node?.type,
+            ),
           )
           .toBe('LoadImage')
 
         const uploadResponse = comfyPage.page.waitForResponse(
           (resp) => resp.url().includes('/upload/') && resp.status() === 200,
-          { timeout: 10_000 }
+          { timeout: 10_000 },
         )
         // File clipboard contents cannot be seeded reliably in Playwright;
         // use the direct document paste mode to exercise usePaste.
         await comfyPage.clipboard.pasteFile(assetPath(LOAD_IMAGE_UPLOAD_FILE), {
-          mode: 'direct'
+          mode: 'direct',
         })
         await uploadResponse
         await expect
@@ -336,7 +340,7 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
 
   test.describe('subgraph propagation', { tag: '@subgraph' }, () => {
     test.use({
-      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true }
+      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
     })
 
     test.beforeEach(async ({ comfyPage }) => {
@@ -344,36 +348,36 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
     })
 
     test('parent subgraph node shows warning ring when an interior node is missing', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('missing/missing_nodes_in_subgraph')
       const subgraphParentId = await comfyPage.vueNodes.getNodeIdByTitle(
-        'Subgraph with Missing Node'
+        'Subgraph with Missing Node',
       )
 
       await expect(
-        comfyPage.vueNodes.getNodeInnerWrapper(subgraphParentId)
+        comfyPage.vueNodes.getNodeInnerWrapper(subgraphParentId),
       ).toHaveClass(WARNING_CLASS)
     })
 
     test('parent subgraph node shows warning ring when an interior node has a missing model', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'missing/missing_models_in_subgraph'
+        'missing/missing_models_in_subgraph',
       )
       const subgraphParentId = await comfyPage.vueNodes.getNodeIdByTitle(
-        'Subgraph with Missing Model'
+        'Subgraph with Missing Model',
       )
 
       await expect(
-        comfyPage.vueNodes.getNodeInnerWrapper(subgraphParentId)
+        comfyPage.vueNodes.getNodeInnerWrapper(subgraphParentId),
       ).toHaveClass(WARNING_CLASS)
     })
 
     test('parent subgraph node shows error ring when an interior node fails execution', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
       const subgraphParentId =
@@ -382,7 +386,7 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
         comfyPage.vueNodes.getNodeInnerWrapper(subgraphParentId)
       await expect(
         innerWrapper,
-        'subgraph parent must mount before injecting WS execution_error'
+        'subgraph parent must mount before injecting WS execution_error',
       ).toBeVisible()
       await expect(innerWrapper).not.toHaveClass(ERROR_CLASS)
 
@@ -396,7 +400,7 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
     })
 
     test('parent subgraph node shows error ring when interior node has a validation error', async ({
-      comfyPage
+      comfyPage,
     }) => {
       // Validation errors are keyed by execution id, so an interior error
       // ("2:1") must propagate the ring up to the root-level subgraph
@@ -414,8 +418,8 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
         [INNER_EXECUTION_ID]: buildKSamplerError(
           'value_bigger_than_max',
           'steps',
-          'steps: 99999 is bigger than max 10000'
-        )
+          'steps: 99999 is bigger than max 10000',
+        ),
       })
       await comfyPage.runButton.click()
 
@@ -423,7 +427,7 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
     })
 
     test('boundary-linked validation error surfaces on the subgraph host', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
       const subgraphParentId =
@@ -433,20 +437,20 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
       const hostInputIndex = await getInputSlotIndexByName(
         comfyPage,
         subgraphParentId,
-        'positive'
+        'positive',
       )
       const hostInputSlotHighlight =
         comfyPage.vueNodes.getInputSlotConnectionDot(
           subgraphParentId,
-          hostInputIndex
+          hostInputIndex,
         )
       await expect(
         innerWrapper,
-        'subgraph host must mount before injecting validation errors'
+        'subgraph host must mount before injecting validation errors',
       ).toBeVisible()
       await expect(
         innerWrapper,
-        'subgraph host should start without an error ring'
+        'subgraph host should start without an error ring',
       ).not.toHaveClass(ERROR_CLASS)
 
       await test.step('surface the boundary-linked error on the host', async () => {
@@ -455,8 +459,8 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
           [INNER_EXECUTION_ID]: buildKSamplerError(
             'required_input_missing',
             'positive',
-            'Required input is missing: positive'
-          )
+            'Required input is missing: positive',
+          ),
         })
         await comfyPage.runButton.click()
         await dismissErrorOverlay(comfyPage)
@@ -474,12 +478,12 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
         const interiorPositiveInputIndex = await getInputSlotIndexByName(
           comfyPage,
           interiorKSamplerId,
-          'positive'
+          'positive',
         )
         const interiorPositiveSlotHighlight =
           comfyPage.vueNodes.getInputSlotConnectionDot(
             interiorKSamplerId,
-            interiorPositiveInputIndex
+            interiorPositiveInputIndex,
           )
         const interiorInnerWrapper =
           comfyPage.vueNodes.getNodeInnerWrapper(interiorKSamplerId)
@@ -488,7 +492,7 @@ test.describe('Vue Node Error', { tag: '@vue-nodes' }, () => {
         await expect(interiorInnerWrapper).not.toHaveClass(ERROR_CLASS)
         await expect(interiorPositiveSlotHighlight).toBeVisible()
         await expect(interiorPositiveSlotHighlight).not.toHaveClass(
-          SLOT_ERROR_CLASS
+          SLOT_ERROR_CLASS,
         )
       })
     })

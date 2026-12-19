@@ -25,11 +25,11 @@ export async function loadJobWorkflow(task: TaskItemImpl, app: ComfyApp) {
     if (!nodeExecutionId) continue
     nodeOutputsStore.setNodeOutputsByExecutionId(
       nodeExecutionId,
-      rawOutputs[rawNodeExecutionId]
+      rawOutputs[rawNodeExecutionId],
     )
   }
   useExtensionServiceAccess().invokeExtensions(
     'onNodeOutputsUpdated',
-    app.nodeOutputs
+    app.nodeOutputs,
   )
 }

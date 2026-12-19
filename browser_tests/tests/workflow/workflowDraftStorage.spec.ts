@@ -2,13 +2,13 @@ import { readFile } from 'node:fs/promises'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { nativeLoraDraftReady } from '@e2e/fixtures/helpers/nativeLoraDraftReady'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import {
   clearPersistedDraftStorage,
-  readPersistedDraftPayloads
+  readPersistedDraftPayloads,
 } from '@e2e/fixtures/utils/draftStorage'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 
@@ -16,12 +16,12 @@ test.describe('Workflow draft storage inspection', () => {
   test.use({ initialSettings: { 'Comfy.Workflow.Persist': false } })
 
   test('recognizes edited widgets persisted only in a subject-scoped IndexedDB draft', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const expected = zComfyWorkflow.parse(
       JSON.parse(
-        await readFile(assetPath('inputs/native_lora_model.json'), 'utf8')
-      )
+        await readFile(assetPath('inputs/native_lora_model.json'), 'utf8'),
+      ),
     )
     expected.nodes[0].widgets_values = ['edited-indexeddb-draft']
     const path = 'workflows/indexeddb-readiness.json'
@@ -34,7 +34,7 @@ test.describe('Workflow draft storage inspection', () => {
           const clientId = window.app!.api.clientId
           sessionStorage.setItem(
             `Comfy.Workflow.ActivePath:${clientId}`,
-            JSON.stringify({ path, workspaceId: 'personal' })
+            JSON.stringify({ path, workspaceId: 'personal' }),
           )
           const db = await new Promise<IDBDatabase>((resolve, reject) => {
             const request = indexedDB.open('comfy-workflow-drafts', 1)
@@ -54,14 +54,14 @@ test.describe('Workflow draft storage inspection', () => {
               .objectStore('payloads')
               .put(
                 { data: JSON.stringify(expected), updatedAt: 1 },
-                `user-1:personal:${draftKey}`
+                `user-1:personal:${draftKey}`,
               )
             await completed
           } finally {
             db.close()
           }
         },
-        { path, draftKey, expected }
+        { path, draftKey, expected },
       )
     })
 
@@ -71,14 +71,14 @@ test.describe('Workflow draft storage inspection', () => {
           path,
           draftKey,
           expected,
-          subject: 'user-1'
-        })
+          subject: 'user-1',
+        }),
       ).toBe(true)
     })
   })
 
   test('reports an unreadable database instead of claiming there are no drafts', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await clearPersistedDraftStorage(comfyPage.page)
     await comfyPage.page.evaluate(async () => {
@@ -93,12 +93,12 @@ test.describe('Workflow draft storage inspection', () => {
     })
 
     await expect(readPersistedDraftPayloads(comfyPage.page)).rejects.toThrow(
-      /VersionError/
+      /VersionError/,
     )
   })
 
   test('treats a database that has never existed as having no drafts', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await clearPersistedDraftStorage(comfyPage.page)
     await comfyPage.page.evaluate(() => {

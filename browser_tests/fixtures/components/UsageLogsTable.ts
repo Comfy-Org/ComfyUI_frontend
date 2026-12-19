@@ -11,7 +11,7 @@ export class UsageLogsTable {
     this.root = settingDialog.contentArea.getByRole('table')
     this.activityTab = settingDialog.contentArea.getByRole('button', {
       name: 'Activity',
-      exact: true
+      exact: true,
     })
   }
 

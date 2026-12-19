@@ -1,6 +1,7 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
@@ -9,35 +10,35 @@ test.describe('Vue Node Selection', { tag: '@vue-nodes' }, () => {
   const modifiers = [
     { key: 'Control', name: 'ctrl' },
     { key: 'Shift', name: 'shift' },
-    { key: 'Meta', name: 'meta' }
+    { key: 'Meta', name: 'meta' },
   ] as const
 
   for (const { key: modifier, name } of modifiers) {
     test(`should allow selecting multiple nodes with ${name}+click`, async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.getByText('Load Checkpoint').click()
       await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(1)
 
       await comfyPage.page.getByText('Empty Latent Image').click({
-        modifiers: [modifier]
+        modifiers: [modifier],
       })
       await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(2)
 
       await comfyPage.page.getByText('KSampler').click({
-        modifiers: [modifier]
+        modifiers: [modifier],
       })
       await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(3)
     })
 
     test(`should allow de-selecting nodes with ${name}+click`, async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.getByText('Load Checkpoint').click()
       await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(1)
 
       await comfyPage.page.getByText('Load Checkpoint').click({
-        modifiers: [modifier]
+        modifiers: [modifier],
       })
       await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(0)
     })
@@ -70,11 +71,11 @@ test.describe('Vue Node Selection', { tag: '@vue-nodes' }, () => {
     await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(1)
 
     const initialPos = await checkpointNodeHeader.boundingBox()
-    if (!initialPos) throw new Error('Failed to get header position')
+    assert(initialPos, 'Failed to get header position')
 
     await comfyPage.canvasOps.dragAndDrop(
       { x: initialPos.x + 10, y: initialPos.y + 10 },
-      { x: initialPos.x + 100, y: initialPos.y + 100 }
+      { x: initialPos.x + 100, y: initialPos.y + 100 },
     )
 
     await expect

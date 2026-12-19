@@ -19,7 +19,7 @@ declare global {
 const SIGNED_IN: ComfyDesktop2AuthState = {
   status: 'signed_in',
   userId: 'test-user-e2e',
-  workspaceId: 'ws-personal'
+  workspaceId: 'ws-personal',
 }
 
 class DesktopConsentSignIn {
@@ -52,7 +52,7 @@ class DesktopConsentSignIn {
 
 export const desktopAgentConsentTest = mergeTests(
   agentConsentTest,
-  webSocketFixture
+  webSocketFixture,
 ).extend<{
   desktopConsentSignIn: DesktopConsentSignIn
   desktopSignedIn: boolean
@@ -73,17 +73,17 @@ export const desktopAgentConsentTest = mergeTests(
       desktopConsentSignIn,
       desktopWorkspaceToken,
       desktopPartnerNodeToken,
-      desktopAutoOpenAgent
+      desktopAutoOpenAgent,
     },
-    use
+    use,
   ) => {
     await mockWorkspace(page, workspace('personal', 'owner'), [])
     await page.exposeFunction('__desktopConsentSignIn', () =>
-      desktopConsentSignIn.request()
+      desktopConsentSignIn.request(),
     )
     await page.exposeFunction(
       '__desktopConsentAuthState',
-      () => desktopConsentSignIn.state
+      () => desktopConsentSignIn.state,
     )
     await page.addInitScript(
       ({ workspaceToken, partnerNodeToken, autoOpenAgent }) => {
@@ -98,7 +98,7 @@ export const desktopAgentConsentTest = mergeTests(
           getElectronVersion: async () => '1.0.0',
           getComfyUIVersion: () => '0.0.0',
           getPlatform: () => 'win32',
-          changeTheme: () => {}
+          changeTheme: () => {},
         } satisfies Partial<ElectronAPI>
         const auth = {
           getState: async () =>
@@ -121,8 +121,8 @@ export const desktopAgentConsentTest = mergeTests(
                   state?.status === 'signed_in' &&
                   state.workspaceId === workspaceId
                     ? partnerNodeToken
-                    : null
-              })
+                    : null,
+              }),
         } satisfies DesktopHostAuthBridge
         const shouldAutoOpenAgent =
           autoOpenAgent === null ? undefined : () => autoOpenAgent
@@ -135,15 +135,15 @@ export const desktopAgentConsentTest = mergeTests(
               window.__desktopAutoOpenAgentAsks++
               return shouldAutoOpenAgent
             },
-            Auth: auth
-          }
+            Auth: auth,
+          },
         })
       },
       {
         workspaceToken: desktopWorkspaceToken,
         partnerNodeToken: desktopPartnerNodeToken,
-        autoOpenAgent: desktopAutoOpenAgent
-      }
+        autoOpenAgent: desktopAutoOpenAgent,
+      },
     )
     page.on('request', (request) => {
       if (
@@ -151,10 +151,10 @@ export const desktopAgentConsentTest = mergeTests(
         new URL(request.url()).pathname.endsWith('/api/global-settings')
       ) {
         desktopConsentSignIn.consentAuthorizationHeaders.push(
-          request.headers()['authorization'] ?? ''
+          request.headers()['authorization'] ?? '',
         )
       }
     })
     await use(page)
-  }
+  },
 })

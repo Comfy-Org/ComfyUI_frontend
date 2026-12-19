@@ -37,8 +37,8 @@ function openMaskEditorFromClipspace(): void {
 const warnOpenMaskEditorDeprecated = once(() =>
   console.warn(
     '[MaskEditor] ComfyApp.open_maskeditor is deprecated. ' +
-      'Plugins should migrate to using the command system or direct node context menu integration.'
-  )
+      'Plugins should migrate to using the command system or direct node context menu integration.',
+  ),
 )
 
 // Check if the dialog is already opened
@@ -68,10 +68,10 @@ export const maskEditorExtension: ComfyExtension = {
       attrs: {
         min: 0.1,
         max: 2.0,
-        step: 0.1
+        step: 0.1,
       },
       defaultValue: 1.0,
-      versionAdded: '1.0.0'
+      versionAdded: '1.0.0',
     },
     {
       id: 'Comfy.MaskEditor.UseDominantAxis',
@@ -80,8 +80,8 @@ export const maskEditorExtension: ComfyExtension = {
       tooltip:
         'When enabled, brush adjustments will only affect size OR hardness based on which direction you move more',
       type: 'boolean',
-      defaultValue: true
-    }
+      defaultValue: true,
+    },
   ],
   commands: [
     {
@@ -94,19 +94,19 @@ export const maskEditorExtension: ComfyExtension = {
 
         const [selectedNode] = selectedNodes
         openMaskEditor(selectedNode)
-      }
+      },
     },
     {
       id: 'Comfy.MaskEditor.BrushSize.Increase',
       icon: 'icon-[lucide--circle-plus]',
       label: 'Increase Brush Size in MaskEditor',
-      function: () => changeBrushSize((old) => _.clamp(old + 2, 1, 250))
+      function: () => changeBrushSize((old) => _.clamp(old + 2, 1, 250)),
     },
     {
       id: 'Comfy.MaskEditor.BrushSize.Decrease',
       icon: 'icon-[lucide--circle-minus]',
       label: 'Decrease Brush Size in MaskEditor',
-      function: () => changeBrushSize((old) => _.clamp(old - 2, 1, 250))
+      function: () => changeBrushSize((old) => _.clamp(old - 2, 1, 250)),
     },
     {
       id: 'Comfy.MaskEditor.ColorPicker',
@@ -117,7 +117,7 @@ export const maskEditorExtension: ComfyExtension = {
 
         const store = useMaskEditorStore()
         store.colorInput?.click()
-      }
+      },
     },
     {
       id: 'Comfy.MaskEditor.Rotate.Right',
@@ -126,7 +126,7 @@ export const maskEditorExtension: ComfyExtension = {
       function: async () => {
         if (!isOpened()) return
         await useCanvasTransform().rotateClockwise()
-      }
+      },
     },
     {
       id: 'Comfy.MaskEditor.Rotate.Left',
@@ -135,7 +135,7 @@ export const maskEditorExtension: ComfyExtension = {
       function: async () => {
         if (!isOpened()) return
         await useCanvasTransform().rotateCounterclockwise()
-      }
+      },
     },
     {
       id: 'Comfy.MaskEditor.Mirror.Horizontal',
@@ -144,7 +144,7 @@ export const maskEditorExtension: ComfyExtension = {
       function: async () => {
         if (!isOpened()) return
         await useCanvasTransform().mirrorHorizontal()
-      }
+      },
     },
     {
       id: 'Comfy.MaskEditor.Mirror.Vertical',
@@ -153,8 +153,8 @@ export const maskEditorExtension: ComfyExtension = {
       function: async () => {
         if (!isOpened()) return
         await useCanvasTransform().mirrorVertical()
-      }
-    }
+      },
+    },
   ],
   beforeRegisterNodeDef(nodeType: typeof LGraphNode) {
     const original = nodeType.prototype.getExtraMenuOptions
@@ -167,7 +167,7 @@ export const maskEditorExtension: ComfyExtension = {
         content: 'Open in MaskEditor | Image Canvas',
         callback: () => {
           useMaskEditor().openMaskEditor(this)
-        }
+        },
       })
       return extra
     }
@@ -177,5 +177,5 @@ export const maskEditorExtension: ComfyExtension = {
       warnOpenMaskEditorDeprecated()
       openMaskEditorFromClipspace()
     }
-  }
+  },
 }

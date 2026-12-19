@@ -19,7 +19,7 @@ export const useSettingStore = defineStore('setting', () => {
       () => {
         if (editorSignal === signal) pendingCallbacks?.clear()
       },
-      { once: true }
+      { once: true },
     )
   }
 
@@ -39,7 +39,7 @@ export const useSettingStore = defineStore('setting', () => {
       if (editorSignal?.aborted) return
       if (pendingCallbacks) {
         pendingCallbacks.set(setting.id, () =>
-          invoke(settings.get(setting.id), undefined)
+          invoke(settings.get(setting.id), undefined),
         )
         return
       }
@@ -50,7 +50,7 @@ export const useSettingStore = defineStore('setting', () => {
           errorType: 'failure_running_extension_setting_callback',
           surface: 'platform',
           level: 'warning',
-          tags: { setting: setting.id }
+          tags: { setting: setting.id },
         })
       }
     }
@@ -62,6 +62,6 @@ export const useSettingStore = defineStore('setting', () => {
     ...settings,
     addExtensionSetting,
     deferExtensionSettingCallbacks,
-    activateExtensionSettingCallbacks
+    activateExtensionSettingCallbacks,
   }
 })

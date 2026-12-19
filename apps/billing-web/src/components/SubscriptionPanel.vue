@@ -35,7 +35,7 @@ const currentPlan = computed(() => {
 })
 
 const currentName = computed(() =>
-  currentPlan.value ? planName(currentPlan.value) : undefined
+  currentPlan.value ? planName(currentPlan.value) : undefined,
 )
 </script>
 

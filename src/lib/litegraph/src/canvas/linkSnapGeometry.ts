@@ -1,6 +1,6 @@
 import type {
   CubicBezier,
-  PointTuple as Point
+  PointTuple as Point,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { LinkDirection } from '@comfyorg/graph-model/globalEnums'
 
@@ -29,7 +29,7 @@ function controlOffset(direction: LinkDirection, distance: number): Point {
 export function linkSplineChain(
   points: readonly Point[],
   startDirection: LinkDirection,
-  endDirection: LinkDirection
+  endDirection: LinkDirection,
 ): CubicBezier[] {
   const last = points.length - 2
   return points
@@ -39,8 +39,8 @@ export function linkSplineChain(
         from,
         points[index + 1],
         index === 0 ? startDirection : LinkDirection.CENTER,
-        index === last ? endDirection : LinkDirection.CENTER
-      )
+        index === last ? endDirection : LinkDirection.CENTER,
+      ),
     )
 }
 
@@ -51,7 +51,7 @@ function chordLength([start, , , end]: CubicBezier): number {
 /** The first `fraction` of a chain of curves, measured along their chords. */
 export function chainHead(
   chain: readonly CubicBezier[],
-  fraction: number
+  fraction: number,
 ): CubicBezier[] {
   const lengths = chain.map(chordLength)
   const total = lengths.reduce((sum, length) => sum + length, 0)
@@ -73,7 +73,7 @@ export function chainHead(
 /** The last `fraction` of a chain of curves, measured along their chords. */
 export function chainTail(
   chain: readonly CubicBezier[],
-  fraction: number
+  fraction: number,
 ): CubicBezier[] {
   const reversed = chain
     .map(([p0, p1, p2, p3]): CubicBezier => [p3, p2, p1, p0])
@@ -88,7 +88,7 @@ export function linkSpline(
   start: Point,
   end: Point,
   startDirection: LinkDirection,
-  endDirection: LinkDirection
+  endDirection: LinkDirection,
 ): CubicBezier {
   const distance =
     Math.hypot(end[0] - start[0], end[1] - start[1]) * SPLINE_CONTROL_RATIO
@@ -98,14 +98,14 @@ export function linkSpline(
     start,
     [start[0] + startX, start[1] + startY],
     [end[0] + endX, end[1] + endY],
-    end
+    end,
   ]
 }
 
 /** The part of a curve from its start up to `t`. */
 export function bezierHead(
   [p0, p1, p2, p3]: CubicBezier,
-  t: number
+  t: number,
 ): CubicBezier {
   const a = lerp(p0, p1, t)
   const b = lerp(p1, p2, t)
@@ -118,7 +118,7 @@ export function bezierHead(
 /** The part of a curve from `1 - t` to its end. */
 export function bezierTail(
   [p0, p1, p2, p3]: CubicBezier,
-  t: number
+  t: number,
 ): CubicBezier {
   const [q0, q1, q2, q3] = bezierHead([p3, p2, p1, p0], t)
   return [q3, q2, q1, q0]

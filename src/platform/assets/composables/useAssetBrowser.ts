@@ -3,11 +3,11 @@ import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 import { storeToRefs } from 'pinia'
 
-import { createTermSearch } from '@/base/common/termSearch'
+import { createTermSearch } from '@/platform/searchRanking/termSearch'
 import { t } from '@/i18n'
 import type {
   AssetFilterState,
-  OwnershipOption
+  OwnershipOption,
 } from '@comfyorg/assets-core/filtering'
 import type { AssetItem, ModelBrowserAsset } from '@comfyorg/assets-core/schema'
 import { useAssetFilterOptions } from '@/platform/assets/composables/useAssetFilterOptions'
@@ -16,20 +16,20 @@ import {
   filterByCategory,
   filterByFileFormats,
   filterByOwnership,
-  sortAssets
+  sortAssets,
 } from '@comfyorg/assets-core/filtering'
 import {
   getAssetBaseModels,
   getAssetCategories,
   getAssetFilename,
   getAssetTypeBadges,
-  MODELS_TAG
+  MODELS_TAG,
 } from '@comfyorg/assets-core/metadata'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import type {
   NavGroupData,
-  NavItemData
+  NavItemData,
 } from '@comfyorg/design-system/lib/navigation/types'
 
 type NavId = 'all' | 'imported' | (string & {})
@@ -55,7 +55,7 @@ const displayItemCache = new WeakMap<
 
 function buildDisplayItem(
   asset: ModelBrowserAsset,
-  modelTypeMode: boolean
+  modelTypeMode: boolean,
 ): AssetDisplayItem {
   const badges: AssetBadge[] = []
 
@@ -73,14 +73,14 @@ function buildDisplayItem(
     badges,
     stats: {
       downloadCount: undefined,
-      stars: undefined
-    }
+      stars: undefined,
+    },
   }
 }
 
 function transformAssetForDisplay(
   asset: ModelBrowserAsset,
-  modelTypeMode: boolean
+  modelTypeMode: boolean,
 ): AssetDisplayItem {
   const cached = displayItemCache.get(asset)
   if (cached && cached.modelTypeMode === modelTypeMode) return cached.item
@@ -98,7 +98,7 @@ function assetSearchFields(asset: AssetItem): string[] {
     asset.user_metadata?.trained_words,
     asset.user_metadata?.user_description,
     asset.metadata?.name,
-    asset.metadata?.trained_words
+    asset.metadata?.trained_words,
   ]
     .flat()
     .filter(isString)
@@ -111,7 +111,7 @@ function assetSearchFields(asset: AssetItem): string[] {
 export function useAssetBrowser(
   assetsSource: Ref<ModelBrowserAsset[] | undefined> = ref<
     ModelBrowserAsset[] | undefined
-  >([])
+  >([]),
 ) {
   const assets = computed<ModelBrowserAsset[]>(() => assetsSource.value ?? [])
   const assetDownloadStore = useAssetDownloadStore()
@@ -124,7 +124,7 @@ export function useAssetBrowser(
     sortBy: 'recent',
     fileFormats: [],
     baseModels: [],
-    ownership: 'all'
+    ownership: 'all',
   })
 
   const selectedOwnership = computed<OwnershipOption>(() => {
@@ -155,7 +155,7 @@ export function useAssetBrowser(
       .map((category) => ({
         id: category,
         label: category.charAt(0).toUpperCase() + category.slice(1),
-        icon: 'icon-[lucide--folder]'
+        icon: 'icon-[lucide--folder]',
       }))
   })
 
@@ -164,7 +164,7 @@ export function useAssetBrowser(
       {
         id: 'all',
         label: t('assetBrowser.allModels'),
-        icon: 'icon-[lucide--list]'
+        icon: 'icon-[lucide--list]',
       },
       {
         id: 'imported',
@@ -173,8 +173,8 @@ export function useAssetBrowser(
         badge:
           sessionDownloadCount.value > 0
             ? sessionDownloadCount.value
-            : undefined
-      }
+            : undefined,
+      },
     ]
 
     if (typeCategories.value.length === 0) {
@@ -186,13 +186,13 @@ export function useAssetBrowser(
       {
         title: t('assetBrowser.byType'),
         items: typeCategories.value,
-        collapsible: false
-      }
+        collapsible: false,
+      },
     ]
   })
 
   const isImportedSelected = computed(
-    () => selectedNavItem.value === 'imported'
+    () => selectedNavItem.value === 'imported',
   )
 
   const contentTitle = computed(() => {
@@ -204,40 +204,40 @@ export function useAssetBrowser(
     }
 
     const category = typeCategories.value.find(
-      (cat) => cat.id === selectedNavItem.value
+      (cat) => cat.id === selectedNavItem.value,
     )
     return category?.label || t('assetBrowser.assets')
   })
 
   const categoryFilteredAssets = computed(() => {
     return assets.value.filter(
-      filterByCategory(selectedCategory.value, flags.supportsModelTypeTags)
+      filterByCategory(selectedCategory.value, flags.supportsModelTypeTags),
     )
   })
 
   const { availableFileFormats, availableBaseModels } = useAssetFilterOptions(
-    categoryFilteredAssets
+    categoryFilteredAssets,
   )
 
   const activeFileFormats = computed(() =>
     filters.value.fileFormats.filter((f) =>
-      availableFileFormats.value.some((opt) => opt.value === f)
-    )
+      availableFileFormats.value.some((opt) => opt.value === f),
+    ),
   )
 
   const activeBaseModels = computed(() =>
     filters.value.baseModels.filter((m) =>
-      availableBaseModels.value.some((opt) => opt.value === m)
-    )
+      availableBaseModels.value.some((opt) => opt.value === m),
+    ),
   )
 
   const search = computed(() =>
-    createTermSearch(categoryFilteredAssets.value, assetSearchFields)
+    createTermSearch(categoryFilteredAssets.value, assetSearchFields),
   )
   const searchFiltered = computed(() =>
     searchQuery.value.trim()
       ? search.value(searchQuery.value)
-      : categoryFilteredAssets.value
+      : categoryFilteredAssets.value,
   )
 
   const filteredAssets = computed(() => {
@@ -250,7 +250,7 @@ export function useAssetBrowser(
 
     const modelTypeMode = flags.supportsModelTypeTags
     return sortedAssets.map((asset) =>
-      transformAssetForDisplay(asset, modelTypeMode)
+      transformAssetForDisplay(asset, modelTypeMode),
     )
   })
 
@@ -267,6 +267,6 @@ export function useAssetBrowser(
     categoryFilteredAssets,
     filteredAssets,
     isImportedSelected,
-    updateFilters
+    updateFilters,
   }
 }

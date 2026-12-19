@@ -37,9 +37,9 @@ export const hostSessionPartnerNodeTest = workspaceSwitcherTest.extend<{
     await page.route('**/api/features', (route) =>
       route.fulfill(
         jsonRoute({
-          partner_node_token: true
-        } satisfies RemoteConfig)
-      )
+          partner_node_token: true,
+        } satisfies RemoteConfig),
+      ),
     )
 
     let mintFailureStatus: number | undefined
@@ -57,7 +57,7 @@ export const hostSessionPartnerNodeTest = workspaceSwitcherTest.extend<{
         return route.fulfill({ status: mintFailureStatus })
       }
       const workspace = WORKSPACE_SWITCHER_WORKSPACES.find(
-        ({ id }) => id === body.workspace_id
+        ({ id }) => id === body.workspace_id,
       )
       if (!workspace) return route.fulfill({ status: 403 })
       await route.fulfill(
@@ -65,9 +65,9 @@ export const hostSessionPartnerNodeTest = workspaceSwitcherTest.extend<{
           makeWorkspaceTokenResponse(
             workspace,
             PARTNER_NODE_TOKEN,
-            90 * 60 * 1000
-          )
-        )
+            90 * 60 * 1000,
+          ),
+        ),
       )
     })
     await page.route('**/api/auth/token/revoke', async (route) => {
@@ -81,7 +81,7 @@ export const hostSessionPartnerNodeTest = workspaceSwitcherTest.extend<{
           status: 'signed_in',
           userId: 'host-a',
           name,
-          workspaceId
+          workspaceId,
         }
         const listeners = new Set<(next: DesktopHostAuthState) => void>()
         const push = (next: DesktopHostAuthState) => {
@@ -104,18 +104,18 @@ export const hostSessionPartnerNodeTest = workspaceSwitcherTest.extend<{
               onChanged: (listener: (next: DesktopHostAuthState) => void) => {
                 listeners.add(listener)
                 return () => listeners.delete(listener)
-              }
-            }
-          }
+              },
+            },
+          },
         })
       },
       {
         workspaceId: HOST_WORKSPACE_ID,
         token: HOST_OAUTH_TOKEN,
-        name: hostAccountName
-      }
+        name: hostAccountName,
+      },
     )
 
     await use(page)
-  }
+  },
 })

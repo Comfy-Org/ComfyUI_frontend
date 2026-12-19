@@ -35,17 +35,17 @@ test.describe('Properties panel - Title editing', () => {
   })
 
   test('should not show pencil icon for multi-selection', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.nodeOps.selectNodes([
       'KSampler',
-      'CLIP Text Encode (Prompt)'
+      'CLIP Text Encode (Prompt)',
     ])
     await expect(panel.titleEditIcon).toBeHidden()
   })
 
   test('should not show pencil icon when nothing is selected', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page.evaluate(() => {
       window.app!.canvas.deselectAll()

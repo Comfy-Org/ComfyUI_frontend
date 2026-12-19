@@ -10,7 +10,7 @@ function reportHookFailureOnce(error: unknown): void {
   reportError(error, {
     errorType: 'failure_asking_desktop_agent_auto_open',
     surface: 'agent',
-    level: 'warning'
+    level: 'warning',
   })
 }
 

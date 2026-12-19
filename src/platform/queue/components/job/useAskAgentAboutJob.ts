@@ -10,21 +10,21 @@ import { jobFailureAgentContext } from './jobFailureAgentContext'
 
 /** Opens the job workflow, returning undefined when no editable graph could be loaded. */
 export async function openJobWorkflowInNewTab(
-  jobId: string
+  jobId: string,
 ): Promise<boolean | undefined> {
   const data = await getJobWorkflow(jobId)
   if (!data) return undefined
   const temp = useWorkflowStore().createTemporary(`Job ${jobId}.json`, data)
   return useWorkflowService().openWorkflow(temp, {
     initiator: 'user',
-    opening: 'brought_in'
+    opening: 'brought_in',
   })
 }
 
 function showOpenFailed(error: unknown): void {
   useDialogService().showErrorDialog(error, {
     title: t('errorDialog.queueOpenWorkflowFailedTitle'),
-    reportType: 'queueOpenWorkflowError'
+    reportType: 'queueOpenWorkflowError',
   })
 }
 
@@ -40,7 +40,7 @@ export function useAskAgentAboutJob() {
       if (workflowStore.activeWorkflow?.activeState.id === workflowId)
         return true
       const open = workflowStore.openWorkflows.find(
-        (workflow) => workflow.activeState?.id === workflowId
+        (workflow) => workflow.activeState?.id === workflowId,
       )
       if (open) return workflowService.openWorkflow(open)
     }
@@ -62,8 +62,8 @@ export function useAskAgentAboutJob() {
     await askAgentPort.askAgentAboutIssues(
       jobFailureAgentContext(task, label),
       {
-        beforeAttach: () => switchToJobWorkflow(task)
-      }
+        beforeAttach: () => switchToJobWorkflow(task),
+      },
     )
   }
 

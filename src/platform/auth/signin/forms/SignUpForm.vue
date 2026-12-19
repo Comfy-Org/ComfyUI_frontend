@@ -72,7 +72,7 @@ import FieldLabel from '@comfyorg/design-system/field/FieldLabel'
 import Input from '@comfyorg/design-system/input/Input'
 import {
   useTurnstile,
-  useTurnstileGate
+  useTurnstileGate,
 } from '@/platform/auth/composables/useTurnstile'
 import { signUpSchema } from '@/platform/auth/signin/signInSchema'
 import type { SignUpData } from '@/platform/auth/signin/signInSchema'
@@ -85,7 +85,7 @@ const {
   fieldClass,
   submitClass,
   submitVariant = 'secondary',
-  submitSize = 'lg'
+  submitSize = 'lg',
 } = defineProps<{
   fieldClass?: HTMLAttributes['class']
   submitClass?: HTMLAttributes['class']
@@ -101,7 +101,7 @@ const { enabled: turnstileEnabled } = useTurnstile()
 const {
   token: turnstileToken,
   unavailable: turnstileUnavailable,
-  waiting: waitingForTurnstile
+  waiting: waitingForTurnstile,
 } = useTurnstileGate(turnstileEnabled)
 const turnstileWidget =
   useTemplateRef<InstanceType<typeof TurnstileWidget>>('turnstileWidget')
@@ -112,7 +112,7 @@ const emit = defineEmits<{
 
 const { handleSubmit, meta } = useForm({
   validationSchema: signUpSchema,
-  initialValues: { email: '', password: '', confirmPassword: '' }
+  initialValues: { email: '', password: '', confirmPassword: '' },
 })
 
 const onSubmit = useThrottleFn(
@@ -120,7 +120,7 @@ const onSubmit = useThrottleFn(
     if (waitingForTurnstile.value) return
     emit('submit', values, turnstileToken.value || undefined)
   }),
-  1_500
+  1_500,
 )
 
 // Turnstile tokens are single-use. The parent calls this after a FAILED signup

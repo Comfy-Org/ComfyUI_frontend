@@ -12,7 +12,7 @@ vi.mock(import('@/platform/workflow/core/services/workflowService'))
 
 function toolCall(
   toolName: string,
-  status: 'running' | 'success' | 'error'
+  status: 'running' | 'success' | 'error',
 ): AgentWsEvent {
   return {
     type: 'agent_tool_call',
@@ -21,8 +21,8 @@ function toolCall(
       tool_name: toolName,
       status,
       message_id: 'm',
-      thread_id: 't'
-    }
+      thread_id: 't',
+    },
   }
 }
 
@@ -31,11 +31,11 @@ const catalogRefreshSucceeded = toolCall('refresh_catalog', 'success')
 const RESTART_WINDOW_MS = 10 * 60_000
 
 function registerRefreshCommand(
-  refresh = vi.fn<() => Promise<void>>(async () => {})
+  refresh = vi.fn<() => Promise<void>>(async () => {}),
 ) {
   useCommandStore().registerCommand({
     id: 'Comfy.RefreshNodeDefinitions',
-    function: refresh
+    function: refresh,
   })
   return refresh
 }
@@ -71,7 +71,7 @@ describe('agentNodeDefinitionRefreshStore', () => {
     const refresh = registerRefreshCommand()
 
     useAgentNodeDefinitionRefreshStore().observeAgentEvent(
-      catalogRefreshSucceeded
+      catalogRefreshSucceeded,
     )
     await vi.advanceTimersByTimeAsync(0)
 
@@ -85,12 +85,12 @@ describe('agentNodeDefinitionRefreshStore', () => {
       vi.fn(async () => {
         await new Promise((resolve) => setTimeout(resolve, 100))
         order.push('refresh')
-      })
+      }),
     )
     vi.mocked(useWorkflowService().reloadCurrentWorkflow).mockImplementation(
       async () => {
         order.push('reload')
-      }
+      },
     )
 
     useAgentNodeDefinitionRefreshStore().observeAgentEvent(restartSucceeded)
@@ -106,20 +106,20 @@ describe('agentNodeDefinitionRefreshStore', () => {
   it.for<{ name: string; event: AgentWsEvent }>([
     {
       name: 'a restart still running',
-      event: toolCall('restart_comfyui', 'running')
+      event: toolCall('restart_comfyui', 'running'),
     },
     {
       name: 'a restart that failed',
-      event: toolCall('restart_comfyui', 'error')
+      event: toolCall('restart_comfyui', 'error'),
     },
     { name: 'another tool succeeding', event: toolCall('write', 'success') },
     {
       name: 'a frame that is not a tool call',
       event: {
         type: 'agent_message_delta',
-        data: { delta: 'Restarted', message_id: 'm', thread_id: 't' }
-      }
-    }
+        data: { delta: 'Restarted', message_id: 'm', thread_id: 't' },
+      },
+    },
   ])('ignores $name', async ({ event }) => {
     const refresh = registerRefreshCommand()
 
@@ -135,10 +135,10 @@ describe('agentNodeDefinitionRefreshStore', () => {
       origin: 'the refresh command fails',
       arrange: () =>
         registerRefreshCommand(
-          vi.fn<() => Promise<void>>().mockRejectedValue(new Error('down'))
-        )
+          vi.fn<() => Promise<void>>().mockRejectedValue(new Error('down')),
+        ),
     },
-    { origin: 'the refresh command is not registered', arrange: () => {} }
+    { origin: 'the refresh command is not registered', arrange: () => {} },
   ])(
     'reports once and keeps the workflow when $origin',
     async ({ arrange }) => {
@@ -151,11 +151,11 @@ describe('agentNodeDefinitionRefreshStore', () => {
       expect(reportError).toHaveBeenCalledExactlyOnceWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'failure_refreshing_node_definitions_after_agent_restart'
-        })
+          errorType: 'failure_refreshing_node_definitions_after_agent_restart',
+        }),
       )
       expect(useWorkflowService().reloadCurrentWorkflow).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('refreshes again when ComfyUI reconnects after a failed refresh', async () => {
@@ -163,7 +163,7 @@ describe('agentNodeDefinitionRefreshStore', () => {
       vi
         .fn<() => Promise<void>>()
         .mockRejectedValueOnce(new Error('down'))
-        .mockResolvedValue(undefined)
+        .mockResolvedValue(undefined),
     )
     useAgentNodeDefinitionRefreshStore().observeAgentEvent(restartSucceeded)
     api.dispatchCustomEvent('reconnected')
@@ -228,7 +228,7 @@ describe('agentNodeDefinitionRefreshStore', () => {
     const refresh = registerRefreshCommand()
 
     useAgentNodeDefinitionRefreshStore().observeAgentEvent(
-      catalogRefreshSucceeded
+      catalogRefreshSucceeded,
     )
     await vi.advanceTimersByTimeAsync(0)
 
@@ -303,9 +303,9 @@ describe('agentNodeDefinitionRefreshStore', () => {
         .mockReturnValueOnce(
           new Promise<void>((resolve) => {
             finishFirstRefresh = resolve
-          })
+          }),
         )
-        .mockResolvedValue(undefined)
+        .mockResolvedValue(undefined),
     )
     const store = useAgentNodeDefinitionRefreshStore()
     store.observeAgentEvent(restartSucceeded)
@@ -323,7 +323,7 @@ describe('agentNodeDefinitionRefreshStore', () => {
   it('keeps refreshing later restarts after a workflow reload rejects', async () => {
     const refresh = registerRefreshCommand()
     vi.mocked(useWorkflowService().reloadCurrentWorkflow).mockRejectedValueOnce(
-      new Error('load failed')
+      new Error('load failed'),
     )
     const store = useAgentNodeDefinitionRefreshStore()
     store.observeAgentEvent(restartSucceeded)
@@ -356,8 +356,8 @@ describe('agentNodeDefinitionRefreshStore', () => {
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.any(Error),
       expect.objectContaining({
-        errorType: 'failure_running_agent_node_definition_refresh'
-      })
+        errorType: 'failure_running_agent_node_definition_refresh',
+      }),
     )
   })
 })

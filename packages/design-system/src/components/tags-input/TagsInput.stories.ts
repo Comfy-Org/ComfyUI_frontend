@@ -19,15 +19,15 @@ const meta: GenericMeta<typeof TagsInput> = {
   argTypes: {
     modelValue: {
       control: 'object',
-      description: 'Array of tag values'
+      description: 'Array of tag values',
     },
     disabled: {
       control: 'boolean',
       description:
-        'When true, completely disables the component. When false (default), shows read-only state with edit icon until clicked.'
+        'When true, completely disables the component. When false (default), shows read-only state with edit icon until clicked.',
     },
-    'onUpdate:modelValue': { action: 'update:modelValue' }
-  }
+    'onUpdate:modelValue': { action: 'update:modelValue' },
+  },
 }
 
 export default meta
@@ -40,7 +40,7 @@ export const Default: Story = {
       TagsInputInput,
       TagsInputItem,
       TagsInputItemDelete,
-      TagsInputItemText
+      TagsInputItemText,
     },
     setup() {
       const tags = ref(args.modelValue || ['tag1', 'tag2'])
@@ -57,17 +57,17 @@ export const Default: Story = {
       <div class="mt-4 text-sm text-muted-foreground">
         Tags: {{ tags.join(', ') }}
       </div>
-    `
+    `,
   }),
   args: {
     modelValue: ['Vue', 'TypeScript'],
-    disabled: false
-  }
+    disabled: false,
+  },
 }
 
 export const Empty: Story = {
   args: {
-    disabled: false
+    disabled: false,
   },
   render: (args) => ({
     components: {
@@ -75,7 +75,7 @@ export const Empty: Story = {
       TagsInputInput,
       TagsInputItem,
       TagsInputItemDelete,
-      TagsInputItemText
+      TagsInputItemText,
     },
     setup() {
       const tags = ref<string[]>([])
@@ -89,8 +89,8 @@ export const Empty: Story = {
         </TagsInputItem>
         <TagsInputInput :is-empty="isEmpty" placeholder="Start typing to add tags..." />
       </TagsInput>
-    `
-  })
+    `,
+  }),
 }
 
 export const ManyTags: Story = {
@@ -100,7 +100,7 @@ export const ManyTags: Story = {
       TagsInputInput,
       TagsInputItem,
       TagsInputItemDelete,
-      TagsInputItemText
+      TagsInputItemText,
     },
     setup() {
       const tags = ref([
@@ -111,7 +111,7 @@ export const ManyTags: Story = {
         'Svelte',
         'Node.js',
         'Python',
-        'Rust'
+        'Rust',
       ])
       return { tags, args }
     },
@@ -123,13 +123,13 @@ export const ManyTags: Story = {
         </TagsInputItem>
         <TagsInputInput :is-empty="isEmpty" placeholder="Add technology..." />
       </TagsInput>
-    `
-  })
+    `,
+  }),
 }
 
 export const Disabled: Story = {
   args: {
-    disabled: true
+    disabled: true,
   },
 
   render: (args) => ({
@@ -138,7 +138,7 @@ export const Disabled: Story = {
       TagsInputInput,
       TagsInputItem,
       TagsInputItemDelete,
-      TagsInputItemText
+      TagsInputItemText,
     },
     setup() {
       const tags = ref(['Read', 'Only', 'Tags'])
@@ -152,8 +152,8 @@ export const Disabled: Story = {
         </TagsInputItem>
         <TagsInputInput :is-empty="isEmpty" placeholder="Cannot add tags..." />
       </TagsInput>
-    `
-  })
+    `,
+  }),
 }
 
 export const CustomWidth: Story = {
@@ -163,7 +163,7 @@ export const CustomWidth: Story = {
       TagsInputInput,
       TagsInputItem,
       TagsInputItemDelete,
-      TagsInputItemText
+      TagsInputItemText,
     },
     setup() {
       const tags = ref(['Full', 'Width'])
@@ -177,6 +177,6 @@ export const CustomWidth: Story = {
         </TagsInputItem>
         <TagsInputInput :is-empty="isEmpty" placeholder="Add tag..." />
       </TagsInput>
-    `
-  })
+    `,
+  }),
 }

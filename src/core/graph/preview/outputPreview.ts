@@ -1,7 +1,7 @@
 import {
   memoizeBySlot,
   sourceOf,
-  widgetInputLinked
+  widgetInputLinked,
 } from '@/core/graph/preview/slotSource'
 import type { InstanceSlot } from '@/core/graph/preview/slotSource'
 import { previewFunctionFor } from '@/core/graph/preview/previewRegistry'
@@ -26,7 +26,7 @@ function widgetValue(output: InstanceSlot, name: string): unknown {
 
 function widgetPreview(
   output: InstanceSlot,
-  name: string
+  name: string,
 ): PreviewValue | undefined {
   const id = widgetIdOf(output, name)
   const url = id && useWidgetPreviewStore().getImageUrl(id)
@@ -35,7 +35,7 @@ function widgetPreview(
 
 function rootedExecutionId({
   node,
-  hosts
+  hosts,
 }: InstanceSlot): NodeExecutionId | null {
   const chain = [...hosts, node]
   return chain[0].graph?.isRootGraph
@@ -46,7 +46,7 @@ function rootedExecutionId({
 function executedPreview(output: InstanceSlot): PreviewValue | undefined {
   const urls = useNodeOutputStore().getNodeImageUrls(
     output.node,
-    rootedExecutionId(output) ?? undefined
+    rootedExecutionId(output) ?? undefined,
   )
   return urls?.length ? { kind: 'image', urls } : undefined
 }
@@ -60,7 +60,7 @@ function derive(output: InstanceSlot): PreviewValue | undefined {
       return source && outputPreview(source)
     },
     widget: (name) => widgetValue(output, name),
-    widgetPreview: (name) => widgetPreview(output, name)
+    widgetPreview: (name) => widgetPreview(output, name),
   })
   return derived ?? executedPreview(output)
 }

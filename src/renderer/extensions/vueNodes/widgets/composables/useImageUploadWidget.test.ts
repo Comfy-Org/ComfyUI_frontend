@@ -8,7 +8,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 
 import { useImageUploadWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useImageUploadWidget'
@@ -26,22 +26,22 @@ const mocks = vi.hoisted(() => ({
   capturedUploadOptions: undefined as CapturedImageUploadOptions | undefined,
   openFileSelection: vi.fn(),
   showPreview: vi.fn(),
-  captureCanvasState: vi.fn()
+  captureCanvasState: vi.fn(),
 }))
 
 vi.mock(import('@/composables/node/useNodeImage'), () => ({
   useNodeImage: () => ({ showPreview: mocks.showPreview }),
-  useNodeVideo: () => ({ showPreview: mocks.showPreview })
+  useNodeVideo: () => ({ showPreview: mocks.showPreview }),
 }))
 
 vi.mock<unknown>(import('@/composables/node/useNodeImageUpload'), () => ({
   useNodeImageUpload: (
     _node: LGraphNode,
-    options: CapturedImageUploadOptions
+    options: CapturedImageUploadOptions,
   ) => {
     mocks.capturedUploadOptions = options
     return { openFileSelection: mocks.openFileSelection }
-  }
+  },
 }))
 
 vi.mock(import('@/i18n'))
@@ -57,7 +57,7 @@ function createUploadNode(initialValue: string = 'missing.png') {
     'image',
     initialValue,
     () => undefined,
-    { values: ['missing.png'] }
+    { values: ['missing.png'] },
   ) as IComboWidget
 
   return { fileComboWidget, node, onWidgetChanged }
@@ -69,9 +69,9 @@ function construct(node: LGraphNode) {
     'upload',
     [
       'IMAGEUPLOAD',
-      { imageInputName: 'image', image_upload: true }
+      { imageInputName: 'image', image_upload: true },
     ] as InputSpec,
-    fromPartial({})
+    fromPartial({}),
   )
 }
 
@@ -81,9 +81,9 @@ function constructVideo(node: LGraphNode) {
     'upload',
     [
       'IMAGEUPLOAD',
-      { imageInputName: 'image', video_upload: true }
+      { imageInputName: 'image', video_upload: true },
     ] as InputSpec,
-    fromPartial({})
+    fromPartial({}),
   )
 }
 
@@ -97,23 +97,23 @@ const outputFolderCases: {
     value: {
       filename: 'generated.png',
       subfolder: 'runs',
-      type: 'output'
+      type: 'output',
     },
-    expected: 'runs/generated.png [output]'
+    expected: 'runs/generated.png [output]',
   },
   {
     name: 'formats string uploads from the declared image folder',
     value: 'uploaded.png',
-    expected: 'uploaded.png [output]'
-  }
+    expected: 'uploaded.png [output]',
+  },
 ]
 
 beforeEach(() => {
   useWorkflowStore().activeWorkflow = fromPartial({
-    changeTracker: { captureCanvasState: mocks.captureCanvasState }
+    changeTracker: { captureCanvasState: mocks.captureCanvasState },
   })
   vi.mocked(useNodeOutputStore().setNodeOutputs).mockImplementation(
-    () => undefined
+    () => undefined,
   )
 })
 
@@ -135,7 +135,7 @@ describe('useImageUploadWidget', () => {
 
   it.for([
     { target: 'combo', options: { values: [] }, shownOffCanvas: false },
-    { target: 'text', options: {}, shownOffCanvas: true }
+    { target: 'text', options: {}, shownOffCanvas: true },
   ] as const)(
     'with a $target target, shows the upload button off the canvas: $shownOffCanvas',
     ({ target, options, shownOffCanvas }) => {
@@ -145,24 +145,24 @@ describe('useImageUploadWidget', () => {
       construct(node)
 
       const visibility = node.widgets?.find(
-        (w) => w.name === 'upload'
+        (w) => w.name === 'upload',
       )?.visibility
       assert(visibility)
       const view = { showAdvanced: false }
       expect(isWidgetVisibleOnSurface(visibility, 'vueNode', view)).toBe(
-        shownOffCanvas
+        shownOffCanvas,
       )
       expect(isWidgetVisibleOnSurface(visibility, 'panel', view)).toBe(
-        shownOffCanvas
+        shownOffCanvas,
       )
       expect(isWidgetVisibleOnSurface(visibility, 'canvas', view)).toBe(true)
-    }
+    },
   )
 
   it('writes the uploaded file into a text target without listing it', () => {
     const node = new LGraphNode('UploadTarget', 'UploadTarget')
     const target = node.addWidget('text', 'image', '', () => undefined, {
-      values: ['suggested.png']
+      values: ['suggested.png'],
     })
 
     construct(node)
@@ -193,14 +193,14 @@ describe('useImageUploadWidget', () => {
       node,
       'uploaded.png',
       {
-        isAnimated: false
-      }
+        isAnimated: false,
+      },
     )
     expect(onWidgetChanged).toHaveBeenCalledWith(
       'image',
       'uploaded.png',
       'missing.png',
-      fileComboWidget
+      fileComboWidget,
     )
   })
 
@@ -210,13 +210,13 @@ describe('useImageUploadWidget', () => {
 
     expect(
       mocks.capturedUploadOptions?.fileFilter?.(
-        new File([], 'extensionless', { type: 'video/mp4' })
-      )
+        new File([], 'extensionless', { type: 'video/mp4' }),
+      ),
     ).toBe(false)
     expect(
       mocks.capturedUploadOptions?.fileFilter?.(
-        new File([], 'clip.mp4', { type: 'video/mp4' })
-      )
+        new File([], 'clip.mp4', { type: 'video/mp4' }),
+      ),
     ).toBe(true)
   })
 
@@ -226,20 +226,20 @@ describe('useImageUploadWidget', () => {
 
     expect(
       mocks.capturedUploadOptions?.onReject?.([
-        new File([], 'extensionless', { type: 'video/mp4' })
-      ])
+        new File([], 'extensionless', { type: 'video/mp4' }),
+      ]),
     ).toBe(true)
 
     expect(useToast().warning).toHaveBeenCalledWith(
-      'g.videoFilenameExtensionRequired'
+      'g.videoFilenameExtensionRequired',
     )
 
     vi.mocked(useToast().warning).mockClear()
 
     expect(
       mocks.capturedUploadOptions?.onReject?.([
-        new File([], 'image.png', { type: 'image/png' })
-      ])
+        new File([], 'image.png', { type: 'image/png' }),
+      ]),
     ).toBe(false)
     expect(useToast().warning).not.toHaveBeenCalled()
   })
@@ -249,10 +249,10 @@ describe('useImageUploadWidget', () => {
     constructVideo(node)
 
     expect(
-      mocks.capturedUploadOptions?.onReject?.([new File([], 'extensionless')])
+      mocks.capturedUploadOptions?.onReject?.([new File([], 'extensionless')]),
     ).toBe(true)
     expect(useToast().warning).toHaveBeenCalledWith(
-      'g.videoFilenameExtensionRequired'
+      'g.videoFilenameExtensionRequired',
     )
   })
 
@@ -268,8 +268,8 @@ describe('useImageUploadWidget', () => {
       node,
       'beach.jpg',
       {
-        isAnimated: false
-      }
+        isAnimated: false,
+      },
     )
   })
 
@@ -278,15 +278,15 @@ describe('useImageUploadWidget', () => {
       name: 'classic image',
       vue: false,
       build: construct,
-      previewCalls: [[{ block: false }]]
+      previewCalls: [[{ block: false }]],
     },
     { name: 'Vue image', vue: true, build: construct, previewCalls: [] },
     {
       name: 'Vue video',
       vue: true,
       build: constructVideo,
-      previewCalls: [[{ block: false }]]
-    }
+      previewCalls: [[{ block: false }]],
+    },
   ])(
     'updates outputs and schedules the required legacy preview for $name when the combo changes',
     ({ vue, build, previewCalls }) => {
@@ -304,10 +304,10 @@ describe('useImageUploadWidget', () => {
       expect(useNodeOutputStore().setNodeOutputs).toHaveBeenCalledWith(
         node,
         'beach.jpg',
-        { isAnimated: false }
+        { isAnimated: false },
       )
       expect(mocks.showPreview.mock.calls).toEqual(previewCalls)
-    }
+    },
   )
 
   it('does not preview a combo whose value is still unset', () => {
@@ -335,10 +335,10 @@ describe('useImageUploadWidget', () => {
         {
           imageInputName: 'image',
           image_upload: true,
-          image_folder: 'output'
-        }
+          image_folder: 'output',
+        },
       ] as InputSpec,
-      fromPartial({})
+      fromPartial({}),
     )
 
     mocks.capturedUploadOptions?.onUploadComplete([value])
@@ -355,9 +355,9 @@ describe('useImageUploadWidget', () => {
       'upload',
       [
         'IMAGEUPLOAD',
-        { imageInputName: 'image', image_upload: true }
+        { imageInputName: 'image', image_upload: true },
       ] as InputSpec,
-      fromPartial({})
+      fromPartial({}),
     )
 
     mocks.capturedUploadOptions?.onUploadComplete(['uploaded.png'])
@@ -375,13 +375,13 @@ describe('useImageUploadWidget', () => {
       'upload',
       [
         'IMAGEUPLOAD',
-        { imageInputName: 'image', image_upload: true }
+        { imageInputName: 'image', image_upload: true },
       ] as InputSpec,
-      fromPartial({})
+      fromPartial({}),
     )
 
     mocks.capturedUploadOptions?.onUploadStart?.([
-      new File([], 'uploaded.png', { type: 'image/png' })
+      new File([], 'uploaded.png', { type: 'image/png' }),
     ])
     mocks.capturedUploadOptions?.onUploadComplete(['uploaded.png'])
 

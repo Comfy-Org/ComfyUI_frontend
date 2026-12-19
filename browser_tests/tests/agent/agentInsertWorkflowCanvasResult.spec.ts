@@ -10,7 +10,7 @@ import {
   bootAgentApp,
   loadIntoBootWorkflow,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
@@ -65,7 +65,7 @@ const nodeDefs: Record<string, ComfyNodeDef> = {
     input: { required: {} },
     output: ['CLIP'],
     output_is_list: [false],
-    output_name: ['CLIP']
+    output_name: ['CLIP'],
   },
   CLIPTextEncode: {
     name: 'CLIPTextEncode',
@@ -77,12 +77,12 @@ const nodeDefs: Record<string, ComfyNodeDef> = {
     input: {
       required: {
         clip: ['CLIP', { forceInput: true }],
-        text: ['STRING', { default: '', multiline: true }]
-      }
+        text: ['STRING', { default: '', multiline: true }],
+      },
     },
     output: ['CONDITIONING'],
     output_is_list: [false],
-    output_name: ['CONDITIONING']
+    output_name: ['CONDITIONING'],
   },
   KSampler: {
     name: 'KSampler',
@@ -100,19 +100,19 @@ const nodeDefs: Record<string, ComfyNodeDef> = {
         seed: ['INT', { default: 0, min: 0, max: 2147483647 }],
         control_after_generate: [
           ['fixed', 'increment', 'decrement', 'randomize'],
-          { default: 'randomize' }
+          { default: 'randomize' },
         ],
         steps: ['INT', { default: 20, min: 1, max: 10000 }],
         cfg: ['FLOAT', { default: 8, min: 0, max: 100 }],
         sampler_name: [['euler'], { default: 'euler' }],
         scheduler: [['simple'], { default: 'simple' }],
-        denoise: ['FLOAT', { default: 1, min: 0, max: 1 }]
-      }
+        denoise: ['FLOAT', { default: 1, min: 0, max: 1 }],
+      },
     },
     output: ['LATENT'],
     output_is_list: [false],
-    output_name: ['LATENT']
-  }
+    output_name: ['LATENT'],
+  },
 }
 
 const catalog: WidgetCatalog = {
@@ -127,10 +127,10 @@ const catalog: WidgetCatalog = {
         'cfg',
         'sampler_name',
         'scheduler',
-        'denoise'
-      ]
-    }
-  }
+        'denoise',
+      ],
+    },
+  },
 }
 
 function insertWorkflowOps() {
@@ -149,7 +149,7 @@ function insertWorkflowOps() {
             pos: [40, 300],
             size: [180, 80],
             inputs: [],
-            outputs: [{ name: 'CLIP', type: 'CLIP', links: [CLIP_LINK_ID] }]
+            outputs: [{ name: 'CLIP', type: 'CLIP', links: [CLIP_LINK_ID] }],
           },
           {
             id: HOST_NODE_ID,
@@ -166,17 +166,17 @@ function insertWorkflowOps() {
                 name: 'seed',
                 type: 'INT',
                 widget: { name: 'seed' },
-                link: null
-              }
+                link: null,
+              },
             ],
             outputs: [],
-            widgets_values: [PROMPT_TEXT, SEED_VALUE]
-          }
+            widgets_values: [PROMPT_TEXT, SEED_VALUE],
+          },
         ],
         links: [[CLIP_LINK_ID, SOURCE_NODE_ID, 0, HOST_NODE_ID, 0, 'CLIP']],
-        definitions: { subgraphs: [SUBGRAPH_DEFINITION] }
-      }
-    }
+        definitions: { subgraphs: [SUBGRAPH_DEFINITION] },
+      },
+    },
   ] satisfies Op[]
 }
 
@@ -188,7 +188,7 @@ test.describe(
 
     test('renders a promoted widget, a cross-node link, and a subgraph from one insert_workflow tool call', async ({
       page,
-      getAgentSocket
+      getAgentSocket,
     }, testInfo) => {
       test.setTimeout(60_000)
       await page.setViewportSize({ width: 1920, height: 1280 })
@@ -199,10 +199,10 @@ test.describe(
           await mockAgentTurnApi(page, {
             message_id: MESSAGE_ID,
             thread_id: THREAD_ID,
-            workflow_id: WORKFLOW_ID
+            workflow_id: WORKFLOW_ID,
           })
           await mockWorkflowPersistence(page, WORKFLOW_ID)
-        }
+        },
       })
       await loadIntoBootWorkflow(page, BLANK_WORKFLOW)
 
@@ -212,7 +212,7 @@ test.describe(
       const outboundFrames: string[] = []
       socket.onMessage((message) => outboundFrames.push(String(message)))
       await agentPanel.sendMessage(
-        'Insert the CLIP-conditioned sampler subgraph onto this canvas'
+        'Insert the CLIP-conditioned sampler subgraph onto this canvas',
       )
 
       await expect
@@ -220,9 +220,9 @@ test.describe(
         .toContainEqual(
           expect.stringMatching(
             new RegExp(
-              `doc_subscribe.*${WORKFLOW_ID}|${WORKFLOW_ID}.*doc_subscribe`
-            )
-          )
+              `doc_subscribe.*${WORKFLOW_ID}|${WORKFLOW_ID}.*doc_subscribe`,
+            ),
+          ),
         )
 
       const host = new HostDoc(WORKFLOW_ID, { nodes: [], links: [] }, catalog)
@@ -241,10 +241,10 @@ test.describe(
             const graph = window.app!.graph
             const host = graph.nodes.find(
               (node) =>
-                typeof node.type === 'string' && graph.subgraphs.has(node.type)
+                typeof node.type === 'string' && graph.subgraphs.has(node.type),
             )
             return host?.widgets?.length ?? 0
-          })
+          }),
         )
         .toBe(2)
 
@@ -252,16 +252,16 @@ test.describe(
         const graph = window.app!.graph
         const host = graph.nodes.find(
           (node) =>
-            typeof node.type === 'string' && graph.subgraphs.has(node.type)
+            typeof node.type === 'string' && graph.subgraphs.has(node.type),
         )!
         const source = graph.nodes.find(
-          (node) => node.type === 'AgentClipSource'
+          (node) => node.type === 'AgentClipSource',
         )!
         const linkId = source.outputs[0]?.links?.[0]
         const link =
           linkId != null
             ? [...graph.links.values()].find(
-                (candidate) => candidate.id === linkId
+                (candidate) => candidate.id === linkId,
               )
             : undefined
         return {
@@ -270,13 +270,13 @@ test.describe(
           widgets: host.widgets?.map(({ name, value }) => ({ name, value })),
           linkOriginId: link ? String(link.origin_id) : null,
           linkTargetId: link ? String(link.target_id) : null,
-          linkType: link?.type ?? null
+          linkType: link?.type ?? null,
         }
       })
 
       expect(canvasState.widgets).toEqual([
         { name: 'text', value: PROMPT_TEXT },
-        { name: 'seed', value: SEED_VALUE }
+        { name: 'seed', value: SEED_VALUE },
       ])
       expect(canvasState.linkOriginId).toBe(canvasState.sourceId)
       expect(canvasState.linkTargetId).toBe(canvasState.hostId)
@@ -287,17 +287,17 @@ test.describe(
         .click()
 
       const hostNode = new VueNodeHelpers(page).getNodeLocator(
-        canvasState.hostId
+        canvasState.hostId,
       )
       await expect(hostNode.getByRole('textbox')).toHaveValue(PROMPT_TEXT)
       await expect(
-        hostNode.getByRole('spinbutton', { name: 'seed', exact: true })
+        hostNode.getByRole('spinbutton', { name: 'seed', exact: true }),
       ).toHaveValue(String(SEED_VALUE))
 
       await testInfo.attach('insert-workflow-result.png', {
         body: await page.screenshot(),
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
     })
-  }
+  },
 )

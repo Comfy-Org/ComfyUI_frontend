@@ -1,6 +1,7 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { Position, Size } from '@e2e/fixtures/types'
@@ -14,8 +15,8 @@ const GAP_HANDLE = { name: 'Gap between distributed nodes' }
 async function boundsOf(comfyPage: ComfyPage, titles: string[]) {
   return Promise.all(
     titles.map(async (title) =>
-      (await comfyPage.nodeOps.getNodeRefByTitle(title)).getBounding()
-    )
+      (await comfyPage.nodeOps.getNodeRefByTitle(title)).getBounding(),
+    ),
   )
 }
 
@@ -46,7 +47,7 @@ function gapValues(comfyPage: ComfyPage) {
   return comfyPage.page
     .getByRole('separator', GAP_HANDLE)
     .evaluateAll((handles) =>
-      handles.map((handle) => Number(handle.getAttribute('aria-valuenow')))
+      handles.map((handle) => Number(handle.getAttribute('aria-valuenow'))),
     )
 }
 
@@ -63,17 +64,17 @@ async function stripBetweenNotes(comfyPage: ComfyPage) {
   const { canvasOps, page } = comfyPage
   const [from, to] = await Promise.all([
     canvasOps.canvasPosToClientPos([45, 216]),
-    canvasOps.canvasPosToClientPos([65, 240])
+    canvasOps.canvasPosToClientPos([65, 240]),
   ])
   return page.screenshot({
-    clip: { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y }
+    clip: { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y },
   })
 }
 
 function testGuideVisibility() {
   test('a guide joins a snapped node to its neighbour until the node is dropped', async ({
     comfyPage,
-    comfyMouse
+    comfyMouse,
   }) => {
     await comfyPage.workflow.loadWorkflow('smartGuides/two_notes')
     await comfyPage.canvasOps.setOffset([200, 100])
@@ -101,20 +102,20 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
         name: 'stays put while Shift is held',
         settings: { 'Comfy.SnapToGrid.GridSize': 1 },
         keys: ['Shift'],
-        left: 50
+        left: 50,
       },
       {
         name: 'stays put when smart guides are off',
         settings: { 'Comfy.Canvas.SmartGuides.Enabled': false },
         keys: [],
-        left: 50
+        left: 50,
       },
       {
         name: 'stays put when edge snapping is off',
         settings: { 'Comfy.Canvas.SmartGuides.SnapToEdges': false },
         keys: [],
-        left: 50
-      }
+        left: 50,
+      },
     ]
 
     for (const { name, settings, keys, left } of cases) {
@@ -142,8 +143,8 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
       {
         name: 'leaves the wire when wire snapping is off',
         wires: false,
-        offset: 5
-      }
+        offset: 5,
+      },
     ]
 
     for (const { name, wires, offset } of cases) {
@@ -152,22 +153,22 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
           initialSettings: {
             'Comfy.Canvas.SmartGuides.SnapToEdges': false,
             'Comfy.Canvas.SmartGuides.SnapToSpacing': false,
-            'Comfy.Canvas.SmartGuides.SnapToWires': wires
-          }
+            'Comfy.Canvas.SmartGuides.SnapToWires': wires,
+          },
         })
 
         test(`ends ${offset} units off level`, async ({
           comfyPage,
-          comfyMouse
+          comfyMouse,
         }) => {
           await comfyPage.workflow.loadWorkflow(
-            'smartGuides/checkpoint_to_vae_decode'
+            'smartGuides/checkpoint_to_vae_decode',
           )
           function slotOffset() {
             return comfyPage.page.evaluate(() => {
               const graph = window.app!.canvas.graph!
               const checkpoint = graph.nodes.find(
-                (n) => n.title === 'Load Checkpoint'
+                (n) => n.title === 'Load Checkpoint',
               )!
               const decode = graph.nodes.find((n) => n.title === 'VAE Decode')!
               return decode.getInputPos(1)[1] - checkpoint.getOutputPos(2)[1]
@@ -178,7 +179,7 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
 
           await comfyMouse.dragElementBy(decode.header, {
             x: 0,
-            y: 5 - (await slotOffset())
+            y: 5 - (await slotOffset()),
           })
 
           await expect.poll(slotOffset).toBeCloseTo(offset, 0)
@@ -190,13 +191,15 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
   test.describe('Dragging a node just past the gap two neighbours already have', () => {
     const cases = [
       { name: 'repeats the gap', spacing: true, left: 580 },
-      { name: 'stays put when spacing snap is off', spacing: false, left: 585 }
+      { name: 'stays put when spacing snap is off', spacing: false, left: 585 },
     ]
 
     for (const { name, spacing, left } of cases) {
       test.describe(name, () => {
         test.use({
-          initialSettings: { 'Comfy.Canvas.SmartGuides.SnapToSpacing': spacing }
+          initialSettings: {
+            'Comfy.Canvas.SmartGuides.SnapToSpacing': spacing,
+          },
         })
 
         test(`lands at left ${left}`, async ({ comfyPage, comfyMouse }) => {
@@ -214,31 +217,33 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
   test.describe('Dragging a subgraph input panel 5 units past the gap of the notes beside it', () => {
     const cases = [
       { name: 'repeats the gap', spacing: true, gap: 30 },
-      { name: 'stays put when spacing snap is off', spacing: false, gap: 35 }
+      { name: 'stays put when spacing snap is off', spacing: false, gap: 35 },
     ]
 
     for (const { name, spacing, gap } of cases) {
       test.describe(name, () => {
         test.use({
-          initialSettings: { 'Comfy.Canvas.SmartGuides.SnapToSpacing': spacing }
+          initialSettings: {
+            'Comfy.Canvas.SmartGuides.SnapToSpacing': spacing,
+          },
         })
 
         test(`ends ${gap} units from the first note`, async ({
           comfyPage,
-          comfyMouse
+          comfyMouse,
         }) => {
           await comfyPage.workflow.loadWorkflow(
-            'smartGuides/subgraph_panel_beside_notes_row'
+            'smartGuides/subgraph_panel_beside_notes_row',
           )
           await comfyPage.subgraph.enterSubgraphWithFallback('2')
           await comfyPage.canvasOps.setScale(1)
           await comfyPage.canvasOps.setOffset([150, 50])
           const panelBounds = () =>
             comfyPage.page.evaluate(() => [
-              ...window.app!.canvas.subgraph!.inputNode.boundingRect
+              ...window.app!.canvas.subgraph!.inputNode.boundingRect,
             ])
           const firstLeft = await comfyPage.page.evaluate(
-            () => window.app!.canvas.subgraph!.nodes[0].pos[0]
+            () => window.app!.canvas.subgraph!.nodes[0].pos[0],
           )
           const gapToFirst = async () => {
             const [x, , width] = await panelBounds()
@@ -248,10 +253,10 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
           const shift = firstLeft - (x + width) - 35
           const [origin, shifted] = await Promise.all([
             comfyPage.canvasOps.canvasPosToClientPos([0, 0]),
-            comfyPage.canvasOps.canvasPosToClientPos([shift, 0])
+            comfyPage.canvasOps.canvasPosToClientPos([shift, 0]),
           ])
           const panel = await comfyPage.subgraph.inputPanel.boundingBox()
-          if (!panel) throw new Error('Input panel has no layout')
+          assert(panel, 'Input panel has no layout')
           const from = { x: panel.x + panel.width / 2, y: panel.y + 6 }
 
           await comfyMouse.move(from)
@@ -271,8 +276,8 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
         name: 'stays put while Shift is held',
         settings: { 'Comfy.SnapToGrid.GridSize': 1 },
         keys: ['Shift'],
-        right: 380
-      }
+        right: 380,
+      },
     ]
 
     for (const { name, settings, keys, right } of cases) {
@@ -281,7 +286,7 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
 
         test(`ends with its right edge at ${right}`, async ({
           comfyPage,
-          comfyMouse
+          comfyMouse,
         }) => {
           await comfyPage.workflow.loadWorkflow('smartGuides/two_notes')
           const node = await comfyPage.vueNodes.getFixtureByTitle('Dragged')
@@ -294,7 +299,7 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
 
           for (const key of keys) await comfyPage.page.keyboard.down(key)
           await comfyMouse.dragElementBy(node.resize.bottomRight, {
-            x: 380 - startRight
+            x: 380 - startRight,
           })
 
           await expect.poll(rightEdge).toBe(right)
@@ -305,7 +310,7 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
 
   test('resizing a node near a neighbour’s width matches that width', async ({
     comfyPage,
-    comfyMouse
+    comfyMouse,
   }) => {
     await comfyPage.workflow.loadWorkflow('smartGuides/three_notes_row')
     const node = await comfyPage.vueNodes.getFixtureByTitle('B')
@@ -321,17 +326,17 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
     async function dragCanvas(
       comfyPage: ComfyPage,
       from: [number, number],
-      to: [number, number]
+      to: [number, number],
     ) {
       await comfyPage.canvasOps.dragAndDrop(
         await comfyPage.canvasOps.canvasPosToClientPos(from),
-        await comfyPage.canvasOps.canvasPosToClientPos(to)
+        await comfyPage.canvasOps.canvasPosToClientPos(to),
       )
     }
 
     test.describe('without smart guides', () => {
       test.use({
-        initialSettings: { 'Comfy.Canvas.SmartGuides.Enabled': false }
+        initialSettings: { 'Comfy.Canvas.SmartGuides.Enabled': false },
       })
 
       const corners: {
@@ -344,19 +349,19 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
           corner: 'NW',
           from: [202, 42],
           to: [172, 12],
-          bounds: { x: 170, y: 10, width: 430, height: 230 }
+          bounds: { x: 170, y: 10, width: 430, height: 230 },
         },
         {
           corner: 'SE',
           from: [598, 238],
           to: [628, 268],
-          bounds: { x: 200, y: 40, width: 430, height: 230 }
-        }
+          bounds: { x: 200, y: 40, width: 430, height: 230 },
+        },
       ]
 
       for (const { corner, from, to, bounds } of corners) {
         test(`from ${corner} moves only the dragged edges`, async ({
-          comfyPage
+          comfyPage,
         }) => {
           await comfyPage.workflow.loadWorkflow('smartGuides/group_and_note')
 
@@ -370,7 +375,7 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
     })
 
     test('from NW snaps its left edge to a node and keeps the opposite corner', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('smartGuides/group_and_note')
 
@@ -384,7 +389,7 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
 
   test.describe('Align popover', () => {
     test.use({
-      initialSettings: { 'Comfy.Canvas.SelectionToolbox': true }
+      initialSettings: { 'Comfy.Canvas.SelectionToolbox': true },
     })
 
     test.describe('Narrow viewport', () => {
@@ -393,31 +398,31 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
       test.beforeEach(async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow('smartGuides/three_notes_row', {
           workflow: {
-            extra: { ds: { scale: 0.25, offset: [-150, 1200] } }
-          }
+            extra: { ds: { scale: 0.25, offset: [-150, 1200] } },
+          },
         })
       })
 
       test('can reach and activate the last alignment action', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.keyboard.selectAll()
         await openAlign(comfyPage)
         const matchHeight = comfyPage.page.getByRole('button', {
           name: 'Match height',
-          exact: true
+          exact: true,
         })
 
         const distribute = comfyPage.page.getByRole('button', {
           name: 'Distribute horizontally',
-          exact: true
+          exact: true,
         })
 
         await expect(matchHeight).toBeInViewport({ ratio: 1 })
         await expect(async () => {
           const [distributeBox, matchHeightBox] = await Promise.all([
             distribute.boundingBox(),
-            matchHeight.boundingBox()
+            matchHeight.boundingBox(),
           ])
           expect(distributeBox?.y).toBe(matchHeightBox?.y)
         }).toPass({ timeout: 5000 })
@@ -434,7 +439,7 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
                 elements.map((element) => {
                   const { left, right } = element.getBoundingClientRect()
                   return { left, right }
-                })
+                }),
               )
             const leftPadding =
               Math.min(...buttons.map(({ left }) => left)) - bounds.left
@@ -448,8 +453,8 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
         await expect
           .poll(async () =>
             (await boundsOf(comfyPage, ROW_TITLES)).map((b) =>
-              Math.round(b.height)
-            )
+              Math.round(b.height),
+            ),
           )
           .toEqual([190, 190, 190])
       })
@@ -465,19 +470,19 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
         {
           action: 'Align horizontal centers',
           measure: (b) => b.x + b.width / 2,
-          expected: 465
+          expected: 465,
         },
         {
           action: 'Align right edges',
           measure: (b) => b.x + b.width,
-          expected: 880
+          expected: 880,
         },
-        { action: 'Match width', measure: (b) => b.width, expected: 280 }
+        { action: 'Match width', measure: (b) => b.width, expected: 280 },
       ]
 
       for (const { action, measure, expected } of cases) {
         test(`${action} lines every node up at ${expected}`, async ({
-          comfyPage
+          comfyPage,
         }) => {
           await comfyPage.workflow.loadWorkflow('smartGuides/three_notes_row')
 
@@ -486,15 +491,15 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
           await expect
             .poll(async () =>
               (await boundsOf(comfyPage, ROW_TITLES)).map((b) =>
-                Math.round(measure(b))
-              )
+                Math.round(measure(b)),
+              ),
             )
             .toEqual([expected, expected, expected])
         })
       }
 
       test('undo after aligning restores the original layout', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow('smartGuides/three_notes_row')
         const before = await boundsOf(comfyPage, ROW_TITLES)
@@ -511,7 +516,7 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
 
     test.describe('Buttons that cannot act are disabled', () => {
       test('every action is disabled on a locked canvas', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow('smartGuides/three_notes_row')
         await comfyPage.keyboard.selectAll()
@@ -520,20 +525,20 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
         await openAlign(comfyPage)
 
         await expect(
-          comfyPage.page.getByRole('button', { name: 'Align left edges' })
+          comfyPage.page.getByRole('button', { name: 'Align left edges' }),
         ).toBeDisabled()
         await expect(
           comfyPage.page.getByRole('button', {
-            name: 'Distribute horizontally'
-          })
+            name: 'Distribute horizontally',
+          }),
         ).toBeDisabled()
       })
 
       test('a pinned node in the selection disables distribute', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow('smartGuides/four_notes_row', {
-          nodes: { 2: { flags: { pinned: true } } }
+          nodes: { 2: { flags: { pinned: true } } },
         })
         await comfyPage.keyboard.selectAll()
 
@@ -541,24 +546,24 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
 
         await expect(
           comfyPage.page.getByRole('button', {
-            name: 'Distribute horizontally'
-          })
+            name: 'Distribute horizontally',
+          }),
         ).toBeDisabled()
         await expect(
-          comfyPage.page.getByRole('button', { name: 'Align left edges' })
+          comfyPage.page.getByRole('button', { name: 'Align left edges' }),
         ).toBeEnabled()
       })
     })
 
     test.describe('Distributing and tuning the gaps', () => {
       test('distributing evens the gaps and keeps the outer nodes in place', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow('smartGuides/three_notes_row')
         const [first, middle, last] = await boundsOf(comfyPage, ROW_TITLES)
         const span = last.x + last.width - first.x
         const evenGap = Math.round(
-          (span - first.width - middle.width - last.width) / 2
+          (span - first.width - middle.width - last.width) / 2,
         )
 
         await arrange(comfyPage, 'Distribute horizontally')
@@ -570,27 +575,27 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
               Math.round(a.x),
               Math.round(b.x - (a.x + a.width)),
               Math.round(c.x - (b.x + b.width)),
-              Math.round(c.x + c.width)
+              Math.round(c.x + c.width),
             ]
           })
           .toEqual([
             Math.round(first.x),
             evenGap,
             evenGap,
-            Math.round(last.x + last.width)
+            Math.round(last.x + last.width),
           ])
         await expect(
-          comfyPage.page.getByRole('separator', GAP_HANDLE)
+          comfyPage.page.getByRole('separator', GAP_HANDLE),
         ).toHaveCount(2)
       })
 
       test('distributing across overlapping nodes leaves them and shows no gap handles', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow('smartGuides/three_notes_row')
         async function topsOf() {
           return (await boundsOf(comfyPage, ROW_TITLES)).map(({ y }) =>
-            Math.round(y)
+            Math.round(y),
           )
         }
         const before = await topsOf()
@@ -599,13 +604,13 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
         await comfyPage.nextFrame()
 
         await expect(
-          comfyPage.page.getByRole('separator', GAP_HANDLE)
+          comfyPage.page.getByRole('separator', GAP_HANDLE),
         ).toHaveCount(0)
         expect(await topsOf()).toEqual(before)
       })
 
       test('dragging a gap handle changes every gap and undoes in one step', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await distributeRow(comfyPage)
         const [evenGap] = await gapValues(comfyPage)
@@ -614,7 +619,7 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
 
         await comfyPage.canvasOps.dragAndDrop(grip, {
           x: grip.x + 30,
-          y: grip.y
+          y: grip.y,
         })
         await expect
           .poll(() => gapValues(comfyPage))
@@ -627,7 +632,7 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
       })
 
       test('tapping Shift mid-drag still undoes the whole drag in one step', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await distributeRow(comfyPage)
         const distributed = await leftsOf(comfyPage, ROW_TITLES)
@@ -654,12 +659,12 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
         { key: 'ArrowRight', change: 1 },
         { key: 'ArrowLeft', change: -1 },
         { key: 'ArrowUp', change: 1 },
-        { key: 'Shift+ArrowLeft', change: -10 }
+        { key: 'Shift+ArrowLeft', change: -10 },
       ]
 
       for (const { key, change } of nudges) {
         test(`${key} on a focused gap handle changes every gap by ${change}`, async ({
-          comfyPage
+          comfyPage,
         }) => {
           const gaps = await distributeRow(comfyPage)
           const [evenGap] = await gapValues(comfyPage)
@@ -673,7 +678,7 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
       }
 
       test('holding ArrowRight on a gap handle undoes in one step', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const gaps = await distributeRow(comfyPage)
         const [evenGap] = await gapValues(comfyPage)
@@ -694,7 +699,7 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
       })
 
       test('a held ArrowRight still undoes in one step when focus leaves before keyup', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const gaps = await distributeRow(comfyPage)
         const [evenGap] = await gapValues(comfyPage)
@@ -716,22 +721,22 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
       })
 
       test('distributing two lanes shows no gap handles', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(
-          'smartGuides/three_notes_two_lanes'
+          'smartGuides/three_notes_two_lanes',
         )
 
         await arrange(comfyPage, 'Distribute horizontally')
         await comfyPage.nextFrame()
 
         await expect(
-          comfyPage.page.getByRole('separator', GAP_HANDLE)
+          comfyPage.page.getByRole('separator', GAP_HANDLE),
         ).toHaveCount(0)
       })
 
       test('distributing with the Tidy bar open replaces its gap handles', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow('smartGuides/three_notes_row')
         await comfyPage.canvasOps.pan({ x: 0, y: 200 }, { x: 100, y: 600 })
@@ -740,7 +745,7 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
           .getByRole('button', { name: 'Tidy up', exact: true })
           .click()
         const tidyGaps = comfyPage.page.getByRole('spinbutton', {
-          name: 'Gap between nodes'
+          name: 'Gap between nodes',
         })
         await expect(tidyGaps).not.toHaveCount(0)
 
@@ -750,25 +755,25 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
           .click()
 
         await expect(
-          comfyPage.page.getByRole('separator', GAP_HANDLE)
+          comfyPage.page.getByRole('separator', GAP_HANDLE),
         ).toHaveCount(2)
         await expect(tidyGaps).toHaveCount(0)
       })
 
       test('gap handles disappear once the distributed nodes are pinned', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const gaps = await distributeRow(comfyPage)
 
         await comfyPage.command.executeCommand(
-          'Comfy.Canvas.ToggleSelectedNodes.Pin'
+          'Comfy.Canvas.ToggleSelectedNodes.Pin',
         )
 
         await expect(gaps).toHaveCount(0)
       })
 
       test('Tidy up replaces the distribute gap handles', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const gaps = await distributeRow(comfyPage)
 
@@ -780,7 +785,7 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
       })
 
       test('gap handles disappear once the selection changes', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const gaps = await distributeRow(comfyPage)
 
@@ -796,7 +801,7 @@ test.describe('Smart guides on the classic canvas', { tag: '@canvas' }, () => {
   testGuideVisibility()
 
   test('dragging a node snaps it onto another node’s left edge', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('smartGuides/two_notes')
     const dragged = await comfyPage.nodeOps.getNodeRefByTitle('Dragged')
@@ -807,7 +812,7 @@ test.describe('Smart guides on the classic canvas', { tag: '@canvas' }, () => {
   })
 
   test('resizing a node snaps its right edge onto a neighbour’s', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('smartGuides/two_notes')
     const dragged = await comfyPage.nodeOps.getNodeRefByTitle('Dragged')
@@ -822,8 +827,8 @@ test.describe('Smart guides on the classic canvas', { tag: '@canvas' }, () => {
       await comfyPage.canvasOps.canvasPosToClientPos(corner),
       await comfyPage.canvasOps.canvasPosToClientPos([
         corner[0] + 380 - (x + width),
-        corner[1]
-      ])
+        corner[1],
+      ]),
     )
 
     await expect.poll(rightEdge).toBe(375)
@@ -831,14 +836,14 @@ test.describe('Smart guides on the classic canvas', { tag: '@canvas' }, () => {
 
   test('resizing a node near a neighbour’s width matches that width', async ({
     comfyPage,
-    comfyMouse
+    comfyMouse,
   }) => {
     await comfyPage.workflow.loadWorkflow('smartGuides/three_notes_row')
     const resized = await comfyPage.nodeOps.getNodeRefByTitle('B')
     const { x, y, width, height } = await resized.getBounding()
     const grip = await comfyPage.canvasOps.canvasPosToClientPos([
       x + width - 3,
-      y + height - 3
+      y + height - 3,
     ])
 
     await comfyMouse.move(grip)
@@ -859,7 +864,7 @@ test.describe('Smart guides on the classic canvas', { tag: '@canvas' }, () => {
 
     test('dragging the input bar near level snaps its wire straight', async ({
       comfyPage,
-      comfyMouse
+      comfyMouse,
     }) => {
       function wireRise() {
         return comfyPage.page.evaluate(() => {
@@ -877,7 +882,7 @@ test.describe('Smart guides on the classic canvas', { tag: '@canvas' }, () => {
       const from = await comfyPage.canvasOps.canvasPosToClientPos(grip)
       const to = await comfyPage.canvasOps.canvasPosToClientPos([
         grip[0] + 80,
-        grip[1] + (await wireRise()) - 4
+        grip[1] + (await wireRise()) - 4,
       ])
 
       await comfyMouse.move(from)

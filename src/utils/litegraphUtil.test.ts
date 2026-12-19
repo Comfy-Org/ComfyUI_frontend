@@ -16,7 +16,7 @@ import {
   isVideoOutput,
   mapLiveWidgetsById,
   migrateWidgetsValues,
-  resolveNode
+  resolveNode,
 } from './litegraphUtil'
 
 const mockBringNodeToFront = vi.fn()
@@ -25,8 +25,8 @@ vi.mock(
   import('@/renderer/extensions/vueNodes/composables/useNodeZIndex'),
 
   () => ({
-    useNodeZIndex: () => ({ bringNodeToFront: mockBringNodeToFront })
-  })
+    useNodeZIndex: () => ({ bringNodeToFront: mockBringNodeToFront }),
+  }),
 )
 
 describe('resolveNode', () => {
@@ -97,7 +97,7 @@ describe('createNode', () => {
   function makeCanvas(graph: LGraph): LGraphCanvas {
     return fromPartial<LGraphCanvas>({
       graph,
-      graph_mouse: [100, 200]
+      graph_mouse: [100, 200],
     })
   }
 
@@ -173,7 +173,7 @@ describe('getWidgetIdForNode', () => {
   function fakeNode(id: number, opts: { detached?: boolean } = {}): LGraphNode {
     return createMockLGraphNode({
       id,
-      graph: opts.detached ? undefined : { rootGraph: { id: graphId } }
+      graph: opts.detached ? undefined : { rootGraph: { id: graphId } },
     })
   }
 
@@ -182,7 +182,7 @@ describe('getWidgetIdForNode', () => {
     const existingWidgetId = widgetId(graphId, toNodeId(7), 'seed')
     const widget = {
       name: 'seed',
-      widgetId: existingWidgetId
+      widgetId: existingWidgetId,
     }
     expect(getWidgetIdForNode(node, widget)).toBe(existingWidgetId)
   })
@@ -190,7 +190,7 @@ describe('getWidgetIdForNode', () => {
   it('derives an widgetId for plain POJO widgets bound to a node', () => {
     const node = fakeNode(42)
     expect(getWidgetIdForNode(node, { name: 'legacy_widget' })).toBe(
-      widgetId(graphId, toNodeId(42), 'legacy_widget')
+      widgetId(graphId, toNodeId(42), 'legacy_widget'),
     )
   })
 
@@ -198,15 +198,15 @@ describe('getWidgetIdForNode', () => {
     const node = fakeNode(42)
     node.widgets = [
       { name: 'shared', type: 'number', value: 1, options: {}, y: 0 },
-      { name: 'shared', type: 'text', value: 'two', options: {}, y: 0 }
+      { name: 'shared', type: 'text', value: 'two', options: {}, y: 0 },
     ]
 
     const widgetsById = mapLiveWidgetsById(node)
     expect(widgetsById.get(widgetId(graphId, toNodeId(42), 'shared'))).toBe(
-      node.widgets[0]
+      node.widgets[0],
     )
     expect(widgetsById.get(widgetId(graphId, toNodeId(42), 'shared#1'))).toBe(
-      node.widgets[1]
+      node.widgets[1],
     )
     expect(node.widgets.map(({ name }) => name)).toEqual(['shared', 'shared#1'])
   })
@@ -216,26 +216,26 @@ describe('getWidgetIdForNode', () => {
     node.widgets = [
       { name: 'shared', type: 'number', value: 1, options: {}, y: 0 },
       { name: 'shared', type: 'number', value: 2, options: {}, y: 0 },
-      { name: 'shared#1', type: 'number', value: 3, options: {}, y: 0 }
+      { name: 'shared#1', type: 'number', value: 3, options: {}, y: 0 },
     ]
 
     const widgetsById = mapLiveWidgetsById(node)
     expect(widgetsById.get(widgetId(graphId, toNodeId(42), 'shared'))).toBe(
-      node.widgets[0]
+      node.widgets[0],
     )
     expect(widgetsById.get(widgetId(graphId, toNodeId(42), 'shared#2'))).toBe(
-      node.widgets[1]
+      node.widgets[1],
     )
     expect(widgetsById.get(widgetId(graphId, toNodeId(42), 'shared#1'))).toBe(
-      node.widgets[2]
+      node.widgets[2],
     )
     expect(getWidgetIdForNode(node, node.widgets[1])).toBe(
-      widgetId(graphId, toNodeId(42), 'shared#2')
+      widgetId(graphId, toNodeId(42), 'shared#2'),
     )
     expect(node.widgets.map(({ name }) => name)).toEqual([
       'shared',
       'shared#2',
-      'shared#1'
+      'shared#1',
     ])
   })
 
@@ -246,21 +246,21 @@ describe('getWidgetIdForNode', () => {
       type: 'number',
       value: 1,
       options: {},
-      y: 0
+      y: 0,
     }
     const frozen = Object.freeze({
       name: 'shared',
       type: 'number',
       value: 2,
       options: {},
-      y: 0
+      y: 0,
     })
     node.widgets = [first, frozen]
 
     const mapped = mapLiveWidgetsById(node)
     expect([...mapped.keys()]).toEqual([
       widgetId(graphId, toNodeId(42), 'shared'),
-      widgetId(graphId, toNodeId(42), 'shared#1')
+      widgetId(graphId, toNodeId(42), 'shared#1'),
     ])
     const [mappedFirst, mappedFrozen] = mapped.values()
     expect(mappedFirst).toBe(first)
@@ -269,7 +269,7 @@ describe('getWidgetIdForNode', () => {
     expect(console.warn).toHaveBeenCalledOnce()
     vi.mocked(console.warn).mockClear()
     expect(getWidgetIdForNode(node, frozen)).toBe(
-      widgetId(graphId, toNodeId(42), 'shared#1')
+      widgetId(graphId, toNodeId(42), 'shared#1'),
     )
     expect(console.warn).toHaveBeenCalledOnce()
   })
@@ -281,14 +281,14 @@ describe('getWidgetIdForNode', () => {
       type: 'number',
       value: 1,
       options: {},
-      y: 0
+      y: 0,
     }
     const frozen = Object.freeze({
       name: 'shared',
       type: 'number',
       value: 2,
       options: {},
-      y: 0
+      y: 0,
     })
     node.widgets = [first, first, frozen]
 
@@ -296,7 +296,7 @@ describe('getWidgetIdForNode', () => {
 
     expect([...mapped.keys()]).toEqual([
       widgetId(graphId, toNodeId(42), 'shared'),
-      widgetId(graphId, toNodeId(42), 'shared#1')
+      widgetId(graphId, toNodeId(42), 'shared#1'),
     ])
     const [mappedFirst, mappedFrozen] = mapped.values()
     expect(mappedFirst).toBe(first)
@@ -304,7 +304,7 @@ describe('getWidgetIdForNode', () => {
     expect(node.widgets.map(({ name }) => name)).toEqual([
       'shared',
       'shared',
-      'shared'
+      'shared',
     ])
     expect(console.warn).toHaveBeenCalledOnce()
   })
@@ -324,7 +324,7 @@ describe('migrateWidgetsValues', () => {
   const inputDefs = {
     forced: fromPartial<InputSpec>({ name: 'forced', forceInput: true }),
     preview: fromPartial<InputSpec>({ name: 'preview' }),
-    steps: fromPartial<InputSpec>({ name: 'steps' })
+    steps: fromPartial<InputSpec>({ name: 'steps' }),
   }
 
   function makeWidget(name: string, serialize = true): IBaseWidget {
@@ -342,17 +342,17 @@ describe('migrateWidgetsValues', () => {
       a: fromPartial<InputSpec>({ name: 'a' }),
       ui1: fromPartial<InputSpec>({ name: 'ui1' }),
       b: fromPartial<InputSpec>({ name: 'b' }),
-      ui2: fromPartial<InputSpec>({ name: 'ui2' })
+      ui2: fromPartial<InputSpec>({ name: 'ui2' }),
     }
     const widgets = [
       makeWidget('a'),
       makeWidget('ui1', false),
       makeWidget('b'),
-      makeWidget('ui2', false)
+      makeWidget('ui2', false),
     ]
 
     expect(
-      migrateWidgetsValues(holeInputDefs, widgets, ['av', null, 'bv'])
+      migrateWidgetsValues(holeInputDefs, widgets, ['av', null, 'bv']),
     ).toEqual(['av', 'bv'])
   })
 
@@ -360,22 +360,22 @@ describe('migrateWidgetsValues', () => {
     const widgets = [makeWidget('preview', false), makeWidget('steps')]
 
     expect(migrateWidgetsValues(inputDefs, widgets, [1, null, 20])).toEqual([
-      20
+      20,
     ])
   })
 
   it('preserves compacted values for dynamic widgets after a skipped widget', () => {
     const dynamicInputDefs = {
-      a: fromPartial<InputSpec>({ name: 'a' })
+      a: fromPartial<InputSpec>({ name: 'a' }),
     }
     const widgets = [
       makeWidget('a'),
       makeWidget('ui', false),
-      makeWidget('extra')
+      makeWidget('extra'),
     ]
 
     expect(
-      migrateWidgetsValues(dynamicInputDefs, widgets, ['av', 'extra value'])
+      migrateWidgetsValues(dynamicInputDefs, widgets, ['av', 'extra value']),
     ).toEqual(['av', 'extra value'])
   })
 
@@ -390,7 +390,7 @@ describe('isVideoOutput', () => {
   it('tolerates null image entries in merged outputs', () => {
     const output = fromAny<Parameters<typeof isVideoOutput>[0], unknown>({
       animated: [true],
-      images: [null, { filename: 'clip.webp', type: 'output' }]
+      images: [null, { filename: 'clip.webp', type: 'output' }],
     })
     expect(isVideoOutput(output)).toBe(false)
   })
@@ -399,8 +399,8 @@ describe('isVideoOutput', () => {
     expect(
       isVideoOutput({
         animated: [true],
-        images: [{ filename: 'clip.mp4', type: 'output' }]
-      })
+        images: [{ filename: 'clip.mp4', type: 'output' }],
+      }),
     ).toBe(true)
   })
 })

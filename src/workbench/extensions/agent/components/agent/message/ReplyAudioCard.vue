@@ -26,18 +26,18 @@ const {
   muted,
   volumeIcon,
   toggleMute,
-  seekToRatio
+  seekToRatio,
 } = useWaveAudioPlayer({
   src: toRef(() => asset.url),
   surface: 'agent',
-  waveform: false
+  waveform: false,
 })
 
 function reportLoadError(event: Event): void {
   if (event.currentTarget instanceof HTMLAudioElement) {
     reportReplyMediaLoadFailure(
       'audio',
-      event.currentTarget.currentSrc || asset.url
+      event.currentTarget.currentSrc || asset.url,
     )
   }
 }

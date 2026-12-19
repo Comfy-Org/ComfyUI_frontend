@@ -4,7 +4,7 @@ import { assert, describe, expect, it, vi } from 'vitest'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  setupComplexPromotionFixture
+  setupComplexPromotionFixture,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
 import { app } from '@/scripts/app'
@@ -22,12 +22,12 @@ describe(widgetHistoryScope, () => {
     const id = registerTestWidget({
       name: 'curve',
       nodeId: toNodeId(3),
-      value: null
+      value: null,
     })
 
     expect(widgetHistoryScope(id)).toEqual({
       rootGraphId: app.rootGraph.id,
-      widgetId: widgetId(app.rootGraph.id, toNodeId(3), 'curve')
+      widgetId: widgetId(app.rootGraph.id, toNodeId(3), 'curve'),
     })
   })
 
@@ -41,12 +41,12 @@ describe(widgetHistoryScope, () => {
     subgraph.add(interior)
 
     const scope = widgetHistoryScope(
-      widgetId(subgraph.rootGraph.id, interior.id, 'curve')
+      widgetId(subgraph.rootGraph.id, interior.id, 'curve'),
     )
 
     expect(scope).toEqual({
       rootGraphId: subgraph.rootGraph.id,
-      widgetId: widgetId(subgraph.id, interior.id, 'curve')
+      widgetId: widgetId(subgraph.id, interior.id, 'curve'),
     })
   })
 
@@ -65,12 +65,12 @@ describe(widgetHistoryScope, () => {
     const id = registerTestWidget({
       name: 'curve',
       nodeId: toNodeId('9:5'),
-      value: null
+      value: null,
     })
 
     expect(widgetHistoryScope(id, toNodeId(5))).toEqual({
       rootGraphId: app.rootGraph.id,
-      widgetId: widgetId(CANVAS_GRAPH_ID, toNodeId(5), 'curve')
+      widgetId: widgetId(CANVAS_GRAPH_ID, toNodeId(5), 'curve'),
     })
   })
 
@@ -78,7 +78,7 @@ describe(widgetHistoryScope, () => {
     const id = registerTestWidget({
       name: 'curve',
       nodeId: toNodeId('9:5'),
-      value: null
+      value: null,
     })
 
     expect(widgetHistoryScope(id)).toBeNull()

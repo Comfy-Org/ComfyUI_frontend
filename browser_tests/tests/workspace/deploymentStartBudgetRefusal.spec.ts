@@ -6,7 +6,7 @@ import {
   MEMBER_DEPLOYMENT_BUDGET_START_REFUSAL,
   OWNER_DEPLOYMENT_BUDGET_START_REFUSAL,
   STOPPED_BUILD_LISTING,
-  STOPPED_BUILD_RUNS_THE_PACK
+  STOPPED_BUILD_RUNS_THE_PACK,
 } from '@e2e/fixtures/data/deploymentListing'
 import { bootCloudWithBuilds } from '@e2e/fixtures/utils/customBuildOfferCloud'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -18,7 +18,7 @@ const cases = [
     canSetBudgets: true,
     opensOwnerDialog: true,
     says: 'Raise the budget, then start the deployment again.',
-    neverSays: ['Contact a workspace owner']
+    neverSays: ['Contact a workspace owner'],
   },
   {
     name: 'an Owner who cannot set budgets is told when it can start again',
@@ -26,7 +26,7 @@ const cases = [
     canSetBudgets: false,
     opensOwnerDialog: true,
     says: 'Start it again on',
-    neverSays: ['Raise the budget', 'Contact a workspace owner']
+    neverSays: ['Raise the budget', 'Contact a workspace owner'],
   },
   {
     name: 'a member is told to contact a workspace owner',
@@ -34,8 +34,8 @@ const cases = [
     canSetBudgets: false,
     opensOwnerDialog: false,
     says: 'Contact a workspace owner to raise the budget',
-    neverSays: []
-  }
+    neverSays: [],
+  },
 ]
 
 test.describe(
@@ -48,7 +48,7 @@ test.describe(
       canSetBudgets,
       opensOwnerDialog,
       says,
-      neverSays
+      neverSays,
     } of cases) {
       test(`Start row: ${name}`, async ({ page }) => {
         test.slow()
@@ -60,15 +60,15 @@ test.describe(
             features: {
               deployment_start_enabled: true,
               workspace_budgets_hard_caps_enabled: true,
-              billing_new_ux_enabled: true
+              billing_new_ux_enabled: true,
             },
             billingCapabilities: createBillingCapabilities('ws-personal', {
-              can_set_budgets: canSetBudgets
-            })
-          }
+              can_set_budgets: canSetBudgets,
+            }),
+          },
         )
         await page.route('**/api/workspaces/*/deployments/*/start', (route) =>
-          route.fulfill({ ...jsonRoute(refusal), status: 402 })
+          route.fulfill({ ...jsonRoute(refusal), status: 402 }),
         )
 
         const trigger = page.getByTestId('deployment-switcher-trigger')
@@ -94,5 +94,5 @@ test.describe(
         })
       })
     }
-  }
+  },
 )

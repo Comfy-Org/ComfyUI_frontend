@@ -14,20 +14,20 @@ const PADDING = 16
 export function useTextPreviewWidget(
   options: {
     minHeight?: number
-  } = {}
+  } = {},
 ): ComfyWidgetConstructorV2 {
   function widgetConstructor(
     node: LGraphNode,
-    inputSpec: InputSpec
+    inputSpec: InputSpec,
   ): IBaseWidget {
     function storedWidget() {
       const graphId = resolveNodeRootGraphId(
         node,
-        useApp().rootGraphOrUndefined?.id
+        useApp().rootGraphOrUndefined?.id,
       )
       return graphId
         ? useWidgetValueStore().getWidget(
-            widgetId(graphId, node.id, inputSpec.name)
+            widgetId(graphId, node.id, inputSpec.name),
           )
         : undefined
     }
@@ -52,9 +52,9 @@ export function useTextPreviewWidget(
         },
         getMinHeight: () => options.minHeight ?? 42 + PADDING,
         serialize: false,
-        read_only: true
+        read_only: true,
       },
-      type: inputSpec.type
+      type: inputSpec.type,
     })
     widget.serialize = false
     addWidget(node, widget)

@@ -76,7 +76,7 @@ function focusAutofocusTarget(event: Event) {
         customClass,
         maximized &&
           'top-2 left-2 size-auto max-h-none max-w-none sm:max-w-none',
-        pinnedTop !== undefined && 'translate-y-0'
+        pinnedTop !== undefined && 'translate-y-0',
       )
     "
     :style="
@@ -84,7 +84,7 @@ function focusAutofocusTarget(event: Event) {
         ? undefined
         : {
             top: `${pinnedTop}px`,
-            maxHeight: `calc(100dvh - ${pinnedTop + VIEWPORT_GUTTER_PX}px)`
+            maxHeight: `calc(100dvh - ${pinnedTop + VIEWPORT_GUTTER_PX}px)`,
           }
     "
     @open-auto-focus="focusAutofocusTarget"

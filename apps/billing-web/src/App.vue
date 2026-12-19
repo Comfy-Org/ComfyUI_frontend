@@ -35,7 +35,7 @@ watch(billingWebLivePhase, (next) => {
   if (next !== 'error' || route.path === SIGN_IN_PATH) return
   void router.replace({
     path: SIGN_IN_PATH,
-    query: { returnTo: addressInRouter() }
+    query: { returnTo: addressInRouter() },
   })
 })
 
@@ -60,14 +60,14 @@ const routeExplainsError = computed(() => {
 })
 
 const leavingEndedHandoff = computed(
-  () => handoffTab.value !== undefined && !isHandoffPath(route.path)
+  () => handoffTab.value !== undefined && !isHandoffPath(route.path),
 )
 
 /** A new key is a new scope, so the shell remounts with a fresh client. */
 const scopeKey = computed(() =>
   billedScope.value
     ? `${billedScope.value.uid}:${billedScope.value.workspace.id}`
-    : undefined
+    : undefined,
 )
 </script>
 

@@ -42,7 +42,7 @@
         topupCheckoutBannerView(
           topupCheckout.banner.value,
           topupBannerCopy,
-          capabilities.canTopUp.value
+          capabilities.canTopUp.value,
         )
       "
       :copy="topupBannerCopy"
@@ -68,6 +68,7 @@
       @action="actOnCreditBanner"
       @dismiss="dismissCreditBanner"
     />
+    <BillingAddressCorrectionBanner />
     <section class="flex flex-col gap-3" data-testid="billing-plan-section">
       <h2 class="m-0 text-base font-medium text-foreground">
         {{ $t('workspacePanel.billingTab.credits.plan') }}
@@ -136,7 +137,7 @@
             addCreditsAvailability({
               resolved: capabilities.hasResolvedCapabilities.value,
               canTopUp: capabilities.canTopUp.value,
-              denial: capabilities.topUpDenial.value
+              denial: capabilities.topUpDenial.value,
             })
           "
           :add-credits-variant="addCreditsVariant"
@@ -156,6 +157,7 @@
         :copy="autoTopUpCardCopy"
         :locale
         :action-href="autoTopUpHref"
+        :limit-includes-tax="autoTopUpLimitIncludesTax"
         @action="openAutoTopUp"
         @retry="retryAutoTopUp"
       />
@@ -166,6 +168,8 @@
         :locale
       />
     </section>
+
+    <TaxExemptionSection />
 
     <div class="flex flex-col gap-6">
       <BillingPlatformHandoffCard
@@ -222,7 +226,9 @@ import WorkspaceHeaderMenu from '@/platform/account/components/dialogs/settings/
 import BillingStatusBanner from '@/platform/billing/components/settings/BillingStatusBanner.vue'
 import { usePlanCheckoutBanner } from '@/platform/billing/composables/usePlanCheckoutBanner'
 import BillingPlanLifecycle from '@/platform/billing/components/billingTab/BillingPlanLifecycle.vue'
+import BillingAddressCorrectionBanner from '@/platform/billing/components/billingTab/BillingAddressCorrectionBanner.vue'
 import BillingProjectsOwnerNotice from '@/platform/billing/components/billingTab/BillingProjectsOwnerNotice.vue'
+import TaxExemptionSection from '@/platform/billing/components/billingTab/TaxExemptionSection.vue'
 import PaymentRecoveryActions from '@/platform/billing/components/PaymentRecoveryActions.vue'
 import {
   addCreditsAvailability,
@@ -231,7 +237,7 @@ import {
   deriveAutoTopUpSection,
   deriveBillingTabLoad,
   planNotStartedBannerFor,
-  planRowAction
+  planRowAction,
 } from '@comfyorg/account-core/billing'
 import type { PlanRowAction } from '@comfyorg/account-core/billing'
 import type { BillingBannerAction } from '@comfyorg/account-ui/billing'
@@ -243,7 +249,7 @@ import {
   BillingPlanRow,
   planCheckoutBannerView,
   suppressesCreditBanners,
-  topupCheckoutBannerView
+  topupCheckoutBannerView,
 } from '@comfyorg/account-ui/billing'
 import BillingCreditsSection from '@/platform/billing/components/billingTab/BillingCreditsSection.vue'
 import { useBillingCreditsCard } from '@/platform/billing/components/billingTab/useBillingCreditsCard'
@@ -260,6 +266,7 @@ import BillingPlatformHandoffCard from '@/platform/billing/components/settings/B
 import { usePlanRowCopy } from '@/platform/billing/composables/usePlanRowCopy'
 import { useCreditsCardCopy } from '@/platform/billing/composables/useCreditsCardCopy'
 import { useAutoTopUpCardSection } from '@/platform/billing/composables/useAutoTopUpCardSection'
+import { useAutoTopUpTaxFacts } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
 import { useAutoTopUpMemberBlockCopy } from '@/platform/billing/composables/useAutoTopUpCopy'
 import { useBillingBannerCopy } from '@/platform/billing/composables/useBillingBannerCopy'
 import { useCreditBanner } from '@/platform/billing/composables/useCreditBanner'
@@ -275,7 +282,7 @@ const capabilities = useBillingCapabilities()
 const { isPaused } = usePausedBanner()
 const planCheckout = usePlanCheckoutBanner()
 const topupCheckout = useTopupCheckoutBanner(
-  () => capabilities.canManageBilling.value
+  () => capabilities.canManageBilling.value,
 )
 const signupPayment = useSubscriptionPaymentRecovery('status')
 const matchesSignup = computed(() => {
@@ -289,19 +296,21 @@ const matchesSignup = computed(() => {
 const isSignupVerification = computed(
   () =>
     planCheckout.banner.value?.kind === 'verifyPayment' &&
-    (planCheckout.signupVerification.value || matchesSignup.value)
+    (planCheckout.signupVerification.value || matchesSignup.value),
 )
 const otherPlanCheckout = computed(() =>
-  isSignupVerification.value ? null : planCheckout.banner.value
+  isSignupVerification.value ? null : planCheckout.banner.value,
 )
 const signupBannerRecovery = computed(() =>
-  isSignupVerification.value && !matchesSignup.value ? undefined : signupPayment
+  isSignupVerification.value && !matchesSignup.value
+    ? undefined
+    : signupPayment,
 )
 const showSignupAction = computed(
   () =>
     !signupPayment.retryUrl.value &&
     !signupPayment.isCanceling.value &&
-    !signupPayment.canRecheckCancellation.value
+    !signupPayment.canRecheckCancellation.value,
 )
 const planNotStarted = computed(() =>
   planCheckout.banner.value
@@ -310,23 +319,23 @@ const planNotStarted = computed(() =>
         isCloud,
         recovery: billing.statusPaymentRecovery.value,
         planTier: signupPayment.recoveryPlanTier.value,
-        paymentPage: signupPayment.recoveryPaymentPage.value
-      })
+        paymentPage: signupPayment.recoveryPaymentPage.value,
+      }),
 )
 const suppressCreditBanner = computed(() =>
   suppressesCreditBanners([
     ...(isPaused.value ? (['paused'] as const) : []),
     ...(planCheckout.banner.value ? (['planCheckout'] as const) : []),
     ...(planNotStarted.value ? (['planNotStarted'] as const) : []),
-    ...(topupCheckout.banner.value ? (['topupCheckout'] as const) : [])
-  ])
+    ...(topupCheckout.banner.value ? (['topupCheckout'] as const) : []),
+  ]),
 )
 const {
   copy: bannerCopy,
   topupCopy: topupBannerCopy,
   pausedView,
   parkedView,
-  planNotStartedView
+  planNotStartedView,
 } = useBillingBannerCopy()
 const signupVerificationView = computed(() => {
   const checkout = planCheckout.banner.value
@@ -340,7 +349,7 @@ const signupVerificationView = computed(() => {
       return {
         ...view,
         action: 'verifyPayment' as const,
-        href: page.checkoutUrl
+        href: page.checkoutUrl,
       }
     default:
       return { ...view, action: null, href: null }
@@ -352,7 +361,7 @@ const planNotStartedBannerView = computed(() => {
   return planNotStartedView(banner, capabilities.canOpenPlans.value)
 })
 const signupBanner = computed(
-  () => signupVerificationView.value ?? planNotStartedBannerView.value
+  () => signupVerificationView.value ?? planNotStartedBannerView.value,
 )
 const { reportShownWhile, payInvoiceAmount } = usePaymentRecoveryDialog()
 reportShownWhile('billing_tab_banner', isPaused)
@@ -361,7 +370,7 @@ const {
   copy: creditBannerCopy,
   isUpdatingPayment: isUpdatingCreditPayment,
   act: actOnCreditBanner,
-  dismiss: dismissCreditBanner
+  dismiss: dismissCreditBanner,
 } = useCreditBanner(suppressCreditBanner)
 const { state: planRow } = useBillingPlanRow()
 const planRowCopy = usePlanRowCopy()
@@ -379,12 +388,12 @@ const { buildDocsUrl, docsPaths } = useExternalLink()
 const partnerNodesPricingHref = computed(() =>
   buildDocsUrl(docsPaths.partnerNodesPricing, {
     campaign: 'billing_settings',
-    includeLocale: true
-  })
+    includeLocale: true,
+  }),
 )
 
 const handoffAudience = computed(() =>
-  capabilities.canManageBilling.value ? 'owner' : 'member'
+  capabilities.canManageBilling.value ? 'owner' : 'member',
 )
 
 const load = computed(() =>
@@ -393,15 +402,15 @@ const load = computed(() =>
     billingError: billing.error.value,
     billingInitialized: billing.isInitialized.value,
     capabilitiesReady: capabilities.isReady.value,
-    capabilitiesResolved: capabilities.hasResolvedCapabilities.value
-  })
+    capabilitiesResolved: capabilities.hasResolvedCapabilities.value,
+  }),
 )
 
 const action = computed(() =>
   planRowAction(planRow.value, {
     canOpenPlans: capabilities.canOpenPlans.value,
-    planKind: capabilities.planKind.value
-  })
+    planKind: capabilities.planKind.value,
+  }),
 )
 
 const { state: autoTopUp } = useBillingAutoTopUpCard()
@@ -411,8 +420,8 @@ const autoTopUpSection = computed(() =>
     autoTopUpEnabled: capabilities.autoTopUpEnabled.value,
     canViewAutoTopUpCard: capabilities.canViewAutoTopUpCard.value,
     canViewAutoTopUpMemberNotice:
-      capabilities.canViewAutoTopUpMemberNotice.value
-  })
+      capabilities.canViewAutoTopUpMemberNotice.value,
+  }),
 )
 const {
   state: autoTopUpCardState,
@@ -421,16 +430,17 @@ const {
   copy: autoTopUpCardCopy,
   href: autoTopUpHref,
   open: openAutoTopUp,
-  retry: retryAutoTopUp
+  retry: retryAutoTopUp,
 } = useAutoTopUpCardSection(
-  () => load.value === 'ready' && autoTopUpSection.value.kind === 'card'
+  () => load.value === 'ready' && autoTopUpSection.value.kind === 'card',
 )
+const { limitIncludesTax: autoTopUpLimitIncludesTax } = useAutoTopUpTaxFacts()
 const autoTopUpMemberCopy = useAutoTopUpMemberBlockCopy()
 const autoTopUpMemberView = computed(
-  () => capabilities.autoTopUpMemberView.value
+  () => capabilities.autoTopUpMemberView.value,
 )
 const salesVariant = computed(() =>
-  billing.subscriptionStatus.value === 'ended' ? 'inverted' : 'secondary'
+  billing.subscriptionStatus.value === 'ended' ? 'inverted' : 'secondary',
 )
 
 const addCreditsVariant = computed(() =>
@@ -447,18 +457,18 @@ const addCreditsVariant = computed(() =>
     planActionIsPrimary:
       action.value === 'subscribe' ||
       (action.value === 'choosePlan' && isCloud) ||
-      (action.value === 'contactSales' && salesVariant.value === 'inverted')
-  })
+      (action.value === 'contactSales' && salesVariant.value === 'inverted'),
+  }),
 )
 
 const creditBannerAddCreditsVariant = computed(() =>
-  planRow.value.kind === 'ended' ? 'secondary' : addCreditsVariant.value
+  planRow.value.kind === 'ended' ? 'secondary' : addCreditsVariant.value,
 )
 
 const {
   button: plansButton,
   href: plansHref,
-  open: openPlans
+  open: openPlans,
 } = usePlatformPlansLink()
 const planCreditNote = computed(() => {
   const note = planRequiredNote.value
@@ -472,7 +482,7 @@ const CONTACT_SALES_BUTTON = {
   as: 'a',
   href: productLink(CONTACT_SALES_URL, 'billing_plan_row'),
   target: '_blank',
-  rel: 'noopener'
+  rel: 'noopener',
 } as const
 
 function planActionButton(shown: PlanRowAction) {
@@ -506,7 +516,7 @@ async function retryBalance() {
 function addCredits(source: 'credits_panel' | 'settings_billing_panel') {
   telemetry?.trackAddApiCreditButtonClicked({ source })
   void showTopUpCreditsDialog({
-    source: paymentIntentSourceForAddCreditsClick(source)
+    source: paymentIntentSourceForAddCreditsClick(source),
   })
 }
 

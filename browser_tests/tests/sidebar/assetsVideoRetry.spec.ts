@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   createRouteMockJob,
-  jobsRouteFixture
+  jobsRouteFixture,
 } from '@e2e/fixtures/jobsRouteFixture'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
 
@@ -15,8 +15,8 @@ const videoJob = createRouteMockJob({
     subfolder: '',
     type: 'output',
     nodeId: '1',
-    mediaType: 'video'
-  }
+    mediaType: 'video',
+  },
 })
 
 async function mockInputFiles(page: Page) {
@@ -55,13 +55,13 @@ const videoRetryFixture = jobsRouteFixture.extend<{
         await route.fulfill({
           status: 200,
           contentType: 'video/mp4',
-          body: Buffer.alloc(0)
+          body: Buffer.alloc(0),
         })
       })
       await use(() => mediaRequests)
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 const test = mergeTests(comfyPageFixture, videoRetryFixture)
@@ -77,5 +77,5 @@ test(
     await expect
       .poll(mediaRequests, { timeout: 5_000 })
       .toBeGreaterThanOrEqual(2)
-  }
+  },
 )

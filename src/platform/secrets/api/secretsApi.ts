@@ -1,6 +1,6 @@
 import type {
   SecretListResponse,
-  SecretProvidersResponse
+  SecretProvidersResponse,
 } from '@comfyorg/ingest-types'
 
 import { parseErrorResponse } from '@/platform/remote/comfyui/errors'
@@ -11,7 +11,7 @@ import type {
   SecretErrorCode,
   SecretMetadata,
   SecretProviderInfo,
-  SecretUpdateRequest
+  SecretUpdateRequest,
 } from '@/platform/secrets/types'
 import { SECRET_ERROR_CODES } from '@/platform/secrets/types'
 
@@ -19,7 +19,7 @@ export class SecretsApiError extends Error {
   constructor(
     message: string,
     public readonly status?: number,
-    public readonly code?: SecretErrorCode
+    public readonly code?: SecretErrorCode,
   ) {
     super(message)
     this.name = 'SecretsApiError'
@@ -30,7 +30,7 @@ async function handleResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const errorData = await parseErrorResponse(response)
     const code = SECRET_ERROR_CODES.includes(
-      errorData.code as (typeof SECRET_ERROR_CODES)[number]
+      errorData.code as (typeof SECRET_ERROR_CODES)[number],
     )
       ? (errorData.code as SecretErrorCode)
       : undefined
@@ -52,31 +52,31 @@ export async function listSecretProviders(): Promise<SecretProviderInfo[]> {
 }
 
 export async function createSecret(
-  payload: SecretCreateRequest
+  payload: SecretCreateRequest,
 ): Promise<SecretMetadata> {
   const response = await api.fetchApi('/secrets', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(payload),
   })
   return handleResponse<SecretMetadata>(response)
 }
 
 export async function updateSecret(
   id: string,
-  payload: SecretUpdateRequest
+  payload: SecretUpdateRequest,
 ): Promise<SecretMetadata> {
   const response = await api.fetchApi(`/secrets/${id}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(payload),
   })
   return handleResponse<SecretMetadata>(response)
 }
 
 export async function deleteSecret(id: string): Promise<void> {
   const response = await api.fetchApi(`/secrets/${id}`, {
-    method: 'DELETE'
+    method: 'DELETE',
   })
   if (!response.ok) {
     await handleResponse<void>(response)

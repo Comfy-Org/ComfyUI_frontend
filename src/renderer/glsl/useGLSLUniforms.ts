@@ -44,7 +44,7 @@ export function getAutogrowLimits(node: LGraphNode): GLSLRendererConfig {
     maxFloatUniforms: 20,
     maxIntUniforms: 20,
     maxBoolUniforms: 10,
-    maxCurves: 4
+    maxCurves: 4,
   }
 
   if (!('comfyDynamic' in node)) return defaults
@@ -73,14 +73,14 @@ export function getAutogrowLimits(node: LGraphNode): GLSLRendererConfig {
     maxFloatUniforms: floats?.max ?? defaults.maxFloatUniforms,
     maxIntUniforms: ints?.max ?? defaults.maxIntUniforms,
     maxBoolUniforms: bools?.max ?? defaults.maxBoolUniforms,
-    maxCurves: curves?.max ?? defaults.maxCurves
+    maxCurves: curves?.max ?? defaults.maxCurves,
   }
 }
 
 export function extractUniformSources(
   glslNode: LGraphNode,
   subgraph: Subgraph,
-  subgraphNode?: SubgraphNode
+  subgraphNode?: SubgraphNode,
 ): UniformSources {
   const floats: UniformSource[] = []
   const ints: UniformSource[] = []
@@ -109,7 +109,7 @@ export function extractUniformSources(
       nodeId: sourceNode.id,
       widgetName: widget.name,
       hostWidgetId: hostWidgetIdForSource?.(sourceNode.id, widget.name),
-      directValue: () => widget.value
+      directValue: () => widget.value,
     }
 
     if (prefix === 'floats') floats.push(source)
@@ -131,7 +131,7 @@ export function useGLSLUniforms(
   nodeId: ComputedRef<NodeId | undefined>,
   nodeRef: ComputedRef<LGraphNode | null>,
   uniformSources: ComputedRef<UniformSources | null>,
-  rendererConfig: ComputedRef<GLSLRendererConfig>
+  rendererConfig: ComputedRef<GLSLRendererConfig>,
 ) {
   const widgetValueStore = useWidgetValueStore()
 
@@ -141,7 +141,7 @@ export function useGLSLUniforms(
     uniformPrefix: string,
     maxCount: number,
     coerce: (value: unknown) => T,
-    defaultValue: T
+    defaultValue: T,
   ): T[] {
     const gId = graphId.value
     if (!gId) return []
@@ -150,10 +150,10 @@ export function useGLSLUniforms(
       return subgraphSources.map(
         ({ nodeId: nId, widgetName, hostWidgetId, directValue }) => {
           const widget = widgetValueStore.getWidget(
-            hostWidgetId ?? widgetId(gId, nId, widgetName)
+            hostWidgetId ?? widgetId(gId, nId, widgetName),
           )
           return coerce(widget?.value ?? directValue() ?? defaultValue)
-        }
+        },
       )
     }
 
@@ -179,7 +179,7 @@ export function useGLSLUniforms(
       if (!upstreamNode) break
       const upstreamWidgets = widgetValueStore.getNodeWidgets(
         gId,
-        upstreamNode.id
+        upstreamNode.id,
       )
       if (
         upstreamWidgets.length === 0 ||
@@ -200,8 +200,8 @@ export function useGLSLUniforms(
       'u_float',
       rendererConfig.value.maxFloatUniforms,
       toNumber,
-      0
-    )
+      0,
+    ),
   )
 
   const intValues = computed(() =>
@@ -211,8 +211,8 @@ export function useGLSLUniforms(
       'u_int',
       rendererConfig.value.maxIntUniforms,
       toNumber,
-      0
-    )
+      0,
+    ),
   )
 
   const boolValues = computed(() =>
@@ -222,8 +222,8 @@ export function useGLSLUniforms(
       'u_bool',
       rendererConfig.value.maxBoolUniforms,
       toBool,
-      false
-    )
+      false,
+    ),
   )
 
   const curveValues = computed((): CurveData[] => {
@@ -235,7 +235,7 @@ export function useGLSLUniforms(
       return sources
         .map(({ nodeId: nId, widgetName, hostWidgetId, directValue }) => {
           const widget = widgetValueStore.getWidget(
-            hostWidgetId ?? widgetId(gId, nId, widgetName)
+            hostWidgetId ?? widgetId(gId, nId, widgetName),
           )
           const value = widget?.value ?? directValue()
           return isCurveData(value) ? value : null
@@ -266,7 +266,7 @@ export function useGLSLUniforms(
 
       const upstreamWidgets = widgetValueStore.getNodeWidgets(
         gId,
-        upstreamNode.id
+        upstreamNode.id,
       )
       const curveWidget = upstreamWidgets.find((w) => isCurveData(w.value))
       if (!curveWidget) break
@@ -279,6 +279,6 @@ export function useGLSLUniforms(
     floatValues,
     intValues,
     boolValues,
-    curveValues
+    curveValues,
   }
 }

@@ -4,7 +4,7 @@ if (!('dispose' in Symbol))
   Object.defineProperty(Symbol, 'dispose', { value: disposeSymbol })
 if (!('asyncDispose' in Symbol))
   Object.defineProperty(Symbol, 'asyncDispose', {
-    value: asyncDisposeSymbol
+    value: asyncDisposeSymbol,
   })
 
 // API *************************************************
@@ -21,7 +21,7 @@ export function loadPolyfills() {
       w: number,
       h: number,
       radius: number | number[],
-      radius_low?: number | number[]
+      radius_low?: number | number[],
     ) {
       let top_left_radius: number
       let top_right_radius: number

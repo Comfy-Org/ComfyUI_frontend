@@ -5,7 +5,7 @@ import { hostAllowsAgentAutoOpen } from '@/workbench/extensions/agent/services/a
 
 const distribution = vi.hoisted(() => ({
   isCloud: vi.fn(() => false),
-  isDesktop: vi.fn(() => false)
+  isDesktop: vi.fn(() => false),
 }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
@@ -13,7 +13,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   },
   get isDesktop() {
     return distribution.isDesktop()
-  }
+  },
 }))
 
 type BridgeFixture = {
@@ -63,14 +63,14 @@ describe('hostAllowsAgentAutoOpen', () => {
       isRemote: () => false,
       shouldAutoOpenAgent: () => {
         throw failure
-      }
+      },
     })
     expect(hostAllowsAgentAutoOpen()).toBe(false)
     expect(hostAllowsAgentAutoOpen()).toBe(false)
     expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
       errorType: 'failure_asking_desktop_agent_auto_open',
       surface: 'agent',
-      level: 'warning'
+      level: 'warning',
     })
   })
 })

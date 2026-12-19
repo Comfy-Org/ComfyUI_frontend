@@ -26,7 +26,7 @@ const isPinned = computed<boolean>({
   set(value) {
     nodes.forEach((node) => node.pin(value))
     emit('changed')
-  }
+  },
 })
 </script>
 

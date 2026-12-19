@@ -13,8 +13,8 @@ RuleTester.it = it
 new RuleTester({
   languageOptions: {
     globals: { Error: 'readonly' },
-    parserOptions: { lang: 'ts' }
-  }
+    parserOptions: { lang: 'ts' },
+  },
 }).run('no-new-error-throw', noNewErrorThrow, {
   valid: [
     {
@@ -25,8 +25,8 @@ function parse(raw: string) {
   catch (cause) { return { ok: false, cause } }
 }
 function refuse() { return new TypeError('invalid') }
-`
-    }
+`,
+    },
   ],
   invalid: [
     `throw new Error('new')`,
@@ -44,8 +44,8 @@ function refuse() { return new TypeError('invalid') }
     `{ class Error {}; throw new Error('shadowed') }`,
     `throw 'not an Error'`,
     `throw { message: 'not an Error' }`,
-    `throw undefined`
-  ].map((code) => ({ code, errors: [{ messageId: 'forbidden' }] }))
+    `throw undefined`,
+  ].map((code) => ({ code, errors: [{ messageId: 'forbidden' }] })),
 })
 
 it('enforces production throws while preserving file-scope exclusions', () => {
@@ -66,8 +66,8 @@ it('enforces production throws while preserving file-scope exclusions', () => {
       '__fixtures__',
       'fixtures',
       'generated',
-      'vendor'
-    ].map((directory) => `${directory}/example.ts`)
+      'vendor',
+    ].map((directory) => `${directory}/example.ts`),
   ]
   try {
     for (const file of [...productionFiles, ...excludedFiles]) {
@@ -78,7 +78,7 @@ it('enforces production throws while preserving file-scope exclusions', () => {
         filename,
         file.endsWith('.vue')
           ? `<script setup lang="ts">${code}</script>`
-          : code
+          : code,
       )
     }
     const result = spawnSync(
@@ -88,17 +88,17 @@ it('enforces production throws while preserving file-scope exclusions', () => {
         '--format=json',
         '--config',
         path.resolve('.oxlintrc.json'),
-        root
+        root,
       ],
-      { encoding: 'utf8', windowsHide: true }
+      { encoding: 'utf8', windowsHide: true },
     )
     expect(result.error).toBeUndefined()
     expect(result.status).toBe(1)
     const { diagnostics } = z
       .object({
         diagnostics: z.array(
-          z.object({ code: z.string().optional(), filename: z.string() })
-        )
+          z.object({ code: z.string().optional(), filename: z.string() }),
+        ),
       })
       .parse(JSON.parse(result.stdout))
     const reportedFiles = diagnostics

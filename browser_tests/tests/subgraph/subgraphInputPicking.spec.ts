@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
@@ -11,18 +12,18 @@ test.describe(
     test('blocks the whole panel while picking and restores editing after exiting', async ({
       agentPanel,
       comfyMouse,
-      comfyPage
+      comfyPage,
     }) => {
       const { inputPanel } = comfyPage.subgraph
       const input = inputPanel.getByRole('textbox', {
         name: 'text',
         exact: true,
-        includeHidden: true
+        includeHidden: true,
       })
 
       await test.step('Edit the identified host before picking', async () => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/shared-definition-two-hosts-promoted-text'
+          'subgraphs/shared-definition-two-hosts-promoted-text',
         )
         await agentPanel.open()
         await comfyPage.vueNodes.enterSubgraph('11')
@@ -41,10 +42,10 @@ test.describe(
         await expect(agentPanel.nodeSelectionBanner).toBeVisible()
         await comfyPage.canvasOps.waitForViewToSettle()
         const bounds = await inputPanel.boundingBox()
-        if (!bounds) throw new Error('Expected the input node to be rendered')
+        assert(bounds, 'Expected the input node to be rendered')
         await comfyPage.canvasOps.pan(
           { x: 96 - bounds.x, y: 220 - bounds.y },
-          { x: 600, y: 650 }
+          { x: 600, y: 650 },
         )
         await expect(input).toBeInViewport()
         await comfyMouse.clickCenter(input)
@@ -52,7 +53,7 @@ test.describe(
         await expect(input).not.toBeFocused()
         await expect(input).toHaveValue('before-picking')
         expect(
-          await comfyPage.nodeOps.getSerializedGraphWithoutViewport()
+          await comfyPage.nodeOps.getSerializedGraphWithoutViewport(),
         ).toEqual(before)
       })
 
@@ -62,5 +63,5 @@ test.describe(
         await expect(input).toHaveValue('after-picking')
       })
     })
-  }
+  },
 )

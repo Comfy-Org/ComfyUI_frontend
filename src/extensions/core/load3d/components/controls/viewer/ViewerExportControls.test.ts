@@ -8,16 +8,16 @@ import ViewerExportControls from '@/extensions/core/load3d/components/controls/v
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: { load3d: { export: 'Export' } } }
+  messages: { en: { load3d: { export: 'Export' } } },
 })
 
 function renderComponent(
   onExportModel?: (format: string) => void,
-  sourceFormat: string | null = null
+  sourceFormat: string | null = null,
 ) {
   const utils = render(ViewerExportControls, {
     props: { onExportModel, sourceFormat },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { ...utils, user: userEvent.setup() }
 }
@@ -32,14 +32,14 @@ describe('ViewerExportControls', () => {
       'GLB',
       'OBJ',
       'STL',
-      'FBX'
+      'FBX',
     ])
   })
 
   it('defaults the export format to obj', async () => {
     renderComponent()
     await waitFor(() =>
-      expect(screen.getByRole('combobox')).toHaveTextContent('OBJ')
+      expect(screen.getByRole('combobox')).toHaveTextContent('OBJ'),
     )
   })
 
@@ -69,7 +69,9 @@ describe('ViewerExportControls', () => {
     await user.click(screen.getByRole('combobox'))
 
     expect(
-      (await screen.findAllByRole('option')).map((option) => option.textContent)
+      (await screen.findAllByRole('option')).map(
+        (option) => option.textContent,
+      ),
     ).toEqual(['SPZ'])
     await user.keyboard('{Escape}')
 
@@ -89,7 +91,9 @@ describe('ViewerExportControls', () => {
 
     await user.click(select)
     expect(
-      (await screen.findAllByRole('option')).map((option) => option.textContent)
+      (await screen.findAllByRole('option')).map(
+        (option) => option.textContent,
+      ),
     ).toEqual(['PLY'])
     await user.keyboard('{Escape}')
 

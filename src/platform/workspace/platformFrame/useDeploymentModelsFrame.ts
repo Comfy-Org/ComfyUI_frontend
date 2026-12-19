@@ -6,12 +6,12 @@ import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPi
 
 export function deploymentModelsRequest(
   deploymentId: string,
-  { handsOverWorkflow = false }: { handsOverWorkflow?: boolean } = {}
+  { handsOverWorkflow = false }: { handsOverWorkflow?: boolean } = {},
 ): PlatformFrameRequest {
   return {
     step: 'models',
     deploymentId,
-    ...(handsOverWorkflow && { handsOverWorkflow })
+    ...(handsOverWorkflow && { handsOverWorkflow }),
   }
 }
 
@@ -24,7 +24,7 @@ export function useDeploymentModelsFrame() {
   const frames = usePlatformFrameStore()
 
   const bootDeploymentId = computed(() =>
-    frames.isAvailable() ? pickStore.bootDeployment?.deployment_id : undefined
+    frames.isAvailable() ? pickStore.bootDeployment?.deployment_id : undefined,
   )
 
   function addModels(): boolean {

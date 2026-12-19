@@ -9,7 +9,7 @@ import {
   bootAgentApp,
   loadIntoBootWorkflow,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
@@ -27,7 +27,7 @@ import {
   STAGE_FRAMES_SAVED_NAME,
   STAGE_FRAMES_TEMPLATE,
   STAGE_FRAMES_THREAD_ID,
-  STAGE_FRAMES_WORKFLOW_ID
+  STAGE_FRAMES_WORKFLOW_ID,
 } from '@e2e/fixtures/data/agent/agentStageFrames'
 import { subscribeAgentWorkflow } from '@e2e/fixtures/utils/subscribeAgentWorkflow'
 import { webSocketFixture } from '@e2e/fixtures/ws'
@@ -42,8 +42,8 @@ test.describe(
     annotation: {
       type: 'issue',
       description:
-        'https://linear.app/comfyorg/issue/PM-947/fix-agent-doesnt-create-groupsframes-to-label-the-stages-of-a-complex'
-    }
+        'https://linear.app/comfyorg/issue/PM-947/fix-agent-doesnt-create-groupsframes-to-label-the-stages-of-a-complex',
+    },
   },
   () => {
     test.use({ connectWebSocketToServer: false })
@@ -58,10 +58,10 @@ test.describe(
           await mockAgentTurnApi(page, {
             message_id: STAGE_FRAMES_MESSAGE_ID,
             thread_id: STAGE_FRAMES_THREAD_ID,
-            workflow_id: STAGE_FRAMES_WORKFLOW_ID
+            workflow_id: STAGE_FRAMES_WORKFLOW_ID,
           })
           await mockWorkflowPersistence(page, STAGE_FRAMES_WORKFLOW_ID)
-        }
+        },
       })
       await loadIntoBootWorkflow(page, BLANK_WORKFLOW)
 
@@ -72,13 +72,13 @@ test.describe(
         agentPanel,
         socket,
         workflowId: STAGE_FRAMES_WORKFLOW_ID,
-        prompt: 'Build a describe-then-generate workflow with labelled stages'
+        prompt: 'Build a describe-then-generate workflow with labelled stages',
       })
 
       host = new HostDoc(
         STAGE_FRAMES_WORKFLOW_ID,
         { nodes: STAGE_FRAMES_EXISTING_NODES, links: [] },
-        STAGE_FRAMES_CATALOG
+        STAGE_FRAMES_CATALOG,
       )
       for (const frame of host.initialSync()) socket.send(JSON.stringify(frame))
       await expect
@@ -102,20 +102,20 @@ test.describe(
         },
         {
           expectedTexts: [...STAGE_FRAME_TITLES, ...STAGE_FRAME_IDLESS_TITLES],
-          key: canvasTextProbeKey
-        }
+          key: canvasTextProbeKey,
+        },
       )
     })
 
     test('shows each titled stage frame around its own nodes, clear of the existing graph', async ({
-      page
+      page,
     }) => {
       socket.send(JSON.stringify(host.apply(STAGE_FRAMES_INSERT_OPS)))
       await expect
         .poll(() => page.evaluate(() => window.app!.graph.nodes.length))
         .toBe(
           STAGE_FRAMES_EXISTING_NODES.length +
-            STAGE_FRAMES_TEMPLATE.nodes.length
+            STAGE_FRAMES_TEMPLATE.nodes.length,
         )
 
       const readFrames = () =>
@@ -128,7 +128,7 @@ test.describe(
               group.recomputeInsideNodes()
               return {
                 title: group.title,
-                members: group.nodes.map(text).sort()
+                members: group.nodes.map(text).sort(),
               }
             })
             .sort((a, b) => a.title.localeCompare(b.title))
@@ -137,12 +137,12 @@ test.describe(
       await expect.poll(readFrames).toEqual([
         {
           title: 'Stage 1: describe the input image',
-          members: ['Describe image', 'Load image']
+          members: ['Describe image', 'Load image'],
         },
         {
           title: 'Stage 2: generate from the description',
-          members: ['Generate image', 'Prompt from description']
-        }
+          members: ['Generate image', 'Prompt from description'],
+        },
       ])
       await expect
         .poll(() =>
@@ -152,19 +152,19 @@ test.describe(
             return observed
               .filter((text): text is string => typeof text === 'string')
               .sort()
-          }, canvasTextProbeKey)
+          }, canvasTextProbeKey),
         )
         .toEqual(STAGE_FRAME_TITLES)
 
       const live = await page.evaluate(() => {
         const graph = window.app!.graph
         const existing = graph.nodes.find(
-          (node) => node.widgets?.[0]?.value === 'Existing node'
+          (node) => node.widgets?.[0]?.value === 'Existing node',
         )!
         const [ex, ey, ew, eh] = existing.boundingRect
         return {
           geometry: Object.fromEntries(
-            graph.groups.map((group) => [group.title, [...group._bounding]])
+            graph.groups.map((group) => [group.title, [...group._bounding]]),
           ),
           containsAllMembers: graph.groups.every((group) =>
             group.nodes.every((node) => {
@@ -173,7 +173,7 @@ test.describe(
               return (
                 gx <= nx && gy <= ny && nx + nw <= gx + gw && ny + nh <= gy + gh
               )
-            })
+            }),
           ),
           overlapsExisting: graph.groups
             .filter((group) => {
@@ -182,7 +182,7 @@ test.describe(
                 gx < ex + ew && ex < gx + gw && gy < ey + eh && ey < gy + gh
               )
             })
-            .map((group) => group.title)
+            .map((group) => group.title),
         }
       })
       expect(live.containsAllMembers).toBe(true)
@@ -192,19 +192,19 @@ test.describe(
         (request) =>
           request.method() === 'POST' &&
           decodeURIComponent(new URL(request.url()).pathname).startsWith(
-            '/api/userdata/workflows/'
-          )
+            '/api/userdata/workflows/',
+          ),
       )
       await new Topbar(page).saveWorkflowAs(STAGE_FRAMES_SAVED_NAME)
       const saved = zComfyWorkflow.parse((await savedRequest).postDataJSON())
       const savedGeometry = Object.fromEntries(
-        (saved.groups ?? []).map((group) => [group.title, [...group.bounding]])
+        (saved.groups ?? []).map((group) => [group.title, [...group.bounding]]),
       )
       expect(savedGeometry).toEqual(live.geometry)
     })
 
     test('keeps a group drawn around existing nodes on those nodes', async ({
-      page
+      page,
     }) => {
       socket.send(JSON.stringify(host.apply(EXISTING_FRAME_INSERT_OPS)))
 
@@ -217,26 +217,26 @@ test.describe(
                 title: group.title,
                 bounding: [...group._bounding],
                 members: group.nodes.map((node) =>
-                  String(node.widgets?.[0]?.value ?? '')
-                )
+                  String(node.widgets?.[0]?.value ?? ''),
+                ),
               }
-            })
-          )
+            }),
+          ),
         )
         .toEqual([
           {
             title: EXISTING_FRAME_TITLE,
             bounding: [-20, -60, 360, 280],
-            members: ['Existing node']
-          }
+            members: ['Existing node'],
+          },
         ])
     })
 
     test('shows stage frames the agent inserted without group ids, and saves them', async ({
-      page
+      page,
     }) => {
       socket.send(
-        JSON.stringify(host.apply(STAGE_FRAMES_INSERT_OPS_WITHOUT_GROUP_IDS))
+        JSON.stringify(host.apply(STAGE_FRAMES_INSERT_OPS_WITHOUT_GROUP_IDS)),
       )
 
       const titles = () =>
@@ -251,9 +251,9 @@ test.describe(
             const observed: unknown = Reflect.get(window, key)
             if (!Array.isArray(observed)) return []
             return observed.filter(
-              (text): text is string => typeof text === 'string'
+              (text): text is string => typeof text === 'string',
             )
-          }, canvasTextProbeKey)
+          }, canvasTextProbeKey),
         )
         .toEqual(expect.arrayContaining(STAGE_FRAME_IDLESS_TITLES))
 
@@ -261,16 +261,16 @@ test.describe(
         (request) =>
           request.method() === 'POST' &&
           decodeURIComponent(new URL(request.url()).pathname).startsWith(
-            '/api/userdata/workflows/'
-          )
+            '/api/userdata/workflows/',
+          ),
       )
       await new Topbar(page).saveWorkflowAs(STAGE_FRAMES_SAVED_NAME)
       const saved = zComfyWorkflow.parse((await savedRequest).postDataJSON())
       const savedTitles = (saved.groups ?? []).map(({ title }) => title)
       expect(savedTitles).toHaveLength(STAGE_FRAME_IDLESS_TITLES.length)
       expect(savedTitles).toEqual(
-        expect.arrayContaining(STAGE_FRAME_IDLESS_TITLES)
+        expect.arrayContaining(STAGE_FRAME_IDLESS_TITLES),
       )
     })
-  }
+  },
 )

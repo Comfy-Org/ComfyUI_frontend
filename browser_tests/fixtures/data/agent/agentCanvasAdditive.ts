@@ -20,11 +20,11 @@ export const INSERT_WORKFLOW: RecordedGraphOperation = {
         inputs: [],
         outputs: [{ name: 'LATENT', type: 'LATENT', links: [] }],
         properties: {},
-        widgets_values: [512, 512, 1]
-      }
+        widgets_values: [512, 512, 1],
+      },
     ],
-    links: []
-  }
+    links: [],
+  },
 }
 
 export const AGENT_BUILD: RecordedGraphOperation[] = [512, 768].map(
@@ -44,7 +44,7 @@ export const AGENT_BUILD: RecordedGraphOperation[] = [512, 768].map(
       inputs: [],
       outputs: [{ name: 'LATENT', type: 'LATENT', links: [] }],
       properties: {},
-      widgets_values: [width, 512, 1]
-    }
-  })
+      widgets_values: [width, 512, 1],
+    },
+  }),
 )

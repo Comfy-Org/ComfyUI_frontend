@@ -3,11 +3,11 @@ import { expect, mergeTests } from '@playwright/test'
 import {
   APPROVAL_RUN_OPTION_ID,
   RUN_APPROVAL_EVENT,
-  agentTurnLockTest
+  agentTurnLockTest,
 } from '@e2e/fixtures/agentTurnLockFixture'
 import {
   capturedProperties,
-  hostTelemetryFixture
+  hostTelemetryFixture,
 } from '@e2e/fixtures/hostTelemetryFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
 
@@ -23,7 +23,7 @@ const RECOVERY_SKIPPED = 'app:agent_run_approval_recovery_skipped'
 test.describe.configure({ timeout: 180_000 })
 test.use({
   connectWebSocketToServer: false,
-  turnLockFeatures: { enable_telemetry: true }
+  turnLockFeatures: { enable_telemetry: true },
 })
 
 function soleAskId(properties: Record<string, unknown>[]): string | undefined {
@@ -46,7 +46,7 @@ test.describe(
 
     test('a dropped approval frame reports one attempt, a restored outcome, and answers under the same ask_id', async ({
       turnLock,
-      hostTelemetryWithoutBuildStamp
+      hostTelemetryWithoutBuildStamp,
     }) => {
       turnLock.parkOnApproval()
       await expect(turnLock.approvalCard).toHaveCount(0)
@@ -59,11 +59,11 @@ test.describe(
           () =>
             capturedProperties(
               hostTelemetryWithoutBuildStamp,
-              RECOVERY_ATTEMPTED
+              RECOVERY_ATTEMPTED,
             ),
           {
-            timeout: 30_000
-          }
+            timeout: 30_000,
+          },
         )
         .toMatchObject([{ cause: 'reconnect' }])
       await expect
@@ -71,11 +71,11 @@ test.describe(
           () =>
             capturedProperties(
               hostTelemetryWithoutBuildStamp,
-              RECOVERY_OUTCOME
+              RECOVERY_OUTCOME,
             ),
           {
-            timeout: 30_000
-          }
+            timeout: 30_000,
+          },
         )
         .toMatchObject([{ cause: 'reconnect', outcome: 'restored' }])
 
@@ -90,19 +90,19 @@ test.describe(
         .poll(
           () => capturedProperties(hostTelemetryWithoutBuildStamp, RESOLVED),
           {
-            timeout: 30_000
-          }
+            timeout: 30_000,
+          },
         )
         .toMatchObject([{ decision: 'run' }])
 
       const correlated = [
         ...capturedProperties(
           hostTelemetryWithoutBuildStamp,
-          RECOVERY_ATTEMPTED
+          RECOVERY_ATTEMPTED,
         ),
         ...capturedProperties(hostTelemetryWithoutBuildStamp, RECOVERY_OUTCOME),
         ...capturedProperties(hostTelemetryWithoutBuildStamp, SHOWN),
-        ...capturedProperties(hostTelemetryWithoutBuildStamp, RESOLVED)
+        ...capturedProperties(hostTelemetryWithoutBuildStamp, RESOLVED),
       ]
       expect(correlated).toHaveLength(4)
       expect(soleAskId(correlated)).toBeDefined()
@@ -112,7 +112,7 @@ test.describe(
 
     test('a broadcast that merely lagged the poll reports a superseded outcome, not a restored one', async ({
       turnLock,
-      hostTelemetryWithoutBuildStamp
+      hostTelemetryWithoutBuildStamp,
     }) => {
       turnLock.parkOnApproval()
       const reconnected = await turnLock.dropSocket()
@@ -122,12 +122,12 @@ test.describe(
           () =>
             capturedProperties(
               hostTelemetryWithoutBuildStamp,
-              RECOVERY_ATTEMPTED
+              RECOVERY_ATTEMPTED,
             ),
           {
             timeout: 60_000,
-            intervals: [50]
-          }
+            intervals: [50],
+          },
         )
         .toMatchObject([{ cause: 'reconnect' }])
 
@@ -138,11 +138,11 @@ test.describe(
           () =>
             capturedProperties(
               hostTelemetryWithoutBuildStamp,
-              RECOVERY_OUTCOME
+              RECOVERY_OUTCOME,
             ),
           {
-            timeout: 30_000
-          }
+            timeout: 30_000,
+          },
         )
         .toMatchObject([{ cause: 'reconnect', outcome: 'superseded' }])
 
@@ -151,10 +151,10 @@ test.describe(
       const correlated = [
         ...capturedProperties(
           hostTelemetryWithoutBuildStamp,
-          RECOVERY_ATTEMPTED
+          RECOVERY_ATTEMPTED,
         ),
         ...capturedProperties(hostTelemetryWithoutBuildStamp, RECOVERY_OUTCOME),
-        ...capturedProperties(hostTelemetryWithoutBuildStamp, SHOWN)
+        ...capturedProperties(hostTelemetryWithoutBuildStamp, SHOWN),
       ]
       expect(correlated).toHaveLength(3)
       expect(soleAskId(correlated)).toBeDefined()
@@ -164,7 +164,7 @@ test.describe(
     test('an approval the socket delivered reports no recovery at all', async ({
       turnLock,
       hostTelemetryWithoutBuildStamp,
-      page
+      page,
     }) => {
       turnLock.parkOnApproval()
       turnLock.push(await turnLock.liveSocket(), RUN_APPROVAL_EVENT)
@@ -172,7 +172,7 @@ test.describe(
 
       await expect
         .poll(() => capturedProperties(hostTelemetryWithoutBuildStamp, SHOWN), {
-          timeout: 30_000
+          timeout: 30_000,
         })
         .toHaveLength(1)
 
@@ -192,15 +192,15 @@ test.describe(
       await page.evaluate(
         () =>
           new Promise<void>((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-          )
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
       )
 
       expect(
-        capturedProperties(hostTelemetryWithoutBuildStamp, RECOVERY_ATTEMPTED)
+        capturedProperties(hostTelemetryWithoutBuildStamp, RECOVERY_ATTEMPTED),
       ).toEqual([])
       expect(
-        capturedProperties(hostTelemetryWithoutBuildStamp, RECOVERY_OUTCOME)
+        capturedProperties(hostTelemetryWithoutBuildStamp, RECOVERY_OUTCOME),
       ).toEqual([])
       await expect(turnLock.approvalCard).toHaveCount(1)
     })
@@ -208,7 +208,7 @@ test.describe(
     test('a refused answer on a restored approval reports the failure under the same ask_id', async ({
       turnLock,
       hostTelemetryWithoutBuildStamp,
-      page
+      page,
     }) => {
       turnLock.parkOnApproval()
       await turnLock.dropSocket()
@@ -218,11 +218,11 @@ test.describe(
           () =>
             capturedProperties(
               hostTelemetryWithoutBuildStamp,
-              RECOVERY_OUTCOME
+              RECOVERY_OUTCOME,
             ),
           {
-            timeout: 30_000
-          }
+            timeout: 30_000,
+          },
         )
         .toMatchObject([{ outcome: 'restored' }])
 
@@ -230,8 +230,8 @@ test.describe(
         route.fulfill({
           status: 404,
           contentType: 'application/json',
-          body: JSON.stringify({ error: 'unknown thread or ask' })
-        })
+          body: JSON.stringify({ error: 'unknown thread or ask' }),
+        }),
       )
 
       await turnLock.runApprovalButton.click()
@@ -243,23 +243,23 @@ test.describe(
           () =>
             capturedProperties(hostTelemetryWithoutBuildStamp, ANSWER_FAILED),
           {
-            timeout: 30_000
-          }
+            timeout: 30_000,
+          },
         )
         .toHaveLength(1)
       expect(turnLock.answeredAsks()).toEqual([])
       expect(
-        capturedProperties(hostTelemetryWithoutBuildStamp, RESOLVED)
+        capturedProperties(hostTelemetryWithoutBuildStamp, RESOLVED),
       ).toEqual([])
 
       const correlated = [
         ...capturedProperties(
           hostTelemetryWithoutBuildStamp,
-          RECOVERY_ATTEMPTED
+          RECOVERY_ATTEMPTED,
         ),
         ...capturedProperties(hostTelemetryWithoutBuildStamp, RECOVERY_OUTCOME),
         ...capturedProperties(hostTelemetryWithoutBuildStamp, SHOWN),
-        ...capturedProperties(hostTelemetryWithoutBuildStamp, ANSWER_FAILED)
+        ...capturedProperties(hostTelemetryWithoutBuildStamp, ANSWER_FAILED),
       ]
       expect(correlated).toHaveLength(4)
       expect(soleAskId(correlated)).toBeDefined()
@@ -268,20 +268,20 @@ test.describe(
     test('an approval already settled elsewhere reports a skip with no attempt or outcome', async ({
       turnLock,
       hostTelemetryWithoutBuildStamp,
-      page
+      page,
     }) => {
       turnLock.primePendingAsk(RUN_APPROVAL_EVENT)
       await page.route('**/api/agent/threads/*/asks/*/answer', (route) =>
         route.fulfill({
           status: 404,
           contentType: 'application/json',
-          body: JSON.stringify({ error: 'unknown thread or ask' })
-        })
+          body: JSON.stringify({ error: 'unknown thread or ask' }),
+        }),
       )
 
       await page.reload()
       await expect(
-        page.getByTestId(TestIds.topbar.integratedTabBarActions)
+        page.getByTestId(TestIds.topbar.integratedTabBarActions),
       ).toHaveAttribute('data-agent-gate-settled', 'true', { timeout: 30_000 })
       await expect(turnLock.panel).toBeVisible({ timeout: 30_000 })
       await expect(turnLock.approvalCard).toBeVisible({ timeout: 30_000 })
@@ -293,8 +293,8 @@ test.describe(
           () =>
             capturedProperties(hostTelemetryWithoutBuildStamp, ANSWER_FAILED),
           {
-            timeout: 30_000
-          }
+            timeout: 30_000,
+          },
         )
         .toHaveLength(1)
 
@@ -305,28 +305,28 @@ test.describe(
           () =>
             capturedProperties(
               hostTelemetryWithoutBuildStamp,
-              RECOVERY_SKIPPED
+              RECOVERY_SKIPPED,
             ),
           {
-            timeout: 60_000
-          }
+            timeout: 60_000,
+          },
         )
         .toMatchObject([{ cause: 'reconnect', reason: 'retired' }])
       expect(
-        capturedProperties(hostTelemetryWithoutBuildStamp, RECOVERY_ATTEMPTED)
+        capturedProperties(hostTelemetryWithoutBuildStamp, RECOVERY_ATTEMPTED),
       ).toEqual([])
       expect(
-        capturedProperties(hostTelemetryWithoutBuildStamp, RECOVERY_OUTCOME)
+        capturedProperties(hostTelemetryWithoutBuildStamp, RECOVERY_OUTCOME),
       ).toEqual([])
 
       await expect(turnLock.approvalCard).toHaveCount(0)
 
       const correlated = [
         ...capturedProperties(hostTelemetryWithoutBuildStamp, RECOVERY_SKIPPED),
-        ...capturedProperties(hostTelemetryWithoutBuildStamp, ANSWER_FAILED)
+        ...capturedProperties(hostTelemetryWithoutBuildStamp, ANSWER_FAILED),
       ]
       expect(correlated).toHaveLength(2)
       expect(soleAskId(correlated)).toBeDefined()
     })
-  }
+  },
 )

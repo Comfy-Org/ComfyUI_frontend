@@ -40,11 +40,11 @@ const isLinked = computed(() => {
 })
 const canShowInput = computed(() => host != null && !isLinked.value)
 const isFavorited = computed(() =>
-  favoritedWidgetsStore.isFavorited(node, widget.name)
+  favoritedWidgetsStore.isFavorited(node, widget.name),
 )
 
 const inputSpec = computed(() =>
-  nodeDefStore.getInputSpecForWidget(node, widget.name)
+  nodeDefStore.getInputSpecForWidget(node, widget.name),
 )
 
 const defaultValue = computed(() => getWidgetDefaultValue(inputSpec.value))
@@ -78,7 +78,7 @@ function handleToggleFavorite() {
     widget_name: widget.name,
     widget_type: widget.type,
     is_favorited: !isFavorited.value,
-    source: 'right_side_panel'
+    source: 'right_side_panel',
   })
   favoritedWidgetsStore.toggleFavorite(node, widget.name)
 }
@@ -92,31 +92,31 @@ const menuItems = computed<MenuItem[]>(() => [
   {
     label: () => t('g.rename'),
     icon: 'icon-[lucide--edit]',
-    command: handleRename
+    command: handleRename,
   },
   {
     label: () => t('rightSidePanel.showInput'),
     icon: 'icon-[lucide--eye]',
     visible: () => canShowInput.value,
-    command: handleShowInput
+    command: handleShowInput,
   },
   {
     label: () =>
       t(
         isFavorited.value
           ? 'rightSidePanel.removeFavorite'
-          : 'rightSidePanel.addFavorite'
+          : 'rightSidePanel.addFavorite',
       ),
     icon: 'icon-[lucide--star]',
-    command: handleToggleFavorite
+    command: handleToggleFavorite,
   },
   {
     label: () => t('rightSidePanel.resetToDefault'),
     icon: 'icon-[lucide--rotate-ccw]',
     visible: () => hasDefault.value,
     disabled: () => isCurrentValueDefault.value,
-    command: handleResetToDefault
-  }
+    command: handleResetToDefault,
+  },
 ])
 </script>
 

@@ -17,7 +17,7 @@ import {
   E2E_FIREBASE_CONFIG,
   E2E_ORIGIN,
   E2E_USER,
-  PORTAL_URL
+  PORTAL_URL,
 } from './env'
 import type { CloudScenario } from './scenario'
 import { defaultScenario, inAnHour, succeededOperation } from './scenario'
@@ -53,7 +53,7 @@ const CORS_HEADERS = {
   'access-control-allow-methods': 'GET,POST,OPTIONS',
   'access-control-allow-headers':
     'authorization, content-type, idempotency-key, x-client-version, x-firebase-gmpid, x-firebase-client, x-client-data',
-  'access-control-expose-headers': 'x-capability-revision'
+  'access-control-expose-headers': 'x-capability-revision',
 }
 
 function json(route: Route, reply: Reply): Promise<void> {
@@ -61,7 +61,7 @@ function json(route: Route, reply: Reply): Promise<void> {
     status: reply.status ?? 200,
     contentType: 'application/json',
     headers: { ...CORS_HEADERS, ...reply.headers },
-    body: JSON.stringify(reply.body)
+    body: JSON.stringify(reply.body),
   })
 }
 
@@ -92,8 +92,8 @@ function firebaseReply(request: Request): Reply {
         idToken: 'e2e-firebase-id-token',
         registered: true,
         refreshToken: 'e2e-refresh-token',
-        expiresIn: '3600'
-      }
+        expiresIn: '3600',
+      },
     }
   }
   if (url.includes('accounts:lookup')) {
@@ -110,15 +110,15 @@ function firebaseReply(request: Request): Reply {
             providerUserInfo: [{ providerId: 'password', email, rawId: email }],
             validSince: '0',
             lastLoginAt: now,
-            createdAt: now
-          }
-        ]
-      }
+            createdAt: now,
+          },
+        ],
+      },
     }
   }
   return {
     status: 404,
-    body: { error: { code: 404, message: 'NOT_FOUND', errors: [] } }
+    body: { error: { code: 404, message: 'NOT_FOUND', errors: [] } },
   }
 }
 
@@ -130,18 +130,18 @@ const SECURETOKEN_REPLY: Reply = {
     refresh_token: 'e2e-refresh-token',
     id_token: 'e2e-firebase-id-token',
     user_id: E2E_USER.uid,
-    project_id: 'e2e'
-  }
+    project_id: 'e2e',
+  },
 }
 
 type ScenarioReply = (
   scenario: CloudScenario,
-  request: RecordedRequest
+  request: RecordedRequest,
 ) => Reply
 
 const NO_SUCH_ROUTE: Reply = {
   status: 404,
-  body: { code: 'NOT_FOUND', message: 'no such route' }
+  body: { code: 'NOT_FOUND', message: 'no such route' },
 }
 
 const OPERATION_PATH = /^\/billing\/ops\/([^/]+)$/
@@ -157,31 +157,31 @@ const GET_REPLIES = new Map<string, ScenarioReply>([
               billing_web_checkout_ui: scenario.checkoutUi,
               ...(scenario.planChangeCardChoice !== undefined && {
                 billing_web_plan_change_card_choice:
-                  scenario.planChangeCardChoice
+                  scenario.planChangeCardChoice,
               }),
               ...(scenario.unifiedBillingSettings !== undefined && {
-                unified_billing_settings: scenario.unifiedBillingSettings
-              })
+                unified_billing_settings: scenario.unifiedBillingSettings,
+              }),
             }
-          : { firebase_config: E2E_FIREBASE_CONFIG }
-    })
+          : { firebase_config: E2E_FIREBASE_CONFIG },
+    }),
   ],
   ['/billing/status', (scenario) => ({ body: scenario.status })],
   ['/billing/balance', (scenario) => ({ body: scenario.balance })],
   ['/billing/plans', (scenario) => ({ body: scenario.plans })],
   [
     '/billing/payment-methods',
-    (scenario) => ({ body: scenario.paymentMethods })
+    (scenario) => ({ body: scenario.paymentMethods }),
   ],
   [
     '/billing/capabilities',
     (scenario) => ({
       body: scenario.capabilities,
       headers: {
-        'x-capability-revision': String(scenario.capabilities.revision)
-      }
-    })
-  ]
+        'x-capability-revision': String(scenario.capabilities.revision),
+      },
+    }),
+  ],
 ])
 
 const POST_REPLIES = new Map<string, ScenarioReply>([
@@ -197,10 +197,10 @@ const POST_REPLIES = new Map<string, ScenarioReply>([
         workspace: {
           id: E2E_USER.workspaceId,
           name: 'Personal',
-          type: 'personal'
-        }
-      }
-    })
+          type: 'personal',
+        },
+      },
+    }),
   ],
   ['/billing/preview-subscribe', (scenario) => ({ body: scenario.preview })],
   ['/billing/topup/quote', (scenario) => ({ body: scenario.topupQuote })],
@@ -211,23 +211,23 @@ const POST_REPLIES = new Map<string, ScenarioReply>([
         amount_cents: scenario.topupQuote.amount_cents,
         billing_op_id: 'op_topup',
         status: 'pending',
-        topup_id: 'topup_e2e'
-      }
-    })
+        topup_id: 'topup_e2e',
+      },
+    }),
   ],
   [
     '/billing/subscribe',
-    () => ({ body: { billing_op_id: 'op_subscribe', status: 'subscribed' } })
+    () => ({ body: { billing_op_id: 'op_subscribe', status: 'subscribed' } }),
   ],
   [
     '/billing/subscription/cancel',
-    () => ({ body: { billing_op_id: 'op_cancel', cancel_at: inAnHour() } })
+    () => ({ body: { billing_op_id: 'op_cancel', cancel_at: inAnHour() } }),
   ],
   [
     '/billing/subscription/resubscribe',
-    () => ({ body: { billing_op_id: 'op_resubscribe', status: 'active' } })
+    () => ({ body: { billing_op_id: 'op_resubscribe', status: 'active' } }),
   ],
-  ['/billing/payment-portal', () => ({ body: { url: PORTAL_URL } })]
+  ['/billing/payment-portal', () => ({ body: { url: PORTAL_URL } })],
 ])
 
 /**
@@ -238,7 +238,7 @@ const POST_REPLIES = new Map<string, ScenarioReply>([
 function builtInGetReply(
   scenario: CloudScenario,
   request: RecordedRequest,
-  issued: ReadonlySet<string>
+  issued: ReadonlySet<string>,
 ): Reply | undefined {
   const { path } = request
   const known = GET_REPLIES.get(path)
@@ -254,7 +254,7 @@ function builtInGetReply(
 function builtInReply(
   scenario: CloudScenario,
   request: RecordedRequest,
-  issued: ReadonlySet<string>
+  issued: ReadonlySet<string>,
 ): Reply {
   const { method, path } = request
   if (method === 'GET')
@@ -273,7 +273,7 @@ function issuedOperationId(reply: Reply): string | undefined {
 }
 
 export async function installMockCloud(
-  context: BrowserContext
+  context: BrowserContext,
 ): Promise<MockCloud> {
   const scenario = defaultScenario()
   const requests: RecordedRequest[] = []
@@ -290,12 +290,12 @@ export async function installMockCloud(
   await context.route('**/identitytoolkit.googleapis.com/**', (route) =>
     route.request().method() === 'OPTIONS'
       ? preflight(route)
-      : json(route, firebaseReply(route.request()))
+      : json(route, firebaseReply(route.request())),
   )
   await context.route('**/securetoken.googleapis.com/**', (route) =>
     route.request().method() === 'OPTIONS'
       ? preflight(route)
-      : json(route, SECURETOKEN_REPLY)
+      : json(route, SECURETOKEN_REPLY),
   )
 
   await context.route(`${CLOUD_ORIGIN}/api/**`, (route) => {
@@ -307,7 +307,7 @@ export async function installMockCloud(
       path: url.pathname.replace(/^\/api/, ''),
       authorization: request.headers()['authorization'] ?? null,
       idempotencyKey: request.headers()['idempotency-key'] ?? null,
-      body: parseBody(request)
+      body: parseBody(request),
     }
     requests.push(recorded)
     const handler = overrides.get(`${recorded.method} ${recorded.path}`)
@@ -324,8 +324,8 @@ export async function installMockCloud(
       route.fulfill({
         status: 200,
         contentType: 'text/html',
-        body: '<!doctype html><title>Host app</title><h1>Host app</h1>'
-      })
+        body: '<!doctype html><title>Host app</title><h1>Host app</h1>',
+      }),
   )
 
   await context.route(
@@ -334,16 +334,16 @@ export async function installMockCloud(
       route.fulfill({
         status: 200,
         contentType: 'text/html',
-        body: '<!doctype html><title>Platform</title><h1>Host app</h1>'
-      })
+        body: '<!doctype html><title>Platform</title><h1>Host app</h1>',
+      }),
   )
 
   await context.route(`${PORTAL_URL}*`, (route) =>
     route.fulfill({
       status: 200,
       contentType: 'text/html',
-      body: '<!doctype html><title>Billing portal</title><h1>Billing portal</h1>'
-    })
+      body: '<!doctype html><title>Billing portal</title><h1>Billing portal</h1>',
+    }),
   )
 
   return {
@@ -351,6 +351,6 @@ export async function installMockCloud(
     requests,
     reply: (method, path, handler) => {
       overrides.set(`${method} ${path}`, handler)
-    }
+    },
   }
 }

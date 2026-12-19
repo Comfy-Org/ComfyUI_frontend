@@ -3,12 +3,12 @@ import { computed, nextTick, toRaw, watch } from 'vue'
 
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphNode,
   inputAsSerializable,
-  outputAsSerializable
+  outputAsSerializable,
 } from '@/lib/litegraph/src/litegraph'
 import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 import { NodeInputSlot } from '@/lib/litegraph/src/node/NodeInputSlot'
@@ -23,7 +23,7 @@ describe('NodeSlot', () => {
         name: 'test-id',
         type: 'STRING',
         links: [],
-        boundingRect
+        boundingRect,
       }
       const node = new LGraphNode('test')
       const serialized = outputAsSerializable(slot, node, 0)
@@ -39,7 +39,7 @@ describe('NodeSlot', () => {
         type: 'STRING',
         link: null,
         widget: { name: 'test-widget', type: 'combo' },
-        boundingRect
+        boundingRect,
       }
 
       const serialized = inputAsSerializable(widgetInputSlot, node, 0)
@@ -53,7 +53,7 @@ describe('NodeSlot', () => {
         type: 'STRING',
         pos: [10, 20],
         link: null,
-        boundingRect
+        boundingRect,
       }
       const serialized = inputAsSerializable(normalSlot, node, 0)
       expect(serialized).toHaveProperty('pos')
@@ -69,8 +69,8 @@ describe('NodeSlot', () => {
         boundingRect,
         widget: {
           name: 'test-widget',
-          type: 'combo'
-        }
+          type: 'combo',
+        },
       }
 
       const serialized = inputAsSerializable(widgetInputSlot, node, 0)

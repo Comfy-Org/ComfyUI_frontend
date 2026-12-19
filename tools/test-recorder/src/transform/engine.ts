@@ -16,7 +16,7 @@ export function transform(
     tags?: string[]
     workflow?: string
     featureFlags?: Record<string, unknown>
-  } = {}
+  } = {},
 ): TransformResult {
   const testName = options.testName ?? 'unnamed-test'
   const tags = options.tags ?? ['@canvas']
@@ -42,7 +42,7 @@ export function transform(
     if (code !== before) {
       appliedRules.push({
         name: structural.name,
-        description: structural.description
+        description: structural.description,
       })
     }
   }
@@ -51,13 +51,13 @@ export function transform(
     const featureFlags = formatInitialFeatureFlags(options.featureFlags)
     code = code.replace(
       /\n\n(?=test(?:\.describe|\s*\())/,
-      `\n\n${featureFlags}\n\n`
+      `\n\n${featureFlags}\n\n`,
     )
   }
 
   if (code.includes('waitForTimeout')) {
     warnings.push(
-      'Still contains waitForTimeout — replace with comfyPage.nextFrame() or retrying assertions'
+      'Still contains waitForTimeout — replace with comfyPage.nextFrame() or retrying assertions',
     )
   }
   if (
@@ -65,37 +65,37 @@ export function transform(
     code.includes('from "@playwright/test"')
   ) {
     warnings.push(
-      'Still imports from @playwright/test — should use @e2e/fixtures/ComfyPage'
+      'Still imports from @playwright/test — should use @e2e/fixtures/ComfyPage',
     )
   }
   if (!/\btest(?:\.\w+)?\s*\(/.test(code)) {
     warnings.push(
-      'No test() call found — paste the whole generated file, not just the recorded statements'
+      'No test() call found — paste the whole generated file, not just the recorded statements',
     )
   }
   if (!code.includes('@e2e/fixtures/ComfyPage')) {
     warnings.push(
-      'Missing the comfyPage fixture import — paste the whole generated file, including its import line'
+      'Missing the comfyPage fixture import — paste the whole generated file, including its import line',
     )
   }
   if (/(?<![\w.])page(?![\w.])/.test(code)) {
     warnings.push(
-      'A bare `page` reference survived the transform — it is undefined in the generated spec'
+      'A bare `page` reference survived the transform — it is undefined in the generated spec',
     )
   }
   if (!/\bexpect\s*\(/.test(code)) {
     warnings.push(
-      'No assertions — the test never proves anything happened, so the commit hook will refuse it. Add a proof step with the assert buttons in the floating toolbar (next to Record) before closing the window.'
+      'No assertions — the test never proves anything happened, so the commit hook will refuse it. Add a proof step with the assert buttons in the floating toolbar (next to Record) before closing the window.',
     )
   }
   if (/position:\s*\{\s*x:\s*\d+,\s*y:\s*\d+/.test(code)) {
     warnings.push(
-      'Contains pixel coordinates — consider replacing with node references (comfyPage.nodeOps.*) where possible'
+      'Contains pixel coordinates — consider replacing with node references (comfyPage.nodeOps.*) where possible',
     )
   }
   if (code.includes('setInputFiles')) {
     warnings.push(
-      'Uploads a file from this computer — that file will not exist where tests run. Use an asset from browser_tests/assets/ instead, or add one with comfy-test add-workflow.'
+      'Uploads a file from this computer — that file will not exist where tests run. Use an asset from browser_tests/assets/ instead, or add one with comfy-test add-workflow.',
     )
   }
 
@@ -103,7 +103,7 @@ export function transform(
     code: code.trim() + '\n',
     appliedRules,
     warnings,
-    securityFindings: scrubbed.findings
+    securityFindings: scrubbed.findings,
   }
 }
 

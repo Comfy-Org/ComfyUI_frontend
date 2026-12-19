@@ -45,7 +45,7 @@ const PERMANENT_ERROR_CODES: ReadonlySet<SessionErrorCode> = new Set([
   'SSO_REQUIRED',
   'WORKSPACE_NOT_FOUND',
   'INVALID_FIREBASE_TOKEN',
-  'NOT_AUTHENTICATED'
+  'NOT_AUTHENTICATED',
 ])
 
 export function isPermanentSessionError(code: SessionErrorCode): boolean {
@@ -127,7 +127,7 @@ export interface CrossTabRefreshPort<Message = AccountCredential> {
   /** Messages cross a serialization boundary; the client validates them. */
   onCredential: (
     key: string,
-    callback: (message: unknown) => void
+    callback: (message: unknown) => void,
   ) => () => void
 }
 

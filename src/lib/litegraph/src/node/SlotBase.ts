@@ -3,13 +3,13 @@ import type {
   CanvasColour,
   DefaultConnectionColors,
   INodeSlot,
-  ISlotType
+  ISlotType,
 } from '@comfyorg/graph-model/interfaces'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import type {
   LinkDirection,
-  RenderShape
+  RenderShape,
 } from '@comfyorg/graph-model/globalEnums'
 
 /** Base class for all input & output slots. */

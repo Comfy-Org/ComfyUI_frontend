@@ -10,7 +10,7 @@ test.describe(
 
     test('removes private drafts even when their timestamps are ahead of the browser clock', async ({
       comfyPage,
-      draftSignOut
+      draftSignOut,
     }) => {
       const { page } = comfyPage
 
@@ -32,7 +32,7 @@ test.describe(
 
     test('removes stored workflow content when signing out during hydration', async ({
       comfyPage,
-      draftSignOut
+      draftSignOut,
     }) => {
       const { page } = comfyPage
 
@@ -56,7 +56,7 @@ test.describe(
 
     test('keeps a lower-timestamp peer edit committed after sign-out cleanup starts', async ({
       comfyPage,
-      draftSignOut
+      draftSignOut,
     }) => {
       const { page } = comfyPage
 
@@ -76,11 +76,11 @@ test.describe(
       await test.step('retain only the post-cleanup peer edit', async () => {
         const remainingDrafts = await draftSignOut.readStoredDrafts()
         expect(remainingDrafts.map(({ id }) => id)).toEqual([
-          'test-user-e2e:personal:new-peer-draft'
+          'test-user-e2e:personal:new-peer-draft',
         ])
         expect(remainingDrafts[0].payload).toMatchObject({
           data: '{"revision":"new peer edit"}',
-          updatedAt: 1
+          updatedAt: 1,
         })
       })
     })
@@ -88,7 +88,7 @@ test.describe(
     for (const failure of ['transaction abort', 'storage denied'] as const) {
       test(`keeps the cleanup warning and offers sign-in after ${failure}`, async ({
         comfyPage,
-        draftSignOut
+        draftSignOut,
       }) => {
         const { page } = comfyPage
         const originalUrl = page.url()
@@ -113,7 +113,7 @@ test.describe(
 
         await test.step('warn about retained drafts without a successful logout redirect', async () => {
           await expect(comfyPage.toast.toastWarnings).toContainText(
-            "You are signed out, but this browser could not delete your local workflow drafts. Clear this site's data before sharing this browser."
+            "You are signed out, but this browser could not delete your local workflow drafts. Clear this site's data before sharing this browser.",
           )
           await expect(comfyPage.toast.toastSuccesses).toHaveCount(0)
           await expect(page).toHaveURL(originalUrl)
@@ -124,29 +124,29 @@ test.describe(
                 id: 'test-user-e2e:personal:private-sign-out-draft',
                 payload: {
                   data: expect.stringContaining(
-                    'Private workflow prompt left behind after sign-out.'
+                    'Private workflow prompt left behind after sign-out.',
                   ),
-                  updatedAt: expect.any(Number)
-                }
-              }
-            ])
+                  updatedAt: expect.any(Number),
+                },
+              },
+            ]),
           )
         })
 
         await test.step('continue to sign-in after reading the cleanup warning', async () => {
           await page.clock.fastForward(11000)
           await expect(comfyPage.toast.toastWarnings).toContainText(
-            "Clear this site's data before sharing this browser."
+            "Clear this site's data before sharing this browser.",
           )
           await expect(
-            comfyPage.toast.toastWarnings.getByTestId('toast-close')
+            comfyPage.toast.toastWarnings.getByTestId('toast-close'),
           ).toHaveCount(0)
           await page.keyboard.press('Escape')
           await expect(
             comfyPage.toast.toastWarnings.filter({
               hasText:
-                "You are signed out, but this browser could not delete your local workflow drafts. Clear this site's data before sharing this browser."
-            })
+                "You are signed out, but this browser could not delete your local workflow drafts. Clear this site's data before sharing this browser.",
+            }),
           ).toBeVisible()
           await page
             .getByRole('button', { name: 'Continue to sign in' })
@@ -155,5 +155,5 @@ test.describe(
         })
       })
     }
-  }
+  },
 )

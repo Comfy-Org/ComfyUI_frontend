@@ -22,7 +22,7 @@ export const WORKSPACE_SHELL_VERSION_PARAM = 'workspace_shell_ui_version'
 const workspaceLaunchTags = [
   ['utm_source', 'comfy_platform'],
   ['utm_medium', 'product'],
-  ['utm_campaign', 'workspace']
+  ['utm_campaign', 'workspace'],
 ] as const
 
 interface EditorStartup {
@@ -70,7 +70,7 @@ function readHistoryState(history?: EntryHistory): Record<string, unknown> {
 
 function writeHistoryState(
   history: EntryHistory,
-  fields: Record<string, unknown>
+  fields: Record<string, unknown>,
 ): void {
   try {
     history.replaceState({ ...readHistoryState(history), ...fields }, '')
@@ -98,14 +98,14 @@ function readWorkspaceLaunch(url: URL): WorkspaceLaunch | undefined {
   if (!matched) return
   if (
     ['template', 'workspace', 'deployment'].some(
-      (key) => params.getAll(key).length > 1
+      (key) => params.getAll(key).length > 1,
     )
   )
     return
   return {
     template: params.get('template'),
     workspace: params.get('workspace'),
-    deployment: params.get('deployment')
+    deployment: params.get('deployment'),
   }
 }
 
@@ -127,17 +127,17 @@ function readProductVersion(value: unknown): string | null {
 function resolveWorkspaceLaunch(
   launch: WorkspaceLaunch,
   state: Record<string, unknown>,
-  versions: string[]
+  versions: string[],
 ) {
   const recorded = {
     template: recordedTarget(state, templateKey),
     workspace: recordedTarget(state, workspaceKey),
-    deployment: recordedTarget(state, deploymentKey)
+    deployment: recordedTarget(state, deploymentKey),
   }
   const replacesRecordedLaunch =
     templateKey in state &&
     (['template', 'workspace', 'deployment'] as const).some(
-      (key) => launch[key] !== null && launch[key] !== recorded[key]
+      (key) => launch[key] !== null && launch[key] !== recorded[key],
     )
   const suppliedVersion = versions.length === 1 ? versions[0] : null
   if (replacesRecordedLaunch)
@@ -149,8 +149,8 @@ function resolveWorkspaceLaunch(
     workspace: launch.workspace ?? recorded.workspace,
     deployment: launch.deployment ?? recorded.deployment,
     productVersion: readProductVersion(
-      versions.length === 0 ? state[productVersionKey] : suppliedVersion
-    )
+      versions.length === 0 ? state[productVersionKey] : suppliedVersion,
+    ),
   }
 }
 
@@ -161,7 +161,7 @@ type LaunchContext = Pick<
 
 function matchesLaunchContext(
   { workspace, deployment }: WorkspaceLaunch,
-  { activeWorkspaceId, activeDeploymentId }: LaunchContext
+  { activeWorkspaceId, activeDeploymentId }: LaunchContext,
 ): boolean {
   const deploymentId = deployment === 'standard' ? null : deployment
   return (
@@ -171,7 +171,7 @@ function matchesLaunchContext(
 }
 
 function isCloudOnboardingRoute(
-  route: Pick<RouteLocationNormalized, 'matched'>
+  route: Pick<RouteLocationNormalized, 'matched'>,
 ) {
   return route.matched.some((record) => record.path === '/cloud')
 }
@@ -179,7 +179,7 @@ function isCloudOnboardingRoute(
 function waitForWorkspaceAuthReturn(
   url: URL,
   router: Router,
-  onReturn: (destination: URL | null) => void
+  onReturn: (destination: URL | null) => void,
 ): boolean {
   const initial = router.resolve(url.pathname + url.search + url.hash)
   if (!isCloudOnboardingRoute(initial)) return false
@@ -219,11 +219,11 @@ export function createWorkspaceRunEntry() {
         [workspaceKey]: targets.workspace,
         [deploymentKey]: targets.deployment,
         [productVersionKey]: targets.productVersion,
-        [consumedKey]: false
+        [consumedKey]: false,
       })
     entry.value = {
       kind: 'pending',
-      ...targets
+      ...targets,
     }
   }
 
@@ -260,7 +260,7 @@ export function createWorkspaceRunEntry() {
         (destination) => {
           if (destination) capture(destination, history)
           else entry.value = { kind: 'closed' }
-        }
+        },
       )
       if (!waitingForAuth) capture(url, history)
     },
@@ -285,9 +285,9 @@ export function createWorkspaceRunEntry() {
           attribution: {
             workspace_target: 'workspace_web',
             ...(launch.productVersion && {
-              product_version: launch.productVersion
-            })
-          }
+              product_version: launch.productVersion,
+            }),
+          },
         }
       }
       return true
@@ -311,7 +311,7 @@ export function createWorkspaceRunEntry() {
     },
     forRun(
       workflowId: string | undefined,
-      graph: LGraph
+      graph: LGraph,
     ): WorkspaceRunAttribution | undefined {
       if (entry.value.kind !== 'bound') return
       const matches =
@@ -320,7 +320,7 @@ export function createWorkspaceRunEntry() {
         entry.value.graphGeneration === getGraphLoadGeneration(graph)
       if (matches) return entry.value.attribution
       entry.value = { kind: 'closed' }
-    }
+    },
   }
 }
 
@@ -330,28 +330,28 @@ const templateLaunchParams = [
   'mode',
   'workflowId',
   'workspace',
-  'deployment'
+  'deployment',
 ]
 
 export function trackWorkspaceTemplateEntry(
   history: EntryHistory,
-  query: Record<string, unknown>
+  query: Record<string, unknown>,
 ) {
   const token = crypto.randomUUID()
   const launch = templateLaunchParams.map((param) =>
-    JSON.stringify([query[param]])
+    JSON.stringify([query[param]]),
   )
   writeHistoryState(history, { [templateEntryKey]: token })
   return () =>
     safeSessionStorage.setItem(
       abandonedTemplatePrefix + token,
-      JSON.stringify(launch)
+      JSON.stringify(launch),
     )
 }
 
 export function isWorkspaceTemplateEntryAbandoned(
   history: EntryHistory,
-  query: Record<string, unknown>
+  query: Record<string, unknown>,
 ) {
   const token = readHistoryState(history)[templateEntryKey]
   if (typeof token !== 'string') return false
@@ -365,7 +365,7 @@ export function isWorkspaceTemplateEntryAbandoned(
         (param, index) =>
           ((param === 'workspace' || param === 'deployment') &&
             !(param in query)) ||
-          launch[index] === JSON.stringify([query[param]])
+          launch[index] === JSON.stringify([query[param]]),
       )
     )
   } catch {

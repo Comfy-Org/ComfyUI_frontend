@@ -10,7 +10,7 @@ import { assetPath } from '@e2e/fixtures/utils/paths'
 class WorkflowDraftSignOutHelper {
   constructor(
     private readonly storagePage: Page,
-    private readonly page: Page
+    private readonly page: Page,
   ) {}
 
   readStoredDrafts() {
@@ -32,7 +32,7 @@ class WorkflowDraftSignOutHelper {
     })
     await this.page.reload()
     await this.page.waitForFunction(() =>
-      Reflect.get(window, 'workflowDraftStorageDenied')
+      Reflect.get(window, 'workflowDraftStorageDenied'),
     )
   }
 
@@ -67,14 +67,14 @@ class WorkflowDraftSignOutHelper {
         data: (
           await readFile(
             assetPath('widgets/multiline_single_node.json'),
-            'utf8'
+            'utf8',
           )
         ).replace(
           'Resize alignment probe text',
-          'Private workflow prompt left behind after sign-out.'
+          'Private workflow prompt left behind after sign-out.',
         ),
-        updatedAt
-      }
+        updatedAt,
+      },
     )
   }
 
@@ -102,12 +102,12 @@ class WorkflowDraftSignOutHelper {
 
   async waitForCleanupTransactionAbort(): Promise<void> {
     await this.page.waitForFunction(() =>
-      Reflect.get(window, 'workflowDraftCleanupTransactionAborted')
+      Reflect.get(window, 'workflowDraftCleanupTransactionAborted'),
     )
   }
 
   async holdDraftStorage({
-    writeAfterClear = false
+    writeAfterClear = false,
   }: { writeAfterClear?: boolean } = {}): Promise<void> {
     await this.storagePage.evaluate(
       async ({ payload, writeAfterClear }) => {
@@ -146,10 +146,10 @@ class WorkflowDraftSignOutHelper {
                     path: 'workflows/new-peer.json',
                     name: 'new-peer',
                     isTemporary: true,
-                    updatedAt: 1
-                  }
-                }
-              })
+                    updatedAt: 1,
+                  },
+                },
+              }),
             )
             const peer = db.transaction('payloads', 'readwrite')
             peer.objectStore('payloads').put(
@@ -157,10 +157,10 @@ class WorkflowDraftSignOutHelper {
                 data: '{"revision":"new peer edit"}',
                 updatedAt: 1,
                 persistenceEpoch: localStorage.getItem(
-                  'Comfy.Workflow.DraftEpoch'
-                )
+                  'Comfy.Workflow.DraftEpoch',
+                ),
               },
-              'test-user-e2e:personal:new-peer-draft'
+              'test-user-e2e:personal:new-peer-draft',
             )
           }
         }
@@ -173,7 +173,7 @@ class WorkflowDraftSignOutHelper {
         await new Promise<void>((resolve, reject) => {
           const read = () => {
             const request = heldStore.get(
-              'test-user-e2e:personal:sign-out-draft'
+              'test-user-e2e:personal:sign-out-draft',
             )
             request.onsuccess = () => {
               resolve()
@@ -187,10 +187,10 @@ class WorkflowDraftSignOutHelper {
       {
         payload: {
           data: await readFile(assetPath('default.json'), 'utf8'),
-          updatedAt: Date.now()
+          updatedAt: Date.now(),
         },
-        writeAfterClear
-      }
+        writeAfterClear,
+      },
     )
   }
 }
@@ -203,14 +203,14 @@ export const workflowDraftSignOutTest = base.extend<{
       features: { signed_out_reroute_enabled: false },
       settings: {
         'Comfy.TutorialCompleted': true,
-        ...initialSettings
-      }
+        ...initialSettings,
+      },
     })
     await page.route('**/cloud/login', (route) =>
       route.fulfill({
         contentType: 'text/html',
-        body: '<!doctype html><html><body></body></html>'
-      })
+        body: '<!doctype html><html><body></body></html>',
+      }),
     )
     await use(page)
   },
@@ -222,5 +222,5 @@ export const workflowDraftSignOutTest = base.extend<{
     } finally {
       await storagePage.close()
     }
-  }
+  },
 })

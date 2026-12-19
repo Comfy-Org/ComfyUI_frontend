@@ -13,14 +13,14 @@ const OWNER_COPY: PausedBannerCopy = {
   muted: false,
   titleKey: 'subscription.paymentRecovery.title',
   bodyKey: 'workspacePanel.billingStatus.paused.body',
-  action: 'updatePayment'
+  action: 'updatePayment',
 }
 
 const MEMBER_COPY: PausedBannerCopy = {
   muted: true,
   titleKey: 'subscription.paymentRecovery.title',
   bodyKey: 'subscription.paymentRecovery.memberDescription',
-  action: null
+  action: null,
 }
 
 /** The Subscription paused copy every billing surface renders for `can_manage_billing` as received. */

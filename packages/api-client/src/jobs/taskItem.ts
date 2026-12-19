@@ -9,7 +9,7 @@ enum TaskItemDisplayStatus {
   Held = 'Held',
   Completed = 'Completed',
   Failed = 'Failed',
-  Canceled = 'Cancelled'
+  Canceled = 'Cancelled',
 }
 export class TaskItemImpl {
   readonly job: JobListItem
@@ -18,7 +18,7 @@ export class TaskItemImpl {
   constructor(
     job: JobListItem,
     outputs?: TaskOutput,
-    flatOutputs?: ReadonlyArray<AugmentedResultItem>
+    flatOutputs?: ReadonlyArray<AugmentedResultItem>,
   ) {
     this.job = job
     const effectiveOutputs =
@@ -26,8 +26,8 @@ export class TaskItemImpl {
       (job.preview_output
         ? {
             [job.preview_output.nodeId]: {
-              [job.preview_output.mediaType]: [job.preview_output]
-            }
+              [job.preview_output.mediaType]: [job.preview_output],
+            },
           }
         : {})
     this.outputs = effectiveOutputs
@@ -148,15 +148,15 @@ export class TaskItemImpl {
         new TaskItemImpl(
           {
             ...this.job,
-            id: `${this.jobId}-${i}`
+            id: `${this.jobId}-${i}`,
           },
           {
             [output.nodeId]: {
-              [output.mediaType]: [output]
-            }
+              [output.mediaType]: [output],
+            },
           },
-          [output]
-        )
+          [output],
+        ),
     )
   }
 }

@@ -16,7 +16,7 @@ export function promotedHostInputs(node: LGraphNode): PromotedHostInput[] {
     const id = input.widgetId
     if (id)
       return [
-        { input, readValue: () => useWidgetValueStore().getWidget(id)?.value }
+        { input, readValue: () => useWidgetValueStore().getWidget(id)?.value },
       ]
     if (!input.widget) return []
     const owned = node.getWidgetFromSlot(input)

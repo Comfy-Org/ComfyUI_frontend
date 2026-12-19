@@ -34,11 +34,11 @@ const i18n = createI18n({
           left: 'LEFT',
           right: 'RIGHT',
           top: 'TOP',
-          bottom: 'BOTTOM'
-        }
-      }
-    }
-  }
+          bottom: 'BOTTOM',
+        },
+      },
+    },
+  },
 })
 
 type ApiMocks = Record<string, ReturnType<typeof vi.fn>>
@@ -48,7 +48,7 @@ const holder = vi.hoisted(() => ({
   viewMode: null as { value: string } | null,
   prompt: null as { value: string } | null,
   previewVisible: null as { value: boolean } | null,
-  api: null as ApiMocks | null
+  api: null as ApiMocks | null,
 }))
 
 const toolbarWidth = ref(600)
@@ -70,7 +70,7 @@ vi.mock<unknown>(
       handleMouseLeave: vi.fn(),
       setViewMode: vi.fn(),
       setPreviewVisible: vi.fn(),
-      setField: vi.fn()
+      setField: vi.fn(),
     }
     holder.state = state
     holder.viewMode = viewMode
@@ -83,14 +83,14 @@ vi.mock<unknown>(
         state,
         viewMode,
         prompt,
-        previewVisible
-      })
+        previewVisible,
+      }),
     }
-  }
+  },
 )
 
 const { appGraph } = vi.hoisted(() => ({
-  appGraph: { current: undefined as LGraph | undefined }
+  appGraph: { current: undefined as LGraph | undefined },
 }))
 
 vi.mock(import('@/scripts/app'), () => ({
@@ -101,8 +101,8 @@ vi.mock(import('@/scripts/app'), () => ({
     },
     get rootGraphOrUndefined() {
       return appGraph.current
-    }
-  })
+    },
+  }),
 }))
 vi.mock(import('@/utils/graphTraversalUtil'), { spy: true })
 
@@ -117,7 +117,7 @@ const SelectStub = defineComponent({
   name: 'Select',
   props: {
     modelValue: { type: String, default: '' },
-    open: { type: Boolean, default: false }
+    open: { type: Boolean, default: false },
   },
   emits: ['update:modelValue', 'update:open'],
   template: `
@@ -128,11 +128,11 @@ const SelectStub = defineComponent({
       <button data-testid="pick-close-up" @click="$emit('update:modelValue', 'closeUp')">close-up</button>
       <slot />
     </div>
-  `
+  `,
 })
 const Passthrough = defineComponent({
   name: 'SelectPassthrough',
-  template: '<slot />'
+  template: '<slot />',
 })
 
 function registerCameraAngleNode() {
@@ -153,7 +153,7 @@ function renderComponent(
   props: {
     widget?: ComponentWidget<string | object>
     widgetId?: ReturnType<typeof widgetId>
-  } = { widgetId: registerCameraAngleNode() }
+  } = { widgetId: registerCameraAngleNode() },
 ) {
   return render(CameraAngle, {
     props,
@@ -164,9 +164,9 @@ function renderComponent(
         SelectContent: Passthrough,
         SelectTrigger: Passthrough,
         SelectValue: Passthrough,
-        SelectItem: Passthrough
-      }
-    }
+        SelectItem: Passthrough,
+      },
+    },
   })
 }
 
@@ -182,7 +182,7 @@ describe('CameraAngle', () => {
     holder.previewVisible!.value = false
     toolbarWidth.value = 600
     vi.mocked(useElementSize).mockImplementation(() =>
-      fromPartial({ width: toolbarWidth, height: ref(400) })
+      fromPartial({ width: toolbarWidth, height: ref(400) }),
     )
     Object.values(api()).forEach((fn) => fn.mockClear())
   })
@@ -191,7 +191,7 @@ describe('CameraAngle', () => {
     const { unmount } = renderComponent()
     expect(getNodeByLocatorId).toHaveBeenCalledWith(
       expect.anything(),
-      createNodeLocatorId(null, toNodeId(7))
+      createNodeLocatorId(null, toNodeId(7)),
     )
     expect(api().initialize).toHaveBeenCalledOnce()
 
@@ -205,8 +205,8 @@ describe('CameraAngle', () => {
     const connectedAtCleanup: boolean[] = []
     api().cleanup.mockImplementationOnce(() =>
       connectedAtCleanup.push(
-        container instanceof HTMLElement && container.isConnected
-      )
+        container instanceof HTMLElement && container.isConnected,
+      ),
     )
 
     unmount()
@@ -217,7 +217,7 @@ describe('CameraAngle', () => {
   it('initializes the viewport for the node of a canvas DOM widget', () => {
     const node = new LGraphNode('CameraAngle')
     renderComponent({
-      widget: fromPartial<ComponentWidget<string | object>>({ node })
+      widget: fromPartial<ComponentWidget<string | object>>({ node }),
     })
 
     expect(getNodeByLocatorId).not.toHaveBeenCalled()
@@ -227,7 +227,7 @@ describe('CameraAngle', () => {
   it('initializes the viewport again for the node a reloaded graph holds', async () => {
     renderComponent()
     vi.mocked(getNodeByLocatorId).mockReturnValueOnce(
-      new LGraphNode('CameraAngle')
+      new LGraphNode('CameraAngle'),
     )
 
     dispatchGraphConfigured()
@@ -252,7 +252,7 @@ describe('CameraAngle', () => {
 
     expect(screen.getByRole('button', { name: 'Camera' })).toHaveAttribute(
       'aria-pressed',
-      'true'
+      'true',
     )
     await user.click(screen.getByRole('button', { name: 'Object' }))
 
@@ -271,14 +271,14 @@ describe('CameraAngle', () => {
     holder.viewMode!.value = 'object'
     await nextTick()
     expect(
-      screen.getByRole('button', { name: 'Show shot preview' })
+      screen.getByRole('button', { name: 'Show shot preview' }),
     ).toBeDisabled()
   })
 
   it('collapses the toolbar to icons when it gets narrow', async () => {
     renderComponent()
     expect(screen.getByRole('button', { name: 'Object' })).toHaveTextContent(
-      'Object'
+      'Object',
     )
 
     toolbarWidth.value = 300
@@ -287,14 +287,14 @@ describe('CameraAngle', () => {
     const button = screen.getByRole('button', { name: 'Object' })
     expect(button).not.toHaveTextContent('Object')
     expect(
-      screen.getByRole('button', { name: 'Show shot preview' })
+      screen.getByRole('button', { name: 'Show shot preview' }),
     ).not.toHaveTextContent('Preview')
   })
 
   it('shows the prompt that will be output', () => {
     renderComponent()
     expect(screen.getByTestId('camera-angle-prompt')).toHaveTextContent(
-      'front view eye-level shot medium shot'
+      'front view eye-level shot medium shot',
     )
   })
 

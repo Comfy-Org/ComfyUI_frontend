@@ -8,7 +8,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   deleteSkillPack,
   listSkillPacks,
-  SkillPacksApiError
+  SkillPacksApiError,
 } from '@/platform/skills/api/skillsApi'
 import type { SkillPack } from '@/platform/skills/types'
 import { useSkillPacks } from './useSkillPacks'
@@ -18,7 +18,7 @@ vi.mock(import('@/scripts/api'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 
 const i18n = createI18n({
@@ -26,7 +26,7 @@ const i18n = createI18n({
   locale: 'en',
   missingWarn: false,
   fallbackWarn: false,
-  messages: { en: { g: { error: 'error', unknownError: 'unknown-error' } } }
+  messages: { en: { g: { error: 'error', unknownError: 'unknown-error' } } },
 })
 
 const pack = {
@@ -36,7 +36,7 @@ const pack = {
   body: 'do the thing',
   body_hash: 'abc',
   created_at: '2026-08-22T00:00:00Z',
-  updated_at: '2026-08-22T00:00:00Z'
+  updated_at: '2026-08-22T00:00:00Z',
 } satisfies SkillPack
 
 function mountSkillPacks() {
@@ -46,9 +46,9 @@ function mountSkillPacks() {
       setup() {
         api = useSkillPacks()
         return () => null
-      }
+      },
     }),
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
   return api
 }
@@ -63,14 +63,14 @@ describe('useSkillPacks', () => {
     expect(reportError).toHaveBeenCalledWith(denied, {
       errorType: 'error_deleting_agent_skill_pack',
       surface: 'agent',
-      sentryMode: 'never'
+      sentryMode: 'never',
     })
   })
 
   it('reports a relisting cut off by an ended session to Datadog only', async () => {
     const denied = new SkillPacksApiError('invalid session cookie', 401)
     vi.mocked(deleteSkillPack).mockRejectedValueOnce(
-      new SkillPacksApiError('not found', 404)
+      new SkillPacksApiError('not found', 404),
     )
     vi.mocked(listSkillPacks).mockRejectedValueOnce(denied)
 
@@ -79,7 +79,7 @@ describe('useSkillPacks', () => {
     expect(reportError).toHaveBeenCalledWith(denied, {
       errorType: 'error_fetching_agent_skill_packs',
       surface: 'agent',
-      sentryMode: 'never'
+      sentryMode: 'never',
     })
   })
 
@@ -91,14 +91,14 @@ describe('useSkillPacks', () => {
 
     expect(reportError).toHaveBeenCalledWith(limited, {
       errorType: 'error_deleting_agent_skill_pack',
-      surface: 'agent'
+      surface: 'agent',
     })
   })
 
   it('reports a rate-limited relisting to Datadog only', async () => {
     const limited = new SkillPacksApiError('HTTP 429', 429)
     vi.mocked(deleteSkillPack).mockRejectedValueOnce(
-      new SkillPacksApiError('not found', 404)
+      new SkillPacksApiError('not found', 404),
     )
     vi.mocked(listSkillPacks).mockRejectedValueOnce(limited)
 
@@ -107,7 +107,7 @@ describe('useSkillPacks', () => {
     expect(reportError).toHaveBeenCalledWith(limited, {
       errorType: 'error_fetching_agent_skill_packs',
       surface: 'agent',
-      sentryMode: 'never'
+      sentryMode: 'never',
     })
   })
 
@@ -119,7 +119,7 @@ describe('useSkillPacks', () => {
 
     expect(reportError).toHaveBeenCalledWith(failure, {
       errorType: 'error_deleting_agent_skill_pack',
-      surface: 'agent'
+      surface: 'agent',
     })
   })
 })

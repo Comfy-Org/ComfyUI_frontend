@@ -25,7 +25,7 @@ export function parseAdmissionError(error: unknown) {
  */
 export function paymentRefusalReporting(
   error: unknown,
-  { reattached }: { reattached?: boolean } = {}
+  { reattached }: { reattached?: boolean } = {},
 ): ReportErrorOptions | undefined {
   const admission = parseAdmissionError(error)
   if (
@@ -43,7 +43,7 @@ export function paymentRefusalReporting(
       status: error.status,
       operation: error.operation,
       reason: admission.reason,
-      reattached
-    }
+      reattached,
+    },
   }
 }

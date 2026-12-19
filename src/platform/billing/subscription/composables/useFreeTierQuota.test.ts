@@ -9,13 +9,13 @@ const mockIsCloud = vi.hoisted(() => ({ value: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockIsCloud.value
-  }
+  },
 }))
 
 const mockCreditBadges = vi.hoisted<{ value: object[] }>(() => ({ value: [] }))
 vi.mock(import('@/scripts/app'))
 vi.mock<unknown>(import('@/systems/badgeSystem'), () => ({
-  graphCreditsBadges: () => mockCreditBadges.value
+  graphCreditsBadges: () => mockCreditBadges.value,
 }))
 
 describe('useFreeTierQuota', () => {
@@ -33,7 +33,7 @@ describe('useFreeTierQuota', () => {
     mockCreditBadges.value = []
     useRemoteConfigStore().acceptConfig(
       { free_tier_balance: { allowance: 5, used: 0, remaining: 5 } },
-      false
+      false,
     )
   })
 
@@ -80,7 +80,7 @@ describe('useFreeTierQuota', () => {
 
     useRemoteConfigStore().acceptConfig(
       { free_tier_balance: { allowance: 10, used: 7, remaining: 3 } },
-      false
+      false,
     )
     await nextTick()
 

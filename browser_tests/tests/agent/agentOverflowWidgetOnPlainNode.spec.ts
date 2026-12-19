@@ -12,7 +12,7 @@ test.describe(
   () => {
     test('applies the overflow value the pinned catalog cannot name', async ({
       page,
-      overflowPlainHost
+      overflowPlainHost,
     }) => {
       test.setTimeout(60_000)
 
@@ -38,13 +38,13 @@ test.describe(
 
       await test.step('the catalog-named widget applies, as it always did', async () => {
         await expect(
-          node.getByRole('spinbutton', { name: 'known' })
+          node.getByRole('spinbutton', { name: 'known' }),
         ).toHaveValue('11')
       })
 
       await test.step('the aliased widget applies instead of being dropped', async () => {
         await expect(
-          node.getByRole('spinbutton', { name: 'added_after_catalog' })
+          node.getByRole('spinbutton', { name: 'added_after_catalog' }),
         ).toHaveValue('99')
       })
 
@@ -52,16 +52,16 @@ test.describe(
         overflowPlainHost.socket.send(
           overflowPlainHost.doc.replaceDocumentWidgets(OVERFLOW_PLAIN_NODE_ID, [
             ['known', 12],
-            ['_extra_1', 77]
-          ])
+            ['_extra_1', 77],
+          ]),
         )
         await expect(
-          node.getByRole('spinbutton', { name: 'known' })
+          node.getByRole('spinbutton', { name: 'known' }),
         ).toHaveValue('12')
         await expect(
-          node.getByRole('spinbutton', { name: 'added_after_catalog' })
+          node.getByRole('spinbutton', { name: 'added_after_catalog' }),
         ).toHaveValue('77')
       })
     })
-  }
+  },
 )

@@ -4,7 +4,7 @@ import type {
   BillingCycle,
   PaymentIntentSource,
   SubscriptionCheckoutTier,
-  SubscriptionCheckoutType
+  SubscriptionCheckoutType,
 } from './vocabulary'
 
 export type BillingOperationBillingEvent = {

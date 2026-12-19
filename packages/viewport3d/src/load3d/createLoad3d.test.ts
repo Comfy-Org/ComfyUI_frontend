@@ -8,7 +8,7 @@ import { createLoad3d } from './createLoad3d'
 import type { Load3dHost } from './interfaces'
 
 const { rendererCtor } = vi.hoisted(() => ({
-  rendererCtor: vi.fn()
+  rendererCtor: vi.fn(),
 }))
 
 vi.mock(import('three'), { spy: true })
@@ -28,7 +28,7 @@ beforeEach(() => {
         return target
       },
       forceContextLoss() {},
-      dispose() {}
+      dispose() {},
     }
   }
   vi.spyOn(THREE, 'WebGLRenderer').mockImplementation(MockWebGLRenderer)
@@ -38,8 +38,8 @@ vi.mock(import('./SceneManager'), () => ({
   SceneManager: fromAny(
     class {
       scene = { __scene: true }
-    }
-  )
+    },
+  ),
 }))
 
 vi.mock(import('./CameraManager'), () => ({
@@ -48,28 +48,28 @@ vi.mock(import('./CameraManager'), () => ({
       activeCamera = { __camera: true }
       setControls = vi.fn()
       setupForModel = vi.fn()
-    }
-  )
+    },
+  ),
 }))
 
 vi.mock(import('./ControlsManager'), () => ({
   ControlsManager: fromAny(
     class {
       controls = { __controls: true }
-    }
-  )
+    },
+  ),
 }))
 
 vi.mock(import('./LightingManager'), () => ({
-  LightingManager: fromAny(class {})
+  LightingManager: fromAny(class {}),
 }))
 
 vi.mock(import('./HDRIManager'), () => ({
-  HDRIManager: fromAny(class {})
+  HDRIManager: fromAny(class {}),
 }))
 
 vi.mock(import('./ViewHelperManager'), () => ({
-  ViewHelperManager: fromAny(class {})
+  ViewHelperManager: fromAny(class {}),
 }))
 
 vi.mock(import('./SceneModelManager'), () => ({
@@ -89,15 +89,15 @@ vi.mock(import('./SceneModelManager'), () => ({
         getCurrentCapabilities: () => unknown,
         getBoundsFromAdapter: (model: unknown) => unknown,
         disposeModelViaAdapter: (model: unknown) => unknown,
-        getDefaultCameraPose: () => unknown
+        getDefaultCameraPose: () => unknown,
       ) {
         this.getCurrentCapabilities = getCurrentCapabilities
         this.getBoundsFromAdapter = getBoundsFromAdapter
         this.disposeModelViaAdapter = disposeModelViaAdapter
         this.getDefaultCameraPose = getDefaultCameraPose
       }
-    }
-  )
+    },
+  ),
 }))
 
 vi.mock(import('./LoaderManager'), () => ({
@@ -109,20 +109,20 @@ vi.mock(import('./LoaderManager'), () => ({
         _eventManager: unknown,
         _host: unknown,
         _adapters: unknown,
-        adapterRef: unknown
+        adapterRef: unknown,
       ) {
         this.adapterRefArg = adapterRef
       }
-    }
-  )
+    },
+  ),
 }))
 
 vi.mock(import('./RecordingManager'), () => ({
-  RecordingManager: fromAny(class {})
+  RecordingManager: fromAny(class {}),
 }))
 
 vi.mock(import('./AnimationManager'), () => ({
-  AnimationManager: fromAny(class {})
+  AnimationManager: fromAny(class {}),
 }))
 
 vi.mock(import('./GizmoManager'), () => ({
@@ -132,8 +132,8 @@ vi.mock(import('./GizmoManager'), () => ({
       getTransform = vi.fn(() => ({}))
       isEnabled = vi.fn(() => false)
       getMode = vi.fn(() => 'translate')
-    }
-  )
+    },
+  ),
 }))
 
 vi.mock(import('./Load3d'), () => ({
@@ -145,8 +145,8 @@ vi.mock(import('./Load3d'), () => ({
         this.deps = deps
         this.options = options
       }
-    }
-  )
+    },
+  ),
 }))
 
 type FakeAdapterRef = {
@@ -182,20 +182,20 @@ function makeAdapter(overrides: Partial<ModelAdapter> = {}): ModelAdapter {
     extensions: [],
     capabilities: DEFAULT_MODEL_CAPABILITIES,
     load: vi.fn().mockResolvedValue(null),
-    ...overrides
+    ...overrides,
   } satisfies ModelAdapter
 }
 
 const host: Load3dHost = {
   fetchApi: vi.fn(),
   getPLYEngine: () => 'threejs',
-  resolveImageURL: (uploadPath) => uploadPath
+  resolveImageURL: (uploadPath) => uploadPath,
 }
 
 describe('createLoad3d', () => {
   beforeEach(() => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      drawImage: vi.fn()
+      drawImage: vi.fn(),
     } as unknown as ReturnType<HTMLCanvasElement['getContext']>)
   })
 
@@ -216,7 +216,7 @@ describe('createLoad3d', () => {
     const instance = createLoad3d(
       container,
       host,
-      options
+      options,
     ) as unknown as FakeLoad3d
 
     expect(instance.options).toEqual(options)
@@ -237,18 +237,18 @@ describe('createLoad3d', () => {
     it('getCurrentCapabilities falls back to DEFAULT_MODEL_CAPABILITIES', () => {
       const instance = createLoad3d(
         createContainer(),
-        host
+        host,
       ) as unknown as FakeLoad3d
 
       expect(instance.deps.modelManager.getCurrentCapabilities()).toEqual(
-        DEFAULT_MODEL_CAPABILITIES
+        DEFAULT_MODEL_CAPABILITIES,
       )
     })
 
     it('getBoundsFromAdapter returns null', () => {
       const instance = createLoad3d(
         createContainer(),
-        host
+        host,
       ) as unknown as FakeLoad3d
       expect(instance.deps.modelManager.getBoundsFromAdapter({})).toBeNull()
     })
@@ -256,17 +256,17 @@ describe('createLoad3d', () => {
     it('disposeModelViaAdapter is a no-op', () => {
       const instance = createLoad3d(
         createContainer(),
-        host
+        host,
       ) as unknown as FakeLoad3d
       expect(() =>
-        instance.deps.modelManager.disposeModelViaAdapter({})
+        instance.deps.modelManager.disposeModelViaAdapter({}),
       ).not.toThrow()
     })
 
     it('getDefaultCameraPose returns null', () => {
       const instance = createLoad3d(
         createContainer(),
-        host
+        host,
       ) as unknown as FakeLoad3d
       expect(instance.deps.modelManager.getDefaultCameraPose()).toBeNull()
     })
@@ -276,7 +276,7 @@ describe('createLoad3d', () => {
     function withAdapter(adapter: ModelAdapter) {
       const instance = createLoad3d(
         createContainer(),
-        host
+        host,
       ) as unknown as FakeLoad3d
       instance.deps.adapterRef.current = adapter
       instance.deps.adapterRef.capabilities = adapter.capabilities
@@ -287,7 +287,7 @@ describe('createLoad3d', () => {
       const caps: ModelAdapterCapabilities = {
         ...DEFAULT_MODEL_CAPABILITIES,
         gizmoTransform: false,
-        materialModes: []
+        materialModes: [],
       }
       const instance = withAdapter(makeAdapter({ capabilities: caps }))
 
