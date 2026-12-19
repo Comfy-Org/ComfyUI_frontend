@@ -160,6 +160,10 @@ import {
   OnboardingTourEvents,
   TelemetryEvents
 } from '@comfyorg/telemetry/types'
+import {
+  IN_APP_SURVEY_EVENTS,
+  inAppSurveyProperties
+} from '@/platform/telemetry/utils/inAppSurvey'
 import { normalizeSurveyResponses } from '@/platform/telemetry/utils/surveyNormalization'
 
 const EXECUTION_EVENT_SOURCE = 'web-sdk'
@@ -194,12 +198,6 @@ function filterProactiveGreetingExposure(
   )
     return null
   return event
-}
-
-const IN_APP_SURVEY_EVENTS: Record<InAppSurveyStage, TelemetryEventName> = {
-  shown: TelemetryEvents.IN_APP_SURVEY_SHOWN,
-  sent: TelemetryEvents.IN_APP_SURVEY_SENT,
-  dismissed: TelemetryEvents.IN_APP_SURVEY_DISMISSED
 }
 
 const DEFAULT_DISABLED_EVENTS = [
@@ -816,21 +814,8 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     }
   }
 
-  trackInAppSurvey(
-    stage: InAppSurveyStage,
-    { surveyId, responses = {}, properties = {} }: InAppSurveyEvent
-  ): void {
-    const responseProperties = Object.fromEntries(
-      Object.entries(responses).map(([questionId, answer]) => [
-        `$survey_response_${questionId}`,
-        answer
-      ])
-    )
-    this.captureRaw(IN_APP_SURVEY_EVENTS[stage], {
-      ...properties,
-      ...responseProperties,
-      $survey_id: surveyId
-    })
+  trackInAppSurvey(stage: InAppSurveyStage, event: InAppSurveyEvent): void {
+    this.captureRaw(IN_APP_SURVEY_EVENTS[stage], inAppSurveyProperties(event))
   }
 
   trackEmailVerification(stage: 'opened' | 'requested' | 'completed'): void {

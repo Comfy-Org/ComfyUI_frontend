@@ -7275,6 +7275,16 @@
     "entryFailedReason": "ComfyUI could not start the agent: {reason}",
     "entryStartingReason": "ComfyUI is starting the agent: {reason}",
     "feedbackCaption": "Share feedback",
+    "npsSurvey": {
+      "label": "Agent feedback question",
+      "question": "How likely are you to recommend Comfy Agent to a friend or colleague?",
+      "scoreGroup": "Score from 0 to 10",
+      "scoreLabel": "{score} out of 10",
+      "low": "Not likely",
+      "high": "Very likely",
+      "reasonLabel": "What is the main reason for your score? (optional)",
+      "send": "Send"
+    },
     "creditsUsed": "Agent used {credits} credit | Agent used {credits} credits",
     "freeUseNoticeLabel": "Free use notice",
     "firstChatFreeNotice": "Try your first chat for free!",

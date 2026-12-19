@@ -39,6 +39,7 @@ import type { AgentPanelView } from '@/workbench/extensions/agent/stores/agent/a
 import type { HistoryGroups } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 
 import AgentFeedbackCaption from './AgentFeedbackCaption.vue'
+import AgentNpsCard from './AgentNpsCard.vue'
 import AgentPanelChatControls from './AgentPanelChatControls.vue'
 import AgentSkillsScreen from './AgentSkillsScreen.vue'
 import AgentSyncRetryAlert from './AgentSyncRetryAlert.vue'
@@ -185,6 +186,7 @@ const emit = defineEmits<{
 
 const openingChat = computed(() => openingWorkflowName !== undefined)
 const boundToTab = computed(() => !workflowDetached && activeTab !== null)
+const turnInFlight = computed(() => streaming || submitting)
 
 const detachedChatUnavailable = computed(
   () => workflowDetached && sessionId !== null && !targetRestoring
@@ -590,6 +592,7 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
             :limit="visibleOwnLimit"
             @dismiss="dismissOwnLimitWait"
           />
+          <AgentNpsCard :paused="turnInFlight" />
           <Composer
             ref="composerRef"
             :streaming

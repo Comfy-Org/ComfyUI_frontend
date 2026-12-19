@@ -110,6 +110,7 @@ import { useAgentModelSelectionStore } from './stores/agent/agentModelSelectionS
 import { normalizeModelThreadId } from './stores/agent/modelSelectionState'
 import type { OffscreenBlankSendFailure } from './composables/agent/useAgentSession'
 import { useAgentTabSignals } from './composables/agent/useAgentTabSignals'
+import { recordAgentNpsCompletedTurn } from './services/agent/agentNpsSurvey'
 import { useBillingIdentity } from './composables/useBillingIdentity'
 import { useAgentConsent } from './composables/agent/useAgentConsent'
 import { useAgentWorkflowResolver } from './composables/agent/useAgentWorkflowResolver'
@@ -976,6 +977,7 @@ const { activeTurnId: conversationTurnId } = storeToRefs(conversationStore)
 
 conversationStore.setTurnTabResolver(turnTab)
 const { clearTurnSignals } = useAgentTabSignals({ onIdentityChange })
+conversationStore.onTurnCompleted(() => recordAgentNpsCompletedTurn())
 
 const boundCanvasNodeCount = ref(0)
 function readBoundCanvasNodeCount(): void {
