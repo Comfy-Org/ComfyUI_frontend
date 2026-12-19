@@ -6,7 +6,67 @@ import path from 'node:path'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { z } from 'zod'
 
+import type { LayoutData } from '../../browser_tests/reporters/nodes2Acceptance/layout'
+import {
+  surveyed,
+  widget
+} from '../../browser_tests/reporters/nodes2Acceptance/layoutTestData'
 import { writeReportFile } from '../../browser_tests/reporters/nodes2Acceptance/reportFiles'
+
+const root = path.resolve(import.meta.dirname, '../..')
+
+function runReporter(
+  spec: string,
+  env: Record<string, string>,
+  layout: LayoutData[] = []
+) {
+  const directory = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'acceptance-reporter-')
+  )
+  onTestFinished(() => fs.rmSync(directory, { recursive: true, force: true }))
+  const output = path.join(directory, 'external-output')
+  fs.symlinkSync(
+    path.join(root, 'node_modules'),
+    path.join(directory, 'node_modules')
+  )
+  fs.writeFileSync(path.join(directory, 'package.json'), '{"type":"module"}')
+  fs.writeFileSync(
+    path.join(directory, 'playwright.config.ts'),
+    `export default {
+      testDir: '.', retries: 1, workers: 1,
+      tsconfig: ${JSON.stringify(path.join(root, 'browser_tests/tsconfig.json'))},
+      reporter: [[${JSON.stringify(path.join(root, 'browser_tests/reporters/nodes2AcceptanceReporter.ts'))}]],
+      projects: [{ name: 'nodes2-acceptance' }]
+    }`
+  )
+  fs.writeFileSync(path.join(directory, 'acceptance.spec.ts'), spec)
+  fs.mkdirSync(path.join(output, 'layout', 'data'), { recursive: true })
+  for (const data of layout)
+    fs.writeFileSync(
+      path.join(output, 'layout', 'data', `${data.pack}.json`),
+      JSON.stringify(data)
+    )
+  const result = spawnSync(
+    path.join(root, 'node_modules/.bin/playwright'),
+    ['test', '--config', path.join(directory, 'playwright.config.ts')],
+    {
+      cwd: directory,
+      encoding: 'utf8',
+      timeout: 20_000,
+      env: {
+        ...process.env,
+        NODES2_ACCEPTANCE_RUN: 'retry',
+        NODES2_ACCEPTANCE_REPORT_DIR: output,
+        NODES2_ACCEPTANCE_BUILD: 'abc',
+        ...env
+      }
+    }
+  )
+  return {
+    status: result.status,
+    read: (file: string) => fs.readFileSync(path.join(output, file), 'utf8')
+  }
+}
 
 it('keeps published evidence intact when a replacement write fails', () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'acceptance-write-'))
@@ -26,27 +86,7 @@ it.for(['failed', 'timedOut'] as const)(
   'retains a %s attempt when its retry passes',
   { timeout: 30_000 },
   (status) => {
-    const root = path.resolve(import.meta.dirname, '../..')
-    const directory = fs.mkdtempSync(
-      path.join(os.tmpdir(), 'acceptance-retry-')
-    )
-    onTestFinished(() => fs.rmSync(directory, { recursive: true, force: true }))
-    fs.symlinkSync(
-      path.join(root, 'node_modules'),
-      path.join(directory, 'node_modules')
-    )
-    fs.writeFileSync(path.join(directory, 'package.json'), '{"type":"module"}')
-    fs.writeFileSync(
-      path.join(directory, 'playwright.config.ts'),
-      `export default {
-        testDir: '.', retries: 1, workers: 1,
-        tsconfig: ${JSON.stringify(path.join(root, 'browser_tests/tsconfig.json'))},
-        reporter: [[${JSON.stringify(path.join(root, 'browser_tests/reporters/nodes2AcceptanceReporter.ts'))}]],
-        projects: [{ name: 'nodes2-acceptance' }]
-      }`
-    )
-    fs.writeFileSync(
-      path.join(directory, 'retry.spec.ts'),
+    const run = runReporter(
       `import { test, expect } from '@playwright/test'
       test.describe('Node input acceptance: classic', () => {
         test('widget rows are 20 px tall', () => {})
@@ -61,68 +101,78 @@ it.for(['failed', 'timedOut'] as const)(
             expect(24).toBe(20)
           }
         })
-      })`
-    )
-    const result = spawnSync(
-      path.join(root, 'node_modules/.bin/playwright'),
-      ['test', '--config', path.join(directory, 'playwright.config.ts')],
+      })`,
       {
-        cwd: directory,
-        encoding: 'utf8',
-        timeout: 20_000,
-        env: {
-          ...process.env,
-          NODES2_ACCEPTANCE_RUN: 'retry',
-          NODES2_ACCEPTANCE_REPORT_DIR: path.join(directory, 'external-output'),
-          NODES2_ACCEPTANCE_BUILD: 'abc',
-          NODES2_ACCEPTANCE_COMPAT_PACK: '',
-          NODES2_ACCEPTANCE_UPSTREAM_PATCHES: '/patches'
-        }
+        NODES2_ACCEPTANCE_COMPAT_PACK: '',
+        NODES2_ACCEPTANCE_UPSTREAM_PATCHES: '/patches'
       }
     )
-    expect(result.status).toBe(0)
+    expect(run.status).toBe(0)
     const data = z
       .object({
         mode: z.string(),
         tests: z.array(z.object({ status: z.string() }))
       })
-      .parse(
-        JSON.parse(
-          fs.readFileSync(
-            path.join(directory, 'external-output/data/nodes2-acceptance.json'),
-            'utf8'
-          )
-        )
-      )
+      .parse(JSON.parse(run.read('data/nodes2-acceptance.json')))
     expect(data.mode).toBe('Run B')
     expect(data.tests.map((test) => test.status)).toEqual([
       'passed',
       status,
       'passed'
     ])
-    expect(
-      fs.readFileSync(
-        path.join(directory, 'external-output/report.html'),
-        'utf8'
-      )
-    ).toContain(`inconsistent across repeated runs (${status}, passed)`)
-    expect(
-      fs.readFileSync(
-        path.join(directory, 'external-output/report.html'),
-        'utf8'
-      )
-    ).toContain('Frontend abc (Run B: upstream patches applied) · generated')
-    const index = fs.readFileSync(
-      path.join(directory, 'external-output/index.html'),
-      'utf8'
+    expect(run.read('report.html')).toContain(
+      `inconsistent across repeated runs (${status}, passed)`
     )
+    expect(run.read('report.html')).toContain(
+      'Frontend abc (Run B: upstream patches applied) · generated'
+    )
+    const index = run.read('index.html')
     expect(index).toContain('href="./report.html"')
     expect(index).toContain('abc (Run B: upstream patches applied)')
-    expect(
-      fs.readFileSync(
-        path.join(directory, 'external-output/acceptance.html'),
-        'utf8'
-      )
-    ).toContain('abc (Run B: upstream patches applied)')
+    expect(run.read('acceptance.html')).toContain(
+      'abc (Run B: upstream patches applied)'
+    )
+  }
+)
+
+it.for([
+  { mode: 'Run A', fresh: false },
+  { mode: 'plain', fresh: true }
+] as const)(
+  "triages a pack's stand-ins under the mode its survey ran in: $mode",
+  { timeout: 30_000 },
+  ({ mode, fresh }) => {
+    const layout = (pack: string, data: Partial<LayoutData>): LayoutData => ({
+      pack,
+      commit: 'abc',
+      finishedAt: '2026-12-18T00:00:00Z',
+      nodes: [],
+      ...data
+    })
+    const run = runReporter(
+      `import { test } from '@playwright/test'
+      test('a plain run', () => {})`,
+      {
+        NODES2_ACCEPTANCE_COMPAT_PACK: '',
+        NODES2_ACCEPTANCE_UPSTREAM_PATCHES: ''
+      },
+      [
+        layout('a-plain-pack', { mode: 'plain' }),
+        layout('comfyui-mixlab-nodes', {
+          mode,
+          nodes: [
+            {
+              ...surveyed({}, { widgets: [widget({ visible: false })] }),
+              type: 'SvgImage',
+              nodes2Type: 'SvgImage (Compat)'
+            }
+          ]
+        })
+      ]
+    )
+
+    expect(run.status).toBe(0)
+    expect(run.read('acceptance.html').includes('New difference')).toBe(fresh)
+    expect(run.read('layout.html').includes('New, needs triage')).toBe(fresh)
   }
 )

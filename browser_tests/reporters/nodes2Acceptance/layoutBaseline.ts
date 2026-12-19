@@ -84,14 +84,14 @@ export function readBaseline(json: {
 /** The type ComfyCompatibilityNodes gives the stand-in it registers for a node. */
 export const STAND_IN_TYPE = / \(Compat\)$/
 
-/** The entries that apply to a layout run: a stand-in's apply only in Run A, where Nodes 2.0 measures the stand-in. */
+/** The entries that apply to a layout run: a stand-in's apply only to a pack surveyed in Run A, where Nodes 2.0 measures the stand-in. */
 export const baselineForRun = (
   baseline: BaselineEntry[],
-  mode: RunMode | undefined
+  modeOf: (pack: string) => RunMode | undefined
 ) =>
-  mode === 'Run A'
-    ? baseline
-    : baseline.filter((entry) => !STAND_IN_TYPE.test(entry.type))
+  baseline.filter(
+    (entry) => modeOf(entry.pack) === 'Run A' || !STAND_IN_TYPE.test(entry.type)
+  )
 
 /** Whether a baseline entry is about this surveyed node, under its own type or its Nodes 2.0 stand-in's. */
 export const entryMatches = (

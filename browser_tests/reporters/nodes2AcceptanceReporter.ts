@@ -103,11 +103,13 @@ function readJsonFiles<T>(dataDir: string): T[] {
 const readAllProjectData = () =>
   readJsonFiles<ProjectData>(path.join(OUTPUT_DIR, 'data'))
 
-const runBaseline = (layout: LayoutData[]) =>
-  baselineForRun(
+function runBaseline(layout: LayoutData[]) {
+  const surveyedIn = new Map(layout.map((data) => [data.pack, data.mode]))
+  return baselineForRun(
     readBaseline(layoutBaseline),
-    layout.find((data) => data.mode)?.mode
+    (pack) => surveyedIn.get(pack) ?? runModeFrom(process.env)
   )
+}
 
 function writeLayoutGallery() {
   const layout = readJsonFiles<LayoutData>(

@@ -365,7 +365,7 @@ describe('acceptanceItems', () => {
     ({ mode, expected }) => {
       const baseline = baselineForRun(
         [broken({ type: 'Broken Node (Compat)' })],
-        mode
+        () => mode
       )
       const node = triageNode(
         PACK,
