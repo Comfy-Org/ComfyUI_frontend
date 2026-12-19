@@ -108,10 +108,15 @@ export const useAppModeStore = defineStore('appMode', () => {
         })
       }
     }
+    const seenInputIds = new Set<LinearInput[0]>()
     return {
       inputs: rawInputs
         .map((input) => upgradeAndValidateInput(input, rootGraph))
-        .filter((entry): entry is LinearInput => entry !== null),
+        .filter((entry): entry is LinearInput => {
+          if (entry === null || seenInputIds.has(entry[0])) return false
+          seenInputIds.add(entry[0])
+          return true
+        }),
       outputs: rawOutputs.flatMap((nodeId) => {
         const parsedNodeId = parseNodeId(nodeId)
         if (!parsedNodeId) return []

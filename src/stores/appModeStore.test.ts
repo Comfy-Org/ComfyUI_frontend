@@ -254,6 +254,22 @@ describe('appModeStore', () => {
       expect(store.selectedInputs).toEqual([[entityPrompt, 'prompt']])
     })
 
+    it('keeps one entry when two saved ids resolve to the same widget', () => {
+      nodeWithWidgets(1, ['prompt'])
+      const copiedFrom = '22222222-2222-4222-8222-222222222222'
+
+      store.loadSelections({
+        inputs: [
+          [`${copiedFrom}:1:prompt` as WidgetId, 'prompt', { height: 150 }],
+          [entityPrompt, 'prompt']
+        ]
+      })
+
+      expect(store.selectedInputs).toEqual([
+        [entityPrompt, 'prompt', { height: 150 }]
+      ])
+    })
+
     it('drops legacy entries whose widget no longer exists', () => {
       nodeWithWidgets(1, ['prompt'])
 
