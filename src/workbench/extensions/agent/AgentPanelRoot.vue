@@ -787,6 +787,7 @@ const {
   isStreaming,
   sendDismissesAsk,
   checkUnconfirmedSend,
+  settleBeforeDelete,
   status,
   notices,
   threadId,
@@ -1716,8 +1717,9 @@ function onComposerSend(
   handleComposerSend(text, attachments, references)
 }
 
-function onDeletePendingSend(clientMessageId: string): void {
-  discardPendingSend(clientMessageId)
+async function onDeletePendingSend(clientMessageId: string): Promise<void> {
+  if (await settleBeforeDelete(clientMessageId))
+    discardPendingSend(clientMessageId)
 }
 
 function matchesNodeAskWorkflow(

@@ -13747,6 +13747,72 @@ describe('AgentPanelRoot sending while a run card waits', () => {
     )
   })
 
+  it('brings the card back when an unconfirmed message sent over it is deleted', async () => {
+    let historyUp = false
+    respondToFetch({}, () => json(200, {}))
+    respondToFetch({ method: 'POST', url: /\/messages/ }, () =>
+      Promise.reject(new TypeError('Failed to fetch'))
+    )
+    respondToFetch({ method: 'GET', url: /\/threads\/th-1\/messages/ }, () =>
+      historyUp
+        ? json(200, [
+            {
+              id: 'turn-approval-user',
+              thread_id: 'th-1',
+              seq: 1,
+              role: 'user',
+              status: 'complete',
+              turn_id: 'turn-approval',
+              content: { text: 'run it' }
+            },
+            {
+              id: 'turn-approval',
+              thread_id: 'th-1',
+              seq: 2,
+              role: 'assistant',
+              status: 'streaming',
+              turn_id: 'turn-approval',
+              content: { text: '' },
+              pending_ask: {
+                message_id: 'turn-approval',
+                ask_id: 'turn-approval:call-1',
+                kind: 'run_approval',
+                context: { workflow_id: 'workflow-1' },
+                prompt: 'Run it?',
+                options: [
+                  { id: 'run', label: 'Run' },
+                  { id: 'cancel', label: 'Cancel' }
+                ],
+                min_selections: 1,
+                max_selections: 1,
+                allow_other: false
+              }
+            }
+          ])
+        : json(503, { error: 'unavailable' })
+    )
+    showRunCard()
+    await typeInComposer('make it red instead')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await screen.findByText(
+      'Could not check whether the server received your message.'
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(
+      await screen.findByText(
+        'Could not check whether the server received your message.'
+      )
+    ).toBeVisible()
+
+    historyUp = true
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+    expect(await screen.findByRole('button', { name: 'Run' })).toBeVisible()
+    await waitFor(() =>
+      expect(screen.queryByText('make it red instead')).not.toBeInTheDocument()
+    )
+  })
+
   it('queues behind a message already waiting instead of dismissing the card', async () => {
     respondToFetch({}, () => json(200, {}))
     showRunCard()

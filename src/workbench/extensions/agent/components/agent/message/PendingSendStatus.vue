@@ -148,6 +148,7 @@ const failedStatusText = computed(() => {
         type="button"
         variant="muted-textonly"
         size="sm"
+        :disabled="failure.check === 'running'"
         @click="emit('deletePending', pending.clientMessageId)"
       >
         {{ t('g.delete') }}

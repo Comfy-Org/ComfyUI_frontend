@@ -83,6 +83,7 @@ describe('PendingSendStatus', () => {
     expect(
       screen.getByRole('button', { name: t('agent.sendCheckAgain') })
     ).toBeDisabled()
+    expect(screen.getByRole('button', { name: t('g.delete') })).toBeDisabled()
   })
 
   it('disables Retry when retryDisabled is true', () => {

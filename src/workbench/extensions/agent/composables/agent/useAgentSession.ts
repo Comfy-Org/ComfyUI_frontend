@@ -830,7 +830,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
   let unsubscribe: (() => void) | null = null
   let unsubscribeStatus: (() => void) | null = null
   let unsubscribeSnapshotSettled: (() => void) | null = null
-  let unsubscribeStoppedSend: (() => void) | undefined
   let stopDeferredApprovalWatch: (() => void) | null = null
   let ownedGeneration = 0
   let connection: SocketConnection = 'initial'
@@ -1117,9 +1116,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     initializeWorkflowContext(initialThreadId !== null)
     unsubscribe = events.subscribe(onRaw)
     if (events.onStatus) unsubscribeStatus = events.onStatus(onStatus)
-    unsubscribeStoppedSend = conversationStore.onStoppedSendFound(
-      ({ method }) => void stopActiveTurn(method)
-    ).off
     unsubscribeSnapshotSettled = conversationStore.onSnapshotTurnSettled(
       (turn) => void reconcileSettledSnapshotTurn(turn)
     ).off
@@ -1412,6 +1408,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       conversationStore.latestWorkflowId
     )
     rememberSnapshotTurn(conversationStore.activeTurnId)
+    applySavedStop()
     reconcileLiveTurns('hydrate')
     readyThreadId.value = threadId
   }
@@ -1948,7 +1945,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     unsubscribe?.()
     unsubscribeStatus?.()
     unsubscribeSnapshotSettled?.()
-    unsubscribeStoppedSend?.()
     unsubscribe = null
     unsubscribeStatus = null
     unsubscribeSnapshotSettled = null
@@ -2764,7 +2760,22 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return false
   }
 
-  async function checkUnconfirmedSend(sendId: string): Promise<void> {
+  function applySavedStop(): void {
+    const stop = conversationStore.takeActiveTurnStop()
+    if (stop) void stopActiveTurn(stop.method)
+  }
+
+  async function settleBeforeDelete(sendId: string): Promise<boolean> {
+    const send = conversationStore.getPendingSend(sendId)
+    return (
+      send?.failure?.check === undefined ||
+      conversationStore.activeAskOpen ||
+      !conversationStore.wasSentOverActiveTurn(send) ||
+      (await checkUnconfirmedSend(sendId))
+    )
+  }
+
+  async function checkUnconfirmedSend(sendId: string): Promise<boolean> {
     const send = conversationStore.getPendingSend(sendId)
     if (
       send?.failure?.check !== 'ready' ||
@@ -2774,7 +2785,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       !canReattachRefusal(send.origin) ||
       conversationStore.hasSendingForOrigin(send.origin)
     )
-      return
+      return false
     const { origin } = send
     const acceptedAtCheck = acceptedTurns
     conversationStore.failPendingSend(sendId, {
@@ -2790,7 +2801,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         !conversationStore.hasSendingForOrigin(origin)
     )
     const unmatched = conversationStore.getPendingSend(sendId)?.failure
-    if (unmatched === undefined) return
+    if (unmatched === undefined) return loaded
     conversationStore.failPendingSend(sendId, {
       ...unmatched,
       check: 'ready',
@@ -2798,6 +2809,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         loaded ? 'agent.sendNotReceived' : 'agent.sendCheckFailed'
       )
     })
+    return loaded
   }
 
   function isServer404DeletedSend(
@@ -2902,7 +2914,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     accepted,
     threadAtSend,
     generation,
-    dismissedAskIds
+    dismissedAskIds,
+    sentOverCard
   }: {
     sendId: string
     origin: PendingSendOrigin
@@ -2912,6 +2925,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     threadAtSend: string
     generation: number
     dismissedAskIds: string[]
+    sentOverCard: boolean
   }): Promise<false> {
     releaseDisownedWorkflow(sentContext, error)
     let conflict: { reattached: boolean } | null = null
@@ -2929,14 +2943,17 @@ export function useAgentSession(deps: AgentSessionDeps) {
         generation,
         dismissedAskIds
       })
-      if (conflict === null)
+      if (conflict === null) {
         recordFailedPendingSend(
           sendId,
           origin,
-          unconfirmed && dismissedAskIds.length > 0
+          unconfirmed && sentOverCard
             ? unconfirmedSendOverCard()
             : classifySendFailure(error)
         )
+        conversationStore.matchFailedSendsToShownChat()
+        applySavedStop()
+      }
     }
     reportRejectedSend(error, accepted, conflict?.reattached)
     void checkUnconfirmedSend(sendId)
@@ -3446,6 +3463,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const threadSourceAtSend = readThreadSource(origin)
     let sentContext: WorkflowTurnContext | undefined
     let dismissedAskIds: string[] = []
+    let sentOverCard = false
     let accepted = false
     inFlightSends.set(sendId, {
       origin,
@@ -3510,6 +3528,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         workspaceIdAtSend,
         modelSelectionAtSend,
         beforeDispatch: () => {
+          sentOverCard = dismissAsk && origin.kind === 'thread'
           dismissedAskIds = dismissIfSentOverCard(dismissAsk, origin)
         }
       })
@@ -3543,7 +3562,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
         accepted,
         threadAtSend,
         generation,
-        dismissedAskIds
+        dismissedAskIds,
+        sentOverCard
       })
     } finally {
       finishInFlightSend(sendId)
@@ -4588,6 +4608,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         if (opened || outlivedItsNavigation()) {
           activateLoadedThread(threadId)
           conversationStore.resumeBackgroundTurn()
+          applySavedStop()
         }
         return opened
       },
@@ -6100,6 +6121,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     stop,
     sendMessage,
     checkUnconfirmedSend,
+    settleBeforeDelete,
     stopTurn,
     answerAsk,
     answeringAskIds: computed(() => answeringAskIds.value),
