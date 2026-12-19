@@ -14,6 +14,7 @@ import type {
   SubscriptionCommandResult
 } from '@comfyorg/account-core/billing'
 import { useBillingClient, useCheckout } from '@comfyorg/account-ui/billing'
+import Button from '@comfyorg/design-system/button/Button'
 
 import { useHostedCopy } from '@/composables/useHostedCopy'
 import { awaitBillingWebStripeKey } from '@/config/stripeKey'
@@ -53,11 +54,21 @@ onBeforeUnmount(() => cancelFlow.abandoned())
 
 const allowed = ref<BillingCapabilities | undefined>()
 const confirmingCancel = ref(false)
-const cancelTrigger = ref<HTMLButtonElement | null>(null)
-const confirmCancelAction = ref<HTMLButtonElement | null>(null)
+const cancelTrigger = ref<InstanceType<typeof Button> | null>(null)
+const confirmCancelAction = ref<InstanceType<typeof Button> | null>(null)
 const busy = ref(false)
 const notice = ref<string | undefined>()
 const failure = ref<string | undefined>()
+
+function focusCancelTrigger() {
+  const element = cancelTrigger.value?.$el
+  if (element instanceof HTMLButtonElement) element.focus()
+}
+
+function focusConfirmCancelAction() {
+  const element = confirmCancelAction.value?.$el
+  if (element instanceof HTMLButtonElement) element.focus()
+}
 
 async function readCapabilities(forceRefresh = false) {
   const result = await capabilities.read({ forceRefresh })
@@ -94,19 +105,18 @@ async function settle(
   }
 }
 
-/** The trigger is replaced by these controls, so the keyboard has to follow. */
 async function askToCancel() {
   confirmingCancel.value = true
   cancelFlow.intent()
   await nextTick()
-  confirmCancelAction.value?.focus()
+  focusConfirmCancelAction()
 }
 
 async function keepPlan() {
   confirmingCancel.value = false
   cancelFlow.abandoned()
   await nextTick()
-  cancelTrigger.value?.focus()
+  focusCancelTrigger()
 }
 
 async function cancelSubscription() {
@@ -142,46 +152,46 @@ async function resubscribe() {
         {{ t('hosted.subscription.cancelConfirm') }}
       </p>
       <div class="flex gap-2">
-        <button
+        <Button
           ref="confirmCancelAction"
-          type="button"
+          variant="destructive"
+          class="h-11 px-5 text-base font-semibold"
           :disabled="busy"
-          class="h-11 cursor-pointer rounded-lg bg-destructive px-5 font-semibold text-background disabled:cursor-not-allowed disabled:opacity-40"
           @click="cancelSubscription"
         >
           {{ t('hosted.subscription.cancelConfirmAction') }}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="secondary"
+          class="h-11 px-5 text-base"
           :disabled="busy"
-          class="h-11 cursor-pointer rounded-lg bg-secondary px-5 font-medium text-foreground disabled:cursor-not-allowed disabled:opacity-40"
           @click="keepPlan"
         >
           {{ t('hosted.subscription.keepPlan') }}
-        </button>
+        </Button>
       </div>
     </div>
 
     <div v-else class="flex gap-2">
-      <button
+      <Button
         v-if="allowed?.can_cancel"
         ref="cancelTrigger"
-        type="button"
+        variant="secondary"
+        class="h-11 px-5 text-base"
         :disabled="busy"
-        class="h-11 cursor-pointer rounded-lg bg-secondary px-5 font-medium text-foreground disabled:cursor-not-allowed disabled:opacity-40"
         @click="askToCancel"
       >
         {{ t('hosted.subscription.cancel') }}
-      </button>
-      <button
+      </Button>
+      <Button
         v-if="allowed?.can_reactivate"
-        type="button"
+        variant="inverted"
+        class="h-11 px-5 text-base font-semibold"
         :disabled="busy"
-        class="h-11 cursor-pointer rounded-lg bg-foreground px-5 font-semibold text-background disabled:cursor-not-allowed disabled:opacity-40"
         @click="resubscribe"
       >
         {{ t('hosted.subscription.resubscribe') }}
-      </button>
+      </Button>
     </div>
   </section>
 </template>
