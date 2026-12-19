@@ -840,6 +840,75 @@ describe('useWidgetValueStore', () => {
     })
   })
 
+  describe('node cleanup', () => {
+    it('clearNode removes widgets that left the node order or were renamed', () => {
+      const store = useWidgetValueStore()
+      const nodeId = toNodeId('node-1')
+      const kept = widgetId(graphA, nodeId, 'kept')
+      const dropped = widgetId(graphA, nodeId, 'dropped')
+      const renamed = widgetId(graphA, nodeId, 'renamed')
+      store.registerWidget(kept, state('number', 1))
+      store.registerWidget(dropped, state('number', 2))
+      store.registerWidget(seedA, state('number', 3))
+      store.renameWidget(seedA, renamed)
+      store.replaceNodeWidgetOrder(graphA, nodeId, [kept, renamed])
+
+      store.clearNode(graphA, nodeId)
+
+      expect(store.getWidget(kept)).toBeUndefined()
+      expect(store.getWidget(dropped)).toBeUndefined()
+      expect(store.getWidget(renamed)).toBeUndefined()
+      expect(store.getWidget(seedA)).toBeUndefined()
+    })
+
+    it('clearNode does not scan the widgets of other nodes', () => {
+      const store = useWidgetValueStore()
+      for (let i = 0; i < 50; i++) {
+        store.registerWidget(
+          widgetId(graphA, toNodeId(`other-${i}`), 'seed'),
+          state('number', i)
+        )
+      }
+      store.registerWidget(seedA, state('number', 1))
+      const iterated: number[] = []
+      const record = function (this: Map<unknown, unknown>) {
+        iterated.push(this.size)
+      }
+      const entries = Map.prototype.entries
+      const iterator = Map.prototype[Symbol.iterator]
+      const forEach = Map.prototype.forEach
+      const spies = [
+        vi.spyOn(Map.prototype, 'entries').mockImplementation(function (
+          this: Map<unknown, unknown>
+        ) {
+          record.call(this)
+          return entries.call(this)
+        }),
+        vi.spyOn(Map.prototype, Symbol.iterator).mockImplementation(function (
+          this: Map<unknown, unknown>
+        ) {
+          record.call(this)
+          return iterator.call(this)
+        }),
+        vi.spyOn(Map.prototype, 'forEach').mockImplementation(function (
+          this: Map<unknown, unknown>,
+          ...args: Parameters<Map<unknown, unknown>['forEach']>
+        ) {
+          record.call(this)
+          return forEach.apply(this, args)
+        })
+      ]
+      try {
+        store.clearNode(graphA, toNodeId('node-1'))
+      } finally {
+        for (const spy of spies) spy.mockRestore()
+      }
+
+      expect(store.getWidget(seedA)).toBeUndefined()
+      expect(Math.max(0, ...iterated)).toBeLessThan(50)
+    })
+  })
+
   describe('un-keyable widget ids', () => {
     // A custom node can register a widget with an empty/malformed name (spacer,
     // header, preview, button). Such an id cannot be keyed; the store must
