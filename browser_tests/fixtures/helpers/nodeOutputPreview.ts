@@ -8,6 +8,10 @@ export const addSaveVideo = async (comfyPage: ComfyPage) =>
   (await comfyPage.nodeOps.addNode('SaveVideo', undefined, { x: 300, y: 150 }))
     .id
 
+export const addSaveImage = async (comfyPage: ComfyPage) =>
+  (await comfyPage.nodeOps.addNode('SaveImage', undefined, { x: 300, y: 150 }))
+    .id
+
 export const output = (filename: string): NodeExecutionOutput => ({
   images: [{ filename, subfolder: '', type: 'output' }],
   animated: [true]

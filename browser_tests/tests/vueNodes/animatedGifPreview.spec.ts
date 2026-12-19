@@ -5,26 +5,22 @@ import {
   comfyPageFixture
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
-import { output } from '@e2e/fixtures/helpers/nodeOutputPreview'
-import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
+import { addSaveImage, output } from '@e2e/fixtures/helpers/nodeOutputPreview'
+import {
+  mockViewFiles,
+  transparentGif
+} from '@e2e/fixtures/utils/viewFileMocks'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 
 const test = mergeTests(comfyPageFixture, webSocketFixture)
 
 const GIF = 'animation.gif'
-const position = { x: 300, y: 150 }
 
 test.describe('Animated gif output preview', () => {
   test.beforeEach(async ({ comfyPage }) => {
     await mockViewFiles(comfyPage.page, {
-      [GIF]: {
-        contentType: 'image/gif',
-        body: Buffer.from(
-          'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
-          'base64'
-        )
-      }
+      [GIF]: { contentType: 'image/gif', body: transparentGif }
     })
   })
 
@@ -33,11 +29,7 @@ test.describe('Animated gif output preview', () => {
     getWebSocket
   }) => {
     const execution = new ExecutionHelper(comfyPage, await getWebSocket())
-    const { id } = await comfyPage.nodeOps.addNode(
-      'PreviewImage',
-      undefined,
-      position
-    )
+    const id = await addSaveImage(comfyPage)
 
     const jobId = await execution.run()
     execution.executed(jobId, id, output(GIF))
@@ -46,14 +38,19 @@ test.describe('Animated gif output preview', () => {
       .poll(() =>
         comfyPage.page.evaluate((nodeId) => {
           window.app!.canvas.setDirty(true, true)
-          const node = window.app!.graph.getNodeById(nodeId)
-          return {
-            media: node?.previewMediaType,
-            loaded: (node?.imgs?.[0]?.naturalWidth ?? 0) > 0
-          }
+          const preview = window
+            .app!.graph.getNodeById(nodeId)
+            ?.widgets?.find((w) => w.name === '$$comfy_animation_preview')
+          const img =
+            preview &&
+            'element' in preview &&
+            preview.element instanceof HTMLElement
+              ? preview.element.querySelector('img')
+              : null
+          return !!img?.isConnected && img.naturalWidth > 0
         }, id)
       )
-      .toEqual({ media: 'image', loaded: true })
+      .toBe(true)
   })
 
   test(
@@ -61,18 +58,14 @@ test.describe('Animated gif output preview', () => {
     { tag: '@vue-nodes' },
     async ({ comfyPage, getWebSocket }) => {
       const execution = new ExecutionHelper(comfyPage, await getWebSocket())
-      const { id } = await comfyPage.nodeOps.addNode(
-        'PreviewImage',
-        undefined,
-        position
-      )
+      const id = await addSaveImage(comfyPage)
       const node = new VueNodeFixture(comfyPage.vueNodes.getNodeLocator(id))
 
       const jobId = await execution.run()
       execution.executed(jobId, id, output(GIF))
 
+      await expect(node.imagePreview.getByTestId('main-image')).toBeVisible()
       await node.waitForImageLoaded(GIF)
-      await expect(node.root.locator('video')).toHaveCount(0)
     }
   )
 })

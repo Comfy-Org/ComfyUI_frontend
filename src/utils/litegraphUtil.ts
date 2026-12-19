@@ -55,7 +55,7 @@ export function isVideoNode(node: LGraphNode | undefined): node is VideoNode {
 }
 
 /**
- * Check if output data indicates animated content (animated webp/png or video).
+ * Check if output data indicates animated content (an animated image or video).
  */
 export function isAnimatedOutput(
   output: Pick<ExecutedWsMessage['output'], 'animated'> | undefined

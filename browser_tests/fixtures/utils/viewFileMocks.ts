@@ -9,6 +9,11 @@ export const transparentPng = Buffer.from(
   'base64'
 )
 
+export const transparentGif = Buffer.from(
+  'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+  'base64'
+)
+
 export async function mockViewFiles(
   page: Page,
   filesByName: Readonly<Partial<Record<string, ViewFile>>>
