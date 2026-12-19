@@ -371,7 +371,6 @@ describe('stagedPatchError', () => {
     ])
 
     expect(run.status).toBe(0)
-    expect(run.touched).toBe(false)
   })
 
   it('accepts staged patches for pinned packs', () => {

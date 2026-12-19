@@ -136,12 +136,14 @@ it.for(['failed', 'timedOut'] as const)(
 )
 
 it.for([
-  { mode: 'Run A', fresh: false },
-  { mode: 'plain', fresh: true }
+  { survey: 'Run A', run: 'plain', other: 'plain', fresh: false },
+  { survey: 'plain', run: 'plain', other: 'Run A', fresh: true },
+  { survey: undefined, run: 'Run A', other: 'plain', fresh: false },
+  { survey: undefined, run: 'plain', other: 'Run A', fresh: true }
 ] as const)(
-  "triages a pack's stand-ins under the mode its survey ran in: $mode",
+  "triages a pack's stand-ins under the mode its survey ran in: surveyed in $survey, run is $run",
   { timeout: 30_000 },
-  ({ mode, fresh }) => {
+  ({ survey, run: runMode, other, fresh }) => {
     const layout = (pack: string, data: Partial<LayoutData>): LayoutData => ({
       pack,
       commit: 'abc',
@@ -151,15 +153,15 @@ it.for([
     })
     const run = runReporter(
       `import { test } from '@playwright/test'
-      test('a plain run', () => {})`,
+      test('a run', () => {})`,
       {
-        NODES2_ACCEPTANCE_COMPAT_PACK: '',
+        NODES2_ACCEPTANCE_COMPAT_PACK: runMode === 'Run A' ? '/compat' : '',
         NODES2_ACCEPTANCE_UPSTREAM_PATCHES: ''
       },
       [
-        layout('a-plain-pack', { mode: 'plain' }),
+        layout('another-pack', { mode: other }),
         layout('comfyui-mixlab-nodes', {
-          mode,
+          mode: survey,
           nodes: [
             {
               ...surveyed({}, { widgets: [widget({ visible: false })] }),

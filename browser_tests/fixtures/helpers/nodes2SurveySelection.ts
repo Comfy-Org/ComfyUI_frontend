@@ -31,6 +31,7 @@ const SAMPLE_PER_PACK = 5
 const MAX_PER_PACK = 60
 const SCRIPT_EXTENSIONS = ['.js', '.mjs']
 const SKIPPED_FOLDERS = new Set(['node_modules', '.git', 'docs', 'tests'])
+
 /** The pack's node types the baseline records as broken; a stand-in's entry names the node it stands in for. */
 export const knownBrokenTypes = (
   entries: readonly { pack: string; type: string; status: string }[],
