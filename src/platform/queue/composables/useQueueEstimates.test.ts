@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type { JobState } from '@/platform/queue/presentation/queueDisplay'
 
-import { formatElapsedTime, useQueueEstimates } from './useQueueEstimates'
+import { useQueueEstimates } from './useQueueEstimates'
 import type { UseQueueEstimatesOptions } from './useQueueEstimates'
 
 type QueueStore = UseQueueEstimatesOptions['queueStore']
@@ -75,15 +75,6 @@ const createHarness = (options?: HarnessOptions) => {
     nowRef
   }
 }
-
-describe('formatElapsedTime', () => {
-  it('formats elapsed milliseconds and clamps negatives to zero', () => {
-    expect(formatElapsedTime(0)).toBe('0m 0s')
-    expect(formatElapsedTime(61000)).toBe('1m 1s')
-    expect(formatElapsedTime(90000)).toBe('1m 30s')
-    expect(formatElapsedTime(-5000)).toBe('0m 0s')
-  })
-})
 
 describe('useQueueEstimates', () => {
   it('only shows parallel queued stats for pending jobs seen with multiple runners', () => {
@@ -214,13 +205,13 @@ describe('useQueueEstimates', () => {
     harness.jobStateRef.value = 'running'
     harness.nowRef.value = 4000
 
-    expect(harness.timeElapsedValue.value).toBe('0m 3s')
+    expect(harness.timeElapsedValue.value).toBe('3.000s')
 
     harness.jobStateRef.value = 'pending'
     harness.firstSeenRef.value = 2000
     harness.nowRef.value = 5000
 
-    expect(harness.timeElapsedValue.value).toBe('0m 3s')
+    expect(harness.timeElapsedValue.value).toBe('3.000s')
 
     harness.taskRef.value = null
     harness.firstSeenRef.value = undefined
