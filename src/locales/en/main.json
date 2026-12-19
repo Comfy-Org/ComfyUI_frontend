@@ -1275,6 +1275,10 @@
     "updateComfyUIStartedDetail": "ComfyUI update has been queued. Please wait...",
     "updateComfyUISuccess": "Update Complete",
     "updateComfyUISuccessDetail": "ComfyUI has been updated. Rebooting...",
+    "updateComfyUIUpToDate": "Already Up to Date",
+    "updateComfyUIUpToDateDetail": "ComfyUI is already up to date.",
+    "updateComfyUINotUpdated": "ComfyUI was not updated: {reason}",
+    "updateComfyUIConnectionLost": "The connection to the server was lost before the update finished, so ComfyUI was not restarted. Check the server log to see whether it was updated.",
     "updateComfyUIFailed": "Failed to update ComfyUI. Please try again."
   },
   "releaseToast": {
