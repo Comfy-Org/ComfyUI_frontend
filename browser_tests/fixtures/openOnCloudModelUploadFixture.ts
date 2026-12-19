@@ -60,7 +60,13 @@ async function mockComfyCloud(
           missing_models:
             stored && ++checksAfterStorage > 1
               ? []
-              : [{ folder: 'loras', name: LOCAL_MODEL_FILE.name }]
+              : [
+                  {
+                    folder: 'loras',
+                    name: LOCAL_MODEL_FILE.name,
+                    requires_deployment: false
+                  }
+                ]
         }
       } satisfies CheckCloudCompatibilityResponse
     })

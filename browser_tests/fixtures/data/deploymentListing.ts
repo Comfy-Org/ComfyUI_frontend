@@ -20,6 +20,7 @@ const LEGACY_BROWSER_DEPLOYMENT: WorkspaceDeployment = {
 
 export const DEPLOYMENT_LISTING: WorkspaceDeploymentList = {
   builds_visible: true,
+  pick_required: false,
   picked_deployment_id: 'dep-legacy-browser',
   pick_source: 'browser',
   items: [LEGACY_BROWSER_DEPLOYMENT]
@@ -85,6 +86,7 @@ export const STOPPED_BUILD_DEPLOYMENT_ID = 'dep-stopped-build'
 
 export const STOPPED_BUILD_LISTING: WorkspaceDeploymentList = {
   builds_visible: true,
+  pick_required: false,
   pick_source: 'browser',
   items: [
     {

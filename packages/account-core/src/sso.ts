@@ -29,7 +29,6 @@ export type SsoDiscovery =
       readonly kind: 'sso'
       /** False for an organization in optional mode, which only offers SSO. */
       readonly required: boolean
-      readonly organizationName?: string
     }
   | { readonly kind: 'not-sso' }
   | { readonly kind: 'invalid-email' }
@@ -46,10 +45,7 @@ export interface DiscoverSsoOptions {
 
 function fromResponse(body: SsoDiscoverResponse): SsoDiscovery {
   if (!body.sso) return { kind: 'not-sso' }
-  const required = body.required ?? true
-  return body.organization_name === undefined
-    ? { kind: 'sso', required }
-    : { kind: 'sso', required, organizationName: body.organization_name }
+  return { kind: 'sso', required: body.required ?? true }
 }
 
 /** How the person reached discover: the SSO entry, or an email sign-in or sign-up. */

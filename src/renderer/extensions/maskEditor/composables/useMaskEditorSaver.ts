@@ -29,6 +29,7 @@ export function useMaskEditorSaver() {
     if (!sourceNode || !dataStore.inputData) {
       throw new Error('No source node or input data')
     }
+    const { sourceRef } = dataStore.inputData
 
     try {
       const outputData = await prepareOutputData()
@@ -36,7 +37,7 @@ export function useMaskEditorSaver() {
 
       await updateNodePreview(sourceNode, outputData)
 
-      await uploadAllLayers(outputData)
+      await uploadAllLayers(outputData, sourceRef)
 
       updateNodeWithServerReferences(sourceNode, outputData)
 
@@ -82,12 +83,16 @@ export function useMaskEditorSaver() {
     }
   }
 
-  async function uploadAllLayers(outputData: EditorOutputData): Promise<void> {
+  async function uploadAllLayers(
+    outputData: EditorOutputData,
+    sourceRef: ImageRef
+  ): Promise<void> {
     const actualMaskedRef = await uploadLayer(outputData.maskedImage)
     const actualPaintRef = await uploadLayer(outputData.paintLayer)
     const actualPaintedRef = await uploadLayer(outputData.paintedImage)
     const actualPaintedMaskedRef = await uploadLayer(
-      outputData.paintedMaskedImage
+      outputData.paintedMaskedImage,
+      sourceRef
     )
 
     outputData.maskedImage.ref = actualMaskedRef
@@ -96,11 +101,17 @@ export function useMaskEditorSaver() {
     outputData.paintedMaskedImage.ref = actualPaintedMaskedRef
   }
 
-  async function uploadLayer(layer: EditorOutputLayer): Promise<ImageRef> {
+  async function uploadLayer(
+    layer: EditorOutputLayer,
+    originalRef?: ImageRef
+  ): Promise<ImageRef> {
     const formData = new FormData()
     formData.append('image', layer.blob, layer.ref.filename)
     formData.append('type', 'input')
     formData.append('subfolder', CLIPSPACE_SUBFOLDER)
+    if (originalRef) {
+      formData.append('original_ref', JSON.stringify(originalRef))
+    }
 
     const response = await api.fetchApi('/upload/image', {
       method: 'POST',

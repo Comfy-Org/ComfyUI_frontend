@@ -9,6 +9,7 @@ import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import type { ComfyHubPublishFormData } from '@/platform/workflow/sharing/types/comfyHubTypes'
+import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 
 import ComfyHubPublishDialog from '@/platform/workflow/sharing/components/publish/ComfyHubPublishDialog.vue'
@@ -94,6 +95,7 @@ vi.mock<unknown>(
   })
 )
 
+vi.mock(import('@/composables/useErrorHandling'))
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
 
 function setActiveWorkflow(workflow: Partial<LoadedComfyWorkflow>) {
@@ -106,6 +108,10 @@ function createTestI18n() {
     locale: 'en',
     messages: {
       en: {
+        shareWorkflow: {
+          workflowNameLabel: 'Workflow name',
+          saveButton: 'Save workflow'
+        },
         comfyHubPublish: {
           title: 'Publish to Comfy Workflows',
           publishFailedTitle: 'Publish failed',
@@ -125,10 +131,6 @@ function createTestI18n() {
 async function flushPromises() {
   await new Promise((r) => setTimeout(r, 0))
 }
-
-beforeEach(() => {
-  vi.mocked(useWorkflowStore().saveWorkflow).mockResolvedValue(undefined)
-})
 
 describe('ComfyHubPublishDialog', () => {
   const onClose = vi.fn()
@@ -236,6 +238,98 @@ describe('ComfyHubPublishDialog', () => {
     expect(mockOpenProfileCreationStep).toHaveBeenCalledOnce()
     expect(mockCloseProfileCreationStep).toHaveBeenCalledOnce()
     expect(onClose).not.toHaveBeenCalled()
+  })
+
+  describe('saving an unsaved workflow', () => {
+    const temporaryWorkflow = {
+      path: 'workflows/Unsaved Workflow.json',
+      filename: 'Unsaved Workflow',
+      directory: 'workflows',
+      isTemporary: true,
+      isModified: false
+    }
+
+    async function saveAs(name: string) {
+      const nameInput = screen.getByRole('textbox', { name: 'Workflow name' })
+      await userEvent.clear(nameInput)
+      await userEvent.type(nameInput, name)
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Save workflow' })
+      )
+      await flushPromises()
+    }
+
+    beforeEach(() => {
+      setActiveWorkflow(temporaryWorkflow)
+    })
+
+    it('saves under the typed name and moves on to the wizard', async () => {
+      vi.mocked(useWorkflowService().saveWorkflowAs).mockImplementation(
+        async (_, options) => {
+          setActiveWorkflow({
+            ...temporaryWorkflow,
+            path: `workflows/${options?.filename}.json`,
+            isTemporary: false
+          })
+          return true
+        }
+      )
+      renderComponent()
+      await flushPromises()
+
+      await saveAs('portrait')
+
+      expect(mockGetPublishStatus).toHaveBeenCalledWith(
+        'workflows/portrait.json'
+      )
+      expect(screen.getByTestId('publish')).toBeInTheDocument()
+    })
+
+    it('keeps the save step and the typed name when the save is declined', async () => {
+      vi.mocked(useWorkflowService().saveWorkflowAs).mockResolvedValue(false)
+      renderComponent()
+      await flushPromises()
+
+      await saveAs('portrait')
+
+      expect(
+        screen.getByRole('textbox', { name: 'Workflow name' })
+      ).toHaveValue('portrait')
+    })
+
+    it('drops the folder from the name once a declined save has moved the workflow there', async () => {
+      vi.mocked(useWorkflowService().saveWorkflowAs).mockImplementation(
+        async () => {
+          setActiveWorkflow({
+            ...temporaryWorkflow,
+            path: 'workflows/clients/portrait.json',
+            directory: 'workflows/clients',
+            filename: 'portrait'
+          })
+          return false
+        }
+      )
+      renderComponent()
+      await flushPromises()
+
+      await saveAs('clients/portrait')
+
+      expect(
+        screen.getByRole('textbox', { name: 'Workflow name' })
+      ).toHaveValue('portrait')
+      expect(mockGetPublishStatus).not.toHaveBeenCalled()
+    })
+
+    it('hands a failed save to the shared error handler', async () => {
+      const failure = new Error('Error storing user data file')
+      vi.mocked(useWorkflowService().saveWorkflowAs).mockRejectedValue(failure)
+      renderComponent()
+      await flushPromises()
+
+      await saveAs('portrait')
+
+      expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledWith(failure)
+    })
   })
 
   it('closes dialog after successful publish', async () => {

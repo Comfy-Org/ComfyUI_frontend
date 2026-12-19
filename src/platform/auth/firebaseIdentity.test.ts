@@ -1,7 +1,7 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { FirebaseApp } from 'firebase/app'
 import type { Auth, User } from 'firebase/auth'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock(import('firebase/app'), { spy: true })
 vi.mock(import('firebase/auth'))
@@ -63,7 +63,9 @@ describe('firebaseIdentity', () => {
     window.history.replaceState({}, '', '/')
   })
 
-  it('initializes the default app from the remote config present at initialize(), not at import, reading localStorage, then the IndexedDB store vuefire persisted sessions in, then session storage, with the popup resolver', async () => {
+  it('initializes the default app from the remote config present at initialize(), not at import, reading localStorage, then the IndexedDB store vuefire persisted sessions in, then session storage, with the popup resolver, leaving other localStorage keys as they were', async () => {
+    localStorage.clear()
+    localStorage.setItem('existing-setting', 'keep')
     const sdk = await loadFresh()
     const { firebaseIdentity, initializeApp, initializeAuth } = sdk
     vi.mocked(initializeApp).mockReturnValue(defaultApp)
@@ -81,6 +83,104 @@ describe('firebaseIdentity', () => {
     expect(initializeApp).toHaveBeenCalledWith(RUNTIME_CONFIG, '[DEFAULT]')
     expectPersistenceHierarchy(sdk)
     expect(firebaseIdentity.currentUser()).toBe(signedIn)
+    expect(Object.keys(localStorage)).toEqual(['existing-setting'])
+    expect(localStorage.getItem('existing-setting')).toBe('keep')
+    localStorage.clear()
+  })
+
+  describe('when localStorage is nearly full', () => {
+    const USER_KEY = `firebase:authUser:${RUNTIME_CONFIG.apiKey}:[DEFAULT]`
+
+    beforeEach(() => {
+      localStorage.clear()
+      const setItem = localStorage.setItem.bind(localStorage)
+      vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+        if (value.length > 1024) {
+          throw new DOMException('quota', 'QuotaExceededError')
+        }
+        setItem(key, value)
+      })
+    })
+
+    afterEach(() => {
+      localStorage.clear()
+    })
+
+    async function initializedPersistence() {
+      const sdk = await loadFresh()
+      vi.mocked(sdk.initializeApp).mockReturnValue(defaultApp)
+      vi.mocked(sdk.initializeAuth).mockReturnValue(fromPartial<Auth>({}))
+      const remoteConfigStore = sdk.useRemoteConfigStore()
+      remoteConfigStore.acceptConfig(
+        { ...remoteConfigStore.config, firebase_config: RUNTIME_CONFIG },
+        false
+      )
+      sdk.firebaseIdentity.initialize()
+      const persistence = vi.mocked(sdk.initializeAuth).mock.lastCall?.[1]
+        ?.persistence
+      assert(Array.isArray(persistence))
+      return { sdk, persistence }
+    }
+
+    it('puts IndexedDB first when localStorage holds no signed-in user, so a session saved in IndexedDB is restored in place instead of failing its move into localStorage', async () => {
+      const { sdk, persistence } = await initializedPersistence()
+
+      expect(persistence).toHaveLength(3)
+      expect(persistence[0]).toBe(sdk.indexedDBLocalPersistence)
+      expect(persistence[1]).toBe(sdk.browserLocalPersistence)
+      expect(persistence[2]).toBe(sdk.browserSessionPersistence)
+      expect(Object.keys(localStorage)).toEqual([])
+    })
+
+    it('keeps localStorage first when it already holds the signed-in user, so a session another open tab owns is never moved out from under it', async () => {
+      localStorage.setItem(USER_KEY, '{"uid":"user-1"}')
+
+      const { sdk, persistence } = await initializedPersistence()
+
+      expect(persistence[0]).toBe(sdk.browserLocalPersistence)
+      expect(persistence[1]).toBe(sdk.indexedDBLocalPersistence)
+      expect(localStorage.setItem).toHaveBeenCalledTimes(1)
+      expect(Object.keys(localStorage)).toEqual([USER_KEY])
+    })
+  })
+
+  describe('with room in localStorage', () => {
+    beforeEach(() => {
+      localStorage.clear()
+    })
+
+    afterEach(() => {
+      localStorage.clear()
+    })
+
+    it('keeps localStorage first and leaves no probe key behind when the probe write succeeds', async () => {
+      const sdk = await loadFresh()
+      vi.mocked(sdk.initializeApp).mockReturnValue(defaultApp)
+      vi.mocked(sdk.initializeAuth).mockReturnValue(fromPartial<Auth>({}))
+      const remoteConfigStore = sdk.useRemoteConfigStore()
+      remoteConfigStore.acceptConfig(
+        { ...remoteConfigStore.config, firebase_config: RUNTIME_CONFIG },
+        false
+      )
+      localStorage.setItem('unrelated', 'kept')
+
+      sdk.firebaseIdentity.initialize()
+
+      const persistence = vi.mocked(sdk.initializeAuth).mock.lastCall?.[1]
+        ?.persistence
+      assert(Array.isArray(persistence))
+      expect(persistence[0]).toBe(sdk.browserLocalPersistence)
+      expect(Object.keys(localStorage)).toEqual(['unrelated'])
+    })
+  })
+
+  it('writes nothing to localStorage on import, before Auth initializes', async () => {
+    const setItem = vi.spyOn(localStorage, 'setItem')
+
+    await loadFresh()
+
+    expect(setItem).not.toHaveBeenCalled()
+    setItem.mockRestore()
   })
 
   it.for([{ dev: true }, { dev: false }])(

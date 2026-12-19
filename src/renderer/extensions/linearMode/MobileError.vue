@@ -12,6 +12,8 @@ import { resolveRunErrorMessage } from '@/platform/workflowErrors/errorCatalog/e
 import { buildSupportUrl } from '@/platform/support/config'
 import { useAppModeStore } from '@/stores/appModeStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 defineEmits<{ navigateControls: [] }>()
 
@@ -19,6 +21,8 @@ const { t } = useI18n()
 const appModeStore = useAppModeStore()
 const { setMode } = useAppMode()
 const executionErrorStore = useExecutionErrorStore()
+const errorOverlayStore = useErrorOverlayStore()
+const canvasStore = useCanvasStore()
 const { buildDocsUrl, staticUrls } = useExternalLink()
 const { allErrorGroups } = useErrorGroups('')
 const { copyToClipboard } = useCopyToClipboard()
@@ -35,14 +39,18 @@ const inputNodeIds = computed(() => {
   return ids
 })
 
+const surfacedNodeErrors = computed(
+  () => executionErrorStore.viewedDiagnostics?.surfacedNodeErrors ?? null
+)
+
 const accessibleNodeErrors = computed(() =>
-  Object.keys(executionErrorStore.surfacedNodeErrors ?? {}).filter((k) =>
+  Object.keys(surfacedNodeErrors.value ?? {}).filter((k) =>
     inputNodeIds.value.has(k)
   )
 )
 const accessibleErrors = computed(() =>
   accessibleNodeErrors.value.flatMap((k) => {
-    const nodeError = executionErrorStore.surfacedNodeErrors?.[k]
+    const nodeError = surfacedNodeErrors.value?.[k]
     if (!nodeError) return []
 
     return nodeError.errors.flatMap((error) => {
@@ -177,7 +185,7 @@ function copy(obj: unknown) {
       <Button
         variant="textonly"
         size="lg"
-        @click="executionErrorStore.dismissErrorOverlay()"
+        @click="errorOverlayStore.dismissErrorOverlay(canvasStore.rootGraphId)"
       >
         {{ t('g.dismiss') }}
       </Button>

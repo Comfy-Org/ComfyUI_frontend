@@ -237,6 +237,40 @@ describe('useMaskEditorSaver', () => {
     ])
   })
 
+  it('sends the edit source as original_ref with only the painted-masked upload', async () => {
+    await useMaskEditorSaver().save()
+
+    const originalRefs = vi
+      .mocked(api.fetchApi)
+      .mock.calls.map(([, init]) =>
+        init?.body instanceof FormData
+          ? init.body.get('original_ref')
+          : undefined
+      )
+    expect(originalRefs).toEqual([
+      null,
+      null,
+      null,
+      JSON.stringify({ filename: 'original.png', subfolder: '', type: 'input' })
+    ])
+  })
+
+  it('keeps the saved image as original_ref when the editor closes mid-save', async () => {
+    const respond = vi.mocked(api.fetchApi).getMockImplementation()
+    vi.mocked(api.fetchApi).mockImplementation(async (route, init) => {
+      mockDataStore.inputData = null
+      return respond!(route, init)
+    })
+
+    await useMaskEditorSaver().save()
+
+    const lastUpload = vi.mocked(api.fetchApi).mock.lastCall?.[1]?.body
+    if (!(lastUpload instanceof FormData)) throw new Error('Missing upload')
+    expect(lastUpload.get('original_ref')).toBe(
+      JSON.stringify({ filename: 'original.png', subfolder: '', type: 'input' })
+    )
+  })
+
   it('references the saved image by filename when the server flattens subfolders', async () => {
     vi.mocked(api.fetchApi).mockImplementation(async () =>
       Response.json({

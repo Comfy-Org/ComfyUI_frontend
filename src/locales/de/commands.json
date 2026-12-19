@@ -47,6 +47,9 @@
   "Comfy_Canvas_CopySelected": {
     "label": "Kopieren"
   },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "Canvas-Link-Sichtbarkeit umschalten"
+  },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "Ausgewählte Elemente löschen"
   },
@@ -88,6 +91,9 @@
   },
   "Comfy_Canvas_SelectAll": {
     "label": "Alle auswählen"
+  },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "Ausgaben der ausgewählten Nodes in benannte Links umwandeln"
   },
   "Comfy_Canvas_ShowSelectedLinks": {
     "label": "Ausgewählte Verbindungen anzeigen"

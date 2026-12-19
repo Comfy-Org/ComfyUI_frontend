@@ -1223,8 +1223,7 @@ describe('UnifiedPricingTable past-due notice', () => {
     vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
     useBillingContext().renewalInvoice = computed(() => ({
       amount_due: 2000,
-      currency: 'usd',
-      hosted_invoice_url: 'https://invoice.stripe.test/i'
+      currency: 'usd'
     }))
   }
 

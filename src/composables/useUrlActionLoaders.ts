@@ -311,7 +311,8 @@ function sweepStep(
 const PAYMENT_LINK_NAMESPACES = [
   PRESERVED_QUERY_NAMESPACES.WORKSPACE,
   PRESERVED_QUERY_NAMESPACES.TOPUP,
-  PRESERVED_QUERY_NAMESPACES.PRICING
+  PRESERVED_QUERY_NAMESPACES.PRICING,
+  PRESERVED_QUERY_NAMESPACES.SETTINGS
 ]
 
 const STARTUP_ACTION_NAMESPACES = [
@@ -440,7 +441,7 @@ function buildUrlActionSteps(
     const loader = loaders.settingsUrlLoader
     laterSteps.push({
       failureMessage: 'Failed to load settings panel from URL:',
-      run: () => loader.loadSettingsFromUrl()
+      run: () => loader.loadSettingsFromUrl(paymentLinkGate())
     })
   }
   if (loaders.assetsUrlLoader) {

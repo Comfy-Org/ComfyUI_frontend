@@ -38,6 +38,7 @@ jobs:
           ALGOLIA_API_KEY: ${{ secrets.ALGOLIA_API_KEY }}
           ENABLE_MINIFY: 'true'
           USE_PROD_CONFIG: 'true'
+          GENERATE_SOURCEMAP: 'false'
         run: |
           pnpm install --frozen-lockfile
           pnpm build
@@ -71,10 +72,12 @@ jobs:
           mkdir -p comfyui_frontend_package/comfyui_frontend_package/static/
           cp -r dist/* comfyui_frontend_package/comfyui_frontend_package/static/
       - name: Build pypi package
-        run: python -m build
+        run: python -m build --wheel
         working-directory: comfyui_frontend_package
         env:
           COMFYUI_FRONTEND_VERSION: ${{ format('{0}.dev{1}', needs.build.outputs.version, inputs.devVersion) }}
+      - name: Verify pypi package
+        run: python3 tools/ci/src/cicd/verify-pypi-wheel.py comfyui_frontend_package/dist
       - name: Publish pypi package
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:

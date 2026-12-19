@@ -57,7 +57,7 @@ test.describe(
       const compatibility = await checkCloudCompatibility()
       expect(compatibility.missing_node_types).toEqual([])
       expect(compatibility.missing_models).toEqual([
-        { folder: 'checkpoints', name: checkpoint }
+        { folder: 'checkpoints', name: checkpoint, requires_deployment: false }
       ])
 
       await expect(openOnCloudDialog.missingModelHeading).toBeVisible()
