@@ -74,7 +74,7 @@ describe('useReleaseService', () => {
       const result = await service.getReleases({
         project: 'comfyui',
         current_version: '1.0.0',
-        form_factor: 'desktop-windows'
+        form_factor: 'desktop-win'
       })
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith('/releases', {
@@ -82,7 +82,7 @@ describe('useReleaseService', () => {
         params: {
           project: 'comfyui',
           current_version: '1.0.0',
-          form_factor: 'desktop-windows'
+          form_factor: 'desktop-win'
         },
         signal: undefined,
         headers: undefined
