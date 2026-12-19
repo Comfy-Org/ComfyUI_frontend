@@ -143,6 +143,7 @@ import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
 import { resolveAssetViewer } from '@/platform/assets/utils/assetViewer'
 import { isCloud } from '@/platform/distribution/types'
 import { supportsWorkflowMetadata } from '@/platform/workflow/utils/workflowExtractionUtil'
+import { parseAssetTimestamp } from '@/platform/assets/utils/assetTimestamp'
 
 const KIND_LABEL_KEYS: Record<AssetViewerKind, string> = {
   image: 'assetDetails.kind.image',
@@ -156,8 +157,6 @@ const KIND_LABEL_KEYS: Record<AssetViewerKind, string> = {
 
 const SECTION_LABEL =
   'm-0 text-xs font-medium tracking-wider text-white/70 uppercase'
-
-const HAS_TIME_ZONE = /(?:Z|[+-]\d{2}:?\d{2})$/i
 
 const {
   asset,
@@ -224,9 +223,7 @@ async function openAsWorkflow() {
 }
 
 const createdAt = computed(() => {
-  const value = asset.created_at
-  const asUtc = HAS_TIME_ZONE.test(value) ? value : `${value}Z`
-  const time = Date.parse(asUtc)
+  const time = parseAssetTimestamp(asset.created_at)
   return Number.isNaN(time) ? undefined : time
 })
 

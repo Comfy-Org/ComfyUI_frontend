@@ -53,6 +53,7 @@ import type { PagedList } from '@/utils/pagedList'
 
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
+import { parseAssetTimestamp } from '@/platform/assets/utils/assetTimestamp'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { isAbortError } from '@/utils/typeGuardUtil'
 
@@ -340,7 +341,8 @@ export const useAssetsStore = defineStore('assets', () => {
         modelStateByCategory.value.get(libraryCategory)?.assets.values() ?? []
       ).sort(
         (a, b) =>
-          Date.parse(b.created_at) - Date.parse(a.created_at) ||
+          parseAssetTimestamp(b.created_at) -
+            parseAssetTimestamp(a.created_at) ||
           (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)
       )
       const keyFor = (category: string, asset: AssetItem) =>
