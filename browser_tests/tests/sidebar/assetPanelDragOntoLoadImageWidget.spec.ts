@@ -14,7 +14,7 @@ import { TestIds } from '@e2e/fixtures/selectors'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 
 test.describe(
-  'Asset panel drag onto an existing Load Image widget',
+  'Asset panel drag onto an existing Load Image widget (PM-1407)',
   { tag: ['@vue-nodes', '@cloud'] },
   () => {
     test.beforeEach(async ({ comfyPage }) => {

@@ -476,7 +476,8 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
       await test.step('boolean=false renders blue', async () => {
         await glsl.simulateExecutionOutput(ws)
         await glsl.waitForBlobSrc()
-        await glsl.expectEveryPixelToBe([0, 0, 255, 255], 2)
+        const rgba16fToPngBlueDrift = 2
+        await glsl.expectEveryPixelToBe([0, 0, 255, 255], rgba16fToPngBlueDrift)
       })
 
       await test.step('toggling boolean=true re-renders red', async () => {
@@ -553,7 +554,7 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
       )
     })
 
-    test('reflects promoted host widget edits in the preview', async ({
+    test('reflects promoted host widget edits in the preview (#13875)', async ({
       comfyPage,
       getWebSocket
     }) => {

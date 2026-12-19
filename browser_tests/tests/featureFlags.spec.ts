@@ -19,9 +19,11 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
   test('Client and server exchange feature flags on connection', async ({
     comfyPage
   }) => {
-    const newPage = await comfyPage.page.context().newPage()
+    const freshPageCapturingInitialConnection = await comfyPage.page
+      .context()
+      .newPage()
 
-    await newPage.addInitScript(() => {
+    await freshPageCapturingInitialConnection.addInitScript(() => {
       window.__capturedMessages = {
         clientFeatureFlags: null,
         serverFeatureFlags: null
@@ -49,9 +51,9 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
       setTimeout(() => clearInterval(checkInterval), 10000)
     })
 
-    await newPage.goto(comfyPage.url)
+    await freshPageCapturingInitialConnection.goto(comfyPage.url)
 
-    await newPage.waitForFunction(
+    await freshPageCapturingInitialConnection.waitForFunction(
       () =>
         window.__capturedMessages!.clientFeatureFlags !== null &&
         window.__capturedMessages!.serverFeatureFlags !== null,
@@ -59,7 +61,7 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
     )
 
     await expect(async () => {
-      const flags = await newPage.evaluate(
+      const flags = await freshPageCapturingInitialConnection.evaluate(
         () => window.__capturedMessages?.clientFeatureFlags
       )
       expect(flags).not.toBeNull()
@@ -70,7 +72,7 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
     }).toPass({ timeout: 5000 })
 
     await expect(async () => {
-      const flags = await newPage.evaluate(
+      const flags = await freshPageCapturingInitialConnection.evaluate(
         () => window.__capturedMessages?.serverFeatureFlags
       )
       expect(flags).not.toBeNull()
@@ -81,7 +83,7 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
       expect(Object.keys(flags ?? {}).length).toBeGreaterThan(0)
     }).toPass({ timeout: 5000 })
 
-    await newPage.close()
+    await freshPageCapturingInitialConnection.close()
   })
 
   test('Server feature flags are received and accessible', async ({
@@ -219,7 +221,10 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
 
     expect(immutabilityTest.hasModification).toBe(false)
 
-    expect(immutabilityTest.hasSupportsPreview).toBe(true)
+    expect(
+      immutabilityTest.hasSupportsPreview,
+      'supports_preview_metadata comes from clientFeatureFlags.json'
+    ).toBe(true)
     expect(typeof immutabilityTest.supportsPreviewValue).toBe('boolean')
   })
 
@@ -260,9 +265,11 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
   test('Feature flags are negotiated early in connection lifecycle', async ({
     comfyPage
   }) => {
-    const newPage = await comfyPage.page.context().newPage()
+    const freshPageCapturingInitialConnection = await comfyPage.page
+      .context()
+      .newPage()
 
-    await newPage.addInitScript(() => {
+    await freshPageCapturingInitialConnection.addInitScript(() => {
       window.__appReadiness = {
         featureFlagsReceived: false,
         apiInitialized: false,
@@ -300,9 +307,9 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
       }, 10000)
     })
 
-    await newPage.goto(comfyPage.url)
+    await freshPageCapturingInitialConnection.goto(comfyPage.url)
 
-    await newPage.waitForFunction(
+    await freshPageCapturingInitialConnection.waitForFunction(
       () =>
         window.app?.api.serverFeatureFlags.value.supports_preview_metadata !==
         undefined,
@@ -312,7 +319,7 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
     )
 
     await expect(async () => {
-      const flags = await newPage.evaluate(
+      const flags = await freshPageCapturingInitialConnection.evaluate(
         () => window.app!.api.serverFeatureFlags.value
       )
       expect(flags).toHaveProperty('supports_preview_metadata')
@@ -321,12 +328,14 @@ test.describe('Feature Flags', { tag: ['@slow', '@settings'] }, () => {
     }).toPass({ timeout: 5000 })
 
     await expect(async () => {
-      const readiness = await newPage.evaluate(() => window.__appReadiness)
+      const readiness = await freshPageCapturingInitialConnection.evaluate(
+        () => window.__appReadiness
+      )
       expect(readiness?.featureFlagsReceived).toBe(true)
       expect(readiness?.apiInitialized).toBe(true)
     }).toPass({ timeout: 5000 })
 
-    await newPage.close()
+    await freshPageCapturingInitialConnection.close()
   })
 
   test('Backend /features endpoint returns feature flags', async ({

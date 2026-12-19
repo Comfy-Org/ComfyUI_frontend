@@ -94,7 +94,10 @@ testWithMockedObjectInfo.describe(
         await expect(result).toBeVisible()
 
         const apiIndicator = result.locator('i[class*="lucide--coins"]')
-        await expect(apiIndicator).toBeVisible()
+        await expect(
+          apiIndicator,
+          'search results with descriptions show the credits icon, not the pricing badge'
+        ).toBeVisible()
       }
     )
 

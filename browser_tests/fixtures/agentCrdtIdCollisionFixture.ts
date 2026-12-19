@@ -102,16 +102,18 @@ const SEED: WorkflowJSON = {
   links: []
 }
 
+const POS_FRAMED_WITH_SEED_BY_DEFAULT_VIEWPORT: [number, number] = [100, 350]
+
 function agentCollisionOp(nodeId: string | number): GraphOperation {
   return {
     op: 'add_node',
     node_id: nodeId,
     class_type: 'SaveImage',
-    pos: [100, 350],
+    pos: POS_FRAMED_WITH_SEED_BY_DEFAULT_VIEWPORT,
     node: {
       id: nodeId,
       type: 'SaveImage',
-      pos: [100, 350],
+      pos: POS_FRAMED_WITH_SEED_BY_DEFAULT_VIEWPORT,
       size: [280, 320],
       flags: {},
       order: 1,
@@ -141,11 +143,12 @@ export class IdCollisionHarness {
     this.contextMenu = new ContextMenu(page)
     this.topbar = new Topbar(page)
     this.host = new HostDoc(WORKFLOW_ID, SEED, CATALOG)
+    const humanBatchStaysUnackedSoAgentWriteLandsFirst = 'hold'
     this.hostSocket = new AgentFollowerHostSocket(
       page,
       WORKFLOW_ID,
       this.host,
-      'hold'
+      humanBatchStaysUnackedSoAgentWriteLandsFirst
     )
   }
 
@@ -164,7 +167,10 @@ export class IdCollisionHarness {
     await new AgentPanel(this.page).open(30_000)
     await this.sendMinimalPrompt()
     await this.waitForSubscribe(1)
-    await expect(this.vueNodes.getNodeLocator(SEED_NODE_ID)).toBeVisible()
+    await expect(
+      this.vueNodes.getNodeLocator(SEED_NODE_ID),
+      "the seed's one node materializes from the doc's catch-up frame"
+    ).toBeVisible()
   }
 
   private async waitForSubscribe(count: number): Promise<void> {
@@ -366,9 +372,10 @@ export async function driveCollision(idCollision: IdCollisionHarness) {
   const { nodeId, op: humanOp } = await idCollision.duplicateSeedNode()
   expect(nodeId).not.toBe(SEED_NODE_ID)
 
+  const baseVersionWinningLwwInAnyArrivalOrder = baseVersionOf(humanOp) + 1
   const agentOp = idCollision.mintAgentCollision(
     nodeId,
-    baseVersionOf(humanOp) + 1
+    baseVersionWinningLwwInAnyArrivalOrder
   )
   const agentApply = idCollision.applyWire([agentOp])
   expect(agentApply.outcomes).toEqual([
@@ -379,9 +386,10 @@ export async function driveCollision(idCollision: IdCollisionHarness) {
     throw new Error('the agent write applied but produced no doc delta')
 
   const humanApply = idCollision.applyWire([humanOp])
-  expect(humanApply.outcomes).toEqual([
-    { op_id: humanOp.op_id, outcome: 'lww-dropped' }
-  ])
+  expect(
+    humanApply.outcomes,
+    'the human write reaches the real applier second and silently loses the shared register'
+  ).toEqual([{ op_id: humanOp.op_id, outcome: 'lww-dropped' }])
 
   return { nodeId, humanOp, agentApply, agentUpdate, humanApply }
 }

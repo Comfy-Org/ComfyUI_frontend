@@ -69,7 +69,10 @@ test.describe('Cloud user secrets (API keys)', { tag: '@cloud' }, () => {
       provider: 'runway',
       secret_value: RUNWAY_KEY_VALUE
     })
-    await expect(page.getByText(RUNWAY_KEY_VALUE)).toHaveCount(0)
+    await expect(
+      page.getByText(RUNWAY_KEY_VALUE),
+      'the API returns metadata only, so the plaintext value never renders as text'
+    ).toHaveCount(0)
     const secretEchoedInField = await page
       .locator('input, textarea')
       .evaluateAll(
@@ -80,7 +83,10 @@ test.describe('Cloud user secrets (API keys)', { tag: '@cloud' }, () => {
           ),
         RUNWAY_KEY_VALUE
       )
-    expect(secretEchoedInField).toBe(false)
+    expect(
+      secretEchoedInField,
+      'getByText misses a value reflected into a field; checked once after the list settled, because a poll could miss a value that echoed briefly'
+    ).toBe(false)
 
     await settingsDialog
       .getByRole('button', { name: 'Delete', exact: true })
@@ -155,7 +161,13 @@ test.describe('Cloud user secrets (API keys)', { tag: '@cloud' }, () => {
 
     await formDialog.locator('#secret-provider').click()
     const providerListbox = page.getByRole('listbox')
-    await expect(providerListbox).toBeVisible()
-    await expect(providerListbox.getByRole('option')).toHaveCount(0)
+    await expect(
+      providerListbox,
+      'the listbox must open, or the zero-option count passes vacuously'
+    ).toBeVisible()
+    await expect(
+      providerListbox.getByRole('option'),
+      'zero options, not just runway/gemini absent: the fetch-failure fallback (null availableProviders) shows the default providers'
+    ).toHaveCount(0)
   })
 })

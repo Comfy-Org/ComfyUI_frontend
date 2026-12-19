@@ -242,7 +242,7 @@ async function setupRail(page: Page, setup: RailSetup): Promise<RailRoutes> {
   }
 }
 
-function idempotencyKey(request: Request): string | undefined {
+function sdkOnlyIdempotencyKey(request: Request): string | undefined {
   return request.headers()['idempotency-key']
 }
 
@@ -302,10 +302,10 @@ test.describe('Subscription rail outcomes', { tag: '@cloud' }, () => {
     expect(routes.subscribeRequests).toHaveLength(1)
     const [issued] = routes.subscribeRequests
     expect(billingClient(issued)).toBe('sdk')
-    expect(idempotencyKey(issued)).toBeTruthy()
+    expect(sdkOnlyIdempotencyKey(issued)).toBeTruthy()
     expect(issued.postDataJSON()).toMatchObject({
       plan_slug: 'creator-annual',
-      idempotency_key: idempotencyKey(issued)
+      idempotency_key: sdkOnlyIdempotencyKey(issued)
     })
     expect(routes.previewRequests.length).toBeGreaterThan(0)
     expect(routes.previewRequests.map(billingClient)).not.toContain('legacy')

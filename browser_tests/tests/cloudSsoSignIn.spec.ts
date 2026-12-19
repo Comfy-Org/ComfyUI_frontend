@@ -55,6 +55,12 @@ function isPath(request: Request, pathname: string) {
   return new URL(request.url()).pathname === pathname
 }
 
+async function observeSsoStartWithoutFollowingWorkOsRedirect(page: Page) {
+  await page.route('**/api/auth/sso/start**', (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: '' })
+  )
+}
+
 const test = comfyPageFixture.extend<{
   ssoEnabled: boolean
   cloudAuth: CloudAuthHelper
@@ -88,9 +94,7 @@ const test = comfyPageFixture.extend<{
         json: { id: 'test-customer-e2e' } satisfies CreateCustomerResponse
       })
     })
-    await page.route('**/api/auth/sso/start**', (route) =>
-      route.fulfill({ status: 200, contentType: 'text/html', body: '' })
-    )
+    await observeSsoStartWithoutFollowingWorkOsRedirect(page)
     await use(page)
   },
   cloudAuth: async ({ page }, use) => {

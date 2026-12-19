@@ -15,7 +15,7 @@ import { webSocketFixture } from '@e2e/fixtures/ws'
 
 const test = mergeTests(agentTest, workflowSelectionTest, webSocketFixture)
 
-const SAVED_WORKFLOW_ID = 'a81718a4-02ae-41e6-ae85-000000000001'
+const FIXTURE_FIRST_SAVED_WORKFLOW_ID = 'a81718a4-02ae-41e6-ae85-000000000001'
 const MINTED_WORKFLOW_ID = 'b3e5d7f9-1a2c-4d6e-8f01-2a3b4c5d6e7f'
 const THREAD_ID = '59dbdbf7-ec7f-4a51-93b2-602668f3f1b4'
 const SAVED_THREAD_ID = '6a8c9e0f-1b2d-4c3e-9a4b-5c6d7e8f9a01'
@@ -155,7 +155,7 @@ test.describe(
         expect(
           posted[0].workflow_id ?? null,
           'the agent must not silently retarget the account-saved workflow'
-        ).not.toBe(SAVED_WORKFLOW_ID)
+        ).not.toBe(FIXTURE_FIRST_SAVED_WORKFLOW_ID)
       })
 
       await test.step('the minted workflow the server returns stays bound on the next turn', async () => {
@@ -185,14 +185,14 @@ test.describe(
         nextAck = {
           thread_id: SAVED_THREAD_ID,
           message_id: THIRD_MESSAGE_ID,
-          workflow_id: SAVED_WORKFLOW_ID
+          workflow_id: FIXTURE_FIRST_SAVED_WORKFLOW_ID
         }
         await agentPanel.sendMessage(THIRD_PROMPT)
         await expect.poll(() => posted.length).toBe(3)
         expect(
           posted[2].workflow_id,
           'switching to the saved tab must carry that workflow id'
-        ).toBe(SAVED_WORKFLOW_ID)
+        ).toBe(FIXTURE_FIRST_SAVED_WORKFLOW_ID)
         expect(
           posted[2].current_tab_unbound,
           'a bound tab is not an unbound tab'

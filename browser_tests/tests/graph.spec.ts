@@ -8,7 +8,9 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
 test.describe('Graph', { tag: ['@smoke', '@canvas'] }, () => {
-  test('Fix link input slots', async ({ comfyPage }) => {
+  test('Fix link input slots after the input order is swapped', async ({
+    comfyPage
+  }) => {
     await comfyPage.workflow.loadWorkflow('inputs/input_order_swap')
     await expect
       .poll(() =>
@@ -48,9 +50,9 @@ test.describe('Graph', { tag: ['@smoke', '@canvas'] }, () => {
 
     function evaluateGraph() {
       return comfyPage.page.evaluate((nodeIds) => {
-        function findCfgInput<T extends { name: string }>(
-          inputs: readonly T[]
-        ) {
+        function findCfgInputByNameSinceWidgetConversionShiftsSlots<
+          T extends { name: string }
+        >(inputs: readonly T[]) {
           return inputs.find((input) => input.name === 'cfg')
         }
 
@@ -83,8 +85,12 @@ test.describe('Graph', { tag: ['@smoke', '@canvas'] }, () => {
         if (!switchCfg || !ksampler85 || !ksampler86)
           return { error: 'Required nodes not found' }
 
-        const cfgInput85 = findCfgInput(ksampler85.inputs)
-        const cfgInput86 = findCfgInput(ksampler86.inputs)
+        const cfgInput85 = findCfgInputByNameSinceWidgetConversionShiftsSlots(
+          ksampler85.inputs
+        )
+        const cfgInput86 = findCfgInputByNameSinceWidgetConversionShiftsSlots(
+          ksampler86.inputs
+        )
         const cfg85Linked = cfgInput85?.link != null
         const cfg86Linked = cfgInput86?.link != null
 

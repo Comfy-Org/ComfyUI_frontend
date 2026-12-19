@@ -69,13 +69,16 @@ test.describe(
         { name: `${REFERENCE_IMAGES_PREFIX}image_3`, originNodeId: '20' }
       ])
 
-      await comfyPage.page.evaluate(() => {
-        window.app!.canvas.ds.scale = 0.4
-        window.app!.canvas.ds.offset[0] = 0
-        window.app!.canvas.ds.offset[1] = 0
-        window.app!.canvas.setDirty(true, true)
+      await test.step('zoom out to the origin so scripted drag targets stay clear of viewport-edge auto-pan', async () => {
+        await comfyPage.page.evaluate(() => {
+          window.app!.canvas.ds.scale = 0.4
+          window.app!.canvas.ds.offset[0] = 0
+          window.app!.canvas.ds.offset[1] = 0
+          window.app!.canvas.setDirty(true, true)
+        })
+        await comfyPage.nextFrame()
       })
-      await comfyPage.nextFrame()
+
       const inputsBefore = await getInputNames(
         comfyPage,
         AUTOGROW_REFERENCE_NODE_ID,

@@ -40,10 +40,15 @@ type RegistryNodePack = RegistryComponents['schemas']['Node']
 
 function measureGridOverflow(panelElement: HTMLElement) {
   const panel = panelElement.getBoundingClientRect()
-  const clipEdge =
+  const overflowHiddenPaddingBoxRight =
     panel.left + panelElement.clientLeft + panelElement.clientWidth
   const overflowPx = (element: Element) =>
-    Math.max(0, Math.round(element.getBoundingClientRect().right - clipEdge))
+    Math.max(
+      0,
+      Math.round(
+        element.getBoundingClientRect().right - overflowHiddenPaddingBoxRight
+      )
+    )
   const grid = panelElement.querySelector('#results-grid')
   const cards = Array.from(
     panelElement.querySelectorAll('[data-virtual-grid-item]')
@@ -619,10 +624,15 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
           .poll(() => panel.locator('[data-virtual-grid-item]').count())
           .toBeGreaterThan(14)
         await expect
-          .poll(() =>
-            panel.evaluate(
-              (element) => element.getAnimations({ subtree: true }).length
-            )
+          .poll(
+            () =>
+              panel.evaluate(
+                (element) => element.getAnimations({ subtree: true }).length
+              ),
+            {
+              message:
+                "the dialog's zoom-in has finished, since it skews getBoundingClientRect()"
+            }
           )
           .toBe(0)
 
@@ -649,7 +659,12 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
 
       await comfyPage.page.setViewportSize({ width: 3000, height: 1440 })
       await comfyPage.page.waitForFunction(() => window.innerWidth === 3000)
-      await expect.poll(panelWidth).toBeGreaterThan(widthBelowBreakpoint)
+      await expect
+        .poll(panelWidth, {
+          message:
+            'relational, not the exact cap: retuning the cap is a design change, not a regression'
+        })
+        .toBeGreaterThan(widthBelowBreakpoint)
     })
   })
 

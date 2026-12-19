@@ -66,7 +66,10 @@ test.describe(
           )
       })
 
-      await expect(placeholder).toBeVisible()
+      await expect(
+        placeholder,
+        'the padding space inserted with the reference must not leave the draft invisibly non-empty'
+      ).toBeVisible()
     })
   }
 )

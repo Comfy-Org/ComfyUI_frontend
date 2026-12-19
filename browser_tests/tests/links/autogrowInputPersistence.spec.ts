@@ -46,7 +46,10 @@ test.describe(
       )
 
       expect(before.connections.length).toBeGreaterThan(0)
-      expect(before.slotNames).toHaveLength(before.connections.length + 1)
+      expect(
+        before.slotNames,
+        'autogrow keeps exactly one empty slot after the connected ones'
+      ).toHaveLength(before.connections.length + 1)
 
       const loadImage = await comfyPage.nodeOps.getNodeRefById('18')
       const referenceNode = await comfyPage.nodeOps.getNodeRefById(
@@ -88,8 +91,14 @@ test.describe(
         AUTOGROW_REFERENCE_NODE_ID,
         REFERENCE_IMAGES_PREFIX
       )
-      expect(after.connections).toEqual(grownConnections)
-      expect(after.slotNames).toHaveLength(grownSlotCount)
+      expect(
+        after.connections,
+        'the grown slot and its link survive the round trip'
+      ).toEqual(grownConnections)
+      expect(
+        after.slotNames,
+        'the group still ends in exactly one empty slot'
+      ).toHaveLength(grownSlotCount)
       expect(after.slotNames.slice(0, before.slotNames.length)).toEqual(
         before.slotNames
       )

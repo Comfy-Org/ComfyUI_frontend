@@ -678,9 +678,12 @@ test.describe('Assets sidebar - context menu', () => {
     await comfyPage.toast.closeToasts()
 
     await cards.first().click()
-    await comfyPage.page.keyboard.down('Control')
-    await cards.nth(1).click()
-    await comfyPage.page.keyboard.up('Control')
+
+    await test.step("ctrl-click the second card with a held key, since useKeyModifier('Control') reads keyboard events, not click modifiers", async () => {
+      await comfyPage.page.keyboard.down('Control')
+      await cards.nth(1).click()
+      await comfyPage.page.keyboard.up('Control')
+    })
 
     await expect(tab.selectedCards).toHaveCount(2)
     await expect(tab.selectionFooter).toBeVisible()

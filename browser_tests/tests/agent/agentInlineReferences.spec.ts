@@ -39,7 +39,10 @@ test(
     })
 
     const chip = editor.getByTestId('node-reference-chip')
-    await expect(chip).toBeVisible()
+    await expect(
+      chip,
+      'visible first: a hidden chip measures 0 and would pass the height bound'
+    ).toBeVisible()
     await expect(chip).toHaveText('Color balance #12')
     await expect
       .poll(() =>

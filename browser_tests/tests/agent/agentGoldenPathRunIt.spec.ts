@@ -104,7 +104,10 @@ test.describe(
       const queuePanel = new QueuePanel(page)
       await queuePanel.open()
       await expect(queuePanel.jobRow(JOB_ID)).toBeVisible()
-      expect(execution.submittedPrompts()).toHaveLength(0)
+      expect(
+        execution.submittedPrompts(),
+        'the agent submitted the job server-side; the browser never POSTed /api/prompt'
+      ).toHaveLength(0)
 
       await test.step("complete onto the source node: the target's video inputs would render the image as <video>", () =>
         execution.completeJob(JOB_ID, {

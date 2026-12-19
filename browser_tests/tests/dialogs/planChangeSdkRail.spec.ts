@@ -186,7 +186,7 @@ async function setupPlanChange(page: Page): Promise<PlanChangeRoutes> {
   }
 }
 
-function idempotencyKey(request: Request): string | undefined {
+function sdkOnlyIdempotencyKey(request: Request): string | undefined {
   return request.headers()['idempotency-key']
 }
 
@@ -219,15 +219,18 @@ test.describe('Plan change rail (FE-2216)', { tag: '@cloud' }, () => {
     expect(routes.subscribeRequests).toHaveLength(1)
     const [issued] = routes.subscribeRequests
     expect(issued.method()).toBe('POST')
-    expect(idempotencyKey(issued)).toBeTruthy()
+    expect(sdkOnlyIdempotencyKey(issued)).toBeTruthy()
     expect(issued.postDataJSON()).toMatchObject({
       plan_slug: 'creator-annual',
-      idempotency_key: idempotencyKey(issued)
+      idempotency_key: sdkOnlyIdempotencyKey(issued)
     })
     expect(billingClient(issued)).toBe('sdk')
     const quote = routes.previewRequests.at(-1)!
     expect(billingClient(quote)).toBe('sdk')
-    expect(idempotencyKey(quote)).toBeUndefined()
+    expect(
+      sdkOnlyIdempotencyKey(quote),
+      'the quote is a read the backend shapes as a POST, so it carries no key on either rail'
+    ).toBeUndefined()
   })
 
   test('falls back to the legacy call when the SDK route answers 404', async ({
@@ -243,8 +246,8 @@ test.describe('Plan change rail (FE-2216)', { tag: '@cloud' }, () => {
     await expect(successHeading(page)).toBeVisible()
     await expect.poll(() => routes.subscribeRequests.length).toBe(2)
     const [sdkAttempt, legacyAttempt] = routes.subscribeRequests
-    expect(idempotencyKey(sdkAttempt)).toBeTruthy()
-    expect(idempotencyKey(legacyAttempt)).toBeUndefined()
+    expect(sdkOnlyIdempotencyKey(sdkAttempt)).toBeTruthy()
+    expect(sdkOnlyIdempotencyKey(legacyAttempt)).toBeUndefined()
     expect(billingClient(sdkAttempt)).toBe('sdk')
     expect(billingClient(legacyAttempt)).toBe('legacy')
   })

@@ -216,7 +216,10 @@ test.describe('Enterprise workspace billing', { tag: '@cloud' }, () => {
     await expect(content.getByTestId('plan-status-badge')).toHaveCount(0)
     await expect(content.getByTestId('subscription-state-card')).toHaveCount(0)
     await expect(content.getByText(/^Ends on /)).toHaveCount(0)
-    await expect(content.getByText(/^Renews on /)).toHaveCount(0)
+    await expect(
+      content.getByText(/^Renews on /),
+      'an end-dated contract will not renew, so the date row stays blank'
+    ).toHaveCount(0)
     await expect(
       page.getByText('Your Enterprise plan ends on', { exact: false })
     ).toHaveCount(0)

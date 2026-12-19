@@ -295,15 +295,19 @@ test.describe(
         .filter({ hasText: 'Add node' })
       await expect(addNodeRow).toBeVisible()
 
-      await expect(addNodeRow.locator('[class*="loader-circle"]')).toBeVisible()
+      await expect(
+        addNodeRow.locator('[class*="loader-circle"]'),
+        'a success frame alone does not settle the row; it keeps the running spinner until the canvas catches up'
+      ).toBeVisible()
       await expect(vueNodes.getNodeLocator(String(ADDED_NODE_ID))).toHaveCount(
         0
       )
 
       sendDelayedDocUpdate()
-      await expect(addNodeRow.locator('[class*="loader-circle"]')).toHaveCount(
-        0
-      )
+      await expect(
+        addNodeRow.locator('[class*="loader-circle"]'),
+        'the row settles in the same moment its node lands'
+      ).toHaveCount(0)
       await expect(vueNodes.getNodeLocator(String(ADDED_NODE_ID))).toBeVisible()
       await expect(
         panel.getByRole('button', {

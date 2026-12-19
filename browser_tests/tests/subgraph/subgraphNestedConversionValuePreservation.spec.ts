@@ -5,7 +5,7 @@ import {
 import { getPromotedWidgetNames } from '@e2e/fixtures/utils/promotedWidgets'
 
 test.describe(
-  'Subgraph nested-conversion value preservation',
+  'Subgraph nested-conversion value preservation (BUG-003, #13809)',
   { tag: ['@subgraph', '@widget', '@vue-nodes'] },
   () => {
     const CLIP_TITLE = 'CLIP Text Encode (Prompt)'

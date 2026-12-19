@@ -22,7 +22,7 @@ test.describe(
       const tabs = topbar.tabs
       const lastTurn = agentConversation.conversation.turns.length - 1
 
-      const ksamplerInputs = async (): Promise<
+      const ksamplerInputsRunWouldSubmit = async (): Promise<
         ComfyApiWorkflow[string]['inputs']
       > => {
         const output = await page.evaluate(
@@ -40,7 +40,7 @@ test.describe(
             await expect(
               topbar.getTab(0).and(topbar.getActiveTab())
             ).toBeVisible()
-            const inputs = await ksamplerInputs()
+            const inputs = await ksamplerInputsRunWouldSubmit()
             expect(inputs.steps).toBe(20)
             expect(inputs.cfg).toBe(7)
             await topbar.newWorkflowButton.click()
@@ -65,8 +65,11 @@ test.describe(
 
         await agentConversation.expectCanvasReplayed(lastTurn)
 
-        const inputs = await ksamplerInputs()
-        expect(inputs.steps).toBe(30)
+        const inputs = await ksamplerInputsRunWouldSubmit()
+        expect(
+          inputs.steps,
+          "Run's own graph export agrees with the replayed canvas"
+        ).toBe(30)
         expect(inputs.cfg).toBe(5)
       })
     })

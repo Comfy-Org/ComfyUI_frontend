@@ -46,14 +46,21 @@ test.describe('DOM Widget', { tag: '@widget' }, () => {
 
   test('Copy node with DOM widget by dragging + alt', async ({ comfyPage }) => {
     const initialCount = await comfyPage.domWidgets.count()
+    const textEncodeNode1Title = { x: 618, y: 191 }
 
-    await comfyPage.page.mouse.move(618, 191)
+    await comfyPage.page.mouse.move(
+      textEncodeNode1Title.x,
+      textEncodeNode1Title.y
+    )
     await comfyPage.page.keyboard.down('Alt')
     await comfyPage.page.mouse.down()
     await comfyPage.page.mouse.move(100, 100)
     await comfyPage.page.mouse.up()
     await comfyPage.page.keyboard.up('Alt')
 
-    await expect(comfyPage.domWidgets).toHaveCount(initialCount + 1)
+    await expect(
+      comfyPage.domWidgets,
+      'interim LGraphNode objects created during the copy must not add DOM widgets'
+    ).toHaveCount(initialCount + 1)
   })
 })

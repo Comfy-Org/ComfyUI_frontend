@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 
-test.describe('i18n locale fallback', () => {
+test.describe('i18n locale fallback with an unsupported navigator.language and Comfy.Locale unset', () => {
   test.use({
     initialSettings: {
       'Comfy.Sidebar.Size': 'normal'
@@ -33,7 +33,10 @@ test.describe('i18n locale fallback', () => {
       .locator('.side-bar-button-label')
       .allTextContents()
 
-    expect(labelTexts.length).toBeGreaterThan(0)
+    expect(
+      labelTexts.length,
+      'labels render only at the normal sidebar size, which small viewports do not default to'
+    ).toBeGreaterThan(0)
     for (const text of labelTexts) {
       expect(text).not.toContain('sideToolbar.labels')
     }

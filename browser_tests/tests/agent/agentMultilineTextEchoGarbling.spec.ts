@@ -28,7 +28,9 @@ test.describe(
         await expect(field).toHaveValue(AGENT_VALUE)
 
         await field.click()
-        await field.press('ControlOrMeta+End')
+
+        await test.step('move the caret with Ctrl+End, since End stops at the end of the wrapped visual line', () =>
+          field.press('ControlOrMeta+End'))
 
         await field.press('!')
         const outcomes = await agentConversation.waitForHumanOps(1)
@@ -37,8 +39,12 @@ test.describe(
           outcomes.filter((outcome) => outcome.outcome === 'rejected')
         ).toEqual([])
         await expect
-          .poll(() =>
-            agentConversation.hostWidgetValue(TEXT_NODE_ID, TEXT_WIDGET)
+          .poll(
+            () => agentConversation.hostWidgetValue(TEXT_NODE_ID, TEXT_WIDGET),
+            {
+              message:
+                'the document moved, so the round trip is real; polled because the outcome wait counts every human op, not this widget'
+            }
           )
           .toBe(`${AGENT_VALUE}!`)
         await expect(field).toHaveValue(`${AGENT_VALUE}!`)
@@ -67,17 +73,24 @@ test.describe(
           await field.press('ArrowRight')
         }
 
-        expect(agentConversation.heldHumanOpCount()).toBe(0)
+        expect(
+          agentConversation.heldHumanOpCount(),
+          "nothing is held before the first keystroke, so the one held op later can only be X's"
+        ).toBe(0)
         await field.press('X')
         await expect(field).toHaveValue(`${head}X${tail}`)
         await field.press('Y')
         await expect(field).toHaveValue(`${head}XY${tail}`)
 
         await expect.poll(() => agentConversation.heldHumanOpCount()).toBe(1)
-        expect(agentConversation.releaseHeldHumanOps()).toBe(1)
+        expect(
+          agentConversation.releaseHeldHumanOps(),
+          "X's op is released while Y's is still queued, so the release is an echo of the older keystroke"
+        ).toBe(1)
 
         expect(
-          agentConversation.hostWidgetValue(TEXT_NODE_ID, TEXT_WIDGET)
+          agentConversation.hostWidgetValue(TEXT_NODE_ID, TEXT_WIDGET),
+          'the echo is stale: the host has X but is still a keystroke behind the live field'
         ).toBe(`${head}X${tail}`)
 
         await agentConversation.waitForPendingFrames(

@@ -119,7 +119,7 @@ test.describe(
       })
     })
 
-    test('summarises a turn that ends normally', async ({
+    test('positive control: summarises a turn that ends normally', async ({
       turnLock,
       getAgentSocket
     }) => {
@@ -131,7 +131,7 @@ test.describe(
       await expect(turnLock.sendButton).toBeVisible()
     })
 
-    test('keeps the turn running while audio decoding runs alongside it', async ({
+    test("keeps the turn running while raw Web Audio decoding, not the product's player, runs alongside it", async ({
       turnLock,
       getAgentSocket
     }) => {

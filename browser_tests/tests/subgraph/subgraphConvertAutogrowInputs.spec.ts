@@ -21,11 +21,12 @@ const IMAGE_3 = `${REFERENCE_IMAGES_PREFIX}image_3`
 const IMAGE_1_SOURCE = 'Image 1 source'
 const IMAGE_2_SOURCE = 'Image 2 source'
 const IMAGE_3_SOURCE = 'Image 3 source'
+const TRAILING_EMPTY_AUTOGROW_SLOT = `${REFERENCE_IMAGES_PREFIX}image_4`
 const REFERENCE_IMAGE_SLOTS = [
   IMAGE_1,
   IMAGE_2,
   IMAGE_3,
-  `${REFERENCE_IMAGES_PREFIX}image_4`
+  TRAILING_EMPTY_AUTOGROW_SLOT
 ]
 
 const BLEND_NODE_ID = '3'
@@ -109,7 +110,7 @@ test.describe(
           .toEqual(REFERENCE_IMAGE_SLOTS)
       })
 
-      test('keeps every link when its sources become a subgraph', async ({
+      test('keeps every link when its sources become a subgraph, not only the first (PM-1496)', async ({
         comfyPage
       }) => {
         await comfyPage.nodeOps.selectNodes([

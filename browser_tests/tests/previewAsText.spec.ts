@@ -20,14 +20,17 @@ test.describe('Preview as Text node', () => {
       window.app!.graph.add(node)
     })
 
-    await comfyPage.page.evaluate(() => {
-      const node = window.app!.graph.nodes.find((n) => n.type === 'PreviewAny')!
-      for (const widget of node.widgets ?? []) {
-        if (widget.name.startsWith('preview_')) {
-          widget.value = 'rendered preview content from previous execution'
+    await test.step('simulate a previous execution filling the preview widgets; echoing them back would change the cache signature and force a re-execution', () =>
+      comfyPage.page.evaluate(() => {
+        const node = window.app!.graph.nodes.find(
+          (n) => n.type === 'PreviewAny'
+        )!
+        for (const widget of node.widgets ?? []) {
+          if (widget.name.startsWith('preview_')) {
+            widget.value = 'rendered preview content from previous execution'
+          }
         }
-      }
-    })
+      }))
 
     const apiWorkflow = await comfyPage.workflow.getExportedWorkflow({
       api: true
@@ -341,7 +344,11 @@ test.describe('Preview as Text node', () => {
       })
 
       const malformedOutputs = [
-        ['null text', { text: [null] }, 'recovered'],
+        [
+          'null text, the shape Cloud sent when it misread the text as a filename (BE-3601)',
+          { text: [null] },
+          'recovered'
+        ],
         ['output with no text key', {}, 'recovered again'],
         ['nullish output', null, 'recovered from nullish']
       ] as const

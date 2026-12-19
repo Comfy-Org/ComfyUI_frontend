@@ -25,6 +25,9 @@ import { mockWorkspace, workspace } from '@e2e/fixtures/utils/workspaceMocks'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
+const CLOUD_AUTH_HELPER_FIREBASE_UID = 'test-user-e2e'
+const BOOT_ACTIVE_PERSONAL_WORKSPACE_ID = workspace('personal', 'owner').id
+
 const PENDING_CHECKOUT_STORAGE_KEY = 'comfy:pending-subscription-checkout'
 const RECOVERY_OPERATION_ID = 'op-e2e-recover'
 
@@ -37,8 +40,8 @@ const BOOT_SETTINGS = {
 
 const PENDING_CREATOR_CHECKOUT = {
   operationId: RECOVERY_OPERATION_ID,
-  workspaceId: workspace('personal', 'owner').id,
-  ownerUid: 'test-user-e2e',
+  workspaceId: BOOT_ACTIVE_PERSONAL_WORKSPACE_ID,
+  ownerUid: CLOUD_AUTH_HELPER_FIREBASE_UID,
   selection: {
     planMode: 'personal',
     tierKey: 'creator',

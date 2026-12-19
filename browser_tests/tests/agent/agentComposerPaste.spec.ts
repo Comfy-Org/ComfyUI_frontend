@@ -54,10 +54,12 @@ test(
     )
     await bootAgentApp(page, true, { objectInfo: 'server' })
 
-    await page.locator('#comfy-file-input').setInputFiles({
-      name: 'composer-paste-repro.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(SINGLE_NODE_WORKFLOW))
+    await test.step('load the node before opening the panel, so no discard-unsaved-changes prompt appears', async () => {
+      await page.locator('#comfy-file-input').setInputFiles({
+        name: 'composer-paste-repro.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(SINGLE_NODE_WORKFLOW))
+      })
     })
 
     const getNodeCount = () =>

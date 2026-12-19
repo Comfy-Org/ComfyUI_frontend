@@ -203,7 +203,8 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
       comfyPage
     }) => {
       const { searchBoxV2 } = comfyPage
-      await comfyPage.page.setViewportSize({ width: 360, height: 800 })
+      const viewportNarrowEnoughToOverflowChips = { width: 360, height: 800 }
+      await comfyPage.page.setViewportSize(viewportNarrowEnoughToOverflowChips)
       await searchBoxV2.open()
 
       const scrollEl = searchBoxV2.filterChipsScroll
@@ -217,7 +218,10 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
         el.scrollLeft = el.scrollWidth
       })
 
-      await expect(searchBoxV2.sidebarToggle).toBeInViewport()
+      await expect(
+        searchBoxV2.sidebarToggle,
+        'the toggle lives outside the chip scroll container, so scrolling the chips must not move it'
+      ).toBeInViewport()
     })
 
     test('@mobile Sidebar is collapsed by default on mobile', async ({
@@ -247,7 +251,10 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
       await expect(searchBoxV2.categoryButton('model')).toBeVisible()
       await expect(searchBoxV2.sidebarBackdrop).toBeVisible()
 
-      await searchBoxV2.sidebarBackdrop.click({ position: { x: 240, y: 40 } })
+      const backdropPointRightOfSidebarW52 = { x: 240, y: 40 }
+      await searchBoxV2.sidebarBackdrop.click({
+        position: backdropPointRightOfSidebarW52
+      })
 
       await expect(searchBoxV2.sidebarToggle).toHaveAttribute(
         'aria-expanded',

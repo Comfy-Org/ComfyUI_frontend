@@ -75,13 +75,15 @@ test.describe(
           .click()
       })
 
-      const addedId = await page.evaluate(() => {
-        const node = window.LiteGraph!.createNode('KSampler')
-        if (!node) throw new Error('KSampler is not a registered node type')
-        node.pos = [300, 200]
-        window.app!.graph.add(node)
-        return String(node.id)
-      })
+      const addedId =
+        await test.step('user adds a node to the new tab through the createNode and graph.add path every add uses', () =>
+          page.evaluate(() => {
+            const node = window.LiteGraph!.createNode('KSampler')
+            if (!node) throw new Error('KSampler is not a registered node type')
+            node.pos = [300, 200]
+            window.app!.graph.add(node)
+            return String(node.id)
+          }))
 
       const onScreenNodeIds = await page.evaluate(() =>
         window.app!.graph.nodes.map((node) => String(node.id)).toSorted()

@@ -449,9 +449,10 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
       await widthSlider.focus()
       await widthSlider.press('ArrowRight')
 
+      const widthSliderStep = 64
       await expect
         .poll(() => canvas.evaluate((el: HTMLCanvasElement) => el.width))
-        .toBe(576)
+        .toBe(initialWidth + widthSliderStep)
     })
 
     test('Background color picker updates the canvas container', async ({

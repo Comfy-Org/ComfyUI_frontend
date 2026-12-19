@@ -79,7 +79,10 @@ test.describe('Model library sidebar - asset mode', () => {
   test('Lists folders in backend registration order', async ({ comfyPage }) => {
     const tab = comfyPage.menu.modelLibraryTab
 
-    await expect(tab.folderNodes).toContainText(['loras', 'checkpoints'])
+    await expect(
+      tab.folderNodes,
+      'ordered list, not nth(): folderNodes also matches nested folders and asset mode hides empty ones'
+    ).toContainText(['loras', 'checkpoints'])
   })
 
   test('Buckets assets only under their tagged category', async ({
@@ -89,7 +92,10 @@ test.describe('Model library sidebar - asset mode', () => {
 
     await tab.getFolderByLabel('checkpoints').click()
     await expect(tab.getLeafByLabel('v1-5-pruned-emaonly')).toBeVisible()
-    await expect(tab.getLeafByLabel('detail_enhancer_v1.2')).toHaveCount(0)
+    await expect(
+      tab.getLeafByLabel('detail_enhancer_v1.2'),
+      'loras stays collapsed, so a visible lora leaf could only have leaked into checkpoints'
+    ).toHaveCount(0)
   })
 
   test('Never renders the model_type: tag literal', async ({ comfyPage }) => {
@@ -111,7 +117,10 @@ test.describe('Model library sidebar - asset mode', () => {
 
     await tab.getFolderByLabel('checkpoints').click()
     await expect(tab.getLeafByLabel('v1-5-pruned-emaonly')).toBeVisible()
-    await expect(tab.getLeafByLabel('orphaned_checkpoint')).toHaveCount(0)
+    await expect(
+      tab.getLeafByLabel('orphaned_checkpoint'),
+      'the visible sibling proves the bucket rendered, so this absence is a real skip'
+    ).toHaveCount(0)
   })
 
   test('Eager-loads models and drops the load-all button', async ({
@@ -125,7 +134,10 @@ test.describe('Model library sidebar - asset mode', () => {
     await tab.getFolderByLabel('checkpoints').click()
     await expect(tab.getLeafByLabel('v1-5-pruned-emaonly')).toBeVisible()
     await tab.getFolderByLabel('SDXL').click()
-    await expect(tab.getLeafByLabel('sd_xl_base_1.0')).toBeVisible()
+    await expect(
+      tab.getLeafByLabel('sd_xl_base_1.0'),
+      'loader_path subdirectories render as nested folders'
+    ).toBeVisible()
   })
 
   test('Applies registered extension allowlists verbatim and default-filters match-all folders', async ({
@@ -134,7 +146,10 @@ test.describe('Model library sidebar - asset mode', () => {
     const tab = comfyPage.menu.modelLibraryTab
 
     await tab.getFolderByLabel('checkpoints').click()
-    await expect(tab.getLeafByLabel('flux_quantized.gguf')).toBeVisible()
+    await expect(
+      tab.getLeafByLabel('flux_quantized.gguf'),
+      'checkpoints registers .gguf, which the legacy fixed list hid; only .safetensors is stripped from labels'
+    ).toBeVisible()
 
     await tab.getFolderByLabel('loras').click()
     await expect(tab.getLeafByLabel('detail_enhancer_v1.2')).toBeVisible()
@@ -181,14 +196,16 @@ test.describe('Model library sidebar - asset mode', () => {
     await expect(tab.getLeafByLabel('freshly_scanned')).toBeVisible()
   })
 
-  test('Active search results update when the scan fast-phase completes', async ({
+  test('Active search results, a reactive path separate from the tree, update when the scan fast-phase completes', async ({
     comfyPage,
     assetApi
   }) => {
     const tab = comfyPage.menu.modelLibraryTab
 
-    await tab.searchInput.fill('detail_enhancer')
-    await expect(tab.getLeafByLabel('detail_enhancer_v1.2')).toBeVisible()
+    await test.step('search an existing model so the eager load and debounced search have settled before the scan event', async () => {
+      await tab.searchInput.fill('detail_enhancer')
+      await expect(tab.getLeafByLabel('detail_enhancer_v1.2')).toBeVisible()
+    })
 
     await tab.searchInput.fill('freshly')
     await expect(tab.leafNodes).toHaveCount(0)
@@ -217,7 +234,10 @@ test.describe('Model library sidebar - asset mode', () => {
     const ghost = comfyPage.page.locator(
       '[data-node-id="preview-CheckpointLoaderSimple"]'
     )
-    await expect(ghost).toBeVisible()
+    await expect(
+      ghost,
+      'the ghost preview marks arming as complete, so the zero count below proves nothing is placed before the click'
+    ).toBeVisible()
     await comfyPage.expectNodeCount(0)
 
     const canvasBox = (await comfyPage.canvas.boundingBox())!
@@ -288,7 +308,10 @@ test.describe('Model library sidebar - asset mode when the walk fails', () => {
     await expect(tab.searchInput).toBeEditable()
 
     await expect(tab.getFolderByLabel('checkpoints')).toBeVisible()
-    await expect(tab.leafNodes).toHaveCount(0)
+    await expect(
+      tab.leafNodes,
+      'folders still list from the folder endpoint; only their contents are missing'
+    ).toHaveCount(0)
 
     const retriedWalk = comfyPage.page.waitForResponse(
       (response) =>
@@ -296,7 +319,10 @@ test.describe('Model library sidebar - asset mode when the walk fails', () => {
         response.request().method() === 'GET'
     )
     await tab.getFolderByLabel('checkpoints').click()
-    expect((await retriedWalk).status()).toBe(500)
+    expect(
+      (await retriedWalk).status(),
+      'expanding retries the failing load; awaiting it keeps the leaf-free check from racing the reload'
+    ).toBe(500)
     await expect(tab.leafNodes).toHaveCount(0)
   })
 })
@@ -328,8 +354,13 @@ test.describe('Model library sidebar - asset mode before the loader_path cutover
     const tab = comfyPage.menu.modelLibraryTab
 
     await expect
-      .poll(() =>
-        warnings.some((warning) => warning.includes('has no loader_path'))
+      .poll(
+        () =>
+          warnings.some((warning) => warning.includes('has no loader_path')),
+        {
+          message:
+            'the skip warning proves the walk saw and dropped the asset, so the empty tree is not vacuous'
+        }
       )
       .toBe(true)
 
@@ -421,7 +452,10 @@ test.describe('Model library sidebar - asset mode with a mid-retag twin tag', ()
     await expect(tab.getLeavesByLabel('mid_retag_checkpoint')).toHaveCount(1)
 
     await tab.getFolderByLabel('loras').click()
-    await expect(tab.getLeafByLabel('detail_enhancer_v1.2')).toBeVisible()
+    await expect(
+      tab.getLeafByLabel('detail_enhancer_v1.2'),
+      'a real loras asset keeps the folder rendered, since asset mode hides folders that load empty'
+    ).toBeVisible()
 
     await expect(
       tab.getLeavesInFolder('detail_enhancer_v1.2', 'loras')
@@ -453,10 +487,12 @@ test.describe('Model library sidebar - asset mode on bare-tag backends', () => {
   test('Buckets by bare tags and names leaves from the filename', async ({
     comfyPage
   }) => {
-    await comfyPage.featureFlags.setServerFlagsPersistent({
-      assets: true,
-      supports_model_type_tags: false
-    })
+    await test.step("force supports_model_type_tags off so the real backend's feature_flags handshake cannot pick the mode", () =>
+      comfyPage.featureFlags.setServerFlagsPersistent({
+        assets: true,
+        supports_model_type_tags: false
+      }))
+
     await comfyPage.menu.modelLibraryTab.open()
     const tab = comfyPage.menu.modelLibraryTab
 

@@ -224,7 +224,8 @@ test.describe('Member role change (Members tab)', { tag: '@cloud' }, () => {
     await members.openChangeRoleSubmenu()
 
     await expect(
-      page.getByRole('menuitemradio', { name: 'Member', exact: true })
+      page.getByRole('menuitemradio', { name: 'Member', exact: true }),
+      'the current role is a checked radio item so assistive tech announces it'
     ).toHaveAttribute('aria-checked', 'true')
     await expect(
       page.getByRole('menuitemradio', { name: 'Owner', exact: true })
@@ -314,7 +315,10 @@ test.describe('Member role change (Members tab)', { tag: '@cloud' }, () => {
       }
     ])
 
-    await expect(members.menuButton(janeRow)).toBeVisible()
+    await expect(
+      members.menuButton(janeRow),
+      'the promoted owner keeps its row menu, so it can still be demoted'
+    ).toBeVisible()
   })
 
   test('demoting an owner returns them to member', async ({ page }) => {

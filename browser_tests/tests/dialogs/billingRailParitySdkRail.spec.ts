@@ -281,7 +281,7 @@ async function setupParity(
   }
 }
 
-function idempotencyKey(request: Request): string | undefined {
+function sdkOnlyIdempotencyKey(request: Request): string | undefined {
   return request.headers()['idempotency-key']
 }
 
@@ -336,8 +336,12 @@ async function confirmCreatorUpgrade(page: Page) {
 const totalCredits = (panel: Locator) =>
   panel.getByText('Total credits').locator('..')
 
+const CREDITS_TILE_CREDITS_PER_MICRO = 2.11
+
 function creditsLabel(micros: number): string {
-  return Math.round(micros * 2.11).toLocaleString('en-US')
+  return Math.round(micros * CREDITS_TILE_CREDITS_PER_MICRO).toLocaleString(
+    'en-US'
+  )
 }
 
 async function expectPortalReturnRefresh(page: Page) {
@@ -408,10 +412,10 @@ test.describe('Billing rail parity', { tag: '@cloud' }, () => {
       expect(routes.subscribeRequests).toHaveLength(1)
       const [subscribe] = routes.subscribeRequests
       expect(billingClient(subscribe)).toBe('sdk')
-      expect(idempotencyKey(subscribe)).toBeTruthy()
+      expect(sdkOnlyIdempotencyKey(subscribe)).toBeTruthy()
       expect(subscribe.postDataJSON()).toMatchObject({
         plan_slug: 'creator-annual',
-        idempotency_key: idempotencyKey(subscribe)
+        idempotency_key: sdkOnlyIdempotencyKey(subscribe)
       })
       expect(routes.previewRequests.length).toBeGreaterThan(0)
       expect(routes.previewRequests.map(billingClient)).not.toContain('legacy')
@@ -465,7 +469,7 @@ test.describe('Billing rail parity', { tag: '@cloud' }, () => {
     expect(routes.resubscribeRequests).toHaveLength(1)
     const [resume] = routes.resubscribeRequests
     expect(billingClient(resume)).toBe('sdk')
-    expect(idempotencyKey(resume)).toBeTruthy()
+    expect(sdkOnlyIdempotencyKey(resume)).toBeTruthy()
     expect(routes.subscribeRequests).toHaveLength(0)
     expect(routes.topupRequests).toHaveLength(0)
   })

@@ -64,7 +64,11 @@ test.describe('Load Image upload persistence', { tag: '@widget' }, () => {
             }
             return false
           }, uploaded.name),
-        { timeout: 10_000 }
+        {
+          timeout: 10_000,
+          message:
+            'the localStorage draft survives the reload; waiting on it also covers the 512ms persist debounce'
+        }
       )
       .toBe(true)
 

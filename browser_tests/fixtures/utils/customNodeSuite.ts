@@ -234,7 +234,7 @@ export async function drainBackendToIdle(
 export async function waitForQueueQuiet(
   page: Page,
   budgetMs: number
-): Promise<number> {
+): Promise<0 | 1> {
   const depth = async () => {
     const { running, pending } = await readQueueIds(page)
     return running.length + pending.length

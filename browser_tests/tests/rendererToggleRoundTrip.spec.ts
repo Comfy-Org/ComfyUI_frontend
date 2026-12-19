@@ -7,7 +7,7 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 const LEGACY_EDIT_TITLE = 'KSampler'
 const VUE_EDIT_TITLE = 'Load Checkpoint'
 
-async function getPositions(comfyPage: ComfyPage) {
+async function getSerializedNodePositions(comfyPage: ComfyPage) {
   return comfyPage.page.evaluate(() =>
     Object.fromEntries(
       window.app!.graph.nodes.map((node) => [String(node.id), [...node.pos]])
@@ -30,7 +30,7 @@ function expectSamePositionAcrossToggle(
 }
 
 test.describe(
-  'Renderer toggle round trip',
+  'Renderer toggle round trip with edits in both modes (ECS 1.53 Area 6)',
   { tag: ['@node', '@canvas', '@vue-nodes'] },
   () => {
     test('edits made in each renderer survive the toggle and a round trip', async ({
@@ -45,9 +45,10 @@ test.describe(
         await comfyPage.nodeOps.getNodeRefByTitle(LEGACY_EDIT_TITLE)
       await legacyNode.dragBy({ x: 90, y: 60 })
       const legacyEdited = await getPosition(comfyPage, LEGACY_EDIT_TITLE)
-      expect(legacyEdited, 'legacy drag should move the node').not.toEqual(
-        legacyBefore
-      )
+      expect(
+        legacyEdited,
+        'precondition: legacy drag should move the node, or survival proves nothing'
+      ).not.toEqual(legacyBefore)
 
       await comfyPage.menu.topbar.setVueNodesEnabled(true)
       await comfyPage.vueNodes.waitForNodes()
@@ -77,11 +78,16 @@ test.describe(
         'Nodes 2.0 edit after switching back'
       )
 
-      const beforeRoundTrip = await getPositions(comfyPage)
+      const beforeRoundTrip = await getSerializedNodePositions(comfyPage)
       const serialized = await comfyPage.workflow.getExportedWorkflow()
       await comfyPage.workflow.loadGraphData(serialized)
 
-      await expect.poll(() => getPositions(comfyPage)).toEqual(beforeRoundTrip)
+      await expect
+        .poll(() => getSerializedNodePositions(comfyPage), {
+          message:
+            'every node, not only the two edited, keeps its position across save and reload'
+        })
+        .toEqual(beforeRoundTrip)
     })
   }
 )

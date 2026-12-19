@@ -219,7 +219,7 @@ test.describe(
     )
 
     test.describe('Promoted Widget Reactivity', { tag: ['@vue-nodes'] }, () => {
-      test('Promoted STRING widget edit survives a rebind of the interior link', async ({
+      test('Promoted STRING widget edit survives a rebind of the interior link (#14495)', async ({
         comfyPage
       }) => {
         await comfyPage.workflow.loadWorkflow(

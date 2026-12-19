@@ -49,7 +49,10 @@ test.describe(
       await assets.listViewOption.click()
       await assets.closeSettingsMenu()
 
-      await expect(assets.listRowByName(MULTI_OUTPUT_SECOND.name)).toBeVisible()
+      await expect(
+        assets.listRowByName(MULTI_OUTPUT_SECOND.name),
+        "collapsed, the job is one row showing its last previewable output as the card's representative"
+      ).toBeVisible()
       await expect(assets.listRowByName(MULTI_OUTPUT_FIRST.name)).toHaveCount(0)
 
       await assets.expandOutputStack()
@@ -63,7 +66,8 @@ test.describe(
         agentPanel.attachmentChip(MULTI_OUTPUT_FIRST.name)
       ).toBeVisible()
       await expect(
-        agentPanel.attachmentChip(MULTI_OUTPUT_SECOND.name)
+        agentPanel.attachmentChip(MULTI_OUTPUT_SECOND.name),
+        'attaching the representative instead of the dragged row is the reported failure, which a bare count would miss'
       ).toHaveCount(0)
       await expect(agentPanel.attachmentChips).toHaveCount(1)
     })

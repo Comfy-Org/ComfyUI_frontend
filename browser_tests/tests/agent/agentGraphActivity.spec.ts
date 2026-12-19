@@ -34,15 +34,16 @@ test.describe(
           })
         ).toEqual(before)
         expect(
-          await agentConversation.nodesOutsideVisibleCanvas(added)
+          await agentConversation.nodesOutsideVisibleCanvas(added),
+          'the recorded adds land beyond the visible canvas'
         ).not.toEqual([])
 
         const minimap = page.getByTestId('minimap-container')
         await expect(minimap).toBeVisible()
-        await expect(minimap).toHaveAttribute(
-          'aria-label',
-          'Minimap. Highlighted nodes: 3'
-        )
+        await expect(
+          minimap,
+          "the minimap's renderer-owned summary is the passive locator while the camera stays with the user"
+        ).toHaveAttribute('aria-label', 'Minimap. Highlighted nodes: 3')
 
         const report = page.getByTestId('agent-graph-added-toast')
         await expect(report).toBeVisible()

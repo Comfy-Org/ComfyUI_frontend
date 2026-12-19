@@ -405,10 +405,12 @@ test.describe('Node Interaction', () => {
           .toMatchObject(targetEndpoints)
       }
 
-      await comfyPage.canvasOps.disconnectEdge()
-      await comfyPage.canvasOps.moveMouseToEmptyArea()
-      await clipOutput.expectLinkCount(initial - 1)
-      await expect.poll(() => targetInput.getLink()).toBeNull()
+      await test.step('end disconnected, so a reload restoring the pristine default cannot pass for the edited draft', async () => {
+        await comfyPage.canvasOps.disconnectEdge()
+        await comfyPage.canvasOps.moveMouseToEmptyArea()
+        await clipOutput.expectLinkCount(initial - 1)
+        await expect.poll(() => targetInput.getLink()).toBeNull()
+      })
 
       await comfyPage.workflow.reloadAndWaitForApp()
       await clipOutput.expectLinkCount(initial - 1)
@@ -955,7 +957,7 @@ test.describe('Canvas Interaction', { tag: '@screenshot' }, () => {
     await expect.poll(() => getCursorStyle()).toBe('default')
   })
 
-  test('Properly resets dragging state after pan mode sequence', async ({
+  test('Properly resets dragging state when the click is released before Space in pan mode', async ({
     comfyPage
   }) => {
     const getCursorStyle = async () => {
@@ -1260,11 +1262,13 @@ test.describe('Load workflow', { tag: '@screenshot' }, () => {
         return false
       })
 
-      await comfyPage.page.evaluate(() => {
-        sessionStorage.clear()
+      await test.step('simulate a browser restart: sessionStorage is lost on close, localStorage survives', async () => {
+        await comfyPage.page.evaluate(() => {
+          sessionStorage.clear()
+        })
+        // oxlint-disable-next-line comfy/no-comfy-page-setup-call
+        await comfyPage.setup({ clearStorage: false })
       })
-      // oxlint-disable-next-line comfy/no-comfy-page-setup-call
-      await comfyPage.setup({ clearStorage: false })
     })
 
     test('Restores topbar workflow tabs after browser restart', async ({

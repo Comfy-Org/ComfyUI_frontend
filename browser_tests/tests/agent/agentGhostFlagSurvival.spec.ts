@@ -97,7 +97,7 @@ test.describe(
 
       const replacementId = '990001'
 
-      await test.step('the agent adds a node whose snapshot is still ghosted', async () => {
+      await test.step('the agent adds a node whose snapshot is still ghosted, as a peer or older writer may send it', async () => {
         const source = agentConversation.hostNode(placedId)
         if (!source) throw new Error('the document lost the placed node')
         if (!source.pos) throw new Error('the document lost the node position')

@@ -49,8 +49,10 @@ test.describe('Cloud onboarding survey gate', { tag: '@cloud' }, () => {
 
     await page.goto(APP_URL)
 
-    await waitForCloudApp(page)
-    await expect(page).not.toHaveURL(/\/cloud\/survey/)
+    await test.step('the full app boots, which the standalone survey view never does, so the 401 read as completed', async () => {
+      await waitForCloudApp(page)
+      await expect(page).not.toHaveURL(/\/cloud\/survey/)
+    })
   })
 
   test('a not-completed (404) user landing on / is routed to the survey', async ({

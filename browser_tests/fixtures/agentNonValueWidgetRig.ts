@@ -15,14 +15,19 @@ import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 
+const PROGRESS_TEXT_BINARY_FRAME_TYPE = 3
+const TYPE_AND_ID_LENGTH_HEADER_BYTES = 8
+
 export function progressTextFrame(nodeId: string, text: string): Buffer {
   const id = Buffer.from(nodeId, 'utf8')
   const body = Buffer.from(text, 'utf8')
-  const frame = Buffer.alloc(8 + id.length + body.length)
-  frame.writeUInt32BE(3, 0)
+  const frame = Buffer.alloc(
+    TYPE_AND_ID_LENGTH_HEADER_BYTES + id.length + body.length
+  )
+  frame.writeUInt32BE(PROGRESS_TEXT_BINARY_FRAME_TYPE, 0)
   frame.writeUInt32BE(id.length, 4)
-  id.copy(frame, 8)
-  body.copy(frame, 8 + id.length)
+  id.copy(frame, TYPE_AND_ID_LENGTH_HEADER_BYTES)
+  body.copy(frame, TYPE_AND_ID_LENGTH_HEADER_BYTES + id.length)
   return frame
 }
 

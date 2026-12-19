@@ -293,7 +293,10 @@ test.describe('Billing progress toast parity', { tag: '@cloud' }, () => {
       await page.goto(APP_URL)
       await waitForCloudApp(page)
       await firstRead
-      await operationRead(page)
+
+      await test.step('the second read is armed only after the first was applied, so awaiting it proves the parked state was handled', async () => {
+        await operationRead(page)
+      })
 
       await expect(toast.withText(SUBSCRIPTION_PROCESSING)).toHaveCount(0)
       await expect(toast.withText(SUBSCRIPTION_ACTION_REQUIRED)).toHaveCount(0)

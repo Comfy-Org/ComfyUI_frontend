@@ -54,7 +54,8 @@ test.describe('DOM widget ordering baseline', { tag: ['@perf'] }, () => {
 
           const widgetNodeIndexes: number[] = []
           for (let index = 0; index < nodeCount; index++) {
-            const node = LiteGraph.createNode('VAEDecode')
+            const nodeTypeWithoutBuiltInDomWidgets = 'VAEDecode'
+            const node = LiteGraph.createNode(nodeTypeWithoutBuiltInDomWidgets)
             if (!node) throw new Error('Could not create VAEDecode node')
             node.pos = [50, 50]
             node.size = [200, 100]
@@ -157,7 +158,9 @@ test.describe('DOM widget ordering baseline', { tag: ['@perf'] }, () => {
         }
       })
 
-      await comfyPage.idleFrames(30)
+      await test.step('flush Vue style updates inside the measured window', () =>
+        comfyPage.idleFrames(30))
+
       const measurement = await comfyPage.perf.stopMeasuring(cell.metric)
       recordMeasurement(measurement)
 
@@ -168,7 +171,10 @@ test.describe('DOM widget ordering baseline', { tag: ['@perf'] }, () => {
         return state.counter.indexOfCalls
       })
 
-      expect(indexOfCalls).toBe(cell.widgetCount * INTERACTIONS)
+      expect(
+        indexOfCalls,
+        '#16029 baseline: one graph-order scan per visible widget per update'
+      ).toBe(cell.widgetCount * INTERACTIONS)
       console.log(
         `${cell.metric}: indexOf=${indexOfCalls}, task=${measurement.taskDurationMs.toFixed(0)}ms, style=${measurement.styleRecalcs}/${measurement.styleRecalcDurationMs.toFixed(0)}ms, layout=${measurement.layouts}/${measurement.layoutDurationMs.toFixed(0)}ms, frame-p95=${measurement.p95FrameDurationMs.toFixed(1)}ms`
       )

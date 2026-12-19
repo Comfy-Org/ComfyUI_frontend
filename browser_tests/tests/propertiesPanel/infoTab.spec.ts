@@ -75,7 +75,9 @@ test.describe('Properties panel - Info tab dynamic combo inputs', () => {
       await comfyPage.actionbar.propertiesButton.click()
 
       const [nodeRef] = await comfyPage.nodeOps.getNodeRefsByTitle(NODE_TITLE)
-      await nodeRef.centerOnNode()
+
+      await test.step('center the node: at (15, 48) its title renders under the fixed top toolbar, where selectNodes would click', () =>
+        nodeRef.centerOnNode())
 
       await comfyPage.nodeOps.selectNodes([NODE_TITLE])
       await panel.switchToTab('Info')

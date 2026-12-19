@@ -5,7 +5,7 @@ import { AGENT_VIDEO_ASSET } from '@e2e/fixtures/data/assetFixtures'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 
-test.describe('Agent-generated video asset', { tag: '@cloud' }, () => {
+test.describe('Agent-generated video asset (#15381)', { tag: '@cloud' }, () => {
   test.beforeEach(async ({ comfyPage }) => {
     await comfyPage.assets.mockCloudAssets({
       assets: [AGENT_VIDEO_ASSET],
@@ -82,7 +82,12 @@ test.describe('Agent-generated video asset', { tag: '@cloud' }, () => {
     await card.dragTo(comfyPage.canvas, { targetPosition })
 
     const getTabName = () => comfyPage.menu.topbar.getActiveTabName()
-    await expect.poll(getTabName).toContain('agent_generated_video')
+    await expect
+      .poll(getTabName, {
+        message:
+          'a video asset with an embedded workflow opens in a tab named after it, through the same handleFile path as images'
+      })
+      .toContain('agent_generated_video')
     await comfyPage.expectNodeCount(2)
   })
 })

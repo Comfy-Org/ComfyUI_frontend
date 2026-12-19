@@ -87,7 +87,10 @@ for (const { autogrowCase } of applicableAutogrowCases) {
             const consumerId = String(consumer.id)
 
             if (vueNodesEnabled) {
-              await expect(comfyPage.vueNodes.nodes).toHaveCount(2)
+              await expect(
+                comfyPage.vueNodes.nodes,
+                `${context}: both Vue nodes mounted, or the one-shot DOM baseline undercounts`
+              ).toHaveCount(2)
               await expect(
                 comfyPage.vueNodes.getInputSlotConnectionDot(consumerId, 0),
                 `${context}: consumer slot dots mounted before baseline`

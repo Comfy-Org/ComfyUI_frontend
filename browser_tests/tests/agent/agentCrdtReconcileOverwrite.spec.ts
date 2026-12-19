@@ -21,6 +21,8 @@ async function enableCrdtDebugPanel(page: Page): Promise<void> {
   })
 }
 
+const OUTCOMES_CELL_NOT_YET_PARSEABLE = -1
+
 async function appliedFrameCount(page: Page): Promise<number> {
   const outcomesCell = page
     .locator('[data-testid="crdt-dev-panel"] tr', { hasText: 'outcomes' })
@@ -30,7 +32,7 @@ async function appliedFrameCount(page: Page): Promise<number> {
     (await outcomesCell.innerText()).split('/')[1] ?? '',
     10
   )
-  return Number.isNaN(applied) ? -1 : applied
+  return Number.isNaN(applied) ? OUTCOMES_CELL_NOT_YET_PARSEABLE : applied
 }
 
 async function reconcileByReturningToTab(
@@ -44,10 +46,15 @@ async function reconcileByReturningToTab(
   const beforeApplied = await appliedFrameCount(page)
   await topbar.openBlankTabAndReturn()
   await expect
-    .poll(() => agentConversation.subscribeCount())
+    .poll(() => agentConversation.subscribeCount(), {
+      message: 'the rebound follower completed its subscribe round trip'
+    })
     .toBeGreaterThanOrEqual(beforeSubscribes + 1)
   await expect
-    .poll(() => appliedFrameCount(page))
+    .poll(() => appliedFrameCount(page), {
+      message:
+        'the browser applied the catch-up frame before the canvas is read'
+    })
     .toBeGreaterThanOrEqual(beforeApplied + 1)
   await agentConversation.expectCanvasReplayed(
     throughTurn,
@@ -89,7 +96,10 @@ test.describe(
           await panel.switchToTab('Settings')
           await panel.getColorSwatch('red').click()
 
-          await expect(wrapper).not.toHaveCSS('background-color', beforeClick)
+          await expect(
+            wrapper,
+            'the wrapper always has a surface background, so only a change from the pre-click color proves the swatch applied'
+          ).not.toHaveCSS('background-color', beforeClick)
           return wrapper.evaluate((el) => getComputedStyle(el).backgroundColor)
         })
 
@@ -142,6 +152,7 @@ test.describe(
         .getNodeLocator(UNTOUCHED_NODE_ID)
         .getByTestId('node-title')
       const lastTurn = agentConversation.conversation.turns.length - 1
+      const nodesRenamedOnlyOnCanvas = new Set([UNTOUCHED_NODE_ID])
 
       await agentConversation.runTurns()
 
@@ -165,7 +176,7 @@ test.describe(
           topbar,
           agentConversation,
           lastTurn,
-          new Set([UNTOUCHED_NODE_ID])
+          nodesRenamedOnlyOnCanvas
         )
       })
 
@@ -205,7 +216,7 @@ test.describe(
         await expect(textField).toBeVisible()
       })
 
-      await test.step('the agent is asked to set the same widget', async () => {
+      await test.step('the agent is asked to set the same widget, so its request is in flight before the user types', async () => {
         await agentConversation.sendPrompt(1)
       })
 
@@ -241,7 +252,10 @@ test.describe(
       })
 
       await expect
-        .poll(() => appliedFrameCount(page))
+        .poll(() => appliedFrameCount(page), {
+          message:
+            "the turn's doc frame was applied, so the kept edit proves the remote value was held back, not that it never arrived"
+        })
         .toBeGreaterThan(appliedBeforeTurn)
 
       await expect(textField).not.toHaveValue(/blurry, low quality/)

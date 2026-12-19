@@ -8,7 +8,7 @@ const HOST_NODE_TYPE = 'KSampler'
 const HOST_NODE_TITLE = 'KSampler'
 
 test.describe(
-  'Empty-name custom widget',
+  'Empty-name custom widget (#13773)',
   { tag: ['@vue-nodes', '@widget'] },
   () => {
     test.beforeEach(async ({ comfyPage }) => {
@@ -29,11 +29,16 @@ test.describe(
       await expect(node).toBeVisible()
 
       await expect
-        .poll(() =>
-          comfyPage.page.evaluate((type) => {
-            const host = window.app!.graph.nodes.find((n) => n.type === type)
-            return host?.widgets?.some((w) => w.name === '') ?? false
-          }, HOST_NODE_TYPE)
+        .poll(
+          () =>
+            comfyPage.page.evaluate((type) => {
+              const host = window.app!.graph.nodes.find((n) => n.type === type)
+              return host?.widgets?.some((w) => w.name === '') ?? false
+            }, HOST_NODE_TYPE),
+          {
+            message:
+              'the empty-name widget must be on the node, or this passes vacuously'
+          }
         )
         .toBe(true)
 

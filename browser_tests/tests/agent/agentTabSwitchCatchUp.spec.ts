@@ -123,7 +123,7 @@ test.describe(
   () => {
     test.use({ conversationCase: WIRING_CASE })
 
-    test('preserves each workflow as last shown across two round trips with Agent open', async ({
+    test('preserves each workflow as last shown across two round trips with Agent open, including the unrelated tab the CRDT host never held', async ({
       agentConversation,
       page
     }) => {

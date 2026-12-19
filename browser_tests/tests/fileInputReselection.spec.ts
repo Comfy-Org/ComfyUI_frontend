@@ -44,7 +44,8 @@ test.describe('File input same-file reselection', () => {
 
     await expect
       .poll(() => fileWidget.getValue(), {
-        message: 'Second upload of the same file should still set widget value'
+        message:
+          'Second upload of the same file should still set widget value; a hidden input keeping the previous value would not fire onchange'
       })
       .toContain('test_upload_image')
   })

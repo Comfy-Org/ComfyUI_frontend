@@ -8,7 +8,7 @@ import {
   setStringInputTooltip
 } from '@e2e/fixtures/utils/objectInfo'
 
-const MAX_TOOLTIP_WIDTH = 384
+const TOOLTIP_MAX_W_96_PX = 384
 const label = 'Detection prompt for the segmentation model.'
 const longValue =
   'a very long default detection value that keeps going and going and going ' +
@@ -72,6 +72,6 @@ test.describe('Vue Node Widget Tooltip', { tag: '@vue-nodes' }, () => {
     const width = await tooltipText.evaluate(
       (el) => (el as HTMLElement).getBoundingClientRect().width
     )
-    expect(width).toBeLessThanOrEqual(MAX_TOOLTIP_WIDTH)
+    expect(width).toBeLessThanOrEqual(TOOLTIP_MAX_W_96_PX)
   })
 })

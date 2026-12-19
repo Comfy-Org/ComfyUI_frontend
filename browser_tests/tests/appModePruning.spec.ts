@@ -43,7 +43,10 @@ test.describe('App Mode Pruning', { tag: ['@ui'] }, () => {
 
     await appMode.enterBuilder()
     await appMode.steps.goToOutputs()
-    await expect(appMode.outputPlaceholder).toBeVisible()
+    await expect(
+      appMode.outputPlaceholder,
+      're-entering the builder pruned the stale SaveImage output'
+    ).toBeVisible()
 
     await appMode.footer.saveAsButton.click()
     await expect(appMode.connectOutputPopover).toBeVisible()
@@ -58,11 +61,12 @@ test.describe('App Mode Pruning', { tag: ['@ui'] }, () => {
     await appMode.footer.exitBuilder()
     await fitToViewInstant(comfyPage)
 
-    await comfyPage.vueNodes.selectComboOption(
-      RESIZE_NODE_TITLE,
-      'resize_type',
-      'scale by multiplier'
-    )
+    await test.step('switch to scale by multiplier, which removes the width and height widgets and adds factor', () =>
+      comfyPage.vueNodes.selectComboOption(
+        RESIZE_NODE_TITLE,
+        'resize_type',
+        'scale by multiplier'
+      ))
 
     await appMode.enterBuilder()
     await appMode.steps.goToInputs()

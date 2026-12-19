@@ -352,9 +352,11 @@ test.describe('Load3D silent 404 on missing output model', () => {
         route.fulfill({ status: 404, body: 'Not Found' })
       )
 
-      const responsePromise = comfyPage.page.waitForResponse('**/view?**')
-      await comfyPage.workflow.loadWorkflow('3d/load3d_missing_model')
-      await responsePromise
+      await test.step("load a Preview3D whose Last Time Model File takes the loadFolder 'output', silentOnNotFound path", async () => {
+        const responsePromise = comfyPage.page.waitForResponse('**/view?**')
+        await comfyPage.workflow.loadWorkflow('3d/load3d_missing_model')
+        await responsePromise
+      })
 
       await expect(comfyPage.toast.withText('Error loading model')).toHaveCount(
         0

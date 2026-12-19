@@ -50,7 +50,7 @@ test.describe(
       await expect.poll(() => turnLock.answeredAsks()).toEqual(['run'])
     })
 
-    test('the same ask renders when the socket never drops', async ({
+    test('positive control: the same ask renders when the socket never drops', async ({
       turnLock
     }) => {
       const live = await turnLock.liveSocket()
@@ -76,15 +76,17 @@ test.describe(
         await turnLock.waitForHeldTranscript()
         await expect(turnLock.approvalCard).toHaveCount(0)
 
-        turnLock.push(await turnLock.liveSocket(), RUN_APPROVAL_EVENT)
-        await page.evaluate(
-          () =>
-            new Promise<void>((resolve) =>
-              requestAnimationFrame(() =>
-                requestAnimationFrame(() => resolve())
+        await test.step('push the approval while the remounted panel is still restoring a transcript that predates it', async () => {
+          turnLock.push(await turnLock.liveSocket(), RUN_APPROVAL_EVENT)
+          await page.evaluate(
+            () =>
+              new Promise<void>((resolve) =>
+                requestAnimationFrame(() =>
+                  requestAnimationFrame(() => resolve())
+                )
               )
-            )
-        )
+          )
+        })
       } finally {
         turnLock.releaseHeldTranscript()
       }

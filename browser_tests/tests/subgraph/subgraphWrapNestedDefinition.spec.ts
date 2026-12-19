@@ -15,8 +15,13 @@ test.describe(
       { name: 'subgraph 3', nodes: 3, links: 6 }
     ]
 
+    const WRAPPER_LINKS_INCLUDING_PROMOTED_FILENAME_PREFIX = 4
     const NESTED_DEFINITIONS_AFTER_WRAP = [
-      { name: 'New Subgraph', nodes: 3, links: 4 },
+      {
+        name: 'New Subgraph',
+        nodes: 3,
+        links: WRAPPER_LINKS_INCLUDING_PROMOTED_FILENAME_PREFIX
+      },
       ...NESTED_DEFINITIONS_INTACT
     ]
 

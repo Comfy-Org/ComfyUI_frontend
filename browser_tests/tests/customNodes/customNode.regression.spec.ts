@@ -207,7 +207,10 @@ for (const entry of manifestEntries) {
           await comfyPage.expectNodeCount(entry.expectedNodes.length)
           if (vueNodesEnabled)
             for (const id of addedIds)
-              await expect(comfyPage.vueNodes.getNodeLocator(id)).toBeVisible()
+              await expect(
+                comfyPage.vueNodes.getNodeLocator(id),
+                `pack node ${id} mounted as its own Vue node, not just counted`
+              ).toBeVisible()
 
           consoleErrors.stop()
           expect(

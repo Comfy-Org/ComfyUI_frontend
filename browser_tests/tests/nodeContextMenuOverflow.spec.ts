@@ -14,8 +14,10 @@ test.describe(
       }
     })
 
+    const viewportShorterThanMenu = { width: 1280, height: 300 }
+
     test.beforeEach(async ({ comfyPage }) => {
-      await comfyPage.page.setViewportSize({ width: 1280, height: 300 })
+      await comfyPage.page.setViewportSize(viewportShorterThanMenu)
       await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
     })
 
@@ -28,11 +30,13 @@ test.describe(
 
       const nodePos = await ksamplerNodes[0].getPosition()
       const viewportSize = comfyPage.page.viewportSize()!
-      const centerX = viewportSize.width / 3
-      const centerY = viewportSize.height * 0.75
+      const lowerLeftWithLittleRoomBelow = {
+        x: viewportSize.width / 3,
+        y: viewportSize.height * 0.75
+      }
       await comfyPage.canvasOps.dragAndDrop(
         { x: nodePos.x, y: nodePos.y },
-        { x: centerX, y: centerY }
+        lowerLeftWithLittleRoomBelow
       )
       await comfyPage.nextFrame()
 

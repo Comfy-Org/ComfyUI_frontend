@@ -187,7 +187,8 @@ test.describe(
         }
       })
 
-      await pinASecondWidgetUnderTheSameName(page)
+      await test.step('pin a second same-name widget before the follower builds the node from the document', () =>
+        pinASecondWidgetUnderTheSameName(page))
 
       const refusalReports: string[] = []
       page.on('console', (message) => {
@@ -253,7 +254,10 @@ test.describe(
           .toEqual([expect.objectContaining({ outcome: 'applied' })])
 
         await expect
-          .poll(() => widgetsUnderTest(host))
+          .poll(() => widgetsUnderTest(host), {
+            message:
+              'lossless on both document registers: the typed value claims occurrence 0 and the unaddressable register stays intact'
+          })
           .toEqual([TYPED_VALUE, SECOND_OCCURRENCE_REWRITE])
       })
 

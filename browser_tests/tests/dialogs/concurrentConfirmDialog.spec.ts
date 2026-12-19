@@ -37,13 +37,19 @@ test.describe('Concurrent confirm dialogs', () => {
 
     await confirm.click()
 
-    await expect(root).toContainText('second request')
+    await expect(
+      root,
+      'the queued second confirmation takes the freed dialog key instead of being lost'
+    ).toContainText('second request')
 
     await reject.click()
     await expect(root).toBeHidden()
 
     await expect
-      .poll(() => comfyPage.page.evaluate(() => window.__confirmOutcomes))
+      .poll(() => comfyPage.page.evaluate(() => window.__confirmOutcomes), {
+        message:
+          'cancel settles through onRemoved, the hook the queue releases on'
+      })
       .toEqual(['first:true', 'second:null'])
   })
 })

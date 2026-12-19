@@ -52,8 +52,10 @@ test.describe('Browse Model Assets - Use button', { tag: '@cloud' }, () => {
     await expect(card).toBeVisible()
     await card.getByRole('button', { name: 'Use' }).click()
 
-    await expect(modal).toBeHidden()
-    await comfyPage.expectNodeCount(0, { timeout: 1000 })
+    await test.step('Use closes the dialog and arms the ghost; no node is placed until the canvas is clicked', async () => {
+      await expect(modal).toBeHidden()
+      await comfyPage.expectNodeCount(0, { timeout: 1000 })
+    })
 
     const canvasBox = (await comfyPage.canvas.boundingBox())!
     await comfyPage.canvas.click({

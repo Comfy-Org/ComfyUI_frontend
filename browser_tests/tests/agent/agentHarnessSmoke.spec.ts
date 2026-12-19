@@ -57,7 +57,10 @@ test.describe('Agent harness smoke', { tag: '@agent-harness' }, () => {
     )
 
     const assistantText = panel.getByTestId('markdown-stream').last()
-    await expect(assistantText).toBeVisible({ timeout: 30_000 })
+    await expect(
+      assistantText,
+      'assistant text marks the turn as started; Stop is too transient to observe on a fast turn'
+    ).toBeVisible({ timeout: 30_000 })
     await expect
       .poll(() => doneMessageIds, { timeout: 150_000 })
       .toHaveLength(1)
