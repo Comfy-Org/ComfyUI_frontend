@@ -93,11 +93,14 @@ export class LoaderManager implements LoaderManagerInterface {
 
       this.modelManager.originalURL = url
 
-      const fileExtension = this.setOriginalFileName(url, originalFileName)
+      const nameExtension = this.setOriginalFileName(url, originalFileName)
+      const fileExtension =
+        nameExtension && this.isSupportedExtension(nameExtension)
+          ? nameExtension
+          : (await this.displayNameExtension(url)) || nameExtension
+      if (loadId !== this.currentLoadId) return 'cancelled'
 
       if (!fileExtension) {
-        // The agent path may pass a credential-bearing URL, so keep this
-        // error URL-free; the thumbnail caller redacts what it reports.
         if (options?.silent) throw new TypeError('Unknown model file type')
         this.eventManager.emitEvent('modelLoadingEnd', null)
         return 'unknown-type'
@@ -181,13 +184,18 @@ export class LoaderManager implements LoaderManagerInterface {
         : 'model'
     }
 
-    const extension = fileExtensionOf(originalFileName || filename || '')
-    if (extension && this.isSupportedExtension(extension)) return extension
+    return fileExtensionOf(originalFileName || filename || '')
+  }
 
-    const displayName = filename
-      ? this.host.getDisplayFileName?.(filename)
-      : undefined
-    return (displayName && fileExtensionOf(displayName)) || extension
+  private async displayNameExtension(url: string): Promise<string | undefined> {
+    const filename = new URLSearchParams(url.split('?')[1]).get('filename')
+    if (!filename || !this.host.getDisplayFileName) return undefined
+    try {
+      const displayName = await this.host.getDisplayFileName(filename)
+      return displayName ? fileExtensionOf(displayName) : undefined
+    } catch {
+      return undefined
+    }
   }
 
   private isSupportedExtension(extension: string): boolean {
