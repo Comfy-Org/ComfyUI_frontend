@@ -1,4 +1,5 @@
 import { t } from '@/i18n'
+import { asAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
 import { isComboWidget } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
@@ -32,7 +33,7 @@ const HAS_EXECUTED = Symbol()
 
 /**
  * `control_after_generate` is either a group-node widget name override or a
- * control mode that core's `io.ControlAfterGenerate` enum serialises into
+ * control mode that core's `io.ControlAfterGenerate` enum serializes into
  * `object_info`. Only a non-blank string that is not a mode is a name.
  */
 function controlAfterGenerateNameOverride(value: unknown): string | undefined {
@@ -170,8 +171,10 @@ export function addValueControlWidgets(
     })
     if (next === undefined) return
 
-    targetWidget.value = next
-    targetWidget.callback?.(next)
+    asAutomaticWidgetWrite(() => {
+      targetWidget.value = next
+      targetWidget.callback?.(next)
+    })
   }
 
   valueControl.beforeQueued = () => {

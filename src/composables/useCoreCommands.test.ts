@@ -1,6 +1,7 @@
 import { useDialogService } from '@/services/dialogService'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { pick } from 'es-toolkit'
@@ -24,6 +25,7 @@ import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStor
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import * as projectPermissions from '@/platform/workspace/projects/useProjectPermissions'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { LGraph } from '@/lib/litegraph/src/LGraph'
@@ -354,10 +356,10 @@ describe('useCoreCommands', () => {
     it('resolves its label against the catalog rather than echoing a key', () => {
       const menuLabels = 'menuLabels'
       const key = 'Paste with Connect'
-      const messages = i18n.global.getLocaleMessage('en') as Record<
-        string,
-        Record<string, string>
-      >
+      const messages =
+        i18n.global.getLocaleMessage<Record<string, Record<string, string>>>(
+          'en'
+        )
       const original = messages[menuLabels][key]
       const previousLocale = i18n.global.locale.value
 
@@ -482,6 +484,41 @@ describe('useCoreCommands', () => {
       expect(location.reload).toHaveBeenCalledOnce()
     })
   })
+
+  it.for([
+    { readOnly: true, titles: ['Source', 'Set', 'Get', 'Target'] },
+    { readOnly: false, titles: ['Source', 'Target'] }
+  ])(
+    'Set/Get conversion with readOnly=$readOnly leaves $titles',
+    async ({ readOnly, titles }) => {
+      const previousCanvas = app.canvas
+      const graph = new LGraph()
+      const canvas = createCanvas(graph)
+      app.canvas = canvas
+      onTestFinished(() => {
+        app.canvas = previousCanvas
+        canvas.unbindEvents()
+        canvas.canvas.remove()
+      })
+      const source = createTestNode(graph, [], ['CLIP'], 'Source')
+      const setter = createTestNode(graph, ['*'], ['*'], 'Set')
+      setter.type = 'SetNode'
+      setter.addWidget('text', 'Constant', 'clip', () => {})
+      const getter = createTestNode(graph, [], ['*'], 'Get')
+      getter.type = 'GetNode'
+      getter.addWidget('text', 'Constant', 'clip', () => {})
+      const target = createTestNode(graph, ['CLIP'], [], 'Target')
+      source.connect(0, setter, 0)
+      getter.connect(0, target, 0)
+      canvas.state.readOnly = readOnly
+      const commands = useCommandStore()
+      commands.registerCommands(useCoreCommands())
+
+      await commands.execute('Comfy.Canvas.ConvertSetGetNodesToNamedLinks')
+
+      expect(graph.nodes.map(({ title }) => title)).toEqual(titles)
+    }
+  )
 
   describe('Canvas clipboard commands', () => {
     function findCommand(id: string) {
@@ -904,6 +941,39 @@ describe('useCoreCommands', () => {
       })
     })
 
+    it('Comfy.NewBlankWorkflow opens the new tab on the start screen', async () => {
+      Object.assign(app.rootGraph, { _nodes: [] })
+      const tab = fromPartial<LoadedComfyWorkflow>({
+        path: 'workflows/Unsaved Workflow.json'
+      })
+      vi.mocked(useWorkflowService().loadBlankWorkflow).mockResolvedValueOnce(
+        tab
+      )
+
+      await findCmd('Comfy.NewBlankWorkflow').function()
+
+      expect(useNewTabStartStore().offer).toHaveBeenCalledWith(tab)
+    })
+
+    it.for([
+      { metadata: undefined, embedWorkflow: true },
+      { metadata: { embedWorkflow: false }, embedWorkflow: false },
+      { metadata: { embedWorkflow: null }, embedWorkflow: true },
+      { metadata: { embedWorkflow: 0 }, embedWorkflow: true },
+      { metadata: { embedWorkflow: '' }, embedWorkflow: true }
+    ])(
+      'Comfy.ExportWorkflowImage passes embedWorkflow=$embedWorkflow for metadata $metadata',
+      async ({ metadata, embedWorkflow }) => {
+        await findCmd('Comfy.ExportWorkflowImage').function(metadata)
+
+        expect(useWorkflowService().exportWorkflowImage).toHaveBeenCalledWith({
+          filename: 'workflow',
+          renderImage: expect.any(Function),
+          embedWorkflow
+        })
+      }
+    )
+
     it('Comfy.LoadDefaultWorkflow loads the default tab as a user activation', async () => {
       Object.assign(app.rootGraph, { _nodes: [] })
 
@@ -1014,6 +1084,7 @@ describe('useCoreCommands', () => {
       })
       vi.spyOn(workspaceApi, 'listDeployments').mockResolvedValue({
         builds_visible: true,
+        pick_required: false,
         picked_deployment_id: 'dep-1',
         items: [
           {
@@ -1056,6 +1127,7 @@ describe('useCoreCommands', () => {
         await promise
         return {
           builds_visible: true,
+          pick_required: false,
           picked_deployment_id: 'dep-1',
           items: [
             {
@@ -1292,6 +1364,52 @@ describe('useCoreCommands', () => {
           useSubscriptionPaywall().showSubscriptionDialog
         ).not.toHaveBeenCalled()
         expect(useToast().warning).toHaveBeenCalled()
+      }
+    )
+
+    it.for([
+      ['Comfy.QueuePrompt', 0],
+      ['Comfy.QueuePromptFront', -1]
+    ] as const)(
+      '%s preserves the button click time through billing initialization',
+      async ([id, number]) => {
+        mockDistributionState.isCloud = true
+        mockBillingState.initialized = false
+        mockBillingState.routing = 'unknown'
+        const now = vi.spyOn(performance, 'now').mockReturnValue(25)
+        onTestFinished(() => now.mockRestore())
+        mockBillingState.onInitialize = () => {
+          now.mockReturnValue(125)
+          mockBillingState.routing = 'workspace'
+          mockBillingState.initialized = true
+          mockBillingState.canAccessSubscriptionFeatures = true
+        }
+        const metadata = { trigger_source: 'button' }
+
+        await findCmd(id).function(metadata)
+
+        expect(app.queuePrompt).toHaveBeenCalledExactlyOnceWith(number, 1, {
+          intent: metadata,
+          runImageClickedAt: 25
+        })
+      }
+    )
+
+    it.for(['Comfy.QueuePrompt', 'Comfy.QueuePromptFront'])(
+      '%s does not queue or track a button Run without project queue permission',
+      async (id) => {
+        const permissions = projectPermissions.useProjectPermissions()
+        const can = vi.fn().mockReturnValue(false)
+        vi.spyOn(projectPermissions, 'useProjectPermissions').mockReturnValue({
+          ...permissions,
+          can
+        })
+
+        await findCmd(id).function({ trigger_source: 'button' })
+
+        expect(can).toHaveBeenCalledWith('project.queue', 'write_own')
+        expect(app.queuePrompt).not.toHaveBeenCalled()
+        expect(useTelemetry()?.trackWorkflowExecution).not.toHaveBeenCalled()
       }
     )
 

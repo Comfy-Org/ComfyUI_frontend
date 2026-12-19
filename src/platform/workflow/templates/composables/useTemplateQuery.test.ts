@@ -1,8 +1,11 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import type { EffectScope } from 'vue'
 
 import type { CatalogTemplatesPage } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
+import { useSystemStatsStore } from '@/stores/systemStatsStore'
+import { api } from '@/scripts/api'
 import {
   nextTemplateQueryState,
   useTemplateQuery
@@ -17,8 +20,24 @@ import type {
 const mocks = vi.hoisted(() => ({
   source: 'catalog' as 'catalog' | 'static',
   fallBackToStatic: vi.fn(),
-  fallBackElsewhere: () => {}
+  fallBackElsewhere: () => {},
+  returnToCatalog: () => {}
 }))
+
+vi.mock(
+  import('@/platform/workflow/templates/utils/templateDistributions'),
+  async () => {
+    const { TemplateIncludeOnDistributionEnum } =
+      await import('@comfyorg/api-client/templateTypes')
+    return {
+      templateDistributions: (serverOs: () => string | undefined) => [
+        serverOs() === 'darwin'
+          ? TemplateIncludeOnDistributionEnum.Mac
+          : TemplateIncludeOnDistributionEnum.Local
+      ]
+    }
+  }
+)
 
 vi.mock(
   import('@/platform/workflow/templates/composables/useCatalogTemplateSource'),
@@ -29,10 +48,17 @@ vi.mock(
       mocks.source = 'static'
       fallbacks.value += 1
     }
+    mocks.returnToCatalog = () => {
+      mocks.source = 'catalog'
+      fallbacks.value += 1
+    }
     return {
       useCatalogTemplateSource: () => ({
         source: () => (fallbacks.value >= 0 ? mocks.source : mocks.source),
         fallBackToStatic: mocks.fallBackToStatic,
+        resumeCatalog: () => mocks.source === 'catalog',
+        retryCatalog: () => {},
+        attempt: () => 0,
         endpointUrl: '/api/v1/catalog/templates',
         usageSource: 'comfy-cloud'
       })
@@ -77,6 +103,7 @@ const browse: TemplateQuery = {
 const search: TemplateQuery = { ...browse, q: 'flux' }
 
 const readyPage: TemplatePage = {
+  snapshotIds: { a: 'snap', b: 'snap' },
   items: answer(['a', 'b']).items,
   total: 4,
   scopeTotal: 9,
@@ -238,6 +265,19 @@ describe('nextTemplateQueryState', () => {
     ).toEqual(['a', 'b', 'c', 'd'])
     expect(next).toMatchObject({ page: { scopeTotal: 9 } })
   })
+
+  it('keeps the snapshot each shown template was listed in when a later page comes from a new one', () => {
+    const loadingMore = nextTemplateQueryState(ready, { type: 'load_more' })
+    const next = nextTemplateQueryState(loadingMore, {
+      type: 'more_answer',
+      query: browse,
+      page: { ...answer(['b', 'c']), snapshot_id: 'snap-2' }
+    })
+
+    expect(next).toMatchObject({
+      page: { snapshotIds: { a: 'snap', b: 'snap', c: 'snap-2' } }
+    })
+  })
 })
 
 describe('useTemplateQuery', () => {
@@ -266,6 +306,8 @@ describe('useTemplateQuery', () => {
 
   beforeEach(() => {
     mocks.source = 'catalog'
+    vi.spyOn(api, 'getSystemStats').mockReturnValue(new Promise(() => {}))
+    useSystemStatsStore().systemStats = null
     vi.useFakeTimers()
     vi.mocked(fetch).mockImplementation(async () =>
       Response.json(answer(['a']))
@@ -285,6 +327,15 @@ describe('useTemplateQuery', () => {
 
     expect(state.value).toEqual({ mode: 'browser', reason: 'flag_off' })
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it("asks the local surface with this install's distribution", async () => {
+    start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    const params = new URLSearchParams(requestedQueries()[0])
+    expect(params.get('surface')).toBe('local_templates')
+    expect(params.getAll('distribution')).toEqual(['local'])
   })
 
   it('asks once, 250 ms after the last key, also for one character', async () => {
@@ -326,6 +377,9 @@ describe('useTemplateQuery', () => {
   })
 
   it('moves to the static list on a failure, reports it once and stops asking', async () => {
+    mocks.fallBackToStatic.mockImplementation(() => {
+      mocks.source = 'static'
+    })
     vi.mocked(fetch).mockResolvedValue(new Response('', { status: 503 }))
     const { state, filters } = start()
     await vi.advanceTimersByTimeAsync(0)
@@ -335,7 +389,10 @@ describe('useTemplateQuery', () => {
       reason: 'http',
       httpStatus: 503
     })
-    expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith('http', 503)
+    expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith({
+      reason: 'http',
+      status: 503
+    })
 
     vi.mocked(fetch).mockClear()
     filters.value = { ...filters.value, category: 'foundation-video' }
@@ -369,10 +426,9 @@ describe('useTemplateQuery', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(state.value).toEqual({ mode: 'browser', reason: 'empty' })
-    expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith(
-      'empty',
-      undefined
-    )
+    expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith({
+      reason: 'empty'
+    })
   })
 
   it.for(['a new query', 'closing the dialog'])(
@@ -480,6 +536,40 @@ describe('useTemplateQuery', () => {
 
     expect(requestedQueries().at(-1)).toContain('sort=default')
     expect(requestedQueries().at(-1)).not.toContain('sort=relevance')
+  })
+
+  it.for([
+    { name: 'the server flags arrive after the dialog opened', from: 'static' },
+    { name: 'a retry after a fallback', from: 'catalog' }
+  ] as const)('returns to the catalog when $name', async ({ from }) => {
+    mocks.source = from
+    const { state } = start()
+    await vi.advanceTimersByTimeAsync(0)
+    if (from === 'catalog') mocks.fallBackElsewhere()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(state.value.mode).toBe('browser')
+    vi.mocked(fetch).mockClear()
+
+    mocks.returnToCatalog()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(state.value).toMatchObject({ mode: 'server', status: 'ready' })
+  })
+
+  it('asks again when the server OS arrives after the first page', async () => {
+    start()
+    await vi.advanceTimersByTimeAsync(0)
+    vi.mocked(fetch).mockClear()
+
+    useSystemStatsStore().systemStats = fromPartial({
+      system: { os: 'darwin' }
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(fetch).toHaveBeenCalledOnce()
+    const params = new URLSearchParams(requestedQueries()[0])
+    expect(params.getAll('distribution')).toEqual(['mac'])
   })
 
   it('stops asking the catalog after another screen moves the session to the static list', async () => {

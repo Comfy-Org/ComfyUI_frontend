@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
+import { useApp } from '@/scripts/appInstance'
 
 import {
   createEmptyIndex,
@@ -15,6 +16,7 @@ import {
   resetStorageAvailable
 } from '@/platform/workflow/persistence/base/storageIO'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useWorkflowDraftStoreV2 } from './workflowDraftStoreV2'
 
 vi.mock(import('@/scripts/api'))
@@ -407,7 +409,7 @@ describe('workflowDraftStoreV2', () => {
       expect(setItemSpy).not.toHaveBeenCalled()
     })
 
-    it('keeps payload updatedAt stable when only recency is refreshed', () => {
+    it('keeps payload updatedAt stable when only recency is refreshed', async () => {
       const store = useWorkflowDraftStoreV2()
 
       store.saveDraft('workflows/a.json', '{"id":"a"}', {
@@ -421,7 +423,16 @@ describe('workflowDraftStoreV2', () => {
         name: 'b',
         isTemporary: true
       })
-      expect(store.getMostRecentPath()).toBe('workflows/b.json')
+      expect(
+        await store.loadPersistedWorkflow({ fallbackToLatestDraft: true })
+      ).toBe(true)
+      expect(useApp().loadGraphData).toHaveBeenLastCalledWith(
+        { id: 'b' },
+        true,
+        true,
+        'b',
+        { opening: 'reopened' }
+      )
 
       vi.advanceTimersByTime(60_000)
       store.markDraftUsed('workflows/a.json')
@@ -429,7 +440,16 @@ describe('workflowDraftStoreV2', () => {
       expect(store.getDraft('workflows/a.json')!.updatedAt).toBe(
         initialUpdatedAt
       )
-      expect(store.getMostRecentPath()).toBe('workflows/a.json')
+      expect(
+        await store.loadPersistedWorkflow({ fallbackToLatestDraft: true })
+      ).toBe(true)
+      expect(useApp().loadGraphData).toHaveBeenLastCalledWith(
+        { id: 'a' },
+        true,
+        true,
+        'a',
+        { opening: 'reopened' }
+      )
     })
 
     it('keeps all parked workflows when saving the 33rd draft', () => {
@@ -1068,6 +1088,8 @@ describe('workflowDraftStoreV2', () => {
           incomingPayloadBytes: expect.any(Number),
           writeTarget: 'payload',
           evictedDrafts: 0,
+          draftStorage: 'localStorage',
+          draftStoreBytes: 0,
           storageTotalBytes: expect.any(Number),
           storageDraftBytes: expect.any(Number),
           storageKeyCount: 2,
@@ -1227,31 +1249,373 @@ describe('workflowDraftStoreV2', () => {
         originalUpdatedAt
       )
     })
+
+    it('preserves main rename semantics even when another tab wrote the destination to localStorage', () => {
+      const store = useWorkflowDraftStoreV2()
+      store.saveDraft('workflows/old.json', '{"data":"mine"}', {
+        name: 'old',
+        isTemporary: true
+      })
+      const indexKey = StorageKeys.draftIndex('personal')
+      const storedIndex = JSON.parse(localStorage.getItem(indexKey)!)
+      const otherKey = StorageKeys.draftKey('workflows/new.json')
+      storedIndex.order.push(otherKey)
+      storedIndex.entries[otherKey] = {
+        path: 'workflows/new.json',
+        name: 'new',
+        isTemporary: true,
+        updatedAt: Date.now()
+      }
+      localStorage.setItem(indexKey, JSON.stringify(storedIndex))
+
+      store.moveDraft('workflows/old.json', 'workflows/new.json', 'new')
+
+      expect(store.getDraft('workflows/old.json')).toBeNull()
+      expect(store.getDraft('workflows/new.json')?.data).toBe('{"data":"mine"}')
+    })
   })
 
-  describe('getMostRecentPath', () => {
-    it('returns most recently saved path', () => {
+  describe('tryMoveDraft', () => {
+    it('refuses to move when another tab wrote the destination to localStorage', () => {
       const store = useWorkflowDraftStoreV2()
-
-      store.saveDraft('workflows/a.json', '{}', {
-        name: 'a',
+      store.saveDraft('workflows/old.json', '{"data":"mine"}', {
+        name: 'old',
         isTemporary: true
       })
-      store.saveDraft('workflows/b.json', '{}', {
-        name: 'b',
-        isTemporary: true
-      })
+      const indexKey = StorageKeys.draftIndex('personal')
+      const storedIndex = JSON.parse(localStorage.getItem(indexKey)!)
+      const otherKey = StorageKeys.draftKey('workflows/new.json')
+      storedIndex.order.push(otherKey)
+      storedIndex.entries[otherKey] = {
+        path: 'workflows/new.json',
+        name: 'new',
+        isTemporary: true,
+        updatedAt: Date.now()
+      }
+      localStorage.setItem(indexKey, JSON.stringify(storedIndex))
 
-      expect(store.getMostRecentPath()).toBe('workflows/b.json')
+      expect(
+        store.tryMoveDraft('workflows/old.json', 'workflows/new.json', 'new')
+      ).toBe(false)
+      expect(store.getDraft('workflows/old.json')?.data).toBe('{"data":"mine"}')
     })
 
-    it('returns null when no drafts', () => {
+    it('rolls back the cached index when persisting the move fails', () => {
       const store = useWorkflowDraftStoreV2()
-      expect(store.getMostRecentPath()).toBeNull()
+      store.saveDraft('workflows/old.json', '{"data":"mine"}', {
+        name: 'old',
+        isTemporary: true
+      })
+      const indexKey = StorageKeys.draftIndex('personal')
+      const realSetItem = localStorage.setItem.bind(localStorage)
+      vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+        if (key === indexKey) {
+          throw new DOMException('Quota exceeded', 'QuotaExceededError')
+        }
+        realSetItem(key, value)
+      })
+
+      expect(
+        store.tryMoveDraft('workflows/old.json', 'workflows/new.json', 'new')
+      ).toBe(false)
+      expect(store.getDraft('workflows/old.json')?.data).toBe('{"data":"mine"}')
+      expect(store.getDraft('workflows/new.json')).toBeNull()
+    })
+  })
+
+  describe('legacy project draft newer-wins read', () => {
+    it('returns the legacy copy when only legacy exists or legacy is newer, and returns the project copy when project is newer', () => {
+      const store = useWorkflowDraftStoreV2()
+      const projectDraftKey = 'projects/proj-studio/wf-1'
+      store.saveDraft(projectDraftKey, '{"id":"legacy-v1"}', {
+        name: 'studio.json',
+        isTemporary: false
+      })
+
+      setSelectedProjectId('proj-studio')
+      try {
+        expect(store.hasDraft(projectDraftKey)).toBe(true)
+        expect(store.getDraft(projectDraftKey)?.data).toBe('{"id":"legacy-v1"}')
+
+        vi.advanceTimersByTime(5_000)
+        expect(
+          store.saveDraft(projectDraftKey, '{"id":"project-v2"}', {
+            name: 'studio.json',
+            isTemporary: false
+          })
+        ).toBe(true)
+        expect(store.getDraft(projectDraftKey)?.data).toBe(
+          '{"id":"project-v2"}'
+        )
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+
+      expect(store.getDraft(projectDraftKey)?.data).toBe('{"id":"legacy-v1"}')
+
+      vi.advanceTimersByTime(5_000)
+      store.saveDraft(projectDraftKey, '{"id":"legacy-v3"}', {
+        name: 'studio.json',
+        isTemporary: false
+      })
+
+      setSelectedProjectId('proj-studio')
+      try {
+        expect(store.getDraft(projectDraftKey)?.data).toBe('{"id":"legacy-v3"}')
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('lets a newer old-tab write to legacy win after a project save', () => {
+      const store = useWorkflowDraftStoreV2()
+      const projectDraftKey = 'projects/proj-studio/wf-old-tab'
+
+      setSelectedProjectId('proj-studio')
+      try {
+        store.saveDraft(projectDraftKey, '{"id":"project-save"}', {
+          name: 'studio.json',
+          isTemporary: false
+        })
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+
+      vi.advanceTimersByTime(5_000)
+      store.saveDraft(projectDraftKey, '{"id":"newer-old-tab"}', {
+        name: 'studio.json',
+        isTemporary: false
+      })
+
+      setSelectedProjectId('proj-studio')
+      try {
+        expect(store.getDraft(projectDraftKey)?.data).toBe(
+          '{"id":"newer-old-tab"}'
+        )
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('removes both project and legacy copies on explicit removeDraft', () => {
+      const store = useWorkflowDraftStoreV2()
+      const projectDraftKey = 'projects/proj-studio/wf-discard'
+      store.saveDraft(projectDraftKey, '{"id":"legacy-copy"}', {
+        name: 'studio.json',
+        isTemporary: false
+      })
+
+      setSelectedProjectId('proj-studio')
+      try {
+        vi.advanceTimersByTime(5_000)
+        store.saveDraft(projectDraftKey, '{"id":"project-copy"}', {
+          name: 'studio.json',
+          isTemporary: false
+        })
+
+        store.removeDraft(projectDraftKey)
+
+        expect(store.getDraft(projectDraftKey)).toBeNull()
+        expect(store.hasDraft(projectDraftKey)).toBe(false)
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+
+      expect(store.getDraft(projectDraftKey)).toBeNull()
+    })
+
+    it('preserves and returns the legacy draft when a cached project index entry has a missing payload', () => {
+      const store = useWorkflowDraftStoreV2()
+      const projectDraftKey = 'projects/proj-studio/wf-missing-payload'
+
+      setSelectedProjectId('proj-studio')
+      const projectScope = store.getScope()
+      try {
+        store.saveDraft(projectDraftKey, '{"id":"project-copy"}', {
+          name: 'studio.json',
+          isTemporary: false
+        })
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+
+      store.saveDraft(projectDraftKey, '{"id":"legacy-copy"}', {
+        name: 'studio.json',
+        isTemporary: false
+      })
+      localStorage.removeItem(
+        StorageKeys.draftPayload(projectDraftKey, projectScope)
+      )
+
+      setSelectedProjectId('proj-studio')
+      try {
+        expect(store.getDraft(projectDraftKey)?.data).toBe(
+          '{"id":"legacy-copy"}'
+        )
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+
+      expect(store.getDraft(projectDraftKey)?.data).toBe('{"id":"legacy-copy"}')
+    })
+
+    it('never reads legacy project drafts for another project or in the default project', () => {
+      const store = useWorkflowDraftStoreV2()
+      const studioDraftKey = 'projects/proj-studio/wf-1'
+      const otherDraftKey = 'projects/proj-other/wf-2'
+      store.saveDraft(otherDraftKey, '{"id":"other-project"}', {
+        name: 'other.json',
+        isTemporary: false
+      })
+
+      expect(store.getDraft(studioDraftKey)).toBeNull()
+
+      setSelectedProjectId('proj-studio')
+      try {
+        expect(store.getDraft(otherDraftKey)).toBeNull()
+        expect(store.hasDraft(otherDraftKey)).toBe(false)
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+
+      expect(store.getDraft(otherDraftKey)?.data).toBe('{"id":"other-project"}')
+    })
+
+    it('prefers a newer persisted project-scope draft written by another tab over a legacy copy even with a warm cache', () => {
+      const store = useWorkflowDraftStoreV2()
+      const projectDraftKey = 'projects/proj-studio/wf-warm-cache'
+      store.saveDraft(projectDraftKey, '{"id":"older-legacy"}', {
+        name: 'studio.json',
+        isTemporary: false
+      })
+
+      setSelectedProjectId('proj-studio')
+      try {
+        expect(store.getDraft(projectDraftKey)?.data).toBe(
+          '{"id":"older-legacy"}'
+        )
+
+        vi.advanceTimersByTime(5_000)
+        const projectScope = store.getScope()
+        const draftKey = StorageKeys.draftKey(projectDraftKey)
+        const newerTimestamp = Date.now()
+        localStorage.setItem(
+          StorageKeys.draftPayload(projectDraftKey, projectScope),
+          JSON.stringify({
+            data: '{"id":"newer-from-other-tab"}',
+            updatedAt: newerTimestamp
+          })
+        )
+        localStorage.setItem(
+          StorageKeys.draftIndex(projectScope),
+          JSON.stringify({
+            v: 2,
+            updatedAt: newerTimestamp,
+            order: [draftKey],
+            entries: {
+              [draftKey]: {
+                path: projectDraftKey,
+                name: 'studio.json',
+                isTemporary: false,
+                updatedAt: newerTimestamp
+              }
+            }
+          })
+        )
+
+        expect(store.getDraft(projectDraftKey)?.data).toBe(
+          '{"id":"newer-from-other-tab"}'
+        )
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('deletes only the legacy payload on discard without overwriting concurrent writes to the shared workspace index', () => {
+      const store = useWorkflowDraftStoreV2()
+      const projectDraftKey = 'projects/proj-studio/wf-concurrent-discard'
+      const unrelatedPath = 'workflows/other-tab.json'
+      store.saveDraft(projectDraftKey, '{"id":"discard-me"}', {
+        name: 'studio.json',
+        isTemporary: false
+      })
+
+      const legacyIndexKey = StorageKeys.draftIndex('personal')
+      const unrelatedDraftKey = StorageKeys.draftKey(unrelatedPath)
+      const unrelatedPayloadKey = StorageKeys.draftPayload(
+        unrelatedPath,
+        'personal'
+      )
+      const realGetItem = localStorage.getItem.bind(localStorage)
+      let injected = false
+      const getItemSpy = vi
+        .spyOn(localStorage, 'getItem')
+        .mockImplementation((key) => {
+          const result = realGetItem(key)
+          if (!injected && key === legacyIndexKey && result) {
+            injected = true
+            const updated = JSON.parse(result)
+            updated.order.push(unrelatedDraftKey)
+            updated.entries[unrelatedDraftKey] = {
+              path: unrelatedPath,
+              name: 'other-tab.json',
+              isTemporary: true,
+              updatedAt: Date.now()
+            }
+            localStorage.setItem(
+              unrelatedPayloadKey,
+              JSON.stringify({
+                data: '{"id":"unrelated-tab-draft"}',
+                updatedAt: Date.now()
+              })
+            )
+            localStorage.setItem(legacyIndexKey, JSON.stringify(updated))
+          }
+          return result
+        })
+
+      setSelectedProjectId('proj-studio')
+      try {
+        store.removeDraft(projectDraftKey)
+        expect(store.getDraft(projectDraftKey)).toBeNull()
+      } finally {
+        getItemSpy.mockRestore()
+        setSelectedProjectId(undefined)
+      }
+
+      store.reset()
+      expect(store.getDraft(projectDraftKey)).toBeNull()
+      expect(store.getDraft(unrelatedPath)?.data).toBe(
+        '{"id":"unrelated-tab-draft"}'
+      )
     })
   })
 
   describe('loadPersistedWorkflow', () => {
+    it('restores the most recently saved draft', async () => {
+      const store = useWorkflowDraftStoreV2()
+
+      store.saveDraft('workflows/a.json', '{"id":"a"}', {
+        name: 'a',
+        isTemporary: true
+      })
+      store.saveDraft('workflows/b.json', '{"id":"b"}', {
+        name: 'b',
+        isTemporary: true
+      })
+
+      expect(
+        await store.loadPersistedWorkflow({ fallbackToLatestDraft: true })
+      ).toBe(true)
+      expect(useApp().loadGraphData).toHaveBeenCalledExactlyOnceWith(
+        { id: 'b' },
+        true,
+        true,
+        'b',
+        { opening: 'reopened' }
+      )
+    })
+
     it('loads from preferred path when available', async () => {
       const store = useWorkflowDraftStoreV2()
 
@@ -1291,6 +1655,7 @@ describe('workflowDraftStoreV2', () => {
       })
 
       expect(result).toBe(false)
+      expect(useApp().loadGraphData).not.toHaveBeenCalled()
     })
 
     it('does not apply a draft after its identity becomes stale', async () => {

@@ -1,4 +1,5 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 
@@ -8,11 +9,23 @@ import { api } from '@/scripts/api'
 import { catalogMediaUrl } from '@/platform/workflow/templates/utils/catalogMediaUrl'
 import { useCatalogTemplateSource } from '@/platform/workflow/templates/composables/useCatalogTemplateSource'
 import {
+  fetchCatalogTemplateIndex,
   fetchCatalogTemplatePage,
-  toCatalogLocale
+  refreshTemplateCatalog,
+  serverHasTemplateCatalog,
+  toCatalogLocale,
+  untilServerFeaturesSettled
 } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
-import type { CatalogTemplatesPage } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
-import { toCatalogTemplateInfo } from '@/platform/workflow/templates/utils/catalogTemplateInfo'
+import type {
+  CatalogFetchFailure,
+  CatalogListOrigin,
+  CatalogTemplatesPage
+} from '@/platform/workflow/templates/repositories/catalogTemplateSource'
+import type { TemplateMetadata } from '@comfyorg/telemetry/types'
+import {
+  toCatalogTemplateInfo,
+  toWorkflowTemplates
+} from '@/platform/workflow/templates/utils/catalogTemplateInfo'
 import { virtualNavItem } from '@/platform/workflow/templates/utils/virtualNavItems'
 import type {
   NavGroupData,
@@ -33,6 +46,15 @@ import type {
   TemplateInfo,
   WorkflowTemplates
 } from '@comfyorg/api-client/templateTypes'
+
+type CoreIndexResult =
+  | {
+      ok: true
+      templates: WorkflowTemplates[]
+      logoUrls?: Record<string, string>
+      origin?: CatalogListOrigin | { source: 'bundled' }
+    }
+  | { ok: false; error: unknown }
 
 // Enhanced template interface for easier filtering
 interface EnhancedTemplate extends TemplateInfo {
@@ -88,6 +110,10 @@ export const useWorkflowTemplatesStore = defineStore(
     const englishTemplates = shallowRef<WorkflowTemplates[]>([])
     const logoIndex = shallowRef<LogoIndex>({})
     const catalogLogoUrls = shallowRef<Record<string, string>>({})
+    const catalogListOrigin = shallowRef<
+      CatalogListOrigin | { source: 'bundled' } | undefined
+    >()
+    const catalogSnapshotIds = new Map<string, string>()
     const isLoaded = ref(false)
     const knownTemplateNames = ref(new Set<string>())
 
@@ -122,9 +148,17 @@ export const useWorkflowTemplatesStore = defineStore(
       )
     }
 
-    function rememberCatalogTemplates(items: CatalogTemplatesPage['items']) {
+    function rememberCatalogTemplates(
+      items: CatalogTemplatesPage['items'],
+      snapshot?: string | Readonly<Record<string, string>>
+    ) {
       const next = new Map(catalogTemplates.value)
-      for (const item of items) next.set(item.name, toCatalogTemplateInfo(item))
+      for (const item of items) {
+        next.set(item.name, toCatalogTemplateInfo(item))
+        const snapshotId =
+          typeof snapshot === 'string' ? snapshot : snapshot?.[item.name]
+        if (snapshotId) catalogSnapshotIds.set(item.name, snapshotId)
+      }
       catalogTemplates.value = next
     }
 
@@ -133,6 +167,8 @@ export const useWorkflowTemplatesStore = defineStore(
     )
 
     const englishNamesInFlight = new Set<string>()
+
+    const sendsTelemetry = () => useTelemetry() !== null
 
     async function resolveEnglishTemplates(names: readonly string[]) {
       const source = useCatalogTemplateSource()
@@ -145,6 +181,7 @@ export const useWorkflowTemplatesStore = defineStore(
         .slice(0, MAX_NAMES_PER_REQUEST)
       if (
         missing.length === 0 ||
+        !sendsTelemetry() ||
         source.source() !== 'catalog' ||
         toCatalogLocale(i18n.global.locale.value) === 'en'
       )
@@ -178,9 +215,20 @@ export const useWorkflowTemplatesStore = defineStore(
         : []
     )
 
+    async function fallBackFromLookup(
+      attempt: number,
+      failure: CatalogFetchFailure
+    ) {
+      const source = useCatalogTemplateSource()
+      if (source.attempt() !== attempt) return
+      source.fallBackToStatic(failure)
+      await loadStaticTemplates()
+    }
+
     async function resolvePopularTemplates(limit: number) {
       const source = useCatalogTemplateSource()
       if (source.source() !== 'catalog') return
+      const attempt = source.attempt()
       const locale = i18n.global.locale.value
       const result = await fetchCatalogTemplatePage(
         { category: 'popular', sort: 'popular', limit },
@@ -189,14 +237,10 @@ export const useWorkflowTemplatesStore = defineStore(
       )
       if (result.ok) {
         if (i18n.global.locale.value === locale)
-          rememberCatalogTemplates(result.value.items)
+          rememberCatalogTemplates(result.value.items, result.value.snapshot_id)
         return
       }
-      source.fallBackToStatic(
-        result.failure.reason,
-        result.failure.reason === 'http' ? result.failure.status : undefined
-      )
-      await loadStaticTemplates()
+      await fallBackFromLookup(attempt, result.failure)
     }
 
     async function resolveTemplatesByName(names: readonly string[]) {
@@ -206,6 +250,7 @@ export const useWorkflowTemplatesStore = defineStore(
           name.length <= MAX_NAME_LENGTH && !catalogTemplates.value.has(name)
       )
       if (missing.length === 0 || source.source() !== 'catalog') return
+      const attempt = source.attempt()
       const locale = i18n.global.locale.value
       const result = await fetchCatalogTemplatePage(
         { name: missing.slice(0, MAX_NAMES_PER_REQUEST) },
@@ -214,14 +259,10 @@ export const useWorkflowTemplatesStore = defineStore(
       )
       if (result.ok) {
         if (i18n.global.locale.value === locale)
-          rememberCatalogTemplates(result.value.items)
+          rememberCatalogTemplates(result.value.items, result.value.snapshot_id)
         return
       }
-      source.fallBackToStatic(
-        result.failure.reason,
-        result.failure.reason === 'http' ? result.failure.status : undefined
-      )
-      await loadStaticTemplates()
+      await fallBackFromLookup(attempt, result.failure)
     }
 
     const categoryFilters = computed(() =>
@@ -575,6 +616,44 @@ export const useWorkflowTemplatesStore = defineStore(
       return categoryIds.includes('popular') ? 'popular' : 'all'
     }
 
+    async function fetchCoreIndex(locale: string): Promise<CoreIndexResult> {
+      if (serverHasTemplateCatalog() !== true)
+        return api.fetchCoreWorkflowTemplates(locale)
+      const result = await fetchCatalogTemplateIndex(
+        toCatalogLocale(locale),
+        new AbortController().signal
+      )
+      if (result.ok)
+        return {
+          ok: true,
+          templates: toWorkflowTemplates(result.value),
+          logoUrls: result.value.logoUrls,
+          origin: result.origin
+        }
+      const bundled = await api.fetchCoreWorkflowTemplates(locale)
+      return bundled.ok
+        ? { ...bundled, origin: { source: 'bundled' } }
+        : bundled
+    }
+
+    function showStaticIndex(
+      coreResult: CoreIndexResult,
+      englishResult: CoreIndexResult | undefined
+    ) {
+      if (!coreResult.ok)
+        console.error(
+          'Error loading core workflow templates:',
+          coreResult.error
+        )
+      const core = coreResult.ok ? coreResult.templates : []
+      staticIndexRequested = core.length > 0 || !staticIndexSkipped
+      coreTemplates.value = core
+      englishTemplates.value = englishResult?.ok ? englishResult.templates : []
+      if (coreResult.ok && coreResult.logoUrls)
+        setCatalogLogoUrls(coreResult.logoUrls)
+      catalogListOrigin.value = coreResult.ok ? coreResult.origin : undefined
+    }
+
     async function fetchCoreTemplates() {
       const locale = i18n.global.locale.value
       const useStatic = useCatalogTemplateSource().source() === 'static'
@@ -582,25 +661,15 @@ export const useWorkflowTemplatesStore = defineStore(
       else staticIndexSkipped = true
       const [coreResult, englishResult, logoIndexResult] = await Promise.all([
         useStatic
-          ? api.fetchCoreWorkflowTemplates(locale)
-          : Promise.resolve({ ok: true as const, templates: [] }),
-        useStatic && isCloud && locale !== 'en'
-          ? api.getCoreWorkflowTemplates('en')
-          : Promise.resolve([]),
+          ? fetchCoreIndex(locale)
+          : Promise.resolve<CoreIndexResult>({ ok: true, templates: [] }),
+        useStatic && sendsTelemetry() && locale !== 'en'
+          ? fetchCoreIndex('en')
+          : Promise.resolve(undefined),
         fetchLogoIndex()
       ])
 
-      if (useStatic) {
-        if (!coreResult.ok)
-          console.error(
-            'Error loading core workflow templates:',
-            coreResult.error
-          )
-        const core = coreResult.ok ? coreResult.templates : []
-        staticIndexRequested = core.length > 0 || !staticIndexSkipped
-        coreTemplates.value = core
-        englishTemplates.value = englishResult
-      }
+      if (useStatic) showStaticIndex(coreResult, englishResult)
       logoIndex.value = logoIndexResult
 
       const coreNames = coreTemplates.value.flatMap((category) =>
@@ -611,9 +680,44 @@ export const useWorkflowTemplatesStore = defineStore(
       return coreResult
     }
 
+    async function retryCatalog() {
+      const refresh = await refreshTemplateCatalog()
+      if (!refresh.ok)
+        reportError(refresh.error, {
+          errorType: 'failure_refreshing_template_catalog',
+          surface: 'platform',
+          level: 'warning'
+        })
+      staticIndexRequested = false
+      catalogListOrigin.value = undefined
+      useCatalogTemplateSource().retryCatalog()
+    }
+
+    function catalogTelemetry(
+      templateName: string
+    ): Pick<
+      TemplateMetadata,
+      'template_catalog_source' | 'template_catalog_version'
+    > {
+      if (serverHasTemplateCatalog() !== true) return {}
+      if (useCatalogTemplateSource().source() === 'catalog')
+        return {
+          template_catalog_source: 'catalog',
+          template_catalog_version: catalogSnapshotIds.get(templateName)
+        }
+      const origin = catalogListOrigin.value
+      if (!origin) return {}
+      return {
+        template_catalog_source: origin.source,
+        template_catalog_version:
+          'snapshotId' in origin ? origin.snapshotId : undefined
+      }
+    }
+
     async function loadWorkflowTemplates() {
       try {
         if (!isLoaded.value) {
+          await untilServerFeaturesSettled()
           customTemplates.value = await api.getWorkflowTemplates()
           await fetchCoreTemplates()
           isLoaded.value = true
@@ -675,7 +779,13 @@ export const useWorkflowTemplatesStore = defineStore(
     }
 
     function getLogoUrl(provider: string): string {
-      const catalogLogo = catalogMediaUrl(catalogLogoUrls.value[provider])
+      const listFromCatalog =
+        useCatalogTemplateSource().source() === 'catalog' ||
+        (catalogListOrigin.value !== undefined &&
+          catalogListOrigin.value.source !== 'bundled')
+      const catalogLogo = listFromCatalog
+        ? catalogMediaUrl(catalogLogoUrls.value[provider])
+        : undefined
       if (catalogLogo) return catalogLogo
       const logoPath = logoIndex.value[provider]
       if (!logoPath) return ''
@@ -753,6 +863,9 @@ export const useWorkflowTemplatesStore = defineStore(
       getDefaultTemplate,
       isKnownTemplateName,
       rememberCatalogTemplates,
+      catalogListOrigin,
+      retryCatalog,
+      catalogTelemetry,
       resolveTemplatesByName,
       resolvePopularTemplates,
       catalogTemplateList,

@@ -142,7 +142,7 @@ test.describe(
 
     test('leaves the canvas empty of the node the same turn put on it', async ({
       agentConversation,
-      hostTelemetry,
+      hostTelemetryWithoutBuildStamp,
       page
     }) => {
       test.setTimeout(90_000)
@@ -154,7 +154,7 @@ test.describe(
 
       await expect
         .poll(() =>
-          hostTelemetry.find(
+          hostTelemetryWithoutBuildStamp.find(
             ({ event, properties }) =>
               event === 'app:agent_graph_projection' &&
               typeof properties.removed_count === 'number' &&

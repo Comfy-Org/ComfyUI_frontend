@@ -28,6 +28,7 @@ describe('PRESERVED_QUERY_DEFINITIONS', () => {
     [PRESERVED_QUERY_NAMESPACES.CREATE_WORKSPACE, 'create_workspace'],
     [PRESERVED_QUERY_NAMESPACES.PRICING, 'pricing'],
     [PRESERVED_QUERY_NAMESPACES.WORKSPACE, 'workspace'],
+    [PRESERVED_QUERY_NAMESPACES.PROJECT, 'project'],
     [PRESERVED_QUERY_NAMESPACES.DEPLOYMENT, 'deployment'],
     [PRESERVED_QUERY_NAMESPACES.WORKFLOWS, 'workflows'],
     [PRESERVED_QUERY_NAMESPACES.LOCAL_HANDOFF, 'from_local'],
@@ -36,7 +37,10 @@ describe('PRESERVED_QUERY_DEFINITIONS', () => {
     expect(registered.get(namespace)).toContain(key)
   })
 
-  beforeEach(() => clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID))
+  beforeEach(() => {
+    clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID)
+    clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.PROJECT)
+  })
 
   it('preserves a workflow-id link through sign-in and onboarding redirects', async () => {
     const router = createRouter({
@@ -54,6 +58,27 @@ describe('PRESERVED_QUERY_DEFINITIONS', () => {
         PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID,
         'workflowId'
       )
+    ).toBe('82b98188-0c8f-41d2-9b91-617b9152b809')
+  })
+
+  it('preserves an empty project param as invalid through sign-in and onboarding redirects', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:pathMatch(.*)*', component: {} }]
+    })
+    installPreservedQueryTracker(router, PRESERVED_QUERY_DEFINITIONS)
+
+    await router.push(
+      '/?project=&workflowId=82b98188-0c8f-41d2-9b91-617b9152b809'
+    )
+    await router.push('/login')
+    await router.push('/onboarding')
+
+    expect(
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.PROJECT, 'project')
+    ).toBe(',')
+    expect(
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.PROJECT, 'workflowId')
     ).toBe('82b98188-0c8f-41d2-9b91-617b9152b809')
   })
 

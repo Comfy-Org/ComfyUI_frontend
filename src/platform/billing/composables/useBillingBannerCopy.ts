@@ -46,7 +46,9 @@ export function useBillingBannerCopy() {
       choosePlan: t('workspacePanel.billingTab.plan.actions.choosePlan'),
       contactSales: t(`${bs}.ending.contactSales`),
       finishPayment: t('subscription.signupPaymentRecovery.finishPayment'),
-      viewPlans: t(`${bs}.planNotStarted.viewPlans`)
+      viewPlans: t(`${bs}.planNotStarted.viewPlans`),
+      changeMonthlyLimit: t(`${bs}.autoTopUpSkipped.changeMonthlyLimit`),
+      updateBillingAddress: t(`${bs}.billingAddress.action`)
     },
     planCheckout: {
       verifyPayment: {
@@ -80,12 +82,18 @@ export function useBillingBannerCopy() {
     dismiss: t(`${tc}.dismiss`)
   }))
 
-  function pausedView(canManageBilling: boolean): BillingBannerView {
+  function pausedView(
+    canManageBilling: boolean,
+    payInvoiceAmount: string | null
+  ): BillingBannerView {
     const shown = pausedBannerCopy(canManageBilling)
+    const amount = shown.action ? payInvoiceAmount : null
     return {
       kind: 'paused',
       title: t(shown.titleKey),
-      body: t(shown.bodyKey),
+      body: amount
+        ? t(`${bs}.paused.invoiceBody`, { amount })
+        : t(shown.bodyKey),
       muted: shown.muted,
       action: shown.action
     }

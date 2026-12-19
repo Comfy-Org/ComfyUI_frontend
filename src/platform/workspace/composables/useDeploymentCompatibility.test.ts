@@ -125,6 +125,7 @@ function ready(deployments: WorkspaceDeployment[]): DeploymentPickState {
     pickSource: null,
     defaultDeploymentId: null,
     gonePickedDeploymentId: null,
+    pickRequired: false,
     goneDefaultDeploymentId: null,
     buildsVisible: true
   }
@@ -959,7 +960,8 @@ describe('useDeploymentCompatibility', () => {
     useDeploymentPickStore().state = { phase: 'idle' }
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       items: [deployment('dep-rgthree')],
-      builds_visible: true
+      builds_visible: true,
+      pick_required: false
     })
 
     setup()
@@ -979,7 +981,8 @@ describe('useDeploymentCompatibility', () => {
     useDeploymentPickStore().state = { phase: 'idle' }
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       items: [deployment('dep-rgthree')],
-      builds_visible: true
+      builds_visible: true,
+      pick_required: false
     })
 
     const booting = useDeploymentPickStore().loadOnce()

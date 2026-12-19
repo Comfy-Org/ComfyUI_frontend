@@ -61,13 +61,135 @@ describe('catalogTemplateSource', () => {
       ['locale', 'ja'],
       ['q', 'flux'],
       ['sort', 'relevance'],
-      ['surface', 'cloud_templates'],
+      ['surface', 'local_templates'],
       ['tag', 'Image'],
       ['tag', 'Video']
     ])
     const init = fetchMock.mock.calls[0][1]
     expect(init?.credentials).toBe('omit')
-    expect(init?.headers).toEqual({ 'Comfy-Usage-Source': 'comfy-cloud' })
+  })
+
+  it.for([
+    {
+      distribution: 'cloud',
+      flags: { template_catalog: true },
+      expected: false
+    },
+    {
+      distribution: 'localhost',
+      flags: { template_catalog: true },
+      expected: true
+    },
+    {
+      distribution: 'localhost',
+      flags: { template_catalog: false },
+      expected: false
+    },
+    { distribution: 'localhost', flags: {}, expected: undefined }
+  ])(
+    'reads the server catalog flag as $expected on $distribution with $flags',
+    async ({ distribution, flags, expected }) => {
+      vi.stubGlobal('__DISTRIBUTION__', distribution)
+      vi.resetModules()
+      const { api } = await import('@/scripts/api')
+      const source = await import('./catalogTemplateSource')
+      api.serverFeatureFlags.value = flags
+      api.serverFeatureFlagsSettled.value = true
+
+      expect(source.serverHasTemplateCatalog()).toBe(expected)
+    }
+  )
+
+  it.for([
+    { name: 'accepted', answer: async () => new Response(null), ok: true },
+    {
+      name: 'refused',
+      answer: async () => new Response(null, { status: 429 }),
+      ok: false
+    },
+    {
+      name: 'unreachable',
+      answer: async () => Promise.reject(new TypeError('offline')),
+      ok: false
+    }
+  ])(
+    'returns ok $ok for a refresh the server $name',
+    async ({ answer, ok }) => {
+      fetchMock.mockImplementation(answer)
+      const { refreshTemplateCatalog } = await import('./catalogTemplateSource')
+
+      expect(await refreshTemplateCatalog()).toMatchObject({ ok })
+    }
+  )
+
+  describe('per distribution', () => {
+    it.for([
+      {
+        distribution: 'cloud',
+        os: 'win32',
+        surface: 'cloud_templates',
+        distributions: [],
+        usageSource: 'comfy-cloud'
+      },
+      {
+        distribution: 'localhost',
+        os: 'win32',
+        surface: 'local_templates',
+        distributions: ['local'],
+        usageSource: 'comfy-local'
+      },
+      {
+        distribution: 'localhost',
+        os: 'win32',
+        desktopBridge: true,
+        surface: 'local_templates',
+        distributions: ['local'],
+        usageSource: 'comfy-desktop'
+      },
+      {
+        distribution: 'desktop',
+        os: 'win32',
+        surface: 'local_templates',
+        distributions: ['desktop', 'windows'],
+        usageSource: 'comfy-desktop'
+      },
+      {
+        distribution: 'desktop',
+        os: 'darwin',
+        surface: 'local_templates',
+        distributions: ['desktop', 'mac'],
+        usageSource: 'comfy-desktop'
+      }
+    ])(
+      'asks $distribution on $os (Desktop bridge: $desktopBridge) for its surface and distribution',
+      async ({
+        distribution,
+        os,
+        desktopBridge,
+        surface,
+        distributions,
+        usageSource
+      }) => {
+        vi.stubGlobal('__DISTRIBUTION__', distribution)
+        if (desktopBridge) vi.stubGlobal('__comfyDesktop2', {})
+        vi.resetModules()
+        const source = await import('./catalogTemplateSource')
+        respond(200, page)
+
+        await source.fetchCatalogTemplatePage(
+          { distribution: source.catalogDistribution(() => os) },
+          'en',
+          new AbortController().signal
+        )
+
+        const url = requestedUrl()
+        expect(url.searchParams.get('surface')).toBe(surface)
+        expect(url.searchParams.getAll('distribution')).toEqual(distributions)
+        expect(fetchMock.mock.calls[0][1]?.headers).toEqual({
+          'Comfy-Usage-Source': usageSource
+        })
+      }
+    )
   })
 
   it('asks for the full list in full-list mode', async () => {
@@ -78,9 +200,51 @@ describe('catalogTemplateSource', () => {
       new AbortController().signal
     )
 
-    expect(result).toEqual({ ok: true, value: fullList })
-    expect(requestedUrl().searchParams.get('view')).toBe('full')
+    expect(result).toEqual({
+      ok: true,
+      value: fullList,
+      origin: { source: 'catalog' }
+    })
+    expect([...requestedUrl().searchParams]).toEqual([
+      ['locale', 'en'],
+      ['surface', 'local_templates'],
+      ['view', 'full']
+    ])
   })
+
+  it.for<{
+    name: string
+    headers: Record<string, string>
+    origin: unknown
+  }>([
+    {
+      name: 'a cache the server could not check',
+      headers: {
+        'X-Comfy-Template-Source': 'cache',
+        'X-Comfy-Template-Fetched-At': '1796000000',
+        'X-Catalog-Snapshot': 'snap-1'
+      },
+      origin: { source: 'cache', fetchedAt: 1796000000, snapshotId: 'snap-1' }
+    },
+    {
+      name: 'an unknown source and no fetch time',
+      headers: { 'X-Comfy-Template-Source': 'elsewhere' },
+      origin: { source: 'catalog' }
+    }
+  ])(
+    'reads where the full list came from for $name',
+    async ({ headers, origin }) => {
+      fetchMock.mockResolvedValue(
+        new Response(JSON.stringify(fullList), {
+          headers: { 'content-type': 'application/json', ...headers }
+        })
+      )
+
+      await expect(
+        fetchCatalogTemplateIndex('en', new AbortController().signal)
+      ).resolves.toEqual({ ok: true, value: fullList, origin })
+    }
+  )
 
   it.for([
     {

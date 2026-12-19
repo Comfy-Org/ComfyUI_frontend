@@ -30,6 +30,10 @@ import type { JobListItem, JobStatus } from '@comfyorg/api-client/jobs/jobTypes'
 import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
 import { useLocalModelUploadStore } from '@/platform/openOnCloud/stores/localModelUploadStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { DEPLOYMENT_LISTING_EXTENSIONS_WAIT_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 import {
   loadedEvent,
@@ -40,7 +44,13 @@ import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPi
 import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { app } from '@/scripts/app'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useExecutionStore } from '@/stores/executionStore'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
@@ -336,6 +346,48 @@ describe('TopMenuSection', () => {
       element_group: 'top_menu'
     })
   })
+
+  it.for([
+    {
+      name: 'opens on the errors tab',
+      erroredGraph: 'on screen',
+      pickErroredGraph: (shown: LGraph) => shown,
+      tab: 'errors'
+    },
+    {
+      name: 'keeps the last tab',
+      erroredGraph: 'not on screen',
+      pickErroredGraph: () => app.rootGraph,
+      tab: 'settings'
+    }
+  ])(
+    'when the graph $erroredGraph has errors, the panel button $name',
+    async ({ pickErroredGraph, tab }) => {
+      const pinia = getActivePinia()!
+      vi.mocked(useSettingStore(pinia).get).mockImplementation(
+        (key) => key === 'Comfy.RightSidePanel.ShowErrorsTab' || undefined
+      )
+      const shown = createTestRootGraph()
+      useCanvasStore(pinia).currentGraph = shown
+      useExecutionErrorStore(pinia).recordPromptError(
+        toRootGraphId(pickErroredGraph(shown).id),
+        {
+          type: 'prompt_outputs_failed_validation',
+          message: 'Prompt outputs failed validation',
+          details: ''
+        }
+      )
+      const propertiesPanelStore = usePropertiesPanelStore(pinia)
+      propertiesPanelStore.activeTab = 'settings'
+      const { user } = createWrapper({ pinia })
+
+      await user.click(
+        screen.getByRole('button', { name: 'Toggle properties panel' })
+      )
+
+      expect(propertiesPanelStore.activeTab).toBe(tab)
+    }
+  )
 
   it('hides queue progress overlay when QPO V2 is enabled', async () => {
     const pinia = getActivePinia()!
@@ -671,7 +723,7 @@ describe('TopMenuSection', () => {
       listing: 'was served',
       state: reduceDeploymentPick(
         { phase: 'idle' },
-        loadedEvent({ builds_visible: true, items: [] })
+        loadedEvent({ builds_visible: true, items: [], pick_required: false })
       ),
       pitchCount: 1,
       surveyCount: 0
@@ -680,7 +732,7 @@ describe('TopMenuSection', () => {
       listing: 'was served without Build names',
       state: reduceDeploymentPick(
         { phase: 'idle' },
-        loadedEvent({ builds_visible: false, items: [] })
+        loadedEvent({ builds_visible: false, items: [], pick_required: false })
       ),
       pitchCount: 1,
       surveyCount: 0
@@ -981,6 +1033,52 @@ describe('TopMenuSection', () => {
         'w-0'
       )
     })
+  })
+
+  describe('Share button', () => {
+    it.for([
+      {
+        action: 'hides',
+        where: 'a named project',
+        projectId: 'proj-studio',
+        count: 0
+      },
+      {
+        action: 'offers',
+        where: 'the default project',
+        projectId: 'proj-default',
+        count: 1
+      },
+      {
+        action: 'offers',
+        where: 'Projects unavailable',
+        projectId: null,
+        count: 1
+      }
+    ] as const)(
+      '$action Share on Cloud in $where',
+      async ({ projectId, count }) => {
+        distribution.isCloud = true
+        onTestFinished(() => {
+          distribution.isCloud = false
+          setSelectedProjectId(undefined)
+        })
+        if (projectId) {
+          vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+            listProjectsByRole.owner
+          )
+          const store = useProjectsStore()
+          await store.load()
+          store.select(projectId)
+        }
+
+        createWrapper({ stubs: { FreeTierQuota: true } })
+
+        expect(
+          screen.queryAllByRole('button', { name: 'actionbar.shareTooltip' })
+        ).toHaveLength(count)
+      }
+    )
   })
 
   it('coalesces legacy topbar mutation scans to one check per frame', async () => {

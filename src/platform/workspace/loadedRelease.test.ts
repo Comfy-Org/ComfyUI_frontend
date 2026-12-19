@@ -49,6 +49,7 @@ function listing(
 ): WorkspaceDeploymentList {
   return {
     builds_visible: true,
+    pick_required: false,
     ...(pickedDeploymentId === null
       ? {}
       : { picked_deployment_id: pickedDeploymentId }),

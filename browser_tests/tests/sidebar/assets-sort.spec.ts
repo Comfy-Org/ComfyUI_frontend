@@ -5,8 +5,8 @@ import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 
 // The assets sidebar's sort options live inside the settings popover and are
-// only rendered in cloud mode (`MediaAssetFilterBar.vue`:
-// `:show-sort-options="isCloud"`). We tag tests `@cloud` so they run against
+// rendered in cloud mode, or locally with server sort (covered by
+// `assets-server-sort.spec.ts`). We tag tests `@cloud` so they run against
 // the cloud Playwright project, and register `/api/assets` and
 // `/internal/files/input` route handlers as auto fixtures — Playwright runs
 // auto fixtures before the `comfyPage` fixture's internal `setup()`, so the
@@ -53,6 +53,7 @@ const CLOUD_ASSETS: Asset[] = SPECS.flatMap((spec) => {
       job_id: jobId,
       mime_type: 'image/png',
       tags: ['output'],
+      can_modify: true,
       preview_url: `/api/view?filename=${spec.id}_extra.png&type=output`,
       created_at: new Date(spec.createTime).toISOString(),
       updated_at: new Date(spec.createTime).toISOString(),
@@ -64,6 +65,7 @@ const CLOUD_ASSETS: Asset[] = SPECS.flatMap((spec) => {
       job_id: jobId,
       mime_type: 'image/png',
       tags: ['output'],
+      can_modify: true,
       preview_url: `/api/view?filename=${spec.filename}&type=output`,
       created_at: new Date(spec.createTime + 1).toISOString(),
       updated_at: new Date(spec.createTime + 1).toISOString(),

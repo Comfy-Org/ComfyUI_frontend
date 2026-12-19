@@ -96,12 +96,15 @@ test.describe(
         await panel
           .getByRole('button', { name: enMessages.agent.showChatHistory })
           .click()
+        const recentHistory = panel.getByRole('region', {
+          name: enMessages.agent.historyRecent
+        })
         const firstPrompt =
           agentConversation.conversation.turns[0].request.content
         await expect(
-          panel.getByRole('button', { name: firstPrompt.slice(0, 60) })
+          recentHistory.getByRole('button', { name: firstPrompt.slice(0, 60) })
         ).toBeVisible()
-        await panel
+        await recentHistory
           .getByRole('button', { name: enMessages.agent.chatOptions })
           .click()
         await page.getByRole('menuitem', { name: enMessages.g.delete }).click()

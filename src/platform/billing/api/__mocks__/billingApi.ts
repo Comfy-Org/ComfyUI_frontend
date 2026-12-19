@@ -152,6 +152,12 @@ export const billingApi = vi.mockObject<typeof realBillingApi>(
       amount_cents,
       expires_at: '2027-11-02T00:00:00Z'
     }),
+    getTopupPurchase: async (purchase_id) => ({
+      purchase_id,
+      status: 'open',
+      amount_cents: 5000,
+      expires_at: '2027-11-02T00:00:00Z'
+    }),
     quoteTopup: async (amount_cents) => ({
       amount_cents,
       credits: Math.round(amount_cents * 2.11),
@@ -171,6 +177,7 @@ export const billingApi = vi.mockObject<typeof realBillingApi>(
       total: 0,
       totalPages: 0
     }),
+    cancelBillingOp: async () => undefined,
     getBillingOpStatus: async (id) => ({
       id,
       started_at: '2026-01-01T00:00:00Z',

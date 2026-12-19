@@ -220,6 +220,63 @@ describe('SearchAutocomplete', () => {
     await waitFor(() => expect(onHighlight).toHaveBeenCalledWith('foo'))
   })
 
+  it.for([
+    { mode: 'single', selectedKeys: undefined, opens: true },
+    { mode: 'multiple', selectedKeys: [], opens: false }
+  ])(
+    'in $mode mode, opens an empty-query list when suggestions arrive while focus is elsewhere: $opens',
+    async ({ selectedKeys, opens }) => {
+      const { rerender } = render(SearchAutocomplete, {
+        props: {
+          modelValue: '',
+          suggestions: [],
+          selectedKeys,
+          openOnFocus: true,
+          accessibleLabel: 'Search',
+          clearLabel: 'Clear'
+        }
+      })
+
+      await rerender({ suggestions: ['foo', 'bar'] })
+
+      if (opens) expect(await screen.findAllByRole('option')).toHaveLength(2)
+      else expect(screen.queryByRole('option')).not.toBeInTheDocument()
+    }
+  )
+
+  it('in multiple mode, keeps the list closed for a typed query while focus is elsewhere', async () => {
+    const { rerender } = render(SearchAutocomplete, {
+      props: {
+        modelValue: 'fo',
+        suggestions: [],
+        selectedKeys: [],
+        openOnFocus: true,
+        accessibleLabel: 'Search',
+        clearLabel: 'Clear'
+      }
+    })
+
+    await rerender({ suggestions: ['foo', 'bar'] })
+
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+  })
+
+  it('owns and reports the caller-named element as the active descendant', () => {
+    render(SearchAutocomplete, {
+      props: {
+        modelValue: '',
+        suggestions: ['foo'],
+        accessibleLabel: 'Search',
+        clearLabel: 'Clear',
+        activeDescendantId: 'chip-1'
+      }
+    })
+
+    const input = screen.getByRole('combobox')
+    expect(input).toHaveAttribute('aria-owns', 'chip-1')
+    expect(input).toHaveAttribute('aria-activedescendant', 'chip-1')
+  })
+
   it('does not treat a matching query as a selected suggestion', async () => {
     const user = userEvent.setup()
     render(SearchAutocomplete, {

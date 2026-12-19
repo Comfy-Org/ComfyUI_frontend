@@ -51,6 +51,8 @@ export {
 } from './addCredits/useAddCreditsDialog'
 export type { AddCreditsUi } from './addCredits/addCreditsPresentation'
 export { default as AddCreditsDialog } from './addCredits/AddCreditsDialog.vue'
+export type { PlanRequiredNote } from './PlanRequiredCallout.vue'
+export { default as PlanRequiredCallout } from './PlanRequiredCallout.vue'
 export type { PlanRowCopy } from './tab/planRowCopy'
 export { default as BillingPlanRow } from './tab/BillingPlanRow.vue'
 export type {

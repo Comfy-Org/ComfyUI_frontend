@@ -15,6 +15,7 @@ import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/mis
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { t } from '@/i18n'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 let activeWorkflow: ComfyWorkflow
 
@@ -26,6 +27,17 @@ beforeEach(() => {
   })
   Object.assign(useWorkflowStore(), { activeWorkflow })
 })
+
+function openWorkflowOwning(rootGraph: LGraph) {
+  activeWorkflow.adoptGraph(rootGraph)
+  Object.assign(useWorkflowStore(), { openWorkflows: [activeWorkflow] })
+}
+
+function missingMediaOf(rootGraph: LGraph) {
+  return useMissingMediaStore().missingMediaCandidatesFor(
+    toRootGraphId(rootGraph.id)
+  )
+}
 
 async function startPendingWorkflowLoadMediaVerification(
   rootGraph: LGraph,
@@ -76,6 +88,7 @@ describe('runMissingMediaPipeline', () => {
         rootGraph,
         hosts: [host]
       } = createPromotedMediaRuntime()
+      openWorkflowOwning(rootGraph)
       const candidate: MissingMediaCandidate = {
         ...createPromotedMissingMediaCandidate(host),
         isMissing: undefined
@@ -98,7 +111,8 @@ describe('runMissingMediaPipeline', () => {
 
       await runMissingMediaPipeline({ rootGraph, silent: true, onVerified })
       expect(onVerified).not.toHaveBeenCalled()
-      if (outcome === 'aborted') useMissingMediaStore().clearMissingMedia()
+      if (outcome === 'aborted')
+        useMissingMediaStore().clearMissingMedia(toRootGraphId(rootGraph.id))
       finishVerification()
       await vi.runAllTimersAsync()
 
@@ -122,15 +136,49 @@ describe('runMissingMediaPipeline', () => {
       rootGraph,
       hosts: [host]
     } = createPromotedMediaRuntime()
+    openWorkflowOwning(rootGraph)
     const staleCandidate = createPromotedMissingMediaCandidate(host)
     vi.spyOn(missingMediaScan, 'scanAllMediaCandidates').mockReturnValue([
       { ...staleCandidate, isMissing: false }
     ])
-    useMissingMediaStore().setMissingMedia([staleCandidate])
+    useMissingMediaStore().setMissingMedia(toRootGraphId(rootGraph.id), [
+      staleCandidate
+    ])
 
     await runMissingMediaPipeline({ rootGraph, silent: true })
 
-    expect(useMissingMediaStore().missingMediaCandidates).toBeNull()
+    expect(missingMediaOf(rootGraph)).toBeNull()
+  })
+
+  it('files confirmed media under the scanned graph and its own workflow while another workflow is active', async () => {
+    const {
+      rootGraph,
+      hosts: [host]
+    } = createPromotedMediaRuntime()
+    const scannedWorkflow = new ComfyWorkflow({
+      path: 'background.json',
+      modified: 0,
+      size: 0
+    })
+    scannedWorkflow.adoptGraph(rootGraph)
+    Object.assign(useWorkflowStore(), {
+      openWorkflows: [activeWorkflow, scannedWorkflow]
+    })
+    const confirmed = {
+      ...createPromotedMissingMediaCandidate(host),
+      isMissing: true
+    }
+    vi.spyOn(missingMediaScan, 'scanAllMediaCandidates').mockReturnValue([
+      confirmed
+    ])
+
+    await runMissingMediaPipeline({ rootGraph, silent: true })
+
+    expect(missingMediaOf(rootGraph)).toEqual([confirmed])
+    expect(scannedWorkflow.pendingWarnings?.missingMediaCandidates).toEqual([
+      confirmed
+    ])
+    expect(activeWorkflow.pendingWarnings).toBeNull()
   })
 
   it('surfaces workflow-load media when another fanout consumer stays active during verification', async () => {
@@ -139,6 +187,7 @@ describe('runMissingMediaPipeline', () => {
       hosts: [host],
       sourceNodes
     } = createPromotedMediaRuntime({ sourceIds: [42, 43, 44] })
+    openWorkflowOwning(rootGraph)
     const pendingCandidate = {
       ...createPromotedMissingMediaCandidate(host),
       isMissing: undefined
@@ -152,9 +201,7 @@ describe('runMissingMediaPipeline', () => {
     resolveVerification()
 
     await vi.waitFor(() => {
-      expect(useMissingMediaStore().missingMediaCandidates).toEqual([
-        pendingCandidate
-      ])
+      expect(missingMediaOf(rootGraph)).toEqual([pendingCandidate])
     })
   })
 
@@ -164,6 +211,7 @@ describe('runMissingMediaPipeline', () => {
       hosts: [host],
       sourceNodes
     } = createPromotedMediaRuntime({ sourceIds: [42, 43, 44] })
+    openWorkflowOwning(rootGraph)
     const pendingCandidate = {
       ...createPromotedMissingMediaCandidate(host),
       isMissing: undefined
@@ -182,7 +230,7 @@ describe('runMissingMediaPipeline', () => {
     await vi.waitFor(() => expect(onVerified).toHaveBeenCalledWith([]))
 
     expect.soft(pendingCandidate.isMissing).toBe(true)
-    expect(useMissingMediaStore().missingMediaCandidates).toBeNull()
+    expect(missingMediaOf(rootGraph)).toBeNull()
   })
 
   it('neither surfaces nor caches workflow-load media when the promoted host value changed during verification', async () => {
@@ -190,6 +238,7 @@ describe('runMissingMediaPipeline', () => {
       rootGraph,
       hosts: [host]
     } = createPromotedMediaRuntime()
+    openWorkflowOwning(rootGraph)
     const pendingCandidate = {
       ...createPromotedMissingMediaCandidate(host),
       isMissing: undefined
@@ -207,7 +256,7 @@ describe('runMissingMediaPipeline', () => {
     resolveVerification()
     await vi.waitFor(() => expect(onVerified).toHaveBeenCalledWith([]))
 
-    expect.soft(useMissingMediaStore().missingMediaCandidates).toBeNull()
+    expect.soft(missingMediaOf(rootGraph)).toBeNull()
     expect(activeWorkflow.pendingWarnings).toBeNull()
   })
 })

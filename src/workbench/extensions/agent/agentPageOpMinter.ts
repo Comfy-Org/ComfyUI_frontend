@@ -23,11 +23,23 @@ export interface AgentPanelOpMinterInputs {
   isBoundWorkflow(workflow: ComfyWorkflow): boolean
   /** The bound workflow's own serialized root graph id. */
   boundRootGraphId(): RootGraphId | null
+  /** The bound workflow tab's own live root graph, on the canvas or not. */
+  boundGraph?(): LGraph | null
   visibleWorkflowIdFor(rootGraph: LGraph): string | null
+  /** Open tabs whose live graph `graphId` (root or subgraph) holds `nodeId`. */
+  openWorkflowsHoldingNode?(
+    graphId: string,
+    nodeId: NodeId
+  ): readonly ComfyWorkflow[]
   /** The open tab bound to `workflowId`, if any. Reactive reads are tracked. */
   tabPathForWorkflow?(workflowId: string): string | undefined
   showWaitingEdits?(tabPaths: readonly string[]): void
 }
+
+type PageOpMinterHandle = Pick<
+  DocOpMinter,
+  'deliverHeldRestores' | 'defersLinkIntent'
+>
 
 const NO_WAITING_EDITS: ReadonlySet<string> = new Set()
 
@@ -54,11 +66,15 @@ const liveMinters = new Set<PageOpMinter>()
 export function retainDocOpMinterForPage(
   transport: AgentDocFrameTransport,
   inputs: AgentPanelOpMinterInputs
-): { deliverHeldRestores(): void } {
+): PageOpMinterHandle {
   const existing = minters.get(transport)
   if (existing !== undefined) {
     existing.inputs = inputs
-    return { deliverHeldRestores: () => existing.minter?.deliverHeldRestores() }
+    return {
+      deliverHeldRestores: () => existing.minter?.deliverHeldRestores(),
+      defersLinkIntent: (graphId, nodeId, inputName) =>
+        existing.minter?.defersLinkIntent(graphId, nodeId, inputName) ?? false
+    }
   }
   const owner: PageOpMinter = {
     transport,
@@ -91,6 +107,22 @@ export function retainDocOpMinterForPage(
     },
     getGraph: () => owner.inputs.getGraph(),
     boundRootGraphId: () => owner.inputs.boundRootGraphId(),
+    boundGraph: () => owner.inputs.boundGraph?.() ?? null,
+    isHeldByUnboundTab: (graphId: string, nodeId: NodeId) =>
+      (owner.inputs.openWorkflowsHoldingNode?.(graphId, nodeId) ?? []).some(
+        (workflow) => !owner.inputs.isBoundWorkflow(workflow)
+      ),
+    isBackgroundWorkflowWrite: (graphId: string, nodeId: NodeId) => {
+      const visible = owner.inputs.getGraph()?.rootGraph
+      if (visible?.id === graphId || visible?.subgraphs.has(graphId))
+        return false
+      const holders =
+        owner.inputs.openWorkflowsHoldingNode?.(graphId, nodeId) ?? []
+      return (
+        holders.length > 0 &&
+        !holders.some((workflow) => owner.inputs.isBoundWorkflow(workflow))
+      )
+    },
     docInputNames: (nodeId: NodeId) => session()?.docInputNames(nodeId) ?? null,
     docWidgetValue: (nodeId: NodeId, widgetName: string) =>
       session()?.docWidgetValue(nodeId, widgetName),
@@ -101,8 +133,21 @@ export function retainDocOpMinterForPage(
     isPreMintBinding: () => session()?.isPreMintBinding() ?? false,
     docHasSubgraphDefinition: (definitionId: string) =>
       session()?.docHasSubgraphDefinition(definitionId) ?? false,
+    docRoutesInteriorThroughHost: (
+      hostId: NodeId,
+      definitionId: string,
+      interiorNodeId: NodeId | string,
+      interiorLinkIds?: readonly (NodeId | string)[]
+    ) =>
+      session()?.docRoutesInteriorThroughHost(
+        hostId,
+        definitionId,
+        interiorNodeId,
+        interiorLinkIds
+      ) ?? false,
     onWidgetWriteRefused: (nodeId: NodeId, widgetName: string) =>
-      session()?.notifyWidgetWriteRefused(nodeId, widgetName)
+      session()?.notifyWidgetWriteRefused(nodeId, widgetName),
+    onDeferredLinkIntentEnded: (input) => session()?.replayHeldLinks(input)
   })
   owner.minter = attached
   minters.set(transport, owner)
@@ -134,7 +179,11 @@ export function retainDocOpMinterForPage(
       { immediate: true }
     )
   })
-  return { deliverHeldRestores: () => attached.deliverHeldRestores() }
+  return {
+    deliverHeldRestores: () => attached.deliverHeldRestores(),
+    defersLinkIntent: (graphId, nodeId, inputName) =>
+      attached.defersLinkIntent(graphId, nodeId, inputName)
+  }
 }
 
 function releaseWithoutPropagating(

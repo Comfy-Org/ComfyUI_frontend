@@ -1,13 +1,24 @@
 import { render as renderComponent, screen } from '@testing-library/vue'
 import type { RenderOptions } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { i18n } from '@/i18n'
 import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 
+import { api } from '@/scripts/api'
+import { AGENT_TURN_COMPARE_PAIRS } from '@/workbench/extensions/agent/composables/agent/useBoundComparePairs'
+import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
+
 import MarkdownStream from './MarkdownStream.vue'
+
+vi.mock(import('@/platform/distribution/types'), () => ({
+  DISTRIBUTION: 'cloud' as const,
+  isDesktop: false,
+  isCloud: true,
+  isNightly: false
+}))
 
 function renderMarkdownStream(options: RenderOptions<typeof MarkdownStream>) {
   return renderComponent(MarkdownStream, {
@@ -20,6 +31,44 @@ describe('MarkdownStream', () => {
   it('renders markdown prose', () => {
     renderMarkdownStream({ props: { text: '**bold**' } })
     expect(screen.getByText('bold', { selector: 'strong' })).toBeInTheDocument()
+  })
+
+  it('renders a declared comparison under a prefixed API base', () => {
+    const originalBase = api.api_base
+    api.api_base = '/tenant-a'
+    onTestFinished(() => {
+      api.api_base = originalBase
+    })
+    const pairs: ComparePair[] = [
+      {
+        v: 1,
+        kind: 'upscale',
+        before: { filename: 'photo.png', subfolder: '', type: 'input' },
+        after: {
+          node_id: '9',
+          filename: 'up.png',
+          subfolder: '',
+          type: 'output'
+        },
+        align: 'exact',
+        job_id: 'job-1',
+        job_started_at: '2026-12-04T10:00:00Z'
+      }
+    ]
+
+    renderMarkdownStream({
+      props: { text: '![Upscaled](view?filename=up.png&type=output)' },
+      global: { provide: { [AGENT_TURN_COMPARE_PAIRS]: pairs } }
+    })
+
+    expect(screen.getByTestId('compare-image-before')).toHaveAttribute(
+      'src',
+      '/tenant-a/api/view?filename=photo.png&subfolder=&type=input'
+    )
+    expect(screen.getByTestId('compare-image-after')).toHaveAttribute(
+      'src',
+      `${window.location.origin}/tenant-a/api/view?filename=up.png&type=output`
+    )
   })
 
   it.for([

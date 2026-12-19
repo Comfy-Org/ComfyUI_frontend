@@ -34,7 +34,7 @@ describe('AssetExportProgressDialog', () => {
     // task-type agnostic. Falling through to the pending branch would report a
     // finished export as still queued.
     expect(screen.queryByText('Pending')).toBeNull()
-    expect(screen.getAllByText('Cancelled')).not.toHaveLength(0)
+    expect(screen.getAllByText('Canceled')).not.toHaveLength(0)
     expect(screen.queryByText('All exports completed')).toBeNull()
   })
 

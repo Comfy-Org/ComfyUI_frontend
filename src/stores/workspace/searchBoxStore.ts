@@ -31,6 +31,10 @@ export const useSearchBoxStore = defineStore('searchBox', () => {
   }
 
   const visible = ref(false)
+  function showAt(event: CanvasPointerEvent) {
+    popoverRef.value?.showSearchBox(event)
+  }
+
   function toggleVisible() {
     if (newSearchBoxEnabled.value) {
       visible.value = !visible.value
@@ -50,6 +54,7 @@ export const useSearchBoxStore = defineStore('searchBox', () => {
     useSearchBoxV2,
     newSearchBoxEnabled,
     setPopoverRef,
+    showAt,
     toggleVisible,
     visible
   }

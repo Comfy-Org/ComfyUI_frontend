@@ -46,7 +46,7 @@
             }}</span>
           </span>
           <Button
-            v-if="runningCount > 0"
+            v-if="showInterruptAll"
             :tooltip="t('sideToolbar.queueProgressOverlay.cancelJobTooltip')"
             variant="destructive"
             size="icon"
@@ -65,7 +65,7 @@
             }}</span>
           </span>
           <Button
-            v-if="queuedCount > 0"
+            v-if="queuedCount > 0 && canCancelQueue()"
             :tooltip="t('sideToolbar.queueProgressOverlay.clearQueueTooltip')"
             variant="destructive"
             size="icon"
@@ -92,13 +92,20 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 
 import ProgressFill from '@/components/common/ProgressFill.vue'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 
-const { totalPercent, currentNodePercent } = defineProps<{
+const {
+  totalPercent,
+  currentNodePercent,
+  runningCount,
+  canInterruptAll = undefined
+} = defineProps<{
   totalPercent: number
   currentNodePercent: number
   totalPercentFormatted: string
@@ -106,6 +113,7 @@ const { totalPercent, currentNodePercent } = defineProps<{
   currentNodeName: string
   runningCount: number
   queuedCount: number
+  canInterruptAll?: boolean
   bottomRowClass: string
 }>()
 
@@ -116,4 +124,10 @@ defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { canCancelQueue } = useProjectPermissions()
+const showInterruptAll = computed(() =>
+  typeof canInterruptAll === 'boolean'
+    ? canInterruptAll
+    : runningCount > 0 && canCancelQueue()
+)
 </script>

@@ -11,6 +11,7 @@ import type {
   PlanCreditsState
 } from '@comfyorg/account-core/billing'
 
+import type { PlanRequiredNote } from '#/billing/PlanRequiredCallout.vue'
 import BillingCreditsCard from './BillingCreditsCard.vue'
 import { creditsCardCopy } from './__fixtures__/creditsCardCopy'
 
@@ -35,12 +36,13 @@ function renderCard(
     classes
   }: {
     addCredits?: AddCreditsAvailability
-    planCreditNote?: string | null
+    planCreditNote?: PlanRequiredNote | null
     classes?: { root?: string }
   } = {}
 ) {
   const onRetry = vi.fn()
   const onAddCredits = vi.fn()
+  const onChoosePlan = vi.fn()
   render(BillingCreditsCard, {
     props: {
       state,
@@ -50,10 +52,11 @@ function renderCard(
       locale: 'en',
       classes,
       onRetry,
-      onAddCredits
+      onAddCredits,
+      onChoosePlan
     }
   })
-  return { onRetry, onAddCredits }
+  return { onRetry, onAddCredits, onChoosePlan }
 }
 
 function textOf(testId: string): string | null {
@@ -191,15 +194,65 @@ describe('BillingCreditsCard', () => {
     expect(screen.queryByText(/Pending usage deducted/)).toBeNull()
   })
 
-  it('shows the served plan credit note', () => {
-    renderCard(
+  it('leads the plan note with the requirement and offers Choose a plan', async () => {
+    const { onChoosePlan } = renderCard(
       { kind: 'noPlan', availableCents: 200 },
-      { planCreditNote: 'Subscribe to run workflows on Cloud.' }
+      {
+        planCreditNote: {
+          title: 'You need a Cloud plan to run workflows on Cloud',
+          body: "Buying credits doesn't start a plan.",
+          action: 'Choose a plan'
+        }
+      }
     )
 
-    expect(textOf('billing-credits-plan-note')).toBe(
-      'Subscribe to run workflows on Cloud.'
+    const note = screen.getByTestId('billing-credits-plan-note')
+    expect(note.textContent).toMatch(
+      /^\s*You need a Cloud plan to run workflows on Cloud/
     )
+    expect(note.textContent).toContain("Buying credits doesn't start a plan.")
+
+    await userEvent.click(screen.getByRole('button', { name: 'Choose a plan' }))
+
+    expect(onChoosePlan).toHaveBeenCalledOnce()
+  })
+
+  it('renders Choose a plan as a link when the note carries one', async () => {
+    const { onChoosePlan } = renderCard(
+      { kind: 'noPlan', availableCents: 200 },
+      {
+        planCreditNote: {
+          title: 'You need a Cloud plan to run workflows on Cloud',
+          body: "Buying credits doesn't start a plan.",
+          action: 'Choose a plan',
+          href: 'https://platform.test/profile/billing/plans'
+        }
+      }
+    )
+
+    const link = screen.getByRole('link', { name: 'Choose a plan' })
+    expect(link.getAttribute('href')).toBe(
+      'https://platform.test/profile/billing/plans'
+    )
+    link.addEventListener('click', (event) => event.preventDefault())
+    await userEvent.click(link)
+
+    expect(onChoosePlan).toHaveBeenCalledOnce()
+  })
+
+  it('leaves out Choose a plan when the note has no action', () => {
+    renderCard(
+      { kind: 'noPlan', availableCents: 200 },
+      {
+        planCreditNote: {
+          title: 'You need an active Cloud plan to run workflows on Cloud',
+          body: "Buying credits doesn't restart your plan. Contact sales to renew it."
+        }
+      }
+    )
+
+    expect(screen.getByTestId('billing-credits-plan-note')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Choose a plan' })).toBeNull()
   })
 
   it('emits retry when the balance is unavailable', async () => {

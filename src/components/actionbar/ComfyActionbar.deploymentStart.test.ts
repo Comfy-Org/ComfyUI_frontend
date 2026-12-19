@@ -17,6 +17,7 @@ import { useDialogStore } from '@/stores/dialogStore'
 vi.mock(import('@/platform/workspace/api/workspaceApi'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
+vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
@@ -46,6 +47,7 @@ const BUDGET_MESSAGE = "This deployment's budget has been reached."
 
 const listing: WorkspaceDeploymentList = {
   builds_visible: true,
+  pick_required: false,
   items: [
     {
       deployment_id: 'dep-a2a2a2a2-0000-4000-8000-000000000002',

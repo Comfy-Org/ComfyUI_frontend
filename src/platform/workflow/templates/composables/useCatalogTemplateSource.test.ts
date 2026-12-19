@@ -9,6 +9,7 @@ type FlagCallback = (
 
 const mocks = vi.hoisted(() => ({
   isCloud: true,
+  serverFeatures: {} as Record<string, unknown>,
   isFeatureEnabled:
     vi.fn<
       (key: string, options?: { fresh?: boolean }) => boolean | undefined
@@ -39,8 +40,22 @@ vi.mock<unknown>(import('posthog-js'), () => ({
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mocks.isCloud
+  },
+  isDesktop: false
+}))
+
+vi.mock<unknown>(import('@/scripts/api'), () => ({
+  api: {
+    fileURL: (path: string) => path,
+    getServerFeature: (name: string, fallback?: unknown) =>
+      mocks.serverFeatures[name] ?? fallback
   }
 }))
+
+function mockServerCatalog() {
+  mocks.isCloud = false
+  mocks.serverFeatures = { template_catalog: true }
+}
 
 async function loadSource() {
   vi.resetModules()
@@ -60,6 +75,7 @@ function deliverFlag(enabled: boolean, context = { errorsLoading: false }) {
 describe('useCatalogTemplateSource', () => {
   beforeEach(() => {
     mocks.isCloud = true
+    mocks.serverFeatures = {}
     mocks.isFeatureEnabled.mockReturnValue(undefined)
   })
 
@@ -144,6 +160,49 @@ describe('useCatalogTemplateSource', () => {
     expect(useCatalogTemplateSource().source()).toBe('static')
   })
 
+  it('uses the catalog outside Cloud when the server serves it', async () => {
+    mocks.isCloud = false
+    mocks.serverFeatures = { template_catalog: true }
+    const { useCatalogTemplateSource } = await loadSource()
+
+    expect(useCatalogTemplateSource().source()).toBe('catalog')
+  })
+
+  it('uses the static list on Cloud when only the server serves the catalog', async () => {
+    mocks.serverFeatures = { template_catalog: true }
+    const { watchCatalogTemplatesFlag, useCatalogTemplateSource } =
+      await loadSource()
+    await watchCatalogTemplatesFlag()
+    deliverFlag(false)
+
+    expect(useCatalogTemplateSource().source()).toBe('static')
+  })
+
+  it('waits for the server to report its catalog outside Cloud before fixing the source', async () => {
+    mocks.isCloud = false
+    const { useCatalogTemplateSource } = await loadSource()
+    const { source } = useCatalogTemplateSource()
+
+    expect(source()).toBe('static')
+    mocks.serverFeatures = { template_catalog: true }
+    expect(source()).toBe('catalog')
+  })
+
+  it('uses the catalog again after a retry when the server serves it', async () => {
+    mockServerCatalog()
+    const { useCatalogTemplateSource } = await loadSource()
+    const { source, fallBackToStatic, retryCatalog, attempt } =
+      useCatalogTemplateSource()
+    expect(source()).toBe('catalog')
+    const before = attempt()
+
+    fallBackToStatic({ reason: 'timeout' })
+    expect(source()).toBe('static')
+    retryCatalog()
+    expect(source()).toBe('catalog')
+    expect(attempt()).not.toBe(before)
+  })
+
   it('keeps the first source for the session when the flag changes later', async () => {
     const { watchCatalogTemplatesFlag, useCatalogTemplateSource } =
       await loadSource()
@@ -155,7 +214,7 @@ describe('useCatalogTemplateSource', () => {
     expect(source()).toBe('static')
   })
 
-  it('stays on the static list for the session after a fallback', async () => {
+  it('stays on the static list after a fallback until a retry succeeds', async () => {
     const { watchCatalogTemplatesFlag, useCatalogTemplateSource } =
       await loadSource()
     await watchCatalogTemplatesFlag()
@@ -163,8 +222,8 @@ describe('useCatalogTemplateSource', () => {
     const { source, fallBackToStatic } = useCatalogTemplateSource()
 
     expect(source()).toBe('catalog')
-    fallBackToStatic('http', 503)
-    fallBackToStatic('timeout')
+    fallBackToStatic({ reason: 'http', status: 503 })
+    fallBackToStatic({ reason: 'timeout' })
     deliverFlag(true)
     expect(source()).toBe('static')
     expect(mocks.reportError).toHaveBeenCalledExactlyOnceWith(
@@ -182,7 +241,7 @@ describe('useCatalogTemplateSource', () => {
     const shown = computed(() => source())
 
     expect(shown.value).toBe('catalog')
-    fallBackToStatic('timeout')
+    fallBackToStatic({ reason: 'timeout' })
     expect(shown.value).toBe('static')
   })
 })

@@ -31,6 +31,11 @@
       "types": "./dist-types/geometry.d.ts",
       "default": "./src/geometry.ts"
     },
+    "./imageViewport": {
+      "@comfyorg/shared-frontend-utils": "./src/imageViewport.ts",
+      "types": "./dist-types/imageViewport.d.ts",
+      "default": "./src/imageViewport.ts"
+    },
     "./loadExternalScript": {
       "@comfyorg/shared-frontend-utils": "./src/loadExternalScript.ts",
       "types": "./dist-types/loadExternalScript.d.ts",

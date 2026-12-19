@@ -76,7 +76,7 @@ export const Switch: Story = {
   }
 }
 
-export const Labelled: Story = {
+export const Labeled: Story = {
   args: { labelled: true },
   play: async ({ args, canvas, userEvent }) => {
     const on = canvas.getByRole('button', { name: 'enabled' })
@@ -122,8 +122,8 @@ export const SwitchReadOnly: Story = {
   }
 }
 
-export const LabelledDisabled: Story = {
-  args: { ...Labelled.args, disabled: true },
+export const LabeledDisabled: Story = {
+  args: { ...Labeled.args, disabled: true },
   play: async ({ args, canvas, userEvent }) => {
     const on = canvas.getByRole('button', { name: 'enabled' })
     const off = canvas.getByRole('button', { name: 'disabled' })
@@ -136,7 +136,7 @@ export const LabelledDisabled: Story = {
   }
 }
 
-export const LabelledReadOnly: Story = {
-  args: { ...Labelled.args, readOnly: true },
-  play: LabelledDisabled.play
+export const LabeledReadOnly: Story = {
+  args: { ...Labeled.args, readOnly: true },
+  play: LabeledDisabled.play
 }

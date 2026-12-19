@@ -221,6 +221,15 @@ describe('ErrorNodeCard.vue', () => {
     expect(onLocateNode).toHaveBeenCalledWith('10')
   })
 
+  it('exposes the full node title as a tooltip', () => {
+    renderCard(makeRuntimeErrorCard())
+
+    expect(screen.getByRole('button', { name: 'KSampler' })).toHaveAttribute(
+      'title',
+      'KSampler'
+    )
+  })
+
   it('exposes a node-specific accessible name on the locate button', () => {
     renderCard(makeRuntimeErrorCard())
 

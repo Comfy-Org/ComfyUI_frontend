@@ -2182,6 +2182,27 @@ describe('useBillingCapabilities capability gates', () => {
     }
   )
 
+  it.for([
+    { served: true, expected: true },
+    { served: false, expected: false },
+    { served: undefined, expected: false }
+  ])(
+    'exposes canViewProjectsOwnerNotice as $expected when can_view_projects_owner_notice is $served',
+    async ({ served, expected }) => {
+      if (served === undefined) {
+        delete response.capabilities.can_view_projects_owner_notice
+      } else {
+        response.capabilities.can_view_projects_owner_notice = served
+      }
+
+      const billingCapabilities = await mount()
+
+      expect(billingCapabilities.canViewProjectsOwnerNotice.value).toBe(
+        expected
+      )
+    }
+  )
+
   it('keeps the auto top-up card independent of the local member role', async () => {
     response.capabilities.can_view_auto_top_up = true
     Object.assign(useTeamWorkspaceStore(), {

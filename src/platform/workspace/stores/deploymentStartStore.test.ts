@@ -83,7 +83,17 @@ describe('useDeploymentStartStore', () => {
       }),
       refused: {
         reason: 'budget',
-        budgetLine: { key: 'subscription.plansLink.budgetRefused.deployment' }
+        budgetLine: {
+          owner: {
+            reason: 'deployment_cap_exceeded',
+            cap: 'deployment',
+            scopeKind: 'deployment',
+            spentCredits: 1250,
+            limitCredits: 1000,
+            resetsAt: RESETS_AT,
+            otherBudgets: []
+          }
+        }
       },
       handsBack: true
     },

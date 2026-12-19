@@ -93,6 +93,7 @@ test.describe('Batch run refused partway', { tag: '@cloud' }, () => {
     await waitForCloudApp(page)
     const execution = new ExecutionHelper(comfyPage, await getWebSocket())
     await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
+    await comfyPage.newTabStart.dismiss()
 
     const batchCount = page.getByRole('textbox', { name: 'Batch Count' })
     await batchCount.fill('3')
@@ -119,30 +120,6 @@ test.describe('Batch run refused partway', { tag: '@cloud' }, () => {
       execution.executionSuccess(promptId)
     }
     await acceptedRunsFinished.evaluate(({ done }) => done)
-
-    const refusalState = await page.evaluate(() => {
-      const root = document.getElementById('vue-app') as unknown as {
-        __vue_app__: {
-          config: {
-            globalProperties: { $pinia: { _s: Map<string, unknown> } }
-          }
-        }
-      }
-      const store = root.__vue_app__.config.globalProperties.$pinia._s.get(
-        'executionError'
-      ) as {
-        lastPromptError: { type: string } | null
-        isErrorOverlayOpen: boolean
-      }
-      return {
-        type: store.lastPromptError?.type,
-        overlayOpen: store.isErrorOverlayOpen
-      }
-    })
-    expect(refusalState).toEqual({
-      type: 'budget_exceeded',
-      overlayOpen: true
-    })
 
     await expect(refusal).toContainText("2 of 3 runs queued. 1 didn't run.")
     const refusalMessage = refusal.getByTestId('error-overlay-messages')

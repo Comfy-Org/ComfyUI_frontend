@@ -130,20 +130,18 @@ function handleVideoLoad(event: Event) {
     "
     @click="handleClick"
   >
-    <!-- Image -->
     <div
       v-if="layout !== 'list-small'"
       ref="mediaContainerRef"
       :class="
         cn(
           'relative',
-          'aspect-square w-full overflow-hidden outline-1 -outline-offset-1 outline-border',
+          'aspect-square w-full overflow-hidden',
           'transition-[transform,box-shadow] duration-150',
           {
             'w-16 shrink-0 rounded-l-lg': layout === 'list',
-            'rounded-sm group-hover/item:scale-108 group-active/item:scale-95':
+            'rounded-sm group-hover/item:z-10 group-hover/item:scale-108 group-active/item:scale-95':
               layout === 'grid',
-            // selection
             'ring-2 ring-muted-foreground':
               layout === 'grid' && (selected || candidate)
           }
@@ -210,6 +208,7 @@ function handleVideoLoad(event: Event) {
               cn(
                 'line-clamp-2 text-xs wrap-break-word',
                 'transition-colors duration-150',
+                layout === 'grid' && 'min-h-[2lh]',
                 !!selected && 'text-foreground'
               )
             "
@@ -219,7 +218,7 @@ function handleVideoLoad(event: Event) {
         </TooltipTrigger>
         <TooltipContent>{{ label ?? name }}</TooltipContent>
       </Tooltip>
-      <span v-if="actualDimensions" class="block text-xs text-muted-foreground">
+      <span class="block min-h-lh truncate text-xs text-muted-foreground">
         {{ actualDimensions }}
       </span>
     </div>

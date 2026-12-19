@@ -43,6 +43,7 @@ describe('ProjectCreateBlockedDialogContent', () => {
     const user = renderDialog('limit_reached')
 
     expect(screen.getByText('projects.limit.title')).toBeVisible()
+    expect(screen.queryByText('projects.create.title')).not.toBeInTheDocument()
     await user.click(
       screen.getByRole('button', { name: 'projects.limit.upgrade' })
     )

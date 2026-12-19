@@ -3,25 +3,64 @@ import axios from 'axios'
 import { defineStore, storeToRefs } from 'pinia'
 
 import { bootCloudIdentity } from '@/platform/auth/session/cloudIdentityBoot'
+import { needsWorkspaceAccountChoice } from '@/platform/auth/session/workspaceSignInHandoff'
 import { isCloud } from '@/platform/distribution/types'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { api } from '@/scripts/api'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useUserStore } from '@/platform/localUsers/userStore'
 
 /**
+ * The browser aborts in-flight XHRs when the page unloads or redirects (e.g.
+ * the cloud login/user-check flow during boot). That is not a failure of the
+ * request, and rethrowing it makes `useAsyncState` hand it to
+ * `globalThis.reportError`, which Sentry records as an unhandled error. The
+ * i18n request sets no axios timeout, so ECONNABORTED here is always an abort.
+ */
+function isAbortedRequest(error: unknown): boolean {
+  return (
+    axios.isCancel(error) ||
+    (axios.isAxiosError(error) && error.code === axios.AxiosError.ECONNABORTED)
+  )
+}
+
+const TRANSIENT_STATUSES = new Set([429, 502, 503, 504])
+const I18N_RETRY_DELAY_MS = 1_000
+const I18N_RETRY_TIMEOUT_MS = 10_000
+
+function isTransientFailure(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) return false
+  const status = error.response?.status
+  return status === undefined || TRANSIENT_STATUSES.has(status)
+}
+
+/**
  * Backends that vendor no custom-node locale files do not implement
  * `/api/i18n`, so a 404 means "no custom-node translations", not a failure.
+ * An aborted request (page unload/redirect) is likewise treated as none.
  */
-async function fetchCustomNodesI18n() {
+async function fetchCustomNodesI18n(
+  retriesLeft = 1
+): Promise<Awaited<ReturnType<typeof api.getCustomNodesI18n>> | undefined> {
   try {
     return await api.getCustomNodesI18n()
   } catch (error) {
     if (axios.isAxiosError(error) && error.response?.status === 404) return
+    if (isAbortedRequest(error)) return
+    if (retriesLeft > 0 && isTransientFailure(error)) {
+      await new Promise((resolve) => setTimeout(resolve, I18N_RETRY_DELAY_MS))
+      return Promise.race([
+        fetchCustomNodesI18n(retriesLeft - 1),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(error), I18N_RETRY_TIMEOUT_MS)
+        )
+      ])
+    }
     throw error
   }
 }
@@ -118,7 +157,11 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
       const apiKeyAuthStore = useApiKeyAuthStore()
       await bootstrapTracer.settle('auth-gate/sign-in', () =>
         until(
-          () => authStore.isAuthenticated || apiKeyAuthStore.isAuthenticated
+          () =>
+            !needsWorkspaceAccountChoice() &&
+            (authStore.isAuthenticated ||
+              apiKeyAuthStore.isAuthenticated ||
+              isSignedOutPreview())
         ).toBe(true)
       )
     }
@@ -133,7 +176,9 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
       until(needsLogin).toBe(false)
     )
 
-    if (!isCloud) api.prefetchNodeDefs()
+    if (!isCloud) {
+      api.prefetchNodeDefs()
+    }
     const storeLoads = loadAuthenticatedStores()
     void Promise.allSettled(storeLoads).then(() => {
       bootstrapTracer.milestone('stores-ready')

@@ -17,7 +17,7 @@ const branches = [
   'core/1.61',
   'core/2.0',
   'core/feature',
-  'cloud/1.59'
+  'release/1.59'
 ]
 
 function repository(pins: { hoursAgo: number; version: string }[]) {
@@ -95,7 +95,9 @@ describe('core release eligibility', () => {
       expect(result.active).toContain('core/1.60')
       expect(result.active).toContain('core/1.61')
       expect(result.retired).toContain('core/1.9')
-      expect([...result.active, ...result.retired]).not.toContain('cloud/1.59')
+      expect([...result.active, ...result.retired]).not.toContain(
+        'release/1.59'
+      )
     }
   )
 

@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { fromAny } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
@@ -20,6 +20,7 @@ import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
 
 import { LGraphEventMode, TitleMode } from '@comfyorg/graph-model/globalEnums'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type {
   INodeOutputSlot,
   LGraphNode as LiteGraphNode
@@ -30,13 +31,15 @@ import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutA
 import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
 import type NodeWidgets from '@/renderer/extensions/vueNodes/components/NodeWidgets.vue'
 import type { useNodeEventHandlers } from '@/renderer/extensions/vueNodes/composables/useNodeEventHandlers'
+import { useMountedNodeSize } from '@/renderer/extensions/vueNodes/composables/useVueNodeResizeTracking'
 import { useNodeLayout } from '@/renderer/extensions/vueNodes/layout/useNodeLayout'
 import type { ResizeCallbackPayload } from '@/renderer/extensions/vueNodes/interactions/resize/useNodeResize'
 import { toSelectableKey } from '@/core/selection/selectionState'
 import { setSelectedIn } from '@/core/selection/selectionStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
+import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -56,7 +59,8 @@ const mockData = vi.hoisted(() => ({
 const baseLgraphNodeMock = {
   hideOutputImages: false,
   isSubgraphNode: () => false,
-  computeSize: (): [number, number] => [140, 26]
+  computeSize: (): [number, number] => [140, 26],
+  title_buttons: []
 }
 const mockNodeEventHandlers = vi.hoisted(
   (): ReturnType<typeof useNodeEventHandlers> => ({
@@ -66,6 +70,7 @@ const mockNodeEventHandlers = vi.hoisted(
   })
 )
 
+vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 vi.mock(import('@/utils/graphTraversalUtil'))
 vi.mocked(getNodeByLocatorId).mockImplementation(() =>
   fromAny<LiteGraphNode, unknown>(mockData.mockLgraphNode ?? baseLgraphNodeMock)
@@ -260,6 +265,14 @@ function selectMockNode() {
     toSelectableKey('node', mockNodeData.id),
     true
   )
+}
+
+const mockRootGraphId = toRootGraphId(mockNodeData.graphId)
+
+function showMockRootGraph() {
+  const graph = new LGraph()
+  graph.id = mockNodeData.graphId
+  useCanvasStore().currentGraph = graph
 }
 
 describe('LGraphNode', () => {
@@ -700,9 +713,10 @@ describe('LGraphNode', () => {
   })
 
   it('updates the ring and footer as a missing model gains and clears an unrelated error', async () => {
+    showMockRootGraph()
     const errors = useExecutionErrorStore()
     const models = useMissingModelStore()
-    models.setMissingModels([
+    models.setMissingModels(mockRootGraphId, [
       {
         nodeId: createNodeExecutionId([mockNodeData.id]),
         nodeType: 'TestNode',
@@ -720,7 +734,7 @@ describe('LGraphNode', () => {
     expect(screen.getByTestId('node-inner-wrapper')).toHaveClass('ring-warning')
     expect(screen.getByRole('button', { name: 'Issues' })).toBeInTheDocument()
 
-    errors.recordNodeErrors({
+    errors.recordNodeErrors(mockRootGraphId, {
       [mockNodeData.id]: nodeError([
         validationError('required_input_missing', 'positive')
       ])
@@ -732,11 +746,11 @@ describe('LGraphNode', () => {
     )
     expect(screen.getByRole('button', { name: 'Error' })).toBeInTheDocument()
 
-    errors.recordNodeErrors(null)
+    errors.recordNodeErrors(mockRootGraphId, null)
     await nextTick()
     expect(screen.getByRole('button', { name: 'Issues' })).toBeInTheDocument()
 
-    models.setMissingModels([])
+    models.setMissingModels(mockRootGraphId, [])
     await nextTick()
     expect(screen.getByTestId('node-inner-wrapper')).not.toHaveClass('ring-4')
     expect(
@@ -763,7 +777,8 @@ describe('LGraphNode', () => {
     function markModelMissing() {
       useSettingStore().settingValues['Comfy.ErrorSystem.ShowMissingModels'] =
         true
-      useMissingModelStore().setMissingModels([
+      showMockRootGraph()
+      useMissingModelStore().setMissingModels(mockRootGraphId, [
         {
           nodeId: createNodeExecutionId([mockNodeData.id]),
           nodeType: 'TestNode',
@@ -777,7 +792,8 @@ describe('LGraphNode', () => {
     }
 
     function recordValidationError() {
-      useExecutionErrorStore().recordNodeErrors({
+      showMockRootGraph()
+      useExecutionErrorStore().recordNodeErrors(mockRootGraphId, {
         [mockNodeData.id]: nodeError([
           validationError('required_input_missing', 'positive')
         ])
@@ -845,7 +861,7 @@ describe('LGraphNode', () => {
 
   it('should widen the selection outline rounding when the node has an error', () => {
     selectMockNode()
-    useExecutionErrorStore().recordNodeErrors({
+    useExecutionErrorStore().recordNodeErrors(mockRootGraphId, {
       [mockNodeData.id]: nodeError([
         validationError('required_input_missing', 'positive')
       ])
@@ -909,12 +925,19 @@ describe('LGraphNode', () => {
         nodeData: { ...mockNodeData, mode }
       })
 
-      expect(getNodeRoot(container).style.opacity).toBe(expectedOpacity)
-      expect(getNodeRoot(container).getAttribute('data-mode')).toBe(
-        expectedModeAttribute
-      )
+      const root = getNodeRoot(container)
+      expect(root.style.opacity).toBe(expectedOpacity)
+      expect(root.getAttribute('data-mode')).toBe(expectedModeAttribute)
+      expect(root).toHaveAttribute('data-translucent', 'true')
     }
   )
+
+  it('treats default node opacity as opaque despite the compositing cap', () => {
+    const { container } = renderLGraphNode({ nodeData: mockNodeData })
+    const root = getNodeRoot(container)
+    expect(root.style.opacity).toBe('0.999')
+    expect(root).not.toHaveAttribute('data-translucent')
+  })
 
   it('drops the height var while collapsed and restores the size on expand', async () => {
     const { container, rerender } = renderLGraphNode({
@@ -967,7 +990,7 @@ describe('LGraphNode', () => {
   })
 
   it('ignores widgets advanced only on another surface', () => {
-    mockData.mockLgraphNode = { isSubgraphNode: () => false }
+    mockData.mockLgraphNode = { ...baseLgraphNodeMock }
     const rootGraph: Record<string, unknown> = {
       id: 'graph-test',
       getNodeById: () => mockData.mockLgraphNode,
@@ -1000,7 +1023,8 @@ describe('LGraphNode', () => {
         { name: 'advancedWidget', type: 'number', options: { advanced: true } }
       ]
     }
-    useExecutionErrorStore().recordNodeErrors({
+    showMockRootGraph()
+    useExecutionErrorStore().recordNodeErrors(mockRootGraphId, {
       [mockNodeData.id]: nodeError([
         validationError('required_input_missing', 'positive')
       ])
@@ -1162,6 +1186,54 @@ describe('LGraphNode', () => {
         // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
         container.querySelector('[role="button"][aria-label]')
       ).not.toBeNull()
+    })
+  })
+
+  describe('resize contract', () => {
+    function offeredResizeContract(nodeData: NodeState) {
+      const { container } = renderLGraphNode({ nodeData })
+      const offer = vi.mocked(useMountedNodeSize).mock.lastCall?.[3]
+      assert.exists(offer)
+      return offer(getNodeRoot(container))
+    }
+
+    it('offers a resize contract that stores a drawn size without its title band', () => {
+      const contract = offeredResizeContract(mockNodeData)
+
+      expect(contract?.requestedSize({ width: 300, height: 200 })).toEqual({
+        width: 300,
+        height: 170
+      })
+    })
+
+    it('measures its minimum height in graph units at the current zoom', () => {
+      vi.mocked(useTransformState).mockReturnValue(
+        fromPartial({ camera: { x: 0, y: 0, z: 2 } })
+      )
+      const { container } = renderLGraphNode({ nodeData: mockNodeData })
+      const root = getNodeRoot(container)
+      root.getBoundingClientRect = () => new DOMRect(0, 0, 0, 300)
+      const contract = vi.mocked(useMountedNodeSize).mock.lastCall?.[3](root)
+
+      expect(contract?.minAt(400).height).toBe(150)
+    })
+
+    it.for<{ name: string; nodeData: NodeState }>([
+      { name: 'a reroute', nodeData: mockRerouteNodeData },
+      {
+        name: 'collapsed',
+        nodeData: { ...mockNodeData, flags: { collapsed: true } }
+      },
+      {
+        name: 'pinned',
+        nodeData: { ...mockNodeData, flags: { pinned: true } }
+      },
+      {
+        name: 'declared not resizable',
+        nodeData: { ...mockNodeData, resizable: false }
+      }
+    ])('offers no resize contract while the node is $name', ({ nodeData }) => {
+      expect(offeredResizeContract(nodeData)).toBeUndefined()
     })
   })
 

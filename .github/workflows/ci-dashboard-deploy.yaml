@@ -31,12 +31,29 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # Main runs finish out of order; never let an older commit overwrite a newer report.
+      - name: Check run is the tip of main
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          MAIN_SHA=$(gh api "repos/$REPO/commits/main" --jq .sha)
+          if [ "$RUN_SHA" = "$MAIN_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "Run commit is no longer the tip of main; keeping the existing Pages deployment." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Download merged Playwright report
+        if: steps.tip.outputs.current == 'true'
         uses: dawidd6/action-download-artifact@0bd50d53a6d7fb5cb921e607957e9cc12b4ce392 # v12
         with:
           run_id: ${{ github.event.workflow_run.id }}
@@ -45,7 +62,8 @@ jobs:
           if_no_artifact_found: warn
 
       - name: Download packaged coverage report
-        uses: dawidd6/action-download-artifact@0bd50d53a6d7fb5cb921e607957e9cc12b4ce392
+        if: steps.tip.outputs.current == 'true'
+        uses: dawidd6/action-download-artifact@0bd50d53a6d7fb5cb921e607957e9cc12b4ce392 # v12
         with:
           run_id: ${{ github.event.workflow_run.id }}
           name: e2e-coverage-html
@@ -53,6 +71,7 @@ jobs:
           if_no_artifact_found: warn
 
       - name: Check both reports were found
+        if: steps.tip.outputs.current == 'true'
         id: report
         run: |
           if [ -f dashboard-site/playwright-report/index.html ] && [ -f dashboard-site/coverage/index.html ]; then
@@ -68,7 +87,7 @@ jobs:
 
       - name: Upload to GitHub Pages
         if: steps.report.outputs.found == 'true'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: dashboard-site
 

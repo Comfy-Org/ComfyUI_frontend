@@ -2,7 +2,7 @@ import { getActivePinia } from 'pinia'
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, markRaw, nextTick } from 'vue'
+import { computed, markRaw, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import PropertiesPanel from '@/renderer/extensions/propertiesPanel/PropertiesPanel.vue'
@@ -15,17 +15,18 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { getExecutionIdByNode } from '@/utils/graphTraversalUtil'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
-import '@/scripts/changeTracker'
+import { ChangeTracker } from '@/scripts/changeTracker'
 
 const mockApp = vi.hoisted(() => ({
   isGraphReady: true,
@@ -45,6 +46,7 @@ vi.mock(
   })
 )
 
+vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 vi.mock<unknown>(import('@/scripts/app'), () => ({ app: mockApp }))
 
 vi.mock(import('@/composables/canvas/useFocusNode'), () => ({
@@ -100,6 +102,9 @@ function renderPanel(
     rootGraph.add(node)
   }
   mockApp.rootGraph = rootGraph
+  useWorkflowStore().activeWorkflow = createMockLoadedWorkflow({
+    graph: rootGraph
+  })
 
   const canvasStore = useCanvasStore()
   canvasStore.currentGraph = currentGraph
@@ -156,10 +161,10 @@ describe('PropertiesPanel active tab fallback', () => {
   })
 
   it('keeps errors active when the scan surfaces an error before settling', async () => {
-    const { executionId, finishScan, openPanel, propertiesPanelStore } =
+    const { executionId, finishScan, graph, openPanel, propertiesPanelStore } =
       renderPanel()
 
-    useMissingModelStore().addMissingModels([
+    useMissingModelStore().addMissingModels(toRootGraphId(graph.id), [
       {
         nodeId: executionId,
         nodeType: 'CheckpointLoaderSimple',
@@ -252,9 +257,9 @@ describe('PropertiesPanel errors tab icon', () => {
   })
 
   it('marks missing resources on the selected node as setup required', async () => {
-    const { executionId } = renderPanel('parameters')
+    const { executionId, graph } = renderPanel('parameters')
 
-    useMissingModelStore().addMissingModels([
+    useMissingModelStore().addMissingModels(toRootGraphId(graph.id), [
       {
         nodeId: executionId,
         nodeType: 'CheckpointLoaderSimple',
@@ -273,9 +278,9 @@ describe('PropertiesPanel errors tab icon', () => {
   })
 
   it('marks a validation error on the selected node as blocking', async () => {
-    renderPanel('parameters')
+    const { graph } = renderPanel('parameters')
 
-    useExecutionErrorStore().recordNodeErrors({
+    useExecutionErrorStore().recordNodeErrors(toRootGraphId(graph.id), {
       '1': nodeError(
         [validationError('value_not_in_list', 'ckpt_name')],
         'CheckpointLoaderSimple'
@@ -285,6 +290,51 @@ describe('PropertiesPanel errors tab icon', () => {
 
     expect(screen.getByTestId('panel-tab-icon')).toHaveAccessibleName(
       'Blocking errors'
+    )
+  })
+
+  it('marks a node warning on the selected node as a warning', async () => {
+    const { executionId, executionErrorStore, graph } =
+      renderPanel('parameters')
+
+    executionErrorStore.recordNodeWarning(
+      'job-1',
+      executionId,
+      'Falling back to CPU'
+    )
+    executionErrorStore.showNodeWarningsOfJob(toRootGraphId(graph.id), 'job-1')
+    await nextTick()
+
+    expect(screen.getByTestId('panel-tab-icon')).toHaveAccessibleName(
+      'Warnings'
+    )
+  })
+
+  it('ignores setup items outside the selection when labelling a warning', async () => {
+    const { executionId, executionErrorStore, graph } =
+      renderPanel('parameters')
+
+    executionErrorStore.recordNodeWarning(
+      'job-1',
+      executionId,
+      'Falling back to CPU'
+    )
+    executionErrorStore.showNodeWarningsOfJob(toRootGraphId(graph.id), 'job-1')
+    useMissingModelStore().addMissingModels(toRootGraphId(graph.id), [
+      {
+        nodeId: '999',
+        nodeType: 'CheckpointLoaderSimple',
+        widgetName: 'ckpt_name',
+        isAssetSupported: false,
+        name: 'missing.safetensors',
+        directory: 'checkpoints',
+        isMissing: true
+      }
+    ])
+    await nextTick()
+
+    expect(screen.getByTestId('panel-tab-icon')).toHaveAccessibleName(
+      'Warnings'
     )
   })
 })
@@ -321,7 +371,7 @@ describe('PropertiesPanel global parameters tab', () => {
     mockApp.rootGraph = null
   })
 
-  function renderWithNoSelection(
+  async function renderWithNoSelection(
     activeWorkflowPath: string | null,
     pinia = getActivePinia()!
   ) {
@@ -346,8 +396,9 @@ describe('PropertiesPanel global parameters tab', () => {
     propertiesPanelStore.activeTab = 'parameters'
 
     const workflowStore = useWorkflowStore()
+    workflowStore.provideChangeTracker(ChangeTracker)
     workflowStore.activeWorkflow = activeWorkflowPath
-      ? ({ path: activeWorkflowPath } as LoadedComfyWorkflow)
+      ? await workflowStore.createTemporary(activeWorkflowPath).load()
       : null
 
     const rendered = render(PropertiesPanel, {
@@ -367,16 +418,15 @@ describe('PropertiesPanel global parameters tab', () => {
   }
 
   it('remounts TabGlobalParameters when the active workflow changes', async () => {
-    const { onTabGlobalParametersSetup } =
-      renderWithNoSelection('workflows/a.json')
+    const { onTabGlobalParametersSetup } = await renderWithNoSelection('a.json')
 
     const first = screen.getByTestId('tab-global-parameters')
     expect(onTabGlobalParametersSetup).toHaveBeenCalledTimes(1)
 
     const workflowStore = useWorkflowStore()
-    workflowStore.activeWorkflow = {
-      path: 'workflows/b.json'
-    } as LoadedComfyWorkflow
+    workflowStore.activeWorkflow = await workflowStore
+      .createTemporary('b.json')
+      .load()
     await nextTick()
 
     expect(onTabGlobalParametersSetup).toHaveBeenCalledTimes(2)

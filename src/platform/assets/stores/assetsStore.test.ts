@@ -4,7 +4,16 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 import { nextTick, ref, toValue, watch } from 'vue'
 
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
@@ -590,13 +599,13 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       const olderLora = createMockAsset('older-lora', ['models', 'loras'])
       const newLora = createMockAsset('new-lora', ['models', 'loras'])
 
-      let resolveCancelledPage!: (page: AssetResponse) => void
-      const cancelledPage = new Promise<AssetResponse>((resolve) => {
-        resolveCancelledPage = resolve
+      let resolveCanceledPage!: (page: AssetResponse) => void
+      const canceledPage = new Promise<AssetResponse>((resolve) => {
+        resolveCanceledPage = resolve
       })
       vi.mocked(assetService.getAssetsPageByTag)
         .mockResolvedValueOnce(makePage([olderLora]))
-        .mockReturnValueOnce(cancelledPage)
+        .mockReturnValueOnce(canceledPage)
         .mockResolvedValue(makePage([olderLora, newLora]))
       vi.mocked(assetService.getAssetsPageForNodeType).mockResolvedValue(
         makePage([olderLora, newLora])
@@ -607,7 +616,7 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         'older-lora'
       ])
 
-      const cancelledRequest = store.updateModelsForTag('models')
+      const canceledRequest = store.updateModelsForTag('models')
       completeLoraDownload()
       await vi.waitFor(() =>
         expect(store.getAssets('tag:models').map((a) => a.id)).toContain(
@@ -615,8 +624,8 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
         )
       )
 
-      resolveCancelledPage(makePage([olderLora]))
-      await cancelledRequest
+      resolveCanceledPage(makePage([olderLora]))
+      await canceledRequest
       await settleMicrotasks()
 
       expect(store.getAssets('tag:models').map((a) => a.id)).toEqual([
@@ -1069,6 +1078,46 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
 
       expect(store.getAssets('tag:checkpoints')).toEqual([])
       expect(store.getAssets('tag:models')).toEqual([])
+    })
+
+    it('keeps unrelated loaded caches and refetches only the invalidated ones', async () => {
+      const store = useAssetsStore()
+      const checkpoint = createMockAsset('checkpoint-1', [
+        'models',
+        'checkpoints'
+      ])
+      const refreshedCheckpoint = createMockAsset('checkpoint-2', [
+        'models',
+        'checkpoints'
+      ])
+      const lora = createMockAsset('lora-1', ['models', 'loras'])
+
+      vi.mocked(assetService.getAssetsPageForNodeType)
+        .mockResolvedValueOnce(makePage([checkpoint]))
+        .mockResolvedValueOnce(makePage([refreshedCheckpoint]))
+      vi.mocked(assetService.getAssetsPageByTag)
+        .mockResolvedValueOnce(makePage([checkpoint, lora]))
+        .mockResolvedValueOnce(makePage([lora]))
+
+      await store.updateModelsForNodeType('CheckpointLoaderSimple')
+      await store.updateModelsForTag('models')
+      await store.updateModelsForTag('loras')
+
+      store.invalidateModelsForCategory('checkpoints')
+
+      expect(store.getAssets('CheckpointLoaderSimple')).toEqual([])
+      expect(store.getAssets('tag:models')).toEqual([])
+      expect(store.hasCategory('checkpoints')).toBe(false)
+      expect(store.hasCategory('loras')).toBe(true)
+      expect(store.getAssets('tag:loras')).toEqual([lora])
+
+      await store.updateModelsForNodeType('CheckpointLoaderSimple')
+
+      expect(store.getAssets('CheckpointLoaderSimple')).toEqual([
+        refreshedCheckpoint
+      ])
+      expect(assetService.getAssetsPageForNodeType).toHaveBeenCalledTimes(2)
+      expect(assetService.getAssetsPageByTag).toHaveBeenCalledTimes(2)
     })
 
     it('should handle unknown categories gracefully', () => {
@@ -1725,6 +1774,46 @@ describe('assetsStore - Deletion State and Input Mapping', () => {
   })
 })
 
+describe('assetsStore - Image Compare input copies', () => {
+  it('leaves the temp copies out of the output and All asset lists', async () => {
+    vi.mocked(useFeatureFlags().flags).assetsEnabled = true
+    vi.mocked(api.fetchApi).mockImplementation(async () => {
+      const assets: AssetItem[] = [
+        ['ComfyUI_00001_.png', 'temp'],
+        ['comfy.compare.a_temp_abcde_00001_.png', 'temp'],
+        ['comfy.compare.b_temp_abcde_00001_.png', 'temp'],
+        ['rgthree.compare._temp_fghij_00001_.png', 'temp'],
+        ['comfy.compare.saved_00001_.png', 'output']
+      ].map(([name, tag]) => ({
+        id: name,
+        name,
+        tags: [tag],
+        created_at: '2026-10-01T12:00:00Z',
+        updated_at: '2026-10-01T12:00:00Z',
+        is_immutable: false
+      }))
+      return new Response(
+        JSON.stringify({ assets, total: assets.length, has_more: false })
+      )
+    })
+    const store = useAssetsStore()
+    await vi.waitFor(() =>
+      expect([
+        toValue(store.flatOutputAssets.isLoading),
+        toValue(store.allAssets.isLoading)
+      ]).toEqual([false, false])
+    )
+
+    expect({
+      outputs: toValue(store.flatOutputAssets.items).map(({ name }) => name),
+      all: toValue(store.allAssets.items).map(({ name }) => name)
+    }).toEqual({
+      outputs: ['ComfyUI_00001_.png', 'comfy.compare.saved_00001_.png'],
+      all: ['ComfyUI_00001_.png', 'comfy.compare.saved_00001_.png']
+    })
+  })
+})
+
 describe('assetsStore - assets.seed.completed', () => {
   const seed = { created: 0, elapsed: 0, enriched: 0, skipped: 0, total: 0 }
   const invalidated = { invalidate: 1, loadNew: 0 }
@@ -1836,6 +1925,203 @@ describe('assetsStore - assets.seed.completed', () => {
         loadNew: list.loadNew.mock.calls.length
       }))
     ).toEqual([calls, calls])
+  })
+})
+
+describe('assetsStore - scan completed with pages loaded', () => {
+  const PAGE_SIZE = 100
+  const SERVER_MAX_PAGE_SIZE = 500
+
+  function numberedIds(count: number) {
+    return Array.from({ length: count }, (_, i) => `output-${i}`)
+  }
+
+  function isOutputsRequest(url: string) {
+    const { searchParams } = new URL(url, 'http://test')
+    return searchParams.get('tags_any') === 'output,temp'
+  }
+
+  function serveOutputs(server: { ids: string[] }) {
+    vi.mocked(useFeatureFlags().flags).assetsEnabled = true
+    vi.mocked(api.fetchApi).mockImplementation(async (url) => {
+      const { searchParams } = new URL(url, 'http://test')
+      const ids = isOutputsRequest(url) ? server.ids : []
+      const limit = Number(searchParams.get('limit'))
+      if (limit > SERVER_MAX_PAGE_SIZE)
+        return new Response(null, { status: 400 })
+      const after = searchParams.get('after')
+      const start = after ? ids.indexOf(after) + 1 : 0
+      const page = ids.slice(start, start + limit)
+      const hasMore = start + limit < ids.length
+      return Response.json({
+        assets: page.map((id) => ({
+          id,
+          name: `${id}.png`,
+          tags: ['output'],
+          created_at: '2026-10-01T12:00:00Z',
+          updated_at: '2026-10-01T12:00:00Z'
+        })),
+        total: ids.length,
+        has_more: hasMore,
+        ...(hasMore && { next_cursor: page.at(-1) })
+      })
+    })
+  }
+
+  async function loadOutputs(pages: number) {
+    const { outputAssets } = useAssetsStore()
+    await vi.waitFor(() => expect(toValue(outputAssets.isLoading)).toBe(false))
+    for (let page = 1; page < pages; page++) await outputAssets.loadMore()
+    return outputAssets
+  }
+
+  async function completeScan() {
+    const handler = vi
+      .mocked(api.addEventListener)
+      .mock.calls.findLast(([type]) => type === 'assets.seed.completed')?.[1]
+    assert(typeof handler === 'function')
+    await handler(
+      new CustomEvent('assets.seed.completed', {
+        detail: {
+          phase: 'full',
+          created: 0,
+          elapsed: 0,
+          enriched: 0,
+          skipped: 0,
+          total: 0
+        }
+      })
+    )
+  }
+
+  type OutputList = ReturnType<typeof useAssetsStore>['outputAssets']
+  const listedIds = (list: OutputList) =>
+    toValue(list.items).map(({ id }) => id)
+
+  it('keeps the loaded pages on screen until the updated ones have arrived', async () => {
+    const server = { ids: numberedIds(250) }
+    serveOutputs(server)
+    const outputs = await loadOutputs(2)
+    const loaded = server.ids.slice(0, 2 * PAGE_SIZE)
+    const onScreen: string[][] = []
+    const stopWatching = watch(
+      () => listedIds(outputs),
+      (ids) => onScreen.push(ids),
+      { flush: 'sync' }
+    )
+    onTestFinished(stopWatching)
+
+    server.ids = ['new', ...server.ids]
+    await completeScan()
+
+    expect(onScreen).toEqual([['new', ...loaded.slice(0, -1)]])
+    await outputs.loadMore()
+    expect(listedIds(outputs)).toEqual(server.ids)
+  })
+
+  it('keeps more pages than the server returns in one request', async () => {
+    const server = { ids: numberedIds(800) }
+    serveOutputs(server)
+    const outputs = await loadOutputs(7)
+    server.ids = ['new', ...server.ids]
+
+    await completeScan()
+
+    expect(listedIds(outputs)).toEqual(server.ids.slice(0, 7 * PAGE_SIZE))
+  })
+
+  it.for([
+    {
+      name: 'a rejected request',
+      failure: new Response(null, { status: 400 })
+    },
+    { name: 'a malformed response', failure: new Response('{') }
+  ])('keeps the list and its paging after $name', async ({ failure }) => {
+    const server = { ids: numberedIds(250) }
+    serveOutputs(server)
+    const outputs = await loadOutputs(2)
+    const serve = vi.mocked(api.fetchApi).getMockImplementation()
+    assert(serve)
+    vi.mocked(api.fetchApi).mockImplementation(async () => failure.clone())
+
+    await completeScan()
+
+    expect(listedIds(outputs)).toEqual(server.ids.slice(0, 2 * PAGE_SIZE))
+    vi.mocked(api.fetchApi).mockImplementation(serve)
+    await outputs.loadMore()
+    expect(listedIds(outputs)).toEqual(server.ids)
+  })
+
+  function holdNextResponse() {
+    const serve = vi.mocked(api.fetchApi).getMockImplementation()
+    assert(serve)
+    let release!: () => void
+    let markServed!: () => void
+    const released = new Promise<void>((resolve) => (release = resolve))
+    const served = new Promise<void>((resolve) => (markServed = resolve))
+    vi.mocked(api.fetchApi).mockImplementation(async (url, init) => {
+      const response = await serve(url, init)
+      if (isOutputsRequest(url)) {
+        markServed()
+        await released
+      }
+      init?.signal?.throwIfAborted()
+      return response
+    })
+    return { served, release }
+  }
+
+  it('shows what a second scan found while the first one is being fetched', async () => {
+    const server = { ids: numberedIds(250) }
+    serveOutputs(server)
+    const outputs = await loadOutputs(2)
+    const { served, release } = holdNextResponse()
+
+    const firstScan = completeScan()
+    await served
+    server.ids = ['found-by-second-scan', ...server.ids]
+    const secondScan = completeScan()
+    release()
+    await Promise.all([firstScan, secondScan])
+
+    expect(listedIds(outputs)).toEqual(server.ids.slice(0, 2 * PAGE_SIZE))
+  })
+
+  it('fetches the list once more for all the scans that complete meanwhile', async () => {
+    serveOutputs({ ids: numberedIds(250) })
+    await loadOutputs(2)
+    const { served, release } = holdNextResponse()
+    vi.mocked(api.fetchApi).mockClear()
+
+    const scans = [completeScan()]
+    await served
+    scans.push(completeScan(), completeScan(), completeScan())
+    release()
+    await Promise.all(scans)
+
+    const outputRequests = vi
+      .mocked(api.fetchApi)
+      .mock.calls.filter(([url]) => isOutputsRequest(url))
+    expect(outputRequests).toHaveLength(2)
+  })
+
+  it('shows what the scan found when an asset is deleted meanwhile', async () => {
+    const server = { ids: numberedIds(2 * PAGE_SIZE) }
+    serveOutputs(server)
+    const outputs = await loadOutputs(2)
+    server.ids = ['found-by-scan', ...server.ids]
+    const { served, release } = holdNextResponse()
+
+    const scanned = completeScan()
+    await served
+    server.ids = server.ids.filter((id) => id !== 'output-3')
+    const deleted = outputs.invalidate(['output-3'])
+    expect(listedIds(outputs)).not.toContain('output-3')
+    release()
+    await Promise.all([scanned, deleted])
+
+    expect(listedIds(outputs)).toContain('found-by-scan')
+    expect(listedIds(outputs)).not.toContain('output-3')
   })
 })
 

@@ -14,6 +14,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   currentProjectId,
+  notifyProjectNotFound,
   setSelectedProjectId
 } from '@/platform/remote/ingest/selectedProject'
 import type { CreateEntry } from '@/platform/workspace/projects/projectsStore'
@@ -51,7 +52,7 @@ describe('useProjectsStore load', () => {
     const store = useProjectsStore()
     expect(store.available).toBe(false)
 
-    await store.load()
+    await expect(store.load()).resolves.toBe('loaded')
 
     expect(store.available).toBe(true)
   })
@@ -63,7 +64,7 @@ describe('useProjectsStore load', () => {
       new WorkspaceApiError('refused', 403, 'projects_not_available')
     )
 
-    await store.load()
+    await expect(store.load()).resolves.toBe('not_available')
 
     expect(store.available).toBe(false)
     expect(store.projects).toEqual([])
@@ -76,7 +77,7 @@ describe('useProjectsStore load', () => {
     await store.load()
     vi.mocked(projectsApi.list).mockRejectedValueOnce(new Error('offline'))
 
-    await store.load()
+    await expect(store.load()).resolves.toBe('failed')
 
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
@@ -97,9 +98,9 @@ describe('useProjectsStore across requests and workspaces', () => {
     const store = useProjectsStore()
     const older = store.load()
 
-    await store.load()
+    await expect(store.load()).resolves.toBe('loaded')
     finishOlder(listProjectsAtLimit)
-    await older
+    await expect(older).resolves.toBe('loaded')
 
     expect(store.quota).toEqual(listProjectsByRole.owner.quota)
   })
@@ -121,7 +122,7 @@ describe('useProjectsStore across requests and workspaces', () => {
     expect(store.quota).toBeNull()
     expect(store.projects).toEqual([])
     finishLate(listProjectsAtLimit)
-    await late
+    await expect(late).resolves.toBe('superseded')
 
     expect(store.quota).toBeNull()
     expect(store.createEntry).toBe('hidden')
@@ -141,10 +142,53 @@ describe('useProjectsStore across requests and workspaces', () => {
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-b' })
     await store.load()
     refuseLate(new WorkspaceApiError('refused', 403, 'projects_not_available'))
-    await late
+    await expect(late).resolves.toBe('superseded')
 
     expect(store.available).toBe(true)
   })
+
+  it.for(['success', 'error'] as const)(
+    'adopts a pending replacement load when an older request settles with %s first',
+    async (olderOutcome) => {
+      let resolveOlder: (response: ListProjectsResponse) => void = () => {}
+      let rejectOlder: (cause: unknown) => void = () => {}
+      let resolveNewer: (response: ListProjectsResponse) => void = () => {}
+      vi.mocked(projectsApi.list)
+        .mockReturnValueOnce(
+          new Promise<ListProjectsResponse>((resolve, reject) => {
+            resolveOlder = resolve
+            rejectOlder = reject
+          })
+        )
+        .mockReturnValueOnce(
+          new Promise<ListProjectsResponse>((resolve) => {
+            resolveNewer = resolve
+          })
+        )
+      const store = useProjectsStore()
+      const older = store.load()
+      const newer = store.load()
+
+      if (olderOutcome === 'success') {
+        resolveOlder(listProjectsAtLimit)
+      } else {
+        rejectOlder(
+          new WorkspaceApiError(
+            'service unavailable',
+            503,
+            'service_unavailable'
+          )
+        )
+      }
+      resolveNewer(listProjectsByRole.owner)
+
+      await expect(older).resolves.toBe('loaded')
+      await expect(newer).resolves.toBe('loaded')
+      expect(reportError).not.toHaveBeenCalled()
+      expect(store.available).toBe(true)
+      expect(store.quota).toEqual(listProjectsByRole.owner.quota)
+    }
+  )
 
   it('asks again only after a workspace switch once Projects answered off', async () => {
     const store = useProjectsStore()
@@ -155,7 +199,7 @@ describe('useProjectsStore across requests and workspaces', () => {
     await store.load()
     vi.mocked(projectsApi.list).mockClear()
 
-    await store.load()
+    await expect(store.load()).resolves.toBe('not_available')
     expect(projectsApi.list).not.toHaveBeenCalled()
 
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-b' })
@@ -358,6 +402,42 @@ describe('useProjectsStore selection', () => {
     await nextTick()
 
     expect(currentProjectId()).toBeUndefined()
+  })
+
+  it('reloads projects and falls back to default when the selected project returns 404', async () => {
+    const store = await loadedStore()
+    store.select('proj-studio')
+    vi.mocked(projectsApi.list).mockClear()
+    vi.mocked(projectsApi.list).mockResolvedValueOnce({
+      ...listProjectsByRole.owner,
+      projects: listProjectsByRole.owner.projects.filter(
+        ({ is_default }) => is_default
+      )
+    })
+
+    notifyProjectNotFound('proj-studio')
+    notifyProjectNotFound('proj-studio')
+    await vi.waitFor(() => {
+      expect(currentProjectId()).toBeUndefined()
+    })
+
+    expect(projectsApi.list).toHaveBeenCalledOnce()
+    expect(store.selectedProject?.id).toBe('proj-default')
+  })
+
+  it('keeps the selected project on 404 when it is still in the reloaded list', async () => {
+    const store = await loadedStore()
+    store.select('proj-studio')
+    vi.mocked(projectsApi.list).mockClear()
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(listProjectsByRole.owner)
+
+    notifyProjectNotFound('proj-studio')
+    await vi.waitFor(() => {
+      expect(projectsApi.list).toHaveBeenCalledOnce()
+    })
+
+    expect(currentProjectId()).toBe('proj-studio')
+    expect(store.selectedProject?.id).toBe('proj-studio')
   })
 
   it('falls back to the default when projects are not available', async () => {
