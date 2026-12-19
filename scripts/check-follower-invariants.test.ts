@@ -523,7 +523,7 @@ const docOpMinter = attachDocOpMinter({})
 </script>`
     const violations = checkOpProducersOutliveThePanel(PANEL_FILE, fixture)
     const reference = expect.stringContaining(
-      'CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md Stage 2'
+      'CRDT-FOLLOWER-the-workflow-document-owns-the-follower-session.md Stage 2'
     )
     expect(violations.map(({ message }) => message)).toEqual([
       reference,

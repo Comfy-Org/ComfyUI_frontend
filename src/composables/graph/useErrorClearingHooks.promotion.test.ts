@@ -1,5 +1,5 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
 import { beginGraphLoad } from '@/core/graph/graphLoadState'
@@ -60,7 +60,7 @@ describe('link ownership error surface', () => {
     ])
 
     const link = upstream.connect(0, node, 0)
-    if (!link) throw new Error('Expected media input link')
+    assert.exists(link, 'Expected media input link')
 
     await vi.waitFor(() =>
       expect(mediaStore.missingMediaCandidatesFor(rootIdOf(graph))).toBeNull()
@@ -140,7 +140,7 @@ describe('link ownership while a workflow loads', () => {
     beginGraphLoad(graph)
 
     const link = upstream.connect(0, node, 0)
-    if (!link) throw new Error('Expected media input link')
+    assert.exists(link, 'Expected media input link')
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(mediaStore.missingMediaCandidatesFor(rootIdOf(graph))).toHaveLength(

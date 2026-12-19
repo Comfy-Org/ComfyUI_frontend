@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { assert, beforeEach, describe, expect, it } from 'vitest'
 
 import type {
   ISerialisedNode,
@@ -318,7 +318,7 @@ describe('a workflow loaded after a failed load, on the same graph', () => {
     // Release the reused graph's store entities before configuring a second
     // graph with the same workflow id: the dedicated stores are keyed by root
     // graph id, and two live graphs claiming the same id are a collision the
-    // stores resolve by reminting (see ADR-CRDT-LAYOUT-0003), which is not what this test
+    // stores resolve by reminting (see ADR-CRDT-LAYOUT-crdt-layout-intent-and-local-measurement), which is not what this test
     // is about.
     reused.clear()
 
@@ -378,8 +378,7 @@ describe('a workflow loaded after a failed load, on the same graph', () => {
     expect(() => nested.configure(failingNestedWorkflow())).toThrow(
       'onConfigure exploded'
     )
-    if (!failedDefinition)
-      throw new Error('Expected failed subgraph definition')
+    assert.exists(failedDefinition, 'Expected failed subgraph definition')
 
     const scope = graphScopeOf(failedDefinition)
     const nodeIds = failedDefinition.nodes.map((node) => node.id)
