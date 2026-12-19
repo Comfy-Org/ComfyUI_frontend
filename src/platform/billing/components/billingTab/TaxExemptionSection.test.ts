@@ -16,10 +16,14 @@ import {
   fixtureTaxExemptionPort,
   taxExemptionBodies
 } from '@/platform/billing/taxExemption/__fixtures__/taxExemptionFixtures'
-import { parseTaxExemption } from '@/platform/billing/taxExemption/taxExemptionPort'
+import {
+  parseTaxExemption,
+  parseTaxExemptionUpload
+} from '@/platform/billing/taxExemption/taxExemptionPort'
 import type {
   TaxExemptionPort,
-  TaxExemptionStatus
+  TaxExemptionStatus,
+  TaxExemptionUpload
 } from '@/platform/billing/taxExemption/taxExemptionPort'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
@@ -368,13 +372,29 @@ describe('TaxExemptionSection', () => {
     )
   })
 
-  it.for<{ during: 'upload' | 'read'; leave: () => void }>([
-    { during: 'upload', leave: () => setActiveWorkspace('ws-other') },
-    { during: 'upload', leave: () => setFlag(false) },
-    { during: 'read', leave: () => setActiveWorkspace('ws-other') },
-    { during: 'read', leave: () => setFlag(false) }
+  it.for<{
+    during: 'upload' | 'read'
+    how: string
+    leave: () => void
+  }>([
+    {
+      during: 'upload',
+      how: 'switching workspace',
+      leave: () => setActiveWorkspace('ws-other')
+    },
+    {
+      during: 'upload',
+      how: 'the flag turning off',
+      leave: () => setFlag(false)
+    },
+    {
+      during: 'read',
+      how: 'switching workspace',
+      leave: () => setActiveWorkspace('ws-other')
+    },
+    { during: 'read', how: 'the flag turning off', leave: () => setFlag(false) }
   ])(
-    'ignores a late answer after the user leaves during the $during',
+    'ignores a late answer after $how during the $during',
     async ({ during, leave }) => {
       const server = serverThatLosesTheUploadResponse()
       const { read } = renderSection(server.port)
@@ -405,6 +425,78 @@ describe('TaxExemptionSection', () => {
       ).toBeNull()
     }
   )
+
+  function deferred<T>() {
+    let resolve: (value: T) => void = () => {}
+    const promise = new Promise<T>((done) => (resolve = done))
+    return { promise, resolve }
+  }
+
+  it.for<{
+    name: string
+    second: TaxExemptionUpload
+    recovered: TaxExemptionStatus
+    alert: string | null
+  }>([
+    {
+      name: 'keeps the next attempt’s Try again when a canceled attempt fails late',
+      second: { kind: 'failed', reason: 'server_error' },
+      recovered: 'none',
+      alert: CONNECTION_FAILED
+    },
+    {
+      name: 'shows one receipt when a canceled attempt fails after the next one was received',
+      second: parseTaxExemptionUpload(
+        200,
+        taxExemptionBodies.under_review,
+        FIXTURE_WORKSPACE_ID
+      ),
+      recovered: 'under_review',
+      alert: null
+    }
+  ])('$name', async ({ second, recovered, alert }) => {
+    const uploads = [
+      deferred<TaxExemptionUpload>(),
+      deferred<TaxExemptionUpload>()
+    ]
+    const recoveryRead = deferred<void>()
+    let reads = 0
+    const port: TaxExemptionPort = {
+      async read(workspaceId) {
+        if (reads++ > 0) await recoveryRead.promise
+        return parseTaxExemption(
+          reads > 1 ? taxExemptionBodies[recovered] : taxExemptionBodies.none,
+          workspaceId
+        )
+      },
+      upload: vi.fn(
+        () => uploads[vi.mocked(port.upload).mock.calls.length - 1].promise
+      )
+    }
+    render(TaxExemptionSection, {
+      props: { port },
+      global: { plugins: [i18n] }
+    })
+
+    await sendCertificate()
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await sendCertificate()
+    uploads[1].resolve(second)
+    await vi.waitFor(() => expect(reads).toBe(second.kind === 'failed' ? 2 : 1))
+    uploads[0].resolve({ kind: 'failed', reason: 'server_error' })
+    await vi.waitFor(() => expect(port.upload).toHaveBeenCalledTimes(2))
+    recoveryRead.resolve()
+
+    if (alert) expect(await screen.findByRole('alert')).toHaveTextContent(alert)
+    else
+      await vi.waitFor(() =>
+        expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull()
+      )
+    await vi.waitFor(() => expect(reads).toBe(second.kind === 'failed' ? 2 : 1))
+    expect(
+      useToast().toasts.filter((toast) => toast.title === RECEIVED)
+    ).toHaveLength(alert ? 0 : 1)
+  })
 
   it.for<[number, string]>([
     [413, 'This file is too large. Choose a PDF under 3 MB.'],
