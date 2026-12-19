@@ -248,6 +248,38 @@ describe('NodeTooltip', () => {
     expect(screen.queryByText(jsonTooltip)).not.toBeInTheDocument()
   })
 
+  it('shows a touch hint from an element marked as a canvas surface', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    vi.mocked(useSettingStore().get).mockReturnValue(2500)
+    vi.mocked(mockIsOverNodeInput).mockReturnValue(0)
+    vi.mocked(mockCanvas.graph.getNodeOnPos).mockReturnValue(createSam3Node())
+    mockCanvas.node_over = null
+    render(NodeTooltip)
+    const hitArea = document.createElement('div')
+    hitArea.dataset.canvasSurface = ''
+    document.body.appendChild(hitArea)
+
+    await user.pointer({ keys: '[TouchA>]', target: hitArea })
+    await vi.advanceTimersByTimeAsync(appTooltipProviderDefaults.delayDuration)
+
+    expect(screen.getByText(jsonTooltip)).toBeVisible()
+  })
+
+  it('shows a hover hint from an element marked as a canvas surface', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    vi.mocked(mockIsOverNodeInput).mockReturnValue(0)
+    render(NodeTooltip)
+    const surface = document.createElement('div')
+    surface.dataset.canvasSurface = ''
+    document.body.appendChild(surface)
+
+    await user.hover(surface)
+    await vi.runOnlyPendingTimersAsync()
+
+    expect(screen.getByText(jsonTooltip)).toBeVisible()
+  })
+
   it('ignores a touch drag before the graph canvas exists', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     const errors: unknown[] = []
