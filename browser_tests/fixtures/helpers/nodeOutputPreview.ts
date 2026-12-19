@@ -8,9 +8,13 @@ export const addSaveVideo = async (comfyPage: ComfyPage) =>
   (await comfyPage.nodeOps.addNode('SaveVideo', undefined, { x: 300, y: 150 }))
     .id
 
-export const addSaveImage = async (comfyPage: ComfyPage) =>
-  (await comfyPage.nodeOps.addNode('SaveImage', undefined, { x: 300, y: 150 }))
-    .id
+export async function addSaveImage(comfyPage: ComfyPage) {
+  const node = await comfyPage.nodeOps.addNode('SaveImage', undefined, {
+    x: 300,
+    y: 150
+  })
+  return node.id
+}
 
 export const output = (filename: string): NodeExecutionOutput => ({
   images: [{ filename, subfolder: '', type: 'output' }],
@@ -30,6 +34,20 @@ export const canvasVideo = (page: Page) =>
       }
     )
   })
+
+export function canvasAnimationImageShown(page: Page, nodeId: NodeId) {
+  return page.evaluate((id) => {
+    window.app!.canvas.setDirty(true, true)
+    const preview = window
+      .app!.graph.getNodeById(id)
+      ?.widgets?.find((w) => w.name === '$$comfy_animation_preview')
+    const img =
+      preview && 'element' in preview && preview.element instanceof HTMLElement
+        ? preview.element.querySelector('img')
+        : null
+    return !!img?.checkVisibility() && img.naturalWidth > 0
+  }, nodeId)
+}
 
 export const videoPreviewSize = (page: Page, nodeId: NodeId) =>
   page.evaluate((id) => {

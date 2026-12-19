@@ -5,7 +5,12 @@ import {
   comfyPageFixture
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
-import { addSaveImage, output } from '@e2e/fixtures/helpers/nodeOutputPreview'
+import {
+  addSaveImage,
+  canvasAnimationImageShown,
+  output
+} from '@e2e/fixtures/helpers/nodeOutputPreview'
+import { TestIds } from '@e2e/fixtures/selectors'
 import {
   mockViewFiles,
   transparentGif
@@ -35,21 +40,7 @@ test.describe('Animated gif output preview', () => {
     execution.executed(jobId, id, output(GIF))
 
     await expect
-      .poll(() =>
-        comfyPage.page.evaluate((nodeId) => {
-          window.app!.canvas.setDirty(true, true)
-          const preview = window
-            .app!.graph.getNodeById(nodeId)
-            ?.widgets?.find((w) => w.name === '$$comfy_animation_preview')
-          const img =
-            preview &&
-            'element' in preview &&
-            preview.element instanceof HTMLElement
-              ? preview.element.querySelector('img')
-              : null
-          return !!img?.isConnected && img.naturalWidth > 0
-        }, id)
-      )
+      .poll(() => canvasAnimationImageShown(comfyPage.page, id))
       .toBe(true)
   })
 
@@ -64,7 +55,9 @@ test.describe('Animated gif output preview', () => {
       const jobId = await execution.run()
       execution.executed(jobId, id, output(GIF))
 
-      await expect(node.imagePreview.getByTestId('main-image')).toBeVisible()
+      await expect(
+        node.imagePreview.getByTestId(TestIds.node.mainImage)
+      ).toBeVisible()
       await node.waitForImageLoaded(GIF)
     }
   )
