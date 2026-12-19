@@ -8,7 +8,8 @@ import { isCloud } from '@/platform/distribution/types'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { isModalOpen } from '@/utils/modalUtil'
+import { isModalOpen, openModalSource } from '@/utils/modalUtil'
+import type { ModalSource } from '@/utils/modalUtil'
 
 import { CORE_KEYBINDINGS } from './defaults'
 import { consultEscapeOverride } from './escapeOverride'
@@ -35,6 +36,27 @@ function reportDegradedRestore(
     surface: 'platform',
     tags: { outcome: 'degraded' },
     context,
+  })
+}
+
+const SAVE_COMMAND_IDS = new Set([
+  'Comfy.SaveWorkflow',
+  'Comfy.SaveWorkflowAs',
+  'Comfy.ExportWorkflow'
+])
+
+/**
+ * A save shortcut swallowed by the modal gate looks exactly like a save that
+ * worked, so a false-positive gate (FRONT-1587) is invisible without this.
+ */
+function reportBlockedSave(commandId: string, source: ModalSource) {
+  reportError(new Error('Save shortcut blocked by an open modal'), {
+    errorType: 'keybinding_blocked_by_modal',
+    surface: 'workspace',
+    level: 'warning',
+    sentryMode: 'never',
+    logToConsole: false,
+    tags: { command_id: commandId, modal_source: source }
   })
 }
 
@@ -109,9 +131,13 @@ export function useKeybindingService() {
           return
         }
       }
-      if (isModalOpen(dialogStore.dialogStack.length)) {
+      const modalSource = openModalSource(dialogStore.dialogStack.length)
+      if (modalSource) {
         if (keyCombo.ctrl) {
           event.preventDefault()
+        }
+        if (SAVE_COMMAND_IDS.has(keybinding.commandId)) {
+          reportBlockedSave(keybinding.commandId, modalSource)
         }
         return
       }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isModalOpen } from './modalUtil'
+import { isModalOpen, openModalSource } from './modalUtil'
 
 function disableCheckVisibility(element: Element): void {
   Object.defineProperty(element, 'checkVisibility', { value: undefined })
@@ -140,5 +140,31 @@ describe('isModalOpen', () => {
     expect(isModalOpen(0, closing)).toBe(true)
     other.remove()
     expect(isModalOpen(0, closing)).toBe(false)
+  })
+})
+
+describe('openModalSource', () => {
+  it.for([
+    {
+      markup: '<div role="dialog" aria-modal="true"></div>',
+      source: 'aria_modal'
+    },
+    {
+      markup: '<div role="dialog" data-state="open"></div>',
+      source: 'reka_dialog'
+    },
+    { markup: '<dialog open></dialog>', source: 'native_dialog' },
+    { markup: '<div class="comfy-modal"></div>', source: 'legacy_modal' },
+    { markup: '', source: null }
+  ])('reports $source for "$markup"', ({ markup, source }) => {
+    document.body.innerHTML = markup
+
+    expect(openModalSource(0)).toBe(source)
+  })
+
+  it('reports a managed dialog before any DOM modal', () => {
+    document.body.innerHTML = '<div role="dialog" aria-modal="true"></div>'
+
+    expect(openModalSource(1)).toBe('managed_dialog')
   })
 })
