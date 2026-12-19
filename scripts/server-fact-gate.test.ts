@@ -111,6 +111,15 @@ describe('changedRanges', () => {
       '@@ -25 +24 @@',
       '-  isLead: /team lead/.test(role)',
       '+  isLead: /teamlead/.test(role),',
+      '@@ -30 +29 @@',
+      "-  n = total / count + '/team lead'",
+      "+  n = total / count + '/teamlead',",
+      '@@ -35 +34 @@',
+      `-  </a><a v-if="role === 'team/x lead'">`,
+      `+  </a><a v-if="role === 'team/xlead'">`,
+      '@@ -40 +39 @@',
+      '-  return /team lead/.test(role)',
+      '+  return /teamlead/.test(role)',
     ].join('\n')
 
     expect(Object.fromEntries(changedRanges(diff))).toEqual({
@@ -118,6 +127,9 @@ describe('changedRanges', () => {
         { kind: 'added', start: 13, end: 13 },
         { kind: 'added', start: 19, end: 19 },
         { kind: 'added', start: 24, end: 24 },
+        { kind: 'added', start: 29, end: 29 },
+        { kind: 'added', start: 34, end: 34 },
+        { kind: 'added', start: 39, end: 39 },
       ],
     })
   })

@@ -55,7 +55,7 @@ interface Hunk {
 }
 
 const LITERAL =
-  /('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/[a-z]*)/
+  /('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|(?<=(?:^|[^\w$)\]<\s]|\b(?:return|typeof|case|in|of|void|yield|await|delete|throw|new|else|do))\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/[a-z]*)/
 
 function withoutFormatting(lines: string[]): string {
   return lines
