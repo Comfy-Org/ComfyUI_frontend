@@ -278,6 +278,134 @@ describe('TaxExemptionSection', () => {
     expect(upload).toHaveBeenLastCalledWith(FIXTURE_WORKSPACE_ID, PDF)
   })
 
+  function serverThatLosesTheUploadResponse() {
+    const pending: File[] = []
+    let readGate: Promise<void> | null = null
+    let uploadGate: Promise<void> | null = null
+    const port: TaxExemptionPort = {
+      async read(workspaceId) {
+        await readGate
+        return parseTaxExemption(
+          pending.length
+            ? taxExemptionBodies.under_review
+            : taxExemptionBodies.none,
+          workspaceId
+        )
+      },
+      async upload(_workspaceId, file) {
+        if (pending.length)
+          return { kind: 'failed', reason: 'already_under_review' }
+        pending.push(file)
+        await uploadGate
+        return { kind: 'failed', reason: 'server_error' }
+      }
+    }
+    function hold(set: (gate: Promise<void>) => void): () => void {
+      let release: () => void = () => {}
+      set(new Promise<void>((done) => (release = done)))
+      return release
+    }
+    return {
+      port,
+      pending,
+      holdUpload: () => hold((gate) => (uploadGate = gate)),
+      holdRead: () => hold((gate) => (readGate = gate))
+    }
+  }
+
+  async function sendCertificate() {
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Upload certificate' })
+    )
+    await chooseCertificate()
+    await userEvent.click(screen.getByRole('button', { name: SEND }))
+  }
+
+  it('confirms an accepted upload whose response was lost by reading the same workspace, without sending it again', async () => {
+    const server = serverThatLosesTheUploadResponse()
+    const { read, upload } = renderSection(server.port)
+
+    await sendCertificate()
+
+    expect(
+      await screen.findByText(
+        'Sent Jan 5, 2027. Your current tax stays in place until we approve it.'
+      )
+    ).toBeInTheDocument()
+    expect(upload).toHaveBeenCalledExactlyOnceWith(FIXTURE_WORKSPACE_ID, PDF)
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(read).toHaveBeenLastCalledWith(FIXTURE_WORKSPACE_ID)
+    expect(server.pending).toEqual([PDF])
+    expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull()
+    expect(
+      useToast().toasts.filter((toast) => toast.title === RECEIVED)
+    ).toHaveLength(1)
+  })
+
+  it('keeps Try again and claims nothing when the review state cannot be confirmed after a lost response', async () => {
+    const port = fixtureTaxExemptionPort('none', {
+      upload: { status: 503, body: null }
+    })
+    vi.spyOn(port, 'read')
+      .mockImplementationOnce((workspaceId) =>
+        fixtureTaxExemptionPort('none').read(workspaceId)
+      )
+      .mockResolvedValue(null)
+    render(TaxExemptionSection, {
+      props: { port },
+      global: { plugins: [i18n] }
+    })
+
+    await sendCertificate()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      CONNECTION_FAILED
+    )
+    expect(port.read).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible()
+    expect(useToast().toasts.map((toast) => toast.title)).not.toContain(
+      RECEIVED
+    )
+  })
+
+  it.for<{ during: 'upload' | 'read'; leave: () => void }>([
+    { during: 'upload', leave: () => setActiveWorkspace('ws-other') },
+    { during: 'upload', leave: () => setFlag(false) },
+    { during: 'read', leave: () => setActiveWorkspace('ws-other') },
+    { during: 'read', leave: () => setFlag(false) }
+  ])(
+    'ignores a late answer after the user leaves during the $during',
+    async ({ during, leave }) => {
+      const server = serverThatLosesTheUploadResponse()
+      const { read } = renderSection(server.port)
+      await screen.findByRole('button', { name: 'Upload certificate' })
+      const release =
+        during === 'upload' ? server.holdUpload() : server.holdRead()
+
+      await sendCertificate()
+      await vi.waitFor(() =>
+        expect(read).toHaveBeenCalledTimes(during === 'upload' ? 1 : 2)
+      )
+      leave()
+      release()
+      await vi.waitFor(() =>
+        expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull()
+      )
+
+      expect(
+        read.mock.calls.filter(([id]) => id === FIXTURE_WORKSPACE_ID)
+      ).toHaveLength(during === 'upload' ? 1 : 2)
+      expect(useToast().toasts.map((toast) => toast.title)).not.toContain(
+        RECEIVED
+      )
+      expect(
+        screen.queryByText(
+          'Sent Jan 5, 2027. Your current tax stays in place until we approve it.'
+        )
+      ).toBeNull()
+    }
+  )
+
   it.for<[number, string]>([
     [413, 'This file is too large. Choose a PDF under 3 MB.'],
     [415, 'This file isn’t a PDF. Choose a PDF instead.'],
