@@ -2008,6 +2008,10 @@ export type AutoReloadSettings = {
    */
   last_failure_reason: string | null
   /**
+   * Latest unresolved pre-charge block. Null means there is no notice to show.
+   */
+  last_skipped_reload?: SkippedAutoReload | null
+  /**
    * The largest monthly_budget_cents an enabled save accepts.
    */
   max_monthly_budget_cents: number
@@ -2026,6 +2030,10 @@ export type AutoReloadSettings = {
    *
    */
   monthly_budget_is_default: boolean
+  /**
+   * Whether applicable tax counts toward the limit, even before enrollment. Credits use the subtotal.
+   */
+  monthly_limit_includes_tax?: boolean
   /**
    * Enabled, but no budget cycle is known, monthly_budget_cents is null, or the remaining budget cannot fund even the smallest automatic reload, from one credit below threshold_credits to target_credits. Always false when disabled. Read guidance only; it does not enforce charging.
    */
@@ -2212,6 +2220,25 @@ export type BillingAddress = {
   line2?: string
   postal_code?: string
   state?: string
+}
+
+export type BillingAddressSkip = {
+  /**
+   * Recovery action for this caller. Null means this session cannot act. The owner may still be able to help.
+   */
+  action: 'update_billing_address' | null
+  /**
+   * Stable key for deduplicating this notice across retries.
+   */
+  id: string
+  /**
+   * Why the reload stopped before payment.
+   */
+  reason: 'billing_address_missing'
+  /**
+   * Time of the first blocked attempt.
+   */
+  skipped_at: string
 }
 
 export type BillingAddressStatus = {
@@ -9109,6 +9136,33 @@ export type ModelUploadTransferReport = {
   size_bytes: number
 }
 
+export type MonthlyLimitSkip = {
+  /**
+   * Recovery action for this caller. Null means this session cannot act. The owner may still be able to help.
+   */
+  action: 'change_monthly_limit' | null
+  /**
+   * Original total including tax in USD cents.
+   */
+  attempted_total_cents: number
+  /**
+   * Stable key for deduplicating this notice across retries.
+   */
+  id: string
+  /**
+   * Why the reload stopped before payment.
+   */
+  reason: 'monthly_limit'
+  /**
+   * USD cents left at that attempt. Read settings for the current budget.
+   */
+  remaining_limit_cents: number
+  /**
+   * Time of the first blocked attempt.
+   */
+  skipped_at: string
+}
+
 /**
  * The next charge to the card on file, as Stripe's invoice preview reported it, after proration, discounts, tax and account credit.
  */
@@ -11192,6 +11246,14 @@ export type ServerDocFrame =
 export type SetProjectMemberRequest = {
   role: ProjectRole
 }
+
+export type SkippedAutoReload =
+  | ({
+      reason: 'monthly_limit'
+    } & MonthlyLimitSkip)
+  | ({
+      reason: 'billing_address_missing'
+    } & BillingAddressSkip)
 
 /**
  * The exhausted budget. Workspace Owners also receive its ID, scope ID, mode, and amounts.
