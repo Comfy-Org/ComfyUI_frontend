@@ -39,8 +39,11 @@ import NodeResizeHandle from '@/renderer/extensions/vueNodes/components/NodeResi
 import SlotConnectionDot from '@/renderer/extensions/vueNodes/components/SlotConnectionDot.vue'
 import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
 import { useDialogService } from '@/services/dialogService'
+import { useLinkStore } from '@/stores/linkStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { getNodeByState } from '@/utils/graphTraversalUtil'
+import { RenderShape } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -55,6 +58,7 @@ const { ioNode } = defineProps<{ ioNode: TNode }>()
 const { t } = useI18n()
 const navigationStore = useSubgraphNavigationStore()
 const canvasStore = useCanvasStore()
+const linkStore = useLinkStore()
 const {
   handleWheel,
   handlePointerDown,
@@ -85,6 +89,12 @@ useEventListener(
   slots.trigger
 )
 const isInputNode = computed(() => ioNode === ioNode.subgraph.inputNode)
+const graphScope = computed(() => graphScopeOf(ioNode.subgraph))
+function isConnected(index: number) {
+  return isInputNode.value
+    ? linkStore.isOutputSlotConnected(graphScope.value, ioNode.id, index)
+    : linkStore.isInputSlotConnected(graphScope.value, ioNode.id, index)
+}
 const side = computed(() =>
   isInputNode.value
     ? {
@@ -146,7 +156,8 @@ function portFieldsOf(port: Port) {
     portTestId: isAddPort
       ? `subgraph-add-${direction}`
       : `subgraph-${direction}-port`,
-    portLabel: isAddPort ? undefined : port.displayName
+    portLabel: isAddPort ? undefined : port.displayName,
+    dotShape: port.shape === RenderShape.ARROW ? RenderShape.CIRCLE : port.shape
   }
 }
 
@@ -552,6 +563,8 @@ function forwardToCanvas(event: PointerEvent) {
             data-port-anchor
             class="shrink-0"
             :slot-data="row.port"
+            :connected="isConnected(row.slotIndex)"
+            :shape="row.dotShape"
           />
         </div>
       </div>

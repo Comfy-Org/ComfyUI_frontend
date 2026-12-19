@@ -14,10 +14,14 @@ const props = defineProps<{
   hasError?: boolean
   multi?: boolean
   slotKey?: SlotId
+  connected?: boolean
+  shape?: RenderShape
 }>()
 
+const drawnShape = computed(() => props.shape ?? props.slotData?.shape)
+
 const clipPath = computed(() => {
-  switch (props.slotData?.shape) {
+  switch (drawnShape.value) {
     case 6:
       return 'url(#square)'
     case 7:
@@ -27,28 +31,48 @@ const clipPath = computed(() => {
   }
 })
 
-const types = computed(() => {
+const isArrow = computed(() => drawnShape.value === RenderShape.ARROW)
+const isListShape = computed(() => drawnShape.value === RenderShape.GRID)
+const isSingleFillShape = computed(
+  () =>
+    drawnShape.value === RenderShape.BOX || isArrow.value || isListShape.value
+)
+
+const slotColor = computed(() => {
+  const color = props.connected
+    ? props.slotData?.color_on
+    : props.slotData?.color_off
+  return typeof color === 'string' && color ? color : undefined
+})
+
+const fillColors = computed(() => {
   if (props.hasError) return ['var(--destructive)']
   const fallback = 'var(--slot-fallback-color)'
   if (!props.slotData) return [getSlotColor(undefined, fallback)]
-  if (props.slotData.type === '*') return ['']
-  return `${props.slotData.type}`
-    .split(',')
-    .map((type) => getSlotColor(type, fallback))
-    .slice(0, MAX_MULTITYPE_SLICES)
+  const typeColors =
+    props.slotData.type === '*'
+      ? ['']
+      : `${props.slotData.type}`
+          .split(',')
+          .map((type) => getSlotColor(type, fallback))
+          .slice(0, MAX_MULTITYPE_SLICES)
+  if (slotColor.value && (typeColors.length === 1 || isSingleFillShape.value))
+    return [slotColor.value]
+  return typeColors
 })
 
-const isListShape = computed(() => props.slotData?.shape === RenderShape.GRID)
+const dotClass = 'slot-dot transition-all duration-150'
+const pointerClass = 'size-2 cursor-crosshair group-hover/slot:scale-125'
 
 const slotClass = computed(() =>
   cn(
-    'slot-dot bg-ink-100',
+    dotClass,
+    'bg-ink-100',
     isListShape.value ? 'rounded-[1px]' : 'rounded-full',
-    'transition-all duration-150',
     'border border-solid border-foreground/10',
     props.multi
       ? 'h-5 w-2'
-      : 'size-2 cursor-crosshair group-hover/slot:scale-125 group-hover/slot:border-foreground/50'
+      : cn(pointerClass, 'group-hover/slot:border-foreground/50')
   )
 )
 </script>
@@ -65,12 +89,26 @@ const slotClass = computed(() =>
     "
   >
     <div
-      v-if="types.length === 1 && (slotData?.shape == undefined || isListShape)"
+      v-if="fillColors.length === 1 && (drawnShape == undefined || isListShape)"
       :data-slot-key="slotKey"
-      :style="{ backgroundColor: types.length === 1 ? types[0] : undefined }"
+      :style="{ backgroundColor: fillColors[0] }"
       :class="slotClass"
       data-testid="slot-dot"
     />
+    <svg
+      v-else-if="isArrow"
+      :data-slot-key="slotKey"
+      :class="cn(dotClass, pointerClass)"
+      data-testid="slot-dot"
+      viewBox="0 0 100 100"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <polygon
+        data-testid="slot-arrow"
+        points="0,0 100,50 0,100"
+        :fill="fillColors[0] || 'var(--color-ink-100)'"
+      />
+    </svg>
     <svg
       v-else
       :data-slot-key="slotKey"
@@ -95,16 +133,25 @@ const slotClass = computed(() =>
         </clipPath>
       </defs>
       <circle
-        v-if="types.length === 1"
+        v-if="fillColors.length === 1"
+        data-testid="slot-fill"
         :clip-path
         cx="50"
         cy="50"
         r="50"
-        :fill="types[0]"
+        :fill="fillColors[0]"
       />
-      <g v-else-if="types.length === 2" :clip-path stroke-width="4">
-        <path d="M0 50 A 50 50 0 0 1 100 50" :fill="types[0]" />
-        <path d="M100 50 A 50 50 0 0 1 0 50" :fill="types[1]" />
+      <g v-else-if="fillColors.length === 2" :clip-path stroke-width="4">
+        <path
+          data-testid="slot-slice"
+          d="M0 50 A 50 50 0 0 1 100 50"
+          :fill="fillColors[0]"
+        />
+        <path
+          data-testid="slot-slice"
+          d="M100 50 A 50 50 0 0 1 0 50"
+          :fill="fillColors[1]"
+        />
         <path d="M0 50L100 50" stroke="var(--inner-stroke, black)" />
         <path
           d="M50 2A48 48 0 0 1 50 98A48 48 0 0 1 50 2"
@@ -113,9 +160,21 @@ const slotClass = computed(() =>
         />
       </g>
       <g v-else :clip-path stroke-width="4">
-        <path d="M0 50A50 50 0 0 0 75 93L50 50" :fill="types[0]" />
-        <path d="M75 93A50 50 0 0 0 75 7L50 50" :fill="types[1]" />
-        <path d="M75 7A50 50 0 0 0 0 50L50 50" :fill="types[2]" />
+        <path
+          data-testid="slot-slice"
+          d="M0 50A50 50 0 0 0 75 93L50 50"
+          :fill="fillColors[0]"
+        />
+        <path
+          data-testid="slot-slice"
+          d="M75 93A50 50 0 0 0 75 7L50 50"
+          :fill="fillColors[1]"
+        />
+        <path
+          data-testid="slot-slice"
+          d="M75 7A50 50 0 0 0 0 50L50 50"
+          :fill="fillColors[2]"
+        />
         <path
           d="M50 50L0 50M50 50L75 93M50 50L75 7"
           stroke="var(--inner-stroke, black)"
