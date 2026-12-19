@@ -3924,6 +3924,36 @@ describe('ComfyApp', () => {
       expect(post).toHaveBeenCalledOnce()
     })
 
+    it("applies a shared subgraph definition's before-queue control once per Run", async () => {
+      const root = new LGraph()
+      const shared = createTestSubgraph({ rootGraph: root })
+      const interior = new LGraphNode('KSampler')
+      interior.comfyClass = 'KSampler'
+      interior.addCustomWidget({
+        name: 'seed',
+        type: 'number',
+        value: 5,
+        y: 0,
+        options: {},
+        draw: () => {},
+        computeSize: () => [0, 0]
+      })
+      const [seed] = interior.widgets!
+      const beforeQueued = vi.fn()
+      seed.beforeQueued = beforeQueued
+      shared.add(interior)
+      root.add(createTestSubgraphNode(shared, { parentGraph: root }))
+      root.add(createTestSubgraphNode(shared, { parentGraph: root }))
+      prepareEmptyPromptQueue(app, root)
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: 'job' })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      expect(beforeQueued).toHaveBeenCalledTimes(1)
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      expect(beforeQueued).toHaveBeenCalledTimes(2)
+    })
+
     it('sends no job when the workflow needs a Custom Build', async () => {
       prepareEmptyPromptQueue()
       vi.mocked(heldForCustomBuild).mockReturnValueOnce(true)
