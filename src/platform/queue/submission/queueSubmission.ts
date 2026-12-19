@@ -74,6 +74,7 @@ import {
   handledReleaseChange,
   loadedReleaseId
 } from '@/platform/workspace/loadedRelease'
+import { projectWorkflowRunIds } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { handledDeploymentNotPermitted } from '@/platform/workspace/deploymentNotPermittedRun'
 import { handledNotRunningDeployment } from '@/platform/workspace/notRunningDeploymentRun'
 import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
@@ -613,7 +614,8 @@ export class QueueSubmission {
               {
                 partialExecutionTargets: ordinaryRun ? targets : queueNodeIds,
                 previewMethod,
-                promptId: submission?.promptId
+                promptId: submission?.promptId,
+                cloudWorkflow: projectWorkflowRunIds(queuedWorkflow)
               }
             )
             const responseReceivedAt = performance.now()

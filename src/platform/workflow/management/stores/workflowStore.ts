@@ -224,7 +224,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
             details.latest_version,
             versionContent.version
           ),
-          loadedVersion: versionContent.version
+          loadedVersion: versionContent.version,
+          versionId: versionContent.id
         })
       }
       return {
@@ -247,7 +248,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
               current.latestVersion,
               saved.latest_version
             ),
-            loadedVersion: saved.latest_version
+            loadedVersion: saved.latest_version,
+            versionId: saved.id
           })
         }
         return {
@@ -620,7 +622,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
       if (meta?.loadedVersion !== undefined) {
         setProjectWorkflowMeta(workflow.instanceId, {
           ...meta,
-          loadedVersion: undefined
+          loadedVersion: undefined,
+          versionId: undefined
         })
       }
       workflow.isModified = false
@@ -768,7 +771,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
       projectId: row.project_id ?? projectId,
       delete_restorable: row.delete_restorable,
       latestVersion: row.latest_version,
-      loadedVersion: previousMeta?.loadedVersion
+      loadedVersion: previousMeta?.loadedVersion,
+      versionId: previousMeta?.versionId
     })
     return versionChanged
   }
@@ -804,7 +808,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
     if (meta) {
       setProjectWorkflowMeta(existing.instanceId, {
         ...meta,
-        loadedVersion: undefined
+        loadedVersion: undefined,
+        versionId: undefined
       })
     }
     existing.unload()
