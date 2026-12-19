@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { assert, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -120,7 +120,7 @@ describe('CustomCombo index widget after subgraph promotion', () => {
       const hostInput = host.inputs.find(
         (input) => input._subgraphSlot?.name === 'choice'
       )
-      if (!hostInput?.widgetId) throw new Error('Missing promoted host input')
+      assert.exists(hostInput?.widgetId, 'Missing promoted host input')
 
       // Change the value via the promoted host widget only -- the
       // interior `choice` widget's own value is intentionally left

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
@@ -138,7 +139,7 @@ test.describe(
           window.app!.graph.serialize()
         )
         const validated = await validateComfyWorkflow(serialized)
-        if (!validated) throw new Error('Invalid serialized workflow')
+        assert(validated, 'Invalid serialized workflow')
         await loadIntoBootWorkflow(page, validated)
         await expect.poll(readState).toEqual(expectedState)
       })

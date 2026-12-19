@@ -109,7 +109,7 @@ describe('CheckoutEnding', () => {
     'a refusal for $reason explains itself and shows $code, with support only',
     ({ reason, code, body }) => {
       const ending = endingOf({ kind: 'refused', reason })
-      if (ending === undefined) throw new Error('a refusal is an ending')
+      assert.exists(ending, 'a refusal is an ending')
       renderEnding(ending)
 
       expect(
@@ -145,7 +145,7 @@ describe('CheckoutEnding', () => {
           effectiveAt: '2026-10-28T00:00:00.000Z'
         }
       })
-      if (ending === undefined) throw new Error('a refusal is an ending')
+      assert.exists(ending, 'a refusal is an ending')
       renderEnding(ending)
 
       expect(
