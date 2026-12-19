@@ -182,6 +182,43 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
   )
 
   test(
+    'an attachment gone since it was picked explains how to retry',
+    {
+      annotation: {
+        type: 'regression',
+        description: 'https://comfy-org.sentry.io/issues/7907896481/'
+      }
+    },
+    async ({ comfyPage, agentPanel }, testInfo) => {
+      const fileName = 'vanished.png'
+      const path = testInfo.outputPath(fileName)
+      const draft = 'Keep this draft'
+      await writeFile(path, 'image bytes')
+      await agentPanel.open()
+      await agentPanel.composer.fill(draft)
+
+      await comfyPage.page.evaluate((name) => {
+        const read = Blob.prototype.arrayBuffer
+        Blob.prototype.arrayBuffer = function (this: Blob) {
+          return this instanceof File && this.name === name
+            ? Promise.reject(new DOMException('gone', 'NotFoundError'))
+            : read.call(this)
+        }
+      }, fileName)
+      await agentPanel.fileInput.setInputFiles(path)
+
+      await expect(
+        comfyPage.toast.withText(
+          enMessages.agent.attachmentUnreadable.replace('{name}', fileName)
+        )
+      ).toBeVisible()
+      await expect(agentPanel.attachmentChip(fileName)).toHaveCount(0)
+      await expect(agentPanel.composer).toHaveText(draft)
+      await expect(agentPanel.sendButton).toBeEnabled()
+    }
+  )
+
+  test(
     'a failed upload shows a filename warning and preserves the draft',
     {
       annotation: {
