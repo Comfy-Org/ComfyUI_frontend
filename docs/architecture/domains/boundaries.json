@@ -1431,6 +1431,7 @@
           "src/composables/useCanvasDrop.ts",
           "src/composables/useCanvasDrop.test.ts",
           "src/composables/useEssentialTileNodeDef.ts",
+          "src/composables/useEssentialTileNodeDef.test.ts",
           "src/composables/useNodeHelpContent.ts",
           "src/composables/useNodeHelpContent.test.ts",
           "src/composables/usePerTabState.ts",
