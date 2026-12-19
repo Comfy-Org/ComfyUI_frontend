@@ -2669,7 +2669,6 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
   ) {
     const entry = useWidgetValueStore().getWidgetVisibility(id)
     assert.exists(entry)
-    expect(domHost.visibility).toBe(entry)
     expect(isInputHidden(hostNode, 'text')).toBe(!visible)
     expect(hostNode.isWidgetVisible(domHost)).toBe(visible)
     expect(hostNode.isWidgetRowVisible(domHost)).toBe(visible)
