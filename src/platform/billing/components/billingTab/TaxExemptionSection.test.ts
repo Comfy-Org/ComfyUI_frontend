@@ -14,16 +14,16 @@ import {
   FIXTURE_NEEDS_CHANGES_REASON,
   FIXTURE_WORKSPACE_ID,
   fixtureTaxExemptionPort,
-  taxExemptionBodies
+  taxExemptionBodies,
 } from '@/platform/billing/taxExemption/__fixtures__/taxExemptionFixtures'
 import {
   parseTaxExemption,
-  parseTaxExemptionUpload
+  parseTaxExemptionUpload,
 } from '@/platform/billing/taxExemption/taxExemptionPort'
 import type {
   TaxExemptionPort,
   TaxExemptionStatus,
-  TaxExemptionUpload
+  TaxExemptionUpload,
 } from '@/platform/billing/taxExemption/taxExemptionPort'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
@@ -35,7 +35,7 @@ vi.mock(import('@/composables/useFeatureFlags'))
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 const SECTION_TITLE = 'Tax exemptions'
@@ -45,7 +45,7 @@ const RECEIVED =
 const CONNECTION_FAILED =
   'The upload didn’t finish. Check your connection and try again.'
 const PDF = new File(['%PDF-1.7'], 'certificate.pdf', {
-  type: 'application/pdf'
+  type: 'application/pdf',
 })
 
 function setFlag(enabled: boolean) {
@@ -72,8 +72,8 @@ function setWorkspaceName(name: string) {
       members: [],
       membersLoaded: false,
       pendingInvites: [],
-      pendingInvitesLoaded: false
-    }
+      pendingInvitesLoaded: false,
+    },
   ]
 }
 
@@ -82,7 +82,7 @@ function renderSection(port: TaxExemptionPort) {
   const upload = vi.spyOn(port, 'upload')
   render(TaxExemptionSection, {
     props: { port },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { read, upload }
 }
@@ -106,33 +106,33 @@ describe('TaxExemptionSection', () => {
     {
       status: 'none',
       text: 'Have a tax exemption certificate? Upload it and our finance team will review it.',
-      action: 'Upload certificate'
+      action: 'Upload certificate',
     },
     {
       status: 'under_review',
       text: 'Sent Jan 5, 2027. Your current tax stays in place until we approve it.',
-      action: null
+      action: null,
     },
     {
       status: 'needs_changes',
       text: `${FIXTURE_NEEDS_CHANGES_REASON} Upload a new version to keep going.`,
-      action: 'Upload new version'
+      action: 'Upload new version',
     },
     {
       status: 'declined',
       text: 'We couldn’t accept this certificate, so tax still applies. Contact support if you have questions.',
-      action: 'Contact support'
+      action: 'Contact support',
     },
     {
       status: 'approved',
       text: 'No tax on covered purchases from Jan 12, 2027 to Jan 11, 2028.',
-      action: null
+      action: null,
     },
     {
       status: 'expired',
       text: 'This certificate expired on Jan 11, 2028, so tax applies again. Upload a new certificate to renew it.',
-      action: 'Upload new certificate'
-    }
+      action: 'Upload new certificate',
+    },
   ])(
     'renders the served $status state for a billing manager',
     async ({ status, text, action }) => {
@@ -141,33 +141,33 @@ describe('TaxExemptionSection', () => {
       expect(await screen.findByText(text)).toBeInTheDocument()
       expect(screen.getByText(SECTION_TITLE)).toBeInTheDocument()
       expect(
-        screen.queryAllByRole('button').map((b) => b.textContent.trim())
+        screen.queryAllByRole('button').map((b) => b.textContent.trim()),
       ).toEqual(action ? [action] : [])
       if (status !== 'none')
         expect(screen.getByText(FIXTURE_FILE_NAME)).toBeInTheDocument()
-    }
+    },
   )
 
   it.for<{ status: TaxExemptionStatus; text: string }>([
     {
       status: 'none',
-      text: 'No tax exemption certificate yet. Ask a workspace owner to upload one.'
+      text: 'No tax exemption certificate yet. Ask a workspace owner to upload one.',
     },
     { status: 'needs_changes', text: FIXTURE_NEEDS_CHANGES_REASON },
     {
       status: 'expired',
-      text: 'This certificate expired on Jan 11, 2028, so tax applies again.'
-    }
+      text: 'This certificate expired on Jan 11, 2028, so tax applies again.',
+    },
   ])(
     'shows the $status state read-only, without asking for an upload, when the server answers can_upload false',
     async ({ status, text }) => {
       renderSection(
-        fixtureTaxExemptionPort(status, { served: { can_upload: false } })
+        fixtureTaxExemptionPort(status, { served: { can_upload: false } }),
       )
 
       expect(await screen.findByText(text)).toBeInTheDocument()
       expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('reads nothing and renders nothing with tax_exemption_upload_enabled off', async () => {
@@ -200,10 +200,10 @@ describe('TaxExemptionSection', () => {
 
     await screen.findByText(SECTION_TITLE)
     expect(
-      useTelemetry()?.trackTaxExemptionViewed
+      useTelemetry()?.trackTaxExemptionViewed,
     ).toHaveBeenCalledExactlyOnceWith({
       workspace_id: FIXTURE_WORKSPACE_ID,
-      status: 'approved'
+      status: 'approved',
     })
   })
 
@@ -211,7 +211,7 @@ describe('TaxExemptionSection', () => {
     const { upload } = renderSection(fixtureTaxExemptionPort('none'))
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Upload certificate' })
+      await screen.findByRole('button', { name: 'Upload certificate' }),
     )
     expect(screen.getByRole('button', { name: SEND })).toBeDisabled()
     await chooseCertificate()
@@ -219,18 +219,18 @@ describe('TaxExemptionSection', () => {
 
     expect(
       await screen.findByText(
-        'Sent Jan 5, 2027. Your current tax stays in place until we approve it.'
-      )
+        'Sent Jan 5, 2027. Your current tax stays in place until we approve it.',
+      ),
     ).toBeInTheDocument()
     expect(upload).toHaveBeenCalledWith(FIXTURE_WORKSPACE_ID, PDF)
     expect(useToast().toasts.map((toast) => toast.title)).toContain(RECEIVED)
     expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull()
     expect(useTelemetry()?.trackTaxExemptionUploadOpened).toHaveBeenCalledWith({
       workspace_id: FIXTURE_WORKSPACE_ID,
-      status: 'none'
+      status: 'none',
     })
     expect(useTelemetry()?.trackTaxExemptionSubmitted).toHaveBeenCalledWith({
-      workspace_id: FIXTURE_WORKSPACE_ID
+      workspace_id: FIXTURE_WORKSPACE_ID,
     })
   })
 
@@ -238,12 +238,12 @@ describe('TaxExemptionSection', () => {
     renderSection(fixtureTaxExemptionPort('none'))
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Upload certificate' })
+      await screen.findByRole('button', { name: 'Upload certificate' }),
     )
     await userEvent.upload(
       await screen.findByTestId('tax-exemption-file-input'),
       new File(['x'], 'photo.png', { type: 'image/png' }),
-      { applyAccept: false }
+      { applyAccept: false },
     )
 
     expect(screen.getByRole('button', { name: SEND })).toBeDisabled()
@@ -257,26 +257,26 @@ describe('TaxExemptionSection', () => {
     renderSection(port)
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Upload new version' })
+      await screen.findByRole('button', { name: 'Upload new version' }),
     )
     await chooseCertificate()
     await userEvent.click(screen.getByRole('button', { name: SEND }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      CONNECTION_FAILED
+      CONNECTION_FAILED,
     )
     expect(screen.getByRole('button', { name: SEND })).toBeDisabled()
     expect(useTelemetry()?.trackTaxExemptionUploadFailed).toHaveBeenCalledWith({
       workspace_id: FIXTURE_WORKSPACE_ID,
-      reason: 'server_error'
+      reason: 'server_error',
     })
 
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
     expect(
       await screen.findByText(
-        'Sent Jan 5, 2027. Your current tax stays in place until we approve it.'
-      )
+        'Sent Jan 5, 2027. Your current tax stays in place until we approve it.',
+      ),
     ).toBeInTheDocument()
     expect(upload).toHaveBeenCalledTimes(2)
     expect(upload).toHaveBeenLastCalledWith(FIXTURE_WORKSPACE_ID, PDF)
@@ -298,7 +298,7 @@ describe('TaxExemptionSection', () => {
           pending.length
             ? taxExemptionBodies.under_review
             : taxExemptionBodies.none,
-          workspaceId
+          workspaceId,
         )
       },
       async upload(_workspaceId, file) {
@@ -307,7 +307,7 @@ describe('TaxExemptionSection', () => {
         pending.push(file)
         await uploadGate
         return { kind: 'failed', reason: 'server_error' }
-      }
+      },
     }
     function hold(set: (gate: Promise<void>) => void): () => void {
       let release: () => void = () => {}
@@ -318,13 +318,13 @@ describe('TaxExemptionSection', () => {
       port,
       pending,
       holdUpload: () => hold((gate) => (uploadGate = gate)),
-      holdRead: () => hold((gate) => (readGate = gate))
+      holdRead: () => hold((gate) => (readGate = gate)),
     }
   }
 
   async function sendCertificate() {
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Upload certificate' })
+      await screen.findByRole('button', { name: 'Upload certificate' }),
     )
     await chooseCertificate()
     await userEvent.click(screen.getByRole('button', { name: SEND }))
@@ -338,8 +338,8 @@ describe('TaxExemptionSection', () => {
 
     expect(
       await screen.findByText(
-        'Sent Jan 5, 2027. Your current tax stays in place until we approve it.'
-      )
+        'Sent Jan 5, 2027. Your current tax stays in place until we approve it.',
+      ),
     ).toBeInTheDocument()
     expect(upload).toHaveBeenCalledExactlyOnceWith(FIXTURE_WORKSPACE_ID, PDF)
     expect(read).toHaveBeenCalledTimes(2)
@@ -347,33 +347,33 @@ describe('TaxExemptionSection', () => {
     expect(server.pending).toEqual([PDF])
     expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull()
     expect(
-      useToast().toasts.filter((toast) => toast.title === RECEIVED)
+      useToast().toasts.filter((toast) => toast.title === RECEIVED),
     ).toHaveLength(1)
   })
 
   it('keeps Try again and claims nothing when the review state cannot be confirmed after a lost response', async () => {
     const port = fixtureTaxExemptionPort('none', {
-      upload: { status: 503, body: null }
+      upload: { status: 503, body: null },
     })
     vi.spyOn(port, 'read')
       .mockImplementationOnce((workspaceId) =>
-        fixtureTaxExemptionPort('none').read(workspaceId)
+        fixtureTaxExemptionPort('none').read(workspaceId),
       )
       .mockResolvedValue(null)
     render(TaxExemptionSection, {
       props: { port },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     await sendCertificate()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      CONNECTION_FAILED
+      CONNECTION_FAILED,
     )
     expect(port.read).toHaveBeenCalledTimes(2)
     expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible()
     expect(useToast().toasts.map((toast) => toast.title)).not.toContain(
-      RECEIVED
+      RECEIVED,
     )
   })
 
@@ -385,19 +385,23 @@ describe('TaxExemptionSection', () => {
     {
       during: 'upload',
       how: 'switching workspace',
-      leave: () => setActiveWorkspace('ws-other')
+      leave: () => setActiveWorkspace('ws-other'),
     },
     {
       during: 'upload',
       how: 'the flag turning off',
-      leave: () => setFlag(false)
+      leave: () => setFlag(false),
     },
     {
       during: 'read',
       how: 'switching workspace',
-      leave: () => setActiveWorkspace('ws-other')
+      leave: () => setActiveWorkspace('ws-other'),
     },
-    { during: 'read', how: 'the flag turning off', leave: () => setFlag(false) }
+    {
+      during: 'read',
+      how: 'the flag turning off',
+      leave: () => setFlag(false),
+    },
   ])(
     'ignores a late answer after $how during the $during',
     async ({ during, leave }) => {
@@ -409,26 +413,26 @@ describe('TaxExemptionSection', () => {
 
       await sendCertificate()
       await vi.waitFor(() =>
-        expect(read).toHaveBeenCalledTimes(during === 'upload' ? 1 : 2)
+        expect(read).toHaveBeenCalledTimes(during === 'upload' ? 1 : 2),
       )
       leave()
       release()
       await vi.waitFor(() =>
-        expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull()
+        expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull(),
       )
 
       expect(
-        read.mock.calls.filter(([id]) => id === FIXTURE_WORKSPACE_ID)
+        read.mock.calls.filter(([id]) => id === FIXTURE_WORKSPACE_ID),
       ).toHaveLength(during === 'upload' ? 1 : 2)
       expect(useToast().toasts.map((toast) => toast.title)).not.toContain(
-        RECEIVED
+        RECEIVED,
       )
       expect(
         screen.queryByText(
-          'Sent Jan 5, 2027. Your current tax stays in place until we approve it.'
-        )
+          'Sent Jan 5, 2027. Your current tax stays in place until we approve it.',
+        ),
       ).toBeNull()
-    }
+    },
   )
 
   const LATE_ANSWERS: { answer: string; upload: TaxExemptionUpload }[] = [
@@ -437,24 +441,24 @@ describe('TaxExemptionSection', () => {
       upload: parseTaxExemptionUpload(
         200,
         taxExemptionBodies.under_review,
-        FIXTURE_WORKSPACE_ID
-      )
+        FIXTURE_WORKSPACE_ID,
+      ),
     },
     {
       answer: 'a 409',
-      upload: { kind: 'failed', reason: 'already_under_review' }
+      upload: { kind: 'failed', reason: 'already_under_review' },
     },
-    { answer: 'a 403', upload: { kind: 'failed', reason: 'forbidden' } }
+    { answer: 'a 403', upload: { kind: 'failed', reason: 'forbidden' } },
   ]
   const LEAVES: { how: string; leave: () => void }[] = [
     { how: 'switching workspace', leave: () => setActiveWorkspace('ws-other') },
-    { how: 'the flag turning off', leave: () => setFlag(false) }
+    { how: 'the flag turning off', leave: () => setFlag(false) },
   ]
 
   it.for(
     LATE_ANSWERS.flatMap((answer) =>
-      LEAVES.map((leave) => ({ ...answer, ...leave }))
-    )
+      LEAVES.map((leave) => ({ ...answer, ...leave })),
+    ),
   )(
     'drops $answer that arrives after $how during the upload',
     async ({ upload: late, leave }) => {
@@ -463,14 +467,14 @@ describe('TaxExemptionSection', () => {
         read: vi.fn(async (workspaceId: string) =>
           parseTaxExemption(
             { ...taxExemptionBodies.none, workspace_id: workspaceId },
-            workspaceId
-          )
+            workspaceId,
+          ),
         ),
-        upload: vi.fn(() => answer.promise)
+        upload: vi.fn(() => answer.promise),
       }
       render(TaxExemptionSection, {
         props: { port },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       await sendCertificate()
@@ -478,21 +482,21 @@ describe('TaxExemptionSection', () => {
       leave()
       answer.resolve(late)
       await vi.waitFor(() =>
-        expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull()
+        expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull(),
       )
 
       expect(
         vi
           .mocked(port.read)
-          .mock.calls.filter(([id]) => id === FIXTURE_WORKSPACE_ID)
+          .mock.calls.filter(([id]) => id === FIXTURE_WORKSPACE_ID),
       ).toHaveLength(1)
       expect(useToast().toasts).toEqual([])
       expect(
         screen.queryByText(
-          'Sent Jan 5, 2027. Your current tax stays in place until we approve it.'
-        )
+          'Sent Jan 5, 2027. Your current tax stays in place until we approve it.',
+        ),
       ).toBeNull()
-    }
+    },
   )
 
   it.for<{
@@ -505,22 +509,22 @@ describe('TaxExemptionSection', () => {
       name: 'keeps the next attempt’s Try again when a canceled attempt fails late',
       second: { kind: 'failed', reason: 'server_error' },
       recovered: 'none',
-      alert: CONNECTION_FAILED
+      alert: CONNECTION_FAILED,
     },
     {
       name: 'shows one receipt when a canceled attempt fails after the next one was received',
       second: parseTaxExemptionUpload(
         200,
         taxExemptionBodies.under_review,
-        FIXTURE_WORKSPACE_ID
+        FIXTURE_WORKSPACE_ID,
       ),
       recovered: 'under_review',
-      alert: null
-    }
+      alert: null,
+    },
   ])('$name', async ({ second, recovered, alert }) => {
     const uploads = [
       deferred<TaxExemptionUpload>(),
-      deferred<TaxExemptionUpload>()
+      deferred<TaxExemptionUpload>(),
     ]
     const recoveryRead = deferred<void>()
     let reads = 0
@@ -529,16 +533,16 @@ describe('TaxExemptionSection', () => {
         if (reads++ > 0) await recoveryRead.promise
         return parseTaxExemption(
           reads > 1 ? taxExemptionBodies[recovered] : taxExemptionBodies.none,
-          workspaceId
+          workspaceId,
         )
       },
       upload: vi.fn(
-        () => uploads[vi.mocked(port.upload).mock.calls.length - 1].promise
-      )
+        () => uploads[vi.mocked(port.upload).mock.calls.length - 1].promise,
+      ),
     }
     render(TaxExemptionSection, {
       props: { port },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     await sendCertificate()
@@ -553,11 +557,11 @@ describe('TaxExemptionSection', () => {
     if (alert) expect(await screen.findByRole('alert')).toHaveTextContent(alert)
     else
       await vi.waitFor(() =>
-        expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull()
+        expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull(),
       )
     await vi.waitFor(() => expect(reads).toBe(second.kind === 'failed' ? 2 : 1))
     expect(
-      useToast().toasts.filter((toast) => toast.title === RECEIVED)
+      useToast().toasts.filter((toast) => toast.title === RECEIVED),
     ).toHaveLength(alert ? 0 : 1)
   })
 
@@ -566,15 +570,15 @@ describe('TaxExemptionSection', () => {
     [415, 'This file isn’t a PDF. Choose a PDF instead.'],
     [
       422,
-      'We couldn’t read this PDF. It may be damaged or password protected. Try another file.'
-    ]
+      'We couldn’t read this PDF. It may be damaged or password protected. Try another file.',
+    ],
   ])('asks for another file on HTTP %i', async ([status, message]) => {
     renderSection(
-      fixtureTaxExemptionPort('expired', { upload: { status, body: null } })
+      fixtureTaxExemptionPort('expired', { upload: { status, body: null } }),
     )
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Upload new certificate' })
+      await screen.findByRole('button', { name: 'Upload new certificate' }),
     )
     await chooseCertificate()
     await userEvent.click(screen.getByRole('button', { name: SEND }))
@@ -583,8 +587,8 @@ describe('TaxExemptionSection', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
     expect(
       screen.getByText(
-        'This certificate expired on Jan 11, 2028, so tax applies again. Upload a new certificate to renew it.'
-      )
+        'This certificate expired on Jan 11, 2028, so tax applies again. Upload a new certificate to renew it.',
+      ),
     ).toBeInTheDocument()
   })
 
@@ -593,95 +597,95 @@ describe('TaxExemptionSection', () => {
       status: 409,
       reason: 'already_under_review',
       message:
-        'A certificate is already under review. We’ll update its status here.'
+        'A certificate is already under review. We’ll update its status here.',
     },
     {
       status: 403,
       reason: 'forbidden',
-      message: 'Only a workspace owner can upload a certificate.'
-    }
+      message: 'Only a workspace owner can upload a certificate.',
+    },
   ])(
     're-reads the review state after HTTP $status before offering another upload',
     async ({ status, reason, message }) => {
       const port = fixtureTaxExemptionPort('none', {
-        upload: { status, body: null }
+        upload: { status, body: null },
       })
       const read = vi
         .spyOn(port, 'read')
         .mockImplementationOnce((workspaceId) =>
-          fixtureTaxExemptionPort('none').read(workspaceId)
+          fixtureTaxExemptionPort('none').read(workspaceId),
         )
         .mockImplementation((workspaceId) =>
-          fixtureTaxExemptionPort('under_review').read(workspaceId)
+          fixtureTaxExemptionPort('under_review').read(workspaceId),
         )
       render(TaxExemptionSection, {
         props: { port },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       await userEvent.click(
-        await screen.findByRole('button', { name: 'Upload certificate' })
+        await screen.findByRole('button', { name: 'Upload certificate' }),
       )
       await chooseCertificate()
       await userEvent.click(screen.getByRole('button', { name: SEND }))
 
       expect(
         await screen.findByText(
-          'Sent Jan 5, 2027. Your current tax stays in place until we approve it.'
-        )
+          'Sent Jan 5, 2027. Your current tax stays in place until we approve it.',
+        ),
       ).toBeInTheDocument()
       expect(read).toHaveBeenCalledTimes(2)
       expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull()
       expect(screen.queryByRole('button')).toBeNull()
       expect(useToast().toasts.map((toast) => toast.description)).toContain(
-        message
+        message,
       )
       expect(
-        useTelemetry()?.trackTaxExemptionUploadFailed
+        useTelemetry()?.trackTaxExemptionUploadFailed,
       ).toHaveBeenCalledWith({ workspace_id: FIXTURE_WORKSPACE_ID, reason })
-    }
+    },
   )
 
   it.for<{ legalName: string | undefined; rows: string[] }>([
     {
       legalName: FIXTURE_LEGAL_NAME,
-      rows: ['Billing account', 'Legal name']
+      rows: ['Billing account', 'Legal name'],
     },
-    { legalName: undefined, rows: ['Billing account'] }
+    { legalName: undefined, rows: ['Billing account'] },
   ])(
     'shows the legal name row only when the server sends one ($legalName)',
     async ({ legalName, rows }) => {
       setWorkspaceName('Comfy Studios')
       renderSection(
-        fixtureTaxExemptionPort('none', { served: { legal_name: legalName } })
+        fixtureTaxExemptionPort('none', { served: { legal_name: legalName } }),
       )
 
       await userEvent.click(
-        await screen.findByRole('button', { name: 'Upload certificate' })
+        await screen.findByRole('button', { name: 'Upload certificate' }),
       )
       const dialog = await screen.findByTestId('tax-exemption-upload-dialog')
 
       expect(
         within(dialog)
           .getAllByRole('term')
-          .map((term) => term.textContent.trim())
+          .map((term) => term.textContent.trim()),
       ).toEqual(rows)
       expect(dialog).toHaveTextContent('Comfy Studios')
       if (legalName) expect(dialog).toHaveTextContent(legalName)
-    }
+    },
   )
 
   it('shows the description copy from the ticket in the upload dialog', async () => {
     renderSection(fixtureTaxExemptionPort('none'))
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Upload certificate' })
+      await screen.findByRole('button', { name: 'Upload certificate' }),
     )
 
     expect(
       await screen.findByText(
-        'Upload your tax exemption certificate for review. Your current tax treatment stays in place until we verify and apply the exemption.'
-      )
+        'Upload your tax exemption certificate for review. Your current tax treatment stays in place until we verify and apply the exemption.',
+      ),
     ).toBeInTheDocument()
   })
 
@@ -692,22 +696,22 @@ describe('TaxExemptionSection', () => {
         if (workspaceId !== FIXTURE_WORKSPACE_ID)
           return parseTaxExemption(
             { ...taxExemptionBodies.none, workspace_id: workspaceId },
-            workspaceId
+            workspaceId,
           )
         await new Promise<void>((done) => (release = done))
         return parseTaxExemption(taxExemptionBodies.approved, workspaceId)
       }),
-      upload: vi.fn()
+      upload: vi.fn(),
     }
     render(TaxExemptionSection, {
       props: { port },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     await vi.waitFor(() => expect(port.read).toHaveBeenCalledTimes(1))
     setActiveWorkspace('ws-other')
     await screen.findByText(
-      'Have a tax exemption certificate? Upload it and our finance team will review it.'
+      'Have a tax exemption certificate? Upload it and our finance team will review it.',
     )
     release()
     await vi.mocked(port.read).mock.results[0].value
@@ -715,8 +719,8 @@ describe('TaxExemptionSection', () => {
 
     expect(
       screen.queryByText(
-        'No tax on covered purchases from Jan 12, 2027 to Jan 11, 2028.'
-      )
+        'No tax on covered purchases from Jan 12, 2027 to Jan 11, 2028.',
+      ),
     ).not.toBeInTheDocument()
   })
 })

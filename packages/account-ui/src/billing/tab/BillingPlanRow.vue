@@ -3,7 +3,7 @@
     :class="
       cn(
         'flex items-center justify-between gap-4 rounded-xl border border-border px-5 py-4',
-        classes?.root
+        classes?.root,
       )
     "
     data-testid="billing-plan-row"
@@ -13,7 +13,7 @@
         :class="
           cn(
             'm-0 text-sm font-semibold wrap-break-word text-foreground',
-            classes?.title
+            classes?.title,
           )
         "
       >
@@ -57,7 +57,7 @@ import { computed } from 'vue'
 
 import type {
   PlanRowAction,
-  PlanRowState
+  PlanRowState,
 } from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -75,7 +75,7 @@ const {
   canManageSubscription,
   salesVariant = 'secondary',
   addCreditsVariant = 'secondary',
-  classes
+  classes,
 } = defineProps<{
   state: PlanRowState
   action: PlanRowAction | null
@@ -90,7 +90,7 @@ const {
 const emit = defineEmits<{ action: [action: PlanRowAction] }>()
 
 const text = computed(() =>
-  planRowText(state, copy, locale, canManageSubscription)
+  planRowText(state, copy, locale, canManageSubscription),
 )
 
 const actionVariant = computed<ActionVariant>(() => {

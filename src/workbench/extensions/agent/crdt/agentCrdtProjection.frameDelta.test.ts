@@ -17,7 +17,7 @@ function frame(seq: number, source: Y.Doc, since?: Uint8Array) {
     seq,
     update: Y.encodeStateAsUpdate(source, since),
     actor: 'agent:comfy:host',
-    opIds: []
+    opIds: [],
   }
 }
 
@@ -44,7 +44,7 @@ describe('AgentCrdtProjection frame node delta', () => {
 
     expect(projection.applyFrame(first)).toEqual({
       applied: false,
-      nodes: { added: ['3', '4'], removed: [] }
+      nodes: { added: ['3', '4'], removed: [] },
     })
 
     const before = Y.encodeStateVector(host)
@@ -54,15 +54,15 @@ describe('AgentCrdtProjection frame node delta', () => {
 
     expect(projection.applyFrame(second)).toEqual({
       applied: false,
-      nodes: { added: [], removed: ['3'] }
+      nodes: { added: [], removed: ['3'] },
     })
     expect(projection.discardPending(WORKFLOW_ID)).toEqual({
       added: ['4'],
-      removed: ['3']
+      removed: ['3'],
     })
     expect(projection.applyFrame(second)).toEqual({
       applied: false,
-      nodes: { added: [], removed: [] }
+      nodes: { added: [], removed: [] },
     })
   })
 
@@ -73,11 +73,11 @@ describe('AgentCrdtProjection frame node delta', () => {
 
     expect(projection.discardPending(WORKFLOW_ID)).toEqual({
       added: ['3'],
-      removed: []
+      removed: [],
     })
     expect(projection.applyFrame(frame(2, host))).toEqual({
       applied: false,
-      nodes: { added: [], removed: [] }
+      nodes: { added: [], removed: [] },
     })
   })
 
@@ -85,11 +85,11 @@ describe('AgentCrdtProjection frame node delta', () => {
     const { host, projection } = setup()
 
     expect(
-      projection.applyFrame({ ...frame(1, host), workflowId: 'wf-other' })
+      projection.applyFrame({ ...frame(1, host), workflowId: 'wf-other' }),
     ).toEqual({ applied: false, nodes: { added: [], removed: [] } })
     expect(projection.discardPending('wf-other')).toEqual({
       added: [],
-      removed: []
+      removed: [],
     })
   })
 
@@ -98,7 +98,7 @@ describe('AgentCrdtProjection frame node delta', () => {
     vi.spyOn(LiveGraphApplier.prototype, 'applyChanges').mockReturnValue({
       createdNodeIds: [],
       failureCount: 0,
-      failureKinds: {}
+      failureKinds: {},
     })
     const { host, follower, projection } = setup(graph)
     const node = new Y.Map<unknown>([['type', 'KSampler']])
@@ -115,12 +115,12 @@ describe('AgentCrdtProjection frame node delta', () => {
     expect(projection.applyFrame(update)).toMatchObject({
       applied: true,
       hadChanges: true,
-      nodes: { added: [], removed: [] }
+      nodes: { added: [], removed: [] },
     })
     expect(projection.applyFrame(update)).toMatchObject({
       applied: true,
       hadChanges: false,
-      nodes: { added: [], removed: [] }
+      nodes: { added: [], removed: [] },
     })
   })
 
@@ -131,17 +131,17 @@ describe('AgentCrdtProjection frame node delta', () => {
       .mockReturnValueOnce({
         createdNodeIds: [],
         failureCount: 1,
-        failureKinds: { agent_graph_apply_failed: 1 }
+        failureKinds: { agent_graph_apply_failed: 1 },
       })
       .mockReturnValueOnce({
         createdNodeIds: [],
         failureCount: 1,
-        failureKinds: { agent_graph_apply_failed: 1 }
+        failureKinds: { agent_graph_apply_failed: 1 },
       })
       .mockReturnValueOnce({
         createdNodeIds: [],
         failureCount: 0,
-        failureKinds: {}
+        failureKinds: {},
       })
     const { host, follower, projection } = setup(graph)
     nodesMap(host).set('3', new Y.Map([['type', 'KSampler']]))
@@ -150,17 +150,17 @@ describe('AgentCrdtProjection frame node delta', () => {
 
     expect(projection.applyFrame(update)).toMatchObject({
       applied: true,
-      failureCount: 1
+      failureCount: 1,
     })
     expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
       applied: true,
-      failureCount: 1
+      failureCount: 1,
     })
     expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(true)
 
     expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
       applied: true,
-      failureCount: 0
+      failureCount: 0,
     })
     expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(false)
     expect(projection.retryFailed(WORKFLOW_ID)).toBeNull()
@@ -175,17 +175,17 @@ describe('AgentCrdtProjection frame node delta', () => {
       .mockReturnValueOnce({
         createdNodeIds: [],
         failureCount: 0,
-        failureKinds: {}
+        failureKinds: {},
       })
       .mockReturnValueOnce({
         createdNodeIds: [],
         failureCount: 1,
-        failureKinds: { agent_graph_apply_failed: 1 }
+        failureKinds: { agent_graph_apply_failed: 1 },
       })
       .mockReturnValue({
         createdNodeIds: [],
         failureCount: 0,
-        failureKinds: {}
+        failureKinds: {},
       })
     const { host, follower, projection } = setup(graph)
 
@@ -209,7 +209,7 @@ describe('AgentCrdtProjection frame node delta', () => {
     projection.applyFrame(restore)
 
     expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
-      failureCount: 0
+      failureCount: 0,
     })
     expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(false)
     expect(applyChanges.mock.calls[3][1].nodes.get('3')).toBe('update')
@@ -222,12 +222,12 @@ describe('AgentCrdtProjection frame node delta', () => {
       .mockReturnValueOnce({
         createdNodeIds: [],
         failureCount: 1,
-        failureKinds: { agent_graph_apply_failed: 1 }
+        failureKinds: { agent_graph_apply_failed: 1 },
       })
       .mockReturnValue({
         createdNodeIds: [],
         failureCount: 0,
-        failureKinds: {}
+        failureKinds: {},
       })
     const { host, follower, projection } = setup(graph)
 
@@ -245,7 +245,7 @@ describe('AgentCrdtProjection frame node delta', () => {
     projection.applyFrame(removal)
 
     expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
-      failureCount: 0
+      failureCount: 0,
     })
     expect(applyChanges.mock.calls[2][1].nodes.get('3')).toBe('delete')
   })
@@ -256,22 +256,22 @@ describe('AgentCrdtProjection frame node delta', () => {
       .mockReturnValueOnce({
         createdNodeIds: [],
         failureCount: 1,
-        failureKinds: { agent_graph_apply_failed: 1 }
+        failureKinds: { agent_graph_apply_failed: 1 },
       })
       .mockReturnValueOnce({
         createdNodeIds: [],
         failureCount: 1,
-        failureKinds: { agent_graph_apply_failed: 1 }
+        failureKinds: { agent_graph_apply_failed: 1 },
       })
       .mockReturnValueOnce({
         createdNodeIds: [],
         failureCount: 0,
-        failureKinds: {}
+        failureKinds: {},
       })
       .mockReturnValueOnce({
         createdNodeIds: [],
         failureCount: 1,
-        failureKinds: { agent_graph_apply_failed: 1 }
+        failureKinds: { agent_graph_apply_failed: 1 },
       })
     const { host, follower, projection } = setup(graph)
 
@@ -287,7 +287,7 @@ describe('AgentCrdtProjection frame node delta', () => {
     projection.applyFrame(second)
 
     expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
-      failureCount: 1
+      failureCount: 1,
     })
     expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(true)
   })

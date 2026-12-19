@@ -2,7 +2,7 @@ import type {
   LGraph,
   LGraphNode,
   LLink,
-  SerializedLLinkArray
+  SerializedLLinkArray,
 } from '@comfyorg/graph-model/entityRegistry'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useLinkStore } from '@/stores/linkStore'
@@ -19,7 +19,7 @@ import type {
   ISerialisedGraph,
   ISerialisedNode,
   SerialisableGraph,
-  SerialisableLLink
+  SerialisableLLink,
 } from '@comfyorg/graph-model/serialisation'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 
@@ -29,7 +29,7 @@ type ConfiguredGraph = (ISerialisedGraph | SerialisableGraph) &
 type ConfiguredLink = SerializedLLinkArray | SerialisableLLink
 
 export function normalizeConfiguredLink(
-  link: ConfiguredLink
+  link: ConfiguredLink,
 ): SerialisableLLink {
   if (!Array.isArray(link)) return link
   const [id, origin_id, origin_slot, target_id, target_slot, type] = link
@@ -38,7 +38,7 @@ export function normalizeConfiguredLink(
 
 export function remapLinkReferences(
   data: ConfiguredGraph,
-  remapped: ReadonlyMap<number, number>
+  remapped: ReadonlyMap<number, number>,
 ): void {
   const remap = (id: number) => remapped.get(id) ?? id
   const nodes = data.nodes ?? []
@@ -49,11 +49,11 @@ export function remapLinkReferences(
 
   const linkIdLists = [
     ...nodes.flatMap((node) =>
-      (node.outputs ?? []).map((output) => output.links)
+      (node.outputs ?? []).map((output) => output.links),
     ),
     ...(data.inputs ?? []).map((slot) => slot.linkIds),
     ...(data.outputs ?? []).map((slot) => slot.linkIds),
-    ...(data.reroutes ?? []).map((reroute) => reroute.linkIds)
+    ...(data.reroutes ?? []).map((reroute) => reroute.linkIds),
   ]
   for (const ids of linkIdLists) {
     if (ids) ids.splice(0, ids.length, ...new Set(ids.map(remap)))
@@ -77,16 +77,16 @@ export function remapLinkReferences(
 }
 
 export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
-  data: T
+  data: T,
 ): T {
   if (!data.links?.length) return data
 
   const referencedInputLinks = new Set(
     (data.nodes ?? []).flatMap((node) =>
       (node.inputs ?? []).flatMap((input) =>
-        input.link == null ? [] : [input.link]
-      )
-    )
+        input.link == null ? [] : [input.link],
+      ),
+    ),
   )
   const survivorIndexByTarget = new Map<string, number>()
   const survivorByDuplicateId = new Map<number, number>()
@@ -127,12 +127,12 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
         droppedLinkId,
         survivorLinkId,
         targetNodeId,
-        targetSlot: fields.target_slot
+        targetSlot: fields.target_slot,
       })
       useTelemetry()?.trackLinkDedupDrop({
         droppedLinkId,
         survivorLinkId,
-        target: `${targetNodeId}:${fields.target_slot}`
+        target: `${targetNodeId}:${fields.target_slot}`,
       })
     }
   }
@@ -146,7 +146,7 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
       links.map((link) => {
         const fields = normalizeConfiguredLink(link)
         return [fields.id, fields]
-      })
+      }),
     )
     for (const link of data.links) {
       const fields = normalizeConfiguredLink(link)
@@ -172,7 +172,7 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
  * same numeric ids.
  */
 export function detachSerializedLinks(
-  nodeData: ISerialisedNode
+  nodeData: ISerialisedNode,
 ): Map<string, LinkId> {
   const linkByInputName = new Map<string, LinkId>()
   for (const input of nodeData.inputs ?? []) {
@@ -243,19 +243,19 @@ function reportUnrecoveredRejections(graph: LGraph, node: LGraphNode): void {
 /** Realigns group-widget child links before their widget values are restored. */
 export function realignGroupWidgetChildLinks(
   node: LGraphNode,
-  nodeData: Pick<ISerialisedNode, 'id' | 'inputs'>
+  nodeData: Pick<ISerialisedNode, 'id' | 'inputs'>,
 ): void {
   const { graph } = node
   if (!graph) return
 
   const inputs = nodeData.inputs?.filter(
-    (input) => !isAutogrowGroupInput(node, input.name)
+    (input) => !isAutogrowGroupInput(node, input.name),
   )
   if (!inputs?.some((input) => isGroupWidgetChildInput(node, input.name)))
     return
 
   realignInputLinkSlots(graph, [[node.id, { id: nodeData.id, inputs }]], {
-    reportRejected: false
+    reportRejected: false,
   })
 }
 
@@ -269,7 +269,7 @@ export function realignInputLinkSlots(
   nodesData: Iterable<
     readonly [NodeId, Pick<ISerialisedNode, 'id' | 'inputs'>]
   >,
-  { reportRejected = true }: RealignInputLinkSlotsOptions = {}
+  { reportRejected = true }: RealignInputLinkSlotsOptions = {},
 ): void {
   for (const [nodeId, nodeData] of nodesData) {
     const node = graph.getNodeById(nodeId)
@@ -292,7 +292,7 @@ export function realignInputLinkSlots(
       for (const [link, names] of referencedNames) {
         if (skipped.has(link)) continue
         const slots = node.inputs.flatMap((input, slot) =>
-          names.includes(input.name) ? [slot] : []
+          names.includes(input.name) ? [slot] : [],
         )
         if (!slots.length) continue
         const slot = slots.includes(link.target_slot)
@@ -303,26 +303,26 @@ export function realignInputLinkSlots(
       if (!moved.length) break
 
       const unmatched = [...referencedNames].flatMap(([link, names]) =>
-        node.inputs.some((input) => names.includes(input.name)) ? [] : [link]
+        node.inputs.some((input) => names.includes(input.name)) ? [] : [link],
       )
       const destinationSlots = new Set(moved.map(({ slot }) => slot))
       const removals = unmatched.filter(
         (link) =>
-          graph.links.has(link.id) && destinationSlots.has(link.target_slot)
+          graph.links.has(link.id) && destinationSlots.has(link.target_slot),
       )
 
       const updates: EndpointUpdate[] = moved.map(({ link, slot }) => ({
         topology: link._state,
-        patch: { targetSlot: slot }
+        patch: { targetSlot: slot },
       }))
       const removedConnections = removals.map((link) => ({
         connection: link.resolve(graph),
-        link
+        link,
       }))
       const result = useLinkStore().updateEndpoints(
         graphScopeOf(graph),
         updates,
-        removals.map((link) => link._state)
+        removals.map((link) => link._state),
       )
       if (!result.ok) {
         if (reportRejected) {
@@ -339,19 +339,19 @@ export function realignInputLinkSlots(
           for (const { link } of moved)
             pending.links.set(link, {
               names: referencedNames.get(link) ?? [],
-              error: result.error
+              error: result.error,
             })
           deferredRejections.set(node, pending)
         }
         const participantIds = new Set([
           ...moved.map(({ link }) => link.id),
-          ...removals.map((link) => link.id)
+          ...removals.map((link) => link.id),
         ])
         const blocked = moved.filter(({ link, slot }) => {
           const occupant = useLinkStore().getInputSlotLink(
             graphScopeOf(graph),
             link.target_id,
-            slot
+            slot,
           )
           return occupant && !participantIds.has(occupant.id)
         })
@@ -372,12 +372,12 @@ export function realignInputLinkSlots(
               link.target_slot,
               false,
               link,
-              connection.input
+              connection.input,
             )
           } catch (error) {
             console.error(
               `Failed to notify disconnected link ${link.id}`,
-              error
+              error,
             )
           }
         }
@@ -388,12 +388,12 @@ export function realignInputLinkSlots(
               link.origin_slot,
               false,
               link,
-              connection.output
+              connection.output,
             )
           } catch (error) {
             console.error(
               `Failed to notify disconnected link ${link.id}`,
-              error
+              error,
             )
           }
         }
@@ -405,7 +405,7 @@ export function realignInputLinkSlots(
             slot,
             true,
             link,
-            node.inputs[slot]
+            node.inputs[slot],
           )
         } catch (error) {
           console.error(`Failed to notify realigned link ${link.id}`, error)

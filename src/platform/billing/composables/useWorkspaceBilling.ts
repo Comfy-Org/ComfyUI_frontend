@@ -4,13 +4,13 @@ import {
   onScopeDispose,
   ref,
   shallowRef,
-  watch
+  watch,
 } from 'vue'
 
 import type {
   BillingClient,
   BillingTelemetryFailure,
-  PreviewSubscribeInput
+  PreviewSubscribeInput,
 } from '@comfyorg/account-core/billing'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -27,7 +27,7 @@ import type {
   CreateTopupResponse,
   PreviewSubscribeOptions,
   PreviewSubscribeResponse,
-  SubscribeOptions
+  SubscribeOptions,
 } from '@comfyorg/billing-core'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
@@ -37,7 +37,7 @@ import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
 import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
 import type {
   SettledSubscribeResponse,
-  SubscriptionRailOutcome
+  SubscriptionRailOutcome,
 } from '@/platform/billing/sdk/subscriptionOperationView'
 import { SettledOperationError } from '@/platform/billing/sdk/subscriptionOperationView'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
@@ -55,7 +55,7 @@ import type {
   BillingPortalOutcome,
   BillingState,
   BillingStatusReadOptions,
-  SubscriptionInfo
+  SubscriptionInfo,
 } from '@/platform/billing/composables/types'
 
 export class CancellationScopeChangedError extends Error {
@@ -68,7 +68,7 @@ export class CancellationScopeChangedError extends Error {
 function assertCancellationScopeCurrent(isScopeCurrent: () => boolean): void {
   if (isScopeCurrent()) return
   throw new CancellationScopeChangedError(
-    t('subscription.cancelDialog.workspaceChanged')
+    t('subscription.cancelDialog.workspaceChanged'),
   )
 }
 
@@ -79,7 +79,7 @@ function assertCancellationScopeCurrent(isScopeCurrent: () => boolean): void {
  * your subscription" spinner until the operation settles.
  */
 function resumeModeFor(
-  type: BillingStatusResponse['pending_billing_op_type']
+  type: BillingStatusResponse['pending_billing_op_type'],
 ): 'subscription' | 'topup' {
   switch (type) {
     case 'topup':
@@ -97,12 +97,12 @@ function resumeModeFor(
       // from a parsed response, so it cannot be circular.
       reportError(
         new Error(
-          `Unknown pending billing op type: ${JSON.stringify(unexpected)}`
+          `Unknown pending billing op type: ${JSON.stringify(unexpected)}`,
         ),
         {
           surface: 'workspace',
-          errorType: 'billing_unknown_resume_mode'
-        }
+          errorType: 'billing_unknown_resume_mode',
+        },
       )
       // Reachable only against a newer server. Dropping recovery strands a
       // customer who cannot reach the payment page; a wrong panel clears on
@@ -159,7 +159,7 @@ const DECLINED = Symbol('subscription rail declined')
 
 function previewSubscribeInputFrom(
   planSlug: string,
-  options: PreviewSubscribeOptions = {}
+  options: PreviewSubscribeOptions = {},
 ): PreviewSubscribeInput {
   return {
     planSlug,
@@ -168,7 +168,7 @@ function previewSubscribeInputFrom(
       : { promotionCode: options.promotionCode }),
     ...(options.teamCreditStopId === undefined
       ? {}
-      : { teamCreditStopId: options.teamCreditStopId })
+      : { teamCreditStopId: options.teamCreditStopId }),
   }
 }
 
@@ -188,7 +188,7 @@ function seatCapacityFrom(status: BillingStatusResponse): SeatCapacity | null {
   ) {
     return {
       maxSeats: status.max_seats,
-      occupiedSeats: status.occupied_seats
+      occupiedSeats: status.occupied_seats,
     }
   }
   return null
@@ -229,10 +229,10 @@ export function useWorkspaceBilling(): WorkspaceBilling {
   const latestBillingReadIds = { status: 0, balance: 0 }
 
   const canAccessSubscriptionFeatures = computed(
-    () => statusData.value?.is_active ?? false
+    () => statusData.value?.is_active ?? false,
   )
   const isFreeTier = computed(
-    () => statusData.value?.subscription_tier === 'FREE'
+    () => statusData.value?.subscription_tier === 'FREE',
   )
 
   const subscription = computed<SubscriptionInfo | null>(() => {
@@ -254,7 +254,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
         status.scoped_effective_has_funds?.agent ?? status.has_funds,
       agentScopedHasFunds: status.scoped_has_funds?.agent,
       agentScopedHasFundsAuthoritative:
-        statusReadAuthoritative.value && status.billing_rail !== undefined
+        statusReadAuthoritative.value && status.billing_rail !== undefined,
     }
   })
 
@@ -279,53 +279,53 @@ export function useWorkspaceBilling(): WorkspaceBilling {
       maxTopupCents: data.max_topup_cents,
       maxTopupCredits: data.max_topup_credits,
       lowBalance: data.low_balance,
-      agentScopedBalanceCents: data.scoped_balance_cents?.agent
+      agentScopedBalanceCents: data.scoped_balance_cents?.agent,
     }
   })
 
   const billingStatus = computed(() => statusData.value?.billing_status ?? null)
   const subscriptionStatus = computed(
-    () => statusData.value?.subscription_status ?? null
+    () => statusData.value?.subscription_status ?? null,
   )
   const subscriptionState = computed(
-    () => statusData.value?.subscription_state ?? null
+    () => statusData.value?.subscription_state ?? null,
   )
   const tier = computed(() => statusData.value?.subscription_tier ?? null)
   const renewalDate = computed(() => statusData.value?.renewal_date ?? null)
   const renewalInvoice = computed(
-    () => statusData.value?.renewal_invoice ?? null
+    () => statusData.value?.renewal_invoice ?? null,
   )
   const periodCreditGrant = computed(
-    () => statusData.value?.period_credit_grant ?? null
+    () => statusData.value?.period_credit_grant ?? null,
   )
   const nextCreditRefillAt = computed(
-    () => statusData.value?.next_credit_refill_at ?? null
+    () => statusData.value?.next_credit_refill_at ?? null,
   )
 
   const plans = computed(() => billingPlans.plans.value)
   const currentPlanSlug = computed(
-    () => statusData.value?.plan_slug ?? billingPlans.currentPlanSlug.value
+    () => statusData.value?.plan_slug ?? billingPlans.currentPlanSlug.value,
   )
   const teamCreditStops = computed(() => billingPlans.teamCreditStops.value)
   const subscriptionPaymentRecovery = computed(
-    () => billingPlans.subscriptionPaymentRecovery.value
+    () => billingPlans.subscriptionPaymentRecovery.value,
   )
   const statusPaymentRecovery = computed(
-    () => statusData.value?.subscription_payment_recovery ?? null
+    () => statusData.value?.subscription_payment_recovery ?? null,
   )
   const currentTeamCreditStop = computed(
-    () => statusData.value?.team_credit_stop ?? null
+    () => statusData.value?.team_credit_stop ?? null,
   )
   const maxSeats = computed(() => seatCapacity.value?.maxSeats ?? null)
   const occupiedSeats = computed(
-    () => seatCapacity.value?.occupiedSeats ?? null
+    () => seatCapacity.value?.occupiedSeats ?? null,
   )
 
   watch(
     () => workspaceStore.activeWorkspace?.id,
     () => {
       seatCapacity.value = null
-    }
+    },
   )
 
   watch(
@@ -340,7 +340,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
       balanceData.value = null
       lastBalanceReadFailed.value = false
       isLoading.value = false
-    }
+    },
   )
 
   async function initialize(): Promise<void> {
@@ -365,7 +365,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
   }
 
   async function resumePendingOperation(
-    status: BillingStatusResponse
+    status: BillingStatusResponse,
   ): Promise<boolean> {
     if (!status.pending_billing_op_id) return false
     if (billingOperationStore.getOperation(status.pending_billing_op_id)) {
@@ -380,7 +380,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
       status.pending_billing_op_id,
       resumeModeFor(status.pending_billing_op_type),
       { resumed: true },
-      status.action_url
+      status.action_url,
     )
     return true
   }
@@ -388,7 +388,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
   function isStaleBillingRead(
     billingResource: keyof typeof latestBillingReadIds,
     requestId: number,
-    workspaceId: string | undefined
+    workspaceId: string | undefined,
   ): boolean {
     return (
       requestId !== latestBillingReadIds[billingResource] ||
@@ -409,7 +409,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
   }
 
   async function fetchStatusFresh(
-    options?: BillingStatusReadOptions
+    options?: BillingStatusReadOptions,
   ): Promise<boolean> {
     adoption = Promise.resolve(false)
     const requestId = ++latestBillingReadIds.status
@@ -442,13 +442,13 @@ export function useWorkspaceBilling(): WorkspaceBilling {
   }
 
   async function fetchStatus(
-    options?: BillingStatusReadOptions
+    options?: BillingStatusReadOptions,
   ): Promise<void> {
     await fetchStatusFresh(options)
   }
 
   async function fetchBalance(
-    options?: BillingStatusReadOptions
+    options?: BillingStatusReadOptions,
   ): Promise<void> {
     const requestId = ++latestBillingReadIds.balance
     const workspaceId = workspaceStore.activeWorkspace?.id
@@ -505,7 +505,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
 
   async function retryBillingRead(
     fetchBillingResource: () => Promise<void>,
-    billingResource: keyof typeof latestBillingReadIds
+    billingResource: keyof typeof latestBillingReadIds,
   ): Promise<{ failed: boolean; requestId: number }> {
     const firstAttempt = fetchBillingResource()
     const firstRequestId = latestBillingReadIds[billingResource]
@@ -526,7 +526,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     } catch {
       return {
         failed: retryRequestId === latestBillingReadIds[billingResource],
-        requestId: retryRequestId
+        requestId: retryRequestId,
       }
     }
   }
@@ -534,7 +534,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
   async function reconcileBillingStateAfterSubscribe(): Promise<void> {
     const [statusResult, balanceResult] = await Promise.all([
       retryBillingRead(fetchStatus, 'status'),
-      retryBillingRead(fetchBalance, 'balance')
+      retryBillingRead(fetchBalance, 'balance'),
     ])
     const statusFailed =
       statusResult.failed &&
@@ -550,15 +550,15 @@ export function useWorkspaceBilling(): WorkspaceBilling {
 
   async function subscribe(
     planSlug: string,
-    options?: SubscribeOptions
+    options?: SubscribeOptions,
   ): Promise<SettledSubscribeResponse> {
     const rail = useSubscriptionRail()
     const attemptStartedAt = options?.attemptStartedAt
     if (rail?.subscriptionRouteAvailable) {
       const response = await onSubscriptionRail(() =>
         rail.subscribe(subscribeInputFrom(planSlug, options), {
-          callerStarted: attemptStartedAt !== undefined
-        })
+          callerStarted: attemptStartedAt !== undefined,
+        }),
       )
       // The SDK waited for the operation, so the refresh the legacy path fires
       // and forgets has already run on the rail.
@@ -572,14 +572,14 @@ export function useWorkspaceBilling(): WorkspaceBilling {
           operation_type: 'subscription',
           billing_client: 'sdk',
           failure_category: 'api_rejected',
-          duration_ms: Date.now() - attemptStartedAt
+          duration_ms: Date.now() - attemptStartedAt,
         })
         telemetry?.trackBillingEvent({
           operation: 'operation',
           stage: 'started',
           outcome: 'pending',
           operation_type: 'subscription',
-          billing_client: 'legacy'
+          billing_client: 'legacy',
         })
       }
     }
@@ -600,12 +600,12 @@ export function useWorkspaceBilling(): WorkspaceBilling {
 
   async function previewSubscribe(
     planSlug: string,
-    options?: PreviewSubscribeOptions
+    options?: PreviewSubscribeOptions,
   ): Promise<PreviewSubscribeResponse | null> {
     const rail = useSubscriptionRail()
     if (rail) {
       const quote = await onSubscriptionRail(() =>
-        rail.previewSubscribe(previewSubscribeInputFrom(planSlug, options))
+        rail.previewSubscribe(previewSubscribeInputFrom(planSlug, options)),
       )
       if (quote !== DECLINED) return quote
     }
@@ -634,8 +634,8 @@ export function useWorkspaceBilling(): WorkspaceBilling {
       Promise.allSettled([
         fetchStatus(),
         fetchBalance(),
-        useBillingCapabilities().refresh()
-      ])
+        useBillingCapabilities().refresh(),
+      ]),
     )
   }
 
@@ -651,7 +651,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
    * the caller runs its legacy path.
    */
   async function onSubscriptionRail<T>(
-    run: () => Promise<SubscriptionRailOutcome<T>>
+    run: () => Promise<SubscriptionRailOutcome<T>>,
   ): Promise<T | typeof DECLINED> {
     isLoading.value = true
     error.value = null
@@ -670,13 +670,13 @@ export function useWorkspaceBilling(): WorkspaceBilling {
 
   function reportBillingTabBlocked(): void {
     useToast().warning(t('g.warning'), {
-      description: t('subscription.billingTabBlocked')
+      description: t('subscription.billingTabBlocked'),
     })
   }
 
   function reportBillingPortalUnavailable(): void {
     useToast().error(t('g.error'), {
-      description: t('subscription.billingPortalUnavailable')
+      description: t('subscription.billingPortalUnavailable'),
     })
   }
 
@@ -688,7 +688,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     const rail = useSubscriptionRail()
     if (rail) {
       const url = await onSubscriptionRail(() =>
-        rail.openPaymentPortal(window.location.href)
+        rail.openPaymentPortal(window.location.href),
       )
       if (url !== DECLINED) return { url, billingClient: 'sdk' }
     }
@@ -744,7 +744,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
   }
 
   async function cancelSubscription(
-    isScopeCurrent: () => boolean = () => true
+    isScopeCurrent: () => boolean = () => true,
   ): Promise<void> {
     assertCancellationScopeCurrent(isScopeCurrent)
     const attemptStartedAt = Date.now()
@@ -755,7 +755,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
         stage: 'started',
         outcome: 'pending',
         operation_type: 'cancel',
-        billing_client: billingClient
+        billing_client: billingClient,
       })
     const trackCancelSucceeded = (billingClient: BillingClient) =>
       telemetry?.trackBillingEvent({
@@ -764,11 +764,11 @@ export function useWorkspaceBilling(): WorkspaceBilling {
         outcome: 'success',
         operation_type: 'cancel',
         billing_client: billingClient,
-        duration_ms: Date.now() - attemptStartedAt
+        duration_ms: Date.now() - attemptStartedAt,
       })
     const trackCancelFailed = (
       failureCategory: BillingTelemetryFailure['failure_category'],
-      billingClient: BillingClient
+      billingClient: BillingClient,
     ) =>
       telemetry?.trackBillingEvent({
         operation: 'operation',
@@ -777,7 +777,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
         operation_type: 'cancel',
         billing_client: billingClient,
         failure_category: failureCategory,
-        duration_ms: Date.now() - attemptStartedAt
+        duration_ms: Date.now() - attemptStartedAt,
       })
 
     // A rail that already learned its routes are missing goes straight to the
@@ -785,7 +785,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     if (rail?.subscriptionRouteAvailable) {
       trackCancelStarted('sdk')
       const settled = await onSubscriptionRail(() =>
-        rail.cancelSubscription()
+        rail.cancelSubscription(),
       ).catch((err: unknown) => {
         if (!(err instanceof SettledOperationError)) {
           trackCancelFailed(categorizeBillingApiError(err), 'sdk')
@@ -813,12 +813,12 @@ export function useWorkspaceBilling(): WorkspaceBilling {
       const operation = await billingOperationStore.startOperation(
         billingOpId,
         'cancel',
-        { attemptStartedAt }
+        { attemptStartedAt },
       )
 
       if (operation.status !== 'succeeded') {
         throw new Error(
-          operation.errorMessage ?? 'Failed to cancel subscription'
+          operation.errorMessage ?? 'Failed to cancel subscription',
         )
       }
     } catch (err) {
@@ -868,7 +868,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
       if (response.status === 'pending') {
         const operation = await billingOperationStore.startOperation(
           response.billing_op_id,
-          'subscription'
+          'subscription',
         )
         if (operation.status !== 'succeeded') {
           throw new Error(operation.errorMessage ?? 'Failed to resubscribe')
@@ -882,7 +882,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
         // the other is still in flight, or that one writes its failure into
         // error after the clear below.
         await resyncQuietly(() =>
-          Promise.allSettled([fetchStatus(), fetchBalance()])
+          Promise.allSettled([fetchStatus(), fetchBalance()]),
         )
         error.value = null
         return
@@ -895,7 +895,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
   }
 
   async function topup(
-    amountCents: number
+    amountCents: number,
   ): Promise<CreateTopupResponse | undefined> {
     isLoading.value = true
     error.value = null
@@ -962,6 +962,6 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     cancelSubscription,
     resubscribe,
     topup,
-    fetchPlans
+    fetchPlans,
   }
 }

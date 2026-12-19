@@ -26,18 +26,18 @@ function createJobListMock(): JobListReturn {
     filteredTasks: computed(() => []),
     jobItems: computed(() => []),
     groupedJobItems: computed(() => []),
-    currentNodeName: computed(() => '—')
+    currentNodeName: computed(() => '—'),
   }
 }
 
 vi.mock(import('@/platform/queue/composables/useJobList'), () => ({
-  useJobList: createJobListMock
+  useJobList: createJobListMock,
 }))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 describe('JobHistorySidebarTab project permissions', () => {
@@ -48,22 +48,22 @@ describe('JobHistorySidebarTab project permissions', () => {
       'project_admin in project',
       listProjectsByRole.projectAdmin,
       'proj-studio',
-      true
+      true,
     ],
     [
       'workspace_admin in project',
       listProjectsByRole.workspaceAdmin,
       'proj-studio',
-      true
+      true,
     ],
     ['owner in project', listProjectsByRole.owner, 'proj-studio', true],
     [
       'viewer in default project',
       listProjectsByRole.viewer,
       'proj-default',
-      true
+      true,
     ],
-    ['projects off', null, null, true]
+    ['projects off', null, null, true],
   ] as const)(
     'gates Clear queue label and button by project.queue permission for %s',
     async ([, response, projectId, expected]) => {
@@ -82,18 +82,18 @@ describe('JobHistorySidebarTab project permissions', () => {
             JobHistoryActionsMenu: true,
             JobFilterActions: true,
             JobAssetsList: true,
-            MediaLightbox: true
-          }
-        }
+            MediaLightbox: true,
+          },
+        },
       })
 
       const label = i18n.global.t(
-        'sideToolbar.queueProgressOverlay.clearQueueTooltip'
+        'sideToolbar.queueProgressOverlay.clearQueueTooltip',
       )
       expect(screen.queryByRole('button', { name: label }) !== null).toBe(
-        expected
+        expected,
       )
       expect(screen.queryByText(label) !== null).toBe(expected)
-    }
+    },
   )
 })

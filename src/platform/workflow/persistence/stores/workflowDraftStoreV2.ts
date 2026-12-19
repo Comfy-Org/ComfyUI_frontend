@@ -7,13 +7,13 @@ import { useApp } from '@/scripts/appInstance'
 
 import type {
   DraftEvictionPolicy,
-  StoredDraft
+  StoredDraft,
 } from '@/platform/workflow/persistence/base/draftCacheV2'
 import type {
   DraftEntryMeta,
   DraftIndexV2,
   DraftLineage,
-  DraftPayloadV2
+  DraftPayloadV2,
 } from '@/platform/workflow/persistence/base/draftTypes'
 import {
   adoptContendedSlot,
@@ -26,12 +26,12 @@ import {
   resolveDraftKey,
   selectRedundantDrafts,
   touchOrder,
-  upsertEntry
+  upsertEntry,
 } from '@/platform/workflow/persistence/base/draftCacheV2'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import {
   getWorkflowPersistenceScope,
-  getWorkspaceId
+  getWorkspaceId,
 } from '@/platform/workflow/persistence/base/storageKeys'
 import {
   deleteOrphanPayloads,
@@ -43,13 +43,13 @@ import {
   readPayload,
   rollbackPayload,
   writeIndex,
-  writePayload
+  writePayload,
 } from '@/platform/workflow/persistence/base/storageIO'
 import {
   draftPayloadStorage,
   isDraftPayloadStoreReady,
   mirroredPayloadBytes,
-  reclaimMirroredPayload
+  reclaimMirroredPayload,
 } from '@/platform/workflow/persistence/base/draftPayloadStore'
 
 interface DraftMeta {
@@ -92,7 +92,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
 
   function readLegacyProjectDraft(
     legacyScope: string,
-    path: string
+    path: string,
   ): {
     data: string
     name: string
@@ -113,7 +113,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       name: entry.name,
       isTemporary: entry.isTemporary,
       updatedAt: payload.updatedAt,
-      lineage: payload.lineage
+      lineage: payload.lineage,
     }
   }
 
@@ -187,7 +187,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
   }
 
   function evictionPolicyFor(
-    policy: DraftEvictionPolicy | undefined
+    policy: DraftEvictionPolicy | undefined,
   ): DraftEvictionPolicy | undefined {
     return isPayloadStoreAuthoritative() ? policy : undefined
   }
@@ -207,7 +207,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
   function rekeyLineage(
     workspaceId: string,
     fromKey: string,
-    toKey: string
+    toKey: string,
   ): void {
     if (fromKey === toKey) return
     const lineage = lineageByDraft.get(lineageKey(workspaceId, fromKey))
@@ -230,7 +230,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     previousIndex: DraftIndexV2,
     draftKey: string,
     payload: DraftPayloadV2,
-    previousPayload: DraftPayloadV2 | null
+    previousPayload: DraftPayloadV2 | null,
   ): boolean {
     let written = false
     try {
@@ -242,7 +242,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
           currentWorkspaceId(),
           draftKey,
           payload,
-          previousPayload
+          previousPayload,
         )
         persistIndex(previousIndex)
       }
@@ -256,7 +256,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     data: string,
     updatedAt: number,
     protect: boolean,
-    previousPayload: DraftPayloadV2 | null
+    previousPayload: DraftPayloadV2 | null,
   ): DraftPayloadV2 {
     const lineage =
       lineageByDraft.get(draftId) ??
@@ -267,8 +267,8 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       updatedAt,
       ...(lineage && { lineage }),
       ...((protect || previousPayload?.protectedFromEviction) && {
-        protectedFromEviction: true
-      })
+        protectedFromEviction: true,
+      }),
     }
   }
 
@@ -276,7 +276,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     path: string,
     data: string,
     meta: DraftMeta,
-    { evict = true, minUpdatedAt = 0, evictionPolicy }: SaveDraftOptions = {}
+    { evict = true, minUpdatedAt = 0, evictionPolicy }: SaveDraftOptions = {},
   ): boolean {
     if (!isStorageAvailable() || !isDraftPayloadStoreReady()) return false
 
@@ -300,7 +300,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       data,
       updatedAt,
       !evict,
-      previousPayload
+      previousPayload,
     )
 
     let baseIndex = index
@@ -314,7 +314,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
         path,
         draftKey,
         payload,
-        policy
+        policy,
       )
       baseIndex = eviction.index
       evictedDrafts = eviction.evicted
@@ -327,7 +327,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
         baseIndex,
         payloadByteSize(data),
         'payload',
-        evictedDrafts
+        evictedDrafts,
       )
       return false
     }
@@ -337,7 +337,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       path,
       { ...meta, updatedAt },
       Number.POSITIVE_INFINITY,
-      draftKey
+      draftKey,
     )
     if (
       !commitDraftIndex(newIndex, baseIndex, draftKey, payload, previousPayload)
@@ -347,7 +347,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
         baseIndex,
         payloadByteSize(data),
         'index',
-        evictedDrafts
+        evictedDrafts,
       )
       return false
     }
@@ -360,7 +360,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
   function readStoredDrafts(
     workspaceId: string,
     index: DraftIndexV2,
-    excludeKey: string
+    excludeKey: string,
   ): (StoredDraft & { payload: DraftPayloadV2 })[] {
     const stored = readIndex(workspaceId)
     if (!stored) return []
@@ -378,8 +378,8 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
               key,
               path,
               data: payload.data,
-              payload
-            }
+              payload,
+            },
           ]
         : []
     })
@@ -388,7 +388,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
   async function reclaimDraftSpace({
     path,
     policy,
-    isCurrent = () => true
+    isCurrent = () => true,
   }: {
     path: string
     policy: DraftEvictionPolicy
@@ -405,7 +405,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     const candidates = readStoredDrafts(
       workspaceId,
       index,
-      resolveDraftKey(index, path)
+      resolveDraftKey(index, path),
     )
     let reclaimed = false
     for (const candidate of selectRedundantDrafts(candidates, policy)) {
@@ -422,7 +422,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
             !policy.isOpen(candidate.path) &&
             policy.matchesSaved(candidate.path, candidate.data)
           )
-        }
+        },
       )
       reclaimed ||= removed
     }
@@ -435,7 +435,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     path: string,
     draftKey: string,
     payload: DraftPayloadV2,
-    policy: DraftEvictionPolicy
+    policy: DraftEvictionPolicy,
   ): { index: DraftIndexV2; written: boolean; evicted: number } {
     const evicted: string[] = []
     let written = false
@@ -475,7 +475,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
 
   function getIndexEntry(
     index: DraftIndexV2,
-    key: string
+    key: string,
   ): DraftIndexV2['entries'][string] | undefined {
     return index.entries[key]
   }
@@ -496,7 +496,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     index: DraftIndexV2,
     payloadBytes: number,
     writeTarget: 'payload' | 'index',
-    evictedDrafts: number
+    evictedDrafts: number,
   ): void {
     if (reportedQuotaByDraft.has(draftId)) return
     reportedQuotaByDraft.add(draftId)
@@ -515,9 +515,9 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
           evictedDrafts,
           draftStorage: draftPayloadStorage(),
           draftStoreBytes: mirroredPayloadBytes(),
-          ...measureLocalStorage()
-        }
-      }
+          ...measureLocalStorage(),
+        },
+      },
     )
   }
 
@@ -562,7 +562,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
   function tryMoveDraft(
     oldPath: string,
     newPath: string,
-    name: string
+    name: string,
   ): boolean {
     const workspaceId = currentWorkspaceId()
     if (oldPath !== newPath && hasDraft(newPath)) return false
@@ -595,7 +595,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     workspaceId: string,
     index: DraftIndexV2,
     oldPath: string,
-    newPath: string
+    newPath: string,
   ): void {
     const parkedKey = lineageKey(workspaceId, oldPath)
     const parked = pendingLineageByPath.get(parkedKey)
@@ -608,7 +608,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
 
   function readDraftInCurrentScope(
     path: string,
-    fresh: boolean
+    fresh: boolean,
   ): {
     data: string
     name: string
@@ -637,13 +637,13 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       name: entry.name,
       isTemporary: entry.isTemporary,
       updatedAt: payload.updatedAt,
-      lineage: payload.lineage
+      lineage: payload.lineage,
     }
   }
 
   function getDraft(
     path: string,
-    { fresh = false } = {}
+    { fresh = false } = {},
   ): {
     data: string
     name: string
@@ -697,7 +697,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     persistIndex({
       ...index,
       updatedAt: Date.now(),
-      order: touchOrder(index.order, draftKey)
+      order: touchOrder(index.order, draftKey),
     })
   }
 
@@ -714,14 +714,14 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     payload: string | null,
     workflowName: string | null,
     isCurrent?: () => boolean,
-    onFailure?: () => void
+    onFailure?: () => void,
   ): Promise<boolean> {
     if (!payload) return false
     try {
       const workflow = JSON.parse(payload)
       if (isCurrent?.() === false) return false
       await useApp().loadGraphData(workflow, true, true, workflowName, {
-        opening: 'reopened'
+        opening: 'reopened',
       })
       return true
     } catch (err) {
@@ -733,7 +733,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
 
   async function loadDraft(
     path: string,
-    isCurrent?: () => boolean
+    isCurrent?: () => boolean,
   ): Promise<boolean> {
     const draft = getDraft(path)
     if (!draft) return false
@@ -749,7 +749,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
   }
 
   async function loadPersistedWorkflow(
-    options: LoadPersistedWorkflowOptions
+    options: LoadPersistedWorkflowOptions,
   ): Promise<boolean> {
     const { preferredPath, fallbackToLatestDraft = false, isCurrent } = options
 
@@ -797,6 +797,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     getDraft,
     setLineage,
     loadPersistedWorkflow,
-    reset
+    reset,
   }
 })

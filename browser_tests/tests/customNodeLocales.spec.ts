@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 const NODE_TYPE = 'DevToolsNodeWithStringInput'
@@ -16,7 +16,7 @@ async function routeCustomNodesI18n(page: Page, body: GetI18nResponse) {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
     })
   })
 }
@@ -30,7 +30,7 @@ test.describe(
 
       test.beforeEach(async ({ page }) => {
         await routeCustomNodesI18n(page, {
-          zh: { nodeDefs: { [NODE_TYPE]: { display_name: LOCALIZED_ZH } } }
+          zh: { nodeDefs: { [NODE_TYPE]: { display_name: LOCALIZED_ZH } } },
         })
       })
 
@@ -38,12 +38,12 @@ test.describe(
       // clobbered when a non-English locale was lazily loaded, so nodes from
       // custom packs lost their translated display_name on locale switch.
       test('preserves custom-node /api/i18n translation through lazy locale load', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.nodeOps.addNode(NODE_TYPE)
 
         await expect(
-          comfyPage.vueNodes.getNodeByTitle(LOCALIZED_ZH)
+          comfyPage.vueNodes.getNodeByTitle(LOCALIZED_ZH),
         ).toHaveCount(1)
       })
     })
@@ -56,17 +56,17 @@ test.describe(
 
       test.beforeEach(async ({ page }) => {
         await routeCustomNodesI18n(page, {
-          en: { nodeDefs: { [NODE_TYPE]: { display_name: LOCALIZED_EN } } }
+          en: { nodeDefs: { [NODE_TYPE]: { display_name: LOCALIZED_EN } } },
         })
       })
 
       test('renders en custom-node translation when locale clamps to en', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.nodeOps.addNode(NODE_TYPE)
 
         await expect(
-          comfyPage.vueNodes.getNodeByTitle(LOCALIZED_EN)
+          comfyPage.vueNodes.getNodeByTitle(LOCALIZED_EN),
         ).toHaveCount(1)
       })
     })
@@ -82,20 +82,20 @@ test.describe(
         await routeCustomNodesI18n(page, {
           zh: { nodeDefs: { [NODE_TYPE]: { display_name: LOCALIZED_ZH } } },
           'zh-TW': {
-            nodeDefs: { [NODE_TYPE]: { display_name: LOCALIZED_ZH_TW } }
-          }
+            nodeDefs: { [NODE_TYPE]: { display_name: LOCALIZED_ZH_TW } },
+          },
         })
       })
 
       test('uses zh-TW custom-node translation, not zh base-tag fallback', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.nodeOps.addNode(NODE_TYPE)
 
         await expect(
-          comfyPage.vueNodes.getNodeByTitle(LOCALIZED_ZH_TW)
+          comfyPage.vueNodes.getNodeByTitle(LOCALIZED_ZH_TW),
         ).toHaveCount(1)
       })
     })
-  }
+  },
 )

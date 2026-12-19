@@ -1,14 +1,14 @@
 import type { AgentUsageStatusResponse } from '@comfyorg/ingest-types'
 import type {
   ProactiveGreetingEnrolledMetadata,
-  ProactiveGreetingTelemetryContext
+  ProactiveGreetingTelemetryContext,
 } from '@comfyorg/telemetry/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 
 import type {
   AgentGreeting,
-  AgentGreetingAssignment
+  AgentGreetingAssignment,
 } from '@/workbench/extensions/agent/types/proactiveGreeting'
 
 type UsageState =
@@ -36,7 +36,7 @@ interface Options {
   requireLocalInstallation?: boolean
   onEnrolled: (
     metadata: ProactiveGreetingEnrolledMetadata,
-    signal: AbortSignal
+    signal: AbortSignal,
   ) => boolean | Promise<boolean>
 }
 
@@ -87,7 +87,7 @@ export function useProactiveGreeting(options: Options) {
 
   function staleCheck(
     request: AbortController,
-    currentScope: string
+    currentScope: string,
   ): () => boolean {
     const currentGeneration = generation
     return () =>
@@ -101,7 +101,7 @@ export function useProactiveGreeting(options: Options) {
     reportError(error, {
       surface: 'agent',
       errorType: 'failure_loading_agent_usage_status',
-      level: 'warning'
+      level: 'warning',
     })
   }
 
@@ -152,7 +152,7 @@ export function useProactiveGreeting(options: Options) {
 
   async function enroll(
     currentScope: string,
-    isStale: () => boolean
+    isStale: () => boolean,
   ): Promise<void> {
     const current = assignment.value
     if (!current?.telemetry) return
@@ -162,9 +162,9 @@ export function useProactiveGreeting(options: Options) {
       {
         ...current.telemetry,
         canvas_state: candidate.canvas,
-        ...(copyLocale && { copy_locale: copyLocale })
+        ...(copyLocale && { copy_locale: copyLocale }),
       },
-      controller?.signal ?? AbortSignal.abort()
+      controller?.signal ?? AbortSignal.abort(),
     )
     if (isStale()) return
     if (!admitted) {
@@ -174,13 +174,13 @@ export function useProactiveGreeting(options: Options) {
     }
     enrollment.value = {
       scope: currentScope,
-      telemetry: { ...current.telemetry }
+      telemetry: { ...current.telemetry },
     }
     state.value = {
       status: 'never-sent',
       scope: currentScope,
       canvas: candidate.canvas,
-      copyLocale
+      copyLocale,
     }
   }
 
@@ -192,14 +192,14 @@ export function useProactiveGreeting(options: Options) {
 
   watch([scope, assignment, options.active], () => void refresh(), {
     immediate: true,
-    flush: 'sync'
+    flush: 'sync',
   })
   watch(
     isVisible,
     (visible) => {
       if (visible) void enrollIfVisible()
     },
-    { flush: 'post' }
+    { flush: 'post' },
   )
   onScopeDispose(() => {
     disposed = true
@@ -217,7 +217,7 @@ export function useProactiveGreeting(options: Options) {
     return {
       variant: assignment.value.variant,
       canvas,
-      ...(copyLocale && { copyLocale })
+      ...(copyLocale && { copyLocale }),
     }
   })
   const attribution = computed(() => {

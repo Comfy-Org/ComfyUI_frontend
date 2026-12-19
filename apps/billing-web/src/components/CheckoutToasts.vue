@@ -21,7 +21,7 @@
             toast.variant === 'operation' && toast.severity === 'info'
               ? ICONS.loading
               : ICONS[toast.severity],
-            'col-start-1 row-start-1 size-5'
+            'col-start-1 row-start-1 size-5',
           )
         "
         aria-hidden="true"
@@ -64,7 +64,7 @@ const ICONS = {
   error: 'icon-[lucide--circle-x] text-destructive',
   info: 'icon-[lucide--info] text-primary',
   warn: 'icon-[lucide--triangle-alert] text-warning',
-  loading: 'icon-[lucide--loader-circle] motion-safe:animate-spin text-primary'
+  loading: 'icon-[lucide--loader-circle] motion-safe:animate-spin text-primary',
 } as const
 
 const { toasts, closeLabel } = defineProps<{

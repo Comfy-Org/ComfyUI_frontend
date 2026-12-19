@@ -4,32 +4,32 @@ import { generateUUID, isValidUuid } from '@/utils/formatUtil'
 type WorkflowWithId = ComfyWorkflowJSON & { id: string }
 
 function hasWorkflowId(
-  workflowData: ComfyWorkflowJSON
+  workflowData: ComfyWorkflowJSON,
 ): workflowData is WorkflowWithId {
   return isValidUuid(workflowData.id)
 }
 
 export function getLegacyWorkflowId(
-  id: string | undefined
+  id: string | undefined,
 ): string | undefined {
   return id && !isValidUuid(id) ? id : undefined
 }
 
 export function ensureWorkflowId(
   workflowData: ComfyWorkflowJSON,
-  fallbackId?: string
+  fallbackId?: string,
 ): WorkflowWithId {
   if (hasWorkflowId(workflowData)) return workflowData
   return {
     ...workflowData,
-    id: isValidUuid(fallbackId) ? fallbackId : generateUUID()
+    id: isValidUuid(fallbackId) ? fallbackId : generateUUID(),
   }
 }
 
 export function areWorkflowIdsEquivalent(
   existingId: string | undefined,
   incomingId: string | undefined,
-  existingLegacyId?: string
+  existingLegacyId?: string,
 ): boolean {
   if (isValidUuid(existingId) && isValidUuid(incomingId)) {
     return existingId.toLowerCase() === incomingId.toLowerCase()

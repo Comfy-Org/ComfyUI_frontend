@@ -9,13 +9,13 @@ import { computed, ref, watch } from 'vue'
 
 import {
   isSsoRequiredRefusal,
-  ssoRequiredOrganizationId
+  ssoRequiredOrganizationId,
 } from '@comfyorg/account-core/sso'
 import {
   CUSTOMER_PROVISIONING_PATH,
   customerProvisioningRequest,
   signUpWithProvisioning,
-  socialSignInWithProvisioning
+  socialSignInWithProvisioning,
 } from '@comfyorg/account-core/provisioning'
 
 import { clearJobsAuthBackoff } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
@@ -26,20 +26,20 @@ import {
   desktopHostUser,
   desktopHostWorkspaceToken,
   isDesktopHostSignedIn,
-  requestDesktopHostSignOut
+  requestDesktopHostSignOut,
 } from '@/platform/auth/desktopHost/desktopHostSession'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import {
   cancelWorkspaceSignInHandoff,
-  needsWorkspaceAccountChoice
+  needsWorkspaceAccountChoice,
 } from '@/platform/auth/session/workspaceSignInHandoff'
 import { provideEnsureSessionCookie } from '@/platform/auth/session/sessionCookieAccess'
 import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import {
   webSessionRequests,
-  webSessionResourceHeader
+  webSessionResourceHeader,
 } from '@comfyorg/api-client/webSessionFetch'
 import { fetchWithUnifiedRemint } from '@/platform/auth/unified/remintRetry'
 import { DISTRIBUTION, isCloud } from '@/platform/distribution/types'
@@ -60,7 +60,7 @@ import type { operations } from '@/types/comfyRegistryTypes'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   fenceWorkflowStorageForAuthState,
-  prepareWorkflowLogoutTransition
+  prepareWorkflowLogoutTransition,
 } from '@/platform/workflow/persistence/base/storageIO'
 import { setStorageAccountSubject } from '@/platform/workflow/persistence/base/storageKeys'
 
@@ -107,11 +107,11 @@ export class SsoRequiredAuthError extends AuthStoreError {
 
 const SSO_SIGN_IN_PROVIDERS: ReadonlySet<string> = new Set([
   'saml.workos',
-  'oidc.workos'
+  'oidc.workos',
 ])
 
 async function webSessionRunToken(
-  requests: WebSessionRequests
+  requests: WebSessionRequests,
 ): Promise<string | undefined> {
   const scope = await requests.scope()
   if (!scope) return undefined
@@ -122,7 +122,7 @@ async function webSessionRunToken(
       surface: 'auth',
       errorType: 'web_session_run_token_failure',
       level: 'warning',
-      tags: { failure_code: result.code, http_status: result.httpStatus ?? 0 }
+      tags: { failure_code: result.code, http_status: result.httpStatus ?? 0 },
     })
   }
   return undefined
@@ -142,7 +142,7 @@ export const useAuthStore = defineStore('auth', () => {
       .then((success) => {
         if (!success) mintUnifiedToken.delete(uid)
         return success
-      })
+      }),
   )
 
   // Token refresh trigger - increments when token is refreshed
@@ -153,27 +153,27 @@ export const useAuthStore = defineStore('auth', () => {
   // Getters
   const sessionUser = computed(() => cloudWebSessionStore.signedInUser)
   const isAuthenticated = computed(
-    () => isDesktopHostSignedIn() || !!currentUser.value || !!sessionUser.value
+    () => isDesktopHostSignedIn() || !!currentUser.value || !!sessionUser.value,
   )
   const userEmail = computed(() =>
     isDesktopHostSignedIn()
       ? desktopHostUser.value?.email
-      : (sessionUser.value?.email ?? currentUser.value?.email)
+      : (sessionUser.value?.email ?? currentUser.value?.email),
   )
   const userId = computed(() =>
     isDesktopHostSignedIn()
       ? desktopHostUser.value?.id
-      : (sessionUser.value?.id ?? currentUser.value?.uid)
+      : (sessionUser.value?.id ?? currentUser.value?.uid),
   )
   watch(
     () => userId.value ?? null,
     (id) => setStorageAccountSubject(id),
-    { immediate: true, flush: 'sync' }
+    { immediate: true, flush: 'sync' },
   )
   /** False only when SSO is on and the session says there is no personal workspace. */
   const hasPersonalWorkspace = computed(
     () =>
-      !(flags.ssoEnabled && sessionUser.value?.hasPersonalWorkspace === false)
+      !(flags.ssoEnabled && sessionUser.value?.hasPersonalWorkspace === false),
   )
 
   const assertHasPersonalWorkspace = (): void => {
@@ -181,7 +181,7 @@ export const useAuthStore = defineStore('auth', () => {
       throw new AuthStoreError(
         t('toastMessages.noPersonalWorkspace'),
         undefined,
-        NO_PERSONAL_WORKSPACE
+        NO_PERSONAL_WORKSPACE,
       )
     }
   }
@@ -189,13 +189,13 @@ export const useAuthStore = defineStore('auth', () => {
   const sessionOnlyUser = computed(() =>
     flags.ssoEnabled && currentUser.value === null
       ? sessionUser.value
-      : undefined
+      : undefined,
   )
   /** With SSO on, whether the server says the session signed in through SSO. */
   const signedInWithSso = computed(
     () =>
       flags.ssoEnabled &&
-      SSO_SIGN_IN_PROVIDERS.has(sessionUser.value?.signInProvider ?? '')
+      SSO_SIGN_IN_PROVIDERS.has(sessionUser.value?.signInProvider ?? ''),
   )
   const sessionOnlyRequests = (): WebSessionRequests | undefined =>
     sessionOnlyUser.value ? webSessionRequests() : undefined
@@ -206,7 +206,7 @@ export const useAuthStore = defineStore('auth', () => {
    */
   const resetAccountState = (
     previousUserId: string | null,
-    nextUserId: string | null
+    nextUserId: string | null,
   ): void => {
     const identityChanged =
       previousUserId !== null && previousUserId !== nextUserId
@@ -248,13 +248,13 @@ export const useAuthStore = defineStore('auth', () => {
     (user, previousUser) => {
       if (isCloud && previousUser && !user) dropDormantApiKey()
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 
   watch(
     () => desktopHostUser.value?.id ?? null,
     (nextUserId, previousUserId) =>
-      resetAccountState(previousUserId, nextUserId)
+      resetAccountState(previousUserId, nextUserId),
   )
 
   // Off Cloud, nothing else loads a host account's workspaces before the
@@ -275,7 +275,7 @@ export const useAuthStore = defineStore('auth', () => {
       }
       teamWorkspaceStore.initialize().catch(() => undefined)
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   /** Bumps the token-refresh trigger after the unified refresh lifecycle mints a fresh Cloud JWT. */
@@ -285,7 +285,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   watch(
     [currentUser, () => desktopHostUser.value?.id ?? null, tokenRefreshTrigger],
-    () => clearJobsAuthBackoff()
+    () => clearJobsAuthBackoff(),
   )
 
   /**
@@ -312,14 +312,14 @@ export const useAuthStore = defineStore('auth', () => {
         error.code === AuthErrorCodes.NETWORK_REQUEST_FAILED
       ) {
         console.warn(
-          'Could not authenticate with Firebase. Features requiring authentication might not work.'
+          'Could not authenticate with Firebase. Features requiring authentication might not work.',
         )
         return
       }
 
       useDialogService().showErrorDialog(error, {
         title: t('errorDialog.defaultTitle'),
-        reportType: 'authenticationError'
+        reportType: 'authenticationError',
       })
       console.error(error)
     }
@@ -330,7 +330,7 @@ export const useAuthStore = defineStore('auth', () => {
     const minted = await user?.getIdToken(true).catch((error: unknown) => {
       reportError(error, {
         surface: 'auth',
-        errorType: 'auth_id_token_refresh_failed'
+        errorType: 'auth_id_token_refresh_failed',
       })
       return undefined
     })
@@ -376,7 +376,7 @@ export const useAuthStore = defineStore('auth', () => {
     const token = await getIdToken()
     if (token) {
       return {
-        Authorization: `Bearer ${token}`
+        Authorization: `Bearer ${token}`,
       }
     }
 
@@ -442,12 +442,12 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   const getAccountWorkspaceAuthContext = async (
-    requireWorkspace: boolean
+    requireWorkspace: boolean,
   ): Promise<WorkspaceAuthContext> => {
     const sessionOnly = sessionOnlyRequests()
     if (sessionOnly)
       return {
-        headers: headerFromToken(await webSessionRunToken(sessionOnly))
+        headers: headerFromToken(await webSessionRunToken(sessionOnly)),
       }
 
     if (isCloud) {
@@ -466,7 +466,7 @@ export const useAuthStore = defineStore('auth', () => {
     const workspaceId = useTeamWorkspaceStore().activeWorkspaceId
     if (!workspaceId)
       return {
-        headers: requireWorkspace ? null : await getFirebaseAuthHeader()
+        headers: requireWorkspace ? null : await getFirebaseAuthHeader(),
       }
     const headers =
       await useWorkspaceAuthStore().ensureWorkspaceAuthHeader(workspaceId)
@@ -491,7 +491,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** The raw auth token for WebSocket connections and backend node auth: the unified Cloud JWT on Cloud, else the Firebase token. */
   const getAccountAuthToken = async ({
-    forceRefresh = false
+    forceRefresh = false,
   }: AuthTokenRequest = {}): Promise<string | undefined> => {
     const sessionOnly = sessionOnlyRequests()
     if (sessionOnly) return webSessionRunToken(sessionOnly)
@@ -554,20 +554,20 @@ export const useAuthStore = defineStore('auth', () => {
 
   const getIdToken = preferDesktopHost(
     () => desktopHostTabToken(),
-    getFirebaseIdToken
+    getFirebaseIdToken,
   )
   /** An ID token minted now; the cached one when minting fails. */
   const getFreshIdToken = preferDesktopHost(
     () => desktopHostTabToken(),
-    getFreshFirebaseIdToken
+    getFreshFirebaseIdToken,
   )
   /** Account auth header for API requests; null when no credential is available. */
   const getAuthHeader = preferDesktopHost(
     desktopHostTabHeader,
-    getAccountAuthHeader
+    getAccountAuthHeader,
   )
   const getWorkspaceAuthContext = async ({
-    requireWorkspace = false
+    requireWorkspace = false,
   }: { requireWorkspace?: boolean } = {}): Promise<WorkspaceAuthContext> => {
     if (isDesktopHostSignedIn()) {
       const workspaceId = desktopHostTabWorkspaceId()
@@ -583,7 +583,7 @@ export const useAuthStore = defineStore('auth', () => {
       : getAccountAuthToken(request)
   const getWorkspaceAuthToken = preferDesktopHost(
     () => desktopHostTabToken(),
-    getAccountWorkspaceAuthToken
+    getAccountWorkspaceAuthToken,
   )
 
   const getAuthHeaderOrThrow = async (): Promise<AuthHeader> => {
@@ -620,7 +620,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   const createCustomer = async (
     turnstileToken?: string,
-    completedCredential?: UserCredential
+    completedCredential?: UserCredential,
   ): Promise<CreateCustomerResponse> => {
     const completedUser = completedCredential?.user
     if (!completedUser) assertHasPersonalWorkspace()
@@ -637,9 +637,9 @@ export const useAuthStore = defineStore('auth', () => {
       customerProvisioningRequest({
         authHeaders: authHeader,
         signupSource: DISTRIBUTION,
-        turnstileToken
+        turnstileToken,
       }),
-      isCloud
+      isCloud,
     )
     if (!createCustomerRes.ok) {
       if (!completedUser) assertIdentityUnchanged(sessionIdentity)
@@ -652,9 +652,9 @@ export const useAuthStore = defineStore('auth', () => {
       }
       throw new AuthStoreError(
         t('toastMessages.failedToCreateCustomer', {
-          error: createCustomerRes.statusText
+          error: createCustomerRes.statusText,
         }),
-        createCustomerRes.status
+        createCustomerRes.status,
       )
     }
 
@@ -663,8 +663,8 @@ export const useAuthStore = defineStore('auth', () => {
     if (!createCustomerResJson.id) {
       throw new AuthStoreError(
         t('toastMessages.failedToCreateCustomer', {
-          error: 'No customer ID returned'
-        })
+          error: 'No customer ID returned',
+        }),
       )
     }
 
@@ -686,12 +686,12 @@ export const useAuthStore = defineStore('auth', () => {
 
   const login = async (
     email: string,
-    password: string
+    password: string,
   ): Promise<UserCredential> => {
     const result = await executeAuthAction(async () => {
       const credential = await firebaseIdentity.signInWithEmail(email, password)
       await provisionCustomerForSignedInUser(
-        needsWorkspaceAccountChoice() ? credential : undefined
+        needsWorkspaceAccountChoice() ? credential : undefined,
       )
       return credential
     })
@@ -702,7 +702,7 @@ export const useAuthStore = defineStore('auth', () => {
       is_new_user: false,
       user_id: result.user.uid,
       email: result.user.email ?? undefined,
-      ...takeShareAuthAttribution()
+      ...takeShareAuthAttribution(),
     })
 
     return result
@@ -711,12 +711,12 @@ export const useAuthStore = defineStore('auth', () => {
   const loginWithCustomToken = async (
     token: string,
     signal: AbortSignal,
-    onPromoting: () => void
+    onPromoting: () => void,
   ): Promise<UserCredential> => {
     const result = await firebaseIdentity.signInWithCustomToken(
       token,
       signal,
-      onPromoting
+      onPromoting,
     )
     useCloudWebSessionStore().signedInInteractively(result.user)
     return result
@@ -725,7 +725,7 @@ export const useAuthStore = defineStore('auth', () => {
   const register = async (
     email: string,
     password: string,
-    turnstileToken?: string
+    turnstileToken?: string,
   ): Promise<UserCredential> => {
     const result = await executeAuthAction(() =>
       signUpWithProvisioning({
@@ -735,14 +735,14 @@ export const useAuthStore = defineStore('auth', () => {
         onRollbackFailure: (error) => {
           reportError(error, {
             surface: 'auth',
-            errorType: 'auth_signup_rollback_failed'
+            errorType: 'auth_signup_rollback_failed',
           })
           console.warn(
             'Failed to roll back orphaned Firebase user after customer creation failed',
-            error
+            error,
           )
-        }
-      })
+        },
+      }),
     )
 
     useCloudWebSessionStore().signedInInteractively(result.user)
@@ -751,14 +751,14 @@ export const useAuthStore = defineStore('auth', () => {
       is_new_user: true,
       user_id: result.user.uid,
       email: result.user.email ?? undefined,
-      ...takeShareAuthAttribution()
+      ...takeShareAuthAttribution(),
     })
 
     return result
   }
 
   const provisionCustomerForSignedInUser = async (
-    completedCredential?: UserCredential
+    completedCredential?: UserCredential,
   ): Promise<void> => {
     const token = completedCredential
       ? await completedCredential.user.getIdToken()
@@ -770,15 +770,15 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   const loginWithGoogle = async (
-    options?: SocialSignInOptions
+    options?: SocialSignInOptions,
   ): Promise<UserCredential> => {
     const result = await executeAuthAction(() =>
       socialSignInWithProvisioning({
         signIn: () =>
           options?.resumed ?? firebaseIdentity.signInWithGoogle(options?.popup),
         provisionCustomer: (credential) =>
-          provisionCustomerForSignedInUser(credential)
-      })
+          provisionCustomerForSignedInUser(credential),
+      }),
     )
 
     const additionalUserInfo = getAdditionalUserInfo(result)
@@ -788,22 +788,22 @@ export const useAuthStore = defineStore('auth', () => {
       is_new_user: options?.isNewUser || additionalUserInfo?.isNewUser || false,
       user_id: result.user.uid,
       email: result.user.email ?? undefined,
-      ...takeShareAuthAttribution()
+      ...takeShareAuthAttribution(),
     })
 
     return result
   }
 
   const loginWithGithub = async (
-    options?: SocialSignInOptions
+    options?: SocialSignInOptions,
   ): Promise<UserCredential> => {
     const result = await executeAuthAction(() =>
       socialSignInWithProvisioning({
         signIn: () =>
           options?.resumed ?? firebaseIdentity.signInWithGitHub(options?.popup),
         provisionCustomer: (credential) =>
-          provisionCustomerForSignedInUser(credential)
-      })
+          provisionCustomerForSignedInUser(credential),
+      }),
     )
 
     const additionalUserInfo = getAdditionalUserInfo(result)
@@ -813,7 +813,7 @@ export const useAuthStore = defineStore('auth', () => {
       is_new_user: options?.isNewUser || additionalUserInfo?.isNewUser || false,
       user_id: result.user.uid,
       email: result.user.email ?? undefined,
-      ...takeShareAuthAttribution()
+      ...takeShareAuthAttribution(),
     })
 
     return result
@@ -864,8 +864,8 @@ export const useAuthStore = defineStore('auth', () => {
           level: 'warning',
           tags: {
             outcome: 'degraded',
-            persistence_resumed: persistenceResumed
-          }
+            persistence_resumed: persistenceResumed,
+          },
         })
       }
       throw error
@@ -923,7 +923,7 @@ export const useAuthStore = defineStore('auth', () => {
     getAuthToken,
     getWorkspaceAuthToken,
     getWorkspaceAuthTokenOrThrow,
-    notifyTokenRefreshed
+    notifyTokenRefreshed,
   }
 })
 

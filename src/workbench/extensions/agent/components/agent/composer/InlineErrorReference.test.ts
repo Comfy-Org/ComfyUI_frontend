@@ -8,7 +8,7 @@ import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorCont
 import InlineErrorReference from './InlineErrorReference.vue'
 
 function context(
-  overrides: Partial<AgentErrorContext> = {}
+  overrides: Partial<AgentErrorContext> = {},
 ): AgentErrorContext {
   return {
     scope: 'card',
@@ -16,7 +16,7 @@ function context(
     label: 'Execution failed',
     severity: 'error',
     problems: [{ category: 'execution_failure', message: 'boom' }],
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -25,9 +25,9 @@ function renderChip(ctx: AgentErrorContext) {
     props: {
       context: ctx,
       removeLabel: 'Remove attached issue',
-      countLabel: ''
+      countLabel: '',
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -44,7 +44,7 @@ describe('InlineErrorReference', () => {
     renderChip(context({ entryPoint: 'workflow_issues' }))
 
     expect(screen.getByTestId('error-reference-icon')).toHaveClass(
-      'icon-[lucide--circle-alert]'
+      'icon-[lucide--circle-alert]',
     )
   })
 
@@ -56,7 +56,7 @@ describe('InlineErrorReference', () => {
 
   it('shows the problem count when a warning has more than one problem', () => {
     renderChip(
-      context({ severity: 'warning', label: 'Missing Inputs', count: 3 })
+      context({ severity: 'warning', label: 'Missing Inputs', count: 3 }),
     )
 
     expect(screen.getByTestId('error-reference-count')).toHaveTextContent('3')
@@ -70,15 +70,15 @@ describe('InlineErrorReference', () => {
           { category: 'missing_media', message: 'Missing image input "a.png"' },
           {
             category: 'missing_model',
-            message: 'Missing model "b.safetensors"'
-          }
-        ]
-      })
+            message: 'Missing model "b.safetensors"',
+          },
+        ],
+      }),
     )
 
     expect(screen.getByTestId('error-reference-chip')).toHaveAttribute(
       'title',
-      'Missing image input "a.png"\nMissing model "b.safetensors"'
+      'Missing image input "a.png"\nMissing model "b.safetensors"',
     )
   })
 

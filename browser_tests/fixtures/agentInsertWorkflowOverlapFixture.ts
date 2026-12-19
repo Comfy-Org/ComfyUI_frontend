@@ -11,5 +11,5 @@ export const insertOverlapTest = test.extend<{
 }>({
   populatedTab: async ({ page, getAgentSocket }, use) => {
     await use(await bindPopulatedTab(page, getAgentSocket))
-  }
+  },
 })

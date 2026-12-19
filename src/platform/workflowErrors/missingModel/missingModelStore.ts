@@ -17,7 +17,7 @@ import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
  */
 export const useMissingModelStore = defineStore('missingModel', () => {
   const candidates = useRootGraphCandidates<MissingModelCandidate>({
-    onRemoved: clearInteractionStateOfUnlisted
+    onRemoved: clearInteractionStateOfUnlisted,
   })
   const isRefreshingMissingModels = ref(false)
   const workflowLoadsInProgress = ref(0)
@@ -30,7 +30,7 @@ export const useMissingModelStore = defineStore('missingModel', () => {
 
   /** Candidates to display; `null` while the missing models warning is off. */
   function visibleMissingModelCandidatesFor(
-    rootGraphId: RootGraphId
+    rootGraphId: RootGraphId,
   ): MissingModelCandidate[] | null {
     return isMissingWarningVisible('models')
       ? candidates.candidatesFor(rootGraphId)
@@ -87,20 +87,20 @@ export const useMissingModelStore = defineStore('missingModel', () => {
   function removeMissingModelByNameOnNodes(
     rootGraphId: RootGraphId,
     modelName: string,
-    nodeIds: Set<string>
+    nodeIds: Set<string>,
   ) {
     candidates.retainCandidates(
       rootGraphId,
       (m) =>
         m.name !== modelName ||
         m.nodeId == null ||
-        !nodeIds.has(String(m.nodeId))
+        !nodeIds.has(String(m.nodeId)),
     )
   }
 
   function removeMissingModelsBySourceScope(
     rootGraphId: RootGraphId,
-    executionId: string
+    executionId: string,
   ) {
     const prefix = `${executionId}:`
     candidates.retainCandidates(rootGraphId, (candidate) => {
@@ -115,7 +115,7 @@ export const useMissingModelStore = defineStore('missingModel', () => {
   function isWidgetMissingModel(
     rootGraphId: RootGraphId,
     nodeId: string,
-    widgetName: string
+    widgetName: string,
   ): boolean {
     return (
       isMissingWarningVisible('models') &&
@@ -146,7 +146,7 @@ export const useMissingModelStore = defineStore('missingModel', () => {
     try {
       const { surfaced } = await useApp().refreshMissingModels({
         silent: true,
-        reloadDefs: options.reloadDefs
+        reloadDefs: options.reloadDefs,
       })
       const release = () => {
         isRefreshingMissingModels.value = false
@@ -158,7 +158,7 @@ export const useMissingModelStore = defineStore('missingModel', () => {
 
       console.error('Failed to refresh missing models:', error)
       useToast().error(t('g.error'), {
-        description: t('rightSidePanel.missingModels.refreshFailed')
+        description: t('rightSidePanel.missingModels.refreshFailed'),
       })
     }
   }
@@ -198,6 +198,6 @@ export const useMissingModelStore = defineStore('missingModel', () => {
 
     setFolderPaths,
     setFileSize,
-    setGatedRepoUrl
+    setGatedRepoUrl,
   }
 })

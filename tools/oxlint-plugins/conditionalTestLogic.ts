@@ -20,14 +20,14 @@ const TEST_MODIFIERS = new Set([
   'sequential',
   'skip',
   'skipIf',
-  'slow'
+  'slow',
 ])
 const LOOP_METHODS = new Set(['forEach'])
 const LOCAL_NON_TEST_DEFINITIONS = new Set([
   'CatchClause',
   'ClassName',
   'FunctionName',
-  'Parameter'
+  'Parameter',
 ])
 
 function isFunction(node: AnyNode): node is FunctionNode {
@@ -63,7 +63,7 @@ function calleeRoot(node: AnyNode): IdentifierNode | undefined {
 
 function testApi(
   call: CallNode,
-  isTestCallee: IsTestCallee
+  isTestCallee: IsTestCallee,
 ): 'test' | 'step' | undefined {
   const path = calleePath(call.callee)
   const root = calleeRoot(call.callee)
@@ -77,7 +77,7 @@ function testApi(
 
 function callbackRole(
   fn: FunctionNode,
-  isTestCallee: IsTestCallee
+  isTestCallee: IsTestCallee,
 ): 'test' | 'step' | undefined {
   const call = fn.parent
   if (call.type !== 'CallExpression' || call.arguments[0] === fn) return
@@ -119,13 +119,13 @@ export const noConditionalTestLogic: Rule = {
     type: 'suggestion',
     docs: {
       description:
-        'Disallow conditionals and loops in a test body (docs/guidance/testing-principles.md)'
+        'Disallow conditionals and loops in a test body (docs/guidance/testing-principles.md)',
     },
     schema: [],
     messages: {
       conditional:
-        '{{construct}} in a test body. A branch is two tests, a loop over inputs is a table (it.each), a loop over outputs is one assertion on the whole collection, narrowing is assert.exists.'
-    }
+        '{{construct}} in a test body. A branch is two tests, a loop over inputs is a table (it.each), a loop over outputs is one assertion on the whole collection, narrowing is assert.exists.',
+    },
   },
   create(context) {
     function resolve(id: IdentifierNode) {
@@ -142,7 +142,7 @@ export const noConditionalTestLogic: Rule = {
     }
     function isTestCallee(
       id: IdentifierNode,
-      seen = new Set<unknown>()
+      seen = new Set<unknown>(),
     ): boolean {
       const variable = resolve(id)
       const definition = variable?.defs.at(0)
@@ -194,7 +194,7 @@ export const noConditionalTestLogic: Rule = {
         ) {
           check(node, callee.property.name)
         }
-      }
+      },
     }
-  }
+  },
 }

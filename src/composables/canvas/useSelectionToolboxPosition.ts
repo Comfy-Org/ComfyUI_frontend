@@ -3,7 +3,7 @@ import {
   useElementBounding,
   useEventListener,
   usePreferredReducedMotion,
-  useTransition
+  useTransition,
 } from '@vueuse/core'
 import { computed, onUnmounted, ref, watch, watchEffect } from 'vue'
 import type { Ref } from 'vue'
@@ -15,7 +15,7 @@ import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import type {
   ReadOnlyRect,
   Rect,
-  Point2D as Point
+  Point2D as Point,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { getSelectedLinksAnchor } from '@/lib/litegraph/src/canvas/linkSelection'
 import { LGraphGroup, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -35,7 +35,7 @@ let moreOptionsWasOpenBeforeDrag = false
 let moreOptionsSelectionSignature: string | null = null
 
 function buildSelectionSignature(
-  store: ReturnType<typeof useCanvasStore>
+  store: ReturnType<typeof useCanvasStore>,
 ): string | null {
   const c = store.canvas
   if (!c) return null
@@ -48,7 +48,7 @@ function buildSelectionSignature(
 }
 
 function currentSelectionMatchesSignature(
-  store: ReturnType<typeof useCanvasStore>
+  store: ReturnType<typeof useCanvasStore>,
 ) {
   if (!moreOptionsSelectionSignature) return false
   return buildSelectionSignature(store) === moreOptionsSelectionSignature
@@ -68,7 +68,7 @@ const LINK_ANCHOR_GAP = 10
 
 export function useSelectionToolboxPosition(
   toolboxRef: Ref<HTMLElement | undefined>,
-  lift: Ref<number>
+  lift: Ref<number>,
 ) {
   const canvasStore = useCanvasStore()
   const lgCanvas = canvasStore.getCanvas()
@@ -81,9 +81,9 @@ export function useSelectionToolboxPosition(
   const motionPreference = usePreferredReducedMotion()
   const easedLift = useTransition(lift, {
     duration: computed(() =>
-      motionPreference.value === 'reduce' ? 0 : LIFT_DURATION_MS
+      motionPreference.value === 'reduce' ? 0 : LIFT_DURATION_MS,
     ),
-    easing: TransitionPresets.easeOutQuint
+    easing: TransitionPresets.easeOutQuint,
   })
   const isLifted = computed(() => lift.value !== 0 || easedLift.value !== 0)
   let anchoredItems: ReadonlySet<Positionable> = new Set()
@@ -94,7 +94,7 @@ export function useSelectionToolboxPosition(
     'litegraph:dragging-items-changed',
     (event: CustomEvent<{ dragging: boolean }>) => {
       isDraggingLiteGraphItems.value = event.detail.dragging
-    }
+    },
   )
 
   const worldPosition = ref({ x: 0, y: 0 })
@@ -102,7 +102,7 @@ export function useSelectionToolboxPosition(
   const visible = ref(false)
 
   const { left: canvasLeft, top: canvasTop } = useElementBounding(
-    lgCanvas.canvas
+    lgCanvas.canvas,
   )
 
   const isDragging = computed((): boolean => {
@@ -116,13 +116,13 @@ export function useSelectionToolboxPosition(
       [...items].flatMap((item) =>
         item instanceof LGraphNode || item instanceof LGraphGroup
           ? [getSelectionBounds(item)]
-          : []
-      )
+          : [],
+      ),
     )
     return bounds
       ? {
           x: bounds.x + bounds.width / 2,
-          y: bounds.y - SELECTION_BOUNDS_PADDING
+          y: bounds.y - SELECTION_BOUNDS_PADDING,
         }
       : undefined
   }
@@ -205,14 +205,14 @@ export function useSelectionToolboxPosition(
     [
       () => canvasStore.selectedItems,
       () => layoutStore.layoutVersion,
-      () => linkSelectionStore.selection
+      () => linkSelectionStore.selection,
     ],
     ([selectedItems], [previousSelectedItems]) => {
       if (selectedItems !== previousSelectedItems)
         handleSelectionMembershipChange()
       updateSelectionBounds()
     },
-    { immediate: true }
+    { immediate: true },
   )
   watch(
     () => moreOptionsOpen.value,
@@ -224,7 +224,7 @@ export function useSelectionToolboxPosition(
         if (moreOptionsRestorePending.value)
           moreOptionsRestorePending.value = false
       }
-    }
+    },
   )
 
   const handleDragStateChange = (dragging: boolean) => {
@@ -293,7 +293,7 @@ export function useSelectionToolboxPosition(
   })
 
   return {
-    visible
+    visible,
   }
 }
 

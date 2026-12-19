@@ -5,7 +5,7 @@ import { computed, shallowRef, watch } from 'vue'
 import type {
   PreviewSubscribeInput,
   PreviewSubscribeResult,
-  SubscriptionPreview
+  SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
 import { usePreviewSubscribe } from '@comfyorg/account-ui/billing'
 import type { BillingAddress } from '@comfyorg/ingest-types'
@@ -25,7 +25,7 @@ function quoteAddress(value: StripeBillingAddress): BillingAddress {
     city: value.city,
     state: value.state,
     postal_code: value.postal_code,
-    country: value.country
+    country: value.country,
   }
 }
 
@@ -47,7 +47,7 @@ export function useCheckoutTaxQuote(scope: () => string) {
   const ready = computed(
     () =>
       !requiresAddress.value ||
-      (state.value.kind === 'rated' && !subscription.loading.value)
+      (state.value.kind === 'rated' && !subscription.loading.value),
   )
   const failed = computed(() => state.value.kind === 'failed')
   const schedule = useDebounceFn((refresh: () => void) => refresh(), 250)
@@ -55,7 +55,7 @@ export function useCheckoutTaxQuote(scope: () => string) {
 
   function quote(
     input: PreviewSubscribeInput,
-    intent?: 'promotion'
+    intent?: 'promotion',
   ): Promise<PreviewSubscribeResult> {
     const mine = ++generation
     if (!requiresAddress.value) return subscription.quote(input)
@@ -65,7 +65,7 @@ export function useCheckoutTaxQuote(scope: () => string) {
 
   function acceptPrice(
     price: SubscriptionPreview,
-    requested: BillingAddress | undefined
+    requested: BillingAddress | undefined,
   ): PreviewSubscribeResult {
     if (!requiresSubscriptionTax(price)) {
       schedule.cancel()
@@ -87,12 +87,12 @@ export function useCheckoutTaxQuote(scope: () => string) {
   async function quoteAddressInput(
     input: PreviewSubscribeInput,
     mine: number,
-    intent?: 'promotion'
+    intent?: 'promotion',
   ): Promise<PreviewSubscribeResult> {
     const requested = address.value
     const result = await subscription.quote({
       ...input,
-      ...(requested === undefined ? {} : { billingAddress: requested })
+      ...(requested === undefined ? {} : { billingAddress: requested }),
     })
     if (mine !== generation) return { status: 'error', code: 'SUPERSEDED' }
     if (requested !== address.value) {
@@ -110,7 +110,7 @@ export function useCheckoutTaxQuote(scope: () => string) {
 
   function change(
     value: StripeBillingAddress | undefined,
-    refresh: () => void
+    refresh: () => void,
   ) {
     if (!requiresAddress.value) return
     const next = value && quoteAddress(value)
@@ -139,6 +139,6 @@ export function useCheckoutTaxQuote(scope: () => string) {
     change,
     reset,
     loading: subscription.loading,
-    failure: subscription.failure
+    failure: subscription.failure,
   }
 }

@@ -18,11 +18,11 @@ function fsProbeUrl(baseUrl: string, projectRoot: string): string {
 
 async function servesThisCheckout(
   baseUrl: string,
-  projectRoot: string
+  projectRoot: string,
 ): Promise<boolean | undefined> {
   try {
     const res = await fetch(fsProbeUrl(baseUrl, projectRoot), {
-      signal: AbortSignal.timeout(3000)
+      signal: AbortSignal.timeout(3000),
     })
     if (res.ok) return true
     if (res.status === 403 || res.status === 404) return false
@@ -40,7 +40,7 @@ export type DevServerProbe =
 
 export async function probeDevServer(
   url: string,
-  projectRoot?: string
+  projectRoot?: string,
 ): Promise<DevServerProbe> {
   let body: string
   try {
@@ -63,7 +63,7 @@ export async function probeDevServer(
 
 export function differentCheckoutInstructions(
   port: number,
-  projectRoot: string
+  projectRoot: string,
 ): string[] {
   return [
     `The dev server on :${port} was started from another folder, so it is`,
@@ -79,14 +79,14 @@ export function differentCheckoutInstructions(
     '  COMFY_TEST_DEV_PORT=5174 pnpm comfy-test record',
     '',
     'Note: do not write `pnpm dev -- --port`. Vite ignores everything',
-    'after a bare `--`, and silently picks a different port instead.'
+    'after a bare `--`, and silently picks a different port instead.',
   ]
 }
 
 export async function checkDevServer(
   url = devServerUrl(),
   projectRoot?: string,
-  autoStartScript?: string
+  autoStartScript?: string,
 ): Promise<CheckResult> {
   const port = devServerPort()
   const probe = await probeDevServer(url, projectRoot)
@@ -105,7 +105,7 @@ export async function checkDevServer(
       '',
       `Then wait for it to show "Local: http://localhost:${port}"`,
       '',
-      `If you run it on a different port, set COMFY_TEST_DEV_PORT=<port>.`
+      `If you run it on a different port, set COMFY_TEST_DEV_PORT=<port>.`,
     ]
     info(instructions)
     return { name: NAME, ok: false, installInstructions: instructions }
@@ -119,14 +119,14 @@ export async function checkDevServer(
       '',
       'Stop whatever owns that port, then run:',
       '',
-      '  pnpm dev'
+      '  pnpm dev',
     ]
     info(instructions)
     return {
       name: NAME,
       ok: false,
       version: url,
-      installInstructions: instructions
+      installInstructions: instructions,
     }
   }
 
@@ -138,7 +138,7 @@ export async function checkDevServer(
       name: NAME,
       ok: false,
       version: url,
-      installInstructions: instructions
+      installInstructions: instructions,
     }
   }
 

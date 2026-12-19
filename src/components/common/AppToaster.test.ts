@@ -15,14 +15,14 @@ function renderToaster(
     g: { close: 'Close' },
     toastMessages: {
       notificationsLabel: 'Notification',
-      notificationsViewportLabel: 'Notifications ({hotkey})'
-    }
-  }
+      notificationsViewportLabel: 'Notifications ({hotkey})',
+    },
+  },
 ) {
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
-    messages: { en: messages }
+    messages: { en: messages },
   })
   return render(AppToaster, { global: { plugins: [i18n] } })
 }
@@ -34,8 +34,8 @@ function pressEscapePreventedUpstream() {
     new KeyboardEvent('keydown', {
       bubbles: true,
       cancelable: true,
-      key: 'Escape'
-    })
+      key: 'Escape',
+    }),
   )
   window.removeEventListener('keydown', prevent, { capture: true })
 }
@@ -49,7 +49,7 @@ describe('AppToaster', () => {
     toast.loading('Uploading')
     toast.error('Could not save', { description: 'Disk is full' })
     toast.warning('Pop-up blocked', {
-      action: { label: 'Try again', onClick: vi.fn() }
+      action: { label: 'Try again', onClick: vi.fn() },
     })
     await nextTick()
 
@@ -57,7 +57,7 @@ describe('AppToaster', () => {
     const assertive = screen.getByRole('alert', { name: 'Notification' })
     expect(polite).toHaveTextContent('SavedUploading')
     expect(assertive).toHaveTextContent(
-      'Could not save. Disk is fullPop-up blocked. Try again'
+      'Could not save. Disk is fullPop-up blocked. Try again',
     )
     expect(polite).toHaveAttribute('aria-atomic', 'false')
     expect(assertive).toHaveAttribute('aria-atomic', 'false')
@@ -69,7 +69,7 @@ describe('AppToaster', () => {
     toast.info('Uploaded')
     await nextTick()
     const announcement = screen.getByText('Uploaded', {
-      selector: '[role="status"] > p'
+      selector: '[role="status"] > p',
     })
 
     toast.held = true
@@ -78,7 +78,7 @@ describe('AppToaster', () => {
     await nextTick()
 
     expect(
-      screen.getByText('Uploaded', { selector: '[role="status"] > p' })
+      screen.getByText('Uploaded', { selector: '[role="status"] > p' }),
     ).toBe(announcement)
   })
 
@@ -91,20 +91,20 @@ describe('AppToaster', () => {
     await nextTick()
 
     expect(
-      screen.queryByText('Build is ready', { selector: '[role="status"] > p' })
+      screen.queryByText('Build is ready', { selector: '[role="status"] > p' }),
     ).toBeNull()
     expect(
-      screen.queryByText('Upload failed', { selector: '[role="alert"] > p' })
+      screen.queryByText('Upload failed', { selector: '[role="alert"] > p' }),
     ).toBeNull()
 
     release()
     await nextTick()
 
     expect(
-      screen.getByRole('status', { name: 'Notification' })
+      screen.getByRole('status', { name: 'Notification' }),
     ).toHaveTextContent('Build is ready')
     expect(
-      screen.getByRole('alert', { name: 'Notification' })
+      screen.getByRole('alert', { name: 'Notification' }),
     ).toHaveTextContent('Upload failed')
   })
 
@@ -114,24 +114,24 @@ describe('AppToaster', () => {
     toast.info('Uploaded')
     await nextTick()
     const announcement = screen.getByText('Uploaded', {
-      selector: '[role="status"] > p'
+      selector: '[role="status"] > p',
     })
 
     const release = toast.hold()
     toast.info('Build is ready')
     await nextTick()
     expect(
-      screen.getByRole('status', { name: 'Notification' })
+      screen.getByRole('status', { name: 'Notification' }),
     ).toHaveTextContent(/^Uploaded$/)
 
     release()
     await nextTick()
 
     expect(
-      screen.getByText('Uploaded', { selector: '[role="status"] > p' })
+      screen.getByText('Uploaded', { selector: '[role="status"] > p' }),
     ).toBe(announcement)
     expect(
-      screen.getAllByText('Uploaded', { selector: '[role="status"] > p' })
+      screen.getAllByText('Uploaded', { selector: '[role="status"] > p' }),
     ).toHaveLength(1)
   })
 
@@ -173,14 +173,14 @@ describe('AppToaster', () => {
 
     useToast().warning('Pop-up blocked', {
       action: { label: 'Try again', onClick },
-      description: 'Allow pop-ups and try again'
+      description: 'Allow pop-ups and try again',
     })
     await nextTick()
     await user.click(screen.getByRole('button', { name: 'Try again' }))
 
     expect(onClick).toHaveBeenCalledOnce()
     expect(screen.getByTestId('toast')).toHaveTextContent(
-      'Pop-up blockedAllow pop-ups and try again'
+      'Pop-up blockedAllow pop-ups and try again',
     )
   })
 
@@ -193,13 +193,13 @@ describe('AppToaster', () => {
     useToast().info('Extension added', {
       actions: [
         { label: 'Manage', onClick: manage },
-        { label: 'Disable', onClick: disable }
-      ]
+        { label: 'Disable', onClick: disable },
+      ],
     })
     await nextTick()
 
     expect(
-      screen.getByRole('status', { name: 'Notification' })
+      screen.getByRole('status', { name: 'Notification' }),
     ).toHaveTextContent('Extension added. Manage. Disable')
     await user.click(screen.getByRole('button', { name: 'Manage' }))
     expect(manage).toHaveBeenCalledOnce()
@@ -218,7 +218,7 @@ describe('AppToaster', () => {
 
     useToast().info('Extension added', {
       action: { label: 'Open', onClick: legacy },
-      actions: [{ label: 'Open', onClick: plural }]
+      actions: [{ label: 'Open', onClick: plural }],
     })
     await nextTick()
 
@@ -240,24 +240,24 @@ describe('AppToaster', () => {
     const malformedActions: unknown = [
       null,
       { label: 'Manage' },
-      { label: 'Keep', onClick: keep }
+      { label: 'Keep', onClick: keep },
     ]
     Reflect.apply(toast.info, toast, [
       'Extension added',
-      { actions: malformedActions }
+      { actions: malformedActions },
     ])
     const malformedActionsObject: unknown = {
       label: 'Open',
-      onClick: vi.fn()
+      onClick: vi.fn(),
     }
     Reflect.apply(toast.info, toast, [
       'Workflow saved',
-      { actions: malformedActionsObject }
+      { actions: malformedActionsObject },
     ])
     await nextTick()
 
     expect(
-      screen.getByRole('status', { name: 'Notification' })
+      screen.getByRole('status', { name: 'Notification' }),
     ).toHaveTextContent('Extension added. KeepWorkflow saved')
     expect(screen.getAllByTestId('toast')).toHaveLength(2)
     expect(screen.getAllByRole('button', { name: 'Keep' })).toHaveLength(1)
@@ -272,12 +272,12 @@ describe('AppToaster', () => {
     const malformedAction: unknown = { label: 'Retry' }
     Reflect.apply(toast.info, toast, [
       'Extension added',
-      { action: malformedAction }
+      { action: malformedAction },
     ])
     await nextTick()
 
     expect(
-      screen.getByRole('status', { name: 'Notification' })
+      screen.getByRole('status', { name: 'Notification' }),
     ).toHaveTextContent('Extension added')
     expect(screen.getAllByTestId('toast')).toHaveLength(1)
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
@@ -288,8 +288,8 @@ describe('AppToaster', () => {
       g: { close: 'Fermer' },
       toastMessages: {
         notificationsLabel: 'Notification FR',
-        notificationsViewportLabel: 'Notifications FR ({hotkey})'
-      }
+        notificationsViewportLabel: 'Notifications FR ({hotkey})',
+      },
     })
 
     useToast().info('Enregistré')
@@ -297,10 +297,10 @@ describe('AppToaster', () => {
 
     expect(screen.getByRole('button', { name: 'Fermer' })).toBeInTheDocument()
     expect(
-      screen.getByRole('region', { name: 'Notifications FR (F8)' })
+      screen.getByRole('region', { name: 'Notifications FR (F8)' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('status', { name: 'Notification FR' })
+      screen.getByRole('status', { name: 'Notification FR' }),
     ).toHaveTextContent('Enregistré')
 
     await userEvent.click(screen.getByRole('button', { name: 'Fermer' }))
@@ -313,7 +313,7 @@ describe('AppToaster', () => {
     await nextTick()
     render({
       template:
-        '<section class="fixed z-overlay" data-testid="existing-overlay" />'
+        '<section class="fixed z-overlay" data-testid="existing-overlay" />',
     })
     await nextTick()
 
@@ -343,7 +343,7 @@ describe('AppToaster', () => {
 
   it.for([
     { name: 'a sticky replacement', elapsed: 0, replacement: undefined },
-    { name: 'a reissued timed notification', elapsed: 2500, replacement: 3000 }
+    { name: 'a reissued timed notification', elapsed: 2500, replacement: 3000 },
   ])(
     'gives $name of an id a fresh lifetime',
     async ({ elapsed, replacement }) => {
@@ -360,7 +360,7 @@ describe('AppToaster', () => {
       await nextTick()
 
       expect(screen.getByTestId('toast')).toHaveTextContent('Upload failed')
-    }
+    },
   )
 
   it('automatically dismisses a timed notification', async () => {
@@ -384,7 +384,7 @@ describe('AppToaster', () => {
         const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
         await user.hover(screen.getByTestId('toast'))
         await user.click(screen.getByRole('button', { name: 'Close' }))
-      }
+      },
     },
     {
       name: 'the last notification was dismissed while the window was blurred',
@@ -393,8 +393,8 @@ describe('AppToaster', () => {
         useToast().dismiss(id)
         await nextTick()
         window.dispatchEvent(new Event('focus'))
-      }
-    }
+      },
+    },
   ])('times out later notifications after $name', async ({ pauseAndEmpty }) => {
     renderToaster()
     const id = useToast().loading('Waiting for payment')
@@ -441,7 +441,7 @@ describe('AppToaster', () => {
     await user.keyboard('{Escape}')
 
     expect(
-      screen.getAllByTestId('toast').map((element) => element.textContent)
+      screen.getAllByTestId('toast').map((element) => element.textContent),
     ).toEqual(['First', 'Second'])
   })
 
@@ -454,7 +454,7 @@ describe('AppToaster', () => {
     const event = new KeyboardEvent('keydown', {
       bubbles: true,
       cancelable: true,
-      key: 'Escape'
+      key: 'Escape',
     })
     window.dispatchEvent(event)
 
@@ -511,7 +511,7 @@ describe('AppToaster', () => {
       { coords: { x: 0, y: 0 }, keys: '[MouseLeft>]', target: notification },
       { coords: { x: 10, y: 0 } },
       { coords: { x: 80, y: 0 } },
-      { keys: '[/MouseLeft]' }
+      { keys: '[/MouseLeft]' },
     ])
     await nextTick()
 

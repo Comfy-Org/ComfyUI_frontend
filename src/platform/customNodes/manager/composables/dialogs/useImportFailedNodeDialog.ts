@@ -20,7 +20,7 @@ export function useImportFailedNodeDialog() {
     options: {
       conflictedPackages?: ConflictDetectionResult[]
       dialogComponentProps?: DialogComponentProps
-    } = {}
+    } = {},
   ) {
     const { dialogComponentProps, conflictedPackages = [] } = options
 
@@ -31,11 +31,11 @@ export function useImportFailedNodeDialog() {
       component: ImportFailedNodeContent,
       dialogComponentProps,
       props: {
-        conflictedPackages
+        conflictedPackages,
       },
       footerProps: {
-        conflictedPackages
-      }
+        conflictedPackages,
+      },
     })
   }
 

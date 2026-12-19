@@ -16,7 +16,7 @@ import {
   promptDraft,
   promptInsertionPoint,
   promptInsertionPosition,
-  promptTextOffset
+  promptTextOffset,
 } from './inlinePrompt'
 
 function pastedSkillChip(dataset: Record<string, string>, label: string) {
@@ -34,28 +34,28 @@ describe('inline prompt', () => {
     ['src', 3, undefined],
     ['src ', 4, { name: 'portrait', suffix: ' next' }],
     ['line\n', 5, { name: 'portrait', suffix: ' next' }],
-    ['src', 0, { name: 'portrait', suffix: ' next' }]
+    ['src', 0, { name: 'portrait', suffix: ' next' }],
   ] as const)(
     'accepts a pasted skill command only at the text start or after whitespace: %j at %i',
     ([text, offset, expected]) => {
       const doc = promptDocument({
         text,
         references: [
-          { kind: 'workflow', id: 'ref', name: 'Reference', textOffset: 0 }
-        ]
+          { kind: 'workflow', id: 'ref', name: 'Reference', textOffset: 0 },
+        ],
       })
       const position = promptDocumentPosition(doc, offset)
       expect(pastedSkillCommand(doc, position, '/portrait next')).toEqual(
-        expected
+        expected,
       )
-    }
+    },
   )
 
   it.for([
     { textOffset: 0, referenceIndex: 0, position: 0 },
     { textOffset: 0, referenceIndex: 1, position: 1 },
     { textOffset: 1, referenceIndex: 1, position: 2 },
-    { textOffset: 1, referenceIndex: 2, position: 3 }
+    { textOffset: 1, referenceIndex: 2, position: 3 },
   ])(
     'maps the caret $textOffset/$referenceIndex beside adjacent chips to position $position',
     ({ textOffset, referenceIndex, position }) => {
@@ -63,18 +63,18 @@ describe('inline prompt', () => {
         text: ' ',
         references: [
           { kind: 'workflow', id: 'a', name: 'A', textOffset: 0 },
-          { kind: 'workflow', id: 'b', name: 'B', textOffset: 1 }
-        ]
+          { kind: 'workflow', id: 'b', name: 'B', textOffset: 1 },
+        ],
       })
 
       expect(promptInsertionPosition(doc, { textOffset, referenceIndex })).toBe(
-        position
+        position,
       )
       expect(promptInsertionPoint(doc, position)).toEqual({
         textOffset,
-        referenceIndex
+        referenceIndex,
       })
-    }
+    },
   )
 
   it('round-trips a scoped skill and its pending paste resolution beside a workflow', () => {
@@ -88,9 +88,9 @@ describe('inline prompt', () => {
           description: 'Private\nDescription',
           scope: 'user-a/workspace-a',
           resolvePastedName: true,
-          textOffset: 10
-        }
-      ]
+          textOffset: 10,
+        },
+      ],
     }
     expect(promptDraft(promptDocument(draft))).toEqual(draft)
   })
@@ -104,7 +104,7 @@ describe('inline prompt', () => {
           id: 'workflow-reference',
           name: 'Reference workflow',
           unavailable: true,
-          textOffset: 0
+          textOffset: 0,
         },
         {
           kind: 'node',
@@ -116,10 +116,10 @@ describe('inline prompt', () => {
             hostPath: ['71'],
             locatorId: createNodeLocatorId(
               'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
-              toNodeId('12')
-            )
+              toNodeId('12'),
+            ),
           },
-          textOffset: 10
+          textOffset: 10,
         },
         {
           kind: 'skill',
@@ -127,9 +127,9 @@ describe('inline prompt', () => {
           description: 'Private\nDescription',
           scope: 'user-a/workspace-a',
           resolvePastedName: true,
-          textOffset: 10
-        }
-      ]
+          textOffset: 10,
+        },
+      ],
     }
 
     expect(promptDraft(promptDocument(draft))).toEqual(draft)
@@ -149,7 +149,7 @@ describe('inline prompt', () => {
     expect(doc.firstChild?.attrs).toEqual({
       id: 'workflow-B',
       name: ' Reference B ',
-      unavailable: true
+      unavailable: true,
     })
   })
 
@@ -158,7 +158,7 @@ describe('inline prompt', () => {
     (name) => {
       const prompt = pastedSkillChip(
         { skillName: name, skillDescription: 'Original\nDescription' },
-        `/${name}`
+        `/${name}`,
       )
       expect(prompt.references).toEqual([
         {
@@ -166,32 +166,32 @@ describe('inline prompt', () => {
           name,
           description: 'Original\nDescription',
           scope: '',
-          textOffset: 0
-        }
+          textOffset: 0,
+        },
       ])
-    }
+    },
   )
 
   it.for([
     [
       { skillName: 'a'.repeat(65), skillDescription: 'x' },
-      `/${'a'.repeat(65)}`
+      `/${'a'.repeat(65)}`,
     ],
     [
       { skillName: 'portrait', skillDescription: 'a'.repeat(1025) },
-      '/portrait'
+      '/portrait',
     ],
     [{ skillName: '..', skillDescription: 'x' }, '/..'],
     [{ skillName: 'portrait' }, '/portrait'],
-    [{ skillName: 'portrait', skillDescription: 'x' }, '/different']
+    [{ skillName: 'portrait', skillDescription: 'x' }, '/different'],
   ] as const)(
     'keeps malformed rich skill metadata as readable text: %j',
     ([dataset, label]) => {
       expect(pastedSkillChip(dataset, label)).toEqual({
         text: label,
-        references: []
+        references: [],
       })
-    }
+    },
   )
 
   it.for([true, false])(
@@ -209,9 +209,9 @@ describe('inline prompt', () => {
               title: 'KSampler',
               locatorId: createNodeLocatorId(
                 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
-                toNodeId('12')
-              )
-            }
+                toNodeId('12'),
+              ),
+            },
           },
           {
             kind: 'asset',
@@ -221,14 +221,14 @@ describe('inline prompt', () => {
               name: 'source.png',
               ref: uploading ? '' : 'uploaded.png',
               previewUrl: 'blob:source',
-              ...(uploading ? { uploading: true } : {})
-            }
-          }
-        ]
+              ...(uploading ? { uploading: true } : {}),
+            },
+          },
+        ],
       }
 
       expect(promptDraft(promptDocument(draft))).toEqual(draft)
-    }
+    },
   )
 
   it.for(['video', 'audio'] as const)(
@@ -247,13 +247,13 @@ describe('inline prompt', () => {
               mediaKind,
               mediaUrl: 'blob:media',
               previewUrl: '/poster.png',
-              uploading: true
-            }
-          }
-        ]
+              uploading: true,
+            },
+          },
+        ],
       }
       expect(promptDraft(promptDocument(draft))).toEqual(draft)
-    }
+    },
   )
 
   it('restores references before, between and after text, including adjacent tokens', () => {
@@ -266,17 +266,17 @@ describe('inline prompt', () => {
           id: 'b',
           name: 'B',
           textOffset: 7,
-          unavailable: true
+          unavailable: true,
         },
         { kind: 'workflow', id: 'c', name: 'C', textOffset: 7 },
-        { kind: 'workflow', id: 'd', name: 'D', textOffset: 15 }
-      ]
+        { kind: 'workflow', id: 'd', name: 'D', textOffset: 15 },
+      ],
     }
     const doc = promptDocument(draft)
     expect(
       doc.textBetween(0, doc.content.size, '', (node) =>
-        String(node.attrs.name)
-      )
+        String(node.attrs.name),
+      ),
     ).toBe('Abefore BC😀\nafterD')
     expect(promptDraft(doc)).toEqual(draft)
   })
@@ -285,13 +285,13 @@ describe('inline prompt', () => {
     let state = EditorState.create({
       doc: promptDocument({
         text: 'before  after',
-        references: [{ kind: 'workflow', id: 'b', name: 'B', textOffset: 7 }]
-      })
+        references: [{ kind: 'workflow', id: 'b', name: 'B', textOffset: 7 }],
+      }),
     })
     state = state.apply(state.tr.insertText('new ', 0))
     expect(promptDraft(state.doc)).toEqual({
       text: 'new before  after',
-      references: [{ kind: 'workflow', id: 'b', name: 'B', textOffset: 11 }]
+      references: [{ kind: 'workflow', id: 'b', name: 'B', textOffset: 11 }],
     })
     const afterToken = promptDocumentPosition(state.doc, 11)
     expect(promptTextOffset(state.doc, afterToken)).toBe(11)
@@ -307,13 +307,13 @@ describe('inline prompt', () => {
           text: restored.text,
           references: restored.references.map((reference) => ({
             ...reference,
-            kind: 'workflow'
-          }))
-        })
-      )
+            kind: 'workflow',
+          })),
+        }),
+      ),
     ).toEqual({
       text: 'prompt',
-      references: [{ kind: 'workflow', id: 'b', name: 'B', textOffset: 0 }]
+      references: [{ kind: 'workflow', id: 'b', name: 'B', textOffset: 0 }],
     })
   })
 })

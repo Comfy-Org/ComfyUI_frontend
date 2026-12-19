@@ -10,17 +10,17 @@ const i18n = createI18n({
   messages: {
     en: {
       g: { searchPlaceholder: 'Search', clear: 'Clear' },
-      rightSidePanel: { favorites: 'Favorites', favoritesNone: 'No favorites' }
-    }
-  }
+      rightSidePanel: { favorites: 'Favorites', favoritesNone: 'No favorites' },
+    },
+  },
 })
 
 function renderTab() {
   return render(TabGlobalParameters, {
     global: {
       plugins: [i18n],
-      stubs: { SectionWidgets: true }
-    }
+      stubs: { SectionWidgets: true },
+    },
   })
 }
 

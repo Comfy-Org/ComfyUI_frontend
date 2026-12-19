@@ -62,14 +62,14 @@ if (isMainModule(import.meta.url)) {
 
   const report = await buildBundleReport(
     currDir,
-    path.resolve('temp/size-prev')
+    path.resolve('temp/size-prev'),
   )
   process.stdout.write(renderReport(report))
 }
 
 export async function buildBundleReport(
   currDir: string,
-  prevDir: string
+  prevDir: string,
 ): Promise<BundleReport> {
   const filterFiles = (files: string[]) =>
     files.filter((file) => file.endsWith('.json'))
@@ -88,9 +88,9 @@ export async function buildBundleReport(
     metrics: {
       current: createMetrics(),
       baseline: createMetrics(),
-      diff: createMetrics()
+      diff: createMetrics(),
     },
-    counts: createCounts()
+    counts: createCounts(),
   }
 
   for (const file of fileList) {
@@ -132,18 +132,18 @@ export async function buildBundleReport(
       curr,
       prev,
       diff: diffMetrics,
-      status
+      status,
     })
   }
 
   const sortedCategories = Array.from(categories.values()).sort(
-    (a, b) => a.order - b.order
+    (a, b) => a.order - b.order,
   )
 
   return {
     categories: sortedCategories,
     overall,
-    hasBaseline: baselineFiles.length > 0
+    hasBaseline: baselineFiles.length > 0,
   }
 }
 
@@ -180,7 +180,7 @@ function renderSummary(report: BundleReport): string {
   const lines = ['**Summary**']
 
   const rawLineParts = [
-    `- Raw size: ${prettyBytes(overall.metrics.current.size)}`
+    `- Raw size: ${prettyBytes(overall.metrics.current.size)}`,
   ]
   if (hasBaseline) {
     rawLineParts.push(`baseline ${prettyBytes(overall.metrics.baseline.size)}`)
@@ -196,14 +196,14 @@ function renderSummary(report: BundleReport): string {
   lines.push(gzipLineParts.join(' '))
 
   const brotliLineParts = [
-    `- Brotli: ${prettyBytes(overall.metrics.current.brotli)}`
+    `- Brotli: ${prettyBytes(overall.metrics.current.brotli)}`,
   ]
   if (hasBaseline) {
     brotliLineParts.push(
-      `baseline ${prettyBytes(overall.metrics.baseline.brotli)}`
+      `baseline ${prettyBytes(overall.metrics.baseline.brotli)}`,
     )
     brotliLineParts.push(
-      `— ${formatDiffIndicator(overall.metrics.diff.brotli)}`
+      `— ${formatDiffIndicator(overall.metrics.diff.brotli)}`,
     )
   }
   lines.push(brotliLineParts.join(' '))
@@ -230,7 +230,7 @@ function renderSummary(report: BundleReport): string {
 
   if (!hasBaseline) {
     lines.push(
-      '_Baseline artifact not found; showing current bundle sizes only._'
+      '_Baseline artifact not found; showing current bundle sizes only._',
     )
   }
 
@@ -242,7 +242,7 @@ function renderCategoryGlance(report: BundleReport): string {
   const relevant = categories.filter(
     (category) =>
       category.metrics.current.size > 0 ||
-      (hasBaseline && category.metrics.baseline.size > 0)
+      (hasBaseline && category.metrics.baseline.size > 0),
   )
 
   if (relevant.length === 0) return ''
@@ -301,7 +301,7 @@ function renderCategoryDetails(report: BundleReport): string {
 
 function renderCategoryBlock(
   category: CategoryReport,
-  hasBaseline: boolean
+  hasBaseline: boolean,
 ): string {
   const lines = ['<details>']
   const currentStr = prettyBytes(category.metrics.current.size)
@@ -309,7 +309,7 @@ function renderCategoryBlock(
 
   if (hasBaseline) {
     summaryParts.push(
-      ` (baseline ${prettyBytes(category.metrics.baseline.size)}) • ${formatDiffIndicator(category.metrics.diff.size)}`
+      ` (baseline ${prettyBytes(category.metrics.baseline.size)}) • ${formatDiffIndicator(category.metrics.diff.size)}`,
     )
   }
 
@@ -334,7 +334,7 @@ function renderCategoryBlock(
 
   // Filter out unchanged bundles to keep report within GitHub's 65k char limit
   const changedBundles = category.bundles.filter(
-    (b) => b.status !== 'unchanged'
+    (b) => b.status !== 'unchanged',
   )
   const unchangedCount = category.bundles.length - changedBundles.length
 
@@ -353,7 +353,7 @@ function renderCategoryBlock(
           formatSize(bundle.curr?.size),
           formatDiffIndicator(bundle.diff.size),
           formatDiffIndicator(bundle.diff.gzip),
-          formatDiffIndicator(bundle.diff.brotli)
+          formatDiffIndicator(bundle.diff.brotli),
         ]
       }
 
@@ -361,7 +361,7 @@ function renderCategoryBlock(
         formatFileLabel(bundle),
         formatSize(bundle.curr?.size),
         formatSize(bundle.curr?.gzip),
-        formatSize(bundle.curr?.brotli)
+        formatSize(bundle.curr?.brotli),
       ]
     })
 
@@ -391,7 +391,7 @@ function renderCategoryBlock(
 
 function ensureCategoryEntry(
   categories: Map<string, CategoryReport>,
-  categoryName: string
+  categoryName: string,
 ): CategoryReport {
   const existing = categories.get(categoryName)
   if (existing) return existing
@@ -404,10 +404,10 @@ function ensureCategoryEntry(
     metrics: {
       current: createMetrics(),
       baseline: createMetrics(),
-      diff: createMetrics()
+      diff: createMetrics(),
     },
     counts: createCounts(),
-    bundles: []
+    bundles: [],
   }
   categories.set(categoryName, created)
   return created
@@ -418,7 +418,7 @@ function toMetrics(bundle: BundleSize | undefined): SizeMetrics {
   return {
     size: bundle.size,
     gzip: bundle.gzip,
-    brotli: bundle.brotli
+    brotli: bundle.brotli,
   }
 }
 
@@ -434,12 +434,12 @@ function addMetrics(target: SizeMetrics, source: SizeMetrics) {
 
 function subtractMetrics(
   current: SizeMetrics,
-  baseline: SizeMetrics
+  baseline: SizeMetrics,
 ): SizeMetrics {
   return {
     size: current.size - baseline.size,
     gzip: current.gzip - baseline.gzip,
-    brotli: current.brotli - baseline.brotli
+    brotli: current.brotli - baseline.brotli,
   }
 }
 
@@ -454,7 +454,7 @@ function incrementStatus(counts: CountSummary, status: BundleStatus) {
 function getStatus(
   curr: BundleSize | undefined,
   prev: BundleSize | undefined,
-  sizeDiff: number
+  sizeDiff: number,
 ): BundleStatus {
   if (curr && prev) {
     if (sizeDiff > 0) return 'increased'
@@ -492,7 +492,7 @@ function formatDiffIndicator(diff: number): string {
 }
 
 async function readBundleSize(
-  filePath: string
+  filePath: string,
 ): Promise<BundleSize | undefined> {
   if (!existsSync(filePath)) return undefined
   return bundleSizeSchema.parse(JSON.parse(await readFile(filePath, 'utf-8')))

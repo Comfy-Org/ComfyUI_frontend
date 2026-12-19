@@ -13,16 +13,16 @@ vi.mock(import('@/platform/workspace/composables/useWorkspaceUI'))
 const flags = vi.hoisted(() => ({ unifiedBillingSettingsEnabled: false }))
 vi.mock(import('@/composables/useFeatureFlags'), () => ({
   useFeatureFlags: () =>
-    fromPartial<ReturnType<typeof useFeatureFlags>>({ flags })
+    fromPartial<ReturnType<typeof useFeatureFlags>>({ flags }),
 }))
 
 const SettingsHeader = defineComponent({
   setup() {
     return () =>
       h('header', { 'data-testid': 'settings-header' }, [
-        h('div', { id: 'settings-header-controls' })
+        h('div', { id: 'settings-header-controls' }),
       ])
-  }
+  },
 })
 
 function renderInHeader() {
@@ -30,7 +30,7 @@ function renderInHeader() {
     defineComponent({
       setup() {
         return () => [h(SettingsHeader), h(WorkspaceHeaderMenu)]
-      }
+      },
     }),
     {
       global: {
@@ -38,11 +38,11 @@ function renderInHeader() {
           WorkspaceMenuButton: {
             props: ['variant'],
             template:
-              '<button aria-label="workspace-menu" :data-variant="variant" />'
-          }
-        }
-      }
-    }
+              '<button aria-label="workspace-menu" :data-variant="variant" />',
+          },
+        },
+      },
+    },
   )
 }
 
@@ -57,8 +57,8 @@ describe('WorkspaceHeaderMenu', () => {
 
     expect(
       await within(screen.getByTestId('settings-header')).findByLabelText(
-        'workspace-menu'
-      )
+        'workspace-menu',
+      ),
     ).toBeInTheDocument()
   })
 
@@ -76,7 +76,7 @@ describe('WorkspaceHeaderMenu', () => {
     renderInHeader()
 
     expect(await screen.findByLabelText('workspace-menu')).not.toHaveAttribute(
-      'data-variant'
+      'data-variant',
     )
   })
 
@@ -87,7 +87,7 @@ describe('WorkspaceHeaderMenu', () => {
 
     expect(await screen.findByLabelText('workspace-menu')).toHaveAttribute(
       'data-variant',
-      'textonly'
+      'textonly',
     )
   })
 })

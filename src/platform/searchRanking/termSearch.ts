@@ -22,7 +22,7 @@ export type TermMatch = 'literal' | 'typo' | 'approximate'
 export const termMatches: readonly TermMatch[] = [
   'literal',
   'typo',
-  'approximate'
+  'approximate',
 ]
 
 const approximateThreshold = 0.3
@@ -60,11 +60,11 @@ function toSearchText(value: string): SearchText {
         ...toWords(plain, /[^\p{L}\p{N}]+/u),
         ...toWords(
           plain,
-          /[^\p{L}\p{N}]+|(?<=\p{Ll})(?=\p{Lu})|(?<=\p{Lu})(?=\p{Lu}\p{Ll})/u
-        )
-      ])
+          /[^\p{L}\p{N}]+|(?<=\p{Ll})(?=\p{Lu})|(?<=\p{Lu})(?=\p{Lu}\p{Ll})/u,
+        ),
+      ]),
     ],
-    charMask: charMaskOf(compact)
+    charMask: charMaskOf(compact),
   }
 }
 
@@ -102,7 +102,7 @@ function toSearchTerms(query: string): SearchTerm[] {
         charBits:
           term.compact.length <= bitParallelLimit
             ? reversedCharBits(term.compact)
-            : undefined
+            : undefined,
       }
     })
 }
@@ -120,7 +120,7 @@ function resetEditRows(width: number): Int32Array {
 function editDistanceToPrefix(
   term: string,
   word: string,
-  limit: number
+  limit: number,
 ): number {
   const width = word.length + 1
   let previous = resetEditRows(width)
@@ -136,7 +136,7 @@ function editDistanceToPrefix(
       let value = Math.min(
         previous[j] + 1,
         current[j - 1] + 1,
-        previous[j - 1] + (termChar === wordChar ? 0 : 1)
+        previous[j - 1] + (termChar === wordChar ? 0 : 1),
       )
       if (
         j > 1 &&
@@ -154,7 +154,7 @@ function editDistanceToPrefix(
     previous,
     word,
     term.charCodeAt(term.length - 1),
-    limit
+    limit,
   )
 }
 
@@ -162,7 +162,7 @@ function distanceEndingOn(
   row: Int32Array,
   word: string,
   letter: number,
-  limit: number
+  limit: number,
 ): number {
   let distance = limit + 1
   for (let j = 1; j <= word.length; j++)
@@ -180,7 +180,7 @@ function placedScore(
   distance: number,
   termLength: number,
   window: number,
-  end: number
+  end: number,
 ): number {
   return (
     distance / termLength + Math.max(0, window - end - 1) / approximateDistance
@@ -190,7 +190,7 @@ function placedScore(
 function bitParallelScore(
   bits: CharBits,
   termLength: number,
-  field: string
+  field: string,
 ): number {
   const window = approximateWindow(termLength, field.length)
   const highBit = 1 << (termLength - 1)
@@ -216,7 +216,7 @@ function bitParallelScore(
 
 function matchesApproximately(
   term: SearchTerm,
-  fields: readonly SearchText[]
+  fields: readonly SearchText[],
 ): boolean {
   const { compact, charBits } = term
   if (!charBits) return false
@@ -225,7 +225,7 @@ function matchesApproximately(
     (field) =>
       bitCount(term.charMask & ~field.charMask) <= maxEdits &&
       bitParallelScore(charBits, compact.length, field.compact) <=
-        approximateThreshold
+        approximateThreshold,
   )
 }
 
@@ -237,12 +237,13 @@ function isSubsequence(term: string, word: string): boolean {
 
 function abbreviatesWord(
   term: SearchTerm,
-  fields: readonly SearchText[]
+  fields: readonly SearchText[],
 ): boolean {
   return fields.some((field) =>
     field.words.some(
-      (word) => word[0] === term.compact[0] && isSubsequence(term.compact, word)
-    )
+      (word) =>
+        word[0] === term.compact[0] && isSubsequence(term.compact, word),
+    ),
   )
 }
 
@@ -254,12 +255,12 @@ interface TermsMatch {
 function matchTerm(
   term: SearchTerm,
   fields: readonly SearchText[],
-  approximate: boolean
+  approximate: boolean,
 ): TermsMatch | undefined {
   const literal = fields.some(
     (field) =>
       field.text.includes(term.text) ||
-      (term.compact !== '' && field.compact.includes(term.compact))
+      (term.compact !== '' && field.compact.includes(term.compact)),
   )
   if (literal) return { match: 'literal', looseTerms: 0 }
   const typo =
@@ -269,22 +270,22 @@ function matchTerm(
         (word) =>
           word[0] === term.compact[0] &&
           editDistanceToPrefix(term.compact, word, term.maxEdits) <=
-            term.maxEdits
-      )
+            term.maxEdits,
+      ),
     )
   if (typo) return { match: 'typo', looseTerms: 0 }
   if (!approximate || !term.compact || !matchesApproximately(term, fields))
     return undefined
   return {
     match: 'approximate',
-    looseTerms: abbreviatesWord(term, fields) ? 0 : 1
+    looseTerms: abbreviatesWord(term, fields) ? 0 : 1,
   }
 }
 
 function matchTerms(
   terms: readonly SearchTerm[],
   fields: readonly SearchText[],
-  approximate: boolean
+  approximate: boolean,
 ): TermsMatch | undefined {
   let worst = 0
   let looseTerms = 0
@@ -299,7 +300,7 @@ function matchTerms(
 
 /** Returns whether fields match every term of `query`, ignoring case, accents and punctuation and tolerating typos in long terms; `undefined` for a blank query. */
 export function createTermMatcher(
-  query: string
+  query: string,
 ): ((fields: readonly string[]) => boolean) | undefined {
   const terms = toSearchTerms(query)
   if (!terms.length) return undefined
@@ -322,11 +323,11 @@ interface TermSearchMatch<T> extends TermsMatch {
 export function createTermMatchSearch<T>(
   items: readonly T[],
   fieldsOf: (item: T) => readonly string[],
-  { approximate = false }: { approximate?: boolean } = {}
+  { approximate = false }: { approximate?: boolean } = {},
 ): (query: string, limit?: number) => TermSearchMatch<T>[] {
   const index = items.map((item) => ({
     item,
-    fields: toCachedSearchTexts(fieldsOf(item))
+    fields: toCachedSearchTexts(fieldsOf(item)),
   }))
   return (query, limit = Infinity) => {
     const terms = toSearchTerms(query)
@@ -334,7 +335,7 @@ export function createTermMatchSearch<T>(
       return items.map((item) => ({
         item,
         match: 'literal' as const,
-        looseTerms: 0
+        looseTerms: 0,
       }))
     const found: TermSearchMatch<T>[] = []
     const misses: typeof index = []
@@ -351,7 +352,7 @@ export function createTermMatchSearch<T>(
     return found.sort(
       (a, b) =>
         termMatches.indexOf(a.match) - termMatches.indexOf(b.match) ||
-        a.looseTerms - b.looseTerms
+        a.looseTerms - b.looseTerms,
     )
   }
 }
@@ -359,7 +360,7 @@ export function createTermMatchSearch<T>(
 /** Returns a search over `items` that matches like `createTermMatcher`, listing exact matches before typo-tolerant ones, each in their original order; each array `fieldsOf` returns must not be mutated afterwards. */
 export function createTermSearch<T>(
   items: readonly T[],
-  fieldsOf: (item: T) => readonly string[]
+  fieldsOf: (item: T) => readonly string[],
 ): (query: string) => T[] {
   const search = createTermMatchSearch(items, fieldsOf)
   return (query) => search(query).map(({ item }) => item)

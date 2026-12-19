@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 
 const apiNodeName = 'Node With Price Badge'
@@ -29,16 +29,16 @@ test.describe('Price badge', { tag: '@vue-nodes' }, () => {
     await comfyPage.subgraph.editor.togglePromotion(subgraphNode.root, {
       nodeName: apiNodeName,
       widgetName: 'price',
-      toState: true
+      toState: true,
     })
     await comfyPage.vueNodes.selectComboOption('New Subgraph', 'price', '2x')
     await expect(nodePrice, 'Price is reactive').toHaveText(
-      `${initialPrice * 2} credits/Run`
+      `${initialPrice * 2} credits/Run`,
     )
   })
 
   test('Price badge displays the complete label above the node', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.menu.topbar.newWorkflowButton.click()
     await comfyPage.nextFrame()

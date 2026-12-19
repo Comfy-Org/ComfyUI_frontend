@@ -45,7 +45,7 @@
             $t(
               'subscription.retentionOffer.term',
               { regular: regularPrice, months },
-              months
+              months,
             )
           }}
         </p>
@@ -57,7 +57,7 @@
           $t(
             'subscription.retentionOffer.finePrint',
             { plan: planName, regular: regularPrice, months },
-            months
+            months,
           )
         }}
       </p>
@@ -83,7 +83,7 @@
             <span>
               {{
                 $t('subscription.retentionOffer.pricePerMonth', {
-                  price: discountedMonthlyAmount
+                  price: discountedMonthlyAmount,
                 })
               }}
             </span>
@@ -94,7 +94,7 @@
             $t(
               'subscription.retentionOffer.savings',
               { savings, months },
-              months
+              months,
             )
           }}
         </p>
@@ -102,7 +102,7 @@
       <p class="m-0 text-muted-foreground">
         {{
           $t('subscription.retentionOffer.renewsAfterOffer', {
-            regular: regularAmount
+            regular: regularAmount,
           })
         }}
       </p>
@@ -126,7 +126,7 @@
           {{
             $t('subscription.retentionOffer.accept', {
               plan: planName,
-              percent
+              percent,
             })
           }}
         </Button>
@@ -182,7 +182,7 @@
 import { formatQuoteMoney } from '@comfyorg/account-ui/billing/checkout'
 import type {
   RetentionFlowSubscription,
-  RetentionOffer
+  RetentionOffer,
 } from '@comfyorg/ingest-types'
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -195,11 +195,11 @@ import { useCancellationPlan } from '@/platform/billing/subscription/composables
 import { useRetentionOffer } from '@/platform/billing/subscription/composables/useRetentionOffer'
 import type {
   RetentionOfferOutcome,
-  RetentionOfferPhase
+  RetentionOfferPhase,
 } from '@/platform/billing/subscription/utils/retentionOffer'
 import {
   discountedAmount,
-  outcomeOnClose
+  outcomeOnClose,
 } from '@/platform/billing/subscription/utils/retentionOffer'
 import { formatCurrencyCents } from '@/utils/numberUtil'
 
@@ -209,7 +209,7 @@ const {
   sessionId,
   workspaceId,
   isScopeCurrent,
-  onDecide
+  onDecide,
 } = defineProps<{
   offer: RetentionOffer
   subscription: RetentionFlowSubscription
@@ -240,7 +240,7 @@ function formatDate(date: Date) {
   return date.toLocaleDateString(locale.value, {
     month: 'long',
     day: 'numeric',
-    year: 'numeric'
+    year: 'numeric',
   })
 }
 
@@ -249,17 +249,17 @@ const discountedPrice = computed(() => headlinePrice(discountedMonthly))
 const regularAmount = computed(() => exactAmount(monthlyAmount))
 const discountedMonthlyAmount = computed(() => exactAmount(discountedMonthly))
 const savings = computed(() =>
-  exactAmount((monthlyAmount - discountedMonthly) * months)
+  exactAmount((monthlyAmount - discountedMonthly) * months),
 )
 const discountStartDate = computed(() =>
-  formatDate(new Date(subscription.period_end * 1000))
+  formatDate(new Date(subscription.period_end * 1000)),
 )
 
 const keepMessage = computed(() => {
   const grant = creditGrant.value
   if (grant?.cycle !== 'monthly')
     return t('subscription.retentionOffer.keepEverything', {
-      plan: planName.value
+      plan: planName.value,
     })
   const named = { credits: n(grant.credits), plan: planName.value }
   return includesCustomLoRAs.value
@@ -270,7 +270,7 @@ const keepMessage = computed(() => {
 const heading = computed(() => {
   const offered = {
     title: t('subscription.retentionOffer.title'),
-    subtitle: t('subscription.retentionOffer.subtitle')
+    subtitle: t('subscription.retentionOffer.subtitle'),
   }
   const headings: Record<
     RetentionOfferPhase,
@@ -280,34 +280,34 @@ const heading = computed(() => {
     accepting: offered,
     applied: {
       title: t('subscription.retentionOffer.appliedTitle', {
-        plan: planName.value
+        plan: planName.value,
       }),
       subtitle: t(
         'subscription.retentionOffer.appliedBody',
         { percent, months, date: discountStartDate.value },
-        months
-      )
+        months,
+      ),
     },
     failed: {
       title: t('subscription.retentionOffer.failedTitle'),
       subtitle: t('subscription.retentionOffer.failedBody', {
-        plan: planName.value
-      })
+        plan: planName.value,
+      }),
     },
     declined: {
       title: t('subscription.retentionOffer.failedTitle'),
       subtitle: t('subscription.retentionOffer.declinedBody', {
-        plan: planName.value
-      })
+        plan: planName.value,
+      }),
     },
     expired: {
       title: t('subscription.retentionOffer.expiredTitle'),
-      subtitle: t('subscription.retentionOffer.expiredBody')
+      subtitle: t('subscription.retentionOffer.expiredBody'),
     },
     unconfirmed: {
       title: t('subscription.retentionOffer.unconfirmedTitle'),
-      subtitle: t('subscription.retentionOffer.unconfirmedBody')
-    }
+      subtitle: t('subscription.retentionOffer.unconfirmedBody'),
+    },
   }
   return headings[phase.value]
 })

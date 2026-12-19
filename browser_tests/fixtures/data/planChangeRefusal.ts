@@ -2,7 +2,7 @@ import type {
   BillingPlansResponse,
   BillingStatusResponse,
   ErrorResponse,
-  PreviewSubscribeResponse
+  PreviewSubscribeResponse,
 } from '@comfyorg/ingest-types'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
@@ -10,11 +10,11 @@ import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import { createPlan } from '@e2e/fixtures/data/billingPlans'
 
 export const PLAN_CHANGE_FEATURES = {
-  billing_control_enabled: true
+  billing_control_enabled: true,
 } satisfies RemoteConfig
 
 export const PLAN_CHANGE_SETTINGS = {
-  'Comfy.TutorialCompleted': true
+  'Comfy.TutorialCompleted': true,
 }
 
 const STANDARD_ANNUAL_PLAN = createPlan({
@@ -22,7 +22,7 @@ const STANDARD_ANNUAL_PLAN = createPlan({
   tier: 'STANDARD',
   duration: 'ANNUAL',
   priceCents: 19_200,
-  monthlyCredits: 4_200
+  monthlyCredits: 4_200,
 })
 
 const CREATOR_ANNUAL_PLAN = createPlan({
@@ -31,7 +31,7 @@ const CREATOR_ANNUAL_PLAN = createPlan({
   duration: 'ANNUAL',
   priceCents: 33_600,
   monthlyCredits: 7_400,
-  maxSeats: 5
+  maxSeats: 5,
 })
 
 export const ACTIVE_STANDARD_ANNUAL_STATUS = {
@@ -49,12 +49,12 @@ export const ACTIVE_STANDARD_ANNUAL_STATUS = {
   scheduled_change: null,
   next_charge: null,
   max_seats: 1,
-  occupied_seats: 1
+  occupied_seats: 1,
 } satisfies BillingStatusResponse
 
 export const STANDARD_TO_CREATOR_PLANS = {
   current_plan_slug: STANDARD_ANNUAL_PLAN.slug,
-  plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN]
+  plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN],
 } satisfies BillingPlansResponse
 
 export const CREATOR_UPGRADE_QUOTE = {
@@ -74,7 +74,7 @@ export const CREATOR_UPGRADE_QUOTE = {
     price_cents: STANDARD_ANNUAL_PLAN.price_cents,
     credits_cents: STANDARD_ANNUAL_PLAN.credits_cents,
     seat_summary: STANDARD_ANNUAL_PLAN.seat_summary,
-    period_end: '2099-02-20T00:00:00Z'
+    period_end: '2099-02-20T00:00:00Z',
   },
   new_plan: {
     slug: CREATOR_ANNUAL_PLAN.slug,
@@ -82,12 +82,12 @@ export const CREATOR_UPGRADE_QUOTE = {
     duration: CREATOR_ANNUAL_PLAN.duration,
     price_cents: CREATOR_ANNUAL_PLAN.price_cents,
     credits_cents: CREATOR_ANNUAL_PLAN.credits_cents,
-    seat_summary: CREATOR_ANNUAL_PLAN.seat_summary
-  }
+    seat_summary: CREATOR_ANNUAL_PLAN.seat_summary,
+  },
 } satisfies PreviewSubscribeResponse
 
 export const BILLING_RECONCILIATION_REQUIRED = {
   code: 'BILLING_RECONCILIATION_REQUIRED',
   message:
-    "Your workspace's billing needs a fix from our team. Contact support to change your plan."
+    "Your workspace's billing needs a fix from our team. Contact support to change your plan.",
 } satisfies ErrorResponse

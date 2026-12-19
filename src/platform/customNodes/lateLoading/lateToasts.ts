@@ -9,7 +9,7 @@ import type { CpuServerStep } from './cpuServerStep'
 const STEP_DETAIL = {
   creating: 'lateCustomNodes.stepCreating',
   building: 'lateCustomNodes.stepBuilding',
-  starting: 'lateCustomNodes.stepStarting'
+  starting: 'lateCustomNodes.stepStarting',
 } as const satisfies Record<CpuServerStep, string>
 
 function packNameOf(ext: string): string {
@@ -25,7 +25,7 @@ function packsOf(scripts: Iterable<string>): string {
 export function showStartingToast(
   startedAt: number,
   waiting: ReadonlySet<string>,
-  step: () => CpuServerStep | undefined
+  step: () => CpuServerStep | undefined,
 ) {
   const toast = useToast()
   const id = createToastId()
@@ -34,21 +34,21 @@ export function showStartingToast(
     const current = step()
     return {
       title: t('lateCustomNodes.starting', {
-        seconds: Math.round((Date.now() - startedAt) / 1000)
+        seconds: Math.round((Date.now() - startedAt) / 1000),
       }),
       description: [
         t(current ? STEP_DETAIL[current] : 'lateCustomNodes.startingDetail'),
-        packs ? t('lateCustomNodes.waitingFor', { packs }) : ''
+        packs ? t('lateCustomNodes.waitingFor', { packs }) : '',
       ]
         .filter(Boolean)
-        .join('\n')
+        .join('\n'),
     }
   }
   const first = text()
   toast.loading(first.title, {
     id,
     description: first.description,
-    closable: false
+    closable: false,
   })
   function refresh() {
     toast.update(id, text())
@@ -59,7 +59,7 @@ export function showStartingToast(
     dismiss: () => {
       ticker.pause()
       toast.dismiss(id)
-    }
+    },
   }
 }
 
@@ -73,7 +73,7 @@ export function showFailedToast(scripts: string[]) {
     description: t('lateCustomNodes.failedDetail', { packs: packsOf(scripts) }),
     action: {
       label: t('lateCustomNodes.reload'),
-      onClick: () => window.location.reload()
-    }
+      onClick: () => window.location.reload(),
+    },
   })
 }

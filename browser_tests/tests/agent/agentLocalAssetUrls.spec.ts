@@ -8,7 +8,7 @@ import {
   THINKING_EVENT,
   THINKING_TEXT,
   agentMessageDeltaEvent,
-  agentTest
+  agentTest,
 } from '@e2e/tests/agent/agentPanelMocks'
 
 const test = mergeTests(agentTest, webSocketFixture)
@@ -24,10 +24,10 @@ test.describe('Agent reply image URLs', { tag: ['@cloud', '@ui'] }, () => {
     const duck = { path: assetPath('image64x64.webp') }
     await mockViewFiles(page, {
       'ComfyUI_00005_.png': duck,
-      'ComfyUI_00006_.png': duck
+      'ComfyUI_00006_.png': duck,
     })
     await page.route('http://gpu-box.lan:8188/view**', (route) =>
-      route.fulfill(duck)
+      route.fulfill(duck),
     )
   })
 
@@ -36,8 +36,8 @@ test.describe('Agent reply image URLs', { tag: ['@cloud', '@ui'] }, () => {
     {
       annotation: {
         type: 'regression',
-        description: 'https://comfy-org.sentry.io/issues/7815250319/'
-      }
+        description: 'https://comfy-org.sentry.io/issues/7815250319/',
+      },
     },
     async ({ agentPanel, getAgentSocket, page, postedMessages }) => {
       const pageOrigin = new URL(page.url()).origin
@@ -58,14 +58,14 @@ test.describe('Agent reply image URLs', { tag: ['@cloud', '@ui'] }, () => {
         JSON.stringify(
           agentMessageDeltaEvent(
             `Here it is ![a duck](${LOOPBACK_IMAGE}) and ![a remote duck](${REMOTE_IMAGE}) — enjoy.\n\n` +
-              `![a second duck](${LOOPBACK_IMAGE.replace('00005', '00006')})\n`
-          )
-        )
+              `![a second duck](${LOOPBACK_IMAGE.replace('00005', '00006')})\n`,
+          ),
+        ),
       )
 
       const inProse = agentPanel.root.getByRole('img', { name: 'a duck' })
       const asAsset = agentPanel.root.getByRole('img', {
-        name: 'a second duck'
+        name: 'a second duck',
       })
       const remote = agentPanel.root.getByRole('img', { name: 'a remote duck' })
       await expect(inProse).toBeVisible()
@@ -75,21 +75,21 @@ test.describe('Agent reply image URLs', { tag: ['@cloud', '@ui'] }, () => {
       await test.step("both rendering paths point at the page's api route", async () => {
         const onPageApi = (filename: string) =>
           new RegExp(
-            `^${escapeRegExp(pageOrigin)}/api/view\\?filename=${filename}\\.png&`
+            `^${escapeRegExp(pageOrigin)}/api/view\\?filename=${filename}\\.png&`,
           )
         await expect(inProse).toHaveAttribute(
           'src',
-          onPageApi('ComfyUI_00005_')
+          onPageApi('ComfyUI_00005_'),
         )
         await expect(asAsset).toHaveAttribute(
           'src',
-          onPageApi('ComfyUI_00006_')
+          onPageApi('ComfyUI_00006_'),
         )
       })
 
       await test.step('a remote ComfyUI host is left as authored', async () => {
         await expect(remote).toHaveAttribute('src', REMOTE_IMAGE)
       })
-    }
+    },
   )
 })

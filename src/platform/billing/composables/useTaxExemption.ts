@@ -7,7 +7,7 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { TaxExemptionUploadFailure } from '@comfyorg/telemetry/types'
 import type {
   TaxExemption,
-  TaxExemptionPort
+  TaxExemptionPort,
 } from '@/platform/billing/taxExemption/taxExemptionPort'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
@@ -16,12 +16,12 @@ type ShownTaxExemption = Exclude<TaxExemption, { status: 'not_eligible' }>
 const REFUSAL_MESSAGE: Partial<Record<TaxExemptionUploadFailure, string>> = {
   forbidden: 'workspacePanel.billingTab.taxExemption.refusedForbidden',
   already_under_review:
-    'workspacePanel.billingTab.taxExemption.refusedAlreadyUnderReview'
+    'workspacePanel.billingTab.taxExemption.refusedAlreadyUnderReview',
 }
 
 const LOST_RESPONSE: ReadonlySet<TaxExemptionUploadFailure> = new Set([
   'server_error',
-  'unexpected_response'
+  'unexpected_response',
 ])
 
 /** The active workspace's tax exemption certificate as served, hidden when not eligible, and its upload. */
@@ -45,7 +45,7 @@ export function useTaxExemption(port: TaxExemptionPort) {
     lastViewed = viewed
     useTelemetry()?.trackTaxExemptionViewed({
       workspace_id: next.workspace_id,
-      status: next.status
+      status: next.status,
     })
   }
 
@@ -65,7 +65,7 @@ export function useTaxExemption(port: TaxExemptionPort) {
     if (!current) return
     useTelemetry()?.trackTaxExemptionUploadOpened({
       workspace_id: current.workspace_id,
-      status: current.status
+      status: current.status,
     })
   }
 
@@ -86,7 +86,7 @@ export function useTaxExemption(port: TaxExemptionPort) {
   async function reconcileLostResponse(
     workspaceId: string,
     attempt: number,
-    reason: TaxExemptionUploadFailure
+    reason: TaxExemptionUploadFailure,
   ): Promise<'submitted' | 'refreshed' | TaxExemptionUploadFailure> {
     const generation = ++readGeneration
     const read = await port.read(workspaceId)
@@ -98,7 +98,7 @@ export function useTaxExemption(port: TaxExemptionPort) {
   }
 
   async function upload(
-    file: File
+    file: File,
   ): Promise<'submitted' | 'refreshed' | TaxExemptionUploadFailure> {
     const workspaceId = exemption.value?.workspace_id
     if (!workspaceId) return 'unexpected_response'
@@ -107,7 +107,7 @@ export function useTaxExemption(port: TaxExemptionPort) {
     if (result.kind === 'failed') {
       useTelemetry()?.trackTaxExemptionUploadFailed({
         workspace_id: workspaceId,
-        reason: result.reason
+        reason: result.reason,
       })
       if (!isCurrent(workspaceId, attempt)) return 'refreshed'
       if (LOST_RESPONSE.has(result.reason))
@@ -128,7 +128,7 @@ export function useTaxExemption(port: TaxExemptionPort) {
     () => {
       uploadAttempt++
       void refresh()
-    }
+    },
   )
   onMounted(() => void refresh())
   onScopeDispose(() => {

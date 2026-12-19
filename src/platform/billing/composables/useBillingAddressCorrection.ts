@@ -10,7 +10,7 @@ import { reduceBillingAddressCorrection } from '@/platform/billing/billingAddres
 import type {
   BillingAddressCorrection,
   BillingAddressCorrectionEvent,
-  BillingAddressStatus
+  BillingAddressStatus,
 } from '@/platform/billing/billingAddress/billingAddressCorrection'
 import type { BillingAddressPort } from '@/platform/billing/billingAddress/billingAddressPort'
 import { setBillingAddressEditorWorkspace } from '@/platform/billing/billingAddress/billingAddressEditor'
@@ -29,7 +29,7 @@ function billingSettingsUrl(workspaceId: string): string {
 }
 
 function returnStatus(
-  status: BillingAddressStatus
+  status: BillingAddressStatus,
 ): BillingAddressReturnStatus {
   return status === 'unavailable' ? 'unconfirmed' : status
 }
@@ -43,7 +43,7 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
 
   const state = shallowRef<BillingAddressCorrection>({
     kind: 'hidden',
-    workspaceId: workspace.activeWorkspaceId
+    workspaceId: workspace.activeWorkspaceId,
   })
 
   let readGeneration = 0
@@ -59,7 +59,7 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
         before.workspaceId !== state.value.workspaceId)
     )
       useTelemetry()?.trackBillingAddressCorrectionShown({
-        workspace_id: state.value.workspaceId
+        workspace_id: state.value.workspaceId,
       })
     if (before.kind !== 'corrected' && state.value.kind === 'corrected')
       toast.success(t(`${k}.updated`))
@@ -91,7 +91,7 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
     if (before.kind === 'required' && before.launch === 'opened')
       useTelemetry()?.trackBillingAddressCorrectionReturned({
         workspace_id: workspaceId,
-        status: returnStatus(status)
+        status: returnStatus(status),
       })
     dispatch({ type: 'statusRead', workspaceId, status })
   }
@@ -102,12 +102,12 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
     if (current.kind !== 'required' || current.launch === 'opening') return
     const { workspaceId } = current
     useTelemetry()?.trackBillingAddressCorrectionClicked({
-      workspace_id: workspaceId
+      workspace_id: workspaceId,
     })
     const tab = reserveBillingTab()
     if (!tab) {
       toast.warning(t('g.warning'), {
-        description: t('subscription.billingTabBlocked')
+        description: t('subscription.billingTabBlocked'),
       })
       return
     }
@@ -118,7 +118,7 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
     dispatch({ type: 'launchStarted', workspaceId })
     const session = await port.createProfileSession(
       workspaceId,
-      billingSettingsUrl(workspaceId)
+      billingSettingsUrl(workspaceId),
     )
     if (generation !== launchGeneration) return
     pendingTab = null
@@ -134,7 +134,7 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
     tab.close()
     useTelemetry()?.trackBillingAddressCorrectionSessionFailed({
       workspace_id: workspaceId,
-      reason: session.reason
+      reason: session.reason,
     })
     dispatch({ type: 'launchFailed', workspaceId })
     toast.error(t('g.error'), { description: t(`${k}.openFailed`) })
@@ -147,7 +147,7 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
       abandonPendingWork()
       dispatch({ type: 'workspaceChanged', workspaceId })
       void refresh()
-    }
+    },
   )
   watch(
     () => flags.billingAddressCorrectionEnabled,
@@ -155,15 +155,15 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
       abandonPendingWork()
       if (enabled) void refresh()
       else dispatch({ type: 'withdrawn' })
-    }
+    },
   )
   watch(
     state,
     (current) =>
       setBillingAddressEditorWorkspace(
-        current.kind === 'required' ? current.workspaceId : null
+        current.kind === 'required' ? current.workspaceId : null,
       ),
-    { immediate: true }
+    { immediate: true },
   )
   onScopeDispose(() => setBillingAddressEditorWorkspace(null))
   onMounted(() => void refresh())
@@ -176,12 +176,12 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
           kind: 'billingAddress',
           title: t(`${k}.title`),
           body: t(`${k}.body`),
-          action: 'updateBillingAddress'
+          action: 'updateBillingAddress',
         }
-      : null
+      : null,
   )
   const opening = computed(
-    () => state.value.kind === 'required' && state.value.launch === 'opening'
+    () => state.value.kind === 'required' && state.value.launch === 'opening',
   )
 
   return { view, opening, open }

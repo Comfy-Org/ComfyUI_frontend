@@ -3,7 +3,7 @@
     :class="
       cn(
         'minimap-panel flex flex-col gap-2 bg-background p-3 text-sm shadow-md',
-        isMobile ? 'mb-2' : 'mr-2'
+        isMobile ? 'mb-2' : 'mr-2',
       )
     "
     :style="panelStyles"
@@ -99,7 +99,7 @@ const emit = defineEmits<{
 
 function updateOption(
   key: MinimapSettingsKey,
-  value: CheckboxRootEmits['update:modelValue'][0]
+  value: CheckboxRootEmits['update:modelValue'][0],
 ) {
   if (typeof value === 'boolean') emit('updateOption', key, value)
 }

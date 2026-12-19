@@ -8,7 +8,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { zComfyWorkflow1 } from '@comfyorg/graph-model/workflowSchema'
@@ -18,7 +18,7 @@ import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type {
   ISerialisedNode,
-  SerialisableGraph
+  SerialisableGraph,
 } from '@comfyorg/graph-model/serialisation'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
@@ -34,7 +34,7 @@ vi.mock(import('@/scripts/app'))
 
 vi.mock<unknown>(import('@/scripts/defaultGraph'), () => ({
   defaultGraph: {},
-  blankGraph: {}
+  blankGraph: {},
 }))
 
 vi.mock(import('@/services/dialogService'))
@@ -47,9 +47,9 @@ vi.mock<unknown>(
   () => ({
     useWorkflowThumbnail: () => ({
       storeThumbnail: vi.fn(),
-      getThumbnail: vi.fn()
-    })
-  })
+      getThumbnail: vi.fn(),
+    }),
+  }),
 )
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -77,7 +77,7 @@ function serializedNode(id: number, widgetValue: number): ISerialisedNode {
     inputs: [{ name: 'in', type: 'number', link: null }],
     outputs: [{ name: 'out', type: 'number', links: [] }],
     properties: {},
-    widgets_values: [widgetValue]
+    widgets_values: [widgetValue],
   }
 }
 
@@ -91,16 +91,16 @@ function graphJson(id: UUID, widgetValue: number): SerialisableGraph {
     nodes: [serializedNode(1, widgetValue), serializedNode(2, widgetValue)],
     links: [],
     groups: [],
-    extra: {}
+    extra: {},
   }
 }
 
 function stubWorkflow(initialState: SerialisableGraph): ComfyWorkflow {
   const loaded = fromPartial<LoadedComfyWorkflow>({
-    initialState: zComfyWorkflow1.parse(initialState)
+    initialState: zComfyWorkflow1.parse(initialState),
   })
   return fromPartial<ComfyWorkflow>({
-    load: vi.fn().mockResolvedValue(loaded)
+    load: vi.fn().mockResolvedValue(loaded),
   })
 }
 
@@ -120,11 +120,11 @@ beforeEach(() => {
   const canvasPrototype: {
     getContext(
       contextId: '2d',
-      options?: CanvasRenderingContext2DSettings
+      options?: CanvasRenderingContext2DSettings,
     ): CanvasRenderingContext2D | null
   } = HTMLCanvasElement.prototype
   vi.spyOn(canvasPrototype, 'getContext').mockReturnValue(
-    createMockCanvasRenderingContext2D()
+    createMockCanvasRenderingContext2D(),
   )
 })
 
@@ -133,11 +133,11 @@ beforeEach(() => {
   vi.mocked(useWorkflowDraftStoreV2().getDraft).mockReturnValue(null)
   vi.mocked(useWorkflowDraftStoreV2().removeDraft).mockImplementation(() => {})
   vi.mocked(useWorkflowDraftStoreV2().markDraftUsed).mockImplementation(
-    () => {}
+    () => {},
   )
   vi.mocked(useDomWidgetStore().clear).mockImplementation(() => {})
   vi.mocked(
-    useSubgraphNavigationStore().saveCurrentViewport
+    useSubgraphNavigationStore().saveCurrentViewport,
   ).mockImplementation(() => {})
 })
 
@@ -155,7 +155,7 @@ describe('insertWorkflow scratch graph isolation', () => {
     liveWidget.value = 42
 
     await useWorkflowService().insertWorkflow(
-      stubWorkflow(graphJson(workflowId, 7))
+      stubWorkflow(graphJson(workflowId, 7)),
     )
 
     expect(liveWidget.value).toBe(42)
@@ -177,7 +177,7 @@ describe('insertWorkflow scratch graph isolation', () => {
     expect(widgetStore.getWidget(missingWidgetId)).toBeUndefined()
 
     await useWorkflowService().insertWorkflow(
-      stubWorkflow(graphJson(workflowId, 7))
+      stubWorkflow(graphJson(workflowId, 7)),
     )
 
     expect(widgetStore.getWidget(liveWidgetId)).toBe(liveWidgetState)
@@ -198,17 +198,17 @@ describe('insertWorkflow scratch graph isolation', () => {
         target_id: 2,
         target_slot: 0,
         type: 'number',
-        parentId: 1
-      }
+        parentId: 1,
+      },
     ]
     workflow.reroutes = [{ id: 1, pos: [320, 240], linkIds: [1] }]
 
     await useWorkflowService().insertWorkflow(stubWorkflow(workflow), {
-      position: [100, 200]
+      position: [100, 200],
     })
 
     expect(
-      [...destination.reroutes.values()].map(({ pos }) => [...pos])
+      [...destination.reroutes.values()].map(({ pos }) => [...pos]),
     ).toEqual([[420, 440]])
   })
 })

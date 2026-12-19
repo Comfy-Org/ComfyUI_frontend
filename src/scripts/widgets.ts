@@ -2,7 +2,7 @@ import { dynamicWidgets } from '@/core/graph/widgets/dynamicWidgets'
 import {
   addValueControlWidget as _addValueControlWidget,
   addValueControlWidgets as _addValueControlWidgets,
-  updateControlWidgetLabel as _updateControlWidgetLabel
+  updateControlWidgetLabel as _updateControlWidgetLabel,
 } from '@/core/graph/widgets/valueControlWidgets'
 import { useBooleanWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useBooleanWidget'
 import { useBoundingBoxWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useBoundingBoxWidget'
@@ -40,17 +40,17 @@ import './domWidget'
  * @returns The transformed V1 widget constructor.
  */
 const transformWidgetConstructorV2ToV1 = (
-  widgetConstructorV2: ComfyWidgetConstructorV2
+  widgetConstructorV2: ComfyWidgetConstructorV2,
 ): ComfyWidgetConstructor => {
   return (node, inputName, inputData) => {
     const inputSpec = transformInputSpecV1ToV2(inputData, {
-      name: inputName
+      name: inputName,
     })
     const widget = widgetConstructorV2(node, inputSpec)
     return {
       widget,
       minWidth: widget.options.minNodeSize?.[0],
-      minHeight: widget.options.minNodeSize?.[1]
+      minHeight: widget.options.minNodeSize?.[1],
     }
   }
 }
@@ -76,16 +76,16 @@ export const ComfyWidgets = {
   VIDEO_EDIT: transformWidgetConstructorV2ToV1(useVideoEditWidget()),
   VIDEO_CONCAT: transformWidgetConstructorV2ToV1(useVideoConcatWidget()),
   RESOLUTION_PREVIEW: transformWidgetConstructorV2ToV1(
-    useResolutionPreviewWidget()
+    useResolutionPreviewWidget(),
   ),
   BOUNDING_BOXES: transformWidgetConstructorV2ToV1(useBoundingBoxesWidget()),
   LIGHT_INFO_PREVIEW: transformWidgetConstructorV2ToV1(useLightInfoWidget()),
   COLORS: transformWidgetConstructorV2ToV1(useColorsWidget()),
-  ...dynamicWidgets
+  ...dynamicWidgets,
 } as const
 
 export function isValidWidgetType(
-  key: unknown
+  key: unknown,
 ): key is keyof typeof ComfyWidgets {
   return typeof key === 'string' && Object.hasOwn(ComfyWidgets, key)
 }

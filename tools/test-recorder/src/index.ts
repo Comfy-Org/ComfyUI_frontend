@@ -24,13 +24,13 @@ try {
           'use-case',
           'description',
           'name',
-          'pr'
+          'pr',
         ],
-        ['force']
+        ['force'],
       )
       if (positional.length > 0) {
         console.log(
-          pc.red(`  Unexpected record argument: ${positional.join(' ')}`)
+          pc.red(`  Unexpected record argument: ${positional.join(' ')}`),
         )
         process.exitCode = 1
         break
@@ -46,7 +46,7 @@ try {
       const filePath = positional[0]
       if (!filePath) {
         console.log(
-          pc.red('  Usage: comfy-test add-workflow <file> [--name <n>]')
+          pc.red('  Usage: comfy-test add-workflow <file> [--name <n>]'),
         )
         process.exit(1)
       }
@@ -59,22 +59,22 @@ try {
       const { positional, flags } = parseFlags(
         args.slice(1),
         ['name', 'tags', 'workflow', 'output', 'feature-flags'],
-        ['force']
+        ['force'],
       )
       const filePath = positional[0]
       if (!filePath) {
         console.log(
           pc.red(
-            '  Usage: comfy-test transform <file> [--name <n>] [--tags <a,b>] [--workflow <w>] [--output <f>] [--feature-flags <specs>] [--force]'
-          )
+            '  Usage: comfy-test transform <file> [--name <n>] [--tags <a,b>] [--workflow <w>] [--output <f>] [--feature-flags <specs>] [--force]',
+          ),
         )
         process.exit(1)
       }
       if (positional.length > 1) {
         console.log(
           pc.red(
-            `  Unexpected transform argument: ${positional.slice(1).join(' ')}`
-          )
+            `  Unexpected transform argument: ${positional.slice(1).join(' ')}`,
+          ),
         )
         process.exitCode = 1
         break
@@ -89,7 +89,7 @@ try {
         force: isFlagOn(flags.force, 'force'),
         featureFlags: flags['feature-flags']
           ? parseFeatureFlagSpecs(flags['feature-flags'].split(','))
-          : undefined
+          : undefined,
       })
       break
     }
@@ -110,13 +110,13 @@ try {
         'tags',
         'workflow',
         'name',
-        'feature-flags'
+        'feature-flags',
       ])
       if (!flags.description) {
         console.log(
           pc.red(
-            '  Usage: comfy-test plan --description "<what to test>" [--tags <a,b>] [--workflow <w>] [--name <n>] [--feature-flags <specs>]'
-          )
+            '  Usage: comfy-test plan --description "<what to test>" [--tags <a,b>] [--workflow <w>] [--name <n>] [--feature-flags <specs>]',
+          ),
         )
         process.exit(1)
       }
@@ -129,7 +129,7 @@ try {
         name: flags.name,
         featureFlags: flags['feature-flags']
           ? parseFeatureFlagSpecs(flags['feature-flags'].split(','))
-          : undefined
+          : undefined,
       })
       break
     }
@@ -140,7 +140,7 @@ try {
         customDistribution,
         distributionIds,
         normalizeBackendUrl,
-        resolveDistribution
+        resolveDistribution,
       } = await import('./devserver/distributions')
       const backendInput = flags.backend ?? process.env.COMFY_TEST_BACKEND
       const distributionId =
@@ -152,8 +152,8 @@ try {
       ) {
         console.log(
           pc.red(
-            '  --backend cannot be combined with --distribution other than custom.'
-          )
+            '  --backend cannot be combined with --distribution other than custom.',
+          ),
         )
         process.exitCode = 1
         break
@@ -164,7 +164,7 @@ try {
           : normalizeBackendUrl(backendInput)
       if (normalizedBackend && !normalizedBackend.ok) {
         console.log(
-          pc.red(`  Invalid backend URL: ${normalizedBackend.reason}`)
+          pc.red(`  Invalid backend URL: ${normalizedBackend.reason}`),
         )
         process.exitCode = 1
         break
@@ -175,8 +175,8 @@ try {
       if (!distribution) {
         console.log(
           pc.red(
-            `  Invalid distribution "${distributionId}". Valid distributions: ${distributionIds().join(', ')}`
-          )
+            `  Invalid distribution "${distributionId}". Valid distributions: ${distributionIds().join(', ')}`,
+          ),
         )
         process.exitCode = 1
         break
@@ -187,8 +187,8 @@ try {
         console.log()
         console.log(
           pc.red(
-            '  Some required checks failed. Fix the issues above and try again.'
-          )
+            '  Some required checks failed. Fix the issues above and try again.',
+          ),
         )
         process.exitCode = 1
       }

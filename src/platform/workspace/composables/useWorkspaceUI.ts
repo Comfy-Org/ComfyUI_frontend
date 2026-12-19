@@ -5,7 +5,7 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 
 import type {
   WorkspaceRole,
-  WorkspaceType
+  WorkspaceType,
 } from '@/platform/workspace/api/workspaceApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
@@ -29,7 +29,7 @@ interface WorkspaceUIConfig {
 
 function getUIConfig(
   type: WorkspaceType,
-  role: WorkspaceRole
+  role: WorkspaceRole,
 ): WorkspaceUIConfig {
   if (role === 'member') {
     return {
@@ -42,7 +42,7 @@ function getUIConfig(
       pendingGridCols: 'grid-cols-[50%_20%_20%_10%]',
       headerGridCols: 'grid-cols-[1fr_auto]',
       workspaceMenuAction: null,
-      workspaceMenuDisabledTooltip: null
+      workspaceMenuDisabledTooltip: null,
     }
   }
 
@@ -57,7 +57,7 @@ function getUIConfig(
       pendingGridCols: 'grid-cols-[50%_20%_20%_10%]',
       headerGridCols: 'grid-cols-1',
       workspaceMenuAction: null,
-      workspaceMenuDisabledTooltip: null
+      workspaceMenuDisabledTooltip: null,
     }
   }
 
@@ -72,7 +72,7 @@ function getUIConfig(
     headerGridCols: 'grid-cols-[50%_40%_10%]',
     workspaceMenuAction: 'delete',
     workspaceMenuDisabledTooltip:
-      'workspacePanel.menu.deleteWorkspaceDisabledTooltip'
+      'workspacePanel.menu.deleteWorkspaceDisabledTooltip',
   }
 }
 
@@ -83,11 +83,11 @@ function useWorkspaceUIInternal() {
   const isInPersonalWorkspace = computed(() => store.isInPersonalWorkspace)
 
   const workspaceType = computed<WorkspaceType>(
-    () => store.activeWorkspace?.type ?? 'personal'
+    () => store.activeWorkspace?.type ?? 'personal',
   )
 
   const workspaceRole = computed<WorkspaceRole>(
-    () => store.activeWorkspace?.role ?? 'owner'
+    () => store.activeWorkspace?.role ?? 'owner',
   )
 
   watch(
@@ -97,7 +97,7 @@ function useWorkspaceUIInternal() {
         void store.ensureMembersLoaded()
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const uiConfig = computed<WorkspaceUIConfig>(() => {
@@ -112,17 +112,17 @@ function useWorkspaceUIInternal() {
       ...base,
       showCreditsColumn: true,
       membersGridCols: 'grid-cols-[38%_18%_30%_14%]',
-      headerGridCols: 'grid-cols-[38%_18%_30%_14%]'
+      headerGridCols: 'grid-cols-[38%_18%_30%_14%]',
     }
   })
 
   const permissions = computed<WorkspacePermissions>(() => ({
     canViewOtherMembers: uiConfig.value.showMembersList,
-    canViewPendingInvites: uiConfig.value.showPendingTab
+    canViewPendingInvites: uiConfig.value.showPendingTab,
   }))
 
   const isWorkspaceMenuInHeader = computed(
-    () => flags.unifiedBillingSettingsEnabled
+    () => flags.unifiedBillingSettingsEnabled,
   )
 
   return {
@@ -131,7 +131,7 @@ function useWorkspaceUIInternal() {
     workspaceType,
     workspaceRole,
     isInPersonalWorkspace,
-    isWorkspaceMenuInHeader
+    isWorkspaceMenuInHeader,
   }
 }
 

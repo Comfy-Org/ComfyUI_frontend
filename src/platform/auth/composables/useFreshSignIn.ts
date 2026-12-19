@@ -13,22 +13,22 @@ export function useFreshSignIn() {
     const current = router.currentRoute.value
     return router.resolve({
       path: current.path,
-      query: { ...current.query, settings: 'account' }
+      query: { ...current.query, settings: 'account' },
     }).fullPath
   }
 
   async function askForFreshSignIn(): Promise<void> {
     const confirmed = await dialogService.confirm({
       title: t('auth.reauthRequired.title'),
-      message: t('auth.reauthRequired.message')
+      message: t('auth.reauthRequired.message'),
     })
     if (!confirmed) return
     const { href } = router.resolve({
       name: 'cloud-login',
       query: {
         switchAccount: 'true',
-        previousFullPath: encodeURIComponent(accountSettingsPath())
-      }
+        previousFullPath: encodeURIComponent(accountSettingsPath()),
+      },
     })
     window.location.assign(href)
   }

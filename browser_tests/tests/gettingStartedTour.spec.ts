@@ -17,7 +17,7 @@ import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import {
   HelpCenterHelper,
-  createMockRelease
+  createMockRelease,
 } from '@e2e/fixtures/helpers/HelpCenterHelper'
 import { onboardingFixture } from '@e2e/fixtures/tourFixture'
 import type { Position } from '@e2e/fixtures/types'
@@ -50,19 +50,19 @@ const LINKED_TEMPLATE_ID: SupportedTemplateId = 'image_z_image_turbo'
 const QUEUED_PROMPT: PromptResponse = {
   prompt_id: TOUR_JOB_ID,
   number: 1,
-  node_errors: {}
+  node_errors: {},
 }
 
 const TOUR_FEATURE_FLAGS: RemoteConfig = {
   subscription_required: true,
-  firebase_env: 'dev'
+  firebase_env: 'dev',
 }
 
 const FIRST_RUN_SETTINGS = {
   'Comfy.UseNewMenu': 'Top',
   'Comfy.VueNodes.Enabled': true,
   'Comfy.TutorialCompleted': false,
-  'Comfy.OnboardingCoachmarks.Seen': ['appMode']
+  'Comfy.OnboardingCoachmarks.Seen': ['appMode'],
 }
 
 const INACTIVE_SUBSCRIPTION: BillingStatusResponse = {
@@ -75,13 +75,13 @@ const INACTIVE_SUBSCRIPTION: BillingStatusResponse = {
   next_charge: null,
   subscription_tier: 'FREE',
   subscription_duration: 'MONTHLY',
-  has_funds: false
+  has_funds: false,
 }
 
 const NO_ASSETS: AssetResponse = {
   assets: [],
   total: 0,
-  has_more: false
+  has_more: false,
 }
 
 function isPinned(id: string): id is SupportedTemplateId {
@@ -100,22 +100,22 @@ async function tourLength(card: Locator): Promise<number> {
  * the walk tours a card that is actually on screen rather than a fixed id.
  */
 async function firstPinnedTemplateOnScreen(
-  page: Page
+  page: Page,
 ): Promise<SupportedTemplateId> {
   const cardTestIds = () =>
     page
       .locator(`[data-testid^="${CARD_TESTID_PREFIX}"]`)
       .evaluateAll((cards) =>
-        cards.map((card) => card.getAttribute('data-testid') ?? '')
+        cards.map((card) => card.getAttribute('data-testid') ?? ''),
       )
 
   await expect
     .poll(
       async () =>
         (await cardTestIds()).some((testId) =>
-          isPinned(testId.slice(CARD_TESTID_PREFIX.length))
+          isPinned(testId.slice(CARD_TESTID_PREFIX.length)),
         ),
-      { message: 'the Getting Started grid never rendered a pinned template' }
+      { message: 'the Getting Started grid never rendered a pinned template' },
     )
     .toBe(true)
 
@@ -145,11 +145,11 @@ async function spotlitNodeId(page: Page, spotlight: Locator): Promise<string> {
               .map((element) => element.closest('[data-node-id]'))
               .find(Boolean)
               ?.getAttribute('data-node-id') ?? null,
-          { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+          { x: box.x + box.width / 2, y: box.y + box.height / 2 },
         )
         return nodeId
       },
-      { message: 'the spotlight never framed a Vue node' }
+      { message: 'the spotlight never framed a Vue node' },
     )
     .not.toBeNull()
 
@@ -168,7 +168,7 @@ async function settled(element: Locator) {
         previous = box?.x ?? null
         return stable
       },
-      { message: 'the node never stopped moving' }
+      { message: 'the node never stopped moving' },
     )
     .toBe(true)
 }
@@ -182,7 +182,7 @@ async function framing(node: Locator, spotlight: Locator) {
       async () => {
         const [nodeBox, spotlightBox] = await Promise.all([
           node.boundingBox(),
-          spotlight.boundingBox()
+          spotlight.boundingBox(),
         ])
         if (!nodeBox || !spotlightBox) return null
 
@@ -190,12 +190,12 @@ async function framing(node: Locator, spotlight: Locator) {
           node: { x: nodeBox.x, y: nodeBox.y },
           offset: {
             x: spotlightBox.x - nodeBox.x,
-            y: spotlightBox.y - nodeBox.y
-          }
+            y: spotlightBox.y - nodeBox.y,
+          },
         }
         return seen
       },
-      { message: 'the node and its spotlight never both had layout' }
+      { message: 'the node and its spotlight never both had layout' },
     )
     .not.toBeNull()
 
@@ -212,23 +212,23 @@ test.describe(
     tag: ['@cloud', '@ui', '@vue-nodes'],
     annotation: {
       type: 'source',
-      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/19003'
-    }
+      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/19003',
+    },
   },
   () => {
     test.use({
-      initialSettings: FIRST_RUN_SETTINGS
+      initialSettings: FIRST_RUN_SETTINGS,
     })
 
     test.beforeEach(async ({ page, initialSettings }) => {
       await mockCloudBootRoutes(page, {
         features: TOUR_FEATURE_FLAGS,
         settings: initialSettings,
-        objectInfo: 'server'
+        objectInfo: 'server',
       })
       await mockBilling(page)
       await page.route('**/api/assets**', (route) =>
-        route.fulfill(jsonRoute(NO_ASSETS))
+        route.fulfill(jsonRoute(NO_ASSETS)),
       )
     })
 
@@ -245,7 +245,7 @@ test.describe(
       const card = page.getByTestId('coach-card')
 
       await page.route('**/api/prompt', (route) =>
-        route.fulfill(jsonRoute(QUEUED_PROMPT))
+        route.fulfill(jsonRoute(QUEUED_PROMPT)),
       )
 
       await expect(screen).toBeVisible()
@@ -256,7 +256,7 @@ test.describe(
       await expect(screen).toBeHidden()
       await expect(
         spotlight,
-        'picking a template must spotlight the graph it loaded'
+        'picking a template must spotlight the graph it loaded',
       ).toBeVisible()
 
       const next = card.getByRole('button', { name: 'Next' })
@@ -271,7 +271,7 @@ test.describe(
             async () => {
               const [spotlightBox, tabsBox] = await Promise.all([
                 spotlight.boundingBox(),
-                workflowTabs.boundingBox()
+                workflowTabs.boundingBox(),
               ])
               return (
                 !!spotlightBox &&
@@ -279,7 +279,7 @@ test.describe(
                 spotlightBox.y >= tabsBox.y + tabsBox.height
               )
             },
-            { message: 'the workflow tabs must not cover the spotlight' }
+            { message: 'the workflow tabs must not cover the spotlight' },
           )
           .toBe(true)
         if (await runTitle.isVisible()) break
@@ -289,7 +289,7 @@ test.describe(
       await expect(runTitle).toBeVisible()
       await expect(
         next,
-        'the Run step must offer no way forward except running'
+        'the Run step must offer no way forward except running',
       ).toBeHidden()
 
       return { spotlight, card, totalSteps }
@@ -301,8 +301,8 @@ test.describe(
         annotation: {
           type: 'source',
           description:
-            'https://github.com/Comfy-Org/ComfyUI_frontend/pull/19013'
-        }
+            'https://github.com/Comfy-Org/ComfyUI_frontend/pull/19013',
+        },
       },
       () => {
         test.use({
@@ -310,27 +310,27 @@ test.describe(
             ...FIRST_RUN_SETTINGS,
             'Comfy.Notification.ShowVersionUpdates': true,
             'Comfy.Release.Version': '0.3.10',
-            'Comfy.Release.Status': "what's new seen"
+            'Comfy.Release.Status': "what's new seen",
           },
-          mockReleases: false
+          mockReleases: false,
         })
 
         let releaseLoaded: Promise<unknown>
 
         test.beforeEach(async ({ page }) => {
           await new HelpCenterHelper(page).mockReleases([
-            createMockRelease({ version: '0.3.10', attention: 'high' })
+            createMockRelease({ version: '0.3.10', attention: 'high' }),
           ])
           releaseLoaded = page.waitForResponse('**/releases**')
         })
 
         test('keeps the release popup behind the tour during preview', async ({
-          comfyPage
+          comfyPage,
         }) => {
           test.slow()
           const { page } = comfyPage
           const screen = page.getByRole('dialog', {
-            name: GETTING_STARTED_TITLE
+            name: GETTING_STARTED_TITLE,
           })
           const spotlight = page.getByTestId('coach-spotlight')
           const popup = page.locator('.whats-new-popup')
@@ -343,7 +343,7 @@ test.describe(
             await page.clock.install()
             await page.clock.pauseAt(Date.now() + 60_000)
             const tutorialSaved = page.waitForResponse(
-              '**/api/settings/Comfy.TutorialCompleted'
+              '**/api/settings/Comfy.TutorialCompleted',
             )
             const templateId = await firstPinnedTemplateOnScreen(page)
             await page.getByTestId(`${CARD_TESTID_PREFIX}${templateId}`).click()
@@ -355,8 +355,8 @@ test.describe(
             await page.evaluate(() =>
               window.app!.extensionManager.setting.set(
                 'Comfy.Release.Status',
-                'skipped'
-              )
+                'skipped',
+              ),
             )
             await page.clock.runFor(100)
 
@@ -370,29 +370,29 @@ test.describe(
             await expect(popup).toBeHidden()
           })
         })
-      }
+      },
     )
 
     /** Clicks Run and waits for the Result step to admit the run is in flight. */
     async function runFromTourStep(
       page: Page,
       card: Locator,
-      totalSteps: number
+      totalSteps: number,
     ) {
       const queued = page.waitForResponse('**/api/prompt')
       await page.getByTestId('queue-button').click()
       await queued
       await expect(page.getByTestId('queue-notification-banner')).toContainText(
-        'Job queued'
+        'Job queued',
       )
 
       await expect(
         card.getByText(GENERATING_TITLE),
-        'the run outlives its step, so the click moves the tour on and Result reports it'
+        'the run outlives its step, so the click moves the tour on and Result reports it',
       ).toBeVisible({ timeout: 15_000 })
       await expect(
         card,
-        'Run hands over to the last step, the one spotlighting where output lands'
+        'Run hands over to the last step, the one spotlighting where output lands',
       ).toContainText(`Step ${totalSteps} of ${totalSteps}`)
     }
 
@@ -412,13 +412,13 @@ test.describe(
 
         await expect(
           card.getByText(RESULT_IMAGE_TITLE),
-          'the run finished, so the Result step has to stop saying it is still coming'
+          'the run finished, so the Result step has to stop saying it is still coming',
         ).toBeVisible({ timeout: 15_000 })
-      }
+      },
     )
 
     test('shows completed copy after the user finishes the tour', async ({
-      comfyPage
+      comfyPage,
     }) => {
       test.slow()
       const { page } = comfyPage
@@ -428,7 +428,7 @@ test.describe(
 
       const nudge = page.getByTestId('first-run-nudge')
       await expect(nudge).toContainText(COMPLETED_NUDGE_TITLE, {
-        timeout: 10_000
+        timeout: 10_000,
       })
       await expect(nudge).not.toContainText(UNFINISHED_NUDGE_TITLE)
     })
@@ -448,9 +448,9 @@ test.describe(
 
         await expect(
           card.getByText(RESULT_FAILED_TITLE),
-          'announcing a result that does not exist is the bug D2 filed'
+          'announcing a result that does not exist is the bug D2 filed',
         ).toBeVisible({ timeout: 15_000 })
-      }
+      },
     )
 
     test.describe('without a subscription', () => {
@@ -458,13 +458,13 @@ test.describe(
         await keepPricingTableInApp(page)
         await mockBilling(page)
         await page.route('**/api/billing/status', (route) =>
-          route.fulfill(jsonRoute(INACTIVE_SUBSCRIPTION))
+          route.fulfill(jsonRoute(INACTIVE_SUBSCRIPTION)),
         )
       })
 
       test('leaves the nudge until the upgrade dialog closes', async ({
         comfyPage,
-        onboarding
+        onboarding,
       }) => {
         test.slow()
         const { page } = comfyPage
@@ -477,7 +477,7 @@ test.describe(
         await expect(upgradeDialog).toBeVisible()
         await expect(
           spotlight,
-          'a tour parked on a button that will never run has nowhere to go'
+          'a tour parked on a button that will never run has nowhere to go',
         ).toBeHidden()
         await expect(nudge, 'the nudge sits below the modal stack').toBeHidden()
 
@@ -486,11 +486,11 @@ test.describe(
         await expect(upgradeDialog).toBeHidden()
         await expect(
           nudge,
-          'the tour ended, so the user still needs somewhere to go next'
+          'the tour ended, so the user still needs somewhere to go next',
         ).toBeVisible({ timeout: 10_000 })
 
         const templatesButton = onboarding.coachAnchor(
-          FIRST_RUN_COACH_IDS.templatesButton
+          FIRST_RUN_COACH_IDS.templatesButton,
         )
         const cursor = page.getByTestId('first-run-nudge-cursor')
         await expect(page.getByTestId('first-run-nudge-ring')).toBeVisible()
@@ -500,7 +500,7 @@ test.describe(
               const [card, button, pointer] = await Promise.all([
                 nudge.boundingBox(),
                 templatesButton.boundingBox(),
-                cursor.boundingBox()
+                cursor.boundingBox(),
               ])
               if (!card || !button || !pointer) return false
               const buttonRight = button.x + button.width
@@ -516,22 +516,22 @@ test.describe(
             },
             {
               message:
-                'the nudge sits just right of the Templates button with its pointer in between, not pinned to a screen corner'
-            }
+                'the nudge sits just right of the Templates button with its pointer in between, not pinned to a screen corner',
+            },
           )
           .toBe(true)
       })
     })
 
     test('starts no tour for a user who takes the blank canvas', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { page } = comfyPage
 
       await page.getByTestId('getting-started-blank').click()
 
       await expect(
-        page.getByRole('dialog', { name: GETTING_STARTED_TITLE })
+        page.getByRole('dialog', { name: GETTING_STARTED_TITLE }),
       ).toBeHidden()
       await expect(page.getByTestId('coach-spotlight')).toBeHidden()
     })
@@ -544,7 +544,7 @@ test.describe(
 
         await expect(
           page.getByRole('dialog', { name: GETTING_STARTED_TITLE }),
-          'the link already chose a workflow, so there is nothing to choose'
+          'the link already chose a workflow, so there is nothing to choose',
         ).toBeHidden()
         await expect(page.getByTestId('coach-spotlight')).toBeVisible()
         await expect(page.getByTestId('coach-card')).toContainText('Step 1 of')
@@ -561,25 +561,25 @@ test.describe(
       test('keeps the spotlight on its node after the node remounts', async ({
         comfyPage,
         comfyMouse,
-        onboarding
+        onboarding,
       }) => {
         const { page } = comfyPage
         await expect(onboarding.spotlight).toBeVisible()
 
         const nodeId = await spotlitNodeId(page, onboarding.spotlight)
         const node = new VueNodeFixture(
-          comfyPage.vueNodes.getNodeLocator(nodeId)
+          comfyPage.vueNodes.getNodeLocator(nodeId),
         )
 
         // A pan moves every node, so a second node tells a drag from a pan.
         const otherId = (
           await comfyPage.vueNodes.nodes.evaluateAll((nodes) =>
-            nodes.map((node) => node.getAttribute('data-node-id') ?? '')
+            nodes.map((node) => node.getAttribute('data-node-id') ?? ''),
           )
         ).find((id) => id && id !== nodeId)
         expect(
           otherId,
-          'a tour pins a source and a sink, so its graph has more than one node'
+          'a tour pins a source and a sink, so its graph has more than one node',
         ).toBeDefined()
         const other = comfyPage.vueNodes.getNodeLocator(otherId!)
 
@@ -597,7 +597,7 @@ test.describe(
 
         await expect
           .poll(async () => (await node.root.boundingBox())?.x, {
-            message: 'the drag never moved the node, so it proves nothing'
+            message: 'the drag never moved the node, so it proves nothing',
           })
           .not.toBe(before.node.x)
 
@@ -606,15 +606,15 @@ test.describe(
 
         expect(
           otherAfter.node,
-          'the untouched node moved too, so this panned the canvas'
+          'the untouched node moved too, so this panned the canvas',
         ).toEqual(otherBefore.node)
         expect(
           after.offset.x,
-          'the spotlight stopped following its node horizontally'
+          'the spotlight stopped following its node horizontally',
         ).toBeCloseTo(before.offset.x, 0)
         expect(
           after.offset.y,
-          'the spotlight stopped following its node vertically'
+          'the spotlight stopped following its node vertically',
         ).toBeCloseTo(before.offset.y, 0)
       })
     })
@@ -625,9 +625,9 @@ test.describe(
       test('offers no tour', async ({ comfyPage }) => {
         await expect(
           comfyPage.page.getByTestId('coach-spotlight'),
-          'touring a graph the user never asked for is worse than no tour'
+          'touring a graph the user never asked for is worse than no tour',
         ).toBeHidden()
       })
     })
-  }
+  },
 )

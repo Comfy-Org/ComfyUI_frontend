@@ -18,12 +18,12 @@ describe('NodeSelectionModeBanner', () => {
     store.isPickingNodes = true
 
     render(NodeSelectionModeBanner, {
-      global: { plugins: [pinia, i18n] }
+      global: { plugins: [pinia, i18n] },
     })
 
     expect(screen.getByText('Mention nodes from graph')).toBeVisible()
     expect(
-      screen.getByText('Select one or many nodes to add as reference')
+      screen.getByText('Select one or many nodes to add as reference'),
     ).toBeVisible()
 
     await userEvent.click(screen.getByRole('button', { name: 'Exit mode' }))
@@ -35,7 +35,7 @@ describe('NodeSelectionModeBanner', () => {
     const store = useCanvasStore()
     store.isPickingNodes = true
     render(NodeSelectionModeBanner, {
-      global: { plugins: [getActivePinia()!, i18n] }
+      global: { plugins: [getActivePinia()!, i18n] },
     })
     const dialogs = useDialogStore()
     dialogs.showDialog({ key: 'test', component: {} })

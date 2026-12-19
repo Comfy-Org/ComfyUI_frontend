@@ -11,16 +11,16 @@ import {
   answerPath,
   askIdFor,
   askTurnIds,
-  singleChoiceQuestionFrame
+  singleChoiceQuestionFrame,
 } from '@e2e/fixtures/data/agent/agentAskFrames'
 import {
   agentThreadPage,
   agentThreadSummary,
-  agentUserTranscript
+  agentUserTranscript,
 } from '@e2e/fixtures/data/agent/agentThreadList'
 import {
   capturedProperties,
-  hostTelemetryFixture
+  hostTelemetryFixture,
 } from '@e2e/fixtures/hostTelemetryFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -36,7 +36,7 @@ const question = 'Which style should I use?'
 const askId = askIdFor('call-style')
 const askTurnOptions: AskTurnOptions = {
   settings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
-  features: { enable_telemetry: true }
+  features: { enable_telemetry: true },
 }
 const terminalFailures = [
   {
@@ -45,19 +45,19 @@ const terminalFailures = [
     // copy and retired question below verify the Ask handler itself ran.
     report: 'agent_api_auth_rejected',
     notice: enMessages.agent.runApproval.answerFailed,
-    cardText: enMessages.agent.askUser.retired
+    cardText: enMessages.agent.askUser.retired,
   },
   {
     status: 400,
     report: 'agent_ask_answer_failed',
     notice: enMessages.agent.runApproval.answerUncertain,
-    cardText: enMessages.agent.askUser.unconfirmed
-  }
+    cardText: enMessages.agent.askUser.unconfirmed,
+  },
 ]
 
 async function dismissBootWarning(overlay: Locator): Promise<void> {
   const warning = overlay.filter({
-    hasText: enMessages.errorOverlay.missingNodesOnCloud
+    hasText: enMessages.errorOverlay.missingNodesOnCloud,
   })
   if (await warning.isVisible())
     await warning.getByTestId(TestIds.dialogs.errorOverlayDismiss).click()
@@ -81,14 +81,14 @@ test.describe(
           annotation: {
             type: 'source',
             description:
-              'https://github.com/Comfy-Org/ComfyUI_frontend/pull/16949'
-          }
+              'https://github.com/Comfy-Org/ComfyUI_frontend/pull/16949',
+          },
         },
         async ({
           page,
           startAskTurn,
           hostErrorReports,
-          hostTelemetryWithoutBuildStamp
+          hostTelemetryWithoutBuildStamp,
         }) => {
           const {
             panel,
@@ -96,7 +96,7 @@ test.describe(
             questionCard,
             answer,
             refuseAnswer,
-            holdAnswer
+            holdAnswer,
           } = await startAskTurn(originalPrompt, 'auto', askTurnOptions)
           const agentPanel = new AgentPanel(page)
           const overlay = page.getByTestId(TestIds.dialogs.errorOverlay)
@@ -108,23 +108,27 @@ test.describe(
               jsonRoute(
                 agentThreadPage([
                   agentThreadSummary(askTurnIds.thread_id, origin, {
-                    workflow_id: ASK_WORKFLOW_ID
+                    workflow_id: ASK_WORKFLOW_ID,
                   }),
                   agentThreadSummary(otherThread, other, {
-                    workflow_id: ASK_WORKFLOW_ID
-                  })
-                ])
-              )
-            )
+                    workflow_id: ASK_WORKFLOW_ID,
+                  }),
+                ]),
+              ),
+            ),
           )
           await page.route(
             `**/api/agent/threads/${otherThread}/messages`,
             (route) =>
               route.fulfill(
                 jsonRoute(
-                  agentUserTranscript(otherThread, ASK_WORKFLOW_ID, otherPrompt)
-                )
-              )
+                  agentUserTranscript(
+                    otherThread,
+                    ASK_WORKFLOW_ID,
+                    otherPrompt,
+                  ),
+                ),
+              ),
           )
           await refuseAnswer(askId, status)
           const releaseAnswer = await holdAnswer(askId)
@@ -134,14 +138,14 @@ test.describe(
             const submitted = page.waitForRequest(
               (request) =>
                 decodeURIComponent(new URL(request.url()).pathname) ===
-                answerPath(askId)
+                answerPath(askId),
             )
             await answer(question, 'Oil painting')
             await submitted
             await expect(submit).toBeDisabled()
             await agentPanel.openChatFromHistory(other)
             await expect(
-              panel.getByText(otherPrompt, { exact: true })
+              panel.getByText(otherPrompt, { exact: true }),
             ).toBeVisible()
             await expect(card).toHaveCount(0)
           })
@@ -150,18 +154,18 @@ test.describe(
             releaseAnswer()
             await expect
               .poll(() =>
-                hostErrorReports.map(({ properties }) => properties.error_type)
+                hostErrorReports.map(({ properties }) => properties.error_type),
               )
               .toContain(report)
             await expect
               .poll(() =>
                 capturedProperties(
                   hostTelemetryWithoutBuildStamp,
-                  'app:agent_error'
-                )
+                  'app:agent_error',
+                ),
               )
               .toContainEqual(
-                expect.objectContaining({ error_class: 'ask_answer_failed' })
+                expect.objectContaining({ error_class: 'ask_answer_failed' }),
               )
             // The handler settles the Ask synchronously after reporting. Let
             // Vue render that update before checking the away conversation.
@@ -172,24 +176,24 @@ test.describe(
           await test.step('returning to the original chat shows the error and the settled question', async () => {
             await agentPanel.openChatFromHistory(origin)
             await expect(
-              panel.getByText(originalPrompt, { exact: true })
+              panel.getByText(originalPrompt, { exact: true }),
             ).toBeVisible()
             await expectAnswerError(page, overlay, notice)
             await expect(card).toContainText(cardText)
             await expect(submit).toHaveCount(0)
           })
-        }
+        },
       )
 
     test('a rejected answer shows its error and reopens the question in the current chat', async ({
       page,
       startAskTurn,
-      hostErrorReports
+      hostErrorReports,
     }) => {
       const { send, questionCard, answer, refuseAnswer } = await startAskTurn(
         originalPrompt,
         'auto',
-        askTurnOptions
+        askTurnOptions,
       )
       const card = questionCard(question)
       await refuseAnswer(askId, 422)
@@ -201,17 +205,17 @@ test.describe(
 
       await expect
         .poll(() =>
-          hostErrorReports.map(({ properties }) => properties.error_type)
+          hostErrorReports.map(({ properties }) => properties.error_type),
         )
         .toContain('agent_ask_answer_rejected')
       await expectAnswerError(
         page,
         overlay,
-        enMessages.agent.askUser.answerRejected
+        enMessages.agent.askUser.answerRejected,
       )
       await expect(
-        card.getByRole('radio', { name: 'Oil painting' })
+        card.getByRole('radio', { name: 'Oil painting' }),
       ).toBeEnabled()
     })
-  }
+  },
 )

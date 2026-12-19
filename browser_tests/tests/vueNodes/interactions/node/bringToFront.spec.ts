@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
@@ -23,7 +23,7 @@ test.describe(
      */
     async function getNodeZIndex(
       comfyPage: ComfyPage,
-      title: string
+      title: string,
     ): Promise<number> {
       const node = comfyPage.vueNodes.getNodeByTitle(title)
       const style = await node.getAttribute('style')
@@ -36,7 +36,7 @@ test.describe(
      */
     async function getNodeCenter(
       comfyPage: ComfyPage,
-      title: string
+      title: string,
     ): Promise<{ x: number; y: number }> {
       const node = comfyPage.vueNodes.getNodeByTitle(title)
       const box = await node.boundingBox()
@@ -45,7 +45,7 @@ test.describe(
     }
 
     test('should bring overlapped node to front when clicking on it', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const clipCenter = await getNodeCenter(comfyPage, 'CLIP Text Encode')
       const ksamplerHeader = await comfyPage.page
@@ -55,13 +55,13 @@ test.describe(
 
       await comfyPage.canvasOps.dragAndDrop(
         { x: ksamplerHeader.x + 50, y: ksamplerHeader.y + 10 },
-        clipCenter
+        clipCenter,
       )
       await comfyPage.nextFrame()
 
       const region = await screenshotRegion(comfyPage.page, [
         comfyPage.vueNodes.getNodeByTitle('KSampler'),
-        comfyPage.vueNodes.getNodeByTitle('CLIP Text Encode')
+        comfyPage.vueNodes.getNodeByTitle('CLIP Text Encode'),
       ])
       await region.expectScreenshot('bring-to-front-overlapped-before.png')
 
@@ -90,7 +90,7 @@ test.describe(
 
       const clipZ = await getNodeZIndex(comfyPage, 'CLIP Text Encode')
       const allZIndexes = await comfyPage.vueNodes.nodes.evaluateAll((nodes) =>
-        nodes.map((node) => Number(getComputedStyle(node).zIndex))
+        nodes.map((node) => Number(getComputedStyle(node).zIndex)),
       )
       expect(clipZ).toBe(Math.max(...allZIndexes))
 
@@ -98,7 +98,7 @@ test.describe(
     })
 
     test('should bring overlapped node to front when clicking on its widget', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const clipCenter = await getNodeCenter(comfyPage, 'CLIP Text Encode')
 
@@ -109,7 +109,7 @@ test.describe(
 
       await comfyPage.canvasOps.dragAndDrop(
         { x: vaeHeader.x + 50, y: vaeHeader.y + 10 },
-        { x: clipCenter.x - 50, y: clipCenter.y }
+        { x: clipCenter.x - 50, y: clipCenter.y },
       )
       await comfyPage.nextFrame()
 
@@ -123,10 +123,10 @@ test.describe(
 
       const region = await screenshotRegion(comfyPage.page, [
         comfyPage.vueNodes.getNodeByTitle('VAE Decode'),
-        comfyPage.vueNodes.getNodeByTitle('CLIP Text Encode')
+        comfyPage.vueNodes.getNodeByTitle('CLIP Text Encode'),
       ])
       await region.expectScreenshot(
-        'bring-to-front-widget-overlapped-before.png'
+        'bring-to-front-widget-overlapped-before.png',
       )
 
       const clipNode = comfyPage.vueNodes.getNodeByTitle('CLIP Text Encode')
@@ -144,8 +144,8 @@ test.describe(
         .toBeGreaterThan(0)
 
       await region.expectScreenshot(
-        'bring-to-front-widget-overlapped-after.png'
+        'bring-to-front-widget-overlapped-after.png',
       )
     })
-  }
+  },
 )

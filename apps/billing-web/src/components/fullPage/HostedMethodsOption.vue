@@ -21,7 +21,7 @@ const emit = defineEmits<{ pay: [] }>()
 const { t } = useI18n()
 
 const terms = computed(() =>
-  termsCopy(t, 'checkout.fullPage.terms.agreementOnce')
+  termsCopy(t, 'checkout.fullPage.terms.agreementOnce'),
 )
 </script>
 
@@ -42,7 +42,7 @@ const terms = computed(() =>
         :class="
           cn(
             buttonVariants({ variant: 'outline', size: 'lg' }),
-            'w-full font-semibold'
+            'w-full font-semibold',
           )
         "
         @click="emit('pay')"

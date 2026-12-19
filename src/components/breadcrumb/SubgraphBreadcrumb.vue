@@ -6,7 +6,7 @@
     :style="{
       '--breadcrumb-item-margin': `${ITEM_GAP / 2}px`,
       '--breadcrumb-item-min-width': `${MIN_WIDTH}px`,
-      '--breadcrumb-item-padding': `${ITEM_PADDING}px`
+      '--breadcrumb-item-padding': `${ITEM_PADDING}px`,
     }"
   >
     <WorkflowActionsDropdown
@@ -27,7 +27,7 @@
       :class="
         cn(
           'w-full overflow-hidden rounded-lg bg-transparent p-0',
-          !isInSubgraph && 'hidden'
+          !isInSubgraph && 'hidden',
         )
       "
       :aria-label="$t('g.graphNavigation')"
@@ -37,7 +37,7 @@
         :class="
           cn(
             'm-0 flex list-none items-center p-0 text-muted-foreground',
-            collapseTabs && '[&>li]:hidden [&>li:nth-last-child(-n+3)]:flex'
+            collapseTabs && '[&>li]:hidden [&>li:nth-last-child(-n+3)]:flex',
           )
         "
       >
@@ -93,7 +93,7 @@ const canvasStore = useCanvasStore()
 const breadcrumbListRef = ref<HTMLElement | null>(null)
 const workflowName = computed(() => workflowStore.activeWorkflow?.filename)
 const isBlueprint = computed(() =>
-  useSubgraphStore().isSubgraphBlueprint(workflowStore.activeWorkflow)
+  useSubgraphStore().isSubgraphBlueprint(workflowStore.activeWorkflow),
 )
 const collapseTabs = ref(false)
 
@@ -107,13 +107,13 @@ const home = computed(() => ({
   command: () => {
     useTelemetry()?.trackUiButtonClicked({
       button_id: 'breadcrumb_subgraph_root_selected',
-      element_group: 'breadcrumb'
+      element_group: 'breadcrumb',
     })
     const canvas = canvasStore.getCanvas()
     if (!canvas.graph) throw new TypeError('Canvas has no graph')
 
     canvas.setGraph(canvas.graph.rootGraph)
-  }
+  },
 }))
 
 const items = computed(() => {
@@ -124,7 +124,7 @@ const items = computed(() => {
       command: () => {
         useTelemetry()?.trackUiButtonClicked({
           button_id: 'breadcrumb_subgraph_item_selected',
-          element_group: 'breadcrumb'
+          element_group: 'breadcrumb',
         })
         const canvas = canvasStore.getCanvas()
         if (!canvas.graph) throw new TypeError('Canvas has no graph')
@@ -138,8 +138,8 @@ const items = computed(() => {
         forEachSubgraphNode(rootGraph, subgraph.id, (node) => {
           node.title = title
         })
-      }
-    })
+      },
+    }),
   )
 
   return [home.value, ...items]
@@ -161,16 +161,16 @@ onMounted(() => {
       if (collapseTabs.value) {
         if (!isOverflowing) {
           const items = [
-            ...el.querySelectorAll<HTMLElement>('[data-breadcrumb-item]')
+            ...el.querySelectorAll<HTMLElement>('[data-breadcrumb-item]'),
           ]
 
           if (items.length < 3) return
 
           const itemsWithIcon = items.filter((item) =>
-            item.querySelector('[data-active]')
+            item.querySelector('[data-active]'),
           ).length
           const separators = el.querySelectorAll<HTMLElement>(
-            '[data-breadcrumb-separator]'
+            '[data-breadcrumb-separator]',
           )
           const separator = separators[separators.length - 1]
           const separatorWidth = separator.offsetWidth
@@ -190,7 +190,7 @@ onMounted(() => {
       } else if (isOverflowing) {
         collapseTabs.value = true
       }
-    }
+    },
   })
 })
 

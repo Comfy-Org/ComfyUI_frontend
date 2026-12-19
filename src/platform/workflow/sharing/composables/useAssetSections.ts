@@ -18,13 +18,13 @@ export function useAssetSections(items: () => AssetInfo[]) {
       {
         id: 'media',
         labelKey: 'shareWorkflow.mediaLabel',
-        items: media
+        items: media,
       },
       {
         id: 'models',
         labelKey: 'shareWorkflow.modelsLabel',
-        items: models
-      }
+        items: models,
+      },
     ]
     return allSections.filter((s) => s.items.length > 0)
   })
@@ -32,7 +32,7 @@ export function useAssetSections(items: () => AssetInfo[]) {
   const expandedSectionId = ref<SectionId | null>(null)
 
   function getDefaultExpandedSection(
-    availableSections: AssetSection[]
+    availableSections: AssetSection[],
   ): SectionId | null {
     if (availableSections.length === 0) return null
     return (
@@ -45,12 +45,12 @@ export function useAssetSections(items: () => AssetInfo[]) {
     sections,
     (availableSections) => {
       const hasExpanded = availableSections.some(
-        (s) => s.id === expandedSectionId.value
+        (s) => s.id === expandedSectionId.value,
       )
       if (hasExpanded) return
       expandedSectionId.value = getDefaultExpandedSection(availableSections)
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   function onSectionOpenChange(sectionId: SectionId, open: boolean) {
@@ -66,6 +66,6 @@ export function useAssetSections(items: () => AssetInfo[]) {
   return {
     sections,
     expandedSectionId,
-    onSectionOpenChange
+    onSectionOpenChange,
   }
 }

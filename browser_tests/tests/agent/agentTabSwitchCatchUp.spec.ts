@@ -21,7 +21,7 @@ test.describe(
 
     test('shows the edited workflow unchanged after switching away and back with Agent open', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
       const panel = page.getByTestId('docked-agent-panel')
@@ -65,12 +65,12 @@ test.describe(
           .toEqual(widgetRows)
         expect({
           scale: await canvas.getScale(),
-          offset: await canvas.getOffset()
+          offset: await canvas.getOffset(),
         }).toEqual(viewport)
         await expect(panel).toBeVisible()
       })
     })
-  }
+  },
 )
 
 // Two turns, the second wiring nodes the first added. A second, unrelated
@@ -97,11 +97,11 @@ const TAB_B = {
       mode: 0,
       inputs: [
         { name: 'clip', type: 'CLIP', link: null },
-        { name: 'text', type: 'STRING', widget: { name: 'text' }, link: null }
+        { name: 'text', type: 'STRING', widget: { name: 'text' }, link: null },
       ],
       outputs: [{ name: 'CONDITIONING', type: 'CONDITIONING', links: [] }],
       properties: {},
-      widgets_values: [TAB_B_PROMPT]
+      widgets_values: [TAB_B_PROMPT],
     },
     {
       id: TAB_B_NOTE_ID,
@@ -114,14 +114,14 @@ const TAB_B = {
       inputs: [],
       outputs: [],
       properties: {},
-      widgets_values: ['## Tab B note\n\nkeep me']
-    }
+      widgets_values: ['## Tab B note\n\nkeep me'],
+    },
   ],
   links: [],
   groups: [],
   config: {},
   extra: { ds: TAB_B_VIEWPORT },
-  version: 0.4
+  version: 0.4,
 } satisfies ComfyWorkflowJSON
 
 test.describe(
@@ -132,7 +132,7 @@ test.describe(
 
     test('preserves each workflow as last shown across two round trips with Agent open', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(120_000)
       const panel = agentConversation.panel
@@ -159,18 +159,18 @@ test.describe(
       }
       const expectTabB = async () => {
         await expect(page.getByTestId('node-title')).toHaveCount(
-          TAB_B.nodes.length
+          TAB_B.nodes.length,
         )
         const prompt = nodes.getNodeLocator(String(TAB_B_PROMPT_ID))
         await expect(prompt.getByLabel('text', { exact: true })).toHaveValue(
-          TAB_B_PROMPT
+          TAB_B_PROMPT,
         )
         const note = nodes.getNodeLocator(String(TAB_B_NOTE_ID))
         await expect(note.getByLabel('text', { exact: true })).toContainText(
-          'Tab B note'
+          'Tab B note',
         )
         await expect(note.getByLabel('text', { exact: true })).toContainText(
-          'keep me'
+          'keep me',
         )
         await expectViewport(TAB_B_VIEWPORT)
         await expect(panel).toBeVisible()
@@ -191,7 +191,7 @@ test.describe(
           await canvas.pan(PAN, EMPTY_CANVAS_SPOT)
           const viewport = {
             scale: await canvas.getScale(),
-            offset: await canvas.getOffset()
+            offset: await canvas.getOffset(),
           }
           await expect(tabs).toHaveCount(1)
           await expectTabA(viewport)
@@ -203,7 +203,7 @@ test.describe(
           async ({ json, name }) => {
             await window.app!.loadGraphData(json, true, true, name)
           },
-          { json: TAB_B, name: TAB_B_NAME }
+          { json: TAB_B, name: TAB_B_NAME },
         )
         await expect(tabs).toHaveCount(2)
         await expect(topbar.getActiveTab()).toContainText(TAB_B_NAME)
@@ -222,7 +222,7 @@ test.describe(
         await expectTabA(tabAViewport)
       })
     })
-  }
+  },
 )
 
 test.describe(
@@ -233,7 +233,7 @@ test.describe(
 
     test('keeps a canvas rename after switching away and back', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
       const customTitle = 'My Custom Sampler'
@@ -261,7 +261,7 @@ test.describe(
 
     test('keeps a node color after switching away and back', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
       const nodeId = '3'
@@ -272,7 +272,7 @@ test.describe(
       await agentConversation.fitCanvasToGraph()
       await nodes.selectNode(nodeId)
       const originalBackground = await wrapper.evaluate(
-        (element) => getComputedStyle(element).backgroundColor
+        (element) => getComputedStyle(element).backgroundColor,
       )
       await page
         .getByTestId(TestIds.selectionToolbox.root)
@@ -284,12 +284,12 @@ test.describe(
       await expect
         .poll(() =>
           wrapper.evaluate(
-            (element) => getComputedStyle(element).backgroundColor
-          )
+            (element) => getComputedStyle(element).backgroundColor,
+          ),
         )
         .not.toBe(originalBackground)
       const background = await wrapper.evaluate(
-        (element) => getComputedStyle(element).backgroundColor
+        (element) => getComputedStyle(element).backgroundColor,
       )
 
       const subscribeCount = agentConversation.subscribeCount()
@@ -305,5 +305,5 @@ test.describe(
 
       await expect(wrapper).toHaveCSS('background-color', background)
     })
-  }
+  },
 )

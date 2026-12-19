@@ -12,7 +12,7 @@ import {
   outputHasLinks,
   outputLinkIds,
   outputLinks,
-  replaceNodeInputs
+  replaceNodeInputs,
 } from './slotLinks'
 
 function createConnectedGraph(targetCount: number) {
@@ -116,7 +116,7 @@ describe('slotLinks', () => {
         if (type === NodeSlotType.INPUT && !connected) {
           seen.push(inputHasLink(graph, target.id, 0))
         }
-      }
+      },
     )
 
     target.disconnectInput(0)
@@ -132,7 +132,7 @@ describe('slotLinks', () => {
         if (type === NodeSlotType.OUTPUT && !connected) {
           seen.push(outputHasLinks(graph, source.id, 0))
         }
-      }
+      },
     )
 
     source.disconnectOutput(0)
@@ -236,7 +236,7 @@ describe('slotLinks', () => {
     target.inputs.reverse()
 
     expect(() => replaceNodeInputs(target, previous, previous.inputs)).toThrow(
-      'changed after it was captured'
+      'changed after it was captured',
     )
     expect(graph.getLink(link!.id)).toBe(link)
     expect(target.isInputConnected(0)).toBe(true)
@@ -265,20 +265,20 @@ describe('slotLinks', () => {
     target.onConnectionsChange = onConnectionsChange
 
     expect(
-      replaceNodeInputs(target, previous, [target.inputs[0]], assignments)
+      replaceNodeInputs(target, previous, [target.inputs[0]], assignments),
     ).toEqual({
       ok: false,
       error: {
         code: 'unowned-topology',
-        message: `Link ${stale.id} does not own its current placement`
-      }
+        message: `Link ${stale.id} does not own its current placement`,
+      },
     })
     expect(console.error).toHaveBeenCalledWith(
       'Failed to replace node inputs',
       {
         code: 'unowned-topology',
-        message: `Link ${stale.id} does not own its current placement`
-      }
+        message: `Link ${stale.id} does not own its current placement`,
+      },
     )
 
     expect(target.getInputLink(0)).toBe(kept)
@@ -293,7 +293,7 @@ describe('slotLinks', () => {
     const link = target.getInputLink(0)!
 
     expect(() =>
-      replaceNodeInputs(target, captureInputLayout(target), [input, input])
+      replaceNodeInputs(target, captureInputLayout(target), [input, input]),
     ).toThrow('only appear once')
 
     expect(target.inputs).toEqual([input])
@@ -316,7 +316,7 @@ describe('slotLinks', () => {
     assignments.set(target.inputs[1], link)
 
     expect(() =>
-      replaceNodeInputs(target, previous, target.inputs, assignments)
+      replaceNodeInputs(target, previous, target.inputs, assignments),
     ).toThrow('only be assigned to one input slot')
 
     expect(target.getInputLink(0)).toBe(link)

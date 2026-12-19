@@ -7,7 +7,7 @@ import MenuSeparator from '@comfyorg/design-system/menu/MenuSeparator'
 import { SKILL_CATALOG_STATUS_LABELS } from '@/platform/skills/composables/useSkillCatalogStatus'
 import type {
   BuiltinSkillCatalogStatus,
-  SkillCatalogStatus
+  SkillCatalogStatus,
 } from '@/platform/skills/composables/useSkillCatalogStatus'
 import type { SkillReferenceMetadata } from '@/workbench/extensions/agent/types/skillReference'
 import ComposerBuiltinSkillsGroup from './ComposerBuiltinSkillsGroup.vue'
@@ -18,7 +18,7 @@ const {
   statusMessage,
   comfySkills = [],
   comfyStatus,
-  comfyStatusMessage
+  comfyStatusMessage,
 } = defineProps<{
   skills: SkillReferenceMetadata[]
   status?: SkillCatalogStatus
@@ -36,7 +36,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const userSkillsLabelId = useId()
 const showComfyGroup = computed(
-  () => comfySkills.length > 0 || comfyStatus !== undefined
+  () => comfySkills.length > 0 || comfyStatus !== undefined,
 )
 </script>
 

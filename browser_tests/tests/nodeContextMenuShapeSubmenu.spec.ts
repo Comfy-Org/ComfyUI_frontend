@@ -13,8 +13,8 @@ test.describe(
   () => {
     test.use({
       initialSettings: {
-        'Comfy.Canvas.SelectionToolbox': true
-      }
+        'Comfy.Canvas.SelectionToolbox': true,
+      },
     })
 
     test.beforeEach(async ({ comfyPage }) => {
@@ -24,7 +24,7 @@ test.describe(
     async function expectShapeSubmenuVisible(comfyPage: ComfyPage) {
       const submenu = comfyPage.page.getByRole('menu', {
         name: 'Shape',
-        exact: true
+        exact: true,
       })
       await expect(submenu).toBeVisible()
       await expect(submenu).toContainText('Box')
@@ -37,7 +37,7 @@ test.describe(
     }
 
     test('Shape submenu opens when the menu fits in the viewport', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.setViewportSize({ width: 1280, height: 900 })
       const menu = await openMoreOptionsMenu(comfyPage, 'KSampler')
@@ -51,7 +51,7 @@ test.describe(
     })
 
     test('Shape submenu opens even when the menu must scroll', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.setViewportSize({ width: 1280, height: 600 })
       const menu = await openMoreOptionsMenu(comfyPage, 'KSampler')
@@ -63,18 +63,18 @@ test.describe(
     })
 
     test('Color submenu items render their color swatches', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await openMoreOptionsMenu(comfyPage, 'KSampler')
       const submenu = await comfyPage.contextMenu.openColorSubmenu()
 
       await expect(
-        comfyPage.contextMenu.colorSwatch('Blue', submenu)
+        comfyPage.contextMenu.colorSwatch('Blue', submenu),
       ).toBeVisible()
     })
 
     test('selecting a shape applies it and closes the menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const menu = await openMoreOptionsMenu(comfyPage, 'KSampler')
       const rootMenu = menu.first()
@@ -84,19 +84,19 @@ test.describe(
       await expect(rootMenu).toBeHidden()
       const [node] = await comfyPage.nodeOps.getNodeRefsByTitle('KSampler')
       expect(await node.getProperty<RenderShape>('shape')).toBe(
-        RenderShape.CARD
+        RenderShape.CARD,
       )
     })
 
     test('clicking More options again closes the menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await openMoreOptionsMenu(comfyPage, 'KSampler')
 
       await comfyPage.selectionToolbox
         .getByRole('button', {
           name: 'More Options',
-          exact: true
+          exact: true,
         })
         .click()
 
@@ -104,7 +104,7 @@ test.describe(
     })
 
     test('canvas transforms move the menu by the transformed delta', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const menu = await openMoreOptionsMenu(comfyPage, 'KSampler')
       const initialBox = await menu.boundingBox()
@@ -135,8 +135,8 @@ test.describe(
 
           expect(nodeMovement).toBeGreaterThan(20)
           expect(Math.max(...errors)).toBeLessThanOrEqual(1)
-        }
+        },
       )
     }
-  }
+  },
 )

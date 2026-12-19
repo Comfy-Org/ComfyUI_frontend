@@ -47,7 +47,7 @@
         cn(
           iconName ?? 'icon-[lucide--image]',
           'text-muted-foreground',
-          iconClass
+          iconClass,
         )
       "
     />
@@ -66,7 +66,7 @@ const {
   iconClass,
   isVideoPreview,
   videoSrc,
-  videoFailed
+  videoFailed,
 } = defineProps<{
   previewUrl?: string
   previewAlt: string

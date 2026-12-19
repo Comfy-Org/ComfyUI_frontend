@@ -28,10 +28,10 @@ export const useCurrentUser = () => {
       apiKeyStore.isAuthenticated &&
       authStore.currentUser === null &&
       !sessionUser.value &&
-      !desktopHostUser.value
+      !desktopHostUser.value,
   )
   const isLoggedIn = computed(
-    () => isApiKeyLogin.value || authStore.isAuthenticated
+    () => isApiKeyLogin.value || authStore.isAuthenticated,
   )
   const isAuthInitialized = computed(() => authStore.isInitialized)
 
@@ -74,7 +74,7 @@ export const useCurrentUser = () => {
   const providerId = computed(
     () =>
       sessionUser.value?.signInProvider ??
-      firebaseForSession.value?.providerData[0]?.providerId
+      firebaseForSession.value?.providerData[0]?.providerId,
   )
 
   const providerName = computed(() => {
@@ -114,7 +114,7 @@ export const useCurrentUser = () => {
   })
 
   const needsFirebaseSignIn = computed(
-    () => !!sessionUser.value && !firebaseForSession.value
+    () => !!sessionUser.value && !firebaseForSession.value,
   )
 
   const userPhotoUrl = computed(() => {
@@ -151,7 +151,7 @@ export const useCurrentUser = () => {
     handleSignIn,
     onUserResolved,
     onTokenRefreshed,
-    onUserLogout
+    onUserLogout,
   }
 }
 

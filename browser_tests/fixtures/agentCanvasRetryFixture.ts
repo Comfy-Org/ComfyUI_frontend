@@ -24,5 +24,5 @@ export const agentCanvasRetryTest = agentConversationTest.extend<{
         }, id)
       }
     })
-  }
+  },
 })

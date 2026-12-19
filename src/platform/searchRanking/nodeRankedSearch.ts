@@ -11,7 +11,7 @@ interface SearchableNode {
 export function createNodeRankedSearch<T extends SearchableNode>(
   data: T[],
   frequencies: () => Record<string, number>,
-  weights?: RankWeights
+  weights?: RankWeights,
 ): RankedSearch<T> {
   return new RankedSearch(data, {
     keys: ['name', 'display_name', 'search_aliases'],
@@ -21,6 +21,6 @@ export function createNodeRankedSearch<T extends SearchableNode>(
     tieBreaker: () => {
       const lookup = frequencies()
       return (node) => -(lookup[node.name] ?? 0)
-    }
+    },
   })
 }

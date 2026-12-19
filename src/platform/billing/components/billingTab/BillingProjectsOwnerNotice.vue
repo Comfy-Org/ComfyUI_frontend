@@ -50,24 +50,24 @@ const workspaceStore = useWorkspaceIdentity()
 const capabilities = useBillingCapabilities()
 
 const actorId = computed(
-  () => authStore.userId ?? apiKeyAuthStore.currentUser?.id
+  () => authStore.userId ?? apiKeyAuthStore.currentUser?.id,
 )
 
 const dismissed = useSafeLocalStorage(
   () =>
     projectsOwnerNoticeDismissedKey(
       workspaceStore.activeWorkspaceId,
-      actorId.value
+      actorId.value,
     ),
   false,
-  { writeDefaults: false }
+  { writeDefaults: false },
 )
 
 const visible = computed(() =>
   narrowServerFact(
     capabilities.canViewProjectsOwnerNotice.value,
-    !dismissed.value
-  )
+    !dismissed.value,
+  ),
 )
 
 let hasTracked = false
@@ -79,7 +79,7 @@ watch(
     hasTracked = true
     trackOwnerNoticeViewed()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function dismiss(): void {

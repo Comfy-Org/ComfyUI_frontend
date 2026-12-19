@@ -51,7 +51,7 @@ export function transformCorners(t: Transform): number[] {
   const sin = Math.sin(t.rotation)
   const pt = (dx: number, dy: number) => [
     cx + dx * cos - dy * sin,
-    cy + dx * sin + dy * cos
+    cy + dx * sin + dy * cos,
   ]
   const hw = t.w / 2
   const hh = t.h / 2
@@ -60,7 +60,7 @@ export function transformCorners(t: Transform): number[] {
 
 function maskData(
   node: SceneNode,
-  deps: PsdExportDeps
+  deps: PsdExportDeps,
 ): LayerMaskData | undefined {
   if (!node.mask) return undefined
   const placed = deps.maskCanvas(node)
@@ -72,7 +72,7 @@ function maskData(
     right: placed.left + placed.canvas.width,
     bottom: placed.top + placed.canvas.height,
     defaultColor: 0,
-    disabled: !node.mask.enabled
+    disabled: !node.mask.enabled,
   }
 }
 
@@ -80,7 +80,7 @@ async function applyPlacedLayer(
   layer: Layer,
   node: RasterData,
   deps: PsdExportDeps,
-  linkedFiles: LinkedFile[]
+  linkedFiles: LinkedFile[],
 ): Promise<void> {
   if (!deps.contentCanvas || !deps.canvasPng) return
   const source = deps.contentCanvas(node.contentId)
@@ -97,7 +97,7 @@ async function applyPlacedLayer(
     id,
     name: `${node.name || 'layer'}.png`,
     type: 'png ',
-    data
+    data,
   })
   layer.placedLayer = {
     id,
@@ -106,21 +106,21 @@ async function applyPlacedLayer(
     transform: corners,
     nonAffineTransform: corners,
     width: source.width,
-    height: source.height
+    height: source.height,
   }
 }
 
 async function buildLayer(
   node: SceneNode,
   deps: PsdExportDeps,
-  linkedFiles: LinkedFile[]
+  linkedFiles: LinkedFile[],
 ): Promise<Layer> {
   const layer: Layer = {
     name: node.name,
     hidden: !node.visible,
     opacity: clamp01(node.opacity),
     blendMode: PSD_BLEND_MODES[node.mode.blend] ?? 'normal',
-    mask: maskData(node, deps)
+    mask: maskData(node, deps),
   }
   if (node.kind === 'group') {
     const g = node
@@ -171,14 +171,14 @@ export function leafPlacedBounds(t: Transform, doc: Document): Rect {
     x,
     y,
     w: Math.max(1, Math.ceil(Math.max(...xs)) - x),
-    h: Math.max(1, Math.ceil(Math.max(...ys)) - y)
+    h: Math.max(1, Math.ceil(Math.max(...ys)) - y),
   }
 }
 
 export function rasterizeLeafPlaced(
   node: SceneNode,
   doc: Document,
-  content: PsdContentSource
+  content: PsdContentSource,
 ): PlacedLeaf | null {
   const bounds = leafPlacedBounds(node.transform, doc)
   const captured: HTMLCanvasElement[] = []
@@ -191,13 +191,13 @@ export function rasterizeLeafPlaced(
         bitmap,
         { ...tf, x: tf.x - bounds.x, y: tf.y - bounds.y },
         bounds.w,
-        bounds.h
+        bounds.h,
       )
       if (canvas) captured.push(canvas)
       return canvas ? { source: canvas, rect: bounds, linear: !!linear } : null
     },
     region: { x: 0, y: 0, w: bounds.w, h: bounds.h },
-    devicePixelRatio: 1
+    devicePixelRatio: 1,
   }
   try {
     getNodeKind(node.kind).renderNode(node, ctx)
@@ -211,7 +211,7 @@ export function rasterizeLeafPlaced(
 export function maskToPlacedCanvas(
   node: SceneNode,
   doc: Document,
-  content: PsdContentSource
+  content: PsdContentSource,
 ): PlacedLeaf | null {
   const m = node.mask
   if (!m) return null
@@ -239,8 +239,8 @@ async function canvasPngBytes(canvas: HTMLCanvasElement): Promise<Uint8Array> {
   const blob = await new Promise<Blob>((res, rej) =>
     canvas.toBlob(
       (b) => (b ? res(b) : rej(new Error('toBlob null'))),
-      'image/png'
-    )
+      'image/png',
+    ),
   )
   return new Uint8Array(await blob.arrayBuffer())
 }
@@ -250,7 +250,7 @@ export async function buildPsdFromEditor(
   content: PsdContentSource,
   opts?: {
     guides?: PsdGuides
-  }
+  },
 ): Promise<Psd> {
   const doc = host.document()
   host.render()
@@ -260,13 +260,13 @@ export async function buildPsdFromEditor(
     composite: () => host.readbackCanvas(),
     contentCanvas: (id) => content.get(id)?.canvas ?? null,
     canvasPng: canvasPngBytes,
-    guides: opts?.guides
+    guides: opts?.guides,
   })
 }
 
 export async function buildPsd(
   doc: Document,
-  deps: PsdExportDeps
+  deps: PsdExportDeps,
 ): Promise<Psd> {
   const linkedFiles: LinkedFile[] = []
   const children: Layer[] = []
@@ -277,7 +277,7 @@ export async function buildPsd(
     width: doc.width,
     height: doc.height,
     canvas: deps.composite(),
-    children
+    children,
   }
   if (linkedFiles.length) psd.linkedFiles = linkedFiles
   if (
@@ -289,14 +289,14 @@ export async function buildPsd(
         guides: [
           ...deps.guides.horizontal.map((location) => ({
             location,
-            direction: 'horizontal' as const
+            direction: 'horizontal' as const,
           })),
           ...deps.guides.vertical.map((location) => ({
             location,
-            direction: 'vertical' as const
-          }))
-        ]
-      }
+            direction: 'vertical' as const,
+          })),
+        ],
+      },
     }
   }
   return psd
@@ -325,15 +325,15 @@ export async function buildSessionPsdBlob(session: {
     {
       document: () => editor.document(),
       render: () => editor.render(),
-      readbackCanvas: () => readbackCanvas(compositor)
+      readbackCanvas: () => readbackCanvas(compositor),
     },
     content,
     {
       guides: {
         horizontal: guides.filter((g) => g.axis === 'y').map((g) => g.pos),
-        vertical: guides.filter((g) => g.axis === 'x').map((g) => g.pos)
-      }
-    }
+        vertical: guides.filter((g) => g.axis === 'x').map((g) => g.pos),
+      },
+    },
   )
   const { writePsd } = await import('ag-psd')
   return new Blob([writePsd(psd)], { type: 'image/vnd.adobe.photoshop' })

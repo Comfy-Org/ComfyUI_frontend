@@ -20,23 +20,23 @@ describe('Cloud deployment from an out-of-memory error', () => {
     vi.mocked(useFeatureFlags().flags).openOnCloudEnabled = true
     render(CloudErrorAction, {
       props: { catalogId: 'out_of_memory' },
-      global: { plugins: [testI18n] }
+      global: { plugins: [testI18n] },
     })
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Deploy your setup to Comfy Cloud' })
+      screen.getByRole('button', { name: 'Deploy your setup to Comfy Cloud' }),
     )
 
     await waitFor(() =>
       expect(useDialogStore().isDialogOpen('global-run-on-comfy-cloud')).toBe(
-        true
-      )
+        true,
+      ),
     )
     expect(
-      useTelemetry()?.trackUiButtonClicked
+      useTelemetry()?.trackUiButtonClicked,
     ).toHaveBeenCalledExactlyOnceWith({
       button_id: 'error_tab_run_on_cloud_clicked',
-      element_group: 'errors_panel'
+      element_group: 'errors_panel',
     })
   })
 
@@ -44,20 +44,20 @@ describe('Cloud deployment from an out-of-memory error', () => {
     vi.mocked(useFeatureFlags().flags).openOnCloudEnabled = true
     render(CloudErrorAction, {
       props: { catalogId: 'out_of_memory' },
-      global: { plugins: [testI18n] }
+      global: { plugins: [testI18n] },
     })
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Deploy your setup to Comfy Cloud' })
+      screen.getByRole('button', { name: 'Deploy your setup to Comfy Cloud' }),
     )
 
     await waitFor(() =>
       expect(
-        useTelemetry()?.trackRunOnCloudEvent
+        useTelemetry()?.trackRunOnCloudEvent,
       ).toHaveBeenCalledExactlyOnceWith({
         name: 'app:run_on_cloud_dialog_shown',
-        properties: { state: 'deploy_setup', source: 'errors_panel' }
-      })
+        properties: { state: 'deploy_setup', source: 'errors_panel' },
+      }),
     )
   })
 
@@ -70,11 +70,11 @@ describe('Cloud deployment from an out-of-memory error', () => {
     vi.mocked(useFeatureFlags().flags).openOnCloudEnabled = true
     render(CloudErrorAction, {
       props: { catalogId: 'out_of_memory' },
-      global: { plugins: [testI18n] }
+      global: { plugins: [testI18n] },
     })
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Deploy your setup to Comfy Cloud' })
+      screen.getByRole('button', { name: 'Deploy your setup to Comfy Cloud' }),
     )
     await opening
 
@@ -87,15 +87,15 @@ describe('Cloud deployment from an out-of-memory error', () => {
       () =>
         new Promise<boolean>((resolve) => {
           finishOpening = resolve
-        })
+        }),
     )
     vi.mocked(useFeatureFlags().flags).openOnCloudEnabled = true
     render(CloudErrorAction, {
       props: { catalogId: 'out_of_memory' },
-      global: { plugins: [testI18n] }
+      global: { plugins: [testI18n] },
     })
     const action = screen.getByRole('button', {
-      name: 'Deploy your setup to Comfy Cloud'
+      name: 'Deploy your setup to Comfy Cloud',
     })
 
     await userEvent.click(action)
@@ -103,7 +103,7 @@ describe('Cloud deployment from an out-of-memory error', () => {
     finishOpening(true)
 
     await waitFor(() =>
-      expect(useTelemetry()?.trackRunOnCloudEvent).toHaveBeenCalledOnce()
+      expect(useTelemetry()?.trackRunOnCloudEvent).toHaveBeenCalledOnce(),
     )
     expect(openDeploySetupDialog).toHaveBeenCalledOnce()
   })
@@ -115,29 +115,29 @@ describe('Cloud deployment from an out-of-memory error', () => {
     vi.mocked(useFeatureFlags().flags).openOnCloudEnabled = true
     render(CloudErrorAction, {
       props: { catalogId: 'out_of_memory' },
-      global: { plugins: [testI18n] }
+      global: { plugins: [testI18n] },
     })
     const action = screen.getByRole('button', {
-      name: 'Deploy your setup to Comfy Cloud'
+      name: 'Deploy your setup to Comfy Cloud',
     })
 
     await userEvent.click(action)
     await userEvent.click(action)
 
     await waitFor(() =>
-      expect(useTelemetry()?.trackRunOnCloudEvent).toHaveBeenCalledOnce()
+      expect(useTelemetry()?.trackRunOnCloudEvent).toHaveBeenCalledOnce(),
     )
     expect(openDeploySetupDialog).toHaveBeenCalledTimes(2)
   })
 
   it.for([
     { catalogId: 'out_of_memory', enabled: false },
-    { catalogId: 'image_not_loaded', enabled: true }
+    { catalogId: 'image_not_loaded', enabled: true },
   ])('does not offer deployment for $catalogId with gate $enabled', (row) => {
     vi.mocked(useFeatureFlags().flags).openOnCloudEnabled = row.enabled
     render(CloudErrorAction, {
       props: { catalogId: row.catalogId },
-      global: { plugins: [testI18n] }
+      global: { plugins: [testI18n] },
     })
 
     expect(screen.queryByRole('button')).not.toBeInTheDocument()

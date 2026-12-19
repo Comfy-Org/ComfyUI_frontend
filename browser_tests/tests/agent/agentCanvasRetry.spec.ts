@@ -5,7 +5,7 @@ import { agentCanvasRetryTest as test } from '@e2e/fixtures/agentCanvasRetryFixt
 test.use({
   conversationCase: 'agent-rec-text-only-answer',
   crdtDebugEnabled: true,
-  permissions: ['clipboard-read', 'clipboard-write']
+  permissions: ['clipboard-read', 'clipboard-write'],
 })
 
 test.beforeEach(async ({ page }) => {
@@ -21,8 +21,8 @@ test(
     annotation: {
       type: 'regression',
       description:
-        'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25500#discussion_r4905183932'
-    }
+        'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25500#discussion_r4905183932',
+    },
   },
   async ({ agentConversation, blockCanvasRemovals, comfyPage, page }) => {
     await agentConversation.runTurns()
@@ -34,15 +34,15 @@ test(
 
     await test.step('Both remote deletions fail on the live canvas', async () => {
       agentConversation.pushHostOps([
-        { op: 'delete_node', node_id: 3, removed_links: [2, 3, 4] }
+        { op: 'delete_node', node_id: 3, removed_links: [2, 3, 4] },
       ])
       agentConversation.pushHostOps([
-        { op: 'delete_node', node_id: 9, removed_links: [6] }
+        { op: 'delete_node', node_id: 9, removed_links: [6] },
       ])
       await agentConversation.waitForPendingFrames(
         '6',
         'text',
-        'Both deletes received'
+        'Both deletes received',
       )
       await expect(earlier).toBeVisible()
       await expect(later).toBeVisible()
@@ -53,7 +53,7 @@ test(
       await agentConversation.waitForPendingFrames(
         '6',
         'text',
-        'Retry triggered'
+        'Retry triggered',
       )
       await expect(later).toHaveCount(0)
       await expect(earlier).toBeVisible()
@@ -63,5 +63,5 @@ test(
         .poll(() => comfyPage.clipboard.readText())
         .toContain('**Stale cause:** projection_failed')
     })
-  }
+  },
 )

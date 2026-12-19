@@ -12,7 +12,7 @@ import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 
 import type {
   BalanceInfo,
-  SubscriptionInfo
+  SubscriptionInfo,
 } from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
@@ -37,13 +37,13 @@ const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 vi.mock(import('@comfyorg/telemetry'), { spy: true })
 vi.mock(import('@/platform/billing/composables/useAutoTopUpBannerKind'))
 vi.mock(import('@/platform/billing/composables/useAutoTopUpTaxFacts'))
 vi.mock(import('@/platform/workspace/ports/workspaceIdentity'), () => ({
-  useWorkspaceIdentity: () => fromPartial({ activeWorkspaceId: 'ws-billing' })
+  useWorkspaceIdentity: () => fromPartial({ activeWorkspaceId: 'ws-billing' }),
 }))
 vi.mock(import('@/platform/billing/composables/usePlatformHandoff'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
@@ -62,7 +62,7 @@ const personalSubscription: SubscriptionInfo = {
   endDate: null,
   isCancelled: false,
   hasFunds: true,
-  agentHasFunds: true
+  agentHasFunds: true,
 }
 
 function arrange(options: {
@@ -90,31 +90,31 @@ function arrange(options: {
     button: computed(() =>
       options.throughHandoff
         ? { as: 'button' }
-        : { as: 'a', href: PLATFORM_URL, target: '_blank', rel: 'noopener' }
+        : { as: 'a', href: PLATFORM_URL, target: '_blank', rel: 'noopener' },
     ),
-    open
+    open,
   })
   if (options.linkPerDestination) {
     vi.mocked(usePlatformBillingLink).mockImplementation((path) => ({
       href: computed(() => `https://platform.test${toValue(path)}`),
       button: computed(() => ({ as: 'button' })),
-      open: vi.fn()
+      open: vi.fn(),
     }))
   }
   vi.mocked(useAutoTopUpBannerKind).mockReturnValue(
-    computed(() => options.autoTopUp ?? null)
+    computed(() => options.autoTopUp ?? null),
   )
   const skippedReload = ref(options.skippedReload ?? null)
   vi.mocked(useAutoTopUpTaxFacts).mockReturnValue({
     limitIncludesTax: computed(() =>
-      receiveServerFact('monthly_limit_includes_tax', false)
+      receiveServerFact('monthly_limit_includes_tax', false),
     ),
-    skippedReload: computed(() => skippedReload.value)
+    skippedReload: computed(() => skippedReload.value),
   })
   setBillingAddressEditorWorkspace(
     options.addressEditorWorkspace === undefined
       ? 'ws-billing'
-      : options.addressEditorWorkspace
+      : options.addressEditorWorkspace,
   )
   distribution.isCloud = options.isCloud ?? false
   vi.mocked(useTelemetry).mockReturnValue(telemetry)
@@ -132,13 +132,13 @@ function arrange(options: {
       nextCreditRefillAt: computed(() => options.nextCreditRefillAt ?? null),
       billingStatus: computed(() => 'paid' as const),
       renewalInvoice: computed(() => null),
-      manageSubscription: vi.fn(async () => ({ ok: true as const }))
-    })
+      manageSubscription: vi.fn(async () => ({ ok: true as const })),
+    }),
   )
   useBillingCapabilities().canTopUp = computed(() => options.canTopUp ?? true)
   useBillingCapabilities().topUpDenial = computed(() => options.topUpDenial)
   useBillingCapabilities().canManageBilling = canManageBillingFact(
-    options.canManageBilling ?? true
+    options.canManageBilling ?? true,
   )
   const workspace = useBillingUI()
   const permissions = workspace.permissions.value
@@ -146,25 +146,25 @@ function arrange(options: {
     ...permissions,
     canManageSubscription: receiveServerFact(
       'can_manage_subscription',
-      options.canManageSubscription ?? true
-    )
+      options.canManageSubscription ?? true,
+    ),
   }))
   workspace.workspaceType = computed(() => options.workspaceType ?? 'personal')
 
   render(CreditBannerHarness, {
     props: {
       addCreditsVariant: options.addCreditsVariant,
-      suppressed: options.suppressed
+      suppressed: options.suppressed,
     },
     global: {
       plugins: [
         createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en: enMessages }
-        })
-      ]
-    }
+          messages: { en: enMessages },
+        }),
+      ],
+    },
   })
 
   return { subscription, balance, skippedReload }
@@ -174,11 +174,11 @@ describe('useCreditBanner', () => {
   it('renders nothing off the unified billing flag', () => {
     arrange({
       unified: false,
-      subscription: { ...personalSubscription, hasFunds: false }
+      subscription: { ...personalSubscription, hasFunds: false },
     })
 
     expect(
-      screen.queryByTestId('billing-banner-credit')
+      screen.queryByTestId('billing-banner-credit'),
     ).not.toBeInTheDocument()
   })
 
@@ -188,13 +188,13 @@ describe('useCreditBanner', () => {
       subscription: {
         ...personalSubscription,
         isActive: false,
-        hasFunds: false
+        hasFunds: false,
       },
-      balance: { amountMicros: 500, currency: 'usd', lowBalance: true }
+      balance: { amountMicros: 500, currency: 'usd', lowBalance: true },
     })
 
     expect(
-      screen.queryByTestId('billing-banner-credit')
+      screen.queryByTestId('billing-banner-credit'),
     ).not.toBeInTheDocument()
   })
 
@@ -202,22 +202,22 @@ describe('useCreditBanner', () => {
     arrange({
       isCloud: true,
       subscription: { ...personalSubscription, hasFunds: false },
-      nextCreditRefillAt: '2026-10-01T00:00:00Z'
+      nextCreditRefillAt: '2026-10-01T00:00:00Z',
     })
 
     expect(screen.getByTestId('billing-banner-credit')).toHaveTextContent(
-      'Out of credits'
+      'Out of credits',
     )
   })
 
   it('shows low credits on an active cloud plan', () => {
     arrange({
       isCloud: true,
-      balance: { amountMicros: 500, currency: 'usd', lowBalance: true }
+      balance: { amountMicros: 500, currency: 'usd', lowBalance: true },
     })
 
     expect(screen.getByTestId('billing-banner-credit')).toHaveTextContent(
-      'Credits are low'
+      'Credits are low',
     )
   })
 
@@ -227,14 +227,14 @@ describe('useCreditBanner', () => {
       isTeamPlan: false,
       nextCreditRefillAt: '2026-10-01T00:00:00Z',
       body: "You've used all your credits. Add more credits or wait until credits refill on October 1, 2026.",
-      buttons: ['Dismiss', 'Add credits']
+      buttons: ['Dismiss', 'Add credits'],
     },
     {
       name: 'a team owner without a served refill date',
       isTeamPlan: true,
       nextCreditRefillAt: null,
       body: 'Your team has used all its credits. Add more credits.',
-      buttons: ['Dismiss', 'Add credits']
+      buttons: ['Dismiss', 'Add credits'],
     },
     {
       name: 'a team member',
@@ -243,7 +243,7 @@ describe('useCreditBanner', () => {
       topUpDenial: 'not_workspace_owner',
       nextCreditRefillAt: '2026-10-01T00:00:00Z',
       body: 'Your team has used all its credits. Ask your workspace owner to add more credits or wait until credits refill on October 1, 2026.',
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       name: 'a caller outside the workspace',
@@ -252,7 +252,7 @@ describe('useCreditBanner', () => {
       topUpDenial: 'not_a_member',
       nextCreditRefillAt: null,
       body: 'Your team has used all its credits. Ask your workspace owner to add more credits.',
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       name: 'an owner whose top-up purchases are paused',
@@ -261,7 +261,7 @@ describe('useCreditBanner', () => {
       topUpDenial: 'topup_purchases_paused',
       nextCreditRefillAt: '2026-10-01T00:00:00Z',
       body: "Your team has used all its credits. Buying credits isn't available right now. Credits refill on October 1, 2026.",
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       name: 'an owner refused for another reason',
@@ -270,7 +270,7 @@ describe('useCreditBanner', () => {
       topUpDenial: 'creator_only_provisioning',
       nextCreditRefillAt: '2026-10-01T00:00:00Z',
       body: 'Your team has used all its credits.',
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       name: 'a personal owner refused without a recognized reason',
@@ -279,15 +279,15 @@ describe('useCreditBanner', () => {
       topUpDenial: undefined,
       nextCreditRefillAt: '2026-10-01T00:00:00Z',
       body: "You've used all your credits.",
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       name: 'a personal owner without a served refill date',
       isTeamPlan: false,
       nextCreditRefillAt: null,
       body: "You've used all your credits. Add more credits.",
-      buttons: ['Dismiss', 'Add credits']
-    }
+      buttons: ['Dismiss', 'Add credits'],
+    },
   ] satisfies {
     name: string
     isTeamPlan: boolean
@@ -304,23 +304,25 @@ describe('useCreditBanner', () => {
       canTopUp,
       topUpDenial,
       body,
-      buttons
+      buttons,
     }) => {
       arrange({
         isTeamPlan,
         nextCreditRefillAt,
         canTopUp,
         topUpDenial,
-        subscription: { ...personalSubscription, hasFunds: false }
+        subscription: { ...personalSubscription, hasFunds: false },
       })
 
       const banner = screen.getByTestId('billing-banner-credit')
       expect(banner).toHaveTextContent('Out of credits')
       expect(within(banner).getByText(body)).toBeInTheDocument()
       expect(
-        screen.getAllByRole('button').map((button) => button.textContent.trim())
+        screen
+          .getAllByRole('button')
+          .map((button) => button.textContent.trim()),
       ).toEqual(buttons)
-    }
+    },
   )
 
   it('opens the top-up dialog from Add credits when out of credits', async () => {
@@ -337,22 +339,22 @@ describe('useCreditBanner', () => {
       isTeamPlan: false,
       canManageBilling: true,
       body: "You've used all your credits. Update your payment method to add more.",
-      buttons: ['Dismiss', 'Update payment']
+      buttons: ['Dismiss', 'Update payment'],
     },
     {
       name: 'a team owner',
       isTeamPlan: true,
       canManageBilling: true,
       body: 'Your team has used all its credits. Update your payment method to add more.',
-      buttons: ['Dismiss', 'Update payment']
+      buttons: ['Dismiss', 'Update payment'],
     },
     {
       name: 'a team member',
       isTeamPlan: true,
       canManageBilling: false,
       body: 'Your team has used all its credits. Ask your workspace owner to update the payment method.',
-      buttons: ['Dismiss']
-    }
+      buttons: ['Dismiss'],
+    },
   ])(
     'uses the past-due out-of-credits copy for $name',
     ({ isTeamPlan, canManageBilling, body, buttons }) => {
@@ -361,18 +363,20 @@ describe('useCreditBanner', () => {
         canManageBilling,
         topUpDenial: 'payment_past_due',
         canTopUp: false,
-        subscription: { ...personalSubscription, hasFunds: false }
+        subscription: { ...personalSubscription, hasFunds: false },
       })
 
       const banner = screen.getByTestId('billing-banner-credit')
       expect(banner).toHaveTextContent(body)
       expect(
-        screen.getAllByRole('button').map((button) => button.textContent.trim())
+        screen
+          .getAllByRole('button')
+          .map((button) => button.textContent.trim()),
       ).toEqual(buttons)
       expect(screen.getByRole('button', { name: 'Dismiss' })).toHaveClass('h-8')
       expect(screen.getByRole('status')).toHaveClass('rounded-xl', 'p-3')
       expect(banner).not.toHaveTextContent('credits refill')
-    }
+    },
   )
 
   it.for<{
@@ -389,7 +393,7 @@ describe('useCreditBanner', () => {
       isTeamPlan: true,
       nextCreditRefillAt: '2027-10-28T00:00:00Z',
       body: "Your team has used all its credits. Buying credits isn't available right now. Credits refill on October 28, 2027.",
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       reason: 'topup_purchases_paused',
@@ -397,7 +401,7 @@ describe('useCreditBanner', () => {
       isTeamPlan: true,
       nextCreditRefillAt: null,
       body: "Your team has used all its credits. Buying credits isn't available right now. Try again later, or message support.",
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       reason: 'topup_purchases_paused',
@@ -405,7 +409,7 @@ describe('useCreditBanner', () => {
       isTeamPlan: false,
       nextCreditRefillAt: '2027-10-28T00:00:00Z',
       body: "You've used all your credits. Buying credits isn't available right now. Credits refill on October 28, 2027.",
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       reason: 'topup_purchases_paused',
@@ -413,7 +417,7 @@ describe('useCreditBanner', () => {
       isTeamPlan: false,
       nextCreditRefillAt: null,
       body: "You've used all your credits. Buying credits isn't available right now. Try again later, or message support.",
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       reason: 'not_workspace_owner',
@@ -421,7 +425,7 @@ describe('useCreditBanner', () => {
       isTeamPlan: true,
       nextCreditRefillAt: '2027-10-28T00:00:00Z',
       body: 'Your team has used all its credits. Ask your workspace owner to add more credits or wait until credits refill on October 28, 2027.',
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       reason: 'not_workspace_owner',
@@ -429,7 +433,7 @@ describe('useCreditBanner', () => {
       isTeamPlan: true,
       nextCreditRefillAt: null,
       body: 'Your team has used all its credits. Ask your workspace owner to add more credits.',
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       reason: undefined,
@@ -437,7 +441,7 @@ describe('useCreditBanner', () => {
       isTeamPlan: true,
       nextCreditRefillAt: '2027-10-28T00:00:00Z',
       body: 'Your team has used all its credits. Add more credits or wait until credits refill on October 28, 2027.',
-      buttons: ['Dismiss', 'Add credits']
+      buttons: ['Dismiss', 'Add credits'],
     },
     {
       reason: undefined,
@@ -445,8 +449,8 @@ describe('useCreditBanner', () => {
       isTeamPlan: false,
       nextCreditRefillAt: null,
       body: "You've used all your credits. Add more credits.",
-      buttons: ['Dismiss', 'Add credits']
-    }
+      buttons: ['Dismiss', 'Add credits'],
+    },
   ])(
     'words out of credits for reason $reason, owner $owner, team $isTeamPlan, refill $nextCreditRefillAt',
     ({ reason, owner, isTeamPlan, nextCreditRefillAt, body, buttons }) => {
@@ -458,16 +462,18 @@ describe('useCreditBanner', () => {
         canManageBilling: owner,
         canTopUp: reason === undefined,
         topUpDenial: reason,
-        subscription: { ...personalSubscription, hasFunds: false }
+        subscription: { ...personalSubscription, hasFunds: false },
       })
 
       const banner = screen.getByTestId('billing-banner-credit')
       expect(banner).toHaveTextContent('Out of credits')
       expect(banner).toHaveTextContent(body)
       expect(
-        screen.getAllByRole('button').map((button) => button.textContent.trim())
+        screen
+          .getAllByRole('button')
+          .map((button) => button.textContent.trim()),
       ).toEqual(buttons)
-    }
+    },
   )
 
   it.for<{
@@ -482,29 +488,29 @@ describe('useCreditBanner', () => {
       owner: true,
       workspaceType: 'team',
       body: "You have 1,055 credits left. Buying credits isn't available right now.",
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       reason: 'topup_purchases_paused',
       owner: true,
       workspaceType: 'personal',
       body: "You have 1,055 credits left. Buying credits isn't available right now.",
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       reason: 'not_workspace_owner',
       owner: false,
       workspaceType: 'team',
       body: 'This workspace has 1,055 credits left. Ask the workspace owner to add credits before you run out.',
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       reason: undefined,
       owner: true,
       workspaceType: 'personal',
       body: 'You have 1,055 credits left. Add credits before you run out.',
-      buttons: ['Dismiss', 'Add credits']
-    }
+      buttons: ['Dismiss', 'Add credits'],
+    },
   ])(
     'words low credits for reason $reason, owner $owner, $workspaceType',
     ({ reason, owner, workspaceType, body, buttons }) => {
@@ -515,30 +521,32 @@ describe('useCreditBanner', () => {
         canManageSubscription: owner,
         canTopUp: reason === undefined,
         topUpDenial: reason,
-        balance: { amountMicros: 500, currency: 'usd', lowBalance: true }
+        balance: { amountMicros: 500, currency: 'usd', lowBalance: true },
       })
 
       const banner = screen.getByTestId('billing-banner-credit')
       expect(banner).toHaveTextContent('Credits are low')
       expect(banner).toHaveTextContent(body)
       expect(
-        screen.getAllByRole('button').map((button) => button.textContent.trim())
+        screen
+          .getAllByRole('button')
+          .map((button) => button.textContent.trim()),
       ).toEqual(buttons)
-    }
+    },
   )
 
   it('shows low credits from the served low_balance flag', () => {
     arrange({
-      balance: { amountMicros: 500, currency: 'usd', lowBalance: true }
+      balance: { amountMicros: 500, currency: 'usd', lowBalance: true },
     })
 
     const banner = screen.getByTestId('billing-banner-credit')
     expect(banner).toHaveTextContent('Credits are low')
     expect(banner).toHaveTextContent(
-      'You have 1,055 credits left. Add credits to keep running Partner Nodes.'
+      'You have 1,055 credits left. Add credits to keep running Partner Nodes.',
     )
     expect(
-      screen.getByRole('button', { name: 'Add credits' })
+      screen.getByRole('button', { name: 'Add credits' }),
     ).toBeInTheDocument()
   })
 
@@ -550,7 +558,7 @@ describe('useCreditBanner', () => {
       canManageBilling: true,
       canTopUp: true,
       body: 'This workspace has 1,055 credits left. Add credits before you run out.',
-      buttons: ['Dismiss', 'Add credits']
+      buttons: ['Dismiss', 'Add credits'],
     },
     {
       name: 'a team owner whose top-up the server denies on Cloud',
@@ -559,7 +567,7 @@ describe('useCreditBanner', () => {
       canManageBilling: true,
       canTopUp: false,
       body: 'This workspace has 1,055 credits left. Add credits before you run out.',
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       name: 'a team member on Cloud',
@@ -568,7 +576,7 @@ describe('useCreditBanner', () => {
       canManageBilling: false,
       canTopUp: false,
       body: 'This workspace has 1,055 credits left. Ask the workspace owner to add credits before you run out.',
-      buttons: ['Dismiss']
+      buttons: ['Dismiss'],
     },
     {
       name: 'a personal workspace on Cloud',
@@ -577,7 +585,7 @@ describe('useCreditBanner', () => {
       canManageBilling: true,
       canTopUp: true,
       body: 'You have 1,055 credits left. Add credits before you run out.',
-      buttons: ['Dismiss', 'Add credits']
+      buttons: ['Dismiss', 'Add credits'],
     },
     {
       name: 'a local install',
@@ -586,8 +594,8 @@ describe('useCreditBanner', () => {
       canManageBilling: true,
       canTopUp: true,
       body: 'You have 1,055 credits left. Add credits to keep running Partner Nodes.',
-      buttons: ['Dismiss', 'Add credits']
-    }
+      buttons: ['Dismiss', 'Add credits'],
+    },
   ] as const)(
     'shows the low-credit copy for $name',
     ({ isCloud, workspaceType, canManageBilling, canTopUp, body, buttons }) => {
@@ -596,21 +604,23 @@ describe('useCreditBanner', () => {
         workspaceType,
         canManageBilling,
         canTopUp,
-        balance: { amountMicros: 500, currency: 'usd', lowBalance: true }
+        balance: { amountMicros: 500, currency: 'usd', lowBalance: true },
       })
 
       const banner = screen.getByTestId('billing-banner-credit')
       expect(banner).toHaveTextContent('Credits are low')
       expect(banner).toHaveTextContent(body)
       expect(
-        screen.getAllByRole('button').map((button) => button.textContent.trim())
+        screen
+          .getAllByRole('button')
+          .map((button) => button.textContent.trim()),
       ).toEqual(buttons)
       expect(
         screen
           .queryAllByRole('button', { name: 'Add credits' })
-          .map((button) => button.getAttribute('data-variant'))
+          .map((button) => button.getAttribute('data-variant')),
       ).toEqual(canTopUp ? ['secondary'] : [])
-    }
+    },
   )
 
   it.for(['inverted', 'secondary'] as const)(
@@ -618,22 +628,22 @@ describe('useCreditBanner', () => {
     (addCreditsVariant) => {
       arrange({
         addCreditsVariant,
-        subscription: { ...personalSubscription, hasFunds: false }
+        subscription: { ...personalSubscription, hasFunds: false },
       })
 
       expect(
-        screen.getByRole('button', { name: 'Add credits' })
+        screen.getByRole('button', { name: 'Add credits' }),
       ).toHaveAttribute('data-variant', addCreditsVariant)
-    }
+    },
   )
 
   it('skips low credits when the balance response omits low_balance', () => {
     arrange({
-      balance: { amountMicros: 500, currency: 'usd' }
+      balance: { amountMicros: 500, currency: 'usd' },
     })
 
     expect(
-      screen.queryByTestId('billing-banner-credit')
+      screen.queryByTestId('billing-banner-credit'),
     ).not.toBeInTheDocument()
   })
 
@@ -641,13 +651,13 @@ describe('useCreditBanner', () => {
     arrange({
       topUpDenial: 'payment_past_due',
       canTopUp: false,
-      subscription: { ...personalSubscription, hasFunds: false }
+      subscription: { ...personalSubscription, hasFunds: false },
     })
 
     await userEvent.click(
       within(screen.getByTestId('billing-banner-credit')).getByRole('button', {
-        name: 'Update payment'
-      })
+        name: 'Update payment',
+      }),
     )
 
     expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
@@ -658,18 +668,18 @@ describe('useCreditBanner', () => {
       topUpDenial: 'payment_past_due',
       canTopUp: false,
       subscription: { ...personalSubscription, hasFunds: false },
-      balance: { amountMicros: 500, currency: 'usd', lowBalance: true }
+      balance: { amountMicros: 500, currency: 'usd', lowBalance: true },
     })
 
     expect(screen.getByTestId('billing-banner-credit')).toHaveTextContent(
-      'Out of credits'
+      'Out of credits',
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
 
     expect(screen.queryByText('Credits are low')).not.toBeInTheDocument()
     expect(
-      screen.queryByTestId('billing-banner-credit')
+      screen.queryByTestId('billing-banner-credit'),
     ).not.toBeInTheDocument()
   })
 
@@ -679,9 +689,9 @@ describe('useCreditBanner', () => {
         ...personalSubscription,
         hasFunds: false,
         isCancelled: true,
-        endDate: '2026-08-01T00:00:00Z'
+        endDate: '2026-08-01T00:00:00Z',
       },
-      balance: { amountMicros: 500, currency: 'usd', lowBalance: true }
+      balance: { amountMicros: 500, currency: 'usd', lowBalance: true },
     })
 
     const banner = screen.getByTestId('billing-banner-credit')
@@ -698,23 +708,23 @@ describe('useCreditBanner', () => {
         ...personalSubscription,
         hasFunds: true,
         isCancelled: true,
-        endDate: '2026-08-01T00:00:00Z'
-      }
+        endDate: '2026-08-01T00:00:00Z',
+      },
     })
 
     expect(
-      screen.queryByTestId('billing-banner-credit')
+      screen.queryByTestId('billing-banner-credit'),
     ).not.toBeInTheDocument()
   })
 
   it('brings out of credits back after credits return and run out again', async () => {
     const { subscription } = arrange({
-      subscription: { ...personalSubscription, hasFunds: false }
+      subscription: { ...personalSubscription, hasFunds: false },
     })
 
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(
-      screen.queryByTestId('billing-banner-credit')
+      screen.queryByTestId('billing-banner-credit'),
     ).not.toBeInTheDocument()
 
     subscription.value = { ...personalSubscription, hasFunds: true }
@@ -723,7 +733,7 @@ describe('useCreditBanner', () => {
     await nextTick()
 
     expect(screen.getByTestId('billing-banner-credit')).toHaveTextContent(
-      'Out of credits'
+      'Out of credits',
     )
   })
 
@@ -731,12 +741,12 @@ describe('useCreditBanner', () => {
     { isCloud: false, kind: 'autoTopUpFailed', title: 'Auto top-up failed' },
     { isCloud: false, kind: 'autoTopUpOff', title: 'Auto top-up turned off' },
     { isCloud: true, kind: 'autoTopUpFailed', title: 'Auto top-up failed' },
-    { isCloud: true, kind: 'autoTopUpOff', title: 'Auto top-up turned off' }
+    { isCloud: true, kind: 'autoTopUpOff', title: 'Auto top-up turned off' },
   ] as const)('shows $kind on cloud=$isCloud', ({ isCloud, kind, title }) => {
     arrange({ isCloud, autoTopUp: kind })
 
     expect(screen.getByTestId('billing-banner-autoTopUp')).toHaveTextContent(
-      title
+      title,
     )
   })
 
@@ -744,13 +754,13 @@ describe('useCreditBanner', () => {
     {
       kind: 'autoTopUpFailed',
       title: 'Auto top-up failed',
-      body: "Your auto top-up charge didn't go through. Update your payment method or add credits manually."
+      body: "Your auto top-up charge didn't go through. Update your payment method or add credits manually.",
     },
     {
       kind: 'autoTopUpOff',
       title: 'Auto top-up turned off',
-      body: 'Your payment method was declined 3 times in a row. Update your payment method, then turn auto top-up back on.'
-    }
+      body: 'Your payment method was declined 3 times in a row. Update your payment method, then turn auto top-up back on.',
+    },
   ] as const)(
     'renders the $kind copy in the 12px banner shell',
     ({ kind, title, body }) => {
@@ -760,19 +770,19 @@ describe('useCreditBanner', () => {
       expect(banner).toHaveTextContent(title)
       expect(banner).toHaveTextContent(body)
       expect(screen.getByRole('status')).toHaveClass('rounded-xl', 'p-3')
-    }
+    },
   )
 
   it('ranks auto top-up above out of credits and low credits', () => {
     arrange({
       autoTopUp: 'autoTopUpFailed',
       subscription: { ...personalSubscription, hasFunds: false },
-      balance: { amountMicros: 500, currency: 'usd', lowBalance: true }
+      balance: { amountMicros: 500, currency: 'usd', lowBalance: true },
     })
 
     expect(screen.getByTestId('billing-banner-autoTopUp')).toBeInTheDocument()
     expect(
-      screen.queryByTestId('billing-banner-credit')
+      screen.queryByTestId('billing-banner-credit'),
     ).not.toBeInTheDocument()
   })
 
@@ -780,7 +790,7 @@ describe('useCreditBanner', () => {
     arrange({ unified: false, autoTopUp: 'autoTopUpFailed' })
 
     expect(
-      screen.queryByTestId('billing-banner-autoTopUp')
+      screen.queryByTestId('billing-banner-autoTopUp'),
     ).not.toBeInTheDocument()
   })
 
@@ -794,7 +804,7 @@ describe('useCreditBanner', () => {
     expect(link).toHaveAttribute('href', PLATFORM_URL)
     expect(usePlatformBillingLink).toHaveBeenCalledWith('/profile/billing', {
       target: 'auto_top_up',
-      action: 'update_payment'
+      action: 'update_payment',
     })
     expect(open).toHaveBeenCalledOnce()
   })
@@ -804,7 +814,7 @@ describe('useCreditBanner', () => {
     const banner = screen.getByTestId('billing-banner-autoTopUp')
 
     await userEvent.click(
-      within(banner).getByRole('button', { name: 'Update payment' })
+      within(banner).getByRole('button', { name: 'Update payment' }),
     )
 
     expect(open).toHaveBeenCalledOnce()
@@ -819,13 +829,13 @@ describe('useCreditBanner', () => {
       reason: 'monthly_limit',
       attempted_total_cents: 2173,
       remaining_limit_cents: 2172,
-      action: 'change_monthly_limit'
+      action: 'change_monthly_limit',
     }
     const NO_ADDRESS: SkippedAutoReload = {
       id: 'skip_2',
       skipped_at: '2027-01-14T08:00:00Z',
       reason: 'billing_address_missing',
-      action: 'update_billing_address'
+      action: 'update_billing_address',
     }
 
     function openedDestinations(): unknown[] {
@@ -833,7 +843,8 @@ describe('useCreditBanner', () => {
       return vi
         .mocked(usePlatformBillingLink)
         .mock.calls.filter(
-          (_, index) => vi.mocked(opens[index].value.open).mock.calls.length > 0
+          (_, index) =>
+            vi.mocked(opens[index].value.open).mock.calls.length > 0,
         )
         .map(([, destination]) => toValue(destination))
     }
@@ -842,7 +853,7 @@ describe('useCreditBanner', () => {
       arrange({ isCloud: true })
 
       expect(
-        screen.queryByTestId('billing-banner-autoTopUpSkipped')
+        screen.queryByTestId('billing-banner-autoTopUpSkipped'),
       ).not.toBeInTheDocument()
     })
 
@@ -854,7 +865,7 @@ describe('useCreditBanner', () => {
         body: 'This top-up would cost $21.73 with tax, which is more than the $21.72 left in your monthly limit. You weren’t charged.',
         action: 'Change monthly limit',
         href: 'https://platform.test/profile/billing',
-        opened: [{ target: 'auto_top_up', action: 'manage' }]
+        opened: [{ target: 'auto_top_up', action: 'manage' }],
       },
       {
         case: 'without a billing address',
@@ -863,8 +874,8 @@ describe('useCreditBanner', () => {
         body: 'We can’t work out tax without a billing address, so we skipped this top-up. You weren’t charged.',
         action: 'Update billing address',
         href: `${window.location.origin}/?settings=plan-credits&workspace=ws-billing`,
-        opened: []
-      }
+        opened: [],
+      },
     ] as const)(
       'explains a reload skipped $case and links to its fix',
       async ({ skippedReload, title, body, action, href, opened }) => {
@@ -879,12 +890,12 @@ describe('useCreditBanner', () => {
         expect(banner).toHaveTextContent(body)
         expect(link).toHaveAttribute('href', href)
         expect(openedDestinations()).toEqual(opened)
-      }
+      },
     )
 
     it.for([
       { ...OVER_LIMIT, action: null },
-      { ...NO_ADDRESS, action: null }
+      { ...NO_ADDRESS, action: null },
     ] as const)(
       'offers no fix for $reason when billing permits none',
       (skippedReload) => {
@@ -893,38 +904,38 @@ describe('useCreditBanner', () => {
         const banner = screen.getByTestId('billing-banner-autoTopUpSkipped')
         expect(within(banner).queryByRole('link')).not.toBeInTheDocument()
         expect(within(banner).queryByRole('button')).not.toBeInTheDocument()
-      }
+      },
     )
 
     it.for([
       { case: 'no address editor is on screen', addressEditorWorkspace: null },
       {
         case: 'the editor belongs to another workspace',
-        addressEditorWorkspace: 'ws-other'
-      }
+        addressEditorWorkspace: 'ws-other',
+      },
     ] as const)(
       'explains a missing address without a link when $case',
       ({ addressEditorWorkspace }) => {
         arrange({
           isCloud: true,
           skippedReload: NO_ADDRESS,
-          addressEditorWorkspace
+          addressEditorWorkspace,
         })
 
         const banner = screen.getByTestId('billing-banner-autoTopUpSkipped')
         expect(banner).toHaveTextContent(
-          'We can’t work out tax without a billing address'
+          'We can’t work out tax without a billing address',
         )
         expect(within(banner).queryByRole('link')).not.toBeInTheDocument()
         expect(within(banner).queryByRole('button')).not.toBeInTheDocument()
-      }
+      },
     )
 
     it('adds the address link once this workspace’s editor becomes available', async () => {
       arrange({
         isCloud: true,
         skippedReload: NO_ADDRESS,
-        addressEditorWorkspace: null
+        addressEditorWorkspace: null,
       })
       const banner = screen.getByTestId('billing-banner-autoTopUpSkipped')
       expect(within(banner).queryByRole('link')).not.toBeInTheDocument()
@@ -933,7 +944,7 @@ describe('useCreditBanner', () => {
       await nextTick()
 
       expect(
-        within(banner).getByRole('link', { name: 'Update billing address' })
+        within(banner).getByRole('link', { name: 'Update billing address' }),
       ).toBeInTheDocument()
     })
 
@@ -943,21 +954,21 @@ describe('useCreditBanner', () => {
       const banner = screen.getByTestId('billing-banner-autoTopUpSkipped')
       expect(banner).not.toHaveTextContent('monthly limit')
       expect(
-        within(banner).queryByRole('link', { name: 'Change monthly limit' })
+        within(banner).queryByRole('link', { name: 'Change monthly limit' }),
       ).not.toBeInTheDocument()
     })
 
     it('shows one notice when billing reports the same skipped reload again', async () => {
       const { skippedReload } = arrange({
         isCloud: true,
-        skippedReload: OVER_LIMIT
+        skippedReload: OVER_LIMIT,
       })
 
       skippedReload.value = { ...OVER_LIMIT }
       await nextTick()
 
       expect(
-        screen.getAllByTestId('billing-banner-autoTopUpSkipped')
+        screen.getAllByTestId('billing-banner-autoTopUpSkipped'),
       ).toHaveLength(1)
     })
 
@@ -965,26 +976,26 @@ describe('useCreditBanner', () => {
       arrange({
         isCloud: true,
         autoTopUp: 'autoTopUpFailed',
-        skippedReload: OVER_LIMIT
+        skippedReload: OVER_LIMIT,
       })
 
       expect(screen.getByTestId('billing-banner-autoTopUp')).toBeInTheDocument()
       expect(
-        screen.queryByTestId('billing-banner-autoTopUpSkipped')
+        screen.queryByTestId('billing-banner-autoTopUpSkipped'),
       ).not.toBeInTheDocument()
     })
 
     it('ranks a skipped auto top-up above low credits', () => {
       arrange({
         skippedReload: OVER_LIMIT,
-        balance: { amountMicros: 500, currency: 'usd', lowBalance: true }
+        balance: { amountMicros: 500, currency: 'usd', lowBalance: true },
       })
 
       expect(
-        screen.getByTestId('billing-banner-autoTopUpSkipped')
+        screen.getByTestId('billing-banner-autoTopUpSkipped'),
       ).toBeInTheDocument()
       expect(
-        screen.queryByTestId('billing-banner-credit')
+        screen.queryByTestId('billing-banner-credit'),
       ).not.toBeInTheDocument()
     })
 
@@ -992,40 +1003,40 @@ describe('useCreditBanner', () => {
       {
         skippedReload: OVER_LIMIT,
         action: 'Change monthly limit',
-        reported: { reason: 'monthly_limit', action: 'change_monthly_limit' }
+        reported: { reason: 'monthly_limit', action: 'change_monthly_limit' },
       },
       {
         skippedReload: NO_ADDRESS,
         action: 'Update billing address',
         reported: {
           reason: 'billing_address_missing',
-          action: 'update_billing_address'
-        }
-      }
+          action: 'update_billing_address',
+        },
+      },
     ] as const)(
       'reports the $reported.reason notice and its fix without amounts',
       async ({ skippedReload, action, reported }) => {
         arrange({ isCloud: true, skippedReload, linkPerDestination: true })
         const link = within(
-          screen.getByTestId('billing-banner-autoTopUpSkipped')
+          screen.getByTestId('billing-banner-autoTopUpSkipped'),
         ).getByRole('link', { name: action })
         link.addEventListener('click', (event) => event.preventDefault())
 
         await userEvent.click(link)
 
         expect(
-          telemetry.trackAutoTopUpSkipShown
+          telemetry.trackAutoTopUpSkipShown,
         ).toHaveBeenCalledExactlyOnceWith({ reason: reported.reason })
         expect(
-          telemetry.trackAutoTopUpSkipRecoveryClicked
+          telemetry.trackAutoTopUpSkipRecoveryClicked,
         ).toHaveBeenCalledExactlyOnceWith(reported)
-      }
+      },
     )
 
     it('reports a skipped reload once however often billing re-reads it', async () => {
       const { skippedReload } = arrange({
         isCloud: true,
-        skippedReload: OVER_LIMIT
+        skippedReload: OVER_LIMIT,
       })
 
       skippedReload.value = { ...OVER_LIMIT }
@@ -1035,7 +1046,7 @@ describe('useCreditBanner', () => {
 
       expect(vi.mocked(telemetry.trackAutoTopUpSkipShown).mock.calls).toEqual([
         [{ reason: 'monthly_limit' }],
-        [{ reason: 'billing_address_missing' }]
+        [{ reason: 'billing_address_missing' }],
       ])
     })
 
@@ -1043,7 +1054,7 @@ describe('useCreditBanner', () => {
       arrange({
         isCloud: true,
         autoTopUp: 'autoTopUpFailed',
-        skippedReload: OVER_LIMIT
+        skippedReload: OVER_LIMIT,
       })
 
       expect(telemetry.trackAutoTopUpSkipShown).not.toHaveBeenCalled()
@@ -1053,7 +1064,7 @@ describe('useCreditBanner', () => {
       arrange({ isCloud: true, skippedReload: OVER_LIMIT, suppressed: true })
 
       expect(
-        screen.queryByTestId('billing-banner-autoTopUpSkipped')
+        screen.queryByTestId('billing-banner-autoTopUpSkipped'),
       ).not.toBeInTheDocument()
     })
   })

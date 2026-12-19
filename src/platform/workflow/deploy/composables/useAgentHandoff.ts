@@ -7,7 +7,7 @@ import { DISTRIBUTION } from '@/platform/distribution/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   buildAgentHandoffDocument,
-  handoffFileName
+  handoffFileName,
 } from '@/platform/workflow/deploy/utils/agentHandoff'
 import { openAgentApp } from '@/platform/workflow/deploy/utils/agentApps'
 import type { AgentApp } from '@/platform/workflow/deploy/utils/agentApps'
@@ -52,8 +52,8 @@ export function useAgentHandoff(distribution: Distribution = DISTRIBUTION) {
       inputs: deriveBuildInputs(
         graph,
         { name, fileName: handoffFileName(name) },
-        (nodeType) => loaders.get(nodeType) ?? []
-      )
+        (nodeType) => loaders.get(nodeType) ?? [],
+      ),
     }
   }
 
@@ -70,10 +70,10 @@ export function useAgentHandoff(distribution: Distribution = DISTRIBUTION) {
         downloadBlob(
           inputs.workflowFileName,
           new Blob([JSON.stringify(graph, null, 2)], {
-            type: 'application/json'
-          })
+            type: 'application/json',
+          }),
         )
-      }
+      },
     }
   }
 
@@ -81,7 +81,7 @@ export function useAgentHandoff(distribution: Distribution = DISTRIBUTION) {
     reportError(error, { errorType, surface: 'platform' })
     toast.error(t('g.error'), {
       description: t('deployToComfyApi.briefFailed'),
-      duration: 5000
+      duration: 5000,
     })
   }
 
@@ -91,7 +91,7 @@ export function useAgentHandoff(distribution: Distribution = DISTRIBUTION) {
       if (!(await copyToClipboard(brief, { toastOnSuccess: false }))) {
         reportError(new Error('The clipboard refused the brief'), {
           errorType: 'error_copying_deploy_agent_brief',
-          surface: 'platform'
+          surface: 'platform',
         })
         return false
       }

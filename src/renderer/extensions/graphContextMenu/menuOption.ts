@@ -37,10 +37,10 @@ export function toMenuItems(entries: readonly MenuEntry[]): MenuItem[] {
   return entries.map(({ label, detail, icon, action, submenu, disabled }) =>
     submenu
       ? { label, detail, icon, disabled, items: toMenuItems(submenu) }
-      : { label, detail, icon, disabled, command: action }
+      : { label, detail, icon, disabled, command: action },
   )
 }
 
 export enum BadgeVariant {
-  NEW = 'new'
+  NEW = 'new',
 }

@@ -28,26 +28,26 @@ const otherText = ref('')
 
 const replacesSelection = computed(() => part.maxSelections === 1)
 const requiredSingleChoice = computed(
-  () => replacesSelection.value && part.minSelections > 0
+  () => replacesSelection.value && part.minSelections > 0,
 )
 const trimmedOther = computed(() =>
-  part.allowOther ? otherText.value.trim() : ''
+  part.allowOther ? otherText.value.trim() : '',
 )
 const count = computed(
-  () => selected.value.length + (trimmedOther.value ? 1 : 0)
+  () => selected.value.length + (trimmedOther.value ? 1 : 0),
 )
 const atMax = computed(() => count.value >= part.maxSelections)
 const canSubmit = computed(
   () =>
     !answering &&
     count.value >= part.minSelections &&
-    count.value <= part.maxSelections
+    count.value <= part.maxSelections,
 )
 
 function boundsHint(
   min: number,
   max: number,
-  choosable: number
+  choosable: number,
 ): string | undefined {
   if (min > 0) {
     if (min === max) return t('agent.askUser.chooseExactly', { min })
@@ -65,14 +65,14 @@ function boundsHint(
 const hint = computed(() =>
   requiredSingleChoice.value || part.resolution
     ? undefined
-    : boundsHint(part.minSelections, part.maxSelections, choosableCount(part))
+    : boundsHint(part.minSelections, part.maxSelections, choosableCount(part)),
 )
 
 const promptId = `${baseId}-prompt`
 const hintId = `${baseId}-hint`
 const otherId = `${baseId}-other`
 const otherDescribedBy = computed(() =>
-  hint.value ? `${promptId} ${hintId}` : promptId
+  hint.value ? `${promptId} ${hintId}` : promptId,
 )
 
 const singleValue = computed(() => selected.value[0])
@@ -98,13 +98,13 @@ const otherModel = computed({
   set: (value: string | number | undefined) => {
     otherText.value = String(value ?? '')
     if (replacesSelection.value && otherText.value.trim()) selected.value = []
-  }
+  },
 })
 
 const otherDisabled = computed(
   () =>
     answering ||
-    (!replacesSelection.value && atMax.value && !trimmedOther.value)
+    (!replacesSelection.value && atMax.value && !trimmedOther.value),
 )
 
 const IME_PROCESS_KEY_CODE = 229
@@ -137,7 +137,7 @@ function submit(): void {
     part.askId,
     trimmedOther.value
       ? { selected: chosen, other_text: trimmedOther.value }
-      : { selected: chosen }
+      : { selected: chosen },
   )
 }
 </script>

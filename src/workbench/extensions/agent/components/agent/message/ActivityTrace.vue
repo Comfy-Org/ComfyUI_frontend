@@ -9,13 +9,13 @@ import type { ActivityRow } from '@/workbench/extensions/agent/services/agent/ag
 import { foldActivity } from '@/workbench/extensions/agent/services/agent/agentActivityRows'
 import type {
   ActivityPart,
-  PartState
+  PartState,
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { isUnconfirmedCanvasWrite } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import {
   toolGlyph,
   toolLabel,
-  toolUsesOutcomeCopy
+  toolUsesOutcomeCopy,
 } from '@/workbench/extensions/agent/services/agent/agentToolGlyph'
 
 const { parts, live = false } = defineProps<{
@@ -43,7 +43,7 @@ function glyphOf(row: ActivityRow): string {
 
 function skillLabel(
   row: Extract<ActivityRow, { kind: 'tool' }>,
-  skill: string
+  skill: string,
 ): string {
   const activeLabel = t('agent.toolLoadingSkill', { skill })
   if (row.state === 'streaming') return activeLabel
@@ -59,7 +59,7 @@ function skillLabel(
  */
 function downloadProgressLabel(
   row: Extract<ActivityRow, { kind: 'tool' }>,
-  file: string
+  file: string,
 ): string {
   const received = row.downloadBytes
   if (received === undefined) return t('agent.toolDownloadingModel', { file })
@@ -67,7 +67,7 @@ function downloadProgressLabel(
   if (total !== undefined) {
     const percent = Math.min(
       100,
-      Number((BigInt(received) * 100n) / BigInt(total))
+      Number((BigInt(received) * 100n) / BigInt(total)),
     )
     if (percent >= 1)
       return t('agent.toolDownloadingModelPercent', { file, percent })
@@ -75,13 +75,13 @@ function downloadProgressLabel(
   if (received === 0) return t('agent.toolDownloadingModel', { file })
   return t('agent.toolDownloadingModelBytes', {
     file,
-    size: formatSize(received)
+    size: formatSize(received),
   })
 }
 
 function downloadLabel(
   row: Extract<ActivityRow, { kind: 'tool' }>,
-  file: string
+  file: string,
 ): string {
   const activeLabel = t('agent.toolDownloadingModel', { file })
   if (row.state === 'streaming') return downloadProgressLabel(row, file)
@@ -94,7 +94,7 @@ function settledToolLabel(row: Extract<ActivityRow, { kind: 'tool' }>): string {
   if (!toolUsesOutcomeCopy(row.name)) return toolLabel(row.name, row.state, t)
   const activeLabel = toolLabel(row.name, 'streaming', t)
   return t(row.ok === false ? 'agent.toolFailed' : 'agent.toolOutcomeUnknown', {
-    tool: activeLabel
+    tool: activeLabel,
   })
 }
 
@@ -102,7 +102,7 @@ function labelOf(row: Extract<ActivityRow, { kind: 'tool' }>): string {
   if (row.runApprovalBlocked) return t('agent.toolRunApprovalBlocked')
   if (isUnconfirmedCanvasWrite(row))
     return t('agent.toolNotConfirmedOnCanvas', {
-      tool: toolLabel(row.name, row.state, t)
+      tool: toolLabel(row.name, row.state, t),
     })
   if (row.name === 'load_skill' && row.skill) return skillLabel(row, row.skill)
   if (row.download) return downloadLabel(row, row.download)
@@ -114,12 +114,12 @@ function labelOf(row: Extract<ActivityRow, { kind: 'tool' }>): string {
 function toolLabelClass(row: Extract<ActivityRow, { kind: 'tool' }>): string {
   return cn(
     labelClass(row.state),
-    row.runApprovalBlocked ? 'wrap-break-word' : 'truncate'
+    row.runApprovalBlocked ? 'wrap-break-word' : 'truncate',
   )
 }
 
 function titleOf(
-  row: Extract<ActivityRow, { kind: 'tool' }>
+  row: Extract<ActivityRow, { kind: 'tool' }>,
 ): string | undefined {
   return row.download ? labelOf(row) : undefined
 }
@@ -137,7 +137,7 @@ function rowSignature(row: ActivityRow): string {
         row.ok,
         row.runApprovalBlocked,
         row.canvasConfirmed,
-        row.count
+        row.count,
       ])
     : `think:${row.state}:${row.truncated === true}:${row.text}`
 }

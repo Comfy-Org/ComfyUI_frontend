@@ -12,7 +12,7 @@
             ? 'workspaceSignIn.reloadDetail'
             : desktopLaunch
               ? 'workspaceSignIn.desktopAccountDetail'
-              : 'workspaceSignIn.failedDetail'
+              : 'workspaceSignIn.failedDetail',
         )
       }}
     </Message>
@@ -37,7 +37,7 @@
         t(
           desktopLaunch
             ? 'workspaceSignIn.signInToAnotherAccount'
-            : 'workspaceSignIn.signIn'
+            : 'workspaceSignIn.signIn',
         )
       }}
     </Button>
@@ -56,7 +56,7 @@ import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSession
 import {
   isWorkspaceAccountPromotionPending,
   isWorkspaceAccountPromotionStalled,
-  resolveWorkspaceAccountChoice
+  resolveWorkspaceAccountChoice,
 } from '@/platform/auth/session/workspaceSignInHandoff'
 import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 
@@ -99,7 +99,7 @@ async function continueWithCloudAccount() {
 async function signIn() {
   await router.replace({
     name: 'cloud-login',
-    query: { ...route.query, switchAccount: 'true' }
+    query: { ...route.query, switchAccount: 'true' },
   })
 }
 </script>

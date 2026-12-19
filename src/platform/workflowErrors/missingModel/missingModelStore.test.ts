@@ -11,7 +11,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 vi.mock(import('@/i18n'))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: false
+  isCloud: false,
 }))
 
 import { useMissingModelStore } from './missingModelStore'
@@ -30,18 +30,18 @@ function makeModelCandidate(
     nodeType?: string
     widgetName?: string
     isAssetSupported?: boolean
-  } = {}
+  } = {},
 ): MissingModelCandidate {
   return {
     name,
     nodeId: opts.nodeId ?? '1',
     ...(opts.sourceExecutionId !== undefined && {
-      sourceExecutionId: opts.sourceExecutionId
+      sourceExecutionId: opts.sourceExecutionId,
     }),
     nodeType: opts.nodeType ?? 'CheckpointLoaderSimple',
     widgetName: opts.widgetName ?? 'ckpt_name',
     isAssetSupported: opts.isAssetSupported ?? false,
-    isMissing: true
+    isMissing: true,
   }
 }
 
@@ -94,7 +94,7 @@ describe('missingModelStore', () => {
       const store = useMissingModelStore()
       store.setMissingModels(ROOT, [
         makeModelCandidate('model_a.safetensors'),
-        makeModelCandidate('model_b.safetensors', { nodeId: toNodeId('2') })
+        makeModelCandidate('model_b.safetensors', { nodeId: toNodeId('2') }),
       ])
 
       expect(store.missingModelCount(ROOT)).toBe(2)
@@ -109,7 +109,7 @@ describe('missingModelStore', () => {
         .mockResolvedValue({
           missingModels: [],
           confirmedCandidates: [],
-          surfaced: Promise.resolve()
+          surfaced: Promise.resolve(),
         })
 
       await store.refreshMissingModels()
@@ -125,14 +125,14 @@ describe('missingModelStore', () => {
         .mockResolvedValue({
           missingModels: [],
           confirmedCandidates: [],
-          surfaced: Promise.resolve()
+          surfaced: Promise.resolve(),
         })
 
       await store.refreshMissingModels({ reloadDefs: false })
 
       expect(refreshSpy).toHaveBeenCalledWith({
         silent: true,
-        reloadDefs: false
+        reloadDefs: false,
       })
       expect(store.isRefreshingMissingModels).toBe(false)
     })
@@ -146,9 +146,9 @@ describe('missingModelStore', () => {
             resolve({
               missingModels: [],
               confirmedCandidates: [],
-              surfaced: Promise.resolve()
+              surfaced: Promise.resolve(),
             })
-        })
+        }),
       )
 
       const firstRefresh = store.refreshMissingModels()
@@ -168,7 +168,7 @@ describe('missingModelStore', () => {
         confirmedCandidates: [],
         surfaced: new Promise((resolve) => {
           surface = resolve
-        })
+        }),
       })
 
       await store.refreshMissingModels()
@@ -176,20 +176,20 @@ describe('missingModelStore', () => {
 
       surface()
       await vi.waitFor(() =>
-        expect(store.isRefreshingMissingModels).toBe(false)
+        expect(store.isRefreshingMissingModels).toBe(false),
       )
     })
 
     it('shows a toast when the refresh pipeline fails', async () => {
       const store = useMissingModelStore()
       vi.spyOn(app, 'refreshMissingModels').mockRejectedValue(
-        new Error('object_info failed')
+        new Error('object_info failed'),
       )
 
       await store.refreshMissingModels()
 
       expect(useToast().error).toHaveBeenCalledWith('translated:g.error', {
-        description: 'translated:rightSidePanel.missingModels.refreshFailed'
+        description: 'translated:rightSidePanel.missingModels.refreshFailed',
       })
       expect(store.isRefreshingMissingModels).toBe(false)
     })
@@ -212,30 +212,30 @@ describe('missingModelStore', () => {
       store.setMissingModels(ROOT, [
         makeModelCandidate('model_a.safetensors', {
           nodeId: toNodeId('1'),
-          widgetName: 'ckpt_name'
+          widgetName: 'ckpt_name',
         }),
         makeModelCandidate('model_b.safetensors', {
           nodeId: toNodeId('1'),
-          widgetName: 'vae_name'
+          widgetName: 'vae_name',
         }),
         makeModelCandidate('model_a.safetensors', {
           nodeId: toNodeId('2'),
-          widgetName: 'ckpt_name'
-        })
+          widgetName: 'ckpt_name',
+        }),
       ])
 
       store.removeMissingModelByNameOnNodes(
         ROOT,
         'model_a.safetensors',
-        new Set(['1'])
+        new Set(['1']),
       )
 
       expect(store.missingModelCandidatesFor(ROOT)).toHaveLength(2)
       expect(store.missingModelCandidatesFor(ROOT)![0].name).toBe(
-        'model_b.safetensors'
+        'model_b.safetensors',
       )
       expect(store.missingModelCandidatesFor(ROOT)![1].name).toBe(
-        'model_a.safetensors'
+        'model_a.safetensors',
       )
       expect(String(store.missingModelCandidatesFor(ROOT)![1].nodeId)).toBe('2')
     })
@@ -243,13 +243,13 @@ describe('missingModelStore', () => {
     it('sets missingModelCandidates to null when all removed', () => {
       const store = useMissingModelStore()
       store.setMissingModels(ROOT, [
-        makeModelCandidate('model_a.safetensors', { nodeId: toNodeId('1') })
+        makeModelCandidate('model_a.safetensors', { nodeId: toNodeId('1') }),
       ])
 
       store.removeMissingModelByNameOnNodes(
         ROOT,
         'model_a.safetensors',
-        new Set(['1'])
+        new Set(['1']),
       )
 
       expect(store.missingModelCandidatesFor(ROOT)).toBeNull()
@@ -261,7 +261,7 @@ describe('missingModelStore', () => {
       const store = useMissingModelStore()
       store.setMissingModels(ROOT, [makeModelCandidate('shared.safetensors')])
       store.setMissingModels(OTHER_ROOT, [
-        makeModelCandidate('shared.safetensors')
+        makeModelCandidate('shared.safetensors'),
       ])
       store.importTaskIds['shared.safetensors'] = 'task-a'
       store.selectedLibraryModel['shared.safetensors'] = 'replacement'
@@ -274,7 +274,7 @@ describe('missingModelStore', () => {
       expect(store.missingModelCandidatesFor(ROOT)).toHaveLength(1)
       expect(store.importTaskIds['shared.safetensors']).toBe('task-a')
       expect(store.selectedLibraryModel['shared.safetensors']).toBe(
-        'replacement'
+        'replacement',
       )
       expect(store.fileSizes['https://example.com/shared.safetensors']).toBe(42)
     })
@@ -283,7 +283,7 @@ describe('missingModelStore', () => {
       const store = useMissingModelStore()
       store.setMissingModels(ROOT, [makeModelCandidate('shared.safetensors')])
       store.setMissingModels(OTHER_ROOT, [
-        makeModelCandidate('shared.safetensors')
+        makeModelCandidate('shared.safetensors'),
       ])
       store.importTaskIds['shared.safetensors'] = 'task-a'
 
@@ -305,7 +305,7 @@ describe('missingModelStore', () => {
       expect([
         store.importTaskIds['only.safetensors'],
         store.selectedLibraryModel['only.safetensors'],
-        store.modelExpandState['only.safetensors']
+        store.modelExpandState['only.safetensors'],
       ]).toEqual([undefined, undefined, undefined])
     })
   })
@@ -316,8 +316,8 @@ describe('missingModelStore', () => {
       store.setMissingModels(ROOT, [
         makeModelCandidate('model_a.safetensors', {
           nodeId: toNodeId('5'),
-          widgetName: 'ckpt_name'
-        })
+          widgetName: 'ckpt_name',
+        }),
       ])
 
       expect(store.isWidgetMissingModel(ROOT, '5', 'ckpt_name')).toBe(true)
@@ -328,8 +328,8 @@ describe('missingModelStore', () => {
       store.setMissingModels(ROOT, [
         makeModelCandidate('model_a.safetensors', {
           nodeId: toNodeId('5'),
-          widgetName: 'ckpt_name'
-        })
+          widgetName: 'ckpt_name',
+        }),
       ])
 
       expect(store.isWidgetMissingModel(ROOT, '5', 'lora_name')).toBe(false)
@@ -347,26 +347,26 @@ describe('missingModelStore', () => {
       store.setMissingModels(ROOT, [
         makeModelCandidate('a.safetensors', {
           nodeId: '65',
-          sourceExecutionId: createNodeExecutionId([65, 77, 42])
+          sourceExecutionId: createNodeExecutionId([65, 77, 42]),
         }),
         makeModelCandidate('b.safetensors', {
           nodeId: '80',
-          sourceExecutionId: createNodeExecutionId([80, 77, 42])
-        })
+          sourceExecutionId: createNodeExecutionId([80, 77, 42]),
+        }),
       ])
 
       store.removeMissingModelsBySourceScope(ROOT, '65:77')
 
       expect(store.missingModelCandidatesFor(ROOT)).toHaveLength(1)
       expect(store.missingModelCandidatesFor(ROOT)![0].name).toBe(
-        'b.safetensors'
+        'b.safetensors',
       )
     })
 
     it('does not remove candidates by host nodeId alone', () => {
       const store = useMissingModelStore()
       store.setMissingModels(ROOT, [
-        makeModelCandidate('a.safetensors', { nodeId: '65' })
+        makeModelCandidate('a.safetensors', { nodeId: '65' }),
       ])
 
       store.removeMissingModelsBySourceScope(ROOT, '65')
@@ -387,7 +387,7 @@ describe('missingModelStore', () => {
 
       expect(store.missingModelCandidatesFor(ROOT)).toBeNull()
       expect(store.missingModelCandidatesFor(OTHER_ROOT)).toEqual([
-        makeModelCandidate('b.safetensors')
+        makeModelCandidate('b.safetensors'),
       ])
       expect(store.hasMissingModels(OTHER_ROOT)).toBe(true)
       expect(otherVerification.signal.aborted).toBe(false)

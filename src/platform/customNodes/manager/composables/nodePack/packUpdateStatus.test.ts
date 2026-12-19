@@ -4,7 +4,7 @@ import type { components } from '@/types/comfyRegistryTypes'
 import type { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 import {
   getPackUpdateStatus,
-  isNightlyVersion
+  isNightlyVersion,
 } from '@/platform/customNodes/manager/composables/nodePack/packUpdateStatus'
 
 type NodePack = components['schemas']['Node']
@@ -12,20 +12,20 @@ type ComfyManagerStore = ReturnType<typeof useComfyManagerStore>
 
 const createPack = (
   id: string | undefined,
-  latestVersion?: string
+  latestVersion?: string,
 ): NodePack => ({
   id,
   name: `Pack ${id}`,
-  latest_version: latestVersion ? { version: latestVersion } : undefined
+  latest_version: latestVersion ? { version: latestVersion } : undefined,
 })
 
 const createStore = (
-  installed: Record<string, string | undefined>
+  installed: Record<string, string | undefined>,
 ): ComfyManagerStore =>
   ({
     isPackInstalled: (id: string | undefined) =>
       id !== undefined && id in installed,
-    getInstalledPackVersion: (id: string) => installed[id]
+    getInstalledPackVersion: (id: string) => installed[id],
   }) as unknown as ComfyManagerStore
 
 describe('isNightlyVersion', () => {
@@ -53,7 +53,7 @@ describe('getPackUpdateStatus', () => {
       installedVersion: '1.0.0',
       latestVersion: '2.0.0',
       isNightly: false,
-      isUpdateAvailable: true
+      isUpdateAvailable: true,
     })
   })
 

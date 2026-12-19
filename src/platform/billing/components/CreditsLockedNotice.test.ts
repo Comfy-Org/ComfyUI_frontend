@@ -18,11 +18,11 @@ const i18n = createI18n({
       credits: {
         topUp: {
           planRequiredSubscribe: 'Subscribe to run',
-          planRequiredResubscribe: 'Resubscribe to run'
-        }
-      }
-    }
-  }
+          planRequiredResubscribe: 'Resubscribe to run',
+        },
+      },
+    },
+  },
 })
 
 function renderNotice(state: BillingContext['subscriptionState']['value']) {

@@ -6,12 +6,12 @@ describe('promptBuildErrorFingerprint', () => {
   it('groups errors that end with a string node id', () => {
     expect(
       promptBuildErrorFingerprint(
-        new TypeError('Node is not a subgraph node: alpha')
-      )
+        new TypeError('Node is not a subgraph node: alpha'),
+      ),
     ).toEqual(
       promptBuildErrorFingerprint(
-        new TypeError('Node is not a subgraph node: beta')
-      )
+        new TypeError('Node is not a subgraph node: beta'),
+      ),
     )
   })
 
@@ -19,7 +19,7 @@ describe('promptBuildErrorFingerprint', () => {
     expect(promptBuildErrorFingerprint('boom 12')).toEqual([
       'error_building_prompt',
       'Error',
-      'boom N'
+      'boom N',
     ])
   })
 })

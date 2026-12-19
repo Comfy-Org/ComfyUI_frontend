@@ -15,7 +15,7 @@ interface UseCropRatioLockOptions {
 
 export function useCropRatioLock(
   bounds: Ref<Bounds>,
-  options: UseCropRatioLockOptions
+  options: UseCropRatioLockOptions,
 ) {
   const { sourceWidth, sourceHeight, onEditEnd } = options
 
@@ -27,7 +27,7 @@ export function useCropRatioLock(
       isPositiveFinite(sourceWidth.value) &&
       isPositiveFinite(sourceHeight.value) &&
       isPositiveFinite(bounds.value.width) &&
-      isPositiveFinite(bounds.value.height)
+      isPositiveFinite(bounds.value.height),
   )
 
   function applyLockedRatio() {
@@ -43,7 +43,7 @@ export function useCropRatioLock(
     const scale = Math.min(
       1,
       Math.max(sourceW - x, 0) / width,
-      Math.max(sourceH - y, 0) / height
+      Math.max(sourceH - y, 0) / height,
     )
     width = Math.max(width * scale, MIN_CROP_SIZE, MIN_CROP_SIZE * ratio)
     height = width / ratio
@@ -55,7 +55,7 @@ export function useCropRatioLock(
       x: Math.round(x),
       y: Math.round(y),
       width: Math.round(Math.min(width, sourceW)),
-      height: Math.round(Math.min(height, sourceH))
+      height: Math.round(Math.min(height, sourceH)),
     }
   }
 
@@ -63,7 +63,7 @@ export function useCropRatioLock(
     get: () => {
       if (lockedRatio.value == null) return 'custom'
       const entry = Object.entries(ASPECT_RATIOS).find(
-        ([, value]) => value === lockedRatio.value
+        ([, value]) => value === lockedRatio.value,
       )
       return entry ? entry[0] : 'custom'
     },
@@ -77,7 +77,7 @@ export function useCropRatioLock(
         ASPECT_RATIOS[key as keyof typeof ASPECT_RATIOS] ?? null
       applyLockedRatio()
       onEditEnd?.()
-    }
+    },
   })
 
   const isLockEnabled = computed({
@@ -90,7 +90,7 @@ export function useCropRatioLock(
       if (!locked) {
         lockedRatio.value = null
       }
-    }
+    },
   })
 
   return { lockedRatio, ratioKeys, selectedRatio, isLockEnabled, canLockRatio }

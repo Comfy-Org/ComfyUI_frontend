@@ -6,7 +6,7 @@ import { webSocketFixture } from '@e2e/fixtures/ws'
 import {
   MESSAGE_DONE_EVENT,
   agentTest,
-  pushAgentEvent
+  pushAgentEvent,
 } from '@e2e/tests/agent/agentPanelMocks'
 
 const test = mergeTests(agentTest, webSocketFixture)
@@ -21,12 +21,12 @@ test.describe(
       'refused',
       'failed',
       'unattempted',
-      'accepted'
+      'accepted',
     ] as const) {
       test(`shows the ${outcome} run outcome`, async ({
         agentPanel,
         getAgentSocket,
-        postedMessages
+        postedMessages,
       }) => {
         await agentPanel.open()
         const socket = await getAgentSocket()
@@ -35,33 +35,33 @@ test.describe(
 
         assert(
           MESSAGE_DONE_EVENT.type === 'agent_message_done',
-          'Expected the fixture message-done event'
+          'Expected the fixture message-done event',
         )
         const run = {
           message_id: MESSAGE_DONE_EVENT.data.message_id,
           thread_id: MESSAGE_DONE_EVENT.data.thread_id,
           tool_call_id: 'call-run',
-          tool_name: 'run'
+          tool_name: 'run',
         }
         if (outcome === 'refused') {
           pushAgentEvent(socket, {
             type: 'agent_tool_call',
-            data: { ...run, status: 'error', error_code: 'approval_required' }
+            data: { ...run, status: 'error', error_code: 'approval_required' },
           })
         }
         if (outcome === 'refused' || outcome === 'failed') {
           pushAgentEvent(socket, {
             type: 'agent_tool_call',
-            data: { ...run, status: 'error' }
+            data: { ...run, status: 'error' },
           })
         } else if (outcome === 'accepted') {
           pushAgentEvent(socket, {
             type: 'agent_tool_call',
-            data: { ...run, status: 'running' }
+            data: { ...run, status: 'running' },
           })
           pushAgentEvent(socket, {
             type: 'agent_tool_call',
-            data: { ...run, status: 'success', duration_ms: 1200 }
+            data: { ...run, status: 'success', duration_ms: 1200 },
           })
         }
         pushAgentEvent(socket, MESSAGE_DONE_EVENT)
@@ -69,7 +69,7 @@ test.describe(
         await expect(agentPanel.sendButton).toBeVisible()
         const refusal = agentPanel.root.getByText(
           'Workflow run blocked because approval could not be verified',
-          { exact: true }
+          { exact: true },
         )
         if (outcome === 'unattempted') {
           await expect(agentPanel.activityRows).toHaveCount(0)
@@ -91,7 +91,7 @@ test.describe(
       acceptedTurns,
       getAgentSocket,
       nextAgentSocket,
-      page
+      page,
     }) => {
       const prompt = 'Run this workflow'
       await agentPanel.open()
@@ -112,7 +112,7 @@ test.describe(
               role: 'user',
               status: 'complete',
               seq: 1,
-              content: { text: prompt }
+              content: { text: prompt },
             },
             {
               id: message_id,
@@ -122,11 +122,11 @@ test.describe(
               status: 'streaming',
               seq: 2,
               content: {
-                tool_calls: [{ ...run, id: run.tool_call_id, status: 'error' }]
-              }
-            }
-          ])
-        )
+                tool_calls: [{ ...run, id: run.tool_call_id, status: 'error' }],
+              },
+            },
+          ]),
+        ),
       )
 
       await getAgentSocket()
@@ -140,22 +140,22 @@ test.describe(
         type: 'agent_tool_call',
         data: {
           ...result,
-          error_code: 'approval_required'
-        }
+          error_code: 'approval_required',
+        },
       })
 
       await expect(agentPanel.activityRows).toHaveText([
-        'Workflow run blocked because approval could not be verified'
+        'Workflow run blocked because approval could not be verified',
       ])
 
       pushAgentEvent(socket, { type: 'agent_tool_call', data: result })
       assert(
         MESSAGE_DONE_EVENT.type === 'agent_message_done',
-        'Expected the fixture message-done event'
+        'Expected the fixture message-done event',
       )
       pushAgentEvent(socket, {
         ...MESSAGE_DONE_EVENT,
-        data: { ...MESSAGE_DONE_EVENT.data, thread_id, message_id }
+        data: { ...MESSAGE_DONE_EVENT.data, thread_id, message_id },
       })
       await expect(agentPanel.sendButton).toBeVisible()
       if (
@@ -165,8 +165,8 @@ test.describe(
       }
 
       await expect(agentPanel.activityRows).toHaveText([
-        'Workflow run blocked because approval could not be verified'
+        'Workflow run blocked because approval could not be verified',
       ])
     })
-  }
+  },
 )

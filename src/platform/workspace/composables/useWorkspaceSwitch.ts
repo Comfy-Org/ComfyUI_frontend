@@ -8,7 +8,7 @@ export function useWorkspaceSwitch() {
 
   async function switchWorkspace(
     workspaceId: string,
-    isCurrent?: () => boolean
+    isCurrent?: () => boolean,
   ): Promise<boolean> {
     if (isCurrent?.() === false) return false
     if (!isSwitching.value && activeWorkspace.value?.id === workspaceId) {
@@ -23,6 +23,6 @@ export function useWorkspaceSwitch() {
   }
 
   return {
-    switchWorkspace
+    switchWorkspace,
   }
 }

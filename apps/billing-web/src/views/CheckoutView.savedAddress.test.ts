@@ -11,7 +11,7 @@ import type {
   PreviewSubscribeInput,
   PreviewSubscribeResult,
   SavedPaymentMethod,
-  SubscriptionPreview
+  SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
 import { BILLING_CLIENT_KEY } from '@comfyorg/account-ui/billing'
 import { parseBillingEntry } from '@comfyorg/billing-contract'
@@ -29,12 +29,12 @@ vi.mock(import('@datadog/browser-rum'))
 
 vi.mock<unknown>(import('@/config/env'), () => ({
   BILLING_WEB_ENV: 'test',
-  CLOUD_BASE_URL: 'https://testcloud.comfy.org'
+  CLOUD_BASE_URL: 'https://testcloud.comfy.org',
 }))
 
 vi.mock(import('@/config/stripeKey'), () => ({
   awaitBillingWebStripeKey: () => Promise.resolve('pk_test_example'),
-  useBillingWebStripeKey: () => ref('pk_test_example')
+  useBillingWebStripeKey: () => ref('pk_test_example'),
 }))
 
 vi.mock(import('@/session/billingWebSession'), async () => {
@@ -44,21 +44,21 @@ vi.mock(import('@/session/billingWebSession'), async () => {
       phase: computed(() => 'signed-out' as const),
       user: computed(() => null),
       session: computed(() => undefined),
-      failure: computed(() => undefined)
-    })
+      failure: computed(() => undefined),
+    }),
   }
 })
 
 vi.mock(import('@/entry/workspaceBinding'), () => ({
   boundWorkspaceId: () => undefined,
-  bindEntryWorkspace: () => false
+  bindEntryWorkspace: () => false,
 }))
 
 vi.mock(import('@/session/stripeChallengePort'), () => ({
   createDeferredStripeChallengePort: () => ({
     handleNextAction: async () => ({}),
-    leavesPage: () => Promise.resolve(true)
-  })
+    leavesPage: () => Promise.resolve(true),
+  }),
 }))
 
 const stripe = vi.hoisted(() => {
@@ -70,7 +70,7 @@ const stripe = vi.hoisted(() => {
       mount: vi.fn(),
       destroy: vi.fn(),
       on: vi.fn<(event: string, handler: (change: unknown) => void) => void>(),
-      getValue: vi.fn(async () => ({ complete: false, value: {} }))
+      getValue: vi.fn(async () => ({ complete: false, value: {} })),
     }
     if (type === 'address') addressElements.push(element)
     return element
@@ -80,13 +80,13 @@ const stripe = vi.hoisted(() => {
     addressElements,
     loadStripe: vi.fn(async () => ({
       elements: () => elements,
-      createConfirmationToken: vi.fn()
-    }))
+      createConfirmationToken: vi.fn(),
+    })),
   }
 })
 
 vi.mock<unknown>(import('@stripe/stripe-js/pure'), () => ({
-  loadStripe: stripe.loadStripe
+  loadStripe: stripe.loadStripe,
 }))
 
 const savedAddress = {
@@ -94,7 +94,7 @@ const savedAddress = {
   city: 'San Francisco',
   state: 'CA',
   postal_code: '94105',
-  country: 'US'
+  country: 'US',
 }
 
 const removedCard: SavedPaymentMethod = {
@@ -102,7 +102,7 @@ const removedCard: SavedPaymentMethod = {
   type: 'card',
   brand: 'mastercard',
   last4: '4444',
-  is_default: true
+  is_default: true,
 }
 
 const visa: SavedPaymentMethod = {
@@ -110,7 +110,7 @@ const visa: SavedPaymentMethod = {
   type: 'card',
   brand: 'visa',
   last4: '4242',
-  is_default: true
+  is_default: true,
 }
 
 function taxPreview(overrides: Partial<SubscriptionPreview> = {}) {
@@ -120,7 +120,7 @@ function taxPreview(overrides: Partial<SubscriptionPreview> = {}) {
     currency: 'usd',
     payment_method_configuration_id: 'pmc_test',
     billing_address_prefill: savedAddress,
-    ...overrides
+    ...overrides,
   })
 }
 
@@ -131,8 +131,8 @@ function ratedPreview(input: PreviewSubscribeInput): PreviewSubscribeResult {
       tax_cents: 240,
       amount_due_cents: 3040,
       quote_id: `q_${input.billingAddress?.postal_code}`,
-      quote_version: 1
-    })
+      quote_version: 1,
+    }),
   }
 }
 
@@ -145,26 +145,26 @@ function deferred<T>() {
 }
 
 function cardsResult(
-  methods: readonly SavedPaymentMethod[]
+  methods: readonly SavedPaymentMethod[],
 ): BillingResult<PaymentMethodsSnapshot> {
   return {
     status: 'ok',
     value: {
       scope: { userId: 'uid-1', workspaceId: 'ws-1', role: 'owner' },
       methods,
-      readAt: 1_700_000_000_000
-    }
+      readAt: 1_700_000_000_000,
+    },
   }
 }
 
 async function renderCheckout(
   preview: SubscriptionPreview,
-  cachedPaymentMethods?: readonly SavedPaymentMethod[]
+  cachedPaymentMethods?: readonly SavedPaymentMethod[],
 ) {
   recordBillingEntry(parseBillingEntry(CHECKOUT_PATH))
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/v1/checkout', component: CheckoutView }]
+    routes: [{ path: '/v1/checkout', component: CheckoutView }],
   })
   const fake = createFakeBillingClient({ cachedPaymentMethods })
   const cards = deferred<BillingResult<PaymentMethodsSnapshot>>()
@@ -172,7 +172,7 @@ async function renderCheckout(
   fake.previewSubscribe.mockImplementation(async (input) =>
     input.billingAddress
       ? ratedPreview(input)
-      : { status: 'ok', value: preview }
+      : { status: 'ok', value: preview },
   )
   await router.push(CHECKOUT_PATH)
   await router.isReady()
@@ -181,9 +181,9 @@ async function renderCheckout(
       plugins: [createBillingI18n(), router],
       provide: {
         [BILLING_CLIENT_KEY]: fake.client,
-        [WORKSPACE_INVITES_KEY]: fake.invites
-      }
-    }
+        [WORKSPACE_INVITES_KEY]: fake.invites,
+      },
+    },
   })
   await waitFor(() => expect(fake.previewSubscribe).toHaveBeenCalled())
   return { ...fake, cards }
@@ -195,11 +195,11 @@ function addressEditorOpened() {
 
 function enterAddressInEditor(postalCode: string) {
   const onChange = stripe.addressElements[0].on.mock.calls.find(
-    ([event]) => event === 'change'
+    ([event]) => event === 'change',
   )?.[1]
   onChange?.({
     complete: true,
-    value: { address: { ...savedAddress, postal_code: postalCode } }
+    value: { address: { ...savedAddress, postal_code: postalCode } },
   })
 }
 
@@ -216,7 +216,7 @@ describe('CheckoutView saved billing address', () => {
     cards.resolve(cardsResult([visa]))
 
     expect(
-      await screen.findAllByRole('button', { name: 'Update' })
+      await screen.findAllByRole('button', { name: 'Update' }),
     ).toHaveLength(1)
     expect(screen.getByText('10 Main St')).toBeInTheDocument()
     expect(screen.getByText('visa •••• 4242')).toBeInTheDocument()
@@ -231,7 +231,7 @@ describe('CheckoutView saved billing address', () => {
     cards.resolve(cardsResult([visa]))
 
     expect(
-      await screen.findAllByRole('button', { name: 'Update' })
+      await screen.findAllByRole('button', { name: 'Update' }),
     ).toHaveLength(1)
     expect(screen.getByText('visa •••• 4242')).toBeInTheDocument()
     expect(addressEditorOpened()).toBe(false)
@@ -249,8 +249,8 @@ describe('CheckoutView saved billing address', () => {
 
     await waitFor(() =>
       expect(fake.subscribe).toHaveBeenCalledWith(
-        expect.objectContaining({ saved_payment_method_id: 'pm_visa' })
-      )
+        expect.objectContaining({ saved_payment_method_id: 'pm_visa' }),
+      ),
     )
   })
 
@@ -273,18 +273,18 @@ describe('CheckoutView saved billing address', () => {
     await waitFor(() =>
       expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          billingAddress: expect.objectContaining({ postal_code: '94110' })
+          billingAddress: expect.objectContaining({ postal_code: '94110' }),
         }),
-        expect.anything()
-      )
+        expect.anything(),
+      ),
     )
     expect(pay).toBeDisabled()
 
     requote.resolve(
       ratedPreview({
         planSlug: 'creator_monthly',
-        billingAddress: { ...savedAddress, postal_code: '94110' }
-      })
+        billingAddress: { ...savedAddress, postal_code: '94110' },
+      }),
     )
     await waitFor(() => expect(pay).toBeEnabled())
   })
@@ -293,25 +293,25 @@ describe('CheckoutView saved billing address', () => {
     {
       case: 'the saved card has no address',
       preview: taxPreview({ billing_address_prefill: undefined }),
-      cards: cardsResult([visa])
+      cards: cardsResult([visa]),
     },
     {
       case: 'the saved address is incomplete',
       preview: taxPreview({
-        billing_address_prefill: { ...savedAddress, postal_code: undefined }
+        billing_address_prefill: { ...savedAddress, postal_code: undefined },
       }),
-      cards: cardsResult([visa])
+      cards: cardsResult([visa]),
     },
     {
       case: 'there are no saved cards',
       preview: taxPreview(),
-      cards: cardsResult([])
+      cards: cardsResult([]),
     },
     {
       case: 'the saved card lookup fails',
       preview: taxPreview(),
-      cards: { status: 'error', code: 'REQUEST_FAILED' } as const
-    }
+      cards: { status: 'error', code: 'REQUEST_FAILED' } as const,
+    },
   ])(
     'opens the address editor once the lookup settles when $case',
     async ({ preview, cards }) => {
@@ -321,8 +321,8 @@ describe('CheckoutView saved billing address', () => {
       await waitFor(() => expect(addressEditorOpened()).toBe(true))
       expect(screen.queryByRole('button', { name: 'Update' })).toBeNull()
       expect(
-        screen.getByRole('button', { name: 'Pay and subscribe' })
+        screen.getByRole('button', { name: 'Pay and subscribe' }),
       ).toBeDisabled()
-    }
+    },
   )
 })

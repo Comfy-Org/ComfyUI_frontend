@@ -15,19 +15,19 @@ const i18n = createI18n({
           deselectAll: 'Deselect all',
           downloadSelected: 'Download',
           deleteSelected: 'Delete',
-          selectedCount: '{count} selected'
-        }
-      }
-    }
-  }
+          selectedCount: '{count} selected',
+        },
+      },
+    },
+  },
 })
 
 function renderBar(
-  props: { count: number; showDelete?: boolean } = { count: 2 }
+  props: { count: number; showDelete?: boolean } = { count: 2 },
 ) {
   return render(MediaAssetSelectionBar, {
     props,
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -58,7 +58,7 @@ describe('MediaAssetSelectionBar', () => {
   it('hides the delete button when showDelete is false', () => {
     renderBar({ count: 2, showDelete: false })
     expect(
-      screen.queryByRole('button', { name: 'Delete' })
+      screen.queryByRole('button', { name: 'Delete' }),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Download' })).toBeInTheDocument()
   })

@@ -17,11 +17,11 @@ const renderHeader = (props = {}) =>
     props: {
       headerTitle: 'Job queue',
       queuedCount: 3,
-      ...props
+      ...props,
     },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 
 describe('QueueOverlayHeader', () => {
@@ -31,8 +31,8 @@ describe('QueueOverlayHeader', () => {
     useSettingStore().$patch({
       settingValues: {
         'Comfy.Queue.QPOV2': true,
-        'Comfy.Queue.ShowRunProgressBar': true
-      }
+        'Comfy.Queue.ShowRunProgressBar': true,
+      },
     })
     vi.mocked(useSettingStore().set).mockResolvedValue({ status: 'saved' })
     vi.mocked(useSettingStore().setMany).mockResolvedValue(undefined)
@@ -70,9 +70,9 @@ describe('QueueOverlayHeader', () => {
       'viewer in default project',
       listProjectsByRole.viewer,
       'proj-default',
-      true
+      true,
     ],
-    ['projects off', null, null, true]
+    ['projects off', null, null, true],
   ] as const)(
     'gates Clear queue header control by project.queue permission for %s',
     async ([, response, projectId, expected]) => {
@@ -87,10 +87,10 @@ describe('QueueOverlayHeader', () => {
       renderHeader({ queuedCount: 4 })
 
       expect(
-        screen.queryByRole('button', { name: 'Clear queued' }) !== null
+        screen.queryByRole('button', { name: 'Clear queued' }) !== null,
       ).toBe(expected)
       expect(screen.queryByText('Clear queue') !== null).toBe(expected)
-    }
+    },
   )
 
   it('emits clear history from the menu', async () => {
@@ -100,12 +100,12 @@ describe('QueueOverlayHeader', () => {
     renderHeader({ onClearHistory: clearHistorySpy })
 
     expect(
-      screen.getByRole('button', { name: 'More options' })
+      screen.getByRole('button', { name: 'More options' }),
     ).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'More options' }))
     await user.click(
-      screen.getByRole('menuitem', { name: 'Clear job history' })
+      screen.getByRole('menuitem', { name: 'Clear job history' }),
     )
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     expect(clearHistorySpy).toHaveBeenCalledOnce()
@@ -118,14 +118,14 @@ describe('QueueOverlayHeader', () => {
 
     await user.click(screen.getByRole('button', { name: 'More options' }))
     await user.click(
-      screen.getByRole('menuitemcheckbox', { name: 'Docked Job History' })
+      screen.getByRole('menuitemcheckbox', { name: 'Docked Job History' }),
     )
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     expect(useSettingStore().setMany).toHaveBeenCalledTimes(1)
     expect(useSettingStore().setMany).toHaveBeenCalledWith({
       'Comfy.Queue.QPOV2': false,
-      'Comfy.Queue.History.Expanded': true
+      'Comfy.Queue.History.Expanded': true,
     })
     expect(useSettingStore().set).not.toHaveBeenCalled()
     expect(useSidebarTabStore().activeSidebarTabId).toBe(null)
@@ -139,14 +139,14 @@ describe('QueueOverlayHeader', () => {
 
     await user.click(screen.getByRole('button', { name: 'More options' }))
     await user.click(
-      screen.getByRole('menuitemcheckbox', { name: 'Docked Job History' })
+      screen.getByRole('menuitemcheckbox', { name: 'Docked Job History' }),
     )
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     expect(useSettingStore().set).toHaveBeenCalledTimes(1)
     expect(useSettingStore().set).toHaveBeenCalledWith(
       'Comfy.Queue.QPOV2',
-      true
+      true,
     )
     expect(useSettingStore().setMany).not.toHaveBeenCalled()
     expect(useSidebarTabStore().activeSidebarTabId).toBe('job-history')
@@ -156,20 +156,20 @@ describe('QueueOverlayHeader', () => {
     const user = userEvent.setup()
     useSettingStore().settingValues['Comfy.Queue.QPOV2'] = false
     vi.mocked(useSettingStore().set).mockRejectedValueOnce(
-      new Error('persistence failed')
+      new Error('persistence failed'),
     )
 
     renderHeader()
 
     await user.click(screen.getByRole('button', { name: 'More options' }))
     await user.click(
-      screen.getByRole('menuitemcheckbox', { name: 'Docked Job History' })
+      screen.getByRole('menuitemcheckbox', { name: 'Docked Job History' }),
     )
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     expect(useSettingStore().set).toHaveBeenCalledWith(
       'Comfy.Queue.QPOV2',
-      true
+      true,
     )
     expect(useSidebarTabStore().activeSidebarTabId).toBe('job-history')
   })
@@ -177,20 +177,20 @@ describe('QueueOverlayHeader', () => {
   it('closes the menu when disabling persistence fails', async () => {
     const user = userEvent.setup()
     vi.mocked(useSettingStore().setMany).mockRejectedValueOnce(
-      new Error('persistence failed')
+      new Error('persistence failed'),
     )
 
     renderHeader()
 
     await user.click(screen.getByRole('button', { name: 'More options' }))
     await user.click(
-      screen.getByRole('menuitemcheckbox', { name: 'Docked Job History' })
+      screen.getByRole('menuitemcheckbox', { name: 'Docked Job History' }),
     )
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     expect(useSettingStore().setMany).toHaveBeenCalledWith({
       'Comfy.Queue.QPOV2': false,
-      'Comfy.Queue.History.Expanded': true
+      'Comfy.Queue.History.Expanded': true,
     })
   })
 
@@ -201,13 +201,13 @@ describe('QueueOverlayHeader', () => {
 
     await user.click(screen.getByRole('button', { name: 'More options' }))
     await user.click(
-      screen.getByRole('menuitemcheckbox', { name: 'Show run progress bar' })
+      screen.getByRole('menuitemcheckbox', { name: 'Show run progress bar' }),
     )
 
     expect(useSettingStore().set).toHaveBeenCalledTimes(1)
     expect(useSettingStore().set).toHaveBeenCalledWith(
       'Comfy.Queue.ShowRunProgressBar',
-      false
+      false,
     )
   })
 })

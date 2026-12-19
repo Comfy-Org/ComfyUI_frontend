@@ -13,12 +13,12 @@ test.describe('Properties panel position', () => {
   })
 
   test('positions on the right when sidebar is on the left', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.settings.setSetting('Comfy.Sidebar.Location', 'left')
 
     const propertiesPanel = comfyPage.page.getByTestId(
-      TestIds.propertiesPanel.root
+      TestIds.propertiesPanel.root,
     )
     const sidebar = comfyPage.page.locator('.side-bar-panel').first()
 
@@ -40,12 +40,12 @@ test.describe('Properties panel position', () => {
   })
 
   test('positions on the left when sidebar is on the right', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.settings.setSetting('Comfy.Sidebar.Location', 'right')
 
     const propertiesPanel = comfyPage.page.getByTestId(
-      TestIds.propertiesPanel.root
+      TestIds.propertiesPanel.root,
     )
     const sidebar = comfyPage.page.locator('.side-bar-panel').first()
 
@@ -67,10 +67,10 @@ test.describe('Properties panel position', () => {
   })
 
   test('close button icon updates based on sidebar location', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const propertiesPanel = comfyPage.page.getByTestId(
-      TestIds.propertiesPanel.root
+      TestIds.propertiesPanel.root,
     )
 
     // When sidebar is on the left, panel is on the right

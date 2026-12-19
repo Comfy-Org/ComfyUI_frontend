@@ -25,27 +25,27 @@ const mockDownloadList = vi.fn(
   (): Pick<
     ReturnType<typeof useAssetDownloadStore>['downloadList'][number],
     'taskId' | 'status'
-  >[] => []
+  >[] => [],
 )
 
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: false
+  isCloud: false,
 }))
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
-    rootGraphOrUndefined: undefined
-  }
+    rootGraphOrUndefined: undefined,
+  },
 }))
 
 vi.mock(import('@/utils/graphTraversalUtil'), () => ({
   getNodeByExecutionId: (...args: unknown[]) =>
-    mockGetNodeByExecutionId(...args)
+    mockGetNodeByExecutionId(...args),
 }))
 
 vi.mock(import('@/utils/nodeTitleUtil'), () => ({
   resolveNodeDisplayName: (...args: unknown[]) =>
-    mockResolveNodeDisplayName(...args)
+    mockResolveNodeDisplayName(...args),
 }))
 
 import { app } from '@/scripts/app'
@@ -53,11 +53,11 @@ import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/mis
 import {
   getModelStateKey,
   getNodeDisplayLabel,
-  useMissingModelInteractions
+  useMissingModelInteractions,
 } from './useMissingModelInteractions'
 
 function makeCandidate(
-  overrides: Partial<MissingModelCandidate> = {}
+  overrides: Partial<MissingModelCandidate> = {},
 ): MissingModelCandidate {
   return {
     name: 'model.safetensors',
@@ -66,16 +66,16 @@ function makeCandidate(
     widgetName: 'ckpt_name',
     isAssetSupported: false,
     isMissing: true,
-    ...overrides
+    ...overrides,
   }
 }
 
 beforeEach(() => {
   vi.mocked(useAssetsStore().updateModelsForNodeType).mockImplementation(
-    mockUpdateModelsForNodeType
+    mockUpdateModelsForNodeType,
   )
   vi.mocked(useAssetsStore().invalidateModelsForCategory).mockImplementation(
-    mockInvalidateModelsForCategory
+    mockInvalidateModelsForCategory,
   )
   vi.mocked(useAssetsStore().updateModelsForTag).mockResolvedValue(undefined)
   vi.spyOn(useAssetDownloadStore(), 'downloadList', 'get').mockImplementation(
@@ -83,15 +83,15 @@ beforeEach(() => {
       return mockDownloadList().map((download) =>
         fromPartial<
           ReturnType<typeof useAssetDownloadStore>['downloadList'][number]
-        >(download)
+        >(download),
       )
-    }
+    },
   )
   vi.mocked(useAssetDownloadStore().trackDownload).mockImplementation(
-    mockTrackDownload
+    mockTrackDownload,
   )
   vi.mocked(useModelToNodeStore().getAllNodeProviders).mockImplementation(
-    mockGetAllNodeProviders
+    mockGetAllNodeProviders,
   )
 })
 
@@ -105,14 +105,14 @@ describe('useMissingModelInteractions', () => {
       setup() {
         result = factory()
         return () => null
-      }
+      },
     })
     app.use(
       createI18n({
         legacy: false,
         locale: 'en',
-        messages: { en: enMessages }
-      })
+        messages: { en: enMessages },
+      }),
     )
     app.mount(host)
     mountedApps.push(app)
@@ -143,19 +143,19 @@ describe('useMissingModelInteractions', () => {
   describe('getModelStateKey', () => {
     it('returns key with supported prefix when asset is supported', () => {
       expect(getModelStateKey('model.safetensors', 'checkpoints', true)).toBe(
-        'supported::checkpoints::model.safetensors'
+        'supported::checkpoints::model.safetensors',
       )
     })
 
     it('returns key with unsupported prefix when asset is not supported', () => {
       expect(getModelStateKey('model.safetensors', 'loras', false)).toBe(
-        'unsupported::loras::model.safetensors'
+        'unsupported::loras::model.safetensors',
       )
     })
 
     it('handles null directory', () => {
       expect(getModelStateKey('model.safetensors', null, true)).toBe(
-        'supported::::model.safetensors'
+        'supported::::model.safetensors',
       )
     })
   })
@@ -221,7 +221,7 @@ describe('useMissingModelInteractions', () => {
           if (id === '10') return node1
           if (id === '20') return node2
           return null
-        }
+        },
       )
 
       const store = useMissingModelStore()
@@ -229,7 +229,7 @@ describe('useMissingModelInteractions', () => {
       store.importTaskIds['key1'] = 'task-123'
       store.setMissingModels(rootGraphId, [
         makeCandidate({ name: 'old_model.safetensors', nodeId: '10' }),
-        makeCandidate({ name: 'old_model.safetensors', nodeId: '20' })
+        makeCandidate({ name: 'old_model.safetensors', nodeId: '20' }),
       ])
 
       const { confirmLibrarySelect } = setupMissingModelInteractions()
@@ -238,9 +238,9 @@ describe('useMissingModelInteractions', () => {
         'old_model.safetensors',
         [
           { nodeId: '10', widgetName: 'ckpt_name' },
-          { nodeId: '20', widgetName: 'ckpt_name' }
+          { nodeId: '20', widgetName: 'ckpt_name' },
         ],
-        null
+        null,
       )
 
       expect(widget1.value).toBe('new_model.safetensors')
@@ -275,7 +275,7 @@ describe('useMissingModelInteractions', () => {
       ;(app as { rootGraphOrUndefined: unknown }).rootGraphOrUndefined = {}
       mockGetNodeByExecutionId.mockReturnValue(null)
       mockGetAllNodeProviders.mockReturnValue([
-        fromPartial({ nodeDef: { name: 'CheckpointLoaderSimple' } })
+        fromPartial({ nodeDef: { name: 'CheckpointLoaderSimple' } }),
       ])
 
       const store = useMissingModelStore()
@@ -299,13 +299,13 @@ describe('useMissingModelInteractions', () => {
       store.importTaskIds['key1'] = 'task-42'
       mockDownloadList.mockReturnValue([
         { taskId: 'task-other', status: 'running' },
-        { taskId: 'task-42', status: 'created' }
+        { taskId: 'task-42', status: 'created' },
       ])
 
       const { getDownloadStatus } = setupMissingModelInteractions()
       expect(getDownloadStatus('key1')).toEqual({
         taskId: 'task-42',
-        status: 'created'
+        status: 'created',
       })
     })
   })
@@ -319,7 +319,7 @@ describe('useMissingModelInteractions', () => {
         status: 'processing',
         taskId: 'task-99',
         modelType: 'checkpoints',
-        filename: 'model.safetensors'
+        filename: 'model.safetensors',
       })
 
       expect(store.importTaskIds['key1']).toBe('task-99')
@@ -327,7 +327,7 @@ describe('useMissingModelInteractions', () => {
       expect(mockTrackDownload).toHaveBeenCalledWith(
         'task-99',
         'checkpoints',
-        'model.safetensors'
+        'model.safetensors',
       )
     })
 
@@ -336,11 +336,11 @@ describe('useMissingModelInteractions', () => {
       handleUploadedModelImport('key1', {
         status: 'success',
         modelType: 'checkpoints',
-        filename: 'model.safetensors'
+        filename: 'model.safetensors',
       })
 
       expect(mockInvalidateModelsForCategory).toHaveBeenCalledWith(
-        'checkpoints'
+        'checkpoints',
       )
     })
   })

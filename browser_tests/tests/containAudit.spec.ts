@@ -60,7 +60,7 @@ test.describe('CSS Containment Audit', { tag: ['@audit'] }, () => {
 
       function computeContainmentFlags(
         el: HTMLElement,
-        computed: CSSStyleDeclaration
+        computed: CSSStyleDeclaration,
       ): ContainmentFlags {
         const containValue = computed.contain || 'none'
         const alreadyContained =
@@ -85,13 +85,13 @@ test.describe('CSS Containment Audit', { tag: ['@audit'] }, () => {
           alreadyContained,
           hasExplicitDimensions,
           hasFixedWidth,
-          isFlexChild
+          isFlexChild,
         }
       }
 
       function computeCandidateScore(
         subtreeSize: number,
-        flags: ContainmentFlags
+        flags: ContainmentFlags,
       ): number {
         if (flags.alreadyContained) return 0
         let score = subtreeSize
@@ -136,13 +136,13 @@ test.describe('CSS Containment Audit', { tag: ['@audit'] }, () => {
             alreadyContained,
             hasExplicitDimensions,
             hasFixedWidth,
-            isFlexChild
+            isFlexChild,
           } = computeContainmentFlags(el, computed)
           const score = computeCandidateScore(subtreeSize, {
             alreadyContained,
             hasExplicitDimensions,
             hasFixedWidth,
-            isFlexChild
+            isFlexChild,
           })
 
           return {
@@ -156,7 +156,7 @@ test.describe('CSS Containment Audit', { tag: ['@audit'] }, () => {
             isFlexChild,
             hasExplicitDimensions,
             alreadyContained,
-            score
+            score,
           }
         })
 
@@ -216,7 +216,7 @@ test.describe('CSS Containment Audit', { tag: ['@audit'] }, () => {
         await comfyPage.nextFrame()
       }
       const withContain = await comfyPage.perf.stopMeasuring(
-        `contain-${candidate.selector}`
+        `contain-${candidate.selector}`,
       )
 
       // Take screenshot with containment applied to detect visual breakage.
@@ -243,19 +243,19 @@ test.describe('CSS Containment Audit', { tag: ['@audit'] }, () => {
         baseline: {
           styleRecalcs: baseline.styleRecalcs,
           layouts: baseline.layouts,
-          taskDurationMs: baseline.taskDurationMs
+          taskDurationMs: baseline.taskDurationMs,
         },
         withContain: {
           styleRecalcs: withContain.styleRecalcs,
           layouts: withContain.layouts,
-          taskDurationMs: withContain.taskDurationMs
+          taskDurationMs: withContain.taskDurationMs,
         },
         deltaRecalcsPct: pctChange(
           baseline.styleRecalcs,
-          withContain.styleRecalcs
+          withContain.styleRecalcs,
         ),
         deltaLayoutsPct: pctChange(baseline.layouts, withContain.layouts),
-        visuallyBroken
+        visuallyBroken,
       })
     }
 
@@ -266,7 +266,7 @@ test.describe('CSS Containment Audit', { tag: ['@audit'] }, () => {
     console.log('CSS Containment Audit Results')
     console.log(divider)
     console.log(
-      'Rank | Selector                                   | Subtree | Score | DRecalcs   | DLayouts   | Visual'
+      'Rank | Selector                                   | Subtree | Score | DRecalcs   | DLayouts   | Visual',
     )
     console.log(thinDivider)
 
@@ -280,13 +280,13 @@ test.describe('CSS Containment Audit', { tag: ['@audit'] }, () => {
         const dl = formatPctDelta(r.deltaLayoutsPct)
         const vis = r.visuallyBroken ? 'DIFF' : 'OK'
         console.log(
-          `  ${String(i + 1).padStart(2)}  | ${sel} | ${sub} | ${score} | ${dr.padStart(10)} | ${dl.padStart(10)} | ${vis}`
+          `  ${String(i + 1).padStart(2)}  | ${sel} | ${sub} | ${score} | ${dr.padStart(10)} | ${dl.padStart(10)} | ${vis}`,
         )
       })
 
     console.log(divider)
     console.log(
-      `\nBaseline: ${baseline.styleRecalcs} style recalcs, ${baseline.layouts} layouts, ${baseline.taskDurationMs.toFixed(1)}ms task duration\n`
+      `\nBaseline: ${baseline.styleRecalcs} style recalcs, ${baseline.layouts} layouts, ${baseline.taskDurationMs.toFixed(1)}ms task duration\n`,
     )
 
     const alreadyContained = uniqueCandidates.filter((c) => c.alreadyContained)

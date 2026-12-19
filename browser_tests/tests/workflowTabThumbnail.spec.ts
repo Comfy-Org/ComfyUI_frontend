@@ -11,7 +11,7 @@ test.describe('Workflow Tab Thumbnails', { tag: '@workflow' }, () => {
   async function getTabPopover(
     comfyPage: ComfyPage,
     index: number,
-    name?: string
+    name?: string,
   ) {
     const tab = await getTab(comfyPage, index)
     await tab.hover()
@@ -28,7 +28,7 @@ test.describe('Workflow Tab Thumbnails', { tag: '@workflow' }, () => {
   async function getTabThumbnailImage(
     comfyPage: ComfyPage,
     index: number,
-    name?: string
+    name?: string,
   ) {
     const popover = await getTabPopover(comfyPage, index, name)
     const thumbnailImg = popover.locator('.workflow-preview-thumbnail img')
@@ -53,13 +53,13 @@ test.describe('Workflow Tab Thumbnails', { tag: '@workflow' }, () => {
   }
 
   test('Should show thumbnail when hovering over a non-active tab', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
     const thumbnailImg = await getTabThumbnailImage(
       comfyPage,
       0,
-      'Unsaved Workflow'
+      'Unsaved Workflow',
     )
     await expect(thumbnailImg).toBeVisible()
     const tab = await getTab(comfyPage, 0)
@@ -81,13 +81,13 @@ test.describe('Workflow Tab Thumbnails', { tag: '@workflow' }, () => {
     const thumbnailImg = await getTabThumbnailImage(
       comfyPage,
       1,
-      'Unsaved Workflow (2)'
+      'Unsaved Workflow (2)',
     )
     await expect(thumbnailImg).toBeHidden()
   })
 
   test('Ctrl/Cmd+S saves while a tab thumbnail is visible', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
     const popover = await getTabPopover(comfyPage, 0)
@@ -103,10 +103,10 @@ test.describe('Workflow Tab Thumbnails', { tag: '@workflow' }, () => {
 
     await comfyPage.page.mouse.move(
       canvasArea!.x + canvasArea!.width / 2,
-      canvasArea!.y + canvasArea!.height / 2
+      canvasArea!.y + canvasArea!.height / 2,
     )
     await expect(comfyPage.page.locator('.workflow-popover-fade')).toHaveCount(
-      0
+      0,
     )
 
     await comfyPage.canvasOps.rightClick(200, 200)

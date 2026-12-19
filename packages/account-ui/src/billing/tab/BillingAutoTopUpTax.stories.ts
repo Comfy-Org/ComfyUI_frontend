@@ -8,7 +8,7 @@ import BillingAutoTopUpCard from './BillingAutoTopUpCard.vue'
 import BillingBanner from './BillingBanner.vue'
 import type {
   BillingBannerAction,
-  BillingBannerView
+  BillingBannerView,
 } from './billingBannerView'
 import { autoTopUpCardCopy } from './__fixtures__/autoTopUpCopy'
 import { loaded, notConfiguredSettings } from './__fixtures__/autoTopUpSettings'
@@ -19,7 +19,7 @@ const OVER_LIMIT: BillingBannerView = {
   title: 'Auto top-up skipped',
   body: 'This top-up would cost $21.73 with tax, which is more than the $21.72 left in your monthly limit. You weren’t charged.',
   action: 'changeMonthlyLimit',
-  href: 'https://platform.test/profile/billing'
+  href: 'https://platform.test/profile/billing',
 }
 
 const NO_ADDRESS: BillingBannerView = {
@@ -27,14 +27,14 @@ const NO_ADDRESS: BillingBannerView = {
   title: 'Auto top-up needs your billing address',
   body: 'We can’t work out tax without a billing address, so we skipped this top-up. You weren’t charged.',
   action: 'updateBillingAddress',
-  href: 'https://cloud.comfy.org/?settings=plan-credits&workspace=ws-1'
+  href: 'https://cloud.comfy.org/?settings=plan-credits&workspace=ws-1',
 }
 
 const SKIPPED_OVER_LIMIT = loaded({
   status: 'paused_by_budget',
   paused_by_budget: true,
   paused_by_budget_remainder: true,
-  spent_this_cycle_cents: 17828
+  spent_this_cycle_cents: 17828,
 })
 
 type StoryArgs = InstanceType<typeof BillingAutoTopUpCard>['$props'] & {
@@ -47,8 +47,8 @@ const meta: Meta<StoryArgs> = {
   argTypes: {
     offView: {
       control: 'select',
-      options: ['off', 'noPaymentMethod', 'noDefaultPaymentMethod']
-    }
+      options: ['off', 'noPaymentMethod', 'noDefaultPaymentMethod'],
+    },
   },
   args: {
     copy: autoTopUpCardCopy,
@@ -59,19 +59,19 @@ const meta: Meta<StoryArgs> = {
     state: loaded(),
     onAction: fn(),
     onRetry: fn(),
-    onBannerAction: fn()
+    onBannerAction: fn(),
   },
   render: (args, { parameters }) => ({
     components: { BillingAutoTopUpCard, BillingBanner, TooltipProvider },
     setup: () => ({
       cardArgs: computed(() =>
         Object.fromEntries(
-          Object.entries(args).filter(([key]) => key !== 'onBannerAction')
-        )
+          Object.entries(args).filter(([key]) => key !== 'onBannerAction'),
+        ),
       ),
       onBannerAction: args.onBannerAction,
       banner: parameters.banner as BillingBannerView | undefined,
-      bannerCopy: billingBannerCopy
+      bannerCopy: billingBannerCopy,
     }),
     template: `
       <TooltipProvider>
@@ -85,8 +85,8 @@ const meta: Meta<StoryArgs> = {
           <BillingAutoTopUpCard v-bind="cardArgs" />
         </div>
       </TooltipProvider>
-    `
-  })
+    `,
+  }),
 }
 
 export default meta
@@ -95,19 +95,19 @@ type Story = StoryObj<typeof meta>
 export const ExistingEnrollment: Story = {}
 
 export const NewEnrollment: Story = {
-  args: { state: { kind: 'loaded', settings: notConfiguredSettings } }
+  args: { state: { kind: 'loaded', settings: notConfiguredSettings } },
 }
 
 export const SkippedOverLimit: Story = {
   args: { state: SKIPPED_OVER_LIMIT },
-  parameters: { banner: OVER_LIMIT }
+  parameters: { banner: OVER_LIMIT },
 }
 
 export const SkippedNoAddress: Story = {
   args: { state: loaded() },
-  parameters: { banner: NO_ADDRESS }
+  parameters: { banner: NO_ADDRESS },
 }
 
 export const TaxOff: Story = {
-  args: { limitIncludesTax: false }
+  args: { limitIncludesTax: false },
 }

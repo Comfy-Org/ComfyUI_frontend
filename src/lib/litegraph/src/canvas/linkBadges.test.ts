@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from 'vitest'
 
 import type {
   PointTuple as Point,
-  ReadOnlyRect
+  ReadOnlyRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { LLink } from '@/lib/litegraph/src/LLink'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
@@ -20,7 +20,7 @@ import {
   linkBadgeText,
   queryLinkBadgeAtPoint,
   queryLinkBadgeHitAtPoint,
-  toggleLinkBadgeStack
+  toggleLinkBadgeStack,
 } from './linkBadges'
 
 const BADGE_COLOR = '#cab8ff'
@@ -30,7 +30,7 @@ function createContext(): CanvasRenderingContext2D {
   return createMockCanvasRenderingContext2D({
     measureText: vi
       .fn()
-      .mockReturnValue({ width: 50, actualBoundingBoxAscent: 8 })
+      .mockReturnValue({ width: 50, actualBoundingBoxAscent: 8 }),
   })
 }
 
@@ -44,7 +44,7 @@ function drawBadgesInView(
   link: LLink,
   startPos: Point,
   endPos: Point,
-  visibleArea: ReadOnlyRect = VISIBLE_AREA
+  visibleArea: ReadOnlyRect = VISIBLE_AREA,
 ) {
   layoutHiddenLinkBadges(host, ctx, [
     {
@@ -52,8 +52,8 @@ function drawBadgesInView(
       presentation: { hidden: true },
       startPos,
       endPos,
-      color: BADGE_COLOR
-    }
+      color: BADGE_COLOR,
+    },
   ])
   drawHiddenLinkBadges(ctx, host, visibleArea)
 }
@@ -63,12 +63,12 @@ describe('linkBadgeText', () => {
     {
       type: 'MODEL',
       presentation: { label: '  Checkpoint  ' },
-      expected: 'Checkpoint'
+      expected: 'Checkpoint',
     },
     { type: 'MODEL', presentation: {}, expected: 'MODEL' },
     { type: ['IMAGE', 'MASK'], presentation: {}, expected: 'IMAGE,MASK' },
     { type: '', presentation: {}, expected: '*' },
-    { type: -1, presentation: {}, expected: '*' }
+    { type: -1, presentation: {}, expected: '*' },
   ] satisfies {
     type: LLink['type']
     presentation: LinkPresentation
@@ -77,7 +77,7 @@ describe('linkBadgeText', () => {
     'renders $type with $presentation as $expected',
     ({ type, presentation, expected }) => {
       expect(linkBadgeText(type, presentation)).toBe(expected)
-    }
+    },
   )
 })
 
@@ -89,7 +89,7 @@ describe('link badge frame layout', () => {
       createContext(),
       createLink(7),
       [100, 100],
-      [400, 200]
+      [400, 200],
     )
 
     expect(queryLinkBadgeAtPoint(host, 120, 100)).toBe(toLinkId(7))
@@ -104,11 +104,11 @@ describe('link badge frame layout', () => {
       createContext(),
       createLink(7),
       [100, 100],
-      [400, 200]
+      [400, 200],
     )
 
     expect(queryLinkBadgeAtPoint(host, 100 + BADGE_GAP + 4, 100)).toBe(
-      toLinkId(7)
+      toLinkId(7),
     )
   })
 
@@ -119,7 +119,7 @@ describe('link badge frame layout', () => {
       createContext(),
       createLink(7),
       [100, 100],
-      [400, 200]
+      [400, 200],
     )
 
     clearLinkBadgeHitAreas(host)
@@ -161,22 +161,22 @@ describe('link badge frame layout', () => {
         presentation: { hidden: true, label: 'third' },
         startPos: [100, 118],
         endPos: [400, 400],
-        color: BADGE_COLOR
+        color: BADGE_COLOR,
       },
       {
         link: createLink(2, 'IMAGE'),
         presentation: { hidden: true, label: 'second' },
         startPos: [100, 100],
         endPos: [400, 300],
-        color: BADGE_COLOR
+        color: BADGE_COLOR,
       },
       {
         link: createLink(1, 'IMAGE'),
         presentation: { hidden: true },
         startPos: [100, 100],
         endPos: [400, 200],
-        color: BADGE_COLOR
-      }
+        color: BADGE_COLOR,
+      },
     ])
 
     expect(queryLinkBadgeAtPoint(host, 120, 100)).toBe(toLinkId(1))
@@ -194,15 +194,15 @@ describe('link badge frame layout', () => {
         presentation: { hidden: true },
         startPos: [100, 100],
         endPos: [400, 300],
-        color: BADGE_COLOR
+        color: BADGE_COLOR,
       },
       {
         link: new LLink(toLinkId(2), 'MODEL', 4, 1, 5, 1),
         presentation: { hidden: true },
         startPos: [100, 120],
         endPos: [400, 320],
-        color: BADGE_COLOR
-      }
+        color: BADGE_COLOR,
+      },
     ])
 
     expect(queryLinkBadgeAtPoint(host, 120, 100)).toBe(toLinkId(1))
@@ -214,8 +214,8 @@ describe('link badge frame layout', () => {
     const host = document.createElement('canvas')
     const ctx = createMockCanvasRenderingContext2D({
       measureText: vi.fn((text: string) =>
-        fromPartial<TextMetrics>({ width: text.length * 6 })
-      )
+        fromPartial<TextMetrics>({ width: text.length * 6 }),
+      ),
     })
     const layouts = layoutHiddenLinkBadges(host, ctx, [
       {
@@ -223,29 +223,29 @@ describe('link badge frame layout', () => {
         presentation: { hidden: true, label: 'Long upper output' },
         startPos: [34, 100],
         endPos: [900, 400],
-        color: BADGE_COLOR
+        color: BADGE_COLOR,
       },
       {
         link: new LLink(toLinkId(4), 'MODEL', 2, 1, 21, 0),
         presentation: { hidden: true, label: 'X' },
         startPos: [34, 120],
         endPos: [900, 500],
-        color: BADGE_COLOR
+        color: BADGE_COLOR,
       },
       {
         link: new LLink(toLinkId(1), 'MODEL', 10, 0, 1, 0),
         presentation: { hidden: true, label: 'Other input' },
         startPos: [700, -200],
         endPos: [200, 100],
-        color: BADGE_COLOR
+        color: BADGE_COLOR,
       },
       {
         link: new LLink(toLinkId(2), 'MODEL', 11, 0, 1, 1),
         presentation: { hidden: true, label: 'Other input' },
         startPos: [700, -100],
         endPos: [200, 120],
-        color: BADGE_COLOR
-      }
+        color: BADGE_COLOR,
+      },
     ])
     const upper = layouts.get(toLinkId(3))
     const lower = layouts.get(toLinkId(4))
@@ -255,13 +255,13 @@ describe('link badge frame layout', () => {
     expect(upper.output.tip[1]).toBeGreaterThan(120)
     expect(lower.output.hitArea.boundingRect[1]).toBeGreaterThan(
       upper.output.hitArea.boundingRect[1] +
-        upper.output.hitArea.boundingRect[3]
+        upper.output.hitArea.boundingRect[3],
     )
     expect(queryLinkBadgeAtPoint(host, 50, upper.output.tip[1])).toBe(
-      toLinkId(3)
+      toLinkId(3),
     )
     expect(queryLinkBadgeAtPoint(host, 50, lower.output.tip[1])).toBe(
-      toLinkId(4)
+      toLinkId(4),
     )
   })
 
@@ -276,8 +276,8 @@ describe('link badge frame layout', () => {
         presentation: { hidden: true, label: id === 1 ? 'First' : 'MODEL' },
         startPos: [400, 100],
         endPos: [100, 100],
-        color: BADGE_COLOR
-      }))
+        color: BADGE_COLOR,
+      })),
     )
     drawHiddenLinkBadges(ctx, host, [414, 113, 10, 18])
 
@@ -292,15 +292,15 @@ describe('link badge frame layout', () => {
       originId: 6,
       targetId: 7,
       startPos: [100, 100],
-      endPos: [600, 300]
+      endPos: [600, 300],
     },
     {
       name: 'the opposite side of the same node',
       originId: 6,
       targetId: 4,
       startPos: [600, 300],
-      endPos: [190, 100]
-    }
+      endPos: [190, 100],
+    },
   ] satisfies {
     name: string
     originId: number
@@ -315,7 +315,7 @@ describe('link badge frame layout', () => {
         presentation: { hidden: true },
         startPos: [100, 100],
         endPos: [400, 200],
-        color: BADGE_COLOR
+        color: BADGE_COLOR,
       },
       {
         link: new LLink(
@@ -324,13 +324,13 @@ describe('link badge frame layout', () => {
           other.originId,
           0,
           other.targetId,
-          0
+          0,
         ),
         presentation: { hidden: true },
         startPos: other.startPos,
         endPos: other.endPos,
-        color: BADGE_COLOR
-      }
+        color: BADGE_COLOR,
+      },
     ])
 
     expect(queryLinkBadgeAtPoint(host, 120, 100)).toBe(toLinkId(1))
@@ -342,14 +342,14 @@ describe('link badge frame layout', () => {
     {
       name: 'output-only visible',
       visibleArea: [120, 95, 1, 1],
-      paintCount: 1
+      paintCount: 1,
     },
     {
       name: 'input-only visible',
       visibleArea: [330, 195, 1, 1],
-      paintCount: 1
+      paintCount: 1,
     },
-    { name: 'culled', visibleArea: [5000, 5000, 10, 10], paintCount: 0 }
+    { name: 'culled', visibleArea: [5000, 5000, 10, 10], paintCount: 0 },
   ] satisfies {
     name: string
     visibleArea: ReadOnlyRect
@@ -365,13 +365,13 @@ describe('link badge frame layout', () => {
         createLink(1),
         [100, 100],
         [400, 200],
-        visibleArea
+        visibleArea,
       )
 
       expect(queryLinkBadgeAtPoint(host, 120, 100)).toBe(toLinkId(1))
       expect(queryLinkBadgeAtPoint(host, 360, 200)).toBe(toLinkId(1))
       expect(ctx.fillText).toHaveBeenCalledTimes(paintCount)
-    }
+    },
   )
 
   it('includes badge edges and excludes points just beyond them', () => {
@@ -381,7 +381,7 @@ describe('link badge frame layout', () => {
       createContext(),
       createLink(1),
       [100, 100],
-      [400, 200]
+      [400, 200],
     )
 
     expect(queryLinkBadgeAtPoint(host, 114, 91)).toBe(toLinkId(1))
@@ -402,15 +402,15 @@ describe('badge ordering tie breakers', () => {
         presentation: { hidden: true },
         startPos: [600, 300],
         endPos: [190, 100],
-        color: BADGE_COLOR
+        color: BADGE_COLOR,
       },
       {
         link: new LLink(toLinkId(2), 'MODEL', 4, 0, 5, 0),
         presentation: { hidden: true },
         startPos: [100, 100],
         endPos: [400, 200],
-        color: BADGE_COLOR
-      }
+        color: BADGE_COLOR,
+      },
     ])
     expect(layouts.get(toLinkId(2))?.output.tip[1]).toBe(100)
     expect(layouts.get(toLinkId(1))?.input.tip[1]).toBe(122)
@@ -426,15 +426,15 @@ describe('badge ordering tie breakers', () => {
         presentation: { hidden: true },
         startPos: [100, 100],
         endPos: [400, 200],
-        color: BADGE_COLOR
+        color: BADGE_COLOR,
       },
       {
         link: new LLink(toLinkId(2), 'MODEL', 4, 1, 6, 0),
         presentation: { hidden: true },
         startPos: [100, 100],
         endPos: [600, 300],
-        color: BADGE_COLOR
-      }
+        color: BADGE_COLOR,
+      },
     ])
     expect(layouts.get(toLinkId(2))?.output.tip[1]).toBe(100)
     expect(layouts.get(toLinkId(1))?.output.tip[1]).toBe(122)
@@ -450,7 +450,7 @@ describe('hidden link badge stacks', () => {
       presentation: { hidden: true, label },
       startPos: [100, 100],
       endPos: [400, 100 + index * 100],
-      color: BADGE_COLOR
+      color: BADGE_COLOR,
     }))
   }
 
@@ -468,7 +468,7 @@ describe('hidden link badge stacks', () => {
     const poppingLinkId = toLinkId(2)
 
     drawHiddenLinkBadges(ctx, host, VISIBLE_AREA, (linkId) =>
-      linkId === poppingLinkId ? 0.9 : 1
+      linkId === poppingLinkId ? 0.9 : 1,
     )
 
     expect(ctx.translate).toHaveBeenCalledWith(100, 100)
@@ -484,13 +484,13 @@ describe('hidden link badge stacks', () => {
 
     expect(ctx.fillText).toHaveBeenCalledWith('MODEL ×3', 120, 104)
     expect(
-      vi.mocked(ctx.fillText).mock.calls.filter(([, x]) => x < 250)
+      vi.mocked(ctx.fillText).mock.calls.filter(([, x]) => x < 250),
     ).toHaveLength(1)
     const outputs = [...layouts.values()].map(({ output }) => output)
     expect(new Set(outputs).size).toBe(1)
     expect(queryLinkBadgeHitAtPoint(host, 120, 100)).toMatchObject({
       linkIds: [toLinkId(1), toLinkId(2), toLinkId(3)],
-      stackKey: 'output:4:0'
+      stackKey: 'output:4:0',
     })
     expect(queryLinkBadgeAtPoint(host, 120, 100)).toBeUndefined()
   })
@@ -502,7 +502,7 @@ describe('hidden link badge stacks', () => {
     expect(ctx.roundRect).toHaveBeenCalledWith(117, 94, 62, 18, [9])
     expect(ctx.roundRect).toHaveBeenCalledWith(120, 97, 62, 18, [9])
     expect(queryLinkBadgeHitAtPoint(host, 182, 115)?.stackKey).toBe(
-      'output:4:0'
+      'output:4:0',
     )
     expect(queryLinkBadgeHitAtPoint(host, 183, 115)).toBeUndefined()
     expect(queryLinkBadgeHitAtPoint(host, 182, 116)).toBeUndefined()
@@ -513,14 +513,14 @@ describe('hidden link badge stacks', () => {
       side: 'output',
       stackKey: 'output:4:0',
       expectedRect: [114, 91, 68, 24],
-      corner: [182, 115]
+      corner: [182, 115],
     },
     {
       side: 'input',
       stackKey: 'input:4:0',
       expectedRect: [318, 91, 68, 24],
-      corner: [386, 115]
-    }
+      corner: [386, 115],
+    },
   ] satisfies {
     side: 'input' | 'output'
     stackKey: string
@@ -543,23 +543,23 @@ describe('hidden link badge stacks', () => {
                   10 + index,
                   0,
                   4,
-                  0
+                  0,
                 ),
                 startPos: [100, 100 + index * 100] satisfies Point,
-                endPos: [400, 100] satisfies Point
-              }
+                endPos: [400, 100] satisfies Point,
+              },
       )
       layoutHiddenLinkBadges(host, ctx, badges)
       expect(queryLinkBadgeHitAtPoint(host, x, y)).toMatchObject({
         stackKey,
-        boundingRect: expectedRect
+        boundingRect: expectedRect,
       })
 
       toggleLinkBadgeStack(host, stackKey)
       const expanded = layoutHiddenLinkBadges(host, ctx, badges)
       expect(queryLinkBadgeHitAtPoint(host, x, y)).toMatchObject({
         stackKey,
-        boundingRect: expectedRect
+        boundingRect: expectedRect,
       })
       expect(expanded.get(toLinkId(1))?.[side].tip[1]).toBe(128)
 
@@ -567,17 +567,17 @@ describe('hidden link badge stacks', () => {
       layoutHiddenLinkBadges(host, ctx, badges)
       expect(queryLinkBadgeHitAtPoint(host, x, y)).toMatchObject({
         stackKey,
-        boundingRect: expectedRect
+        boundingRect: expectedRect,
       })
-    }
+    },
   )
 
   it.for([
     { name: 'a single hidden link', labels: [undefined] },
     {
       name: 'one unlabelled link beside a labelled one',
-      labels: [undefined, 'Named']
-    }
+      labels: [undefined, 'Named'],
+    },
   ])('keeps per-link badges for $name', ({ labels }) => {
     const host = {}
     layoutFanOut(host, labels)
@@ -594,7 +594,7 @@ describe('hidden link badge stacks', () => {
     expect(layouts.get(toLinkId(2))?.output.tip[1]).toBe(125)
     expect(queryLinkBadgeHitAtPoint(host, 120, 100)?.linkIds).toEqual([
       toLinkId(1),
-      toLinkId(3)
+      toLinkId(3),
     ])
     expect(queryLinkBadgeAtPoint(host, 120, 125)).toBe(toLinkId(2))
   })
@@ -603,15 +603,17 @@ describe('hidden link badge stacks', () => {
     {
       name: 'links sharing a name into one stack',
       labels: ['render_size', 'render_size', 'render_size'],
-      rows: [{ y: 100, links: [1, 2, 3], stackKey: 'output:4:0="render_size"' }]
+      rows: [
+        { y: 100, links: [1, 2, 3], stackKey: 'output:4:0="render_size"' },
+      ],
     },
     {
       name: 'each name into its own stack, ordered by its first link',
       labels: ['B', 'A', 'B', 'A'],
       rows: [
         { y: 100, links: [1, 3], stackKey: 'output:4:0="B"' },
-        { y: 125, links: [2, 4], stackKey: 'output:4:0="A"' }
-      ]
+        { y: 125, links: [2, 4], stackKey: 'output:4:0="A"' },
+      ],
     },
     {
       name: 'the unlabelled stack above named stacks and single names',
@@ -619,30 +621,30 @@ describe('hidden link badge stacks', () => {
       rows: [
         { y: 100, links: [2, 4], stackKey: 'output:4:0' },
         { y: 125, links: [1, 3], stackKey: 'output:4:0="A"' },
-        { y: 150, links: [5], stackKey: undefined }
-      ]
+        { y: 150, links: [5], stackKey: undefined },
+      ],
     },
     {
       name: 'a name equal to the type apart from the unlabelled stack',
       labels: ['MODEL', 'MODEL', undefined, undefined],
       rows: [
         { y: 100, links: [3, 4], stackKey: 'output:4:0' },
-        { y: 125, links: [1, 2], stackKey: 'output:4:0="MODEL"' }
-      ]
+        { y: 125, links: [1, 2], stackKey: 'output:4:0="MODEL"' },
+      ],
     },
     {
       name: 'names that match after trimming, without folding case',
       labels: ['size', ' size ', 'Size'],
       rows: [
         { y: 100, links: [1, 2], stackKey: 'output:4:0="size"' },
-        { y: 125, links: [3], stackKey: undefined }
-      ]
+        { y: 125, links: [3], stackKey: undefined },
+      ],
     },
     {
       name: 'a single named link as its own badge',
       labels: ['Named'],
-      rows: [{ y: 100, links: [1], stackKey: undefined }]
-    }
+      rows: [{ y: 100, links: [1], stackKey: undefined }],
+    },
   ])('groups $name', ({ labels, rows }) => {
     const host = {}
     layoutHiddenLinkBadges(host, createContext(), fanOut(labels).reverse())
@@ -689,13 +691,13 @@ describe('hidden link badge stacks', () => {
 
     expect(queryLinkBadgeHitAtPoint(host, 120, 100)).toMatchObject({
       linkIds: [toLinkId(1), toLinkId(2)],
-      stackKey: 'output:4:0="A"'
+      stackKey: 'output:4:0="A"',
     })
     expect(queryLinkBadgeAtPoint(host, 120, 125)).toBe(toLinkId(1))
     expect(queryLinkBadgeAtPoint(host, 120, 147)).toBe(toLinkId(2))
     expect(queryLinkBadgeHitAtPoint(host, 120, 169)).toMatchObject({
       linkIds: [toLinkId(3), toLinkId(4)],
-      stackKey: 'output:4:0="B"'
+      stackKey: 'output:4:0="B"',
     })
     expect(ctx.fillText).toHaveBeenCalledWith('A ×2', 120, 104)
     expect(ctx.fillText).toHaveBeenCalledWith('A', 120, 129)
@@ -707,7 +709,7 @@ describe('hidden link badge stacks', () => {
     const { layouts } = layoutFanOut(host, [undefined, undefined, 'Named'])
 
     expect(queryLinkBadgeHitAtPoint(host, 120, 100)?.stackKey).toBe(
-      'output:4:0'
+      'output:4:0',
     )
     expect(layouts.get(toLinkId(1))?.output.tip[1]).toBe(125)
     expect(layouts.get(toLinkId(2))?.output.tip[1]).toBe(147)
@@ -741,7 +743,7 @@ describe('hidden link badge stacks', () => {
       fanOut([undefined, undefined]).map((hidden, index) => {
         hidden.link.type = index ? 'CLIP' : 'MODEL'
         return hidden
-      })
+      }),
     )
     drawHiddenLinkBadges(ctx, host, VISIBLE_AREA)
 
@@ -786,11 +788,11 @@ describe('hidden link badge stacks', () => {
       host,
       ctx,
       fanOut([undefined, undefined]),
-      'graph-b'
+      'graph-b',
     )
 
     expect(queryLinkBadgeHitAtPoint(host, 120, 100)?.stackKey).toBe(
-      'graph-b/output:4:0'
+      'graph-b/output:4:0',
     )
     expect(layouts.get(toLinkId(2))?.output.tip[1]).toBe(100)
   })
