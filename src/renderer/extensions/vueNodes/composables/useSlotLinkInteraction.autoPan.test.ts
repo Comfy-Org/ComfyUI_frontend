@@ -1,5 +1,5 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { tryOnScopeDispose, useEventListener } from '@vueuse/core'
 
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -276,7 +276,10 @@ describe('useSlotLinkInteraction', () => {
       }
       return vi.fn()
     })
-    vi.mocked(tryOnScopeDispose).mockImplementation(() => true)
+    vi.mocked(tryOnScopeDispose).mockImplementation((dispose) => {
+      onTestFinished(() => dispose())
+      return true
+    })
     capturedOnPan.current = null
     capturedAutoPan.current = null
     for (const k of Object.keys(capturedHandlers)) {

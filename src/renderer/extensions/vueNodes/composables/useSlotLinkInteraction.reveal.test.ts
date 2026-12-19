@@ -266,6 +266,72 @@ describe('hidden link visibility during slot drags', () => {
     expect(isLinkRevealed(f.graphScope.rootGraphId, f.link.id)).toBe(true)
   })
 
+  it('keeps a touch drop available while node search is opening', async () => {
+    const f = createFixture()
+    const connector = f.canvas.linkConnector
+    f.slot(f.source).drag(1, { pointerType: 'touch' })
+    await nextTick()
+    const link = connector.renderLinks.at(0)
+    assert.exists(link)
+    vi.mocked(document.elementFromPoint).mockReturnValue(f.canvas.canvas)
+    connector.events.addEventListener(
+      'dropped-on-canvas',
+      (event) => {
+        event.preventDefault()
+        connector.events.addEventListener(
+          'reset',
+          (reset) => reset.preventDefault(),
+          { once: true },
+        )
+      },
+      { once: true },
+    )
+    window.dispatchEvent(
+      new PointerEvent('pointerup', {
+        pointerId: 1,
+        pointerType: 'touch',
+        clientX: 400,
+        clientY: 300,
+      }),
+    )
+    expect(connector.renderLinks.at(0)).toBe(link)
+
+    f.slot(f.otherSource).down(2)
+    expect(connector.renderLinks.at(0)).toBe(link)
+  })
+
+  it('keeps the first slot press when another pointer moves before it', () => {
+    const f = createFixture()
+    const first = f.slot(f.source)
+    first.down(1)
+    f.slot(f.otherSource).drag(2)
+    expect(f.canvas.linkConnector.isConnecting).toBe(false)
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {
+        pointerId: 1,
+        clientX: 400 + CanvasPointer.maxClickDrift + 1,
+        clientY: 300,
+      }),
+    )
+    expect(isLinkRevealed(f.graphScope.rootGraphId, f.link.id)).toBe(true)
+  })
+
+  it('recovers on the first drag after a second pointer and a vetoed blur', async () => {
+    const f = createFixture()
+    const connector = f.canvas.linkConnector
+    f.slot(f.source).drag(1)
+    const other = f.slot(f.otherSource)
+    other.drag(2)
+    await nextTick()
+    const veto = (event: Event) => event.preventDefault()
+    connector.events.addEventListener('reset', veto)
+    window.dispatchEvent(new Event('blur'))
+    connector.events.removeEventListener('reset', veto)
+
+    other.drag(3)
+    expect(isLinkRevealed(f.graphScope.rootGraphId, f.otherLink.id)).toBe(true)
+  })
+
   it.for(['blur', 'pointerup', 'pointercancel'] as const)(
     'starts a fresh drag after a reset veto on %s',
     async (ending) => {

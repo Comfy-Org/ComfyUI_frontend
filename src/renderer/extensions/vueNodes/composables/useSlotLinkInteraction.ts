@@ -155,6 +155,8 @@ export function isRerouteVisibleForLinkDrag(
   return false
 }
 
+// Slots share one connector, even before a press crosses the drag threshold.
+const pressedConnectors = new WeakSet<LinkConnectorAdapter['linkConnector']>()
 const retainedSlotLinks = new WeakSet<RenderLink>()
 
 export function useSlotLinkInteraction({
@@ -359,17 +361,20 @@ export function useSlotLinkInteraction({
     return null
   }
 
-  const cleanupInteraction = () => {
+  function cleanupInteraction(outcome: 'cancel' | 'drop' = 'cancel') {
     autoPan?.stop()
     autoPan = null
     if (press) clearCanvasPointerHistory(press.pointerId)
     const releasedLink =
-      state.pointerId === press?.pointerId
+      outcome === 'cancel' && state.pointerId === press?.pointerId
         ? activeAdapter?.renderLinks.at(0)
         : undefined
-    activeAdapter?.reset()
-    if (releasedLink && activeAdapter?.renderLinks[0] === releasedLink) {
-      retainedSlotLinks.add(releasedLink)
+    if (activeAdapter) {
+      activeAdapter.reset()
+      pressedConnectors.delete(activeAdapter.linkConnector)
+      if (releasedLink && activeAdapter.renderLinks[0] === releasedLink) {
+        retainedSlotLinks.add(releasedLink)
+      }
     }
     pointerSession.clear()
     press = null
@@ -672,7 +677,8 @@ export function useSlotLinkInteraction({
       activeAdapter?.dropOnCanvas(canvasEvent)
     }
 
-    cleanupInteraction()
+    // Search can retain a completed drop while its touch popover opens.
+    cleanupInteraction(hasConnected || isCanvasSurface ? 'drop' : 'cancel')
     useApp().canvas.setDirty(true, true)
     useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
   }
@@ -728,14 +734,6 @@ export function useSlotLinkInteraction({
 
     const adapter = createLinkConnectorAdapter()
     if (!adapter) return
-    const pendingLink = adapter.renderLinks.at(0)
-    if (pendingLink && retainedSlotLinks.has(pendingLink)) {
-      adapter.reset()
-      if (adapter.linkConnector.isConnecting) return
-    }
-    activeAdapter = adapter
-    raf.cancel()
-    dragContext.reset()
 
     const layout = getGraphSlotLayout(graph, nodeId, index, type === 'input')
     if (!layout) return
@@ -793,6 +791,15 @@ export function useSlotLinkInteraction({
       event.stopPropagation()
       return
     }
+
+    if (pressedConnectors.has(adapter.linkConnector)) return
+    const pendingLink = adapter.renderLinks.at(0)
+    if (pendingLink && retainedSlotLinks.has(pendingLink)) adapter.reset()
+    if (adapter.linkConnector.isConnecting) return
+    pressedConnectors.add(adapter.linkConnector)
+    activeAdapter = adapter
+    raf.cancel()
+    dragContext.reset()
 
     const baseDirection = isInputSlot
       ? (inputSlot?.dir ?? LinkDirection.LEFT)

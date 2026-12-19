@@ -6,10 +6,15 @@ export function bindLinkDrag(
   cleanup: () => void,
 ): void {
   const canvasWindow = pointer.element.ownerDocument.defaultView
-  const cancelDrag = () => pointer.reset()
   canvasWindow?.addEventListener('blur', cancelDrag)
   pointer.onDragEnd = drop
-  pointer.finally = () => {
+  pointer.finally = finalize
+
+  function cancelDrag() {
+    pointer.reset()
+  }
+
+  function finalize() {
     canvasWindow?.removeEventListener('blur', cancelDrag)
     cleanup()
   }
