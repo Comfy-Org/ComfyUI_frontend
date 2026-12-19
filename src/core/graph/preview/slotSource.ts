@@ -218,7 +218,13 @@ function outputSource(
 
   if (node.mode === LGraphEventMode.BYPASS) {
     const outputType = node.outputs[index].type
-    const bypassed = bypassInputIndex(node.inputs, outputType, index, type)
+    const bypassed = bypassInputIndex(
+      node.inputs,
+      outputType,
+      index,
+      type,
+      node.comfyDynamic?.autogrow
+    )
     return bypassed === -1
       ? undefined
       : sourceOf(inputNamed(node, hosts, bypassed))
