@@ -169,7 +169,12 @@ function fillSparseNodes(draft: DraftRecord): void {
       for (const [key, value] of Object.entries(SPARSE_NODE_DEFAULTS))
         if (node[key] === undefined) node[key] = value()
     const slots = [graph.inputs, graph.outputs]
-      .concat(nodes.flatMap((node) => [node.inputs, node.outputs]))
+      .concat(
+        [...nodes, ...records(graph.subgraphs)].flatMap((holder) => [
+          holder.inputs,
+          holder.outputs
+        ])
+      )
       .flatMap(records)
     for (const slot of slots)
       if (slot.slot_index === null) delete slot.slot_index

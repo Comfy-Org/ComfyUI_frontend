@@ -1357,7 +1357,9 @@ describe('historical workflow restoration', () => {
       expect(panel.targetUnavailable).toBe(true)
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
-        expect.objectContaining({ errorType: 'agent_workflow_rebuild_invalid' })
+        expect.objectContaining({
+          errorType: 'agent_workflow_rebuild_invalid'
+        })
       )
     })
 
@@ -1394,7 +1396,9 @@ describe('historical workflow restoration', () => {
       expect(panel.targetUnavailable).toBe(true)
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
-        expect.objectContaining({ errorType: 'agent_workflow_rebuild_invalid' })
+        expect.objectContaining({
+          errorType: 'agent_workflow_rebuild_invalid'
+        })
       )
     })
 
@@ -1447,6 +1451,51 @@ describe('historical workflow restoration', () => {
       expect(node?.inputs?.[0]).not.toHaveProperty('slot_index')
       expect(node?.outputs?.[0]).not.toHaveProperty('slot_index')
     })
+
+    it.for(['inputs', 'outputs'] as const)(
+      'rebuilds an agent draft whose top-level subgraph instance %s carry a null slot_index',
+      async (side) => {
+        const { selection, panel, serverDrafts } = setup()
+        serverDrafts.set('wf-draft', {
+          version: 1,
+          state: {
+            lastGroupId: 0,
+            lastNodeId: 1,
+            lastLinkId: 0,
+            lastRerouteId: 0
+          },
+          nodes: [sparseNode],
+          links: [],
+          subgraphs: [
+            {
+              id: 2,
+              type: '4c6f2d1a-8b3e-4f5a-9c7d-1e2f3a4b5c6d',
+              pos: [0, 0],
+              size: [10, 10],
+              flags: {},
+              order: 0,
+              mode: 0,
+              [side]: [
+                {
+                  id: '7d1e2f3a-4b5c-4d6e-8f70-8192a3b4c5d6',
+                  name: 'image',
+                  type: 'IMAGE',
+                  slot_index: null
+                }
+              ]
+            }
+          ]
+        })
+
+        expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
+          ready: true,
+          committedWorkflowId: 'wf-draft'
+        })
+
+        expect(panel.targetUnavailable).toBe(false)
+        expect(reportError).not.toHaveBeenCalled()
+      }
+    )
 
     it('rebuilds an agent draft whose subgraph node declares a model without a url, keeping the declaration', async () => {
       const declared = [
