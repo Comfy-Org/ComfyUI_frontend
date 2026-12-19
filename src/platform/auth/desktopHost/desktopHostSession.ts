@@ -30,6 +30,7 @@ let unsubscribe: (() => void) | undefined
 /** Bumped on every session change, so a reply that raced one is dropped. */
 let revision = 0
 let lastTokenReadFailed = false
+let refusedWorkspaceToken: string | undefined
 const recoveredTokenReads = ref(0)
 
 /** Counts credential reads that succeeded right after a failed one. */
@@ -109,6 +110,7 @@ export function stopDesktopHostSession(): void {
   unsubscribe?.()
   bridgeReportsSignInFailures = false
   lastTokenReadFailed = false
+  refusedWorkspaceToken = undefined
   unsubscribe = undefined
   bridge = undefined
   revision++
@@ -122,9 +124,23 @@ export function stopDesktopHostSession(): void {
 export function desktopHostWorkspaceToken(
   workspaceId: string
 ): Promise<string | undefined> {
-  return fetchToken((current) => current.getWorkspaceToken(workspaceId), {
-    tracksRecovery: true
-  })
+  const rejectedToken = refusedWorkspaceToken
+  refusedWorkspaceToken = undefined
+  return fetchToken(
+    (current) =>
+      rejectedToken === undefined
+        ? current.getWorkspaceToken(workspaceId)
+        : current.getWorkspaceToken(workspaceId, { rejectedToken }),
+    { tracksRecovery: true }
+  )
+}
+
+/**
+ * Cloud refused `token`, a credential {@link desktopHostWorkspaceToken} gave
+ * out: the next read asks Desktop to replace it instead of returning it again.
+ */
+export function reportDesktopHostWorkspaceTokenRefused(token: string): void {
+  if (session.value.status === 'signed_in') refusedWorkspaceToken = token
 }
 
 /**

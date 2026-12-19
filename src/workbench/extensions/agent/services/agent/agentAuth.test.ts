@@ -14,6 +14,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
+import type { DesktopHostAuthBridge } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
+import {
+  startDesktopHostSession,
+  stopDesktopHostSession
+} from '@/platform/auth/desktopHost/desktopHostSession'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
@@ -33,6 +38,7 @@ import {
   agentSettingsCredentialRail,
   hasAgentCredential,
   peekLastAgentCredential,
+  reportAgentSocketCredentialRefused,
   withAgentAuth
 } from './agentAuth'
 import { agentPartnerNodeToken } from './agentPartnerNodeToken'
@@ -371,6 +377,51 @@ describe('withAgentAuth', () => {
     await withAgentAuth({ method: 'GET' })
 
     expect(peekLastAgentCredential()).toBe('comfyui-key')
+  })
+})
+
+describe('reportAgentSocketCredentialRefused', () => {
+  it('has Desktop replace the token the socket was refused with', async () => {
+    const getWorkspaceToken = vi
+      .fn<DesktopHostAuthBridge['getWorkspaceToken']>()
+      .mockResolvedValueOnce('refused-token')
+      .mockResolvedValueOnce('renewed-token')
+    await startDesktopHostSession(
+      fromPartial<DesktopHostAuthBridge>({
+        getState: async () => ({
+          status: 'signed_in',
+          userId: 'host-a',
+          workspaceId: 'ws-a'
+        }),
+        getWorkspaceToken,
+        onChanged: () => () => {}
+      })
+    )
+    try {
+      expect((await agentSocketAuthParams())?.get('token')).toBe(
+        'refused-token'
+      )
+
+      reportAgentSocketCredentialRefused()
+
+      expect((await agentSocketAuthParams())?.get('token')).toBe(
+        'renewed-token'
+      )
+      expect(getWorkspaceToken.mock.calls).toEqual([
+        ['ws-a'],
+        ['ws-a', { rejectedToken: 'refused-token' }]
+      ])
+    } finally {
+      stopDesktopHostSession()
+    }
+  })
+
+  it('leaves an API key session alone', async () => {
+    storedApiKey('comfyui-key')
+    await agentSocketAuthParams()
+
+    expect(() => reportAgentSocketCredentialRefused()).not.toThrow()
+    expect((await agentSocketAuthParams())?.get('token')).toBe('comfyui-key')
   })
 })
 

@@ -20,6 +20,7 @@ function fakeRoutedPage(): {
   let onMessage: ((raw: string | Buffer) => void) | null = null
   const sentFrames: Array<{ type: string; data: Record<string, unknown> }> = []
   const socket = fromPartial<WebSocketRoute>({
+    url: () => AGENT_EVENTS_URL,
     onMessage: (handler: (raw: string | Buffer) => void) => {
       onMessage = handler
     },

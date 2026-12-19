@@ -2,7 +2,10 @@ import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { authCredentialOf } from '@comfyorg/api-client/authCredential'
 import { webSessionRequests } from '@comfyorg/api-client/webSessionFetch'
-import { isDesktopHostSignedIn } from '@/platform/auth/desktopHost/desktopHostSession'
+import {
+  isDesktopHostSignedIn,
+  reportDesktopHostWorkspaceTokenRefused
+} from '@/platform/auth/desktopHost/desktopHostSession'
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
@@ -103,12 +106,24 @@ export async function withAgentAuth(
   }
 }
 
+let lastSocketCredential: string | null = null
+
 export async function agentSocketAuthParams(): Promise<URLSearchParams | null> {
   if (isCloud) return api.socketAuthParams()
   const params = new URLSearchParams()
   const header = await agentAuthHeader()
-  if (header) params.set('token', credentialValue(header))
+  lastSocketCredential = header ? credentialValue(header) : null
+  if (lastSocketCredential !== null) params.set('token', lastSocketCredential)
   return params
+}
+
+/**
+ * The events socket refused the credential it connected with. On Desktop, the
+ * next connect asks Desktop for a new token instead of resending that one.
+ */
+export function reportAgentSocketCredentialRefused(): void {
+  if (lastSocketCredential !== null && isDesktopHostSignedIn())
+    reportDesktopHostWorkspaceTokenRefused(lastSocketCredential)
 }
 
 export function hasAgentCredential(): boolean {

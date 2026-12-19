@@ -26,6 +26,7 @@ import type { AgentGraphProjectionStage } from '@comfyorg/telemetry/types'
 import { parseNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { createUuidv4 } from '@/utils/uuid'
+import { reportAgentSocketCredentialRefused } from '@/workbench/extensions/agent/services/agent/agentAuth'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import type {
@@ -1324,6 +1325,7 @@ function startAgentCrdtFollower(
     recordDevEvent('subscribe_credential_reconnect', {
       workflowId: subscribedWorkflowId.value
     })
+    reportAgentSocketCredentialRefused()
     transport.reconnect()
     abortRefusedSender()
     return true
