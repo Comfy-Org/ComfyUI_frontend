@@ -1181,109 +1181,6 @@ export const zAutoReloadPreview = z.object({
 })
 
 /**
- * billing-api's automatic top-up settings, server prices and automatic
- * spend this cycle, passed through unchanged. Credits are whole credits;
- * amounts are US cents. When `configured` is false, `enabled` is false
- * and the other setting fields are null.
- *
- */
-export const zAutoReloadSettings = z.object({
-  auto_top_up_conflict: z.boolean(),
-  card_expiring_soon: z.boolean().nullish(),
-  card_expiry: zAutoReloadCardExpiry.nullable(),
-  configured: z.boolean(),
-  cycle_resets_at: z.iso.datetime().nullable(),
-  declined_payment_method: zAutoReloadDeclinedPaymentMethod.nullable(),
-  disabled_reason: z.string().nullable(),
-  enabled: z.boolean(),
-  last_failure_at: z.iso.datetime().nullable(),
-  last_failure_reason: z.string().nullable(),
-  max_monthly_budget_cents: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    }),
-  max_reload_credits: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    })
-    .nullable(),
-  min_reload_credits: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    }),
-  monthly_budget_cents: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    })
-    .nullable(),
-  monthly_budget_is_default: z.boolean(),
-  paused_by_budget: z.boolean(),
-  paused_by_budget_remainder: z.boolean(),
-  paused_by_decline: z.boolean(),
-  reload_amount_cents: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    })
-    .nullable(),
-  reload_credits: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    })
-    .nullable(),
-  spent_this_cycle_cents: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    }),
-  status: z.enum(['failed', 'off', 'on_hold', 'paused_by_budget', 'on']),
-  target_credits: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    })
-    .nullable(),
-  threshold_credits: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    })
-    .nullable()
-})
-
-/**
  * Every listed field is required, and one of target_credits or
  * reload_credits. reload_credits alone means target_credits =
  * threshold_credits + reload_credits. On every save, disabled included,
@@ -1436,6 +1333,23 @@ export const zBillingAddress = z.object({
   line2: z.string().optional(),
   postal_code: z.string().optional(),
   state: z.string().optional()
+})
+
+export const zBillingAddressSkip = z.object({
+  action: z.enum(['update_billing_address']).nullable(),
+  id: z.string().min(1),
+  reason: z.enum(['billing_address_missing']),
+  skipped_at: z.iso.datetime()
+})
+
+export const zBillingAddressStatus = z.object({
+  status: z.enum([
+    'correction_required',
+    'verified',
+    'not_required',
+    'unconfirmed'
+  ]),
+  workspace_id: z.string()
 })
 
 /**
@@ -1900,6 +1814,11 @@ export const zBillingOpCancelResponse = z.object({
  */
 export const zBillingOpOutcomeResponse = z.object({
   status: z.enum(['pending', 'succeeded', 'failed', 'reconciliation_needed'])
+})
+
+export const zBillingProfileSessionRequest = z.object({
+  return_url: z.string(),
+  workspace_id: z.string()
 })
 
 /**
@@ -3212,7 +3131,7 @@ export const zCloudNodeCompatibility = z.object({
 })
 
 /**
- * A model file and the ComfyUI model folder it is read from.
+ * A model loader value and the ComfyUI model folder its input reads.
  */
 export const zCompatibilityModel = z.object({
   folder: z.string(),
@@ -3225,18 +3144,6 @@ export const zCompatibilityModel = z.object({
 export const zCloudCompatibilityRequest = z.object({
   models: z.array(zCompatibilityModel).optional(),
   node_types: z.array(z.string())
-})
-
-export const zCloudWorkflowCompatibility = z.object({
-  missing_models: z.array(zCompatibilityModel).optional(),
-  missing_node_types: z.array(z.string())
-})
-
-/**
- * Which of the posted node types and models Comfy Cloud does not have.
- */
-export const zCloudCompatibility = z.object({
-  cloud: zCloudWorkflowCompatibility
 })
 
 export const zContentCatalogRecord = z.object({
@@ -4652,6 +4559,27 @@ export const zMediaQueryError = z.object({
 })
 
 /**
+ * A missing model loader value and how to address it in Run on Comfy Cloud.
+ */
+export const zMissingCompatibilityModel = z.object({
+  folder: z.string(),
+  name: z.string(),
+  requires_deployment: z.boolean().optional()
+})
+
+export const zCloudWorkflowCompatibility = z.object({
+  missing_models: z.array(zMissingCompatibilityModel).optional(),
+  missing_node_types: z.array(z.string())
+})
+
+/**
+ * Which of the posted node types and models Comfy Cloud does not have.
+ */
+export const zCloudCompatibility = z.object({
+  cloud: zCloudWorkflowCompatibility
+})
+
+/**
  * The `data` of a model_download WebSocket event: the latest state of one model file a Cloud job on a deployment downloads before ComfyUI starts it. Sent by the deployment's worker (services/comfy-deploy/containerruntime worker.py, _ModelNews) only when the job asked for live progress, for each file the job fetches and never for a file the release ships, all before the job's execution_start. A failed file ends the job: no other source is tried and the job is not retried, so its execution_error (or execution_interrupted, when a cancel was in flight) follows. New fields may be added; a client ignores the ones it does not read.
  */
 export const zModelDownloadData = z.object({
@@ -4746,6 +4674,15 @@ export const zModelUploadTransferReport = z.object({
   ]),
   resumed: z.boolean().optional(),
   size_bytes: z.coerce.bigint().gte(BigInt(1)).lte(BigInt(26843545600))
+})
+
+export const zMonthlyLimitSkip = z.object({
+  action: z.enum(['change_monthly_limit']).nullable(),
+  attempted_total_cents: z.int().gte(0),
+  id: z.string().min(1),
+  reason: z.enum(['monthly_limit']),
+  remaining_limit_cents: z.int().gte(0),
+  skipped_at: z.iso.datetime()
 })
 
 /**
@@ -5939,6 +5876,116 @@ export const zSetProjectMemberRequest = z.object({
   role: zProjectRole
 })
 
+export const zSkippedAutoReload = z.discriminatedUnion('reason', [
+  zMonthlyLimitSkip.extend({ reason: z.literal('monthly_limit') }),
+  zBillingAddressSkip.extend({ reason: z.literal('billing_address_missing') })
+])
+
+/**
+ * billing-api's automatic top-up settings, server prices and automatic
+ * spend this cycle, passed through unchanged. Credits are whole credits;
+ * amounts are US cents. When `configured` is false, `enabled` is false
+ * and the other setting fields are null.
+ *
+ */
+export const zAutoReloadSettings = z.object({
+  auto_top_up_conflict: z.boolean(),
+  card_expiring_soon: z.boolean().nullish(),
+  card_expiry: zAutoReloadCardExpiry.nullable(),
+  configured: z.boolean(),
+  cycle_resets_at: z.iso.datetime().nullable(),
+  declined_payment_method: zAutoReloadDeclinedPaymentMethod.nullable(),
+  disabled_reason: z.string().nullable(),
+  enabled: z.boolean(),
+  last_failure_at: z.iso.datetime().nullable(),
+  last_failure_reason: z.string().nullable(),
+  last_skipped_reload: zSkippedAutoReload.nullish(),
+  max_monthly_budget_cents: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    }),
+  max_reload_credits: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .nullable(),
+  min_reload_credits: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    }),
+  monthly_budget_cents: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .nullable(),
+  monthly_budget_is_default: z.boolean(),
+  monthly_limit_includes_tax: z.boolean().optional(),
+  paused_by_budget: z.boolean(),
+  paused_by_budget_remainder: z.boolean(),
+  paused_by_decline: z.boolean(),
+  reload_amount_cents: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .nullable(),
+  reload_credits: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .nullable(),
+  spent_this_cycle_cents: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    }),
+  status: z.enum(['failed', 'off', 'on_hold', 'paused_by_budget', 'on']),
+  target_credits: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .nullable(),
+  threshold_credits: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .nullable()
+})
+
 /**
  * The exhausted budget. Workspace Owners also receive its ID, scope ID, mode, and amounts.
  */
@@ -6609,6 +6656,79 @@ export const zTasksListResponse = z.object({
   pagination: zPaginationInfo,
   tasks: z.array(zTaskEntry)
 })
+
+export const zTaxExemptionApproved = z.object({
+  effective_from: z.iso.date(),
+  effective_to: z.iso.date(),
+  file_name: z.string().min(1),
+  status: z.enum(['approved'])
+})
+
+export const zTaxExemptionDeclined = z.object({
+  file_name: z.string().min(1),
+  status: z.enum(['declined'])
+})
+
+export const zTaxExemptionExpired = z.object({
+  effective_to: z.iso.date(),
+  file_name: z.string().min(1),
+  status: z.enum(['expired'])
+})
+
+export const zTaxExemptionNeedsChanges = z.object({
+  file_name: z.string().min(1),
+  reason: z.string().min(1),
+  status: z.enum(['needs_changes'])
+})
+
+export const zTaxExemptionNone = z.object({
+  status: z.enum(['none'])
+})
+
+export const zTaxExemptionNotEligible = z.object({
+  status: z.enum(['not_eligible'])
+})
+
+export const zTaxExemptionUnderReview = z.object({
+  file_name: z.string().min(1),
+  status: z.enum(['under_review']),
+  submitted_at: z.iso.datetime().regex(/Z$/)
+})
+
+export const zTaxExemptionState = z.discriminatedUnion('status', [
+  zTaxExemptionNotEligible.extend({ status: z.literal('not_eligible') }),
+  zTaxExemptionNone.extend({ status: z.literal('none') }),
+  zTaxExemptionUnderReview.extend({ status: z.literal('under_review') }),
+  zTaxExemptionNeedsChanges.extend({ status: z.literal('needs_changes') }),
+  zTaxExemptionDeclined.extend({ status: z.literal('declined') }),
+  zTaxExemptionApproved.extend({ status: z.literal('approved') }),
+  zTaxExemptionExpired.extend({ status: z.literal('expired') })
+])
+
+/**
+ * Workspace certificate review state. Receipt alone never changes the active Stripe tax treatment.
+ */
+export const zTaxExemption = zTaxExemptionState.and(
+  z.object({
+    can_upload: z.boolean(),
+    effective_from: z.iso.date().optional(),
+    effective_to: z.iso.date().optional(),
+    file_name: z.string().optional(),
+    legal_name: z.string().min(1).optional(),
+    reason: z.string().optional(),
+    status: z.enum([
+      'not_eligible',
+      'none',
+      'under_review',
+      'needs_changes',
+      'declined',
+      'approved',
+      'expired'
+    ]),
+    submitted_at: z.iso.datetime().regex(/Z$/).optional(),
+    workspace_id: z.string().min(1)
+  })
+)
 
 /**
  * Pre/post-discount price for a team credit stop, in cents.
@@ -8928,6 +9048,11 @@ export const zExchangeTokenResponse2 = zExchangeTokenResponse
 export const zRevokePartnerNodeSessionsResponse = z.void()
 
 /**
+ * Workspace correction status
+ */
+export const zGetBillingAddressStatusResponse = zBillingAddressStatus
+
+/**
  * Success
  */
 export const zGetBillingAutoReloadResponse = zAutoReloadSettings
@@ -8976,6 +9101,13 @@ export const zGetBillingAutoReloadPreviewResponse = zAutoReloadPreview
  * Credit balance
  */
 export const zGetBillingBalanceResponse = zBillingBalanceResponse
+
+export const zCreateBillingProfileSessionBody = zBillingProfileSessionRequest
+
+/**
+ * Single-use redirect URL
+ */
+export const zCreateBillingProfileSessionResponse = zPaymentPortalResponse
 
 /**
  * Success
@@ -9172,6 +9304,25 @@ export const zRevertScheduledChangeBody = zRevertScheduledChangeRequest
  * Revert accepted
  */
 export const zRevertScheduledChangeResponse2 = zRevertScheduledChangeResponse
+
+export const zGetBillingTaxExemptionQuery = z.object({
+  workspace_id: z.string()
+})
+
+/**
+ * Current workspace certificate status
+ */
+export const zGetBillingTaxExemptionResponse = zTaxExemption
+
+export const zSubmitBillingTaxExemptionBody = z.object({
+  file: z.string(),
+  workspace_id: z.string()
+})
+
+/**
+ * Current workspace certificate status
+ */
+export const zSubmitBillingTaxExemptionResponse = zTaxExemption
 
 export const zCreateTopupBody = zCreateTopupRequest
 

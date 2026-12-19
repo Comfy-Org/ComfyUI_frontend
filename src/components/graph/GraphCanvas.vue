@@ -230,6 +230,8 @@ import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { isCloud } from '@/platform/distribution/types'
+import { hasPendingDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchProject'
+import { api } from '@/scripts/api'
 import {
   waitForDeploymentListing,
   waitForDeploymentPick
@@ -1222,6 +1224,7 @@ async function completeStartupLinks(
 }
 
 onMounted(async () => {
+  if (isCloud && !hasPendingDeploymentSwitchProject()) api.prefetchNodeDefs()
   activeStartup = startupOwner
   bootstrapTracer.resumeWatchdog()
   comfyApp.vueAppReady = true

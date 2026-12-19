@@ -2,7 +2,7 @@ import { t } from '@/i18n'
 import type { AssetSortOption } from '@comfyorg/assets-core/filtering'
 import { sortAssets } from '@comfyorg/assets-core/filtering'
 
-import { createTermMatcher } from '@/base/common/termSearch'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 
 import type { FormDropdownItem, SortOption } from './types'
 

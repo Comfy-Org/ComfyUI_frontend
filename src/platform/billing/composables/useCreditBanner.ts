@@ -18,6 +18,7 @@ import {
   formatCreditsFromCents
 } from '@/base/credits/comfyCredits'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { billingAddressEditorWorkspaceId } from '@/platform/billing/billingAddress/billingAddressEditor'
 import { useAutoTopUpBannerKind } from '@/platform/billing/composables/useAutoTopUpBannerKind'
 import { useAutoTopUpTaxFacts } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
@@ -246,7 +247,9 @@ export function useCreditBanner(suppressed: MaybeRefOrGetter<boolean>) {
 
   function addressRecovery(permitted: boolean) {
     const workspaceId = workspace.activeWorkspaceId
-    return permitted && workspaceId
+    return permitted &&
+      workspaceId &&
+      billingAddressEditorWorkspaceId.value === workspaceId
       ? {
           action: 'updateBillingAddress' as const,
           href: cloudBillingSettingsUrl(workspaceId)

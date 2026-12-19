@@ -17,9 +17,13 @@ interface SearchTerm extends SearchText {
   charBits?: CharBits
 }
 
-type TermMatch = 'literal' | 'typo' | 'approximate'
+export type TermMatch = 'literal' | 'typo' | 'approximate'
 
-const termMatches: readonly TermMatch[] = ['literal', 'typo', 'approximate']
+export const termMatches: readonly TermMatch[] = [
+  'literal',
+  'typo',
+  'approximate'
+]
 
 const approximateThreshold = 0.3
 const approximateDistance = 100

@@ -14,7 +14,10 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useLitegraphService } from '@/services/litegraphService'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
-import type { OptionFilter, OptionFilterWithValue } from '@/utils/rankedSearch'
+import type {
+  OptionFilter,
+  OptionFilterWithValue
+} from '@/platform/searchRanking/rankedSearch'
 
 import NodeSearchBoxPopover from './NodeSearchBoxPopover.vue'
 

@@ -1,4 +1,5 @@
 import { mergeTests } from '@playwright/test'
+import { mapKeys } from 'es-toolkit'
 
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -51,15 +52,36 @@ for (const { renderer, tag } of [
               .sort((a, b) => a.localeCompare(b))
           return { root: titles(rootGraph), subgraph: titles(subgraph) }
         }, setGetTypes)
-      const innerClipOrigin = () =>
-        comfyPage.page.evaluate(() => {
+      const innerClipLink = async () => {
+        const link = await comfyPage.page.evaluate(() => {
           const [subgraph] = window.app!.rootGraph.subgraphs.values()
           const linkId = subgraph.nodes
             .find(({ type }) => type === 'CLIPTextEncode')
             ?.inputs.find(({ name }) => name === 'clip')?.link
-          const link = linkId == null ? undefined : subgraph.getLink(linkId)
-          return link && String(link.origin_id)
+          const saved = subgraph.asSerialisable()
+          const link = saved.links?.find(({ id }) => id === linkId)
+          if (!link) return
+
+          const originInput = saved.inputs?.[link.origin_slot]
+          return {
+            originId: String(link.origin_id),
+            originInput: originInput?.name,
+            originInputId: originInput?.id,
+            hidden: link.hidden,
+            label: link.label,
+            savedNames: Object.entries(saved.extra.outputNames ?? {})
+          }
         })
+        if (!link) return
+
+        const { originInputId, savedNames, ...rest } = link
+        return {
+          ...rest,
+          savedNames: mapKeys(Object.fromEntries(savedNames), (_, key) =>
+            key === originInputId ? 'origin input ID' : key
+          )
+        }
+      }
       const named = { hidden: true, label: 'CLIP' }
       const convertEntry = comfyPage.contextMenu.menuItem(
         'Convert Set/Get Nodes to Named Links'
@@ -123,7 +145,19 @@ for (const { renderer, tag } of [
             originSlot: clipSlot,
             presentation: named
           })
-        await softExpect.poll(innerClipOrigin).toBe('-10')
+        await softExpect
+          .poll(innerClipLink, {
+            message:
+              'inside the subgraph, the encoder is a getter of the CLIP input, which holds and saves the name'
+          })
+          .toEqual({
+            originId: '-10',
+            originInput: 'CLIP',
+            ...named,
+            savedNames: {
+              'origin input ID': [{ name: 'CLIP', label: 'CLIP' }]
+            }
+          })
         await softExpect
           .poll(() => namedOutputs.getLinkInto(vaeDecode, 'vae'), {
             message: 'an Easy-Use pair converts the same way'

@@ -1,4 +1,5 @@
 import type { BillingTopUpDenial } from '@comfyorg/billing-core'
+import type { SkippedAutoReload } from '@comfyorg/ingest-types'
 import { fromPartial } from '@total-typescript/shoehorn'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
@@ -22,12 +23,11 @@ import { useBillingCapabilities } from '@/platform/billing/composables/useBillin
 import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatformHandoff'
 import { useAutoTopUpBannerKind } from '@/platform/billing/composables/useAutoTopUpBannerKind'
 import { useAutoTopUpTaxFacts } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
-import type { AutoTopUpSkippedReload } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
 import { CreditBannerHarness } from '@/platform/billing/__tests__/CreditBannerHarness'
+import { setBillingAddressEditorWorkspace } from '@/platform/billing/billingAddress/billingAddressEditor'
 
 const open = vi.fn()
 const telemetry = vi.mockObject(new TelemetryRegistry())
@@ -77,7 +77,8 @@ function arrange(options: {
   canManageBilling?: boolean
   canManageSubscription?: boolean
   autoTopUp?: 'autoTopUpFailed' | 'autoTopUpOff'
-  skippedReload?: AutoTopUpSkippedReload
+  skippedReload?: SkippedAutoReload
+  addressEditorWorkspace?: string | null
   suppressed?: boolean
   linkPerDestination?: boolean
   throughHandoff?: boolean
@@ -105,9 +106,16 @@ function arrange(options: {
   )
   const skippedReload = ref(options.skippedReload ?? null)
   vi.mocked(useAutoTopUpTaxFacts).mockReturnValue({
-    limitIncludesTax: computed(() => pendingServerFact('BE-29598', false)),
+    limitIncludesTax: computed(() =>
+      receiveServerFact('monthly_limit_includes_tax', false)
+    ),
     skippedReload: computed(() => skippedReload.value)
   })
+  setBillingAddressEditorWorkspace(
+    options.addressEditorWorkspace === undefined
+      ? 'ws-billing'
+      : options.addressEditorWorkspace
+  )
   distribution.isCloud = options.isCloud ?? false
   vi.mocked(useTelemetry).mockReturnValue(telemetry)
   vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled =
@@ -805,7 +813,7 @@ describe('useCreditBanner', () => {
   })
 
   describe('skipped auto top-up', () => {
-    const OVER_LIMIT: AutoTopUpSkippedReload = {
+    const OVER_LIMIT: SkippedAutoReload = {
       id: 'skip_1',
       skipped_at: '2027-01-14T08:00:00Z',
       reason: 'monthly_limit',
@@ -813,7 +821,7 @@ describe('useCreditBanner', () => {
       remaining_limit_cents: 2172,
       action: 'change_monthly_limit'
     }
-    const NO_ADDRESS: AutoTopUpSkippedReload = {
+    const NO_ADDRESS: SkippedAutoReload = {
       id: 'skip_2',
       skipped_at: '2027-01-14T08:00:00Z',
       reason: 'billing_address_missing',
@@ -887,6 +895,47 @@ describe('useCreditBanner', () => {
         expect(within(banner).queryByRole('button')).not.toBeInTheDocument()
       }
     )
+
+    it.for([
+      { case: 'no address editor is on screen', addressEditorWorkspace: null },
+      {
+        case: 'the editor belongs to another workspace',
+        addressEditorWorkspace: 'ws-other'
+      }
+    ] as const)(
+      'explains a missing address without a link when $case',
+      ({ addressEditorWorkspace }) => {
+        arrange({
+          isCloud: true,
+          skippedReload: NO_ADDRESS,
+          addressEditorWorkspace
+        })
+
+        const banner = screen.getByTestId('billing-banner-autoTopUpSkipped')
+        expect(banner).toHaveTextContent(
+          'We can’t work out tax without a billing address'
+        )
+        expect(within(banner).queryByRole('link')).not.toBeInTheDocument()
+        expect(within(banner).queryByRole('button')).not.toBeInTheDocument()
+      }
+    )
+
+    it('adds the address link once this workspace’s editor becomes available', async () => {
+      arrange({
+        isCloud: true,
+        skippedReload: NO_ADDRESS,
+        addressEditorWorkspace: null
+      })
+      const banner = screen.getByTestId('billing-banner-autoTopUpSkipped')
+      expect(within(banner).queryByRole('link')).not.toBeInTheDocument()
+
+      setBillingAddressEditorWorkspace('ws-billing')
+      await nextTick()
+
+      expect(
+        within(banner).getByRole('link', { name: 'Update billing address' })
+      ).toBeInTheDocument()
+    })
 
     it('keeps a missing address apart from the monthly limit', () => {
       arrange({ isCloud: true, skippedReload: NO_ADDRESS })

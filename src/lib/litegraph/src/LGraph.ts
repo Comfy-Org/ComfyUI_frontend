@@ -58,8 +58,14 @@ import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForL
 import { changeCanvasSelection } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
+import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import { useLinkStore } from '@/stores/linkStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
+import {
+  subgraphInputKeys,
+  subgraphInputOwner,
+  useSubgraphInputNameStore
+} from '@/stores/outputNameStore'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 import { useRerouteStore } from '@/stores/rerouteStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
@@ -328,6 +334,7 @@ export interface LGraphExtra extends Dictionary<unknown> {
   linkExtensions?: { id: LinkId; parentId: RerouteId | undefined }[]
   linkPresentation?: Record<string, LinkPresentation>
   outputNamesVersion?: number
+  outputNames?: NodeProperty
   ds?: DragAndScaleState
   workflowRendererVersion?: RendererType
 }
@@ -3061,6 +3068,13 @@ export class Subgraph
         this.events.dispatch('input-added', { input: subgraphInput })
       }
     }
+    const { outputNames } = this.extra
+    delete this.extra.outputNames
+    useSubgraphInputNameStore().adoptNode(
+      this.rootGraph.id,
+      subgraphInputOwner(this),
+      { outputNames }
+    )
 
     if (outputs) {
       this.outputs.length = 0
@@ -3213,6 +3227,7 @@ export class Subgraph
 
     input.disconnect()
 
+    useSubgraphInputNameStore().set(subgraphInputKeys(this)[index], undefined)
     this.inputs.splice(index, 1)
 
     const { length } = this.inputs

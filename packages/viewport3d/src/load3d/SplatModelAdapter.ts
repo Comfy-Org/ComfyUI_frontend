@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { isGaussianSplatPLY } from './loader/ply'
 import { isSpzV4 } from './loader/spz'
 
+import { fileExtensionOf } from './ModelAdapter'
 import type {
   ModelAdapter,
   ModelAdapterCapabilities,
@@ -36,14 +37,18 @@ export class SplatModelAdapter implements ModelAdapter {
     ctx: ModelLoadContext,
     _path: string,
     filename: string,
-    fetchBytes: () => Promise<ArrayBuffer>
+    fetchBytes: () => Promise<ArrayBuffer>,
+    extension: string
   ): Promise<ModelLoadResult> {
     const arrayBuffer = await fetchBytes()
     const isStoredYUp = isSpzV4(arrayBuffer)
 
     const splatMesh = new SplatMesh({
       fileBytes: arrayBuffer,
-      fileName: filename
+      fileName:
+        fileExtensionOf(filename) === extension
+          ? filename
+          : `${filename}.${extension}`
     })
     await splatMesh.initialized
     if (!isStoredYUp) splatMesh.quaternion.set(1, 0, 0, 0)

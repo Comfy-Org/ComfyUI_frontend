@@ -328,6 +328,8 @@ interface PendingGrownSlot {
   nodeId: NodeId
   inputName: string
   growLinkId: WireNodeId
+  /** The link's source; a document without it applies the grow as a no-op. */
+  sourceNodeId: NodeId
   since: number
   sent: boolean
   deferred: PendingLinkOp[]
@@ -855,6 +857,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const key = pendingSlotKey(state)
     pendingGrownSlots.delete(key)
     endDeferredLinkIntent(state)
+    // The host applies a grow whose source it lacks as a delete-wins no-op,
+    // so the slot never appears; that differs from a grow still in transit.
+    const sourceInDocument = deps.docInputNames(state.sourceNodeId) !== null
     reportOnce(
       `dynamic_slot_timeout:${key}`,
       `Grown input ${state.inputName} of node ${String(state.nodeId)} never reached the bound document; dropping its deferred link operations`,
@@ -862,10 +867,16 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       {
         nodeId: state.nodeId,
         input: state.inputName,
+        sourceNodeId: state.sourceNodeId,
+        sent: state.sent,
         operations: state.deferred.map(({ kind }) => kind)
       },
       reported,
-      { slot_divergence: 'grow_timeout' }
+      {
+        slot_divergence: 'grow_timeout',
+        grow_source: sourceInDocument ? 'in_document' : 'missing',
+        grow_followups: state.deferred.length > 0 ? 'dropped' : 'none'
+      }
     )
     return true
   }
@@ -1926,6 +1937,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         nodeId: target.nodeId,
         inputName: target.input.name,
         growLinkId: operation.link_id,
+        sourceNodeId: toNodeId(String(operation.from_node)),
         since: performance.now(),
         sent: false,
         deferred: []

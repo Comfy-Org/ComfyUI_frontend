@@ -40,6 +40,23 @@ const MIME_TYPE_PATTERN =
   /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+\/[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
 const UPLOAD_ERROR_CODE_PATTERN = /^[a-z0-9_.-]{1,64}$/i
 const MAX_UPLOAD_ERROR_DETAIL_LENGTH = 120
+const UPLOAD_ERROR_NAMES = new Set([
+  'Error',
+  'RangeError',
+  'ReferenceError',
+  'SyntaxError',
+  'TypeError',
+  'EncodingError',
+  'InvalidStateError',
+  'NetworkError',
+  'NotAllowedError',
+  'NotSupportedError',
+  'OperationError',
+  'QuotaExceededError',
+  'SecurityError',
+  'TimeoutError',
+  'UnknownError'
+])
 const REDACTED_UPLOAD_ERROR_WORD = '<redacted>'
 
 interface UploadResult {
@@ -169,6 +186,13 @@ function uploadErrorDetail(
       isIdentifyingWord(word) ? REDACTED_UPLOAD_ERROR_WORD : word
     )
   return words.join(' ').slice(0, MAX_UPLOAD_ERROR_DETAIL_LENGTH) || undefined
+}
+
+function uploadErrorName(cause: unknown): string {
+  if (!(cause instanceof Error) && !(cause instanceof DOMException))
+    return cause === null ? 'null' : typeof cause
+  const { name } = cause
+  return UPLOAD_ERROR_NAMES.has(name) ? name : 'unnamed'
 }
 
 function definedTags(
@@ -341,7 +365,10 @@ export function useAttachment(options: UseAttachmentOptions) {
     if (cause instanceof TimeoutError) return 'timeout'
     if (cause instanceof DOMException && cause.name === 'AbortError')
       return 'aborted'
-    if (cause instanceof DOMException && cause.name === 'NotReadableError')
+    if (
+      cause instanceof DOMException &&
+      (cause.name === 'NotReadableError' || cause.name === 'NotFoundError')
+    )
       return 'file_unreadable'
     if (cause instanceof TypeError) return 'network'
     return 'unknown'
@@ -380,6 +407,9 @@ export function useAttachment(options: UseAttachmentOptions) {
           feature_flag_state: 'enabled',
           project_context: 'agent_composer',
           upload_failure_cause: failureCause,
+          ...(failureCause === 'unknown' && {
+            upload_error_name: uploadErrorName(cause)
+          }),
           file_type: telemetryFileType(file.type),
           file_size_bytes: file.size ?? -1,
           ...definedTags({

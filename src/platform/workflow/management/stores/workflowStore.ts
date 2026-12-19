@@ -132,6 +132,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
       return Promise.reject(error)
     })
 
+  const workflowForgotten = createEventHook<string>()
+
+  function forgetWorkflowState(rootGraphId: string) {
+    useWidgetHistoryStore().clearWorkflow(rootGraphId)
+    void workflowForgotten.trigger(rootGraphId)
+  }
+
   registerWorkflowRuntime({
     createChangeTracker: (workflow, initialState) =>
       new (providedChangeTracker())(workflow, initialState),
@@ -176,8 +183,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     },
     isDraftPersistenceEnabled: () =>
       useSettingStore().get('Comfy.Workflow.Persist'),
-    forgetNodeHistories: (rootGraphId) =>
-      useWidgetHistoryStore().clearWorkflow(rootGraphId),
+    forgetNodeHistories: forgetWorkflowState,
     async promptSave(workflow) {
       try {
         return await useDialogService().prompt({
@@ -593,7 +599,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   function forgetNodeHistories(workflow: ComfyWorkflow) {
     const rootGraphId = workflow.activeState?.id
-    if (rootGraphId) useWidgetHistoryStore().clearWorkflow(rootGraphId)
+    if (rootGraphId) forgetWorkflowState(rootGraphId)
   }
 
   const closeWorkflow = async (
@@ -1413,6 +1419,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     isPathClaimable,
     renameWorkflow,
     onWorkflowRenamed: workflowRenamed.on,
+    onWorkflowForgotten: workflowForgotten.on,
     onUserActivation: (listener: (workflow: ComfyWorkflow) => unknown) =>
       userActivation.on(async (workflow) => {
         try {

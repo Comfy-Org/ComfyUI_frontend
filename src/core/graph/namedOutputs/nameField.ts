@@ -13,6 +13,10 @@ import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
 import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
 import type { NameFieldTarget } from '@/core/graph/namedOutputs/nameFieldStore'
+import {
+  isSubgraphInputNode,
+  sourceNodeById
+} from '@/lib/litegraph/src/subgraph/linkEndNodes'
 
 import {
   defaultOutputLabel,
@@ -20,7 +24,7 @@ import {
   renameNamedLinks,
   setOutputName
 } from './namedOutputs'
-import type { SlotRef } from './namedOutputs'
+import type { NameTakeover, SourceRef } from './namedOutputs'
 
 /** A canvas that can open the name field: it clears its node selection so the toolbox anchors at the socket. */
 export interface NameFieldHost extends LinkMutationHost {
@@ -59,10 +63,14 @@ export function closeNameField(host: LinkMutationHost): void {
 export function openOutputNameField(
   host: NameFieldHost,
   graph: LGraph,
-  { node, slot }: SlotRef
+  { node, slot }: SourceRef
 ): void {
   const output = { nodeId: node.id, slot }
-  openAtOutput(host, graph, output, { kind: 'output', ...output })
+  openAtOutput(host, graph, output, {
+    kind: 'output',
+    ...output,
+    inputId: isSubgraphInputNode(node) ? node.slots[slot].id : undefined
+  })
 }
 
 /** Opens the toolbox name field at the output of the first link to rename the listed getters. */
@@ -82,6 +90,19 @@ export function openLinkNameField(
   )
 }
 
+function resolveOutput(
+  graph: LGraph,
+  target: Extract<NameFieldTarget, { kind: 'output' }>
+): SourceRef | undefined {
+  const node = sourceNodeById(graph, target.nodeId)
+  if (!node) return
+  const slot =
+    isSubgraphInputNode(node) && target.inputId
+      ? node.slots.findIndex((input) => input.id === target.inputId)
+      : target.slot
+  return slot < 0 ? undefined : { node, slot }
+}
+
 /** The text the name field starts with for its target. */
 export function nameFieldValue(graph: LGraph, target: NameFieldTarget): string {
   if (target.kind === 'links')
@@ -91,9 +112,8 @@ export function nameFieldValue(graph: LGraph, target: NameFieldTarget): string {
         target.linkIds[0]
       )?.label ?? ''
     )
-  const node = graph.getNodeById(target.nodeId)
-  if (!node) return ''
-  const output = { node, slot: target.slot }
+  const output = resolveOutput(graph, target)
+  if (!output) return ''
   return getOutputLabels(graph, output).length
     ? ''
     : defaultOutputLabel(graph, output)
@@ -105,13 +125,14 @@ export function submitNameField(
   graph: LGraph,
   target: NameFieldTarget,
   value: string
-): void {
+): NameTakeover {
+  const renamed: NameTakeover = { ok: true, disconnected: [] }
   if (target.kind === 'links') {
     renameNamedLinks(host, graph, target.linkIds, value)
     if (target.stackKey)
       collapseRenamedLinkBadgeStack(host, target.stackKey, value.trim())
-    return
+    return renamed
   }
-  const node = graph.getNodeById(target.nodeId)
-  if (node) setOutputName(host, graph, { node, slot: target.slot }, value)
+  const output = resolveOutput(graph, target)
+  return output ? setOutputName(host, graph, output, value) : renamed
 }

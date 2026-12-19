@@ -86,8 +86,8 @@ describe('MeshModelAdapter OBJ worker loading', () => {
     const adapter = new MeshModelAdapter()
 
     const [first, second] = await Promise.all([
-      adapter.load(makeContext(), path, 'cube.obj', fetchBytes),
-      adapter.load(makeContext(), path, 'cube.obj', fetchBytes)
+      adapter.load(makeContext(), path, 'cube.obj', fetchBytes, 'obj'),
+      adapter.load(makeContext(), path, 'cube.obj', fetchBytes, 'obj')
     ])
 
     expect(first!.object).toBeInstanceOf(THREE.Object3D)
@@ -104,7 +104,7 @@ describe('MeshModelAdapter OBJ worker loading', () => {
     const adapter = new MeshModelAdapter()
 
     await expect(
-      adapter.load(makeContext(), path, 'cube.obj', fetchBytes)
+      adapter.load(makeContext(), path, 'cube.obj', fetchBytes, 'obj')
     ).rejects.toMatchObject({ name: 'DataCloneError' })
     expect(workers.every((w) => w.terminate.mock.calls.length > 0)).toBe(true)
   }, 2000)
@@ -118,15 +118,15 @@ describe('MeshModelAdapter OBJ worker loading', () => {
     const adapter = new MeshModelAdapter()
 
     await expect(
-      adapter.load(makeContext(), path, 'cube.obj', fetchBytes)
+      adapter.load(makeContext(), path, 'cube.obj', fetchBytes, 'obj')
     ).rejects.toThrow('worker crashed')
   }, 2000)
 
   it('terminates the worker once the OBJ is parsed', async () => {
     const adapter = new MeshModelAdapter()
 
-    await adapter.load(makeContext(), path, 'cube.obj', fetchBytes)
-    await adapter.load(makeContext(), path, 'cube.obj', fetchBytes)
+    await adapter.load(makeContext(), path, 'cube.obj', fetchBytes, 'obj')
+    await adapter.load(makeContext(), path, 'cube.obj', fetchBytes, 'obj')
 
     expect(workers).toHaveLength(2)
     expect(workers.every((w) => w.terminate.mock.calls.length === 1)).toBe(true)
