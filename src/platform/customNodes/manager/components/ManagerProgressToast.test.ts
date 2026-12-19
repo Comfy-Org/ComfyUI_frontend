@@ -260,6 +260,44 @@ it.for([[], ['failed']])(
   }
 )
 
+it.for([
+  { failedIds: ['failed'], message: '1 task failed' },
+  { failedIds: ['failed', 'denied'], message: '2 tasks failed' }
+])(
+  'reports $message next to the restart prompt when other tasks succeeded',
+  ({ failedIds, message }) => {
+    const store = useComfyManagerStore()
+    store.taskLogs = [
+      { taskId: 'success', taskName: 'Installing pack', logs: [] }
+    ]
+    store.succeededTasksIds = ['success']
+    store.failedTasksIds = failedIds
+    render(ManagerProgressToast, {
+      global: {
+        plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })]
+      }
+    })
+    expect(screen.getByText(message, { selector: 'span' })).toBeVisible()
+    expect(
+      screen.getByText(en.manager.restartToApplyChanges, { selector: 'span' })
+    ).toBeVisible()
+  }
+)
+
+it('reports no failures when every task succeeded', () => {
+  const store = useComfyManagerStore()
+  store.taskLogs = [
+    { taskId: 'success', taskName: 'Installing pack', logs: [] }
+  ]
+  store.succeededTasksIds = ['success']
+  render(ManagerProgressToast, {
+    global: {
+      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })]
+    }
+  })
+  expect(screen.queryByText(/failed/i)).not.toBeInTheDocument()
+})
+
 it('keeps a log collapsed across updates without collapsing another task', async () => {
   const store = useComfyManagerStore()
   const first = { taskId: 'first', taskName: 'First task', logs: ['Starting'] }
