@@ -229,6 +229,63 @@ describe('useComboWidget', () => {
     expect(widget).toBe(mockWidget)
   })
 
+  it('creates an empty list-valued combo for an image picker that declares min and max', () => {
+    const widget = useComboWidget()(
+      createMockNode(),
+      createMockInputSpec({
+        options: ['a.png', 'b.png'],
+        image_upload: true,
+        min: 0,
+        max: 2
+      })
+    )
+
+    expect(widget.type).toBe('combo')
+    expect(widget.value).toEqual([])
+  })
+
+  it.for([
+    { saved: '(none)', queued: [] },
+    { saved: 'none', queued: [] },
+    { saved: 'None', queued: [] },
+    { saved: 'photo.png', queued: ['photo.png'] },
+    { saved: ['b.png', 'a.png'], queued: ['b.png', 'a.png'] }
+  ])(
+    'queues a saved $saved as a list on a video picker that declares max',
+    async ({ saved, queued }) => {
+      const node = createMockNode()
+      const widget = useComboWidget()(
+        node,
+        createMockInputSpec({
+          video_upload: true,
+          max: 3
+        })
+      )
+      widget.value = saved
+
+      expect(await widget.serializeValue?.(node, 0)).toEqual(queued)
+    }
+  )
+
+  it.for([
+    { saved: '(none)', loaded: [] },
+    { saved: 'photo.png', loaded: ['photo.png'] },
+    { saved: ['b.png', 'a.png'], loaded: ['b.png', 'a.png'] }
+  ])(
+    'loads a saved $saved as a list on an image picker that declares max',
+    ({ saved, loaded }) => {
+      const node = new LGraphNode('TestNode')
+      const widget = useComboWidget()(
+        node,
+        createMockInputSpec({ image_upload: true, max: 3 })
+      )
+
+      node.configure({ ...node.serialize(), widgets_values: [saved] })
+
+      expect(widget.value).toEqual(loaded)
+    }
+  )
+
   describe('cloud asset browser widget', () => {
     // "Select model" is the fallback from t('widgets.selectModel')
     // in createAssetWidget when defaultValue is undefined.
