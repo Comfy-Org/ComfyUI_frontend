@@ -6047,6 +6047,10 @@
   "setGetConversion": {
     "convertAll": "Convert Set/Get Nodes to Named Links"
   },
+  "namedLinks": {
+    "takeoverRefused": "One or more getters cannot connect to this source. Check widget settings and connection restrictions, or use a different name.",
+    "gettersDisconnected": "{nodes} refused the new source, so its getter was disconnected. | {nodes} refused the new source, so {count} getters were disconnected."
+  },
   "rerouteConversion": {
     "title": "Reroute nodes",
     "convertSelected": "Convert to Link Reroute | Convert {count} Reroute Nodes to Link Reroutes",
