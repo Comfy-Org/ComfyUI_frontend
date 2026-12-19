@@ -4,7 +4,9 @@ import { computed, ref, watch } from 'vue'
 import {
   createRouter,
   createWebHashHistory,
-  createWebHistory
+  createWebHistory,
+  START_LOCATION,
+  stringifyQuery
 } from 'vue-router'
 import type {
   LocationQueryRaw,
@@ -144,7 +146,14 @@ export async function createAppRouter(): Promise<Router> {
     captureOAuthRequestId(to.query)
   })
 
-  router.afterEach(() => {
+  router.afterEach((to, from, failure) => {
+    if (failure) return
+    if (
+      from !== START_LOCATION &&
+      to.path === from.path &&
+      stringifyQuery(to.query) === stringifyQuery(from.query)
+    )
+      return
     trackPageView()
   })
 
