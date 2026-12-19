@@ -653,6 +653,8 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
 
   it('reports nodes created by a retry that a later retry in the pass throws past', () => {
     const { graph, source, note } = buildLiveGraph()
+    const later = createRegisteredNode('TestNote', TestNote)
+    graph.add(later)
     const { host, hostEdit, projection, destroy } = bindAndCatchUp(
       graph,
       structuredClone(graph.serialize())
@@ -682,6 +684,18 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
       createdNodeIds: [toNodeId(3)],
       failureCount: 0
     })
+
+    vi.spyOn(graph, 'remove').mockImplementationOnce(() => {
+      throw new Error('remove failed')
+    })
+    hostEdit(() => nodesMap(host).delete(String(later.id)))
+    expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(true)
+    expect(graph.getNodeById(later.id)).toBe(later)
+    expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
+      createdNodeIds: [],
+      failureCount: 0
+    })
+    expect(graph.getNodeById(later.id)).toBeFalsy()
     expect(projection.retryFailed(WORKFLOW_ID)).toBeNull()
   })
 
