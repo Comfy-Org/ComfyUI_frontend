@@ -2829,99 +2829,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return { reattached }
   }
 
-  interface UnconfirmedSendOverCard {
-    origin: PendingSendOrigin
-    threadAtSend: string
-    dismissedAskIds: string[]
-  }
-
-  const unconfirmedSendsOverCards = new Map<string, UnconfirmedSendOverCard>()
-
-  function isUnconfirmedSendOverCard(
-    error: unknown,
-    accepted: boolean,
-    threadAtSend: string,
-    dismissedAskIds: readonly string[]
-  ): boolean {
-    return (
-      dismissedAskIds.length > 0 &&
-      threadAtSend !== 'new' &&
-      !accepted &&
-      !isUnreadableAckFailure(error) &&
-      !refusedForCertain(error, accepted)
-    )
-  }
-
-  /**
-   * A send over an open card that failed with no definite answer (offline,
-   * dropped connection, timeout, 5xx) leaves the card dismissed while the
-   * agent may still be waiting on it. Reopening it blindly could race a
-   * replacement the server already took, so the chat is reloaded and the
-   * server's transcript decides: a card it still awaits reopens, one it
-   * resolved stays as the transcript shows it. When the reload fails too,
-   * the failed message offers "Check again" so the card is never left greyed
-   * out with Stop as the only way out.
-   */
-  async function reconcileSendOverCard(
-    sendId: string,
-    unconfirmed: UnconfirmedSendOverCard
-  ): Promise<void> {
-    const { origin, threadAtSend, dismissedAskIds } = unconfirmed
-    const generation = loadGeneration
-    const isCurrent = () =>
-      generation === loadGeneration &&
-      ownedGeneration === sessionGeneration &&
-      conversationStore.threadId === threadAtSend
-    const loaded =
-      isCurrent() &&
-      (await Promise.race([
-        hydrateFromServer(threadAtSend, isCurrent, {
-          failureNotice: 'inline_notice'
-        }),
-        new Promise<false>((resolve) =>
-          setTimeout(() => resolve(false), RECONCILE_TIMEOUT_MS)
-        )
-      ]))
-    const reconciled = loaded && isCurrent()
-    if (reconciled) hydrationRevision.value += 1
-    // A reload that finds the message in the transcript drops its failed
-    // copy: the agent took it, and the transcript now shows the outcome.
-    if (
-      conversationStore.getPendingSend(sendId) === undefined ||
-      isDeletedThreadOrigin(origin)
-    ) {
-      unconfirmedSendsOverCards.delete(sendId)
-      return
-    }
-    if (reconciled) {
-      unconfirmedSendsOverCards.delete(sendId)
-      if (dismissedAskIds.some(conversationStore.activeTurnOwnsAsk)) {
-        conversationStore.restoreAsks(dismissedAskIds, threadAtSend)
-        recordFailedPendingSend(sendId, origin, {
-          kind: 'request',
-          message: i18n.global.t('agent.askSendNotReceived'),
-          retryable: false
-        })
-      }
-      return
-    }
-    unconfirmedSendsOverCards.set(sendId, unconfirmed)
-    recordFailedPendingSend(sendId, origin, {
-      kind: 'request',
-      message: i18n.global.t('agent.askSendUnconfirmed'),
-      retryable: false,
-      uncertain: true,
-      recheck: true
-    })
-  }
-
-  /** "Check again" on a send over a card whose outcome is still unknown. */
-  async function recheckPendingSend(clientMessageId: string): Promise<void> {
-    const unconfirmed = unconfirmedSendsOverCards.get(clientMessageId)
-    if (unconfirmed === undefined) return
-    await reconcileSendOverCard(clientMessageId, unconfirmed)
-  }
-
   async function recoverFailedSend({
     sendId,
     origin,
@@ -2956,22 +2863,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
         generation,
         dismissedAskIds
       })
-      if (conflict === null) {
+      if (conflict === null)
         recordFailedPendingSend(sendId, origin, classifySendFailure(error))
-        if (
-          isUnconfirmedSendOverCard(
-            error,
-            accepted,
-            threadAtSend,
-            dismissedAskIds
-          )
-        )
-          await reconcileSendOverCard(sendId, {
-            origin,
-            threadAtSend,
-            dismissedAskIds
-          })
-      }
     }
     reportRejectedSend(error, accepted, conflict?.reattached)
     return false
@@ -6142,7 +6035,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     sendMessage,
     stopTurn,
     answerAsk,
-    recheckPendingSend,
     answeringAskIds: computed(() => answeringAskIds.value),
     newChat,
     openBlankChat,

@@ -797,7 +797,6 @@ const {
   bindWorkflow,
   reportWorkflowBound,
   answerAsk,
-  recheckPendingSend,
   answeringAskIds
 } = useAgentSession({
   rest,
@@ -1691,8 +1690,7 @@ const { handleComposerSend, retryPendingSend: onRetryPendingSend } =
     deferCapture: () => {
       canvasStore.stopNodePicking()
       consumeSelection()
-    },
-    recheckPendingSend
+    }
   })
 
 function onComposerSend(

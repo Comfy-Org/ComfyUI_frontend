@@ -103,12 +103,6 @@ export interface PendingSendFailure {
   retryAtMs?: number
   retryable?: boolean
   uncertain?: boolean
-  /**
-   * The send went out over an open card and neither the POST nor the
-   * follow-up reload said whether the agent took it. The failed message
-   * offers "Check again", which reloads the chat instead of re-sending.
-   */
-  recheck?: boolean
 }
 
 export interface PendingSendEntryState {
