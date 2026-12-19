@@ -2214,6 +2214,18 @@ export type BillingAddress = {
   state?: string
 }
 
+export type BillingAddressStatus = {
+  /**
+   * correction_required prompts the owner to correct a reviewed location.
+   * verified confirms that a previously flagged customer now has a recognized address.
+   * not_required hides the prompt without confirming a correction.
+   * unconfirmed retains an existing prompt for this workspace and never confirms success.
+   *
+   */
+  status: 'correction_required' | 'verified' | 'not_required' | 'unconfirmed'
+  workspace_id: string
+}
+
 /**
  * Current credit balance and usage details for a workspace. Every amount here is CENTS of `currency`. The `*_micros` fields are a misnamed legacy set kept for wire compatibility; the `*_cents` fields beside them carry the identical values under honest names. `amount_micros` stays required and `amount_cents` is optional so existing strict clients are unaffected.
  */
@@ -4175,6 +4187,14 @@ export type BillingPlansResponse = {
   plans: Array<Plan>
   subscription_payment_recovery?: SubscriptionPaymentRecovery
   team_credit_stops?: TeamCreditStops
+}
+
+export type BillingProfileSessionRequest = {
+  /**
+   * Exact Cloud Plan and Credits URL for this workspace.
+   */
+  return_url: string
+  workspace_id: string
 }
 
 /**
@@ -11662,6 +11682,116 @@ export type TasksListResponse = {
 }
 
 /**
+ * Workspace certificate review state. Receipt alone never changes the active Stripe tax treatment.
+ */
+export type TaxExemption = TaxExemptionState & {
+  /**
+   * Show upload only when true. False for ineligible accounts, readers without billing management, and pending, approved or declined submissions. This is a presentation hint only. Upload rechecks access and state.
+   */
+  can_upload: boolean
+  /**
+   * First effective day for approved.
+   */
+  effective_from?: string
+  /**
+   * Last effective day for approved or expired.
+   */
+  effective_to?: string
+  /**
+   * Sanitized display name in all states except none and not_eligible.
+   */
+  file_name?: string
+  /**
+   * Billing legal name when available to the caller.
+   */
+  legal_name?: string
+  /**
+   * Customer-facing correction requested for needs_changes.
+   */
+  reason?: string
+  /**
+   * Approved requires a confirmed Stripe application. Hide the section for not_eligible.
+   */
+  status:
+    | 'not_eligible'
+    | 'none'
+    | 'under_review'
+    | 'needs_changes'
+    | 'declined'
+    | 'approved'
+    | 'expired'
+  /**
+   * Submission time for under_review, always UTC with a trailing Z.
+   */
+  submitted_at?: string
+  workspace_id: string
+}
+
+export type TaxExemptionApproved = {
+  effective_from: string
+  effective_to: string
+  file_name: string
+  status: 'approved'
+}
+
+export type TaxExemptionDeclined = {
+  file_name: string
+  status: 'declined'
+}
+
+export type TaxExemptionExpired = {
+  effective_to: string
+  file_name: string
+  status: 'expired'
+}
+
+export type TaxExemptionNeedsChanges = {
+  file_name: string
+  reason: string
+  status: 'needs_changes'
+}
+
+export type TaxExemptionNone = {
+  status: 'none'
+}
+
+export type TaxExemptionNotEligible = {
+  status: 'not_eligible'
+}
+
+export type TaxExemptionState =
+  | ({
+      status: 'not_eligible'
+    } & TaxExemptionNotEligible)
+  | ({
+      status: 'none'
+    } & TaxExemptionNone)
+  | ({
+      status: 'under_review'
+    } & TaxExemptionUnderReview)
+  | ({
+      status: 'needs_changes'
+    } & TaxExemptionNeedsChanges)
+  | ({
+      status: 'declined'
+    } & TaxExemptionDeclined)
+  | ({
+      status: 'approved'
+    } & TaxExemptionApproved)
+  | ({
+      status: 'expired'
+    } & TaxExemptionExpired)
+
+export type TaxExemptionUnderReview = {
+  file_name: string
+  status: 'under_review'
+  /**
+   * Submission time, always UTC with a trailing Z.
+   */
+  submitted_at: string
+}
+
+/**
  * A selectable preset on the team pricing slider. Echoed on subscribe via
  * team_credit_stop_id; the backend owns the resolved amounts. credits is a
  * RAW monthly credit count (not cents). Save% is derived by the FE as
@@ -18095,6 +18225,41 @@ export type RevokePartnerNodeSessionsResponses = {
 export type RevokePartnerNodeSessionsResponse =
   RevokePartnerNodeSessionsResponses[keyof RevokePartnerNodeSessionsResponses]
 
+export type GetBillingAddressStatusData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/billing/address-status'
+}
+
+export type GetBillingAddressStatusErrors = {
+  /**
+   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Insufficient billing scope
+   */
+  403: ErrorResponse
+}
+
+export type GetBillingAddressStatusError =
+  GetBillingAddressStatusErrors[keyof GetBillingAddressStatusErrors]
+
+export type GetBillingAddressStatusResponses = {
+  /**
+   * Workspace correction status
+   */
+  200: BillingAddressStatus
+}
+
+export type GetBillingAddressStatusResponse =
+  GetBillingAddressStatusResponses[keyof GetBillingAddressStatusResponses]
+
 export type GetBillingAutoReloadData = {
   body?: never
   path?: never
@@ -18293,6 +18458,49 @@ export type GetBillingBalanceResponses = {
 
 export type GetBillingBalanceResponse =
   GetBillingBalanceResponses[keyof GetBillingBalanceResponses]
+
+export type CreateBillingProfileSessionData = {
+  body: BillingProfileSessionRequest
+  path?: never
+  query?: never
+  url: '/api/billing/billing-profile-session'
+}
+
+export type CreateBillingProfileSessionErrors = {
+  /**
+   * Invalid request or return URL
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * The workspace or address correction eligibility changed
+   */
+  409: ErrorResponse
+  /**
+   * Unable to confirm eligibility or create a Stripe session
+   */
+  503: ErrorResponse
+}
+
+export type CreateBillingProfileSessionError =
+  CreateBillingProfileSessionErrors[keyof CreateBillingProfileSessionErrors]
+
+export type CreateBillingProfileSessionResponses = {
+  /**
+   * Single-use redirect URL
+   */
+  200: PaymentPortalResponse
+}
+
+export type CreateBillingProfileSessionResponse =
+  CreateBillingProfileSessionResponses[keyof CreateBillingProfileSessionResponses]
 
 export type ListBillingBudgetsData = {
   body?: never
@@ -19558,6 +19766,105 @@ export type RevertScheduledChangeResponses = {
 
 export type RevertScheduledChangeResponse2 =
   RevertScheduledChangeResponses[keyof RevertScheduledChangeResponses]
+
+export type GetBillingTaxExemptionData = {
+  body?: never
+  path?: never
+  query: {
+    workspace_id: string
+  }
+  url: '/api/billing/tax-exemption'
+}
+
+export type GetBillingTaxExemptionErrors = {
+  /**
+   * Malformed request
+   */
+  400: ErrorResponse
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse
+  /**
+   * Access denied
+   */
+  403: ErrorResponse
+  /**
+   * Review service unavailable
+   */
+  503: ErrorResponse
+}
+
+export type GetBillingTaxExemptionError =
+  GetBillingTaxExemptionErrors[keyof GetBillingTaxExemptionErrors]
+
+export type GetBillingTaxExemptionResponses = {
+  /**
+   * Current workspace certificate status
+   */
+  200: TaxExemption
+}
+
+export type GetBillingTaxExemptionResponse =
+  GetBillingTaxExemptionResponses[keyof GetBillingTaxExemptionResponses]
+
+export type SubmitBillingTaxExemptionData = {
+  body: {
+    file: Blob | File
+    workspace_id: string
+  }
+  path?: never
+  query?: never
+  url: '/api/billing/tax-exemption'
+}
+
+export type SubmitBillingTaxExemptionErrors = {
+  /**
+   * Malformed request
+   */
+  400: ErrorResponse
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse
+  /**
+   * Access denied
+   */
+  403: ErrorResponse
+  /**
+   * Submission already under review
+   */
+  409: ErrorResponse
+  /**
+   * PDF exceeds 3 MB (3,000,000 bytes)
+   */
+  413: ErrorResponse
+  /**
+   * PDF required
+   */
+  415: ErrorResponse
+  /**
+   * Invalid PDF
+   */
+  422: ErrorResponse
+  /**
+   * Review service unavailable
+   */
+  503: ErrorResponse
+}
+
+export type SubmitBillingTaxExemptionError =
+  SubmitBillingTaxExemptionErrors[keyof SubmitBillingTaxExemptionErrors]
+
+export type SubmitBillingTaxExemptionResponses = {
+  /**
+   * Current workspace certificate status
+   */
+  200: TaxExemption
+}
+
+export type SubmitBillingTaxExemptionResponse =
+  SubmitBillingTaxExemptionResponses[keyof SubmitBillingTaxExemptionResponses]
 
 export type CreateTopupData = {
   body: CreateTopupRequest
