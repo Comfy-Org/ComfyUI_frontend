@@ -10,7 +10,6 @@ import type {
   EditorOutputLayer,
   ImageRef
 } from '@/renderer/extensions/maskEditor/stores/maskEditorDataStore'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { createImageOutput } from '@comfyorg/mask-editor/imageOutput'
@@ -24,7 +23,6 @@ export function useMaskEditorSaver() {
   const dataStore = useMaskEditorDataStore()
   const editorStore = useMaskEditorStore()
   const nodeOutputStore = useNodeOutputStore()
-  const { flags } = useFeatureFlags()
 
   const save = async (): Promise<void> => {
     const sourceNode = dataStore.sourceNode
@@ -90,9 +88,7 @@ export function useMaskEditorSaver() {
     const actualPaintedRef = await uploadLayer(outputData.paintedImage)
     const actualPaintedMaskedRef = await uploadLayer(
       outputData.paintedMaskedImage,
-      flags.lineageMaskEditSourceEnabled
-        ? dataStore.inputData?.sourceRef
-        : undefined
+      dataStore.inputData?.sourceRef
     )
 
     outputData.maskedImage.ref = actualMaskedRef

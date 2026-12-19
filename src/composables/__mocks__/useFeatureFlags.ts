@@ -59,7 +59,6 @@ const defaultFlags: FeatureFlags = {
   assetManagementEnabled: false,
   assetFoldersEnabled: false,
   assetSearchEnabled: false,
-  lineageMaskEditSourceEnabled: false,
   agentCrdtDebugEnabled: false,
   agentInAppExperienceEnabled: false
 }

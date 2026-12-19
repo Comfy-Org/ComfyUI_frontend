@@ -4,7 +4,6 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { markRaw } from 'vue'
 
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -75,8 +74,6 @@ let mockEditorStore: ReturnType<typeof useMaskEditorStore>
 vi.mock(import('@/scripts/api'))
 
 vi.mock(import('@/scripts/app'))
-
-vi.mock(import('@/composables/useFeatureFlags'))
 
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: false }))
 
@@ -240,40 +237,23 @@ describe('useMaskEditorSaver', () => {
     ])
   })
 
-  it.for([
-    {
-      flagEnabled: true,
-      expected: [
-        null,
-        null,
-        null,
-        JSON.stringify({
-          filename: 'original.png',
-          subfolder: '',
-          type: 'input'
-        })
-      ]
-    },
-    { flagEnabled: false, expected: [null, null, null, null] }
-  ])(
-    'sends the edit source as original_ref with only the painted-masked upload when the flag is $flagEnabled',
-    async ({ flagEnabled, expected }) => {
-      Object.assign(useFeatureFlags().flags, {
-        lineageMaskEditSourceEnabled: flagEnabled
-      })
+  it('sends the edit source as original_ref with only the painted-masked upload', async () => {
+    await useMaskEditorSaver().save()
 
-      await useMaskEditorSaver().save()
-
-      const originalRefs = vi
-        .mocked(api.fetchApi)
-        .mock.calls.map(([, init]) =>
-          init?.body instanceof FormData
-            ? init.body.get('original_ref')
-            : undefined
-        )
-      expect(originalRefs).toEqual(expected)
-    }
-  )
+    const originalRefs = vi
+      .mocked(api.fetchApi)
+      .mock.calls.map(([, init]) =>
+        init?.body instanceof FormData
+          ? init.body.get('original_ref')
+          : undefined
+      )
+    expect(originalRefs).toEqual([
+      null,
+      null,
+      null,
+      JSON.stringify({ filename: 'original.png', subfolder: '', type: 'input' })
+    ])
+  })
 
   it('references the saved image by filename when the server flattens subfolders', async () => {
     vi.mocked(api.fetchApi).mockImplementation(async () =>
