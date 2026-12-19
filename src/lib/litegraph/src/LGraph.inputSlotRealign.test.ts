@@ -971,7 +971,9 @@ describe('realignGroupWidgetChildLinks (FE-258)', () => {
   it('reports a deferred rejection whose link was moved to another node', () => {
     const { graph, target, info, child } = blockedChildMove()
     const other = new LGraphNode('Other')
-    for (const input of target.inputs) other.addInput(input.name, 'number')
+    other.addInput('unused_a', 'number')
+    other.addInput('unused_b', 'number')
+    other.addInput('destination', 'number')
     graph.add(other)
     const moved = useLinkStore().updateEndpoints(
       graphScopeOf(graph),
