@@ -127,7 +127,6 @@ function renderWidget(
 describe('WidgetRange', () => {
   beforeEach(() => {
     upstreamHolder.ref = null
-    useNodeOutputStore().nodeOutputs = {}
   })
 
   describe('Value pass-through', () => {
@@ -221,9 +220,10 @@ describe('WidgetRange', () => {
 
   describe('Histogram', () => {
     it('passes null histogram when no node output matches the widget node', () => {
-      useNodeOutputStore().nodeOutputs = {
-        other: { histogram_range_w: [1, 2, 3, 4] }
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, toNodeId(2)),
+        { histogram_range_w: [1, 2, 3, 4] }
+      )
       renderWidget(makeWidget())
       expect(screen.getByTestId('range-editor').dataset.hasHistogram).toBe(
         'false'
@@ -231,9 +231,9 @@ describe('WidgetRange', () => {
     })
 
     it('passes a histogram when node output has a matching histogram entry', () => {
-      useNodeOutputStore().nodeOutputs = {
-        [WIDGET_NODE_LOCATOR]: { histogram_range_w: [1, 2, 3, 4] }
-      }
+      useNodeOutputStore().setOutputsByLocatorId(WIDGET_NODE_LOCATOR, {
+        histogram_range_w: [1, 2, 3, 4]
+      })
       renderWidget(makeWidget())
       expect(screen.getByTestId('range-editor').dataset.hasHistogram).toBe(
         'true'
@@ -241,9 +241,9 @@ describe('WidgetRange', () => {
     })
 
     it('treats an empty histogram array as null', () => {
-      useNodeOutputStore().nodeOutputs = {
-        [WIDGET_NODE_LOCATOR]: { histogram_range_w: [] }
-      }
+      useNodeOutputStore().setOutputsByLocatorId(WIDGET_NODE_LOCATOR, {
+        histogram_range_w: []
+      })
       renderWidget(makeWidget())
       expect(screen.getByTestId('range-editor').dataset.hasHistogram).toBe(
         'false'

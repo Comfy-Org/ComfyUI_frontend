@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, computed } from 'vue'
 import type { EffectScope } from 'vue'
 
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
@@ -54,9 +55,12 @@ describe('useImageCompareImages', () => {
 
   it('shows the producer images as soon as an input is connected', () => {
     const { compare, producerA } = buildGraph()
-    useNodeOutputStore().nodeOutputs[String(producerA.id)] = {
-      images: [{ filename: 'source.png', type: 'input' }]
-    }
+    useNodeOutputStore().setOutputsByLocatorId(
+      createNodeLocatorId(null, producerA.id),
+      {
+        images: [{ filename: 'source.png', type: 'input' }]
+      }
+    )
 
     const { beforeImages } = useImageCompareImages(
       computed(() => compare),
@@ -75,12 +79,18 @@ describe('useImageCompareImages', () => {
     const { compare, producerA, producerB } = buildGraph()
     producerA.connect(0, compare, 0)
     producerB.connect(0, compare, 1)
-    useNodeOutputStore().nodeOutputs[String(producerA.id)] = {
-      images: [{ filename: 'a.png', type: 'input' }]
-    }
-    useNodeOutputStore().nodeOutputs[String(producerB.id)] = {
-      images: [{ filename: 'b.png', type: 'input' }]
-    }
+    useNodeOutputStore().setOutputsByLocatorId(
+      createNodeLocatorId(null, producerA.id),
+      {
+        images: [{ filename: 'a.png', type: 'input' }]
+      }
+    )
+    useNodeOutputStore().setOutputsByLocatorId(
+      createNodeLocatorId(null, producerB.id),
+      {
+        images: [{ filename: 'b.png', type: 'input' }]
+      }
+    )
 
     const { beforeImages, afterImages } = useImageCompareImages(
       computed(() => compare),
@@ -94,12 +104,15 @@ describe('useImageCompareImages', () => {
   it('exposes every image of a batched producer', () => {
     const { compare, producerA } = buildGraph()
     producerA.connect(0, compare, 0)
-    useNodeOutputStore().nodeOutputs[String(producerA.id)] = {
-      images: [
-        { filename: 'a1.png', type: 'input' },
-        { filename: 'a2.png', type: 'input' }
-      ]
-    }
+    useNodeOutputStore().setOutputsByLocatorId(
+      createNodeLocatorId(null, producerA.id),
+      {
+        images: [
+          { filename: 'a1.png', type: 'input' },
+          { filename: 'a2.png', type: 'input' }
+        ]
+      }
+    )
 
     const { beforeImages } = useImageCompareImages(
       computed(() => compare),
@@ -115,10 +128,13 @@ describe('useImageCompareImages', () => {
   it('falls back to the images saved by its own run when the producer has none', () => {
     const { compare, producerA } = buildGraph()
     producerA.connect(0, compare, 0)
-    useNodeOutputStore().nodeOutputs[String(compare.id)] = {
-      a_images: [{ filename: 'compare_a.png', type: 'temp' }],
-      b_images: [{ filename: 'compare_b.png', type: 'temp' }]
-    }
+    useNodeOutputStore().setOutputsByLocatorId(
+      createNodeLocatorId(null, compare.id),
+      {
+        a_images: [{ filename: 'compare_a.png', type: 'temp' }],
+        b_images: [{ filename: 'compare_b.png', type: 'temp' }]
+      }
+    )
 
     const { beforeImages, afterImages } = useImageCompareImages(
       computed(() => compare),
@@ -136,12 +152,18 @@ describe('useImageCompareImages', () => {
   it('prefers a connected producer over the images saved by its own run', () => {
     const { compare, producerA } = buildGraph()
     producerA.connect(0, compare, 0)
-    useNodeOutputStore().nodeOutputs[String(producerA.id)] = {
-      images: [{ filename: 'live.png', type: 'input' }]
-    }
-    useNodeOutputStore().nodeOutputs[String(compare.id)] = {
-      a_images: [{ filename: 'stale.png', type: 'temp' }]
-    }
+    useNodeOutputStore().setOutputsByLocatorId(
+      createNodeLocatorId(null, producerA.id),
+      {
+        images: [{ filename: 'live.png', type: 'input' }]
+      }
+    )
+    useNodeOutputStore().setOutputsByLocatorId(
+      createNodeLocatorId(null, compare.id),
+      {
+        a_images: [{ filename: 'stale.png', type: 'temp' }]
+      }
+    )
 
     const { beforeImages } = useImageCompareImages(
       computed(() => compare),
@@ -155,9 +177,12 @@ describe('useImageCompareImages', () => {
 
   it('survives the output reset a workflow switch performs', () => {
     const { compare } = buildGraph()
-    useNodeOutputStore().nodeOutputs[String(compare.id)] = {
-      a_images: [{ filename: 'compare_a.png', type: 'temp' }]
-    }
+    useNodeOutputStore().setOutputsByLocatorId(
+      createNodeLocatorId(null, compare.id),
+      {
+        a_images: [{ filename: 'compare_a.png', type: 'temp' }]
+      }
+    )
     const { beforeImages } = useImageCompareImages(
       computed(() => compare),
       compare.id
@@ -191,9 +216,12 @@ describe('useImageCompareImages', () => {
     graph.add(subgraphNode)
     subgraphNode.connect(0, compare, 0)
 
-    useNodeOutputStore().nodeOutputs[`${subgraph.id}:${inner.id}`] = {
-      images: [{ filename: 'inner.png', type: 'input' }]
-    }
+    useNodeOutputStore().setOutputsByLocatorId(
+      createNodeLocatorId(subgraph.id, inner.id),
+      {
+        images: [{ filename: 'inner.png', type: 'input' }]
+      }
+    )
 
     const { beforeImages } = useImageCompareImages(
       computed(() => compare),
@@ -207,9 +235,12 @@ describe('useImageCompareImages', () => {
 
   it('shows nothing for a side behind an unrun filter until its preview renders', () => {
     const { graph, compare, producerA } = buildGraph()
-    useNodeOutputStore().nodeOutputs[String(producerA.id)] = {
-      images: [{ filename: 'source.png', type: 'input' }]
-    }
+    useNodeOutputStore().setOutputsByLocatorId(
+      createNodeLocatorId(null, producerA.id),
+      {
+        images: [{ filename: 'source.png', type: 'input' }]
+      }
+    )
     const invert = new LGraphNode('ImageInvert')
     invert.type = 'ImageInvert'
     invert.addInput('image', 'IMAGE')
