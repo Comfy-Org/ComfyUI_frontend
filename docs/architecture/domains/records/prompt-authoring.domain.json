@@ -21,7 +21,6 @@
       "checks": ["src/extensions/core/editAttention.test.ts"]
     }
   ],
-  "adrs": [],
   "compatibilityPromises": [
     "Extension names, prompt serialization, and keyboard behavior remain unchanged.",
     "Inventory adds no dependency permissions or supported public entry points."

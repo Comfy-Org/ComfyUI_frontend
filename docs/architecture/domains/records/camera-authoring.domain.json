@@ -81,7 +81,6 @@
       ]
     }
   ],
-  "adrs": [],
   "compatibilityPromises": [
     "Existing imports and runtime behavior remain unchanged; classified callers such as light authoring expose cross-domain findings rather than receiving new dependency permissions.",
     "Classification does not move the shared Three.js renderer, Load3D viewport factory, load3d components, or viewport node wiring into camera authoring.",

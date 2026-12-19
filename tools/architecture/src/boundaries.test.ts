@@ -16,6 +16,7 @@ function domain(
     description: `${id} fixture`,
     modules,
     publicEntryPoints: [],
+    publicExcludes: [],
     characterizationScenarios: [{ name: 'contract', checks: ['x.test.ts'] }],
     adrs: [],
     compatibilityPromises: ['keeps its contract'],
@@ -25,7 +26,7 @@ function domain(
 }
 
 function fallowAllows(records: DomainRecord[], from: string, to: string) {
-  const { zones, rules } = buildBoundaries(records).boundaries
+  const { zones, rules } = buildBoundaries(records, new Map()).boundaries
   const zoneOf = (file: string) =>
     zones.find(({ patterns }) =>
       patterns.some((pattern) => matchesGlob(file, pattern))
@@ -170,7 +171,7 @@ describe('buildBoundaries', () => {
     const webcam = domain('webcam', [{ path: 'src/ext/webcam.ts' }], {
       publicEntryPoints: ['src/ext/webcam.ts']
     })
-    const names = buildBoundaries([webcam]).boundaries.zones.map(
+    const names = buildBoundaries([webcam], new Map()).boundaries.zones.map(
       ({ name }) => name
     )
     expect(names).toContain('webcam/public')
@@ -183,14 +184,14 @@ describe('buildBoundaries', () => {
       [{ path: 'src/ext/mixed.ts' }, { path: 'src/ext/internal.ts' }],
       { publicEntryPoints: ['src/ext/mixed.ts'] }
     )
-    const names = buildBoundaries([mixed]).boundaries.zones.map(
+    const names = buildBoundaries([mixed], new Map()).boundaries.zones.map(
       ({ name }) => name
     )
     expect(names).toEqual(expect.arrayContaining(['mixed/public', 'mixed']))
   })
 
   it('keeps the internal zone when a domain has modules beyond its public entry points', () => {
-    const names = buildBoundaries([images()]).boundaries.zones.map(
+    const names = buildBoundaries([images()], new Map()).boundaries.zones.map(
       ({ name }) => name
     )
     expect(names).toEqual(expect.arrayContaining(['images/public', 'images']))
