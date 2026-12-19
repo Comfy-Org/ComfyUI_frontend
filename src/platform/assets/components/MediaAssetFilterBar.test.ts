@@ -2,14 +2,12 @@ import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import MediaAssetFilterBar from '@/platform/assets/components/MediaAssetFilterBar.vue'
 import { MEDIA_ASSET_VIEW_MODE } from '@/platform/assets/components/mediaAssetViewOptions'
 import type { MediaAssetDateFilter } from '@comfyorg/assets-core/media'
-
-vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
 const i18n = createI18n({
   legacy: false,
@@ -45,6 +43,7 @@ function renderFilterBar({
         v-model:date-filter="dateFilter"
         v-model:media-type-filters="mediaTypeFilters"
         show-filters
+        show-sort-options
       />
     `
   })

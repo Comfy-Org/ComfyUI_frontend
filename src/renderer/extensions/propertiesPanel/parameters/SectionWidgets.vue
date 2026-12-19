@@ -20,6 +20,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { DraggableList } from '@/scripts/ui/draggableList'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { toOwningGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -143,18 +144,34 @@ const targetNode = computed<LGraphNode | null>(() => {
   return allSameNode ? localWidgets.value[0].node : null
 })
 
+const errorTarget = computed(() => {
+  const node = targetNode.value
+  const graph = node?.graph
+  if (!node || !graph) return null
+  return {
+    node,
+    graph,
+    diagnostics: executionErrorStore.diagnosticsFor(graph.rootGraph)
+  }
+})
+
 const hasDirectError = computed(() => {
-  if (!targetNode.value) return false
-  return executionErrorStore.activeGraphErrorNodeIds.has(
-    String(targetNode.value.id)
+  const target = errorTarget.value
+  return (
+    !!target &&
+    target.diagnostics
+      .errorNodeIdsIn(toOwningGraphId(target.graph.id))
+      .has(String(target.node.id))
   )
 })
 
 const hasContainerInternalError = computed(() => {
-  if (!targetNode.value) return false
-  if (!(targetNode.value instanceof SubgraphNode)) return false
-
-  return executionErrorStore.isContainerWithInternalError(targetNode.value)
+  const target = errorTarget.value
+  return (
+    !!target &&
+    target.node instanceof SubgraphNode &&
+    target.diagnostics.isContainerWithInternalError(target.node)
+  )
 })
 
 const nodeHasError = computed(() => {

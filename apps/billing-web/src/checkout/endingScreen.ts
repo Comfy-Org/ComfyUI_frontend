@@ -127,7 +127,11 @@ export type EndingScreen =
       readonly code: string
       readonly receipt?: BillingOperationReceipt
     }
-  | { readonly kind: 'unconfirmed'; readonly code?: string }
+  | {
+      readonly kind: 'unconfirmed'
+      readonly code?: string
+      readonly creditSupport?: true
+    }
   | {
       readonly kind: 'refused'
       readonly code: string
@@ -169,6 +173,12 @@ export function endingOf(page: CheckoutPage): EndingScreen | undefined {
         code: PLAN_UNAVAILABLE_CODE[page.reason]
       }
     case 'unconfirmed':
+      if (page.topupSupportReference !== undefined)
+        return {
+          kind: 'unconfirmed',
+          code: page.topupSupportReference,
+          creditSupport: true
+        }
       return page.operationId === undefined
         ? { kind: 'unconfirmed' }
         : { kind: 'unconfirmed', code: page.operationId }

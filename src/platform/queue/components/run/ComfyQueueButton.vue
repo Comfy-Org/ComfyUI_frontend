@@ -75,7 +75,10 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 const workspaceStore = useWorkspaceStore()
 const { mode: queueMode, batchCount } = storeToRefs(useQueueSettingsStore())
-const { hasMissingError } = storeToRefs(useExecutionErrorStore())
+const executionErrorStore = useExecutionErrorStore()
+const hasMissingError = computed(
+  () => !!executionErrorStore.viewedDiagnostics?.hasMissingError
+)
 
 const { t } = useI18n()
 const { unreadyReason } = useUnreadyDeploymentRun()

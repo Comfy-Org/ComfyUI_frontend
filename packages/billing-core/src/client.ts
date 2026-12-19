@@ -532,6 +532,24 @@ export function createBillingApi({
         handleAxiosError(err, 'createTopupPurchase')
       }
     },
+    async getTopupPurchase(
+      purchaseId: string,
+      signal?: AbortSignal
+    ): Promise<TopupPurchase> {
+      const auth = await requestAuth()
+      throwIfSignalAborted(signal)
+      try {
+        const response = await client.get<TopupPurchase>(
+          resolveUrl(
+            `/billing/topup/purchases/${encodeURIComponent(purchaseId)}`
+          ),
+          { ...auth, signal, timeout: 10_000 }
+        )
+        return response.data
+      } catch (err) {
+        handleAxiosError(err, 'getTopupPurchase')
+      }
+    },
     async quoteTopup(
       amountCents: number,
       signal?: AbortSignal

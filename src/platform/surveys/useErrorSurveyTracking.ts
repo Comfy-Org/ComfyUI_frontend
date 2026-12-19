@@ -1,4 +1,3 @@
-import { storeToRefs } from 'pinia'
 import { watch } from 'vue'
 
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -9,20 +8,25 @@ const FEATURE_ID = 'error-panel'
 
 /**
  * Counts error panel occurrences for nightly survey eligibility.
- * Each transition into an error state (from "no errors anywhere" to
- * "at least one error somewhere") increments the counter. This treats
- * a workflow load with multiple simultaneous error types as one event.
- * `immediate: true` ensures a workflow that loads already in an error
- * state (e.g. missing nodes/models on startup) counts on initial mount.
+ * Each transition of the viewed root graph into an error state increments
+ * the counter, including a workflow that loads already in an error state.
  */
 export function useErrorSurveyTracking() {
   const { trackFeatureUsed } = useSurveyFeatureTracking(FEATURE_ID)
-  const { hasAnyError } = storeToRefs(useExecutionErrorStore())
+  const executionErrorStore = useExecutionErrorStore()
 
   watch(
-    hasAnyError,
+    () => {
+      const diagnostics = executionErrorStore.viewedDiagnostics
+      return {
+        rootGraphId: diagnostics?.rootGraphId,
+        hasAnyError: !!diagnostics?.hasAnyError
+      }
+    },
     (next, prev) => {
-      if (!prev && next) trackFeatureUsed()
+      const enteredError =
+        !prev?.hasAnyError || prev.rootGraphId !== next.rootGraphId
+      if (next.hasAnyError && enteredError) trackFeatureUsed()
     },
     { immediate: true }
   )

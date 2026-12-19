@@ -20,7 +20,9 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { getExecutionIdByNode } from '@/utils/graphTraversalUtil'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
@@ -100,6 +102,9 @@ function renderPanel(
     rootGraph.add(node)
   }
   mockApp.rootGraph = rootGraph
+  useWorkflowStore().activeWorkflow = createMockLoadedWorkflow({
+    graph: rootGraph
+  })
 
   const canvasStore = useCanvasStore()
   canvasStore.currentGraph = currentGraph
@@ -156,10 +161,10 @@ describe('PropertiesPanel active tab fallback', () => {
   })
 
   it('keeps errors active when the scan surfaces an error before settling', async () => {
-    const { executionId, finishScan, openPanel, propertiesPanelStore } =
+    const { executionId, finishScan, graph, openPanel, propertiesPanelStore } =
       renderPanel()
 
-    useMissingModelStore().addMissingModels([
+    useMissingModelStore().addMissingModels(toRootGraphId(graph.id), [
       {
         nodeId: executionId,
         nodeType: 'CheckpointLoaderSimple',
@@ -252,9 +257,9 @@ describe('PropertiesPanel errors tab icon', () => {
   })
 
   it('marks missing resources on the selected node as setup required', async () => {
-    const { executionId } = renderPanel('parameters')
+    const { executionId, graph } = renderPanel('parameters')
 
-    useMissingModelStore().addMissingModels([
+    useMissingModelStore().addMissingModels(toRootGraphId(graph.id), [
       {
         nodeId: executionId,
         nodeType: 'CheckpointLoaderSimple',
@@ -273,9 +278,9 @@ describe('PropertiesPanel errors tab icon', () => {
   })
 
   it('marks a validation error on the selected node as blocking', async () => {
-    renderPanel('parameters')
+    const { graph } = renderPanel('parameters')
 
-    useExecutionErrorStore().recordNodeErrors({
+    useExecutionErrorStore().recordNodeErrors(toRootGraphId(graph.id), {
       '1': nodeError(
         [validationError('value_not_in_list', 'ckpt_name')],
         'CheckpointLoaderSimple'
@@ -289,17 +294,15 @@ describe('PropertiesPanel errors tab icon', () => {
   })
 
   it('marks a node warning on the selected node as a warning', async () => {
-    const { executionId, executionErrorStore } = renderPanel('parameters')
+    const { executionId, executionErrorStore, graph } =
+      renderPanel('parameters')
 
     executionErrorStore.recordNodeWarning(
       'job-1',
       executionId,
       'Falling back to CPU'
     )
-    executionErrorStore.showNodeWarningsOfJob(
-      'job-1',
-      executionErrorStore.captureRunErrorKey()
-    )
+    executionErrorStore.showNodeWarningsOfJob(toRootGraphId(graph.id), 'job-1')
     await nextTick()
 
     expect(screen.getByTestId('panel-tab-icon')).toHaveAccessibleName(
@@ -308,18 +311,16 @@ describe('PropertiesPanel errors tab icon', () => {
   })
 
   it('ignores setup items outside the selection when labelling a warning', async () => {
-    const { executionId, executionErrorStore } = renderPanel('parameters')
+    const { executionId, executionErrorStore, graph } =
+      renderPanel('parameters')
 
     executionErrorStore.recordNodeWarning(
       'job-1',
       executionId,
       'Falling back to CPU'
     )
-    executionErrorStore.showNodeWarningsOfJob(
-      'job-1',
-      executionErrorStore.captureRunErrorKey()
-    )
-    useMissingModelStore().addMissingModels([
+    executionErrorStore.showNodeWarningsOfJob(toRootGraphId(graph.id), 'job-1')
+    useMissingModelStore().addMissingModels(toRootGraphId(graph.id), [
       {
         nodeId: '999',
         nodeType: 'CheckpointLoaderSimple',

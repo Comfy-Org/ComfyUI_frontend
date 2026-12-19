@@ -4,6 +4,7 @@ import type {
 } from '@comfyorg/ingest-types'
 import { computed } from 'vue'
 
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 
@@ -115,6 +116,14 @@ export function useProjectPermissions() {
     return false
   }
 
+  function canShareWorkflow(): boolean {
+    if (!projectsStore.available) return true
+    return pendingServerFact(
+      'BE-29851',
+      projectsStore.selectedProject?.is_default !== false
+    )
+  }
+
   function canCancelJob(job?: { can_cancel?: boolean } | null): boolean {
     if (typeof job?.can_cancel === 'boolean') return job.can_cancel
     if (!projectsStore.available) return true
@@ -153,6 +162,7 @@ export function useProjectPermissions() {
     canWriteWorkflow,
     canDuplicateWorkflow,
     canCancelQueue,
+    canShareWorkflow,
     canCancelJob,
     canDeleteJob,
     canModifyAsset,
