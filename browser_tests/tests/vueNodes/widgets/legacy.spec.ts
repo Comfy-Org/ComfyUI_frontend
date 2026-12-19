@@ -3,6 +3,7 @@ import {
   comfyExpect as expect
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { requireBoundingBox } from '@e2e/fixtures/utils/locatorBox'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -74,12 +75,12 @@ test.describe(
         undefined,
         { x: 400, y: 200 }
       )
-      const canvas = comfyPage.vueNodes
-        .getNodeLocator(legacyNode.id)
-        .getByTestId(TestIds.widgets.legacyCanvas)
+      const node = comfyPage.vueNodes.getNodeLocator(legacyNode.id)
+      const canvas = node.getByTestId(TestIds.widgets.legacyCanvas)
+      const hitArea = node.getByTestId(TestIds.widgets.legacyHitArea)
       await expect(canvas).toBeVisible()
 
-      const insideFillCorner = { x: 32, y: 4 }
+      const insideFillCorner = { x: 48, y: 20 }
       const readFillPixel = () =>
         canvas.evaluate((element: HTMLCanvasElement, { x, y }) => {
           const { data } = element.getContext('2d')!.getImageData(x, y, 1, 1)
@@ -91,8 +92,8 @@ test.describe(
       await expect.poll(readFillPixel).toBe(green)
 
       await test.step('click through the legacy mouse handler', async () => {
-        const { height } = (await canvas.boundingBox())!
-        await canvas.click({ position: { x: 20, y: height / 2 } })
+        const box = await requireBoundingBox(hitArea)
+        await hitArea.click({ position: { x: 20, y: box.height / 2 } })
         await expect.poll(readFillPixel).toBe(blue)
       })
 
@@ -109,7 +110,7 @@ test.describe(
       })
     })
 
-    test('draws the widget canvas at the node width, including after a resize', async ({
+    test('spans the legacy widget across the node width, including after a resize', async ({
       comfyPage
     }) => {
       const legacyNode = await comfyPage.nodeOps.addNode(
@@ -120,11 +121,11 @@ test.describe(
       const node = new VueNodeFixture(
         comfyPage.vueNodes.getNodeLocator(legacyNode.id)
       )
-      const canvas = node.root.getByTestId(TestIds.widgets.legacyCanvas)
-      await expect(canvas).toBeVisible()
+      const hitArea = node.root.getByTestId(TestIds.widgets.legacyHitArea)
+      await expect(hitArea).toBeVisible()
 
       const widthDrift = () =>
-        canvas.evaluate((element, nodeId) => {
+        hitArea.evaluate((element, nodeId) => {
           const node = window.app!.graph.getNodeById(nodeId)!
           const expected = node.size[0] * window.app!.canvas.ds.scale
           return element.getBoundingClientRect().width - expected
@@ -132,12 +133,12 @@ test.describe(
 
       await expect.poll(widthDrift).toBeCloseTo(0, 0)
 
-      const initialWidth = (await canvas.boundingBox())!.width
+      const { width: initialWidth } = await requireBoundingBox(hitArea)
       await node.resizeFromCorner('SE', 120, 0)
       await comfyPage.nextFrame()
 
       await expect
-        .poll(async () => (await canvas.boundingBox())?.width ?? 0)
+        .poll(async () => (await hitArea.boundingBox())?.width ?? 0)
         .toBeGreaterThan(initialWidth + 100)
       await expect.poll(widthDrift).toBeCloseTo(0, 0)
     })
@@ -150,23 +151,60 @@ test.describe(
         undefined,
         { x: 400, y: 200 }
       )
-      const canvas = comfyPage.vueNodes
+      const hitArea = comfyPage.vueNodes
         .getNodeLocator(legacyNode.id)
-        .getByTestId(TestIds.widgets.legacyCanvas)
-      await expect(canvas).toBeVisible()
-      const { height } = (await canvas.boundingBox())!
+        .getByTestId(TestIds.widgets.legacyHitArea)
+      await expect(hitArea).toBeVisible()
+      const { height } = await requireBoundingBox(hitArea)
       const widget = await legacyNode.getWidget(0)
       expect(await widget.getValue()).toBe(0)
 
-      await canvas.click({
+      await hitArea.click({
         button: 'right',
         position: { x: 20, y: height / 2 }
       })
       await comfyPage.nextFrame()
       expect(await widget.getValue()).toBe(0)
 
-      await canvas.click({ position: { x: 20, y: height / 2 } })
+      await hitArea.click({ position: { x: 20, y: height / 2 } })
       await expect.poll(() => widget.getValue()).toBe(-1)
+    })
+
+    test('shows the widget hint on a touch long press', async ({
+      comfyPage
+    }) => {
+      await comfyPage.settings.setSetting('Comfy.EnableTooltips', true)
+      const legacyNode = await comfyPage.nodeOps.addNode(
+        'DevToolsNodeWithLegacyWidget',
+        undefined,
+        { x: 400, y: 200 }
+      )
+      await comfyPage.page.evaluate((id) => {
+        const widget = window.app?.graph.getNodeById(id)?.widgets?.[0]
+        if (!widget) throw new Error(`node ${id} has no widget`)
+        widget.tooltip = 'legacy widget hint'
+      }, legacyNode.id)
+      const hitArea = comfyPage.vueNodes
+        .getNodeLocator(legacyNode.id)
+        .getByTestId(TestIds.widgets.legacyHitArea)
+      await expect(hitArea).toBeVisible()
+      const box = await requireBoundingBox(hitArea)
+      const client = await comfyPage.page
+        .context()
+        .newCDPSession(comfyPage.page)
+
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: box.x + 30, y: box.y + box.height / 2 }]
+      })
+
+      await expect(
+        comfyPage.page.getByText('legacy widget hint', { exact: true })
+      ).toBeVisible()
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: []
+      })
     })
   }
 )
@@ -192,8 +230,11 @@ test('@vue-nodes In App Mode, widget width updates with panel size', async ({
   })
 
   const getRenderedWidth = async () =>
-    (await comfyPage.appMode.linearWidgets.locator('canvas').boundingBox())
-      ?.width ?? 0
+    (
+      await comfyPage.appMode.linearWidgets
+        .getByTestId(TestIds.widgets.legacyHitArea)
+        .boundingBox()
+    )?.width ?? 0
   const getWidgetWidth = () =>
     comfyPage.page.evaluate((nodeId) => {
       const widget = window
@@ -203,9 +244,11 @@ test('@vue-nodes In App Mode, widget width updates with panel size', async ({
     }, legacyNodeId)
 
   await test.step('Mouse clicks resolve to button regions', async () => {
-    const legacyWidget = comfyPage.appMode.linearWidgets.locator('canvas')
+    const legacyWidget = comfyPage.appMode.linearWidgets.getByTestId(
+      TestIds.widgets.legacyHitArea
+    )
     await expect(legacyWidget).toBeVisible()
-    const { width, height } = (await legacyWidget.boundingBox())!
+    const { width, height } = await requireBoundingBox(legacyWidget)
 
     const nodeRef = await comfyPage.nodeOps.getNodeRefById(legacyNodeId)
     const legacyWidgetRef = await nodeRef.getWidget(0)
@@ -233,4 +276,30 @@ test('@vue-nodes In App Mode, widget width updates with panel size', async ({
     await expect.poll(getRenderedWidth).toBeLessThan(intermediateRenderedWidth)
     await expect.poll(getWidgetWidth).toBeLessThan(intermediateWidgetWidth)
   })
+})
+
+test('@vue-nodes In App Mode, a legacy widget does not scroll the inputs sideways', async ({
+  comfyPage
+}) => {
+  const legacyNode = await comfyPage.nodeOps.addNode(
+    'DevToolsNodeWithLegacyWidget',
+    undefined,
+    { x: 0, y: 0 }
+  )
+  await comfyPage.appMode.enterAppModeWithInputs([
+    [String(legacyNode.id), 'legacy_widget']
+  ])
+  const widgetRow = comfyPage.appMode.linearWidgets
+    .getByTestId(TestIds.widgets.widget)
+    .first()
+  await expect(widgetRow).toBeVisible()
+  await widgetRow.hover()
+  await comfyPage.nextFrame()
+
+  await comfyPage.page.mouse.wheel(40, 0)
+  await comfyPage.nextFrame()
+
+  expect(
+    await comfyPage.appMode.linearWidgets.evaluate((el) => el.scrollLeft)
+  ).toBe(0)
 })

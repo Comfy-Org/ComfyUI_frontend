@@ -57,7 +57,7 @@ const heightCases: HeightCase[] = [
   {
     name: 'computed height before legacy size',
     widget: { computedHeight: 30, computeSize: () => [0, -4] },
-    expectedCanvasHeight: 64
+    expectedCanvasHeight: 96
   },
   {
     name: 'legacy size before layout minimum',
@@ -70,12 +70,12 @@ const heightCases: HeightCase[] = [
   {
     name: 'positive legacy size',
     widget: { computeSize: () => [0, 30] },
-    expectedCanvasHeight: 64
+    expectedCanvasHeight: 96
   },
   {
     name: 'default height without size measurements',
     widget: {},
-    expectedCanvasHeight: 44
+    expectedCanvasHeight: 76
   }
 ]
 
@@ -135,7 +135,7 @@ describe('WidgetLegacy canvas sizing', () => {
     })
 
     const canvas = screen.getByTestId<HTMLCanvasElement>('legacy-widget-canvas')
-    expect(canvas.height).toBe(604)
+    expect(canvas.height).toBe(636)
     expect(drawnHeights.at(-1)).toBe(300)
     expect(widget.computedHeight).toBe(300)
   })
@@ -165,7 +165,7 @@ describe('WidgetLegacy canvas sizing', () => {
     })
 
     const canvas = screen.getByTestId<HTMLCanvasElement>('legacy-widget-canvas')
-    expect(canvas.height).toBe(732)
+    expect(canvas.height).toBe(764)
     expect(draws.at(-1)).toEqual({ y: 56, height: 20 })
   })
 })
@@ -209,7 +209,60 @@ describe('WidgetLegacy canvas width', () => {
     })
 
     expect(widget.width).toBe(layoutWidth)
-    expect(canvases.at(-1)?.width).toBe(layoutWidth * 2)
+    expect(canvases.at(-1)?.width).toBe((layoutWidth + 16) * 2)
+  })
+})
+
+describe('WidgetLegacy bleed', () => {
+  it('draws in the unchanged row coordinate space inset by an 8px bleed on every side', async () => {
+    const graph = app.rootGraph
+    const node = new LGraphNode('Legacy')
+    const widget = node.addWidget('text', 'curve', '', () => {})
+    graph.add(node)
+    widget.computedHeight = undefined
+    widget.computeSize = () => [0, 30]
+    const draws: {
+      width: number
+      y: number
+      height: number
+      origin: number[]
+    }[] = []
+    widget.draw = (ctx, _node, width, y, height) => {
+      const { e, f } = ctx.getTransform()
+      draws.push({ width, y, height, origin: [e, f] })
+    }
+    useCanvasStore().canvas = fromPartial({ graph })
+    await nextTick()
+
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200)
+    stubCanvasGetContext((canvas) => {
+      let transform = new DOMMatrix()
+      return createMockCanvasRenderingContext2D({
+        canvas,
+        scale: (x, y) => {
+          transform = transform.scale(x, y)
+        },
+        translate: (x, y) => {
+          transform = transform.translate(x, y)
+        },
+        getTransform: () => transform
+      })
+    })
+    render(WidgetLegacy, {
+      props: {
+        nodeId: node.id,
+        widgetId: widgetId(app.rootGraph.id, node.id, 'curve')
+      }
+    })
+
+    const canvas = screen.getByTestId<HTMLCanvasElement>('legacy-widget-canvas')
+    expect({
+      backingStore: [canvas.width, canvas.height],
+      draw: draws.at(-1)
+    }).toEqual({
+      backingStore: [432, 96],
+      draw: { width: 200, y: 1, height: 30, origin: [16, 16] }
+    })
   })
 })
 
@@ -290,7 +343,7 @@ describe('WidgetLegacy in the properties panel beside the LiteGraph canvas', () 
         return true
       }
     })
-    const target = screen.getByTestId('legacy-widget-canvas')
+    const target = screen.getByTestId('legacy-widget-hit-area')
     const user = userEvent.setup()
 
     await user.pointer({
@@ -432,11 +485,10 @@ describe('WidgetLegacy pointer events', () => {
     }
   ]
 
-  it.for(buttonCases)('$name', async ({ button, expectedPositions }) => {
+  async function renderToggle(mouse: IBaseWidget['mouse']) {
     const graph = app.rootGraph
     const node = new LGraphNode('Legacy')
     node.pos = [100, 200]
-    const mouse = vi.fn<NonNullable<IBaseWidget['mouse']>>(() => true)
     node.addCustomWidget(
       fromPartial<IBaseWidget>({
         name: 'toggle',
@@ -466,14 +518,30 @@ describe('WidgetLegacy pointer events', () => {
         widgetId: widgetId(app.rootGraph.id, node.id, 'toggle')
       }
     })
-    const target = screen.getByTestId('legacy-widget-canvas')
-    const coords = { offsetX: 28, offsetY: 11 }
+    return screen.getByTestId('legacy-widget-hit-area')
+  }
+
+  const coords = { offsetX: 28, offsetY: 11 }
+
+  it.for(buttonCases)('$name', async ({ button, expectedPositions }) => {
+    const mouse = vi.fn<NonNullable<IBaseWidget['mouse']>>(() => true)
+    const target = await renderToggle(mouse)
     await userEvent.pointer([
       { keys: `[${button}>]`, target, coords },
       { keys: `[/${button}]`, target, coords }
     ])
 
     expect(mouse.mock.calls.map(([, pos]) => pos)).toEqual(expectedPositions)
+  })
+
+  it('captures a drag on the row rect, not on the larger canvas', async () => {
+    const hitArea = await renderToggle(() => true)
+    await userEvent.pointer({ keys: '[MouseLeft>]', target: hitArea, coords })
+
+    expect({
+      hitArea: hitArea.hasPointerCapture(1),
+      canvas: screen.getByTestId('legacy-widget-canvas').hasPointerCapture(1)
+    }).toEqual({ hitArea: true, canvas: false })
   })
 })
 
@@ -519,7 +587,7 @@ describe('WidgetLegacy ownership', () => {
 
     await userEvent.pointer({
       keys: '[MouseLeft]',
-      target: screen.getByTestId('legacy-widget-canvas'),
+      target: screen.getByTestId('legacy-widget-hit-area'),
       coords: { offsetX: 28, offsetY: 11 }
     })
 
@@ -564,7 +632,7 @@ describe('WidgetLegacy growable pointer events', () => {
         widgetId: widgetId(app.rootGraph.id, node.id, 'comparer')
       }
     })
-    const target = screen.getByTestId('legacy-widget-canvas')
+    const target = screen.getByTestId('legacy-widget-hit-area')
     const coords = { offsetX: 28, offsetY: 150 }
     await userEvent.pointer([
       { keys: '[MouseLeft>]', target, coords },
@@ -612,7 +680,7 @@ describe('WidgetLegacy when a pack replaces its widget', () => {
         widgetId: widgetId(graph.id, node.id, 'compare')
       }
     })
-    return screen.getByTestId('legacy-widget-canvas')
+    return screen.getByTestId('legacy-widget-hit-area')
   }
 
   async function replaceWidget(node: LGraphNode, replaced: IBaseWidget) {

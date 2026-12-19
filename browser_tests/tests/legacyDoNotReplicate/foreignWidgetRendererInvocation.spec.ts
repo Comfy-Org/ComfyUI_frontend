@@ -90,8 +90,7 @@ for (const vueNodesEnabled of [false, true] as const) {
       if (vueNodesEnabled) {
         await comfyPage.vueNodes
           .getNodeLocator(nodeId)
-          .getByTestId(TestIds.widgets.widget)
-          .locator('canvas')
+          .getByTestId(TestIds.widgets.legacyHitArea)
           .click()
       } else {
         const node = await comfyPage.nodeOps.getNodeRefById(nodeId)
