@@ -108,3 +108,39 @@ export const formatClockTime = (
     hourCycle
   }).format(d)
 }
+
+/** Localized date + clock time, e.g. "Dec 14, 10:36:53 PM"; the year is shown only when it differs from `now`'s year. */
+export function formatDateTime(
+  ts: number,
+  locale: string,
+  clockPreferenceLocale?: string,
+  now: number = Date.now()
+): string {
+  const d = new Date(ts)
+  const { hourCycle } = new Intl.DateTimeFormat(clockPreferenceLocale, {
+    hour: 'numeric'
+  }).resolvedOptions()
+  const sameYear = d.getFullYear() === new Date(now).getFullYear()
+  return new Intl.DateTimeFormat(locale, {
+    year: sameYear ? undefined : 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle
+  }).format(d)
+}
+
+/** Duration with millisecond precision, e.g. "2m 47.950s"; negative values clamp to "0.000s". */
+export function formatPreciseDuration(ms: number): string {
+  const totalMs = Math.max(0, Math.round(ms))
+  const hours = Math.floor(totalMs / 3_600_000)
+  const minutes = Math.floor((totalMs % 3_600_000) / 60_000)
+  const seconds = Math.floor((totalMs % 60_000) / 1000)
+  const millis = String(totalMs % 1000).padStart(3, '0')
+  const secondsPart = `${seconds}.${millis}s`
+  if (hours > 0) return `${hours}h ${minutes}m ${secondsPart}`
+  if (minutes > 0) return `${minutes}m ${secondsPart}`
+  return secondsPart
+}

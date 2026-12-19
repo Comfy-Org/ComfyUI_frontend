@@ -39,7 +39,7 @@
             {{ row.label }}
           </div>
           <div class="flex min-w-0 items-center text-muted-foreground">
-            <span class="block min-w-0 truncate">{{ row.value }}</span>
+            <span class="block min-w-0 wrap-break-word">{{ row.value }}</span>
           </div>
         </template>
       </div>
@@ -100,15 +100,12 @@ import { useDialogService } from '@/services/dialogService'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
-import { formatClockTime } from '@/utils/dateTimeUtil'
+import { formatDateTime, formatPreciseDuration } from '@/utils/dateTimeUtil'
 import { jobStateFromTask } from '@/platform/queue/presentation/queueDisplay'
 
 import { useAskAgentAboutJob } from './useAskAgentAboutJob'
 import { useJobErrorReporting } from '@/platform/queue/composables/useJobErrorReporting'
-import {
-  formatElapsedTime,
-  useQueueEstimates
-} from '@/platform/queue/composables/useQueueEstimates'
+import { useQueueEstimates } from '@/platform/queue/composables/useQueueEstimates'
 
 const props = defineProps<{
   jobId: string
@@ -161,9 +158,11 @@ const firstSeenTs = computed<number | undefined>(() => {
   return task?.createTime
 })
 
+const nowTs = ref<number>(Date.now())
+
 const queuedAtValue = computed(() =>
   firstSeenTs.value !== undefined
-    ? formatClockTime(firstSeenTs.value, locale.value)
+    ? formatDateTime(firstSeenTs.value, locale.value, undefined, nowTs.value)
     : ''
 )
 
@@ -187,7 +186,6 @@ const queuePositionValue = computed(() => {
   return t('queue.jobDetails.queuePositionValue', { count: n }, n)
 })
 
-const nowTs = ref<number>(Date.now())
 let timer: number | null = null
 onMounted(() => {
   timer = window.setInterval(() => {
@@ -298,9 +296,11 @@ const extraRows = computed<DetailRow[]>(() => {
     const task = taskForJob.value
     const endTs: number | undefined = task?.executionEndTimestamp
     const execMs: number | undefined = task?.executionTime
-    const generatedOnValue = endTs ? formatClockTime(endTs, locale.value) : ''
+    const generatedOnValue = endTs
+      ? formatDateTime(endTs, locale.value, undefined, nowTs.value)
+      : ''
     const totalGenTimeValue =
-      execMs !== undefined ? formatElapsedTime(execMs) : ''
+      execMs !== undefined ? formatPreciseDuration(execMs) : ''
     const computeHoursValue =
       execMs !== undefined ? (execMs / 3600000).toFixed(3) + ' hours' : ''
 
@@ -328,7 +328,7 @@ const extraRows = computed<DetailRow[]>(() => {
     const task = taskForJob.value
     const execMs: number | undefined = task?.executionTime
     const failedAfterValue =
-      execMs !== undefined ? formatElapsedTime(execMs) : ''
+      execMs !== undefined ? formatPreciseDuration(execMs) : ''
     const computeHoursValue =
       execMs !== undefined ? (execMs / 3600000).toFixed(3) + ' hours' : ''
     const rows: DetailRow[] = [
