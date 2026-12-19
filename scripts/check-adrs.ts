@@ -12,6 +12,7 @@ const STATUS_SECTION_PATTERN =
 const CITED_PROPOSALS_AWAITING_OWNER_STATUS = new Set([
   'AUTH-BILLING-billing-attempt-context-and-workspace-scope',
   'AUTH-SESSION-shared-web-session-on-a-host-only-cookie',
+  'BOOTSTRAP-initialization-contracts',
   'CRDT-AUTHORITY-human-canvas-authority-and-draft-reconciliation',
   'CRDT-LAYOUT-crdt-layout-intent-and-local-measurement',
   'CRDT-RECONCILE-local-only-state-survives-authoritative-reconcile',
@@ -22,7 +23,9 @@ const CITED_PROPOSALS_AWAITING_OWNER_STATUS = new Set([
   'GRAPH-DOCUMENT-per-workflow-lgraph-instances',
   'PACKAGES-ACCOUNT-UI-payment-ui-belongs-to-the-shared-account-ui-package',
   'PERF-BENCHMARKS-performance-evidence-and-regression-framework',
-  'RELEASES-one-label-requests-core-backports'
+  'RELEASES-one-label-requests-core-backports',
+  'RENDERING-DOM-keep-vue-node-markup-small',
+  'TELEMETRY-DIAGNOSTICS-recoverable-event-diagnostics'
 ])
 const ADR_CITATION_PATTERN =
   /(?<![A-Za-z0-9-])ADR-(([A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*)(?:-(\d{4}))?(?:-[a-z][a-z0-9]*(?:-[a-z0-9]+)*)?)(?![0-9])/g
@@ -273,7 +276,11 @@ if (
   const legacyReferences: string[] = []
   const staleReferences: string[] = []
   for (const file of readTextFiles(repositoryRoot)) {
-    if (basename(file.filename) === 'AGENTS.md') guides.push(file)
+    if (
+      basename(file.filename) === 'AGENTS.md' ||
+      file.filename.startsWith('docs/guidance/')
+    )
+      guides.push(file)
     legacyReferences.push(...formatLegacyReferences(file))
     staleReferences.push(...formatStaleReferences(file, adrFilenames, renames))
   }
