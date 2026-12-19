@@ -218,6 +218,9 @@
             "collapsed": {
               "type": "boolean"
             },
+            "compactSlots": {
+              "type": "boolean"
+            },
             "pinned": {
               "type": "boolean"
             },
@@ -1233,6 +1236,9 @@
           "type": "object",
           "properties": {
             "collapsed": {
+              "type": "boolean"
+            },
+            "compactSlots": {
               "type": "boolean"
             },
             "pinned": {

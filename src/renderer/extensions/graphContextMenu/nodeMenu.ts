@@ -44,6 +44,7 @@ export const NODE_MENU_SECTIONS = {
     'tidyUp',
     'fitGroup',
     'collapse',
+    'compactSlots',
     'fitHeight'
   ],
   properties: ['nodeInfo', 'propertiesPanel', 'shape', 'color', 'advanced'],
@@ -78,7 +79,15 @@ export const CLASSIC_NODE_MENU_SECTIONS = {
     'advanced',
     'nodeInfo'
   ],
-  node: ['rename', 'fitHeight', 'collapse', 'pin', 'color', 'shape'],
+  node: [
+    'rename',
+    'fitHeight',
+    'collapse',
+    'compactSlots',
+    'pin',
+    'color',
+    'shape'
+  ],
   actions: [
     'runBranch',
     'replaceWithCoreEquivalent',
