@@ -50,6 +50,7 @@ import { workspaceRunEntry } from '@/platform/telemetry/workspaceRunEntry'
 import type { RunImageOutputAttempt } from '@/platform/telemetry/runImageOutput'
 import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
 import { toWorkflowExecutionContext } from '@/platform/telemetry/utils/workflowExecutionContext'
+import { lineageWorkflowPath } from '@/platform/queue/submission/lineageWorkflowPath'
 import { isEmbeddedChatNode } from '@/platform/workflow/execution/embeddedChatNode'
 import { promptBuildErrorFingerprint } from '@/platform/workflow/execution/promptBuildErrorFingerprint'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
@@ -613,7 +614,10 @@ export class QueueSubmission {
               {
                 partialExecutionTargets: ordinaryRun ? targets : queueNodeIds,
                 previewMethod,
-                promptId: submission?.promptId
+                promptId: submission?.promptId,
+                workflowPath: isCloud
+                  ? lineageWorkflowPath(queuedWorkflow)
+                  : undefined
               }
             )
             const responseReceivedAt = performance.now()

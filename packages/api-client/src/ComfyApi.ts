@@ -117,6 +117,8 @@ interface QueuePromptRequestBody {
   prompt: ComfyApiWorkflow
   partial_execution_targets?: NodeExecutionId[]
   workflow_metadata?: Pick<PromptWorkflowMetadata, 'workflow_id'>
+  // shortcut: workflow_path is typed by hand until BE-29866 adds it to @comfyorg/ingest-types, then use the generated request type
+  workflow_path?: string
   extra_data: {
     extra_pnginfo: {
       workflow: ComfyWorkflowJSON
@@ -196,6 +198,7 @@ interface QueuePromptOptions {
    * 'default' uses the server's CLI setting and is not sent to backend.
    */
   previewMethod?: PreviewMethod
+  workflowPath?: string
 }
 
 /** Dictionary of Frontend-generated API calls */
@@ -1623,6 +1626,7 @@ export class ComfyApi extends EventTarget {
         workflow.id !== zeroUuid && {
           workflow_metadata: { workflow_id: workflow.id }
         }),
+      ...(options?.workflowPath && { workflow_path: options.workflowPath }),
       extra_data: {
         auth_token_comfy_org: this.authToken,
         api_key_comfy_org: this.apiKey,
