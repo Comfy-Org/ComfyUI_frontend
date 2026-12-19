@@ -39,22 +39,22 @@ export function useAskAgentAboutIssues() {
     }
 
     const attach = async (): Promise<void> => {
+      if (!panelStore.enabled) return
       if (!beforeAttach) return attachRequest(request)
       if (!(await beforeAttach())) return
       attachRequest(requestIn(workflowStore.activeWorkflow))
     }
 
-    const attachReportingFailure = (): void => {
+    const attachReportingFailure = (): Promise<void> =>
       attach().catch((error: unknown) =>
         reportError(error, {
           surface: 'agent',
           errorType: 'agent_ask_attach_failure'
         })
       )
-    }
 
     if (panelStore.isVisible) {
-      await attach()
+      await attachReportingFailure()
       return
     }
 
