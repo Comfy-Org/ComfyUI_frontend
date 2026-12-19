@@ -3,8 +3,8 @@ import type { Ref } from 'vue'
 
 const RETRY_BASE_MS = 1_000
 const RETRY_MAX_MS = 30_000
-const MAX_ATTEMPTS = 8
-const MAX_REPORTED_FAILURES = MAX_ATTEMPTS
+const MAX_ATTEMPTS_BEFORE_REJECTING = 8
+const MAX_REPORTED_FAILURES = MAX_ATTEMPTS_BEFORE_REJECTING
 
 export interface AgentIdentityDeps {
   getIdentity(): Promise<{ userId: string }>
@@ -79,7 +79,7 @@ export function resolveAgentIdentity(
         )
       )
     }
-    if (failuresSinceSocketOpen >= MAX_ATTEMPTS) {
+    if (failuresSinceSocketOpen >= MAX_ATTEMPTS_BEFORE_REJECTING) {
       exhausted = true
       state.value = { status: 'rejected' }
       return

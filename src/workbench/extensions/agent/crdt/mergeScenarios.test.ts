@@ -22,7 +22,10 @@ describe('merge scenarios the merge lab explains, against the pinned applier', (
       { kind: 'no-op', because: 'delete-wins' },
       { kind: 'applied' }
     ])
-    expect(simulation.survivingWidgets['A.text']).toBe('a dog')
+    expect(
+      simulation.survivingWidgets['A.text'],
+      'the widget edit made while the node was deleted is gone; the re-added node carries the add payload'
+    ).toBe('a dog')
     expect(simulation.survivingNodeIds).toContain('A')
   })
 
@@ -101,7 +104,10 @@ describe('merge scenarios the merge lab explains, against the pinned applier', (
       ...scenario('delete-then-write-then-add')
     })
 
-    expect(() => runScenario(proxied)).not.toThrow()
+    expect(
+      () => runScenario(proxied),
+      'a deep reactive proxy reaching structuredClone in mint() throws DataCloneError'
+    ).not.toThrow()
     expect(runScenario(proxied).entries).toHaveLength(3)
   })
 

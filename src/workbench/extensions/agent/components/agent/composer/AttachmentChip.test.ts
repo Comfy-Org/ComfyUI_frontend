@@ -332,7 +332,10 @@ describe('AttachmentChip', () => {
     await user.keyboard('{Enter}')
     await user.keyboard('{Escape}')
     await vi.advanceTimersByTimeAsync(250)
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('dialog'),
+      'Escape also cancels a pointer hover whose delayed opening is still pending'
+    ).not.toBeInTheDocument()
     await user.unhover(trigger)
     await vi.advanceTimersByTimeAsync(150)
     await user.hover(trigger)

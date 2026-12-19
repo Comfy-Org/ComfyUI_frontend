@@ -129,7 +129,11 @@ function promotedWorkflow(options: FixtureOptions = {}): WorkflowJSON {
     secondInterior.id = toNodeId(8)
     second.add(secondInterior)
     second.inputNode.slots[0].connect(secondInterior.inputs[0], secondInterior)
-    graph.add(createTestSubgraphNode(second, { id: 4 }))
+    const secondDefinitionHostSoMintKeepsTheDefinition = createTestSubgraphNode(
+      second,
+      { id: 4 }
+    )
+    graph.add(secondDefinitionHostSoMintKeepsTheDefinition)
   }
 
   const host = createTestSubgraphNode(subgraph, { id: 1 })
@@ -290,7 +294,10 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     const widgetId = state.instance.inputs[0]?.widgetId
     expect(widgetId).toBeDefined()
     expect(state.instance.widgets[0]?.value).toBe(42)
-    expect(useWidgetValueStore().getWidget(widgetId!)?.value).toBe(42)
+    expect(
+      useWidgetValueStore().getWidget(widgetId!)?.value,
+      'the host owns the promoted value: execution reads the widget value store, not the interior widget'
+    ).toBe(42)
   })
 
   it('S1z runs the host widget hooks on an accepted promoted write', () => {
@@ -521,7 +528,10 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     expect(
       state.graph.getNodeById(toNodeId(2))?.outputs[0]?.links ?? []
     ).toEqual([])
-    expect(reportError).toHaveBeenCalledTimes(1)
+    expect(
+      reportError,
+      'the doc keeps link 9 while the live graph dropped it, so the drift is surfaced'
+    ).toHaveBeenCalledTimes(1)
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
         message: expect.stringContaining('Link 9')
@@ -667,9 +677,15 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     const stored = useWidgetValueStore()
       .getNodeWidgets(graphScopeOf(state.graph).rootGraphId, toNodeId(3))
       .map((w) => [w.name, w.value])
-    expect(stored).toEqual([['value', 9]])
+    expect(
+      stored,
+      "a positional payload binds to the live node's serialized widgets in order"
+    ).toEqual([['value', 9]])
     expect(rootWidget.widgets?.[0]?.value).toBe(9)
-    expect(state.instance.widgets[0]?.value).toBe(HOST_INITIAL_VALUE)
+    expect(
+      state.instance.widgets[0]?.value,
+      'the fallback must not bleed into promoted host state'
+    ).toBe(HOST_INITIAL_VALUE)
   })
 
   it('S1e keeps promoted host widgets when the opaque payload is malformed', () => {
@@ -707,7 +723,10 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     state.adapter.bind('workflow', state.follower)
     deliver(state, hostSetWidget(43), 2)
 
-    expect(storedHostWidgets(state)).toEqual([['value', 43]])
+    expect(
+      storedHostWidgets(state),
+      'rebinding replaces the collector, and the next frame still lands as a widget update'
+    ).toEqual([['value', 43]])
     expect(state.instance.widgets.map((w) => w.name)).toEqual(['value'])
     expect(state.instance.widgets[0]?.value).toBe(43)
   })
@@ -733,7 +752,10 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     expect(storedHostWidgets(state)).toEqual([['value', 44]])
     expect(state.instance.widgets.map((w) => w.name)).toEqual(['value'])
     expect(state.instance.widgets[0]?.value).toBe(44)
-    expect(state.instance.title).toBe('Replaced host')
+    expect(
+      state.instance.title,
+      'the replacement is not widget-only: non-widget fields land too'
+    ).toBe('Replaced host')
   })
 
   it('S1k resyncs live host fields without rebuilding promoted widgets', () => {
@@ -759,7 +781,10 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     expect(state.instance.widgets.map((w) => w.name)).toEqual(['value'])
     expect(state.instance.widgets[0]?.value).toBe(47)
     expect(storedHostWidgets(state)).toEqual([['value', 47]])
-    expect(state.instance.inputs[0]).toBe(inputBefore)
+    expect(
+      state.instance.inputs[0],
+      'the input slot carrying the _subgraphSlot and widgetId bindings is not replaced'
+    ).toBe(inputBefore)
   })
 
   it('S1l resyncs the live host showAdvanced flag', () => {
@@ -1018,7 +1043,10 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
 
     state.adapter.bind('workflow', state.follower)
     forwardRaw(state, (nodes) => nodes.get('3')!.set('title', 'Host 3'), 3)
-    expect(state.graph.getNodeById(toNodeId(3))).toBe(rebuilt)
+    expect(
+      state.graph.getNodeById(toNodeId(3)),
+      'a second rebind keeps a host whose type already matches instead of rebuilding it'
+    ).toBe(rebuilt)
     expect(rebuilt?.title).toBe('Host 3')
     expectNode3RebuiltAsHost(state)
   })

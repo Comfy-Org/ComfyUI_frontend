@@ -435,7 +435,10 @@ describe('ReplyAssetGroup', () => {
 
     await vi.runAllTimersAsync()
 
-    expect(generateModelThumbnail).toHaveBeenCalledTimes(10)
+    expect(
+      generateModelThumbnail,
+      'the initial attempt plus MAX_THUMBNAIL_BUSY_RETRIES, on an exponential backoff capped at eight minutes'
+    ).toHaveBeenCalledTimes(10)
   })
 
   it('generates thumbnails only for model URLs that name a filename query', async () => {

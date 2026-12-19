@@ -24,7 +24,10 @@ function isSkillName(name: string): boolean {
 }
 
 export function pastedSkillCommand(doc: Node, position: number, text: string) {
-  if (!/(?:^|\s)$/.test(doc.textBetween(0, position, '', ''))) return
+  const atTextStartOrAfterWhitespace = /(?:^|\s)$/.test(
+    doc.textBetween(0, position, '', '')
+  )
+  if (!atTextStartOrAfterWhitespace) return
   const match = /^\/(\S+)(?=\s|$)/.exec(text)
   if (!match || !isSkillName(match[1])) return
   return { name: match[1], suffix: text.slice(match[0].length) }

@@ -65,7 +65,10 @@ function blueprint(): WorkflowJSON {
   graph.add(host)
   host.widgets[0].value = BLUEPRINT_VALUE
 
-  return JSON.parse(JSON.stringify(graph.serialize())) as WorkflowJSON
+  const wireJsonWithoutUndefinedFieldsTheOpLayerRejects = JSON.parse(
+    JSON.stringify(graph.serialize())
+  ) as WorkflowJSON
+  return wireJsonWithoutUndefinedFieldsTheOpLayerRejects
 }
 
 function insertOp(workflow: WorkflowJSON): Op {

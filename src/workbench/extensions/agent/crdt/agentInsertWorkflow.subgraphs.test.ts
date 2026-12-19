@@ -212,7 +212,10 @@ describe('insert_workflow materializes subgraphs correctly', () => {
     expect(
       new Set(instances.map((i) => promotedWidgetValues(i).value))
     ).toEqual(new Set([11, 22]))
-    expect(instances[0].subgraph).not.toBe(instances[1].subgraph)
+    expect(
+      instances[0].subgraph,
+      'each instance resolves to its own definition, not a shared one'
+    ).not.toBe(instances[1].subgraph)
   })
 
   it('carries a promoted widget through insert_workflow and preserves it across a subsequent set_widget', () => {

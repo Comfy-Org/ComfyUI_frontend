@@ -457,12 +457,16 @@ function hasValidHttpDateFields(fields: HttpDateFields): boolean {
   return year >= 1900 && hour <= 23 && minute <= 59 && second <= 60
 }
 
+function instantBeforeLeapSecond(instant: number, second: number): number {
+  return second === 60 ? instant - 1000 : instant
+}
+
 function namesRealCalendarDate(
   fields: HttpDateFields,
   instant: number
 ): boolean {
   const { year, month, day, second } = fields
-  const utc = new Date(instant - (second === 60 ? 1000 : 0))
+  const utc = new Date(instantBeforeLeapSecond(instant, second))
   return (
     utc.getUTCFullYear() === year &&
     utc.getUTCMonth() === month - 1 &&

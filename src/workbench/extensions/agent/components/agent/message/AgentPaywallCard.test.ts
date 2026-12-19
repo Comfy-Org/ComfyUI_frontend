@@ -6,7 +6,7 @@ import { i18n } from '@/i18n'
 
 import AgentPaywallCard from './AgentPaywallCard.vue'
 
-describe('AgentPaywallCard visual contract', () => {
+describe('AgentPaywallCard copy, offered actions and emits; visual hierarchy lives in Storybook', () => {
   it('offers Upgrade plan and Add credits to a subscribed owner and emits each action', async () => {
     const user = userEvent.setup()
     const onPaywallAction = vi.fn()

@@ -598,7 +598,10 @@ describe('createAgentEventSource send', () => {
     pending.at(-1)?.(tokenParams('extra'))
     await connected()
 
-    expect(sockets()).toHaveLength(1)
+    expect(
+      sockets(),
+      'a stale read must not release the newer read latch, or a third read opens a second socket'
+    ).toHaveLength(1)
     expect(lastSocket().url).toContain('token=current')
   })
   it('does not open a second socket when a subscribe lands as the auth read settles', async () => {
@@ -619,7 +622,10 @@ describe('createAgentEventSource send', () => {
     pending.at(-1)?.(tokenParams('second'))
     await connected()
 
-    expect(sockets()).toHaveLength(1)
+    expect(
+      sockets(),
+      'a subscribe one microtask after the read settles must not start a second read in the same generation'
+    ).toHaveLength(1)
   })
   it('reports an auth read that keeps failing once per run, not once per backoff', async () => {
     const failure = new Error('refresh rejected')

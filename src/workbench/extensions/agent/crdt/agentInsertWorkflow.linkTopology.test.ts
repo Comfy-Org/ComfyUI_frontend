@@ -219,7 +219,10 @@ describe('insert_workflow materializes varied link topologies', () => {
     const sources = findAllByType(graph, 'TestSource')
     expect(sources).toHaveLength(3)
     const origins = sinks.map((sink) => readInputOrigins(sink)[0]?.origin)
-    expect(new Set(origins).size).toBe(3)
+    expect(
+      new Set(origins).size,
+      'a shared origin would mean one chain crossed into another'
+    ).toBe(3)
     for (const origin of origins) {
       expect(sources.map((s) => s.id)).toContainEqual(origin)
     }
@@ -371,7 +374,10 @@ describe('insert_workflow materializes varied link topologies', () => {
       expect(sources.map((s) => s.id)).toContainEqual(origin)
     }
     const origins = sinks.map((sink) => readInputOrigins(sink)[0]?.origin)
-    expect(new Set(origins).size).toBe(2)
+    expect(
+      new Set(origins).size,
+      "only op_id disambiguates the colliding ids, so each sink's origin stays within its own op"
+    ).toBe(2)
   })
 
   it('wires a link from a freshly-inserted subgraph instance promoted output to an external node', () => {

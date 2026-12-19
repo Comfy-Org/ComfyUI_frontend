@@ -13,7 +13,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { followedDoc } from './__fixtures__/followedDoc'
 import { LiveGraphApplier } from './liveGraphApplier'
 
-const PRIMITIVE_INT_VALUE: InputSpec = [
+const PRIMITIVE_INT_VALUE_AS_OBJECT_INFO_SERVES_IT: InputSpec = [
   'INT',
   { default: 0, min: 0, max: 2147483647, control_after_generate: 'fixed' }
 ]
@@ -23,10 +23,17 @@ class PrimitiveInt extends LGraphNode {
     super('PrimitiveInt')
     this.comfyClass = 'PrimitiveInt'
     this.serialize_widgets = true
-    ComfyWidgets.INT(this, 'value', PRIMITIVE_INT_VALUE, fromPartial({}))
+    ComfyWidgets.INT(
+      this,
+      'value',
+      PRIMITIVE_INT_VALUE_AS_OBJECT_INFO_SERVES_IT,
+      fromPartial({})
+    )
     this.addOutput('INT', 'INT')
   }
 }
+
+const CONTROL_OTHER_THAN_CONSTRUCTOR_DEFAULT = 'increment'
 
 const CATALOG: WidgetCatalog = {
   types: { PrimitiveInt: { widget_order: ['value', 'control_after_generate'] } }
@@ -41,7 +48,7 @@ const WORKFLOW: WorkflowJSON = {
       pos: [0, 0],
       size: [210, 82],
       outputs: [{ name: 'INT', type: 'INT', links: [] }],
-      widgets_values: [5, 'increment']
+      widgets_values: [5, CONTROL_OTHER_THAN_CONSTRUCTOR_DEFAULT]
     }
   ],
   links: []
@@ -77,19 +84,22 @@ beforeEach(() => {
   LiteGraph.registerNodeType('PrimitiveInt', PrimitiveInt)
 })
 
-describe('PrimitiveInt control_after_generate projection', () => {
+describe('PrimitiveInt control_after_generate projection through the named widget branch', () => {
   it('applies the catch-up frame to the control widget, not to a default', () => {
     const { graph, applyCollected, docWidgets } = setup()
     expect(Object.fromEntries(docWidgets().entries())).toEqual({
       value: 5,
-      control_after_generate: 'increment'
+      control_after_generate: CONTROL_OTHER_THAN_CONSTRUCTOR_DEFAULT
     })
 
     applyCollected()
 
     const widgets = liveWidgets(graph)
     expect(widgets.value).toBe(5)
-    expect(widgets.control_after_generate).toBe('increment')
+    expect(
+      widgets.control_after_generate,
+      'keyed by a mismatched live widget name, the constructor default would stay with no telemetry'
+    ).toBe(CONTROL_OTHER_THAN_CONSTRUCTOR_DEFAULT)
     expect(reportError).not.toHaveBeenCalled()
   })
 

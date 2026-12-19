@@ -687,7 +687,7 @@ describe('useAgentConversationStore', () => {
     expect(store.activeTurnId).toBe(T2)
   })
 
-  it('still settles a canvas-sync-pending tool call after its turn has settled', () => {
+  it('PM-1575: still settles a canvas-sync-pending tool call after its turn has settled', () => {
     const store = useAgentConversationStore()
     const workflowId = 'f2b4c6d8-1a3e-4b5c-9d7e-0f1a2b3c4d5e'
     const laterWorkflowId = '8c6d5e4f-3a2b-4c1d-9e8f-7a6b5c4d3e2f'
@@ -702,8 +702,13 @@ describe('useAgentConversationStore', () => {
     store.ingest(activeTab(laterWorkflowId, 't1'))
     store.ingest(done('t1'))
 
-    expect(store.messages[0].streaming).toBe(false)
-    expect(store.messages[0].parts).toEqual(
+    expect(store.messages[0].streaming, 'the turn itself is settled').toBe(
+      false
+    )
+    expect(
+      store.messages[0].parts,
+      'the tool part stays on the spinner pending canvas catch-up'
+    ).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ type: 'tool', state: 'streaming' })
       ])
@@ -720,7 +725,7 @@ describe('useAgentConversationStore', () => {
     )
   })
 
-  it('settles a held tool call immediately when the canvas catches up while it is still running', () => {
+  it('PM-1575: settles a held tool call immediately when the canvas catches up while it is still running, through the store into the transport', () => {
     const store = useAgentConversationStore()
     let outcomeCount = 0
     store.setCanvasSyncGate(
@@ -990,7 +995,7 @@ describe('useAgentConversationStore', () => {
     }
   })
 
-  it('keeps an earlier settled turn reachable after a second turn also settles with a held part', () => {
+  it('PM-1575: keeps an earlier settled turn reachable after a second turn also settles with a held part', () => {
     const store = useAgentConversationStore()
     const workflowId = 'f2b4c6d8-1a3e-4b5c-9d7e-0f1a2b3c4d5e'
     store.setCanvasSyncGate(() => 'awaiting')
@@ -1021,7 +1026,7 @@ describe('useAgentConversationStore', () => {
     })
   })
 
-  it('flushes a held tool-call part immediately when its turn is aborted', () => {
+  it('PM-1575: flushes a held tool-call part immediately when its turn is aborted', () => {
     const store = useAgentConversationStore()
     const workflowId = 'f2b4c6d8-1a3e-4b5c-9d7e-0f1a2b3c4d5e'
     store.setCanvasSyncGate(() => 'awaiting')
@@ -1288,7 +1293,7 @@ describe('useAgentConversationStore', () => {
     expect(store.activeTurnId).toBe('t2')
   })
 
-  it('flushes a held tool-call part immediately when a settled background turn is resumed but not reactivated', () => {
+  it('PM-1575: flushes a held tool-call part immediately when a settled background turn is resumed but not reactivated', () => {
     const store = useAgentConversationStore()
     const workflowId = 'f2b4c6d8-1a3e-4b5c-9d7e-0f1a2b3c4d5e'
     store.setCanvasSyncGate(() => 'awaiting')
@@ -1309,7 +1314,7 @@ describe('useAgentConversationStore', () => {
     ).toMatchObject({ state: 'done' })
   })
 
-  it('does not let an orphaned canvas-sync timer overwrite hydrated content under the same turn id', () => {
+  it('PM-1575: does not let an orphaned canvas-sync timer overwrite hydrated content under the same turn id', () => {
     const store = useAgentConversationStore()
     store.setCanvasSyncGate(() => 'awaiting')
     store.startTurn(T1)
@@ -1344,7 +1349,7 @@ describe('useAgentConversationStore', () => {
     expect(partTexts(store)).toEqual(['authoritative reply'])
   })
 
-  it('routes a later setCanvasSyncGate() call to a transport created before it', () => {
+  it('PM-1575: routes a later setCanvasSyncGate() call to a transport created before it', () => {
     const store = useAgentConversationStore()
     const workflowId = 'f2b4c6d8-1a3e-4b5c-9d7e-0f1a2b3c4d5e'
     store.setCanvasSyncGate(() => 'none')
@@ -2067,7 +2072,10 @@ describe('useAgentConversationStore', () => {
     store.setThreadId('th')
     store.hydrate([])
     expect(store.approvalShownAt('ask-1')).toBe(1_000)
-    expect(store.recordApprovalShown('ask-1', 'turn-1', 3_000)).toBe(false)
+    expect(
+      store.recordApprovalShown('ask-1', 'turn-1', 3_000),
+      'a replayed approval card after remount hydration must not restart the decision timer'
+    ).toBe(false)
 
     store.setThreadId('th-other')
     expect(store.approvalShownAt('ask-1')).toBeUndefined()
@@ -2282,9 +2290,13 @@ describe('useAgentConversationStore', () => {
     store.ingest(done('t1'))
     store.resumeBackgroundTurn()
 
-    expect(store.isStreaming).toBe(false)
     expect(
-      store.entries.filter((entry) => entry.role === 'assistant')
+      store.isStreaming,
+      'the done ingested before the resume reaches the stash only while the snapshot has not claimed the active slot'
+    ).toBe(false)
+    expect(
+      store.entries.filter((entry) => entry.role === 'assistant'),
+      'the stash settled with its row id already hydrated defers to the persisted copy'
     ).toHaveLength(1)
   })
 
@@ -2308,7 +2320,10 @@ describe('useAgentConversationStore', () => {
       }
     ])
 
-    expect(store.activeTurnId).toBeNull()
+    expect(
+      store.activeTurnId,
+      'only the shared message identity links this snapshot to the stash, so it installs no competing transport'
+    ).toBeNull()
     expect(store.messages.at(-1)?.streaming).toBe(false)
 
     store.ingest(done('t1'))
