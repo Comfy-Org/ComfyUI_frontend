@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -37,7 +38,7 @@ test.describe(
       await a.title.click()
       await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(1)
       const before = await a.boundingBox()
-      if (!before) throw new Error('Node A must be rendered')
+      assert(before, 'Node A must be rendered')
       const empty = await comfyPage.canvasOps.toAbsolute({ x: 100, y: 100 })
 
       await pressMoveRelease(comfyPage, empty, { x: 1, y: 0 }, 150)
@@ -53,7 +54,7 @@ test.describe(
       const a = await comfyPage.vueNodes.getFixtureByTitle('Node A')
       const title = await titleCenter(a.title)
       const before = await a.boundingBox()
-      if (!before) throw new Error('Node A must be rendered')
+      assert(before, 'Node A must be rendered')
 
       await pressMoveRelease(comfyPage, title, { x: 4, y: 0 })
 
@@ -84,7 +85,7 @@ test.describe(
       const a = await comfyPage.vueNodes.getFixtureByTitle('Node A')
       const title = await titleCenter(a.title)
       const before = await a.boundingBox()
-      if (!before) throw new Error('Node A must be rendered')
+      assert(before, 'Node A must be rendered')
 
       await pressMoveRelease(comfyPage, title, { x: 12, y: 0 })
 
@@ -182,7 +183,8 @@ test.describe(
       await expect.poll(() => comfyPage.canvasOps.isReadOnly()).toBe(true)
       const aBefore = await a.boundingBox()
       const bBefore = await b.boundingBox()
-      if (!aBefore || !bBefore) throw new Error('Both nodes must be rendered')
+      assert(aBefore, 'Both nodes must be rendered')
+      assert(bBefore, 'Both nodes must be rendered')
 
       await comfyPage.page.keyboard.press('Space')
       await comfyMouse.dragElementBy(a.title, { x: 80, y: 0 })

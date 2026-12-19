@@ -1,4 +1,4 @@
-import { expect, it, onTestFinished, vi } from 'vitest'
+import { assert, expect, it, onTestFinished, vi } from 'vitest'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import {
@@ -86,9 +86,10 @@ it('reports invalid persisted node templates before falling back to empty', asyn
     })
   })
 
-  if (!extension.getCanvasMenuItems) {
-    throw new Error('Comfy.NodeTemplates does not register canvas menu items')
-  }
+  assert.exists(
+    extension.getCanvasMenuItems,
+    'Comfy.NodeTemplates does not register canvas menu items'
+  )
   expect(extension.getCanvasMenuItems(canvas)).toEqual([
     null,
     expect.objectContaining({ content: 'Save Selected as Template' }),
@@ -171,7 +172,8 @@ it('saves and inserts selected nodes with blocked storage without changing the c
     delete LiteGraph.registered_node_types[nodeType]
   })
   const node = LiteGraph.createNode(nodeType)
-  if (!node || !canvas.graph) throw new Error('Template canvas is unavailable')
+  assert.exists(node, 'Template canvas is unavailable')
+  assert.exists(canvas.graph, 'Template canvas is unavailable')
   canvas.graph.add(node)
   node.title = 'Current selection'
   canvas.selectItems([node])
@@ -210,8 +212,8 @@ it('saves and inserts selected nodes with blocked storage without changing the c
     const templates =
       extension.getCanvasMenuItems?.(canvas)[2]?.submenu?.options
     const insert = templates?.[0]
-    if (!insert || typeof insert === 'string')
-      throw new Error('Saved template is unavailable')
+    assert(insert, 'Saved template is unavailable')
+    assert(typeof insert !== 'string', 'Saved template is unavailable')
     await insert.callback?.call(document.createElement('div'))
 
     expect(canvas.graph.nodes.map(({ title }) => title)).toEqual([

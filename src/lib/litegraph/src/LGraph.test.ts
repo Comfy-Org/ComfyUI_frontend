@@ -949,7 +949,7 @@ describe('Floating Links / Reroutes', () => {
   })
 })
 
-describe('Link serialization goldens (ADR-ECS-0008 topology-store migration)', () => {
+describe('Link serialization goldens (ADR-ECS-entity-component-system topology-store migration)', () => {
   const LINK_KEYS = [
     'id',
     'origin_id',
@@ -2617,8 +2617,7 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
               call[0].includes('Legacy proxyWidgets were not migrated')
           )
         expect(migrationCall).toBeDefined()
-        if (!migrationCall)
-          throw new Error('Expected proxy widget migration warning')
+        assert.exists(migrationCall, 'Expected proxy widget migration warning')
         expect(migrationCall[1]).toEqual(
           expect.objectContaining({
             hostNodeId: expect.any(String),

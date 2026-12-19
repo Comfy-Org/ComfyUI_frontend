@@ -6,7 +6,7 @@ import {
   within
 } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ModelThumbnailResult } from '@/extensions/core/load3d/components/modelThumbnail'
 import { i18n } from '@/i18n'
@@ -500,7 +500,7 @@ describe('ReplyAssetGroup', () => {
     await userEvent.click(screen.getByRole('button', { name: 'mesh.glb' }))
     const dialog = vi.mocked(useDialogStore().showDialog).mock.calls.at(-1)?.[0]
     const onClose = dialog?.dialogComponentProps?.onClose
-    if (typeof onClose !== 'function') throw new Error('Expected onClose')
+    assert(typeof onClose === 'function', 'Expected onClose')
     onClose()
     await vi.advanceTimersByTimeAsync(0)
 
@@ -688,7 +688,7 @@ describe('ReplyAssetGroup', () => {
     await userEvent.click(screen.getByRole('button', { name: 'mesh.glb' }))
     const dialog = vi.mocked(useDialogStore().showDialog).mock.calls.at(-1)?.[0]
     const onClose = dialog?.dialogComponentProps?.onClose
-    if (typeof onClose !== 'function') throw new Error('Expected onClose')
+    assert(typeof onClose === 'function', 'Expected onClose')
     onClose()
     await vi.advanceTimersByTimeAsync(0)
     const callsBeforeUnmount = findServerPreviewUrl.mock.calls.length
@@ -710,7 +710,7 @@ describe('ReplyAssetGroup', () => {
     findServerPreviewUrl.mockResolvedValue('https://x/mesh_preview.png')
     const dialog = vi.mocked(useDialogStore().showDialog).mock.calls.at(-1)?.[0]
     const onClose = dialog?.dialogComponentProps?.onClose
-    if (typeof onClose !== 'function') throw new Error('Expected onClose')
+    assert(typeof onClose === 'function', 'Expected onClose')
     onClose()
 
     const thumb = await screen.findByRole('img', { name: 'mesh.glb' })
@@ -728,7 +728,7 @@ describe('ReplyAssetGroup', () => {
     await userEvent.click(screen.getByRole('button', { name: 'mesh.glb' }))
     const dialog = vi.mocked(useDialogStore().showDialog).mock.calls.at(-1)?.[0]
     const onClose = dialog?.dialogComponentProps?.onClose
-    if (typeof onClose !== 'function') throw new Error('Expected onClose')
+    assert(typeof onClose === 'function', 'Expected onClose')
     onClose()
 
     expect(initialSignal?.aborted).toBe(true)
@@ -746,7 +746,7 @@ describe('ReplyAssetGroup', () => {
     findServerPreviewUrl.mockReturnValueOnce(refresh.promise)
     const dialog = vi.mocked(useDialogStore().showDialog).mock.calls.at(-1)?.[0]
     const onClose = dialog?.dialogComponentProps?.onClose
-    if (typeof onClose !== 'function') throw new Error('Expected onClose')
+    assert(typeof onClose === 'function', 'Expected onClose')
     onClose()
     await rerender({ assets: [audio] })
 
