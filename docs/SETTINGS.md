@@ -346,7 +346,7 @@ Settings are automatically grouped for UI based on their `category` or derived f
 ## Related Documentation
 
 - Feature flag system: `docs/FEATURE_FLAGS.md`
-- Frontend settings types: `src/platform/settings/types.ts` (`Settings`)
+- Frontend settings types: `packages/settings-core/src/types.ts` (`Settings`)
 - Server configuration (separate from user settings): `src/constants/serverConfig.ts`
 
 ## Summary
