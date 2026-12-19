@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -62,7 +62,7 @@ describe('computedSectionDataList', () => {
     const connectedVisibility = deriveWidgetVisibility(connected)
     connectedVisibility.suppression.byConnection = true
     const registeredConnected = node.widgets.at(-1)
-    if (!registeredConnected) throw new Error('Missing connected widget')
+    assert.exists(registeredConnected, 'Missing connected widget')
     Object.defineProperty(registeredConnected, 'visibility', {
       value: connectedVisibility
     })

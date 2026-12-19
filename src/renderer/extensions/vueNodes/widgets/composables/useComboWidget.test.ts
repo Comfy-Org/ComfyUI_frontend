@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { getComboWidgetInventory } from '@/core/graph/widgets/comboWidgetInventory'
@@ -199,7 +199,7 @@ describe('useComboWidget', () => {
       createMockInputSpec({ remote: { route: '/remote-files' } })
     )
 
-    if (!isComboWidget(widget)) throw new Error('expected a combo widget')
+    assert(isComboWidget(widget), 'expected a combo widget')
     expect(getComboWidgetInventory(widget)?.getStatus()).toBe('loading')
   })
 
@@ -680,13 +680,15 @@ describe('useComboWidget', () => {
       )
       const options = getInputWidgetOptions(mockNode)
 
-      if (!('getOptionLabel' in options)) {
-        throw new Error('Expected options to have getOptionLabel property')
-      }
+      assert(
+        'getOptionLabel' in options,
+        'Expected options to have getOptionLabel property'
+      )
 
-      if (typeof options.getOptionLabel !== 'function') {
-        throw new Error('Expected getOptionLabel to be a function')
-      }
+      assert(
+        typeof options.getOptionLabel === 'function',
+        'Expected getOptionLabel to be a function'
+      )
 
       const result = options.getOptionLabel(scenario.assetHash)
       expect(useAssetsStore().getInputName).toHaveBeenCalledWith(

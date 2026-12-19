@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import type { ModelMetadataFetchOutcome } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
@@ -65,9 +65,7 @@ describe('resolveTemplateModelMetadata', () => {
         metadataEntry(shared, 1024)
       ]
     })
-    if (result.status !== 'completed') {
-      throw new Error('Expected completed metadata')
-    }
+    assert(result.status === 'completed', 'Expected completed metadata')
     expect(result.entries[0]?.model).toBe(shared)
     expect(result.entries[2]?.model).toBe(shared)
   })
