@@ -52,3 +52,8 @@ export function appendToMediaSelection(
     ...addedNames
   ].slice(-max)
 }
+
+/** The file a single-file preview shows for a picker value: the newest entry of a list selection, otherwise the value itself. */
+export function previewedMediaFile(value: unknown): unknown {
+  return Array.isArray(value) ? toMediaSelection(value).at(-1) : value
+}
