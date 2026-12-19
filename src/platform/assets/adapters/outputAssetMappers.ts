@@ -39,7 +39,7 @@ export function mapTaskOutputToAssetItem(
     | 'executionStartTimestamp'
   >,
   output: AugmentedResultItem
-): AssetItem {
+): AssetItem & { user_metadata: OutputAssetMetadata } {
   const metadata: OutputAssetMetadata = {
     jobId: taskItem.jobId,
     nodeId: output.nodeId,

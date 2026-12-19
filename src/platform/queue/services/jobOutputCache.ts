@@ -9,6 +9,7 @@
 import QuickLRU from '@alloc/quick-lru'
 
 import type {
+  JobAssetsResult,
   JobDetail,
   JobOutputAsset
 } from '@comfyorg/api-client/jobs/jobTypes'
@@ -39,7 +40,7 @@ const jobAssetsCache = new QuickLRU<string, JobOutputAsset[]>({
   maxSize: MAX_JOB_ASSETS_CACHE_SIZE
 })
 const inFlightJobDetails = new Map<string, Promise<JobDetail | undefined>>()
-const inFlightJobAssets = new Map<string, Promise<JobOutputAsset[]>>()
+const inFlightJobAssets = new Map<string, Promise<JobAssetsResult>>()
 
 // Track latest request to dedupe stale responses
 let latestTaskRequestId: string | null = null
@@ -143,9 +144,9 @@ export async function getJobDetail(
  * one means a page failed mid-pagination. Caching either would pin an
  * under-resolved set until LRU eviction, long after the endpoint recovered.
  */
-export async function getJobAssets(jobId: string): Promise<JobOutputAsset[]> {
+export async function getJobAssetsResult(jobId: string): Promise<JobAssetsResult> {
   const cached = jobAssetsCache.get(jobId)
-  if (cached) return cached
+  if (cached) return { assets: cached, complete: true }
 
   const inFlight = inFlightJobAssets.get(jobId)
   if (inFlight) return inFlight
@@ -154,11 +155,15 @@ export async function getJobAssets(jobId: string): Promise<JobOutputAsset[]> {
     .getJobAssets(jobId)
     .then(({ assets, complete }) => {
       if (complete && assets.length) jobAssetsCache.set(jobId, assets)
-      return assets
+      return { assets, complete }
     })
     .finally(() => inFlightJobAssets.delete(jobId))
   inFlightJobAssets.set(jobId, request)
   return request
+}
+
+export async function getJobAssets(jobId: string): Promise<JobOutputAsset[]> {
+  return (await getJobAssetsResult(jobId)).assets
 }
 
 export async function getJobWorkflow(
