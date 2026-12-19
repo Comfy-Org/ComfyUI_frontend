@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget, INumericWidget } from '@comfyorg/graph-model/widgets'
+import { BoundingBoxWidget } from '@/lib/litegraph/src/widgets/BoundingBoxWidget'
+import { NumberWidget } from '@/lib/litegraph/src/widgets/NumberWidget'
 
 import { useBoundingBoxWidget } from './useBoundingBoxWidget'
 
@@ -11,11 +12,14 @@ function setup() {
     type: 'BOUNDING_BOX',
     name: 'bbox'
   })
-  const sub = (name: string) =>
-    node.widgets!.find((w) => w.name === name) as INumericWidget &
-      IBaseWidget & {
-        setValue(value: unknown, options: { node: LGraphNode }): void
-      }
+  if (!(widget instanceof BoundingBoxWidget))
+    throw new Error('expected a BoundingBoxWidget')
+  const sub = (name: string) => {
+    const field = node.widgets?.find((w) => w.name === name)
+    if (!(field instanceof NumberWidget))
+      throw new Error(`expected a NumberWidget for ${name}`)
+    return field
+  }
   return { node, widget, sub }
 }
 
@@ -28,10 +32,9 @@ describe('useBoundingBoxWidget', () => {
 
   it('parses a box value written as JSON text into an object', () => {
     const { node, widget, sub } = setup()
-    const parent = widget as typeof widget & {
-      setValue(value: unknown, options: { node: LGraphNode }): void
-    }
-    parent.setValue('{"x":920,"y":0,"width":580,"height":580}', { node })
+    widget.setValue('{"x":920,"y":0,"width":580,"height":580}' as never, {
+      node
+    })
     expect(widget.value).toEqual({ x: 920, y: 0, width: 580, height: 580 })
     expect(sub('x').value).toBe(920)
     expect(sub('width').value).toBe(580)

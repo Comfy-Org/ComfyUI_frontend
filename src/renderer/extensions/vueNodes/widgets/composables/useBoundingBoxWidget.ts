@@ -30,11 +30,6 @@ function isBounds(value: unknown): value is Bounds {
   return BOUNDS_FIELDS.every((field) => typeof record[field] === 'number')
 }
 
-/**
- * Reads a box value that may arrive as JSON text (some writers, such as agent
- * edits or hand-written workflows, store the object as a string). Missing or
- * non-numeric fields keep their `fallback` value.
- */
 function toBounds(value: unknown, fallback: Bounds): Bounds {
   if (isBounds(value)) return value
   let parsed: unknown = value
