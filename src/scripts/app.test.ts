@@ -1,4 +1,5 @@
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { useWorkflowBookmarkStore } from '@/platform/workflow/management/stores/workflowBookmarkStore'
 import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { customWidgetsExtension } from '@/extensions/core/customWidgets'
@@ -4149,6 +4150,45 @@ describe('ComfyApp', () => {
             )
           },
           false
+        ])
+      })
+
+      it('marks the queued node when the workflow is renamed while a wrapper delays the rejection', async () => {
+        const graph = new LGraph()
+        const thrown = new Error('late failure')
+        const node = addPresetText(graph, thrown)
+        queueThrough(graph)
+        const workflow = useWorkflowStore().activeWorkflow!
+        vi.spyOn(useWorkflowBookmarkStore(), 'moveBookmark').mockResolvedValue(
+          true
+        )
+        vi.spyOn(workflow, 'rename').mockImplementation(async (newPath) => {
+          workflow.updatePath(newPath)
+          return workflow
+        })
+        wrapGraphToPrompt(async (build) => {
+          try {
+            return await build()
+          } catch (error) {
+            await useWorkflowStore().renameWorkflow(
+              workflow,
+              'workflows/renamed.json'
+            )
+            throw error
+          }
+        })
+
+        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
+
+        expect(workflow.path).toBe('workflows/renamed.json')
+        expect([nodeErrorsOf(graph), overlayOpenFor(graph)]).toEqual([
+          {
+            [String(node.id)]: virtualNodeFailed(
+              'PresetText|pysssss',
+              thrown.message
+            )
+          },
+          true
         ])
       })
 
