@@ -46,6 +46,13 @@
         <DialogTitle class="sr-only">
           {{ title }}
         </DialogTitle>
+        <span
+          ref="frameStart"
+          tabindex="0"
+          class="sr-only"
+          data-testid="platform-frame-start"
+          @focus="wrapBackToClose"
+        />
         <iframe
           ref="frame"
           :src="session.url"
@@ -83,10 +90,12 @@
         </div>
         <DialogClose>
           <Button
+            ref="closeButton"
             variant="muted-textonly"
             size="icon"
             :aria-label="$t('g.close')"
             class="absolute top-3 right-3 z-20"
+            @keydown.tab.exact="frameStart?.focus()"
           >
             <i class="icon-[lucide--x]" aria-hidden="true" />
           </Button>
@@ -98,6 +107,7 @@
 
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
+import { unrefElement } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -133,6 +143,8 @@ const {
   followsBuild
 } = storeToRefs(store)
 const frame = useTemplateRef<HTMLIFrameElement>('frame')
+const frameStart = useTemplateRef('frameStart')
+const closeButton = useTemplateRef('closeButton')
 const { t } = useI18n()
 const isPreinstall = computed(
   () => session.value?.request.step === 'preinstall' && !session.value.shownStep
@@ -193,6 +205,11 @@ watch(
 
 function dismissWhenClosed(open: boolean) {
   if (!open) store.dismiss()
+}
+
+function wrapBackToClose(event: FocusEvent) {
+  const close = unrefElement(closeButton)
+  if (event.relatedTarget !== close) close?.focus()
 }
 
 function keepOpenOnOutsidePointer(event: Event) {

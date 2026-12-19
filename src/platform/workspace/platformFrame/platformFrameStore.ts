@@ -1086,6 +1086,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     else if (message.type === 'limit-shown') isLimitShown.value = message.shown
     else if (message.type === 'build-started') startBuild(message)
     else if (message.type === 'dismiss' && followsBuild.value) dismiss()
+    else if (message.type === 'escape') dismiss()
     else follow(message)
   }
 
