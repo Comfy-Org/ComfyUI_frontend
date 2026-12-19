@@ -282,6 +282,11 @@ describe('TaxExemptionSection', () => {
     expect(upload).toHaveBeenLastCalledWith(FIXTURE_WORKSPACE_ID, PDF)
   })
 
+  function deferred<T>() {
+    let resolve: (value: T) => void = () => {}
+    const promise = new Promise<T>((done) => (resolve = done))
+    return { promise, resolve }
+  }
   function serverThatLosesTheUploadResponse() {
     const pending: File[] = []
     let readGate: Promise<void> | null = null
@@ -426,11 +431,69 @@ describe('TaxExemptionSection', () => {
     }
   )
 
-  function deferred<T>() {
-    let resolve: (value: T) => void = () => {}
-    const promise = new Promise<T>((done) => (resolve = done))
-    return { promise, resolve }
-  }
+  const LATE_ANSWERS: { answer: string; upload: TaxExemptionUpload }[] = [
+    {
+      answer: 'a success',
+      upload: parseTaxExemptionUpload(
+        200,
+        taxExemptionBodies.under_review,
+        FIXTURE_WORKSPACE_ID
+      )
+    },
+    {
+      answer: 'a 409',
+      upload: { kind: 'failed', reason: 'already_under_review' }
+    },
+    { answer: 'a 403', upload: { kind: 'failed', reason: 'forbidden' } }
+  ]
+  const LEAVES: { how: string; leave: () => void }[] = [
+    { how: 'switching workspace', leave: () => setActiveWorkspace('ws-other') },
+    { how: 'the flag turning off', leave: () => setFlag(false) }
+  ]
+
+  it.for(
+    LATE_ANSWERS.flatMap((answer) =>
+      LEAVES.map((leave) => ({ ...answer, ...leave }))
+    )
+  )(
+    'drops $answer that arrives after $how during the upload',
+    async ({ upload: late, leave }) => {
+      const answer = deferred<TaxExemptionUpload>()
+      const port: TaxExemptionPort = {
+        read: vi.fn(async (workspaceId: string) =>
+          parseTaxExemption(
+            { ...taxExemptionBodies.none, workspace_id: workspaceId },
+            workspaceId
+          )
+        ),
+        upload: vi.fn(() => answer.promise)
+      }
+      render(TaxExemptionSection, {
+        props: { port },
+        global: { plugins: [i18n] }
+      })
+
+      await sendCertificate()
+      await vi.waitFor(() => expect(port.upload).toHaveBeenCalledOnce())
+      leave()
+      answer.resolve(late)
+      await vi.waitFor(() =>
+        expect(screen.queryByTestId('tax-exemption-upload-dialog')).toBeNull()
+      )
+
+      expect(
+        vi
+          .mocked(port.read)
+          .mock.calls.filter(([id]) => id === FIXTURE_WORKSPACE_ID)
+      ).toHaveLength(1)
+      expect(useToast().toasts).toEqual([])
+      expect(
+        screen.queryByText(
+          'Sent Jan 5, 2027. Your current tax stays in place until we approve it.'
+        )
+      ).toBeNull()
+    }
+  )
 
   it.for<{
     name: string
