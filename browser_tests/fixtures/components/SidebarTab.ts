@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import type { ComfyMouse } from '@e2e/fixtures/ComfyMouse'
+import { ConfirmDialog } from '@e2e/fixtures/components/ConfirmDialog'
 import type { WorkspaceStore } from '@e2e/types/globals'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
@@ -580,6 +581,58 @@ export class AssetsSidebarTab extends SidebarTab {
     // Escape does not dismiss this popover; toggling its trigger does.
     await this.settingsButton.click()
     await expect(this.gridLargeOption).toBeHidden()
+  }
+
+  /** Touch pass that asserts each control it uses is fully on screen. */
+  async expectTouchControlsUsable({
+    assetName,
+    groupedAssetName,
+    unmatchedAssetName
+  }: {
+    assetName: string
+    groupedAssetName: string
+    unmatchedAssetName: string
+  }) {
+    const deleteConfirmDialog = new ConfirmDialog(this.page)
+
+    await this.open()
+    await this.openSettingsMenu()
+    await this.listViewOption.tap()
+    await this.closeSettingsMenu()
+
+    await expect(this.listRowByName(assetName)).toBeVisible()
+    await expect(this.listRowByName(unmatchedAssetName)).toBeVisible()
+
+    await this.searchInput.tap()
+    await this.searchInput.fill(assetName)
+    await expect(this.listRowByName(unmatchedAssetName)).toHaveCount(0)
+    await expect(this.listViewItems).toHaveCount(1)
+    await this.searchInput.clear()
+
+    const groupButton = this.listRowByName(assetName).getByRole('button', {
+      name: 'See more outputs'
+    })
+    await expect(groupButton).toBeInViewport({ ratio: 1 })
+    await groupButton.tap()
+    await expect(groupButton).toHaveAttribute('aria-expanded', 'true')
+    await expect(this.listRowByName(groupedAssetName)).toBeVisible()
+
+    await this.openSettingsMenu()
+    await this.gridLargeOption.tap()
+    await this.closeSettingsMenu()
+    await this.waitForAssets()
+
+    await this.getAssetCardByName(assetName).tap()
+    await expect(this.selectedCards).toHaveCount(1)
+    await expect(this.selectionFooter).toBeInViewport({ ratio: 1 })
+    await expect(this.downloadSelectedButton).toBeInViewport({ ratio: 1 })
+
+    await this.deleteSelectedButton.tap()
+    await expect(deleteConfirmDialog.delete).toBeInViewport({ ratio: 1 })
+    await expect(deleteConfirmDialog.reject).toBeInViewport({ ratio: 1 })
+    await deleteConfirmDialog.reject.tap()
+    await expect(deleteConfirmDialog.root).toBeHidden()
+    await expect(this.getAssetCardByName(assetName)).toBeVisible()
   }
 
   async openFilterMenu() {
