@@ -1,5 +1,8 @@
 import { expect } from '@playwright/test'
-import type { AutoReloadSettings } from '@comfyorg/ingest-types'
+import type {
+  AutoReloadSettings,
+  SkippedAutoReload
+} from '@comfyorg/ingest-types'
 
 import { cloudAppFixture } from '@e2e/fixtures/cloudAppFixture'
 import { AUTO_TOP_UP_OFF } from '@e2e/fixtures/data/autoTopUpAtCheckout'
@@ -11,7 +14,6 @@ import {
 } from '@e2e/fixtures/data/cloudWorkspace'
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import type { AutoTopUpSkippedReload } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
 
 const TAX_TOOLTIP = /^Counts only auto top-up charges, including tax\./
 
@@ -28,7 +30,7 @@ const AUTO_TOP_UP_ON: AutoReloadSettings = {
   cycle_resets_at: '2027-01-28T00:00:00Z'
 }
 
-const SKIPPED_OVER_LIMIT: AutoTopUpSkippedReload = {
+const SKIPPED_OVER_LIMIT: SkippedAutoReload = {
   id: 'skip_over_limit',
   skipped_at: '2027-01-14T08:00:00Z',
   reason: 'monthly_limit',
@@ -37,7 +39,7 @@ const SKIPPED_OVER_LIMIT: AutoTopUpSkippedReload = {
   action: 'change_monthly_limit'
 }
 
-const SKIPPED_NO_ADDRESS: AutoTopUpSkippedReload = {
+const SKIPPED_NO_ADDRESS: SkippedAutoReload = {
   id: 'skip_no_address',
   skipped_at: '2027-01-14T08:00:00Z',
   reason: 'billing_address_missing',
@@ -48,7 +50,7 @@ type AutoReloadAnswer = 'settings' | 'forbidden'
 
 const test = cloudAppFixture.extend<{
   taxNoticeEnabled: boolean
-  lastSkippedReload: AutoTopUpSkippedReload | null
+  lastSkippedReload: SkippedAutoReload | null
   addressStatus: 'correction_required' | 'not_required' | null
   autoReloadAnswers: AutoReloadAnswer[]
   billing: CloudWorkspaceMockHelper
