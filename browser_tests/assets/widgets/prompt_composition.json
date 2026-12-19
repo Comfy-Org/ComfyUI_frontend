@@ -1,0 +1,24 @@
+{
+  "last_node_id": 1,
+  "last_link_id": 0,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "DevToolsPromptComposition",
+      "pos": [100, 160],
+      "size": [480, 680],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [{ "name": "prompt", "type": "STRING", "links": null }],
+      "properties": {},
+      "widgets_values": ["{\"text\":\"A ceramic cup\",\"variables\":[]}"]
+    }
+  ],
+  "links": [],
+  "groups": [],
+  "config": {},
+  "extra": { "ds": { "offset": [0, 0], "scale": 1 } },
+  "version": 0.4
+}

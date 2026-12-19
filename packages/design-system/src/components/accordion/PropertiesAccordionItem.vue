@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
@@ -29,6 +29,7 @@ const {
 const isCollapse = defineModel<boolean>('collapse', { default: false })
 
 const isExpanded = computed(() => !isCollapse.value && !disabled)
+const contentId = useId()
 </script>
 
 <template>
@@ -57,6 +58,8 @@ const isExpanded = computed(() => !isCollapse.value && !disabled)
                 )
               "
               :disabled="disabled"
+              :aria-expanded="isExpanded"
+              :aria-controls="isExpanded ? contentId : undefined"
               @click="isCollapse = !isCollapse"
             >
               <span
@@ -90,7 +93,7 @@ const isExpanded = computed(() => !isCollapse.value && !disabled)
       </Tooltip>
     </div>
     <TransitionCollapse>
-      <div v-if="isExpanded" class="pb-4">
+      <div v-if="isExpanded" :id="contentId" class="pb-4">
         <slot />
       </div>
       <slot v-else-if="enableEmptyState && disabled" name="empty" />

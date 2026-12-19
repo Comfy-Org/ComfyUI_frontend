@@ -137,6 +137,17 @@ interface WidgetDefinition {
 
 const coreWidgetDefinitions: Array<[string, WidgetDefinition]> = [
   [
+    'promptcomposition',
+    {
+      component: defineAsyncComponent(
+        () =>
+          import('@/components/promptComposition/WidgetPromptComposition.vue')
+      ),
+      aliases: ['PROMPT_COMPOSITION'],
+      essential: false
+    }
+  ],
+  [
     'dynamic_group_row',
     {
       component: defineAsyncComponent(

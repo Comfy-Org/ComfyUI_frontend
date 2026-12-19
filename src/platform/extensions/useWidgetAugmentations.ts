@@ -47,10 +47,15 @@ export function useWidgetAugmentations(
   const failed = shallowRef(new Set<WidgetAugmentation>())
   const nodeType = computed(() => target()?.nodeType)
   const widgetName = computed(() => target()?.widgetName)
+  const widgetId = computed(() => target()?.widgetId)
   const widget = computed(() =>
     nodeType.value === undefined || widgetName.value === undefined
       ? undefined
-      : { nodeType: nodeType.value, widgetName: widgetName.value }
+      : {
+          nodeType: nodeType.value,
+          widgetName: widgetName.value,
+          widgetId: widgetId.value
+        }
   )
   const registrations = computed(() => {
     const current = widget.value

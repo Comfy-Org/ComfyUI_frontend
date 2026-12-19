@@ -2,9 +2,12 @@
   <Teleport to="body" :disabled="!teleported">
     <div
       v-if="matches.length"
+      :id="listId"
       ref="floating"
+      role="listbox"
+      :aria-label="$t('textEditor.suggestions')"
       :style="floatingStyles"
-      class="z-overlay w-64 max-w-[calc(100vw-1.5rem)] rounded-lg border border-border bg-background p-1 text-foreground shadow-lg"
+      class="z-overlay w-64 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-lg border border-border bg-background p-1 text-foreground shadow-lg"
       @pointerdown.prevent
       @mousedown.stop
     >
@@ -12,26 +15,31 @@
         {{ $t('textEditor.suggestions') }}
       </div>
       <div
-        :id="listId"
-        role="listbox"
-        :aria-label="$t('textEditor.suggestions')"
+        v-for="(match, index) in matches"
+        :id="`${listId}-${index}`"
+        :key="match.key"
+        role="option"
+        :aria-selected="index === active"
+        :class="
+          cn(
+            'cursor-pointer rounded-sm px-3 py-2 text-sm',
+            index === active && 'bg-accent'
+          )
+        "
+        @pointermove="active = index"
+        @click="accept(index)"
       >
-        <div
-          v-for="(match, index) in matches"
-          :id="`${listId}-${index}`"
-          :key="match"
-          role="option"
-          :aria-selected="index === active"
-          :class="
-            cn(
-              'cursor-pointer rounded-sm px-3 py-2 text-sm',
-              index === active && 'bg-accent'
-            )
-          "
-          @pointermove="active = index"
-          @click="accept(index)"
-        >
-          {{ match }}
+        <div class="flex items-center gap-2">
+          <i
+            v-if="match.color"
+            class="size-2 shrink-0 rounded-full"
+            :style="{ backgroundColor: match.color }"
+            aria-hidden="true"
+          />
+          {{ match.label }}
+        </div>
+        <div v-if="match.detail" class="truncate text-xs text-muted-foreground">
+          {{ match.detail }}
         </div>
       </div>
     </div>
@@ -45,32 +53,52 @@
 import { useId, useTemplateRef, watch, watchEffect } from 'vue'
 
 import { cn } from '@comfyorg/tailwind-utils'
+import type {
+  TextCompletionProvider,
+  WidgetAugmentationTarget
+} from '@/platform/extensions/widgetAugmentation'
 import { useTextareaAutocomplete } from '@/renderer/extensions/textEditor/useTextareaAutocomplete'
 
 const {
   element,
   enabled,
-  suggest,
-  providerKey,
+  providers,
+  widget,
   teleported = false
 } = defineProps<{
   element: () => HTMLTextAreaElement | undefined
   enabled: boolean
-  suggest: (query: string) => string[]
-  providerKey: unknown
+  providers: readonly (TextCompletionProvider & { key: string })[]
+  widget?: WidgetAugmentationTarget
   teleported?: boolean
 }>()
 
 const listId = useId()
-const { matches, active, floatingStyles, accept, close } =
+const floating = useTemplateRef<HTMLElement>('floating')
+const { matches, active, floatingStyles, accept, close, sync } =
   useTextareaAutocomplete({
     element,
-    floating: useTemplateRef<HTMLElement>('floating'),
+    floating,
     enabled: () => enabled,
-    suggest
+    providers: () => providers,
+    widget: () => widget
   })
 
-watch(() => providerKey, close)
+watch(
+  active,
+  () => {
+    floating.value
+      ?.querySelector('[aria-selected="true"]')
+      ?.scrollIntoView({ block: 'nearest' })
+  },
+  { flush: 'post' }
+)
+
+watch(() => providers, sync)
+watch(
+  [() => widget?.nodeType, () => widget?.widgetName, () => widget?.widgetId],
+  close
+)
 
 watchEffect((onCleanup) => {
   const input = element()

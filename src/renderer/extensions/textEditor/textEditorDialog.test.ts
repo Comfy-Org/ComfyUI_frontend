@@ -88,6 +88,83 @@ afterEach(() => {
 
 describe('showTextEditor', () => {
   it.for([
+    { text: 'photo of [[Sub', caret: 14, expected: 'photo of [[subject_id]]' },
+    {
+      text: '[[Submarine]] beside a cup',
+      caret: 5,
+      expected: '[[subject_id]] beside a cup'
+    },
+    { text: '[[Sub [[other]]', caret: 5, expected: '[[subject_id]] [[other]]' },
+    {
+      text: '[[Sub\n[[other]]',
+      caret: 5,
+      expected: '[[subject_id]]\n[[other]]'
+    }
+  ])(
+    'completes a labeled reference without consuming surrounding text: $text',
+    async ({ text, caret, expected }) => {
+      const source = ref(text)
+      const user = userEvent.setup()
+      useExtensionStore().registerExtension({
+        name: 'test.references',
+        widgetAugmentations: [
+          {
+            id: 'subjects',
+            kind: 'text-completion',
+            target: { nodeType: 'TestNode', widgetName: 'prompt' },
+            trigger: { open: '[[', close: ']]' },
+            suggest: (query, context) =>
+              query === 'Sub' &&
+              context.value === text &&
+              context.caret === caret &&
+              context.widget?.nodeType === 'TestNode'
+                ? [
+                    {
+                      label: 'Subject',
+                      insert: '[[subject_id]]',
+                      detail: 'Local variable'
+                    }
+                  ]
+                : []
+          }
+        ]
+      })
+      renderDialogHost()
+      openEditor({
+        readText: () => source.value,
+        onEdit: (value) => (source.value = value),
+        augmentationTarget: { nodeType: 'TestNode', widgetName: 'prompt' }
+      })
+      const editor = await screen.findByRole<HTMLTextAreaElement>('textbox')
+      Object.defineProperty(document, 'execCommand', {
+        configurable: true,
+        value: (_command: string, _showUI: boolean, inserted: string) => {
+          editor.setRangeText(
+            inserted,
+            editor.selectionStart,
+            editor.selectionEnd,
+            'end'
+          )
+          editor.dispatchEvent(new Event('input', { bubbles: true }))
+          return true
+        }
+      })
+      onTestFinished(() => {
+        Reflect.deleteProperty(document, 'execCommand')
+      })
+      await user.click(editor)
+      editor.setSelectionRange(caret, caret)
+      editor.dispatchEvent(createEvent.keyUp(editor, { key: 'ArrowLeft' }))
+      expect(
+        await screen.findByRole('option', { name: 'Subject Local variable' })
+      ).toBeVisible()
+      await user.keyboard('{Enter}')
+      expect(editor).toHaveValue(expected)
+      expect(source.value).toBe(expected)
+    }
+  )
+
+  it.for([
     { nodeTitle: 'CLIP Text Encode', title: 'text · CLIP Text Encode' },
     { nodeTitle: undefined, title: 'text' }
   ])('titles the dialog "$title"', async ({ nodeTitle, title }) => {

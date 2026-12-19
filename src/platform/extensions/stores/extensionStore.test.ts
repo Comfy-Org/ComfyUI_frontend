@@ -99,6 +99,13 @@ describe('extensionStore', () => {
     it.for([
       null,
       { id: 'missing-target', kind: 'hint', text: () => 'broken' },
+      {
+        id: 'invalid-trigger',
+        kind: 'text-completion',
+        target: { nodeType: 'TestNode', widgetName: 'prompt' },
+        trigger: { open: '', close: ']]' },
+        suggest: () => []
+      },
       { id: 'missing-callback', kind: 'hint', target: {} }
     ])('isolates malformed JavaScript augmentations: %j', (invalid) => {
       const store = useExtensionStore()

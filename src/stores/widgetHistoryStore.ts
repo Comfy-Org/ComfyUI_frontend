@@ -15,6 +15,7 @@ const NODE_HISTORY_WIDGET_TYPES: ReadonlySet<string> = new Set([
   'imagecrop',
   'lightinfo',
   'painter',
+  'promptcomposition',
   'range',
   'videoedit'
 ])

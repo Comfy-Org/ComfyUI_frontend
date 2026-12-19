@@ -1,4 +1,5 @@
 import { dynamicWidgets } from '@/core/graph/widgets/dynamicWidgets'
+import { usePromptCompositionWidget } from '@/components/promptComposition/usePromptCompositionWidget'
 import {
   addValueControlWidget as _addValueControlWidget,
   addValueControlWidgets as _addValueControlWidgets,
@@ -56,6 +57,9 @@ const transformWidgetConstructorV2ToV1 = (
 }
 
 export const ComfyWidgets = {
+  PROMPT_COMPOSITION: transformWidgetConstructorV2ToV1(
+    usePromptCompositionWidget()
+  ),
   INT: transformWidgetConstructorV2ToV1(useIntWidget()),
   FLOAT: transformWidgetConstructorV2ToV1(useFloatWidget()),
   BOOLEAN: transformWidgetConstructorV2ToV1(useBooleanWidget()),

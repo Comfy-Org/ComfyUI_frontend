@@ -82,7 +82,7 @@
     <TextareaAugmentations
       :element="textareaElement"
       :enabled="!isReadOnly"
-      :target="{ nodeType, widgetName: widgetName(widgetId) }"
+      :target="{ nodeType, widgetName: widgetName(widgetId), widgetId }"
       :value="text"
       teleported
     />
@@ -237,7 +237,11 @@ function openTextEditor() {
     readText: () => text.value,
     widgetLabel: displayName.value,
     nodeTitle,
-    augmentationTarget: { nodeType, widgetName: widgetName(widgetId) },
+    augmentationTarget: {
+      nodeType,
+      widgetName: widgetName(widgetId),
+      widgetId
+    },
     readOnly: () => isReadOnly.value,
     isInExperiment: canOpenPromptPanel.value,
     onEdit: (text) => (modelValue.value = text),

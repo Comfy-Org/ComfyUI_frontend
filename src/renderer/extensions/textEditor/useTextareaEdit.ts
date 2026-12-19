@@ -18,6 +18,12 @@ function sameSnapshot(current: TextSnapshot, previous: TextSnapshot): boolean {
   )
 }
 
+function insertText(text: string) {
+  return text
+    ? document.execCommand('insertText', false, text)
+    : document.execCommand('delete')
+}
+
 export function useTextareaEdit(
   element: () => HTMLTextAreaElement | HTMLInputElement | undefined,
   enabled: () => boolean
@@ -64,7 +70,7 @@ export function useTextareaEdit(
       return { ok: false, reason: 'unavailable' }
     input.focus()
     input.setSelectionRange(range.from, range.to)
-    const applied = document.execCommand('insertText', false, text)
+    const applied = insertText(text)
     if (!applied) input.setSelectionRange(previous.start, previous.end)
     return applied ? { ok: true } : { ok: false, reason: 'unavailable' }
   }
