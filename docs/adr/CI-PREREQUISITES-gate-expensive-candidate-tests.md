@@ -12,8 +12,8 @@ PR workflows start independently. A lint or Fallow failure can leave more than
 300 runner-minutes of frontend tests running on a revision with failed checks.
 The active main ruleset requires `lint-and-format`, `test`, `e2e-status`, and
 `website-e2e`. Moving jobs into reusable workflows changes their check names.
-Fallow is not in that required-context list; this prototype makes it an
-indirect merge prerequisite through `test` and `e2e-status`.
+Fallow is not in that required-context list; the gate makes it an indirect
+merge prerequisite through `test` and `e2e-status`.
 
 A September 2026 sample of recent PR runs found prerequisite failures, mostly
 Fallow, on revisions whose core test suites kept running. Those runs were a
@@ -25,14 +25,13 @@ the proposed turnaround experiments moved to [Linear](https://linear.app/comfyor
 
 ## Decision
 
-Prototype native `needs` dependencies in `CI: Tests E2E` for PRs and merge
-groups. Run lint/format/Knip/typechecks, Fallow, and the existing build in
+Use native `needs` dependencies in `CI: Tests E2E` for PRs and merge groups. Run lint/format/Knip/typechecks, Fallow, and the existing build in
 parallel. Only after they succeed, start frontend Playwright, Vitest, and the
 custom-node ecosystem matrix. Keep path filtering inside each suite.
 
-Treat this as a scheduling experiment, not a demonstrated improvement in
-turnaround. Playwright already depends on the build in the existing workflow.
-This prototype adds lint and Fallow dependencies, and makes unit and ecosystem
+This decision accepts the gate as it runs now. Whether it improves turnaround
+remains unmeasured. Playwright already depended on the build. The gate adds
+lint and Fallow dependencies, and makes unit and ecosystem
 tests wait for the build too. Preventing Playwright shards from starting after
 that build fails is not a new saving from this change.
 
@@ -46,7 +45,7 @@ Reject cross-workflow polling: it occupies idle runners and adds source-revision
 and rerun matching logic. Reject `workflow_run` for executing PR tests: it
 changes the event, ref, and permission boundary. A new umbrella workflow would
 also require migrating the E2E report consumers; retaining the existing entry
-point avoids that migration in this prototype.
+point avoids that migration.
 
 ### Shared capacity versus complete feedback
 
@@ -65,7 +64,7 @@ and summary jobs, not just the runtime of the cheap checks.
 
 Local lint and typechecks can reduce prerequisite failures, but they are not
 free for developers running many agents. Requiring them before a push moves
-compute and waiting to the development environment. This proposal does not
+compute and waiting to the development environment. This decision does not
 assume that every contributor can use local checks instead of CI.
 
 The following scheduling alternatives remain open for comparison:
@@ -75,7 +74,7 @@ The following scheduling alternatives remain open for comparison:
   reduction than gating all three suites.
 - Prioritize cheap checks over expensive work where runner scheduling permits.
   This could improve early feedback without suppressing later diagnostics;
-  this prototype does not provide that priority mechanism.
+  the gate does not provide that priority mechanism.
 - Start everything in parallel and cancel expensive work after a prerequisite
   fails. Passing candidates avoid the new dependency delay, but failing runs
   still consume capacity until cancellation and lose unfinished diagnostics.
@@ -200,7 +199,7 @@ coordinated run. No new key retroactively cancels those runs.
 - Required final checks still allocate runners after cancellation to reject
   incomplete results. A saturated runner queue can delay replacement runs.
 - Website, billing, Storybook, performance, post-merge, and manual workflows
-  remain independent in this first prototype. Browser-based custom-node tests
+  remain independent. Browser-based custom-node tests
   are already nightly/manual-only and remain unchanged.
 
 ## Notes
