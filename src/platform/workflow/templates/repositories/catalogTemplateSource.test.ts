@@ -1,5 +1,8 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
+import { api } from '@/scripts/api'
+import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import {
   fetchCatalogTemplateIndex,
   fetchCatalogTemplatePage
@@ -188,6 +191,50 @@ describe('catalogTemplateSource', () => {
         expect(fetchMock.mock.calls[0][1]?.headers).toEqual({
           'Comfy-Usage-Source': usageSource
         })
+      }
+    )
+  })
+
+  describe("with Cloud's ComfyUI version", () => {
+    async function requestWith(
+      distribution: string,
+      comfyuiVersion: string | undefined
+    ) {
+      vi.spyOn(api, 'getSystemStats').mockReturnValue(new Promise(() => {}))
+      useSystemStatsStore().systemStats =
+        comfyuiVersion === undefined
+          ? null
+          : fromPartial({ system: { comfyui_version: comfyuiVersion } })
+      vi.stubGlobal('__DISTRIBUTION__', distribution)
+      vi.resetModules()
+      const source = await import('./catalogTemplateSource')
+      respond(200, page)
+      await source.fetchCatalogTemplatePage(
+        {},
+        'en',
+        new AbortController().signal
+      )
+      respond(200, fullList)
+      await source.fetchCatalogTemplateIndex('en', new AbortController().signal)
+      return fetchMock.mock.calls.map(([input]) =>
+        new URL(String(input), 'https://cloud.comfy.org').searchParams.get(
+          'comfyui_version'
+        )
+      )
+    }
+
+    it.for([
+      { distribution: 'cloud', version: 'v0.3.60', sent: '0.3.60' },
+      { distribution: 'cloud', version: '0.3.60', sent: '0.3.60' },
+      { distribution: 'cloud', version: undefined, sent: null },
+      { distribution: 'cloud', version: '0.3.60-rc1', sent: null },
+      { distribution: 'cloud', version: 'v0.3', sent: null },
+      { distribution: 'localhost', version: '0.3.60', sent: null },
+      { distribution: 'desktop', version: '0.3.60', sent: null }
+    ])(
+      'sends comfyui_version $sent on $distribution when the server runs $version',
+      async ({ distribution, version, sent }) => {
+        expect(await requestWith(distribution, version)).toEqual([sent, sent])
       }
     )
   })

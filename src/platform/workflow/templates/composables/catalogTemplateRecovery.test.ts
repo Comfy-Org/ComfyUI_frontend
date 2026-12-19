@@ -14,6 +14,9 @@ import type { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { effectScope, ref } from 'vue'
 import type { EffectScope } from 'vue'
 
+import { api } from '@/scripts/api'
+import { useSystemStatsStore } from '@/stores/systemStatsStore'
+
 type FlagCallback = (
   flags: string[],
   variants: Record<string, unknown>,
@@ -119,6 +122,8 @@ describe('catalog templates recovery after a fallback', () => {
   })
 
   beforeEach(() => {
+    vi.spyOn(api, 'getSystemStats').mockReturnValue(new Promise(() => {}))
+    useSystemStatsStore()
     mocks.flagOn = true
     mocks.onFeatureFlags.mockClear()
     vi.useFakeTimers()
