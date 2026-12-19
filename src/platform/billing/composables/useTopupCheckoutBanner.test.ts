@@ -44,19 +44,25 @@ describe.for([
   async function triggerTwoReads() {
     const enabled = ref(true)
     const scope = effectScope()
-    scope.run(() => useBanner(enabled))
-    await vi.waitFor(() =>
-      expect(billingApi.listTopupCheckouts).toHaveBeenCalledOnce()
-    )
-    enabled.value = false
-    await nextTick()
-    enabled.value = true
-    await vi.waitFor(() =>
-      expect(billingApi.listTopupCheckouts).toHaveBeenCalledTimes(2)
-    )
-    await vi.waitFor(() => expect(reportError).toHaveBeenCalled())
-    await new Promise((resolve) => setTimeout(resolve))
-    scope.stop()
+    try {
+      scope.run(() => useBanner(enabled))
+      await vi.waitFor(() =>
+        expect(billingApi.listTopupCheckouts).toHaveBeenCalledOnce()
+      )
+      enabled.value = false
+      await nextTick()
+      enabled.value = true
+      await vi.waitFor(() =>
+        expect(billingApi.listTopupCheckouts).toHaveBeenCalledTimes(2)
+      )
+      await Promise.allSettled(
+        vi
+          .mocked(billingApi.listTopupCheckouts)
+          .mock.results.map((result) => result.value)
+      )
+    } finally {
+      scope.stop()
+    }
   }
 
   it('keeps an unanswered list read out of Sentry', async () => {
