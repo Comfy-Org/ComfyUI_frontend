@@ -72,7 +72,6 @@ export function showInput(node: LGraphNode, name: string): boolean {
   return setInputHidden({ node, input: findInput(node, name), hidden: false })
 }
 
-/** Clears Hide on an input that has just gained a cable, floating or not. */
 export function showInputIfCabled(node: LGraphNode, slot: number): void {
   if (hasCable(node, slot))
     setInputHidden({ node, input: node.inputs[slot], hidden: false })
