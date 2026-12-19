@@ -12,14 +12,20 @@ function widgetSearchFields(widget: IBaseWidget): string[] {
   ]
 }
 
-/** Returns the entries whose widget name, label, type, or value matches the query, in input order. */
+/**
+ * Returns the entries whose widget name, label, type, or value matches the
+ * query, in input order. Also matches the node title when `nodeTitleOf` is given.
+ */
 export function searchWidgets<T extends { widget: IBaseWidget }>(
   list: T[],
-  query: string
+  query: string,
+  nodeTitleOf?: (item: T) => string
 ): T[] {
   const matches = createTermMatcher(query)
   if (!matches) return list
-  return list.filter((item) => matches(widgetSearchFields(item.widget)))
+  return list.filter((item) =>
+    matches([...widgetSearchFields(item.widget), nodeTitleOf?.(item) ?? ''])
+  )
 }
 
 /** Returns whole nodes whose title matches the query, and other nodes trimmed to their matching widgets, in input order. */

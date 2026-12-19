@@ -1,10 +1,12 @@
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { defineComponent, markRaw, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import en from '@/locales/en/main.json'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'
 import type { ControlOptions } from '@/core/graph/widgets/controlWidget'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
@@ -233,6 +235,23 @@ describe('WidgetWithControl', () => {
     await nextTick()
 
     expect(control.value).toBe('fixed')
+  })
+
+  it('records the chosen mode for undo', async () => {
+    const { widgetId, control } = makeControlWidget('randomize')
+    const recordedModes: unknown[] = []
+    useWorkflowStore().activeWorkflow = fromPartial({
+      changeTracker: {
+        captureCanvasState: () => recordedModes.push(control.value)
+      }
+    })
+    mount(widgetId)
+
+    const user = userEvent.setup()
+    await user.click(screen.getByTestId('control-button'))
+    await user.click(screen.getByTestId('set-fixed'))
+
+    expect(recordedModes).toEqual(['fixed'])
   })
 
   it('does not call update on initial mount', () => {

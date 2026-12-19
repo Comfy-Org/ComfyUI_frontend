@@ -2,15 +2,13 @@
 import { computed } from 'vue'
 import type { Component } from 'vue'
 
-import { PopoverArrow, PopoverRoot, PopoverTrigger } from 'reka-ui'
-
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { widgetControl } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import ValueControlButton from './ValueControlButton.vue'
-import ValueControlPopover from './ValueControlPopover.vue'
+import ValueControlPicker from './ValueControlPicker.vue'
 
 const { widgetId, displayLabel, component } = defineProps<{
   widgetId: WidgetId
@@ -24,7 +22,10 @@ const controlModes = computed(() => widgetControl(widgetId)?.modes ?? [])
 
 const controlModel = computed({
   get: () => widgetControl(widgetId)?.value,
-  set: (mode) => widgetControl(widgetId)?.update(mode)
+  set: (mode) => {
+    widgetControl(widgetId)?.update(mode)
+    useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+  }
 })
 </script>
 <template>
@@ -36,26 +37,19 @@ const controlModel = computed({
     :display-label
   >
     <template #between>
-      <PopoverRoot v-if="controlModel">
-        <PopoverTrigger as-child>
-          <ValueControlButton
-            :mode="controlModel"
-            class="mx-1 self-center"
-            @pointerdown.stop
-            @pointermove.stop
-            @pointerup.stop
-          />
-        </PopoverTrigger>
-        <PopoverContent
-          align="start"
-          :side-offset="5"
-          dismiss-on-viewport-change
-          class="w-auto overflow-visible rounded-lg border-border/50 p-2 shadow-sm"
-        >
-          <ValueControlPopover v-model="controlModel" :modes="controlModes" />
-          <PopoverArrow class="fill-background stroke-border/50" />
-        </PopoverContent>
-      </PopoverRoot>
+      <ValueControlPicker
+        v-if="controlModel"
+        v-model="controlModel"
+        :modes="controlModes"
+      >
+        <ValueControlButton
+          :mode="controlModel"
+          class="mx-1 self-center"
+          @pointerdown.stop
+          @pointermove.stop
+          @pointerup.stop
+        />
+      </ValueControlPicker>
     </template>
   </component>
 </template>
