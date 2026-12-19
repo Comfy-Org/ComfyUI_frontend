@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import cloudUsage from '@e2e/fixtures/data/nodes2CloudNodeUsage.json' with { type: 'json' }
+import { STAND_IN_TYPE } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
 
 type SelectionReason =
   | 'known broken on Nodes 2.0'
@@ -30,6 +31,17 @@ const SAMPLE_PER_PACK = 5
 const MAX_PER_PACK = 60
 const SCRIPT_EXTENSIONS = ['.js', '.mjs']
 const SKIPPED_FOLDERS = new Set(['node_modules', '.git', 'docs', 'tests'])
+/** The pack's node types the baseline records as broken; a stand-in's entry names the node it stands in for. */
+export const knownBrokenTypes = (
+  entries: readonly { pack: string; type: string; status: string }[],
+  pack: string
+) =>
+  new Set(
+    entries
+      .filter((entry) => entry.pack === pack && entry.status === 'broken')
+      .map((entry) => entry.type.replace(STAND_IN_TYPE, ''))
+  )
+
 export function selectSurveyTypes(input: SelectionInput): SelectedType[] {
   const chosen = new Map<string, SelectedType>()
   const add = (type: string, reason: SelectionReason) => {

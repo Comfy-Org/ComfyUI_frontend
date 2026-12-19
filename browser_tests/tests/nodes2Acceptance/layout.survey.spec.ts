@@ -20,6 +20,7 @@ import {
 } from '@e2e/fixtures/helpers/nodes2SurveyProbeFixture'
 import {
   cloudUsersByType,
+  knownBrokenTypes,
   packScriptStrings,
   selectSurveyTypes
 } from '@e2e/fixtures/helpers/nodes2SurveySelection'
@@ -43,18 +44,13 @@ function typesToSurvey(
       cloudUsers: cloudUsersByType.get(type) ?? 0
     }))
   const { strings, hasScripts } = packScriptStrings(directory)
-  const knownBroken = new Set(
-    layoutBaseline.entries
-      .filter((entry) => entry.pack === directory && entry.status === 'broken')
-      .map((entry) => entry.type)
-  )
   return selectSurveyTypes({
     types,
     frontendOnly,
     scriptStrings: strings,
     cloudUsers: cloudUsersByType,
     hasScripts,
-    knownBroken
+    knownBroken: knownBrokenTypes(layoutBaseline.entries, directory)
   })
 }
 const surveyedPacks = packData.packs.filter(

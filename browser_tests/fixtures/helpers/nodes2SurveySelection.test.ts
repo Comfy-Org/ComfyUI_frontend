@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { SelectionInput } from '@e2e/fixtures/helpers/nodes2SurveySelection'
 import {
+  knownBrokenTypes,
   selectSurveyTypes,
   stringLiterals
 } from '@e2e/fixtures/helpers/nodes2SurveySelection'
@@ -60,6 +61,19 @@ describe('selectSurveyTypes', () => {
       type: 'Zeta',
       reasons: ['known broken on Nodes 2.0']
     })
+  })
+
+  it("surveys the node a broken stand-in stands in for, but not another pack's or a by-design entry's", () => {
+    expect(
+      knownBrokenTypes(
+        [
+          { pack: 'pack', type: 'Zeta (Compat)', status: 'broken' },
+          { pack: 'pack', type: 'Eta', status: 'by-design' },
+          { pack: 'other', type: 'Beta', status: 'broken' }
+        ],
+        'pack'
+      )
+    ).toEqual(new Set(['Zeta']))
   })
 
   it('samples a pack whose scripts name none of its nodes', () => {
