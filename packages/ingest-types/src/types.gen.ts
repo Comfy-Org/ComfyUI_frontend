@@ -657,7 +657,7 @@ export type AgentLlmError = {
      */
     message: string
     /**
-     * Set only on the proxy's admission refusals: the capacity wait (`queue_full`, `queue_position`, `user_inflight`, `workspace_inflight` or `lease_capped`) or the pause (`agent_paused` or `workspace_paused`). Absent on Anthropic's own errors.
+     * Set only on the proxy's own refusals: the capacity wait (`queue_full`, `queue_position`, `user_inflight`, `workspace_inflight` or `lease_capped`), the pause (`agent_paused` or `workspace_paused`), or a CSAM 403 `content_restricted` (`csam_known`, `csam_turn_stopped` or `csam_unscannable`). Absent on Anthropic's own errors.
      */
     reason?: string
     /**
@@ -2117,12 +2117,12 @@ export type AutoReloadSettingsRequest = {
 }
 
 /**
- * Did auto top-up turn on with a purchase sent with auto_top_up; absent otherwise, so absence is not "off". pending: payment or activation has not finished; keep polling. on: on with auto_top_up's settings. failed: payment and credits stand but auto top-up did not turn on; send the owner to set it up in Billing. not_attempted: the payment did not succeed (or the checkout expired). Not the current status; read GET /api/billing/auto-reload.
+ * Did auto top-up turn on with a purchase sent with auto_top_up; absent otherwise, so absence is not "off". pending: payment or activation has not finished; keep polling. on: on with auto_top_up's settings. failed: payment and credits stand but this purchase did not enable auto top-up. Direct the owner to set it up in Billing unless auto_top_up_activation_reason is consent_changed. In that case, explain that the terms changed without prompting the owner to re-enable it. not_attempted: the payment did not succeed (or the checkout expired). Read GET /api/billing/auto-reload for the current status.
  */
 export type AutoTopUpActivation = 'pending' | 'on' | 'failed' | 'not_attempted'
 
 /**
- * Only when auto_top_up_activation is failed. An auto_top_up_setup reason (GET /api/billing/capabilities) or activation_error. For support and analytics, not copy.
+ * Only when auto_top_up_activation is failed. A setup reason, activation_error or consent_changed. For consent_changed the terms changed during checkout. Never display a raw code.
  */
 export type AutoTopUpActivationReason = string
 
@@ -6272,7 +6272,7 @@ export type CloudWorkflowCompatibility = {
   /**
    * The posted models Comfy Cloud's model list does not have in the posted folder and, for a signed-in caller, whose upload a run would pick (the newest with that name among the caller's own uploads and the public model catalog) is not in the posted folder either, in the order they were posted. A value VAELoader offers that is not a file in `vae` (`pixel_space`, a TAESD name), posted under `vae`, is not listed when the VAELoader a browser on Comfy Cloud (no pick) is served lists it. Absent when the request has no `models`.
    */
-  missing_models?: Array<CompatibilityModel>
+  missing_models?: Array<MissingCompatibilityModel>
   /**
    * The posted node types a browser on Comfy Cloud (no pick) is not served, hidden ones included, in the order they were posted.
    */
@@ -6280,7 +6280,7 @@ export type CloudWorkflowCompatibility = {
 }
 
 /**
- * A model file and the ComfyUI model folder it is read from.
+ * A model loader value and the ComfyUI model folder its input reads.
  */
 export type CompatibilityModel = {
   /**
@@ -6288,7 +6288,7 @@ export type CompatibilityModel = {
    */
   folder: string
   /**
-   * The file name, such as `sd_xl_base_1.0.safetensors`.
+   * The loader value, such as `sd_xl_base_1.0.safetensors` or `pixel_space`.
    */
   name: string
 }
@@ -8899,6 +8899,24 @@ export type Member = {
    * Whether this member is a Workspace admin: a member who may create projects, act as Project admin in every project other than the default, and invite and remove ordinary members. `role` stays `member`. Absent where Projects is not enabled for the workspace, which reads as false. It does not answer whether the member may manage billing or change roles; only an owner may.
    */
   workspace_admin?: boolean
+}
+
+/**
+ * A missing model loader value and how to address it in Run on Comfy Cloud.
+ */
+export type MissingCompatibilityModel = {
+  /**
+   * The posted ComfyUI model folder.
+   */
+  folder: string
+  /**
+   * The posted model loader value.
+   */
+  name: string
+  /**
+   * True directs Run on Comfy Cloud to Deploy because this value is supplied by the loader rather than by a file in the posted folder (for example, a missing VAELoader TAESD value in `vae`). False directs the editor to the missing-models card; upload eligibility still depends on the file, folder, and workspace. Current servers include this field on every entry. When an older server omits it, the resolution is unknown.
+   */
+  requires_deployment?: boolean
 }
 
 /**
@@ -11875,6 +11893,22 @@ export type TopupPurchase = {
    */
   auto_top_up?: TopupAutoTopUpSettings
   /**
+   * Outcome of hosted enrollment, independent of the credit grant.
+   */
+  auto_top_up_activation?: 'pending' | 'on' | 'failed' | 'not_attempted'
+  /**
+   * Only on failed enrollment. consent_changed means a later settings, default card or spending limit change prevented activation. The credit purchase succeeded. Use the generic message for an absent or unrecognized reason.
+   */
+  auto_top_up_activation_reason?: 'consent_changed'
+  /**
+   * Present only for a fresh purchase eligible for hosted enrollment. A token is valid only for hosted checkout. Echo only after explicit confirmation of these exact terms.
+   */
+  auto_top_up_consent_token?: string
+  /**
+   * True asks to save the paid card as the default for future reloads. False uses the existing default card.
+   */
+  auto_top_up_save_card?: boolean
+  /**
    * The latest payment attempt; read GET /api/billing/ops/{id} for its details.
    */
   billing_op_id?: string
@@ -11882,6 +11916,10 @@ export type TopupPurchase = {
    * The latest attempt's operation status.
    */
   billing_op_status?: string
+  /**
+   * Monthly limit in cents fixed at purchase creation, including tax on automatic reloads. Present only on purchases bound to hosted enrollment. These purchases can never use in-page payment, even after a tax rollback. If the current quote no longer requires hosted checkout, start a new purchase. Keep the original monthly_budget_cents omission on submit.
+   */
+  effective_monthly_budget_cents?: number
   expires_at: string
   purchase_id: string
   /**
@@ -13754,7 +13792,7 @@ export type AgentLlmChatCompletionsErrors = {
    */
   402: AgentAdmissionError
   /**
-   * Refused, with one of two bodies. ErrorResponse: an ingest refusal of a request that changes data (see SessionWriteForbidden). AgentLLMOpenAIError: the LLM proxy does not serve this caller in this request format; today it refuses every local caller with `error.type` `permission_error`, so nothing ran and nothing was spent. Read it as "not served on this target", not as a credential problem.
+   * Refused, with one of two bodies. ErrorResponse: an ingest refusal of a request that changes data (see SessionWriteForbidden). AgentLLMOpenAIError: the LLM proxy does not serve this caller in this request format; today it refuses every local caller with `error.type` `permission_error`, so nothing ran and nothing was spent. Read it as "not served on this target", not as a credential problem. The LLM proxy also answers 403 with `error.type` `permission_error` and message `content_restricted` (reason `csam_known`, `csam_turn_stopped` or `csam_unscannable`) when the round carries a known CSAM image, an image link, file part or repeated key the scan cannot check, or its turn was stopped after a match (BE-25688, off by default): nothing was forwarded, and the turn must end without a retry or another model.
    */
   403: ErrorResponse | AgentLlmOpenAiError
   /**
@@ -13923,7 +13961,7 @@ export type AgentLlmResponsesErrors = {
    */
   402: AgentAdmissionError
   /**
-   * Refused, with one of two bodies. ErrorResponse: an ingest refusal of a request that changes data (see SessionWriteForbidden). AgentLLMOpenAIError: the LLM proxy does not serve this caller in this request format; today it refuses every local caller with `error.type` `permission_error`, so nothing ran and nothing was spent. Read it as "not served on this target", not as a credential problem.
+   * Refused, with one of two bodies. ErrorResponse: an ingest refusal of a request that changes data (see SessionWriteForbidden). AgentLLMOpenAIError: the LLM proxy does not serve this caller in this request format; today it refuses every local caller with `error.type` `permission_error`, so nothing ran and nothing was spent. Read it as "not served on this target", not as a credential problem. The LLM proxy also answers 403 with `error.type` `permission_error` and message `content_restricted` (reason `csam_known`, `csam_turn_stopped` or `csam_unscannable`) when the round carries a known CSAM image, an image link, file part or repeated key the scan cannot check, or its turn was stopped after a match (BE-25688, off by default): nothing was forwarded, and the turn must end without a retry or another model.
    */
   403: ErrorResponse | AgentLlmOpenAiError
   /**
@@ -19598,7 +19636,7 @@ export type CreateTopupCheckoutErrors = {
    */
   404: ErrorResponse
   /**
-   * Checkout cannot proceed. `TOPUP_CHECKOUT_BUSY` means retry shortly; `TOPUP_CHECKOUT_NOT_PAYABLE` requires a new purchase key.
+   * Checkout cannot proceed. `TOPUP_CHECKOUT_BUSY` means retry shortly. `TOPUP_CHECKOUT_NOT_PAYABLE` requires a new purchase key. `TOPUP_ENROLLMENT_PURCHASE_REQUIRED` requires a purchase with confirmed auto top-up terms.
    */
   409: ErrorResponse
   /**
@@ -19631,11 +19669,15 @@ export type CreateTopupCheckoutResponse2 =
 export type PurchaseTopupCheckoutData = {
   body: CreateTopupCheckoutRequest & {
     /**
+     * Required with auto_top_up on fresh purchases. Echo the purchase's token only after explicitly confirming the card, threshold, target and tax-inclusive monthly limit.
+     */
+    auto_top_up_consent_token?: string
+    /**
      * Ignored. Billing derives the Stripe key from the purchase.
      */
     idempotency_key?: string
     /**
-     * The open purchase. Its amount must match and it must have no payment attempts or auto top-up enrollment.
+     * The open purchase. Its amount and any auto top-up enrollment must match. No prior payment attempts are allowed.
      */
     purchase_id: string
   }

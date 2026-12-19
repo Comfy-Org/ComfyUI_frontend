@@ -35,7 +35,8 @@
         v-model:date-filter="dateFilter"
         v-model:media-type-filters="mediaTypeFilters"
         :show-filters="isCloud && flags.assetsEnabled"
-        :show-generation-time-sort="activeTab === 'output'"
+        :show-sort-options="isCloud || isServerSorted"
+        :show-generation-time-sort="activeTab === 'output' && !isServerSorted"
       />
     </template>
     <template #body>
@@ -189,15 +190,20 @@ import type {
   MediaAssetGridMode,
   MediaAssetViewMode
 } from '@/platform/assets/components/mediaAssetViewOptions'
-import { getAssetType } from '@/platform/assets/adapters/outputAssetMappers'
+import {
+  getAssetType,
+  isGeneratedTempOutput
+} from '@/platform/assets/adapters/outputAssetMappers'
 import { useAssetDetails } from '@/platform/assets/composables/useAssetDetails'
 import { useAssetGridSelection } from '@/platform/assets/composables/useAssetGridSelection'
 import { useAssetSelection } from '@/platform/assets/composables/useAssetSelection'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import { useMediaAssetFiltering } from '@/platform/assets/composables/useMediaAssetFiltering'
+import { useServerSortedAssets } from '@/platform/assets/composables/useServerSortedAssets'
 import { useOutputStacks } from '@/platform/assets/composables/useOutputStacks'
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
+import type { MediaAssetSortOption } from '@comfyorg/assets-core/media'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 import {
@@ -376,10 +382,17 @@ const {
   exportMultipleWorkflows
 } = useMediaAssetActions()
 
-const currentAssets = computed(() =>
-  activeTab.value === 'input'
-    ? assetsStore.inputAssets
-    : assetsStore.outputAssets
+const sortBy = ref<MediaAssetSortOption>('newest')
+const isServerSorted = computed(
+  () => flags.assetsEnabled && flags.assetManagementEnabled
+)
+const sortedAssets = useServerSortedAssets(activeTab, sortBy, isServerSorted)
+const currentAssets = computed(
+  () =>
+    sortedAssets.value ??
+    (activeTab.value === 'input'
+      ? assetsStore.inputAssets
+      : assetsStore.outputAssets)
 )
 const loading = computed(() => toValue(currentAssets.value.isLoading))
 const mediaAssets = computed(() => toValue(currentAssets.value.items))
@@ -446,8 +459,11 @@ const baseAssets = computed(() => {
 })
 
 // Use media asset filtering composable
-const { searchQuery, sortBy, dateFilter, mediaTypeFilters, filteredAssets } =
-  useMediaAssetFiltering(baseAssets)
+const { searchQuery, dateFilter, mediaTypeFilters, filteredAssets } =
+  useMediaAssetFiltering(baseAssets, {
+    sortBy,
+    isSorted: () => isServerSorted.value && !isInFolderView.value
+  })
 
 const {
   assetItems: listViewAssetItems,
@@ -550,7 +566,9 @@ const assetDetails = useAssetDetails(
   detailsAssets,
   () => loading.value || isFolderLoading.value,
   {
-    hasMore: () => canLoadMoreAssets.value && sortBy.value === 'newest',
+    hasMore: () =>
+      canLoadMoreAssets.value &&
+      (isServerSorted.value || sortBy.value === 'newest'),
     loadMore: () => currentAssets.value.loadMore()
   }
 )
@@ -576,7 +594,7 @@ watch(
     // Clear search when switching tabs
     searchQuery.value = ''
     // Reset pagination state when tab changes
-    void refreshAssets()
+    if (!sortedAssets.value) void refreshAssets()
   },
   { immediate: true }
 )
@@ -594,12 +612,18 @@ function handleAssetSelectionToggle(asset: AssetItem) {
   toggleAssetSelection(asset, index, visibleAssets.value)
 }
 
+function isJobOutput(asset: AssetItem) {
+  return (
+    getAssetType(asset.tags) === 'output' ||
+    (isServerSorted.value && isGeneratedTempOutput(asset))
+  )
+}
+
 function canDeleteAsset(asset: AssetItem) {
-  const assetType = getAssetType(asset.tags)
   return (
     canDeleteInCurrentTab.value &&
     canRemove(asset) &&
-    (assetType === 'output' || (assetType === 'input' && isCloud))
+    (isJobOutput(asset) || isCloud)
   )
 }
 
@@ -722,7 +746,10 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
     const hasWorkflow =
       assetType === 'output' ||
       (assetType === 'input' && supportsWorkflowMetadata(asset.name))
-    const hasJobId = assetType !== 'input'
+    const hasJobId =
+      assetType === 'output' ||
+      (isJobOutput(asset) &&
+        !!getOutputAssetMetadata(asset.user_metadata)?.jobId)
     contextMenuItems.value = [
       {
         label: t('mediaAsset.actions.inspect'),

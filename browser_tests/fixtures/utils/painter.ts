@@ -1,5 +1,38 @@
-import type { Locator, Page } from '@playwright/test'
+import type { Locator, Page, Request } from '@playwright/test'
 import type { TestGraphAccess } from '@e2e/types/globals'
+
+async function uploadedImageBase64(upload: Request): Promise<string> {
+  const body = upload.postDataBuffer()
+  if (!body) throw new Error('Upload request has no body')
+  const form = await new Response(new Uint8Array(body), {
+    headers: { 'content-type': upload.headers()['content-type'] ?? '' }
+  }).formData()
+  const image = form.get('image')
+  if (!(image instanceof Blob)) throw new Error('Upload has no image file')
+  return Buffer.from(await image.arrayBuffer()).toString('base64')
+}
+
+export async function uploadHasPaintedPixels(
+  page: Page,
+  upload: Request
+): Promise<boolean> {
+  const base64 = await uploadedImageBase64(upload)
+  return page.evaluate(async (png) => {
+    const bytes = Uint8Array.from(atob(png), (char) => char.charCodeAt(0))
+    const bitmap = await createImageBitmap(
+      new Blob([bytes], { type: 'image/png' })
+    )
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return false
+    ctx.drawImage(bitmap, 0, 0)
+    const { data } = ctx.getImageData(0, 0, bitmap.width, bitmap.height)
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i] > 0) return true
+    }
+    return false
+  }, base64)
+}
 
 export async function drawStroke(
   page: Page,

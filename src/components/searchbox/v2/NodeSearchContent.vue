@@ -176,7 +176,10 @@ import {
   isEssentialNode,
   NodeSourceType
 } from '@/types/nodeSource'
-import type { OptionFilter, OptionFilterWithValue } from '@/utils/rankedSearch'
+import type {
+  OptionFilter,
+  OptionFilterWithValue
+} from '@/platform/searchRanking/rankedSearch'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const RESULT_ROW_HEIGHT_REM = 3.5

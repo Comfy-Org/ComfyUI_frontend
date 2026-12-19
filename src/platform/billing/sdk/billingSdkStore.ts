@@ -89,12 +89,14 @@ import {
 } from './subscriptionOperationView'
 import type {
   HostedCheckoutSession,
+  OpenedTopupPurchase,
   TopupQuoteFacts
 } from './topupOperationView'
 import {
   declineDetail,
   projectHostedTopupCheckoutResult,
   projectTopupOperation,
+  projectTopupPurchaseReceipt,
   projectTopupResult
 } from './topupOperationView'
 import { createWebSessionBillingSession } from './webSessionBillingSession'
@@ -435,24 +437,47 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
   ): Promise<TopupQuoteFacts | null> {
     const quoted = await sdk.topup.quoteTopup({ amountCents, signal })
     if (quoted.status !== 'ok') return null
-    const { credits, paymentMethodConfigurationId, balanceAfter } = quoted.value
-    const paymentConfigured = paymentMethodConfigurationId !== undefined
-    return balanceAfter === undefined
-      ? { credits, paymentConfigured }
-      : { credits, paymentConfigured, balanceAfter }
+    const {
+      credits,
+      paymentMethodConfigurationId,
+      balanceAfter,
+      hostedCheckoutRequired
+    } = quoted.value
+    return {
+      credits,
+      paymentConfigured: paymentMethodConfigurationId !== undefined,
+      ...(balanceAfter === undefined ? {} : { balanceAfter }),
+      ...(hostedCheckoutRequired === undefined
+        ? {}
+        : { hostedCheckoutRequired })
+    }
+  }
+
+  async function readTopupPurchaseReceipt(
+    purchaseId: string,
+    signal: AbortSignal
+  ) {
+    const read = await sdk.topup.readTopupPurchase(purchaseId, signal)
+    return read.status === 'ok' && read.value.purchaseId === purchaseId
+      ? projectTopupPurchaseReceipt(read.value)
+      : undefined
   }
 
   async function openTopupPurchase(
     amountCents: number,
     signal: AbortSignal,
     autoTopUp: TopupAutoTopUpSettings | undefined
-  ): Promise<string | undefined> {
+  ): Promise<OpenedTopupPurchase | undefined> {
     const opened = await sdk.topup.createTopupPurchase({
       amountCents,
       signal,
       ...(autoTopUp === undefined ? {} : { autoTopUp })
     })
-    return opened.status === 'ok' ? opened.value.purchaseId : undefined
+    if (opened.status !== 'ok') return undefined
+    return {
+      purchaseId: opened.value.purchaseId,
+      offersEnrollment: Boolean(opened.value.autoTopUpConsentToken?.trim())
+    }
   }
 
   async function createHostedTopupCheckout(
@@ -689,6 +714,7 @@ export const useBillingSdkStore = defineStore('billingSdk', () => {
     createTopup,
     createHostedTopupCheckout,
     openTopupPurchase,
+    readTopupPurchaseReceipt,
     quoteTopup,
     subscribe,
     previewSubscribe,

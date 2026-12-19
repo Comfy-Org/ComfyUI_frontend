@@ -373,6 +373,12 @@ export function useFeatureFlags() {
         remoteConfig().billing_address_correction_enabled
       )
     },
+    get taxExemptionUploadEnabled() {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.TAX_EXEMPTION_UPLOAD_ENABLED,
+        remoteConfig().tax_exemption_upload_enabled
+      )
+    },
     /** Top-up, subscription and billing reads run on the billing SDK on Cloud. */
     get billingSdkRailEnabled() {
       return isCloud
@@ -511,6 +517,8 @@ export function startFeatureFlagTelemetry() {
         flags.billingAutoTopUpAtCheckoutEnabled,
       [ServerFeatureFlag.BILLING_ADDRESS_CORRECTION_ENABLED]:
         flags.billingAddressCorrectionEnabled,
+      [ServerFeatureFlag.TAX_EXEMPTION_UPLOAD_ENABLED]:
+        flags.taxExemptionUploadEnabled,
       [ServerFeatureFlag.UNIFIED_BILLING_SETTINGS]:
         flags.unifiedBillingSettingsEnabled,
       [ServerFeatureFlag.AUTO_TOP_UP_TAX_NOTICE_ENABLED]:

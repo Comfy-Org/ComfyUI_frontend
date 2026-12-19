@@ -115,6 +115,32 @@ describe('readAutoTopUpActivation', () => {
     expect(await outcome).toBeUndefined()
   })
 
+  it('keeps a fulfilled result through a later unavailable receipt during activation', async () => {
+    const read = vi
+      .fn<() => Promise<HostedTopupCheckout | undefined>>()
+      .mockResolvedValueOnce(checkout({ auto_top_up_activation: 'pending' }))
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValue(checkout({ auto_top_up_activation: 'on' }))
+    const outcome = readAutoTopUpActivation(read, new AbortController().signal)
+    await vi.runAllTimersAsync()
+
+    expect(await outcome).toMatchObject({ status: 'on' })
+    expect(read).toHaveBeenCalledTimes(3)
+  })
+
+  it('requests another receipt when payment is confirmed but credits are still applying at timeout', async () => {
+    const read = vi.fn<() => Promise<HostedTopupCheckout>>().mockResolvedValue(
+      checkout({
+        state: 'credits_applying',
+        auto_top_up_activation: 'pending'
+      })
+    )
+    const outcome = readAutoTopUpActivation(read, new AbortController().signal)
+    await vi.runAllTimersAsync()
+
+    expect(await outcome).toBe('retry')
+  })
+
   it('stops reading once the dialog lets go', async () => {
     const scope = new AbortController()
     const read = vi

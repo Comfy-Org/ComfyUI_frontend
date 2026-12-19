@@ -30,17 +30,24 @@ const BASE_PARAMS = {
   tags_none: ['missing']
 } satisfies ListAssetsData['query']
 
+const BACKOFF_MS = 2000
+
 function assetsQueryInternal(
   params: ListAssetsData['query'] = {},
   options: QueryOptions = {}
 ): AssetsList {
   const onError = options.onError ?? console.error
 
+  const sort = params.sort ?? BASE_PARAMS.sort
+  const order = params.order ?? 'desc'
+  const isByDate = sort === 'created_at'
+  const isNewestFirst = isByDate && order === 'desc'
+  let newestCheckedId: string | undefined
   let nextCursor: string | undefined
   const seenCursors = new Set<string | undefined>()
   let loadGeneration = 0
   const morePages = ref(true)
-  const backingOff = refAutoReset(false, 2000)
+  const backingOff = refAutoReset(false, BACKOFF_MS)
   const hasMore = computed(() => morePages.value && !backingOff.value)
   const items = ref<AssetItem[]>([])
 
@@ -91,6 +98,7 @@ function assetsQueryInternal(
   }
 
   function loadNew() {
+    if (!isNewestFirst) return enqueue('loadNew', refreshIfNew)
     return enqueue('loadNew', async function (signal: AbortSignal) {
       const knownIds = new Set(items.value.map((item) => item.id))
       const seenIds = new Set(knownIds)
@@ -123,10 +131,11 @@ function assetsQueryInternal(
     })
   }
 
-  async function doRefresh(signal: AbortSignal) {
+  async function doRefresh(signal: AbortSignal): Promise<boolean> {
     const hadMorePages = morePages.value
     const pageSize = params.limit ?? BASE_PARAMS.limit
-    const loadedCount = Math.max(items.value.length, 1)
+    const loadedCount =
+      Math.max(items.value.length, 1) + (hadMorePages ? 0 : pageSize)
     const refreshed = new Map<string, AssetItem>()
     const walkedCursors = new Set<string | undefined>()
     let cursor = params.after
@@ -143,7 +152,7 @@ function assetsQueryInternal(
       )
       if (!assetResponse) {
         morePages.value = hadMorePages
-        return
+        return false
       }
       for (const asset of assetResponse.assets) refreshed.set(asset.id, asset)
       walkedCursors.add(cursor)
@@ -159,6 +168,26 @@ function assetsQueryInternal(
     seenCursors.clear()
     for (const walked of walkedCursors) seenCursors.add(walked)
     morePages.value = !reachedEnd
+    return true
+  }
+
+  async function refreshIfNew(signal: AbortSignal) {
+    await until(backingOff).toBe(false, { timeout: BACKOFF_MS })
+    if (signal.aborted) return
+    const hadMorePages = morePages.value
+    if (isByDate && hadMorePages) return
+    const newest = await doQuery(
+      { after: undefined, limit: 1, sort: 'created_at', order: 'desc' },
+      signal
+    )
+    if (!newest) {
+      morePages.value = hadMorePages
+      return
+    }
+    const newestId = newest.assets.at(0)?.id
+    if (!newestId || newestId === newestCheckedId) return
+    const isListed = isByDate && items.value.some(({ id }) => id === newestId)
+    if (isListed || (await doRefresh(signal))) newestCheckedId = newestId
   }
 
   function removeStale(stale: string[]) {
@@ -197,7 +226,9 @@ function assetsQueryInternal(
     pendingRefresh ??= enqueueUpdate(async () => {
       await until(backingOff).toBe(false)
       pendingRefresh = undefined
-      await enqueue('refresh', doRefresh)
+      await enqueue('refresh', async (signal) => {
+        await doRefresh(signal)
+      })
     })
     return pendingRefresh
   }

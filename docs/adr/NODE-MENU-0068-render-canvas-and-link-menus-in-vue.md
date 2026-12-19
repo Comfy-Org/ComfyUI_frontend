@@ -55,7 +55,7 @@ menu actions on both paths.
 
 The Add Node submenu in the Vue menu opens with a search field that lists every
 matching node type across all categories. It uses `createTermSearch` from
-`src/base/common/termSearch.ts`, the same matcher as the combo widget's filter,
+`src/platform/searchRanking/termSearch.ts`, the same matcher as the combo widget's filter,
 and reaches the projected item through `setLegacyMenuFilter`. The native menu
 has no field.
 

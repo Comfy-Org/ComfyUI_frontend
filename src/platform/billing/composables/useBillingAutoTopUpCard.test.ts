@@ -225,6 +225,33 @@ describe('useBillingAutoTopUpCard across a workspace switch', () => {
   })
 })
 
+describe('useBillingAutoTopUpCard when access is revoked in the same workspace', () => {
+  let scope: EffectScope
+
+  afterEach(() => scope.stop())
+
+  it.for([401, 403])(
+    'drops the previous settings when a refresh answers %i',
+    async (status) => {
+      await switchBillingScope('actor-a', 'workspace-a')
+      vi.mocked(billingApi.getBillingAutoReload).mockResolvedValueOnce(
+        settingsWith('on')
+      )
+      scope = effectScope()
+      const card = scope.run(() => useBillingAutoTopUpCard())!
+      card.ensureRead()
+      await vi.waitFor(() => expect(card.state.value.kind).toBe('loaded'))
+
+      vi.mocked(billingApi.getBillingAutoReload).mockRejectedValueOnce(
+        new WorkspaceApiError('denied', status)
+      )
+      await card.retry()
+
+      expect(card.state.value.kind).toBe('unavailable')
+    }
+  )
+})
+
 describe('useBillingAutoTopUpCard while a billing operation holds the workspace', () => {
   let scope: EffectScope
 

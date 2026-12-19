@@ -1713,6 +1713,7 @@ export type {
   MediaQueryError,
   MediaWorkspaceId,
   Member,
+  MissingCompatibilityModel,
   ModelDownloadData,
   ModelDownloadFrame,
   ModelFile,

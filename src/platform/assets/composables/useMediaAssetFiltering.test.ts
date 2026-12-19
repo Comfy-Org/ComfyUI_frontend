@@ -403,6 +403,26 @@ describe('useMediaAssetFiltering', () => {
     })
   })
 
+  describe('assets that arrive sorted', () => {
+    it('keeps their order, also when a search matches some better than others', async () => {
+      const assets = ref<AssetItem[]>([
+        makeAsset({ id: 'typo', name: 'forrest.png', createTime: 1 }),
+        makeAsset({ id: 'other', name: 'city.png', createTime: 3 }),
+        makeAsset({ id: 'exact', name: 'forest.png', createTime: 2 })
+      ])
+      const { searchQuery, filteredAssets } = useMediaAssetFiltering(assets, {
+        isSorted: true
+      })
+      expect(ids(filteredAssets.value)).toEqual(['typo', 'other', 'exact'])
+
+      searchQuery.value = 'forest'
+
+      await vi.waitFor(() =>
+        expect(ids(filteredAssets.value)).toEqual(['typo', 'exact'])
+      )
+    })
+  })
+
   describe('state lifetime', () => {
     it('preserves applied filters across consumer remounts', () => {
       const assets = ref<AssetItem[]>([

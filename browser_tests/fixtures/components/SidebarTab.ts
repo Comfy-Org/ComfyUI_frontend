@@ -388,7 +388,7 @@ export class AssetsSidebarTab extends SidebarTab {
   public readonly gridLargeOption: Locator
   public readonly gridItems: Locator
 
-  // --- Sort options (cloud-only, shown inside settings popover) ---
+  // --- Sort options (shown inside settings popover) ---
   public readonly sortNewestFirst: Locator
   public readonly sortOldestFirst: Locator
   public readonly sortAToZ: Locator

@@ -127,12 +127,22 @@ function getDropIndicator(node: LGraphNode, id: WidgetId) {
   })
 }
 
+function nodeHasSurfacedErrors(node: LGraphNode): boolean {
+  const rootGraph = node.graph?.rootGraph
+  return (
+    !!rootGraph &&
+    !!executionErrorStore.diagnosticsFor(rootGraph).surfacedNodeErrors?.[
+      node.id
+    ]
+  )
+}
+
 function nodeToNodeData(node: LGraphNode, id: WidgetId) {
   const dropIndicator = getDropIndicator(node, id)
 
   return {
     ...node._state,
-    hasErrors: !!executionErrorStore.surfacedNodeErrors?.[node.id],
+    hasErrors: nodeHasSurfacedErrors(node),
     dropIndicator,
     onDragDrop: node.onDragDrop,
     onDragOver: node.onDragOver

@@ -1,4 +1,4 @@
-import { createTermMatcher } from '@/base/common/termSearch'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
 import type { NodeWidgetsListList } from './widgetSections'

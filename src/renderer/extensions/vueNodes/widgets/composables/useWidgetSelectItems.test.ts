@@ -4,7 +4,11 @@ import { computed, nextTick, ref } from 'vue'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { OwnershipOption } from '@comfyorg/assets-core/filtering'
 import { useWidgetSelectActions } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetSelectActions'
 import { useWidgetSelectItems } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetSelectItems'
@@ -289,6 +293,44 @@ describe('useWidgetSelectItems', () => {
         ])
       }
     )
+
+    it.for([
+      {
+        source: 'its own stored preview',
+        preview: { preview_id: 'mesh-thumb' },
+        expectedPreview: '/api/assets/mesh-thumb/content'
+      },
+      {
+        source: 'the preview URL of its stored preview',
+        preview: {
+          preview_id: 'mesh-thumb',
+          preview_url: '/view?filename=mesh-thumb.png&type=output'
+        },
+        expectedPreview: '/api/view?filename=mesh-thumb.png&type=output'
+      },
+      {
+        source: 'no stored preview',
+        preview: { preview_url: '/api/view?filename=tiger.glb&type=input' },
+        expectedPreview: ''
+      }
+    ])('previews a 3D row from $source', ({ preview, expectedPreview }) => {
+      storeAssets.input = [
+        makeAsset('mesh-0', 'tiger.glb', {
+          metadata: { kind: 'mesh' },
+          ...preview
+        })
+      ]
+      const { dropdownItems } = useWidgetSelectItems(
+        createDefaultOptions({
+          assetKind: () => 'mesh' as const,
+          modelValue: ref(undefined)
+        })
+      )
+
+      expect(pagedItems(dropdownItems.value)).toMatchObject([
+        { id: 'mesh-0', preview_url: expectedPreview }
+      ])
+    })
 
     it('annotates output assets with [output]', async () => {
       storeAssets.flatOutput = [makeOutput('out-1', 'kept.png')]
@@ -667,6 +709,14 @@ describe('useWidgetSelectItems', () => {
   })
 
   describe('missing-media placeholder suppression', () => {
+    let rootId: RootGraphId
+
+    beforeEach(() => {
+      const rootGraph = new LGraph()
+      useCanvasStore().currentGraph = rootGraph
+      rootId = toRootGraphId(rootGraph.id)
+    })
+
     it.for([
       { value: 'same.png', kept: 'same.png [output]' },
       { value: 'same.png [output]', kept: 'same.png' }
@@ -682,7 +732,7 @@ describe('useWidgetSelectItems', () => {
           pagedItems(dropdownItems.value).map((item) => item.name)
         ).toEqual(['same.png', 'same.png [output]'])
 
-        useMissingMediaStore().setMissingMedia([
+        useMissingMediaStore().setMissingMedia(rootId, [
           {
             nodeId: '7',
             nodeType: 'LoadImage',
@@ -704,7 +754,7 @@ describe('useWidgetSelectItems', () => {
       const modelValue = ref<string | undefined>('gone.png [output]')
 
       const store = useMissingMediaStore()
-      store.setMissingMedia([
+      store.setMissingMedia(rootId, [
         {
           nodeId: '7',
           nodeType: 'LoadImage',
