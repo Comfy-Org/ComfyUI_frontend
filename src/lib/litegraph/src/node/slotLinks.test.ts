@@ -265,7 +265,7 @@ describe('slotLinks', () => {
     target.onConnectionsChange = onConnectionsChange
 
     expect(
-      replaceNodeInputs(target, previous, [target.inputs[0]], assignments)
+      replaceNodeInputs(target, previous, [target.inputs[0]], { assignments })
     ).toEqual({
       ok: false,
       error: {
@@ -316,7 +316,7 @@ describe('slotLinks', () => {
     assignments.set(target.inputs[1], link)
 
     expect(() =>
-      replaceNodeInputs(target, previous, target.inputs, assignments)
+      replaceNodeInputs(target, previous, target.inputs, { assignments })
     ).toThrow('only be assigned to one input slot')
 
     expect(target.getInputLink(0)).toBe(link)

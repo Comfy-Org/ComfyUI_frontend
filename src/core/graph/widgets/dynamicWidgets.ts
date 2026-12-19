@@ -86,7 +86,7 @@ function commitMutatedInputs(
 ) {
   const finalInputs = [...node.inputs]
   node.inputs.splice(0, node.inputs.length, ...previous.inputs)
-  return replaceNodeInputs(node, previous, finalInputs, assignments)
+  return replaceNodeInputs(node, previous, finalInputs, { assignments })
 }
 
 function notifyRelinked(
@@ -770,7 +770,7 @@ function reconcileAutogrowGroup(
     node,
     layout,
     layout.inputs.filter((input) => !removed.includes(input)),
-    assignments
+    { assignments }
   )
   if (!result.ok) return
   node.graph?.setDirtyCanvas(true, true)

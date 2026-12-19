@@ -322,14 +322,10 @@ export function connectSlots(
   graph._addLink(link)
 
   if (replacingLink) {
-    finalizeInputLinkRemoval(
-      inputNode,
-      input,
-      inputIndex,
-      replacingLink,
-      true,
-      afterRerouteId
-    )
+    finalizeInputLinkRemoval(inputNode, input, inputIndex, replacingLink, {
+      keepReroutes: true,
+      keepFloatingReroute: afterRerouteId
+    })
     if (graph.getLink(link.id) !== link) {
       graph.afterChange()
       return

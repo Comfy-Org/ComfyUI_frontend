@@ -1089,7 +1089,9 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
   override addCustomWidget<TPlainWidget extends IBaseWidget>(
     customWidget: TPlainWidget
   ): TPlainWidget | WidgetTypeMap[TPlainWidget['type']] {
-    const widget = toConcreteWidget(customWidget, this, false) ?? customWidget
+    const widget =
+      toConcreteWidget(customWidget, this, { wrapLegacyWidgets: false }) ??
+      customWidget
     this._extraWidgets.push(widget)
     this._widgetSlotsDirty = true
 
