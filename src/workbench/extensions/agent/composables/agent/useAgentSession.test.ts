@@ -5141,7 +5141,7 @@ describe('useAgentSession (v1 composition root)', () => {
         expectCardOpen()
       })
 
-      it('waits for the chat to load before a delete', async () => {
+      it('keeps an unconfirmed message whose delete comes while its chat is loading', async () => {
         let land = (_: AgentMessages) => {}
         const { session, rest, pendingId } = await lostOverCard()
         const lost = pendingId()
@@ -5156,11 +5156,28 @@ describe('useAgentSession (v1 composition root)', () => {
           expect(rest.getMessages).toHaveBeenCalledTimes(2)
         )
 
-        const settled = reopened.settleBeforeDelete(lost)
-        land(await waitingTurn('turn-1:call-1')())
+        expect(await reopened.settleBeforeDelete(lost)).toBe(false)
 
-        expect(await settled).toBe(true)
+        land(await waitingTurn('turn-1:call-1')())
+        await vi.waitFor(() => expect(reopened.isHydrating.value).toBe(false))
         expectCardOpen()
+        expect(await reopened.settleBeforeDelete(lost)).toBe(true)
+      })
+
+      it('deletes an ordinary failed message at once while its chat is loading', async () => {
+        const { session, rest, emit } = await parkedOnApproval({
+          postMessage: refusedSend(new TypeError('Failed to fetch'))
+        })
+        emit(done('msg-1'))
+        expect(await session.sendMessage('something new')).toBe(false)
+        const failed = unsentId(session)
+        vi.mocked(rest.getMessages).mockImplementation(
+          () => new Promise(() => {})
+        )
+        const reopened = await reopenPanel(session, rest)
+        await vi.waitFor(() => expect(reopened.isHydrating.value).toBe(true))
+
+        expect(await reopened.settleBeforeDelete(failed)).toBe(true)
       })
 
       describe('over a card loaded from history', () => {
@@ -5219,25 +5236,39 @@ describe('useAgentSession (v1 composition root)', () => {
         })
       })
 
-      it('deletes without a read once the turn behind the card has ended, even while another message is posting', async () => {
-        const { session, rest, emit, pendingId } = await lostOverCard({
-          postMessage: refusedSend(
-            new TypeError('Failed to fetch')
-          ).mockImplementationOnce(() => new Promise(() => {}))
-        })
+      it('reads the chat before a delete even after the turn behind the card has ended', async () => {
+        const { session, rest, emit, pendingId } = await lostOverCard()
         const lost = pendingId()
         emit(askResolved('msg-1', 'turn-1:call-1', null, 'cancelled'))
         emit(done('msg-1'))
-        vi.mocked(rest.getMessages).mockClear()
 
-        expect(await session.settleBeforeDelete(lost)).toBe(true)
-        void session.sendMessage('something new')
-        await vi.waitFor(() =>
-          expect(rest.postMessage).toHaveBeenCalledTimes(3)
+        expect(await session.settleBeforeDelete(lost)).toBe(false)
+        expect(lastFailure(session)).toMatchObject({ message: checkFailed })
+
+        vi.mocked(rest.getMessages).mockImplementation(async () =>
+          takenAndAnswered().slice(0, 2)
         )
         expect(await session.settleBeforeDelete(lost)).toBe(true)
+      })
 
-        expect(rest.getMessages).not.toHaveBeenCalled()
+      it('stops a message found running by the read before its delete', async () => {
+        const { session, rest, emit, loseResponse } =
+          await postingOverCard(failedReload())
+        await session.stopTurn('button')
+        await loseResponse()
+        await vi.waitFor(() =>
+          expect(lastFailure(session)).toMatchObject({ message: checkFailed })
+        )
+        emit(done('msg-1'))
+        vi.mocked(rest.getMessages).mockImplementation(async () =>
+          takenAndRunning()
+        )
+
+        expect(await session.settleBeforeDelete(unsentId(session))).toBe(true)
+
+        await vi.waitFor(() =>
+          expect(stoppedTurns(rest)).toEqual(['msg-1', 'msg-2'])
+        )
       })
 
       it('does not mark an old unconfirmed message stopped while a new one is posting', async () => {

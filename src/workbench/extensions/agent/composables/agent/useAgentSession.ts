@@ -1,7 +1,7 @@
 import { throwIfAborted } from '@comfyorg/api-client/abortSignal'
 import { zAgentAskConflict } from '@comfyorg/ingest-types/zod'
 import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
-import { until, useIntervalFn } from '@vueuse/core'
+import { useIntervalFn } from '@vueuse/core'
 import { delay, xor } from 'es-toolkit'
 import { computed, ref, shallowReactive, watch } from 'vue'
 import { ZodError } from 'zod'
@@ -2760,23 +2760,19 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return false
   }
 
-  const isHydrating = computed(isOpenChatLoading)
-
   function applySavedStop(): void {
     const stop = conversationStore.takeActiveTurnStop()
     if (stop) void stopActiveTurn(stop.method)
   }
 
   async function settleBeforeDelete(sendId: string): Promise<boolean> {
-    await until(isHydrating).toBe(false)
     const send = conversationStore.getPendingSend(sendId)
-    if (send?.failure?.check === undefined || conversationStore.activeAskOpen)
-      return true
-    const cardMayWait =
-      conversationStore.activeTurnId === null
-        ? readyThreadId.value !== conversationStore.threadId
-        : conversationStore.wasSentOverActiveTurn(send)
-    return !cardMayWait || (await checkUnconfirmedSend(sendId))
+    const mayStrandCard =
+      send?.failure?.check !== undefined &&
+      !conversationStore.activeAskOpen &&
+      (conversationStore.activeTurnId === null ||
+        conversationStore.wasSentOverActiveTurn(send))
+    return !mayStrandCard || (await checkUnconfirmedSend(sendId))
   }
 
   async function checkUnconfirmedSend(sendId: string): Promise<boolean> {
@@ -6112,7 +6108,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     bindWorkflow,
     reportWorkflowBound,
     isSending,
-    isHydrating,
+    isHydrating: computed(isOpenChatLoading),
     isTranscriptReady: computed(
       () =>
         readyThreadId.value !== null &&
