@@ -183,11 +183,11 @@ const hide = () => {
   emit('whats-new-dismissed')
 }
 
-const closePopup = async () => {
+const closePopup = () => {
   delivery.dismiss()
   // Mark "what's new" seen when popup is closed
   if (latestRelease.value) {
-    await releaseStore.handleWhatsNewSeen(latestRelease.value.version)
+    releaseStore.handleWhatsNewSeen(latestRelease.value.version)
   }
   hide()
 }
