@@ -159,6 +159,28 @@ function dispatchDrag(
 }
 
 describe('NewTabStartScreen', () => {
+  it('focuses the search box when it shows and on each new tab', async () => {
+    const { visible } = mountStartScreen(false)
+
+    visible.value = true
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('new-tab-start-search')).toHaveFocus()
+    )
+
+    screen.getByTestId('new-tab-start-search').blur()
+    const workflowStore = useWorkflowStore()
+    const next = new ComfyWorkflow({
+      path: 'workflows/Unsaved Workflow (2).json',
+      modified: 0,
+      size: -1
+    })
+    workflowStore.attachWorkflow(next, 1)
+    workflowStore.activeWorkflow = next as LoadedComfyWorkflow
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('new-tab-start-search')).toHaveFocus()
+    )
+  })
+
   it('swallows canvas wheel events while visible, releases on hide/unmount, and leaves scroller wheel untouched', async () => {
     const { visible, canvasEl, onCanvasWheel, unmount } =
       mountStartScreen(false)

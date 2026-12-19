@@ -162,6 +162,7 @@ import {
 } from './startScreenShared'
 import {
   START_SCREEN_TEST_ID,
+  focusStartScreenSearch,
   onStartScreenSearchFocusRequest,
   useStartScreenSearchHint,
   useStartScreenShown
@@ -297,6 +298,16 @@ function onSearchFocusOut(event: FocusEvent): void {
 
 const shortcutHint = useStartScreenSearchHint()
 onStartScreenSearchFocusRequest(() => searchBoxRef.value?.focus())
+watch(
+  [visible, () => workflowStore.activeWorkflow],
+  async ([shown]) => {
+    if (!shown) return
+    await nextTick()
+    if (isModalOpen(useDialogStore().dialogStack.length)) return
+    focusStartScreenSearch()
+  },
+  { immediate: true }
+)
 
 const tracking = useStartScreenTracking({
   hasRecents: () => recentRows.value.length > 0
