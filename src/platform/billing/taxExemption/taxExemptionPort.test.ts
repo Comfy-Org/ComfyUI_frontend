@@ -9,6 +9,7 @@ import {
 import {
   httpTaxExemptionPort,
   parseTaxExemption,
+  TAX_EXEMPTION_READ_DEADLINE_MS,
   parseTaxExemptionUpload
 } from '@/platform/billing/taxExemption/taxExemptionPort'
 import { api } from '@/scripts/api'
@@ -121,7 +122,7 @@ describe('httpTaxExemptionPort', () => {
     ).resolves.toEqual(taxExemptionBodies.approved)
     expect(api.fetchApi).toHaveBeenCalledWith(
       `/billing/tax-exemption?workspace_id=${FIXTURE_WORKSPACE_ID}`,
-      { cache: 'no-store' }
+      { cache: 'no-store', signal: expect.any(AbortSignal) }
     )
     expect(reportError).not.toHaveBeenCalled()
   })
@@ -154,6 +155,20 @@ describe('httpTaxExemptionPort', () => {
         ...(scenario.sentryMode && { sentryMode: scenario.sentryMode })
       })
     )
+  })
+
+  it('gives up on a status read whose body never finishes', async () => {
+    vi.useFakeTimers()
+    vi.mocked(api.fetchApi).mockResolvedValue(
+      new Response(new ReadableStream({ start() {} }), { status: 200 })
+    )
+
+    const read = httpTaxExemptionPort.read(FIXTURE_WORKSPACE_ID)
+    await vi.advanceTimersByTimeAsync(TAX_EXEMPTION_READ_DEADLINE_MS)
+
+    await expect(read).resolves.toBeNull()
+    expect(vi.mocked(api.fetchApi).mock.calls[0][1]?.signal?.aborted).toBe(true)
+    vi.useRealTimers()
   })
 
   it('posts the PDF and workspace as multipart form data', async () => {
