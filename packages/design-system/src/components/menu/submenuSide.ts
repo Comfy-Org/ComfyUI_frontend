@@ -22,7 +22,7 @@ export function chooseSubmenuSide({
   parentSide,
   width,
   gap,
-  viewportWidth
+  viewportWidth,
 }: {
   parent: Span
   ancestors: Span[]
@@ -33,7 +33,7 @@ export function chooseSubmenuSide({
 }): SubmenuSide {
   const spans: Record<SubmenuSide, Span> = {
     right: { left: parent.right + gap, right: parent.right + gap + width },
-    left: { left: parent.left - gap - width, right: parent.left - gap }
+    left: { left: parent.left - gap - width, right: parent.left - gap },
   }
   const inViewport = (side: SubmenuSide) =>
     spans[side].left >= 0 && spans[side].right <= viewportWidth

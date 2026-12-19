@@ -1,6 +1,6 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import { dismissErrorOverlay } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
@@ -27,7 +27,7 @@ test.describe('App mode builder selection', () => {
             .boundingBox())!
           const socket = (await row.getByTestId('slot-dot').boundingBox())!
           expect(
-            Math.abs(input.y + input.height / 2 - socket.y - socket.height / 2)
+            Math.abs(input.y + input.height / 2 - socket.y - socket.height / 2),
           ).toBeLessThan(2)
           expect(input.width).toBeGreaterThan(80)
         }).toPass({ timeout: 5000 })
@@ -37,7 +37,7 @@ test.describe('App mode builder selection', () => {
         await comfyPage.appMode.select.selectInputWidget('KSampler', 'seed')
         await expect(comfyPage.appMode.select.inputItems).toHaveCount(1)
       })
-    }
+    },
   )
 
   test(
@@ -62,7 +62,7 @@ test.describe('App mode builder selection', () => {
         await prompts.nth(i).click()
         await expect(items).toHaveCount(i + 1)
       }
-    }
+    },
   )
 
   test('Can select outputs', async ({ comfyPage }) => {
@@ -98,7 +98,7 @@ test.describe('App mode builder selection', () => {
         await comfyPage.appMode.steps.goToPreview()
         await expect(
           descLocator,
-          'Display placeholder in builder'
+          'Display placeholder in builder',
         ).toBeVisible()
 
         await descLocator.dblclick()
@@ -111,7 +111,7 @@ test.describe('App mode builder selection', () => {
         await comfyPage.appMode.footer.exitBuilder()
         await comfyPage.appMode.toggleAppMode()
         await expect(descLocator, 'Description displays').toHaveText(
-          description
+          description,
         )
       })
 
@@ -121,15 +121,15 @@ test.describe('App mode builder selection', () => {
         await comfyPage.menu.topbar.getTab(1).click()
         await comfyPage.appMode.toggleAppMode()
         await expect(descLocator, 'Description persists').toHaveText(
-          description
+          description,
         )
       })
-    }
+    },
   )
 
   test.describe('With errors enabled', () => {
     test.use({
-      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true }
+      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
     })
 
     test(
@@ -150,10 +150,10 @@ test.describe('App mode builder selection', () => {
                 type: 'value_not_in_list',
                 message: 'Value not in list',
                 details: '',
-                extra_info: { input_name: 'ckpt_name' }
-              }
-            ]
-          }
+                extra_info: { input_name: 'ckpt_name' },
+              },
+            ],
+          },
         })
         await comfyPage.runButton.click()
         await dismissErrorOverlay(comfyPage)
@@ -163,11 +163,11 @@ test.describe('App mode builder selection', () => {
         await comfyPage.appMode.steps.goToInputs()
         await comfyPage.appMode.select.selectInputWidget(
           'Load Checkpoint',
-          'ckpt_name'
+          'ckpt_name',
         )
 
         await expect(items).toHaveCount(0)
-      }
+      },
     )
   })
 
@@ -184,14 +184,14 @@ test.describe('App mode builder selection', () => {
       await comfyPage.appMode.select.selectInputWidget('Markdown Note', 'text')
 
       await expect(items).toHaveCount(0)
-    }
+    },
   )
 
   test('Marks canvas readOnly', async ({ comfyPage }) => {
     await comfyPage.searchBoxV2.openByDoubleClickCanvas()
     await expect(
       comfyPage.searchBoxV2.input,
-      'Canvas is initially editable'
+      'Canvas is initially editable',
     ).toBeVisible()
     await comfyPage.page.keyboard.press('Escape')
 
@@ -201,14 +201,14 @@ test.describe('App mode builder selection', () => {
     await comfyPage.searchBoxV2.openByDoubleClickCanvas()
     await expect(
       comfyPage.searchBoxV2.input,
-      'Entering builder makes the canvas readonly'
+      'Entering builder makes the canvas readonly',
     ).toBeHidden()
 
     await comfyPage.page.keyboard.press('Space')
     await comfyPage.searchBoxV2.openByDoubleClickCanvas()
     await expect(
       comfyPage.searchBoxV2.input,
-      'Canvas remains readonly after pressing space'
+      'Canvas remains readonly after pressing space',
     ).toBeHidden()
 
     const ksampler = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
@@ -216,14 +216,14 @@ test.describe('App mode builder selection', () => {
     await ksampler.header.dblclick({ force: true })
     await expect(
       ksampler.titleEditor.input,
-      'Double clicking node titles will not initiate a rename'
+      'Double clicking node titles will not initiate a rename',
     ).toBeHidden()
 
     await comfyPage.page.keyboard.press('Escape')
     await comfyPage.searchBoxV2.openByDoubleClickCanvas()
     await expect(
       comfyPage.searchBoxV2.input,
-      'Canvas is no longer readonly after exiting'
+      'Canvas is no longer readonly after exiting',
     ).toBeVisible()
   })
 })

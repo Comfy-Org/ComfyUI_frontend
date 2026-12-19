@@ -9,7 +9,7 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 export type WidgetValue = boolean | number | string | object | undefined
 
 export function getWidgetDefaultValue(
-  spec: InputSpec | undefined
+  spec: InputSpec | undefined,
 ): WidgetValue {
   if (!spec) return undefined
 
@@ -44,7 +44,7 @@ export function getWidgetDefaultValue(
 export function renameWidget(
   widget: IBaseWidget,
   node: LGraphNode,
-  newLabel: string
+  newLabel: string,
 ): boolean {
   const label = newLabel || undefined
   // TODO(ecs-widget-label-identity): the `input.label` write below is the interim
@@ -67,7 +67,7 @@ export function renameWidget(
   // Fires for all node types; listeners guard against non-subgraph nodes.
   node.graph?.trigger('node:slot-label:changed', {
     nodeId: node.id,
-    slotType: NodeSlotType.INPUT
+    slotType: NodeSlotType.INPUT,
   })
 
   return true
@@ -75,20 +75,20 @@ export function renameWidget(
 
 export async function promptWidgetLabel(
   widget: IBaseWidget,
-  t: (key: string) => string
+  t: (key: string) => string,
 ): Promise<string | null> {
   return useDialogService().prompt({
     title: t('g.rename'),
     message: t('g.enterNewNamePrompt'),
     defaultValue: widget.label,
-    placeholder: widget.name
+    placeholder: widget.name,
   })
 }
 
 export async function promptRenameWidget(
   widget: IBaseWidget,
   node: LGraphNode,
-  t: (key: string) => string
+  t: (key: string) => string,
 ): Promise<string | null> {
   const rawLabel = await promptWidgetLabel(widget, t)
   if (rawLabel === null) return null

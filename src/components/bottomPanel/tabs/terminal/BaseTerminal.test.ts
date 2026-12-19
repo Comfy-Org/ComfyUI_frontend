@@ -17,46 +17,46 @@ vi.mock<unknown>(import('@xterm/xterm'), () => ({
     onSelectionChange: vi.fn(() => {
       // Return a disposable
       return {
-        dispose: vi.fn()
+        dispose: vi.fn(),
       }
     }),
     hasSelection: vi.fn(() => false),
     getSelection: vi.fn(() => ''),
     selectAll: vi.fn(),
     clearSelection: vi.fn(),
-    loadAddon: vi.fn()
+    loadAddon: vi.fn(),
   })),
-  IDisposable: vi.fn()
+  IDisposable: vi.fn(),
 }))
 
 vi.mock(import('@xterm/addon-fit'), () => ({
   FitAddon: vi.fn().mockImplementation(() => ({
     fit: vi.fn(),
-    proposeDimensions: vi.fn(() => ({ rows: 24, cols: 80 }))
-  }))
+    proposeDimensions: vi.fn(() => ({ rows: 24, cols: 80 })),
+  })),
 }))
 
 const mockTerminal = {
   open: vi.fn(),
   dispose: vi.fn(),
   onSelectionChange: vi.fn(() => ({
-    dispose: vi.fn()
+    dispose: vi.fn(),
   })),
   hasSelection: vi.fn(() => false),
   getSelection: vi.fn(() => ''),
   selectAll: vi.fn(),
-  clearSelection: vi.fn()
+  clearSelection: vi.fn(),
 }
 
 vi.mock<unknown>(import('@/composables/bottomPanelTabs/useTerminal'), () => ({
   useTerminal: vi.fn(() => ({
     terminal: mockTerminal,
-    useAutoSize: vi.fn(() => ({ resize: vi.fn() }))
-  }))
+    useAutoSize: vi.fn(() => ({ resize: vi.fn() })),
+  })),
 }))
 
 vi.mock<unknown>(import('@/utils/envUtil'), () => ({
-  electronAPI: vi.fn(() => null)
+  electronAPI: vi.fn(() => null),
 }))
 
 const mockData = vi.hoisted(() => ({ isDesktop: false }))
@@ -64,16 +64,16 @@ const mockData = vi.hoisted(() => ({ isDesktop: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isDesktop() {
     return mockData.isDesktop
-  }
+  },
 }))
 
 // Mock clipboard API
 const mockWriteText = vi.fn().mockResolvedValue(undefined)
 Object.defineProperty(navigator, 'clipboard', {
   value: {
-    writeText: mockWriteText
+    writeText: mockWriteText,
   },
-  configurable: true
+  configurable: true,
 })
 
 const i18n = createI18n({
@@ -83,18 +83,18 @@ const i18n = createI18n({
     en: {
       serverStart: {
         copySelectionTooltip: 'Copy selection',
-        copyAllTooltip: 'Copy all'
-      }
-    }
-  }
+        copyAllTooltip: 'Copy all',
+      },
+    },
+  },
 })
 
 function renderBaseTerminal(props: Record<string, unknown> = {}) {
   return render(BaseTerminal, {
     props,
     global: {
-      plugins: [getActivePinia()!, i18n]
-    }
+      plugins: [getActivePinia()!, i18n],
+    },
   })
 }
 

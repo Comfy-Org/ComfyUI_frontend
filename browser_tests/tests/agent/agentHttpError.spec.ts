@@ -12,7 +12,7 @@ test.beforeEach(async ({ comfyPage }) => {
       /\/agent\/threads\/[^/]+\/messages$/.test(String(input))
         ? new Response('gateway did not return an Agent error body', {
             status: 500,
-            statusText: 'No error message'
+            statusText: 'No error message',
           })
         : originalFetch(input, init)
   })
@@ -29,8 +29,8 @@ test(
     await expect(
       agentPanel.root.getByText(
         `${enMessages.agent.sendFailed}: Agent request failed (HTTP 500, post_thread_message)`,
-        { exact: true }
-      )
+        { exact: true },
+      ),
     ).toBeVisible()
-  }
+  },
 )

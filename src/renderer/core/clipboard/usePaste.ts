@@ -4,7 +4,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import {
   isCurrentCanvasCopy,
-  pasteFromCanvasClipboard
+  pasteFromCanvasClipboard,
 } from '@/core/graph/clipboard/canvasClipboard'
 import { insertItems } from '@/core/graph/clipboard/graphTransfer'
 import { t } from '@/i18n'
@@ -19,7 +19,7 @@ import {
   isAudioNode,
   isImageNode,
   isSelectOnly,
-  isVideoNode
+  isVideoNode,
 } from '@/utils/litegraphUtil'
 
 import { parseClipboardHtml } from './clipboardHtml'
@@ -27,7 +27,7 @@ import { shouldIgnoreCopyPaste } from './clipboardTarget'
 import {
   pasteAudioNode,
   pasteImageNode,
-  pasteVideoNode
+  pasteVideoNode,
 } from './mediaClipboard'
 
 export function cloneDataTransfer(original: DataTransfer): DataTransfer {
@@ -83,7 +83,7 @@ function holdsLatestCanvasCopy(html: string): boolean {
 }
 
 function isWorkflow(
-  value: unknown
+  value: unknown,
 ): value is Parameters<ComfyApp['loadGraphData']>[0] {
   return (
     typeof value === 'object' &&
@@ -102,26 +102,26 @@ function isWorkflow(
 function pasteMediaFile(
   canvas: LGraphCanvas,
   items: DataTransferItemList,
-  selectedNode: LGraphNode | undefined
+  selectedNode: LGraphNode | undefined,
 ): Promise<LGraphNode | null> | undefined {
   for (const item of items) {
     if (item.type.startsWith('image/')) {
       return pasteImageNode(
         canvas,
         items,
-        isImageNode(selectedNode) ? selectedNode : null
+        isImageNode(selectedNode) ? selectedNode : null,
       )
     } else if (item.type.startsWith('video/')) {
       return pasteVideoNode(
         canvas,
         items,
-        isVideoNode(selectedNode) ? selectedNode : null
+        isVideoNode(selectedNode) ? selectedNode : null,
       )
     } else if (item.type.startsWith('audio/')) {
       return pasteAudioNode(
         canvas,
         items,
-        isAudioNode(selectedNode) ? selectedNode : null
+        isAudioNode(selectedNode) ? selectedNode : null,
       )
     }
   }
@@ -131,7 +131,7 @@ async function pasteText(
   canvas: LGraphCanvas,
   data: string,
   isMediaNodeSelected: boolean,
-  target: EventTarget | null
+  target: EventTarget | null,
 ): Promise<void> {
   let workflow: unknown
   try {
@@ -149,7 +149,7 @@ async function pasteText(
 
   if (isWorkflow(workflow)) {
     await useApp().loadGraphData(workflow, true, true, null, {
-      initiator: 'user'
+      initiator: 'user',
     })
   } else {
     if (
@@ -163,7 +163,7 @@ async function pasteText(
       pasteFromCanvasClipboard(canvas)
     } else {
       useToast().info(t('toastMessages.nothingToPasteIntoNode'), {
-        duration: 3000
+        duration: 3000,
       })
     }
   }
@@ -214,7 +214,7 @@ export const usePaste = () => {
       canvas,
       data.getData('text/plain'),
       isMediaNodeSelected,
-      e.target
+      e.target,
     )
   })
 }

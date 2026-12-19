@@ -21,20 +21,20 @@ describe('applyTextReplacements', () => {
       graph.add(node)
 
       expect(applyTextReplacements(graph, '%date:portrait.testWidget%')).toBe(
-        '%date:portrait.testWidget%'
+        '%date:portrait.testWidget%',
       )
       expect(console.warn).toHaveBeenCalledWith(
         'Unable to find widget',
         'testWidget',
         'on node',
         'date:portrait',
-        node
+        node,
       )
     })
 
     it.for([
       { source: 'title', title: 'date:portrait', alias: 'PortraitNode' },
-      { source: 'alias', title: 'PortraitNode', alias: 'date:portrait' }
+      { source: 'alias', title: 'PortraitNode', alias: 'date:portrait' },
     ])(
       'preserves node references with a date-prefixed $source',
       ({ title, alias }) => {
@@ -46,21 +46,21 @@ describe('applyTextReplacements', () => {
         graph.add(node)
 
         expect(applyTextReplacements(graph, '%date:portrait.testWidget%')).toBe(
-          'portrait'
+          'portrait',
         )
-      }
+      },
     )
 
     it.for([
       ['yyyy-MM-dd', '2026-10-28'],
       ['yyyy.MM', '2026.10'],
       ['yyyy.MM.dd', '2026.10.28'],
-      ['hh.mm.ss', '14.05.09']
+      ['hh.mm.ss', '14.05.09'],
     ])('preserves separators in the date format %s', ([format, expected]) => {
       vi.setSystemTime(new Date(2026, 9, 28, 14, 5, 9))
 
       expect(applyTextReplacements(new LGraph(), `%date:${format}%`)).toBe(
-        expected
+        expected,
       )
     })
 
@@ -71,8 +71,8 @@ describe('applyTextReplacements', () => {
       expect(
         applyTextReplacements(
           graph,
-          'outputs/%date:yyyy.MM.dd%/%TestNode.testWidget%_%date:hh.mm.ss%'
-        )
+          'outputs/%date:yyyy.MM.dd%/%TestNode.testWidget%_%date:hh.mm.ss%',
+        ),
       ).toBe('outputs/2026.10.28/portrait_14.05.09')
     })
   })
@@ -81,7 +81,7 @@ describe('applyTextReplacements', () => {
   describe('filename sanitization', () => {
     it('should replace invalid filename characters with underscores', () => {
       const graph = graphWithWidgetValue(
-        'file/name?with<invalid>chars\\:*|"control\x00chars\x1F\x7F'
+        'file/name?with<invalid>chars\\:*|"control\x00chars\x1F\x7F',
       )
 
       const result = applyTextReplacements(graph, '%TestNode.testWidget%')
@@ -103,7 +103,7 @@ describe('applyTextReplacements', () => {
         '"',
         '\x00', // NULL character
         '\x1F', // Unit separator
-        '\x7F' // Delete character
+        '\x7F', // Delete character
       ]
 
       for (const input of invalidChars) {

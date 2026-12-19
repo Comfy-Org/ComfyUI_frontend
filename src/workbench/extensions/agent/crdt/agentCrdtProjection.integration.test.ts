@@ -2,7 +2,7 @@ import {
   applyOps,
   linksMap,
   mint,
-  nodesMap
+  nodesMap,
 } from '@comfyorg/comfy-multi-player'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
@@ -21,7 +21,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
@@ -57,18 +57,18 @@ function widgetsOf(node: LGraphNode) {
 
 const WORKFLOW_ID = 'wf-a'
 const CATALOG: WidgetCatalog = {
-  types: { TestSource: { widget_order: ['steps', 'seed'] } }
+  types: { TestSource: { widget_order: ['steps', 'seed'] } },
 }
 
 const HOST_OP: Pick<Op, 'actor' | 'base_version' | 'stamp'> = {
   actor: 'agent:test:turn-1',
   base_version: 1,
-  stamp: [1, 'agent:test:turn-1']
+  stamp: [1, 'agent:test:turn-1'],
 }
 
 function applyHostOp(host: Y.Doc, op: Op) {
   expect(applyOps(host, [op], CATALOG).outcomes).toEqual([
-    { op_id: op.op_id, outcome: 'applied' }
+    { op_id: op.op_id, outcome: 'applied' },
   ])
 }
 
@@ -77,7 +77,7 @@ type FrameClassification = Pick<ClassifiedDocUpdate, 'actor'> &
 
 function createRegisteredNode<T extends LGraphNode>(
   type: string,
-  NodeClass: new () => T
+  NodeClass: new () => T,
 ): T {
   const node = LiteGraph.createNode(type)
   if (!(node instanceof NodeClass)) throw new Error(`${type} not registered`)
@@ -116,7 +116,7 @@ function renderedBoxesOverlap(a: LGraphNode, b: LGraphNode): boolean {
 function measuringContext(width: number) {
   return fromPartial<CanvasRenderingContext2D>({
     font: '',
-    measureText: () => fromPartial<TextMetrics>({ width })
+    measureText: () => fromPartial<TextMetrics>({ width }),
   })
 }
 
@@ -128,7 +128,11 @@ function snapshot(graph: LGraph) {
       id: node.id,
       type: node.type,
       title: node.title,
-      widgets: node.widgets?.map(({ name, type, value }) => [name, type, value])
+      widgets: node.widgets?.map(({ name, type, value }) => [
+        name,
+        type,
+        value,
+      ]),
     })),
     records: useNodeDataStore()
       .getGraphNodesFor(scope.rootGraphId, scope.owningGraphId)
@@ -136,29 +140,29 @@ function snapshot(graph: LGraph) {
     storeWidgets: graph._nodes.map((node) =>
       widgetStore
         .getNodeWidgets(scope.rootGraphId, node.id)
-        .map(({ name, type, options, value }) => [name, type, options, value])
+        .map(({ name, type, options, value }) => [name, type, options, value]),
     ),
     links: [...graph.links.values()].map((link) => [
       link.id,
       link.origin_id,
       link.origin_slot,
       link.target_id,
-      link.target_slot
+      link.target_slot,
     ]),
     serialized: graph
       .serialize()
       .nodes.map(({ id, title, widgets_values }) => ({
         id,
         title,
-        widgets_values
-      }))
+        widgets_values,
+      })),
   }
 }
 
 function bindAndCatchUp(
   graph: LGraph,
   saved: ISerialisedGraph,
-  deps: ConstructorParameters<typeof AgentCrdtProjection>[1] = {}
+  deps: ConstructorParameters<typeof AgentCrdtProjection>[1] = {},
 ) {
   const host = mint(toWorkflowJson(saved), CATALOG)
   const follower = new FollowerDoc()
@@ -173,20 +177,20 @@ function bindAndCatchUp(
         seq: ++seq,
         update,
         opIds: [],
-        ...classification
-      })
+        ...classification,
+      }),
     ).toMatchObject({ applied: true })
   }
   deliver(Y.encodeStateAsUpdate(host), {
     actor: 'agent:comfy:host',
-    catchUp: true
+    catchUp: true,
   })
   const hostEdit = (
     edit: () => void,
     classification: FrameClassification = {
       actor: 'agent:comfy:host',
-      catchUp: false
-    }
+      catchUp: false,
+    },
   ) => {
     const before = Y.encodeStateVector(host)
     host.transact(edit)
@@ -209,8 +213,8 @@ describe('AgentCrdtProjection catch-up deferred until the graph loads', () => {
   function convertedGraphAwaitingCatchUp(
     initial: FrameClassification = {
       actor: 'agent:comfy:host',
-      catchUp: true
-    }
+      catchUp: true,
+    },
   ) {
     const graph = new LGraph()
     const subgraph = createTestSubgraph({ rootGraph: graph, inputs: [] })
@@ -232,12 +236,12 @@ describe('AgentCrdtProjection catch-up deferred until the graph loads', () => {
             mode: 0,
             outputs: [{ name: 'image', type: 'IMAGE', links: [] }],
             properties: {},
-            widgets_values: [20, 7]
-          }
+            widgets_values: [20, 7],
+          },
         ],
-        links: []
+        links: [],
       },
-      CATALOG
+      CATALOG,
     )
     const follower = new FollowerDoc()
     let loaded: LGraph | null = null
@@ -250,7 +254,7 @@ describe('AgentCrdtProjection catch-up deferred until the graph loads', () => {
     let seq = 0
     const deliver = (
       update: Uint8Array,
-      classification: FrameClassification
+      classification: FrameClassification,
     ) => {
       follower.applyRemoteUpdate(update)
       expect(
@@ -259,8 +263,8 @@ describe('AgentCrdtProjection catch-up deferred until the graph loads', () => {
           seq: ++seq,
           update,
           opIds: [],
-          ...classification
-        })
+          ...classification,
+        }),
       ).toMatchObject({ applied: false })
     }
     deliver(Y.encodeStateAsUpdate(host), initial)
@@ -273,7 +277,7 @@ describe('AgentCrdtProjection catch-up deferred until the graph loads', () => {
       load: () => {
         loaded = graph
         return projection.applyCollected(WORKFLOW_ID)
-      }
+      },
     }
   }
 
@@ -288,21 +292,21 @@ describe('AgentCrdtProjection catch-up deferred until the graph loads', () => {
   it.for([
     { beforeSubscribeAck: true, actor: undefined, added: false },
     { beforeSubscribeAck: false, actor: undefined, added: true },
-    { beforeSubscribeAck: true, actor: 'agent-remote', added: true }
+    { beforeSubscribeAck: true, actor: 'agent-remote', added: true },
   ])(
     'projects a deferred frame with beforeSubscribeAck=$beforeSubscribeAck and actor=$actor',
     ({ beforeSubscribeAck, actor, added }) => {
       const { load, rootTypes } = convertedGraphAwaitingCatchUp({
         beforeSubscribeAck,
         actor,
-        catchUp: false
+        catchUp: false,
       })
       expect(load()).toMatchObject({
         applied: true,
-        failureCount: added ? 1 : 0
+        failureCount: added ? 1 : 0,
       })
       expect(rootTypes().includes('TestSource')).toBe(added)
-    }
+    },
   )
 
   it('adds the node when a live frame was held after the catch-up', () => {
@@ -311,7 +315,7 @@ describe('AgentCrdtProjection catch-up deferred until the graph loads', () => {
     host.getMap('meta').set('touched', true)
     deliver(Y.encodeStateAsUpdate(host, before), {
       actor: 'agent:test:turn-1',
-      catchUp: false
+      catchUp: false,
     })
 
     load()
@@ -326,26 +330,26 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
       name: 'live agent frame',
       actor: 'agent:test:turn-1',
       catchUp: false,
-      expected: [20, 230]
+      expected: [20, 230],
     },
     {
       name: 'agent catch-up frame',
       actor: 'agent:test:turn-1',
       catchUp: true,
-      expected: [20, 30]
+      expected: [20, 30],
     },
     {
       name: 'live human frame',
       actor: 'human:test:tab-1',
       catchUp: false,
-      expected: [20, 30]
+      expected: [20, 30],
     },
     {
       name: 'unclassified agent frame',
       actor: 'agent:test:turn-1',
       catchUp: undefined,
-      expected: [20, 30]
-    }
+      expected: [20, 30],
+    },
   ])(
     'classifies an overlapping insertion from a $name',
     ({ actor, catchUp, expected }) => {
@@ -354,25 +358,25 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
       note.setSize([200, 100])
       const { host, hostEdit, destroy } = bindAndCatchUp(
         graph,
-        structuredClone(graph.serialize())
+        structuredClone(graph.serialize()),
       )
       onTestFinished(destroy)
       const inserted = {
         ...structuredClone(note.serialize()),
         id: 3,
         pos: [20, 30] as [number, number],
-        title: 'Inserted note'
+        title: 'Inserted note',
       }
 
       hostEdit(
         () => {
           nodesMap(host).set('3', new Y.Map<unknown>(Object.entries(inserted)))
         },
-        { actor, catchUp }
+        { actor, catchUp },
       )
 
       expect([...(graph.getNodeById(toNodeId(3))?.pos ?? [])]).toEqual(expected)
-    }
+    },
   )
 
   it('leaves a saved workflow displayed as saved after the catch-up frame re-reconciles it', () => {
@@ -391,32 +395,32 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
           title: 'Test Source',
           widgets: [
             ['steps', 'number', 21],
-            ['seed', 'number', 7]
-          ]
+            ['seed', 'number', 7],
+          ],
         },
         {
           id: toNodeId(2),
           type: 'TestNote',
           title: 'Release notes',
-          widgets: [['text', 'markdown', '# Draft']]
-        }
+          widgets: [['text', 'markdown', '# Draft']],
+        },
       ],
       records: [
         { id: toNodeId(1), type: 'TestSource', title: 'Test Source' },
-        { id: toNodeId(2), type: 'TestNote', title: 'Release notes' }
+        { id: toNodeId(2), type: 'TestNote', title: 'Release notes' },
       ],
       storeWidgets: [
         [
           ['steps', 'number', { min: 1, max: 100 }, 21],
-          ['seed', 'number', { min: 0 }, 7]
+          ['seed', 'number', { min: 0 }, 7],
         ],
-        [['text', 'markdown', { multiline: true }, '# Draft']]
+        [['text', 'markdown', { multiline: true }, '# Draft']],
       ],
       links: [[1, toNodeId(1), 0, toNodeId(2), 0]],
       serialized: [
         { id: 1, title: undefined, widgets_values: [21, 7] },
-        { id: 2, title: 'Release notes', widgets_values: ['# Draft'] }
-      ]
+        { id: 2, title: 'Release notes', widgets_values: ['# Draft'] },
+      ],
     })
     destroy()
   })
@@ -425,7 +429,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     const { graph, source } = buildLiveGraph()
     const { host, hostEdit, destroy } = bindAndCatchUp(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
 
     hostEdit(() => {
@@ -440,7 +444,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
 
     graph.configure(saved)
     expect(
-      graph.getNodeById(toNodeId(1))?.widgets?.map((w) => w.value)
+      graph.getNodeById(toNodeId(1))?.widgets?.map((w) => w.value),
     ).toEqual([30, 7])
     destroy()
   })
@@ -449,7 +453,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     const { graph } = buildLiveGraph()
     const { host, hostEdit, destroy } = bindAndCatchUp(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     onTestFinished(destroy)
     const local = createRegisteredNode('TestSource', TestSource)
@@ -467,12 +471,12 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
       useNodeDataStore()
         .getGraphNodesFor(
           graphScopeOf(graph).rootGraphId,
-          graphScopeOf(graph).owningGraphId
+          graphScopeOf(graph).owningGraphId,
         )
-        .map(({ id }) => String(id))
+        .map(({ id }) => String(id)),
     ).toContain(String(local.id))
     expect(graph.serialize().nodes.map(({ id }) => String(id))).toContain(
-      local.id
+      local.id,
     )
   })
 
@@ -480,7 +484,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     const { graph, source, note } = buildLiveGraph()
     const { projection, destroy } = bindAndCatchUp(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     onTestFinished(destroy)
     const local = createRegisteredNode('TestSource', TestSource)
@@ -495,9 +499,9 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
       toWorkflowJson({
         ...structuredClone(graph.serialize()),
         nodes: [{ ...structuredClone(source.serialize()), title: 'Reminted' }],
-        links: []
+        links: [],
       }),
-      CATALOG
+      CATALOG,
     )
     onTestFinished(() => {
       replacement.destroy()
@@ -513,14 +517,14 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
         seq: 1,
         update,
         actor: 'agent:comfy:host',
-        opIds: []
-      })
+        opIds: [],
+      }),
     ).toEqual({
       applied: true,
       hadChanges: true,
       nodes: { added: ['1'], removed: [] },
       createdNodeIds: [],
-      failureCount: 0
+      failureCount: 0,
     })
     expect(graph._nodes).toEqual([source])
     expect(source.title).toBe('Reminted')
@@ -535,7 +539,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     graph.add(output)
     const { host, hostEdit, destroy } = bindAndCatchUp(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     onTestFinished(destroy)
     const drawnAfterMint = new LiteGraph.LGraphGroup('Drawn after mint')
@@ -546,8 +550,8 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
         ...HOST_OP,
         op_id: 'c1ea'.padEnd(32, '0'),
         op: 'clear',
-        removed_nodes: [1, 2]
-      })
+        removed_nodes: [1, 2],
+      }),
     )
 
     expect(graph._nodes).toEqual([])
@@ -562,7 +566,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     graph.add(dropped)
     const { host, hostEdit, projection, destroy } = bindAndCatchUp(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     onTestFinished(destroy)
     const mintedGroups = host.getMap('meta').get('groups')
@@ -581,7 +585,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
 
     hostEdit(() => host.getMap('meta').set('groups', [restoredGroup]))
     expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
-      failureCount: 0
+      failureCount: 0,
     })
     expect(graph.groups).toEqual([restored])
     expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(false)
@@ -595,7 +599,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     note.updateArea()
     const { host, hostEdit, destroy } = bindAndCatchUp(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     onTestFinished(destroy)
 
@@ -612,26 +616,26 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
                 type: 'TestSource',
                 pos: [20, 30],
                 size: [200, 100],
-                widgets_values: [20, 7]
-              }
+                widgets_values: [20, 7],
+              },
             ],
             groups: [
-              { id: 1, title: 'Inserted group', bounding: [0, 10, 300, 200] }
-            ]
-          }
+              { id: 1, title: 'Inserted group', bounding: [0, 10, 300, 200] },
+            ],
+          },
         }),
-      { actor: HOST_OP.actor, catchUp: false }
+      { actor: HOST_OP.actor, catchUp: false },
     )
 
     const inserted = graph._nodes.find(
-      (node) => node !== source && node !== note
+      (node) => node !== source && node !== note,
     )
     const group = graph.groups.find(({ title }) => title === 'Inserted group')
     assert(inserted && group, 'the insertion reached the canvas')
     expect([...inserted.pos]).not.toEqual([20, 30])
     expect([
       group.pos[0] - inserted.pos[0],
-      group.pos[1] - inserted.pos[1]
+      group.pos[1] - inserted.pos[1],
     ]).toEqual([-20, -20])
     expect([...group.size]).toEqual([300, 200])
   })
@@ -645,7 +649,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     note.updateArea()
     const { host, hostEdit, destroy } = bindAndCatchUp(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     onTestFinished(destroy)
 
@@ -663,16 +667,16 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
                 pos: [20, 30],
                 size: [200, 100],
                 outputs: [{ name: 'image', type: 'IMAGE', links: [] }],
-                widgets_values: [20, 7]
-              }
+                widgets_values: [20, 7],
+              },
             ],
             groups: [
-              { id: 1, title: 'Inserted group', bounding: [0, 10, 300, 200] }
-            ]
-          }
+              { id: 1, title: 'Inserted group', bounding: [0, 10, 300, 200] },
+            ],
+          },
         })
         const insertedId = [...nodesMap(host).keys()].find(
-          (id) => id !== String(source.id) && id !== String(note.id)
+          (id) => id !== String(source.id) && id !== String(note.id),
         )
         assert(insertedId, 'host created the inserted node')
         applyHostOp(host, {
@@ -685,14 +689,14 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
           from_slot: 0,
           to_node: note.id,
           to_slot: 0,
-          link_type: 'IMAGE'
+          link_type: 'IMAGE',
         })
       },
-      { actor: HOST_OP.actor, catchUp: false }
+      { actor: HOST_OP.actor, catchUp: false },
     )
 
     const inserted = graph._nodes.find(
-      (node) => node !== source && node !== note
+      (node) => node !== source && node !== note,
     )
     const group = graph.groups.find(({ title }) => title === 'Inserted group')
     assert(inserted && group, 'the insertion reached the canvas')
@@ -700,7 +704,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     expect(note.getInputLink(0)?.origin_id).toBe(inserted.id)
     expect([
       group.pos[0] - inserted.pos[0],
-      group.pos[1] - inserted.pos[1]
+      group.pos[1] - inserted.pos[1],
     ]).toEqual([-20, -20])
     expect([...group.size]).toEqual([300, 200])
   })
@@ -710,7 +714,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     note.setSize([200, 100])
     const { host, hostEdit, destroy } = bindAndCatchUp(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     onTestFinished(destroy)
 
@@ -727,35 +731,35 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
                 type: 'TestSource',
                 pos: [20, 30],
                 size: [200, 100],
-                widgets_values: [20, 7]
-              }
+                widgets_values: [20, 7],
+              },
             ],
             groups: [
               { title: 'Stage 😀', bounding: [0, 10, 300, 200] },
-              { title: 'Stage 😁', bounding: [0, 10, 300, 200] }
-            ]
-          }
+              { title: 'Stage 😁', bounding: [0, 10, 300, 200] },
+            ],
+          },
         }),
-      { actor: HOST_OP.actor, catchUp: false }
+      { actor: HOST_OP.actor, catchUp: false },
     )
 
     const groupTitles = graph.groups.map(({ title }) => title)
     expect(groupTitles).toHaveLength(2)
     expect(groupTitles).toEqual(
-      expect.arrayContaining(['Stage 😀', 'Stage 😁'])
+      expect.arrayContaining(['Stage 😀', 'Stage 😁']),
     )
     const inserted = graph._nodes.find(
-      (node) => node !== source && node !== note
+      (node) => node !== source && node !== note,
     )
     assert(inserted, 'the insertion reached the canvas')
     expect(
       graph.groups.map((group) => [
         group.pos[0] - inserted.pos[0],
-        group.pos[1] - inserted.pos[1]
-      ])
+        group.pos[1] - inserted.pos[1],
+      ]),
     ).toEqual([
       [-20, -20],
-      [-20, -20]
+      [-20, -20],
     ])
 
     hostEdit(() =>
@@ -763,8 +767,8 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
         ...HOST_OP,
         op_id: 'c1eb'.padEnd(32, '0'),
         op: 'clear',
-        removed_nodes: graph._nodes.map(({ id }) => Number(id))
-      })
+        removed_nodes: graph._nodes.map(({ id }) => Number(id)),
+      }),
     )
 
     expect(graph.groups).toEqual([])
@@ -777,7 +781,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     note.updateArea()
     const { host, hostEdit, destroy } = bindAndCatchUp(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     onTestFinished(destroy)
 
@@ -790,11 +794,11 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
           workflow: {
             nodes: [],
             groups: [
-              { id: 1, title: 'Inserted group', bounding: [0, 10, 300, 200] }
-            ]
-          }
+              { id: 1, title: 'Inserted group', bounding: [0, 10, 300, 200] },
+            ],
+          },
         }),
-      { actor: HOST_OP.actor, catchUp: false }
+      { actor: HOST_OP.actor, catchUp: false },
     )
 
     const group = graph.groups.find(({ title }) => title === 'Inserted group')
@@ -811,7 +815,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     note.updateArea()
     const { host, hostEdit, destroy } = bindAndCatchUp(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     onTestFinished(destroy)
 
@@ -828,19 +832,19 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
                 type: 'TestSource',
                 pos: [20, 30],
                 size: [200, 100],
-                widgets_values: [20, 7]
-              }
+                widgets_values: [20, 7],
+              },
             ],
             groups: [
-              { id: 1, title: 'Around note', bounding: [380, -20, 240, 160] }
-            ]
-          }
+              { id: 1, title: 'Around note', bounding: [380, -20, 240, 160] },
+            ],
+          },
         }),
-      { actor: HOST_OP.actor, catchUp: false }
+      { actor: HOST_OP.actor, catchUp: false },
     )
 
     const inserted = graph._nodes.find(
-      (node) => node !== source && node !== note
+      (node) => node !== source && node !== note,
     )
     const group = graph.groups.find(({ title }) => title === 'Around note')
     assert(inserted && group, 'the insertion reached the canvas')
@@ -856,7 +860,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     note.updateArea()
     const { host, hostEdit, destroy } = bindAndCatchUp(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     onTestFinished(destroy)
 
@@ -870,19 +874,19 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
             nodes: [],
             groups: [
               { id: 1, title: 'Around source', bounding: [0, -20, 240, 160] },
-              { id: 2, title: 'Next stage', bounding: [250, 0, 100, 300] }
-            ]
-          }
+              { id: 2, title: 'Next stage', bounding: [250, 0, 100, 300] },
+            ],
+          },
         }),
-      { actor: HOST_OP.actor, catchUp: false }
+      { actor: HOST_OP.actor, catchUp: false },
     )
 
     const positions = Object.fromEntries(
-      graph.groups.map((group) => [group.title, [...group.pos]])
+      graph.groups.map((group) => [group.title, [...group.pos]]),
     )
     expect(positions).toEqual({
       'Around source': [0, -20],
-      'Next stage': [250, 0]
+      'Next stage': [250, 0],
     })
   })
   it('places a group with the new node it frames by its rendered title', () => {
@@ -893,7 +897,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     note.updateArea()
     const { host, hostEdit, destroy } = bindAndCatchUp(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     onTestFinished(destroy)
 
@@ -910,26 +914,26 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
                 type: 'TestSource',
                 pos: [20, 30],
                 size: [200, 100],
-                widgets_values: [20, 7]
-              }
+                widgets_values: [20, 7],
+              },
             ],
             groups: [
-              { id: 1, title: 'Around both', bounding: [0, -20, 300, 95] }
-            ]
-          }
+              { id: 1, title: 'Around both', bounding: [0, -20, 300, 95] },
+            ],
+          },
         }),
-      { actor: HOST_OP.actor, catchUp: false }
+      { actor: HOST_OP.actor, catchUp: false },
     )
 
     const inserted = graph._nodes.find(
-      (node) => node !== source && node !== note
+      (node) => node !== source && node !== note,
     )
     const group = graph.groups.find(({ title }) => title === 'Around both')
     assert(inserted && group, 'the insertion reached the canvas')
     expect([...inserted.pos]).not.toEqual([20, 30])
     expect([
       group.pos[0] - inserted.pos[0],
-      group.pos[1] - inserted.pos[1]
+      group.pos[1] - inserted.pos[1],
     ]).toEqual([-20, -50])
   })
   it('moves a new node whose title bar alone would cover an existing node', () => {
@@ -940,7 +944,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     note.updateArea()
     const { host, hostEdit, destroy } = bindAndCatchUp(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     onTestFinished(destroy)
 
@@ -961,16 +965,16 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
                 type: 'TestSource',
                 pos: [10, existingBodyBottom + gapThatClearsTheBodiesOnly],
                 size: [200, 100],
-                widgets_values: [20, 7]
-              }
-            ]
-          }
+                widgets_values: [20, 7],
+              },
+            ],
+          },
         }),
-      { actor: HOST_OP.actor, catchUp: false }
+      { actor: HOST_OP.actor, catchUp: false },
     )
 
     const inserted = graph._nodes.find(
-      (node) => node !== source && node !== note
+      (node) => node !== source && node !== note,
     )
     assert(inserted, 'the insertion reached the canvas')
     expect([...inserted.pos]).toEqual([10, 230])
@@ -983,7 +987,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     note.updateArea()
     const { host, hostEdit, destroy } = bindAndCatchUp(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     onTestFinished(destroy)
 
@@ -1002,16 +1006,16 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
                 type: 'TestSource',
                 pos: [10, 20],
                 size: [200, 100],
-                widgets_values: [20, 7]
-              }
-            ]
-          }
+                widgets_values: [20, 7],
+              },
+            ],
+          },
         }),
-      { actor: HOST_OP.actor, catchUp: false }
+      { actor: HOST_OP.actor, catchUp: false },
     )
 
     const inserted = graph._nodes.find(
-      (node) => node !== source && node !== note
+      (node) => node !== source && node !== note,
     )
     assert(inserted, 'the insertion reached the canvas')
     expect(renderedBoxesOverlap(inserted, source)).toBe(false)
@@ -1025,7 +1029,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     note.updateArea()
     const { host, hostEdit, destroy } = bindAndCatchUp(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     onTestFinished(destroy)
 
@@ -1043,16 +1047,16 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
                 type: 'TestSource',
                 pos: [100, 20],
                 size: [200, 100],
-                widgets_values: [20, 7]
-              }
-            ]
-          }
+                widgets_values: [20, 7],
+              },
+            ],
+          },
         }),
-      { actor: HOST_OP.actor, catchUp: false }
+      { actor: HOST_OP.actor, catchUp: false },
     )
 
     const inserted = graph._nodes.find(
-      (node) => node !== source && node !== note
+      (node) => node !== source && node !== note,
     )
     assert(inserted, 'the insertion reached the canvas')
     expect([...inserted.pos]).not.toEqual([100, 20])
@@ -1070,7 +1074,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     note.updateArea()
     const { host, hostEdit, destroy } = bindAndCatchUp(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     onTestFinished(destroy)
 
@@ -1088,19 +1092,19 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
                 pos: [20, 30],
                 size: [200, 100],
                 flags: { collapsed: true },
-                widgets_values: [20, 7]
-              }
+                widgets_values: [20, 7],
+              },
             ],
             groups: [
-              { id: 1, title: 'Around source', bounding: [100, -20, 300, 200] }
-            ]
-          }
+              { id: 1, title: 'Around source', bounding: [100, -20, 300, 200] },
+            ],
+          },
         }),
-      { actor: HOST_OP.actor, catchUp: false }
+      { actor: HOST_OP.actor, catchUp: false },
     )
 
     const inserted = graph._nodes.find(
-      (node) => node !== source && node !== note
+      (node) => node !== source && node !== note,
     )
     const group = graph.groups.find(({ title }) => title === 'Around source')
     assert(inserted && group, 'the insertion reached the canvas')
@@ -1124,9 +1128,9 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
             ctx,
             emitBeforeChange: () => {},
             emitAfterChange: () => {},
-            setDirty: () => {}
-          })
-      }
+            setDirty: () => {},
+          }),
+      },
     )
     onTestFinished(destroy)
 
@@ -1144,26 +1148,26 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
                 pos: [20, 30],
                 size: [200, 100],
                 flags: { collapsed: true },
-                widgets_values: [20, 7]
-              }
+                widgets_values: [20, 7],
+              },
             ],
             groups: [
-              { id: 1, title: 'Around both', bounding: [100, -20, 300, 200] }
-            ]
-          }
+              { id: 1, title: 'Around both', bounding: [100, -20, 300, 200] },
+            ],
+          },
         }),
-      { actor: HOST_OP.actor, catchUp: false }
+      { actor: HOST_OP.actor, catchUp: false },
     )
 
     const inserted = graph._nodes.find(
-      (node) => node !== source && node !== note
+      (node) => node !== source && node !== note,
     )
     const group = graph.groups.find(({ title }) => title === 'Around both')
     assert(inserted && group, 'the insertion reached the canvas')
     expect([...inserted.pos]).not.toEqual([20, 30])
     expect([
       group.pos[0] - inserted.pos[0],
-      group.pos[1] - inserted.pos[1]
+      group.pos[1] - inserted.pos[1],
     ]).toEqual([80, -50])
   })
   it('keeps a group-only insertion on existing nodes that have not been drawn yet', () => {
@@ -1173,7 +1177,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     note.setSize([200, 100])
     const { host, hostEdit, destroy } = bindAndCatchUp(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     onTestFinished(destroy)
 
@@ -1186,11 +1190,11 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
           workflow: {
             nodes: [],
             groups: [
-              { id: 1, title: 'Around source', bounding: [990, 460, 240, 160] }
-            ]
-          }
+              { id: 1, title: 'Around source', bounding: [990, 460, 240, 160] },
+            ],
+          },
         }),
-      { actor: HOST_OP.actor, catchUp: false }
+      { actor: HOST_OP.actor, catchUp: false },
     )
 
     const group = graph.groups.find(({ title }) => title === 'Around source')
@@ -1207,7 +1211,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     note.updateArea()
     const { host, hostEdit, destroy } = bindAndCatchUp(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     onTestFinished(destroy)
 
@@ -1223,12 +1227,12 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
               {
                 id: 1,
                 title: 'Around collapsed',
-                bounding: [150, -20, 200, 60]
-              }
-            ]
-          }
+                bounding: [150, -20, 200, 60],
+              },
+            ],
+          },
         }),
-      { actor: HOST_OP.actor, catchUp: false }
+      { actor: HOST_OP.actor, catchUp: false },
     )
 
     const group = graph.groups.find(({ title }) => title === 'Around collapsed')
@@ -1243,7 +1247,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     note.updateArea()
     const { host, hostEdit, destroy } = bindAndCatchUp(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     onTestFinished(destroy)
 
@@ -1259,12 +1263,12 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
               {
                 id: 1,
                 title: 'Inserted group',
-                bounding: [150, -200, 100, 300]
-              }
-            ]
-          }
+                bounding: [150, -200, 100, 300],
+              },
+            ],
+          },
         }),
-      { actor: HOST_OP.actor, catchUp: false }
+      { actor: HOST_OP.actor, catchUp: false },
     )
 
     const group = graph.groups.find(({ title }) => title === 'Inserted group')
@@ -1273,7 +1277,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     const groupHeight = 300
     expect([...group.pos]).toEqual([
       150,
-      source.pos[1] - LiteGraph.NODE_TITLE_HEIGHT - gutter - groupHeight
+      source.pos[1] - LiteGraph.NODE_TITLE_HEIGHT - gutter - groupHeight,
     ])
   })
   it('places a group-only insertion clear of the groups already on the canvas', () => {
@@ -1284,7 +1288,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     graph.add(existing)
     const { host, hostEdit, destroy } = bindAndCatchUp(
       graph,
-      structuredClone(graph.serialize())
+      structuredClone(graph.serialize()),
     )
     onTestFinished(destroy)
 
@@ -1297,11 +1301,11 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
           workflow: {
             nodes: [],
             groups: [
-              { id: 1, title: 'Inserted group', bounding: [0, 10, 300, 200] }
-            ]
-          }
+              { id: 1, title: 'Inserted group', bounding: [0, 10, 300, 200] },
+            ],
+          },
         }),
-      { actor: HOST_OP.actor, catchUp: false }
+      { actor: HOST_OP.actor, catchUp: false },
     )
 
     const group = graph.groups.find(({ title }) => title === 'Inserted group')
@@ -1320,7 +1324,7 @@ describe('AgentCrdtProjection document links held for a waiting local edit', () 
     let holding = false
     const bound = bindAndCatchUp(graph, structuredClone(graph.serialize()), {
       holdsLocalLink: ({ nodeId, inputName }) =>
-        holding && nodeId === String(note.id) && inputName === 'image'
+        holding && nodeId === String(note.id) && inputName === 'image',
     })
     onTestFinished(bound.destroy)
     const seeded = String(note.inputs[0].link)
@@ -1341,7 +1345,7 @@ describe('AgentCrdtProjection document links held for a waiting local edit', () 
       local,
       release: () => {
         holding = false
-      }
+      },
     }
   }
 
@@ -1350,10 +1354,10 @@ describe('AgentCrdtProjection document links held for a waiting local edit', () 
     release()
 
     expect(
-      projection.replayHeldLinks(WORKFLOW_ID, heldInput(note))
+      projection.replayHeldLinks(WORKFLOW_ID, heldInput(note)),
     ).toMatchObject({
       applied: true,
-      failureCount: 0
+      failureCount: 0,
     })
     expect(note.inputs[0].link).toBe(50)
   })
@@ -1390,8 +1394,8 @@ describe('AgentCrdtProjection document links held for a waiting local edit', () 
         op_id: 'rejected-connect',
         link_id: Number(local.id),
         to_node: note.id,
-        to_slot: 0
-      })
+        to_slot: 0,
+      }),
     ])
 
     expect(note.inputs[0].link).toBe(50)
@@ -1404,8 +1408,8 @@ describe('AgentCrdtProjection document links held for a waiting local edit', () 
     expect(
       projection.replayHeldLinks(WORKFLOW_ID, {
         nodeId: String(note.id),
-        inputName: 'other'
-      })
+        inputName: 'other',
+      }),
     ).toBeNull()
     expect(note.inputs[0].link).toBe(local.id)
 
@@ -1421,8 +1425,8 @@ describe('AgentCrdtProjection document links held for a waiting local edit', () 
       projection.replayHeldLinks(
         WORKFLOW_ID,
         heldInput(note),
-        (nodeId, slot) => nodeId === String(note.id) && slot === 0
-      )
+        (nodeId, slot) => nodeId === String(note.id) && slot === 0,
+      ),
     ).toBeNull()
     expect(note.inputs[0].link).toBe(local.id)
   })
@@ -1439,10 +1443,10 @@ describe('AgentCrdtProjection document links held for a waiting local edit', () 
           op_id: 'rejected-connect',
           link_id: 999,
           to_node: note.id,
-          to_slot: 0
-        })
+          to_slot: 0,
+        }),
       ],
-      (nodeId, slot) => nodeId === String(note.id) && slot === 0
+      (nodeId, slot) => nodeId === String(note.id) && slot === 0,
     )
 
     expect(note.inputs[0].link).toBe(local.id)
@@ -1459,8 +1463,8 @@ describe('AgentCrdtProjection document links held for a waiting local edit', () 
         link_id: 999,
         to_node: note.id,
         to_slot: null,
-        grow: { name: 'image_2', type: 'IMAGE' }
-      })
+        grow: { name: 'image_2', type: 'IMAGE' },
+      }),
     ])
 
     expect(note.inputs[0].link).toBe(local.id)

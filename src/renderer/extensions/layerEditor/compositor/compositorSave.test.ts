@@ -10,12 +10,12 @@ import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 import {
   saveCompositorLayerState,
-  saveCompositorPreview
+  saveCompositorPreview,
 } from './compositorSave'
 import {
   clearCompositorLayers,
   getCompositorPreviewOverride,
-  setCompositorLayers
+  setCompositorLayers,
 } from './useCompositorLayers'
 
 function rasterNode(id: string, name: string): RasterData {
@@ -30,22 +30,22 @@ function rasterNode(id: string, name: string): RasterData {
     locks: { content: false, position: false, visibility: false },
     contentId: `content-${id}`,
     naturalWidth: 16,
-    naturalHeight: 16
+    naturalHeight: 16,
   }
 }
 
 function makeSession() {
   return {
     editor: {
-      render: vi.fn()
+      render: vi.fn(),
     },
     compositor: {
-      toBlob: vi.fn(async () => new Blob(['x'], { type: 'image/png' }))
+      toBlob: vi.fn(async () => new Blob(['x'], { type: 'image/png' })),
     },
     canvasSize: { value: { w: 64, h: 48 } },
     layers: { value: [rasterNode('a', 'Background')] },
     layerFlips: () => ({ h: true, v: false }),
-    inputLayerIds: () => ['a']
+    inputLayerIds: () => ['a'],
   }
 }
 
@@ -55,18 +55,18 @@ const NODE_ID = toNodeId(7)
 function makeNode(): { node: LGraphNode } {
   useWidgetValueStore().registerWidget(
     widgetId(GRAPH_ID, NODE_ID, 'compositor'),
-    { type: 'compositor', value: {}, options: {} }
+    { type: 'compositor', value: {}, options: {} },
   )
   const node = createMockLGraphNode({
     id: NODE_ID,
-    graph: { rootGraph: { id: GRAPH_ID } }
+    graph: { rootGraph: { id: GRAPH_ID } },
   })
   return { node }
 }
 
 function storedValue(): unknown {
   return useWidgetValueStore().getWidget(
-    widgetId(GRAPH_ID, NODE_ID, 'compositor')
+    widgetId(GRAPH_ID, NODE_ID, 'compositor'),
   )?.value
 }
 
@@ -80,7 +80,7 @@ function cacheFingerprint() {
   setCompositorLayers(
     cacheNode,
     [{ filename: 'a.png', subfolder: '', type: 'temp' }],
-    ['hash-a', 'hash-b']
+    ['hash-a', 'hash-b'],
   )
 }
 
@@ -100,9 +100,9 @@ describe('saveCompositorLayerState', () => {
           opacity: 0.5,
           blend: 'multiply',
           flipH: true,
-          flipV: false
-        }
-      ]
+          flipV: false,
+        },
+      ],
     })
   })
 
@@ -110,7 +110,7 @@ describe('saveCompositorLayerState', () => {
     setCompositorLayers(
       cacheNode,
       [{ filename: 'a.png', subfolder: '', type: 'temp' }],
-      ['hash-a', 'hash-b']
+      ['hash-a', 'hash-b'],
     )
     const { node } = makeNode()
 

@@ -29,7 +29,7 @@ import type { TierKey } from '@/platform/billing/subscription/constants/tierPric
 import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
 import type {
   BillingAuthenticationState,
-  PreviewSubscribeResponse
+  PreviewSubscribeResponse,
 } from '@comfyorg/billing-core'
 import { useCheckoutCopy } from '@/platform/billing/composables/useCheckoutCopy'
 
@@ -54,7 +54,7 @@ const {
   teamPlan = null,
   actionUrl = null,
   authenticationState = null,
-  parkedCheckoutRecovery = false
+  parkedCheckoutRecovery = false,
 } = defineProps<Props>()
 
 const emit = defineEmits<{

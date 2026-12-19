@@ -26,7 +26,7 @@ const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
 describe('AppBuilder', () => {
   it.for([
     ['shown', true],
-    ['never', false]
+    ['never', false],
   ] as const)(
     'selects a widget with panel visibility %s: %s',
     async ([panelVisibility, selectable]) => {
@@ -36,7 +36,7 @@ describe('AppBuilder', () => {
         .mockReturnValue(createMockCanvasRenderingContext2D())
       const graph = new LGraph()
       const canvas = new LGraphCanvas(canvasElement, graph, {
-        skip_render: true
+        skip_render: true,
       })
       const node = new LGraphNode('Source', 'Source')
       const widget = node.addWidget('text', 'input', '', () => {})
@@ -57,16 +57,16 @@ describe('AppBuilder', () => {
             DraggableList: true,
             IoItem: true,
             PropertiesAccordionItem: true,
-            TransformPane: true
-          }
-        }
+            TransformPane: true,
+          },
+        },
       })
 
       await userEvent.click(screen.getByTestId('builder-selection-overlay'))
 
       expect(useAppModeStore().selectedInputs).toEqual(
-        selectable ? [[widget.widgetId, widget.name, undefined]] : []
+        selectable ? [[widget.widgetId, widget.name, undefined]] : [],
       )
-    }
+    },
   )
 })

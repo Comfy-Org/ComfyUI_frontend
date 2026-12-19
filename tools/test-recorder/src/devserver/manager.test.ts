@@ -16,7 +16,7 @@ const spawnedChild = {
   exitCode: null as number | null,
   once: vi.fn(),
   unref: vi.fn(),
-  kill: vi.fn()
+  kill: vi.fn(),
 }
 
 // `spawn` is overloaded per stdio shape and `spawnedChild` is deliberately not
@@ -48,7 +48,7 @@ describe('ensureDevServer reuse of an already running dev server', () => {
     const distribution = customDistribution('https://nightly.example.com/')
 
     await expect(ensureDevServer(distribution, '/checkout')).rejects.toThrow(
-      /cannot\n?\s*tell which backend it proxies to/
+      /cannot\n?\s*tell which backend it proxies to/,
     )
   })
 
@@ -57,7 +57,7 @@ describe('ensureDevServer reuse of an already running dev server', () => {
 
     const thrown = await ensureDevServer(distribution, '/checkout').then(
       () => undefined,
-      (caught: unknown) => caught
+      (caught: unknown) => caught,
     )
 
     const { message } = thrownError(thrown)
@@ -74,7 +74,7 @@ describe('ensureDevServer reuse of an already running dev server', () => {
 
     const thrown = await ensureDevServer(distribution, '/checkout').then(
       () => undefined,
-      (caught: unknown) => caught
+      (caught: unknown) => caught,
     )
 
     const { message } = thrownError(thrown)
@@ -91,7 +91,7 @@ describe('ensureDevServer reuse of an already running dev server', () => {
 
     const thrown = await ensureDevServer(distribution, '/checkout').then(
       () => undefined,
-      (caught: unknown) => caught
+      (caught: unknown) => caught,
     )
 
     const { message } = thrownError(thrown)
@@ -105,7 +105,7 @@ describe('ensureDevServer reuse of an already running dev server', () => {
     if (!distribution) throw new Error('cloud distribution is missing')
 
     await expect(
-      ensureDevServer(distribution, '/checkout')
+      ensureDevServer(distribution, '/checkout'),
     ).resolves.toMatchObject({ reused: true, ownedByUs: false })
   })
 })
@@ -156,7 +156,7 @@ describe('the dev server the recorder starts for itself', () => {
     expect(spawn).toHaveBeenCalledWith(
       'pnpm',
       ['run', 'dev', '--port', '5174', '--strictPort'],
-      expect.objectContaining({ cwd: '/checkout', detached: true })
+      expect.objectContaining({ cwd: '/checkout', detached: true }),
     )
   })
 
@@ -174,9 +174,9 @@ describe('the dev server the recorder starts for itself', () => {
         env: expect.objectContaining({
           DEV_SERVER_COMFYUI_URL: 'https://nightly.example.com/',
           DEV_SERVER_CF_ACCESS_CLIENT_ID: 'client-id.access',
-          DEV_SERVER_CF_ACCESS_CLIENT_SECRET: 'client-secret'
-        })
-      })
+          DEV_SERVER_CF_ACCESS_CLIENT_SECRET: 'client-secret',
+        }),
+      }),
     )
   })
 
@@ -189,7 +189,7 @@ describe('the dev server the recorder starts for itself', () => {
     expect(spawn).toHaveBeenCalledWith(
       'pnpm',
       ['run', 'dev:cloud', '--port', '5173', '--strictPort'],
-      expect.anything()
+      expect.anything(),
     )
   })
 })

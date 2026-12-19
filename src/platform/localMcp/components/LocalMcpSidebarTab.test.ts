@@ -7,21 +7,21 @@ import LocalMcpSidebarTab from '@/platform/localMcp/components/LocalMcpSidebarTa
 import {
   getLocalMcpAddress,
   getLocalMcpClients,
-  LOCAL_MCP_INSTALL_COMMAND
+  LOCAL_MCP_INSTALL_COMMAND,
 } from '@/platform/localMcp/localMcpClients'
 import { useLocalMcpStore } from '@/platform/localMcp/useLocalMcpStore'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const copyToClipboard = vi.hoisted(() => vi.fn())
 vi.mock(import('@/composables/useCopyToClipboard'), () => ({
-  useCopyToClipboard: () => ({ copyToClipboard })
+  useCopyToClipboard: () => ({ copyToClipboard }),
 }))
 vi.mock(import('@comfyorg/telemetry'))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function renderTab() {
@@ -29,9 +29,9 @@ function renderTab() {
     global: {
       plugins: [i18n],
       stubs: {
-        SidebarTabTemplate: { template: '<div><slot name="body" /></div>' }
-      }
-    }
+        SidebarTabTemplate: { template: '<div><slot name="body" /></div>' },
+      },
+    },
   })
 }
 
@@ -59,7 +59,7 @@ describe('LocalMcpSidebarTab', () => {
     (id) => {
       renderTab()
       expect(screen.getByTestId(`local-mcp-client-${id}`)).toBeInTheDocument()
-    }
+    },
   )
 
   it('shows the connected banner once an agent has connected', () => {
@@ -78,13 +78,13 @@ describe('LocalMcpSidebarTab', () => {
       within(screen.getByTestId('local-mcp-client-cursor')).getByRole(
         'button',
         {
-          name: /copy/i
-        }
-      )
+          name: /copy/i,
+        },
+      ),
     )
 
     const cursorConfig = getLocalMcpClients(
-      getLocalMcpAddress(window.location)
+      getLocalMcpAddress(window.location),
     ).find((c) => c.id === 'cursor')!
     expect(copyToClipboard).toHaveBeenCalledWith(cursorConfig.config)
     expect(trackPathSelected).toHaveBeenCalledWith('cursor', 'copy_config')
@@ -116,16 +116,16 @@ describe('LocalMcpSidebarTab', () => {
   describe('in Desktop', () => {
     const tools = {
       comfyMcp: '/install/ComfyUI/.venv/bin/comfy-mcp',
-      comfy: '/install/ComfyUI/.venv/bin/comfy'
+      comfy: '/install/ComfyUI/.venv/bin/comfy',
     }
 
     const settle = () => new Promise((resolve) => setTimeout(resolve))
 
     function withDesktopTools(
-      getLocalMcpTools: () => Promise<typeof tools | null>
+      getLocalMcpTools: () => Promise<typeof tools | null>,
     ) {
       window.__comfyDesktop2 = {
-        getLocalMcpTools
+        getLocalMcpTools,
       } as unknown as NonNullable<Window['__comfyDesktop2']>
     }
 
@@ -135,11 +135,11 @@ describe('LocalMcpSidebarTab', () => {
       await settle()
 
       expect(
-        screen.getByTestId('local-mcp-desktop-installed')
+        screen.getByTestId('local-mcp-desktop-installed'),
       ).toBeInTheDocument()
       expect(screen.queryByTestId('local-mcp-install')).not.toBeInTheDocument()
       expect(screen.getByTestId('local-mcp-client-cursor')).toHaveTextContent(
-        tools.comfyMcp
+        tools.comfyMcp,
       )
     })
 
@@ -149,7 +149,7 @@ describe('LocalMcpSidebarTab', () => {
       await settle()
 
       expect(
-        screen.getByTestId('local-mcp-desktop-installing')
+        screen.getByTestId('local-mcp-desktop-installing'),
       ).toBeInTheDocument()
       expect(screen.queryByTestId('local-mcp-install')).not.toBeInTheDocument()
       const cursor = screen.getByTestId('local-mcp-client-cursor')
@@ -161,8 +161,8 @@ describe('LocalMcpSidebarTab', () => {
       { name: 'returns null', result: () => Promise.resolve(null) },
       {
         name: 'fails',
-        result: () => Promise.reject(new Error('install failed'))
-      }
+        result: () => Promise.reject(new Error('install failed')),
+      },
     ])(
       'falls back to the pip command when Desktop $name',
       async ({ result }) => {
@@ -172,9 +172,9 @@ describe('LocalMcpSidebarTab', () => {
 
         expect(screen.getByTestId('local-mcp-install')).toBeInTheDocument()
         expect(
-          screen.getByTestId('local-mcp-client-cursor')
+          screen.getByTestId('local-mcp-client-cursor'),
         ).not.toHaveTextContent(tools.comfyMcp)
-      }
+      },
     )
   })
 })

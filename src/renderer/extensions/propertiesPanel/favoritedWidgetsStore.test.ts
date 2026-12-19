@@ -28,19 +28,19 @@ describe('useFavoritedWidgetsStore', () => {
     expect(app.rootGraph.extra.favoritedWidgets).toEqual({
       favorites: [
         { nodeLocatorId: '3', widgetName: 'steps' },
-        { nodeLocatorId: '3', widgetName: 'seed' }
-      ]
+        { nodeLocatorId: '3', widgetName: 'seed' },
+      ],
     })
     expect(store.validFavoritedWidgets.map((fav) => fav.label)).toEqual([
       'KSampler / steps',
-      'KSampler / seed'
+      'KSampler / seed',
     ])
   })
 
   it('loads the legacy nodeId format from workflow.extra', () => {
     const sampler = addNode(7, 'KSampler', ['cfg'])
     app.rootGraph.extra.favoritedWidgets = {
-      favorites: [{ nodeId: 7, widgetName: 'cfg' }]
+      favorites: [{ nodeId: 7, widgetName: 'cfg' }],
     }
 
     const store = useFavoritedWidgetsStore()
@@ -53,15 +53,15 @@ describe('useFavoritedWidgetsStore', () => {
     app.rootGraph.extra.favoritedWidgets = {
       favorites: [
         { nodeLocatorId: '2', widgetName: 'ckpt_name' },
-        { nodeLocatorId: '9', widgetName: 'seed' }
-      ]
+        { nodeLocatorId: '9', widgetName: 'seed' },
+      ],
     }
 
     const store = useFavoritedWidgetsStore()
 
     expect(store.favoritedWidgets.map((fav) => fav.label)).toEqual([
       'Loader / ckpt_name',
-      'seed (node deleted)'
+      'seed (node deleted)',
     ])
     expect(store.validFavoritedWidgets).toHaveLength(1)
   })
@@ -71,15 +71,15 @@ describe('useFavoritedWidgetsStore', () => {
     app.rootGraph.extra.favoritedWidgets = {
       favorites: [
         { nodeLocatorId: '2', widgetName: 'missing' },
-        { nodeLocatorId: '2', widgetName: 'ckpt_name' }
-      ]
+        { nodeLocatorId: '2', widgetName: 'ckpt_name' },
+      ],
     }
     const store = useFavoritedWidgetsStore()
 
     store.pruneInvalidFavorites()
 
     expect(app.rootGraph.extra.favoritedWidgets).toEqual({
-      favorites: [{ nodeLocatorId: '2', widgetName: 'ckpt_name' }]
+      favorites: [{ nodeLocatorId: '2', widgetName: 'ckpt_name' }],
     })
   })
 

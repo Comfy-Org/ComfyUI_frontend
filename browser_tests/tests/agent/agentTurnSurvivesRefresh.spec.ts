@@ -16,7 +16,7 @@ test(
       await page.reload()
 
       await expect(turnLock.userBubbles).toHaveText([prompt], {
-        timeout: 30_000
+        timeout: 30_000,
       })
       await expect(turnLock.stopButton).toBeVisible()
       await expect(turnLock.sendButton).toHaveCount(0)
@@ -31,5 +31,5 @@ test(
       expect(turnLock.postAttempts()).toBe(1)
       expect(turnLock.rejectedPosts()).toBe(0)
     })
-  }
+  },
 )

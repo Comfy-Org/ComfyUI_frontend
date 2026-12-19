@@ -5,7 +5,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { agentTest as test } from '@e2e/fixtures/agentPanelFixture'
 import {
   AGENT_NODE_IDS,
-  addLoadImageNode
+  addLoadImageNode,
 } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import { AgentRemoteApplyHarness } from '@e2e/fixtures/helpers/AgentRemoteApplyHarness'
 
@@ -17,7 +17,7 @@ const exhaustedRetryTest = test.extend<{
     agent.refuseDocSubscribes('overloaded', 7)
     await agent.setUp()
     await use(agent)
-  }
+  },
 })
 
 test.describe(
@@ -27,7 +27,7 @@ test.describe(
     test.describe.configure({ timeout: 60_000 })
 
     test('rides out a transient refusal and still lands the edit the agent reported', async ({
-      page
+      page,
     }) => {
       const agent = new AgentRemoteApplyHarness(page)
       const [nodeId] = AGENT_NODE_IDS
@@ -39,7 +39,7 @@ test.describe(
         return [
           host.subscribed(),
           { ...lateRefusal, data: { ...lateRefusal.data, code: 'overloaded' } },
-          host.catchUp(stateVector)
+          host.catchUp(stateVector),
         ]
       })
       await agent.setUp()
@@ -53,12 +53,12 @@ test.describe(
       await expect(agent.node(nodeId)).toBeVisible({ timeout: 30_000 })
       expect(
         agent.hostSocket.refusedSubscribeCount(),
-        'the host never actually refused, so this asserts nothing'
+        'the host never actually refused, so this asserts nothing',
       ).toBe(2)
     })
 
     test('recovers the canvas after a socket credential refusal', async ({
-      page
+      page,
     }) => {
       const agent = new AgentRemoteApplyHarness(page)
       const [nodeId] = AGENT_NODE_IDS
@@ -82,7 +82,7 @@ test.describe(
     })
 
     test('reports a canvas edit as unconfirmed when the document never arrived', async ({
-      page
+      page,
     }) => {
       const agent = new AgentRemoteApplyHarness(page)
       agent.refuseDocSubscribes('unsupported')
@@ -99,10 +99,10 @@ test.describe(
 
       await agent.expectTurnReportedFinished()
       await expect(
-        agent.panel.getByText('Added a Load Image node.').first()
+        agent.panel.getByText('Added a Load Image node.').first(),
       ).toBeVisible()
       await expect(agent.workSummary).toContainText(
-        enMessages.agent.workedNotConfirmedOnCanvas
+        enMessages.agent.workedNotConfirmedOnCanvas,
       )
 
       await expect(agent.node(nodeId)).toHaveCount(0)
@@ -116,7 +116,7 @@ test.describe(
       await expect(agent.settledSuccessGlyph(addNodeRow)).toHaveCount(0)
       await expect(agent.unconfirmedGlyph(addNodeRow)).toBeVisible()
     })
-  }
+  },
 )
 
 exhaustedRetryTest.describe(
@@ -139,13 +139,13 @@ exhaustedRetryTest.describe(
 
         await expect
           .poll(() => agent.hostSocket.refusedSubscribeCount(), {
-            timeout: 50_000
+            timeout: 50_000,
           })
           .toBe(7)
 
         const alert = agent.panel.getByRole('alert')
         await expect(alert).toContainText(
-          enMessages.agent.workflowSyncFailedTitle
+          enMessages.agent.workflowSyncFailedTitle,
         )
         await expect(agent.node(nodeId)).toHaveCount(0)
 
@@ -157,9 +157,9 @@ exhaustedRetryTest.describe(
         await expect(agent.node(nodeId)).toBeVisible()
         await expect(alert).toHaveCount(0)
         await expect(
-          agent.panel.getByText('Added a Load Image node.').first()
+          agent.panel.getByText('Added a Load Image node.').first(),
         ).toBeVisible()
-      }
+      },
     )
-  }
+  },
 )

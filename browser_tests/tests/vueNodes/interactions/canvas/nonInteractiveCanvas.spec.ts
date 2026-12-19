@@ -5,7 +5,7 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
 
@@ -20,7 +20,7 @@ async function centerOf(locator: Locator) {
 async function drag(
   comfyPage: ComfyPage,
   from: { x: number; y: number },
-  to: { x: number; y: number }
+  to: { x: number; y: number },
 ) {
   const { mouse } = comfyPage.page
   await mouse.move(from.x, from.y)
@@ -38,11 +38,11 @@ async function dragBy(comfyPage: ComfyPage, handle: Locator) {
 async function panDistance(comfyPage: ComfyPage, before: readonly number[]) {
   const [offset, scale] = await Promise.all([
     comfyPage.canvasOps.getOffset(),
-    comfyPage.canvasOps.getScale()
+    comfyPage.canvasOps.getScale(),
   ])
   return {
     x: Math.round((offset[0] - before[0]) * scale),
-    y: Math.round((offset[1] - before[1]) * scale)
+    y: Math.round((offset[1] - before[1]) * scale),
   }
 }
 
@@ -55,7 +55,7 @@ async function renderedWidth(node: VueNodeFixture) {
 async function setInteraction(
   comfyPage: ComfyPage,
   nodeId: NodeId,
-  nodeAllowsInteraction: boolean
+  nodeAllowsInteraction: boolean,
 ) {
   await comfyPage.page.evaluate(
     ([id, allowed]) => {
@@ -64,7 +64,7 @@ async function setInteraction(
       const node = canvas.graph!.getNodeById(id)!
       node.flags.allow_interaction = allowed || undefined
     },
-    [nodeId, nodeAllowsInteraction] as const
+    [nodeId, nodeAllowsInteraction] as const,
   )
 }
 
@@ -75,12 +75,12 @@ test.describe(
     test.use({
       initialSettings: {
         'Comfy.Minimap.Visible': false,
-        'Comfy.Canvas.NavigationMode': 'legacy'
-      }
+        'Comfy.Canvas.NavigationMode': 'legacy',
+      },
     })
 
     test('dragging a node body pans the canvas instead of moving the node', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const sampler = await comfyPage.nodeOps.getNodeRefByTitle('KSampler')
       await setInteraction(comfyPage, sampler.id, false)
@@ -95,12 +95,12 @@ test.describe(
     })
 
     test('dragging an output slot pans the canvas instead of starting a link', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const sampler = await comfyPage.nodeOps.getNodeRefByTitle('KSampler')
       await setInteraction(comfyPage, sampler.id, false)
       const slot = comfyPage.page.locator(
-        `[data-slot-key="${getSlotKey(sampler.id, 0, false)}"]`
+        `[data-slot-key="${getSlotKey(sampler.id, 0, false)}"]`,
       )
       const offsetBefore = await comfyPage.canvasOps.getOffset()
 
@@ -112,7 +112,7 @@ test.describe(
     })
 
     test('dragging a resize corner pans the canvas instead of resizing', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const sampler = await comfyPage.nodeOps.getNodeRefByTitle('KSampler')
       await setInteraction(comfyPage, sampler.id, false)
@@ -129,20 +129,20 @@ test.describe(
     })
 
     test('a node that allows interaction still links from its slot', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const sampler = await comfyPage.nodeOps.getNodeRefByTitle('KSampler')
       const decoder = await comfyPage.nodeOps.getNodeRefByType('VAEDecode')
       await setInteraction(comfyPage, sampler.id, true)
       await comfyPage.page.evaluate(
         (id) => window.app!.canvas.graph!.getNodeById(id)!.disconnectOutput(0),
-        sampler.id
+        sampler.id,
       )
       const slot = comfyPage.page.locator(
-        `[data-slot-key="${getSlotKey(sampler.id, 0, false)}"]`
+        `[data-slot-key="${getSlotKey(sampler.id, 0, false)}"]`,
       )
       const decoderInput = comfyPage.page.locator(
-        `[data-slot-key="${getSlotKey(decoder.id, 0, true)}"]`
+        `[data-slot-key="${getSlotKey(decoder.id, 0, true)}"]`,
       )
       const offsetBefore = await comfyPage.canvasOps.getOffset()
 
@@ -158,15 +158,15 @@ test.describe(
                 linkId != null && graph.getLink(linkId)?.origin_id === samplerId
               )
             },
-            [decoder.id, sampler.id] as const
-          )
+            [decoder.id, sampler.id] as const,
+          ),
         )
         .toBe(true)
       expect(await comfyPage.canvasOps.getOffset()).toEqual(offsetBefore)
     })
 
     test('a node that allows interaction still resizes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const sampler = await comfyPage.nodeOps.getNodeRefByTitle('KSampler')
       await setInteraction(comfyPage, sampler.id, true)
@@ -177,5 +177,5 @@ test.describe(
 
       await expect.poll(() => renderedWidth(node)).toBeGreaterThan(widthBefore)
     })
-  }
+  },
 )

@@ -11,14 +11,14 @@ import {
   authenticated,
   credential,
   fakeTransport,
-  httpOk
+  httpOk,
 } from './__fixtures__/billingTestFixtures'
 import type { SessionFake } from './__fixtures__/billingTestFixtures'
 
 function fakeSession(snapshot: SessionSnapshot = authenticated(credential())) {
   const fake: SessionFake = {
     getSnapshot: () => snapshot,
-    subscribe: () => () => {}
+    subscribe: () => () => {},
   }
   return { scopeSource: sessionBillingScopeSource(fake) }
 }
@@ -27,7 +27,7 @@ const EVENT = {
   createdAt: '2026-09-01T12:00:00.000Z',
   event_id: 'evt-1',
   event_type: 'topup_completed',
-  params: { amount_cents: 2000 }
+  params: { amount_cents: 2000 },
 }
 
 const PAGE = {
@@ -35,7 +35,7 @@ const PAGE = {
   limit: 20,
   page: 2,
   total: 21,
-  totalPages: 2
+  totalPages: 2,
 }
 
 describe('createBillingEventsReader', () => {
@@ -46,11 +46,11 @@ describe('createBillingEventsReader', () => {
     const result = await createBillingEventsReader({
       transport,
       scopeSource,
-      now: () => 1_700
+      now: () => 1_700,
     }).read({ page: 2, limit: 20 })
 
     expect(calls).toEqual([
-      { method: 'GET', route: '/billing/events?page=2&limit=20' }
+      { method: 'GET', route: '/billing/events?page=2&limit=20' },
     ])
     expect(result.status).toBe('ok')
     if (result.status !== 'ok') return
@@ -61,7 +61,7 @@ describe('createBillingEventsReader', () => {
     expect(result.value.scope).toEqual({
       userId: 'uid-1',
       workspaceId: 'ws-1',
-      role: 'owner'
+      role: 'owner',
     })
   })
 
@@ -70,13 +70,13 @@ describe('createBillingEventsReader', () => {
     {
       name: 'only page',
       options: { page: 3 },
-      route: '/billing/events?page=3'
+      route: '/billing/events?page=3',
     },
     {
       name: 'only limit',
       options: { limit: 50 },
-      route: '/billing/events?limit=50'
-    }
+      route: '/billing/events?limit=50',
+    },
   ])(
     'asks the endpoint for its own default when given $name',
     async (fixture) => {
@@ -84,24 +84,24 @@ describe('createBillingEventsReader', () => {
       const { transport, calls } = fakeTransport([httpOk(PAGE)])
 
       await createBillingEventsReader({ transport, scopeSource }).read(
-        fixture.options
+        fixture.options,
       )
 
       expect(calls).toEqual([{ method: 'GET', route: fixture.route }])
-    }
+    },
   )
 
   it('does not serve one page from another page in flight', async () => {
     const { scopeSource } = fakeSession()
     const { transport, calls } = fakeTransport([
       httpOk(PAGE),
-      httpOk({ ...PAGE, page: 1, events: [] })
+      httpOk({ ...PAGE, page: 1, events: [] }),
     ])
     const reader = createBillingEventsReader({ transport, scopeSource })
 
     const [second, first] = await Promise.all([
       reader.read({ page: 2, limit: 20 }),
-      reader.read({ page: 1, limit: 20 })
+      reader.read({ page: 1, limit: 20 }),
     ])
 
     expect(calls).toHaveLength(2)
@@ -116,7 +116,7 @@ describe('createBillingEventsReader', () => {
 
     const [first, second] = await Promise.all([
       reader.read({ page: 2, limit: 20 }),
-      reader.read({ page: 2, limit: 20 })
+      reader.read({ page: 2, limit: 20 }),
     ])
 
     expect(calls).toHaveLength(1)
@@ -126,18 +126,18 @@ describe('createBillingEventsReader', () => {
   it('reports a page whose event the decoder rejects as malformed', async () => {
     const { scopeSource } = fakeSession()
     const { transport } = fakeTransport([
-      httpOk({ ...PAGE, events: [{ ...EVENT, createdAt: 'last Tuesday' }] })
+      httpOk({ ...PAGE, events: [{ ...EVENT, createdAt: 'last Tuesday' }] }),
     ])
 
     const result = await createBillingEventsReader({
       transport,
-      scopeSource
+      scopeSource,
     }).read()
 
     expect(result).toEqual({
       status: 'error',
       code: 'MALFORMED_RESPONSE',
-      httpStatus: 200
+      httpStatus: 200,
     })
   })
 })

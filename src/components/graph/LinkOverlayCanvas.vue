@@ -37,10 +37,10 @@ watch(
   () => canvas,
   (canvas, _, onCleanup) => {
     onCleanup(
-      onCanvasFrame(canvas, 'update', () => matchMainCanvasSize(canvas.canvas))
+      onCanvasFrame(canvas, 'update', () => matchMainCanvasSize(canvas.canvas)),
     )
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 onMounted(() => {

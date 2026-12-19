@@ -7,7 +7,7 @@
     :class="
       cn(
         'lg-node-header flex h-(--node-header-height) w-full min-w-0 flex-col justify-center py-1 pr-2 pl-1 text-(length:--node-title-font-size) leading-4 group-data-collapsed/node:pr-7',
-        headerShapeClass
+        headerShapeClass,
       )
     "
     :data-testid="`node-header-${nodeData?.id || ''}`"
@@ -37,7 +37,7 @@
             :class="
               cn(
                 'icon-[lucide--chevron-down] transition-transform',
-                collapsed && '-rotate-90'
+                collapsed && '-rotate-90',
               )
             "
             data-part="node-collapse-chevron"
@@ -46,7 +46,7 @@
             :class="
               cn(
                 'hidden size-2.5 rounded-full bg-node-border transition-colors',
-                collapsed && 'bg-node-foreground'
+                collapsed && 'bg-node-foreground',
               )
             "
             data-part="node-collapse-dot"
@@ -125,7 +125,7 @@ const {
   nodeData,
   collapsed,
   showMissingWarning,
-  titleButtons = []
+  titleButtons = [],
 } = defineProps<NodeHeaderProps>()
 
 const emit = defineEmits<{
@@ -151,21 +151,21 @@ const isEditing = ref(false)
 const { getNodeDescription } = useNodeTooltips(() => nodeData?.type || '')
 
 const nodeDescription = computed(() =>
-  isEditing.value ? '' : getNodeDescription.value
+  isEditing.value ? '' : getNodeDescription.value,
 )
 
 const resolveTitle = (info: NodeState | undefined) => {
   const untitledLabel = st('g.untitled', 'Untitled')
   return resolveNodeDisplayName(info ?? null, {
     emptyLabel: untitledLabel,
-    untitledLabel
+    untitledLabel,
   })
 }
 
 const displayTitle = computed(() => resolveTitle(nodeData))
 
 const bypassed = computed(
-  (): boolean => nodeData?.mode === LGraphEventMode.BYPASS
+  (): boolean => nodeData?.mode === LGraphEventMode.BYPASS,
 )
 const muted = computed((): boolean => nodeData?.mode === LGraphEventMode.NEVER)
 
@@ -174,7 +174,7 @@ const statusBadge = computed((): NodeBadgeProps | undefined =>
     ? { text: 'Muted', cssIcon: 'icon-[lucide--ban]' }
     : bypassed.value
       ? { text: 'Bypassed', cssIcon: 'icon-[lucide--redo-dot]' }
-      : undefined
+      : undefined,
 )
 
 const isPinned = computed(() => Boolean(nodeData?.flags.pinned))

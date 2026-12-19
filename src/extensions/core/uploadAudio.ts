@@ -12,7 +12,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
   getResourceURL,
-  splitFilePath
+  splitFilePath,
 } from '@/renderer/extensions/vueNodes/widgets/utils/audioUtils'
 import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
@@ -31,7 +31,7 @@ import type { ComfyExtension } from '@/types/comfy'
 
 function updateUIWidget(
   audioUIWidget: DOMWidget<HTMLAudioElement, string>,
-  url: string = ''
+  url: string = '',
 ) {
   audioUIWidget.element.src = url
   audioUIWidget.value = url
@@ -51,7 +51,7 @@ async function uploadFile(
   audioUIWidget: DOMWidget<HTMLAudioElement, string>,
   file: File,
   updateNode: boolean,
-  pasted: boolean = false
+  pasted: boolean = false,
 ): Promise<boolean> {
   try {
     // Wrap file in formdata so it includes filename
@@ -61,7 +61,7 @@ async function uploadFile(
     const resp = await api.fetchApi('/upload/image', {
       method: 'POST',
       body,
-      timeoutMs: uploadTimeoutMs([file])
+      timeoutMs: uploadTimeoutMs([file]),
     })
 
     if (resp.status === 200) {
@@ -75,7 +75,7 @@ async function uploadFile(
         const oldValue = audioWidget.value
         updateUIWidget(
           audioUIWidget,
-          api.apiURL(getResourceURL(...splitFilePath(path)))
+          api.apiURL(getResourceURL(...splitFilePath(path))),
         )
 
         audioWidget.value = path
@@ -86,7 +86,7 @@ async function uploadFile(
       return true
     } else {
       useToast().warning(
-        t('g.uploadFailed', { reason: `${resp.status} - ${resp.statusText}` })
+        t('g.uploadFailed', { reason: `${resp.status} - ${resp.statusText}` }),
       )
       return false
     }
@@ -96,8 +96,8 @@ async function uploadFile(
     } else {
       useToast().warning(
         t('g.uploadFailed', {
-          reason: getErrorMessage(error) ?? t('g.unknownError')
-        })
+          reason: getErrorMessage(error) ?? t('g.unknownError'),
+        }),
       )
     }
     return false
@@ -110,7 +110,7 @@ export const audioWidgetExtension: ComfyExtension = {
   name: 'Comfy.AudioWidget',
   async beforeRegisterNodeDef(
     nodeType: typeof LGraphNode,
-    nodeData: ComfyNodeDef
+    nodeData: ComfyNodeDef,
   ) {
     const comfyClass = nodeType.prototype.comfyClass
     if (
@@ -121,7 +121,7 @@ export const audioWidgetExtension: ComfyExtension = {
         'PreviewAudio',
         'SaveAudioMP3',
         'SaveAudioOpus',
-        'SaveAudioAdvanced'
+        'SaveAudioAdvanced',
       ].includes(comfyClass)
     ) {
       const input = (nodeData.input ??= {})
@@ -139,7 +139,7 @@ export const audioWidgetExtension: ComfyExtension = {
 
         const audioUIWidget: DOMWidget<HTMLAudioElement, string> =
           node.addDOMWidget(inputName, 'audioUI', audio, {
-            vueNodeRenderer: 'native'
+            vueNodeRenderer: 'native',
           })
         audioUIWidget.serialize = false
         audioUIWidget.options.serialize = false
@@ -158,7 +158,7 @@ export const audioWidgetExtension: ComfyExtension = {
             const resourceUrl = getResourceURL(
               audio.subfolder ?? '',
               audio.filename ?? '',
-              audio.type
+              audio.type,
             )
             updateUIWidget(audioUIWidget, api.apiURL(resourceUrl))
           }
@@ -167,11 +167,11 @@ export const audioWidgetExtension: ComfyExtension = {
         const storedAudio = () => {
           const graphId = resolveNodeRootGraphId(
             node,
-            useApp().rootGraphOrUndefined?.id
+            useApp().rootGraphOrUndefined?.id,
           )
           return graphId
             ? useWidgetValueStore().getWidget(
-                widgetId(graphId, node.id, inputName)
+                widgetId(graphId, node.id, inputName),
               )
             : undefined
         }
@@ -185,11 +185,11 @@ export const audioWidgetExtension: ComfyExtension = {
         }
 
         return { widget: audioUIWidget }
-      }
+      },
     }
   },
   onNodeOutputsUpdated(
-    nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>
+    nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>,
   ) {
     const rootGraph = useApp().rootGraphOrUndefined
     if (!rootGraph) return
@@ -200,24 +200,24 @@ export const audioWidgetExtension: ComfyExtension = {
       if (!node) continue
 
       const audioUIWidget = node.widgets?.find(
-        (w) => w.name === 'audioUI'
+        (w) => w.name === 'audioUI',
       ) as unknown as DOMWidget<HTMLAudioElement, string>
       const audio = output.audio[0]
       const resourceUrl = getResourceURL(
         audio.subfolder ?? '',
         audio.filename ?? '',
-        audio.type
+        audio.type,
       )
       updateUIWidget(audioUIWidget, api.apiURL(resourceUrl))
     }
-  }
+  },
 }
 
 export const uploadAudioExtension: ComfyExtension = {
   name: 'Comfy.UploadAudio',
   async beforeRegisterNodeDef(
     _nodeType: typeof LGraphNode,
-    nodeData: ComfyNodeDef
+    nodeData: ComfyNodeDef,
   ) {
     const required: Partial<Record<string, InputSpec>> | undefined =
       nodeData.input?.required
@@ -230,10 +230,10 @@ export const uploadAudioExtension: ComfyExtension = {
       AUDIOUPLOAD(node, inputName: string) {
         // The widget that allows user to select file.
         const audioWidget = node.widgets?.find(
-          (w) => w.name === 'audio'
+          (w) => w.name === 'audio',
         ) as IStringWidget
         const audioUIWidget = node.widgets?.find(
-          (w) => w.name === 'audioUI'
+          (w) => w.name === 'audioUI',
         ) as unknown as DOMWidget<HTMLAudioElement, string>
 
         const onAudioWidgetUpdate = () => {
@@ -245,7 +245,7 @@ export const uploadAudioExtension: ComfyExtension = {
             audioUIWidget,
             value && !isEmptySentinel
               ? api.apiURL(getResourceURL(...splitFilePath(value)))
-              : ''
+              : '',
           )
         }
         // Initially load default audio file to audioUIWidget.
@@ -277,7 +277,7 @@ export const uploadAudioExtension: ComfyExtension = {
               audioWidget,
               audioUIWidget,
               files[0],
-              true
+              true,
             )
             if (!success) {
               audioWidget.value = previousValue
@@ -293,7 +293,7 @@ export const uploadAudioExtension: ComfyExtension = {
 
         const { openFileSelection } = useNodeFileInput(node, {
           accept: 'audio/*',
-          onSelect: handleUpload
+          onSelect: handleUpload,
         })
 
         // The widget to pop up the upload dialog.
@@ -305,27 +305,27 @@ export const uploadAudioExtension: ComfyExtension = {
           {
             serialize: false,
             socketless: true,
-            surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' }
-          }
+            surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' },
+          },
         )
         uploadWidget.label = t('g.choose_file_to_upload')
 
         useNodeDragAndDrop(node, {
           fileFilter: isAudioFile,
-          onDrop: handleUpload
+          onDrop: handleUpload,
         })
 
         useNodePaste(node, {
           fileFilter: isAudioFile,
-          onPaste: handleUpload
+          onPaste: handleUpload,
         })
 
         node.previewMediaType = 'audio'
 
         return { widget: uploadWidget }
-      }
+      },
     }
-  }
+  },
 }
 
 export const recordAudioExtension: ComfyExtension = {
@@ -340,7 +340,7 @@ export const recordAudioExtension: ComfyExtension = {
         audio.setAttribute('name', 'media')
         const audioUIWidget: DOMWidget<HTMLAudioElement, string> =
           node.addDOMWidget(inputName, 'audioUI', audio, {
-            vueNodeRenderer: 'native'
+            vueNodeRenderer: 'native',
           })
 
         let mediaRecorder: MediaRecorder | null = null
@@ -360,9 +360,9 @@ export const recordAudioExtension: ComfyExtension = {
               failure_kind: 'caught_unexpected',
               feature_area: 'assets',
               operation: 'execute',
-              outcome: 'recovered'
+              outcome: 'recovered',
             },
-            level: 'error'
+            level: 'error',
           })
           useToast().warning(t('g.recordingFailedToStart'))
 
@@ -417,7 +417,7 @@ export const recordAudioExtension: ComfyExtension = {
 
             try {
               currentStream = await navigator.mediaDevices.getUserMedia({
-                audio: true
+                audio: true,
               })
             } catch (err) {
               if (
@@ -436,7 +436,7 @@ export const recordAudioExtension: ComfyExtension = {
 
             try {
               mediaRecorder = new ExtendableMediaRecorder(currentStream, {
-                mimeType: 'audio/wav'
+                mimeType: 'audio/wav',
               }) as unknown as MediaRecorder
 
               audioChunks = []
@@ -497,7 +497,7 @@ export const recordAudioExtension: ComfyExtension = {
               handleRecordingStartFailure(err)
             }
           },
-          { serialize: false }
+          { serialize: false },
         )
 
         recordWidget.label = t('g.startRecording')
@@ -516,7 +516,7 @@ export const recordAudioExtension: ComfyExtension = {
         }
 
         return { widget: recordWidget }
-      }
+      },
     }
   },
 
@@ -524,5 +524,5 @@ export const recordAudioExtension: ComfyExtension = {
     if (node.constructor.comfyClass !== 'RecordAudio') return
 
     await useAudioService().registerWavEncoder()
-  }
+  },
 }

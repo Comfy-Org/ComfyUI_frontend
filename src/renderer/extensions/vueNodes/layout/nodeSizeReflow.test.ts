@@ -4,7 +4,7 @@ import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import type {
   LayoutOperation,
-  ResizeNodeOperation
+  ResizeNodeOperation,
 } from '@/renderer/core/layout/types'
 
 function setup() {
@@ -20,7 +20,7 @@ function setup() {
       .map(([operation]: [LayoutOperation]) => operation)
       .filter(
         (operation): operation is ResizeNodeOperation =>
-          operation.type === 'resizeNode' && operation.nodeId === node.id
+          operation.type === 'resizeNode' && operation.nodeId === node.id,
       )
 
   return { graph, node, resizeCommits, rootGraphId: graph.rootGraph.id }
@@ -42,7 +42,7 @@ describe('LGraphNode size reflow', () => {
     expect(layout.value?.size.width).toBe(210)
     expect(
       resizeCommits(),
-      'element mutation bypassing the setter still commits exactly one resize'
+      'element mutation bypassing the setter still commits exactly one resize',
     ).toHaveLength(1)
   })
 
@@ -56,10 +56,10 @@ describe('LGraphNode size reflow', () => {
     expect(layout.value?.size).toEqual({ width: 260, height: 140 })
     expect(
       resizeCommits().map((operation) => operation.size),
-      'each bare-element write commits independently, so the width grows before the height'
+      'each bare-element write commits independently, so the width grows before the height',
     ).toEqual([
       { width: 260, height: 100 },
-      { width: 260, height: 140 }
+      { width: 260, height: 140 },
     ])
   })
 
@@ -84,7 +84,7 @@ describe('LGraphNode size reflow', () => {
 
     expect(
       resizeCommits(),
-      'the layout-sync write-back re-applies the equal size, but the isSizeEqual guard keeps it a no-op'
+      'the layout-sync write-back re-applies the equal size, but the isSizeEqual guard keeps it a no-op',
     ).toHaveLength(1)
   })
 
@@ -99,7 +99,7 @@ describe('LGraphNode size reflow', () => {
     expect(layout.value?.size).toEqual({ width: 260, height: 160 })
     expect(
       resizeCommits(),
-      'size.set(...) mutates in place without hitting the set trap, but still commits'
+      'size.set(...) mutates in place without hitting the set trap, but still commits',
     ).toHaveLength(1)
   })
 

@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 
 import {
   PLATFORM_FRAME_SIZE as SIZE,
-  platformFrameTest as test
+  platformFrameTest as test,
 } from '@e2e/fixtures/platformFrameFixture'
 
 test.describe('Platform frame dialog size', { tag: '@cloud' }, () => {
@@ -12,7 +12,7 @@ test.describe('Platform frame dialog size', { tag: '@cloud' }, () => {
     test.use({ viewport: { width: 1024, height: 700 } })
 
     test('fills the screen less a 24px margin on every side', async ({
-      platformFrame
+      platformFrame,
     }) => {
       await platformFrame.openBuildWizard()
 
@@ -22,20 +22,20 @@ test.describe('Platform frame dialog size', { tag: '@cloud' }, () => {
           x: SIZE.margin,
           y: SIZE.margin,
           width: 1024 - 2 * SIZE.margin,
-          height: 700 - 2 * SIZE.margin
+          height: 700 - 2 * SIZE.margin,
         })
     })
   })
 
   for (const viewport of [
     { width: 1280, height: 800 },
-    { width: 1440, height: 900 }
+    { width: 1440, height: 900 },
   ]) {
     test.describe(`on a ${viewport.width}x${viewport.height} laptop`, () => {
       test.use({ viewport })
 
       test('caps at 1120 wide and leaves 24px above and below', async ({
-        platformFrame
+        platformFrame,
       }) => {
         await platformFrame.openBuildWizard()
 
@@ -45,7 +45,7 @@ test.describe('Platform frame dialog size', { tag: '@cloud' }, () => {
             x: (viewport.width - SIZE.maxWidth) / 2,
             y: SIZE.margin,
             width: SIZE.maxWidth,
-            height: viewport.height - 2 * SIZE.margin
+            height: viewport.height - 2 * SIZE.margin,
           })
       })
     })
@@ -63,7 +63,7 @@ test.describe('Platform frame dialog size', { tag: '@cloud' }, () => {
           x: (1920 - SIZE.maxWidth) / 2,
           y: (1200 - SIZE.maxHeight) / 2,
           width: SIZE.maxWidth,
-          height: SIZE.maxHeight
+          height: SIZE.maxHeight,
         })
     })
   })
@@ -72,7 +72,7 @@ test.describe('Platform frame dialog size', { tag: '@cloud' }, () => {
     test.use({ viewport: { width: 1440, height: 900 } })
 
     test('opens 720 wide at its smallest until Platform asks for a height', async ({
-      platformFrame
+      platformFrame,
     }) => {
       await platformFrame.openPreinstall()
 
@@ -80,7 +80,7 @@ test.describe('Platform frame dialog size', { tag: '@cloud' }, () => {
         .poll(() => platformFrame.dialogBox())
         .toMatchObject({
           width: SIZE.preinstallWidth,
-          height: SIZE.preinstallOpeningHeight
+          height: SIZE.preinstallOpeningHeight,
         })
     })
 
@@ -92,7 +92,7 @@ test.describe('Platform frame dialog size', { tag: '@cloud' }, () => {
         .poll(() => platformFrame.dialogBox())
         .toMatchObject({
           width: SIZE.preinstallWidth,
-          height: SIZE.preinstallMaxHeight
+          height: SIZE.preinstallMaxHeight,
         })
     })
   })
@@ -104,7 +104,7 @@ test.describe('Platform frame dialog size', { tag: '@cloud' }, () => {
       test.use({ viewport: { width: 1440, height: 1072 } })
 
       test('fits the height Platform asks for, centred, at full width', async ({
-        platformFrame
+        platformFrame,
       }) => {
         await platformFrame.openReviewAndUpdate()
         await platformFrame.askForHeight(REVIEW_HEIGHT)
@@ -115,12 +115,12 @@ test.describe('Platform frame dialog size', { tag: '@cloud' }, () => {
             x: (1440 - SIZE.maxWidth) / 2,
             y: (1072 - REVIEW_HEIGHT) / 2,
             width: SIZE.maxWidth,
-            height: REVIEW_HEIGHT
+            height: REVIEW_HEIGHT,
           })
       })
 
       test('goes back to the full frame once Platform clears the height', async ({
-        platformFrame
+        platformFrame,
       }) => {
         await platformFrame.openReviewAndUpdate()
         await platformFrame.askForHeight(REVIEW_HEIGHT)
@@ -140,7 +140,7 @@ test.describe('Platform frame dialog size', { tag: '@cloud' }, () => {
       test.use({ viewport: { width: 1280, height: 800 } })
 
       test('stays inside the 24px margin when the step is taller than the screen', async ({
-        platformFrame
+        platformFrame,
       }) => {
         await platformFrame.openReviewAndUpdate()
         await platformFrame.askForHeight(REVIEW_HEIGHT)
@@ -151,7 +151,7 @@ test.describe('Platform frame dialog size', { tag: '@cloud' }, () => {
             x: (1280 - SIZE.maxWidth) / 2,
             y: SIZE.margin,
             width: SIZE.maxWidth,
-            height: 800 - 2 * SIZE.margin
+            height: 800 - 2 * SIZE.margin,
           })
       })
     })
@@ -164,7 +164,7 @@ test.describe('Platform frame dialog size', { tag: '@cloud' }, () => {
       test.use({ viewport: { width: 1440, height: 1072 } })
 
       test('goes 720 wide and fits the height Platform asks for, centred', async ({
-        platformFrame
+        platformFrame,
       }) => {
         await platformFrame.openBuildWizard()
         await platformFrame.showLimit(true)
@@ -176,12 +176,12 @@ test.describe('Platform frame dialog size', { tag: '@cloud' }, () => {
             x: (1440 - SIZE.preinstallWidth) / 2,
             y: (1072 - LIMIT_HEIGHT) / 2,
             width: SIZE.preinstallWidth,
-            height: LIMIT_HEIGHT
+            height: LIMIT_HEIGHT,
           })
       })
 
       test('fits the versions list, taller than the pre-install cap', async ({
-        platformFrame
+        platformFrame,
       }) => {
         const versionsHeight = 786
         await platformFrame.openBuildWizard()
@@ -192,12 +192,12 @@ test.describe('Platform frame dialog size', { tag: '@cloud' }, () => {
           .poll(() => platformFrame.dialogBox())
           .toMatchObject({
             width: SIZE.preinstallWidth,
-            height: versionsHeight
+            height: versionsHeight,
           })
       })
 
       test('goes back to the full frame once the limit screen goes', async ({
-        platformFrame
+        platformFrame,
       }) => {
         await platformFrame.openBuildWizard()
         await platformFrame.showLimit(true)
@@ -213,7 +213,7 @@ test.describe('Platform frame dialog size', { tag: '@cloud' }, () => {
           .poll(() => platformFrame.dialogBox())
           .toMatchObject({
             width: SIZE.maxWidth,
-            height: SIZE.maxHeight
+            height: SIZE.maxHeight,
           })
       })
     })

@@ -19,8 +19,8 @@ describe('useCropBoxEditor', () => {
     initial: Bounds,
     {
       disabled = false,
-      lockedRatio = null as number | null
-    }: { disabled?: boolean; lockedRatio?: number | null } = {}
+      lockedRatio = null as number | null,
+    }: { disabled?: boolean; lockedRatio?: number | null } = {},
   ) {
     const bounds = ref<Bounds>(initial)
     const onEditEnd = vi.fn()
@@ -34,7 +34,7 @@ describe('useCropBoxEditor', () => {
       bottom: 100,
       x: 0,
       y: 0,
-      toJSON: () => ({})
+      toJSON: () => ({}),
     })
 
     scope = effectScope()
@@ -45,8 +45,8 @@ describe('useCropBoxEditor', () => {
         sourceHeight: ref(1000),
         isDisabled: () => disabled,
         lockedRatio: ref(lockedRatio),
-        onEditEnd
-      })
+        onEditEnd,
+      }),
     )!
 
     const target = document.createElement('div')
@@ -55,27 +55,27 @@ describe('useCropBoxEditor', () => {
     function drag(
       mode: CropDragMode,
       from: { x: number; y: number },
-      to: { x: number; y: number }
+      to: { x: number; y: number },
     ) {
       target.addEventListener(
         'pointerdown',
         (event) => editor.startDrag(mode, event),
-        { once: true }
+        { once: true },
       )
       target.dispatchEvent(
         new PointerEvent('pointerdown', {
           clientX: from.x,
           clientY: from.y,
           button: 0,
-          pointerId: 1
-        })
+          pointerId: 1,
+        }),
       )
       target.dispatchEvent(
         new PointerEvent('pointermove', {
           clientX: to.x,
           clientY: to.y,
-          pointerId: 1
-        })
+          pointerId: 1,
+        }),
       )
       target.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }))
     }
@@ -88,7 +88,7 @@ describe('useCropBoxEditor', () => {
       x: 100,
       y: 100,
       width: 200,
-      height: 200
+      height: 200,
     })
 
     drag('move', { x: 0, y: 0 }, { x: 5, y: 7 })
@@ -103,7 +103,7 @@ describe('useCropBoxEditor', () => {
       x: 100,
       y: 100,
       width: 200,
-      height: 200
+      height: 200,
     })
 
     drag('se', { x: 0, y: 0 }, { x: 10, y: 5 })
@@ -116,7 +116,7 @@ describe('useCropBoxEditor', () => {
       x: 100,
       y: 100,
       width: 200,
-      height: 200
+      height: 200,
     })
 
     drag('nw', { x: 0, y: 0 }, { x: 5, y: 5 })
@@ -129,7 +129,7 @@ describe('useCropBoxEditor', () => {
       x: 100,
       y: 100,
       width: 200,
-      height: 200
+      height: 200,
     })
 
     drag('e', { x: 0, y: 0 }, { x: -100, y: 0 })
@@ -140,7 +140,7 @@ describe('useCropBoxEditor', () => {
   it('keeps the ratio when locked, centering the free axis of edge handles', () => {
     const { bounds, drag } = createEditor(
       { x: 400, y: 400, width: 200, height: 200 },
-      { lockedRatio: 1 }
+      { lockedRatio: 1 },
     )
 
     drag('e', { x: 0, y: 0 }, { x: 10, y: 0 })
@@ -153,7 +153,7 @@ describe('useCropBoxEditor', () => {
   it('resizes a locked corner from vertical-only movement', () => {
     const { bounds, drag } = createEditor(
       { x: 100, y: 100, width: 200, height: 200 },
-      { lockedRatio: 1 }
+      { lockedRatio: 1 },
     )
 
     drag('se', { x: 0, y: 0 }, { x: 0, y: 10 })
@@ -164,7 +164,7 @@ describe('useCropBoxEditor', () => {
   it('follows the dominant axis when a locked corner drag is diagonal', () => {
     const { bounds, drag } = createEditor(
       { x: 100, y: 100, width: 200, height: 200 },
-      { lockedRatio: 1 }
+      { lockedRatio: 1 },
     )
 
     drag('nw', { x: 0, y: 0 }, { x: 2, y: 8 })
@@ -175,7 +175,7 @@ describe('useCropBoxEditor', () => {
   it('keeps the ratio when a locked resize hits the frame edge', () => {
     const { bounds, drag } = createEditor(
       { x: 700, y: 700, width: 200, height: 200 },
-      { lockedRatio: 1 }
+      { lockedRatio: 1 },
     )
 
     drag('se', { x: 0, y: 0 }, { x: 50, y: 50 })
@@ -188,7 +188,7 @@ describe('useCropBoxEditor', () => {
   it('ignores drags while disabled', () => {
     const { bounds, drag } = createEditor(
       { x: 100, y: 100, width: 200, height: 200 },
-      { disabled: true }
+      { disabled: true },
     )
 
     drag('move', { x: 0, y: 0 }, { x: 10, y: 10 })
@@ -201,7 +201,7 @@ describe('useCropBoxEditor', () => {
       x: 100,
       y: 100,
       width: 200,
-      height: 200
+      height: 200,
     })
 
     drag('move', { x: 0, y: 0 }, { x: 5, y: 5 })

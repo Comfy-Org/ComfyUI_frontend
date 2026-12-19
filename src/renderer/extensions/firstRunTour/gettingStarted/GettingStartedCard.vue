@@ -77,7 +77,7 @@ import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 const {
   imageSrc = '',
   title = '',
-  loading
+  loading,
 } = defineProps<{
   imageSrc?: string
   title?: string

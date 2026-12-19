@@ -13,7 +13,7 @@ type NodePack = components['schemas']['Node']
 export function usePackInstall(
   getNodePacks: () => NodePack[],
   getHasConflict?: () => boolean | undefined,
-  getConflictInfo?: () => ConflictDetail[] | undefined
+  getConflictInfo?: () => ConflictDetail[] | undefined,
 ) {
   const managerStore = useComfyManagerStore()
   const { show: showNodeConflictDialog } = useNodeConflictDialog()
@@ -44,7 +44,7 @@ export function usePackInstall(
       channel: 'dev' as ManagerComponents['schemas']['ManagerChannel'],
       mode: 'cache' as ManagerComponents['schemas']['ManagerDatabaseSource'],
       selected_version: versionToInstall,
-      version: versionToInstall
+      version: versionToInstall,
     }
   }
 
@@ -58,12 +58,12 @@ export function usePackInstall(
     try {
       const results = await Promise.allSettled(packs.map(installPack))
       const failures = results.filter(
-        (r): r is PromiseRejectedResult => r.status === 'rejected'
+        (r): r is PromiseRejectedResult => r.status === 'rejected',
       )
       if (failures.length) {
         console.error(
           '[usePackInstall] Some installations failed:',
-          failures.map((f) => f.reason)
+          failures.map((f) => f.reason),
         )
       }
     } finally {
@@ -89,7 +89,7 @@ export function usePackInstall(
             package_name: pack.name || '',
             has_conflict: compatibilityCheck.hasConflict,
             conflicts: compatibilityCheck.conflicts,
-            is_compatible: !compatibilityCheck.hasConflict
+            is_compatible: !compatibilityCheck.hasConflict,
           }
         })
         .filter((result) => result.has_conflict)
@@ -99,17 +99,17 @@ export function usePackInstall(
         buttonText: t('manager.conflicts.installAnyway'),
         onButtonClick: async () => {
           const uninstalledPacks = nodePacks.filter(
-            (pack) => !managerStore.isPackInstalled(pack.id)
+            (pack) => !managerStore.isPackInstalled(pack.id),
           )
           if (!uninstalledPacks.length) return
           await performInstallation(uninstalledPacks)
-        }
+        },
       })
       return
     }
 
     const uninstalledPacks = nodePacks.filter(
-      (pack) => !managerStore.isPackInstalled(pack.id)
+      (pack) => !managerStore.isPackInstalled(pack.id),
     )
     if (!uninstalledPacks.length) return
     await performInstallation(uninstalledPacks)

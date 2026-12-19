@@ -10,14 +10,14 @@ export async function mockDeployMedia(page: Page): Promise<void> {
       const url = route.request().url()
       if (url.endsWith('.webm')) {
         return route.fulfill({
-          path: assetPath('video/video-preview-wide.webm')
+          path: assetPath('video/video-preview-wide.webm'),
         })
       }
       if (url.endsWith('.mp4')) {
         return route.fulfill({ path: assetPath('plain_video.mp4') })
       }
       return route.fulfill({ path: assetPath('image64x64.webp') })
-    }
+    },
   )
 }
 
@@ -25,5 +25,5 @@ export const deployToComfyApiTest = comfyPageFixture.extend({
   page: async ({ page }, use) => {
     await mockDeployMedia(page)
     await use(page)
-  }
+  },
 })

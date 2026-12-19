@@ -8,7 +8,7 @@
       cn(
         'group p-0',
         side === 'bottom' ? 'rounded-full' : 'h-10 w-full hover:bg-transparent',
-        className
+        className,
       )
     "
     :aria-label="t('auth.loginButton.signInToUsePartnerNodes')"
@@ -20,7 +20,7 @@
       :class="
         cn(
           'flex items-center justify-center rounded-full bg-secondary transition-colors group-hover:bg-transparent',
-          side === 'bottom' ? 'size-full' : 'size-6'
+          side === 'bottom' ? 'size-full' : 'size-6',
         )
       "
     >
@@ -97,7 +97,7 @@ const { flags } = useFeatureFlags()
 const { buildDocsUrl } = useExternalLink()
 const apiNodesOverviewUrl = buildDocsUrl(
   '/tutorials/api-nodes/overview#api-nodes',
-  { campaign: 'login_button', includeLocale: true }
+  { campaign: 'login_button', includeLocale: true },
 )
 const open = ref(false)
 const buttonRef = ref<InstanceType<typeof Button> | null>(null)
@@ -116,14 +116,14 @@ const { start: startShow, stop: stopShow } = useTimeoutFn(
     open.value = true
   },
   200,
-  { immediate: false }
+  { immediate: false },
 )
 const { start: startHide, stop: cancelHidePopover } = useTimeoutFn(
   () => {
     open.value = false
   },
   150,
-  { immediate: false }
+  { immediate: false },
 )
 function showPopover() {
   cancelHidePopover()

@@ -4,7 +4,7 @@ import { CREDITS_PER_USD } from '@comfyorg/shared-frontend-utils/creditsUtil'
 
 const MONTHS_PER_DURATION = {
   MONTHLY: 1,
-  ANNUAL: 12
+  ANNUAL: 12,
 } satisfies Record<Plan['duration'], number>
 
 interface PlanFixtureOptions {
@@ -32,10 +32,10 @@ export function createPlan({
   maxSeats = 1,
   seatCount = 1,
   action = 'subscribe',
-  deniedReason
+  deniedReason,
 }: PlanFixtureOptions): Plan {
   const creditsCents = Math.ceil(
-    (monthlyCredits * MONTHS_PER_DURATION[duration] * 100) / CREDITS_PER_USD
+    (monthlyCredits * MONTHS_PER_DURATION[duration] * 100) / CREDITS_PER_USD,
   )
   return {
     action,
@@ -50,7 +50,7 @@ export function createPlan({
     seat_summary: {
       seat_count: seatCount,
       total_cost_cents: priceCents * seatCount,
-      total_credits_cents: creditsCents * seatCount
-    }
+      total_credits_cents: creditsCents * seatCount,
+    },
   }
 }

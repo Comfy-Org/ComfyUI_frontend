@@ -12,7 +12,7 @@ function render(message: string): string {
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
-    messages: { en: { value: message } }
+    messages: { en: { value: message } },
   })
   return i18n.global.t('value')
 }
@@ -27,17 +27,17 @@ describe('serializeNodeDefLocales', () => {
       python_module: 'nodes',
       input: {
         required: {
-          seed: ['INT', { tooltip: 'Live input tooltip' }]
-        }
+          seed: ['INT', { tooltip: 'Live input tooltip' }],
+        },
       },
       output: ['IMAGE'],
       output_name: ['image'],
       output_tooltips: ['Live output tooltip'],
-      output_node: false
+      output_node: false,
     }
 
     const crossedBoundary = structuredClone(
-      transformNodeDefV1ToV2(backendNodeDef)
+      transformNodeDefV1ToV2(backendNodeDef),
     )
     const { nodeDefinitions } = serializeNodeDefLocales([crossedBoundary])
 
@@ -45,11 +45,11 @@ describe('serializeNodeDefLocales', () => {
       display_name: 'Live Display Name',
       description: 'Live description',
       inputs: {
-        seed: { name: 'seed', tooltip: 'Live input tooltip' }
+        seed: { name: 'seed', tooltip: 'Live input tooltip' },
       },
       outputs: {
-        0: { name: 'image', tooltip: 'Live output tooltip' }
-      }
+        0: { name: 'image', tooltip: 'Live output tooltip' },
+      },
     })
   })
 
@@ -68,23 +68,23 @@ describe('serializeNodeDefLocales', () => {
         input: {
           name: inputName,
           type: dataType,
-          tooltip: `Input tooltip ${syntax}`
-        }
+          tooltip: `Input tooltip ${syntax}`,
+        },
       },
       outputs: [
         {
           name: outputName,
           type: 'OTHER',
-          tooltip: `Output tooltip ${syntax}`
-        }
-      ]
+          tooltip: `Output tooltip ${syntax}`,
+        },
+      ],
     }
 
     const { dataTypes, nodeCategories, nodeDefinitions } =
       serializeNodeDefLocales([nodeDef], {
         'Test.Node': {
-          'Runtime.Widget': { name: `Widget ${syntax}` }
-        }
+          'Runtime.Widget': { name: `Widget ${syntax}` },
+        },
       })
     const serializedNode = nodeDefinitions.Test_Node
     if (
@@ -127,55 +127,55 @@ describe('serializeNodeDefLocales', () => {
             category: 'group/sub.group',
             inputs: {
               omitted: { type: 'Z.TYPE' },
-              tooltipOnly: { type: 'A_TYPE', tooltip: 'raw @ tooltip' }
+              tooltipOnly: { type: 'A_TYPE', tooltip: 'raw @ tooltip' },
             },
             outputs: [
               { name: 'A_TYPE', type: 'A_TYPE' },
               { name: 'Custom.Output', type: 'Z.TYPE' },
-              { tooltip: 'raw output @ tooltip', type: 'Z.TYPE' }
-            ]
+              { tooltip: 'raw output @ tooltip', type: 'Z.TYPE' },
+            ],
           },
           {
             name: 'A.Node',
             category: 'group',
             inputs: {},
-            outputs: []
-          }
+            outputs: [],
+          },
         ],
         {
           'Z.Node': {
-            'Runtime.Widget': { name: 'Runtime.Label' }
-          }
-        }
+            'Runtime.Widget': { name: 'Runtime.Label' },
+          },
+        },
       )
 
     expect(dataTypes).toEqual({
       A_TYPE: 'A_TYPE',
-      Z_TYPE: 'Z.TYPE'
+      Z_TYPE: 'Z.TYPE',
     })
     expect(nodeCategories).toEqual({
       group: 'group',
-      sub_group: 'sub.group'
+      sub_group: 'sub.group',
     })
     expect(nodeDefinitions).toEqual({
       A_Node: {
         display_name: 'A.Node',
         description: undefined,
         inputs: undefined,
-        outputs: undefined
+        outputs: undefined,
       },
       Z_Node: {
         display_name: 'Z.Node',
         description: undefined,
         inputs: {
           '': { name: undefined, tooltip: 'raw @ tooltip' },
-          Runtime_Widget: { name: 'Runtime.Label' }
+          Runtime_Widget: { name: 'Runtime.Label' },
         },
         outputs: {
           1: { name: 'Custom.Output', tooltip: undefined },
-          2: { name: undefined, tooltip: 'raw output @ tooltip' }
-        }
-      }
+          2: { name: undefined, tooltip: 'raw output @ tooltip' },
+        },
+      },
     })
     expect(Object.keys(dataTypes)).toEqual(['A_TYPE', 'Z_TYPE'])
     expect(Object.keys(nodeDefinitions)).toEqual(['A_Node', 'Z_Node'])
@@ -192,7 +192,7 @@ describe('escapeI18nMessage', () => {
     ['back\\\\slash'],
     ['D:\\output\\img.png'],
     ['\\'],
-    ['Regex Replace (\\$1)']
+    ['Regex Replace (\\$1)'],
   ])('round-trips %j through the vue-i18n compiler', ([raw]) => {
     expect(render(escapeI18nMessage(raw))).toBe(raw)
   })

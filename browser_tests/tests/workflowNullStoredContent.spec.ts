@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { readPersistedDraftPayloads } from '@e2e/fixtures/utils/draftStorage'
 import type { DraftEntryMeta } from '@/platform/workflow/persistence/base/draftTypes'
@@ -36,12 +36,12 @@ async function readDraft(page: Page): Promise<DraftCopy | null> {
       .filter(
         (key) =>
           key.startsWith('Comfy.Workflow.DraftIndex.v2:') ||
-          key.startsWith('Comfy.Workflow.DraftIndex.v3:')
+          key.startsWith('Comfy.Workflow.DraftIndex.v3:'),
       )
       .map((key) => ({
         workspace: key.slice('Comfy.Workflow.DraftIndex.vN:'.length),
-        raw: localStorage.getItem(key) ?? ''
-      }))
+        raw: localStorage.getItem(key) ?? '',
+      })),
   )
   for (const { workspace, raw } of storedIndexes) {
     const index: unknown = JSON.parse(raw)
@@ -49,7 +49,7 @@ async function readDraft(page: Page): Promise<DraftCopy | null> {
     for (const [draftKey, entry] of Object.entries(index.entries)) {
       if (entry.path !== WORKFLOW_PATH) continue
       const stored = payloads.find(
-        ({ id }) => id === `${workspace}:${draftKey}`
+        ({ id }) => id === `${workspace}:${draftKey}`,
       )
       if (!stored) return null
       return {
@@ -57,7 +57,7 @@ async function readDraft(page: Page): Promise<DraftCopy | null> {
         draftKey,
         entry,
         payloadKey: `Comfy.Workflow.Draft.v2:${workspace}:${draftKey}`,
-        payload: JSON.stringify(stored.payload)
+        payload: JSON.stringify(stored.payload),
       }
     }
   }
@@ -100,21 +100,21 @@ async function seedNullStoredWorkflowWithDraft(comfyPage: ComfyPage) {
       await api.storeUserData(path, 'null', {
         overwrite: true,
         stringify: false,
-        throwOnError: true
+        throwOnError: true,
       })
       const stored = (await api.listUserDataFullInfo('workflows')).find(
-        (file) => `workflows/${file.path}` === path
+        (file) => `workflows/${file.path}` === path,
       )
       if (!stored) throw new Error(`${path} was not stored`)
       const updatedAt = Math.max(Date.now(), stored.modified) + 1
       const payload = JSON.parse(draft.payload)
       localStorage.setItem(
         draft.payloadKey,
-        JSON.stringify({ ...payload, updatedAt })
+        JSON.stringify({ ...payload, updatedAt }),
       )
       const index = JSON.parse(
         localStorage.getItem(draft.indexKey) ??
-          '{"v":2,"updatedAt":0,"order":[],"entries":{}}'
+          '{"v":2,"updatedAt":0,"order":[],"entries":{}}',
       )
       index.entries[draft.draftKey] = { ...draft.entry, updatedAt }
       if (!index.order.includes(draft.draftKey))
@@ -122,7 +122,7 @@ async function seedNullStoredWorkflowWithDraft(comfyPage: ComfyPage) {
       index.updatedAt = updatedAt
       localStorage.setItem(draft.indexKey, JSON.stringify(index))
     },
-    { path: WORKFLOW_PATH, draft }
+    { path: WORKFLOW_PATH, draft },
   )
 }
 
@@ -135,7 +135,7 @@ test.describe(
     })
 
     test('reusing it by name does not leave the app throwing on every edit and load', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { page } = comfyPage
       await seedNullStoredWorkflowWithDraft(comfyPage)
@@ -147,7 +147,7 @@ test.describe(
       // Dropping default.json loads it under the name "default", which
       // reuses the stored workflows/default.json.
       await comfyPage.dragDrop.dragAndDropFile('default.json', {
-        waitForUpload: false
+        waitForUpload: false,
       })
       await comfyPage.expectNodeCount(7)
 
@@ -176,7 +176,7 @@ test.describe(
       expect(storedContent).toBe('null')
       expect(await readDraft(page)).not.toBeNull()
     })
-  }
+  },
 )
 
 test.describe(
@@ -185,13 +185,13 @@ test.describe(
   () => {
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.workflow.setupWorkflowsDirectory({
-        'broken-null.json': 'null-content.txt'
+        'broken-null.json': 'null-content.txt',
       })
       await comfyPage.workflow.reloadAndWaitForApp()
     })
 
     test('tells the user it cannot be opened and offers to delete it', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { page } = comfyPage
       const pageErrors: string[] = []
@@ -207,7 +207,7 @@ test.describe(
       expect(pageErrors).toEqual([])
       await test.info().attach('unreadable-workflow-toast', {
         body: await toast.screenshot(),
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
 
       await toast.getByRole('button', { name: 'Delete' }).click()
@@ -216,5 +216,5 @@ test.describe(
         .poll(() => workflowsTab.getTopLevelSavedWorkflowNames())
         .not.toContain('broken-null')
     })
-  }
+  },
 )

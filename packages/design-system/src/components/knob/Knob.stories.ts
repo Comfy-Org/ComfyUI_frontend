@@ -18,8 +18,8 @@ const meta: Meta<typeof Knob> = {
       <div class="flex items-center gap-3">
         <Knob v-model="value" :disabled :max :min :step aria-label="Strength" />
         <span class="text-sm text-muted-foreground">{{ value }}</span>
-      </div>`
-  })
+      </div>`,
+  }),
 }
 
 export default meta

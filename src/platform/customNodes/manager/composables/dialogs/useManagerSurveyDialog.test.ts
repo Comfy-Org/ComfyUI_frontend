@@ -19,14 +19,14 @@ describe('useManagerSurveyDialog', () => {
     if (typeof onClose !== 'function') throw new Error('Missing survey onClose')
     onClose()
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: 'global-manager-survey'
+      key: 'global-manager-survey',
     })
   })
 
   it('hide() closes the global-manager-survey dialog', () => {
     useManagerSurveyDialog().hide()
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: 'global-manager-survey'
+      key: 'global-manager-survey',
     })
   })
 })

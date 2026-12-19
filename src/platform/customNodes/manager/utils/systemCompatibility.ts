@@ -2,7 +2,7 @@ import { isEmpty, isNil } from 'es-toolkit/compat'
 
 import type {
   RegistryAccelerator,
-  RegistryOS
+  RegistryOS,
 } from '@/platform/customNodes/manager/types/compatibility.types'
 import type { ConflictDetail } from '@/platform/customNodes/manager/types/conflictDetectionTypes'
 
@@ -24,7 +24,7 @@ function getRegistryOS(systemOS?: string): RegistryOS | undefined {
 }
 
 function getRegistryAccelerator(
-  deviceType?: string
+  deviceType?: string,
 ): RegistryAccelerator | undefined {
   if (!deviceType) return undefined
 
@@ -45,7 +45,7 @@ function getRegistryAccelerator(
  */
 export function checkOSCompatibility(
   supported?: RegistryOS[] | null,
-  current?: string
+  current?: string,
 ): ConflictDetail | null {
   // null/undefined/empty = all OS supported
   if (isNil(supported) || isEmpty(supported)) return null
@@ -55,7 +55,7 @@ export function checkOSCompatibility(
     return {
       type: 'os',
       current_value: 'Unknown',
-      required_value: supported.join(', ')
+      required_value: supported.join(', '),
     }
   }
 
@@ -63,7 +63,7 @@ export function checkOSCompatibility(
     return {
       type: 'os',
       current_value: currentOS,
-      required_value: supported.join(', ')
+      required_value: supported.join(', '),
     }
   }
 
@@ -72,7 +72,7 @@ export function checkOSCompatibility(
 
 export function checkAcceleratorCompatibility(
   supported?: RegistryAccelerator[] | null,
-  current?: string
+  current?: string,
 ): ConflictDetail | null {
   if (isNil(supported) || isEmpty(supported)) return null
 
@@ -81,7 +81,7 @@ export function checkAcceleratorCompatibility(
     return {
       type: 'accelerator',
       current_value: 'Unknown',
-      required_value: supported.join(', ')
+      required_value: supported.join(', '),
     }
   }
 
@@ -89,7 +89,7 @@ export function checkAcceleratorCompatibility(
     return {
       type: 'accelerator',
       current_value: currentAcc,
-      required_value: supported.join(', ')
+      required_value: supported.join(', '),
     }
   }
 
@@ -102,7 +102,7 @@ export function checkAcceleratorCompatibility(
  * @returns undefined if all OS supported, otherwise filtered valid OS list
  */
 export function normalizeOSList(
-  osValues?: string[] | null
+  osValues?: string[] | null,
 ): RegistryOS[] | undefined {
   if (isNil(osValues) || isEmpty(osValues)) return undefined
 

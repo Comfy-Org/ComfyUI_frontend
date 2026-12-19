@@ -11,10 +11,10 @@ export const useActionBarButtonStore = defineStore('actionBarButton', () => {
   const buttons = computed<ActionBarButton[]>(() =>
     extensionStore.extensions
       .filter((e) => extensionStore.contributes(e.name))
-      .flatMap((e) => e.actionBarButtons ?? [])
+      .flatMap((e) => e.actionBarButtons ?? []),
   )
 
   return {
-    buttons
+    buttons,
   }
 })

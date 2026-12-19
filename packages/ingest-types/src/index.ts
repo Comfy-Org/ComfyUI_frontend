@@ -2287,5 +2287,5 @@ export type {
   WorkspaceMemberCapabilities,
   WorkspacePlanSummary,
   WorkspaceSummary,
-  WorkspaceWithRole
+  WorkspaceWithRole,
 } from './types.gen'

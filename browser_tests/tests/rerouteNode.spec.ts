@@ -14,7 +14,7 @@ test.describe('Reroute Node', { tag: ['@screenshot', '@node'] }, () => {
   test('loads from inserted workflow', async ({ comfyPage }) => {
     const workflowName = 'single_connected_reroute_node'
     await comfyPage.workflow.setupWorkflowsDirectory({
-      [`${workflowName}.json`]: `links/${workflowName}.json`
+      [`${workflowName}.json`]: `links/${workflowName}.json`,
     })
     await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
 
@@ -23,7 +23,7 @@ test.describe('Reroute Node', { tag: ['@screenshot', '@node'] }, () => {
     await workflowsTab.getPersistedItem(workflowName).click({ button: 'right' })
     const insertButton = comfyPage.page.getByRole('menuitem', {
       name: 'Insert',
-      exact: true
+      exact: true,
     })
     await insertButton.click()
 
@@ -35,7 +35,7 @@ test.describe('Reroute Node', { tag: ['@screenshot', '@node'] }, () => {
     await expectRegionScreenshot(
       comfyPage.page,
       await comfyPage.nodeOps.getAllNodeRefs(),
-      'reroute_inserted.png'
+      'reroute_inserted.png',
     )
   })
 })
@@ -47,8 +47,8 @@ test.describe(
     test.use({
       initialSettings: {
         'Comfy.UseNewMenu': 'Disabled',
-        'LiteGraph.Reroute.SplineOffset': 80
-      }
+        'LiteGraph.Reroute.SplineOffset': 80,
+      },
     })
 
     test('loads from workflow', async ({ comfyPage }) => {
@@ -56,12 +56,12 @@ test.describe(
       await expectRegionScreenshot(
         comfyPage.page,
         await comfyPage.nodeOps.getAllNodeRefs(),
-        'native_reroute.png'
+        'native_reroute.png',
       )
     })
 
     test('@2x @0.5x Can add reroute by alt clicking on link', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const loadCheckpointNode = (
         await comfyPage.nodeOps.getNodeRefsByTitle('Load Checkpoint')
@@ -74,7 +74,7 @@ test.describe(
       const slot2 = await clipEncodeNode.getInputByName('clip')
       const middlePoint = getMiddlePoint(
         await slot1.getPosition(),
-        await slot2.getPosition()
+        await slot2.getPosition(),
       )
 
       await comfyPage.page.keyboard.down('Alt')
@@ -84,12 +84,12 @@ test.describe(
       await expectRegionScreenshot(
         comfyPage.page,
         [loadCheckpointNode, clipEncodeNode, middlePoint],
-        'native_reroute_alt_click.png'
+        'native_reroute_alt_click.png',
       )
     })
 
     test('Can add reroute by clicking middle of link context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const loadCheckpointNode = (
         await comfyPage.nodeOps.getNodeRefsByTitle('Load Checkpoint')
@@ -102,7 +102,7 @@ test.describe(
       const slot2 = await clipEncodeNode.getInputByName('clip')
       const middlePoint = getMiddlePoint(
         await slot1.getPosition(),
-        await slot2.getPosition()
+        await slot2.getPosition(),
       )
 
       await comfyPage.page.mouse.click(middlePoint.x, middlePoint.y)
@@ -111,16 +111,16 @@ test.describe(
       await expectRegionScreenshot(
         comfyPage.page,
         [loadCheckpointNode, clipEncodeNode, middlePoint],
-        'native_reroute_context_menu.png'
+        'native_reroute_context_menu.png',
       )
     })
 
     test('Can delete link that is connected to two reroutes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       // https://github.com/Comfy-Org/ComfyUI_frontend/issues/4695
       await comfyPage.workflow.loadWorkflow(
-        'reroute/single-native-reroute-default-workflow'
+        'reroute/single-native-reroute-default-workflow',
       )
 
       const checkpointNode = await comfyPage.nodeOps.getNodeRefById(4)
@@ -156,13 +156,13 @@ test.describe(
         .poll(async () => ({
           checkpointClipOutputLinks: await checkpointClipOutput.getLinkCount(),
           positiveClipInputLinks: await positiveClipInput.getLinkCount(),
-          negativeClipInputLinks: await negativeClipInput.getLinkCount()
+          negativeClipInputLinks: await negativeClipInput.getLinkCount(),
         }))
         .toEqual({
           checkpointClipOutputLinks: 1,
           positiveClipInputLinks: 1,
-          negativeClipInputLinks: 0
+          negativeClipInputLinks: 0,
         })
     })
-  }
+  },
 )

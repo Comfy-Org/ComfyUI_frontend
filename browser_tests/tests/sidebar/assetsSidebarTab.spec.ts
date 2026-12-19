@@ -6,27 +6,27 @@ import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   PM_1150_JOB_ID,
   pm1150Job,
-  pm1150JobDetail
+  pm1150JobDetail,
 } from '@e2e/fixtures/data/pm1150AgentJob'
 import { expectNoErrorUiAfterVerification } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import {
   createRouteMockJob,
   JobsRouteMocker,
   jobsRouteFixture,
-  routeMockJobTimestamp
+  routeMockJobTimestamp,
 } from '@e2e/fixtures/jobsRouteFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
 import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import type {
   JobDetail,
-  RawJobListItem
+  RawJobListItem,
 } from '@comfyorg/api-client/jobs/jobTypes'
 
 const test = mergeTests(
   comfyPageFixture,
   jobsRouteFixture,
-  assetsStartupFixture
+  assetsStartupFixture,
 )
 
 const alphaJob = createRouteMockJob({
@@ -39,8 +39,8 @@ const alphaJob = createRouteMockJob({
     subfolder: '',
     type: 'output',
     nodeId: '1',
-    mediaType: 'images'
-  }
+    mediaType: 'images',
+  },
 })
 
 const betaJob = createRouteMockJob({
@@ -53,8 +53,8 @@ const betaJob = createRouteMockJob({
     subfolder: '',
     type: 'output',
     nodeId: '2',
-    mediaType: 'images'
-  }
+    mediaType: 'images',
+  },
 })
 
 const multiOutputJob = createRouteMockJob({
@@ -67,9 +67,9 @@ const multiOutputJob = createRouteMockJob({
     subfolder: '',
     type: 'output',
     nodeId: '3',
-    mediaType: 'images'
+    mediaType: 'images',
   },
-  outputs_count: 2
+  outputs_count: 2,
 })
 
 const multiOutputJobDetail: JobDetail = {
@@ -80,16 +80,16 @@ const multiOutputJobDetail: JobDetail = {
         {
           filename: 'multi-output-a.png',
           subfolder: '',
-          type: 'output'
+          type: 'output',
         },
         {
           filename: 'multi-output-b.png',
           subfolder: '',
-          type: 'output'
-        }
-      ]
-    }
-  }
+          type: 'output',
+        },
+      ],
+    },
+  },
 }
 
 const previewableCountJob = createRouteMockJob({
@@ -102,10 +102,10 @@ const previewableCountJob = createRouteMockJob({
     subfolder: '',
     type: 'output',
     nodeId: '4',
-    mediaType: 'images'
+    mediaType: 'images',
   },
   outputs_count: 3,
-  previewable_outputs_count: 2
+  previewable_outputs_count: 2,
 })
 
 // outputs_count (3) also counts the non-previewable "latents" file below;
@@ -118,23 +118,23 @@ const previewableCountJobDetail: JobDetail = {
         {
           filename: 'previewable-count-a.png',
           subfolder: '',
-          type: 'output'
+          type: 'output',
         },
         {
           filename: 'previewable-count-b.png',
           subfolder: '',
-          type: 'output'
-        }
+          type: 'output',
+        },
       ],
       latents: [
         {
           filename: 'previewable-count.latent',
           subfolder: '',
-          type: 'output'
-        }
-      ]
-    }
-  }
+          type: 'output',
+        },
+      ],
+    },
+  },
 }
 
 const generatedJobs: RawJobListItem[] = [alphaJob, betaJob]
@@ -146,7 +146,7 @@ const viewFiles = {
   'multi-output-a.png': {},
   'multi-output-b.png': {},
   'previewable-count-a.png': {},
-  'previewable-count-b.png': {}
+  'previewable-count-b.png': {},
 }
 
 async function mockInputFiles(page: Page, files: readonly string[]) {
@@ -168,7 +168,7 @@ const bulkInsertionTest = comfyPageFixture.extend({
     await mockInputFiles(page, [])
     await mockViewFiles(page, viewFiles)
     await use(page)
-  }
+  },
 })
 
 test.describe('FE-130 assets sidebar route mocks', () => {
@@ -180,13 +180,13 @@ test.describe('FE-130 assets sidebar route mocks', () => {
         await jobsRoutes.mockJobsHistory(generatedJobs)
         await mockInputFiles(page, ['imported.png'])
         await mockViewFiles(page, viewFiles)
-      }
-    }
+      },
+    },
   })
 
   for (const area of ['padding', 'content'] as const) {
     test(`uses one hover background over asset menu ${area}`, async ({
-      comfyPage
+      comfyPage,
     }) => {
       const tab = comfyPage.menu.assetsTab
       const menu = comfyPage.contextMenu
@@ -203,7 +203,7 @@ test.describe('FE-130 assets sidebar route mocks', () => {
   }
 
   test('opens the asset inspector from the context menu', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     const menu = comfyPage.contextMenu
@@ -215,7 +215,7 @@ test.describe('FE-130 assets sidebar route mocks', () => {
   })
 
   test('renders generated and imported assets with image previews', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
 
@@ -224,19 +224,19 @@ test.describe('FE-130 assets sidebar route mocks', () => {
     await expect(tab.getAssetCardByName('alpha')).toBeVisible()
     await expect(tab.getAssetCardByName('beta')).toBeVisible()
     await expect(
-      comfyPage.page.getByRole('img', { name: 'alpha.png' })
+      comfyPage.page.getByRole('img', { name: 'alpha.png' }),
     ).toHaveJSProperty('naturalWidth', 1)
 
     await tab.switchToImported()
 
     await expect(tab.getAssetCardByName('imported')).toBeVisible()
     await expect(
-      comfyPage.page.getByRole('img', { name: 'imported.png' })
+      comfyPage.page.getByRole('img', { name: 'imported.png' }),
     ).toHaveJSProperty('naturalWidth', 1)
   })
 
   test('opens previews for generated and imported images', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
 
@@ -246,8 +246,8 @@ test.describe('FE-130 assets sidebar route mocks', () => {
     await expect(comfyPage.mediaLightbox.root).toBeVisible()
     await expect(
       comfyPage.mediaLightbox.root.getByRole('img', {
-        name: 'alpha.png'
-      })
+        name: 'alpha.png',
+      }),
     ).toBeVisible()
 
     await comfyPage.mediaLightbox.closeButton.click()
@@ -259,13 +259,13 @@ test.describe('FE-130 assets sidebar route mocks', () => {
     await expect(comfyPage.mediaLightbox.root).toBeVisible()
     await expect(
       comfyPage.mediaLightbox.root.getByRole('img', {
-        name: 'imported.png'
-      })
+        name: 'imported.png',
+      }),
     ).toBeVisible()
   })
 
   test('shows footer actions for single and multiple generated selections', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
 
@@ -286,7 +286,7 @@ test.describe('FE-130 assets sidebar route mocks', () => {
   })
 
   test('keeps selection actions inside the selection bar when translated', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     const deleteButtonOverhang = async () => {
@@ -318,12 +318,12 @@ test.describe('FE-130 assets sidebar route mocks', () => {
           await jobsRoutes.mockJobDetail('multi-output', multiOutputJobDetail)
           await mockInputFiles(page, ['imported.png'])
           await mockViewFiles(page, viewFiles)
-        }
-      }
+        },
+      },
     })
 
     test('loads full generated job outputs from job detail', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const tab = comfyPage.menu.assetsTab
       await tab.open()
@@ -335,15 +335,15 @@ test.describe('FE-130 assets sidebar route mocks', () => {
 
       await expect(tab.backToAssetsButton).toBeVisible()
       const folderJobId = comfyPage.page.getByText('multi-output', {
-        exact: true
+        exact: true,
       })
       await expect(folderJobId).toBeVisible()
       await expect(
-        comfyPage.page.getByRole('button', { name: 'Copy Job ID' })
+        comfyPage.page.getByRole('button', { name: 'Copy Job ID' }),
       ).toBeVisible()
       await expect(tab.getAssetCardByName('multi-output-b')).toBeVisible()
       await expect(
-        comfyPage.page.getByRole('img', { name: 'multi-output-b.png' })
+        comfyPage.page.getByRole('img', { name: 'multi-output-b.png' }),
       ).toHaveJSProperty('naturalWidth', 1)
     })
   })
@@ -357,16 +357,16 @@ test.describe('FE-130 assets sidebar route mocks', () => {
           await jobsRoutes.mockJobsHistory([previewableCountJob])
           await jobsRoutes.mockJobDetail(
             'previewable-count-job',
-            previewableCountJobDetail
+            previewableCountJobDetail,
           )
           await mockInputFiles(page, ['imported.png'])
           await mockViewFiles(page, viewFiles)
-        }
-      }
+        },
+      },
     })
 
     test('group badge shows previewable_outputs_count, matching the expanded drilldown', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const tab = comfyPage.menu.assetsTab
       await tab.open()
@@ -384,7 +384,7 @@ test.describe('FE-130 assets sidebar route mocks', () => {
 
   test('deletes a generated output asset through explicit history refresh', async ({
     comfyPage,
-    jobsRoutes
+    jobsRoutes,
   }) => {
     const tab = comfyPage.menu.assetsTab
 
@@ -402,7 +402,7 @@ test.describe('FE-130 assets sidebar route mocks', () => {
     expect(deleteRequests[0]).toEqual({ delete: ['alpha'] })
     await expect(tab.getAssetCardByName('alpha')).toHaveCount(0)
     await expect(comfyPage.toast.toastSuccesses).toContainText(
-      'Deletion successful'
+      'Deletion successful',
     )
   })
 })
@@ -413,8 +413,8 @@ bulkInsertionTest.describe(
   () => {
     bulkInsertionTest.use({
       initialSettings: {
-        'Comfy.RightSidePanel.ShowErrorsTab': true
-      }
+        'Comfy.RightSidePanel.ShowErrorsTab': true,
+      },
     })
 
     bulkInsertionTest.beforeEach(async ({ comfyPage }) => {
@@ -425,7 +425,7 @@ bulkInsertionTest.describe(
       const panel = new PropertiesPanel(comfyPage.page)
       await panel.open(comfyPage.actionbar.propertiesButton)
       await expect(
-        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
       ).toBeHidden()
       await expect(panel.errorsTab).toBeHidden()
 
@@ -450,7 +450,7 @@ bulkInsertionTest.describe(
         await tab.getAssetCardByName('alpha').dispatchEvent('contextmenu', {
           bubbles: true,
           cancelable: true,
-          button: 2
+          button: 2,
         })
         await expect(comfyPage.contextMenu.ariaMenu).toBeVisible()
         await tab.contextMenuItem('Insert all assets as nodes').click()
@@ -458,16 +458,16 @@ bulkInsertionTest.describe(
         await expect.poll(() => comfyPage.vueNodes.getNodeCount()).toBe(2)
         const nodes = await comfyPage.nodeOps.getNodeRefsByType('LoadImage')
         const widgetValues = await Promise.all(
-          nodes.map(async (node) => (await node.getWidget(0)).getValue())
+          nodes.map(async (node) => (await node.getWidget(0)).getValue()),
         )
         expect(new Set(widgetValues)).toEqual(
-          new Set(['alpha.png [output]', 'beta.png [output]'])
+          new Set(['alpha.png [output]', 'beta.png [output]']),
         )
 
         await expectNoErrorUiAfterVerification(comfyPage, panel)
-      }
+      },
     )
-  }
+  },
 )
 
 const largeLibraryJobs: RawJobListItem[] = Array.from(
@@ -475,8 +475,8 @@ const largeLibraryJobs: RawJobListItem[] = Array.from(
   (_, index) =>
     createRouteMockJob({
       id: `scroll-${String(index).padStart(2, '0')}`,
-      create_time: routeMockJobTimestamp - index * 1_000
-    })
+      create_time: routeMockJobTimestamp - index * 1_000,
+    }),
 )
 
 const largeLibraryTest = comfyPageFixture.extend({
@@ -487,11 +487,11 @@ const largeLibraryTest = comfyPageFixture.extend({
     await mockViewFiles(
       page,
       Object.fromEntries(
-        largeLibraryJobs.map((job) => [`output_${job.id}.png`, {}])
-      )
+        largeLibraryJobs.map((job) => [`output_${job.id}.png`, {}]),
+      ),
     )
     await use(page)
-  }
+  },
 })
 
 largeLibraryTest(
@@ -509,7 +509,7 @@ largeLibraryTest(
     if (!header || !panel) throw new Error('assets panel has no layout box')
     const pointer = {
       x: panel.x + panel.width - 24,
-      y: panel.y + panel.height / 2
+      y: panel.y + panel.height / 2,
     }
     const cardsDisagreeingWithMarquee = () =>
       tab.assetCards.evaluateAll(
@@ -521,7 +521,7 @@ largeLibraryTest(
               ? []
               : [element.getAttribute('data-asset-id')]
           }),
-        pointer.y
+        pointer.y,
       )
 
     await largeLibraryTest.step(
@@ -531,7 +531,7 @@ largeLibraryTest(
         await page.mouse.down()
         await page.mouse.move(pointer.x, pointer.y, { steps: 14 })
         await expect.poll(cardsDisagreeingWithMarquee).toEqual([])
-      }
+      },
     )
 
     await largeLibraryTest.step(
@@ -540,7 +540,7 @@ largeLibraryTest(
         await page.mouse.wheel(0, 1_200)
         await expect(firstCard).toHaveCount(0)
         await expect.poll(cardsDisagreeingWithMarquee).toEqual([])
-      }
+      },
     )
 
     await largeLibraryTest.step(
@@ -549,9 +549,9 @@ largeLibraryTest(
         await page.mouse.up()
         await page.mouse.wheel(0, -10_000)
         await expect(firstCard).toHaveAttribute('data-selected', 'true')
-      }
+      },
     )
-  }
+  },
 )
 
 test.describe('FE-910 marquee selection and select all', () => {
@@ -563,8 +563,8 @@ test.describe('FE-910 marquee selection and select all', () => {
         await jobsRoutes.mockJobsHistory(generatedJobs)
         await mockInputFiles(page, ['imported.png'])
         await mockViewFiles(page, viewFiles)
-      }
-    }
+      },
+    },
   })
 
   test.beforeEach(async ({ comfyPage }) => {
@@ -572,7 +572,7 @@ test.describe('FE-910 marquee selection and select all', () => {
   })
 
   test('Ctrl/Cmd+A selects every asset while the panel is hovered', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
 
@@ -585,7 +585,7 @@ test.describe('FE-910 marquee selection and select all', () => {
   })
 
   test('a marquee that begins in the panel header selects the cards', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     const { page } = comfyPage
@@ -611,7 +611,7 @@ test.describe('FE-910 marquee selection and select all', () => {
   })
 
   test('Ctrl/Cmd+A leaves assets unselected while the canvas is hovered', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     const { page } = comfyPage
@@ -629,7 +629,7 @@ test.describe('FE-910 marquee selection and select all', () => {
   })
 
   test('a modifier-held marquee adds to the existing selection', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     const { page } = comfyPage
@@ -647,7 +647,7 @@ test.describe('FE-910 marquee selection and select all', () => {
     await page.mouse.move(beta.x + 12, beta.y + 12)
     await page.mouse.down()
     await page.mouse.move(beta.x + beta.width - 12, beta.y + beta.height - 12, {
-      steps: 12
+      steps: 12,
     })
     await page.mouse.up()
     await page.keyboard.up('Control')
@@ -656,7 +656,7 @@ test.describe('FE-910 marquee selection and select all', () => {
   })
 
   test('a Ctrl/Cmd+Shift marquee removes the covered cards from the selection', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     const { page } = comfyPage
@@ -676,7 +676,7 @@ test.describe('FE-910 marquee selection and select all', () => {
     await page.mouse.move(beta.x + 12, beta.y + 12)
     await page.mouse.down()
     await page.mouse.move(beta.x + beta.width - 12, beta.y + beta.height - 12, {
-      steps: 12
+      steps: 12,
     })
     await page.mouse.up()
     await page.keyboard.up('Shift')
@@ -685,12 +685,12 @@ test.describe('FE-910 marquee selection and select all', () => {
     await expect(tab.selectedCards).toHaveCount(1)
     await expect(tab.getAssetCardByName('alpha')).toHaveAttribute(
       'data-selected',
-      'true'
+      'true',
     )
   })
 
   test('Ctrl/Cmd-dragging from an asset card starts a marquee selection', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     const { page } = comfyPage
@@ -707,7 +707,7 @@ test.describe('FE-910 marquee selection and select all', () => {
     await page.mouse.move(alpha.x + alpha.width / 2, alpha.y + alpha.height / 2)
     await page.mouse.down()
     await page.mouse.move(beta.x + beta.width - 6, beta.y + beta.height - 6, {
-      steps: 12
+      steps: 12,
     })
     await page.mouse.up()
     await page.keyboard.up('Control')
@@ -717,7 +717,7 @@ test.describe('FE-910 marquee selection and select all', () => {
   })
 
   test('Ctrl/Cmd-dragging within a single card selects only that card', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     const { page } = comfyPage
@@ -741,7 +741,7 @@ test.describe('FE-910 marquee selection and select all', () => {
   })
 
   test('Ctrl/Cmd+A in the focused search input does not select assets', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     const query = 'alpha'
@@ -757,13 +757,13 @@ test.describe('FE-910 marquee selection and select all', () => {
       .poll(() =>
         tab.searchInput.evaluate((el: HTMLInputElement) => {
           return { start: el.selectionStart, end: el.selectionEnd }
-        })
+        }),
       )
       .toEqual({ start: 0, end: query.length })
   })
 
   test('a drag starting in the search input does not marquee-select assets', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     const { page } = comfyPage
@@ -777,11 +777,11 @@ test.describe('FE-910 marquee selection and select all', () => {
 
     await page.mouse.move(
       search.x + search.width / 2,
-      search.y + search.height / 2
+      search.y + search.height / 2,
     )
     await page.mouse.down()
     await page.mouse.move(beta.x + beta.width / 2, beta.y + beta.height / 2, {
-      steps: 12
+      steps: 12,
     })
     await page.mouse.up()
 
@@ -789,7 +789,7 @@ test.describe('FE-910 marquee selection and select all', () => {
   })
 
   test('Ctrl/Cmd+A does not select assets while an aria-modal dialog is open', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await expect(tab.assetCards).toHaveCount(2)
@@ -822,7 +822,7 @@ test.describe('Assets sidebar - agent-submitted job workflow open', () => {
   })
 
   test('PM-1150 — opens an agent-submitted job as a workflow via the stored API graph fallback', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
 
@@ -835,7 +835,7 @@ test.describe('Assets sidebar - agent-submitted job workflow open', () => {
     await test.step('verify the rebuilt workflow loads and renders', async () => {
       await expect(comfyPage.toast.toastSuccesses).toBeVisible()
       await expect(comfyPage.toast.toastWarnings).toBeHidden({
-        timeout: 1500
+        timeout: 1500,
       })
 
       await expect
@@ -845,15 +845,15 @@ test.describe('Assets sidebar - agent-submitted job workflow open', () => {
       await expect
         .poll(() =>
           comfyPage.page.evaluate(() =>
-            window.app!.graph.nodes.map((node) => node.type)
-          )
+            window.app!.graph.nodes.map((node) => node.type),
+          ),
         )
         .toEqual(
           expect.arrayContaining([
             'CheckpointLoaderSimple',
             'KSampler',
-            'SaveImage'
-          ])
+            'SaveImage',
+          ]),
         )
     })
   })

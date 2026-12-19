@@ -24,11 +24,11 @@ test.describe(
 
     test('frames the graph below the selection-mode banner', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       await expect
         .poll(() =>
-          comfyPage.page.evaluate(() => window.app!.graph.nodes.length)
+          comfyPage.page.evaluate(() => window.app!.graph.nodes.length),
         )
         .toBeGreaterThan(0)
 
@@ -41,7 +41,7 @@ test.describe(
       const topTitleY = await comfyPage.page.evaluate(() => {
         const canvas = window.app!.canvas
         const top = Math.min(
-          ...canvas.graph!.nodes.map((node) => node.boundingRect[1])
+          ...canvas.graph!.nodes.map((node) => node.boundingRect[1]),
         )
         const [, y] = canvas.ds.convertOffsetToCanvas([0, top])
         return canvas.canvas.getBoundingClientRect().top + y
@@ -52,8 +52,8 @@ test.describe(
         comfyPage.page,
         [agentPanel.nodeSelectionBanner],
         'node-picking-tall-graph-below-banner.png',
-        { padding: 160 }
+        { padding: 160 },
       )
     })
-  }
+  },
 )

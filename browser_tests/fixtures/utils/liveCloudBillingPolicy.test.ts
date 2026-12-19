@@ -7,13 +7,13 @@ import {
   getBlockedWriteViolation,
   getLiveCloudDestinationViolation,
   isLiveCloudMutationAllowed,
-  isReportedViolation
+  isReportedViolation,
 } from '@e2e/fixtures/utils/liveCloudBillingPolicy'
 
 const config = {
   PLAYWRIGHT_TEST_URL: 'http://localhost:5173',
   PLAYWRIGHT_SETUP_API_URL: 'https://testcloud.comfy.org',
-  customerOrigin: 'https://testapi.comfy.org'
+  customerOrigin: 'https://testapi.comfy.org',
 }
 
 describe('live Cloud mutation policy', () => {
@@ -32,14 +32,14 @@ describe('live Cloud mutation policy', () => {
     { method: 'PATCH', path: '/api/billing/payment-methods', allowed: false },
     { method: 'PUT', path: '/api/billing/subscription', allowed: false },
     { method: 'POST', path: '/internal/reset', allowed: false },
-    { method: 'POST', path: '/api/future-mutation', allowed: false }
+    { method: 'POST', path: '/api/future-mutation', allowed: false },
   ])('$method $path allowed=$allowed', ({ method, path, allowed }) => {
     expect(
       isLiveCloudMutationAllowed(
         new URL(path, 'https://testcloud.comfy.org'),
         method,
-        config
-      )
+        config,
+      ),
     ).toBe(allowed)
   })
 
@@ -47,31 +47,31 @@ describe('live Cloud mutation policy', () => {
     {
       endpoint: 'identitytoolkit accounts:signInWithPassword',
       url: 'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=test',
-      allowed: true
+      allowed: true,
     },
     {
       endpoint: 'identitytoolkit accounts:lookup',
       url: 'https://identitytoolkit.googleapis.com/v1/accounts:lookup',
-      allowed: true
+      allowed: true,
     },
     {
       endpoint: 'securetoken token',
       url: 'https://securetoken.googleapis.com/v1/token',
-      allowed: true
+      allowed: true,
     },
     {
       endpoint: 'identitytoolkit accounts:delete',
       url: 'https://identitytoolkit.googleapis.com/v1/accounts:delete',
-      allowed: false
+      allowed: false,
     },
     {
       endpoint: 'securetoken customers',
       url: 'https://securetoken.googleapis.com/customers',
-      allowed: false
-    }
+      allowed: false,
+    },
   ])('auth POST to $endpoint allowed=$allowed', ({ url, allowed }) => {
     expect(isLiveCloudMutationAllowed(new URL(url), 'POST', config)).toBe(
-      allowed
+      allowed,
     )
   })
 })
@@ -89,7 +89,7 @@ describe('live Cloud mutation origins', () => {
     'https://testapi.comfy.org/api/auth/token',
     'https://testapi.comfy.org/api/auth/session',
     'https://stagingapi.comfy.org/customers',
-    'https://stagingcloud.comfy.org/api/auth/token'
+    'https://stagingcloud.comfy.org/api/auth/token',
   ])('rejects POST %s for the selected test sandbox', (url) => {
     expect(isLiveCloudMutationAllowed(new URL(url), 'POST', config)).toBe(false)
   })
@@ -97,16 +97,16 @@ describe('live Cloud mutation origins', () => {
   it.for([
     {
       cloud: 'https://testcloud.comfy.org',
-      customer: 'https://testapi.comfy.org'
+      customer: 'https://testapi.comfy.org',
     },
     {
       cloud: 'https://stagingcloud.comfy.org',
-      customer: 'https://stagingapi.comfy.org'
+      customer: 'https://stagingapi.comfy.org',
     },
     {
       cloud: 'https://pr-123.testenvs.comfy.org',
-      customer: 'https://pr-123-registry.testenvs.comfy.org'
-    }
+      customer: 'https://pr-123-registry.testenvs.comfy.org',
+    },
   ])(
     'allows customer provisioning only at $customer for $cloud',
     ({ cloud, customer }) => {
@@ -114,23 +114,23 @@ describe('live Cloud mutation origins', () => {
         ...config,
         PLAYWRIGHT_SETUP_API_URL: cloud,
         CLOUD_ACCOUNT_EMAIL: 'unused@example.com',
-        CLOUD_ACCOUNT_PASSWORD: 'unused'
+        CLOUD_ACCOUNT_PASSWORD: 'unused',
       })
       expect(
         isLiveCloudMutationAllowed(
           new URL('/customers', customer),
           'POST',
-          selected
-        )
+          selected,
+        ),
       ).toBe(true)
       expect(
         isLiveCloudMutationAllowed(
           new URL('/customers', cloud),
           'POST',
-          selected
-        )
+          selected,
+        ),
       ).toBe(false)
-    }
+    },
   )
 })
 
@@ -139,40 +139,40 @@ describe('live Cloud destinations', () => {
     {
       url: 'https://testcloud.comfy.org/api/billing/status',
       navigation: true,
-      violation: undefined
+      violation: undefined,
     },
     {
       url: 'https://cloud.comfy.org/api/billing/status?secret=redacted',
       navigation: false,
-      violation: 'API https://cloud.comfy.org/api/billing/status'
+      violation: 'API https://cloud.comfy.org/api/billing/status',
     },
     {
       url: 'https://api.comfy.org/customers',
       navigation: true,
-      violation: 'API https://api.comfy.org/customers'
+      violation: 'API https://api.comfy.org/customers',
     },
     {
       url: 'https://external.invalid/checkout',
       navigation: true,
-      violation: 'Navigation https://external.invalid/checkout'
+      violation: 'Navigation https://external.invalid/checkout',
     },
     {
       url: 'https://external.invalid/script.js',
       navigation: false,
-      violation: undefined
+      violation: undefined,
     },
     {
       url: 'https://cloud.comfy.org/apiary',
       navigation: false,
-      violation: undefined
-    }
+      violation: undefined,
+    },
   ])('$url navigation=$navigation', ({ url, navigation, violation }) => {
     expect(
       getLiveCloudDestinationViolation(
         new URL(url),
         new Set(['https://testcloud.comfy.org']),
-        navigation
-      )
+        navigation,
+      ),
     ).toBe(violation)
   })
 })
@@ -182,18 +182,18 @@ describe('blocked request violations', () => {
     {
       method: 'GET',
       url: 'https://third.party/pixel.gif',
-      violation: 'GET https://third.party/pixel.gif'
+      violation: 'GET https://third.party/pixel.gif',
     },
     {
       method: 'POST',
       url: 'https://third.party/collect',
-      violation: 'Mutation POST https://third.party/collect'
+      violation: 'Mutation POST https://third.party/collect',
     },
     {
       method: 'DELETE',
       url: 'https://third.party/session?token=redacted',
-      violation: 'Mutation DELETE https://third.party/session'
-    }
+      violation: 'Mutation DELETE https://third.party/session',
+    },
   ])('$method $url', ({ method, url, violation }) => {
     expect(getBlockedRequestViolation(new URL(url), method)).toBe(violation)
   })
@@ -207,7 +207,7 @@ describe('blocked request violations', () => {
     'https://mp.comfy.org/engage/',
     'https://t.comfy.org/flags/',
     'https://stagingcloud.comfy.org/cdn-cgi/challenge-platform/h/b/jsd/oneshot/1/0.2:3:-a_b/4',
-    'https://stagingcloud.comfy.org/reslyf/settings'
+    'https://stagingcloud.comfy.org/reslyf/settings',
   ])('records background POST %s without reporting it', (url) => {
     const { origin, pathname } = new URL(url)
     const violation = getBlockedWriteViolation(new URL(url), 'POST', appOrigin)
@@ -218,33 +218,33 @@ describe('blocked request violations', () => {
   it.for([
     {
       method: 'POST',
-      url: 'https://stagingcloud.comfy.org/api/billing/subscribe'
+      url: 'https://stagingcloud.comfy.org/api/billing/subscribe',
     },
     { method: 'POST', url: 'https://stagingcloud.comfy.org/customers' },
     {
       method: 'POST',
-      url: 'https://stagingcloud.comfy.org/reslyf/..%2fapi/billing/subscribe'
+      url: 'https://stagingcloud.comfy.org/reslyf/..%2fapi/billing/subscribe',
     },
     {
       method: 'POST',
-      url: 'https://stagingcloud.comfy.org/cdn-cgi/challenge-platform/..%2f..%2fapi/billing/subscribe'
+      url: 'https://stagingcloud.comfy.org/cdn-cgi/challenge-platform/..%2f..%2fapi/billing/subscribe',
     },
     { method: 'PATCH', url: 'https://stagingcloud.comfy.org/reslyf/settings' },
     { method: 'POST', url: 'https://external.invalid/reslyf/settings' },
     {
       method: 'POST',
-      url: 'https://external.invalid/cdn-cgi/challenge-platform/h/b'
+      url: 'https://external.invalid/cdn-cgi/challenge-platform/h/b',
     },
     { method: 'DELETE', url: 'https://mp.comfy.org/track/' },
     {
       method: 'POST',
-      url: 'https://sentry.io.external.invalid/api/2/envelope/'
+      url: 'https://sentry.io.external.invalid/api/2/envelope/',
     },
     { method: 'POST', url: 'https://mp.comfy.org.external.invalid/track/' },
     {
       method: 'POST',
-      url: 'https://browser-intake-externaldatadoghq.com/api/v2/rum'
-    }
+      url: 'https://browser-intake-externaldatadoghq.com/api/v2/rum',
+    },
   ])('reports $method $url as a mutation', ({ method, url }) => {
     const violation = getBlockedWriteViolation(new URL(url), method, appOrigin)
     expect(violation).toMatch(new RegExp(`^Mutation ${method} `))
@@ -255,14 +255,14 @@ describe('blocked request violations', () => {
     expect(
       getBlockedRequestViolation(
         new URL('https://stagingcloud.comfy.org/reslyf/settings'),
-        'POST'
-      )
+        'POST',
+      ),
     ).toBe('Mutation POST https://stagingcloud.comfy.org/reslyf/settings')
   })
 
   it.for([
     { method: 'GET', reported: false },
-    { method: 'POST', reported: true }
+    { method: 'POST', reported: true },
   ])(
     '$method survives the live report filter: $reported',
     ({ method, reported }) => {
@@ -270,10 +270,10 @@ describe('blocked request violations', () => {
         isReportedViolation(
           getBlockedRequestViolation(
             new URL('https://third.party/collect'),
-            method
-          )
-        )
+            method,
+          ),
+        ),
       ).toBe(reported)
-    }
+    },
   )
 })

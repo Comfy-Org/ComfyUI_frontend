@@ -20,7 +20,7 @@ describe('Badge', () => {
   it('renders its content', () => {
     render(Badge, {
       props: { variant: 'badge' },
-      slots: { default: '12' }
+      slots: { default: '12' },
     })
 
     expect(screen.getByText('12')).toBeInTheDocument()
@@ -35,9 +35,9 @@ describe('Badge', () => {
         variant: 'chip',
         removable: true,
         onRemove,
-        removeLabel: 'Remove'
+        removeLabel: 'Remove',
       },
-      slots: { default: 'Filter' }
+      slots: { default: 'Filter' },
     })
 
     await user.tab()

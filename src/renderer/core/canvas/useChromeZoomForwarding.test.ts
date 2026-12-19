@@ -13,12 +13,12 @@ type MountForwardingOptions = { appMode?: boolean }
 
 function wheelOn(
   target: EventTarget,
-  init: WheelOnOptions = { ctrlKey: true, deltaY: -10 }
+  init: WheelOnOptions = { ctrlKey: true, deltaY: -10 },
 ): WheelEvent {
   const event = new WheelEvent('wheel', {
     ...init,
     bubbles: true,
-    cancelable: true
+    cancelable: true,
   })
   Object.defineProperty(event, 'ctrlKey', { value: !!init.ctrlKey })
   target.dispatchEvent(event)
@@ -33,7 +33,7 @@ function mockAppMode() {
   const appMode = useAppMode()
   vi.mocked(useAppMode).mockReturnValue({
     ...appMode,
-    isAppMode: computed(() => appModeActive.value)
+    isAppMode: computed(() => appModeActive.value),
   })
 }
 
@@ -63,7 +63,7 @@ describe('useChromeZoomForwarding', () => {
   })
 
   function chrome({
-    html = '<aside><input /></aside>'
+    html = '<aside><input /></aside>',
   }: ChromeOptions = {}): HTMLElement {
     const host = document.createElement('div')
     host.innerHTML = html
@@ -103,7 +103,7 @@ describe('useChromeZoomForwarding', () => {
     '<div class="litegraph litecontextmenu"><input /></div>',
     '<div class="litegraph litesearchbox graphdialog rounded"><input /></div>',
     '<div class="graphdialog"><input /></div>',
-    '<div data-slot="dialog-overlay"><input /></div>'
+    '<div data-slot="dialog-overlay"><input /></div>',
   ])('keeps browser handling inside an open overlay: %s', (html) => {
     mountForwarding()
     const event = wheelOn(chrome({ html }))
@@ -118,7 +118,7 @@ describe('useChromeZoomForwarding', () => {
     modal.setAttribute('aria-modal', 'true')
     document.body.append(modal)
     const event = wheelOn(
-      chrome({ html: '<div class="scrim"><input /></div>' })
+      chrome({ html: '<div class="scrim"><input /></div>' }),
     )
 
     expect(event.defaultPrevented).toBe(false)
@@ -128,7 +128,7 @@ describe('useChromeZoomForwarding', () => {
   it.for([
     '<div hidden><div aria-modal="true"></div></div>',
     '<div style="display: none"><div aria-modal="true"></div></div>',
-    '<div aria-modal="true" style="display: none"></div>'
+    '<div aria-modal="true" style="display: none"></div>',
   ])('still zooms the graph when a modal is mounted but hidden: %s', (html) => {
     mountForwarding()
     const host = document.createElement('div')

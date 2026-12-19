@@ -44,7 +44,7 @@
           :aria-label="
             $t('lightInfo.lightChip', {
               index: chipNumber(index),
-              type: $t(LIGHT_TYPE_LABEL_KEYS[light.type])
+              type: $t(LIGHT_TYPE_LABEL_KEYS[light.type]),
             })
           "
           :class="lightChipClass(index === selectedIndex)"
@@ -133,7 +133,7 @@ function lightChipClass(active: boolean) {
     'border border-transparent bg-transparent font-mono text-xs',
     active
       ? 'border-node-border bg-muted'
-      : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+      : 'text-muted-foreground hover:bg-accent hover:text-foreground',
   )
 }
 
@@ -147,10 +147,11 @@ const container = ref<HTMLElement | null>(null)
 const viewportArea = ref<HTMLElement | null>(null)
 const { width: viewportWidth } = useElementSize(viewportArea)
 const compact = computed(
-  () => viewportWidth.value > 0 && viewportWidth.value < COMPACT_WIDTH_THRESHOLD
+  () =>
+    viewportWidth.value > 0 && viewportWidth.value < COMPACT_WIDTH_THRESHOLD,
 )
 const panelBudget = computed(() =>
-  compact.value ? PANEL_BUDGET_COMPACT : PANEL_BUDGET_WIDE
+  compact.value ? PANEL_BUDGET_COMPACT : PANEL_BUDGET_WIDE,
 )
 const gizmosOn = ref(true)
 const transformGizmoMode = ref<LightTransformGizmoMode>('none')
@@ -176,7 +177,7 @@ const {
   canUndo,
   canRedo,
   undo,
-  redo
+  redo,
 } = useLightInfo(node, () => widgetHistoryScope(widgetId, nodeId))
 
 watch(gizmosOn, (on) => setGizmosVisible(on))
@@ -198,7 +199,7 @@ onMounted(() => {
       if (current) initializeViewport(container.value)
       else cleanup()
     },
-    { immediate: true }
+    { immediate: true },
   )
 })
 

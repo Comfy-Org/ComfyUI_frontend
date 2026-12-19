@@ -13,13 +13,13 @@ function runScript(dir: string) {
   return spawnSync('bash', [SCRIPT], {
     cwd: dir,
     encoding: 'utf8',
-    env: { ...process.env, ...GIT_ENV }
+    env: { ...process.env, ...GIT_ENV },
   })
 }
 
 describe('check-adr-links', () => {
   it('passes when every referenced docs/adr path exists', ({
-    repo: { dir, git }
+    repo: { dir, git },
   }) => {
     const realAdr = adrPath('CRDT-TEST-0001-real.md')
     write(dir, realAdr, '# real\n')
@@ -32,7 +32,7 @@ describe('check-adr-links', () => {
   })
 
   it('fails and names the referencing file and the dangling path', ({
-    repo: { dir, git }
+    repo: { dir, git },
   }) => {
     const realAdr = adrPath('CRDT-TEST-0001-real.md')
     const danglingAdr = adrPath('FOLLOWER-guessed-name.md')
@@ -54,7 +54,7 @@ describe('check-adr-links', () => {
     write(
       dir,
       'README.md',
-      'see docs/architecture/ecs.md and docs/NOT-AN-ADR.md\n'
+      'see docs/architecture/ecs.md and docs/NOT-AN-ADR.md\n',
     )
     git('add', '.')
     git('commit', '-m', 'fixture')
@@ -64,12 +64,12 @@ describe('check-adr-links', () => {
   })
 
   it('ignores the ADR tooling tests, whose fixture paths never exist', ({
-    repo: { dir, git }
+    repo: { dir, git },
   }) => {
     write(
       dir,
       'tools/ci/src/cicd/check-adr-evil-merge.test.ts',
-      `write(dir, '${adrPath('TOPIC-0001.md')}', '# fixture\\n')\n`
+      `write(dir, '${adrPath('TOPIC-0001.md')}', '# fixture\\n')\n`,
     )
     git('add', '.')
     git('commit', '-m', 'fixture')
@@ -79,12 +79,12 @@ describe('check-adr-links', () => {
   })
 
   it('still scans ordinary files under tools/ci/src/cicd', ({
-    repo: { dir, git }
+    repo: { dir, git },
   }) => {
     write(
       dir,
       'tools/ci/src/cicd/check-adr-links.sh',
-      `# see ${adrPath('TOPIC-0404-missing.md')}\n`
+      `# see ${adrPath('TOPIC-0404-missing.md')}\n`,
     )
     git('add', '.')
     git('commit', '-m', 'fixture')
@@ -110,7 +110,7 @@ describe('check-adr-links', () => {
     const result = runScript(repoRoot)
     if (result.status !== 0) {
       throw new Error(
-        `dangling ADR refs on the current tree:\n${result.stderr}`
+        `dangling ADR refs on the current tree:\n${result.stderr}`,
       )
     }
   })

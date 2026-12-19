@@ -40,16 +40,16 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
         }
         await route.fulfill({
           contentType: 'image/svg+xml',
-          body: testImageSvg(filename)
+          body: testImageSvg(filename),
         })
-      }
+      },
     )
     await comfyPage.workflow.loadWorkflow('widgets/image_compare_widget')
   })
 
   async function setSavedImages(
     comfyPage: ComfyPage,
-    images: { beforeImages: string[]; afterImages: string[] }
+    images: { beforeImages: string[]; afterImages: string[] },
   ) {
     await comfyPage.page.evaluate(
       ({ nodeId, beforeImages, afterImages }) => {
@@ -57,18 +57,18 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
           filenames.map((filename) => ({
             filename,
             subfolder: '',
-            type: 'temp' as const
+            type: 'temp' as const,
           }))
         window.app!.nodeOutputs[String(nodeId)] = {
           a_images: toResultItems(beforeImages),
-          b_images: toResultItems(afterImages)
+          b_images: toResultItems(afterImages),
         }
       },
       {
         nodeId: IMAGE_COMPARE_NODE_ID,
         beforeImages: images.beforeImages,
-        afterImages: images.afterImages
-      }
+        afterImages: images.afterImages,
+      },
     )
     await comfyPage.nextFrame()
   }
@@ -76,7 +76,7 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
   async function moveToPercentage(
     page: Page,
     containerLocator: Locator,
-    percentage: number
+    percentage: number,
   ) {
     await expect
       .poll(async () => {
@@ -90,7 +90,7 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
     }
     await page.mouse.move(
       box.x + box.width * (percentage / 100),
-      box.y + box.height / 2
+      box.y + box.height / 2,
     )
   }
 
@@ -102,10 +102,10 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
           return (
             imgs.length > 0 &&
             Array.from(imgs).every(
-              (img) => img.complete && img.naturalWidth > 0
+              (img) => img.complete && img.naturalWidth > 0,
             )
           )
-        })
+        }),
       )
       .toBe(true)
   }
@@ -124,14 +124,14 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
   }
 
   test('double-clicking the resize corner fits both comparison images', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await setSavedImages(comfyPage, {
       beforeImages: [testImage('Before', '#c00')],
-      afterImages: [testImage('After', '#00c')]
+      afterImages: [testImage('After', '#00c')],
     })
     const node = new VueNodeFixture(
-      comfyPage.vueNodes.getNodeLocator(IMAGE_COMPARE_NODE_ID)
+      comfyPage.vueNodes.getNodeLocator(IMAGE_COMPARE_NODE_ID),
     )
     const viewport = node.root.getByTestId(TestIds.imageCompare.viewport)
     await waitForImagesLoaded(viewport)
@@ -153,7 +153,7 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(node.getByTestId(TestIds.imageCompare.empty)).toBeVisible()
       await expect(node.locator('img')).toHaveCount(0)
       await expect(node.getByRole('presentation')).toHaveCount(0)
-    }
+    },
   )
 
   test(
@@ -162,7 +162,7 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
     async ({ comfyPage }) => {
       await setSavedImages(comfyPage, {
         beforeImages: [testImage('Before', '#c00')],
-        afterImages: [testImage('After', '#00c')]
+        afterImages: [testImage('After', '#00c')],
       })
 
       const node = comfyPage.vueNodes.getNodeLocator('1')
@@ -171,19 +171,19 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(node.getByRole('presentation')).toBeVisible()
 
       await waitForImagesLoaded(node)
-    }
+    },
   )
 
   test.describe('Workflow tab switching', () => {
     test.use({
-      initialSettings: { 'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar' }
+      initialSettings: { 'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar' },
     })
 
     test('Comparison survives a workflow tab switch', async ({ comfyPage }) => {
       test.info().annotations.push({
         type: 'regression',
         description:
-          'Compare images lived on the non-serialized widget value, so switching tabs emptied the widget'
+          'Compare images lived on the non-serialized widget value, so switching tabs emptied the widget',
       })
 
       const tab = comfyPage.menu.workflowsTab
@@ -192,7 +192,7 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
 
       await setSavedImages(comfyPage, {
         beforeImages: [testImage('Before', '#c00')],
-        afterImages: [testImage('After', '#00c')]
+        afterImages: [testImage('After', '#00c')],
       })
       await comfyPage.page.evaluate(() => {
         window.app!.extensionManager.workflow.activeWorkflow?.changeTracker.captureCanvasState()
@@ -211,11 +211,11 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
       const restored = comfyPage.vueNodes.getNodeLocator('1')
       await expect(restored.locator('img[alt="Before image"]')).toHaveAttribute(
         'src',
-        srcOf(testImage('Before', '#c00'))
+        srcOf(testImage('Before', '#c00')),
       )
       await expect(restored.locator('img[alt="After image"]')).toHaveAttribute(
         'src',
-        srcOf(testImage('After', '#00c'))
+        srcOf(testImage('After', '#00c')),
       )
     })
   })
@@ -226,7 +226,7 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
     async ({ comfyPage }) => {
       await setSavedImages(comfyPage, {
         beforeImages: [testImage('Before', '#c00')],
-        afterImages: [testImage('After', '#00c')]
+        afterImages: [testImage('After', '#00c')],
       })
 
       const node = comfyPage.vueNodes.getNodeLocator('1')
@@ -240,7 +240,7 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
 
       expect(
         await handle.evaluate((el) => (el as HTMLElement).style.left),
-        'Slider should default to 50% before screenshot'
+        'Slider should default to 50% before screenshot',
       ).toBe('50%')
       await expect
         .poll(() => getClipPathInsetRightPercent(beforeImg))
@@ -249,7 +249,7 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
       await waitForImagesLoaded(node)
       await comfyPage.page.mouse.move(-1, -1)
       await expectElementScreenshot(node, 'image-compare-default-50.png')
-    }
+    },
   )
 
   test(
@@ -258,7 +258,7 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
     async ({ comfyPage }) => {
       await setSavedImages(comfyPage, {
         beforeImages: [testImage('Before', '#c00')],
-        afterImages: [testImage('After', '#00c')]
+        afterImages: [testImage('After', '#00c')],
       })
 
       const node = comfyPage.vueNodes.getNodeLocator('1')
@@ -276,7 +276,7 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
         .toBeGreaterThan(90)
       await expect
         .poll(() =>
-          handle.evaluate((el) => parseFloat((el as HTMLElement).style.left))
+          handle.evaluate((el) => parseFloat((el as HTMLElement).style.left)),
         )
         .toBeLessThan(10)
 
@@ -287,18 +287,18 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
         .toBeLessThan(10)
       await expect
         .poll(() =>
-          handle.evaluate((el) => parseFloat((el as HTMLElement).style.left))
+          handle.evaluate((el) => parseFloat((el as HTMLElement).style.left)),
         )
         .toBeGreaterThan(90)
-    }
+    },
   )
 
   test('Slider preserves last position when mouse leaves widget', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await setSavedImages(comfyPage, {
       beforeImages: [testImage('Before', '#c00')],
-      afterImages: [testImage('After', '#00c')]
+      afterImages: [testImage('After', '#00c')],
     })
 
     const node = comfyPage.vueNodes.getNodeLocator('1')
@@ -312,11 +312,11 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
     // Wait for Vue to commit the slider update
     await expect
       .poll(() =>
-        handle.evaluate((el) => parseFloat((el as HTMLElement).style.left))
+        handle.evaluate((el) => parseFloat((el as HTMLElement).style.left)),
       )
       .toBeCloseTo(30, 0)
     const positionWhileInside = parseFloat(
-      await handle.evaluate((el) => (el as HTMLElement).style.left)
+      await handle.evaluate((el) => (el as HTMLElement).style.left),
     )
 
     await comfyPage.page.mouse.move(-1, -1)
@@ -324,17 +324,17 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
     // Position must not reset to default 50%
     await expect
       .poll(() =>
-        handle.evaluate((el) => parseFloat((el as HTMLElement).style.left))
+        handle.evaluate((el) => parseFloat((el as HTMLElement).style.left)),
       )
       .toBeCloseTo(positionWhileInside, 0)
   })
 
   test('Slider position clamps to 0-100% range at container edges', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await setSavedImages(comfyPage, {
       beforeImages: [testImage('Before', '#c00')],
-      afterImages: [testImage('After', '#00c')]
+      afterImages: [testImage('After', '#00c')],
     })
 
     const node = comfyPage.vueNodes.getNodeLocator('1')
@@ -361,21 +361,21 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
 
     await comfyPage.page.mouse.move(
       box.x + box.width - 0.5,
-      box.y + box.height / 2
+      box.y + box.height / 2,
     )
     await expect
       .poll(() =>
-        handle.evaluate((el) => parseFloat((el as HTMLElement).style.left))
+        handle.evaluate((el) => parseFloat((el as HTMLElement).style.left)),
       )
       .toBeCloseTo(100, 0)
   })
 
   test('Only before image shows without slider when the after side is empty', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await setSavedImages(comfyPage, {
       beforeImages: [testImage('Before', '#c00')],
-      afterImages: []
+      afterImages: [],
     })
 
     const node = comfyPage.vueNodes.getNodeLocator('1')
@@ -384,11 +384,11 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
   })
 
   test('Only after image shows without slider when the before side is empty', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await setSavedImages(comfyPage, {
       beforeImages: [],
-      afterImages: [testImage('After', '#00c')]
+      afterImages: [testImage('After', '#00c')],
     })
 
     const node = comfyPage.vueNodes.getNodeLocator('1')
@@ -404,36 +404,36 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
         beforeImages: [
           testImage('A1', '#c00'),
           testImage('A2', '#0c0'),
-          testImage('A3', '#00c')
+          testImage('A3', '#00c'),
         ],
-        afterImages: [testImage('B1', '#888')]
+        afterImages: [testImage('B1', '#888')],
       })
 
       const node = comfyPage.vueNodes.getNodeLocator('1')
       const beforeBatch = node.getByTestId(TestIds.imageCompare.beforeBatch)
 
       await expect(
-        node.getByTestId(TestIds.imageCompare.batchNav)
+        node.getByTestId(TestIds.imageCompare.batchNav),
       ).toBeVisible()
       await expect(
-        beforeBatch.getByTestId(TestIds.imageCompare.batchCounter)
+        beforeBatch.getByTestId(TestIds.imageCompare.batchCounter),
       ).toHaveText('1 / 3')
       // after-batch renders only when the after side has more than one image
       await expect(
-        node.getByTestId(TestIds.imageCompare.afterBatch)
+        node.getByTestId(TestIds.imageCompare.afterBatch),
       ).toBeHidden()
       await expect(
-        beforeBatch.getByTestId(TestIds.imageCompare.batchPrev)
+        beforeBatch.getByTestId(TestIds.imageCompare.batchPrev),
       ).toBeDisabled()
-    }
+    },
   )
 
   test('Batch navigation is hidden when both sides have single images', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await setSavedImages(comfyPage, {
       beforeImages: [testImage('Image', '#c00')],
-      afterImages: [testImage('Image', '#c00')]
+      afterImages: [testImage('Image', '#c00')],
     })
 
     const node = comfyPage.vueNodes.getNodeLocator('1')
@@ -448,9 +448,9 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
         beforeImages: [
           testImage('A1', '#c00'),
           testImage('A2', '#0c0'),
-          testImage('A3', '#00c')
+          testImage('A3', '#00c'),
         ],
-        afterImages: [testImage('B1', '#888')]
+        afterImages: [testImage('B1', '#888')],
       })
 
       const node = comfyPage.vueNodes.getNodeLocator('1')
@@ -463,14 +463,14 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(counter).toHaveText('2 / 3')
       await expect(node.locator('img[alt="Before image"]')).toHaveAttribute(
         'src',
-        srcOf(testImage('A2', '#0c0'))
+        srcOf(testImage('A2', '#0c0')),
       )
       await expect(prevBtn).toBeEnabled()
 
       await nextBtn.click()
       await expect(counter).toHaveText('3 / 3')
       await expect(nextBtn).toBeDisabled()
-    }
+    },
   )
 
   test('Navigate backward through before images', async ({ comfyPage }) => {
@@ -478,9 +478,9 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
       beforeImages: [
         testImage('A1', '#c00'),
         testImage('A2', '#0c0'),
-        testImage('A3', '#00c')
+        testImage('A3', '#00c'),
       ],
-      afterImages: [testImage('B1', '#888')]
+      afterImages: [testImage('B1', '#888')],
     })
 
     const node = comfyPage.vueNodes.getNodeLocator('1')
@@ -500,15 +500,15 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
   })
 
   test('Before and after batch navigation are independent', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await setSavedImages(comfyPage, {
       beforeImages: [
         testImage('A1', '#c00'),
         testImage('A2', '#0c0'),
-        testImage('A3', '#00c')
+        testImage('A3', '#00c'),
       ],
-      afterImages: [testImage('B1', '#880'), testImage('B2', '#008')]
+      afterImages: [testImage('B1', '#880'), testImage('B2', '#008')],
     })
 
     const node = comfyPage.vueNodes.getNodeLocator('1')
@@ -519,18 +519,18 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
     await afterBatch.getByTestId(TestIds.imageCompare.batchNext).click()
 
     await expect(
-      beforeBatch.getByTestId(TestIds.imageCompare.batchCounter)
+      beforeBatch.getByTestId(TestIds.imageCompare.batchCounter),
     ).toHaveText('2 / 3')
     await expect(
-      afterBatch.getByTestId(TestIds.imageCompare.batchCounter)
+      afterBatch.getByTestId(TestIds.imageCompare.batchCounter),
     ).toHaveText('2 / 2')
     await expect(node.locator('img[alt="Before image"]')).toHaveAttribute(
       'src',
-      srcOf(testImage('A2', '#0c0'))
+      srcOf(testImage('A2', '#0c0')),
     )
     await expect(node.locator('img[alt="After image"]')).toHaveAttribute(
       'src',
-      srcOf(testImage('B2', '#008'))
+      srcOf(testImage('B2', '#008')),
     )
   })
 
@@ -544,22 +544,22 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
     }, IMAGE_COMPARE_NODE_ID)
     expect(
       size,
-      'ImageCompare node id 1 must exist in loaded workflow graph'
+      'ImageCompare node id 1 must exist in loaded workflow graph',
     ).not.toBeNull()
     if (size === null) return
     expect(
       size.width,
-      'ImageCompare node minimum width'
+      'ImageCompare node minimum width',
     ).toBeGreaterThanOrEqual(minWidth)
     expect(
       size.height,
-      'ImageCompare node minimum height'
+      'ImageCompare node minimum height',
     ).toBeGreaterThanOrEqual(minHeight)
   })
 
   for (const { pct, expectedClipMin, expectedClipMax } of [
     { pct: 25, expectedClipMin: 70, expectedClipMax: 80 },
-    { pct: 75, expectedClipMin: 20, expectedClipMax: 30 }
+    { pct: 75, expectedClipMin: 20, expectedClipMax: 30 },
   ]) {
     test(
       `Screenshot at ${pct}% slider position`,
@@ -567,7 +567,7 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
       async ({ comfyPage }) => {
         await setSavedImages(comfyPage, {
           beforeImages: [testImage('Before', '#c00')],
-          afterImages: [testImage('After', '#00c')]
+          afterImages: [testImage('After', '#00c')],
         })
 
         const node = comfyPage.vueNodes.getNodeLocator('1')
@@ -584,12 +584,12 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
           .toBeLessThan(expectedClipMax)
 
         await expectElementScreenshot(node, `image-compare-slider-${pct}.png`)
-      }
+      },
     )
   }
 
   test('Widget handles image load failure gracefully', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const pageErrors: Error[] = []
     const onPageError = (err: Error) => {
@@ -600,7 +600,7 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
     try {
       await setSavedImages(comfyPage, {
         beforeImages: ['broken-before.png'],
-        afterImages: ['broken-after.png']
+        afterImages: ['broken-after.png'],
       })
 
       const node = comfyPage.vueNodes.getNodeLocator('1')
@@ -611,7 +611,7 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect
         .soft(
           node.getByRole('presentation'),
-          'Compare slider remains for failed network loads'
+          'Compare slider remains for failed network loads',
         )
         .toBeVisible()
 
@@ -624,13 +624,13 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
               if (img.complete && img.naturalWidth === 0 && img.src) errors++
             })
             return errors
-          })
+          }),
         )
         .toBe(2)
 
       expect(
         pageErrors,
-        'Image load failures must not surface as uncaught page errors'
+        'Image load failures must not surface as uncaught page errors',
       ).toHaveLength(0)
     } finally {
       comfyPage.page.off('pageerror', onPageError)
@@ -638,11 +638,11 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
   })
 
   test('A newer run with fewer images returns to the first image', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await setSavedImages(comfyPage, {
       beforeImages: [testImage('Red', '#c00'), testImage('G1', '#0c0')],
-      afterImages: [testImage('Blue', '#00c')]
+      afterImages: [testImage('Blue', '#00c')],
     })
 
     const node = comfyPage.vueNodes.getNodeLocator('1')
@@ -653,30 +653,30 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
     await expect(
       node
         .getByTestId(TestIds.imageCompare.beforeBatch)
-        .getByTestId(TestIds.imageCompare.batchCounter)
+        .getByTestId(TestIds.imageCompare.batchCounter),
     ).toHaveText('2 / 2')
 
     await setSavedImages(comfyPage, {
       beforeImages: [testImage('G2', '#090')],
-      afterImages: [testImage('Blue', '#00c')]
+      afterImages: [testImage('Blue', '#00c')],
     })
 
     await expect(node.locator('img[alt="Before image"]')).toHaveAttribute(
       'src',
-      srcOf(testImage('G2', '#090'))
+      srcOf(testImage('G2', '#090')),
     )
     await expect(node.getByTestId(TestIds.imageCompare.batchNav)).toBeHidden()
   })
 
   test('Large batch sizes show correct counter and end navigation state', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const images = Array.from({ length: 20 }, (_, i) =>
-      testImage(String(i + 1), '#c00')
+      testImage(String(i + 1), '#c00'),
     )
     await setSavedImages(comfyPage, {
       beforeImages: images,
-      afterImages: images
+      afterImages: images,
     })
 
     const node = comfyPage.vueNodes.getNodeLocator('1')
@@ -684,10 +684,10 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
     const afterBatch = node.getByTestId(TestIds.imageCompare.afterBatch)
 
     await expect(
-      beforeBatch.getByTestId(TestIds.imageCompare.batchCounter)
+      beforeBatch.getByTestId(TestIds.imageCompare.batchCounter),
     ).toHaveText('1 / 20')
     await expect(
-      afterBatch.getByTestId(TestIds.imageCompare.batchCounter)
+      afterBatch.getByTestId(TestIds.imageCompare.batchCounter),
     ).toHaveText('1 / 20')
 
     const beforeNext = beforeBatch.getByTestId(TestIds.imageCompare.batchNext)
@@ -698,16 +698,16 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
     }
 
     await expect(
-      beforeBatch.getByTestId(TestIds.imageCompare.batchCounter)
+      beforeBatch.getByTestId(TestIds.imageCompare.batchCounter),
     ).toHaveText('20 / 20')
     await expect(
-      afterBatch.getByTestId(TestIds.imageCompare.batchCounter)
+      afterBatch.getByTestId(TestIds.imageCompare.batchCounter),
     ).toHaveText('20 / 20')
     await expect(
-      beforeBatch.getByTestId(TestIds.imageCompare.batchPrev)
+      beforeBatch.getByTestId(TestIds.imageCompare.batchPrev),
     ).toBeEnabled()
     await expect(
-      afterBatch.getByTestId(TestIds.imageCompare.batchPrev)
+      afterBatch.getByTestId(TestIds.imageCompare.batchPrev),
     ).toBeEnabled()
     await expect(beforeNext).toBeDisabled()
     await expect(afterNext).toBeDisabled()
@@ -719,10 +719,10 @@ test.describe(
   { tag: ['@widget', '@vue-nodes'] },
   () => {
     test('Compares a sharpened side before running and leaves a quantized side empty', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'widgets/image_compare_through_filters'
+        'widgets/image_compare_through_filters',
       )
       const loadedImage = comfyPage.vueNodes.getNodeLocator('1').locator('img')
       const compare = comfyPage.vueNodes.getNodeLocator('4')
@@ -733,12 +733,12 @@ test.describe(
         await expect(before, 'the sharpened side renders').toBeVisible()
         await expect
           .poll(() => imageDifference(before, loadedImage), {
-            message: 'the before side is sharpened, not the loaded image'
+            message: 'the before side is sharpened, not the loaded image',
           })
           .toBeGreaterThan(0.01)
         await expect(
           after,
-          'quantize only approximates the backend palette, so its side stays empty'
+          'quantize only approximates the backend palette, so its side stays empty',
         ).toHaveCount(0)
       })
 
@@ -756,25 +756,25 @@ test.describe(
     })
 
     test('Keeps a two-image batch through an unrun filter', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.route(
         (url) =>
           url.pathname.endsWith('/view') &&
           url.searchParams.get('filename') === 'image64x64.webp',
-        (route) => route.fulfill({ path: assetPath('image64x64.webp') })
+        (route) => route.fulfill({ path: assetPath('image64x64.webp') }),
       )
       await comfyPage.workflow.loadWorkflow(
-        'widgets/image_compare_through_filters'
+        'widgets/image_compare_through_filters',
       )
       await comfyPage.page.evaluate(() => {
         const inputImage = (filename: string) => ({
           filename,
           subfolder: '',
-          type: 'input' as const
+          type: 'input' as const,
         })
         window.app!.nodeOutputs['1'] = {
-          images: [inputImage('example.png'), inputImage('image64x64.webp')]
+          images: [inputImage('example.png'), inputImage('image64x64.webp')],
         }
       })
       const compare = comfyPage.vueNodes.getNodeLocator('4')
@@ -788,7 +788,7 @@ test.describe(
 
       await expect(
         beforeBatch.getByTestId(TestIds.imageCompare.batchCounter),
-        'both images of Load Image reach the sharpened before side'
+        'both images of Load Image reach the sharpened before side',
       ).toHaveText('1 / 2')
       await expect
         .poll(naturalSize, { message: 'the first image is example.png' })
@@ -797,13 +797,13 @@ test.describe(
       await beforeBatch.getByTestId(TestIds.imageCompare.batchNext).click()
 
       await expect(
-        beforeBatch.getByTestId(TestIds.imageCompare.batchCounter)
+        beforeBatch.getByTestId(TestIds.imageCompare.batchCounter),
       ).toHaveText('2 / 2')
       await expect
         .poll(naturalSize, {
-          message: 'the second image is the sharpened 64×64 image'
+          message: 'the second image is the sharpened 64×64 image',
         })
         .toEqual([64, 64])
     })
-  }
+  },
 )

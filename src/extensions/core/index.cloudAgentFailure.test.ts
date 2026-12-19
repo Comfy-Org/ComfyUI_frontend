@@ -9,16 +9,16 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'cloud' as const,
   isCloud: true,
   isDesktop: false,
-  isNightly: true
+  isNightly: true,
 }))
 vi.mock(import('./agentPanel'), () => ({
-  registerAgentPanelExtension: undefined
+  registerAgentPanelExtension: undefined,
 }))
 
 await Promise.all(
   Object.values(import.meta.glob(['./cloud*.ts', '!./*.test.ts'])).map((load) =>
-    load()
-  )
+    load(),
+  ),
 )
 const { registerCoreExtensions } = await import('./index')
 
@@ -33,7 +33,7 @@ describe('cloud core extensions when the Agent panel cannot load', () => {
     expect(names.at(-1)).toBe('Comfy.FeedbackButton')
     expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(TypeError), {
       surface: 'agent',
-      errorType: 'error_loading_agent_panel_extension'
+      errorType: 'error_loading_agent_panel_extension',
     })
   })
 })

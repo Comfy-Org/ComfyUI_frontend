@@ -8,7 +8,7 @@ const TOO_LARGE = BigInt(Number.MAX_SAFE_INTEGER) + 1n
 
 const BALANCE: BillingBalance = {
   amount_micros: 5_000_000,
-  currency: 'usd'
+  currency: 'usd',
 }
 
 describe('projectBillingBalance', () => {
@@ -17,18 +17,18 @@ describe('projectBillingBalance', () => {
       projectBillingBalance({
         ...BALANCE,
         max_topup_cents: 100_000n,
-        max_topup_credits: 211_000n
-      })
+        max_topup_credits: 211_000n,
+      }),
     ).toStrictEqual({
       ...BALANCE,
       max_topup_cents: 100_000,
-      max_topup_credits: 211_000
+      max_topup_credits: 211_000,
     })
   })
 
   it.for([
     { field: 'max_topup_cents', cents: TOO_LARGE, credits: 211_000n },
-    { field: 'max_topup_credits', cents: 100_000n, credits: TOO_LARGE }
+    { field: 'max_topup_credits', cents: 100_000n, credits: TOO_LARGE },
   ])(
     'drops the whole top-up cap when $field is past what a number holds exactly',
     ({ cents, credits }) => {
@@ -36,18 +36,18 @@ describe('projectBillingBalance', () => {
         projectBillingBalance({
           ...BALANCE,
           max_topup_cents: cents,
-          max_topup_credits: credits
-        })
+          max_topup_credits: credits,
+        }),
       ).toStrictEqual(BALANCE)
-    }
+    },
   )
 
   it.for([
     {
       case: 'served',
-      balance: { ...BALANCE, cloud_credit_display_balance_cents: 844.5 }
+      balance: { ...BALANCE, cloud_credit_display_balance_cents: 844.5 },
     },
-    { case: 'omitted', balance: BALANCE }
+    { case: 'omitted', balance: BALANCE },
   ])('carries the display plan balance through when $case', ({ balance }) => {
     expect(projectBillingBalance(balance)).toStrictEqual(balance)
   })
@@ -57,12 +57,12 @@ describe('projectBillingBalance', () => {
       projectBillingBalance({
         ...BALANCE,
         min_topup_cents: 500n,
-        min_topup_credits: 1_055n
-      })
+        min_topup_credits: 1_055n,
+      }),
     ).toStrictEqual({
       ...BALANCE,
       min_topup_cents: 500,
-      min_topup_credits: 1_055
+      min_topup_credits: 1_055,
     })
   })
 
@@ -71,8 +71,8 @@ describe('projectBillingBalance', () => {
       projectBillingBalance({
         ...BALANCE,
         max_topup_cents: 100_000n,
-        min_topup_cents: TOO_LARGE
-      })
+        min_topup_cents: TOO_LARGE,
+      }),
     ).toStrictEqual({ ...BALANCE, max_topup_cents: 100_000 })
   })
 

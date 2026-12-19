@@ -10,7 +10,7 @@ import {
   agentTest,
   bootAgentApp,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -47,14 +47,14 @@ const resizeDef: ComfyNodeDef = {
             { key: 'keep', inputs: { required: {} } },
             {
               key: 'match size',
-              inputs: { required: { match: ['IMAGE,MASK', {}] } }
-            }
-          ]
-        }
-      ]
-    }
+              inputs: { required: { match: ['IMAGE,MASK', {}] } },
+            },
+          ],
+        },
+      ],
+    },
   },
-  input_order: { required: ['resize_type'] }
+  input_order: { required: ['resize_type'] },
 }
 
 const sourceDef: ComfyNodeDef = {
@@ -67,14 +67,14 @@ const sourceDef: ComfyNodeDef = {
   output: ['IMAGE'],
   output_is_list: [false],
   output_name: ['IMAGE'],
-  input: { required: {} }
+  input: { required: {} },
 }
 
 const catalog: WidgetCatalog = {
   types: {
     [RESIZE_TYPE]: { widget_order: ['resize_type'] },
-    [SOURCE_TYPE]: { widget_order: [] }
-  }
+    [SOURCE_TYPE]: { widget_order: [] },
+  },
 }
 
 const seed: WorkflowJSON = {
@@ -90,7 +90,7 @@ const seed: WorkflowJSON = {
       inputs: [],
       outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [] }],
       properties: {},
-      widgets_values: []
+      widgets_values: [],
     },
     {
       id: RESIZE_ID,
@@ -103,14 +103,14 @@ const seed: WorkflowJSON = {
       inputs: [],
       outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [] }],
       properties: {},
-      widgets_values: ['keep']
-    }
+      widgets_values: ['keep'],
+    },
   ],
   links: [],
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 function projectedChild(host: HostDoc) {
@@ -122,7 +122,7 @@ function projectedChild(host: HostDoc) {
       typeof input === 'object' &&
       input !== null &&
       'name' in input &&
-      input.name === CHILD
+      input.name === CHILD,
   )
 }
 
@@ -139,7 +139,7 @@ class DynamicComboChildLinkScenario {
     private readonly page: Page,
     public readonly host: HostDoc,
     public readonly hostSocket: AgentFollowerHostSocket,
-    private readonly vueNodes: VueNodeHelpers
+    private readonly vueNodes: VueNodeHelpers,
   ) {
     this.childLabel = vueNodes
       .getNodeLocator(String(RESIZE_ID))
@@ -167,9 +167,9 @@ class DynamicComboChildLinkScenario {
           op: 'set_widget',
           node_id: RESIZE_ID,
           widget: 'resize_type',
-          value: 'match size'
-        }
-      ])
+          value: 'match size',
+        },
+      ]),
     )
   }
 
@@ -177,18 +177,18 @@ class DynamicComboChildLinkScenario {
     return await this.page.evaluate(
       ({ id, name }) =>
         window.app!.graph.getNodeById(id)?.findInputSlot(name) ?? -1,
-      { id: toNodeId(RESIZE_ID), name: CHILD }
+      { id: toNodeId(RESIZE_ID), name: CHILD },
     )
   }
 
   async connectChild(childIndex: number): Promise<number> {
     const output = this.vueNodes.getOutputSlotConnectionDot(
       String(SOURCE_ID),
-      0
+      0,
     )
     const input = this.vueNodes.getInputSlotConnectionDot(
       String(RESIZE_ID),
-      childIndex
+      childIndex,
     )
     await expect(output).toBeVisible()
     await expect(input).toBeVisible()
@@ -203,7 +203,7 @@ class DynamicComboChildLinkScenario {
   async removeLink(linkId: number): Promise<void> {
     await this.page.evaluate(
       (id) => window.app!.graph.removeLink(id),
-      toLinkId(linkId)
+      toLinkId(linkId),
     )
     await nextFrame(this.page)
   }
@@ -212,7 +212,7 @@ class DynamicComboChildLinkScenario {
     return await this.page.evaluate(
       ({ id, slot }) =>
         window.app!.graph.getNodeById(id)?.inputs[slot]?.link ?? null,
-      { id: toNodeId(RESIZE_ID), slot: childIndex }
+      { id: toNodeId(RESIZE_ID), slot: childIndex },
     )
   }
 }
@@ -229,17 +229,17 @@ export const dynamicComboChildLinkTest =
         page,
         WORKFLOW_ID,
         host,
-        'apply'
+        'apply',
       )
       await hostSocket.install()
       await mockAgentTurnApi(page, {
         thread_id: THREAD_ID,
         message_id: MESSAGE_ID,
-        workflow_id: WORKFLOW_ID
+        workflow_id: WORKFLOW_ID,
       })
       await bootAgentApp(page, agentFlagEnabled, {
         objectInfo: { [RESIZE_TYPE]: resizeDef, [SOURCE_TYPE]: sourceDef },
-        settings: { 'Comfy.Graph.CanvasInfo': false }
+        settings: { 'Comfy.Graph.CanvasInfo': false },
       })
       await mockWorkflowPersistence(page, WORKFLOW_ID)
       await loadSeedIntoActiveTab(page, seed)
@@ -251,13 +251,13 @@ export const dynamicComboChildLinkTest =
       await hostSocket.waitForSubscribe()
       hostSocket.send({
         type: 'agent_message_done',
-        data: { message_id: MESSAGE_ID, thread_id: THREAD_ID }
+        data: { message_id: MESSAGE_ID, thread_id: THREAD_ID },
       })
 
       const vueNodes = new VueNodeHelpers(page)
       await expect(vueNodes.getNodeLocator(String(RESIZE_ID))).toBeVisible()
       await use(
-        new DynamicComboChildLinkScenario(page, host, hostSocket, vueNodes)
+        new DynamicComboChildLinkScenario(page, host, hostSocket, vueNodes),
       )
-    }
+    },
   })

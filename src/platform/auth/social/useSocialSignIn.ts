@@ -6,7 +6,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import type { SocialSignInOptions } from '@/platform/auth/stores/authStore'
 
 type SocialSignIn = (
-  options?: SocialSignInOptions
+  options?: SocialSignInOptions,
 ) => Promise<UserCredential | undefined>
 
 /**
@@ -29,7 +29,7 @@ export function useSocialSignIn(options: {
   /** `undefined` from the provider means useAuthActions already toasted the failure. */
   async function signInWith(
     provider: SocialSignIn,
-    resumed?: Promise<UserCredential>
+    resumed?: Promise<UserCredential>,
   ): Promise<void> {
     const attempt = ++latest
     const wanted = () => alive && attempt === latest
@@ -41,18 +41,18 @@ export function useSocialSignIn(options: {
           signInWith(provider, credential).catch((error: unknown) =>
             reportError(error, {
               surface: 'auth',
-              errorType: 'auth_late_sign_in_failed'
-            })
+              errorType: 'auth_late_sign_in_failed',
+            }),
           )
         },
-        keepLateResult: wanted
-      }
+        keepLateResult: wanted,
+      },
     })
     if (signedIn && wanted()) await options.onSignedIn(signedIn)
   }
 
   return {
     signInWithGoogle: () => signInWith(authActions.signInWithGoogle),
-    signInWithGithub: () => signInWith(authActions.signInWithGithub)
+    signInWithGithub: () => signInWith(authActions.signInWithGithub),
   }
 }

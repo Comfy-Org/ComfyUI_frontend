@@ -11,7 +11,7 @@ import {
   mintGroupId,
   mintLinkId,
   mintNodeId,
-  mintRerouteId
+  mintRerouteId,
 } from '@/lib/litegraph/src/idAllocation'
 
 /**
@@ -59,15 +59,15 @@ describe('idAllocation has no collision avoidance against a concurrent external 
           agent.lastNodeId = lastObservedId
 
           const frontendIds = Array.from({ length: mintCount }, () =>
-            Number(mintNodeId(frontend, 'sequential', new Set()))
+            Number(mintNodeId(frontend, 'sequential', new Set())),
           )
           const agentIds = Array.from({ length: mintCount }, () =>
-            Number(mintNodeId(agent, 'sequential', new Set()))
+            Number(mintNodeId(agent, 'sequential', new Set())),
           )
 
           return frontendIds.every((id, index) => id === agentIds[index])
-        }
-      )
+        },
+      ),
     )
   })
 })
@@ -104,12 +104,12 @@ describe("mintNodeId's 'crdt-disjoint' mode never collides with a simulated agen
           frontend.lastNodeId = lastObservedId
 
           const frontendMintedId = BigInt(
-            mintNodeId(frontend, 'crdt-disjoint', new Set())
+            mintNodeId(frontend, 'crdt-disjoint', new Set()),
           )
 
           return frontendMintedId !== agentId
-        }
-      )
+        },
+      ),
     )
   })
 
@@ -121,12 +121,12 @@ describe("mintNodeId's 'crdt-disjoint' mode never collides with a simulated agen
         (mintCount, agentIds) => {
           const frontend = createLGraphState()
           const frontendIds = Array.from({ length: mintCount }, () =>
-            BigInt(mintNodeId(frontend, 'crdt-disjoint', new Set()))
+            BigInt(mintNodeId(frontend, 'crdt-disjoint', new Set())),
           )
           const agentIdSet = new Set(agentIds)
           return frontendIds.every((id) => !agentIdSet.has(id))
-        }
-      )
+        },
+      ),
     )
   })
 
@@ -148,16 +148,16 @@ describe("mintNodeId's 'crdt-disjoint' mode never collides with a simulated agen
       fc.property(fc.integer({ min: 1, max: 50 }), (mintCount) => {
         const frontend = createLGraphState()
         const ids = Array.from({ length: mintCount }, () =>
-          BigInt(mintNodeId(frontend, 'crdt-disjoint', new Set()))
+          BigInt(mintNodeId(frontend, 'crdt-disjoint', new Set())),
         )
 
         return ids.every(
           (id) =>
             Number.isSafeInteger(Number(id)) &&
             (id & AGENT_RESERVED_BIT) === 0n &&
-            (id & CRDT_DISJOINT_FLOOR) !== 0n
+            (id & CRDT_DISJOINT_FLOOR) !== 0n,
         )
-      })
+      }),
     )
   })
 
@@ -168,7 +168,7 @@ describe("mintNodeId's 'crdt-disjoint' mode never collides with a simulated agen
     const second = mintNodeId(
       frontend,
       'crdt-disjoint',
-      new Set([Number(first)])
+      new Set([Number(first)]),
     )
 
     expect(second).not.toBe(first)
@@ -181,7 +181,7 @@ describe('sequential minting survives a counter raised into the reserved mint ra
   const reservedRangeHighWaterMark = (): fc.Arbitrary<number> =>
     fc.integer({
       min: Number(AGENT_RESERVED_BIT) - 1,
-      max: Number.MAX_SAFE_INTEGER - 2
+      max: Number.MAX_SAFE_INTEGER - 2,
     })
 
   const minters = [
@@ -191,7 +191,7 @@ describe('sequential minting survives a counter raised into the reserved mint ra
         const state = createLGraphState()
         state.lastNodeId = lastId
         return Number(mintNodeId(state, 'sequential', reserved))
-      }
+      },
     },
     {
       name: 'link',
@@ -199,7 +199,7 @@ describe('sequential minting survives a counter raised into the reserved mint ra
         const state = createLGraphState()
         state.lastLinkId = toLinkId(lastId)
         return Number(mintLinkId(state, reserved))
-      }
+      },
     },
     {
       name: 'group',
@@ -207,7 +207,7 @@ describe('sequential minting survives a counter raised into the reserved mint ra
         const state = createLGraphState()
         state.lastGroupId = lastId
         return Number(mintGroupId(state, reserved))
-      }
+      },
     },
     {
       name: 'reroute',
@@ -215,13 +215,13 @@ describe('sequential minting survives a counter raised into the reserved mint ra
         const state = createLGraphState()
         state.lastRerouteId = toRerouteId(lastId)
         return Number(mintRerouteId(state, reserved))
-      }
-    }
+      },
+    },
   ] as const
 
   it.for(minters.slice(1))('mints the final safe $name id', ({ mint }) => {
     expect(mint(Number.MAX_SAFE_INTEGER - 1, new Set())).toBe(
-      Number.MAX_SAFE_INTEGER
+      Number.MAX_SAFE_INTEGER,
     )
   })
 
@@ -230,7 +230,7 @@ describe('sequential minting survives a counter raised into the reserved mint ra
     fc.assert(
       fc.property(reservedRangeHighWaterMark(), (lastId) => {
         expect(mint(lastId, new Set([1]))).toBe(2)
-      })
+      }),
     )
   })
 })

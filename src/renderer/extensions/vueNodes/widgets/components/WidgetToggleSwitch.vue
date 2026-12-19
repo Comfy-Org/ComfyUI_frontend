@@ -44,7 +44,7 @@
         cn(
           '-m-1 flex w-fit items-center gap-2 rounded-full p-1',
           hideLayoutField || 'ml-auto',
-          borderStyle
+          borderStyle,
         )
       "
     >
@@ -72,7 +72,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import {
   widgetLabel,
   widgetName,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useHideLayoutField } from '@/types/widgetTypes'
 import { cn } from '@comfyorg/tailwind-utils'

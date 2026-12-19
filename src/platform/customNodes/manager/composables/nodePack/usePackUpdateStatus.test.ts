@@ -12,7 +12,7 @@ function makePack(overrides: Partial<NodePack> = {}): NodePack {
     id: 'pack-1',
     name: 'Pack',
     latest_version: { version: '2.0.0' },
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -20,7 +20,7 @@ beforeEach(() => {
   vi.mocked(useComfyManagerStore().isPackInstalled).mockReturnValue(true)
   vi.mocked(useComfyManagerStore().isPackEnabled).mockReturnValue(true)
   vi.mocked(useComfyManagerStore().getInstalledPackVersion).mockReturnValue(
-    '1.0.0'
+    '1.0.0',
   )
 })
 
@@ -36,7 +36,7 @@ describe('usePackUpdateStatus', () => {
 
   it('reports no update when installed matches latest', () => {
     vi.mocked(useComfyManagerStore().getInstalledPackVersion).mockReturnValue(
-      '2.0.0'
+      '2.0.0',
     )
 
     const { isUpdateAvailable } = usePackUpdateStatus(makePack())
@@ -54,7 +54,7 @@ describe('usePackUpdateStatus', () => {
 
   it('treats a non-semver installed version as a nightly build', () => {
     vi.mocked(useComfyManagerStore().getInstalledPackVersion).mockReturnValue(
-      'abc1234'
+      'abc1234',
     )
 
     const { isNightlyPack, isUpdateAvailable, canTryNightlyUpdate } =
@@ -67,7 +67,7 @@ describe('usePackUpdateStatus', () => {
 
   it('only allows a nightly update when installed and enabled', () => {
     vi.mocked(useComfyManagerStore().getInstalledPackVersion).mockReturnValue(
-      'abc1234'
+      'abc1234',
     )
     vi.mocked(useComfyManagerStore().isPackEnabled).mockReturnValue(false)
 
@@ -78,7 +78,7 @@ describe('usePackUpdateStatus', () => {
 
   it('reports no update when the registry omits a latest version', () => {
     const { isUpdateAvailable } = usePackUpdateStatus(
-      makePack({ latest_version: undefined })
+      makePack({ latest_version: undefined }),
     )
 
     expect(isUpdateAvailable.value).toBe(false)

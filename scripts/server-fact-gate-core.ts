@@ -14,12 +14,12 @@ export const oxlintReportSchema = z.object({
           span: z.object({
             offset: z.number(),
             length: z.number(),
-            line: z.number()
-          })
-        })
-      )
-    })
-  )
+            line: z.number(),
+          }),
+        }),
+      ),
+    }),
+  ),
 })
 
 export type OxlintDiagnostic = z.infer<
@@ -70,7 +70,7 @@ export function changedRanges(diffText: string): Map<string, ChangedRange[]> {
     current.push(
       count === 0
         ? { kind: 'deleted', after: start }
-        : { kind: 'added', start, end: start + count - 1 }
+        : { kind: 'added', start, end: start + count - 1 },
     )
   }
   return ranges
@@ -88,7 +88,7 @@ function touches(range: ChangedRange, first: number, last: number): boolean {
 export function findingsOnChangedLines(
   diagnostics: readonly OxlintDiagnostic[],
   ranges: readonly ChangedRange[],
-  fileText: string
+  fileText: string,
 ): Finding[] {
   const bytes = Buffer.from(fileText)
   return diagnostics.flatMap(({ filename, message, labels }) => {
@@ -107,13 +107,13 @@ export function findingsOnChangedLines(
 export function findingsInFiles(
   rangesByFile: ReadonlyMap<string, readonly ChangedRange[]>,
   diagnostics: readonly OxlintDiagnostic[],
-  textOf: (file: string) => string
+  textOf: (file: string) => string,
 ): Finding[] {
   return [...rangesByFile].flatMap(([file, ranges]) =>
     findingsOnChangedLines(
       diagnostics.filter((diagnostic) => diagnostic.filename === file),
       ranges,
-      textOf(file)
-    )
+      textOf(file),
+    ),
   )
 }

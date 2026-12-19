@@ -3,7 +3,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import {
   CANVAS_CLIPBOARD_ID_KEY,
-  CANVAS_CLIPBOARD_KEY
+  CANVAS_CLIPBOARD_KEY,
 } from '@/core/graph/clipboard/clipboardStorage'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
@@ -11,7 +11,7 @@ import { app } from '@/scripts/app'
 import { useDialogService } from '@/services/dialogService'
 import {
   createMockCanvasRenderingContext2D,
-  createTestCanvas
+  createTestCanvas,
 } from '@/utils/__tests__/canvasTestUtils'
 
 import { createNodeTemplatesExtension } from './nodeTemplates'
@@ -21,7 +21,7 @@ vi.mock(import('@/base/common/downloadUtil'), () => ({ downloadBlob: vi.fn() }))
 vi.mock(import('@/services/dialogService'))
 
 vi.mock(import('@/core/graph/clipboard/vintageClipboard'), () => ({
-  deserializeAndCreate: vi.fn()
+  deserializeAndCreate: vi.fn(),
 }))
 
 vi.mock(import('@/scripts/api'))
@@ -29,7 +29,7 @@ vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
 
 vi.mock(import('@/scripts/ui'), async () => ({
-  ComfyDialog: (await import('@/scripts/ui/dialog')).ComfyDialog
+  ComfyDialog: (await import('@/scripts/ui/dialog')).ComfyDialog,
 }))
 
 function createDeferred<T>() {
@@ -47,7 +47,7 @@ function createNodeTemplates(getUserData: () => Promise<Response>) {
   const extension = createNodeTemplatesExtension()
   const canvas = createTestCanvas(
     new LGraph(),
-    createMockCanvasRenderingContext2D()
+    createMockCanvasRenderingContext2D(),
   )
   onTestFinished(() => canvas.unbindEvents())
   return { extension, canvas }
@@ -80,9 +80,9 @@ it('reports invalid persisted node templates before falling back to empty', asyn
         failure_kind: 'caught_unexpected',
         feature_area: 'extensions',
         operation: 'load',
-        outcome: 'recovered'
+        outcome: 'recovered',
       },
-      level: 'error'
+      level: 'error',
     })
   })
 
@@ -95,9 +95,9 @@ it('reports invalid persisted node templates before falling back to empty', asyn
     {
       content: 'Node Templates',
       submenu: {
-        options: [null, expect.objectContaining({ content: 'Manage' })]
-      }
-    }
+        options: [null, expect.objectContaining({ content: 'Manage' })],
+      },
+    },
   ])
 })
 
@@ -105,7 +105,7 @@ it.for(['', '  \n'])(
   'treats an empty templates file (%j) as no templates without reporting',
   async (body) => {
     const { extension, canvas } = createNodeTemplates(
-      async () => new Response(body, { status: 200 })
+      async () => new Response(body, { status: 200 }),
     )
     vi.mocked(useDialogService().prompt).mockResolvedValue('New template')
     await extension.setup?.(app)
@@ -115,15 +115,15 @@ it.for(['', '  \n'])(
 
     expect(reportError).not.toHaveBeenCalled()
     const written: unknown = JSON.parse(
-      String(vi.mocked(api.storeUserData).mock.calls[0][1])
+      String(vi.mocked(api.storeUserData).mock.calls[0][1]),
     )
     expect(written).toEqual([expect.objectContaining({ name: 'New template' })])
-  }
+  },
 )
 
 it('does not overwrite stored templates after the initial load fails', async () => {
   const { extension, canvas } = createNodeTemplates(() =>
-    Promise.reject(new Error('offline'))
+    Promise.reject(new Error('offline')),
   )
   vi.mocked(useDialogService().prompt).mockResolvedValue('New template')
   await extension.setup?.(app)
@@ -136,8 +136,8 @@ it('does not overwrite stored templates after the initial load fails', async () 
   expect(extension.getCanvasMenuItems?.(canvas)[2]).toEqual({
     content: 'Node Templates',
     submenu: {
-      options: [null, expect.objectContaining({ content: 'Manage' })]
-    }
+      options: [null, expect.objectContaining({ content: 'Manage' })],
+    },
   })
 })
 
@@ -153,17 +153,17 @@ it('keeps stored templates when saving before the initial load finishes', async 
   await saving
 
   const written: unknown = JSON.parse(
-    String(vi.mocked(api.storeUserData).mock.calls[0][1])
+    String(vi.mocked(api.storeUserData).mock.calls[0][1]),
   )
   expect(written).toEqual([
     { name: 'Stored', data: '{}' },
-    expect.objectContaining({ name: 'New template' })
+    expect.objectContaining({ name: 'New template' }),
   ])
 })
 
 it('saves and inserts selected nodes with blocked storage without changing the clipboard', async () => {
   const { extension, canvas } = createNodeTemplates(async () =>
-    Response.json([])
+    Response.json([]),
   )
   const nodeType = 'test/storage-independent-template'
   LiteGraph.registerNodeType(nodeType, class extends LGraphNode {})
@@ -216,7 +216,7 @@ it('saves and inserts selected nodes with blocked storage without changing the c
 
     expect(canvas.graph.nodes.map(({ title }) => title)).toEqual([
       'Current selection',
-      'Current selection'
+      'Current selection',
     ])
     const [inserted] = [...canvas.selectedItems]
     expect(inserted).not.toBe(node)
@@ -232,7 +232,7 @@ it('saves and inserts selected nodes with blocked storage without changing the c
 
 it('keeps both templates when two saves overlap', async () => {
   const { extension, canvas } = createNodeTemplates(async () =>
-    Response.json([])
+    Response.json([]),
   )
   vi.mocked(useDialogService().prompt)
     .mockResolvedValueOnce('First')
@@ -243,14 +243,14 @@ it('keeps both templates when two saves overlap', async () => {
   const receiver = document.createElement('div')
   await Promise.all([
     saveItem?.callback?.call(receiver),
-    saveItem?.callback?.call(receiver)
+    saveItem?.callback?.call(receiver),
   ])
 
   const written: unknown = JSON.parse(
-    String(vi.mocked(api.storeUserData).mock.calls.at(-1)?.[1])
+    String(vi.mocked(api.storeUserData).mock.calls.at(-1)?.[1]),
   )
   expect(written).toEqual([
     expect.objectContaining({ name: 'First' }),
-    expect.objectContaining({ name: 'Second' })
+    expect.objectContaining({ name: 'Second' }),
   ])
 })

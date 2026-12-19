@@ -50,7 +50,7 @@ const {
   retryElement,
   retrySaved,
   retryColumn,
-  selectTab
+  selectTab,
 } = useFullPageTopup()
 
 const charge = computed<CheckoutCharge | undefined>(() => {
@@ -60,7 +60,7 @@ const charge = computed<CheckoutCharge | undefined>(() => {
   return {
     amountCents: quote.value.amountCents,
     currency: 'usd',
-    paymentMethodConfigurationId: configurationId
+    paymentMethodConfigurationId: configurationId,
   }
 })
 
@@ -71,20 +71,20 @@ const ledger = computed(() => {
   const summary = buildTopupLedger(quoted, {
     workspace: session.value?.workspace.name,
     t,
-    locale: locale.value
+    locale: locale.value,
   })
   if (!hostedTax.value) return summary
   return {
     ...summary,
     tax: t('checkout.fullPage.taxAtCheckout'),
-    total: t('checkout.fullPage.totalPlusTax', { amount: summary.total })
+    total: t('checkout.fullPage.totalPlusTax', { amount: summary.total }),
   }
 })
 
 const ending = computed(() => endingOf(page.value))
 
 const recoveryColumn = computed(() =>
-  offersCarriedBalanceCheckout.value ? CarriedBalanceCheckout : null
+  offersCarriedBalanceCheckout.value ? CarriedBalanceCheckout : null,
 )
 const carriedBalanceCheckoutError = computed(() => {
   if (page.value.kind !== 'capture') return undefined
@@ -107,18 +107,19 @@ const hostedPage = computed(() =>
   (hostedTax.value || (autoTopUpPaysHosted.value && autoTopUpConsent.value)) &&
   page.value.kind === 'capture'
     ? page.value
-    : undefined
+    : undefined,
 )
 
 const publishableKey = computed(() => stripeKey.value ?? '')
 
 const savesCardOffSession = computed(
-  () => autoTopUpConsent.value?.card.kind === 'none'
+  () => autoTopUpConsent.value?.card.kind === 'none',
 )
 
 const endingWorkspace = computed(
   () =>
-    session.value?.workspace.name ?? t('checkout.fullPage.ending.thisWorkspace')
+    session.value?.workspace.name ??
+    t('checkout.fullPage.ending.thisWorkspace'),
 )
 
 const locked = computed(() => isLocked(page.value))

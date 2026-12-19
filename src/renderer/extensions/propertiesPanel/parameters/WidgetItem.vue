@@ -11,7 +11,7 @@ import { draggableItemClass } from '@/scripts/ui/draggableList'
 import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
 import {
   getComponent,
-  shouldExpand
+  shouldExpand,
 } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
 import { getWidgetIdForNode } from '@/utils/litegraphUtil'
@@ -30,7 +30,7 @@ const {
   hiddenWidgetActions = false,
   showNodeName = false,
   parents = [],
-  isShownOnParents = false
+  isShownOnParents = false,
 } = defineProps<{
   widget: IBaseWidget
   node: LGraphNode
@@ -65,20 +65,20 @@ const displayNodeName = computed((): string | null => {
   const fallbackNodeTitle = t('rightSidePanel.fallbackNodeTitle')
   return resolveNodeDisplayName(node, {
     emptyLabel: fallbackNodeTitle,
-    untitledLabel: fallbackNodeTitle
+    untitledLabel: fallbackNodeTitle,
   })
 })
 
 const hasParents = computed(() => parents.length > 0)
 const favoriteNode = computed(() =>
-  isShownOnParents && hasParents.value ? parents[0] : node
+  isShownOnParents && hasParents.value ? parents[0] : node,
 )
 
 const widgetValue = computed({
   get: () => widget.value,
   set: (newValue: WidgetValue) => {
     emit('update:widgetValue', newValue)
-  }
+  },
 })
 
 const displayLabel = customRef((track, trigger) => {
@@ -98,7 +98,7 @@ const displayLabel = customRef((track, trigger) => {
         canvasStore.canvas?.setDirty(true)
         trigger()
       }
-    }
+    },
   }
 })
 </script>
@@ -110,8 +110,8 @@ const displayLabel = customRef((track, trigger) => {
         'widget-item group col-span-full grid grid-cols-subgrid rounded-lg',
         isDraggable && [
           draggableItemClass,
-          'bg-background outline-background will-change-auto [&.is-draggable]:opacity-70 [&.is-draggable]:outline-4'
-        ]
+          'bg-background outline-background will-change-auto [&.is-draggable]:opacity-70 [&.is-draggable]:outline-4',
+        ],
       )
     "
   >
@@ -119,7 +119,7 @@ const displayLabel = customRef((track, trigger) => {
       :class="
         cn(
           'mb-1.5 flex min-h-8 min-w-0 items-center justify-between gap-1',
-          isDraggable && 'pointer-events-none'
+          isDraggable && 'pointer-events-none',
         )
       "
     >
@@ -176,7 +176,7 @@ const displayLabel = customRef((track, trigger) => {
       :class="
         cn(
           'col-span-1 text-xs text-node-foreground',
-          shouldExpand(widget.type) && 'min-h-36'
+          shouldExpand(widget.type) && 'min-h-36',
         )
       "
     />
@@ -185,7 +185,7 @@ const displayLabel = customRef((track, trigger) => {
         cn(
           'pointer-events-none mx-auto mt-1.5 h-1 w-1/2 max-w-40 rounded-lg bg-transparent transition-colors duration-150',
           'group-hover:bg-border group-[.is-draggable]:bg-muted-foreground',
-          !isDraggable && 'opacity-0'
+          !isDraggable && 'opacity-0',
         )
       "
     />

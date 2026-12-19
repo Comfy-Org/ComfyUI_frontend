@@ -36,7 +36,7 @@ const getMetadata = (directory: string, filename: string): Adr => {
   const date = /^Date: (\d{4}-\d{2}-\d{2})$/m.exec(contents)?.[1]
   const status =
     /^## Status\s+\n+(?:\s*\n)*(Proposed|Accepted|Rejected|Deprecated|Superseded)\b/m.exec(
-      contents
+      contents,
     )?.[1]
 
   if (!title)
@@ -53,7 +53,7 @@ export const validateAdrDirectory = (directory: string): void => {
     .filter((entry) => entry.isFile())
     .map((entry) => entry.name)
   const invalidFiles = markdownFiles.filter(
-    (filename) => !ADR_FILE_PATTERN.test(filename)
+    (filename) => !ADR_FILE_PATTERN.test(filename),
   )
   if (invalidFiles.length) {
     throw new Error(`Invalid ADR filenames: ${invalidFiles.join(', ')}`)
@@ -64,14 +64,14 @@ export const validateAdrDirectory = (directory: string): void => {
   const duplicateIds = ids.filter((id, index) => ids.indexOf(id) !== index)
   if (duplicateIds.length) {
     throw new Error(
-      `Duplicate ADR identifiers: ${[...new Set(duplicateIds)].join(', ')}`
+      `Duplicate ADR identifiers: ${[...new Set(duplicateIds)].join(', ')}`,
     )
   }
 
   for (const companion of entries.filter((entry) => entry.isDirectory())) {
     if (!markdownFiles.includes(`${companion.name}.md`)) {
       throw new Error(
-        `ADR companion directory has no matching ADR: ${companion.name}`
+        `ADR companion directory has no matching ADR: ${companion.name}`,
       )
     }
   }
@@ -81,7 +81,7 @@ const checkLegacyReferences = (repositoryRoot: string): void => {
   const files = execFileSync(
     'git',
     ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
-    { cwd: repositoryRoot, encoding: 'utf8' }
+    { cwd: repositoryRoot, encoding: 'utf8' },
   )
     .split('\0')
     .filter(Boolean)
@@ -100,7 +100,7 @@ const checkLegacyReferences = (repositoryRoot: string): void => {
 
   if (matches.length) {
     throw new Error(
-      `Legacy numbered ADR references found:\n${matches.join('\n')}`
+      `Legacy numbered ADR references found:\n${matches.join('\n')}`,
     )
   }
 }

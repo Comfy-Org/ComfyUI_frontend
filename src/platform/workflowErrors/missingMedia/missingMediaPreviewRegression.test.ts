@@ -19,7 +19,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: false }))
 
 vi.mock<unknown>(
   import('@/platform/workflowErrors/missingModel/composables/useMissingModelInteractions'),
-  () => ({ clearMissingModelState: vi.fn() })
+  () => ({ clearMissingModelState: vi.fn() }),
 )
 
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -29,7 +29,7 @@ function makeNodeWithPreview(id: number): LGraphNode {
     id,
     imgs: [{ src: 'blob:mask-edited' }],
     videoContainer: undefined,
-    graph: { setDirtyCanvas: vi.fn() }
+    graph: { setDirtyCanvas: vi.fn() },
   } as unknown as LGraphNode
 }
 
@@ -55,9 +55,9 @@ describe('FE-230 regression — workflow-load missing-media flagging must not wi
           widgetName: 'image',
           mediaType: 'image',
           name: 'clipspace/clipspace-painted-masked-1.png [input]',
-          isMissing: true
-        }
-      ]
+          isMissing: true,
+        },
+      ],
     )
     await nextTick()
     await nextTick()

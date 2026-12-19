@@ -10,7 +10,7 @@ import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApi
 import {
   agentTest,
   bootAgentApp,
-  mockAgentTurnApi
+  mockAgentTurnApi,
 } from '@e2e/fixtures/agentPanelFixture'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -21,7 +21,7 @@ import { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import {
   AGENT_NODE_IDS,
-  emptySeed
+  emptySeed,
 } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -38,7 +38,7 @@ const CLASS_TYPE = 'CLIPTextEncode'
 const SAVED_NAME = 'pm-2392-offline-edit'
 
 const catalog: WidgetCatalog = {
-  types: { [CLASS_TYPE]: { widget_order: ['text'] } }
+  types: { [CLASS_TYPE]: { widget_order: ['text'] } },
 }
 
 type SavedWorkflow = Awaited<ReturnType<typeof mockSavedWorkflowPersistence>>
@@ -57,7 +57,7 @@ class AgentOfflineEditScenario {
     private readonly host: HostDoc,
     private readonly hostSocket: AgentFollowerHostSocket,
     private readonly saved: SavedWorkflow,
-    private readonly posts: AgentPostMessageRequest[]
+    private readonly posts: AgentPostMessageRequest[],
   ) {
     this.comfyPage = new ComfyPage(page, request)
     this.panel = new AgentPanel(page)
@@ -80,17 +80,17 @@ class AgentOfflineEditScenario {
         inputs: [],
         outputs: [],
         properties: {},
-        widgets_values: [AGENT_PROMPTS[index]]
+        widgets_values: [AGENT_PROMPTS[index]],
       },
       node_id: nodeId,
-      class_type: CLASS_TYPE
+      class_type: CLASS_TYPE,
     }
   }
 
   done(messageId: string): AgentWsEvent {
     return {
       type: 'agent_message_done',
-      data: { thread_id: THREAD_ID, message_id: messageId, usage: null }
+      data: { thread_id: THREAD_ID, message_id: messageId, usage: null },
     }
   }
 
@@ -102,7 +102,7 @@ class AgentOfflineEditScenario {
 
   async canvasPromptValues(): Promise<string[]> {
     return await Promise.all(
-      NODE_IDS.map((_, index) => this.promptField(index).inputValue())
+      NODE_IDS.map((_, index) => this.promptField(index).inputValue()),
     )
   }
 
@@ -126,7 +126,7 @@ class AgentOfflineEditScenario {
       .nth(1)
     const applied = Number.parseInt(
       (await outcomes.innerText()).split('/')[1] ?? '',
-      10
+      10,
     )
     return Number.isNaN(applied) ? -1 : applied
   }
@@ -154,8 +154,8 @@ class AgentOfflineEditScenario {
     this.hostSocket.send(
       this.host.apply([
         this.addPromptNode(NODE_IDS[0], 0),
-        this.addPromptNode(NODE_IDS[1], 1)
-      ])
+        this.addPromptNode(NODE_IDS[1], 1),
+      ]),
     )
     this.hostSocket.send(this.done(FIRST_MESSAGE_ID))
   }
@@ -194,8 +194,8 @@ class AgentOfflineEditScenario {
           op: 'set_widget',
           node_id: NODE_IDS[0],
           widget: 'text',
-          value: `agent prompt written during the outage ${revision}`
-        }
+          value: `agent prompt written during the outage ${revision}`,
+        },
       ])
     }
   }
@@ -215,12 +215,12 @@ class AgentOfflineEditScenario {
         response.request().method() === 'GET' &&
         decodeURIComponent(new URL(response.url()).pathname) ===
           `/api/userdata/workflows/${SAVED_NAME}.json`,
-      { timeout: 90_000 }
+      { timeout: 90_000 },
     )
     await this.page.reload({ waitUntil: 'domcontentloaded' })
     await this.panel.open()
     await expect(this.topbar.getWorkflowTab(SAVED_NAME)).toBeVisible({
-      timeout: 30_000
+      timeout: 30_000,
     })
     await this.topbar.getWorkflowTab(SAVED_NAME).click()
     return (await restored).ok()
@@ -238,23 +238,23 @@ type AgentOfflineEditFixtures = {
 export const agentOfflineEditTest = agentTest.extend<AgentOfflineEditFixtures>({
   offlineEdit: async (
     { page, request, agentFlagEnabled, crdtDebugEnabled },
-    use
+    use,
   ) => {
     const host = new HostDoc(WORKFLOW_ID, emptySeed, catalog)
     const hostSocket = new AgentFollowerHostSocket(
       page,
       WORKFLOW_ID,
       host,
-      'apply'
+      'apply',
     )
     await page.route('**/api/object_info', (route) =>
-      route.fulfill(jsonRoute(agentReplayNodeDefs))
+      route.fulfill(jsonRoute(agentReplayNodeDefs)),
     )
     await hostSocket.install()
     await mockAgentTurnApi(page, {
       thread_id: THREAD_ID,
       message_id: FIRST_MESSAGE_ID,
-      workflow_id: WORKFLOW_ID
+      workflow_id: WORKFLOW_ID,
     })
 
     const posts: AgentPostMessageRequest[] = []
@@ -266,14 +266,14 @@ export const agentOfflineEditTest = agentTest.extend<AgentOfflineEditFixtures>({
         jsonRoute({
           thread_id: THREAD_ID,
           message_id: posts.length === 1 ? FIRST_MESSAGE_ID : SECOND_MESSAGE_ID,
-          workflow_id: WORKFLOW_ID
-        })
+          workflow_id: WORKFLOW_ID,
+        }),
       )
     })
     await bootAgentApp(page, agentFlagEnabled, {
       objectInfo: 'server',
       features: { 'Comfy.Agent.CrdtDebug': crdtDebugEnabled },
-      settings: { 'Comfy.Graph.CanvasInfo': false }
+      settings: { 'Comfy.Graph.CanvasInfo': false },
     })
     const saved = await mockSavedWorkflowPersistence(page, WORKFLOW_ID)
     await mockAgentSavedWorkflowSidebarFile(page, WORKFLOW_ID, saved)
@@ -283,8 +283,8 @@ export const agentOfflineEditTest = agentTest.extend<AgentOfflineEditFixtures>({
       host,
       hostSocket,
       saved,
-      posts
+      posts,
     )
     await use(scenario)
-  }
+  },
 })

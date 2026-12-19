@@ -5,16 +5,16 @@ import { openPr } from './openPr'
 vi.mock(import('./gh'), () => ({
   checkGhAvailable: vi.fn(),
   createPr: vi.fn(),
-  switchBranch: vi.fn()
+  switchBranch: vi.fn(),
 }))
 vi.mock(import('./clipboard'), () => ({ copyToClipboard: vi.fn() }))
 vi.mock<unknown>(import('node:fs'), () => ({
   default: { readFileSync: vi.fn(() => 'contents') },
-  readFileSync: vi.fn(() => 'contents')
+  readFileSync: vi.fn(() => 'contents'),
 }))
 vi.mock(import('@clack/prompts'), () => ({
   confirm: vi.fn(),
-  isCancel: (value: unknown): value is symbol => typeof value === 'symbol'
+  isCancel: (value: unknown): value is symbol => typeof value === 'symbol',
 }))
 
 import { confirm } from '@clack/prompts'
@@ -23,7 +23,7 @@ import { checkGhAvailable, createPr, switchBranch } from './gh'
 function setTTY(value: boolean | undefined) {
   Object.defineProperty(process.stdin, 'isTTY', {
     value,
-    configurable: true
+    configurable: true,
   })
 }
 
@@ -33,7 +33,7 @@ describe('openPr', () => {
   beforeEach(() => {
     vi.mocked(checkGhAvailable).mockResolvedValue({
       available: true,
-      authenticated: true
+      authenticated: true,
     })
     vi.mocked(switchBranch).mockReturnValue({ success: true })
   })
@@ -48,14 +48,14 @@ describe('openPr', () => {
       success: true,
       url: 'https://github.com/org/repo/pull/1',
       currentBranch: 'test/foo',
-      originalBranch: 'feature/wip'
+      originalBranch: 'feature/wip',
     })
 
     await openPr({
       testFilePath: 'browser_tests/tests/foo.spec.ts',
       testName: 'foo',
       description: 'desc',
-      projectRoot: '/repo'
+      projectRoot: '/repo',
     })
 
     expect(switchBranch).not.toHaveBeenCalled()
@@ -65,14 +65,14 @@ describe('openPr', () => {
     setTTY(false)
     vi.mocked(createPr).mockResolvedValue({
       success: true,
-      url: 'https://github.com/org/repo/pull/1'
+      url: 'https://github.com/org/repo/pull/1',
     })
 
     await openPr({
       testFilePath: 'browser_tests/tests/foo.spec.ts',
       testName: 'foo',
       description: 'desc',
-      projectRoot: '/repo'
+      projectRoot: '/repo',
     })
 
     expect(switchBranch).not.toHaveBeenCalled()
@@ -85,7 +85,7 @@ describe('openPr', () => {
         success: true,
         url: 'https://github.com/org/repo/pull/1',
         currentBranch: 'test/foo',
-        originalBranch: 'feature/wip'
+        originalBranch: 'feature/wip',
       })
     })
 
@@ -96,11 +96,11 @@ describe('openPr', () => {
         testFilePath: 'browser_tests/tests/foo.spec.ts',
         testName: 'foo',
         description: 'desc',
-        projectRoot: '/repo'
+        projectRoot: '/repo',
       })
 
       expect(switchBranch).toHaveBeenCalledWith('feature/wip', {
-        cwd: '/repo'
+        cwd: '/repo',
       })
     })
 
@@ -111,7 +111,7 @@ describe('openPr', () => {
         testFilePath: 'browser_tests/tests/foo.spec.ts',
         testName: 'foo',
         description: 'desc',
-        projectRoot: '/repo'
+        projectRoot: '/repo',
       })
 
       expect(switchBranch).not.toHaveBeenCalled()
@@ -121,14 +121,14 @@ describe('openPr', () => {
       vi.mocked(confirm).mockResolvedValue(true)
       vi.mocked(switchBranch).mockReturnValue({
         success: false,
-        error: 'not a branch'
+        error: 'not a branch',
       })
 
       await openPr({
         testFilePath: 'browser_tests/tests/foo.spec.ts',
         testName: 'foo',
         description: 'desc',
-        projectRoot: '/repo'
+        projectRoot: '/repo',
       })
 
       const output = vi

@@ -81,13 +81,13 @@ export const noFloatingSettingWrite: Rule = {
     type: 'problem',
     docs: {
       description:
-        'Disallow discarding the promise from settingStore.set; use setInBackground'
+        'Disallow discarding the promise from settingStore.set; use setInBackground',
     },
     schema: [],
     messages: {
       floating:
-        'A discarded settingStore.set() rejection leaks as an unhandled error. Await it, add .catch(), or call settingStore.setInBackground().'
-    }
+        'A discarded settingStore.set() rejection leaks as an unhandled error. Await it, add .catch(), or call settingStore.setInBackground().',
+    },
   },
   create(context) {
     return {
@@ -111,7 +111,7 @@ export const noFloatingSettingWrite: Rule = {
         const fn = enclosingFunction(node)
         if (fn && isComputedSetter(fn))
           context.report({ node: node.argument!, messageId: 'floating' })
-      }
+      },
     }
-  }
+  },
 }

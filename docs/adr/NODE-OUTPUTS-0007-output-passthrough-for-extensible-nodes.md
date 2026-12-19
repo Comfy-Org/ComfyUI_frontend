@@ -19,7 +19,7 @@ const zOutputs = z
     images: z.array(zResultItem).optional(),
     video: z.array(zResultItem).optional(),
     animated: z.array(z.boolean()).optional(),
-    text: z.union([z.string(), z.array(z.string())]).optional()
+    text: z.union([z.string(), z.array(z.string())]).optional(),
   })
   .passthrough()
 ```

@@ -5,11 +5,11 @@ import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { test } from '@e2e/fixtures/linkVisibilityFixture'
 import {
   expectRegionScreenshot,
-  screenshotRegion
+  screenshotRegion,
 } from '@e2e/fixtures/utils/screenshotRegion'
 
 test.use({
-  initialSettings: { 'Comfy.UseNewMenu': 'Disabled' }
+  initialSettings: { 'Comfy.UseNewMenu': 'Disabled' },
 })
 
 test(
@@ -26,7 +26,7 @@ test(
       .poll(
         async () =>
           (await comfyPage.workflow.getExportedWorkflow()).extra
-            ?.linkPresentation
+            ?.linkPresentation,
       )
       .toEqual(hidden)
     await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
@@ -37,7 +37,7 @@ test(
       .poll(
         async () =>
           (await comfyPage.workflow.getExportedWorkflow()).extra
-            ?.linkPresentation ?? {}
+            ?.linkPresentation ?? {},
       )
       .toEqual({})
     await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(0)
@@ -49,12 +49,12 @@ test(
       .poll(
         async () =>
           (await comfyPage.workflow.getExportedWorkflow()).extra
-            ?.linkPresentation
+            ?.linkPresentation,
       )
       .toEqual(hidden)
     await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
     await expect.poll(() => comfyPage.workflow.getRedoQueueSize()).toBe(0)
-  }
+  },
 )
 
 test.describe('Hidden link badges', { tag: ['@canvas', '@screenshot'] }, () => {
@@ -64,11 +64,11 @@ test.describe('Hidden link badges', { tag: ['@canvas', '@screenshot'] }, () => {
 
   test('hides and restores a link from canvas gestures', async ({
     comfyPage,
-    linkVisibility
+    linkVisibility,
   }) => {
     const region = await screenshotRegion(
       comfyPage.page,
-      await comfyPage.nodeOps.getAllNodeRefs()
+      await comfyPage.nodeOps.getAllNodeRefs(),
     )
     await region.expectScreenshot('link-visible.png')
 
@@ -95,7 +95,7 @@ test.describe('Hidden link badges', { tag: ['@canvas', '@screenshot'] }, () => {
 
   test('a hidden link snaps back and settles behind its badge', async ({
     comfyPage,
-    linkVisibility
+    linkVisibility,
   }) => {
     await linkVisibility.hideFirstLink()
 
@@ -103,20 +103,20 @@ test.describe('Hidden link badges', { tag: ['@canvas', '@screenshot'] }, () => {
       .poll(async () =>
         Object.values(
           (await comfyPage.workflow.getExportedWorkflow()).extra
-            ?.linkPresentation ?? {}
-        )
+            ?.linkPresentation ?? {},
+        ),
       )
       .toEqual([{ hidden: true }])
     await expectRegionScreenshot(
       comfyPage.page,
       await comfyPage.nodeOps.getAllNodeRefs(),
-      'link-hidden.png'
+      'link-hidden.png',
     )
   })
 
   test('persists a hidden renamed link through graph load and browser reload', async ({
     comfyPage,
-    linkVisibility
+    linkVisibility,
   }) => {
     await linkVisibility.hideFirstLink()
 
@@ -124,10 +124,10 @@ test.describe('Hidden link badges', { tag: ['@canvas', '@screenshot'] }, () => {
     const serializedLink = serialized.links?.[0]
     if (!serializedLink) throw new Error('Exported workflow link was not found')
     const linkId = String(
-      Array.isArray(serializedLink) ? serializedLink[0] : serializedLink.id
+      Array.isArray(serializedLink) ? serializedLink[0] : serializedLink.id,
     )
     expect(serialized.extra?.linkPresentation).toEqual({
-      [linkId]: { hidden: true }
+      [linkId]: { hidden: true },
     })
 
     await comfyPage.workflow.loadGraphData(serialized)
@@ -136,7 +136,7 @@ test.describe('Hidden link badges', { tag: ['@canvas', '@screenshot'] }, () => {
     await expectRegionScreenshot(
       comfyPage.page,
       await comfyPage.nodeOps.getAllNodeRefs(),
-      'link-hidden.png'
+      'link-hidden.png',
     )
 
     await linkVisibility.openLinkNameField()
@@ -181,11 +181,11 @@ test.describe(
 
     test('collapses links from one output and reveals them all on hover', async ({
       comfyPage,
-      linkVisibility
+      linkVisibility,
     }) => {
       const region = await screenshotRegion(comfyPage.page, [
         await comfyPage.nodeOps.getNodeRefById(checkpointLoaderId),
-        ...(await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode'))
+        ...(await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')),
       ])
       await region.expectScreenshot('link-stack-collapsed.png')
 
@@ -195,12 +195,12 @@ test.describe(
 
     test('expands on click and hovering one label reveals only that link', async ({
       comfyPage,
-      linkVisibility
+      linkVisibility,
     }) => {
       await linkVisibility.expandOutputBadgeStack(
         checkpointLoaderId,
         clipSlot,
-        0
+        0,
       )
       await linkVisibility.hoverOutputBadgeRow(checkpointLoaderId, clipSlot, 1)
 
@@ -208,27 +208,27 @@ test.describe(
         comfyPage.page,
         [
           await comfyPage.nodeOps.getNodeRefById(checkpointLoaderId),
-          ...(await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode'))
+          ...(await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')),
         ],
-        'link-stack-expanded-hover-one.png'
+        'link-stack-expanded-hover-one.png',
       )
     })
 
     test('renaming links to the same name stacks them under that name', async ({
       comfyPage,
-      linkVisibility
+      linkVisibility,
     }) => {
       await linkVisibility.expandOutputBadgeStack(
         checkpointLoaderId,
         clipSlot,
-        0
+        0,
       )
 
       await test.step('Rename the first expanded label', async () => {
         await linkVisibility.openNameFieldAtOutputBadgeRow(
           checkpointLoaderId,
           clipSlot,
-          1
+          1,
         )
         await expect(linkVisibility.nameField).toHaveValue('')
         await linkVisibility.nameField.fill('enc')
@@ -238,7 +238,7 @@ test.describe(
           .poll(
             async () =>
               (await comfyPage.workflow.getExportedWorkflow()).extra
-                ?.linkPresentation?.[firstClipLinkId]
+                ?.linkPresentation?.[firstClipLinkId],
           )
           .toEqual({ hidden: true, label: 'enc' })
       })
@@ -248,7 +248,7 @@ test.describe(
         await linkVisibility.openNameFieldAtOutputBadgeRow(
           checkpointLoaderId,
           clipSlot,
-          1
+          1,
         )
         await expect(linkVisibility.nameField).toHaveValue('enc')
         await linkVisibility.nameField.press('Escape')
@@ -259,7 +259,7 @@ test.describe(
         await linkVisibility.openNameFieldAtOutputBadgeRow(
           checkpointLoaderId,
           clipSlot,
-          0
+          0,
         )
         await expect(linkVisibility.nameField).toHaveValue('')
         await linkVisibility.nameField.fill('enc')
@@ -269,18 +269,18 @@ test.describe(
           .poll(async () =>
             Object.values(
               (await comfyPage.workflow.getExportedWorkflow()).extra
-                ?.linkPresentation ?? {}
-            )
+                ?.linkPresentation ?? {},
+            ),
           )
           .toEqual([
             { hidden: true, label: 'enc' },
-            { hidden: true, label: 'enc' }
+            { hidden: true, label: 'enc' },
           ])
       })
 
       const region = await screenshotRegion(comfyPage.page, [
         await comfyPage.nodeOps.getNodeRefById(checkpointLoaderId),
-        ...(await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode'))
+        ...(await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')),
       ])
 
       await test.step('Both links draw as one counted stack', async () => {
@@ -292,36 +292,36 @@ test.describe(
         await linkVisibility.expandOutputBadgeStack(
           checkpointLoaderId,
           clipSlot,
-          0
+          0,
         )
         await linkVisibility.hoverOutputBadgeRow(
           checkpointLoaderId,
           clipSlot,
-          1
+          1,
         )
         await region.expectScreenshot(
-          'link-stack-same-name-expanded-hover-one.png'
+          'link-stack-same-name-expanded-hover-one.png',
         )
       })
     })
 
     test('double-clicking a stack renames every link in it', async ({
       comfyPage,
-      linkVisibility
+      linkVisibility,
     }) => {
       const undoSizeBeforeRename =
         (await comfyPage.workflow.getUndoQueueSize()) ?? 0
       const exportedLinkPresentations = async () =>
         Object.values(
           (await comfyPage.workflow.getExportedWorkflow()).extra
-            ?.linkPresentation ?? {}
+            ?.linkPresentation ?? {},
         )
 
       await test.step('Name the unlabelled stack', async () => {
         await linkVisibility.openNameFieldAtOutputBadgeRow(
           checkpointLoaderId,
           clipSlot,
-          0
+          0,
         )
         await expect(linkVisibility.nameField).toHaveValue('')
         await linkVisibility.nameField.fill('enc')
@@ -329,7 +329,7 @@ test.describe(
         await expect(linkVisibility.nameField).toBeHidden()
         await expect.poll(exportedLinkPresentations).toEqual([
           { hidden: true, label: 'enc' },
-          { hidden: true, label: 'enc' }
+          { hidden: true, label: 'enc' },
         ])
       })
 
@@ -339,9 +339,9 @@ test.describe(
           comfyPage.page,
           [
             await comfyPage.nodeOps.getNodeRefById(checkpointLoaderId),
-            ...(await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode'))
+            ...(await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')),
           ],
-          'link-stack-same-name-collapsed.png'
+          'link-stack-same-name-collapsed.png',
         )
       })
 
@@ -355,7 +355,7 @@ test.describe(
           .toEqual([{ hidden: true }, { hidden: true }])
       })
     })
-  }
+  },
 )
 
 test(
@@ -386,10 +386,10 @@ test(
       await expect.poll(hiddenLinks).toEqual({
         '3': { hidden: true },
         '5': { hidden: true },
-        '6': { hidden: true }
+        '6': { hidden: true },
       })
     })
-  }
+  },
 )
 
 test.describe(
@@ -399,7 +399,7 @@ test.describe(
     test('reveals the link while connected input and output slots are hovered or dragged', async ({
       comfyPage,
       comfyMouse,
-      linkVisibility
+      linkVisibility,
     }) => {
       await comfyPage.workflow.loadWorkflow('reroute/native_reroute')
 
@@ -415,13 +415,13 @@ test.describe(
       const outputBox = (await outputSlot.boundingBox())!
       const start = {
         x: outputBox.x + outputBox.width / 2,
-        y: outputBox.y + outputBox.height / 2
+        y: outputBox.y + outputBox.height / 2,
       }
       const dragTo = { x: start.x + 160, y: start.y + 120 }
       const region = await screenshotRegion(comfyPage.page, [
         sourceNode.root,
         targetNode.root,
-        dragTo
+        dragTo,
       ])
 
       await test.step('Hide the link', async () => {
@@ -429,7 +429,7 @@ test.describe(
           sourceTitle: 'Load Checkpoint',
           outputName: 'VAE',
           targetTitle: 'VAE Decode',
-          inputName: 'vae'
+          inputName: 'vae',
         })
         await region.expectScreenshot('vue-link-hidden.png')
       })
@@ -460,7 +460,7 @@ test.describe(
         await comfyMouse.move(start)
         await comfyMouse.drag(dragTo)
         await region.expectScreenshot(
-          'vue-link-revealed-while-dragging-output.png'
+          'vue-link-revealed-while-dragging-output.png',
         )
       })
 
@@ -471,5 +471,5 @@ test.describe(
         await region.expectScreenshot('vue-link-hidden.png')
       })
     })
-  }
+  },
 )

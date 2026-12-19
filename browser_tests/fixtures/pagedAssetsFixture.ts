@@ -14,7 +14,7 @@ export const ADDED_PAGED_ASSET_ID = 'gen-output-added'
 /** Position of an asset in the source list, by the id its card carries. */
 export function pagedAssetPosition(id: string) {
   const position = PAGED_ASSETS_NEWEST_FIRST.findIndex(
-    (asset) => asset.id === id
+    (asset) => asset.id === id,
   )
   if (position === -1) throw new Error(`Rendered unknown asset id: ${id}`)
   return position
@@ -32,7 +32,7 @@ function sortedFor(url: URL, newestFirst: Asset[]) {
 
 function pageFor(
   url: URL,
-  served: Asset[]
+  served: Asset[],
 ): { response: ListAssetsResponse; start: number } {
   const after = url.searchParams.get('after')
   const start = after
@@ -48,8 +48,8 @@ function pageFor(
       assets: page,
       total: served.length,
       has_more: hasMore,
-      next_cursor: hasMore ? page.at(-1)?.id : undefined
-    }
+      next_cursor: hasMore ? page.at(-1)?.id : undefined,
+    },
   }
 }
 
@@ -87,7 +87,7 @@ export const pagedAssetsFixture = comfyPageFixture.extend<{
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(response)
+          body: JSON.stringify(response),
         })
       })
 
@@ -102,14 +102,14 @@ export const pagedAssetsFixture = comfyPageFixture.extend<{
           served.unshift({
             ...served[0],
             id: ADDED_PAGED_ASSET_ID,
-            name: served[1].name.replace('_.png', '_added.png')
+            name: served[1].name.replace('_.png', '_added.png'),
           })
-        }
+        },
       })
 
       await page.unroute(pattern)
     },
-    { auto: true }
+    { auto: true },
   ],
   stubInputFiles: [
     async ({ page }, use) => {
@@ -118,12 +118,12 @@ export const pagedAssetsFixture = comfyPageFixture.extend<{
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify([])
-        })
+          body: JSON.stringify([]),
+        }),
       )
       await use()
       await page.unroute(pattern)
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })

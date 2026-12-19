@@ -28,7 +28,7 @@ function createImageData(): ImageData {
     colorSpace: 'srgb',
     data: new Uint8ClampedArray(100 * 100 * 4),
     width: 100,
-    height: 100
+    height: 100,
   }
 }
 
@@ -36,7 +36,7 @@ function createContext(): CanvasRenderingContext2D {
   return fromPartial<CanvasRenderingContext2D>({
     getImageData: vi.fn(createImageData),
     putImageData: vi.fn(),
-    drawImage: vi.fn()
+    drawImage: vi.fn(),
   })
 }
 
@@ -55,7 +55,7 @@ describe('useCanvasHistory', () => {
       rgbCanvas: ref<HTMLCanvasElement | null>(null),
       rgbCtx: ref<CanvasRenderingContext2D | null>(null),
       imgCanvas: ref<HTMLCanvasElement | null>(null),
-      imgCtx: ref<CanvasRenderingContext2D | null>(null)
+      imgCtx: ref<CanvasRenderingContext2D | null>(null),
     })
     let rafCallCount = 0
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
@@ -64,7 +64,7 @@ describe('useCanvasHistory', () => {
           setTimeout(() => cb(0), 0)
         }
         return rafCallCount
-      }
+      },
     )
 
     layers.maskCanvas = createCanvas()

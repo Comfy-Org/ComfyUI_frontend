@@ -3,18 +3,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerNodeState } from '@/core/graph/nodeShell/nodeShellState'
 import {
   SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
+  SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   normalizeConfiguredTopology,
   realignGroupWidgetChildLinks,
-  realignInputLinkSlots
+  realignInputLinkSlots,
 } from '@/lib/litegraph/src/linkDeduplication'
 import type {
   ExportedSubgraph,
   ISerialisedNode,
-  SerialisableGraph
+  SerialisableGraph,
 } from '@comfyorg/graph-model/serialisation'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import { useLinkStore } from '@/stores/linkStore'
@@ -34,7 +34,7 @@ class ReorderTargetNode extends LGraphNode {
   override configure(data: ISerialisedNode): void {
     data.inputs = [...(data.inputs ?? [])].sort(
       (a, b) =>
-        DEFINITION_ORDER.indexOf(a.name) - DEFINITION_ORDER.indexOf(b.name)
+        DEFINITION_ORDER.indexOf(a.name) - DEFINITION_ORDER.indexOf(b.name),
     )
     super.configure(data)
   }
@@ -52,10 +52,10 @@ const SUBGRAPH_ID = 'ab111111-1111-4111-8111-111111111111'
 function shiftedNodesAndLinks(
   sourceId: number,
   targetId: number,
-  linkIdOffset = 0
+  linkIdOffset = 0,
 ) {
   const [firstLinkId, secondLinkId, thirdLinkId] = [1, 2, 3].map(
-    (id) => id + linkIdOffset
+    (id) => id + linkIdOffset,
   )
   return {
     nodes: [
@@ -72,10 +72,10 @@ function shiftedNodesAndLinks(
           {
             name: 'out',
             type: 'number',
-            links: [firstLinkId, secondLinkId, thirdLinkId]
-          }
+            links: [firstLinkId, secondLinkId, thirdLinkId],
+          },
         ],
-        properties: {}
+        properties: {},
       },
       {
         id: targetId,
@@ -88,11 +88,11 @@ function shiftedNodesAndLinks(
         inputs: [
           { name: 'in_b', type: 'number', link: firstLinkId },
           { name: 'in_c', type: 'number', link: secondLinkId },
-          { name: 'in_a', type: 'number', link: thirdLinkId }
+          { name: 'in_a', type: 'number', link: thirdLinkId },
         ],
         outputs: [],
-        properties: {}
-      }
+        properties: {},
+      },
     ],
     links: [
       {
@@ -101,7 +101,7 @@ function shiftedNodesAndLinks(
         origin_slot: 0,
         target_id: targetId,
         target_slot: 0,
-        type: 'number'
+        type: 'number',
       },
       {
         id: secondLinkId,
@@ -109,7 +109,7 @@ function shiftedNodesAndLinks(
         origin_slot: 0,
         target_id: targetId,
         target_slot: 1,
-        type: 'number'
+        type: 'number',
       },
       {
         id: thirdLinkId,
@@ -117,9 +117,9 @@ function shiftedNodesAndLinks(
         origin_slot: 0,
         target_id: targetId,
         target_slot: 2,
-        type: 'number'
-      }
-    ]
+        type: 'number',
+      },
+    ],
   }
 }
 
@@ -135,7 +135,7 @@ function duplicateDriftedNodesAndLinks(sourceId: number, targetId: number) {
   target.inputs = [
     { name: 'in_b', type: 'number', link: 1 },
     { name: 'in_c', type: 'number', link: 2 },
-    { name: 'in_a', type: 'number', link: 4 }
+    { name: 'in_a', type: 'number', link: 4 },
   ]
   base.nodes[0].outputs = [{ name: 'out', type: 'number', links: [1, 2, 3, 4] }]
   base.links.push({
@@ -144,14 +144,14 @@ function duplicateDriftedNodesAndLinks(sourceId: number, targetId: number) {
     origin_slot: 0,
     target_id: targetId,
     target_slot: 2,
-    type: 'number'
+    type: 'number',
   })
   return base
 }
 
 function repeatedReferenceWorkflow(
   targetSlot: number,
-  referenceSlots: readonly number[]
+  referenceSlots: readonly number[],
 ): SerialisableGraph {
   const workflow = savedWorkflow()
   const source = workflow.nodes![0]
@@ -160,7 +160,7 @@ function repeatedReferenceWorkflow(
   target.inputs = DEFINITION_ORDER.map((name, slot) => ({
     name,
     type: 'number',
-    link: referenceSlots.includes(slot) ? 1 : null
+    link: referenceSlots.includes(slot) ? 1 : null,
   }))
   workflow.links = [
     {
@@ -169,8 +169,8 @@ function repeatedReferenceWorkflow(
       origin_slot: 0,
       target_id: 2,
       target_slot: targetSlot,
-      type: 'number'
-    }
+      type: 'number',
+    },
   ]
   return workflow
 }
@@ -189,7 +189,7 @@ function emptySubgraphDefinition(): ExportedSubgraph {
     outputs: [],
     widgets: [],
     nodes: [],
-    links: []
+    links: [],
   }
 }
 
@@ -198,7 +198,7 @@ function subgraphInputFanoutWithRejectedDuplicate(): ExportedSubgraph {
   subgraph.state.lastNodeId = 2
   subgraph.state.lastLinkId = 3
   subgraph.inputs = [
-    { id: 'input', name: 'input', type: 'number', linkIds: [3] }
+    { id: 'input', name: 'input', type: 'number', linkIds: [3] },
   ]
   subgraph.nodes = [1, 2].map((id) => ({
     id,
@@ -211,10 +211,10 @@ function subgraphInputFanoutWithRejectedDuplicate(): ExportedSubgraph {
     inputs: [
       { name: 'in_a', type: 'number', link: id === 1 ? 1 : 3 },
       { name: 'in_b', type: 'number', link: null },
-      { name: 'in_c', type: 'number', link: null }
+      { name: 'in_c', type: 'number', link: null },
     ],
     outputs: [],
-    properties: {}
+    properties: {},
   }))
   subgraph.links = [
     {
@@ -223,7 +223,7 @@ function subgraphInputFanoutWithRejectedDuplicate(): ExportedSubgraph {
       origin_slot: 0,
       target_id: 1,
       target_slot: 0,
-      type: 'number'
+      type: 'number',
     },
     {
       id: 2,
@@ -231,7 +231,7 @@ function subgraphInputFanoutWithRejectedDuplicate(): ExportedSubgraph {
       origin_slot: 0,
       target_id: 2,
       target_slot: 0,
-      type: 'number'
+      type: 'number',
     },
     {
       id: 3,
@@ -239,8 +239,8 @@ function subgraphInputFanoutWithRejectedDuplicate(): ExportedSubgraph {
       origin_slot: 0,
       target_id: 2,
       target_slot: 0,
-      type: 'number'
-    }
+      type: 'number',
+    },
   ]
   return subgraph
 }
@@ -254,7 +254,7 @@ interface WorkflowOptions {
 function savedWorkflow({
   duplicate = false,
   insideSubgraph = false,
-  withSubgraphDefinition = false
+  withSubgraphDefinition = false,
 }: WorkflowOptions = {}): SerialisableGraph {
   const id = insideSubgraph
     ? 'ab000000-0000-4000-8000-000000000002'
@@ -274,11 +274,11 @@ function savedWorkflow({
               lastNodeId: 20,
               lastLinkId: 3,
               lastGroupId: 0,
-              lastRerouteId: 0
+              lastRerouteId: 0,
             },
-            ...shiftedNodesAndLinks(10, 20)
-          }
-        ]
+            ...shiftedNodesAndLinks(10, 20),
+          },
+        ],
       }
     : withSubgraphDefinition
       ? { subgraphs: [emptySubgraphDefinition()] }
@@ -292,17 +292,17 @@ function savedWorkflow({
       lastNodeId: insideSubgraph ? 0 : 2,
       lastLinkId: duplicate ? 4 : insideSubgraph ? 0 : 3,
       lastGroupId: 0,
-      lastRerouteId: 0
+      lastRerouteId: 0,
     },
     ...(insideSubgraph ? { nodes: [], links: [] } : contents),
-    ...(definitions ? { definitions } : {})
+    ...(definitions ? { definitions } : {}),
   }
 }
 
 const LINK_BY_INPUT_NAME: Record<string, number> = {
   in_a: 3,
   in_b: 1,
-  in_c: 2
+  in_c: 2,
 }
 
 function assertLinksRealigned(graph: LGraph, targetNodeId: NodeId) {
@@ -314,11 +314,11 @@ function assertLinksRealigned(graph: LGraph, targetNodeId: NodeId) {
     const link = graph.links.get(expectedLinkId)!
 
     expect(link.target_slot, `link.target_slot for input ${input.name}`).toBe(
-      slot
+      slot,
     )
     expect(
       linkStore.getInputSlotLink(graphScopeOf(graph), target.id, slot)?.id,
-      `store registration for input ${input.name} at slot ${slot}`
+      `store registration for input ${input.name} at slot ${slot}`,
     ).toBe(expectedLinkId)
   }
 }
@@ -342,8 +342,8 @@ describe('normalizeConfiguredTopology', () => {
         droppedLinkId: 1,
         survivorLinkId: 2,
         targetNodeId: toNodeId(2),
-        targetSlot: 0
-      })
+        targetSlot: 0,
+      }),
     )
   })
 })
@@ -359,9 +359,9 @@ describe('LGraph.configure input slot realignment (#3348)', () => {
     [
       'root workflow cloned for definitions',
       { withSubgraphDefinition: true },
-      toNodeId(2)
+      toNodeId(2),
     ],
-    ['subgraph definition', { insideSubgraph: true }, toNodeId(20)]
+    ['subgraph definition', { insideSubgraph: true }, toNodeId(20)],
   ] satisfies [string, WorkflowOptions, NodeId][])(
     're-keys links in %s',
     ([_name, options, targetNodeId]) => {
@@ -371,7 +371,7 @@ describe('LGraph.configure input slot realignment (#3348)', () => {
         'insideSubgraph' in options ? graph.subgraphs.get(SUBGRAPH_ID)! : graph
 
       assertLinksRealigned(configuredGraph, targetNodeId)
-    }
+    },
   )
 
   it('realigns the registered link when a drifted input referenced a rejected alias', () => {
@@ -396,7 +396,7 @@ describe('LGraph.configure input slot realignment (#3348)', () => {
       lastNodeId: 10,
       lastLinkId: 13,
       lastGroupId: 0,
-      lastRerouteId: 0
+      lastRerouteId: 0,
     }
     payload.nodes = contents.nodes
     payload.links = contents.links
@@ -408,8 +408,8 @@ describe('LGraph.configure input slot realignment (#3348)', () => {
     expect(remintedTargetId).not.toBe(toNodeId(2))
     expect(
       [11, 12, 13].map(
-        (linkId) => graph.links.get(toLinkId(linkId))?.target_slot
-      )
+        (linkId) => graph.links.get(toLinkId(linkId))?.target_slot,
+      ),
     ).toEqual([1, 2, 0])
     expect(
       [0, 1, 2].map(
@@ -417,9 +417,9 @@ describe('LGraph.configure input slot realignment (#3348)', () => {
           useLinkStore().getInputSlotLink(
             graphScopeOf(graph),
             remintedTargetId,
-            slot
-          )?.id
-      )
+            slot,
+          )?.id,
+      ),
     ).toEqual([toLinkId(13), toLinkId(11), toLinkId(12)])
   })
 
@@ -428,7 +428,7 @@ describe('LGraph.configure input slot realignment (#3348)', () => {
     workflow.nodes = []
     workflow.links = []
     workflow.definitions = {
-      subgraphs: [subgraphInputFanoutWithRejectedDuplicate()]
+      subgraphs: [subgraphInputFanoutWithRejectedDuplicate()],
     }
 
     const graph = new LGraph()
@@ -444,7 +444,7 @@ describe('LGraph.configure input slot realignment (#3348)', () => {
 
     expect(graph.getLink(toLinkId(1))?.target_slot).toBe(0)
     expect(graph.getNodeById(toNodeId(2))?.getInputLink(0)?.id).toBe(
-      toLinkId(1)
+      toLinkId(1),
     )
   })
 
@@ -454,7 +454,7 @@ describe('LGraph.configure input slot realignment (#3348)', () => {
 
     expect(graph.getLink(toLinkId(1))?.target_slot).toBe(2)
     expect(graph.getNodeById(toNodeId(2))?.getInputLink(2)?.id).toBe(
-      toLinkId(1)
+      toLinkId(1),
     )
   })
 })
@@ -473,7 +473,7 @@ class DroppedInputTargetNode extends LGraphNode {
       .sort(
         (a, b) =>
           SHRUNK_DEFINITION_ORDER.indexOf(a.name) -
-          SHRUNK_DEFINITION_ORDER.indexOf(b.name)
+          SHRUNK_DEFINITION_ORDER.indexOf(b.name),
       )
     super.configure(data)
   }
@@ -495,7 +495,7 @@ class RenamedInputTargetNode extends LGraphNode {
     this.inputs.sort(
       (a, b) =>
         RENAMED_DEFINITION_ORDER.indexOf(a.name) -
-        RENAMED_DEFINITION_ORDER.indexOf(b.name)
+        RENAMED_DEFINITION_ORDER.indexOf(b.name),
     )
   }
 }
@@ -517,7 +517,7 @@ function unmatchedInputNameWorkflow(nodeType: string): SerialisableGraph {
         mode: 0,
         inputs: [],
         outputs: [{ name: 'out', type: 'number', links: [1, 2, 3] }],
-        properties: {}
+        properties: {},
       },
       {
         id: 2,
@@ -530,11 +530,11 @@ function unmatchedInputNameWorkflow(nodeType: string): SerialisableGraph {
         inputs: [
           { name: 'in_c', type: 'number', link: 3 },
           { name: 'in_a', type: 'number', link: 1 },
-          { name: 'in_b', type: 'number', link: 2 }
+          { name: 'in_b', type: 'number', link: 2 },
         ],
         outputs: [],
-        properties: {}
-      }
+        properties: {},
+      },
     ],
     links: [
       {
@@ -543,7 +543,7 @@ function unmatchedInputNameWorkflow(nodeType: string): SerialisableGraph {
         origin_slot: 0,
         target_id: 2,
         target_slot: 0,
-        type: 'number'
+        type: 'number',
       },
       {
         id: 1,
@@ -551,7 +551,7 @@ function unmatchedInputNameWorkflow(nodeType: string): SerialisableGraph {
         origin_slot: 0,
         target_id: 2,
         target_slot: 1,
-        type: 'number'
+        type: 'number',
       },
       {
         id: 2,
@@ -559,9 +559,9 @@ function unmatchedInputNameWorkflow(nodeType: string): SerialisableGraph {
         origin_slot: 0,
         target_id: 2,
         target_slot: 2,
-        type: 'number'
-      }
-    ]
+        type: 'number',
+      },
+    ],
   }
 }
 
@@ -578,8 +578,8 @@ function unmatchedInputLinkState(graph: LGraph) {
     serializedLinkIds: serialized.links.map(([id]) => toLinkId(id)),
     reloadedGraphLinkIds: [...reloaded.links.keys()],
     reloadedInputLinkIds: reloadedTarget.inputs.map(
-      (_, slot) => reloadedTarget.getInputLink(slot)?.id
-    )
+      (_, slot) => reloadedTarget.getInputLink(slot)?.id,
+    ),
   }
 }
 
@@ -588,11 +588,11 @@ describe('LGraph.configure realignment with an unmatched input name (#15581)', (
     LiteGraph.registerNodeType('test/RealignSource', SourceNode)
     LiteGraph.registerNodeType(
       'test/DroppedInputTarget',
-      DroppedInputTargetNode
+      DroppedInputTargetNode,
     )
     LiteGraph.registerNodeType(
       'test/RenamedInputTarget',
-      RenamedInputTargetNode
+      RenamedInputTargetNode,
     )
   })
 
@@ -605,7 +605,7 @@ describe('LGraph.configure realignment with an unmatched input name (#15581)', (
       inputLinkIds: [toLinkId(1), toLinkId(2)],
       serializedLinkIds: [toLinkId(1), toLinkId(2)],
       reloadedGraphLinkIds: [toLinkId(1), toLinkId(2)],
-      reloadedInputLinkIds: [toLinkId(1), toLinkId(2)]
+      reloadedInputLinkIds: [toLinkId(1), toLinkId(2)],
     })
   })
 
@@ -618,7 +618,7 @@ describe('LGraph.configure realignment with an unmatched input name (#15581)', (
       inputLinkIds: [toLinkId(1), toLinkId(2), undefined],
       serializedLinkIds: [toLinkId(1), toLinkId(2)],
       reloadedGraphLinkIds: [toLinkId(1), toLinkId(2)],
-      reloadedInputLinkIds: [toLinkId(1), toLinkId(2), undefined]
+      reloadedInputLinkIds: [toLinkId(1), toLinkId(2), undefined],
     })
   })
 
@@ -651,7 +651,7 @@ describe('realignInputLinkSlots with a rejected batch (#15581)', () => {
     nodeData.inputs = [
       { name: 'no_such_input', type: 'number', link: squatter.id },
       { name: 'p', type: 'number', link: blocked.id },
-      { name: 'q', type: 'number', link: free.id }
+      { name: 'q', type: 'number', link: free.id },
     ]
 
     realignInputLinkSlots(graph, [[target.id, nodeData]])
@@ -661,25 +661,25 @@ describe('realignInputLinkSlots with a rejected batch (#15581)', () => {
       inputLinkIds: target.inputs.map(
         (_, slot) =>
           useLinkStore().getInputSlotLink(graphScopeOf(graph), target.id, slot)
-            ?.id
-      )
+            ?.id,
+      ),
     }).toEqual({
       graphLinkIds: [blocked.id, free.id],
-      inputLinkIds: [blocked.id, free.id, undefined]
+      inputLinkIds: [blocked.id, free.id, undefined],
     })
     expect(source.onConnectionsChange).toHaveBeenCalledWith(
       NodeSlotType.OUTPUT,
       0,
       false,
       squatter,
-      source.outputs[0]
+      source.outputs[0],
     )
     expect(target.onConnectionsChange).toHaveBeenCalledWith(
       NodeSlotType.INPUT,
       0,
       false,
       squatter,
-      target.inputs[0]
+      target.inputs[0],
     )
     expect(incrementVersion).toHaveBeenCalledOnce()
   })
@@ -699,7 +699,7 @@ describe('realignInputLinkSlots', () => {
     const nodeData = target.serialize()
     nodeData.inputs = [
       { ...nodeData.inputs![0], link: null },
-      { ...nodeData.inputs![1], link: link.id }
+      { ...nodeData.inputs![1], link: link.id },
     ]
 
     realignInputLinkSlots(graph, [[target.id, nodeData]])
@@ -707,10 +707,10 @@ describe('realignInputLinkSlots', () => {
     const store = useLinkStore()
     expect(link.target_slot).toBe(1)
     expect(
-      store.getInputSlotLink(graphScopeOf(graph), target.id, 0)
+      store.getInputSlotLink(graphScopeOf(graph), target.id, 0),
     ).toBeUndefined()
     expect(store.getInputSlotLink(graphScopeOf(graph), target.id, 1)?.id).toBe(
-      link.id
+      link.id,
     )
   })
 
@@ -733,7 +733,7 @@ describe('realignInputLinkSlots', () => {
       { ...nodeData.inputs![0], name: 'occupied', link: blocked.id },
       { ...nodeData.inputs![1], name: 'removed', link: null },
       { ...nodeData.inputs![2], link: null },
-      { ...nodeData.inputs![3], link: movable.id }
+      { ...nodeData.inputs![3], link: movable.id },
     ]
 
     realignInputLinkSlots(graph, [[target.id, nodeData]])
@@ -742,7 +742,7 @@ describe('realignInputLinkSlots', () => {
     expect(movable.target_slot).toBe(3)
     expect(console.error).toHaveBeenCalledWith(
       'Failed to realign input link slots',
-      expect.objectContaining({ code: 'occupied-target' })
+      expect.objectContaining({ code: 'occupied-target' }),
     )
   })
 
@@ -765,7 +765,7 @@ describe('realignInputLinkSlots', () => {
       { ...nodeData.inputs![0], name: 'occupied', link: blocked.id },
       { ...nodeData.inputs![1], name: 'removed', link: null },
       { ...nodeData.inputs![2], link: null },
-      { ...nodeData.inputs![3], link: movable.id }
+      { ...nodeData.inputs![3], link: movable.id },
     ]
     target.onConnectionsChange = (_type, slot, connected) => {
       if (!connected || slot !== 3) return
@@ -789,7 +789,7 @@ describe('realignGroupWidgetChildLinks (FE-258)', () => {
     const target = new LGraphNode('Target')
     for (const name of inputNames) target.addInput(name, 'number')
     target.addWidget('combo', groupWidgetName, 'scale dimensions', () => {}, {
-      values: ['scale dimensions', 'scale by multiplier']
+      values: ['scale dimensions', 'scale by multiplier'],
     })
     graph.add(source)
     graph.add(target)
@@ -798,36 +798,36 @@ describe('realignGroupWidgetChildLinks (FE-258)', () => {
 
   function serializedInputs(
     target: LGraphNode,
-    links: Record<string, number | null>
+    links: Record<string, number | null>,
   ) {
     return target.inputs.map((input) => ({
       name: input.name,
       type: 'number',
-      link: links[input.name] ?? null
+      link: links[input.name] ?? null,
     }))
   }
 
   it('moves a child link off the slot the default option laid out', () => {
     const { graph, source, target } = groupWidgetSetup(
       ['input', 'resize_type.width', 'resize_type', 'resize_type.multiplier'],
-      'resize_type'
+      'resize_type',
     )
     const link = source.connect(0, target, 1)!
 
     realignGroupWidgetChildLinks(target, {
       id: target.id,
-      inputs: serializedInputs(target, { 'resize_type.multiplier': link.id })
+      inputs: serializedInputs(target, { 'resize_type.multiplier': link.id }),
     })
 
     expect(link.target_slot).toBe(3)
     expect(
-      useLinkStore().getInputSlotLink(graphScopeOf(graph), target.id, 3)?.id
+      useLinkStore().getInputSlotLink(graphScopeOf(graph), target.id, 3)?.id,
     ).toBe(link.id)
   })
 
   it.for([
     { label: 'a plain ordinary', ordinaryName: 'roll' },
-    { label: 'a dotted ordinary', ordinaryName: 'metadata.scale' }
+    { label: 'a dotted ordinary', ordinaryName: 'metadata.scale' },
   ])(
     'moves $label input link that holds a child destination slot',
     ({ ordinaryName }) => {
@@ -837,9 +837,9 @@ describe('realignGroupWidgetChildLinks (FE-258)', () => {
           'resize_type.width',
           'resize_type',
           ordinaryName,
-          'resize_type.multiplier'
+          'resize_type.multiplier',
         ],
-        'resize_type'
+        'resize_type',
       )
       const child = source.connect(0, target, 1)!
       const ordinary = source.connect(0, target, 4)!
@@ -848,27 +848,27 @@ describe('realignGroupWidgetChildLinks (FE-258)', () => {
         id: target.id,
         inputs: serializedInputs(target, {
           'resize_type.multiplier': child.id,
-          [ordinaryName]: ordinary.id
-        })
+          [ordinaryName]: ordinary.id,
+        }),
       })
 
       expect({
         child: child.target_slot,
-        ordinary: ordinary.target_slot
+        ordinary: ordinary.target_slot,
       }).toEqual({ child: 4, ordinary: 3 })
-    }
+    },
   )
 
   it('leaves a node that has no group widget child input', () => {
     const { source, target } = groupWidgetSetup(
       ['first', 'second', 'resize_type'],
-      'resize_type'
+      'resize_type',
     )
     const link = source.connect(0, target, 0)!
 
     realignGroupWidgetChildLinks(target, {
       id: target.id,
-      inputs: serializedInputs(target, { second: link.id })
+      inputs: serializedInputs(target, { second: link.id }),
     })
 
     expect(link.target_slot).toBe(0)

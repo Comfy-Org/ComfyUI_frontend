@@ -401,7 +401,7 @@ if feature_flags.supports_feature(sockets_metadata, sid, "your_new_feature"):
 // In src/platform/remoteConfig/serverFeatureFlag.ts
 export enum ServerFeatureFlag {
   // ... existing entries
-  YOUR_EXTENSION_NEW_FEATURE = 'extension.yourExtension.supports_new_feature'
+  YOUR_EXTENSION_NEW_FEATURE = 'extension.yourExtension.supports_new_feature',
 }
 ```
 
@@ -415,9 +415,9 @@ export function useFeatureFlags() {
     get yourExtensionNewFeature() {
       return api.getServerFeature(
         ServerFeatureFlag.YOUR_EXTENSION_NEW_FEATURE,
-        false
+        false,
       )
-    }
+    },
   })
   // ...
 }

@@ -10,7 +10,7 @@ const SYFT_SRC = 'https://cdn.sy-d.io/syftnext/syft.umd.js'
 async function importProvider() {
   const [{ SyftTelemetryProvider }, { useCurrentUser }] = await Promise.all([
     import('@/platform/telemetry/providers/cloud/SyftTelemetryProvider'),
-    import('@/platform/auth/composables/useCurrentUser')
+    import('@/platform/auth/composables/useCurrentUser'),
   ])
   return { SyftTelemetryProvider, useCurrentUser }
 }
@@ -20,7 +20,7 @@ function installSyftSpy(): SyftDataClient {
     identify: vi.fn(),
     signup: vi.fn(),
     track: vi.fn(),
-    page: vi.fn()
+    page: vi.fn(),
   } satisfies SyftDataClient
 
   window.syft = syft
@@ -43,7 +43,7 @@ function syftStub(): SyftDataClient {
 
 function failScript(
   appendChild: ReturnType<typeof mockScriptAppend>,
-  index: number
+  index: number,
 ) {
   const script = appendChild.mock.calls[index]?.[0]
   if (!(script instanceof HTMLScriptElement)) {
@@ -65,7 +65,7 @@ describe('SyftTelemetryProvider', () => {
     const { SyftTelemetryProvider } = await importProvider()
     useRemoteConfigStore().acceptConfig(
       { syftdata_source_id: 'src-123' },
-      false
+      false,
     )
     const appendChild = mockScriptAppend()
 
@@ -85,7 +85,7 @@ describe('SyftTelemetryProvider', () => {
     const { SyftTelemetryProvider } = await importProvider()
     useRemoteConfigStore().acceptConfig(
       { syftdata_source_id: 'src-123' },
-      false
+      false,
     )
     const appendChild = mockScriptAppend()
     const provider = new SyftTelemetryProvider()
@@ -98,14 +98,14 @@ describe('SyftTelemetryProvider', () => {
     provider.trackAuth({
       email: 'retry@example.com',
       is_new_user: false,
-      method: 'email'
+      method: 'email',
     })
 
     expect(appendChild).toHaveBeenCalledTimes(2)
     expect(syftStub().q).toContainEqual([
       'identify',
       'retry@example.com',
-      { source: 'login', method: 'email' }
+      { source: 'login', method: 'email' },
     ])
   })
 
@@ -113,14 +113,14 @@ describe('SyftTelemetryProvider', () => {
     const { SyftTelemetryProvider } = await importProvider()
     useRemoteConfigStore().acceptConfig(
       { syftdata_source_id: 'src-123' },
-      false
+      false,
     )
     const appendChild = mockScriptAppend()
 
     new SyftTelemetryProvider().trackAuth({
       email: 'new@example.com',
       is_new_user: true,
-      method: 'google'
+      method: 'google',
     })
 
     failScript(appendChild, 0)
@@ -130,7 +130,7 @@ describe('SyftTelemetryProvider', () => {
     expect(syftStub().q).toContainEqual([
       'identify',
       'new@example.com',
-      { source: 'signup', method: 'google' }
+      { source: 'signup', method: 'google' },
     ])
   })
 
@@ -138,7 +138,7 @@ describe('SyftTelemetryProvider', () => {
     const { SyftTelemetryProvider, useCurrentUser } = await importProvider()
     useRemoteConfigStore().acceptConfig(
       { syftdata_source_id: 'src-123' },
-      false
+      false,
     )
     const appendChild = mockScriptAppend()
     useCurrentUser().userEmail = computed(() => 'restored@example.com')
@@ -160,7 +160,7 @@ describe('SyftTelemetryProvider', () => {
     expect(syftStub().q).toContainEqual([
       'identify',
       'restored@example.com',
-      { source: 'login' }
+      { source: 'login' },
     ])
   })
 
@@ -168,14 +168,14 @@ describe('SyftTelemetryProvider', () => {
     const { SyftTelemetryProvider } = await importProvider()
     useRemoteConfigStore().acceptConfig(
       { syftdata_source_id: 'src-123' },
-      false
+      false,
     )
     const appendChild = mockScriptAppend()
 
     new SyftTelemetryProvider().trackAuth({
       email: 'new@example.com',
       is_new_user: true,
-      method: 'google'
+      method: 'google',
     })
 
     const syft = installSyftSpy()
@@ -191,7 +191,7 @@ describe('SyftTelemetryProvider', () => {
     const { SyftTelemetryProvider } = await importProvider()
     useRemoteConfigStore().acceptConfig(
       { syftdata_source_id: 'src-123' },
-      false
+      false,
     )
     const appendChild = mockScriptAppend()
 
@@ -213,12 +213,12 @@ describe('SyftTelemetryProvider', () => {
 
     useRemoteConfigStore().acceptConfig(
       { syftdata_source_id: 'src-123' },
-      false
+      false,
     )
     provider.trackAuth({
       email: 'late@example.com',
       is_new_user: false,
-      method: 'email'
+      method: 'email',
     })
 
     expect(appendChild).toHaveBeenCalledTimes(1)
@@ -226,7 +226,7 @@ describe('SyftTelemetryProvider', () => {
     expect(syftStub().q).toContainEqual([
       'identify',
       'late@example.com',
-      { source: 'login', method: 'email' }
+      { source: 'login', method: 'email' },
     ])
   })
 
@@ -234,7 +234,7 @@ describe('SyftTelemetryProvider', () => {
     const { SyftTelemetryProvider } = await importProvider()
     useRemoteConfigStore().acceptConfig(
       { syftdata_source_id: 'src-123' },
-      false
+      false,
     )
     window.syftc = { enabled: false }
     mockScriptAppend()
@@ -248,7 +248,7 @@ describe('SyftTelemetryProvider', () => {
     const { SyftTelemetryProvider } = await importProvider()
     useRemoteConfigStore().acceptConfig(
       { syftdata_source_id: 'src-123' },
-      false
+      false,
     )
     const appendChild = mockScriptAppend()
     const disabledClient = { enable: vi.fn() }
@@ -259,8 +259,8 @@ describe('SyftTelemetryProvider', () => {
       provider.trackAuth({
         email: 'optedout@example.com',
         is_new_user: false,
-        method: 'email'
-      })
+        method: 'email',
+      }),
     ).not.toThrow()
     expect(window.syft).toBe(disabledClient)
     expect(appendChild).not.toHaveBeenCalled()
@@ -270,7 +270,7 @@ describe('SyftTelemetryProvider', () => {
     const { SyftTelemetryProvider, useCurrentUser } = await importProvider()
     useRemoteConfigStore().acceptConfig(
       { syftdata_source_id: 'src-123' },
-      false
+      false,
     )
     mockScriptAppend()
 
@@ -283,7 +283,7 @@ describe('SyftTelemetryProvider', () => {
     const { SyftTelemetryProvider } = await importProvider()
     useRemoteConfigStore().acceptConfig(
       { syftdata_source_id: 'src-123' },
-      false
+      false,
     )
     const syft = installSyftSpy()
     const appendChild = mockScriptAppend()
@@ -298,20 +298,20 @@ describe('SyftTelemetryProvider', () => {
     const { SyftTelemetryProvider } = await importProvider()
     useRemoteConfigStore().acceptConfig(
       { syftdata_source_id: 'src-123' },
-      false
+      false,
     )
     mockScriptAppend()
 
     new SyftTelemetryProvider().trackAuth({
       email: ' New@Example.COM ',
       is_new_user: true,
-      method: 'google'
+      method: 'google',
     })
 
     expect(syftStub().q).toContainEqual([
       'identify',
       'new@example.com',
-      { source: 'signup', method: 'google' }
+      { source: 'signup', method: 'google' },
     ])
   })
 
@@ -322,12 +322,12 @@ describe('SyftTelemetryProvider', () => {
     new SyftTelemetryProvider().trackAuth({
       email: 'back@example.com',
       is_new_user: false,
-      method: 'github'
+      method: 'github',
     })
 
     expect(syft.identify).toHaveBeenCalledWith('back@example.com', {
       source: 'login',
-      method: 'github'
+      method: 'github',
     })
     expect(syft.signup).not.toHaveBeenCalled()
   })
@@ -338,12 +338,12 @@ describe('SyftTelemetryProvider', () => {
 
     new SyftTelemetryProvider().trackAuth({
       email: 'unknown@example.com',
-      method: 'email'
+      method: 'email',
     })
 
     expect(syft.identify).toHaveBeenCalledWith('unknown@example.com', {
       source: 'login',
-      method: 'email'
+      method: 'email',
     })
   })
 
@@ -353,7 +353,7 @@ describe('SyftTelemetryProvider', () => {
 
     new SyftTelemetryProvider().trackAuth({
       is_new_user: true,
-      method: 'email'
+      method: 'email',
     })
 
     expect(syft.identify).not.toHaveBeenCalled()
@@ -364,7 +364,7 @@ describe('SyftTelemetryProvider', () => {
     const { SyftTelemetryProvider, useCurrentUser } = await importProvider()
     useRemoteConfigStore().acceptConfig(
       { syftdata_source_id: 'src-123' },
-      false
+      false,
     )
     mockScriptAppend()
     useCurrentUser().userEmail = computed(() => 'Restored@Example.com')
@@ -376,7 +376,7 @@ describe('SyftTelemetryProvider', () => {
     expect(syftStub().q).toContainEqual([
       'identify',
       'restored@example.com',
-      { source: 'login' }
+      { source: 'login' },
     ])
   })
 
@@ -389,14 +389,14 @@ describe('SyftTelemetryProvider', () => {
     provider.trackAuth({
       email: 'new@example.com',
       is_new_user: true,
-      method: 'google'
+      method: 'google',
     })
     provider.trackUserLoggedIn()
 
     expect(syft.identify).toHaveBeenCalledTimes(1)
     expect(syft.identify).toHaveBeenCalledWith('new@example.com', {
       source: 'signup',
-      method: 'google'
+      method: 'google',
     })
     expect(syft.signup).not.toHaveBeenCalled()
   })

@@ -1,6 +1,6 @@
 import {
   isTrustedHuggingFaceUrl,
-  openGatedRepoPage
+  openGatedRepoPage,
 } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import type { ModelWithUrl } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { fetchAndStoreModelMetadata } from '@/platform/workflowErrors/missingModel/missingModelMetadata'
@@ -55,6 +55,6 @@ export function useMissingModelDownload() {
     gatedRepoUrlFor,
     prefetchModelMetadata,
     downloadMissingModel,
-    openModelAccessPage
+    openModelAccessPage,
   }
 }

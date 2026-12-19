@@ -2,7 +2,7 @@ import type {
   Size2D as Size,
   Size2D,
   Bounds as ViewportRect,
-  Point2D
+  Point2D,
 } from '@comfyorg/shared-frontend-utils/geometry'
 /** Linearly maps `value` from [min, max] to [0, 1]; 0 when min equals max. */
 export function normalize(value: number, min: number, max: number): number {
@@ -21,7 +21,7 @@ export type { Bounds as ViewportRect } from '@comfyorg/shared-frontend-utils/geo
 
 export function computeLetterboxedViewport(
   container: Size,
-  targetAspectRatio: number
+  targetAspectRatio: number,
 ): LetterboxedViewport {
   const containerAspectRatio = container.width / container.height
 
@@ -32,7 +32,7 @@ export function computeLetterboxedViewport(
       offsetX: (container.width - width) / 2,
       offsetY: 0,
       width,
-      height
+      height,
     }
   }
 
@@ -42,7 +42,7 @@ export function computeLetterboxedViewport(
     offsetX: 0,
     offsetY: (container.height - height) / 2,
     width,
-    height
+    height,
   }
 }
 
@@ -50,19 +50,19 @@ export type LetterboxNdc = Point2D & { inside: boolean }
 
 export type PointerNdcSource = (
   clientX: number,
-  clientY: number
+  clientY: number,
 ) => LetterboxNdc | null
 
 export function clientPointToLetterboxNdc(
   normalizedX: number,
   normalizedY: number,
   container: Size,
-  targetAspectRatio: number | null
+  targetAspectRatio: number | null,
 ): LetterboxNdc | null {
   const toNdc = (localX: number, localY: number): LetterboxNdc => ({
     x: denormalize(localX, -1, 1),
     y: -denormalize(localY, -1, 1),
-    inside: localX >= 0 && localX <= 1 && localY >= 0 && localY <= 1
+    inside: localX >= 0 && localX <= 1 && localY >= 0 && localY <= 1,
   })
 
   if (targetAspectRatio === null) {
@@ -70,18 +70,18 @@ export function clientPointToLetterboxNdc(
   }
   const { offsetX, offsetY, width, height } = computeLetterboxedViewport(
     container,
-    targetAspectRatio
+    targetAspectRatio,
   )
   if (width <= 0 || height <= 0) return null
   return toNdc(
     normalize(normalizedX * container.width, offsetX, offsetX + width),
-    normalize(normalizedY * container.height, offsetY, offsetY + height)
+    normalize(normalizedY * container.height, offsetY, offsetY + height),
   )
 }
 
 export function computeLetterboxBars(
   container: Size,
-  viewport: LetterboxedViewport
+  viewport: LetterboxedViewport,
 ): ViewportRect[] {
   if (viewport.offsetX >= 1) {
     return [
@@ -90,8 +90,8 @@ export function computeLetterboxBars(
         x: viewport.offsetX + viewport.width,
         y: 0,
         width: container.width - viewport.offsetX - viewport.width,
-        height: container.height
-      }
+        height: container.height,
+      },
     ]
   }
 
@@ -102,8 +102,8 @@ export function computeLetterboxBars(
         x: 0,
         y: viewport.offsetY + viewport.height,
         width: container.width,
-        height: container.height - viewport.offsetY - viewport.height
-      }
+        height: container.height - viewport.offsetY - viewport.height,
+      },
     ]
   }
 

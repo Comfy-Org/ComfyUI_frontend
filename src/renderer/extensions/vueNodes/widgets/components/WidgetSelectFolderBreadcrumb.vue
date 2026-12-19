@@ -14,7 +14,7 @@
           $t(
             'widgets.goToFolder',
             { name: crumb.path.join(' / ') },
-            { escapeParameter: false }
+            { escapeParameter: false },
           )
         "
         class="min-w-0 shrink truncate px-1 text-xs font-normal hover:underline focus-visible:ring-inset"
@@ -29,7 +29,7 @@
         :class="
           cn(
             'min-w-0 shrink truncate px-1',
-            crumb.path.length === directory.length && 'text-foreground'
+            crumb.path.length === directory.length && 'text-foreground',
           )
         "
         >{{ crumb.name }}</span
@@ -64,8 +64,8 @@ const crumbs = computed(() =>
       navigable:
         path.length < directory.length &&
         path.length >= (lockedDirectory?.length ?? 0) &&
-        !searchQuery.trim()
+        !searchQuery.trim(),
     }
-  })
+  }),
 )
 </script>

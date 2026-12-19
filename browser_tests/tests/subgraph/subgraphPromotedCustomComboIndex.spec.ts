@@ -18,7 +18,7 @@ test.describe(
   { tag: ['@subgraph', '@widget', '@vue-nodes'] },
   () => {
     test('serializes INDEX from the promoted choice widget into the queued prompt', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(WORKFLOW)
 
@@ -28,7 +28,7 @@ test.describe(
       await comfyPage.vueNodes.selectComboOption(
         SUBGRAPH_NODE_TITLE,
         'choice',
-        'four'
+        'four',
       )
 
       let queuedRequest: Request | undefined
@@ -36,12 +36,12 @@ test.describe(
         queuedRequest = route.request()
         const promptResponse: PromptResponse = {
           prompt_id: '1',
-          node_errors: {}
+          node_errors: {},
         }
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(promptResponse)
+          body: JSON.stringify(promptResponse),
         })
       })
 
@@ -56,5 +56,5 @@ test.describe(
       // "four" is index 3 of ["one", "two", "three", "four"].
       expect(promptInputs.index).toBe(3)
     })
-  }
+  },
 )

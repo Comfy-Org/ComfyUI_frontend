@@ -6,7 +6,7 @@ import {
   LGraph,
   LGraphCanvas,
   LGraphGroup,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 
@@ -16,14 +16,14 @@ import { toGroupId } from '@comfyorg/graph-model/groupId'
 import {
   projectLegacyMenu,
   projectNodeMenu,
-  toLegacyNodeMenu
+  toLegacyNodeMenu,
 } from './nodeMenuBoundary'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
 
 function choose(
   item: MenuItem | undefined,
-  originalEvent = new Event('select', { cancelable: true })
+  originalEvent = new Event('select', { cancelable: true }),
 ) {
   assert(item?.command)
   item.command({ originalEvent, item })
@@ -35,7 +35,7 @@ describe('node menu compatibility boundary', () => {
     let opened = false
     const items = toLegacyNodeMenu(
       [{ label: 'Open panel', action: () => (opened = true) }],
-      ''
+      '',
     )
     const event = choose(projectNodeMenu(items, undefined)[0])
     expect(opened).toBe(true)
@@ -48,10 +48,10 @@ describe('node menu compatibility boundary', () => {
         {
           label: 'Shape',
           isShapePicker: true,
-          submenu: [{ label: 'Round', action() {} }]
-        }
+          submenu: [{ label: 'Round', action() {} }],
+        },
       ],
-      'Round'
+      'Round',
     )
     const child = items[0]?.submenu?.options[0]
     assert(child && typeof child !== 'string')
@@ -68,7 +68,7 @@ describe('node menu compatibility boundary', () => {
       content: 'Legacy',
       callback(...args) {
         calls.push([this.value, ...args])
-      }
+      },
     }
     const [projected] = projectNodeMenu([item], node)
     expect(calls).toEqual([])
@@ -86,7 +86,7 @@ describe('node menu compatibility boundary', () => {
   it('keeps the menu open when a legacy callback returns true', () => {
     const [projected] = projectNodeMenu(
       [{ content: 'Stay open', callback: () => true }],
-      undefined
+      undefined,
     )
     expect(choose(projected).defaultPrevented).toBe(true)
   })
@@ -102,11 +102,11 @@ describe('node menu compatibility boundary', () => {
             extra: { nodeId: 42 },
             callback: (value) => {
               seen.push(value)
-            }
-          }
-        }
+            },
+          },
+        },
       ],
-      undefined
+      undefined,
     )
     choose(parent.items?.[1])
     expect(seen).toEqual(['Right'])
@@ -115,14 +115,14 @@ describe('node menu compatibility boundary', () => {
   it.for([
     {
       item: { content: 'Plain', title: 'Displayed title' },
-      label: 'Displayed title'
+      label: 'Displayed title',
     },
-    { item: { content: '<strong>Bold</strong> text' }, label: 'Bold text' }
+    { item: { content: '<strong>Bold</strong> text' }, label: 'Bold text' },
   ] satisfies { item: IContextMenuValue; label: string }[])(
     'labels $item.content as $label',
     ({ item, label }) => {
       expect(projectNodeMenu([item], undefined)[0]?.label).toBe(label)
-    }
+    },
   )
 
   it('reports a throwing extension callback once and lets the menu close', () => {
@@ -133,15 +133,15 @@ describe('node menu compatibility boundary', () => {
           content: 'Broken',
           callback: () => {
             throw error
-          }
-        }
+          },
+        },
       ],
-      undefined
+      undefined,
     )
     expect(choose(projected).defaultPrevented).toBe(false)
     expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
       surface: 'graph',
-      errorType: 'error_running_node_menu_callback'
+      errorType: 'error_running_node_menu_callback',
     })
   })
 
@@ -154,12 +154,12 @@ describe('node menu compatibility boundary', () => {
           submenu: {
             options: [
               { content: 'Same', callback: () => void effects.push('first') },
-              { content: 'Same', callback: () => void effects.push('second') }
-            ]
-          }
-        }
+              { content: 'Same', callback: () => void effects.push('second') },
+            ],
+          },
+        },
       ],
-      undefined
+      undefined,
     )
     expect(parent.items?.map((item) => item.label)).toEqual(['Same', 'Same'])
     choose(parent.items?.[1])
@@ -172,7 +172,7 @@ describe('node menu compatibility boundary', () => {
     graph.add(group)
 
     const color = projectLegacyMenu(group.getMenuOptions(), {}).find(
-      (item) => item.label === 'Color'
+      (item) => item.label === 'Color',
     )
     choose(color?.items?.find((item) => item.label === 'red'))
 
@@ -184,7 +184,7 @@ describe('node menu compatibility boundary', () => {
     const graph = new LGraph()
     const canvas = new LGraphCanvas(createTestCanvasElement(), graph, {
       skip_events: true,
-      skip_render: true
+      skip_render: true,
     })
     LGraphCanvas.active_canvas = canvas
     const upper = new LGraphNode('Upper')
@@ -196,7 +196,7 @@ describe('node menu compatibility boundary', () => {
     canvas.selectItems([upper, lower])
 
     const align = projectLegacyMenu(canvas.getCanvasMenuOptions(), {}).find(
-      (item) => item.label === 'Align'
+      (item) => item.label === 'Align',
     )
     choose(align?.items?.find((item) => item.label === 'Top'))
 
@@ -204,7 +204,7 @@ describe('node menu compatibility boundary', () => {
       'Top',
       'Bottom',
       'Left',
-      'Right'
+      'Right',
     ])
     expect([upper.pos[1], lower.pos[1]]).toEqual([40, 40])
   })

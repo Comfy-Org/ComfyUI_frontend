@@ -14,7 +14,7 @@ const TOOLTIP_PARAM_ALLOWLIST = [
   'charge_micro_usd',
   'input_tokens',
   'output_tokens',
-  'cached_input_tokens'
+  'cached_input_tokens',
 ] as const
 
 type TooltipParamKey = (typeof TOOLTIP_PARAM_ALLOWLIST)[number]
@@ -23,19 +23,19 @@ const DETAILS_COLUMN_PARAM_KEYS: Partial<
   Record<string, readonly TooltipParamKey[]>
 > = {
   credit_added: ['amount'],
-  api_usage_completed: ['api_name', 'model']
+  api_usage_completed: ['api_name', 'model'],
 }
 
 export function presentTooltipParamKeys(params: Record<string, unknown>) {
   return TOOLTIP_PARAM_ALLOWLIST.filter(
-    (key) => params[key] != null && params[key] !== ''
+    (key) => params[key] != null && params[key] !== '',
   )
 }
 
 export function hasParamsBeyondDetailsColumn(event: AuditLog) {
   const shownInDetails = DETAILS_COLUMN_PARAM_KEYS[event.event_type ?? ''] ?? []
   return presentTooltipParamKeys(event.params || {}).some(
-    (key) => !shownInDetails.includes(key)
+    (key) => !shownInDetails.includes(key),
   )
 }
 

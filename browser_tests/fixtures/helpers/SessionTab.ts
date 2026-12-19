@@ -49,11 +49,11 @@ export class WebSocketObserver {
 
   async waitForSocket(matches: (url: URL) => boolean): Promise<WebSocket> {
     const existing = this.opened.find((socket) =>
-      matches(new URL(socket.url()))
+      matches(new URL(socket.url())),
     )
     if (existing) return existing
     return this.page.waitForEvent('websocket', (socket) =>
-      matches(new URL(socket.url()))
+      matches(new URL(socket.url())),
     )
   }
 
@@ -72,7 +72,7 @@ export class SessionTab {
   constructor(
     readonly page: Page,
     readonly origin: string,
-    private readonly searchParams: Record<string, string> = {}
+    private readonly searchParams: Record<string, string> = {},
   ) {
     this.firebaseCalls = new RequestRecorder(page, isFirebaseAuthRequest)
     this.sessionCalls = new RequestRecorder(page, isSessionRequest)
@@ -98,7 +98,7 @@ export class SessionTab {
     const request = await this.page.waitForRequest(
       (candidate) =>
         candidate.url().startsWith(`${apiOrigin}/api/`) &&
-        WORKSPACE_HEADER in candidate.headers()
+        WORKSPACE_HEADER in candidate.headers(),
     )
     return request.headerValue(WORKSPACE_HEADER)
   }

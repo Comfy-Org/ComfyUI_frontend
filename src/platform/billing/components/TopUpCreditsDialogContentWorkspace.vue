@@ -33,7 +33,7 @@
             handleClose(
               !topupIsParkedWithoutLink &&
                 step !== 'checkoutOpened' &&
-                step !== 'checkoutBlocked'
+                step !== 'checkoutBlocked',
             )
         "
       >
@@ -156,7 +156,7 @@
       :class="
         cn(
           'flex flex-col px-8 pt-4 text-sm text-muted-foreground',
-          balanceAfter?.runsPaused && 'text-warning'
+          balanceAfter?.runsPaused && 'text-warning',
         )
       "
       data-testid="topup-negative-balance"
@@ -166,7 +166,7 @@
           $t(
             'credits.topUp.negativeBalanceNotice',
             { credits: formatNumber(negativeBalanceCredits) },
-            negativeBalanceCredits
+            negativeBalanceCredits,
           )
         }}
       </p>
@@ -176,12 +176,12 @@
             ? $t(
                 'credits.topUp.stillNegativeAfterTopup',
                 { credits: formatNumber(-balanceAfter.credits) },
-                -balanceAfter.credits
+                -balanceAfter.credits,
               )
             : $t(
                 'credits.topUp.balanceAfterTopup',
                 { credits: formatNumber(balanceAfter.credits) },
-                balanceAfter.credits
+                balanceAfter.credits,
               )
         }}
       </p>
@@ -193,7 +193,7 @@
       <i class="icon-[lucide--coins]" />
       {{
         $t('credits.topUp.minRequired', {
-          credits: formatNumber(minTopup.credits)
+          credits: formatNumber(minTopup.credits),
         })
       }}
     </p>
@@ -204,7 +204,7 @@
       <i class="icon-[lucide--coins]" />
       {{
         $t('credits.topUp.maxAllowed', {
-          credits: formatNumber(maxTopup.credits)
+          credits: formatNumber(maxTopup.credits),
         })
       }}
       <span>{{ $t('credits.topUp.needMore') }}</span>
@@ -389,12 +389,12 @@ import Card from '@comfyorg/design-system/card/Card'
 import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
 import type {
   BillingOperationTerminal,
-  TopupBalanceAfter
+  TopupBalanceAfter,
 } from '@comfyorg/account-core/billing'
 import {
   addCreditsRefusalFor,
   getTopupAmountPreset,
-  PURCHASE_REFUSAL_SERVER_CODES
+  PURCHASE_REFUSAL_SERVER_CODES,
 } from '@comfyorg/account-core/billing'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { watchDebounced } from '@vueuse/core'
@@ -405,7 +405,7 @@ import {
   centsToCredits,
   creditsToUsd,
   formatUsdFromCents,
-  usdToCredits
+  usdToCredits,
 } from '@/base/credits/comfyCredits'
 import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -442,11 +442,11 @@ import {
   getActiveCheckoutJourney,
   resolveCheckoutAssignment,
   resolveCheckoutJourney,
-  resolveEntrySource
+  resolveEntrySource,
 } from '@/platform/billing/utils/checkoutJourney'
 import {
   trackCheckoutJourneyPhase,
-  useCheckoutJourneyExit
+  useCheckoutJourneyExit,
 } from '@/platform/billing/utils/checkoutJourneyTelemetry'
 import { api } from '@/scripts/api'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
@@ -472,9 +472,9 @@ const processingNoticeTitle = computed(() => {
         style: 'currency',
         currency: 'USD',
         minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
-        maximumFractionDigits: cents % 100 === 0 ? 0 : 2
-      }
-    })
+        maximumFractionDigits: cents % 100 === 0 ? 0 : 2,
+      },
+    }),
   })
 })
 const dialogStore = useDialogStore()
@@ -502,7 +502,7 @@ function enterTopupJourney(): void {
     entrySource,
     paymentIntentSource: source,
     intent: entrySource,
-    assignment: resolveCheckoutAssignment(api.getServerFeatures())
+    assignment: resolveCheckoutAssignment(api.getServerFeatures()),
   })
   if (resolved.status === 'blocked' || resolved.resumed) return
 
@@ -519,7 +519,7 @@ const {
   createHostedCheckout,
   dismissOperation,
   adoptPendingOperation,
-  quoteTopup
+  quoteTopup,
 } = useTopupOperation()
 // Start over invalidates the attempt in flight: on the SDK rail the purchase
 // call resolves only at settlement, so a superseded attempt must not unlock
@@ -527,10 +527,10 @@ const {
 let purchaseAttempt = 0
 const topupActionUrl = computed(() => topupOperation.value?.actionUrl ?? null)
 const topupAuthenticationError = computed(
-  () => topupOperation.value?.errorMessage ?? null
+  () => topupOperation.value?.errorMessage ?? null,
 )
 const topupIsFailedRetryable = computed(
-  () => topupOperation.value?.authenticationState === 'failed_retryable'
+  () => topupOperation.value?.authenticationState === 'failed_retryable',
 )
 // Parked on the customer with no link to send them to. The operation stays open
 // server-side, and that also refuses a replacement purchase, so this state
@@ -544,12 +544,12 @@ const topupIsFailedRetryable = computed(
 const topupIsParkedWithoutLink = computed(
   () =>
     !topupActionUrl.value &&
-    isBlockedOnCustomerPhase(topupOperation.value?.phase)
+    isBlockedOnCustomerPhase(topupOperation.value?.phase),
 )
 const topupReconciliationOperationId = computed(() =>
   topupOperation.value?.status === 'reconciliation_needed'
     ? topupOperation.value.opId
-    : null
+    : null,
 )
 const verifyingBody = computed(() => {
   if (topupReconciliationOperationId.value) {
@@ -563,7 +563,7 @@ const verifyingBody = computed(() => {
   if (Number.isNaN(deadline.getTime())) return t('credits.topUp.verifyBody')
   return t('credits.topUp.verifyByBody', {
     date: d(deadline, { month: 'long', day: 'numeric' }),
-    time: d(deadline, { hour: 'numeric', minute: '2-digit' })
+    time: d(deadline, { hour: 'numeric', minute: '2-digit' }),
   })
 })
 
@@ -581,7 +581,7 @@ function wholeDollarsOrNull(cents: number | null | undefined): number | null {
 function servedBoundOr(
   fallbackUsd: number,
   cents: number | undefined,
-  credits: number | undefined
+  credits: number | undefined,
 ) {
   return cents === undefined || credits === undefined
     ? { usd: fallbackUsd, credits: usdToCredits(fallbackUsd) }
@@ -592,23 +592,23 @@ const minTopup = computed(() =>
   servedBoundOr(
     MIN_AMOUNT,
     balance.value?.minTopupCents,
-    balance.value?.minTopupCredits
-  )
+    balance.value?.minTopupCredits,
+  ),
 )
 const maxTopup = computed(() =>
   servedBoundOr(
     MAX_AMOUNT,
     balance.value?.maxTopupCents,
-    balance.value?.maxTopupCredits
-  )
+    balance.value?.maxTopupCredits,
+  ),
 )
 
 const openingAmount = computed(() =>
   Math.min(
     wholeDollarsOrNull(balance.value?.suggestedTopupAmountCents) ??
       DEFAULT_AMOUNT,
-    maxTopup.value.usd
-  )
+    maxTopup.value.usd,
+  ),
 )
 function openingPreset(amount: number): number | null {
   return amount === DEFAULT_AMOUNT ? DEFAULT_AMOUNT : null
@@ -642,8 +642,8 @@ const step = ref<
 const pricingUrl = computed(() =>
   buildDocsUrl(docsPaths.partnerNodesPricing, {
     campaign: 'top_up_dialog',
-    includeLocale: true
-  })
+    includeLocale: true,
+  }),
 )
 
 const creditsModel = computed({
@@ -652,13 +652,13 @@ const creditsModel = computed({
     payAmount.value = Math.round(creditsToUsd(newCredits))
     selectedPreset.value = null
     amountEditedByUser.value = true
-  }
+  },
 })
 
 const isValidAmount = computed(
   () =>
     payAmount.value >= minTopup.value.usd &&
-    payAmount.value <= maxTopup.value.usd
+    payAmount.value <= maxTopup.value.usd,
 )
 
 const negativeBalanceCredits = computed(() => {
@@ -673,9 +673,9 @@ const balanceQuoteRequest = computed(() =>
   negativeBalanceCredits.value !== null && isValidAmount.value
     ? {
         amountCents: payAmount.value * 100,
-        key: `${workspaceStore.workspaceTransitionGeneration}:${workspaceStore.activeWorkspaceId}:${payAmount.value * 100}:${negativeBalanceCredits.value}`
+        key: `${workspaceStore.workspaceTransitionGeneration}:${workspaceStore.activeWorkspaceId}:${payAmount.value * 100}:${negativeBalanceCredits.value}`,
       }
-    : null
+    : null,
 )
 const balanceQuoteKey = computed(() => balanceQuoteRequest.value?.key ?? null)
 const balanceQuote = shallowRef<{
@@ -695,12 +695,12 @@ watchDebounced(
     if (scope.signal.aborted || quoted?.balanceAfter === undefined) return
     balanceQuote.value = { key: request.key, balanceAfter: quoted.balanceAfter }
   },
-  { debounce: 300, immediate: true }
+  { debounce: 300, immediate: true },
 )
 const balanceAfter = computed(() =>
   balanceQuote.value?.key === balanceQuoteKey.value
     ? balanceQuote.value.balanceAfter
-    : undefined
+    : undefined,
 )
 
 const isBelowMin = computed(() => payAmount.value < minTopup.value.usd)
@@ -711,8 +711,8 @@ const displayTotal = computed(() =>
     style: 'currency',
     currency: 'USD',
     minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  })
+    maximumFractionDigits: 2,
+  }),
 )
 
 const paymentInFlight = computed(
@@ -720,13 +720,13 @@ const paymentInFlight = computed(
     loading.value ||
     paymentSubmitted.value ||
     isAddingCredits.value ||
-    !!topupOperation.value
+    !!topupOperation.value,
 )
 
 const openingDefaultCardPortal = ref(false)
 
 const paymentLocked = computed(
-  () => paymentInFlight.value || openingDefaultCardPortal.value
+  () => paymentInFlight.value || openingDefaultCardPortal.value,
 )
 
 watch(
@@ -740,7 +740,7 @@ watch(
     if (operation && allowed) {
       step.value = 'verifying'
     }
-  }
+  },
 )
 
 // Utility functions
@@ -767,7 +767,7 @@ function handlePrimaryAction() {
       operation: 'topup',
       stage: 'intent',
       outcome: 'pending',
-      payment_intent_source: source
+      payment_intent_source: source,
     })
     step.value = 'confirm'
     return
@@ -822,14 +822,14 @@ async function handleBuy() {
       outcome: 'pending',
       payment_intent_source: source,
       amount_cents: amountCents,
-      amount_preset: getTopupAmountPreset(selectedPreset.value)
+      amount_preset: getTopupAmountPreset(selectedPreset.value),
     })
     telemetry?.trackBillingEvent({
       operation: 'operation',
       stage: 'started',
       outcome: 'pending',
       operation_type: 'topup',
-      billing_client: billingClient
+      billing_client: billingClient,
     })
 
     const submittingJourney = getActiveCheckoutJourney()
@@ -843,7 +843,7 @@ async function handleBuy() {
       reportTerminal(attemptStartedAt, {
         stage: 'failed',
         outcome: 'failure',
-        failure_category: 'unknown'
+        failure_category: 'unknown',
       })
       return
     }
@@ -856,12 +856,12 @@ async function handleBuy() {
       getActiveCheckoutJourney()?.journey_id === submittingJourney.journey_id
     if (submittingJourneyStillActive) {
       const linkedJourney = bindOperationToCheckoutJourney(
-        response.billing_op_id
+        response.billing_op_id,
       )
       if (linkedJourney) {
         trackCheckoutJourneyPhase(linkedJourney, {
           phase: 'operation_linked',
-          billing_op_id: response.billing_op_id
+          billing_op_id: response.billing_op_id,
         })
       }
     }
@@ -882,7 +882,7 @@ async function handleBuy() {
     } else if (response.status === 'pending') {
       void adoptPendingOperation(response.billing_op_id, {
         attemptStartedAt,
-        paymentIntentSource: source
+        paymentIntentSource: source,
       })
         .then(() => {
           if (isCurrentAttempt()) paymentSubmitted.value = false
@@ -892,13 +892,13 @@ async function handleBuy() {
             attemptStartedAt,
             response.billing_op_id,
             undefined,
-            isCurrentAttempt()
+            isCurrentAttempt(),
           )
         })
     } else {
       if (isCurrentAttempt()) paymentSubmitted.value = false
       toast.error(t('credits.topUp.purchaseError'), {
-        description: t('credits.topUp.unknownError')
+        description: t('credits.topUp.unknownError'),
       })
     }
   } catch (error) {
@@ -912,7 +912,7 @@ function reportPurchaseError(
   attemptStartedAt: number,
   billingOpId?: string,
   error?: unknown,
-  currentAttempt = true
+  currentAttempt = true,
 ) {
   if (currentAttempt) paymentSubmitted.value = false
   console.error('Purchase failed', ...(error === undefined ? [] : [error]))
@@ -923,16 +923,16 @@ function reportPurchaseError(
       stage: 'failed',
       outcome: 'failure',
       failure_category:
-        error === undefined ? 'unknown' : categorizeBillingApiError(error)
+        error === undefined ? 'unknown' : categorizeBillingApiError(error),
     },
-    billingOpId
+    billingOpId,
   )
   if (isNoPaymentMethodRefusal(error)) {
     if (currentAttempt) checkoutRecovery.value = 'refused'
     return
   }
   toast.error(t('credits.topUp.purchaseError'), {
-    description: purchaseErrorDetail(error)
+    description: purchaseErrorDetail(error),
   })
 }
 
@@ -951,7 +951,7 @@ watch(
     checkoutScope?.abort()
     stopPayOfferOnCardReturn()
   },
-  { flush: 'sync' }
+  { flush: 'sync' },
 )
 onUnmounted(() => {
   unmounted = true
@@ -972,13 +972,13 @@ function watchCheckoutCompletion() {
       fetch: async () => {
         const [balanceRead, statusRead] = await Promise.allSettled([
           fetchBalance(),
-          fetchStatus()
+          fetchStatus(),
         ])
         if (balanceRead.status === 'rejected') throw balanceRead.reason
         if (statusRead.status === 'rejected') throw statusRead.reason
         return balance.value?.amountMicros ?? null
-      }
-    }
+      },
+    },
   })
 }
 
@@ -1007,7 +1007,7 @@ async function setDefaultCard() {
   try {
     const { url } = await billingApi.getPaymentPortalUrl(
       window.location.href,
-      'payment_method_update'
+      'payment_method_update',
     )
     if (unmounted) {
       portalTab?.close()
@@ -1037,7 +1037,7 @@ function reportDefaultCardPortalFailure(portalTab: BillingTab | null) {
   portalTab?.close()
   if (unmounted) return
   toast.error(t('credits.topUp.setDefaultCardError'), {
-    description: t('credits.topUp.unknownError')
+    description: t('credits.topUp.unknownError'),
   })
 }
 
@@ -1087,7 +1087,7 @@ async function openCheckoutInReservedTab(): Promise<
     const { url: checkoutUrl } = await createHostedCheckout(
       payAmount.value * 100,
       returnUrl,
-      scope.signal
+      scope.signal,
     )
     if (unmounted || scope.signal.aborted) {
       checkoutTab.close()
@@ -1120,14 +1120,14 @@ const RESPONSE_TERMINALS: Record<
   failed: {
     stage: 'failed',
     outcome: 'failure',
-    failure_category: 'provider_decline'
+    failure_category: 'provider_decline',
   },
-  pending: undefined
+  pending: undefined,
 }
 
 function reportResponseTerminal(
   response: CreateTopupResponse,
-  attemptStartedAt: number
+  attemptStartedAt: number,
 ) {
   const terminal =
     response instanceof UncreditedTopupResponse
@@ -1141,11 +1141,11 @@ function reportResponseTerminal(
 function reportTerminal(
   attemptStartedAt: number,
   terminal: BillingOperationTerminal,
-  billingOpId?: string
+  billingOpId?: string,
 ) {
   const attempt = {
     ...(billingOpId ? { billing_op_id: billingOpId } : {}),
-    duration_ms: Date.now() - attemptStartedAt
+    duration_ms: Date.now() - attemptStartedAt,
   }
   // No timeout stage on the top-up funnel; the poller reports it as failed too.
   telemetry?.trackBillingEvent(
@@ -1155,7 +1155,7 @@ function reportTerminal(
           stage: 'succeeded',
           outcome: 'success',
           payment_intent_source: source,
-          ...attempt
+          ...attempt,
         }
       : {
           operation: 'topup',
@@ -1163,15 +1163,15 @@ function reportTerminal(
           outcome: 'failure',
           payment_intent_source: source,
           failure_category: terminal.failure_category,
-          ...attempt
-        }
+          ...attempt,
+        },
   )
   telemetry?.trackBillingEvent({
     operation: 'operation',
     operation_type: 'topup',
     billing_client: billingClient,
     ...terminal,
-    ...attempt
+    ...attempt,
   })
 }
 
@@ -1198,7 +1198,7 @@ function purchaseErrorDetail(error?: unknown): string {
     return t('credits.topUp.changeInProgressError')
   }
   return t('credits.topUp.purchaseErrorDetail', {
-    error: getErrorMessage(error) ?? t('credits.topUp.unknownError')
+    error: getErrorMessage(error) ?? t('credits.topUp.unknownError'),
   })
 }
 </script>

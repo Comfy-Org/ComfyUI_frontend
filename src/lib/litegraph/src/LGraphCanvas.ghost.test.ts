@@ -27,13 +27,13 @@ function createGhostTestHarness() {
     height: 600,
     x: 0,
     y: 0,
-    toJSON: () => {}
+    toJSON: () => {},
   })
 
   const graph = new LGraph()
   const canvas = new LGraphCanvas(canvasElement, graph, {
     skip_render: true,
-    skip_events: true
+    skip_events: true,
   })
 
   const node = new LGraphNode('test')
@@ -48,7 +48,7 @@ function createGhostTestHarness() {
     [Symbol.dispose]() {
       canvas.unbindEvents()
       canvas.stopRendering()
-    }
+    },
   }
 }
 
@@ -286,7 +286,7 @@ describe('LGraphCanvas ghost placement cancellation via document keydown', () =>
     const autoPan = new AutoPanController({
       canvas,
       maxPanSpeed: 15,
-      onPan: () => {}
+      onPan: () => {},
     })
     const stop = vi.spyOn(autoPan, 'stop')
     canvas.isDragging = true
@@ -307,7 +307,7 @@ describe('LGraphCanvas ghost placement cancellation via document keydown', () =>
     const autoPan = new AutoPanController({
       canvas,
       maxPanSpeed: 15,
-      onPan: () => {}
+      onPan: () => {},
     })
     const stop = vi.spyOn(autoPan, 'stop')
     canvas.isDragging = true
@@ -339,7 +339,7 @@ function createGhostLifecycleTestHarness() {
         changes.push(detail.subType)
       }
     },
-    { signal: listeners.signal }
+    { signal: listeners.signal },
   )
   return {
     ...harness,
@@ -348,7 +348,7 @@ function createGhostLifecycleTestHarness() {
     [Symbol.dispose]() {
       listeners.abort()
       harness[Symbol.dispose]()
-    }
+    },
   }
 }
 
@@ -359,16 +359,16 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
       terminate: (canvas: LGraphCanvas, graph: LGraph, node: LGraphNode) => {
         graph.remove(node)
         canvas.finalizeGhostPlacement(true)
-      }
+      },
     },
     {
       name: 'clearing the graph',
-      terminate: (_canvas: LGraphCanvas, graph: LGraph) => graph.clear()
+      terminate: (_canvas: LGraphCanvas, graph: LGraph) => graph.clear(),
     },
     {
       name: 'unbinding canvas events',
-      terminate: (canvas: LGraphCanvas) => canvas.unbindEvents()
-    }
+      terminate: (canvas: LGraphCanvas) => canvas.unbindEvents(),
+    },
   ])('$name closes placement and releases document input', ({ terminate }) => {
     using harness = createGhostLifecycleTestHarness()
     const { canvas, graph, node, changes, listeners } = harness
@@ -377,7 +377,7 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
       .mockImplementation(() => {})
     const windowKeydown = vi.fn()
     window.addEventListener('keydown', windowKeydown, {
-      signal: listeners.signal
+      signal: listeners.signal,
     })
     canvas.startGhostPlacement(node)
 
@@ -390,7 +390,7 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
     document.dispatchEvent(new MouseEvent('pointermove'))
     document.documentElement.dispatchEvent(new MouseEvent('pointerleave'))
     document.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
     )
 
     expect(move).not.toHaveBeenCalled()
@@ -404,10 +404,10 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
     canvas.canvas.addEventListener(
       'litegraph:ghost-placement',
       ({
-        detail
+        detail,
       }: CustomEvent<LGraphCanvasEventMap['litegraph:ghost-placement']>) =>
         announcements.push(detail.active),
-      { signal: listeners.signal }
+      { signal: listeners.signal },
     )
     canvas.startGhostPlacement(node)
     const failure = new Error('extension after-change failed')
@@ -426,8 +426,8 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
     { name: 'clear', teardown: (canvas: LGraphCanvas) => canvas.clear() },
     {
       name: 'unbindEvents',
-      teardown: (canvas: LGraphCanvas) => canvas.unbindEvents()
-    }
+      teardown: (canvas: LGraphCanvas) => canvas.unbindEvents(),
+    },
   ])('$name rejects replacement placement during teardown', ({ teardown }) => {
     using harness = createGhostLifecycleTestHarness()
     const { canvas, canvasElement, graph, node, listeners } = harness
@@ -438,14 +438,14 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
     function startReplacement() {
       canvasElement.removeEventListener(
         'litegraph:ghost-placement',
-        startReplacement
+        startReplacement,
       )
       canvas.startGhostPlacement(replacement)
     }
     canvasElement.addEventListener(
       'litegraph:ghost-placement',
       startReplacement,
-      { signal: listeners.signal }
+      { signal: listeners.signal },
     )
 
     teardown(canvas)
@@ -476,14 +476,14 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
       function teardownDuringStartup() {
         canvasElement.removeEventListener(
           'litegraph:canvas',
-          teardownDuringStartup
+          teardownDuringStartup,
         )
         canvas[teardown]()
       }
       function startReplacement() {
         canvasElement.removeEventListener(
           'litegraph:ghost-placement',
-          startReplacement
+          startReplacement,
         )
         canvas.startGhostPlacement(replacement)
       }
@@ -491,13 +491,13 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
         'litegraph:canvas',
         teardownDuringStartup,
         {
-          signal: listeners.signal
-        }
+          signal: listeners.signal,
+        },
       )
       canvasElement.addEventListener(
         'litegraph:ghost-placement',
         startReplacement,
-        { signal: listeners.signal }
+        { signal: listeners.signal },
       )
 
       canvas.startGhostPlacement(node)
@@ -506,7 +506,7 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
       expect(canvas.state.ghostNodeId).toBeNull()
       expect(canvas.isDragging).toBe(false)
       expect(changes).toEqual(['before-change', 'after-change'])
-    }
+    },
   )
 
   it('reports a removal failure while closing placement and releasing input', () => {
@@ -526,7 +526,7 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
 
     expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
       errorType: 'error_removing_ghost_node',
-      surface: 'graph'
+      surface: 'graph',
     })
     expect(graph.getNodeById(node.id)).toBeNull()
     expect(canvas.state.ghostNodeId).toBeNull()
@@ -537,7 +537,7 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
 
   it.for([
     'litegraph:ghost-placement',
-    'litegraph:dragging-items-changed'
+    'litegraph:dragging-items-changed',
   ] as const)(
     'removes only the original node when a %s listener switches graphs',
     (event) => {
@@ -551,7 +551,7 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
       canvas.canvas.addEventListener(
         event,
         () => canvas.setGraph(replacement),
-        { once: true, signal: listeners.signal }
+        { once: true, signal: listeners.signal },
       )
 
       canvas.finalizeGhostPlacement(true)
@@ -560,7 +560,7 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
       expect(graph.getNodeById(node.id)).toBeNull()
       expect(replacement.getNodeById(innocent.id)).toBe(innocent)
       expect(changes).toEqual(['before-change', 'after-change'])
-    }
+    },
   )
 
   it('recursive finalization removes the node and closes placement only once', () => {
@@ -572,7 +572,7 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
     canvas.canvas.addEventListener(
       'litegraph:ghost-placement',
       () => canvas.finalizeGhostPlacement(true),
-      { once: true, signal: listeners.signal }
+      { once: true, signal: listeners.signal },
     )
 
     canvas.finalizeGhostPlacement(true)
@@ -586,12 +586,12 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
   it.for([
     {
       phase: 'active announcement',
-      event: 'litegraph:ghost-placement'
+      event: 'litegraph:ghost-placement',
     },
     {
       phase: 'before-change callback',
-      event: 'litegraph:canvas'
-    }
+      event: 'litegraph:canvas',
+    },
   ] satisfies {
     phase: string
     event: 'litegraph:ghost-placement' | 'litegraph:canvas'
@@ -605,21 +605,21 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
         .mockImplementation(() => {})
       const windowKeydown = vi.fn()
       window.addEventListener('keydown', windowKeydown, {
-        signal: listeners.signal
+        signal: listeners.signal,
       })
       const cancel = () => canvas.finalizeGhostPlacement(true)
       const announcements: boolean[] = []
       canvas.canvas.addEventListener(
         'litegraph:ghost-placement',
         ({
-          detail
+          detail,
         }: CustomEvent<LGraphCanvasEventMap['litegraph:ghost-placement']>) =>
           announcements.push(detail.active),
-        { signal: listeners.signal }
+        { signal: listeners.signal },
       )
       canvas.canvas.addEventListener(event, cancel, {
         once: true,
-        signal: listeners.signal
+        signal: listeners.signal,
       })
 
       canvas.startGhostPlacement(node)
@@ -633,12 +633,12 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
       document.dispatchEvent(new MouseEvent('pointermove'))
       document.documentElement.dispatchEvent(new MouseEvent('pointerleave'))
       document.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
       )
 
       expect(move).not.toHaveBeenCalled()
       expect(windowKeydown).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it('a replacement started during before-change survives the interrupted startup', () => {
@@ -651,7 +651,7 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
       canvas.startGhostPlacement(replacement)
     }
     canvas.canvas.addEventListener('litegraph:canvas', startReplacement, {
-      signal: listeners.signal
+      signal: listeners.signal,
     })
 
     canvas.startGhostPlacement(node)
@@ -668,7 +668,7 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
       'before-change',
       'before-change',
       'after-change',
-      'after-change'
+      'after-change',
     ])
   })
 
@@ -683,14 +683,14 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
     function startReplacement() {
       canvas.canvas.removeEventListener(
         'litegraph:ghost-placement',
-        startReplacement
+        startReplacement,
       )
       canvas.startGhostPlacement(replacement)
     }
     canvas.canvas.addEventListener(
       'litegraph:ghost-placement',
       startReplacement,
-      { signal: listeners.signal }
+      { signal: listeners.signal },
     )
 
     canvas.startGhostPlacement(interrupted)
@@ -706,7 +706,7 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
       'before-change',
       'after-change',
       'before-change',
-      'after-change'
+      'after-change',
     ])
   })
 
@@ -719,14 +719,14 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
     function startReplacement() {
       canvas.canvas.removeEventListener(
         'litegraph:ghost-placement',
-        startReplacement
+        startReplacement,
       )
       canvas.startGhostPlacement(replacement)
     }
     canvas.canvas.addEventListener(
       'litegraph:ghost-placement',
       startReplacement,
-      { signal: listeners.signal }
+      { signal: listeners.signal },
     )
 
     canvas.finalizeGhostPlacement(true)
@@ -741,16 +741,16 @@ describe('LGraphCanvas ghost placement lifecycle', () => {
     expect(move).toHaveBeenCalledOnce()
 
     document.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
     )
 
     expect(graph.getNodeById(replacement.id)).toBeNull()
     expect(canvas.state.ghostNodeId).toBeNull()
     expect(changes.filter((change) => change === 'before-change')).toHaveLength(
-      2
+      2,
     )
     expect(changes.filter((change) => change === 'after-change')).toHaveLength(
-      2
+      2,
     )
   })
 })

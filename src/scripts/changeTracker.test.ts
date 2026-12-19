@@ -1,7 +1,7 @@
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import {
   useWorkflowStore,
-  ComfyWorkflow
+  ComfyWorkflow,
 } from '@/platform/workflow/management/stores/workflowStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -13,7 +13,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { markRaw, ref } from 'vue'
 
@@ -24,13 +24,13 @@ import {
   createTestRootGraph,
   createTestSubgraphData,
   createTestSubgraphNode,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import {
   LGraph,
   LGraphGroup,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
 import type { Subgraph } from '@/lib/litegraph/src/LGraph'
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
@@ -51,7 +51,7 @@ import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPane
 const mockAssert = vi.hoisted(() => vi.fn())
 
 vi.mock(import('@/base/assert'), () => ({
-  assert: mockAssert
+  assert: mockAssert,
 }))
 
 vi.mock(import('@/scripts/app'))
@@ -66,7 +66,7 @@ import { onGraphRestored } from '@/scripts/graphRestore'
 import type { GraphRestore } from '@/scripts/graphRestore'
 import {
   bindCanvasTracker,
-  invalidateCanvasTracker
+  invalidateCanvasTracker,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
 
 let nodeIdCounter = 0
@@ -85,8 +85,8 @@ function createState(nodeCount = 0): ComfyWorkflowJSON {
       mode: 0,
       inputs: [],
       outputs: [],
-      properties: {}
-    })
+      properties: {},
+    }),
   )
   return {
     nodes,
@@ -96,7 +96,7 @@ function createState(nodeCount = 0): ComfyWorkflowJSON {
     config: {},
     version: 0.4,
     last_node_id: nodeIdCounter,
-    last_link_id: 0
+    last_link_id: 0,
   }
 }
 
@@ -105,12 +105,12 @@ function createTracker(initialState?: ComfyWorkflowJSON): ChangeTracker {
   const workflow = new ComfyWorkflow({
     path: `/test/workflow-${++workflowPathCounter}.json`,
     modified: 0,
-    size: 0
+    size: 0,
   })
   workflow.adoptGraph(app.rootGraph)
   const tracker = markRaw(new ChangeTracker(workflow, state))
   useWorkflowStore().activeWorkflow = fromPartial({
-    changeTracker: tracker
+    changeTracker: tracker,
   })
   return tracker
 }
@@ -136,7 +136,7 @@ async function requireValidWorkflow(value: unknown) {
 }
 
 async function createSubgraphState(
-  subgraphCount = 1
+  subgraphCount = 1,
 ): Promise<ComfyWorkflowJSON> {
   const rootGraph = createTestRootGraph()
 
@@ -164,7 +164,7 @@ type ExportedSubgraphWithNodes = ExportedSubgraph &
   Required<Pick<ExportedSubgraph, 'nodes'>>
 
 function isExportedSubgraph(
-  value: unknown
+  value: unknown,
 ): value is ExportedSubgraphWithNodes {
   return (
     typeof value === 'object' &&
@@ -176,7 +176,7 @@ function isExportedSubgraph(
 
 function findSubgraphDefinition(
   state: ComfyWorkflowJSON | ExportedSubgraphWithNodes,
-  id: string
+  id: string,
 ): ExportedSubgraphWithNodes | undefined {
   for (const subgraph of state.definitions?.subgraphs ?? []) {
     if (!isExportedSubgraph(subgraph)) continue
@@ -217,7 +217,7 @@ describe('ChangeTracker', () => {
     app.ui.autoQueueMode = 'instant'
     vi.mocked(useSubgraphNavigationStore().exportState).mockReturnValue([])
     vi.mocked(useSubgraphNavigationStore().restoreState).mockImplementation(
-      () => {}
+      () => {},
     )
     app.rootGraph.subgraphs.clear()
     vi.mocked(app.loadGraphData).mockImplementation(async (state) => {
@@ -236,7 +236,7 @@ describe('ChangeTracker', () => {
         mode: 'change',
         repeat: false,
         prevented: false,
-        undoCalls: 0
+        undoCalls: 0,
       },
       {
         name: 'prevents native undo while a toolbar control has focus',
@@ -244,7 +244,7 @@ describe('ChangeTracker', () => {
         mode: 'disabled',
         repeat: false,
         prevented: true,
-        undoCalls: 1
+        undoCalls: 1,
       },
       {
         name: 'prevents a held undo without repeating it',
@@ -252,8 +252,8 @@ describe('ChangeTracker', () => {
         mode: 'disabled',
         repeat: true,
         prevented: true,
-        undoCalls: 0
-      }
+        undoCalls: 0,
+      },
     ] as const)(
       '$name',
       async ({ focused, mode, repeat, prevented, undoCalls }) => {
@@ -261,23 +261,23 @@ describe('ChangeTracker', () => {
         const tracker = createTracker()
         const undo = vi.spyOn(tracker, 'undo').mockResolvedValue()
         vi.spyOn(document, 'activeElement', 'get').mockReturnValue(
-          document.createElement(focused)
+          document.createElement(focused),
         )
         const events = new EventTarget()
         vi.spyOn(window, 'addEventListener').mockImplementation(
           (type, listener, options) =>
-            events.addEventListener(type, listener, options)
+            events.addEventListener(type, listener, options),
         )
         const frames: FrameRequestCallback[] = []
         vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) =>
-          frames.push(frame)
+          frames.push(frame),
         )
         ChangeTracker.init()
         const event = new KeyboardEvent('keydown', {
           key: 'z',
           ctrlKey: true,
           repeat,
-          cancelable: true
+          cancelable: true,
         })
 
         events.dispatchEvent(event)
@@ -285,33 +285,33 @@ describe('ChangeTracker', () => {
 
         expect(event.defaultPrevented).toBe(prevented)
         expect(undo).toHaveBeenCalledTimes(undoCalls)
-      }
+      },
     )
 
     it('captures each native textarea undo with auto-queue on change while Ctrl stays held', () => {
       useQueueSettingsStore().mode = 'change'
       const tracker = createTracker(createState(1))
       vi.spyOn(document, 'activeElement', 'get').mockReturnValue(
-        document.createElement('textarea')
+        document.createElement('textarea'),
       )
       const events = new EventTarget()
       vi.spyOn(window, 'addEventListener').mockImplementation(
         (type, listener, options) =>
-          events.addEventListener(type, listener, options)
+          events.addEventListener(type, listener, options),
       )
       vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1)
       ChangeTracker.init()
       const pressUndo = () => {
         events.dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'z', ctrlKey: true })
+          new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }),
         )
         events.dispatchEvent(
-          new KeyboardEvent('keyup', { key: 'z', ctrlKey: true })
+          new KeyboardEvent('keyup', { key: 'z', ctrlKey: true }),
         )
       }
 
       events.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true })
+        new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true }),
       )
       pressUndo()
       const secondUndo = createState(3)
@@ -327,17 +327,23 @@ describe('ChangeTracker', () => {
         shiftKey: false,
         history: 'undo',
         selectOnly: false,
-        calls: 1
+        calls: 1,
       },
       {
         key: 'z',
         shiftKey: false,
         history: 'undo',
         selectOnly: true,
-        calls: 0
+        calls: 0,
       },
       { key: 'z', shiftKey: true, history: 'redo', selectOnly: true, calls: 0 },
-      { key: 'y', shiftKey: false, history: 'redo', selectOnly: true, calls: 0 }
+      {
+        key: 'y',
+        shiftKey: false,
+        history: 'redo',
+        selectOnly: true,
+        calls: 0,
+      },
     ] as const)(
       'Ctrl+$key shift=$shiftKey with selectOnly=$selectOnly consumes the key and runs $history $calls times',
       async ({ key, shiftKey, history, selectOnly, calls }) => {
@@ -349,19 +355,19 @@ describe('ChangeTracker', () => {
         })
 
         const handled = await tracker.undoRedo(
-          new KeyboardEvent('keydown', { key, ctrlKey: true, shiftKey })
+          new KeyboardEvent('keydown', { key, ctrlKey: true, shiftKey }),
         )
 
         expect(handled).toBe(true)
         expect(run).toHaveBeenCalledTimes(calls)
-      }
+      },
     )
 
     it.for([
       { key: 'a', ctrlKey: true, shiftKey: false, altKey: false },
       { key: 'z', ctrlKey: false, shiftKey: false, altKey: false },
       { key: 'z', ctrlKey: true, shiftKey: false, altKey: true },
-      { key: 'y', ctrlKey: true, shiftKey: true, altKey: false }
+      { key: 'y', ctrlKey: true, shiftKey: true, altKey: false },
     ])(
       '$key ctrl=$ctrlKey shift=$shiftKey alt=$altKey is not a history shortcut',
       async ({ key, ctrlKey, shiftKey, altKey }) => {
@@ -370,18 +376,18 @@ describe('ChangeTracker', () => {
         const redo = vi.spyOn(tracker, 'redo').mockResolvedValue()
 
         const handled = await tracker.undoRedo(
-          new KeyboardEvent('keydown', { key, ctrlKey, shiftKey, altKey })
+          new KeyboardEvent('keydown', { key, ctrlKey, shiftKey, altKey }),
         )
 
         expect(handled).toBeUndefined()
         expect(undo).not.toHaveBeenCalled()
         expect(redo).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it.for([
       { selectOnlyAtKeydown: true, selectOnlyAtFrame: false, undoCalls: 0 },
-      { selectOnlyAtKeydown: false, selectOnlyAtFrame: true, undoCalls: 1 }
+      { selectOnlyAtKeydown: false, selectOnlyAtFrame: true, undoCalls: 1 },
     ])(
       'Ctrl+Z with selectOnly=$selectOnlyAtKeydown at keydown and $selectOnlyAtFrame at the frame undoes $undoCalls times',
       async ({ selectOnlyAtKeydown, selectOnlyAtFrame, undoCalls }) => {
@@ -389,14 +395,14 @@ describe('ChangeTracker', () => {
         const undo = vi.spyOn(tracker, 'undo').mockResolvedValue()
         const frames: FrameRequestCallback[] = []
         vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) =>
-          frames.push(frame)
+          frames.push(frame),
         )
         const addEventListener = vi
           .spyOn(window, 'addEventListener')
           .mockImplementation(() => {})
         ChangeTracker.init()
         const keydown = addEventListener.mock.calls.find(
-          ([type]) => type === 'keydown'
+          ([type]) => type === 'keydown',
         )?.[1]
         if (typeof keydown !== 'function')
           throw new Error('keydown listener missing')
@@ -411,7 +417,7 @@ describe('ChangeTracker', () => {
         await frames[0](0)
 
         expect(undo).toHaveBeenCalledTimes(undoCalls)
-      }
+      },
     )
 
     describe('modifier release around history shortcuts', () => {
@@ -423,10 +429,10 @@ describe('ChangeTracker', () => {
         frames = []
         vi.spyOn(window, 'addEventListener').mockImplementation(
           (type, listener, options) =>
-            events.addEventListener(type, listener, options)
+            events.addEventListener(type, listener, options),
         )
         vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) =>
-          frames.push(frame)
+          frames.push(frame),
         )
         ChangeTracker.init()
       })
@@ -434,7 +440,7 @@ describe('ChangeTracker', () => {
       it.for([
         { key: 'y', shiftKey: false, queue: 'redoQueue' },
         { key: 'z', shiftKey: true, queue: 'redoQueue' },
-        { key: 'z', shiftKey: false, queue: 'undoQueue' }
+        { key: 'z', shiftKey: false, queue: 'undoQueue' },
       ] as const)(
         'Ctrl+$key shift=$shiftKey restores history when released before the next frame',
         async ({ key, shiftKey, queue }) => {
@@ -444,20 +450,20 @@ describe('ChangeTracker', () => {
           mockCanvasState(createState(3))
 
           events.dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true })
+            new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true }),
           )
           await Promise.all(frames.splice(0).map((frame) => frame(0)))
           events.dispatchEvent(
-            new KeyboardEvent('keydown', { key, ctrlKey: true, shiftKey })
+            new KeyboardEvent('keydown', { key, ctrlKey: true, shiftKey }),
           )
           events.dispatchEvent(
-            new KeyboardEvent('keyup', { key, ctrlKey: true, shiftKey })
+            new KeyboardEvent('keyup', { key, ctrlKey: true, shiftKey }),
           )
           events.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control' }))
           await Promise.all(frames.splice(0).map((frame) => frame(0)))
 
           expect(tracker.activeState).toEqual(target)
-        }
+        },
       )
 
       it('captures changes when a bare modifier is released within one frame', () => {
@@ -466,7 +472,7 @@ describe('ChangeTracker', () => {
         mockCanvasState(changed)
 
         events.dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true })
+          new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true }),
         )
         events.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control' }))
 
@@ -482,11 +488,11 @@ describe('ChangeTracker', () => {
         const documentEvents = new EventTarget()
         vi.spyOn(window, 'addEventListener').mockImplementation(
           (type, listener, options) =>
-            events.addEventListener(type, listener, options)
+            events.addEventListener(type, listener, options),
         )
         vi.spyOn(document, 'addEventListener').mockImplementation(
           (type, listener, options) =>
-            documentEvents.addEventListener(type, listener, options)
+            documentEvents.addEventListener(type, listener, options),
         )
         vi.spyOn(LiteGraph.LGraphCanvas.prototype, 'processMouseUp')
         vi.spyOn(LiteGraph.LGraphCanvas.prototype, 'prompt')
@@ -510,7 +516,7 @@ describe('ChangeTracker', () => {
         mockCanvasState(createState(2))
         useDialogStore().showDialog({
           key: TEXT_EDITOR_DIALOG_KEY,
-          component: {}
+          component: {},
         })
 
         events.dispatchEvent(new MouseEvent('mouseup'))
@@ -535,7 +541,7 @@ describe('ChangeTracker', () => {
         mockCanvasState(changed)
         useDialogStore().showDialog({
           key: TEXT_EDITOR_DIALOG_KEY,
-          component: {}
+          component: {},
         })
 
         api.dispatchCustomEvent('promptQueued', { number: 1, batchCount: 1 })
@@ -548,7 +554,7 @@ describe('ChangeTracker', () => {
       { editor: 'INPUT', createElement: () => document.createElement('input') },
       {
         editor: 'TEXTAREA',
-        createElement: () => document.createElement('textarea')
+        createElement: () => document.createElement('textarea'),
       },
       {
         editor: 'contenteditable',
@@ -556,26 +562,26 @@ describe('ChangeTracker', () => {
           const element = document.createElement('div')
           Object.defineProperty(element, 'isContentEditable', { value: true })
           return element
-        }
-      }
+        },
+      },
     ])(
       'leaves $editor history to the editor without scanning modals',
       ({ createElement }) => {
         vi.spyOn(document, 'activeElement', 'get').mockReturnValue(
-          createElement()
+          createElement(),
         )
         useQueueSettingsStore().mode = 'disabled'
         const querySelectorAll = vi.spyOn(document, 'querySelectorAll')
         const frames: FrameRequestCallback[] = []
         vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) =>
-          frames.push(frame)
+          frames.push(frame),
         )
         const addEventListener = vi
           .spyOn(window, 'addEventListener')
           .mockImplementation(() => {})
         ChangeTracker.init()
         const keydown = addEventListener.mock.calls.find(
-          ([type]) => type === 'keydown'
+          ([type]) => type === 'keydown',
         )?.[1]
         if (typeof keydown !== 'function')
           throw new Error('keydown listener missing')
@@ -584,7 +590,7 @@ describe('ChangeTracker', () => {
 
         expect(querySelectorAll).not.toHaveBeenCalled()
         expect(frames).toHaveLength(0)
-      }
+      },
     )
 
     it('captures editor changes when store-backed auto-queue uses change mode', async () => {
@@ -596,14 +602,14 @@ describe('ChangeTracker', () => {
       mockCanvasState(createState(2))
       const frames: FrameRequestCallback[] = []
       vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) =>
-        frames.push(frame)
+        frames.push(frame),
       )
       const addEventListener = vi
         .spyOn(window, 'addEventListener')
         .mockImplementation(() => {})
       ChangeTracker.init()
       const keydown = addEventListener.mock.calls.find(
-        ([type]) => type === 'keydown'
+        ([type]) => type === 'keydown',
       )?.[1]
       if (typeof keydown !== 'function')
         throw new Error('keydown listener missing')
@@ -630,7 +636,7 @@ describe('ChangeTracker', () => {
       expect(workflow.isModified).toBe(true)
       expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
         'graphChanged',
-        initial
+        initial,
       )
       expect(app.rootGraph.serialize).not.toHaveBeenCalled()
       expect(tracker.activeState).toEqual(initial)
@@ -658,14 +664,14 @@ describe('ChangeTracker', () => {
         name: 'its workflow is not the active one',
         block: () => {
           useWorkflowStore().activeWorkflow = null
-        }
+        },
       },
       {
         name: 'a graph is loading',
         block: () => {
           beginGraphLoad(app.rootGraph)
-        }
-      }
+        },
+      },
     ])('leaves the workflow alone when $name', ({ block }) => {
       const tracker = createTracker(createState(1))
       const workflow = useWorkflowStore().activeWorkflow
@@ -679,7 +685,7 @@ describe('ChangeTracker', () => {
       expect(workflow.isModified).toBe(false)
       expect(api.dispatchCustomEvent).not.toHaveBeenCalledWith(
         'graphChanged',
-        expect.anything()
+        expect.anything(),
       )
     })
   })
@@ -772,7 +778,7 @@ describe('ChangeTracker', () => {
       it('is a no-op and calls assert when called on inactive tracker', () => {
         const tracker = createTracker()
         useWorkflowStore().activeWorkflow = fromPartial({
-          changeTracker: {}
+          changeTracker: {},
         })
 
         tracker.captureCanvasState()
@@ -780,7 +786,7 @@ describe('ChangeTracker', () => {
         expect(app.rootGraph.serialize).not.toHaveBeenCalled()
         expect(mockAssert).toHaveBeenCalledWith(
           false,
-          'ChangeTracker.captureCanvasState() called on inactive tracker'
+          'ChangeTracker.captureCanvasState() called on inactive tracker',
         )
       })
 
@@ -799,7 +805,7 @@ describe('ChangeTracker', () => {
           expect(trackerB.activeState.nodes).toHaveLength(0)
           expect(mockAssert).toHaveBeenCalledWith(
             false,
-            "ChangeTracker.captureCanvasState() called while another workflow's graph is on the canvas"
+            "ChangeTracker.captureCanvasState() called while another workflow's graph is on the canvas",
           )
         })
 
@@ -872,10 +878,10 @@ describe('ChangeTracker', () => {
         expect(tracker.activeState).toEqual(changed)
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
           'graphChanged',
-          changed
+          changed,
         )
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
-          'autoQueueGraphChanged'
+          'autoQueueGraphChanged',
         )
       })
 
@@ -893,10 +899,10 @@ describe('ChangeTracker', () => {
 
           expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
             'graphChanged',
-            changed
+            changed,
           )
           expectAutoQueueGraphChangedNotDispatched()
-        }
+        },
       )
 
       it('does not dispatch an auto-queue change for legacy instant mode', () => {
@@ -913,7 +919,7 @@ describe('ChangeTracker', () => {
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
           'graphChanged',
-          changed
+          changed,
         )
         expectAutoQueueGraphChangedNotDispatched()
       })
@@ -931,7 +937,7 @@ describe('ChangeTracker', () => {
         tracker.captureCanvasState()
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
-          'autoQueueGraphChanged'
+          'autoQueueGraphChanged',
         )
       })
 
@@ -955,7 +961,7 @@ describe('ChangeTracker', () => {
         tracker.captureCanvasState()
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
-          'autoQueueGraphChanged'
+          'autoQueueGraphChanged',
         )
       })
 
@@ -976,7 +982,7 @@ describe('ChangeTracker', () => {
         tracker.captureCanvasState()
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
-          'autoQueueGraphChanged'
+          'autoQueueGraphChanged',
         )
       })
 
@@ -999,7 +1005,7 @@ describe('ChangeTracker', () => {
           'graphChanged',
           'autoQueueGraphChanged',
           'graphChanged',
-          'autoQueueGraphChanged'
+          'autoQueueGraphChanged',
         ])
       })
 
@@ -1037,7 +1043,7 @@ describe('ChangeTracker', () => {
         mockCanvasState(lateState)
         bindCanvasTracker(createTracker())
         useWorkflowStore().activeWorkflow = fromPartial({
-          changeTracker: tracker
+          changeTracker: tracker,
         })
         await vi.advanceTimersByTimeAsync(50)
 
@@ -1060,7 +1066,7 @@ describe('ChangeTracker', () => {
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
           'graphChanged',
-          squashed
+          squashed,
         )
         expectAutoQueueGraphChangedNotDispatched()
       })
@@ -1070,16 +1076,16 @@ describe('ChangeTracker', () => {
           name: 'tracker becomes inactive',
           blockSquash: () => {
             useWorkflowStore().activeWorkflow = fromPartial({
-              changeTracker: {}
+              changeTracker: {},
             })
-          }
+          },
         },
         {
           name: 'graph loading starts',
           blockSquash: () => {
             beginGraphLoad(app.rootGraph)
-          }
-        }
+          },
+        },
       ])(
         'does not squash when $name before the debounce finishes',
         async ({ blockSquash }) => {
@@ -1097,7 +1103,7 @@ describe('ChangeTracker', () => {
           await vi.advanceTimersByTimeAsync(50)
 
           expect(tracker.activeState).toEqual(changed)
-        }
+        },
       )
 
       it('does not push when state is identical', () => {
@@ -1123,7 +1129,7 @@ describe('ChangeTracker', () => {
         expect(tracker.undoQueue).toHaveLength(0)
         expect(api.dispatchCustomEvent).not.toHaveBeenCalledWith(
           'graphChanged',
-          expect.anything()
+          expect.anything(),
         )
       })
 
@@ -1132,25 +1138,25 @@ describe('ChangeTracker', () => {
           name: 'node position',
           mutate: (state: ComfyWorkflowJSON) => {
             state.nodes[0].pos = [40, 50]
-          }
+          },
         },
         {
           name: 'node size',
           mutate: (state: ComfyWorkflowJSON) => {
             state.nodes[0].size = [200, 100]
-          }
+          },
         },
         {
           name: 'collapsed state',
           mutate: (state: ComfyWorkflowJSON) => {
             state.nodes[0].flags = { collapsed: true }
-          }
+          },
         },
         {
           name: 'node title',
           mutate: (state: ComfyWorkflowJSON) => {
             state.nodes[0].title = 'Renamed node'
-          }
+          },
         },
         {
           name: 'node colors',
@@ -1158,7 +1164,7 @@ describe('ChangeTracker', () => {
             state.nodes[0].color = '#112233'
             state.nodes[0].bgcolor = '#445566'
             state.nodes[0].boxcolor = '#778899'
-          }
+          },
         },
         {
           name: 'group layout',
@@ -1166,11 +1172,11 @@ describe('ChangeTracker', () => {
             state.groups = [
               {
                 title: 'Test Group',
-                bounding: [0, 0, 400, 300]
-              }
+                bounding: [0, 0, 400, 300],
+              },
             ]
-          }
-        }
+          },
+        },
       ])('does not dispatch autoQueueGraphChanged for $name', ({ mutate }) => {
         const initial = createState(1)
         const tracker = createTracker(initial)
@@ -1182,7 +1188,7 @@ describe('ChangeTracker', () => {
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
           'graphChanged',
-          changed
+          changed,
         )
         expectAutoQueueGraphChangedNotDispatched()
       })
@@ -1194,8 +1200,8 @@ describe('ChangeTracker', () => {
         changed.extra = {
           ds: {
             scale: 2,
-            offset: [40, 50]
-          }
+            offset: [40, 50],
+          },
         }
         mockCanvasState(changed)
 
@@ -1207,12 +1213,12 @@ describe('ChangeTracker', () => {
       it('ignores link metadata changes that preserve the connection', () => {
         const initial = createState(2)
         initial.links = [
-          [1, initial.nodes[0].id, 0, initial.nodes[1].id, 0, '*']
+          [1, initial.nodes[0].id, 0, initial.nodes[1].id, 0, '*'],
         ]
         const tracker = createTracker(initial)
         const changed = structuredClone(initial)
         changed.links = [
-          [2, changed.nodes[0].id, 0, changed.nodes[1].id, 0, '*']
+          [2, changed.nodes[0].id, 0, changed.nodes[1].id, 0, '*'],
         ]
         changed.reroutes = [{ id: 1, pos: [40, 50], linkIds: [2] }]
         mockCanvasState(changed)
@@ -1221,7 +1227,7 @@ describe('ChangeTracker', () => {
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
           'graphChanged',
-          changed
+          changed,
         )
         expectAutoQueueGraphChangedNotDispatched()
       })
@@ -1229,7 +1235,7 @@ describe('ChangeTracker', () => {
       it('normalizes equivalent v0.4 and v1 links', async () => {
         const initial = createState(2)
         initial.links = [
-          [1, initial.nodes[0].id, 1, initial.nodes[1].id, 2, '*']
+          [1, initial.nodes[0].id, 1, initial.nodes[1].id, 2, '*'],
         ]
         Reflect.set(initial.links[0], 2, '1')
         Reflect.set(initial.links[0], 4, '2')
@@ -1240,7 +1246,7 @@ describe('ChangeTracker', () => {
             lastGroupId: 0,
             lastNodeId: initial.last_node_id,
             lastLinkId: initial.last_link_id,
-            lastRerouteId: 0
+            lastRerouteId: 0,
           },
           links: [
             {
@@ -1249,9 +1255,9 @@ describe('ChangeTracker', () => {
               origin_slot: 1,
               target_id: initial.nodes[1].id,
               target_slot: 2,
-              type: '*'
-            }
-          ]
+              type: '*',
+            },
+          ],
         })
         changed.nodes[0].pos = [40, 50]
         const tracker = createTracker(initial)
@@ -1261,7 +1267,7 @@ describe('ChangeTracker', () => {
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
           'graphChanged',
-          changed
+          changed,
         )
         expectAutoQueueGraphChangedNotDispatched()
       })
@@ -1274,8 +1280,8 @@ describe('ChangeTracker', () => {
             lastGroupId: 0,
             lastNodeId: 1,
             lastLinkId: 0,
-            lastRerouteId: 0
-          }
+            lastRerouteId: 0,
+          },
         })
         Reflect.deleteProperty(initial, 'links')
         const changed = createState(1)
@@ -1289,7 +1295,7 @@ describe('ChangeTracker', () => {
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
           'graphChanged',
-          changed
+          changed,
         )
         expectAutoQueueGraphChangedNotDispatched()
       })
@@ -1303,7 +1309,7 @@ describe('ChangeTracker', () => {
             lastGroupId: 0,
             lastNodeId: base.last_node_id,
             lastLinkId: 1,
-            lastRerouteId: 0
+            lastRerouteId: 0,
           },
           links: [
             {
@@ -1312,9 +1318,9 @@ describe('ChangeTracker', () => {
               origin_slot: 1,
               target_id: base.nodes[1].id,
               target_slot: 2,
-              type: '*'
-            }
-          ]
+              type: '*',
+            },
+          ],
         })
         const initialLink = initial.links?.[0]
         if (!initialLink || Array.isArray(initialLink)) {
@@ -1322,7 +1328,7 @@ describe('ChangeTracker', () => {
         }
         Object.assign(initialLink, {
           origin_slot: '1',
-          target_slot: '2'
+          target_slot: '2',
         })
         const changed = structuredClone(base)
         changed.links = [[1, base.nodes[0].id, 1, base.nodes[1].id, 2, '*']]
@@ -1334,7 +1340,7 @@ describe('ChangeTracker', () => {
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
           'graphChanged',
-          changed
+          changed,
         )
         expectAutoQueueGraphChangedNotDispatched()
       })
@@ -1342,7 +1348,7 @@ describe('ChangeTracker', () => {
       it('normalizes string and numeric node IDs', () => {
         const initial = createState(2)
         initial.links = [
-          [1, initial.nodes[0].id, 0, initial.nodes[1].id, 0, '*']
+          [1, initial.nodes[0].id, 0, initial.nodes[1].id, 0, '*'],
         ]
         const changed = structuredClone(initial)
         for (const node of initial.nodes) {
@@ -1359,7 +1365,7 @@ describe('ChangeTracker', () => {
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
           'graphChanged',
-          changed
+          changed,
         )
         expectAutoQueueGraphChangedNotDispatched()
       })
@@ -1373,7 +1379,7 @@ describe('ChangeTracker', () => {
             lastGroupId: 0,
             lastNodeId: base.last_node_id,
             lastLinkId: 1,
-            lastRerouteId: 0
+            lastRerouteId: 0,
           },
           links: [
             {
@@ -1382,9 +1388,9 @@ describe('ChangeTracker', () => {
               origin_slot: 1,
               target_id: base.nodes[1].id,
               target_slot: 2,
-              type: '*'
-            }
-          ]
+              type: '*',
+            },
+          ],
         })
         const changed = structuredClone(initial)
         const changedLink = changed.links?.[0]
@@ -1399,10 +1405,10 @@ describe('ChangeTracker', () => {
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
           'graphChanged',
-          changed
+          changed,
         )
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
-          'autoQueueGraphChanged'
+          'autoQueueGraphChanged',
         )
       })
 
@@ -1413,8 +1419,8 @@ describe('ChangeTracker', () => {
             name: 'input',
             type: '*',
             link: null,
-            slot_index: 2
-          }
+            slot_index: 2,
+          },
         ]
         const changed = structuredClone(initial)
         Reflect.deleteProperty(changed.nodes[0].inputs?.[0] ?? {}, 'slot_index')
@@ -1426,7 +1432,7 @@ describe('ChangeTracker', () => {
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
           'graphChanged',
-          changed
+          changed,
         )
         expectAutoQueueGraphChangedNotDispatched()
       })
@@ -1437,28 +1443,28 @@ describe('ChangeTracker', () => {
           {
             name: 'input',
             type: '*',
-            link: null
-          }
+            link: null,
+          },
         ]
         initial.nodes[0].outputs = [
           {
             name: 'output',
             type: '*',
-            links: []
-          }
+            links: [],
+          },
         ]
         const changed = structuredClone(initial)
         Object.assign(changed.nodes[0].inputs?.[0] ?? {}, {
           label: 'Input label',
           localized_name: 'Localized input',
           color_on: '#112233',
-          color_off: '#445566'
+          color_off: '#445566',
         })
         Object.assign(changed.nodes[0].outputs?.[0] ?? {}, {
           label: 'Output label',
           localized_name: 'Localized output',
           color_on: '#778899',
-          color_off: '#aabbcc'
+          color_off: '#aabbcc',
         })
         const tracker = createTracker(initial)
         mockCanvasState(changed)
@@ -1467,7 +1473,7 @@ describe('ChangeTracker', () => {
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
           'graphChanged',
-          changed
+          changed,
         )
         expectAutoQueueGraphChangedNotDispatched()
       })
@@ -1476,7 +1482,7 @@ describe('ChangeTracker', () => {
         const initial = createState(3)
         initial.links = [
           [1, initial.nodes[0].id, 0, initial.nodes[1].id, 0, '*'],
-          [2, initial.nodes[1].id, 0, initial.nodes[2].id, 0, '*']
+          [2, initial.nodes[1].id, 0, initial.nodes[2].id, 0, '*'],
         ]
         const changed = structuredClone(initial)
         if (!changed.links) throw new Error('links missing')
@@ -1495,19 +1501,19 @@ describe('ChangeTracker', () => {
           name: 'widget value',
           mutate: (state: ComfyWorkflowJSON) => {
             state.nodes[0].widgets_values = [2]
-          }
+          },
         },
         {
           name: 'node mode',
           mutate: (state: ComfyWorkflowJSON) => {
             state.nodes[0].mode = 2
-          }
+          },
         },
         {
           name: 'connection',
           mutate: (state: ComfyWorkflowJSON) => {
             state.links = [[1, state.nodes[0].id, 0, state.nodes[1].id, 0, '*']]
-          }
+          },
         },
         {
           name: 'node addition',
@@ -1515,14 +1521,14 @@ describe('ChangeTracker', () => {
             const addedNode = structuredClone(state.nodes[0])
             addedNode.id = 999
             state.nodes.push(addedNode)
-          }
+          },
         },
         {
           name: 'node removal',
           mutate: (state: ComfyWorkflowJSON) => {
             state.nodes.pop()
-          }
-        }
+          },
+        },
       ])(
         'dispatches autoQueueGraphChanged for a $name change',
         ({ mutate }) => {
@@ -1535,9 +1541,9 @@ describe('ChangeTracker', () => {
           tracker.captureCanvasState()
 
           expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
-            'autoQueueGraphChanged'
+            'autoQueueGraphChanged',
           )
-        }
+        },
       )
 
       it('ignores layout changes inside a subgraph', async () => {
@@ -1553,7 +1559,7 @@ describe('ChangeTracker', () => {
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
           'graphChanged',
-          changed
+          changed,
         )
         expectAutoQueueGraphChangedNotDispatched()
       })
@@ -1569,14 +1575,14 @@ describe('ChangeTracker', () => {
         tracker.captureCanvasState()
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
-          'autoQueueGraphChanged'
+          'autoQueueGraphChanged',
         )
       })
 
       it('detects widget changes inside a nested subgraph', async () => {
         const nested = createNestedSubgraphs({
           depth: 2,
-          nodesPerLevel: 1
+          nodesPerLevel: 1,
         })
         const leafNode = nested.leafSubgraph?.nodes[0]
         if (!leafNode) throw new Error('nested leaf node missing')
@@ -1589,10 +1595,10 @@ describe('ChangeTracker', () => {
         const rootDefinitions = initial.definitions?.subgraphs
         if (!rootDefinitions) throw new Error('subgraph definitions missing')
         const leafIndex = rootDefinitions.findIndex(
-          (subgraph) => subgraph.id === leafId
+          (subgraph) => subgraph.id === leafId,
         )
         const parent = rootDefinitions.find(
-          (subgraph) => subgraph.id !== leafId
+          (subgraph) => subgraph.id !== leafId,
         )
         if (leafIndex === -1 || !parent) {
           throw new Error('nested subgraph definitions missing')
@@ -1615,7 +1621,7 @@ describe('ChangeTracker', () => {
         tracker.captureCanvasState()
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
-          'autoQueueGraphChanged'
+          'autoQueueGraphChanged',
         )
       })
 
@@ -1632,7 +1638,7 @@ describe('ChangeTracker', () => {
         tracker.captureCanvasState()
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
-          'autoQueueGraphChanged'
+          'autoQueueGraphChanged',
         )
       })
 
@@ -1650,7 +1656,7 @@ describe('ChangeTracker', () => {
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
           'graphChanged',
-          changed
+          changed,
         )
         expectAutoQueueGraphChangedNotDispatched()
       })
@@ -1670,7 +1676,7 @@ describe('ChangeTracker', () => {
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
           'graphChanged',
-          changed
+          changed,
         )
         expectAutoQueueGraphChangedNotDispatched()
       })
@@ -1688,7 +1694,7 @@ describe('ChangeTracker', () => {
 
         expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
           'graphChanged',
-          changed
+          changed,
         )
         expectAutoQueueGraphChangedNotDispatched()
       })
@@ -1708,10 +1714,10 @@ describe('ChangeTracker', () => {
 
           expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
             'graphChanged',
-            changed
+            changed,
           )
           expectAutoQueueGraphChangedNotDispatched()
-        }
+        },
       )
 
       it('clears redoQueue on new change', () => {
@@ -1792,10 +1798,10 @@ describe('ChangeTracker', () => {
             workflow: tracker.workflow,
             graph: app.rootGraph,
             previous: changed,
-            next: restored
-          }
+            next: restored,
+          },
         ])
-      }
+      },
     )
 
     it('keeps the node and group ids it already issued after Undo removes their owners', async () => {
@@ -1806,7 +1812,7 @@ describe('ChangeTracker', () => {
       graph.add(new LGraphNode('Removed by undo'))
       graph.add(new LGraphGroup('Removed by undo'))
       const tracker = createTracker(
-        await requireValidWorkflow(graph.serialize())
+        await requireValidWorkflow(graph.serialize()),
       )
       tracker.undoQueue.push(emptyState)
       vi.mocked(app.loadGraphData).mockImplementationOnce(async () => {
@@ -1824,7 +1830,7 @@ describe('ChangeTracker', () => {
 
       expect({ node: nextNode.id, group: nextGroup.id }).toEqual({
         node: '2',
-        group: 2
+        group: 2,
       })
     })
 
@@ -1851,7 +1857,7 @@ describe('ChangeTracker', () => {
       await tracker.undo()
 
       expect(restores.map(({ workflow }) => workflow)).toEqual([
-        tracker.workflow
+        tracker.workflow,
       ])
     })
 
@@ -1931,7 +1937,7 @@ describe('ChangeTracker', () => {
         expect(tracker.activeState).toEqual(normalized)
         expect(tracker.initialState).toEqual(changed)
         expect(history[direction]).toEqual([])
-      }
+      },
     )
 
     it('keeps the normalized snapshot if another workflow becomes active during Undo', async () => {
@@ -1952,7 +1958,7 @@ describe('ChangeTracker', () => {
 
       expect(tracker.activeState).toEqual(normalized)
       expect(
-        useWorkflowStore().activeWorkflow?.changeTracker.activeState
+        useWorkflowStore().activeWorkflow?.changeTracker.activeState,
       ).toEqual(otherState)
     })
 
@@ -2102,7 +2108,7 @@ describe('ChangeTracker', () => {
 
     it.for([
       { direction: 'undo', reverse: 'redo', start: 3, end: 1 },
-      { direction: 'redo', reverse: 'undo', start: 1, end: 3 }
+      { direction: 'redo', reverse: 'undo', start: 1, end: 3 },
     ] as const)(
       'applies both overlapping $direction requests',
       async ({ direction, reverse, start, end }) => {
@@ -2127,7 +2133,7 @@ describe('ChangeTracker', () => {
 
         const requests = Promise.all([
           tracker[direction](),
-          tracker[direction]()
+          tracker[direction](),
         ])
         await vi.advanceTimersByTimeAsync(5)
         await requests
@@ -2136,12 +2142,12 @@ describe('ChangeTracker', () => {
         expect(history[direction]).toEqual([])
         expect(history[reverse]).toEqual([current, intermediate])
         expect(tracker._restoringState).toBe(false)
-      }
+      },
     )
 
     it.for([
       { first: 'undo', second: 'redo' },
-      { first: 'redo', second: 'undo' }
+      { first: 'redo', second: 'undo' },
     ] as const)(
       'applies overlapping $first then $second requests in order',
       async ({ first, second }) => {
@@ -2171,7 +2177,7 @@ describe('ChangeTracker', () => {
         expect(history[first]).toEqual([previous])
         expect(history[second]).toEqual([])
         expect(tracker._restoringState).toBe(false)
-      }
+      },
     )
 
     it.for([false, undefined])(
@@ -2187,7 +2193,7 @@ describe('ChangeTracker', () => {
         const tracker = createTracker(current)
         tracker.undoQueue.push(earlier, previous)
         vi.mocked(app.loadGraphData).mockImplementationOnce(
-          () => new Promise((resolve) => setTimeout(() => resolve(result), 5))
+          () => new Promise((resolve) => setTimeout(() => resolve(result), 5)),
         )
 
         const requests = Promise.all([tracker.undo(), tracker.undo()])
@@ -2202,12 +2208,12 @@ describe('ChangeTracker', () => {
         expect(tracker.undoQueue).toEqual([earlier])
         expect(tracker.redoQueue).toEqual([current])
         expect(tracker._restoringState).toBe(false)
-      }
+      },
     )
 
     it.for([
       { direction: 'undo', reverse: 'redo' },
-      { direction: 'redo', reverse: 'undo' }
+      { direction: 'redo', reverse: 'undo' },
     ] as const)(
       'processes a queued $direction after the pending restore rejects',
       async ({ direction, reverse }) => {
@@ -2221,18 +2227,18 @@ describe('ChangeTracker', () => {
 
         const results = await Promise.allSettled([
           tracker[direction](),
-          tracker[direction]()
+          tracker[direction](),
         ])
 
         expect(results).toEqual([
           { status: 'rejected', reason: error },
-          { status: 'fulfilled', value: undefined }
+          { status: 'fulfilled', value: undefined },
         ])
         expect(tracker.activeState).toEqual(previous)
         expect(history[direction]).toEqual([])
         expect(history[reverse]).toEqual([current])
         expect(tracker._restoringState).toBe(false)
-      }
+      },
     )
 
     it('serializes distinct workflow requests after a pending Undo', async () => {
@@ -2303,7 +2309,7 @@ describe('ChangeTracker', () => {
         expect(tracker.redoQueue).toEqual([])
         expect(api.dispatchCustomEvent).not.toHaveBeenCalled()
         expect(tracker._restoringState).toBe(false)
-      }
+      },
     )
 
     it('preserves state and history when restoration rejects', async () => {
@@ -2329,22 +2335,22 @@ describe('ChangeTracker', () => {
         reverse: 'redo',
         restoresSaved: true,
         restoredValue: 1,
-        modified: false
+        modified: false,
       },
       {
         direction: 'redo',
         reverse: 'undo',
         restoresSaved: true,
         restoredValue: 1,
-        modified: false
+        modified: false,
       },
       {
         direction: 'undo',
         reverse: 'redo',
         restoresSaved: false,
         restoredValue: 3,
-        modified: true
-      }
+        modified: true,
+      },
     ] as const)(
       'tracks unsaved changes after $direction normalizes a node (saved target: $restoresSaved)',
       async ({ direction, reverse, restoredValue, modified }) => {
@@ -2361,7 +2367,7 @@ describe('ChangeTracker', () => {
         const workflow = useWorkflowStore().activeWorkflow
         assert.exists(workflow)
         vi.mocked(useWorkflowStore().getWorkflowByPath).mockReturnValue(
-          workflow
+          workflow,
         )
         const history = { undo: tracker.undoQueue, redo: tracker.redoQueue }
         history[direction].push(restored)
@@ -2381,7 +2387,7 @@ describe('ChangeTracker', () => {
         await tracker[reverse]()
         expect(tracker.activeState).toEqual(current)
         expect(workflow.isModified).toBe(true)
-      }
+      },
     )
 
     it('dispatches autoQueueGraphChanged for a data change in both directions', async () => {
@@ -2397,7 +2403,7 @@ describe('ChangeTracker', () => {
       expect(tracker.activeState).toEqual(initial)
       expect(tracker.redoQueue).toEqual([changed])
       expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
-        'autoQueueGraphChanged'
+        'autoQueueGraphChanged',
       )
 
       vi.mocked(api.dispatchCustomEvent).mockClear()
@@ -2406,7 +2412,7 @@ describe('ChangeTracker', () => {
       expect(tracker.activeState).toEqual(changed)
       expect(tracker.undoQueue).toEqual([initial])
       expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
-        'autoQueueGraphChanged'
+        'autoQueueGraphChanged',
       )
     })
 
@@ -2437,7 +2443,12 @@ describe('ChangeTracker', () => {
 
     it.for([
       ['first', null, createState(), { hasFirst: false, hasSecond: true }],
-      ['second', createState(), undefined, { hasFirst: true, hasSecond: false }]
+      [
+        'second',
+        createState(),
+        undefined,
+        { hasFirst: true, hasSecond: false },
+      ],
     ] as const)(
       'reports and returns false when the %s state is missing',
       ([, a, b, context]) => {
@@ -2446,16 +2457,16 @@ describe('ChangeTracker', () => {
         expect(mockAssert).toHaveBeenCalledWith(
           false,
           'ChangeTracker.graphEqual() called with a missing state',
-          { method: 'ChangeTracker.graphEqual', ...context }
+          { method: 'ChangeTracker.graphEqual', ...context },
         )
-      }
+      },
     )
 
     it('reports once and returns false when a state has no nodes array', () => {
       const state = createState(1)
       // Truncated JSON can arrive without a nodes array at runtime.
       const withoutNodes = Object.assign(structuredClone(state), {
-        nodes: undefined as never
+        nodes: undefined as never,
       })
 
       expect(ChangeTracker.graphEqual(state, withoutNodes)).toBe(false)
@@ -2467,8 +2478,8 @@ describe('ChangeTracker', () => {
         {
           method: 'ChangeTracker.graphEqual:nodes',
           firstHasNodes: true,
-          secondHasNodes: false
-        }
+          secondHasNodes: false,
+        },
       )
     })
 
@@ -2495,7 +2506,7 @@ describe('ChangeTracker', () => {
       const state = await createSubgraphState()
       state.links = [
         [1, 1, 0, 2, 0, 'CLIP'],
-        [2, 1, 1, 2, 1, 'MODEL']
+        [2, 1, 1, 2, 1, 'MODEL'],
       ]
       const reordered = structuredClone(state)
       reordered.links?.reverse()
@@ -2526,7 +2537,7 @@ describe('ChangeTracker', () => {
         initialState: null,
         activeState: null,
         originalContent: null,
-        isModified: false
+        isModified: false,
       })
       vi.mocked(useWorkflowStore().getWorkflowByPath).mockReturnValue(workflow)
       return workflow
@@ -2563,8 +2574,8 @@ describe('ChangeTracker', () => {
           isPersisted: true,
           isTemporary: false,
           originalContentKind: 'unavailable',
-          isActive: true
-        }
+          isActive: true,
+        },
       )
     })
   })
@@ -2609,7 +2620,7 @@ describe('ChangeTracker', () => {
     it('is a full no-op and calls assert when called on inactive tracker', () => {
       const tracker = createTracker()
       useWorkflowStore().activeWorkflow = fromPartial({
-        changeTracker: {}
+        changeTracker: {},
       })
 
       tracker.deactivate()
@@ -2618,7 +2629,7 @@ describe('ChangeTracker', () => {
       expect(useNodeOutputStore().snapshotOutputs).not.toHaveBeenCalled()
       expect(mockAssert).toHaveBeenCalledWith(
         false,
-        'ChangeTracker.deactivate() called on inactive tracker'
+        'ChangeTracker.deactivate() called on inactive tracker',
       )
     })
   })
@@ -2627,7 +2638,7 @@ describe('ChangeTracker', () => {
     function deactivateWithNavigation(navigation: string[]) {
       const tracker = createTracker(createState(1))
       vi.mocked(useSubgraphNavigationStore().exportState).mockReturnValue(
-        navigation
+        navigation,
       )
       tracker.deactivate()
       return tracker
@@ -2641,7 +2652,7 @@ describe('ChangeTracker', () => {
       vi.mocked(useSubgraphNavigationStore().restoreState).mockImplementation(
         (navigation) => {
           restoredNavigation = [...navigation]
-        }
+        },
       )
 
       tracker.restore()
@@ -2660,7 +2671,7 @@ describe('ChangeTracker', () => {
       vi.mocked(useSubgraphNavigationStore().restoreState).mockImplementation(
         (navigation) => {
           restoredNavigation = [...navigation]
-        }
+        },
       )
 
       tracker.restore()
@@ -2690,7 +2701,7 @@ describe('ChangeTracker', () => {
       vi.mocked(useSubgraphNavigationStore().restoreState).mockImplementation(
         (navigation) => {
           restoredNavigation = [...navigation]
-        }
+        },
       )
 
       tracker.restore()
@@ -2715,7 +2726,7 @@ describe('ChangeTracker', () => {
       const tracker = createTracker()
       const original = tracker.activeState
       useWorkflowStore().activeWorkflow = fromPartial({
-        changeTracker: {}
+        changeTracker: {},
       })
 
       tracker.prepareForSave()
@@ -2761,8 +2772,8 @@ describe('ChangeTracker', () => {
           .mock.calls.filter(
             ([message]) =>
               message ===
-              'checkState() is deprecated — use captureCanvasState() instead.'
-          )
+              'checkState() is deprecated — use captureCanvasState() instead.',
+          ),
       ).toHaveLength(1)
     })
   })
@@ -2791,7 +2802,7 @@ describe('ChangeTracker', () => {
     function recordNodeHistory(nodeId: LGraphNode['id']) {
       const scope = {
         rootGraphId: app.rootGraph.id,
-        widgetId: widgetId(app.rootGraph.id, nodeId, 'bboxes')
+        widgetId: widgetId(app.rootGraph.id, nodeId, 'bboxes'),
       }
       useWidgetHistoryStore().record(scope, [])
       return () => useWidgetHistoryStore().canUndo(scope)
@@ -2800,7 +2811,7 @@ describe('ChangeTracker', () => {
     function stateWith(
       nodeId: LGraphNode['id'],
       values: { width: number; bboxes: unknown[] },
-      pos: [number, number] = [0, 0]
+      pos: [number, number] = [0, 0],
     ): ComfyWorkflowJSON {
       const state = createState()
       state.nodes = [
@@ -2816,8 +2827,8 @@ describe('ChangeTracker', () => {
           outputs: [],
           properties: {},
           widgets_values: [values.width, values.bboxes],
-          widgets_values_named: { ...values }
-        }
+          widgets_values_named: { ...values },
+        },
       ]
       return state
     }
@@ -2836,7 +2847,7 @@ describe('ChangeTracker', () => {
       const crop = useBoundingBoxWidget()(node, {
         type: 'BOUNDING_BOX',
         name: 'crop_region',
-        component: 'ImageCrop'
+        component: 'ImageCrop',
       })
       const field = (name: string) => {
         const widget = node.widgets?.find((w) => w.name === name)
@@ -2904,7 +2915,7 @@ describe('ChangeTracker', () => {
       expect(tracker.activeState).toEqual(edited)
       expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
         'graphChanged',
-        edited
+        edited,
       )
     })
 
@@ -2915,7 +2926,7 @@ describe('ChangeTracker', () => {
       const movedAndEdited = stateWith(
         id,
         { width: 512, bboxes: [regionA] },
-        [50, 50]
+        [50, 50],
       )
       const tracker = createTracker(initial)
       mockCanvasState(moved)
@@ -2926,7 +2937,7 @@ describe('ChangeTracker', () => {
       await tracker.undo()
 
       expect(loadedState()).toEqual(
-        stateWith(id, { width: 512, bboxes: [regionA] })
+        stateWith(id, { width: 512, bboxes: [regionA] }),
       )
       expect(tracker.redoQueue).toEqual([movedAndEdited])
     })
@@ -2944,7 +2955,7 @@ describe('ChangeTracker', () => {
       node.pos = [50, 50]
       const backgroundRegion = {
         ...regionA,
-        metadata: { type: 'obj', text: '', desc: '', palette: [] }
+        metadata: { type: 'obj', text: '', desc: '', palette: [] },
       } satisfies BoundingBox
       node.addWidget('number', 'width', 512, null)
       node.addWidget('boundingboxes', 'bboxes', [backgroundRegion], null)
@@ -2953,20 +2964,20 @@ describe('ChangeTracker', () => {
       const current = stateWith(
         id,
         { width: 512, bboxes: [backgroundRegion] },
-        [50, 50]
+        [50, 50],
       )
       const tracker = new ChangeTracker(
         fromPartial({ path: '/test/background.json', graph }),
-        current
+        current,
       )
       tracker.undoQueue.push(initial)
       const liveScope = {
         rootGraphId: graph.id,
-        widgetId: widgetId(graph.id, id, 'bboxes')
+        widgetId: widgetId(graph.id, id, 'bboxes'),
       }
       const removedScope = {
         rootGraphId: graph.id,
-        widgetId: widgetId(graph.id, toNodeId(99), 'bboxes')
+        widgetId: widgetId(graph.id, toNodeId(99), 'bboxes'),
       }
       const histories = useWidgetHistoryStore()
       histories.record(liveScope, [])
@@ -2983,12 +2994,12 @@ describe('ChangeTracker', () => {
       expect(dispatchedEventNames()).not.toContain('graphChanged')
       expectAutoQueueGraphChangedNotDispatched()
       expect(tracker.activeState).toEqual(
-        stateWith(id, { width: 512, bboxes: [backgroundRegion] })
+        stateWith(id, { width: 512, bboxes: [backgroundRegion] }),
       )
       expect([
         histories.canUndo(liveScope),
         histories.canUndo(removedScope),
-        visibleHistory()
+        visibleHistory(),
       ]).toEqual([true, false, true])
       expect(activeTracker.activeState).toEqual(visible)
     })
@@ -3032,7 +3043,7 @@ describe('ChangeTracker', () => {
       await tracker.redo()
 
       expect(loadedState()).toEqual(
-        stateWith(id, { width: 512, bboxes: [regionA] }, [50, 50])
+        stateWith(id, { width: 512, bboxes: [regionA] }, [50, 50]),
       )
     })
 
@@ -3074,7 +3085,7 @@ describe('ChangeTracker', () => {
     it.for<[string, () => HTMLElement]>([
       ['a reka dialog', createRekaDialog],
       ['a native dialog', createNativeDialog],
-      ['a legacy comfy modal', createLegacyComfyModal]
+      ['a legacy comfy modal', createLegacyComfyModal],
     ])('does not undo while %s is open', async ([, createModal]) => {
       const previousState = createState(1)
       const currentState = createState(2)
@@ -3086,7 +3097,7 @@ describe('ChangeTracker', () => {
       try {
         ChangeTracker.init()
         window.dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'z', ctrlKey: true })
+          new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }),
         )
         await vi.runAllTimersAsync()
 
@@ -3107,7 +3118,7 @@ describe('ChangeTracker', () => {
       assert(graphId, 'canvas graph missing')
       const scope = {
         rootGraphId: app.rootGraph.id,
-        widgetId: widgetId(graphId, toNodeId(7), 'mask')
+        widgetId: widgetId(graphId, toNodeId(7), 'mask'),
       }
       const store = useWidgetHistoryStore()
       const travel = vi.fn()
@@ -3115,8 +3126,8 @@ describe('ChangeTracker', () => {
         store.registerTraveler({
           scope: () => scope,
           canTravel: () => store.canUndo(scope),
-          travel
-        })
+          travel,
+        }),
       )
       store.record(scope, 'before')
       const node = document.createElement('div')
@@ -3130,7 +3141,7 @@ describe('ChangeTracker', () => {
       const event = new KeyboardEvent('keydown', {
         key: 'z',
         ctrlKey: true,
-        cancelable: true
+        cancelable: true,
       })
       window.dispatchEvent(event)
       await vi.runAllTimersAsync()

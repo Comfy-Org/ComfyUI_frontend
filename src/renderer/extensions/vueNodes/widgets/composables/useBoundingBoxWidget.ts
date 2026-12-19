@@ -3,17 +3,17 @@ import type {
   IBaseWidget,
   IBoundingBoxWidget,
   IImageCropWidget,
-  INumericWidget
+  INumericWidget,
 } from '@comfyorg/graph-model/widgets'
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import type {
   BoundingBoxInputSpec,
-  InputSpec as InputSpecV2
+  InputSpec as InputSpecV2,
 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 
 function isBoundingBoxLikeWidget(
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): widget is IBoundingBoxWidget | IImageCropWidget {
   return widget.type === 'boundingbox' || widget.type === 'imagecrop'
 }
@@ -25,7 +25,7 @@ function isNumericWidget(widget: IBaseWidget): widget is INumericWidget {
 export const useBoundingBoxWidget = (): ComfyWidgetConstructorV2 => {
   return (
     node: LGraphNode,
-    inputSpec: InputSpecV2
+    inputSpec: InputSpecV2,
   ): IBoundingBoxWidget | IImageCropWidget => {
     const spec = inputSpec as BoundingBoxInputSpec
     const { name, component } = spec
@@ -33,7 +33,7 @@ export const useBoundingBoxWidget = (): ComfyWidgetConstructorV2 => {
       x: 0,
       y: 0,
       width: 512,
-      height: 512
+      height: 512,
     }
 
     const widgetType = component === 'ImageCrop' ? 'imagecrop' : 'boundingbox'
@@ -54,7 +54,7 @@ export const useBoundingBoxWidget = (): ComfyWidgetConstructorV2 => {
           }
         }
       },
-      { hideInPanel: true }
+      { hideInPanel: true },
     )
 
     if (!isBoundingBoxLikeWidget(rawWidget)) {
@@ -80,8 +80,8 @@ export const useBoundingBoxWidget = (): ComfyWidgetConstructorV2 => {
           step2: 1,
           precision: 0,
           serialize: false,
-          surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' }
-        }
+          surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' },
+        },
       )
 
       if (!isNumericWidget(subWidget)) {

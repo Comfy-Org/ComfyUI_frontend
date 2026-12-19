@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 const PIN_HOTKEY = 'p'
@@ -8,7 +8,7 @@ const PIN_INDICATOR = '[data-testid="node-pin-indicator"]'
 
 test.describe('Vue Node Pin', { tag: '@vue-nodes' }, () => {
   test('should toggle pin only on selected nodes with hotkey', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page.getByText('Load Checkpoint').click()
     await comfyPage.page.getByText('KSampler').click({ modifiers: ['Control'] })
@@ -34,7 +34,7 @@ test.describe('Vue Node Pin', { tag: '@vue-nodes' }, () => {
 
   test('should not allow dragging pinned nodes', async ({
     comfyMouse,
-    comfyPage
+    comfyPage,
   }) => {
     const checkpointNodeHeader = comfyPage.page.getByText('Load Checkpoint')
     await checkpointNodeHeader.click()

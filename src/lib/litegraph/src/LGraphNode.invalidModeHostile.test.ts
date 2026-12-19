@@ -26,8 +26,8 @@ it('reports only the first rejected mode, even when its constructor getter throw
       errorType: 'invalid_node_mode',
       context: expect.objectContaining({
         valueType: 'object',
-        valueConstructor: undefined
-      })
-    })
+        valueConstructor: undefined,
+      }),
+    }),
   )
 })

@@ -6,7 +6,7 @@ import type { InteriorNodeRoute } from './agentSubgraphDefinitions'
 import {
   docAdmitsInteriorHost,
   docHoldsInteriorNode,
-  readSubgraphInteriorTypes
+  readSubgraphInteriorTypes,
 } from './agentSubgraphDefinitions'
 import type { BatchOutcome } from './opSender'
 
@@ -32,7 +32,7 @@ interface SentOp {
 class SentInteriorOps {
   private readonly sent = {
     add_node: new Map<string, SentOp>(),
-    delete_node: new Map<string, SentOp>()
+    delete_node: new Map<string, SentOp>(),
   }
 
   note(kind: SentKind, nodeId: string, hostId: string, opId: string): void {
@@ -68,7 +68,7 @@ function isOwnIdOnly(doc: Y.Doc, route: InteriorNodeRoute): boolean {
 }
 
 function isInteriorNodeOp(
-  op: Op
+  op: Op,
 ): op is Extract<Op, { op: SentKind }> & { path: [string] } {
   return (
     (op.op === 'add_node' || op.op === 'delete_node') && op.path?.length === 1
@@ -91,7 +91,7 @@ export function createUnechoedInteriorAdds(): UnechoedInteriorAdds {
     const present = docHoldsInteriorNode(
       doc,
       route.definitionId,
-      route.interiorNodeId
+      route.interiorNodeId,
     )
     if (
       add.followsDeleteOpId !== undefined &&
@@ -118,7 +118,7 @@ export function createUnechoedInteriorAdds(): UnechoedInteriorAdds {
           operation.op,
           String(operation.node_id),
           operation.path[0],
-          operation.op_id
+          operation.op_id,
         )
       }
       settledBeforeNoted.clear()
@@ -159,6 +159,6 @@ export function createUnechoedInteriorAdds(): UnechoedInteriorAdds {
         docAdmitsInteriorHost(doc, route.hostId, route.definitionId) &&
         isOwnIdOnly(doc, route)
       )
-    }
+    },
   }
 }
