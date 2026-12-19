@@ -425,10 +425,9 @@ function requireActiveStateForSave(
 async function loadStoredWorkflowContent(
   workflow: ComfyWorkflow,
   runtime: WorkflowRuntime,
-  force: boolean,
   loadUserData: () => Promise<unknown>
 ): Promise<void> {
-  if (workflow.isTemporary || (!force && workflow.content !== null)) {
+  if (workflow.isTemporary) {
     await loadUserData()
     return
   }
@@ -586,7 +585,7 @@ export class ComfyWorkflow extends UserFile {
           ? readUsableDraft(runtime, this)
           : null
 
-      await loadStoredWorkflowContent(this, runtime, force, () =>
+      await loadStoredWorkflowContent(this, runtime, () =>
         super.load({ force })
       )
 
@@ -616,16 +615,6 @@ export class ComfyWorkflow extends UserFile {
       if (content) this.storedGraphId = parseGraphId(content) ?? null
     }
     return this.storedGraphId ?? undefined
-  }
-
-  async readStoredContent(): Promise<void> {
-    await loadStoredWorkflowContent(this, workflowRuntime(), false, () =>
-      super.load()
-    )
-    if (this.changeTracker) return
-    const content = readDraftContent(this) ?? this.originalContent ?? ''
-    this.storedGraphId = parseGraphId(content) ?? null
-    super.unload()
   }
 
   /** Take ownership of `graph`, disposing any previously owned instance. */

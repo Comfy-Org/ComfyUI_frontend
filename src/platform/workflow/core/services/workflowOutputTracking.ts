@@ -21,11 +21,7 @@ function deliverJobOutputs(jobId: JobId) {
   const job = executionStore.queuedJobs[jobId]
   if (!(jobId in executionStore.queuedJobs) || !job.outputs) return
   const workflow = executionStore.outputOwnerFor(jobId)
-  if (!workflow) return
-  if (workflow.changeTracker) {
-    applyJobOutputs(workflow, job)
-    return
-  }
+  if (!workflow || workflow.changeTracker?.nodeOutputs) return
   void useWorkflowService()
     .loadWorkflowInBackground(workflow)
     .then(() => {

@@ -312,14 +312,14 @@ describe('executionStore workflow ownership', () => {
   })
 
   describe("the tab that keeps a job's outputs", () => {
-    it('is found by reading an undrafted tab once tabs are restored', async () => {
+    it('is found by loading an undrafted tab once tabs are restored', async () => {
       const unread = createMockLoadedWorkflow({
         path: 'workflows/unread.json',
         changeTracker: null,
         graphId: undefined,
-        readStoredContent: vi.fn(async () => {
+        load: vi.fn(async () =>
           Object.assign(unread, { graphId: 'unread-graph-id' })
-        })
+        )
       })
       openTabs(unread)
       store.registerJobWorkflowIdMapping('job-at-load', 'unread-graph-id')
@@ -331,8 +331,7 @@ describe('executionStore workflow ownership', () => {
       await expect
         .poll(() => toRaw(store.outputOwnerFor('job-at-load')))
         .toBe(unread)
-      expect(unread.readStoredContent).toHaveBeenCalledOnce()
-      expect(unread.changeTracker).toBeNull()
+      expect(unread.load).toHaveBeenCalledOnce()
     })
 
     it('is none once the tab is closed', () => {

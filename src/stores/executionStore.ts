@@ -15,6 +15,7 @@ import type {
   WorkflowExecutionFailureReason,
   WorkflowExecutionIntent
 } from '@comfyorg/telemetry/types'
+import { UnreadableWorkflowError } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type {
@@ -720,11 +721,11 @@ export const useExecutionStore = defineStore('execution', () => {
   function recordJobIdsAtLoad(jobIds: Iterable<JobId>) {
     if (jobIdsAtLoad) return
     jobIdsAtLoad = new Set(jobIds)
-    if (jobIdsAtLoad.size) void readUndraftedTabs()
+    if (jobIdsAtLoad.size) void loadUndraftedTabs()
     else tabGraphIdsSettled = true
   }
 
-  async function readUndraftedTabs() {
+  async function loadUndraftedTabs() {
     await until(() => workflowStore.tabsRestored).toBe(true)
     await Promise.all(
       workflowStore.openWorkflows
@@ -735,12 +736,13 @@ export const useExecutionStore = defineStore('execution', () => {
             workflow.graphId === undefined
         )
         .map((workflow) =>
-          workflow.readStoredContent().catch((error: unknown) =>
+          workflow.load().catch((error: unknown) => {
+            if (error instanceof UnreadableWorkflowError) return
             reportError(error, {
               surface: 'graph',
               errorType: 'workflow_load_failure'
             })
-          )
+          })
         )
     )
     tabGraphIdsSettled = true
