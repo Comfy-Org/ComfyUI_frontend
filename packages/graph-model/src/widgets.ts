@@ -704,6 +704,8 @@ export interface IBaseWidget<
    * This callback is operated early in the pointerdown logic; actions that prevent it from firing are:
    * - `Ctrl + Drag` Multi-select
    * - `Alt + Click/Drag` Clone node
+   *
+   * On Vue nodes this is not called for a DOM widget; a DOM widget that defines it becomes a drag handle for its node.
    * @param pointer The CanvasPointer handling this event
    * @param node The node this widget belongs to
    * @param canvas The LGraphCanvas where this event originated

@@ -43,13 +43,17 @@ onMounted(() => {
 onUpdated(mountWidgetElement)
 whenever(() => !canvasStore.linearMode, mountWidgetElement)
 watch(owner, mountWidgetElement, { flush: 'post' })
+
+function stopUnlessDragHandle(event: PointerEvent) {
+  if (!findDOMWidget()?.onPointerDown) event.stopPropagation()
+}
 </script>
 <template>
   <div
     ref="domEl"
     class="flex flex-col *:flex-1"
-    @pointerdown.stop
-    @pointermove.stop
-    @pointerup.stop
+    @pointerdown="stopUnlessDragHandle"
+    @pointermove="stopUnlessDragHandle"
+    @pointerup="stopUnlessDragHandle"
   />
 </template>

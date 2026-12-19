@@ -3,7 +3,7 @@ import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { app } from '@/scripts/app'
 import { render, screen } from '@testing-library/vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 vi.mock(import('@/scripts/app'))
 
@@ -35,9 +35,15 @@ function addRootNode(): LGraphNode {
   return node
 }
 
-function resolveDomWidgetOn(host: LGraphNode, element: HTMLElement) {
+function resolveDomWidgetOn(
+  host: LGraphNode,
+  element: HTMLElement,
+  hooks: { onPointerDown?: () => boolean } = {}
+) {
   resolveMock.mockImplementation((node) =>
-    node === host ? { node, widget: { element, name: 'dom' } } : undefined
+    node === host
+      ? { node, widget: { element, name: 'dom', ...hooks } }
+      : undefined
   )
 }
 
@@ -46,9 +52,12 @@ describe('WidgetDOM', () => {
     isDOMWidgetMock.mockReturnValue(true)
   })
 
-  function mountWithWidget(domElement: HTMLElement) {
+  function mountWithWidget(
+    domElement: HTMLElement,
+    hooks: { onPointerDown?: () => boolean } = {}
+  ) {
     const host = addRootNode()
-    resolveDomWidgetOn(host, domElement)
+    resolveDomWidgetOn(host, domElement, hooks)
     return render(WidgetDOM, {
       props: {
         widgetId: registerTestWidget({
@@ -145,4 +154,43 @@ describe('WidgetDOM', () => {
     const root = container.firstElementChild as HTMLElement
     expect(root).toBeVisible()
   })
+
+  function escapesWidget(
+    hooks: { onPointerDown?: () => boolean },
+    type: string
+  ) {
+    const hosted = document.createElement('div')
+    mountWithWidget(hosted, hooks)
+    const escaped = vi.fn()
+    const listening = new AbortController()
+    onTestFinished(() => listening.abort())
+    document.addEventListener(type, escaped, listening)
+
+    hosted.dispatchEvent(new PointerEvent(type, { bubbles: true }))
+
+    return escaped.mock.calls.length === 1
+  }
+
+  it.for(['pointerdown', 'pointermove', 'pointerup'])(
+    'lets %s from a widget with onPointerDown bubble out of the widget',
+    (type) => {
+      expect(
+        escapesWidget(
+          {
+            onPointerDown() {
+              return true
+            }
+          },
+          type
+        )
+      ).toBe(true)
+    }
+  )
+
+  it.for(['pointerdown', 'pointermove', 'pointerup'])(
+    'keeps %s inside a widget without onPointerDown',
+    (type) => {
+      expect(escapesWidget({}, type)).toBe(false)
+    }
+  )
 })
