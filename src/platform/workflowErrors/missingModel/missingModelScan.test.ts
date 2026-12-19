@@ -1,8 +1,11 @@
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ComboWidgetInventoryStatus } from '@/core/graph/widgets/comboWidgetInventory'
+import type {
+  ComboWidgetInventory,
+  ComboWidgetInventoryStatus
+} from '@/core/graph/widgets/comboWidgetInventory'
 import { registerComboWidgetInventory } from '@/core/graph/widgets/comboWidgetInventory'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
@@ -28,6 +31,7 @@ import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { createMockNodeInputSlot } from '@/utils/__tests__/litegraphTestUtils'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 
 vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => {
   type TestNode = LGraphNode & {
@@ -59,6 +63,8 @@ vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => {
     collectAllNodes: (graph: TestGraph) => graph._testNodes,
     getExecutionIdByNode: (_graph: unknown, node: TestNode) =>
       node._testExecutionId ?? String(node.id),
+    getNodeByExecutionId: (graph: TestGraph, executionId: string) =>
+      findNodeByExecutionId(graph, executionId) ?? null,
     isAncestorPathActive,
     isExecutionPathActive: (graph: TestGraph, executionId: string) => {
       const node = findNodeByExecutionId(graph, executionId)
@@ -139,7 +145,11 @@ function makeNestedPromotedModelGraph({
   innerMode = 0,
   innerExecutionId = '65:77',
   sourceOptions = ['existing_model.safetensors'],
-  sourceValue = 'stale_model.safetensors'
+  sourceValue = 'stale_model.safetensors',
+  sourceInventory,
+  secondLeafExecutionId,
+  outerExecutionId = '65',
+  extraNodes = []
 }: {
   hostValue?: string
   leafActiveExecutionIds?: string[]
@@ -148,10 +158,16 @@ function makeNestedPromotedModelGraph({
   innerExecutionId?: string
   sourceOptions?: string[]
   sourceValue?: string
+  sourceInventory?: ComboWidgetInventory
+  secondLeafExecutionId?: string
+  outerExecutionId?: string
+  extraNodes?: LGraphNode[]
 } = {}): LGraph {
   const outerLinkId = toLinkId(12)
   const innerLinkId = toLinkId(13)
   const sourceWidget = makeComboWidget('ckpt_name', sourceValue, sourceOptions)
+  if (sourceInventory)
+    registerComboWidgetInventory(sourceWidget, sourceInventory)
   const sourceInput = createMockNodeInputSlot({
     name: 'ckpt_name',
     link: innerLinkId
@@ -173,6 +189,11 @@ function makeNestedPromotedModelGraph({
       input === leafNode.inputs[0] ? sourceWidget : undefined
   })
 
+  const secondLinkId = toLinkId(14)
+  const secondLeaf = secondLeafExecutionId
+    ? makePromotedLeaf(43, sourceWidget, secondLinkId, secondLeafExecutionId)
+    : undefined
+
   const innerWidgetId = widgetId('graph', toNodeId(77), 'inner_ckpt')
   const innerInput = createMockNodeInputSlot({
     name: 'inner_ckpt',
@@ -193,17 +214,24 @@ function makeNestedPromotedModelGraph({
         : undefined,
     subgraph: {
       inputNode: {
-        slots: [{ name: 'inner_ckpt', linkIds: [innerLinkId] }]
+        slots: [
+          {
+            name: 'inner_ckpt',
+            linkIds: secondLeaf ? [innerLinkId, secondLinkId] : [innerLinkId]
+          }
+        ]
       },
-      getLink: (id: number) =>
-        id === innerLinkId
-          ? {
-              resolve: () => ({
-                inputNode: leafNode,
-                input: leafNode.inputs[0]
-              })
-            }
-          : null,
+      getLink: (id: number) => {
+        const leaf =
+          id === innerLinkId
+            ? leafNode
+            : id === secondLinkId
+              ? secondLeaf
+              : null
+        return leaf
+          ? { resolve: () => ({ inputNode: leaf, input: leaf.inputs[0] }) }
+          : null
+      },
       getNodeById: (id: string | number) =>
         String(id) === String(leafNode.id) ? leafNode : null
     },
@@ -250,11 +278,36 @@ function makeNestedPromotedModelGraph({
       getNodeById: (id: string | number) =>
         String(id) === String(innerNode.id) ? innerNode : null
     },
-    _testExecutionId: '65'
+    _testExecutionId: outerExecutionId
   })
   stampInputConnectivity(outerNode)
 
-  return makeGraph([outerNode, innerNode, leafNode])
+  return makeGraph([
+    ...extraNodes,
+    outerNode,
+    innerNode,
+    leafNode,
+    ...(secondLeaf ? [secondLeaf] : [])
+  ])
+}
+
+function makePromotedLeaf(
+  id: number,
+  widget: IBaseWidget,
+  linkId: ReturnType<typeof toLinkId>,
+  executionId: string
+): LGraphNode {
+  const input = createMockNodeInputSlot({ name: widget.name, link: linkId })
+  const leaf = makeNode(id, 'CheckpointLoaderSimple', [widget], executionId)
+  return Object.assign(leaf, {
+    inputs: [input],
+    isSubgraphNode: () => false,
+    isInputConnected: (slot: number) => slot === 0,
+    getSlotFromWidget: (candidate: IBaseWidget | undefined) =>
+      candidate === widget ? leaf.inputs[0] : undefined,
+    getWidgetFromSlot: (slot: INodeInputSlot | undefined) =>
+      slot === leaf.inputs[0] ? widget : undefined
+  })
 }
 
 const noAssetSupport = () => false
@@ -2294,7 +2347,8 @@ describe('remote combo inventory', () => {
       waitForSettled: () => settled
     })
     const node = makeNode(1, 'RemoteFileNode', [widget])
-    const graph = makeGraph([node])
+    const nodes = [node]
+    const graph = makeGraph(nodes)
     const settle = (status: ComboWidgetInventoryStatus, options: string[]) => {
       widget.options.values = options
       inventory.status = status
@@ -2304,6 +2358,8 @@ describe('remote combo inventory', () => {
       node,
       widget,
       settle,
+      removeNode: () => nodes.splice(0),
+      addNode: (replacement: LGraphNode) => nodes.push(replacement),
       scan: () => scanNodeModelCandidates(graph, node, noAssetSupport)
     }
   }
@@ -2363,6 +2419,191 @@ describe('remote combo inventory', () => {
     settle('ready', ['other.safetensors'])
     await verifying
 
+    expect(candidates[0].isMissing).toBeUndefined()
+  })
+
+  it('leaves the widget of a node removed before its inventory settles untouched', async () => {
+    const { widget, settle, scan, removeNode } = makeRemoteCombo(
+      'sub\\selected.safetensors'
+    )
+    const candidates = scan()
+    removeNode()
+
+    const verifying = verifyAssetSupportedCandidates(candidates)
+    settle('ready', ['sub/selected.safetensors'])
+    await verifying
+
+    expect(widget.value).toBe('sub\\selected.safetensors')
+    expect(candidates[0].isMissing).toBeUndefined()
+  })
+
+  it('leaves the old widget untouched when a new node reuses its execution ID', async () => {
+    const { widget, settle, scan, removeNode, addNode } = makeRemoteCombo(
+      'sub\\selected.safetensors'
+    )
+    const candidates = scan()
+    removeNode()
+    addNode(
+      makeNode(1, 'RemoteFileNode', [
+        makeComboWidget('file_name', 'sub\\selected.safetensors')
+      ])
+    )
+
+    const verifying = verifyAssetSupportedCandidates(candidates)
+    settle('ready', ['sub/selected.safetensors'])
+    await verifying
+
+    expect(widget.value).toBe('sub\\selected.safetensors')
+    expect(candidates[0].isMissing).toBeUndefined()
+  })
+
+  it('corrects a shared definition value while a later host stays active', async () => {
+    const widget = makeComboWidget('file_name', 'sub\\selected.safetensors')
+    const inventory: { status: ComboWidgetInventoryStatus } = {
+      status: 'loading'
+    }
+    let release = () => {}
+    const settled = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    registerComboWidgetInventory(widget, {
+      getStatus: () => inventory.status,
+      waitForSettled: () => settled
+    })
+    const firstHost = makeNode(3, 'SharedHost')
+    const secondHost = makeNode(7, 'SharedHost')
+    const interior = Object.assign(
+      makeNode(5, 'RemoteFileNode', [widget], '3:5'),
+      { _testActiveExecutionIds: ['7:5'] }
+    )
+    const graph = makeGraph([firstHost, secondHost, interior])
+    const candidates = scanNodeModelCandidates(graph, interior, noAssetSupport)
+    firstHost.mode = 4
+
+    const verifying = verifyAssetSupportedCandidates(candidates)
+    widget.options.values = ['sub/selected.safetensors']
+    inventory.status = 'ready'
+    release()
+    await verifying
+
+    expect(widget.value).toBe('sub/selected.safetensors')
+  })
+
+  it('corrects a promoted host value through a consumer that became active after the scan', async () => {
+    const outerWidgetId = widgetId('graph', toNodeId(65), 'outer_ckpt')
+    let release = () => {}
+    const settled = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const inventory: { status: ComboWidgetInventoryStatus } = {
+      status: 'loading'
+    }
+    const sourceOptions: string[] = []
+    const graph = makeNestedPromotedModelGraph({
+      hostValue: 'sub\\selected.safetensors',
+      sourceOptions,
+      sourceInventory: {
+        getStatus: () => inventory.status,
+        waitForSettled: () => settled
+      },
+      secondLeafExecutionId: '65:77:43'
+    })
+    const scannedConsumer = getNodeByExecutionId(graph, '65:77:42')
+    const laterConsumer = getNodeByExecutionId(graph, '65:77:43')
+    const host = getNodeByExecutionId(graph, '65')
+    assert.exists(scannedConsumer)
+    assert.exists(laterConsumer)
+    assert.exists(host)
+    laterConsumer.mode = 2
+    const candidates = scanNodeModelCandidates(graph, host, noAssetSupport)
+    laterConsumer.mode = 0
+    scannedConsumer.mode = 2
+
+    const verifying = verifyAssetSupportedCandidates(candidates)
+    sourceOptions.push('sub/selected.safetensors')
+    inventory.status = 'ready'
+    release()
+    await verifying
+
+    expect(useWidgetValueStore().getWidget(outerWidgetId)?.value).toBe(
+      'sub/selected.safetensors'
+    )
+  })
+
+  it('corrects a nested promoted host value after the first owning host is bypassed', async () => {
+    const outerWidgetId = widgetId('graph', toNodeId(65), 'outer_ckpt')
+    let release = () => {}
+    const settled = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const inventory: { status: ComboWidgetInventoryStatus } = {
+      status: 'loading'
+    }
+    const sourceOptions: string[] = []
+    const firstOwner = makeNode(3, 'SharedHost')
+    const graph = makeNestedPromotedModelGraph({
+      hostValue: 'sub\\selected.safetensors',
+      sourceOptions,
+      sourceInventory: {
+        getStatus: () => inventory.status,
+        waitForSettled: () => settled
+      },
+      outerExecutionId: '3:65',
+      innerExecutionId: '3:65:77',
+      leafExecutionId: '3:65:77:42',
+      extraNodes: [firstOwner]
+    })
+    const host = getNodeByExecutionId(graph, '3:65')
+    assert.exists(host)
+    const candidates = scanNodeModelCandidates(graph, host, noAssetSupport)
+    firstOwner.mode = 4
+
+    const verifying = verifyAssetSupportedCandidates(candidates)
+    sourceOptions.push('sub/selected.safetensors')
+    inventory.status = 'ready'
+    release()
+    await verifying
+
+    expect(candidates).toHaveLength(1)
+    expect(useWidgetValueStore().getWidget(outerWidgetId)?.value).toBe(
+      'sub/selected.safetensors'
+    )
+  })
+
+  it('leaves a promoted host value untouched once its last consumer is muted', async () => {
+    const outerWidgetId = widgetId('graph', toNodeId(65), 'outer_ckpt')
+    let release = () => {}
+    const settled = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const inventory: { status: ComboWidgetInventoryStatus } = {
+      status: 'loading'
+    }
+    const sourceOptions: string[] = []
+    const graph = makeNestedPromotedModelGraph({
+      hostValue: 'sub\\selected.safetensors',
+      sourceOptions,
+      sourceInventory: {
+        getStatus: () => inventory.status,
+        waitForSettled: () => settled
+      }
+    })
+    const host = getNodeByExecutionId(graph, '65')
+    assert.exists(host)
+    const candidates = scanNodeModelCandidates(graph, host, noAssetSupport)
+    const inner = getNodeByExecutionId(graph, '65:77')
+    assert.exists(inner)
+    inner.mode = 4
+
+    const verifying = verifyAssetSupportedCandidates(candidates)
+    sourceOptions.push('sub/selected.safetensors')
+    inventory.status = 'ready'
+    release()
+    await verifying
+
+    expect(useWidgetValueStore().getWidget(outerWidgetId)?.value).toBe(
+      'sub\\selected.safetensors'
+    )
     expect(candidates[0].isMissing).toBeUndefined()
   })
 
