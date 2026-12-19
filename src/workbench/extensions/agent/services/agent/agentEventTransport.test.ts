@@ -3345,3 +3345,50 @@ describe('agent_turn_status', () => {
     expect(pauseEmit.mock.calls[0][0].waitHint?.episode).toBe(2)
   })
 })
+
+describe('partial script edits', () => {
+  const outcome = {
+    state: 'partial',
+    staged_count: 3,
+    applied_count: 1,
+    remaining_count: 2,
+    failed_index: 1,
+    failure_code: 'unknown_widget',
+    requires_canvas_refresh: true
+  }
+
+  function result(fields: Record<string, unknown>) {
+    const event = zAgentWsEvent.parse({
+      type: 'agent_tool_call',
+      data: {
+        ...toolCall('run_script', 'error').data,
+        error_code: 'edits_partial',
+        edit_outcome: outcome,
+        ...fields
+      }
+    })
+    if (event.type !== 'agent_tool_call') throw new Error('Expected tool call')
+    return drive([event]).parts[0]
+  }
+
+  it('projects only the two counts onto the failed tool', () => {
+    expect(result({})).toMatchObject({
+      ok: false,
+      partialEdits: { applied: 1, remaining: 2 }
+    })
+  })
+
+  it.for([
+    { edit_outcome: undefined },
+    { edit_outcome: { ...outcome, applied_count: 0 } },
+    { edit_outcome: { ...outcome, remaining_count: 1 } },
+    { edit_outcome: { ...outcome, requires_canvas_refresh: false } },
+    { edit_outcome: { ...outcome, failure_code: undefined } },
+    { error_code: undefined },
+    { tool_name: 'add_node' }
+  ])('keeps generic error behavior for case %#', (fields) => {
+    const part = result(fields)
+    expect(part).toMatchObject({ ok: false, state: 'done' })
+    expect(part).not.toHaveProperty('partialEdits.applied')
+  })
+})
