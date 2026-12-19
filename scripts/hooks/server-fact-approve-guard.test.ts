@@ -81,9 +81,13 @@ describe('approvalDecision', () => {
     `--- a/${PANEL}`,
     `+++ b/${PANEL}`,
     '@@ -2 +2 @@',
+    '-const canInvite = canInviteMembers.value',
+    '+const canInvite = canInviteMembers.value || isOwner',
     'diff --git a/src/a.test.ts b/src/a.test.ts',
     '+++ b/src/a.test.ts',
     '@@ -1 +1 @@',
+    '-const a = 1',
+    '+const a = 2',
   ].join('\n')
   const head = [
     "const isOwner = role === 'owner'",
