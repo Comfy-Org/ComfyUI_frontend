@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive, watch } from 'vue'
 
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { assetService } from '@/platform/assets/services/assetService'
 import type * as DistributionTypes from '@/platform/distribution/types'
@@ -26,6 +28,7 @@ const featureState = {
 }
 
 vi.mock(import('@/scripts/api'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 beforeEach(() => {
   vi.mocked(api.getServerFeature).mockImplementation(
@@ -366,6 +369,37 @@ describe('useModelStore', () => {
       await store.refresh()
 
       expect(assetService.seedModelAssets).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('unreadable folder list', () => {
+    it('keeps the committed folders when a reload cannot read the list', async () => {
+      enableMocks()
+      store = useModelStore()
+      await store.loadModelFolders()
+      const loaded = await store.getLoadedModelFolder('checkpoints')
+      expect(Object.keys(loaded!.models)).toHaveLength(3)
+
+      vi.mocked(api.getModelFolders).mockResolvedValueOnce(undefined)
+
+      await expect(store.loadModelFolders()).resolves.toBe(false)
+      expect(store.modelFoldersLoadFailed).toBe(true)
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'error_loading_model_folder_list',
+          surface: 'assets'
+        })
+      )
+      expect(store.modelFolders.map((f) => f.directory)).toEqual([
+        'checkpoints',
+        'vae'
+      ])
+      const kept = await store.getLoadedModelFolder('checkpoints')
+      expect(Object.keys(kept!.models)).toHaveLength(3)
+
+      await store.loadModelFolders()
+      expect(store.modelFoldersLoadFailed).toBe(false)
     })
   })
 
