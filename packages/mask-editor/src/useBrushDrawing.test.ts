@@ -23,6 +23,7 @@ vi.mock(import('./useGPUResources'), () => {
   const prepareStroke = vi.fn()
   const clearPreview = vi.fn()
   const compositeStroke = vi.fn()
+  const gpuRender = vi.fn()
   const copyGpuToCanvas = vi
     .fn()
     .mockResolvedValue({ maskData: undefined, rgbData: undefined })
@@ -36,7 +37,7 @@ vi.mock(import('./useGPUResources'), () => {
       clearPreview,
       compositeStroke,
       copyGpuToCanvas,
-      gpuRender: vi.fn(),
+      gpuRender,
       gpuDrawPoint: vi.fn(),
       clearGPU: vi.fn(),
       destroy: vi.fn(),
@@ -194,6 +195,20 @@ describe('startDrawing shift+click', () => {
       (mockStoreDef.maskCtx as unknown as ReturnType<typeof makeMockCtx>)
         .beginPath
     ).toHaveBeenCalled()
+  })
+
+  it('hands the spaced line points to the GPU without resampling them again', async () => {
+    const gpu = useGPUResources()
+    gpu.hasRenderer.value = true
+    const { startDrawing } = setup()
+    await startDrawing(makePointerEvent(50, 50))
+    vi.mocked(gpu.gpuRender).mockClear()
+    await startDrawing(makePointerEvent(100, 50, { shiftKey: true }))
+
+    const [points, skipResampling] = vi.mocked(gpu.gpuRender).mock.calls[0]
+    expect(skipResampling).toBe(true)
+    const xs = points.map((p) => p.x)
+    expect(new Set(xs).size).toBe(xs.length)
   })
 })
 
