@@ -136,12 +136,36 @@ it.for(['failed', 'timedOut'] as const)(
 )
 
 it.for([
-  { survey: 'Run A', run: 'plain', other: 'plain', fresh: false },
-  { survey: 'plain', run: 'plain', other: 'Run A', fresh: true },
-  { survey: undefined, run: 'Run A', other: 'plain', fresh: false },
-  { survey: undefined, run: 'plain', other: 'Run A', fresh: true }
+  {
+    label: 'Run A',
+    survey: 'Run A',
+    run: 'plain',
+    other: 'plain',
+    fresh: false
+  },
+  {
+    label: 'plain',
+    survey: 'plain',
+    run: 'plain',
+    other: 'Run A',
+    fresh: true
+  },
+  {
+    label: 'no mode',
+    survey: undefined,
+    run: 'Run A',
+    other: 'plain',
+    fresh: false
+  },
+  {
+    label: 'no mode',
+    survey: undefined,
+    run: 'plain',
+    other: 'Run A',
+    fresh: true
+  }
 ] as const)(
-  "triages a pack's stand-ins under the mode its survey ran in: surveyed in $survey, run is $run",
+  "triages a pack's stand-ins under the mode its survey ran in: surveyed in $label, run is $run",
   { timeout: 30_000 },
   ({ survey, run: runMode, other, fresh }) => {
     const layout = (pack: string, data: Partial<LayoutData>): LayoutData => ({
@@ -159,7 +183,7 @@ it.for([
         NODES2_ACCEPTANCE_UPSTREAM_PATCHES: ''
       },
       [
-        layout('another-pack', { mode: other }),
+        layout('a-pack-read-first', { mode: other }),
         layout('comfyui-mixlab-nodes', {
           mode: survey,
           nodes: [
@@ -169,7 +193,8 @@ it.for([
               nodes2Type: 'SvgImage (Compat)'
             }
           ]
-        })
+        }),
+        layout('z-pack-read-last', { mode: other })
       ]
     )
 
