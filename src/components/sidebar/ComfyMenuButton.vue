@@ -46,7 +46,6 @@ import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { SettingPanelType } from '@comfyorg/settings-core/types'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { useThemeService } from '@/platform/theme/themeService'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useMenuItemStore } from '@/stores/menuItemStore'
@@ -65,7 +64,6 @@ const { t } = useI18n()
 const menuItemStore = useMenuItemStore()
 const commandStore = useCommandStore()
 const themeStore = useThemeStore()
-const themeService = useThemeService()
 const settingsDialog = useSettingsDialog()
 const settingStore = useSettingStore()
 
@@ -141,7 +139,7 @@ const themeMenuItems = computed(() => {
     label: palette.name,
     checked: () => themeStore.activePresetId === palette.id,
     command: async () => {
-      await themeService.setActiveTheme(palette.id)
+      await settingStore.set('Comfy.ColorPalette', palette.id)
     }
   }))
 })
