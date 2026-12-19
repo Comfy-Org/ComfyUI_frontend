@@ -46,22 +46,7 @@ export function withoutOwnedInputs(
 
 /**
  * The live-graph changes that put a host-rejected human batch back the way
- * the document has it. Each op names exactly the node, widget, link, or field
- * register it claimed; replaying those registers from the document undoes the
- * live edit without touching anything else. A link op with a numeric slot
- * also replays the document links into that input, since the live edit may
- * have replaced one of them; a grow names no document slot, so it replays
- * only its own link. A document link into an input that a newer local edit
- * owns is left alone. A node the document lacks is removed live along with
- * its links; one it holds is restored with the document links incident to it.
- * A rejected interior `set_widget` replays the interior node's widget from
- * the document, since a person's own write leaves the rejected value live,
- * unless a `newer` write still waiting on the host addresses the same widget.
- * A rejected interior `add_node` removes the live node when the document
- * lacks it, and a rejected interior `connect` removes its live link unless
- * the document holds a link with its id between the same nodes, and replays the document links into the addressed input,
- * unless a `newer` interior connect still waiting on the host addresses that
- * input. Other interior ops are skipped.
+ * the document has it, touching only what each rejected op claimed.
  */
 export function changesForRejectedOps(
   doc: Y.Doc,
@@ -145,7 +130,6 @@ function inputKey({ definitionId, nodeId, slot }: InteriorInput): string {
   return JSON.stringify([definitionId, nodeId, slot])
 }
 
-/** Reads routed interior ops against the document, pairing live ids to document ids. */
 function interiorResolver(doc: Y.Doc, docInteriorId: DocInteriorId) {
   let interiorTypes: InteriorTypes | undefined
   const readTypes = () => (interiorTypes ??= readSubgraphInteriorTypes(doc))
@@ -216,7 +200,6 @@ function interiorStructureChanges(
   }
 }
 
-/** Inputs a newer routed connect, still waiting on the host, addresses. */
 function ownedInputs(
   resolve: InteriorResolver,
   newer: readonly Op[]
@@ -229,11 +212,6 @@ function ownedInputs(
   )
 }
 
-/**
- * Interior nodes a routed delete in the refused batch removed. Refused
- * interior deletes are not put back, so document links touching these nodes
- * cannot be rebuilt.
- */
 function deletedInteriors(
   resolve: InteriorResolver,
   ops: readonly Op[]
@@ -292,11 +270,6 @@ function revertInteriorConnect(
   }
 }
 
-/**
- * Whether the document link holding the refused link's id joins the same
- * nodes. Tabs mint interior link ids from the same counter, so a peer's link
- * can hold the id on other nodes.
- */
 function docHoldsLink(
   resolve: InteriorResolver,
   definitionId: string,
