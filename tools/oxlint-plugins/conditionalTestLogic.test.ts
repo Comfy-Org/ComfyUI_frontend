@@ -70,6 +70,18 @@ function helper(custom) {
 `
     },
     {
+      name: 'parameters and local functions with test-like names',
+      code: `
+function helper(customTest, test, it) {
+  customTest('label', () => { if (ready) work() })
+  test('label', () => { if (ready) work() })
+  it('label', () => { if (ready) work() })
+}
+function localTest(label, fn) { fn() }
+localTest('label', () => { if (ready) work() })
+`
+    },
+    {
       name: 'a member destructured from a fixture',
       code: `
 const { describe: suite } = test.extend({})
@@ -157,6 +169,20 @@ register()
         error('switch'),
         error('do-while')
       ]
+    },
+    {
+      name: 'imported tests and a fixture extended from one',
+      code: `
+import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { it } from 'vitest'
+import { agentTest } from './agentFixture'
+test('a', () => { if (a) {} })
+it('b', () => { if (a) {} })
+agentTest('c', () => { if (a) {} })
+const extended = test.extend({})
+extended('d', () => { if (a) {} })
+`,
+      errors: [error('if'), error('if'), error('if'), error('if')]
     }
   ]
 })

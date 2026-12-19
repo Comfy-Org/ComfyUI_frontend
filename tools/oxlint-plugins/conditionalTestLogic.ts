@@ -23,6 +23,12 @@ const TEST_MODIFIERS = new Set([
   'slow'
 ])
 const LOOP_METHODS = new Set(['forEach'])
+const LOCAL_NON_TEST_DEFINITIONS = new Set([
+  'CatchClause',
+  'ClassName',
+  'FunctionName',
+  'Parameter'
+])
 
 function isFunction(node: AnyNode): node is FunctionNode {
   return (
@@ -138,11 +144,14 @@ export const noConditionalTestLogic: Rule = {
       id: IdentifierNode,
       seen = new Set<unknown>()
     ): boolean {
-      if (TEST_NAME.test(id.name)) return true
       const variable = resolve(id)
+      const definition = variable?.defs.at(0)
+      if (definition && LOCAL_NON_TEST_DEFINITIONS.has(definition.type))
+        return false
+      if (TEST_NAME.test(id.name)) return true
       if (!variable || seen.has(variable)) return false
       seen.add(variable)
-      const declarator = variable.defs.at(0)?.node
+      const declarator = definition?.node
       if (
         declarator?.type !== 'VariableDeclarator' ||
         declarator.id.type !== 'Identifier'
