@@ -4,6 +4,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { api } from '@/scripts/api'
 import { assert } from '@/base/assert'
+import { isCloud } from '@/platform/distribution/types'
 
 import { destroyAgentPageOpMinters } from './agentPageOpMinter'
 import type { AgentDocFrameTransport } from './crdt/agentDocFrameTransport'
@@ -81,7 +82,11 @@ interface PageSessionInternals extends AgentPageSession {
 
 let session: PageSessionInternals | null = null
 
-function create(readIdentity: SocketIdentitySource): PageSessionInternals {
+function create(
+  readIdentity: SocketIdentitySource,
+  authInitialized: () => boolean,
+  onAccountExit: (account: string) => void
+): PageSessionInternals {
   assert(
     session === null,
     'minted a second agent event source while one already exists for this page — the page session owns exactly one event source and one doc-frame transport for the page lifetime, see docs/adr/CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md Decision 2'
@@ -109,31 +114,48 @@ function create(readIdentity: SocketIdentitySource): PageSessionInternals {
     })
 
     const identity = computed<SocketIdentity>(() => readIdentity())
+    if (isCloud) {
+      watch(
+        () => identity.value[0],
+        (_, previous) => {
+          if (previous !== null) onAccountExit(previous)
+        },
+        { flush: 'sync' }
+      )
+    }
     let identityResetPending = false
+    const signedOut = computed(
+      () => isCloud && identity.value[0] === null && authInitialized()
+    )
     watch(
-      identity,
-      (next, previous) => {
-        if (identityResetPending || !needsReauthentication(next, previous))
+      [identity, signedOut],
+      ([next, out], [previous, wasOut]) => {
+        if (
+          identityResetPending ||
+          (out === wasOut && !needsReauthentication(next, previous))
+        )
           return
         identityResetPending = true
         captureOutgoingCredentialForHandoff()
-        agentIdentity.value?.reset()
+        agentIdentity.value?.reset({
+          lookup: isCloud ? () => !signedOut.value : true
+        })
       },
       { flush: 'sync' }
     )
-    watch(identity, (next, previous) => {
+    watch([identity, signedOut], () => {
+      if (!identityResetPending) return
       identityResetPending = false
-      if (!needsReauthentication(next, previous)) return
       events.reconnect()
       listeners.forEach((listener) => listener())
     })
-    return { events, docTransport, userId }
+    return { events, docTransport, userId, signedOut }
   })
   assert(
     built !== undefined,
     'the agent page session scope was already stopped before it built the transport — see docs/adr/CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md Stage 1a'
   )
-  const { events, docTransport, userId } = built
+  const { events, docTransport, userId, signedOut } = built
 
   return {
     events,
@@ -145,10 +167,13 @@ function create(readIdentity: SocketIdentitySource): PageSessionInternals {
     },
     retainIdentity(deps) {
       if (agentIdentity.value !== null) return
-      agentIdentity.value = resolveAgentIdentity({
-        ...deps,
-        onSocketOpen: (listener) => docTransport.onSocketOpen(listener)
-      })
+      agentIdentity.value = resolveAgentIdentity(
+        {
+          ...deps,
+          onSocketOpen: (listener) => docTransport.onSocketOpen(listener)
+        },
+        { lookupInitially: !signedOut.value }
+      )
     },
     stop() {
       pageScope.stop()
@@ -162,9 +187,11 @@ function create(readIdentity: SocketIdentitySource): PageSessionInternals {
 
 /** Resolve the page's agent resources, installing only the first call's sources. */
 export function useAgentPageSession(
-  readIdentity: SocketIdentitySource
+  readIdentity: SocketIdentitySource,
+  authInitialized: () => boolean = () => true,
+  onAccountExit: (account: string) => void = () => {}
 ): AgentPageSession {
-  session ??= create(readIdentity)
+  session ??= create(readIdentity, authInitialized, onAccountExit)
   return session
 }
 

@@ -314,6 +314,27 @@ describe('resolveAgentIdentity', () => {
     expect(identity.state.value).toEqual({ status: 'rejected' })
   })
 
+  it('forgets the user without a lookup until the next reset asks for one', async () => {
+    const getIdentity = vi.fn(async () => ({ userId: 'user-a' }))
+    const identity = harness(getIdentity)
+    await flush()
+
+    identity.reset({ lookup: false })
+    identity.connect()
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+
+    expect(identity.state.value).toEqual({ status: 'pending' })
+    expect(getIdentity).toHaveBeenCalledOnce()
+
+    identity.reset()
+    await flush()
+
+    expect(identity.state.value).toEqual({
+      status: 'resolved',
+      userId: 'user-a'
+    })
+  })
+
   it('reports again for a new account, because reset refreshes the report budget', async () => {
     const getIdentity = failing()
     const identity = harness(getIdentity)

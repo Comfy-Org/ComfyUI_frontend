@@ -20,6 +20,7 @@ import {
   getAccountStorageSubject,
   StorageKeys
 } from '@/platform/workflow/persistence/base/storageKeys'
+import { removeAccountDrafts } from './removeAccountDrafts'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 
 import type { AgentInputMethod } from '@comfyorg/telemetry/types'
@@ -1354,6 +1355,18 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
 
   const deferredReloadBackups = shallowRef<PendingSendBackup[]>([])
 
+  function clearAccountDrafts(previousAccount: string): void {
+    removeAccountDrafts(previousAccount)
+    keptDrafts.clear()
+    activeCaptures.clear()
+    draftOwners.clear()
+    restoredDraftChats.clear()
+    deferredReloadBackups.value = []
+    savedPendingBackups.value = null
+    savedDraft.value = null
+    clearDraft()
+  }
+
   function readPendingSendBackups(): PendingSendBackup[] {
     const parsed = zPendingSendBackups.safeParse(savedPendingBackups.value)
     return parsed.success ? parsed.data : []
@@ -1751,6 +1764,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     restoreSubmissionMeta,
     holdAssets,
     clearDraft,
+    clearAccountDrafts,
     holdPendingSendDraft,
     transferPendingSendDraft,
     rebindPendingSendDrafts,

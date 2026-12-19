@@ -2815,6 +2815,12 @@ export const useAgentConversationStore = defineStore(
       }
     }
 
+    function resetForAccountChange(): void {
+      tabBlankChatIds.clear()
+      blankChatTabs.clear()
+      reset({ discardCurrentThread: true })
+    }
+
     function reset(
       options:
         | string
@@ -4070,6 +4076,7 @@ export const useAgentConversationStore = defineStore(
       isAskShown,
       hasApprovalShown,
       reset,
+      resetForAccountChange,
       hydrate,
       recordThreadWorkflow,
       recordAcceptedTurn,
