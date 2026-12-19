@@ -1,9 +1,8 @@
 import { render, screen } from '@testing-library/vue'
 import { expect, it, vi } from 'vitest'
-import { computed, defineComponent, h, nextTick, onMounted } from 'vue'
+import { defineComponent, h, nextTick, onMounted } from 'vue'
 
 import { i18n } from '@/i18n'
-import { useProactiveGreetingAssignment } from '@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment'
 import { useAgentPanelRenderStore } from '@/workbench/extensions/agent/stores/agent/agentPanelRenderStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
@@ -27,9 +26,6 @@ const rootModuleLoaded = vi.hoisted(() => {
 const rootMounted = vi.hoisted(() => vi.fn())
 
 vi.mock(import('@comfyorg/telemetry'))
-vi.mock(
-  import('@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment')
-)
 vi.mock(import('@/workbench/extensions/agent/AgentPanelRoot.vue'), async () => {
   await rootImport.promise
   rootModuleLoaded.resolve()
@@ -56,9 +52,6 @@ vi.mock(import('@/workbench/extensions/agent/AgentPanelRoot.vue'), async () => {
 
 it('shows localized loading feedback only while an opened panel waits for its root', async () => {
   vi.useFakeTimers()
-  vi.mocked(useProactiveGreetingAssignment).mockReturnValue(
-    computed(() => undefined)
-  )
   vi.spyOn(useAgentRunModeStore(), 'load').mockResolvedValue()
   const store = useAgentPanelStore()
   store.enabled = true
