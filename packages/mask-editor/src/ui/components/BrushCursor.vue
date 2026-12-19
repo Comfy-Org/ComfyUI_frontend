@@ -98,8 +98,6 @@ const gradientBackground = computed(() => {
 
   const midStop = effectiveHardness * 100
   const outerStop = 100
-  // Add an intermediate stop to approximate the squared falloff
-  // At 50% of the fade region, squared falloff is 0.25 (relative to max)
   const fadeMidStop = midStop + (outerStop - midStop) * 0.5
 
   return `radial-gradient(

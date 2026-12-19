@@ -9,7 +9,6 @@ import { entryPointRowKeys } from '@/workbench/extensions/agent/utils/agentEntry
 
 type NodeSearchSurface = 'node search' | 'node library'
 
-/** The Ask agent context for a node search the person wants help with. */
 export function nodeSearchAgentContext(
   query: string,
   surface: NodeSearchSurface,
@@ -27,7 +26,6 @@ export function nodeSearchAgentContext(
   return canInstallPacks ? context : { ...context, prefersAlternative: true }
 }
 
-/** The node search row's copy: install a pack, or find an alternative. */
 export function nodeSearchRowKeys({
   canInstallPacks
 }: {
@@ -36,7 +34,6 @@ export function nodeSearchRowKeys({
   return entryPointRowKeys('node_search', canInstallPacks ? 'local' : 'cloud')
 }
 
-/** Whether the agent can install a node pack here: only off Cloud, with Manager enabled. */
 export function useCanInstallNodePacks(): ComputedRef<boolean> {
   const { isManagerEnabled } = useManagerState()
   return computed(() => !isCloud && isManagerEnabled.value)

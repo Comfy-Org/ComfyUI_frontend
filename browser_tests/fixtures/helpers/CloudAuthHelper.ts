@@ -1,30 +1,12 @@
 import type { Page } from '@playwright/test'
 
-/**
- * The identity `mockAuth()` signs the cloud app in as. Specs arranging
- * workspace members must use this email for the self-row so owner/member
- * gates resolve against the signed-in user.
- */
 export const CLOUD_SELF_EMAIL = 'e2e@test.comfy.org'
 
-/** A Firebase-shaped error one accounts:* REST call can be forced to return. */
 export interface LiveAuthErrorCase {
   readonly code: number
   readonly message: string
 }
 
-/**
- * Mocks Firebase authentication for cloud E2E tests.
- *
- * The cloud build's router guard waits for Firebase `onAuthStateChanged`
- * to fire, then checks `getAuthHeader()`. In CI no Firebase project is
- * configured, so the user is never authenticated and the app redirects
- * to `/cloud/login`.
- *
- * This helper seeds Firebase's IndexedDB persistence layer with a mock
- * user and intercepts the Firebase REST APIs (securetoken, identitytoolkit)
- * so the SDK believes a user is signed in. Must be called before navigation.
- */
 export class CloudAuthHelper {
   private readonly appUrl: string
 
@@ -40,25 +22,12 @@ export class CloudAuthHelper {
     )
   }
 
-  /**
-   * Set up all auth mocks. Must be called before `comfyPage.setup()`.
-   */
   async mockAuth(): Promise<void> {
     await this.seedFirebaseIndexedDB()
     await this.mockFirebaseEndpoints()
   }
 
-  /**
-   * Navigate to a lightweight same-origin page to seed Firebase's
-   * IndexedDB persistence with a mock user. This ensures the data
-   * is written before the app loads and Firebase reads it.
-   *
-   * Firebase auth uses `browserLocalPersistence` which stores data in
-   * IndexedDB database `firebaseLocalStorageDb`, object store
-   * `firebaseLocalStorage`, keyed by `firebase:authUser:<apiKey>:<appName>`.
-   */
   private async seedFirebaseIndexedDB(): Promise<void> {
-    // Navigate to a lightweight endpoint to get a same-origin context
     await this.page.goto(`${this.appUrl}/api/users`)
 
     await this.page.evaluate((selfEmail) => {
@@ -142,10 +111,6 @@ export class CloudAuthHelper {
     }, CLOUD_SELF_EMAIL)
   }
 
-  /**
-   * Intercept Firebase Auth REST API endpoints so the SDK can
-   * "refresh" the mock user's token without real credentials.
-   */
   async mockFirebaseEndpoints(email = CLOUD_SELF_EMAIL): Promise<void> {
     await this.mockLocalBillingWebFlagRead()
     await this.page.route('**/securetoken.googleapis.com/**', (route) =>
@@ -195,13 +160,6 @@ export class CloudAuthHelper {
     )
   }
 
-  /**
-   * Mocks a *live* email/password sign-in: the app boots signed out, and a
-   * later `accounts:signInWithPassword` call from the real sign-in form
-   * succeeds against this identity. Unlike `mockAuth()`, this does not seed
-   * IndexedDB, so the dialog's Firebase listener starts with no user and the
-   * spec must actually submit the form to authenticate.
-   */
   async mockLiveEmailSignIn(
     email = CLOUD_SELF_EMAIL,
     displayName = 'E2E Test User'
@@ -274,7 +232,6 @@ export class CloudAuthHelper {
     )
   }
 
-  /** Forces `accounts:signInWithPassword` to fail with a specific Firebase error code. */
   async mockLiveEmailSignInFailure({
     code,
     message
@@ -297,12 +254,6 @@ export class CloudAuthHelper {
     )
   }
 
-  /**
-   * Aborts `accounts:signInWithPassword` at the connection level, the way a
-   * dropped network actually fails: no response body, just a failed fetch.
-   * The Firebase SDK maps that to `auth/network-request-failed`, distinct
-   * from `mockLiveEmailSignInFailure`'s REST-error-body codes.
-   */
   async mockLiveEmailSignInTransportFailure(): Promise<void> {
     await this.page.route(
       '**/identitytoolkit.googleapis.com/**',
@@ -316,7 +267,6 @@ export class CloudAuthHelper {
     )
   }
 
-  /** Forces `accounts:signUp` to fail with a specific Firebase error code. */
   async mockLiveEmailSignUpFailure({
     code,
     message
@@ -339,11 +289,6 @@ export class CloudAuthHelper {
     )
   }
 
-  /**
-   * Mocks a *live* sign-up (`accounts:signUp`), then the customer
-   * provisioning POST the app fires immediately after account creation.
-   * The app boots signed out; the spec drives the sign-up form for real.
-   */
   async mockLiveEmailSignUp(
     email = CLOUD_SELF_EMAIL,
     displayName = 'E2E Test User'
@@ -423,7 +368,6 @@ export class CloudAuthHelper {
     })
   }
 
-  /** Forces the sign-up form's customer provisioning POST to fail. */
   async mockLiveEmailSignUpProvisioningFailure(status = 500): Promise<void> {
     await this.page.route('**/customers', (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
@@ -435,12 +379,6 @@ export class CloudAuthHelper {
     })
   }
 
-  /**
-   * Mocks the `accounts:sendOobCode` password-reset request. Firebase
-   * answers success identically whether or not the email is registered
-   * (an enumeration-safety property both hosts rely on), so this alone
-   * cannot distinguish the two — pair it with a UI assertion instead.
-   */
   async mockLivePasswordReset(): Promise<void> {
     await this.page.route(
       '**/identitytoolkit.googleapis.com/**',
@@ -481,13 +419,6 @@ export class CloudAuthHelper {
     )
   }
 
-  /**
-   * Aborts `accounts:sendOobCode` at the connection level, the way a dropped
-   * network actually fails: the Firebase SDK maps it to
-   * `auth/network-request-failed`, a real transport failure rather than a
-   * REST error body. Enumeration safety means the endpoint answers success
-   * either way, so only a transport failure exercises the reset error path.
-   */
   async mockLivePasswordResetTransportFailure(): Promise<void> {
     await this.page.route(
       '**/identitytoolkit.googleapis.com/**',

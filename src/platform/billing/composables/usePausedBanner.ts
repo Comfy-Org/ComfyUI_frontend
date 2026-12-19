@@ -23,12 +23,10 @@ const MEMBER_COPY: PausedBannerCopy = {
   action: null
 }
 
-/** The Subscription paused copy every billing surface renders for `can_manage_billing` as received. */
 export function pausedBannerCopy(canManageBilling: boolean): PausedBannerCopy {
   return canManageBilling ? OWNER_COPY : MEMBER_COPY
 }
 
-/** Whether the served billing status puts the Subscription paused banner on every billing surface. */
 export function usePausedBanner() {
   const { kind } = useBillingBanner()
   return { isPaused: computed(() => kind.value === 'paused') }

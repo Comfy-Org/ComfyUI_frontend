@@ -9,11 +9,6 @@ import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailu
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
 import type { PlanCommandOutcome } from '@comfyorg/account-core/billing'
 
-/**
- * Reactivates a cancelled-but-still-active subscription and surfaces success or
- * failure as a toast, tracking the in-flight state for the calling button.
- * Resolves to the outcome so a confirm can stay open on refusal.
- */
 export function useResubscribe() {
   const { t } = useI18n()
   const toast = useToast()

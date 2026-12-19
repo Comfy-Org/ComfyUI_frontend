@@ -25,14 +25,8 @@ function nextNavigationRequest(
   }
 }
 
-// The redesigned Settings dialog is 1280px wide (DES 3253-16079).
 let settingDialogComponent: Component<SettingDialogProps> | undefined
 
-/**
- * The settings dialog subtree opens the settings dialog itself (billing
- * stores, top-up dialogs, confirmation content), so the composable cannot
- * import the component without an import cycle. The app shell registers it.
- */
 export function registerSettingDialogComponent(
   component: Component<SettingDialogProps>
 ) {

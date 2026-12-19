@@ -1,7 +1,6 @@
 import type { WebSessionEnd } from '@/platform/auth/session/cloudWebSessionStore'
 import type { SsoHint } from '@/platform/auth/session/ssoReentryStorage'
 
-/** `failed` is a return from ingest carrying `?sso_error=`. */
 export type SsoReentryAttempt = 'none' | 'recent' | 'failed'
 
 export type SsoReentry =
@@ -12,7 +11,6 @@ export type SsoReentry =
 const LOGIN: SsoReentry = { kind: 'login' }
 const LOGIN_WITH_SSO_OPEN: SsoReentry = { kind: 'login-with-sso-open' }
 
-/** Where a tab goes to sign in again; undefined `sessionEnd` means no web session. */
 export function decideSsoReentry(input: {
   readonly ssoEnabled: boolean
   readonly sessionEnd: WebSessionEnd | undefined

@@ -105,12 +105,10 @@ const canvasInteractions = useCanvasInteractions()
 const { isModalVisible, toggleModal, hideModal, hasActivePopup } =
   useZoomControls()
 
-// Computed properties for reactive states
 const linkHidden = computed(
   () => settingStore.get('Comfy.LinkRenderMode') === LiteGraph.HIDDEN_LINK
 )
 
-// Computed properties for command text
 const fitViewCommandText = computed(() =>
   formatKeySequence(
     commandStore.getCommand('Comfy.Canvas.FitView')
@@ -122,7 +120,6 @@ const minimapCommandText = computed(() =>
   ).toUpperCase()
 )
 
-// Computed properties for tooltip and aria-label texts
 const fitViewLabel = computed(() => {
   const label = t('graphCanvasMenu.fitView')
   const shortcut = fitViewCommandText.value
@@ -144,9 +141,6 @@ onMounted(() => {
   canvasStore.initScaleSync()
 })
 
-/**
- * Track minimap toggle button click and execute the command.
- */
 const onMinimapToggleClick = () => {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'graph_menu_minimap_toggle_clicked',
@@ -155,9 +149,6 @@ const onMinimapToggleClick = () => {
   void commandStore.execute('Comfy.Canvas.ToggleMinimap')
 }
 
-/**
- * Track hide/show links button click and execute the command.
- */
 const onLinkVisibilityToggleClick = () => {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'graph_menu_hide_links_toggle_clicked',

@@ -65,7 +65,6 @@ const MAX_IMAGE_PIXELS = 8 * MEGAPIXEL
 const MAX_TOTAL_PIXELS = 32 * MEGAPIXEL
 const HELD_GRANT_ADVANTAGE = 1.5
 
-/** Whether one image is small enough to show at full resolution without filling the viewport. */
 export function fitsImageBudget(pixels: number): boolean {
   return pixels <= MAX_IMAGE_PIXELS
 }
@@ -89,7 +88,6 @@ function exposedImageNodeAreas(
   return areas
 }
 
-/** Full-resolution grants: the viewport-dominant node for any image, then visible nodes whose reported image fits the pixel budget, largest exposed area first, with previous grants weighted 1.5x. */
 export function selectFullResolutionGrants(
   frontToBack: readonly PreviewNode[],
   viewport: RectEdges,

@@ -1,9 +1,3 @@
-/**
- * Projections from the SDK's operation state and top-up result onto the two
- * shapes the top-up dialog already reads: the poller's operation record and
- * the `CreateTopupResponse` the legacy call returned, plus the terminal the
- * SDK observed where those shapes cannot hold it.
- */
 import type {
   BillingDeclineReason,
   BillingOperationState,
@@ -79,11 +73,6 @@ export function projectTopupOperation(
   }
 }
 
-/**
- * A purchase the SDK settled without crediting, as the response the dialog
- * handles, carrying the terminal its status cannot: the decline reason, or
- * that this tab stopped watching, or that support must reconcile it.
- */
 export class UncreditedTopupResponse implements CreateTopupResponse {
   readonly topup_id = ''
 
@@ -138,12 +127,6 @@ function topupFailureCategory(
   }
 }
 
-/**
- * A settled result as the response the dialog handles today. `unsettled` is
- * the pending response: the server may still settle it, and the operation
- * stays visible through `projectTopupOperation`. `topup_id` is not surfaced
- * by the SDK and nothing reads it.
- */
 export function projectTopupResult(
   result: TopupResult,
   amountCents: number
@@ -190,7 +173,6 @@ export function projectTopupResult(
   }
 }
 
-/** A quote's credits, and whether Cloud named a payment configuration for paying it in the page. */
 export interface TopupQuoteFacts {
   readonly credits: number
   readonly paymentConfigured: boolean
@@ -202,7 +184,6 @@ export type HostedCheckoutSession = Pick<
   'url' | 'sessionId'
 >
 
-/** The hosted Checkout session, or the failure as the error the dialog handles. */
 export function projectHostedTopupCheckoutResult(
   result: HostedTopupCheckoutResult
 ): HostedCheckoutSession {

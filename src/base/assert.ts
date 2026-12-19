@@ -8,11 +8,6 @@ type AssertReporter = (
 let reporter: AssertReporter | null = null
 let reporterForwardsToRum = false
 
-/**
- * Register a reporter for assertion failures in non-DEV environments.
- * Called once at app startup by platform/ or higher layers to wire in
- * Sentry, toast notifications, etc.
- */
 export function setAssertReporter(
   fn: AssertReporter | null,
   options: { forwardsToRum?: boolean } = {}
@@ -25,17 +20,6 @@ export function hasRumAssertReporter(): boolean {
   return reporterForwardsToRum
 }
 
-/**
- * Centralized invariant assertion.
- *
- * - Always: console.error
- * - DEV: throws (surfaces bugs immediately)
- * - Otherwise: delegates to registered reporter (Sentry, toast, etc.)
- *
- * Reporters forward `message` to external telemetry, so it must be a static
- * description of the invariant. Put diagnostic values in `context` so they do
- * not affect grouping or deduplication.
- */
 export function assert(
   condition: unknown,
   message: string,

@@ -39,7 +39,6 @@ const TELEMETRY_SAFE_ROUTE_GROUPS = new Set([
   'workspaces'
 ])
 
-/** A route reduced to its allowlisted group, safe to send to telemetry. */
 export function getFetchRouteTemplate(route: string): string {
   const segments = (route.split(/[?#]/)[0] ?? '').split('/').filter(Boolean)
   const routeSegments = segments[0] === 'api' ? segments.slice(1) : segments

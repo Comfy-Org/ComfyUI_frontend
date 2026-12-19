@@ -45,7 +45,6 @@ function compareWithPin(
 }
 
 describe('S13 interaction profiles', () => {
-  // The sort is load-bearing: probesEqual compares deltas element by element.
   it('diffShapes is a sorted, facet-tagged symmetric difference blind to slot order', () => {
     const before = {
       inputs: ['input:a:IMAGE', 'input:c:MASK'],

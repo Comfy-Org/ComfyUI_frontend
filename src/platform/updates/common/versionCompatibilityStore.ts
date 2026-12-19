@@ -14,16 +14,10 @@ interface OutdatedComfyPackage {
   required: string
 }
 
-const DISMISSAL_DURATION_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
+const DISMISSAL_DURATION_MS = 7 * 24 * 60 * 60 * 1000
 
-// Already covered by the dedicated frontend warning, which uses the
-// running bundle's version rather than the installed pip version.
 const FRONTEND_PACKAGE_NAME = 'comfyui-frontend-package'
 
-// Backend reports PEP 440 versions (e.g. "0.3.0.post1", "1.0.0rc1");
-// coerce strips the suffix so we can compare with semver. Note: this means
-// "0.4.0" vs "0.4.0.post1" both coerce to "0.4.0" and compare equal — a
-// post-release alone is not treated as outdated.
 function isOutdated(installed: string, required: string): boolean {
   const installedSemver = coerce(installed)
   const requiredSemver = coerce(required)
@@ -51,8 +45,6 @@ export const useVersionCompatibilityStore = defineStore(
     })
 
     const isFrontendNewer = computed(() => {
-      // We don't warn about frontend being newer than backend
-      // Only warn when frontend is outdated (behind required version)
       return false
     })
 
@@ -100,8 +92,6 @@ export const useVersionCompatibilityStore = defineStore(
       return `${baseKey}-${packageKey}`
     })
 
-    // Use reactive storage for dismissals - creates a reactive ref that syncs with localStorage
-    // All version mismatch dismissals are stored in a single object for clean localStorage organization
     const dismissalStorage = useSafeLocalStorage(
       'comfy.versionMismatch.dismissals',
       {} as Record<string, number>,
@@ -125,7 +115,6 @@ export const useVersionCompatibilityStore = defineStore(
       const dismissedUntil = dismissalStorage.value[versionKey.value]
       if (!dismissedUntil) return false
 
-      // Check if dismissal has expired
       return Date.now() < dismissedUntil
     })
 

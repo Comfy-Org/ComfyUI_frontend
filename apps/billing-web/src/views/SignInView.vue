@@ -46,10 +46,6 @@ const showEmailForm = ref(false)
 const emailForm = ref<InstanceType<typeof SignInEmailForm>>()
 const providerGroup = ref<HTMLDivElement>()
 
-/**
- * The block that held focus unmounts, so focus would fall to the document
- * body and make a keyboard user traverse the page again to reach the form.
- */
 async function showEmail(show: boolean): Promise<void> {
   showEmailForm.value = show
   await nextTick()
@@ -57,13 +53,11 @@ async function showEmail(show: boolean): Promise<void> {
   else providerGroup.value?.querySelector('button')?.focus()
 }
 
-// `isSecureContext` is absent in some runtimes; only an explicit false is insecure.
 const secureContext = window.isSecureContext ?? true
 
 const sessionFailed = computed(
   () => state.value.step === 'signedIn' && state.value.mintFailed === true
 )
-/** Signed in on the shared session, but refused this workspace: no sign-in to offer. */
 const sessionOnly = computed(
   () => sessionFailed.value && identityStatus.value !== 'ready'
 )
@@ -84,12 +78,6 @@ const progressKey = computed(() =>
     : 'auth.signIn.signingIn'
 )
 const blocked = computed(() => busy.value || identityStatus.value !== 'ready')
-/**
- * Only a workspace the server named as inaccessible gets its own copy: a
- * malformed or expired Firebase token is not about the workspace at all, and
- * the generic retry prompt is the better line for it, not `hosted.failure`'s
- * catch-all "something went wrong".
- */
 const WORKSPACE_REFUSAL_COPY: Readonly<
   Partial<Record<SessionErrorCode, SessionErrorCode>>
 > = {
@@ -107,11 +95,6 @@ const sessionErrorMessage = computed(() =>
     : t('auth.signIn.sessionError')
 )
 
-/**
- * Retrying mints for the same refused workspace, so a refusal sends the
- * customer back to the product to pick another one. The refused workspace is
- * left off the link, and never swapped for the personal one.
- */
 const appReturnLink = computed(() => {
   const arrival = entry.value
   if (!refusalCopy.value || !arrival) return undefined
@@ -182,7 +165,6 @@ const alertClass = 'rounded-lg bg-background p-3 text-sm'
 
       <div class="mt-8 flex flex-col gap-4">
         <template v-if="form === 'social'">
-          <!-- `contents` keeps both provider buttons as items of this flex column. -->
           <div ref="providerGroup" class="contents">
             <SocialAuthButtons
               :google-label="t('auth.signIn.google')"

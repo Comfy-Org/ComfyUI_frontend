@@ -34,19 +34,6 @@ export function createRafBatch(run: () => void) {
   return { schedule, cancel, flush, isScheduled }
 }
 
-/**
- * Last-write-wins RAF coalescer. Buffers the latest value and applies it
- * on the next animation frame, coalescing multiple pushes into a single
- * reactive update.
- *
- * Pass a `label` to emit `performance.mark` events in dev mode so the
- * batching benefit is visible in the browser profiler under that name.
- *
- * Browsers do not run animation frames while the page is hidden (background
- * tab, minimized or fully covered window), so a pushed value would wait until
- * the page is shown again. While the page is hidden, values apply right away
- * instead; nothing renders then, so there is nothing to batch for.
- */
 export function createRafCoalescer<T>(
   apply: (value: T) => void,
   label?: string

@@ -71,12 +71,10 @@ const surveyUrl = computed(() => {
   if (!base) return undefined
   try {
     const url = new URL(base)
-    // Link responses to the logged-in user; omit for anonymous responses.
     const distinctId = resolvedUserInfo.value?.id
     if (distinctId) url.searchParams.set('distinct_id', distinctId)
     return url.toString()
   } catch {
-    // A malformed configured URL falls back to the error state.
     return undefined
   }
 })
@@ -85,7 +83,6 @@ const parsedSurveyUrl = computed(() =>
   surveyUrl.value ? new URL(surveyUrl.value) : undefined
 )
 const surveyOrigin = computed(() => parsedSurveyUrl.value?.origin)
-// filter(Boolean) tolerates a trailing slash in the configured URL.
 const surveyId = computed(() =>
   parsedSurveyUrl.value?.pathname.split('/').filter(Boolean).pop()
 )
@@ -101,9 +98,6 @@ const { start: startLoadTimeout, stop: stopLoadTimeout } = useTimeoutFn(
   { immediate: false }
 )
 
-// Re-derive load state whenever the survey URL changes — e.g. cloud config or
-// the user identity arriving after the dialog opens — so a late URL recovers
-// from the error state instead of staying stuck.
 watch(
   surveyUrl,
   (url) => {
@@ -123,7 +117,6 @@ const onIframeLoad = () => {
   stopLoadTimeout()
 }
 
-// PostHog's embedded survey posts its content height for auto-resizing.
 useEventListener(window, 'message', (event: MessageEvent) => {
   if (event.origin !== surveyOrigin.value) return
   const data = event.data

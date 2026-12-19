@@ -92,7 +92,6 @@ async function locateCopiedWorkflow(
   return { kind: 'missing', outcome: synced ? 'not_found' : 'failed' }
 }
 
-/** Switches to the destination project if needed and opens the copied workflow. */
 export async function openCopiedWorkflow(
   projectId: string,
   copied: WorkflowResponse,

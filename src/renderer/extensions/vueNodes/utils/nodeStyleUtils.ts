@@ -6,10 +6,6 @@ export interface ShapeClassVariants {
   readonly default: string
 }
 
-/**
- * Picks the class variant matching a node's render shape, treating every
- * shape other than BOX and CARD as the default rounding.
- */
 export function shapeVariantClass(
   shape: RenderShape | undefined,
   variants: ShapeClassVariants

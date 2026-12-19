@@ -7,8 +7,6 @@ if (!('asyncDispose' in Symbol))
     value: asyncDisposeSymbol
   })
 
-// API *************************************************
-// like rect but rounded corners
 export function loadPolyfills() {
   if (
     typeof window != 'undefined' &&
@@ -35,7 +33,6 @@ export function loadPolyfills() {
 
       if (radius_low === undefined) radius_low = radius
 
-      // make it compatible with official one
       if (Array.isArray(radius)) {
         if (radius.length == 1) {
           top_left_radius =
@@ -55,7 +52,6 @@ export function loadPolyfills() {
           return
         }
       } else {
-        // old using numbers
         top_left_radius = radius || 0
         top_right_radius = radius || 0
 
@@ -64,20 +60,16 @@ export function loadPolyfills() {
         bottom_right_radius = low
       }
 
-      // top right
       this.moveTo(x + top_left_radius, y)
       this.lineTo(x + w - top_right_radius, y)
       this.quadraticCurveTo(x + w, y, x + w, y + top_right_radius)
 
-      // bottom right
       this.lineTo(x + w, y + h - bottom_right_radius)
       this.quadraticCurveTo(x + w, y + h, x + w - bottom_right_radius, y + h)
 
-      // bottom left
       this.lineTo(x + bottom_right_radius, y + h)
       this.quadraticCurveTo(x, y + h, x, y + h - bottom_left_radius)
 
-      // top left
       this.lineTo(x, y + bottom_left_radius)
       this.quadraticCurveTo(x, y, x + top_left_radius, y)
     }

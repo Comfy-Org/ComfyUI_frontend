@@ -8,10 +8,6 @@ import type { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { ExtensionManager } from '@/types/extensionTypes'
 import type { App } from 'vue'
 
-/**
- * Helper type for accessing nodes by ID in browser tests.
- * Provides typed access to graph internals without requiring `any`.
- */
 export interface TestGraphAccess {
   _nodes_by_id: Partial<Record<string, LGraphNode>>
 }
@@ -92,7 +88,6 @@ declare global {
     graph?: LGraph
     LiteGraph?: LiteGraphGlobal
 
-    // Test-specific globals used for assertions
     foo?: boolean
     TestCommand?: boolean
     changeCount?: number
@@ -107,10 +102,6 @@ declare global {
       event: string
       properties: Record<string, unknown>
     }) => Promise<void>
-    /**
-     * Pushes a host auth state change through the mocked Desktop bridge.
-     * @see browser_tests/fixtures/hostSessionPartnerNodeFixture.ts
-     */
     __pushHostAuthState?: (next: { status: 'signed_out' }) => unknown
     __captureHostErrorReport?: (captured: {
       message: string
@@ -118,34 +109,13 @@ declare global {
       properties: Record<string, unknown>
     }) => Promise<void>
 
-    // Feature flags test globals
     __capturedMessages?: CapturedMessages
     __appReadiness?: AppReadiness
 
-    /**
-     * WebSocket store used by test fixtures for mocking WebSocket connections.
-     * @see browser_tests/fixtures/ws.ts
-     */
     __ws__?: Record<string, WebSocket>
 
-    /**
-     * Node ids observed at two moments of a workflow tab return: right after
-     * the canvas was rebuilt from the tab's snapshot, and every node removed
-     * from the live graph since the observer was installed.
-     * @see browser_tests/tests/agent/agentHumanAddTabSwitch.spec.ts
-     */
     __tabSwitchLens?: TabSwitchLens
-    /**
-     * Gate installed by `holdNextGraphLoad`.
-     * @see browser_tests/fixtures/agentTabChatTransitionsFixture.ts
-     */
     __heldGraphLoad?: HeldGraphLoad
-    /**
-     * Every `data-node-id` the DOM has mounted since the recorder was
-     * installed, so a test can tell "the node was rendered and then removed"
-     * apart from "the node was never rendered".
-     * @see browser_tests/tests/agent/agentClearedWorkflowStaysCleared.spec.ts
-     */
     __mountedNodeIds?: Set<string>
 
     __mountedNodeObserver?: MutationObserver
@@ -157,16 +127,5 @@ declare global {
   const LiteGraph: LiteGraphGlobal | undefined
 }
 
-/**
- * Internal store type for browser test access.
- * Used to access properties not exposed via the public ExtensionManager interface.
- *
- * @example
- * ```ts
- * await page.evaluate(() => {
- *   ;(window.app!.extensionManager as WorkspaceStore).workflow.syncWorkflows()
- * })
- * ```
- */
 export type WorkspaceStore = ReturnType<typeof useWorkspaceStore> &
   ExtensionManager

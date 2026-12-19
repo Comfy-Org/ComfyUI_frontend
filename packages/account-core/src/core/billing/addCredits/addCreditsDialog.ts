@@ -7,11 +7,6 @@ import { checkAddCreditsAmount } from './addCreditsAmount'
 import type { AutoTopUpActivation } from './addCreditsAutoTopUp'
 import type { AddCreditsRefusal } from './addCreditsRefusal'
 
-/**
- * The dialog's own workflow. `opening` remembers whether a tab was reserved
- * in the click, because without one the session is still created and offered
- * as a plain link.
- */
 export type AddCreditsState =
   | {
       readonly step: 'amount'
@@ -35,9 +30,7 @@ export type AddCreditsState =
       readonly step: 'checkout_blocked'
       readonly amount: AddCreditsAmount
       readonly amountCents: number
-      /** `checkout_opened` while an earlier checkout from this dialog can still be paid. */
       readonly origin: 'amount' | 'checkout_opened'
-      /** Absent when the checkout URL works once and is requested again from this step. */
       readonly checkoutUrl?: string
     }
   | { readonly step: 'auto_top_up_offer'; readonly setupUrl: string }
@@ -69,7 +62,6 @@ export type AddCreditsEvent =
   | { readonly type: 'blocked_link_followed' }
   | {
       readonly type: 'payment_landed'
-      /** Platform's Turn on auto top-up link, when the served facts offer it. */
       readonly autoTopUpSetupUrl?: string
       readonly activation?: AutoTopUpActivationOutcome
     }
@@ -221,7 +213,6 @@ export function reduceAddCredits(
   }
 }
 
-/** A top-up the server reports as still open when the dialog renders. */
 export type AddCreditsPendingTopup =
   | { readonly kind: 'processing'; readonly amountCents?: number }
   | {
@@ -231,10 +222,8 @@ export type AddCreditsPendingTopup =
     }
   | { readonly kind: 'not_verified'; readonly amountCents?: number }
 
-/** The served facts the dialog renders as received. */
 export interface AddCreditsFacts {
   readonly bounds: AddCreditsBounds
-  /** Served `can_top_up`; false while the dialog is open shows a refusal and stops Continue. */
   readonly canTopUp: boolean
   readonly canTopUpRefusal?: AddCreditsRefusal
   readonly pendingTopup?: AddCreditsPendingTopup
@@ -248,7 +237,6 @@ export interface AddCreditsAmountView {
   readonly step: 'amount' | 'opening'
   readonly amount: AddCreditsAmount
   readonly check: AddCreditsAmountCheck
-  /** The amount the footer and the quote describe; undefined while none is valid. */
   readonly amountCents: number | undefined
   readonly notice: AddCreditsNotice | undefined
   readonly locked: boolean
@@ -262,14 +250,12 @@ const BLOCKING_REFUSALS: ReadonlySet<AddCreditsRefusal['kind']> = new Set([
   'not_allowed'
 ])
 
-/** A refusal that holds Continue and Reopen until the server lifts it. */
 export function addCreditsRefusalBlocks(
   refusal: AddCreditsRefusal | undefined
 ): boolean {
   return refusal !== undefined && BLOCKING_REFUSALS.has(refusal.kind)
 }
 
-/** What the amount step renders, from the dialog state and the served facts. */
 export function viewAddCreditsAmount(
   state: Extract<AddCreditsState, { readonly step: 'amount' | 'opening' }>,
   facts: AddCreditsFacts

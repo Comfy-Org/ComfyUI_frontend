@@ -29,7 +29,6 @@ class AgentConsentAuthenticationError extends Error {
   }
 }
 
-/** Report tags naming the credential rail that left a consent read or write without auth. */
 export function agentConsentErrorTags(
   error: unknown
 ): Record<string, string> | undefined {

@@ -7,7 +7,6 @@ import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { NodeInputSlot } from '@/lib/litegraph/src/node/NodeInputSlot'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
-/** `isConnected` is on the class, not the INodeInputSlot interface. */
 function inputSlot(node: LGraphNode, index: number): NodeInputSlot | null {
   const slot = node.inputs[index]
   return slot instanceof NodeInputSlot ? slot : null
@@ -73,8 +72,6 @@ describe('NodeInputSlot', () => {
     expect(input?.toJSON().link).toBe(firstLink.id)
     expect(input?.isConnected).toBe(true)
 
-    // Links keep naming slot indices, so a reordered slot picks up whichever
-    // link now targets its position.
     target.inputs.reverse()
 
     expect(input?.toJSON().link).toBe(secondLink.id)

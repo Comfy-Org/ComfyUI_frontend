@@ -69,7 +69,6 @@ export const useMenuItemStore = defineStore('menuItem', () => {
   const registerMenuGroup = (path: string[], items: AppMenuItem[]) => {
     let currentLevel = menuItems.value
 
-    // Traverse the path, creating nodes if necessary
     for (let i = 0; i < path.length; i++) {
       const segment = path[i]
       const foundIndex = currentLevel.findIndex(
@@ -78,7 +77,6 @@ export const useMenuItemStore = defineStore('menuItem', () => {
       let found = currentLevel[foundIndex]
 
       if (foundIndex === -1) {
-        // Create a new node if it doesn't exist
         found = {
           label: segment,
           key: segment,
@@ -93,7 +91,6 @@ export const useMenuItemStore = defineStore('menuItem', () => {
         currentLevel[foundIndex] = found
       }
 
-      // Move to the next level
       currentLevel = found.items
     }
 
@@ -106,7 +103,6 @@ export const useMenuItemStore = defineStore('menuItem', () => {
       }
       currentLevel.push(separator)
     }
-    // Add the new items to the last level
     currentLevel.push(...items)
   }
   function commandIdToMenuItem(commandId: string): CommandMenuItem {

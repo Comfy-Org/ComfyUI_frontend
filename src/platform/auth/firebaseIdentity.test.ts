@@ -32,7 +32,6 @@ const defaultApp = fromPartial<FirebaseApp>({
 })
 const signedIn = fromPartial<User>({ uid: 'user-1' })
 
-/** Identity checks: the mock persistences are structurally alike, so equality could not tell the order apart. */
 function expectPersistenceHierarchy(
   sdk: Pick<
     Awaited<ReturnType<typeof loadFresh>>,

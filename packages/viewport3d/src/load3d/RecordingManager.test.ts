@@ -84,16 +84,12 @@ describe('RecordingManager', () => {
       createObjectURL: vi.fn(() => 'blob:mock'),
       revokeObjectURL: vi.fn()
     })
-    // happy-dom canvases lack captureStream; stub it on the prototype so
-    // every canvas the production code creates gets a usable stream.
     vi.spyOn(
       HTMLCanvasElement.prototype as unknown as {
         captureStream: (fps?: number) => MediaStream
       },
       'captureStream'
     ).mockImplementation(makeStream)
-    // happy-dom returns null from getContext('2d'); production code throws
-    // without it. Provide a minimal context with the methods the manager calls.
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
       drawImage: vi.fn()
     } as unknown as ReturnType<HTMLCanvasElement['getContext']>)
@@ -196,7 +192,6 @@ describe('RecordingManager', () => {
 
     it('reports a non-zero duration after recording', async () => {
       await manager.startRecording()
-      // Force a known startTime so duration math is deterministic.
       ;(
         manager as unknown as { recordingStartTime: number }
       ).recordingStartTime = Date.now() - 2000

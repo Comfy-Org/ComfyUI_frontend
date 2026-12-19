@@ -97,7 +97,6 @@ test.describe('Selection Toolbox - More Options', { tag: '@ui' }, () => {
       await menu.getByText('Copy', { exact: true }).click()
       await comfyPage.nextFrame()
 
-      // Paste the copied node
       await comfyPage.clipboard.paste()
       await comfyPage.nextFrame()
 

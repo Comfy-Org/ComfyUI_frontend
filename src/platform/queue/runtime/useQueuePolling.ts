@@ -35,8 +35,6 @@ export function useQueuePolling() {
     { immediate: true }
   )
 
-  // Reschedule after any update completes (whether from polling or
-  // WebSocket events) to avoid redundant requests.
   watch(
     () => queueStore.isLoading,
     (loading, wasLoading) => {

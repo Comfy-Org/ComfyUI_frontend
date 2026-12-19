@@ -4,28 +4,6 @@ import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFi
 
 const PLACEMENT = { x: 400, y: 400 }
 
-/**
- * Matrix rank 30 / slack-13 + regr-12 + linear-4 + regr-38 — "a node the agent
- * touched becomes a transparent ghost I cannot select". The tab-switch route is
- * on `main` (`agentPlacedNodeGhostFlag.spec.ts`). `qspec-2` returned the other
- * two routes for budget with no blocker named and they then fell out of every
- * hand-off list; `cover-1` re-opened them.
- *
- * `flags.ghost` marks a node still following the cursor during a search-box
- * placement. `LGraph.add` sets it before the layout change the follower mints
- * its `add_node` from, and the placement click that clears it locally mints
- * nothing — so the flag has two ways to reach a node the user has already put
- * down, and this file guards one each:
- *
- *   1. OUTBOUND — the op this client mints must not carry the flag, and a node
- *      rebuilt from the document after a browser reload must come back solid.
- *   2. INBOUND — a document that does carry it (one written before the strip
- *      existed, or by any other writer) must still not produce an untouchable
- *      node here. The narrow unit guards live in `docOpMinter.test.ts` and
- *      `liveGraphApplier.test.ts` in the same production directory.
- *
- * Both are green regression guards.
- */
 test.describe(
   'A ghosted placement flag does not survive into a rebuilt node',
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
@@ -117,12 +95,6 @@ test.describe(
           return added
         })
 
-      // The document's own snapshot of that node, with the flag put back on.
-      // This client's mint strips it (the first test asserts that), so the
-      // payload is constructed rather than captured — the point here is the
-      // READ side: an `add_node` arriving with `ghost: true` is exactly what a
-      // peer, an older writer, or an agent edit that copied a stale snapshot
-      // sends, and the op vocabulary inserts `node` verbatim.
       const replacementId = '990001'
 
       await test.step('the agent adds a node whose snapshot is still ghosted', async () => {

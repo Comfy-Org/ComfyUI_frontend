@@ -25,8 +25,6 @@ describe('awareness frame validation', () => {
         data: { workflowId: 'wf-1', actor: 'human:user:tab-a', expiresAt: 456 }
       }
     },
-    // The Go server omits an empty state and never sends `state: null`; null
-    // still counts as absent so the frame keeps actor and expires_at (#16653).
     {
       name: 'keeps the frame when state is null',
       state: null,
@@ -41,7 +39,6 @@ describe('awareness frame validation', () => {
       state: ['cursor', 10, 20],
       expected: null
     },
-    // `{"value":"x…"}` wraps the string in 12 bytes of JSON syntax.
     {
       name: 'accepts a state whose JSON is exactly 8 KiB',
       state: { value: 'x'.repeat(8 * 1024 - 12) },

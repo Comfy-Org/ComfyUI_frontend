@@ -71,9 +71,6 @@ async function waitForChangeTrackerSettled(
     'isModified' | 'redoQueueSize' | 'undoQueueSize'
   >
 ) {
-  // Visible node flags can flip before undo finishes loadGraphData() and
-  // updates the tracker. Poll the tracker's own settled state so we do not
-  // start the next transaction while captureCanvasState() is still gated.
   await expect
     .poll(() => getChangeTrackerDebugState(comfyPage))
     .toMatchObject({
@@ -111,7 +108,6 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
       await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(0)
       await expect.poll(() => comfyPage.workflow.getRedoQueueSize()).toBe(0)
 
-      // Save, confirm no errors & workflow modified flag removed
       await comfyPage.menu.topbar.saveWorkflow('undo-redo-test')
       await expect(comfyPage.toast.toastErrors).toHaveCount(0)
       await expect
@@ -210,10 +206,6 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
     await source.dragBy({ x: 40, y: 70 })
     await target.dragBy({ x: -30, y: 45 })
 
-    // Delete through the UI. `graph.remove()` from `page.evaluate` mutates the
-    // graph without the change tracker ever capturing it, so `activeState`
-    // never catches up: `graphMatchesActiveState` stays false forever and the
-    // deletion is missing from the history the loops below walk.
     const nodeCountBeforeDelete = await comfyPage.nodeOps.getNodeCount()
     await source.click('title')
     await comfyPage.page.keyboard.press('Delete')
@@ -221,16 +213,6 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
       .poll(() => comfyPage.nodeOps.getNodeCount())
       .toBe(nodeCountBeforeDelete - 1)
 
-    // Sampling `depth` before the tracker has settled returns a short count, and
-    // the first undo then fires into a pending capture and is swallowed —
-    // exactly how this failed on CI (undo=2/redo=0 where 1/1 was expected).
-    //
-    // `graphMatchesActiveState` is deliberately NOT the gate. It was observed
-    // to stay false indefinitely after a node deletion: `removeNode()` captures
-    // inside its own `afterChange()`, then runs `updateExecutionOrder()`, which
-    // rewrites serialized node order after the capture. The undo queue settling
-    // is the signal that matters here, and the per-step sizes below are direct
-    // evidence that each press landed.
     await expect
       .poll(() => getChangeTrackerDebugState(comfyPage))
       .toMatchObject({
@@ -239,10 +221,6 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
         restoringState: false
       })
 
-    // Read the depth rather than assuming one entry per operation. How finely
-    // the tracker checkpoints is not what this row is about, and asserting a
-    // count here would turn a round-trip test into a probe of the transaction
-    // model.
     let previousDepth = -1
     await expect
       .poll(async () => {
@@ -259,9 +237,6 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
       before
     )
 
-    // Settle on the queue sizes only. `waitForChangeTrackerSettled` also pins
-    // `isModified`, which depends on a saved baseline this describe does not
-    // establish — and which is not what this row is about.
     const waitForQueues = async (
       undoQueueSize: number,
       redoQueueSize: number
@@ -298,15 +273,12 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
     await expect(node).not.toBeCollapsed()
     await expect(node).not.toBeBypassed()
 
-    // Make changes outside set
-    // Bypass + collapse node
     await node.click('title')
     await node.click('collapse')
     await comfyPage.keyboard.bypass()
     await expect(node).toBeCollapsed()
     await expect(node).toBeBypassed()
 
-    // Undo, undo, ensure both changes undone
     await comfyPage.keyboard.undo()
     await expect(node).not.toBeBypassed()
     await expect(node).toBeCollapsed()
@@ -319,11 +291,9 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
       undoQueueSize: 0
     })
 
-    // Prevent clicks registering a double-click
     await comfyPage.canvasOps.clickEmptySpace()
     await node.click('title')
 
-    // Run again, but within a change transaction
     await beforeChange(comfyPage)
 
     await node.click('collapse')
@@ -331,7 +301,6 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
     await expect(node).toBeCollapsed()
     await expect(node).toBeBypassed()
 
-    // End transaction
     await afterChange(comfyPage)
     await waitForChangeTrackerSettled(comfyPage, {
       isModified: true,
@@ -339,7 +308,6 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
       undoQueueSize: 1
     })
 
-    // Ensure undo reverts both changes
     await comfyPage.keyboard.undo()
     await expect(node).not.toBeBypassed()
     await expect(node).not.toBeCollapsed()
@@ -372,7 +340,6 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
 
     const multipleChanges = async () => {
       await beforeChange(comfyPage)
-      // Call other actions that uses begin/endChange
       await node.click('title')
       await collapse()
       await bypassAndPin()
@@ -397,7 +364,6 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
     await comfyPage.page.evaluate(() => {
       window.app!.graph.extra.foo = 'bar'
     })
-    // Click empty space to trigger a change detection.
     await comfyPage.canvasOps.clickEmptySpace()
     await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
   })
@@ -409,7 +375,6 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
   })
 
   test('Undo preserves viewport offset', async ({ comfyPage }) => {
-    // Pan to a distinct offset so we can detect drift
     await comfyPage.canvasOps.pan({ x: 200, y: 150 })
 
     const viewportBefore = await comfyPage.page.evaluate(() => {
@@ -417,14 +382,12 @@ test.describe('Change Tracker', { tag: '@workflow' }, () => {
       return { scale: ds.scale, offset: [...ds.offset] }
     })
 
-    // Make a graph change so we have something to undo
     const node = (await comfyPage.nodeOps.getFirstNodeRef())!
     await node.click('title')
     await node.click('collapse')
     await expect(node).toBeCollapsed()
     await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
 
-    // Undo the collapse — viewport should be preserved
     await comfyPage.keyboard.undo()
     await expect(node).not.toBeCollapsed()
 

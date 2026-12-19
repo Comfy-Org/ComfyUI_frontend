@@ -26,7 +26,6 @@ function shownBefore(
   return false
 }
 
-/** Tracks each offer once per appearance of missing nodes, from whichever surface shows it first: the issues toast and the dialog showing Create for one drop count once, and only a change to Switch counts again. */
 export function watchBuildOfferShown(shown: () => BuildOfferShown | null) {
   const missingNodes = useMissingNodesErrorStore()
   const page = toRaw(missingNodes)

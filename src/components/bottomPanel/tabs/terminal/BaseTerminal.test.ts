@@ -9,13 +9,11 @@ import { createI18n } from 'vue-i18n'
 
 import BaseTerminal from '@/components/bottomPanel/tabs/terminal/BaseTerminal.vue'
 
-// Mock xterm and related modules
 vi.mock<unknown>(import('@xterm/xterm'), () => ({
   Terminal: vi.fn().mockImplementation(() => ({
     open: vi.fn(),
     dispose: vi.fn(),
     onSelectionChange: vi.fn(() => {
-      // Return a disposable
       return {
         dispose: vi.fn()
       }
@@ -67,7 +65,6 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   }
 }))
 
-// Mock clipboard API
 const mockWriteText = vi.fn().mockResolvedValue(undefined)
 Object.defineProperty(navigator, 'clipboard', {
   value: {
@@ -137,7 +134,6 @@ describe('BaseTerminal', () => {
     mockTerminal.hasSelection.mockReturnValue(true)
     const { container } = renderBaseTerminal()
 
-    // Trigger the selection change callback that was registered during mount
     expect(mockTerminal.onSelectionChange).toHaveBeenCalled()
     const mockCalls = (mockTerminal.onSelectionChange as Mock).mock.calls
     const selectionCallback = mockCalls[0][0] as () => void
@@ -174,8 +170,8 @@ describe('BaseTerminal', () => {
     const allText = 'all terminal content'
     mockTerminal.hasSelection.mockReturnValue(false)
     mockTerminal.getSelection
-      .mockReturnValueOnce('') // First call returns empty (no selection)
-      .mockReturnValueOnce(allText) // Second call after selectAll returns all text
+      .mockReturnValueOnce('')
+      .mockReturnValueOnce(allText)
 
     const { container } = renderBaseTerminal()
 

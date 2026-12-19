@@ -1,5 +1,3 @@
-// For more info, see https://github.com/storybookjs/eslint-plugin-storybook#configuration-flat-config-format
-
 import pluginJs from '@eslint/js'
 import pluginI18n from '@intlify/eslint-plugin-vue-i18n'
 import betterTailwindcss from 'eslint-plugin-better-tailwindcss'
@@ -11,7 +9,6 @@ import {
 import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript'
 import { importX } from 'eslint-plugin-import-x'
 import oxlint from 'eslint-plugin-oxlint'
-// eslint-config-prettier disables ESLint rules that conflict with formatters (oxfmt)
 import eslintConfigPrettier from 'eslint-config-prettier'
 import unusedImports from 'eslint-plugin-unused-imports'
 import pluginVue from 'eslint-plugin-vue'
@@ -37,9 +34,6 @@ import templateComments from './tools/eslint-plugins/templateComments.ts'
 
 const extraFileExtensions = ['.vue']
 
-// Only utilities that resolve a theme token are checked, so a class like
-// `text-danger` with no `--color-danger` fails lint while custom CSS hooks
-// (`side-bar-button`, `lg-node`, PrimeIcons `pi-*`) stay allowed.
 const tailwindTokenUtilityPrefixPattern = [
   'accent',
   'animate',
@@ -102,8 +96,6 @@ const specializedThemeClassPattern = `^(?:.*:)?!?(?:${themeColorUtilityPattern})
 
 const i18nPlugin = pluginI18n as unknown as ESLint.Plugin
 
-// .oxlintrc.json `ignorePatterns` is the shared ignore list for both linters;
-// the rest of the oxlint configs switch off ESLint rules oxlint already runs.
 const noTooltipDirective = {
   selector: "VAttribute[directive=true][key.name.name='tooltip']",
   message:
@@ -150,8 +142,6 @@ const agentPlatformChannelRestrictions = [
     message: 'Use the canvas viewport methods.'
   },
   {
-    // Syntax cannot tell a Date from a number, and the platform owns both:
-    // src/utils/dateTimeUtil.ts, src/utils/numberUtil.ts, and vue-i18n d()/n().
     selector:
       'CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/]',
     message:
@@ -192,13 +182,6 @@ const settings = {
     })
   ],
   'vue-i18n': {
-    // The rule checks that a path exists, not that it reaches a string, so
-    // t('g') is accepted. packages/** is left out because a shared package is
-    // consumed against all three catalogs, so there is no single one to pin.
-    //
-    // ESLint's --cache keys on file content and config, never on catalog
-    // content, so removing a key without touching its call sites can survive a
-    // cache hit.
     localeDir: [
       { pattern: './src/locales/en/main.json', localeKey: 'path' },
       {
@@ -206,8 +189,6 @@ const settings = {
         localeKey: 'key'
       }
     ],
-    // localeDir is relative to ESLint's cwd, so a workspace-local lint run
-    // would resolve it to nothing and silently report no missing keys.
     cwd: import.meta.dirname,
     messageSyntaxVersion: '^9.0.0'
   }
@@ -273,11 +254,8 @@ const tailwindConfigs = defineConfig([
         'error',
         { ignore: [nonTokenUtilityClassPattern] }
       ],
-      // Off: may conflict with oxfmt formatting
       'better-tailwindcss/enforce-consistent-line-wrapping': 'off',
-      // Off: large batch change, enable and apply with `eslint --fix`
       'better-tailwindcss/enforce-consistent-class-order': 'error',
-      // collapse (mt-2 mb-2 → my-2) is an unmemoized subset search: ~30 s per lint
       'better-tailwindcss/enforce-canonical-classes': [
         'error',
         { collapse: false }
@@ -388,13 +366,11 @@ export default defineConfig([
 
       tseslintConfigs.recommended,
       {
-        // vue-tsc owns undefined-name checks in .vue script blocks
         files: ['**/*.vue'],
         rules: {
           'no-undef': 'off'
         }
       },
-      // Difference in typecheck on CI vs Local
       pluginVue.configs['flat/recommended'],
       ...tailwindConfigs,
       {
@@ -404,7 +380,8 @@ export default defineConfig([
           'template-comments': templateComments
         },
         rules: {
-          'template-classes/icon-element': 'error'
+          'template-classes/icon-element': 'error',
+          'template-comments/no-template-comments': 'error'
         }
       },
       {
@@ -423,12 +400,10 @@ export default defineConfig([
           'template-classes/prefer-design-system-button': 'error'
         }
       },
-      // Disables ESLint rules that conflict with formatters
       eslintConfigPrettier,
       importX.flatConfigs.recommended,
       importX.flatConfigs.typescript,
       {
-        // oxlint runs this rule elsewhere; it cannot see template usages in SFCs
         files: ['**/*.vue'],
         plugins: { 'unused-imports': unusedImports },
         rules: { 'unused-imports/no-unused-imports': 'error' }
@@ -441,10 +416,9 @@ export default defineConfig([
           '@typescript-eslint/prefer-as-const': 'off',
           '@typescript-eslint/consistent-type-imports': 'error',
           'vue/no-v-html': 'off',
-          // Prohibit dark-theme: and dark: prefixes
           'vue/no-restricted-class': ['error', '/^dark(-theme)?:/'],
-          'vue/multi-word-component-names': 'off', // TODO: fix
-          'vue/no-template-shadow': 'off', // TODO: fix
+          'vue/multi-word-component-names': 'off',
+          'vue/no-template-shadow': 'off',
           'vue/match-component-import-name': 'error',
           'vue/no-content-outside-block': 'error',
           'vue/no-props-shadow': 'error',
@@ -455,9 +429,8 @@ export default defineConfig([
           'vue/no-unused-emit-declarations': 'error',
           'vue/no-use-v-else-with-v-for': 'error',
           'vue/one-component-per-file': 'error',
-          'vue/require-default-prop': 'off', // TODO: fix -- this one is very worthwhile
+          'vue/require-default-prop': 'off',
 
-          // i18n rules
           '@intlify/vue-i18n/no-raw-text': [
             'error',
             {
@@ -474,10 +447,6 @@ export default defineConfig([
                 ],
                 img: ['alt']
               },
-              // Ignore strings that are:
-              // 1. Less than 2 characters
-              // 2. Only symbols/numbers/whitespace (no letters)
-              // 3. Match specific patterns
               ignorePattern:
                 '^[^a-zA-Z]*$|^.{0,1}$|^[\\w._%+-]+@[\\w.-]+\\.[A-Za-z]{2,}$',
               ignoreNodes: [
@@ -488,7 +457,6 @@ export default defineConfig([
                 'script',
                 'style'
               ],
-              // Brand names and technical terms that shouldn't be translated
               ignoreText: [
                 'API',
                 'App Data:',
@@ -638,8 +606,6 @@ export default defineConfig([
     }
   },
   {
-    // After the channels block: flat config replaces a rule's options per
-    // file, so this entry repeats the channel restrictions and adds its own.
     name: 'comfy/agent-shared-filenames',
     files: [
       'src/workbench/extensions/agent/utils/attachableFiles.ts',

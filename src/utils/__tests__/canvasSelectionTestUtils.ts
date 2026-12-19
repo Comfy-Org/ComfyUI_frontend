@@ -6,10 +6,6 @@ import { selectableKeyOf } from '@/renderer/core/canvas/litegraph/selectionAdapt
 import { useSelectionStore } from '@/core/selection/selectionStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
-/**
- * Overrides the derived `canvasStore.selectedItems` for tests whose items
- * belong to no graph. Relies on `@pinia/testing` making getters writable.
- */
 export function setCanvasSelection(items: Positionable[]): void {
   const store: { selectedItems: Positionable[] } = useCanvasStore()
   store.selectedItems = items

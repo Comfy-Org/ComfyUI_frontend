@@ -214,8 +214,6 @@ describe('LinearView', () => {
   it('docks the agent panel beside the workspace column, below the full-width tab bar', () => {
     renderView()
 
-    // The tab bar spans above both, so neither it nor the panel sits inside
-    // the workspace column any more.
     const column = within(screen.getByTestId('linear-workspace-column'))
     expect(column.queryByTestId('workflow-tabs')).toBeNull()
     expect(column.queryByTestId('docked-agent-panel')).toBeNull()

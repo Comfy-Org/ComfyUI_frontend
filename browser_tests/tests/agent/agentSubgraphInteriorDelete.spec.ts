@@ -132,7 +132,6 @@ test.describe(
       })
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25187#discussion_r4852996815
     test('a node another tab deletes inside the subgraph leaves this canvas', async ({
       page,
       agentFlagEnabled

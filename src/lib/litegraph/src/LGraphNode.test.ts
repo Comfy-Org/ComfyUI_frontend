@@ -68,9 +68,7 @@ describe('LGraphNode', () => {
     })
     node = new LGraphNode('Test Node')
     node.pos = [100, 200]
-    node.size = [150, 100] // Example size
-
-    // Reset mocks if needed
+    node.size = [150, 100]
   })
 
   afterEach(() => {
@@ -207,7 +205,6 @@ describe('LGraphNode', () => {
     expect(node.inputs[0].link).toEqual(null)
     expect(node.inputs[0]).instanceOf(NodeInputSlot)
 
-    // Should not override existing inputs
     node.configure(getMockISerialisedNode({ id: 1 }))
     expect(node.id).toEqual(toNodeId(1))
     expect(node.inputs.length).toEqual(1)
@@ -224,12 +221,9 @@ describe('LGraphNode', () => {
     expect(node.outputs.length).toEqual(1)
     expect(node.outputs[0].name).toEqual('TestOutput')
     expect(node.outputs[0].type).toEqual('number')
-    // Serialized data declared an explicit `links: []`; legacy link writes
-    // are removal-only, so array presence is preserved.
     expect(node.outputs[0].links).toEqual([])
     expect(node.outputs[0]).instanceOf(NodeOutputSlot)
 
-    // Should not override existing outputs
     node.configure(getMockISerialisedNode({ id: 1 }))
     expect(node.id).toEqual(toNodeId(1))
     expect(node.outputs.length).toEqual(1)
@@ -312,7 +306,6 @@ describe('LGraphNode', () => {
       const node1 = new LGraphNode('SourceNode')
       const node2 = new LGraphNode('TargetNode')
 
-      // Configure nodes with input/output slots
       node1.configure(
         getMockISerialisedNode({
           id: 1,
@@ -326,35 +319,29 @@ describe('LGraphNode', () => {
         })
       )
 
-      // Create a graph and add nodes to it
       const graph = new LGraph()
       graph.add(node1)
       graph.add(node2)
 
-      // Connect the nodes
       const link = node1.connect(0, node2, 0)
       expect(link).not.toBeNull()
       expect(node2.inputs[0].link).toBe(link?.id)
       expect(node1.outputs[0].links).toContain(link?.id)
 
-      // Test disconnecting by slot number
       const disconnected = node2.disconnectInput(0)
       expect(disconnected).toBe(true)
       expect(node2.inputs[0].link).toBeNull()
       expect(node1.outputs[0].links).toEqual([])
       expect(graph.links.has(link!.id)).toBe(false)
 
-      // Test disconnecting by slot name
       node1.connect(0, node2, 0)
       const disconnectedByName = node2.disconnectInput('Input1')
       expect(disconnectedByName).toBe(true)
       expect(node2.inputs[0].link).toBeNull()
 
-      // Test disconnecting non-existent slot
       const invalidDisconnect = node2.disconnectInput(999)
       expect(invalidDisconnect).toBe(false)
 
-      // Test disconnecting already disconnected input
       const alreadyDisconnected = node2.disconnectInput(0)
       expect(alreadyDisconnected).toBe(true)
     })
@@ -364,7 +351,6 @@ describe('LGraphNode', () => {
       const targetNode1 = new LGraphNode('TargetNode1')
       const targetNode2 = new LGraphNode('TargetNode2')
 
-      // Configure nodes with input/output slots
       sourceNode.configure(
         getMockISerialisedNode({
           id: 1,
@@ -387,20 +373,17 @@ describe('LGraphNode', () => {
         })
       )
 
-      // Create a graph and add nodes to it
       const graph = new LGraph()
       graph.add(sourceNode)
       graph.add(targetNode1)
       graph.add(targetNode2)
 
-      // Connect multiple nodes to the same output
       const link1 = sourceNode.connect(0, targetNode1, 0)
       const link2 = sourceNode.connect(0, targetNode2, 0)
       expect(link1).not.toBeNull()
       expect(link2).not.toBeNull()
       expect(sourceNode.outputs[0].links?.length).toBe(2)
 
-      // Test disconnecting specific target node
       const disconnectedSpecific = sourceNode.disconnectOutput(0, targetNode1)
       expect(disconnectedSpecific).toBe(true)
       expect(targetNode1.inputs[0].link).toBeNull()
@@ -408,7 +391,6 @@ describe('LGraphNode', () => {
       expect(graph.links.has(link1!.id)).toBe(false)
       expect(graph.links.has(link2!.id)).toBe(true)
 
-      // Test disconnecting by slot name
       const link3 = sourceNode.connect(1, targetNode1, 0)
       expect(link3).not.toBeNull()
       const disconnectedByName = sourceNode.disconnectOutput(
@@ -419,7 +401,6 @@ describe('LGraphNode', () => {
       expect(targetNode1.inputs[0].link).toBeNull()
       expect(sourceNode.outputs[1].links).toEqual([])
 
-      // Test disconnecting all connections from an output
       const link4 = sourceNode.connect(0, targetNode1, 0)
       expect(link4).not.toBeNull()
       expect(sourceNode.outputs[0].links?.length).toBe(2)
@@ -431,11 +412,9 @@ describe('LGraphNode', () => {
       expect(graph.links.has(link2!.id)).toBe(false)
       expect(graph.links.has(link4!.id)).toBe(false)
 
-      // Test disconnecting non-existent slot
       const invalidDisconnect = sourceNode.disconnectOutput(999)
       expect(invalidDisconnect).toBe(false)
 
-      // Test disconnecting already disconnected output
       const alreadyDisconnected = sourceNode.disconnectOutput(0)
       expect(alreadyDisconnected).toBe(false)
     })
@@ -497,7 +476,6 @@ describe('LGraphNode', () => {
       ['IMAGE', '*', 'IMAGE'],
       ['*', '*', '*'],
       ['IMAGE,MASK', 'IMAGE,LATENT', 'IMAGE'],
-      //An invalid connection should use input type
       ['Mask', 'IMAGE', 'IMAGE']
     ])(
       'Link from %s to %s should have type %s',
@@ -532,10 +510,8 @@ describe('LGraphNode', () => {
         })
       )
 
-      // Collapse the node
       node.flags.collapsed = true
 
-      // Get positions in collapsed state
       const inputPos = node.getInputPos(0)
       const outputPos = node.getOutputPos(0)
 
@@ -576,9 +552,7 @@ describe('LGraphNode', () => {
         })
       )
 
-      // Test point far outside node bounds
       expect(node.getSlotOnPos([0, 0])).toBeUndefined()
-      // Test point just outside node bounds
       expect(node.getSlotOnPos([99, 99])).toBeUndefined()
     })
 
@@ -597,14 +571,11 @@ describe('LGraphNode', () => {
         })
       )
 
-      // Get position of first input slot
       const inputPos = node.getInputPos(0)
-      // Test point directly on input slot
       const slot = node.getSlotOnPos(inputPos)
       expect(slot).toBeDefined()
       expect(slot?.name).toBe('Input1')
 
-      // Test point near but not on input slot
       expect(node.getSlotOnPos([inputPos[0] - 15, inputPos[1]])).toBeUndefined()
     })
 
@@ -623,14 +594,11 @@ describe('LGraphNode', () => {
         })
       )
 
-      // Get position of first output slot
       const outputPos = node.getOutputPos(0)
-      // Test point directly on output slot
       const slot = node.getSlotOnPos(outputPos)
       expect(slot).toBeDefined()
       expect(slot?.name).toBe('Output1')
 
-      // Test point near but not on output slot
       const gotslot = node.getSlotOnPos([outputPos[0] + 30, outputPos[1]])
       expect(gotslot).toBeUndefined()
     })
@@ -648,11 +616,8 @@ describe('LGraphNode', () => {
         })
       )
 
-      // Get positions of first input and output slots
       const inputPos = node.getInputPos(0)
 
-      // Test point that could theoretically hit both slots
-      // Should return the input slot due to priority
       const slot = node.getSlotOnPos(inputPos)
       expect(slot).toBeDefined()
       expect(slot?.name).toBe('Input1')
@@ -661,43 +626,35 @@ describe('LGraphNode', () => {
 
   describe('LGraphNode slot positioning', () => {
     test('should correctly position slots with absolute coordinates', () => {
-      // Setup
       const node = new LGraphNode('test')
       node.pos = [100, 100]
 
-      // Add input/output with absolute positions
       node.addInput('abs-input', 'number')
       node.inputs[0].pos = [10, 20]
 
       node.addOutput('abs-output', 'number')
       node.outputs[0].pos = [50, 30]
 
-      // Test
       const inputPos = node.getInputPos(0)
       const outputPos = node.getOutputPos(0)
 
-      // Absolute positions should be relative to node position
-      expect(inputPos).toEqual([110, 120]) // node.pos + slot.pos
-      expect(outputPos).toEqual([150, 130]) // node.pos + slot.pos
+      expect(inputPos).toEqual([110, 120])
+      expect(outputPos).toEqual([150, 130])
     })
 
     test('should correctly position default vertical slots', () => {
-      // Setup
       const node = new LGraphNode('test')
       node.pos = [100, 100]
 
-      // Add multiple inputs/outputs without absolute positions
       node.addInput('input1', 'number')
       node.addInput('input2', 'number')
       node.addOutput('output1', 'number')
       node.addOutput('output2', 'number')
 
-      // Calculate expected positions
       const slotOffset = LiteGraph.NODE_SLOT_HEIGHT * 0.5
       const slotSpacing = LiteGraph.NODE_SLOT_HEIGHT
       const nodeWidth = node.size[0]
 
-      // Test input positions
       expect(node.getInputPos(0)).toEqual([
         100 + slotOffset,
         100 + (0 + 0.7) * slotSpacing
@@ -707,7 +664,6 @@ describe('LGraphNode', () => {
         100 + (1 + 0.7) * slotSpacing
       ])
 
-      // Test output positions
       expect(node.getOutputPos(0)).toEqual([
         100 + nodeWidth + 1 - slotOffset,
         100 + (0 + 0.7) * slotSpacing
@@ -719,11 +675,9 @@ describe('LGraphNode', () => {
     })
 
     test('should skip absolute positioned slots when calculating vertical positions', () => {
-      // Setup
       const node = new LGraphNode('test')
       node.pos = [100, 100]
 
-      // Add mix of absolute and default positioned slots
       node.addInput('abs-input', 'number')
       node.inputs[0].pos = [10, 20]
       node.addInput('default-input1', 'number')
@@ -732,14 +686,13 @@ describe('LGraphNode', () => {
       const slotOffset = LiteGraph.NODE_SLOT_HEIGHT * 0.5
       const slotSpacing = LiteGraph.NODE_SLOT_HEIGHT
 
-      // Test: default positioned slots should be consecutive, ignoring absolute positioned ones
       expect(node.getInputPos(1)).toEqual([
         100 + slotOffset,
-        100 + (0 + 0.7) * slotSpacing // First default slot starts at index 0
+        100 + (0 + 0.7) * slotSpacing
       ])
       expect(node.getInputPos(2)).toEqual([
         100 + slotOffset,
-        100 + (1 + 0.7) * slotSpacing // Second default slot at index 1
+        100 + (1 + 0.7) * slotSpacing
       ])
     })
   })
@@ -749,24 +702,19 @@ describe('LGraphNode', () => {
       const node = new LGraphNode('TestNode')
       node.serialize_widgets = true
 
-      // Add widgets with different serialization settings
       node.addWidget('number', 'serializable1', 1, null)
       node.addWidget('number', 'serializable2', 2, null)
       node.addWidget('number', 'non-serializable', 3, null)
       expect(node.widgets?.length).toBe(3)
 
-      // Set serialize flag to false for the last widget
       node.widgets![2].serialize = false
 
-      // Set some widget values
       node.widgets![0].value = 10
       node.widgets![1].value = 20
       node.widgets![2].value = 30
 
-      // Serialize the node
       const serialized = node.serialize()
 
-      // Check that only serializable widgets' values are included
       expect(serialized.widgets_values).toEqual([10, 20])
       expect(serialized.widgets_values).toHaveLength(2)
     })
@@ -953,7 +901,6 @@ describe('LGraphNode', () => {
       LiteGraph.vueNodesMode = false
       node.measure(out)
 
-      // No ctx → legacy collapsed branch falls back to NODE_COLLAPSED_WIDTH
       expect(out[3]).toBe(LiteGraph.NODE_TITLE_HEIGHT)
     })
 

@@ -39,8 +39,6 @@ export const useCanvasDrop = (dropTargetRef: Ref<HTMLElement | null>) => {
         if (node.data instanceof ComfyNodeDefImpl) {
           const nodeDef = node.data
           const pos: Point = [...basePos]
-          // Add an offset on y to make sure after adding the node, the cursor
-          // is on the node (top left corner)
           pos[1] += LiteGraph.NODE_TITLE_HEIGHT
           withNodeAddSource('sidebar_drag', () =>
             litegraphService.addNodeOnGraph(nodeDef, { pos })

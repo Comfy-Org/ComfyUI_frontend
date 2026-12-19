@@ -12,7 +12,6 @@ interface HeldJobsResumed {
   not_resumed: BudgetHeldJobNotResumed[]
 }
 
-/** What one resume run moved and left held, or why the server refused it. */
 export type HeldJobsResumeOutcome =
   | ({ ok: true } & HeldJobsResumed)
   | ({
@@ -76,10 +75,6 @@ async function collectPages(
   return { ok: true, ...completed() }
 }
 
-/**
- * Resumes the given held jobs, or with no ids every held job the caller may
- * resume, following `next_cursor` while `more_held`.
- */
 export function resumeHeldJobs(
   fetchApi: FetchApi,
   jobIds?: string[]

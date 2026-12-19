@@ -32,7 +32,6 @@ import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 
-/** Creates a node shell state with minimal required fields. */
 export function createNodeState(overrides: Partial<NodeState> = {}): NodeState {
   return {
     flags: {},
@@ -48,9 +47,6 @@ export function createNodeState(overrides: Partial<NodeState> = {}): NodeState {
   }
 }
 
-/**
- * Creates a mock LGraphNode with minimal required properties
- */
 export function createMockLGraphNode(
   overrides: Partial<LGraphNode> | Record<string, unknown> = {}
 ): LGraphNode {
@@ -69,9 +65,6 @@ export function createMockLGraphNode(
   })
 }
 
-/**
- * Creates a mock Positionable object
- */
 export function createMockPositionable(
   overrides: Partial<Positionable> = {}
 ): Positionable {
@@ -83,9 +76,6 @@ export function createMockPositionable(
   return partial as Positionable
 }
 
-/**
- * Creates a mock LGraphGroup with minimal required properties
- */
 export function createMockLGraphGroup(
   overrides: Partial<LGraphGroup> = {}
 ): LGraphGroup {
@@ -98,9 +88,6 @@ export function createMockLGraphGroup(
   return partial as LGraphGroup
 }
 
-/**
- * Creates a mock SubgraphNode with sub-nodes
- */
 export function createMockSubgraphNode(
   subNodes: LGraphNode[],
   overrides: Partial<LGraphNode> | Record<string, unknown> = {}
@@ -114,15 +101,11 @@ export function createMockSubgraphNode(
   })
 }
 
-/**
- * Creates a mock LGraph with trigger function
- */
 export function createMockLGraph(overrides: Partial<LGraph> = {}): LGraph {
   const nodes = overrides._nodes ?? []
   const byId = new Map(nodes.map((node) => [String(node.id), node]))
   const graph = fromPartial<LGraph>({
     trigger: vi.fn(),
-    // A real dispatcher: node lifecycle subscribers listen on `graph.events`.
     events: new CustomEventTarget<LGraphEventMap>(),
     _nodes: nodes,
     _groups: [],
@@ -133,9 +116,6 @@ export function createMockLGraph(overrides: Partial<LGraph> = {}): LGraph {
   return Object.assign(graph, { rootGraph: overrides.rootGraph ?? graph })
 }
 
-/**
- * Creates a mock LinkNetwork
- */
 export function createMockLinkNetwork(
   overrides: Partial<LinkNetwork> = {}
 ): LinkNetwork {
@@ -144,9 +124,6 @@ export function createMockLinkNetwork(
   } as LinkNetwork
 }
 
-/**
- * Creates a mock INodeInputSlot
- */
 export function createMockNodeInputSlot(
   overrides: Partial<INodeInputSlot> = {}
 ): INodeInputSlot {
@@ -159,9 +136,6 @@ export function createMockNodeInputSlot(
   }
 }
 
-/**
- * Creates a mock INodeOutputSlot
- */
 export function createMockNodeOutputSlot(
   overrides: Partial<INodeOutputSlot> = {}
 ): INodeOutputSlot {
@@ -174,34 +148,13 @@ export function createMockNodeOutputSlot(
   }
 }
 
-/**
- * Creates a real LGraphNode instance (not a lightweight mock) with its boundingRect
- * property represented as a Float64Array for testing position methods.
- *
- * Use createMockLGraphNodeWithArrayBoundingRect when:
- * - Tests rely on Float64Array boundingRect behavior
- * - Tests call position-related methods like updateArea()
- * - Tests need actual LGraphNode implementation details
- *
- * Use createMockLGraphNode when:
- * - Tests only need simple/mock-only behavior
- * - Tests don't depend on boundingRect being a Float64Array
- * - A lightweight mock with minimal properties is sufficient
- *
- * @param name - The node name/type to pass to the LGraphNode constructor
- * @returns A fully constructed LGraphNode instance with Float64Array boundingRect
- */
 export function createMockLGraphNodeWithArrayBoundingRect(
   name: string
 ): LGraphNode {
   const node = new LGraphNode(name)
-  // The actual node has a Float64Array boundingRect, we just need to type it correctly
   return node
 }
 
-/**
- * Creates a mock FileList from an array of files
- */
 export function createMockFileList(files: File[]): FileList {
   const fileList = Object.assign(
     {
@@ -216,10 +169,6 @@ export function createMockFileList(files: File[]): FileList {
   return fileList
 }
 
-/**
- * Creates a mock ChangeTracker for workflow testing
- * The ChangeTracker requires a proper ComfyWorkflowJSON structure
- */
 export function createMockChangeTracker(
   overrides: Partial<ChangeTracker> = {}
 ): ChangeTracker {
@@ -259,9 +208,6 @@ export function createMockChangeTracker(
   return partial as Partial<ChangeTracker> as ChangeTracker
 }
 
-/**
- * Creates a mock LoadedComfyWorkflow with sensible defaults
- */
 export function createMockLoadedWorkflow(
   overrides: Partial<LoadedComfyWorkflow> | Record<string, unknown> = {}
 ): LoadedComfyWorkflow {
@@ -310,10 +256,6 @@ export function reloadSerializedGraph(
   return reloaded
 }
 
-/**
- * Creates a link between two nodes by directly mutating graph state,
- * bypassing the layout store integration in connect().
- */
 export function createTestLink(
   graph: LGraph,
   sourceNode: LGraphNode,

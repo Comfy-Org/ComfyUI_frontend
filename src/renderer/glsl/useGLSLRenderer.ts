@@ -454,9 +454,6 @@ export function useGLSLRenderer(config: GLSLRendererConfig = DEFAULT_CONFIG) {
         gl.drawBuffers([gl.COLOR_ATTACHMENT0])
       }
 
-      // Match backend behavior: pass > 0 binds previous pass output to
-      // texture unit 0, overriding u_image0 so shaders read the previous
-      // pass result via the same sampler.
       if (pass > 0) {
         const sourceTexture = pingPongTextures![(pass - 1) % 2]
         gl.activeTexture(gl.TEXTURE0)

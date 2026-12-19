@@ -95,7 +95,6 @@ export class SubgraphHelper {
     return this.inputPanel.locator(`[data-widget-name="${name}"]`)
   }
 
-  /** The input port's vertical offset on screen relative to the input node. */
   async inputPortScreenY(name: string): Promise<number> {
     return this.page.evaluate((name) => {
       const canvas = window.app?.canvas
@@ -161,50 +160,26 @@ export class SubgraphHelper {
     ).toBeVisible()
   }
 
-  /** Right-clicks a subgraph input port in the IO panel to open its context menu. */
   async rightClickInputSlot(inputName?: string): Promise<void> {
     await this.rightClickPort('input', inputName)
   }
 
-  /** Right-clicks a subgraph output port in the IO panel to open its context menu. */
   async rightClickOutputSlot(outputName?: string): Promise<void> {
     await this.rightClickPort('output', outputName)
   }
 
-  /**
-   * Double-clicks on a subgraph input slot to rename it.
-   * Must be called when inside a subgraph.
-   *
-   * @param inputName Optional name of the specific input slot to target (e.g., 'text').
-   *                  If not provided, tries the first available input slot.
-   * @returns Promise that resolves when the rename dialog appears
-   */
   async doubleClickInputSlot(inputName?: string): Promise<void> {
     return this.doubleClickPort('input', inputName)
   }
 
-  /**
-   * Double-clicks on a subgraph output slot to rename it.
-   * Must be called when inside a subgraph.
-   *
-   * @param outputName Optional name of the specific output slot to target.
-   *                   If not provided, tries the first available output slot.
-   * @returns Promise that resolves when the rename dialog appears
-   */
   async doubleClickOutputSlot(outputName?: string): Promise<void> {
     return this.doubleClickPort('output', outputName)
   }
 
-  /**
-   * Get a reference to a subgraph input slot
-   */
   getInputSlot(slotName?: string): SubgraphSlotReference {
     return new SubgraphSlotReference('input', slotName || '', this.comfyPage)
   }
 
-  /**
-   * Get a reference to a subgraph output slot
-   */
   getOutputSlot(slotName?: string): SubgraphSlotReference {
     return new SubgraphSlotReference('output', slotName || '', this.comfyPage)
   }
@@ -227,7 +202,6 @@ export class SubgraphHelper {
     }, side)
   }
 
-  /** Asserts each canvas IO node spans exactly its Vue IO panel. */
   async expectIoNodesOnPanels(when: string): Promise<void> {
     await expect(async () => {
       const canvas = await this.comfyPage.canvas.boundingBox()
@@ -249,10 +223,6 @@ export class SubgraphHelper {
     }).toPass({ timeout: 5000 })
   }
 
-  /**
-   * Connect a regular node output to a subgraph input.
-   * This creates a new input slot on the subgraph if targetInputName is not provided.
-   */
   async connectToInput(
     sourceNode: NodeReference,
     sourceSlotIndex: number,
@@ -262,8 +232,8 @@ export class SubgraphHelper {
     const targetSlot = this.getInputSlot(targetInputName)
 
     const targetPosition = targetInputName
-      ? await targetSlot.getPosition() // Connect to existing slot
-      : await targetSlot.getOpenSlotPosition() // Create new slot
+      ? await targetSlot.getPosition()
+      : await targetSlot.getOpenSlotPosition()
 
     await this.comfyPage.canvasOps.dragAndDrop(
       await sourceSlot.getPosition(),
@@ -272,10 +242,6 @@ export class SubgraphHelper {
     await this.comfyPage.nextFrame()
   }
 
-  /**
-   * Connect a subgraph input to a regular node input.
-   * This creates a new input slot on the subgraph if sourceInputName is not provided.
-   */
   async connectFromInput(
     targetNode: NodeReference,
     targetSlotIndex: number,
@@ -285,8 +251,8 @@ export class SubgraphHelper {
     const targetSlot = await targetNode.getInput(targetSlotIndex)
 
     const sourcePosition = sourceInputName
-      ? await sourceSlot.getPosition() // Connect from existing slot
-      : await sourceSlot.getOpenSlotPosition() // Create new slot
+      ? await sourceSlot.getPosition()
+      : await sourceSlot.getOpenSlotPosition()
 
     const targetPosition = await targetSlot.getPosition()
 
@@ -294,10 +260,6 @@ export class SubgraphHelper {
     await this.comfyPage.nextFrame()
   }
 
-  /**
-   * Connect a regular node output to a subgraph output.
-   * This creates a new output slot on the subgraph if targetOutputName is not provided.
-   */
   async connectToOutput(
     sourceNode: NodeReference,
     sourceSlotIndex: number,
@@ -307,8 +269,8 @@ export class SubgraphHelper {
     const targetSlot = this.getOutputSlot(targetOutputName)
 
     const targetPosition = targetOutputName
-      ? await targetSlot.getPosition() // Connect to existing slot
-      : await targetSlot.getOpenSlotPosition() // Create new slot
+      ? await targetSlot.getPosition()
+      : await targetSlot.getOpenSlotPosition()
 
     await this.comfyPage.canvasOps.dragAndDrop(
       await sourceSlot.getPosition(),
@@ -317,10 +279,6 @@ export class SubgraphHelper {
     await this.comfyPage.nextFrame()
   }
 
-  /**
-   * Connect a subgraph output to a regular node input.
-   * This creates a new output slot on the subgraph if sourceOutputName is not provided.
-   */
   async connectFromOutput(
     targetNode: NodeReference,
     targetSlotIndex: number,
@@ -330,8 +288,8 @@ export class SubgraphHelper {
     const targetSlot = await targetNode.getInput(targetSlotIndex)
 
     const sourcePosition = sourceOutputName
-      ? await sourceSlot.getPosition() // Connect from existing slot
-      : await sourceSlot.getOpenSlotPosition() // Create new slot
+      ? await sourceSlot.getPosition()
+      : await sourceSlot.getOpenSlotPosition()
 
     await this.comfyPage.canvasOps.dragAndDrop(
       sourcePosition,
@@ -340,11 +298,6 @@ export class SubgraphHelper {
     await this.comfyPage.nextFrame()
   }
 
-  /**
-   * Disconnects the interior link feeding a promoted input.
-   *
-   * Must be called from inside the subgraph.
-   */
   async disconnectPromotedInput(
     interiorNode: NodeReference,
     inputName: string
@@ -357,11 +310,6 @@ export class SubgraphHelper {
     return slot
   }
 
-  /**
-   * Disconnects and reconnects the interior link feeding a promoted input.
-   *
-   * Must be called from inside the subgraph.
-   */
   async rebindPromotedInput(
     interiorNode: NodeReference,
     inputName: string
@@ -418,10 +366,6 @@ export class SubgraphHelper {
       .then((m) => m.clickMenuItemExact(`Un-Promote Widget: ${widgetName}`))
   }
 
-  /**
-   * Converts the current canvas selection via the selection toolbox and returns
-   * the id of the subgraph node it produced.
-   */
   async convertSelectionToSubgraph(): Promise<string> {
     const findSubgraphNodeIds = async () =>
       (await this.comfyPage.nodeOps.getNodeRefsByTitle('New Subgraph')).map(
@@ -505,12 +449,10 @@ export class SubgraphHelper {
     })
   }
 
-  /** ID of the graph currently shown on the canvas (root graph or subgraph). */
   async getActiveGraphId(): Promise<string | null> {
     return this.page.evaluate(() => window.app!.canvas.graph?.id ?? null)
   }
 
-  /** ID of the root graph of the active workflow. */
   async getRootGraphId(): Promise<string | null> {
     return this.page.evaluate(
       () => window.app!.canvas.graph?.rootGraph.id ?? null
@@ -646,7 +588,6 @@ export class SubgraphHelper {
     await expect.poll(() => this.getActiveTopology()).toEqual(expected)
   }
 
-  /** Reads from `window.app.canvas.graph` (viewed root or nested subgraph). */
   async getNodeCount(): Promise<number> {
     return this.page.evaluate(() => {
       return window.app!.canvas.graph!.nodes.length || 0
@@ -702,7 +643,6 @@ export class SubgraphHelper {
     await this.comfyPage.contextMenu.clickMenuItemExact('Remove Slot')
   }
 
-  /** Promoted-widget name order as the subgraph host node exposes it. */
   async getPromotedWidgetOrder(subgraphNodeId: string): Promise<string[]> {
     return this.page.evaluate((id) => {
       const node = window.app!.graph.nodes.find((n) => String(n.id) === id)
@@ -722,7 +662,6 @@ export class SubgraphHelper {
     return id
   }
 
-  /** Descends `levels` times, requiring exactly one subgraph node at each level. */
   async descendSubgraphs(levels: number): Promise<void> {
     for (let level = 0; level < levels; level++) {
       await expect.poll(() => this.countSubgraphNodes()).toBe(1)
@@ -732,7 +671,6 @@ export class SubgraphHelper {
     }
   }
 
-  /** Number of subgraph host nodes in the graph currently shown on the canvas. */
   async countSubgraphNodes(): Promise<number> {
     return this.page.evaluate(
       () =>
@@ -741,12 +679,6 @@ export class SubgraphHelper {
     )
   }
 
-  /**
-   * Interior node and link counts of every subgraph definition, one row per
-   * definition sorted by name, then node count, then link count. Definitions
-   * sharing a name stay as separate rows, because `Convert to Subgraph` names
-   * every new definition 'New Subgraph'.
-   */
   async getDefinitionInventory(): Promise<SubgraphDefinitionInventory> {
     return this.page.evaluate(() =>
       [...window.app!.rootGraph.subgraphs.values()]
@@ -764,7 +696,6 @@ export class SubgraphHelper {
     )
   }
 
-  /** Same inventory, read back from a serialized workflow rather than live state. */
   async getSerializedDefinitionInventory(): Promise<SubgraphDefinitionInventory> {
     return this.page.evaluate(() =>
       (window.app!.rootGraph.asSerialisable().definitions?.subgraphs ?? [])
@@ -879,9 +810,6 @@ export class SubgraphHelper {
     })
   }
 
-  //Blueprints will show an overwrite confirmation dialogue if they have not
-  //already been saved during the active session.
-  //Forcibly reset this flag without an expensive reload operation.
   async setSaveUnpromptedOnActiveBlueprint() {
     await this.page.evaluate(() => {
       const { activeWorkflow } = window.app!.extensionManager.workflow

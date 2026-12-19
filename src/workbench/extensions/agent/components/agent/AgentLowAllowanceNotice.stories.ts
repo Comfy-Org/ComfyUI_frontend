@@ -29,10 +29,8 @@ const meta: Meta<typeof AgentLowAllowanceNotice> = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** Owner who can top up: warning plus Add credits. */
 export const Owner: Story = {}
 
-/** Member who cannot pay: warning only, no top-up button. */
 export const Member: Story = { args: { remediation: undefined } }
 
 export const OwnerLight: Story = { globals: { theme: 'light' } }

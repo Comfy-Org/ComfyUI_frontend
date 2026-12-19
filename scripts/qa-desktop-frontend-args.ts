@@ -3,7 +3,6 @@ import { join } from 'node:path'
 
 const FRONTEND_FLAGS = new Set(['--front-end-root', '--front-end-version'])
 
-/** Splits a Desktop `launchArgs` string, honouring double quotes. */
 export function splitLaunchArgs(args: string): string[] {
   return (args.match(/"[^"]*"|\S+/g) ?? []).map((token) =>
     token.replace(/^"(.*)"$/, '$1')
@@ -24,12 +23,10 @@ function withoutFlags(args: string, flags: ReadonlySet<string>): string {
   return joinLaunchArgs(kept)
 }
 
-/** Drops any frontend override (`--front-end-root`/`--front-end-version`). */
 export function withoutFrontendOverride(args: string): string {
   return withoutFlags(args, FRONTEND_FLAGS)
 }
 
-/** Sets `flag` to `value`, replacing any earlier value. */
 export function withLaunchArg(
   args: string,
   flag: string,
@@ -42,16 +39,10 @@ export function withLaunchArg(
   ])
 }
 
-/** Points the install at a local frontend build, replacing any override. */
 export function withFrontendRoot(args: string, root: string): string {
   return withLaunchArg(withoutFrontendOverride(args), '--front-end-root', root)
 }
 
-/**
- * A backend the frontend and Desktop can both target. Non-prod CI builds call
- * the staging API but the testcloud Cloud API, so one environment needs its
- * own build.
- */
 export interface QaEnv {
   name: string
   issuer: string
@@ -74,7 +65,6 @@ export const QA_ENVS: Partial<Record<string, QaEnv>> = {
   }
 }
 
-/** The named environment, or why it can't be used. */
 export function pickEnv(name: string): QaEnv {
   const env = Object.hasOwn(QA_ENVS, name) ? QA_ENVS[name] : undefined
   if (env) return env
@@ -83,7 +73,6 @@ export function pickEnv(name: string): QaEnv {
   )
 }
 
-/** Where Comfy Desktop keeps `installations.json`, packaged or dev build. */
 export function installationsPath(
   platform: NodeJS.Platform,
   env: NodeJS.ProcessEnv,
@@ -109,7 +98,6 @@ export interface Installation {
   launchArgs?: string
 }
 
-/** The one local install to change: the named one, or the only one. */
 export function pickInstall(
   installs: Installation[],
   wanted?: string
@@ -134,7 +122,6 @@ interface BuildRun {
   hasArtifact: boolean
 }
 
-/** The run whose build to use, or why there is none yet. */
 export function pickBuildRun(
   runs: BuildRun[],
   sha: string,

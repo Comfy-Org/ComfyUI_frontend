@@ -3,29 +3,19 @@ import { z } from 'zod'
 import { CredentialResponseSchema } from './exchange'
 import type { AccountCredential } from './sessionContracts'
 
-/**
- * Raw string storage for the credential cache. Hosts wrap their medium —
- * per-tab browser storage today, a cookie-backed session tomorrow. Each client
- * instance sees only its own storage: signing out in one tab leaves another
- * tab's session live until the server revokes it and the next remint 401s.
- */
 export interface CredentialStorage {
   read: () => string | null
   write: (value: string) => void
   clear: () => void
 }
 
-/** The generated contract for POST /api/auth/token, never a local copy of it. */
 const CachedCredentialSchema = CredentialResponseSchema.omit({
   expires_at: true,
   user_id: true
 }).extend({
-  // Storage and broadcast are untrusted boundaries: an empty token can never
-  // authorize and a non-finite expiry can never lapse, so neither is a session.
   token: z.string().min(1),
   expiresAt: z.number().finite(),
   uid: z.string(),
-  /** The workspace target the credential was minted for; absent = personal. */
   target: z.string().optional()
 })
 
@@ -95,14 +85,6 @@ interface CredentialCandidate {
   readonly target: string | undefined
 }
 
-/**
- * The live credential is authoritative; storage is recovery state, not a
- * competing source. Candidates are consulted in the order given (memory
- * first, then storage) for this exact uid and target, and the first fresh one
- * wins — expiry must not override this (a rejected token can outlive its
- * shorter-lived replacement), and a target-less read must never adopt a team
- * session.
- */
 export function selectFreshCredential(
   candidates: readonly (() => CredentialCandidate | undefined)[],
   uid: string,

@@ -14,8 +14,6 @@ type LocaleDefinition = {
   loaders: LocaleLoaderBundle | null
 }
 
-// Vite code-splits each matched module into its own async chunk; only the
-// resolved locale's bundle is fetched at runtime.
 const localeFiles = import.meta.glob<{ default: Record<string, unknown> }>(
   './*/{main,nodeDefs,commands,settings}.json'
 )

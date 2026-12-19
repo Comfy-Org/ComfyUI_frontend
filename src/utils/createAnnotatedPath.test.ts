@@ -103,7 +103,7 @@ describe('createAnnotatedPath', () => {
     }
     const callerOptions = { rootFolder: 'output' as const, subfolder: 'x' }
 
-    // @ts-expect-error ResultItem paths intentionally reject caller options.
+    // @ts-expect-error
     const actual = createAnnotatedPath(item, callerOptions)
     expect(actual).toBe('asset/result.png [output]')
   })

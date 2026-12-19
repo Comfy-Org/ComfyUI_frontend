@@ -1,4 +1,3 @@
-/** Returns a search over `items`: the items whose text holds every whitespace-separated query term, in their original order. */
 export function createTermSearch<T>(
   items: readonly T[],
   textOf: (item: T) => string

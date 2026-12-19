@@ -61,9 +61,6 @@ test.describe(
       await expect(page.getByTestId(TestIds.dialogs.errorDialog)).toContainText(
         failureMessage
       )
-      // The failure produced no output: asserted with the same locator, on
-      // the same node, that the completed case proves matches a real output.
-      // An output reaching the node would fail here rather than pass unseen.
       await expect(harness.outputImage(SOURCE_NODE_ID)).toHaveCount(0)
     })
 
@@ -79,9 +76,6 @@ test.describe(
       await expect(
         harness.targetNode.getByTestId('node-state-outline-overlay')
       ).toBeVisible()
-      // ...and no terminal state ever arrives: no output, no error dialog.
-      // Same locator and node as the completed case, so a run that quietly
-      // finished and put its output on the canvas would turn this red.
       await expect(harness.outputImage(SOURCE_NODE_ID)).toHaveCount(0)
       await expect(page.getByTestId(TestIds.dialogs.errorDialog)).toHaveCount(0)
     })

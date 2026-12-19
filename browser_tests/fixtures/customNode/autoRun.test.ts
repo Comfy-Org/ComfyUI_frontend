@@ -86,8 +86,6 @@ describe('autoRun classifier', () => {
       SYNTH
     )
     expect(verdict.verdict).toBe('CHAINABLE')
-    // The MEMBER is pushed, not the union string - the chain builder
-    // synthesizes a producer for exactly this type.
     expect(verdict.requiredSockets).toEqual([{ name: 'pixels', type: 'IMAGE' }])
   })
 
@@ -191,9 +189,6 @@ describe('autoRun classifier', () => {
     expect(verdict.reason).toContain('ckpt_name')
   })
 
-  // Census-derived: transformed (V2-schema) defs carry combos as the string
-  // 'COMBO' with options in the opts object - the classifier must not read
-  // that as an unproducible socket type.
   it('a V2-form combo with options is a widget', () => {
     const verdict = classifyAutoRunnable(
       'LatentConcatLike',
@@ -211,9 +206,6 @@ describe('autoRun classifier', () => {
     expect(verdict.verdict).toBe('AUTO_RUNNABLE')
   })
 
-  // Census-derived (DevToolsNodeWithOutputCombo.subset_options): a combo
-  // carrying forceInput is a socket in ANY form - no widget materializes,
-  // so its option list cannot satisfy the input.
   it('forceInput on a list-form combo is a socket, not a widget', () => {
     const verdict = classifyAutoRunnable(
       'OutputComboLike',

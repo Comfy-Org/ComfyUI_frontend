@@ -1,4 +1,3 @@
-// Props to exclude based on the widget interface specifications
 export const STANDARD_EXCLUDED_PROPS = [
   'style',
   'class',
@@ -22,23 +21,11 @@ export const PANEL_EXCLUDED_PROPS = [
   'overlayClass'
 ] as const
 
-// export const IMAGE_EXCLUDED_PROPS = [
-//   ...STANDARD_EXCLUDED_PROPS,
-//   'imageClass',
-//   'imageStyle'
-// ] as const
-
 export const BADGE_EXCLUDED_PROPS = [
   ...STANDARD_EXCLUDED_PROPS,
   'badgeClass'
 ] as const
 
-/**
- * Filters widget props by excluding specified properties
- * @param props - The props object to filter
- * @param excludeList - List of property names to exclude
- * @returns Filtered props object
- */
 export function filterWidgetProps<T extends object>(
   props: T | undefined,
   excludeList: readonly string[]

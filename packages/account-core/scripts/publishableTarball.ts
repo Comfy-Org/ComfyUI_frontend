@@ -1,14 +1,3 @@
-/**
- * The single definition of "publishable" for the three dist-shipping tarballs:
- * `@comfyorg/account-core`, `@comfyorg/billing-contract` and
- * `@comfyorg/ingest-types`. `@comfyorg/design-system` publishes `src/css`,
- * `src/icons` and `src/workspaceAvatar.ts` on purpose, which these dist-only
- * rules would reject, so it keeps its own allowlist in
- * `.github/workflows/ci-design-system-pack.yaml`.
- * Pure: callers hand over the packed file list and the packed manifest, so both
- * the pack smoke test and the per-package CI check enforce the same rules
- * instead of each re-deriving them.
- */
 import { z } from 'zod'
 
 const zSpecifiers = z.record(z.string(), z.string())
@@ -25,7 +14,6 @@ export const zPublishedManifest = z.object({
 export type PublishedManifest = z.infer<typeof zPublishedManifest>
 
 export interface PackedPackage {
-  /** Tarball entries with the leading `package/` stripped. */
   files: string[]
   manifest: PublishedManifest
 }
@@ -63,7 +51,6 @@ function exportTargets(value: unknown): string[] {
   )
 }
 
-/** Pattern exports such as `./dist/vue/*` match many packed files. */
 function packedFileMatcher(target: string): RegExp {
   const source = target
     .replace(/^\.\//, '')

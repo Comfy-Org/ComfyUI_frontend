@@ -70,7 +70,6 @@ import type {
 } from '@/renderer/core/layout/utils/mappers'
 import { SpatialIndexManager } from '@/renderer/core/spatial/SpatialIndex'
 
-/** Top-level map keys touched by a batch of deep Yjs events. */
 function collectEventKeys(
   events: readonly Y.YEvent<Y.AbstractType<unknown>>[]
 ): Set<string> {
@@ -108,7 +107,6 @@ const logger = log.getLogger('LayoutStore')
 
 type ScopedLayoutKey = string & { readonly __brand: 'ScopedLayoutKey' }
 
-/** Yjs surfaces its own keys as raw strings; brand them back on the way in. */
 function toScopedLayoutKey(key: string): ScopedLayoutKey {
   return key as ScopedLayoutKey
 }
@@ -120,7 +118,6 @@ function makeScopedLayoutKey(
   return toScopedLayoutKey(graphId + ':' + localId)
 }
 
-/** A UUID never contains `:`, so the first one always ends the graph id. */
 function parseLayoutKey(key: string): { graphId: UUID; localId: string } {
   const separatorIndex = key.indexOf(':')
   return {
@@ -134,7 +131,6 @@ interface RerouteData {
   position: Point
 }
 
-// Generic typed Y.Map interface
 interface TypedYMap<T> {
   get<K extends keyof T>(key: K): T[K] | undefined
   get<K extends keyof T>(key: K, defaultValue: T[K]): T[K]
@@ -174,20 +170,17 @@ class LayoutStoreImpl {
     position: { x: 0, y: 0 }
   }
 
-  // Yjs document and shared data structures
   private ydoc = new Y.Doc()
-  private ynodes: Y.Map<NodeLayoutMap> // Maps nodeId -> NodeLayoutMap containing NodeLayout data
-  private yreroutes: Y.Map<Y.Map<unknown>> // Maps rerouteId -> Y.Map containing reroute data
-  private ygroups: Y.Map<GroupLayoutMap> // Maps groupId -> GroupLayoutMap containing GroupLayout data
+  private ynodes: Y.Map<NodeLayoutMap>
+  private yreroutes: Y.Map<Y.Map<unknown>>
+  private ygroups: Y.Map<GroupLayoutMap>
 
-  // Vue reactivity layer
   private version = ref(0)
   private _nodeGeometryVersion = 0
   private currentActor = `${ACTOR_CONFIG.USER_PREFIX}${Math.random()
     .toString(36)
     .substring(2, 2 + ACTOR_CONFIG.ID_LENGTH)}`
 
-  // Change listeners
   private changeListeners = new Set<(change: LayoutChange) => void>()
   private nodeChangeListeners = new Map<
     ScopedLayoutKey,
@@ -210,81 +203,41 @@ class LayoutStoreImpl {
     node: new WeakSet()
   }
 
-  // New data structures for hit testing
   private linkLayouts = new Map<LinkId, LinkLayout>()
-  private linkSegmentLayouts = new Map<string, LinkSegmentLayout>() // Internal string key: ${linkId}:${rerouteId ?? 'final'}
+  private linkSegmentLayouts = new Map<string, LinkSegmentLayout>()
   private slotOffsets = new Map<ScopedLayoutKey, SlotOffsetSnapshot>()
   private derivedSlotAnchors = new Map<UUID, Map<NodeId, DerivedSlotAnchors>>()
   private contentSizes = new Map<ScopedLayoutKey, Size>()
   private rerouteLayouts = new Map<ScopedLayoutKey, RerouteLayout>()
 
-  // Spatial index managers
-  private linkSegmentSpatialIndex: SpatialIndexManager<string> // For link segments (single index for all link geometry)
-  private rerouteSpatialIndex: SpatialIndexManager<ScopedLayoutKey> // For reroutes
+  private linkSegmentSpatialIndex: SpatialIndexManager<string>
+  private rerouteSpatialIndex: SpatialIndexManager<ScopedLayoutKey>
 
   private highestZIndex = 0
 
-  // Vue dragging state for selection toolbox (public ref for direct mutation)
   public isDraggingVueNodes = ref(false)
-  // Vue resizing state to prevent drag from activating during resize
   public isResizingVueNodes = ref(false)
 
-  /**
-   * Number of tracked nodes, without materialising their layouts.
-   * Callers that only need a count or emptiness check should prefer this over
-   * `getAllNodes()`, which rebuilds the full layout map on every access.
-   */
   get nodeCount(): number {
     return this.ynodes.size
   }
 
-  /**
-   * Counter bumped when the Yjs-backed node, link and reroute maps change, for
-   * use as a cache key.
-   *
-   * Scope is exactly those maps. Link and reroute *geometry* live in plain
-   * Maps that are mutated without bumping this.
-   * Anything deriving node geometry from this should also read that geometry
-   * from this store, so key and data stay consistent.
-   *
-   * Local per-peer counter, not a CRDT document version: two peers holding
-   * identical layouts will hold different values, so it is not meaningful to
-   * compare across peers.
-   */
   get layoutVersion(): number {
     return this.version.value
   }
 
-  /**
-   * Counter bumped only when node geometry changes: a node is added or
-   * removed, or an existing node's position, size or bounds is written.
-   *
-   * `layoutVersion` counts operations, so it also moves for changes nothing
-   * renders from geometry - `setNodeZIndex` alone fires on every widget
-   * pointerdown. Consumers that rebuild geometry-derived state should key on
-   * this instead, or they repaint for edits that cannot move a pixel.
-   *
-   * Backed by `observeDeep`, so it covers writes that never touch a top-level
-   * key - a move mutates fields inside a node's own map - and therefore also
-   * covers remote changes arriving through `applyUpdate`, which run no local
-   * operation handler.
-   */
   get nodeGeometryVersion(): number {
     return this._nodeGeometryVersion
   }
 
   constructor() {
-    // Initialize Yjs data structures
     this.ynodes = this.ydoc.getMap('nodes')
     this.yreroutes = this.ydoc.getMap('reroutes')
     this.ygroups = this.ydoc.getMap('groups')
 
-    // Initialize spatial index managers
-    this.linkSegmentSpatialIndex = new SpatialIndexManager<string>() // Single index for all link geometry
+    this.linkSegmentSpatialIndex = new SpatialIndexManager<string>()
     this.rerouteSpatialIndex = new SpatialIndexManager<ScopedLayoutKey>()
 
-    // Deep observers so nested field writes (ynode.set('rect', ...)) fire
-    // for both local operations and externally-applied updates.
     this.ynodes.observeDeep((events) => {
       if (
         events.some(
@@ -361,9 +314,6 @@ class LayoutStoreImpl {
     })
   }
 
-  /**
-   * Get all groups as a reactive map
-   */
   getAllGroups(
     rootGraphId: UUID
   ): ComputedRef<ReadonlyMap<GroupId, GroupLayout>> {
@@ -390,7 +340,6 @@ class LayoutStoreImpl {
     return this.version.value
   }
 
-  /** Reads a reroute's position from the document, including writes in an open transaction. */
   readReroutePosition(
     rootGraphId: UUID,
     rerouteId: RerouteId
@@ -426,16 +375,10 @@ class LayoutStoreImpl {
     this.contentSizes.set(key, size)
   }
 
-  /**
-   * Get current version for change detection
-   */
   getVersion(): ComputedRef<number> {
     return computed(() => this.version.value)
   }
 
-  /**
-   * Update link layout data (for geometry/debug, no separate spatial index)
-   */
   updateLinkLayout(linkId: LinkId, layout: LinkLayout): void {
     const existing = this.linkLayouts.get(linkId)
 
@@ -451,18 +394,12 @@ class LayoutStoreImpl {
     this.linkLayouts.set(linkId, { ...layout, id: linkId })
   }
 
-  /**
-   * Delete link layout data
-   */
   deleteLinkLayout(linkId: LinkId): void {
     const deleted = this.linkLayouts.delete(linkId)
     if (deleted) {
       this.cleanupLinkSegments(linkId)
     }
   }
-  /**
-   * Update reroute layout data
-   */
   updateRerouteLayout(
     rootGraphId: UUID,
     rerouteId: RerouteId,
@@ -480,19 +417,14 @@ class LayoutStoreImpl {
     }
 
     if (existing) {
-      // Update spatial index
       this.rerouteSpatialIndex.update(rerouteKey, layout.bounds)
     } else {
-      // Insert into spatial index
       this.rerouteSpatialIndex.insert(rerouteKey, layout.bounds)
     }
 
     this.rerouteLayouts.set(rerouteKey, layout)
   }
 
-  /**
-   * Get link layout data
-   */
   getLinkLayout(linkId: LinkId): LinkLayout | null {
     return this.linkLayouts.get(linkId) || null
   }
@@ -529,7 +461,6 @@ class LayoutStoreImpl {
     )
   }
 
-  /** Publishes a node's derived slot anchors for link endpoints, or forgets them when `anchors` is undefined. The rendering node owns them, so graph clears leave them alone. */
   setDerivedSlotAnchors(
     rootGraphId: UUID,
     nodeId: NodeId,
@@ -546,7 +477,6 @@ class LayoutStoreImpl {
     if (graphAnchors?.size === 0) this.derivedSlotAnchors.delete(rootGraphId)
   }
 
-  /** An expanded slot's anchor relative to `node.pos`, from the node's derived body layout. */
   derivedSlotAnchorOf(
     rootGraphId: UUID,
     nodeId: NodeId,
@@ -559,7 +489,6 @@ class LayoutStoreImpl {
       ?.[direction].get(index)
   }
 
-  /** Forgets everything the DOM measured for an entity. */
   clearMeasuredGeometry(graphId: UUID, nodeId: NodeId): void {
     const key = makeScopedLayoutKey(graphId, nodeId)
     this.contentSizes.delete(key)
@@ -567,9 +496,6 @@ class LayoutStoreImpl {
       this.queueGeometryChange(new Set([graphId]))
   }
 
-  /**
-   * Get reroute layout data
-   */
   getRerouteLayout(
     rootGraphId: UUID,
     rerouteId: RerouteId
@@ -580,9 +506,6 @@ class LayoutStoreImpl {
     )
   }
 
-  /**
-   * Update link segment layout data
-   */
   updateLinkSegmentLayout(
     linkId: LinkId,
     rerouteId: RerouteId | null,
@@ -624,9 +547,6 @@ class LayoutStoreImpl {
     this.linkSegmentLayouts.set(key, fullLayout)
   }
 
-  /**
-   * Delete link segment layout data
-   */
   deleteLinkSegmentLayout(linkId: LinkId, rerouteId: RerouteId | null): void {
     const key = makeLinkSegmentKey(linkId, rerouteId)
     const deleted = this.linkSegmentLayouts.delete(key)
@@ -634,27 +554,14 @@ class LayoutStoreImpl {
       this.linkSegmentSpatialIndex.remove(key)
     }
   }
-  /**
-   * Query link segment at point (returns structured data)
-   *
-   * @param dpr Device pixel ratio used to map the CSS-space point into the
-   *   canvas's device-pixel-scaled stroke space. Pass the active
-   *   `LGraphCanvas.dpr` so this hit-test agrees with `processMouseDown`'s
-   *   `isPointInStroke` fallback. Defaults to the normalized browser DPR
-   *   for legacy callers without a canvas reference.
-   */
   queryLinkSegmentAtPoint(
     point: Point,
     ctx?: CanvasRenderingContext2D,
     dpr = readBrowserDpr()
   ): { linkId: LinkId; rerouteId: RerouteId | null } | null {
-    // Determine tolerance from current canvas state (if available)
-    // - Use the caller-provided ctx.lineWidth (LGraphCanvas sets this to connections_width + padding)
-    // - Fall back to a sensible default when ctx is not provided
     const hitWidth = ctx?.lineWidth ?? 10
-    const halfSize = Math.max(10, hitWidth) // keep a minimum window for spatial index
+    const halfSize = Math.max(10, hitWidth)
 
-    // Use spatial index to get candidate segments
     const searchArea = {
       x: point.x - halfSize,
       y: point.y - halfSize,
@@ -671,7 +578,6 @@ class LayoutStoreImpl {
       })
     }
 
-    // Precise hit test only on candidates
     for (const key of candidateKeys) {
       const segmentLayout = this.linkSegmentLayouts.get(key)
       if (!segmentLayout) continue
@@ -695,7 +601,6 @@ class LayoutStoreImpl {
           }
         }
       } else if (pointInBounds(point, segmentLayout.bounds)) {
-        // Fallback to bounding box test
         return {
           linkId: segmentLayout.linkId,
           rerouteId: segmentLayout.rerouteId
@@ -706,25 +611,17 @@ class LayoutStoreImpl {
     return null
   }
 
-  /**
-   * Query link at point (derived from segment query)
-   */
   queryLinkAtPoint(
     point: Point,
     ctx?: CanvasRenderingContext2D,
     dpr?: number
   ): LinkId | null {
-    // Invoke segment query and return just the linkId
     const segment = this.queryLinkSegmentAtPoint(point, ctx, dpr)
     return segment ? segment.linkId : null
   }
 
-  /**
-   * Query reroute at point
-   */
   queryRerouteAtPoint(rootGraphId: UUID, point: Point): RerouteLayout | null {
-    // Use spatial index to get candidate reroutes
-    const maxRadius = 20 // Maximum expected reroute radius
+    const maxRadius = 20
     const searchArea = {
       x: point.x - maxRadius,
       y: point.y - maxRadius,
@@ -740,7 +637,6 @@ class LayoutStoreImpl {
       })
     }
 
-    // Check precise distance for candidates
     for (const rerouteKey of candidateRerouteKeys) {
       const parsed = parseLayoutKey(rerouteKey)
       if (parsed.graphId !== rootGraphId) continue
@@ -763,9 +659,6 @@ class LayoutStoreImpl {
     return null
   }
 
-  /**
-   * Apply a layout operation using Yjs transactions
-   */
   applyOperation(operation: LayoutOperation): void {
     const stamped = this.stampActor(operation)
     const change = createLayoutChange(stamped)
@@ -778,7 +671,6 @@ class LayoutStoreImpl {
     this.finalizeOperation(change)
   }
 
-  /** Applies several operations in one Yjs transaction. */
   applyOperations(operations: readonly LayoutOperation[]): void {
     if (operations.length === 0) return
 
@@ -796,25 +688,16 @@ class LayoutStoreImpl {
     for (const change of appliedChanges) this.finalizeOperation(change)
   }
 
-  /** Runs `fn` in one Yjs transaction, so layout observers fire once after it returns. */
   transact<T>(fn: () => T): T {
     return this.ydoc.transact(fn, this.currentActor)
   }
 
-  /** Stamps this session's actor on operations that carry none. */
   private stampActor(operation: LayoutOperation): LayoutOperation {
     return operation.actor === undefined
       ? { ...operation, actor: this.currentActor }
       : operation
   }
 
-  /**
-   * Runs `fn` with every actor-less operation stamped as `actor` instead of
-   * this session's actor. The per-mutation command source remote appliers and
-   * provenance-aware listeners key on: stamping happens synchronously at
-   * apply time, so deferred change delivery still carries the scoped actor on
-   * `change.operation.actor`.
-   */
   withActor<T>(actor: string, fn: () => T): T {
     const previous = this.currentActor
     this.currentActor = actor
@@ -825,10 +708,6 @@ class LayoutStoreImpl {
     }
   }
 
-  /**
-   * Apply operation within a transaction.
-   * @returns Whether the operation changed store state.
-   */
   private applyOperationInTransaction(
     operation: LayoutOperation,
     change: LayoutChange
@@ -912,29 +791,15 @@ class LayoutStoreImpl {
     return deleted
   }
 
-  /**
-   * Finalize operation after transaction. Version bumps and node-ref
-   * triggers happen in the Yjs observers, which fire for local and
-   * external updates alike.
-   */
   private finalizeOperation(change: LayoutChange): void {
     this.queueChange(change)
   }
 
-  /**
-   * Subscribe to layout changes
-   */
   onChange(callback: (change: LayoutChange) => void): () => void {
     this.changeListeners.add(callback)
     return () => this.changeListeners.delete(callback)
   }
 
-  /**
-   * Subscribe to per-transaction geometry notifications. Fires once per Yjs
-   * transaction with the set of graph ids whose node, group, or reroute
-   * geometry changed — including changes that touch no node (group- or
-   * reroute-only edits).
-   */
   onGeometryChange(
     callback: (graphIds: ReadonlySet<UUID>) => void
   ): () => void {
@@ -963,16 +828,10 @@ class LayoutStoreImpl {
     }
   }
 
-  /**
-   * Claims a stacking order above every node the store has seen. Stacking is
-   * the store's own sequence, independent of a node's position in
-   * {@link LGraph._nodes}.
-   */
   allocateZIndex(): number {
     return ++this.highestZIndex
   }
 
-  /** Drops entity layout owned by a root graph and its subgraph definitions. */
   clearGraph(rootGraphId: UUID): void {
     this.applyOperation({
       type: 'clearGraph',
@@ -982,11 +841,6 @@ class LayoutStoreImpl {
     })
   }
 
-  /**
-   * Test-only escape hatch: drops everything, including entity entries that
-   * production drops through `detachGraphLayouts`. Calling it with a
-   * graph attached desyncs the store from every entity in it.
-   */
   resetForTests(): void {
     this.highestZIndex = 0
     this.ydoc.transact(() => {
@@ -1001,10 +855,6 @@ class LayoutStoreImpl {
     this.clearViewGeometry()
   }
 
-  /**
-   * Drops view-local link geometry and the listeners and queues bound to the
-   * graph being left. Entity geometry leaves through `detachGraphLayouts`.
-   */
   clearViewGeometry(): void {
     this.ydoc.transact(() => {
       this.nodeChangeListeners.clear()
@@ -1013,7 +863,6 @@ class LayoutStoreImpl {
       this.linkSegmentLayouts.clear()
       this.contentSizes.clear()
       this.slotOffsets.clear()
-      // Reroute layouts outlive active-graph switches.
       this.pendingGlobalChanges = []
       this.isGlobalDispatchQueued = false
       this.pendingGeometryChanges = []
@@ -1021,7 +870,6 @@ class LayoutStoreImpl {
     }, 'initialization')
   }
 
-  // Operation handlers
   private handleMoveNode(
     operation: MoveNodeOperation,
     change: LayoutChange
@@ -1124,8 +972,6 @@ class LayoutStoreImpl {
 
     this.ynodes.delete(nodeKey)
     this.clearMeasuredGeometry(operation.graphId, nodeId)
-    // Link geometry is cleaned up per-link by LLink.disconnect as the node's
-    // connections are severed, so nothing to do here.
 
     change.type = 'delete'
     change.nodeIds.push(nodeId)
@@ -1213,9 +1059,6 @@ class LayoutStoreImpl {
     return true
   }
 
-  /**
-   * Clean up all segment layouts for a link
-   */
   private cleanupLinkSegments(linkId: LinkId): void {
     const linkPrefix = `${linkId}:`
     const keysToDelete: string[] = []
@@ -1231,11 +1074,6 @@ class LayoutStoreImpl {
     }
   }
 
-  /**
-   * Projects a reroute's spatial-index entry from the current map state,
-   * rather than trusting an event's action, so replayed or externally
-   * applied updates converge to the same projection.
-   */
   private projectReroute(key: ScopedLayoutKey): void {
     const rerouteData = this.yreroutes.get(key)
     if (!rerouteData) {
@@ -1254,9 +1092,6 @@ class LayoutStoreImpl {
     )
   }
 
-  /**
-   * Create reroute layout from position
-   */
   private createRerouteLayout(
     rerouteId: RerouteId,
     position: Point
@@ -1273,8 +1108,6 @@ class LayoutStoreImpl {
       }
     }
   }
-
-  // Helper methods
 
   private queueChange(change: LayoutChange): void {
     const { graphId } = change.operation
@@ -1387,9 +1220,6 @@ class LayoutStoreImpl {
     }
   }
 
-  /**
-   * Batch update node bounds using Yjs transaction for atomicity.
-   */
   batchUpdateNodeBounds(
     rootGraphId: UUID,
     updates: NodeBoundsUpdate[],
@@ -1424,5 +1254,4 @@ class LayoutStoreImpl {
   }
 }
 
-// Create singleton instance
 export const layoutStore = new LayoutStoreImpl()

@@ -12,7 +12,6 @@ export interface NodeBodyLayout {
   freeSpace: number
 }
 
-/** Places widget rows from `startY` in a body `bodyHeight` tall: fixed rows keep their height, growable rows share the rest. */
 export function layoutNodeBody(
   bodyHeight: number,
   startY: number,

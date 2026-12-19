@@ -23,31 +23,8 @@ import {
   workspace
 } from '@e2e/fixtures/utils/workspaceMocks'
 
-/**
- * The six billing reads across the SDK reader rail — FE-2476.
- *
- * Comfy-Org/ComfyUI_frontend#17940 (status, balance), #17942 (plans), #17946
- * (capabilities, saved payment methods) and #18047 (billing events) moved every
- * billing read onto the SDK readers behind `useBillingReadRail`, and none of
- * the four shipped a browser spec. The int64 → number projections
- * (`safeInt64.asSafeNumber`, `projectBillingStatus`, `projectBillingPlans`) are
- * unit-tested but had never been exercised against a rendered surface.
- *
- * Both rails GET the same six routes, so the URL cannot separate them. The
- * client that sent each read can, through `billingClient`, the same
- * discriminator the write-rail specs use.
- */
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
-/**
- * The reads Settings ▸ Plan & Credits drives: four on the Credits tab and the
- * billing events on Activity.
- *
- * The sixth reader on the rail, saved payment methods, is not read by this
- * panel — the top-up dialog reads it for its saved-card note, so it belongs to
- * `topUpSdkRail.spec.ts` rather than here. Asserting it from this flow would
- * mean driving a dialog this spec has no other reason to open.
- */
 const READ_ROUTES = [
   '/api/billing/status',
   '/api/billing/balance',
@@ -94,11 +71,6 @@ const SAVED_CARD = {
   is_default: true
 } satisfies SavedPaymentMethod
 
-/**
- * The credits tile renders a breakdown, not the bare amount, so the response
- * has to carry the monthly and prepaid halves too — the same shape and the same
- * numbers `creditsTile.spec.ts` proves: 6000 -> 12,660 total.
- */
 const BALANCE = {
   amount_micros: 6_000,
   currency: 'usd',
@@ -107,11 +79,6 @@ const BALANCE = {
   prepaid_balance_micros: 1_000
 } satisfies BillingBalanceResponse
 
-/**
- * Beyond Number.MAX_SAFE_INTEGER, sent as raw JSON: written as a JS literal the
- * digits would be lost before the app ever saw them, which is the rounding this
- * row exists to prove the reader refuses.
- */
 const UNSAFE_BALANCE_BODY =
   '{"amount_micros":9007199254740993,"currency":"usd",' +
   '"effective_balance_micros":9007199254740993,' +
@@ -122,8 +89,6 @@ function eventsPage(page: number): BillingEventsResponse {
     events: [
       {
         event_id: `evt-${page}`,
-        // Only `api_usage_completed` renders `params.api_name`; the table has
-        // no branch for a bare `api_usage`.
         event_type: 'api_usage_completed',
         createdAt: '2026-09-20T00:00:00Z',
         params: { api_name: `node-on-page-${page}` }
@@ -137,14 +102,11 @@ function eventsPage(page: number): BillingEventsResponse {
 }
 
 interface ReadRoutes {
-  /** Every GET to one of the six read routes, in order. */
   readonly reads: Request[]
-  /** Every page number the events route was asked for, in order. */
   readonly eventPages: (string | null)[]
 }
 
 interface BootOptions {
-  /** Answers the balance with a value outside the safe-integer range. */
   unsafeBalance?: boolean
   balanceDown?: () => boolean
 }
@@ -246,7 +208,6 @@ async function bootApp(page: Page) {
   })
 }
 
-/** Settings ▸ Workspace ▸ Plan & Credits, which drives all six reads. */
 async function openPlanAndCredits(page: Page) {
   await page
     .getByRole('button', { name: /^Settings/ })
@@ -261,13 +222,7 @@ async function openPlanAndCredits(page: Page) {
   return dialog.getByRole('main')
 }
 
-/**
- * The usage log lives behind the panel's Activity tab; the Credits tab it opens
- * on never mounts `UsageLogsTable`, so the events read does not go out until
- * this click.
- */
 async function openActivity(content: Locator) {
-  // `exact`, or this also matches the panel's "Full usage activity" button.
   await content.getByRole('button', { name: 'Activity', exact: true }).click()
   return content
 }
@@ -302,11 +257,6 @@ test.describe('Billing reads rail (FE-2476)', { tag: '@cloud' }, () => {
     expect(routes.reads.map(billingClient)).not.toContain('legacy')
   })
 
-  /**
-   * The path that silently swallows a rounded amount today: a balance beyond
-   * `Number.MAX_SAFE_INTEGER` cannot be projected, so the read fails rather
-   * than rendering a number that is off by an unknown amount.
-   */
   test('refuses a balance outside the safe-integer range instead of rounding it', async ({
     page
   }) => {

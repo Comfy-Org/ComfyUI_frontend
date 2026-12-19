@@ -464,7 +464,6 @@ describe('useSecretForm', () => {
         onSaved: vi.fn()
       })
 
-      // t() is mocked to echo the key.
       expect(providerHelp.value).toBe('secrets.providerHint')
     })
 

@@ -23,11 +23,6 @@ vi.mock<unknown>(import('@/i18n'), () => ({
   t: (key: string) => key
 }))
 
-/**
- * `taskService` is deliberately real here. Narrowing the shared `/tasks`
- * response's `result` to one task type's shape is exactly the defect these
- * tests pin, so the schema has to be in the path under test.
- */
 function createExportTaskResponse(
   overrides: Partial<TaskResponse> = {}
 ): TaskResponse {
@@ -108,8 +103,6 @@ describe('useAssetExportStore polling', () => {
 
     await vi.advanceTimersByTimeAsync(10_000)
 
-    // A cancelled export has to reach a finished status, or it is polled for
-    // the life of the page and `clearFinishedExports` can never remove it.
     expect(store.activeExports).toHaveLength(0)
     expect(store.finishedExports[0].status).toBe('cancelled')
 
@@ -238,8 +231,6 @@ describe('useAssetExportStore polling', () => {
     await vi.advanceTimersByTimeAsync(10_000)
     expect(api.fetchApi).toHaveBeenCalled()
 
-    // The export completes and the user dismisses the toast while the poll
-    // started above is still in flight.
     dispatch(createExportMessage({ status: 'completed', progress: 1 }))
     await vi.advanceTimersByTimeAsync(0)
     expect(assetService.getExportDownloadUrl).toHaveBeenCalledTimes(1)
@@ -249,8 +240,6 @@ describe('useAssetExportStore polling', () => {
     releaseResponse()
     await vi.advanceTimersByTimeAsync(0)
 
-    // Without an identity guard the resolved poll re-inserts the export with
-    // `downloadTriggered` false and downloads the archive a second time.
     expect(store.hasExports).toBe(false)
     expect(assetService.getExportDownloadUrl).toHaveBeenCalledTimes(1)
   })

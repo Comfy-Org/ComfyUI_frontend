@@ -7,8 +7,6 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 const LEGACY_EDIT_TITLE = 'KSampler'
 const VUE_EDIT_TITLE = 'Load Checkpoint'
 
-/** Graph positions, keyed by node id. Renderer-independent, and exactly what
- * serialization writes — so the same read works in both modes. */
 async function getPositions(comfyPage: ComfyPage) {
   return comfyPage.page.evaluate(() =>
     Object.fromEntries(
@@ -22,10 +20,6 @@ async function getPosition(comfyPage: ComfyPage, title: string) {
   return node.getProperty<[number, number]>('pos')
 }
 
-/** Toggling renderers can shift a position by a sub-pixel amount, which
- * `rendererToggleStability.spec.ts` already accepts at the same precision.
- * Reserved for comparisons that cross a toggle — the round-trip comparison
- * below uses exact equality, because serialized values must not move at all. */
 function expectSamePositionAcrossToggle(
   actual: [number, number],
   expected: [number, number],
@@ -35,12 +29,6 @@ function expectSamePositionAcrossToggle(
   expect(actual[1], `${label} y`).toBeCloseTo(expected[1], 1)
 }
 
-/**
- * ECS 1.53 Area 6: build in legacy, toggle to 2.0, edit, toggle back, save,
- * reload — nothing lost in either direction. `rendererToggleStability.spec.ts`
- * toggles five times but never edits between toggles, and nothing in the suite
- * crosses a save/reload after editing in both modes.
- */
 test.describe(
   'Renderer toggle round trip',
   { tag: ['@node', '@canvas', '@vue-nodes'] },
@@ -56,8 +44,6 @@ test.describe(
       const legacyNode =
         await comfyPage.nodeOps.getNodeRefByTitle(LEGACY_EDIT_TITLE)
       await legacyNode.dragBy({ x: 90, y: 60 })
-      // Precondition: the legacy edit landed. Without it, "the edit survived"
-      // also holds for an edit that never happened.
       const legacyEdited = await getPosition(comfyPage, LEGACY_EDIT_TITLE)
       expect(legacyEdited, 'legacy drag should move the node').not.toEqual(
         legacyBefore
@@ -91,9 +77,6 @@ test.describe(
         'Nodes 2.0 edit after switching back'
       )
 
-      // Every node, not just the two edited: a round trip that dropped an
-      // untouched node would leave both edits correct and be invisible to a
-      // two-node comparison.
       const beforeRoundTrip = await getPositions(comfyPage)
       const serialized = await comfyPage.workflow.getExportedWorkflow()
       await comfyPage.workflow.loadGraphData(serialized)

@@ -10,7 +10,6 @@ import type { PromoRejection } from '@/checkout/promoEntry'
 const { draft, error, locked } = defineProps<{
   draft: string
   error?: PromoRejection
-  /** Not live, or the typed code is being priced. */
   locked: boolean
 }>()
 

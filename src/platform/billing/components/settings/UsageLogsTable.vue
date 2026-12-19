@@ -160,8 +160,6 @@ function eventAmount(event: AuditLog) {
   return toFiniteNumber(event.params?.amount)
 }
 
-// A billing-route flip can overlap two loads against different backends; only
-// the latest may mutate state, so a superseded response is discarded.
 let latestLoadToken = 0
 
 const loadEvents = async () => {
@@ -184,8 +182,6 @@ const loadEvents = async () => {
     }
     const response = await readWorkspaceBillingEvents(params)
 
-    // Completion telemetry must run even when a mid-checkout route flip
-    // supersedes this load.
     const completedTopup = usePendingTopup().consumeCompletedTopup(
       response?.events
     )
@@ -202,11 +198,6 @@ const loadEvents = async () => {
 
     if (loadToken !== latestLoadToken) return
 
-    // Undefined is a SUPERSEDED rail read: the scope moved on mid-request, so
-    // what is on screen belongs to the workspace we just left. Only the billing
-    // mode is watched, and a switch between two workspaces on the same mode
-    // does not remount this table — leaving the rows up would show one
-    // workspace's billing events under another.
     if (response === undefined) {
       dropRenderedEvents()
       return
@@ -247,11 +238,6 @@ const onPageChange = (page: number) => {
   })
 }
 
-/**
- * Forget what is on screen. A superseded read and a workspace switch both mean
- * the rendered rows belong to a scope this table has left, so they go before
- * the next read rather than after it settles.
- */
 const dropRenderedEvents = () => {
   events.value = []
   pagination.value = { ...pagination.value, page: 1, total: 0 }
@@ -265,9 +251,6 @@ const refresh = async () => {
 const workspaceStore = useWorkspaceIdentity()
 const workspaceInitSettled = computed(() => workspaceStore.initSettled)
 
-// The active workspace is watched alongside the billing mode: a switch between
-// two workspaces on the same mode leaves this table mounted, and without this
-// nothing reloads it at all when no read happens to be in flight.
 watch(
   [
     shouldUseWorkspaceBilling,

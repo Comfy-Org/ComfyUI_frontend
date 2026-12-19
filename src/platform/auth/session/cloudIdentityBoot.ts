@@ -21,7 +21,6 @@ const DIFFERENT_LOGIN_SIGN_OUT_TIMEOUT_MS = 5_000
 
 const boots = new WeakMap<object, Promise<void>>()
 
-/** With SSO on, a signed-in session outranks a stored key; the key stays the fallback. */
 async function storedApiKeyIsTheLogin(): Promise<boolean> {
   if (useApiKeyAuthStore().getApiKey() === null) return false
   const { flags } = useFeatureFlags()
@@ -64,7 +63,6 @@ async function bootOnce(requireWebSession: boolean): Promise<void> {
   if (confirmed) resolveWorkspaceAccountChoice()
 }
 
-/** Checks that the proof from this sign-in opened the active Cloud session. */
 export async function confirmedCloudSignIn(
   firebaseUid: string
 ): Promise<boolean> {
@@ -75,7 +73,6 @@ export async function confirmedCloudSignIn(
     : useAuthStore().currentUser?.uid === firebaseUid
 }
 
-/** Starts the web session once Firebase has restored, so it sees the remembered login. */
 export function bootCloudIdentity(requireWebSession = false): Promise<void> {
   const webSession = useCloudWebSessionStore()
   const boot =

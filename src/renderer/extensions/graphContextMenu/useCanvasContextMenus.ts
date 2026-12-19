@@ -63,7 +63,6 @@ function openContextMenu(
   return !node && openGroupMenu(canvas, event)
 }
 
-/** Opens right-clicks on canvas-drawn nodes, and on groups in Nodes 2.0 mode, in the Vue node menu. */
 export function useCanvasContextMenus() {
   graphMenuHooks.openNodeMenu = openNodeMenu
   graphMenuHooks.openContextMenu = openContextMenu

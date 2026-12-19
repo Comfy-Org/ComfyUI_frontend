@@ -87,15 +87,10 @@ function notifyRemoved(dialog: DialogInstance | undefined) {
 export const useDialogStore = defineStore('dialog', () => {
   const dialogStack: Ref<DialogInstance[]> = ref([])
 
-  /** The key `closeDialog()` closes when called without one. */
   const activeKey = ref<string | null>(null)
 
   const genDialogKey = () => `dialog-${Math.random().toString(36).slice(2, 9)}`
 
-  /**
-   * Inserts a dialog into the stack at the correct position based on priority.
-   * Higher priority dialogs are placed before lower priority ones.
-   */
   function insertDialogByPriority(dialog: DialogInstance) {
     const insertIndex = dialogStack.value.findIndex(
       (d) => d.priority <= dialog.priority
@@ -125,16 +120,10 @@ export const useDialogStore = defineStore('dialog', () => {
     if (!targetDialog) return
 
     targetDialog.dialogComponentProps.onClose?.()
-    // Identity, not key: a reentrant onClose can evict targetDialog and open a
-    // replacement under the same key. Whoever actually removes the dialog from
-    // the stack fires onRemoved, so it fires exactly once.
     const index = dialogStack.value.findIndex((d) => d === targetDialog)
     const removed = index !== -1
     if (removed) dialogStack.value.splice(index, 1)
 
-    // A reentrant callback may have already activated a dialog of its own;
-    // only fall back to the stack tail when the active key named a dialog that
-    // is now gone.
     if (!dialogStack.value.some((d) => d.key === activeKey.value)) {
       activeKey.value =
         dialogStack.value.length > 0
@@ -202,11 +191,6 @@ export const useDialogStore = defineStore('dialog', () => {
     return dialog
   }
 
-  /**
-   * Shows a dialog from a third party extension.
-   * Explicitly keys extension dialogs with `extension-` prefix,
-   * to avoid conflicts & prevent use of internal dialogs (available via `dialogService`).
-   */
   function showExtensionDialog(options: ShowDialogOptions & { key: string }) {
     const { key } = options
     if (!key) {

@@ -3,10 +3,8 @@ import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import type { RecentRow } from './recentWorkflows'
 
 const RESULT_ROWS = 5
-/** Recent never takes more than this many of the rows. */
 export const RECENT_RESULT_ROWS = 2
 
-/** Something Enter or a click acts on in the results menu. */
 export type StartScreenTarget =
   | { kind: 'recent'; row: RecentRow }
   | { kind: 'template'; template: TemplateInfo }
@@ -24,7 +22,6 @@ export const NO_RESULTS: StartScreenResults = {
   targets: []
 }
 
-/** Groups the matches into the menu's sections: Recent, then Templates, then the agent. */
 export function groupStartScreenResults({
   recent,
   templates,
@@ -67,7 +64,6 @@ type Translate = (
   plural?: number
 ) => string
 
-/** Screen-reader summary for the open results menu. */
 export function resultsAnnouncement(
   results: StartScreenResults,
   t: Translate

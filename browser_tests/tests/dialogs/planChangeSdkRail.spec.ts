@@ -23,16 +23,6 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { keepPricingTableInApp } from '@e2e/fixtures/utils/platformPlans'
 import { mockWorkspace, workspace } from '@e2e/fixtures/utils/workspaceMocks'
 
-/**
- * Changing plan across the billing SDK rail — FE-2216.
- *
- * Both rails quote through `POST /billing/preview-subscribe` and commit through
- * `POST /billing/subscribe`, so the recorded requests are what separate them:
- * only the SDK transport sends an `Idempotency-Key`, and only on the write —
- * the quote is a read the backend happens to shape as a POST, so it carries
- * none on either rail. What separates the two quotes is the client that
- * issued them, which `billingClient` reads.
- */
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
 const BOOT_FEATURES = {
@@ -124,16 +114,11 @@ const SETTLED_OPERATION = {
 } satisfies BillingOpStatusResponse
 
 interface PlanChangeRoutes {
-  /** Every POST the app made to the quote route, in order. */
   readonly previewRequests: Request[]
-  /** Every POST the app made to the subscribe route, in order. */
   readonly subscribeRequests: Request[]
-  /** Answers the next subscribe with a 404, as a closed backend gate does. */
   respondNotFound: () => void
 }
 
-// The deep-link loader runs at the tail of GraphCanvas onMounted, so the boot
-// chain must not throw before it.
 async function mockGraphBootExtras(page: Page) {
   await page.route('**/api/settings/**', (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
@@ -187,8 +172,6 @@ async function setupPlanChange(page: Page): Promise<PlanChangeRoutes> {
     }
     await route.fulfill(jsonRoute(SUBSCRIBED_RESPONSE))
   })
-  // Only the SDK rail polls a `subscribed` response; the legacy path reports
-  // success straight from the body.
   await page.route(`**/api/billing/ops/${CHANGE_OPERATION_ID}`, (route) =>
     route.fulfill(jsonRoute(SETTLED_OPERATION))
   )
@@ -203,7 +186,6 @@ async function setupPlanChange(page: Page): Promise<PlanChangeRoutes> {
   }
 }
 
-/** The SDK transport sends this header; the legacy axios client never does. */
 function idempotencyKey(request: Request): string | undefined {
   return request.headers()['idempotency-key']
 }

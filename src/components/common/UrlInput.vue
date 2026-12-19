@@ -68,10 +68,8 @@ const validationIcon = computed(() => {
 const cleanInput = (value: string): string =>
   value ? value.replace(/\s+/g, '') : ''
 
-// Add internal value state
 const internalValue = ref(cleanInput(modelValue))
 
-// Watch for external modelValue changes
 watch(
   () => modelValue,
   async (newValue: string) => {
@@ -84,7 +82,6 @@ watch(validationState, (newState) => {
   emit('state-change', newState)
 })
 
-// Validate on mount
 onMounted(async () => {
   await validateUrl(modelValue)
 })
@@ -102,15 +99,11 @@ const handleBlur = async () => {
   try {
     const url = new URL(input)
     normalizedUrl = url.toString()
-  } catch {
-    // If URL parsing fails, just use the cleaned input
-  }
+  } catch {}
 
-  // Emit the update only on blur
   emit('update:modelValue', normalizedUrl)
 }
 
-// Default validation implementation
 const defaultValidateUrl = async (url: string): Promise<boolean> => {
   if (!isValidUrl(url)) return false
   try {
@@ -125,10 +118,8 @@ const validateUrl = async (value: string) => {
 
   const url = cleanInput(value)
 
-  // Reset state
   validationState.value = ValidationState.IDLE
 
-  // Skip validation if empty
   if (!url) return
 
   validationState.value = ValidationState.LOADING
@@ -142,7 +133,6 @@ const validateUrl = async (value: string) => {
   }
 }
 
-// Add inheritAttrs option to prevent attrs from being applied to root element
 defineOptions({
   inheritAttrs: false
 })

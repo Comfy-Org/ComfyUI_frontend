@@ -74,7 +74,6 @@ function isAgentPromptErrorType(
   return AGENT_PROMPT_ERROR_TYPES.has(errorType)
 }
 
-/** Sentinel: distinguishes "fetch in-flight" from "fetch done, pack not found (null)". */
 const RESOLVING = '__RESOLVING__'
 
 export interface MissingPackGroup {
@@ -110,7 +109,6 @@ interface ErrorSearchItem {
 
 type CataloguedErrorItem = ErrorItem & ResolvedCatalogErrorMessage
 
-/** Resolve display info for a node by its execution ID. */
 function resolveNodeInfo(nodeId: NodeExecutionId) {
   const rootGraph = useApp().rootGraphOrUndefined
   const graphNode = rootGraph ? getNodeByExecutionId(rootGraph, nodeId) : null
@@ -471,7 +469,6 @@ export function useErrorGroups(
       resolvedDisplay.displayMessage
     )
 
-    // Prompt errors are not tied to a node, so they bypass addNodeErrorToGroup.
     cards.set(PROMPT_CARD_ID, {
       id: PROMPT_CARD_ID,
       title: groupDisplayTitle,
@@ -583,7 +580,6 @@ export function useErrorGroups(
     }
   }
 
-  // Async pack-ID resolution for missing node types that lack a cnrId
   const asyncResolvedIds = ref<Map<string, string | null>>(new Map())
 
   const pendingTypes = computed(() =>
@@ -632,7 +628,6 @@ export function useErrorGroups(
           console.warn('Failed to resolve pack ID:', r.reason)
         }
       }
-      // Clear any remaining RESOLVING markers for failed lookups
       for (const type of resolvingTypes) {
         if (final.get(type) === RESOLVING) final.set(type, null)
       }
@@ -641,7 +636,6 @@ export function useErrorGroups(
     { immediate: true }
   )
 
-  // Evict stale entries when missing nodes are cleared
   watch(
     () => missingNodesStore.missingNodesError,
     (error) => {
@@ -694,7 +688,6 @@ export function useErrorGroups(
 
     return Array.from(map.entries())
       .sort(([packIdA], [packIdB]) => {
-        // null (Unknown Pack) always goes last
         if (packIdA === null) return 1
         if (packIdB === null) return -1
         return packIdA.localeCompare(packIdB)
@@ -727,11 +720,6 @@ export function useErrorGroups(
     )
   })
 
-  /**
-   * Builds ErrorGroups from missingNodesError. Returns [] when none present.
-   * `includeGroup` narrows which swap/pack groups are counted (used to scope
-   * emphasis to the canvas selection); groups reduced to zero are omitted.
-   */
   function buildMissingNodeGroups(
     blockedLastRun: boolean,
     includeGroup: (nodeTypes: MissingNodeType[]) => boolean = () => true
@@ -847,11 +835,9 @@ export function useErrorGroups(
     const nodeIds = selectedNodeInfo.value.nodeIds
     if (!nodeIds) return true
 
-    // Try missing node cache first
     const cachedNode = missingNodeCache.value.get(executionNodeId)
     if (cachedNode && nodeIds.has(String(cachedNode.id))) return true
 
-    // Resolve from graph for model/media candidates
     const rootGraph = useApp().rootGraphOrUndefined
     const graphNode = rootGraph
       ? getNodeByExecutionId(rootGraph, executionNodeId)
@@ -886,7 +872,6 @@ export function useErrorGroups(
     )
   })
 
-  /** Model groups narrowed to the selection, for emphasis derivation only. */
   const missingModelGroupsForSelection = computed(() =>
     groupMissingModelCandidates(
       missingModelCandidatesForSelection.value,
@@ -894,7 +879,6 @@ export function useErrorGroups(
     )
   )
 
-  /** Media groups narrowed to the selection, for emphasis derivation only. */
   const missingMediaGroupsForSelection = computed(() => {
     if (!hasSelection.value) return []
     const candidates = missingMediaStore.visibleMissingMediaCandidates
@@ -971,12 +955,6 @@ export function useErrorGroups(
     ]
   })
 
-  /**
-   * The subset of error groups whose errors belong to the current canvas
-   * selection. Empty when nothing is selected. Display always shows all
-   * groups; this subset only drives selection emphasis (auto-expand, card
-   * highlight, context strip).
-   */
   const selectionScopedGroups = computed<ErrorGroup[]>(() => {
     if (!hasSelection.value) return []
 
@@ -985,9 +963,6 @@ export function useErrorGroups(
     void processNodeErrors(groupsMap, true)
     processExecutionError(groupsMap, true)
 
-    // Selection groups drive emphasis only; blockedLastRun cannot be computed
-    // selection-accurately here (absorption is a graph-wide fact), so it is
-    // uniformly false rather than a graph-wide flag masquerading as scoped.
     return [
       ...toSortedGroups(groupsMap),
       ...buildMissingNodeGroups(false, (nodeTypes) =>
@@ -998,10 +973,6 @@ export function useErrorGroups(
     ]
   })
 
-  /**
-   * Execution node ids referenced by any missing-asset candidate (models,
-   * media, missing node types).
-   */
   const assetNodeIdsWithError = computed<string[]>(() => {
     const candidateIds = [
       ...(missingModelStore.visibleMissingModelCandidates ?? []),
@@ -1013,10 +984,6 @@ export function useErrorGroups(
     ]
   })
 
-  /**
-   * Asset node ids that belong to the current selection. Drives row-level
-   * highlighting inside the missing-* cards.
-   */
   const selectionMatchedAssetNodeIds = computed<Set<string>>(() => {
     if (!hasSelection.value) return new Set()
     const matched = new Set(
@@ -1053,7 +1020,6 @@ export function useErrorGroups(
     )
   })
 
-  /** Distinct nodes affected by any error (workflow-level summary). */
   const errorNodeCount = computed(() => {
     const executionNodeIds = allErrorGroups.value
       .flatMap((group) => (group.type === 'execution' ? group.cards : []))

@@ -1,10 +1,3 @@
-/**
- * The plans read: the catalog a workspace may subscribe to, cached per scope.
- *
- * Availability, seat costs, and the credit-stop ladder are all resolved by the
- * server for the actor that asked, so the response is cached under the scope it
- * was resolved for and no plan is filtered, ranked, or priced here.
- */
 import {
   zGetBillingPlansResponse,
   zPlanFeatureItem,
@@ -50,32 +43,22 @@ export type PlansScope = BillingScope
 export interface PlansSnapshot {
   readonly scope: PlansScope
   readonly data: BillingPlansData
-  /** ms since epoch at which this read settled. */
   readonly readAt: number
 }
 
 export interface PlansReadOptions {
   readonly signal?: AbortSignal
-  /** Bounds the request, when this caller is the one that issues it. */
   readonly timeoutMs?: number
 }
 
 export interface PlansReader {
-  /**
-   * Always requests. The catalog changes rarely, but nothing in the response
-   * declares how long it stays valid, so the host decides when to re-read
-   * rather than the core inventing a freshness window nobody published.
-   * Concurrent callers for one scope still share a single request.
-   */
   read: (options?: PlansReadOptions) => Promise<BillingResult<PlansSnapshot>>
-  /** The last catalog published for the current scope. */
   getSnapshot: () => PlansSnapshot | undefined
   dispose: () => void
 }
 
 export interface PlansReaderOptions {
   readonly transport: BillingTransport
-  /** Where the core learns which user, workspace, and role it runs as. */
   readonly scopeSource: BillingScopeSource
   readonly now?: () => number
 }

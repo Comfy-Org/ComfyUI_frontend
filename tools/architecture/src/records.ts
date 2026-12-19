@@ -91,11 +91,6 @@ export interface Claim {
 const specificity = (path: string) =>
   path.endsWith('/**') ? path.length : Number.MAX_SAFE_INTEGER
 
-/**
- * Every module, most specific path first: a file path outranks any directory,
- * and a deeper directory outranks a shallower one. A path only comes after
- * the paths it contains.
- */
 export const modulesBySpecificity = (records: DomainRecord[]): Claim[] =>
   records
     .flatMap((record) => record.modules.map((module) => ({ record, module })))
@@ -169,11 +164,6 @@ export const contains = (outer: string, inner: string) =>
   outer.endsWith('/**') &&
   inner.startsWith(outer.slice(0, -2))
 
-/**
- * Maps each file to the most specific module path that matches it, so a
- * directory can claim everything below it while nested paths override parts
- * of it.
- */
 function claimFiles(
   records: DomainRecord[],
   files: string[]

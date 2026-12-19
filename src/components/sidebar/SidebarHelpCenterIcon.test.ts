@@ -31,7 +31,6 @@ vi.mock<unknown>(import('@/platform/surveys/useTypeformEmbed'), async () => {
       return {
         typeformError: computed(() => typeformState.typeformError),
         isValidTypeformId: computed(() => typeformState.isValidTypeformId),
-        // The real composable echoes the id it validated.
         typeformId: computed(() => formId)
       }
     }

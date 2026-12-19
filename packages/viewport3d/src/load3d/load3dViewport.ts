@@ -4,7 +4,6 @@ import type {
   Bounds as ViewportRect,
   Point2D
 } from '@comfyorg/shared-frontend-utils/geometry'
-/** Linearly maps `value` from [min, max] to [0, 1]; 0 when min equals max. */
 export function normalize(value: number, min: number, max: number): number {
   return max === min ? 0 : (value - min) / (max - min)
 }

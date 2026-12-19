@@ -1,4 +1,3 @@
-/** Jobs Cloud held on a hard budget: the card shown and dismissed, the On hold tab opened, and jobs resumed or cancelled. */
 export type HeldJobsBillingEvent =
   | {
       operation: 'held_jobs'

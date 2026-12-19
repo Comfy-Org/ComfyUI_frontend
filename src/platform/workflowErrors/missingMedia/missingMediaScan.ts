@@ -35,7 +35,6 @@ function isComboWidget(widget: IBaseWidget): widget is IComboWidget {
   return widget.type === 'combo'
 }
 
-/** The widget a user can actually edit. */
 function isEditableValueOwner(node: LGraphNode, widget: IBaseWidget): boolean {
   const input = node.getSlotFromWidget(widget)
   if (input?.link != null) return false
@@ -53,14 +52,6 @@ function mediaTypeFromSpec(
   return undefined
 }
 
-/**
- * Scan combo widgets on media nodes for file values that may be missing.
- *
- * With the asset API enabled, `isMissing` is left `undefined` so
- * `verifyMediaCandidates` resolves it against the asset listing on every
- * backend. Without it, `isMissing` is resolved immediately from widget
- * options unless an output annotation needs generated-history verification.
- */
 export function scanAllMediaCandidates(
   rootGraph: LGraph
 ): MissingMediaCandidate[] {
@@ -94,7 +85,6 @@ function resolveMediaMissingState(
   return filepath.includes('/') ? undefined : true
 }
 
-/** Scan media; includeTemp is only for known deletions, not verification. */
 export function scanNodeMediaCandidates(
   rootGraph: LGraph,
   node: LGraphNode,
@@ -125,8 +115,6 @@ export function scanNodeMediaCandidates(
 
     const isMissing = resolveMediaMissingState(widget, value)
 
-    // Label only, and leaf-derived to match missingModelScan: the overlay
-    // formats nodeType directly and a SubgraphNode's own type is a UUID.
     const promotedSource = resolvePromotedWidgetSource(rootGraph, node, widget)
     const labelNode = promotedSource?.sourceNode ?? node
 
@@ -180,7 +168,6 @@ export function isMissingMediaCandidateActive(
   )
 }
 
-/** Resolve pending candidates against the asset store, then a remote hash lookup when assets are enabled. */
 export async function verifyMediaCandidates(
   candidates: MissingMediaCandidate[],
   { signal }: { signal?: AbortSignal } = {}
@@ -200,7 +187,6 @@ export async function verifyMediaCandidates(
   if (firstRejection && !signal?.aborted) throw firstRejection.reason
 }
 
-/** Group confirmed-missing candidates by file name into view models. */
 export function groupCandidatesByName(
   candidates: MissingMediaCandidate[]
 ): MissingMediaViewModel[] {
@@ -227,7 +213,6 @@ export function groupCandidatesByName(
   return Array.from(map.values())
 }
 
-/** Group confirmed-missing candidates by media type. */
 export function groupCandidatesByMediaType(
   candidates: MissingMediaCandidate[]
 ): MissingMediaGroup[] {

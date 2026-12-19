@@ -7,7 +7,6 @@ test.describe('Properties panel position', () => {
   test.use({ initialSettings: { 'Comfy.NodeLibrary.NewDesign': false } })
 
   test.beforeEach(async ({ comfyPage }) => {
-    // Open a sidebar tab to ensure sidebar is visible
     await comfyPage.menu.nodeLibraryTab.open()
     await comfyPage.actionbar.propertiesButton.click()
   })
@@ -73,7 +72,6 @@ test.describe('Properties panel position', () => {
       TestIds.propertiesPanel.root
     )
 
-    // When sidebar is on the left, panel is on the right
     await comfyPage.settings.setSetting('Comfy.Sidebar.Location', 'left')
 
     await expect(propertiesPanel).toBeVisible()
@@ -83,7 +81,6 @@ test.describe('Properties panel position', () => {
     await expect(closeButtonLeft).toBeVisible()
     await expect(closeButtonLeft).toHaveClass(/lucide--panel-right/)
 
-    // When sidebar is on the right, panel is on the left
     await comfyPage.settings.setSetting('Comfy.Sidebar.Location', 'right')
 
     const closeButtonRight = propertiesPanel

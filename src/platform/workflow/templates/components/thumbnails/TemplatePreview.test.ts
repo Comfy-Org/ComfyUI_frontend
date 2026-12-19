@@ -52,8 +52,6 @@ describe('TemplatePreview', () => {
     expect(screen.getByTestId('compare-slider-container')).toBeInTheDocument()
   })
 
-  // LazyImage holds images behind an intersection observer that never fires in
-  // jsdom, so stub it to the img it eventually renders.
   const stubs = {
     LazyImage: {
       props: ['src', 'alt'],

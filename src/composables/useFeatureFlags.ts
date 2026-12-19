@@ -21,10 +21,6 @@ function reportFeatureFlagEvaluation<T>(flagKey: string, value: T): T {
   return value
 }
 
-/**
- * Resolves a feature flag value with session override > dev override >
- * remoteConfig > serverFeature priority.
- */
 function resolveFlag<T>(
   flagKey: string,
   remoteConfigValue: T | undefined,
@@ -51,12 +47,6 @@ function resolveStrictBooleanFlag(
 
 type RemoteConfigStore = ReturnType<typeof useRemoteConfigStore>
 
-/**
- * Resolves a per-user, Cloud-only flag that selects backend behavior. Off the
- * Cloud build it is always false; during the auth window it falls back to the
- * cached session value so anonymous bootstrap config cannot route the user to
- * the wrong backend before authenticated config confirms the flag.
- */
 function resolveAuthGatedFlag(
   store: RemoteConfigStore,
   flagKey: string,
@@ -75,14 +65,6 @@ function resolveAuthGatedFlag(
   return remoteConfigValue ?? api.getServerFeature(flagKey, false)
 }
 
-/**
- * Resolves a per-user allowlist flag. Before the first authenticated answer it
- * is off; after one, a failed refresh falls back to that answer so a blip
- * cannot pull a granted surface out from under the user mid-session. Unlike
- * `resolveAuthGatedFlag` the fallback is never read from storage — a persisted
- * grant is what let one browser show the surface while another hid it for the
- * same account (PM-1707).
- */
 function resolveWhitelistFlag(
   store: RemoteConfigStore,
   flagKey: string,
@@ -104,9 +86,6 @@ function resolveWhitelistFlag(
   return remoteConfigValue === true
 }
 
-/**
- * Composable for reactive access to server-side feature flags
- */
 export function useFeatureFlags() {
   const ownerStore = getActivePinia() ? useRemoteConfigStore() : undefined
   const remoteConfigStore = () => ownerStore ?? useRemoteConfigStore()
@@ -267,7 +246,6 @@ export function useFeatureFlags() {
         false
       )
     },
-    /** The model folders an uploaded model file may go into; empty when uploads are off. */
     get modelUploadFolders(): readonly string[] {
       return resolveFlag<readonly string[]>(
         ServerFeatureFlag.MODEL_UPLOAD_FOLDERS,
@@ -315,7 +293,6 @@ export function useFeatureFlags() {
         remoteConfig().sso_enabled
       )
     },
-    /** Browser sign-in for a local ComfyUI that Desktop does not host. */
     get localWebSsoEnabled() {
       if (isCloud) return false
 
@@ -324,7 +301,6 @@ export function useFeatureFlags() {
         remoteConfig().local_web_sso
       )
     },
-    /** Comfy MCP connect surface; local installs only, off unless served true. */
     get localMcpConnectEnabled() {
       if (isCloud) return false
 
@@ -367,7 +343,6 @@ export function useFeatureFlags() {
         remoteConfig().billing_auto_top_up_at_checkout_enabled
       )
     },
-    /** Top-up, subscription and billing reads run on the billing SDK on Cloud. */
     get billingSdkRailEnabled() {
       return isCloud
     },

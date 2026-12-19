@@ -354,9 +354,7 @@ class Load3d extends Viewport3d {
     const acceptedLoad = (async () => {
       try {
         await previousLoad
-      } catch {
-        // Serialization only: the rejection already reached the loadModel caller.
-      }
+      } catch {}
 
       let outcome: LoadModelOutcome
       try {
@@ -368,8 +366,6 @@ class Load3d extends Viewport3d {
       return loadGeneration === this._loadGeneration ? outcome : 'cancelled'
     })()
 
-    // Publish the tail before waiting so every accepted load is visible to
-    // whenLoadIdle(), including loads queued behind the current one.
     this.loadingPromise = acceptedLoad
     try {
       return await acceptedLoad
@@ -384,9 +380,7 @@ class Load3d extends Viewport3d {
       last = this.loadingPromise
       try {
         await last
-      } catch {
-        // Serialization only: the rejection already reached the loadModel caller.
-      }
+      } catch {}
     }
   }
 

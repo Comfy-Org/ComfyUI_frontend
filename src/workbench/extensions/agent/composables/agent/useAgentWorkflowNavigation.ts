@@ -33,16 +33,11 @@ import type { useAgentWorkflowResolver } from './useAgentWorkflowResolver'
 import type { useAgentWorkflowSelection } from './useAgentWorkflowSelection'
 
 const CREATING_TAB_MIN_DURATION_MS = 500
-// Opens at the template's view so the follower's first nodes land on screen.
 const agentTabGraph: ComfyWorkflowJSON = {
   ...blankGraph,
   extra: { ds: { offset: [0, 0], scale: 1 } }
 }
 
-/**
- * Warnings and telemetry for an Agent workflow that could not be opened.
- * Shared by workflow selection and navigation.
- */
 export function useAgentWorkflowOpenNotices() {
   const { t } = useI18n()
   const toast = useToast()
@@ -54,7 +49,6 @@ export function useAgentWorkflowOpenNotices() {
 
   function warnRestoreFailed(): void {
     const { view } = agentPanelStore
-    // A loading history row reports its own failure.
     if (view.screen === 'history' && view.selection.status === 'loading') return
     toast.warning(t('agent.targetWorkflowOpenFailed'), { duration: 5000 })
   }
@@ -132,11 +126,6 @@ function agentTabFilename(name: string | undefined): string | undefined {
   return cleaned.length === 0 ? undefined : `${cleaned}.json`
 }
 
-/**
- * Owns the commands that open, restore, adopt and activate an Agent
- * workflow tab, and the ordering that keeps a superseded command from
- * landing.
- */
 export function useAgentWorkflowNavigation({
   resolver,
   selection,
@@ -343,7 +332,6 @@ export function useAgentWorkflowNavigation({
     return result
   }
 
-  /** Stops queued and in-flight tab activations from landing. */
   function dispose(): void {
     ++activeTabGeneration
     activeTabsDisposed = true

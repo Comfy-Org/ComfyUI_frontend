@@ -205,8 +205,6 @@ describe('useUserFileStore', () => {
         expect(api.storeUserData).toHaveBeenCalledWith(
           'newfile.txt',
           'file content',
-          // SaveAs should create a new temporary file, which will mean
-          // overwrite is false
           {
             throwOnError: true,
             full_info: true,

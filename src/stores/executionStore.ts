@@ -87,10 +87,6 @@ interface ExecutionNodeInfo {
 }
 
 export interface QueuedJob {
-  /**
-   * The nodes that are queued to be executed. The key is the node id and the
-   * value is a boolean indicating if the node has been executed.
-   */
   nodes: Record<string, boolean>
   startTime?: number
   submissionAcceptedAt?: number
@@ -98,25 +94,10 @@ export interface QueuedJob {
   outcomeTracked?: boolean
   workflowContext?: WorkflowExecutionContext
   workflowExecutionIntent?: WorkflowExecutionIntent
-  /**
-   * The workflow that is queued to be executed
-   */
   workflow?: ComfyWorkflow
-  /**
-   * Queue-time node metadata keyed by execution ID.
-   * This stays stable even if the user switches workflows or edits the canvas.
-   */
   nodeLookup?: Record<string, ExecutionNodeInfo>
   outputs?: Partial<Record<string, ExecutedWsMessage['output']>>
-  /**
-   * Share attribution snapshotted at queue time. Read this instead of
-   * `workflow.shareId`, which can gain attribution after the job was queued.
-   */
   shareId?: string
-  /**
-   * View-mode attribution snapshotted at queue time, so mode switches during
-   * the run don't misattribute completion events.
-   */
   viewMode?: AppMode
   isAppMode?: boolean
 }
@@ -135,10 +116,6 @@ function runningNodeIds(nodes: Record<string, NodeProgressState>): string[] {
     .map(([nodeId]) => nodeId)
 }
 
-/**
- * Updates the order in which a job's running nodes started: nodes that left
- * `running` drop out, newly running nodes go to the end.
- */
 function nextRunningStartOrder(
   previous: readonly string[],
   nodes: Record<string, NodeProgressState>
@@ -150,14 +127,6 @@ function nextRunningStartOrder(
   return [...kept, ...running.filter((nodeId) => !keptSet.has(nodeId))]
 }
 
-/**
- * The node to show as "the" running node when several are running.
- *
- * Picks the one that started last. A lazy node (an If/else switch) can stay
- * `running` while the branch it asked for runs, and older backends report it
- * that way; the node that started after it is the one doing the work. Without
- * start order information, falls back to the first running node.
- */
 function findPrimaryRunningNode(
   nodes: Record<string, NodeProgressState>,
   startOrder: readonly string[] = []
@@ -194,11 +163,6 @@ function buildExecutionNodeLookup(
   )
 }
 
-/**
- * Maximum number of job entries retained in {@link nodeProgressStatesByJob}.
- * When exceeded, the oldest entries (by insertion order) are evicted to
- * prevent unbounded memory growth in long-running sessions.
- */
 export const MAX_PROGRESS_JOBS = 1000
 const MAX_RUNNING_START_ORDER_JOBS = MAX_PROGRESS_JOBS * 2
 
@@ -235,21 +199,13 @@ export const useExecutionStore = defineStore('execution', () => {
   const activeJobId = ref<JobId | null>(null)
   const queuedJobs = ref<Record<JobId, QueuedJob>>({})
   const jobReset = createEventHook<QueuedJob>()
-  // This is the progress of all nodes in the currently executing workflow
   const nodeProgressStates = ref<Record<string, NodeProgressState>>({})
   const nodeProgressStatesByJob = ref<
     Record<JobId, Record<string, NodeProgressState>>
   >({})
 
-  /**
-   * Map of job ID to workflow ID for quick lookup across the app.
-   */
   const jobIdToWorkflowId = ref<Map<JobId, WorkflowId>>(new Map())
 
-  /**
-   * Map of job ID to workflow file path in the current session.
-   * Only populated for jobs that are queued in this browser tab.
-   */
   const jobIdToSessionWorkflowPath = shallowRef<Map<JobId, string>>(new Map())
   const jobIdToWorkflowInstanceId = new Map<JobId, string>()
 
@@ -267,8 +223,6 @@ export const useExecutionStore = defineStore('execution', () => {
 
   const jobIdToWorkflow = new Map<string, ComfyWorkflow>()
 
-  // Buffers statuses arriving before storeJob attaches the workflow.
-  // FIFO-capped to bound growth if a matching storeJob never fires.
   const pendingWorkflowStatusByJobId = new Map<string, WorkflowStatusUpdate>()
   const pendingExecutionErrorsByJobId = new Map<string, PendingExecutionError>()
   const pendingSkippedOutputsByJobId = new Map<
@@ -323,8 +277,6 @@ export const useExecutionStore = defineStore('execution', () => {
     workflow: ComfyWorkflow,
     status: WorkflowExecutionStatus
   ) {
-    // A late terminal event can arrive after the tab closed; don't resurrect
-    // an entry (which also pins the workflow ref) for a closed workflow.
     if (!workflowStore.isOpen(workflow)) return
     mutateStatus((m) => m.set(workflow, status))
   }
@@ -400,7 +352,6 @@ export const useExecutionStore = defineStore('execution', () => {
     return workflowStatus.value.get(workflow)
   }
 
-  // Prune statuses for workflows that have been closed.
   watch(
     () => workflowStore.openWorkflows,
     (openWorkflows) => {
@@ -415,11 +366,6 @@ export const useExecutionStore = defineStore('execution', () => {
     }
   )
 
-  /**
-   * Cache for executionIdToNodeLocatorId lookups.
-   * Avoids redundant graph traversals during a single execution run.
-   * Cleared at execution start and end to ensure fresh graph state.
-   */
   const executionIdToLocatorCache = new Map<string, NodeLocatorId | undefined>()
 
   function cachedExecutionIdToLocator(
@@ -470,7 +416,7 @@ export const useExecutionStore = defineStore('execution', () => {
   >(() => {
     const result: Record<NodeLocatorId, NodeProgressState> = {}
 
-    const states = nodeProgressStates.value // Apparently doing this inside `Object.entries` causes issues
+    const states = nodeProgressStates.value
     for (const state of Object.values(states)) {
       const parts = String(state.display_node_id).split(':')
       for (let i = 0; i < parts.length; i++) {
@@ -488,14 +434,13 @@ export const useExecutionStore = defineStore('execution', () => {
     return result
   })
 
-  // Easily access all currently executing node IDs
   const executingNodeIds = computed<string[]>(() => {
     return Object.entries(nodeProgressStates.value)
       .filter(([_, state]) => state.state === 'running')
       .map(([nodeId, _]) => nodeId)
   })
 
-  // @deprecated For backward compatibility - stores the primary executing node ID
+  // @deprecated
   const executingNodeId = computed<string | null>(() => {
     const startOrder = activeJobId.value
       ? runningStartOrderByJob.get(activeJobId.value)
@@ -509,21 +454,13 @@ export const useExecutionStore = defineStore('execution', () => {
     () => new Set(executingNodeIds.value.map(String))
   )
 
-  // For backward compatibility - returns the primary executing node info
   const executingNode = computed<ExecutionNodeInfo | null>(() => {
     if (!executingNodeId.value) return null
 
     return activeJob.value?.nodeLookup?.[executingNodeId.value] ?? null
   })
 
-  // This is the progress of the currently executing node (for backward compatibility)
   const progressByJob = ref<Record<JobId, ProgressWsMessage>>({})
-  /**
-   * Per job, running node ids in the order they started running. Updated as
-   * each `progress_state` event arrives (before frame coalescing can drop an
-   * intermediate snapshot). Not reactive: readers also depend on the reactive
-   * progress states, which `applyProgressState` writes after this changes.
-   */
   const runningStartOrderByJob = new Map<JobId, string[]>()
   const _executingNodeProgress = computed<ProgressWsMessage | null>(() =>
     activeJobId.value ? (progressByJob.value[activeJobId.value] ?? null) : null
@@ -915,21 +852,6 @@ export const useExecutionStore = defineStore('execution', () => {
     resetExecutionState(jobId)
   }
 
-  /**
-   * Evicts the oldest entries from {@link nodeProgressStatesByJob} when the
-   * map exceeds {@link MAX_PROGRESS_JOBS}, preventing unbounded memory
-   * growth in long-running sessions.
-   *
-   * Relies on ES2015+ object key insertion order: the first keys returned
-   * by `Object.keys` are the oldest entries.
-   *
-   * @example
-   * ```ts
-   * // Given 105 entries, evicts the 5 oldest:
-   * evictOldProgressJobs()
-   * Object.keys(nodeProgressStatesByJob.value).length // => 100
-   * ```
-   */
   function evictOldProgressJobs() {
     const current = nodeProgressStatesByJob.value
     const keys = Object.keys(current)
@@ -1055,18 +977,10 @@ export const useExecutionStore = defineStore('execution', () => {
     if (api.clientId) {
       clientId.value = api.clientId
 
-      // Once we've received the clientId we no longer need to listen
       api.removeEventListener('status', handleStatus)
     }
   }
 
-  /**
-   * Queue and history polling supply a workflow id but no path, so the open
-   * workflow carrying that root graph provides it. Two open workflows can share
-   * a root graph id — an imported copy of one already on screen — and those runs
-   * belong to different error buckets, so an ambiguous match resolves to
-   * nothing rather than the wrong workflow.
-   */
   function openWorkflowPathForGraph(graphId: WorkflowId): string | undefined {
     const matches = workflowStore.openWorkflows.filter(
       (w) => (w.activeState?.id ?? w.initialState?.id) === graphId
@@ -1074,18 +988,6 @@ export const useExecutionStore = defineStore('execution', () => {
     return matches.length === 1 ? matches[0].path : undefined
   }
 
-  /**
-   * Run-error key of the workflow that produced `jobId`, for filing its errors
-   * against that workflow rather than whichever one is currently on screen.
-   *
-   * `jobIdToWorkflow` only covers jobs queued by this browser session and is
-   * purged the moment a run ends, so `jobIdToWorkflowId` — also populated from
-   * queue and history polling — backs it up for jobs from a previous page load.
-   *
-   * `null` means the job cannot be attributed to one known workflow, so
-   * recording is suppressed rather than assigning it to whichever workflow is
-   * currently visible.
-   */
   function runErrorKeyForJob(jobId: string): string | null {
     const workflow = jobIdToWorkflow.get(jobId)
     const graphId =
@@ -1105,8 +1007,6 @@ export const useExecutionStore = defineStore('execution', () => {
 
   function handleExecutionError(e: CustomEvent<ExecutionErrorWsMessage>) {
     const endTime = performance.now()
-    // Resolved up front: resetExecutionState() drops the job's workflow entry
-    // before the handlers below record anything.
     const runErrorKey = runErrorKeyForJob(e.detail.prompt_id)
     if (runErrorKey === null) {
       bufferPendingExecutionError({ detail: e.detail, endTime })
@@ -1173,19 +1073,14 @@ export const useExecutionStore = defineStore('execution', () => {
     })
 
     if (isCloud) {
-      // Cloud wraps validation errors (400) in exception_message as embedded JSON.
-      // Pre-flight validation isn't a runtime failure — no badge.
       if (handleCloudValidationError(detail, runErrorKey)) {
         executionErrorStore.showExecutionError(detail, runErrorKey)
         return
       }
     }
 
-    // Account preconditions (sign-in, subscription, credits) open their own
-    // modal and must stay out of the error panel and error count.
     if (handleAccountPreconditionError(detail)) return
 
-    // Service-level errors (e.g. "Job has stagnated") have no associated node.
     if (handleServiceLevelError(detail, runErrorKey)) {
       executionErrorStore.showExecutionError(detail, runErrorKey)
       return
@@ -1303,11 +1198,6 @@ export const useExecutionStore = defineStore('execution', () => {
     }
   }
 
-  /**
-   * Clears the active job if the server's queue snapshot doesn't list it.
-   * Used after WS reconnect to recover from stale state when a job finished
-   * during the disconnect window.
-   */
   function clearActiveJobIfStale(activeJobIds: Set<JobId>) {
     const id = activeJobId.value
     if (id && !activeJobIds.has(id)) resetExecutionState(id)
@@ -1360,9 +1250,6 @@ export const useExecutionStore = defineStore('execution', () => {
     return initializingJobIds.value.has(String(jobId))
   }
 
-  /**
-   * Reset execution-related state after a run completes or is stopped.
-   */
   function resetExecutionState(jobIdParam?: JobId | null) {
     const jobId = jobIdParam ?? activeJobId.value ?? null
     const runErrorKey = jobId ? runErrorKeyForJob(jobId) : undefined
@@ -1416,7 +1303,6 @@ export const useExecutionStore = defineStore('execution', () => {
     registerJobOwner(id, workflow)
   }
 
-  /** Routes a job's frames and outputs to `workflow`, including jobs queued elsewhere. */
   function registerJobOwner(id: JobId, workflow: ComfyWorkflow) {
     queuedJobs.value[id] ??= { nodes: {} }
     const queuedJob = queuedJobs.value[id]
@@ -1459,7 +1345,6 @@ export const useExecutionStore = defineStore('execution', () => {
     if (pending === undefined || !workflow) return
     pendingWorkflowStatusByJobId.delete(jobId)
     queuedJobs.value[jobId].executionStartedAt = pending.executionStartedAt
-    // Don't let a stale 'running' overwrite a terminal status already set.
     if (pending.status === 'running' && workflowStatus.value.has(workflow))
       return
     if (pending.showStatus !== false) {
@@ -1471,7 +1356,6 @@ export const useExecutionStore = defineStore('execution', () => {
     jobIdToWorkflow.delete(jobId)
   }
 
-  // ~0.65 MB at capacity (32 char GUID key + 50 char path value)
   const MAX_SESSION_PATH_ENTRIES = 4000
 
   function ensureSessionWorkflowPath(
@@ -1513,9 +1397,6 @@ export const useExecutionStore = defineStore('execution', () => {
     rewriteSessionWorkflowPaths(workflow.instanceId, workflow.path)
   )
 
-  /**
-   * Register or update a mapping from job ID to workflow ID.
-   */
   function registerJobWorkflowIdMapping(jobId: JobId, workflowId: WorkflowId) {
     if (!jobId || !workflowId) return
     jobIdToWorkflowId.value.set(jobId, workflowId)
@@ -1524,11 +1405,6 @@ export const useExecutionStore = defineStore('execution', () => {
     flushPendingSkippedOutputs(jobId)
   }
 
-  /**
-   * Convert a NodeLocatorId to an execution context ID
-   * @param locatorId The NodeLocatorId
-   * @returns The execution ID or null if conversion fails
-   */
   const nodeLocatorIdToExecutionId = (
     locatorId: NodeLocatorId
   ): string | null => {
@@ -1631,9 +1507,7 @@ export const useExecutionStore = defineStore('execution', () => {
     registerJobOwner,
     registerJobWorkflowIdMapping,
     uniqueExecutingNodeIdStrings,
-    // Raw executing progress data for backward compatibility in ComfyApp.
     _executingNodeProgress,
-    // NodeLocatorId conversion helpers
     nodeLocatorIdToExecutionId,
     jobIdToWorkflowId,
     jobIdToSessionWorkflowPath,

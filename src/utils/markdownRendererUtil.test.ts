@@ -212,14 +212,11 @@ Visit our [homepage](https://example.com) to learn more.
       const baseUrl = 'https://cdn.example.com'
       const html = renderMarkdownToHtml(markdown, baseUrl)
 
-      // Check links have target="_blank"
       const targetBlankMatches = html.match(/target="_blank"/g)
       expect(targetBlankMatches).toHaveLength(2)
 
-      // Check image has baseUrl prepended
       expect(html).toContain(`${baseUrl}/screenshot.png`)
 
-      // Check heading
       expect(html).toContain('Release Notes')
     })
   })

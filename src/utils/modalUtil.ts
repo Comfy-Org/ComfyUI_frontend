@@ -78,7 +78,6 @@ function hasVisibleLegacyModal(): boolean {
   return Array.from(document.querySelectorAll('.comfy-modal')).some(isRendered)
 }
 
-/** Whether any modal is open. `except` leaves out one dialog, such as the one that is closing. */
 export function isModalOpen(
   managedDialogCount: number,
   except?: Element

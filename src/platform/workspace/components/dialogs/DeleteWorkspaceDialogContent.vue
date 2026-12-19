@@ -54,7 +54,6 @@ function onCancel() {
 async function onDelete() {
   loading.value = true
   try {
-    // Delete workspace (uses workspaceId if provided, otherwise current workspace)
     await workspaceStore.deleteWorkspace(workspaceId)
     dialogStore.closeDialog({ key: 'delete-workspace' })
     window.location.reload()

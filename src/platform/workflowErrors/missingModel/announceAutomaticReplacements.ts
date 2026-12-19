@@ -2,7 +2,6 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 
-/** Lists, in one toast, each model value the scan replaced automatically. */
 export function announceAutomaticReplacements(
   candidates: readonly MissingModelCandidate[]
 ): void {

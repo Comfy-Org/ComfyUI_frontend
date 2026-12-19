@@ -43,7 +43,6 @@ test.describe('In-App Agent panel across view modes', { tag: '@cloud' }, () => {
       '0px'
     )
 
-    // Enter app mode: the docked panel re-hosts under LinearView.
     await comfyPage.appMode.toggleAppMode()
     await expect(agentPanel.root).toHaveCount(1)
     await expect(agentPanel.root).toBeVisible()
@@ -53,7 +52,6 @@ test.describe('In-App Agent panel across view modes', { tag: '@cloud' }, () => {
       '1px'
     )
 
-    // Return to graph mode: the docked panel re-hosts under GraphCanvas.
     await comfyPage.appMode.toggleAppMode()
     await expect(agentPanel.root).toHaveCount(1)
     await expect(agentPanel.root).toBeVisible()

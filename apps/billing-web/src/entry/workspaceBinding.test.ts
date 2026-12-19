@@ -1,6 +1,5 @@
 const STORAGE_KEY = 'comfy.billing-web.workspace.v1'
 
-/** A fresh module instance sees today's `window.location` and storage, matching a real page load. */
 async function freshBinding() {
   vi.resetModules()
   return import('@/entry/workspaceBinding')

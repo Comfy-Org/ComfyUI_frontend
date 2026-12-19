@@ -7,9 +7,5 @@ export type DowngradeToPersonalBillingEvent = {
   member_removal_failures: number
   target_tier?: BillingTierKey
   payment_intent_source?: PaymentIntentSource
-  /**
-   * Client-observed end-to-end wall time from this attempt's canonical
-   * `started` event through to this terminal event.
-   */
   duration_ms?: number
 } & (BillingStarted | BillingSucceeded | BillingFailed)

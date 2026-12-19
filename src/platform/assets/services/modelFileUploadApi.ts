@@ -59,12 +59,10 @@ interface ModelFileUploadStopped {
   cause?: unknown
 }
 
-/** The outcome of sending one model file: the server task that stores it, or why it stopped. */
 export type ModelFileUploadResult =
   | { ok: true; taskId: string }
   | ModelFileUploadStopped
 
-/** Sends one JSON request to an upload route, such as `/assets/uploads`. */
 export type UploadRouteRequest = (
   route: string,
   init: RequestInit
@@ -519,5 +517,4 @@ async function uploadModelFile(
   }
 }
 
-/** Sends a model file from the computer into the workspace library; never throws. */
 export const modelFileUploadApi = { uploadModelFile }

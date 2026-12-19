@@ -29,7 +29,7 @@ const formatNumber = ({
 }
 
 export const CREDITS_PER_USD = 211
-export const COMFY_CREDIT_RATE_CENTS = CREDITS_PER_USD / 100 // credits per cent
+export const COMFY_CREDIT_RATE_CENTS = CREDITS_PER_USD / 100
 
 export const usdToCents = (usd: number): number => Math.round(usd * 100)
 
@@ -45,10 +45,6 @@ export const usdToCredits = (usd: number): number =>
 export const microUsdToCredits = (microUsd: number): number =>
   (microUsd * CREDITS_PER_USD) / 1_000_000
 
-/**
- * True for a real charge below one whole credit. Rounding would report it as 0
- * (a free turn) or 1 (more than was charged), so charge displays show "<1".
- */
 export const isSubCreditCharge = (credits: number): boolean =>
   credits > 0 && credits < 1
 
@@ -124,11 +120,6 @@ export const formatUsdFromCents = ({
     numberOptions
   })
 
-/**
- * Clamps a USD value to the allowed range for credit purchases
- * @param value - The USD amount to clamp
- * @returns The clamped value between $1 and $1000, or 0 if NaN
- */
 export const clampUsd = (value: number): number => {
   if (Number.isNaN(value)) return 0
   return Math.min(1000, Math.max(1, value))

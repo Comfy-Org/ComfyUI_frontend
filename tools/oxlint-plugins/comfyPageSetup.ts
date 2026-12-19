@@ -1,14 +1,5 @@
 import type { Rule } from 'eslint'
 
-// `comfyPageFixture` already calls `comfyPage.setup()` once per test before
-// the test body runs (browser_tests/fixtures/ComfyPage.ts). A test that calls
-// it again re-navigates and re-clears storage on top of that automatic setup,
-// which is the "naughty" pattern AustinMroz identified as a source of
-// video-recording timeouts in
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/16711#pullrequestreview-5096346494.
-// Use `test.use({ initialSettings/initialFeatureFlags })` or a dedicated
-// fixture option to vary startup instead of re-running `setup()`.
-
 interface Identifier {
   readonly type: 'Identifier'
   readonly name: string

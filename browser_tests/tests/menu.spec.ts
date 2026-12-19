@@ -159,14 +159,11 @@ test.describe('Menu', { tag: '@ui' }, () => {
     }) => {
       const { topbar } = comfyPage.menu
 
-      // Take initial screenshot with default theme
       await comfyPage.attachScreenshot('theme-initial')
 
-      // Open the topbar menu
       const menu = await topbar.openTopbarMenu()
       await expect(menu).toBeVisible()
 
-      // Get theme menu items
       const {
         submenu: themeSubmenu,
         darkTheme: darkThemeItem,
@@ -176,10 +173,8 @@ test.describe('Menu', { tag: '@ui' }, () => {
       await expect(darkThemeItem).toBeVisible()
       await expect(lightThemeItem).toBeVisible()
 
-      // Switch to Light theme
       await topbar.switchTheme('light')
 
-      // Verify menu stays open and Light theme shows as active
       await expect(async () => {
         await expect(menu).toBeVisible()
         await expect(themeSubmenu).toBeVisible()
@@ -188,25 +183,19 @@ test.describe('Menu', { tag: '@ui' }, () => {
         ).not.toHaveClass(/invisible/)
       }).toPass({ timeout: 5000 })
 
-      // Screenshot with light theme active
       await comfyPage.attachScreenshot('theme-menu-light-active')
 
-      // Verify ColorPalette setting is set to "light"
       await expect
         .poll(() => comfyPage.settings.getSetting('Comfy.ColorPalette'))
         .toBe('light')
 
-      // Close menu to see theme change
       await topbar.closeTopbarMenu()
 
-      // Re-open menu and get theme items again
       await topbar.openTopbarMenu()
       const themeItems2 = await topbar.getThemeMenuItems()
 
-      // Switch back to Dark theme
       await topbar.switchTheme('dark')
 
-      // Verify menu stays open and Dark theme shows as active
       await expect(async () => {
         await expect(menu).toBeVisible()
         await expect(themeItems2.submenu).toBeVisible()
@@ -218,15 +207,12 @@ test.describe('Menu', { tag: '@ui' }, () => {
         ).toHaveClass(/invisible/)
       }).toPass({ timeout: 5000 })
 
-      // Screenshot with dark theme active
       await comfyPage.attachScreenshot('theme-menu-dark-active')
 
-      // Verify ColorPalette setting is set to "dark"
       await expect
         .poll(() => comfyPage.settings.getSetting('Comfy.ColorPalette'))
         .toBe('dark')
 
-      // Close menu
       await topbar.closeTopbarMenu()
     })
   })
@@ -261,8 +247,6 @@ test.describe('Menu', { tag: '@ui' }, () => {
     await expect(nodes2Toggle).not.toBeChecked()
   })
 
-  // Only test 'Top' to reduce test time.
-  // ['Bottom', 'Top']
   ;['Top'].forEach(async (position) => {
     test(`Can migrate deprecated menu positions (${position})`, async ({
       comfyPage

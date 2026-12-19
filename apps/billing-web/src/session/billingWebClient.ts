@@ -1,22 +1,3 @@
-/**
- * This origin's one composition of `@comfyorg/account-core/billing`: the
- * session-backed transport, the readers, the operation lifecycle, and the
- * commands, wired over ports this app owns. Every core constructor call lives
- * here, so the core's option shapes are one file's concern.
- *
- * The workspace a request runs against is the workspace its JWT was minted
- * for. The entry binding (`@/entry/workspaceBinding`) is read live, on every
- * call, so a later entry link that rebinds the tab reaches the very next
- * request; once no entry has named one, the transport pins mints to the
- * workspace the session already holds — a target-less mint would resolve the
- * personal workspace and read as the account silently switching itself.
- *
- * `embeddedCheckoutAvailable` follows the Stripe key: with one configured the
- * checkout form collects a card and drives a challenge in-page. Without one
- * the form reports itself unavailable and no payment can be started here —
- * the hosted continuation the lifecycle drives resumes a payment, it does not
- * open one.
- */
 import type {
   AutoTopUpReader,
   BillingOperationPointerStorage,
@@ -57,7 +38,6 @@ import type { PaymentEvent } from '@/handoff/paymentTrace'
 import { TRACED_WRITES, paymentEventOf } from '@/handoff/paymentTrace'
 import { billingWebTelemetry } from '@/telemetry/billingWebTelemetry'
 
-/** Tab-local, like the credential cache: a pointer must not outlive the tab. */
 const pointerStorage: BillingOperationPointerStorage = {
   getItem: (key) => globalThis.sessionStorage.getItem(key),
   setItem: (key, value) => globalThis.sessionStorage.setItem(key, value),
@@ -77,17 +57,11 @@ function targetWorkspaceId(session: BillingSession): string | undefined {
 
 const resolveUrl = (route: string) => `${CLOUD_BASE_URL}/api${route}`
 
-/**
- * The billing client plus the workspace's invite commands, over one
- * transport, so the checkout's team invite goes to the workspace the tab is
- * billing.
- */
 export type BillingWebClient = BillingClient & {
   readonly invites: WorkspaceInviteCommands
   readonly autoTopUp: AutoTopUpReader
 }
 
-/** Ends the client's lifetime, the readers billing-web adds included. */
 export function disposeBillingWebClient(client: BillingWebClient): void {
   disposeBillingClient(client)
   client.autoTopUp.dispose()
@@ -183,7 +157,6 @@ export function createHandoffBillingClient(
   return client
 }
 
-/** Reads how the payment an ended handoff tab is still checking ended, with the bearer that tab kept. */
 export function readPaymentOutcome(
   { reference, token }: CheckingPayment,
   signal: AbortSignal
@@ -196,10 +169,6 @@ export function readPaymentOutcome(
   })
 }
 
-/**
- * On the shared web session: the cookie authorizes each request, and the
- * resolved workspace, which the entry link named, is its workspace header.
- */
 export function createWebSessionBillingClient(unified: {
   readonly scopeSource: BillingScopeSource
   readonly webSession: CredentialedWebSession

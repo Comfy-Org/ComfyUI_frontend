@@ -42,9 +42,6 @@ export function useSkillPacks() {
     }
   }
 
-  /**
-   * Delete 404 means missing pack or disabled gate; re-list to distinguish them.
-   */
   async function deleteSkillPack(pack: SkillPack): Promise<boolean> {
     const requestScope = store.scope
     operatingPackName.value = pack.name

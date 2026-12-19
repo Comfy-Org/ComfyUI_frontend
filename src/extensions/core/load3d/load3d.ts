@@ -40,7 +40,6 @@ import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
 type Matrix = number[][]
 
-/** Extra captures allowed when the scene changes mid-capture. */
 const MAX_STALE_CAPTURE_RETRIES = 2
 
 type Load3dPreviewOutput = NodeOutputWith<{
@@ -147,8 +146,6 @@ export const load3dExtension: ComfyExtension = {
 
             const sceneRevision = getLoad3dSceneRevision(node)
 
-            // A model swap (user or agent) may still be loading. Capture the
-            // scene the queue will actually run, not the one being replaced.
             await currentLoad3d.whenLoadIdle()
 
             const { camera_info, model_3d_info } = snapshotLoad3dState(
@@ -230,10 +227,6 @@ function applyPreview3DOutput(
 
   const normalizedPath = filePath.replaceAll('\\', '/')
 
-  // Always re-apply, even when the file path matches: the same model file
-  // can arrive with a new camera state, background image, or matrices, and
-  // a path-only guard would silently drop those updates and diverge from
-  // the active `node.onExecuted` path which always reapplies.
   modelWidget.value = normalizedPath
   node.properties['Last Time Model File'] = normalizedPath
 
@@ -367,11 +360,6 @@ export const preview3DExtension: ComfyExtension = {
           if (bgImagePath) void load3d.setBackgroundImage(bgImagePath)
 
           if (filePath && extrinsics && intrinsics) {
-            // configure(settings) above triggered loadModel for this
-            // execution; capture its generation so that if a newer
-            // execution queues another load before whenLoadIdle resolves,
-            // we don't apply this execution's matrices on top of that
-            // newer model.
             const targetGeneration = load3d.currentLoadGeneration
             void load3d
               .whenLoadIdle()
@@ -478,9 +466,6 @@ function createPreview3DAdvancedExtension(
       const onExecuted = node.onExecuted
       const { onLoad3dReady, waitForLoad3d } = useLoad3d(node)
 
-      // Installed synchronously (not inside waitForLoad3d below): a live "executed"
-      // event calls node.onExecuted directly before the viewer may have mounted,
-      // and a result arriving while this is unset is dropped for good.
       node.onExecuted = function (output: NodeExecutionOutput) {
         onExecuted?.call(this, output)
 

@@ -113,7 +113,6 @@ const filterVisible = ref(false)
 const hoveredNodeDef = ref<ComfyNodeDefImpl | null>(null)
 const { width: windowWidth } = useWindowSize()
 const { x: pointerX, y: pointerY, pointerType } = usePointer()
-// Minimum viewport width for the preview panel to fit beside the dialog
 const MIN_WIDTH_FOR_PREVIEW = 1320
 const enableNodePreview = computed(
   () =>
@@ -209,12 +208,6 @@ function getFirstLink() {
   return canvasStore.getCanvas().linkConnector.renderLinks.at(0)
 }
 
-/**
- * Node search offers nodes whose socket for the dragged type only exists under
- * an unselected DynamicCombo option. Both link-release paths -- the search box
- * and the context menu -- must ask for that option before connecting, or the
- * link is dropped with only a console warning.
- */
 function revealSlotForDroppedLink(node: LGraphNode) {
   const link = getFirstLink()
   const droppedType = link?.fromSlot.type?.toString()
@@ -243,7 +236,6 @@ function showNewSearchBox(e: CanvasPointerEvent | null) {
   visible.value = true
   triggerEvent = e
 
-  // Prevent the dialog from being dismissed immediately
   dismissable.value = false
   setTimeout(() => {
     dismissable.value = true
@@ -285,7 +277,6 @@ function showContextMenu(e: CanvasPointerEvent) {
   const { signal } = listenerController
   const options = { once: true, signal }
 
-  // Connect the node after it is created via context menu
   useEventListener(
     canvas.canvas,
     'connect-new-default-node',
@@ -309,7 +300,6 @@ function showContextMenu(e: CanvasPointerEvent) {
     options
   )
 
-  // Reset when the context menu is closed
   const cancelResetOnContextClose = useEventListener(
     menu.controller.signal,
     'abort',
@@ -318,7 +308,6 @@ function showContextMenu(e: CanvasPointerEvent) {
   )
 }
 
-// Disable litegraph's default behavior of release link and search box.
 watchEffect(() => {
   const { canvas } = canvasStore
   if (!canvas) return
@@ -340,7 +329,6 @@ function canvasEventHandler(e: LiteGraphCanvasEvent) {
     const group = e.detail.group
     const [_, y] = group.pos
     const relativeY = e.detail.originalEvent.canvasY - y
-    // Show search box if the click is NOT on the title bar
     if (relativeY > group.titleHeight) {
       showSearchBox(e.detail.originalEvent)
     }
@@ -355,7 +343,6 @@ const linkReleaseActionShift = computed(() =>
   settingStore.get('Comfy.LinkRelease.ActionShift')
 )
 
-// Prevent normal LinkConnector reset (called by CanvasPointer.finally)
 function preventDefault(e: Event) {
   return e.preventDefault()
 }
@@ -389,7 +376,6 @@ function handleDroppedOnCanvas(e: CustomEvent<CanvasPointerEvent>) {
   }
 }
 
-// Resets litegraph state
 function reset() {
   listenerController?.abort()
   listenerController = null
@@ -403,7 +389,6 @@ function reset() {
   canvas.setDirty(true, true)
 }
 
-// Reset connecting links when the search box is closed
 watch(visible, () => {
   if (visible.value) return
   clearFilters()

@@ -1,8 +1,3 @@
-/**
- * The session-backed identity source: boots a site from `GET /auth/session`
- * and follows the server's answer. It keeps no record of past sessions, and
- * the remembered provider login is an opaque port, so no provider leaks in.
- */
 import { z } from 'zod'
 
 import type {
@@ -20,11 +15,9 @@ import {
 } from './webSession'
 
 export interface RememberedLogin {
-  /** The remembered Comfy user ID, null if absent, or undefined if unavailable. */
   currentUserId: (
     sessionUserId: string | null
   ) => Promise<string | null | undefined>
-  /** Null when the provider has no usable login; a throw is transient. */
   getProof: () => Promise<string | null>
   signOutLocally: () => Promise<void>
 }
@@ -47,7 +40,6 @@ export interface WebSessionBootstrapEvent {
 
 type SignedOutOutcome = Exclude<WebSessionBootOutcome, 'signed_in' | 'restored'>
 
-/** The account this tab holds changed under it, or went away. */
 export type WebSessionAccountChange =
   | { readonly reason: 'user_changed'; readonly session: WebSession }
   | { readonly reason: 'signed_out'; readonly outcome: SignedOutOutcome }
@@ -62,7 +54,6 @@ export type WebSessionIdentityState =
   | { readonly phase: 'signed_in'; readonly session: WebSession }
   | { readonly phase: 'signed_out'; readonly outcome: SignedOutOutcome }
 
-/** Only a sibling's sign-in is news to a tab that has signed out. */
 export type SessionObservedFrom =
   | 'this_tab'
   | 'sibling_heartbeat'
@@ -78,7 +69,6 @@ export type WebSessionIdentityEvent =
     }
   | { readonly type: 'proof_missing' | 'proof_errored' | 'login_errored' }
   | { readonly type: 'retry_due' }
-  /** A heartbeat answer, this tab's or one a sibling tab published. */
   | {
       readonly type: 'session_observed'
       readonly from: SessionObservedFrom
@@ -214,7 +204,6 @@ function replaceSession(
   }
 }
 
-/** A read never signs out on doubt: only revoked or no live session does. */
 function observeWhileSignedIn(
   state: Extract<WebSessionIdentityState, { phase: 'signed_in' }>,
   result: WebSessionResult,
@@ -363,7 +352,6 @@ function transitionSettling(
   }
 }
 
-/** Pure: an event that means nothing in the current phase changes nothing. */
 export function transitionWebSessionIdentity(
   state: WebSessionIdentityState,
   event: WebSessionIdentityEvent
@@ -397,7 +385,6 @@ export interface VisibilityPort {
 
 export interface WebSessionHeartbeatOptions {
   readonly visibility: VisibilityPort
-  /** Without it every tab reads for itself. */
   readonly crossTab?: CrossTabRefreshPort<WebSessionSharedMessage>
   readonly intervalMs?: number
 }
@@ -405,16 +392,12 @@ export interface WebSessionHeartbeatOptions {
 export interface WebSessionIdentityOptions {
   readonly session: WebSessionOptions
   readonly principal: WebSessionPrincipal
-  /** The site reporting the boot, e.g. `https://www.comfy.org`. */
   readonly origin: string
   readonly onBootstrap?: (event: WebSessionBootstrapEvent) => void
-  /** Telemetry for `session_signed_out_remotely`. */
   readonly onSignedOutRemotely?: (event: { readonly origin: string }) => void
-  /** The host drops pending actions and user-scoped state here. */
   readonly onAccountChanged?: (
     change: WebSessionAccountChange & { readonly epoch: number }
   ) => void
-  /** Reports a remembered-login sign-out that failed after an account change. */
   readonly onLocalSignOutFailed?: (
     error: unknown,
     context: { readonly epoch: number }
@@ -427,25 +410,15 @@ export interface WebSessionIdentityOptions {
 
 export interface WebSessionIdentity {
   getState: () => WebSessionIdentityState
-  /** Delivers the current state at once, then every change. */
   subscribe: (listener: (state: WebSessionIdentityState) => void) => () => void
-  /** Starts the boot and the heartbeat; a no-op unless idle. */
   boot: () => void
-  /** Only after an interactive sign-in; a token refresh must never call it. */
   signedIn: (
     getProof: () => Promise<string>,
     options?: { readonly expectedUserId?: string }
   ) => Promise<WebSessionResult>
   signOut: () => Promise<WebSessionCommandResult>
-  /**
-   * Reads the session now, as a heartbeat would, and resolves once the answer
-   * and any restore it starts have settled. Reads nothing unless signed in as
-   * `expectedUserId` (any user when omitted).
-   */
   refresh: (expectedUserId?: string) => Promise<WebSessionIdentityState>
-  /** Changes with the account; an answer started under an older epoch is stale. */
   getEpoch: () => number
-  /** Cancels timers, ignores answers in flight, and returns to idle. */
   dispose: () => void
 }
 
@@ -477,11 +450,6 @@ const zSharedResult = z.discriminatedUnion('status', [
   })
 ])
 
-/**
- * Every tab of a site reads the same host-only cookie, so a sibling's answer
- * is this tab's own session observed elsewhere; that is what makes adopting
- * it safe. A per-tab session scope would break this assumption.
- */
 const zSharedMessage = z.object({
   from: z.enum(['heartbeat', 'sign_in', 'sign_out']),
   result: zSharedResult
@@ -489,7 +457,6 @@ const zSharedMessage = z.object({
 
 type SharedFrom = z.infer<typeof zSharedMessage>['from']
 
-/** What one tab of a site tells its siblings, and why. */
 export interface WebSessionSharedMessage {
   readonly from: SharedFrom
   readonly result: WebSessionResult
@@ -917,7 +884,6 @@ function createAccountIdentity(
   }
 }
 
-/** Inert until `boot()`: constructing it sends no request and arms no timer. */
 export function createWebSessionIdentity(
   options: WebSessionIdentityOptions
 ): WebSessionIdentity {

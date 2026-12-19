@@ -127,8 +127,6 @@ describe('resolveAgentPaywallPresentation', () => {
     }
   )
 
-  // One cloud table for the member capability dimension, so a regression here
-  // names the member policy only.
   it.for([
     {
       name: 'keeps a member without billing permissions actionless',
@@ -152,8 +150,6 @@ describe('resolveAgentPaywallPresentation', () => {
     ).toEqual(expected)
   })
 
-  // The local override is its own policy: it short-circuits before role and
-  // capability are read, so it must not be asserted through a member case.
   it('overrides every cloud policy on the local distribution', () => {
     expect(
       resolveAgentPaywallPresentation({

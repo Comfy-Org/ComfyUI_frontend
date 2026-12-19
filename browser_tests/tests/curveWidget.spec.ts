@@ -62,7 +62,7 @@ test.describe('Curve Widget', { tag: ['@widget', '@vue-nodes'] }, () => {
         if (!ctm) throw new Error('SVG has no screen CTM')
         const pt = svgEl.createSVGPoint()
         pt.x = 0.5
-        pt.y = 1 - 0.5 // curve-Y is inverted vs SVG-Y
+        pt.y = 1 - 0.5
         const screen = pt.matrixTransform(ctm)
         const rect = svgEl.getBoundingClientRect()
         return { x: screen.x - rect.left, y: screen.y - rect.top }

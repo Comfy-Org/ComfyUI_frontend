@@ -12,15 +12,10 @@ import {
   zSubscribeResponse
 } from '@comfyorg/ingest-types/zod'
 
-/** What a handoff session's payments left behind that the operation pointer cannot remember. */
 export interface PaymentTrace {
-  /** The latest payment operation this session saw succeed. */
   readonly paid?: string
-  /** A payment the tab cannot account for: `sent` awaits its answer, `lost` never will get one. */
   readonly unanswered?: 'sent' | 'lost'
-  /** The operation of a payment Cloud accepted, until the tab learns what became of it. */
   readonly accepted?: string
-  /** The operation a keep-subscription request started, which charges nothing. */
   readonly kept?: string
 }
 
@@ -58,7 +53,6 @@ function afterParking(trace: PaymentTrace, operationId: string): PaymentTrace {
     : { ...trace, unanswered: 'lost' }
 }
 
-/** Returns the same trace when the event teaches the tab nothing new. */
 export function tracePayment(
   trace: PaymentTrace,
   event: PaymentEvent
@@ -97,7 +91,6 @@ export function tracePayment(
   }
 }
 
-/** What an operation the lifecycle reports teaches the tab about a payment. */
 export function paymentEventOf(
   operation: BillingOperationState
 ): PaymentEvent | undefined {
@@ -111,7 +104,6 @@ export function paymentEventOf(
   return undefined
 }
 
-/** How a handoff tab reads one write route's exchange with Cloud. */
 export interface TracedWrite {
   readonly sent?: PaymentEvent
   readonly unanswered?: PaymentEvent
@@ -152,7 +144,6 @@ const TOPUP = paymentStart(
   (body) => zCreateTopupResponse.safeParse(body).data?.billing_op_id
 )
 
-/** The write routes whose exchange with Cloud a handoff tab traces, by route. */
 export const TRACED_WRITES: ReadonlyMap<string, TracedWrite> = new Map([
   [
     SUBSCRIBE_ROUTE,

@@ -1,4 +1,3 @@
-//es
 import { app } from '../../scripts/app.js'
 
 const moods = {

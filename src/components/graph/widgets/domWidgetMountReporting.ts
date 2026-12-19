@@ -11,11 +11,6 @@ type DomWidgetMountContext = {
   widgetName: string
 }
 
-/**
- * Whatever breaks `appendChild` for one DOM widget usually breaks it for every
- * DOM widget in the graph, and widgets remount on each visibility flip, so
- * reports are deduplicated by message and capped per session.
- */
 export function reportDomWidgetMountFailure(
   error: unknown,
   context: DomWidgetMountContext

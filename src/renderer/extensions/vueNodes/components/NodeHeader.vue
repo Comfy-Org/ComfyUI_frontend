@@ -133,7 +133,6 @@ const emit = defineEmits<{
   titleButtonClick: [button: LGraphButton]
 }>()
 
-// Error boundary implementation
 const renderError = ref<string | null>(null)
 const { toastErrorHandler } = useErrorHandling()
 
@@ -143,7 +142,6 @@ onErrorCaptured((error) => {
   return false
 })
 
-// Editing state
 const isEditing = ref(false)
 
 const { getNodeDescription } = useNodeTooltips(() => nodeData?.type || '')
@@ -198,7 +196,6 @@ const headerShapeClass = computed(() => {
   }
 })
 
-// Event handlers
 const handleCollapse = () => {
   emit('collapse')
 }
@@ -211,7 +208,6 @@ const handleTitleEdit = (newTitle: string) => {
   isEditing.value = false
   const trimmedTitle = newTitle.trim()
   if (trimmedTitle && trimmedTitle !== displayTitle.value) {
-    // Emit for litegraph sync
     emit('update:title', trimmedTitle)
   }
 }

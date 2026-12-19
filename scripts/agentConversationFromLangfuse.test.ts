@@ -52,7 +52,6 @@ const span = (
   ...extra
 })
 
-// Only the turn span carries the thread and turn ids; children do not inherit them.
 const turnRoot = (turnId: string, start: string, end: string): Observation =>
   span(
     `root-${turnId}`,
@@ -71,7 +70,6 @@ const turnRoot = (turnId: string, start: string, end: string): Observation =>
     }
   )
 
-// The engine's launch span sits above the turn, carries the ids, and has no input or output.
 const launchSpan = (turnId: string, start: string): Observation =>
   span(
     `launch-${turnId}`,

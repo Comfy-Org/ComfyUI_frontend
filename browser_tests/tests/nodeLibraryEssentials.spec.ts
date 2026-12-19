@@ -5,9 +5,6 @@ import {
 
 test.describe('Node Library Essentials Tab', { tag: '@ui' }, () => {
   test.beforeEach(async ({ comfyPage }) => {
-    // Enable the essentials feature flag via the reactive serverFeatureFlags ref.
-    // In production, this flag comes via WebSocket or remoteConfig (cloud only).
-    // The localhost test server has neither, so we set it directly.
     await comfyPage.page.evaluate(() => {
       window.app!.api.serverFeatureFlags.value = {
         ...window.app!.api.serverFeatureFlags.value,
@@ -15,7 +12,6 @@ test.describe('Node Library Essentials Tab', { tag: '@ui' }, () => {
       }
     })
 
-    // Register a mock essential node so the essentials tab has content.
     await comfyPage.page.evaluate(() => {
       return window.app!.registerNodeDef('TestEssentialNode', {
         name: 'TestEssentialNode',

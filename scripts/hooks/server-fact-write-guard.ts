@@ -46,7 +46,6 @@ function applyEdit(text: string | undefined, edit: Edit): string | undefined {
   return parts.join(edit.new_string)
 }
 
-/** The file as the tool would leave it, or undefined when the tool will refuse the edit. */
 export function proposedContent(
   toolName: string,
   input: unknown,

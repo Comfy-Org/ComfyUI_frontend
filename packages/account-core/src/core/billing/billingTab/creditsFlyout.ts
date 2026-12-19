@@ -18,7 +18,6 @@ export type CreditsFlyoutState =
   | { kind: 'noPlan'; topUpCents: number; pendingChargesCents?: number }
   | CreditsFlyoutPlan
 
-/** Maps the served balance and plan state onto the credits flyout breakdown. */
 export function deriveCreditsFlyout(
   facts: CreditsFlyoutFacts
 ): CreditsFlyoutState {

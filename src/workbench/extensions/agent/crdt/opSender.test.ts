@@ -341,7 +341,6 @@ describe('createOpSender', () => {
     sender.admit([addNode(3)])
     sender.abortAll()
     sender.admit([addNode(4)])
-    // Back on wf-1 before its re-subscribe is acknowledged.
     boundWorkflow = WORKFLOW
     observedSequence = 0
     sender.admit([addNode(5)])
@@ -520,7 +519,6 @@ describe('createOpSender', () => {
     sender.abortIfUnbound()
 
     expect(settled).toEqual([{ state: 'unconfirmed', ops: expect.any(Array) }])
-    // No resend was burned reaching this outcome.
     expect(sent).toHaveLength(1)
   })
 
@@ -625,9 +623,6 @@ describe('createOpSender', () => {
 
     sender.abortIfUnbound()
 
-    // No timer advance: settle -> pump -> transmit re-reads the binding and
-    // settles each wf-1 batch in turn until it reaches the wf-2 one. Only the
-    // first had left the client.
     expect(settled.map((outcome) => outcome.state)).toEqual([
       'unconfirmed',
       'undeliverable',
@@ -2297,8 +2292,6 @@ describe('createOpSender', () => {
   })
 
   it('reports again when the silence resend throws, a second delivery', () => {
-    // The first delivery has to throw and report before it succeeds, or the
-    // resend reports from an unarmed flag and pins nothing.
     transportThrows = true
     sender.enqueue([addNode(1)])
     expect(reportError).toHaveBeenCalledTimes(1)
@@ -2330,21 +2323,16 @@ describe('createOpSender', () => {
     const anonymousFailure = () =>
       resultListener?.({ ok: false, applied: [], skipped: [] })
 
-    // A leaves two sends on the wire and settles on the first answer, so the
-    // second is still owed to it.
     sender.enqueue([addNode(1)])
     vi.advanceTimersByTime(10_000)
     anonymousFailure()
 
-    // A's second answer arrives while B holds the slot. It is A's, not B's.
     sender.enqueue([addNode(2)])
     anonymousFailure()
 
-    // B likewise settles on its resend's answer, still owed one.
     vi.advanceTimersByTime(10_000)
     anonymousFailure()
 
-    // B's second answer must not be read as C's.
     sender.enqueue([addNode(3)])
     anonymousFailure()
 

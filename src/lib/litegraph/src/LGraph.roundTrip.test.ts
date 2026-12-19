@@ -8,26 +8,6 @@ import floatingLink from './__fixtures__/assets/floatingLink.json' with { type: 
 import linkedNodes from './__fixtures__/assets/linkedNodes.json' with { type: 'json' }
 import reroutesComplex from './__fixtures__/assets/reroutesComplex.json' with { type: 'json' }
 
-/**
- * Loading a workflow and saving it again must not lose entities.
- *
- * The existing round-trip tests compare a second serialisation to the first,
- * which proves the output is a fixed point but says nothing about whether the
- * *input* survived. These assert the property users actually depend on: open a
- * workflow, save it, and everything you had is still there.
- *
- * Serialisation deliberately normalises — schema version is rewritten and
- * conflicting ids are reassigned — so this compares entity sets rather than
- * bytes. It compares them whole: a count survives an entity being renumbered,
- * repointed at a different slot, or replaced outright.
- *
- * The fixture node types must be registered. Without them `createNode` returns
- * null, every node takes the error branch, and `serialize()` echoes the input
- * object straight back — so the output is derived from the input by
- * construction and no assertion about nodes can fail. `roundTrip` asserts no
- * node carries `has_errors` so that can never silently return.
- */
-
 const FIXTURE_NODE_TYPES = {
   VAEDecode: {
     inputs: [
@@ -102,10 +82,6 @@ function roundTrip(source: ISerialisedGraph) {
   return serialized
 }
 
-/**
- * Nodes compared whole. By id alone, a regression that drops every input,
- * output, widget value or title still passes.
- */
 function nodeKeys(graph: Pick<ISerialisedGraph, 'nodes'>) {
   return graph.nodes
     .map((node) =>
@@ -132,11 +108,6 @@ function ascending(a: number | string, b: number | string) {
   return String(a).localeCompare(String(b), undefined, { numeric: true })
 }
 
-/**
- * Compared whole. Ids alone survive a regression that flattens every
- * `parentId`, empties every `linkIds`, or resets every `pos` — which is most of
- * what the reroute fixture is for.
- */
 function rerouteKeys(graph: Pick<ISerialisedGraph, 'extra'>) {
   return (graph.extra?.reroutes ?? [])
     .map((reroute) =>
@@ -151,10 +122,6 @@ function rerouteKeys(graph: Pick<ISerialisedGraph, 'extra'>) {
     .sort()
 }
 
-/**
- * Reroute-to-link association is not on the link in schema 0.4 — `serialize()`
- * rebuilds it into `extra.linkExtensions`, so it needs its own assertion.
- */
 function linkExtensionKeys(graph: Pick<ISerialisedGraph, 'extra'>) {
   return (graph.extra?.linkExtensions ?? [])
     .map((ext) =>
@@ -163,11 +130,6 @@ function linkExtensionKeys(graph: Pick<ISerialisedGraph, 'extra'>) {
     .sort()
 }
 
-/**
- * A comparison against an empty collection passes whether or not the code
- * works. Every assertion below runs through this so a fixture that later loses
- * its reroutes degrades into a failure rather than a silent no-op.
- */
 function expectPreserved<T>(before: T[], after: T[]) {
   expect(before.length).toBeGreaterThan(0)
   expect(after).toEqual(before)
@@ -187,10 +149,6 @@ function groupKeys(graph: Pick<ISerialisedGraph, 'groups'>) {
     .sort()
 }
 
-/**
- * Every fixture ships with `groups: []`, so a group assertion against them
- * unmodified compares nothing to nothing.
- */
 function withGroups(graph: ISerialisedGraph): ISerialisedGraph {
   return {
     ...structuredClone(graph),

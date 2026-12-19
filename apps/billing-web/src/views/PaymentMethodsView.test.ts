@@ -43,7 +43,6 @@ function stubNavigation(): { assign: ReturnType<typeof vi.fn> } {
   return { assign }
 }
 
-/** The marker is stripped by a replace, so its absence is the readiness signal. */
 async function portalReturnHandled(router: Router) {
   await vi.waitFor(() => {
     expect(router.currentRoute.value.query.portal).toBeUndefined()

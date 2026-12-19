@@ -11,7 +11,6 @@ const flowProperties = ({ flowId, surface }: SsoFlow) => ({
   flow_id: flowId
 })
 
-/** Billing web's only SSO refusal is the session's `SSO_REQUIRED`. */
 export function reportSsoRequiredShown(): void {
   billingWebTelemetry.trackSsoEvent({
     name: SSO_TELEMETRY_EVENT.requiredShown,

@@ -20,11 +20,6 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { keepPricingTableInApp } from '@e2e/fixtures/utils/platformPlans'
 import { member, workspace } from '@e2e/fixtures/utils/workspaceMocks'
 
-/**
- * A subscription operation this tab reattached to after a reload has no
- * checkout left to report it. The SDK rail must still settle a subscribe:
- * re-read the billing status on the SDK transport and toast.
- */
 const FEATURES = { billing_control_enabled: true } satisfies RemoteConfig
 
 const OPERATION_ID = 'op-e2e-resumed-subscription'
@@ -40,7 +35,6 @@ const AWAITING_VERIFICATION = {
   action_url: HOSTED_URL
 } satisfies BillingOpStatusResponse
 
-/** The bank accepted the challenge; the provider has not settled yet. */
 const VERIFIED_PROCESSING = {
   id: OPERATION_ID,
   started_at: STARTED_AT,
@@ -117,7 +111,6 @@ async function setupResume(page: Page): Promise<ResumeRoutes> {
   let current: BillingOpStatusResponse = AWAITING_VERIFICATION
   let subscribeOpen = false
 
-  // Recorded rather than loaded: network isolation blocks the provider origin.
   await page.addInitScript(() => {
     const opened: string[] = []
     Object.defineProperty(window, '__hostedOpens', { get: () => opened })
@@ -200,7 +193,6 @@ async function setupResume(page: Page): Promise<ResumeRoutes> {
   }
 }
 
-/** A customer coming back to this tab: every pending operation is polled now. */
 async function returnToTab(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
 }

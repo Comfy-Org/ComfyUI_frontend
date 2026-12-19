@@ -10,30 +10,11 @@ import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspace
 
 const NAMESPACE = PRESERVED_QUERY_NAMESPACES.CREATE_WORKSPACE
 
-/**
- * Composable for opening the team workspaces dialog via URL query parameter.
- *
- * Supports URLs like:
- * - /?create_workspace=1 (opens the team workspaces dialog)
- *
- * The parameter is preserved through login redirects via the
- * preserved query system (sessionStorage), following the same pattern
- * as the invite URL loader.
- */
 export function useCreateWorkspaceUrlLoader() {
   const route = useRoute()
   const router = useRouter()
   const { showTeamWorkspacesDialog } = useWorkspaceDialogs()
 
-  /**
-   * Opens the team workspaces dialog if `?create_workspace=1` is present.
-   *
-   * Flow:
-   * 1. Restore preserved query (for post-login redirect)
-   * 2. Check for create_workspace param in route.query
-   * 3. Open the team workspaces dialog
-   * 4. Clean up URL and preserved query
-   */
   async function loadCreateWorkspaceFromUrl() {
     hydratePreservedQuery(NAMESPACE)
     const mergedQuery = mergePreservedQueryIntoQuery(NAMESPACE, route.query)

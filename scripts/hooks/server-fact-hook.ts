@@ -109,7 +109,6 @@ function readOptional(file: string): string {
   }
 }
 
-/** Appends the skip to a log in the git common dir, shared by worktrees and never committed. */
 function recordSkip(hook: string, reason: string, cwd: string): string {
   try {
     const gitDir = execFileSync(
@@ -144,10 +143,6 @@ function exitWith(decision: HookDecision, hook: string, cwd: string): never {
   process.exit(0)
 }
 
-/**
- * A broken guard must never block the tool, so every internal failure allows
- * it. Each skip is logged so a broken hook cannot become a silent bypass.
- */
 export async function runHook(
   hook: string,
   decide: (event: HookEvent) => HookDecision

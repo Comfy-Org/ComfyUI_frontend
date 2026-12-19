@@ -14,7 +14,6 @@ export function isMediaPreviewWidgetName(name: string): boolean {
   return MEDIA_PREVIEW_WIDGETS.has(name)
 }
 
-/** The name a preview exposure addresses `node`'s preview `name` by: one name for every image, animation, or video preview, and a nested host's exposure names unchanged. */
 export function previewSourceName(
   node: LGraphNode | undefined,
   name: string

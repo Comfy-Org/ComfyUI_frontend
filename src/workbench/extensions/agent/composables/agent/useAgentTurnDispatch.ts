@@ -108,10 +108,6 @@ function pendingSendTurnOrigin(
   return null
 }
 
-/**
- * Sends, retries and stops Agent turns and answers run approvals on top of
- * `useAgentSession`.
- */
 export function useAgentTurnDispatch({
   session,
   prerequisites,
@@ -330,7 +326,6 @@ export function useAgentTurnDispatch({
     }
   }
 
-  /** Captures the turn's origin and selection, then dispatches it once. */
   async function sendTurn(
     text: string,
     attachments: ComposerAttachment[],
@@ -409,7 +404,6 @@ export function useAgentTurnDispatch({
     }
   }
 
-  /** Re-dispatches a failed send under a new id with its recorded origin. */
   async function dispatchRetry(
     retryClientMessageId: string,
     retried: RetriedSend
@@ -445,7 +439,6 @@ export function useAgentTurnDispatch({
     }
   }
 
-  /** Cancels a held submission on the current chat, otherwise stops the turn. */
   function stop(method: AgentStopMethod): void {
     if (heldOnCurrentChat()) {
       const cancelled = composerStore.cancelGateHold()
@@ -490,7 +483,6 @@ export function useAgentTurnDispatch({
     })
   }
 
-  /** Records the first time an approval card is shown. */
   function approvalShown(
     askId: string,
     turnId: string,
@@ -505,7 +497,6 @@ export function useAgentTurnDispatch({
     })
   }
 
-  /** Answers an ask and records a run-approval decision once it is accepted. */
   async function answer(
     askId: string,
     request: AgentAnswerRequest
@@ -524,7 +515,6 @@ export function useAgentTurnDispatch({
       trackApprovalResolved(askId, decision, decidedAt, shownAt, turnId)
   }
 
-  /** Opens the workflow an approval targets and records that decision. */
   async function openApprovalWorkflow(
     askId: string,
     workflowId: string,

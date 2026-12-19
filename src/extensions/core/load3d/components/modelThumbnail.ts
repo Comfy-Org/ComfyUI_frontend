@@ -20,10 +20,6 @@ let queuedRenderCount = 0
 let abandonedOperationCount = 0
 let rendererKeepAlive: SharedRendererHandle | null = null
 
-/**
- * Outcome of an offscreen thumbnail render. `cancelled` is separated from
- * `failed` so a caller that walked away is not reported as a fault.
- */
 export type ModelThumbnailResult =
   | { status: 'rendered'; dataUrl: string }
   | { status: 'cancelled' }
@@ -31,17 +27,6 @@ export type ModelThumbnailResult =
   | { status: 'timedOut' }
   | { status: 'failed' }
 
-/**
- * Render a model to a thumbnail data URL offscreen, without opening the
- * viewer. Each render starts after the previous one returns an outcome, and
- * the result is persisted through the asset API so other surfaces pick it up.
- *
- * A render that outlives its deadline, or whose `callerSignal` aborts, is
- * given up on: its viewer is torn down and the queue moves on. Underlying
- * parse work may continue briefly, so its renderer lease remains held until
- * that work settles or a bounded grace period expires. An unsettled operation
- * continues to occupy admission capacity after the grace period.
- */
 export function generateModelThumbnail(
   modelUrl: string,
   assetName: string,

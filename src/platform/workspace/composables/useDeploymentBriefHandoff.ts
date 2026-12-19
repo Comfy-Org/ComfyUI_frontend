@@ -10,7 +10,6 @@ import type { CustomDeploymentPitch } from '@/platform/workspace/customDeploymen
 
 type BriefHandoff = Pick<CustomDeploymentPitch, 'brief' | 'workflow'>
 
-/** Hands a deployment brief to an agent, with its workflow as a download when the brief names one. */
 export function useDeploymentBriefHandoff(handoff: () => BriefHandoff) {
   const toast = useToast()
   const { copyToClipboard } = useCopyToClipboard()

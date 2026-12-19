@@ -29,8 +29,6 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
     buildBookmarkTree(bookmarks.value)
   )
 
-  // For a node in custom bookmark folders, check if its nodePath is in bookmarksSet
-  // For a node in the nodeDefStore, check if its name is bookmarked at top level
   const isBookmarked = (node: ComfyNodeDefImpl) =>
     bookmarksSet.value.has(node.nodePath) || bookmarksSet.value.has(node.name)
 
@@ -174,7 +172,6 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
         : {}
     const newCustomization = { ...currentCustomization, ...customization }
 
-    // Remove attributes that are set to default values
     if (newCustomization.icon === defaultBookmarkIcon) {
       delete newCustomization.icon
     }
@@ -182,7 +179,6 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
       delete newCustomization.color
     }
 
-    // If the customization is empty, remove it entirely
     if (Object.keys(newCustomization).length === 0) {
       await deleteBookmarkCustomization(nodePath)
     } else {

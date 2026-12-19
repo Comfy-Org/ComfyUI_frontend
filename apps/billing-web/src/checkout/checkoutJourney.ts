@@ -30,7 +30,6 @@ const ENTRY_SOURCE_OF: Partial<Record<BillingSource, CheckoutEntrySource>> = {
   settings_billing_panel: 'settings_billing'
 }
 
-/** The journey's coarse entry, for the sources it has a name for; the link's own value rides on `entered`. */
 export function entrySourceOf(
   source: BillingSource | undefined
 ): CheckoutEntrySource {
@@ -65,7 +64,6 @@ const QUOTE_REFUSED: PreviewFailedPhase = {
   error_code: 'quote_not_allowed'
 }
 
-/** What the full-page checkout's own refusals and failed reads say about a preview. */
 export function previewFailureOfPageEvent(
   event: CheckoutPageEvent
 ): PreviewFailedPhase | undefined {
@@ -97,7 +95,6 @@ export function previewFailureOfPageEvent(
   }
 }
 
-/** What a quote answer says about a failed preview; a read a newer quote overtook says nothing. */
 export function previewFailureOfResult(
   result: PreviewSubscribeResult
 ): PreviewFailedPhase | undefined {
@@ -113,7 +110,6 @@ export function previewFailureOfResult(
   }
 }
 
-/** The full-page ending the embedded checkout's quote failure screen stands for. */
 export function quoteFailureEndingOf(
   failure: SubscriptionCommandFailure
 ): CheckoutEndingKind {
@@ -151,7 +147,6 @@ export function methodSelectedPhase(
   }
 }
 
-/** The code a promo entry just settled on, from the move it made; typing and in-flight moves settle nothing. */
 export function promoSettlementOf(
   before: PromoEntry,
   after: PromoEntry
@@ -171,7 +166,6 @@ export function promoSettlementOf(
   return undefined
 }
 
-/** What a quote priced with a code says about it; a quote that failed for another reason judged nothing. */
 export function promoResultOfQuote(
   result: PreviewSubscribeResult
 ): 'applied' | 'rejected' | undefined {

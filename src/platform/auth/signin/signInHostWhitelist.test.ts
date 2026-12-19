@@ -33,8 +33,8 @@ describe('isHostWhitelisted', () => {
       '127.1.2.3',
       '127.255.255.255',
       '127.0.0.1:3000',
-      '127.000.000.001', // leading zeros are still digits 0-255
-      '127.0.0.1.' // trailing dot should be tolerated
+      '127.000.000.001',
+      '127.0.0.1.'
     ])('should allow %o', (input) => {
       expect(isHostWhitelisted(input)).toBe(true)
     })
@@ -49,8 +49,8 @@ describe('isHostWhitelisted', () => {
       '10.0.0.2',
       '0.0.0.0',
       '255.255.255.255',
-      '127.0.0', // malformed
-      '127.0.0.1.5' // malformed
+      '127.0.0',
+      '127.0.0.1.5'
     ])('should NOT allow %o', (input) => {
       expect(isHostWhitelisted(input)).toBe(false)
     })
@@ -64,10 +64,9 @@ describe('isHostWhitelisted', () => {
       '::0001',
       '0:0:0:0:0:0:0:1',
       '0000:0000:0000:0000:0000:0000:0000:0001',
-      // Compressed equivalents of ::1 (with zeros compressed)
       '0:0::1',
       '0:0:0:0:0:0::1',
-      '::0:1' // compressing the initial zeros (still ::1 when expanded)
+      '::0:1'
     ])('should allow %o', (input) => {
       expect(isHostWhitelisted(input)).toBe(true)
     })
@@ -77,11 +76,11 @@ describe('isHostWhitelisted', () => {
       '::',
       '::0',
       '0:0:0:0:0:0:0:2',
-      'fe80::1', // link-local, not loopback
+      'fe80::1',
       '2001:db8::1',
-      '::1:5173', // bracketless "port-like" suffix must not pass
-      ':::1', // invalid (triple colon)
-      '0:0:0:0:0:0:::1', // invalid compression
+      '::1:5173',
+      ':::1',
+      '0:0:0:0:0:0:::1',
       '[::1%25lo0]',
       '[::1%25lo0]:5173',
       '::1%25lo0'

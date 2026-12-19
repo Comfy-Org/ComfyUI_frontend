@@ -22,16 +22,12 @@ function subscribeResponse(
   return { billing_op_id: 'op-1', status: 'subscribed', ...overrides }
 }
 
-/** Every outcome the command distinguishes; only 'needs_payment_method' demands a hosted page. */
 const SUBSCRIBE_STATUSES = [
   'subscribed',
   'needs_payment_method',
   'pending_payment'
 ] as const satisfies readonly SubscribeResponse['status'][]
 
-// Compile-time pins: a regen that moves these fails the package typecheck.
-
-// The payment credentials the command deconflicts before sending.
 expectTypeOf<SubscribeRequest['confirmation_token']>().toEqualTypeOf<
   string | undefined
 >()
@@ -44,7 +40,6 @@ expectTypeOf<SubscribeRequest['idempotency_key']>().toEqualTypeOf<
 expectTypeOf<SubscribeRequest['confirm_reactivation']>().toEqualTypeOf<
   boolean | undefined
 >()
-// The table above is exhaustive, so a new outcome reaches an `it.for` row.
 expectTypeOf<SubscribeResponse['status']>().toEqualTypeOf<
   (typeof SUBSCRIBE_STATUSES)[number]
 >()

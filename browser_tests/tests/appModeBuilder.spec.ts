@@ -212,7 +212,7 @@ test.describe('App mode builder selection', () => {
     ).toBeHidden()
 
     const ksampler = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
-    // oxlint-disable-next-line playwright/no-force-option -- Node container has conditional pointer-events:none that blocks actionability
+    // oxlint-disable-next-line playwright/no-force-option
     await ksampler.header.dblclick({ force: true })
     await expect(
       ksampler.titleEditor.input,

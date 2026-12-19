@@ -9,7 +9,6 @@ import { sanitizeSecrets } from '@/platform/telemetry/redact'
 
 import type { AgentCrdtStatus } from './agentCrdtStatus'
 
-/** Live CRDT internals, read from the follower at the moment Copy is pressed. */
 export interface CrdtDebugSnapshot {
   status: AgentCrdtStatus
   tabId: string | null
@@ -22,14 +21,6 @@ export interface CrdtDebugSnapshot {
   stamps: Readonly<Record<string, unknown>>
 }
 
-/**
- * Read every CRDT-observable fact out of a follower doc.
- *
- * Uses the package's read-only snapshot surface rather than the live Y types:
- * those accessors never materialize a root on an empty document and never hand
- * back a writable handle, so building a report can never perturb the thing it
- * is reporting on.
- */
 export function readCrdtSnapshot(
   doc: Y.Doc | null,
   base: Omit<

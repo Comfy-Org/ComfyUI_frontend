@@ -10,23 +10,6 @@ import {
   agentTurnLockTest as test
 } from '@e2e/fixtures/agentTurnLockFixture'
 
-// PM-1199 / PM-1200. Reported after a long auto-mode run: the action stream
-// stopped updating, the "Working..." row was replaced by a "Worked for 3m"
-// summary as if the turn had finished, and the next message came back
-// "Message failed to send: a turn is already in progress for this thread" —
-// with no refresh and no tab close anywhere in the journey.
-//
-// The agent chat stream rides the agent socket (`/api/agent/events`), so any
-// transient close reports it down. The server never sees the socket go away:
-// its assistant row stays `streaming`, it keeps broadcasting the same
-// message_id down the new socket, and it answers posts with 409 until the turn
-// really ends. These specs close one socket and hold the client to keeping the
-// turn live through the blip: frames on the new socket still render, Stop
-// stays in front of the user, and the next message goes out only once the turn
-// has actually finished.
-//
-// Deliberately not a refresh or a tab reopen: PM-1154 and PM-1043 cover those
-// triggers. Here the page is never reloaded — only the socket blips.
 test.describe.configure({ timeout: 120_000 })
 test.use({ connectWebSocketToServer: false })
 
@@ -136,9 +119,6 @@ test.describe(
       })
     })
 
-    // Keeps the `workSummary` locator honest. Every other use of it above is a
-    // toHaveCount(0), which a locator that matched nothing would satisfy for
-    // free; this shows it does resolve once a turn ends.
     test('summarises a turn that ends normally', async ({
       turnLock,
       getAgentSocket
@@ -151,11 +131,6 @@ test.describe(
       await expect(turnLock.sendButton).toBeVisible()
     })
 
-    // The report mentions audio playback right before the disconnect. What
-    // shows it was incidental is really the three specs above, which reproduce
-    // every symptom with no audio anywhere; this only adds that Web Audio
-    // decoding beside a live turn leaves it alone. It does not call the
-    // product's player, so it does not clear the whole audio path.
     test('keeps the turn running while audio decoding runs alongside it', async ({
       turnLock,
       getAgentSocket

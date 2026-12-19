@@ -34,9 +34,6 @@ export function header(text: string) {
 // oxlint-disable-next-line no-control-regex
 const ANSI = /\x1b\[[0-9;]*m/g
 
-/**
- * ANSI escapes occupy no cells and emoji occupy two, so .length skews borders.
- */
 export function displayWidth(text: string): number {
   const plain = text.replace(ANSI, '')
   let width = 0
@@ -53,7 +50,6 @@ export function displayWidth(text: string): number {
       (code >= 0x1f300 && code <= 0x1f64f) ||
       (code >= 0x1f900 && code <= 0x1f9ff) ||
       (code >= 0x1f680 && code <= 0x1f6ff)
-    // These render into the previous cell.
     if (
       code === 0xfe0f ||
       code === 0xfe0e ||
@@ -78,11 +74,6 @@ export function box(lines: string[]) {
   console.log(`  └${border}┘`)
 }
 
-/**
- * For a check that passed loosely enough to break something later — not a
- * skippable style nit. Bordered and red so it reads as "stop and look",
- * distinct from the single dim `warn()` line that scrolls past unnoticed.
- */
 export function alert(title: string, lines: string[]) {
   blank()
   const heading = pc.bold(pc.red(`🚨 ${title}`))

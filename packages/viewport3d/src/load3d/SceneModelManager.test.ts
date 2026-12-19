@@ -394,15 +394,12 @@ describe('SceneModelManager', () => {
       const { manager } = createManager()
       const model = createMeshModel()
 
-      // setupModel calls setupModelMaterials first (which internally calls
-      // setMaterialMode('original') to reset), then reapplies the stored mode.
       manager.materialMode = 'wireframe'
       const spy = vi.spyOn(manager, 'setMaterialMode')
       await manager.setupModel(model)
 
       expect(spy).toHaveBeenCalledWith('original')
       expect(spy).toHaveBeenCalledWith('wireframe')
-      // The final material mode visible on the mesh should be wireframe.
       const mesh = model.children[0] as THREE.Mesh
       expect(mesh.material).toBe(manager.occluderMaterial)
       expect(quadWireframeOf(mesh)).toBeDefined()
@@ -414,15 +411,11 @@ describe('SceneModelManager', () => {
       const mesh = model.children[0] as THREE.Mesh
       const originalMat = mesh.material
 
-      // Set a non-original mode before loading — this was the bug:
-      // originalMaterials would capture the wireframe material instead of the real one.
       manager.materialMode = 'wireframe'
       await manager.setupModel(model)
 
-      // The snapshot must hold the *pre-mutation* material.
       expect(manager.originalMaterials.get(mesh)).toBe(originalMat)
 
-      // Restoring to 'original' must give back the true original, not wireframe.
       manager.setMaterialMode('original')
       expect(mesh.material).toBe(originalMat)
     })
@@ -1040,7 +1033,6 @@ describe('SceneModelManager', () => {
 
       manager.fitToViewer()
 
-      // rotation.x should reflect +z direction (-PI/2) applied to the post-fit base (0,0,0)
       expect(model.rotation.x).toBeCloseTo(-Math.PI / 2)
       expect(eventManager.emitEvent).toHaveBeenCalledWith(
         'upDirectionChange',
@@ -1079,16 +1071,11 @@ describe('SceneModelManager', () => {
       const model = createMeshModel()
       await manager.setupModel(model)
 
-      // Set an up direction, then manually override originalRotation to simulate
-      // a prior state where the base rotation was non-zero before fit
       manager.setUpDirection('+x')
-      // Simulate that originalRotation was captured at a non-zero rotation
       manager.originalRotation = new THREE.Euler(0.5, 0.3, 0.1)
 
       manager.fitToViewer()
 
-      // After fit, the rotation should be correct for +x direction applied to (0,0,0) base
-      // Not compounded with the stale originalRotation
       expect(model.rotation.x).toBeCloseTo(0)
       expect(model.rotation.z).toBeCloseTo(-Math.PI / 2)
     })

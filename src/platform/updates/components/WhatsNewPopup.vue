@@ -73,15 +73,12 @@ const releaseStore = useReleaseStore()
 const { t } = useI18n()
 const { isVisible = true } = defineProps<{ isVisible?: boolean }>()
 
-// Define emits
 const emit = defineEmits<{
   'whats-new-dismissed': []
 }>()
 
-// Local state for dismissed status
 const isDismissed = ref(false)
 
-// Get latest release from store
 const latestRelease = computed<ReleaseNote | null>(() => {
   return releaseStore.recentRelease
 })
@@ -123,7 +120,6 @@ watch(
   { immediate: true }
 )
 
-// Generate changelog URL with version anchor (language-aware)
 const changelogUrl = computed(() => {
   const changelogBaseUrl = buildDocsUrl('/changelog', {
     campaign: 'whats_new_popup',
@@ -144,29 +140,23 @@ const formattedContent = computed(() => {
   try {
     const markdown = latestRelease.value.content
 
-    // Check if content is meaningful (not just whitespace)
     const trimmedContent = markdown.trim()
     if (!trimmedContent || trimmedContent.replace(/\s+/g, '') === '') {
       return DOMPurify.sanitize(`<p>${t('whatsNewPopup.noReleaseNotes')}</p>`)
     }
 
-    // Extract image and remaining content separately
     const imageMatch = markdown.match(/!\[.*?\]\(.*?\)/)
     const image = imageMatch ? imageMatch[0] : ''
 
-    // Remove image from content but keep original title
     const contentWithoutImage = markdown.replace(/!\[.*?\]\(.*?\)/, '').trim()
 
-    // Reorder: image first, then original content
     const reorderedContent = [image, contentWithoutImage]
       .filter(Boolean)
       .join('\n\n')
 
-    // renderMarkdownToHtml already sanitizes with DOMPurify, so this is safe
     return renderMarkdownToHtml(reorderedContent)
   } catch (error) {
     console.error('Error parsing markdown:', error)
-    // Fallback to plain text with line breaks - sanitize the HTML we create
     const fallbackContent = latestRelease.value.content.replace(/\n/g, '<br>')
     return fallbackContent.trim()
       ? DOMPurify.sanitize(fallbackContent)
@@ -185,22 +175,18 @@ const hide = () => {
 
 const closePopup = async () => {
   delivery.dismiss()
-  // Mark "what's new" seen when popup is closed
   if (latestRelease.value) {
     await releaseStore.handleWhatsNewSeen(latestRelease.value.version)
   }
   hide()
 }
 
-// Initialize on mount
 onMounted(async () => {
-  // Fetch releases if not already loaded
   if (!releaseStore.releases.length) {
     await releaseStore.fetchReleases()
   }
 })
 
-// Expose methods for parent component and tests
 defineExpose({
   show,
   hide,

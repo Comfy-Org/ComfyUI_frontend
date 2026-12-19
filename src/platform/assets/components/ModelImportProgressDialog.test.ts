@@ -191,8 +191,6 @@ describe('ModelImportProgressDialog cancellation', () => {
     await nextTick()
     expect(screen.getByRole('button', { name: 'Close' })).toBeVisible()
 
-    // The store bounds how long a cancellation stays provisional, so the
-    // dialog cannot be pinned open without a close control until a reload.
     store.downloadList[0].status = 'cancelled'
     await nextTick()
 

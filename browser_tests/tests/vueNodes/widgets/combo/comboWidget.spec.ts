@@ -130,7 +130,6 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
   test('opens a dropdown that lists sampler options', async ({ comfyPage }) => {
     await openSamplerDropdown(comfyPage)
 
-    // The option list should include at least a few known samplers
     await expect(
       comfyPage.page.getByRole('option', { name: 'euler', exact: true })
     ).toBeVisible()

@@ -24,18 +24,12 @@ const FROM_JOURNEY_ENTRY: ReadonlyMap<
   ['agent_paywall', 'agent_paywall']
 ])
 
-/** The one source list's value for the control a customer clicked to add credits. */
 export function paymentIntentSourceForAddCreditsClick(
   source: AddCreditsClickSource
 ): PaymentIntentSource {
   return FROM_ADD_CREDITS_CLICK[source]
 }
 
-/**
- * The one source list's value for a checkout journey's entry source, when the
- * entry source names one. `pricing`, `recovery`, `other` and `unknown` say
- * where the customer was, not which control they used.
- */
 export function paymentIntentSourceForJourneyEntry(
   source: CheckoutEntrySource
 ): PaymentIntentSource | undefined {

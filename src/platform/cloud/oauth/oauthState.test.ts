@@ -35,10 +35,6 @@ describe('oauthState', () => {
   })
 
   it('preserves a stored id when the query has no oauth_request_id key', () => {
-    // The router guard runs on every navigation, including the OAuth
-    // return-trip from a social-login provider (Google / GitHub) which
-    // arrives at /login with `code` + `state` but no oauth_request_id.
-    // The previously-captured id MUST survive that hop.
     sessionStorage.setItem(
       'Comfy.OAuthRequestId',
       '550e8400-e29b-41d4-a716-446655440000'
@@ -50,8 +46,6 @@ describe('oauthState', () => {
   })
 
   it('clears a stored id when the query has an invalid oauth_request_id', () => {
-    // Stale deep-link or probing — drop the stored value rather than let
-    // it steer later flows into an expired consent request.
     sessionStorage.setItem(
       'Comfy.OAuthRequestId',
       '550e8400-e29b-41d4-a716-446655440000'

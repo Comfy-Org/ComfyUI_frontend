@@ -1,19 +1,5 @@
 #!/usr/bin/env node
 /* global process */
-/**
- * Turn the vitest JSON report from the `CI: CRDT Skew Alarm` workflow into pass/fail
- * counts, a job summary, and a machine-readable artifact.
- *
- * The verdict is deliberately conservative: anything short of "the suite ran to
- * completion against upstream and passed" is reported as inconclusive rather than as an
- * all-clear, because a false all-clear is the one outcome this alarm exists to prevent.
- *
- * Usage:
- *   node .github/scripts/crdt-skew-report.mjs --report <vitest.json> --out <report.json>
- *
- * Environment (supplied by the workflow):
- *   CMP_PACKAGE, CMP_SHA, CMP_SPEC, PINNED_VERSION, TESTS_OUTCOME
- */
 /* global process */
 
 import {
@@ -63,10 +49,6 @@ function readVitestReport(reportPath) {
         message: firstLines(assertion.failureMessages ?? [])
       })
     }
-    // A file that failed to collect (import error, top-level throw) never runs a
-    // test, so vitest leaves `numFailedTests` at 0 and only marks the file itself
-    // as failed. That is the shape an upstream that removed a module or export
-    // produces, so it has to count as skew rather than as a runner problem.
     if (file.status === 'failed' && !fileHadFailedAssertion) {
       const name = file.name ?? '(unnamed file)'
       failedFiles.push(name)
@@ -94,18 +76,6 @@ function firstLines(messages) {
   return messages.join('\n').split('\n').slice(0, 6).join('\n') || null
 }
 
-/**
- * `no-skew-signal` is only allowed once the suite provably ran to completion and every
- * test passed. A zero `numFailedTests` is not sufficient on its own: vitest also reports
- * zero failures for a suite that was cancelled, that collected no tests at all, or that
- * skipped tests, and each of those would otherwise publish a cheerful all-clear about an
- * upstream revision nothing actually exercised.
- *
- * If the follower suite ever gains an intentional `test.skip` / `test.todo`, this gate
- * starts returning `inconclusive-incomplete-suite` on every run. That is deliberate:
- * account for the expected `pending` count here rather than dropping the
- * `passed === total` requirement.
- */
 function verdictFor(tests, testsOutcome) {
   if (!tests.parsed) return 'inconclusive-no-report'
   if (tests.failed > 0 || tests.files_failed_to_collect.length > 0) {

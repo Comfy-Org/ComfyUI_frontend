@@ -120,12 +120,6 @@ export function parseFlattenableSubgraphDefinitions(
   return result
 }
 
-/**
- * Builds a map from subgraph definition ID to all execution path prefixes
- * where that definition is instantiated in the workflow.
- *
- * "def-A" -> ["5", "10"] for each container node instantiating that subgraph definition.
- */
 export function buildSubgraphExecutionPaths(
   rootNodes: readonly FlattenableWorkflowNode[],
   allSubgraphDefs: readonly FlattenableSubgraphDefinition[]
@@ -165,9 +159,6 @@ export function buildSubgraphExecutionPaths(
   return pathMap
 }
 
-/**
- * Recursively collect all subgraph definitions from root and nested levels.
- */
 export function collectSubgraphDefinitions(
   rootDefs: readonly FlattenableSubgraphDefinition[]
 ): FlattenableSubgraphDefinition[] {
@@ -211,10 +202,6 @@ export function collectReachableSubgraphDefinitions(
   return [...reached.values()]
 }
 
-/**
- * Flatten all workflow nodes (root + subgraphs) into a single array.
- * Each node's `id` is prefixed with its execution path (e.g. node "3" inside container "11" -> "11:3").
- */
 export function flattenWorkflowNodes(
   graphData: FlattenableWorkflowGraph
 ): Readonly<FlattenableWorkflowNode>[] {

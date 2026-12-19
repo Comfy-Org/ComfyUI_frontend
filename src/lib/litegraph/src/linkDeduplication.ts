@@ -163,12 +163,6 @@ export function normalizeConfiguredTopology<T extends ConfiguredGraph>(
   return cloned
 }
 
-/**
- * Removes serialized link ids from a node's slots, returning the id each input
- * referenced keyed by input name. Node `configure()` resolves those ids against
- * the destination graph's link map, which may hold unrelated links with the
- * same numeric ids.
- */
 export function detachSerialisedLinks(
   nodeData: ISerialisedNode
 ): Map<string, LinkId> {
@@ -221,15 +215,6 @@ export function realignGroupWidgetChildLinks(
   realignInputLinkSlots(graph, [[node.id, { id: nodeData.id, inputs }]])
 }
 
-/**
- * Re-points each link's `target_slot` at the configured input with the same
- * name as the serialized input that references it. Replays moved connections
- * because dynamic inputs may grow additional named slots in response.
- *
- * @param graph The graph whose links to realign
- * @param nodesData The final node id paired with the serialized data that
- * configured it
- */
 export function realignInputLinkSlots(
   graph: LGraph,
   nodesData: Iterable<readonly [NodeId, Pick<ISerialisedNode, 'id' | 'inputs'>]>

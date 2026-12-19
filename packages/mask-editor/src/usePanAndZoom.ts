@@ -192,7 +192,6 @@ export function usePanAndZoom() {
       const pinchFactor = newDistance / lastTouchZoomDistance.value
       const midpoint = getMidpoint(p0, p1)
 
-      // Apply midpoint drag
       const draggedPan: Offset = {
         x: pan_offset.value.x + midpoint.x - lastTouchMidPoint.value.x,
         y: pan_offset.value.y + midpoint.y - lastTouchMidPoint.value.y

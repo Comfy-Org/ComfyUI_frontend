@@ -19,10 +19,6 @@ let mockDataStore: ReturnType<typeof useMaskEditorDataStore>
 const CANVAS_SIZE = 4
 const CANVAS_BYTES = CANVAS_SIZE * CANVAS_SIZE * 4
 
-// Pixel model: each mock canvas owns an RGBA buffer, and drawImage /
-// getImageData / putImageData move real data so the saver's compositing and
-// encoding can be asserted on pixel values. drawImage implements source-over
-// for the binary-alpha (0 or 255) fixtures these tests use.
 const canvasPixels = new WeakMap<HTMLCanvasElement, Uint8ClampedArray>()
 
 function createMockCtx(

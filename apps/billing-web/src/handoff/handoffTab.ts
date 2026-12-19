@@ -61,16 +61,13 @@ export type HandoffState =
   | {
       readonly kind: 'ended'
       readonly ending: Exclude<HandoffEnding, 'completed'>
-      /** The payment operation the ending is about, when the tab holds one. */
       readonly reference?: string
     }
   | CheckingPayment
   | {
       readonly kind: 'ended'
       readonly ending: 'completed'
-      /** The workspace the payment was for. */
       readonly workspace: string
-      /** The operation that succeeded. */
       readonly reference?: string
     }
 
@@ -248,7 +245,6 @@ function forgetHandoffState(storage: TabStorage): void {
   }
 }
 
-/** Applies a payment event to the live session and keeps the result for a reload. */
 export function notePayment(storage: TabStorage, event: PaymentEvent): void {
   const current = handoffTab.value
   if (current?.kind !== 'session') return
@@ -306,10 +302,6 @@ function endingFrom(known: {
     : UNCONFIRMED
 }
 
-/**
- * How a live session ends: on the payment its pointer still awaits, then on what
- * its trace knows, and as `link_unavailable` only when neither holds a charge.
- */
 export function sessionEnding(
   storage: TabStorage,
   live: Extract<HandoffState, { kind: 'session' }>,
@@ -388,10 +380,6 @@ export interface PaymentOutcomeEnv {
   readonly marker?: TabMarker
 }
 
-/**
- * Reads the outcome of the payment an ended tab is checking, one read at a
- * time, until an ending replaces it. Returns how to stop.
- */
 export function followPaymentOutcome(env: PaymentOutcomeEnv): () => void {
   const { storage, readOutcome, marker = windowNameMarker } = env
 

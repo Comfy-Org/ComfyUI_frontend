@@ -4,37 +4,24 @@ import type {
   LinkReleaseContextExtended,
   Rectangle
 } from './entityRegistry'
-/**
- * Event interfaces for event extension
- */
 
 import type {
   HasBoundingRect,
   PointTuple as Point
 } from '@comfyorg/shared-frontend-utils/geometry'
 
-/** For Canvas*Event - adds graph space co-ordinates (property names are shipped) */
 interface ICanvasPosition {
-  /** X co-ordinate of the event, in graph space (NOT canvas space) */
   canvasX: number
-  /** Y co-ordinate of the event, in graph space (NOT canvas space) */
   canvasY: number
 }
 
-/** For Canvas*Event */
 interface IDeltaPosition {
   deltaX: number
   deltaY: number
 }
 
-/**
- * Workaround for Firefox returning 0 on offsetX/Y props
- * See https://github.com/Comfy-Org/litegraph.js/issues/403 for details
- */
 interface IOffsetWorkaround {
-  /** See {@link MouseEvent.offsetX}.  This workaround is required (2024-12-31) to support Firefox, which always returns 0 */
   safeOffsetX: number
-  /** See {@link MouseEvent.offsetY}.  This workaround is required (2024-12-31) to support Firefox, which always returns 0 */
   safeOffsetY: number
 }
 
@@ -44,15 +31,13 @@ export type CanvasPointerExtensions = ICanvasPosition &
   IOffsetWorkaround
 
 interface LegacyMouseEvent {
-  /** @deprecated Part of DragAndScale mouse API - incomplete / not maintained */
+  /** @deprecated */
   dragging?: boolean
   click_time?: number
 }
 
-/** PointerEvent with canvasX/Y and deltaX/Y properties */
 export interface CanvasPointerEvent extends PointerEvent, CanvasMouseEvent {}
 
-/** MouseEvent with canvasX/Y and deltaX/Y properties */
 export interface CanvasMouseEvent
   extends MouseEvent, Readonly<CanvasPointerExtensions>, LegacyMouseEvent {}
 
@@ -90,9 +75,6 @@ interface NodeDoubleClickEventDetail extends OriginalEvent {
   node: LGraphNode
 }
 
-/**
- * An object that can be hovered over.
- */
 export interface Hoverable extends HasBoundingRect {
   readonly boundingRect: Rectangle
   isPointerOver: boolean

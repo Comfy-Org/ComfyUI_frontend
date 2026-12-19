@@ -1,16 +1,9 @@
-// Type-driven pairing generator for the connectivity (contract) tier.
-// Wildcard `*` slots are excluded from pairing: LiteGraph.isValidConnection
-// short-circuits on `*` before the real type compare, so a wildcard link
-// proves reachability, not type interop.
-
 export interface RawNodeDef {
   input?: {
     required?: Record<string, unknown>
     optional?: Record<string, unknown>
   }
   output?: unknown[]
-  // object_info repeats RETURN_TYPES here when a node declares no
-  // RETURN_NAMES, so a combo output's entry is its option array.
   output_name?: unknown[]
   python_module?: string
 }
@@ -18,7 +11,6 @@ export interface RawNodeDef {
 interface NormalizedSlot {
   name: string
   type: string
-  // COMBO slots: the literal option list, for same-vocabulary pairing.
   comboOptions?: unknown[]
 }
 
@@ -27,9 +19,6 @@ export interface NormalizedNode {
   pack: string
   inputs: NormalizedSlot[]
   outputs: NormalizedSlot[]
-  // Slots the corpus cannot address: no recognizable type (slotTypeOf null)
-  // or no string name on the instance (outputSlotName null). Recorded so a
-  // schema change can never silently shrink the corpus.
   unknownSlots?: string[]
 }
 
@@ -48,26 +37,12 @@ export interface PlannedPair {
 export interface PairingPlan {
   pairs: PlannedPair[]
   requiredPairIssues: string[]
-  // No compatible partner in the loaded corpus: a health signal, not a failure.
   orphans: Array<SlotRef & { dir: 'in' | 'out' }>
-  // `*` / empty-typed slots, excluded by design (false confidence).
   wildcards: Array<SlotRef & { dir: 'in' | 'out' }>
-  // COMBO slots with no same-vocabulary partner in the corpus, excluded:
-  // isValidConnection only compares the string COMBO while each slot carries
-  // its own option set, so pairing across different vocabularies proves
-  // nothing (a checkpoint dropdown would "connect" to a scheduler dropdown).
-  // Combos whose option lists match exactly ARE paired like any other type.
   combos: Array<SlotRef & { dir: 'in' | 'out' }>
-  // Slots dropped at normalize time because their raw spec had no
-  // recognizable type or name. The sweep fails if this is non-empty.
   unknownShapes: string[]
 }
 
-// Extends the shared outcome taxonomy (runResult.ts); ORPHAN_TYPE is a
-// plan-time skip so it never reaches the executor.
-// WIDGET_ONLY_ON_INSTANCE: the pack's own frontend JS rebuilt a declared
-// input as a widget-only control, so there is no socket to wire. The sweep
-// fails unless applicability is made explicit at its call site.
 export type ConnectivityOutcome =
   | 'PASS'
   | 'CONNECT_REJECTED'
@@ -87,15 +62,11 @@ function isWildcard(type: string): boolean {
   return type === '' || type === '*'
 }
 
-// COMBO list literals are arrays; their connectable socket type is COMBO.
 function slotTypeOf(rawType: unknown): string | null {
   if (Array.isArray(rawType)) return 'COMBO'
   return typeof rawType === 'string' ? rawType : null
 }
 
-// Faithful mirror of production naming (@comfyorg/object-info-parser/migration):
-// `output_name[index] || output_<index>`, uncoerced - so a truthy non-string
-// entry names the live slot something no string lookup can match (null here).
 function outputSlotName(rawName: unknown, index: number): string | null {
   if (!rawName) return `output_${index}`
   return typeof rawName === 'string' ? rawName : null
@@ -117,11 +88,8 @@ function inputSlots(
     const opts = specArray[1] as
       | { socketless?: boolean; options?: unknown }
       | undefined
-    // socketless = widget only, no slot: not connectable, out of the matrix.
     if (opts?.socketless) continue
     if (type === 'COMBO') {
-      // Raw defs carry the option list as the type literal; the frontend's
-      // transformed defs use the string 'COMBO' with options in the opts.
       const options = Array.isArray(specArray[0])
         ? (specArray[0] as unknown[])
         : Array.isArray(opts?.options)
@@ -168,11 +136,6 @@ export function normalizeNodeDefs(
   })
 }
 
-// Faithful mirror of LiteGraph.isValidConnection (LiteGraphGlobal.ts):
-// wildcard/empty always match, comparison is case-insensitive, comma-unions
-// match if any member pair matches. The live sweep still connects through the
-// REAL validator, so any drift here surfaces as CONNECT_REJECTED, not a
-// silent false green.
 export function isTypeCompatible(a: string, b: string): boolean {
   if (isWildcard(a) || isWildcard(b)) return true
   const typeA = a.toLowerCase()
@@ -195,9 +158,6 @@ function slotRef(node: NormalizedNode, slot: NormalizedSlot): SlotRef {
   }
 }
 
-// One representative compatible edge per slot, deterministically the first
-// partner in (nodeType, slotName) order. This bounds cost to O(slots) but
-// does NOT prove every pair; a full cross-product is an opt-in deep mode.
 export function planPairs(
   all: NormalizedNode[],
   corpusTypes: string[],
@@ -213,19 +173,10 @@ export function planPairs(
   const consumers: Array<SlotRef> = sorted.flatMap((node) =>
     node.inputs.filter(pairable).map((slot) => slotRef(node, slot))
   )
-  // COMBO slots pair only on an identical option vocabulary; the string type
-  // alone would let a checkpoint dropdown "connect" to a scheduler dropdown.
-  // Vocabulary equality is a SET comparison: a wired input bypasses its own
-  // widget, so menu order and the options[0] default do not participate in
-  // the wire contract - only membership does (backend validation checks
-  // "value in options"). Values still compare as exact strings.
   const vocabOf = (slot: NormalizedSlot) =>
     JSON.stringify(
       (slot.comboOptions ?? []).map((option) => JSON.stringify(option)).sort()
     )
-  // A combo whose option list is unknown (transformed defs without an
-  // options array) must never pair - a blind match would wire dropdowns
-  // with no vocabulary evidence at all.
   const comboProducers = sorted.flatMap((node) =>
     node.outputs
       .filter(

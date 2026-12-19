@@ -5,12 +5,10 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { filterOutputNodes, isOutputNode } from '@/utils/nodeFilterUtil'
 
 describe('nodeFilterUtil', () => {
-  // Helper to create a mock node
   const createMockNode = (
     id: number,
     isOutputNode: boolean = false
   ): LGraphNode => {
-    // Create a custom class with the nodeData static property
     class MockNode extends LGraphNode {
       static override nodeData = isOutputNode ? { output_node: true } : {}
     }
@@ -63,7 +61,6 @@ describe('nodeFilterUtil', () => {
     })
 
     it('should handle nodes without nodeData', () => {
-      // Create a plain LGraphNode without custom constructor
       const node = new LGraphNode('')
       node.id = toNodeId(1)
 

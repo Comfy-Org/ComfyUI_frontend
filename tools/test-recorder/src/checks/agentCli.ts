@@ -1,15 +1,11 @@
 import { execSync } from 'node:child_process'
 
 export interface AgentCliAdapter {
-  /** Display name, e.g. "Claude Code". */
   label: string
-  /** Binary to look for on PATH. */
   command: string
-  /** Builds the args for a non-interactive, single-turn run with `prompt`. */
   buildArgs: (prompt: string) => string[]
 }
 
-// Ordered by preference when more than one is installed.
 export const AGENT_CLI_ADAPTERS: AgentCliAdapter[] = [
   {
     label: 'Claude Code',
@@ -59,10 +55,6 @@ function realCommandExists(command: string): boolean {
   }
 }
 
-/**
- * Returns every installed adapter, in preference order.
- * `commandExists` is injectable for tests; defaults to a real PATH probe.
- */
 export function detectAgentClis(
   commandExists: (command: string) => boolean = realCommandExists
 ): AgentCliAdapter[] {

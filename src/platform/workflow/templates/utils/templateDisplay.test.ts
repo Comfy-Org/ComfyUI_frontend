@@ -135,8 +135,6 @@ describe('isAppTemplate', () => {
     expect(isAppTemplate(template({ name: 'anything' }))).toBe(false)
   })
 
-  // The suffix records how a workflow was saved, not what it is, so it was wrong
-  // in both directions against templates/index.json.
   it('does not treat a .app filename as an App on its own', () => {
     expect(
       isAppTemplate(

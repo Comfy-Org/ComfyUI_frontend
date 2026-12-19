@@ -201,16 +201,14 @@ describe('useReconnectingNotification', () => {
       const { onReconnecting } = setupComposable()
 
       onReconnecting()
-      vi.advanceTimersByTime(1000) // 1000ms into the base 2000ms delay
+      vi.advanceTimersByTime(1000)
 
       await setVisibility('hidden')
       await setVisibility('visible')
 
-      // Would have fired under the original (unextended) delay by now.
       vi.advanceTimersByTime(1900)
       expect(useToast().toasts).toEqual([])
 
-      // Extended delay (5000ms) elapses from the point visibility was regained.
       vi.advanceTimersByTime(3100)
       expect(useToast().toasts).toContainEqual(
         expect.objectContaining({ kind: 'error', title: 'Reconnecting' })
@@ -221,7 +219,7 @@ describe('useReconnectingNotification', () => {
       const { onReconnecting, onReconnected } = setupComposable()
 
       onReconnecting()
-      vi.advanceTimersByTime(1900) // just under the base delay
+      vi.advanceTimersByTime(1900)
 
       await setVisibility('hidden')
       await setVisibility('visible')
@@ -237,10 +235,10 @@ describe('useReconnectingNotification', () => {
 
       await setVisibility('hidden')
       await setVisibility('visible')
-      vi.advanceTimersByTime(10000) // grace period elapses, no reconnect happened
+      vi.advanceTimersByTime(10000)
 
       onReconnecting()
-      vi.advanceTimersByTime(2000) // base delay again, not the extended one
+      vi.advanceTimersByTime(2000)
 
       expect(useToast().toasts).toContainEqual(
         expect.objectContaining({ kind: 'error', title: 'Reconnecting' })

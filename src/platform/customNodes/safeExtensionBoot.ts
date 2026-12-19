@@ -7,7 +7,6 @@ export function isSafeExtensionBoot(search: string): boolean {
 
 let safeBootCaptured = false
 
-/** Takes `?safe` out of the URL before the router reads it, so it covers this load only. */
 export function captureSafeExtensionBoot(): void {
   const url = new URL(globalThis.location.href)
   safeBootCaptured = isSafeExtensionBoot(url.search)
@@ -16,7 +15,6 @@ export function captureSafeExtensionBoot(): void {
   globalThis.history.replaceState(globalThis.history.state, '', url)
 }
 
-/** Whether this load skips every custom extension. */
 export function isSafeExtensionBootActive(): boolean {
   return safeBootCaptured
 }
@@ -28,12 +26,10 @@ function safeExtensionBootUrl(destination: string): URL | undefined {
   return url
 }
 
-/** Carries the current safe extension boot mode to the next page load. */
 export function withSafeExtensionBoot(destination: string): string {
   return safeExtensionBootUrl(destination)?.href ?? destination
 }
 
-/** Carries safe mode on a same-origin return path. */
 export function withSafeExtensionBootPath(path: string): string {
   if (!path.startsWith('/') || path.startsWith('//')) return path
   const url = safeExtensionBootUrl(path)
@@ -41,7 +37,6 @@ export function withSafeExtensionBootPath(path: string): string {
   return `${url.pathname}${url.search}${url.hash}`
 }
 
-/** Reloads the current page with the same custom extension boot mode. */
 export function reloadPreservingSafeExtensionBoot(): void {
   const currentUrl = globalThis.location.href
   const reloadUrl = withSafeExtensionBoot(currentUrl)

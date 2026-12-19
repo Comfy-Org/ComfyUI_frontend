@@ -1,17 +1,9 @@
-/**
- * The promo code this page applied, kept in the tab's sessionStorage so a
- * reload or a return from a provider's site re-applies it. It is never
- * written to a URL, so a copied link carries only what the link itself did.
- * One record at a time, tagged with the checkout it belongs to: another
- * checkout reads nothing and drops it.
- */
 import type { BillingEntry } from '@comfyorg/billing-contract'
 
 import type { PromoEntry } from '@/checkout/promoEntry'
 
 const STORAGE_KEY = 'comfy.billing-web.checkout-promo.v1'
 
-/** Who pays, and for what: a code applied to one checkout belongs to it alone. */
 export function checkoutIdentity(
   entry:
     | Pick<BillingEntry, 'product' | 'plan' | 'teamCreditStopId'>
@@ -26,7 +18,6 @@ export function checkoutIdentity(
   ])
 }
 
-/** A code the server priced for this page, until the customer takes it off. */
 export function codeToRemember(entry: PromoEntry): string | undefined {
   return entry.kind === 'applied' || entry.kind === 'removing'
     ? entry.code
@@ -61,11 +52,9 @@ function parseRemembered(raw: string | null): Remembered | undefined {
 
 export interface PromoMemory {
   readonly recall: () => string | undefined
-  /** Nothing forgets the code. */
   readonly keep: (code: string | undefined) => void
 }
 
-/** A tab without storage, or one that refuses it, remembers nothing and still checks out. */
 function withStorage<T>(
   storage: () => Storage,
   use: (store: Storage) => T
@@ -105,7 +94,6 @@ export function createPromoMemory(
 const REMOVED_KEY = 'comfy.billing-web.checkout-promo-removed.v1'
 
 export interface PromoRemoval {
-  /** Whether the customer removed `code` from this checkout in this tab. */
   readonly removed: (code: string) => boolean
   readonly remember: (code: string) => void
 }
@@ -122,7 +110,6 @@ function removedPairs(raw: string | null): string[] {
   }
 }
 
-/** Remembers, per checkout, code and tab, that the customer removed a code, so a reload does not offer that code again. */
 export function createPromoRemoval(
   identity: () => string,
   storage: () => Storage = () => globalThis.sessionStorage

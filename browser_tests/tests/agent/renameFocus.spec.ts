@@ -15,10 +15,6 @@ const SHOW_HISTORY_LABEL = enMessages.agent.showChatHistory
 const CHAT_OPTIONS_LABEL = enMessages.agent.chatOptions
 const RENAME_LABEL = enMessages.g.rename
 
-// The root is loaded through defineAsyncComponent (DockedAgentPanel.vue), so
-// opening the panel costs a chunk fetch on top of the dock; the staged wait and
-// the wider budget below cover that. They are NOT what fixed the cloud-CI
-// failure - that was the locator (see below).
 const PANEL_MOUNT_TIMEOUT = 30_000
 
 const SEEDED_THREAD_ID = 'thread-rename-focus'

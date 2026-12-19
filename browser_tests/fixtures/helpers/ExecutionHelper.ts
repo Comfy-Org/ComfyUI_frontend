@@ -30,10 +30,6 @@ type RunOptions = {
   beforePromptResponse?: (jobId: string) => void | Promise<void>
 }
 
-/**
- * Build a `NodeError` describing a single failed input on a KSampler node.
- * Shared between specs that surface validation rings via 400 responses.
- */
 export function buildKSamplerError(
   type: NodeError['errors'][number]['type'],
   inputName: string,
@@ -53,9 +49,6 @@ export function buildKSamplerError(
   }
 }
 
-/**
- * Helper for simulating prompt execution in e2e tests.
- */
 export class ExecutionHelper {
   private jobCounter = 0
   private readonly completedJobs: RawJobListItem[] = []
@@ -82,7 +75,6 @@ export class ExecutionHelper {
     return this.ws
   }
 
-  /** Queues the active workflow against a mocked /api/prompt and returns its job id. */
   async run(options: RunOptions = {}): Promise<string> {
     const jobId = `test-job-${++this.jobCounter}`
     const {
@@ -147,10 +139,6 @@ export class ExecutionHelper {
     )
   }
 
-  /**
-   * Send a binary `b_preview_with_metadata` WS message (type 4).
-   * Encodes the metadata and a tiny 1x1 PNG so the app creates a blob URL.
-   */
   latentPreview(jobId: string, nodeId: string): void {
     const metadata = JSON.stringify({
       node_id: nodeId,
@@ -162,16 +150,14 @@ export class ExecutionHelper {
     })
     const metadataBytes = new TextEncoder().encode(metadata)
 
-    // 1x1 red PNG
     const png = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwADhQGAWjR9awAAAABJRU5ErkJggg==',
       'base64'
     )
 
-    // Binary format: [type:uint32][metadataLength:uint32][metadata][imageData]
     const buf = new ArrayBuffer(8 + metadataBytes.length + png.length)
     const view = new DataView(buf)
-    view.setUint32(0, 4) // type 4 = PREVIEW_IMAGE_WITH_METADATA
+    view.setUint32(0, 4)
     view.setUint32(4, metadataBytes.length)
     new Uint8Array(buf, 8, metadataBytes.length).set(metadataBytes)
     new Uint8Array(buf, 8 + metadataBytes.length).set(png)
@@ -179,7 +165,6 @@ export class ExecutionHelper {
     this.requireWs().send(Buffer.from(buf))
   }
 
-  /** Send a binary `progress_text` WS message (type 3) in the prompt-id layout. */
   progressText(jobId: string, nodeId: string, text: string): void {
     const prompt = Buffer.from(jobId, 'utf8')
     const id = Buffer.from(nodeId, 'utf8')
@@ -194,7 +179,6 @@ export class ExecutionHelper {
     this.requireWs().send(frame)
   }
 
-  /** Send `execution_start` WS event. */
   executionStart(jobId: string): void {
     this.requireWs().send(
       JSON.stringify({
@@ -204,7 +188,6 @@ export class ExecutionHelper {
     )
   }
 
-  /** Send `executing` WS event to signal which node is currently running. */
   executing(jobId: string, nodeId: string | null): void {
     this.requireWs().send(
       JSON.stringify({
@@ -214,7 +197,6 @@ export class ExecutionHelper {
     )
   }
 
-  /** Send `executed` WS event with node output. */
   executed(
     jobId: string,
     nodeId: string,
@@ -233,7 +215,6 @@ export class ExecutionHelper {
     )
   }
 
-  /** Send `execution_success` WS event. */
   executionSuccess(jobId: string): void {
     this.requireWs().send(
       JSON.stringify({
@@ -243,7 +224,6 @@ export class ExecutionHelper {
     )
   }
 
-  /** Send `execution_error` WS event. */
   executionError(jobId: string, nodeId: string, message: string): void {
     this.requireWs().send(
       JSON.stringify({
@@ -261,7 +241,6 @@ export class ExecutionHelper {
     )
   }
 
-  /** Send `execution_error` WS event carrying cloud validation node errors. */
   validationError(
     jobId: string,
     nodeId: string,
@@ -307,7 +286,6 @@ export class ExecutionHelper {
     )
   }
 
-  /** Send `prompt_outputs_skipped` WS event for outputs Cloud skipped. */
   outputsSkipped(
     jobId: string,
     nodeErrors: Record<string, PromptOutputsSkippedNodeError>
@@ -320,7 +298,6 @@ export class ExecutionHelper {
     )
   }
 
-  /** Send `execution_interrupted` WS event (user-initiated stop). */
   executionInterrupted(jobId: string, nodeId: string): void {
     this.requireWs().send(
       JSON.stringify({
@@ -336,7 +313,6 @@ export class ExecutionHelper {
     )
   }
 
-  /** Send `progress` WS event. */
   progress(jobId: string, nodeId: string, value: number, max: number): void {
     this.requireWs().send(
       JSON.stringify({
@@ -346,10 +322,6 @@ export class ExecutionHelper {
     )
   }
 
-  /**
-   * Put a single node into the `running` state at the given step progress,
-   * emitting both the `progress_state` and `progress` events the backend sends.
-   */
   nodeRunning(jobId: string, nodeId: string, value: number, max: number): void {
     const state: NodeProgressState = {
       node_id: nodeId,
@@ -364,7 +336,6 @@ export class ExecutionHelper {
     this.progress(jobId, nodeId, value, max)
   }
 
-  /** Send `progress_state` WS event with per-node execution state. */
   progressState(jobId: string, nodes: Record<string, NodeProgressState>): void {
     this.requireWs().send(
       JSON.stringify({
@@ -374,12 +345,6 @@ export class ExecutionHelper {
     )
   }
 
-  /**
-   * Complete a job by adding it to mock history, sending execution_success,
-   * and triggering a history refresh via a status event.
-   *
-   * Requires an {@link AssetsHelper} to be passed in the constructor.
-   */
   async completeWithHistory(
     jobId: string,
     previewOutput: NonNullable<RawJobListItem['preview_output']>
@@ -393,11 +358,9 @@ export class ExecutionHelper {
 
     await this.assets.mockOutputHistory(this.completedJobs)
     this.executionSuccess(jobId)
-    // Trigger queue/history refresh
     this.status(0)
   }
 
-  /** Send `status` WS event to update queue count. */
   status(queueRemaining: number): void {
     this.requireWs().send(
       JSON.stringify({

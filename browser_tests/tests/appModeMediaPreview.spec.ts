@@ -6,20 +6,8 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { AudioPreview, getWav } from '@e2e/fixtures/components/AudioPreview'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 
-/**
- * Regression coverage for FE-1344: native "Load Video"/"Load Audio" nodes
- * showed no media preview at all in App mode, unlike "Load Image". App mode
- * only renders widgets, so the fix hard-codes the same drop-zone preview
- * "Load Image" already gets for these two node types (see
- * `getLoaderDropIndicator` / `AppModeWidgetList.vue`).
- */
-
 const NODE_POSITION = { x: 100, y: 850 }
 
-/**
- * Add a loader node, upload a real file into it, and return its id + the
- * uploaded filename (once the combo widget reflects it).
- */
 async function addLoaderNodeWithFile(
   comfyPage: ComfyPage,
   nodeType: 'LoadVideo' | 'LoadAudio' | 'LoadImage',
@@ -163,8 +151,6 @@ test.describe(
         undefined,
         NODE_POSITION
       )
-      // Force an empty selection regardless of what the server's file list
-      // happens to default the combo widget to.
       await comfyPage.page.evaluate((id) => {
         const node = window.app!.graph.getNodeById(id)
         const fileWidget = node?.widgets?.find((w) => w.name === 'file')

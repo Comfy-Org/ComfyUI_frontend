@@ -26,7 +26,6 @@ vi.mock(import('@comfyorg/billing-core/sdk'), () => ({
 
 let harness: ReturnType<typeof fakeBillingSdk>
 
-/** The operation the panel renders for: setting up, with a step still owed. */
 const HOSTED_STEP = 'https://pay.example/verify'
 
 beforeEach(() => {
@@ -34,8 +33,6 @@ beforeEach(() => {
   harness = fakeBillingSdk()
   mockCreateBillingSdk.mockReturnValue(harness.sdk)
   Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
-  // The store opens a hosted step itself when one arrives; the real open
-  // would have happy-dom fetch the fixture URL.
   vi.spyOn(window, 'open').mockReturnValue(window)
 })
 
@@ -71,19 +68,12 @@ describe('useSubscriptionOperationView', () => {
     expect(view.subscriptionActionUrl.value).toBe(HOSTED_STEP)
   })
 
-  // SDK rail only. The legacy store's own predicates filter on the active
-  // workspace inside computeds over a private `operations` ref, so a test at
-  // this level can only overwrite their results, not drive them — a legacy row
-  // here would assert the value it just assigned. `billingOperationStore`'s
-  // suite holds that side; this holds the projection the rail publishes.
   it('offers no hosted step for another workspace on the SDK rail', () => {
     vi.mocked(useFeatureFlags().flags).billingSdkRailEnabled = true
 
     const view = useSubscriptionOperationView()
     harness.publish(pendingSubscription({ actionUrl: HOSTED_STEP }))
     expect(view.isSettingUp.value).toBe(true)
-    // Pinned before the switch too, or a view that always answers null would
-    // pass the assertion after it.
     expect(view.subscriptionActionUrl.value).toBe(HOSTED_STEP)
 
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-other' })

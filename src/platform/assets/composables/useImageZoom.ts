@@ -24,7 +24,6 @@ interface Drag {
   start: ImageView
 }
 
-/** The largest zoom an image reaches, as a ratio of its own size. */
 export const MAX_IMAGE_ZOOM = 8
 const MIN_ZOOM = 0.5
 const WHEEL_SPEED = 0.002
@@ -38,10 +37,6 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
 
-/**
- * Zoom and pan for one image inside a viewport. Fit never enlarges past 100%.
- * `view` draws the image at natural size: translate, then scale from top-left.
- */
 export function useImageZoom(
   viewport: Readonly<Ref<HTMLElement | null>>,
   natural: Readonly<Ref<ImageSize | null>>,
@@ -206,7 +201,6 @@ export function useImageZoom(
     else fit(true)
   }
 
-  /** Returns whether the key was a zoom key. */
   function onKey(key: string): boolean {
     if (!view.value || drag.value) return false
     if (key === '+' || key === '=') zoomBy(KEY_FACTOR, center(), true)

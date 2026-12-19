@@ -69,7 +69,6 @@ export const STAGE_FRAMES_INSERT_OPS: RecordedGraphOperation[] = [
 
 export const EXISTING_FRAME_TITLE = 'Existing node frame'
 
-/** A workflow that carries only a group drawn around the existing node. */
 export const EXISTING_FRAME_INSERT_OPS: RecordedGraphOperation[] = [
   {
     op: 'insert_workflow',
@@ -90,10 +89,6 @@ export const EXISTING_FRAME_INSERT_OPS: RecordedGraphOperation[] = [
   }
 ]
 
-/**
- * The same insertion with groups that carry no `id`, the shape an agent
- * writes when it only names a frame and its bounds (FE 1.60 QA REG04).
- */
 export const STAGE_FRAMES_INSERT_OPS_WITHOUT_GROUP_IDS: RecordedGraphOperation[] =
   [
     {

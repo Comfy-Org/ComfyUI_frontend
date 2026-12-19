@@ -26,7 +26,6 @@ interface Hold {
   since: number
 }
 
-/** Reports what happens to a send before its turn POST. */
 export function useAgentSendGates(
   threadId: () => string | null,
   onHeldGateChange?: (gate: HeldGate | null) => void

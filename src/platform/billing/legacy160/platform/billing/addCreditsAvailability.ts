@@ -17,14 +17,12 @@ const REFUSAL_REASON_KEYS: Partial<Record<BillingTopUpDenial, string>> = {
 
 const UNAVAILABLE_REASON_KEY = 'credits.addCreditsRefusal.unavailable'
 
-/** Whether the served `can_top_up` refusal names someone who is not the workspace owner. */
 export function isMemberTopUpDenial(
   denial: BillingTopUpDenial | undefined
 ): boolean {
   return denial !== undefined && MEMBER_TOP_UP_DENIALS.has(denial)
 }
 
-/** How Add credits renders for the served `can_top_up` and its denial reason. */
 export function addCreditsAvailability(facts: {
   resolved: boolean
   canTopUp: boolean

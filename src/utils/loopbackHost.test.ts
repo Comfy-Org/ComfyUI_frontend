@@ -6,17 +6,17 @@ describe('loopbackHost utils', () => {
   describe('normalizeHost', () => {
     it.for([
       ['LOCALHOST', 'localhost'],
-      ['localhost.', 'localhost'], // trims trailing dot
-      ['localhost:5173', 'localhost'], // strips :port
-      ['127.0.0.1:5173', '127.0.0.1'], // strips :port
-      ['[::1]:5173', '::1'], // strips brackets + :port
-      ['[::1]', '::1'], // strips brackets
-      ['::1', '::1'], // leaves plain IPv6
-      ['  [::1]  ', '::1'], // trims whitespace
-      ['APP.LOCALHOST', 'app.localhost'], // lowercases
-      ['example.com.', 'example.com'], // trims trailing dot
-      ['[2001:db8::1]:8443', '2001:db8::1'], // IPv6 with brackets+port
-      ['2001:db8::1', '2001:db8::1'] // plain IPv6 stays
+      ['localhost.', 'localhost'],
+      ['localhost:5173', 'localhost'],
+      ['127.0.0.1:5173', '127.0.0.1'],
+      ['[::1]:5173', '::1'],
+      ['[::1]', '::1'],
+      ['::1', '::1'],
+      ['  [::1]  ', '::1'],
+      ['APP.LOCALHOST', 'app.localhost'],
+      ['example.com.', 'example.com'],
+      ['[2001:db8::1]:8443', '2001:db8::1'],
+      ['2001:db8::1', '2001:db8::1']
     ])('normalizeHost(%o) -> %o', ([input, expected]) => {
       expect(normalizeHost(input)).toBe(expected)
     })

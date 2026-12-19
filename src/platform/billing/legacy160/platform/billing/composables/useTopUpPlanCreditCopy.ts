@@ -13,7 +13,6 @@ const LINE_KEYS = {
   planRequiredResubscribe: 'credits.topUp.planRequiredResubscribe'
 } as const
 
-/** The plan-required Add credits line, or null when it does not apply. */
 export function useTopUpPlanCreditCopy() {
   const { t } = useI18n()
   const { isInitialized, subscriptionState } = useBillingContext()

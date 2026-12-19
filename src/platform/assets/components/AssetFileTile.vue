@@ -83,9 +83,7 @@ const KIND_BY_MEDIA_TYPE: Record<string, TileKind> = {
 }
 
 const { name, size = 'lg' } = defineProps<{
-  /** The file name; its extension picks the kind and labels the tile. */
   name: string
-  /** `sm` keeps only the wash and the kind's icon, for thumbnails. */
   size?: 'sm' | 'lg'
 }>()
 

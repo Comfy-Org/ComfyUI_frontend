@@ -34,7 +34,6 @@ describe('SubgraphNode Title Button', () => {
       const subgraph = createTestSubgraph()
       const subgraphNode = createTestSubgraphNode(subgraph)
 
-      // Add another button
       const customButton = subgraphNode.addTitleButton({
         name: 'custom_button',
         text: 'C'
@@ -63,7 +62,7 @@ describe('SubgraphNode Title Button', () => {
       subgraphNode.onTitleButtonClick(enterButton, canvas)
 
       expect(canvas.openSubgraph).toHaveBeenCalledWith(subgraph, subgraphNode)
-      expect(canvas.dispatch).not.toHaveBeenCalled() // Should not call parent implementation
+      expect(canvas.dispatch).not.toHaveBeenCalled()
     })
 
     it('should call parent implementation for other buttons', () => {
@@ -108,9 +107,6 @@ describe('SubgraphNode Title Button', () => {
       enterButton.getWidth = vi.fn().mockReturnValue(25)
       enterButton.height = 20
 
-      // Simulate button being drawn at node-relative coordinates
-      // Button x: 200 - 5 - 25 = 170
-      // Button y: -30 (title height)
       enterButton._last_area[0] = 170
       enterButton._last_area[1] = -30
       enterButton._last_area[2] = 25
@@ -124,10 +120,9 @@ describe('SubgraphNode Title Button', () => {
         dispatch: vi.fn()
       } as Partial<LGraphCanvas> as LGraphCanvas
 
-      // Calculate node-relative position
       const clickPosRelativeToNode: [number, number] = [
-        275 - subgraphNode.pos[0], // 275 - 100 = 175
-        80 - subgraphNode.pos[1] // 80 - 100 = -20
+        275 - subgraphNode.pos[0],
+        80 - subgraphNode.pos[1]
       ]
 
       expect(
@@ -176,15 +171,14 @@ describe('SubgraphNode Title Button', () => {
       enterButton.getWidth = vi.fn().mockReturnValue(25)
       enterButton.height = 20
 
-      // Set button area as if it was drawn
       enterButton._last_area[0] = 170
       enterButton._last_area[1] = -30
       enterButton._last_area[2] = 25
       enterButton._last_area[3] = 20
 
       const clickPosRelativeToNode: [number, number] = [
-        275 - subgraphNode.pos[0], // 175
-        80 - subgraphNode.pos[1] // -20
+        275 - subgraphNode.pos[0],
+        80 - subgraphNode.pos[1]
       ]
 
       expect(

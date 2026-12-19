@@ -4,14 +4,6 @@ import type {
   RawJobListItem
 } from '@comfyorg/api-client/jobs/jobTypes'
 
-/**
- * PM-1150 (job 33a723f2-bf1f-4faf-9c42-1b83e2185601): a synthetic fixture
- * representing the job shape comfy-cli's `run` command produces —
- * `workflow.prompt` present, `extra_data.extra_pnginfo.workflow` absent. No
- * captured job-detail response for the real job is available (see PM-1150),
- * so this is representative coverage of the fallback path, not a
- * byte-for-byte reproduction of a specific production payload.
- */
 export const PM_1150_JOB_ID = '33a723f2-bf1f-4faf-9c42-1b83e2185601'
 
 const PM_1150_API_PROMPT = {
@@ -85,7 +77,6 @@ export const pm1150JobDetail: JobDetail = {
       ]
     }
   },
-  // No `extra_data` at all — the fallback path this fixture exercises.
   workflow: {
     prompt: PM_1150_API_PROMPT
   }

@@ -148,8 +148,6 @@ describe('FormDropdownInput', () => {
       }
     })
 
-    /** Mount a harness that captures the FormDropdownInput instance so we can
-     *  invoke its exposed methods, mirroring how FormDropdown drives it. */
     async function mountWithRef(props: Partial<FormDropdownInputProps> = {}) {
       const inputRef = ref<InstanceType<typeof FormDropdownInput> | null>(null)
       const Harness = defineComponent({
@@ -184,7 +182,6 @@ describe('FormDropdownInput', () => {
     })
 
     it('falls back to click() when showPicker is unavailable', async () => {
-      // Simulate older browsers that predate showPicker
       Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
         value: undefined,
         configurable: true,

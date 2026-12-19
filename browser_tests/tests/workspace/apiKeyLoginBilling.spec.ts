@@ -7,15 +7,6 @@ import {
   apiKeyAuthFixture as test
 } from '@e2e/fixtures/apiKeyAuthFixture'
 
-/**
- * Regression coverage for the 1.51 QA API-key login findings: an API-key
- * session never established workspace context, so every billing surface fell
- * back to the legacy user-scoped /customers/* rail — empty workspace name,
- * zero balance, another workspace's activity, and top-ups the backend
- * rejects. The session must read workspace name, balance, and activity from
- * the key's server-resolved workspace via /api/workspaces/current and
- * /api/billing/*.
- */
 test.describe('API-key login billing surfaces', () => {
   test('shows the key workspace context, balance, and activity from the workspace rail', async ({
     comfyPage

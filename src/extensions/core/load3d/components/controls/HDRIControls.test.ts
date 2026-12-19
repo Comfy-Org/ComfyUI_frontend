@@ -1,4 +1,4 @@
-/* oxlint-disable testing-library/no-container, testing-library/no-node-access -- hidden file input has no role/label, queried by selector */
+/* oxlint-disable testing-library/no-container, testing-library/no-node-access */
 import { describe, expect, it, vi } from 'vitest'
 import { useToast } from '@/components/ui/toast/toastStore'
 import userEvent from '@testing-library/user-event'

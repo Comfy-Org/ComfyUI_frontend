@@ -177,13 +177,6 @@ function adoptConcreteWidget<C extends BaseWidget>(
   return adopted
 }
 
-/**
- * Convert a widget POJO to a proper widget instance.
- * @param widget The POJO to convert.
- * @param node The node the widget belongs to.
- * @param wrapLegacyWidgets Whether to wrap legacy widgets in a `LegacyWidget` instance.
- * @returns A concrete widget instance.
- */
 export function toConcreteWidget<TWidget extends IWidget | IBaseWidget>(
   widget: TWidget,
   node: LGraphNode,
@@ -213,7 +206,6 @@ function instantiateConcreteWidget<TWidget extends IWidget | IBaseWidget>(
   if (widget instanceof LegacyWidget && !wrapLegacyWidgets) return undefined
   if (widget instanceof BaseWidget) return widget
 
-  // Assertion: TypeScript has no concept of "all strings except X"
   type RemoveBaseWidgetType<T> = T extends { type: TWidgetType } ? T : never
   const narrowedWidget = widget as RemoveBaseWidgetType<TWidget>
 
@@ -284,18 +276,10 @@ function instantiateConcreteWidget<TWidget extends IWidget | IBaseWidget>(
   }
 }
 
-// #region Type Guards
-
-/** Type guard: Narrow **from {@link IBaseWidget}** to {@link IComboWidget}. */
 export function isComboWidget(widget: IBaseWidget): widget is IComboWidget {
   return widget.type === 'combo'
 }
 
-/**
- * Type guard: Narrow **from {@link IBaseWidget}** to {@link IAssetWidget}.
- */
 export function isAssetWidget(widget: IBaseWidget): widget is IAssetWidget {
   return widget.type === 'asset'
 }
-
-// #endregion Type Guards

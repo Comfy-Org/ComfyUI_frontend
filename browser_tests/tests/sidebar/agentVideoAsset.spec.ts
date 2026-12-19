@@ -5,11 +5,6 @@ import { AGENT_VIDEO_ASSET } from '@e2e/fixtures/data/assetFixtures'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 
-// Regression from the assets-backed Media Assets panel (#15381): history
-// records used to carry the original video URL, but an `/api/assets` video
-// record has neither `thumbnail_url` nor `preview_url` (the backend only
-// builds previews for images), so `MediaAssetCard.vue` left the `<video>`
-// without a source and the tile rendered as an unplayable black square.
 test.describe('Agent-generated video asset', { tag: '@cloud' }, () => {
   test.beforeEach(async ({ comfyPage }) => {
     await comfyPage.assets.mockCloudAssets({
@@ -18,11 +13,6 @@ test.describe('Agent-generated video asset', { tag: '@cloud' }, () => {
       has_more: false
     })
 
-    // The card is grouped per job, so its `id` is the job id and the file's
-    // own id lives in `user_metadata.assetId`. Only the file id serves the
-    // MP4 (which carries an embedded workflow); every other content URL,
-    // including the job id, gets the backend's 404 body. Playwright matches
-    // the most recently registered route first, so the catch-all goes first.
     await comfyPage.page.route(
       /\/api\/assets\/[^/]+\/content(\?.*)?$/,
       async (route) =>
@@ -88,11 +78,6 @@ test.describe('Agent-generated video asset', { tag: '@cloud' }, () => {
     const card = tab.getAssetCardByName('agent_generated_video')
     await expect(card).toBeVisible()
 
-    // Mirrors the image counterpart, "Loading as workflow reuses asset
-    // name" in assets.spec.ts: dropping a media asset that carries an
-    // embedded workflow opens that workflow in a new tab named after the
-    // asset - the same `handleFile` code path applies regardless of
-    // whether the container is an image or a video.
     const targetPosition = { x: 400, y: 100 }
     await card.dragTo(comfyPage.canvas, { targetPosition })
 

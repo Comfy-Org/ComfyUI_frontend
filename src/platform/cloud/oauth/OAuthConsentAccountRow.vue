@@ -44,7 +44,6 @@ export type OAuthConsentAccount = {
 }
 
 const { account, canSwitch, switching, disabled } = defineProps<{
-  /** Renders nothing when null, so callers need no guard. */
   account: OAuthConsentAccount | null
   canSwitch: boolean
   switching: boolean

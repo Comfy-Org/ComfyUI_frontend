@@ -35,7 +35,7 @@ export const webcamCaptureExtension: ComfyExtension = {
             })
             container.replaceChildren(video)
 
-            setTimeout(() => resolveVideo(video), 500) // Fallback as loadedmetadata doesnt fire sometimes?
+            setTimeout(() => resolveVideo(video), 500)
             video.addEventListener(
               'loadedmetadata',
               () => resolveVideo(video),
@@ -129,7 +129,6 @@ export const webcamCaptureExtension: ComfyExtension = {
         throw new Error('No webcam image captured')
       }
 
-      // Upload image to temp storage
       const blob = await new Promise<Blob>((resolve, reject) =>
         canvas.toBlob((blob) =>
           blob ? resolve(blob) : reject(new Error('Failed to capture webcam'))
@@ -151,7 +150,6 @@ export const webcamCaptureExtension: ComfyExtension = {
     if (!ready) return
     void ready.then((v) => {
       video = v
-      // If width isn't specified then use video output resolution
       if (typeof w.value !== 'number' || !w.value) {
         w.value = video.videoWidth || 640
         h.value = video.videoHeight || 480

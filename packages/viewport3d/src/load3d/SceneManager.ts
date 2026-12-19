@@ -78,15 +78,6 @@ export class SceneManager implements SceneManagerInterface {
 
     this.getActiveCamera = getActiveCamera
 
-    // Spark 2.x requires a SparkRenderer in the scene tree to render SplatMesh
-    // instances; without it splats are silent no-ops.
-    //
-    // onDirty fires twice per splat first-paint cycle: once from updateInternal
-    // (data uploaded) and again from driveSort (sort completed; line 1105 in
-    // SparkRenderer.ts). We expose it as a passive promise — awaiters get
-    // notified, but the callback itself does NOT trigger a render. Wiring
-    // forceRender directly into onDirty caused a per-frame render-setDirty
-    // cascade that made splats visibly "balloon" during camera interaction.
     this.sparkRenderer = new SparkRenderer({
       renderer: view.renderer,
       onDirty: () => {
@@ -414,8 +405,6 @@ export class SceneManager implements SceneManagerInterface {
     }
 
     try {
-      // Capture at exactly the requested pixel dimensions, independent of
-      // the current zoom-driven pixel ratio.
       this.renderer.setPixelRatio(1)
       this.renderer.setSize(width, height)
 

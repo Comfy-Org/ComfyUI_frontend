@@ -656,7 +656,6 @@ describe('useKeybindingPresetService', () => {
         })
       )
 
-      // promptAndSaveNewPreset succeeds
       vi.mocked(api.listUserDataFullInfo).mockResolvedValueOnce([])
       vi.mocked(api.storeUserData).mockResolvedValueOnce(new Response())
 
@@ -686,7 +685,6 @@ describe('useKeybindingPresetService', () => {
         })
       )
 
-      // promptAndSaveNewPreset returns false (user cancels prompt)
       vi.mocked(useDialogService()).prompt.mockResolvedValueOnce(null)
 
       const service = await getPresetService()
@@ -710,7 +708,6 @@ describe('useKeybindingPresetService', () => {
         })
       )
 
-      // Dialog returns false (discard)
       vi.mocked(
         useDialogService()
       ).showSmallLayoutDialog.mockImplementationOnce((options) =>

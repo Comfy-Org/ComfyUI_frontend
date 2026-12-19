@@ -19,20 +19,16 @@ export function useAudioRecorder(options: AudioRecorderOptions = {}) {
 
   async function startRecording() {
     try {
-      // Clean up previous recording
       if (recordedURL.value?.startsWith('blob:')) {
         URL.revokeObjectURL(recordedURL.value)
       }
 
-      // Initialize
       audioChunks.value = []
       recordedURL.value = null
 
-      // Register wav encoder and get media stream
       await useAudioService().registerWavEncoder()
       stream.value = await navigator.mediaDevices.getUserMedia({ audio: true })
 
-      // Create media recorder
       mediaRecorder.value = new ExtendableMediaRecorder(stream.value, {
         mimeType: 'audio/wav'
       }) as unknown as MediaRecorder
@@ -44,7 +40,6 @@ export function useAudioRecorder(options: AudioRecorderOptions = {}) {
       mediaRecorder.value.onstop = async () => {
         const blob = new Blob(audioChunks.value, { type: 'audio/wav' })
 
-        // Create blob URL for preview
         if (recordedURL.value?.startsWith('blob:')) {
           URL.revokeObjectURL(recordedURL.value)
         }
@@ -52,13 +47,11 @@ export function useAudioRecorder(options: AudioRecorderOptions = {}) {
 
         cleanup()
 
-        // Notify completion
         if (options.onRecordingComplete) {
           await options.onRecordingComplete(blob)
         }
       }
 
-      // Start recording
       mediaRecorder.value.start(100)
       isRecording.value = true
     } catch (err) {

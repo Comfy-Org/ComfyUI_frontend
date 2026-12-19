@@ -10,7 +10,6 @@ type AvatarPlan = keyof typeof PLAN_COLORS
 
 const NAME_VARIATIONS = [-1, -0.5, 0, 0.5, 1] as const
 
-/** Solid Polar plan color for a workspace avatar; neutral when the tier is unavailable. */
 export function workspaceAvatarStyle(
   workspaceName: string,
   subscriptionTier: string | null | undefined

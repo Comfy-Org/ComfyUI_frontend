@@ -64,7 +64,6 @@ const cachedSrc = ref<string | undefined>(undefined)
 
 const { getCachedMedia, acquireUrl, releaseUrl } = useMediaCache()
 
-// Use intersection observer to detect when the image container comes into view
 useIntersectionObserver(
   containerRef,
   (entries) => {
@@ -77,7 +76,6 @@ useIntersectionObserver(
   }
 )
 
-// Only start loading the image when it's in view
 const shouldLoad = computed(() => isIntersecting.value)
 
 watch(
@@ -102,7 +100,6 @@ watch(
       if (cachedSrc.value?.startsWith('blob:')) {
         releaseUrl(src)
       }
-      // Hide image when out of view
       isImageLoaded.value = false
       cachedSrc.value = undefined
       hasError.value = false

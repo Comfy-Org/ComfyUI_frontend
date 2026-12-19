@@ -7,7 +7,6 @@ import {
 } from './pushedMessageGate'
 import type { PushedMessageDeps, PushedMessageGate } from './pushedMessageGate'
 
-/** Message ID the update toast uses in the slot and in lifecycle events. */
 export function updateToastMessageId(version: string): string {
   return `update_toast:${version}`
 }
@@ -24,7 +23,6 @@ function updateToastMessage(version: string): MessageEnvelope {
   }
 }
 
-/** Allows the wanted update toast version only while it holds the pushed slot. */
 export function gateUpdateToastDelivery(
   wanted: WatchSource<string | null>,
   deps: PushedMessageDeps

@@ -313,7 +313,7 @@ describe('MediaLightbox', () => {
     })
   })
 
-  /* oxlint-disable testing-library/prefer-user-event -- keyDown on dialog element for navigation, not text input */
+  /* oxlint-disable testing-library/prefer-user-event */
   describe('keyboard navigation', () => {
     it('navigates to next item on ArrowRight', async () => {
       const { onUpdateActiveIndex } = renderGallery({ activeIndex: 0 })
@@ -365,7 +365,7 @@ describe('MediaLightbox', () => {
   })
   /* oxlint-enable testing-library/prefer-user-event */
 
-  /* oxlint-disable testing-library/no-node-access -- element identity is the behavior under test: the browser only keeps a video's buffer if the same node survives navigation. The real Teleport must render (the test-utils teleport stub remounts its subtree and would defeat KeepAlive), so queries go through document.body. */
+  /* oxlint-disable testing-library/no-node-access */
   describe('video retention across navigation', () => {
     const videoItem = (n: number): MockResultItem => ({
       filename: `v${n}.mp4`,

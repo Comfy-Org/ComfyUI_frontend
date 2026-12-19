@@ -2,7 +2,6 @@ import { matchesServerCode } from '#/core/billing/billingContracts'
 import type { CapabilityDenialReason } from '#/core/billing/capabilityDenials'
 import type { HostedTopupCheckoutFailure } from '#/core/billing/topup'
 
-/** Why the server would not open a checkout; each kind has its own notice copy. */
 export type AddCreditsRefusal =
   | { readonly kind: 'rate_limited'; readonly retryAfterSeconds?: number }
   | { readonly kind: 'purchases_paused' }
@@ -19,7 +18,6 @@ const PURCHASES_PAUSED = 'TOPUP_PURCHASES_PAUSED'
 const PURCHASES_PAUSED_DENIAL: CapabilityDenialReason = 'topup_purchases_paused'
 const ABOVE_MAX_REASON = 'above_max'
 
-/** Maps a failed checkout to its notice; codes the dialog does not know read as "couldn't open checkout". */
 export function addCreditsRefusalFor(
   failure: HostedTopupCheckoutFailure
 ): AddCreditsRefusal {
@@ -48,7 +46,6 @@ export function addCreditsRefusalFor(
   return { kind: 'checkout_failed' }
 }
 
-/** The served `can_top_up` refusal the dialog shows while it is open. */
 export function addCreditsRefusalForDenial(
   denial: CapabilityDenialReason | undefined
 ): AddCreditsRefusal {
@@ -61,7 +58,6 @@ const MINUTE = 60
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 
-/** `Retry-After` seconds rounded up to the coarsest whole unit that still reads naturally. */
 export function addCreditsWait(seconds: number | undefined): AddCreditsWait {
   if (seconds === undefined || seconds <= 0) return { unit: 'later' }
   if (seconds < HOUR) {

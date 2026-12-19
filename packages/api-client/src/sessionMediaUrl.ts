@@ -1,9 +1,5 @@
 import { isMediaRoute } from './mediaRoute'
 
-/**
- * Names the workspace on a media route, which an image or video tag loads
- * without headers; absent means the personal workspace.
- */
 export function scopeMediaRoute(
   route: string,
   workspaceId: string | undefined

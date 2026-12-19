@@ -51,7 +51,6 @@ export function topupCheckoutBannerKey(banner: TopupCheckoutBanner): string {
   return `${banner.sessionId}:${banner.kind}`
 }
 
-/** The hosted top-up banner to show; a failed one only while newest. */
 export function selectTopupCheckoutBanner(
   snapshot: TopupCheckoutSnapshot,
   dismissed: ReadonlySet<string>

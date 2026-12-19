@@ -26,7 +26,6 @@ const USER_RUNS: ReadonlySet<ExecutionTriggerSource> = new Set([
 
 let offerOpening = false
 
-/** Answers whether the Run sends the node with this execution id; `undefined` when the missing node has no id. */
 export type SendsNode = (nodeId: string | undefined) => boolean
 
 function sendsANodeCloudLacks(sendsNode: SendsNode): boolean {
@@ -41,7 +40,6 @@ function sendsANodeCloudLacks(sendsNode: SendsNode): boolean {
   )
 }
 
-/** Holds a whole-workflow Run the user asked for when the nodes it would send include custom nodes Comfy Cloud lacks, and opens the Custom Build dialog instead. */
 export function heldForCustomBuild(
   intent: WorkflowQueueIntent | undefined,
   queueNodeIds: readonly NodeExecutionId[] | undefined,

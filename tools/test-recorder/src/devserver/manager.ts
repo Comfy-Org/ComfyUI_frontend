@@ -21,16 +21,6 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-/**
- * Vite defaults to :5173 and silently walks upwards when that port is taken, so
- * an unpinned start under `COMFY_TEST_DEV_PORT` produces a server the recorder
- * never probes and the run dies on the readiness timeout. Pinning is also what
- * makes the refusal below recoverable without stopping the other server: the
- * recorder starts its own, with the requested backend and this process's Access
- * variables, on the port it is already watching.
- *
- * No bare `--` separator — Vite ignores every argument after one.
- */
 function devServerArgs(script: string): string[] {
   return ['run', script, '--port', String(devServerPort()), '--strictPort']
 }
@@ -40,7 +30,6 @@ function unverifiableReuseInstructions(
   backendUrl: string | undefined
 ): string[] {
   const backend = backendUrl ?? 'the selected backend'
-  // Only guaranteed to differ from the port already serving; nothing probes it.
   const alternatePort = port === 5174 ? 5175 : 5174
   return [
     `A Vite dev server is already running on :${port}, but the recorder cannot`,
@@ -72,14 +61,6 @@ export async function ensureDevServer(
   const url = devServerUrl()
   const initial = await probeDevServer(url, projectRoot)
   if (initial.status === 'ready') {
-    // A `--backend <url>` run configures the dev server entirely through the
-    // environment of the process that starts it: `DEV_SERVER_COMFYUI_URL` picks
-    // the backend and `DEV_SERVER_CF_ACCESS_CLIENT_ID`/`_SECRET` decide whether
-    // the proxy forwards a Cloudflare Access service token. None of that is
-    // reported back over the wire, so a Vite we did not start cannot be shown
-    // to match the requested backend. Reusing it would silently record against
-    // whatever host that server proxies to, or land on the Access login page
-    // with no token. `custom` is the id `--backend` produces.
     if (distribution.id === 'custom') {
       throw new Error(
         unverifiableReuseInstructions(
@@ -123,7 +104,6 @@ export async function ensureDevServer(
     process.off('SIGTERM', onSignal)
     if (child.pid === undefined) return
     try {
-      // A detached child leads its process group, so this also terminates Vite.
       process.kill(-child.pid, 'SIGTERM')
     } catch {
       child.kill('SIGTERM')

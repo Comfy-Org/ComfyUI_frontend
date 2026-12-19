@@ -50,11 +50,9 @@ export class NumberWidget
     const x = e.canvasX - node.pos[0]
     const width = this.width || node.size[0]
 
-    // Determine if clicked on left/right arrows
     const delta = x < 40 ? -1 : x > width - 40 ? 1 : 0
 
     if (delta) {
-      // Handle left/right arrow clicks
       this.setValue(this.value + delta * getWidgetStep(this.options), {
         e,
         node,
@@ -63,7 +61,6 @@ export class NumberWidget
       return
     }
 
-    // Handle center click - show prompt
     canvas.prompt(
       'Value',
       this.value,
@@ -75,10 +72,6 @@ export class NumberWidget
     )
   }
 
-  /**
-   * Handles drag events for the number widget
-   * @param options The options for handling the drag event
-   */
   override onDrag({ e, node, canvas }: WidgetEventOptions) {
     const width = this.width || node.width
     const x = e.canvasX - node.pos[0]

@@ -1,9 +1,3 @@
-/**
- * Shared telemetry vocabulary. The event names match the cloud app's
- * TelemetryEvents verbatim so an auth outcome is one queryable event across
- * every host. The package never calls a telemetry API itself; call sites
- * stay host-specific.
- */
 import { z } from 'zod'
 
 import type {
@@ -29,7 +23,6 @@ export type WebSessionTelemetryEvent =
       readonly properties: { readonly origin: string }
     }
 
-/** The web-session identity's telemetry hooks, routed to one host sink. */
 export function webSessionTelemetryHooks(
   track: (event: WebSessionTelemetryEvent) => void
 ): Pick<WebSessionIdentityOptions, 'onBootstrap' | 'onSignedOutRemotely'> {
@@ -47,11 +40,6 @@ export function webSessionTelemetryHooks(
   }
 }
 
-/**
- * The cloud app's `billing.operation.*` events, emitted by the billing
- * operation lifecycle for every observed `billing_op_id` regardless of
- * which presentation settled it.
- */
 export const BILLING_OPERATION_TELEMETRY_EVENT = {
   started: 'billing.operation.started',
   succeeded: 'billing.operation.succeeded',
@@ -59,11 +47,6 @@ export const BILLING_OPERATION_TELEMETRY_EVENT = {
   timeout: 'billing.operation.timeout'
 } as const
 
-/**
- * Payment friction the lifecycle observes inside one operation: a bank
- * challenge and its verdict, each retryable decline, and a hosted step the
- * customer was sent to and came back from.
- */
 export const BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT = {
   challengeRequired: 'billing.checkout.challenge_required',
   challengeCompleted: 'billing.checkout.challenge_completed',
@@ -80,7 +63,6 @@ export const AUTH_TELEMETRY_EVENT = {
 
 export type AuthMethod = 'email' | 'google' | 'github'
 
-/** What the cloud app reports on every successful credential. */
 export interface AuthCompletedMetadata {
   method: AuthMethod
   is_new_user: boolean
@@ -121,10 +103,8 @@ const SSO_SURFACES = [
   'local_web'
 ] as const
 
-/** Where an SSO attempt started; `cloud_app` is the in-app dialog. */
 export type SsoSurface = (typeof SSO_SURFACES)[number]
 
-/** The refusal that showed the SSO-required screen. */
 export type SsoRequiredTrigger =
   | 'firebase_sign_in'
   | 'api_key'
@@ -132,10 +112,6 @@ export type SsoRequiredTrigger =
   | 'session_refused'
   | 'session_expired'
 
-/**
- * `notice` waits for the person to continue; `redirect` sends them straight
- * to SSO, so no `sso_continue_clicked` follows.
- */
 export type SsoRequiredPresentation = 'notice' | 'redirect'
 
 export type SsoSignInFailureReason =
@@ -151,7 +127,6 @@ interface SsoFlowProperties {
   readonly flow_id: string
 }
 
-/** IDs and enums only: never an email, a name or an organization name. */
 export type SsoTelemetryEvent =
   | {
       readonly name: typeof SSO_TELEMETRY_EVENT.requiredShown
@@ -192,16 +167,13 @@ const SSO_FAILURE_REASON: Partial<
   SSO_SEAT_LIMIT_REACHED: 'seat_limit_reached'
 }
 
-/** Reduces an `?sso_error=` code to the reason telemetry reports. */
 export function ssoFailureReason(code: SsoErrorCode): SsoSignInFailureReason {
   return SSO_FAILURE_REASON[code] ?? 'server_error'
 }
 
-/** One SSO attempt; `flowId` joins its steps across the IdP redirect. */
 export interface SsoFlow {
   readonly flowId: string
   readonly surface: SsoSurface
-  /** Set once the person chose to continue to SSO. */
   readonly continued?: boolean
 }
 
@@ -222,7 +194,6 @@ function randomBytes(): Uint8Array {
   }
 }
 
-/** `getRandomValues`, unlike `randomUUID`, also works outside a secure context. */
 function newFlowId(): string {
   return Array.from(randomBytes(), (byte) =>
     byte.toString(16).padStart(2, '0')
@@ -233,10 +204,6 @@ export function createSsoFlow(surface: SsoSurface): SsoFlow {
   return { flowId: newFlowId(), surface }
 }
 
-/**
- * Keeps the current attempt in session storage across the redirect, and in
- * memory for this page when storage fails, so telemetry never fails a sign-in.
- */
 export function createSsoFlowStore(storage: () => Storage) {
   let inMemory: SsoFlow | undefined
 
@@ -269,7 +236,6 @@ export function createSsoFlowStore(storage: () => Storage) {
     return inMemory ?? readStored()
   }
 
-  /** Marks the current attempt, or a new one from `surface`, as continued. */
   function markContinued(surface: SsoSurface): SsoFlow {
     return save({ ...(current() ?? createSsoFlow(surface)), continued: true })
   }
@@ -285,7 +251,6 @@ export function createSsoFlowStore(storage: () => Storage) {
     return flow
   }
 
-  /** Drops an attempt the person never continued. */
   function abandon(): void {
     if (current()?.continued) return
     finish()

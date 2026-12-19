@@ -21,7 +21,6 @@ function gapRow(labelKey: string, names: readonly string[]): MissingItemsRow[] {
   ]
 }
 
-/** What the Cloud check found missing, as rows naming the local node packs, any nodes without a known pack, and the models. */
 export function cloudGapRows(
   { nodePacks: nodeTypes, models }: CloudWorkflowGaps,
   packOf: (nodeType: string) => string | null

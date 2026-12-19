@@ -59,7 +59,7 @@ export abstract class SubgraphIONodeBase<
 {
   static margin = 10
   static minWidth = 100
-  static roundedRadius = 14 // Matches NODE_SLOT_HEIGHT * 0.7 for slot alignment
+  static roundedRadius = 14
 
   abstract readonly id: NodeId
   abstract readonly slotDirection: SlotDirection
@@ -142,16 +142,12 @@ export abstract class SubgraphIONodeBase<
   abstract readonly slots: TSlot[]
   abstract get allSlots(): TSlot[]
 
-  constructor(
-    /** The subgraph that this node belongs to. */
-    readonly subgraph: Subgraph
-  ) {}
+  constructor(readonly subgraph: Subgraph) {}
 
   move(deltaX: number, deltaY: number): void {
     this.pos = [this.pos[0] + deltaX, this.pos[1] + deltaY]
   }
 
-  /** @inheritdoc */
   snapToGrid(snapTo: number): boolean {
     if (this.pinned || !snapTo) return false
 
@@ -189,8 +185,6 @@ export abstract class SubgraphIONodeBase<
     pointer.onDragEnd = (eUp) => linkConnector.dropLinks(this.subgraph, eUp)
     pointer.finally = () => linkConnector.reset(true)
   }
-
-  // #region Hoverable
 
   containsPoint(point: Point): boolean {
     return (
@@ -236,27 +230,11 @@ export abstract class SubgraphIONodeBase<
     }
   }
 
-  // #endregion Hoverable
-
-  /**
-   * Renames an IO slot in the subgraph.
-   * @param slot The slot to rename.
-   * @param name The new name for the slot.
-   */
   abstract renameSlot(slot: TSlot, name: string): void
 
-  /**
-   * Removes an IO slot from the subgraph.
-   * @param slot The slot to remove.
-   */
   abstract removeSlot(slot: TSlot): void
 
-  /**
-   * Gets the slot at a given position in canvas space.
-   * @param x The x coordinate of the position.
-   * @param y The y coordinate of the position.
-   * @returns The slot at the given position, otherwise `undefined`.
-   */
+  /** Gets the slot at a given position in canvas space. */
   getSlotInPosition(x: number, y: number): TSlot | undefined {
     for (const slot of this.allSlots) {
       if (slot.boundingRect.containsXy(x, y)) {
@@ -324,7 +302,7 @@ export abstract class SubgraphIONodeBase<
     })
   }
 
-  /** @internal Leaves {@link ctx} dirty. */
+  /** @internal */
   protected abstract drawProtected(
     ctx: CanvasRenderingContext2D,
     colorContext: DefaultConnectionColors,
@@ -336,7 +314,7 @@ export abstract class SubgraphIONodeBase<
     editorAlpha?: number
   ): void
 
-  /** @internal Leaves {@link ctx} dirty. */
+  /** @internal */
   protected drawSlots(
     ctx: CanvasRenderingContext2D,
     colorContext: DefaultConnectionColors,

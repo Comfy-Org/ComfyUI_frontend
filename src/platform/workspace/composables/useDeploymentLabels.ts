@@ -12,13 +12,10 @@ type Translate = (
   options: { escapeParameter: boolean }
 ) => string
 
-/** The switcher's radio value for Comfy Cloud; deployment rows use their id. */
 export const COMFY_CLOUD_ROW = 'comfy-cloud'
 
-/** How a deployment's status reads at a glance. */
 export type DeploymentStatusTone = 'ready' | 'pending' | 'failed' | 'stopped'
 
-/** What a switcher row shows for a deployment, or for Comfy Cloud. */
 export interface DeploymentRowLabels {
   value: string
   deploymentId: string | null
@@ -38,7 +35,6 @@ const STATUS_LABEL_KEYS = new Map([
   ['provisioning', 'deploymentSwitcher.status.provisioning']
 ])
 
-/** `dep-f24d36bb` out of `dep-f24d36bb-fd1f-...`: enough to tell two apart. */
 function shortId(deploymentId: string): string {
   return deploymentId.slice(0, 12)
 }
@@ -154,11 +150,6 @@ function deploymentNames(t: Translate) {
   return { title, fullLabel, rowLabels }
 }
 
-/**
- * The label of the deployment this page booted on, for text outside the
- * switcher that names where the editor runs (FE-2434); undefined on Comfy
- * Cloud and until the first listing answers. Works outside a component.
- */
 export function useBootDeploymentLabel() {
   const { bootDeployment } = storeToRefs(useDeploymentPickStore())
   return computed(() => {
@@ -177,7 +168,6 @@ export function fullDeploymentLabel(deployment: WorkspaceDeployment): string {
   return deploymentNames(translate).fullLabel(deployment)
 }
 
-/** Where this page booted, or Comfy Cloud; undefined until known. */
 export function useBootDeploymentFullLabel() {
   const { bootDeployment, listingRefused } = storeToRefs(
     useDeploymentPickStore()

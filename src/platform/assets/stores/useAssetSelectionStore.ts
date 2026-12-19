@@ -4,17 +4,14 @@ import { computed, ref } from 'vue'
 import type { AssetId } from '@comfyorg/assets-core/schema'
 
 export const useAssetSelectionStore = defineStore('assetSelection', () => {
-  // State
   const selectedAssetIds = ref<Set<AssetId>>(new Set())
   const lastSelectedIndex = ref<number>(-1)
   const lastSelectedAssetId = ref<AssetId | null>(null)
 
-  // Getters
   const selectedCount = computed(() => selectedAssetIds.value.size)
   const hasSelection = computed(() => selectedAssetIds.value.size > 0)
   const selectedIdsArray = computed(() => Array.from(selectedAssetIds.value))
 
-  // Actions
   function addToSelection(assetId: AssetId) {
     selectedAssetIds.value.add(assetId)
   }
@@ -54,17 +51,14 @@ export const useAssetSelectionStore = defineStore('assetSelection', () => {
   }
 
   return {
-    // State
     selectedAssetIds: computed(() => selectedAssetIds.value),
     lastSelectedIndex: computed(() => lastSelectedIndex.value),
     lastSelectedAssetId: computed(() => lastSelectedAssetId.value),
 
-    // Getters
     selectedCount,
     hasSelection,
     selectedIdsArray,
 
-    // Actions
     addToSelection,
     removeFromSelection,
     setSelection,

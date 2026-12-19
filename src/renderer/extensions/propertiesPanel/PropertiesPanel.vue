@@ -62,7 +62,6 @@ const sidebarLocation = computed<'left' | 'right'>(() =>
   settingStore.get('Comfy.Sidebar.Location')
 )
 
-// Panel is on the left when sidebar is on the right, and vice versa
 const panelIcon = computed(() =>
   sidebarLocation.value === 'right'
     ? 'icon-[lucide--panel-left]'
@@ -293,7 +292,6 @@ function handleTitleCancel() {
 
 <template>
   <div data-testid="properties-panel" :class="panelClass">
-    <!-- Panel Header -->
     <section class="pt-1">
       <div class="flex items-center justify-between pr-3 pl-4">
         <h3 class="my-3.5 line-clamp-2 cursor-default text-sm font-semibold">
@@ -373,7 +371,6 @@ function handleTitleCancel() {
       </nav>
     </section>
 
-    <!-- Panel Content -->
     <div class="flex-1 scrollbar-thin overflow-y-auto">
       <TabErrors
         v-if="activeTab === 'errors'"

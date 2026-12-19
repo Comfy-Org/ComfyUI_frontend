@@ -80,7 +80,6 @@ describe('ModelExporter', () => {
     })
 
     it('returns the whole basename when the filename has no dotted extension', () => {
-      // split('.').pop() returns the only segment when no dot is present.
       expect(
         ModelExporter.detectFormatFromURL(
           'http://example.com/api/view?filename=cube'

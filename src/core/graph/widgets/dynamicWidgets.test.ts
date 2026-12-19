@@ -128,10 +128,6 @@ describe('Dynamic Combos', () => {
     expect(node.inputs[3].name).toBe('2.2.0.0')
   })
   test('liveAutogrowGroupOf reports a DynamicCombo key with an all-numeric final segment as belonging to no autogrow group', () => {
-    // `0.0.0.0` is indistinguishable from a genuine autogrow ordinal by
-    // name shape alone (see `nameShapeAutogrowGroupOf`'s documented false
-    // positive) -- `liveAutogrowGroupOf` must not be fooled by it, since
-    // this node has no `comfyDynamic.autogrow` group at all.
     const node = testNode()
     addDynamicCombo(node, [['INT'], ['IMAGE']])
     addDynamicCombo(node, [['INT'], ['IMAGE']])
@@ -356,10 +352,6 @@ describe('Autogrow', () => {
     expect(node.inputs[3].name).toBe('0.c')
   })
   test('liveAutogrowGroupOf recognizes an explicit-names member even though it does not end in a digit', () => {
-    // `0.b` does not end in an ordinal digit, so
-    // `nameShapeAutogrowGroupOf` cannot recognize it (see its documented
-    // false negative) -- `liveAutogrowGroupOf` must, since this node's
-    // `comfyDynamic.autogrow['0']` really does own it.
     const graph = new LGraph()
     const node = testNode()
     graph.add(node)
@@ -957,11 +949,6 @@ function testNodeDef({
   }
 }
 
-/**
- * A reduced `ResizeImageMaskNode` (FE-258): a dynamic combo whose default
- * option lays out a `width` child, and whose other option lays out a
- * `multiplier` child instead.
- */
 const resizeNodeDef = testNodeDef({
   name: RESIZE_NODE_TYPE,
   displayName: 'Resize Image Mask',
@@ -976,11 +963,6 @@ const resizeNodeDef = testNodeDef({
   outputName: ['resized']
 })
 
-/**
- * The node saved on `scale by multiplier`, so its serialized inputs carry
- * `resize_type.multiplier` — a child the node definition does not lay out —
- * on the slot the definition gives to `resize_type.width`.
- */
 function savedDynamicComboChildWorkflow(): SerialisableGraph {
   return {
     id: 'ab000000-0000-4000-8000-00000000f258',
@@ -1069,12 +1051,6 @@ describe('Dynamic combo child links on workflow load (FE-258)', () => {
 
 const REFERENCE_NODE_TYPE = 'test/AutogrowInsideCombo'
 
-/**
- * Shaped after `ByteDance2ReferenceNode`: a dynamic combo whose option holds
- * both an ordinary child widget and an autogrow group, so the group's children
- * are named `model.reference_images.<ordinal>` and its registry key is
- * `model.reference_images`.
- */
 const referenceNodeDef = testNodeDef({
   name: REFERENCE_NODE_TYPE,
   displayName: 'Autogrow Inside Combo',
@@ -1129,11 +1105,6 @@ describe('Autogrow nested inside a group widget (FE-258)', () => {
 
 const GROWN_NODE_TYPE = 'test/AutogrowBeforeOrdinaryChild'
 
-/**
- * Shaped after `OpenAIGPTImageNodeV2`: a dynamic combo option whose autogrow
- * group is followed by an ordinary child input. Reloading such a node replays
- * both links, and the group grows a slot while doing so.
- */
 const grownNodeDef = testNodeDef({
   name: GROWN_NODE_TYPE,
   displayName: 'Autogrow Before Ordinary Child',

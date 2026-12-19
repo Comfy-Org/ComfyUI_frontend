@@ -15,11 +15,6 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { mockWebSessionServer } from '@e2e/fixtures/utils/webSessionMocks'
 import { mockWorkspaceList } from '@e2e/fixtures/utils/workspaceMocks'
 
-/**
- * Boots the app with the workspace-switcher endpoints mocked: remote config
- * (team workspaces enabled), the workspace list, workspace-token minting and
- * billing capabilities for the selected workspace, and a no-op session refresh.
- */
 interface WorkspaceSwitchTokenGate {
   requestReceived: Promise<void>
   release: () => void

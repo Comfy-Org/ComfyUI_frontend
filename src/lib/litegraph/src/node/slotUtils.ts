@@ -82,7 +82,6 @@ export function outputAsSerialisable(
   slotIndex: number
 ): ISerialisableNodeOutput {
   const { pos, slot_index, widget } = slot
-  // Output widgets do not exist in Litegraph; this is a temporary downstream workaround.
   const outputWidget = widget ? { widget: { name: widget.name } } : null
   const ids = node.graph ? outputLinkIds(node.graph, node.id, slotIndex) : []
   const links = node.graph
@@ -103,11 +102,6 @@ export function outputAsSerialisable(
     links
   }
 }
-
-/**
- * Type guard: Whether this input slot is attached to a widget.
- * @param slot The slot to check.
- */
 
 export function isWidgetInputSlot(
   slot: INodeInputSlot

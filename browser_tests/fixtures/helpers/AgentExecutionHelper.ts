@@ -12,12 +12,6 @@ import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
 
 const PROMPT_ROUTE_PATTERN = /\/api\/prompt$/
 
-/**
- * Queue and execution surface for the black-box agent harness.
- *
- * Install it after the rest of the harness so its routes win: Playwright runs
- * the most-recently-registered matching handler first.
- */
 export class AgentExecutionHelper {
   private readonly jobs = new Map<string, RawJobListItem>()
   private readonly viewFiles: Partial<
@@ -67,7 +61,6 @@ export class AgentExecutionHelper {
     })
   }
 
-  /** Sends execution frames only for runs `predicate` accepts at submit. */
   addressFramesWhen(predicate: (jobId: string) => boolean): void {
     this.addressedToThisTab = predicate
   }
@@ -98,11 +91,6 @@ export class AgentExecutionHelper {
     return `agent-exec-job-${this.jobCounter}`
   }
 
-  /**
-   * Registers a job the client never posted — the agent's own `run` tool
-   * submits server-side, so the browser first learns of that job from the
-   * queue surface.
-   */
   async enqueueServerRun(jobId: string): Promise<void> {
     this.recordAddressing(jobId)
     await this.upsertJob({
@@ -131,13 +119,6 @@ export class AgentExecutionHelper {
     this.status(1)
   }
 
-  /**
-   * Completes a job with one image output: the file becomes fetchable from
-   * `/api/view`, the `executed` frame carries it to the node's preview, the
-   * job's history row gains a `preview_output`, and the closing
-   * `execution_success` plus `status` frames trigger the queue refresh —
-   * the full "the run finished and here is the output" observable set.
-   */
   async completeJob(
     jobId: string,
     { nodeId, filename }: { nodeId: string; filename: string }
@@ -159,7 +140,6 @@ export class AgentExecutionHelper {
     this.status(0)
   }
 
-  /** Sends one node's `executed` frame, its image fetchable from `/api/view`. */
   deliverOutput(
     jobId: string,
     { nodeId, filename }: { nodeId: string; filename: string }
@@ -226,11 +206,6 @@ export class AgentExecutionHelper {
     this.status(0)
   }
 
-  /**
-   * Pins a job in a deterministic stalled state: visibly running at a frozen
-   * step, with no terminal frame ever arriving. The stall is the *absence* of
-   * further frames, so this is the whole fixture — nothing to await.
-   */
   async stallJob(
     jobId: string,
     {
@@ -259,7 +234,6 @@ export class AgentExecutionHelper {
     })
   }
 
-  /** Sends a `status` frame, which is what triggers the queue refresh. */
   status(queueRemaining: number): void {
     this.hostSocket.sendExecution({
       type: 'status',

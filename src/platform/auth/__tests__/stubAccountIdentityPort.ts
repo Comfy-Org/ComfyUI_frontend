@@ -11,33 +11,16 @@ import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 
 export type IdentityObserver = (user: User | null) => void
 
-/**
- * Silences the session client's construction-time port subscription: the spy
- * keeps the identity's lazy auth resolver from reaching `firebase/app`; the
- * suite's `firebase/auth` automock already silences `onAuthStateChanged`.
- * Call after the suite's `firebase/auth` stubs and before the first
- * `useWorkspaceAuthStore()`.
- */
 export function stubAccountIdentityPort(): void {
   vi.spyOn(firebaseIdentity, 'onUserChanged').mockReturnValue(() => {})
 }
 
-/**
- * Lets the real `authStore` construct under a mocked `firebase/auth`: the
- * identity resolves a bare `Auth` double and neither listener ever fires.
- */
 export function stubFirebaseAuthHarness() {
   vi.mocked(initializeAuth).mockReturnValue(fromPartial<Auth>({}))
   vi.mocked(onAuthStateChanged).mockReturnValue(() => {})
   vi.mocked(onIdTokenChanged).mockReturnValue(() => {})
 }
 
-/**
- * Fakes the auth-state registration behind the identity port: every observer
- * joins `observers` and is replayed with `currentUser()` on registration.
- * Firebase resolves persistence before its first emission, so 'microtask' is
- * the SDK's timing; 'sync' exists to prove what does not depend on it.
- */
 export function replayIdentityPort(
   currentUser: () => User | null,
   deliver: 'microtask' | 'sync' = 'microtask'
@@ -57,10 +40,6 @@ export function replayIdentityPort(
   return { observers, register, emit }
 }
 
-/**
- * Signs a Firebase user in for the real `authStore`. As in the SDK, a plain
- * token read answers `cached-token`; a forced one mints, then announces it.
- */
 export function signInFirebaseUser(mint: () => Promise<string>): void {
   const tokenObservers = new Set<IdentityObserver>()
   const user = fromPartial<User>({

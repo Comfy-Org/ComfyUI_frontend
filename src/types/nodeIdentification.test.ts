@@ -30,27 +30,25 @@ describe('nodeIdentification', () => {
         expect(isNodeLocatorId(validNodeLocatorId)).toBe(true)
         expect(isNodeLocatorId(`${validUuid}:456`)).toBe(true)
         expect(isNodeLocatorId(`${validUuid}:node_1`)).toBe(true)
-        // Simple node IDs (root graph)
         expect(isNodeLocatorId('123')).toBe(true)
         expect(isNodeLocatorId('node_1')).toBe(true)
         expect(isNodeLocatorId('5')).toBe(true)
       })
 
       it('should return false for invalid formats', () => {
-        expect(isNodeLocatorId('123:456')).toBe(false) // No UUID in first part
+        expect(isNodeLocatorId('123:456')).toBe(false)
         expect(isNodeLocatorId('not-a-uuid:123')).toBe(false)
-        expect(isNodeLocatorId('')).toBe(false) // Empty string
-        expect(isNodeLocatorId(':123')).toBe(false) // Empty UUID
-        expect(isNodeLocatorId(`${validUuid}:`)).toBe(false) // Empty node ID
-        expect(isNodeLocatorId(`${validUuid}:123:456`)).toBe(false) // Too many parts
+        expect(isNodeLocatorId('')).toBe(false)
+        expect(isNodeLocatorId(':123')).toBe(false)
+        expect(isNodeLocatorId(`${validUuid}:`)).toBe(false)
+        expect(isNodeLocatorId(`${validUuid}:123:456`)).toBe(false)
         expect(isNodeLocatorId(`${validUuid}:node:1`)).toBe(false)
-        expect(isNodeLocatorId(123)).toBe(false) // Not a string
+        expect(isNodeLocatorId(123)).toBe(false)
         expect(isNodeLocatorId(null)).toBe(false)
         expect(isNodeLocatorId(undefined)).toBe(false)
       })
 
       it('should require a valid UUID as the subgraph prefix', () => {
-        // Valid subgraph UUIDs (node IDs like "123" are sequential integers, not UUIDs)
         expect(
           isNodeLocatorId('00000000-0000-0000-0000-000000000000:123')
         ).toBe(true)
@@ -58,19 +56,18 @@ describe('nodeIdentification', () => {
           isNodeLocatorId('A1B2C3D4-E5F6-7890-ABCD-EF1234567890:123')
         ).toBe(true)
 
-        // Invalid subgraph UUID prefixes
         expect(isNodeLocatorId('00000000-0000-0000-0000-00000000000:123')).toBe(
           false
-        ) // Too short
+        )
         expect(
           isNodeLocatorId('00000000-0000-0000-0000-0000000000000:123')
-        ).toBe(false) // Too long
+        ).toBe(false)
         expect(
           isNodeLocatorId('00000000_0000_0000_0000_000000000000:123')
-        ).toBe(false) // Wrong separator
+        ).toBe(false)
         expect(
           isNodeLocatorId('g0000000-0000-0000-0000-000000000000:123')
-        ).toBe(false) // Invalid hex
+        ).toBe(false)
       })
     })
 
@@ -110,7 +107,7 @@ describe('nodeIdentification', () => {
       })
 
       it('should return null for invalid formats', () => {
-        expect(parseNodeLocatorId('123:456')).toBeNull() // No UUID in first part
+        expect(parseNodeLocatorId('123:456')).toBeNull()
         expect(parseNodeLocatorId(`${validUuid}:node:1`)).toBeNull()
         expect(parseNodeLocatorId('')).toBeNull()
       })
@@ -312,8 +309,6 @@ describe('nodeIdentification', () => {
       })
 
       it('keeps a colon-bearing root-level id whole instead of rejecting it (PM-1580)', () => {
-        // comfy-multi-player's insert_workflow remaps every inserted node's
-        // id to a derived string with colons unrelated to subgraph scoping.
         const rawId = toNodeId('insert:abc123:root:node:5')
         expect(createNodeExecutionId([rawId])).toBeNull()
         expect(createLeafNodeExecutionId(rawId)).toBe(rawId)
@@ -394,16 +389,13 @@ describe('nodeIdentification', () => {
     })
 
     it('compares nested IDs left-to-right by segment', () => {
-      // "1" < "1:20" < "2" < "10:11:12" as documented
       expect(compareExecutionId('1', '1:20')).toBeLessThan(0)
       expect(compareExecutionId('1:20', '2')).toBeLessThan(0)
       expect(compareExecutionId('2', '10:11:12')).toBeLessThan(0)
     })
 
     it('treats a shorter ID as having trailing segment 0 when comparing', () => {
-      // "5" vs "5:0" → first segments equal, second: 0 vs 0 → equal
       expect(compareExecutionId('5', '5:0')).toBe(0)
-      // "5" vs "5:1" → second segment 0 < 1
       expect(compareExecutionId('5', '5:1')).toBeLessThan(0)
     })
 
@@ -420,7 +412,6 @@ describe('nodeIdentification', () => {
     })
 
     it('treats non-numeric segments as 0 via NaN guard', () => {
-      // Number('foo') → NaN → treated as 0
       expect(compareExecutionId('foo', '1')).toBeLessThan(0)
       expect(compareExecutionId('foo', '0')).toBe(0)
       expect(compareExecutionId('1:foo', '1:0')).toBe(0)

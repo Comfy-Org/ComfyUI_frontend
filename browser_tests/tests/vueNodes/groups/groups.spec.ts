@@ -144,7 +144,6 @@ test.describe('Vue Node Groups', { tag: ['@screenshot', '@vue-nodes'] }, () => {
   }) => {
     await comfyPage.workflow.loadWorkflow('groups/nested-groups-1-inner-node')
 
-    // Get initial positions with null guards
     const outerInitial =
       await comfyPage.canvasOps.getGroupPosition('Outer Group')
     const innerInitial =
@@ -153,7 +152,6 @@ test.describe('Vue Node Groups', { tag: ['@screenshot', '@vue-nodes'] }, () => {
     const initialOffsetX = innerInitial.x - outerInitial.x
     const initialOffsetY = innerInitial.y - outerInitial.y
 
-    // Drag the outer group
     const dragDelta = { x: 100, y: 80 }
     await comfyPage.canvasOps.dragGroup({
       name: 'Outer Group',
@@ -161,7 +159,6 @@ test.describe('Vue Node Groups', { tag: ['@screenshot', '@vue-nodes'] }, () => {
       deltaY: dragDelta.y
     })
 
-    // Use retrying assertion to wait for positions to update
     await expect(async () => {
       const outerFinal =
         await comfyPage.canvasOps.getGroupPosition('Outer Group')
@@ -171,11 +168,9 @@ test.describe('Vue Node Groups', { tag: ['@screenshot', '@vue-nodes'] }, () => {
       const finalOffsetX = innerFinal.x - outerFinal.x
       const finalOffsetY = innerFinal.y - outerFinal.y
 
-      // Both groups should have moved
       expect(outerFinal.x).not.toBe(outerInitial.x)
       expect(innerFinal.x).not.toBe(innerInitial.x)
 
-      // The relative offset should be maintained (inner group moved with outer)
       expect(finalOffsetX).toBeCloseTo(initialOffsetX, 0)
       expect(finalOffsetY).toBeCloseTo(initialOffsetY, 0)
     }).toPass({ timeout: 5000 })
@@ -202,8 +197,6 @@ test.describe('Vue Node Groups', { tag: ['@screenshot', '@vue-nodes'] }, () => {
       deltaY: 90
     })
 
-    // Confirm the drag actually displaced both, otherwise "restored by undo"
-    // would hold trivially for anything that never moved.
     await expect(async () => {
       const groupMoved =
         await comfyPage.canvasOps.getGroupPosition('Outer Group')
@@ -362,7 +355,6 @@ test.describe(
     test('right-clicking a group opens the Vue context menu instead of the legacy menu', async ({
       comfyPage
     }) => {
-      // Deselect so the right-click selects the group itself.
       await comfyPage.keyboard.selectAll()
       await comfyPage.page.keyboard.press(CREATE_GROUP_HOTKEY)
       await expect
@@ -380,7 +372,6 @@ test.describe(
       await expect(comfyPage.contextMenu.litegraphContextMenu).toBeHidden()
       await expect(comfyPage.contextMenu.litegraphMenu).toBeHidden()
 
-      // Group-only action confirms it is the group menu.
       await expect(
         comfyPage.contextMenu.ariaMenu.getByText('Fit Group To Nodes')
       ).toBeVisible()

@@ -150,25 +150,18 @@ test.describe('Sidebar splitter width independence', () => {
     comfyMouse,
     comfyPage
   }) => {
-    // Open sidebar on the left and resize it
     await openSidebarAt(comfyPage, 'left')
     await comfyPage.menu.nodeLibraryTab.resize(comfyMouse, 100)
 
-    // Read the sidebar panel width after resize
     const leftSidebar = comfyPage.page.locator('.side-bar-panel').first()
     const leftWidth = (await leftSidebar.boundingBox())!.width
 
-    // Close sidebar, switch to right, open again
     await comfyPage.menu.nodeLibraryTab.close()
     await openSidebarAt(comfyPage, 'right')
 
-    // Right sidebar should use its default width, not the left's resized width
     const rightSidebar = comfyPage.page.locator('.side-bar-panel').first()
     await expect(rightSidebar).toBeVisible()
 
-    // The right sidebar should NOT match the left's resized width.
-    // We dragged the left sidebar 100px wider, so there should be a noticeable
-    // difference between the left (resized) and right (default) widths.
     await expect
       .poll(async () => {
         const b = await rightSidebar.boundingBox()

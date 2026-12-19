@@ -49,9 +49,6 @@ const hexValue = computed<string>({
   }
 })
 
-// Free-text draft so partial typing (e.g. "#f") doesn't roundtrip through
-// the picker and snap back to black. Only commit on blur or Enter when the
-// input fully parses as 6- or 8-digit hex.
 const draftText = ref(modelValue.value ?? '')
 watch(modelValue, (next) => {
   draftText.value = next ?? ''

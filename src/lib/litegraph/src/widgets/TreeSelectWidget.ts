@@ -2,10 +2,7 @@ import type { ITreeSelectWidget } from '@comfyorg/graph-model/widgets'
 import { BaseWidget } from './BaseWidget'
 import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'
 
-/**
- * Widget for hierarchical tree selection.
- * This widget only has a Vue implementation.
- */
+/** This widget only has a Vue implementation. */
 export class TreeSelectWidget
   extends BaseWidget<ITreeSelectWidget>
   implements ITreeSelectWidget
@@ -14,7 +11,5 @@ export class TreeSelectWidget
     this.drawVueOnlyWarning(ctx, options, 'TreeSelect')
   }
 
-  onClick(_options: WidgetEventOptions): void {
-    // This widget only has a Vue implementation
-  }
+  onClick(_options: WidgetEventOptions): void {}
 }

@@ -57,7 +57,6 @@ describe('LGraphNode Title Buttons', () => {
         text: 'X'
       })
 
-      // Mock button methods
       button.getWidth = vi.fn().mockReturnValue(20)
       button.height = 16
       button.isPointInside = vi.fn().mockReturnValue(true)
@@ -67,17 +66,13 @@ describe('LGraphNode Title Buttons', () => {
         dispatch: vi.fn()
       } as Partial<LGraphCanvas> as LGraphCanvas
 
-      // Mock the node's onTitleButtonClick method to verify it gets called
       const onTitleButtonClickSpy = vi.spyOn(node, 'onTitleButtonClick')
 
-      // Calculate node-relative position for the click
       const clickPosRelativeToNode: [number, number] = [
-        265 - node.pos[0], // 165
-        178 - node.pos[1] // -22
+        265 - node.pos[0],
+        178 - node.pos[1]
       ]
 
-      // Test the title button logic that's now in the canvas
-      // This simulates what happens in LGraphCanvas.processMouseDown
       if (node.title_buttons.length && !node.flags.collapsed) {
         const nodeRelativeX = clickPosRelativeToNode[0]
         const nodeRelativeY = clickPosRelativeToNode[1]
@@ -121,16 +116,13 @@ describe('LGraphNode Title Buttons', () => {
         dispatch: vi.fn()
       } as Partial<LGraphCanvas> as LGraphCanvas
 
-      // Calculate node-relative position
       const clickPosRelativeToNode: [number, number] = [
-        150 - node.pos[0], // 50
-        180 - node.pos[1] // -20
+        150 - node.pos[0],
+        180 - node.pos[1]
       ]
 
-      // Mock the node's onTitleButtonClick method to ensure it doesn't get called
       const onTitleButtonClickSpy = vi.spyOn(node, 'onTitleButtonClick')
 
-      // Test the title button logic that's now in the canvas
       let buttonClicked = false
       if (node.title_buttons.length && !node.flags.collapsed) {
         const nodeRelativeX = clickPosRelativeToNode[0]
@@ -167,7 +159,6 @@ describe('LGraphNode Title Buttons', () => {
         text: 'B'
       })
 
-      // Mock button methods
       button1.getWidth = vi.fn().mockReturnValue(20)
       button2.getWidth = vi.fn().mockReturnValue(20)
       button1.height = button2.height = 16
@@ -179,18 +170,14 @@ describe('LGraphNode Title Buttons', () => {
         dispatch: vi.fn()
       } as Partial<LGraphCanvas> as LGraphCanvas
 
-      // Mock the node's onTitleButtonClick method
       const onTitleButtonClickSpy = vi.spyOn(node, 'onTitleButtonClick')
 
-      // Click on second button
-      const titleY = 178 // node.pos[1] - NODE_TITLE_HEIGHT + 8 = 200 - 30 + 8 = 178
-      // Calculate node-relative position
+      const titleY = 178
       const clickPosRelativeToNode: [number, number] = [
-        255 - node.pos[0], // 155
-        titleY - node.pos[1] // -22
+        255 - node.pos[0],
+        titleY - node.pos[1]
       ]
 
-      // Test the title button logic that's now in the canvas
       if (node.title_buttons.length && !node.flags.collapsed) {
         const nodeRelativeX = clickPosRelativeToNode[0]
         const nodeRelativeY = clickPosRelativeToNode[1]
@@ -223,7 +210,7 @@ describe('LGraphNode Title Buttons', () => {
 
       const button1 = node.addTitleButton({
         name: 'invisible_button',
-        text: '' // Empty text makes it invisible
+        text: ''
       })
 
       const button2 = node.addTitleButton({
@@ -235,8 +222,7 @@ describe('LGraphNode Title Buttons', () => {
       button2.getWidth = vi.fn().mockReturnValue(20)
       button1.height = button2.height = 16
 
-      // Set visibility - button1 is invisible (empty text), button2 is visible
-      button1.isPointInside = vi.fn().mockReturnValue(true) // Would be clicked if visible
+      button1.isPointInside = vi.fn().mockReturnValue(true)
       button2.isPointInside = vi.fn().mockReturnValue(true)
 
       const canvas = {
@@ -244,25 +230,20 @@ describe('LGraphNode Title Buttons', () => {
         dispatch: vi.fn()
       } as Partial<LGraphCanvas> as LGraphCanvas
 
-      // Mock the node's onTitleButtonClick method
       const onTitleButtonClickSpy = vi.spyOn(node, 'onTitleButtonClick')
 
-      // Click where both buttons would be positioned
-      const titleY = 178 // node.pos[1] - NODE_TITLE_HEIGHT + 8 = 200 - 30 + 8 = 178
-      // Calculate node-relative position
+      const titleY = 178
       const clickPosRelativeToNode: [number, number] = [
-        265 - node.pos[0], // 165
-        titleY - node.pos[1] // -22
+        265 - node.pos[0],
+        titleY - node.pos[1]
       ]
 
-      // Test the title button logic that's now in the canvas
       if (node.title_buttons.length && !node.flags.collapsed) {
         const nodeRelativeX = clickPosRelativeToNode[0]
         const nodeRelativeY = clickPosRelativeToNode[1]
 
         for (let i = 0; i < node.title_buttons.length; i++) {
           const btn = node.title_buttons[i]
-          // Only visible buttons are processed
           if (btn.visible && btn.isPointInside(nodeRelativeX, nodeRelativeY)) {
             node.onTitleButtonClick(btn, canvas)
             break
@@ -270,16 +251,14 @@ describe('LGraphNode Title Buttons', () => {
         }
       }
 
-      // button1 should not be checked because it's not visible
       expect(button1.isPointInside).not.toHaveBeenCalled()
-      // button2 should be checked and clicked because it's visible
       expect(button2.isPointInside).toHaveBeenCalledWith(165, -22)
       expect(onTitleButtonClickSpy).toHaveBeenCalledWith(button2, canvas)
       expect(canvas.dispatch).toHaveBeenCalledWith(
         'litegraph:node-title-button-clicked',
         {
           node: node,
-          button: button2 // Should click visible button, not invisible
+          button: button2
         }
       )
     })

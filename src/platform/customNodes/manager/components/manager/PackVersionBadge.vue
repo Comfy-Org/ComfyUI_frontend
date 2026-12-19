@@ -94,7 +94,6 @@ const installedVersion = computed(() => {
     nodePack.latest_version?.version ??
     'nightly'
 
-  // If Git hash, truncate to 7 characters
   return validSemver(version)
     ? version
     : version.slice(0, TRUNCATED_HASH_LENGTH)

@@ -189,7 +189,6 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
       await comfyPage.nodeOps.promptDialogInput.fill(RENAMED_INPUT_NAME)
       await comfyPage.page.keyboard.press('Enter')
 
-      // Force re-render
       await comfyPage.canvas.click({ position: { x: 100, y: 100 } })
       await comfyPage.nextFrame()
 
@@ -215,7 +214,6 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
       await comfyPage.nodeOps.promptDialogInput.fill(renamedOutputName)
       await comfyPage.page.keyboard.press('Enter')
 
-      // Force re-render
       await comfyPage.canvas.click({ position: { x: 100, y: 100 } })
       await comfyPage.nextFrame()
 
@@ -234,7 +232,6 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
 
       const initialInputLabel = await comfyPage.subgraph.getSlotLabel('input')
 
-      // Test that right-click still works for renaming
       await comfyPage.subgraph.rightClickInputSlot(initialInputLabel!)
       await comfyPage.contextMenu.clickMenuItemExact('Rename Slot')
 
@@ -245,7 +242,6 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
       await comfyPage.nodeOps.promptDialogInput.fill(rightClickRenamedName)
       await comfyPage.page.keyboard.press('Enter')
 
-      // Force re-render
       await comfyPage.canvas.click({ position: { x: 100, y: 100 } })
       await comfyPage.nextFrame()
 

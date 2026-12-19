@@ -24,7 +24,6 @@ export type LinkEnd = LinkEndNode & {
   readonly position: Point
 }
 
-/** The live graph-space top edge drawn for the node at a link end, title included. */
 export function linkEndTop(end: LinkEnd): number {
   const [, y] = end.node.pos
   const titled =

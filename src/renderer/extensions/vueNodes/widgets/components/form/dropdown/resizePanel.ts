@@ -2,10 +2,8 @@ import { clamp } from 'es-toolkit'
 
 export type PanelSize = { width: number; height: number }
 
-/** The side of its trigger a resized panel stays on. */
 export type PanelSide = 'top' | 'bottom'
 
-/** A grip on the popover: the two free corners, the left edge, or the free horizontal edge. */
 export type ResizeHandle =
   | 'left-corner'
   | 'right-corner'
@@ -22,10 +20,6 @@ const HANDLE_AXES: Record<ResizeHandle, { x: -1 | 0 | 1; y: boolean }> = {
   'free-edge': { x: 0, y: true }
 }
 
-/**
- * Size of a popover panel after `handle` moves by `pointer`. The free
- * horizontal edge is the bottom one, or the top one when `growsUp`.
- */
 export function resizePanel(
   start: PanelSize,
   pointer: { x: number; y: number },
@@ -47,7 +41,6 @@ export function resizePanel(
   }
 }
 
-/** Largest size `handle` can drag the panel at `rect` to while its moving edges stay inside the viewport. */
 export function roomInViewport(
   rect: Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>,
   viewport: PanelSize,
@@ -67,7 +60,6 @@ export function roomInViewport(
   return { width: widthRoom, height: heightRoom }
 }
 
-/** `size` raised to the minimum panel size, for sizes saved under an older minimum. */
 export function atLeastMinimumSize(size: PanelSize): PanelSize {
   return {
     width: Math.max(size.width, MIN_PANEL_SIZE.width),
@@ -75,7 +67,6 @@ export function atLeastMinimumSize(size: PanelSize): PanelSize {
   }
 }
 
-/** Whether `handle` grows the panel's right side, which the trigger-aligned popover must shift to keep its left edge in place. */
 export function growsRight(handle: ResizeHandle): boolean {
   return HANDLE_AXES[handle].x === 1
 }

@@ -239,7 +239,7 @@ export function useRemoteWidget<
   const onRefresh = () => {
     if (remoteConfig.control_after_refresh) {
       const data = getCachedValue()
-      if (!Array.isArray(data)) return // control_after_refresh is only supported for array values
+      if (!Array.isArray(data)) return
 
       switch (remoteConfig.control_after_refresh) {
         case 'first':
@@ -254,20 +254,13 @@ export function useRemoteWidget<
     }
   }
 
-  /**
-   * Clear the widget's cached value, forcing a refresh on next access (e.g., a new render)
-   */
   const clearCachedValue = () => {
     const entry = dataCache.get(cacheKey)
     if (!entry) return
-    if (entry.fetchPromise) entry.controller?.abort() // Abort in-flight request
+    if (entry.fetchPromise) entry.controller?.abort()
     dataCache.delete(cacheKey)
   }
 
-  /**
-   * Get the cached value of the widget without starting a new fetch.
-   * @returns the most recently computed value of the widget.
-   */
   function getCachedValue() {
     return dataCache.get(cacheKey)?.data as T
   }
@@ -294,11 +287,6 @@ export function useRemoteWidget<
     }
   }
 
-  /**
-   * Getter of the remote property of the widget (e.g., options.values, value, etc.).
-   * Starts the fetch process then returns the cached value immediately.
-   * @returns the most recent value of the widget.
-   */
   function getValue(onFulfilled?: () => void) {
     void fetchValue()
       .then((data) => {
@@ -316,36 +304,25 @@ export function useRemoteWidget<
     return getCachedValue()
   }
 
-  /**
-   * Force the widget to refresh its value
-   */
   widget.refresh = function () {
     refreshQueued = true
     clearCachedValue()
     getValue()
   }
 
-  /**
-   * Add a refresh button to the node that, when clicked, will force the widget to refresh
-   */
   function addRefreshButton() {
     node.addWidget('button', 'refresh', 'refresh', widget.refresh)
   }
 
-  /**
-   * Add auto-refresh toggle widget and execution success listener
-   */
   function addAutoRefreshToggle() {
     let autoRefreshEnabled = false
 
-    // Handler for execution success
     const handleExecutionSuccess = () => {
       if (autoRefreshEnabled && widget.refresh) {
         widget.refresh()
       }
     }
 
-    // Add toggle widget
     const autoRefreshWidget = node.addWidget(
       'toggle',
       'Auto-refresh after generation',
@@ -358,7 +335,6 @@ export function useRemoteWidget<
       }
     )
 
-    // Register event listener
     api.addEventListener('execution_success', handleExecutionSuccess)
 
     const cleanup = () => {
@@ -373,7 +349,6 @@ export function useRemoteWidget<
     return autoRefreshWidget
   }
 
-  // Always add auto-refresh toggle for remote widgets
   addAutoRefreshToggle()
 
   return {

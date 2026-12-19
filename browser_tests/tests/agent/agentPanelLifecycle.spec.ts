@@ -250,7 +250,6 @@ test.describe(
 
       await agentPanel.expectPanelSize({ x: 0, width: 900 })
 
-      // Still maximized, so the header offers to minimize rather than maximize.
       await expect(
         panel.getByRole('button', { name: enMessages.agent.minimize })
       ).toBeVisible()
@@ -259,11 +258,6 @@ test.describe(
     test('keeps the canvas toolbar clear of the sidebar as the panel squeezes it', async ({
       page
     }) => {
-      // 1300 puts the canvas at roughly 284px: narrower than the toolbar, so
-      // the overhang this fix prevents is actually in play, but not the
-      // degenerate case. At 900 a maximized panel leaves the canvas at zero
-      // and the toolbar collapses to 8px, which tests the unreserved-canvas
-      // gap rather than this fix. `agentPanelViewportDrag.spec.ts` owns that.
       await page.setViewportSize({ width: 1300, height: 900 })
       await bootAgentApp(page, true)
 
@@ -285,14 +279,9 @@ test.describe(
       expect(toolbarBox).not.toBeNull()
       expect(sideToolbarBox).not.toBeNull()
 
-      // Both edges matter. Checking only the left edge passes a toolbar that
-      // overhangs the other way, out from under the canvas and beneath the
-      // expanded panel, which is the case this fix is actually about.
       expect(toolbarBox!.x).toBeGreaterThanOrEqual(
         sideToolbarBox!.x + sideToolbarBox!.width - 1
       )
-      // Position alone is satisfied by a toolbar squeezed to nothing, so prove
-      // the controls at both ends survived and are still operable.
       expect(toolbarBox!.width).toBeGreaterThan(64)
       await expect(
         toolbar.getByRole('button', { name: enMessages.zoomControls.label })

@@ -1,9 +1,3 @@
-/**
- * Decides the credential headers for one request, and nothing else: callers
- * send, retry, and track scope. A cookie session authorizes ingest itself;
- * every other service takes a Bearer workspace token. Firebase and API-key
- * principals keep the single header they send today, whatever the target.
- */
 import { name, version } from '#package.json' with { type: 'json' }
 
 import type { WebSession } from './sessionContracts'
@@ -18,13 +12,11 @@ export type RequestPrincipal =
 export interface RequestAuthInput {
   readonly target: RequestTarget
   readonly method: string
-  /** Absent means the personal workspace. */
   readonly workspaceId?: string
 }
 
 export interface RequestAuthorization {
   readonly headers: Readonly<Record<string, string>>
-  /** Set only for a cookie request, which must carry the session cookie. */
   readonly credentials?: 'include'
 }
 
@@ -34,14 +26,9 @@ export type RequestAuthorizer = (
 ) => Promise<RequestAuthorization>
 
 export interface RequestAuthOptions {
-  /** A workspace token for a session principal; minting is the caller's. */
   readonly getWorkspaceToken: (
     workspaceId: string | undefined
   ) => Promise<string>
-  /**
-   * The Desktop per-installation id, sent as `X-Comfy-Install-Id`; null on
-   * plain web.
-   */
   readonly getInstallId?: () => string | null | undefined
 }
 

@@ -76,8 +76,6 @@ describe('legacy slot link compatibility', () => {
   })
 
   it('disconnects everything when the view is truncated by length', () => {
-    // `length` is a property write rather than an array method, so it reaches
-    // the mutation view through a different trap than the cases above.
     const { source, targets } = fanOut(2)
     const view = source.outputs[0].links!
 
@@ -150,7 +148,6 @@ function autogrowChain(inputCount: number, connectedSlots: number[]) {
   return { graph, source, target }
 }
 
-/** mobcat40/ComfyUI-PromptChain js/lib/order-chain.js:123 `updateInputLabels`. */
 function replaceSlotsWithLabelledCopies(node: LGraphNode) {
   for (const [index, slot] of node.inputs.entries()) {
     if (!slot.name.includes('in_')) continue
@@ -159,7 +156,6 @@ function replaceSlotsWithLabelledCopies(node: LGraphNode) {
   }
 }
 
-/** mobcat40/ComfyUI-PromptChain js/main.js:507 `trimEmptyAutogrowSlots`. */
 function trimEmptyAutogrowSlots(node: LGraphNode) {
   const { inputs } = node
   const autogrow = inputs.filter((input) => input.name.startsWith('inputs.in_'))

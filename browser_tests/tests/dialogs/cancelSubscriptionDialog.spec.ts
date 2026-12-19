@@ -31,9 +31,6 @@ test.describe('CancelSubscription dialog', { tag: '@ui' }, () => {
     await expect(dialog.root).toBeHidden()
   })
 
-  // No billing workspace loads in this environment, so the cancellation waits
-  // for routing, times out and fails instead of cancelling. The success path
-  // is covered in cancelSubscriptionSdkRail.
   test('"Cancel my plan" button fails without claiming success when billing is unavailable', async ({
     comfyPage
   }) => {

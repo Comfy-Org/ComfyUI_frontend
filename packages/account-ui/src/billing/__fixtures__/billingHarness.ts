@@ -1,8 +1,3 @@
-/**
- * A real billing core over a scripted transport: the readers, the lifecycle,
- * and the commands are the ones the package ships, so every composable test
- * exercises the merged API rather than a stand-in for it.
- */
 import { vi } from 'vitest'
 
 import type {
@@ -58,7 +53,6 @@ function credential(
   }
 }
 
-/** The readers and the lifecycle consult only the snapshot and its changes. */
 function outsideBillingContract(member: string) {
   return () => {
     throw new Error(`billing harness session: ${member} is never called`)
@@ -73,7 +67,6 @@ function authenticated(session: AccountCredential): SessionSnapshot {
   }
 }
 
-/** A host whose scope can move, so the readers report a real scope change. */
 function fakeSession() {
   let snapshot = authenticated(credential())
   const listeners = new Set<(next: SessionSnapshot) => void>()
@@ -177,7 +170,6 @@ const PLAN = {
 
 const CATALOG = { current_plan_slug: 'free', plans: [PLAN] }
 
-/** The default card is second, so picking it cannot be picking the first. */
 export const SAVED_CARDS = [
   { brand: 'visa', id: 'pm_1', is_default: false, last4: '4242', type: 'card' },
   { brand: 'amex', id: 'pm_2', is_default: true, last4: '1881', type: 'card' }
@@ -209,7 +201,6 @@ export const NO_RESPONSE: BillingResult<BillingHttpResponse> = {
   code: 'REQUEST_FAILED'
 }
 
-/** What the session transport answers once the scope moved under a request. */
 export const SCOPE_CHANGED: BillingResult<BillingHttpResponse> = {
   status: 'error',
   code: 'SUPERSEDED'
@@ -217,10 +208,8 @@ export const SCOPE_CHANGED: BillingResult<BillingHttpResponse> = {
 
 export type Answer = BillingResult<BillingHttpResponse>
 
-/** A pending answer lets a test settle two reads out of the order they began. */
 type QueuedAnswer = Answer | Promise<Answer>
 
-/** Answers per route are consumed in order; the last one repeats. */
 function fakeTransport() {
   const calls: BillingRequest[] = []
   const queues = new Map<string, QueuedAnswer[]>()
@@ -333,13 +322,11 @@ export function createBillingHarness(options: HarnessOptions = {}) {
     answer,
     routes,
     telemetry,
-    /** Moves the host to another workspace, as the switcher does. */
     moveToWorkspace: (id: string) =>
       host.moveTo({ id, name: 'Team', type: 'team' })
   }
 }
 
-/** Lets every read, the POST, and the first poll cadence settle. */
 export async function settle<T>(result: Promise<T>): Promise<T> {
   await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.maxMs)
   return result

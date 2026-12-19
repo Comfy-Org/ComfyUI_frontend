@@ -29,7 +29,6 @@ function gatedItem(status: 'enabled' | 'disabled', item: GatedItem): MenuItem {
   }
 }
 
-/** Edit, Leave and Delete workspace: the one source for every workspace ⋯ menu. */
 export function useWorkspaceActionMenuItems() {
   const { t } = useI18n()
   const { canEditWorkspace } = useBillingCapabilities()
@@ -84,10 +83,6 @@ export function useWorkspaceActionMenuItems() {
   })
 }
 
-/**
- * Builds the Plan & Credits overflow-menu model: Cancel plan followed by the
- * shared workspace actions.
- */
 export function useWorkspaceMenuItems() {
   const { t } = useI18n()
   const { billingStatus, isFreeTier, subscription } = useBillingContext()

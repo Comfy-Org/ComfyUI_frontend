@@ -44,10 +44,6 @@ interface Props {
   inputId?: string
   items: MaybePaged<FormDropdownItem>
   placeholder?: string
-  /**
-   * If true, allows multiple selections. If a number is provided,
-   * it specifies the maximum number of selections allowed.
-   */
   multiple?: boolean | number
 
   uploadable?: boolean

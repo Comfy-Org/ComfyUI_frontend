@@ -63,12 +63,10 @@ export class SubgraphInputNode
     linkConnector.dragNewFromSubgraphInput(this.subgraph, this, slot)
   }
 
-  /** @inheritdoc */
   override renameSlot(slot: SubgraphInput, name: string): void {
     this.subgraph.renameInput(slot, name)
   }
 
-  /** @inheritdoc */
   override removeSlot(slot: SubgraphInput): void {
     this.subgraph.removeInput(slot)
   }
@@ -111,8 +109,6 @@ export class SubgraphInputNode
     )
   }
 
-  // #region Legacy LGraphNode compatibility
-
   connectByType(
     slot: number,
     target_node: LGraphNode,
@@ -123,8 +119,6 @@ export class SubgraphInputNode
     if (!inputSlot) return
 
     if (slot === -1) {
-      // This indicates a connection is being made from the "Empty" slot.
-      // We need to create a new, concrete input on the subgraph that matches the target.
       const existingNames = this.subgraph.inputs.map((input) => input.name)
       const uniqueName = nextUniqueName(inputSlot.slot.name, existingNames)
       const newSubgraphInput = this.subgraph.addInput(
@@ -158,8 +152,6 @@ export class SubgraphInputNode
     )?.slot
   }
 
-  // #endregion Legacy LGraphNode compatibility
-
   _disconnectNodeInput(
     node: LGraphNode,
     input: INodeInputSlot,
@@ -167,7 +159,6 @@ export class SubgraphInputNode
   ): void {
     const { subgraph } = this
 
-    // Break floating links
     const inputIndex = node.inputs.indexOf(input)
     for (const floatingLink of slotFloatingLinks(
       subgraph,
@@ -196,7 +187,6 @@ export class SubgraphInputNode
       return
     }
 
-    // search in the inputs list for this link
     const index = subgraphInput.linkIds.indexOf(link.id)
     if (index !== -1) {
       subgraphInput.linkIds.splice(index, 1)
@@ -241,7 +231,6 @@ export class SubgraphInputNode
     const [x, y, width, height] = this.boundingRect
     ctx.translate(x, y)
 
-    // Draw top rounded part
     ctx.strokeStyle = this.sideStrokeStyle
     ctx.lineWidth = this.sideLineWidth
     ctx.beginPath()
@@ -253,11 +242,9 @@ export class SubgraphInputNode
       0
     )
 
-    // Straight line to bottom
     ctx.moveTo(width, roundedRadius)
     ctx.lineTo(width, height - roundedRadius)
 
-    // Bottom rounded part
     ctx.arc(
       width - roundedRadius,
       height - roundedRadius,
@@ -267,7 +254,6 @@ export class SubgraphInputNode
     )
     ctx.stroke()
 
-    // Restore context
     ctx.setTransform(transform)
 
     this.drawSlots(ctx, colorContext, fromSlot, editorAlpha)

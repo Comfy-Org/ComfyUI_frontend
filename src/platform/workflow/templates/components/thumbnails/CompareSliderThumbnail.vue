@@ -61,18 +61,10 @@ const isVideoType =
 
 const sliderPosition = ref(SLIDER_START_POSITION)
 
-/**
- * Update slider position from a local mousemove. Scoped to currentTarget so
- * only the hovered card reads its rect — unlike useMouseInElement which
- * attaches a global mousemove listener and fires for every mounted instance.
- */
 function updateSliderPosition(event: MouseEvent) {
   const el = event.currentTarget as HTMLElement
   const rect = el.getBoundingClientRect()
   if (rect.width === 0) return
-  // Clamp to [0, 100] — subpixel rounding or stale rects on hover-in can
-  // push the raw percentage slightly out of range, which would offset the
-  // divider past the container or invert the overlay's clipPath.
   const raw = ((event.clientX - rect.left) / rect.width) * 100
   sliderPosition.value = Math.max(0, Math.min(100, raw))
 }

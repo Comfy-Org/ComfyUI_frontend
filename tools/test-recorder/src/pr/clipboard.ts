@@ -18,7 +18,6 @@ export async function copyToClipboard(
     cmd = 'clip.exe'
     args = []
   } else {
-    // Wayland sessions often ship none of the X11 tools, so try wl-copy too.
     const candidates: [string, string[]][] = process.env.WAYLAND_DISPLAY
       ? [
           ['wl-copy', []],

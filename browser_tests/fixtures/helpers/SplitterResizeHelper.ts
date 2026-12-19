@@ -9,9 +9,7 @@ const NODE_GAP_PX = 1
 const DRAG_DISTANCE_PX = 300
 const BOTTOM_PANEL_DRAG_PX = 100
 
-/** Grab offset inside the fine-pointer hit area, over the adjacent node. */
 export const GRAB_OFFSET_PX = 4
-/** Grab offset inside the coarse-pointer hit area, over the adjacent node. */
 export const COARSE_GRAB_OFFSET_PX = 10
 
 type NodeAnchor = 'titleLeft' | 'center'
@@ -64,7 +62,6 @@ async function expectNodeUnder(
   expect(covered).toBe(true)
 }
 
-/** Asserts a sidebar resize grabbed `grabOffset` px off the handle widens it without dragging the node beside it. */
 export async function expectSidebarResizeLeavesNode(
   comfyPage: ComfyPage,
   grabOffset: number
@@ -104,7 +101,6 @@ export async function expectSidebarResizeLeavesNode(
   expect(await nodeGraphPosition(comfyPage, nodeId)).toEqual(before)
 }
 
-/** Asserts a bottom panel resize grabbed just off the handle grows it without dragging the node under it. */
 export async function expectBottomPanelResizeLeavesNode(comfyPage: ComfyPage) {
   const { bottomPanel } = comfyPage
   await comfyPage.toast.closeToasts()

@@ -7,10 +7,6 @@ interface PromotedHostInput {
   readValue(): unknown
 }
 
-/**
- * The inputs behind a subgraph host's positional `widgets_values`, in the
- * order the host saves them, with each slot's current value.
- */
 export function promotedHostInputs(node: LGraphNode): PromotedHostInput[] {
   return node.inputs.flatMap((input): PromotedHostInput[] => {
     const id = input.widgetId

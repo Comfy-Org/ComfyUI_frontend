@@ -170,8 +170,6 @@ describe('DomWidgets positioning', () => {
     const posAfterFirstFrame = widgetState.pos
     expect(posAfterFirstFrame).toEqual([110, 222])
 
-    // Canvas pan: ds.offset is non-reactive, so the downstream watcher only
-    // fires if widgetState.pos is reassigned (a new array identity).
     canvas.ds.offset[0] = 50
     canvas.ds.offset[1] = 60
     drawFrame(canvas)
@@ -200,8 +198,6 @@ describe('DomWidgets positioning', () => {
     if (!widgetState) throw new Error('Widget state not registered')
     const posAfterFirstFrame = widgetState.pos
 
-    // No pan, no node movement — pos array identity must be preserved
-    // (this is the perf optimization being protected).
     drawFrame(canvas)
     expect(widgetState.pos).toBe(posAfterFirstFrame)
   })

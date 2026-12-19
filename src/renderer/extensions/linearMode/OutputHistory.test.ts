@@ -523,7 +523,6 @@ describe('OutputHistory', () => {
 
       vi.clearAllMocks()
 
-      // Simulate workflow tab switch
       useWorkflowStore().activeWorkflow = fromPartial({
         path: 'workflows/other.json'
       })
@@ -559,12 +558,10 @@ describe('OutputHistory', () => {
 
       vi.clearAllMocks()
 
-      // New media arrives
       mediaRef.value = [makeAsset('a1')]
       allOutputsFn.mockReturnValue([makeResult('a1.png')])
       await nextTick()
 
-      // Selection stays on slot, doesn't jump to history
       expect(selectFirstHistoryFn).not.toHaveBeenCalled()
     })
 
@@ -582,7 +579,6 @@ describe('OutputHistory', () => {
 
       vi.clearAllMocks()
 
-      // a1 disappears — length changes, selected asset is gone
       mediaRef.value = [a2]
       await nextTick()
 
@@ -648,7 +644,6 @@ describe('OutputHistory', () => {
       mountComponent()
       await nextTick()
 
-      // Set selection after mount (mount watcher may reset it)
       useLinearOutputStore().selectedId = 'history:a1:0'
       await nextTick()
 
@@ -735,7 +730,6 @@ describe('OutputHistory', () => {
       mountComponent()
       await nextTick()
 
-      // Mount watcher selects the in-progress item
       expect(useLinearOutputStore().selectedId).toBe('slot:ip1')
 
       pressKey('ArrowRight')

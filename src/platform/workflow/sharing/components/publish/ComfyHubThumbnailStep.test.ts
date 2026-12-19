@@ -76,8 +76,6 @@ describe('ComfyHubThumbnailStep', () => {
       existingThumbnailType: 'image'
     })
 
-    // The image must not leak into the video tab as a preview; the upload
-    // prompt stays visible instead.
     expect(screen.queryByRole('img')).toBeNull()
     expect(screen.getByText('Click to browse or')).toBeTruthy()
   })
@@ -103,8 +101,6 @@ describe('ComfyHubThumbnailStep', () => {
     await user.click(screen.getByTestId('type-video'))
 
     expect(onUpdateThumbnailType).toHaveBeenCalledWith('video')
-    // The uploaded file is cleared, but the existing URL is preserved so
-    // toggling back restores the preview.
     expect(onUpdateThumbnailFile).toHaveBeenCalledWith(null)
     expect(onUpdateThumbnailUrl).not.toHaveBeenCalled()
   })
@@ -135,8 +131,6 @@ describe('ComfyHubThumbnailStep', () => {
     await user.click(screen.getByTestId('type-image'))
 
     expect(onUpdateThumbnailType).toHaveBeenCalledWith('image')
-    // Comparison file inputs reset, but the restored before/after URLs stay
-    // inert so switching back restores the previews.
     expect(onUpdateComparisonBeforeFile).toHaveBeenCalledWith(null)
     expect(onUpdateComparisonAfterFile).toHaveBeenCalledWith(null)
     expect(onUpdateThumbnailUrl).not.toHaveBeenCalled()

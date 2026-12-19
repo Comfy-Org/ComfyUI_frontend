@@ -242,12 +242,10 @@ async function setupRail(page: Page, setup: RailSetup): Promise<RailRoutes> {
   }
 }
 
-/** The SDK transport sends this header; the legacy axios client never does. */
 function idempotencyKey(request: Request): string | undefined {
   return request.headers()['idempotency-key']
 }
 
-/** Settings ▸ Workspace ▸ Plan & Credits. */
 async function openPlanAndCredits(page: Page) {
   await page
     .getByRole('button', { name: /^Settings/ })
@@ -262,7 +260,6 @@ async function openPlanAndCredits(page: Page) {
   return dialog.getByRole('main')
 }
 
-/** A customer coming back to this tab from the hosted page. */
 async function returnToTab(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
 }

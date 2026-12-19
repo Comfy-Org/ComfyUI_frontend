@@ -2,10 +2,8 @@ import { clamp } from 'es-toolkit'
 
 type GridAnchor = { index: number; rowFraction: number; focusY: number }
 
-/** Where the first row starts in the scroll content and the row-plus-gap pitch. */
 type RowGeometry = { rowTop: number; rowPitch: number }
 
-/** The item under `focus` (relative to the scroller's top-left), given the first track's left edge and the track-plus-gap stride, and how far into its row the focus sits. */
 export function anchorAt(
   focus: { x: number; y: number },
   grid: RowGeometry & {
@@ -29,7 +27,6 @@ export function anchorAt(
   }
 }
 
-/** The scroll offset that puts `anchor` back under its focus point after the grid reflows. */
 export function scrollTopFor(
   anchor: GridAnchor,
   cols: number,

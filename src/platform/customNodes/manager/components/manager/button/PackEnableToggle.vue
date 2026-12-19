@@ -86,17 +86,14 @@ const showConflictModal = (skipModalDismissed: boolean) => {
   if (skipModalDismissed) modal_dismissed = false
 
   if (packageConflict.value && !modal_dismissed) {
-    // Check if there's an import failed conflict first
     const hasImportFailed = packageConflict.value.conflicts.some(
       (conflict) => conflict.type === 'import_failed'
     )
     if (hasImportFailed) {
-      // Show import failed dialog instead of general conflict dialog
       showImportFailedDialog(() => {
         markConflictsAsSeen()
       })
     } else {
-      // Show general conflict dialog for other types of conflicts
       showNodeConflictDialog({
         conflictedPackages: [packageConflict.value],
         buttonText: !isEnabled.value

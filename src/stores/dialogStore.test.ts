@@ -24,7 +24,6 @@ describe('dialogStore', () => {
     it('should create dialogs in correct priority order', () => {
       const store = useDialogStore()
 
-      // Create dialogs with different priorities
       store.showDialog({
         key: 'low-priority',
         component: MockComponent,
@@ -48,7 +47,6 @@ describe('dialogStore', () => {
         component: MockComponent
       })
 
-      // Check order: high (2) -> medium (1) -> low (0)
       expect(store.dialogStack.map((d) => d.key)).toEqual([
         'high-priority',
         'medium-priority',
@@ -60,7 +58,6 @@ describe('dialogStore', () => {
     it('should maintain priority order when rising dialogs', () => {
       const store = useDialogStore()
 
-      // Create dialogs with different priorities
       store.showDialog({
         key: 'priority-2',
         component: MockComponent,
@@ -79,20 +76,16 @@ describe('dialogStore', () => {
         priority: 0
       })
 
-      // Try to rise the lowest priority dialog
       store.riseDialog({ key: 'priority-0' })
 
-      // Should still be at the bottom because of its priority
       expect(store.dialogStack.map((d) => d.key)).toEqual([
         'priority-2',
         'priority-1',
         'priority-0'
       ])
 
-      // Rise the medium priority dialog
       store.riseDialog({ key: 'priority-1' })
 
-      // Should be above priority-0 but below priority-2
       expect(store.dialogStack.map((d) => d.key)).toEqual([
         'priority-2',
         'priority-1',
@@ -103,7 +96,6 @@ describe('dialogStore', () => {
     it('should keep high priority dialogs on top when creating new lower priority dialogs', () => {
       const store = useDialogStore()
 
-      // Create a high priority dialog (like manager progress)
       store.showDialog({
         key: 'manager-progress',
         component: MockComponent,
@@ -119,17 +111,14 @@ describe('dialogStore', () => {
       store.showDialog({
         key: 'dialog-3',
         component: MockComponent
-        // Default priority is 1
       })
 
-      // Manager progress should still be on top
       expect(store.dialogStack[0].key).toBe('manager-progress')
 
-      // Check full order
       expect(store.dialogStack.map((d) => d.key)).toEqual([
-        'manager-progress', // priority 2
-        'dialog-3', // priority 1 (default)
-        'dialog-2' // priority 0
+        'manager-progress',
+        'dialog-3',
+        'dialog-2'
       ])
     })
   })
@@ -178,18 +167,15 @@ describe('dialogStore', () => {
         title: 'Original Title'
       })
 
-      // First call should create the dialog
       expect(store.dialogStack).toHaveLength(1)
       expect(store.dialogStack[0].title).toBe('Original Title')
 
-      // Second call with same key should reuse the dialog
       store.showDialog({
         key: 'reusable-dialog',
         component: MockComponent,
-        title: 'New Title' // This should be ignored
+        title: 'New Title'
       })
 
-      // Should still have only one dialog with original title
       expect(store.dialogStack).toHaveLength(1)
       expect(store.dialogStack[0].key).toBe('reusable-dialog')
       expect(store.dialogStack[0].title).toBe('Original Title')
@@ -200,8 +186,6 @@ describe('dialogStore', () => {
       const onClose = vi.fn()
       const onRemoved = vi.fn()
 
-      // priority: 10 pins this dialog at dialogStack[0], the slot the cap
-      // evicts from
       store.showDialog({
         key: 'evicted-dialog',
         component: MockComponent,
@@ -224,8 +208,6 @@ describe('dialogStore', () => {
       })
 
       expect(onRemoved).toHaveBeenCalledTimes(1)
-      // Eviction is not a user close — onClose must not fire (it carries
-      // user-intent side effects like telemetry and "don't show again").
       expect(onClose).not.toHaveBeenCalled()
       expect(store.isDialogOpen('evicted-dialog')).toBe(false)
       expect(store.dialogStack).toHaveLength(10)
@@ -282,8 +264,6 @@ describe('dialogStore', () => {
         priority: 10,
         dialogComponentProps: {
           onRemoved: originalRemoved,
-          // Overflow the cap so closing `target` evicts `target` itself, and
-          // its onRemoved reopens the key before closeDialog looks it up.
           onClose: () => {
             for (let i = 0; i < 10; i++) {
               store.showDialog({ key: `filler-${i}`, component: MockComponent })

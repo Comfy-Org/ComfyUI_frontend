@@ -1,8 +1,3 @@
-/**
- * The session and transport fakes every billing reader suite builds on. A
- * suite keeps what only it needs — its payloads, and the session transitions
- * it drives — so that only the shared contract lives here.
- */
 import { vi } from 'vitest'
 
 import type { SessionClient, SessionSnapshot } from '#/core/session'
@@ -36,11 +31,6 @@ export function authenticated(session: AccountCredential): SessionSnapshot {
   }
 }
 
-/**
- * The two members a reader is allowed to reach for. Anything else is left
- * undefined at runtime rather than quietly answered, so reaching past them
- * fails the test that does it.
- */
 export type SessionFake = Pick<SessionClient, 'getSnapshot' | 'subscribe'>
 
 export function httpOk(
@@ -64,7 +54,6 @@ export function httpStatus(status: number): BillingResult<BillingHttpResponse> {
   }
 }
 
-/** A transport that answers each call from the queue, then repeats the last. */
 export function fakeTransport(answers: BillingResult<BillingHttpResponse>[]) {
   const calls: BillingRequest[] = []
   let index = 0

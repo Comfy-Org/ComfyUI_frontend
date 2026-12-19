@@ -1,8 +1,6 @@
 import { spawn as nodeSpawn } from 'node:child_process'
 import type { AgentCliAdapter } from '../checks/agentCli'
 
-// Agent CLIs routinely take several minutes on a convention pass — the old
-// 3-minute budget produced spurious timeouts on real recordings.
 const TIMEOUT_MS = 600_000
 const PROGRESS_INTERVAL_MS = 5_000
 
@@ -27,9 +25,7 @@ interface RefactorOptions {
   adapter: AgentCliAdapter
   specPath: string
   projectRoot: string
-  /** Called every few seconds while the agent works, with elapsed ms. */
   onProgress?: (elapsedMs: number) => void
-  /** Injectable for tests; defaults to a real spawn-backed runner. */
   spawn?: Spawner
 }
 
@@ -37,7 +33,6 @@ interface RefactorResult {
   ran: boolean
   timedOut?: boolean
   error?: string
-  /** Plain-language description of what the agent changed, when it gave one. */
   summary?: string
 }
 
@@ -114,11 +109,6 @@ export function parseChangeSummary(stdout: string): string | undefined {
   return summary || undefined
 }
 
-/**
- * Hands the recorded spec to a local coding-agent CLI for a one-shot
- * convention pass. The caller is responsible for getting the user's consent
- * first — this never runs silently.
- */
 export async function runAgentRefactor(
   options: RefactorOptions
 ): Promise<RefactorResult> {

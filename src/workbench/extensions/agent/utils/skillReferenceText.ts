@@ -11,8 +11,6 @@ import type {
   WorkflowReference
 } from '@/workbench/extensions/agent/types/workflowReference'
 
-// encodeURIComponent throws on an unpaired UTF-16 surrogate. The ES2023 lib
-// has no String#toWellFormed, so this applies the same U+FFFD replacement.
 const LONE_SURROGATE =
   /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g
 
@@ -29,7 +27,6 @@ export function parseSkillReferenceText(
   workflowReferences: WorkflowReference[] = []
 ): PromptSnapshot {
   for (const match of content.matchAll(
-    // Tolerates a legacy `&id`; skills resolve by name.
     /(\[Use the saved skill \/([A-Za-z0-9._-]+)\]\(skill:\/\/\2\?description=([^\s)&]*))(?:&id=[A-Za-z0-9_-]{1,128})?\)/g
   )) {
     const [, canonical, name] = match

@@ -3,7 +3,6 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 const PRODUCTION_FORBIDDEN_MOCK_ASSET_SENTINEL =
   'COMFY_PRODUCTION_FORBIDDEN_MOCK_ASSET_SENTINEL'
 
-// 🎭 OBVIOUSLY FAKE MOCK DATA - DO NOT USE IN PRODUCTION! 🎭
 const fakeFunnyModelNames = [
   '🎯_totally_real_model_v420.69',
   '🚀_definitely_not_fake_v999',
@@ -50,7 +49,6 @@ const obviouslyFakeDescriptions = [
   '🎲 RANDOM MOCK: Generates random fake stuff for your demo pleasure'
 ]
 
-// API-compliant tag structure: first tag must be root (models/input/output), second is category
 const modelCategories = ['checkpoints', 'loras', 'embeddings', 'vae']
 const baseModels = ['sd15', 'sdxl', 'sd35']
 const fileExtensions = ['.safetensors', '.ckpt', '.pt']
@@ -84,7 +82,6 @@ function generateFakeAssetHash(): string {
   return hash
 }
 
-// 🎭 CREATES OBVIOUSLY FAKE ASSETS FOR DEMO/TEST PURPOSES ONLY! 🎭
 export function createMockAssets(count: number = 20): AssetItem[] {
   return Array.from({ length: count }, (_, index) => {
     const category = getRandomElement(modelCategories)
@@ -94,7 +91,7 @@ export function createMockAssets(count: number = 20): AssetItem[] {
     const sizeInBytes = getRandomNumber(
       500 * 1024 * 1024,
       8 * 1024 * 1024 * 1024
-    ) // 500MB to 8GB
+    )
     const createdAt = getRandomISODate()
     const updatedAt = createdAt
     const lastAccessTime = getRandomISODate()
@@ -109,9 +106,9 @@ export function createMockAssets(count: number = 20): AssetItem[] {
       size: sizeInBytes,
       mime_type: mimeType,
       tags: [
-        'models', // Root tag (required first)
-        category, // Category tag (required second for models)
-        'fake-data', // Obviously fake tag
+        'models',
+        category,
+        'fake-data',
         ...(Math.random() > 0.5 ? ['demo-mode'] : ['test-only']),
         ...(Math.random() > 0.7 ? ['obviously-mock'] : [])
       ],
@@ -132,7 +129,6 @@ export function createMockAssets(count: number = 20): AssetItem[] {
 
 export const mockAssets = createMockAssets(20)
 
-// 🧪 Test helpers for edge cases - built on mock asset foundation
 export function createAssetWithoutExtension() {
   const asset = createMockAssets(1)[0]
   asset.name = 'model_no_extension'

@@ -2,10 +2,7 @@ import type { IImageCropWidget } from '@comfyorg/graph-model/widgets'
 import { BaseWidget } from './BaseWidget'
 import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'
 
-/**
- * Widget for displaying an image crop preview.
- * This widget only has a Vue implementation.
- */
+/** This widget only has a Vue implementation. */
 export class ImageCropWidget
   extends BaseWidget<IImageCropWidget>
   implements IImageCropWidget
@@ -14,7 +11,5 @@ export class ImageCropWidget
     this.drawVueOnlyWarning(ctx, options, 'ImageCrop')
   }
 
-  onClick(_options: WidgetEventOptions): void {
-    // This widget only has a Vue implementation
-  }
+  onClick(_options: WidgetEventOptions): void {}
 }

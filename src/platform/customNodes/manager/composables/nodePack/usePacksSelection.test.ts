@@ -62,7 +62,6 @@ describe('usePacksSelection', () => {
       const { installedPacks } = usePacksSelection(nodePacks)
       expect(installedPacks.value).toHaveLength(1)
 
-      // Add more packs
       nodePacks.value = [
         createMockPack('pack1'),
         createMockPack('pack2'),
@@ -322,17 +321,15 @@ describe('usePacksSelection', () => {
       expect(installedPacks.value).toHaveLength(0)
       expect(notInstalledPacks.value).toHaveLength(2)
 
-      // Simulate installing pack1
       installationStatus.pack1 = true
-      nodePacks.value = [...nodePacks.value] // Trigger reactivity
+      nodePacks.value = [...nodePacks.value]
 
       expect(selectionState.value).toBe('mixed')
       expect(installedPacks.value).toHaveLength(1)
       expect(notInstalledPacks.value).toHaveLength(1)
 
-      // Simulate installing pack2
       installationStatus.pack2 = true
-      nodePacks.value = [...nodePacks.value] // Trigger reactivity
+      nodePacks.value = [...nodePacks.value]
 
       expect(selectionState.value).toBe('all-installed')
       expect(installedPacks.value).toHaveLength(2)

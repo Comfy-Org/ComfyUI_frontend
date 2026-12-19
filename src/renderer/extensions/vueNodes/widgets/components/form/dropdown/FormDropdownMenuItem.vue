@@ -122,7 +122,6 @@ function handleVideoLoad(event: Event) {
             layout === 'list',
           'flex-row rounded-lg text-left hover:bg-muted':
             layout === 'list-small',
-          // selection
           'ring-2 ring-muted-foreground': layout === 'list' && selected
         },
         candidate && !selected && layout !== 'grid' && 'bg-muted'
@@ -130,7 +129,6 @@ function handleVideoLoad(event: Event) {
     "
     @click="handleClick"
   >
-    <!-- Image -->
     <div
       v-if="layout !== 'list-small'"
       ref="mediaContainerRef"
@@ -143,14 +141,12 @@ function handleVideoLoad(event: Event) {
             'w-16 shrink-0 rounded-l-lg': layout === 'list',
             'rounded-sm group-hover/item:scale-108 group-active/item:scale-95':
               layout === 'grid',
-            // selection
             'ring-2 ring-muted-foreground':
               layout === 'grid' && (selected || candidate)
           }
         )
       "
     >
-      <!-- Selected Icon -->
       <div
         v-if="selected"
         :aria-label="t('g.selected')"

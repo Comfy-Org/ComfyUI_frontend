@@ -31,7 +31,6 @@ function searchMessage(label: string, pick: ModelPickTarget | undefined) {
     : `Searched the model library for "${label}" and found no matching model.`
 }
 
-/** The Ask agent context for a model search; a node pick lets the agent finish it. */
 export function modelSearchAgentContext(
   query: string,
   target: ModelSearchTarget = {}
@@ -55,7 +54,6 @@ export function modelSearchAgentContext(
   })
 }
 
-/** The model search row and link copy: download it, or find a similar one on Cloud. */
 export const MODEL_SEARCH_ROW_KEYS = entryPointRowKeys(
   'model_search',
   isCloud ? 'cloud' : 'local'

@@ -183,7 +183,6 @@ function nextHostDownload(
 
 type DownloadControl = 'pauseDownload' | 'resumeDownload' | 'cancelDownload'
 
-/** Desktop 2 model downloads, mirrored by destination wherever they started. */
 export const useMissingModelDownloadStore = defineStore(
   'missingModelDownload',
   () => {

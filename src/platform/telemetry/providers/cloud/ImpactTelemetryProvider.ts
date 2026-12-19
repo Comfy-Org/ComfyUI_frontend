@@ -13,10 +13,6 @@ const IMPACT_SCRIPT_URL =
 const IMPACT_QUEUE_NAME = 'ire'
 const EMPTY_CUSTOMER_VALUE = ''
 
-/**
- * Impact telemetry provider.
- * Initializes the Impact queue globals and loads the runtime script.
- */
 export class ImpactTelemetryProvider implements TelemetryProvider {
   private initialized = false
   private stores: {
@@ -76,9 +72,7 @@ export class ImpactTelemetryProvider implements TelemetryProvider {
       try {
         const url = new URL(path, window.location.origin)
         return url.search
-      } catch {
-        // Fall through to manual parsing.
-      }
+      } catch {}
     }
 
     const queryIndex = path.indexOf('?')
@@ -90,7 +84,6 @@ export class ImpactTelemetryProvider implements TelemetryProvider {
 
     const { customerId, customerEmail } = this.resolveCustomerIdentity()
     const normalizedEmail = normalizeEmail(customerEmail)
-    // Impact's Identify spec requires customerEmail to be sent as a SHA1 hash.
     const hashedEmail = normalizedEmail
       ? await this.hashSha1(normalizedEmail)
       : EMPTY_CUSTOMER_VALUE

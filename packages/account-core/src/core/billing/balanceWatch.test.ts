@@ -16,7 +16,6 @@ const FULL_RUN_MS = BALANCE_WATCH_RETRY_GAPS_MS.reduce<number>(
   0
 )
 
-/** Answers are consumed in order; the last one repeats. */
 function fakeCredits(answers: (number | 'error')[]) {
   const readAt: number[] = []
   const read = vi.fn(async (): Promise<BillingResult<CreditsSnapshot>> => {

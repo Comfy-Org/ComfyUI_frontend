@@ -29,9 +29,6 @@ export function useSettingSearch() {
 
   watch(searchQuery, () => (searchInProgress.value = true))
 
-  /**
-   * Settings categories that contains at least one setting in search results.
-   */
   const searchResultsCategories = computed<Set<string>>(() => {
     return new Set(
       filteredSettingIds.value.map(
@@ -40,21 +37,12 @@ export function useSettingSearch() {
     )
   })
 
-  /**
-   * Check if the search query is empty
-   */
   const queryIsEmpty = computed(() => searchQuery.value.length === 0)
 
-  /**
-   * Check if we're in search mode
-   */
   const inSearch = computed(
     () => !queryIsEmpty.value && !searchInProgress.value
   )
 
-  /**
-   * Handle search functionality
-   */
   const handleSearch = (query: string, navItems?: SearchableNavItem[]) => {
     matchedNavItemKeys.value = new Set()
 
@@ -66,7 +54,6 @@ export function useSettingSearch() {
     const queryLower = query.toLocaleLowerCase()
     const allSettings = Object.values(settingStore.settingsById)
     const filteredSettings = allSettings.filter((setting) => {
-      // Filter out hidden and deprecated settings, just like in normal settings tree
       if (
         setting.type === 'hidden' ||
         setting.deprecated ||
@@ -115,9 +102,6 @@ export function useSettingSearch() {
     searchInProgress.value = false
   }
 
-  /**
-   * Get search results grouped by category
-   */
   const getSearchResults = (
     activeCategory: SettingTreeNode | null
   ): ISettingGroup[] => {

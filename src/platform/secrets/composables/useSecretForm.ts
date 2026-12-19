@@ -26,7 +26,6 @@ import type {
 interface SecretFormState {
   name: string
   secretValue: string
-  // Free-form string: the set of selectable providers is server-driven.
   provider: string | null
 }
 
@@ -43,8 +42,6 @@ interface ProviderOption {
   disabled: boolean
 }
 
-// A json_file credential (e.g. a Vertex service-account key) must be a JSON
-// object, so scalars and arrays are rejected even though they parse.
 function isJsonObject(value: string): boolean {
   try {
     const parsed: unknown = JSON.parse(value)
@@ -56,8 +53,6 @@ function isJsonObject(value: string): boolean {
   }
 }
 
-// Service-account keys are only a few KB; cap uploads well above that so a huge
-// file can't be read into memory or block the main thread on JSON.parse.
 const MAX_JSON_FILE_BYTES = 1024 * 1024
 
 interface UseSecretFormOptions {
@@ -83,7 +78,6 @@ export function useSecretForm(options: UseSecretFormOptions) {
   const loading = ref(false)
   const apiErrorCode = ref<SecretErrorCode | null>(null)
   const apiErrorMessage = ref<string | null>(null)
-  // Name of the uploaded credential file (json_file providers), for display.
   const fileName = ref('')
   const selectedCredentialType = ref<SecretCredentialType | null>(null)
 
@@ -99,7 +93,6 @@ export function useSecretForm(options: UseSecretFormOptions) {
     provider: ''
   })
 
-  // The server-returned provider metadata keyed by id.
   const providerInfoById = computed(() => {
     const map = new Map<string, SecretProviderInfo>()
     for (const info of toValue(availableProviders) ?? []) map.set(info.id, info)
@@ -107,14 +100,6 @@ export function useSecretForm(options: UseSecretFormOptions) {
   })
 
   const providerOptions = computed<ProviderOption[]>(() => {
-    // Which provider ids to render:
-    // - edit mode: the field is disabled; show the defaults plus the stored
-    //   provider so the disabled selector can display its label/logo.
-    // - create + list not yet loaded (null): show the defaults as a sensible
-    //   placeholder while the request is in flight.
-    // - create + list loaded: render exactly what the server returned, so
-    //   providers added server-side (e.g. runway/gemini) appear with no FE
-    //   change and providers omitted server-side do not appear.
     const available = toValue(availableProviders)
     let ids: string[]
     if (mode === 'edit') {
@@ -169,8 +154,6 @@ export function useSecretForm(options: UseSecretFormOptions) {
       )?.input_type ?? 'text'
   )
 
-  // Once the server allowlist resolves, drop a selection the resolved list no
-  // longer offers so the user cannot submit an unlisted provider.
   watch(providerOptions, (resolvedOptions) => {
     if (
       form.provider &&
@@ -180,8 +163,6 @@ export function useSecretForm(options: UseSecretFormOptions) {
     }
   })
 
-  // Provider-specific help text when the selected provider defines it, else the
-  // generic hint. Sourced from the presentational registry, not the server.
   const providerHelp = computed(() =>
     t(getProviderHelpKey(form.provider ?? undefined) ?? 'secrets.providerHint')
   )
@@ -218,9 +199,6 @@ export function useSecretForm(options: UseSecretFormOptions) {
     apiErrorMessage.value = null
   }
 
-  // Bumped whenever a read is started or invalidated (by a provider change), so
-  // a slow read that resolves after the user has moved on is discarded instead
-  // of overwriting the current field.
   let latestFileReadId = 0
 
   async function loadSecretFromFile(file: File | null) {
@@ -242,9 +220,6 @@ export function useSecretForm(options: UseSecretFormOptions) {
     }
   }
 
-  // Switching providers discards any entered or uploaded credential so a value
-  // captured for one provider (e.g. an uploaded JSON key) can't be submitted
-  // under another, and invalidates any in-flight file read.
   watch(
     () => form.provider,
     () => {

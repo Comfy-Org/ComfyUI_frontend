@@ -45,7 +45,6 @@ function singlePixel(pixel: [number, number, number]): Buffer {
   return deflateSync(Buffer.from([0, ...pixel]), { level: 1 })
 }
 
-/** A decodable 1x1 PNG carrying the given ComfyUI metadata. */
 export function createWorkflowBearingPng(
   metadata: { workflow?: unknown; prompt?: unknown },
   options: { pixel?: [number, number, number] } = {}

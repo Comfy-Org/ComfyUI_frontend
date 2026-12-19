@@ -16,9 +16,7 @@ type WidgetFormRefusal =
 
 export interface WidgetFormOptions {
   serializeWidgets?: boolean
-  /** True when the payload was replayed from a previous save rather than built here. */
   replayed: boolean
-  /** True when the node uses core's base serialization implementations. */
   coreIsLastWriter: boolean
 }
 
@@ -84,12 +82,6 @@ function addressableOrder(
   return { order }
 }
 
-/**
- * Checks positional-array provenance: identity, cardinality and names. The caller must establish
- * that the name/value correspondence did not change after core produced the values, and must
- * pass as `producedValues` the array core built before the extension hook ran; passing the final
- * array makes the identity check vacuous.
- */
 export function proveWidgetForm(
   widgets: readonly WidgetForFormProof[] | undefined,
   serialised: { widgets_values?: unknown },
@@ -113,7 +105,6 @@ export function proveWidgetForm(
   return { provable: true, refusal: null, order: addressed.order }
 }
 
-/** True when object-shaped widget values have no form that interprets them. */
 export function needsFormButHasNone(serialised: {
   widgets_values?: unknown
   widgets_values_form?: unknown

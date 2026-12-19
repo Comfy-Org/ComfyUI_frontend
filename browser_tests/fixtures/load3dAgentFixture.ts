@@ -26,8 +26,6 @@ const WORKFLOW_ID = 'a81718a4-02ae-41e6-ae85-c33b7bb880f6'
 const NODE_ID = '1'
 const PANEL_MOUNT_TIMEOUT = 30_000
 
-// The backend's Load3D definition, in `widgets_values` order; the host applier
-// rejects a `set_widget` naming anything outside this list.
 const LOAD3D_CATALOG: WidgetCatalog = {
   types: {
     Load3D: { widget_order: ['model_file', 'image', 'width', 'height'] },
@@ -35,10 +33,8 @@ const LOAD3D_CATALOG: WidgetCatalog = {
   }
 }
 
-// The prompt names a capture as `threed/<upload name> [temp]`.
 const PROMPT_IMAGE_REF = /^threed\/(.+) \[temp\]$/
 
-/** Model files the fixture serves from `browser_tests/assets/3d`. */
 type AgentModelFile = 'cube.obj' | 'workflow.glb'
 
 const MODEL_ASSETS: Record<AgentModelFile, string> = {
@@ -47,14 +43,10 @@ const MODEL_ASSETS: Record<AgentModelFile, string> = {
 }
 
 interface Load3dCapture {
-  /** The `image` reference the queued prompt carried for the Load3D node. */
   promptImage: string
-  /** The PNG the viewer uploaded under that reference. */
   imageBytes: Uint8Array
 }
 
-// The seed the host holds: the checked-in Load3D workflow with its widgets
-// stored by name, so nothing here depends on positional order.
 function seedWorkflow(): WorkflowJSON {
   const { extra, ...parsed } = zComfyWorkflow.parse(load3dWorkflow)
   const load3dNodes = parsed.nodes.map((node) => ({
@@ -86,7 +78,6 @@ function seedWorkflow(): WorkflowJSON {
       widgets_values: {}
     }
   ]
-  // The workflow schema allows `extra: null`; the multi-player seed does not.
   return {
     ...parsed,
     extra: extra ?? undefined,
@@ -125,12 +116,6 @@ async function uploadedImageBytes(request: Request): Promise<Uint8Array> {
   return new Uint8Array(await image.arrayBuffer())
 }
 
-/**
- * One Load3D node bound to an agent workflow, driven the way production is:
- * the panel opens the agent's tab, the follower subscribes over the agent socket, and the
- * fake host applies recorded `set_widget` ops that reach the node through the
- * doc frames the real client parses.
- */
 class Load3dAgentHarness {
   readonly viewer: Load3DHelper
 
@@ -153,20 +138,17 @@ class Load3dAgentHarness {
     await this.mockLoad3dIo()
     await this.hostSocket.install()
     await bootAgentApp(this.page, agentFlag, {
-      // Only the Vue node renderer projects follower edits onto the canvas.
       settings: {
         'Comfy.VueNodes.Enabled': true,
         'Comfy.Graph.CanvasInfo': false,
         'Comfy.Canvas.SelectionToolbox': true
       },
-      // The node materializes from the black-box backend's Load3D definition.
       objectInfo: 'server'
     })
     await new AgentPanel(this.page).open()
     await expect(this.page.locator('#agent-panel-root')).toBeVisible({
       timeout: PANEL_MOUNT_TIMEOUT
     })
-    // The agent announces its tab; the panel opens it and binds the follower.
     this.hostSocket.send({
       type: 'agent_active_tab',
       data: { workflow_id: WORKFLOW_ID, name: 'Load3D preview' }
@@ -176,10 +158,6 @@ class Load3dAgentHarness {
     await expect(this.viewer.canvas).toBeVisible()
   }
 
-  /**
-   * The agent sets `model_file`; the value travels as a host doc frame. The
-   * envelope (`op_id`, actor, version) is minted by the host, as on the wire.
-   */
   setModelFromAgent(model: AgentModelFile): void {
     const widgets = this.host.graph().nodes[NODE_ID]?.widgets
     const old =
@@ -196,7 +174,6 @@ class Load3dAgentHarness {
     this.hostSocket.send(this.host.apply([op]))
   }
 
-  /** Waits until the node's `model_file` widget shows `model`. */
   async expectModel(model: AgentModelFile): Promise<void> {
     await expect
       .poll(() =>
@@ -236,7 +213,6 @@ class Load3dAgentHarness {
     expect(this.host.link(9)).toEqual(expected)
   }
 
-  /** Clicks Queue and resolves once the prompt for it has been posted. */
   private async queuePrompt(): Promise<unknown> {
     const posted = this.nextPrompt()
     await this.page.getByTestId(TestIds.topbar.queueButton).click()
@@ -252,7 +228,6 @@ class Load3dAgentHarness {
     return request.postDataJSON()
   }
 
-  /** Reads the capture the last queued prompt carried and its uploaded bytes. */
   private async captureFor(promptBody: unknown): Promise<Load3dCapture> {
     const promptImage = promptImageRef(promptBody)
     const name = PROMPT_IMAGE_REF.exec(promptImage)?.[1]
@@ -264,7 +239,6 @@ class Load3dAgentHarness {
     return { promptImage, imageBytes: await uploadedImageBytes(upload) }
   }
 
-  /** Queues a prompt and returns the capture it carried. */
   async capture(): Promise<Load3dCapture> {
     return this.captureFor(await this.queuePrompt())
   }

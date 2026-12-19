@@ -10,12 +10,6 @@ import {
 import { tagSentryStaleChunkCause } from './sentryStaleChunkCause'
 import { addVueDirectiveDiagnostics } from './vueDirectiveErrorDiagnostics'
 
-/**
- * Groups a `WorkspaceApiError` by what failed rather than where it was
- * caught, so each endpoint and server response gets its own Sentry issue.
- * Errors without an `operation`, such as SDK operation refusals, keep Sentry's
- * default grouping.
- */
 function groupWorkspaceApiError(
   event: ErrorEvent,
   hint: EventHint

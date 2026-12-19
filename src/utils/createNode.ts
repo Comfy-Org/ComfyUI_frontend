@@ -7,12 +7,6 @@ import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import { useNodeZIndex } from '@/renderer/extensions/vueNodes/composables/useNodeZIndex'
 import { isSelectOnly } from '@/utils/litegraphUtil'
 
-/**
- * Extract & Promisify Litegraph.createNode to allow for positioning
- * @param canvas
- * @param name
- * @param source node-add telemetry source
- */
 export async function createNode(
   canvas: LGraphCanvas,
   name: string,

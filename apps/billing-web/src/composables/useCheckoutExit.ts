@@ -22,7 +22,6 @@ const backsOutToPlatformPlans = (arrival: BillingEntry) =>
   arrival.product === 'platform' &&
   CLOUD_RETURN_TARGETS.includes(arrival.returnTo)
 
-/** Where a full-page checkout leaves to; Close in a handoff tab only ever closes it. */
 export function useCheckoutExit(page: Readonly<Ref<CheckoutPage>>) {
   const { entry } = useBillingEntry()
   const billedWorkspace = useBilledWorkspace()

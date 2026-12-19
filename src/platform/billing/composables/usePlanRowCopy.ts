@@ -6,7 +6,6 @@ import { isCloud } from '@/platform/distribution/types'
 
 const k = 'workspacePanel.billingTab.plan'
 
-/** The Billing tab plan row strings in the app locale. */
 export function usePlanRowCopy() {
   const { t } = useI18n()
   return computed<PlanRowCopy>(() => ({

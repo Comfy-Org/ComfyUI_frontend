@@ -45,8 +45,6 @@ class FakeWorker {
 
   postMessage(message: WorkerRequest, transfer: Transferable[] = []) {
     if (onPostMessage?.(message) === 'drop') return
-    // Real structured clone: detaches transferred buffers and throws
-    // DataCloneError when a buffer was already transferred.
     structuredClone(message, { transfer })
     const response = message.cmd === 'init' ? 'initComplete' : 'executeComplete'
     queueMicrotask(() =>
@@ -70,8 +68,6 @@ describe('MeshModelAdapter OBJ worker loading', () => {
   beforeEach(() => {
     workers = []
     onPostMessage = null
-    // wwobjloader2 is loaded untransformed in vitest, so its Vite-only
-    // import.meta.env.DEV default-URL lookup has to be bypassed.
     vi.spyOn(OBJLoader2Parallel, 'getModuleWorkerDefaultUrl').mockReturnValue(
       new URL('file:///worker.js')
     )

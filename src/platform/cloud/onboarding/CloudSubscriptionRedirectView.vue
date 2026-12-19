@@ -26,7 +26,6 @@ function isBillingCycle(value: string): value is BillingCycle {
   return value === 'monthly' || value === 'yearly'
 }
 
-// Only paid personal tiers can be checked out via this redirect.
 function isCheckoutTierKey(value: string): value is CheckoutTierKey {
   return ['standard', 'creator', 'pro'].includes(value)
 }

@@ -16,13 +16,11 @@ export function useLazyPagination<T>(
   const isLoading = ref(false)
   const loadedPages = shallowRef(new Set<number>([]))
 
-  // Get reactive items array
   const itemsArray = computed(() => {
     const itemData = 'value' in items ? items.value : items
     return Array.isArray(itemData) ? itemData : []
   })
 
-  // Simulate pagination by slicing the items
   const paginatedItems = computed(() => {
     const itemData = itemsArray.value
     if (itemData.length === 0) {
@@ -63,9 +61,6 @@ export function useLazyPagination<T>(
     const loadedPagesArray = Array.from(loadedPages.value)
     const nextPage = Math.max(...loadedPagesArray, 0) + 1
 
-    // Simulate network delay
-    // await new Promise((resolve) => setTimeout(resolve, 5000))
-
     const newLoadedPages = new Set(loadedPages.value)
     newLoadedPages.add(nextPage)
     loadedPages.value = newLoadedPages
@@ -73,7 +68,6 @@ export function useLazyPagination<T>(
     isLoading.value = false
   }
 
-  // Initialize with first page
   watch(
     () => itemsArray.value.length,
     (length) => {
@@ -89,7 +83,6 @@ export function useLazyPagination<T>(
     loadedPages.value = new Set([])
     isLoading.value = false
 
-    // Immediately load first page if we have items
     const itemData = itemsArray.value
     if (itemData.length > 0) {
       loadedPages.value = new Set([1])

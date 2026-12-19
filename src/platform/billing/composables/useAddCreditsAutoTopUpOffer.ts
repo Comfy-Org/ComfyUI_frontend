@@ -70,7 +70,6 @@ function cachedDefaultCard(): DefaultCardRead {
   return methods ? defaultCardRead(methods) : { kind: 'pending' }
 }
 
-/** Starts the reads the Add credits dialog's auto top-up offer renders from, so the dialog opens with them settled. */
 export function usePrefetchAddCreditsAutoTopUpOffer() {
   const { flags } = useFeatureFlags()
   const { autoTopUpEnabled, canManageAutoTopUp } = useBillingCapabilities()
@@ -96,7 +95,6 @@ export function usePrefetchAddCreditsAutoTopUpOffer() {
   )
 }
 
-/** The Add credits dialog's auto top-up offer from served facts: the checkbox only with `billing_auto_top_up_at_checkout_enabled`, served to Cloud or to a local web handoff, and a settled saved-cards read, else just the already-on line. */
 export function useAddCreditsAutoTopUpOffer() {
   const { flags } = useFeatureFlags()
   const offersCheckbox = () =>

@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useReleaseService } from '@/platform/updates/common/releaseService'
 
-// Hoist the mock to avoid hoisting issues
 const mockAxiosInstance = vi.hoisted(() => ({
   get: vi.fn()
 }))
@@ -223,7 +222,7 @@ describe('useReleaseService', () => {
       const result = await service.getReleases({ project: 'comfyui' })
 
       expect(result).toBeNull()
-      expect(service.error.value).toContain('Request aborted') // Abort errors are handled
+      expect(service.error.value).toContain('Request aborted')
     })
 
     it('should handle non-Error objects', async () => {
@@ -253,12 +252,10 @@ describe('useReleaseService', () => {
     })
 
     it('should reset error state on new request', async () => {
-      // First request fails
       mockAxiosInstance.get.mockRejectedValueOnce(new Error('First error'))
       await service.getReleases({ project: 'comfyui' })
       expect(service.error.value).toBe('Failed to get releases: First error')
 
-      // Second request succeeds
       mockAxiosInstance.get.mockResolvedValueOnce({ data: mockReleases })
       await service.getReleases({ project: 'comfyui' })
       expect(service.error.value).toBeNull()

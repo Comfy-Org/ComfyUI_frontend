@@ -8,7 +8,6 @@ interface ElementCountMismatch {
   foundElements: number
 }
 
-/** Rules whose found element count is above or below the known one; a rule absent from one side counts zero there. */
 export function compareViolationCounts(
   known: ElementCounts,
   found: ElementCounts

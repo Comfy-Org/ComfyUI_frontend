@@ -7,7 +7,6 @@ import {
 } from './pushedMessageGate'
 import type { PushedMessageDeps, PushedMessageGate } from './pushedMessageGate'
 
-/** Message ID a floating survey uses in the slot and in lifecycle events. */
 export function surveyMessageId(featureId: string): string {
   return `survey:${featureId}`
 }
@@ -25,7 +24,6 @@ function surveyMessage(featureId: string): MessageEnvelope {
   }
 }
 
-/** Allows the wanted floating survey only while it holds the pushed slot. */
 export function gateSurveyDelivery(
   wanted: WatchSource<string | null>,
   deps: PushedMessageDeps

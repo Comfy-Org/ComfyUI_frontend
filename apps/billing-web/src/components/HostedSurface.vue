@@ -13,7 +13,6 @@ import { returnToHost } from '@/entry/returnToHost'
 import { useBilledScope } from '@/session/billingWebAuth'
 import { reportReturnClicked } from '@/telemetry/webReturnTelemetry'
 
-/** What the trip back should say, when the surface has a result to report. */
 const { returnResult } = defineProps<{ returnResult?: BillingReturn }>()
 
 const { t } = useI18n()
@@ -24,7 +23,6 @@ const billedWorkspace = useBilledWorkspace()
 
 const title = computed(() => coded('title', entry.value?.intent))
 
-/** Which workspace is being billed, when the session names one. */
 const workspaceLabel = computed(() =>
   session.value
     ? t('hosted.workspace.current', { name: session.value.workspace.name })

@@ -45,11 +45,6 @@ export function canCreateNodeForAsset(asset: ModelBrowserAsset): boolean {
   )
 }
 
-/**
- * Resolves an asset item to the node provider and filename needed to add a
- * model loader node. Validation failures return error results rather than
- * throwing, so callers can degrade gracefully in UI contexts.
- */
 export function resolveModelNodeFromAsset(
   asset: ModelBrowserAsset
 ): Result<ResolvedModelNode, ResolveModelNodeError> {

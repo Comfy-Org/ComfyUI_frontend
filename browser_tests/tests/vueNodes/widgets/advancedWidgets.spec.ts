@@ -10,8 +10,6 @@ const FLOAT_SOURCE_POSITION_LEFT_OF_NODE = { x: 100, y: 200 }
 
 test.describe('Advanced Widget Visibility', { tag: '@vue-nodes' }, () => {
   test.beforeEach(async ({ comfyPage }) => {
-    // Add a ModelSamplingFlux node which has both advanced (max_shift,
-    // base_shift) and non-advanced (width, height) widgets.
     await comfyPage.page.evaluate(() => {
       const node = window.LiteGraph!.createNode('ModelSamplingFlux')!
       node.pos = [500, 200]
@@ -45,16 +43,13 @@ test.describe('Advanced Widget Visibility', { tag: '@vue-nodes' }, () => {
     const node = getNode(comfyPage)
     const widgets = getWidgets(comfyPage)
 
-    // Non-advanced widgets (width, height) should be visible
     await expect(widgets).toHaveCount(2)
     await expect(node.getByLabel('width', { exact: true })).toBeVisible()
     await expect(node.getByLabel('height', { exact: true })).toBeVisible()
 
-    // Advanced widgets should not be rendered
     await expect(node.getByLabel('max_shift', { exact: true })).toBeHidden()
     await expect(node.getByLabel('base_shift', { exact: true })).toBeHidden()
 
-    // "Show advanced inputs" button should be present
     await expect(node.getByText(SHOW_ADVANCED_INPUTS)).toBeVisible()
   })
 
@@ -66,17 +61,14 @@ test.describe('Advanced Widget Visibility', { tag: '@vue-nodes' }, () => {
 
     await expect(widgets).toHaveCount(2)
 
-    // Click the toggle button to show advanced widgets
     await node.getByText(SHOW_ADVANCED_INPUTS).click()
 
     await expect(widgets).toHaveCount(4)
     await expect(node.getByLabel('max_shift', { exact: true })).toBeVisible()
     await expect(node.getByLabel('base_shift', { exact: true })).toBeVisible()
 
-    // Button text should change to "Hide advanced inputs"
     await expect(node.getByText(HIDE_ADVANCED_INPUTS)).toBeVisible()
 
-    // Click again to hide
     await node.getByText(HIDE_ADVANCED_INPUTS).click()
     await expect(widgets).toHaveCount(2)
   })
@@ -116,8 +108,6 @@ test.describe('Advanced Widget Visibility', { tag: '@vue-nodes' }, () => {
       )
       .not.toBeNull()
 
-    // Once connected, only the standalone socket row carries the accessible
-    // name: the input control is suppressed regardless of the advanced toggle.
     await expect(maxShiftWidget).toHaveCount(1)
     await expect(maxShiftWidget.locator('input')).toHaveCount(0)
     await expect(maxShiftWidget.getByTestId('slot-dot')).toBeVisible()
@@ -158,18 +148,15 @@ test.describe('Advanced Widget Visibility', { tag: '@vue-nodes' }, () => {
 
     await expect(widgets).toHaveCount(2)
 
-    // Enable the global setting
     await comfyPage.settings.setSetting(
       'Comfy.Node.AlwaysShowAdvancedWidgets',
       true
     )
 
-    // All 4 widgets should now be visible
     await expect(widgets).toHaveCount(4)
     await expect(node.getByLabel('max_shift', { exact: true })).toBeVisible()
     await expect(node.getByLabel('base_shift', { exact: true })).toBeVisible()
 
-    // The toggle button should not be shown when global setting is active
     await expect(node.getByText(SHOW_ADVANCED_INPUTS)).toBeHidden()
   })
 })

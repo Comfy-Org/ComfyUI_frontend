@@ -21,7 +21,6 @@ type FlatItemsContext = {
   parentGroup?: LGraphGroup
 }
 
-/** Flattens selected groups into their contents and splits the result into nodes, groups, and unsupported items. */
 export function flatAndCategorizeSelectedItems(
   items: Positionable[]
 ): FlatAndCategorizeSelectedItemsResult {

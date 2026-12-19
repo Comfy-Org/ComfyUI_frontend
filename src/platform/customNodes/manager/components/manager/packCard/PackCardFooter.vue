@@ -44,10 +44,8 @@ const formattedDownloads = computed(() =>
   nodePack.downloads ? n(nodePack.downloads) : ''
 )
 
-// Add conflict detection for the card button
 const { checkNodeCompatibility } = useConflictDetection()
 
-// Check for conflicts with this specific node pack
 const conflictInfo = computed<ConflictDetail[]>(() => {
   if (!nodePack) return []
   const compatibilityCheck = checkNodeCompatibility(nodePack)

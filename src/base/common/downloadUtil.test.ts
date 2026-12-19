@@ -44,7 +44,6 @@ describe('downloadUtil', () => {
     mockIsCloud.value = false
     createObjectURLSpy.mockClear().mockReturnValue('blob:mock-url')
     revokeObjectURLSpy.mockClear().mockImplementation(() => {})
-    // Create a mock anchor element
     mockLink = fromPartial<HTMLAnchorElement>({
       href: '',
       download: '',
@@ -52,7 +51,6 @@ describe('downloadUtil', () => {
       style: { display: '' }
     })
 
-    // Spy on DOM methods
     vi.spyOn(document, 'createElement').mockReturnValue(mockLink)
     vi.spyOn(document.body, 'appendChild').mockImplementation(() => mockLink)
     vi.spyOn(document.body, 'removeChild').mockImplementation(() => mockLink)
@@ -66,7 +64,7 @@ describe('downloadUtil', () => {
 
       expect(document.createElement).toHaveBeenCalledWith('a')
       expect(mockLink.href).toBe(testUrl)
-      expect(mockLink.download).toBe('download.png') // Default filename
+      expect(mockLink.download).toBe('download.png')
       expect(document.body.appendChild).toHaveBeenCalledWith(mockLink)
       expect(mockLink.click).toHaveBeenCalled()
       expect(document.body.removeChild).toHaveBeenCalledWith(mockLink)
@@ -173,7 +171,7 @@ describe('downloadUtil', () => {
       const fetchPromise = vi.mocked(fetch).mock.results[0]
         .value as Promise<Response>
       await fetchPromise
-      await Promise.resolve() // let fetchAsBlob return
+      await Promise.resolve()
       const blobPromise = blobFn.mock.results[0].value as Promise<Blob>
       await blobPromise
       await Promise.resolve()
@@ -200,8 +198,8 @@ describe('downloadUtil', () => {
       const fetchPromise = vi.mocked(fetch).mock.results[0]
         .value as Promise<Response>
       await fetchPromise
-      await Promise.resolve() // let fetchAsBlob throw
-      await Promise.resolve() // let .catch handler run
+      await Promise.resolve()
+      await Promise.resolve()
       expect(console.error).toHaveBeenCalled()
       expect(createObjectURLSpy).not.toHaveBeenCalled()
     })
@@ -229,7 +227,7 @@ describe('downloadUtil', () => {
       const fetchPromise = vi.mocked(fetch).mock.results[0]
         .value as Promise<Response>
       await fetchPromise
-      await Promise.resolve() // let fetchAsBlob return
+      await Promise.resolve()
       const blobPromise = blobFn.mock.results[0].value as Promise<Blob>
       await blobPromise
       await Promise.resolve()
@@ -263,7 +261,7 @@ describe('downloadUtil', () => {
       const fetchPromise = vi.mocked(fetch).mock.results[0]
         .value as Promise<Response>
       await fetchPromise
-      await Promise.resolve() // let fetchAsBlob return
+      await Promise.resolve()
       const blobPromise = blobFn.mock.results[0].value as Promise<Blob>
       await blobPromise
       await Promise.resolve()
@@ -292,7 +290,7 @@ describe('downloadUtil', () => {
       const fetchPromise = vi.mocked(fetch).mock.results[0]
         .value as Promise<Response>
       await fetchPromise
-      await Promise.resolve() // let fetchAsBlob return
+      await Promise.resolve()
       const blobPromise = blobFn.mock.results[0].value as Promise<Blob>
       await blobPromise
       await Promise.resolve()

@@ -38,12 +38,10 @@ function fold(key: string): string {
     : (EQUIVALENT_KEY[upper] ?? upper)
 }
 
-/** This app's label for a modifier however it was spelled, else undefined. */
 export function modifierLabel(key: string): string | undefined {
   return MODIFIER_LABELS[fold(key)]
 }
 
-/** One spelling for a combo, with modifiers ordered and synonyms folded. */
 export function canonicalCombo(keys: string[]): string {
   const folded = keys.map(fold)
   const modifiers = MODIFIER_ORDER.filter((modifier) =>
@@ -64,14 +62,12 @@ const COMMAND_ID_BY_DEFAULT_COMBO = new Map(
     ])
 )
 
-/** The canvas command that ships `keys` as a default, else undefined. */
 export function canvasCommandForWrittenKeys(
   keys: string[]
 ): string | undefined {
   return COMMAND_ID_BY_DEFAULT_COMBO.get(canonicalCombo(keys))
 }
 
-/** Returns a reader for every key sequence a command is bound to now. */
 export function useCanvasActionShortcutKeys(): (
   commandId: string
 ) => string[][] {

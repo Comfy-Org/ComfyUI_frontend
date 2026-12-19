@@ -95,10 +95,6 @@ async function fetchWriteAfterRefusal(
   return second
 }
 
-/**
- * `fetch` that retries retryable statuses on idempotent methods, honoring
- * `Retry-After`; a policy may opt in a write the sign-in check refused.
- */
 export async function fetchWithRetry(
   input: RequestInfo | URL,
   init: RequestInit = {},
@@ -160,7 +156,6 @@ export async function fetchWithRetry(
   }
 }
 
-/** Wraps a url-based send so it retries like {@link fetchWithRetry}. */
 export function retryingSend(
   send: (url: string, init: RequestInit) => Promise<Response>,
   policy?: RetryPolicy

@@ -3,7 +3,6 @@ import { clamp } from 'es-toolkit'
 import type { RangeValue } from '@comfyorg/graph-model/widgets'
 
 export function positionToGamma(position: number): number {
-  // Avoid log2(0) = -Infinity and log2(1) = 0 (division by zero in gamma)
   const clamped = clamp(position, 0.001, 0.999)
   return -Math.log2(clamped)
 }

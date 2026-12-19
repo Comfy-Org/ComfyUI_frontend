@@ -8,7 +8,6 @@ import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 
 import { jobFailureAgentContext } from './jobFailureAgentContext'
 
-/** Opens the job workflow, returning undefined when no editable graph could be loaded. */
 export async function openJobWorkflowInNewTab(
   jobId: string
 ): Promise<boolean | undefined> {
@@ -28,7 +27,6 @@ function showOpenFailed(error: unknown): void {
   })
 }
 
-/** Asks about a failed job in its own workflow's chat, switching tabs only after consent. */
 export function useAskAgentAboutJob() {
   const workflowStore = useWorkflowStore()
   const workflowService = useWorkflowService()

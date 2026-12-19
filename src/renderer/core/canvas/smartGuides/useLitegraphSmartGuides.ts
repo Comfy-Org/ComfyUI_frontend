@@ -9,7 +9,6 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { drawSmartGuides } from './drawSmartGuides'
 import { activeGuides } from './smartGuidesState'
 
-/** Draws the active smart guides on the LiteGraph canvas while it renders the nodes itself. */
 export function useLitegraphSmartGuides() {
   const canvasStore = useCanvasStore()
   let color = ''

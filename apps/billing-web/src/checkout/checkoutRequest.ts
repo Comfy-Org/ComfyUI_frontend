@@ -14,10 +14,6 @@ import { isAnnualDuration } from '@comfyorg/account-ui/billing/checkout'
 
 type TeamCreditStops = NonNullable<BillingPlansData['team_credit_stops']>
 
-/**
- * A team credit stop is priced and granted by the stop, through the same
- * catalog the app's pricing table and confirm read.
- */
 export function teamCheckoutPlan(
   quoted: SubscriptionPreview,
   stops: TeamCreditStops | undefined,
@@ -52,7 +48,6 @@ export function teamCheckoutPlan(
   }
 }
 
-/** A tier plan reads its grant from the shared catalog; the quote prices it. */
 export function tierCheckoutPlan(
   quoted: SubscriptionPreview,
   name: string
@@ -74,7 +69,6 @@ export interface PaymentChoice {
   readonly confirmReactivation?: boolean
 }
 
-/** A method other than a card authenticates on its own site, so the page leaves while it pays. */
 export function paysOnOwnSite(methodType: string | undefined): boolean {
   return methodType !== undefined && methodType !== 'card'
 }
@@ -92,13 +86,6 @@ function present<Key extends keyof SubscribeInput>(
   return value === undefined ? {} : { [key]: value }
 }
 
-/**
- * The quote's identity travels with the charge, so the server prices what
- * the customer saw. A card entered here travels as `confirmation_token`; a
- * saved method as its id; a plan change carries neither, and the server
- * charges the method on file. A change that takes effect later is priced
- * when it does, so only an immediate quote pins `proration_at`.
- */
 export function buildSubscribeRequest(
   context: SubscribeContext,
   quoted: SubscriptionPreview,

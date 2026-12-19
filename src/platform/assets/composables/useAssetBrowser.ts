@@ -89,10 +89,6 @@ function transformAssetForDisplay(
   return item
 }
 
-/**
- * Asset Browser composable
- * Manages search, filtering, asset transformation and selection logic
- */
 export function useAssetBrowser(
   assetsSource: Ref<ModelBrowserAsset[] | undefined> = ref<
     ModelBrowserAsset[] | undefined
@@ -228,8 +224,8 @@ export function useAssetBrowser(
         { name: 'metadata.name', weight: 0.4 },
         { name: 'metadata.trained_words', weight: 0.3 }
       ],
-      threshold: 0.4, // Higher threshold for typo tolerance (0.0 = exact, 1.0 = match all)
-      ignoreLocation: true, // Search anywhere in the string, not just at the beginning
+      threshold: 0.4,
+      ignoreLocation: true,
       includeScore: true
     },
     matchAllWhenSearchEmpty: true

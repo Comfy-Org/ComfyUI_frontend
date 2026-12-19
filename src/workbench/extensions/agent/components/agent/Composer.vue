@@ -321,7 +321,6 @@ function draftSkillNeedsRefresh(
 ): boolean {
   if (!name || !enabled) return false
   if (epoch !== oldEpoch || enabled !== oldEnabled) return true
-  // A pick from the open skills menu is covered by the menu-open refresh.
   return name !== oldName && oldSection !== 'skills'
 }
 
@@ -688,7 +687,6 @@ function removeAttachment(id: string): void {
   emit('removeAttachment', id)
 }
 
-/** Anything in the draft: typed text, a reference chip or an attachment. */
 const hasContent = computed(
   () =>
     composer.draft.value.length > 0 ||

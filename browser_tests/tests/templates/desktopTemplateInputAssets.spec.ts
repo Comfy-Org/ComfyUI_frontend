@@ -18,7 +18,6 @@ const WORKFLOW_MISSING_INPUT =
   'browser_tests/assets/missing/missing_media_single.json'
 const MISSING_INPUT = 'nonexistent_test_image_12345.png'
 
-/** Names the missing-media scan has confirmed, once it has finished. */
 async function confirmedMissingNames(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const workflow = (window.app!.extensionManager as WorkspaceStore).workflow
@@ -169,8 +168,6 @@ test.describe('Desktop template input assets', { tag: '@desktop' }, () => {
     templateInputHost,
     seedTemplateInputs
   }) => {
-    // Seeded exactly like the first-party case, so the only difference left is
-    // the module the template is served under.
     await seedTemplateInputs([
       { templateId: CUSTOM_TEMPLATE, assets: [missingAsset()] }
     ])
@@ -187,8 +184,6 @@ test.describe('Desktop template input assets', { tag: '@desktop' }, () => {
       ])
     )
     await templateApi.mock()
-    // An extension's templates are served from the API, not the default
-    // `/templates` path, so `mockWorkflow` would not reach this one.
     await comfyPage.page.route(
       `**/api/workflow_templates/some-extension/${CUSTOM_TEMPLATE}.json`,
       (route) => route.fulfill({ status: 200, path: WORKFLOW })
@@ -198,7 +193,6 @@ test.describe('Desktop template input assets', { tag: '@desktop' }, () => {
     await expect(comfyPage.templates.content).toBeVisible()
     await comfyPage.templates.selectTemplate(CUSTOM_TEMPLATE)
 
-    // The workflow still opens; only the trusted download path is withheld.
     await comfyPage.nodeOps.waitForGraphNodes(1)
     expect(await templateInputHost.lookups()).toEqual([])
     expect(await templateInputHost.downloads()).toEqual([])

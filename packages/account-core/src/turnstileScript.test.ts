@@ -12,13 +12,6 @@ const fakeApi = (): TurnstileApi => ({
   remove: vi.fn()
 })
 
-/**
- * Controllable stand-in for the injected <script>. We never insert a real
- * external script because jsdom would try (and fail) to fetch it and fire its
- * own `error` event, making `load` impossible to simulate deterministically.
- * Instead `createElement`/`querySelector`/`appendChild` are spied to route
- * through this fake, so the test drives `load`/`error`/timeout itself.
- */
 class FakeScript {
   src = ''
   async = false
@@ -46,10 +39,6 @@ const scriptEl = (): FakeScript | null =>
 
 const scriptCount = () => inserted.filter((s) => s.src === TURNSTILE_SRC).length
 
-/**
- * The module keeps a private singleton promise, so each test imports a fresh
- * copy after `vi.resetModules()`.
- */
 async function freshLoadTurnstile() {
   vi.resetModules()
   const mod = await import('./turnstileScript')
@@ -118,13 +107,11 @@ describe('loadTurnstile', () => {
 
     const promise = loadTurnstile()
     scriptEl()!.dispatchEvent(new Event('load'))
-    // global published shortly after load
     const api = fakeApi()
     window.turnstile = api
     await vi.advanceTimersByTimeAsync(50)
 
     await expect(promise).resolves.toBe(api)
-    // tag stays in place on success
     expect(scriptEl()).not.toBeNull()
   })
 
@@ -134,16 +121,12 @@ describe('loadTurnstile', () => {
     const promise = loadTurnstile()
     promise.catch(() => {})
     scriptEl()!.dispatchEvent(new Event('load'))
-    // global never published; deadline elapses
     await vi.advanceTimersByTimeAsync(10_000)
 
     await expect(promise).rejects.toThrow(/timed out/i)
-    // dead tag is removed so a later retry starts clean
     expect(scriptEl()).toBeNull()
-    // cache was reset → a later call starts a brand-new load
     const retry = loadTurnstile()
     expect(retry).not.toBe(promise)
-    // settle the throwaway retry so it doesn't leak a 10s timer
     retry.catch(() => {})
     scriptEl()!.dispatchEvent(new Event('error'))
     await expect(retry).rejects.toThrow()
@@ -157,10 +140,8 @@ describe('loadTurnstile', () => {
 
     await expect(promise).rejects.toThrow(/failed to load/i)
     expect(scriptEl()).toBeNull()
-    // cache was reset → a later call starts a brand-new load
     const retry = loadTurnstile()
     expect(retry).not.toBe(promise)
-    // settle the throwaway retry so it doesn't leak a 10s timer
     retry.catch(() => {})
     scriptEl()!.dispatchEvent(new Event('error'))
     await expect(retry).rejects.toThrow()
@@ -184,18 +165,13 @@ describe('loadTurnstile', () => {
     const loadTurnstile = await freshLoadTurnstile()
     const promise = loadTurnstile()
 
-    // no duplicate appended
     expect(scriptCount()).toBe(1)
 
-    // The pre-existing tag's load event may have already fired before we
-    // attached listeners, so resolution must come from polling for the global
-    // rather than from a (dead) load event.
     const api = fakeApi()
     window.turnstile = api
     await vi.advanceTimersByTimeAsync(50)
 
     await expect(promise).resolves.toBe(api)
-    // a pre-existing tag is left alone (never removed by this loader)
     expect(scriptEl()).not.toBeNull()
   })
 
@@ -210,12 +186,9 @@ describe('loadTurnstile', () => {
     await vi.advanceTimersByTimeAsync(10_000)
 
     await expect(promise).rejects.toThrow(/timed out/i)
-    // pre-existing tag is never removed by the loader
     expect(scriptEl()).not.toBeNull()
-    // cache was reset → a later call starts a brand-new load
     const retry = loadTurnstile()
     expect(retry).not.toBe(promise)
-    // drain the throwaway retry's timer/promise so nothing leaks
     retry.catch(() => {})
     await vi.advanceTimersByTimeAsync(10_000)
   })

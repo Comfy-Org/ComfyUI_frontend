@@ -24,9 +24,6 @@ const tooltipText = computed(
   () => `${t('g.settings')} (${formatKeySequence(command)})`
 )
 
-/**
- * Toggle keyboard shortcuts panel and track UI button click.
- */
 const showSettingsDialog = () => {
   command.function()
   useTelemetry()?.trackUiButtonClicked({

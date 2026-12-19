@@ -14,19 +14,9 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 const FOCUS_DURATION_MS = 450
-/** Never magnify past this: the aim is a node that reads, not one that dominates. */
 export const MAX_FOCUS_SCALE = 0.65
 const CARD_COLUMN = CARD_WIDTH + CURSOR_GAP * 2
 
-/**
- * Fill fraction that frames `bounds` beside the card. The fit centres the node
- * and so splits the free space evenly, hence room for a card column on each
- * side, and for the top bar on each end — the canvas runs the full height of
- * the window, underneath that bar, so a node fitted to the whole of it hides
- * its own title behind the workflow tabs. Inverts litegraph's fit, which
- * solves each axis as `(fill * side) / max(bound, 300)` and takes the smaller,
- * so the binding axis has to be handed the larger fill.
- */
 export function focusFill(bounds: ReadOnlyRect, viewport: Viewport): number {
   const [, , width, height] = bounds
   const sideRoom = viewport.width - CARD_COLUMN * 2
@@ -48,7 +38,6 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-/** Re-solves the fill each time: it is a fraction of a viewport that can resize. */
 function fitInstantly(bounds: ReadOnlyRect) {
   const canvas = useCanvasStore().canvas
   const viewport = canvas?.canvas.getBoundingClientRect()
@@ -60,7 +49,6 @@ function fitInstantly(bounds: ReadOnlyRect) {
 const SETTLED_PX = 8
 const SETTLED_SCALE = 0.01
 
-/** The scale litegraph's fit lands on: it takes whichever axis binds first. */
 function framedScale(bounds: ReadOnlyRect, viewport: Viewport): number {
   const zoom = focusFill(bounds, viewport)
   return Math.min(
@@ -69,7 +57,6 @@ function framedScale(bounds: ReadOnlyRect, viewport: Viewport): number {
   )
 }
 
-/** Back onto a step already framed would otherwise animate 0px for 750ms. */
 function alreadyFramed(
   bounds: ReadOnlyRect,
   ds: { offset: ArrayLike<number>; scale: number },
@@ -84,13 +71,6 @@ function alreadyFramed(
   )
 }
 
-/**
- * Brings a node into view for the step that spotlights it. Resolves once the
- * camera has landed, so an opening tour reveals its card on a still view.
- *
- * @param glide Wait out the card's travel to this step first, so only one thing
- * moves at a time. The tour's first card has nowhere to travel from.
- */
 export async function frameNode(
   nodeId: NodeId,
   signal: AbortSignal,

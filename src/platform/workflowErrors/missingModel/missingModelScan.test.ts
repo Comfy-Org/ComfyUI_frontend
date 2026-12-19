@@ -127,7 +127,6 @@ function makeNode(
   return Object.assign(node, { _testExecutionId: executionId })
 }
 
-/** Helper: create a mock LGraph containing given nodes */
 function makeGraph(nodes: LGraphNode[]): LGraph {
   return fromAny<LGraph, unknown>({ _testNodes: nodes })
 }
@@ -1972,7 +1971,6 @@ describe('verifyAssetSupportedCandidates', () => {
 
     await verifyAssetSupportedCandidates(candidates, controller.signal)
 
-    // isMissing should remain undefined since we aborted before resolving
     expect(candidates[0].isMissing).toBeUndefined()
   })
 

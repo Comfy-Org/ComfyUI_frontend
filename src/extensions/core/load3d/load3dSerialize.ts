@@ -17,11 +17,6 @@ export function snapshotLoad3dState(
   node: LGraphNode,
   load3d: Load3d
 ): Load3dSerializedBase {
-  // `node.properties` is the node data store's reactive proxy, and useLoad3d
-  // deep-watches `Camera Config` to mark the scene dirty. Recording the live
-  // camera into the snapshot is a read of the scene, not a change to it, so
-  // write through the raw object; otherwise every capture re-dirties the
-  // scene and the capture-until-stable loop in load3d.ts never settles.
   const properties = toRaw(node.properties)
   const cameraConfig: CameraConfig = (properties['Camera Config'] as
     | CameraConfig

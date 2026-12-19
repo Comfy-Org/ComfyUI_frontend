@@ -35,11 +35,6 @@ export const WORKSPACE_SWITCHER_WORKSPACES: WorkspaceWithRole[] = [
   TEAM_WORKSPACE
 ]
 
-/**
- * `WORKSPACE_SWITCHER_WORKSPACES` plus enough filler team workspaces to push
- * one workspace past the visible area of the switcher panel, for the scroll
- * regression test.
- */
 export function createManyWorkspacesResponse(): WorkspaceWithRole[] {
   return [
     ...WORKSPACE_SWITCHER_WORKSPACES,

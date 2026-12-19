@@ -4,11 +4,6 @@ import { dirname, join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-/**
- * The popup watch leans on three things inside the installed Firebase Auth
- * browser build. A Firebase upgrade that changes any of them fails here, so
- * the watch is checked again (against the auth emulator) before it ships.
- */
 function firebaseAuthBrowserBuild(): string {
   const fromFirebase = createRequire(
     createRequire(import.meta.url).resolve('firebase/package.json')

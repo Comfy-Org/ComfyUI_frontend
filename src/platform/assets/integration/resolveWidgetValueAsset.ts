@@ -17,7 +17,6 @@ function getAssetRelativePath(asset: AssetItem): string {
   return subfolder ? `${subfolder}/${asset.name}` : asset.name
 }
 
-/** Resolve a widget value to its asset: `null` when confirmed absent, `undefined` when unknown. */
 export async function resolveWidgetValueAsset(
   widgetValue: string,
   { signal }: { signal?: AbortSignal } = {}

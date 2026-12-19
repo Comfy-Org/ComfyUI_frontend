@@ -8,11 +8,9 @@
         {{ t('manager.actions') }}
       </template>
       <div class="flex flex-col gap-1 px-4">
-        <!-- Mixed: Don't show any button -->
         <div v-if="isMixed" class="text-sm text-muted-foreground">
           {{ $t('manager.mixedSelectionMessage') }}
         </div>
-        <!-- All installed: Show update (if nightly) and uninstall buttons -->
         <template v-else-if="isAllInstalled">
           <Button
             v-if="hasNightlyPacks"
@@ -27,7 +25,6 @@
           </Button>
           <PackUninstallButton size="md" :node-packs="installedPacks" />
         </template>
-        <!-- None installed: Show install button -->
         <PackInstallButton
           v-else-if="isNoneInstalled"
           size="md"
@@ -94,7 +91,6 @@ const { t } = useI18n()
 const managerStore = useComfyManagerStore()
 const nodePacksRef = toRef(() => nodePacks)
 
-// Use new composables for cleaner code
 const {
   installedPacks,
   notInstalledPacks,
@@ -107,7 +103,6 @@ const {
 
 const { hasImportFailed, overallStatus } = usePacksStatus(nodePacksRef)
 
-// Batch update state for nightly packs
 const isUpdatingSelected = ref(false)
 
 async function updateSelectedNightlyPacks() {
@@ -137,7 +132,6 @@ const updateSelectedLabel = computed(() =>
 const { checkNodeCompatibility } = useConflictDetection()
 const { getNodeDefs } = useComfyRegistryStore()
 
-// Check for conflicts in not-installed packages - keep original logic but simplified
 const packageConflicts = computed(() => {
   const conflictsByPackage = new Map<string, ConflictDetail[]>()
 
@@ -151,7 +145,6 @@ const packageConflicts = computed(() => {
   return conflictsByPackage
 })
 
-// Aggregate all unique conflicts for display
 const conflictInfo = computed<ConflictDetail[]>(() => {
   const conflictMap = new Map<string, ConflictDetail>()
 
@@ -174,9 +167,6 @@ const getPackNodes = async (pack: components['schemas']['Node']) => {
   const nodeDefs = await getNodeDefs.call({
     packId: pack.id,
     version: pack.latest_version?.version,
-    // Fetch all nodes.
-    // TODO: Render all nodes previews and handle pagination.
-    // For determining length, use the `totalNumberOfPages` field of response
     limit: 8192
   })
   return nodeDefs?.comfy_nodes ?? []

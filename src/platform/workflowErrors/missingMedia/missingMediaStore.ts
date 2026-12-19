@@ -16,23 +16,16 @@ import type {
 import { getActiveGraphNodeIds } from '@/utils/graphTraversalUtil'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
-/**
- * Missing media error state.
- * Separated from executionErrorStore to keep domain boundaries clean.
- * The executionErrorStore composes from this store for aggregate error flags.
- */
 export const useMissingMediaStore = defineStore('missingMedia', () => {
   const canvasStore = useCanvasStore()
   const templateInputDownloadStore = useTemplateInputDownloadStore()
 
   const missingMediaCandidates = ref<MissingMediaCandidate[] | null>(null)
 
-  /** Candidates to display; `null` while the missing media warning is off. */
   const visibleMissingMediaCandidates = computed(() =>
     isMissingWarningVisible('media') ? missingMediaCandidates.value : null
   )
 
-  /** Visible candidates the user can still act on, excluding in-flight template input downloads. */
   const actionableMissingMediaCandidates = computed(() =>
     (visibleMissingMediaCandidates.value ?? []).filter(
       ({ name }) => !templateInputDownloadStore.blockingFilenames.has(name)
@@ -54,7 +47,6 @@ export const useMissingMediaStore = defineStore('missingMedia', () => {
       )
   )
 
-  /** `nodeId::widgetName` keys, so per-widget render lookups stay O(1). */
   const missingMediaWidgetKeys = computed<Set<string>>(() => {
     const keys = new Set<string>()
     for (const candidate of actionableMissingMediaCandidates.value) {
@@ -63,10 +55,6 @@ export const useMissingMediaStore = defineStore('missingMedia', () => {
     return keys
   })
 
-  /**
-   * Set of all execution ID prefixes derived from missing media node IDs,
-   * including the missing media nodes themselves.
-   */
   const missingMediaAncestorExecutionIds = computed<Set<NodeExecutionId>>(
     () => {
       const ids = new Set<NodeExecutionId>()
@@ -136,21 +124,10 @@ export const useMissingMediaStore = defineStore('missingMedia', () => {
     missingMediaCandidates.value = remaining.length ? remaining : null
   }
 
-  /**
-   * Remove all candidates whose nodeId starts with `prefix`.
-   *
-   * Intended for clearing all interior errors when a subgraph container is
-   * removed. Callers are expected to pass `${execId}:` (with trailing
-   * colon) so that sibling IDs sharing a numeric prefix (e.g. `"705"` vs
-   * `"70"`) are not matched.
-   */
   function removeMissingMediaByPrefix(prefix: string) {
     if (!missingMediaCandidates.value) return
     const remaining: MissingMediaCandidate[] = []
     for (const m of missingMediaCandidates.value) {
-      // Preserve candidates without a nodeId; they cannot belong to any
-      // subgraph scope. The type marks nodeId as required, but defensive
-      // handling matches the rest of the missing-media code.
       const nodeId: unknown = m.nodeId
       if (nodeId == null) {
         remaining.push(m)

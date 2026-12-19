@@ -5,7 +5,6 @@ type UUID = string
 /**
  * A widget's canonical identity: `graphId:nodeId:name`.
  * Duplicate widget names must be normalized before deriving this ID.
- * See ADR-ECS-0008's "Widget identity keys on name" section.
  */
 export type WidgetId = string & { readonly __brand: 'WidgetId' }
 
@@ -41,13 +40,11 @@ function nameIsWritable(widget: object): boolean {
   }
 }
 
-/** The key already bound to a widget's current name, when it is readable. */
 export function widgetNameKey(widget: { name: unknown }): string | undefined {
   const key = readName(widget)
   return key === UNREADABLE_NAME ? undefined : key
 }
 
-/** Returns the name key this widget owns by position on its node. */
 export function ownedWidgetNameKey(
   widgets: readonly { name: unknown }[],
   widget: { name: unknown }
@@ -72,9 +69,6 @@ export function ensureUniqueWidgetNames(
     const renames: { widget: { name: string }; name: string }[] = []
 
     for (const widget of widgets) {
-      // The same widget object may transiently occupy multiple array slots
-      // (e.g. during an index-assignment reorder). Identity duplicates are
-      // one widget, not a name collision — never rename them.
       if (seen.has(widget)) continue
       seen.add(widget)
       if (!used.has(widget.name)) {

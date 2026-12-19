@@ -107,21 +107,18 @@ export const NestedNodeError: Story = {
   }
 }
 
-/** Multiple validation errors on one node */
 export const MultipleErrors: Story = {
   args: {
     card: multipleErrorsCard
   }
 }
 
-/** Runtime execution error with full traceback */
 export const RuntimeError: Story = {
   args: {
     card: runtimeErrorCard
   }
 }
 
-/** Prompt-level error (no node header) */
 export const PromptError: Story = {
   args: {
     card: promptOnlyCard

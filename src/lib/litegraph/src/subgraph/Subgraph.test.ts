@@ -1,10 +1,3 @@
-/**
- * Core Subgraph Tests
- *
- * This file implements fundamental tests for the Subgraph class that establish
- * patterns for the rest of the testing team. These tests cover construction
- * and basic I/O management.
- */
 import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it } from 'vitest'
 
@@ -156,32 +149,26 @@ describe('Subgraph Input/Output Management', () => {
   )
 
   subgraphTest('should remove inputs correctly', ({ simpleSubgraph }) => {
-    // Add a second input first
     simpleSubgraph.addInput('second_input', 'string')
     expect(simpleSubgraph.inputs).toHaveLength(2)
 
-    // Remove the first input
     const firstInput = simpleSubgraph.inputs[0]
     simpleSubgraph.removeInput(firstInput)
 
     expect(simpleSubgraph.inputs).toHaveLength(1)
     expect(simpleSubgraph.inputs[0].name).toBe('second_input')
-    // Verify it's at index 0 in the array
     expect(simpleSubgraph.inputs.indexOf(simpleSubgraph.inputs[0])).toBe(0)
   })
 
   subgraphTest('should remove outputs correctly', ({ simpleSubgraph }) => {
-    // Add a second output first
     simpleSubgraph.addOutput('second_output', 'string')
     expect(simpleSubgraph.outputs).toHaveLength(2)
 
-    // Remove the first output
     const firstOutput = simpleSubgraph.outputs[0]
     simpleSubgraph.removeOutput(firstOutput)
 
     expect(simpleSubgraph.outputs).toHaveLength(1)
     expect(simpleSubgraph.outputs[0].name).toBe('second_output')
-    // Verify it's at index 0 in the array
     expect(simpleSubgraph.outputs.indexOf(simpleSubgraph.outputs[0])).toBe(0)
   })
 })

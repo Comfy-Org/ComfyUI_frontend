@@ -7,7 +7,6 @@ import { useI18n } from 'vue-i18n'
 
 const k = 'workspacePanel.billingTab.autoTopUp'
 
-/** The Billing tab auto top-up card strings in the app locale. */
 export function useAutoTopUpCardCopy() {
   const { t } = useI18n()
   return computed<AutoTopUpCardCopy>(() => ({
@@ -48,7 +47,6 @@ export function useAutoTopUpCardCopy() {
   }))
 }
 
-/** The Billing tab auto top-up member block strings in the app locale. */
 export function useAutoTopUpMemberBlockCopy() {
   const { t } = useI18n()
   return computed<AutoTopUpMemberBlockCopy>(() => ({

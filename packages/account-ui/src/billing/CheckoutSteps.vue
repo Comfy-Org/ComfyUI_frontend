@@ -69,7 +69,6 @@ import type {
   PaymentStep
 } from '@comfyorg/account-core/billing'
 
-/** The customer-facing actions the approved copy names. */
 export type PaymentAction =
   | 'retry'
   | 'replace_payment_method'
@@ -92,7 +91,6 @@ const ACTION_COPY_KEY: Readonly<Record<PaymentAction, PaymentCopyKey>> = {
   continue_verification: 'billing.action.continue_verification'
 }
 
-/** The server's recovery action outranks the step's default offer. */
 function paymentActions(
   projection: PaymentProjection
 ): readonly PaymentAction[] {
@@ -114,15 +112,6 @@ const DEFAULT_SUPPORT_URL = 'mailto:support@comfy.org'
 </script>
 
 <script setup lang="ts">
-/**
- * The eight payment states as one unstyled section: header, body, the coded
- * reason, the safety line only the projection may unlock, and the actions
- * the step offers. Every string comes from the approved copy table, host
- * overrides by key; nothing the server or the payment provider said can
- * reach the screen. The look comes through the class props, the layout
- * through the slots, and every click stays with the host via the emits,
- * except the contact-support link, which leads to `supportUrl`.
- */
 import { computed, useId } from 'vue'
 
 import {
@@ -144,10 +133,8 @@ const {
   actionClass
 } = defineProps<{
   projection: PaymentProjection
-  /** Host-localized text by approved key; the safety line is not overridable. */
   copy?: Partial<Record<PaymentCopyKey, string>>
   disabled?: boolean
-  /** Where the contact-support action leads. */
   supportUrl?: string
   rootClass?: string
   headerClass?: string

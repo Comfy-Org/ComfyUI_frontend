@@ -9,9 +9,6 @@
       "
       @action="showTeamPlans()"
     />
-    <!-- Controls row: tabs, search, invite (outside the table frame). Once the
-         panel scrolls it moves into the dialog header, left of the close
-         button, so the workspace name can scroll away. -->
     <Teleport
       defer
       to="#settings-header-controls"
@@ -83,10 +80,8 @@
     <div
       class="flex min-h-0 w-full flex-1 flex-col gap-2 rounded-2xl border p-6"
     >
-      <!-- Members Content -->
       <div class="flex min-h-0 flex-1 flex-col">
         <div class="min-h-0 flex-1 overflow-y-auto" @scroll="handlePanelScroll">
-          <!-- Table Header with Tab Buttons and Column Headers -->
           <div
             v-if="
               uiConfig.showMembersList && (showViewTabs || hasMultipleMembers)
@@ -100,11 +95,9 @@
               )
             "
           >
-            <!-- Email column header -->
             <span class="text-xs text-muted-foreground">
               {{ $t('workspacePanel.members.columns.email') }}
             </span>
-            <!-- Date column headers -->
             <template v-if="activeView === 'pending'">
               <Button
                 variant="muted-textonly"
@@ -146,13 +139,10 @@
                 <i class="icon-[lucide--coins]" />
                 {{ $t('workspacePanel.members.columns.creditsUsed') }}
               </div>
-              <!-- Empty cell for action column header (OWNER only) -->
               <div v-if="permissions.canManageMembers" />
             </template>
           </div>
 
-          <!-- Members List -->
-          <!-- Empty States -->
           <p
             v-if="emptyStateMessage"
             class="p-6 text-center text-sm text-muted-foreground"
@@ -160,7 +150,6 @@
             {{ emptyStateMessage }}
           </p>
 
-          <!-- Active Members -->
           <template v-if="activeView === 'active'">
             <template
               v-if="
@@ -198,7 +187,6 @@
             </template>
           </template>
 
-          <!-- Pending Invites -->
           <PendingInvitesList
             v-if="activeView === 'pending' && permissions.canViewPendingInvites"
             :invites="filteredPendingInvites"
@@ -229,7 +217,6 @@
         }}
       </Button>
     </div>
-    <!-- Need More Members Footer -->
     <div
       v-else-if="hasMemberSeats && membersLoaded"
       class="flex shrink-0 items-center gap-1 pt-2 pb-6"
@@ -322,9 +309,6 @@ const { isHeaderCollapsed, handlePanelScroll } = useSettingsHeaderCollapse()
 
 const controlsRef = useTemplateRef<HTMLElement>('controlsRef')
 
-// Teleporting re-parents these controls, which blurs whatever is focused and
-// aborts an in-progress IME composition. Restore focus after the move so a
-// half-typed filter survives the header collapsing.
 watch(isHeaderCollapsed, async () => {
   const active = document.activeElement
   const wasInside =

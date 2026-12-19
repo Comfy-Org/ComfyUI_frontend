@@ -45,9 +45,6 @@ describe('the graph-side agent panel mount', () => {
     expect(dock.contains(workspace)).toBe(false)
     expect(workspace.contains(dock)).toBe(false)
 
-    // The dock sits directly after the column that carries the workspace, so
-    // the flex-row parent lays them out side by side. Sibling order is the
-    // behavior under test, which Testing Library queries cannot express.
     // oxlint-disable-next-line testing-library/no-node-access
     const column = dock.previousElementSibling
     expect(column?.contains(workspace)).toBe(true)

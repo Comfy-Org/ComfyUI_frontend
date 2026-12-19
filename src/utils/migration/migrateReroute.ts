@@ -17,9 +17,6 @@ type LinkExtension = {
   parentId: number
 }
 
-/**
- * Identifies all legacy Reroute nodes in a workflow
- */
 export function findLegacyRerouteNodes(
   workflow: WorkflowJSON04
 ): RerouteNode[] {
@@ -28,18 +25,12 @@ export function findLegacyRerouteNodes(
   ) as RerouteNode[]
 }
 
-/**
- * Checks if the workflow has no native reroutes
- */
 export function noNativeReroutes(workflow: WorkflowJSON04): boolean {
   return (
     !workflow.extra?.reroutes?.length && !workflow.extra?.linkExtensions?.length
   )
 }
 
-/**
- * Gets the center position of a node
- */
 function getNodeCenter(node: ComfyNode): [number, number] {
   return [node.pos[0] + node.size[0] / 2, node.pos[1] + node.size[1] / 2]
 }
@@ -51,7 +42,6 @@ class ConversionContext {
   rerouteByNodeId: Record<SerializedNodeId, Reroute>
   linkExtensions: LinkExtension[]
 
-  /** Reroutes that has at least a valid link pass through it */
   validReroutes: Set<Reroute>
 
   private _rerouteIdCounter = 0
@@ -85,9 +75,6 @@ class ConversionContext {
     this.validReroutes = new Set()
   }
 
-  /**
-   * Gets the chain of reroute nodes leading to the given node
-   */
   private _getRerouteChain(node: RerouteNode): RerouteNode[] {
     const nodes: RerouteNode[] = []
     let currentNode: RerouteNode | undefined = node
@@ -202,7 +189,6 @@ class ConversionContext {
   }
 
   private _reconnectLinks(nodes: ComfyNode[], links: ComfyLinkObject[]): void {
-    // Remove all existing links on sockets
     for (const node of nodes) {
       for (const input of node.inputs ?? []) {
         input.link = null
@@ -214,7 +200,6 @@ class ConversionContext {
 
     const nodesById = keyBy(nodes, 'id')
 
-    // Reconnect the links
     for (const link of links) {
       const sourceNode = nodesById[link.origin_id]
       sourceNode.outputs![link.origin_slot].links!.push(link.id)
@@ -234,7 +219,6 @@ class ConversionContext {
       const sourceIsReroute = Boolean(this.rerouteByNodeId[link.origin_id])
       const targetIsReroute = Boolean(this.rerouteByNodeId[link.target_id])
 
-      // Process links that are not connected to reroute nodes
       if (!sourceIsReroute && !targetIsReroute) {
         links.push(link)
       } else if (sourceIsReroute && !targetIsReroute) {
@@ -251,10 +235,8 @@ class ConversionContext {
         rerouteNodes[rerouteNodes.length - 1]?.inputs?.[0]?.link ?? -1
       if (Object.hasOwn(this.linkById, startingLinkId)) {
         const startingLink = this.linkById[startingLinkId]
-        // Valid link found, create a new link
         links.push(this._createNewLink(startingLink, endingLink, rerouteNodes))
       } else {
-        // Floating link found, create a new floating link
         floatingLinks.push(
           this._createNewInputFloatingLink(endingLink, rerouteNodes)
         )
@@ -309,24 +291,17 @@ class ConversionContext {
   }
 }
 
-/**
- * Main function to migrate legacy reroute nodes to native reroute points
- */
 export const migrateLegacyRerouteNodes = (
   workflow: WorkflowJSON04
 ): WorkflowJSON04 => {
-  // Find all legacy Reroute nodes
   const legacyRerouteNodes = findLegacyRerouteNodes(workflow)
 
-  // If no reroute nodes, return the workflow unchanged
   if (legacyRerouteNodes.length === 0) {
     return workflow
   }
 
-  // Create a deep copy of the workflow to avoid mutating the original
   const newWorkflow = JSON.parse(JSON.stringify(workflow)) as WorkflowJSON04
 
-  // Initialize extra structure if needed
   if (!newWorkflow.extra) {
     newWorkflow.extra = {}
   }

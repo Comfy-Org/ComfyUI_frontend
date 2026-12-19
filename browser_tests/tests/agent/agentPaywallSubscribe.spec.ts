@@ -16,14 +16,6 @@ import { expectPlatformPlansOpened } from '@e2e/fixtures/utils/platformPlans'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
 import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 
-// Regression e2e coverage for useBillingDialogs.showSubscriptionRequiredDialog:
-// clicking the agent panel paywall's "Subscribe" action must always open the
-// pricing dialog (or at least report a failure), never silently no-op.
-// The unit test (useBillingDialogs.subscriptionRequired.test.ts) pins the
-// bounded config retry; it is a guard, not a confirmed production cause.
-// This file drives the real chat panel end to end, through a real no-funds
-// turn rejection surfacing the paywall card, and a real click.
-
 const NO_FUNDS_ERROR = zAgentAdmissionError.parse({
   error: {
     message:
@@ -43,13 +35,6 @@ const CREATOR_YEARLY_PLAN = createPlan({
   monthlyCredits: 7_400
 })
 
-/**
- * Re-mocks `/features` (the subscription gate) and `/billing/capabilities`
- * (what makes the agent paywall card render a "subscriptionRequired"
- * presentation, independent of the gate above) and reloads so the fresh
- * values apply from a clean boot - the same "remock then reload" pattern
- * `subscription.spec.ts` uses for `window.__CONFIG__`-driven surfaces.
- */
 async function reconfigureBilling(
   page: Page,
   { subscriptionRequired }: { subscriptionRequired: boolean }
@@ -73,7 +58,6 @@ async function reconfigureBilling(
   await waitForCloudApp(page)
 }
 
-/** The next turn POST fails with a `no_funds` admission error, surfacing the paywall card. */
 async function mockNoFundsOnNextTurn(page: Page): Promise<void> {
   await page.route('**/api/agent/threads/*/messages', async (route) => {
     if (route.request().method() !== 'POST') return route.fallback()

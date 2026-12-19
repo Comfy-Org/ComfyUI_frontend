@@ -21,11 +21,6 @@ export class SettingsHelper {
     }, settingId)) as T
   }
 
-  /**
-   * Reads the value the server holds, which {@link getSetting} cannot: that
-   * reports the in-memory store, where a value may have been derived at load
-   * rather than persisted. Returns `undefined` for a setting never written.
-   */
   async getPersistedSetting<T = unknown>(
     settingId: string
   ): Promise<T | undefined> {

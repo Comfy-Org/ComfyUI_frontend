@@ -13,10 +13,8 @@ import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import WidgetMarkdown from './WidgetMarkdown.vue'
 import { registerTestWidget } from './widgetTestUtils'
 
-// Mock the markdown renderer utility
 vi.mock(import('@/utils/markdownRendererUtil'), () => ({
   renderMarkdownToHtml: vi.fn((markdown: string) => {
-    // Simple mock that converts some markdown to HTML
     return markdown
       .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
       .replace(/\*(.*?)\*/g, '<em>$1</em>')
@@ -129,11 +127,9 @@ describe('WidgetMarkdown Dual Mode Display', () => {
       const widget = createMarkdownWidget('# Test')
       const { container } = renderComponent(widget, '# Test')
 
-      // First click to enter edit mode
       await dblClickToEdit(container)
       expect(screen.getByRole('textbox')).toBeInTheDocument()
 
-      // Second click should not have any effect
       await dblClickToEdit(container)
       expect(screen.getByRole('textbox')).toBeInTheDocument()
     })
@@ -185,7 +181,6 @@ describe('WidgetMarkdown Dual Mode Display', () => {
       await fireEvent.click(textarea)
       await fireEvent.keyDown(textarea, { key: 'Enter' })
 
-      // Events should be stopped from propagating
       expect(clickSpy).not.toHaveBeenCalled()
       expect(keydownSpy).not.toHaveBeenCalled()
     })
@@ -347,11 +342,9 @@ Another line with more content.`
       const widget = createMarkdownWidget(longMarkdown)
       const { container } = renderComponent(widget, longMarkdown)
 
-      // Should render without issues
       const displayDiv = screen.getByRole('region', { name: 'test_markdown' })
       expect(displayDiv).toBeInTheDocument()
 
-      // Should switch to edit mode
       await dblClickToEdit(container)
       const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
       expect(textarea.value).toBe(longMarkdown)

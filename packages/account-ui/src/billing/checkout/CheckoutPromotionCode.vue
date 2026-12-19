@@ -30,7 +30,6 @@ const {
   disabled = false,
   copy
 } = defineProps<{
-  /** The code the current quote was priced with. */
   appliedCode: string | undefined
   disabled?: boolean
   copy: Pick<CheckoutCopy, 'promoCodePlaceholder' | 'applyPromoCode'>
@@ -38,7 +37,6 @@ const {
 
 const emit = defineEmits<{
   apply: [code: string]
-  /** The typed code no longer matches the quote, so the quote is stale. */
   invalidate: []
 }>()
 

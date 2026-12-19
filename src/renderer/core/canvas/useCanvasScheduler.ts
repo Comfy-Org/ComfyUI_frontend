@@ -13,11 +13,8 @@ type CanvasOperation =
   | (CanvasOperationBase & { key: string; isCurrent: () => boolean })
 
 export interface CanvasScheduler {
-  /** Run an op now when its canvas is visible, otherwise queue it. */
   schedule(operation: CanvasOperation): void
-  /** Run every queued op whose canvas is now visible; keep the rest queued. */
   flush(): void
-  /** Discard the pending operation with this key. */
   cancel(key: string): void
 }
 

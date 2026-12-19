@@ -4,7 +4,6 @@ import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 
 import { getExecutionStatusMessage } from './getExecutionStatusMessage'
 
-// Pass-through t so we can assert the i18n key
 const t = (key: string) => key
 
 describe('getExecutionStatusMessage', () => {

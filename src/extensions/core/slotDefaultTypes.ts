@@ -9,15 +9,6 @@ import { transformNodeDefV1ToV2 } from '@comfyorg/object-info-parser/migration'
 
 import { ComfyWidgets } from '@/scripts/widgets'
 
-/**
- * The socket types a node def should be registered under for link-release
- * suggestions.
- *
- * Only required inputs are offered, to keep the menu small, and widget-backed
- * types are skipped unless forced to a socket. Dynamic controls are descended
- * so a type nested in a DynamicCombo option or an Autogrow template is still
- * reachable, matching what node search reports.
- */
 export function collectRegistrableSlotTypes(nodeData: ComfyNodeDef): {
   inputTypes: Set<string>
   outputTypes: string[]

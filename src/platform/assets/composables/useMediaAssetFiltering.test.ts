@@ -10,9 +10,7 @@ interface AssetSpec {
   id: string
   name: string
   displayName?: string
-  /** Unix ms; written into both `created_at` (ISO) and `user_metadata.create_time`. */
   createTime?: number
-  /** Seconds, written into `user_metadata.executionTimeInSeconds`. */
   executionSeconds?: number
 }
 
@@ -82,8 +80,6 @@ describe('useMediaAssetFiltering', () => {
     })
 
     it("normalizes '3D' filename detection to lowercase '3d' for filter match", () => {
-      // getMediaTypeFromFilename returns '3D' for .glb, but the filter array
-      // stores the lowercase '3d' the menu emits — composable must reconcile.
       const assets = ref<AssetItem[]>([
         makeAsset({ id: 'img', name: 'img.png' }),
         makeAsset({ id: 'mesh', name: 'mesh.glb' })
@@ -260,7 +256,6 @@ describe('useMediaAssetFiltering', () => {
     it('falls back to created_at when user_metadata.create_time is absent', () => {
       const a = makeAsset({ id: 'a', name: 'a.png', createTime: t1 })
       const b = makeAsset({ id: 'b', name: 'b.png', createTime: t2 })
-      // Strip the user_metadata.create_time path on both, leaving created_at.
       a.user_metadata = {}
       b.user_metadata = {}
       const assets = ref<AssetItem[]>([a, b])

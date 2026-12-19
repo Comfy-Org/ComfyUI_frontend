@@ -16,9 +16,6 @@ const RESUBSCRIBE_STATUSES = [
   'pending'
 ] as const satisfies readonly Resubscribe['status'][]
 
-// Compile-time pins: a regen that moves these fails the package typecheck.
-
-// The table above is exhaustive, so a new status reaches an `it.for` row.
 expectTypeOf<Resubscribe['status']>().toEqualTypeOf<
   (typeof RESUBSCRIBE_STATUSES)[number]
 >()

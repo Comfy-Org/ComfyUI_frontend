@@ -29,7 +29,6 @@ vi.mock(import('@comfyorg/telemetry'))
 const inChina = vi.hoisted(() => ({
   value: false,
   pending: null as Promise<boolean> | null,
-  /** Holds detection in its pending state; returns the settle function. */
   defer(): (inChina: boolean) => void {
     let settle!: (inChina: boolean) => void
     this.pending = new Promise<boolean>((resolve) => {
@@ -37,7 +36,6 @@ const inChina = vi.hoisted(() => ({
     })
     return settle
   },
-  /** Detection that never settles, as on a network that blackholes. */
   hang() {
     this.pending = new Promise<boolean>(() => {})
   },
@@ -190,8 +188,6 @@ describe('CloudSignupView', () => {
   })
 
   it('keeps the form withheld however long detection takes', async () => {
-    // Fake timers must predate mount, or a fallback scheduled during mount runs
-    // on the real clock and escapes the drain below.
     vi.useFakeTimers()
     try {
       const user = (await import('@testing-library/user-event')).default.setup({

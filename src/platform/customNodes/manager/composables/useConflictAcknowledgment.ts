@@ -4,9 +4,6 @@ import { computed } from 'vue'
 import { useConflictDetectionStore } from '@/platform/customNodes/manager/stores/conflictDetectionStore'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 
-/**
- * LocalStorage keys for conflict acknowledgment tracking
- */
 const STORAGE_KEYS = {
   CONFLICT_MODAL_DISMISSED: 'Comfy.ConflictModalDismissed',
   CONFLICT_RED_DOT_DISMISSED: 'Comfy.ConflictRedDotDismissed',
@@ -34,9 +31,6 @@ const useAcknowledgmentStorage = createSharedComposable(() => ({
   )
 }))
 
-/**
- * Tracks conflict acknowledgment state persisted in localStorage.
- */
 export function useConflictAcknowledgment() {
   const conflictDetectionStore = useConflictDetectionStore()
   const { modalDismissed, redDotDismissed, warningBannerDismissed } =

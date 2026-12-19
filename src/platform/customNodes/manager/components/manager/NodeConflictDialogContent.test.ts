@@ -10,7 +10,6 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import NodeConflictDialogContent from '@/platform/customNodes/manager/components/manager/NodeConflictDialogContent.vue'
 import type { ConflictDetectionResult } from '@/platform/customNodes/manager/types/conflictDetectionTypes'
 
-// Mock getConflictMessage utility
 vi.mock(
   import('@/platform/customNodes/manager/utils/conflictMessageUtil'),
 
@@ -21,10 +20,8 @@ vi.mock(
   })
 )
 
-// Mock data for conflict detection
 const mockConflictData = ref<ConflictDetectionResult[]>([])
 
-// Mock useConflictDetection composable
 vi.mock<unknown>(
   import('@/platform/customNodes/manager/composables/useConflictDetection'),
 
@@ -165,11 +162,9 @@ describe('NodeConflictDialogContent', () => {
         '.w-full.flex.flex-col.bg-background'
       )
 
-      // Import Failed Extensions section
       expect(sections[0].textContent).toContain('1')
       expect(sections[0].textContent).toContain('Import Failed Extensions')
 
-      // Conflicts section
       expect(sections[1].textContent).toContain('3')
       expect(sections[1].textContent).toContain('Conflicts')
     })
@@ -242,13 +237,11 @@ describe('NodeConflictDialogContent', () => {
 
       const toggles = screen.getAllByTestId('conflict-dialog-panel-toggle')
 
-      // Open import failed panel
       await user.click(toggles[0])
       expect(
         screen.getByTestId('conflict-dialog-panel-expanded').textContent
       ).toContain('Test Package 3')
 
-      // Open conflicts panel — import failed should close
       await user.click(toggles[1])
       const expandedPanels = screen.getAllByTestId(
         'conflict-dialog-panel-expanded'
@@ -257,7 +250,6 @@ describe('NodeConflictDialogContent', () => {
       expect(expandedPanels[0].textContent).not.toContain('Test Package 3')
       expect(screen.getAllByLabelText(/Conflict:/).length).toBeGreaterThan(0)
 
-      // Open extensions panel — conflicts should close
       await user.click(toggles[2])
       const expandedAfterExt = screen.getAllByTestId(
         'conflict-dialog-panel-expanded'
@@ -388,7 +380,6 @@ describe('NodeConflictDialogContent', () => {
       mockConflictData.value = mockConflictResults
       const { user } = renderComponent()
 
-      // Expand conflicts panel to verify filtered items in DOM
       const conflictsHeader = screen.getAllByTestId(
         'conflict-dialog-panel-toggle'
       )[1]
@@ -397,7 +388,6 @@ describe('NodeConflictDialogContent', () => {
       const conflictItems = screen.getAllByLabelText(/Conflict:/)
       expect(conflictItems).toHaveLength(3)
 
-      // Verify none are import_failed
       conflictItems.forEach((item) => {
         expect(item.getAttribute('aria-label')).not.toContain('import_failed')
       })
@@ -407,7 +397,6 @@ describe('NodeConflictDialogContent', () => {
       mockConflictData.value = mockConflictResults
       const { user } = renderComponent()
 
-      // Expand import failed panel to verify items in DOM
       const importFailedHeader = screen.getAllByTestId(
         'conflict-dialog-panel-toggle'
       )[0]

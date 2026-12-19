@@ -110,8 +110,6 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
 
   async function getClipPathInsetRightPercent(imgLocator: Locator) {
     return imgLocator.evaluate((el) => {
-      // Accessing raw style avoids cross-browser getComputedStyle normalization issues
-      // Format is uniformly "inset(0 60% 0 0)" per Vue runtime inline style bindings
       const parts = (el as HTMLElement).style.clipPath.split(' ')
       return parts.length > 1 ? parseFloat(parts[1]) : -1
     })
@@ -267,7 +265,6 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(afterImg).toBeVisible()
       await expect(viewport).toBeVisible()
 
-      // Left edge: sliderPosition ≈ 5 → clip-path inset right ≈ 95%
       await moveToPercentage(comfyPage.page, viewport, 5)
       await expect
         .poll(() => getClipPathInsetRightPercent(beforeImg))
@@ -278,7 +275,6 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
         )
         .toBeLessThan(10)
 
-      // Right edge: sliderPosition ≈ 95 → clip-path inset right ≈ 5%
       await moveToPercentage(comfyPage.page, viewport, 95)
       await expect
         .poll(() => getClipPathInsetRightPercent(beforeImg))
@@ -307,7 +303,6 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
     await expect(viewport).toBeVisible()
 
     await moveToPercentage(comfyPage.page, viewport, 30)
-    // Wait for Vue to commit the slider update
     await expect
       .poll(() =>
         handle.evaluate((el) => parseFloat((el as HTMLElement).style.left))
@@ -319,7 +314,6 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
 
     await comfyPage.page.mouse.move(0, 0)
 
-    // Position must not reset to default 50%
     await expect
       .poll(() =>
         handle.evaluate((el) => parseFloat((el as HTMLElement).style.left))
@@ -416,7 +410,6 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(
         beforeBatch.getByTestId(TestIds.imageCompare.batchCounter)
       ).toHaveText('1 / 3')
-      // after-batch renders only when the after side has more than one image
       await expect(
         node.getByTestId(TestIds.imageCompare.afterBatch)
       ).toBeHidden()

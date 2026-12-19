@@ -30,7 +30,6 @@ export function deploymentNotPermittedRefusal(
   return null
 }
 
-/** Handles a 400 deployment_not_permitted run refusal by refreshing the project's deployments and opening the Run on menu when on screen. */
 export function handledDeploymentNotPermitted(
   error: unknown,
   submittedProjectId: string | undefined

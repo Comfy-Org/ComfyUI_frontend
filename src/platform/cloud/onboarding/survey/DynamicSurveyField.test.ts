@@ -140,7 +140,7 @@ describe('DynamicSurveyField', () => {
         labelKey: 'cloudSurvey_steps_intent',
         options: [
           { value: 'x', label: { en: 'Ex', ko: '엑스' } },
-          { value: 'raw' } // no label → falls back to the value
+          { value: 'raw' }
         ]
       },
       {}

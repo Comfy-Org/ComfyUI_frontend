@@ -80,7 +80,6 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
 
       await searchBoxV2.open()
 
-      // Search first to keep the result set under the 64-item cap.
       await searchBoxV2.input.fill('Load')
       await expect(searchBoxV2.results.first()).toBeVisible()
       const unfilteredCount = await searchBoxV2.getOptionCount()
@@ -153,7 +152,6 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
       await comfyPage.canvasOps.disconnectEdge()
       await expect(searchBoxV2.input).toBeVisible()
 
-      // disconnectEdge pulls a CLIP link → expect a single CLIP filter chip.
       await expect(searchBoxV2.filterChips).toHaveCount(1)
       await expect(searchBoxV2.filterChips.first()).toContainText('CLIP')
     })
@@ -172,7 +170,6 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
       await comfyPage.page.keyboard.press('Enter')
       await expect(searchBoxV2.input).toBeHidden()
 
-      // A new CLIPTextEncode node should have been added.
       await expect
         .poll(() =>
           comfyPage.nodeOps
@@ -181,8 +178,6 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
         )
         .toBe(refsBefore.length + 1)
 
-      // Verify the auto-connect: the newly-added node's CLIP input must be
-      // connected (proves the release wasn't just dropped).
       const refsAfter = await comfyPage.nodeOps.getNodeRefsByType(NODE_TYPE)
       const newNode = refsAfter.find((n) => !idsBefore.has(n.id))
       expect(newNode, 'expected a new CLIPTextEncode node').toBeDefined()
@@ -253,7 +248,6 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
       await expect(searchBoxV2.results.first()).toBeVisible()
       const comfyCount = await searchBoxV2.getOptionCount()
 
-      // Under root filter, categories are prefixed (e.g. comfy/model).
       await searchBoxV2.categoryButton('comfy/model').click()
       await expect
         .poll(() => searchBoxV2.getOptionCount())
@@ -368,8 +362,6 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
 
       await searchBoxV2.open()
 
-      // The result list caps at 64, so a one- or two-letter query saturates it
-      // and narrowing is invisible. Start below the cap.
       await searchBoxV2.input.fill('Sam')
       await expect(searchBoxV2.results.first()).toBeVisible()
       const count1 = await getCount()
@@ -499,11 +491,7 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
       })
     }
 
-    /** Drag the default graph's existing IMAGE link (VAE Decode -> Save Image)
-     * off its input and release it on empty canvas. */
     async function releaseImageLinkOnCanvas(comfyPage: ComfyPage) {
-      // The default graph is wider than the viewport; fit it so the Save Image
-      // input is actually on screen before dragging from it.
       await fitToViewInstant(comfyPage)
 
       const saveImage = (
@@ -517,7 +505,6 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
       )
     }
 
-    /** Whether the node has a connected socket of `type`, whatever its index. */
     async function hasConnectedInputOfType(
       node: Awaited<ReturnType<typeof dynamicComboNode>>,
       type: string
@@ -555,8 +542,6 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
       const target = await dynamicComboNode(comfyPage)
       const combo = await target.getWidgetByName('combo')
 
-      // IMAGE lives under option3, which is not the default selection, so the
-      // node only has an IMAGE socket if the reveal ran.
       expect(await combo.getValue()).toBe('option3')
       expect(await hasConnectedInputOfType(target, 'IMAGE')).toBe(true)
     })

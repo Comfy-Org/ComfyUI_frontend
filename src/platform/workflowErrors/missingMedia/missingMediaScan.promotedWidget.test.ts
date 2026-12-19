@@ -33,8 +33,6 @@ describe('scanNodeMediaCandidates — promoted host widgets', () => {
       name: 'missing-host.png',
       isMissing: true
     })
-    // Node-level validation errors stay on the interior node, so the candidate
-    // has to carry the source identity the host widget name hides.
     expect(result[0].promotedSources).toEqual([
       { executionId: '65:42', widgetName: 'image' }
     ])
@@ -101,8 +99,6 @@ describe('scanAllMediaCandidates — promoted host widgets', () => {
     const link = upstream.connect(0, host, 0)
     if (!link) throw new Error('Expected a link into the promoted host input')
 
-    // Upstream owns the value now, so neither the host nor the interior
-    // widget is editable and nothing should be reported.
     expect(scanAllMediaCandidates(rootGraph)).toEqual([])
   })
 

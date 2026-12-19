@@ -23,8 +23,6 @@ import {
 import type { CoachTarget } from './coachmarkRegistry'
 import type { CoachPlacement, SpotlightStep } from './onboardingTours'
 
-// A target animating in via CSS transform reports through neither scroll nor
-// resize events; poll each frame until its rect holds still this long.
 const MOTION_SETTLE_MS = 250
 
 const PLACEMENT: Record<
@@ -45,7 +43,6 @@ function floatingPlacement(step: SpotlightStep | null): Placement {
   return PLACEMENT[placement]
 }
 
-// Surfaces the measured target rect so the spotlight can trace it.
 const captureReference: Middleware = {
   name: 'captureReference',
   fn: (state) => ({ data: { rect: state.rects.reference } })
@@ -57,8 +54,6 @@ function floatingMiddleware(
 ): Middleware[] {
   const list: Middleware[] = [offset(step?.cursor ? CURSOR_GAP : CARD_GAP)]
   if (!step?.placement || step.placement === 'auto') list.push(flip())
-  // shift only guards the main axis by default; crossAxis keeps vertically-
-  // centred placements (leftCenter, rightCenter) on-screen too.
   list.push(
     shift({
       crossAxis: true,
@@ -74,11 +69,6 @@ function floatingMiddleware(
   return list
 }
 
-/**
- * A deferred target animates in under its own CSS transform, which reports
- * through neither scroll nor resize: it is still settling until its rect has
- * held still long enough for the debounced copy to catch up.
- */
 export function isSettling(
   step: SpotlightStep | null,
   rect: DOMRect | null,
@@ -87,10 +77,6 @@ export function isSettling(
   return !!step?.deferTarget && rect !== settled
 }
 
-/**
- * Locates a step's target in the registry and positions the card beside it with
- * Floating UI, following the target until its rect settles.
- */
 export function useCoachmarkTarget(
   step: MaybeRefOrGetter<SpotlightStep | null>,
   cardRef: Ref<HTMLElement | null>
@@ -119,8 +105,6 @@ export function useCoachmarkTarget(
     }
   })
 
-  // The top bar's height only changes on resize, so read it once and refresh
-  // then — Floating UI re-runs the middleware every frame while tracking motion.
   const topInset = ref(topSafeInset())
   useEventListener('resize', () => {
     topInset.value = topSafeInset()
@@ -166,7 +150,6 @@ export function useCoachmarkTarget(
     )
   })
 
-  /** Whether a candidate is anchored — a rect target holds no element. */
   const hasTarget = computed(() => !!anchor.value)
 
   return {

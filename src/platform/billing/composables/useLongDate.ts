@@ -1,6 +1,5 @@
 import { useI18n } from 'vue-i18n'
 
-/** Formats an ISO timestamp as a long localized UTC date, or '' when it is missing or invalid. */
 export function useLongDate() {
   const { d } = useI18n()
 

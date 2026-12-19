@@ -3,9 +3,6 @@ import { expect } from '@playwright/test'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 
-// Recorded full-stack source: the agent adds three nodes at x=1845, 2165 and
-// 2485, beyond the visible canvas. See the fixture provenance for cloud SHA,
-// thread, message and raw-capture digest.
 const SEQUENTIAL_CASE = 'agent-rec-three-sequential-adds'
 
 test.describe(
@@ -30,7 +27,6 @@ test.describe(
 
         await agentConversation.runTurns()
 
-        // Agent writes never move the user's camera implicitly.
         expect(
           await page.evaluate(() => {
             const { ds } = window.app!.canvas
@@ -41,9 +37,6 @@ test.describe(
           await agentConversation.nodesOutsideVisibleCanvas(added)
         ).not.toEqual([])
 
-        // The minimap is the passive locator while the camera remains under the
-        // user's control. Its accessible summary is renderer-owned and reports
-        // the same scoped decorations painted on the canvas.
         const minimap = page.getByTestId('minimap-container')
         await expect(minimap).toBeVisible()
         await expect(minimap).toHaveAttribute(
@@ -74,12 +67,6 @@ test.describe(
       const added = agentConversation.addedNodeIds()
       await agentConversation.runTurns()
 
-      // The panel claims the minimap's agent decoration layer while it is
-      // mounted and gives it back when it unmounts. Nothing inside the panel
-      // shows whether that handover worked, so the accessible summary of the
-      // minimap is the only user-visible evidence: a layer the panel failed to
-      // release is still claimed on the next open, and the reopened panel then
-      // paints nothing for the rest of the session.
       const minimap = page.getByTestId('minimap-container')
       const panel = new AgentPanel(page)
       await expect(minimap).toHaveAttribute(

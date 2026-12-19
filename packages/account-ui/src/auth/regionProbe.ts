@@ -1,22 +1,9 @@
-/**
- * Where the client is, for the sign-up region gate in `./regionGate`. Browser
- * APIs only — `fetch`, `navigator`, `performance` — so the package stays free
- * of an HTTP client the host would otherwise have to install.
- */
-
-/**
- * A CDN implementation detail, not a contract we own. The durable form is a
- * first-party endpoint echoing `CF-IPCountry`.
- */
 const CLIENT_COUNTRY_URL = 'https://cloud.comfy.org/cdn-cgi/trace'
 
-/** Bounds every probe leg; two previously had none. */
 const PROBE_TIMEOUT_MS = 2000
 
-/** Baidu answering this fast implies a China route. */
 const CHINA_LATENCY_MS = 150
 
-/** `XX` is an unknown country and `T1` is Tor: neither names where the client is. */
 const UNRESOLVED_COUNTRIES = new Set(['XX', 'T1'])
 
 const parseTraceCountry = (body: string): string | undefined => {
@@ -31,13 +18,6 @@ const parseTraceCountry = (body: string): string | undefined => {
   return country && UNRESOLVED_COUNTRIES.has(country) ? undefined : country
 }
 
-/**
- * The abort signal alone is not enough: a request the browser never resolves
- * nor rejects would hang forever, so the deadline rejects independently.
- *
- * `read` runs inside the deadline so a response that sends headers and then
- * stalls its body is bounded too.
- */
 async function fetchWithin<T>(
   url: string,
   init: RequestInit,
@@ -63,7 +43,6 @@ async function fetchWithin<T>(
   }
 }
 
-/** ISO country from the CDN edge, or `undefined` when it cannot answer. */
 export async function getClientCountry(): Promise<string | undefined> {
   try {
     const body = await fetchWithin(
@@ -80,11 +59,6 @@ export async function getClientCountry(): Promise<string | undefined> {
 const probe = (url: string) =>
   fetchWithin(url, { mode: 'no-cors', cache: 'no-cache' }, async () => {})
 
-/**
- * Fallback for when the edge cannot answer. Unsound both ways: a VPN user in
- * China reaches Google, and a `zh-CN` user anywhere is blocked whenever Google
- * is briefly unreachable.
- */
 async function isInChinaByProbe(): Promise<boolean> {
   const isChineseLocale = navigator.language.toLowerCase().startsWith('zh-cn')
 
@@ -104,10 +78,6 @@ async function isInChinaByProbe(): Promise<boolean> {
   }
 }
 
-/**
- * Prefers the edge's geo-IP, falling back to the heuristic. Always settles, so
- * callers must not add a timeout that could pre-empt a slow but real answer.
- */
 export async function isInChina(): Promise<boolean> {
   const country = await getClientCountry()
   if (country !== undefined) return country === 'CN'

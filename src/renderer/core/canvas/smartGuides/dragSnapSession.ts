@@ -281,7 +281,6 @@ function resizeSnap(
   }
 }
 
-/** Snaps drag and resize gestures in both renderers, reading `readConfig` at each gesture start. */
 export function createSmartGuidesProvider(
   readConfig: () => SmartGuidesConfig
 ): GestureSnapProvider {

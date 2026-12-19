@@ -80,7 +80,6 @@ export function showLinks(
   })
 }
 
-/** The visible links among a slot's links, with the menu label that hides them; undefined when none is visible. */
 export function getSlotLinksToHide(
   scope: GraphScope,
   direction: SlotDirection,
@@ -139,7 +138,6 @@ export function renameLinks(
   })
 }
 
-/** Prompts for one name and gives it to every listed link, seeded with the first link's name. */
 export function promptRenameLinkBadge(
   host: LinkRenameHost,
   scope: GraphScope,

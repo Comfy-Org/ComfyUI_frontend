@@ -1,10 +1,3 @@
-/**
- * The one place that opens a hosted billing tab. Every entry point — the
- * avatar menu's Plans and pricing, the workspace settings' Billing &
- * invoices, and a future in-app subscribe CTA — routes through here so the
- * workspace the host is showing is always the one billing-web operates on,
- * and a return to the app always refreshes the same state.
- */
 import type { BillingIntent } from '@comfyorg/billing-contract'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -21,9 +14,7 @@ import { createJourneyId } from '@/platform/billing/utils/checkoutJourney'
 export interface OpenHostedBillingTabOptions {
   readonly plan?: string
   readonly teamCreditStopId?: string
-  /** Why the customer asked, when the click knew. */
   readonly source?: PaymentIntentSource
-  /** The cloud journey this hands off; one is minted when the entry has none. */
   readonly journeyId?: string
 }
 
@@ -44,14 +35,6 @@ const OPERATION_INTENTS: ReadonlySet<BillingIntent> = new Set([
 const OPERATION_POLL_MS = 4_000
 const OPERATION_WATCH_MS = 15 * 60_000
 
-/**
- * A payment billing-web takes never pushes back to this tab, but a status read
- * resumes the operation the server reports pending, and that operation then
- * polls itself and shows the same progress and outcome toasts the embedded
- * checkout shows. This reads until one is found, for the workspace the tab
- * was opened for only. A read still in flight skips the tick, and a failed
- * read waits for the next one.
- */
 function watchForHostedOperation(
   readOperation: () => Promise<boolean>,
   workspaceId: string | undefined
@@ -97,12 +80,6 @@ function armReturnRefresh(
 
 export type HostedBillingTabOutcome = 'opened' | 'unavailable' | 'blocked'
 
-/**
- * Opens `intent` in a hosted billing tab carrying the active workspace, and
- * arms the same-state refresh for when the customer comes back. Reports
- * `unavailable` when the destination isn't billing_web and `blocked` when the
- * browser refused the tab.
- */
 export function openHostedBillingTabOutcome(
   intent: BillingIntent,
   options: OpenHostedBillingTabOptions = {}
@@ -134,10 +111,6 @@ export function openHostedBillingTabOutcome(
   return result
 }
 
-/**
- * {@link openHostedBillingTabOutcome} for callers whose fallback is the same
- * whether the destination isn't billing_web or the tab was blocked.
- */
 export function openHostedBillingTab(
   intent: BillingIntent,
   options: OpenHostedBillingTabOptions = {}

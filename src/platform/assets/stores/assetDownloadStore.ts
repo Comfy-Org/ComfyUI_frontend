@@ -88,15 +88,10 @@ export interface AssetDownload {
   assetId?: string
   error?: string
   modelType?: string
-  /** `upload` when the file came from the computer rather than a link. */
   source?: 'upload' | 'build'
   releaseId?: string
   buildStep?: BuildModelStep
   acknowledged?: boolean
-  /**
-   * Reconciliation attempts made since this download entered
-   * `cancellation_pending` that did not produce a terminal task status.
-   */
   cancellationReconcileAttempts?: number
 }
 
@@ -111,12 +106,6 @@ interface DismissedDownload {
 }
 const STALE_THRESHOLD_MS = 10_000
 const POLL_INTERVAL_MS = 10_000
-/**
- * `cancellation_pending` is not a finished status, so the dialog withholds its
- * Close control while a download is in it. Bounding how long we wait for the
- * backend to confirm keeps a backend that accepts the DELETE and then never
- * reports a terminal status from pinning the toast open until a page reload.
- */
 const MAX_CANCELLATION_RECONCILE_ATTEMPTS = 6
 const MAX_TASK_NOT_FOUND_ATTEMPTS = 2
 const MAX_FAILED_RECONCILE_ATTEMPTS = 30
@@ -162,24 +151,12 @@ function shouldIgnoreDownloadUpdate(
   return false
 }
 
-/**
- * Settle a cancellation the backend will never confirm. `cancelled` is not
- * immutable in `shouldIgnoreDownloadUpdate`, so a later authoritative
- * `completed` still replaces it; the stale error from any premature `failed`
- * message is dropped because it no longer describes this entry.
- */
 function finalizeCancellation(download: AssetDownload) {
   download.status = 'cancelled'
   download.error = undefined
   download.lastUpdate = Date.now()
 }
 
-/**
- * Record a reconciliation attempt that left a pending cancellation unresolved,
- * exposing an unconfirmed but dismissible state once the attempts are
- * exhausted. A later WebSocket completion can still replace it, but polling
- * stops once the bounded reconciliation window is exhausted.
- */
 function noteAuthoritativePendingCancellation(download: AssetDownload) {
   if (download.status !== 'cancellation_pending') return
 
@@ -204,9 +181,6 @@ function createReconciledDownloadMessage(
   task: TaskResponse
 ): AssetDownloadWsMessage | undefined {
   const result = parseDownloadFileResult(task.result)
-  // The task status is authoritative even when an older backend returns a
-  // result shape we cannot parse. Preserve the fields learned from the socket
-  // so the row can still settle instead of polling forever.
   const reconciledResult: Partial<DownloadFileResult> = result ?? {}
   const assetId = resultValue(reconciledResult.asset_id, download.assetId)
   const assetName = requiredResultValue(
@@ -396,8 +370,6 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
     if (consumeDismissedDownload(data)) return
     const existing = downloads.value.get(data.task_id)
 
-    // WebSocket payloads are not runtime-validated at the event boundary.
-    // Unknown statuses must not create immortal, non-dismissible rows.
     if (!wireTaskStatuses.has(data.status)) {
       settleUnknownDownloadStatus(existing, data)
       return
@@ -461,9 +433,6 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
     if (downloads.value.get(download.taskId) !== download) return
 
     if (!result.ok) {
-      // A 404 is authoritative: the task row is gone, so a pending
-      // cancellation has nothing left to wait for. Other lookup failures are
-      // transient and must not consume the authoritative reconciliation bound.
       if (result.error instanceof TaskNotFoundError) {
         handleTaskNotFound(download)
       } else {
@@ -663,8 +632,6 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
       failedReconcileAttempts.delete(taskId)
       settledFailureTaskIds.delete(taskId)
 
-      // A DELETE 404 can mean the cancellation route is unavailable, not that
-      // the task is gone. Re-read the task before deciding how to settle it.
       if (result.value === 'missing') {
         beginPendingCancellation(current)
         await reconcileDownload(current, true)
@@ -674,8 +641,6 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
         return { ok: true, value: false }
       }
 
-      // The backend refused. Re-read the task so the row moves to whatever
-      // status it is really in, instead of silently re-enabling Cancel.
       if (result.value === 'not-cancellable') {
         await reconcileDownload(current, true)
         return { ok: true, value: false }

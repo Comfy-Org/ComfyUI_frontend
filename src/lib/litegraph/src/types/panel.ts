@@ -3,18 +3,12 @@ import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import type { IContextMenuValue } from './contextMenu'
 import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
 
-/**
- * Callback for panel widget value changes.
- */
 export type PanelWidgetCallback = (
   name: string | undefined,
   value: TWidgetValue,
   options: PanelWidgetOptions
 ) => void
 
-/**
- * Options for panel widgets.
- */
 export interface PanelWidgetOptions {
   label?: string
   type?: string
@@ -25,25 +19,16 @@ export interface PanelWidgetOptions {
   callback?: PanelWidgetCallback
 }
 
-/**
- * A button element with optional options property.
- */
 export interface PanelButton extends HTMLButtonElement {
   options?: unknown
 }
 
-/**
- * A widget element with options and value properties.
- */
 export interface PanelWidget extends HTMLDivElement {
   options?: PanelWidgetOptions
   value?: TWidgetValue
 }
 
-/**
- * A dialog panel created by LGraphCanvas.createPanel().
- * Extends HTMLDivElement with additional properties and methods for panel management.
- */
+/** A dialog panel created by LGraphCanvas.createPanel(). */
 export interface Panel extends HTMLDivElement {
   header: HTMLElement
   title_element: HTMLSpanElement

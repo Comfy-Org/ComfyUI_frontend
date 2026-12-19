@@ -1,4 +1,3 @@
-// node:http rather than fetch: vitest.network.setup.ts blocks fetch to http(s).
 import { randomBytes } from 'node:crypto'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import type { IncomingMessage, Server } from 'node:http'
@@ -180,7 +179,6 @@ async function rejectCrossOriginUpgrade(server: ViteDevServer): Promise<void> {
     req.on('error', done)
     req.end()
   })
-  // Barrier: reaches the agent after any forwarded rejected upgrade.
   await upgradeThroughProxy(server)
 }
 

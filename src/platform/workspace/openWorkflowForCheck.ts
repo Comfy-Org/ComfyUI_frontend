@@ -22,7 +22,6 @@ function graphNodeTypes(): string[] {
   }
 }
 
-/** The open workflow as the compatibility check names its nodes: the types it sends, none while the check is off or the graph cannot be read, and these missing ones as the graph spells them. */
 export function openWorkflowForCheck(
   missingNodes: readonly MissingNodeType[]
 ): CheckedWorkflow {

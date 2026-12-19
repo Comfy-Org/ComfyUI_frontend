@@ -31,8 +31,6 @@ const SAVED_WORKFLOW_NAME = 'Portrait Study'
 const SAVED_WORKFLOW_PATH = `workflows/${SAVED_WORKFLOW_NAME}.json`
 const SAVED_AT = '2026-09-11T10:00:00Z'
 const MARKER_NODE_TYPE = 'PortraitLightingRig'
-// Only the saved workflow's content carries a node with this title; the
-// default tab the app boots into never does.
 const MARKER_TITLE = 'Portrait key light'
 
 const NODE_DEFINITIONS: Record<string, ComfyNodeDef> = {
@@ -75,13 +73,6 @@ const SAVED_WORKFLOW: ComfyWorkflowJSON = {
   version: 0.4
 }
 
-// ADR-AGENT-HISTORY-0038: selecting a historical chat whose saved target
-// workflow has no open tab reopens that saved workflow, and the history list
-// stays on screen with a loading row until both the transcript and the
-// workflow are ready. Only then is the conversation revealed, with the saved
-// workflow on the canvas. Both readiness sources are held here in turn: the
-// transcript first, then the saved workflow's file once the transcript has
-// hydrated underneath the still-visible history list.
 test.describe(
   'Agent history reopens a closed saved workflow',
   { tag: ['@cloud', '@agent', '@vue-nodes'] },

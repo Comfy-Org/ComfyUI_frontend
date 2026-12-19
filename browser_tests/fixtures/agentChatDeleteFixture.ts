@@ -17,7 +17,6 @@ type AgentChatDeleteFixtures = {
   chatDeleteServer: AgentChatDeleteServer
 }
 
-/** Provides a stateful mock thread-deletion server and an opened agent panel. */
 export const agentChatDeleteTest = agentTest.extend<AgentChatDeleteFixtures>({
   chatDeleteServer: async ({ page }, use) => {
     let threads = [agentThreadSummary('th-1', 'Duck workflow chat')]

@@ -37,12 +37,6 @@ export function getSubscriptionCancellationMetadata({
   }
 }
 
-/**
- * Reports a cancel flow as billing events. Once the customer confirms, the flow
- * is no longer abandoned. While a confirmed cancel is expected to become an
- * operation, its `billing.operation.*` events also own any failure, so `failed`
- * is reported only for a flow that has no operation expected.
- */
 export function createCancelFlowReporter(
   telemetry: TelemetryDispatcher | null,
   getPlan: () => Pick<

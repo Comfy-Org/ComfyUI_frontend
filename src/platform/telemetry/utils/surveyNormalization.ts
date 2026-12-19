@@ -1,10 +1,3 @@
-/**
- * Survey Response Normalization Utilities
- *
- * Smart categorization system to normalize free-text survey responses
- * into standardized categories for better analytics breakdowns.
- * Uses Fuse.js for fuzzy matching against category keywords.
- */
 import Fuse from 'fuse.js'
 import type {
   SurveyResponses,
@@ -14,12 +7,9 @@ import type {
 interface CategoryMapping {
   name: string
   keywords: string[]
-  userCount?: number // For reference from analysis
+  userCount?: number
 }
 
-/**
- * Industry category mappings based on ~9,000 user analysis
- */
 const INDUSTRY_CATEGORIES: CategoryMapping[] = [
   {
     name: 'Film / TV / Animation',
@@ -327,9 +317,6 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
   }
 ]
 
-/**
- * Use case category mappings based on common patterns
- */
 const USE_CASE_CATEGORIES: CategoryMapping[] = [
   {
     name: 'Content Creation & Marketing',
@@ -508,12 +495,9 @@ const USE_CASE_CATEGORIES: CategoryMapping[] = [
   }
 ]
 
-/**
- * Fuse.js configuration for category matching
- */
 const FUSE_OPTIONS = {
   keys: ['keywords'],
-  threshold: 0.53, // Higher = more lenient matching
+  threshold: 0.53,
   minMatchCharLength: 5,
   includeScore: true,
   includeMatches: true,
@@ -521,15 +505,9 @@ const FUSE_OPTIONS = {
   findAllMatches: true
 }
 
-/**
- * Create Fuse instances for category matching
- */
 const industryFuse = new Fuse(INDUSTRY_CATEGORIES, FUSE_OPTIONS)
 const useCaseFuse = new Fuse(USE_CASE_CATEGORIES, FUSE_OPTIONS)
 
-/**
- * Normalize industry responses using Fuse.js fuzzy search
- */
 export function normalizeIndustry(rawIndustry: unknown): string {
   if (!rawIndustry || typeof rawIndustry !== 'string') {
     return 'Other / Undefined'
@@ -537,27 +515,21 @@ export function normalizeIndustry(rawIndustry: unknown): string {
 
   const industry = rawIndustry.toLowerCase().trim()
 
-  // Handle common undefined responses
   if (
     industry.match(/^(other|none|undefined|unknown|n\/a|not applicable|-|)$/)
   ) {
     return 'Other / Undefined'
   }
 
-  // Fuse.js fuzzy search for best category match
   const results = industryFuse.search(rawIndustry)
 
   if (results.length > 0) {
     return results[0].item.name
   }
 
-  // No good match found - preserve original with prefix
   return `Uncategorized: ${rawIndustry}`
 }
 
-/**
- * Normalize use case responses using Fuse.js fuzzy search
- */
 export function normalizeUseCase(rawUseCase: unknown): string {
   if (!rawUseCase || typeof rawUseCase !== 'string') {
     return 'Other / Undefined'
@@ -565,40 +537,31 @@ export function normalizeUseCase(rawUseCase: unknown): string {
 
   const useCase = rawUseCase.toLowerCase().trim()
 
-  // Handle common undefined responses
   if (
     useCase.match(/^(other|none|undefined|unknown|n\/a|not applicable|-|)$/)
   ) {
     return 'Other / Undefined'
   }
 
-  // Fuse.js fuzzy search for best category match
   const results = useCaseFuse.search(rawUseCase)
 
   if (results.length > 0) {
     return results[0].item.name
   }
 
-  // No good match found - preserve original with prefix
   return `Uncategorized: ${rawUseCase}`
 }
 
-/**
- * Apply normalization to survey responses
- * Creates both normalized and raw versions of responses
- */
 export function normalizeSurveyResponses(
   responses: SurveyResponses
 ): SurveyResponsesNormalized {
   const normalized: SurveyResponsesNormalized = { ...responses }
 
-  // Normalize industry
   if (typeof responses.industry === 'string') {
     normalized.industry_normalized = normalizeIndustry(responses.industry)
     normalized.industry_raw = responses.industry
   }
 
-  // Normalize use case
   if (typeof responses.useCase === 'string') {
     normalized.useCase_normalized = normalizeUseCase(responses.useCase)
     normalized.useCase_raw = responses.useCase

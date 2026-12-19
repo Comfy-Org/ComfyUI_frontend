@@ -98,7 +98,6 @@ function swallowedFailure(url: string, swallowed: unknown[]): Error {
     : new ScriptNotFetched(named)
 }
 
-/** Imports `url` through `load`; a failure counts as not fetched only when it names exactly `url`. */
 export async function importNoticingFetchFailure(
   url: string,
   load: (url: string) => Promise<unknown>
@@ -122,7 +121,6 @@ export async function importNoticingFetchFailure(
   throw swallowedFailure(url, swallowed)
 }
 
-/** Whether startup may stop waiting for slow custom node scripts. */
 export function lateLoadingApplies(): boolean {
   return (
     useFeatureFlags().flags.lateCustomNodesEnabled && couldBootOnDeployment()
@@ -399,7 +397,6 @@ function startLateRun(
   )
 }
 
-/** Loads custom scripts with a two-second wait; later arrivals are turned on until `signal` aborts. */
 export async function loadCustomNodesWithDeadline(
   scripts: string[],
   loader: ScriptLoader,

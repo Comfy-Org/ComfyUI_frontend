@@ -3,12 +3,6 @@ import { expect } from '@playwright/test'
 import type { Settings, SettingParams } from '@comfyorg/settings-core/types'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 
-/**
- * Type helper for test settings with arbitrary IDs.
- * Extensions can register settings with any ID, but SettingParams.id
- * is typed as keyof Settings for autocomplete. This helper allows
- * arbitrary IDs in tests while keeping type safety for other fields.
- */
 type TestSettingId = keyof Settings
 
 test.describe('Topbar commands', () => {
@@ -91,7 +85,6 @@ test.describe('Topbar commands', () => {
           name: 'TestExtension1',
           settings: [
             {
-              // Extensions can register arbitrary setting IDs
               id: 'TestSetting' as TestSettingId,
               name: 'Test Setting',
               type: 'text',
@@ -103,7 +96,6 @@ test.describe('Topbar commands', () => {
           ]
         })
       })
-      // onChange is called when the setting is first added
       await expect
         .poll(() => comfyPage.page.evaluate(() => window.changeCount))
         .toBe(1)
@@ -126,7 +118,6 @@ test.describe('Topbar commands', () => {
           name: 'TestExtension1',
           settings: [
             {
-              // Extensions can register arbitrary setting IDs
               id: 'Comfy.TestSetting' as TestSettingId,
               name: 'Test Setting',
               type: 'boolean',
@@ -219,7 +210,6 @@ test.describe('Topbar commands', () => {
               name: 'TestExtension1',
               settings: [
                 {
-                  // Extensions can register arbitrary setting IDs
                   id: 'Comfy.TestSetting' as TestSettingId,
                   name: 'Test',
                   attrs: { disabled: true },
@@ -381,7 +371,6 @@ test.describe('Topbar commands', () => {
     test('Should allow adding commands to selection toolbox', async ({
       comfyPage
     }) => {
-      // Register an extension with a selection toolbox command
       await comfyPage.page.evaluate(() => {
         window.app!.registerExtension({
           name: 'TestExtension1',
@@ -400,7 +389,6 @@ test.describe('Topbar commands', () => {
 
       await comfyPage.nodeOps.selectNodes(['CLIP Text Encode (Prompt)'])
 
-      // Click the command button in the selection toolbox
       const toolboxButton = comfyPage.page.locator(
         '.selection-toolbox button:has(.pi-star)'
       )

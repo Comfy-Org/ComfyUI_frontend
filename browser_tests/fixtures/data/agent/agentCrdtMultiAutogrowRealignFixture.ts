@@ -2,8 +2,6 @@ import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
-/** Fixture data for `agentCrdtMultiAutogrowRealign.spec.ts`. */
-
 export const NODE_TYPE = 'TestMultiAutogrowRealign'
 export const SOURCE_NODE_TYPE = 'TestMultiAutogrowRealignSource'
 
@@ -15,8 +13,6 @@ export const WORKFLOW_ID = '4c1e9f2a-6b3d-4a7e-8f01-2c3d4e5f6a7b'
 export const THREAD_ID = 'a2b3c4d5-6e7f-4a8b-9c0d-1e2f3a4b5c6d'
 export const MESSAGE_ID = 'f1e2d3c4-b5a6-4978-8c6d-5e4f3a2b1c0d'
 
-// Link ids, one per wire in the saved graph below -- internal to this
-// module; consumers read them back off `EXPECTED_TARGETS`.
 const IMG0_LINK = 201
 const IMG1_LINK = 202
 const VID0_LINK = 203
@@ -146,8 +142,6 @@ export const seed: WorkflowJSON = {
   version: 0.4
 }
 
-// Every saved link, and the input name it must still terminate on -- the
-// two interleaved autogrow groups' grown-and-linked slots.
 export const EXPECTED_TARGETS: readonly { linkId: number; name: string }[] = [
   { linkId: IMG0_LINK, name: 'ref_images.ref_image_0' },
   { linkId: IMG1_LINK, name: 'ref_images.ref_image_1' },
@@ -155,10 +149,6 @@ export const EXPECTED_TARGETS: readonly { linkId: number; name: string }[] = [
   { linkId: VID1_LINK, name: 'ref_videos.ref_video_1' }
 ]
 
-// Named rather than indexed: interleaved autogrow growth during
-// `node.configure()` does not preserve `seed`'s input order in the live
-// node, so a slot's final live index cannot be assumed from its position
-// above -- only its name is stable.
 export const SPARE_SLOTS: readonly { name: string }[] = [
   { name: 'ref_images.ref_image_2' },
   { name: 'ref_videos.ref_video_2' }

@@ -24,11 +24,9 @@ vi.mock(import('@/platform/auth/signin/signInHostWhitelist'), () => ({
 const inChina = vi.hoisted(() => ({
   value: false,
   pending: null as Promise<boolean> | null,
-  /** Detection that never settles, as on a network that blackholes. */
   hang() {
     this.pending = new Promise<boolean>(() => {})
   },
-  /** Holds detection pending; returns the settle function. */
   defer(): (inChina: boolean) => void {
     let settle!: (inChina: boolean) => void
     this.pending = new Promise<boolean>((resolve) => {
@@ -262,8 +260,6 @@ describe('SignInContent', () => {
   })
 
   it('keeps the form withheld however long detection takes', async () => {
-    // Fake timers must predate mount, or a fallback scheduled during mount runs
-    // on the real clock and escapes the drain below.
     vi.useFakeTimers()
     try {
       inChina.hang()

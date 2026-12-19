@@ -70,7 +70,6 @@ let harness: ReturnType<typeof fakeBillingSdk>
 const SCOPE = { userId: 'uid-1', workspaceId: 'ws-1', role: 'owner' as const }
 const READ_AT = 1_700_000_000_000
 
-/** The status the SDK's reader decodes, before the host projects it. */
 const DECODED_STATUS: BillingStatusData = {
   ended_at: null,
   is_active: true,
@@ -83,7 +82,6 @@ const DECODED_STATUS: BillingStatusData = {
   plan_slug: 'creator-monthly'
 }
 
-/** What the SDK's status reader publishes once the rail is on. */
 function sdkStatus(overrides: Partial<BillingStatusData> = {}) {
   vi.mocked(harness.sdk.status.read).mockResolvedValue({
     status: 'ok',

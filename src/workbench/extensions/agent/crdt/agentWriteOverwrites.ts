@@ -83,11 +83,6 @@ interface RememberedAgentWrite {
   at: number
 }
 
-/**
- * Records which later edit changed a value a live Agent turn wrote (PM-2379).
- * Reads the widget-value seam only; never writes. Known blind spots are in
- * the pull request description.
- */
 export function attachAgentWriteOverwriteWatch(
   deps: AgentWriteOverwriteWatchDeps
 ): AgentWriteOverwriteWatch {

@@ -123,7 +123,6 @@ export function useMediaAssetActions() {
     await copyToClipboard(jobId)
   }
 
-  /** Resolves to whether a loader node was added. */
   const addWorkflow = async (asset?: AssetItem): Promise<boolean> => {
     const targetAsset = asset ?? mediaContext?.asset.value
     if (!targetAsset) return false
@@ -150,10 +149,6 @@ export function useMediaAssetActions() {
     return true
   }
 
-  /**
-   * Puts the asset's file on the loader node selected on the canvas.
-   * Returns whether a node took the file.
-   */
   function addToSelectedNode(asset: AssetItem): boolean {
     const result = loadAssetIntoSelectedNode(asset)
     if (result.kind === 'unsupported') {
@@ -185,7 +180,6 @@ export function useMediaAssetActions() {
     await copyToClipboard(getAssetDisplayName(asset))
   }
 
-  /** Resolves to whether the workflow was opened. */
   const openWorkflow = async (asset?: AssetItem): Promise<boolean> => {
     const targetAsset = asset ?? mediaContext?.asset.value
     if (!targetAsset) return false

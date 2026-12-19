@@ -23,7 +23,6 @@ const i18n = createI18n({
   }
 })
 
-// Mock components with minimal functionality for business logic testing
 vi.mock<unknown>(
   import('@comfyorg/design-system/multi-select/MultiSelect'),
   () => ({
@@ -74,7 +73,6 @@ vi.mock<unknown>(
   })
 )
 
-// Test factory functions
 function mountAssetFilterBar(props = {}) {
   const onFilterChange = vi.fn()
   const { container } = render(AssetFilterBar, {
@@ -86,7 +84,6 @@ function mountAssetFilterBar(props = {}) {
   return { container, onFilterChange }
 }
 
-// Helper functions to find filters by user-facing attributes
 function findFileFormatsFilter(container: Element) {
   return container.querySelector(
     '[data-component-id="asset-filter-file-formats"]'
@@ -106,7 +103,6 @@ function findSortFilter(container: Element) {
 describe('AssetFilterBar', () => {
   describe('Filter State Management', () => {
     it('handles multiple simultaneous filter changes correctly', async () => {
-      // Provide assets with options so filters are visible
       const assets = [
         createAssetWithSpecificExtension('safetensors'),
         createAssetWithSpecificExtension('ckpt'),
@@ -115,7 +111,6 @@ describe('AssetFilterBar', () => {
       ]
       const { container, onFilterChange } = mountAssetFilterBar({ assets })
 
-      // Update file formats
       const fileFormatEl = findFileFormatsFilter(container)!
       const fileFormatSelectEl = fileFormatEl.querySelector(
         'select'
@@ -133,7 +128,6 @@ describe('AssetFilterBar', () => {
 
       await nextTick()
 
-      // Update base models
       const baseModelEl = findBaseModelsFilter(container)!
       const baseModelSelectEl = baseModelEl.querySelector(
         'select'
@@ -147,7 +141,6 @@ describe('AssetFilterBar', () => {
 
       await nextTick()
 
-      // Update sort
       const sortEl = findSortFilter(container)!
       const sortSelectEl = sortEl.querySelector('select') as HTMLSelectElement
       sortSelectEl.value = 'name-desc'
@@ -158,7 +151,6 @@ describe('AssetFilterBar', () => {
       expect(onFilterChange).toHaveBeenCalled()
       expect(onFilterChange.mock.calls.length).toBeGreaterThanOrEqual(3)
 
-      // Check final state
       const lastCall =
         onFilterChange.mock.calls[onFilterChange.mock.calls.length - 1]
       const finalState: AssetFilterState = lastCall[0]
@@ -169,7 +161,6 @@ describe('AssetFilterBar', () => {
     })
 
     it('ensures AssetFilterState interface compliance', async () => {
-      // Provide assets with options so filters are visible
       const assets = [
         createAssetWithSpecificExtension('safetensors'),
         createAssetWithSpecificBaseModel('sd15')
@@ -191,12 +182,10 @@ describe('AssetFilterBar', () => {
       expect(onFilterChange).toHaveBeenCalled()
       const filterState: AssetFilterState = onFilterChange.mock.calls[0][0]
 
-      // Type and structure assertions
       expect(Array.isArray(filterState.fileFormats)).toBe(true)
       expect(Array.isArray(filterState.baseModels)).toBe(true)
       expect(typeof filterState.sortBy).toBe('string')
 
-      // Value type assertions
       expect(filterState.fileFormats.every((f) => typeof f === 'string')).toBe(
         true
       )
@@ -256,14 +245,14 @@ describe('AssetFilterBar', () => {
 
   describe('Conditional Filter Visibility', () => {
     it('hides file format filter when no options available', () => {
-      const assets: AssetItem[] = [] // No assets = no file format options
+      const assets: AssetItem[] = []
       const { container } = mountAssetFilterBar({ assets })
 
       expect(findFileFormatsFilter(container)).toBeNull()
     })
 
     it('hides base model filter when no options available', () => {
-      const assets = [createAssetWithoutBaseModel()] // Asset without base model = no base model options
+      const assets = [createAssetWithoutBaseModel()]
       const { container } = mountAssetFilterBar({ assets })
 
       expect(findBaseModelsFilter(container)).toBeNull()

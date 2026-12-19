@@ -19,11 +19,6 @@ export type WorkflowPack = {
 
 const CORE_NODES_PACK_NAME = 'comfy-core'
 
-/**
- * Handles parsing node pack metadata from nodes on the graph and fetching the
- * associated node packs from the registry.
- * This is a shared singleton composable - all components use the same instance.
- */
 const _useWorkflowPacks = () => {
   const nodeDefStore = useNodeDefStore()
   const systemStatsStore = useSystemStatsStore()
@@ -32,7 +27,6 @@ const _useWorkflowPacks = () => {
   const workflowPacks = ref<WorkflowPack[]>([])
   const unresolvedNodeNames = ref<string[]>([])
 
-  /** A fetch asked for before the graph existed, owed a retry on `configured`. */
   let fetchDeferredUntilConfigured = false
 
   let fetchGeneration = 0
@@ -47,17 +41,9 @@ const _useWorkflowPacks = () => {
     return undefined
   }
 
-  /**
-   * Clean the version string to be used in the registry search.
-   * Removes the leading 'v' and trims whitespace and line terminators.
-   */
   const cleanVersionString = (version: string) =>
     version.replace(/^v/, '').trim()
 
-  /**
-   * Infer the pack for a node by searching the registry for packs that have nodes
-   * with the same name.
-   */
   const inferPack = async (
     node: LGraphNode
   ): Promise<WorkflowPack | undefined> => {
@@ -74,7 +60,6 @@ const _useWorkflowPacks = () => {
       }
     }
 
-    // Query the registry to find which pack provides this node
     const pack = await inferPackFromNodeName.call(nodeName)
 
     if (pack) {
@@ -84,21 +69,14 @@ const _useWorkflowPacks = () => {
       }
     }
 
-    // No pack found - this node doesn't exist in the registry or couldn't be
-    // extracted from the parent node pack successfully
     return undefined
   }
 
-  /**
-   * Map a workflow node to its pack using the node pack metadata.
-   * If the node pack metadata is not available, fallback to searching the
-   * registry for packs that have nodes with the same name.
-   */
   const workflowNodeToPack = async (
     node: LGraphNode
   ): Promise<WorkflowPack | undefined> => {
     const packId = getWorkflowNodePackId(node)
-    if (!packId) return inferPack(node) // Fallback
+    if (!packId) return inferPack(node)
     if (packId === CORE_NODES_PACK_NAME) return undefined
 
     const version =
@@ -112,13 +90,6 @@ const _useWorkflowPacks = () => {
     }
   }
 
-  /**
-   * Get the node packs for all nodes in the workflow (including subgraphs).
-   * Nodes that have no local definition and no registry match are tracked
-   * as unresolved so downstream consumers can surface them to the user.
-   *
-   * @returns `undefined` when the root graph does not exist yet.
-   */
   const getWorkflowPacks = async () => {
     const rootGraph = useApp().rootGraphOrUndefined
     if (!rootGraph) return undefined
@@ -171,8 +142,6 @@ const _useWorkflowPacks = () => {
     await startFetch()
   }
 
-  // Retry on `configured`, not on `isGraphReady`: `setup()` installs an empty
-  // graph before the workflow is configured into it.
   useEventListener(
     () => (useApp().isGraphReady ? useApp().rootGraph.events : undefined),
     'configured',

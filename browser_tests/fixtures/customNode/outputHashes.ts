@@ -2,25 +2,12 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-// S15 output-regression tier: content hashes for curated run outputs.
-//
-// A frontend regression can corrupt what a workflow PRODUCES while the run
-// still ends in execution_success (a serialization change that drifts a
-// widget value without invalidating it). The run tier proves "it ran"; this
-// tier proves "it produced the same outputs": one digest per sink over its
-// canonicalized ui payload, with PNG file refs hashed by pixel content
-// (IDAT chunks only - ComfyUI embeds the prompt as tEXt metadata, so
-// whole-file hashes would false-fail on byte-identical pixels).
-
 export interface OutputImageRef {
   filename: string
   subfolder: string
   type: string
 }
 
-// The real ComfyUI output ref shape carries type and/or subfolder beside
-// filename; requiring one prevents a value payload that merely CONTAINS a
-// filename field from being collapsed (and its sibling keys dropped).
 function isFileRef(
   value: unknown
 ): value is { filename: string; subfolder?: string; type?: string } {
@@ -32,14 +19,6 @@ function isFileRef(
   )
 }
 
-// Deterministic canonical form of a sink's ui payload. The curated corpus's
-// sinks are mostly VALUE displays (text/number payloads) - the displayed
-// value IS the output, so the payload itself is what gets hashed (record run
-// 30316904957: zero `images` arrays across all six curated workflows).
-// File refs embed run-varying counters (ComfyUI_00001_.png), so a ref
-// canonicalizes to its extension plus, for PNGs, the pixel hash of the
-// fetched file - content-stable where content is checkable, position-stable
-// where it is not (video containers embed timestamps).
 async function canonicalize(
   value: unknown,
   fetchFile: (ref: OutputImageRef) => Promise<Buffer>
@@ -56,8 +35,6 @@ async function canonicalize(
       subfolder: value.subfolder ?? '',
       type: value.type ?? 'output'
     }
-    // Sibling keys (format, frame_rate, ...) are content - keep them; only
-    // the run-varying filename collapses to its extension.
     const rest: Record<string, unknown> = {}
     for (const key of Object.keys(value).sort())
       if (key !== 'filename')
@@ -81,7 +58,6 @@ async function canonicalize(
   return value
 }
 
-// One digest per sink node: sha256 over the canonicalized payload JSON.
 export async function hashSinkPayloads(
   outputsByNode: Record<string, unknown>,
   fetchFile: (ref: OutputImageRef) => Promise<Buffer>
@@ -98,10 +74,6 @@ export async function hashSinkPayloads(
 
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
 
-// sha256 over the concatenated IDAT payloads - the compressed pixel stream,
-// byte-stable for identical pixels regardless of tEXt/iTXt metadata. Throws
-// on non-PNG bytes: a sink expected to emit PNG that emits something else IS
-// a regression, not a skippable case.
 export function hashPngPixels(file: Buffer): string {
   if (!file.subarray(0, 8).equals(PNG_SIGNATURE))
     throw new Error(
@@ -134,18 +106,11 @@ export function hashPngPixels(file: Buffer): string {
 }
 
 export interface CuratedOutputHashes {
-  // Hashes are only comparable against the environment that recorded them
-  // (the S14 geometry convention): pinned core + pack pins determine sink
-  // payloads, and a drift red must name where its baseline came from.
   recordedAt: { core: string; run: string }
   schema: 1
   workflows: Partial<Record<string, Record<string, string>>>
 }
 
-// Read-merge-write: record mode deliberately fails each test, and Playwright
-// restarts the worker after a failure, so in-memory accumulation resets per
-// test - proven by record run 30316246562, whose artifact held only the last
-// test's entry. The file on disk is the accumulator.
 export function recordObservedHashes(
   filePath: string,
   workflowKey: string,

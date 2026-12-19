@@ -85,7 +85,6 @@ function containsPoint([left, top, width, height]: Rect, x: number, y: number) {
   return x >= left && x <= left + width && y >= top && y <= top + height
 }
 
-/** The badge hit area under a canvas point: one link, or a stack of links. */
 export function queryLinkBadgeHitAtPoint(
   host: object,
   x: number,
@@ -168,7 +167,6 @@ export function collapseRenamedLinkBadgeStack(
   if (head) expanded?.delete(labelledStackKey(head.socketKey, label.trim()))
 }
 
-/** Collapses every expanded stack on the host; returns whether one was on screen. */
 export function collapseLinkBadgeStacks(host: object): boolean {
   cancelPendingLinkBadgeStackExpansion(host)
   pendingExpansionsByHost.delete(host)
@@ -564,7 +562,6 @@ function endpointScale(
   return hitArea.linkIds.map(labelScale).find((scale) => scale !== 1) ?? 1
 }
 
-/** Draws the badges from the host's last layout that touch the visible area, each at its links' label scale. */
 export function drawHiddenLinkBadges(
   ctx: CanvasRenderingContext2D,
   host: object,

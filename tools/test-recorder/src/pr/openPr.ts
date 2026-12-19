@@ -34,7 +34,6 @@ async function fallBackToManualSteps(options: OpenPrOptions): Promise<void> {
   })
 }
 
-/** Opens a PR with gh, falling back to manual steps when that cannot work. */
 export async function openPr(options: OpenPrOptions): Promise<void> {
   const gh = await checkGhAvailable()
   if (!gh.available || !gh.authenticated) {
@@ -64,9 +63,6 @@ export async function openPr(options: OpenPrOptions): Promise<void> {
   ])
 
   if (created.originalBranch && created.currentBranch) {
-    // A non-TTY caller can't answer this, and the PR is already open by
-    // this point — hanging here would bury a real success behind a stuck
-    // process. Default to staying put rather than silently switching.
     if (!process.stdin.isTTY) {
       info([
         `Staying on ${created.currentBranch} (no terminal attached to ask).`,

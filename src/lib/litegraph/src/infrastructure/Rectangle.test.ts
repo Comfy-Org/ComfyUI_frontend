@@ -7,8 +7,6 @@ import type {
   SizeTuple as Size
 } from '@comfyorg/shared-frontend-utils/geometry'
 
-// TODO: If there's a common test context, use it here
-// For now, we'll define a simple context for Rectangle tests
 const test = baseTest.extend<{ rect: Rectangle }>({
   rect: async ({}, use) => {
     await use(new Rectangle())
@@ -49,8 +47,8 @@ describe('Rectangle', () => {
       const sub = rect.subarray(1, 3)
       expect(sub).toBeInstanceOf(Float64Array)
       expect(sub.length).toBe(2)
-      expect(sub[0]).toBe(20) // y
-      expect(sub[1]).toBe(30) // width
+      expect(sub[0]).toBe(20)
+      expect(sub[1]).toBe(30)
     })
 
     test('should return a Float64Array for the entire array if no args', () => {
@@ -205,9 +203,9 @@ describe('Rectangle', () => {
 
     test('should set right', ({ rect }) => {
       rect.x = 1
-      rect.width = 10 // right is 11
-      rect.right = 20 // new right
-      expect(rect.x).toBe(10) // x = right - width = 20 - 10
+      rect.width = 10
+      rect.right = 20
+      expect(rect.x).toBe(10)
       expect(rect.width).toBe(10)
     })
 
@@ -219,9 +217,9 @@ describe('Rectangle', () => {
 
     test('should set bottom', ({ rect }) => {
       rect.y = 2
-      rect.height = 20 // bottom is 22
-      rect.bottom = 30 // new bottom
-      expect(rect.y).toBe(10) // y = bottom - height = 30 - 20
+      rect.height = 20
+      rect.bottom = 30
+      expect(rect.y).toBe(10)
       expect(rect.height).toBe(20)
     })
 
@@ -231,7 +229,7 @@ describe('Rectangle', () => {
       rect.x = 5
       expect(rect.centreX).toBe(10)
       rect.width = 20
-      expect(rect.centreX).toBe(15) // 5 + (20 * 0.5)
+      expect(rect.centreX).toBe(15)
     })
 
     test('should get centreY', () => {
@@ -240,17 +238,17 @@ describe('Rectangle', () => {
       rect.y = 5
       expect(rect.centreY).toBe(10)
       rect.height = 20
-      expect(rect.centreY).toBe(15) // 5 + (20 * 0.5)
+      expect(rect.centreY).toBe(15)
     })
   })
 
   describe('geometric operations', () => {
     test('should return the centre point', () => {
-      const rect = new Rectangle(10, 20, 30, 40) // centreX = 10 + 15 = 25, centreY = 20 + 20 = 40
+      const rect = new Rectangle(10, 20, 30, 40)
       const centre = rect.getCentre()
       expect(centre[0]).toBe(25)
       expect(centre[1]).toBe(40)
-      expect(centre).not.toBe(rect.pos) // Should be a new Point
+      expect(centre).not.toBe(rect.pos)
     })
 
     test('should return the area', () => {
@@ -259,7 +257,7 @@ describe('Rectangle', () => {
     })
 
     test('should return the perimeter', () => {
-      expect(new Rectangle(0, 0, 5, 10).getPerimeter()).toBe(30) // 2 * (5+10)
+      expect(new Rectangle(0, 0, 5, 10).getPerimeter()).toBe(30)
       expect(new Rectangle(0, 0, 0, 0).getPerimeter()).toBe(0)
     })
 
@@ -272,7 +270,7 @@ describe('Rectangle', () => {
     })
 
     test('should return the bottom-right point', () => {
-      const rect = new Rectangle(1, 2, 10, 20) // right=11, bottom=22
+      const rect = new Rectangle(1, 2, 10, 20)
       const br = rect.getBottomRight()
       expect(br[0]).toBe(11)
       expect(br[1]).toBe(22)
@@ -289,31 +287,31 @@ describe('Rectangle', () => {
     test('should return the offset from top-left to the point', () => {
       const rect = new Rectangle(10, 20, 5, 5)
       const offset = rect.getOffsetTo([12, 23])
-      expect(offset[0]).toBe(2) // 12 - 10
-      expect(offset[1]).toBe(3) // 23 - 20
+      expect(offset[0]).toBe(2)
+      expect(offset[1]).toBe(3)
     })
 
     test('should return the offset from the point to the top-left', () => {
       const rect = new Rectangle(10, 20, 5, 5)
       const offset = rect.getOffsetFrom([12, 23])
-      expect(offset[0]).toBe(-2) // 10 - 12
-      expect(offset[1]).toBe(-3) // 20 - 23
+      expect(offset[0]).toBe(-2)
+      expect(offset[1]).toBe(-3)
     })
   })
 
   describe('containment and overlap', () => {
-    const rect = new Rectangle(10, 10, 20, 20) // x: 10, y: 10, right: 30, bottom: 30
+    const rect = new Rectangle(10, 10, 20, 20)
 
     test.for([
-      [10, 10, true], // top-left corner
-      [29, 29, true], // bottom-right corner
-      [15, 15, true], // inside
-      [5, 15, false], // outside left
-      [30, 15, false], // outside right
-      [15, 5, false], // outside top
-      [15, 30, false], // outside bottom
-      [10, 29, true], // on bottom edge
-      [29, 10, true] // on right edge
+      [10, 10, true],
+      [29, 29, true],
+      [15, 15, true],
+      [5, 15, false],
+      [30, 15, false],
+      [15, 5, false],
+      [15, 30, false],
+      [10, 29, true],
+      [29, 10, true]
     ] as const)(
       'when checking if (%s, %s) is inside, should return %s',
       ([x, y, expected]) => {
@@ -338,21 +336,15 @@ describe('Rectangle', () => {
     )
 
     test.for([
-      // Completely inside
       [new Rectangle(10, 10, 10, 10), true],
-      // Touching edges
       [new Rectangle(0, 0, 10, 10), true],
       [new Rectangle(90, 90, 10, 10), true],
-      // Partially outside
       [new Rectangle(-10, 10, 20, 20), false],
       [new Rectangle(10, -10, 20, 20), false],
       [new Rectangle(90, 10, 20, 20), false],
       [new Rectangle(10, 90, 20, 20), false],
-      // Completely outside
       [new Rectangle(200, 200, 10, 10), false],
-      // Outer rectangle is smaller
       [new Rectangle(0, 0, 5, 5), new Rectangle(0, 0, 10, 10), true],
-      // Same size
       [new Rectangle(0, 0, 99, 99), true]
     ] as const)(
       'should return %s when checking if %s is inside outer rect',
@@ -374,30 +366,24 @@ describe('Rectangle', () => {
     )
 
     test.for([
-      // Completely overlapping
-      [new Rectangle(15, 15, 10, 10), true], // r2 inside r1
-      // Partially overlapping
-      [new Rectangle(0, 0, 15, 15), true], // r2 top-left of r1
-      [new Rectangle(20, 0, 15, 15), true], // r2 top-right of r1
-      [new Rectangle(0, 20, 15, 15), true], // r2 bottom-left of r1
-      [new Rectangle(20, 20, 15, 15), true], // r2 bottom-right of r1
-      [new Rectangle(15, 5, 10, 30), true], // r2 overlaps vertically
-      [new Rectangle(5, 15, 30, 10), true], // r2 overlaps horizontally
-      // Touching (not overlapping by definition used)
-      [new Rectangle(30, 10, 10, 10), false], // r2 to the right, touching
-      [new Rectangle(0, 10, 10, 10), false], // r2 to the left, touching
-      [new Rectangle(10, 30, 10, 10), false], // r2 below, touching
-      [new Rectangle(10, 0, 10, 10), false], // r2 above, touching
-      // Not overlapping
-      [new Rectangle(100, 100, 5, 5), false], // r2 far away
-      [new Rectangle(0, 0, 5, 5), false], // r2 outside top-left
-      // rect1 inside rect2
+      [new Rectangle(15, 15, 10, 10), true],
+      [new Rectangle(0, 0, 15, 15), true],
+      [new Rectangle(20, 0, 15, 15), true],
+      [new Rectangle(0, 20, 15, 15), true],
+      [new Rectangle(20, 20, 15, 15), true],
+      [new Rectangle(15, 5, 10, 30), true],
+      [new Rectangle(5, 15, 30, 10), true],
+      [new Rectangle(30, 10, 10, 10), false],
+      [new Rectangle(0, 10, 10, 10), false],
+      [new Rectangle(10, 30, 10, 10), false],
+      [new Rectangle(10, 0, 10, 10), false],
+      [new Rectangle(100, 100, 5, 5), false],
+      [new Rectangle(0, 0, 5, 5), false],
       [new Rectangle(0, 0, 100, 100), true]
     ] as const)('should return %s for overlap with %s', ([rect2, expected]) => {
-      const rect = new Rectangle(10, 10, 20, 20) // 10,10 to 30,30
+      const rect = new Rectangle(10, 10, 20, 20)
 
       expect(rect.overlaps(rect2)).toBe(expected)
-      // Overlap should be commutative
       expect(rect2.overlaps(rect)).toBe(expected)
     })
   })
@@ -406,12 +392,12 @@ describe('Rectangle', () => {
     test('should resize from top-left corner while maintaining bottom-right', ({
       rect
     }) => {
-      rect.updateTo([10, 10, 20, 20]) // x: 10, y: 10, width: 20, height: 20
+      rect.updateTo([10, 10, 20, 20])
       rect.resizeTopLeft(5, 5)
       expect(rect.x).toBe(5)
       expect(rect.y).toBe(5)
-      expect(rect.width).toBe(25) // 20 + (10 - 5)
-      expect(rect.height).toBe(25) // 20 + (10 - 5)
+      expect(rect.width).toBe(25)
+      expect(rect.height).toBe(25)
     })
 
     test('should handle negative coordinates for top-left resize', ({
@@ -421,8 +407,8 @@ describe('Rectangle', () => {
       rect.resizeTopLeft(-5, -5)
       expect(rect.x).toBe(-5)
       expect(rect.y).toBe(-5)
-      expect(rect.width).toBe(35) // 20 + (10 - (-5))
-      expect(rect.height).toBe(35) // 20 + (10 - (-5))
+      expect(rect.width).toBe(35)
+      expect(rect.height).toBe(35)
     })
 
     test('should resize from bottom-left corner while maintaining top-right', ({
@@ -432,8 +418,8 @@ describe('Rectangle', () => {
       rect.resizeBottomLeft(5, 35)
       expect(rect.x).toBe(5)
       expect(rect.y).toBe(10)
-      expect(rect.width).toBe(25) // 20 + (10 - 5)
-      expect(rect.height).toBe(25) // 35 - 10
+      expect(rect.width).toBe(25)
+      expect(rect.height).toBe(25)
     })
 
     test('should handle negative coordinates for bottom-left resize', ({
@@ -443,8 +429,8 @@ describe('Rectangle', () => {
       rect.resizeBottomLeft(-5, 35)
       expect(rect.x).toBe(-5)
       expect(rect.y).toBe(10)
-      expect(rect.width).toBe(35) // 20 + (10 - (-5))
-      expect(rect.height).toBe(25) // 35 - 10
+      expect(rect.width).toBe(35)
+      expect(rect.height).toBe(25)
     })
 
     test('should resize from top-right corner while maintaining bottom-left', ({
@@ -454,8 +440,8 @@ describe('Rectangle', () => {
       rect.resizeTopRight(35, 5)
       expect(rect.x).toBe(10)
       expect(rect.y).toBe(5)
-      expect(rect.width).toBe(25) // 35 - 10
-      expect(rect.height).toBe(25) // 20 + (10 - 5)
+      expect(rect.width).toBe(25)
+      expect(rect.height).toBe(25)
     })
 
     test('should handle negative coordinates for top-right resize', ({
@@ -465,8 +451,8 @@ describe('Rectangle', () => {
       rect.resizeTopRight(35, -5)
       expect(rect.x).toBe(10)
       expect(rect.y).toBe(-5)
-      expect(rect.width).toBe(25) // 35 - 10
-      expect(rect.height).toBe(35) // 20 + (10 - (-5))
+      expect(rect.width).toBe(25)
+      expect(rect.height).toBe(35)
     })
 
     test('should resize from bottom-right corner while maintaining top-left', ({
@@ -476,8 +462,8 @@ describe('Rectangle', () => {
       rect.resizeBottomRight(35, 35)
       expect(rect.x).toBe(10)
       expect(rect.y).toBe(10)
-      expect(rect.width).toBe(25) // 35 - 10
-      expect(rect.height).toBe(25) // 35 - 10
+      expect(rect.width).toBe(25)
+      expect(rect.height).toBe(25)
     })
 
     test('should handle negative coordinates for bottom-right resize', ({
@@ -487,24 +473,24 @@ describe('Rectangle', () => {
       rect.resizeBottomRight(35, -5)
       expect(rect.x).toBe(10)
       expect(rect.y).toBe(10)
-      expect(rect.width).toBe(25) // 35 - 10
-      expect(rect.height).toBe(-15) // -5 - 10
+      expect(rect.width).toBe(25)
+      expect(rect.height).toBe(-15)
     })
 
     test('should set width, anchoring the right edge', () => {
-      const rect = new Rectangle(10, 0, 20, 0) // x:10, width:20 -> right:30
-      rect.setWidthRightAnchored(15) // new width 15
+      const rect = new Rectangle(10, 0, 20, 0)
+      rect.setWidthRightAnchored(15)
       expect(rect.width).toBe(15)
-      expect(rect.x).toBe(15) // x = oldX + (oldWidth - newWidth) = 10 + (20 - 15) = 15
-      expect(rect.right).toBe(30) // right should remain 30 (15+15)
+      expect(rect.x).toBe(15)
+      expect(rect.right).toBe(30)
     })
 
     test('should set height, anchoring the bottom edge', () => {
-      const rect = new Rectangle(0, 10, 0, 20) // y:10, height:20 -> bottom:30
-      rect.setHeightBottomAnchored(15) // new height 15
+      const rect = new Rectangle(0, 10, 0, 20)
+      rect.setHeightBottomAnchored(15)
       expect(rect.height).toBe(15)
-      expect(rect.y).toBe(15) // y = oldY + (oldHeight - newHeight) = 10 + (20-15) = 15
-      expect(rect.bottom).toBe(30) // bottom should remain 30 (15+15)
+      expect(rect.y).toBe(15)
+      expect(rect.bottom).toBe(30)
     })
   })
 
@@ -522,14 +508,8 @@ describe('Rectangle', () => {
 
       expect(mockCtx.beginPath).toHaveBeenCalledOnce()
       expect(mockCtx.strokeRect).toHaveBeenCalledWith(10, 20, 30, 40)
-      expect(mockCtx.strokeStyle).toBe('black') // Restored
-      expect(mockCtx.lineWidth).toBe(1) // Restored
-
-      // Check if it was set during the call
-      // This is a bit tricky as it's restored in finally.
-      // We'd need to spy on the setter or check the calls in order.
-      // For simplicity, we're assuming the implementation is correct if strokeRect was called with correct params.
-      // A more robust test could involve spying on property assignments if vitest supports it easily.
+      expect(mockCtx.strokeStyle).toBe('black')
+      expect(mockCtx.lineWidth).toBe(1)
     })
 
     test('should use default color if not provided', () => {
@@ -541,9 +521,6 @@ describe('Rectangle', () => {
         strokeRect: vi.fn()
       } as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D
       rect._drawDebug(mockCtx)
-      // Check if strokeStyle was "red" at the time of strokeRect
-      // This requires a more complex mock or observing calls.
-      // A simple check is that it ran without error and values were restored.
       expect(mockCtx.strokeRect).toHaveBeenCalledWith(1, 2, 3, 4)
       expect(mockCtx.strokeStyle).toBe('black')
     })

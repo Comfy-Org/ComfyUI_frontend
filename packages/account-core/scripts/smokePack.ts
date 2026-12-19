@@ -1,18 +1,3 @@
-/**
- * Packs the four publishable packages, installs the tarballs into a throwaway
- * npm project alongside their declared peers, and proves the published shape
- * from there: plain node imports every built entry and constructs a session
- * client, and tsc under nodenext resolves a type and a value from each entry
- * through the published `types` conditions. This is the consumer path where an
- * unrewritten `catalog:` specifier, an export target missing from the tarball,
- * or an extensionless relative import in the emitted ESM first fails.
- *
- * Tarball shape itself is not decided here: `publishableTarball.ts` owns those
- * rules, and CI runs them per package through `checkPublishable.ts`.
- *
- * None of them is on npm yet, so each is also pinned through npm `overrides`;
- * drop an entry from PUBLISHED_PACKAGES once it resolves from the registry.
- */
 import { execFileSync } from 'node:child_process'
 import {
   existsSync,
@@ -45,16 +30,6 @@ const workspaceRoot = resolve(packageDir, '..', '..')
 const packagesDir = resolve(packageDir, '..')
 const keep = process.argv.includes('--keep')
 
-/**
- * Entries a plain-node import cannot reach, through no fault of the tarball.
- * `@stripe/stripe-js` publishes no `exports` map, so `@stripe/stripe-js/pure`
- * is a legacy directory specifier: a bundler probes it for an extension, node
- * ESM refuses it with ERR_UNSUPPORTED_DIR_IMPORT. Every host that renders this
- * entry builds through a bundler, and the typed consumer still covers it, so
- * the exclusion is about the provider's packaging rather than ours.
- * `@comfyorg/account-ui/billing/checkout` renders that same form, so it
- * inherits the exclusion.
- */
 const BUNDLER_ONLY_ENTRIES = [
   '@comfyorg/account-ui/billing/stripe',
   '@comfyorg/account-ui/billing/checkout'

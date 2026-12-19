@@ -41,10 +41,6 @@ function dropOperationFromAddress(page: Address) {
   page.history.replaceState(page.history.state, '', address)
 }
 
-/**
- * The unfinished signup a checkout link names, followed until this tab pays
- * in its place, and only where the tab can remember that it did.
- */
 export function createNamedSignup(
   storage: () => Storage = () => globalThis.sessionStorage,
   page: Address = globalThis.window

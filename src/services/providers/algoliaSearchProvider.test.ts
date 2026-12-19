@@ -16,12 +16,10 @@ type GlobalWithAlgolia = typeof globalThis & {
   __ALGOLIA_API_KEY__: string
 }
 
-// Mock global Algolia constants
 const globalWithAlgolia = globalThis as GlobalWithAlgolia
 globalWithAlgolia.__ALGOLIA_APP_ID__ = 'test-app-id'
 globalWithAlgolia.__ALGOLIA_API_KEY__ = 'test-api-key'
 
-// Mock algoliasearch
 vi.mock(import('algoliasearch/dist/lite/builds/browser'), () => ({
   liteClient: vi.fn()
 }))
@@ -53,7 +51,6 @@ describe('useAlgoliaSearchProvider', () => {
   let mockSearchClient: MockSearchClient
 
   beforeEach(() => {
-    // Create mock search client
     mockSearchClient = {
       search: vi.fn()
     }
@@ -80,7 +77,6 @@ describe('useAlgoliaSearchProvider', () => {
     )
 
   afterEach(() => {
-    // Clear the module-level cache between tests
     const provider = useAlgoliaSearchProvider()
     provider.clearSearchCache()
   })
@@ -110,7 +106,7 @@ describe('useAlgoliaSearchProvider', () => {
               }
             ]
           },
-          { hits: [] } // Query suggestions
+          { hits: [] }
         ]
       }
 
@@ -178,7 +174,7 @@ describe('useAlgoliaSearchProvider', () => {
     it('should include query suggestions when query is long enough', async () => {
       const mockAlgoliaResults = {
         results: [
-          { hits: [] }, // Main results
+          { hits: [] },
           {
             hits: [
               { query: 'test query', popularity: 10 },
@@ -225,7 +221,6 @@ describe('useAlgoliaSearchProvider', () => {
         pageNumber: 0
       })
 
-      // Should only make 1 request (no suggestions)
       expect(mockSearchClient.search).toHaveBeenCalledWith({
         requests: [expect.objectContaining({ indexName: 'nodes_index' })],
         strategy: 'none'
@@ -240,15 +235,12 @@ describe('useAlgoliaSearchProvider', () => {
       const provider = useAlgoliaSearchProvider()
       const params = { pageSize: 10, pageNumber: 0 }
 
-      // First call
       await provider.searchPacks('test', params)
       expect(mockSearchClient.search).toHaveBeenCalledTimes(1)
 
-      // Second call with same params should use cache
       await provider.searchPacks('test', params)
       expect(mockSearchClient.search).toHaveBeenCalledTimes(1)
 
-      // Different params should make new request
       await provider.searchPacks('test', { ...params, pageNumber: 1 })
       expect(mockSearchClient.search).toHaveBeenCalledTimes(2)
     })
@@ -694,14 +686,11 @@ describe('useAlgoliaSearchProvider', () => {
       const provider = useAlgoliaSearchProvider()
       const params = { pageSize: 10, pageNumber: 0 }
 
-      // Populate cache
       await provider.searchPacks('test', params)
       expect(mockSearchClient.search).toHaveBeenCalledTimes(1)
 
-      // Clear cache
       provider.clearSearchCache()
 
-      // Same search should hit API again
       await provider.searchPacks('test', params)
       expect(mockSearchClient.search).toHaveBeenCalledTimes(2)
     })
@@ -719,10 +708,7 @@ describe('useAlgoliaSearchProvider', () => {
       }
 
       mockSearchClient.search.mockResolvedValue({
-        results: [
-          { hits: [mockHit, mockHit, mockHit] }, // Same object 3 times
-          { hits: [] }
-        ]
+        results: [{ hits: [mockHit, mockHit, mockHit] }, { hits: [] }]
       })
 
       const provider = useAlgoliaSearchProvider()
@@ -733,7 +719,6 @@ describe('useAlgoliaSearchProvider', () => {
         })
       )
 
-      // All 3 results should be the same object reference due to memoization
       expect(result.nodePacks[0]).toBe(result.nodePacks[1])
       expect(result.nodePacks[1]).toBe(result.nodePacks[2])
     })

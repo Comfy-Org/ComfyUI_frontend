@@ -67,13 +67,6 @@ import { isTypeformIdValid } from './useTypeformEmbed'
 
 const { config, mode = 'eligible' } = defineProps<{
   config: FeatureSurveyConfig
-  /**
-   * `eligible` (default): auto-opens after threshold + delay, marks seen on
-   * show, renders "Not Now" button. Used by the global controller for
-   * floating surveys.
-   * `manual`: parent drives visibility via `v-model:open`. Feature site
-   * decides when to mark seen / dismiss. Used by inline-CTA surveys.
-   */
   mode?: 'eligible' | 'manual'
 }>()
 
@@ -93,8 +86,6 @@ const { isEligible, delayMs, markSurveyShown, optOut } = useSurveyEligibility(
 
 const hasOpenedOnce = ref(openModel.value)
 
-// Teleport stays mounted after the first open so the Typeform iframe
-// persists across consumer-side lifecycle changes.
 watch(openModel, (open) => {
   if (open) hasOpenedOnce.value = true
 })

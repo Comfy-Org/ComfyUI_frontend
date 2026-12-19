@@ -179,7 +179,6 @@ const emit = defineEmits<{
   addNode: [nodeDef: ComfyNodeDefImpl, dragEvent?: MouseEvent]
 }>()
 
-// Track node selection and emit addNode event
 function onAddNode(nodeDef: ComfyNodeDefImpl, event?: MouseEvent) {
   telemetry?.trackNodeSearchResultSelected({
     node_type: nodeDef.name,

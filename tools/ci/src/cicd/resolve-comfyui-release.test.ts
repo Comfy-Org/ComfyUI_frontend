@@ -123,7 +123,6 @@ describe('resolveTargetVersion', () => {
   const line = { targetMajor: 1, targetMinor: 48 }
 
   it('bumps from the branch version, not the newest tag', () => {
-    // core/1.48 on 2026-08-10: package.json 1.48.8, newest tag v1.48.7.
     expect(
       resolveTargetVersion({
         ...line,

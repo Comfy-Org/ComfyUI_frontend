@@ -77,7 +77,6 @@ interface ListedValues {
   tags: string[]
 }
 
-/** The Templates dialog's cards, sidebar and filter menus from the catalog, or undefined when the session uses the static list. */
 export function useServerTemplateBrowse(
   input: {
     navItem: Ref<string | null>

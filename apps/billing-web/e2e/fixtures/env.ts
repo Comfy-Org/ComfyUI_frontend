@@ -1,16 +1,3 @@
-/**
- * One deployment for the whole suite: the `test` Cloud family, so every
- * request the app makes lands on `testcloud.comfy.org` and the mock answers
- * it. The Firebase project is not baked into the build; it comes from the
- * mocked `/api/features` response (see `fixtures/cloud.ts`), which serves
- * `E2E_FIREBASE_CONFIG`, matching how a real deployment resolves it.
- *
- * A fake publishable key is configured so the embedded checkout mounts; no
- * spec talks to real Stripe.js. A spec that does not fake `js.stripe.com`
- * (see `fixtures/stripe.ts`) never drives a request past the checkout's own
- * "payment form isn't available" gate, because none of the default fixture
- * scenarios set a `payment_method_configuration_id`.
- */
 export const E2E_PORT = 4174
 export const E2E_ORIGIN = `http://localhost:${E2E_PORT}`
 

@@ -9,10 +9,6 @@ import { opensLocalBillingHandoff } from '@/platform/billing/localBillingWebEnab
 import { createJourneyId } from '@/platform/billing/utils/checkoutJourney'
 import { platformLink } from '@/platform/workspace/utils/platformLink'
 
-/**
- * A platform link that carries one journey id and reports the click with it.
- * Unavailable where billing opens through a local handoff; only `usePlatformBillingLink` opens through one.
- */
 export function usePlatformHandoff(
   path: MaybeRefOrGetter<`/${string}`>,
   destination: MaybeRefOrGetter<PlatformHandoffDestination>
@@ -37,7 +33,6 @@ export function usePlatformHandoff(
   return { href, track, available }
 }
 
-/** Reports a Platform billing link's click and, where billing opens through a local handoff, opens Platform billing, or the page `view` names, through one. */
 export function openPlatformBilling(
   track: () => void,
   view?: PlatformHandoffView
@@ -46,10 +41,6 @@ export function openPlatformBilling(
   if (opensLocalBillingHandoff()) void openPlatformBillingHandoff(view)
 }
 
-/**
- * A link to Platform's billing page, or the page `view` names: `button` is the
- * props for a design-system `Button`, and `open` runs on every click.
- */
 export function usePlatformBillingLink(
   path: MaybeRefOrGetter<`/${string}`>,
   destination: MaybeRefOrGetter<PlatformHandoffDestination>,
@@ -67,7 +58,6 @@ export function usePlatformBillingLink(
   return { href, button, open: () => openPlatformBilling(track, view) }
 }
 
-/** A link to Platform's Plans page, shaped as `usePlatformBillingLink`'s; through a local handoff it opens Plans signed in as the local account. */
 export function usePlatformPlansLink() {
   return usePlatformBillingLink(
     '/profile/billing/plans',

@@ -1,13 +1,5 @@
 const isoFractionalSecondsPattern = /\.(\d+)(?=Z|[+-]\d{2}:?\d{2}|$)/
 
-/**
- * Parse an ISO 8601 date string tolerantly. Some JavaScript Date parsers reject
- * fractional seconds unless they are exactly 3 digits, which turns values like
- * "2026-04-18T10:04:55.6Z" or "2026-04-18T10:04:55.6513Z" into Invalid Date.
- * This helper normalizes the fractional portion to millisecond precision first.
- *
- * @returns Parsed Date, or null if the string is missing or unparseable.
- */
 export function parseIsoDateSafe(
   input: string | null | undefined
 ): Date | null {
@@ -21,12 +13,6 @@ export function parseIsoDateSafe(
   return Number.isNaN(date.getTime()) ? null : date
 }
 
-/**
- * Return a local date key in YYYY-MM-DD format for grouping.
- *
- * @param ts Unix timestamp in milliseconds
- * @returns Local date key string
- */
 export const dateKey = (ts: number): string => {
   const d = new Date(ts)
   const y = d.getFullYear()
@@ -35,12 +21,6 @@ export const dateKey = (ts: number): string => {
   return `${y}-${m}-${day}`
 }
 
-/**
- * Check if a timestamp is on the same local day as today.
- *
- * @param ts Unix timestamp in milliseconds
- * @returns True if today
- */
 export const isToday = (ts: number): boolean => {
   const d = new Date(ts)
   const now = new Date()
@@ -51,12 +31,6 @@ export const isToday = (ts: number): boolean => {
   )
 }
 
-/**
- * Check if a timestamp corresponds to yesterday in local time.
- *
- * @param ts Unix timestamp in milliseconds
- * @returns True if yesterday
- */
 export const isYesterday = (ts: number): boolean => {
   const d = new Date(ts)
   const now = new Date()
@@ -68,13 +42,6 @@ export const isYesterday = (ts: number): boolean => {
   )
 }
 
-/**
- * Localized short month + day label, e.g. "Jan 2".
- *
- * @param ts Unix timestamp in milliseconds
- * @param locale BCP-47 locale string
- * @returns Localized month/day label
- */
 export const formatShortMonthDay = (ts: number, locale: string): string => {
   const d = new Date(ts)
   return new Intl.DateTimeFormat(locale, {
@@ -83,15 +50,6 @@ export const formatShortMonthDay = (ts: number, locale: string): string => {
   }).format(d)
 }
 
-/**
- * Localized clock time, e.g. "10:05:06" with the app locale for language and
- * the browser/system locale preference for 12/24-hour formatting.
- *
- * @param ts Unix timestamp in milliseconds
- * @param locale BCP-47 locale string
- * @param clockPreferenceLocale Optional locale source for hour-cycle preference
- * @returns Localized time string
- */
 export const formatClockTime = (
   ts: number,
   locale: string,

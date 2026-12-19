@@ -15,7 +15,6 @@ import {
   OPEN_CLOUD_SWITCH_TARGET_PARAM
 } from '@/platform/workspace/workspaceConstants'
 
-/** Resolves the Workspace launch after Cloud has authenticated and loaded its workspace list. */
 export function useOpenCloudWorkspace() {
   const route = useRoute()
   const router = useRouter()

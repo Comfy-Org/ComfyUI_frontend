@@ -24,9 +24,6 @@ interface DistributeOption {
   icon: string
 }
 
-/**
- * Composable for handling node alignment and distribution
- */
 export function useNodeArrangement() {
   const { t } = useI18n()
   const canvasStore = useCanvasStore()

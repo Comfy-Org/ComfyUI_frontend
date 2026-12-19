@@ -124,23 +124,18 @@ export class MovingOutputLink extends MovingLinkBase {
     output: INodeOutputSlot,
     events: CustomEventTarget<LinkConnectorEventMap>
   ): void {
-    // Moving output side of links
     const { inputNode, inputSlot, fromReroute } = this
     const graph = this.inputNode.graph
     if (!graph) return
     const scope = graphScopeOf(graph)
 
-    // Creating a new link removes floating prop - check before connecting
     const floatingTerminus = reroute.floating?.slotType === 'output'
 
-    // Connect the first reroute of the link being dragged to the reroute being dropped on
     if (fromReroute) {
       fromReroute.parentId = reroute.id
     } else {
-      // If there are no reroutes, directly connect the link
       this.link.parentId = reroute.id
     }
-    // Use the last reroute id on the link to retain all reroutes
     const newLink = outputNode.connectSlots(
       output,
       inputNode,
@@ -149,7 +144,6 @@ export class MovingOutputLink extends MovingLinkBase {
     )
     transferLinkPresentation(scope, this.presentation, newLink?.id)
 
-    // Connecting from the final reroute of a floating reroute chain
     if (floatingTerminus) reroute.removeAllFloatingLinks()
 
     events.dispatch('output-moved', this)

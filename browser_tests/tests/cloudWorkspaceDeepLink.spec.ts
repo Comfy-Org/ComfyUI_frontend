@@ -8,22 +8,6 @@ import {
 import { TestIds } from '@e2e/fixtures/selectors'
 import { workspaceSwitcherTest as test } from '@e2e/fixtures/workspaceSwitcherFixture'
 
-/**
- * Cloud app support for `?workspace=` deep links
- * (`@comfyorg/account-core/workspaceLink`). Boots against the
- * workspace-switcher fixture: `ws-personal` (owner) and `ws-team` (owner) are
- * both real memberships; any other id is not a member.
- *
- * A switch reloads the page from `onMounted`, before the app's own `ready`
- * event — and before the loading overlay hides, which happens even earlier
- * (once the graph bootstraps), so waiting on the overlay alone can resolve
- * on the pre-switch boot. Driving the deep link through `comfyPage`'s
- * `initialUrl` also races the fixture's own post-boot step for `@cloud`
- * tests (`setServerFlagsPersistent`) against that reload. Scenarios that
- * switch instead let the fixture finish its normal, non-deep-linked boot
- * first, then drive the deep link with a plain `page.goto` and explicitly
- * wait for the reload's own `load` event before checking app-ready.
- */
 async function gotoAndWaitThroughSwitch(comfyPage: ComfyPage, path: string) {
   const page = comfyPage.page
   await page.goto(new URL(path, comfyPage.url).toString())
@@ -70,9 +54,6 @@ test.describe('Cloud workspace deep link', { tag: '@cloud' }, () => {
   }) => {
     const page = comfyPage.page
 
-    // No switch happens for an invalid link, so no further reload to wait
-    // through — waiting for a second `load` event here would just run out
-    // the test's own timeout, since that event never fires.
     await page.goto(
       new URL(
         '/?workspace=ws-team&workspace=ws-personal',
@@ -109,8 +90,6 @@ test.describe('Cloud workspace deep link', { tag: '@cloud' }, () => {
     )
 
     const dialog = page.getByTestId(TestIds.dialogs.settings)
-    // Extra margin over the default 5s: this dialog opens from the *second*
-    // boot after a full page reload, not a plain in-app state change.
     await expect(dialog).toBeVisible({ timeout: 15_000 })
     const url = new URL(page.url())
     expect(url.searchParams.has('workspace')).toBe(false)

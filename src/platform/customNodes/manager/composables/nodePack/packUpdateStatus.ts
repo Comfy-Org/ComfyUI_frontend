@@ -14,19 +14,10 @@ interface PackUpdateStatus {
   isUpdateAvailable: boolean
 }
 
-/**
- * A pack is a nightly build when its installed version is not valid semver
- * (a git hash), so it cannot be compared against the latest release version.
- */
 export function isNightlyVersion(version: string | undefined): boolean {
   return !!version && !valid(version)
 }
 
-/**
- * Derives the update status of a pack from its installed version and the
- * latest release version advertised by the registry. A nightly build is never
- * "outdated" since git hashes cannot be ordered.
- */
 export function getPackUpdateStatus(
   pack: NodePack | undefined,
   managerStore: ComfyManagerStore

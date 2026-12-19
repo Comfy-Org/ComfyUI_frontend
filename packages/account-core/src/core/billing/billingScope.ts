@@ -1,11 +1,3 @@
-/**
- * The scope port: the one thing the billing core needs to know about the
- * identity it runs as — which user, which workspace, which role — and when
- * that changes. A host that holds a browser session client adapts it with
- * `sessionBillingScopeSource`; a host whose credentials live on its own
- * server reads the scope out of its bootstrap payload instead, and never
- * hands the core a session client it does not have.
- */
 import type { BillingSession } from './billingContracts'
 import type { AccountCredential } from '#/core/sessionContracts'
 
@@ -26,11 +18,6 @@ export interface BillingScopeTracker {
   dispose: () => void
 }
 
-/**
- * Where the core learns its scope. `getScope` is undefined whenever no scope
- * is established — signed out, or not settled yet — and `subscribe` reports
- * that anything about it may have changed.
- */
 export interface BillingScopeSource {
   readonly getScope: () => BillingScope | undefined
   readonly subscribe: (listener: () => void) => () => void
@@ -46,7 +33,6 @@ export function sameBillingScope(a: BillingScope, b: BillingScope): boolean {
 
 type BillingScopeSession = Pick<BillingSession, 'getSnapshot' | 'subscribe'>
 
-/** The scope a workspace session client is currently minted for. */
 export function sessionBillingScopeSource(
   session: BillingScopeSession
 ): BillingScopeSource {

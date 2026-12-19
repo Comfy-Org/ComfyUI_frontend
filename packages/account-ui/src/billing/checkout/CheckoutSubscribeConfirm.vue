@@ -71,13 +71,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * The confirm step of a new subscription: the plan and today's charge on one
- * side, and the way to pay on the other — the card form, the saved methods
- * that stand in for it, or a hosted continuation the host opens. A host
- * following a payment it did not quote here replaces the plan and charge
- * through the `summary` slot and `summaryReplaced`.
- */
 import { computed, ref } from 'vue'
 
 import type {
@@ -135,17 +128,12 @@ const {
   authenticationState?: BillingAuthenticationState | null
   authenticationError?: string | null
   reconciliationOperationId?: string | null
-  /** Subscribe landed on a checkout already waiting for a card; only another
-   *  subscribe can re-issue its payment link. */
   parkedCheckoutRecovery?: boolean
   usePaymentElement?: boolean
-  /** When present the card form is skipped and the confirm renders as one
-   *  narrow column. */
   savedMethods?: readonly SavedPaymentMethod[] | null
   quoteIsCurrent?: boolean
   isApplyingPromotionCode?: boolean
   embeddedCheckoutEnabled?: boolean
-  /** The host summarizes a payment it did not quote here in the `summary` slot. */
   summaryReplaced?: boolean
 }>()
 
@@ -164,8 +152,6 @@ const selectedSavedMethodId = defineModel<string | null>(
   { default: null }
 )
 
-// The wide capture split only applies while a payment method is being
-// collected; with a saved method the confirm is a single narrow column.
 const captureMode = computed(() => usePaymentElement && !savedMethods?.length)
 const showSavedMethods = computed(
   () => embeddedCheckoutEnabled && Boolean(savedMethods?.length)
@@ -176,41 +162,30 @@ const layout = computed(() => {
   return {
     root: cn(
       'mx-auto flex h-full min-h-0 max-w-[400px] flex-col items-stretch justify-between overflow-y-auto text-sm motion-safe:animate-in motion-safe:duration-300 motion-safe:fade-in motion-safe:slide-in-from-bottom-2',
-      // Edge-to-edge Stripe-checkout split on desktop: the summary is a
-      // flush full-height sidebar on base-background, payment beside it on
-      // the shell. Mobile keeps the stacked flow.
       split &&
         'xl:min-h-0 xl:w-full xl:max-w-none xl:flex-1 xl:flex-row xl:items-stretch xl:gap-0 xl:overflow-visible'
     ),
     summary: cn(
       split &&
         'xl:w-[42%] xl:shrink-0 xl:border-r xl:border-border/50 xl:bg-background xl:px-12 xl:py-10',
-      // Below xl the same dual tone runs vertically: the summary bleeds
-      // dark to the dialog edges, payment continues on the shell below.
       split &&
         'max-xl:-mx-4 max-xl:-mt-6 max-xl:rounded-t-2xl max-xl:bg-background max-xl:p-6'
     ),
     header: cn('mb-8 flex items-center gap-3', split && 'xl:mb-10'),
     title: cn(
       'm-0 flex-1 text-center text-xl font-semibold text-foreground lg:text-2xl',
-      // In the sidebar the title goes quiet and the money block leads.
       split &&
         'xl:text-left xl:text-base xl:font-medium xl:text-muted-foreground'
     ),
     footer: cn(
       'flex flex-col gap-2 pt-8 pb-4',
       split && 'xl:min-h-0 xl:min-w-0 xl:flex-1 xl:px-16 xl:py-10',
-      // Match the summary panel's 24px edge inset (root p-4 provides 16).
       split && 'max-xl:px-2'
     )
   }
 })
 
 const amountDueCents = computed(() => previewData?.amount_due_cents ?? 0)
-// Stripe Elements are configured once, on mount, from the amount and
-// currency. Mounting before the quote arrives permanently latches the
-// "payment options are unavailable" error, because nothing re-initializes
-// the element when the props later fill in.
 const quoteReady = computed(
   () =>
     amountDueCents.value > 0 &&

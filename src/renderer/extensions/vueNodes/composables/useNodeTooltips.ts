@@ -8,10 +8,6 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
-/**
- * Composable for managing Vue node tooltips
- * Provides tooltip text for node headers, slots, and widgets
- */
 export function useNodeTooltips(nodeType: MaybeRefOrGetter<string>) {
   const nodeDefStore = useNodeDefStore()
   const settingsStore = useSettingStore()

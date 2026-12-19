@@ -2,14 +2,12 @@
   <div
     class="fixed bottom-4 left-1/2 flex -translate-x-1/2 flex-col items-center"
   >
-    <!-- "Opens as" attachment tab -->
     <BuilderOpensAsPopover
       v-if="isSaved"
       :is-app-mode="isAppMode"
       @select="onSetDefaultView"
     />
 
-    <!-- Main toolbar -->
     <nav
       data-testid="builder-footer-nav"
       class="flex items-center gap-2 rounded-2xl border bg-background p-2 shadow-md"
@@ -34,11 +32,6 @@
         <i class="icon-[lucide--chevron-right]" aria-hidden="true" />
       </Button>
       <div class="relative min-w-24">
-        <!--
-          Invisible sizers: both labels rendered with matching button padding
-          so the container's intrinsic width equals the wider label.
-          height:0 + overflow:hidden keeps them invisible without affecting height.
-        -->
         <div class="max-h-0 overflow-y-hidden text-sm" aria-hidden="true">
           <div class="px-4 py-2">{{ t('g.save') }}</div>
           <div class="px-4 py-2">{{ t('builderToolbar.saveAs') }}</div>

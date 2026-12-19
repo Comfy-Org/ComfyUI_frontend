@@ -1,8 +1,3 @@
-/**
- * A side panel's size (%) from the first usable PrimeVue Splitter state among
- * `stateKeys`, saved before side panels were pinned in pixels. `edge` picks
- * the first or the last panel of the saved sizes, scaled so they sum to 100.
- */
 function isPositiveNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
 }

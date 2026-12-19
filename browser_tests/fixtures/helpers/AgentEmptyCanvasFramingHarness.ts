@@ -28,7 +28,6 @@ const WORKFLOW_NAME = 'Fresh tab'
 
 const TEMPLATE_ORIGIN: [number, number] = [7000, 6500]
 
-/** The template's own baked-in absolute layout, far from a fresh tab's origin. */
 export const TEMPLATE_NODE_POSITIONS: Record<number, [number, number]> = {
   201: [TEMPLATE_ORIGIN[0], TEMPLATE_ORIGIN[1]],
   202: [TEMPLATE_ORIGIN[0] + 350, TEMPLATE_ORIGIN[1]],
@@ -74,7 +73,6 @@ function templateAddNodeOps() {
   })
 }
 
-/** Reports whether each node overlaps the uncovered canvas panel. */
 export async function nodeVisibility(
   page: Page,
   ids: readonly number[]

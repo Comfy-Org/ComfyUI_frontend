@@ -20,11 +20,6 @@ function decodeSegment(segment: string): unknown {
   return JSON.parse(new TextDecoder().decode(bytes))
 }
 
-/**
- * The account and workspace the Cloud access token was issued for, read from
- * its claims as Desktop does. Nothing here grants access: Cloud verifies the
- * signature on every request.
- */
 export function readAccessTokenIdentity(
   accessToken: string
 ): AccessTokenIdentity | undefined {

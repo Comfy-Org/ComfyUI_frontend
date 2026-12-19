@@ -10,13 +10,9 @@ export interface FuseFilterWithValue<T, O = string> {
 
 export class FuseFilter<T, O = string> {
   public readonly fuseSearch: FuseSearch<O>
-  /** The unique identifier for the filter. */
   public readonly id: string
-  /** The name of the filter for display purposes. */
   public readonly name: string
-  /** The sequence of characters to invoke the filter. */
   public readonly invokeSequence: string
-  /** A function that returns the options for the filter. */
   public readonly getItemOptions: (item: T) => O[]
 
   constructor(
@@ -66,7 +62,6 @@ export class FuseFilter<T, O = string> {
     if (typeof value !== 'string' || !value.includes(','))
       return options.includes(value)
     const values = value.split(',')
-    //Alas, typescript doesn't understand string satisfies O
     return values.some((v) => options.includes(v as O))
   }
 }
@@ -83,9 +78,6 @@ function isFuseSearchable(item: unknown): item is FuseSearchable {
   )
 }
 
-/**
- * A wrapper around Fuse.js that provides a more type-safe API.
- */
 export class FuseSearch<T> {
   public readonly fuse: Fuse<T>
   public readonly keys: FuseOptionKey<T>[]

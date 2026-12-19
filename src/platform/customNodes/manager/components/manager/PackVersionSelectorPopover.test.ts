@@ -14,7 +14,6 @@ import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comf
 
 import PackVersionSelectorPopover from './PackVersionSelectorPopover.vue'
 
-// Default mock versions for reference
 const defaultMockVersions: components['schemas']['NodeVersion'][] = [
   {
     version: '1.0.0',
@@ -55,7 +54,6 @@ const mockNodePack = {
   has_registry_data: true
 }
 
-// Create mock functions
 const mockGetPackVersions = vi.fn()
 const mockRegistryError = ref<string | null>(null)
 let mockInstallPack: MockInstance<
@@ -63,7 +61,6 @@ let mockInstallPack: MockInstance<
 >
 const mockCheckNodeCompatibility = vi.fn()
 
-// Mock the registry service
 vi.mock<unknown>(import('@/services/comfyRegistryService'), () => ({
   useComfyRegistryService: vi.fn(() => ({
     getPackVersions: mockGetPackVersions,
@@ -71,7 +68,6 @@ vi.mock<unknown>(import('@/services/comfyRegistryService'), () => ({
   }))
 }))
 
-// Mock the conflict detection composable
 vi.mock<unknown>(
   import('@/platform/customNodes/manager/composables/useConflictDetection'),
 
@@ -436,7 +432,6 @@ describe('PackVersionSelectorPopover', () => {
     const { user } = renderComponent({ onSubmit })
     await waitForPromises()
 
-    // Select version 0.9.0 by clicking its option
     await user.click(screen.getByText('0.9.0'))
 
     await user.click(screen.getByRole('button', { name: 'Install' }))
@@ -648,7 +643,7 @@ describe('PackVersionSelectorPopover', () => {
 
       expect(mockCheckNodeCompatibility).toHaveBeenCalled()
 
-      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- icon class query not expressible via ARIA roles
+      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const warningIcons = container.querySelectorAll(
         '.icon-\\[lucide--triangle-alert\\]'
       )
@@ -747,7 +742,7 @@ describe('PackVersionSelectorPopover', () => {
 
       expect(mockCheckNodeCompatibility).toHaveBeenCalled()
 
-      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- icon class query not expressible via ARIA roles
+      // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const warningIcons = container.querySelectorAll(
         '.icon-\\[lucide--triangle-alert\\]'
       )

@@ -55,12 +55,6 @@ function isPath(request: Request, pathname: string) {
   return new URL(request.url()).pathname === pathname
 }
 
-/**
- * The cloud login page's SSO entry, with `sso_enabled` served as the remote
- * config and ingest's SSO endpoints mocked at the network layer. Ingest's `/api/auth/sso/start` answers with a redirect
- * to WorkOS; here it is fulfilled in place so the navigation is observed and
- * never followed.
- */
 const test = comfyPageFixture.extend<{
   ssoEnabled: boolean
   cloudAuth: CloudAuthHelper
@@ -209,8 +203,6 @@ test.describe('Cloud login SSO entry', { tag: ['@cloud', '@ui'] }, () => {
         const returnTo = new URL(route.request().url()).searchParams.get(
           'return_to'
         )
-        // Playwright does not route requests that follow a redirect, so the
-        // IdP round trip ends in a fresh navigation to return_to instead.
         const target = new URL(returnTo ?? '/', APP_URL).toString()
         return route.fulfill({
           status: 200,
@@ -218,8 +210,6 @@ test.describe('Cloud login SSO entry', { tag: ['@cloud', '@ui'] }, () => {
           body: `<script>location.replace(${JSON.stringify(target)})</script>`
         })
       })
-      // The server serves the SPA as a page only at /cloud/oauth/consent and
-      // answers a document load of /oauth/consent with a JSON 404.
       await page.route('**/oauth/consent**', async (route) => {
         const request = route.request()
         if (request.resourceType() !== 'document') return route.fallback()

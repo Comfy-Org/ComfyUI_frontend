@@ -152,9 +152,7 @@ const {
   canDelete = false,
   moreStatus = 'idle'
 } = defineProps<{
-  /** The open asset; the modal is closed while there is none. */
   asset: AssetItem | undefined
-  /** The list the modal was opened from, in its current order. */
   assets: readonly AssetItem[]
   index: number
   canDelete?: boolean
@@ -187,7 +185,6 @@ const tools = useTemplateRef<HTMLElement>('tools')
 
 const content = useTemplateRef<{ $el: unknown }>('content')
 
-// The viewer is always dark, so its subtree uses the dark theme's tokens.
 watch(
   () => content.value?.$el,
   (el) => {

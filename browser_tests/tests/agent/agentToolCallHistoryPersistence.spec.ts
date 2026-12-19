@@ -9,17 +9,6 @@ import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 
-// FE-1305: a completed turn's tool calls (the work-summary trace shown live,
-// via ToolPart in agent_tool_call WebSocket events) used to vanish on
-// reload/chat-switch because getMessages's response was never read back into
-// that same trace. The real backend now serializes each assistant row's
-// `content.tool_calls` ([]persist.ToolCallSummary) verbatim.
-// normalizeAgentTranscript (agentTranscript.ts) reads that field and folds it
-// into the same ToolPart parts the live agent_tool_call handler builds, so
-// agentConversationStore.hydrate() restores the identical WorkSummary UI.
-// This test mimics that verbatim content pass-through (the shared fixture's
-// own GET mock does not carry tool_calls) and asserts the summary survives a
-// refresh.
 const THINKING_ROUND_1 =
   'The user wants a loader node, so I will search for one.'
 const THINKING_ROUND_2 = 'Found a match; adding it to the graph.'
@@ -68,11 +57,6 @@ test(
       .click()
     await expect.poll(() => promptHistory.requests.length).toBe(1)
 
-    // The real ingest API returns the message row's `content` map verbatim,
-    // including `tool_calls` once a turn's calls resolve server-side
-    // (services/agent/server/agent_handler.go's getMessages sets
-    // messageResponse.Content = m.Content directly). Stand in for that GET
-    // response here.
     await page.route('**/api/agent/threads/*/messages', (route) => {
       if (route.request().method() !== 'GET') return route.fallback()
       const request = promptHistory.requests.at(0)
@@ -129,8 +113,6 @@ test(
       return route.fulfill(jsonRoute(messages))
     })
 
-    // Settle the (WS-less) turn so the reload below is not racing a
-    // permanently-streaming assistant message.
     await panel
       .getByRole('button', { name: enMessages.agent.stop, exact: true })
       .click()

@@ -31,19 +31,8 @@ import { mergeIfValid } from './widgetInputs'
 
 export type ConvertToNodesResult = ReturnType<typeof expandLegacyGroup>
 
-/**
- * Marker symbol stamped on a synthesized group-node type's `nodeData` (via
- * {@link markGroupNodeType}) so loaded group-node instances can be detected and
- * migrated to subgraphs.
- */
 const GROUP = Symbol()
 
-/**
- * Stamp the group-node marker onto the registered node type so instances created
- * during load can be detected by {@link GroupNodeHandler.isGroupNode}. This is
- * stamped directly on the constructor rather than copied through
- * {@link ComfyNodeDefImpl} construction, keeping the migration self-contained.
- */
 function markGroupNodeType(typeName: string, config: GroupNodeConfig): void {
   const ctor = LiteGraph.registered_node_types[typeName] as
     | LGraphNodeConstructor
@@ -51,10 +40,6 @@ function markGroupNodeType(typeName: string, config: GroupNodeConfig): void {
   if (ctor?.nodeData) ctor.nodeData[GROUP] = config
 }
 
-/**
- * Link stored in a group node's workflow data. `sourceNodeIndex` is `null` when
- * the source node was outside the group when it was created.
- */
 export type GroupNodeLink = [
   sourceNodeIndex: number | null,
   sourceSlot: number,
@@ -170,7 +155,7 @@ export class GroupNodeConfig {
       output: [],
       output_name: [],
       output_is_list: [],
-      output_node: false, // This is a lie (to satisfy the interface)
+      output_node: false,
       name: source + SEPARATOR + this.name,
       display_name: this.name,
       category: 'group nodes' + (SEPARATOR + source),
@@ -205,11 +190,9 @@ export class GroupNodeConfig {
     this.linksTo = {}
     this.externalFrom = {}
 
-    // Extract links for easy lookup
     for (const link of this.nodeData.links) {
       const [sourceNodeIndex, sourceSlot, targetNodeIndex, targetSlot] = link
 
-      // Skip links outside the copy config
       if (sourceNodeIndex == null) continue
 
       const fromSlots = (this.linksFrom[sourceNodeIndex] ??= {})
@@ -253,7 +236,6 @@ export class GroupNodeConfig {
 
     const linksFrom = this.linksFrom[nodeIndex]
     if (node.type === 'PrimitiveNode') {
-      // Skip as its not linked
       if (!linksFrom) return
 
       const firstLink = linksFrom[0]?.at(0)
@@ -266,7 +248,6 @@ export class GroupNodeConfig {
             : null
         : null
       if (type === 'COMBO') {
-        // Use the array items
         const output = node.outputs?.[0]
         const source = output?.widget?.name
         const nodeIdx = firstLink?.[2]
@@ -300,7 +281,6 @@ export class GroupNodeConfig {
     } else if (node.type === 'Reroute') {
       const linksTo = this.linksTo[nodeIndex]
       if (linksTo && linksFrom && !this.externalFrom[nodeIndex]?.[0]) {
-        // Being used internally
         return null
       }
 
@@ -344,7 +324,6 @@ export class GroupNodeConfig {
           if (output) rerouteType = output.type
         }
       } else {
-        // Reroute used as a pipe
         for (const l of this.nodeData.links) {
           if (l[2] === node.index && isSlotType(l[5])) {
             rerouteType = l[5]
@@ -352,7 +331,6 @@ export class GroupNodeConfig {
           }
         }
         if (rerouteType === '*') {
-          // Check for an external link
           const t = this.externalFrom[nodeIndex]?.[0]
           if (t) {
             rerouteType = t
@@ -397,7 +375,6 @@ export class GroupNodeConfig {
       inputName
     let key = name
     let prefix = ''
-    // Special handling for primitive to include the title if it is set rather than just "value"
     if ((node.type === 'PrimitiveNode' && node.title) || name in seenInputs) {
       prefix = `${node.title ?? node.type} `
       key = name = `${prefix}${inputName}`
@@ -443,18 +420,10 @@ export class GroupNodeConfig {
     ] = {})
     for (const inputName of inputNames) {
       const inputSpec = inputs[inputName]
-      // The type is either a string (e.g. 'INT') or, for a combo widget, an
-      // array of options (e.g. [['euler', 'ddim']]) — both are valid V1
-      // input specs. Rejecting the array form here misclassified every combo
-      // widget as a plain input slot.
       const isValidSpec =
         Array.isArray(inputSpec) &&
         inputSpec.length >= 1 &&
         (typeof inputSpec[0] === 'string' || Array.isArray(inputSpec[0]))
-      // A `forceInput` spec is always a socket, even for a type (e.g. a
-      // combo) that would otherwise materialize as a widget — matches the
-      // rule `litegraphService.addInputSocket`/`addInputWidget` apply when
-      // actually building the node.
       const specOptions =
         Array.isArray(inputSpec) &&
         typeof inputSpec[1] === 'object' &&
@@ -473,12 +442,9 @@ export class GroupNodeConfig {
             (inp) => inp.name === inputName && inp.widget?.name === inputName
           ) ?? -1
         if (convertedIndex > -1) {
-          // This widget has been converted to a widget
-          // We need to store this in the correct position so link ids line up
           converted.set(convertedIndex, inputName)
           widgetMap[inputName] = null
         } else {
-          // Normal widget
           const { name, config } = this.getInputConfig(
             node,
             inputName,
@@ -492,7 +458,6 @@ export class GroupNodeConfig {
           this.newToOldWidgetMap[name] = { node, inputName }
         }
       } else {
-        // Normal input
         slots.push(inputName)
       }
     }
@@ -508,7 +473,6 @@ export class GroupNodeConfig {
     if (sourceNodeIndex == null) return
     const sourceNode = this.nodeData.nodes.at(sourceNodeIndex)
     if (sourceNode?.type === 'PrimitiveNode') {
-      // Merge link configurations
       const primitiveDef = this.primitiveDefs[sourceNodeIndex]
       if (!primitiveDef) return
       const targetWidget = inputs[inputName]
@@ -565,15 +529,6 @@ export class GroupNodeConfig {
     const nodeInputs: Record<string, string> = (this.nodeInputs[nodeIdx] = {})
     for (let i = 0; i < slots.length; i++) {
       const inputName = slots[i]
-      // `linksTo` is keyed by this inner node's own original input-slot
-      // index, which rarely lines up with `i` (this input's position within
-      // the *filtered* `slots` list). Look the real slot index up by name so
-      // an internally-linked input isn't matched against a different slot's
-      // link (or missed/misread entirely) and either wrongly hidden or
-      // wrongly exposed on the group node. A synthesized def can key its
-      // input by type rather than by slot name (e.g. Reroute, whose actual
-      // slot name is always ''), so fall back to the old positional index
-      // when the name lookup misses.
       const namedSlotIndex = node.inputs?.findIndex(
         (inp) => inp.name === inputName
       )
@@ -582,7 +537,6 @@ export class GroupNodeConfig {
       const link = linksTo[slotIndex]
       if (link) {
         this.checkPrimitiveConnection(link, inputName, inputs)
-        // This input is linked so we can skip it
         continue
       }
 
@@ -611,19 +565,12 @@ export class GroupNodeConfig {
     inputMap: Record<string, number>,
     seenInputs: Record<string, number>
   ) {
-    // Process converted widgets sorted into their index order (ordered as
-    // they were converted) so link ids match up. `converted`'s keys are
-    // this node's real serialized input-slot indices (set by the
-    // `findIndex` in processWidgetInputs), so use that key - not this
-    // widget's position among converted widgets - to look its link up in
-    // `linksTo`, which is also keyed by real slot index.
     const convertedEntries = [...converted.entries()].sort(([a], [b]) => a - b)
     for (const [slotIndex, inputName] of convertedEntries) {
       if (!inputName) continue
       const link = linksTo[slotIndex]
       if (link) {
         this.checkPrimitiveConnection(link, inputName, inputs)
-        // This input is linked so we can skip it
         continue
       }
 
@@ -679,7 +626,6 @@ export class GroupNodeConfig {
       seenInputs
     )
 
-    // Converted inputs have to be processed after all other nodes as they'll be at the end of the list
     this._convertedToProcess.push(() =>
       this.processConvertedWidgets(
         inputs as Record<string, InputSpec>,
@@ -705,10 +651,8 @@ export class GroupNodeConfig {
     ] = {})
 
     const defOutput = def.output ?? []
-    // Add outputs
     for (let outputId = 0; outputId < defOutput.length; outputId++) {
       const linksFrom = this.linksFrom[nodeIndex]
-      // If this output is linked internally we flag it to hide
       const hasLink =
         linksFrom?.[outputId] && !this.externalFrom[nodeIndex]?.[outputId]
       const outputConfig = this.nodeData.config?.[node.index ?? -1]
@@ -807,10 +751,6 @@ export class GroupNodeConfig {
           }
         }
         if (instanceIdsByGroup) {
-          // One report per canvas instance so every entry is backed by a
-          // real node and can be retired when that node goes away. A group
-          // definition with no instances gets no report: there is no node
-          // to locate, and nothing that could ever retire the row.
           for (const id of instanceIdsByGroup.get(g) ?? []) {
             missingNodeTypes.push({
               type: groupType,
@@ -839,22 +779,6 @@ export class GroupNodeConfig {
   }
 }
 
-/**
- * Finds the outer widget matching `name`, skipping any index already in
- * `consumed`.
- *
- * Widget names inside a synthesized group-node type are meant to be unique
- * (see {@link GroupNodeConfig.getInputConfig}'s de-duplication), so pairing
- * by name alone is normally safe. But it is not *guaranteed* unique across
- * every inner node/widget combination, and a plain `Array.findIndex` always
- * resolves a shared name to the *first* matching widget — silently copying
- * that node's value into every other inner node exposing a widget with the
- * same final name. Consuming each match exactly once, in the same
- * node-by-node order the inner nodes are unpacked, keeps every widget paired
- * with the widget belonging to its own originating node even when two
- * inner nodes end up sharing an outer widget name (e.g. two `CLIPTextEncode`
- * nodes both exposing `text`).
- */
 export function findUnconsumedWidgetIndex(
   widgets: { name?: string }[] | undefined,
   name: string,
@@ -868,17 +792,6 @@ export function findUnconsumedWidgetIndex(
   return -1
 }
 
-/**
- * Migration-only adapter for deprecated group nodes.
- *
- * Group nodes are no longer a supported feature. When a legacy workflow that
- * contains group nodes is loaded, {@link GroupNodeConfig.registerFromWorkflow}
- * synthesizes temporary node types so the instances can be created during
- * `configure`. The load-time migration unpacks each instance via
- * {@link convertToNodes} and {@link LGraph.convertToSubgraph} repackages the
- * result as a subgraph.
- *
- */
 export class GroupNodeHandler {
   node: LGraphNode
   groupData: GroupNodeConfig
@@ -1173,11 +1086,6 @@ const groupNodeReportIndices = new WeakMap<
 
 const id = 'Comfy.GroupNode'
 
-/**
- * Global node definitions cache. Populated by `addCustomNodeDefs` during
- * extension initialization and read by {@link GroupNodeConfig.getNodeDef} when
- * synthesizing temporary group-node definitions during load.
- */
 let globalDefs: Partial<Record<string, ComfyNodeDef>> = {}
 export const groupNodeExtension: ComfyExtension = {
   name: id,

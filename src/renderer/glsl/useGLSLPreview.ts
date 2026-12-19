@@ -31,17 +31,6 @@ import {
   normalizeDimension
 } from '@/renderer/glsl/glslPreviewUtils'
 
-/**
- * Two-tier composable for GLSL live preview.
- *
- * Outer tier (always created): only 2 cheap computed refs to detect
- * whether the node is GLSL-related. For non-GLSL nodes this is the
- * only cost — no watchers, store subscriptions, or renderer.
- *
- * Inner tier (lazy): created via effectScope when the node is detected
- * as a GLSLShader or a subgraph containing one. Contains all the
- * expensive logic: store reads, watchers, debounce, WebGL renderer.
- */
 export function useGLSLPreview(
   nodeMaybe: MaybeRefOrGetter<LGraphNode | null | undefined>
 ) {
@@ -111,12 +100,6 @@ export function useGLSLPreview(
   }
 }
 
-/**
- * Inner tier: all expensive GLSL preview logic.
- * Runs inside its own effectScope so it can be created/destroyed
- * independently of the component lifecycle.
- * Returns a dispose function.
- */
 type InputImage = HTMLImageElement | ImageBitmap
 
 function loadImageFromUrl(url: string): Promise<HTMLImageElement | null> {

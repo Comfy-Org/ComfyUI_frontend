@@ -29,17 +29,11 @@ function endHold(): void {
   release?.()
 }
 
-/** Sets the agent's browser tab title prefix; an empty value clears it. Ends any hold. */
 export function setAgentTabTitlePrefix(text: string | null | undefined): void {
   endHold()
   applyPrefix(text)
 }
 
-/**
- * Keeps the current prefix after its owner is gone. It clears at `deadline`
- * (epoch ms) or when `clearOn` fires, and the next
- * {@link setAgentTabTitlePrefix} takes over without clearing.
- */
 export function holdAgentTabTitlePrefixUntil(
   deadline: number,
   clearOn?: (listener: () => void) => () => void

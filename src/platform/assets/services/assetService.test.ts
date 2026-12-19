@@ -513,7 +513,6 @@ describe(assetService.getAssetModels, () => {
     const params = new URL(requestedUrl, 'http://localhost').searchParams
     expect(params.get('include_tags')).toBe('models')
     expect(params.get('exclude_tags')).toBe(MISSING_TAG)
-    // Private-only, matching the legacy per-folder listing this walk replaces.
     expect(params.get('include_public')).toBe('false')
   })
 
@@ -562,9 +561,6 @@ describe(assetService.getAssetModels, () => {
   })
 
   it('re-walks when supports_model_type_tags flips after the first walk', async () => {
-    // The flag arrives asynchronously over the websocket handshake. A first
-    // walk before it lands (flag still false) buckets a model_type: tag as a
-    // literal folder, so 'checkpoints' comes back empty.
     vi.mocked(useFeatureFlags().flags).supportsModelTypeTags = false
     vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([
@@ -577,8 +573,6 @@ describe(assetService.getAssetModels, () => {
     )
     expect(await assetService.getAssetModels('checkpoints')).toEqual([])
 
-    // Once the flag lands, the stale cache must be discarded and re-walked so
-    // the asset buckets under 'checkpoints' instead of staying invisible.
     vi.mocked(useFeatureFlags().flags).supportsModelTypeTags = true
     vi.mocked(api.fetchApi).mockResolvedValueOnce(
       buildAssetListResponse([
@@ -662,8 +656,6 @@ describe(assetService.getAssetModels, () => {
         validAsset({
           id: 'evil-whitespace',
           name: 'evil2.safetensors',
-          // Leading whitespace must not smuggle an absolute path past the
-          // anchored validation.
           loader_path: ' /etc/passwd.safetensors',
           tags: ['models', 'model_type:checkpoints']
         }),
@@ -675,7 +667,6 @@ describe(assetService.getAssetModels, () => {
         validAsset({
           id: 'benign-dots',
           name: 'flux..v2.safetensors',
-          // Double dots inside a single segment are not traversal.
           loader_path: 'flux..v2.safetensors',
           tags: ['models', 'model_type:checkpoints']
         })
@@ -827,7 +818,6 @@ describe(assetService.getAssetModels, () => {
       { name: 'dual_use.safetensors', pathIndex: 0 }
     ])
     expect(diffusion).toEqual([{ name: 'dual_use.safetensors', pathIndex: 0 }])
-    // Both folder reads resolve from a single memoized models walk.
     expect(api.fetchApi).toHaveBeenCalledTimes(1)
   })
 
@@ -1333,7 +1323,6 @@ describe(assetService.getAllAssetsByTag, () => {
     expect(firstParams.get('include_public')).toBe('true')
     expect(firstParams.get('exclude_tags')).toBe(MISSING_TAG)
     expect(firstParams.get('limit')).toBe('2')
-    // First page carries neither a cursor nor an offset.
     expect(firstParams.has('after')).toBe(false)
     expect(firstParams.has('offset')).toBe(false)
 
@@ -1342,7 +1331,6 @@ describe(assetService.getAllAssetsByTag, () => {
     expect(secondParams.get('include_public')).toBe('true')
     expect(secondParams.get('exclude_tags')).toBe(MISSING_TAG)
     expect(secondParams.get('limit')).toBe('2')
-    // Subsequent pages resume from the prior response's next_cursor, never offset.
     expect(secondParams.get('after')).toBe('cursor-page-2')
     expect(secondParams.has('offset')).toBe(false)
   })
@@ -1540,7 +1528,6 @@ describe(assetService.getAssetsPageForNodeType, () => {
     const params = new URL(requestedUrl, 'http://localhost').searchParams
     expect(params.get('include_tags')).toBe('models,checkpoints')
     expect(params.get('exclude_tags')).toBe(MISSING_TAG)
-    // First page carries neither a cursor nor an offset.
     expect(params.has('after')).toBe(false)
     expect(params.has('offset')).toBe(false)
   })

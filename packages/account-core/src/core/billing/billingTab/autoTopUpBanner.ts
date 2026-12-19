@@ -11,7 +11,6 @@ export interface AutoTopUpBannerInput {
   disabledReason: string | null
 }
 
-/** The auto top-up banner for a served failed auto top-up, shown only to who can manage it on an active plan. */
 export function deriveAutoTopUpBanner(
   input: AutoTopUpBannerInput
 ): AutoTopUpBannerKind | null {

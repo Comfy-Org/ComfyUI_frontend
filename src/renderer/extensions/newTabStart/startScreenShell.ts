@@ -7,7 +7,6 @@ const FOCUS_START_SCREEN_SEARCH = 'Comfy.NewTabStart.FocusSearch'
 const CHROME_TRANSITION =
   'transition duration-200 ease-out motion-reduce:transition-none'
 
-/** Root test id for the start screen, also used to detect focus outside it. */
 export const START_SCREEN_TEST_ID = 'new-tab-start'
 
 const shownScreens = ref(new Set<symbol>())
@@ -21,12 +20,10 @@ function markStartScreen(id: symbol, shown: boolean): void {
   shownScreens.value = next
 }
 
-/** Whether the new-tab start screen is showing, for the shell around it. */
 export function useStartScreenShown() {
   return { startScreenShown, markStartScreen }
 }
 
-/** Hides a canvas toolbar while the start screen shows; bind `hidden` to `inert`. */
 export function useStartScreenChrome(edge: 'top' | 'bottom') {
   const chromeClass = computed(() =>
     cn(
@@ -49,7 +46,6 @@ function isTypingElsewhere(): boolean {
   )
 }
 
-/** Command behind the start screen's search shortcut. */
 export function focusStartScreenSearch(): void {
   if (!startScreenShown.value || isTypingElsewhere()) return
   focusRequests.value++
@@ -59,7 +55,6 @@ export function onStartScreenSearchFocusRequest(focus: () => void): void {
   watch(focusRequests, focus)
 }
 
-/** Bound shortcut keys formatted as one hint, such as "⌘ /" on Mac or "Ctrl /" elsewhere. */
 export function useStartScreenSearchHint() {
   const keybindingStore = useKeybindingStore()
   return computed(() => {

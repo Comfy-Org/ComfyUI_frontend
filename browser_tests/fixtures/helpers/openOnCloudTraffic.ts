@@ -10,7 +10,6 @@ function isOpenOnCloudTraffic(request: Request): boolean {
   )
 }
 
-/** Collect the decoded URLs of every Open on Cloud request the page sends. */
 export function recordOpenOnCloudTraffic(page: Page): string[] {
   const traffic: string[] = []
   page.on('request', (request) => {

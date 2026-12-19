@@ -3,7 +3,6 @@ import { take, uniqBy } from 'es-toolkit'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { productLink } from '@/platform/links/productLink'
 
-/** The templates the Getting Started grid offers, in order. */
 export const CURATED_TEMPLATE_IDS = [
   'image_krea2_turbo_t2i',
   'image_z_image_turbo',
@@ -11,7 +10,6 @@ export const CURATED_TEMPLATE_IDS = [
   'video_wan2_2_14B_i2v'
 ] as const
 
-/** Fills the grid, in order, when a curated template is missing from the data. */
 export const FALLBACK_TEMPLATE_IDS = [
   'templates-image_to_real',
   'image_qwen_image_edit_2509',
@@ -19,7 +17,6 @@ export const FALLBACK_TEMPLATE_IDS = [
   'video_ltx2_i2v_distilled'
 ] as const
 
-/** Curated templates, then fallbacks, then the rest of the catalog. */
 export function resolveCuratedTemplates<T extends TemplateInfo>(
   store: {
     getTemplateByName: (name: string) => T | undefined
@@ -55,10 +52,6 @@ export interface TutorialCard {
   thumbnailTemplate: (typeof CURATED_TEMPLATE_IDS)[number]
 }
 
-/**
- * Thumbnails are offset from the Templates tab's order so the two grids don't
- * read as the same four images in the same places.
- */
 export const tutorialCards: readonly TutorialCard[] = [
   {
     id: 'interface-overview',

@@ -26,7 +26,6 @@ function hiddenLauncherFrame(): HTMLIFrameElement {
   return document.body.appendChild(frame)
 }
 
-/** Starts a new session in the desktop app with the prompt in its composer, unsent. */
 export function openAgentApp(app: AgentApp, prompt: string): void {
   hiddenLauncherFrame().src = agentAppUrl(app, prompt)
 }

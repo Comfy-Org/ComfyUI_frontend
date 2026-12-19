@@ -12,7 +12,6 @@
       v-if="isRecording || isPlaying || recordedURL"
       class="flex h-14 w-full min-w-0 items-center gap-2 rounded-lg bg-node px-3 text-muted-foreground"
     >
-      <!-- Recording Status -->
       <div class="flex shrink-0 items-center gap-1">
         <span>
           {{
@@ -28,7 +27,6 @@
         <span class="text-sm">{{ formatTime(timer) }}</span>
       </div>
 
-      <!-- Waveform Visualization -->
       <div class="flex h-8 min-w-0 flex-1 items-center gap-2 overflow-hidden">
         <div
           v-for="(bar, index) in waveformBars"
@@ -39,7 +37,6 @@
         />
       </div>
 
-      <!-- Control Button -->
       <button
         v-if="isRecording"
         :title="t('g.stopRecording', 'Stop Recording')"
@@ -102,10 +99,8 @@ const props = defineProps<{
   nodeId: NodeId
 }>()
 
-// Audio element ref
 const audioRef = ref<HTMLAudioElement>()
 
-// Composables
 const recorder = useAudioRecorder({
   onRecordingComplete: async (blob) => handleRecordingComplete(blob),
   onStop: () => {
@@ -133,7 +128,6 @@ const playback = useAudioPlayback(audioRef, {
   }
 })
 
-// Timer for recording
 const timer = ref(0)
 const { pause: pauseTimer, resume: resumeTimer } = useIntervalFn(
   () => {
@@ -143,7 +137,6 @@ const { pause: pauseTimer, resume: resumeTimer } = useIntervalFn(
   { immediate: false }
 )
 
-// Destructure for template access
 const { isRecording, recordedURL } = recorder
 const { waveformBars } = waveform
 const { isPlaying, audioElementKey } = playback
@@ -153,11 +146,6 @@ const isWaveformActive = computed(() => isRecording.value || isPlaying.value)
 const litegraphNode = useWidgetHostNode(() => props.nodeId)
 
 function handleRecordingComplete(blob: Blob) {
-  // Create a widget-owned blob URL (independent of useAudioRecorder's
-  // recordedURL which gets revoked on re-record or unmount) and set it
-  // on the litegraph audioUI DOM widget's element. The original
-  // serializeValue (in uploadAudio.ts) reads element.src, fetches the
-  // blob, and uploads at serialization time.
   const node = litegraphNode.value
   if (!node?.widgets) return
   for (const w of node.widgets) {
@@ -184,7 +172,6 @@ async function handleStartRecording() {
     await waveform.setupAudioContext()
     await recorder.startRecording()
 
-    // Setup waveform visualization for recording
     if (recorder.mediaRecorder.value) {
       const stream = recorder.mediaRecorder.value.stream
       if (stream) {
@@ -192,7 +179,6 @@ async function handleStartRecording() {
       }
     }
 
-    // Start timer
     timer.value = 0
     resumeTimer()
     waveform.initWaveform()
@@ -209,34 +195,26 @@ function handleStopRecording() {
 async function handlePlayRecording() {
   if (!recordedURL.value) return
 
-  // Reset timer
   timer.value = 0
 
-  // Reset and setup audio element
   await playback.resetAudioElement()
 
-  // Wait for audio element to be ready
   await new Promise((resolve) => setTimeout(resolve, 50))
 
   if (!audioRef.value) return
 
-  // Setup waveform visualization for playback
   const setupSuccess = await waveform.setupPlaybackVisualization(audioRef.value)
   if (!setupSuccess) return
 
-  // Start playback
   await playback.play()
 
-  // Update waveform
   waveform.initWaveform()
   waveform.updateWaveform(isWaveformActive)
 
-  // Update timer from audio current time
   const timerInterval = setInterval(() => {
     timer.value = Math.floor(playback.getCurrentTime())
   }, 100)
 
-  // Store interval for cleanup
   playback.playbackTimerInterval.value = timerInterval
 }
 
@@ -248,7 +226,6 @@ function handleStopPlayback() {
 function handlePlaybackEnded() {
   waveform.stopWaveform()
 
-  // Clear playback timer interval
   if (playback.playbackTimerInterval.value !== null) {
     clearInterval(playback.playbackTimerInterval.value)
     playback.playbackTimerInterval.value = null

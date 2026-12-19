@@ -49,7 +49,6 @@ function asksFor(data: unknown, nonce: string): boolean {
   )
 }
 
-/** Answers every ready message `wizard` sends from Platform under the nonce, until it closes or the returned stop runs. */
 export function answerWorkflowHandoff({
   nonce,
   wizard,
@@ -154,7 +153,6 @@ function openWizardTab(url: string): Window | null {
   }
 }
 
-/** Opens Platform's build wizard with this tab as its opener and hands it the open workflow; false when it opened nothing, so the caller's plain link must do the opening. */
 export function openPlatformWithWorkflow(
   surface: PlatformLinkSurface,
   correlationId?: string
@@ -180,7 +178,6 @@ export function asksForItsOwnTab(event: MouseEvent): boolean {
   return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
 }
 
-/** For a click on a Platform link: opens the build wizard with the open workflow in the link's place, or leaves the click to the link. */
 export function handOverWorkflowOnClick(
   event: MouseEvent,
   surface: PlatformLinkSurface,

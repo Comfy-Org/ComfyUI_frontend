@@ -182,10 +182,6 @@ export class ContextMenu {
     )
   }
 
-  /**
-   * Click a native or Vue menu entry. Selects the most recently opened
-   * matching entry so nested submenu items are not shadowed by their parents.
-   */
   async clickMenuEntry(name: string): Promise<void> {
     await this.page
       .locator('.litemenu-entry:visible, [role="menuitem"]:visible', {
@@ -251,11 +247,6 @@ export class ContextMenu {
     return this
   }
 
-  /**
-   * Select a Vue node by clicking its header, then right-click to open
-   * the context menu. Vue nodes require a selection click before the
-   * right-click so the correct per-node menu items appear.
-   */
   async openForVueNode(header: Locator): Promise<this> {
     await header.click()
     await header.click({ button: 'right' })

@@ -587,8 +587,6 @@ describe('useNodeDragToCanvas', () => {
       mockConvertEventToCanvasOffset.mockReturnValue([300, 300])
     })
 
-    // happy-dom has no DragEvent constructor; MouseEvent works since the
-    // handler only reads clientX/clientY.
     function fireDrag(x: number, y: number) {
       document.dispatchEvent(
         new MouseEvent('dragover', { clientX: x, clientY: y, bubbles: true })
@@ -600,8 +598,6 @@ describe('useNodeDragToCanvas', () => {
       startDrag(mockNodeDef, { mode: 'native' })
 
       fireDrag(250, 250)
-      // dragend supplies a bad position (the Firefox bug); the tracked one
-      // from the last drag event should win.
       handleNativeDrop(1505, 102)
 
       expect(mockConvertEventToCanvasOffset).toHaveBeenCalledWith({
@@ -642,7 +638,6 @@ describe('useNodeDragToCanvas', () => {
       fireDrag(250, 250)
       handleNativeDrop(1505, 102)
 
-      // Second drag - no drag events, so we should fall back to args.
       startDrag(mockNodeDef, { mode: 'native' })
       handleNativeDrop(300, 300)
 

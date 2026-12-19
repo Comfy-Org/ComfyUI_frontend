@@ -4,7 +4,6 @@ import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { forEachNode } from '@/utils/graphTraversalUtil'
 
-/** Copies each promoted combo source's current options onto its subgraph host. */
 export function syncPromotedComboHostOptions(rootGraph: LGraph): void {
   const widgetValueStore = useWidgetValueStore()
   forEachNode(rootGraph, (node) => {

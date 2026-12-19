@@ -14,7 +14,6 @@ test.describe('File input same-file reselection', () => {
     const uploadWidget = await loadImageNode.getWidget(1)
     const fileWidget = await loadImageNode.getWidget(0)
 
-    // First upload
     const firstUpload = comfyPage.page.waitForResponse(
       (resp) => resp.url().includes('/upload/') && resp.status() === 200,
       { timeout: 10_000 }
@@ -32,8 +31,6 @@ test.describe('File input same-file reselection', () => {
       })
       .toContain('test_upload_image')
 
-    // Second upload of the SAME file — before the fix, the hidden input
-    // retained the previous value and onchange did not fire.
     const secondUpload = comfyPage.page.waitForResponse(
       (resp) => resp.url().includes('/upload/') && resp.status() === 200,
       { timeout: 10_000 }

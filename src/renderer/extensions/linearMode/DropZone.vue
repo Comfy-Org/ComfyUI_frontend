@@ -30,8 +30,6 @@ const {
 }>()
 
 const mediaType = computed(() => dropIndicator?.mediaType ?? 'image')
-// Video's native controls and AudioPreviewPlayer's buttons are invalid
-// markup nested inside a <button> — render a <div> instead once one is shown.
 const hasPlayableMedia = computed(
   () => mediaType.value !== 'image' && !!dropIndicator?.mediaUrl
 )
@@ -53,7 +51,6 @@ function onIndicatorClick(e: MouseEvent) {
 
 const { isOverDropZone } = useDropZone(dropZoneRef, {
   onDrop: (_files, event) => {
-    // Stop propagation to prevent global handlers from creating a new node
     event.stopPropagation()
 
     if (onDragDrop && event) {

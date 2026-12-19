@@ -7,8 +7,6 @@ import {
 } from './catalogI18n'
 import type { CatalogParams, ErrorResolveContext } from './catalogI18n'
 
-// Builds resolved display fields while callers keep the raw API message/details
-// on the ErrorItem.
 export function resolveRuntimeCatalogCopy(
   catalogId: string,
   fallbackMessage: string,

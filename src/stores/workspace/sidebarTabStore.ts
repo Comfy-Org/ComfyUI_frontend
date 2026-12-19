@@ -23,10 +23,6 @@ export const useSidebarTabStore = defineStore('sidebarTab', () => {
 
   let registeringExtensionName: string | undefined
 
-  /**
-   * Attributes tabs registered synchronously inside `run` to `extensionName`,
-   * whichever `app` reference the extension registers them through.
-   */
   const attributeRegistrationsTo = <T>(
     extensionName: string,
     run: () => T
@@ -53,7 +49,6 @@ export const useSidebarTabStore = defineStore('sidebarTab', () => {
       ? [tab, ...sidebarTabs.value]
       : [...sidebarTabs.value, tab]
 
-    // Generate label in format "Toggle X Sidebar"
     const labelFunction = () => {
       const tabTitle = te(tab.title) ? t(tab.title) : tab.title
       return `Toggle ${tabTitle} Sidebar`

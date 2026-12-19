@@ -40,7 +40,6 @@ const CHECKOUT_PATH = `${ENTRY_QUERY_PATH}&plan=creator_monthly`
 vi.mock(import('@datadog/browser-rum'))
 vi.mock(import('@/config/checkoutUi'), { spy: true })
 
-/** The values this view and its surface read; a test-family key stands in for a deployment's. */
 vi.mock<unknown>(import('@/config/env'), () => ({
   BILLING_WEB_ENV: 'test',
   CLOUD_BASE_URL: 'https://testcloud.comfy.org'
@@ -103,10 +102,6 @@ vi.mock(import('@/session/stripeChallengePort'), () => ({
   }
 }))
 
-/**
- * The card form is covered in the package against the real Stripe mocks. Here
- * it records what it was handed and lets a test hand back a token.
- */
 const formProps = vi.hoisted(() => ({
   value: {} as Record<string, unknown>,
   mounted: false
@@ -144,7 +139,6 @@ const PaymentFormStub = defineComponent({
   }
 })
 
-/** A quote the card form can price: an exact amount, a currency and an identity. */
 function cardQuote(overrides: Partial<SubscriptionPreview> = {}) {
   return previewOf({
     quote_id: 'q_1',
@@ -155,7 +149,6 @@ function cardQuote(overrides: Partial<SubscriptionPreview> = {}) {
   })
 }
 
-/** A cancelled Standard subscriber upgrading to Creator. */
 function upgradeQuote(overrides: Partial<SubscriptionPreview> = {}) {
   return cardQuote({
     transition_type: 'upgrade',
@@ -179,7 +172,6 @@ function upgradeQuote(overrides: Partial<SubscriptionPreview> = {}) {
 async function renderCheckout(
   path = CHECKOUT_PATH,
   options: FakeBillingClientOptions = {},
-  /** Published before mount, the way a lifecycle that already holds one would. */
   live?: BillingOperationState,
   throughRoute = false
 ) {
@@ -509,8 +501,6 @@ describe('CheckoutView', () => {
       status: 'ok',
       value: cardQuote({ quote_id: 'q_2', quote_version: 7 })
     })
-    // The router guard republishes the entry on every navigation; the route
-    // record is the same, so the view is reused rather than remounted.
     recordBillingEntry(parseBillingEntry(next))
     await fake.router.push(next)
     await waitFor(() =>
@@ -547,8 +537,6 @@ describe('CheckoutView', () => {
     await fake.router.push(next)
     await nextTick()
 
-    // The operation is still running against creator_monthly, so the page
-    // stays on that payment's plan rather than pricing another one.
     expect(fake.previewSubscribe).toHaveBeenCalledTimes(1)
     expect(screen.getByText('Creator Monthly')).toBeInTheDocument()
   })
@@ -577,7 +565,6 @@ describe('CheckoutView', () => {
     await nextTick()
     expect(fake.previewSubscribe).toHaveBeenCalledTimes(1)
 
-    // The decline ends the attempt; only then may the new link be priced.
     fake.publishOperation(failedOperation('card_declined'))
     await waitFor(() =>
       expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
@@ -1573,8 +1560,6 @@ describe('CheckoutView', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "We couldn't reach the billing service. Please try again."
     )
-    // Present is not the same as usable: a refused charge has to leave the
-    // customer able to try again.
     expect(
       screen.getByRole('button', { name: 'Pay and subscribe' })
     ).toBeEnabled()
@@ -1756,7 +1741,6 @@ describe('CheckoutView', () => {
   })
 })
 
-/** What the facade sent to the RUM sink for one billing operation, in order. */
 function reportedBillingEvents(operation: string) {
   return vi
     .mocked(datadogRum.addAction)

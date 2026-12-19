@@ -3,7 +3,6 @@ import type {
   SubgraphNode
 } from '@comfyorg/graph-model/entityRegistry'
 
-/** The subgraph node's input bound to `subgraphInput`. */
 export function hostInputOf(
   subgraphNode: SubgraphNode,
   subgraphInput: SubgraphInput | undefined

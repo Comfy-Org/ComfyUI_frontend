@@ -31,7 +31,6 @@ const systemStats = (argv: string[]) => ({
   devices: []
 })
 
-/** Drives the real useManagerState() into the given state via its inputs. */
 function setManagerState(state: ManagerUIState) {
   const argv = ['main.py']
   if (state !== ManagerUIState.DISABLED) argv.push('--enable-manager')

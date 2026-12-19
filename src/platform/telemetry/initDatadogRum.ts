@@ -1,5 +1,5 @@
 import { createTimeoutSignal } from '@comfyorg/api-client/abortSignal'
-// oxlint-disable-next-line no-restricted-imports -- the telemetry layer owns the sinks that reportError() fans out to
+// oxlint-disable-next-line no-restricted-imports
 import { datadogRum } from '@datadog/browser-rum'
 import { once } from 'es-toolkit'
 

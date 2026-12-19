@@ -40,7 +40,6 @@ const readVint = (data: Uint8Array, pos: number): VInt | null => {
 
   const byte = data[pos]
 
-  // Fast path for common case (1-byte vint)
   if ((byte & MASK.MSB) === MASK.MSB) {
     return { value: byte & ~MASK.MSB, length: 1 }
   }
@@ -158,9 +157,7 @@ const processTagContents = (
     if (value !== null) {
       meta[name.toLowerCase()] = value
     }
-  } catch {
-    // Silently continue on error
-  }
+  } catch {}
 }
 
 const extractEbmlTagValue = (
@@ -284,7 +281,7 @@ const findJsonStart = (
 
 const findJsonEnd = (text: string): number | null => {
   let braceCount = 1
-  let pos = 1 // Start after the opening brace
+  let pos = 1
 
   while (braceCount > 0 && pos < text.length) {
     if (text[pos] === '{') braceCount++
@@ -338,10 +335,6 @@ const parseWebmBuffer = (buffer: ArrayBuffer): ComfyMetadata => {
   }
 }
 
-/**
- * Extracts ComfyUI Workflow metadata from a WebM file
- * @param file - The WebM file to extract metadata from
- */
 export async function getFromWebmFile(file: File): Promise<ComfyMetadata> {
   const buffer = await readFileAsArrayBuffer(file, MAX_READ_BYTES)
   if (!buffer) return {}

@@ -73,8 +73,6 @@ vi.mock(import('@/platform/messaging/updateToastDelivery'), async () => {
   }
 })
 
-// Mock release store
-
 beforeEach(() => {
   vi.mocked(useCommandStore().execute).mockResolvedValue(undefined)
 })

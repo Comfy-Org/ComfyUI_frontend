@@ -97,7 +97,6 @@ export function resolveInputValueSource(
   return { kind: 'unavailable' }
 }
 
-/** Each widget input of {@link host}, keyed by input name, with the source its value is edited through. */
 export function resolveInputValueSources(
   rootGraphId: string,
   host: NodeState

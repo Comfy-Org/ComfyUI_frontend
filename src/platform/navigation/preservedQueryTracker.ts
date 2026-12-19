@@ -10,28 +10,8 @@ export interface PreservedQueryDefinition {
   namespace: string
   keys: string[]
   requiredKey?: string
-  /**
-   * When set, keys present in the query are removed from the client-side URL
-   * before navigation completes. Later guards, afterEach hooks, and views must
-   * read a strip-marked key from the preserved-query stash instead of
-   * route.query or fullPath. Because the stash is the only carrier after
-   * stripping, captures for the namespace merge into the existing stash and an
-   * explicitly empty value clears the stashed key; non-strip namespaces keep
-   * replace-on-capture semantics.
-   */
   stripAfterCapture?: boolean
-  /**
-   * When set, a key present as a repeated (array) value, or present with no
-   * value at all (`?key`, which the router reads as `null`, in a single
-   * value or inside an array), is captured as an ambiguous marker instead of
-   * silently picking one: repeated values join with `,`; a lone `null`
-   * becomes a bare `,`. Both are strings outside any real id's charset, so
-   * they read back as invalid rather than resolving to one of several
-   * colliding values or to "absent" (`capturePreservedQuery` itself drops a
-   * null/empty value as not worth capturing).
-   */
   rejectRepeated?: true
-  /** With `rejectRepeated`, an empty value (`?key=`) is captured as `,`. */
   markEmpty?: true
 }
 

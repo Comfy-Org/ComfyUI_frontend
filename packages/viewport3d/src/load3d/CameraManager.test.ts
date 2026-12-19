@@ -32,8 +32,6 @@ function makeControlsStub() {
 }
 
 function makeRenderer(): THREE.WebGLRenderer {
-  // CameraManager only stores `_renderer` but never reads it. An empty object
-  // suffices and avoids needing a WebGL context in happy-dom.
   return {} as THREE.WebGLRenderer
 }
 

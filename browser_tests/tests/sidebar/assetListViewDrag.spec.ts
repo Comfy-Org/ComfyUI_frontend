@@ -4,12 +4,6 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { AGENT_VIDEO_ASSET } from '@e2e/fixtures/data/assetFixtures'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 
-// PM-1401: dragging an asset out of the panel did nothing while the panel was
-// in list view, and worked in grid view. `MediaAssetCard` was the only thing
-// that set `draggable` and wrote the drag payload, so a list row never started
-// a drag at all. Both view modes now publish the payload through
-// `startAssetDrag`, so the drop side stays view-agnostic.
-// https://linear.app/comfyorg/issue/PM-1401
 test.describe('Assets list view drag', { tag: '@cloud' }, () => {
   test.beforeEach(async ({ comfyPage }) => {
     await comfyPage.assets.mockCloudAssets({
@@ -18,10 +12,6 @@ test.describe('Assets list view drag', { tag: '@cloud' }, () => {
       has_more: false
     })
 
-    // Only the file's own id serves the MP4 that carries the embedded
-    // workflow; every other content URL answers the backend's 404 body.
-    // Playwright matches the most recently registered route first, so the
-    // catch-all goes first.
     await comfyPage.page.route(
       /\/api\/assets\/[^/]+\/content(\?.*)?$/,
       async (route) =>
@@ -56,10 +46,6 @@ test.describe('Assets list view drag', { tag: '@cloud' }, () => {
     const row = tab.listViewItems.first()
     await expect(row).toBeVisible()
 
-    // The asset's own drop effect is the observable: the canvas loads the
-    // workflow embedded in the dropped file and names the tab after it. The
-    // grid counterpart asserts the same thing in agentVideoAsset.spec.ts, so a
-    // regression in either view mode shows up as the same failure.
     await row.dragTo(comfyPage.canvas, {
       targetPosition: { x: 400, y: 100 }
     })

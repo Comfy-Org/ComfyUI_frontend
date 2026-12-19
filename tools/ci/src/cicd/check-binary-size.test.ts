@@ -10,8 +10,6 @@ const SCRIPT = path.join(import.meta.dirname, 'check-binary-size.sh')
 const LIMIT = 1024
 const VALUE_OPTIONS = ['--base', '--head', '--max-bytes']
 
-// The script leans on git's binary classification and rename detection, both of
-// which a developer's global config can change. Keep fixtures hermetic.
 const GIT_ENV = {
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_SYSTEM: '/dev/null'
@@ -90,12 +88,6 @@ describe(
   'check-binary-size.sh',
   { timeout: 30_000, tags: ['concurrent-safe'] },
   () => {
-    // Every test drives a chain of git subprocesses (init, config, commits) plus the
-    // script itself (two diffs, cat-file). Under a heavily loaded machine one link
-    // can stall long enough to trip vitest's default 5s test timeout — a pure
-    // load-sensitivity failure, not a defect the timeout exists to catch. A real
-    // script failure still surfaces in well under a second, so a generous ceiling
-    // keeps the suite hermetic under parallel load without masking regressions.
     it('passes when the range changes no binary files', async ({ expect }) => {
       using repo = await tempGitRepo()
       repo.write('notes.md', 'some prose\n')

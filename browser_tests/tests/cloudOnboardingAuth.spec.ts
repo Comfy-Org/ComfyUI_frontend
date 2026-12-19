@@ -20,18 +20,6 @@ const APP_ROOT = new RegExp(
 type CreateCustomerResponse =
   operations['createCustomer']['responses']['201']['content']['application/json']
 
-/**
- * Live sign-in/sign-up/forgot-password on the cloud onboarding pages
- * (`/cloud/login`, `/cloud/signup`, `/cloud/forgot-password`), driven for
- * real against a mocked Firebase REST backend. `cloud.spec.ts` only checks
- * pre-auth redirects; this file drives the actual credential round trip
- * through the standalone cloud views, which render a different sign-in form
- * (`CloudSignInForm.vue`) than the local dialog's `SignInForm.vue`.
- *
- * Drives a raw `page`, not `comfyPage`, same as `creditsTile.spec.ts`:
- * `comfyPage.setup()` expects the OSS devtools backend, which a
- * `DISTRIBUTION=cloud` build never calls.
- */
 const test = comfyPageFixture.extend<{ cloudAuth: CloudAuthHelper }>({
   page: async ({ page }, use) => {
     await mockCloudBoot(page, { features: {} })
@@ -50,13 +38,6 @@ const test = comfyPageFixture.extend<{ cloudAuth: CloudAuthHelper }>({
   }
 })
 
-/**
- * The raw ComfyUI backend has no SPA fallback route, so a direct
- * `page.goto('/cloud/...')` triggers a file download instead of serving
- * `index.html`. Load the root, which the auth guard always redirects to
- * `/cloud/login`, then reach the other onboarding pages via real link
- * clicks, same as a person would.
- */
 async function openLoginEmailForm(page: Page) {
   await page.goto(APP_URL)
   await expect(

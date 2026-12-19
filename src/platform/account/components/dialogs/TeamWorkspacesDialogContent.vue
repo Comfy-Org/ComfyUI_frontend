@@ -1,6 +1,5 @@
 <template>
   <Card class="flex w-full max-w-[480px] flex-col">
-    <!-- Header -->
     <header class="flex items-start gap-3 p-5 pb-0">
       <div
         class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white"
@@ -25,7 +24,6 @@
       </button>
     </header>
 
-    <!-- Existing team workspaces -->
     <section
       v-if="ownedTeamWorkspaces.length > 0"
       class="flex flex-col px-5 pt-5"
@@ -74,10 +72,8 @@
       </ul>
     </section>
 
-    <!-- Divider -->
     <hr v-if="ownedTeamWorkspaces.length > 0" class="mx-5 my-4" />
 
-    <!-- New workspace section -->
     <div :class="{ 'pt-5': ownedTeamWorkspaces.length === 0 }">
       <p
         v-if="createRefusal"

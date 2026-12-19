@@ -51,23 +51,17 @@ class NodeOrganizationService {
           return ['unknown_module', nodeDef.name]
         }
 
-        // Split the module path into components
         const parts = pythonModule.split('.')
 
-        // Remove common prefixes and organize
         if (parts[0] === 'nodes') {
-          // Core nodes - just use 'core'
           return ['core', nodeDef.name]
         } else if (parts[0] === 'custom_nodes') {
-          // Custom nodes - use the package name as the folder
           if (parts.length > 1) {
-            // Return the custom node package name
             return [parts[1], nodeDef.name]
           }
           return ['custom_nodes', nodeDef.name]
         }
 
-        // For other modules, use the full path structure plus node name
         return [...parts, nodeDef.name]
       }
     },

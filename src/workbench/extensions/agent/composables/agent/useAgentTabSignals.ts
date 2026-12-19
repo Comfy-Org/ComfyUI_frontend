@@ -9,18 +9,12 @@ import {
 } from '@/workbench/extensions/agent/services/agent/agentTabTitlePrefix'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 
-/**
- * How long the title keeps an ask the panel no longer watches when the server
- * sent no `expires_at` (cloud asks set no per-ask wait). A display cap, not
- * the server's wait: once the panel closes nothing reports the answer.
- */
 const UNWATCHED_ASK_TITLE_HOLD_MS = 15 * 60_000
 
 interface AgentTabSignalsOptions {
   onIdentityChange(listener: () => void): () => void
 }
 
-/** Mirrors the agent's turns onto the workflow tabs and the browser tab title. */
 export function useAgentTabSignals({
   onIdentityChange
 }: AgentTabSignalsOptions) {

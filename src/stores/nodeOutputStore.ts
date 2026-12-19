@@ -86,11 +86,6 @@ const isResultItem = (
   image: ResultItem | null | undefined
 ): image is ResultItem => image != null
 
-/**
- * Output entries can carry non-string fields (ComfyUI adds a `metadata`
- * object with media properties). Only scalar fields belong on a `/view`
- * query; objects would serialize as `[object Object]`.
- */
 function viewQueryParams(image: Record<string, unknown>): URLSearchParams {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(image)) {
@@ -127,10 +122,6 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   const scheduledRevoke: Partial<Record<NodeLocatorId, { stop: () => void }>> =
     {}
   const latestPreview = ref<string[]>([])
-  /**
-   * Previews belonging to open-but-inactive workflows, keyed by workflow path.
-   * The stash owns the object URL retain taken when the previews were set.
-   */
   const stashedPreviews = new Map<string, NodePreviewMap>()
 
   function scheduleRevoke(locator: NodeLocatorId, cb: () => void) {
@@ -377,12 +368,6 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     node.images = images
   }
 
-  /**
-   * Replaces a node's output with exactly these images, dropping any media
-   * metadata the previous output carried. `animated`, `video` and friends are
-   * parallel to the images they were produced with, so an editor that rewrites
-   * the image list wholesale must not inherit them.
-   */
   function replaceNodeOutputImages(
     node: LGraphNode,
     images: NonNullable<ExecutedWsMessage['output']['images']>
@@ -523,7 +508,6 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     useApp().nodePreviewImages = {}
   }
 
-  /** Release the previews held for a workflow that is going away. */
   function discardPreviewsForWorkflow(workflowPath: string) {
     const stashed = stashedPreviews.get(workflowPath)
     if (!stashed) return

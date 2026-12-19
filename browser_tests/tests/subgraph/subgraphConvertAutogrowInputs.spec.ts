@@ -21,7 +21,6 @@ const IMAGE_3 = `${REFERENCE_IMAGES_PREFIX}image_3`
 const IMAGE_1_SOURCE = 'Image 1 source'
 const IMAGE_2_SOURCE = 'Image 2 source'
 const IMAGE_3_SOURCE = 'Image 3 source'
-// Autogrow keeps one empty slot past the last connected one.
 const REFERENCE_IMAGE_SLOTS = [
   IMAGE_1,
   IMAGE_2,
@@ -110,14 +109,6 @@ test.describe(
           .toEqual(REFERENCE_IMAGE_SLOTS)
       })
 
-      // Was reported in #bug-dump: converting the upstream Load Image nodes
-      // into a subgraph left only the first reference-image connection
-      // attached to the downstream node, with the rest silently dropped.
-      // `LGraph.convertToSubgraph` reconnects each grouped output link with
-      // a synchronous `connectSlots` call per slot, and `withComfyAutogrow`'s
-      // swap guard (PM-1496) used to be node-wide instead of per-slot, so
-      // slot 1's disconnect/reconnect swap suppressed the genuine connect
-      // events for slots 2 and 3 on the same node. Fixed by PM-1496.
       test('keeps every link when its sources become a subgraph', async ({
         comfyPage
       }) => {

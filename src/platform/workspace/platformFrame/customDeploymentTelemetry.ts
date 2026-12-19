@@ -74,7 +74,6 @@ export function trackDeploymentLinkOpened(
   })
 }
 
-/** What a Custom Build offer showed and why: from the check, the editor's own missing list, or a workspace with no builds. */
 export interface BuildOfferShown {
   surface: CustomDeploymentOfferSurface
   offer: CustomDeploymentOfferKind
@@ -117,7 +116,6 @@ export function trackDeploymentSwitchClicked(
   })
 }
 
-/** Sends Build failed for a build or deploy the editor tells the user failed; false when the event is off and nothing was sent. */
 export function trackBuildFailed(
   build: FollowedBuild,
   failed: CustomDeploymentFailedStep

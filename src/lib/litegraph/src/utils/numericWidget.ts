@@ -19,7 +19,6 @@ function positive(value: unknown): number | undefined {
     : undefined
 }
 
-/** The fewest decimal places that represent `value` exactly. */
 function decimalPlaces(value: number): number {
   let digits = 0
   while (digits < 20 && Number(value.toFixed(digits)) !== value) digits++

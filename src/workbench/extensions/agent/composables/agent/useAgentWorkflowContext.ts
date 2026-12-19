@@ -35,7 +35,6 @@ interface AgentWorkflowContextOptions {
   crdtStatus: () => WorkflowContextCrdtStatus
 }
 
-/** Workflows whose live graph `graphId`, or a subgraph under it, holds `nodeId`. */
 export function workflowsHoldingNode(
   workflows: readonly ComfyWorkflow[],
   graphId: string,
@@ -47,9 +46,6 @@ export function workflowsHoldingNode(
   })
 }
 
-/**
- * Resolves the workflow an Agent turn targets and the context sent with it.
- */
 export function useAgentWorkflowContext({
   resolver,
   boundWorkflowId,

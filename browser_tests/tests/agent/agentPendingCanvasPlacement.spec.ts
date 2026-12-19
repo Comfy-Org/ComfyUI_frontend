@@ -19,7 +19,6 @@ test.describe(
       objectInfo: 'server'
     })
 
-    // Regression for FRONT-4615 (https://github.com/Comfy-Org/ComfyUI_frontend/pull/24839).
     for (const method of ['pointer', 'programmatic focus'] as const) {
       test(`keeps the node when the composer is reached by ${method}`, async ({
         agentPanel,

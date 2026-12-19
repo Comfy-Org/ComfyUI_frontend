@@ -1,7 +1,6 @@
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { isOutputNode } from '@/utils/nodeFilterUtil'
 
-/** Selection categories that determine the toolbox's example prompts. */
 export type NodeSelectionKind =
   | 'single'
   | 'error'
@@ -11,7 +10,6 @@ export type NodeSelectionKind =
   | 'output'
   | 'multiple'
 
-/** Three example prompt i18n keys per selection category. */
 export const NODE_EXAMPLE_PROMPTS: Record<
   NodeSelectionKind,
   readonly string[]
@@ -53,14 +51,12 @@ export const NODE_EXAMPLE_PROMPTS: Record<
   ]
 }
 
-/** Node attributes used to select example prompts. */
 export interface NodeTraits {
   type: string
   hasError: boolean
   isOutput: boolean
 }
 
-/** Extracts prompt-selection traits from a graph node. */
 export function nodeTraits(node: LGraphNode): NodeTraits {
   return {
     type: node.type,
@@ -69,7 +65,6 @@ export function nodeTraits(node: LGraphNode): NodeTraits {
   }
 }
 
-/** Classifies a selection into its example-prompt category. */
 export function nodeSelectionKind(
   nodes: readonly NodeTraits[]
 ): NodeSelectionKind {
@@ -83,7 +78,6 @@ export function nodeSelectionKind(
   return 'single'
 }
 
-/** Returns the example prompt i18n keys for a node selection. */
 export function nodeExamplePrompts(
   nodes: readonly NodeTraits[]
 ): readonly string[] {

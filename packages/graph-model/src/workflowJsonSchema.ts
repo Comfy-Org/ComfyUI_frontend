@@ -22,7 +22,6 @@ function embeddedSchema(schema: z.ZodType, id: string) {
   return { $id: id, ...body }
 }
 
-/** The workflow JSON Schema that `validateComfyWorkflow` enforces, at a version. */
 export function buildWorkflowJsonSchema(version: number): WorkflowJsonSchema {
   const id = `${ID_PREFIX}:v${version}`
   const workflow1Id = `${id}:workflow-1.0`
@@ -55,7 +54,6 @@ export function workflowJsonSchemaVersion(schema: WorkflowJsonSchema): number {
   return Number(schema.$id.slice(`${ID_PREFIX}:v`.length))
 }
 
-/** The export to commit: the committed one when unchanged, else the next version. Throws on a broken export. */
 export function nextWorkflowJsonSchema(committed: unknown): WorkflowJsonSchema {
   if (committed === undefined) return buildWorkflowJsonSchema(1)
   const version = workflowJsonSchemaVersion(

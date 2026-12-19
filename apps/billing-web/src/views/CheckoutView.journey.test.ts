@@ -75,7 +75,6 @@ let reportConfirm: (
   methodType?: string
 ) => void = () => {}
 
-/** The card form is covered in its package; here it takes the place of the provider's form. */
 const PaymentFormStub = defineComponent({
   name: 'CheckoutPaymentForm',
   props: {
@@ -147,7 +146,6 @@ interface ReportedAction {
   readonly [field: string]: unknown
 }
 
-/** What RUM was told on the checkout journey, in order. */
 function journey(): ReportedAction[] {
   return vi
     .mocked(datadogRum.addAction)

@@ -23,11 +23,6 @@ import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 type AuthMode = 'social' | 'email' | 'sso'
 
-/**
- * State shared by CloudLoginView and CloudSignupView. Sign-up passes
- * `isNewUser` so the provider reports the right telemetry action; the two pages
- * are otherwise identical.
- */
 export function useCloudAuthPage(options: {
   isNewUser?: boolean
   successSummary: string
@@ -53,10 +48,6 @@ export function useCloudAuthPage(options: {
     defaultRedirect: options.defaultRedirect
   })
 
-  /**
-   * Firebase accepts an account an SSO organization holds; ingest refuses its
-   * session. That account is signed out again and sent to SSO.
-   */
   async function onAuthSuccess(credential: UserCredential) {
     if (flags.ssoEnabled && (await useSessionCookie().sessionRequiresSso())) {
       const authStore = useAuthStore()
@@ -87,7 +78,6 @@ export function useCloudAuthPage(options: {
     authMode,
     ssoRequiredNotice,
     onAuthSuccess,
-    /** Snapshots, not refs: neither can change while the page is mounted. */
     isSecureContext: globalThis.isSecureContext,
     showGoogleSsoInAppBrowserNotice: isEmbeddedWebView(),
     switchToEmailForm: () => {

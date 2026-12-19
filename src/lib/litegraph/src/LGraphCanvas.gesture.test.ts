@@ -39,25 +39,15 @@ vi.mock(import('@/renderer/core/layout/store/layoutStore'))
 
 type Point = [number, number]
 
-/** Node A body. */
 const A_BODY: Point = [70, 70]
-/** Node A title bar, right of the collapse box. */
 const A_TITLE: Point = [90, 30]
-/** Node B body. */
 const B_BODY: Point = [340, 70]
-/** Group title bar, between nodes A and B. */
 const G_TITLE: Point = [220, 10]
-/** Bottom-right resize handle of the 500x300 group. */
 const G_RESIZE: Point = [497, 297]
-/** Reroute on the A to B link, below both nodes. */
 const REROUTE: Point = [200, 200]
-/** Centre marker of the A to B link, below both nodes. */
 const LINK_CENTRE: Point = [200, 250]
-/** Empty canvas, outside every node and group. */
 const EMPTY: Point = [600, 500]
-/** Well past {@link CanvasPointer.maxClickDrift}. */
 const FAR: Point = [20, 30]
-/** Within {@link CanvasPointer.maxClickDrift}. */
 const NEAR: Point = [1, 0]
 
 function shifted([x, y]: Point, [dx, dy]: Point): Point {

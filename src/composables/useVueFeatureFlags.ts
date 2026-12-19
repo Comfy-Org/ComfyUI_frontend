@@ -1,7 +1,3 @@
-/**
- * Vue-related feature flags composable
- * Manages local settings-driven flags and LiteGraph integration
- */
 import { createSharedComposable } from '@vueuse/core'
 import { computed, watch } from 'vue'
 
@@ -20,7 +16,6 @@ function useVueFeatureFlagsIndividual() {
     }
   })
 
-  // Watch for changes and update LiteGraph immediately
   watch(
     shouldRenderVueNodes,
     () => {

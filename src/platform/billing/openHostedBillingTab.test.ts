@@ -108,8 +108,6 @@ describe('openHostedBillingTab', () => {
   it('stops the previous refresh before arming a new one on repeated opens', () => {
     vi.spyOn(window, 'open').mockReturnValue(fakeTab())
 
-    // A prior test may already have armed a refresh whose stop callback is
-    // this same mock, so the assertion is a delta rather than an absolute.
     openHostedBillingTab('pricing')
     const stopCallsAfterFirstOpen = mockStop.mock.calls.length
 

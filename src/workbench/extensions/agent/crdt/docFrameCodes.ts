@@ -29,12 +29,10 @@ export function isPermanentSubscribeRefusalCode(
   return PERMANENT_SUBSCRIBE_REFUSAL_CODES.has(code)
 }
 
-/** The relay uses these codes to invalidate a subscription it already confirmed. */
 export function invalidatesConfirmedSubscribe(code: unknown): boolean {
   return code === 'resubscribe' || code === 'unsupported'
 }
 
-/** A document frame refused for the events socket's connect-time credential. */
 export const SOCKET_CREDENTIAL_REFUSED = 'unauthorized'
 
 const TELEMETRY_REFUSAL_CODES: ReadonlySet<string> = new Set<

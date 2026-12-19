@@ -12,7 +12,6 @@ describe('NodePreview', () => {
   let i18n: ReturnType<typeof createI18n>
 
   beforeAll(() => {
-    // Create i18n instance
     i18n = createI18n({
       legacy: false,
       locale: 'en',

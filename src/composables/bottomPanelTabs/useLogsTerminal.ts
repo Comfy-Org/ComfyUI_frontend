@@ -17,16 +17,6 @@ type TerminalLike = {
   scrollToBottom: () => void
 }
 
-/**
- * Drives the built-in logs terminal: initial load, live `logs` stream, and
- * full resync when the backend WebSocket reconnects (e.g., after a reboot).
- *
- * Listeners are registered synchronously so we cannot miss a `reconnected`
- * event during the mount-time fetch/subscribe awaits. In-flight fetches are
- * tied to AbortControllers so that:
- *   - rapid double-reconnects don't interleave writes / double-subscribe
- *   - unmount mid-fetch never writes to a disposed terminal
- */
 export function useLogsTerminal(
   terminal: Readonly<Ref<TerminalLike | undefined>>
 ) {
@@ -42,9 +32,6 @@ export function useLogsTerminal(
   }
 
   const resyncLogs = async () => {
-    // Cancel both the in-flight mount fetch and any prior resync so a late
-    // mount response can't write a stale snapshot on top of a freshly-reset
-    // terminal after we've already written the post-reconnect view.
     mountController?.abort()
     resyncController?.abort()
     const controller = new AbortController()
@@ -58,8 +45,6 @@ export function useLogsTerminal(
       terminal.value.reset()
       writeEntries(logs.entries)
       terminal.value.scrollToBottom()
-      // Backend lost the per-client log subscription across the restart;
-      // re-subscribe so new runtime logs stream over the fresh WebSocket.
       await api.subscribeLogs(true)
       if (isAborted()) return
       errorMessage.value = ''
@@ -71,9 +56,6 @@ export function useLogsTerminal(
     }
   }
 
-  // Register listeners synchronously, before any awaits, so a reconnect
-  // fired during mount cannot be missed. useEventListener handles cleanup
-  // on scope dispose.
   useEventListener(api, 'logs', (e: CustomEvent<LogsWsMessage>) => {
     writeEntries(e.detail.entries)
   })

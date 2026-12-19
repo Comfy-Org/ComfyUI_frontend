@@ -120,8 +120,6 @@ vi.mock<unknown>(import('@/components/common/TreeExplorer.vue'), async () => {
         expandedKeys: Record<string, boolean>
       }) {
         watchEffect(() => captureRoot(props.root))
-        // The v-model record is shared with the component, so mutating the
-        // captured object simulates user expand/collapse actions.
         watchEffect(() => captureExpandedKeys(props.expandedKeys))
       }
     }
@@ -473,7 +471,6 @@ describe('ModelLibrarySidebarTab', () => {
       }
       expect(leafLabels()).toEqual(['model'])
 
-      // A completed scan reloads the store while the search is still active.
       Object.assign(useModelStore(), {
         models: [
           ...useModelStore().models,
@@ -499,8 +496,6 @@ describe('ModelLibrarySidebarTab', () => {
       renderComponent()
       await nextTick()
 
-      // Raw keystrokes update the input model only; a non-matching query
-      // would empty the tree if it drove the derivation directly.
       await user.type(screen.getByRole('combobox'), 'zzz')
       await vi.advanceTimersByTimeAsync(299)
 
@@ -561,14 +556,10 @@ describe('ModelLibrarySidebarTab', () => {
       await user.type(screen.getByRole('combobox'), 'model')
       await vi.advanceTimersByTimeAsync(300)
       await nextTick()
-      // The query's initial result folders auto-expand.
       expect(getExpandedKeys()['root/checkpoints']).toBe(true)
 
-      // The user collapses the folder mid-search.
       delete getExpandedKeys()['root/checkpoints']
 
-      // A background reload adds another matching model to that folder; the
-      // tree data updates but the manual collapse is preserved.
       Object.assign(useModelStore(), {
         models: [
           ...useModelStore().models,
@@ -594,16 +585,11 @@ describe('ModelLibrarySidebarTab', () => {
       renderComponent()
       await nextTick()
 
-      // No prefix of the query matches the existing model, so the result
-      // tree stays empty and no folder has auto-expanded yet.
       await user.type(screen.getByRole('combobox'), 'zzz')
       await vi.advanceTimersByTimeAsync(300)
       await nextTick()
       expect(getExpandedKeys()['root/checkpoints']).toBeUndefined()
 
-      // A scan completes mid-search and surfaces the first match; its
-      // folder must render expanded or the result hides in a collapsed
-      // node.
       Object.assign(useModelStore(), {
         models: [
           ...useModelStore().models,

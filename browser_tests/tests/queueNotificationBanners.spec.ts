@@ -12,9 +12,6 @@ import { webSocketFixture } from '@e2e/fixtures/ws'
 
 const test = mergeTests(comfyPageFixture, webSocketFixture, jobsRouteFixture)
 
-// Mirrors BANNER_DISMISS_DELAY_MS in src/composables/queue/useQueueNotificationBanners.ts.
-// Duplicated here to avoid pulling production source (and its litegraph
-// transitive deps) into the Playwright TS loader.
 const BANNER_DISMISS_DELAY_MS = 4000
 const BANNER_ASSERT_TIMEOUT_MS = BANNER_DISMISS_DELAY_MS + 2000
 const BANNER_MOCK_FINISH_SKEW_MS = 60_000
@@ -115,10 +112,8 @@ test.describe('Queue notification banners', { tag: ['@ui'] }, () => {
         requestId: REQUEST_ID_MISMATCH
       })
 
-      // Pending banner is not upgraded — still shows "queuing".
       await expect(banner).toContainText('queuing')
 
-      // After the pending banner auto-dismisses, the queued banner appears.
       await expect(banner).toContainText('queued', {
         timeout: BANNER_ASSERT_TIMEOUT_MS
       })
@@ -163,10 +158,6 @@ test.describe('Queue notification banners', { tag: ['@ui'] }, () => {
       jobsRoutes
     }) => {
       const failedJobId = 'failed-job-1'
-      // mockJobsScenario matches queueStore's own maxHistoryItems (64); the bare
-      // mockJobsHistory default is 200 and never matches the request. The finish
-      // time has to beat the moment the queue goes active, which is later than
-      // this mock is built.
       await jobsRoutes.mockJobsScenario({
         history: [
           createRouteMockJob({

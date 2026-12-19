@@ -8,12 +8,6 @@ import type {
 
 type BridgeProvider = () => ComfyDesktop2Bridge | undefined
 
-/**
- * The detail view waits on this lookup before it can open, so a host that
- * never answers would leave the user with no way to reach Open now. Every
- * other failure here already degrades to "no assets"; this makes silence do
- * the same.
- */
 const LOOKUP_TIMEOUT_MS = 10_000
 const NO_ASSETS: readonly ComfyTemplateInputAsset[] = []
 

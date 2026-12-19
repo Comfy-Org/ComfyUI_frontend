@@ -103,7 +103,6 @@ export async function expectElementScreenshot(
   await expect.soft(element).toHaveScreenshot(name, options)
 }
 
-/** Screenshot assertion limited to the area enclosing every target. */
 export async function expectRegionScreenshot(
   page: Page,
   targets: RegionTarget[],
@@ -114,7 +113,6 @@ export async function expectRegionScreenshot(
   await region.expectScreenshot(name, options)
 }
 
-/** Region target enclosing the shown graph's groups, all positionable items, subgraph IO nodes, or multi-selection outline, measured live on each read. */
 export function graphItems(
   page: Page,
   kind: 'groups' | 'all' | 'subgraphIO' | 'selection'

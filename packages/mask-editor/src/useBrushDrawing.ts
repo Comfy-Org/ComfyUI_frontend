@@ -36,8 +36,6 @@ export function useBrushDrawing(initialSettings?: {
 
   let strokeProcessor: StrokeProcessor | null = null
 
-  // ── CPU drawing path ─────────────────────────────────────────────────────────
-
   function drawShape(point: Point, overrideOpacity?: number) {
     const brush = store.brushSettings
     const mask_ctx = store.maskCtx
@@ -92,8 +90,6 @@ export function useBrushDrawing(initialSettings?: {
       effectiveRadius
     )
   }
-
-  // ── Drawing orchestration ────────────────────────────────────────────────────
 
   function initShape(compositionOperation: CompositionOperation) {
     const blendMode = store.maskBlendMode
@@ -279,7 +275,6 @@ export function useBrushDrawing(initialSettings?: {
     lineStartPoint.value = coords_canvas
     initialDraw.value = true
 
-    // Flush remaining stroke points
     if (strokeProcessor) {
       const finalPoints = strokeProcessor.endStroke()
       if (finalPoints.length > 0) {
@@ -293,14 +288,12 @@ export function useBrushDrawing(initialSettings?: {
       strokeProcessor = null
     }
 
-    // Composite GPU stroke into the main texture
     const isRgb = store.activeLayer === 'rgb'
     const isErasing =
       store.currentTool === 'eraser' ||
       store.maskCtx?.globalCompositeOperation === 'destination-out'
     gpu.compositeStroke(isRgb, isErasing)
 
-    // Read back GPU result
     let maskData: ImageData | undefined
     let rgbData: ImageData | undefined
     if (gpu.hasRenderer.value) {
@@ -315,7 +308,6 @@ export function useBrushDrawing(initialSettings?: {
       /* c8 ignore stop */
     }
 
-    // Save to history
     gpu.isSavingHistory.value = true
     try {
       store.canvasHistory.saveState(maskData, rgbData)
@@ -326,7 +318,6 @@ export function useBrushDrawing(initialSettings?: {
 
     gpu.clearPreview()
 
-    // Restore canvas visibility
     if (isRgb && store.rgbCanvas) {
       store.rgbCanvas.style.opacity = '1'
     } else if (!isRgb && store.maskCanvas) {

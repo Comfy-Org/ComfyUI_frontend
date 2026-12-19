@@ -25,7 +25,6 @@ function controlOffset(direction: LinkDirection, distance: number): Point {
   }
 }
 
-/** The splines a link is drawn along from its output, through each reroute, to its input. */
 export function linkSplineChain(
   points: readonly Point[],
   startDirection: LinkDirection,
@@ -48,7 +47,6 @@ function chordLength([start, , , end]: CubicBezier): number {
   return Math.hypot(end[0] - start[0], end[1] - start[1])
 }
 
-/** The first `fraction` of a chain of curves, measured along their chords. */
 export function chainHead(
   chain: readonly CubicBezier[],
   fraction: number
@@ -70,7 +68,6 @@ export function chainHead(
   return head
 }
 
-/** The last `fraction` of a chain of curves, measured along their chords. */
 export function chainTail(
   chain: readonly CubicBezier[],
   fraction: number
@@ -83,7 +80,6 @@ export function chainTail(
     .reverse()
 }
 
-/** The spline a link is drawn along between two slots. */
 export function linkSpline(
   start: Point,
   end: Point,
@@ -102,7 +98,6 @@ export function linkSpline(
   ]
 }
 
-/** The part of a curve from its start up to `t`. */
 export function bezierHead(
   [p0, p1, p2, p3]: CubicBezier,
   t: number
@@ -115,7 +110,6 @@ export function bezierHead(
   return [p0, a, ab, lerp(ab, bc, t)]
 }
 
-/** The part of a curve from `1 - t` to its end. */
 export function bezierTail(
   [p0, p1, p2, p3]: CubicBezier,
   t: number

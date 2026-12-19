@@ -44,11 +44,9 @@ test.describe('DOM Widget', { tag: '@widget' }, () => {
     }
   )
 
-  // No DOM widget should be created by creation of interim LGraphNode objects.
   test('Copy node with DOM widget by dragging + alt', async ({ comfyPage }) => {
     const initialCount = await comfyPage.domWidgets.count()
 
-    // TextEncodeNode1
     await comfyPage.page.mouse.move(618, 191)
     await comfyPage.page.keyboard.down('Alt')
     await comfyPage.page.mouse.down()

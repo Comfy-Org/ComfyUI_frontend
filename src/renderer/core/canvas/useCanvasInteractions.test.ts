@@ -136,7 +136,6 @@ describe('useCanvasInteractions', () => {
 
       const { handleWheel } = useCanvasInteractions()
 
-      // Ctrl key pressed
       const mockEvent = createMockWheelEvent(true)
 
       handleWheel(mockEvent)
@@ -236,8 +235,6 @@ describe('useCanvasInteractions', () => {
       document.body.removeChild(captureElement)
     })
 
-    /** Regression: trackpad pinch-zoom inside a focused textarea must not
-     *  fall through to browser page zoom in non-standard navigation modes. */
     it.for(['legacy', 'custom'])(
       'should forward ctrl+wheel to canvas when capture element IS focused in %s mode',
       (mode) => {
@@ -287,8 +284,6 @@ describe('useCanvasInteractions', () => {
       document.body.removeChild(captureElement)
     })
 
-    /** Regression: trackpad two-finger horizontal swipes inside a focused
-     *  textarea must not fall through to browser back/forward navigation. */
     it.for(['standard', 'legacy', 'custom'])(
       'should forward horizontal-dominant wheel to canvas when capture element IS focused in %s mode',
       (mode) => {

@@ -58,11 +58,6 @@ export interface PendingWarnings {
   missingMediaCandidates?: MissingMediaCandidate[]
 }
 
-/**
- * Undo/redo history of a loaded workflow. Implemented by
- * `ChangeTracker` in `@/scripts/changeTracker`; declared here so the
- * workflow model stays independent of the canvas runtime.
- */
 export interface WorkflowChangeTracker {
   workflow: ComfyWorkflow
   initialState: ComfyWorkflowJSON
@@ -114,17 +109,11 @@ interface WorkflowDraft {
   updatedAt: number
 }
 
-/**
- * Runtime services a workflow needs while loading and saving. Registered by
- * the workflow store so this module does not depend on the change tracker,
- * draft persistence, or settings.
- */
 export interface WorkflowRuntime {
   createChangeTracker(
     workflow: ComfyWorkflow,
     initialState: ComfyWorkflowJSON
   ): WorkflowChangeTracker
-  /** `ChangeTracker.graphEqual`: the comparison that decides unsaved changes. */
   graphEqual(a: ComfyWorkflowJSON, b: ComfyWorkflowJSON): boolean
   getDraftScope(): string
   getDraftKey(workflow: ComfyWorkflow): string
@@ -164,15 +153,6 @@ function workflowRuntime(): WorkflowRuntime {
   return registeredRuntime
 }
 
-/**
- * Coarse shape of a workflow file's stored text. Never includes the content.
- * - `unavailable`: the text was never loaded (`null` / `undefined`)
- * - `empty`: only whitespace
- * - `null`: parses to JSON `null`
- * - `object`: parses to a plain JSON object (the healthy case)
- * - `other`: parses to an array, string, number or boolean
- * - `unparseable`: not valid JSON
- */
 export type OriginalContentKind =
   | 'unavailable'
   | 'empty'
@@ -197,7 +177,6 @@ export function classifyWorkflowContent(
   return 'other'
 }
 
-/** The slice of a `ComfyWorkflow` that is safe to describe in telemetry. */
 interface WorkflowStateProbe {
   path: string
   isLoaded: boolean
@@ -211,26 +190,11 @@ interface WorkflowStateProbe {
 
 const reportedAnomalies = new Set<string>()
 
-/** @internal Test-only: forgets which anomalies were already reported. */
+/** @internal */
 export function resetReportedWorkflowStateAnomaliesForTests(): void {
   reportedAnomalies.clear()
 }
 
-/**
- * Reports a workflow whose in-memory state was not what the caller assumed
- * (for example an active workflow with no change tracker). Each call site
- * recovers locally; this only makes the occurrence visible so the real trigger
- * can be found.
- *
- * `message` must be a static description: reporters forward it to telemetry
- * and group on it. Diagnostic values go in the context, which carries only
- * booleans and enum-like strings and never workflow names, paths or content.
- * Reports are deduplicated per call site and workflow.
- *
- * @param method Stable name of the call site, e.g. `ComfyWorkflow.save`.
- * @param workflow The workflow involved, when there is one.
- * @param extra Further booleans/enums, e.g. `{ isActive: true }`.
- */
 export function reportWorkflowStateAnomaly(
   message: string,
   method: string,
@@ -256,10 +220,6 @@ export function reportWorkflowStateAnomaly(
   })
 }
 
-/**
- * The saved draft to overlay on a freshly loaded workflow, if there is a usable
- * one. A stale or unparseable draft is removed.
- */
 function readUsableDraft(
   runtime: WorkflowRuntime,
   workflow: ComfyWorkflow
@@ -306,10 +266,6 @@ function draftMatchesSavedFile(
   )
 }
 
-/**
- * Stored workflow content is empty, not valid JSON, or not a JSON object, so it
- * can never open. The message is static; the path is on `workflowPath`.
- */
 export class UnreadableWorkflowError extends Error {
   override readonly name = 'UnreadableWorkflowError'
 
@@ -373,10 +329,6 @@ export interface SaveNamePrompt {
   message: string
 }
 
-/**
- * The serialized state to persist. An unloaded workflow has no state, and
- * `JSON.stringify(null)` would overwrite the stored file with `null`.
- */
 function requireActiveStateForSave(
   workflow: ComfyWorkflow,
   method: string
@@ -466,17 +418,12 @@ export class ComfyWorkflow extends UserFile {
   /** Unique, stable identity for this workflow instance in the current session. */
   readonly instanceId = generateUUID()
 
-  /**
-   * The change tracker for the workflow. Non-reactive raw object.
-   */
+  /** Non-reactive raw object. */
   changeTracker: WorkflowChangeTracker | null = null
 
   get graph(): Raw<LGraph> | null {
     return this[ownedGraph]
   }
-  /**
-   * Whether the workflow has been modified comparing to the initial state.
-   */
   _isModified: boolean = false
   /**
    * Warnings deferred from load time, shown when the workflow is first focused.
@@ -500,10 +447,7 @@ export class ComfyWorkflow extends UserFile {
     title: 'workflowService.saveWorkflow',
     message: 'workflowService.enterFilenamePrompt'
   }
-  /**
-   * @param options The path, modified, and size of the workflow.
-   * Note: path is the full path, including the 'workflows/' prefix.
-   */
+  /** `options.path` is the full path, including the 'workflows/' prefix. */
   constructor(options: { path: string; modified: number; size: number }) {
     super(options.path, options.modified, options.size)
   }
@@ -535,9 +479,6 @@ export class ComfyWorkflow extends UserFile {
   /**
    * Load the workflow content from remote storage. Directly returns the loaded
    * workflow if the content is already loaded.
-   *
-   * @param force Whether to force loading the content even if it is already loaded.
-   * @returns this
    */
   override load({ force = false }: { force?: boolean } = {}): Promise<
     this & LoadedComfyWorkflow
@@ -636,11 +577,7 @@ export class ComfyWorkflow extends UserFile {
     return savedFile ?? this
   }
 
-  /**
-   * Save the workflow as a new file.
-   * @param path The path to save the workflow to. Note: with 'workflows/' prefix.
-   * @returns this
-   */
+  /** @param path Note: with 'workflows/' prefix. */
   override async saveAs(path: string) {
     this.content = JSON.stringify(
       requireActiveStateForSave(this, 'ComfyWorkflow.saveAs')

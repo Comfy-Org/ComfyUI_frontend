@@ -1,9 +1,5 @@
 import { z } from 'zod'
 
-/**
- * The exact message keys the schemas emit, so a host wires every one of them
- * or the compiler says which is missing.
- */
 export type AuthSchemaMessageKey =
   | 'validation.prefix'
   | 'validation.length'
@@ -22,10 +18,6 @@ export type AuthSchemaTranslate = (
   params?: Record<string, string | number>
 ) => string
 
-/**
- * The one password policy, shared by the schema and by the live checklist
- * sign-up forms show while the field is being typed.
- */
 export const PASSWORD_RULES = {
   minLength: 8,
   maxLength: 32,
@@ -56,11 +48,6 @@ export function passwordRuleChecks(
   }
 }
 
-/**
- * Builds the auth validation schemas with the host's own translator, so the
- * rules live once while each host keeps its i18n system. Messages resolve
- * eagerly at build time, so a locale switch requires rebuilding the schemas.
- */
 export function createAuthSchemas(t: AuthSchemaTranslate) {
   const apiKeySchema = z.object({
     apiKey: z

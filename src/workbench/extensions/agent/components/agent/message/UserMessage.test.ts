@@ -156,8 +156,6 @@ describe('UserMessage', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
 
-  // Uy's FE-1323 call: sent uploads reuse the reply asset grid, so media
-  // attachments route through ReplyAssetGroup with the same DES-530 behavior.
   it('routes media attachments into the reply asset grid', () => {
     renderMessage({
       text: 'use these',
@@ -224,12 +222,6 @@ describe('UserMessage', () => {
     expect(screen.getByText('plate.exr')).toBeInTheDocument()
   })
 
-  // Dragging a non-first batch output (e.g. "layer 2" of a multi-output job)
-  // into the composer attaches it with `ref` set to the bare output filename
-  // (no content hash — see outputAssetUtil.ts's deliberate omission) and a
-  // correct `previewUrl` captured at drop time. splitAttachments must prefer
-  // that previewUrl over reconstructing `/view?...&type=input`, which does
-  // not resolve to the dragged output.
   it('shows the dragged batch output, not a type=input lookup, for a non-first output asset', () => {
     renderMessage({
       text: 'use this one',
@@ -251,7 +243,6 @@ describe('UserMessage', () => {
     ])
   })
 
-  /** PM-1643 / PM-717: persisted kind classifies an extensionless ref. */
   it.for(['image', 'video', 'audio'])(
     'previews a rehydrated %s asset whose ref has no extension',
     (kind) => {

@@ -2,20 +2,13 @@ import type { OAuthTokens } from '@comfyorg/account-core/oauthPkce'
 import { omit } from 'es-toolkit'
 import { z } from 'zod'
 
-/** Where this page keeps its OAuth tokens; swapping it changes the policy. */
 export interface LocalWebTokenStore {
   read(): OAuthTokens | undefined
-  /** False when the storage refused the write, so nothing was persisted. */
   write(tokens: OAuthTokens): boolean
-  /** Tokens kept for a workspace this page signed in to before, if any. */
   readWorkspace(workspaceId: string): OAuthTokens | undefined
-  /** False when the storage refused the write, so nothing was persisted. */
   writeWorkspace(workspaceId: string, tokens: OAuthTokens): boolean
-  /** Forgets one workspace's kept tokens, only if they are still `stale`. */
   forgetWorkspace(workspaceId: string, stale: OAuthTokens): void
-  /** Forgets the active tokens and every workspace's tokens, returning them. */
   clear(): OAuthTokens[]
-  /** Calls back when another tab changes the stored or kept tokens. */
   subscribe(listener: () => void): () => void
 }
 
@@ -91,10 +84,6 @@ function ignoringStorageErrors<T>(access: () => T, fallback: T): T {
   }
 }
 
-/**
- * Keeps the tokens in origin storage so a reload or a new tab stays signed
- * in, the same persistence Firebase sign-in already uses on this origin.
- */
 export function createStorageTokenStore(
   storage: TokenStorage,
   storageEvents: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>

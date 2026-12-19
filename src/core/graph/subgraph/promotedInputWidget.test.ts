@@ -14,7 +14,6 @@ import {
 vi.mock(import('@/services/litegraphService'))
 
 describe('promoted subgraph widget options reassignment', () => {
-  // https://comfy-org.sentry.io/issues/FRONTEND-80
   it('replaces options through the app-layer projection', () => {
     const subgraph = createTestSubgraph()
     const host = createTestSubgraphNode(subgraph)

@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 
-// Create a mock canvas context for transform testing
 function createMockCanvasContext() {
   return {
     canvas: {
@@ -58,7 +57,6 @@ describe('useTransformState', () => {
       const { syncWithCanvas, camera } = transformState
       const mockCanvas = createMockCanvasContext()
 
-      // Set mock canvas transform
       mockCanvas.ds.offset = [100, 50]
       mockCanvas.ds.scale = 2
 
@@ -87,7 +85,6 @@ describe('useTransformState', () => {
 
   describe('coordinate conversions', () => {
     beforeEach(() => {
-      // Set up a known transform state
       const mockCanvas = createMockCanvasContext()
       mockCanvas.ds.offset = [100, 50]
       mockCanvas.ds.scale = 2
@@ -101,9 +98,6 @@ describe('useTransformState', () => {
         const screenPoint = { x: 220, y: 140 }
         const canvasPoint = screenToCanvas(screenPoint)
 
-        // canvas = screen / scale - offset
-        // x: 220 / 2 - 100 = 10
-        // y: 140 / 2 - 50 = 20
         expect(canvasPoint).toEqual({ x: 10, y: 20 })
       })
     })
@@ -121,14 +115,12 @@ describe('useTransformState', () => {
       const { syncWithCanvas, screenToCanvas } = transformState
       const mockCanvas = createMockCanvasContext()
 
-      // Scale of 0 gets converted to 1 by || operator
       mockCanvas.ds.scale = 0
       syncWithCanvas(mockCanvas as LGraphCanvas)
 
-      // Should use scale of 1 due to camera.z || 1 in implementation
       const result = screenToCanvas({ x: 100, y: 100 })
-      expect(result.x).toBe(100) // (100 - 0) / 1
-      expect(result.y).toBe(100) // (100 - 0) / 1
+      expect(result.x).toBe(100)
+      expect(result.y).toBe(100)
     })
   })
 })

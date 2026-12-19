@@ -34,11 +34,6 @@ import {
 } from '@/platform/auth/stores/authStore'
 import type { SocialSignInOptions } from '@/platform/auth/stores/authStore'
 
-/**
- * The app's own auth.errors table, read through vue-i18n at resolution time.
- * The key set is the app's, so a code added to main.json renders without the
- * package having to know it.
- */
 export const localizedAuthErrorCopy = (): AuthErrorCopy => ({
   ...Object.fromEntries(
     Object.keys(enMessages.auth.errors).map((key) => [
@@ -57,11 +52,6 @@ const isPopupTakenOverByDesktop = (
   classification.kind === 'popup-dismissed' &&
   classification.code === 'auth/popup-blocked'
 
-/**
- * Service for Firebase Auth actions.
- * All actions are wrapped with error handling.
- * @returns {Object} - Object containing all Firebase Auth actions
- */
 export const useAuthActions = () => {
   const authStore = useAuthStore()
   const toast = useToast()
@@ -78,7 +68,6 @@ export const useAuthActions = () => {
       reportError(error)
     }
 
-  /** Sends an account its SSO organization refused to SSO instead of a failure toast. */
   const presentSsoRefusal = (error: SsoRequiredAuthError): boolean => {
     const presented = presentSsoRequired('customer_create', {
       email: authStore.userEmail ?? undefined,
@@ -97,7 +86,6 @@ export const useAuthActions = () => {
       toast.info(t('auth.desktopHost.continueInBrowser'), { duration: 6000 })
       return
     }
-    // Ref: https://firebase.google.com/docs/auth/admin/errors
     const kind = severityForAuthError(classification)
     const notify = (description: string) =>
       toast[kind](t(`g.${kind}`), { description })
@@ -112,8 +100,6 @@ export const useAuthActions = () => {
     } else if (classification.kind !== 'unknown') {
       notify(authErrorMessage(classification, localizedAuthErrorCopy()))
     } else if (error instanceof FirebaseError) {
-      // classifyAuthError only knows auth/ codes; an app/ or installations/
-      // FirebaseError still gets the localized copy, never the raw SDK text.
       toast.error(t('g.error'), {
         description: st(`auth.errors.${error.code}`, t('auth.errors.generic'))
       })
@@ -130,7 +116,6 @@ export const useAuthActions = () => {
     }
   }
 
-  /** `beforeSignOut` runs once unsaved work is settled; false keeps the user signed in. */
   const logout = wrapWithErrorHandlingAsync(
     async ({
       beforeSignOut,

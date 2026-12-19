@@ -1,8 +1,3 @@
-// `useNodeOutputStore` (and the app bootstrap it pulls in) must finish
-// loading before `useImageUploadWidget` is first imported below: that module
-// also depends on the app bootstrap, and letting it be the one to trigger
-// that load creates a real circular import where `scripts/widgets.ts` calls
-// `useImageUploadWidget()` before this module has finished exporting it.
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
@@ -11,9 +6,6 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import * as Y from 'yjs'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-// Test-only: builds a node with the real renderer-owned widget constructor
-// so the fixture's `image` widget carries the same preview-rendering
-// callback a production LoadImage node does.
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useImageUploadWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useImageUploadWidget'
 import type { InputSpec } from '@comfyorg/object-info-parser'
@@ -37,11 +29,6 @@ vi.mock(import('@/i18n'))
 
 vi.mock(import('@/utils/litegraphUtil'))
 
-/**
- * Same two-widget shape production LoadImage-style nodes use: a plain combo
- * widget for the stored filename, augmented by `useImageUploadWidget` with the
- * callback that renders the preview.
- */
 class TestLoadImageNode extends LGraphNode {
   constructor() {
     super('test-load-image', 'test-load-image')
@@ -131,10 +118,6 @@ beforeEach(() => {
 })
 
 describe('agent-driven Load Image preview stays live', () => {
-  // Regression coverage for real bug reports: an agent-authored widget write
-  // updated the graph's stored value correctly, but the canvas kept showing
-  // the previous image until the user switched tabs or reloaded.
-
   it('refreshes the rendered preview when the agent updates an existing node (real-world: Zhixiong Lin)', () => {
     const graph = new LGraph()
     const node = new TestLoadImageNode()

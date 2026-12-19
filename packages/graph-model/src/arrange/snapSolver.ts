@@ -67,7 +67,6 @@ export interface SnapThreshold {
 
 export type SnapAttachment = Partial<Record<Axis, SnapLine>>
 
-/** Snap lines per axis, grouped by the moving box's anchor and bucketed by value. */
 export interface SnapIndex {
   lines: Record<Axis, AnchorLines>
 }
@@ -344,7 +343,6 @@ function wireLines(movingStart: VisualBox, wires: WireAnchor[]): SnapLine[] {
   })
 }
 
-/** Indexes snap lines for `targets`; `resize` adds lines that match the width or height of each of its `targets`. */
 export function buildSnapIndex(
   targets: SnapTarget[],
   options: SnapOptions,
@@ -587,7 +585,6 @@ function solve(
   return { box: snapped, attachment: nextAttachment, guides }
 }
 
-/** Snaps a moving box: returns the snapped box, the attachment to feed back next frame, and guides to draw. */
 export function snapMove(
   index: SnapIndex,
   box: VisualBox,
@@ -616,7 +613,6 @@ function resizedEdge(edges: ResizeEdges): ApplyDelta {
   }
 }
 
-/** Snaps the dragged edges of a resizing box, rejecting snaps that would shrink it below `min`. */
 export function snapResize(
   index: SnapIndex,
   box: VisualBox,
@@ -641,7 +637,6 @@ export function snapResize(
 const SEARCH_MARGIN = 0.5
 const EXIT_RATIO = 14 / 8
 
-/** The area to collect snap targets from: the visible area grown by half its size on every side. */
 export function snapSearchArea([
   x,
   y,
@@ -653,7 +648,6 @@ export function snapSearchArea([
   return [x - mx, y - my, width + 2 * mx, height + 2 * my]
 }
 
-/** Enter and exit distances in canvas units for a screen-pixel `distance` at zoom `scale`. */
 export function thresholdAt(scale: number, distance: number): SnapThreshold {
   const zoom = scale || 1
   return {
@@ -662,7 +656,6 @@ export function thresholdAt(scale: number, distance: number): SnapThreshold {
   }
 }
 
-/** The box edges a drag of `corner` moves. */
 export function resizeEdgesOf(corner: CompassCorners): ResizeEdges {
   return {
     x: hasWestEdge(corner) ? 'left' : 'right',

@@ -9,27 +9,6 @@ interface UseFrontendVersionMismatchWarningOptions {
   immediate?: boolean
 }
 
-/**
- * Composable for handling frontend version mismatch warnings.
- *
- * Displays toast notifications when the frontend version is incompatible with the backend,
- * either because the frontend is outdated or newer than the backend expects.
- * Automatically dismisses warnings when shown and persists dismissal state for 7 days.
- *
- * @param options - Configuration options
- * @param options.immediate - If true, automatically shows warning when version mismatch is detected
- * @returns Object with methods and computed properties for managing version warnings
- *
- * @example
- * ```ts
- * // Show warning immediately when mismatch detected
- * const { showWarning, shouldShowWarning } = useFrontendVersionMismatchWarning({ immediate: true })
- *
- * // Manual control
- * const { showWarning } = useFrontendVersionMismatchWarning()
- * showWarning() // Call when needed
- * ```
- */
 export function useFrontendVersionMismatchWarning(
   options: UseFrontendVersionMismatchWarningOptions = {}
 ) {
@@ -38,7 +17,6 @@ export function useFrontendVersionMismatchWarning(
   const toast = useToast()
   const versionCompatibilityStore = useVersionCompatibilityStore()
 
-  // Track if we've already shown the warning
   let hasShownWarning = false
 
   const emitAlert = (detail: string) => {
@@ -48,7 +26,6 @@ export function useFrontendVersionMismatchWarning(
   }
 
   const showWarning = () => {
-    // Prevent showing the warning multiple times
     if (hasShownWarning) return
 
     const message = versionCompatibilityStore.warningMessage
@@ -76,7 +53,6 @@ export function useFrontendVersionMismatchWarning(
 
     hasShownWarning = true
 
-    // Automatically dismiss the warning so it won't show again for 7 days
     versionCompatibilityStore.dismissWarning()
   }
 
@@ -84,7 +60,6 @@ export function useFrontendVersionMismatchWarning(
 
   onMounted(async () => {
     if (!immediate) return
-    // Wait for next tick to ensure reactive updates from settings load have propagated
     await nextTick()
 
     stopWatcher = whenever(

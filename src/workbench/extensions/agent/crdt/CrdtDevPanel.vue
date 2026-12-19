@@ -56,40 +56,13 @@ import { MERGE_VOCABULARY, groupByRegister, nodeLifecycle } from './mergeTrace'
 import { collectMediaUiDiagnostics } from './mediaUiDiagnostics'
 import type { AgentCrdtStatus } from './agentCrdtStatus'
 
-/**
- * The CRDT debug instrument.
- *
- * Rendered into `AgentPanel`'s `#instrument` slot, as a real child of its flex
- * column directly above the composer — NOT as an overlay. The predecessor was
- * `fixed right-3 bottom-3` and sat on the composer's submit button, and its
- * status strip was a block element that pushed the composer below the fold.
- *
- * Being a flex sibling is what makes that unrepeatable: the composer is
- * `shrink-0`, so it claims its intrinsic height before this element is
- * offered any, and the conversation area above absorbs the difference. An
- * overlay bounded by a percentage of the panel cannot make that promise —
- * the composer's height is fixed in pixels, so any percentage reservation
- * fails below some viewport, silently, on exactly the laptops testers use.
- *
- * The OUTER wrapper carries `max-h-1/2` + `min-h-0` and must not be
- * `shrink-0`. Both halves are load-bearing and were each wrong once: a
- * percentage max-height resolves against the parent, so putting it on the
- * inner sheet measured it against this auto-height wrapper and capped
- * nothing; and a flex item defaults to `min-height: auto`, so without
- * `min-h-0` the wrapper refuses to shrink below its content and pushes the
- * composer out of the clipped column — the original bug, reintroduced.
- */
-
 const { status, snapshot } = defineProps<{
   status: AgentCrdtStatus
-  /** Reads the follower's live document state; see useAgentCrdtFollower. */
   snapshot?: () => CrdtDebugSnapshot
 }>()
 
 const { t } = useI18n()
 
-// Script-side strings: this is a dev instrument, deliberately kept out of
-// src/locales so it cannot leak into the product's translation surface.
 const S = {
   title: 'CRDT debug',
   close: 'Close',
@@ -182,7 +155,6 @@ const VERDICT_TONE: Record<string, string> = {
   'not-reached': 'text-muted-foreground border-border'
 }
 
-// ── open/close state, persisted ───────────────────────────────────────────
 const OPEN_KEY = 'Comfy.Agent.CrdtDevPanel.open'
 const HIDDEN_KEY = 'Comfy.Agent.CrdtDevPanel.hidden'
 
@@ -219,7 +191,6 @@ function onDocumentKeydown(event: KeyboardEvent): void {
 
 useEventListener(document, 'keydown', onDocumentKeydown)
 
-// ── live document facts ───────────────────────────────────────────────────
 const docState = shallowRef<CrdtDebugSnapshot | null>(null)
 let pollHandle: ReturnType<typeof setInterval> | undefined
 let logCopyReset: ReturnType<typeof setTimeout> | undefined
@@ -276,7 +247,6 @@ const docRows = computed<readonly (readonly [string, string])[]>(() => {
   ] as const
 })
 
-// ── event log ─────────────────────────────────────────────────────────────
 const scopeFilter = ref<'' | CrdtLogScope>('')
 const levelFilter = ref<'' | CrdtLogLevel>('')
 const kindFilter = ref<'' | DevEventKind>('')
@@ -324,7 +294,6 @@ const visibleLogRows = computed<readonly LogRow[]>(() =>
 
 const level = defineModel<CrdtLogLevel>('level', { default: 'info' })
 
-// ── merge lab ─────────────────────────────────────────────────────────────
 const mergeScenarios = getMergeScenarios()
 const scenario = shallowRef<MergeScenario>(mergeScenarios[0])
 const simulation = shallowRef<MergeSimulation | null>(null)
@@ -374,7 +343,6 @@ function verdictLabel(entry: MergeTraceEntry): string {
   return verdict.kind
 }
 
-// ── copy actions ──────────────────────────────────────────────────────────
 type CopyState = 'idle' | 'busy' | 'done' | 'failed'
 const logCopyState = ref<CopyState>('idle')
 const reportCopyState = ref<
@@ -534,17 +502,6 @@ function serializeActiveWorkflow(): Pick<
   }
 }
 
-/**
- * The IDs a backend engineer needs to find this session in Datadog/logs —
- * see {@link ReportIdentifiers}. Collected here rather than inside
- * `crdtDebugReport.ts` because every value lives behind a Pinia store or
- * composable, and that module deliberately stays framework-store-free.
- *
- * Per-field try/catch, not one wrapping try/catch: a store that throws
- * (uninitialized outside a real app mount, e.g. in a test) must not blank
- * out the eight other identifiers that read fine — the same fault-isolation
- * principle `attempt()` uses for the async sources in crdtDebugReport.ts.
- */
 function collectIdentifiers(crdt: CrdtDebugSnapshot): ReportIdentifiers {
   const read = <T>(get: () => T): T | null => {
     try {

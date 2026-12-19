@@ -26,7 +26,6 @@ function indexRootsByPath(deletedValues: ReadonlySet<string>) {
   return rootsByPath
 }
 
-/** Matches widget values naming the same root folder and path as a deleted value. */
 export function createDeletedValueMatcher(
   deletedValues: ReadonlySet<string>
 ): (value: unknown) => boolean {
@@ -47,7 +46,6 @@ export function createDeletedValueMatcher(
   }
 }
 
-/** Clears the canvas and Vue preview state of every node referencing a deleted value. */
 export function clearNodePreviewCacheForValues(
   rootGraph: LGraph | Subgraph,
   deletedValues: ReadonlySet<string>,
@@ -62,7 +60,6 @@ export function clearNodePreviewCacheForValues(
   }
 }
 
-/** Nodes, including subgraph interiors, whose widgets reference a deleted value. */
 export function findNodesReferencingValues(
   rootGraph: LGraph | Subgraph,
   deletedValues: ReadonlySet<string>,

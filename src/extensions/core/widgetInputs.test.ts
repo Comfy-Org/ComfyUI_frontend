@@ -42,10 +42,6 @@ beforeEach(() => {
 
 const { rerouteNodeExtension } = await import('./rerouteNode')
 
-/**
- * Applies the extension's `beforeRegisterNodeDef` to a throwaway node class.
- * `prepare` runs first, so hooks it installs are the ones the extension chains.
- */
 async function applyNodeDefHooks(
   prepare?: (nodeType: typeof LGraphNode) => void
 ) {
@@ -616,7 +612,6 @@ describe('setWidgetConfig', () => {
     await widgetInputsExtension.registerCustomNodes?.(app)
   })
 
-  /** A primitive feeding a widget-backed input, as reroute/paste leave it. */
   function connectedPrimitive() {
     const graph = new LGraph()
     const target = new LGraphNode('Target')

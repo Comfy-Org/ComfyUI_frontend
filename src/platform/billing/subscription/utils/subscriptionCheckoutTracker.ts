@@ -74,17 +74,12 @@ export interface PendingSubscriptionCheckoutAttempt {
   checkout_type: SubscriptionCheckoutType
   previous_tier?: TierKey
   previous_cycle?: BillingCycle
-  /** Cancellation marker observed before a resubscribe checkout opened. */
   previous_cancel_at?: string | null
   payment_intent_source?: PaymentIntentSource
-  /** Set when this attempt was initiated from the resubscribe flow, not a plain subscribe. */
   operation?: 'resubscribe'
-  /** Click-time source for a resubscribe attempt; carried through to the terminal event. */
   resubscribe_source?: ResubscribeClickMetadata['source']
-  /** User and workspace that opened checkout, used to reject another session's attempt. */
   owner_id?: string
   workspace_id?: string | null
-  /** Set when this attempt already emitted `billing.subscription_checkout.started`. */
   start_reported?: true
 }
 

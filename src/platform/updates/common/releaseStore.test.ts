@@ -14,7 +14,6 @@ import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 import { useReleaseService } from '@/platform/updates/common/releaseService'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
-// Mock the dependencies
 vi.mock(import('semver'), () => ({
   compare: vi.fn(),
   valid: vi.fn(() => '1.0.0')
@@ -132,7 +131,7 @@ describe('useReleaseStore', () => {
 
     it('should show update button (shouldShowUpdateButton)', () => {
       const store = useReleaseStore()
-      vi.mocked(compare).mockReturnValue(1) // newer version available
+      vi.mocked(compare).mockReturnValue(1)
 
       store.releases = [mockRelease]
       expect(store.shouldShowUpdateButton).toBe(true)
@@ -140,7 +139,7 @@ describe('useReleaseStore', () => {
 
     it('should not show update button when no new version', () => {
       const store = useReleaseStore()
-      vi.mocked(compare).mockReturnValue(-1) // current version is newer
+      vi.mocked(compare).mockReturnValue(-1)
 
       store.releases = [mockRelease]
       expect(store.shouldShowUpdateButton).toBe(false)
@@ -377,7 +376,6 @@ describe('useReleaseStore', () => {
       const store = useReleaseStore()
       const releaseService = useReleaseService()
       const systemStatsStore = useSystemStatsStore()
-      // TODO: Consider deleting this test since the types have to be violated for it to be relevant
       delete (systemStatsStore.systemStats!.system as { argv?: string[] }).argv
       vi.mocked(releaseService.getReleases).mockResolvedValue([mockRelease])
 
@@ -656,7 +654,6 @@ describe('useReleaseStore', () => {
 
       await store.initialize()
 
-      // Should not fetch system stats when notifications disabled
       expect(systemStatsStore.refetchSystemStats).not.toHaveBeenCalled()
     })
 
@@ -670,13 +667,11 @@ describe('useReleaseStore', () => {
           )
       )
 
-      // Start two concurrent calls
       const promise1 = store.fetchReleases()
       const promise2 = store.fetchReleases()
 
       await Promise.all([promise1, promise2])
 
-      // Should only call API once due to loading check
       expect(releaseService.getReleases).toHaveBeenCalledTimes(1)
     })
   })

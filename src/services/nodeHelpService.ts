@@ -28,13 +28,11 @@ class NodeHelpService {
       throw new Error('Invalid custom node module')
     }
 
-    // Try locale-specific path first
     const localePath = `/extensions/${customNodeName}/docs/${node.name}/${locale}.md`
     const localeDoc = await this.tryFetchMarkdown(localePath)
     if (localeDoc.text) return localeDoc.text
     lastError = localeDoc.errorText
 
-    // Fall back to non-locale path
     const fallbackPath = `/extensions/${customNodeName}/docs/${node.name}.md`
     const fallbackDoc = await this.tryFetchMarkdown(fallbackPath)
     if (fallbackDoc.text) return fallbackDoc.text
@@ -56,10 +54,6 @@ class NodeHelpService {
     return doc.text
   }
 
-  /**
-   * Fetch a markdown file and return its text, guarding against HTML/SPA fallbacks.
-   * Returns null when not OK or when the content type indicates HTML.
-   */
   private async tryFetchMarkdown(
     path: string
   ): Promise<{ text: string | null; errorText?: string }> {
@@ -80,5 +74,4 @@ class NodeHelpService {
   }
 }
 
-// Export singleton instance
 export const nodeHelpService = new NodeHelpService()

@@ -16,10 +16,6 @@ export type Clipspace = {
   combinedIndex?: number
 }
 
-/**
- * Content clipboard shared by the mask editor and clipspace extensions.
- * `ComfyApp` exposes it as static members for custom-node compatibility.
- */
 export const clipspace: {
   current: Clipspace | null
   invalidateHandler: (() => void) | null
@@ -63,7 +59,6 @@ export function copyToClipspace(node: LGraphNode) {
   const paintedIndex = imgs ? imgs.length + 1 : 1
   const combinedIndex = imgs ? imgs.length + 2 : 2
 
-  // for vueNodes mode
   const images = useNodeOutputStore().getNodeOutputs(node)?.images
 
   clipspace.current = {
@@ -72,7 +67,7 @@ export function copyToClipspace(node: LGraphNode) {
     original_imgs: orig_imgs,
     images: images,
     selectedIndex: selectedIndex,
-    img_paste_mode: 'selected', // reset to default im_paste_mode state on copy action
+    img_paste_mode: 'selected',
     paintedIndex: paintedIndex,
     combinedIndex: combinedIndex
   }
@@ -86,7 +81,6 @@ export function copyToClipspace(node: LGraphNode) {
 
 export function pasteFromClipspace(node: LGraphNode) {
   if (clipspace.current) {
-    // image paste
     let combinedImgSrc: string | undefined
     if (
       clipspace.current.combinedIndex !== undefined &&
@@ -106,7 +100,6 @@ export function pasteFromClipspace(node: LGraphNode) {
       }
     }
     if (clipspace.current.imgs && node.imgs) {
-      // deep-copy to cut link with clipspace
       if (clipspace.current['img_paste_mode'] == 'selected') {
         const selectedPreview = clipspace.current.imgs.at(
           clipspace.current.selectedIndex
@@ -127,15 +120,13 @@ export function pasteFromClipspace(node: LGraphNode) {
       }
     }
 
-    // Paste the RGB canvas if paintedindex exists
     if (clipspace.current.imgs?.[clipspace.current.paintedIndex] && node.imgs) {
       const paintedImg = new Image()
       paintedImg.src =
         clipspace.current.imgs[clipspace.current.paintedIndex].src
-      node.imgs.push(paintedImg) // Add the RGB canvas to the node's images
+      node.imgs.push(paintedImg)
     }
 
-    // Store only combined image inside the node if it exists
     if (node.imgs && combinedImgSrc) {
       const combinedImg = new Image()
       combinedImg.src = combinedImgSrc

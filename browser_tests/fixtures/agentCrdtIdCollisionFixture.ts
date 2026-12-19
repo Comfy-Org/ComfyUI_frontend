@@ -1,30 +1,3 @@
-/**
- * Repro harness for the silent last-write-wins drop: when two writes land on
- * the SAME node id, `comfy-multi-player`'s applier resolves the shared
- * `["node", id]` register as pure last-write-wins over
- * `(base_version, actor, op_id)` and drops the loser with no error surfaced
- * to either actor.
- *
- * It is NOT a repro of an id-allocation race, and it does not race two
- * independently chosen ids. A root graph bound to the agent's doc now mints
- * from a disjoint range (`idAllocation.ts`'s `'crdt-disjoint'` mode), so a
- * frontend-minted id can no longer collide with an agent mint by accident.
- * This harness therefore FORCES the collision: it drives the real duplicate
- * action, captures the disjoint id the frontend actually minted off its own
- * outbound `doc_ops` frame, and mints the agent's competing write AT THAT
- * SAME ID so both writes reach the one register. What is under test is what
- * the applier and the two actors do next — which remains unfixed.
- *
- * It is deliberately not built on `agentConversationFixture`: that fixture
- * replays a recording captured against a real backend and only ever calls
- * `HostDoc.apply()` for the agent's own ops (never the frontend's), so it
- * cannot exercise two actors writing one node id. Transport is nonetheless
- * the shared `AgentFollowerHostSocket` in its `'hold'` mode, which keeps the
- * frontend's batch in flight until this repro decides its fate; only the
- * collision orchestration below is specific to this repro, and both writes
- * go through the production applier (`HostDoc.applyWire`), never a
- * hand-rolled conflict rule.
- */
 import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
@@ -59,7 +32,6 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 
 const WORKFLOW_ID = 'a2f6e9c4-9b7d-4a3d-9e12-idcollision01'
-/** The one node the doc starts with — duplicating it triggers the collision. */
 const SEED_NODE_ID = '1'
 const SUBSCRIBE_TIMEOUT = 15_000
 const THREAD_ID = 'e9a2f3d1-7c44-4b2e-9a01-idcollision01'
@@ -73,14 +45,6 @@ const CATALOG: WidgetCatalog = {
   }
 }
 
-/**
- * Real backends serve `/api/object_info` for `LiteGraph.createNode()` to
- * resolve against; `mockCloudBoot`'s `objectInfo: 'server'` skips that route
- * so it can reach a live ComfyUI backend instead, which this repro has none
- * of. This is the minimal, schema-shaped stand-in for the two core node
- * types the repro needs — registered before `bootAgentApp` so it is the
- * only handler for the pattern (see `boot()`).
- */
 const OBJECT_INFO: ObjectInfoResponse = {
   CLIPTextEncode: {
     input: {
@@ -138,14 +102,11 @@ const SEED: WorkflowJSON = {
   links: []
 }
 
-/** The competing write, minted at an id the frontend already claimed. */
 function agentCollisionOp(nodeId: string | number): GraphOperation {
   return {
     op: 'add_node',
     node_id: nodeId,
     class_type: 'SaveImage',
-    // Close to the seed's [100, 100] so a fresh reconcile's default viewport
-    // frames both in one screenshot, not off past whatever it fits to.
     pos: [100, 350],
     node: {
       id: nodeId,
@@ -180,11 +141,6 @@ export class IdCollisionHarness {
     this.contextMenu = new ContextMenu(page)
     this.topbar = new Topbar(page)
     this.host = new HostDoc(WORKFLOW_ID, SEED, CATALOG)
-    // `'hold'`: what this scenario needs from the transport is only different
-    // `doc_ops` timing. The frontend's own batch stays in flight, unapplied
-    // and unacked, so the agent's competing write can reach the shared
-    // register first and `applyWire` below can then report the real outcome
-    // of each. A real backend never acks sooner than that either.
     this.hostSocket = new AgentFollowerHostSocket(
       page,
       WORKFLOW_ID,
@@ -195,8 +151,6 @@ export class IdCollisionHarness {
 
   async boot(): Promise<void> {
     await this.mockAgentApi()
-    // Registered before `bootAgentApp`'s `objectInfo: 'server'` mode skips
-    // its own object_info mock, so this is the only handler for the pattern.
     await this.page.route('**/api/object_info', (route) =>
       route.fulfill(jsonRoute(OBJECT_INFO))
     )
@@ -210,7 +164,6 @@ export class IdCollisionHarness {
     await new AgentPanel(this.page).open(30_000)
     await this.sendMinimalPrompt()
     await this.waitForSubscribe(1)
-    // The seed's one node materializes from the doc's catch-up frame.
     await expect(this.vueNodes.getNodeLocator(SEED_NODE_ID)).toBeVisible()
   }
 
@@ -222,18 +175,6 @@ export class IdCollisionHarness {
       .toBeGreaterThanOrEqual(count)
   }
 
-  /**
-   * Drives a real tab switch away and back, exactly
-   * `agentTabSwitchCatchUp.spec.ts`'s mechanism, so the host resends the
-   * document and the follower applies whatever it collected for the tab.
-   *
-   * `waitForSubscribe` only proves the host sent `doc_subscribed` plus
-   * catch-up, not that the client finished applying it. Returning to the tab
-   * runs `AgentCrdtProjection.applyCollected`, which applies exactly the
-   * document changes collected while the tab was away. Callers still assert
-   * on the resulting DOM through Playwright's own auto-retrying `expect`,
-   * which is what actually waits out any remaining latency.
-   */
   async forceReconcile(): Promise<void> {
     const before = this.hostSocket.subscribeCount()
     await this.topbar.newWorkflowButton.click()
@@ -250,13 +191,6 @@ export class IdCollisionHarness {
     await composer.fill(content)
     await this.panel.getByRole('button', { name: SEND_LABEL }).click()
     await expect(this.panel.getByText(content).first()).toBeVisible()
-    // `bindWorkflow(ack.workflow_id)` alone only sets the session's own
-    // record; `agent_active_tab` is the WS-side event a real turn also sends
-    // and what the recorded conversations always send before any graph_ops
-    // — sent here so the doc-bound state this repro needs matches a real
-    // turn's, not a REST-ack-only approximation of it. The turn is then
-    // completed (never answered otherwise) so nothing about it later reads
-    // as stuck and unwinds the binding this repro depends on.
     this.sendAgentEvent({
       type: 'agent_active_tab',
       data: { workflow_id: WORKFLOW_ID, name: 'Unsaved Workflow' }
@@ -280,15 +214,6 @@ export class IdCollisionHarness {
     this.hostSocket.send(parsed.data)
   }
 
-  /**
-   * Duplicates the seed node through the real "Duplicate" context-menu
-   * action (the same path `Ctrl+D`/`LGraphCanvas.pasteFromClipboard` takes),
-   * so the id it returns is the one `idAllocation.ts` genuinely minted for a
-   * doc-bound graph — a `'crdt-disjoint'` id, read back off the app's own
-   * outbound `doc_ops` frame rather than assumed a priori. That id is what
-   * the agent's write is then aimed at, which is how the same-id collision
-   * is forced without inventing an id neither actor would have produced.
-   */
   async duplicateSeedNode(): Promise<{
     nodeId: string
     op: WireOpEnvelope
@@ -296,12 +221,6 @@ export class IdCollisionHarness {
     const header = this.page.locator(
       `[data-node-id="${SEED_NODE_ID}"] .lg-node-header`
     )
-    // The mint gate's doc-bound read (`isBoundWorkflowActive`) can still be
-    // settling its own reactivity in the instant right after this harness's
-    // send-a-prompt bind step, exactly like a real "bind, then immediately
-    // edit" race would — bounded retries here mirror the retry budget
-    // `opSender.ts` itself gives a transiently undeliverable send, rather
-    // than papering over it with a fixed wait.
     for (let attempt = 0; attempt < 6; attempt++) {
       const before = await this.vueNodes.nodes.count()
       const idsBefore = new Set(
@@ -313,10 +232,6 @@ export class IdCollisionHarness {
       await this.contextMenu.clickMenuItemExact('Duplicate')
       await expect(this.vueNodes.nodes).toHaveCount(before + 1)
 
-      // `'crdt-disjoint'` mint ids are unordered random values, not a
-      // sequential counter, so the new node can't be found by numeric
-      // magnitude (the highest id may be a stale orphan from a prior
-      // attempt) — only by which id wasn't there before.
       const nodeId = await this.page.evaluate(
         (idsBeforeArray) => {
           const before = new Set(idsBeforeArray)
@@ -329,11 +244,6 @@ export class IdCollisionHarness {
       if (!nodeId) throw new Error('duplicate produced no new node id')
       const op = await this.pollForOutboundAddNode(nodeId, 2_000)
       if (op) return { nodeId, op }
-      // Paste offsets every duplicate the same way, so a failed attempt's
-      // orphan would sit on top of the seed's header for the next retry.
-      // Shove it aside (a fixture-setup evaluate, not the action under
-      // test) rather than deleting it through the same floating selection
-      // toolbox its own header sits under.
       await this.page.evaluate((id) => {
         const node = window.app!.graph.nodes.find(
           (candidate) => String(candidate.id) === id
@@ -373,21 +283,6 @@ export class IdCollisionHarness {
       )
   }
 
-  /**
-   * Mints the agent's competing `add_node` at `nodeId` with wire identity
-   * (`op_id`/`stamp`) — the same envelope step `opEnvelope.ts` performs for
-   * the human write leg — so it carries the SAME shape a real backend would
-   * put on the wire for the agent's write.
-   *
-   * `nodeId` is deliberately the id the frontend ALREADY minted, with a
-   * `baseVersion` chosen so the agent's write wins the register. Nothing
-   * about it models an allocation race: disjoint-range minting means the two
-   * actors no longer arrive at one id on their own, so the same-id write
-   * that remains worth testing has to be forced. What it pins is the
-   * unfixed behavior downstream of that write — two writes to one node id
-   * resolving via silent last-write-wins, with no error to either side.
-   * `driveCollision` below is where both specs share this forced setup.
-   */
   mintAgentCollision(
     nodeId: string | number,
     baseVersion: number
@@ -398,14 +293,6 @@ export class IdCollisionHarness {
     })[0]
   }
 
-  /**
-   * Runs `ops` through the real production applier bound to this repro's
-   * doc — the same `HostDoc.applyWire` the shared host's `'apply'` mode
-   * uses — and returns its verdict (`result`, `update`, per-op `outcomes`)
-   * verbatim, including a `lww-dropped` loser. A batch the client itself
-   * sent is acked with that real verdict now, which is the only moment a
-   * real backend could have acked it either.
-   */
   applyWire(ops: WireOpEnvelope[]): WireApplyResult {
     const applied = this.host.applyWire(ops)
     const heldOpIds = new Set(
@@ -415,12 +302,6 @@ export class IdCollisionHarness {
     return applied
   }
 
-  /**
-   * Delivers a host frame (e.g. the `doc_update` `HostDoc.applyWire`
-   * produced for the agent's colliding write) over the mocked `/ws`, exactly
-   * as a live `doc_update` broadcast would. Skipping this call is how the
-   * desync repro withholds the correction the frontend never asked for.
-   */
   deliver(frame: HostFrame): void {
     this.hostSocket.send(frame)
   }
@@ -472,13 +353,6 @@ export class IdCollisionHarness {
   }
 }
 
-/**
- * `WireOpEnvelope` claims only `op`/`op_id`; a real wire op also carries
- * `base_version` (`applyOps`'s own `validateEnvelope` enforces it), read here
- * so the agent's competing write can out-rank the frontend's on the shared
- * register — the same advisory read `HostDoc`'s `advisoryActor` makes for the
- * broadcast frame's actor.
- */
 function baseVersionOf(op: WireOpEnvelope): number {
   const baseVersion = 'base_version' in op ? op.base_version : undefined
   if (typeof baseVersion !== 'number' || !Number.isInteger(baseVersion))
@@ -488,26 +362,10 @@ function baseVersionOf(op: WireOpEnvelope): number {
   return baseVersion
 }
 
-/**
- * Drives the real duplicate action, then aims the agent's write at the id
- * that duplicate minted and applies both through the production applier (see
- * `mintAgentCollision`'s doc for why the same-id write is forced rather than
- * raced) — the setup both `agentNodeIdCollision.spec.ts` tests need before
- * diverging into their own bug-specific assertion. Its `expect`s run here,
- * before either caller reaches its own `test.fail()`: Playwright's
- * `test.fail()` only reclassifies an error thrown AFTER it is called, not
- * one thrown before, so a genuine setup or fixture regression in this
- * shared step still fails the run rather than being swallowed by the
- * expected failure that follows.
- */
 export async function driveCollision(idCollision: IdCollisionHarness) {
   const { nodeId, op: humanOp } = await idCollision.duplicateSeedNode()
   expect(nodeId).not.toBe(SEED_NODE_ID)
 
-  // The agent's competing `add_node` is minted at the SAME id the frontend
-  // just minted, with a higher base_version so it deterministically wins the
-  // LWW register regardless of arrival order — in production the two writes
-  // reach the register in no guaranteed order either way.
   const agentOp = idCollision.mintAgentCollision(
     nodeId,
     baseVersionOf(humanOp) + 1
@@ -520,10 +378,6 @@ export async function driveCollision(idCollision: IdCollisionHarness) {
   if (agentUpdate === null)
     throw new Error('the agent write applied but produced no doc delta')
 
-  // The human's own write reaches the SAME production applier second and
-  // loses the register it shares with the agent's write, silently — the
-  // behavior under test, reproduced against the real conflict-resolution
-  // code rather than asserted by narration.
   const humanApply = idCollision.applyWire([humanOp])
   expect(humanApply.outcomes).toEqual([
     { op_id: humanOp.op_id, outcome: 'lww-dropped' }

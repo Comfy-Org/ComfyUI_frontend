@@ -7,12 +7,6 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 let sharedConverter: ReturnType<typeof useCanvasPositionConversion> | null =
   null
 
-/**
- * Convert between canvas and client positions
- * @param canvasElement - The canvas element
- * @param lgCanvas - The litegraph canvas
- * @returns The canvas position conversion functions
- */
 export const useCanvasPositionConversion = (
   canvasElement: Parameters<typeof useElementBounding>[0],
   lgCanvas: LGraphCanvas

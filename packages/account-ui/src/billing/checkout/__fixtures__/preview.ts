@@ -23,7 +23,6 @@ export function plan(
   }
 }
 
-/** The shape served while embedded checkout is off: legacy costs only. */
 export function legacyPreview(
   overrides: Partial<SubscriptionPreview> = {}
 ): SubscriptionPreview {

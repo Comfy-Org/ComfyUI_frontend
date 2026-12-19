@@ -2,10 +2,6 @@ import { computed, useAttrs } from 'vue'
 
 import type { ClassValue } from 'clsx'
 
-/**
- * Splits `class` out of `$attrs` so wrappers can merge it with `cn()` onto an
- * inner element while the remaining attrs fall through untouched.
- */
 export function useAttrsClass() {
   const attrs = useAttrs()
   return {

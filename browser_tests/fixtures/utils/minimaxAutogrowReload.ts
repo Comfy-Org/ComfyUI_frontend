@@ -12,22 +12,12 @@ import type { LinkId } from '@comfyorg/graph-model/linkId'
 const NEXT_REFERENCE_INPUT = 'model.reference_images.image_2'
 
 export interface ReferenceWiring {
-  /** Reopening grew the next image input, moving every later slot. */
   hasNextReference: boolean
-  /** The image wire survived that growth. */
   referenceLinked: boolean
-  /** The widget-input wire's link id before the reopen. */
   seedLinkBefore: LinkId | null | undefined
-  /** The same input's link id after it, which must be unchanged. */
   seedLinkAfter: LinkId | null | undefined
 }
 
-/**
- * Wires both sources into the reference node, saves and reopens the workflow
- * the way loading does, and reports what the reopened node holds. The report
- * is read from the graph because the defect is a silent re-target: the wire
- * still paints, just into the wrong input.
- */
 export async function wireAndReopen(page: Page): Promise<ReferenceWiring> {
   return page.evaluate(
     ({

@@ -43,7 +43,6 @@ interface AgentOnboardingPresentationOptions {
   getUsageStatus: ProactiveGreetingOptions['getUsageStatus']
 }
 
-/** Owns the Agent panel onboarding coach and proactive greeting. */
 export function useAgentOnboardingPresentation({
   consentAccepted,
   userId,

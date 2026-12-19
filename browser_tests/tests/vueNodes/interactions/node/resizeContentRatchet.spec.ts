@@ -7,21 +7,6 @@ import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
-/**
- * PM-1304 / PM-1312: a Flux2ImageNode (or any node using the autogrow
- * dynamic-widget system) can only be resized LARGER, never smaller, once its
- * content has required more height. Switching browser tabs away and back
- * re-triggers a shared measurement pipeline that re-applies this "can't
- * shrink" ratchet to EVERY such node on the canvas at once, not just the one
- * touched.
- *
- * Root cause (see graphLayoutAttachment.ts `refreshNodeGeometry` and
- * useVueNodeResizeTracking.ts): the rendered node size is computed as
- * `Math.max(explicitSize, contentSize)`, a floor that never decreases, and
- * `contentSize` is tracked by a single module-level singleton `ResizeObserver`
- * shared by every Vue node. A visibility cycle can repeat those stale
- * measurements and re-latch the floor across unrelated nodes.
- */
 test.describe(
   'Vue Node resize ratchet on autogrow content growth',
   { tag: ['@vue-nodes', '@canvas', '@node'] },
@@ -30,12 +15,6 @@ test.describe(
       await comfyPage.nodeOps.clearGraph()
     })
 
-    /**
-     * Selects the "Flux.2 [pro]" option on a Flux2ImageNode's dynamic-combo
-     * `model` widget, exposing its `width`/`height`/`images` (autogrow)
-     * inputs. Mirrors the production widget-value setter interaction path
-     * (`dynamicComboWidget` in dynamicWidgets.ts), not a test-only shortcut.
-     */
     async function selectFluxModel(
       comfyPage: ComfyPage,
       nodeId: NodeId
@@ -50,10 +29,6 @@ test.describe(
       }, nodeId)
     }
 
-    /** Connects a LoadImage node's IMAGE output to the next empty autogrow
-     * reference-image slot on a Flux2ImageNode, using the real LiteGraph
-     * connect() path (exercises the same autogrow onConnectionsChange
-     * production code a canvas drag would). */
     async function connectNextReferenceImage(
       comfyPage: ComfyPage,
       fluxNodeId: NodeId,
@@ -77,9 +52,6 @@ test.describe(
       )
     }
 
-    /** Removes the connected reference image through LiteGraph's production
-     * disconnect path so the extra autogrow row is no longer intrinsically
-     * required before attempting to reclaim its height. */
     async function disconnectReferenceImage(
       comfyPage: ComfyPage,
       fluxNodeId: NodeId
@@ -121,9 +93,6 @@ test.describe(
 
       const baseline = (await node.boundingBox())!
 
-      // Connecting the first reference image appends a new empty autogrow
-      // slot, growing the node's real DOM content beyond its current
-      // explicit size.
       await connectNextReferenceImage(comfyPage, flux.id, loadImage.id)
       await comfyPage.nextFrame()
 
@@ -131,13 +100,9 @@ test.describe(
       await expect.poll(getHeight).toBeGreaterThan(baseline.height)
       const grownHeight = await getHeight()
 
-      // Remove the content that caused the growth. Keeping it connected would
-      // make grownHeight a real intrinsic minimum rather than a stale floor.
       await disconnectReferenceImage(comfyPage, flux.id)
       await comfyPage.nextFrame()
 
-      // The user now tries to shrink the node back down via the resize
-      // handle, dragging well past the original (pre-growth) height.
       const handle = node.getResizeHandle('SE')
       await handle.hover()
       const box = await handle.boundingBox()
@@ -210,18 +175,13 @@ test.describe(
         await page.mouse.up()
         await comfyPage.nextFrame()
       }
-      // Give B explicit room above its intrinsic content floor. The cycle
-      // below must not prevent reclaiming some of that room.
       await resizeBBy(40)
       await expect.poll(getHeightB).toBeGreaterThan(baselineB + 20)
 
-      // Only node A is touched: connecting a reference image grows its
-      // content beyond its current explicit size.
       await connectNextReferenceImage(comfyPage, fluxA.id, loadImageA.id)
       await comfyPage.nextFrame()
       await expect.poll(getHeightA).toBeGreaterThan(0)
 
-      // Simulate switching browser tabs away and back.
       await comfyPage.page.evaluate(() => {
         Object.defineProperty(document, 'visibilityState', {
           configurable: true,

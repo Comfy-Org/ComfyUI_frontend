@@ -83,7 +83,6 @@ describe('ensureCorrectLayoutScale (legacy normalizer)', () => {
     expect(result).toBe(true)
     expect(graph.extra.workflowRendererVersion).toBe('Vue-corrected')
 
-    // Distance should shrink by 1/RENDER_SCALE_FACTOR
     const afterDistance = distanceBetweenNodes(nodes)
     expect(afterDistance / beforeDistance).toBeCloseTo(
       1 / RENDER_SCALE_FACTOR,
@@ -204,10 +203,7 @@ describe('ensureCorrectLayoutScale (legacy normalizer)', () => {
 
     ensureCorrectLayoutScale(undefined, graph)
 
-    // createBounds adds 10px padding, so anchor is (90, 90)
-    // Reroute at (200, 200). Relative: (110, 110). Downscaled: 110/1.2 ≈ 91.67
-    // Final: 90 + 91.67 ≈ 181.67
-    const anchor = 90 // min node pos (100) - createBounds padding (10)
+    const anchor = 90
     const relative = 200 - anchor
     expect(reroute.pos[0]).toBeCloseTo(
       anchor + relative / RENDER_SCALE_FACTOR,
@@ -240,7 +236,7 @@ describe('ensureCorrectLayoutScale (legacy normalizer)', () => {
     )
     expect(boundsWrites).toHaveLength(1)
 
-    const anchor = 90 // min node pos (100) - createBounds padding (10)
+    const anchor = 90
     const relative = 150 - anchor
     const layout = layoutStore.getGroupLayout(graph.id, toGroupId(810))
     expect(layout?.position.x).toBeCloseTo(
@@ -261,8 +257,6 @@ describe('ensureCorrectLayoutScale (legacy normalizer)', () => {
       workflowRendererVersion: 'Vue'
     })
 
-    // A real group: `pos` and `size` are subarrays of one Rectangle buffer, so
-    // the setters must write through rather than rebind.
     const group = new LGraphGroup('normalize-me')
     group._bounding.set([150, 150, 300, 200])
     const groupPos = group.pos
@@ -273,8 +267,6 @@ describe('ensureCorrectLayoutScale (legacy normalizer)', () => {
 
     expect(group.pos).toBe(groupPos)
     expect(group.size).toBe(groupSize)
-    // Read through the captured reference: the normalized value must have
-    // landed in the original array, not a replacement.
     expect(groupSize[0]).toBeCloseTo(300 / RENDER_SCALE_FACTOR, 5)
   })
 
@@ -291,7 +283,6 @@ describe('ensureCorrectLayoutScale (legacy normalizer)', () => {
       distances.push(distanceBetweenNodes(nodes))
     }
 
-    // All runs should produce the same distance
     for (let i = 1; i < distances.length; i++) {
       expect(distances[i] / distances[0]).toBeCloseTo(1, 5)
     }

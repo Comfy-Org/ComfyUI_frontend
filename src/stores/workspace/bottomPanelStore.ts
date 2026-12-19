@@ -14,7 +14,6 @@ interface PanelState {
 }
 
 export const useBottomPanelStore = defineStore('bottomPanel', () => {
-  // Multi-panel state
   const panels = ref<Record<PanelType, PanelState>>({
     terminal: { tabs: [], activeTabId: '', visible: false },
     shortcuts: { tabs: [], activeTabId: '', visible: false }
@@ -22,7 +21,6 @@ export const useBottomPanelStore = defineStore('bottomPanel', () => {
 
   const activePanel = ref<PanelType | null>(null)
 
-  // Computed properties for active panel
   const activePanelState = computed(() =>
     activePanel.value ? panels.value[activePanel.value] : null
   )
@@ -57,10 +55,8 @@ export const useBottomPanelStore = defineStore('bottomPanel', () => {
     if (panel.tabs.length === 0) return
 
     if (activePanel.value === panelType) {
-      // Hide current panel
       activePanel.value = null
     } else {
-      // Show target panel
       activePanel.value = panelType
       if (!panel.activeTabId && panel.tabs.length > 0) {
         panel.activeTabId = panel.tabs[0].id
@@ -69,16 +65,10 @@ export const useBottomPanelStore = defineStore('bottomPanel', () => {
   }
 
   const toggleBottomPanel = () => {
-    // Toggles the terminal panel if available, otherwise falls back to shortcuts
-    // Terminal tabs are loaded asynchronously, so may not be available immediately
     const terminalPanel = panels.value.terminal
     if (terminalPanel.tabs.length > 0) {
       togglePanel('terminal')
     } else {
-      // Terminal tabs not loaded yet - fall back to shortcuts panel
-      // If no panel is open, open shortcuts
-      // If shortcuts is already open, close it
-      // If another panel is open (shouldn't happen), switch to shortcuts
       togglePanel('shortcuts')
     }
   }
@@ -91,7 +81,6 @@ export const useBottomPanelStore = defineStore('bottomPanel', () => {
   }
 
   const toggleBottomPanelTab = (tabId: string) => {
-    // Find which panel contains this tab
     for (const [panelType, panel] of Object.entries(panels.value)) {
       const tab = panel.tabs.find((t) => t.id === tabId)
       if (tab) {
@@ -132,7 +121,6 @@ export const useBottomPanelStore = defineStore('bottomPanel', () => {
   }
 
   return {
-    // Multi-panel API
     panels,
     activePanel,
     togglePanel,

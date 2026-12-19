@@ -138,9 +138,7 @@ export function useAssetGridSelection(options: AssetGridSelectionOptions) {
   function capturePointer() {
     try {
       marqueeContainerRef.value?.setPointerCapture(pointerId)
-    } catch {
-      // Stale/invalid pointerId: window listeners still end the drag.
-    }
+    } catch {}
   }
 
   function endDrag() {
@@ -214,9 +212,6 @@ export function useAssetGridSelection(options: AssetGridSelectionOptions) {
     e.preventDefault()
   }
 
-  // useElementHover latches stale-false when an overlay under the cursor (the
-  // selection bar) unmounts on "deselect all"; recheck the live pointer against
-  // the panel rect so Ctrl/Cmd+A still resolves against the panel it is over.
   function isPointerInsidePanel(): boolean {
     const el = hoverTargetRef.value
     if (!el || !hasPointerSample) return false

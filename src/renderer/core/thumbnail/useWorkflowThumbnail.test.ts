@@ -21,19 +21,14 @@ describe('useWorkflowThumbnail', () => {
     workflowStore = useWorkflowStore()
     graph = new LGraph()
 
-    // Clear any existing thumbnails from previous tests BEFORE mocking
     const { clearAllThumbnails } = useWorkflowThumbnail()
     clearAllThumbnails()
-
-    // Now set up mocks
 
     global.URL.createObjectURL = vi.fn(() => 'data:image/png;base64,test')
     global.URL.revokeObjectURL = vi.fn()
 
-    // Mock API responses
     vi.mocked(api.moveUserData).mockResolvedValue({ status: 200 } as Response)
 
-    // Default createGraphThumbnail to return test value
     vi.mocked(createGraphThumbnail).mockReturnValue(
       'data:image/png;base64,test'
     )
@@ -100,27 +95,22 @@ describe('useWorkflowThumbnail', () => {
     const { storeThumbnail, getThumbnail, workflowThumbnails } =
       useWorkflowThumbnail()
 
-    // Create a temporary workflow
     const workflow = workflowStore.createTemporary('test-workflow.json')
     const originalKey = workflow.key
 
-    // Store thumbnail for the workflow
     await storeThumbnail(workflow, graph)
     expect(getThumbnail(originalKey)).toBe('data:image/png;base64,test')
     expect(workflowThumbnails.value.size).toBe(1)
 
-    // Rename the workflow - this should automatically handle thumbnail cleanup
     const newPath = 'workflows/renamed-workflow.json'
     await workflowStore.renameWorkflow(workflow, newPath)
 
-    const newKey = workflow.key // The workflow's key should now be the new path
+    const newKey = workflow.key
 
-    // The thumbnail should be moved from old key to new key
     expect(getThumbnail(originalKey)).toBeUndefined()
     expect(getThumbnail(newKey)).toBe('data:image/png;base64,test')
     expect(workflowThumbnails.value.size).toBe(1)
 
-    // No URL should be revoked since we're moving the thumbnail, not deleting it
     expect(URL.revokeObjectURL).not.toHaveBeenCalled()
   })
 
@@ -129,24 +119,20 @@ describe('useWorkflowThumbnail', () => {
 
     const mockWorkflow = { key: 'test-workflow' } as ComfyWorkflow
 
-    // Store first thumbnail
     await storeThumbnail(mockWorkflow, graph)
     const firstThumbnail = getThumbnail('test-workflow')
     expect(firstThumbnail).toBe('data:image/png;base64,test')
 
-    // Reset the mock to track new calls and create different URL
     vi.clearAllMocks()
     global.URL.createObjectURL = vi.fn(() => 'data:image/png;base64,test2')
     vi.mocked(createGraphThumbnail).mockReturnValue(
       'data:image/png;base64,test2'
     )
 
-    // Store second thumbnail for same workflow - should revoke the first URL
     await storeThumbnail(mockWorkflow, graph)
     const secondThumbnail = getThumbnail('test-workflow')
     expect(secondThumbnail).toBe('data:image/png;base64,test2')
 
-    // URL.revokeObjectURL should have been called for the first thumbnail
     expect(URL.revokeObjectURL).toHaveBeenCalledWith(
       'data:image/png;base64,test'
     )
@@ -157,17 +143,14 @@ describe('useWorkflowThumbnail', () => {
     const { storeThumbnail, getThumbnail, workflowThumbnails } =
       useWorkflowThumbnail()
 
-    // Create a workflow and store thumbnail
     const workflow = workflowStore.createTemporary('test-delete.json')
     await storeThumbnail(workflow, graph)
 
     expect(getThumbnail(workflow.key)).toBe('data:image/png;base64,test')
     expect(workflowThumbnails.value.size).toBe(1)
 
-    // Delete the workflow - this should clear the thumbnail
     await workflowStore.deleteWorkflow(workflow)
 
-    // Thumbnail should be cleared and URL revoked
     expect(getThumbnail(workflow.key)).toBeUndefined()
     expect(workflowThumbnails.value.size).toBe(0)
     expect(URL.revokeObjectURL).toHaveBeenCalledWith(
@@ -179,17 +162,14 @@ describe('useWorkflowThumbnail', () => {
     const { storeThumbnail, getThumbnail, workflowThumbnails } =
       useWorkflowThumbnail()
 
-    // Create a temporary workflow and store thumbnail
     const workflow = workflowStore.createTemporary('temp-workflow.json')
     await storeThumbnail(workflow, graph)
 
     expect(getThumbnail(workflow.key)).toBe('data:image/png;base64,test')
     expect(workflowThumbnails.value.size).toBe(1)
 
-    // Close the workflow - this should clear the thumbnail for temporary workflows
     await workflowStore.closeWorkflow(workflow)
 
-    // Thumbnail should be cleared and URL revoked
     expect(getThumbnail(workflow.key)).toBeUndefined()
     expect(workflowThumbnails.value.size).toBe(0)
     expect(URL.revokeObjectURL).toHaveBeenCalledWith(
@@ -201,7 +181,6 @@ describe('useWorkflowThumbnail', () => {
     const { storeThumbnail, getThumbnail, workflowThumbnails } =
       useWorkflowThumbnail()
 
-    // Create workflow and store thumbnail
     const workflow = workflowStore.createTemporary('original.json')
     await storeThumbnail(workflow, graph)
     const originalKey = workflow.key
@@ -209,7 +188,6 @@ describe('useWorkflowThumbnail', () => {
     expect(getThumbnail(originalKey)).toBe('data:image/png;base64,test')
     expect(workflowThumbnails.value.size).toBe(1)
 
-    // Rename multiple times
     await workflowStore.renameWorkflow(workflow, 'workflows/renamed1.json')
     const firstRenameKey = workflow.key
 
@@ -225,7 +203,6 @@ describe('useWorkflowThumbnail', () => {
     expect(getThumbnail(secondRenameKey)).toBe('data:image/png;base64,test')
     expect(workflowThumbnails.value.size).toBe(1)
 
-    // No URLs should be revoked since we're just moving thumbnails
     expect(URL.revokeObjectURL).not.toHaveBeenCalled()
   })
 
@@ -237,18 +214,14 @@ describe('useWorkflowThumbnail', () => {
       workflowThumbnails
     } = useWorkflowThumbnail()
 
-    // Test getting non-existent thumbnail
     expect(getThumbnail('non-existent')).toBeUndefined()
 
-    // Test clearing non-existent thumbnail (should not throw)
     expect(() => clearThumbnail('non-existent')).not.toThrow()
     expect(URL.revokeObjectURL).not.toHaveBeenCalled()
 
-    // Test moving non-existent thumbnail (should not throw)
     expect(() => moveWorkflowThumbnail('non-existent', 'target')).not.toThrow()
     expect(workflowThumbnails.value.size).toBe(0)
 
-    // Test moving to same key (should not cause issues)
     const { storeThumbnail } = useWorkflowThumbnail()
     const mockWorkflow = { key: 'test-key' } as ComfyWorkflow
     await storeThumbnail(mockWorkflow, graph)

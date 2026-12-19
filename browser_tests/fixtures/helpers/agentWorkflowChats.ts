@@ -31,7 +31,6 @@ export class AgentWorkflowChatsMock {
     }
   ) {}
 
-  /** `offset` of every `/api/workflows` listing request, in order. */
   readonly workflowListOffsets: number[] = []
 
   async route(page: Page): Promise<void> {
@@ -58,8 +57,6 @@ export class AgentWorkflowChatsMock {
         latest_version: 1
       })
     )
-    // Cloud's ingest pages this list by `limit`/`offset` and never sends a
-    // `next_cursor`: Comfy-Org/cloud services/ingest/openapi.yaml.
     const cloudWorkflowPage = (url: URL): WorkflowListResponse => {
       const offset = Number(url.searchParams.get('offset') ?? 0)
       const limit = Number(

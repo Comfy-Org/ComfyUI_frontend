@@ -9,13 +9,6 @@ import SubscriptionTransitionPreviewWorkspace from './SubscriptionTransitionPrev
 
 type PreviewPlanInfo = PreviewSubscribeResponse['new_plan']
 
-/**
- * Checkout steps of the unified subscription dialog (FE-934): the
- * "Confirm your payment" (new subscription), the single-plan plan-change
- * confirm (immediate upgrade / scheduled downgrade), and the success screen.
- * Driven by props (no API in Storybook). `price_cents` is the full
- * billing-period total — yearly headlines divide it by 12.
- */
 const meta: Meta = {
   title: 'Components/SubscriptionCheckoutSteps',
   parameters: { layout: 'centered' }
@@ -66,7 +59,6 @@ function transitionStory(previewData: PreviewSubscribeResponse): Story {
   }
 }
 
-/** New subscription — "Confirm your payment" (AddPayment, Creator yearly). */
 export const ConfirmNewSubscription: Story = {
   render: () => ({
     components: { SubscriptionAddPaymentPreviewWorkspace },
@@ -87,7 +79,6 @@ export const ConfirmNewSubscription: Story = {
   })
 }
 
-/** Team subscription — "Confirm your payment" rendered from a slider stop. */
 export const ConfirmTeamSubscription: Story = {
   render: () => ({
     components: { SubscriptionAddPaymentPreviewWorkspace },
@@ -98,11 +89,6 @@ export const ConfirmTeamSubscription: Story = {
   })
 }
 
-/**
- * Team credit-commit change — team_700 → team_1400 monthly (prorated). Plan name
- * and refill credits come from the slider stop; the proration money is driven by
- * previewData (cost_today_cents).
- */
 export const ChangeTeamCreditCommit: Story = {
   render: () => ({
     components: { SubscriptionTransitionPreviewWorkspace },
@@ -130,7 +116,6 @@ export const ChangeTeamCreditCommit: Story = {
   })
 }
 
-/** Immediate upgrade — Creator monthly → yearly (cadence change, prorated). */
 export const UpgradeCadenceYearly: Story = transitionStory({
   allowed: true,
   transition_type: 'duration_change',
@@ -144,7 +129,6 @@ export const UpgradeCadenceYearly: Story = transitionStory({
   new_plan: creatorAnnual
 } satisfies PreviewSubscribeResponse)
 
-/** Immediate upgrade — Creator → Pro monthly (tier change, prorated). */
 export const UpgradeTier: Story = transitionStory({
   allowed: true,
   transition_type: 'upgrade',
@@ -158,7 +142,6 @@ export const UpgradeTier: Story = transitionStory({
   new_plan: proMonthly
 } satisfies PreviewSubscribeResponse)
 
-/** Scheduled downgrade — Pro → Creator monthly (effective at period end). */
 export const DowngradeTier: Story = transitionStory({
   allowed: true,
   transition_type: 'downgrade',
@@ -172,7 +155,6 @@ export const DowngradeTier: Story = transitionStory({
   new_plan: creatorMonthly
 } satisfies PreviewSubscribeResponse)
 
-/** Scheduled downgrade — Creator yearly → monthly (cadence, period end). */
 export const DowngradeCadenceMonthly: Story = transitionStory({
   allowed: true,
   transition_type: 'duration_change',
@@ -186,7 +168,6 @@ export const DowngradeCadenceMonthly: Story = transitionStory({
   new_plan: creatorMonthly
 } satisfies PreviewSubscribeResponse)
 
-/** Success — "You're all set". */
 export const SuccessAllSet: Story = {
   render: () => {
     setBillingContextMock({})
@@ -210,10 +191,6 @@ export const SuccessAllSet: Story = {
   }
 }
 
-/**
- * Team success — "You're all set" with the inline "Invite your team" block
- * (FE-965 / DES-394).
- */
 export const TeamSuccessWithInvite: Story = {
   render: () => {
     setBillingContextMock({ maxSeats: 30, occupiedSeats: 4 })

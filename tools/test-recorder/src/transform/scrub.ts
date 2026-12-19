@@ -16,8 +16,7 @@ function scrubLine(
 ): string {
   if (TYPING_CALL.test(line) && SENSITIVE_FIELD.test(line)) {
     findings.push(`Removed typing into a sensitive field (line ${lineNumber})`)
-    const indentation = line.match(/^\s*/)?.[0] ?? ''
-    return `${indentation}// [comfy-test] removed: typing into a sensitive field`
+    return ''
   }
 
   let scrubbed = line.replace(JWT, '[REDACTED]')

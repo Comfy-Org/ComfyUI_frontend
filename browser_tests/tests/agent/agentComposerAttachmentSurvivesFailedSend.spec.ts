@@ -14,8 +14,6 @@ test.describe(
   'Agent composer attachment preservation',
   { tag: '@cloud' },
   () => {
-    // FE-1972 / #16513: a failed message POST must leave the prompt *and* the
-    // attachment basket retryable.
     test('keeps an attached image sendable when the send fails, and retries it', async ({
       agentPanel,
       comfyPage,
@@ -37,9 +35,6 @@ test.describe(
         route.fulfill({ path: assetPath(ATTACHMENT) })
       )
 
-      // Only the first POST fails; the retry falls through to the fixture,
-      // which accepts it and records its body in `postedMessages`. Scoped to
-      // POST so the fixture still serves the thread's message history on GET.
       let failNextSend = true
       await page.route('**/api/agent/threads/*/messages', async (route) => {
         if (route.request().method() !== 'POST' || !failNextSend)
@@ -59,8 +54,6 @@ test.describe(
       })
 
       await test.step('compose a prompt carrying an uploaded image', async () => {
-        // Text first: the attachment is an inline reference in the same
-        // contenteditable, so filling afterwards would overwrite the chip.
         await agentPanel.composer.fill(prompt)
         await agentPanel.fileInput.setInputFiles(assetPath(ATTACHMENT))
         await expect(chip).toHaveCount(1)
@@ -82,8 +75,6 @@ test.describe(
       })
 
       await test.step('the attached preview still resolves', async () => {
-        // A preview whose URL died still renders a sized box, so presence is
-        // not the discriminator: decoding it is.
         await expect(messagePreview).toBeVisible()
         await messagePreview.evaluate((image: HTMLImageElement) =>
           image.decode()

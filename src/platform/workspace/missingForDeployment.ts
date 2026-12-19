@@ -9,12 +9,10 @@ import type {
 
 const CORE_PACK_ID = 'comfy-core'
 
-/** The class name of a missing node type. */
 export function missingNodeTypeName(nodeType: MissingNodeType): string {
   return typeof nodeType === 'string' ? nodeType : nodeType.type
 }
 
-/** Missing custom node types the editor found no replacement for, which only their pack can run. */
 export function nodesNeedingDeployment(
   nodeTypes: readonly MissingNodeType[]
 ): MissingNodeType[] {
@@ -26,7 +24,6 @@ export function nodesNeedingDeployment(
   )
 }
 
-/** Missing node types by registry pack, with unknown-pack types last. */
 export function missingPacksOf(
   nodeTypes: readonly MissingNodeType[]
 ): MissingBuildPack[] {
@@ -42,7 +39,6 @@ export function missingPacksOf(
     .sort((a, b) => Number(a.packId === null) - Number(b.packId === null))
 }
 
-/** Missing models as a deployment needs them: each file once per models folder. */
 export function missingModelsOf(
   candidates: readonly MissingModelCandidate[]
 ): MissingBuildModel[] {

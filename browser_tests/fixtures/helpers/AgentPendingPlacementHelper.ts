@@ -19,11 +19,6 @@ const zDraftContent = z.object({
 
 const GHOST_AT = { x: 300, y: 300 }
 
-/**
- * Drives a node added from the search box while it is still pending
- * (following the cursor, `data-ghost`), and asserts whether agent panel
- * gestures place it.
- */
 export class AgentPendingPlacementHelper {
   public readonly pendingNode: Locator
 
@@ -34,7 +29,6 @@ export class AgentPendingPlacementHelper {
     this.pendingNode = comfyPage.page.locator('[data-node-id][data-ghost]')
   }
 
-  /** Adds a KSampler from the search box and returns it still pending. */
   async startPendingKSampler(): Promise<Locator> {
     const { searchBoxV2 } = this.comfyPage
     await searchBoxV2.openByDoubleClickCanvas(GHOST_AT)
@@ -52,7 +46,6 @@ export class AgentPendingPlacementHelper {
     return this.comfyPage.vueNodes.getNodeLocator(nodeId!)
   }
 
-  /** Presses and releases `button` over the middle of the composer. */
   async pressComposer(button: MouseButton): Promise<void> {
     const box = await this.agentPanel.composer.boundingBox()
     expect(box, 'composer has a layout box').not.toBeNull()
@@ -62,7 +55,6 @@ export class AgentPendingPlacementHelper {
     await mouse.up({ button })
   }
 
-  /** The node is still pending: ghosted, and its x/y track the cursor. */
   async expectPending(node: Locator): Promise<void> {
     await expect(node).toHaveAttribute('data-ghost')
     const { mouse } = this.comfyPage.page
@@ -83,7 +75,6 @@ export class AgentPendingPlacementHelper {
     await expect(node).toHaveAttribute('data-ghost')
   }
 
-  /** The node is placed: not ghosted, and it stays put as the cursor moves. */
   async expectPlaced(node: Locator): Promise<void> {
     await expect(node).toBeVisible()
     await expect(node).not.toHaveAttribute('data-ghost')
@@ -95,7 +86,6 @@ export class AgentPendingPlacementHelper {
     }
   }
 
-  /** The posted message's draft holds exactly one KSampler, already placed. */
   expectDraftCarriesPlacedKSampler(postedBody: string): void {
     const posted = zAgentPostMessageRequest.parse(JSON.parse(postedBody))
     const draft = zDraftContent.parse(posted.draft?.content)

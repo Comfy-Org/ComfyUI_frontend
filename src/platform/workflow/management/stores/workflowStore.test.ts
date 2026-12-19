@@ -175,7 +175,7 @@ describe('useWorkflowStore', () => {
       filenames.map((filename) => ({
         path: filename,
         modified: new Date().getTime(),
-        size: 1 // size !== -1 for remote workflows
+        size: 1
       }))
     )
     return await store.syncWorkflows()
@@ -438,7 +438,6 @@ describe('useWorkflowStore', () => {
       expect(workflow.content).toBe(defaultGraphJSON)
       expect(workflow.originalContent).toBe(defaultGraphJSON)
 
-      // Metadata change should invalidate cached content for non-active workflows.
       await syncRemoteWorkflowsWithMeta([
         { path: 'a.json', modified: 200, size: 2 }
       ])
@@ -637,10 +636,8 @@ describe('useWorkflowStore', () => {
 
   describe('openWorkflow', () => {
     it('should load and open a temporary workflow', async () => {
-      // Create a test workflow
       const workflow = store.createTemporary('test.json')
 
-      // Mock the load response
       vi.spyOn(workflow, 'load').mockImplementation(async () => {
         workflow.changeTracker = createMockChangeTracker({
           workflow
@@ -648,13 +645,10 @@ describe('useWorkflowStore', () => {
         return workflow as LoadedComfyWorkflow
       })
 
-      // Open the workflow
       await store.openWorkflow(workflow)
 
-      // Verify the workflow is now active
       expect(store.activeWorkflow?.path).toBe(workflow.path)
 
-      // Verify the workflow is in the open workflows list
       expect(store.isOpen(workflow)).toBe(true)
     })
 
@@ -662,12 +656,10 @@ describe('useWorkflowStore', () => {
       const workflow = await store.createTemporary('test.json').load()
       vi.spyOn(workflow, 'load')
 
-      // Set as active workflow
       store.activeWorkflow = workflow
 
       await store.openWorkflow(workflow)
 
-      // Verify load was not called
       expect(workflow.load).not.toHaveBeenCalled()
     })
 
@@ -1203,10 +1195,8 @@ describe('useWorkflowStore', () => {
     it('should rename workflow without affecting bookmarks if not bookmarked', async () => {
       const workflow = store.createTemporary('test.json')
 
-      // Verify not bookmarked initially
       expect(bookmarkStore.isBookmarked(workflow.path)).toBe(false)
 
-      // Mock super.rename
       vi.spyOn(Object.getPrototypeOf(workflow), 'rename').mockImplementation(
         async function (this: unknown, ...args: unknown[]) {
           const newPath = args[0] as string
@@ -1215,11 +1205,9 @@ describe('useWorkflowStore', () => {
         }
       )
 
-      // Perform rename
       const newName = 'renamed'
       await workflow.rename(newName)
 
-      // Check that no bookmarks were affected
       expect(bookmarkStore.isBookmarked(workflow.path)).toBe(false)
       expect(bookmarkStore.isBookmarked('test.json')).toBe(false)
     })
@@ -1408,16 +1396,12 @@ describe('useWorkflowStore', () => {
     it('should close and delete an open workflow', async () => {
       const workflow = store.createTemporary('test.json')
 
-      // Mock the necessary methods
       vi.spyOn(workflow, 'delete').mockResolvedValue()
 
-      // Open the workflow first
       await store.openWorkflow(workflow)
 
-      // Delete the workflow
       await store.deleteWorkflow(workflow)
 
-      // Verify workflow was closed and deleted
       expect(workflow.delete).toHaveBeenCalled()
     })
 
@@ -1767,10 +1751,8 @@ describe('useWorkflowStore', () => {
           })
       } as Response)
 
-      // Save the workflow with new path
       const newWorkflow = await workflow.saveAs('workflows/new-test.json')
 
-      // Verify the content was updated
       expect(workflow.path).toBe('workflows/test.json')
       expect(workflow.isModified).toBe(true)
 
@@ -2075,73 +2057,59 @@ describe('useWorkflowStore', () => {
     })
 
     it('should return most recently active workflow', async () => {
-      // Open workflows in order: A -> B -> C
       await store.openWorkflow(workflowA)
       await store.openWorkflow(workflowB)
       await store.openWorkflow(workflowC)
 
-      // C is current, B should be most recent
       const mostRecent = store.getMostRecentWorkflow()
       expect(mostRecent?.path).toBe(workflowB.path)
     })
 
     it('should skip closed workflows (lazy cleanup)', async () => {
-      // Open workflows: A -> B -> C
       await store.openWorkflow(workflowA)
       await store.openWorkflow(workflowB)
       await store.openWorkflow(workflowC)
 
-      // Close B (the most recent before C)
       await store.closeWorkflow(workflowB)
 
-      // C is current, B is closed, so A should be returned
       const mostRecent = store.getMostRecentWorkflow()
       expect(mostRecent?.path).toBe(workflowA.path)
     })
 
     it('should return null when no valid history exists', async () => {
-      // Open only one workflow
       await store.openWorkflow(workflowA)
 
-      // No previous workflows, should return null
       const mostRecent = store.getMostRecentWorkflow()
       expect(mostRecent).toBeNull()
     })
 
     it('should track history when opening workflows', async () => {
-      // Open A, then B, then A again
       await store.openWorkflow(workflowA)
       await store.openWorkflow(workflowB)
       await store.openWorkflow(workflowA)
 
-      // A is current, B should be most recent
       const mostRecent = store.getMostRecentWorkflow()
       expect(mostRecent?.path).toBe(workflowB.path)
     })
 
     it('should handle workflow activated multiple times', async () => {
-      // Open: A -> B -> A -> C
       await store.openWorkflow(workflowA)
       await store.openWorkflow(workflowB)
       await store.openWorkflow(workflowA)
       await store.openWorkflow(workflowC)
 
-      // C is current, A should be most recent (not B)
       const mostRecent = store.getMostRecentWorkflow()
       expect(mostRecent?.path).toBe(workflowA.path)
     })
 
     it('should clean up history when all previous workflows are closed', async () => {
-      // Open: A -> B -> C
       await store.openWorkflow(workflowA)
       await store.openWorkflow(workflowB)
       await store.openWorkflow(workflowC)
 
-      // Close A and B
       await store.closeWorkflow(workflowA)
       await store.closeWorkflow(workflowB)
 
-      // C is current, no valid history
       const mostRecent = store.getMostRecentWorkflow()
       expect(mostRecent).toBeNull()
     })
@@ -2229,9 +2197,6 @@ describe('useWorkflowStore', () => {
         }
       )
 
-      // The production crashes (CLOUD-FRONTEND-PROD-2Z2/-2Z3) had a tracker
-      // with a null initial state and a draft as its active state: a stored
-      // `null` overlaid by a newer draft.
       it('rejects stored null even when a newer draft exists, and keeps the draft', async () => {
         enableWorkflowPersistence()
         await syncRemoteWorkflowsWithMeta([

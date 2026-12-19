@@ -108,8 +108,6 @@ export class ClipboardHelper {
       return
     }
 
-    // Browser clipboard APIs cannot reliably seed arbitrary files in tests.
-    // Dispatch the app-level paste event with file clipboardData directly.
     await dispatchFilePaste(this.page, payload)
   }
 }

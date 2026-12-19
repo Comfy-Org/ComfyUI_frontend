@@ -71,7 +71,6 @@ function nextHistoryOrder(): number {
 
 const storedByReference = new WeakSet<object>()
 
-/** Marks a value that widget history keeps by reference instead of copying. */
 export function asHistoryReference<T extends object>(value: T): T {
   storedByReference.add(value)
   return value

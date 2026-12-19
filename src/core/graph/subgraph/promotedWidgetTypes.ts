@@ -16,11 +16,6 @@ export interface ResolvedPromotedWidget {
   widget: IBaseWidget
 }
 
-/**
- * A persisted promotion's source identity: the interior node + widget a host
- * subgraph input was promoted from. Used by the migration/schema layer, where
- * the source is a stored tuple rather than something link-derivable.
- */
 export interface PromotedWidgetSource {
   sourceNodeId: NodeId
   sourceWidgetName: string

@@ -123,7 +123,6 @@ test.describe('Workflow tabs', () => {
 
     await topbar.getTab(0).click({ button: 'right' })
 
-    // Reka UI ContextMenuContent gets data-state="open" when active
     const contextMenu = comfyPage.page
       .getByRole('menu')
       .and(comfyPage.page.locator('[data-state="open"]'))
@@ -174,14 +173,12 @@ test.describe('Workflow tabs', () => {
   test('Modified workflow shows unsaved indicator', async ({ comfyPage }) => {
     const topbar = comfyPage.menu.topbar
 
-    // Modify the graph via litegraph API to trigger unsaved state
     await comfyPage.page.evaluate(() => {
       const graph = window.app?.graph
       const node = window.LiteGraph?.createNode('Note')
       if (graph && node) graph.add(node)
     })
 
-    // WorkflowTab renders the dirty-state dot when the workflow has unsaved changes
     const activeTab = topbar.getActiveTab()
     const indicator = activeTab.getByTestId('workflow-dirty-indicator')
     const closeButton = activeTab.getByTestId('close-workflow-button')
@@ -267,19 +264,16 @@ test.describe('Workflow tabs', () => {
   }) => {
     const topbar = comfyPage.menu.topbar
 
-    // Create 2 additional tabs (3 total)
     await topbar.newWorkflowButton.click()
     await expect.poll(() => topbar.getTabNames()).toHaveLength(2)
     await topbar.newWorkflowButton.click()
     await expect.poll(() => topbar.getTabNames()).toHaveLength(3)
 
-    // Switch to first tab
     await topbar.getTab(0).click()
     await expect
       .poll(() => topbar.getActiveTabName())
       .toContain('Unsaved Workflow')
 
-    // Close the middle tab
     await topbar.closeWorkflowTab('Unsaved Workflow (2)')
     await expect.poll(() => topbar.getTabNames()).toHaveLength(2)
   })

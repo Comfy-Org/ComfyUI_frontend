@@ -46,9 +46,6 @@ export class WorkspaceAuthHelper {
     await this.page.route('**/api/auth/token', handler)
   }
 
-  // Opens the profile popover then the workspace-switcher panel.
-  // useWorkspaceSwitch skips switchWorkspace when the target is already active,
-  // so always switch to a workspace other than the auto-selected Personal one.
   async openSwitcherPanel(): Promise<void> {
     await this.page.keyboard.press('Escape')
     await this.page.getByRole('button', { name: 'Current user' }).click()

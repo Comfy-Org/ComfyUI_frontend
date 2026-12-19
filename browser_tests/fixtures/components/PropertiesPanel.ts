@@ -71,7 +71,6 @@ export class PropertiesPanel {
     return this.root.locator('.scrollbar-thin')
   }
 
-  /** Draggable widget rows of the first widgets section in the panel. */
   get sectionWidgetRows(): Locator {
     return this.sectionWidgetsList.locator('.widget-item')
   }
@@ -94,7 +93,6 @@ export class PropertiesPanel {
       .evaluate((element) => element.getBoundingClientRect().left)
   }
 
-  /** Drag the widget row at `fromIndex` down onto the row at `toIndex`. */
   async dragSectionWidgetRow(
     fromIndex: number,
     toIndex: number

@@ -39,13 +39,11 @@ test.describe('App mode usage', () => {
     await comfyPage.appMode.enterAppModeWithInputs([['3', 'seed']])
     await expect(centerPanel, 'Enter app mode').toBeVisible()
 
-    //an app without an image input will load the workflow
     await test.step('App without an image input loads workflow', async () => {
       await comfyPage.dragDrop.dragAndDropFile('workflowInMedia/workflow.webp')
       await expect(centerPanel).toBeHidden()
     })
 
-    //prep a load image
     await test.step('Add a load image node', async () => {
       await comfyPage.workflow.loadWorkflow('default')
       await comfyPage.searchBoxV2.addNode('Load Image')
@@ -224,8 +222,6 @@ test.describe('App mode usage', () => {
   }) => {
     const { workflowActions, centerPanel } = comfyPage.appMode
 
-    // Toggling graph<->app mode happens from this control, so it must not move
-    // out from under the cursor as the mode flips.
     const graphActions = workflowActions.triggerIn(
       subgraphBreadcrumb.panel.root
     )
@@ -240,8 +236,6 @@ test.describe('App mode usage', () => {
     const appActions = workflowActions.triggerIn(centerPanel)
     await expect(appActions).toBeVisible()
 
-    // The toggle segments reorder (morph) as the mode flips, so poll until the
-    // active control settles at the same x it occupied in graph mode.
     await expect
       .poll(async () => {
         const box = await appActions.boundingBox()
@@ -259,7 +253,6 @@ test.describe('App mode usage', () => {
     await workflowActions.enterAppModeSegment.click()
 
     await expect(comfyPage.appMode.centerPanel).toBeVisible()
-    // The inactive segment switches mode; it must not also open the actions menu.
     await expect(workflowActions.menu).toBeHidden()
     await expect(workflowActions.viewModeToggle).toBeVisible()
   })
@@ -287,9 +280,6 @@ test.describe('App mode usage', () => {
     await expect(comfyPage.appMode.centerPanel).toBeHidden()
 
     await comfyPage.appMode.footer.exitButton.click()
-    // Exiting the builder lands in graph mode: the app-mode-only center panel
-    // stays hidden while the graph-mode toggle host re-mounts and the toggle
-    // re-appears.
     await expect(toggle).toBeVisible()
     await expect(comfyPage.appMode.centerPanel).toBeHidden()
   })

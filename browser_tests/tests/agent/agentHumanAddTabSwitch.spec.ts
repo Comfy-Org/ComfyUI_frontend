@@ -4,13 +4,7 @@ import type { ApplyOutcome } from '@comfyorg/comfy-multi-player'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
 
-// A text-only turn: the follower subscribes to the recorded workflow's doc
-// and the agent changes nothing, so every node on the canvas afterwards is
-// the seed or what the user adds by hand. Its pinned catalog names
-// CLIPTextEncode and KSampler, and no frontend-only class.
 const CASE = 'agent-rec-text-only-answer'
-// The seed's "Positive prompt" CLIPTextEncode; a host edit to its text is the
-// readiness boundary for "the frames pending on the follower have landed".
 const PROMPT_NODE_ID = '6'
 const PROMPT_WIDGET = 'text'
 const BARRIER_NODE_ID = '9'
@@ -22,12 +16,6 @@ interface AddCase {
   add: (agentConversation: AgentConversationHarness) => Promise<string>
 }
 
-// KSampler is in the pinned catalog. Note is registered by a frontend
-// extension and absent from every catalog, the footing a Get/Set node from a
-// custom-node pack stands on. A blueprint host is typed by a definition the
-// doc has never seen; it only carries widget values when it promotes one. The
-// mint keeps `widgets_values` positional for the uncatalogued classes, the
-// form the applier stores opaquely instead of rejecting.
 const CATALOGUED: AddCase = {
   name: 'a node from the pinned catalog',
   add: (agentConversation) =>
@@ -38,9 +26,6 @@ const FRONTEND_ONLY: AddCase = {
   add: (agentConversation) =>
     agentConversation.addNodeOfType('Note', ADD_POSITION)
 }
-// The non-Agent baseline (workflowTabSwitchKeepsAddedNodes.spec.ts) adds every
-// node through the search box; this case covers that same user-facing path
-// while the follower is bound, alongside the direct-API cases above.
 const FRONTEND_ONLY_VIA_SEARCH: AddCase = {
   name: 'a frontend-only node added through the node search box',
   add: (agentConversation) =>
@@ -59,9 +44,6 @@ const BLUEPRINT_PLAIN: AddCase = {
     agentConversation.addBlueprint(false, ADD_POSITION)
 }
 
-// The host took every op it was handed: nothing rejected, and the batch that
-// carried the add landed. A blueprint paste can mint more than the one
-// add_node (the applier answers `no-op` for an op that changes nothing).
 function expectApplied(outcomes: ApplyOutcome[], adds: number): void {
   expect(outcomes.filter((outcome) => outcome.outcome === 'rejected')).toEqual(
     []
@@ -184,11 +166,6 @@ test.describe(
       })
     })
 
-    // Both halves of the mechanism: the host takes the page's add_node op
-    // (the host-only contract itself is pinned at the unit level, against the
-    // real applier, in docOpMinter.test.ts), then the tab return whose
-    // first frame reconciles the stores against the doc. A node the doc holds
-    // survives it.
     for (const { name, add } of [
       CATALOGUED,
       BLUEPRINT_PLAIN,
@@ -242,9 +219,6 @@ test.describe(
       })
     }
 
-    // The same reconcile without any tab switch: the echo of an accepted add
-    // is rejected locally ("already registered") and arms a full reconcile,
-    // which the next frame runs against a doc that now holds the Note too.
     test('keeps a frontend-only node when two catalogued nodes are added after it', async ({
       agentConversation
     }, testInfo) => {

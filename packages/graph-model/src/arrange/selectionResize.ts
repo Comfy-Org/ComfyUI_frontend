@@ -197,10 +197,6 @@ function intervalOf(start: number, length: number): Interval {
   return { start, end: start + length }
 }
 
-/**
- * Prepares a drag of `edges` of the boxes' shared bounds; the result places every box for a pointer `delta`, with the opposite side anchored.
- * Boxes stretch between facing gaps and move-only boxes, which keep their length, and no box shrinks below its minimum.
- */
 export function selectionResizer(
   boxes: SelectionBox[],
   edges: SelectionResizeEdges

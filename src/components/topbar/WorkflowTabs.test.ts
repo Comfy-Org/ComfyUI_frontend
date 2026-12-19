@@ -351,8 +351,6 @@ describe('WorkflowTabs agent entry button', () => {
     ).toBeNull()
   })
 
-  // The separator divides the button off from the avatar, so it must leave
-  // with it rather than trailing the icon group.
   it('takes the separator away with the button when the flag is off', () => {
     useAgentPanelStore().enabled = false
     renderComponent()
@@ -432,8 +430,6 @@ describe('WorkflowTabs agent entry button', () => {
     ).toBeNull()
   })
 
-  // Two entry controls once shipped side by side after a merge, which broke
-  // every role-based lookup of the button in the Playwright suite.
   it('renders exactly one agent entry control', () => {
     renderComponent()
 
@@ -671,8 +667,6 @@ describe('WorkflowTabs agent entry button', () => {
 })
 
 describe('WorkflowTabs environment badge separator', () => {
-  // Production serves no environment badge, and a separator with nothing on
-  // its left reads as a stray line against the tab strip.
   it('omits the separator when no badge is present', () => {
     renderComponent()
 

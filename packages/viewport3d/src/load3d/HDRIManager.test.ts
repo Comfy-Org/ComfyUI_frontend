@@ -114,7 +114,6 @@ describe('HDRIManager', () => {
 
     it('applies to scene immediately when already enabled', async () => {
       manager.setEnabled(true)
-      // No texture loaded yet so scene.environment stays null
       expect(scene.environment).toBeNull()
 
       await manager.loadHDRI('http://example.com/env.hdr')

@@ -22,10 +22,6 @@ function downloadDetails({
   return lines.length > 0 ? lines.join('\n') : undefined
 }
 
-/**
- * The Ask agent context for failed model downloads on a template's detail
- * page. One failure names its model on the chip; several share one chip.
- */
 export function templateDownloadAgentContext(
   templateTitle: string,
   groupLabel: string,
@@ -51,7 +47,6 @@ interface TemplateModelSource {
   directory?: string
 }
 
-/** Adds each failure's URL and folder from the model row with the same id. */
 export function withModelSources(
   failures: readonly FailedTemplateDownload[],
   sources: readonly TemplateModelSource[]
@@ -64,7 +59,6 @@ export function withModelSources(
   })
 }
 
-/** Provided by the template picker, which knows the template and can close. */
 export interface TemplateDownloadAgent {
   canAsk: Readonly<Ref<boolean>>
   ask(failures: readonly FailedTemplateDownload[]): void

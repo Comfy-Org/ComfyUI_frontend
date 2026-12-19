@@ -24,7 +24,6 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 
-/** Whether a deployment, or Comfy Cloud, can run the open workflow. */
 export type DeploymentCompatibilityMark =
   | { kind: 'runs' }
   | { kind: 'missing'; nodeTypes: string[] }
@@ -34,7 +33,6 @@ function isSkippedByExecution(mode: LGraphEventMode | undefined): boolean {
   return mode === LGraphEventMode.NEVER || mode === LGraphEventMode.BYPASS
 }
 
-/** The distinct, sorted node types graphToPrompt would send for a graph. */
 export function workflowNodeTypes(graph: LGraph): string[] {
   const types = new Set<string>()
   const executableNodes = new Map<ExecutionId, ExecutableLGraphNode>()
@@ -60,7 +58,6 @@ function hasUnknownDeployment(compatibility: DeploymentCompatibility): boolean {
   return compatibility.deployments.some((d) => d.unknown)
 }
 
-/** How long a sent check counts as checking when it neither answers nor fails. */
 export const CHECKING_BACKSTOP_MS = 20_000
 
 function missingMark(missing: string[]): DeploymentCompatibilityMark {
@@ -69,9 +66,6 @@ function missingMark(missing: string[]): DeploymentCompatibilityMark {
     : { kind: 'missing', nodeTypes: missing }
 }
 
-/**
- * Which deployments, and Comfy Cloud, can run the open workflow, isChecking until the first answer, failedCheckNodeTypes (the node types sent) once a check for it failed or ran past the backstop with no answer yet, and retryPending while a retry of that failed check is still to come.
- */
 export const useDeploymentCompatibility = createSharedComposable(() => {
   const { flags } = useFeatureFlags()
   const pickStore = useDeploymentPickStore()
@@ -94,8 +88,6 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
       canAsk.value && useApp().isGraphReady
         ? workflowNodeTypes(useApp().rootGraph)
         : []
-    // graphChanged also fires on moves and resizes; keep the same array then
-    // so the request key is not rebuilt.
     if (isEqual(next, nodeTypes.value)) return
     nodeTypes.value = next
   }

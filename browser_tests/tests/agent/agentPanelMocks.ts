@@ -41,7 +41,6 @@ const THREAD_ID = 'd4c016c4-3b8c-44cf-97de-1ae27e43e718'
 const TURN_ID = '3818ba00-d772-4a3f-98c1-9312725b577d'
 export const AGENT_COACH_SEEN_KEY =
   'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal'
-/** The cloud workflow id a turn ack binds the posting tab to. */
 export const WORKFLOW_ID = 'a81718a4-02ae-41e6-ae85-c33b7bb880f6'
 
 const TURN_ACCEPTED: AgentTurnAccepted = {
@@ -728,7 +727,6 @@ type AgentFixtures = {
   agentRetryAfter: string | undefined
   agentRemoteConfig: Partial<RemoteConfig>
   crdtDebugEnabled: boolean
-  /** `'server'` loads real node definitions instead of the empty catalog. */
   objectInfo: 'server' | undefined
   postedMessages: string[]
 }
@@ -818,10 +816,6 @@ export const agentTest = comfyPageFixture.extend<AgentFixtures>({
   }
 })
 
-/**
- * A single node on an otherwise empty canvas, placed left of the floating
- * Agent panel so its title stays clickable.
- */
 export async function addNodeBesideAgentPanel(
   comfyPage: ComfyPage,
   type: string
@@ -835,7 +829,6 @@ export async function addNodeBesideAgentPanel(
   return node
 }
 
-/** The parsed turn body the composer posted, in send order. */
 export function sentTurn(postedMessages: string[], index = 0) {
   return zAgentPostMessageRequest.parse(JSON.parse(postedMessages[index]))
 }

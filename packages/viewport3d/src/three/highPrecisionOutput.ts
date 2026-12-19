@@ -3,7 +3,7 @@ import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader'
 
 const FXAA_SAMPLE = 'return texture( tex2D, uv );'
 
-const resolveVertexShader = /* glsl */ `
+const resolveVertexShader = `
   uniform vec2 uvScale;
   varying vec2 vUv;
 

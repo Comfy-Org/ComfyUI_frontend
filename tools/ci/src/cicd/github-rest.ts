@@ -1,12 +1,5 @@
-/**
- * Read-only GitHub REST access for workflow steps that outgrew an inline
- * `actions/github-script` block. That action supplies an authenticated client
- * and opt-in retries; a step that runs a `tsx` module instead, so its logic
- * can be imported and tested, has to bring both.
- */
 const ATTEMPTS = 3
 const RETRY_DELAY_MS = 2_000
-/** A secondary-limit `retry-after` can exceed the job's whole budget. */
 const MAX_RETRY_DELAY_MS = 30_000
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -17,12 +10,6 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-/**
- * GitHub answers a primary rate limit with 403 and a secondary one with 403 or
- * 429, so status alone does not separate "slow down" from "you asked wrong".
- * The rate-limit headers do, and `actions/github-script`'s `retries` option —
- * which the steps this replaced relied on — retries the same set.
- */
 function isTransient(response: Response): boolean {
   if (response.status >= 500 || response.status === 429) return true
   return (
@@ -39,11 +26,6 @@ function backoffFor(response: Response, fallbackMs: number): number {
     : fallbackMs
 }
 
-/**
- * The caller has no fallback — one transient failure costs the coverage report
- * — so server errors, rate limits and transport failures are retried. Any
- * other 4xx is this module's own mistake and is raised immediately.
- */
 export async function fetchGitHubJson(
   path: string,
   retryDelayMs: number = RETRY_DELAY_MS

@@ -28,12 +28,9 @@ async function importI18nModule() {
   syncDocumentLanguage = i18nModule.syncDocumentLanguage
 }
 
-// Mock the JSON imports before importing i18n module
 vi.mock<unknown>(import('./locales/en/main.json'), () => ({
   default: { welcome: 'Welcome', enOnly: 'English only' }
 }))
-// vue-i18n merges mutate the message tree built from this object, and mocked
-// modules survive vi.resetModules(), so restore it before each test.
 const enNodeDefsMock = vi.hoisted<Record<string, unknown>>(() => ({}))
 
 function restoreEnNodeDefsMock() {
@@ -46,8 +43,6 @@ function restoreEnNodeDefsMock() {
       display_name: 'KSampler (bundled)',
       inputs: {
         seed: { name: 'seed (bundled)', tooltip: 'Seed tooltip (bundled)' },
-        // The serializer escapes `name` and leaves `tooltip` verbatim, so the
-        // same source text is stored differently per field.
         syntax: { name: "50{'%'} {'@'}", tooltip: "50{'%'} {'@'}" }
       },
       outputs: {
@@ -67,7 +62,6 @@ vi.mock<unknown>(import('./locales/en/settings.json'), () => ({
   default: { theme: 'Theme' }
 }))
 
-// Mock lazy-loaded locales
 vi.mock<unknown>(import('./locales/zh/main.json'), () => ({
   default: { welcome: '欢迎' }
 }))
@@ -95,7 +89,6 @@ describe('i18n', () => {
 
   describe('mergeCustomNodesI18n', () => {
     it('should immediately merge data for already loaded locales (en)', async () => {
-      // English is pre-loaded, so merge should work immediately
       mergeCustomNodesI18n({
         en: {
           customNode: {
@@ -104,7 +97,6 @@ describe('i18n', () => {
         }
       })
 
-      // Verify the custom node data was merged
       const messages = i18n.global.getLocaleMessage('en') as Record<
         string,
         unknown
@@ -113,7 +105,6 @@ describe('i18n', () => {
     })
 
     it('should store data for not-yet-loaded locales', async () => {
-      // Chinese is not pre-loaded, data should be stored but not merged yet
       mergeCustomNodesI18n({
         zh: {
           customNode: {
@@ -122,19 +113,14 @@ describe('i18n', () => {
         }
       })
 
-      // zh locale should not exist yet (not loaded)
       const zhMessages = i18n.global.getLocaleMessage('zh') as Record<
         string,
         unknown
       >
-      // Either empty or doesn't have our custom data merged directly
-      // (since zh wasn't loaded yet, mergeLocaleMessage on non-existent locale
-      // may create an empty locale or do nothing useful)
       expect(zhMessages.customNode).toBeUndefined()
     })
 
     it('should merge stored data when locale is lazily loaded', async () => {
-      // First, store custom nodes i18n data (before locale is loaded)
       mergeCustomNodesI18n({
         zh: {
           customNode: {
@@ -145,7 +131,6 @@ describe('i18n', () => {
 
       await loadLocale('zh')
 
-      // Verify both the base locale data and custom node data are present
       const zhMessages = i18n.global.getLocaleMessage('zh') as Record<
         string,
         unknown
@@ -155,8 +140,6 @@ describe('i18n', () => {
     })
 
     it('should preserve custom node data when locale is loaded after merge', async () => {
-      // Simulate the real scenario:
-      // 1. Custom nodes i18n is loaded first
       mergeCustomNodesI18n({
         zh: {
           customNode: {
@@ -168,10 +151,8 @@ describe('i18n', () => {
         }
       })
 
-      // 2. Then locale is lazily loaded (this would previously overwrite custom data)
       await loadLocale('zh')
 
-      // 3. Verify custom node data is still present
       const zhMessages = i18n.global.getLocaleMessage('zh') as Record<
         string,
         unknown
@@ -179,7 +160,6 @@ describe('i18n', () => {
       expect(zhMessages.customNode).toEqual({ title: '自定义节点标题' })
       expect(zhMessages.settingsCategories).toEqual({ Hotkeys: '快捷键' })
 
-      // 4. Also verify base locale data is present
       expect(zhMessages.welcome).toBe('欢迎')
       expect(zhMessages.nodeDefs).toEqual(
         expect.objectContaining({ testNode: '测试节点' })
@@ -187,7 +167,6 @@ describe('i18n', () => {
     })
 
     it('should handle multiple locales in custom nodes i18n data', async () => {
-      // Merge data for multiple locales
       mergeCustomNodesI18n({
         en: {
           customPlugin: { name: 'Easy Use' }
@@ -197,7 +176,6 @@ describe('i18n', () => {
         }
       })
 
-      // English should be merged immediately (pre-loaded)
       const enMessages = i18n.global.getLocaleMessage('en') as Record<
         string,
         unknown
@@ -213,7 +191,6 @@ describe('i18n', () => {
     })
 
     it('should handle calling mergeCustomNodesI18n multiple times', async () => {
-      // Use fresh module instance to ensure clean state
       vi.resetModules()
       await importI18nModule()
 
@@ -231,9 +208,7 @@ describe('i18n', () => {
         string,
         unknown
       >
-      // Only the second call's data should be present
       expect(zhMessages.plugin2).toEqual({ name: '插件2' })
-      // First call's data is overwritten
       expect(zhMessages.plugin1).toBeUndefined()
     })
   })
@@ -545,12 +520,10 @@ describe('i18n', () => {
     it('resolves shipped variants and sets the active locale', async () => {
       expect(await setActiveLocale('pt-BR')).toBe('pt-BR')
       expect(i18n.global.locale.value).toBe('pt-BR')
-      // pt is not shipped — pt-BR must not be promoted as a base match
       expect(await setActiveLocale('pt')).toBe('en')
     })
 
     it('honors prioritized navigator.languages', async () => {
-      // First preference unsupported, second shipped — should land on French.
       expect(await setActiveLocale(['de-DE', 'fr-CA', 'en'])).toBe('fr')
     })
 
@@ -598,7 +571,6 @@ describe('i18n', () => {
     })
 
     it('matches case-insensitively per BCP-47 and returns canonical casing', () => {
-      // Older browsers / OS configs may emit lowercase region tags.
       expect(resolveSupportedLocale('pt-br')).toBe('pt-BR')
       expect(resolveSupportedLocale('PT-BR')).toBe('pt-BR')
       expect(resolveSupportedLocale('zh-tw')).toBe('zh-TW')
@@ -607,13 +579,9 @@ describe('i18n', () => {
     })
 
     it('falls back to the base tag when the full tag is unshipped', () => {
-      // de-DE → de (unshipped) → en
       expect(resolveSupportedLocale('de-DE')).toBe('en')
-      // fr-CA → fr (shipped) → fr
       expect(resolveSupportedLocale('fr-CA')).toBe('fr')
-      // ko-KR → ko (shipped) → ko
       expect(resolveSupportedLocale('ko-KR')).toBe('ko')
-      // zh-CN → zh (shipped) → zh (Simplified is the base)
       expect(resolveSupportedLocale('zh-CN')).toBe('zh')
     })
 
@@ -627,9 +595,7 @@ describe('i18n', () => {
     })
 
     it('walks a prioritized array per RFC 4647 lookup order', () => {
-      // First shipped match wins (de unshipped → fr shipped → fr).
       expect(resolveSupportedLocale(['de-DE', 'fr-CA', 'en'])).toBe('fr')
-      // Empty / all-unshipped arrays fall back to en.
       expect(resolveSupportedLocale([])).toBe('en')
       expect(resolveSupportedLocale(['de', 'nl'])).toBe('en')
     })

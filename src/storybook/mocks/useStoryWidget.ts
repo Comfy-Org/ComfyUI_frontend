@@ -9,7 +9,6 @@ import type { WidgetStateInit } from '@comfyorg/graph-model/widgetState'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 
-/** Registers a story's widget under a graph of its own until the story unmounts. */
 export function useStoryWidget<
   TValue extends WidgetValue,
   TOptions extends IWidgetOptions

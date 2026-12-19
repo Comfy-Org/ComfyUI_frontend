@@ -47,9 +47,6 @@ const taskIdToKey = (id: string | number | undefined) => {
   return key.length ? key : null
 }
 
-/**
- * Returns localized Today/Yesterday (capitalized) or localized Mon DD.
- */
 const dateLabelForTimestamp = (
   ts: number,
   locale: string,
@@ -97,9 +94,6 @@ function progressFills(
   }
 }
 
-/**
- * Builds the reactive job list, filters, and grouped view for the queue overlay.
- */
 export function useJobList() {
   const { t, locale } = useI18n()
   const queueStore = useQueueStore()

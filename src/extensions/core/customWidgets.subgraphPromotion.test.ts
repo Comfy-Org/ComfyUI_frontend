@@ -14,11 +14,6 @@ import { graphToPrompt } from '@/utils/executionUtil'
 
 import { customWidgetsExtension } from './customWidgets'
 
-// Regression coverage for https://github.com/Comfy-Org/ComfyUI/issues/15060
-// (FE-1456): once a Custom Combo node's `choice` widget is promoted through
-// a subgraph boundary (ADR-SUBGRAPH-PROMOTION-0009 link-only promotion), the hidden `index`
-// widget must resolve the current *host* value, not the frozen interior
-// widget value.
 const TEST_CUSTOM_COMBO_TYPE = 'test/CustomComboSubgraphPromotion'
 const TEST_CUSTOM_COMBO_UNCONVERTED_TYPE =
   'test/CustomComboUnconvertedSubgraphPromotion'
@@ -41,9 +36,6 @@ class TestCustomComboNode extends LGraphNode {
   }
 }
 
-// Unlike `TestCustomComboNode`, `choice` here has no backing input -- the
-// widget-to-input conversion this extension relies on to resolve a
-// promoted value never happened, matching a fresh, never-promoted node.
 class TestCustomComboNodeWithoutInput extends LGraphNode {
   static override title = 'CustomCombo'
 
@@ -122,16 +114,11 @@ describe('CustomCombo index widget after subgraph promotion', () => {
       )
       if (!hostInput?.widgetId) throw new Error('Missing promoted host input')
 
-      // Change the value via the promoted host widget only -- the
-      // interior `choice` widget's own value is intentionally left
-      // untouched, mirroring how a SubgraphNode's promoted widget is
-      // edited from outside the subgraph.
       useWidgetValueStore().setValue(hostInput.widgetId, 'four')
 
       const { output } = await graphToPrompt(rootGraph)
       const promptInputs = output[`${host.id}:${comboNode.id}`].inputs
 
-      // "four" is index 3 of ["one", "two", "three", "four"].
       expect(promptInputs.index).toBe(3)
     } finally {
       appWithRootGraph.rootGraphInternal = previousRootGraph
@@ -159,7 +146,6 @@ describe('CustomCombo index widget after subgraph promotion', () => {
       const { output } = await graphToPrompt(rootGraph)
       const promptInputs = output[comboNode.id].inputs
 
-      // "two" is index 1 of ["one", "two", "three"].
       expect(promptInputs.index).toBe(1)
     } finally {
       appWithRootGraph.rootGraphInternal = previousRootGraph

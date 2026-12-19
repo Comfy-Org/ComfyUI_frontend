@@ -137,9 +137,6 @@ const processGltfFileBuffer = (buffer: ArrayBuffer): ComfyMetadata => {
   return extractComfyMetadata(parsedJson)
 }
 
-/**
- * Extract ComfyUI metadata from a GLTF binary file (GLB)
- */
 export async function getGltfBinaryMetadata(
   file: File
 ): Promise<ComfyMetadata> {

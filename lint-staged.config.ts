@@ -2,8 +2,6 @@ import path from 'node:path'
 
 import { isEslintFile } from './scripts/eslintScope.ts'
 
-// lint-staged calls this config once per concurrent chunk in one process.
-// Claim each fixed-scope command once so only its first matching chunk runs it.
 const claimed = new Set<string>()
 
 function repoWide(command: string) {
@@ -67,16 +65,11 @@ function lintCommands(codeFiles: string[], styleFiles: string[]) {
   ]
 }
 
-// enforce-canonical-classes pays a ~4.5 s Tailwind warm-up in every ESLint
-// process; the CI lint job runs it with --fix and commits the result instead.
-// Reporting unused directives must stay off, or --fix would strip the
-// directives that silence the rule in the full run.
 const skipCanonicalClasses = [
   "--rule 'better-tailwindcss/enforce-canonical-classes: off'",
   '--report-unused-disable-directives-severity off'
 ].join(' ')
 
-// Directories outside the root program, each with its own tsconfig.
 const standaloneTypecheckScripts = {
   'browser_tests/': 'typecheck:browser',
   'scripts/': 'typecheck:scripts',
@@ -84,7 +77,6 @@ const standaloneTypecheckScripts = {
   'apps/billing-web/': 'typecheck:billing-web'
 }
 
-// The root program consumes these, so a package change also rechecks the root.
 const packageTypecheckScripts = {
   'packages/account-core/': 'typecheck:account-core',
   'packages/account-ui/': 'typecheck:account-ui',

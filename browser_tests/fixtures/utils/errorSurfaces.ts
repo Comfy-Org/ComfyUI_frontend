@@ -87,10 +87,6 @@ export async function trackVisibleErrors(page: Page): Promise<void> {
   trackedPages.add(page)
 }
 
-// The app's user-visible error surfaces. A regression run is green only if a
-// human looking at the screen would see zero errors - not merely a clean
-// console. The harness self-check asserts the overlay IS visible after a
-// forced execution error, so these selectors are permanently proven live.
 export function errorSurfaces(page: Page): Record<string, Locator> {
   return {
     errorOverlay: page.getByTestId(TestIds.dialogs.errorOverlay),
@@ -115,8 +111,6 @@ async function surfaceTexts(
   }
 }
 
-// The suite's central invariant: a regression run is green only if every
-// user-visible error surface is empty at the caller's readiness boundary.
 export async function expectNoVisibleErrors(
   page: Page,
   context: string

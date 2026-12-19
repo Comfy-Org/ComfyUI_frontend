@@ -17,8 +17,6 @@ import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 
 vi.mock(import('@/scripts/app'))
 
-// Real LGraphNode instances so the production isLGraphNode (instanceof) guard runs
-// unmodified — the node accessors filter selectedItems with the real predicate.
 const makeNode = (mode: LGraphEventMode, id = 1): LGraphNode => {
   const node = new LGraphNode('Test')
   node.id = toNodeId(id)
@@ -37,8 +35,6 @@ const makeSubgraphNode = (
       subgraph: { nodes: children }
     }
   )
-
-// Mock Positionable objects
 
 class MockNode implements Positionable {
   pos: [number, number]
@@ -84,14 +80,10 @@ describe('useSelectedLiteGraphItems', () => {
     canvasStore = useCanvasStore()
     app.canvas.selected_nodes = {}
 
-    // markRaw so the spied getter's return is not reactive-wrapped by the Pinia
-    // store proxy — production reads a shallowRef, so nodes stay raw references.
     mockCanvas = markRaw({
       selectedItems: new Set<Positionable>()
     })
 
-    // getSelectableItems reads getCanvas(); the node accessors read canvasStore.canvas.
-    // Point both at the same mock canvas.
     vi.spyOn(canvasStore, 'getCanvas').mockReturnValue(
       mockCanvas as ReturnType<typeof canvasStore.getCanvas>
     )
@@ -210,7 +202,6 @@ describe('useSelectedLiteGraphItems', () => {
       mockCanvas.selectedItems.add(reroute1)
       mockCanvas.selectedItems.add(reroute2)
 
-      // Even though there are 3 items total, only 1 is selectable
       expect(hasMultipleSelectableItems()).toBe(false)
     })
   })
@@ -222,7 +213,6 @@ describe('useSelectedLiteGraphItems', () => {
       const node2 = makeNode(LGraphEventMode.NEVER, 2)
       const reroute = makeReroute()
 
-      // The non-node (reroute) must be filtered out by isLGraphNode.
       mockCanvas.selectedItems = new Set([node1, reroute, node2])
 
       const selectedNodes = getSelectedNodes()
@@ -248,11 +238,8 @@ describe('useSelectedLiteGraphItems', () => {
 
       mockCanvas.selectedItems = new Set([node1, node2])
 
-      // Toggle to NEVER mode
       toggleSelectedNodesMode(LGraphEventMode.NEVER)
 
-      // node1 should change from ALWAYS to NEVER
-      // node2 should stay NEVER (since a selected node exists which is not NEVER)
       expect(node1.mode).toBe(LGraphEventMode.NEVER)
       expect(node2.mode).toBe(LGraphEventMode.NEVER)
     })
@@ -263,10 +250,8 @@ describe('useSelectedLiteGraphItems', () => {
 
       mockCanvas.selectedItems = new Set([node])
 
-      // Toggle to BYPASS mode (node is already BYPASS)
       toggleSelectedNodesMode(LGraphEventMode.BYPASS)
 
-      // Should change to ALWAYS
       expect(node.mode).toBe(LGraphEventMode.ALWAYS)
     })
 
@@ -308,7 +293,7 @@ describe('useSelectedLiteGraphItems', () => {
       mockCanvas.selectedItems = new Set([subgraphNode, regularNode])
 
       const selectedNodes = getSelectedNodes()
-      expect(selectedNodes).toHaveLength(4) // subgraphNode + 2 sub nodes + regularNode
+      expect(selectedNodes).toHaveLength(4)
       expect(selectedNodes).toContain(subgraphNode)
       expect(selectedNodes).toContain(regularNode)
       expect(selectedNodes).toContain(subNode1)
@@ -324,18 +309,13 @@ describe('useSelectedLiteGraphItems', () => {
 
       mockCanvas.selectedItems = new Set([subgraphNode, regularNode])
 
-      // Toggle to NEVER mode
       toggleSelectedNodesMode(LGraphEventMode.NEVER)
 
-      // Selected nodes follow standard toggle logic:
-      // subgraphNode: ALWAYS -> NEVER (since ALWAYS != NEVER)
       expect(subgraphNode.mode).toBe(LGraphEventMode.NEVER)
-      // regularNode: BYPASS -> NEVER (since BYPASS != NEVER)
       expect(regularNode.mode).toBe(LGraphEventMode.NEVER)
 
-      // Subgraph children do not change state
-      expect(subNode1.mode).toBe(LGraphEventMode.ALWAYS) // was ALWAYS, stays ALWAYS
-      expect(subNode2.mode).toBe(LGraphEventMode.NEVER) // was NEVER, stays NEVER
+      expect(subNode1.mode).toBe(LGraphEventMode.ALWAYS)
+      expect(subNode2.mode).toBe(LGraphEventMode.NEVER)
     })
 
     it('toggleSelectedNodesMode should toggle to ALWAYS when subgraph is already in target mode', () => {
@@ -344,18 +324,15 @@ describe('useSelectedLiteGraphItems', () => {
       const subNode2 = makeNode(LGraphEventMode.BYPASS, 12)
       const subgraphNode = makeSubgraphNode([subNode1, subNode2], {
         id: 1,
-        mode: LGraphEventMode.NEVER // Already in NEVER mode
+        mode: LGraphEventMode.NEVER
       })
 
       mockCanvas.selectedItems = new Set([subgraphNode])
 
-      // Toggle to NEVER mode (but subgraphNode is already NEVER)
       toggleSelectedNodesMode(LGraphEventMode.NEVER)
 
-      // Selected subgraph should toggle to ALWAYS (since it was already NEVER)
       expect(subgraphNode.mode).toBe(LGraphEventMode.ALWAYS)
 
-      // All children should be unchanged
       expect(subNode1.mode).toBe(LGraphEventMode.ALWAYS)
       expect(subNode2.mode).toBe(LGraphEventMode.BYPASS)
     })
@@ -367,7 +344,6 @@ describe('useSelectedLiteGraphItems', () => {
       const legacyOnly = makeNode(LGraphEventMode.ALWAYS, 99)
 
       mockCanvas.selectedItems = new Set([selected])
-      // A different node lives only in the legacy dict; it must be ignored.
       app.canvas.selected_nodes = { '0': legacyOnly }
 
       const selectedNodes = getSelectedNodes()
@@ -400,19 +376,16 @@ describe('useSelectedLiteGraphItems', () => {
       expect(hasSelectableItems()).toBe(false)
       expect(hasMultipleSelectableItems()).toBe(false)
 
-      // Add first node
       mockCanvas.selectedItems.add(node1)
       expect(hasSelectableItems()).toBe(true)
       expect(hasMultipleSelectableItems()).toBe(false)
       expect(getSelectableItems().size).toBe(1)
 
-      // Add second node
       mockCanvas.selectedItems.add(node2)
       expect(hasSelectableItems()).toBe(true)
       expect(hasMultipleSelectableItems()).toBe(true)
       expect(getSelectableItems().size).toBe(2)
 
-      // Remove a node
       mockCanvas.selectedItems.delete(node1)
       expect(hasSelectableItems()).toBe(true)
       expect(hasMultipleSelectableItems()).toBe(false)

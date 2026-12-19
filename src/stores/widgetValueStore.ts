@@ -47,7 +47,6 @@ interface WidgetPromotion {
   nodePath: readonly NodeId[]
 }
 
-/** A renderer the live widget demands over the one registered for its type. */
 export type WidgetRenderer = 'dom' | 'legacy'
 
 export interface WidgetRenderState {
@@ -98,21 +97,6 @@ function clearNodeScoped<T>(
   if (nodeMap.size === 0) graphMap.delete(graphId)
 }
 
-/**
- * Strips one or more leading `<subgraphUuid>:` scope prefixes (nested
- * subgraphs chain them), leaving the innermost local id.
- *
- * Only a genuine UUID segment counts as a scope prefix. A bare `NodeId` can
- * itself legally contain colons for reasons that have nothing to do with
- * subgraph scoping — e.g. `insert_workflow`'s remapped ids
- * (`insert:<opId>:root:node:<originalId>`, comfy-multi-player's `remap.ts`).
- * The old unconditional "strip to the last colon" collapsed such an id down
- * to its trailing segment, which is not how it was registered, so every
- * widget lookup keyed on it came back empty (PM-1580: agent-inserted nodes
- * materialize with correct positions/types/links but render with no
- * widgets). Stopping as soon as the next segment fails the UUID check keeps
- * the rest of a non-scoped id intact.
- */
 export function stripGraphPrefix(scopedId: SerializedNodeId): NodeId | null {
   let rest = String(scopedId)
   let separatorIndex = rest.indexOf(':')
@@ -197,7 +181,6 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     return value
   }
 
-  /** Returns the saved value for `widget`, converted to its value type. */
   function getRestoredWidgetValue(
     graphId: UUID,
     nodeId: NodeId,
@@ -284,10 +267,6 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     if (order.length === 0) graphOrders.delete(nodeId)
   }
 
-  /**
-   * @returns The existing state for the same widget type, replacement state
-   * for a different type, or `undefined` for an invalid widget ID.
-   */
   function registerWidget<
     TValue extends WidgetValue = WidgetValue,
     TType extends string = string,
@@ -298,7 +277,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     renderState?: WidgetRenderState,
     visibility?: WidgetVisibilityComponent
   ): WidgetState<TValue, TType, TOptions> | undefined
-  // fallow-ignore-next-line complexity -- existing overload implementation moved upward after this PR removes obsolete mutation-context bookkeeping.
+  // fallow-ignore-next-line complexity
   function registerWidget(
     widgetId: WidgetId,
     init: WidgetStateInit,
@@ -371,7 +350,6 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     const { graphId } = parseWidgetId(widgetId)
     return graphWidgets.value.get(graphId)?.get(widgetId)?.render
   }
-  /** Writes the given render facts for a widget, skipping the write when none changed. */
   function setWidgetRenderFacts(
     widgetId: WidgetId,
     facts: Partial<WidgetRenderState>
@@ -400,7 +378,6 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     return true
   }
 
-  /** Sets a widget to a saved value, converted to the widget's value type. */
   function restoreValue(widgetId: WidgetId, saved: WidgetValue): boolean {
     const state = getWidget(widgetId)
     if (!state) return false
@@ -409,12 +386,6 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     return true
   }
 
-  /**
-   * Announces a newly created widget's current value as a `set_widget`
-   * intent. Registration alone announces nothing, so a widget a local edit
-   * creates (a new DynamicGroup row) would otherwise reach the document only
-   * if its value later changes.
-   */
   function announceValue(widgetId: WidgetId): void {
     const state = getWidget(widgetId)
     if (!state) return
@@ -535,12 +506,6 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     })
   }
 
-  /**
-   * Merges a requested widget order against the ids already tracked for the
-   * node: the request is filtered to tracked ids, then any tracked id the
-   * request omitted is appended. Tracked ids are never dropped here — only
-   * {@link removeNodeWidgetOrder} removes an id from the order.
-   */
   function reconcileNodeWidgetOrder(
     graphId: UUID,
     localNodeId: NodeId,

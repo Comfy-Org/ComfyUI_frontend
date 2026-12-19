@@ -1,15 +1,3 @@
-/**
- * The top-up command: one credit purchase mapped onto the shared billing
- * lifecycle. This module owns the request and response shapes and nothing
- * else — the status-read gate, single-flight, polling, routing, the pointer,
- * failure meaning, and telemetry all come from the lifecycle it runs on.
- *
- * The result is a command-level union rather than an extension of
- * `BillingErrorCode`: what a top-up can conclude (refused by capability,
- * declined by the provider, not available on this backend) is the command's
- * own vocabulary, and the terminal operation is embedded whenever one was
- * observed so a host reads the coded decline and recovery action from it.
- */
 import type {
   CreateTopupCheckoutRequest,
   ErrorResponse,
@@ -53,21 +41,12 @@ import { readValidatedBillingResponse } from './sharedRead'
 import { wireCents } from './wireCents'
 
 export const TOPUP_ROUTE = '/billing/topup'
-/**
- * The hosted variant: a provider-hosted Checkout session with no operation to
- * observe. The purchase happens on the returned page and the credits land
- * through a webhook, so completion is the host's return plus a balance watch.
- */
 export const TOPUP_CHECKOUT_ROUTE = '/billing/topup/checkout'
-/** A read the backend shapes as a POST: nothing is charged or reserved. */
 export const TOPUP_QUOTE_ROUTE = '/billing/topup/quote'
-/** Pay once with a new card or an explicitly chosen saved card; an older backend answers 404. */
 export const INTERACTIVE_TOPUP_ROUTE = '/billing/topup/interactive'
 
-/** The server-owned purchase a Cloud Continue opens and every in-page Pay goes through. */
 export const TOPUP_PURCHASES_ROUTE = '/billing/topup/purchases'
 
-/** The server's own server code for an amount it will not sell. */
 const INVALID_AMOUNT_SERVER_CODE = 'INVALID_AMOUNT'
 
 const TopupQuoteSchema = zTopupQuoteResponse.extend({
@@ -76,24 +55,16 @@ const TopupQuoteSchema = zTopupQuoteResponse.extend({
   balance_after_credits: wireCents.optional()
 })
 
-/** The server's balance once this top-up lands, and whether runs stay paused at it. */
 export interface TopupBalanceAfter {
   readonly credits: number
   readonly runsPaused: boolean
 }
 
-/**
- * What the server says an amount buys. `credits` is the server's display
- * count; `expiresAt` is when the grant would lapse, which the server may
- * move, so a host never states the expiry policy itself.
- */
 export interface TopupQuote {
   readonly amountCents: number
   readonly credits: number
   readonly expiresAt: string
-  /** The provider configuration a pay-once card form mounts with; absent when the server configured none. */
   readonly paymentMethodConfigurationId?: string
-  /** Absent when the server could not read the balance. */
   readonly balanceAfter?: TopupBalanceAfter
 }
 
@@ -108,7 +79,6 @@ export interface QuoteTopupInput {
   readonly signal?: AbortSignal
 }
 
-/** The one coded error body this command acts on; every other code stays a `BillingFailure`. */
 const NO_PAYMENT_METHOD_SERVER_CODE = 'NO_PAYMENT_METHOD'
 
 type OperationIn<P extends BillingOperationState['phase']> = Extract<
@@ -119,11 +89,6 @@ type OperationIn<P extends BillingOperationState['phase']> = Extract<
 export interface TopupSucceeded {
   readonly status: 'ok'
   readonly operation: OperationIn<'succeeded'>
-  /**
-   * True once the balance read after settlement exceeds the one read before
-   * the command. False is "payment received, credits pending": the purchase
-   * settled and the balance has not caught up, or no baseline was readable.
-   */
   readonly creditsReconciled: boolean
 }
 
@@ -132,20 +97,17 @@ export interface TopupDeclined {
   readonly operation: FailedBillingOperation
 }
 
-/** The lifecycle stopped observing without a verdict; the id is the host's handle to support. */
 export interface TopupUnsettled {
   readonly status: 'unsettled'
   readonly operation: OperationIn<'timed_out' | 'reconciliation_needed'>
 }
 
-/** The server resolved `can_top_up` false for this scope; nothing was sent. */
 export interface TopupDenied {
   readonly status: 'error'
   readonly code: 'ACCESS_DENIED'
   readonly denial?: CapabilityDenialReason
 }
 
-/** The top-up route is not deployed on this backend. */
 export interface TopupNotAvailable {
   readonly status: 'error'
   readonly code: 'NOT_AVAILABLE'
@@ -176,25 +138,15 @@ export type TopupResult =
   | TopupUnsettled
   | TopupFailure
 
-/** The return URL fails the generated request contract; nothing was sent. */
 export interface TopupInvalidReturnUrl {
   readonly status: 'error'
   readonly code: 'INVALID_RETURN_URL'
 }
 
-/**
- * A hosted Checkout session the host now sends the customer to. There is no
- * operation and none is invented: the host executes its `OpenUrlMode` on
- * `url`, and on return arms `createBalanceWatch` with `baselineMicros` to
- * learn that the credits landed.
- */
 export interface HostedTopupCheckout {
   readonly status: 'ok'
-  /** The provider-hosted Checkout page; https only. */
   readonly url: string
-  /** The provider's session id, for support and log correlation. */
   readonly sessionId?: string
-  /** The balance read before the session was created; absent when that read failed. */
   readonly baselineMicros?: number
 }
 
@@ -217,23 +169,16 @@ export interface CarriedBalanceCheckoutBinding {
 export interface CreateHostedTopupCheckoutInput {
   readonly carriedBalance?: CarriedBalanceCheckoutBinding
   readonly amountCents: number
-  /** Where the provider returns the customer; the backend allowlists its origin. */
   readonly returnUrl: string
-  /** Turns auto top-up on once this purchase is paid; the checkout read reports the outcome. */
   readonly autoTopUp?: TopupAutoTopUpSettings
   readonly signal?: AbortSignal
 }
 
 export interface CreateTopupCheckoutInput {
   readonly amountCents: number
-  /**
-   * Releases the capability read and the POST. Once the operation is adopted
-   * the lifecycle owns it, and the wait follows it to a terminal state.
-   */
   readonly signal?: AbortSignal
 }
 
-/** Exactly one payment authority: a new card's confirmation token, or a saved card the customer chose. */
 export type InteractiveTopupPayment =
   | { readonly confirmationToken: string; readonly returnUrl: string }
   | { readonly savedPaymentMethodId: string }
@@ -241,11 +186,8 @@ export type InteractiveTopupPayment =
 export interface CreateInteractiveTopupInput {
   readonly amountCents: number
   readonly payment: InteractiveTopupPayment
-  /** Turns auto top-up on with this purchase when present. */
   readonly autoTopUp?: TopupAutoTopUpSettings
-  /** The caller's key for this purchase, resent unchanged while its outcome is unresolved. */
   readonly idempotencyKey: string
-  /** The server-owned purchase this Pay attempts; the server admits one successful charge per purchase. */
   readonly purchaseId?: string
   readonly signal?: AbortSignal
 }
@@ -256,7 +198,6 @@ export interface CreateTopupPurchaseInput {
   readonly signal?: AbortSignal
 }
 
-/** A server-owned purchase as Cloud reports it; `billingOpId` is its latest payment attempt. */
 export interface TopupPurchaseState {
   readonly purchaseId: string
   readonly status: TopupPurchase['status']
@@ -272,31 +213,18 @@ export interface TopupCommandOptions {
   readonly lifecycle: Pick<BillingOperationLifecycle, 'begin' | 'settled'>
   readonly capabilities: Pick<CapabilitiesReader, 'read' | 'invalidate'>
   readonly credits: Pick<CreditsReader, 'read'>
-  /** One key per POST attempt: the backend dedupes on it and the transport replays a 401 under it. */
   readonly idempotencyKey?: () => string
 }
 
 export interface TopupCommand {
-  /**
-   * Quotes an amount without starting anything. It does not check the plan
-   * tier or the payment method, so a quote does not promise the top-up will
-   * go through.
-   */
   quoteTopup: (input: QuoteTopupInput) => Promise<TopupQuoteResult>
   createTopupCheckout: (input: CreateTopupCheckoutInput) => Promise<TopupResult>
-  /** Pays once with the given authority; never saves the card or changes the default. */
   createInteractiveTopup: (
     input: CreateInteractiveTopupInput
   ) => Promise<TopupResult>
-  /**
-   * The route Workshop and Platform ship on today. Unlike
-   * `createTopupCheckout` it resolves as soon as the session exists, because
-   * nothing about the purchase can be observed until the customer returns.
-   */
   createHostedTopupCheckout: (
     input: CreateHostedTopupCheckoutInput
   ) => Promise<HostedTopupCheckoutResult>
-  /** Opens a purchase that supersedes the caller's earlier unpaid ones in this workspace. */
   createTopupPurchase: (
     input: CreateTopupPurchaseInput
   ) => Promise<TopupPurchaseResult>

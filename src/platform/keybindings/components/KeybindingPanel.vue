@@ -171,7 +171,6 @@ async function initPresets() {
 
 onMounted(() => initPresets())
 
-// "..." menu entries (teleported to header)
 async function saveAsNewPreset() {
   await presetService.promptAndSaveNewPreset()
   refreshPresetList()

@@ -5,21 +5,12 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { AssetsHelper, createMockJob } from '@e2e/fixtures/helpers/AssetsHelper'
 import type { JobDetail } from '@comfyorg/api-client/jobs/jobTypes'
 
-/**
- * Expanded folder view must drop output records that resolve to the same
- * composite `${nodeId}-${subfolder}-${filename}` key; otherwise Vue's keyed
- * v-for in VirtualGrid collides and one asset visibly duplicates its
- * neighbours while scrolling.
- */
-
 const STACK_JOB_ID = '00000000-0000-4000-a000-000000000001'
 const COVER_NODE_ID = '9'
 const COVER_FILENAME = 'cover_00001_.png'
 const DUPLICATE_FILENAME = 'duplicate_00002_.png'
 const DISTINCT_FILENAMES = ['distinct_00003_.png', 'distinct_00004_.png']
 
-// 5 records: 1 cover + 2 distinct + 2 sharing DUPLICATE_FILENAME.
-// 4 unique composite keys expected after dedupe.
 const STACK_JOB_OUTPUTS = [
   { filename: COVER_FILENAME, subfolder: '', type: 'output' as const },
   ...DISTINCT_FILENAMES.map((filename) => ({

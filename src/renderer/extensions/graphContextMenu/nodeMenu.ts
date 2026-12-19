@@ -46,12 +46,10 @@ export type NodeMenuItemId =
   | Exclude<NodeMenuEntry, typeof WIDGET_ITEMS>
   | `widget:${string}`
 
-/** Named groups of node menu entries, in display order, ending with the Delete group. */
 export type NodeMenuLayout = Record<string, readonly NodeMenuEntry[]> & {
   delete: readonly NodeMenuEntry[]
 }
 
-/** The node menu order of litegraph's native menu, for the litegraph renderer. */
 export const CLASSIC_NODE_MENU_SECTIONS = {
   slot: ['hideSlotLinks'],
   media: NODE_MENU_SECTIONS.media,
@@ -82,7 +80,6 @@ export const CLASSIC_NODE_MENU_SECTIONS = {
   delete: ['delete']
 } as const satisfies NodeMenuLayout
 
-/** Whether a layout entry stands for the clicked widget's items rather than one item. */
 export function isWidgetItems(
   entry: NodeMenuEntry
 ): entry is typeof WIDGET_ITEMS {

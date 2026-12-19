@@ -7,7 +7,6 @@ import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 
-/** One fake document host reached through an independently routed socket per page. */
 export class AgentSharedHostFixture {
   private readonly host: HostDoc
   private readonly sockets: AgentFollowerHostSocket[] = []

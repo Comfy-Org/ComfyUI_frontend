@@ -21,12 +21,10 @@ export function markDynamicGroupController(
   rowFieldCounts.set(widget, rowFields)
 }
 
-/** True for the hidden widget whose value is a DynamicGroup's row count. */
 export function isDynamicGroupController(widget: IBaseWidget): boolean {
   return rowFieldCounts.has(widget)
 }
 
-/** Rows `widget`'s group may hold before its row widgets exceed the budget. */
 export function dynamicGroupRowAllocationBound(widget: IBaseWidget): number {
   const fields = rowFieldCounts.get(widget)
   if (fields === undefined) return 0
@@ -36,12 +34,10 @@ export function dynamicGroupRowAllocationBound(widget: IBaseWidget): number {
   )
 }
 
-/** True while a document row count is being written to `node`. */
 export function isRemoteDynamicGroupRowWrite(node: LGraphNode): boolean {
   return remoteRowCountNode === node
 }
 
-/** Runs a document row-count write with node-scoped provenance. */
 export function applyRemoteDynamicGroupRowCount<T>(
   node: LGraphNode,
   write: () => T
@@ -55,7 +51,6 @@ export function applyRemoteDynamicGroupRowCount<T>(
   }
 }
 
-/** Whether a controller holds the row count its setter derives from `value`. */
 export function reachesDynamicGroupRowCount(
   widget: IBaseWidget,
   value: unknown
@@ -93,7 +88,6 @@ function reportRowCount(
   })
 }
 
-/** Reports a local DynamicGroup row change that left a different row count. */
 export function reportDynamicGroupRowRefusal(
   node: LGraphNode,
   operation: 'add_row' | 'remove_row',
@@ -114,7 +108,6 @@ export function reportDynamicGroupRowRefusal(
   )
 }
 
-/** Reports a remote DynamicGroup row count the live group did not reach. */
 export function reportRemoteDynamicGroupRowMismatch(
   node: LGraphNode,
   requested: unknown,

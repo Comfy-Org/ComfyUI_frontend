@@ -430,7 +430,6 @@ const {
   directory: string | null
   isAssetSupported: boolean
   canCloudImport?: boolean
-  /** Emphasize the header row (model referenced by the canvas selection). */
   highlighted?: boolean
 }>()
 

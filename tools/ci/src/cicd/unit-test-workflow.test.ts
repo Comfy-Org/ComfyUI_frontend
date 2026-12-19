@@ -12,19 +12,12 @@ const command = z
   .string()
   .parse(workflow.getIn(['jobs', 'test', 'steps', 0, 'run']))
 
-// Sharing a group across main pushes is what let one merge cancel the run
-// measuring the merge before it, which is the bug this key exists to fix.
 it('gives every main push its own concurrency group', () => {
   expect(workflow.getIn(['concurrency', 'group'])).toBe(
     "${{ github.workflow }}-unit-${{ github.ref }}-${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && github.sha || '' }}"
   )
 })
 
-// test-report downloads these by name within the same run. A 1-day
-// retention does not survive "re-run failed jobs" clicked more than a day
-// later: test-shards/test-packages keep their original (by-then-expired)
-// artifacts, so test-report fails on a missing-artifact error unrelated to
-// the PR under test (hit on frontend #22645 and #22507).
 it.for`
   job             | artifact
   ${'test-shards'}   | ${'unit-shard-${{ matrix.shard }}'}

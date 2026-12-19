@@ -45,10 +45,6 @@ export function getNodeOutputOnPos(
   }
 }
 
-/**
- * Returns the input slot index if the given position (in graph space) is on top of a node input slot.
- * A helper function - originally on the prototype of LGraphCanvas.
- */
 export function isOverNodeInput(
   node: LGraphNode,
   canvasx: number,
@@ -65,10 +61,6 @@ export function isOverNodeInput(
   return result.index
 }
 
-/**
- * Returns the output slot index if the given position (in graph space) is on top of a node output slot.
- * A helper function - originally on the prototype of LGraphCanvas.
- */
 export function isOverNodeOutput(
   node: LGraphNode,
   canvasx: number,

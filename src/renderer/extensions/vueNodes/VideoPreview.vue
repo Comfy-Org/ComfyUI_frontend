@@ -4,7 +4,6 @@
     class="video-preview flex size-full min-h-55 min-w-16 flex-col px-2"
     @keydown="handleKeyDown"
   >
-    <!-- Video Wrapper -->
     <div
       ref="videoWrapperEl"
       class="relative flex flex-1 overflow-hidden rounded-[5px] bg-node"
@@ -17,7 +16,6 @@
       @focusin="handleFocusIn"
       @focusout="handleFocusOut"
     >
-      <!-- Error State -->
       <div
         v-if="videoError"
         role="alert"
@@ -32,13 +30,11 @@
         </p>
       </div>
 
-      <!-- Loading State -->
       <Skeleton
         v-if="showLoader && !videoError"
         class="absolute inset-0 size-full"
       />
 
-      <!-- Main Video -->
       <video
         v-if="!videoError"
         ref="videoEl"
@@ -58,12 +54,10 @@
         @error="handleVideoError"
       />
 
-      <!-- Floating Action Buttons (appear on hover) -->
       <div
         v-if="isHovered || isFocused"
         class="actions absolute top-2 right-2 flex gap-2.5"
       >
-        <!-- Download Button -->
         <Button
           variant="secondary"
           size="icon"
@@ -75,7 +69,6 @@
           <i class="icon-[lucide--download]" />
         </Button>
 
-        <!-- Close Button -->
         <Button
           variant="secondary"
           size="icon"
@@ -88,7 +81,6 @@
         </Button>
       </div>
 
-      <!-- Multiple Videos Navigation -->
       <div
         v-if="hasMultipleVideos"
         class="absolute inset-x-2 bottom-2 flex justify-center gap-1"
@@ -146,9 +138,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { cn } from '@comfyorg/tailwind-utils'
 
 interface VideoPreviewProps {
-  /** Array of video URLs to display */
-  readonly imageUrls: readonly string[] // Named imageUrls for consistency with parent components
-  /** Optional node ID for context-aware actions */
+  readonly imageUrls: readonly string[]
   readonly nodeId?: NodeId
 }
 
@@ -159,7 +149,6 @@ const HAVE_METADATA = 1
 const { t } = useI18n()
 const nodeOutputStore = useNodeOutputStore()
 
-// Component state
 const currentIndex = ref(0)
 const isHovered = ref(false)
 const isFocused = ref(false)
@@ -173,15 +162,12 @@ let stallReportedUrl: string | undefined
 const videoWrapperEl = ref<HTMLDivElement>()
 const videoEl = ref<HTMLVideoElement>()
 
-// Computed values
 const currentVideoUrl = computed(() => props.imageUrls[currentIndex.value])
 const hasMultipleVideos = computed(() => props.imageUrls.length > 1)
 
-// Watch for URL changes and reset state
 watch(
   () => props.imageUrls,
   (newUrls, oldUrls) => {
-    // Only reset state if URLs actually changed (not just array reference)
     const urlsChanged =
       !oldUrls ||
       newUrls.length !== oldUrls.length ||
@@ -189,12 +175,10 @@ watch(
 
     if (!urlsChanged) return
 
-    // Reset current index if it's out of bounds
     if (currentIndex.value >= newUrls.length) {
       currentIndex.value = 0
     }
 
-    // Reset loading and error states when URLs change
     actualDimensions.value = null
     videoError.value = false
     showLoader.value = newUrls.length > 0
@@ -202,7 +186,6 @@ watch(
   { immediate: true }
 )
 
-// Event handlers
 const handleVideoLoad = (event: Event) => {
   if (!event.target || !(event.target instanceof HTMLVideoElement)) return
   const video = event.target

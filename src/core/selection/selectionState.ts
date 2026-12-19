@@ -7,7 +7,6 @@ import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 const selectableKindSchema = z.enum(['node', 'group', 'reroute', 'io'])
 export type SelectableKind = z.infer<typeof selectableKindSchema>
 
-/** `kind:id` identity of one selectable canvas item within a graph scope. */
 export type SelectableKey = `${SelectableKind}:${string}` & {
   readonly __brand: 'SelectableKey'
 }

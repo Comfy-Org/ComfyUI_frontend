@@ -9,10 +9,6 @@ import { isCanvasGestureWheel } from '@/base/wheelGestures'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
-/**
- * Composable for handling canvas interactions from Vue components.
- * This provides a unified way to forward events to the LiteGraph canvas.
- */
 export function useCanvasInteractions() {
   const settingStore = useSettingStore()
   const canvasStore = useCanvasStore()
@@ -21,19 +17,8 @@ export function useCanvasInteractions() {
     () => settingStore.get('Comfy.Canvas.NavigationMode') === 'standard'
   )
 
-  /**
-   * Whether Vue node components should handle pointer events.
-   * Returns false when canvas is in read-only/panning mode (e.g., space key held for panning).
-   */
   const shouldHandleNodePointerEvents = computed(() => !canvasStore.isReadOnly)
 
-  /**
-   * Returns true if the wheel event target is inside an element that should
-   * capture wheel events AND that element (or a descendant) currently has focus.
-   *
-   * This allows two-finger panning to continue over inputs until the user has
-   * actively focused the widget, at which point the widget can consume scroll.
-   */
   const wheelCapturedByFocusedElement = (event: WheelEvent): boolean => {
     const target = event.target as HTMLElement | null
     const captureElement = target?.closest('[data-capture-wheel="true"]')
@@ -42,40 +27,20 @@ export function useCanvasInteractions() {
     return !!(captureElement && active && captureElement.contains(active))
   }
 
-  /**
-   * Forward to canvas when the event is not consumed by a focused widget,
-   * or when it is a canvas gesture (which must override widget consumption
-   * to prevent destructive browser defaults).
-   */
   const shouldForwardWheelEvent = (event: WheelEvent): boolean =>
     !wheelCapturedByFocusedElement(event) || isCanvasGestureWheel(event)
 
-  /**
-   * Handles wheel events from UI components that should be forwarded to canvas
-   * when appropriate (e.g., Ctrl+wheel for zoom, two-finger pan in standard
-   * mode; all wheel events in legacy mode).
-   */
   const handleWheel = (event: WheelEvent) => {
     if (!shouldForwardWheelEvent(event)) return
 
-    // In standard mode, only canvas gestures (zoom/pan) are forwarded;
-    // vertical wheel falls through so the document/widget scrolls normally.
-    // The re-check is intentional and NOT redundant with shouldForwardWheelEvent:
-    // that function also returns true for unfocused vertical wheel (its
-    // `!wheelCapturedByFocusedElement` branch), which here must stay native.
     if (isStandardNavMode.value) {
       if (isCanvasGestureWheel(event)) forwardEventToCanvas(event)
       return
     }
 
-    // In legacy mode, all forwardable wheel events go to canvas for zoom/pan.
     forwardEventToCanvas(event)
   }
 
-  /**
-   * Handles pointer events from media elements that should potentially
-   * be forwarded to canvas (e.g., space+drag for panning)
-   */
   const forwardMiddlePointerIfNeeded = (
     event: PointerEvent,
     isMiddleInput: (event: PointerEvent) => boolean
@@ -111,13 +76,9 @@ export function useCanvasInteractions() {
     handleLeftButtonReadOnlyPointer(event)
   }
 
-  /**
-   * Forwards an event to the LiteGraph canvas
-   */
   const forwardEventToCanvas = (
     event: WheelEvent | PointerEvent | MouseEvent
   ) => {
-    // Honor wheel capture only when the element is focused
     if (event instanceof WheelEvent && !shouldForwardWheelEvent(event)) return
 
     const canvasEl = canvasStore.canvas?.canvas

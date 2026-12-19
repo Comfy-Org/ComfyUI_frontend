@@ -113,7 +113,6 @@ export function canvasRerouteRepair(graph: LGraph) {
   )
 }
 
-/** Converts every eligible Reroute node in the workflow while it loads and reports what changed. */
 export function convertRerouteNodesOnLoad(rootGraph: LGraph): void {
   const outcomes = [rootGraph, ...rootGraph.subgraphs.values()].map((graph) =>
     convertPlanned(graph, planRerouteNodeConversion(graph, graph.nodes))

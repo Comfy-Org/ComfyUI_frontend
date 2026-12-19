@@ -21,15 +21,6 @@ const assetExportRoutePattern = '**/api/assets/export'
 const inputFilesRoutePattern = /\/internal\/files\/input(?:\?.*)?$/
 const historyRoutePattern = /\/api\/history$/
 
-/**
- * Media kinds supported by the assets sidebar filter UI. The string values
- * match what the backend stores on `preview_output.mediaType` (`images` is
- * intentionally plural to match existing API conventions; the others are
- * singular as emitted by `useMediaAssetGalleryStore`).
- *
- * The sidebar filter ultimately matches on the filename extension, so the
- * fixture also picks an extension-appropriate filename for each kind.
- */
 type MediaKindFixture = 'images' | 'video' | 'audio' | '3D'
 
 const DEFAULT_EXTENSION: Record<MediaKindFixture, string> = {
@@ -39,15 +30,9 @@ const DEFAULT_EXTENSION: Record<MediaKindFixture, string> = {
   '3D': 'glb'
 }
 
-/** Factory to create a mock completed job with preview output. */
 export function createMockJob(
   overrides: Partial<RawJobListItem> & {
     id: string
-    /**
-     * Optional shorthand to set both `preview_output.mediaType` and an
-     * extension-appropriate filename. Ignored when `preview_output` is also
-     * supplied via `overrides`.
-     */
     mediaKind?: MediaKindFixture
   }
 ): RawJobListItem {
@@ -74,7 +59,6 @@ export function createMockJob(
   }
 }
 
-/** Create multiple mock jobs with sequential IDs and staggered timestamps. */
 export function createMockJobs(
   count: number,
   baseOverrides?: Partial<RawJobListItem>
@@ -321,12 +305,6 @@ export class AssetsHelper {
     await this.page.route(inputFilesRoutePattern, this.inputFilesRouteHandler)
   }
 
-  /**
-   * Mock the POST /api/history endpoint used for deleting history items.
-   * On receiving a `{ delete: [id] }` payload, removes matching jobs from
-   * the in-memory mock state so subsequent /api/jobs fetches reflect the
-   * deletion.
-   */
   async mockDeleteHistory(): Promise<void> {
     if (this.deleteHistoryRouteHandler) return
 

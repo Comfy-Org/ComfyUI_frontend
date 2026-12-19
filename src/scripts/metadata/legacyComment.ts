@@ -28,7 +28,6 @@ const parseBlob = (comment: string): LegacyCommentBlob | null => {
   }
 }
 
-/** Old VHS stored `prompt` as a JSON string inside the JSON comment. */
 const readField = <T extends object>(
   value: T | string | undefined
 ): T | undefined => {
@@ -43,11 +42,6 @@ const readField = <T extends object>(
   }
 }
 
-/**
- * Reads the workflow and prompt out of a `comment` tag that holds the whole
- * metadata dict as one JSON object, as VideoHelperSuite's Video Combine wrote
- * MP4/WebM/MKV outputs before January 2026.
- */
 export function getFromLegacyComment(comment: string): ComfyMetadata {
   const blob = parseBlob(comment)
   if (!blob) return {}
@@ -60,10 +54,6 @@ export function getFromLegacyComment(comment: string): ComfyMetadata {
   return metadata
 }
 
-/**
- * Fills `workflow`/`prompt` from a legacy JSON `comment` when the file has
- * neither under its own key. Files that do carry the keys are left alone.
- */
 export function withLegacyCommentFallback(
   metadata: ComfyMetadata,
   comment: unknown

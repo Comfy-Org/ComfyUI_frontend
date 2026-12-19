@@ -18,11 +18,6 @@ function tokenize(input: string): Token[] | undefined {
   return tokens
 }
 
-/**
- * Evaluates a basic arithmetic expression string containing
- * `+`, `-`, `*`, `/`, `%`, parentheses, and decimal numbers.
- * Returns `undefined` for empty or malformed input.
- */
 export function evaluateMathExpression(input: string): number | undefined {
   const tokenized = tokenize(input)
   if (!tokenized || tokenized.length === 0) return undefined

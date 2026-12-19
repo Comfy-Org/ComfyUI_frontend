@@ -8,16 +8,6 @@ test.describe(
   'Agent composer placeholder reset (PM-1331)',
   { tag: '@cloud' },
   () => {
-    // PM-1331 (child of PM-1330): removing a node's reference chip from an
-    // otherwise-empty composer never brings the placeholder back.
-    // `insertComposerReference` (composerPrompt.ts) pads `prompt.text` with a
-    // literal space on first insert into an empty draft; `setNodes()` /
-    // `removeReference()` (agentComposerStore.ts) filter `references` on
-    // removal but leave `text` untouched, so the leftover space survives.
-    // The placeholder guard in Composer.vue
-    // (`!composer.draft.value && !composer.prompt.value.references.length`)
-    // then never re-shows the placeholder, because `draft.value` is a
-    // non-empty (but invisible) string.
     test.use({ objectInfo: 'server' })
 
     test('restores the placeholder after removing the only node reference from an empty composer', async ({

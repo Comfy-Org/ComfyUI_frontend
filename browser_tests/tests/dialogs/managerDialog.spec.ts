@@ -40,7 +40,6 @@ type RegistryNodePack = RegistryComponents['schemas']['Node']
 
 function measureGridOverflow(panelElement: HTMLElement) {
   const panel = panelElement.getBoundingClientRect()
-  // `overflow: hidden` clips at the padding box, inside the panel's border.
   const clipEdge =
     panel.left + panelElement.clientLeft + panelElement.clientWidth
   const overflowPx = (element: Element) =>
@@ -604,8 +603,6 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
       )
     })
 
-    // 3440 is the reported regression; 2560 sits below the 3000px breakpoint
-    // and guards the widths that already laid out correctly.
     for (const width of [2560, 3440]) {
       test(`Results grid stays inside the dialog panel at ${width}px`, async ({
         comfyPage

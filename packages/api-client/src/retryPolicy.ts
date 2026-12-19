@@ -15,7 +15,6 @@ export const DEFAULT_RETRY_POLICY: RetryPolicy = {
   retrySignInRefusal: false
 }
 
-/** Sends once: for callers that already retry on their own backoff. */
 export const NO_RETRY_POLICY: RetryPolicy = {
   ...DEFAULT_RETRY_POLICY,
   maxAttempts: 1
@@ -43,14 +42,12 @@ export function canRetryMethod(
   return policy.retryNonIdempotent || isIdempotentMethod(method)
 }
 
-/** `policy`, also sending a write once more after a sign-in check refusal. */
 export function withSignInRefusalRetry(
   policy: RetryPolicy = DEFAULT_RETRY_POLICY
 ): RetryPolicy {
   return { ...policy, retrySignInRefusal: true }
 }
 
-/** Whether a sign-in check refusal is the only answer that can resend `method`. */
 export function canRetrySignInRefusal(
   method: string,
   policy: RetryPolicy = DEFAULT_RETRY_POLICY
@@ -58,7 +55,6 @@ export function canRetrySignInRefusal(
   return policy.retrySignInRefusal && !canRetryMethod(method, policy)
 }
 
-/** Milliseconds a `Retry-After` header asks for (delta-seconds or HTTP-date). */
 export function parseRetryAfterMs(
   value: string | null | undefined,
   now: number = Date.now()
@@ -96,10 +92,6 @@ async function readBodyWithinCap(
 
 const SIGN_IN_CHECK_UNAVAILABLE_MESSAGE = 'authentication service unavailable'
 
-/**
- * Whether a 503 is cloud's sign-in check refusing a request before any handler ran.
- * The message match is temporary: BE-24676 replaces it with a marker from ingest.
- */
 export async function isSignInCheckRefusal({
   status,
   readRetryAfter,
@@ -132,7 +124,6 @@ interface RetryDecisionInput {
   readonly signInRefusal?: boolean
 }
 
-/** Why {@link nextRetry} stopped instead of scheduling another attempt. */
 export type RetryStopReason =
   | 'not_retryable'
   | 'attempts_spent'
@@ -142,7 +133,6 @@ export type RetryDecision =
   | { readonly retry: true; readonly delayMs: number }
   | { readonly retry: false; readonly reason: RetryStopReason }
 
-/** Whether to send another attempt, and after how long. */
 export function nextRetry({
   method,
   status,
@@ -192,7 +182,6 @@ interface RefusedWriteInput extends SignInRefusalInput {
   readonly random?: () => number
 }
 
-/** The wait before resending a refused write, or `undefined` to send nothing more. */
 export async function signInRefusalDelayMs({
   method,
   policy = DEFAULT_RETRY_POLICY,

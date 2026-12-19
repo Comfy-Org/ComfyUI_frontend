@@ -7,7 +7,6 @@ import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 
 const NULL = '\0'
 
-/** Extracts the JSON text from an `<key>\0{...}\0` ID3 text frame. */
 function readNullTerminatedJson(header: string, key: string) {
   const frameStart = header.indexOf(`${key}${NULL}{`)
   if (frameStart === -1) return undefined
@@ -20,7 +19,6 @@ function readNullTerminatedJson(header: string, key: string) {
 export async function getMp3Metadata(file: File) {
   const arrayBuffer = await readFileAsArrayBuffer(file)
   if (!arrayBuffer) return { prompt: undefined, workflow: undefined }
-  //https://stackoverflow.com/questions/7302439/how-can-i-determine-that-a-particular-file-is-in-fact-an-mp3-file#7302482
   const sig_bytes = new Uint8Array(arrayBuffer, 0, 3)
   if (
     (sig_bytes[0] != 0xff || sig_bytes[1] != 0xfb) &&

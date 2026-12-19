@@ -1,6 +1,3 @@
-/**
- * Known server feature flags (top-level, not extensions)
- */
 export enum ServerFeatureFlag {
   SUPPORTS_PREVIEW_METADATA = 'supports_preview_metadata',
   MAX_UPLOAD_SIZE = 'max_upload_size',

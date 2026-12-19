@@ -11,8 +11,6 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader'
 import { MTLLoader } from 'three/examples/jsm/loaders/MTLLoader'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader'
 import { MtlObjBridge, OBJLoader2Parallel } from 'wwobjloader2'
-// Use pre-bundled worker module (has all dependencies included).
-// The unbundled 'wwobjloader2/worker' has ES imports that fail in production builds.
 import OBJLoader2WorkerUrl from 'wwobjloader2/bundle/worker/module?url'
 
 import type {
@@ -186,9 +184,6 @@ interface ObjLoaderInternals {
   workerTask?: { getWorker(): Worker | undefined }
 }
 
-// OBJLoader2Parallel swallows worker failures (it only logs them), which leaves
-// the load promise pending forever. The worker is created synchronously inside
-// parse(), so hook it to surface those failures as rejections.
 function rejectOnWorkerFailure(
   objLoader: OBJLoader2Parallel,
   reject: (reason: unknown) => void

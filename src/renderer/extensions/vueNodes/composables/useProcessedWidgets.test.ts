@@ -292,8 +292,6 @@ describe('widget visibility', () => {
       return processWidgets({ widgetIds: [id], showAdvanced })[0]?.visible
     }
 
-    // A linked widget slot lives on the host node; build one so the widget's
-    // slot metadata resolves as connected.
     const widget = createMockWidget({
       name: 'w',
       type: 'text',

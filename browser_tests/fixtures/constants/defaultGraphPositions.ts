@@ -1,29 +1,21 @@
 import type { Size2D } from '@comfyorg/shared-frontend-utils/geometry'
 import type { Position } from '@e2e/fixtures/constants/types'
 
-/**
- * Hardcoded positions for the default graph loaded in tests with the legacy menu.
- * These coordinates are specific to the default workflow viewport.
- */
 export const DefaultGraphPositions = {
-  // Node click positions
   textEncodeNode1: { x: 618, y: 191 },
   textEncodeNode2: { x: 622, y: 400 },
   textEncodeNodeToggler: { x: 430, y: 171 },
   emptySpaceClick: { x: 35, y: 31 },
   emptyCanvasClick: { x: 50, y: 500 },
 
-  // Slot positions
   clipTextEncodeNode1InputSlot: { x: 427, y: 198 },
   clipTextEncodeNode2InputSlot: { x: 422, y: 402 },
   clipTextEncodeNode2InputLinkPath: { x: 395, y: 422 },
   loadCheckpointNodeClipOutputSlot: { x: 332, y: 509 },
   emptySpace: { x: 427, y: 98 },
 
-  // Widget positions
   emptyLatentWidgetClick: { x: 724, y: 645 },
 
-  // Node positions and sizes for resize operations
   ksampler: {
     pos: { x: 863, y: 156 },
     size: { width: 315, height: 292 }
@@ -53,10 +45,6 @@ export const DefaultGraphPositions = {
   emptyLatent: { pos: Position; size: Size2D }
 }
 
-/**
- * Hardcoded positions for the default graph loaded in tests with the new default menu.
- * These coordinates are specific to the default workflow viewport.
- */
 export const DefaultGraphNewMenuPositions = {
   emptyCanvasClick: { x: 200, y: 200 }
 } as const satisfies {

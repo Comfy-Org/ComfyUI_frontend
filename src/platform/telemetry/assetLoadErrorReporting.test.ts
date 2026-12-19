@@ -18,8 +18,6 @@ describe('asset load error reporting', () => {
   describe('on cloud, where a sink exists', () => {
     beforeEach(() => {
       vi.stubGlobal('__DISTRIBUTION__', 'cloud')
-      // First-party is decided against the page origin, so the tests have to
-      // name one. Cloud serves the app from here.
       vi.stubGlobal('location', {
         href: 'https://cloud.comfy.org/',
         origin: 'https://cloud.comfy.org'

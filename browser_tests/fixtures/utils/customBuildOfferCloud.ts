@@ -32,12 +32,10 @@ const CLOUD_LACKS_THE_PACK: DeploymentCompatibility = {
   deployments: []
 }
 
-/** Boots the Cloud editor with no Custom Builds, where Cloud lacks the pack in {@link MISSING_PACK_WORKFLOW}. */
 export async function bootCloudWithoutBuilds(page: Page) {
   await bootCloudWithBuilds(page, NO_BUILDS, CLOUD_LACKS_THE_PACK)
 }
 
-/** Boots the Cloud editor with these Custom Builds and this compatibility answer for {@link MISSING_PACK_WORKFLOW}, plus any extra features and billing capabilities. */
 export async function bootCloudWithBuilds(
   page: Page,
   listing: WorkspaceDeploymentList,

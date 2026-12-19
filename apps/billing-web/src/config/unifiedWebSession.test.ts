@@ -1,8 +1,3 @@
-/**
- * Pins every request this origin sends while loading its config, through the
- * real account-core chain: with the probe off the reader adds nothing to
- * main's single anonymous `/api/features` read.
- */
 vi.mock<unknown>(import('firebase/app'), () => ({
   getApps: () => [],
   initializeApp: (_options: unknown, name: string) => ({ name })

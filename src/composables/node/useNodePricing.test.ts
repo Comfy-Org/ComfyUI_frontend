@@ -25,10 +25,6 @@ import type { ComfyNodeDef, PriceBadge } from '@comfyorg/object-info-parser'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
-// -----------------------------------------------------------------------------
-// Test Types
-// -----------------------------------------------------------------------------
-
 interface MockNodeWidget {
   name: string
   value: unknown
@@ -46,14 +42,6 @@ interface MockNodeData {
   price_badge?: PriceBadge
 }
 
-// -----------------------------------------------------------------------------
-// Test Helpers
-// -----------------------------------------------------------------------------
-
-/**
- * Determine if a number should display 1 decimal place.
- * Shows decimal only when the first decimal digit is non-zero.
- */
 const shouldShowDecimal = (value: number): boolean => {
   const rounded = Math.round(value * 10) / 10
   return rounded % 1 !== 0
@@ -73,9 +61,6 @@ const creditValue = (usd: number): string => {
 const creditsLabel = (usd: number, suffix = '/Run'): string =>
   `${creditValue(usd)} credits${suffix}`
 
-/**
- * Create a mock node with price_badge for testing JSONata-based pricing.
- */
 function createMockNodeWithPriceBadge(
   nodeTypeName: string,
   priceBadge: PriceBadge,
@@ -108,7 +93,6 @@ function createMockNodeWithPriceBadge(
   })
 }
 
-/** Helper to create a price badge with defaults */
 const priceBadge = (
   expr: string,
   widgets: Array<{ name: string; type: string }> = [],
@@ -120,7 +104,6 @@ const priceBadge = (
   depends_on: { widgets, inputs, input_groups: inputGroups }
 })
 
-/** Helper to create a mock node for edge case testing */
 function createMockNode(
   nodeData: MockNodeData,
   widgets: MockNodeWidget[] = [],
@@ -138,10 +121,6 @@ function createMockNode(
 function drainMicrotasks(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve))
 }
-
-// -----------------------------------------------------------------------------
-// Tests
-// -----------------------------------------------------------------------------
 
 describe('useNodePricing', () => {
   describe('static expressions', () => {
@@ -251,7 +230,7 @@ describe('useNodePricing', () => {
           '(widgets.mode = "pro") ? {"type":"usd","usd":0.10} : {"type":"usd","usd":0.05}',
           [{ name: 'mode', type: 'COMBO' }]
         ),
-        [{ name: 'mode', value: 'Pro' }] // Should be lowercased to "pro"
+        [{ name: 'mode', value: 'Pro' }]
       )
 
       await vi.waitFor(
@@ -284,7 +263,7 @@ describe('useNodePricing', () => {
           '$contains(widgets.model, "pro") ? {"type":"usd","usd":0.10} : {"type":"usd","usd":0.05}',
           [{ name: 'model', type: 'STRING' }]
         ),
-        [{ name: 'model', value: 'ProModel' }] // Should be lowercased to "promodel"
+        [{ name: 'model', value: 'ProModel' }]
       )
 
       await vi.waitFor(
@@ -650,7 +629,6 @@ describe('useNodePricing', () => {
         priceBadge('{"type":"usd","usd":0.05}')
       )
 
-      // First call schedules eval; second call (after resolution) is a cache hit.
       const revisionBeforeEvaluation = pricingRevision.value
       expect(getNodeDisplayPrice(node)).toBe('')
       await vi.waitFor(
@@ -665,7 +643,6 @@ describe('useNodePricing', () => {
 
       const tickAfterFirst = pricingRevision.value
       const second = getNodeDisplayPrice(node)
-      // Cache-hit path must not schedule a new evaluation, so no further tick.
       await drainMicrotasks()
 
       expect(second).toBe(first)
@@ -782,11 +759,9 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestInvalidExprNode',
-        // Invalid JSONata syntax (unclosed parenthesis)
         priceBadge('{"type":"usd","usd": (widgets.count * 0.01')
       )
 
-      // Should not crash, just return empty
       expect(getNodeDisplayPrice(node)).toBe('')
     })
 
@@ -794,7 +769,6 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice, pricingRevision } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestRuntimeErrorNode',
-        // Expression that will fail at runtime (calling function on undefined)
         priceBadge('$lookup(undefined, "key")')
       )
 
@@ -814,7 +788,6 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice, pricingRevision } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestInvalidResultTypeNode',
-        // Returns object with invalid type field
         priceBadge('{"type":"invalid_type","value":123}')
       )
 
@@ -834,11 +807,9 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestLegacyFormatNode',
-        // Returns object without type field (legacy format)
         priceBadge('{"usd":0.05}')
       )
 
-      // Legacy format {usd: number} is supported
       await vi.waitFor(
         () => expect(getNodeDisplayPrice(node)).toBe(creditsLabel(0.05)),
         { interval: 1 }
@@ -849,7 +820,6 @@ describe('useNodePricing', () => {
       const { getNodeDisplayPrice, pricingRevision } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestNonObjectNode',
-        // Returns a plain number instead of PricingResult object
         priceBadge('0.05')
       )
 
@@ -889,7 +859,6 @@ describe('useNodePricing', () => {
     it('should count connected inputs in a group', async () => {
       const { getNodeDisplayPrice } = useNodePricing()
 
-      // Create a node with autogrow-style inputs (group.input1, group.input2, etc.)
       const node = createMockNode(
         {
           name: 'TestInputGroupNode',
@@ -906,14 +875,13 @@ describe('useNodePricing', () => {
         },
         [],
         [
-          { name: 'videos.clip1', link: 1 }, // connected
-          { name: 'videos.clip2', link: 2 }, // connected
-          { name: 'videos.clip3', link: null }, // disconnected
-          { name: 'other_input', link: 3 } // connected but not in group
+          { name: 'videos.clip1', link: 1 },
+          { name: 'videos.clip2', link: 2 },
+          { name: 'videos.clip3', link: null },
+          { name: 'other_input', link: 3 }
         ]
       )
 
-      // 2 connected inputs in 'videos' group * 0.05 = 0.10
       await vi.waitFor(
         () => expect(getNodeDisplayPrice(node)).toBe(creditsLabel(0.1)),
         { interval: 1 }
@@ -938,42 +906,33 @@ describe('useNodePricing', () => {
       })
 
       it('should return false when decimal rounds to zero', () => {
-        // 10.04 rounds to 10.0, so no decimal shown
         expect(shouldShowDecimal(10.04)).toBe(false)
         expect(shouldShowDecimal(10.049)).toBe(false)
       })
 
       it('should return true when decimal rounds to non-zero', () => {
-        // 10.05 rounds to 10.1, so decimal shown
         expect(shouldShowDecimal(10.05)).toBe(true)
         expect(shouldShowDecimal(10.06)).toBe(true)
-        // 10.45 rounds to 10.5
         expect(shouldShowDecimal(10.45)).toBe(true)
       })
     })
 
     describe('credit value formatting', () => {
       it('should show decimal for USD values that result in fractional credits', () => {
-        // $0.05 * 211 = 10.55 credits → "10.6"
         const value1 = creditValue(0.05)
         expect(value1).toBe('10.6')
 
-        // $0.10 * 211 = 21.1 credits → "21.1"
         const value2 = creditValue(0.1)
         expect(value2).toBe('21.1')
       })
 
       it('should not show decimal for USD values that result in whole credits', () => {
-        // $1.00 * 211 = 211 credits → "211"
         const value = creditValue(1.0)
         expect(value).toBe('211')
       })
 
       it('should not show decimal when credits round to whole number', () => {
-        // Find a USD value that results in credits close to a whole number
-        // $0.0473933... * 211 ≈ 10.0 credits
-        // Let's use a value that gives us ~10.02 credits which rounds to 10.0
-        const usd = 10.02 / CREDITS_PER_USD // ~0.0475 USD → ~10.02 credits
+        const usd = 10.02 / CREDITS_PER_USD
         const value = creditValue(usd)
         expect(value).toBe('10')
       })
@@ -982,7 +941,6 @@ describe('useNodePricing', () => {
     describe('integration with pricing display', () => {
       it('should display decimal in badge for fractional credits', async () => {
         const { getNodeDisplayPrice } = useNodePricing()
-        // $0.05 * 211 = 10.55 credits → "10.6 credits/Run"
         const node = createMockNodeWithPriceBadge(
           'TestDecimalNode',
           priceBadge('{"type":"usd","usd":0.05}')
@@ -996,7 +954,6 @@ describe('useNodePricing', () => {
 
       it('should not display decimal in badge for whole credits', async () => {
         const { getNodeDisplayPrice } = useNodePricing()
-        // $1.00 * 211 = 211 credits → "211 credits/Run"
         const node = createMockNodeWithPriceBadge(
           'TestWholeCreditsNode',
           priceBadge('{"type":"usd","usd":1.00}')
@@ -1010,8 +967,6 @@ describe('useNodePricing', () => {
 
       it('should handle range with mixed decimal display', async () => {
         const { getNodeDisplayPrice } = useNodePricing()
-        // min: $0.05 * 211 = 10.55 → 10.6
-        // max: $1.00 * 211 = 211 → 211
         const node = createMockNodeWithPriceBadge(
           'TestMixedRangeNode',
           priceBadge('{"type":"range_usd","min_usd":0.05,"max_usd":1.00}')
@@ -1025,10 +980,6 @@ describe('useNodePricing', () => {
     })
   })
 })
-
-// -----------------------------------------------------------------------------
-// formatPricingResult Tests
-// -----------------------------------------------------------------------------
 
 describe('formatPricingResult', () => {
   describe('type: usd', () => {
@@ -1182,10 +1133,6 @@ describe('formatPricingResult', () => {
   })
 })
 
-// -----------------------------------------------------------------------------
-// formatCreditsValue / Range / List Tests
-// -----------------------------------------------------------------------------
-
 describe('formatCreditsValue', () => {
   it('should format USD to credits', () => {
     expect(formatCreditsValue(0.05)).toBe('10.6')
@@ -1212,10 +1159,6 @@ describe('formatCreditsListValue', () => {
     expect(formatCreditsListValue([0.05, 0.1], ' | ')).toBe('10.6 | 21.1')
   })
 })
-
-// -----------------------------------------------------------------------------
-// evaluateNodeDefPricing Tests
-// -----------------------------------------------------------------------------
 
 describe('evaluateNodeDefPricing', () => {
   const createMockNodeDef = (
@@ -1272,7 +1215,7 @@ describe('evaluateNodeDefPricing', () => {
       }
     })
     const result = await evaluateNodeDefPricing(nodeDef)
-    expect(result).toBe('21.1') // 10 * 0.01 = 0.1 USD = 21.1 credits
+    expect(result).toBe('21.1')
   })
 
   it('should use first option for COMBO without default', async () => {
@@ -1294,7 +1237,6 @@ describe('evaluateNodeDefPricing', () => {
       }
     })
     const result = await evaluateNodeDefPricing(nodeDef)
-    // First option is "standard", not "pro", so should be 0.05 USD
     expect(result).toBe('10.6')
   })
 
@@ -1314,9 +1256,7 @@ describe('evaluateNodeDefPricing', () => {
         }
       },
       input: {
-        required: {
-          // resolution widget is NOT in inputs (dynamically created)
-        }
+        required: {}
       }
     })
     const result = await evaluateNodeDefPricing(nodeDef)
@@ -1345,7 +1285,6 @@ describe('evaluateNodeDefPricing', () => {
       }
     })
     const result = await evaluateNodeDefPricing(nodeDef)
-    // First option key is "model_a" = 0.05 USD
     expect(result).toBe('10.6')
   })
 
@@ -1363,7 +1302,6 @@ describe('evaluateNodeDefPricing', () => {
       }
     })
     const result = await evaluateNodeDefPricing(nodeDef)
-    // In preview, inputs are assumed disconnected
     expect(result).toBe('10.6')
   })
 
@@ -1381,7 +1319,6 @@ describe('evaluateNodeDefPricing', () => {
       }
     })
     const result = await evaluateNodeDefPricing(nodeDef)
-    // 0.05 + 0 * 0.02 = 0.05 USD
     expect(result).toBe('10.6')
   })
 

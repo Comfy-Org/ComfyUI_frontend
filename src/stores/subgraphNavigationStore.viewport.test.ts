@@ -98,7 +98,6 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
       const store = useSubgraphNavigationStore()
       const workflowStore = useWorkflowStore()
 
-      // Save viewport under workflow A
       workflowStore.activeWorkflow = {
         path: 'wfA.json'
       } as typeof workflowStore.activeWorkflow
@@ -106,7 +105,6 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
       mockCanvas.ds.state.offset = [10, 20]
       store.saveViewport('root')
 
-      // Save different viewport under workflow B
       workflowStore.activeWorkflow = {
         path: 'wfB.json'
       } as typeof workflowStore.activeWorkflow
@@ -114,7 +112,6 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
       mockCanvas.ds.state.offset = [99, 88]
       store.saveViewport('root')
 
-      // Restore under A — should get A's values
       workflowStore.activeWorkflow = {
         path: 'wfA.json'
       } as typeof workflowStore.activeWorkflow
@@ -296,31 +293,25 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
       mockCanvas.ds.state.scale = 2
       mockCanvas.ds.state.offset = [100, 100]
 
-      // Enter subgraph
       workflowStore.activeSubgraph = subgraph1 as Partial<Subgraph> as Subgraph
       await nextTick()
 
-      // Root viewport saved
       expect(store.viewportCache.get(':root')).toEqual({
         scale: 2,
         offset: [100, 100]
       })
 
-      // Change viewport in subgraph
       mockCanvas.ds.state.scale = 0.5
       mockCanvas.ds.state.offset = [-50, -50]
 
-      // Exit subgraph
       workflowStore.activeSubgraph = undefined
       await nextTick()
 
-      // Subgraph viewport saved
       expect(store.viewportCache.get(':sub1')).toEqual({
         scale: 0.5,
         offset: [-50, -50]
       })
 
-      // Root viewport restored
       expect(mockCanvas.ds.scale).toBe(2)
       expect(mockCanvas.ds.offset).toEqual([100, 100])
     })
@@ -342,7 +333,6 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
       workflowStore.activeWorkflow = wf2 as typeof workflowStore.activeWorkflow
       await nextTick()
 
-      // Pre-existing entries still in cache
       expect(store.viewportCache.has(':root')).toBe(true)
       expect(store.viewportCache.has(':sub1')).toBe(true)
     })
@@ -380,9 +370,6 @@ describe('useSubgraphNavigationStore - Viewport Persistence', () => {
       const navigationStore = useSubgraphNavigationStore()
       const overflowEntryCount = VIEWPORT_CACHE_MAX_SIZE * 2 + 1
 
-      // QuickLRU uses double-buffering: effective capacity is up to 2 * maxSize.
-      // Fill enough entries so the earliest ones are fully evicted.
-      // Keys use the workflow-scoped format (`:graphId`) matching production.
       for (let i = 0; i < overflowEntryCount; i++) {
         navigationStore.viewportCache.set(`:sub-${i}`, {
           scale: i + 1,

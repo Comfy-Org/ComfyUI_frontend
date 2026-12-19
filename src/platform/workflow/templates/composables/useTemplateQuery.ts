@@ -137,7 +137,6 @@ function toPage(answer: CatalogTemplatesPage): TemplatePage {
   }
 }
 
-/** The next query state for one event. Browser mode is final for the page session. */
 export function nextTemplateQueryState(
   state: TemplateQueryState,
   event: TemplateQueryEvent
@@ -223,7 +222,6 @@ function endpointQuery(
   }
 }
 
-/** Server query state for the Templates dialog. A failure moves the page session to the static list until the catalog recovers. */
 export function useTemplateQuery(
   filters: Ref<Omit<TemplateQuery, 'q'>>,
   searchText: Ref<string>,

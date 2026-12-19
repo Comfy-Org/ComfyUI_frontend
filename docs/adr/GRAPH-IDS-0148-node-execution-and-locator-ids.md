@@ -57,6 +57,12 @@ same-valued sibling widget's blocking error stays red.
 Live `NodeInputSlot` and `NodeOutputSlot` mirrors are derived from the store
 and need no repair; only serialized plain slots carry writable link fields.
 
+Repair is best effort. When the data is ambiguous, for example two links
+claiming one input, `fixBadLinks` can keep the wrong link. Workflow
+validation runs it with `fix: true` on load when `Comfy.Validation.Workflows`
+is on, so a repaired workflow should be checked by eye before it overwrites
+the saved one.
+
 ### Group node type prefixes
 
 Group node types use prefix `workflow` with separator `/` (v1) or `>` (v2,

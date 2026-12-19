@@ -91,8 +91,6 @@ test.describe('Workspace auth refresh', { tag: '@cloud' }, () => {
   }) => {
     const page = comfyPage.page
 
-    // TOKEN_REFRESH_BUFFER_MS is 5 minutes. Setting expiresInMs just below the
-    // buffer means scheduleTokenRefresh computes delay ≈ 0 and fires immediately.
     const expiresInMs = 5 * 60 * 1000 - 500
     let callCount = 0
 
@@ -125,14 +123,10 @@ test.describe('Workspace auth refresh', { tag: '@cloud' }, () => {
       .getByText('Team Workspace')
       .click()
 
-    // Wait for both the switch (callCount=1) and the immediate refresh (callCount=2)
-    // to complete. The refresh fires at delay≈0 so token may already be cleared
-    // before we can assert the intermediate 'original-token' state.
     await expect
       .poll(() => callCount, { timeout: 5000 })
       .toBeGreaterThanOrEqual(2)
 
-    // A 403 ACCESS_DENIED response must clear the workspace session entirely.
     await expect(async () => {
       expect(
         await page.evaluate(() =>

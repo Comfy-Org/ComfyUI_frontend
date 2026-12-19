@@ -37,13 +37,6 @@ interface CustomerIoIdentity {
   locale: string
 }
 
-/**
- * Customer.io (Data Pipelines) Telemetry Provider - Cloud Build Implementation
- *
- * CRITICAL: OSS Build Safety
- * Only registered from the cloud-only initTelemetry, so the file and its SDK
- * import are tree-shaken away in OSS/desktop builds.
- */
 export class CustomerIoTelemetryProvider implements TelemetryProvider {
   private analytics: AnalyticsBrowser | null = null
   private isEnabled = true

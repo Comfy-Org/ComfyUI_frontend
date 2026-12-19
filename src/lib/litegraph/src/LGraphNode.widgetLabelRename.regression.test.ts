@@ -10,12 +10,6 @@ import { reloadSerializedGraph } from '@/utils/__tests__/litegraphTestUtils'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 import { renameWidget } from '@/utils/widgetUtil'
 
-/**
- * Mimics a normal core node (e.g. CLIPTextEncode): a `text` widget backed by a
- * plain input slot whose `widget.name` matches the widget. A normal-node input
- * never receives a `widgetId` (only subgraph/promotion inputs do), which is the
- * precondition that triggered the `renameWidget` lookup bug.
- */
 class ClipTextEncodeLikeNode extends LGraphNode {
   static override title = 'CLIPTextEncodeLike'
   constructor() {
@@ -27,25 +21,6 @@ class ClipTextEncodeLikeNode extends LGraphNode {
   }
 }
 
-/**
- * Regression #13861: a renamed widget label reverted to its default on
- * save/reload, delete/undo, and copy/paste for normal (input-backed) nodes.
- *
- * Root cause: `renameWidget` looked up the backing input by `widgetId` whenever
- * the widget had one (true for every in-graph widget), but normal-node inputs
- * carry no `widgetId`, so the lookup found nothing and never wrote `input.label`
- * — the channel the label round-trips through. These tests drive the real
- * `renameWidget` (never hand-setting `widget.label`) and assert the label
- * survives a real serialize -> configure round-trip.
- *
- * The reload tests must go through {@link reloadSerializedGraph}. A plain
- * `new LGraph().configure(graph.serialize())` is vacuous here: `configure`
- * re-adopts the payload's graph id, and `widgetValueStore` is keyed
- * `graphId:nodeId:name`, so the reloaded node re-adopts the source graph's
- * still-live widget state and the assertion passes without reading the JSON.
- * Reintroducing this file's own root cause used to leave three of these five
- * tests green.
- */
 describe('renameWidget label persistence via input lookup (regression #13861)', () => {
   beforeEach(() => {
     LiteGraph.registerNodeType(
@@ -85,8 +60,6 @@ describe('renameWidget label persistence via input lookup (regression #13861)', 
     const widget = node.widgets![0]
     const input = node.inputs[0]
 
-    // Preconditions that reproduced the bug: the in-graph widget has a truthy
-    // widgetId, but the normal-node input carries none.
     expect(widget.widgetId).toBeTruthy()
     expect(input.widgetId).toBeUndefined()
     expect(input.widget?.name).toBe('text')

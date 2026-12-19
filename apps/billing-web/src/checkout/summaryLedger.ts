@@ -3,51 +3,33 @@ import { formatQuoteMoney } from '@comfyorg/account-ui/billing/checkout'
 
 import { longDate, monthDay } from '@/checkout/longDate'
 
-/** The four summary families of the checkout guidebook; `top_up` is built by `topupLedger`. */
 type SummaryFamily = 'charge_now' | 'prorated_change' | 'scheduled' | 'top_up'
 
-/**
- * A discounted plan rate beside the list price it replaces, both as the
- * server priced them. The list price is the one amount the summary strikes
- * through.
- */
 interface ComparedRate {
   readonly keypath: string
   readonly amount: string
   readonly listAmount: string
 }
 
-/** A ledger line: a label and its sublines on the left, dollars on the right. */
 interface LedgerRow {
   readonly label: string
   readonly amount: string
   readonly comparedRate?: ComparedRate
   readonly sublines: readonly string[]
-  /** A credit the server subtracts, muted like a deduction. */
   readonly credit?: true
 }
 
-/**
- * A deduction from today's charge: what it is on the left, what it removed on
- * the right. A discount's code lives on a chip; its subline bounds its term.
- */
 export interface DiscountRow {
   readonly label: string
   readonly amount?: string
   readonly subline?: string
 }
 
-/** Which code produced a discount. Only the customer's own code comes off. */
 export interface PromoChip {
   readonly code: string
   readonly removable: boolean
 }
 
-/**
- * The customer's commitment, as the column renders it. Money rows sit in the
- * ledger and resolve into `total`; future events are plain lines that only
- * ever render under the total, so a date can never land in the dollar column.
- */
 export interface SummaryLedger {
   readonly family: SummaryFamily
   readonly eyebrow: string
@@ -55,20 +37,14 @@ export interface SummaryLedger {
     readonly amount: string
     readonly currency: string
     readonly rate?: string
-    /** A credits-first headline leads with the credits icon. */
     readonly icon?: 'coins'
   }
   readonly credits?: { readonly count: string; readonly qualifier: string }
-  /** Money rows the total reconciles with; see `moneyItems`. */
   readonly items: readonly LedgerRow[]
-  /** Every promotion the quote applied, held or entered, in the server's order. */
   readonly discounts: readonly DiscountRow[]
-  /** The server's pre-discount total, only when a discount follows two or more money rows. */
   readonly subtotal?: string
-  /** Credit already on the account that the server applied to today's charge. */
   readonly balance?: DiscountRow
   readonly chips: readonly PromoChip[]
-  /** Codes apply to a charge made today, so only those families take one. */
   readonly acceptsPromo: boolean
   readonly total: string
   readonly trailing: readonly string[]
@@ -90,7 +66,6 @@ type Duration = SubscriptionPreview['new_plan']['duration']
 type Plan = SubscriptionPreview['new_plan']
 
 export interface LedgerContext {
-  /** The billed workspace from the session, never from the quote. */
   readonly workspace: string | undefined
   readonly tierName: (tier: Plan['tier']) => string
   readonly t: Translate
@@ -122,7 +97,6 @@ const BY_DURATION = {
   }
 } as const satisfies Record<Duration, Record<string, string>>
 
-/** Drops `.00` from whole amounts and keeps real cents: $700, $32.50. */
 export function formatHeadlineMoney(
   cents: number,
   currency: string,
@@ -158,7 +132,6 @@ function eyebrowOf(action: string, { t, workspace }: LedgerContext) {
     : t(`${S}.scoped`, { action, workspace })
 }
 
-/** The quote's facts and formatters every family reads from. */
 function readQuote(quote: SubscriptionPreview, context: LedgerContext) {
   const { t, tierName, locale } = context
   const currency = quote.currency ?? 'usd'
@@ -190,30 +163,15 @@ function readQuote(quote: SubscriptionPreview, context: LedgerContext) {
     planLabel,
     money,
     date: (iso: string) => longDate(iso, locale),
-    /** Month and day only: a credits expiry always falls within the current period. */
     monthDay: (iso: string) => monthDay(iso, locale),
     headlineMoney: (cents: number) =>
       formatHeadlineMoney(cents, currency, locale),
-    /**
-     * The server's whole credit counts, absent from a quote not priced
-     * against Stripe. The `_cents` siblings round, so they are never
-     * converted back; a missing count leaves its line out.
-     */
     creditsToday: formatCount(quote.credits_today),
     creditsNextPeriod: formatCount(quote.credits_next_period),
     currency: currency.toUpperCase(),
     dueCents,
-    /**
-     * Today's charge before promotions and account balance: the server's
-     * subtotal when it itemizes them. `cost_today_cents` is already net.
-     */
     itemCents: quote.subtotal_cents ?? quote.cost_today_cents,
     recurringCents: quote.renewal_amount_cents ?? quote.cost_next_period_cents,
-    /**
-     * The discounts that get a row. A `plan` discount is a catalog coupon the
-     * price is built from (the annual or team-commitment rate), already
-     * inside the item's amount, so it never does.
-     */
     promotions: (quote.discounts ?? []).filter(
       (discount) => discount.kind === 'promotion'
     ),
@@ -242,13 +200,6 @@ function refillsToLine({ t, byNew, creditsNextPeriod }: QuoteReading) {
     : [t(byNew.refillsTo, { credits: creditsNextPeriod })]
 }
 
-/**
- * Money rows render only when the total reconciles with them: today's
- * charge equals their net, or a discount or balance row itemizes the
- * difference. A $0 first period or a credit the quote does not itemize would
- * leave the rows contradicting the total, so they come off and the total
- * stands on its own.
- */
 function moneyItems(
   r: QuoteReading,
   netCents: number,
@@ -288,7 +239,6 @@ function scheduledLedger(r: QuoteReading): FamilyLedger {
   }
 }
 
-/** A plan named in a sentence: "Pro", or "Pro Yearly" when its cadence matters. */
 export function namedPlan(
   context: Pick<LedgerContext, 't' | 'tierName'>,
   plan: Pick<Plan, 'tier' | 'duration'>,
@@ -299,10 +249,6 @@ export function namedPlan(
     : context.tierName(plan.tier)
 }
 
-/**
- * A team plan is one tier at many commitments, so the kept one is named by
- * its rate. A kept yearly plan always names its cadence.
- */
 function keptPlanLine(r: QuoteReading, current: Plan, until: string): string {
   const plan = namedPlan(
     r,
@@ -320,7 +266,6 @@ function keptPlanLine(r: QuoteReading, current: Plan, until: string): string {
   })
 }
 
-/** Today's grant, dated by the server's renewal when it carries one. */
 function grantedToday(r: QuoteReading): SummaryLedger['credits'] {
   if (r.creditsToday === undefined) return undefined
   const expiresAt = r.quote.renewal_at
@@ -335,10 +280,6 @@ function grantedToday(r: QuoteReading): SummaryLedger['credits'] {
   }
 }
 
-/**
- * A team plan is one tier at many commitments, so a team-to-team proration
- * names each side by the rate the quote reports for it.
- */
 function commitmentNamed(r: QuoteReading, plan: Plan): string {
   return r.t(`${S}.planAtRate`, {
     tier: r.tierName(plan.tier),
@@ -348,7 +289,6 @@ function commitmentNamed(r: QuoteReading, plan: Plan): string {
   })
 }
 
-/** The plans either side of a proration: team commitments by their rates. */
 function prorationSides(r: QuoteReading) {
   const current = r.current ?? r.next
   return r.commitChange
@@ -365,11 +305,6 @@ function netProrationLine(r: QuoteReading): string {
   })
 }
 
-/**
- * A quote that itemizes its proration reads as the remaining time on the new
- * plan and the unused-time credit from the old one, at the server's amounts.
- * Otherwise one net row stands for both.
- */
 function proratedItems(r: QuoteReading): LedgerRow[] {
   const remainingCents = r.quote.proration_remaining_cents
   const unusedCents = r.quote.proration_unused_cents
@@ -412,11 +347,6 @@ function proratedLedger(r: QuoteReading): FamilyLedger {
   }
 }
 
-/**
- * The credits line reads today's grant. It doubles as the recurring
- * allowance only when the quote says the two are equal; a smaller grant
- * (a legacy upgrade quoted without a proration instant) is dated instead.
- */
 function chargeNowCredits(r: QuoteReading): SummaryLedger['credits'] {
   if (!grantIsAllowance(r)) return grantedToday(r)
   if (r.creditsToday === undefined) return undefined
@@ -455,7 +385,6 @@ function chargeNowTrailing(r: QuoteReading): string[] {
   ]
 }
 
-/** A $0 total still collects a method, so the summary says what it will pay. */
 function zeroDueLine(r: QuoteReading): string[] {
   if (r.dueCents !== 0) return []
   const amount = r.money(r.recurringCents)
@@ -467,11 +396,6 @@ function zeroDueLine(r: QuoteReading): string[] {
   ]
 }
 
-/**
- * The plan's rate under its label: struck against the list price whenever
- * the server sends one, else a plain cadence line. A yearly plan the server
- * also rates per month reads in those monthly figures.
- */
 type RateLine =
   | { readonly comparedRate: ComparedRate }
   | { readonly subline: string }
@@ -533,13 +457,6 @@ function chargeNowLedger(r: QuoteReading): FamilyLedger {
   }
 }
 
-/**
- * Maps a quote onto the summary column. Every number is one the server
- * reported; a slot whose number the quote does not carry is left out rather
- * than derived. The family is the server's too: an immediate `upgrade`
- * priced at a `proration_at` instant is prorated, while a reset-to-yearly
- * `duration_change` carries `proration_at` but charges in full.
- */
 export function buildSummaryLedger(
   quote: SubscriptionPreview,
   context: LedgerContext
@@ -559,10 +476,6 @@ function familyLedger(r: QuoteReading): FamilyLedger {
   return chargeNowLedger(r)
 }
 
-/**
- * What Pay commits a plan quote to, which names the button: a new
- * subscription, an upgrade charged today, or any other change to the plan.
- */
 export type PlanPurchase = 'subscribe' | 'upgrade' | 'change'
 
 export function planPurchaseOf(quote: SubscriptionPreview): PlanPurchase {
@@ -572,14 +485,12 @@ export function planPurchaseOf(quote: SubscriptionPreview): PlanPurchase {
     : 'change'
 }
 
-/** The server refuses a code on a change that charges nothing today. */
 export function acceptsPromoCode(quote: SubscriptionPreview): boolean {
   return quote.is_immediate
 }
 
 type Discount = NonNullable<SubscriptionPreview['discounts']>[number]
 
-/** What a deduction row needs to word itself, shared by the summary and the Success card. */
 export interface DeductionFormat {
   readonly t: Translate
   readonly money: (cents: number) => string
@@ -590,7 +501,6 @@ const deduction = (format: DeductionFormat, cents: number) =>
 
 type DiscountTerm = NonNullable<Discount['term']>
 
-/** How long a discount keeps applying, worded from the term the server reported. */
 const TERM_LINE = {
   this_payment: (t) => t(`${S}.discount.thisPaymentOnly`, {}),
   first_month: (t) => t(`${S}.discount.firstMonth`, {}),
@@ -634,11 +544,6 @@ export function balanceRow(
   }
 }
 
-/**
- * Subtotal names the base a discount came off, so it shows only where a
- * discount follows two or more money rows; above a single row it would
- * repeat that row.
- */
 function subtotalOf(
   r: QuoteReading,
   moneyRows: number,
@@ -650,12 +555,6 @@ function subtotalOf(
   return r.money(cents)
 }
 
-/**
- * Every promotion gets a row, in the order the server listed them and at the
- * amount it reported. The `promotion` discount matching the quote's
- * `promotion_code` is the customer's entered code, the only chip that comes
- * off; any other is one the account already holds.
- */
 function discountSlots(r: QuoteReading, moneyRows: number): DiscountSlots {
   const enteredCode = r.quote.promotion_code?.toUpperCase()
   const held = r.promotions.filter(

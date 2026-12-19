@@ -36,9 +36,6 @@ async function waitForSave(page: Page, timeout: number): Promise<boolean> {
     .catch(() => false)
 }
 
-/**
- * Drag the first node so the change tracker dispatches `graphChanged`.
- */
 async function triggerGraphChange(comfyPage: ComfyPage): Promise<void> {
   const node = await comfyPage.nodeOps.getFirstNodeRef()
   if (!node) throw new Error('Default workflow expected to have a first node')
@@ -74,8 +71,6 @@ test.describe('Workflow settings', { tag: '@canvas' }, () => {
 
       await triggerGraphChange(comfyPage)
 
-      // Within a window an order of magnitude longer than AutoSaveDelay, the
-      // off watcher must not write back.
       const sawSave = await waitForSave(comfyPage.page, 500)
       expect(
         sawSave,
@@ -118,14 +113,12 @@ test.describe('Workflow settings', { tag: '@canvas' }, () => {
 
       await triggerGraphChange(comfyPage)
 
-      // No save fires within a window comfortably shorter than the delay.
       const sawEarlySave = await waitForSave(comfyPage.page, EARLY_WINDOW_MS)
       expect(
         sawEarlySave,
         `No save should fire within ${EARLY_WINDOW_MS}ms when the configured delay is ${LONG_DELAY_MS}ms`
       ).toBe(false)
 
-      // Eventually the save does fire.
       await comfyPage.page.waitForRequest(isUserdataWorkflowSave, {
         timeout: 3000
       })
@@ -183,14 +176,10 @@ test.describe('Workflow settings', { tag: '@canvas' }, () => {
         true
       )
 
-      // Workflow JSON nodes (the surface controlled by SortNodeIdOnSave) must
-      // still contain the same set of ids — sort changes order, not membership.
       expect(ascendingById(await getSerializedNodeIds(comfyPage))).toEqual(
         expectedIds
       )
 
-      // The API prompt is independently derived from execution order, but it
-      // must enumerate the same node set regardless of the sort flag.
       const apiPrompt: ComfyApiWorkflow =
         await comfyPage.workflow.getExportedWorkflow({ api: true })
       expect(ascendingById(Object.keys(apiPrompt).map(Number))).toEqual(

@@ -181,15 +181,12 @@ describe('useComposer', () => {
       prompt_id: 'slot_2',
       prompt_index: 1,
       prompt_count: 5,
-      // Both counts travel, so a narrow panel is distinguishable from a
-      // shrunken set rather than overwriting it.
       visible_prompt_count: 3,
       prompt_text_hash: 'deadbeef',
       locale: 'zh',
       click_id: expect.any(String),
       draft_was_empty: true
     })
-    // The id on the event is the id the send will be attributed with.
     const [[event]] = telemetry.trackAgentStarterPromptClicked.mock.calls
     expect(store.starterPrompt).toEqual({
       id: 'slot_2',
@@ -210,7 +207,6 @@ describe('useComposer', () => {
     const calls = telemetry.trackAgentStarterPromptClicked.mock.calls
     expect(calls.map(([event]) => event.draft_was_empty)).toEqual([true, false])
     expect(calls[0][0].click_id).not.toBe(calls[1][0].click_id)
-    // Appending means the last chip owns the draft, and the text is a mix.
     expect(composer.draft.value).toBe(
       'List my saved workflows Explain the selected node'
     )

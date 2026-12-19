@@ -33,6 +33,7 @@
   ],
   "jsPlugins": ["./tools/oxlint-plugins/comfy.ts", "eslint-plugin-regexp"],
   "rules": {
+    "comfy/no-comments": "error",
     "comfy/no-duplicate-ingest-type": "error",
     "regexp/no-dupe-characters-character-class": "error",
     "regexp/no-dupe-disjunctions": "error",
@@ -164,6 +165,16 @@
   "overrides": [
     {
       "files": [
+        "packages/api-client/src/generatedManagerTypes.ts",
+        "packages/comfyui-api-types/src/generated/**",
+        "packages/ingest-types/src/index.ts"
+      ],
+      "rules": {
+        "comfy/no-comments": "off"
+      }
+    },
+    {
+      "files": [
         "**/*.{test,spec}.{ts,tsx}",
         "**/{__test__,__tests__,__fixtures__}/**/*.{ts,tsx}"
       ],
@@ -171,10 +182,7 @@
         "comfy/no-import-actual": "error",
         "comfy/no-statically-disabled-test": "error",
         "comfy/use-global-pinia": "error",
-        "typescript/ban-ts-comment": [
-          "error",
-          { "ts-expect-error": "allow-with-description" }
-        ]
+        "typescript/ban-ts-comment": ["error", { "ts-expect-error": false }]
       }
     },
     {

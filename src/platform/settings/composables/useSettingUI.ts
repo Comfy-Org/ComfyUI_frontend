@@ -99,8 +99,6 @@ export function useSettingUI(
     () => settingRoot.value.children ?? []
   )
 
-  // Core setting categories (built-in to ComfyUI) in display order
-  // 'Other' includes floating settings that don't have a specific category
   const CORE_CATEGORIES_ORDER = [
     'Comfy',
     'LiteGraph',
@@ -126,7 +124,6 @@ export function useSettingUI(
     settingCategories.value.filter((node) => !CORE_CATEGORIES.has(node.label))
   )
 
-  // Define panel items
   const aboutPanel: SettingPanelItem = {
     node: {
       key: 'about',
@@ -179,7 +176,6 @@ export function useSettingUI(
     () =>
       import('@/platform/account/components/dialogs/settings/BillingTab.vue')
   )
-  // shortcut: the 1.60 tab, kept whole for the billing_new_ux_enabled rollback; delete with the flag.
   const BillingTabLegacy = defineAsyncComponent(
     () =>
       import('@/platform/account/components/dialogs/settings/BillingTabLegacy.vue')
@@ -303,9 +299,6 @@ export function useSettingUI(
     ...(shouldShowSecretsPanel.value ? [secretsPanel] : [])
   ])
 
-  /**
-   * The default category to show when the dialog is opened.
-   */
   const defaultCategory = computed<SettingTreeNode>(() => {
     if (defaultPanel) {
       for (const group of groupedMenuTreeNodes.value) {

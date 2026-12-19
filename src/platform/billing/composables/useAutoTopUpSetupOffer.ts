@@ -9,7 +9,6 @@ import {
 } from '@/platform/billing/composables/usePlatformHandoff'
 import { platformAutoTopUpPath } from '@/platform/billing/platformAutoTopUpPath'
 
-/** Platform Billing's Turn on auto top-up link while the served facts offer it, and the offer's telemetry. */
 export function useAutoTopUpSetupOffer() {
   const { autoTopUpEnabled, canManageAutoTopUp, autoTopUpSetup } =
     useBillingCapabilities()

@@ -427,7 +427,6 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
         .click()
 
       if (initialBindingCount === 2) {
-        // Expansion auto-collapses when bindings drop below 2
         await expect(expansionContent).toBeHidden()
       } else {
         await expect(bindingRows).toHaveCount(initialBindingCount - 1)
@@ -526,7 +525,6 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
       const expansionContent = panel.expansionContent(MULTI_BINDING_COMMAND)
       await expect(expansionContent).toBeVisible()
 
-      // Changing the filter triggers watch(filters, ...) which clears expansion
       await panel.search(MULTI_BINDING_COMMAND + ' ')
       await expect(expansionContent).toBeHidden()
     })

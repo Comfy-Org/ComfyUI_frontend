@@ -13,7 +13,6 @@ const ENDS_SEARCH = new Set<NewTabAction>([
   'popular_template'
 ])
 
-/** The start screen's PostHog events, and the search session between its first keystroke and a pick, a clear or the screen closing. */
 export function useStartScreenTracking({
   hasRecents
 }: {

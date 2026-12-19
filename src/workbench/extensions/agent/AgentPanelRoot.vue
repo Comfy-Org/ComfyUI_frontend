@@ -51,8 +51,6 @@ import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import { AGENT_ATTACH_ACCEPT, isFileDrag } from './utils/attachableFiles'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-// The composition root injects the renderer-owned layout port; follower core
-// stays independent of renderer and LiteGraph runtime values.
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 
@@ -322,11 +320,6 @@ const { messages: conversationMessages, entries: conversationEntries } =
   storeToRefs(conversationStore)
 watch(
   () =>
-    // Gated on the read having *settled*, which includes settling as
-    // unavailable. `snapshotAuthoritative` is narrower — it excludes that
-    // outage state — and gating on it stranded those sessions: the paywall
-    // still renders, an owner still gets the fallback Add credits CTA, and its
-    // click is still reported, so the funnel saw CTAs with no impression.
     capabilityReadSettled.value
       ? [
           ...conversationMessages.value
@@ -353,9 +346,6 @@ watch(
     for (const { id, surface } of creditsStops) {
       if (!conversationStore.claimPaywallImpression(id)) continue
       telemetry.trackAgentPaywallShown({
-        // An unavailable read leaves `canTopUp` guessing true for an owner, so
-        // the presentation would name a confident reason drawn from a fallback
-        // rather than from capabilities. Report the impression as `unknown`.
         reason: snapshotAuthoritative.value
           ? toAgentPaywallReason(paywallPresentation.value)
           : 'unknown',
@@ -366,24 +356,6 @@ watch(
   { immediate: true }
 )
 
-/**
- * The standing credit-exhaustion surface.
- *
- * The inline card above is reachable from exactly one moment: a turn POST that
- * came back 402/`no_funds` (`recordSendError` -> `recordPaywall`). Every other
- * way a user meets the ceiling — including a refusal inside a server-side LLM
- * hop that the browser cannot observe — needs a durable upgrade path.
- *
- * So this reads the funds signal the client already holds rather than waiting
- * for a refusal to carry it. It is deliberately the symmetric half of the
- * `hasFunds` watch above, which already clears paywalls when funds return.
- *
- * Consolidated cloud billing only: legacy balance loading currently collapses
- * unknown into false, so it cannot safely drive this surface.
- *
- * Non-blocking by construction — it renders beside the composer and disables
- * nothing.
- */
 const agentHasFunds = computed(() => subscription.value?.agentHasFunds)
 const agentScopedHasFunds = computed(
   () => subscription.value?.agentScopedHasFunds
@@ -391,9 +363,6 @@ const agentScopedHasFunds = computed(
 const creditsExhausted = computed(() => {
   if (!consentAccepted.value) return false
   if (billingType.value !== 'workspace') return false
-  // Same gate as the impression report above: an unsettled read cannot say
-  // which presentation is right, and a card naming the wrong remediation is
-  // worse than no card.
   if (!capabilityReadSettled.value) return false
   if (agentHasFunds.value !== false) return false
   if (
@@ -401,8 +370,6 @@ const creditsExhausted = computed(() => {
     billingStatus.value === 'payment_failed'
   )
     return false
-  // A standing card must offer a next step. Refusal-anchored inline cards can
-  // still explain member, sales-managed, or unavailable states without a CTA.
   return ['subscribed', 'subscriptionRequired', 'local'].includes(
     paywallPresentation.value.kind
   )
@@ -420,11 +387,6 @@ const unresolvedPaywallPending = computed(() =>
   )
 )
 
-/**
- * Suppressed while the latest transcript entry is an unresolved inline card:
- * the two render the same copy. An older card may be scrolled away and must not
- * hide the standing recovery path after a later server-side refusal.
- */
 const latestEntryHasPaywall = computed(() => {
   const latestEntry = conversationEntries.value.at(-1)
   if (!latestEntry) return false
@@ -602,18 +564,6 @@ const crdtLogLevel = computed({
     )
   }
 })
-// Teardown must be total. Nothing is re-thrown: an error escaping an unmount
-// hook reaches Vue's logError, which re-throws outside production builds (this
-// app registers no app.config.errorHandler) and aborts both the steps after it
-// and the rest of unmountComponent -- stranding this panel's later releases on
-// singletons that outlive it, such as the PM-1575 canvas-sync gate below.
-//
-// Steps are keyed rather than positional for two reasons: the key names the
-// failure in telemetry, which is now the only signal that a release was
-// skipped, and insertion order is the run order (no key is integer-like, so
-// Object.entries order is specified). They return `undefined` rather than
-// `void` so an async step -- whose rejection would escape the catch below
-// while still looking contained -- fails to compile instead.
 function runPanelTeardown(
   steps: Readonly<Record<string, () => undefined>>
 ): void {
@@ -627,9 +577,7 @@ function runPanelTeardown(
           errorType: 'failure_tearing_down_agent_panel',
           tags: { step }
         })
-      } catch {
-        // A reporter that throws must not abort the teardown it reports on.
-      }
+      } catch {}
     }
   }
 }
@@ -1028,8 +976,6 @@ async function refreshAgentBillingAfterTurn(): Promise<void> {
     })
     return false
   })
-  // When the status read fails or is superseded, use the pre-read grant to
-  // decide whether to refresh the balance for this workspace.
   if (identity !== billingIdentity.value) return
   const shouldReadBalance = statusAdopted
     ? freeUseGrantActive.value && subscription.value?.hasFunds === false
@@ -1044,9 +990,6 @@ async function refreshAgentBillingAfterTurn(): Promise<void> {
   })
 }
 
-// Adoption (adoptTurnWorkflow) and tab activation (enqueueActiveTab) are the
-// primary spinner setters; the non-idle branch only re-arms it after the
-// stash/resume flip of a panel remount, where those setters never run.
 let wasTurnActive = false
 watch(
   [status, conversationTurnId],
@@ -1163,10 +1106,6 @@ const freeUseGrantActive = computed(
     subscription.value.agentScopedHasFunds === true
 )
 
-/**
- * The free Agent allowance is still drawable but below one typical turn, and
- * no shared credits back it, so the next request may be refused partway.
- */
 const agentAllowanceLow = computed(
   () =>
     consentAccepted.value &&
@@ -2136,8 +2075,6 @@ watch(
   { flush: 'sync' }
 )
 
-// Target startup is an explicit session event, not a read of a thread ID that
-// happens to have been assigned by start(). Register scope cleanup first.
 start({
   restore:
     agentPanelStore.view.screen !== 'history' ||
@@ -2297,8 +2234,6 @@ async function onFilesPicked(event: Event): Promise<void> {
 }
 
 function isAssetDrag(event: DragEvent): boolean {
-  // Bare text/uri-list matches any dragged hyperlink; only claim real asset
-  // cards, which always carry the asset-info payload.
   return (event.dataTransfer?.types ?? []).includes(MIME_ASSET_INFO)
 }
 

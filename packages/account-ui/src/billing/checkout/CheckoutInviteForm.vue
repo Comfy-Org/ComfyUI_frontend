@@ -22,10 +22,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * The team invite's email field with the hints the app shows under it:
- * invalid addresses, addresses already invited, and the seat cap.
- */
 import { computed, useId } from 'vue'
 
 import CheckoutInviteEmails from './CheckoutInviteEmails.vue'

@@ -21,17 +21,14 @@ function slug(text: string): string {
   return text.toLowerCase().replace(/\s+/g, '-')
 }
 
-/** Whether a sidebar key names a custom-node pack, whose templates always come from the local list. */
 export function isExtensionCategoryKey(key: string): boolean {
   return key.startsWith('extension-')
 }
 
-/** The sidebar key of a category, for example `foundation-image`. */
 export function templateCategoryKey(group: string, title: string): string {
   return `${slug(group)}-${slug(title)}`
 }
 
-/** Sidebar key to filter, for every grouped category that is not a Basics one. */
 export function templateCategoryFilters(
   categories: readonly TemplateCategoryHeader[]
 ): Map<string, TemplateCategoryFilter> {
@@ -46,7 +43,6 @@ export function templateCategoryFilters(
   return filters
 }
 
-/** The templates a sidebar key shows; an unknown key shows every template. */
 export function filterTemplatesByCategoryKey<T extends CategorizedTemplate>(
   templates: T[],
   key: string,

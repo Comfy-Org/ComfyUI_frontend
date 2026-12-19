@@ -15,10 +15,6 @@ import type { CheckoutJourneyRecord } from '@/platform/billing/utils/checkoutJou
 
 type CloudCheckoutExit = Extract<CheckoutExit, 'dialog_close' | 'page_exit'>
 
-/**
- * The last progress phase this tab reported on a journey, and whether an exit
- * or a handoff already accounts for it. Only new progress reopens it.
- */
 let progress: {
   journeyId: string
   lastPhase: Exclude<CheckoutJourneyPhase, 'abandoned' | 'ended'>
@@ -48,17 +44,12 @@ function unaccountedProgress(journey: CheckoutJourneyRecord) {
     : null
 }
 
-/** The journey continues on the hosted checkout, so closing this dialog is not an exit. */
 export function handOffCheckoutJourney(): void {
   const journey = getActiveCheckoutJourney()
   const open = journey && unaccountedProgress(journey)
   if (open) open.accounted = true
 }
 
-/**
- * Where the customer left a journey no operation is bound to. An observation,
- * not a verdict: once an operation exists its own events own the end.
- */
 export function reportCheckoutJourneyExit(exit: CloudCheckoutExit): void {
   const journey = getActiveCheckoutJourney()
   if (!journey || journey.billing_op_id !== undefined) return
@@ -72,7 +63,6 @@ export function reportCheckoutJourneyExit(exit: CloudCheckoutExit): void {
   })
 }
 
-/** For a checkout dialog: its close, or the page going away while it is open, is an exit. */
 export function useCheckoutJourneyExit(): void {
   useEventListener(window, 'pagehide', () =>
     reportCheckoutJourneyExit('page_exit')

@@ -31,17 +31,6 @@ import {
   workspace
 } from '@e2e/fixtures/utils/workspaceMocks'
 
-/**
- * Recovery on the billing SDK rails with the embedded checkout off: a hosted
- * bank verification the customer abandons, retries, completes, or reloads
- * through, and billing reads that must follow a workspace switch.
- *
- * Covered elsewhere and not repeated here: one adopter for a pending
- * subscription at boot, and the parked hosted page it opens unprompted
- * (`operationRecoverySdkRail.spec.ts`); a failed verification
- * (`topUpSdkRailOutcomes.spec.ts`); a parked subscribe offered once
- * (`subscriptionSdkRailOutcomes.spec.ts`).
- */
 const RAIL_FEATURES = {
   billing_control_enabled: true
 } satisfies RemoteConfig
@@ -73,7 +62,6 @@ const AWAITING_VERIFICATION = {
   action_url: HOSTED_URL
 } satisfies BillingOpStatusResponse
 
-/** The bank accepted the challenge; the provider has not settled yet. */
 const VERIFIED_PROCESSING = {
   id: OPERATION_ID,
   started_at: STARTED_AT,
@@ -110,8 +98,6 @@ function billingStatus(
 }
 
 async function recordHostedOpens(page: Page) {
-  // Recorded rather than loaded: network isolation blocks the provider origin,
-  // and the offer itself is what is under test.
   await page.addInitScript(() => {
     const opened: string[] = []
     Object.defineProperty(window, '__hostedOpens', { get: () => opened })
@@ -178,7 +164,6 @@ async function setupTopUp(page: Page): Promise<TopupRoutes> {
   }
 }
 
-/** A customer returning to the tab: the rail polls every pending operation now. */
 async function returnToTab(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
 }
@@ -321,7 +306,6 @@ interface WorkspaceBilling {
 
 interface WorkspaceRoutes {
   readonly eventRequests: Request[]
-  /** The first usage-log read, held until the test releases it. */
   readonly heldEvents: Promise<Route>
 }
 
@@ -394,7 +378,6 @@ async function setupTwoWorkspaces(
   return { eventRequests, heldEvents }
 }
 
-/** Switches through the profile menu, which reloads the app into the target. */
 async function switchWorkspace(page: Page, name: string) {
   await page.getByRole('button', { name: 'Current user' }).click()
   await page.getByTestId('workspace-switcher-trigger').click()
@@ -566,10 +549,7 @@ test.describe('Billing recovery on the SDK rails', { tag: '@cloud' }, () => {
     }) => {
       test.setTimeout(90_000)
       const routes = await setupSubscription(page)
-      // Processing, so no hosted action is offered and nothing disables the
-      // confirm button. This is the state the preview guard cannot see.
       routes.setOperation(VERIFIED_PROCESSING)
-      // Parked before this tab sends any subscribe of its own.
       await page.route('**/api/billing/status', (route) =>
         route.fulfill(
           jsonRoute({

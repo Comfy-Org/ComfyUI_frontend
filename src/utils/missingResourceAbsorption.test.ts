@@ -373,8 +373,6 @@ describe('missing resource validation error absorption', () => {
   })
 
   it('keeps a same-valued sibling widget error blocking', () => {
-    // The candidate tracks ckpt_name; the error names a different input whose
-    // received value happens to collide. Value equality alone must not absorb.
     const error = validationError('value_not_in_list', 'other_widget', {
       received_value: 'SDXL\\model.safetensors'
     })

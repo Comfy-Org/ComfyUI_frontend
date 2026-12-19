@@ -29,8 +29,6 @@ describe('Button', () => {
     expect(onClick).toHaveBeenCalledTimes(1)
   })
 
-  // The label stays in the accessibility tree while loading, so the control is
-  // still announced by name rather than as an unlabelled button.
   it('marks the button busy and disabled while loading', () => {
     render(Button, {
       props: { loading: true },
@@ -71,7 +69,7 @@ describe('Button', () => {
       slots: { default: 'Link' }
     })
 
-    // oxlint-disable-next-line testing-library/no-node-access -- root element tag is the contract under test
+    // oxlint-disable-next-line testing-library/no-node-access
     const root = container.firstElementChild
     expect(root?.tagName).toBe('A')
   })

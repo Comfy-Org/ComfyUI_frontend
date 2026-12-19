@@ -29,7 +29,6 @@ describe('nodeDefOrderingUtil', () => {
       const nodeDefImpl = new ComfyNodeDefImpl(nodeDef)
       const result = getOrderedInputSpecs(nodeDefImpl, nodeDefImpl.inputs)
 
-      // Should maintain Object.values order when no input_order
       const names = result.map((spec) => spec.name)
       expect(names).toEqual(['image', 'seed', 'steps'])
     })
@@ -84,7 +83,6 @@ describe('nodeDefOrderingUtil', () => {
       const nodeDefImpl = new ComfyNodeDefImpl(nodeDef)
       const result = getOrderedInputSpecs(nodeDefImpl, nodeDefImpl.inputs)
 
-      // Should skip nonexistent and include image at the end
       const names = result.map((spec) => spec.name)
       expect(names).toEqual(['steps', 'seed', 'image'])
     })
@@ -113,7 +111,6 @@ describe('nodeDefOrderingUtil', () => {
       const nodeDefImpl = new ComfyNodeDefImpl(nodeDef)
       const result = getOrderedInputSpecs(nodeDefImpl, nodeDefImpl.inputs)
 
-      // Should have ordered ones first, then remaining
       const names = result.map((spec) => spec.name)
       expect(names).toEqual(['steps', 'seed', 'image', 'cfg'])
     })
@@ -153,7 +150,6 @@ describe('nodeDefOrderingUtil', () => {
     })
 
     it('should work with real KSampler node example', () => {
-      // Simulating different backend orderings
       const kSamplerDefBackendA: ComfyNodeDef = {
         name: 'KSampler',
         display_name: 'KSampler',
@@ -163,7 +159,6 @@ describe('nodeDefOrderingUtil', () => {
         output_node: false,
         input: {
           required: {
-            // Alphabetical order from backend A
             cfg: ['FLOAT', { default: 8, min: 0, max: 100 }],
             denoise: ['FLOAT', { default: 1, min: 0, max: 1 }],
             latent_image: ['LATENT', {}],
@@ -196,7 +191,6 @@ describe('nodeDefOrderingUtil', () => {
       const result = getOrderedInputSpecs(nodeDefImpl, nodeDefImpl.inputs)
 
       const names = result.map((spec) => spec.name)
-      // Should follow input_order, not alphabetical
       expect(names).toEqual([
         'model',
         'seed',
@@ -230,7 +224,7 @@ describe('nodeDefOrderingUtil', () => {
     it('should handle missing widgets in input_order', () => {
       const widgetValues = [1, 2, 3, 4]
       const currentWidgetOrder = ['a', 'b', 'c', 'd']
-      const inputOrder = ['b', 'd'] // Only partial order
+      const inputOrder = ['b', 'd']
 
       const result = sortWidgetValuesByInputOrder(
         widgetValues,
@@ -238,12 +232,11 @@ describe('nodeDefOrderingUtil', () => {
         inputOrder
       )
 
-      // b=2, d=4, then a=1, c=3
       expect(result).toEqual([2, 4, 1, 3])
     })
 
     it('should handle extra widget values', () => {
-      const widgetValues = [1, 2, 3, 4, 5] // More values than names
+      const widgetValues = [1, 2, 3, 4, 5]
       const currentWidgetOrder = ['a', 'b', 'c']
       const inputOrder = ['c', 'a', 'b']
 
@@ -253,7 +246,6 @@ describe('nodeDefOrderingUtil', () => {
         inputOrder
       )
 
-      // c=3, a=1, b=2, then extras 4, 5
       expect(result).toEqual([3, 1, 2, 4, 5])
     })
 

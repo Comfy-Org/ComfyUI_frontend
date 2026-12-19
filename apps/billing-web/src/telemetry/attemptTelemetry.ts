@@ -7,7 +7,6 @@ import type {
   TerminalBillingOperation
 } from '@comfyorg/account-core/billing'
 
-/** How one command call ended, read the way the attempt's lifecycle needs it. */
 export type AttemptOutcome =
   | { readonly kind: 'succeeded'; readonly billingOpId?: string }
   | {
@@ -40,7 +39,6 @@ const API_REJECTED: BillingTelemetryFailure = {
   failure_category: 'api_rejected'
 }
 
-/** Undefined: the category depends on whether the request reached the server. */
 const FAILURE_BY_REFUSAL: Record<
   RefusalCode,
   BillingTelemetryFailure | undefined
@@ -90,7 +88,6 @@ function isRefusalCode(code: string): code is RefusalCode {
   return Object.hasOwn(FAILURE_BY_REFUSAL, code)
 }
 
-/** The failure a refusal code names, whichever flow it reached this tab through; a code the SDK does not refuse with is unknown. */
 export function failureOfCode(
   code: string,
   httpStatus?: number
@@ -100,7 +97,6 @@ export function failureOfCode(
     : UNKNOWN_FAILURE
 }
 
-/** How a settled operation ends its attempt, wherever this tab learned of it. */
 export function outcomeOfOperation(
   operation: TerminalBillingOperation
 ): SettledOutcome {
@@ -136,10 +132,6 @@ export function outcomeOfOperation(
   }
 }
 
-/**
- * The server's demand for the reactivation consent is the attempt carrying
- * on, not failing: the page asks and sends the same attempt again.
- */
 export function outcomeOfCommandResult(
   result: SubscriptionCommandResult
 ): AttemptOutcome {
@@ -171,12 +163,6 @@ interface OpenAttempt<Context> {
   readonly startedAt: number
 }
 
-/**
- * One business attempt at a time: its start is reported once, immediately
- * before the command, and at most one terminal follows. A press while an
- * attempt is open joins it, and a result that continues it leaves it open.
- * Only an attempt this tab started ever gets a terminal.
- */
 export function createAttemptTelemetry<Context>({
   events,
   track,

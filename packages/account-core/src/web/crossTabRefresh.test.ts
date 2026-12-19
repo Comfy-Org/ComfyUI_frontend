@@ -92,8 +92,6 @@ describe('createWebCrossTabRefreshPort leadership hold', () => {
           _options: unknown,
           grant: () => Promise<void> | undefined
         ) =>
-          // Grant on a microtask, as the real lock manager does, so the
-          // disposer exists by the time onAcquired fires.
           Promise.resolve().then(() => {
             void Promise.resolve(grant()).then(() => {
               holdSettled = true

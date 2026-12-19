@@ -10,7 +10,6 @@ interface MenuItemMetadata {
   ariaLabel?: string | (() => string)
   description?: string | (() => string)
   icon?: string
-  /** A CSS color shown as a swatch in place of the icon. */
   swatch?: string
   disabled?: boolean | (() => boolean)
   visible?: boolean | (() => boolean)
@@ -72,7 +71,6 @@ export interface MenuItemAction extends MenuItemMetadata {
   checked?: boolean | (() => boolean)
   pressAndHoldInterval?: number
   variant?: 'destructive'
-  /** Keeps a disabled item in keyboard focus order, marked `aria-disabled`, so its tooltip stays reachable. */
   focusableWhenDisabled?: boolean
 }
 

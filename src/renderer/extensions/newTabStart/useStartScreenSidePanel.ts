@@ -12,7 +12,6 @@ const EXIT_EASING = 'ease-out'
 const loadHolds = ref(0)
 let fitOnReturn = false
 
-/** Keeps the side panel hidden while a start-screen load runs, then fits the graph once it is back. */
 export async function holdSidePanelWhileLoading<T>(
   load: () => Promise<T>
 ): Promise<T> {
@@ -25,7 +24,6 @@ export async function holdSidePanelWhileLoading<T>(
   }
 }
 
-/** Fits the graph once the side panel is back, for a load outside the start screen. */
 export function fitWhenSidePanelReturns(fit: boolean): void {
   fitOnReturn = fit
 }
@@ -54,7 +52,6 @@ function panelParts(panelId: string) {
   return { parts, offscreen: `translateX(${isLast ? width : -width}px)` }
 }
 
-/** Hides the properties panel while the start screen shows, without touching the saved preference. */
 export function useStartScreenSidePanel({
   panelOpen,
   panelElementId

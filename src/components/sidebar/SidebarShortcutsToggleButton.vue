@@ -32,9 +32,6 @@ const tooltipText = computed(
   () => `${t('shortcuts.keyboardShortcuts')} (${formatKeySequence(command)})`
 )
 
-/**
- * Toggle keyboard shortcuts panel and track UI button click.
- */
 const toggleShortcutsPanel = () => {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'sidebar_shortcuts_panel_toggled',

@@ -5,7 +5,6 @@ import type { DynamicComboSelection } from '@/stores/nodeDefStore'
 
 import { growAutogrowInput, liveAutogrowGroupOf } from './dynamicWidgets'
 
-/** A node's slot names in document order; an unnamed slot is `undefined`. */
 export type DocumentSlotNames = readonly (string | undefined)[]
 
 type InputGrow = {
@@ -15,16 +14,11 @@ type InputGrow = {
   promoted?: true
 }
 
-/** Where a live input lands in the document's input list. */
 export type DocumentInputSlot =
   | { kind: 'slot'; slot: number }
   | { kind: 'grow'; grow: InputGrow; selection?: DynamicComboSelection }
   | { kind: 'absent' }
 
-/**
- * The document index of a live input, by name; the live index stands in while
- * the document holds no such node or the input is unknown.
- */
 export function documentInputIndex(
   documentNames: DocumentSlotNames | null,
   input: Pick<INodeInputSlot, 'name'> | undefined,
@@ -35,10 +29,6 @@ export function documentInputIndex(
   return slot === -1 ? undefined : slot
 }
 
-/**
- * The document slot a live input addresses, or the grow that appends it when
- * the document lacks it and the node grows that input dynamically.
- */
 export function documentInputSlot(
   documentNames: DocumentSlotNames | null,
   node: LGraphNode | null | undefined,
@@ -89,10 +79,6 @@ function inputGrowth(
   }
 }
 
-/**
- * The live input a document slot names, growing a missing autogrow member; a
- * named slot never falls back to its index, and -1 means unresolved.
- */
 export function resolveLiveInputSlot(
   node: LGraphNode,
   documentName: string | undefined,
@@ -108,10 +94,6 @@ export function resolveLiveInputSlot(
   return growAutogrowInput(node, documentName) ?? slot
 }
 
-/**
- * The live output a document output slot names, by name first and by index
- * when the name is stale; -1 when unresolved.
- */
 export function liveOutputSlot(
   node: LGraphNode,
   documentName: string | undefined,

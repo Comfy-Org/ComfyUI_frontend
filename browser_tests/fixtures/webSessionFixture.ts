@@ -32,7 +32,6 @@ interface TokenMint {
 }
 
 interface WebSessionFixtures {
-  /** Flags merged into both `/api/features` answers, over the backend's. */
   serverFeatures: RemoteConfig
   tokenMints: TokenMint[]
   workspaceReads: Request[]

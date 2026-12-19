@@ -70,7 +70,6 @@ provideEnsureSessionCookie(mockEnsureSessionCookie)
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
-// Mock workspaceApi
 const mockWorkspaceApi = vi.hoisted(() => ({
   list: vi.fn(),
   getCurrentWorkspace: vi.fn(),
@@ -97,7 +96,6 @@ vi.mock<unknown>(import('@/platform/workspace/api/workspaceApi'), () => ({
   workspaceApi: mockWorkspaceApi
 }))
 
-// Mock localStorage
 const mockLocalStorage = vi.hoisted(() => {
   const store: Record<string, string> = {}
   return {
@@ -114,7 +112,6 @@ const mockLocalStorage = vi.hoisted(() => {
   }
 })
 
-// Mock window.location.reload
 const mockReload = vi.fn()
 const mockLocation = {
   reload: mockReload,
@@ -126,7 +123,6 @@ Object.defineProperty(window, 'location', {
   writable: true
 })
 
-// Test data
 const mockPersonalWorkspace = {
   id: 'ws-personal-123',
   name: 'Personal',
@@ -219,7 +215,6 @@ describe('useTeamWorkspaceStore', () => {
     )
     mockEnsureSessionCookie.mockResolvedValue(undefined)
 
-    // Default mock responses
     mockWorkspaceApi.list.mockResolvedValue({
       workspaces: [mockPersonalWorkspace, mockTeamWorkspace]
     })
@@ -830,13 +825,11 @@ describe('useTeamWorkspaceStore', () => {
 
       const store = useTeamWorkspaceStore()
 
-      // Start initialization and catch rejections to prevent unhandled promise warning
       let initError: unknown = null
       const initPromise = store.initialize().catch((e: unknown) => {
         initError = e
       })
 
-      // Fast-forward through all retry delays (1s, 2s, 4s)
       await vi.advanceTimersByTimeAsync(1000)
       await vi.advanceTimersByTimeAsync(2000)
       await vi.advanceTimersByTimeAsync(4000)
@@ -847,7 +840,6 @@ describe('useTeamWorkspaceStore', () => {
       expect((initError as Error).message).toBe('Network error')
       expect(store.initState).toBe('error')
       expect(store.error).toBeInstanceOf(Error)
-      // Should have been called 4 times (initial + 3 retries)
       expect(mockWorkspaceApi.list).toHaveBeenCalledTimes(4)
     })
 
@@ -2292,8 +2284,6 @@ describe('useTeamWorkspaceStore', () => {
         ],
         pagination: { offset: 0, limit: 50, total: 2 }
       })
-      // A divergent body (renamed, re-flagged) the store must NOT apply: only
-      // the role is merged onto the existing row.
       mockWorkspaceApi.updateMemberRole.mockResolvedValue({
         id: 'user-2',
         name: 'Renamed By Server',
@@ -2714,8 +2704,6 @@ describe('useTeamWorkspaceStore', () => {
       await store.initialize()
       await store.fetchMembers()
 
-      // The earliest joiner is a plain member, so the creator falls back to the
-      // earliest owner instead of mis-pinning the member.
       expect(store.originalOwnerId).toBe('late-owner')
 
       await store.changeMemberRole('early-member', 'owner')
@@ -2885,8 +2873,6 @@ describe('useTeamWorkspaceStore', () => {
     })
 
     it('createInvite keeps the token from the create response', async () => {
-      // The invite link the confirmation step offers is built from this token,
-      // so the mapper must carry it through whenever the API returns one.
       mockWorkspaceApi.createInvite.mockResolvedValue({
         id: 'inv-new',
         email: 'new@test.com',
@@ -2990,8 +2976,6 @@ describe('useTeamWorkspaceStore', () => {
     })
 
     it('resendInvite keeps the token from the resend response', async () => {
-      // A resend issues a fresh token, so the pending row's copy-link action
-      // has to follow the refreshed value rather than the seeded one.
       mockWorkspaceApi.listInvites.mockResolvedValue({
         invites: [
           {

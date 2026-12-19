@@ -91,13 +91,6 @@ async function flushMicrotasks(): Promise<void> {
   for (let i = 0; i < 10; i++) await Promise.resolve()
 }
 
-/**
- * Each provider finishes its SDK dynamic import inside the window where
- * `main.ts` has not installed Pinia yet, so reaching `useCurrentUser()` there
- * is the crash these gates exist to prevent. Asserting at the provider
- * boundary keeps the gates from being removed while the isolated
- * `storeReadiness` tests stay green.
- */
 describe('telemetry providers wait for Pinia before touching stores', () => {
   beforeEach(() => {
     const currentUser = vi.mocked(useCurrentUser())

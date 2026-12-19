@@ -280,12 +280,8 @@ describe('resolveAgentIdentity', () => {
       await vi.advanceTimersByTimeAsync(10 * 60_000)
     }
 
-    // 8 reports for the first window, then exactly one marker saying the rest are
-    // suppressed -- without it this is indistinguishable from a cycle that ended.
     expect(getIdentity).toHaveBeenCalledTimes(32)
     expect(identity.onFailure).toHaveBeenCalledTimes(9)
-    // The ninth failure, not the first of the second window: `failures` restarts on
-    // every reopen, so the marker has to count cumulatively or it reads "after 1".
     expect(identity.onFailure).toHaveBeenLastCalledWith(
       expect.objectContaining({
         message: expect.stringContaining('after 9 attempts')
@@ -304,8 +300,6 @@ describe('resolveAgentIdentity', () => {
     await vi.advanceTimersByTimeAsync(10 * 60_000)
     identity.onFailure.mockClear()
 
-    // The budget is spent. A 401/403 or a missing route is the most actionable
-    // failure there is, so it must not be swallowed by the transient pool.
     getIdentity.mockRejectedValue(terminal)
     identity.connect()
     await vi.advanceTimersByTimeAsync(10 * 60_000)

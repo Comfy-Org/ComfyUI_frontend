@@ -4,8 +4,6 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 import { agentChatDeleteTest as test } from '@e2e/fixtures/agentChatDeleteFixture'
 
-// FRONT-4418: https://linear.app/comfyorg/issue/FRONT-4418
-// The delete-failure toast belongs to the panel that raised it.
 test.describe(
   'Agent chat delete-failure toast lifecycle',
   { tag: ['@cloud', '@agent'] },

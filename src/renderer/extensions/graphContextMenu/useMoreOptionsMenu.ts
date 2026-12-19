@@ -45,7 +45,6 @@ import type { MenuOption } from './menuOption'
 import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
 
-// Global singleton for NodeOptions component reference
 let nodeOptionsInstance: null | NodeOptionsInstance = null
 
 interface NodeOptionsContext {
@@ -56,10 +55,6 @@ interface NodeOptionsContext {
 
 const invocationContext = ref<NodeOptionsContext>()
 
-/**
- * Toggle the node options popover
- * @param event - The trigger event
- */
 export function toggleNodeOptions(event: Event) {
   invocationContext.value = undefined
   if (nodeOptionsInstance?.toggle) {
@@ -67,11 +62,6 @@ export function toggleNodeOptions(event: Event) {
   }
 }
 
-/**
- * Show the node options popover (always shows, doesn't toggle)
- * Use this for contextmenu events where we always want to show at the new position
- * @param event - The trigger event (must be MouseEvent for position)
- */
 export function showNodeOptions(
   event: MouseEvent,
   context?: NodeOptionsContext
@@ -82,9 +72,6 @@ export function showNodeOptions(
   }
 }
 
-/**
- * Check if the node options menu is currently open
- */
 export function isNodeOptionsOpen(): boolean {
   return nodeOptionsInstance?.isOpen.value ?? false
 }
@@ -97,7 +84,6 @@ interface NodeOptionsInstance {
   isOpen: Ref<boolean>
 }
 
-/** Shows `items` under `title` in the graph's Vue menu at `event`; false when no menu is mounted. */
 export function showGraphMenuItems(
   items: MenuItem[],
   event: Event,
@@ -108,10 +94,6 @@ export function showGraphMenuItems(
   return true
 }
 
-/**
- * Register the NodeOptions component instance
- * @param instance - The NodeOptions component instance
- */
 export function registerNodeOptionsInstance(
   instance: null | NodeOptionsInstance
 ) {

@@ -2,19 +2,16 @@ import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { deploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
 
-/** Why the server would not start a deployment. */
 export type DeploymentStartRefusal =
   | 'noCredits'
   | 'tooManyRunning'
   | 'unavailable'
   | 'failed'
 
-/** The budget that refused a Start: the member's sentence, or the amounts Cloud served an Owner. */
 export type DeploymentBudgetLine =
   | { key: string; resetsAt?: string }
   | { owner: OwnerBudgetRefusal }
 
-/** The server's refusal of a Start; a budget refusal carries the sentence for the budget it names. */
 export type DeploymentStartRefused =
   | { reason: DeploymentStartRefusal; message: string | null }
   | {
@@ -23,15 +20,10 @@ export type DeploymentStartRefused =
       budgetLine: DeploymentBudgetLine
     }
 
-/**
- * A Start this page asked for, until the listing after it lands, or the
- * server's refusal of it.
- */
 export type DeploymentStart =
   | { phase: 'requested' }
   | ({ phase: 'refused' } & DeploymentStartRefused)
 
-/** The Starts this page asked for, by deployment id. */
 export type DeploymentStarts = ReadonlyMap<string, DeploymentStart>
 
 export type DeploymentStartEvent =
@@ -41,7 +33,6 @@ export type DeploymentStartEvent =
   | ({ type: 'refused'; deploymentId: string } & DeploymentStartRefused)
   | { type: 'listed'; deployments: readonly WorkspaceDeployment[] }
 
-/** What choosing a deployment's row does. */
 export type DeploymentRowAction = 'pick' | 'start' | 'retry' | 'open' | 'none'
 
 function withoutStart(
@@ -97,10 +88,6 @@ export function reduceDeploymentStarts(
   }
 }
 
-/**
- * Picks a ready row, starts one the listing says can start (or opens it on the
- * Developer Platform while Start is not offered), and retries a refused Start.
- */
 export function deploymentRowAction(
   deployment: WorkspaceDeployment,
   start: DeploymentStart | undefined,
@@ -115,7 +102,6 @@ export function deploymentRowAction(
   return startOffered ? 'start' : 'open'
 }
 
-/** Why a row cannot be picked, when the row itself does not already say. */
 export type DeploymentRowReason =
   | 'stopped'
   | 'failed'

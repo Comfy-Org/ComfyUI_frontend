@@ -16,9 +16,6 @@ const CANCEL_VARIANTS = [
   }
 ] as const satisfies readonly { variant: string; body: CancelBody }[]
 
-// Compile-time pins: a regen that moves these fails the package typecheck.
-
-// Every member of the response union carries the operation id.
 expectTypeOf<Cancel['billing_op_id']>().toEqualTypeOf<string>()
 
 describe('cancel subscription contract', () => {

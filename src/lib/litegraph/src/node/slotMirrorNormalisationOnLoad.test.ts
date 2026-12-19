@@ -9,28 +9,6 @@ import type {
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
-/**
- * A saved workflow carries two views of every connection: the link records in
- * `graph.links`, and the legacy mirrors on the slots (`input.link`,
- * `output.links`). Third-party link-repair tools - rgthree's `link_fixer` is
- * the one with reach - detect a corrupt workflow by finding a disagreement
- * between the two and then write the mirror back.
- *
- * On this branch the mirrors are derived from the records rather than stored
- * (`NodeInputSlot.link` returns `linkIdOf(this)`, and the constructor strips
- * the serialized mirror before `Object.assign`), so a disagreement present in
- * the file does not survive the load: the record wins and the mirror is
- * reconstructed from it. These tests pin that, because it decides what a
- * repair tool can still see.
- *
- * Measured on `main` at 296fc5cd07 with the same fixture, both mirrors keep
- * the corruption through load and through a save/reload round trip. The
- * difference is the branch's, not the fixture's.
- *
- * Arm names match `qa/fixtures/soak-badlinks.json` in the ECS soak plan, which
- * is built on the same three corruptions.
- */
-
 const CORRUPT_WORKFLOW = fromPartial<ISerialisedGraph>({
   last_node_id: 3,
   last_link_id: 99,
@@ -48,8 +26,6 @@ const CORRUPT_WORKFLOW = fromPartial<ISerialisedGraph>({
       order: 0,
       mode: 0,
       inputs: [],
-      // Arm B: link 3 is a live record out of this slot, but the saved
-      // mirror lists only link 2.
       outputs: [
         { name: 'a', type: 'number', links: [2], slot_index: 0 },
         { name: 'b', type: 'number', links: [], slot_index: 1 }
@@ -74,8 +50,6 @@ const CORRUPT_WORKFLOW = fromPartial<ISerialisedGraph>({
       flags: {},
       order: 2,
       mode: 0,
-      // Arm A: link 3 is a live record into this slot, but the saved mirror
-      // was nulled.
       inputs: [{ name: 'in', type: 'number', link: null }],
       outputs: []
     }
@@ -83,7 +57,6 @@ const CORRUPT_WORKFLOW = fromPartial<ISerialisedGraph>({
   links: [
     [2, 1, 0, 2, 0, 'number'],
     [3, 1, 0, 3, 0, 'number'],
-    // Arm C: an orphan record; neither endpoint exists.
     [99, 404, 0, 405, 0, 'number']
   ]
 })
@@ -138,9 +111,6 @@ describe('legacy slot mirrors are rebuilt from link records on load', () => {
   })
 
   it('keeps an orphan link record whose endpoints do not exist', () => {
-    // The one corruption a repair tool can still find after the load, and the
-    // only arm of the soak fixture that still exercises `link_fixer`'s
-    // destroy path.
     const graph = load(CORRUPT_WORKFLOW)
 
     expect(graph.links.has(toLinkId(99))).toBe(true)

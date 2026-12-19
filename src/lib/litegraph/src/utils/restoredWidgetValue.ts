@@ -21,10 +21,6 @@ function coerceBooleanString(value: string): boolean | string {
   }
 }
 
-/**
- * Converts a saved numeric or `true`/`false` string to the value type of a
- * numeric or toggle widget, and returns any other value unchanged.
- */
 export function coerceRestoredWidgetValue(
   widget: Pick<IBaseWidget, 'type' | 'options'>,
   value: TWidgetValue

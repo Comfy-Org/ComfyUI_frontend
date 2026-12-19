@@ -14,19 +14,10 @@ type RunCommandResult = Omit<
   stderr: CommandOutput
 }
 
-/**
- * pnpm is pnpm.cmd on Windows, and Node >=18.20 refuses to spawn a .cmd
- * without a shell. POSIX keeps the direct exec so arguments stay unparsed.
- */
 export function needsShell(platform: string = process.platform): boolean {
   return platform === 'win32'
 }
 
-/**
- * Node does not quote for you when a shell is involved, so an argument
- * carrying a space or a cmd.exe metacharacter — a checkout under
- * `C:\\dev\\R&D\\`, say — would word-split or run as a separate command.
- */
 export function quoteForCmd(argument: string): string {
   if (argument === '') return '""'
   if (!/[\s"&|<>^()]/.test(argument)) return argument

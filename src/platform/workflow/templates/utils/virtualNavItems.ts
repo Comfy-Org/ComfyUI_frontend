@@ -2,7 +2,6 @@ import type { NavItemData } from '@comfyorg/design-system/lib/navigation/types'
 import { st } from '@/i18n'
 import { getCategoryIcon } from '@/utils/categoryUtil'
 
-/** The Templates sidebar items that are not template categories, by key. */
 export function virtualNavItem(key: string): NavItemData | undefined {
   if (key === 'all')
     return {

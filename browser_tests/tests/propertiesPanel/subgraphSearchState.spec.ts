@@ -5,10 +5,6 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 
-// Static workflow with two sibling subgraph instances (ids 2 and 4) plus a
-// normal node (EmptyLatentImage, id 3). Using a premade fixture keeps these
-// tests deterministic — no flaky runtime "Convert to Subgraph" context-menu
-// dance to build the graph.
 const TWO_SUBGRAPHS = 'subgraphs/two-subgraphs-with-normal-node'
 const SUBGRAPH_A_ID = '2'
 const NORMAL_NODE_ID = '3'
@@ -99,8 +95,6 @@ test.describe(
       await panel.searchWidgets('seed')
       await expect(panel.searchBox).toHaveValue('seed')
 
-      // Deselect all via page.evaluate to avoid workflow-tab overlay
-      // intercepting a top-left empty-space click.
       await comfyPage.page.evaluate(() => {
         window.app!.canvas.deselectAll()
       })
@@ -181,8 +175,6 @@ test.describe(
 
       await subgraphB.click('title')
       await comfyPage.nextFrame()
-      // Remount on identity change clears search state and re-renders the
-      // panel body immediately (no stale query bleeding into the new context).
       await expect(panel.searchBox).toHaveValue('')
       await expect(panel.contentArea).toBeVisible()
     })
@@ -201,7 +193,6 @@ test.describe(
       await comfyPage.nextFrame()
       await expect(panel.searchBox).toHaveValue('')
 
-      // The freshly-mounted search box is fully functional and scoped to B.
       await panel.searchWidgets('seed')
       await expect(panel.searchBox).toHaveValue('seed')
       await expect(panel.contentArea).toBeVisible()

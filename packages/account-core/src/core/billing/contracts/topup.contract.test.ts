@@ -35,15 +35,10 @@ const TOPUP_STATUSES = [
   'failed'
 ] as const satisfies readonly TopupResponse['status'][]
 
-// Compile-time pins: a regen that moves these fails the package typecheck.
-
-// The amount the command validates, coerced to an int64 the transport never
-// serializes, and the idempotency key it mints per attempt.
 expectTypeOf<TopupRequest['amount_cents']>().toEqualTypeOf<bigint>()
 expectTypeOf<TopupRequest['idempotency_key']>().toEqualTypeOf<
   string | undefined
 >()
-// The table above is exhaustive, so a new status reaches an `it.for` row.
 expectTypeOf<TopupResponse['status']>().toEqualTypeOf<
   (typeof TOPUP_STATUSES)[number]
 >()

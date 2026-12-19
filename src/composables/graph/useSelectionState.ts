@@ -20,10 +20,6 @@ export interface NodeSelectionState {
   pinned: boolean
 }
 
-/**
- * Centralized computed selection state + shared helper actions to avoid duplication
- * between selection toolbox, context menus, and other UI affordances.
- */
 export function useSelectionState() {
   const canvasStore = useCanvasStore()
   const nodeDefStore = useNodeDefStore()
@@ -81,7 +77,6 @@ export function useSelectionState() {
     () => filterOutputNodes(selectedNodes.value).length > 0
   )
 
-  // Helper function to compute selection flags (reused by both computed and function)
   const computeSelectionStatesFromNodes = (
     nodes: LGraphNode[]
   ): NodeSelectionState => {
@@ -96,7 +91,6 @@ export function useSelectionState() {
     computeSelectionStatesFromNodes(selectedNodes.value)
   )
 
-  // On-demand computation (non-reactive) so callers can fetch fresh flags
   const computeSelectionFlags = (): NodeSelectionState =>
     computeSelectionStatesFromNodes(selectedNodes.value)
 

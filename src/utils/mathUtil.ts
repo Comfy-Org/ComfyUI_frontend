@@ -4,17 +4,10 @@ import type {
   Bounds
 } from '@comfyorg/shared-frontend-utils/geometry'
 
-/**
- * Linearly maps a value from [min, max] to [0, 1].
- * Returns 0 when min equals max to avoid division by zero.
- */
 export function normalize(value: number, min: number, max: number): number {
   return max === min ? 0 : (value - min) / (max - min)
 }
 
-/**
- * Linearly maps a normalized value from [0, 1] back to [min, max].
- */
 export function denormalize(
   normalized: number,
   min: number,
@@ -25,33 +18,16 @@ export function denormalize(
 
 type Vec2 = Readonly<PointTuple>
 
-/** `value` wrapped into `[0, length)`. Unlike `%`, negatives wrap to the end. */
 export const wrapIndex = (value: number, length: number): number =>
   ((value % length) + length) % length
 
-/**
- * Finds the greatest common divisor (GCD) for two numbers using iterative
- * Euclidean algorithm. Uses iteration instead of recursion to avoid stack
- * overflow with large inputs or small floating-point step values.
- *
- * For floating-point numbers, uses a tolerance-based approach to handle
- * precision issues and limits iterations to prevent hangs.
- *
- * @param a - The first number.
- * @param b - The second number.
- * @returns The GCD of the two numbers.
- */
 export const gcd = (a: number, b: number): number => {
-  // Use absolute values to handle negative numbers
   let x = Math.abs(a)
   let y = Math.abs(b)
 
-  // Handle edge cases
   if (x === 0) return y
   if (y === 0) return x
 
-  // For floating-point numbers, use tolerance-based comparison
-  // This prevents infinite loops due to floating-point precision issues
   const epsilon = 1e-10
   const maxIterations = 100
 
@@ -64,27 +40,10 @@ export const gcd = (a: number, b: number): number => {
   return x
 }
 
-/**
- * Finds the least common multiple (LCM) for two numbers.
- *
- * @param a - The first number.
- * @param b - The second number.
- * @returns The LCM of the two numbers.
- */
 export const lcm = (a: number, b: number): number => {
   return Math.abs(a * b) / gcd(a, b)
 }
 
-/**
- * Computes the union (bounding box) of multiple rectangles using a single-pass algorithm.
- *
- * Finds the minimum and maximum x/y coordinates across all rectangles to create
- * a single bounding rectangle that contains all input rectangles. Optimized for
- * performance with V8-friendly tuple access patterns.
- *
- * @param rectangles - Array of rectangle tuples in [x, y, width, height] format
- * @returns Bounds object with union rectangle, or null if no rectangles provided
- */
 export function computeUnionBounds(
   rectangles: readonly ReadOnlyRect[]
 ): Bounds | null {
@@ -120,12 +79,6 @@ export function computeUnionBounds(
   }
 }
 
-/**
- * Checks if any item with pos/size overlaps a rectangle (AABB test).
- * @param items Items with pos [x, y] and size [width, height]
- * @param rect Rectangle as [x, y, width, height]
- * @returns `true` if any item overlaps the rect
- */
 export function anyItemOverlapsRect(
   items: Iterable<{ pos: Vec2; size: Vec2 }>,
   rect: ReadOnlyRect

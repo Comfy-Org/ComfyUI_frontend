@@ -28,10 +28,6 @@ function currentContext(): TopupCheckoutReturnContext {
   }
 }
 
-/**
- * Where hosted top-up checkout returns: the current page on cloud web, else
- * billing-web's neutral return page; undefined when no billing-web origin resolves.
- */
 export function topupCheckoutReturnUrl(
   context: TopupCheckoutReturnContext = currentContext()
 ): string | undefined {

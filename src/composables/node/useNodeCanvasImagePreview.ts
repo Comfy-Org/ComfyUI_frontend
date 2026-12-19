@@ -3,15 +3,8 @@ import { useImagePreviewWidget } from '@/renderer/extensions/vueNodes/widgets/co
 
 import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 
-/**
- * Composable for handling canvas image previews in nodes
- */
 export function useNodeCanvasImagePreview() {
   const imagePreviewWidget = useImagePreviewWidget()
-  /**
-   * Shows canvas image preview for a node
-   * @param node The graph node to show the preview for
-   */
   function showCanvasImagePreview(node: LGraphNode) {
     if (!node.imgs?.length) return
 
@@ -25,10 +18,6 @@ export function useNodeCanvasImagePreview() {
     }
   }
 
-  /**
-   * Removes canvas image preview from a node
-   * @param node The graph node to remove the preview from
-   */
   function removeCanvasImagePreview(node: LGraphNode) {
     if (!node.widgets) return
 

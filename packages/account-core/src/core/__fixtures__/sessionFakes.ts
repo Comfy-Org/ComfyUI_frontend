@@ -1,7 +1,3 @@
-/**
- * The storage, identity, user, credential and exchange fakes the session
- * suites build on. A suite keeps what only it needs.
- */
 import { vi } from 'vitest'
 
 import { createTestIdentity } from '#/testing'

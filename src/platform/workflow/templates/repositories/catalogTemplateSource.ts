@@ -17,7 +17,6 @@ import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import { templateDistributions } from '@/platform/workflow/templates/utils/templateDistributions'
 import { api } from '@/scripts/api'
 
-/** Whether the endpoint accepts this search text; a longer one would be refused with 400. */
 export function isSendableSearch(q: string): boolean {
   return zListCatalogTemplatesQuery.shape.q.safeParse(q).success
 }
@@ -77,7 +76,6 @@ export type CatalogTemplateQuery = Omit<
 
 export type CatalogLocale = NonNullable<EndpointQuery['locale']>
 
-/** The app locale as the endpoint accepts it; English for a locale it does not list. */
 export function toCatalogLocale(locale: string): CatalogLocale {
   const parsed = zListCatalogTemplatesQuery.shape.locale.safeParse(locale)
   return parsed.success ? parsed.data : 'en'
@@ -202,7 +200,6 @@ async function fetchCatalog<T>(
     : { ok: false, failure: { reason: 'parse' } }
 }
 
-/** One query-mode page of this install's templates, checked against the endpoint schema. */
 export async function fetchCatalogTemplatePage(
   query: CatalogTemplateQuery,
   locale: CatalogLocale,
@@ -218,7 +215,6 @@ export async function fetchCatalogTemplatePage(
   return result.ok ? { ok: true, value: result.value } : result
 }
 
-/** Every template of this install in one answer (full-list mode), checked against the endpoint schema. */
 export async function fetchCatalogTemplateIndex(
   locale: CatalogLocale,
   signal: AbortSignal

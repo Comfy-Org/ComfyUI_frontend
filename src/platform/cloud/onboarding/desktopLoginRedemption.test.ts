@@ -7,14 +7,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 
-/**
- * Every test drives a real in-memory router and the real preserved-query
- * manager: the tracker strips the code from the URL at capture time, so the
- * stash is the only carrier, and redemption fires from router.afterEach, an
- * auth watcher, and a delayed retry after a transient failure.
- *
- */
-
 vi.mock(import('@/services/dialogService'))
 
 let useDialogService: typeof realUseDialogService
@@ -50,14 +42,10 @@ function expectedFetchOptions(code: string) {
   }
 }
 
-// The triggers fire-and-forget the redemption; a zero-length advance of the
-// fake clock yields the event loop so the whole mocked promise chain settles.
 async function flushRedemption() {
   await vi.advanceTimersByTimeAsync(0)
 }
 
-// vi.resetModules() also resets the preserved-query manager's in-memory map,
-// so the manager must be imported alongside the module under test.
 async function setup(
   routes: RouteRecordRaw[] = [
     { path: '/:pathMatch(.*)*', component: { template: '<div />' } }
@@ -199,7 +187,6 @@ describe('installDesktopLoginRedemption', () => {
     ])
     respondToFetch(REDEEM_URL, okResponse)
 
-    // Signed-in landing forwards to user-check; no prompt may open there.
     await router.push(`/cloud/login?desktop_login_code=${VALID_CODE}`)
     await flushRedemption()
 
@@ -208,7 +195,6 @@ describe('installDesktopLoginRedemption', () => {
     expect(fetch).not.toHaveBeenCalled()
     expect(stashedCode()).toBe(VALID_CODE)
 
-    // user-check hard-reloads `/`; only the sessionStorage stash survives.
     vi.resetModules()
     useDialogService = (await import('@/services/dialogService'))
       .useDialogService
@@ -241,7 +227,6 @@ describe('installDesktopLoginRedemption', () => {
     await flushRedemption()
     expect(useDialogService().confirm).not.toHaveBeenCalled()
 
-    // Signing in on the login page fires the auth watcher mid-handoff.
     mockAuthStore.currentUser = fromPartial({
       uid: 'user-1',
       getIdToken: mockUserGetIdToken
@@ -269,7 +254,6 @@ describe('installDesktopLoginRedemption', () => {
       expect(stashedCode()).toBeUndefined()
       expect(useToast().toasts).toEqual([])
 
-      // Declining is final for that code: re-capturing it never re-prompts.
       seedStash(VALID_CODE)
       await trigger()
 
@@ -318,7 +302,6 @@ describe('installDesktopLoginRedemption', () => {
     await trigger()
     expect(fetch).toHaveBeenCalledTimes(1)
 
-    // A later navigation re-captures the already-redeemed code.
     seedStash(VALID_CODE)
     await trigger()
 
@@ -435,8 +418,6 @@ describe('installDesktopLoginRedemption', () => {
     await trigger()
 
     expect(fetch).not.toHaveBeenCalled()
-    // authStore.getIdToken surfaces failures through a modal error dialog,
-    // which this background flow must never trigger.
     expect(mockAuthStore.getIdToken).not.toHaveBeenCalled()
     expect(stashedCode()).toBe(VALID_CODE)
     expect(useToast().toasts).toEqual([])
@@ -475,15 +456,11 @@ describe('installDesktopLoginRedemption', () => {
     mockAuthStore.currentUser = null
     respondToFetch(REDEEM_URL, okResponse)
 
-    // The first completed navigation installs the watcher; without a session
-    // nothing redeems and the stash is kept.
     await trigger()
     expect(useDialogService().confirm).not.toHaveBeenCalled()
     expect(fetch).not.toHaveBeenCalled()
     expect(stashedCode()).toBe(VALID_CODE)
 
-    // A session appearing without any further navigation redeems via the
-    // watcher.
     mockAuthStore.currentUser = fromPartial({
       uid: 'user-1',
       getIdToken: mockUserGetIdToken
@@ -556,14 +533,11 @@ describe('installDesktopLoginRedemption', () => {
       times: 1
     })
 
-    // user-1 approves; the redeem fails transiently, keeping the code stashed.
     await trigger()
     expect(useDialogService().confirm).toHaveBeenCalledTimes(1)
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(stashedCode()).toBe(VALID_CODE)
 
-    // The session changes to user-2 before the retry: user-1's approval must
-    // not authorize redeeming with user-2's token.
     mockAuthStore.currentUser = fromPartial({
       uid: 'user-2',
       getIdToken: vi.fn().mockResolvedValue('second-user-token')
@@ -600,9 +574,6 @@ describe('installDesktopLoginRedemption', () => {
       expect(useDialogService().confirm).toHaveBeenCalledTimes(1)
     )
 
-    // The session swaps to user-2 while user-1's dialog is open: the stale
-    // approval must not redeem, and the raced auth trigger is replayed to
-    // re-prompt under user-2 without another navigation.
     const secondUser = {
       uid: 'user-2',
       getIdToken: vi.fn().mockResolvedValue('second-user-token')
@@ -645,8 +616,6 @@ describe('installDesktopLoginRedemption', () => {
       await trigger()
       await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
 
-      // A second code arrives while the first redemption is in flight; it
-      // must survive the first's settlement and be processed right after.
       seedStash(SECOND_CODE)
       respondToFetch(REDEEM_URL, okResponse)
       resolveFirstFetch(firstResponse())

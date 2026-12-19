@@ -3,7 +3,6 @@ import { expect } from '@playwright/test'
 
 export const PLATFORM_PLANS_PATH = '/profile/billing/plans'
 
-/** Serves the platform Plans page locally, runs `open`, and returns the tab it opened. */
 export async function expectPlatformPlansOpened(
   page: Page,
   open: () => Promise<void>
@@ -28,7 +27,6 @@ export async function expectPlatformPlansOpened(
   return plans
 }
 
-/** Turns the new billing UX off and blocks only the Plans tab, so the app opens the in-app pricing table; a `window.open` stub installed later still handles every other URL. */
 export async function keepPricingTableInApp(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const fetchFeatures = window.fetch.bind(window)

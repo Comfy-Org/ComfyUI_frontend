@@ -138,7 +138,7 @@ describe('the billing payload allowlist', () => {
           unlisted_field: string
         }
 
-    // @ts-expect-error unlisted_field has no handling in the table
+    // @ts-expect-error
     const refused: BillingPayloadFieldHandling<EventWithUnlistedField> =
       BILLING_PAYLOAD_FIELD_HANDLING
 

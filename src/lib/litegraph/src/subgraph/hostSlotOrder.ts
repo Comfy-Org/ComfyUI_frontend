@@ -26,10 +26,6 @@ function inputsInSubgraphOrder(
   return ordered.length === host.inputs.length ? ordered : undefined
 }
 
-/**
- * Moves the host's inputs, with their links, into its subgraph's input order.
- * @returns whether the host's inputs moved.
- */
 export function followSubgraphInputOrder(host: SubgraphNode): boolean {
   const ordered = inputsInSubgraphOrder(host)
   if (!ordered) {
@@ -44,7 +40,6 @@ export function followSubgraphInputOrder(host: SubgraphNode): boolean {
   return replaceNodeInputs(host, captureInputLayout(host), ordered).ok
 }
 
-/** Moves the host's outputs, with their links, from `oldOrder` to `newOrder`. */
 export function followSubgraphOutputOrder(
   host: SubgraphNode,
   oldOrder: readonly string[],

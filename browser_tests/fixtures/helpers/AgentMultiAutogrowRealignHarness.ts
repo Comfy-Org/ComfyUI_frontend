@@ -58,12 +58,6 @@ export const SENTINEL_WIDTH = 777
 export const SENTINEL_HEIGHT = 555
 export const CORRUPTED_PROMPT = 'multi-autogrow-realign-corrupted-prompt'
 
-/**
- * The saved workflow's own name. Explicit rather than the default "Unsaved
- * Workflow": a reload always offers a fresh tab under that default name, so a
- * reopen by name would silently pick the empty one and never read the saved
- * file back.
- */
 const SAVED_WORKFLOW_NAME = 'Multi autogrow realign'
 
 const RELOAD_READY_TIMEOUT = 30_000
@@ -262,13 +256,6 @@ export class AgentMultiAutogrowRealignHarness {
     await expect(this.targetNode).toBeVisible()
   }
 
-  /**
-   * Sends a turn and settles it from the host. `agent_message_done` is only
-   * routed while the store already holds the ack's `message_id`
-   * (`agentConversationStore.ingest`), so this waits for the assistant
-   * placeholder that `startTurn` renders from that ack before answering --
-   * otherwise the frame is dropped and the turn never settles.
-   */
   async sendTurn(text: string): Promise<void> {
     await this.agentPanel.composer.fill(text)
     await this.panel
@@ -459,33 +446,14 @@ export class AgentMultiAutogrowRealignHarness {
     }
   }
 
-  /**
-   * Reloads and reopens the saved workflow, then proves the reopen actually
-   * read the saved path off the server rather than being satisfiable by draft
-   * or cache state that never touched this GET.
-   *
-   * It deliberately does NOT wait for the CRDT follower to resubscribe. A
-   * reload drops the page-session binding by design -- reattachment is
-   * explicit, driven by a new turn (see `agentFollowerReloadBinding.spec.ts`
-   * and https://github.com/Comfy-Org/ComfyUI_frontend/pull/16849) -- so the
-   * restored canvas here comes from the saved bytes, not from a live
-   * subscription.
-   */
   async reloadAndReopenSavedWorkflow(): Promise<void> {
     const getsBeforeReload = this.persistence?.servedContentGets() ?? 0
 
-    // This fixture is proving saved-file serialization, not history restore.
-    // The persisted agent turn uses the same workflow id so, without an
-    // explicit out-of-sync response, reload would correctly restore and bind
-    // that history target. The live host document would then replace the
-    // deliberately corrupted file value before this test can assert it.
     await this.page.route(
       `**/api/workflows/${WORKFLOW_ID}/sidebar-file`,
       (route) => route.fulfill({ status: 409 })
     )
 
-    // Evicts the local workflow draft cache so the reopened GET response is
-    // the only thing that can satisfy the value assertions.
     await this.page.evaluate(() => {
       for (const key of Object.keys(localStorage)) {
         if (
@@ -498,8 +466,6 @@ export class AgentMultiAutogrowRealignHarness {
     })
     await this.page.reload()
 
-    // The panel's open state persisted, so it remounts itself open once the
-    // agent gate resolves -- clicking the toggle again races that restore.
     await expect(this.topbar.integratedTabBarActions).toHaveAttribute(
       'data-agent-gate-settled',
       'true',
@@ -507,9 +473,6 @@ export class AgentMultiAutogrowRealignHarness {
     )
     await expect(this.panel).toBeVisible({ timeout: RELOAD_READY_TIMEOUT })
 
-    // A fresh reload does not reopen this workflow's tab on its own, and the
-    // follower only ever subscribes while its bound workflow is the *active*
-    // tab (`isBoundWorkflowActive` in AgentPanelRoot.vue).
     const reopenedName = this.savedName()
     if (reopenedName === undefined) throw new Error('workflow was not saved')
     await expect(this.topbar.getWorkflowTab(reopenedName)).toBeVisible({
@@ -517,9 +480,6 @@ export class AgentMultiAutogrowRealignHarness {
     })
     await this.topbar.getWorkflowTab(reopenedName).click()
 
-    // Proves the reopen actually read the saved bytes back off the mock,
-    // rather than the value assertions being satisfiable by draft or cache
-    // state that never touched this GET.
     await expect
       .poll(() => this.persistence?.servedContentGets() ?? 0, {
         timeout: RELOAD_READY_TIMEOUT

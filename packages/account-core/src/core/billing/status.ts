@@ -36,10 +36,6 @@ export interface BillingStatusSnapshot {
 
 export interface BillingStatusReadOptions {
   readonly signal?: AbortSignal
-  /**
-   * Start a new request instead of joining one in flight. The older request
-   * stops publishing.
-   */
   readonly fresh?: boolean
 }
 
@@ -53,7 +49,6 @@ export interface BillingStatusReader {
 
 export interface BillingStatusReaderOptions {
   readonly transport: BillingTransport
-  /** Where the core learns which user, workspace, and role it runs as. */
   readonly scopeSource: BillingScopeSource
   readonly now?: () => number
 }

@@ -4,10 +4,6 @@ import { expect } from '@playwright/test'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import type { PromptResponse } from '@comfyorg/api-client/types'
 
-// Repro fixture for https://github.com/Comfy-Org/ComfyUI/issues/15060 (FE-1456):
-// a Custom Combo node's `choice` widget promoted through a subgraph boundary,
-// wired to two "Preview as Text" (PreviewAny) nodes on its STRING and INDEX
-// outputs.
 const WORKFLOW = 'subgraphs/subgraph-custom-combo-promoted-choice'
 const SUBGRAPH_NODE_TITLE = 'Custom Combo Subgraph'
 const SUBGRAPH_HOST_NODE_ID = '5'
@@ -22,9 +18,6 @@ test.describe(
     }) => {
       await comfyPage.workflow.loadWorkflow(WORKFLOW)
 
-      // Change the promoted `choice` widget from outside the subgraph, on
-      // the host SubgraphNode -- editing the promoted widget is the only
-      // supported way to change a linked promotion's value post-ADR-SUBGRAPH-PROMOTION-0009.
       await comfyPage.vueNodes.selectComboOption(
         SUBGRAPH_NODE_TITLE,
         'choice',
@@ -53,7 +46,6 @@ test.describe(
           `${SUBGRAPH_HOST_NODE_ID}:${INTERIOR_COMBO_NODE_ID}`
         ].inputs
 
-      // "four" is index 3 of ["one", "two", "three", "four"].
       expect(promptInputs.index).toBe(3)
     })
   }

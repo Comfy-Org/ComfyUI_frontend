@@ -154,11 +154,11 @@ describe('ShortcutsList', () => {
     })
 
     const text = container.textContent
-    expect(text).toContain('Cmd') // Meta -> Cmd
-    expect(text).toContain('↑') // ArrowUp -> ↑
-    expect(text).toContain('↵') // Enter -> ↵
-    expect(text).toContain('Esc') // Escape -> Esc
-    expect(text).toContain('Space') // ' ' -> Space
+    expect(text).toContain('Cmd')
+    expect(text).toContain('↑')
+    expect(text).toContain('↵')
+    expect(text).toContain('Esc')
+    expect(text).toContain('Space')
   })
 
   it('should use fallback subcategory titles', () => {

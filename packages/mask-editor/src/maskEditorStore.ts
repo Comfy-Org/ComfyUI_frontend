@@ -78,14 +78,6 @@ export const useMaskEditorStore = defineStore('maskEditor', () => {
 
   const colorInput = ref<HTMLInputElement | null>(null)
 
-  // GPU texture recreation signals
-  /**
-   * GPU texture data must use ArrayBuffer (not SharedArrayBuffer) for compatibility
-   * with WebGPU's device.queue.writeTexture API. SharedArrayBuffer is not accepted
-   * by the WebGPU specification and will cause runtime errors.
-   *
-   * @see https://gpuweb.github.io/gpuweb/#dom-gpuqueue-writetexture
-   */
   type GPUCompatibleArray = Uint8ClampedArray & { buffer: ArrayBuffer }
   const gpuTexturesNeedRecreation = ref<boolean>(false)
   const gpuTextureWidth = ref<number>(0)
@@ -227,7 +219,6 @@ export const useMaskEditorStore = defineStore('maskEditor', () => {
     cursorPoint.value = { x: 0, y: 0 }
     maskOpacity.value = 0.8
 
-    // Reset GPU recreation flags
     gpuTexturesNeedRecreation.value = false
     gpuTextureWidth.value = 0
     gpuTextureHeight.value = 0
@@ -279,7 +270,6 @@ export const useMaskEditorStore = defineStore('maskEditor', () => {
 
     tgpuRoot,
 
-    // GPU texture recreation signals
     gpuTexturesNeedRecreation,
     gpuTextureWidth,
     gpuTextureHeight,

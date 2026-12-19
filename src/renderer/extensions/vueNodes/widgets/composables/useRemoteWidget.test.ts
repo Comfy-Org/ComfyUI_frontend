@@ -48,7 +48,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   }
 }))
 
-const FIRST_BACKOFF = 1000 // backoff is 1s on first retry
+const FIRST_BACKOFF = 1000
 const DEFAULT_VALUE = 'Loading...'
 
 function createMockConfig(overrides = {}): RemoteWidgetConfig {
@@ -98,7 +98,6 @@ async function setupHookWithResponse(data: unknown, inputOverrides = {}) {
 }
 
 async function getResolvedValue(hook: ReturnType<typeof useRemoteWidget>) {
-  // Create a promise that resolves when the fetch is complete
   const responsePromise = new Promise<void>((resolve) => {
     hook.getValue(() => resolve())
   })
@@ -175,7 +174,7 @@ describe('useRemoteWidget', () => {
       const { hook, result } = await setupHookWithResponse(mockData)
       expect(result).toEqual(mockData)
       expect(axios.get).toHaveBeenCalledWith(
-        hook.cacheKey.split(';')[0], // Get the route part from cache key
+        hook.cacheKey.split(';')[0],
         expect.any(Object)
       )
     })
@@ -266,7 +265,6 @@ describe('useRemoteWidget', () => {
 
         hook.refreshValue()
 
-        // Wait for cache to update with refreshed data
         await vi.waitFor(() => {
           expect(hook.getCachedValue()).toEqual(refreshedData)
         })
@@ -370,7 +368,7 @@ describe('useRemoteWidget', () => {
 
       vi.advanceTimersByTime(500)
       await getResolvedValue(hook)
-      expect(axios.get).toHaveBeenCalledTimes(1) // Still backing off
+      expect(axios.get).toHaveBeenCalledTimes(1)
 
       vi.advanceTimersByTime(3000)
       await getResolvedValue(hook)
@@ -456,7 +454,6 @@ describe('useRemoteWidget', () => {
 
       const hook = useRemoteWidget(createMockOptions())
 
-      // Start two concurrent getValue calls
       const promise1 = new Promise<void>((resolve) => {
         hook.getValue(() => resolve())
       })
@@ -464,12 +461,9 @@ describe('useRemoteWidget', () => {
         hook.getValue(() => resolve())
       })
 
-      // Wait for both e
       await Promise.all([promise1, promise2])
 
-      // Both should see the same cached data
       expect(hook.getCachedValue()).toEqual(mockData)
-      // Only one axios call should have been made
       expect(axios.get).toHaveBeenCalledTimes(1)
     })
   })
@@ -481,7 +475,6 @@ describe('useRemoteWidget', () => {
       const hook1 = useRemoteWidget(options)
       const hook2 = useRemoteWidget(options)
 
-      // Since they have the same route, only one request will be made
       await Promise.all([getResolvedValue(hook1), getResolvedValue(hook2)])
 
       const data1 = hook1.getValue()
@@ -533,8 +526,6 @@ describe('useRemoteWidget', () => {
       resolvePromise!({ data: ['delayed data'] })
       const data = await getResolvedValue(hook)
 
-      // The value should be the default value because the refreshValue
-      // clears the cache and the fetch is aborted
       expect(data).toEqual(DEFAULT_VALUE)
       expect(hook.getCachedValue()).toBe(DEFAULT_VALUE)
     })
@@ -855,7 +846,6 @@ describe('useRemoteWidget', () => {
         widget: mockWidget
       })
 
-      // Should add auto-refresh toggle widget
       expect(mockNode.addWidget).toHaveBeenCalledWith(
         'toggle',
         'Auto-refresh after generation',
@@ -885,7 +875,6 @@ describe('useRemoteWidget', () => {
         widget: mockWidget
       })
 
-      // Event listener should be registered immediately
       expect(addEventListenerSpy).toHaveBeenCalledWith(
         'execution_success',
         expect.any(Function)
@@ -914,17 +903,14 @@ describe('useRemoteWidget', () => {
         widget: mockWidget
       })
 
-      // Spy on the refresh function that was added by useRemoteWidget
       const refreshSpy = vi.spyOn(mockWidget, 'refresh')
 
-      // Get the toggle callback and enable auto-refresh
       const addWidgetMock = mockNode.addWidget as ReturnType<typeof vi.fn>
       const toggleCallback = addWidgetMock.mock.calls.find(
         (call: unknown[]) => call[0] === 'toggle'
       )?.[3]
       toggleCallback?.(true)
 
-      // Simulate workflow completion
       executionSuccessHandler?.()
 
       expect(refreshSpy).toHaveBeenCalled()
@@ -952,11 +938,8 @@ describe('useRemoteWidget', () => {
         widget: mockWidget
       })
 
-      // Spy on the refresh function that was added by useRemoteWidget
       const refreshSpy = vi.spyOn(mockWidget, 'refresh')
 
-      // Toggle is disabled by default
-      // Simulate workflow completion
       executionSuccessHandler?.()
 
       expect(refreshSpy).not.toHaveBeenCalled()
@@ -1042,7 +1025,6 @@ describe('useRemoteWidget', () => {
         widget: mockWidget
       })
 
-      // Simulate node removal
       mockNode.onRemoved?.()
 
       expect(removeEventListenerSpy).toHaveBeenCalledWith(

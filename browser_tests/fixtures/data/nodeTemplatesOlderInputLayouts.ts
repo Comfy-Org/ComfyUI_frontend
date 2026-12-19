@@ -34,7 +34,6 @@ function link(
   }
 }
 
-/** BatchImagesNode saved before autogrow groups had their own input slot. */
 export const autogrowBeforeGroupSlot: ClipboardItems = {
   nodes: [
     templateNode({
@@ -71,7 +70,6 @@ export const autogrowBeforeGroupSlot: ClipboardItems = {
   subgraphs: []
 }
 
-/** KSampler saved when nodes listed only their link inputs, not widget inputs. */
 export const linkInputsOnly: ClipboardItems = {
   nodes: [
     templateNode({
@@ -127,10 +125,6 @@ export const linkInputsOnly: ClipboardItems = {
   subgraphs: []
 }
 
-/**
- * The same items in the format saved before reroutes existed, whose links
- * address nodes by their index in `nodes`.
- */
 export function toLegacyFormat({ nodes = [], links = [] }: ClipboardItems) {
   const indexOf = (id: ISerialisedNode['id']) =>
     nodes.findIndex((node) => node.id === id)

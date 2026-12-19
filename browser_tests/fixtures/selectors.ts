@@ -1,8 +1,3 @@
-/**
- * Centralized test selectors for browser tests.
- * Use data-testid attributes for stable selectors.
- */
-
 export const TestIds = {
   app: {
     loadingOverlay: 'app-loading-overlay'

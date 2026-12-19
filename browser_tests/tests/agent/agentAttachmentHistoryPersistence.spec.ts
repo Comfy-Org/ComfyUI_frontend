@@ -15,23 +15,6 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 
-// PM-1148 / PM-1409 / PM-717: an attached asset preview on a USER message
-// used to disappear after a browser refresh, while the same preview inside
-// the agent's own reply survived (it is literal markdown in the persisted
-// final text). The real backend returns the resolved attachment on reload --
-// getMessages (services/agent/server/agent_handler.go) serializes the
-// AgentMessage row's `content` field verbatim, and that content carries
-// `attachment_refs: [{name, id, kind}]` once a turn is posted with
-// attachments (services/agent/internal/persist/threads.go's
-// contentAttachments; database/schema/agent_message.go's `content` JSON
-// column stores it). normalizeAgentTranscript
-// (src/workbench/extensions/agent/services/agent/agentTranscript.ts) now
-// reads `content.attachments`/`content.attachment_refs` when rebuilding a
-// user turn, so agentConversationStore.hydrate() restores the same
-// `attachments` the live send path recorded. This test mimics the real
-// API's verbatim content pass-through (agentPromptHistoryFixture's own POST
-// mock does not carry attachments yet) and asserts the preview still
-// renders post-reload.
 test.describe.configure({ timeout: 120_000 })
 test.use({ connectWebSocketToServer: false })
 
@@ -115,13 +98,6 @@ for (const scenario of [
           })
       )
 
-      // The real ingest API returns the message row's `content` map verbatim,
-      // including `attachment_refs` once a turn's attachments resolve
-      // server-side (services/agent/server/agent_handler.go's getMessages sets
-      // messageResponse.Content = m.Content directly). Stand in for that GET
-      // response here since the shared prompt-history fixture's own mock does
-      // not yet carry attachments through to `content` at all. POST still goes
-      // through the fixture's handler unmodified (route.fallback()).
       await page.route('**/api/agent/threads/*/messages', (route) => {
         const threadId = new URL(route.request().url()).pathname
           .split('/')
@@ -172,9 +148,6 @@ for (const scenario of [
         })
         .click()
 
-      // Simulate dropping a generated asset card into the composer, the same
-      // way agentBatchOutputAttachment.spec.ts does: the real drag source puts
-      // this shape on the DataTransfer.
       await dropAssets(page, panel, scenario.assets)
 
       const composer = panel.getByRole('textbox', {
@@ -190,8 +163,6 @@ for (const scenario of [
       await expectAssets(panel, scenario.assets)
       await panel.screenshot({ path: testInfo.outputPath('before-reload.png') })
 
-      // Settle the (WS-less) turn so the reload below is not racing a
-      // permanently-streaming assistant message.
       await panel
         .getByRole('button', { name: enMessages.agent.stop, exact: true })
         .click()

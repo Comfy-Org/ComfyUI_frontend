@@ -1,16 +1,3 @@
-/**
- * A merge laboratory: run an ordered op stream through the REAL applier and
- * report, per op, what the document decided and why.
- *
- * The point is that this is not a model of the merge rules — it IS the merge
- * rules. `applyOps` here is byte-for-byte the function the cloud doc host
- * runs, so a verdict shown in the panel is the verdict production would
- * produce for that arrival order. A simulator that merely *described* the
- * semantics would drift from them the first time the pin moved, and a tester
- * shown a drifted explanation is worse off than one shown nothing.
- *
- * Everything is local and synchronous: no socket, no backend, no shared doc.
- */
 import {
   applyOps,
   hasAppliedOp,
@@ -37,26 +24,15 @@ import { mintWireOps } from './opEnvelope'
 export interface MergeScenario {
   id: string
   title: string
-  /** What a tester is meant to learn from running it. */
   question: string
   workflow: WorkflowJSON
   catalog: WidgetCatalog
-  /**
-   * Ops grouped into the batches the host would receive, in arrival order.
-   *
-   * Batching is explicit because it is load-bearing, not incidental: the
-   * applier aborts the remainder of a BATCH on a rejection, so a scenario
-   * about abort-remainder is only honest if its ops actually share one.
-   * `opSender` chunks real traffic the same way.
-   */
   batches: Op[][]
 }
 
 export interface MergeSimulation {
   entries: MergeTraceEntry[]
-  /** Node ids surviving in the document after the whole stream. */
   survivingNodeIds: string[]
-  /** Widget values that survived, keyed `nodeId.widget`. */
   survivingWidgets: Record<string, unknown>
 }
 
@@ -73,14 +49,6 @@ function stampKeyOf(value: unknown): StampKey | null {
   return [baseVersion, actor, opId]
 }
 
-/**
- * Turn the applier's outcome into a verdict that says WHY.
- *
- * `applyOps` reports a bare `no-op` both for a resend it has already seen and
- * for a write to a node someone deleted. The two are distinguishable only
- * from the document as it stood BEFORE the op, which is why this is probed
- * per op rather than reconstructed afterwards.
- */
 function verdictFor(
   outcome: ApplyOutcome,
   wasDuplicate: boolean,
@@ -108,23 +76,10 @@ function verdictFor(
   }
 }
 
-/**
- * `mint` clones the workflow with `structuredClone`, which throws on a
- * Proxy — and a caller holding the scenario in Vue reactive state hands one
- * over without ever knowing. Round-tripping through JSON is the cheapest way
- * to guarantee the plain data the applier's contract assumes.
- */
 function asPlainJson(workflow: WorkflowJSON): WorkflowJSON {
   return JSON.parse(JSON.stringify(workflow)) as WorkflowJSON
 }
 
-/**
- * Replay `batches` against a fresh document minted from `workflow`.
- *
- * Duplicate detection, node presence and register ownership are sampled at
- * each op's position. The real batch still determines the final outcome; a
- * prefix replay on a clone captures the stamp visible when that op settled.
- */
 function simulateOpStream(
   workflow: WorkflowJSON,
   catalog: WidgetCatalog,
@@ -136,9 +91,6 @@ function simulateOpStream(
 
   for (const batch of batches) {
     const nodeIds = batch.map(opNodeId)
-    // Both facts must be evaluated at the op's OWN position in the batch, not
-    // at the batch boundary: a resend and the op it repeats can share a batch,
-    // and so can a delete and the write it defeats.
     const spentOpIds = new Set(
       batch.filter((op) => hasAppliedOp(doc, op.op_id)).map((op) => op.op_id)
     )
@@ -200,12 +152,9 @@ export function runScenario(scenario: MergeScenario): MergeSimulation {
   return simulateOpStream(scenario.workflow, scenario.catalog, scenario.batches)
 }
 
-/** Each op arrives in its own batch — the ordinary frame-by-frame case. */
 function separately(...ops: Op[]): Op[][] {
   return ops.map((op) => [op])
 }
-
-// ── canned scenarios ──────────────────────────────────────────────────────
 
 const CATALOG: WidgetCatalog = {
   types: {
@@ -236,11 +185,6 @@ const SEED_WORKFLOW: WorkflowJSON = {
   links: []
 }
 
-/**
- * Mint one scenario op through the SAME envelope code the real write leg
- * uses, so a scenario cannot accidentally demonstrate stamp semantics the
- * production sender would never produce.
- */
 function op(body: GraphOperation, actor: string, baseVersion: number): Op {
   const [minted] = mintWireOps([body], { actor, baseVersion })
   return minted
@@ -268,11 +212,6 @@ function addNodeA(actor: string, baseVersion: number): Op {
   )
 }
 
-/**
- * The scenarios a tester runs to build intuition. Each is a question, not a
- * demo: the title says what is contested and the `question` says what the
- * outcome is supposed to teach.
- */
 let mergeScenarios: readonly MergeScenario[] | undefined
 
 export function getMergeScenarios(): readonly MergeScenario[] {

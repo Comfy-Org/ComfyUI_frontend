@@ -1,17 +1,3 @@
-/**
- * The shared vocabulary for talking about CRDT merges and sequencing.
- *
- * A tester who sees a surprising outcome needs three answers, in this order:
- * WHICH CELL was contested, WHICH ORDER the contenders sorted in, and WHY the
- * loser lost. The pinned applier already names all three — `writeTarget` is
- * the cell, `stampKey` is the order, `ApplyOutcome` is the verdict — so this
- * module deliberately re-exports that language rather than inventing a
- * parallel one. Anything the panel renders is a rewording of a fact the
- * document itself would report.
- *
- * Nothing here reads or writes a shared document: these are pure functions
- * over ops and over a read-only snapshot the caller supplies.
- */
 import {
   stampKey,
   stampTargetKey,
@@ -19,14 +5,6 @@ import {
 } from '@comfyorg/comfy-multi-player'
 import type { NodeId, StampKey, WireOp } from '@comfyorg/comfy-multi-player'
 
-/**
- * Why an op ended up with the outcome it did.
- *
- * The `because` arm on `no-op` is the one that matters to a tester: the
- * applier reports a bare `no-op` for two completely different situations — a
- * resend it has already seen, and a write to a node someone else deleted —
- * and conflating them is exactly the confusion this instrument exists to end.
- */
 export type MergeVerdict =
   | { kind: 'applied' }
   | { kind: 'no-op'; because: 'duplicate-op-id' | 'delete-wins' | 'unknown' }
@@ -34,29 +12,19 @@ export type MergeVerdict =
   | { kind: 'rejected'; code: string; message: string }
   | { kind: 'not-reached'; code: string }
 
-/** One op, placed in the merge story: what it contested and how it fared. */
 export interface MergeTraceEntry {
   index: number
   opId: string
   kind: string
   actor: string
-  /** The LWW cell this op competes for (`writeTarget`, stably serialized). */
   register: string
-  /** Human-readable form of the same cell. */
   registerLabel: string
-  /** `[base_version, actor, op_id]` — the total order the applier sorts by. */
   stamp: StampKey
-  /** The node this op addresses, when it addresses one. */
   nodeId: string | null
   verdict: MergeVerdict
-  /** One sentence a product tester can read without knowing Yjs. */
   explanation: string
 }
 
-/**
- * The glossary the panel renders next to the trace, so a bug report and the
- * code use the same words for the same thing.
- */
 export const MERGE_VOCABULARY: readonly {
   term: string
   meaning: string
@@ -102,7 +70,6 @@ export const MERGE_VOCABULARY: readonly {
   }
 ]
 
-/** The node an op addresses, or `null` for ops that address the whole graph. */
 export function opNodeId(op: WireOp): string | null {
   if (op.op === 'clear' || op.op === 'reset_doc') return null
   const raw = (op as { node_id?: NodeId }).node_id
@@ -111,14 +78,6 @@ export function opNodeId(op: WireOp): string | null {
   return target === undefined ? null : String(target)
 }
 
-/**
- * A human label for the contested cell.
- *
- * `writeTarget` returns the applier's own tuple (e.g. `['widget', '7',
- * 'seed']`); rendering it verbatim is honest but unreadable, so each shape
- * gets a sentence and anything unrecognised falls back to the raw tuple
- * rather than being hidden.
- */
 export function registerLabel(target: readonly unknown[]): string {
   const [kind, ...rest] = target.map((part) => String(part))
   switch (kind) {
@@ -199,10 +158,6 @@ export function traceEntry(
   }
 }
 
-/**
- * Group a trace by the register each op contested — the view that answers
- * "why did these two edits fight?" at a glance.
- */
 export function groupByRegister(
   entries: readonly MergeTraceEntry[]
 ): { register: string; label: string; entries: MergeTraceEntry[] }[] {
@@ -223,15 +178,6 @@ export function groupByRegister(
     .sort((a, b) => b.entries.length - a.entries.length)
 }
 
-/**
- * The per-node story: every op that touched a node, in arrival order, with
- * the incarnation it belonged to.
- *
- * Incarnation is the concept the delete/re-add case turns on — a node that is
- * deleted and re-added under the same id is NOT the same node, and every
- * widget value from the previous incarnation is gone. Numbering them makes
- * that visible instead of leaving a tester to infer it.
- */
 export interface NodeLifecycleRow {
   nodeId: string
   incarnation: number
@@ -252,9 +198,6 @@ export function nodeLifecycle(
       rows.push({ nodeId: entry.nodeId, incarnation: next, entry })
       continue
     }
-    // Only an op that took effect may seed the map. A write that no-op'd
-    // against a not-yet-existing node would otherwise register the id, and
-    // the add that follows it would be labelled the SECOND incarnation.
     if (entry.verdict.kind === 'applied') {
       incarnations.set(entry.nodeId, current)
     }

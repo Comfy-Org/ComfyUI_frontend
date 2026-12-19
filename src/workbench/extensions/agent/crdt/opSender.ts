@@ -1,14 +1,3 @@
-/**
- * The human write leg's sender (plan 3.2/3.3): takes semantic
- * {@link GraphOperation}s from the mint ports, mints wire identity ONCE, and
- * drives `doc_ops` frames through the doc frame client with bounded retries
- * that never re-mint an `op_id` (changed-payload reuse rejects host-side;
- * an unchanged resend converges through the applier's idempotency gate).
- *
- * Batches are strictly serialized: one in-flight batch at a time, FIFO, so
- * op order on the wire matches mint order. `base_version` is read at mint
- * time from the follower's last observed sequence.
- */
 import type { Op } from '@comfyorg/comfy-multi-player'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -31,10 +20,6 @@ const RESULT_TIMEOUT_MS = 10_000
 const FAILURE_REPORT_WINDOW_MS = 60_000
 const MAX_FAILURE_REPORTS_PER_WINDOW = 3
 
-/**
- * Admits at most {@link MAX_FAILURE_REPORTS_PER_WINDOW} reports per
- * {@link FAILURE_REPORT_WINDOW_MS}; the window re-arms by time, not by success.
- */
 export function createReportBudget(): () => boolean {
   let reports = 0
   let windowStartedAt: number | null = null
@@ -53,12 +38,6 @@ export function createReportBudget(): () => boolean {
   }
 }
 
-/**
- * The sender's view of a parsed `doc_ops_result`. Derived from the
- * authoritative {@link DocOpsResult} rather than restated, so the fields the
- * sender consumes retain their canonical names and types. `workflowId` is
- * optional only because a sender may be driven without one.
- */
 export type OpsResultView = Pick<
   DocOpsResult,
   'ok' | 'seq' | 'applied' | 'skipped' | 'lwwDropped' | 'code' | 'failed'
@@ -66,27 +45,12 @@ export type OpsResultView = Pick<
   Partial<Pick<DocOpsResult, 'workflowId'>>
 
 export interface OpSenderDeps {
-  /**
-   * `DocFrameClient.sendOps` shape: false = the transport cannot carry it
-   * now. Receives the wire objects measured at admission, never the ops.
-   */
   sendOps(workflowId: string, tab: string, ops: readonly DocOp[]): boolean
-  /** Subscribe to `doc_ops_result` frames; returns unsubscribe. */
   onOpsResult(listener: (result: OpsResultView) => void): () => void
-  /**
-   * The bound workflow id, or null when no doc is bound. Read at mint time to
-   * address the batch and re-read before EVERY send and resend: a batch whose
-   * workflow is no longer bound (subscription refused, tab moved to another
-   * doc) is never carried or re-addressed and settles at once, 'unconfirmed'
-   * if the transport already carried it and 'undeliverable' otherwise.
-   */
   workflowId(): string | null
   tab: string
-  /** `human:<user>:<tab>` (vocabulary §7). */
   actor(): string
-  /** The follower's last observed doc sequence (a floor for `base_version`). */
   baseVersion(): number
-  /** The highest Lamport counter in the document the follower holds. */
   observedCounter(): number | undefined
   onBatchSettled(
     outcome: BatchOutcome,
@@ -99,7 +63,6 @@ export type BatchOutcome =
       state: 'acknowledged'
       ops: Op[]
       result: OpsResultView
-      /** The batch was sent again, so a skipped op may be a lost first send. */
       resent?: boolean
     }
   | { state: 'unacknowledged'; ops: Op[] }
@@ -113,86 +76,18 @@ interface AdmissionGroup {
 
 export interface OpSender {
   enqueue(operations: GraphOperation[]): void
-  /**
-   * Mint and target-pin operations into the open admission group without
-   * starting transport delivery. Consecutive admissions for one workflow
-   * share the group until `flush()` seals it.
-   *
-   * Each op is serialized once here; a malformed op settles `undeliverable`
-   * at once and the rest of the admission is still admitted. Mint order is
-   * preserved per document, not across documents, including when a
-   * serializer or settlement listener re-enters `admit()` or `enqueue()`:
-   * the re-entrant admission lands behind the one in progress, and a flush
-   * requested meanwhile runs once every pending admission is committed.
-   */
   admit(operations: GraphOperation[]): void
-  /** Seal the open admission group into wire batches and start delivery. */
   flush(): void
-  /** Unsettled batch count for observability; 0 = drained. */
   pending(): number
-  /** Every unsettled batch, in-flight first, each addressed to its mint-time workflow. */
   pendingOps(): ReadonlyArray<AdmissionGroup>
-  /**
-   * The bound workflow's tab went inactive: the subscription is paused, not
-   * lost. Until `resume()`, a batch reaching `transmit()` is parked instead
-   * of sent or settled, so it neither reaches an unsubscribed doc nor dies
-   * `undeliverable`. A batch already sent keeps its result timer, so a late
-   * result still settles it. Idempotent.
-   */
   suspend(): void
-  /**
-   * Re-transmit the parked batch, if any. The transmit-time binding check
-   * still runs, so a batch whose workflow is no longer bound settles
-   * `undeliverable` exactly as it would have. Idempotent.
-   */
   resume(): void
-  /** Retries a batch held after transport exhaustion. */
   retryTransport(): void
-  /**
-   * Eager abort seam (FE #16637 residual): settle the in-flight batch NOW
-   * ('unconfirmed' once transmitted, 'undeliverable' otherwise) if its
-   * mint-time workflow no longer matches `deps.workflowId()`, instead of
-   * waiting out the 10 s result-silence window before the next transmit
-   * re-reads it. A caller with an earlier
-   * signal that the subscription is gone (e.g. `doc_subscribed {ok:false}`)
-   * should call this immediately; a no-op otherwise (still bound, or the
-   * unbind already resolved through the normal transmit-time check).
-   *
-   * Not for reconnect: `resubscribe()` re-binds the SAME id synchronously on
-   * a live socket, so this stays a no-op there by design — the batch rides
-   * the result timer to its idempotent resend, which is the right outcome
-   * (the ops may well have landed), not `undeliverable`.
-   *
-   * `reason`, when given, is carried into the lost-edit report so a refused
-   * resubscribe and a tab-switch retarget are distinguishable instead of
-   * both collapsing into the bare `'unbound'` code.
-   */
   abortIfUnbound(reason?: UnboundAbortReason): void
-  /** Settle every batch before a new signed-in identity can carry it. */
   abortForIdentityChange(): void
-  /**
-   * Lineage-break seam: settle the in-flight batch ('unconfirmed' once
-   * transmitted, 'undeliverable' otherwise) and every queued batch
-   * `undeliverable` NOW, in mint order, although the doc is still bound. A
-   * `doc_reset` replaced the document these ops were minted against; the
-   * human-authored draft that caused it already carries their effect, so
-   * re-addressing them to the new lineage would apply them twice.
-   */
   abortAll(): void
-  /**
-   * Seal the open admission group and return the op ids of every unsettled
-   * op. Ops admitted afterwards land in later batches, so `abortOps` with
-   * this set settles exactly the work that was pending now.
-   */
   sealPendingOpIds(): ReadonlySet<string>
-  /**
-   * Settle, as `abortAll` would, every unsettled batch carrying one of
-   * `opIds`. Later batches stay queued in mint order and the Lamport cursors
-   * are kept, because those batches were minted above them. Returns whether
-   * any batch was settled.
-   */
   abortOps(opIds: ReadonlySet<string>, code?: string): boolean
-  /** Settle outstanding work, unsubscribe, and permanently stop this sender. */
   detach(): void
 }
 
@@ -215,7 +110,6 @@ function toWireBatch(workflowId: string, chunk: readonly SizedOp[]): WireBatch {
   }
 }
 
-/** One admit() call after measurement, awaiting commitment in mint order. */
 interface Admission {
   workflowId: string | null
   minted: Op[]
@@ -241,25 +135,11 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
   let queueHead = 0
   let open: { workflowId: string; ops: SizedOp[] } | null = null
   let inFlight: InFlight | null = null
-  // One Lamport cursor per workflow, cleared only by that doc's reset: the
-  // observed sequence reads 0 between a subscribe and its ack, so only the
-  // cursor keeps a re-bound workflow's stamps past ones this actor used there.
   const lastMintedVersions = new Map<string, number>()
   const lastSentVersions = new Map<string, number>()
   let detached = false
   let suspended = false
   let pumping = false
-  // Late-result credits: every send a batch leaves the client with may still
-  // draw a result, including the send whose silence provoked the resend and
-  // the sends of a batch that has already settled. As ANONYMOUS failures
-  // (empty id lists, no failure op_id) those are indistinguishable from the
-  // current batch's, so one is swallowed per credit rather than risk a
-  // mis-attributed settle, which poisons everything downstream of this seam.
-  // The cost is not one cycle: a credit reserved for a result that never
-  // arrives is never drained, so the next batch's own answer pays for it and
-  // reserves another on its resend. Once one result is lost, every later
-  // anonymous failure costs a RESULT_TIMEOUT_MS resend, until the host can
-  // correlate a result to the send it answers.
   let staleAnonymousBudget = 0
   const retiredOpIds = new Set<string>()
   const mayReportLostEdit = createReportBudget()
@@ -626,11 +506,6 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
     else open = { workflowId, ops: admitted }
   }
 
-  // Admissions in mint order. Measurement runs user-controlled toJSON and
-  // commitment runs settlement listeners; either may re-enter admit(). A
-  // re-entrant admission takes the slot after the one in progress and is
-  // committed by the outermost call, so the open group and the queue receive
-  // ops in the order their base_versions were minted.
   const admitting: Admission[] = []
   let flushDeferred = false
 
@@ -909,8 +784,6 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
       detached = true
       try {
         drainOutstanding(notifyDetachSettlement)
-        // The listener is inert once detached. Release late-result bookkeeping
-        // even if an injected unsubscribe implementation fails below.
         staleAnonymousBudget = 0
         retiredOpIds.clear()
       } finally {

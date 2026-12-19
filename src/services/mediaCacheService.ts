@@ -11,8 +11,8 @@ interface CachedMedia {
 
 interface MediaCacheOptions {
   maxSize?: number
-  maxAge?: number // in milliseconds
-  preloadDistance?: number // pixels from viewport
+  maxAge?: number
+  preloadDistance?: number
 }
 
 class MediaCacheService {
@@ -31,7 +31,6 @@ class MediaCacheService {
   }
 
   private startCleanupInterval() {
-    // Clean up every 5 minutes
     this.cleanupInterval = window.setInterval(
       () => {
         this.cleanup()
@@ -44,10 +43,8 @@ class MediaCacheService {
     const now = Date.now()
     const keysToDelete: string[] = []
 
-    // Find expired entries
     for (const [key, entry] of Array.from(this.cache.entries())) {
       if (now - entry.lastAccessed > this.maxAge) {
-        // Only revoke object URL if no components are using it
         if (entry.objectUrl) {
           const refCount = this.urlRefCount.get(entry.objectUrl) || 0
           if (refCount === 0) {
@@ -55,17 +52,14 @@ class MediaCacheService {
             this.urlRefCount.delete(entry.objectUrl)
             keysToDelete.push(key)
           }
-          // Don't delete cache entry if URL is still in use
         } else {
           keysToDelete.push(key)
         }
       }
     }
 
-    // Remove expired entries
     keysToDelete.forEach((key) => this.cache.delete(key))
 
-    // If still over size limit, remove oldest entries that aren't in use
     if (this.cache.size > this.maxSize) {
       const entries = Array.from(this.cache.entries())
       entries.sort((a, b) => a[1].lastAccessed - b[1].lastAccessed)
@@ -96,23 +90,19 @@ class MediaCacheService {
     let entry = this.cache.get(src)
 
     if (entry) {
-      // Update last accessed time
       entry.lastAccessed = Date.now()
       return entry
     }
 
-    // Create new entry
     entry = {
       src,
       isLoading: true,
       lastAccessed: Date.now()
     }
 
-    // Update cache with loading entry
     this.cache.set(src, entry)
 
     try {
-      // Fetch the media
       const response = await fetch(src, { cache: 'force-cache' })
       if (!response.ok) {
         console.error(`Failed to fetch: ${response.status}`)
@@ -129,7 +119,6 @@ class MediaCacheService {
       const blob = await response.blob()
       const objectUrl = URL.createObjectURL(blob)
 
-      // Update entry with successful result
       const updatedEntry: CachedMedia = {
         src,
         blob,
@@ -143,7 +132,6 @@ class MediaCacheService {
     } catch (error) {
       console.warn('Failed to cache media:', src, error)
 
-      // Update entry with error
       const errorEntry: CachedMedia = {
         src,
         error: true,
@@ -173,7 +161,6 @@ class MediaCacheService {
       if (count <= 0) {
         URL.revokeObjectURL(entry.objectUrl)
         this.urlRefCount.delete(entry.objectUrl)
-        // Remove from cache as well
         this.cache.delete(src)
       } else {
         this.urlRefCount.set(entry.objectUrl, count)
@@ -182,7 +169,6 @@ class MediaCacheService {
   }
 
   clearCache() {
-    // Revoke all object URLs
     for (const entry of Array.from(this.cache.values())) {
       if (entry.objectUrl) {
         URL.revokeObjectURL(entry.objectUrl)
@@ -204,7 +190,6 @@ class MediaCacheService {
 
 let mediaCacheInstance: MediaCacheService | null = null
 
-/** Destroys the shared media cache, releasing its unload listener and cleanup interval. */
 export function disposeMediaCache() {
   mediaCacheInstance?.destroy()
   mediaCacheInstance = null

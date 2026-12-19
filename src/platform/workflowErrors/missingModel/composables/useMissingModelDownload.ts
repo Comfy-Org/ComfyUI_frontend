@@ -28,10 +28,6 @@ export function useMissingModelDownload() {
     useMissingModelDownloadStore().download(model)
   }
 
-  // Always try the bridge: it opens in the user's Electron session. isRemote()
-  // describes the backend server, not the user, so it must not gate this. The
-  // anchor fallback inside Electron hits shell.openExternal and strands the
-  // provider cookies in the system browser.
   async function openModelAccessPage(repoUrl: string): Promise<void> {
     if (!isTrustedHuggingFaceUrl(repoUrl)) {
       console.warn('[missingModelDownload] Blocked untrusted access URL')

@@ -10,7 +10,6 @@ export function provideAutoTopUpSettings(reader: AutoTopUpReader) {
   provide(AUTO_TOP_UP_SETTINGS_KEY, reader)
 }
 
-/** The auto top-up settings reader the billing shell built for this scope. */
 export function useAutoTopUpSettings(): AutoTopUpReader {
   const reader = inject(AUTO_TOP_UP_SETTINGS_KEY)
   if (reader === undefined) {

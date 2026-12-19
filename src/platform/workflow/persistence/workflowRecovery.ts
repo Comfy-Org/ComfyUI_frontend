@@ -212,7 +212,6 @@ function restoreSingleTemporaryDraft(
   }
 }
 
-/** Recovers temporary workflows from their stored drafts and returns remapped and failed paths. */
 export function restoreTemporaryWorkflowsFromDrafts(
   paths: readonly string[],
   options: { skipExistingPath?: string } = {}
@@ -307,7 +306,6 @@ function isUnrecoveredEntry(
   return useWorkflowDraftStoreV2().getDraft(draftKey) !== null
 }
 
-/** Returns remembered draftKeys paths that are not in paths and still have a stored draft. */
 export function pendingOrphanPaths(
   paths: readonly string[],
   draftKeys: Record<string, string> | undefined
@@ -343,7 +341,6 @@ function collectOrphanRememberedDraftKeys(
   }
 }
 
-/** Reconciles remembered draft keys against recovered workflows and reports unrecovered keys. */
 export function reconcileRememberedDraftKeys(
   { paths, activePath, draftKeys }: RememberedTabStrip,
   restoredPaths: ReadonlyMap<string, string>,
@@ -416,7 +413,6 @@ export function reconcileRememberedDraftKeys(
   }
 }
 
-/** Carries over still-unrecovered remembered draft keys when persisting open tab paths. */
 export function preservePendingDraftKeys(
   paths: readonly string[],
   existingDraftKeys: Record<string, string> | undefined

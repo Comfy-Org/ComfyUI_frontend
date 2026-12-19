@@ -31,11 +31,8 @@ interface PushedRun {
 }
 
 export interface PushedMessageGate {
-  /** The wanted key allowed to show, or null. */
   allowed: Readonly<Ref<string | null>>
-  /** Call once the message is on screen; hides it if the slot refuses. */
   confirmShown: () => void
-  /** Call when the user closes the message. */
   dismiss: () => void
   stop: () => void
 }
@@ -45,7 +42,6 @@ interface PushedMessageOptions {
   budget: DeliveryRequest['budget']
 }
 
-/** Allows the wanted key only while its pushed message holds the slot. */
 export function gatePushedMessage(
   wanted: WatchSource<string | null>,
   options: PushedMessageOptions,
@@ -127,7 +123,6 @@ export function gatePushedMessage(
   }
 }
 
-/** Production wiring: real locks and shared budget; events are not sent yet. */
 export function defaultPushedMessageDeps(): PushedMessageDeps {
   return {
     locks: defaultSlotLocks(),

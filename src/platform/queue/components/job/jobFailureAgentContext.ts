@@ -22,7 +22,6 @@ function failureProblem(
   }
 }
 
-/** The Ask agent context for a failed job; the panel names it after the tab it attaches in. */
 export function jobFailureAgentContext(
   task: TaskItemImpl,
   label: string

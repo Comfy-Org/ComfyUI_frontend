@@ -25,13 +25,6 @@ function setNodeHasErrors(node: LGraphNode, hasErrors: boolean): void {
   })
 }
 
-/**
- * Single-pass reconciliation of node error flags.
- * Collects the set of nodes that should have errors, then walks all nodes
- * once, setting each flag exactly once. This avoids the redundant
- * true→false→true transition (and duplicate events) that a clear-then-apply
- * approach would cause.
- */
 function reconcileNodeErrorFlags(
   rootGraph: LGraph,
   nodeErrors: Record<string, NodeError> | null,
@@ -39,8 +32,6 @@ function reconcileNodeErrorFlags(
   missingMediaExecIds: Set<string> = new Set(),
   missingNodeExecIds: Set<string> = new Set()
 ): void {
-  // Collect nodes and slot info that should be flagged
-  // Includes both error-owning nodes and their ancestor containers
   const flaggedNodes = new Set<LGraphNode>()
   const errorsByNode = new Map<LGraphNode, NodeError['errors']>()
 
@@ -109,10 +100,6 @@ export function useNodeErrorFlagSync(
     () => {
       const rootGraph = useApp().rootGraphOrUndefined
       if (!rootGraph) return
-      // Legacy (LGraphNode) only: suppress missing-resource error flags
-      // when the Errors tab is hidden, since legacy nodes lack the per-widget
-      // red highlight that Vue nodes use to indicate *why* a node has errors.
-      // Vue nodes compute hasAnyError independently and are unaffected.
       reconcileNodeErrorFlags(
         rootGraph,
         nodeErrors.value,
@@ -122,9 +109,6 @@ export function useNodeErrorFlagSync(
         showErrorsTab.value
           ? missingMediaStore.missingMediaAncestorExecutionIds
           : new Set(),
-        // Placeholders for missing nodes are flagged at creation regardless
-        // of the Errors tab, so keep that and let only the nodes warning
-        // setting clear them.
         missingNodesStore.missingAncestorExecutionIds
       )
     },

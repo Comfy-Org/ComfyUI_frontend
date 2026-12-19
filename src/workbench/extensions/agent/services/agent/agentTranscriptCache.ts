@@ -5,13 +5,11 @@ interface TranscriptFetch {
   outdated: boolean
 }
 
-/** In-flight transcript fetch handle with its server promise and staleness check. */
 export interface TranscriptRead {
   answer: Promise<AgentMessages>
   isOutdated: () => boolean
 }
 
-/** Tracks in-flight transcript reads and marks them outdated when chat state changes. */
 export function createTranscriptCache() {
   const inFlight = new Set<TranscriptFetch>()
 

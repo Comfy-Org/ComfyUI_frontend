@@ -60,8 +60,6 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
     )
   }
 
-  // --- Actions ---
-
   const currentSkeletonId = shallowRef<string | null>(null)
 
   function onJobStart(jobId: JobId) {
@@ -90,7 +88,6 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
   function onLatentPreview(jobId: JobId, url: string, nodeId?: string) {
     if (nodeId && executedNodeIds(jobId).has(nodeId)) return
 
-    // Issue in Firefox where it doesnt seem to always re-render, wrapping in RAF fixes it
     if (raf) cancelAnimationFrame(raf)
     raf = requestAnimationFrame(() => {
       const existing = inProgressItems.value.find(
@@ -108,7 +105,6 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
         return
       }
 
-      // Only create on-demand for the tracked job
       if (jobId !== trackedJobId.value) return
 
       const item: InProgressItem = {
@@ -133,7 +129,6 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
     const newOutputs = flattenNodeOutput([nodeId, detail.output])
     if (newOutputs.length === 0) return
 
-    // Skip output items for nodes not flagged as output nodes
     const outputNodeIds = appModeStore.selectedOutputs
     if (
       outputNodeIds.length > 0 &&
@@ -169,7 +164,6 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
       return
     }
 
-    // No skeleton — create image items directly (only for tracked job)
     if (jobId !== trackedJobId.value) return
 
     const newItems: InProgressItem[] = newOutputs.map((o) => ({
@@ -183,7 +177,6 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
   }
 
   function onJobComplete(jobId: JobId) {
-    // On any job complete, remove all pending resolve items.
     if (pendingResolve.value.size > 0) {
       for (const oldJobId of pendingResolve.value) {
         removeJobItems(oldJobId)
@@ -206,7 +199,6 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
     )
 
     if (hasImages) {
-      // Remove non-image items (skeletons, latents), keep images for absorption
       inProgressItems.value = inProgressItems.value.filter(
         (i) => i.jobId !== jobId || i.state === 'image'
       )
@@ -259,7 +251,6 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
   }
 
   function autoSelect(slotId: string, jobId: JobId) {
-    // Only auto-select if the job belongs to the active workflow
     if (!isJobForActiveWorkflow(jobId)) return
 
     const sel = selectedId.value
@@ -268,10 +259,7 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
       isFollowing.value = true
       return
     }
-    // User is browsing history — don't yank
   }
-
-  // --- Event bindings (only active in app mode) ---
 
   function handleExecuted({ detail }: CustomEvent<ExecutedWsMessage>) {
     const jobId = detail.prompt_id
@@ -280,10 +268,6 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
     onNodeExecuted(jobId, detail)
   }
 
-  // Watch both activeJobId and the path mapping together. The path mapping
-  // may arrive after activeJobId due to a race between WebSocket
-  // (execution_start) and the HTTP response (queuePrompt > storeJob).
-  // Watching both ensures onJobStart fires once the mapping is available.
   watch(
     [
       () => executionStore.activeJobId,
@@ -291,8 +275,6 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
     ],
     ([jobId]) => {
       if (!isAppMode.value) return
-      // Guard with trackedJobId to avoid double-starting when the
-      // path mapping arrives after activeJobId was already set.
       if (
         jobId &&
         trackedJobId.value !== jobId &&
@@ -335,8 +317,6 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
 
   function reconcileOnEnter() {
     completeEndedJobs()
-    // Start tracking the current job only if it belongs to this
-    // workflow — otherwise we'd adopt another tab's job.
     if (
       executionStore.activeJobId &&
       trackedJobId.value !== executionStore.activeJobId &&
@@ -345,7 +325,6 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
       onJobStart(executionStore.activeJobId)
     }
 
-    // Clear stale selection from another workflow's job.
     if (
       selectedId.value?.startsWith('slot:') &&
       trackedJobId.value &&
@@ -355,8 +334,6 @@ export const useLinearOutputStore = defineStore('linearOutput', () => {
       isFollowing.value = true
     }
 
-    // Re-apply the latest latent preview that may have arrived while
-    // away, but only for a job belonging to the active workflow.
     const jobId = trackedJobId.value
     if (jobId && isJobForActiveWorkflow(jobId)) {
       const previews = jobPreviewStore.nodePreviewsByPromptId

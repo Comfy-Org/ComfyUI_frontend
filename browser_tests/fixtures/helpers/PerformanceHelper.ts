@@ -85,16 +85,11 @@ export class PerformanceHelper {
     }
   }
 
-  /**
-   * Collect longtask entries from PerformanceObserver and compute TBT.
-   * TBT = sum of (duration - 50ms) for every task longer than 50ms.
-   */
   private async collectTBT(): Promise<number> {
     return this.page.evaluate(() => {
       const state = window.__perfLongtaskState
       if (!state) return 0
 
-      // Flush any queued-but-undelivered entries into our accumulator
       for (const entry of state.observer.takeRecords()) {
         if (entry.duration > 50) state.tbtMs += entry.duration - 50
       }
@@ -174,8 +169,6 @@ export class PerformanceHelper {
         'Measurement already in progress — call stopMeasuring() first'
       )
     }
-    // Install longtask observer if not already present, then reset the
-    // accumulator so old longtasks don't bleed into the new measurement window.
     await this.page.evaluate(() => {
       if (!window.__perfLongtaskState) {
         const state: NonNullable<Window['__perfLongtaskState']> = {

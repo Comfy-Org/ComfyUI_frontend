@@ -75,13 +75,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * The step after a successful subscribe: what the customer now has. A host
- * adds its own follow-up (the cloud app's team invite) through the
- * `details` and `actions` slots, demoting Close when it leads with another
- * action, and names a plan it did not quote here through the `plan` slot and
- * `planReplaced`.
- */
 import { computed } from 'vue'
 
 import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
@@ -109,17 +102,13 @@ const {
   locale: string
   previewData?: SubscriptionPreview | null
   billingCycle?: CheckoutBillingCycle
-  /** The surface paints base-background; the plan card elevates to stay
-   *  visible. */
   darkSurface?: boolean
-  /** Applied promotion feedback (Figma 5379-30077 S3), display-ready. */
   promoApplied?: {
     code: string
     renewalAmount: string
     renewalDate: string
   } | null
   closeDemoted?: boolean
-  /** The host names a plan it did not quote here in the `plan` slot. */
   planReplaced?: boolean
 }>()
 

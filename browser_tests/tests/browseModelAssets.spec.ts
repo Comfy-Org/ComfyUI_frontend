@@ -52,8 +52,6 @@ test.describe('Browse Model Assets - Use button', { tag: '@cloud' }, () => {
     await expect(card).toBeVisible()
     await card.getByRole('button', { name: 'Use' }).click()
 
-    // Dialog closes and the ghost is armed; the node is not placed until the
-    // user clicks the canvas.
     await expect(modal).toBeHidden()
     await comfyPage.expectNodeCount(0, { timeout: 1000 })
 

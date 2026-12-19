@@ -4,9 +4,6 @@ import type { Ref } from 'vue'
 import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import type { UseNodePacksOptions } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 
-/**
- * Handles fetching node packs from the registry given a list of node pack IDs
- */
 export const useNodePacks = (
   packsIds: string[] | Ref<string[]>,
   options: UseNodePacksOptions = {}

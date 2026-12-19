@@ -11,27 +11,19 @@ import { registerLiteGraphInstance } from './litegraphInstance'
 import { loadPolyfills } from './polyfills'
 import type { CanvasEventDetail } from '@comfyorg/graph-model/events'
 
-// Must remain above LiteGraphGlobal (circular dependency due to abstract factory behaviour in `configure`)
 export { Subgraph } from './subgraph/Subgraph'
 
 export const LiteGraph = new LiteGraphGlobal()
 registerLiteGraphInstance(LiteGraph)
 
-// Load legacy polyfills
 loadPolyfills()
 
-// Backwards compat
-
-// Type definitions for litegraph.js 0.7.0
-// Project: litegraph.js
-// Definitions by: NateScarlet <https://github.com/NateScarlet>
 /** @deprecated Use {@link Point} instead. */
 export type Vector2 = Point
 
 interface IContextMenuItem {
   content: string
   callback?: ContextMenuEventListener
-  /** Used as innerHTML for extra child element */
   title?: string
   disabled?: boolean
   has_submenu?: boolean
@@ -54,8 +46,6 @@ export interface LinkReleaseContextExtended {
 }
 
 export interface LiteGraphCanvasEvent extends CustomEvent<CanvasEventDetail> {}
-
-// End backwards compat
 
 export type { CanvasInteractionModeReader } from '@comfyorg/graph-model/CanvasInteractionMode'
 export { LinkConnector } from './canvas/LinkConnector'
@@ -145,7 +135,6 @@ export { LegacyWidget } from './widgets/LegacyWidget'
 
 export { isComboWidget } from './widgets/widgetMap'
 export { isAssetWidget } from './widgets/widgetMap'
-// Additional test-specific exports
 export { LGraphButton } from './LGraphButton'
 export { MovingOutputLink } from './canvas/MovingOutputLink'
 export { ToOutputRenderLink } from './canvas/ToOutputRenderLink'

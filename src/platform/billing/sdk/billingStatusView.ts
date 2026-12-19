@@ -19,11 +19,6 @@ type PeriodCreditGrant = NonNullable<
 >
 type NextCharge = NonNullable<BillingStatusResponse['next_charge']>
 
-/**
- * The credit stop's two int64 fields — a monthly credit count and a monthly
- * USD commitment — read back as the numbers the host holds; undefined when
- * either is past what a number can hold exactly.
- */
 function projectCreditStop(
   stop: DecodedCreditStop
 ): TeamCreditStopSummary | undefined {
@@ -58,11 +53,6 @@ function projectNextCharge({
   return amount === undefined ? undefined : { ...charge, amount }
 }
 
-/**
- * The SDK's decoded status in the shape the host's billing state holds, or
- * undefined when a value in it cannot be held exactly — a read the caller
- * reports as malformed rather than publishes rounded.
- */
 export function projectBillingStatus(
   status: BillingStatusData
 ): BillingStatusResponse | undefined {

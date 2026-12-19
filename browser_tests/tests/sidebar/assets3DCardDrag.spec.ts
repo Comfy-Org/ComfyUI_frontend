@@ -5,20 +5,6 @@ import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
 
-// Regression test for the Sentry error CLOUD-FRONTEND-STAGING-4J4:
-// `NotSupportedError: Failed to execute 'add' on 'DataTransferItemList':
-// An item already exists for type 'text/uri-list'.`
-//
-// MediaAssetCard.vue's dragStart() calls
-// `dataTransfer.items.add(url, 'text/uri-list')` once per drag. That is safe
-// only when the card's own draggable div is the native drag source.
-// MediaImageTop.vue's <img> sets `:draggable="false"` so the browser never
-// treats the thumbnail itself as a drag source. Media3DTop.vue's <img> now
-// carries the same guard, so a real drag gesture starting on the thumbnail
-// image (not the card div) no longer triggers Chromium's built-in
-// "drag an image" behavior, which used to pre-fill the DataTransfer with its
-// own `text/uri-list` entry before the bubbled `dragstart` reached the
-// card's handler.
 const PREVIEW_FILENAME = 'preview_3d-thumbnail.png'
 const THREE_D_ASSET: Asset = {
   id: '3d-asset-001',
@@ -30,8 +16,6 @@ const THREE_D_ASSET: Asset = {
   created_at: new Date().toISOString(),
   updated_at: new Date().toISOString()
 }
-// MediaAssetCard renders the filename *without* extension via
-// getFilenameDetails(...).filename, so card-text matching uses the basename.
 const THREE_D_CARD_NAME = 'output_3d-001'
 
 function makeAssetsResponse(assets: Asset[]): ListAssetsResponse {

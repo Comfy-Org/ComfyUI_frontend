@@ -1,5 +1,4 @@
 <template>
-  <!-- Create a new stacking context for widgets to avoid z-index issues -->
   <div
     class="isolate"
     data-testid="dom-widgets"
@@ -29,9 +28,6 @@ const domWidgetStore = useDomWidgetStore()
 
 const widgetStates = computed(() => [...domWidgetStore.widgetStates.values()])
 
-// Track canvas viewport and selected-node bounds between frames.
-// lgCanvas.ds.offset, ds.scale, and node.renderArea are non-reactive plain
-// values, so widgetState.pos needs a new identity to rerun downstream work.
 const lastViewport = {
   offsetX: Number.NaN,
   offsetY: Number.NaN,

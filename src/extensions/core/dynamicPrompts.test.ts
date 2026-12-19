@@ -49,11 +49,11 @@ describe('dynamic prompts', () => {
   })
 
   it('handles nested option groups', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0) // pick the first option at each level
+    vi.spyOn(Math, 'random').mockReturnValue(0)
     const input = '{a|{b|{c|d}}}'
     expect(processDynamicPrompt(input)).toBe('a')
 
-    vi.spyOn(Math, 'random').mockReturnValue(0.99) // pick the last option at each level
+    vi.spyOn(Math, 'random').mockReturnValue(0.99)
     expect(processDynamicPrompt(input)).toBe('d')
   })
 
@@ -128,7 +128,7 @@ describe('dynamic prompts', () => {
   })
 
   test('handles complex mixed cases', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.5) //pick the second option from each group
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
     const input = '1{a|b|{c|d}}2{e|f}3'
     expect(processDynamicPrompt(input)).toBe('1b2f3')
   })

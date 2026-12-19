@@ -48,7 +48,6 @@ function renderedRect(selector: string): DOMRect | undefined {
   return rect && rect.width > 0 ? rect : undefined
 }
 
-/** The CSS-pixel part of the canvas that no side panel, properties panel or agent panel covers. */
 export function measuredVisibleCanvasViewport(
   canvas: Pick<LGraphCanvas, 'ds'>
 ): ReadOnlyRect | null {

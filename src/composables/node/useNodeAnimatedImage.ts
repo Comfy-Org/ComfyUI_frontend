@@ -4,14 +4,7 @@ import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteracti
 import { isDOMWidget } from '@/scripts/domWidget'
 import { ANIM_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 
-/**
- * Composable for handling animated image previews in nodes
- */
 export function useNodeAnimatedImage() {
-  /**
-   * Shows animated image preview for a node
-   * @param node The graph node to show the preview for
-   */
   function showAnimatedPreview(node: LGraphNode) {
     if (!node.imgs?.length) return
     if (!node.widgets) return
@@ -22,12 +15,10 @@ export function useNodeAnimatedImage() {
 
     node.imgs[0].classList.value = 'block size-full object-contain'
     if (widgetIdx > -1) {
-      // Replace content in existing widget
       const widget = node.widgets[widgetIdx]
       if (!isDOMWidget(widget)) return
       widget.element.replaceChildren(node.imgs[0])
     } else {
-      // Create new widget
       const element = document.createElement('div')
       element.appendChild(node.imgs[0])
       const widget = node.addDOMWidget(ANIM_PREVIEW_WIDGET, 'img', element, {
@@ -36,7 +27,6 @@ export function useNodeAnimatedImage() {
       })
       node.overIndex = 0
 
-      // Add event listeners for canvas interactions
       const {
         handleWheel,
         handlePointerDown,
@@ -65,10 +55,6 @@ export function useNodeAnimatedImage() {
     }
   }
 
-  /**
-   * Removes animated image preview from a node
-   * @param node The graph node to remove the preview from
-   */
   function removeAnimatedPreview(node: LGraphNode) {
     if (!node.widgets) return
 

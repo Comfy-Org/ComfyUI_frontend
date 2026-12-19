@@ -4,7 +4,6 @@ import {
   setComboInputOptions
 } from '@e2e/fixtures/utils/objectInfo'
 
-/** Lists checkpoints the way a Windows server does, with backslash separators. */
 export const windowsModelPathsTest = comfyPageFixture.extend({
   page: async ({ page }, use) => {
     await routeObjectInfoFromSetupApi(page, (objectInfo) =>

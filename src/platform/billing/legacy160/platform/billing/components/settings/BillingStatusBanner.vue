@@ -222,8 +222,6 @@ const isHiddenOnSection = computed(() => {
   )
 })
 
-// Sales-managed plans (Enterprise, and unrecognized tiers, which fail closed
-// to sales) return through sales; only a strict ENTERPRISE tier is named.
 function planEndedCopy(): {
   title: string
   ownerBody: string
@@ -355,9 +353,6 @@ const outOfCreditsView = (): BannerView | null => {
   }
 }
 
-// An Enterprise contract renews through sales, not self-serve reactivation,
-// so it gets its own copy and never a Reactivate action — even where the
-// legacy rail would resolve canReactivatePlan true.
 const enterpriseEndingView = (): BannerView => ({
   muted: true,
   title: t(`${bs}.ending.enterpriseTitle`, { date: planEndDate.value }),

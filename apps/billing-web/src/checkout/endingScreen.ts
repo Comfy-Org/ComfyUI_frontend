@@ -13,7 +13,6 @@ import type {
 } from '@/checkout/checkoutPage'
 import { waitingOn } from '@/checkout/checkoutPage'
 
-/** The code a link's 404 shows support: the catalog's verdict on a retired slug, or a link that could not be read. */
 const PLAN_UNAVAILABLE_CODE: Readonly<Record<PlanUnavailableReason, string>> = {
   retired: 'PLAN_NOT_FOUND',
   team_stop_missing: 'CHECKOUT_LINK_INVALID',
@@ -21,11 +20,6 @@ const PLAN_UNAVAILABLE_CODE: Readonly<Record<PlanUnavailableReason, string>> = {
   unreadable: 'CHECKOUT_LINK_INVALID'
 }
 
-/**
- * Which explanation Checkout not available gives. A reason with no copy of
- * its own reads as `unknown`. A change already scheduled names its plan and
- * date only when the server's status and catalog both do (`change_scheduled`).
- */
 type RefusalCopy =
   | 'owner'
   | 'sales_managed'
@@ -88,21 +82,9 @@ const REFUSAL_COPY: Readonly<Record<CapabilityDenialReason, RefusalCopy>> = {
   unspecified: 'unknown'
 }
 
-/**
- * The full-page screen a checkout ends on, and the code support can act on.
- * `success` names the plan the server reports for the operation, or, for this
- * page's own Pay settled without that report, the plan its quote priced.
- * `completed` is money this page watched settle without sending it;
- * `already_completed` was through before the page could offer a form. Those
- * two name a plan only from the `receipt` the server reported for the
- * operation. `received` with a receipt is a charge the server confirmed
- * whose credits are still landing. `scheduled` is this page's own Pay on a
- * quote the server priced to take effect later, so nothing has changed yet.
- */
 export type EndingScreen =
   | {
       readonly kind: 'success'
-      /** A top-up bought credits, so its Success names no plan. */
       readonly purchase?: 'credits'
       readonly receipt?: BillingOperationReceipt
     }
@@ -132,7 +114,6 @@ export type EndingScreen =
       readonly kind: 'refused'
       readonly code: string
       readonly copy: RefusalCopy
-      /** The sentence the server wrote for a quote it refused, shown in place of the copy. */
       readonly serverMessage?: string
     }
   | {
@@ -142,7 +123,6 @@ export type EndingScreen =
       readonly scheduled: ScheduledChange
     }
   | { readonly kind: 'plan_unavailable'; readonly code: string }
-  /** A top-up link with no amount to quote: there is no plan to offer instead. */
   | { readonly kind: 'link_invalid'; readonly code: string }
   | { readonly kind: 'amount_above_limit'; readonly code: string }
   | {
@@ -153,7 +133,6 @@ export type EndingScreen =
 
 export type EndingKind = EndingScreen['kind']
 
-/** The page's screen when it has ended, or no screen while capture or verifying owns it. */
 export function endingOf(page: CheckoutPage): EndingScreen | undefined {
   switch (page.kind) {
     case 'refused':
@@ -254,7 +233,6 @@ const tierAndDuration = ({
   duration
 })
 
-/** A quote that takes effect later names the plan it starts and the one kept until then. */
 function scheduledEnding(
   quoted: SubscriptionPreview | undefined
 ): EndingScreen | undefined {
@@ -286,26 +264,14 @@ function terminalEnding(
     : { kind, code: operation.id, ...receiptOf(operation) }
 }
 
-/**
- * A line of a receipt, in the grammar where tense is status: `adding` is the
- * grant the server has not recorded yet; every other row is confirmed.
- */
 export type ReceiptRow =
   | { readonly kind: 'payment' | 'amount_paid'; readonly cents: number }
   | { readonly kind: 'adding' | 'plan' }
   | { readonly kind: 'added'; readonly credits: number }
 
-/**
- * What an ending shows of the server's receipt. A done ending whose receipt
- * names a plan shows the plan card; one that names none (a top-up) lists only
- * what was added and paid, never a balance that may be stale by now, in place
- * of the reference code. Payment received lists a confirmed charge with its
- * credits still adding, above the code.
- */
 export interface EndingReceipt {
   readonly namesPlan: boolean
   readonly rows: readonly ReceiptRow[]
-  /** The rows say what the payment did, so the reference code gives way. */
   readonly rowsReplaceCode: boolean
 }
 

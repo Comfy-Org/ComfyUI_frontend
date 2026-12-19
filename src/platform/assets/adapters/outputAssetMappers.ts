@@ -19,11 +19,6 @@ import {
 import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
 import { findLast } from '@/utils/arrayUtil'
 
-/**
- * Extract asset type from tags array
- * @param tags The tags array from AssetItem
- * @returns The asset type ('input' or 'output')
- */
 export function getAssetType(tags?: string[]): AssetContext['type'] {
   const tag = tags?.[0]
   if (tag === 'output') return 'output'
@@ -79,7 +74,6 @@ function isTempOutput(asset: AssetItem): boolean {
 
 const NON_OUTPUT_TAGS = new Set(['input', 'models'])
 
-/** Whether an asset added to a workflow lives in the temp root: its stored output identity, else temp evidence on a generated output. */
 export function isGeneratedTempOutput(asset: AssetItem): boolean {
   const storedType = getStoredOutputIdentity(asset)?.type
   if (storedType) return storedType === 'temp'
@@ -110,12 +104,6 @@ function flatAssetToResultItem(asset: AssetItem): AugmentedResultItem {
   }
 }
 
-/**
- * Group flat per-file output assets into one asset per job, mirroring the
- * grouped shape produced from the history API: the group id is the job id and
- * user_metadata carries outputCount/allOutputs. Assets without output job
- * metadata pass through ungrouped.
- */
 export function unflattenOutputAssets(
   flatAssets: readonly AssetItem[]
 ): AssetItem[] {
@@ -157,13 +145,6 @@ export function unflattenOutputAssets(
   return [...grouped, ...ungrouped].sort(byCreatedAtDesc)
 }
 
-/**
- * Maps input directory file to AssetItem format
- * @param filename The filename
- * @param index File index for unique ID
- * @param directory The directory type
- * @returns AssetItem formatted object
- */
 export function mapInputFileToAssetItem(
   filename: string,
   index: number,

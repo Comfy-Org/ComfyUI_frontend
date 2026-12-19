@@ -16,8 +16,6 @@ beforeEach(() => {
 
 vi.mock(import('@/scripts/app'))
 
-// ── Model & Real ────────────────────────────────────────────────────
-
 interface DraftData {
   data: string
   name: string
@@ -26,14 +24,12 @@ interface DraftData {
 
 interface PersistenceModel {
   drafts: Map<string, DraftData>
-  lruOrder: string[] // paths, oldest→newest
+  lruOrder: string[]
 }
 
 interface PersistenceReal {
   draftStore: ReturnType<typeof useWorkflowDraftStoreV2>
 }
-
-// ── Invariant Helpers ───────────────────────────────────────────────
 
 function assertIndexPayloadConsistency() {
   const indexJson = localStorage.getItem(
@@ -84,7 +80,6 @@ function assertModelMatchesReal(
   const index = JSON.parse(indexJson!)
   expect(Object.keys(index.entries)).toHaveLength(model.drafts.size)
 
-  // Reverse check: every real store entry exists in the model
   for (const entry of Object.values(index.entries) as { path: string }[]) {
     expect(
       model.drafts.has(entry.path),
@@ -92,8 +87,6 @@ function assertModelMatchesReal(
     ).toBe(true)
   }
 }
-
-// ── Commands ────────────────────────────────────────────────────────
 
 class SaveDraftCommand implements Command<PersistenceModel, PersistenceReal> {
   constructor(
@@ -267,8 +260,6 @@ class StoreResetCommand implements Command<PersistenceModel, PersistenceReal> {
   }
 
   run(model: PersistenceModel, real: PersistenceReal) {
-    // Call reset() directly to clear in-memory cache without recreating Pinia.
-    // This exercises the orphan cleanup path in loadIndex() on next access.
     real.draftStore.reset()
 
     for (const [path, expected] of model.drafts) {
@@ -285,8 +276,6 @@ class StoreResetCommand implements Command<PersistenceModel, PersistenceReal> {
     return 'StoreReset()'
   }
 }
-
-// ── Test Suite ──────────────────────────────────────────────────────
 
 describe('workflowDraftStoreV2 FSM', () => {
   const pathPool = fc.constantFrom(
@@ -328,7 +317,6 @@ describe('workflowDraftStoreV2 FSM', () => {
     () => {
       fc.assert(
         fc.property(fc.commands(allCommands, { size: 'medium' }), (cmds) => {
-          // Clear storage between each fast-check run
           localStorage.clear()
           sessionStorage.clear()
           useWorkflowDraftStoreV2().$dispose()

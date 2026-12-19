@@ -5,7 +5,6 @@ import { load3dViewerTest as test } from '@e2e/fixtures/helpers/Load3DFixtures'
 
 test.describe('Load3D Viewer', { tag: '@vue-nodes' }, () => {
   test.beforeEach(async ({ comfyPage, load3d }) => {
-    // Upload cube.obj so the node has a model loaded
     const uploadResponsePromise = comfyPage.page.waitForResponse(
       (resp) => resp.url().includes('/upload/') && resp.status() === 200,
       { timeout: 15000 }

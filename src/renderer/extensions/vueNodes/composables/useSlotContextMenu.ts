@@ -4,7 +4,6 @@ import { useNodeEventHandlers } from '@/renderer/extensions/vueNodes/composables
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 
-/** Opens the node options menu for a right-clicked slot, with that slot's actions. */
 export function useSlotContextMenu({
   nodeId,
   index,

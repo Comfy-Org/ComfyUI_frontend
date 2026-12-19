@@ -36,7 +36,6 @@ beforeEach(() => {
   )
 })
 
-// Mock the assetService
 vi.mock<unknown>(import('@/platform/assets/services/assetService'), () => ({
   assetService: {
     getAssetModels: vi.fn(),
@@ -47,10 +46,8 @@ vi.mock<unknown>(import('@/platform/assets/services/assetService'), () => ({
 }))
 
 function enableMocks(assetsEnabled = false) {
-  // Reactive so the store's `watch(() => flags.assetsEnabled)` can fire.
   featureState.serverFeatures.assets = assetsEnabled
 
-  // Mock experimental API - returns objects with name and folders properties
   vi.mocked(api.getModels).mockResolvedValue([
     { name: 'sdxl.safetensors', pathIndex: 0 },
     { name: 'sdv15.safetensors', pathIndex: 0 },
@@ -61,8 +58,6 @@ function enableMocks(assetsEnabled = false) {
     { name: 'vae', folders: ['/path/to/vae'] }
   ])
 
-  // Asset API supplies only the per-folder model contents; folders come from
-  // api.getModelFolders in both paths.
   vi.mocked(assetService.getAssetModels).mockResolvedValue([
     { name: 'sdxl.safetensors', pathIndex: 0 },
     { name: 'sdv15.safetensors', pathIndex: 0 },
@@ -304,7 +299,6 @@ describe('useModelStore', () => {
         expect(assetService.getAssetModels).toHaveBeenCalledTimes(2)
       })
 
-      // The in-flight reload has not blanked the visible folder.
       const visible = store.modelFolders.find(
         (f) => f.directory === 'checkpoints'
       )!
@@ -337,7 +331,6 @@ describe('useModelStore', () => {
         expect(assetService.getAssetModels).toHaveBeenCalledTimes(2)
       })
 
-      // A newer structure load commits while the reload's contents load.
       vi.mocked(api.getModelFolders).mockResolvedValueOnce([
         { name: 'fresh-folder', folders: ['/f'] }
       ])
@@ -402,7 +395,6 @@ describe('useModelStore', () => {
     enableMocks()
     store = useModelStore()
 
-    // First structure load is superseded before it resolves; the retry commits.
     let resolveSuperseded!: (
       value: { name: string; folders: string[] }[]
     ) => void
@@ -545,8 +537,6 @@ describe('useModelStore', () => {
       await store.loadModelFolders()
       await store.getLoadedModelFolder('checkpoints')
 
-      // The rebuild starts (and bumps the request id) BEFORE the refresh
-      // snapshots it, so an id check alone cannot catch this interleaving.
       let resolveRebuild!: (
         value: { name: string; folders: string[] }[]
       ) => void
@@ -595,7 +585,6 @@ describe('useModelStore', () => {
       )
       const staleRefresh = store.refreshModelFolder('checkpoints')
 
-      // A full reload rebuilds the folder structure mid-refresh.
       await store.loadModelFolders()
       const freshFolder = await store.getLoadedModelFolder('checkpoints')
 
@@ -613,7 +602,6 @@ describe('useModelStore', () => {
       return vi.mocked(assetService.onModelsScanned).mock.calls[0]?.[0]
     }
 
-    /** Runs the debounced post-scan reload to completion. */
     async function flushScanReload() {
       await vi.advanceTimersByTimeAsync(1000)
     }
@@ -623,7 +611,6 @@ describe('useModelStore', () => {
       store = useModelStore()
       await store.loadModelFolders()
 
-      // Eager load starts but its fetch never lands before the scan event.
       let resolveEager!: (value: { name: string; pathIndex: number }[]) => void
       vi.mocked(assetService.getAssetModels).mockReturnValueOnce(
         new Promise((resolve) => {
@@ -635,8 +622,6 @@ describe('useModelStore', () => {
       await getScanCallback()()
       await flushScanReload()
 
-      // The rebuilt folder must have been re-loaded, not left uninitialized
-      // while the original request finishes into a detached folder object.
       const folder = store.modelFolders.find(
         (f) => f.directory === 'checkpoints'
       )
@@ -689,8 +674,6 @@ describe('useModelStore', () => {
       await getScanCallback()()
       await flushScanReload()
 
-      // The bucket cache is still dropped so the eventual first read is
-      // fresh, but no background walk runs for an unopened library.
       expect(assetService.invalidateModelBuckets).toHaveBeenCalled()
       expect(api.getModelFolders).not.toHaveBeenCalled()
     })
@@ -771,9 +754,6 @@ describe('useModelStore', () => {
       })
     })
 
-    // Guards the stale-closure risk: createGetModelsFunc() captures its data
-    // source when the folder is built, so a folder that existed before the
-    // handshake must not keep serving the legacy endpoint after it.
     it('serves folders built before the handshake from the asset API after it', async () => {
       enableMocks(false)
       vi.mocked(assetService.getAssetModels).mockResolvedValue([
@@ -892,7 +872,6 @@ describe('useModelStore', () => {
       expect(store.visibleModelFolders.map((f) => f.directory)).toEqual([
         'checkpoints'
       ])
-      // The full folder list is untouched for consumers that need it.
       expect(store.modelFolders).toHaveLength(2)
     })
 
@@ -951,7 +930,6 @@ describe('useModelStore', () => {
       await store.loadModelFolders()
       const folderStore = await store.getLoadedModelFolder('checkpoints')
 
-      // Folders come from /experiment/models; legacy path also serves models.
       expect(api.getModelFolders).toHaveBeenCalledTimes(1)
       expect(api.getModels).toHaveBeenCalledWith('checkpoints')
       expect(assetService.getAssetModels).toHaveBeenCalledTimes(0)
@@ -965,7 +943,6 @@ describe('useModelStore', () => {
       await store.loadModelFolders()
       const folderStore = await store.getLoadedModelFolder('checkpoints')
 
-      // Folders always come from /experiment/models; only contents use the asset API.
       expect(api.getModelFolders).toHaveBeenCalledTimes(1)
       expect(assetService.getAssetModels).toHaveBeenCalledWith('checkpoints')
       expect(api.getModels).toHaveBeenCalledTimes(0)
@@ -1041,7 +1018,6 @@ describe(matchesModelExtension, () => {
   })
 
   it('is permissive when there are no real extensions', () => {
-    // Unfiltered folders (empty) and the `folder`/`''` sentinels show everything.
     expect(matchesModelExtension('readme.md', [])).toBe(true)
     expect(matchesModelExtension('anything', ['folder'])).toBe(true)
     expect(matchesModelExtension('anything', [''])).toBe(true)
@@ -1066,8 +1042,6 @@ describe(effectiveModelExtensions, () => {
   })
 
   it('treats a sentinel-only allowlist like match-all', () => {
-    // The `'folder'`/`''` sentinels are not real extensions; both helpers
-    // must agree these lists mean match-all so noise stays filtered.
     expect(effectiveModelExtensions(['folder'])).toEqual(
       effectiveModelExtensions([])
     )

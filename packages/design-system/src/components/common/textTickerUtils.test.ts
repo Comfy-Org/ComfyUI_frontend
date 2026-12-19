@@ -15,11 +15,6 @@ describe('splitTextAtWordBoundary', () => {
   })
 
   it('splits at last word boundary before estimated break', () => {
-    // "Load Checkpoint Loader" = 22 chars, ratio 0.5 → estimate at char 11
-    // lastIndexOf(' ', 11) → 15? No: "Load Checkpoint Loader"
-    //                                  0123456789...
-    // ' ' at index 4 and 15
-    // lastIndexOf(' ', 11) → 4
     expect(splitTextAtWordBoundary('Load Checkpoint Loader', 0.5)).toEqual([
       'Load',
       'Checkpoint Loader'
@@ -48,8 +43,6 @@ describe('splitTextAtWordBoundary', () => {
   })
 
   it('falls back to first space when estimate is before any whitespace', () => {
-    // ratio 0.1 → estimate at char 2; no space at/before index 2.
-    // Falls back to text.indexOf(' ') = 4 → split after "Load".
     expect(splitTextAtWordBoundary('Load Checkpoint Loader', 0.1)).toEqual([
       'Load',
       'Checkpoint Loader'

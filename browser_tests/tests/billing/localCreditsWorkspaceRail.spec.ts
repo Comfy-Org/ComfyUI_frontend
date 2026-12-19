@@ -4,12 +4,6 @@ import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { workspaceRailAuthFixture as test } from '@e2e/fixtures/workspaceRailAuthFixture'
 
-/**
- * Regression coverage for 1.51 QA finding #11: on a local (non-Cloud)
- * distribution, a workspace without an active subscription had no way to add
- * credits — the subscribe CTA is hidden on Local and both Add credits entry
- * points were gated on an active subscription.
- */
 test.describe('Local credits surfaces on the workspace billing rail', () => {
   test('lets an unsubscribed workspace owner reach the top-up dialog', async ({
     comfyPage

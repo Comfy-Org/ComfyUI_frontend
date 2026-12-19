@@ -22,19 +22,14 @@ const PREFIXED_SEED: InputSpec = [
   'INT',
   { ...SEED[1], control_after_generate: true, control_prefix: 'Sampler' }
 ]
-// A blank override and a blank prefix are both "absent" to the real widget
-// factory, which falls back to the bare default name.
 const BLANK_SEED: InputSpec = [
   'INT',
   { ...SEED[1], control_after_generate: '   ', control_prefix: '' }
 ]
-// No flag at all: `useIntWidget` falls back to the input's name, so `seed` and
-// `noise_seed` still build a real control (the rgthree/efficiency shape).
 const IMPLICIT_SEED: InputSpec = [
   'INT',
   { default: 0, min: 0, max: 2147483647 }
 ]
-// Declared, and never built: `addInputWidget` returns before the factory.
 const FORCE_INPUT_CFG: InputSpec = ['FLOAT', { default: 8, forceInput: true }]
 const FORCE_INPUT_SEED: InputSpec = [
   'INT',
@@ -47,13 +42,9 @@ const SUPPRESSED_SEED: InputSpec = [
 
 interface PackDef {
   type: string
-  /** Built through the real INT factory, in order. */
   built?: Record<string, InputSpec>
-  /** Declared in `nodeData.inputs`, which the applier consults. */
   declared?: Record<string, InputSpec>
-  /** Remove the bare `control_after_generate` the factory added. */
   dropControl?: boolean
-  /** A socket-only input, never a widget. */
   socket?: string
   order: string[]
 }
@@ -101,21 +92,18 @@ const PACKS: Record<string, PackDef> = {
     dropControl: true,
     order: ['seed', 'control_after_generate']
   },
-  // Never had a control to remove: a named write to it is real drift.
   ForceInputSeed: {
     type: 'ForceInputSeed',
     declared: { seed: FORCE_INPUT_SEED },
     socket: 'seed',
     order: ['control_after_generate']
   },
-  // An explicit `false` suppresses the control instead of reaching the fallback.
   SuppressedSeed: {
     type: 'SuppressedSeed',
     built: { seed: SUPPRESSED_SEED },
     declared: { seed: SUPPRESSED_SEED },
     order: ['seed', 'control_after_generate']
   },
-  // One declared control dropped, one kept: the rule is per control.
   MixedControlPack: {
     type: 'MixedControlPack',
     built: { seed: SEED, noise_seed: PREFIXED_SEED },
@@ -245,7 +233,6 @@ describe('a seed control the node removed on purpose', () => {
     ['ImplicitSeed', ['seed']],
     ['ImplicitNoiseSeed', ['noise_seed']],
     ['EmptyWidgetTypeSeed', ['seed']],
-    // A blank override/prefix still names the bare default control.
     ['BlankOverrideSeed', ['seed']]
   ] as const)(
     'stays quiet about a later control_after_generate edit on %s',
@@ -256,8 +243,6 @@ describe('a seed control the node removed on purpose', () => {
 
       const result = setWidget('control_after_generate', 'randomize')
 
-      // Counting the frame as failed would keep it eligible for retry, which
-      // the no-telemetry assertion alone does not catch.
       expect(result.failureCount).toBe(0)
       expect(reportError).not.toHaveBeenCalledWith(
         missing(type),
@@ -295,10 +280,8 @@ describe('a seed control the node removed on purpose', () => {
   })
 
   it.for([
-    // Never built a control, so a named write is drift.
     ['ForceInputSeed', []],
     ['SuppressedSeed', ['seed']],
-    // Kept the control under another name / never declared one.
     ['RenamedSeed', ['seed', 'Sampler control_after_generate']],
     ['NoControlPack', []]
   ] as const)(

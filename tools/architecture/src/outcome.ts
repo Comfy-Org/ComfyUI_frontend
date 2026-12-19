@@ -17,7 +17,6 @@ export type Outcome<T> =
 const describeCause = (cause: unknown) =>
   cause instanceof Error ? cause.message : String(cause)
 
-/** Runs an untrusted operation and returns its failure as an error message. */
 export function attempt<T>(action: string, run: () => T): Outcome<T> {
   try {
     return { ok: true, value: run() }
@@ -85,7 +84,6 @@ function runPackageBinary(
   return { ok: true, value: result.stdout }
 }
 
-/** Reads Fallow's module graph as Graphviz DOT text. */
 export function readImportGraph(root: string): Outcome<string> {
   const directory = attempt('create a temporary directory', () =>
     mkdtempSync(join(tmpdir(), 'architecture-graph-'))
@@ -106,7 +104,6 @@ export function readImportGraph(root: string): Outcome<string> {
   }
 }
 
-/** Writes a file, then formats it with the repository's oxfmt config. */
 export function writeFormatted(
   root: string,
   filename: string,

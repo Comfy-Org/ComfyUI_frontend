@@ -113,7 +113,6 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
     async ({ comfyPage, maskEditor }) => {
       const { imagePreview } = await maskEditor.loadImageOnNode()
 
-      // Hover over the image panel to reveal action buttons
       await imagePreview.getByRole('region').hover()
       await comfyPage.page.getByLabel('Edit or mask image').click()
 
@@ -326,11 +325,9 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
       const toolPanel = dialog.getByTestId('mask-editor-ui')
       await expect(toolPanel).toBeVisible()
 
-      // The tool panel should contain exactly 5 tool entries
       const toolEntries = dialog.locator('.maskEditor_toolPanelContainer')
       await expect(toolEntries).toHaveCount(5)
 
-      // First tool (MaskPen) should be selected by default
       const selectedTool = dialog.locator(
         '.maskEditor_toolPanelContainerSelected'
       )
@@ -377,16 +374,13 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
     const toolEntries = dialog.locator('.maskEditor_toolPanelContainer')
     await expect(toolEntries).toHaveCount(5)
 
-    // Click the third tool (Eraser, index 2)
     await toolEntries.nth(2).click()
 
-    // The third tool should now be selected
     const selectedTool = dialog.locator(
       '.maskEditor_toolPanelContainerSelected'
     )
     await expect(selectedTool).toHaveCount(1)
 
-    // Verify it's the eraser (3rd entry)
     await expect(toolEntries.nth(2)).toHaveClass(/Selected/)
   })
 
@@ -395,7 +389,6 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
   }) => {
     const dialog = await maskEditor.openDialog()
 
-    // The side panel should show brush settings by default
     const thicknessLabel = dialog.getByText('Thickness')
     await expect(thicknessLabel).toBeVisible()
 
@@ -433,8 +426,6 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
 
     await expect(dialog).toBeHidden()
 
-    // The save pipeline uploads four layers (masked, paint, painted, paintedMasked)
-    // through the unified /upload/image endpoint.
     expect(
       imageUploadCount,
       'save should upload all four layers via /upload/image'
@@ -451,7 +442,6 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
     const saveButton = dialog.getByRole('button', { name: 'Save' })
     await saveButton.click()
 
-    // Dialog should remain open when save fails
     await expect(dialog).toBeVisible()
   })
 
@@ -461,16 +451,13 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
     async ({ maskEditor }) => {
       const dialog = await maskEditor.openDialog()
 
-      // Draw a stroke with the mask pen (default tool)
       await maskEditor.drawStrokeAndExpectPixels(dialog)
 
       const pixelsAfterDraw = await maskEditor.getCanvasPixelData(2)
 
-      // Switch to eraser tool (3rd tool, index 2)
       const toolEntries = dialog.locator('.maskEditor_toolPanelContainer')
       await toolEntries.nth(2).click()
 
-      // Draw over the same area with the eraser
       await maskEditor.drawStrokeOnPointerZone(dialog)
 
       await expect
@@ -515,9 +502,6 @@ wstest(
       .getByRole('button', { name: 'Edit or mask image' })
       .click()
 
-    // On previous versions, attempting to open the mask editor here would
-    // incorrectly reference the non-existant test1.png
-    // This causes the mask editor to throw in setup and not display
     await expect(maskEditor.dialog).toBeVisible()
   }
 )

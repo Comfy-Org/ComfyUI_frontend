@@ -3,13 +3,6 @@ import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
 
 const GRID_THUMBNAIL_PREVIEW_FORMAT = 'webp;75'
 
-/**
- * Converts a full-resolution `/api/view` image URL into a lightweight
- * thumbnail URL for small on-node grid cells: server-resized on cloud (`res`)
- * and re-encoded to a compact format on every backend (`preview`). Non-view
- * URLs, SVGs (the server cannot rasterize them into a preview), and URLs that
- * already request a preview are returned unchanged.
- */
 export function getGridThumbnailUrl(url: string): string {
   if (!url) return url
   let parsed: URL
@@ -82,7 +75,6 @@ export const fitDimensionsToNodeWidth = (
   if (!intrinsicAspectRatio || isNaN(intrinsicAspectRatio))
     return { minHeight: 0, minWidth: 0 }
 
-  // Set min. height s.t. image spans node's x-axis while maintaining aspect ratio
   const minWidth = nodeWidth
   const calculatedHeight = Math.max(minWidth / intrinsicAspectRatio, minHeight)
 

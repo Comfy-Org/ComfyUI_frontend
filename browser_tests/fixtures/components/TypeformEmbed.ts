@@ -9,7 +9,6 @@ export class TypeformEmbed {
     this.root = page.getByTestId('typeform-embed')
   }
 
-  /** Keeps the container mounted without reaching Typeform, so its hidden fields stay readable. */
   async stubScript(): Promise<void> {
     await this.page.route(TYPEFORM_SCRIPT, (route) =>
       route.fulfill({

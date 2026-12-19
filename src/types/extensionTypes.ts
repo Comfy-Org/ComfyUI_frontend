@@ -28,8 +28,8 @@ interface BaseSidebarTabExtension {
 
 interface BaseBottomPanelExtension {
   id: string
-  title?: string // For extensions that provide static titles
-  titleKey?: string // For core tabs with i18n keys
+  title?: string
+  titleKey?: string
   targetPanel?: 'terminal' | 'shortcuts'
 }
 
@@ -86,7 +86,6 @@ export type ToastManager = {
 }
 
 export interface ExtensionManager {
-  // Sidebar tabs
   registerSidebarTab(tab: SidebarTabExtension): void
   unregisterSidebarTab(id: string): void
   getSidebarTabs(): SidebarTabExtension[]
@@ -95,20 +94,18 @@ export interface ExtensionManager {
   dialog: ExtensionDialogService
   command: CommandManager
   setting: {
-    // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- Custom extensions declare settings outside the generated schema.
+    // oxlint-disable-next-line typescript/no-unnecessary-type-parameters
     get: <T = unknown>(id: string) => T | undefined
     set: (id: string, value: unknown) => void
   }
   workflow: WorkflowStore
 
-  // Execution error state (read-only)
   lastNodeErrors: Record<string, NodeError> | null
   lastExecutionError: ExecutionErrorWsMessage | null
 
   /**
    * Renders a markdown string to sanitized HTML.
    * Uses marked (GFM) + DOMPurify. Safe for direct use with innerHTML.
-   * @param markdown - The markdown string to render.
    * @param baseUrl - Optional base URL for resolving relative image/media paths.
    */
   renderMarkdownToHtml(markdown: string, baseUrl?: string): string

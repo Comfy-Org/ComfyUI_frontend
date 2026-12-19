@@ -6,11 +6,6 @@ import { LGraphEventMode, RenderShape } from '@comfyorg/graph-model/globalEnums'
 
 type PropertyChange = LGraphEventMap['node:property:changed']
 
-/**
- * Subscribes to the events the node itself produces. Nothing here fabricates a
- * `node:property:changed` event — the assertions only see what `LGraphNode`
- * dispatches through its graph.
- */
 function observe(graph: LGraph) {
   const changes: PropertyChange[] = []
   graph.events.addEventListener('node:property:changed', (e) => {
@@ -98,7 +93,6 @@ describe('LGraphNode shell-state change events', () => {
   })
 
   it('does not announce flag changes, including collapse', () => {
-    // Characterizes a deliberate ECS migration divergence from main.
     const { graph, node } = attachedNode()
     const changes = observe(graph)
 
@@ -128,7 +122,6 @@ describe('LGraphNode flag serialization', () => {
   })
 
   it('keeps a cleared flag as an enumerable own key on the live node', () => {
-    // Characterizes a deliberate ECS migration divergence from main.
     const { node } = attachedNode()
 
     node.flags.collapsed = true

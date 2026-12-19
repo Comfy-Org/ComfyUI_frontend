@@ -15,8 +15,6 @@ import { useApp } from '@/scripts/appInstance'
 import { getWidgetConfig, mergeIfValid, setWidgetConfig } from './widgetInputs'
 import type { ComfyExtension } from '@/types/comfy'
 
-// Node that allows you to redirect connections for cleaner graphs
-
 function prefersLinkReroutes(): boolean {
   return useSettingStore().get('LiteGraph.Reroute.PreferLinkReroutes')
 }

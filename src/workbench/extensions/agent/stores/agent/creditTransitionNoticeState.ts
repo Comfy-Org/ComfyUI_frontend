@@ -66,10 +66,6 @@ export function isCreditTransitionNoticeShown(
   return state.phase === 'armed' || state.phase === 'shown'
 }
 
-/**
- * True when `identity`'s first observed scoped-funds read was `false`: a
- * grant never held, not one that transitioned from held to exhausted.
- */
 export function isInitialNoGrant(
   state: CreditTransitionNoticeState | null,
   identity: string

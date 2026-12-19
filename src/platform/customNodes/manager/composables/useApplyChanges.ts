@@ -85,7 +85,7 @@ export const useApplyChanges = createSharedComposable(() => {
       { once: true }
     )
 
-    const RECONNECT_TIMEOUT_MS = 120_000 // 2 minutes
+    const RECONNECT_TIMEOUT_MS = 120_000
     let reconnectTimeout: ReturnType<typeof setTimeout> | undefined
 
     try {

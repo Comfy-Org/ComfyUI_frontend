@@ -47,13 +47,13 @@ describe('selectable keys', () => {
     expectTypeOf(toSelectableKey).toBeCallableWith('io', toNodeId(-10))
     expectTypeOf(toSelectableKey).toBeCallableWith('group', toGroupId(2))
     expectTypeOf(toSelectableKey).toBeCallableWith('reroute', toRerouteId(3))
-    // @ts-expect-error Group selection requires a GroupId.
+    // @ts-expect-error
     expectTypeOf(toSelectableKey).toBeCallableWith('group', 'invalid')
-    // @ts-expect-error Reroute selection requires a RerouteId.
+    // @ts-expect-error
     expectTypeOf(toSelectableKey).toBeCallableWith('reroute', 'invalid')
-    // @ts-expect-error Numeric entity IDs cannot be interchanged.
+    // @ts-expect-error
     expectTypeOf(toSelectableKey).toBeCallableWith('group', toRerouteId(2))
-    // @ts-expect-error Node selection requires a NodeId.
+    // @ts-expect-error
     expectTypeOf(toSelectableKey).toBeCallableWith('node', toGroupId(2))
   })
 })

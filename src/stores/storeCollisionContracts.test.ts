@@ -20,18 +20,6 @@ import { useNodeDataStore } from './nodeDataStore'
 import { useRerouteStore } from './rerouteStore'
 import { useWidgetValueStore } from './widgetValueStore'
 
-/**
- * Pins the store collision contract recorded in docs/exceptions-log.md
- * (EX-002) and docs/adr/ECS-IDENTITY-0016-entity-id-collision-policy-and-recovery.md:
- * the three identity-keyed stores (nodeDataStore, linkStore, rerouteStore)
- * reject a registration at an already-occupied identity key rather than
- * overwriting it, so the caller can re-mint a new id. The structural-keyed
- * widgetValueStore instead resolves a collision at its `WidgetId`
- * (`graphId:nodeId:name`) per documented semantics: a same-type
- * re-registration keeps the incumbent's value, a different-type
- * re-registration (a recycled key) overwrites.
- */
-
 const rootA: UUID = 'root-a'
 const scopeA: GraphScope = {
   rootGraphId: toRootGraphId(rootA),

@@ -3,10 +3,6 @@ import { expect } from '@playwright/test'
 
 import { TestIds } from '@e2e/fixtures/selectors'
 
-/**
- * The node/group title-editing input. Rendered in three scopes: the canvas
- * overlay (page-wide), the properties panel, and the Vue node itself.
- */
 export class TitleEditor {
   public readonly input: Locator
 

@@ -8,8 +8,6 @@ import {
   agentTurnLockTest as test
 } from '@e2e/fixtures/agentTurnLockFixture'
 
-// PM-1776 / PM-1682: this is a panel-only remount. The page stays loaded and
-// the socket stays connected; PM-1043 and PM-1199 cover those other triggers.
 test.describe.configure({ timeout: 120_000 })
 test.use({ connectWebSocketToServer: false })
 
@@ -19,11 +17,6 @@ test.describe(
   () => {
     const PROMPT = 'add an audio output node'
 
-    // Minimizing and restoring around a turn the client never started, so it
-    // keeps `minimizePanel`, `restorePanel`, `workingRow`, `workSummary` and
-    // `sendButton` honest independently of any restore: `startTurn` only
-    // resolves once a live `Working...` row is on screen, and the summary
-    // below only resolves once a turn has actually ended.
     test('runs a turn to completion after a minimize and restore', async ({
       turnLock,
       getAgentSocket

@@ -1,4 +1,3 @@
-/** Remove credentials, query strings, and fragments from URL-shaped text. */
 export function redactTelemetryUrls(text: string): string {
   if (text.length > MAX_REDACTABLE_TEXT_LENGTH) return REDACTION_SENTINEL
   const withoutBareMetadata = text.replace(BARE_METADATA_PATTERN, '')
@@ -337,10 +336,6 @@ export const REDACTION_SENTINEL = '[Redacted]'
 const MAX_REDACTION_DEPTH = 32
 const MAX_REDACTION_NODES = 1_000
 
-/**
- * Copy a telemetry payload with URL metadata removed from every reachable
- * string.
- */
 export function redactTelemetryValues(
   values: Record<string, unknown> | undefined
 ): Record<string, unknown> | undefined {

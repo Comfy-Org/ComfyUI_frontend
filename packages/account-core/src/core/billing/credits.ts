@@ -1,11 +1,3 @@
-/**
- * The credits read: a workspace's balance, cached per scope.
- *
- * Balances are reported in micros and kept that way. Converting to a display
- * unit here would bake one currency's minor-unit assumption into the core and
- * lose precision before the host ever sees the number; formatting belongs to
- * the view layer, which has the locale.
- */
 import { zBillingBalanceResponse } from '@comfyorg/ingest-types/zod'
 import type { z } from 'zod'
 
@@ -27,37 +19,24 @@ export type CreditsScope = BillingScope
 export interface CreditsSnapshot {
   readonly balance: BillingBalance
   readonly scope: CreditsScope
-  /** ms since epoch at which this read settled. */
   readonly readAt: number
 }
 
 export interface CreditsReadOptions {
   readonly signal?: AbortSignal
-  /**
-   * Start a new request instead of joining one in flight. The older request
-   * stops publishing.
-   */
   readonly fresh?: boolean
 }
 
 export interface CreditsReader {
-  /**
-   * Always requests. A balance has no server-declared lifetime and moves on
-   * every run, so there is no interval over which serving a cached one is
-   * correct; the cache exists to survive a failure, not to skip a read.
-   * Concurrent callers for one scope still share a single request.
-   */
   read: (
     options?: CreditsReadOptions
   ) => Promise<BillingResult<CreditsSnapshot>>
-  /** The last balance published for the current scope. */
   getSnapshot: () => CreditsSnapshot | undefined
   dispose: () => void
 }
 
 export interface CreditsReaderOptions {
   readonly transport: BillingTransport
-  /** Where the core learns which user, workspace, and role it runs as. */
   readonly scopeSource: BillingScopeSource
   readonly now?: () => number
 }

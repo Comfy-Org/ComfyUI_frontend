@@ -21,11 +21,6 @@ function readCoordinates(value: unknown, arity: number): number[] | undefined {
   return coords
 }
 
-/**
- * Redefines `key` so assignment copies coordinates into the existing buffer
- * rather than replacing it. Anything that is not {@link arity} finite numbers
- * is refused.
- */
 export function defineAbsorbingBuffer(
   target: object,
   key: string,
@@ -49,10 +44,6 @@ export function defineAbsorbingBuffer(
   })
 }
 
-/**
- * Redefines `key` so only a value {@link accepts} recognises can replace the
- * current collection.
- */
 function acceptsWithoutThrowing<TAccepted>(
   accepts: (value: unknown) => value is TAccepted,
   value: unknown

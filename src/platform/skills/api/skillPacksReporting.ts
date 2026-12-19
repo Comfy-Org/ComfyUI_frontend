@@ -5,10 +5,6 @@ import {
   SkillPacksApiError
 } from '@/platform/skills/api/skillsApi'
 
-/**
- * Keeps expected refusals (an ended session, the local host's loopback-only
- * fence) out of Sentry; Datadog still counts them.
- */
 export function skillPacksReporting(
   error: unknown
 ): Pick<ReportErrorOptions, 'sentryMode'> {

@@ -12,12 +12,10 @@ import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 
 const test = mergeTests(comfyPageFixture, webSocketFixture)
 
-// Node IDs from the default workflow (browser_tests/assets/default.json, 7 nodes)
 const SAVE_IMAGE_NODE = '9'
 const KSAMPLER_NODE = '3'
 const ALL_NODE_IDS = ['4', '6', '7', '5', KSAMPLER_NODE, '8', SAVE_IMAGE_NODE]
 
-/** Queue a prompt, intercept it, and send execution_start. */
 async function startExecution(
   comfyPage: ComfyPage,
   ws: WebSocketRoute,
@@ -244,24 +242,20 @@ test.describe('Output History', { tag: '@ui' }, () => {
     const ws = await getWebSocket()
     const { exec, jobId } = await startExecution(comfyPage, ws)
 
-    // Skeleton appears
     await expect(
       comfyPage.appMode.outputHistory.skeletons.first()
     ).toBeVisible()
 
-    // Latent preview replaces skeleton
     exec.latentPreview(jobId, SAVE_IMAGE_NODE)
     await expect(
       comfyPage.appMode.outputHistory.latentPreviews.first()
     ).toBeVisible()
 
-    // Image output replaces latent
     exec.executed(jobId, SAVE_IMAGE_NODE, imageOutput('lifecycle_out.png'))
     await expect(
       comfyPage.appMode.outputHistory.imageOutputs.first()
     ).toBeVisible()
 
-    // Job completes with history mock - in-progress items fully resolved
     await exec.completeWithHistory(jobId, {
       filename: 'lifecycle_out.png',
       subfolder: '',
@@ -271,7 +265,6 @@ test.describe('Output History', { tag: '@ui' }, () => {
     })
 
     await expect(comfyPage.appMode.outputHistory.inProgressItems).toHaveCount(0)
-    // Output now appears as a history item
     await expect(
       comfyPage.appMode.outputHistory.historyItems.first()
     ).toBeVisible()
@@ -284,12 +277,10 @@ test.describe('Output History', { tag: '@ui' }, () => {
     const ws = await getWebSocket()
     const { exec, jobId } = await startExecution(comfyPage, ws)
 
-    // Skeleton is auto-selected
     await expect(
       comfyPage.appMode.outputHistory.selectedInProgressItem
     ).toBeVisible()
 
-    // First image is auto-selected
     exec.executed(jobId, SAVE_IMAGE_NODE, imageOutput('first.png'))
     await expect(
       comfyPage.appMode.outputHistory.selectedInProgressItem.getByTestId(
@@ -297,7 +288,6 @@ test.describe('Output History', { tag: '@ui' }, () => {
       )
     ).toHaveAttribute('src', /first\.png/)
 
-    // Second image arrives - selection auto-follows without user click
     exec.executed(jobId, SAVE_IMAGE_NODE, imageOutput('second.png'))
     await expect(
       comfyPage.appMode.outputHistory.selectedInProgressItem.getByTestId(
@@ -313,18 +303,14 @@ test.describe('Output History', { tag: '@ui' }, () => {
     const ws = await getWebSocket()
     const { exec, jobId } = await startExecution(comfyPage, ws)
 
-    // Send first image
     exec.executed(jobId, SAVE_IMAGE_NODE, imageOutput('first.png'))
     await expect(comfyPage.appMode.outputHistory.imageOutputs).toHaveCount(1)
 
-    // Click the first image to break auto-follow
     await comfyPage.appMode.outputHistory.inProgressItems.first().click()
 
-    // Send second image - selection should NOT move to it
     exec.executed(jobId, SAVE_IMAGE_NODE, imageOutput('second.png'))
     await expect(comfyPage.appMode.outputHistory.imageOutputs).toHaveCount(2)
 
-    // The first item should still be selected (not auto-followed to second)
     await expect(
       comfyPage.appMode.outputHistory.selectedInProgressItem
     ).toHaveCount(1)
@@ -346,14 +332,11 @@ test.describe('Output History', { tag: '@ui' }, () => {
       comfyPage.appMode.outputHistory.inProgressItems.first()
     ).toBeVisible()
 
-    // KSampler is not an output node - should be filtered
     exec.executed(jobId, KSAMPLER_NODE, imageOutput('ksampler_out.png'))
     await comfyPage.nextFrame()
 
-    // KSampler output should not create image outputs
     await expect(comfyPage.appMode.outputHistory.imageOutputs).toHaveCount(0)
 
-    // Now send from the actual output node (SaveImage)
     exec.executed(jobId, SAVE_IMAGE_NODE, imageOutput('save_image_out.png'))
     await expect(
       comfyPage.appMode.outputHistory.imageOutputs.first()
@@ -437,20 +420,16 @@ test.describe('Output History', { tag: '@ui' }, () => {
 
     await expect(inProgressItems.first()).toBeVisible()
 
-    // Initially both bars are at 0%
     await expect(headerOverallProgress).toHaveAttribute('style', /width:\s*0%/)
     await expect(headerNodeProgress).toHaveAttribute('style', /width:\s*0%/)
 
-    // KSampler starts executing - node progress at 50%
     exec.executing(jobId, KSAMPLER_NODE)
     exec.progress(jobId, KSAMPLER_NODE, 5, 10)
 
     await expect(headerNodeProgress).toHaveAttribute('style', /width:\s*50%/)
     await expect(itemNodeProgress).toHaveAttribute('style', /width:\s*50%/)
-    // Overall still 0% - no nodes completed yet
     await expect(headerOverallProgress).toHaveAttribute('style', /width:\s*0%/)
 
-    // KSampler finishes - overall advances (1 of 7 nodes)
     exec.executed(jobId, KSAMPLER_NODE, {})
 
     const oneNodePercent = Math.round((1 / ALL_NODE_IDS.length) * 100)
@@ -458,13 +437,11 @@ test.describe('Output History', { tag: '@ui' }, () => {
     await expect(headerOverallProgress).toHaveAttribute('style', pct)
     await expect(itemOverallProgress).toHaveAttribute('style', pct)
 
-    // Node progress reaches 100%
     exec.progress(jobId, KSAMPLER_NODE, 10, 10)
 
     await expect(headerNodeProgress).toHaveAttribute('style', /width:\s*100%/)
     await expect(itemNodeProgress).toHaveAttribute('style', /width:\s*100%/)
 
-    // Complete remaining nodes - overall reaches 100%
     const remainingNodes = ALL_NODE_IDS.filter((id) => id !== KSAMPLER_NODE)
     for (const nodeId of remainingNodes) {
       exec.executing(jobId, nodeId)

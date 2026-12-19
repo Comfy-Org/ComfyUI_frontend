@@ -18,9 +18,6 @@ import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
 import { expectNoVisibleErrors } from '@e2e/fixtures/utils/errorSurfaces'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 
-// Core-only, model-free workflow: the bundled default template references
-// model files a scoped test backend does not have, which rightly trips the
-// error surfaces this suite asserts are clean.
 const smokeWorkflowInput: unknown = JSON.parse(
   readFileSync(resolve(assetPath('customNodes/core_smoke.json')), 'utf-8')
 )
@@ -31,9 +28,6 @@ test.beforeEach(async ({ comfyPage }) => {
   trackSubmittedPrompts(comfyPage.page)
 })
 
-// This spec queues no prompt of its own, so the drain returns without a
-// round-trip; it stays as the guard for pack JS that queues one behind our
-// back, which would otherwise run on into the next test.
 test.afterEach(async ({ comfyPage }) => {
   await runWithCollectedCleanup(async () => {
     expect(
@@ -88,8 +82,6 @@ test.describe('smoke: core workflow @custom-nodes', () => {
         consoleErrors.stop()
 
         await comfyPage.expectNodeCountMinimum(1)
-        // Core smoke loads a graph but queues no prompt; a prompt-execution
-        // error here is a prior tier's async stray (isForeignExecutionNoise).
         expect(
           consoleErrors.errors.filter(
             (error) => !isForeignExecutionNoise(error)

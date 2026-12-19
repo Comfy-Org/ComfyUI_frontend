@@ -1,4 +1,3 @@
-/** Stable RUM action names for billing CTAs; frustration monitors match the `billing.` prefix. */
 export const BILLING_ACTION_NAME = {
   addCreditsPopover: 'billing.add_credits.popover',
   addCreditsTile: 'billing.add_credits.credits_tile',

@@ -21,14 +21,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * If we only need to show settings for Nodes,
- * there's no need to wrap them in PropertiesAccordionItem,
- * making the UI cleaner.
- * But if there are multiple types of settings,
- * it's better to wrap them; otherwise,
- * the UI would look messy.
- */
 import { computed } from 'vue'
 import type { Raw } from 'vue'
 

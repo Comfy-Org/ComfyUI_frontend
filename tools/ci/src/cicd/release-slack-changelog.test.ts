@@ -22,7 +22,6 @@ import {
 
 const PR = 'https://github.com/Comfy-Org/ComfyUI_frontend/pull'
 
-/** Verbatim shape of a real v1.54.12 release body. */
 const REAL_BODY = [
   "## What's Changed",
   `* [backport core/1.54] feat(agent): run the free-use messaging experiment (#19712) by @christian-byrne in ${PR}/19838`,
@@ -58,7 +57,6 @@ function pullNumbers(count: number): string[] {
   return Array.from({ length: count }, (_, index) => String(20001 + index))
 }
 
-/** Every pull number the replies actually carry, in order. */
 function postedPullNumbers(replies: string[]): string[] {
   return [...replies.join('\n').matchAll(/\/pull\/(\d+)/g)].map(
     (match) => match[1]
@@ -125,8 +123,6 @@ describe('toSlackMrkdwn', () => {
   })
 
   it('escapes characters Slack would read as control characters', () => {
-    // An unescaped `>` closes the surrounding <url|text> link and swallows the
-    // rest of the line.
     expect(
       toSlackMrkdwn(`* fix: handle <div> & <span> by @dev in ${PR}/7`)
     ).toBe(`• <${PR}/7|fix: handle &lt;div&gt; &amp; &lt;span&gt;> by @dev`)
@@ -159,9 +155,6 @@ describe('chunkByLines', () => {
   })
 
   it('never emits a blank chunk before an over-long line', () => {
-    // chat.postMessage rejects empty text with `no_text`, which would end the
-    // thread partway through. A whitespace line followed by a line past the
-    // limit used to flush the whitespace as its own chunk.
     const chunks = chunkByLines(`   \n${'x'.repeat(5000)}\nafter`, 3500)
 
     expect(chunks.filter((chunk) => chunk.trim() === '')).toEqual([])
@@ -189,8 +182,6 @@ describe('buildSlackChangelogPost', () => {
   })
 
   it('posts the largest real release as one short headline plus replies', () => {
-    // v1.56.1's body is ~89KB — the case that produced a wall of text plus 25
-    // thread replies in #frontend.
     const body = bodyWithPullRequests(110)
     const { headline, replies } = buildSlackChangelogPost(release({ body }))
 
@@ -283,8 +274,6 @@ describe('postChangelog', () => {
   })
 
   it('paces the replies but not the headline', async () => {
-    // chat.postMessage allows ~1 message/second/channel, and a large release
-    // is 27 posts.
     const slept: number[] = []
     await postChangelog(
       { headline: 'h', replies: ['a', 'b'] },
@@ -320,9 +309,6 @@ describe('createSlackPoster', () => {
           body: JSON.parse(String(init.body)) as Record<string, unknown>
         })
         const next = responses[Math.min(index++, responses.length - 1)]
-        // A real Response, so `.json()` and `.headers.get()` behave as they do
-        // in production — and so the 429 case genuinely has no JSON body,
-        // proving the poster checks the status before parsing.
         return new Response(
           next.body === undefined ? null : JSON.stringify(next.body),
           { status: next.status ?? 200, headers: next.headers ?? {} }
@@ -363,8 +349,6 @@ describe('createSlackPoster', () => {
   })
 
   it('retries a 429 after Retry-After and succeeds', async () => {
-    // A throttled call has no JSON body, so a parse-first poster would crash
-    // here instead of backing off.
     stubFetch([
       { status: 429, headers: { 'retry-after': '3' } },
       { body: { ok: true, ts: '1700000000.000200' } }

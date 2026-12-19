@@ -7,7 +7,6 @@ import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { locatorIdFromState } from '@/utils/graphTraversalUtil'
 import type { UUID } from '@/utils/uuid'
 
-/** Reads the error stores directly; `node.has_errors` is untracked and would latch. */
 export function nodeHasError(
   state: NodeState,
   rootGraphId: UUID | undefined,

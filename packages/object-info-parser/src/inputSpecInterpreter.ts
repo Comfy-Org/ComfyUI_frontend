@@ -185,7 +185,6 @@ export function createInputSpecInterpreter(
       .at(0)
   }
 
-  /** Top-level and nested input specs, deduped by name with the first occurrence kept. */
   function flattenInputSpecs(
     inputs: Record<string, InputSpecV2>
   ): InputSpecV2[] {
@@ -199,12 +198,10 @@ export function createInputSpecInterpreter(
       })
   }
 
-  /** Every slot type an input could expose across all DynamicCombo options; for search only. */
   function collectSearchableInputTypes(input: InputSpecV2): string[] {
     return inputSpecTree(input).flatMap(ownSlotTypes)
   }
 
-  /** Every slot type an output could produce, resolving MatchType outputs to their template's allowed types. */
   function collectSearchableOutputTypes(
     outputs: OutputSpecV2[],
     inputs: Record<string, InputSpecV2>,

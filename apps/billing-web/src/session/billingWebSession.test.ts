@@ -4,11 +4,6 @@ import type {
 } from '@comfyorg/account-core/session'
 import { respondToFetch } from '@comfyorg/test-utils/fetch'
 
-/**
- * The identity is built from the freshly reset module graph on every
- * `freshSession`, because the session client only accepts an identity branded
- * by the very instance of the package it was itself loaded with.
- */
 const h = vi.hoisted(() => ({
   identity: undefined as AccountIdentity | undefined,
   deliver: undefined as ((user: AccountUser | null) => void) | undefined
@@ -53,8 +48,6 @@ async function freshSession({ configured = true } = {}) {
     : undefined
   const module = await import('@/session/billingWebSession')
   const session = module.useBillingWebSession()
-  // The lazy identity resolves through a microtask hop before the real
-  // port's `onUserChanged` runs and captures `h.deliver`.
   if (configured) await vi.waitFor(() => expect(h.deliver).toBeDefined())
   return {
     session,
@@ -125,10 +118,6 @@ describe('useBillingWebSession', () => {
     const { client, projection } = await freshSession()
 
     h.deliver?.(user)
-    // The client no longer auto-mints on identity delivery (see
-    // `billingWebSession.ts`); production drives this through
-    // `useSignInController`, so a test asking for a minted or in-flight
-    // result asks for it the same explicit way.
     if (user) void client.ensureFresh(user)
 
     await vi.waitFor(() => expect(projection()).toEqual(expected))

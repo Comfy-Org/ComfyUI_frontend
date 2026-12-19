@@ -9,8 +9,6 @@ async function graphNodeCount(page: Page): Promise<number> {
   return page.evaluate(() => window.app!.graph.nodes.length)
 }
 
-// The change tracker records a restored state only once its async graph load
-// has resolved, so this settles before the next history keypress.
 async function restoredNodeCount(page: Page): Promise<number | undefined> {
   return page.evaluate(
     () =>
@@ -19,9 +17,6 @@ async function restoredNodeCount(page: Page): Promise<number | undefined> {
   )
 }
 
-// The change tracker handles keydown one animation frame later, and a modifier
-// keyup that lands before that frame snapshots the canvas first. Holding the
-// chord across a frame keeps the keyups after the handler has run.
 async function pressHistoryChord(page: Page, keys: string[]): Promise<void> {
   for (const key of keys) await page.keyboard.down(key)
   await nextFrame(page)

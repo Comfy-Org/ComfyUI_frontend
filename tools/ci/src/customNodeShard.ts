@@ -1,20 +1,3 @@
-/**
- * Which packs this shard owns, for the CI install loop.
- *
- * The workflow installs packs and the specs register tests against them. If
- * the two ever disagreed about the slice, the shard would install packs no
- * test exercises and register tests for packs the backend does not have - so
- * both read it from loadManifest(), and the workflow never re-derives the
- * stripe itself.
- *
- *   pnpm custom-node-shard                   pack<TAB>deployRef, one per line
- *   pnpm custom-node-shard --expected-tests  how many tests that slice registers
- *   pnpm custom-node-shard --expected-tier-tests
- *                                             how many S1/S2/S3/S9 tests register
- *
- * Reads CUSTOM_NODES_MANIFEST / CUSTOM_NODES_BACKEND / CUSTOM_NODES_SHARD,
- * exactly as the specs do.
- */
 import {
   customNodesManifest,
   loadApplicableAutogrowCases,
@@ -24,8 +7,6 @@ import {
 } from '@e2e/fixtures/customNode/manifest'
 
 const SLICE_INDEPENDENT_TESTS = 14
-// S1/S2/S3 need a 'load' pack; S9 needs a 'run' pack. A slice with neither
-// registers neither.
 const LOAD_TIERS = 3
 const RUN_TIERS = 1
 const TESTS_PER_PACK = 2

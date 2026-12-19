@@ -10,12 +10,10 @@ const SERVICE_UNAVAILABLE: ErrorResponse = {
   message: 'Temporarily unavailable, please retry'
 }
 
-/** Answers a request with a retryable 503. */
 export function fulfillUnavailable(route: Route): Promise<void> {
   return route.fulfill({ status: 503, json: SERVICE_UNAVAILABLE })
 }
 
-/** Records every capabilities request whose response has finished downloading. */
 export function recordFinishedCapabilityReads(page: Page): Request[] {
   const reads: Request[] = []
   page.on('requestfinished', (request) => {
@@ -25,7 +23,6 @@ export function recordFinishedCapabilityReads(page: Page): Request[] {
   return reads
 }
 
-/** Routes GETs on `routeGlob` to 503 for the first `unavailableCount` answers, recording each GET. */
 export async function routeUnavailableGets(
   page: Page,
   routeGlob: string,
@@ -43,7 +40,6 @@ export async function routeUnavailableGets(
   return gets
 }
 
-/** Sends one request through the app's own transport and returns its final status. */
 export function fetchThroughApp(
   page: Page,
   route: string,

@@ -1,12 +1,3 @@
-/**
- * The full-page checkout after the page it rendered is no longer the truth:
- * a sibling tab paid, or the page came back from the back-forward cache. Both
- * re-read the server rather than trusting what they last rendered.
- *
- * Playwright's Chromium disables the back-forward cache, so the restore is
- * modelled by dispatching `pageshow` with `persisted: true`, the event the
- * browser fires on a real restore.
- */
 import type { Page } from '@playwright/test'
 
 import type { MockCloud } from './fixtures/cloud'
@@ -36,7 +27,6 @@ const payButton = (page: Page) =>
   page.getByRole('button', { name: 'Pay and subscribe' })
 const waiting = (page: Page) => page.getByTestId('checkout-phase-footnote')
 
-/** The server reports the operation pending once a subscribe has been issued. */
 function pendingAfterSubscribe(cloud: MockCloud, id: string) {
   cloud.reply('GET', '/billing/status', () => ({
     body: cloud.requests.some(
@@ -61,7 +51,6 @@ test('a Pay in one tab takes a sibling tab on the same checkout to the waiting s
   pendingAfterSubscribe(cloud, 'op_subscribe')
   cloud.scenario.operations.op_subscribe = processingOperation('op_subscribe')
   await signIn(CHECKOUT)
-  // The same signed-in identity, so the sibling lands on the checkout directly.
   const sibling = await context.newPage()
   await sibling.goto(CHECKOUT)
   await expect(sibling).toHaveURL(CHECKOUT)

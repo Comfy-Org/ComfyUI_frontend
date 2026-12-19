@@ -252,7 +252,6 @@ function dragDrop(e: DragEvent) {
           </SplitterPanel>
         </SplitterGroup>
       </div>
-      <!-- App mode hides the canvas, so the panel never meets bare graph. -->
       <component
         :is="DockedAgentPanel"
         v-if="agentDocked"

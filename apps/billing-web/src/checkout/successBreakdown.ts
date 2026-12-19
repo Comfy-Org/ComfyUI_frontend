@@ -11,10 +11,6 @@ import type {
 } from '@/checkout/summaryLedger'
 import { balanceRow, discountRow } from '@/checkout/summaryLedger'
 
-/**
- * Why a Success card's charge differs from the plan rate it shows: one row
- * per reason the server reported, then what it charged today.
- */
 export interface SuccessBreakdown {
   readonly deductions: readonly DiscountRow[]
   readonly paidToday: SummaryLedger['items'][number]
@@ -33,11 +29,6 @@ const REASON_ROW = {
   (format: DeductionFormat, reason: BillingChargeReason) => DiscountRow
 >
 
-/**
- * The rows under a Success card's plan rate, exactly as the operation status
- * reports them; absent while the server reports no breakdown. Proration is
- * not itemized, only named under the amount paid.
- */
 export function successBreakdown(
   page: CheckoutPage,
   { t, locale }: Pick<LedgerContext, 't' | 'locale'>

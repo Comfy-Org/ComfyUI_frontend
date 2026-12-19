@@ -11,9 +11,6 @@ interface NodePasteOptions<T> {
   onReject?: (files: File[]) => void
 }
 
-/**
- * Adds paste handling to a node
- */
 export const useNodePaste = <T>(
   node: LGraphNode,
   options: NodePasteOptions<T>

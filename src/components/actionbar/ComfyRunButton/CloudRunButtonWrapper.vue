@@ -30,8 +30,6 @@ const { canRunWorkflows } = useBillingCapabilities()
 const { paymentRecoveryLock, refreshCapabilities, showPaymentRecoveryDialog } =
   usePaymentRecoveryDialog()
 
-// A sales-managed plan has no self-serve checkout to upsell into; the run
-// button stays a run button and lapsed access routes through sales.
 const isSalesManagedPlan = computed(() =>
   isSalesManagedTier(subscription.value?.tier)
 )

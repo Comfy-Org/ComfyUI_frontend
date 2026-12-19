@@ -461,8 +461,6 @@ describe('SceneManager', () => {
       expect(manager.scene.background).toBeNull()
       const mat = manager.backgroundMesh!.material as THREE.MeshBasicMaterial
       expect(mat.map).toBe(texture)
-      // THREE's `needsUpdate` is a write-only setter — reading is undefined.
-      // Asserting the map swap is sufficient to validate the demote path.
     })
   })
 
@@ -489,7 +487,7 @@ describe('SceneManager', () => {
       const texture = makeImageTexture(400, 100)
       const mesh = new THREE.Mesh(
         new THREE.PlaneGeometry(1, 1),
-        new THREE.MeshBasicMaterial() // no map
+        new THREE.MeshBasicMaterial()
       )
       const before = mesh.scale.toArray()
 
@@ -499,22 +497,22 @@ describe('SceneManager', () => {
     })
 
     it('scales horizontally when the image is wider than the target', () => {
-      const texture = makeImageTexture(400, 100) // imageAspect = 4
+      const texture = makeImageTexture(400, 100)
       const mat = new THREE.MeshBasicMaterial({ map: texture })
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat)
 
-      manager.updateBackgroundSize(texture, mesh, 200, 100) // targetAspect = 2
+      manager.updateBackgroundSize(texture, mesh, 200, 100)
 
       expect(mesh.scale.x).toBeCloseTo(2)
       expect(mesh.scale.y).toBe(1)
     })
 
     it('scales vertically when the image is taller than the target', () => {
-      const texture = makeImageTexture(100, 400) // imageAspect = 0.25
+      const texture = makeImageTexture(100, 400)
       const mat = new THREE.MeshBasicMaterial({ map: texture })
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat)
 
-      manager.updateBackgroundSize(texture, mesh, 200, 100) // targetAspect = 2
+      manager.updateBackgroundSize(texture, mesh, 200, 100)
 
       expect(mesh.scale.x).toBe(1)
       expect(mesh.scale.y).toBeCloseTo(8)
@@ -576,7 +574,6 @@ describe('SceneManager', () => {
       expect(result.scene).toBe('data:image/png;base64,FAKE')
       expect(result.mask).toBe('data:image/png;base64,FAKE')
       expect(result.normal).toBe('data:image/png;base64,FAKE')
-      // Renderer.setSize is called once with the capture size and once to restore.
       expect(renderer.setSize).toHaveBeenCalledWith(400, 300)
       expect(renderer.setSize).toHaveBeenLastCalledWith(800, 600)
     })

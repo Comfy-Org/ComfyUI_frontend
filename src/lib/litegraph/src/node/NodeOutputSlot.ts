@@ -29,10 +29,7 @@ export class NodeOutputSlot extends NodeSlot implements INodeOutputSlot {
   private readonly legacyLinksView!: LinkId[]
   private legacyLinksPresent!: boolean
 
-  /**
-   * @deprecated Reads return a stable store-derived view. Removing ids from the
-   * view disconnects them; additions are ignored.
-   */
+  /** @deprecated */
   get links(): LinkId[] | null {
     warnDeprecated(
       'output.links is deprecated. Read connectivity via node.isOutputConnected(slot) / node.getOutputNodes(slot); mutate via node.connect() / node.disconnectOutput().'
@@ -97,8 +94,6 @@ export class NodeOutputSlot extends NodeSlot implements INodeOutputSlot {
     slot: OptionalProps<INodeOutputSlot, 'boundingRect'>,
     node: LGraphNode
   ) {
-    // Serialized outputs carry a legacy links mirror; strip it so the base
-    // ctor's Object.assign does not trip the deprecated setter above.
     const { links: legacyLinks, ...rest } = slot
     super(rest, node)
 
@@ -170,11 +165,6 @@ export class NodeOutputSlot extends NodeSlot implements INodeOutputSlot {
   }
 }
 
-/**
- * Module-local, not accessors: a getter-only property on the prototype would
- * collide with the base ctor's `Object.assign` for any serialized slot that
- * happens to carry the same key.
- */
 function indexOf(slot: NodeOutputSlot): number {
   return slot.node.outputs.indexOf(slot)
 }
