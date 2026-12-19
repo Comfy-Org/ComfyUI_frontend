@@ -81,6 +81,11 @@ export const findStaleAdrReferences = (
     ),
     ...EXTERNAL_ADR_IDS
   ])
+  const adrTags = new Set(
+    [...adrFilenames, ...Object.keys(renames)].flatMap(
+      (name) => /^([A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*)-/.exec(name)?.[1] ?? []
+    )
+  )
   const isStale = ([, id, tags]: RegExpMatchArray): boolean =>
     id !== tags && !currentIds.has(id)
   const renamed = ([, , tags, sequence]: RegExpMatchArray):
@@ -95,7 +100,7 @@ export const findStaleAdrReferences = (
         replacement: renamed(match) && `ADR-${renamed(match)}`
       })),
     ...[...line.matchAll(ADR_FILENAME_PATTERN)]
-      .filter(([, stem]) => !currentIds.has(stem))
+      .filter(([, stem, tags]) => adrTags.has(tags) && !currentIds.has(stem))
       .map((match) => ({
         lineNumber: index + 1,
         reference: match[0],

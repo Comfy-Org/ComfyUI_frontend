@@ -310,6 +310,11 @@ describe('findStaleAdrReferences', () => {
       expected: []
     },
     {
+      name: 'a file name with no ADR tag',
+      line: 'See README-ja.md and CHANGELOG-v2.md.',
+      expected: []
+    },
+    {
       name: 'an external ADR',
       line: 'comfy-multi-player ADR-ORDERING-0005',
       expected: []
