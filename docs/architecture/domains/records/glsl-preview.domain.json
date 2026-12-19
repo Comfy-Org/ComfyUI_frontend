@@ -14,7 +14,7 @@
       "checks": [
         "src/renderer/glsl/useGLSLPreview.test.ts",
         "src/renderer/glsl/glslPreviewStoreContract.test.ts",
-        "src/renderer/glsl/useGLSLUniforms.promotedRead.test.ts"
+        "src/renderer/glsl/useGLSLUniforms.test.ts"
       ]
     },
     {

@@ -191,6 +191,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     {}
   )
   const generationOf = new WeakMap<object, symbol>()
+  const instanceLivePreviews = ref<Partial<Record<NodeExecutionId, string>>>({})
   const nodePreviewImages = ref<NodePreviewMap>(
     Object.fromEntries(
       Object.entries(useApp().nodePreviewImages).flatMap(([id, urls]) =>
@@ -334,6 +335,8 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   function getNodePreviewImagesByExecutionId(
     executionId: NodeExecutionId
   ): string[] | undefined {
+    const live = instanceLivePreviews.value[executionId]
+    if (live) return [live]
     const locatorId = executionIdToNodeLocatorId(
       useApp().rootGraph,
       executionId
@@ -557,6 +560,22 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     setNodePreviewsByLocatorId(nodeIdToNodeLocatorId(nodeId), previewImages)
   }
 
+  function setInstanceLivePreview(executionId: NodeExecutionId, url?: string) {
+    const previous = instanceLivePreviews.value[executionId]
+    if (previous === url) return
+    retainSharedObjectUrl(url)
+    releaseSharedObjectUrl(previous)
+    if (url) instanceLivePreviews.value[executionId] = url
+    else delete instanceLivePreviews.value[executionId]
+  }
+
+  function clearInstanceLivePreviews() {
+    for (const url of Object.values(instanceLivePreviews.value)) {
+      releaseSharedObjectUrl(url)
+    }
+    instanceLivePreviews.value = {}
+  }
+
   function revokePreviewsByExecutionId(executionId: NodeExecutionId) {
     const nodeLocatorId = executionIdToNodeLocatorId(
       useApp().rootGraph,
@@ -591,6 +610,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   }
 
   function revokeAllPreviews() {
+    clearInstanceLivePreviews()
     releasePreviewUrls(nodePreviewImages.value)
     nodePreviewImages.value = {}
     useApp().nodePreviewImages = {}
@@ -613,6 +633,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   }
 
   function stashPreviewsForWorkflow(workflowPath: string) {
+    clearInstanceLivePreviews()
     discardClosedWorkflowPreviews()
 
     const previews = nodePreviewImages.value
@@ -625,6 +646,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   }
 
   function addLivePreviewsToStash(workflowPath: string) {
+    clearInstanceLivePreviews()
     const stashed = stashedPreviews.get(workflowPath)
     if (!stashed) {
       stashPreviewsForWorkflow(workflowPath)
@@ -799,6 +821,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     setNodePreviewsByExecutionId,
     setNodePreviewsByLocatorId,
     setNodePreviewsByNodeId,
+    setInstanceLivePreview,
     refreshNodeOutputs,
     syncLegacyNodeImgs,
 

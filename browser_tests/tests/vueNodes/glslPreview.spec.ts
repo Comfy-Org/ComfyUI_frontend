@@ -7,6 +7,7 @@ import {
   comfyExpect as expect
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
+import { imagePixel } from '@e2e/fixtures/utils/imagePixel'
 import { getPromotedWidgetNames } from '@e2e/fixtures/utils/promotedWidgets'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 
@@ -447,6 +448,57 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
     })
   })
 
+  test.describe('through an unrun filter', () => {
+    test('Shows the loaded image through an unrun Invert, then the original while Invert is bypassed', async ({
+      comfyPage,
+      getWebSocket
+    }) => {
+      await comfyPage.workflow.loadWorkflow('nodes/glsl_shader_through_invert')
+      const ws = await getWebSocket()
+      const glsl = new GLSLShaderNode(comfyPage, GLSL_NODE_ID, GLSL_NODE_TITLE)
+      const loaded = comfyPage.vueNodes.getNodeLocator('2').locator('img')
+      const shaderShows = async (expected: 'inverted' | 'original') => {
+        await waitForImageDecoded(glsl.previewImage)
+        const original = await imagePixel(loaded, 0.5, 0.5)
+        const shown = await imagePixel(glsl.previewImage, 0.5, 0.5)
+        const target =
+          expected === 'inverted'
+            ? original.map((channel) => 255 - channel)
+            : original
+        return shown.every((channel, i) => Math.abs(channel - target[i]) <= 4)
+      }
+
+      await test.step('Run the shader once', async () => {
+        await waitForImageDecoded(loaded)
+        await glsl.simulateExecutionOutput(ws)
+        await glsl.waitForBlobSrc()
+      })
+
+      await test.step('The shader shows Load Image with its colours inverted', async () => {
+        await expect
+          .poll(() => shaderShows('inverted'), {
+            message: 'the shader samples the unrun Invert result'
+          })
+          .toBe(true)
+      })
+
+      await test.step('Bypass Invert Image Colors with Ctrl+B', async () => {
+        await comfyPage.vueNodes.selectNode('3')
+        await comfyPage.page.keyboard.press('Control+b')
+        await expect
+          .poll(() => shaderShows('original'), {
+            message: 'the shader samples Load Image directly'
+          })
+          .toBe(true)
+      })
+
+      await test.step('Restore Invert Image Colors with Ctrl+B', async () => {
+        await comfyPage.page.keyboard.press('Control+b')
+        await expect.poll(() => shaderShows('inverted')).toBe(true)
+      })
+    })
+  })
+
   test.describe('with primitive int source', () => {
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow('nodes/glsl_shader_with_int')
@@ -553,14 +605,11 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
       )
     })
 
-    test('extracts uniform sources from inner upstream widgets', async ({
+    test('feeds the inner PrimitiveFloat value to the inner shader as u_float0', async ({
       comfyPage,
       getWebSocket
     }) => {
       const ws = await getWebSocket()
-      // Inner PrimitiveFloat is wired to the inner GLSLShader's floats.u_float0
-      // input. useGLSLUniforms.extractUniformSources should pick it up and feed
-      // 1.0 as u_float0 — shader outputs vec4(u_float0, 0, 0, 1) → red.
       const subgraph = new GLSLShaderNode(
         comfyPage,
         SUBGRAPH_NODE_ID,
