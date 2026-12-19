@@ -13,6 +13,7 @@ import type {
   BillingAddressStatus
 } from '@/platform/billing/billingAddress/billingAddressCorrection'
 import type { BillingAddressPort } from '@/platform/billing/billingAddress/billingAddressPort'
+import { setBillingAddressEditorWorkspace } from '@/platform/billing/billingAddress/billingAddressEditor'
 import { reserveBillingTab } from '@/platform/billing/billingTab'
 import type { BillingTab } from '@/platform/billing/billingTab'
 import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
@@ -156,6 +157,15 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
       else dispatch({ type: 'withdrawn' })
     }
   )
+  watch(
+    state,
+    (current) =>
+      setBillingAddressEditorWorkspace(
+        current.kind === 'required' ? current.workspaceId : null
+      ),
+    { immediate: true }
+  )
+  onScopeDispose(() => setBillingAddressEditorWorkspace(null))
   onMounted(() => void refresh())
   onScopeDispose(registerRefreshOnReturn(refresh))
   onScopeDispose(abandonPendingWork)

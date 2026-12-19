@@ -125,13 +125,13 @@ const host: Load3dHost = {
   resolveImageURL: (uploadPath) => uploadPath
 }
 
-function makeLoaderManager() {
+function makeLoaderManager(loaderHost: Load3dHost = host) {
   const modelManager = makeModelManagerStub()
   const eventManager = makeEventManagerStub()
   const lm = new LoaderManager(
     modelManager as unknown as ConstructorParameters<typeof LoaderManager>[0],
     eventManager,
-    host
+    loaderHost
   )
   const internals = lm as unknown as LoaderManagerInternals
   const pick = (ext: string) =>
@@ -368,6 +368,224 @@ describe('LoaderManager', () => {
       expect(meshLoad).not.toHaveBeenCalled()
     })
 
+    describe('format from the asset display name', () => {
+      function hostNaming(names: Record<string, string>) {
+        const getDisplayFileName = vi.fn(
+          (servedFileName: string): string | undefined => names[servedFileName]
+        )
+        return {
+          getDisplayFileName,
+          loaderHost: { ...host, getDisplayFileName } satisfies Load3dHost
+        }
+      }
+
+      it.for([
+        { served: 'blake3:abc', display: '3d/tiger.glb', extension: 'glb' },
+        { served: 'abc', display: 'tiger.OBJ', extension: 'obj' },
+        { served: 'abc.bin', display: 'scan.splat', extension: 'splat' }
+      ])(
+        'loads $served as $extension and fetches it by the served name',
+        async ({ served, display, extension }) => {
+          const { loaderHost } = hostNaming({ [served]: display })
+          const { lm } = makeLoaderManager(loaderHost)
+          const adapterLoad = extension === 'splat' ? splatLoad : meshLoad
+          adapterLoad.mockImplementationOnce(
+            async (
+              _ctx: ModelLoadContext,
+              _path: string,
+              _filename: string,
+              fetchBytes: () => Promise<ArrayBuffer>
+            ) => {
+              await fetchBytes()
+              return loadResult(new THREE.Object3D())
+            }
+          )
+
+          await expect(
+            lm.loadModel(`api/view?filename=${encodeURIComponent(served)}`)
+          ).resolves.toBe('loaded')
+
+          expect(adapterLoad).toHaveBeenCalledWith(
+            expect.anything(),
+            'api/view?type=input&subfolder=&filename=',
+            served,
+            expect.any(Function),
+            extension
+          )
+          expect(fetchModelData).toHaveBeenCalledWith(
+            loaderHost.fetchApi,
+            'api/view?type=input&subfolder=&filename=',
+            served,
+            undefined
+          )
+        }
+      )
+
+      it.for<{ name: string; names: Record<string, string> }>([
+        { name: 'the host knows no other name', names: {} },
+        { name: 'the host returns the same name', names: { abc: 'abc' } },
+        { name: 'the display name has no extension', names: { abc: 'tiger' } }
+      ])('reports an unknown type when $name', async ({ names }) => {
+        const { loaderHost } = hostNaming(names)
+        const { lm } = makeLoaderManager(loaderHost)
+
+        await expect(lm.loadModel('api/view?filename=abc')).resolves.toBe(
+          'unknown-type'
+        )
+
+        expect(meshLoad).not.toHaveBeenCalled()
+      })
+
+      it('reports an unknown type when the host cannot map names', async () => {
+        const { lm } = makeLoaderManager()
+
+        await expect(
+          lm.loadModel('api/view?filename=blake3%3Aabc')
+        ).resolves.toBe('unknown-type')
+      })
+
+      it('rejects an unresolvable name when silent is set', async () => {
+        const { loaderHost } = hostNaming({})
+        const { lm } = makeLoaderManager(loaderHost)
+
+        await expect(
+          lm.loadModel('api/view?filename=abc', undefined, { silent: true })
+        ).rejects.toThrow(/Unknown model file type/)
+      })
+
+      it('leaves a supported extension untouched without asking the host', async () => {
+        const { loaderHost, getDisplayFileName } = hostNaming({
+          'cube.glb': 'scan.splat'
+        })
+        const { lm } = makeLoaderManager(loaderHost)
+
+        await lm.loadModel('api/view?filename=cube.glb')
+
+        expect(getDisplayFileName).not.toHaveBeenCalled()
+        expect(meshLoad).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.any(String),
+          'cube.glb',
+          expect.any(Function),
+          'glb'
+        )
+      })
+
+      it('takes the extension from originalFileName before the served name', async () => {
+        const { loaderHost, getDisplayFileName } = hostNaming({
+          'blake3:abc': 'scan.splat'
+        })
+        const { lm, modelManager } = makeLoaderManager(loaderHost)
+
+        await lm.loadModel('api/view?filename=blake3%3Aabc', '3d/my-cube.obj')
+
+        expect(getDisplayFileName).not.toHaveBeenCalled()
+        expect(modelManager.originalFileName).toBe('my-cube')
+        expect(meshLoad).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.any(String),
+          'blake3:abc',
+          expect.any(Function),
+          'obj'
+        )
+      })
+
+      it('loads with the extension from a name the host looks up asynchronously', async () => {
+        const getDisplayFileName = vi.fn(async () => '3d/tiger.glb')
+        const { lm, modelManager } = makeLoaderManager({
+          ...host,
+          getDisplayFileName
+        })
+        const model = new THREE.Object3D()
+        meshLoad.mockResolvedValueOnce(loadResult(model))
+
+        await expect(
+          lm.loadModel('api/view?filename=blake3%3Aabc')
+        ).resolves.toBe('loaded')
+
+        expect(getDisplayFileName).toHaveBeenCalledWith('blake3:abc')
+        expect(meshLoad).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.any(String),
+          'blake3:abc',
+          expect.any(Function),
+          'glb'
+        )
+        expect(modelManager.setupModel).toHaveBeenCalledWith(model)
+      })
+
+      it.for([
+        { name: 'resolves to no name', lookup: async () => undefined },
+        {
+          name: 'rejects',
+          lookup: async (): Promise<string | undefined> => {
+            throw new Error('lookup failed')
+          }
+        }
+      ])(
+        'reports an unknown type when the host lookup $name',
+        async ({ lookup }) => {
+          const { lm, eventManager } = makeLoaderManager({
+            ...host,
+            getDisplayFileName: lookup
+          })
+
+          await expect(
+            lm.loadModel('api/view?filename=blake3%3Aabc')
+          ).resolves.toBe('unknown-type')
+
+          expect(meshLoad).not.toHaveBeenCalled()
+          expect(eventManager.emitEvent).toHaveBeenCalledWith(
+            'modelLoadingEnd',
+            null
+          )
+        }
+      )
+
+      it('cancels a load superseded while the host lookup is pending', async () => {
+        let resolveName!: (name: string) => void
+        const getDisplayFileName = vi.fn(
+          () =>
+            new Promise<string>((resolve) => {
+              resolveName = resolve
+            })
+        )
+        const { lm, modelManager } = makeLoaderManager({
+          ...host,
+          getDisplayFileName
+        })
+        const newerModel = new THREE.Object3D()
+        meshLoad.mockResolvedValueOnce(loadResult(newerModel))
+
+        const staleLoad = lm.loadModel('api/view?filename=blake3%3Aabc')
+        await expect(lm.loadModel('api/view?filename=cube.glb')).resolves.toBe(
+          'loaded'
+        )
+        resolveName('scan.splat')
+
+        await expect(staleLoad).resolves.toBe('cancelled')
+        expect(splatLoad).not.toHaveBeenCalled()
+        expect(modelManager.setupModel).toHaveBeenCalledOnce()
+        expect(modelManager.setupModel).toHaveBeenCalledWith(newerModel)
+      })
+
+      it('asks the host about the served name when originalFileName has no extension', async () => {
+        const { loaderHost } = hostNaming({ 'blake3:abc': '3d/tiger.glb' })
+        const { lm, modelManager } = makeLoaderManager(loaderHost)
+
+        await lm.loadModel('api/view?filename=blake3%3Aabc', 'blake3:abc')
+
+        expect(modelManager.originalFileName).toBe('blake3:abc')
+        expect(meshLoad).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.any(String),
+          'blake3:abc',
+          expect.any(Function),
+          'glb'
+        )
+      })
+    })
+
     it('passes setupModel the object returned by the adapter', async () => {
       const { lm, modelManager } = makeLoaderManager()
       const loaded = new THREE.Object3D()
@@ -414,7 +632,8 @@ describe('LoaderManager', () => {
         }),
         'api/view?type=output&subfolder=nested%2Fdir&filename=',
         'cube.glb',
-        expect.any(Function)
+        expect.any(Function),
+        'glb'
       )
     })
 
@@ -428,7 +647,8 @@ describe('LoaderManager', () => {
         expect.anything(),
         'api/view?type=input&subfolder=&filename=',
         'cube.glb',
-        expect.any(Function)
+        expect.any(Function),
+        'glb'
       )
     })
 
@@ -465,14 +685,13 @@ describe('LoaderManager', () => {
 
       await lm.loadModel('api/view?filename=scan.ply')
 
-      // Adapter receives a fetchBytes function (memoized), not bytes directly.
       expect(splatLoad).toHaveBeenCalledWith(
         expect.anything(),
         expect.any(String),
         'scan.ply',
-        expect.any(Function)
+        expect.any(Function),
+        'ply'
       )
-      // matches() called fetchBytes once; load()'s call hit the cached promise.
       expect(fetchModelData).toHaveBeenCalledTimes(1)
     })
 

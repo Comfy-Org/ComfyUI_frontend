@@ -31,6 +31,7 @@ const assetKind = inject(AssetKindKey)
 
 const isVideo = computed(() => assetKind?.value === 'video')
 const isMesh = computed(() => assetKind?.value === 'mesh')
+const isAudio = computed(() => assetKind?.value === 'audio')
 
 const mediaContainerRef = ref<HTMLElement>()
 const resolvedMeshPreview = ref<string | null>(null)
@@ -50,7 +51,7 @@ async function resolveMeshPreview() {
 
 useIntersectionObserver(mediaContainerRef, ([entry]) => {
   if (!entry.isIntersecting) return
-  if (!isMesh.value || meshPreviewAttempted.value) return
+  if (!isMesh.value || props.previewUrl || meshPreviewAttempted.value) return
   meshPreviewAttempted.value = true
   void resolveMeshPreview()
 })
@@ -84,7 +85,9 @@ watch(
 )
 
 const displayedPreviewUrl = computed(() =>
-  isMesh.value ? resolvedMeshPreview.value : props.previewUrl
+  isMesh.value
+    ? props.previewUrl || resolvedMeshPreview.value
+    : props.previewUrl
 )
 
 function handleClick() {
@@ -169,6 +172,16 @@ function handleVideoLoad(event: Event) {
         muted
         @loadeddata="handleVideoLoad"
       />
+      <div
+        v-else-if="isAudio"
+        data-testid="dropdown-item-audio-placeholder"
+        class="flex size-full items-center justify-center bg-muted"
+      >
+        <i
+          class="icon-[lucide--music] size-8 text-muted-foreground"
+          aria-hidden="true"
+        />
+      </div>
       <img
         v-else-if="displayedPreviewUrl"
         :src="displayedPreviewUrl"

@@ -16,6 +16,7 @@ import type {
   SubMenuOption
 } from '@/renderer/extensions/graphContextMenu/menuOption'
 import { t } from '@/i18n'
+import { useToast } from '@/components/ui/toast/toastStore'
 import type { LinkEnd } from '@/lib/litegraph/src/canvas/linkGeometry'
 import {
   clearLinkSelection,
@@ -39,15 +40,53 @@ import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import { openOutputNameField } from '@/core/graph/namedOutputs/nameField'
 import type { NameFieldHost } from '@/core/graph/namedOutputs/nameField'
 import {
-  canHoldOutputName,
+  canConnect,
+  canHoldName,
+  canTakeGetter,
   connectWithHiddenLink,
+  getConnectableNames,
   getOutputLabels,
   getSetterCandidateNames,
   getterLabel,
   removeOutputName,
   makeSetter
 } from '@/core/graph/namedOutputs/namedOutputs'
-import type { NamedSlot, SlotRef } from '@/core/graph/namedOutputs/namedOutputs'
+import type {
+  NamedSource,
+  NameTakeover,
+  SourceRef,
+  TargetRef
+} from '@/core/graph/namedOutputs/namedOutputs'
+import {
+  isSubgraphInputNode,
+  isSubgraphOutputNode,
+  sourceSlots,
+  targetSlots
+} from '@/lib/litegraph/src/subgraph/linkEndNodes'
+import type {
+  SourceNode,
+  TargetNode
+} from '@/lib/litegraph/src/subgraph/linkEndNodes'
+import { isSubgraph } from '@/lib/litegraph/src/subgraph/subgraphTypeGuards'
+
+/** Tells the user when taking over a name was refused or disconnected getters whose nodes refused the new source. */
+export function reportNameTakeover(takeover: NameTakeover): void {
+  if (!takeover.ok) {
+    useToast().error(t('g.error'), {
+      description: t('namedLinks.takeoverRefused')
+    })
+    return
+  }
+  const { disconnected } = takeover
+  if (!disconnected.length) return
+  useToast().warning(t('g.warning'), {
+    description: t(
+      'namedLinks.gettersDisconnected',
+      { count: disconnected.length, nodes: disconnected.join(', ') },
+      disconnected.length
+    )
+  })
+}
 
 function slotLabel(slot: INodeSlot): string {
   return slot.label || slot.localized_name || slot.name
@@ -63,8 +102,10 @@ function plainLabel({ label, detail }: { label: string; detail?: string }) {
     : label
 }
 
-function nodeLabel(node: LGraphNode): string {
-  return plainLabel(nodeEntry(node))
+function sourceEntry(node: SourceNode): { label: string; detail?: string } {
+  return isSubgraphInputNode(node)
+    ? { label: t('selectionToolbox.linkDestinations.subgraphInputs') }
+    : nodeEntry(node)
 }
 
 function byLabel(a: { label: string }, b: { label: string }): number {
@@ -73,21 +114,14 @@ function byLabel(a: { label: string }, b: { label: string }): number {
 
 function namedOutputPicker(
   graph: LGraph,
-  input: SlotRef,
-  pick: (output: NamedSlot) => void
+  input: TargetRef,
+  pick: (output: NamedSource) => void
 ): SubMenuOption[] {
-  const inputSlot = input.node.inputs[input.slot]
-  const sources = graph.nodes.filter(canHoldOutputName).flatMap((node) =>
-    node.outputs.flatMap((output, slot) =>
-      node.canConnectTo(input.node, inputSlot, output)
-        ? getOutputLabels(graph, { node, slot }).map((name) => ({
-            name,
-            ...nodeEntry(node),
-            action: () => pick({ node, slot, label: name })
-          }))
-        : []
-    )
-  )
+  const sources = getConnectableNames(graph, input).map((named) => ({
+    name: named.label,
+    ...sourceEntry(named.node),
+    action: () => pick(named)
+  }))
   return Object.entries(groupBy(sources, ({ name }) => name))
     .map(([name, [first, ...rest]]): SubMenuOption =>
       rest.length
@@ -97,19 +131,28 @@ function namedOutputPicker(
     .sort(byLabel)
 }
 
+function targetEntry(node: TargetNode): { label: string; detail?: string } {
+  return isSubgraphOutputNode(node)
+    ? { label: t('selectionToolbox.linkDestinations.subgraphOutputs') }
+    : nodeEntry(node)
+}
+
+function targets(graph: LGraph): TargetNode[] {
+  return isSubgraph(graph) ? [...graph.nodes, graph.outputNode] : graph.nodes
+}
+
 function inputTargetPicker(
   graph: LGraph,
-  output: SlotRef,
-  pick: (input: SlotRef) => void
+  output: SourceRef,
+  pick: (input: TargetRef) => void
 ): SubMenuOption[] {
-  const outputSlot = output.node.outputs[output.slot]
-  return graph.nodes
-    .filter(canHoldOutputName)
+  return targets(graph)
+    .filter(canTakeGetter)
     .map((node) => ({
-      ...nodeEntry(node),
-      submenu: node.inputs.flatMap((input, slot) =>
+      ...targetEntry(node),
+      submenu: targetSlots(node).flatMap((input, slot) =>
         !inputHasLink(graph, node.id, slot) &&
-        output.node.canConnectTo(node, input, outputSlot)
+        canConnect(output, { node, slot })
           ? [{ label: slotLabel(input), action: () => pick({ node, slot }) }]
           : []
       )
@@ -120,8 +163,8 @@ function inputTargetPicker(
 
 function getterTargetPicker(
   graph: LGraph,
-  output: SlotRef,
-  pick: (input: SlotRef, label?: string) => void
+  output: SourceRef,
+  pick: (input: TargetRef, label?: string) => void
 ): SubMenuOption[] {
   const labels = getOutputLabels(graph, output)
   if (labels.length < 2) return inputTargetPicker(graph, output, pick)
@@ -135,12 +178,12 @@ function getterTargetPicker(
 
 function setterNamePicker(
   graph: LGraph,
-  output: SlotRef,
-  pick: (holder: NamedSlot) => void
+  output: SourceRef,
+  pick: (holder: NamedSource) => void
 ): SubMenuOption[] {
   return getSetterCandidateNames(graph, output)
     .map((holder) => ({
-      label: `${holder.label} (${nodeLabel(holder.node)})`,
+      label: `${holder.label} (${plainLabel(sourceEntry(holder.node))})`,
       action: () => pick(holder)
     }))
     .sort(byLabel)
@@ -148,8 +191,8 @@ function setterNamePicker(
 
 function removeNamePicker(
   graph: LGraph,
-  output: SlotRef,
-  pick: (named: NamedSlot) => void
+  output: SourceRef,
+  pick: (named: NamedSource) => void
 ): SubMenuOption[] {
   return getOutputLabels(graph, output).map((label) => ({
     label,
@@ -338,7 +381,7 @@ export function getSlotLinkOptions(
 }
 
 function slotExists({ node, slot, direction }: SlotMenuTarget): boolean {
-  const slots = direction === 'input' ? node.inputs : node.outputs
+  const slots = direction === 'input' ? targetSlots(node) : sourceSlots(node)
   return slot >= 0 && slot < slots.length
 }
 
@@ -347,19 +390,22 @@ function namedLinkOptions(
   graph: LGraph,
   slot: SlotMenuTarget
 ): MenuOption[] {
-  const ref = { node: slot.node, slot: slot.slot }
-  if (!canHoldOutputName(slot.node)) return []
-  if (slot.direction === 'input')
+  if (slot.direction === 'input') {
+    const input = { node: slot.node, slot: slot.slot }
+    if (!canTakeGetter(input.node)) return []
     return [
       picker(
         'connectNamedOutput',
         t('contextMenu.Connect to Named Output'),
         'icon-[lucide--link]',
-        namedOutputPicker(graph, ref, (output) =>
-          connectWithHiddenLink(host, graph, output, ref, output.label)
+        namedOutputPicker(graph, input, (output) =>
+          connectWithHiddenLink(host, graph, output, input, output.label)
         )
       )
     ]
+  }
+  const ref = { node: slot.node, slot: slot.slot }
+  if (!canHoldName(ref.node)) return []
   return [
     {
       id: 'nameOutput',
@@ -380,7 +426,7 @@ function namedLinkOptions(
       t('contextMenu.Make Setter'),
       'icon-[lucide--arrow-down-to-dot]',
       setterNamePicker(graph, ref, (holder) =>
-        makeSetter(host, graph, holder, ref)
+        reportNameTakeover(makeSetter(host, graph, holder, ref))
       )
     ),
     singleOrPicker(

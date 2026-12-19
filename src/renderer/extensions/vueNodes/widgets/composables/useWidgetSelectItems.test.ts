@@ -294,6 +294,44 @@ describe('useWidgetSelectItems', () => {
       }
     )
 
+    it.for([
+      {
+        source: 'its own stored preview',
+        preview: { preview_id: 'mesh-thumb' },
+        expectedPreview: '/api/assets/mesh-thumb/content'
+      },
+      {
+        source: 'the preview URL of its stored preview',
+        preview: {
+          preview_id: 'mesh-thumb',
+          preview_url: '/view?filename=mesh-thumb.png&type=output'
+        },
+        expectedPreview: '/api/view?filename=mesh-thumb.png&type=output'
+      },
+      {
+        source: 'no stored preview',
+        preview: { preview_url: '/api/view?filename=tiger.glb&type=input' },
+        expectedPreview: ''
+      }
+    ])('previews a 3D row from $source', ({ preview, expectedPreview }) => {
+      storeAssets.input = [
+        makeAsset('mesh-0', 'tiger.glb', {
+          metadata: { kind: 'mesh' },
+          ...preview
+        })
+      ]
+      const { dropdownItems } = useWidgetSelectItems(
+        createDefaultOptions({
+          assetKind: () => 'mesh' as const,
+          modelValue: ref(undefined)
+        })
+      )
+
+      expect(pagedItems(dropdownItems.value)).toMatchObject([
+        { id: 'mesh-0', preview_url: expectedPreview }
+      ])
+    })
+
     it('annotates output assets with [output]', async () => {
       storeAssets.flatOutput = [makeOutput('out-1', 'kept.png')]
       const { dropdownItems } = useWidgetSelectItems(

@@ -1,4 +1,4 @@
-import { createTermMatcher } from '@/base/common/termSearch'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 

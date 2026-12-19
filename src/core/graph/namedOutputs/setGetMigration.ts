@@ -377,17 +377,19 @@ function restoreLink({ graph, target, link, presentation }: OriginalLink) {
 
 function connectPromotion(
   { subgraph, name, type, targets, instances }: Promotion,
-  ports: { subgraph: Subgraph; input: SubgraphInput }[],
+  ports: Port[],
   replacements: Replacement[],
   named: NamedReplacement[]
 ): boolean {
   const input = subgraph.addInput(name, type)
-  ports.push({ subgraph, input })
+  const port: Port = { subgraph, input, pair: instances[0].pair, getters: [] }
+  ports.push(port)
   for (const target of targets) {
     if (!target.node.inputs.includes(target.input)) return false
     const link = input.connect(target.input, target.node)
     if (!link) return false
     replacements.push({ graph: subgraph, target, link })
+    if (canHoldOutputName(target.node)) port.getters.push(link)
   }
   for (const { graph, node, pair } of instances) {
     const slot = node.inputs.find((slot) => slot._subgraphSlot === input)
@@ -399,6 +401,13 @@ function connectPromotion(
     named.push({ graph, pair, link })
   }
   return true
+}
+
+interface Port {
+  subgraph: Subgraph
+  input: SubgraphInput
+  pair: SetGetPair
+  getters: LLink[]
 }
 
 type Replacement = Pick<OriginalLink, 'graph' | 'target' | 'link'>
@@ -423,9 +432,26 @@ function connectPair(
 
 type NamedPair = { graph: LGraph; pair: SetGetPair }
 
+function nameInput(
+  subgraph: Subgraph,
+  input: SubgraphInput,
+  claimed: string,
+  getters: LLink[]
+) {
+  if (input.name !== claimed) subgraph.renameInput(input, claimed)
+  const slot = subgraph.inputs.indexOf(input)
+  const label = addName(subgraph, { node: subgraph.inputNode, slot }, claimed)
+  for (const link of getters)
+    useLinkPresentationStore().patch(graphScopeOf(subgraph), link.id, {
+      hidden: true,
+      label
+    })
+}
+
 function finishConversion(
   pairs: NamedPair[],
   named: NamedReplacement[],
+  ports: Port[],
   promotions: Promotion[]
 ) {
   const presentations = useLinkPresentationStore()
@@ -437,6 +463,8 @@ function finishConversion(
       hidden: true,
       label: labels.get(pair)
     })
+  for (const { subgraph, input, pair, getters } of ports)
+    nameInput(subgraph, input, labels.get(pair) ?? input.name, getters)
   for (const { graph, pair } of pairs)
     for (const node of pair.removed) graph.remove(node)
   for (const { subgraph, getters } of promotions)
@@ -486,7 +514,7 @@ function applyConversion({ pairs, promotions }: Conversion): boolean {
       targets.flatMap((target) => rememberLink(subgraph, target))
     )
   ]
-  const ports: { subgraph: Subgraph; input: SubgraphInput }[] = []
+  const ports: Port[] = []
   const replacements: Replacement[] = []
   const named: NamedReplacement[] = []
   let connected = false
@@ -507,7 +535,7 @@ function applyConversion({ pairs, promotions }: Conversion): boolean {
     }
   }
 
-  finishConversion(pairs, named, promotions)
+  finishConversion(pairs, named, ports, promotions)
   return true
 }
 

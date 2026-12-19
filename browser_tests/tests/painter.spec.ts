@@ -2,12 +2,15 @@ import assert from 'node:assert/strict'
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
 
 import { expect } from '@playwright/test'
+import type { Request } from '@playwright/test'
 
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   drawStroke,
   hasCanvasContent,
-  triggerSerialization
+  triggerSerialization,
+  uploadHasPaintedPixels
 } from '@e2e/fixtures/utils/painter'
 import { imagePixel, isInverted } from '@e2e/fixtures/utils/imagePixel'
 import type { Rgb } from '@e2e/fixtures/utils/imagePixel'
@@ -16,6 +19,13 @@ import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 const HIDDEN_PAINTER_WIDGET_NAMES = ['width', 'height', 'bg_color'] as const
 const HIDDEN_PAINTER_NUMBER_WIDGET_NAMES = ['width', 'height'] as const
+
+async function togglePainterCollapse(comfyPage: ComfyPage) {
+  await comfyPage.page.evaluate(() => {
+    const graph = window.graph as TestGraphAccess | undefined
+    graph?._nodes_by_id['1']?.collapse()
+  })
+}
 
 test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
   test.beforeEach(async ({ comfyPage }) => {
@@ -565,6 +575,28 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
     })
   })
 
+  test('Drawing survives collapsing and expanding the node', async ({
+    comfyPage
+  }) => {
+    const canvas = comfyPage.vueNodes
+      .getNodeLocator('1')
+      .locator('.widget-expands canvas')
+
+    await drawStroke(comfyPage.page, canvas)
+    await expect.poll(() => hasCanvasContent(canvas)).toBe(true)
+
+    await togglePainterCollapse(comfyPage)
+    await expect(canvas).toBeHidden()
+    await togglePainterCollapse(comfyPage)
+    await expect(canvas).toBeVisible()
+
+    await expect
+      .poll(() => hasCanvasContent(canvas), {
+        message: 'the stroke should be back on the canvas after expanding'
+      })
+      .toBe(true)
+  })
+
   test.describe('Serialization', () => {
     test('Drawing triggers upload on serialization', async ({ comfyPage }) => {
       const mockUploadResponse: UploadImageResponse = {
@@ -613,6 +645,43 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
         uploadCount,
         'empty canvas should upload a transparent PNG so the backend receives a valid asset reference (Painter.execute treats painter_alpha=0 as no-mask)'
       ).toBe(1)
+    })
+
+    test('Drawing on a collapsed node uploads once on serialization', async ({
+      comfyPage
+    }) => {
+      const uploads: Request[] = []
+
+      await comfyPage.page.route('**/upload/image', async (route) => {
+        uploads.push(route.request())
+        const mockResponse: UploadImageResponse = { name: 'painter-test.png' }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(mockResponse)
+        })
+      })
+
+      const canvas = comfyPage.vueNodes
+        .getNodeLocator('1')
+        .locator('.widget-expands canvas')
+
+      await drawStroke(comfyPage.page, canvas)
+      await expect.poll(() => hasCanvasContent(canvas)).toBe(true)
+
+      await togglePainterCollapse(comfyPage)
+      await expect(canvas).toBeHidden()
+
+      await triggerSerialization(comfyPage.page)
+
+      expect(
+        uploads,
+        'the drawing should upload once while the node is collapsed'
+      ).toHaveLength(1)
+      expect(
+        await uploadHasPaintedPixels(comfyPage.page, uploads[0]),
+        'the uploaded image should contain the stroke drawn before collapsing'
+      ).toBe(true)
     })
 
     test('Upload failure shows error toast', async ({ comfyPage }) => {

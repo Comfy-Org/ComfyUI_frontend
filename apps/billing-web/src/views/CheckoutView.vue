@@ -108,7 +108,11 @@ const {
   quote,
   reset: resetQuote
 } = taxQuote
-const { methods, defaultMethod } = usePaymentMethods()
+const {
+  methods,
+  defaultMethod,
+  loading: readingSavedMethods
+} = usePaymentMethods()
 const { plans } = usePlans()
 
 // Reactive: `stripeKey` still reflects a server key that resolves after this
@@ -328,21 +332,20 @@ async function applyPromotionCode(code: string) {
  * The saved method the server marks default is preselected, as in the app;
  * choosing "Add new payment method" (or Change) swaps in the card form.
  */
-const selectedSavedMethodId = ref<string | null>(null)
+const chosenSavedMethodId = ref<string | null>(null)
 const collectingNewPaymentMethod = ref(false)
 
-watch(
-  defaultMethod,
-  (method) => {
-    if (collectingNewPaymentMethod.value || selectedSavedMethodId.value) return
-    selectedSavedMethodId.value = method?.id ?? null
-  },
-  { immediate: true }
-)
+const selectedSavedMethodId = computed(() => {
+  if (collectingNewPaymentMethod.value) return null
+  const chosen = chosenSavedMethodId.value
+  return methods.value?.some(({ id }) => id === chosen)
+    ? chosen
+    : (defaultMethod.value?.id ?? null)
+})
 
 function selectSavedMethod(id: string | null) {
   collectingNewPaymentMethod.value = id === null
-  selectedSavedMethodId.value = id
+  chosenSavedMethodId.value = id
 }
 
 const savedMethodsForConfirm = computed(() =>
@@ -822,7 +825,13 @@ const frameStep = computed(() => {
     : 'confirm'
 })
 
-const quoting = computed(() => loading.value && preview.value === undefined)
+const awaitingSavedMethods = computed(
+  () => isNewSubscription.value && readingSavedMethods.value
+)
+const quoting = computed(
+  () =>
+    (loading.value && preview.value === undefined) || awaitingSavedMethods.value
+)
 
 const returnLink = computed(() => {
   const arrival = entry.value

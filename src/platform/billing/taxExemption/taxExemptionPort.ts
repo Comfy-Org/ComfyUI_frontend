@@ -120,26 +120,49 @@ async function readJson(response: Response): Promise<unknown> {
   return response.json().catch(() => null)
 }
 
+function settleBy<T>(work: Promise<T>, deadline: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    if (deadline.aborted) return reject(deadline.reason)
+    deadline.addEventListener('abort', () => reject(deadline.reason), {
+      once: true
+    })
+    work.then(resolve, reject)
+  })
+}
+
 const ROUTE = '/billing/tax-exemption'
+
+/** How long a status read, including its body, may take before it counts as unavailable. */
+export const TAX_EXEMPTION_READ_DEADLINE_MS = 15_000
 
 /** The port backed by `GET` and `POST /api/billing/tax-exemption`. */
 export const httpTaxExemptionPort: TaxExemptionPort = {
   async read(workspaceId) {
+    const deadline = new AbortController()
+    const timer = setTimeout(
+      () => deadline.abort(),
+      TAX_EXEMPTION_READ_DEADLINE_MS
+    )
     try {
       const response = await api.fetchApi(
         `${ROUTE}?${new URLSearchParams({ workspace_id: workspaceId })}`,
-        { cache: 'no-store' }
+        { cache: 'no-store', signal: deadline.signal }
       )
       if (response.status !== 200) {
         reportRouteFailure(READ_FAILURE, `HTTP ${response.status}`)
         return null
       }
-      const exemption = parseTaxExemption(await readJson(response), workspaceId)
+      const exemption = parseTaxExemption(
+        await settleBy(readJson(response), deadline.signal),
+        workspaceId
+      )
       if (!exemption) reportRouteFailure(READ_FAILURE, 'unexpected body')
       return exemption
     } catch {
       reportRouteFailure(READ_FAILURE, 'no response', 'never')
       return null
+    } finally {
+      clearTimeout(timer)
     }
   },
   async upload(workspaceId, file) {

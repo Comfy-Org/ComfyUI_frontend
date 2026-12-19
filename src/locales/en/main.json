@@ -4251,7 +4251,7 @@
           "ready": "Ready",
           "tryAgain": "Try again",
           "failed": "The upload didn’t finish. Check your connection and try again.",
-          "tooLarge": "This file is too large. Choose a smaller PDF.",
+          "tooLarge": "This file is too large. Choose a PDF under 3 MB.",
           "wrongType": "This file isn’t a PDF. Choose a PDF instead.",
           "invalidPdf": "We couldn’t read this PDF. It may be damaged or password protected. Try another file.",
           "cancel": "Cancel",
@@ -6046,6 +6046,10 @@
   },
   "setGetConversion": {
     "convertAll": "Convert Set/Get Nodes to Named Links"
+  },
+  "namedLinks": {
+    "takeoverRefused": "One or more getters cannot connect to this source. Check widget settings and connection restrictions, or use a different name.",
+    "gettersDisconnected": "{nodes} refused the new source, so its getter was disconnected. | {nodes} refused the new source, so {count} getters were disconnected."
   },
   "rerouteConversion": {
     "title": "Reroute nodes",

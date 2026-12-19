@@ -3212,7 +3212,7 @@ export const zCloudNodeCompatibility = z.object({
 })
 
 /**
- * A model file and the ComfyUI model folder it is read from.
+ * A model loader value and the ComfyUI model folder its input reads.
  */
 export const zCompatibilityModel = z.object({
   folder: z.string(),
@@ -3225,18 +3225,6 @@ export const zCompatibilityModel = z.object({
 export const zCloudCompatibilityRequest = z.object({
   models: z.array(zCompatibilityModel).optional(),
   node_types: z.array(z.string())
-})
-
-export const zCloudWorkflowCompatibility = z.object({
-  missing_models: z.array(zCompatibilityModel).optional(),
-  missing_node_types: z.array(z.string())
-})
-
-/**
- * Which of the posted node types and models Comfy Cloud does not have.
- */
-export const zCloudCompatibility = z.object({
-  cloud: zCloudWorkflowCompatibility
 })
 
 export const zContentCatalogRecord = z.object({
@@ -4649,6 +4637,27 @@ export const zListAssetsResponse = z.object({
  */
 export const zMediaQueryError = z.object({
   error: z.string()
+})
+
+/**
+ * A missing model loader value and how to address it in Run on Comfy Cloud.
+ */
+export const zMissingCompatibilityModel = z.object({
+  folder: z.string(),
+  name: z.string(),
+  requires_deployment: z.boolean().optional()
+})
+
+export const zCloudWorkflowCompatibility = z.object({
+  missing_models: z.array(zMissingCompatibilityModel).optional(),
+  missing_node_types: z.array(z.string())
+})
+
+/**
+ * Which of the posted node types and models Comfy Cloud does not have.
+ */
+export const zCloudCompatibility = z.object({
+  cloud: zCloudWorkflowCompatibility
 })
 
 /**

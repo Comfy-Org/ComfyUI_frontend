@@ -587,7 +587,7 @@
   },
   "browser_tests/tests/links/namedOutputLinks.spec.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 1
+      "count": 2
     }
   },
   "browser_tests/tests/links/setGetMigration.spec.ts": {
@@ -1338,6 +1338,19 @@
       "count": 1
     }
   },
+  "packages/viewport3d/src/load3d/LoaderManager.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/viewport3d/src/load3d/MeshModelAdapter.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    },
+    "vitest/no-conditional-expect": {
+      "count": 1
+    }
+  },
   "packages/viewport3d/src/load3d/SceneManager.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -1407,11 +1420,6 @@
   "src/base/common/downloadUtil.ts": {
     "comfy/no-new-error-throw": {
       "count": 4
-    }
-  },
-  "src/base/common/termSearch.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
     }
   },
   "src/base/dom/translatedFragmentUnmount.test.ts": {
@@ -1673,12 +1681,12 @@
   },
   "src/core/graph/namedOutputs/namedOutputs.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 14
+      "count": 21
     }
   },
   "src/core/graph/namedOutputs/setGetMigration.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 4
+      "count": 6
     }
   },
   "src/core/graph/nodeDef/inputSpecInterpreter.cap.test.ts": {
@@ -2691,10 +2699,10 @@
   },
   "src/platform/billing/components/billingTab/TaxExemptionSection.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 3
+      "count": 7
     },
     "vitest/no-conditional-expect": {
-      "count": 2
+      "count": 4
     }
   },
   "src/platform/billing/components/credit-slider/CreditSlider.test.ts": {
@@ -3300,6 +3308,11 @@
       "count": 1
     },
     "vitest/no-conditional-expect": {
+      "count": 1
+    }
+  },
+  "src/platform/searchRanking/termSearch.test.ts": {
+    "comfy/no-conditional-test-logic": {
       "count": 1
     }
   },
@@ -4063,6 +4076,11 @@
       "count": 8
     }
   },
+  "src/renderer/extensions/maskEditor/composables/useMaskEditorSaver.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "src/renderer/extensions/maskEditor/composables/useMaskEditorSaver.ts": {
     "comfy/no-new-error-throw": {
       "count": 6
@@ -4110,11 +4128,6 @@
   "src/renderer/extensions/painter/components/WidgetPainter.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 3
-    }
-  },
-  "src/renderer/extensions/painter/composables/usePainter.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 4
     }
   },
   "src/renderer/extensions/textEditor/promptEditorExperimentStore.test.ts": {
@@ -4283,6 +4296,11 @@
   },
   "src/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation.ts": {
     "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
+  "src/renderer/extensions/vueNodes/widgets/composables/usePainterWidget.ts": {
+    "comfy/no-new-error-throw": {
       "count": 1
     }
   },
@@ -4640,11 +4658,6 @@
   },
   "src/utils/missingResourceAbsorption.ts": {
     "comfy/no-positional-boolean-params": {
-      "count": 1
-    }
-  },
-  "src/utils/rankedSearch.test.ts": {
-    "comfy/no-conditional-test-logic": {
       "count": 1
     }
   },

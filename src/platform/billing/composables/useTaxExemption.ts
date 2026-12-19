@@ -19,6 +19,11 @@ const REFUSAL_MESSAGE: Partial<Record<TaxExemptionUploadFailure, string>> = {
     'workspacePanel.billingTab.taxExemption.refusedAlreadyUnderReview'
 }
 
+const LOST_RESPONSE: ReadonlySet<TaxExemptionUploadFailure> = new Set([
+  'server_error',
+  'unexpected_response'
+])
+
 /** The active workspace's tax exemption certificate as served, hidden when not eligible, and its upload. */
 export function useTaxExemption(port: TaxExemptionPort) {
   const { t } = useI18n()
@@ -28,6 +33,7 @@ export function useTaxExemption(port: TaxExemptionPort) {
 
   const exemption = shallowRef<ShownTaxExemption | null>(null)
   let readGeneration = 0
+  let uploadAttempt = 0
   let lastViewed = ''
 
   function show(read: TaxExemption | null) {
@@ -63,17 +69,49 @@ export function useTaxExemption(port: TaxExemptionPort) {
     })
   }
 
+  function isCurrent(workspaceId: string, attempt: number) {
+    return (
+      attempt === uploadAttempt &&
+      flags.taxExemptionUploadEnabled &&
+      workspace.activeWorkspaceId === workspaceId
+    )
+  }
+
+  function confirmReceived(received: TaxExemption) {
+    toast.success(t('workspacePanel.billingTab.taxExemption.received'))
+    readGeneration++
+    show(received)
+  }
+
+  async function reconcileLostResponse(
+    workspaceId: string,
+    attempt: number,
+    reason: TaxExemptionUploadFailure
+  ): Promise<'submitted' | 'refreshed' | TaxExemptionUploadFailure> {
+    const generation = ++readGeneration
+    const read = await port.read(workspaceId)
+    if (generation !== readGeneration || !isCurrent(workspaceId, attempt))
+      return 'refreshed'
+    if (read?.status !== 'under_review') return reason
+    confirmReceived(read)
+    return 'submitted'
+  }
+
   async function upload(
     file: File
   ): Promise<'submitted' | 'refreshed' | TaxExemptionUploadFailure> {
     const workspaceId = exemption.value?.workspace_id
     if (!workspaceId) return 'unexpected_response'
+    const attempt = ++uploadAttempt
     const result = await port.upload(workspaceId, file)
     if (result.kind === 'failed') {
       useTelemetry()?.trackTaxExemptionUploadFailed({
         workspace_id: workspaceId,
         reason: result.reason
       })
+      if (!isCurrent(workspaceId, attempt)) return 'refreshed'
+      if (LOST_RESPONSE.has(result.reason))
+        return reconcileLostResponse(workspaceId, attempt, result.reason)
       const refusal = REFUSAL_MESSAGE[result.reason]
       if (!refusal) return result.reason
       toast.error(t('g.error'), { description: t(refusal) })
@@ -81,23 +119,22 @@ export function useTaxExemption(port: TaxExemptionPort) {
       return 'refreshed'
     }
     useTelemetry()?.trackTaxExemptionSubmitted({ workspace_id: workspaceId })
-    toast.success(t('workspacePanel.billingTab.taxExemption.received'))
-    if (
-      flags.taxExemptionUploadEnabled &&
-      workspace.activeWorkspaceId === workspaceId
-    ) {
-      readGeneration++
-      show(result.exemption)
-    }
+    if (isCurrent(workspaceId, attempt)) confirmReceived(result.exemption)
     return 'submitted'
   }
 
   watch(
     () => [workspace.activeWorkspaceId, flags.taxExemptionUploadEnabled],
-    () => void refresh()
+    () => {
+      uploadAttempt++
+      void refresh()
+    }
   )
   onMounted(() => void refresh())
-  onScopeDispose(() => readGeneration++)
+  onScopeDispose(() => {
+    readGeneration++
+    uploadAttempt++
+  })
 
   return { exemption, openUpload, upload }
 }

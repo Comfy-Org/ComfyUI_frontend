@@ -111,7 +111,8 @@ export async function loadSubjectModel(
       createLoadContext(),
       path,
       source.filename,
-      fetchBytes
+      fetchBytes,
+      extension
     )
     return result
       ? { status: 'loaded', object: result.object }

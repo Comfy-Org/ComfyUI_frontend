@@ -34,6 +34,10 @@ import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projec
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
+  forgetDeploymentSwitchProject,
+  writeDeploymentSwitchProject
+} from '@/platform/workspace/deploymentSwitchProject'
+import {
   DEPLOYMENT_LISTING_BACKSTOP_MS,
   DEPLOYMENT_LISTING_NO_HINT_WAIT_MS
 } from '@/platform/workspace/api/deploymentListingTimeouts'
@@ -936,6 +940,32 @@ describe('deployment model options at startup', () => {
     })
     vi.mocked(readDeploymentHint).mockReturnValue('deployment')
     vi.mocked(hasDeploymentLink).mockReturnValue(false)
+  })
+
+  it('starts node definitions while the deployment listing is still pending', async () => {
+    vi.spyOn(api, 'prefetchNodeDefs').mockImplementation(() => {})
+    vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
+      new Promise(() => {})
+    )
+
+    await mountGraphCanvas()
+
+    expect(app.setup).not.toHaveBeenCalled()
+    expect(api.prefetchNodeDefs).toHaveBeenCalledOnce()
+  })
+
+  it('waits to start node definitions until a deployment switch reload restores its project', async () => {
+    vi.spyOn(api, 'prefetchNodeDefs').mockImplementation(() => {})
+    writeDeploymentSwitchProject({ workspaceId: 'ws-1', projectId: 'p-1' })
+    onTestFinished(forgetDeploymentSwitchProject)
+    vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
+      new Promise(() => {})
+    )
+
+    await mountGraphCanvas()
+
+    expect(app.setup).not.toHaveBeenCalled()
+    expect(api.prefetchNodeDefs).not.toHaveBeenCalled()
   })
 
   it.for([

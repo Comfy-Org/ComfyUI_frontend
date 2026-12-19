@@ -16,6 +16,7 @@ import {
 } from '@/platform/billing/billingAddress/__fixtures__/billingAddressFixtures'
 import type { BillingAddressStatusFixture } from '@/platform/billing/billingAddress/__fixtures__/billingAddressFixtures'
 import type { BillingAddressStatus } from '@/platform/billing/billingAddress/billingAddressCorrection'
+import { billingAddressEditorWorkspaceId } from '@/platform/billing/billingAddress/billingAddressEditor'
 import type {
   BillingAddressPort,
   ProfileSession
@@ -134,6 +135,45 @@ describe('BillingAddressCorrectionBanner', () => {
 
     await settled(readStatus, 1)
     expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
+  })
+
+  describe('offering the editor to other Billing notices', () => {
+    it('offers this workspace’s editor while the banner shows and withdraws it on unmount', async () => {
+      const { unmount } = fixtures('ownerInvalid')
+      await screen.findByText(TITLE)
+
+      expect(billingAddressEditorWorkspaceId.value).toBe(FIXTURE_WORKSPACE_ID)
+
+      unmount()
+      expect(billingAddressEditorWorkspaceId.value).toBeNull()
+    })
+
+    it.for<BillingAddressStatusFixture>(['member', 'valid', 'wrongWorkspace'])(
+      'offers no editor for the %s fixture',
+      async (fixture) => {
+        const { readStatus } = fixtures(fixture)
+
+        await settled(readStatus, 1)
+        expect(billingAddressEditorWorkspaceId.value).toBeNull()
+      }
+    )
+
+    it('withdraws the editor when the flag turns off or the workspace switches', async () => {
+      fixtures('ownerInvalid')
+      await screen.findByText(TITLE)
+
+      setFlag(false)
+      await nextTick()
+      expect(billingAddressEditorWorkspaceId.value).toBeNull()
+
+      setFlag(true)
+      await vi.waitFor(() =>
+        expect(billingAddressEditorWorkspaceId.value).toBe(FIXTURE_WORKSPACE_ID)
+      )
+      setActiveWorkspace('ws-next')
+      await nextTick()
+      expect(billingAddressEditorWorkspaceId.value).toBeNull()
+    })
   })
 
   it('reads nothing with billing_address_correction_enabled off', async () => {
