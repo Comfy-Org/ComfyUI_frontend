@@ -221,13 +221,14 @@ describe('graphToPrompt', () => {
       }
     })
 
-    await expect(graphToPrompt(buildGraph(node))).rejects.toBe(thrown)
+    const graph = buildGraph(node)
+    await expect(graphToPrompt(graph)).rejects.toBe(thrown)
 
-    expect(takeVirtualNodeFailure(thrown)).toStrictEqual({
+    expect(takeVirtualNodeFailure(graph, thrown)).toStrictEqual({
       id: node.id,
       type: 'PresetText|pysssss'
     })
-    expect(takeVirtualNodeFailure(thrown)).toBeUndefined()
+    expect(takeVirtualNodeFailure(graph, thrown)).toBeUndefined()
   })
 })
 

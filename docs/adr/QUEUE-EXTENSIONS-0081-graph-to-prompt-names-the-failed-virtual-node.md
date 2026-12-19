@@ -21,11 +21,13 @@ node, and some catch the error and throw their own.
 
 ## Decision
 
-`executionUtil.graphToPrompt` wraps the `applyToGraph` call in `try/catch`.
-When the thrown value is an object, it records the node's `{ id, type }` in a
-module `WeakMap` keyed by that object, then returns `Promise.reject(error)`.
-`takeVirtualNodeFailure(error)` is the only reader, and it removes the entry
-it returns.
+`executionUtil.graphToPrompt(graph)` clears `graph`'s entry in a module
+`WeakMap` keyed by graph when it starts, and wraps the `applyToGraph` call in
+`try/catch`. When the thrown value is an object, it records that object with
+the node's `{ id, type }` as `graph`'s entry, then returns
+`Promise.reject(error)`. `takeVirtualNodeFailure(graph, error)` is the only
+reader. It removes `graph`'s entry and returns the node only when the entry's
+object is `error`.
 
 Queue submission's existing `.catch` takes the entry for the rejection. It
 records one `virtual_node_failed` node error under the queued root graph ID
@@ -34,14 +36,18 @@ it has not been reloaded in place since the queue started. These are the
 guards the queue's other node-error writes use. The rejection then propagates as before, so the
 Run command's toast is unchanged.
 
-Keying by the error object marks the node only when the error that reaches the
-queue is the one its `applyToGraph` threw:
+Matching the latest build of the queued graph against the rejection marks the
+node only when the error that reaches the queue is the one its `applyToGraph`
+threw in that graph's latest build:
 
-- A wrapper that repairs the node and retries gets a new rejection. If a widget
-  serializer then fails, its error has no entry, so nothing is marked.
+- A wrapper that repairs the node and retries starts a new build, which clears
+  the entry. If the retry fails in a widget serializer, or the wrapper rethrows
+  the first error, nothing is marked.
 - A wrapper that catches the failure and throws its own error marks nothing.
-- A later build that rejects with an error object an earlier build already
-  reported marks nothing, because the queue took that entry.
+- A build the queue did not run, such as Export API, leaves no entry the queue
+  reads, because the queue's own build clears it.
+- A build of another graph records under that graph, so it cannot replace the
+  queued graph's entry.
 
 The catch sits at the call because `docs/guidance/error-handling.md` §2 says to
 convert at the untrusted call, and `applyToGraph` is extension code.
@@ -59,13 +65,12 @@ with a `.catch` on a wrapping promise instead would need an `await` before
 - `virtual_node_failed` is a frontend-produced catalog id
   (`ERROR-CATALOG-0078`). A thrown value without a message gets the
   cause-unknown copy.
-- A thrown primitive, such as a string, cannot key a `WeakMap`. It is not
-  attributed, and the queue fails with today's toast.
-- A wrapper that repairs the node, retries, and then rethrows the first error
-  still marks the repaired node, because that error is the one its
-  `applyToGraph` threw.
-- An entry recorded by a build the queue did not run, such as Export API,
-  stays until its error object is collected. A later queue rejection with that
-  same object marks the recorded node.
+- A thrown primitive, such as a string, is not recorded, because two throws of
+  one string are indistinguishable. The queue fails with today's toast.
+- A build of the same graph that starts while a wrapper delays the queue's
+  rejection clears or replaces the queue's entry, so nothing is marked. If that
+  build throws the same error object from another node, that node is marked.
+- A wrapper that drops its arguments builds `app.rootGraph`. When that is not
+  the queued graph, nothing is marked.
 - Setting a node's error flag marks its canvas dirty, so the classic error ring
   appears at once for every node error.

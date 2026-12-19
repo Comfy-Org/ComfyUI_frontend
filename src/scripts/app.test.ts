@@ -4151,6 +4151,100 @@ describe('ComfyApp', () => {
           false
         ])
       })
+
+      it('marks nothing when Export API failed in the node and the repaired queue build rejects with that error from a serializer', async () => {
+        const shared = new Error('pack not ready')
+        const graph = new LGraph()
+        const presetText = addPresetText(graph, shared)
+        const sampler = new LGraphNode('KSampler')
+        sampler.comfyClass = 'KSampler'
+        graph.add(sampler)
+        const seed = sampler.addWidget('number', 'seed', 1, () => {})
+        seed.serializeValue = () => Promise.reject(shared)
+        queueThrough(graph)
+        await expect(app.graphToPrompt(graph)).rejects.toBe(shared)
+        Object.assign(presetText, { applyToGraph() {} })
+
+        await expect(app.queuePrompt(0)).rejects.toBe(shared)
+
+        expect(nodeErrorsOf(graph)).toBeNull()
+      })
+
+      it('marks nothing when a wrapper repairs the node, retries, and rethrows the first error', async () => {
+        const graph = new LGraph()
+        const thrown = new Error('missing preset')
+        const presetText = addPresetText(graph, thrown)
+        queueThrough(graph)
+        wrapGraphToPrompt(async (build) => {
+          try {
+            return await build()
+          } catch (error) {
+            Object.assign(presetText, { applyToGraph() {} })
+            await build()
+            throw error
+          }
+        })
+
+        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
+
+        expect(nodeErrorsOf(graph)).toBeNull()
+      })
+
+      it('marks the queued node when a build of another graph rejects with the same error while a wrapper delays the rejection', async () => {
+        const shared = new Error('shared')
+        const queued = new LGraph()
+        const node = addPresetText(queued, shared)
+        const other = new LGraph()
+        for (let i = 0; i < 3; i++) other.add(new LGraphNode('Pad'))
+        addPresetText(other, shared)
+        queueThrough(queued)
+        const buildPrompt = app.graphToPrompt.bind(app)
+        wrapGraphToPrompt(async (build) => {
+          try {
+            return await build()
+          } catch (error) {
+            await buildPrompt(other).catch(() => {})
+            throw error
+          }
+        })
+
+        await expect(app.queuePrompt(0)).rejects.toBe(shared)
+
+        expect(nodeErrorsOf(queued)).toEqual({
+          [String(node.id)]: virtualNodeFailed('PresetText|pysssss', 'shared')
+        })
+      })
+
+      it.for([
+        { rebuild: 'fails with another error', thrownByRebuild: true },
+        { rebuild: 'succeeds', thrownByRebuild: false }
+      ])(
+        'marks nothing when the same graph is rebuilt and $rebuild while a wrapper delays the rejection',
+        async ({ thrownByRebuild }) => {
+          const graph = new LGraph()
+          const thrown = new Error('first')
+          const presetText = addPresetText(graph, thrown)
+          queueThrough(graph)
+          const buildPrompt = app.graphToPrompt.bind(app)
+          wrapGraphToPrompt(async (build) => {
+            try {
+              return await build()
+            } catch (error) {
+              Object.assign(presetText, {
+                applyToGraph() {
+                  if (thrownByRebuild) throw new Error('second')
+                }
+              })
+              await buildPrompt(graph).catch(() => {})
+              throw error
+            }
+          })
+
+          await expect(app.queuePrompt(0)).rejects.toBe(thrown)
+
+          expect(nodeErrorsOf(graph)).toBeNull()
+        }
+      )
     })
 
     it('only runs independent outputs when the workflow also contains Chat', async () => {

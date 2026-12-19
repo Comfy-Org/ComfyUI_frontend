@@ -547,7 +547,7 @@ export class QueueSubmission {
                 fingerprint: promptBuildErrorFingerprint(error),
                 logToConsole: false
               })
-              const failedNode = takeVirtualNodeFailure(error)
+              const failedNode = takeVirtualNodeFailure(queueingGraph, error)
               if (
                 failedNode &&
                 queueingGraphKeepsId() &&

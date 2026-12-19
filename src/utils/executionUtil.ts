@@ -50,16 +50,22 @@ export function unwrapExportedWidgetValue(value: unknown): unknown {
 
 export type VirtualNodeFailure = Pick<ExecutableLGraphNode, 'id' | 'type'>
 
-const virtualNodeFailures = new WeakMap<object, VirtualNodeFailure>()
+const virtualNodeFailures = new WeakMap<
+  LGraph,
+  { error: object; failure: VirtualNodeFailure }
+>()
 
-/** Takes, once, the virtual node whose `applyToGraph` threw `error`. */
+/**
+ * Takes, once, the virtual node whose `applyToGraph` threw `error` in the
+ * latest build of `graph`.
+ */
 export function takeVirtualNodeFailure(
+  graph: LGraph,
   error: unknown
 ): VirtualNodeFailure | undefined {
-  if (typeof error !== 'object' || error === null) return undefined
-  const failure = virtualNodeFailures.get(error)
-  virtualNodeFailures.delete(error)
-  return failure
+  const entry = virtualNodeFailures.get(graph)
+  virtualNodeFailures.delete(graph)
+  return entry && entry.error === error ? entry.failure : undefined
 }
 
 /**
@@ -71,6 +77,7 @@ export const graphToPrompt = async (
   options: { sortNodes?: boolean } = {}
 ): Promise<{ workflow: ComfyWorkflowJSON; output: ComfyApiWorkflow }> => {
   const { sortNodes = false } = options
+  virtualNodeFailures.delete(graph)
 
   for (const node of graph.computeExecutionOrder(false)) {
     const innerNodes = node.getInnerNodes
@@ -82,9 +89,9 @@ export const graphToPrompt = async (
         innerNode.applyToGraph?.()
       } catch (error) {
         if (typeof error === 'object' && error !== null)
-          virtualNodeFailures.set(error, {
-            id: innerNode.id,
-            type: innerNode.type
+          virtualNodeFailures.set(graph, {
+            error,
+            failure: { id: innerNode.id, type: innerNode.type }
           })
         return Promise.reject(error)
       }
