@@ -1,5 +1,5 @@
 # Description: Blocks removing or renaming a frozen telemetry event name until the
-# PR carries the 'posthog-event-change' label (TELEMETRY-EVENTS-0079).
+# PR carries the 'posthog-event-change' label (TELEMETRY-EVENTS-posthog-event-naming).
 name: 'CI: Telemetry Event Names'
 
 on:
