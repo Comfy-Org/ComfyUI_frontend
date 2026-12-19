@@ -161,7 +161,7 @@ describe('WidgetResolutionPreview', () => {
   it('follows sibling changes on the node a reload put in place', async () => {
     registerDefaultSiblings('16:9 (Widescreen)', 1.0, 8)
     renderPreview()
-    const staleNode = resolveNode(NODE_ID)
+    const staleNode = resolveNode(NODE_ID, undefined)
     const graph = staleNode?.graph
     assert.exists(staleNode, 'Expected a node in a graph')
     assert.exists(graph, 'Expected a node in a graph')

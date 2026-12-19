@@ -111,7 +111,7 @@ export const useAppModeStore = defineStore('appMode', () => {
       outputs: rawOutputs.flatMap((nodeId) => {
         const parsedNodeId = parseNodeId(nodeId)
         if (!parsedNodeId) return []
-        return isGraphLoading(rootGraph) || resolveNode(parsedNodeId)
+        return isGraphLoading(rootGraph) || resolveNode(parsedNodeId, rootGraph)
           ? [parsedNodeId]
           : []
       })
@@ -143,7 +143,7 @@ export const useAppModeStore = defineStore('appMode', () => {
     }
 
     if (typeof storedId === 'string' && storedId.includes(':')) {
-      const [, widget] = resolveNodeWidget(storedId, widgetName)
+      const [, widget] = resolveNodeWidget(storedId, widgetName, rootGraph)
       if (!widget?.widgetId) return null
       return buildEntry(widget.widgetId, widgetName, config)
     }

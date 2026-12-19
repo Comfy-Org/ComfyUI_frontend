@@ -112,6 +112,7 @@ import type { LightTransformGizmoMode } from '@comfyorg/viewport3d/lightInfo/Lig
 import { LIGHT_TYPE_LABEL_KEYS } from '@comfyorg/viewport3d/lightInfo/types'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { useApp } from '@/scripts/appInstance'
 import { resolveNode } from '@/utils/litegraphUtil'
 
 import LightInfoLightEditor from './LightInfoLightEditor.vue'
@@ -142,7 +143,9 @@ const { nodeId, widgetId } = defineProps<{
   widgetId: WidgetId
 }>()
 
-const node = useLiveGraphNode(() => resolveNode(nodeId))
+const node = useLiveGraphNode(() =>
+  resolveNode(nodeId, useApp().rootGraphOrUndefined)
+)
 const container = ref<HTMLElement | null>(null)
 const viewportArea = ref<HTMLElement | null>(null)
 const { width: viewportWidth } = useElementSize(viewportArea)
