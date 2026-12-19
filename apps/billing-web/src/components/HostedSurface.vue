@@ -3,13 +3,12 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { BillingReturn } from '@comfyorg/billing-contract'
-import { buildReturnUrl } from '@comfyorg/billing-contract'
 
 import { useBilledWorkspace } from '@/composables/useBilledWorkspace'
 import { useHostedCopy } from '@/composables/useHostedCopy'
-import { BILLING_WEB_ENV } from '@/config/env'
 import { useBillingEntry } from '@/entry/billingEntry'
 import { returnToHost } from '@/entry/returnToHost'
+import { buildBillingWebReturnUrl } from '@/entry/returnUrl'
 import { useBilledScope } from '@/session/billingWebAuth'
 import { reportReturnClicked } from '@/telemetry/webReturnTelemetry'
 
@@ -34,9 +33,8 @@ const workspaceLabel = computed(() =>
 const returnLink = computed(() => {
   const arrival = entry.value
   if (!arrival) return undefined
-  const url = buildReturnUrl({
+  const url = buildBillingWebReturnUrl({
     target: arrival.returnTo,
-    environment: BILLING_WEB_ENV,
     workspace: billedWorkspace(),
     ...returnResult
   })

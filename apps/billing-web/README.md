@@ -461,6 +461,26 @@ request to `comfy-billing-web-preview-pr-<N>.vercel.app`. Ingest's non-prod
 those three hostname shapes, so renaming the project or the team is a breaking
 change for the Cloud overlays, not a dashboard-only edit.
 
+### SB 122 QA draft only
+
+Use the dedicated Vercel alias `https://sb122-tax-billing.comfy.org` with
+Cloud preview `https://pr-22415.testenvs.comfy.org`. Verify the alias is
+authorized for sign-in on the development Firebase project, and that Cloud
+allows the origin, advertises this billing URL and uses the dedicated Stripe
+sandbox. Confirm the account separately. A test key prefix alone cannot
+identify a Stripe sandbox.
+
+Only that billing hostname overrides the build's environment and ignores its
+Stripe key. The preview accepts a test publishable key from its own
+`/api/features` response. The same endpoint selects the checkout UI as on
+main. Cloud quotes still control payment routing. Workspace and plan links
+stay inside the preview, including returns for Platform targets. Verify
+`/v1/result` and `/return/topup` against the isolated backend.
+
+The preview gets a separate report-only policy for the dedicated Cloud and
+development Firebase origins. Keep this draft out of main. Retire the alias
+and close the draft without merging after all QA sessions are reconciled.
+
 ## Security headers
 
 `vercel.json` sends `X-Robots-Tag: noindex`, `X-Content-Type-Options: nosniff`,

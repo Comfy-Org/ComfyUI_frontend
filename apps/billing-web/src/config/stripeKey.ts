@@ -25,6 +25,7 @@ import type { Ref } from 'vue'
 
 import { resolveStripePublishableKey } from '@comfyorg/account-core/firebase'
 
+import { SB122_CLOUD_ORIGIN } from '@/config/billingPreview'
 import { CLOUD_BASE_URL, STRIPE_PUBLISHABLE_KEY } from '@/config/env'
 
 const CONFIG_FETCH_TIMEOUT_MS = 4000
@@ -40,12 +41,15 @@ function ensureStarted(): void {
     cloudBaseUrl: CLOUD_BASE_URL,
     timeoutMs: CONFIG_FETCH_TIMEOUT_MS
   }).then((serverKey) => {
-    // account-core keeps its memo once the document has either field, so a
-    // retry here reuses that resolved fetch rather than firing a new one; it
-    // only re-fetches when account-core itself evicted the memo, i.e. the
-    // document genuinely failed to load.
-    if (serverKey) stripeKeyRef.value = serverKey
-    else started = false
+    if (
+      serverKey &&
+      (CLOUD_BASE_URL !== SB122_CLOUD_ORIGIN ||
+        /^pk_test_[a-zA-Z0-9]+$/.test(serverKey))
+    ) {
+      stripeKeyRef.value = serverKey
+    } else {
+      started = false
+    }
   })
 }
 

@@ -1,6 +1,7 @@
 import { platformBillingUrl, platformPlansUrl } from '@/checkout/platformLinks'
 
 vi.mock<unknown>(import('@/config/env'), () => ({
+  CLOUD_BASE_URL: 'https://testcloud.comfy.org',
   PLATFORM_BASE_URL: 'https://testplatform.comfy.org'
 }))
 
