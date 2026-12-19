@@ -119,6 +119,7 @@ const GONE = 'dep-0e0e0e0e-0000-4000-8000-0000000000a2'
 
 const listing: WorkspaceDeploymentList = {
   builds_visible: true,
+  pick_required: false,
   items: [
     {
       deployment_id: D2,

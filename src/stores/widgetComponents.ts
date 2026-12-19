@@ -1,4 +1,7 @@
-import { useOutputNameStore } from './outputNameStore'
+import {
+  useOutputNameStore,
+  useSubgraphInputNameStore
+} from './outputNameStore'
 import { useWidgetFolderLockStore } from './widgetFolderLockStore'
 import { useWidgetHeightStore } from './widgetHeightStore'
 
@@ -69,6 +72,7 @@ export function useWidgetComponents() {
     ...args: Parameters<(typeof stores)[number]['clearGraph']>
   ) {
     for (const store of nodeStores) store.clearGraph(...args)
+    useSubgraphInputNameStore().clearGraph(...args)
   }
 
   return {

@@ -362,6 +362,19 @@ describe('CurrentUserPopoverWorkspace', () => {
     expect(useBillingContext().fetchBalance).not.toHaveBeenCalled()
   })
 
+  it('closes the menu while sign-out is in progress', async () => {
+    vi.mocked(useCurrentUser().handleSignOut).mockReturnValue(
+      new Promise(() => {})
+    )
+    const user = userEvent.setup()
+    const { emitted } = renderComponent()
+
+    await user.click(screen.getByTestId('logout-menu-item'))
+
+    expect(useCurrentUser().handleSignOut).toHaveBeenCalledOnce()
+    expect(emitted('close')).toHaveLength(1)
+  })
+
   describe('create project entry', () => {
     it('is offered next to the workspace selector when projects are on', async () => {
       renderComponent()

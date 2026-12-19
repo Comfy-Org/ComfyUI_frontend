@@ -827,6 +827,25 @@ describe('useMembersPanel', () => {
       })
     })
 
+    it.for([
+      { case: 'empty', name: '' },
+      { case: 'only whitespace', name: '  ' }
+    ])(
+      'identifies the member by email when the display name is $case',
+      async ({ name }) => {
+        const panel = await setup()
+        panel.handleChangeRole(
+          createMember({ name, email: 'jane@example.com', role: 'member' }),
+          'owner'
+        )
+        expect(
+          useWorkspaceDialogs().showChangeMemberRoleDialog
+        ).toHaveBeenCalledWith(
+          expect.objectContaining({ memberName: 'jane@example.com' })
+        )
+      }
+    )
+
     it('is a no-op when the member already has the target role', async () => {
       const panel = await setup()
       panel.handleChangeRole(createMember({ role: 'member' }), 'member')

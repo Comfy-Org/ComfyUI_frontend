@@ -9,9 +9,9 @@ import {
   isInstantRunningMode,
   useQueueSettingsStore
 } from '@/platform/queue/stores/queueSettingsStore'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
 import { nodesNeedingDeployment } from '@/platform/workspace/missingForDeployment'
+import { viewedMissingNodeTypes } from '@/platform/workspace/viewedMissingNodeTypes'
 import {
   isWorkflowNeedsDeploymentDialogOpen,
   openWorkflowNeedsDeploymentDialog
@@ -30,9 +30,7 @@ let offerOpening = false
 export type SendsNode = (nodeId: string | undefined) => boolean
 
 function sendsANodeCloudLacks(sendsNode: SendsNode): boolean {
-  return nodesNeedingDeployment(
-    useMissingNodesErrorStore().missingNodesError?.nodeTypes ?? []
-  ).some((nodeType) =>
+  return nodesNeedingDeployment(viewedMissingNodeTypes()).some((nodeType) =>
     sendsNode(
       typeof nodeType === 'string' || nodeType.nodeId == null
         ? undefined

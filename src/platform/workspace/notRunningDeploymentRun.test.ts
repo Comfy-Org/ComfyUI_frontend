@@ -78,6 +78,7 @@ function listingWith(
 ): WorkspaceDeploymentList {
   return {
     builds_visible: true,
+    pick_required: false,
     picked_deployment_id: PICKED,
     items: [row(PICKED, status), row(OTHER, 'ready')]
   }

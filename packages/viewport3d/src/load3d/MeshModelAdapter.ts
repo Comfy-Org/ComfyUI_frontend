@@ -46,9 +46,9 @@ export class MeshModelAdapter implements ModelAdapter {
     ctx: ModelLoadContext,
     path: string,
     filename: string,
-    fetchBytes: () => Promise<ArrayBuffer>
+    fetchBytes: () => Promise<ArrayBuffer>,
+    extension: string
   ): Promise<ModelLoadResult | null> {
-    const extension = filename.split('.').pop()?.toLowerCase()
     const object = await (extension === 'stl'
       ? this.loadSTL(ctx, path, fetchBytes)
       : extension === 'fbx'

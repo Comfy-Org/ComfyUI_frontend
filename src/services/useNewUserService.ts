@@ -32,7 +32,8 @@ function hasV2DraftHistoryInAnyWorkspace(): boolean {
     .keys()
     .some(
       (key) =>
-        key.startsWith(StorageKeys.prefixes.draftIndex) &&
+        (key.startsWith(StorageKeys.prefixes.draftIndex) ||
+          key.startsWith(StorageKeys.prefixes.draftIndexV3)) &&
         hasV2DraftHistory(safeLocalStorage.getItem(key))
     )
 }
@@ -95,7 +96,7 @@ function _useNewUserService() {
       return
     }
 
-    await settingStore.set(
+    settingStore.setInBackground(
       'Comfy.InstalledVersion',
       __COMFYUI_FRONTEND_VERSION__
     )

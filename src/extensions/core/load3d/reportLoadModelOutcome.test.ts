@@ -7,7 +7,11 @@ describe('reportLoadModelOutcome', () => {
   it.for([
     { outcome: 'loaded', silentOnNotFound: false, warnings: [] },
     { outcome: 'cancelled', silentOnNotFound: false, warnings: [] },
-    { outcome: 'empty', silentOnNotFound: false, warnings: [] },
+    {
+      outcome: 'empty',
+      silentOnNotFound: true,
+      warnings: [['Error loading model']]
+    },
     {
       outcome: 'unknown-type',
       silentOnNotFound: true,

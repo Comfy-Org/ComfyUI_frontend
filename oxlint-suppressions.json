@@ -376,7 +376,7 @@
   },
   "browser_tests/fixtures/helpers/nativeLoraDraftReady.ts": {
     "typescript/no-restricted-types": {
-      "count": 3
+      "count": 6
     }
   },
   "browser_tests/fixtures/platformFrameFixture.ts": {
@@ -396,7 +396,7 @@
   },
   "browser_tests/fixtures/utils/boundsUtils.ts": {
     "typescript/no-restricted-types": {
-      "count": 2
+      "count": 1
     }
   },
   "browser_tests/fixtures/utils/crossOriginSessionConfig.test.ts": {
@@ -405,6 +405,11 @@
     }
   },
   "browser_tests/fixtures/utils/customNodeSuite.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "browser_tests/fixtures/utils/draftStorage.ts": {
     "typescript/no-restricted-types": {
       "count": 1
     }
@@ -440,6 +445,11 @@
     }
   },
   "browser_tests/globalSetup.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "browser_tests/tests/agent/agentAutogrowReplacement.spec.ts": {
     "typescript/no-restricted-types": {
       "count": 1
     }
@@ -502,9 +512,9 @@
       "count": 4
     }
   },
-  "browser_tests/tests/billing/batchRefusedPartway.spec.ts": {
+  "browser_tests/tests/billing/cloudAutoTopUpTax.spec.ts": {
     "typescript/no-restricted-types": {
-      "count": 1
+      "count": 2
     }
   },
   "browser_tests/tests/changeTracker.spec.ts": {
@@ -1044,7 +1054,7 @@
   },
   "packages/account-ui/src/billing/tab/billingBannerView.ts": {
     "typescript/no-restricted-types": {
-      "count": 19
+      "count": 21
     }
   },
   "packages/account-ui/src/billing/tab/creditsCardCopy.ts": {
@@ -2301,11 +2311,6 @@
       "count": 2
     }
   },
-  "src/components/common/FormColorPicker.test.ts": {
-    "typescript/no-restricted-types": {
-      "count": 1
-    }
-  },
   "src/components/common/FormImageUpload.vue": {
     "typescript/no-restricted-types": {
       "count": 1
@@ -2784,7 +2789,7 @@
   },
   "src/composables/useImageCrop.ts": {
     "typescript/no-restricted-types": {
-      "count": 9
+      "count": 8
     }
   },
   "src/composables/useIntersectionObserver.ts": {
@@ -2935,6 +2940,11 @@
       "count": 2
     }
   },
+  "src/composables/widgetInputSource.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
+    }
+  },
   "src/config/comfyApi.ts": {
     "typescript/no-restricted-types": {
       "count": 1
@@ -2983,6 +2993,31 @@
       "count": 1
     }
   },
+  "src/core/graph/namedOutputs/setGetMigration.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/core/graph/preview/outputPreview.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/core/graph/preview/previewImageUrls.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/core/graph/preview/previewImageUrls.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/core/graph/preview/slotSource.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
   "src/core/graph/subgraph/liftNodeErrorsToBoundary.ts": {
     "typescript/no-restricted-types": {
       "count": 2
@@ -3016,7 +3051,7 @@
   },
   "src/core/graph/widgets/documentSlots.ts": {
     "typescript/no-restricted-types": {
-      "count": 3
+      "count": 6
     }
   },
   "src/core/graph/widgets/dynamicGroupDiagnostics.ts": {
@@ -3312,14 +3347,11 @@
   "src/extensions/core/load3d/composables/useCameraAngle.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 1
-    },
-    "typescript/no-restricted-types": {
-      "count": 2
     }
   },
   "src/extensions/core/load3d/composables/useCameraAngle.ts": {
     "typescript/no-restricted-types": {
-      "count": 3
+      "count": 1
     }
   },
   "src/extensions/core/load3d/composables/useCameraInfo.test.ts": {
@@ -3545,6 +3577,11 @@
       "count": 28
     }
   },
+  "src/lib/litegraph/src/LGraphCanvas.propertyEditor.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
   "src/lib/litegraph/src/LGraphCanvas.setGraph.test.ts": {
     "typescript/no-restricted-types": {
       "count": 2
@@ -3558,7 +3595,7 @@
       "count": 13
     },
     "typescript/no-restricted-types": {
-      "count": 71
+      "count": 73
     }
   },
   "src/lib/litegraph/src/LGraphGroup.ts": {
@@ -3580,7 +3617,7 @@
       "count": 22
     },
     "typescript/no-restricted-types": {
-      "count": 38
+      "count": 39
     }
   },
   "src/lib/litegraph/src/LLink.ts": {
@@ -4548,6 +4585,21 @@
       "count": 1
     }
   },
+  "src/platform/billing/billingAddress/billingAddressCorrection.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
+    }
+  },
+  "src/platform/billing/billingAddress/billingAddressEditor.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
+    }
+  },
+  "src/platform/billing/billingAddress/billingAddressPort.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
+    }
+  },
   "src/platform/billing/billingTab.ts": {
     "typescript/no-restricted-types": {
       "count": 1
@@ -4560,7 +4612,7 @@
   },
   "src/platform/billing/components/AddCreditsDialogContent.test.ts": {
     "typescript/no-restricted-types": {
-      "count": 5
+      "count": 7
     }
   },
   "src/platform/billing/components/AddCreditsDialogContent.vue": {
@@ -4658,6 +4710,21 @@
   "src/platform/billing/components/UnifiedPricingTable.vue": {
     "typescript/no-restricted-types": {
       "count": 3
+    }
+  },
+  "src/platform/billing/components/billingTab/BillingAddressCorrectionBanner.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
+    }
+  },
+  "src/platform/billing/components/billingTab/TaxExemptionSection.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 5
+    }
+  },
+  "src/platform/billing/components/billingTab/TaxExemptionUploadDialog.vue": {
+    "typescript/no-restricted-types": {
+      "count": 2
     }
   },
   "src/platform/billing/components/billingTab/useBillingPlanRow.ts": {
@@ -4775,6 +4842,16 @@
       "count": 1
     }
   },
+  "src/platform/billing/composables/useAutoTopUpTaxFacts.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/platform/billing/composables/useBillingAddressCorrection.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
+    }
+  },
   "src/platform/billing/composables/useBillingAutoTopUpCard.ts": {
     "typescript/no-restricted-types": {
       "count": 6
@@ -4843,12 +4920,12 @@
   },
   "src/platform/billing/composables/useCreditBanner.test.ts": {
     "typescript/no-restricted-types": {
-      "count": 5
+      "count": 6
     }
   },
   "src/platform/billing/composables/useCreditBanner.ts": {
     "typescript/no-restricted-types": {
-      "count": 3
+      "count": 4
     }
   },
   "src/platform/billing/composables/useCreditsCardCopy.test.ts": {
@@ -4956,6 +5033,11 @@
   "src/platform/billing/composables/useSubscriptionRail.ts": {
     "typescript/no-restricted-types": {
       "count": 1
+    }
+  },
+  "src/platform/billing/composables/useTaxExemption.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
     }
   },
   "src/platform/billing/composables/useTeamOrEnterprisePlan.test.ts": {
@@ -5395,6 +5477,11 @@
       "count": 1
     }
   },
+  "src/platform/billing/taxExemption/taxExemptionPort.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
+    }
+  },
   "src/platform/billing/telemetry/workspaceTelemetryContext.test.ts": {
     "typescript/no-restricted-types": {
       "count": 2
@@ -5739,6 +5826,16 @@
       "count": 1
     }
   },
+  "src/platform/execution/diagnostics/graphDiagnostics.ts": {
+    "typescript/no-restricted-types": {
+      "count": 9
+    }
+  },
+  "src/platform/execution/diagnostics/nodeErrorClearing.ts": {
+    "typescript/no-restricted-types": {
+      "count": 4
+    }
+  },
   "src/platform/extensions/components/ExtensionListTable.vue": {
     "typescript/no-restricted-types": {
       "count": 1
@@ -5815,6 +5912,16 @@
     },
     "typescript/no-restricted-types": {
       "count": 2
+    }
+  },
+  "src/platform/localMcp/components/LocalMcpSidebarTab.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
+    }
+  },
+  "src/platform/localMcp/components/LocalMcpSidebarTab.vue": {
+    "typescript/no-restricted-types": {
+      "count": 1
     }
   },
   "src/platform/localUsers/userStore.ts": {
@@ -6557,7 +6664,7 @@
       "count": 3
     },
     "typescript/no-restricted-types": {
-      "count": 21
+      "count": 22
     }
   },
   "src/platform/workflow/management/stores/newTabStartStore.ts": {
@@ -6586,9 +6693,29 @@
       "count": 7
     }
   },
+  "src/platform/workflow/management/viewedRootGraph.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/platform/workflow/management/viewedRootGraph.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
+    }
+  },
   "src/platform/workflow/persistence/base/draftCacheV2.ts": {
     "typescript/no-restricted-types": {
       "count": 5
+    }
+  },
+  "src/platform/workflow/persistence/base/draftPayloadStore.ts": {
+    "typescript/no-restricted-types": {
+      "count": 21
+    }
+  },
+  "src/platform/workflow/persistence/base/draftTypes.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
     }
   },
   "src/platform/workflow/persistence/base/storageIO.ts": {
@@ -6596,7 +6723,7 @@
       "count": 1
     },
     "typescript/no-restricted-types": {
-      "count": 17
+      "count": 18
     }
   },
   "src/platform/workflow/persistence/base/storageKeys.ts": {
@@ -6627,9 +6754,24 @@
       "count": 1
     }
   },
+  "src/platform/workflow/persistence/stores/__tests__/workflowDraftIndexedDb.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
   "src/platform/workflow/persistence/stores/workflowDraftStoreV2.crossTab.test.ts": {
     "typescript/no-restricted-types": {
       "count": 1
+    }
+  },
+  "src/platform/workflow/persistence/stores/workflowDraftStoreV2.indexedDb.quota.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 4
+    }
+  },
+  "src/platform/workflow/persistence/stores/workflowDraftStoreV2.indexedDb.recovery.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 3
     }
   },
   "src/platform/workflow/persistence/stores/workflowDraftStoreV2.test.ts": {
@@ -6944,7 +7086,7 @@
   },
   "src/platform/workflowErrors/missingMedia/missingMediaStore.ts": {
     "typescript/no-restricted-types": {
-      "count": 2
+      "count": 1
     }
   },
   "src/platform/workflowErrors/missingModel/commitRewrittenValues.ts": {
@@ -6995,7 +7137,7 @@
   },
   "src/platform/workflowErrors/missingModel/missingModelDownloadStore.ts": {
     "typescript/no-restricted-types": {
-      "count": 7
+      "count": 8
     }
   },
   "src/platform/workflowErrors/missingModel/missingModelGrouping.test.ts": {
@@ -7013,7 +7155,7 @@
   },
   "src/platform/workflowErrors/missingModel/missingModelPipeline.ts": {
     "typescript/no-restricted-types": {
-      "count": 3
+      "count": 2
     }
   },
   "src/platform/workflowErrors/missingModel/missingModelScan.test.ts": {
@@ -7026,14 +7168,9 @@
       "count": 4
     }
   },
-  "src/platform/workflowErrors/missingModel/missingModelStore.test.ts": {
-    "comfy/no-unread-hoisted-mock-state": {
-      "count": 1
-    }
-  },
   "src/platform/workflowErrors/missingModel/missingModelStore.ts": {
     "typescript/no-restricted-types": {
-      "count": 3
+      "count": 1
     }
   },
   "src/platform/workflowErrors/missingModel/missingModelViewUtils.ts": {
@@ -7068,7 +7205,7 @@
   },
   "src/platform/workflowErrors/nodeReplacement/missingNodesErrorStore.ts": {
     "typescript/no-restricted-types": {
-      "count": 1
+      "count": 2
     }
   },
   "src/platform/workflowErrors/nodeReplacement/nodeReplacementService.ts": {
@@ -7133,7 +7270,7 @@
   },
   "src/platform/workflowErrors/panel/useErrorGroups.ts": {
     "typescript/no-restricted-types": {
-      "count": 5
+      "count": 8
     }
   },
   "src/platform/workflowErrors/panel/useErrorReport.ts": {
@@ -7142,6 +7279,16 @@
     }
   },
   "src/platform/workflowErrors/panel/useErrorsTabIndicator.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/platform/workflowErrors/rootGraphCandidates.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/platform/workflowErrors/rootGraphCandidates.ts": {
     "typescript/no-restricted-types": {
       "count": 1
     }
@@ -7705,6 +7852,11 @@
       "count": 1
     }
   },
+  "src/renderer/core/canvas/useChromeZoomForwarding.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
   "src/renderer/core/canvas/workflowImage/renderWorkflowImage.test.ts": {
     "typescript/no-restricted-types": {
       "count": 1
@@ -8169,15 +8321,12 @@
   },
   "src/renderer/extensions/painter/composables/usePainter.test.ts": {
     "typescript/no-restricted-types": {
-      "count": 3
+      "count": 4
     }
   },
   "src/renderer/extensions/painter/composables/usePainter.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 4
-    },
     "typescript/no-restricted-types": {
-      "count": 21
+      "count": 24
     }
   },
   "src/renderer/extensions/painter/composables/usePainterHistory.test.ts": {
@@ -8188,6 +8337,16 @@
   "src/renderer/extensions/painter/composables/usePainterHistory.ts": {
     "typescript/no-restricted-types": {
       "count": 6
+    }
+  },
+  "src/renderer/extensions/painter/painterDraftStore.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/renderer/extensions/painter/painterDraftStore.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
     }
   },
   "src/renderer/extensions/propertiesPanel/PropertiesPanel.test.ts": {
@@ -8429,6 +8588,11 @@
       "count": 2
     }
   },
+  "src/renderer/extensions/vueNodes/preview/useLiveInputImage.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
   "src/renderer/extensions/vueNodes/preview/useViewportPreview.ts": {
     "typescript/no-restricted-types": {
       "count": 1
@@ -8456,7 +8620,7 @@
   },
   "src/renderer/extensions/vueNodes/utils/nodeErrorState.ts": {
     "typescript/no-restricted-types": {
-      "count": 2
+      "count": 5
     }
   },
   "src/renderer/extensions/vueNodes/widgets/components/ValueControlButton.vue": {
@@ -8633,6 +8797,19 @@
   },
   "src/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation.ts": {
     "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
+  "src/renderer/extensions/vueNodes/widgets/composables/usePainterWidget.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/renderer/extensions/vueNodes/widgets/composables/usePainterWidget.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    },
+    "typescript/no-restricted-types": {
       "count": 1
     }
   },
@@ -8988,12 +9165,12 @@
   },
   "src/stores/executionErrorStore.ts": {
     "typescript/no-restricted-types": {
-      "count": 27
+      "count": 19
     }
   },
   "src/stores/executionStore.ts": {
     "typescript/no-restricted-types": {
-      "count": 23
+      "count": 22
     }
   },
   "src/stores/linkSelectionStore.ts": {
@@ -9021,7 +9198,7 @@
   },
   "src/stores/nodeOutputStore.ts": {
     "typescript/no-restricted-types": {
-      "count": 6
+      "count": 7
     }
   },
   "src/stores/nodeOutputStore.workflowSwitch.test.ts": {
@@ -9136,7 +9313,7 @@
       "count": 35
     },
     "typescript/no-restricted-types": {
-      "count": 1
+      "count": 2
     }
   },
   "src/types/metadataTypes.ts": {
@@ -9219,7 +9396,7 @@
   },
   "src/utils/graphTraversalUtil.ts": {
     "typescript/no-restricted-types": {
-      "count": 39
+      "count": 38
     }
   },
   "src/utils/jsonUtil.test.ts": {
@@ -9818,7 +9995,7 @@
   },
   "src/workbench/extensions/agent/crdt/agentCrdtProjection.ts": {
     "typescript/no-restricted-types": {
-      "count": 4
+      "count": 5
     }
   },
   "src/workbench/extensions/agent/crdt/agentCrdtStatus.ts": {
@@ -9858,7 +10035,7 @@
   },
   "src/workbench/extensions/agent/crdt/agentSubgraphDefinitions.ts": {
     "typescript/no-restricted-types": {
-      "count": 7
+      "count": 13
     }
   },
   "src/workbench/extensions/agent/crdt/agentSubgraphInteriorOrder.test.ts": {
@@ -9906,7 +10083,7 @@
   },
   "src/workbench/extensions/agent/crdt/docOpMinter.ts": {
     "typescript/no-restricted-types": {
-      "count": 30
+      "count": 39
     }
   },
   "src/workbench/extensions/agent/crdt/documentSlotAddress.test.ts": {
@@ -9967,7 +10144,7 @@
       "count": 3
     },
     "typescript/no-restricted-types": {
-      "count": 13
+      "count": 19
     }
   },
   "src/workbench/extensions/agent/crdt/loadImageLivePreview.test.ts": {
@@ -10006,6 +10183,11 @@
     }
   },
   "src/workbench/extensions/agent/crdt/promotedHostDynamicCombo.regression.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/workbench/extensions/agent/crdt/rejectedOpChanges.ts": {
     "typescript/no-restricted-types": {
       "count": 1
     }
@@ -10055,7 +10237,7 @@
       "count": 2
     },
     "typescript/no-restricted-types": {
-      "count": 57
+      "count": 58
     }
   },
   "src/workbench/extensions/agent/crdt/waitingEditTracker.ts": {

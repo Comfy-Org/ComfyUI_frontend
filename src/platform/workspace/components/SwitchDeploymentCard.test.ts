@@ -207,6 +207,7 @@ describe('SwitchDeploymentCard', () => {
       { phase: 'idle' },
       loadedEvent({
         builds_visible: true,
+        pick_required: false,
         items: CHOICES.map((choice) => choice.deployment),
         picked_deployment_id: 'dep-prod'
       })
