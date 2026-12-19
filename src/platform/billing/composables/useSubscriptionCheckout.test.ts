@@ -727,10 +727,10 @@ describe('useSubscriptionCheckout', () => {
         billingCycle: 'yearly'
       })
 
-      expect(journeyEvents().map((event) => event.entry_source)).toEqual([
-        'agent_paywall',
-        'agent_paywall'
-      ])
+      expect(
+        journeyEvents().map((event) => event.entry_source),
+        'resume keys on actor, workspace, flow and intent, so an abandoned pricing preview must not credit the agent purchase to pricing'
+      ).toEqual(['agent_paywall', 'agent_paywall'])
     })
 
     it('emits entered, submitted, and operation_linked across a subscribe', async () => {
@@ -1531,7 +1531,10 @@ describe('useSubscriptionCheckout', () => {
         'SUBSCRIPTION_PAYMENT_REQUIRED',
         'Update your payment method before changing plans'
       )
-      expect(mockOpen).not.toHaveBeenCalled()
+      expect(
+        mockOpen,
+        'a rejected look-alike origin must not be handed to a tab either'
+      ).not.toHaveBeenCalled()
       expect(globalThis.location.href).toBe(
         'https://app.test/subscribe?invite=secret#token'
       )
@@ -1605,18 +1608,21 @@ describe('useSubscriptionCheckout', () => {
           { status: 'error', code: 'SUPERSEDED' }
         ],
         ['cannot answer at all', { status: 'error', code: 'REQUEST_FAILED' }]
-      ] as const)('recovers nothing when the rail %s', async ([, result]) => {
-        mockGetBillingStatus.mockResolvedValue({
-          billing_status: 'payment_failed'
-        })
-        readStatusOnRail(result)
+      ] as const)(
+        'recovers nothing when the rail %s, though the legacy client reports payment_failed',
+        async ([, result]) => {
+          mockGetBillingStatus.mockResolvedValue({
+            billing_status: 'payment_failed'
+          })
+          readStatusOnRail(result)
 
-        await submitRejectedPreview('TRANSITION_NOT_ALLOWED', 'Not allowed')
+          await submitRejectedPreview('TRANSITION_NOT_ALLOWED', 'Not allowed')
 
-        expect(mockGetBillingStatus).not.toHaveBeenCalled()
-        expect(mockGetPaymentPortalUrl).not.toHaveBeenCalled()
-        expect(mockOpen).not.toHaveBeenCalled()
-      })
+          expect(mockGetBillingStatus).not.toHaveBeenCalled()
+          expect(mockGetPaymentPortalUrl).not.toHaveBeenCalled()
+          expect(mockOpen).not.toHaveBeenCalled()
+        }
+      )
 
       it('opens the portal URL the rail hands back', async () => {
         const openPaymentPortal = railPortal({
@@ -2556,7 +2562,10 @@ describe('useSubscriptionCheckout', () => {
       mockOpen.mockClear()
       onAction()
 
-      expect(mockOpen).not.toHaveBeenCalled()
+      expect(
+        mockOpen,
+        'a retry toast that outlived the reset must not reopen the old attempt URL'
+      ).not.toHaveBeenCalled()
     })
 
     it('returns a failed Team payment recovery to pricing', async () => {
@@ -3811,7 +3820,10 @@ describe('useSubscriptionCheckout', () => {
           'subscription',
           expect.any(Object)
         )
-        expect(checkout.parkedCheckoutRecovery.value).toBe(true)
+        expect(
+          checkout.parkedCheckoutRecovery.value,
+          'the rail holds nothing for a legacy-issued subscribe, so the checkout must watch the operation it registered'
+        ).toBe(true)
       }
     )
 
@@ -3834,16 +3846,14 @@ describe('useSubscriptionCheckout', () => {
       | 'parked then fails'
       | 'no response'
 
+    const PARKED_RESPONSE_SETTLED_BY_ITS_OPERATION = {
+      status: 'pending_payment',
+      billing_op_id: 'op-matrix'
+    }
     const SUBSCRIBE_RESULT: Record<Outcome, unknown> = {
       settled: { status: 'subscribed', billing_op_id: 'op-matrix' },
-      'parked then settles': {
-        status: 'pending_payment',
-        billing_op_id: 'op-matrix'
-      },
-      'parked then fails': {
-        status: 'pending_payment',
-        billing_op_id: 'op-matrix'
-      },
+      'parked then settles': PARKED_RESPONSE_SETTLED_BY_ITS_OPERATION,
+      'parked then fails': PARKED_RESPONSE_SETTLED_BY_ITS_OPERATION,
       'no response': undefined
     }
 
@@ -3877,7 +3887,10 @@ describe('useSubscriptionCheckout', () => {
     }
 
     function onRail(record: BillingOperation): RailOperation {
-      assert(record.workspaceId !== null)
+      assert(
+        record.workspaceId !== null,
+        'a rail record is always scoped; the legacy one need not be'
+      )
       return {
         opId: record.opId,
         kind: 'subscription',
@@ -3960,13 +3973,19 @@ describe('useSubscriptionCheckout', () => {
         const checkout = await runCheckout(railOn, checkoutType, outcome)
 
         expect(checkout.checkoutStep.value).toBe(step)
-        expect(checkout.isPolling.value).toBe(stillWatching)
-        expect(checkout.isSubscribing.value).toBe(false)
+        expect(
+          checkout.isPolling.value,
+          'isPolling reads activeCheckoutOperation, the one value the rail owns, so the SDK rows fail unless the rail is consulted'
+        ).toBe(stillWatching)
+        expect(
+          checkout.isSubscribing.value,
+          'a checkout left busy is a dialog the customer cannot leave or retry from'
+        ).toBe(false)
       }
     )
 
     it.for(RAILS)(
-      'a reactivation sends its confirmation on the $rail rail and succeeds',
+      'a charged reactivation parks, sends its confirmation on the $rail rail and succeeds',
       async ({ railOn }) => {
         const checkout = await runCheckout(
           railOn,
@@ -4429,11 +4448,10 @@ describe('useSubscriptionCheckout', () => {
       await checkout.handleAddCreditCard()
 
       expect(checkout.parkedCheckoutRecovery.value).toBe(true)
-      expect(useBillingOperationStore().startOperation).toHaveBeenCalledWith(
-        'op-parked',
-        'subscription',
-        expect.any(Object)
-      )
+      expect(
+        useBillingOperationStore().startOperation,
+        'adopted, not skipped: it still resolves if the customer finishes checkout elsewhere'
+      ).toHaveBeenCalledWith('op-parked', 'subscription', expect.any(Object))
     })
 
     it('releases the busy state so the recovery prompt can be acted on', async () => {
@@ -4451,7 +4469,10 @@ describe('useSubscriptionCheckout', () => {
       await checkout.handleAddCreditCard()
 
       expect(checkout.parkedCheckoutRecovery.value).toBe(true)
-      expect(checkout.isPolling.value).toBe(false)
+      expect(
+        checkout.isPolling.value,
+        'parents fold isPolling into isLoading, which would lock the prompt button and Back while we keep polling'
+      ).toBe(false)
     })
 
     it('releases the submit-busy state on the legacy path too', async () => {
@@ -4486,7 +4507,10 @@ describe('useSubscriptionCheckout', () => {
       )
 
       expect(checkout.parkedCheckoutRecovery.value).toBe(true)
-      expect(checkout.isSubscribing.value).toBe(false)
+      expect(
+        checkout.isSubscribing.value,
+        'observed mid-poll: the legacy dialog binds isSubscribing || isPolling as its loading input'
+      ).toBe(false)
       expect(checkout.isPolling.value).toBe(false)
 
       mockSubscribe.mockResolvedValueOnce({
@@ -4496,7 +4520,10 @@ describe('useSubscriptionCheckout', () => {
       })
       await checkout.handleAddCreditCard()
 
-      expect(mockSubscribe).toHaveBeenCalledTimes(2)
+      expect(
+        mockSubscribe,
+        'the prompt re-enters handleSubscription, so the mutation lock must be released too or the click is dropped'
+      ).toHaveBeenCalledTimes(2)
 
       resolveOperation(billingOperation({ status: 'pending' }))
       await payment
@@ -4716,7 +4743,10 @@ describe('useSubscriptionCheckout', () => {
       await attemptA
 
       await checkout.handleAddCreditCard()
-      expect(mockSubscribe).toHaveBeenCalledTimes(2)
+      expect(
+        mockSubscribe,
+        "A's finally must not hand B's lock to C"
+      ).toHaveBeenCalledTimes(2)
 
       releaseB()
       await attemptB
@@ -4736,7 +4766,10 @@ describe('useSubscriptionCheckout', () => {
 
       await checkout.handleAddCreditCard()
 
-      expect(checkout.parkedCheckoutRecovery.value).toBe(false)
+      expect(
+        checkout.parkedCheckoutRecovery.value,
+        'an invoice park needs authentication through actionUrl, not a card, so the card prompt would misdirect'
+      ).toBe(false)
     })
 
     it('keeps polling when the server reports no phase at all', async () => {
@@ -4753,7 +4786,10 @@ describe('useSubscriptionCheckout', () => {
 
       await checkout.handleAddCreditCard()
 
-      expect(checkout.parkedCheckoutRecovery.value).toBe(false)
+      expect(
+        checkout.parkedCheckoutRecovery.value,
+        'an absent phase is no claim either way, so it is no licence to stop polling and prompt'
+      ).toBe(false)
     })
 
     it('keeps polling a pending payment that is not parked', async () => {

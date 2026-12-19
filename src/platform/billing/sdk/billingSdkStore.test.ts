@@ -561,7 +561,8 @@ describe('useBillingSdkStore subscription commands', () => {
     )
 
     await expect(
-      useBillingSdkStore().subscribe({ plan_slug: 'pro-yearly' })
+      useBillingSdkStore().subscribe({ plan_slug: 'pro-yearly' }),
+      'requiredPayment reads off the issuedStatus the fixture states, not a field it omits'
     ).resolves.toEqual({
       status: 'ok',
       value: {

@@ -473,7 +473,10 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
         vi.mocked(useTelemetry()?.trackCheckoutJourneyEvent)?.mock.calls ?? []
       ).map(([event]) => event.checkout_journey_id)
     )
-    expect(journeyIds.size).toBe(1)
+    expect(
+      journeyIds.size,
+      'one denominator: every phase of a top-up carries the same journey'
+    ).toBe(1)
   })
 
   it('does not correlate the operation to a journey replaced mid-request', async () => {
@@ -2579,13 +2582,14 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
             .mocked(useTelemetry()!.trackBillingEvent)
             .mock.calls.map(([event]) => event)
             .filter((event) => event.operation === 'topup')
-            .map((event) => [event.stage, event.payment_intent_source])
+            .map((event) => [event.stage, event.payment_intent_source]),
+          'every stage carries the source: one dropped emit site, or a terminal attributed while started is not, reads as a conversion cliff'
         ).toEqual(stages.map((stage) => [stage, 'agent_paywall']))
       )
     }
   )
 
-  it('hands the opening surface to the poller for a pending top-up', async () => {
+  it("hands the opening surface to the poller for a pending top-up, which carries it onto the poller's terminal events", async () => {
     vi.mocked(mockBillingContext().topup).mockResolvedValue(
       topupResponse('pending')
     )
@@ -2619,7 +2623,10 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
       await userEvent.click(screen.getByRole('button', { name: control }))
 
       expect(useDialogStore().closeDialog).toHaveBeenCalled()
-      expect(mockClearPendingTopup).not.toHaveBeenCalled()
+      expect(
+        mockClearPendingTopup,
+        'the copy sends the customer to their bank, and the marker refreshes the balance when they come back'
+      ).not.toHaveBeenCalled()
     }
   )
 

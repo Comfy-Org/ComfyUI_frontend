@@ -18,7 +18,15 @@ import BillingStatusBanner from './BillingStatusBanner.vue'
 const meta: Meta<typeof BillingStatusBanner> = {
   title: 'Platform/Workspace/BillingStatusBanner',
   component: BillingStatusBanner,
-  parameters: { layout: 'fullscreen' },
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          'The single billing banner slot for team and personal plans, showing at most one state in priority order: paused, payment declined, out of credits, ending. Each story drives the real deriveBillingStatusBanner through the stubbed billing context, so these are states the backend can emit. The amber triangle marks action-needed states; the muted circle is reserved for the informational plan-ends notice (DES-380). The banner is cloud-only and isCloud is compile-time, so run DISTRIBUTION=cloud pnpm storybook or every story renders empty.'
+      }
+    }
+  },
   argTypes: {
     section: {
       control: 'select',

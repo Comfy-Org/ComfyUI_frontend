@@ -11,7 +11,15 @@ type PreviewPlanInfo = PreviewSubscribeResponse['new_plan']
 
 const meta: Meta = {
   title: 'Components/SubscriptionCheckoutSteps',
-  parameters: { layout: 'centered' }
+  parameters: {
+    layout: 'centered',
+    docs: {
+      description: {
+        component:
+          'The confirm, plan-change and success steps of the unified subscription dialog, driven by props. price_cents is the full billing-period total; yearly headlines divide it by 12.'
+      }
+    }
+  }
 }
 
 export default meta

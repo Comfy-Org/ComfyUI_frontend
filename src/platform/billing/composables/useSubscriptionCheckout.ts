@@ -84,6 +84,8 @@ type PreviewVariant =
   | 'personal-new'
   | null
 
+const NO_MUTATION_LOCK = 0
+
 const BILLING_PORTAL_ORIGINS = new Set([
   'https://billing.stripe.com',
   'https://checkout.comfy.org'
@@ -165,7 +167,7 @@ export function useSubscriptionCheckout(
   const selectedTierKey = ref<CheckoutTierKey | null>(null)
   const selectedTeamCheckout = ref<SelectedTeamCheckout | null>(null)
   let teamPreviewRequestId = 0
-  let checkoutMutationOwner = 0
+  let checkoutMutationOwner = NO_MUTATION_LOCK
   let checkoutMutationSeq = 0
   let activeCheckoutAttemptStartedAt: number | undefined
   let lastEmittedPreviewRevision: string | undefined
@@ -241,14 +243,14 @@ export function useSubscriptionCheckout(
   }
 
   function beginCheckoutMutation(): number {
-    if (checkoutMutationOwner !== 0) return 0
+    if (checkoutMutationOwner !== NO_MUTATION_LOCK) return NO_MUTATION_LOCK
     checkoutMutationOwner = ++checkoutMutationSeq
     return checkoutMutationOwner
   }
 
   function finishCheckoutMutation(token: number) {
-    if (token !== 0 && checkoutMutationOwner === token)
-      checkoutMutationOwner = 0
+    if (token !== NO_MUTATION_LOCK && checkoutMutationOwner === token)
+      checkoutMutationOwner = NO_MUTATION_LOCK
   }
   const selectedTeamStop = computed(
     () => selectedTeamCheckout.value?.stop ?? null
@@ -619,7 +621,7 @@ export function useSubscriptionCheckout(
     return true
   }
 
-  async function refreshPreviewOnReactivationBlock(
+  async function isStillBlockedAfterPreviewRefresh(
     planSlug: string,
     options?: PreviewSubscribeOptions
   ): Promise<boolean> {
@@ -985,7 +987,7 @@ export function useSubscriptionCheckout(
       }
       await fetchStatus()
       if (!confirmReactivation && requiresReactivationConfirmation()) {
-        if (await refreshPreviewOnReactivationBlock(planSlug)) return
+        if (await isStillBlockedAfterPreviewRefresh(planSlug)) return
       }
       const attemptStartedAt = trackSubscriptionStarted({
         tier: tierKey,
@@ -1038,7 +1040,7 @@ export function useSubscriptionCheckout(
     } catch (error) {
       if (
         hasErrorCode(error, 'REACTIVATION_CONFIRMATION_REQUIRED') &&
-        (await refreshPreviewOnReactivationBlock(planSlug))
+        (await isStillBlockedAfterPreviewRefresh(planSlug))
       ) {
         return
       }
@@ -1204,11 +1206,17 @@ export function useSubscriptionCheckout(
     })
   }
 
+  function announceChargedSubscriptionInPlaceOfPoller() {
+    toast.success(t('billingOperation.subscriptionSuccess'), {
+      duration: 5000
+    })
+  }
+
   async function handleSubscribeResponse(
     response: SettledSubscribeResponse | void,
     context: SubscriptionOutcomeContext,
     shouldTrackSubscriptionSuccess = true,
-    mutationToken = 0
+    mutationToken = NO_MUTATION_LOCK
   ): Promise<void> {
     if (!response) {
       trackSubscriptionFailure(context, undefined, 'missing_checkout_response')
@@ -1257,11 +1265,7 @@ export function useSubscriptionCheckout(
           })
         }
       }
-      if (response.requiredPayment) {
-        toast.success(t('billingOperation.subscriptionSuccess'), {
-          duration: 5000
-        })
-      }
+      if (response.requiredPayment) announceChargedSubscriptionInPlaceOfPoller()
       checkoutStep.value = 'success'
       return
     }
@@ -1421,7 +1425,7 @@ export function useSubscriptionCheckout(
     try {
       await fetchStatus()
       if (!confirmReactivation && requiresReactivationConfirmation()) {
-        const blocked = await refreshPreviewOnReactivationBlock(planSlug, {
+        const blocked = await isStillBlockedAfterPreviewRefresh(planSlug, {
           teamCreditStopId: stop.id
         })
         if (blocked) return
@@ -1481,7 +1485,7 @@ export function useSubscriptionCheckout(
     } catch (error) {
       if (
         hasErrorCode(error, 'REACTIVATION_CONFIRMATION_REQUIRED') &&
-        (await refreshPreviewOnReactivationBlock(planSlug, {
+        (await isStillBlockedAfterPreviewRefresh(planSlug, {
           teamCreditStopId: stop.id
         }))
       ) {

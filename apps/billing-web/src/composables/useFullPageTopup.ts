@@ -68,7 +68,7 @@ import { useBillingEntry } from '@/entry/billingEntry'
 import { useAutoTopUpSettings } from '@/session/autoTopUpSettings'
 import { createDeferredStripeChallengePort } from '@/session/stripeChallengePort'
 
-const MAX_AMOUNT_CENTS = 999_999_999
+const ENTRY_CONTRACT_MAX_AMOUNT_CENTS = 999_999_999
 
 function capabilityStop(
   allowed: BillingResult<CapabilitiesSnapshot>
@@ -201,7 +201,7 @@ export function useFullPageTopup() {
     challengePort,
     autoContinue: () => submitting.value,
     minAmountCents: 1,
-    maxAmountCents: MAX_AMOUNT_CENTS,
+    maxAmountCents: ENTRY_CONTRACT_MAX_AMOUNT_CENTS,
     ...(amountCents === undefined ? {} : { initialAmountCents: amountCents })
   })
 

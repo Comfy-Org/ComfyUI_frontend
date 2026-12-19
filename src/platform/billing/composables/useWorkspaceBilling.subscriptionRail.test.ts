@@ -406,7 +406,10 @@ describe('subscribe on the billing SDK rail', () => {
       confirm_reactivation: true,
       proration_at: '2026-10-01T00:00:00.000Z'
     })
-    expect(response).toEqual({
+    expect(
+      response,
+      'requiredPayment reads off the issuedStatus the fixture states, not a field it omits'
+    ).toEqual({
       billing_op_id: 'op-1',
       status: 'subscribed',
       requiredPayment: false,

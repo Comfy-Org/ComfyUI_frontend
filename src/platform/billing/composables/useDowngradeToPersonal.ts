@@ -130,7 +130,7 @@ export function useDowngradeToPersonal({
   async function downgradeToPersonal(
     planSlug: string,
     confirmReactivation = false,
-    confirmedChargeCents?: number
+    consentedCostTodayCents?: number
   ): Promise<DowngradeToPersonalResult | null> {
     ensureCanDowngrade()
     ensureOriginalOwnerListed()
@@ -222,7 +222,7 @@ export function useDowngradeToPersonal({
         if (!confirmReactivation) {
           throw new ReactivationConfirmationRequiredError(preview)
         }
-        if (preview.cost_today_cents !== confirmedChargeCents) {
+        if (preview.cost_today_cents !== consentedCostTodayCents) {
           throw new ReactivationAmountChangedError(preview)
         }
       }

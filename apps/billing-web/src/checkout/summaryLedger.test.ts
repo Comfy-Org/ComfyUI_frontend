@@ -1066,7 +1066,7 @@ describe('buildSummaryLedger server-reported fields', () => {
     expect(ledgerOf({ amount_due_cents: 2800 })).not.toHaveProperty('balance')
   })
 
-  it('shows no Subtotal under a single money row, even with a discount and a reported subtotal', () => {
+  it('shows no Subtotal under a single money row, which it would only repeat, even with a discount and a reported subtotal', () => {
     const ledger = ledgerOf({
       ...PRORATED_OVER_BALANCE,
       balance_applied_cents: undefined,

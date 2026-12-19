@@ -16,7 +16,7 @@ import { resolveBillingWebIdentity } from '@/config/firebase'
 
 const STORAGE_KEY = 'comfy.billing-web.session.v1'
 
-const storage = {
+const bestEffortSessionStorage = {
   read(): string | null {
     try {
       return globalThis.sessionStorage.getItem(STORAGE_KEY)
@@ -47,7 +47,7 @@ export function billingWebSessionClient(): SessionClient<User> {
   client ??= createSessionClient<User>(
     {
       exchangeUrl: `${CLOUD_BASE_URL}/api/auth/token`,
-      storage,
+      storage: bestEffortSessionStorage,
       autoMint: false
     },
     billingWebSessionIdentity

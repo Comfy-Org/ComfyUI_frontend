@@ -132,11 +132,23 @@ describe('resolveCheckoutJourney', () => {
   })
 
   it.for([
-    { field: 'started_at_ms', value: 1e400 },
-    { field: 'entered_at', value: 'not-a-timestamp' },
-    { field: 'journey_id', value: 'journey/../1' }
+    {
+      field: 'started_at_ms',
+      value: 1e400,
+      why: 'a non-finite start defeats every expiry comparison'
+    },
+    {
+      field: 'entered_at',
+      value: 'not-a-timestamp',
+      why: 'it reaches telemetry as the declared entry time'
+    },
+    {
+      field: 'journey_id',
+      value: 'journey/../1',
+      why: 'the billing entry link carries it as its correlation_id'
+    }
   ])(
-    'discards a persisted record with an invalid $field',
+    'discards a persisted record with an invalid $field, because $why',
     ({ field, value }) => {
       sessionStorage.setItem(
         STORAGE_KEY,
@@ -165,7 +177,10 @@ describe('resolveCheckoutJourney', () => {
 
     clearCheckoutJourney()
 
-    expect(sessionStorage.getItem(STORAGE_KEY)).not.toBeNull()
+    expect(
+      sessionStorage.getItem(STORAGE_KEY),
+      'the record is still persisted, but this session ended it'
+    ).not.toBeNull()
     expect(getActiveCheckoutJourney()).toBeNull()
   })
 
@@ -174,7 +189,10 @@ describe('resolveCheckoutJourney', () => {
     bindOperationToCheckoutJourney('op-1')
 
     const topup = resolveCheckoutJourney({ ...baseInput, entryFlow: 'topup' })
-    expect(topup.status).toBe('blocked')
+    expect(
+      topup.status,
+      'top-up phases emitted against this record would be filed under the subscription entry flow'
+    ).toBe('blocked')
     expect(getActiveCheckoutJourney()?.journey_id).toBe(
       subscription.record.journey_id
     )
@@ -417,7 +435,8 @@ describe('entry source attribution across rehydration', () => {
       })
 
       expect(
-        JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '{}')
+        JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '{}'),
+        'saveCheckoutJourney updates the in-memory mirror first, so only the stored bytes prove the binding survives a reload'
       ).toMatchObject({
         entry_source: entrySource,
         billing_op_id: 'op-rehydrated',

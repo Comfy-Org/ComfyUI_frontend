@@ -170,7 +170,10 @@ describe('useResubscribe', () => {
       outcome: 'pending',
       source: 'settings_billing_panel'
     })
-    expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledTimes(1)
+    expect(
+      useTelemetry()?.trackBillingEvent,
+      'only the pre-call started event; no duplicate started/pending after resubscribe() resolves'
+    ).toHaveBeenCalledTimes(1)
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'success',

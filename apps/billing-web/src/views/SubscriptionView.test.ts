@@ -292,7 +292,10 @@ describe('SubscriptionView', () => {
     await userEvent.click(button)
     await waitFor(() => expect(fake.resubscribe).toHaveBeenCalledOnce())
 
-    expect(button).toBeDisabled()
+    expect(
+      button,
+      'the command settled but the capabilities behind the button have not, so a second click would act on stale answers'
+    ).toBeDisabled()
 
     landRefresh()
     await waitFor(() => expect(button).toBeEnabled())
@@ -310,7 +313,10 @@ describe('SubscriptionView', () => {
       await screen.findByRole('button', { name: 'Resubscribe' })
     )
 
-    expect(fake.resubscribe).toHaveBeenCalledOnce()
+    expect(
+      fake.resubscribe,
+      'the command outcome carries only a terminal operation, so the lifecycle publishes the pending one; the command running keeps this a test of the button'
+    ).toHaveBeenCalledOnce()
     fake.publishOperation(
       hostedPendingOperation('https://hooks.stripe.test/redirect/op_1')
     )

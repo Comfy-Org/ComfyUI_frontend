@@ -28,12 +28,16 @@ let harness: ReturnType<typeof fakeBillingSdk>
 
 const HOSTED_STEP = 'https://pay.example/verify'
 
+function keepHappyDomFromFetchingTheHostedStepTheStoreOpens() {
+  vi.spyOn(window, 'open').mockReturnValue(window)
+}
+
 beforeEach(() => {
   stubAccountIdentityPort()
   harness = fakeBillingSdk()
   mockCreateBillingSdk.mockReturnValue(harness.sdk)
   Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
-  vi.spyOn(window, 'open').mockReturnValue(window)
+  keepHappyDomFromFetchingTheHostedStepTheStoreOpens()
 })
 
 describe('useSubscriptionOperationView', () => {
@@ -74,7 +78,10 @@ describe('useSubscriptionOperationView', () => {
     const view = useSubscriptionOperationView()
     harness.publish(pendingSubscription({ actionUrl: HOSTED_STEP }))
     expect(view.isSettingUp.value).toBe(true)
-    expect(view.subscriptionActionUrl.value).toBe(HOSTED_STEP)
+    expect(
+      view.subscriptionActionUrl.value,
+      'pinned before the switch, or a view that always answers null would pass'
+    ).toBe(HOSTED_STEP)
 
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-other' })
 

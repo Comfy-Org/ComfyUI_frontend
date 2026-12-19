@@ -29,22 +29,29 @@ export function describeBillingFailure(err: unknown): BillingTelemetryFailure {
     : { failure_category: categorizeBillingApiError(err) }
 }
 
+function categoryForReachedBackendOrNot(
+  status: number | undefined
+): BillingTelemetryFailure['failure_category'] {
+  return status === undefined ? 'network' : 'api_rejected'
+}
+
+function isFetchConnectivityTypeError(err: unknown): boolean {
+  return (
+    err instanceof TypeError && /fetch|network|load failed/i.test(err.message)
+  )
+}
+
 export function categorizeBillingApiError(
   err: unknown
 ): BillingTelemetryFailure['failure_category'] {
   if (err instanceof BillingFailureError) return err.failure.failure_category
   if (err instanceof WorkspaceApiError) {
     if (err.failureCategory) return err.failureCategory
-    return err.status === undefined ? 'network' : 'api_rejected'
+    return categoryForReachedBackendOrNot(err.status)
   }
   if (err instanceof AuthStoreError) {
-    return err.status === undefined ? 'network' : 'api_rejected'
+    return categoryForReachedBackendOrNot(err.status)
   }
-  if (
-    err instanceof TypeError &&
-    /fetch|network|load failed/i.test(err.message)
-  ) {
-    return 'network'
-  }
+  if (isFetchConnectivityTypeError(err)) return 'network'
   return 'unknown'
 }

@@ -48,7 +48,13 @@ async function freshSession({ configured = true } = {}) {
     : undefined
   const module = await import('@/session/billingWebSession')
   const session = module.useBillingWebSession()
-  if (configured) await vi.waitFor(() => expect(h.deliver).toBeDefined())
+  if (configured)
+    await vi.waitFor(() =>
+      expect(
+        h.deliver,
+        'the lazy identity resolves a microtask hop before onUserChanged captures deliver'
+      ).toBeDefined()
+    )
   return {
     session,
     phase: module.billingWebSessionPhase,

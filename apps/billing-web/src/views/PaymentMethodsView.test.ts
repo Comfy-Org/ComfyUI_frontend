@@ -45,7 +45,10 @@ function stubNavigation(): { assign: ReturnType<typeof vi.fn> } {
 
 async function portalReturnHandled(router: Router) {
   await vi.waitFor(() => {
-    expect(router.currentRoute.value.query.portal).toBeUndefined()
+    expect(
+      router.currentRoute.value.query.portal,
+      'the return handler strips the portal marker with a replace'
+    ).toBeUndefined()
   })
 }
 

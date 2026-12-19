@@ -93,22 +93,27 @@ const ALREADY_HELD: SubscriptionRailOutcome<SettledCommand> = {
   value: { operationObserved: false }
 }
 
+function nothingChargedEarlierPaymentStillToFinish(
+  code: SubscriptionCommandFailure['code']
+): SubscriptionRailOutcome<never> {
+  return {
+    status: 'error',
+    error: new WorkspaceApiError(
+      t('billingOperation.operationAlreadyPendingDetail'),
+      undefined,
+      code
+    )
+  }
+}
+
 function projectFailure(
   failure: SubscriptionCommandFailure
 ): SubscriptionRailOutcome<never> {
   const httpStatus = 'httpStatus' in failure ? failure.httpStatus : undefined
   if (httpStatus === 404) return UNAVAILABLE
 
-  if (failure.code === 'OPERATION_ALREADY_PENDING') {
-    return {
-      status: 'error',
-      error: new WorkspaceApiError(
-        t('billingOperation.operationAlreadyPendingDetail'),
-        undefined,
-        failure.code
-      )
-    }
-  }
+  if (failure.code === 'OPERATION_ALREADY_PENDING')
+    return nothingChargedEarlierPaymentStillToFinish(failure.code)
 
   const serverCode = 'serverCode' in failure ? failure.serverCode : undefined
   const serverMessage =

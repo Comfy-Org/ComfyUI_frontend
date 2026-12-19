@@ -98,6 +98,11 @@ function createMember(
   }
 }
 
+function markSubscriptionNotLoaded() {
+  mockIsInitialized.value = false
+  mockSubscription.value = null
+}
+
 function teamWithOwnerAnd(...memberIds: string[]) {
   return [
     createMember({
@@ -422,8 +427,7 @@ describe('useDowngradeToPersonal', () => {
     })
 
     it('requires reactivation confirmation when subscription state has not loaded yet', async () => {
-      mockIsInitialized.value = false
-      mockSubscription.value = null
+      markSubscriptionNotLoaded()
       mockMembers.value = teamWithOwnerAnd('m1')
       mockPreviewSubscribe.mockResolvedValue({
         allowed: true,
@@ -461,7 +465,7 @@ describe('useDowngradeToPersonal', () => {
       )
     })
 
-    it('removes members and subscribes without requiring reactivation when isInitialized is false but subscription status is loaded and active', async () => {
+    it('removes members and subscribes without requiring reactivation when a balance or plans failure leaves isInitialized false but subscription status is loaded and active', async () => {
       mockIsInitialized.value = false
       mockSubscription.value = { isCancelled: false }
       mockMembers.value = teamWithOwnerAnd('m1')
@@ -683,7 +687,10 @@ describe('useDowngradeToPersonal', () => {
       await downgradeToPersonal('founder-monthly')
 
       expect(windowOpen).not.toHaveBeenCalled()
-      expect(useBillingOperationStore().startOperation).toHaveBeenCalledOnce()
+      expect(
+        useBillingOperationStore().startOperation,
+        'a rail subscribe settles before returning, so this pending_payment came off the legacy transport and needs its only poller here'
+      ).toHaveBeenCalledOnce()
       expect(useBillingOperationStore().startOperation).toHaveBeenCalledWith(
         'op-4',
         'subscription',
@@ -1104,7 +1111,7 @@ describe('useDowngradeToPersonal', () => {
       expect(result.requiresReactivationConfirmation).toBe(false)
     })
 
-    it('reports no reactivation requirement when isInitialized is false but subscription status is loaded and active', async () => {
+    it('reports no reactivation requirement when a balance or plans failure leaves isInitialized false but subscription status is loaded and active', async () => {
       mockSubscription.value = { isCancelled: false }
       mockIsInitialized.value = false
       mockPreviewSubscribe.mockResolvedValue({

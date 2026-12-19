@@ -94,9 +94,10 @@ describe('ResultView', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Try again' }))
 
-    expect(router.currentRoute.value.fullPath).toBe(
-      `/v1/checkout?${RESULT_QUERY}&plan=creator_monthly`
-    )
+    expect(
+      router.currentRoute.value.fullPath,
+      'the product, return target and plan survive the hop, or the checkout cannot quote'
+    ).toBe(`/v1/checkout?${RESULT_QUERY}&plan=creator_monthly`)
   })
 
   it('reports success on the way back once the operation settled', async () => {

@@ -61,13 +61,19 @@ describe('watchForTopupBalanceUpdate', () => {
     returnToApp()
     await vi.advanceTimersByTimeAsync(60_000)
     const spentOnBounce = fetchBalance.mock.calls.length
-    expect(spentOnBounce).toBeGreaterThan(1)
+    expect(
+      spentOnBounce,
+      'a glance before paying runs the whole schedule against the unchanged balance'
+    ).toBeGreaterThan(1)
 
     fetchBalance.mockResolvedValue(6_000)
     returnToApp()
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(fetchBalance.mock.calls.length).toBe(spentOnBounce + 1)
+    expect(
+      fetchBalance.mock.calls.length,
+      'the real return, after paying, still refreshes'
+    ).toBe(spentOnBounce + 1)
   })
 
   it('treats the first post-return read as the baseline when none was loaded', async () => {
@@ -77,7 +83,10 @@ describe('watchForTopupBalanceUpdate', () => {
     returnToApp()
     await vi.advanceTimersByTimeAsync(60_000)
 
-    expect(fetchBalance.mock.calls.length).toBeGreaterThan(1)
+    expect(
+      fetchBalance.mock.calls.length,
+      'the pre-purchase balance is not the awaited increase, so the schedule does not stop on the first read'
+    ).toBeGreaterThan(1)
   })
 
   it('refreshes when the window regains focus', async () => {
