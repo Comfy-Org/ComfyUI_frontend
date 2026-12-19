@@ -128,6 +128,18 @@ function keepingLiveNodeHistoryValues(
   return withNodeHistoryValuesFrom(target, live, widgets, rootGraph.id)
 }
 
+// Undo and redo change the graph's contents, not which workflow it is. A
+// history entry can carry an older root id (a template's file id kept from
+// before the workflow got its own), and loading it would rename the live root.
+function keepingLiveRootGraphId(
+  target: ComfyWorkflowJSON,
+  rootGraph: LGraph | null
+): ComfyWorkflowJSON {
+  const liveId = rootGraph?.id
+  if (!liveId || !target.id || target.id === liveId) return target
+  return { ...target, id: liveId }
+}
+
 function keepIssuedIds(graph: LGraph | null, issued: LGraphState | null) {
   if (!graph || !issued) return
   const { state } = graph
@@ -712,8 +724,8 @@ export class ChangeTracker implements WorkflowChangeTracker {
       const prevState = source.pop()
       if (prevState) {
         const previousState = this.activeState
-        const targetState = keepingLiveNodeHistoryValues(
-          prevState,
+        const targetState = keepingLiveRootGraphId(
+          keepingLiveNodeHistoryValues(prevState, this.workflow.graph),
           this.workflow.graph
         )
         const restoresSavedState = ChangeTracker.graphEqual(
