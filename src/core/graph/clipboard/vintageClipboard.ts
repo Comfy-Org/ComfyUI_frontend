@@ -23,17 +23,17 @@ function topLeftPosition(
     : [fallback[0], fallback[1]]
 }
 
-export function deserialiseIntoGraph(
+export function deserializeIntoGraph(
   data: string,
   graph: LGraph,
   position: Readonly<Vector2>
 ): LGraphNode[] {
-  const deserialised = JSON.parse(data)
+  const deserialized = JSON.parse(data)
   const nodesBySourceIndex: (LGraphNode | null)[] = []
   const savedInputNames: string[][] = []
   const savedOutputNames: string[][] = []
-  const topLeft = topLeftPosition(deserialised.nodes, position)
-  for (const info of deserialised.nodes) {
+  const topLeft = topLeftPosition(deserialized.nodes, position)
+  for (const info of deserialized.nodes) {
     const node = LiteGraph.createNode(info.type, undefined, {
       targetGraph: graph
     })
@@ -56,7 +56,7 @@ export function deserialiseIntoGraph(
     withNodeAddSource('paste', () => graph.add(node, true))
   }
 
-  for (const info of deserialised.links) {
+  for (const info of deserialized.links) {
     const [outIndex, outSlot, inIndex, inSlot] = info
     const outNode = outIndex != null ? nodesBySourceIndex[outIndex] : undefined
 
@@ -84,7 +84,7 @@ export function deserialiseIntoGraph(
 }
 
 /** Inserts legacy relative-index payloads, configuring nodes before graph attachment. */
-export function deserialiseAndCreate(data: string, canvas: LGraphCanvas): void {
+export function deserializeAndCreate(data: string, canvas: LGraphCanvas): void {
   if (!data) return
 
   const { graph, graph_mouse } = canvas
@@ -92,7 +92,7 @@ export function deserialiseAndCreate(data: string, canvas: LGraphCanvas): void {
   canvas.emitBeforeChange()
   try {
     graph.beforeChange()
-    canvas.selectNodes(deserialiseIntoGraph(data, graph, graph_mouse))
+    canvas.selectNodes(deserializeIntoGraph(data, graph, graph_mouse))
     graph.afterChange()
   } finally {
     canvas.emitAfterChange()

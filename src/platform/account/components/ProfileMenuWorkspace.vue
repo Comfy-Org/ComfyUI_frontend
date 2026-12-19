@@ -401,8 +401,8 @@ function openSettings(panel: SettingPanelType) {
 }
 
 async function handleLogout() {
-  await handleSignOut()
   emit('close')
+  await handleSignOut()
 }
 
 function handleCreateWorkspace() {

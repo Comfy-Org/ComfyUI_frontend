@@ -25,7 +25,7 @@ test(
   { tag: ['@cloud', '@agent', '@ui'] },
   async ({ page, promptHistory }) => {
     const droppedFilename = 'ComfyUI_00002_.png'
-    const correctPreviewPath = '/assets/asset-e2e-batch-output-2/content'
+    const correctPreviewPath = '/api/assets/asset-e2e-batch-output-2/content'
 
     // The correct preview (what `previewUrl` already points at, captured from
     // the dragged card at drop time) vs. what `splitAttachments`' `ref`-based

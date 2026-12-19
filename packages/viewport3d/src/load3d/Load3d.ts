@@ -25,8 +25,10 @@ import type {
   LoadModelOutcome,
   MaterialMode,
   Model3DTransform,
+  ModelAnimationState,
   UpDirection
 } from './interfaces'
+import type { LightInfoSet } from '#/lightInfo/types'
 import { computeLetterboxedViewport, isLoad3dActive } from './load3dViewport'
 import { computeModelStats } from './modelStats'
 import type { ModelStats } from './modelStats'
@@ -258,6 +260,10 @@ class Load3d extends Viewport3d {
     this.forceRender()
   }
 
+  getLightInfo(): LightInfoSet {
+    return this.lightingManager.getLightInfo()
+  }
+
   setLightIntensity(intensity: number): void {
     this.lightingManager.setLightIntensity(intensity)
     this.forceRender()
@@ -416,6 +422,7 @@ class Load3d extends Viewport3d {
     )
 
     if (outcome !== 'loaded') {
+      if (outcome !== 'cancelled') this.forceRender()
       return outcome
     }
 
@@ -598,6 +605,10 @@ class Load3d extends Viewport3d {
   public setAnimationTime(time: number): void {
     this.animationManager.setAnimationTime(time)
     this.forceRender()
+  }
+
+  public getAppliedAnimation(): ModelAnimationState | null {
+    return this.animationManager.getAppliedAnimation()
   }
 
   public captureThumbnail(

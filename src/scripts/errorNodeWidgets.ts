@@ -52,7 +52,7 @@ function addWidgetFromValue(node: LGraphNode, value: unknown) {
   widget.label = 'UNKNOWN'
 }
 
-function addWidgetsFromSerialisedValues(
+function addWidgetsFromSerializedValues(
   this: LGraphNode,
   info: ISerialisedNode
 ) {
@@ -76,6 +76,6 @@ export function installErrorNodeWidgets() {
   installed = true
   LGraphNode.prototype.onConfigure = useChainCallback(
     LGraphNode.prototype.onConfigure,
-    addWidgetsFromSerialisedValues
+    addWidgetsFromSerializedValues
   )
 }

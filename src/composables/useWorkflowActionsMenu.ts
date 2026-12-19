@@ -51,7 +51,7 @@ export function useWorkflowActionsMenu(
   const workflowService = useWorkflowService()
   const bookmarkStore = useWorkflowBookmarkStore()
   const commandStore = useCommandStore()
-  const { can, canWriteWorkflow, canDuplicateWorkflow } =
+  const { can, canWriteWorkflow, canDuplicateWorkflow, canShareWorkflow } =
     useProjectPermissions()
   const subgraphStore = useSubgraphStore()
   const appModeStore = useAppModeStore()
@@ -210,7 +210,7 @@ export function useWorkflowActionsMenu(
       label: t('breadcrumbsMenu.share'),
       icon: 'icon-[comfy--send]',
       command: () => openShareDialog().catch(toastErrorHandler),
-      visible: isCloud
+      visible: isCloud && canShareWorkflow()
     })
 
     addItem({

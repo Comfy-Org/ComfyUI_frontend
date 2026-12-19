@@ -13,7 +13,7 @@ type OverrideMap = Record<string, unknown>
 /**
  * Overrides apply only to a signed-in Comfy employee, so a link handed to a
  * customer stays inert on their machine. With every flag overridable, this is
- * the only thing standing between a `?ff=` link and the app's behaviour, so it
+ * the only thing standing between a `?ff=` link and the app's behavior, so it
  * fails closed.
  *
  * Reads the identity modules rather than `authStore`, which imports

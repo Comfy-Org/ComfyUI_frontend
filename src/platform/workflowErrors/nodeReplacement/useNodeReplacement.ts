@@ -3,6 +3,11 @@ import {
   transferReplacementOwnership
 } from '@/core/graph/nodeShell/nodeShellState'
 import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
+import {
+  claimOutputNames,
+  followOutputMoves,
+  readOutputNames
+} from '@/core/graph/namedOutputs/namedOutputs'
 import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -29,12 +34,14 @@ import type {
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharacters'
-import { useApp } from '@/scripts/appInstance'
 import { clearNodeOwnedStoreState } from '@/stores/clearNodeOwnedStoreState'
+import { useApp } from '@/scripts/appInstance'
+import { viewedRootGraph } from '@/platform/workflow/management/viewedRootGraph'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWidgetComponents } from '@/stores/widgetComponents'
 import type { EndpointPatch, EndpointUpdate } from '@/stores/linkStore'
 import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
 import {
@@ -425,6 +432,18 @@ function replaceWithMapping(
   nodeGraph._nodes_by_id[newNode.id] = newNode
   nodeGraph.incrementVersion()
   components.adoptNode(scope.rootGraphId, newNode.id, newNode.properties)
+  followOutputMoves(
+    nodeGraph,
+    newNode,
+    readOutputNames(nodeGraph, node),
+    newNode.outputs.map((_, slot) =>
+      replacement.output_mapping
+        ? replacement.output_mapping.find(({ new_idx }) => new_idx === slot)
+            ?.old_idx
+        : slot
+    )
+  )
+  claimOutputNames(nodeGraph, newNode)
 
   for (const { name, value } of assignedWidgets) {
     const widget = newNode.widgets?.find((w) => w.name === name)
@@ -485,6 +504,7 @@ function replaceWithMapping(
 }
 
 function removeReplacedServerTypes(
+  rootGraph: LGraph,
   selected: MissingNodeType[],
   replaced: string[]
 ): void {
@@ -498,7 +518,13 @@ function removeReplacedServerTypes(
     )
   )
   if (!types.length) return
-  useMissingNodesErrorStore().removeMissingNodesByType(types)
+  const rootGraphId = toRootGraphId(rootGraph.id)
+  const missingNodesStore = useMissingNodesErrorStore()
+  const hadMissingNodes =
+    missingNodesStore.missingNodesErrorFor(rootGraphId) !== null
+  missingNodesStore.removeMissingNodesByType(rootGraphId, types)
+  if (hadMissingNodes)
+    useExecutionErrorStore().retireResolvedMissingNodePromptError(rootGraphId)
   useDeprecatedNodesStore().removeByType(types)
 }
 
@@ -542,10 +568,21 @@ function replaceMissingNode(
   const replacement = useNodeReplacementStore().getMissingNodeReplacement(
     node.last_serialization
   )
+  const rootGraph = node.graph?.rootGraph
+  if (!rootGraph) return false
   if (!replacement?.editorOnly || !replacePlaceholder(node, replacement))
     return false
 
-  useMissingNodesErrorStore().removeMissingNodesByNodeId(String(match.nodeId))
+  const rootGraphId = toRootGraphId(rootGraph.id)
+  const missingNodesStore = useMissingNodesErrorStore()
+  const hadMissingNodes =
+    missingNodesStore.missingNodesErrorFor(rootGraphId) !== null
+  missingNodesStore.removeMissingNodesByNodeId(
+    rootGraphId,
+    String(match.nodeId)
+  )
+  if (hadMissingNodes)
+    useExecutionErrorStore().retireResolvedMissingNodePromptError(rootGraphId)
   return true
 }
 
@@ -605,7 +642,8 @@ export function useNodeReplacement() {
     const failedTypes = new Set<string>()
     let replacementFailed: true | undefined
     let anyNodeReplaced = false
-    const graph = useApp().rootGraph
+    const graph = viewedRootGraph()
+    if (!graph) return replacedTypes
     const recordReplacementFailure = (type: string) => {
       replacementFailed = true
       failedTypes.add(type)
@@ -685,8 +723,10 @@ export function useNodeReplacement() {
    * replaced types from pending warnings and rendered state.
    */
   function replaceGroup(group: ReplacementGroup): void {
+    const rootGraph = viewedRootGraph()
     const replaced = replaceNodesInPlace(group.nodeTypes)
-    removeReplacedServerTypes(group.nodeTypes, replaced)
+    if (rootGraph)
+      removeReplacedServerTypes(rootGraph, group.nodeTypes, replaced)
   }
 
   /**
@@ -695,8 +735,9 @@ export function useNodeReplacement() {
    */
   function replaceAllGroups(groups: ReplacementGroup[]): void {
     const allNodeTypes = groups.flatMap((g) => g.nodeTypes)
+    const rootGraph = viewedRootGraph()
     const replaced = replaceNodesInPlace(allNodeTypes)
-    removeReplacedServerTypes(allNodeTypes, replaced)
+    if (rootGraph) removeReplacedServerTypes(rootGraph, allNodeTypes, replaced)
   }
 
   return {

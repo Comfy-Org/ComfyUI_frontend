@@ -198,7 +198,7 @@ test.describe(
       await expect(
         agentPanel.attachmentChip('renamed.mp4').getByRole('status')
       ).toBeVisible()
-      await page.mouse.move(0, 0)
+      await page.mouse.move(-1, -1)
       await agentPanel.sendButton.hover()
       await expect(
         new Tooltip(page).named(

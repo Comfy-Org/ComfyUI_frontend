@@ -34,7 +34,8 @@ function createAsset(overrides: Partial<AssetItem> = {}): AssetItem {
     user_metadata: {
       jobId: 'job-1',
       nodeId: 'node-1',
-      subfolder: 'outputs'
+      subfolder: 'outputs',
+      outputCount: 2
     },
     ...overrides
   })
@@ -108,6 +109,22 @@ describe('useOutputStacks', () => {
 
     expect(isStackExpanded(parent)).toBe(false)
     expect(assetItems.value.map((item) => item.asset.id)).toEqual([parent.id])
+  })
+
+  it('lists each file once when an expanded job is listed file by file', async () => {
+    const fileMetadata = { jobId: 'job-1', subfolder: 'outputs' }
+    const files = ['a', 'b'].map((id) =>
+      createAsset({ id, name: `${id}.png`, user_metadata: fileMetadata })
+    )
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue(files)
+    const parent = createAsset({ id: 'parent' })
+    const assets = ref([parent])
+    const { assetItems, toggleStack } = useOutputStacks({ assets })
+    await toggleStack(parent)
+
+    assets.value = files
+
+    expect(assetItems.value.map(({ id }) => id)).toEqual(['a', 'b'])
   })
 
   it('ignores assets without stack metadata', async () => {

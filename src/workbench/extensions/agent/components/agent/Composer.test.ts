@@ -2428,17 +2428,28 @@ describe('Composer', () => {
   })
 
   it('keeps normal text deletion when the caret is not at the start', async () => {
+    vi.useFakeTimers()
+    const user = userEvent.setup({
+      advanceTimers: vi.advanceTimersByTimeAsync
+    })
     useAgentComposerStore().setText('text')
     const { emitted } = mount({
       workflowReferences: [{ id: 'wf-1', name: 'Water world', textOffset: 0 }]
     })
 
     const textarea = screen.getByRole('textbox')
-    await userEvent.click(textarea)
-    await userEvent.keyboard('{ArrowRight>4/}{Backspace}')
+    textarea.focus()
+    await user.click(textarea)
+    await vi.advanceTimersByTimeAsync(30)
+    await user.keyboard('{ArrowLeft>2/}{Backspace}')
 
     expect(emitted().removeWorkflowReference).toBeUndefined()
-    expect(useAgentComposerStore().draft).toBe('tex')
+    expect(useAgentComposerStore().draft).toBe('txt')
+    expect(
+      within(screen.getByTestId('composer-inline-input')).getAllByTestId(
+        'workflow-reference-chip'
+      )
+    ).toHaveLength(1)
   })
 
   it('keeps selected nodes inline alongside workflow references', () => {

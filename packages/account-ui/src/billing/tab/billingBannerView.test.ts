@@ -43,12 +43,23 @@ const views: Record<BillingBannerKind, BillingBannerView> = {
     action: 'contactSupport',
     href: 'https://comfy.org/contact/'
   },
+  billingAddress: {
+    kind: 'billingAddress',
+    ...text,
+    action: 'updateBillingAddress'
+  },
   planStatus: { kind: 'planStatus', ...text, action: null, href: null },
   autoTopUp: {
     kind: 'autoTopUp',
     ...text,
     action: 'updatePayment',
     href: 'https://platform.test/profile/billing'
+  },
+  autoTopUpSkipped: {
+    kind: 'autoTopUpSkipped',
+    ...text,
+    action: 'changeMonthlyLimit',
+    href: null
   },
   credit: {
     kind: 'credit',
@@ -204,6 +215,16 @@ describe('selectBillingBanners', () => {
       case: 'an unfinished first plan payment behind the plan checkout that asks for the same payment',
       shown: ['planNotStarted', 'planCheckout'],
       stack: ['planCheckout']
+    },
+    {
+      case: 'the billing address banner last, directly above Plan, even behind a paused plan',
+      shown: ['billingAddress', 'credit', 'paused'],
+      stack: ['paused', 'billingAddress']
+    },
+    {
+      case: 'the billing address banner after a credit banner',
+      shown: ['billingAddress', 'credit'],
+      stack: ['credit', 'billingAddress']
     },
     {
       case: 'auto top-up on its own',

@@ -340,26 +340,63 @@ describe('useKeybindingStore', () => {
       targetElementId: undefined
     }
   ])(
-    'should reject a default combo taken by $name',
+    'reports a conflict and keeps the first default when $name claims its combo',
     ({ commandId, targetElementId }) => {
       const store = useKeybindingStore()
-      store.addDefaultKeybinding(
-        new KeybindingImpl({
-          commandId: 'test.command',
-          combo: { key: 'F', shift: true },
-          targetElementId: 'graph-canvas-container'
-        })
+      const combo = { key: 'F', shift: true }
+      const existing = new KeybindingImpl({
+        commandId: 'test.command',
+        combo,
+        targetElementId: 'graph-canvas-container'
+      })
+      const incoming = new KeybindingImpl({ commandId, combo, targetElementId })
+      store.addDefaultKeybinding(existing)
+
+      const result = store.addDefaultKeybinding(incoming)
+
+      expect(result).toEqual({
+        ok: false,
+        reason: 'conflict',
+        conflict: { existing, incoming }
+      })
+      expect(store.keybindings).toEqual([existing])
+    }
+  )
+
+  it.for([
+    { first: 'original', second: 'chosen' },
+    { first: 'chosen', second: 'original' }
+  ] as const)(
+    'keeps an overwrite and its removal when the $first command loads first',
+    ({ first, second }) => {
+      const store = useKeybindingStore()
+      const combo = { key: 'i', ctrl: true, shift: true }
+      const original = new KeybindingImpl({ commandId: 'original', combo })
+      const chosen = new KeybindingImpl({ commandId: 'chosen', combo })
+      const defaults = { original, chosen }
+      store.addDefaultKeybinding(defaults[first])
+      store.restoreSavedChoices({
+        newBindings: [chosen],
+        unsetBindings: [original]
+      })
+      store.addDefaultKeybinding(defaults[second])
+
+      expect(store.getKeybinding(chosen.combo)).toEqual(chosen)
+      expect(store.getUserKeybindingValues()).toEqual([chosen])
+      expect(store.getUserUnsetKeybindingValues()).toEqual([original])
+
+      store.unsetKeybinding(chosen)
+
+      expect(store.getKeybinding(chosen.combo)).toBeUndefined()
+      expect(store.getUserKeybindingValues()).toEqual([])
+      expect(new Set(store.getUserUnsetKeybindingValues())).toEqual(
+        new Set([original, chosen])
       )
 
-      expect(() =>
-        store.addDefaultKeybinding(
-          new KeybindingImpl({
-            commandId,
-            combo: { key: 'F', shift: true },
-            targetElementId
-          })
-        )
-      ).toThrow('Keybinding on Shift + F already exists on test.command')
+      store.addUserKeybinding(chosen)
+
+      expect(store.getUserKeybindingValues()).toEqual([chosen])
+      expect(store.getUserUnsetKeybindingValues()).toEqual([original])
     }
   )
 

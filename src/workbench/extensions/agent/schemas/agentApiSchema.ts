@@ -226,6 +226,11 @@ export const zAttachmentRejection = zAgentAttachmentRejected.pick({
   type: true
 })
 
+/** An agent error body that carries a machine-readable `code`. */
+export const zAgentErrorCode = zGeneratedAgentError
+  .pick({ code: true })
+  .required()
+
 export const zLoopbackOnlyRefusal = zGeneratedAgentError
   .extend({
     error: z.string().trim().min(1),
@@ -266,7 +271,7 @@ export const zCredentialNotOwnerError = z.object({
  * Both ids are optional on the wire: the server resolves them best-effort and
  * documents that a lookup failure "still yields the 409, just without the id".
  * A conflict with no ids is still a conflict, so the discriminator alone has to
- * be enough to recognise one.
+ * be enough to recognize one.
  */
 export const zTurnInProgressError = z
   .object({

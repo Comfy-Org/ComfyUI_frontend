@@ -91,6 +91,14 @@ import type {
   PageViewMetadata,
   PageVisibilityMetadata,
   PaymentRecoveryClickedMetadata,
+  BillingAddressCorrectionMetadata,
+  BillingAddressReturnedMetadata,
+  TaxExemptionStatusMetadata,
+  TaxExemptionSubmittedMetadata,
+  TaxExemptionUploadFailedMetadata,
+  BillingAddressSessionFailedMetadata,
+  AutoTopUpSkipRecoveryClickedMetadata,
+  AutoTopUpSkipShownMetadata,
   PaymentRecoveryShownMetadata,
   ResubscribeClickMetadata,
   RunButtonProperties,
@@ -117,6 +125,7 @@ import type {
   UiButtonClickMetadata,
   UnifiedAuthRefreshMetadata,
   UnifiedAuthRetryMetadata,
+  UnroutableJobFrameMetadata,
   WidgetFavoriteToggledMetadata,
   PromptEditorClosedMetadata,
   PromptEditorExposureMetadata,
@@ -267,6 +276,72 @@ export class TelemetryRegistry implements TelemetryDispatcher {
   trackPaymentRecoveryClicked(metadata: PaymentRecoveryClickedMetadata): void {
     this.dispatch((provider) =>
       provider.trackPaymentRecoveryClicked?.(metadata)
+    )
+  }
+
+  trackBillingAddressCorrectionShown(
+    metadata: BillingAddressCorrectionMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackBillingAddressCorrectionShown?.(metadata)
+    )
+  }
+
+  trackBillingAddressCorrectionClicked(
+    metadata: BillingAddressCorrectionMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackBillingAddressCorrectionClicked?.(metadata)
+    )
+  }
+
+  trackBillingAddressCorrectionSessionFailed(
+    metadata: BillingAddressSessionFailedMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackBillingAddressCorrectionSessionFailed?.(metadata)
+    )
+  }
+
+  trackBillingAddressCorrectionReturned(
+    metadata: BillingAddressReturnedMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackBillingAddressCorrectionReturned?.(metadata)
+    )
+  }
+
+  trackTaxExemptionViewed(metadata: TaxExemptionStatusMetadata): void {
+    this.dispatch((provider) => provider.trackTaxExemptionViewed?.(metadata))
+  }
+
+  trackTaxExemptionUploadOpened(metadata: TaxExemptionStatusMetadata): void {
+    this.dispatch((provider) =>
+      provider.trackTaxExemptionUploadOpened?.(metadata)
+    )
+  }
+
+  trackTaxExemptionSubmitted(metadata: TaxExemptionSubmittedMetadata): void {
+    this.dispatch((provider) => provider.trackTaxExemptionSubmitted?.(metadata))
+  }
+
+  trackTaxExemptionUploadFailed(
+    metadata: TaxExemptionUploadFailedMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackTaxExemptionUploadFailed?.(metadata)
+    )
+  }
+
+  trackAutoTopUpSkipShown(metadata: AutoTopUpSkipShownMetadata): void {
+    this.dispatch((provider) => provider.trackAutoTopUpSkipShown?.(metadata))
+  }
+
+  trackAutoTopUpSkipRecoveryClicked(
+    metadata: AutoTopUpSkipRecoveryClickedMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackAutoTopUpSkipRecoveryClicked?.(metadata)
     )
   }
 
@@ -827,5 +902,9 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackFetchStatusRetry(metadata: FetchStatusRetryMetadata): void {
     this.dispatch((provider) => provider.trackFetchStatusRetry?.(metadata))
+  }
+
+  trackUnroutableJobFrame(metadata: UnroutableJobFrameMetadata): void {
+    this.dispatch((provider) => provider.trackUnroutableJobFrame?.(metadata))
   }
 }

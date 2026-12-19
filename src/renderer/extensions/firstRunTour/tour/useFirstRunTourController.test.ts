@@ -8,6 +8,10 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { DetachedWindowAPI } from 'happy-dom'
+import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref, computed } from 'vue'
 import type { EffectScope, Ref } from 'vue'
@@ -30,6 +34,18 @@ const OTHER_WORKFLOW = fromPartial<
 const INTRO_PREVIEW_MS = 500
 const OFFLINE_GRACE_MS = 20_000
 const ACCEPT_DEADLINE_MS = 15_000
+
+const promptRefusal = {
+  type: 'prompt_outputs_failed_validation',
+  message: 'Prompt outputs failed validation',
+  details: ''
+}
+
+function viewNewRootGraph(): RootGraphId {
+  const graph = createTestRootGraph()
+  useCanvasStore().currentGraph = graph
+  return toRootGraphId(graph.id)
+}
 
 const mocks = vi.hoisted(() => {
   return {
@@ -246,8 +262,6 @@ describe('useFirstRunTourController', () => {
     mocks.canRunWorkflows = ref(true)
     mocks.workflowStatus.value = new Map()
     useExecutionStore().queuedJobs = {}
-    Object.assign(useExecutionErrorStore(), { hasNodeError: false })
-    Object.assign(useExecutionErrorStore(), { hasPromptError: false })
     useWorkflowStore().activeWorkflow = null
     useCanvasStore().linearMode = false
     useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
@@ -421,15 +435,15 @@ describe('useFirstRunTourController', () => {
 
     it('cancels before starting when its caller becomes ineligible', async () => {
       useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
-      let cancelled = false
+      let canceled = false
       const controller = await freshController()
 
       const starting = controller.beginTour(
         'image_z_image_turbo',
-        () => cancelled
+        () => canceled
       )
       await vi.advanceTimersByTimeAsync(0)
-      cancelled = true
+      canceled = true
       await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS)
 
       await expect(starting).resolves.toBe(false)
@@ -487,14 +501,14 @@ describe('useFirstRunTourController', () => {
             finishRendererSetup = () => resolve({ status: 'saved' })
           })
       )
-      let cancelled = false
+      let canceled = false
 
       const starting = controller.beginTour(
         'image_z_image_turbo',
-        () => cancelled
+        () => canceled
       )
       await vi.advanceTimersByTimeAsync(0)
-      cancelled = true
+      canceled = true
       assert.exists(finishRendererSetup)
       finishRendererSetup()
 
@@ -519,10 +533,10 @@ describe('useFirstRunTourController', () => {
       )
       await vi.advanceTimersByTimeAsync(0)
       accountAIsStale = true
-      const cancelling = controller.cancelPendingStart()
+      const canceling = controller.cancelPendingStart()
       finishRendererSetup()
       await expect(accountAStart).resolves.toBe(false)
-      await cancelling
+      await canceling
 
       expect(useSettingStore().settingValues['Comfy.VueNodes.Enabled']).toBe(
         false
@@ -541,12 +555,12 @@ describe('useFirstRunTourController', () => {
       )
       await vi.advanceTimersByTimeAsync(0)
       accountAIsStale = true
-      const cancelling = controller.cancelPendingStart()
+      const canceling = controller.cancelPendingStart()
 
       expect(useOnboardingTourStore().activeTour).toBeNull()
       finishRendererSetup()
       await expect(accountAStart).resolves.toBe(false)
-      await cancelling
+      await canceling
     })
 
     it('transfers a pending renderer enable to the next handoff for cleanup', async () => {
@@ -592,11 +606,11 @@ describe('useFirstRunTourController', () => {
       )
       await vi.advanceTimersByTimeAsync(0)
       accountAIsStale = true
-      const cancelling = controller.cancelPendingStart()
+      const canceling = controller.cancelPendingStart()
       const accountBStart = controller.beginTour('image_z_image_turbo')
       finishRendererSetup()
       await expect(accountAStart).resolves.toBe(false)
-      await cancelling
+      await canceling
 
       await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS)
       await expect(accountBStart).resolves.toBe(true)
@@ -625,12 +639,12 @@ describe('useFirstRunTourController', () => {
         () => accountBIsStale
       )
       accountBIsStale = true
-      const cancelling = controller.cancelPendingStart()
+      const canceling = controller.cancelPendingStart()
       finishRendererSetup()
 
       await expect(accountAStart).resolves.toBe(false)
       await expect(accountBStart).resolves.toBe(false)
-      await cancelling
+      await canceling
       expect(useSettingStore().settingValues['Comfy.VueNodes.Enabled']).toBe(
         false
       )
@@ -1023,11 +1037,12 @@ describe('useFirstRunTourController', () => {
     // still be able to end the run while the stale `running` sits there.
     it('gives up on a stagnated job that leaves an error and a stale status', async () => {
       await tourOnRunStep()
+      const rootGraphId = viewNewRootGraph()
       mountRunButton('queue-button', () => {}).click()
       await acceptRun(TOUR_WORKFLOW)
       await finishRun(TOUR_WORKFLOW, 'running')
 
-      Object.assign(useExecutionErrorStore(), { hasPromptError: true })
+      useExecutionErrorStore().recordPromptError(rootGraphId, promptRefusal)
       await removeRun()
 
       expect(
@@ -1194,9 +1209,12 @@ describe('useFirstRunTourController', () => {
 
     it('gives up on a run the queue refused', async () => {
       await tourOnRunStep()
+      const rootGraphId = viewNewRootGraph()
       mountRunButton('queue-button', () => {}).click()
 
-      Object.assign(useExecutionErrorStore(), { hasNodeError: true })
+      useExecutionErrorStore().recordNodeErrors(rootGraphId, {
+        '1': nodeError([validationError('required_input_missing', 'model')])
+      })
       await nextTick()
 
       expect(
@@ -1207,9 +1225,10 @@ describe('useFirstRunTourController', () => {
 
     it('gives up on a run the validator refused before it reached a node', async () => {
       await tourOnRunStep()
+      const rootGraphId = viewNewRootGraph()
       mountRunButton('queue-button', () => {}).click()
 
-      Object.assign(useExecutionErrorStore(), { hasPromptError: true })
+      useExecutionErrorStore().recordPromptError(rootGraphId, promptRefusal)
       await nextTick()
 
       expect(
@@ -1220,8 +1239,9 @@ describe('useFirstRunTourController', () => {
 
     it('leaves errors alone until the tour has run something', async () => {
       await tourOnRunStep()
+      const rootGraphId = viewNewRootGraph()
 
-      Object.assign(useExecutionErrorStore(), { hasPromptError: true })
+      useExecutionErrorStore().recordPromptError(rootGraphId, promptRefusal)
       await nextTick()
 
       expect(

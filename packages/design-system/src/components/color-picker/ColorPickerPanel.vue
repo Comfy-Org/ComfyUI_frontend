@@ -6,7 +6,7 @@
       :saturation="hsva.s"
       :value="hsva.v"
       :hue="hsva.h"
-      :aria-label="saturationBrightnessLabel"
+      :aria-label="saturationValueLabel"
       @update="updateSaturationValue"
     />
     <ColorPickerSlider v-model="hsva.h" type="hue" :aria-label="hueLabel" />
@@ -16,7 +16,7 @@
       type="alpha"
       :hue="hsva.h"
       :saturation="hsva.s"
-      :brightness="hsva.v"
+      :hsv-value="hsva.v"
       :aria-label="alphaLabel"
     />
     <div class="flex items-center gap-1">
@@ -92,7 +92,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, toRef } from 'vue'
+import { computed } from 'vue'
 
 import Select from '@comfyorg/design-system/select/Select'
 import SelectContent from '@comfyorg/design-system/select/SelectContent'
@@ -114,9 +114,8 @@ const {
   redLabel,
   greenLabel,
   blueLabel,
-  saturationBrightnessLabel,
-  formatLabel,
-  colorValue
+  saturationValueLabel,
+  formatLabel
 } = defineProps<{
   alpha?: boolean
   hexLabel: string
@@ -126,9 +125,8 @@ const {
   redLabel: string
   greenLabel: string
   blueLabel: string
-  saturationBrightnessLabel: string
+  saturationValueLabel: string
   formatLabel: string
-  colorValue?: string
 }>()
 
 const hsva = defineModel<HSVA>('hsva', { required: true })
@@ -146,12 +144,5 @@ function updateSaturationValue(saturation: number, value: number) {
   hsva.value = { ...hsva.value, s: saturation, v: value }
 }
 
-const {
-  hex,
-  rgb,
-  alpha: alphaField
-} = useColorPicker(
-  hsva,
-  toRef(() => colorValue)
-)
+const { hex, rgb, alpha: alphaField } = useColorPicker(hsva)
 </script>

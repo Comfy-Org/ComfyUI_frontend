@@ -61,57 +61,37 @@ test.describe('Agent chat history rename', { tag: '@cloud' }, () => {
       exact: true
     })
     await expect(openButton).toBeVisible()
-    await new AgentPanel(page).open()
+    const agentPanel = new AgentPanel(page)
+    await agentPanel.open()
 
-    // Staged: the docked shell renders immediately, the async root arrives
-    // after its chunk. Asserting the shell first keeps a later failure
-    // attributable to the root rather than to the dock.
     await expect(page.getByTestId('docked-agent-panel')).toBeVisible()
-    // The mounted shell is workbench/extensions/agent/AgentPanelRoot.vue, which
-    // carries only id="agent-panel-root"; the data-testid is on the unmounted
-    // components/agent/ stub. My first version used getByTestId here, which can
-    // never match - the 5s timeout was a symptom, not the cause.
     await expect(page.locator('#agent-panel-root')).toBeVisible({
       timeout: PANEL_MOUNT_TIMEOUT
     })
 
     await page.getByRole('button', { name: SHOW_HISTORY_LABEL }).click()
 
-    // Positive anchor: the seeded row rendered, so a later absence means the
-    // editor was torn down, not that history was empty all along. If THIS
-    // line is what fails, the /agent/threads mock is wrong and the run says
-    // nothing about the focus race.
-    const row = page.getByText(SEEDED_TITLE)
+    const row = agentPanel.historyRecentRegion.getByText(SEEDED_TITLE)
     await expect(row).toBeVisible()
 
-    await page.getByRole('button', { name: CHAT_OPTIONS_LABEL }).click()
+    await agentPanel.historyRecentRegion
+      .getByRole('button', { name: CHAT_OPTIONS_LABEL })
+      .click()
     const renameItem = page.getByRole('menuitem', { name: RENAME_LABEL })
     await expect(renameItem).toBeVisible()
     await renameItem.click()
 
-    // THE ORDERING THAT MAKES THIS TEST BITE.
-    // reka-ui restores focus to the trigger as part of closing the menu. If we
-    // asserted immediately after the click we would sample focus BEFORE that
-    // restore and pass on a broken build. So: wait for the menu to actually be
-    // gone - that is the close completing, which is when the restore runs - and
-    // only then sample. No fixed timeout: the detachment IS the signal.
     await expect(renameItem).toHaveCount(0)
 
     const editor = page.getByRole('textbox', { name: RENAME_LABEL })
-
-    // (1) still mounted. cancelRename() (ChatHistoryScreen.vue, @blur)
-    // unmounts the editor, so a stolen focus shows up here first.
     await expect(editor).toBeVisible()
-
-    // (2) focus is on the editor, not the trigger it was restored to.
     await expect(editor).toBeFocused()
 
-    // (3) the editor is actually usable, not merely present: typing lands in
-    // it and Enter commits. Guards a "fix" that keeps the input mounted but
-    // leaves it inert.
     await editor.fill('Renamed by fence')
     await editor.press('Enter')
-    await expect(page.getByText('Renamed by fence')).toBeVisible()
+    await expect(
+      agentPanel.historyRecentRegion.getByText('Renamed by fence')
+    ).toBeVisible()
     await expect(editor).toHaveCount(0)
   })
 })
