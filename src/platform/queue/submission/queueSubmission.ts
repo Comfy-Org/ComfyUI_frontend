@@ -92,7 +92,8 @@ import {
   collectAllNodes,
   forEachNode,
   getExecutionIdByNode,
-  isExecutionPathActive
+  isExecutionPathActive,
+  mapUniqueNodes
 } from '@/utils/graphTraversalUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 
@@ -498,7 +499,8 @@ export class QueueSubmission {
             }
           }
 
-          const queuedNodes = collectAllNodes(queueingGraph)
+          // Shared definitions own one set of widgets across all instances.
+          const queuedNodes = mapUniqueNodes(queueingGraph, (node) => node)
 
           forEachNode(queueingGraph, (node) => {
             for (const widget of node.widgets ?? []) {
