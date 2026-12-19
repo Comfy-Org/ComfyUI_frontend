@@ -76,6 +76,11 @@ describe('discoverSso', () => {
       expected: { kind: 'sso', required: true }
     },
     {
+      name: 'an SSO domain without the name an older ingest sends',
+      response: () => json(200, { sso: true, organization_name: 'Acme' }),
+      expected: { kind: 'sso', required: true }
+    },
+    {
       name: 'an organization in optional mode only offers SSO',
       response: () => json(200, { sso: true, required: false }),
       expected: { kind: 'sso', required: false }

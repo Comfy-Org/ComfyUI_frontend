@@ -116,6 +116,9 @@ import type {
   PaymentRecoveryClickedMetadata,
   BillingAddressCorrectionMetadata,
   BillingAddressReturnedMetadata,
+  TaxExemptionStatusMetadata,
+  TaxExemptionSubmittedMetadata,
+  TaxExemptionUploadFailedMetadata,
   BillingAddressSessionFailedMetadata,
   AutoTopUpSkipRecoveryClickedMetadata,
   AutoTopUpSkipShownMetadata,
@@ -692,6 +695,24 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
       TelemetryEvents.BILLING_ADDRESS_CORRECTION_RETURNED,
       metadata
     )
+  }
+
+  trackTaxExemptionViewed(metadata: TaxExemptionStatusMetadata): void {
+    this.trackEvent(TelemetryEvents.TAX_EXEMPTION_VIEWED, metadata)
+  }
+
+  trackTaxExemptionUploadOpened(metadata: TaxExemptionStatusMetadata): void {
+    this.trackEvent(TelemetryEvents.TAX_EXEMPTION_UPLOAD_OPENED, metadata)
+  }
+
+  trackTaxExemptionSubmitted(metadata: TaxExemptionSubmittedMetadata): void {
+    this.trackEvent(TelemetryEvents.TAX_EXEMPTION_SUBMITTED, metadata)
+  }
+
+  trackTaxExemptionUploadFailed(
+    metadata: TaxExemptionUploadFailedMetadata
+  ): void {
+    this.trackEvent(TelemetryEvents.TAX_EXEMPTION_UPLOAD_FAILED, metadata)
   }
 
   trackAutoTopUpSkipShown(metadata: AutoTopUpSkipShownMetadata): void {

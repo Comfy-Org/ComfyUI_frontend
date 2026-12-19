@@ -93,6 +93,9 @@ import type {
   PaymentRecoveryClickedMetadata,
   BillingAddressCorrectionMetadata,
   BillingAddressReturnedMetadata,
+  TaxExemptionStatusMetadata,
+  TaxExemptionSubmittedMetadata,
+  TaxExemptionUploadFailedMetadata,
   BillingAddressSessionFailedMetadata,
   AutoTopUpSkipRecoveryClickedMetadata,
   AutoTopUpSkipShownMetadata,
@@ -305,6 +308,28 @@ export class TelemetryRegistry implements TelemetryDispatcher {
   ): void {
     this.dispatch((provider) =>
       provider.trackBillingAddressCorrectionReturned?.(metadata)
+    )
+  }
+
+  trackTaxExemptionViewed(metadata: TaxExemptionStatusMetadata): void {
+    this.dispatch((provider) => provider.trackTaxExemptionViewed?.(metadata))
+  }
+
+  trackTaxExemptionUploadOpened(metadata: TaxExemptionStatusMetadata): void {
+    this.dispatch((provider) =>
+      provider.trackTaxExemptionUploadOpened?.(metadata)
+    )
+  }
+
+  trackTaxExemptionSubmitted(metadata: TaxExemptionSubmittedMetadata): void {
+    this.dispatch((provider) => provider.trackTaxExemptionSubmitted?.(metadata))
+  }
+
+  trackTaxExemptionUploadFailed(
+    metadata: TaxExemptionUploadFailedMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackTaxExemptionUploadFailed?.(metadata)
     )
   }
 
