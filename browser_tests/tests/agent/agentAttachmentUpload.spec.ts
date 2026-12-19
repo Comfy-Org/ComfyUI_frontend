@@ -1,4 +1,4 @@
-import { truncate, writeFile } from 'node:fs/promises'
+import { truncate, unlink, writeFile } from 'node:fs/promises'
 
 import { expect } from '@playwright/test'
 import type { Route } from '@playwright/test'
@@ -178,6 +178,47 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
       await expect(agentPanel.composer).toHaveText(draft)
       await expect(agentPanel.sendButton).toBeEnabled()
       expect(await readFailures.jsonValue()).not.toContain('NotReadableError')
+    }
+  )
+
+  test(
+    'an attachment deleted after it was picked explains how to retry',
+    {
+      annotation: {
+        type: 'regression',
+        description: 'https://comfy-org.sentry.io/issues/7907896481/'
+      }
+    },
+    async ({ comfyPage, agentPanel }, testInfo) => {
+      const fileName = 'vanished.png'
+      const path = testInfo.outputPath(fileName)
+      const draft = 'Keep this draft'
+      await writeFile(path, 'image bytes')
+      await agentPanel.open()
+      await agentPanel.composer.fill(draft)
+
+      await agentPanel.fileInput.evaluate((input) => {
+        input.addEventListener(
+          'change',
+          (event) => event.stopImmediatePropagation(),
+          {
+            capture: true,
+            once: true
+          }
+        )
+      })
+      await agentPanel.fileInput.setInputFiles(path)
+      await unlink(path)
+      await agentPanel.fileInput.dispatchEvent('change')
+
+      await expect(
+        comfyPage.toast.withText(
+          enMessages.agent.attachmentUnreadable.replace('{name}', fileName)
+        )
+      ).toBeVisible()
+      await expect(agentPanel.attachmentChip(fileName)).toHaveCount(0)
+      await expect(agentPanel.composer).toHaveText(draft)
+      await expect(agentPanel.sendButton).toBeEnabled()
     }
   )
 

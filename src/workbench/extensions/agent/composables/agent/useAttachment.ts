@@ -172,7 +172,6 @@ function uploadErrorDetail(
   return words.join(' ').slice(0, MAX_UPLOAD_ERROR_DETAIL_LENGTH) || undefined
 }
 
-/** Class name only, never the message: messages can carry file paths. */
 function uploadErrorName(cause: unknown): string {
   if (!(cause instanceof Error) && !(cause instanceof DOMException))
     return cause === null ? 'null' : typeof cause
