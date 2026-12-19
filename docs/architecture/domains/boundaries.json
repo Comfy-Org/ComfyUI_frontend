@@ -2022,7 +2022,8 @@
           "src/renderer/extensions/painter/**",
           "src/extensions/core/painter.ts",
           "src/lib/litegraph/src/widgets/PainterWidget.ts",
-          "src/renderer/extensions/vueNodes/widgets/composables/usePainterWidget.ts"
+          "src/renderer/extensions/vueNodes/widgets/composables/usePainterWidget.ts",
+          "src/renderer/extensions/vueNodes/widgets/composables/usePainterWidget.test.ts"
         ]
       },
       {

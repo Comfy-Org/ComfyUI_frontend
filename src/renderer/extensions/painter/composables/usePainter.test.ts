@@ -5,13 +5,8 @@ import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref, toRaw } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useToast } from '@/components/ui/toast/toastStore'
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
-import {
-  ExecutableNodeDTO,
-  LGraph,
-  LGraphNode
-} from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
@@ -21,6 +16,7 @@ import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { usePainterDraftStore } from '@/renderer/extensions/painter/painterDraftStore'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
 import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
@@ -88,8 +84,10 @@ function paintNode(): LGraphNode {
   return node
 }
 
-function executablePaintNode(): ExecutableNodeDTO {
-  return new ExecutableNodeDTO(paintNode(), [], new Map())
+function drawingIdOf(node: LGraphNode): WidgetId {
+  const graph = node.graph
+  assert.exists(graph)
+  return widgetId(graph.rootGraph.id, node.id, 'mask')
 }
 
 function widgetOf(name: string): IBaseWidget {
@@ -532,16 +530,6 @@ describe('usePainter', () => {
     })
   })
 
-  describe('registerWidgetSerialization', () => {
-    it('attaches serializeValue to the mask widget on init', () => {
-      makePaintNode([{ name: 'mask', type: 'string', value: '' }])
-
-      mountPainter()
-
-      expect(widgetOf('mask').serializeValue).toBeTypeOf('function')
-    })
-  })
-
   describe('after the graph is reloaded', () => {
     function reloadPaintNode(widgets: PaintWidgetSpec[]) {
       makePaintNode(widgets)
@@ -571,146 +559,9 @@ describe('usePainter', () => {
 
       expect(painter.brushSize.value).toBe(12)
     })
-
-    it('attaches serializeValue to the mask widget of the reloaded node', async () => {
-      makePaintNode([{ name: 'mask', type: 'string', value: '' }])
-      mountPainter()
-
-      reloadPaintNode([{ name: 'mask', type: 'string', value: '' }])
-      await nextTick()
-
-      expect(widgetOf('mask').serializeValue).toBeTypeOf('function')
-    })
   })
 
-  describe('serializeValue', () => {
-    it('returns existing modelValue when not dirty (preserves workflow-restored mask reference across WidgetPainter remount)', async () => {
-      makePaintNode([{ name: 'mask', type: 'string', value: '' }])
-
-      mountPainter(toNodeId('test-node'), 'painter/existing.png [temp]')
-
-      const result = await widgetOf('mask').serializeValue!(
-        executablePaintNode(),
-        0
-      )
-      expect(result).toBe('painter/existing.png [temp]')
-    })
-
-    it.for([
-      {
-        server: 'a server that keeps the painter subfolder',
-        subfolder: 'painter',
-        expected: 'painter/uploaded.png'
-      },
-      {
-        server: 'a server that flattens subfolders',
-        subfolder: '',
-        expected: 'uploaded.png'
-      }
-    ])(
-      'uploads the current canvas to the painter subfolder on $server, even if nothing has been painted yet',
-      async ({ subfolder, expected }) => {
-        makePaintNode([{ name: 'mask', type: 'string', value: '' }])
-
-        vi.mocked(api.fetchApi).mockResolvedValueOnce({
-          status: 200,
-          json: async () => ({ name: 'uploaded.png', subfolder, type: 'input' })
-        } as Response)
-
-        const fakeCanvas = fromPartial<HTMLCanvasElement>({
-          width: 4,
-          height: 4,
-          toBlob: (cb: BlobCallback) => cb(new Blob(['x']))
-        })
-
-        const { canvasEl } = mountPainter(toNodeId('test-node'), '')
-        canvasEl.value = fakeCanvas
-        await nextTick()
-
-        const result = await widgetOf('mask').serializeValue!(
-          executablePaintNode(),
-          0
-        )
-        expect(api.fetchApi).toHaveBeenCalledWith(
-          '/upload/image',
-          expect.objectContaining({ method: 'POST' })
-        )
-        expect(result).toBe(expected)
-
-        const [, init] = vi.mocked(api.fetchApi).mock.calls[0]
-        const body = init?.body as FormData
-        expect(body).toBeInstanceOf(FormData)
-        expect(body.get('type')).toBe('input')
-        expect(body.get('subfolder')).toBe('painter')
-      }
-    )
-
-    it('throws when the upload response is missing a name', async () => {
-      makePaintNode([{ name: 'mask', type: 'string', value: '' }])
-
-      vi.mocked(api.fetchApi).mockResolvedValueOnce({
-        status: 200,
-        json: async () => ({})
-      } as Response)
-
-      const fakeCanvas = fromPartial<HTMLCanvasElement>({
-        width: 4,
-        height: 4,
-        toBlob: (cb: BlobCallback) => cb(new Blob(['x']))
-      })
-
-      const { canvasEl } = mountPainter(toNodeId('test-node'), '')
-      canvasEl.value = fakeCanvas
-      await nextTick()
-
-      await expect(
-        widgetOf('mask').serializeValue!(executablePaintNode(), 0)
-      ).rejects.toThrow(/missing 'name'/)
-      expect(useToast().toasts).toEqual([
-        expect.objectContaining({
-          kind: 'warning',
-          title: 'painter.uploadMissingName'
-        })
-      ])
-    })
-
-    it('throws when the upload response body is not valid JSON', async () => {
-      makePaintNode([{ name: 'mask', type: 'string', value: '' }])
-
-      vi.mocked(api.fetchApi).mockResolvedValueOnce({
-        status: 200,
-        json: async () => {
-          throw new SyntaxError('Unexpected token')
-        }
-      } as unknown as Response)
-
-      const fakeCanvas = fromPartial<HTMLCanvasElement>({
-        width: 4,
-        height: 4,
-        toBlob: (cb: BlobCallback) => cb(new Blob(['x']))
-      })
-
-      const { canvasEl } = mountPainter(toNodeId('test-node'), '')
-      canvasEl.value = fakeCanvas
-      await nextTick()
-
-      await expect(
-        widgetOf('mask').serializeValue!(executablePaintNode(), 0)
-      ).rejects.toThrow(/painter\.uploadError/)
-    })
-
-    it('returns existing modelValue when canvas element is unmounted at serialize time', async () => {
-      makePaintNode([{ name: 'mask', type: 'string', value: '' }])
-
-      mountPainter(toNodeId('test-node'), 'painter/cached.png [temp]')
-
-      const result = await widgetOf('mask').serializeValue!(
-        executablePaintNode(),
-        0
-      )
-      expect(result).toBe('painter/cached.png [temp]')
-    })
-
+  describe('clearing the canvas', () => {
     it('clears the cached upload reference when the user clears the canvas', () => {
       makePaintNode([{ name: 'mask', type: 'string', value: '' }])
 
@@ -804,12 +655,6 @@ describe('usePainter', () => {
       return { ...mounted, painted, node }
     }
 
-    function drawingIdOf(node: LGraphNode): WidgetId {
-      const graph = node.graph
-      assert.exists(graph)
-      return widgetId(graph.rootGraph.id, node.id, 'mask')
-    }
-
     async function encodeAfterUndo(
       mounted: ReturnType<typeof mountWithHistory>
     ) {
@@ -828,6 +673,19 @@ describe('usePainter', () => {
       await painter.undo()
       expect(painted).toContainEqual({ width: 2, height: 2, x: 0, y: 0 })
       expect(painter.canRedo.value).toBe(true)
+    })
+
+    it('keeps the canvas an undo brings back as the drawing to send', async () => {
+      const mounted = mountWithHistory()
+      const encoded = await encodeAfterUndo(mounted)
+      const restored = new Blob(['restored'])
+
+      encoded(restored)
+
+      const draft = usePainterDraftStore().getDraft(drawingIdOf(mounted.node))
+      assert.exists(draft)
+      expect(draft.mask).toBe('')
+      await expect(draft.image).resolves.toBe(restored)
     })
 
     it('undoes a stroke by repainting only the area it covered', async () => {
@@ -1129,12 +987,25 @@ describe('usePainter', () => {
       return images
     }
 
-    function mountWithCanvas() {
-      makePaintNode([
+    const canvasHistory: WidgetHistoryScope = {
+      rootGraphId: 'canvas-root',
+      widgetId: widgetId('canvas-root', toNodeId('test-node'), 'mask')
+    }
+
+    function sizedPaintNode() {
+      return makePaintNode([
         { name: 'width', type: 'number', value: 512 },
         { name: 'height', type: 'number', value: 512 }
-      ])
-      const mounted = mountPainter()
+      ]).node
+    }
+
+    function mountWithCanvas(initialMask = '', node = sizedPaintNode()) {
+      const mounted = mountPainter(
+        toNodeId('test-node'),
+        initialMask,
+        undefined,
+        () => canvasHistory
+      )
       const createElement = document.createElement.bind(document)
       vi.spyOn(document, 'createElement').mockImplementation(
         (tagName: string, options?: ElementCreationOptions) =>
@@ -1144,7 +1015,7 @@ describe('usePainter', () => {
       )
       const main = fakeCanvas(512, 512)
       mounted.canvasEl.value = main.canvas
-      return { ...mounted, contents: main.contents }
+      return { ...mounted, node, contents: main.contents }
     }
 
     async function restoreMask(
@@ -1222,6 +1093,306 @@ describe('usePainter', () => {
       expect(contents()).toEqual([
         { image: images[1], width: 512, height: 512 }
       ])
+    })
+
+    describe('drawing not yet sent', () => {
+      function drawStroke(painter: PainterResult) {
+        painter.handlePointerDown(
+          new PointerEvent('pointerdown', {
+            button: 0,
+            clientX: 10,
+            clientY: 10
+          })
+        )
+        painter.handlePointerUp(
+          new PointerEvent('pointerup', { button: 0, clientX: 10, clientY: 10 })
+        )
+      }
+
+      function encodeCanvasAs(
+        canvasEl: { value: HTMLCanvasElement | null },
+        blob: Blob
+      ) {
+        const canvas = canvasEl.value
+        assert.exists(canvas)
+        vi.mocked(canvas.toBlob).mockImplementation((done) => done(blob))
+      }
+
+      function decodeDrawingsAs(width: number, height: number) {
+        const bitmap = fromPartial<ImageBitmap>({
+          width,
+          height,
+          close: vi.fn()
+        })
+        vi.stubGlobal(
+          'createImageBitmap',
+          vi.fn(() => Promise.resolve(bitmap))
+        )
+        return bitmap
+      }
+
+      it('saves a finished stroke as the drawing to send on top of the current mask', async () => {
+        stubImages()
+        const { painter, node, canvasEl } = mountWithCanvas(
+          'painter/base.png [input]'
+        )
+        const stroke = new Blob(['stroke'])
+        encodeCanvasAs(canvasEl, stroke)
+
+        drawStroke(painter)
+
+        const draft = usePainterDraftStore().getDraft(drawingIdOf(node))
+        assert.exists(draft)
+        expect(draft.mask).toBe('painter/base.png [input]')
+        await expect(draft.image).resolves.toBe(stroke)
+      })
+
+      it('shows the unsent drawing on a new mount instead of loading the saved mask', async () => {
+        const images = stubImages()
+        const bitmap = decodeDrawingsAs(300, 200)
+        const node = sizedPaintNode()
+        usePainterDraftStore().saveDraft(
+          drawingIdOf(node),
+          'painter/base.png [input]',
+          Promise.resolve(new Blob(['stroke']))
+        )
+
+        const { painter, contents } = mountWithCanvas(
+          'painter/base.png [input]',
+          node
+        )
+
+        await vi.waitFor(() =>
+          expect(contents()).toEqual([
+            { image: bitmap, width: 300, height: 200 }
+          ])
+        )
+        expect(painter.canvasWidth.value).toBe(300)
+        expect(painter.canvasHeight.value).toBe(200)
+        expect(images).toEqual([])
+      })
+
+      it('keeps the unsent drawing when restoring it resizes the canvas', async () => {
+        stubImages()
+        const bitmap = decodeDrawingsAs(300, 200)
+        const node = sizedPaintNode()
+        const saved = Promise.resolve(new Blob(['stroke']))
+        usePainterDraftStore().saveDraft(
+          drawingIdOf(node),
+          'painter/base.png [input]',
+          saved
+        )
+
+        const { contents } = mountWithCanvas('painter/base.png [input]', node)
+        await vi.waitFor(() =>
+          expect(contents()).toEqual([
+            { image: bitmap, width: 300, height: 200 }
+          ])
+        )
+        await nextTick()
+
+        expect(usePainterDraftStore().getDraft(drawingIdOf(node))?.image).toBe(
+          saved
+        )
+      })
+
+      it('ignores a stroke started while the unsent drawing is still being restored', async () => {
+        stubImages()
+        const bitmap = fromPartial<ImageBitmap>({
+          width: 512,
+          height: 512,
+          close: vi.fn()
+        })
+        let finishDecode!: (decoded: ImageBitmap) => void
+        const decode = vi.fn(
+          () =>
+            new Promise<ImageBitmap>((resolve) => {
+              finishDecode = resolve
+            })
+        )
+        vi.stubGlobal('createImageBitmap', decode)
+        const node = sizedPaintNode()
+        const saved = Promise.resolve(new Blob(['stroke']))
+        usePainterDraftStore().saveDraft(
+          drawingIdOf(node),
+          'painter/base.png [input]',
+          saved
+        )
+        const { painter, canvasEl, contents } = mountWithCanvas(
+          'painter/base.png [input]',
+          node
+        )
+        encodeCanvasAs(canvasEl, new Blob(['stroke on a blank canvas']))
+        await vi.waitFor(() => expect(decode).toHaveBeenCalled())
+
+        drawStroke(painter)
+        finishDecode(bitmap)
+
+        await vi.waitFor(() =>
+          expect(contents()).toEqual([
+            { image: bitmap, width: 512, height: 512 }
+          ])
+        )
+        expect(usePainterDraftStore().getDraft(drawingIdOf(node))?.image).toBe(
+          saved
+        )
+      })
+
+      it('sends the resized canvas instead of the drawing saved before the resize', async () => {
+        const { painter, node, canvasEl } = mountWithCanvas()
+        encodeCanvasAs(canvasEl, new Blob(['512 wide stroke']))
+        drawStroke(painter)
+        const cropped = new Blob(['256 wide stroke'])
+        encodeCanvasAs(canvasEl, cropped)
+
+        painter.canvasWidth.value = 256
+        await nextTick()
+
+        expect(canvasEl.value?.width).toBe(256)
+        const draft = usePainterDraftStore().getDraft(drawingIdOf(node))
+        assert.exists(draft)
+        await expect(draft.image).resolves.toBe(cropped)
+      })
+
+      it('saves no drawing to send when a painter without one is resized', async () => {
+        const { painter, node } = mountWithCanvas()
+
+        painter.canvasWidth.value = 256
+        await nextTick()
+
+        expect(
+          usePainterDraftStore().getDraft(drawingIdOf(node))
+        ).toBeUndefined()
+      })
+
+      it('loads the saved mask and drops a drawing made on top of another mask', () => {
+        const images = stubImages()
+        const node = sizedPaintNode()
+        const drafts = usePainterDraftStore()
+        drafts.saveDraft(
+          drawingIdOf(node),
+          'painter/old.png [input]',
+          Promise.resolve(new Blob(['stroke']))
+        )
+
+        const { contents } = mountWithCanvas('painter/new.png [input]', node)
+        images[0].onload()
+
+        expect(drafts.getDraft(drawingIdOf(node))).toBeUndefined()
+        expect(contents()).toEqual([
+          { image: images[0], width: 512, height: 512 }
+        ])
+      })
+
+      it('loads the saved mask when the unsent drawing cannot be decoded', async () => {
+        const images = stubImages()
+        vi.stubGlobal(
+          'createImageBitmap',
+          vi.fn(() => Promise.reject(new Error('corrupt drawing')))
+        )
+        const node = sizedPaintNode()
+        usePainterDraftStore().saveDraft(
+          drawingIdOf(node),
+          'painter/base.png [input]',
+          Promise.resolve(new Blob(['stroke']))
+        )
+
+        const { contents } = mountWithCanvas('painter/base.png [input]', node)
+        await vi.waitFor(() => expect(images).toHaveLength(1))
+        images[0].onload()
+
+        expect(contents()).toEqual([
+          { image: images[0], width: 512, height: 512 }
+        ])
+      })
+
+      it('forgets the unsent drawing when the canvas is cleared', () => {
+        const { painter, node, canvasEl } = mountWithCanvas()
+        encodeCanvasAs(canvasEl, new Blob(['stroke']))
+        drawStroke(painter)
+
+        painter.handleClear()
+
+        expect(
+          usePainterDraftStore().getDraft(drawingIdOf(node))
+        ).toBeUndefined()
+      })
+
+      function startStroke(painter: PainterResult) {
+        painter.handlePointerDown(
+          new PointerEvent('pointerdown', {
+            button: 0,
+            clientX: 10,
+            clientY: 10
+          })
+        )
+      }
+
+      it('saves the stroke in progress as the drawing to send when a run captures it', async () => {
+        const { painter, node, canvasEl } = mountWithCanvas()
+        const drafts = usePainterDraftStore()
+        const inProgress = new Blob(['stroke in progress'])
+        encodeCanvasAs(canvasEl, inProgress)
+        startStroke(painter)
+
+        drafts.captureLiveDrawing(drawingIdOf(node))
+
+        const captured = drafts.getDraft(drawingIdOf(node))
+        assert.exists(captured)
+        await expect(captured.image).resolves.toBe(inProgress)
+
+        const finished = new Blob(['finished stroke'])
+        encodeCanvasAs(canvasEl, finished)
+        painter.handlePointerUp(
+          new PointerEvent('pointerup', { button: 0, clientX: 10, clientY: 10 })
+        )
+
+        await expect(drafts.getDraft(drawingIdOf(node))?.image).resolves.toBe(
+          finished
+        )
+        expect(painter.canUndo.value).toBe(true)
+      })
+
+      it('saves nothing when a run captures a painter with no stroke in progress', () => {
+        const { node, canvasEl } = mountWithCanvas()
+        encodeCanvasAs(canvasEl, new Blob(['blank canvas']))
+        const drafts = usePainterDraftStore()
+
+        drafts.captureLiveDrawing(drawingIdOf(node))
+
+        expect(drafts.getDraft(drawingIdOf(node))).toBeUndefined()
+      })
+
+      it('saves nothing when a run captures a painter unmounted mid-stroke', () => {
+        const { painter, node, canvasEl, unmount } = mountWithCanvas()
+        encodeCanvasAs(canvasEl, new Blob(['stroke in progress']))
+        startStroke(painter)
+        unmount()
+        const drafts = usePainterDraftStore()
+
+        drafts.captureLiveDrawing(drawingIdOf(node))
+
+        expect(drafts.getDraft(drawingIdOf(node))).toBeUndefined()
+      })
+
+      it('keeps the canvas and its undo history when a run stores the drawing', async () => {
+        const images = stubImages()
+        const { painter, node, canvasEl, modelValue, contents } =
+          mountWithCanvas()
+        encodeCanvasAs(canvasEl, new Blob(['stroke']))
+        drawStroke(painter)
+        const drafts = usePainterDraftStore()
+        const draft = drafts.getDraft(drawingIdOf(node))
+        assert.exists(draft)
+
+        drafts.markUploaded(drawingIdOf(node), draft, 'painter/uploaded.png')
+        modelValue.value = 'painter/uploaded.png'
+        await nextTick()
+
+        expect(images).toEqual([])
+        expect(contents().map(({ image }) => image)).toContain('brush stroke')
+        expect(painter.canUndo.value).toBe(true)
+      })
     })
   })
 
