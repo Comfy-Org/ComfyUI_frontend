@@ -51,6 +51,154 @@ const JUNE_28_2027 = '2027-06-28T00:00:00.000Z'
 const PRICED_AT = '2026-07-10T09:30:00.000Z'
 
 describe('buildSummaryLedger', () => {
+  it('withholds a zero charge and the previous renewal while a new address is pending', () => {
+    const quote = previewOf({
+      transition_type: 'new_subscription',
+      automatic_tax: true,
+      tax_cents: 0,
+      amount_due_cents: 0,
+      renewal_amount_cents: 2173,
+      renewal_at: JULY_28
+    })
+    const pending = buildSummaryLedger(
+      quote,
+      { workspace: undefined, tierName: (tier) => tier, t, locale: 'en' },
+      false
+    )
+    expect(pending.total).toBe('Pending tax calculation')
+    expect(pending.tax).toBe('Pending tax calculation')
+    expect(pending.headline).toEqual({
+      amount: '$28',
+      currency: 'USD',
+      rate: '/ mo'
+    })
+    expect(pending.trailing).toEqual([])
+    expect(ledgerOf(quote).trailing).toContainEqual(
+      expect.stringContaining("You won't be charged today.")
+    )
+  })
+
+  it.for([
+    {
+      plan: planOf('CREATOR', 'ANNUAL', 33_600, {
+        list_price_cents: 42_000,
+        monthly_price_cents: 2_800,
+        monthly_list_price_cents: 3_500
+      }),
+      planDiscount: 8_400,
+      tax: 2_400,
+      due: 30_400,
+      item: '$420.00',
+      monthly: '$28',
+      deduction: '−$84.00',
+      headline: '$336',
+      taxAmount: '$24.00',
+      total: '$304.00'
+    },
+    {
+      plan: planOf('TEAM', 'ANNUAL', 756_000, {
+        slug: 'team_per_credit_annual',
+        list_price_cents: 840_000,
+        monthly_price_cents: 63_000,
+        monthly_list_price_cents: 70_000
+      }),
+      planDiscount: 84_000,
+      tax: 60_192,
+      due: 810_592,
+      item: '$8,400.00',
+      monthly: '$630',
+      deduction: '−$840.00',
+      headline: '$7,560',
+      taxAmount: '$601.92',
+      total: '$8,105.92'
+    }
+  ])(
+    'deducts the plan coupon once from the taxable $plan.tier invoice subtotal',
+    (example) => {
+      const summary = ledgerOf({
+        new_plan: example.plan,
+        automatic_tax: true,
+        subtotal_cents: example.plan.list_price_cents,
+        discounts: [
+          {
+            kind: 'plan',
+            code: 'annual',
+            amount_off_cents: example.planDiscount
+          },
+          { kind: 'promotion', code: 'WELCOME', amount_off_cents: 3_600 }
+        ],
+        promotion_code: 'WELCOME',
+        balance_applied_cents: 2_000,
+        tax_cents: example.tax,
+        amount_due_cents: example.due,
+        cost_today_cents: example.due
+      })
+      expect(summary.items).toMatchObject([
+        { amount: example.item, comparedRate: { amount: example.monthly } }
+      ])
+      expect(summary.headline).toEqual({
+        amount: example.headline,
+        currency: 'USD',
+        rate: '/ yr'
+      })
+      expect(summary.subtotal).toBe(example.item)
+      expect(summary.discounts.map((row) => row.amount)).toEqual([
+        example.deduction,
+        '−$36.00'
+      ])
+      expect(summary.balance?.amount).toBe('−$20.00')
+      expect(summary.tax).toBe(example.taxAmount)
+      expect(summary.total).toBe(example.total)
+    }
+  )
+
+  it('shows the plan price for all seats before tax, promo and account credit', () => {
+    const summary = ledgerOf({
+      new_plan: planOf('TEAM', 'MONTHLY', 3500, {
+        seat_summary: {
+          seat_count: 2,
+          total_cost_cents: 7000,
+          total_credits_cents: 14000
+        }
+      }),
+      automatic_tax: true,
+      subtotal_cents: 7000,
+      discounts: [{ kind: 'promotion', code: 'SAVE', amount_off_cents: 1000 }],
+      tax_cents: 518,
+      balance_applied_cents: 2000,
+      amount_due_cents: 4518,
+      renewal_amount_cents: 7604
+    })
+    expect(summary.headline).toEqual({
+      amount: '$70',
+      currency: 'USD',
+      rate: '/ mo'
+    })
+    expect(summary.tax).toBe('$5.18')
+    expect(summary.total).toBe('$45.18')
+  })
+
+  it('keeps an unnamed plan discount separate from promotional credit and zero tax', () => {
+    const summary = ledgerOf({
+      transition_type: 'new_subscription',
+      automatic_tax: true,
+      tax_cents: 0,
+      subtotal_cents: 2000,
+      amount_due_cents: 1400,
+      discounts: [
+        { kind: 'plan', code: 'annual', amount_off_cents: 400 },
+        { kind: 'promotion', code: 'SALE', amount_off_cents: 200 }
+      ]
+    })
+    expect(summary.discounts.map((discount) => discount.label)).toEqual([
+      'Plan discount',
+      'Promo code'
+    ])
+    expect(summary.subtotal).toBe('$20.00')
+    expect(summary.tax).toBe('$0.00')
+    expect(summary.total).toBe('$14.00')
+  })
+
   it.for<{
     name: string
     quote: Partial<SubscriptionPreview>

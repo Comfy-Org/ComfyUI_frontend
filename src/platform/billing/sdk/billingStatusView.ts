@@ -38,11 +38,7 @@ function projectRenewalInvoice(
 ): RenewalInvoice | undefined {
   const amount_due = asSafeNumber(invoice.amount_due)
   if (amount_due === undefined) return undefined
-  return {
-    ...invoice,
-    amount_due,
-    hosted_invoice_url: invoice.hosted_invoice_url ?? ''
-  }
+  return { ...invoice, amount_due }
 }
 
 function projectPeriodCreditGrant({

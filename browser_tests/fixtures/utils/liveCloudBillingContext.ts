@@ -1,8 +1,5 @@
-import {
-  zBillingStatusResponse,
-  zRenewalInvoice
-} from '@comfyorg/ingest-types/zod'
-import type { BrowserContext, Page, Route } from '@playwright/test'
+import { zBillingStatusResponse } from '@comfyorg/ingest-types/zod'
+import type { BrowserContext, Page, Request, Route } from '@playwright/test'
 
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import type { LiveCloudBillingConfig } from '@e2e/fixtures/utils/liveCloudBillingConfig'
@@ -19,6 +16,34 @@ function needsCloudRewrite(url: URL, config: LiveCloudBillingConfig): boolean {
     url.origin === config.PLAYWRIGHT_TEST_URL &&
     config.PLAYWRIGHT_TEST_URL !== config.PLAYWRIGHT_SETUP_API_URL &&
     /^\/(api|internal)(\/|$)/.test(url.pathname)
+  )
+}
+
+function cloudTarget(url: URL, config: LiveCloudBillingConfig): URL {
+  return needsCloudRewrite(url, config)
+    ? new URL(url.pathname + url.search, config.PLAYWRIGHT_SETUP_API_URL)
+    : url
+}
+
+export function getLiveCloudMutationViolation(
+  request: Request,
+  origins: ReadonlySet<string>,
+  config: LiveCloudBillingConfig
+): string | undefined {
+  const url = new URL(request.url())
+  if (
+    !origins.has(url.origin) ||
+    isLiveCloudMutationAllowed(
+      cloudTarget(url, config),
+      request.method(),
+      config
+    )
+  )
+    return undefined
+  return getBlockedWriteViolation(
+    url,
+    request.method(),
+    config.PLAYWRIGHT_TEST_URL
   )
 }
 
@@ -58,26 +83,18 @@ export async function installLiveCloudBillingRouting(
       await route.abort('blockedbyclient')
       return
     }
-    const isCloudProxyRequest = needsCloudRewrite(url, config)
-    const targetUrl = isCloudProxyRequest
-      ? new URL(url.pathname + url.search, config.PLAYWRIGHT_SETUP_API_URL)
-      : url
-    if (
-      networkPolicy.origins.has(url.origin) &&
-      !isLiveCloudMutationAllowed(targetUrl, request.method(), config)
-    ) {
-      networkPolicy.unexpected.add(
-        getBlockedWriteViolation(
-          url,
-          request.method(),
-          config.PLAYWRIGHT_TEST_URL
-        )
-      )
+    const mutationViolation = getLiveCloudMutationViolation(
+      request,
+      networkPolicy.origins,
+      config
+    )
+    if (mutationViolation) {
+      networkPolicy.unexpected.add(mutationViolation)
       await route.abort('blockedbyclient')
       return
     }
-    if (isCloudProxyRequest) {
-      await resendToCloud(route, targetUrl, () => testEnded)
+    if (needsCloudRewrite(url, config)) {
+      await resendToCloud(route, cloudTarget(url, config), () => testEnded)
       return
     }
     await route.fallback()
@@ -110,11 +127,5 @@ export async function signInToLiveCloud(page: Page) {
     ),
     page.getByRole('button', { name: 'Sign in', exact: true }).click()
   ])
-  zBillingStatusResponse
-    .extend({
-      renewal_invoice: zRenewalInvoice
-        .partial({ hosted_invoice_url: true })
-        .optional()
-    })
-    .parse(await response.json())
+  zBillingStatusResponse.parse(await response.json())
 }

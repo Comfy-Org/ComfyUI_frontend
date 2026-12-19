@@ -218,6 +218,8 @@ export type AddCreditsAutoTopUpOffer =
       readonly kind: 'checkbox'
       readonly rules: AutoTopUpRules
       readonly defaultCard: AutoTopUpDefaultCard | null
+      /** Billing served that the monthly limit includes tax; absent reads as no. */
+      readonly limitIncludesTax?: boolean
     }
 
 export interface AddCreditsAutoTopUpFacts {

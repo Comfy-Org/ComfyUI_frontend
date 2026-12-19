@@ -47,6 +47,9 @@
   "Comfy_Canvas_CopySelected": {
     "label": "复制"
   },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "画布循环切换连线可见性"
+  },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "删除选定的项目"
   },
@@ -88,6 +91,9 @@
   },
   "Comfy_Canvas_SelectAll": {
     "label": "全选"
+  },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "将所选节点的输出转换为命名连线"
   },
   "Comfy_Canvas_ShowSelectedLinks": {
     "label": "显示选中的连线"

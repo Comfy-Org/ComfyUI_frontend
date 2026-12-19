@@ -29,6 +29,7 @@ export const ADD_CREDITS_COPY = {
   credits: '{credits} credits',
   creditsUnavailable: '— credits',
   paidAtCheckout: '{amount}, paid at checkout',
+  plusTaxAtCheckout: '{amount} plus tax at checkout',
   continue: 'Continue',
   opening: 'Opening…',
   'processing.title': 'A {amount} payment is still processing',
@@ -47,8 +48,14 @@ export const ADD_CREDITS_COPY = {
   'notVerified.footerTitle': '{amount} top-up',
   'notVerified.footer': 'Not verified',
   'notVerified.action': 'Contact support',
+  purchaseReplaced:
+    'A newer checkout replaced this one. Review your top-up before continuing.',
+  paymentUnverified:
+    "We couldn't confirm this payment. Check Billing before paying again.",
   'checkoutFailed.title': "Couldn't open checkout",
   'checkoutFailed.body': 'Nothing was charged. Try again.',
+  'checkoutFailed.enrollment':
+    'Nothing was charged. Try again, or uncheck auto top-up to buy credits only.',
   'amountAboveMax.title': "This amount is above your workspace's top-up limit.",
   'amountAboveMax.body':
     'Nothing has been charged. Choose a smaller amount, or contact support to raise your limit.',
@@ -72,6 +79,14 @@ export const ADD_CREDITS_COPY = {
     'Credits are added to this workspace as soon as your payment goes through.',
   'opened.credits': 'Credits',
   'opened.amount': 'Amount',
+  'opened.topUpCredits': 'Top-up credits',
+  'opened.subtotal': 'Subtotal',
+  'opened.estimatedTax': 'Estimated tax',
+  'opened.taxShownOnStripe': 'Shown on Stripe',
+  'opened.totalDue': 'Total due',
+  'opened.totalPlusTax': '{amount} + tax',
+  'opened.taxNote':
+    'Tax depends on your billing address. Stripe shows the exact amount before you pay.',
   'opened.reopen': 'Reopen checkout',
   close: 'Close',
   'blocked.title': "Checkout didn't open",
@@ -93,6 +108,8 @@ export const ADD_CREDITS_COPY = {
   'autoTopUp.limitOff':
     'Up to {max} a month, the maximum. Turn on to set a lower limit.',
   'autoTopUp.limitHint': 'Most you can set here: {max} a month.',
+  'autoTopUp.limitIncludesTax':
+    'Your monthly limit includes tax. You get credits for the price before tax.',
   'autoTopUp.consentNoCard':
     'Top-ups are charged to the card you pay with at checkout, up to {max} a month. Turn this off anytime in {billing}.',
   'autoTopUp.consentDefaultCard':
@@ -116,6 +133,8 @@ export const ADD_CREDITS_COPY = {
   'autoTopUpOn.noLimit': 'No monthly limit.',
   'autoTopUpOn.done': 'Done',
   'autoTopUpFailed.title': "Auto top-up didn't turn on",
+  'autoTopUpFailed.consentChanged':
+    "Your credits were added. We didn't turn on auto top-up because the settings, card, or spending limit changed during checkout.",
   'autoTopUpFailed.body':
     'Your credits were added. Set up auto top-up in Billing to try again.',
   'autoTopUpUnconfirmed.title': 'Credits added',

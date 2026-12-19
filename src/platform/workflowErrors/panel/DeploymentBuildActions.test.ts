@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'vue-component-type-helpers'
 
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type { MissingPackGroup } from '@/platform/workflowErrors/panel/useErrorGroups'
 import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
@@ -14,7 +15,9 @@ import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformF
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import { testI18n } from '@/utils/__tests__/testI18n'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 import DeploymentBuildActions from './DeploymentBuildActions.vue'
 
@@ -139,7 +142,9 @@ describe('DeploymentBuildActions', () => {
       const user = renderActions()
 
       await user.click(
-        screen.getByRole('button', { name: 'Add missing items to Build' })
+        screen.getByRole('button', {
+          name: 'Add the missing items to the build'
+        })
       )
 
       expect(usePlatformFrameStore().open).toHaveBeenCalledExactlyOnceWith(
@@ -149,11 +154,18 @@ describe('DeploymentBuildActions', () => {
     })
 
     it('opens the Build to add nodes the panel hides, not Models alone', async () => {
-      useMissingNodesErrorStore().setMissingNodeTypes(['QwenImage21Cache'])
+      const root = new LGraph()
+      root.id = toRootGraphId('3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a6b')
+      showGraphOnCanvas(root)
+      useMissingNodesErrorStore().setMissingNodeTypes(toRootGraphId(root.id), [
+        'QwenImage21Cache'
+      ])
       const user = renderActions({ missingPackGroups: [] })
 
       await user.click(
-        screen.getByRole('button', { name: 'Add missing items to Build' })
+        screen.getByRole('button', {
+          name: 'Add the missing items to the build'
+        })
       )
 
       expect(usePlatformFrameStore().open).toHaveBeenCalledExactlyOnceWith(
@@ -169,7 +181,9 @@ describe('DeploymentBuildActions', () => {
         screen.getByRole('link', { name: 'Edit build on Platform' })
       ).toHaveAttribute('target', '_blank')
       expect(
-        screen.queryByRole('button', { name: 'Add missing items to Build' })
+        screen.queryByRole('button', {
+          name: 'Add the missing items to the build'
+        })
       ).toBeNull()
     })
 
@@ -177,7 +191,9 @@ describe('DeploymentBuildActions', () => {
       renderActions()
 
       expect(
-        screen.getByRole('button', { name: 'Add missing items to Build' })
+        screen.getByRole('button', {
+          name: 'Add the missing items to the build'
+        })
       ).not.toContainHTML('square-arrow-out-up-right')
     })
 
@@ -187,7 +203,9 @@ describe('DeploymentBuildActions', () => {
       const user = renderActions()
 
       await user.click(
-        screen.getByRole('button', { name: 'Add missing items to Build' })
+        screen.getByRole('button', {
+          name: 'Add the missing items to the build'
+        })
       )
 
       expect(open).toHaveBeenCalledOnce()
@@ -230,7 +248,9 @@ describe('DeploymentBuildActions', () => {
       expect(link).toHaveAttribute('target', '_blank')
       expect(screen.getByTestId('deployment-row-progress')).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Add missing items to Build' })
+        screen.queryByRole('button', {
+          name: 'Add the missing items to the build'
+        })
       ).toBeNull()
 
       await user.click(link)
@@ -312,7 +332,9 @@ describe('DeploymentBuildActions', () => {
       renderActions()
 
       expect(
-        screen.getByRole('button', { name: 'Add missing items to Build' })
+        screen.getByRole('button', {
+          name: 'Add the missing items to the build'
+        })
       ).toBeInTheDocument()
     })
 
@@ -321,7 +343,9 @@ describe('DeploymentBuildActions', () => {
       renderActions()
 
       expect(
-        screen.getByRole('button', { name: 'Add missing items to Build' })
+        screen.getByRole('button', {
+          name: 'Add the missing items to the build'
+        })
       ).toBeInTheDocument()
     })
   })
@@ -330,6 +354,7 @@ describe('DeploymentBuildActions', () => {
     function listingOn(running: WorkspaceDeployment): WorkspaceDeploymentList {
       return {
         builds_visible: true,
+        pick_required: false,
         picked_deployment_id: running.deployment_id,
         pick_source: 'browser',
         items: [running]

@@ -87,6 +87,8 @@ import type {
   ShareLinkOpenedMetadata,
   SharedWorkflowRunMetadata,
   PaymentRecoveryClickedMetadata,
+  AutoTopUpSkipRecoveryClickedMetadata,
+  AutoTopUpSkipShownMetadata,
   PaymentRecoveryShownMetadata,
   ResubscribeClickMetadata,
   SubscriptionCancellationMetadata,
@@ -171,7 +173,7 @@ export async function enrollHostProactiveGreeting(
   }
 }
 
-/** Returns true when the host owns this event's delivery. */
+/** Returns true when the host accepted this event; false lets the caller retry. */
 export function trackHostProactiveGreetingMessage(
   metadata: AgentMessageSentMetadata
 ): boolean {
@@ -187,10 +189,11 @@ export function trackHostProactiveGreetingMessage(
         ...hostProactiveGreetingProperties(context)
       })
     )
+    return true
   } catch {
     reportHostProactiveGreetingFailure('capture')
+    return false
   }
-  return true
 }
 
 export class HostTelemetrySink implements TelemetryProvider {
@@ -263,6 +266,16 @@ export class HostTelemetrySink implements TelemetryProvider {
 
   trackPaymentRecoveryClicked(metadata: PaymentRecoveryClickedMetadata): void {
     this.capture(TelemetryEvents.PAYMENT_RECOVERY_CLICKED, metadata)
+  }
+
+  trackAutoTopUpSkipShown(metadata: AutoTopUpSkipShownMetadata): void {
+    this.capture(TelemetryEvents.AUTO_TOP_UP_SKIP_SHOWN, metadata)
+  }
+
+  trackAutoTopUpSkipRecoveryClicked(
+    metadata: AutoTopUpSkipRecoveryClickedMetadata
+  ): void {
+    this.capture(TelemetryEvents.AUTO_TOP_UP_SKIP_RECOVERY_CLICKED, metadata)
   }
 
   trackAddApiCreditButtonClicked(metadata?: AddCreditsClickMetadata): void {

@@ -92,7 +92,12 @@ function writeNames(
   )
 }
 
-function addName(graph: NameGraph, output: SlotRef, label: string): string {
+/** Gives an output a name, taking the next free `#n` when another output holds it, and returns the name it got; one call is not an undo step. */
+export function addName(
+  graph: NameGraph,
+  output: SlotRef,
+  label: string
+): string {
   const own = storedNames(graph, output)
   if (
     !canHoldOutputName(output.node) ||

@@ -18,6 +18,7 @@ import type {
   WorkflowChangeTracker
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { reportWorkflowStateAnomaly } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { cloneWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { isChangeCaptureSuppressed } from '@/services/changeCaptureSuppression'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
@@ -135,7 +136,7 @@ function keepIssuedIds(graph: LGraph | null, issued: LGraphState | null) {
   observeRerouteId(state, issued.lastRerouteId)
 }
 
-function withoutSubgraphIdCounters(
+function comparableSubgraphDefinitions(
   definitions:
     | Partial<NonNullable<ComfyWorkflowJSON['definitions']>>
     | undefined
@@ -143,9 +144,13 @@ function withoutSubgraphIdCounters(
   return (
     definitions && {
       ...definitions,
-      subgraphs: definitions.subgraphs?.map((subgraph) =>
-        _.omit(subgraph, ['state'])
-      )
+      subgraphs: definitions.subgraphs?.map((subgraph) => {
+        const comparable = _.omit(subgraph, ['state'])
+        const links = 'links' in subgraph ? subgraph.links : undefined
+        return Array.isArray(links)
+          ? { ...comparable, links: [...links].sort((a, b) => a.id - b.id) }
+          : comparable
+      })
     }
   )
 }
@@ -642,7 +647,11 @@ export class ChangeTracker implements WorkflowChangeTracker {
     )
       return
 
-    const currentState = clone(graph.serialize()) as ComfyWorkflowJSON
+    const currentState = cloneWorkflowState(
+      graph.serialize() as ComfyWorkflowJSON,
+      'change_tracker_squash'
+    )
+    if (!currentState) return
     if (ChangeTracker.graphEqual(this.activeState, currentState)) return
 
     const previousState = this.activeState
@@ -990,21 +999,30 @@ export class ChangeTracker implements WorkflowChangeTracker {
     )
       return false
 
-    for (const key of [
-      'links',
-      'floatingLinks',
-      'reroutes',
-      'groups',
-      'subgraphs'
-    ]) {
+    const linkId = (link: NonNullable<ComfyWorkflowJSON['links']>[number]) =>
+      Array.isArray(link) ? link[0] : link.id
+    const byLinkId = (
+      first: NonNullable<ComfyWorkflowJSON['links']>[number],
+      second: NonNullable<ComfyWorkflowJSON['links']>[number]
+    ) => linkId(first) - linkId(second)
+    if (
+      !_.isEqual(a.links, b.links) &&
+      !_.isEqual(
+        a.links && [...a.links].sort(byLinkId),
+        b.links && [...b.links].sort(byLinkId)
+      )
+    )
+      return false
+
+    for (const key of ['floatingLinks', 'reroutes', 'groups', 'subgraphs']) {
       if (!_.isEqual(a[key], b[key])) {
         return false
       }
     }
 
     return _.isEqual(
-      withoutSubgraphIdCounters(a.definitions),
-      withoutSubgraphIdCounters(b.definitions)
+      comparableSubgraphDefinitions(a.definitions),
+      comparableSubgraphDefinitions(b.definitions)
     )
   }
 }

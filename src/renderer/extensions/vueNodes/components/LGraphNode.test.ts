@@ -20,6 +20,7 @@ import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
 
 import { LGraphEventMode, TitleMode } from '@comfyorg/graph-model/globalEnums'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type {
   INodeOutputSlot,
   LGraphNode as LiteGraphNode
@@ -38,7 +39,7 @@ import { setSelectedIn } from '@/core/selection/selectionStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -264,6 +265,14 @@ function selectMockNode() {
     toSelectableKey('node', mockNodeData.id),
     true
   )
+}
+
+const mockRootGraphId = toRootGraphId(mockNodeData.graphId)
+
+function showMockRootGraph() {
+  const graph = new LGraph()
+  graph.id = mockNodeData.graphId
+  useCanvasStore().currentGraph = graph
 }
 
 describe('LGraphNode', () => {
@@ -704,9 +713,10 @@ describe('LGraphNode', () => {
   })
 
   it('updates the ring and footer as a missing model gains and clears an unrelated error', async () => {
+    showMockRootGraph()
     const errors = useExecutionErrorStore()
     const models = useMissingModelStore()
-    models.setMissingModels([
+    models.setMissingModels(mockRootGraphId, [
       {
         nodeId: createNodeExecutionId([mockNodeData.id]),
         nodeType: 'TestNode',
@@ -724,7 +734,7 @@ describe('LGraphNode', () => {
     expect(screen.getByTestId('node-inner-wrapper')).toHaveClass('ring-warning')
     expect(screen.getByRole('button', { name: 'Issues' })).toBeInTheDocument()
 
-    errors.recordNodeErrors({
+    errors.recordNodeErrors(mockRootGraphId, {
       [mockNodeData.id]: nodeError([
         validationError('required_input_missing', 'positive')
       ])
@@ -736,11 +746,11 @@ describe('LGraphNode', () => {
     )
     expect(screen.getByRole('button', { name: 'Error' })).toBeInTheDocument()
 
-    errors.recordNodeErrors(null)
+    errors.recordNodeErrors(mockRootGraphId, null)
     await nextTick()
     expect(screen.getByRole('button', { name: 'Issues' })).toBeInTheDocument()
 
-    models.setMissingModels([])
+    models.setMissingModels(mockRootGraphId, [])
     await nextTick()
     expect(screen.getByTestId('node-inner-wrapper')).not.toHaveClass('ring-4')
     expect(
@@ -767,7 +777,8 @@ describe('LGraphNode', () => {
     function markModelMissing() {
       useSettingStore().settingValues['Comfy.ErrorSystem.ShowMissingModels'] =
         true
-      useMissingModelStore().setMissingModels([
+      showMockRootGraph()
+      useMissingModelStore().setMissingModels(mockRootGraphId, [
         {
           nodeId: createNodeExecutionId([mockNodeData.id]),
           nodeType: 'TestNode',
@@ -781,7 +792,8 @@ describe('LGraphNode', () => {
     }
 
     function recordValidationError() {
-      useExecutionErrorStore().recordNodeErrors({
+      showMockRootGraph()
+      useExecutionErrorStore().recordNodeErrors(mockRootGraphId, {
         [mockNodeData.id]: nodeError([
           validationError('required_input_missing', 'positive')
         ])
@@ -849,7 +861,7 @@ describe('LGraphNode', () => {
 
   it('should widen the selection outline rounding when the node has an error', () => {
     selectMockNode()
-    useExecutionErrorStore().recordNodeErrors({
+    useExecutionErrorStore().recordNodeErrors(mockRootGraphId, {
       [mockNodeData.id]: nodeError([
         validationError('required_input_missing', 'positive')
       ])
@@ -1011,7 +1023,8 @@ describe('LGraphNode', () => {
         { name: 'advancedWidget', type: 'number', options: { advanced: true } }
       ]
     }
-    useExecutionErrorStore().recordNodeErrors({
+    showMockRootGraph()
+    useExecutionErrorStore().recordNodeErrors(mockRootGraphId, {
       [mockNodeData.id]: nodeError([
         validationError('required_input_missing', 'positive')
       ])

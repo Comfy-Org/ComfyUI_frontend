@@ -11,6 +11,7 @@ import {
   createTestSubgraph
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { ComfyNode } from '@comfyorg/graph-model/workflowSchema'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -549,9 +550,10 @@ describe('group node extension beforeConfigureGraph', () => {
       ])
 
       const store = useMissingNodesErrorStore()
-      store.setMissingNodeTypes(missingNodeTypes)
-      store.removeMissingNodesByNodeId('7')
-      expect(store.missingNodesError?.nodeTypes).toStrictEqual([
+      const rootGraphId = toRootGraphId('5f0c4b1e-9a7d-4e2b-8c3f-1d2e3f4a5b6c')
+      store.setMissingNodeTypes(rootGraphId, missingNodeTypes)
+      store.removeMissingNodesByNodeId(rootGraphId, '7')
+      expect(store.missingNodesErrorFor(rootGraphId)?.nodeTypes).toStrictEqual([
         expect.objectContaining({ nodeId: '8', type: 'workflow>MyGroup' })
       ])
     } finally {

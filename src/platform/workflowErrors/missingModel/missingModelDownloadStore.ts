@@ -12,6 +12,7 @@ import {
 import type { ModelWithUrl } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
+import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
 
 export type MissingModelDownloadState =
   | { status: 'idle' }
@@ -199,6 +200,21 @@ export const useMissingModelDownloadStore = defineStore(
       return downloads.get(getModelFileKey(model))?.state ?? IDLE
     }
 
+    function viewedMissingModelCandidates(): MissingModelCandidate[] | null {
+      const rootGraphId = viewedRootGraphId()
+      return rootGraphId
+        ? missingModelStore.missingModelCandidatesFor(rootGraphId)
+        : null
+    }
+
+    function isScanningViewedRoot() {
+      const rootGraphId = viewedRootGraphId()
+      return (
+        rootGraphId !== undefined &&
+        missingModelStore.isScanningMissingModels(rootGraphId)
+      )
+    }
+
     function resetWhere(matches: (download: HostDownload) => boolean) {
       for (const [key, download] of downloads) {
         if (matches(download)) downloads.set(key, { ...download, state: IDLE })
@@ -209,7 +225,7 @@ export const useMissingModelDownloadStore = defineStore(
       if (
         !refreshPending ||
         missingModelStore.isRefreshingMissingModels ||
-        missingModelStore.isScanningMissingModels
+        isScanningViewedRoot()
       )
         return
       refreshPending = false
@@ -243,8 +259,8 @@ export const useMissingModelDownloadStore = defineStore(
       reopenFinished(candidates ?? [])
     }
 
-    watch(() => missingModelStore.missingModelCandidates, reopenStillMissing)
-    watch(() => missingModelStore.isScanningMissingModels, flushRefresh)
+    watch(viewedMissingModelCandidates, reopenStillMissing)
+    watch(isScanningViewedRoot, flushRefresh)
 
     let finishedBeforeRefresh = new Set<HostDownload>()
     watch(
@@ -260,9 +276,8 @@ export const useMissingModelDownloadStore = defineStore(
         }
         const finished = finishedBeforeRefresh
         finishedBeforeRefresh = new Set()
-        reopenFinished(
-          missingModelStore.missingModelCandidates ?? [],
-          (download) => finished.has(download)
+        reopenFinished(viewedMissingModelCandidates() ?? [], (download) =>
+          finished.has(download)
         )
         flushRefresh()
       }
@@ -290,7 +305,7 @@ export const useMissingModelDownloadStore = defineStore(
       if (!acceptsEvent(current, progress)) return
 
       const isMissing = isMissingCandidate(
-        missingModelStore.missingModelCandidates,
+        viewedMissingModelCandidates(),
         progress
       )
       downloads.set(key, nextHostDownload(current, progress, state))
@@ -392,7 +407,7 @@ export const useMissingModelDownloadStore = defineStore(
         jobEnded: true
       })
       requestRefresh(
-        isMissingCandidate(missingModelStore.missingModelCandidates, {
+        isMissingCandidate(viewedMissingModelCandidates(), {
           filename: model.name,
           directory: model.directory
         })

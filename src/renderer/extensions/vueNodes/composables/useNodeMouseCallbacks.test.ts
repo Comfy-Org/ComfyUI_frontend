@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, useTemplateRef } from 'vue'
@@ -26,12 +27,20 @@ function createCanvas(graph: LGraph) {
   return canvas
 }
 
+function removedOnDoubleClick(testId: string) {
+  return {
+    'data-testid': testId,
+    onDblclick: () => screen.getByTestId(testId).remove()
+  }
+}
+
 async function renderHoverHost(nodeId: NodeId) {
   const Host = defineComponent(() => {
     const root = useTemplateRef<HTMLElement>('root')
     useNodeMouseCallbacks(nodeId, root)
     return () =>
       h('div', { ref: 'root', 'data-testid': 'node' }, [
+        h('span', removedOnDoubleClick('title')),
         h('canvas', {
           'data-testid': 'widget',
           onPointermove: (e: PointerEvent) => e.stopPropagation()
@@ -39,7 +48,9 @@ async function renderHoverHost(nodeId: NodeId) {
         h('div', { class: 'lg-node-widget' }, [
           h('input', { 'data-testid': 'widget-input' })
         ]),
-        h('div', { class: 'lg-slot', 'data-testid': 'slot' })
+        h('div', { class: 'lg-slot', 'data-testid': 'slot' }, [
+          h('span', removedOnDoubleClick('slot-part'))
+        ])
       ])
   })
   render(Host)
@@ -52,8 +63,7 @@ async function renderHoverHost(nodeId: NodeId) {
     )
   return {
     doubleClick: () => doubleClick(nodeEl),
-    doubleClickWidget: () => doubleClick(screen.getByTestId('widget-input')),
-    doubleClickSlot: () => doubleClick(screen.getByTestId('slot')),
+    doubleClickOn: (testId: string) => doubleClick(screen.getByTestId(testId)),
     enter: () =>
       nodeEl.dispatchEvent(
         new PointerEvent('pointerenter', { clientX: 130, clientY: 245 })
@@ -216,7 +226,7 @@ describe('useNodeMouseCallbacks', () => {
     ])
   })
 
-  it('leaves a double click on a widget or a slot to it, as the canvas renderer does', async () => {
+  it('calls onDblClick for a double click on a node part that removes itself while the event bubbles, as the title editor does', async () => {
     const graph = new LGraph()
     const node = new LGraphNode('Opener')
     graph.add(node)
@@ -226,8 +236,29 @@ describe('useNodeMouseCallbacks', () => {
     await nextTick()
 
     const pointer = await renderHoverHost(node.id)
-    pointer.doubleClickWidget()
-    pointer.doubleClickSlot()
+    pointer.doubleClickOn('title')
+
+    expect(onDblClick).toHaveBeenCalledOnce()
+  })
+
+  it.for([
+    { target: 'a widget', testId: 'widget-input' },
+    { target: 'a slot', testId: 'slot' },
+    {
+      target: 'a slot part that removes itself while the event bubbles',
+      testId: 'slot-part'
+    }
+  ])('leaves a double click on $target to it', async ({ testId }) => {
+    const graph = new LGraph()
+    const node = new LGraphNode('Opener')
+    graph.add(node)
+    createCanvas(graph)
+    const onDblClick = vi.fn()
+    node.onDblClick = onDblClick
+    await nextTick()
+
+    const pointer = await renderHoverHost(node.id)
+    pointer.doubleClickOn(testId)
 
     expect(onDblClick).not.toHaveBeenCalled()
   })
