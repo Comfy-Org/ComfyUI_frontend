@@ -6,7 +6,7 @@ import type {
   INodeOutputSlot
 } from '@comfyorg/graph-model/slots'
 import { isInRectangle } from '@/lib/litegraph/src/measure'
-import { isHiddenAutogrowGroupInput } from '@/lib/litegraph/src/node/autogrowGroupInput'
+import { isHiddenInputSlot } from '@/lib/litegraph/src/node/hiddenInputSlot'
 
 export function getNodeInputOnPos(
   node: LGraphNode,
@@ -16,7 +16,7 @@ export function getNodeInputOnPos(
   const { inputs } = node
 
   for (const [index, input] of inputs.entries()) {
-    if (isHiddenAutogrowGroupInput(node, input)) continue
+    if (isHiddenInputSlot(node, input)) continue
     const pos = node.getInputPos(index)
 
     const nameLength =

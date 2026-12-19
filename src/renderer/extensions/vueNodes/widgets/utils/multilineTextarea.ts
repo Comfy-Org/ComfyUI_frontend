@@ -138,6 +138,17 @@ export function bindMultilineTextareaWidget(
   })
 }
 
+function keepConnectionLocal(widget: IBaseWidget): void {
+  let connected = false
+  Object.defineProperty(widget, 'connectionSuppressed', {
+    get: () => connected,
+    set: (value: boolean | undefined) => {
+      connected = value === true
+    },
+    configurable: true
+  })
+}
+
 interface PromotedMultilineWidgetContext {
   subgraphNode: LGraphNode
   input: INodeInputSlot
@@ -190,6 +201,11 @@ export function createPromotedMultilineWidget(
     }
   })
 
+  const visibility = widgetStore.getWidgetVisibility(widgetId)
+  if (visibility) {
+    widget.bindVisibility(visibility)
+    keepConnectionLocal(widget)
+  }
   bindMultilineTextareaWidget(widget, element)
   useDomWidgetStore().registerWidget(widget)
 

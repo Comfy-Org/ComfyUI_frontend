@@ -185,6 +185,7 @@ import type {
 import type { LinkNetwork } from '@comfyorg/graph-model/linkNetwork'
 import { LiteGraph } from './litegraphInstance'
 import { SubgraphNode } from './subgraph/SubgraphNode'
+import { showInputIfCabled } from './subgraph/hiddenInputsProperty'
 import {
   alignOutsideContainer,
   alignToContainer,
@@ -1758,6 +1759,9 @@ export class LGraph
 
     if (!registerLinkTopology(this, link)) return
     observeLinkId(this.state, link.id, idMintModeFor(this))
+    const target = this.getNodeById(link.target_id)
+    if (target instanceof SubgraphNode)
+      showInputIfCabled(target, link.target_slot)
     return link
   }
 

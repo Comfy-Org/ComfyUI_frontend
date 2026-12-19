@@ -29,6 +29,7 @@ import {
   agentOutOfOrderSubgraphFrames,
   agentSubgraphNodeDefs,
   agentSubgraphFrames,
+  agentSubgraphHideFrames,
   agentSubgraphInteriorFrames,
   agentSubgraphReuseFrames,
   agentSubgraphWidgetDriftFrames
@@ -282,6 +283,58 @@ test.describe(
             })
             await mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID)
           }
+        })
+      })
+
+      test('hides and shows a promoted input when the document carries Hide', async ({
+        page,
+        getAgentSocket
+      }) => {
+        const outboundFrames: string[] = []
+        const frames = agentSubgraphHideFrames()
+        const host = new VueNodeHelpers(page).getNodeLocator(
+          String(AGENT_SUBGRAPH_HOST_ID)
+        )
+        const seed = host.getByRole('spinbutton', { name: 'seed', exact: true })
+
+        const socket =
+          await test.step('subscribe and render the host', async () => {
+            await loadSeedIntoActiveTab(page, subgraphWorkflow)
+            const agentPanel = new AgentPanel(page)
+            await agentPanel.open()
+            const subscribed = await getAgentSocket()
+            subscribed.onMessage((message) =>
+              outboundFrames.push(String(message))
+            )
+            await agentPanel.composer.fill('Hide the seed on this module')
+            await agentPanel.root.getByRole('button', { name: 'Send' }).click()
+            await expect
+              .poll(() => outboundFrames, { timeout: 15_000 })
+              .toContainEqual(
+                expect.stringMatching(
+                  new RegExp(
+                    `doc_subscribe.*${AGENT_SUBGRAPH_WORKFLOW_ID}|${AGENT_SUBGRAPH_WORKFLOW_ID}.*doc_subscribe`
+                  )
+                )
+              )
+            pushHostFrames(subscribed, frames.initial)
+            await expect(host).toBeAttached()
+            await page
+              .getByRole('button', { name: 'Fit View (.)', exact: true })
+              .click()
+            await expect(seed).toBeVisible()
+            return subscribed
+          })
+
+        await test.step('hide the input from the document', async () => {
+          pushHostFrames(socket, [frames.hide])
+          await expect(seed).toBeHidden()
+          await expect(host.getByRole('textbox')).toBeVisible()
+        })
+
+        await test.step('show it when the document drops Hide', async () => {
+          pushHostFrames(socket, [frames.show])
+          await expect(seed).toBeVisible()
         })
       })
 

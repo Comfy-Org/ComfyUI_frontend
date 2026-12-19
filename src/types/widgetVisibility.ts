@@ -109,7 +109,7 @@ export function deriveWidgetVisibility(
     isLegacyHiddenWidgetType(source.type)
   return {
     surfaces: deriveWidgetSurfaces(source),
-    suppression: { byExtension: hidden, byConnection: false }
+    suppression: { byExtension: hidden, byConnection: false, byUser: false }
   }
 }
 
@@ -137,7 +137,8 @@ export function isWidgetVisibleOnSurface(
   view: { showAdvanced: boolean }
 ): boolean {
   const { surfaces, suppression } = visibility
-  if (suppression.byExtension || suppression.byConnection) return false
+  if (suppression.byExtension || suppression.byConnection || suppression.byUser)
+    return false
   return isTierVisible(surfaces[surface], view)
 }
 
@@ -150,11 +151,19 @@ export function occupiesCanvasRow(
   visibility: WidgetVisibilityComponent,
   view: { showAdvanced: boolean }
 ): boolean {
-  if (visibility.suppression.byExtension) return false
-  return (
-    visibility.suppression.byConnection ||
-    isTierVisible(visibility.surfaces.canvas, view)
-  )
+  const { suppression } = visibility
+  if (suppression.byExtension) return false
+  if (suppression.byConnection) return true
+  if (suppression.byUser) return false
+  return isTierVisible(visibility.surfaces.canvas, view)
+}
+
+export function participatesInCanvasLayout(
+  visibility: WidgetVisibilityComponent
+): boolean {
+  const { surfaces, suppression } = visibility
+  if (suppression.byExtension || surfaces.canvas === 'never') return false
+  return suppression.byConnection || !suppression.byUser
 }
 
 function isNeverShown(surfaces: WidgetSurfaces): boolean {

@@ -67,6 +67,11 @@ import type {
 } from './liveGraphApplier'
 import { changesForRejectedOps } from './rejectedOpChanges'
 import { mintWireOps } from './opEnvelope'
+import {
+  hideInput,
+  isInputHidden,
+  showInput
+} from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
 
 class TestSource extends LGraphNode {
   constructor() {
@@ -3609,6 +3614,103 @@ describe('LiveGraphApplier', () => {
         })
       })
     )
+  })
+
+  it('shows a hidden promoted input on a mounted host when Show clears the last hidden name', () => {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraph({
+      rootGraph: graph,
+      inputs: [{ name: 'steps', type: 'number' }]
+    })
+    const interior = new LGraphNode('Interior')
+    const interiorInput = interior.addInput('steps', 'number')
+    interiorInput.widget = { name: 'steps' }
+    interior.addWidget('number', 'steps', 20, () => {})
+    subgraph.add(interior)
+    subgraph.inputNode.slots[0].connect(interiorInput, interior)
+    const host = createTestSubgraphNode(subgraph, { id: 1 })
+    graph.add(host)
+
+    hideInput(host, 'steps')
+    const hiddenProperties = host.serialize().properties
+    showInput(host, 'steps')
+    const shownProperties = host.serialize().properties
+    expect(hiddenProperties?.hiddenInputs).toEqual(['steps'])
+    expect(shownProperties?.hiddenInputs).toBeUndefined()
+
+    const { doc, collector } = followedDoc(
+      {
+        nodes: [{ id: Number(host.id), type: host.type, widgets_values: [20] }],
+        links: []
+      },
+      CATALOG
+    )
+    collector.take()
+    const docNode = nodesMap(doc).get(String(host.id))
+    if (!docNode) throw new Error('host was not seeded')
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+
+    doc.transact(() => docNode.set('properties', hiddenProperties))
+    applier.applyChanges(doc, collector.take(), CONTEXT)
+    expect(isInputHidden(host, 'steps')).toBe(true)
+
+    doc.transact(() => docNode.set('properties', shownProperties))
+    applier.applyChanges(doc, collector.take(), CONTEXT)
+    expect(isInputHidden(host, 'steps')).toBe(false)
+  })
+
+  it('applies Hide to an input whose cable the same frame removes', () => {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraph({
+      rootGraph: graph,
+      inputs: [{ name: 'steps', type: 'number' }]
+    })
+    const interior = new LGraphNode('Interior')
+    const interiorInput = interior.addInput('steps', 'number')
+    interiorInput.widget = { name: 'steps' }
+    interior.addWidget('number', 'steps', 20, () => {})
+    subgraph.add(interior)
+    subgraph.inputNode.slots[0].connect(interiorInput, interior)
+    const host = createTestSubgraphNode(subgraph, { id: 1 })
+    graph.add(host)
+    const source = LiteGraph.createNode('TestSource')
+    assert.exists(source)
+    source.outputs[0].type = 'number'
+    graph.add(source)
+    source.connect(0, host, 0)
+    expect(host.inputs[0].link).not.toBeNull()
+    const linkId = host.inputs[0].link
+
+    const { doc, collector } = followedDoc(
+      {
+        nodes: [
+          { id: Number(host.id), type: host.type, widgets_values: [20] },
+          sourceNode(Number(source.id))
+        ],
+        links: [
+          [Number(linkId), Number(source.id), 0, Number(host.id), 0, 'number']
+        ]
+      },
+      CATALOG
+    )
+    collector.take()
+    const docNode = nodesMap(doc).get(String(host.id))
+    if (!docNode) throw new Error('host was not seeded')
+
+    doc.transact(() => {
+      linksMap(doc).delete(String(linkId))
+      docNode.set('properties', { hiddenInputs: ['steps'] })
+    })
+    const result = new LiveGraphApplier({ getGraph: () => graph }).applyChanges(
+      doc,
+      collector.take(),
+      CONTEXT
+    )
+
+    expect(result.failureCount).toBe(0)
+    expect(host.inputs[0].link).toBeNull()
+    expect(isInputHidden(host, 'steps')).toBe(true)
+    expect(host.serialize().properties?.hiddenInputs).toEqual(['steps'])
   })
 
   describe('a stale document root node that a live subgraph interior now holds', () => {

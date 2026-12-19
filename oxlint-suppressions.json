@@ -467,6 +467,9 @@
   "src/lib/litegraph/src/subgraph/SubgraphNode.ts": {
     "comfy/no-new-error-throw": {
       "count": 2
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 1
     }
   },
   "src/lib/litegraph/src/subgraph/SubgraphOutput.ts": {

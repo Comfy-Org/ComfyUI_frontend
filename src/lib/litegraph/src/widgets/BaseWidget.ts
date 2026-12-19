@@ -370,11 +370,16 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
 
   private _visibility: WidgetVisibilityComponent = {
     surfaces: { canvas: 'shown', vueNode: 'shown', panel: 'shown' },
-    suppression: { byExtension: false, byConnection: false }
+    suppression: { byExtension: false, byConnection: false, byUser: false }
   }
 
   get visibility(): WidgetVisibilityComponent {
     return this._visibility
+  }
+
+  // fallow-ignore-next-line unused-class-member
+  bindVisibility(visibility: WidgetVisibilityComponent): void {
+    this._visibility = visibility
   }
 
   get hidden(): boolean {
