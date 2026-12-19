@@ -10120,8 +10120,9 @@ describe('useAgentSession (v1 composition root)', () => {
       },
       'model_unavailable'
     ],
+    [{ error: 'no credential', code: 'UNAUTHORIZED' }, 'UNAUTHORIZED'],
     [{ error: 'internal server error' }, undefined],
-    [{ error: 'x', code: 'Not A Code: free text' }, undefined]
+    [{ error: 'x', code: 'workspace_ab12cd' }, 'other']
   ] as const)(
     'tags a failed send with the response body code %j',
     async ([body, expected]) => {

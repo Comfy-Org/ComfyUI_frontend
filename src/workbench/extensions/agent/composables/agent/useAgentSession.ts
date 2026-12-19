@@ -611,9 +611,29 @@ function isAttachmentTypeRejection(error: unknown): boolean {
   )
 }
 
-function responseCodeOf(error: AgentApiError): string | undefined {
-  const parsed = zAgentErrorCode.safeParse(error.body)
-  return parsed.success ? parsed.data.code : undefined
+/**
+ * Response codes a failed send reports as they are; any other code is `other`.
+ * The backend text is uncontrolled and can carry identifiers, and an open value
+ * space would make the tag unbounded in cardinality.
+ */
+const KNOWN_SEND_RESPONSE_CODES = [
+  'model_unavailable',
+  'model_selection_disabled',
+  'credential_not_owner',
+  'agent_loopback_only',
+  'origin_not_allowed',
+  'schema_version_mismatch',
+  'catalog_mismatch',
+  'UNAUTHORIZED',
+  'FORBIDDEN'
+] as const
+
+function responseCodeOf(
+  error: AgentApiError
+): (typeof KNOWN_SEND_RESPONSE_CODES)[number] | 'other' | undefined {
+  const code = zAgentErrorCode.safeParse(error.body).data?.code
+  if (code === undefined) return undefined
+  return KNOWN_SEND_RESPONSE_CODES.find((known) => known === code) ?? 'other'
 }
 
 function reportSendFailure(error: unknown, reattached?: boolean): void {

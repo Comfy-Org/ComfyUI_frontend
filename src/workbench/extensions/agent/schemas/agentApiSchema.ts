@@ -226,14 +226,10 @@ export const zAttachmentRejection = zAgentAttachmentRejected.pick({
   type: true
 })
 
-/**
- * The machine-readable `code` an agent error body may carry (for example
- * `model_unavailable`). Only short snake_case values are read, so a free-text
- * or oversized value never becomes a telemetry tag.
- */
-export const zAgentErrorCode = z
-  .object({ code: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/) })
-  .passthrough()
+/** An agent error body that carries a machine-readable `code`. */
+export const zAgentErrorCode = zGeneratedAgentError
+  .pick({ code: true })
+  .required()
 
 export const zLoopbackOnlyRefusal = zGeneratedAgentError
   .extend({
