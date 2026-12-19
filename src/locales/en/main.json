@@ -7298,6 +7298,8 @@
     "followedChatOpenFailed": "Couldn’t open the chat for {workflowName}.",
     "retryFollowedChat": "Retry opening the chat for {workflowName}",
     "showTargetWorkflow": "Show target workflow: {workflowName}",
+    "askDismissed": "Dismissed: you sent a new message instead.",
+    "askSendRefused": "Answer the card or press Stop first.",
     "runApproval": {
       "lead": "Comfy Agent wants to run the workflow:",
       "leadBound": "Comfy Agent wants to run this workflow.",
@@ -7637,6 +7639,9 @@
     "sendFailedOffscreenShow": "Show",
     "sendFailedNetwork": "Message didn't reach the server. Check your connection and try again.",
     "sendFailedUncertain": "Could not confirm whether the server received your message. Check your chat before sending again.",
+    "sendCheckAgain": "Check again",
+    "sendCheckFailed": "Could not check whether the server received your message.",
+    "sendNotReceived": "The agent has not received this message yet.",
     "sendFailedDisownedWorkflow": "This workflow is no longer available.",
     "sendFailedTurnInProgress": "A reply was still running in this chat.",
     "sendingMessage": "Sending…",

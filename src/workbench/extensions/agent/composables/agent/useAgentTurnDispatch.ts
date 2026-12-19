@@ -339,7 +339,8 @@ export function useAgentTurnDispatch({
     meta: SubmissionMeta,
     releaseGate?: () => void,
     isCurrent: () => boolean = () => true,
-    stagedTarget?: ComfyWorkflow
+    stagedTarget?: ComfyWorkflow,
+    dismissAsk = false
   ): Promise<DraftSendOutcome> {
     const submissionId = composerStore.gateHold?.id
     try {
@@ -397,7 +398,8 @@ export function useAgentTurnDispatch({
             meta.clientMessageId,
             acceptedHandler(meta.clientMessageId, sentUsageScope, onAccepted),
             targetTabPath,
-            targetTabInstanceId
+            targetTabInstanceId,
+            dismissAsk
           )
         )
         return sent ? 'sent' : 'failed'

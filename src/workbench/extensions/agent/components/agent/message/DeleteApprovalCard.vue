@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -8,6 +9,8 @@ import type {
   AskUserResolution,
   DeleteApprovalPart
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
+
+import AskDismissedNotice from './AskDismissedNotice.vue'
 
 const { part, answering = false } = defineProps<{
   part: DeleteApprovalPart
@@ -44,7 +47,12 @@ const decision = computed(() => {
   <div
     role="group"
     :aria-label="t('agent.deleteApproval.card')"
-    class="flex w-full flex-col gap-2 overflow-hidden rounded-lg border bg-secondary p-4 shadow-md"
+    :class="
+      cn(
+        'flex w-full flex-col gap-2 overflow-hidden rounded-lg border bg-secondary p-4 shadow-md',
+        part.dismissed && 'opacity-50 shadow-none'
+      )
+    "
   >
     <p class="m-0 text-sm/5 wrap-break-word whitespace-pre-line">
       {{ part.prompt }}
@@ -73,8 +81,9 @@ const decision = computed(() => {
       </p>
     </div>
 
+    <AskDismissedNotice v-if="part.dismissed" />
     <p
-      v-if="decision"
+      v-else-if="decision"
       role="status"
       class="m-0 text-sm/5 text-muted-foreground"
     >

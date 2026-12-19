@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -8,6 +9,7 @@ import Input from '@comfyorg/design-system/input/Input'
 
 import type { AskUserPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { choosableCount } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
+import AskDismissedNotice from './AskDismissedNotice.vue'
 import AskUserAnswer from './AskUserAnswer.vue'
 import AskUserCheckboxOptions from './AskUserCheckboxOptions.vue'
 import AskUserRadioOptions from './AskUserRadioOptions.vue'
@@ -63,7 +65,7 @@ function boundsHint(
 }
 
 const hint = computed(() =>
-  requiredSingleChoice.value || part.resolution
+  requiredSingleChoice.value || part.resolution || part.dismissed
     ? undefined
     : boundsHint(part.minSelections, part.maxSelections, choosableCount(part))
 )
@@ -146,7 +148,12 @@ function submit(): void {
   <div
     role="group"
     :aria-label="t('agent.askUser.card')"
-    class="flex w-full flex-col gap-2 overflow-hidden rounded-lg border bg-secondary p-4 shadow-md"
+    :class="
+      cn(
+        'flex w-full flex-col gap-2 overflow-hidden rounded-lg border bg-secondary p-4 shadow-md',
+        part.dismissed && 'opacity-50 shadow-none'
+      )
+    "
   >
     <div class="flex min-w-0 flex-col gap-0.5 text-sm/5">
       <p
@@ -160,8 +167,10 @@ function submit(): void {
       </p>
     </div>
 
+    <AskDismissedNotice v-if="part.dismissed" />
+
     <AskUserAnswer
-      v-if="part.resolution"
+      v-else-if="part.resolution"
       :resolution="part.resolution"
       :options="part.options"
     />
