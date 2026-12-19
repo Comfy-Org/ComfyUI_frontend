@@ -109,6 +109,41 @@ describe('painterDraftStore', () => {
     })
   })
 
+  it('asks the watching painter to capture its live drawing', () => {
+    const store = usePainterDraftStore()
+    const capture = vi.fn()
+    store.watchLiveDrawing(mask, capture)
+
+    store.captureLiveDrawing(mask)
+
+    expect(capture).toHaveBeenCalledOnce()
+  })
+
+  it('stops asking a painter that released its live drawing', () => {
+    const store = usePainterDraftStore()
+    const capture = vi.fn()
+    const release = store.watchLiveDrawing(mask, capture)
+
+    release()
+    store.captureLiveDrawing(mask)
+
+    expect(capture).not.toHaveBeenCalled()
+  })
+
+  it('keeps asking the newer painter when an older one of the same widget releases', () => {
+    const store = usePainterDraftStore()
+    const older = vi.fn()
+    const newer = vi.fn()
+    const releaseOlder = store.watchLiveDrawing(mask, older)
+    store.watchLiveDrawing(mask, newer)
+
+    releaseOlder()
+    store.captureLiveDrawing(mask)
+
+    expect(older).not.toHaveBeenCalled()
+    expect(newer).toHaveBeenCalledOnce()
+  })
+
   it('keeps a drawing discarded during the upload discarded', () => {
     const store = usePainterDraftStore()
     store.saveDraft(mask, '', drawing('stroke'))

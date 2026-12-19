@@ -1,13 +1,15 @@
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
 
 import { expect } from '@playwright/test'
+import type { Request } from '@playwright/test'
 
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   drawStroke,
   hasCanvasContent,
-  triggerSerialization
+  triggerSerialization,
+  uploadHasPaintedPixels
 } from '@e2e/fixtures/utils/painter'
 import { imagePixel, isInverted } from '@e2e/fixtures/utils/imagePixel'
 import type { Rgb } from '@e2e/fixtures/utils/imagePixel'
@@ -647,10 +649,10 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
     test('Drawing on a collapsed node uploads once on serialization', async ({
       comfyPage
     }) => {
-      let uploadCount = 0
+      const uploads: Request[] = []
 
       await comfyPage.page.route('**/upload/image', async (route) => {
-        uploadCount++
+        uploads.push(route.request())
         const mockResponse: UploadImageResponse = { name: 'painter-test.png' }
         await route.fulfill({
           status: 200,
@@ -672,9 +674,13 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
       await triggerSerialization(comfyPage.page)
 
       expect(
-        uploadCount,
+        uploads,
         'the drawing should upload once while the node is collapsed'
-      ).toBe(1)
+      ).toHaveLength(1)
+      expect(
+        await uploadHasPaintedPixels(comfyPage.page, uploads[0]),
+        'the uploaded image should contain the stroke drawn before collapsing'
+      ).toBe(true)
     })
 
     test('Upload failure shows error toast', async ({ comfyPage }) => {

@@ -33,6 +33,7 @@ async function serializePainterValue(
 
   const id = widgetId(graphId, node.id, name)
   const drafts = usePainterDraftStore()
+  drafts.captureLiveDrawing(id)
   const draft = drafts.getDraft(id)
   const drawing = draft?.mask === value ? draft.image : undefined
   if (!drawing && value) return value

@@ -1318,6 +1318,63 @@ describe('usePainter', () => {
         ).toBeUndefined()
       })
 
+      function startStroke(painter: PainterResult) {
+        painter.handlePointerDown(
+          new PointerEvent('pointerdown', {
+            button: 0,
+            clientX: 10,
+            clientY: 10
+          })
+        )
+      }
+
+      it('saves the stroke in progress as the drawing to send when a run captures it', async () => {
+        const { painter, node, canvasEl } = mountWithCanvas()
+        const drafts = usePainterDraftStore()
+        const inProgress = new Blob(['stroke in progress'])
+        encodeCanvasAs(canvasEl, inProgress)
+        startStroke(painter)
+
+        drafts.captureLiveDrawing(drawingIdOf(node))
+
+        const captured = drafts.getDraft(drawingIdOf(node))
+        assert.exists(captured)
+        await expect(captured.image).resolves.toBe(inProgress)
+
+        const finished = new Blob(['finished stroke'])
+        encodeCanvasAs(canvasEl, finished)
+        painter.handlePointerUp(
+          new PointerEvent('pointerup', { button: 0, clientX: 10, clientY: 10 })
+        )
+
+        await expect(drafts.getDraft(drawingIdOf(node))?.image).resolves.toBe(
+          finished
+        )
+        expect(painter.canUndo.value).toBe(true)
+      })
+
+      it('saves nothing when a run captures a painter with no stroke in progress', () => {
+        const { node, canvasEl } = mountWithCanvas()
+        encodeCanvasAs(canvasEl, new Blob(['blank canvas']))
+        const drafts = usePainterDraftStore()
+
+        drafts.captureLiveDrawing(drawingIdOf(node))
+
+        expect(drafts.getDraft(drawingIdOf(node))).toBeUndefined()
+      })
+
+      it('saves nothing when a run captures a painter unmounted mid-stroke', () => {
+        const { painter, node, canvasEl, unmount } = mountWithCanvas()
+        encodeCanvasAs(canvasEl, new Blob(['stroke in progress']))
+        startStroke(painter)
+        unmount()
+        const drafts = usePainterDraftStore()
+
+        drafts.captureLiveDrawing(drawingIdOf(node))
+
+        expect(drafts.getDraft(drawingIdOf(node))).toBeUndefined()
+      })
+
       it('keeps the canvas and its undo history when a run stores the drawing', async () => {
         const images = stubImages()
         const { painter, node, canvasEl, modelValue, contents } =

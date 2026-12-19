@@ -80,6 +80,25 @@ describe('usePainterWidget serialization', () => {
     }
   )
 
+  it('uploads the drawing the mounted painter captures when the run starts', async () => {
+    const { id, serialize } = painterNode('')
+    const drafts = usePainterDraftStore()
+    drafts.saveDraft(id, '', drawing('finished stroke'))
+    const live = new Blob(['stroke in progress'])
+    drafts.watchLiveDrawing(id, () =>
+      drafts.saveDraft(id, '', Promise.resolve(live))
+    )
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(uploadedAs('uploaded.png'))
+
+    await expect(serialize()).resolves.toBe('painter/uploaded.png')
+
+    const body = vi.mocked(api.fetchApi).mock.calls[0][1]?.body
+    assert.instanceOf(body, FormData)
+    const uploaded = body.get('image')
+    assert.instanceOf(uploaded, Blob)
+    await expect(uploaded.text()).resolves.toBe('stroke in progress')
+  })
+
   describe('a painter that was never drawn on', () => {
     function encodedCanvases() {
       const sizes: { width: number; height: number }[] = []

@@ -267,6 +267,16 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
       )
   }
 
+  let releaseLiveDrawing: (() => void) | undefined
+
+  function watchLiveDrawing() {
+    const target = drawingId()
+    if (!target || releaseLiveDrawing) return
+    releaseLiveDrawing = painterDrafts.watchLiveDrawing(target, () => {
+      if (isDrawing) saveDrawing()
+    })
+  }
+
   function currentDraft(): PainterDraft | undefined {
     const target = drawingId()
     return target ? painterDrafts.getDraft(target) : undefined
@@ -847,6 +857,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
 
   watch(litegraphNode, () => {
     restoreSettingsFromProperties()
+    if (isMounted) watchLiveDrawing()
     if (awaitingDrawing) restoreDrawing()
   })
   watch([canvasWidth, canvasHeight], ([width, height]) => {
@@ -866,6 +877,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     isMounted = true
     resizeCanvas()
     restoreSettingsFromProperties()
+    watchLiveDrawing()
     restoreDrawing()
   }
 
@@ -873,6 +885,8 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
 
   onUnmounted(() => {
     isMounted = false
+    releaseLiveDrawing?.()
+    releaseLiveDrawing = undefined
     pendingDraftRestore = null
     if (rafId) {
       cancelAnimationFrame(rafId)

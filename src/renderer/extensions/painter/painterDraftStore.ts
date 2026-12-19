@@ -11,6 +11,18 @@ export interface PainterDraft {
 
 export const usePainterDraftStore = defineStore('painterDraft', () => {
   const drafts = new Map<WidgetId, PainterDraft>()
+  const liveDrawings = new Map<WidgetId, () => void>()
+
+  function watchLiveDrawing(id: WidgetId, capture: () => void) {
+    liveDrawings.set(id, capture)
+    return () => {
+      if (liveDrawings.get(id) === capture) liveDrawings.delete(id)
+    }
+  }
+
+  function captureLiveDrawing(id: WidgetId) {
+    liveDrawings.get(id)?.()
+  }
 
   function getDraft(id: WidgetId): PainterDraft | undefined {
     return drafts.get(id)
@@ -42,5 +54,12 @@ export const usePainterDraftStore = defineStore('painterDraft', () => {
 
   useWorkflowStore().onWorkflowForgotten(discardWorkflow)
 
-  return { getDraft, saveDraft, markUploaded, discardDraft }
+  return {
+    getDraft,
+    saveDraft,
+    markUploaded,
+    discardDraft,
+    watchLiveDrawing,
+    captureLiveDrawing
+  }
 })
