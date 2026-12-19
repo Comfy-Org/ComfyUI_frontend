@@ -32,6 +32,7 @@
       v-if="showMarkdown"
       class="text-sm"
       :aria-label="previewName"
+      data-capture-wheel="scrollable"
       :markdown="modelValue"
     />
     <Textarea
@@ -46,7 +47,7 @@
           'overflow-y-auto'
         )
       "
-      data-capture-wheel="true"
+      data-capture-wheel="scrollable"
       @pointerdown.capture.stop
       @pointermove.capture.stop
       @pointerup.capture.stop
