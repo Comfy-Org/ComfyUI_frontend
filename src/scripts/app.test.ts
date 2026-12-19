@@ -88,6 +88,7 @@ import type { NodeError } from '@comfyorg/api-client/types'
 import * as litegraphUtil from '@/utils/litegraphUtil'
 import { createNode } from '@/utils/createNode'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
+import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
 import { graphToPrompt } from '@/utils/executionUtil'
 import { applyTextReplacements } from '@/utils/searchAndReplace'
@@ -3963,6 +3964,56 @@ describe('ComfyApp', () => {
       ).toEqual([
         [5, 5],
         [6, 6]
+      ])
+    })
+
+    it('advances both promoted seeds on hosts of a shared subgraph definition', async () => {
+      const root = new LGraph()
+      const shared = createTestSubgraph({ rootGraph: root })
+      const interior = new LGraphNode('KSampler')
+      interior.comfyClass = 'KSampler'
+      shared.add(interior)
+      interior.addInput('seed', 'INT').widget = { name: 'seed' }
+      const seed = interior.addWidget('number', 'seed', 5, () => {}, {
+        min: 0,
+        max: 100,
+        step2: 1
+      })
+      seed.linkedWidgets = [addValueControlWidget(interior, seed, 'increment')]
+      useSettingStore().settingValues['Comfy.WidgetControlMode'] = 'after'
+      const first = createTestSubgraphNode(shared, { parentGraph: root })
+      const second = createTestSubgraphNode(shared, { parentGraph: root })
+      root.add(first)
+      root.add(second)
+      const result = promoteValueWidgetViaSubgraphInput(first, interior, seed)
+      if (!result.ok) throw new Error(result.reason)
+      const hosts = [first, second]
+      const controls = hosts.map((host) => {
+        const widget = host.getWidgetFromSlot(host.inputs[0])
+        if (!widget) throw new Error('Missing promoted seed')
+        return widget
+      })
+      controls[1].value = 20
+      const paths = hosts.map((host) =>
+        createNodeExecutionId([host.id, interior.id])
+      )
+      prepareEmptyPromptQueue(app, root)
+      vi.mocked(app.graphToPrompt).mockRestore()
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job' })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      expect(controls.map((widget) => widget.value)).toEqual([6, 21])
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      expect(controls.map((widget) => widget.value)).toEqual([7, 22])
+      expect(
+        post.mock.calls.map(([, prompt]) =>
+          paths.map((id) => prompt.output[id].inputs.seed)
+        )
+      ).toEqual([
+        [5, 20],
+        [6, 21]
       ])
     })
 
