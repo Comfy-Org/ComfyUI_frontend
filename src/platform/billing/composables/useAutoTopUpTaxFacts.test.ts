@@ -1,3 +1,7 @@
+import {
+  zGetBillingAutoReloadResponse,
+  zSkippedAutoReload
+} from '@comfyorg/ingest-types/zod'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
@@ -26,6 +30,12 @@ const BLOCKED_AT_21_72 = {
   action: 'change_monthly_limit'
 }
 
+const MISSING_ADDRESS = {
+  ...SKIP,
+  reason: 'billing_address_missing',
+  action: 'update_billing_address'
+}
+
 function withServed(fields: Record<string, unknown>): CardState {
   const loaded = loadedAutoTopUp('on')
   if (loaded.kind !== 'loaded') throw new Error('expected loaded settings')
@@ -48,6 +58,26 @@ function readFacts(initial: CardState, { flagOn = true } = {}) {
 }
 
 describe('useAutoTopUpTaxFacts', () => {
+  it.for([
+    { fixture: 'over-limit skip', skip: BLOCKED_AT_21_72 },
+    { fixture: 'missing-address skip', skip: MISSING_ADDRESS },
+    { fixture: 'null-action skip', skip: { ...BLOCKED_AT_21_72, action: null } }
+  ])(
+    'the $fixture fixture matches the generated SkippedAutoReload contract',
+    ({ skip }) => {
+      expect(zSkippedAutoReload.safeParse(skip).error).toBeUndefined()
+    }
+  )
+
+  it('the served settings fixture matches the generated auto top-up response contract', () => {
+    const served = withServed(SERVED_WITH_TAX)
+    if (served.kind !== 'loaded') throw new Error('expected loaded settings')
+
+    expect(
+      zGetBillingAutoReloadResponse.safeParse(served.settings).error
+    ).toBeUndefined()
+  })
+
   it('ignores the served tax fields with auto_top_up_tax_notice_enabled off, so the card and notice stay as today', () => {
     const { facts } = readFacts(withServed(SERVED_WITH_TAX), { flagOn: false })
 
@@ -90,16 +120,8 @@ describe('useAutoTopUpTaxFacts', () => {
     },
     {
       case: 'a missing billing address is skipped',
-      served: {
-        ...SKIP,
-        reason: 'billing_address_missing',
-        action: 'update_billing_address'
-      },
-      skipped: {
-        ...SKIP,
-        reason: 'billing_address_missing',
-        action: 'update_billing_address'
-      }
+      served: MISSING_ADDRESS,
+      skipped: MISSING_ADDRESS
     },
     {
       case: 'a skip billing permits no fix for keeps a null action',

@@ -1,3 +1,4 @@
+import { zTaxExemption } from '@comfyorg/ingest-types/zod'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { TaxExemptionUploadFailure } from '@comfyorg/telemetry/types'
 import { describe, expect, it, vi } from 'vitest'
@@ -28,6 +29,13 @@ const PDF = new File(['%PDF-1.7'], 'certificate.pdf', {
 
 describe('parseTaxExemption', () => {
   it.for(Object.values(taxExemptionBodies))(
+    'keeps the $status fixture valid under the generated contract',
+    (body) => {
+      expect(zTaxExemption.safeParse(body).success).toBe(true)
+    }
+  )
+
+  it.for(Object.values(taxExemptionBodies))(
     'reads the $status body as served',
     (body) => {
       expect(parseTaxExemption(body, FIXTURE_WORKSPACE_ID)).toEqual(body)
@@ -56,6 +64,17 @@ describe('parseTaxExemption', () => {
       body: { ...taxExemptionBodies.none, status: 'pending' }
     },
     {
+      name: 'a submission time with a UTC offset instead of Z',
+      body: {
+        ...taxExemptionBodies.under_review,
+        submitted_at: '2027-01-05T09:00:00-08:00'
+      }
+    },
+    {
+      name: 'a null legal name',
+      body: { ...taxExemptionBodies.none, legal_name: null }
+    },
+    {
       name: 'an answer about another workspace',
       body: { ...taxExemptionBodies.approved, workspace_id: 'ws-other' }
     },
@@ -72,15 +91,6 @@ it('reads an optional legal name when the billing profile has one', () => {
       FIXTURE_WORKSPACE_ID
     )
   ).toEqual({ ...taxExemptionBodies.none, legal_name: 'Comfy Studios, Inc.' })
-})
-
-it('reads a null legal name as absent instead of hiding the section', () => {
-  expect(
-    parseTaxExemption(
-      { ...taxExemptionBodies.none, legal_name: null },
-      FIXTURE_WORKSPACE_ID
-    )
-  ).toEqual(taxExemptionBodies.none)
 })
 
 describe('parseTaxExemptionUpload', () => {

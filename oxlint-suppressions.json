@@ -710,6 +710,11 @@
       "count": 1
     }
   },
+  "browser_tests/tests/sidebar/assets-server-sort.spec.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "browser_tests/tests/sidebar/assets.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -2741,6 +2746,11 @@
   "src/platform/billing/composables/useAddCreditsAutoTopUpOffer.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
+    }
+  },
+  "src/platform/billing/composables/useAutoTopUpTaxFacts.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
     }
   },
   "src/platform/billing/composables/useBillingAutoTopUpCard.test.ts": {

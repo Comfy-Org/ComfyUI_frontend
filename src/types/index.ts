@@ -277,6 +277,15 @@ declare global {
       setAttentionNeeded?: (needed: boolean) => void
       /** Focuses the Desktop window showing Home, or opens one. Absent on Desktop builds predating it. */
       showHome?: () => void
+      /**
+       * Installs comfy-mcp and comfy-cli into the managed Python environment on first call and
+       * returns their absolute paths; `null` when this install cannot have them (remote, cloud,
+       * or the install failed). Absent on Desktop builds predating it.
+       */
+      getLocalMcpTools?: () => Promise<{
+        comfyMcp: string
+        comfy: string
+      } | null>
     }
   }
 }

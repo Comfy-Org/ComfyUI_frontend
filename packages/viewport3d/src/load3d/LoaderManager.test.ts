@@ -834,6 +834,8 @@ describe('LoaderManager', () => {
       await expect(lm.loadModel('api/view?filename=cube.glb')).resolves.toBe(
         'not-found'
       )
+      expect(console.error).not.toHaveBeenCalled()
+      expect(console.warn).toHaveBeenCalledWith('Model file not found:', error)
     })
 
     it('rejects with the load failure when silent is set', async () => {

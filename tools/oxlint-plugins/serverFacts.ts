@@ -929,6 +929,7 @@ const FACT_CONSTRUCTOR = 'receiveServerFact'
 const FACT_PROVIDERS = [
   /(?:^|\/)src\/platform\/serverFacts\/serverFact\.ts$/,
   /(?:^|\/)src\/platform\/billing\/composables\/useBillingCapabilities\.ts$/,
+  /(?:^|\/)src\/platform\/billing\/composables\/useAutoTopUpTaxFacts\.ts$/,
   /(?:^|\/)src\/platform\/account\/deletion\/accountDeletionApi\.ts$/,
   /(?:^|\/)src\/platform\/billing\/taxExemption\/taxExemptionPort\.ts$/,
   /\.(?:test|spec|stories)\.ts$/,
