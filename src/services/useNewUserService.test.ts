@@ -97,11 +97,13 @@ describe('useNewUserService', () => {
       expect(service.isNewUser()).toBe(false)
     })
 
-    it('should identify existing user when V2 draft index has entries', async () => {
+    it.for([
+      'Comfy.Workflow.DraftIndex.v2:personal',
+      'Comfy.Workflow.DraftIndex.v3:personal'
+    ])('identifies an existing user from history in %s', async (key) => {
       useSettingStore().settingValues = {}
-
       localStorage.setItem(
-        'Comfy.Workflow.DraftIndex.v2:personal',
+        key,
         '{"v":2,"updatedAt":1,"order":["abc"],"entries":{"abc":{"path":"workflows/Untitled.json","name":"Untitled","isTemporary":true,"updatedAt":1}}}'
       )
 
@@ -264,9 +266,26 @@ describe('useNewUserService', () => {
 
       await service.initializeIfNewUser()
 
-      expect(useSettingStore().set).toHaveBeenCalledWith(
+      expect(useSettingStore().setInBackground).toHaveBeenCalledWith(
         'Comfy.InstalledVersion',
         '1.24.0'
+      )
+    })
+
+    it('should finish onboarding when saving the installed version times out', async () => {
+      vi.mocked(api.storeSetting).mockRejectedValue(
+        new DOMException('Fetch timeout', 'TimeoutError')
+      )
+      const callback = vi.fn().mockResolvedValue(undefined)
+      await service.registerInitCallback(callback)
+
+      await expect(service.initializeIfNewUser()).resolves.toBeUndefined()
+
+      expect(service.isNewUser()).toBe(true)
+      expect(callback).toHaveBeenCalledTimes(1)
+      expect(api.storeSetting).toHaveBeenCalledWith(
+        'Comfy.InstalledVersion',
+        expect.any(String)
       )
     })
 
@@ -278,7 +297,7 @@ describe('useNewUserService', () => {
 
       await service.initializeIfNewUser()
 
-      expect(useSettingStore().set).not.toHaveBeenCalled()
+      expect(useSettingStore().setInBackground).not.toHaveBeenCalled()
     })
 
     it('should execute pending callbacks for new users', async () => {
@@ -333,10 +352,10 @@ describe('useNewUserService', () => {
       useSettingStore().settingValues['Comfy.TutorialCompleted'] = undefined
 
       await service.initializeIfNewUser()
-      expect(useSettingStore().set).toHaveBeenCalledTimes(1)
+      expect(useSettingStore().setInBackground).toHaveBeenCalledTimes(1)
 
       await service.initializeIfNewUser()
-      expect(useSettingStore().set).toHaveBeenCalledTimes(1)
+      expect(useSettingStore().setInBackground).toHaveBeenCalledTimes(1)
     })
 
     it('should correctly determine new user status', async () => {
@@ -349,7 +368,7 @@ describe('useNewUserService', () => {
 
       expect(service.isNewUser()).toBe(true)
 
-      expect(useSettingStore().set).toHaveBeenCalledWith(
+      expect(useSettingStore().setInBackground).toHaveBeenCalledWith(
         'Comfy.InstalledVersion',
         expect.any(String)
       )

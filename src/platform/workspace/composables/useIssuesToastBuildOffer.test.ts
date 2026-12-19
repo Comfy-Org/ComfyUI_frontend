@@ -37,6 +37,7 @@ function loadDeployments(names: string[]) {
     { phase: 'idle' },
     loadedEvent({
       builds_visible: true,
+      pick_required: false,
       items: names.map((name) => ({
         deployment_id: name,
         deployment_name: name,

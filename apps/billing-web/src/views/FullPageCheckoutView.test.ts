@@ -181,13 +181,19 @@ vi.mock<unknown>(import('@comfyorg/account-ui/billing/stripe'), async () => {
     StripePaymentForm: {
       name: 'StripePaymentForm',
       props: {
+        addressOnly: { type: Boolean, default: false },
         canSubmit: { type: Boolean, default: true },
         isLoading: { type: Boolean, default: false },
         locked: { type: Boolean, default: false }
       },
-      emits: ['confirm', 'phase', 'submittingChange'],
+      emits: ['confirm', 'phase', 'submittingChange', 'billingAddressChange'],
       setup(
-        props: { canSubmit: boolean; isLoading: boolean; locked: boolean },
+        props: {
+          addressOnly: boolean
+          canSubmit: boolean
+          isLoading: boolean
+          locked: boolean
+        },
         {
           emit,
           slots
@@ -202,10 +208,12 @@ vi.mock<unknown>(import('@comfyorg/account-ui/billing/stripe'), async () => {
         return () =>
           h(
             'div',
-            slots.submit?.({
-              disabled: !props.canSubmit,
-              loading: props.isLoading
-            })
+            props.addressOnly
+              ? []
+              : slots.submit?.({
+                  disabled: !props.canSubmit,
+                  loading: props.isLoading
+                })
           )
       }
     }
@@ -262,9 +270,597 @@ afterEach(() => {
   sessionStorage.clear()
 })
 
+const TAX_ADDRESS = {
+  line1: '123 Market Street',
+  city: 'San Francisco',
+  state: 'CA',
+  postal_code: '94105',
+  country: 'US'
+}
+
 describe('FullPageCheckoutView', () => {
   beforeEach(() => {
     form.mounts = 0
+  })
+
+  it('requires an address-specific automatic-tax quote before paying', async () => {
+    const fake = await renderCheckout({
+      preview: { status: 'ok', value: previewOf({ automatic_tax: true }) }
+    })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    reportPhase({ phase: 'payment_element_ready', element: 'payment' })
+    expect(payButton()).toBeDisabled()
+
+    const address = TAX_ADDRESS
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        quote_version: 2,
+        quote_id: 'address_quote',
+        automatic_tax: true,
+        tax_cents: 173,
+        amount_due_cents: 2173,
+        subtotal_cents: 2000
+      })
+    })
+    form.emit('billingAddressChange', address)
+    expect(await screen.findByText('$1.73')).toBeInTheDocument()
+    expect(screen.getByText('$21.73')).toBeInTheDocument()
+    expect(payButton()).toBeEnabled()
+    expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
+      expect.objectContaining({ billingAddress: address }),
+      expect.anything()
+    )
+
+    const replacement = deferredQuote()
+    fake.previewSubscribe.mockReturnValueOnce(replacement.promise)
+    const newAddress = { ...address, postal_code: '94102' }
+    form.emit('billingAddressChange', newAddress)
+
+    await waitFor(() =>
+      expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
+        expect.objectContaining({ billingAddress: newAddress }),
+        expect.anything()
+      )
+    )
+    expect(payButton()).toBeDisabled()
+    expect(screen.queryByText('$21.73')).not.toBeInTheDocument()
+    expect(fake.subscribe).not.toHaveBeenCalled()
+
+    replacement.resolve({
+      status: 'ok',
+      value: previewOf({
+        quote_version: 2,
+        quote_id: 'updated_tax_quote',
+        automatic_tax: true,
+        tax_cents: 180,
+        amount_due_cents: 2180,
+        subtotal_cents: 2000
+      })
+    })
+    expect(await screen.findByText('$1.80')).toBeInTheDocument()
+    expect(screen.getByText('$21.80')).toBeInTheDocument()
+    expect(payButton()).toBeEnabled()
+    form.emit('confirm', 'ctoken_1')
+    await waitFor(() => expect(fake.subscribe).toHaveBeenCalledOnce())
+    expect(fake.subscribe.mock.calls[0][0]).toMatchObject({
+      quote_id: 'updated_tax_quote',
+      quote_version: 2,
+      confirmation_token: 'ctoken_1'
+    })
+    expect(fake.subscribe.mock.calls[0][0]).not.toHaveProperty(
+      'billing_address'
+    )
+  })
+
+  it('ignores a promotion refusal for the old address while a replacement is still debouncing', async () => {
+    const fake = await renderCheckout({
+      preview: { status: 'ok', value: previewOf({ automatic_tax: true }) }
+    })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    reportPhase({ phase: 'payment_element_ready', element: 'payment' })
+    const refused = deferredQuote()
+    fake.previewSubscribe.mockReturnValueOnce(refused.promise)
+    await enterCode('LAUNCH20')
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: {
+        ...LAUNCH20_QUOTE,
+        automatic_tax: true,
+        quote_version: 2,
+        quote_id: 'current',
+        tax_cents: 144
+      }
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    refused.resolve({
+      status: 'ok',
+      value: previewOf({ allowed: false, automatic_tax: true })
+    })
+    expect(
+      await screen.findByRole('button', { name: 'Remove LAUNCH20' })
+    ).toBeEnabled()
+    expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        promotionCode: 'LAUNCH20',
+        billingAddress: TAX_ADDRESS
+      }),
+      expect.anything()
+    )
+    await waitFor(() => expect(payButton()).toBeEnabled())
+  })
+
+  it('prices the latest change after a locked saved-card attempt returns to capture', async () => {
+    const fake = await renderRatedSavedCard()
+    let settlePay: (result: SubscriptionCommandResult) => void = () => {}
+    fake.subscribe.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          settlePay = resolve
+        })
+    )
+    await userEvent.click(payButton())
+    await waitFor(() => expect(form.locked()).toBe(true))
+    const corrected = { ...TAX_ADDRESS, postal_code: '94102' }
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      form.emit('billingAddressChange', corrected)
+      await vi.advanceTimersByTimeAsync(250)
+      expect(fake.previewSubscribe).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        quote_id: 'corrected',
+        tax_cents: 180,
+        amount_due_cents: 2180,
+        quote_version: 2
+      })
+    })
+    settlePay({
+      status: 'ok',
+      value: { phase: 'failed', operation: failedOperation('card_declined') }
+    })
+    await waitFor(() =>
+      expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
+        expect.objectContaining({ billingAddress: corrected }),
+        expect.anything()
+      )
+    )
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    expect(fake.subscribe).toHaveBeenCalledOnce()
+  })
+
+  it.for([true, false])(
+    'leaves checkout if an address makes a plan unavailable with automatic tax %s',
+    async (automaticTax) => {
+      const fake = await renderCheckout({
+        preview: { status: 'ok', value: previewOf({ automatic_tax: true }) }
+      })
+      await waitFor(() => expect(form.mounts).toBe(1))
+      fake.previewSubscribe.mockResolvedValueOnce({
+        status: 'ok',
+        value: previewOf({ automatic_tax: automaticTax, allowed: false })
+      })
+      form.emit('billingAddressChange', TAX_ADDRESS)
+      await screen.findByRole('heading', { name: 'Checkout not available' })
+      expect(
+        screen.queryByRole('button', { name: 'Pay and subscribe' })
+      ).not.toBeInTheDocument()
+      expect(fake.subscribe).not.toHaveBeenCalled()
+    }
+  )
+
+  it('keeps an unchanged tax quote when a promotion is refused', async () => {
+    const fake = await renderCheckout({
+      preview: { status: 'ok', value: previewOf({ automatic_tax: true }) }
+    })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    reportPhase({ phase: 'payment_element_ready', element: 'payment' })
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        quote_version: 2,
+        quote_id: 'address_quote',
+        automatic_tax: true,
+        tax_cents: 173,
+        amount_due_cents: 2173
+      })
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+
+    fake.previewSubscribe.mockResolvedValueOnce(
+      refusedWith('PROMOTION_CODE_INVALID')
+    )
+    await enterCode('INVALID')
+
+    expect(
+      await screen.findByText(/this code isn.t valid/i)
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(/we couldn.t calculate tax/i)
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('$1.73')).toBeInTheDocument()
+    expect(payButton()).toBeEnabled()
+  })
+
+  it('re-quotes the latest address after removing a promotion', async () => {
+    const fake = await renderCheckout({
+      preview: { status: 'ok', value: previewOf({ automatic_tax: true }) }
+    })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    reportPhase({ phase: 'payment_element_ready', element: 'payment' })
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        quote_version: 2,
+        quote_id: 'address_quote',
+        automatic_tax: true,
+        tax_cents: 173,
+        amount_due_cents: 2173
+      })
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: {
+        ...LAUNCH20_QUOTE,
+        quote_version: 2,
+        automatic_tax: true,
+        tax_cents: 155
+      }
+    })
+    await enterCode('LAUNCH20')
+
+    const removal = deferredQuote()
+    const refresh = deferredQuote()
+    fake.previewSubscribe
+      .mockReturnValueOnce(removal.promise)
+      .mockReturnValueOnce(refresh.promise)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Remove LAUNCH20' })
+    )
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      form.emit('billingAddressChange', {
+        ...TAX_ADDRESS,
+        postal_code: '94102'
+      })
+      await vi.advanceTimersByTimeAsync(250)
+      expect(payButton()).toBeDisabled()
+      expect(fake.previewSubscribe.mock.lastCall?.[1]?.signal?.aborted).toBe(
+        false
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+
+    removal.resolve({
+      status: 'ok',
+      value: previewOf({
+        quote_version: 2,
+        quote_id: 'address_quote',
+        automatic_tax: true,
+        tax_cents: 173,
+        amount_due_cents: 2173
+      })
+    })
+    await waitFor(() =>
+      expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          billingAddress: { ...TAX_ADDRESS, postal_code: '94102' }
+        }),
+        expect.anything()
+      )
+    )
+    expect(fake.previewSubscribe.mock.lastCall?.[0]).not.toHaveProperty(
+      'promotionCode'
+    )
+    refresh.resolve({
+      status: 'ok',
+      value: previewOf({
+        quote_version: 2,
+        quote_id: 'updated_tax_quote',
+        automatic_tax: true,
+        tax_cents: 180,
+        amount_due_cents: 2180
+      })
+    })
+    expect(await screen.findByText('$1.80')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'Add promo code' })
+    ).toBeEnabled()
+    expect(payButton()).toBeEnabled()
+  })
+
+  it('offers a retry when the address quote is incomplete and accepts zero tax', async () => {
+    const incomplete = {
+      status: 'ok',
+      value: previewOf({ automatic_tax: true })
+    } as const
+    const fake = await renderCheckout({ preview: incomplete })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    reportPhase({ phase: 'payment_element_ready', element: 'payment' })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'We couldn’t calculate tax'
+    )
+    expect(payButton()).toBeDisabled()
+
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        tax_cents: 0,
+        quote_id: 'zero',
+        quote_version: 2,
+        amount_due_cents: 2800
+      })
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText('$0.00')).toBeInTheDocument()
+  })
+
+  it('offers to restore the billing-address form from the Saved tab', async () => {
+    await renderCheckout({
+      preview: { status: 'ok', value: previewOf({ automatic_tax: true }) },
+      paymentMethods: { status: 'ok', value: [MASTERCARD] }
+    })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    await userEvent.click(tab('Saved'))
+    reportPhase({
+      phase: 'payment_element_failed',
+      element: 'address',
+      element_phase: 'mount'
+    })
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Try again' })
+    )
+    await waitFor(() => expect(form.mounts).toBe(2))
+    expect(tab('Saved')).toHaveAttribute('aria-selected', 'true')
+  })
+
+  async function renderRatedSavedCard() {
+    const fake = await renderCheckout({
+      preview: { status: 'ok', value: previewOf({ automatic_tax: true }) },
+      paymentMethods: { status: 'ok', value: [MASTERCARD] }
+    })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        quote_id: 'obsolete',
+        quote_version: 2,
+        tax_cents: 173,
+        amount_due_cents: 2173
+      })
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    return fake
+  }
+
+  async function retrySavedAddress() {
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Try again' })
+    )
+    await waitFor(() => expect(form.mounts).toBe(2))
+    reportPhase({ phase: 'payment_element_ready', element: 'address' })
+    await nextTick()
+    expect(payButton()).toBeDisabled()
+    await userEvent.click(payButton())
+  }
+
+  it('blocks Saved Pay until the replacement field confirms a complete address', async () => {
+    const fake = await renderRatedSavedCard()
+    reportPhase({
+      phase: 'payment_element_failed',
+      element: 'payment',
+      element_phase: 'update'
+    })
+    await retrySavedAddress()
+    expect(fake.subscribe).not.toHaveBeenCalled()
+  })
+
+  it('discards the saved address quote and ignores a late refresh from a failed form', async () => {
+    const fake = await renderRatedSavedCard()
+    const pending = deferredQuote()
+    fake.previewSubscribe.mockReturnValueOnce(pending.promise)
+    form.emit('billingAddressChange', { ...TAX_ADDRESS, postal_code: '94102' })
+    await waitFor(() => expect(fake.previewSubscribe).toHaveBeenCalledTimes(3))
+    reportPhase({
+      phase: 'payment_element_failed',
+      element: 'payment',
+      element_phase: 'update'
+    })
+    await retrySavedAddress()
+    pending.resolve({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        quote_id: 'late',
+        quote_version: 2,
+        tax_cents: 179,
+        amount_due_cents: 2179
+      })
+    })
+    await capturePromisesFlushed()
+    expect(payButton()).toBeDisabled()
+    expect(fake.subscribe).not.toHaveBeenCalled()
+  })
+
+  it('requires a new saved-card address quote after a failed form is replaced during Pay', async () => {
+    const fake = await renderRatedSavedCard()
+    let settlePay: (result: SubscriptionCommandResult) => void = () => {}
+    fake.subscribe.mockImplementationOnce(
+      () => new Promise((resolve) => (settlePay = resolve))
+    )
+    await userEvent.click(payButton())
+    await waitFor(() => expect(form.locked()).toBe(true))
+    reportPhase({
+      phase: 'payment_element_failed',
+      element: 'address',
+      element_phase: 'mount'
+    })
+    settlePay({
+      status: 'ok',
+      value: { phase: 'failed', operation: failedOperation('card_declined') }
+    })
+    await retrySavedAddress()
+    expect(fake.subscribe).toHaveBeenCalledOnce()
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        quote_id: 'fresh',
+        quote_version: 2,
+        tax_cents: 180,
+        amount_due_cents: 2180
+      })
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    await userEvent.click(payButton())
+    await waitFor(() =>
+      expect(fake.subscribe).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          quote_id: 'fresh',
+          saved_payment_method_id: 'pm_mastercard'
+        })
+      )
+    )
+  })
+
+  it('requires a fresh preview when Cloud asks for tax on an upgrade without an address form', async () => {
+    const fake = await renderCheckout({
+      preview: {
+        status: 'ok',
+        value: previewOf({ transition_type: 'upgrade', automatic_tax: true })
+      },
+      paymentMethods: { status: 'ok', value: [MASTERCARD] }
+    })
+    await screen.findByRole('heading', { name: "Couldn't load your checkout" })
+    expect(screen.queryByRole('button', { name: 'Confirm upgrade' })).toBeNull()
+    expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent(
+      'TAX_ADDRESS_FORM_UNAVAILABLE'
+    )
+    const support = new URL(
+      screen
+        .getByRole('link', { name: 'Contact support' })
+        .getAttribute('href') ?? ''
+    )
+    expect(support.searchParams.get('body')).toBe(
+      'Reference: TAX_ADDRESS_FORM_UNAVAILABLE'
+    )
+    expect(screen.getByText(/needs a billing address/)).toBeInTheDocument()
+    expect(fake.subscribe).not.toHaveBeenCalled()
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({ transition_type: 'upgrade' })
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    const confirm = await screen.findByRole('button', {
+      name: 'Confirm upgrade'
+    })
+    expect(form.mounts).toBe(0)
+    await userEvent.click(confirm)
+    await waitFor(() => expect(fake.subscribe).toHaveBeenCalledOnce())
+    expect(fake.subscribe.mock.calls[0][0]).not.toHaveProperty(
+      'confirmation_token'
+    )
+  })
+
+  it('never pays a superseded or incomplete address on the saved card', async () => {
+    const fake = await renderCheckout({
+      preview: { status: 'ok', value: previewOf({ automatic_tax: true }) },
+      paymentMethods: { status: 'ok', value: [MASTERCARD] }
+    })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    expect(payButton()).toBeDisabled()
+    const older = deferredQuote()
+    fake.previewSubscribe.mockReturnValueOnce(older.promise)
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    await waitFor(() =>
+      expect(fake.previewSubscribe).toHaveBeenLastCalledWith(
+        expect.objectContaining({ billingAddress: TAX_ADDRESS }),
+        expect.anything()
+      )
+    )
+    const corrected = { ...TAX_ADDRESS, postal_code: '94102' }
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        tax_cents: 180,
+        amount_due_cents: 2180,
+        quote_id: 'fresh',
+        quote_version: 2
+      })
+    })
+    form.emit('billingAddressChange', corrected)
+    expect(await screen.findByText('$1.80')).toBeInTheDocument()
+    older.resolve({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        tax_cents: 173,
+        amount_due_cents: 2173,
+        quote_id: 'obsolete',
+        quote_version: 2
+      })
+    })
+    await userEvent.click(payButton())
+    await waitFor(() => expect(fake.subscribe).toHaveBeenCalledOnce())
+    expect(fake.subscribe.mock.calls[0][0]).toMatchObject({
+      quote_id: 'fresh',
+      quote_version: 2,
+      saved_payment_method_id: 'pm_mastercard'
+    })
+  })
+
+  it('invalidates the old total immediately while the address is incomplete and refuses unbound quotes', async () => {
+    const fake = await renderCheckout({
+      preview: { status: 'ok', value: previewOf({ automatic_tax: true }) }
+    })
+    await waitFor(() => expect(form.mounts).toBe(1))
+    reportPhase({ phase: 'payment_element_ready', element: 'payment' })
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        tax_cents: 173,
+        amount_due_cents: 2173,
+        renewal_amount_cents: 2173,
+        quote_id: 'old',
+        quote_version: 2
+      })
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    await waitFor(() => expect(payButton()).toBeEnabled())
+    form.emit('billingAddressChange', undefined)
+    await waitFor(() => expect(payButton()).toBeDisabled())
+    expect(screen.queryByText(/\$21\.73/)).not.toBeInTheDocument()
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: previewOf({
+        automatic_tax: true,
+        tax_cents: 0,
+        amount_due_cents: 2000
+      })
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    await screen.findByRole('alert')
+    expect(payButton()).toBeDisabled()
+    form.emit('confirm', 'ctoken_obsolete')
+    expect(fake.subscribe).not.toHaveBeenCalled()
   })
 
   it('holds the skeleton with Pay disabled until the quote and the element are both ready', async () => {
@@ -4380,6 +4976,38 @@ describe('FullPageCheckoutView card choice on a plan change', () => {
     await screen.findByText(eyebrow)
     return fake
   }
+
+  it('requires a current address quote for a taxed upgrade with a saved card', async () => {
+    const upgrade = previewOf({
+      transition_type: 'upgrade',
+      automatic_tax: true,
+      payment_method_configuration_id: 'pmc_test'
+    })
+    const fake = await renderPlanChange(
+      upgrade,
+      'Upgrade to Creator Plan · Acme Team'
+    )
+    expect(confirmButton('Confirm upgrade')).toBeDisabled()
+    fake.previewSubscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: {
+        ...upgrade,
+        quote_id: 'upgrade_tax',
+        quote_version: 2,
+        tax_cents: 173,
+        amount_due_cents: 2973
+      }
+    })
+    form.emit('billingAddressChange', TAX_ADDRESS)
+    expect(await screen.findByText('$1.73')).toBeVisible()
+    await userEvent.click(confirmButton('Confirm upgrade'))
+    await waitFor(() => expect(fake.subscribe).toHaveBeenCalledOnce())
+    expect(fake.subscribe.mock.calls[0][0]).toMatchObject({
+      saved_payment_method_id: 'pm_mastercard',
+      quote_id: 'upgrade_tax',
+      quote_version: 2
+    })
+  })
 
   it.for(PLAN_CHANGES)(
     'opens $name on Saved with the default card, and $cta sends it with the return URL',

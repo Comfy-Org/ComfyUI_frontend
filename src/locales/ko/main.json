@@ -850,7 +850,6 @@
     "missingModelImportUnknownType": "다른 모델 유형",
     "missingModelImportWillReplace": "이 가져오기는 다음에서 {model}(을)를 대체합니다:",
     "modelAssociatedWithLink": "제공하신 링크와 연결된 모델:",
-    "modelAvailableInAllProjects": "이 워크스페이스의 모든 프로젝트에서 사용 가능",
     "modelInfo": {
       "addBaseModel": "베이스 모델 추가...",
       "addTag": "태그 추가...",
@@ -1035,7 +1034,7 @@
     },
     "errors": {
       "auth/account-exists-with-different-credential": "이 방법으로 로그인할 수 없습니다. 다른 로그인 옵션을 시도하거나 계속하려면 비밀번호를 재설정하세요.",
-      "auth/cancelled-popup-request": "다른 로그인 창이 이미 열려 있어 이 창은 취소되었습니다. 다시 시도하세요.",
+      "auth/cancelled-popup-request": "다른 로그인 창이 이미 열려 있어 이 창은 취소되었습니다. 다시 시도해 주세요.",
       "auth/email-already-in-use": "이 이메일로 계정을 만들 수 없습니다. 대신 로그인하거나 비밀번호를 재설정해 보세요.",
       "auth/invalid-credential": "로그인 자격 증명이 올바르지 않습니다. 이메일과 비밀번호를 확인하세요. 이전에 Google 또는 GitHub로 로그인한 적이 있다면 해당 방법을 사용하세요.",
       "auth/invalid-email": "유효한 이메일 주소를 입력해 주세요.",
@@ -1114,6 +1113,8 @@
     },
     "showPassword": "비밀번호 표시",
     "signOut": {
+      "cleanupFailed": "로그아웃되었지만 이 브라우저에서 로컬 워크플로 초안을 삭제할 수 없습니다. 이 브라우저를 다른 사람과 공유하기 전에 이 사이트의 데이터를 삭제하세요.",
+      "continueToSignIn": "로그인 계속하기",
       "saveFailed": "\"{workflow}\" 저장에 실패하여 로그아웃이 취소되었습니다.",
       "signOut": "로그아웃",
       "signOutAnyway": "그래도 로그아웃하기",
@@ -1666,6 +1667,9 @@
     "Collapse": "접기",
     "Color": "색상",
     "Colors": "색상",
+    "Connect to Input": "입력에 연결",
+    "Connect to Named Output": "명명된 출력에 연결",
+    "Convert to Named Links": "명명된 링크로 변환",
     "Convert to Subgraph": "서브그래프로 변환",
     "Copy": "복사",
     "Copy (Clipspace)": "복사 (Clipspace)",
@@ -1681,15 +1685,19 @@
     "Extensions": "확장 프로그램",
     "FavoriteWidget": "위젯 즐겨찾기",
     "Fit Height": "높이에 맞추기",
+    "Getters": "게터",
+    "Go to Setter": "세터로 이동",
     "Hide Advanced": "고급 옵션 숨기기",
     "Hide Link": "링크 숨기기",
     "Hide Links": "링크 숨기기",
     "Horizontal": "수평",
     "Inputs": "입력",
     "Left": "왼쪽",
+    "Make Setter": "세터 만들기",
     "Manage": "관리",
     "Minimize Node": "노드 최소화",
     "Mode": "모드",
+    "Name Output": "출력 이름 지정",
     "Node Info": "노드 정보",
     "Node Templates": "노드 템플릿",
     "Open Image": "이미지 열기",
@@ -1703,6 +1711,7 @@
     "Properties Panel": "속성 패널",
     "Remove": "제거",
     "Remove Bypass": "우회 제거",
+    "Remove Name": "이름 제거",
     "Remove Slot": "슬롯 제거",
     "Rename": "이름 변경",
     "Rename Slot": "슬롯 이름 변경",
@@ -3397,6 +3406,11 @@
     "focusMode": "집중 모드",
     "hand": "손",
     "hideLinks": "링크 숨기기",
+    "linkVisibility": {
+      "hideAll": "링크: 모두 숨기기",
+      "hideHidden": "링크: 숨겨진 링크 숨기기",
+      "showAll": "링크: 모두 표시"
+    },
     "panMode": "팬 모드",
     "resetView": "보기 재설정",
     "select": "선택",
@@ -3950,6 +3964,7 @@
     },
     "connected": "연결됨: 에이전트가 Comfy MCP를 통해 여기서 워크플로를 실행했습니다.",
     "copyConfig": "복사",
+    "copyInstall": "명령 복사",
     "description": "Claude 또는 Cursor와 같은 AI 에이전트가 Comfy MCP를 통해 이 ComfyUI에서 워크플로를 실행하도록 하세요. 에이전트는 사용자의 컴퓨터에서 실행됩니다.",
     "label": "에이전트",
     "locations": {
@@ -4312,6 +4327,7 @@
   },
   "menu": {
     "autoQueue": "자동 실행 대기열",
+    "backHome": "홈으로 돌아가기",
     "batchCount": "배치 수",
     "batchCountTooltip": "워크플로 작업을 실행 대기열에 반복 추가할 횟수",
     "clear": "워크플로 비우기",
@@ -4352,6 +4368,7 @@
     "Bottom Panel": "하단 패널",
     "Browse Templates": "템플릿 탐색",
     "Bypass/Unbypass Selected Nodes": "선택한 노드 우회/우회 해제",
+    "Canvas Cycle Link Visibility": "캔버스 링크 표시 상태 순환",
     "Canvas Performance": "캔버스 성능",
     "Canvas Toggle Lock": "캔버스 토글 잠금",
     "Check for Custom Node Updates": "커스텀 노드 업데이트 확인",
@@ -4366,6 +4383,7 @@
     "ComfyUI Forum": "ComfyUI 포럼",
     "ComfyUI Issues": "ComfyUI 이슈 페이지",
     "Contact Support": "고객 지원 문의",
+    "Convert Outputs of Selected Nodes to Named Links": "선택한 노드의 출력을 명명된 링크로 변환",
     "Convert Selection to Subgraph": "선택 영역을 서브그래프로 변환",
     "Copy": "복사",
     "Custom Nodes (Legacy)": "커스텀 노드(구버전)",
@@ -4590,6 +4608,7 @@
     "Gemini": "Gemini",
     "Grok": "Grok",
     "HeyGen": "HeyGen",
+    "Hi3D": "Hi3D",
     "Higgsfield": "Higgsfield",
     "HitPaw": "HitPaw",
     "Ideogram": "Ideogram",
@@ -4638,6 +4657,7 @@
     "bernini": "bernini",
     "boogu": "boogu",
     "camera": "카메라",
+    "chat": "채팅",
     "chroma radiance": "chroma radiance",
     "clip": "클립",
     "color": "색상",
@@ -5244,7 +5264,6 @@
   },
   "projects": {
     "assetOpenError": "이 항목을 열 수 없습니다",
-    "assetsVisibilityNotice": "관리자는 이 프로젝트에서 업로드되고 생성된 파일을 볼 수 있습니다.",
     "copy": {
       "copied": "{project}에 복사됨",
       "copiedDescription": "{name}이(가) 이제 {project}에 있습니다. 원본은 변경되지 않았습니다.",
@@ -5604,6 +5623,7 @@
     "noErrors": "문제 없음",
     "noSelection": "노드를 선택하면 속성과 정보를 볼 수 있습니다.",
     "nodeState": "노드 상태",
+    "nodeWarningsTitle": "노드 경고 | 노드 경고",
     "nodes": "노드",
     "nodesAffected": "영향을 받는 노드 {count}개 | 영향을 받는 노드 {count}개",
     "nodesNoneDesc": "노드 없음",
@@ -5628,14 +5648,20 @@
     "setupNodesSummary": "{nodes}개 노드 — 항목 {count}개 | {nodes}개 노드 — 항목 {count}개",
     "setupRequired": "설정 필요",
     "setupSummary": "항목 {count}개 | 항목 {count}개",
-    "severityCountsStatus": "{errors}개의 차단 오류, {setup}개의 설정 필요 항목",
+    "severityBlockingCount": "{count}개 차단",
     "severityErrorLabel": "차단 오류",
+    "severitySetupCount": "{count}개 설정 필요",
     "severitySetupLabel": "설정 필요",
+    "severityWarningCount": "경고 {count}개 | 경고 {count}개",
+    "severityWarningLabel": "경고",
     "showAdvancedInputsButton": "고급 입력 표시",
     "showAdvancedShort": "고급 설정 보기",
     "showInput": "입력 표시",
     "title": "선택된 노드 없음 | 노드 1개 선택됨 | 노드 {count}개 선택됨",
     "togglePanel": "속성 패널 전환",
+    "warningsDetected": "경고가 감지됨 | 경고가 감지됨",
+    "warningsFilter": "경고 {count}개 | 경고 {count}개",
+    "warningsFromRun": "실행 중 노드에서 경고가 보고되었습니다",
     "workflowOverview": "워크플로우 개요"
   },
   "secrets": {
@@ -6286,7 +6312,7 @@
     },
     "cancelFlow": {
       "cancelled": {
-        "title": "요금제가 해지되었습니다"
+        "title": "플랜이 취소되었습니다"
       },
       "confirm": {
         "cancelPlan": "내 요금제 해지",
@@ -6314,7 +6340,7 @@
         "loseAccess": "{date} 이후에는 다음 항목에 대한 액세스 권한을 잃게 됩니다:",
         "title": "요금제를 해지할까요?"
       },
-      "continueCancelling": "해지 계속하기",
+      "continueCancelling": "취소 계속하기",
       "done": "완료",
       "genericPlanName": "Comfy Cloud",
       "keepPlan": "내 요금제 유지",
@@ -6329,7 +6355,7 @@
           "tooExpensive": "너무 비쌈"
         },
         "subtitle": "선택 사항이지만, Comfy Cloud를 더 개선하는 데 도움이 됩니다.",
-        "title": "해지하는 이유가 무엇인가요?"
+        "title": "취소하는 이유가 무엇인가요?"
       }
     },
     "cancelPlan": "요금제 취소",
@@ -6358,8 +6384,8 @@
     "descriptionWorkspace": "워크스페이스에 가장 적합한 플랜을 선택하세요",
     "downgrade": {
       "body": "이 워크스페이스의 다른 모든 멤버가 즉시 제거됩니다.",
-      "bodyReactivation": "구독이 취소되었습니다. 플랜을 변경하면 구독이 재개되며, 오늘 {amount}이(가) 결제됩니다.",
-      "bodyRemovalAndReactivation": "이 워크스페이스의 다른 모든 멤버가 즉시 제거됩니다. 구독이 취소된 상태이므로 플랜을 변경하면 구독이 재개되고, 오늘 {amount}이(가) 결제됩니다.",
+      "bodyReactivation": "구독이 취소되었습니다. 플랜을 변경하면 구독이 재개되며, 오늘 {amount}이 청구됩니다.",
+      "bodyRemovalAndReactivation": "이 워크스페이스의 다른 모든 멤버가 즉시 제거됩니다. 구독이 취소되었으므로 플랜을 변경하면 구독도 재개되며, 오늘 {amount}이 청구됩니다.",
       "confirm": "플랜 변경",
       "confirmationPhrase": "이해했습니다",
       "confirmationPrompt": "확인을 위해 \"{phrase}\"를 입력하세요.",
@@ -6446,10 +6472,15 @@
       "memberDescription": "워크스페이스 소유자에게 구독 복구를 요청하세요.",
       "memberRunLabel": "실행",
       "memberRunTooltip": "워크스페이스 소유자에게 이 구독 복구를 요청하세요",
+      "outstandingPaymentDescription": "요금제를 변경하려면 결제 수단을 업데이트하세요.",
+      "outstandingPaymentInvoiceDescription": "요금제를 변경하려면 {amount} 청구서를 결제하거나 결제 수단을 업데이트하세요.",
+      "outstandingPaymentTitle": "미결제 금액이 있습니다",
       "ownerCta": "결제 정보 업데이트",
       "ownerDescription": "결제 수단을 업데이트하여 워크스페이스의 구독을 복구하고 워크플로우를 실행하세요.",
+      "ownerInvoiceDescription": "워크스페이스의 구독을 복원하고 워크플로를 실행하려면 {amount} 청구서를 결제하거나 결제 수단을 업데이트하세요.",
       "ownerRunLabel": "실행하려면 결제 정보 업데이트",
       "ownerRunTooltip": "이 구독을 복구하려면 결제 정보를 업데이트하세요",
+      "payInvoiceCta": "청구서 결제",
       "paymentFailedMemberDescription": "워크스페이스 소유자에게 워크스페이스의 결제 수단을 업데이트해 달라고 요청하세요.",
       "paymentFailedMemberTitle": "이 워크스페이스의 결제가 처리되지 않았습니다",
       "paymentFailedOwnerDescription": "워크플로를 계속 실행하려면 결제 수단을 업데이트하세요.",
@@ -6609,7 +6640,7 @@
         "checkboxLabel": "오늘 {amount}가 결제됨을 이해합니다",
         "confirmButton": "확인 및 재활성화",
         "confirmButtonWithCharge": "확인 및 재활성화 — 오늘 {amount}",
-        "confirmationRequired": "구독이 취소되었습니다 — 계속하려면 재활성화 결제에 동의해 주세요",
+        "confirmationRequired": "구독이 취소되었습니다 — 계속하기 전에 재개 요금을 확인해 주세요",
         "downgradeBody": "귀하의 {plan}은(는) {date}에 종료될 예정이었습니다. {newPlan}(으)로 변경하면 구독이 재활성화되며, 오늘 결제는 없고 {nextDate}에 새로운 가격으로 자동 갱신됩니다.",
         "durationChangeBody": "귀하의 {plan}은(는) {date}에 종료될 예정이었습니다. 연간 결제로 변경하면 구독이 재활성화되고, 오늘 {amount}가 결제됩니다. 이후 {nextDate}에 매년 자동 갱신됩니다.",
         "durationChangeBodyMonthly": "귀하의 {plan}은(는) {date}에 종료될 예정이었습니다. 월간 결제로 변경하면 구독이 재활성화되며, 오늘 {amount}가 결제되고 {nextDate}에 자동 갱신됩니다.",
@@ -6683,11 +6714,11 @@
       "appliedBody": "다음 결제부터 {date}에 {percent}% 할인이 적용됩니다. | 다음 {months}회 결제부터 {date}에 {percent}% 할인이 적용됩니다.",
       "appliedTitle": "{plan}을(를) 유지합니다",
       "checkAgain": "다시 확인",
-      "declinedBody": "{plan} 요금제는 변경되지 않았습니다. 현재 가격으로 유지하거나 취소를 계속할 수 있습니다.",
+      "declinedBody": "{plan} 플랜은 변경되지 않았습니다. 현재 가격으로 유지하거나 취소를 계속할 수 있습니다.",
       "expiredBody": "혜택이 만료되었거나, 혜택이 제공된 후 요금제가 변경되었습니다. 현재 옵션을 확인하려면 해지를 닫았다가 다시 여세요.",
       "expiredTitle": "이 혜택은 더 이상 사용할 수 없습니다",
       "failed": "이 혜택을 적용할 수 없었으며 요금제는 변경되지 않았습니다. 계속 해지할 수 있습니다.",
-      "failedBody": "저희 측에서 문제가 발생하여 {plan} 요금제는 변경되지 않았습니다. 다시 시도하거나 취소를 계속하세요.",
+      "failedBody": "문제가 발생했으며 {plan} 플랜은 변경되지 않았습니다. 다시 시도하거나 취소를 계속하세요.",
       "failedTitle": "할인을 적용하지 못했습니다",
       "finePrint": "일회성 혜택입니다. 1회 갱신 후 {plan}은(는) {regular}/월로 돌아갑니다. 언제든지 취소할 수 있습니다. | 일회성 혜택입니다. {months}회 갱신 후 {plan}은(는) {regular}/월로 돌아갑니다. 언제든지 취소할 수 있습니다.",
       "keepCredits": "월간 크레딧 {credits} 및 {plan}의 모든 혜택을 유지하세요.",
@@ -6908,7 +6939,7 @@
       "descriptionMore": "더 보기",
       "downloadAssetsAndOpen": "에셋 다운로드 및 열기",
       "downloadAssetsAndOpenWithSize": "에셋 다운로드 및 열기 ({size})",
-      "downloadCancelledNamed": "{model} 다운로드 취소됨",
+      "downloadCancelledNamed": "{model} 다운로드가 취소되었습니다",
       "downloadFailedNamed": "{model} 다운로드 실패",
       "downloadFailedReason": "다운로드를 완료할 수 없습니다.",
       "downloadFailedStatus": "다운로드 실패",
@@ -7389,7 +7420,8 @@
         "title": "최근 결제에 문제가 발생했습니다"
       },
       "paused": {
-        "body": "이 워크스페이스의 구독이 일시 중지되었습니다. 결제를 업데이트하여 다시 시작하세요."
+        "body": "이 워크스페이스의 구독이 일시 중지되었습니다. 결제를 업데이트하여 다시 시작하세요.",
+        "invoiceBody": "이 워크스페이스의 구독이 일시 중지되었습니다. 재개하려면 {amount} 청구서를 결제하거나 결제 수단을 업데이트하세요."
       },
       "planChange": {
         "body": "그때까지 현재 요금제가 유지됩니다.",

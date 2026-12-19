@@ -59,6 +59,7 @@ import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { api } from '@/scripts/api'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
@@ -635,6 +636,7 @@ function runPanelTeardown(
 }
 const { withConsent } = useAgentConsent()
 const workspaceStore = teamWorkspaceStore
+const greetingSurfaceVisible = ref(false)
 const onboardingCoach =
   useTemplateRef<InstanceType<typeof OnboardingCoach>>('onboardingCoach')
 const { onboardingKey, coachDeferredBy, coachSteps, restartCoach, proactive } =
@@ -644,6 +646,7 @@ const { onboardingKey, coachDeferredBy, coachSteps, restartCoach, proactive } =
     linearMode: () => canvasStore.linearMode,
     coach: () => onboardingCoach.value,
     proactiveAssignment: () => proactiveAssignment,
+    greetingVisible: () => greetingSurfaceVisible.value,
     getUsageStatus: (options) => rest.getUsageStatus(options)
   })
 const sendGates = useAgentSendGates(
@@ -660,7 +663,7 @@ const {
   ambiguousTarget: targetWorkflowAmbiguous,
   draft: targetWorkflowDraft,
   canvasFor: canvasForWorkflow,
-  canvasMissedDocumentFrames,
+  canvasStaleCauseFor,
   boundRootGraphId,
   visibleWorkflowIdFor,
   openWorkflowsHoldingNode,
@@ -764,9 +767,7 @@ const turnDispatch = useAgentTurnDispatch({
   originWorkflow,
   openWorkflow: enqueueActiveTab,
   canvasStaleCause: (workflowId) =>
-    canvasMissedDocumentFrames(workflowId ?? undefined)
-      ? crdtStatus.value.canvasStaleCause
-      : null,
+    canvasStaleCauseFor(workflowId ?? undefined),
   commitCanvasPlacement: commitCanvasPlacementForSend,
   refreshHistory: (reportFailure) => refreshHistory(reportFailure),
   heldOnCurrentChat: () => gateHoldOnCurrentChat.value,
@@ -859,7 +860,9 @@ const {
     adopted: adoptTurnWorkflow,
     liveTabPath: (sent) => originWorkflow(sent)?.path,
     restored: restoreChatWorkflow,
-    prepare: async () => (await cloudWorkflowListingForSend()) === 'complete',
+    prepare: async (_clientMessageId, origin) =>
+      (await cloudWorkflowListingForSend(originWorkflow(origin))) ===
+      'complete',
     disowned: forgetCloudWorkflowId,
     ownsWorkflowId: (workflowId) => storedWorkflowFor(workflowId) !== null,
     tabs: openTabsSnapshot,
@@ -1093,12 +1096,14 @@ watch(
 const executionErrorStore = useExecutionErrorStore()
 
 function surfaceAgentError(type: 'agent_api_failed', details: string): void {
-  executionErrorStore.recordPromptError({
+  const rootGraphId = canvasStore.rootGraphId
+  if (!rootGraphId) return
+  executionErrorStore.recordPromptError(rootGraphId, {
     type,
     message: t(`errorCatalog.promptErrors.${type}.desc`),
     details
   })
-  executionErrorStore.showErrorOverlay()
+  useErrorOverlayStore().showErrorOverlay(rootGraphId)
 }
 
 let noticesSeen = 0
@@ -1478,7 +1483,7 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
   showBlankChat: showBlankChatForVisibleWorkflow,
   trackThreadStarted: () => {
     dropProvisionalTitleUnlessPending()
-    useTelemetry()?.trackAgentThreadStarted({ source: 'history_select' })
+    useTelemetry()?.trackAgentThreadStarted({ source: 'workflow_tab_follow' })
   },
   trackChatOpenFailed: (reason) =>
     trackAgentError(
@@ -1499,6 +1504,17 @@ const {
   retireFollow,
   retryFollow: onRetryFollow
 } = workflowChatFollow
+
+watch(
+  () =>
+    !entries.value.length &&
+    openingWorkflowName.value === undefined &&
+    landing.value === null,
+  (visible) => {
+    greetingSurfaceVisible.value = visible
+  },
+  { immediate: true, flush: 'sync' }
+)
 
 watch(
   [
@@ -2357,20 +2373,8 @@ async function onPanelDrop(event: DragEvent): Promise<void> {
   }
   if ((event.dataTransfer?.files.length ?? 0) === 0 && isAssetDrag(event)) {
     event.preventDefault()
-    void attachments.attachDroppedAsset(event.dataTransfer).then(
-      (attached) => {
-        if (attached)
-          useTelemetry()?.trackAgentAttachButtonClicked({
-            method: 'drag_drop'
-          })
-      },
-      (error: unknown) => {
-        reportError(error, {
-          surface: 'agent',
-          errorType: 'error_attaching_dropped_agent_asset'
-        })
-      }
-    )
+    if (await attachments.attachDroppedAsset(event.dataTransfer))
+      useTelemetry()?.trackAgentAttachButtonClicked({ method: 'drag_drop' })
     return
   }
   const files = Array.from(event.dataTransfer?.files ?? [])

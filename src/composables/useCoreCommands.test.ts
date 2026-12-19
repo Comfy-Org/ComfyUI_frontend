@@ -364,10 +364,10 @@ describe('useCoreCommands', () => {
     it('resolves its label against the catalog rather than echoing a key', () => {
       const menuLabels = 'menuLabels'
       const key = 'Paste with Connect'
-      const messages = i18n.global.getLocaleMessage('en') as Record<
-        string,
-        Record<string, string>
-      >
+      const messages =
+        i18n.global.getLocaleMessage<Record<string, Record<string, string>>>(
+          'en'
+        )
       const original = messages[menuLabels][key]
       const previousLocale = i18n.global.locale.value
 
@@ -492,6 +492,41 @@ describe('useCoreCommands', () => {
       expect(location.reload).toHaveBeenCalledOnce()
     })
   })
+
+  it.for([
+    { readOnly: true, titles: ['Source', 'Set', 'Get', 'Target'] },
+    { readOnly: false, titles: ['Source', 'Target'] }
+  ])(
+    'Set/Get conversion with readOnly=$readOnly leaves $titles',
+    async ({ readOnly, titles }) => {
+      const previousCanvas = app.canvas
+      const graph = new LGraph()
+      const canvas = createCanvas(graph)
+      app.canvas = canvas
+      onTestFinished(() => {
+        app.canvas = previousCanvas
+        canvas.unbindEvents()
+        canvas.canvas.remove()
+      })
+      const source = createTestNode(graph, [], ['CLIP'], 'Source')
+      const setter = createTestNode(graph, ['*'], ['*'], 'Set')
+      setter.type = 'SetNode'
+      setter.addWidget('text', 'Constant', 'clip', () => {})
+      const getter = createTestNode(graph, [], ['*'], 'Get')
+      getter.type = 'GetNode'
+      getter.addWidget('text', 'Constant', 'clip', () => {})
+      const target = createTestNode(graph, ['CLIP'], [], 'Target')
+      source.connect(0, setter, 0)
+      getter.connect(0, target, 0)
+      canvas.state.readOnly = readOnly
+      const commands = useCommandStore()
+      commands.registerCommands(useCoreCommands())
+
+      await commands.execute('Comfy.Canvas.ConvertSetGetNodesToNamedLinks')
+
+      expect(graph.nodes.map(({ title }) => title)).toEqual(titles)
+    }
+  )
 
   describe('Canvas clipboard commands', () => {
     function findCommand(id: string) {
@@ -1057,6 +1092,7 @@ describe('useCoreCommands', () => {
       })
       vi.spyOn(workspaceApi, 'listDeployments').mockResolvedValue({
         builds_visible: true,
+        pick_required: false,
         picked_deployment_id: 'dep-1',
         items: [
           {
@@ -1099,6 +1135,7 @@ describe('useCoreCommands', () => {
         await promise
         return {
           builds_visible: true,
+          pick_required: false,
           picked_deployment_id: 'dep-1',
           items: [
             {

@@ -16,7 +16,7 @@
   },
   "src/core/billing/capabilities.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 7
+      "count": 8
     }
   },
   "src/core/billing/challengeDriver.test.ts": {

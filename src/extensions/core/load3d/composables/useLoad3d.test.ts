@@ -162,6 +162,7 @@ describe('useLoad3d', () => {
       toggleAnimation: vi.fn(),
       setAnimationSpeed: vi.fn(),
       updateSelectedAnimation: vi.fn(),
+      animationManager: fromPartial({ selectedAnimationIndex: 0 }),
       startRecording: vi.fn().mockResolvedValue(undefined),
       stopRecording: vi.fn(),
       getRecordingDuration: vi.fn().mockReturnValue(10),
@@ -1066,6 +1067,26 @@ describe('useLoad3d', () => {
       await nextTick()
 
       expect(mockLoad3d.updateSelectedAnimation).toHaveBeenCalledWith(1)
+    })
+
+    it('follows a clip selected by the viewer without selecting it again', async () => {
+      let selectionHandler: ((index: number) => void) | undefined
+      vi.mocked(mockLoad3d.addEventListener!).mockImplementation(
+        (event: string, handler: unknown) => {
+          if (event === 'animationSelectionChange') {
+            selectionHandler = handler as (index: number) => void
+          }
+        }
+      )
+      const composable = useLoad3d(mockNode)
+      await composable.initializeLoad3d(document.createElement('div'))
+
+      mockLoad3d.animationManager!.selectedAnimationIndex = 2
+      selectionHandler?.(2)
+      await nextTick()
+
+      expect(composable.selectedAnimation.value).toBe(2)
+      expect(mockLoad3d.updateSelectedAnimation).not.toHaveBeenCalled()
     })
   })
 

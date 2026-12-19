@@ -153,6 +153,7 @@ const PlanInfoSchema = zPreviewPlanInfo.extend({
 })
 
 const PreviewSchema = zPreviewSubscribeResponse.extend({
+  tax_cents: wireCents.nonnegative().optional(),
   amount_due_cents: wireCents.optional(),
   cost_next_period_cents: wireCents,
   cost_today_cents: wireCents,
@@ -185,6 +186,9 @@ export interface PreviewSubscribeInput {
   readonly promotionCode?: string
   readonly teamCreditStopId?: string
   readonly checkoutAttemptId?: string
+  readonly billingAddress?: z.infer<
+    typeof zPreviewSubscribeRequest
+  >['billing_address']
 }
 
 export interface PreviewSubscribeOptions {
@@ -298,10 +302,19 @@ function dropEmpty(value: string | undefined): string | undefined {
 }
 
 function previewRequestBody(input: PreviewSubscribeInput): unknown {
-  const { planSlug, promotionCode, teamCreditStopId, checkoutAttemptId } = input
+  const {
+    planSlug,
+    promotionCode,
+    teamCreditStopId,
+    checkoutAttemptId,
+    billingAddress
+  } = input
   return {
     plan_slug: planSlug,
     ...(promotionCode === undefined ? {} : { promotion_code: promotionCode }),
+    ...(billingAddress === undefined
+      ? {}
+      : { billing_address: billingAddress }),
     ...(teamCreditStopId === undefined
       ? {}
       : { team_credit_stop_id: teamCreditStopId }),

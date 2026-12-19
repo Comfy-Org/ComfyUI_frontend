@@ -282,6 +282,7 @@ import { useBootstrapStore } from '@/stores/bootstrapStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
@@ -637,12 +638,25 @@ watch(
 
 onUnmounted(nodeProgressCanvasSync.dispose)
 
-// Repaint canvas when node errors change.
-// Slot error flags are reconciled by reconcileNodeErrorFlags in executionErrorStore.
 watch(
-  () => executionErrorStore.lastNodeErrors,
+  () => executionErrorStore.viewedDiagnostics?.nodeErrors ?? null,
   () => {
     comfyApp.canvas?.setDirty(true, true)
+  }
+)
+
+watch(
+  () => canvasStore.rootGraph,
+  (root) => {
+    if (root) executionErrorStore.syncLegacyErrorFlags(root)
+  },
+  { immediate: true }
+)
+
+watch(
+  () => canvasStore.rootGraphId,
+  (_, previousRootGraphId) => {
+    useErrorOverlayStore().dismissErrorOverlay(previousRootGraphId)
   }
 )
 

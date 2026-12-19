@@ -5,8 +5,6 @@ import type {
   SubgraphNode
 } from '@comfyorg/graph-model/entityRegistry'
 
-import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
-import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import type {
   NodeExecutionId,
@@ -973,30 +971,6 @@ export function getExecutionIdsForSelectedNodes(
   })
 }
 
-/**
- * Returns the set of local graph node IDs (as strings) for nodes that live in
- * `activeGraph` and whose execution ID appears in `executionIds`.
- *
- * @param rootGraph - The root graph used to resolve execution IDs
- * @param activeGraph - The currently-visible graph scope
- * @param executionIds - Set of execution IDs to look up
- * @returns Set of stringified local node IDs belonging to activeGraph
- */
-export function getActiveGraphNodeIds(
-  rootGraph: LGraph,
-  activeGraph: LGraph | Subgraph,
-  executionIds: Set<NodeExecutionId>
-): Set<string> {
-  const ids = new Set<string>()
-  for (const executionId of executionIds) {
-    const graphNode = getNodeByExecutionId(rootGraph, executionId)
-    if (graphNode?.graph === activeGraph) {
-      ids.add(String(graphNode.id))
-    }
-  }
-  return ids
-}
-
 function findPartialExecutionPathToGraph(
   target: LGraph,
   root: LGraph
@@ -1010,52 +984,4 @@ function findPartialExecutionPathToGraph(
     if (subpath !== undefined) return node.id + ':' + subpath
   }
   return undefined
-}
-
-type InputLink = ReturnType<LGraphNode['getInputLink']>
-
-export function resolveInputSourceNode(
-  node: LGraphNode,
-  slot: number,
-  host?: SubgraphNode
-): LGraphNode | undefined {
-  const link = node.getInputLink(slot)
-  if (link?.origin_id === SUBGRAPH_INPUT_ID) {
-    return host?.subgraph === node.graph
-      ? resolveHostInputSourceNode(host, link.origin_slot)
-      : undefined
-  }
-  return followSubgraphOutputs(node.getInputNode(slot), link)
-}
-
-function resolveHostInputSourceNode(
-  host: SubgraphNode,
-  slot: number
-): LGraphNode | undefined {
-  const graph = host.graph
-  const link = graph ? inputLink(graph, host.id, slot) : undefined
-  if (!graph || !link) return undefined
-  return followSubgraphOutputs(graph.getNodeById(link.origin_id), link)
-}
-
-function followSubgraphOutputs(
-  source: LGraphNode | null,
-  sourceLink: InputLink | undefined
-): LGraphNode | undefined {
-  let upstream = source
-  let link = sourceLink
-  const visited = new Set<LGraphNode>()
-
-  while (upstream?.isSubgraphNode()) {
-    if (!link || visited.has(upstream)) return undefined
-    visited.add(upstream)
-
-    const resolved = upstream.resolveSubgraphOutputLink(link.origin_slot)
-    if (!resolved) return undefined
-
-    upstream = resolved.outputNode ?? null
-    link = resolved.link
-  }
-
-  return upstream ?? undefined
 }

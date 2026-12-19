@@ -9,34 +9,24 @@ import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 import WidgetImageCrop from '@/components/imagecrop/WidgetImageCrop.vue'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import {
+  createTestRootGraph,
   createTestSubgraph,
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { app } from '@/scripts/app'
-import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
-import {
-  createMockLGraphNode,
-  createMockSubgraphNode
-} from '@/utils/__tests__/litegraphTestUtils'
 
 import { imageCropLoadingAfterUrlChange, useImageCrop } from './useImageCrop'
 
 const resizeObserverCallbacks: Array<() => void> = []
 
-const GRAPH_SCOPE = graphScopeOf({
-  id: 'test-graph',
-  rootGraph: { id: 'test-graph' }
-})
 const CROP_NODE_ID = toNodeId(2)
 
 vi.mock(import('@vueuse/core'), { spy: true })
@@ -66,6 +56,23 @@ function reloadGraph() {
 }
 
 const onEditEnd = vi.fn()
+
+function addImageSource(graph: LGraph, type = 'IMAGE') {
+  const source = new LGraphNode('LoadImage')
+  source.addOutput('IMAGE', type)
+  graph.add(source)
+  return source
+}
+
+function addCropNode(
+  graph: LGraph,
+  inputs = [{ name: 'image', type: 'IMAGE' }]
+) {
+  const crop = new LGraphNode('ImageCropV2')
+  for (const { name, type } of inputs) crop.addInput(name, type)
+  graph.add(crop)
+  return crop
+}
 
 beforeEach(() => {
   vi.mocked(useResizeObserver).mockImplementation((_target, cb) => {
@@ -254,20 +261,15 @@ describe('useImageCrop', () => {
   let cropNode: LGraphNode
   let outputStore: ReturnType<typeof useNodeOutputStore>
 
+  let graph: LGraph
+
   beforeEach(() => {
     resizeObserverCallbacks.length = 0
     outputStore = useNodeOutputStore()
-    sourceNode = createMockLGraphNode({
-      id: 99,
-      isSubgraphNode: () => false
-    })
-    cropNode = createMockLGraphNode({
-      id: 2,
-      inputs: [{ name: 'image', type: 'IMAGE' }],
-      getInputNode: vi.fn(() => sourceNode),
-      getInputLink: vi.fn(() => ({ origin_slot: 0 })),
-      isSubgraphNode: () => false
-    })
+    graph = createTestRootGraph()
+    sourceNode = addImageSource(graph)
+    cropNode = addCropNode(graph)
+    sourceNode.connect(0, cropNode, 0)
     mockCanvasNode.mockReturnValue(cropNode)
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockImplementation((n) =>
       n === sourceNode ? ['https://example.com/a.png'] : undefined
@@ -308,37 +310,16 @@ describe('useImageCrop', () => {
   }
 
   function useLinkedCropNode(inputs = [{ name: 'image', type: 'IMAGE' }]) {
-    const linkStore = useLinkStore()
-    cropNode = createMockLGraphNode({
-      id: CROP_NODE_ID,
-      inputs,
-      isSubgraphNode: () => false,
-      getInputLink: (slot: number) =>
-        linkStore.getInputSlotLink(GRAPH_SCOPE, CROP_NODE_ID, slot) ?? null,
-      getInputNode: (slot: number) =>
-        linkStore.getInputSlotLink(GRAPH_SCOPE, CROP_NODE_ID, slot)
-          ? sourceNode
-          : null
-    })
+    cropNode = addCropNode(graph, inputs)
     mockCanvasNode.mockReturnValue(cropNode)
   }
 
-  function connectImageInput(targetSlot = 0, type = 'IMAGE') {
-    useLinkStore().registerLink(GRAPH_SCOPE, {
-      id: toLinkId(1),
-      graphId: GRAPH_SCOPE.owningGraphId,
-      originNodeId: toNodeId(99),
-      originSlot: 0,
-      targetNodeId: CROP_NODE_ID,
-      targetSlot,
-      type
-    })
+  function connectImageInput(targetSlot = 0) {
+    sourceNode.connect(0, cropNode, targetSlot)
   }
 
   function disconnectImageInput() {
-    const link = useLinkStore().getInputSlotLink(GRAPH_SCOPE, CROP_NODE_ID, 0)
-    if (!link) throw new Error('expected a link on the image input')
-    useLinkStore().deleteLink(GRAPH_SCOPE, link)
+    cropNode.disconnectInput(0)
   }
 
   afterEach(() => {
@@ -355,53 +336,33 @@ describe('useImageCrop', () => {
   })
 
   it('returns null image URL when there is no input node', async () => {
-    const alone = createMockLGraphNode({
-      id: 2,
-      inputs: [{ name: 'image', type: 'IMAGE' }],
-      getInputNode: vi.fn(() => null),
-      getInputLink: vi.fn(),
-      isSubgraphNode: () => false
-    })
-    mockCanvasNode.mockReturnValue(alone)
+    useLinkedCropNode()
     const vm = await mountHarness()
     expect(vm.imageUrl).toBeNull()
   })
+
+  function cropFedBySubgraph() {
+    const subgraph = createTestSubgraph({
+      rootGraph: graph,
+      outputs: [{ name: 'image', type: 'IMAGE' }]
+    })
+    const host = createTestSubgraphNode(subgraph)
+    graph.add(host)
+    useLinkedCropNode()
+    host.connect(0, cropNode, 0)
+    return subgraph
+  }
 
   it('returns null when subgraph link is missing', async () => {
-    const subgraphInput = createMockSubgraphNode([], {
-      id: 40,
-      resolveSubgraphOutputLink: vi.fn(() => ({ outputNode: null }))
-    })
-    const sgCrop = createMockLGraphNode({
-      id: 2,
-      inputs: [{ name: 'image', type: 'IMAGE' }],
-      getInputNode: vi.fn(() => subgraphInput),
-      getInputLink: vi.fn(() => null),
-      isSubgraphNode: () => false
-    })
-    mockCanvasNode.mockReturnValue(sgCrop)
+    cropFedBySubgraph()
     const vm = await mountHarness()
     expect(vm.imageUrl).toBeNull()
   })
 
-  it('resolves image through a subgraph input node', async () => {
-    const innerSource = createMockLGraphNode({
-      id: 50,
-      isSubgraphNode: () => false
-    })
-    const subgraphInput = createMockSubgraphNode([], {
-      id: 40,
-      resolveSubgraphOutputLink: vi.fn(() => ({ outputNode: innerSource }))
-    })
-
-    const sgCrop = createMockLGraphNode({
-      id: 2,
-      inputs: [{ name: 'image', type: 'IMAGE' }],
-      getInputNode: vi.fn(() => subgraphInput),
-      getInputLink: vi.fn(() => ({ origin_slot: 0 })),
-      isSubgraphNode: () => false
-    })
-    mockCanvasNode.mockReturnValue(sgCrop)
+  it('resolves image through a subgraph output to the node inside', async () => {
+    const subgraph = cropFedBySubgraph()
+    const innerSource = addImageSource(subgraph)
+    subgraph.outputNode.slots[0].connect(innerSource.outputs[0], innerSource)
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockImplementation((n) =>
       n === innerSource ? ['https://subgraph.png'] : undefined
     )
@@ -473,19 +434,11 @@ describe('useImageCrop', () => {
   it('shows the image upstream of the node a reloaded graph holds', async () => {
     const vm = await mountHarness()
     expect(vm.imageUrl).toBe('https://example.com/a.png')
-    const reloadedSource = createMockLGraphNode({
-      id: 98,
-      isSubgraphNode: () => false
-    })
-    mockCanvasNode.mockReturnValue(
-      createMockLGraphNode({
-        id: 2,
-        inputs: [{ name: 'image', type: 'IMAGE' }],
-        getInputNode: vi.fn(() => reloadedSource),
-        getInputLink: vi.fn(() => ({ origin_slot: 0 })),
-        isSubgraphNode: () => false
-      })
-    )
+    const reloaded = createTestRootGraph()
+    const reloadedSource = addImageSource(reloaded)
+    const reloadedCrop = addCropNode(reloaded)
+    reloadedSource.connect(0, reloadedCrop, 0)
+    mockCanvasNode.mockReturnValue(reloadedCrop)
     vi.mocked(outputStore.getNodeImageUrls).mockImplementation((n) =>
       n === reloadedSource ? ['https://example.com/b.png'] : undefined
     )
@@ -560,13 +513,9 @@ describe('useImageCrop', () => {
   })
 
   it('shows the image connected to a custom input type through the slot-0 fallback', async () => {
-    sourceNode = createMockLGraphNode({
-      id: 99,
-      isSubgraphNode: () => false,
-      outputs: [{ name: 'image', type: 'CUSTOM_IMAGE' }]
-    })
+    sourceNode = addImageSource(graph, 'CUSTOM_IMAGE')
     useLinkedCropNode([{ name: 'image', type: 'CUSTOM_IMAGE' }])
-    connectImageInput(0, 'CUSTOM_IMAGE')
+    connectImageInput(0)
 
     const vm = await mountHarness()
 
@@ -914,14 +863,10 @@ describe('WidgetImageCrop', () => {
 
   beforeEach(() => {
     resizeObserverCallbacks.length = 0
-    const source = createMockLGraphNode({ id: 99, isSubgraphNode: () => false })
-    const crop = createMockLGraphNode({
-      id: 2,
-      inputs: [{ name: 'image', type: 'IMAGE' }],
-      getInputNode: vi.fn(() => source),
-      getInputLink: vi.fn(),
-      isSubgraphNode: () => false
-    })
+    const graph = createTestRootGraph()
+    const source = addImageSource(graph)
+    const crop = addCropNode(graph)
+    source.connect(0, crop, 0)
     mockCanvasNode.mockReturnValue(crop)
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockImplementation((n) =>
       n === source ? ['https://example.com/a.png'] : undefined

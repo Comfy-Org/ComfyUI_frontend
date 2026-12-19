@@ -26,6 +26,15 @@
             class="m-0 overflow-x-auto rounded-lg bg-secondary p-3 text-xs"
             data-testid="local-mcp-install"
             >{{ LOCAL_MCP_INSTALL_COMMAND }}</pre>
+          <Button
+            variant="secondary"
+            size="sm"
+            data-testid="local-mcp-copy-install"
+            @click="copyInstall"
+          >
+            {{ $t('localMcp.copyInstall') }}
+            <i class="icon-[lucide--copy] size-3.5" aria-hidden="true" />
+          </Button>
         </section>
 
         <section class="flex flex-col gap-2">
@@ -107,6 +116,11 @@ const store = useLocalMcpStore()
 const { copyToClipboard } = useCopyToClipboard()
 
 onMounted(() => store.trackOpened())
+
+async function copyInstall() {
+  await copyToClipboard(LOCAL_MCP_INSTALL_COMMAND)
+  store.trackPathSelected(undefined, 'copy_install')
+}
 
 async function copyConfig(client: LocalMcpClient, config: string) {
   await copyToClipboard(config)

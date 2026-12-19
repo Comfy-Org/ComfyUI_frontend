@@ -681,6 +681,36 @@ describe('ChangeTracker', () => {
     })
   })
 
+  describe('unserializable state', () => {
+    function cyclicState() {
+      const state = createState(2)
+      const node = state.nodes[0] as unknown as Record<string, unknown>
+      node.mode = { 0: { graph: state } }
+      return state
+    }
+
+    it('skips the debounced squash instead of throwing from its timer', async () => {
+      const initial = createState(1)
+      const tracker = createTracker(initial)
+      mockCanvasState(cyclicState())
+
+      const squash = tracker.squashState()
+      await vi.advanceTimersByTimeAsync(50)
+
+      await expect(squash).resolves.toBeUndefined()
+      expect(tracker.activeState).toEqual(initial)
+      expect(tracker.undoQueue).toEqual([])
+    })
+
+    it('still fails the save instead of saving the last captured state', () => {
+      const tracker = createTracker(createState(1))
+      mockCanvasState(cyclicState())
+
+      expect(() => tracker.captureCanvasState()).toThrow(/circular/)
+      expect(() => tracker.prepareForSave()).toThrow(/circular/)
+    })
+  })
+
   describe('captureCanvasState', () => {
     describe('guards', () => {
       it('is a no-op when the workflow owns no graph', () => {
@@ -1451,10 +1481,7 @@ describe('ChangeTracker', () => {
 
         tracker.captureCanvasState()
 
-        expect(api.dispatchCustomEvent).toHaveBeenCalledWith(
-          'graphChanged',
-          changed
-        )
+        expect(tracker.undoQueue).toHaveLength(0)
         expectAutoQueueGraphChangedNotDispatched()
       })
 
@@ -2456,6 +2483,25 @@ describe('ChangeTracker', () => {
       counters.lastLinkId += 10
 
       expect(ChangeTracker.graphEqual(state, raised)).toBe(true)
+    })
+
+    it('ignores link insertion order in the root and subgraphs without ignoring changed endpoints', async () => {
+      const state = await createSubgraphState()
+      state.links = [
+        [1, 1, 0, 2, 0, 'CLIP'],
+        [2, 1, 1, 2, 1, 'MODEL']
+      ]
+      const reordered = structuredClone(state)
+      reordered.links?.reverse()
+      const subgraph = getSubgraphDefinition(reordered)
+      subgraph.links?.reverse()
+
+      expect(ChangeTracker.graphEqual(state, reordered)).toBe(true)
+
+      const link = subgraph.links?.[0]
+      if (!link) throw new Error('Expected a subgraph link')
+      link.origin_slot += 1
+      expect(ChangeTracker.graphEqual(state, reordered)).toBe(false)
     })
   })
 

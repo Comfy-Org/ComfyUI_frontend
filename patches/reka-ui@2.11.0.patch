@@ -1,0 +1,26 @@
+diff --git a/dist/utils/registry.cjs b/dist/utils/registry.cjs
+index 5aa999d2184c001155ad03956cbdbe0dff66a395..2d340719373f21c5cb073139932109bfaa41018a 100644
+--- a/dist/utils/registry.cjs
++++ b/dist/utils/registry.cjs
+@@ -105,7 +105,7 @@ function recalculateIntersectingHandles({ target, x, y }) {
+ 		const margin = isCoarsePointer ? hitAreaMargins.coarse : hitAreaMargins.fine;
+ 		const eventIntersects = x >= left - margin && x <= right + margin && y >= top - margin && y <= bottom + margin;
+ 		if (eventIntersects) {
+-			if (targetElement !== null && dragHandleElement !== targetElement && !dragHandleElement.contains(targetElement) && !targetElement.contains(dragHandleElement) && require_utils_stackingOrder.compare(targetElement, dragHandleElement) > 0) {
++			if (targetElement !== null && dragHandleElement !== targetElement && !dragHandleElement.contains(targetElement) && !targetElement.contains(dragHandleElement) && targetElement.isConnected && dragHandleElement.isConnected && require_utils_stackingOrder.compare(targetElement, dragHandleElement) > 0) {
+ 				let currentElement = targetElement;
+ 				let didIntersect = false;
+ 				while (currentElement) {
+diff --git a/dist/utils/registry.js b/dist/utils/registry.js
+index 80c4596563d487164313b71e33e22ae4986f22f8..6093dc918d5076d57aa73d943e5aded41bda638d 100644
+--- a/dist/utils/registry.js
++++ b/dist/utils/registry.js
+@@ -105,7 +105,7 @@ function recalculateIntersectingHandles({ target, x, y }) {
+ 		const margin = isCoarsePointer ? hitAreaMargins.coarse : hitAreaMargins.fine;
+ 		const eventIntersects = x >= left - margin && x <= right + margin && y >= top - margin && y <= bottom + margin;
+ 		if (eventIntersects) {
+-			if (targetElement !== null && dragHandleElement !== targetElement && !dragHandleElement.contains(targetElement) && !targetElement.contains(dragHandleElement) && compare(targetElement, dragHandleElement) > 0) {
++			if (targetElement !== null && dragHandleElement !== targetElement && !dragHandleElement.contains(targetElement) && !targetElement.contains(dragHandleElement) && targetElement.isConnected && dragHandleElement.isConnected && compare(targetElement, dragHandleElement) > 0) {
+ 				let currentElement = targetElement;
+ 				let didIntersect = false;
+ 				while (currentElement) {

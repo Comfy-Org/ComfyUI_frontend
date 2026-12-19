@@ -431,7 +431,7 @@ describe('PlatformFrameHost', () => {
     await nextTick()
 
     expect(screen.getByTestId('platform-frame').getAttribute('src')).toMatch(
-      /\?step=follow&workspace=ws-1&release=r-2&version=2&parent=/
+      /\?step=follow&workspace=ws-1&release=r-2&version=2&locale=en&parent=/
     )
     expect(screen.getByTestId('platform-frame-host')).not.toBeVisible()
   })
@@ -599,7 +599,7 @@ describe('PlatformFrameHost', () => {
     await nextTick()
 
     expect(screen.getByTestId('platform-frame').getAttribute('src')).toMatch(
-      /\?step=follow&workspace=ws-1&release=r-2&version=2&parent=/
+      /\?step=follow&workspace=ws-1&release=r-2&version=2&locale=en&parent=/
     )
   })
 

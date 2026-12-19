@@ -11,6 +11,12 @@ import {
   clearUnrecoveredDraftPaths,
   markUnrecoveredDraftPaths
 } from '@/platform/workspace/projects/projectSwitchState'
+import {
+  deleteProjectWorkflowMeta,
+  setProjectWorkflowMeta
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 
 import {
@@ -53,6 +59,7 @@ import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/work
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { showMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import {
@@ -87,6 +94,8 @@ import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 import type { AppMode } from '@comfyorg/graph-model/appMode'
 import { isValidUuid } from '@/utils/formatUtil'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { t } from '@/i18n'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
@@ -198,14 +207,21 @@ function createWorkflow(
 ): ComfyWorkflow {
   const wf = {
     pendingWarnings: warnings,
-    ...(options.loadable && {
-      path: options.path ?? 'workflows/test.json',
-      isLoaded: true,
-      activeState: { nodes: [], links: [] },
-      changeTracker: createMockChangeTracker()
-    })
+    ...(options.loadable
+      ? {
+          path: options.path ?? 'workflows/test.json',
+          isLoaded: true,
+          activeState: { nodes: [], links: [] },
+          changeTracker: createMockChangeTracker()
+        }
+      : { graph: new LGraph() })
   } as Partial<ComfyWorkflow>
   return wf as ComfyWorkflow
+}
+
+function rootGraphIdOf(workflow: ComfyWorkflow): RootGraphId {
+  assert.isNotNull(workflow.graph)
+  return toRootGraphId(workflow.graph.id)
 }
 
 function enableWarningSettings() {
@@ -383,8 +399,10 @@ describe('useWorkflowService', () => {
       useWorkflowService().showPendingWarnings(workflow)
 
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith([])
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow)
+        )
+      ).toBeNull()
     })
 
     it('shows nodes as waiting, not missing, while late custom node packs may still add the types', () => {
@@ -406,8 +424,10 @@ describe('useWorkflowService', () => {
       useWorkflowService().showPendingWarnings(workflow)
 
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith(missingNodeTypes)
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow)
+        )?.nodeTypes
+      ).toEqual(missingNodeTypes)
       expect(workflow.pendingWarnings).toEqual({
         missingNodeTypes,
         missingModelCandidates: undefined,
@@ -425,8 +445,10 @@ describe('useWorkflowService', () => {
       useWorkflowService().showPendingWarnings(workflow)
 
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith(['CustomNode1'])
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow)
+        )?.nodeTypes
+      ).toEqual(['CustomNode1'])
       expect(workflow.pendingWarnings).not.toBeNull()
     })
 
@@ -460,9 +482,11 @@ describe('useWorkflowService', () => {
       useWorkflowService().showPendingWarnings(workflow, { silent: true })
 
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith(['CustomNode1'])
-      expect(useExecutionErrorStore().showErrorOverlay).not.toHaveBeenCalled()
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow)
+        )?.nodeTypes
+      ).toEqual(['CustomNode1'])
+      expect(useErrorOverlayStore().showErrorOverlay).not.toHaveBeenCalled()
     })
 
     it('should call showErrorOverlay when silent is false and missing nodes exist', () => {
@@ -481,9 +505,11 @@ describe('useWorkflowService', () => {
       useWorkflowService().showPendingWarnings(workflow)
 
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith(['CustomNode1'])
-      expect(useExecutionErrorStore().showErrorOverlay).toHaveBeenCalled()
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow)
+        )?.nodeTypes
+      ).toEqual(['CustomNode1'])
+      expect(useErrorOverlayStore().showErrorOverlay).toHaveBeenCalled()
     })
   })
 
@@ -591,6 +617,8 @@ describe('useWorkflowService', () => {
         path: 'workflows/test.json'
       })
       workflowStore.activeWorkflow = activeWorkflow
+      const graph = new LGraph()
+      activeWorkflow.adoptGraph(graph)
 
       const modelCandidates = [
         {
@@ -613,12 +641,14 @@ describe('useWorkflowService', () => {
         }
       ]
 
-      Object.assign(useMissingModelStore(), {
-        missingModelCandidates: modelCandidates
-      })
-      Object.assign(useMissingMediaStore(), {
-        missingMediaCandidates: mediaCandidates
-      })
+      useMissingModelStore().setMissingModels(
+        toRootGraphId(graph.id),
+        modelCandidates
+      )
+      useMissingMediaStore().setMissingMedia(
+        toRootGraphId(graph.id),
+        mediaCandidates
+      )
 
       useWorkflowService().beforeLoadNewGraph()
 
@@ -913,6 +943,51 @@ describe('useWorkflowService', () => {
 
       expect(deactivationsBeforeHook).toBe(0)
       expect(deactivate).toHaveBeenCalledOnce()
+    })
+
+    it('keeps the owned graph diagnostics it already has', async () => {
+      const rootGraphId = rootGraphIdOf(next)
+      const missingModel = {
+        nodeId: '1',
+        nodeType: 'CheckpointLoaderSimple',
+        widgetName: 'ckpt_name',
+        name: 'model.safetensors',
+        isAssetSupported: false,
+        isMissing: true
+      }
+      useMissingNodesErrorStore().setMissingNodeTypes(rootGraphId, ['Absent'])
+      useMissingModelStore().setMissingModels(rootGraphId, [missingModel])
+      useExecutionErrorStore().recordPromptError(rootGraphId, {
+        type: 'missing_node_type',
+        message: 'Node Absent not found',
+        details: ''
+      })
+      next.pendingWarnings = {
+        missingNodeTypes: ['Absent'],
+        missingModelCandidates: [missingModel]
+      }
+
+      await useWorkflowService().openWorkflow(next)
+
+      expect(useExecutionErrorStore().promptErrorFor(rootGraphId)?.type).toBe(
+        'missing_node_type'
+      )
+      expect(
+        useMissingModelStore().missingModelCandidatesFor(rootGraphId)
+      ).toEqual([missingModel])
+    })
+
+    it('keeps verifying the resources of the workflow it returns to', async () => {
+      const rootGraphId = rootGraphIdOf(next)
+      const models = useMissingModelStore().restartVerification(rootGraphId)
+      const media = useMissingMediaStore().restartVerification(rootGraphId)
+
+      await useWorkflowService().openWorkflow(next)
+
+      expect([models.signal.aborted, media.signal.aborted]).toEqual([
+        false,
+        false
+      ])
     })
 
     it('still reconfigures when the open is forced', async () => {
@@ -3643,6 +3718,8 @@ describe('useWorkflowService', () => {
       workflowStore = useWorkflowStore()
       vi.mocked(app.loadGraphData).mockImplementation(
         async (_data, _clean, _restore, wf) => {
+          if (typeof wf === 'object' && wf && !wf.graph)
+            Object.assign(wf, { graph: new LGraph() })
           workflowStore.activeWorkflow = wf as LoadedComfyWorkflow
           return true
         }
@@ -3669,8 +3746,10 @@ describe('useWorkflowService', () => {
         expect.objectContaining({ deferWarnings: true })
       )
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith(['CustomNode1'])
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow)
+        )?.nodeTypes
+      ).toEqual(['CustomNode1'])
       expect(workflow.pendingWarnings).not.toBeNull()
     })
 
@@ -3687,6 +3766,7 @@ describe('useWorkflowService', () => {
       await useWorkflowService().openWorkflow(workflow, { force: true })
 
       expect(showMissingNodesNotice).toHaveBeenCalledWith(
+        rootGraphIdOf(workflow),
         ['CustomNode1'],
         'reopened'
       )
@@ -3708,6 +3788,7 @@ describe('useWorkflowService', () => {
       })
 
       expect(showMissingNodesNotice).toHaveBeenCalledWith(
+        rootGraphIdOf(workflow),
         ['CustomNode1'],
         'brought_in'
       )
@@ -3730,6 +3811,7 @@ describe('useWorkflowService', () => {
       await service.openWorkflow(workflow, { force: true })
 
       expect(showMissingNodesNotice).toHaveBeenLastCalledWith(
+        rootGraphIdOf(workflow),
         ['CustomNode1'],
         'brought_in'
       )
@@ -3749,6 +3831,7 @@ describe('useWorkflowService', () => {
       service.showPendingWarnings(workflow)
 
       expect(showMissingNodesNotice).toHaveBeenCalledExactlyOnceWith(
+        rootGraphIdOf(workflow),
         ['CustomNode1'],
         'reopened'
       )
@@ -3765,6 +3848,7 @@ describe('useWorkflowService', () => {
       service.showPendingWarnings(workflow, { defaultOpening: 'reopened' })
 
       expect(showMissingNodesNotice).toHaveBeenCalledExactlyOnceWith(
+        rootGraphIdOf(workflow),
         ['CustomNode1'],
         'reopened'
       )
@@ -3787,6 +3871,7 @@ describe('useWorkflowService', () => {
       await service.openWorkflow(workflow, { force: true })
 
       expect(showMissingNodesNotice).toHaveBeenCalledExactlyOnceWith(
+        rootGraphIdOf(workflow),
         ['CustomNode1'],
         'brought_in'
       )
@@ -3806,6 +3891,7 @@ describe('useWorkflowService', () => {
       service.showPendingWarnings(workflow)
 
       expect(showMissingNodesNotice).toHaveBeenLastCalledWith(
+        rootGraphIdOf(workflow),
         ['CustomNode1'],
         'reopened'
       )
@@ -3828,8 +3914,10 @@ describe('useWorkflowService', () => {
         useMissingNodesErrorStore().surfaceMissingNodes
       ).toHaveBeenCalledTimes(1)
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith(['MissingNodeA'])
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow1)
+        )?.nodeTypes
+      ).toEqual(['MissingNodeA'])
       expect(workflow1.pendingWarnings).not.toBeNull()
       expect(workflow2.pendingWarnings).not.toBeNull()
 
@@ -3838,8 +3926,10 @@ describe('useWorkflowService', () => {
         useMissingNodesErrorStore().surfaceMissingNodes
       ).toHaveBeenCalledTimes(2)
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenLastCalledWith(['MissingNodeB'])
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow2)
+        )?.nodeTypes
+      ).toEqual(['MissingNodeB'])
       expect(workflow2.pendingWarnings).not.toBeNull()
     })
 
@@ -3977,7 +4067,9 @@ describe('useWorkflowService', () => {
       expect(action?.label).toBe(t('g.delete'))
       await action!.onClick()
 
-      expect(deleteSpy).toHaveBeenCalledWith(workflow)
+      expect(deleteSpy).toHaveBeenCalledWith(workflow, {
+        onFileRemoved: expect.any(Function)
+      })
       expect(useToast().dismiss).toHaveBeenCalledWith(options.id)
     })
 
@@ -4407,6 +4499,257 @@ describe('useWorkflowService', () => {
       expect(result).toBe(false)
       expect(workflowStore.saveWorkflow).not.toHaveBeenCalled()
     })
+
+    it('folds saves requested during a running save into one follow-up save', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/held-ctrl-s.json'
+      })
+      let finishFirst!: () => void
+      vi.mocked(workflowStore.saveWorkflow)
+        .mockImplementationOnce(
+          () => new Promise<void>((resolve) => (finishFirst = resolve))
+        )
+        .mockResolvedValue()
+      const service = useWorkflowService()
+
+      const first = service.saveWorkflow(workflow)
+      const repeats = [1, 2, 3, 4].map(() => service.saveWorkflow(workflow))
+      await vi.waitFor(() =>
+        expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+      )
+
+      expect(new Set(repeats).size).toBe(1)
+
+      finishFirst()
+      expect(await first).toBe(true)
+      expect(await Promise.all(repeats)).toEqual([true, true, true, true])
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(2)
+
+      await service.saveWorkflow(workflow)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(3)
+    })
+
+    it('still runs the follow-up save when the running save fails', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/retry-after-failure.json'
+      })
+      let failFirst!: (error: Error) => void
+      vi.mocked(workflowStore.saveWorkflow)
+        .mockImplementationOnce(
+          () => new Promise<void>((_, reject) => (failFirst = reject))
+        )
+        .mockResolvedValue()
+      const service = useWorkflowService()
+
+      const first = service.saveWorkflow(workflow)
+      const second = service.saveWorkflow(workflow)
+      await vi.waitFor(() =>
+        expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+      )
+      failFirst(new Error('Error storing user data file: 429'))
+
+      await expect(first).rejects.toThrow('429')
+      expect(await second).toBe(true)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(2)
+    })
+
+    it('drops the follow-up save when the workflow is deleted while it waits', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/deleted-while-saving.json'
+      })
+      Object.defineProperty(workflow, 'delete', {
+        value: vi.fn(async () => {})
+      })
+      let finishFirst!: () => void
+      vi.mocked(workflowStore.saveWorkflow)
+        .mockImplementationOnce(
+          () => new Promise<void>((resolve) => (finishFirst = resolve))
+        )
+        .mockResolvedValue()
+      const service = useWorkflowService()
+
+      const first = service.saveWorkflow(workflow)
+      const repeat = service.saveWorkflow(workflow)
+      await vi.waitFor(() =>
+        expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+      )
+      await service.deleteWorkflow(workflow, true)
+      finishFirst()
+
+      expect(await first).toBe(true)
+      expect(await repeat).toBe(false)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the follow-up save when deleting the workflow fails', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/delete-refused.json'
+      })
+      let refuseDelete!: (error: Error) => void
+      Object.defineProperty(workflow, 'delete', {
+        value: vi.fn(
+          () => new Promise<void>((_, reject) => (refuseDelete = reject))
+        )
+      })
+      let finishFirst!: () => void
+      vi.mocked(workflowStore.saveWorkflow)
+        .mockImplementationOnce(
+          () => new Promise<void>((resolve) => (finishFirst = resolve))
+        )
+        .mockResolvedValue()
+      const service = useWorkflowService()
+
+      const first = service.saveWorkflow(workflow)
+      const repeat = service.saveWorkflow(workflow)
+      await vi.waitFor(() =>
+        expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+      )
+      const deleted = service.deleteWorkflow(workflow, true)
+      await vi.waitFor(() => expect(workflow.delete).toHaveBeenCalled())
+      finishFirst()
+      expect(await first).toBe(true)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+
+      refuseDelete(new Error('Error deleting user data file: 409'))
+
+      await expect(deleted).rejects.toThrow('409')
+      expect(await repeat).toBe(true)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(2)
+    })
+
+    it('drops the follow-up save when draft cleanup fails after the file is removed', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/cleanup-failed.json'
+      })
+      Object.defineProperty(workflow, 'delete', {
+        value: vi.fn(async () => {})
+      })
+      vi.mocked(useWorkflowDraftStoreV2().removeDraft).mockImplementation(
+        () => {
+          throw new Error('draft index write failed')
+        }
+      )
+      let finishFirst!: () => void
+      vi.mocked(workflowStore.saveWorkflow)
+        .mockImplementationOnce(
+          () => new Promise<void>((resolve) => (finishFirst = resolve))
+        )
+        .mockResolvedValue()
+      const service = useWorkflowService()
+
+      const first = service.saveWorkflow(workflow)
+      const repeat = service.saveWorkflow(workflow)
+      await vi.waitFor(() =>
+        expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+      )
+      const deleted = service.deleteWorkflow(workflow, true)
+      await expect(deleted).rejects.toThrow('draft index write failed')
+      finishFirst()
+
+      expect(await first).toBe(true)
+      expect(await repeat).toBe(false)
+      expect(workflow.delete).toHaveBeenCalledTimes(1)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+    })
+
+    it('waits for a second deletion registered before the first deletion wait', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/overlapping-deletes-before.json'
+      })
+      let finishSave!: () => void
+      let refuseDelete!: (reason: Error) => void
+      let finishDelete!: () => void
+      vi.mocked(workflowStore.saveWorkflow)
+        .mockImplementationOnce(
+          () => new Promise<void>((resolve) => (finishSave = resolve))
+        )
+        .mockResolvedValue()
+      vi.spyOn(workflowStore, 'deleteWorkflow')
+        .mockReturnValueOnce(
+          new Promise<boolean>((resolve) => {
+            finishDelete = () => resolve(true)
+          })
+        )
+        .mockReturnValueOnce(
+          new Promise<boolean>((_, reject) => {
+            refuseDelete = reject
+          })
+        )
+      const service = useWorkflowService()
+      const first = service.saveWorkflow(workflow)
+      const repeat = service.saveWorkflow(workflow)
+      await vi.waitFor(() =>
+        expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+      )
+
+      const removed = service.deleteWorkflow(workflow, true)
+      const refused = service.deleteWorkflow(workflow, true)
+      finishSave()
+      await first
+      refuseDelete(new Error('409'))
+      await expect(refused).rejects.toThrow('409')
+      finishDelete()
+
+      await expect(removed).resolves.toBe(true)
+      await expect(repeat).resolves.toBe(false)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+    })
+
+    it('waits for a second deletion registered during the first deletion wait', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/overlapping-deletes-during.json'
+      })
+      let finishSave!: () => void
+      let refuseDelete!: (reason: Error) => void
+      let finishDelete!: () => void
+      vi.mocked(workflowStore.saveWorkflow)
+        .mockImplementationOnce(
+          () => new Promise<void>((resolve) => (finishSave = resolve))
+        )
+        .mockResolvedValue()
+      vi.spyOn(workflowStore, 'deleteWorkflow')
+        .mockReturnValueOnce(
+          new Promise<boolean>((_, reject) => {
+            refuseDelete = reject
+          })
+        )
+        .mockReturnValueOnce(
+          new Promise<boolean>((resolve) => {
+            finishDelete = () => resolve(true)
+          })
+        )
+      const service = useWorkflowService()
+      const first = service.saveWorkflow(workflow)
+      const repeat = service.saveWorkflow(workflow)
+      await vi.waitFor(() =>
+        expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+      )
+
+      const refused = service.deleteWorkflow(workflow, true)
+      finishSave()
+      await first
+      const removed = service.deleteWorkflow(workflow, true)
+      refuseDelete(new Error('409'))
+      await expect(refused).rejects.toThrow('409')
+      finishDelete()
+
+      await expect(removed).resolves.toBe(true)
+      await expect(repeat).resolves.toBe(false)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not hold up saves of a different workflow', async () => {
+      const busy = createModeTestWorkflow({ path: 'workflows/busy.json' })
+      const other = createModeTestWorkflow({ path: 'workflows/other.json' })
+      vi.mocked(workflowStore.saveWorkflow)
+        .mockImplementationOnce(() => new Promise<void>(() => {}))
+        .mockResolvedValue()
+      const service = useWorkflowService()
+
+      void service.saveWorkflow(busy)
+      expect(await service.saveWorkflow(other)).toBe(true)
+      expect(workflowStore.saveWorkflow).toHaveBeenCalledWith(other)
+    })
   })
 
   describe('closeWorkflow', () => {
@@ -4445,6 +4788,209 @@ describe('useWorkflowService', () => {
       await service.closeWorkflow(workflow, { warnIfUnsaved: false })
 
       expect(discardPreviews).toHaveBeenCalledWith(workflow.path)
+    })
+
+    it('shows discardClose without Save when closing a modified workflow without write permission', async () => {
+      const viewerProject = listProjectsByRole.viewer.projects[1]
+      const projectsStore = useProjectsStore()
+      projectsStore.available = true
+      projectsStore.projects = listProjectsByRole.viewer.projects
+
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/readonly.json'
+      })
+      workflow.isModified = true
+      setProjectWorkflowMeta(workflow.instanceId, {
+        id: 'wf-readonly',
+        projectId: viewerProject.id,
+        latestVersion: 1
+      })
+      onTestFinished(() => deleteProjectWorkflowMeta(workflow.instanceId))
+
+      const confirmMock = vi.mocked(useDialogService().confirm)
+      confirmMock.mockResolvedValue(true)
+
+      const closed = await service.closeWorkflow(workflow)
+
+      expect(confirmMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'discardClose',
+          itemList: [workflow.path]
+        })
+      )
+      expect(closed).toBe(true)
+      expect(workflowStore.saveWorkflow).not.toHaveBeenCalled()
+      expect(workflowStore.closeWorkflow).toHaveBeenCalledWith(workflow)
+    })
+
+    it('keeps the workflow open when the user cancels discardClose', async () => {
+      const viewerProject = listProjectsByRole.viewer.projects[1]
+      const projectsStore = useProjectsStore()
+      projectsStore.available = true
+      projectsStore.projects = listProjectsByRole.viewer.projects
+
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/readonly.json'
+      })
+      workflow.isModified = true
+      setProjectWorkflowMeta(workflow.instanceId, {
+        id: 'wf-readonly',
+        projectId: viewerProject.id,
+        latestVersion: 1
+      })
+      onTestFinished(() => deleteProjectWorkflowMeta(workflow.instanceId))
+
+      vi.mocked(useDialogService().confirm).mockResolvedValue(null)
+
+      const closed = await service.closeWorkflow(workflow)
+
+      expect(closed).toBe(false)
+      expect(workflowStore.saveWorkflow).not.toHaveBeenCalled()
+      expect(workflowStore.closeWorkflow).not.toHaveBeenCalled()
+    })
+
+    it('shows dirtyClose with Save when closing a modified workflow with write permission', async () => {
+      const editorProject = listProjectsByRole.editor.projects[1]
+      const projectsStore = useProjectsStore()
+      projectsStore.available = true
+      projectsStore.projects = listProjectsByRole.editor.projects
+
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/writable.json'
+      })
+      workflow.isModified = true
+      setProjectWorkflowMeta(workflow.instanceId, {
+        id: 'wf-writable',
+        projectId: editorProject.id,
+        latestVersion: 1
+      })
+      onTestFinished(() => deleteProjectWorkflowMeta(workflow.instanceId))
+
+      const saveSpy = vi
+        .spyOn(workflowStore, 'saveWorkflow')
+        .mockResolvedValue(undefined)
+      const confirmMock = vi.mocked(useDialogService().confirm)
+      confirmMock.mockResolvedValue(true)
+
+      const closed = await service.closeWorkflow(workflow)
+
+      expect(confirmMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'dirtyClose',
+          itemList: [workflow.path]
+        })
+      )
+      expect(closed).toBe(true)
+      expect(saveSpy).toHaveBeenCalledWith(workflow)
+      expect(workflowStore.closeWorkflow).toHaveBeenCalledWith(workflow)
+    })
+
+    it('falls back to discardClose if write permission is revoked while dirtyClose is open', async () => {
+      const editorProject = listProjectsByRole.editor.projects[1]
+      const projectsStore = useProjectsStore()
+      projectsStore.available = true
+      projectsStore.projects = listProjectsByRole.editor.projects
+
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/revoked.json'
+      })
+      workflow.isModified = true
+      setProjectWorkflowMeta(workflow.instanceId, {
+        id: 'wf-revoked',
+        projectId: editorProject.id,
+        latestVersion: 1
+      })
+      onTestFinished(() => deleteProjectWorkflowMeta(workflow.instanceId))
+
+      const confirmMock = vi.mocked(useDialogService().confirm)
+      confirmMock
+        .mockImplementationOnce(async () => {
+          projectsStore.projects = listProjectsByRole.viewer.projects
+          return true
+        })
+        .mockResolvedValueOnce(true)
+
+      const closed = await service.closeWorkflow(workflow)
+
+      expect(confirmMock).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ type: 'dirtyClose' })
+      )
+      expect(confirmMock).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ type: 'discardClose' })
+      )
+      expect(closed).toBe(true)
+      expect(workflowStore.saveWorkflow).not.toHaveBeenCalled()
+      expect(workflowStore.closeWorkflow).toHaveBeenCalledWith(workflow)
+    })
+
+    it('uses per-workflow permissions in closeWorkflows and stops when dismissed', async () => {
+      const editorProject = listProjectsByRole.editor.projects[1]
+      const viewerProject = {
+        ...listProjectsByRole.viewer.projects[1],
+        id: 'proj-viewer-distinct'
+      }
+      const projectsStore = useProjectsStore()
+      projectsStore.available = true
+      projectsStore.projects = [
+        listProjectsByRole.editor.projects[0],
+        editorProject,
+        viewerProject
+      ]
+
+      const readOnlyWorkflow = createModeTestWorkflow({
+        path: 'workflows/readonly-batch.json'
+      })
+      readOnlyWorkflow.isModified = true
+      setProjectWorkflowMeta(readOnlyWorkflow.instanceId, {
+        id: 'wf-ro-batch',
+        projectId: viewerProject.id,
+        latestVersion: 1
+      })
+      onTestFinished(() =>
+        deleteProjectWorkflowMeta(readOnlyWorkflow.instanceId)
+      )
+
+      const writableWorkflow = createModeTestWorkflow({
+        path: 'workflows/writable-batch.json'
+      })
+      writableWorkflow.isModified = true
+      setProjectWorkflowMeta(writableWorkflow.instanceId, {
+        id: 'wf-rw-batch',
+        projectId: editorProject.id,
+        latestVersion: 1
+      })
+      onTestFinished(() =>
+        deleteProjectWorkflowMeta(writableWorkflow.instanceId)
+      )
+
+      const confirmMock = vi.mocked(useDialogService().confirm)
+      confirmMock.mockResolvedValueOnce(true).mockResolvedValueOnce(null)
+
+      await service.closeWorkflows([readOnlyWorkflow, writableWorkflow], {
+        warnIfUnsaved: true
+      })
+
+      expect(confirmMock).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          type: 'discardClose',
+          itemList: [readOnlyWorkflow.path]
+        })
+      )
+      expect(confirmMock).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          type: 'dirtyClose',
+          itemList: [writableWorkflow.path]
+        })
+      )
+      expect(workflowStore.closeWorkflow).toHaveBeenCalledWith(readOnlyWorkflow)
+      expect(workflowStore.closeWorkflow).not.toHaveBeenCalledWith(
+        writableWorkflow
+      )
+      expect(workflowStore.saveWorkflow).not.toHaveBeenCalled()
     })
   })
 
@@ -5131,10 +5677,7 @@ describe('useWorkflowService', () => {
         expect(app.rootGraph.id).not.toBe(zeroUuid)
         expect(isValidUuid(app.rootGraph.id)).toBe(true)
         expect(workflowData.id).toBe(app.rootGraph.id)
-        expect(useExecutionErrorStore().setActiveGraph).toHaveBeenCalledWith(
-          app.rootGraph.id,
-          existingWorkflow.path
-        )
+        expect(existingWorkflow.graph?.id).toBe(app.rootGraph.id)
       })
 
       it('leaves the incoming workflow id alone when the root graph already has one', async () => {
@@ -5149,10 +5692,7 @@ describe('useWorkflowService', () => {
 
         expect(workflowData.id).toBe(incomingId)
         expect(app.rootGraph.id).toBe(rootGraphId)
-        expect(useExecutionErrorStore().setActiveGraph).toHaveBeenCalledWith(
-          rootGraphId,
-          existingWorkflow.path
-        )
+        expect(existingWorkflow.graph?.id).toBe(rootGraphId)
       })
     })
   })
@@ -5446,20 +5986,21 @@ describe('useWorkflowService', () => {
       expect(useToast().error).toHaveBeenCalled()
     })
 
-    it('keeps run errors attached to a renamed workflow', async () => {
+    it('keeps run errors readable by the same root graph id after a rename', async () => {
       const workflowStore = useWorkflowStore()
       const service = useWorkflowService()
       const executionErrorStore = useExecutionErrorStore()
-      const graphId = '11111111-1111-4111-8111-111111111111'
-      const oldPath = 'workflows/original.json'
-      const newPath = 'workflows/renamed.json'
       const promptError = {
         type: 'execution',
         message: 'prompt failed',
         details: ''
       }
-      const workflow = createModeTestWorkflow({ path: oldPath })
-      workflow.changeTracker.activeState.id = graphId
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/original.json'
+      })
+      const graph = new LGraph()
+      workflow.adoptGraph(graph)
+      const rootGraphId = toRootGraphId(graph.id)
 
       vi.spyOn(workflowStore, 'renameWorkflow').mockImplementation(
         async (renamedWorkflow, path) => {
@@ -5467,18 +6008,14 @@ describe('useWorkflowService', () => {
           return true
         }
       )
-      executionErrorStore.setActiveGraph(graphId, oldPath)
-      executionErrorStore.recordPromptError(promptError)
+      executionErrorStore.recordPromptError(rootGraphId, promptError)
 
-      await service.renameWorkflow(workflow, newPath)
+      await service.renameWorkflow(workflow, 'workflows/renamed.json')
 
-      expect(executionErrorStore.captureRunErrorKey()).toBe(
-        executionErrorStore.runErrorKey(graphId, newPath)
+      expect(workflow.graph).toBe(graph)
+      expect(executionErrorStore.promptErrorFor(rootGraphId)).toEqual(
+        promptError
       )
-      executionErrorStore.setActiveGraph(graphId, newPath)
-      expect(executionErrorStore.lastPromptError).toEqual(promptError)
-      executionErrorStore.setActiveGraph(graphId, oldPath)
-      expect(executionErrorStore.lastPromptError).toBeNull()
     })
   })
 

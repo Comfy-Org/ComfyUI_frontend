@@ -925,8 +925,8 @@ describe('useLitegraphService().registerNodeDef slot text', () => {
         mask: ['MASK', { display_name: 'Live Mask Label' }]
       }
     },
-    output: ['LATENT'],
-    output_name: ['Live Latent Name'],
+    output: ['LATENT', 'FLOAT'],
+    output_name: ['Live Latent Name', 'FLOAT'],
     output_node: false
   }
 
@@ -947,7 +947,8 @@ describe('useLitegraphService().registerNodeDef slot text', () => {
       en: {
         nodeDefs: {
           [nodeName]: {
-            inputs: { mask: { name: 'Translated Mask Label' } }
+            inputs: { mask: { name: 'Translated Mask Label' } },
+            outputs: { 1: { name: 'Confidence' } }
           }
         }
       }
@@ -973,6 +974,12 @@ describe('useLitegraphService().registerNodeDef slot text', () => {
     )
     expect(node?.outputs[0]?.localized_name).toBe('Live Latent Name')
   })
+
+  it('uses a custom translation when the output name matches its type', () => {
+    const node = LiteGraph.createNode(nodeName)
+
+    expect(node?.outputs[1]?.localized_name).toBe('Confidence')
+  })
 })
 
 describe('useLitegraphService().registerNodeDef slot text (non-en)', () => {
@@ -990,8 +997,8 @@ describe('useLitegraphService().registerNodeDef slot text (non-en)', () => {
         mask: ['MASK', { display_name: 'Live Mask Label' }]
       }
     },
-    output: ['LATENT'],
-    output_name: ['Live Latent Name'],
+    output: ['LATENT', 'FLOAT', 'FLOAT'],
+    output_name: ['Live Latent Name', 'FLOAT', 'FLOAT'],
     output_node: false
   }
 
@@ -1005,7 +1012,13 @@ describe('useLitegraphService().registerNodeDef slot text (non-en)', () => {
       }
     })
     i18n.global.mergeLocaleMessage('zh', {
-      nodeDefs: { [nodeName]: { inputs: { mask: { name: '翻译遮罩' } } } }
+      dataTypes: { FLOAT: '浮点' },
+      nodeDefs: {
+        [nodeName]: {
+          inputs: { mask: { name: '翻译遮罩' } },
+          outputs: { 1: { name: '置信度' } }
+        }
+      }
     })
     i18n.global.locale.value = 'zh'
     await useLitegraphService().registerNodeDef(nodeName, nodeDef)
@@ -1022,6 +1035,13 @@ describe('useLitegraphService().registerNodeDef slot text (non-en)', () => {
     const mask = node?.inputs.find((input) => input.name === 'mask')
 
     expect(mask?.localized_name).toBe('翻译遮罩')
+  })
+
+  it('uses the translated type only for the output without a translation', () => {
+    const node = LiteGraph.createNode(nodeName)
+
+    expect(node?.outputs[1]?.localized_name).toBe('置信度')
+    expect(node?.outputs[2]?.localized_name).toBe('浮点')
   })
 
   it('falls back to the live backend value, not the en snapshot', () => {

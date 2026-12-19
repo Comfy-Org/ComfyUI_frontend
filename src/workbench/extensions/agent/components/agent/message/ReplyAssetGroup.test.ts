@@ -610,6 +610,20 @@ describe('ReplyAssetGroup', () => {
     expect(screen.queryByRole('img', { name: 'mesh.glb' })).toBeNull()
   })
 
+  it('stops at the first attempt when the model file is missing', async () => {
+    isAssetPreviewSupported.mockReturnValue(true)
+    generateModelThumbnail.mockResolvedValue({ status: 'missing' })
+    renderGroup([model])
+    await vi.waitFor(() =>
+      expect(generateModelThumbnail).toHaveBeenCalledOnce()
+    )
+
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(generateModelThumbnail).toHaveBeenCalledOnce()
+    expect(screen.getByRole('button', { name: 'mesh.glb' })).toBeInTheDocument()
+  })
+
   it('cancels a pending retry timer when the asset is hidden', async () => {
     isAssetPreviewSupported.mockReturnValue(true)
     const { rerender } = renderGroup([model])

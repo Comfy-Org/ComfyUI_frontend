@@ -191,6 +191,45 @@ describe('DocChangeCollector', () => {
     expect(collector.take().interiorDeletes?.size).toBe(0)
   })
 
+  it('records interior node and link adds under their definition', () => {
+    const { doc, collector } = setup()
+    doc.transact(() => {
+      doc.getMap<Y.Map<unknown>>('definitions').set(
+        'def-1',
+        new Y.Map<unknown>([
+          ['id', 'def-1'],
+          ['nodes', new Y.Map<unknown>([['7', new Y.Map<unknown>()]])],
+          ['links', new Y.Map<unknown>()]
+        ])
+      )
+    })
+    collector.take()
+
+    const definition = doc
+      .getMap<Y.Map<unknown>>('definitions')
+      .get('def-1') as Y.Map<unknown>
+    doc.transact(() => {
+      ;(definition.get('nodes') as Y.Map<unknown>).set(
+        '8',
+        new Y.Map<unknown>([['type', 'Test']])
+      )
+      ;(definition.get('links') as Y.Map<unknown>).set('3', [
+        3,
+        8,
+        0,
+        7,
+        0,
+        '*'
+      ])
+    })
+
+    const changes = collector.take()
+    expect(changes.interiorAdds?.get('def-1')).toEqual(new Set(['8']))
+    expect(changes.interiorLinkAdds?.get('def-1')).toEqual(new Set(['3']))
+    expect(changes.interiorDeletes?.size).toBe(0)
+    expect(collector.take().interiorAdds?.size).toBe(0)
+  })
+
   it('records the group ids meta.groups gains or loses, ignoring other meta keys', () => {
     const { doc, collector } = setup()
     const group = (id: number) => ({

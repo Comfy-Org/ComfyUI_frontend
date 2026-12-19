@@ -1,3 +1,4 @@
+import type { StripeAddressElementChangeEvent } from '@stripe/stripe-js'
 import {
   tryOnScopeDispose,
   useEventListener,
@@ -8,8 +9,7 @@ import { computed, nextTick, shallowReadonly, shallowRef, watch } from 'vue'
 import {
   useBillingClient,
   useCheckout,
-  usePaymentMethods,
-  usePreviewSubscribe
+  usePaymentMethods
 } from '@comfyorg/account-ui/billing'
 import type { StripePaymentPhase } from '@comfyorg/account-ui/billing/stripe'
 import type {
@@ -44,6 +44,7 @@ import {
   cancelTarget,
   challengeToReopen,
   isCancelAsked,
+  isLocked,
   cancelingOperationId,
   isParked,
   needsConsent,
@@ -81,9 +82,11 @@ import {
   buildSubscribeRequest,
   checkoutReturnUrl
 } from '@/checkout/subscribeRequest'
+import { requiresSubscriptionTax } from '@/checkout/subscriptionTax'
 import { acceptsPromoCode } from '@/checkout/summaryLedger'
 import { useBilledWorkspace } from '@/composables/useBilledWorkspace'
 import { useCheckoutExit } from '@/composables/useCheckoutExit'
+import { useCheckoutTaxQuote } from '@/composables/useCheckoutTaxQuote'
 import { useCheckoutJourney } from '@/composables/useCheckoutJourney'
 import { useCheckoutPromo } from '@/composables/useCheckoutPromo'
 import {
@@ -185,17 +188,21 @@ function capabilityStop(
   }
 }
 
-/**
- * A quote the page cannot capture: one the server refuses, or a team plan
- * named without its stop.
- */
 function quotedStop(
   quoted: SubscriptionPreview,
-  arrival: PlannedEntry
-): CheckoutPageEvent | undefined {
+  arrival: BillingEntry,
+  onFile: boolean
+):
+  | Extract<
+      CheckoutPageEvent,
+      { type: 'notAllowed' | 'planUnavailable' | 'taxAddressUnavailable' }
+    >
+  | undefined {
   if (!quoted.allowed) return { type: 'notAllowed' }
   if (quoted.new_plan.tier === 'TEAM' && arrival.teamCreditStopId === undefined)
     return { type: 'planUnavailable', reason: 'team_stop_missing' }
+  if (onFile && requiresSubscriptionTax(quoted))
+    return { type: 'taxAddressUnavailable' }
   return undefined
 }
 
@@ -247,7 +254,15 @@ export function useFullPageCheckout() {
   const { capabilities, commands, lifecycle, plans, status } = useBillingClient<
     'capabilities' | 'commands' | 'lifecycle' | 'plans' | 'status'
   >(undefined)
-  const { preview, quote } = usePreviewSubscribe()
+  const taxQuote = useCheckoutTaxQuote(() =>
+    checkoutIdentity(entry.value, billedWorkspace())
+  )
+  const {
+    preview,
+    quote,
+    ready: taxQuoteReady,
+    failed: taxQuoteFailed
+  } = taxQuote
   const saved = usePaymentMethods({ immediate: false })
   const journey = useCheckoutJourney('full_page')
   journey.enter()
@@ -291,6 +306,7 @@ export function useFullPageCheckout() {
   })
   const attempts = createSubscriptionCheckoutTelemetry({ ui: 'full_page' })
 
+  let disposed = false
   let payGeneration = 0
   let cancelGeneration = 0
 
@@ -305,8 +321,10 @@ export function useFullPageCheckout() {
         payGeneration++
     }
     page.value = next
-    if (before.kind !== 'resolving' && page.value.kind === 'resolving')
+    if (before.kind !== 'resolving' && page.value.kind === 'resolving') {
+      taxQuote.change(undefined, requoteTaxAddress)
       void readCapture()
+    }
   }
 
   let generation = 0
@@ -402,14 +420,91 @@ export function useFullPageCheckout() {
     }
   }
 
-  function quoteArrival(arrival: PlannedEntry, promotionCode?: string) {
-    return quote({
-      planSlug: arrival.plan,
-      ...(arrival.teamCreditStopId === undefined
-        ? {}
-        : { teamCreditStopId: arrival.teamCreditStopId }),
-      ...(promotionCode === undefined ? {} : { promotionCode })
+  function quoteArrival(
+    arrival: PlannedEntry,
+    promotionCode?: string,
+    intent?: 'promotion'
+  ) {
+    return quote(
+      {
+        planSlug: arrival.plan,
+        ...(arrival.teamCreditStopId === undefined
+          ? {}
+          : { teamCreditStopId: arrival.teamCreditStopId }),
+        ...(promotionCode === undefined ? {} : { promotionCode })
+      },
+      intent
+    )
+  }
+
+  let addressRefresh: typeof taxQuote.address.value
+
+  function mayRefreshTaxAddress() {
+    return (
+      !disposed &&
+      page.value.kind === 'capture' &&
+      !isLocked(page.value) &&
+      !promo.busy.value
+    )
+  }
+
+  function applyRequote(
+    quoted: SubscriptionPreview,
+    arrival: BillingEntry,
+    expiredPromo?: string,
+    because?: Extract<PayVerdict, { kind: 'requote' }>['because']
+  ) {
+    const onFile =
+      page.value.kind === 'capture' && page.value.rail.method === 'on_file'
+    const stop = quotedStop(quoted, arrival, onFile)
+    if (stop) return dispatch({ type: 'requoteStopped', stop })
+    if (expiredPromo !== undefined) promo.expire()
+    dispatch({
+      type: 'requoted',
+      reactivation: consentAsked(
+        because === 'reactivation_required' || asksReactivation(quoted)
+      ),
+      priceUpdated: because === 'quote_expired',
+      ...(expiredPromo === undefined ? {} : { expiredPromo })
     })
+  }
+
+  function pendingTaxAddress() {
+    const address = taxQuote.address.value
+    if (taxQuoteReady.value || address === addressRefresh) return
+    return address
+  }
+
+  async function requoteTaxAddress() {
+    const arrival = entry.value
+    const address = pendingTaxAddress()
+    if (!mayRefreshTaxAddress() || !address || arrival?.plan === undefined)
+      return
+
+    addressRefresh = address
+    const workspace = billedWorkspace()
+    const isCurrent = () =>
+      mayRefreshTaxAddress() &&
+      billedWorkspace() === workspace &&
+      entry.value === arrival &&
+      (!taxQuote.requiresAddress.value || taxQuote.address.value === address)
+
+    try {
+      const { requoted, expiredPromo } = await requoteWithPromo(
+        { ...arrival, plan: arrival.plan },
+        isCurrent
+      )
+      if (!isCurrent() || requoted.status !== 'ok') return
+      applyRequote(requoted.value, arrival, expiredPromo)
+    } finally {
+      if (addressRefresh === address) addressRefresh = undefined
+    }
+  }
+
+  function changeBillingAddress(
+    value: StripeAddressElementChangeEvent['value']['address'] | undefined
+  ) {
+    taxQuote.change(value, () => void requoteTaxAddress())
   }
 
   /** When the plan is set to end, for the notice's title; read only once a quote asks for consent. */
@@ -451,14 +546,10 @@ export function useFullPageCheckout() {
         return { status: 'error', code: 'REQUEST_FAILED' }
       const quoted = await quoteArrival(
         { ...arrival, plan: arrival.plan },
-        promotionCode
+        promotionCode,
+        'promotion'
       )
-      if (quoted.status === 'ok')
-        dispatch({
-          type: 'requoted',
-          reactivation: consentAsked(asksReactivation(quoted.value)),
-          priceUpdated: false
-        })
+      if (quoted.status === 'ok') applyRequote(quoted.value, arrival)
       return quoted
     }
   })
@@ -466,6 +557,9 @@ export function useFullPageCheckout() {
   watch(promo.entry, (after, before) =>
     journey.promoEntryChanged(before, after)
   )
+  watch(mayRefreshTaxAddress, (available) => {
+    if (available && !taxQuoteFailed.value) void requoteTaxAddress()
+  })
 
   const asksReactivation = (quoted: SubscriptionPreview) =>
     quoted.requires_reactivation_confirmation === true
@@ -527,7 +621,12 @@ export function useFullPageCheckout() {
     const stopped = capabilityStop(allowed)
     if (stopped !== undefined) return withScheduledChange(stopped)
     if (quoted.status === 'error') return quoteFailureEvent(quoted, arrival)
-    const unquotable = quotedStop(quoted.value, arrival)
+    const rail = railOf(quoted.value, arrivalOf(methods), stripeKey, cardChoice)
+    const unquotable = quotedStop(
+      quoted.value,
+      arrival,
+      rail.method === 'on_file'
+    )
     if (unquotable !== undefined) return unquotable
     const facts = {
       reactivation: consentAsked(asksReactivation(quoted.value)),
@@ -535,7 +634,7 @@ export function useFullPageCheckout() {
     }
     return {
       type: 'quoted',
-      ...railOf(quoted.value, arrivalOf(methods), stripeKey, cardChoice),
+      ...rail,
       ...facts
     }
   }
@@ -694,7 +793,6 @@ export function useFullPageCheckout() {
       ? undefined
       : createOperationChannel(scope.uid, scope.workspace.id)
   const unsubscribe = channel?.subscribe(() => void reconcile())
-  let disposed = false
   tryOnScopeDispose(() => {
     disposed = true
     unsubscribe?.()
@@ -790,18 +888,17 @@ export function useFullPageCheckout() {
     journey.track(phase)
     if (phase.phase === 'payment_element_ready' && phase.element === 'payment')
       dispatch({ type: 'elementReady' })
-    else if (phase.phase === 'payment_element_failed')
+    else if (phase.phase === 'payment_element_failed') {
+      taxQuote.change(undefined, requoteTaxAddress)
       dispatch({ type: 'elementFailed' })
+    }
   }
 
-  /**
-   * Money in flight keeps Pay locked, so a second click cannot charge twice.
-   * A re-quote for a promo code holds Pay until the price settles.
-   */
   const canPay = computed(
     () =>
       railAcceptsPay(page.value) &&
       preview.value?.allowed === true &&
+      taxQuoteReady.value &&
       !moneyInFlight.value &&
       unsettledCancellation.operationId.value === undefined &&
       !promo.busy.value
@@ -944,15 +1041,7 @@ export function useFullPageCheckout() {
       dispatch({ type: 'requoteFailed', code: requoted.code })
       return
     }
-    if (expiredPromo !== undefined) promo.expire()
-    dispatch({
-      type: 'requoted',
-      reactivation: consentAsked(
-        because === 'reactivation_required' || asksReactivation(requoted.value)
-      ),
-      priceUpdated: because === 'quote_expired',
-      ...(expiredPromo === undefined ? {} : { expiredPromo })
-    })
+    applyRequote(requoted.value, arrival, expiredPromo, because)
   }
 
   /** Pay stays live over an unticked consent; the click marks it invalid and sends nothing. */
@@ -1170,6 +1259,11 @@ export function useFullPageCheckout() {
     page: shallowReadonly(page),
     preview,
     canPay,
+    changeBillingAddress,
+    requoteTaxAddress,
+    taxQuoteFailed,
+    taxQuoteReady,
+    requiresBillingAddress: taxQuote.requiresAddress,
     submitting,
     returnLink,
     viewPlansLink,

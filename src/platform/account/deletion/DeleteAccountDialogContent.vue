@@ -24,6 +24,14 @@
     <AppSpinner v-if="state.kind === 'loading'" class="size-6" />
 
     <p
+      v-else-if="state.kind === 'desktop'"
+      role="alert"
+      class="m-0 rounded-lg bg-secondary p-3 text-sm"
+    >
+      {{ $t('auth.deleteAccount.desktopApp') }}
+    </p>
+
+    <p
       v-else-if="state.kind === 'unavailable'"
       role="alert"
       class="m-0 text-sm text-destructive"
@@ -104,6 +112,7 @@ const { email } = defineProps<{ email: string }>()
 type DialogState =
   | { kind: 'loading' }
   | { kind: 'unavailable' }
+  | { kind: 'desktop' }
   | { kind: 'blocked'; blockers: AccountDeletionBlocker[] }
   | { kind: 'ready' }
 
@@ -135,11 +144,19 @@ const canSubmit = computed(
   () => state.value.kind === 'ready' && emailMatches.value && !submitting.value
 )
 
+function isDesktopCloudView(): boolean {
+  return window.__comfyDesktop2 !== undefined
+}
+
 function blockerText(blocker: AccountDeletionBlocker): string {
   return t(BLOCKER_KEYS[blocker])
 }
 
 onMounted(async () => {
+  if (isDesktopCloudView()) {
+    state.value = { kind: 'desktop' }
+    return
+  }
   const read = await readAccountDeletionEligibility()
   if (!read.ok) {
     state.value = { kind: 'unavailable' }

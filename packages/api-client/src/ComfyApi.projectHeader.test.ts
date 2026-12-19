@@ -98,6 +98,17 @@ describe('ComfyApi project header', () => {
     )
   })
 
+  it('sends no project header or scope when omitProject is set', async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response())
+    const { api, selection } = createApi(true, 'proj-studio')
+
+    await api.fetchApi('/assets', { method: 'POST', omitProject: true })
+    selection.abort()
+
+    expect(new Headers(sent()?.headers).has('X-Comfy-Project-ID')).toBe(false)
+    expect(sent()?.signal?.aborted).toBe(false)
+  })
+
   it('keeps the project out of a reused options object', async () => {
     vi.mocked(fetch).mockResolvedValue(new Response())
     const { api } = createApi(true, 'proj-studio')

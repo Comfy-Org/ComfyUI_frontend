@@ -645,8 +645,11 @@ describe('HostTelemetrySink', () => {
     {
       name: TelemetryEvents.AGENT_SKILL_SELECTED,
       track: (sink: HostTelemetrySink) =>
-        sink.trackAgentSkillSelected({ source: 'add_menu' }),
-      properties: { source: 'add_menu' }
+        sink.trackAgentSkillSelected({
+          source: 'add_menu',
+          skill_kind: 'user'
+        }),
+      properties: { source: 'add_menu', skill_kind: 'user' }
     },
     {
       name: TelemetryEvents.AGENT_SKILL_SAVED,
@@ -944,6 +947,29 @@ describe('HostTelemetrySink', () => {
         target: '12:0'
       })
     )
+  })
+
+  it('forwards a skipped auto top-up notice and its fix to the host bridge', () => {
+    const sink = new HostTelemetrySink()
+    sink.trackAutoTopUpSkipShown({ reason: 'billing_address_missing' })
+    sink.trackAutoTopUpSkipRecoveryClicked({
+      reason: 'billing_address_missing',
+      action: 'update_billing_address'
+    })
+
+    expect(state.capture.mock.calls).toEqual([
+      [
+        TelemetryEvents.AUTO_TOP_UP_SKIP_SHOWN,
+        withBuild({ reason: 'billing_address_missing' })
+      ],
+      [
+        TelemetryEvents.AUTO_TOP_UP_SKIP_RECOVERY_CLICKED,
+        withBuild({
+          reason: 'billing_address_missing',
+          action: 'update_billing_address'
+        })
+      ]
+    ])
   })
 
   it('forwards payment recovery clicks to the host bridge', () => {
@@ -1342,7 +1368,7 @@ describe('proactive greeting host delivery', () => {
     expect(vi.mocked(reportError).mock.calls).toEqual(warnings)
   })
 
-  it('warns once and keeps the attributed send on its host route when capture throws', () => {
+  it('warns once and hands the attributed send back to page telemetry when capture throws', () => {
     const capture = vi.fn(() => {
       throw new Error('IPC unavailable for user-a, workspace-a')
     })
@@ -1364,9 +1390,11 @@ describe('proactive greeting host delivery', () => {
       proactive_greeting: context
     }
 
-    expect(trackHostProactiveGreetingMessage(message)).toBe(true)
-    new HostTelemetrySink().trackAgentMessageSent(message)
-    expect(capture).toHaveBeenCalledTimes(2)
+    expect(trackHostProactiveGreetingMessage(message)).toBe(false)
+    expect(() =>
+      new HostTelemetrySink().trackAgentMessageSent(message)
+    ).toThrow('IPC unavailable')
+    expect(capture).toHaveBeenCalledTimes(3)
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       new Error('Desktop proactive greeting bridge call failed'),
       {

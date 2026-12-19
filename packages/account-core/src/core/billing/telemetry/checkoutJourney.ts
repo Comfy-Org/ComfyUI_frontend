@@ -72,7 +72,10 @@ type CheckoutJourneyPreviewReady = {
   preview_revision?: string
 }
 /** Refusals the checkout names itself, beside the codes the billing events share. */
-type CheckoutPreviewErrorCode = 'quote_not_allowed' | 'plan_unavailable'
+type CheckoutPreviewErrorCode =
+  | 'quote_not_allowed'
+  | 'plan_unavailable'
+  | 'tax_address_form_unavailable'
 type CheckoutJourneyPreviewFailed = {
   phase: 'preview_failed'
   failure_category: BillingTelemetryFailureCategory

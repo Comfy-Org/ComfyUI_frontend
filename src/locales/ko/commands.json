@@ -47,6 +47,9 @@
   "Comfy_Canvas_CopySelected": {
     "label": "복사"
   },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "캔버스 링크 표시 상태 순환"
+  },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "선택한 항목 삭제"
   },
@@ -88,6 +91,9 @@
   },
   "Comfy_Canvas_SelectAll": {
     "label": "모두 선택"
+  },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "선택한 노드의 출력을 명명된 링크로 변환"
   },
   "Comfy_Canvas_ShowSelectedLinks": {
     "label": "선택한 링크 표시"

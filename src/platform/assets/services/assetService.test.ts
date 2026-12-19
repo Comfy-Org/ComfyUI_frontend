@@ -329,6 +329,29 @@ describe(assetService.uploadAssetFromUrl, () => {
 })
 
 describe(assetService.uploadAssetFromBase64, () => {
+  it.for([
+    { inDefaultProject: true, omitProject: true },
+    { inDefaultProject: undefined, omitProject: undefined }
+  ])(
+    'sets omitProject to $omitProject when inDefaultProject is $inDefaultProject',
+    async ({ inDefaultProject, omitProject }) => {
+      vi.mocked(fetch).mockResolvedValueOnce(new Response('hello'))
+      vi.mocked(api.fetchApi).mockResolvedValueOnce(
+        buildResponse({ ...validAsset(), created_new: true })
+      )
+
+      await assetService.uploadAssetFromBase64({
+        data: 'data:text/plain;base64,aGVsbG8=',
+        name: 'input.txt',
+        inDefaultProject
+      })
+
+      expect(vi.mocked(api.fetchApi).mock.calls[0][1]?.omitProject).toBe(
+        omitProject
+      )
+    }
+  )
+
   it('throws before calling the network when data is not a data URL', async () => {
     await expect(
       assetService.uploadAssetFromBase64({
