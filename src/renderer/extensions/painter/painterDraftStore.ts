@@ -11,17 +11,21 @@ export interface PainterDraft {
 
 export const usePainterDraftStore = defineStore('painterDraft', () => {
   const drafts = new Map<WidgetId, PainterDraft>()
-  const liveDrawings = new Map<WidgetId, () => void>()
+  const liveDrawings = new Map<WidgetId, Set<() => void>>()
 
   function watchLiveDrawing(id: WidgetId, capture: () => void) {
-    liveDrawings.set(id, capture)
+    const captures = liveDrawings.get(id) ?? new Set()
+    captures.add(capture)
+    liveDrawings.set(id, captures)
     return () => {
-      if (liveDrawings.get(id) === capture) liveDrawings.delete(id)
+      captures.delete(capture)
+      if (!captures.size && liveDrawings.get(id) === captures)
+        liveDrawings.delete(id)
     }
   }
 
   function captureLiveDrawing(id: WidgetId) {
-    liveDrawings.get(id)?.()
+    liveDrawings.get(id)?.forEach((capture) => capture())
   }
 
   function getDraft(id: WidgetId): PainterDraft | undefined {
