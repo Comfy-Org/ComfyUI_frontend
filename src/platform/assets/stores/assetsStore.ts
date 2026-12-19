@@ -70,6 +70,24 @@ export function withoutImageCompareCopies(
   )
 }
 
+export function createAssetSearchList(
+  filter: string,
+  nameContains: string
+): PagedList<AssetItem> {
+  if (filter === 'inputs') {
+    return useAssetsQuery({
+      tags_any: ['input'],
+      name_contains: nameContains
+    })
+  }
+  const tagsAny =
+    filter === 'outputs' ? ['output', 'temp'] : ['input', 'output', 'temp']
+  return new WrappedList(
+    useAssetsQuery({ tags_any: tagsAny, name_contains: nameContains }),
+    withoutImageCompareCopies
+  )
+}
+
 /**
  * Fetch input files from the internal API (OSS version)
  */

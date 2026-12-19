@@ -1,9 +1,17 @@
-import { respondToFetch } from '@comfyorg/test-utils/fetch'
+import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { computed, nextTick, ref } from 'vue'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, effectScope, nextTick, ref, toValue } from 'vue'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
-import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
@@ -774,5 +782,260 @@ describe('useWidgetSelectItems', () => {
       expect(names).not.toContain('gone.png [output]')
       expect(selectedSet.value.size).toBe(0)
     })
+  })
+
+  describe('server filename search', () => {
+    function assetResponse(
+      assets: AssetItem[],
+      {
+        hasMore = false,
+        nextCursor
+      }: { hasMore?: boolean; nextCursor?: string } = {}
+    ): Response {
+      const body: AssetResponse = {
+        assets: assets.map((asset) => ({
+          ...asset,
+          created_at: '2026-12-19T00:00:00Z',
+          updated_at: '2026-12-19T00:00:00Z'
+        })),
+        total: assets.length,
+        has_more: hasMore,
+        ...(nextCursor === undefined ? {} : { next_cursor: nextCursor })
+      }
+      return Response.json(body)
+    }
+
+    function queryParamsForAssetsRequests() {
+      return fetchRequests(/\/api\/assets\?/).map((request) =>
+        Object.fromEntries(
+          new URL(request.url, 'http://localhost').searchParams
+        )
+      )
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      vi.spyOn(api, 'getServerFeature').mockImplementation((key) =>
+        key === 'assets' ? true : undefined
+      )
+    })
+
+    function setupSearch(
+      initialQuery = '',
+      overrides: Partial<UseWidgetSelectItemsOptions> = {}
+    ) {
+      const searchQuery = ref(initialQuery)
+      const scope = effectScope()
+      onTestFinished(() => scope.stop())
+      const result = scope.run(() =>
+        useWidgetSelectItems(
+          createDefaultOptions({
+            modelValue: ref(undefined),
+            searchQuery,
+            ...overrides
+          })
+        )
+      )!
+      return { searchQuery, ...result }
+    }
+
+    it('queries /api/assets with name_contains and restores the store list when cleared', async () => {
+      const target = makeInput('page-4-target', 'rare-picker-target.png')
+      respondToFetch(/\/api\/assets\?/, (input) => {
+        const url = new URL(String(input), 'http://localhost')
+        if (url.searchParams.get('name_contains') === 'rare-picker-target') {
+          return assetResponse([target])
+        }
+        return assetResponse(DEFAULT_INPUTS, {
+          hasMore: true,
+          nextCursor: 'cursor-2'
+        })
+      })
+
+      const { searchQuery, dropdownItems } = setupSearch()
+      expect(
+        pagedItems(dropdownItems.value).map((item) => item.name)
+      ).not.toContain('rare-picker-target.png')
+
+      searchQuery.value = '  rare-picker-target  '
+      await vi.advanceTimersByTimeAsync(250)
+      await vi.waitFor(() => {
+        expect(
+          pagedItems(dropdownItems.value).map((item) => item.name)
+        ).toEqual(['rare-picker-target.png'])
+      })
+
+      expect(queryParamsForAssetsRequests()).toContainEqual(
+        expect.objectContaining({
+          name_contains: 'rare-picker-target',
+          tags_any: 'input,output,temp'
+        })
+      )
+      assert(isPaged(dropdownItems.value))
+      expect(toValue(dropdownItems.value.hasMore)).toBe(false)
+
+      searchQuery.value = ''
+      await vi.advanceTimersByTimeAsync(250)
+      await nextTick()
+
+      expect(pagedItems(dropdownItems.value).map((item) => item.name)).toEqual(
+        DEFAULT_INPUTS.map((asset) => asset.name)
+      )
+    })
+
+    it('queries the active filter tags when switching tabs during search', async () => {
+      const matchedInput = makeInput('matched-input', 'needle-in.png')
+      const matchedOutput = makeOutput('matched-output', 'needle-out.png')
+      respondToFetch(/\/api\/assets\?/, (input) => {
+        const url = new URL(String(input), 'http://localhost')
+        const tags = url.searchParams.get('tags_any')
+        if (tags === 'input') return assetResponse([matchedInput])
+        if (tags === 'output,temp') return assetResponse([matchedOutput])
+        return assetResponse([matchedInput, matchedOutput])
+      })
+
+      const { searchQuery, dropdownItems } = setupSearch()
+      searchQuery.value = 'needle'
+      await vi.advanceTimersByTimeAsync(250)
+      await vi.waitFor(() => {
+        expect(
+          pagedItems(dropdownItems.value).map((item) => item.name)
+        ).toEqual(['needle-in.png', 'needle-out.png [output]'])
+      })
+
+      filterSelected.value = 'inputs'
+      await nextTick()
+      await vi.waitFor(() => {
+        expect(
+          pagedItems(dropdownItems.value).map((item) => item.name)
+        ).toEqual(['needle-in.png'])
+      })
+
+      filterSelected.value = 'outputs'
+      await nextTick()
+      await vi.waitFor(() => {
+        expect(
+          pagedItems(dropdownItems.value).map((item) => item.name)
+        ).toEqual(['needle-out.png [output]'])
+      })
+
+      expect(queryParamsForAssetsRequests()).toEqual([
+        expect.objectContaining({
+          name_contains: 'needle',
+          tags_any: 'input,output,temp'
+        }),
+        expect.objectContaining({
+          name_contains: 'needle',
+          tags_any: 'input'
+        }),
+        expect.objectContaining({
+          name_contains: 'needle',
+          tags_any: 'output,temp'
+        })
+      ])
+    })
+
+    it('paginates search results using the same name_contains filter', async () => {
+      const page1 = makeInput('match-1', 'match-001.png')
+      const page2 = makeInput('match-2', 'match-002.png')
+      respondToFetch(/\/api\/assets\?/, (input) => {
+        const url = new URL(String(input), 'http://localhost')
+        if (url.searchParams.get('after') === 'match-cursor-2') {
+          return assetResponse([page2])
+        }
+        return assetResponse([page1], {
+          hasMore: true,
+          nextCursor: 'match-cursor-2'
+        })
+      })
+
+      const { searchQuery, dropdownItems } = setupSearch()
+      searchQuery.value = 'match-00'
+      await vi.advanceTimersByTimeAsync(250)
+      await vi.waitFor(() => {
+        expect(
+          pagedItems(dropdownItems.value).map((item) => item.name)
+        ).toEqual(['match-001.png'])
+      })
+
+      assert(isPaged(dropdownItems.value))
+      expect(toValue(dropdownItems.value.hasMore)).toBe(true)
+      const advanced = await dropdownItems.value.loadMore()
+      expect(advanced).toBe(true)
+      expect(pagedItems(dropdownItems.value).map((item) => item.name)).toEqual([
+        'match-001.png',
+        'match-002.png'
+      ])
+      expect(queryParamsForAssetsRequests()).toEqual([
+        expect.objectContaining({
+          name_contains: 'match-00',
+          tags_any: 'input,output,temp'
+        }),
+        expect.objectContaining({
+          name_contains: 'match-00',
+          after: 'match-cursor-2',
+          tags_any: 'input,output,temp'
+        })
+      ])
+    })
+
+    it('keeps loaded typo matches when the server search returns nothing', async () => {
+      storeAssets.input = [makeInput('loaded-1', 'ordinary-0001.png')]
+      respondToFetch(/\/api\/assets\?/, () => assetResponse([]))
+
+      const { searchQuery, dropdownItems } = setupSearch()
+      searchQuery.value = 'ordinry'
+      await vi.advanceTimersByTimeAsync(250)
+      await vi.waitFor(() => {
+        expect(queryParamsForAssetsRequests()).toContainEqual(
+          expect.objectContaining({ name_contains: 'ordinry' })
+        )
+      })
+
+      expect(pagedItems(dropdownItems.value).map((item) => item.name)).toEqual([
+        'ordinary-0001.png'
+      ])
+    })
+
+    it('excludes image compare temp copies from search results on all and outputs', async () => {
+      const compareCopy = makeAsset('cmp-1', 'comfy.compare.temp.png', {
+        tags: ['temp']
+      })
+      const realOutput = makeOutput('out-1', 'compare-shot.png')
+      respondToFetch(/\/api\/assets\?/, () =>
+        assetResponse([compareCopy, realOutput])
+      )
+
+      const { searchQuery, dropdownItems } = setupSearch()
+      searchQuery.value = 'compare'
+      await vi.advanceTimersByTimeAsync(250)
+      await vi.waitFor(() => {
+        expect(
+          pagedItems(dropdownItems.value).map((item) => item.name)
+        ).toEqual(['compare-shot.png [output]'])
+      })
+    })
+
+    it.for([
+      { label: 'blank query', query: '   ', assetsEnabled: true },
+      { label: 'assets feature disabled', query: 'rare', assetsEnabled: false }
+    ])(
+      'skips /api/assets search for $label',
+      async ({ query, assetsEnabled }) => {
+        vi.spyOn(api, 'getServerFeature').mockImplementation((key) =>
+          key === 'assets' ? assetsEnabled : undefined
+        )
+        respondToFetch(/\/api\/assets\?/, () => assetResponse([]))
+
+        const { searchQuery } = setupSearch()
+        searchQuery.value = query
+        await vi.advanceTimersByTimeAsync(300)
+
+        expect(queryParamsForAssetsRequests()).toEqual([])
+      }
+    )
   })
 })

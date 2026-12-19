@@ -1,7 +1,9 @@
+import { refDebounced } from '@vueuse/core'
 import { capitalize } from 'es-toolkit'
-import { computed, toValue } from 'vue'
+import { computed, effectScope, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { t } from '@/i18n'
 import { appendCloudResParam } from '@/platform/distribution/cloudPreviewUtil'
 import { isCloud } from '@/platform/distribution/types'
@@ -26,8 +28,12 @@ import type {
 import type { FormDropdownItem } from '@/renderer/extensions/vueNodes/widgets/components/form/dropdown/types'
 import type { useAssetWidgetData } from '@/platform/assets/composables/useAssetWidgetData'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import {
+  createAssetSearchList,
+  useAssetsStore
+} from '@/platform/assets/stores/assetsStore'
 import { resolvePreviewUrl } from '@/platform/assets/utils/assetPreviewUtil'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import type { AssetKind } from '@/types/widgetTypes'
 import {
   createAnnotatedPath,
@@ -38,7 +44,7 @@ import { hdrPreviewAssetUrl, isHdrImageUrl } from '@/utils/hdrFormatUtil'
 import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { parseImageWidgetValue } from '@/utils/imageUtil'
 import { pagedItems, WrappedList } from '@/utils/pagedList'
-import type { MaybePaged } from '@/utils/pagedList'
+import type { MaybePaged, PagedList } from '@/utils/pagedList'
 
 function getDisplayLabel(value: string, getLabel?: (v: string) => string) {
   try {
@@ -84,6 +90,15 @@ function getAnnotatedValueMediaUrl(
   return getMediaUrl(filename, type, assetKind, subfolder)
 }
 
+function mergeUniqueById(
+  primary: readonly FormDropdownItem[],
+  fallback: readonly FormDropdownItem[]
+): FormDropdownItem[] {
+  if (!fallback.length) return primary.slice()
+  const seen = new Set(primary.map((item) => item.id))
+  return [...primary, ...fallback.filter((item) => !seen.has(item.id))]
+}
+
 export interface UseWidgetSelectItemsOptions {
   getOptionLabel: MaybeRefOrGetter<((value: string) => string) | undefined>
   modelValue: MaybeRefOrGetter<string | undefined>
@@ -93,6 +108,7 @@ export interface UseWidgetSelectItemsOptions {
   filterSelected: MaybeRefOrGetter<string>
   ownershipSelected: MaybeRefOrGetter<OwnershipOption>
   baseModelSelected: MaybeRefOrGetter<Set<string>>
+  searchQuery?: MaybeRefOrGetter<string>
 }
 
 export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
@@ -131,7 +147,8 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
     return availableBaseModels.value
   })
 
-  const baseAssets = computed(() => {
+  const { flags } = useFeatureFlags()
+  const storeAssets = computed(() => {
     const assetsStore = useAssetsStore()
     switch (toValue(options.filterSelected)) {
       case 'inputs':
@@ -142,6 +159,33 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
         return assetsStore.allAssets
     }
   })
+
+  const debouncedSearch = refDebounced(
+    computed(() => toValue(options.searchQuery)?.trim() ?? ''),
+    250,
+    { maxWait: 1000 }
+  )
+  const searchAssets = shallowRef<PagedList<AssetItem>>()
+
+  watch(
+    [
+      () => toValue(options.filterSelected),
+      debouncedSearch,
+      () => !toValue(options.isAssetMode) && flags.assetsEnabled
+    ],
+    ([filter, query, enabled], _, onCleanup) => {
+      if (!enabled || !query) {
+        searchAssets.value = undefined
+        return
+      }
+      const scope = effectScope()
+      onCleanup(() => scope.stop())
+      searchAssets.value = scope.run(() => createAssetSearchList(filter, query))
+    },
+    { immediate: true }
+  )
+
+  const baseAssets = computed(() => searchAssets.value ?? storeAssets.value)
 
   const missingValueItem = computed<FormDropdownItem | undefined>(() => {
     const currentValue = toValue(modelValue)
@@ -236,10 +280,20 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
       (targetKind === 'image' && isHdrImageFilename(asset.name)) ||
       getMediaTypeFromFilename(asset.name) === targetMediaType
 
-    return pagedItems(baseAssets.value)
-      .filter(kindFilter)
-      .map(assetToForm)
-      .filter((item) => !missingMediaValues.value.has(item.name))
+    const toItems = (list: PagedList<AssetItem>) =>
+      pagedItems(list)
+        .filter(kindFilter)
+        .map(assetToForm)
+        .filter((item) => !missingMediaValues.value.has(item.name))
+
+    const items = toItems(baseAssets.value)
+    if (!searchAssets.value) return items
+    const matches = createTermMatcher(debouncedSearch.value)
+    if (!matches) return items
+    const loadedMatches = toItems(storeAssets.value).filter((item) =>
+      matches([item.name, item.label ?? ''])
+    )
+    return mergeUniqueById(items, loadedMatches)
   })
 
   const dropdownItems = computed<MaybePaged<FormDropdownItem>>(() => {
