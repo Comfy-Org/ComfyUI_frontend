@@ -131,6 +131,7 @@ import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { forEachNode, visitGraphNodes } from '@/utils/graphTraversalUtil'
 
 import {
+  discardDeferredRejections,
   normalizeConfiguredTopology,
   realignInputLinkSlots
 } from './linkDeduplication'
@@ -1443,6 +1444,7 @@ export class LGraph
       const order = node.order
       try {
         clearNodeOwnedStoreState(node)
+        discardDeferredRejections(node)
         useExecutionOrderStore().remove(graphScopeOf(this), node.id)
         detachNodeFromStores(this, node)
         detachNodeLayout(node)
