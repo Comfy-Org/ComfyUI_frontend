@@ -164,6 +164,71 @@ describe('getWebpMetadata', () => {
     })
   })
 
+  it.for([
+    {
+      name: 'workflow and prompt objects in ImageDescription',
+      entries: [
+        {
+          tag: 0x010e,
+          value: JSON.stringify({
+            workflow: { nodes: [{ id: 1, pos: [80, 200] }] },
+            prompt: { '1': { class_type: 'EmptyImage', inputs: {} } }
+          })
+        }
+      ]
+    },
+    {
+      name: 'object workflow beside an explicit prompt (AusBoss v2.27)',
+      entries: [
+        {
+          tag: 0x010e,
+          value: JSON.stringify({
+            workflow: { nodes: [{ id: 1, pos: [80, 200] }] }
+          })
+        },
+        {
+          tag: 0x010f,
+          value: 'prompt:{"1":{"class_type":"EmptyImage","inputs":{}}}'
+        }
+      ]
+    },
+    {
+      name: 'JSON strings inside the metadata object',
+      entries: [
+        {
+          tag: 0x010e,
+          value: JSON.stringify({
+            workflow: '{"nodes":[{"id":1,"pos":[80,200]}]}',
+            prompt: '{"1":{"class_type":"EmptyImage","inputs":{}}}'
+          })
+        }
+      ]
+    }
+  ])('reads $name', async ({ entries }) => {
+    const file = wrapInWebp([exifChunk(entries)])
+
+    expect(await getWebpMetadata(file)).toEqual({
+      workflow: '{"nodes":[{"id":1,"pos":[80,200]}]}',
+      prompt: '{"1":{"class_type":"EmptyImage","inputs":{}}}'
+    })
+  })
+
+  it.for(['workflow', 'Workflow'])(
+    'preserves an explicit %s over object metadata',
+    async (key) => {
+      const file = wrapInWebp([
+        exifChunk([
+          { tag: 0x010e, value: '{"workflow":{"nodes":[]}}' },
+          { tag: 0x010f, value: `${key}:{"nodes":[{"id":2}]}` }
+        ])
+      ])
+
+      expect(await getWebpMetadata(file)).toEqual({
+        [key]: '{"nodes":[{"id":2}]}'
+      })
+    }
+  )
+
   it('walks past odd-length preceding chunks (RIFF padding)', async () => {
     const file = wrapInWebp([
       { type: 'VP8 ', payload: new Uint8Array(3) },
