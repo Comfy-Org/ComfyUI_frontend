@@ -313,10 +313,6 @@ describe('stagedPatchError', () => {
         '--import',
         'tsx',
         fileURLToPath(new URL('./setupPacks.ts', import.meta.url)),
-        '--backend',
-        backend,
-        '--python',
-        '/usr/bin/false',
         ...args.map((arg) => arg.replace('<root>', root))
       ],
       {
@@ -331,6 +327,7 @@ describe('stagedPatchError', () => {
     return { ...run, touched: existsSync(backend) }
   }
 
+  const target = ['--backend', '<root>/backend', '--python', '/usr/bin/false']
   const patched = ['--patched', '<root>/patched', '--patches', '<root>/compat']
 
   it.for([
@@ -341,6 +338,7 @@ describe('stagedPatchError', () => {
     ({ flags }) => {
       const run = runSetup([
         ...flags,
+        ...target,
         ...patched,
         '--staged-patch',
         'No-Such-Pack=fix.patch'
@@ -353,14 +351,18 @@ describe('stagedPatchError', () => {
   )
 
   it('rejects a staged patch without a patched backend to apply it to', () => {
-    const run = runSetup(['--staged-patch', 'rgthree-comfy=fix.patch'])
+    const run = runSetup([
+      ...target,
+      '--staged-patch',
+      'rgthree-comfy=fix.patch'
+    ])
 
     expect(run.status).toBe(2)
     expect(run.stderr).toContain('usage:')
     expect(run.touched).toBe(false)
   })
 
-  it('only checks the staged patches when asked to', () => {
+  it('only checks the staged patches when asked to, without a backend to set up', () => {
     const run = runSetup([
       '--check',
       ...patched,

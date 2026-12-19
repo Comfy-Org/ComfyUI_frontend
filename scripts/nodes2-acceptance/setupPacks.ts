@@ -33,8 +33,8 @@ const MAX_RESOLVE_ROUNDS = 20
 const CORE_PACKAGES_NOT_NEEDED =
   /^comfyui[-_](frontend[-_]package|workflow[-_]templates)/i
 
-const USAGE =
-  'usage: pnpm exec tsx scripts/nodes2-acceptance/setupPacks.ts [--check] --backend <dir> --python <ComfyUI python> [--comfyui <ComfyUI dir> [--resolve-deps]] [--patched <dir> --patches <ComfyCompatibilityNodes checkout> [--staged-patch <pack directory>=<patch>]...]'
+const USAGE = `usage: pnpm exec tsx scripts/nodes2-acceptance/setupPacks.ts --backend <dir> --python <ComfyUI python> [--comfyui <ComfyUI dir> [--resolve-deps]] [--patched <dir> --patches <ComfyCompatibilityNodes checkout> [--staged-patch <pack directory>=<patch>]...]
+       pnpm exec tsx scripts/nodes2-acceptance/setupPacks.ts --check --patched <dir> --patches <ComfyCompatibilityNodes checkout> [--staged-patch <pack directory>=<patch>]...`
 
 const PIP_NAMES: Record<string, string> = {
   cv2: 'opencv-python-headless',
