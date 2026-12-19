@@ -351,34 +351,49 @@ describe('AssetsSidebarTab folder navigation', () => {
     )
   })
 
-  it('removes completed children when a folder opens during group deletion', async () => {
-    localStorage.setItem('ff:assets', 'true')
-    onTestFinished(() => localStorage.removeItem('ff:assets'))
-    vi.mocked(resolveOutputAssetItems).mockResolvedValue([siblingOutput])
-    let finishDelete!: () => void
-    const pending = new Promise<void>((resolve) => {
-      finishDelete = resolve
-    })
-    const remove = vi.mocked(useMediaAssetActions().deleteAssetsWithOutcome)
-    remove.mockImplementationOnce(async (_, onDeleted) => {
+  it.for(['before', 'after'] as const)(
+    'removes completed children when the folder loads %s group deletion finishes',
+    async (order) => {
+      localStorage.setItem('ff:assets', 'true')
+      onTestFinished(() => localStorage.removeItem('ff:assets'))
+      let finishLoad!: (items: AssetItem[]) => void
+      vi.mocked(resolveOutputAssetItems).mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishLoad = resolve
+        })
+      )
+      let finishDelete!: () => void
+      const pending = new Promise<void>((resolve) => {
+        finishDelete = resolve
+      })
+      const remove = vi.mocked(useMediaAssetActions().deleteAssetsWithOutcome)
+      remove.mockImplementationOnce(async (_, onDeleted) => {
+        await pending
+        onDeleted?.(new Set([siblingOutput.id]))
+        return 'success'
+      })
+      renderTab()
+      const folder = screen.getByRole('button', { name: 'Enter output folder' })
+      await fireEvent.contextMenu(folder)
+      await userEvent.click(
+        await screen.findByRole('menuitem', {
+          name: 'mediaAsset.actions.delete'
+        })
+      )
+      expect(remove).toHaveBeenCalledOnce()
+      await userEvent.click(folder)
+      expect(resolveOutputAssetItems).toHaveBeenCalled()
+      const children = [folderAsset, siblingOutput]
+      if (order === 'before') {
+        finishLoad(children)
+        await waitFor(() => expect(shownAssetNames()).toHaveLength(2))
+      }
+      finishDelete()
       await pending
-      onDeleted?.(new Set([siblingOutput.id]))
-      return 'success'
-    })
-    renderTab()
-    const folder = screen.getByRole('button', { name: 'Enter output folder' })
-    await fireEvent.contextMenu(folder)
-    await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'mediaAsset.actions.delete' })
-    )
-    expect(remove).toHaveBeenCalledOnce()
-    await userEvent.click(folder)
-    expect(await screen.findByText(siblingOutput.name)).toBeVisible()
-    finishDelete()
-    await waitFor(() =>
-      expect(screen.queryByText(siblingOutput.name)).not.toBeInTheDocument()
-    )
-  })
+      if (order === 'after') finishLoad(children)
+      await waitFor(() => expect(shownAssetNames()).toEqual([folderAsset.name]))
+    }
+  )
 
   it('keeps only the failed output after a partial bulk deletion', async () => {
     localStorage.setItem('ff:assets', 'true')

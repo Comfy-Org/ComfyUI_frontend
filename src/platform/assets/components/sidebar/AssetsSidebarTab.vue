@@ -408,7 +408,7 @@ const skeletonCount = computed(() =>
 )
 
 const {
-  state: folderAssets,
+  state: loadedFolderAssets,
   isLoading: folderLoading,
   error: folderError,
   execute: loadFolderAssets
@@ -418,6 +418,16 @@ const {
   [] as AssetItem[],
   { immediate: false, resetOnExecute: true }
 )
+
+// A folder load can finish after deletion and still contain the old children.
+const deletedFolderIds = ref(new Set<string>())
+const folderAssets = computed(() => {
+  if (!deletedFolderIds.value.size) return loadedFolderAssets.value
+  return loadedFolderAssets.value.filter((item) => {
+    const metadata = getOutputAssetMetadata(item.user_metadata)
+    return !deletedFolderIds.value.has(metadata?.assetId ?? item.id)
+  })
+})
 
 const currentFolderCanModify = computed(() => {
   if (!folderParentAssetId.value) return undefined
@@ -640,10 +650,7 @@ async function deleteShownAssets(assets: AssetItem[]) {
         exitFolderView()
       return
     }
-    folderAssets.value = folderAssets.value.filter((item) => {
-      const metadata = getOutputAssetMetadata(item.user_metadata)
-      return !deletedIds.has(metadata?.assetId ?? item.id)
-    })
+    for (const id of deletedIds) deletedFolderIds.value.add(id)
   })
   return outcome !== 'cancelled'
 }
@@ -660,7 +667,7 @@ async function deleteFromDetails(asset: AssetItem) {
     assetDetails.leave(asset)
     await currentAssets.value.invalidate([])
     if (isInFolderView.value) {
-      folderAssets.value = folderAssets.value.filter(
+      loadedFolderAssets.value = loadedFolderAssets.value.filter(
         (item) => item.id !== asset.id
       )
       return
@@ -928,6 +935,7 @@ const enterFolderView = async (asset: AssetItem) => {
     return
   }
 
+  deletedFolderIds.value.clear()
   folderJobId.value = jobId
   folderParentAssetId.value = asset.id
   folderParentCanModify.value = asset.can_modify
@@ -952,7 +960,7 @@ const exitFolderView = () => {
   folderParentCanDelete.value = undefined
   folderExecutionTime.value = undefined
   expectedFolderCount.value = 0
-  folderAssets.value = []
+  loadedFolderAssets.value = []
   searchQuery.value = ''
 }
 
