@@ -210,22 +210,44 @@ describe('Dynamic Combos', () => {
       node.inputs[1]
     )
   })
-  test('Restoring serialised state preserves the saved node height', () => {
-    const node = testNode()
-    node.serialize_widgets = true
-    addDynamicCombo(node, [['INT'], ['INT', 'STRING']])
-    node.widgets[0].value = '1'
-    node.setSize([node.size[0], 500])
-    const data = node.serialize()
+  test.for<{
+    name: string
+    options: Parameters<typeof addDynamicCombo>[1]
+    selected: string
+    widgetCount: number
+  }>([
+    {
+      name: 'an option with inputs',
+      options: [['INT'], ['INT', 'STRING']],
+      selected: '1',
+      widgetCount: 3
+    },
+    {
+      name: 'an option without inputs',
+      options: [['INT'], []],
+      selected: '1',
+      widgetCount: 1
+    }
+  ])(
+    'Restoring and graph-configuring $name preserves the saved node height',
+    ({ options, selected, widgetCount }) => {
+      const node = testNode()
+      node.serialize_widgets = true
+      addDynamicCombo(node, options)
+      node.widgets[0].value = selected
+      node.setSize([node.size[0], 500])
+      const data = node.serialize()
 
-    const restored = testNode()
-    addDynamicCombo(restored, [['INT'], ['INT', 'STRING']])
-    restored.configure(data)
+      const restored = testNode()
+      addDynamicCombo(restored, options)
+      restored.configure(data)
+      restored.onAfterGraphConfigured?.()
 
-    expect(restored.widgets[0].value).toBe('1')
-    expect(restored.widgets.length).toBe(3)
-    expect(restored.size[1]).toBe(500)
-  })
+      expect(restored.widgets[0].value).toBe(selected)
+      expect(restored.widgets.length).toBe(widgetCount)
+      expect(restored.size[1]).toBe(500)
+    }
+  )
   test('Interactive combo selection still refits the node height', () => {
     const node = testNode()
     addDynamicCombo(node, [['INT'], ['INT', 'STRING']])
