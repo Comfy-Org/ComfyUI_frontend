@@ -1038,7 +1038,7 @@ export const useWorkflowService = () => {
           return fail('superseded')
         }
 
-        const reusesScans = !loadFromRemote && !options.force
+        const reusesScans = workflow.graph !== null && !options.force
         const attempt = { skipped: false }
         const loaded = await loadWorkflowState(
           workflow,

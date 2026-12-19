@@ -1,4 +1,4 @@
-import { createEventHook } from '@vueuse/core'
+import { createEventHook, until } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 
@@ -15,6 +15,7 @@ import type {
   WorkflowExecutionFailureReason,
   WorkflowExecutionIntent
 } from '@comfyorg/telemetry/types'
+import { UnreadableWorkflowError } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type {
@@ -303,6 +304,7 @@ export const useExecutionStore = defineStore('execution', () => {
   const activeJobId = ref<JobId | null>(null)
   const queuedJobs = ref<Record<JobId, QueuedJob>>({})
   const jobReset = createEventHook<QueuedJob>()
+  const jobOutputsChanged = createEventHook<JobId>()
   // This is the progress of all nodes in the currently executing workflow
   const nodeProgressStates = ref<Record<string, NodeProgressState>>({})
   const nodeProgressStatesByJob = ref<
@@ -320,6 +322,7 @@ export const useExecutionStore = defineStore('execution', () => {
   const MAX_STAMPED_WORKFLOW_ID_ENTRIES = 4000
   const unroutableJobIdsReported = new Set<JobId>()
   let jobIdsAtLoad: Set<JobId> | undefined
+  let tabGraphIdsSettled = false
 
   const initializingJobIds = ref<Set<JobId>>(new Set())
   let initializationCheck: AbortController | undefined
@@ -716,7 +719,56 @@ export const useExecutionStore = defineStore('execution', () => {
   }
 
   function recordJobIdsAtLoad(jobIds: Iterable<JobId>) {
-    jobIdsAtLoad ??= new Set(jobIds)
+    if (jobIdsAtLoad) return
+    jobIdsAtLoad = new Set(jobIds)
+    if (jobIdsAtLoad.size) void loadUndraftedTabs()
+    else tabGraphIdsSettled = true
+  }
+
+  async function loadUndraftedTabs() {
+    await until(() => workflowStore.tabsRestored).toBe(true)
+    await Promise.all(
+      workflowStore.openWorkflows
+        .filter(
+          (workflow) =>
+            !workflow.changeTracker &&
+            !workflow.isTemporary &&
+            workflow.graphId === undefined
+        )
+        .map((workflow) =>
+          workflow.load().catch((error: unknown) => {
+            if (error instanceof UnreadableWorkflowError) return
+            reportError(error, {
+              surface: 'graph',
+              errorType: 'workflow_load_failure'
+            })
+          })
+        )
+    )
+    tabGraphIdsSettled = true
+    for (const [jobId, job] of Object.entries(queuedJobs.value))
+      if (!job.workflow) soleOpenWorkflowForJob(jobId)
+  }
+
+  function outputOwnerFor(jobId: JobId): ComfyWorkflow | undefined {
+    const workflow =
+      queuedJobs.value[jobId]?.workflow ?? soleOpenWorkflowForJob(jobId)
+    if (!workflow || !workflowStore.isOpen(workflow)) return
+    if ((focusedJobFor(workflow) ?? jobId) !== jobId) return
+    return workflow
+  }
+
+  function soleOpenWorkflowForJob(jobId: JobId): ComfyWorkflow | undefined {
+    const registered = namedWorkflowForJob(jobId)
+    if (registered || !predatesLoad(jobId)) return registered
+    const graphId = jobIdToStampedWorkflowId.get(jobId)
+    if (!graphId || !tabGraphIdsSettled) return
+    const matches = workflowStore.openWorkflows.filter(
+      (workflow) => workflow.graphId === graphId
+    )
+    if (matches.length !== 1) return
+    registerJobOwner(jobId, matches[0])
+    return matches[0]
   }
 
   function predatesLoad(jobId: JobId): boolean {
@@ -938,6 +990,7 @@ export const useExecutionStore = defineStore('execution', () => {
     const queuedJob = queuedJobs.value[jobId]
     queuedJob.nodes[e.detail.node] = true
     recordJobOutput(queuedJob, e.detail)
+    void jobOutputsChanged.trigger(jobId)
   }
 
   function recordJobOutput(queuedJob: QueuedJob, detail: ExecutedWsMessage) {
@@ -1524,6 +1577,7 @@ export const useExecutionStore = defineStore('execution', () => {
     flushPendingWorkflowStatus(id, workflow)
     flushPendingExecutionError(id)
     flushPendingSkippedOutputs(id)
+    void jobOutputsChanged.trigger(id)
     if (id === activeJobId.value) showActiveJobProgress()
     else if (
       id in queuedJobs.value &&
@@ -1704,6 +1758,7 @@ export const useExecutionStore = defineStore('execution', () => {
     rememberStampAndCheckActiveWorkflow,
     rememberStampAndCheckOutputOwner,
     focusedJobFor,
+    outputOwnerFor,
     showJobOutputs,
     focusJob,
     openWorkflowForJob,
@@ -1722,6 +1777,7 @@ export const useExecutionStore = defineStore('execution', () => {
     bindExecutionEvents,
     unbindExecutionEvents,
     onJobReset: jobReset.on,
+    onJobOutputsChanged: jobOutputsChanged.on,
     storeJob,
     registerJobOwner,
     registerJobWorkflowIdMapping,

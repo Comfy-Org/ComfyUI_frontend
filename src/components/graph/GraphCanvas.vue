@@ -248,6 +248,7 @@ import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPi
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { trackWorkflowOutputs } from '@/platform/workflow/core/services/workflowOutputTracking'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowAutoSave } from '@/platform/workflow/persistence/composables/useWorkflowAutoSave'
 import { useWorkflowPersistenceV2 as useWorkflowPersistence } from '@/platform/workflow/persistence/composables/useWorkflowPersistenceV2'
@@ -1243,6 +1244,7 @@ onMounted(async () => {
       await clearAbandonedLaunch()
     }
     ChangeTracker.init()
+    trackWorkflowOutputs()
 
     await until(() => isSettingsReady.value || !!settingsError.value).toBe(true)
 

@@ -21,7 +21,8 @@ function workflow(path: string): LoadedComfyWorkflow {
     path,
     instanceId: `instance-${path}`,
     activeState: { id: 'shared-graph-id' },
-    initialState: { id: 'shared-graph-id' }
+    initialState: { id: 'shared-graph-id' },
+    graphId: 'shared-graph-id'
   })
 }
 
@@ -31,13 +32,15 @@ const uniqueWorkflow = createMockLoadedWorkflow({
   path: 'workflows/unique.json',
   instanceId: 'instance-unique',
   activeState: { id: 'unique-graph-id' },
-  initialState: { id: 'unique-graph-id' }
+  initialState: { id: 'unique-graph-id' },
+  graphId: 'unique-graph-id'
 })
 const closedWorkflow = createMockLoadedWorkflow({
   path: 'workflows/closed.json',
   instanceId: 'instance-closed',
   activeState: { id: 'closed-graph-id' },
-  initialState: { id: 'closed-graph-id' }
+  initialState: { id: 'closed-graph-id' },
+  graphId: 'closed-graph-id'
 })
 
 function promptNode() {
@@ -305,6 +308,36 @@ describe('executionStore workflow ownership', () => {
       store.forgetFinishedJobs(['job-here'])
 
       expect(store.rememberStampAndCheckActiveWorkflow('job-here')).toBe(false)
+    })
+  })
+
+  describe("the tab that keeps a job's outputs", () => {
+    it('is found by loading an undrafted tab once tabs are restored', async () => {
+      const unread = createMockLoadedWorkflow({
+        path: 'workflows/unread.json',
+        changeTracker: null,
+        graphId: undefined,
+        load: vi.fn(async () =>
+          Object.assign(unread, { graphId: 'unread-graph-id' })
+        )
+      })
+      openTabs(unread)
+      store.registerJobWorkflowIdMapping('job-at-load', 'unread-graph-id')
+      store.recordJobIdsAtLoad(['job-at-load'])
+      expect(store.outputOwnerFor('job-at-load')).toBeUndefined()
+
+      useWorkflowStore().markTabsRestored()
+
+      await expect
+        .poll(() => toRaw(store.outputOwnerFor('job-at-load')))
+        .toBe(unread)
+      expect(unread.load).toHaveBeenCalledOnce()
+    })
+
+    it('is none once the tab is closed', () => {
+      queueJobFrom('job-closed', closedWorkflow)
+
+      expect(store.outputOwnerFor('job-closed')).toBeUndefined()
     })
   })
 
