@@ -255,6 +255,22 @@ describe('useMaskEditorSaver', () => {
     ])
   })
 
+  it('keeps the saved image as original_ref when the editor closes mid-save', async () => {
+    const respond = vi.mocked(api.fetchApi).getMockImplementation()
+    vi.mocked(api.fetchApi).mockImplementation(async (route, init) => {
+      mockDataStore.inputData = null
+      return respond!(route, init)
+    })
+
+    await useMaskEditorSaver().save()
+
+    const lastUpload = vi.mocked(api.fetchApi).mock.lastCall?.[1]?.body
+    if (!(lastUpload instanceof FormData)) throw new Error('Missing upload')
+    expect(lastUpload.get('original_ref')).toBe(
+      JSON.stringify({ filename: 'original.png', subfolder: '', type: 'input' })
+    )
+  })
+
   it('references the saved image by filename when the server flattens subfolders', async () => {
     vi.mocked(api.fetchApi).mockImplementation(async () =>
       Response.json({
