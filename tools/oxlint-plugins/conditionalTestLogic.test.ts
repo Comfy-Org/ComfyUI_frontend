@@ -108,6 +108,21 @@ it('all', () => {
       ]
     },
     {
+      name: 'short-circuit statements behind await, void, or a nested operand',
+      code: `
+test('a', async ({ page }) => {
+  await (ready && page.click(x))
+  void (a && expect(b).toBe(1))
+  ;(a || b) && expect(c).toBe(1)
+})
+`,
+      errors: [
+        error('&& statement'),
+        error('&& statement'),
+        error('&& statement')
+      ]
+    },
+    {
       name: 'aliased tests, modifiers, each rows, options, and steps',
       code: `
 agentTest('a', async () => { if (a) {} })

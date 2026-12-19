@@ -90,8 +90,22 @@ function isInTestBody(node: AnyNode, isTestCallee: IsTestCallee): boolean {
   return false
 }
 
+function isDiscardedWrapper(node: AnyNode): boolean {
+  return (
+    node.type === 'AwaitExpression' ||
+    node.type === 'ParenthesizedExpression' ||
+    (node.type === 'UnaryExpression' && node.operator === 'void')
+  )
+}
+
+function isDiscardedResult(node: AnyNode | null): boolean {
+  if (!node) return false
+  if (node.type === 'ExpressionStatement') return true
+  return isDiscardedWrapper(node) && isDiscardedResult(node.parent)
+}
+
 function isStatementBranch(node: NodeOf<'LogicalExpression'>): boolean {
-  return node.parent.type === 'ExpressionStatement' && node.operator !== '??'
+  return node.operator !== '??' && isDiscardedResult(node.parent)
 }
 
 export const noConditionalTestLogic: Rule = {
