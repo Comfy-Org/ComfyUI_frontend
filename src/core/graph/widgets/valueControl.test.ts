@@ -4,11 +4,7 @@ import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 
-import { IS_CONTROL_WIDGET } from './controlWidgetMarker'
-import {
-  computeNextControlledValue,
-  isValueControlWidget
-} from './valueControl'
+import { computeNextControlledValue } from './valueControl'
 
 const makeNumberWidget = (
   value: number,
@@ -31,32 +27,6 @@ const makeComboWidget = (
     value,
     options: { values }
   }) as unknown as IBaseWidget
-
-describe('isValueControlWidget', () => {
-  it('returns true for a marked widget with both lifecycle hooks', () => {
-    const widget = {
-      [IS_CONTROL_WIDGET]: true,
-      beforeQueued: () => {},
-      afterQueued: () => {}
-    } as unknown as IBaseWidget
-    expect(isValueControlWidget(widget)).toBe(true)
-  })
-
-  it('returns false when the marker symbol is missing', () => {
-    const widget = {
-      beforeQueued: () => {},
-      afterQueued: () => {}
-    } as unknown as IBaseWidget
-    expect(isValueControlWidget(widget)).toBe(false)
-  })
-
-  it('returns false when lifecycle hooks are missing', () => {
-    const widget = {
-      [IS_CONTROL_WIDGET]: true
-    } as unknown as IBaseWidget
-    expect(isValueControlWidget(widget)).toBe(false)
-  })
-})
 
 describe('computeNextControlledValue (number)', () => {
   it('returns undefined for fixed mode', () => {
