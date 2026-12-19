@@ -54,10 +54,14 @@ interface Hunk {
   added: string[]
 }
 
+const STRING_LITERAL = /('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`)/
+
 function withoutFormatting(lines: string[]): string {
   return lines
+    .join('\n')
+    .split(STRING_LITERAL)
+    .map((part, index) => (index % 2 === 1 ? part : part.replace(/\s+/g, '')))
     .join('')
-    .replace(/\s+/g, '')
     .replace(/,(?=[)\]}>]|$)/g, '')
 }
 
