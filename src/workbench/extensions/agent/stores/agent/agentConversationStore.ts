@@ -3196,6 +3196,15 @@ export const useAgentConversationStore = defineStore(
       return pendingAskIds.some((askId) => !answeringAskIds.value.has(askId))
     }
 
+    const awaitsRunApproval = computed(
+      () =>
+        activeMessage.value?.parts.some(
+          (part) =>
+            part.type === 'runApproval' &&
+            !answeringAskIds.value.has(part.askId)
+        ) ?? false
+    )
+
     const activeTurnTabPath = computed(() => {
       const slot = activeSlot.value
       return slot !== null && isStreaming.value ? openPathOf(slot.tab) : null
@@ -3976,6 +3985,7 @@ export const useAgentConversationStore = defineStore(
       turnTabs,
       liveThreadTurns,
       awaitingApproval,
+      awaitsRunApproval,
       pendingAskIds,
       askExpiresAtMs,
       onTurnCompleted: turnCompleted.on,
