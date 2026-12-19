@@ -34,7 +34,10 @@ import { app } from '@/scripts/app'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { createNode } from '@/utils/createNode'
-import { shouldIgnoreCopyPaste } from './clipboardTarget'
+import {
+  CANVAS_PASTE_ATTRIBUTE,
+  shouldIgnoreCopyPaste
+} from './clipboardTarget'
 import { cloneDataTransfer, usePaste as usePasteImpl } from './usePaste'
 import { useGraphClipboard } from './useGraphClipboard'
 import {
@@ -1135,6 +1138,82 @@ describe('usePaste', () => {
         expect(useToast().toasts).toEqual([])
       }
     )
+  })
+})
+
+describe('usePaste in a canvas-paste text field', () => {
+  beforeEach(() => {
+    mockCanvas.current_node = null
+    mockCanvas.selectedItems.clear()
+    Object.assign(mockWorkspaceStore, { shiftDown: false })
+  })
+
+  function pasteIntoField(clipboard: DataTransfer): ClipboardEvent {
+    usePaste()
+    const field = document.createElement('input')
+    field.type = 'text'
+    field.setAttribute(CANVAS_PASTE_ATTRIBUTE, '')
+    document.body.append(field)
+    onTestFinished(() => field.remove())
+    const event = new ClipboardEvent('paste', {
+      bubbles: true,
+      cancelable: true,
+      clipboardData: clipboard
+    })
+    field.dispatchEvent(event)
+    return event
+  }
+
+  it('pastes copied nodes onto the canvas instead of the field', async () => {
+    const data = { nodes: [] }
+    const clipboard = new DataTransfer()
+    clipboard.setData('text/html', clipboardHtml(data))
+    clipboard.setData('text/plain', 'Text')
+
+    const event = pasteIntoField(clipboard)
+
+    expect(event.defaultPrevented).toBe(true)
+    await vi.waitFor(() =>
+      expect(insertItems).toHaveBeenCalledWith(
+        mockCanvas,
+        data,
+        expect.any(Object)
+      )
+    )
+  })
+
+  it('pastes an image onto the canvas instead of the field', async () => {
+    vi.mocked(createNode).mockResolvedValue(createMockNode())
+
+    const event = pasteIntoField(pastedClipboard('an image'))
+
+    expect(event.defaultPrevented).toBe(true)
+    await vi.waitFor(() =>
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'LoadImage',
+        undefined
+      )
+    )
+  })
+
+  it('loads pasted workflow JSON instead of typing it into the field', async () => {
+    const event = pasteIntoField(pastedClipboard('workflow JSON'))
+
+    expect(event.defaultPrevented).toBe(true)
+    await vi.waitFor(() => expect(app.loadGraphData).toHaveBeenCalled())
+  })
+
+  it('leaves plain text to the field', () => {
+    const clipboard = new DataTransfer()
+    clipboard.setData('text/plain', 'flux portrait')
+
+    const event = pasteIntoField(clipboard)
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(insertItems).not.toHaveBeenCalled()
+    expect(app.loadGraphData).not.toHaveBeenCalled()
+    expect(pasteFromCanvasClipboard).not.toHaveBeenCalled()
   })
 })
 

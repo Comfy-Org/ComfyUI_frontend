@@ -21,7 +21,7 @@ test.describe('New tab start screen', { tag: ['@workflow', '@ui'] }, () => {
 
     await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
     await expect(newTabStart.root).toBeVisible()
-    await expect(newTabStart.search).toBeVisible()
+    await expect(newTabStart.search).toBeFocused()
     await expect(newTabStart.emptyWorkflow).toBeVisible()
 
     await newTabStart.dismiss()
