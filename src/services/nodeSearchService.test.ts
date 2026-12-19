@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import axios from 'axios'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { NodeSearchService } from '@/services/nodeSearchService'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 
 const EXAMPLE_NODE_DEFS: ComfyNodeDefImpl[] = (
   [
@@ -113,6 +115,19 @@ describe('nodeSearchService', () => {
       service.searchNode('L', [{ filterDef: inputFilter, value: '*' }])
     ).toHaveLength(2)
     expect(service.searchNode('L')).toHaveLength(2)
+  })
+
+  it('lists the more used of two equally matching nodes first', async () => {
+    vi.spyOn(axios, 'get').mockResolvedValue({
+      data: { CheckpointLoaderSimple: 10 }
+    })
+    await useNodeFrequencyStore().loadNodeFrequencies()
+    const service = new NodeSearchService(NODE_DEFS_WITH_SEARCH_ALIASES)
+
+    expect(service.searchNode('load').map(({ name }) => name)).toEqual([
+      'CheckpointLoaderSimple',
+      'LoadImage'
+    ])
   })
 
   describe('search_aliases', () => {

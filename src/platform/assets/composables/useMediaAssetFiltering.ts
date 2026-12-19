@@ -7,7 +7,7 @@ import { filterMediaAssets, sortMediaAssets } from '@comfyorg/assets-core/media'
 import type { MediaAssetSortOption } from '@comfyorg/assets-core/media'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 
-import { createTermSearch } from '@/base/common/termSearch'
+import { createTermSearch } from '@/platform/searchRanking/termSearch'
 import { useMediaAssetFilterStore } from '@/platform/assets/stores/useMediaAssetFilterStore'
 
 interface FilteringOptions {
