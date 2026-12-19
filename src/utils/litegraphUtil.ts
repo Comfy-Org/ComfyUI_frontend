@@ -24,7 +24,6 @@ import type {
 } from '@comfyorg/graph-model/widgets'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
-import { useApp } from '@/scripts/appInstance'
 import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { UNASSIGNED_NODE_ID, parseNodeId } from '@comfyorg/graph-model/nodeId'
@@ -287,7 +286,7 @@ export function getLinkTypeColor(typeName: string): string {
 
 export function resolveNode(
   nodeId: SerializedNodeId,
-  graph: LGraph | null | undefined = useApp().rootGraph
+  graph: LGraph | null | undefined
 ): LGraphNode | undefined {
   const parsedNodeId = parseNodeId(nodeId)
   if (!graph || !parsedNodeId) return undefined
@@ -301,8 +300,8 @@ export function resolveNode(
 }
 export function resolveNodeWidget(
   nodeId: SerializedNodeId,
-  widgetName?: string,
-  graph: LGraph | undefined = useApp().rootGraphOrUndefined
+  widgetName: string | undefined,
+  graph: LGraph | null | undefined
 ): [LGraphNode, IBaseWidget] | [LGraphNode] | [] {
   if (!graph) return []
   if (widgetName && typeof nodeId === 'string') {
