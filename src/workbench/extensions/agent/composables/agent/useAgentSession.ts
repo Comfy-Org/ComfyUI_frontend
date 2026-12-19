@@ -830,6 +830,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   let unsubscribe: (() => void) | null = null
   let unsubscribeStatus: (() => void) | null = null
   let unsubscribeSnapshotSettled: (() => void) | null = null
+  let unsubscribeStoppedSend: (() => void) | undefined
   let stopDeferredApprovalWatch: (() => void) | null = null
   let ownedGeneration = 0
   let connection: SocketConnection = 'initial'
@@ -1116,6 +1117,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
     initializeWorkflowContext(initialThreadId !== null)
     unsubscribe = events.subscribe(onRaw)
     if (events.onStatus) unsubscribeStatus = events.onStatus(onStatus)
+    unsubscribeStoppedSend = conversationStore.onStoppedSendFound(
+      ({ method }) => void stopActiveTurn(method)
+    ).off
     unsubscribeSnapshotSettled = conversationStore.onSnapshotTurnSettled(
       (turn) => void reconcileSettledSnapshotTurn(turn)
     ).off
@@ -1944,6 +1948,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     unsubscribe?.()
     unsubscribeStatus?.()
     unsubscribeSnapshotSettled?.()
+    unsubscribeStoppedSend?.()
     unsubscribe = null
     unsubscribeStatus = null
     unsubscribeSnapshotSettled = null
@@ -2749,16 +2754,28 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return { reattached, loaded, current }
   }
 
+  function isOpenChatLoading(): boolean {
+    void hydrationRevision.value
+    const id = conversationStore.threadId
+    if (id === null) return false
+    const active = pendingHydrations.get(id)
+    if (!active) return false
+    for (const isCurrent of active) if (isCurrent()) return true
+    return false
+  }
+
   async function checkUnconfirmedSend(sendId: string): Promise<void> {
     const send = conversationStore.getPendingSend(sendId)
     if (
       send?.failure?.check !== 'ready' ||
       send.origin.kind !== 'thread' ||
+      ownedGeneration !== sessionGeneration ||
+      isOpenChatLoading() ||
       !canReattachRefusal(send.origin) ||
       conversationStore.hasSendingForOrigin(send.origin)
     )
       return
-    const { origin, text, stopRequested } = send
+    const { origin } = send
     const acceptedAtCheck = acceptedTurns
     conversationStore.failPendingSend(sendId, {
       ...send.failure,
@@ -2773,11 +2790,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         !conversationStore.hasSendingForOrigin(origin)
     )
     const unmatched = conversationStore.getPendingSend(sendId)?.failure
-    if (unmatched === undefined) {
-      if (loaded && stopRequested && conversationStore.latestUserText === text)
-        void stopActiveTurn(stopRequested.method)
-      return
-    }
+    if (unmatched === undefined) return
     conversationStore.failPendingSend(sendId, {
       ...unmatched,
       check: 'ready',
@@ -6076,15 +6089,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     bindWorkflow,
     reportWorkflowBound,
     isSending,
-    isHydrating: computed(() => {
-      void hydrationRevision.value
-      const id = conversationStore.threadId
-      if (id === null) return false
-      const active = pendingHydrations.get(id)
-      if (!active) return false
-      for (const isCurrent of active) if (isCurrent()) return true
-      return false
-    }),
+    isHydrating: computed(isOpenChatLoading),
     isTranscriptReady: computed(
       () =>
         readyThreadId.value !== null &&

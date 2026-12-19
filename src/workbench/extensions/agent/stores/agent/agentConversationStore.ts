@@ -675,6 +675,8 @@ export const useAgentConversationStore = defineStore(
     >()
     const snapshotTurnSettled = createEventHook<LiveTurn>()
     const pendingSendsReconciled = createEventHook<readonly string[]>()
+    const acceptedTurnIds = new Set<TurnId>()
+    const stoppedSendFound = createEventHook<PendingSendStop>()
     const transcriptHydrated = createEventHook<TranscriptHydratedEvent>()
     const blankChatFailuresBound =
       createEventHook<BlankChatFailuresBoundEvent>()
@@ -1736,8 +1738,9 @@ export const useAgentConversationStore = defineStore(
     ): boolean {
       let marked = false
       for (const [id, send] of pendingSends) {
-        if (send.status !== 'sending' || !originsEqual(send.origin, origin))
-          continue
+        const mayBeRunning =
+          send.status === 'sending' || send.failure?.check !== undefined
+        if (!mayBeRunning || !originsEqual(send.origin, origin)) continue
         pendingSends.set(id, { ...send, stopRequested: { method } })
         marked = true
       }
@@ -3019,10 +3022,12 @@ export const useAgentConversationStore = defineStore(
 
     function reconcileFailedPendingSendsWithTranscript(
       activeThreadId: string,
-      userTurns: readonly HydratedUserTurn[],
-      shownTurnIds: readonly string[]
-    ): void {
-      const claimedTurns = new Set(shownTurnIds)
+      userTurns: readonly HydratedUserTurn[]
+    ): ReadonlyMap<string, PendingSendStop> {
+      const stoppedTurns = new Map<string, PendingSendStop>()
+      const claimedTurns = new Set<string>(
+        [...acceptedTurnIds].map((id) => hydratedTurnIds.get(id) ?? id)
+      )
       const reconciledIds: string[] = []
       for (const [id, send] of pendingSends) {
         if (!isUncertainFailedThreadSend(send, activeThreadId)) continue
@@ -3033,11 +3038,14 @@ export const useAgentConversationStore = defineStore(
         )
         if (matchedTurnId === undefined) continue
         claimedTurns.add(matchedTurnId)
+        if (send.stopRequested)
+          stoppedTurns.set(matchedTurnId, send.stopRequested)
         pendingSends.delete(id)
         reconciledIds.push(id)
       }
       if (reconciledIds.length > 0)
         void pendingSendsReconciled.trigger(reconciledIds)
+      return stoppedTurns
     }
 
     function restoreReportedCredits(
@@ -3063,7 +3071,6 @@ export const useAgentConversationStore = defineStore(
       options?: { skipSnapshotTurns?: ReadonlySet<TurnId> }
     ): void {
       const replacedSlot = activeSlot.value
-      const shownTurnIds = knownUserTurnIds()
       if (replacedSlot) rememberDepartedActiveTurn('no-live-turn', 'hydrate')
       unreconciledSnapshotTurns.clear()
       displayedTurnServerIds.clear()
@@ -3110,12 +3117,12 @@ export const useAgentConversationStore = defineStore(
           })
         ])
       )
+      let stoppedTurns: ReadonlyMap<string, PendingSendStop> = new Map()
       if (threadId.value !== null) {
         const userTurns = extractHydratedUserTurns(transcript)
-        reconcileFailedPendingSendsWithTranscript(
+        stoppedTurns = reconcileFailedPendingSendsWithTranscript(
           threadId.value,
-          userTurns,
-          shownTurnIds.map((id) => hydratedTurnIds.get(id) ?? id)
+          userTurns
         )
         void transcriptHydrated.trigger({
           threadId: threadId.value,
@@ -3152,6 +3159,10 @@ export const useAgentConversationStore = defineStore(
         retainHydratedRetirementAliases(threadId.value)
         pruneRetiredAsks(threadId.value)
       }
+      const stop =
+        pending &&
+        stoppedTurns.get(hydratedTurnIds.get(pending.messageId) ?? '')
+      if (stop) void stoppedSendFound.trigger(stop)
     }
 
     /**
@@ -3292,7 +3303,6 @@ export const useAgentConversationStore = defineStore(
 
     const activeMessageId = computed(() => activeMessage.value?.id ?? null)
     const isStreaming = computed(() => activeMessage.value?.streaming ?? false)
-    const latestUserText = computed(() => [...userTexts.value.values()].at(-1))
     const activeAskOpen = computed(
       () =>
         dismissibleAskIdsOf(
@@ -3441,6 +3451,7 @@ export const useAgentConversationStore = defineStore(
       tags?: string[]
       workflowReferences?: WorkflowReference[]
     }): void {
+      acceptedTurnIds.add(input.turnId)
       let known = knownChats.get(input.threadId)
       if (known || input.createdHere) {
         known ??= {
@@ -4060,6 +4071,7 @@ export const useAgentConversationStore = defineStore(
       onTurnCompleted: turnCompleted.on,
       onSnapshotTurnSettled: snapshotTurnSettled.on,
       onPendingSendsReconciled: pendingSendsReconciled.on,
+      onStoppedSendFound: stoppedSendFound.on,
       onTranscriptHydrated: transcriptHydrated.on,
       onBlankChatFailuresBound: blankChatFailuresBound.on,
       knownUserTurnIds,
@@ -4094,7 +4106,6 @@ export const useAgentConversationStore = defineStore(
       updatePendingAttachmentPreview,
       startBackgroundTurn,
       isStreaming,
-      latestUserText,
       activeAskOpen,
       status,
       latestWorkflowId,
