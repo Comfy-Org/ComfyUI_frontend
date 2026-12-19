@@ -181,6 +181,12 @@ export interface HeldLinkInput {
 export interface ApplyResult {
   createdNodeIds: NodeId[]
   failureCount: number
+  failureKinds: Readonly<Record<string, number>>
+}
+
+interface FrameFailures {
+  count: number
+  kinds: Map<string, number>
 }
 
 /**
@@ -1309,7 +1315,7 @@ export class LiveGraphApplier {
   private readonly deps: LiveGraphApplierDeps
   private readonly reported = new Set<string>()
   private readonly interiorIds = new Map<string, Map<string, NodeId>>()
-  private readonly failureCounts: number[] = []
+  private readonly frameFailures: FrameFailures[] = []
   private readonly frameDocs: Y.Doc[] = []
   private readonly rebuiltHostArrays = new WeakMap<
     LGraphNode,
@@ -1332,8 +1338,9 @@ export class LiveGraphApplier {
     mode: ApplyMode = 'merge'
   ): ApplyResult {
     const graph = this.deps.getGraph()
-    if (!graph) return { createdNodeIds: [], failureCount: 0 }
-    this.failureCounts.push(0)
+    if (!graph) return { createdNodeIds: [], failureCount: 0, failureKinds: {} }
+    const failures: FrameFailures = { count: 0, kinds: new Map() }
+    this.frameFailures.push(failures)
     this.frameDocs.push(doc)
     try {
       return this.write(graph, context, () => {
@@ -1386,11 +1393,12 @@ export class LiveGraphApplier {
           })
         return {
           createdNodeIds: created,
-          failureCount: this.currentFailureCount()
+          failureCount: failures.count,
+          failureKinds: Object.fromEntries(failures.kinds)
         }
       })
     } finally {
-      this.failureCounts.pop()
+      this.frameFailures.pop()
       this.frameDocs.pop()
     }
   }
@@ -1480,7 +1488,7 @@ export class LiveGraphApplier {
     try {
       fn()
     } catch (error) {
-      this.incrementFailureCount()
+      this.incrementFailureCount('agent_graph_apply_failed')
       reportError(error, {
         surface: 'agent',
         errorType: 'agent_graph_apply_failed',
@@ -1497,7 +1505,7 @@ export class LiveGraphApplier {
     context: Record<string, unknown>,
     cause?: unknown
   ): void {
-    this.incrementFailureCount()
+    this.incrementFailureCount(errorType)
     if (this.reported.has(key)) return
     this.reported.add(key)
     reportError(
@@ -1511,13 +1519,11 @@ export class LiveGraphApplier {
     )
   }
 
-  private currentFailureCount(): number {
-    return this.failureCounts.at(-1) ?? 0
-  }
-
-  private incrementFailureCount(): void {
-    const index = this.failureCounts.length - 1
-    if (index >= 0) this.failureCounts[index] += 1
+  private incrementFailureCount(kind: string): void {
+    const failures = this.frameFailures.at(-1)
+    if (!failures) return
+    failures.count += 1
+    failures.kinds.set(kind, (failures.kinds.get(kind) ?? 0) + 1)
   }
 
   private registerDefinitions(graph: LGraph, doc: Y.Doc): void {
@@ -1600,7 +1606,7 @@ export class LiveGraphApplier {
     definitionId: string,
     failure: unknown
   ): void {
-    this.incrementFailureCount()
+    this.incrementFailureCount('agent_subgraph_definitions_failed')
     if (this.reported.has(`definition:${definitionId}`)) return
     this.reported.add(`definition:${definitionId}`)
     reportError(failure, {
@@ -2613,10 +2619,10 @@ export class LiveGraphApplier {
       if (explainedWidgetAbsence(node, name, placeholder)) continue
       if (!reportMissing && overflowWidgetIndex(name) === null) continue
       if (undeclaredByNodeDefinition(node, name)) {
-        this.incrementFailureCount()
+        this.incrementFailureCount('widget_undeclared_by_node_definition')
         continue
       }
-      if (placeholder) this.incrementFailureCount()
+      if (placeholder) this.incrementFailureCount('widget_on_unregistered_node')
       else this.reportMissingWidget(node, name)
     }
   }
@@ -2884,7 +2890,7 @@ export class LiveGraphApplier {
     widget: IBaseWidget,
     value: WidgetValue
   ) {
-    this.incrementFailureCount()
+    this.incrementFailureCount('agent_graph_dynamic_group_rows_mismatch')
     reportRemoteDynamicGroupRowMismatch(node, value, Number(widget.value), {
       ...AGENT_APPLY_TAGS,
       outcome: 'degraded'

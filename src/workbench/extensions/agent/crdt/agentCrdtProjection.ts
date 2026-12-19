@@ -19,6 +19,7 @@ import {
 } from './liveGraphApplier'
 import type {
   ApplyMode,
+  ApplyResult,
   FrameChanges,
   LiveGraphApplierDeps,
   NodeChange,
@@ -47,6 +48,7 @@ interface BoundTarget {
   collector: DocChangeCollector
   reportedPendingNodes: Map<string, NodeChange>
   failedProjections: FailedProjection[]
+  unreportedCreatedNodeIds: NodeId[]
   deferred: 'none' | 'catch-up' | 'stored' | 'mixed'
 }
 
@@ -75,7 +77,13 @@ export type FrameOutcome =
       nodes: DocNodeDelta
       createdNodeIds: NodeId[]
       failureCount: number
+      failureKinds: ApplyResult['failureKinds']
     }
+
+type RetryOutcome = Pick<
+  Extract<FrameOutcome, { applied: true }>,
+  'applied' | 'createdNodeIds' | 'failureCount'
+>
 
 const EMPTY_DELTA: DocNodeDelta = { added: [], removed: [] }
 
@@ -277,6 +285,7 @@ export class AgentCrdtProjection {
       collector: new DocChangeCollector(follower.doc),
       reportedPendingNodes: new Map(),
       failedProjections: [],
+      unreportedCreatedNodeIds: [],
       deferred: 'none'
     })
   }
@@ -350,35 +359,38 @@ export class AgentCrdtProjection {
     )
   }
 
-  /** Replays failed frames oldest first until one fails again. */
-  retryFailed(workflowId: string): {
-    applied: true
-    createdNodeIds: NodeId[]
-    failureCount: number
-  } | null {
+  /** Replays every failed frame oldest first; frames that fail again stay queued. */
+  retryFailed(workflowId: string): RetryOutcome | null {
     const target = this.targets.get(workflowId)
     if (!target || target.failedProjections.length === 0 || !this.getGraph())
       return null
-    const createdNodeIds: NodeId[] = []
-    while (target.failedProjections.length > 0) {
-      const failed = target.failedProjections[0]
-      const outcome = this.project(
-        workflowId,
-        target,
-        changesAgainstDoc(target.follower.doc, failed.changes),
-        failed.context,
-        failed.mode
-      )
-      createdNodeIds.push(...outcome.createdNodeIds)
-      if (outcome.failureCount > 0)
-        return {
-          applied: true,
-          createdNodeIds,
-          failureCount: outcome.failureCount
-        }
-      target.failedProjections.shift()
+    const createdNodeIds = target.unreportedCreatedNodeIds.splice(0)
+    let failureCount = 0
+    let completed = false
+    const stillFailing: FailedProjection[] = []
+    const queued = target.failedProjections.splice(0)
+    let index = 0
+    try {
+      for (; index < queued.length; index++) {
+        const failed = queued[index]
+        const outcome = this.project(
+          workflowId,
+          target,
+          changesAgainstDoc(target.follower.doc, failed.changes),
+          failed.context,
+          failed.mode
+        )
+        createdNodeIds.push(...outcome.createdNodeIds)
+        if (outcome.failureCount === 0) continue
+        failureCount += outcome.failureCount
+        stillFailing.push(failed)
+      }
+      completed = true
+    } finally {
+      if (!completed) target.unreportedCreatedNodeIds.push(...createdNodeIds)
+      target.failedProjections.unshift(...stillFailing, ...queued.slice(index))
     }
-    return { applied: true, createdNodeIds, failureCount: 0 }
+    return { applied: true, createdNodeIds, failureCount }
   }
 
   hasPendingFailure(workflowId: string): boolean {
@@ -443,6 +455,7 @@ export class AgentCrdtProjection {
     target?.reportedPendingNodes.clear()
     if (target) {
       target.failedProjections.length = 0
+      target.unreportedCreatedNodeIds.length = 0
       target.deferred = 'none'
     }
     this.replacedLineages.add(workflowId)
@@ -503,7 +516,7 @@ export class AgentCrdtProjection {
   ): Extract<FrameOutcome, { applied: true }> {
     const previous = this.projectingWorkflowId
     this.projectingWorkflowId = workflowId
-    const { createdNodeIds, failureCount } = (() => {
+    const { createdNodeIds, failureCount, failureKinds } = (() => {
       try {
         return this.applier.applyChanges(
           target.follower.doc,
@@ -526,7 +539,8 @@ export class AgentCrdtProjection {
       hadChanges: mode === 'replace' || hasFrameChanges(changes),
       nodes: docNodeDelta(changes),
       createdNodeIds,
-      failureCount
+      failureCount,
+      failureKinds
     }
   }
 }
