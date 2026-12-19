@@ -1828,6 +1828,27 @@ describe('ChangeTracker', () => {
       })
     })
 
+    it.for(['undo', 'redo'] as const)(
+      'keeps the live root graph id when the %s state carries an older one',
+      async (direction) => {
+        const liveId = app.rootGraph.id
+        const restored = {
+          ...createState(1),
+          id: '00000000-0000-4000-8000-0000000000f1'
+        }
+        const tracker = createTracker({ ...createState(2), id: liveId })
+        const history = { undo: tracker.undoQueue, redo: tracker.redoQueue }
+        history[direction].push(restored)
+
+        await tracker[direction]()
+
+        expect(vi.mocked(app.loadGraphData).mock.lastCall?.[0]).toMatchObject({
+          id: liveId,
+          nodes: restored.nodes
+        })
+      }
+    )
+
     it('announces no restore when the load restores nothing', async () => {
       const tracker = createTracker(createState(2))
       tracker.undoQueue.push(createState(1))
@@ -1856,7 +1877,10 @@ describe('ChangeTracker', () => {
     })
 
     it('keeps Redo after Undo normalizes an interior node size', async () => {
-      const initial = await createSubgraphState()
+      const initial = {
+        ...(await createSubgraphState()),
+        id: app.rootGraph.id
+      }
       const changed = structuredClone(initial)
       getSubgraphDefinition(changed).nodes[0].widgets_values = [2]
       const normalized = structuredClone(initial)
