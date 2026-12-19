@@ -19,8 +19,8 @@ map: it has no personas, emotions, or touchpoints. The story names the user.
 This skill chooses and words these artifacts. Neighbors own the rest:
 
 - `.claude/skills/writing-playwright-tests/SKILL.md` and `browser_tests/README.md`: writing the spec.
-- `docs/testing/unit-testing.md` and `docs/testing/component-testing.md`: proving a behavior below the browser.
-- `docs/testing/e2e-coverage-strategy.md`: which journeys the suite treats as critical.
+- `docs/guidance/vitest.md` and `docs/testing/component-testing.md`: proving a behavior below the browser.
+- `docs/adr/TESTING-E2E-0027-coverage-measurement-and-test-selection.md`: which journeys the suite treats as critical.
 - `pr-evidence`: recording and publishing journeys as PR evidence.
 
 ## 1. Inventory the behaviors
