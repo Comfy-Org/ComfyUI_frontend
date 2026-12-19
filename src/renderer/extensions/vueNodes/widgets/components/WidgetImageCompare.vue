@@ -25,7 +25,7 @@
 
     <div
       v-if="beforeImage || afterImage"
-      ref="containerRef"
+      ref="viewport"
       data-media-overlay
       data-testid="image-compare-viewport"
       class="relative min-h-0 flex-1 overflow-hidden rounded-lg bg-node py-4"
@@ -80,8 +80,7 @@
 </template>
 
 <script setup lang="ts">
-import { useMouseInElement } from '@vueuse/core'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 
 import { useImageCompareImages } from '@/renderer/extensions/vueNodes/widgets/composables/useImageCompareImages'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -103,17 +102,42 @@ const node = useWidgetHostNode(
 
 const { beforeImages, afterImages } = useImageCompareImages(node, nodeId)
 
-const containerRef = ref<HTMLElement | null>(null)
+const viewport = useTemplateRef('viewport')
 const sliderPosition = ref(50)
 const beforeIndex = ref(0)
 const afterIndex = ref(0)
 
-const { elementX, elementWidth, isOutside } = useMouseInElement(containerRef)
+watch(viewport, (element, _, onCleanup) => {
+  const target = element?.ownerDocument.defaultView
+  if (!element || !target) return
 
-watch([elementX, elementWidth, isOutside], ([x, width, outside]) => {
-  if (!outside && width > 0) {
-    sliderPosition.value = Math.max(0, Math.min(100, (x / width) * 100))
+  const trackPosition = ({ clientX, clientY }: MouseEvent | Touch) => {
+    const { left, right, top, bottom, width } = element.getBoundingClientRect()
+    if (
+      width > 0 &&
+      clientX >= left &&
+      clientX <= right &&
+      clientY >= top &&
+      clientY <= bottom
+    ) {
+      sliderPosition.value = ((clientX - left) / width) * 100
+    }
   }
+
+  const trackPointer = (event: PointerEvent) => {
+    if (event.pointerType !== 'touch') trackPosition(event)
+  }
+  const trackTouch = (event: TouchEvent) => {
+    const touch = event.touches[0]
+    if (touch) trackPosition(touch)
+  }
+
+  const controller = new AbortController()
+  const options = { passive: true, capture: true, signal: controller.signal }
+  target.addEventListener('pointermove', trackPointer, options)
+  target.addEventListener('touchstart', trackTouch, options)
+  target.addEventListener('touchmove', trackTouch, options)
+  onCleanup(() => controller.abort())
 })
 
 const showBatchNav = computed(

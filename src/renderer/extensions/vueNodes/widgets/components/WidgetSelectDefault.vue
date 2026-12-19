@@ -4,13 +4,7 @@
     :display-label
     :input-id
     :value-text="selection.summary"
-    :root-class="
-      cn(
-        !disabled && 'cursor-pointer',
-        selection.invalid &&
-          'ring-1 ring-destructive focus-within:ring-destructive'
-      )
-    "
+    :root-class="fieldClass()"
   >
     <template #leading>
       <Button
@@ -37,7 +31,7 @@
       ref="combobox"
       as-child
       :open="isOpen"
-      :model-value="selection.option ?? null"
+      :model-value="selectedOption()"
       by="key"
       :disabled
       ignore-filter
@@ -47,18 +41,7 @@
       @update:open="handleOpenChange"
     >
       <ComboboxAnchor as-child>
-        <div
-          ref="anchor"
-          data-capture-wheel="true"
-          :class="
-            cn(
-              WidgetInputBaseClass,
-              'flex w-full min-w-0 items-center overflow-hidden not-disabled:bg-transparent',
-              useWidgetHeight(),
-              disabled && 'opacity-50'
-            )
-          "
-        >
+        <div ref="anchor" data-capture-wheel="true" :class="anchorClass()">
           <ComboboxTrigger as-child>
             <Button
               :id="inputId"
@@ -68,7 +51,7 @@
               :aria-controls="listboxId"
               :aria-label="fieldLabel"
               :aria-description="lockedDescription"
-              :aria-invalid="selection.invalid || undefined"
+              :aria-invalid="invalidState()"
               :aria-expanded="isOpen"
               :disabled
               tabindex="0"
@@ -113,7 +96,7 @@
         </div>
       </ComboboxAnchor>
 
-      <ComboboxPortal :key="Number(isOpen)">
+      <ComboboxPortal v-if="isOpen">
         <ComboboxContent
           ref="popup"
           data-capture-wheel="true"
@@ -139,7 +122,7 @@
           @focus-outside="handleFocusOutside"
         >
           <div
-            v-if="isFilterable || retainSearchInput"
+            v-if="showSearchInput"
             ref="searchInputContainerRef"
             class="m-1 flex items-center gap-2 rounded-md border px-2 py-1.5 transition-colors focus-within:border-ring"
           >
@@ -204,13 +187,7 @@
             data-testid="widget-select-default-viewport"
             role="listbox"
             :aria-label="fieldLabel"
-            :class="
-              cn(
-                'max-h-[min(30.5rem,max(2rem,calc(var(--reka-combobox-content-available-height,100dvh)-3rem)))] min-w-full scrollbar-thin scrollbar-thumb-smoke-500/50 scrollbar-track-transparent scrollbar-gutter-stable overflow-y-auto p-1 text-xs',
-                showFolderHeader &&
-                  'max-h-[min(30.5rem,max(2rem,calc(var(--reka-combobox-content-available-height,100dvh)-5.5rem)))]'
-              )
-            "
+            :class="viewportClass()"
             @pointerdown.capture.self="handleViewportPointerDown"
           >
             <div
@@ -333,6 +310,7 @@ type SelectWidgetOptions = IWidgetOptions & {
 
 const { widgetId, displayLabel, filenameSummary = false } = defineProps<Props>()
 const { t } = useI18n()
+const widgetHeight = useWidgetHeight()
 const inputId = useId()
 const fieldLabel = computed(() => widgetLabel(widgetId) || widgetName(widgetId))
 const listboxId = useId()
@@ -387,6 +365,37 @@ const widestLabel = computed(() => {
   return maxBy(labels.value, (label) => context.measureText(label).width) ?? ''
 })
 const disabled = computed(() => Boolean(options.value.disabled))
+const showSearchInput = computed(
+  () => isFilterable.value || retainSearchInput.value
+)
+function fieldClass() {
+  return cn(
+    !disabled.value && 'cursor-pointer',
+    selection.value.invalid &&
+      'ring-1 ring-destructive focus-within:ring-destructive'
+  )
+}
+function anchorClass() {
+  return cn(
+    WidgetInputBaseClass,
+    'flex w-full min-w-0 items-center overflow-hidden not-disabled:bg-transparent',
+    widgetHeight,
+    disabled.value && 'opacity-50'
+  )
+}
+function viewportClass() {
+  return cn(
+    'max-h-[min(30.5rem,max(2rem,calc(var(--reka-combobox-content-available-height,100dvh)-3rem)))] min-w-full scrollbar-thin scrollbar-thumb-smoke-500/50 scrollbar-track-transparent scrollbar-gutter-stable overflow-y-auto p-1 text-xs',
+    showFolderHeader.value &&
+      'max-h-[min(30.5rem,max(2rem,calc(var(--reka-combobox-content-available-height,100dvh)-5.5rem)))]'
+  )
+}
+function selectedOption() {
+  return selection.value.option ?? null
+}
+function invalidState() {
+  return selection.value.invalid || undefined
+}
 const placeholder = computed(() => options.value.placeholder ?? '')
 const filterPlaceholder = computed(
   () => options.value.filterPlaceholder ?? placeholder.value
