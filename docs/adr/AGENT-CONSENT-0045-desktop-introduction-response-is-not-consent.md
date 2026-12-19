@@ -6,6 +6,8 @@ Date: 2026-10-20
 
 Proposed
 
+Amended 2026-12-05: closing the panel or declining now ends automatic opens permanently instead of leaving the remaining activation visits. The current rule is in docs/architecture/domains/notes/agent.md.
+
 ## Context
 
 Agent can be introduced before sign-in on a local install. Remembering only that
