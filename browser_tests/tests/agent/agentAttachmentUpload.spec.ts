@@ -1,4 +1,4 @@
-import { truncate, unlink, writeFile } from 'node:fs/promises'
+import { truncate, writeFile } from 'node:fs/promises'
 
 import { expect } from '@playwright/test'
 import type { Route } from '@playwright/test'
@@ -182,7 +182,7 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
   )
 
   test(
-    'an attachment deleted after it was picked explains how to retry',
+    'an attachment gone since it was picked explains how to retry',
     {
       annotation: {
         type: 'regression',
@@ -197,19 +197,15 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
       await agentPanel.open()
       await agentPanel.composer.fill(draft)
 
-      await agentPanel.fileInput.evaluate((input) => {
-        input.addEventListener(
-          'change',
-          (event) => event.stopImmediatePropagation(),
-          {
-            capture: true,
-            once: true
-          }
-        )
-      })
+      await comfyPage.page.evaluate((name) => {
+        const read = Blob.prototype.arrayBuffer
+        Blob.prototype.arrayBuffer = function (this: Blob) {
+          return this instanceof File && this.name === name
+            ? Promise.reject(new DOMException('gone', 'NotFoundError'))
+            : read.call(this)
+        }
+      }, fileName)
       await agentPanel.fileInput.setInputFiles(path)
-      await unlink(path)
-      await agentPanel.fileInput.dispatchEvent('change')
 
       await expect(
         comfyPage.toast.withText(
