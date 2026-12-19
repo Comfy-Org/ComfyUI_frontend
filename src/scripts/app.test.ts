@@ -88,6 +88,7 @@ import type { NodeError } from '@comfyorg/api-client/types'
 import * as litegraphUtil from '@/utils/litegraphUtil'
 import { createNode } from '@/utils/createNode'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
+import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
 import { graphToPrompt } from '@/utils/executionUtil'
 import { applyTextReplacements } from '@/utils/searchAndReplace'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
@@ -3929,29 +3930,40 @@ describe('ComfyApp', () => {
       const shared = createTestSubgraph({ rootGraph: root })
       const interior = new LGraphNode('KSampler')
       interior.comfyClass = 'KSampler'
-      interior.addCustomWidget({
-        name: 'seed',
-        type: 'number',
-        value: 5,
-        y: 0,
-        options: {},
-        draw: () => {},
-        computeSize: () => [0, 0]
-      })
-      const [seed] = interior.widgets!
-      const beforeQueued = vi.fn()
-      seed.beforeQueued = beforeQueued
       shared.add(interior)
-      root.add(createTestSubgraphNode(shared, { parentGraph: root }))
-      root.add(createTestSubgraphNode(shared, { parentGraph: root }))
+      const seed = interior.addWidget('number', 'seed', 5, () => {}, {
+        min: 0,
+        max: 100,
+        step2: 1
+      })
+      useSettingStore().settingValues['Comfy.WidgetControlMode'] = 'before'
+      const control = addValueControlWidget(interior, seed, 'increment')
+      seed.linkedWidgets = [control]
+      const beforeQueued = vi.spyOn(control, 'beforeQueued')
+      const hosts = [1, 2].map(() => {
+        const host = createTestSubgraphNode(shared, { parentGraph: root })
+        root.add(host)
+        return createNodeExecutionId([host.id, interior.id])
+      })
       prepareEmptyPromptQueue(app, root)
-      vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: 'job' })
+      vi.mocked(app.graphToPrompt).mockRestore()
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job' })
 
       await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
       expect(beforeQueued).toHaveBeenCalledTimes(1)
 
       await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
       expect(beforeQueued).toHaveBeenCalledTimes(2)
+      expect(
+        post.mock.calls.map(([, prompt]) =>
+          hosts.map((id) => prompt.output[id].inputs.seed)
+        )
+      ).toEqual([
+        [5, 5],
+        [6, 6]
+      ])
     })
 
     it('sends no job when the workflow needs a Custom Build', async () => {
