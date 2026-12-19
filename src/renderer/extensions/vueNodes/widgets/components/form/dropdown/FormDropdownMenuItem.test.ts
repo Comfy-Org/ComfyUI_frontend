@@ -146,6 +146,17 @@ describe('FormDropdownMenuItem', () => {
     })
   })
 
+  describe('Audio tile', () => {
+    it('shows an audio icon instead of loading the audio file as an image', () => {
+      renderItem(
+        { previewUrl: '/api/view?filename=tone.wav&type=input' },
+        { assetKind: 'audio' }
+      )
+      expect(screen.getByTestId('dropdown-item-audio-placeholder')).toBeTruthy()
+      expect(screen.queryByRole('img', { name: 'item_name' })).toBeNull()
+    })
+  })
+
   describe('Mesh thumbnail resolution', () => {
     it('shows 3D placeholder icon when mesh preview is unresolved', () => {
       renderItem({ name: '3d/model.glb' }, { assetKind: 'mesh' })
