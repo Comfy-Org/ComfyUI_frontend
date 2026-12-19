@@ -7,7 +7,7 @@ import {
 } from '@comfyorg/graph-model/workflowSchema'
 import { defaultGraph } from '@/scripts/defaultGraph'
 import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 
 const WORKFLOW_DIR = 'src/platform/workflow/validation/schemas/__fixtures__'
 
@@ -444,7 +444,7 @@ describe('zClipboardItems', () => {
       flags: {},
       order: 0,
       mode: 0
-    } satisfies ISerialisedNode
+    } satisfies ISerializedNode
     const nested = createTestSubgraphData({ nodes: [node] })
     const subgraph = createTestSubgraphData({
       nodes: [node, { ...node, id: 99, properties: { retained: 7 } }],

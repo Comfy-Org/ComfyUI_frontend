@@ -9,9 +9,9 @@ import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipb
 import type {
   ClipboardItems,
   ExportedSubgraphInstance,
-  ISerialisableNodeInput,
-  ISerialisableNodeOutput,
-  ISerialisedNode
+  ISerializableNodeInput,
+  ISerializableNodeOutput,
+  ISerializedNode
 } from '@comfyorg/graph-model/serialisation'
 import { pick, zip } from 'es-toolkit/compat'
 
@@ -158,15 +158,15 @@ const RESERVED_SLOT_KEYS = ['name', 'type', 'shape', 'localized_name']
 
 function withDefinedSlots(
   node: LGraphNode,
-  data: ISerialisedNode,
+  data: ISerializedNode,
   inputDefs: Record<string, InputSpec>
-): ISerialisedNode {
-  const inputByName = new Map<string, ISerialisableNodeInput>(
+): ISerializedNode {
+  const inputByName = new Map<string, ISerializableNodeInput>(
     data.inputs?.map((input) => [input.name, input]) ?? []
   )
   const definedInputNames = new Set(node.inputs.map((input) => input.name))
   const definedInputs = node.inputs.map(
-    (input, index): ISerialisableNodeInput => {
+    (input, index): ISerializableNodeInput => {
       const inputData = inputByName.get(input.name)
       return inputData
         ? {
@@ -188,7 +188,7 @@ function withDefinedSlots(
 
   const outputs = zip(node.outputs, data.outputs ?? []).map(
     ([output, outputData], index) => {
-      if (!output) return outputData as ISerialisableNodeOutput
+      if (!output) return outputData as ISerializableNodeOutput
       return outputData
         ? { ...outputData, ...pick(output, RESERVED_SLOT_KEYS) }
         : outputAsSerializable(output, node, index)
@@ -703,7 +703,7 @@ export const useLitegraphService = () => {
         return unbindPromotedDynamicInput(this, input)
       }
 
-      override configure(data: ISerialisedNode): void {
+      override configure(data: ISerializedNode): void {
         super.configure(
           withDefinedSlots(
             this,
@@ -762,7 +762,7 @@ export const useLitegraphService = () => {
        * Configure the node from a serialized node. Keep 'name', 'type', 'shape',
        * and 'localized_name' information from the original node definition.
        */
-      override configure(data: ISerialisedNode): void {
+      override configure(data: ISerializedNode): void {
         super.configure(withDefinedSlots(this, data, ComfyNode.nodeData.inputs))
       }
     }

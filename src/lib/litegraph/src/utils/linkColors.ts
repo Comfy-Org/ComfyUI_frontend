@@ -1,4 +1,4 @@
-import type { CanvasColour, ISlotType } from '@comfyorg/graph-model/interfaces'
+import type { CanvasColor, ISlotType } from '@comfyorg/graph-model/interfaces'
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 
 /**
@@ -6,7 +6,7 @@ import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
  */
 export function resolveConnectingLinkColor(
   type: ISlotType | undefined
-): CanvasColour {
+): CanvasColor {
   return type === litegraph().EVENT
     ? litegraph().EVENT_LINK_COLOR
     : litegraph().CONNECTING_LINK_COLOR

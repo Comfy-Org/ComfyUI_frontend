@@ -47,7 +47,7 @@ import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { dynamicGroupWidget } from './dynamicGroupWidget'
 import { findLastIndex } from '@/utils/arrayUtil'
 import { realignInputLinkSlots } from '@/lib/litegraph/src/linkDeduplication'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 
 type MatchTypeNode = LGraphNode &
   Pick<Required<LGraphNode>, 'onConnectionsChange'> & {
@@ -789,7 +789,7 @@ function reconcileAutogrowGroup(
 function restoreAutogrowGroup(
   groupName: string,
   node: AutogrowNode,
-  info: ISerialisedNode
+  info: ISerializedNode
 ) {
   const { min, max } = node.comfyDynamic.autogrow[groupName]
   const requiredOrdinals = (info.inputs ?? []).flatMap((input) => {
@@ -875,7 +875,7 @@ function withComfyAutogrow(node: LGraphNode): asserts node is AutogrowNode {
 
   node.onConfigure = useChainCallback(
     node.onConfigure,
-    function (this: AutogrowNode, info: ISerialisedNode) {
+    function (this: AutogrowNode, info: ISerializedNode) {
       for (const groupName of Object.keys(this.comfyDynamic.autogrow))
         restoreAutogrowGroup(groupName, this, info)
       if (this.graph) realignInputLinkSlots(this.graph, [[this.id, info]])

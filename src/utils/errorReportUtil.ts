@@ -1,4 +1,4 @@
-import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
+import type { ISerializedGraph } from '@/lib/litegraph/src/litegraph'
 import type { SystemStats } from '@comfyorg/api-client/types'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -17,7 +17,7 @@ export interface ErrorReportData {
   exceptionMessage: string
   systemStats: SystemStats | null
   serverLogs: unknown
-  workflow: ISerialisedGraph | null
+  workflow: ISerializedGraph | null
 
   displayMessage?: string
   traceback?: string

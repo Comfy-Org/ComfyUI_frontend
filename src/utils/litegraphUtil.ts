@@ -14,8 +14,8 @@ import {
 } from '@/lib/litegraph/src/litegraph'
 import type {
   ExportedSubgraph,
-  ISerialisableNodeInput,
-  ISerialisedGraph
+  ISerializableNodeInput,
+  ISerializedGraph
 } from '@comfyorg/graph-model/serialisation'
 import type {
   IBaseWidget,
@@ -226,7 +226,7 @@ export function migrateWidgetsValues<TWidgetValue>(
  * @param graph - The graph to compress widget input slots for.
  * @throws If an infinite loop is detected.
  */
-export function compressWidgetInputSlots(graph: ISerialisedGraph) {
+export function compressWidgetInputSlots(graph: ISerializedGraph) {
   for (const node of graph.nodes) {
     node.inputs = node.inputs?.filter(matchesLegacyApi)
 
@@ -243,7 +243,7 @@ export function compressWidgetInputSlots(graph: ISerialisedGraph) {
   compressSubgraphWidgetInputSlots(graph.definitions?.subgraphs)
 }
 
-function matchesLegacyApi(input: ISerialisableNodeInput) {
+function matchesLegacyApi(input: ISerializableNodeInput) {
   return !(input.widget && input.link === null && !input.label)
 }
 

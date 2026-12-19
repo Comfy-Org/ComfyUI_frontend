@@ -25,7 +25,7 @@ import {
   createTestSubgraph,
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+import type { SerializableGraph } from '@comfyorg/graph-model/serialisation'
 import type {
   ComfyInputsSpec,
   ComfyNodeDef as ComfyNodeDefV1,
@@ -1022,7 +1022,7 @@ const resizeNodeDef = testNodeDef({
  * `resize_type.multiplier` — a child the node definition does not lay out —
  * on the slot the definition gives to `resize_type.width`.
  */
-function savedDynamicComboChildWorkflow(): SerialisableGraph {
+function savedDynamicComboChildWorkflow(): SerializableGraph {
   return {
     id: 'ab000000-0000-4000-8000-00000000f258',
     version: 1,

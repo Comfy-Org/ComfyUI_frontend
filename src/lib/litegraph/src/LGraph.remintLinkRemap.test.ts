@@ -9,9 +9,9 @@ import {
 } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type {
-  ISerialisedGraph,
-  ISerialisedNode,
-  SerialisableGraph
+  ISerializedGraph,
+  ISerializedNode,
+  SerializableGraph
 } from '@comfyorg/graph-model/serialisation'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -46,7 +46,7 @@ function serializedNode(
   title: string,
   order: number,
   slots: { inputLink?: number; outputLinks?: number[] } = {}
-): ISerialisedNode {
+): ISerializedNode {
   return {
     id,
     type: 'dummy',
@@ -63,8 +63,8 @@ function serializedNode(
 }
 
 function baseGraph(
-  overrides: Partial<SerialisableGraph> & Pick<SerialisableGraph, 'nodes'>
-): SerialisableGraph {
+  overrides: Partial<SerializableGraph> & Pick<SerializableGraph, 'nodes'>
+): SerializableGraph {
   return {
     id: GRAPH_ID,
     version: 1,
@@ -78,8 +78,8 @@ function baseGraph(
 }
 
 function legacyGraph(
-  overrides: Partial<ISerialisedGraph> & Pick<ISerialisedGraph, 'nodes'>
-): ISerialisedGraph {
+  overrides: Partial<ISerializedGraph> & Pick<ISerializedGraph, 'nodes'>
+): ISerializedGraph {
   return {
     id: GRAPH_ID,
     version: 0.4,
@@ -97,7 +97,7 @@ function legacyGraph(
  * Merge payload whose node 1 collides with the live incumbent. Its links name
  * the payload's own node 1: 200 originates there, 201 targets it.
  */
-function mergePayload(): SerialisableGraph {
+function mergePayload(): SerializableGraph {
   return baseGraph({
     state: { lastNodeId: 3, lastLinkId: 201, lastGroupId: 0, lastRerouteId: 0 },
     nodes: [

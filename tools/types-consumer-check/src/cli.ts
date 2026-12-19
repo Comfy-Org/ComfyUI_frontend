@@ -16,6 +16,24 @@ const privateImports = [
 
 const consumer = `
 import type {
+  CanvasColor,
+  CanvasColour,
+  ISerialisableNodeInput,
+  ISerialisableNodeOutput,
+  ISerialisedGraph,
+  ISerialisedGroup,
+  ISerialisedNode,
+  ISerializableNodeInput,
+  ISerializableNodeOutput,
+  ISerializedGraph,
+  ISerializedGroup,
+  ISerializedNode,
+  SerialisableGraph,
+  SerialisableLLink,
+  SerialisableReroute,
+  SerializableGraph,
+  SerializableLLink,
+  SerializableReroute,
   ComfyNodeDef,
   IBaseWidget,
   ICurveWidget,
@@ -31,6 +49,16 @@ import type {
 } from '@comfyorg/comfyui-frontend-types'
 
 type Check<T extends true> = T
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
+export type CanvasColorAlias = Check<Same<CanvasColour, CanvasColor>>
+export type NodeInputAlias = Check<Same<ISerialisableNodeInput, ISerializableNodeInput>>
+export type NodeOutputAlias = Check<Same<ISerialisableNodeOutput, ISerializableNodeOutput>>
+export type GraphAlias = Check<Same<ISerialisedGraph, ISerializedGraph>>
+export type GroupAlias = Check<Same<ISerialisedGroup, ISerializedGroup>>
+export type NodeAlias = Check<Same<ISerialisedNode, ISerializedNode>>
+export type SerializableGraphAlias = Check<Same<SerialisableGraph, SerializableGraph>>
+export type LLinkAlias = Check<Same<SerialisableLLink, SerializableLLink>>
+export type RerouteAlias = Check<Same<SerialisableReroute, SerializableReroute>>
 export type DistinctIds = Check<NodeId extends LinkId ? false : true>
 export type PointContract = Check<Point extends [number, number] ? true : false>
 export type SizeContract = Check<Size extends [number, number] ? true : false>
@@ -58,7 +86,7 @@ export type PointerReset = WidgetPointer['reset']
 `
 
 const graphConsumer = `
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedGraph } from '@comfyorg/graph-model/serialisation'
 import type { ICurveWidget, ICompositorWidget } from '@comfyorg/graph-model/widgets'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
@@ -99,7 +127,7 @@ export const bezier: CubicBezier = [[0, 1], [2, 5], [7, 9], [11, 3]]
 export const viewport: PanZoom = { offset: [17, -4], scale: 1.5 }
 export const position: PositionConfig = { pos: [17, -4], size: [100, 60] }
 
-export const graph: ISerialisedGraph = {
+export const graph: ISerializedGraph = {
   id: 'graph', revision: 1, version: 0.4,
   last_node_id: 2, last_link_id: 1, nodes: [], groups: [],
   links: [[1, 'source', 0, 2, 1, 'IMAGE']]

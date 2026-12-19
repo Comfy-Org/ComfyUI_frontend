@@ -186,7 +186,7 @@ import {
   TitleMode
 } from '@comfyorg/graph-model/globalEnums'
 import type {
-  ISerialisedNode,
+  ISerializedNode,
   SubgraphIO
 } from '@comfyorg/graph-model/serialisation'
 import type {
@@ -410,7 +410,7 @@ function configureCanonicalField(
 }
 
 export function createWidgetRestorationState(
-  info: Pick<ISerialisedNode, 'widgets_values' | 'widgets_values_named'>,
+  info: Pick<ISerializedNode, 'widgets_values' | 'widgets_values_named'>,
   fallbackNames?: readonly string[]
 ) {
   const positional = Array.from(info.widgets_values ?? [])
@@ -737,11 +737,11 @@ export class LGraphNode
       emitNodeFieldWrite(this, { field: 'mode', value })
   }
 
-  get last_serialization(): ISerialisedNode | undefined {
+  get last_serialization(): ISerializedNode | undefined {
     return this._state.lastSerialization
   }
 
-  set last_serialization(value: ISerialisedNode | undefined) {
+  set last_serialization(value: ISerializedNode | undefined) {
     this._state.lastSerialization = value
   }
   serialize_widgets?: boolean
@@ -1165,8 +1165,8 @@ export class LGraphNode
   ): void
   onInputAdded?(this: LGraphNode, input: INodeInputSlot): void
   onOutputAdded?(this: LGraphNode, output: INodeOutputSlot): void
-  onConfigure?(this: LGraphNode, serializedNode: ISerialisedNode): void
-  onSerialize?(this: LGraphNode, serialized: ISerialisedNode): void
+  onConfigure?(this: LGraphNode, serializedNode: ISerializedNode): void
+  onSerialize?(this: LGraphNode, serialized: ISerializedNode): void
   onExecute?(
     this: LGraphNode,
     param?: unknown,
@@ -1416,7 +1416,7 @@ export class LGraphNode
   /**
    * configure a node from an object containing the serialized info
    */
-  configure(info: ISerialisedNode): void {
+  configure(info: ISerializedNode): void {
     const owned = isOwnedPayload(info)
     hydrateExtensionPayload(this, info, NODE_CANONICAL_FIELDS)
     if (this.graph) {
@@ -1567,12 +1567,12 @@ export class LGraphNode
   /**
    * serialize the content
    */
-  serialize(): ISerialisedNode {
+  serialize(): ISerializedNode {
     return this.serializeFromStoreState(this._state)
   }
 
-  serializeFromStoreState(state: NodeState): ISerialisedNode {
-    const o: ISerialisedNode = {
+  serializeFromStoreState(state: NodeState): ISerializedNode {
+    const o: ISerializedNode = {
       id: serializeNodeId(state.id),
       type: state.type,
       pos: [this.pos[0], this.pos[1]],

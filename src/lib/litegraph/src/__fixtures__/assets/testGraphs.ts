@@ -1,10 +1,10 @@
 import type {
-  ISerialisedGraph,
-  ISerialisedNode,
-  SerialisableGraph
+  ISerializedGraph,
+  ISerializedNode,
+  SerializableGraph
 } from '@/lib/litegraph/src/litegraph'
 
-export const oldSchemaGraph: ISerialisedGraph = {
+export const oldSchemaGraph: ISerializedGraph = {
   id: 'b4e984f1-b421-4d24-b8b4-ff895793af13',
   revision: 0,
   version: 0.4,
@@ -20,11 +20,11 @@ export const oldSchemaGraph: ISerialisedGraph = {
       title: 'A group to test with'
     }
   ],
-  nodes: [{ id: 1 } as Partial<ISerialisedNode> as ISerialisedNode],
+  nodes: [{ id: 1 } as Partial<ISerializedNode> as ISerializedNode],
   links: []
 }
 
-export const minimalSerializableGraph: SerialisableGraph = {
+export const minimalSerializableGraph: SerializableGraph = {
   id: 'd175890f-716a-4ece-ba33-1d17a513b7be',
   revision: 0,
   version: 1,

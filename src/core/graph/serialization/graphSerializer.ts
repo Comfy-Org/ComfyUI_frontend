@@ -25,9 +25,9 @@ import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
 import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import type {
   ExportedSubgraph,
-  ISerialisedGraph,
-  SerialisableGraph,
-  SerialisableReroute
+  ISerializedGraph,
+  SerializableGraph,
+  SerializableReroute
 } from '@comfyorg/graph-model/serialisation'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { isFloatingTopology } from '@comfyorg/graph-model/linkTopology'
@@ -37,13 +37,13 @@ import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 type GraphDocumentParts = Required<
-  Pick<SerialisableGraph, 'nodes' | 'groups' | 'extra'>
+  Pick<SerializableGraph, 'nodes' | 'groups' | 'extra'>
 >
 
 /** The current `version` of serialized graph and subgraph documents. */
 export const GRAPH_SCHEMA_VERSION = 1
 
-export type SerializedGraphDocument = SerialisableGraph & GraphDocumentParts
+export type SerializedGraphDocument = SerializableGraph & GraphDocumentParts
 
 export type SerializedSubgraphDocument = ExportedSubgraph & GraphDocumentParts
 
@@ -213,7 +213,7 @@ function writeViewport(extra: LGraphExtra, graph: LGraph): LGraphExtra {
 function writeLinkExtensions(
   extra: LGraphExtra,
   links: LLink[],
-  reroutes: SerialisableReroute[] | undefined
+  reroutes: SerializableReroute[] | undefined
 ): LGraphExtra {
   if (!reroutes?.length) return extra
   return {
@@ -253,7 +253,7 @@ function writeLinkPresentation(
 
 function writeReroutes(
   extra: LGraphExtra,
-  reroutes: SerialisableReroute[] | undefined
+  reroutes: SerializableReroute[] | undefined
 ): LGraphExtra {
   return { ...extra, reroutes: reroutes?.length ? reroutes : undefined }
 }
@@ -304,7 +304,7 @@ export function serializeGraphDocument(
 export function serializeWorkflow(
   graph: LGraph,
   options?: GraphSerializeOptions
-): ISerialisedGraph {
+): ISerializedGraph {
   const {
     config,
     state,

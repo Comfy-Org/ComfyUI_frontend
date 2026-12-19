@@ -49,7 +49,7 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { LLink } from '@/lib/litegraph/src/LLink'
 import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import { isWidgetValue } from '@comfyorg/graph-model/widgets'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -346,7 +346,7 @@ export function wireNodeSnapshot(
   node: LGraphNode,
   onPositionalDropped?: (counts: { positional: number; named: number }) => void
 ): WorkflowNode | null {
-  let serialized: ISerialisedNode
+  let serialized: ISerializedNode
   try {
     serialized = node.serialize()
   } catch {

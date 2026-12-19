@@ -172,7 +172,7 @@ import type { LGraphCanvasEventMap } from './infrastructure/LGraphCanvasEventMap
 import { NullGraphError } from './infrastructure/NullGraphError'
 import { Rectangle } from './infrastructure/Rectangle'
 import type {
-  CanvasColour,
+  CanvasColor,
   ColorOption,
   DefaultConnectionColors,
   Dictionary,
@@ -917,8 +917,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     output_on: string
   }
 
-  default_connection_color_byType: Dictionary<CanvasColour>
-  default_connection_color_byTypeOff: Dictionary<CanvasColour>
+  default_connection_color_byType: Dictionary<CanvasColor>
+  default_connection_color_byTypeOff: Dictionary<CanvasColor>
 
   /** Gets link colors. Extremely basic impl. until the legacy object dictionaries are removed. */
   colourGetter: DefaultConnectionColors = {
@@ -5302,8 +5302,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     node: LGraphNode,
     ctx: CanvasRenderingContext2D,
     size: Size,
-    fgcolor: CanvasColour,
-    bgcolor: CanvasColour,
+    fgcolor: CanvasColor,
+    bgcolor: CanvasColor,
     _selected: boolean
   ): void {
     // Rendering options
@@ -5807,7 +5807,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       link.color ||
       LGraphCanvas.link_type_colors[slotTypeKey(link.type)] ||
       this.default_link_color
-    const strokes: [CanvasColour, number][] = [[color, this.connections_width]]
+    const strokes: [CanvasColor, number][] = [[color, this.connections_width]]
     if (this.render_connections_border && !this.low_quality) {
       strokes.unshift(['rgba(0,0,0,0.5)', this.connections_width + 4])
     }
@@ -6026,7 +6026,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     link: LLink | null,
     skip_border: boolean,
     flow: number | null,
-    color: CanvasColour | null,
+    color: CanvasColor | null,
     start_dir: LinkDirection,
     end_dir: LinkDirection,
     {

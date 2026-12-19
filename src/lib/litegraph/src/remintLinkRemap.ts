@@ -1,7 +1,7 @@
 import type { LLink } from '@comfyorg/graph-model/entityRegistry'
 import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
 
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import type { EndpointPatch } from '@/stores/linkStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -26,7 +26,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 /** Counts how many payload nodes request each serialized id. */
 export function countRequestedNodeIds(
-  nodesData: readonly ISerialisedNode[] | undefined
+  nodesData: readonly ISerializedNode[] | undefined
 ): Map<NodeId, number> {
   const counts = new Map<NodeId, number>()
   if (!nodesData) return counts

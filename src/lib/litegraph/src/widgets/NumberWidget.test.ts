@@ -6,7 +6,7 @@ import type {
 } from '@comfyorg/graph-model/widgets'
 
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import { NumberWidget } from '@/lib/litegraph/src/widgets/NumberWidget'
 import {
   createMockCanvas,
@@ -63,7 +63,7 @@ function createSteppedWidget(
   return { widget, click, drag, pointerDown, prompts }
 }
 
-function persistedNode(value: TWidgetValue): ISerialisedNode {
+function persistedNode(value: TWidgetValue): ISerializedNode {
   return {
     id: 1,
     type: 'TestNode',

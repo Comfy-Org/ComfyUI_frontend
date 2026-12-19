@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
-  ISerialisedNode,
-  SerialisableGraph
+  ISerializedNode,
+  SerializableGraph
 } from '@comfyorg/graph-model/serialisation'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
@@ -57,7 +57,7 @@ function nodeDef(name: string): ComfyNodeDefV1 {
   }
 }
 
-function serializedNode(id: number, type: string): ISerialisedNode {
+function serializedNode(id: number, type: string): ISerializedNode {
   return {
     id,
     type,
@@ -78,7 +78,7 @@ function serializedNode(id: number, type: string): ISerialisedNode {
  * that is not registered until afterwards. The third node is what makes this a
  * mid-session install rather than a bare registry mutation.
  */
-const workflow = (): SerialisableGraph => ({
+const workflow = (): SerializableGraph => ({
   id: GRAPH_ID,
   version: 1,
   revision: 0,

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import type { LLink } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedGraph } from '@comfyorg/graph-model/serialisation'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
@@ -122,13 +122,13 @@ function buildCompoundGraph(): CompoundGraph {
 }
 
 /** What `ChangeTracker.captureCanvasState` pushes onto the undo queue. */
-function snapshot(graph: LGraph): ISerialisedGraph {
-  return JSON.parse(JSON.stringify(graph.serialize())) as ISerialisedGraph
+function snapshot(graph: LGraph): ISerializedGraph {
+  return JSON.parse(JSON.stringify(graph.serialize())) as ISerializedGraph
 }
 
 /** What `ChangeTracker.updateState` does with a popped snapshot. */
-function restore(graph: LGraph, state: ISerialisedGraph): void {
-  graph.configure(JSON.parse(JSON.stringify(state)) as ISerialisedGraph)
+function restore(graph: LGraph, state: ISerializedGraph): void {
+  graph.configure(JSON.parse(JSON.stringify(state)) as ISerializedGraph)
 }
 
 /** Describes a link by the endpoints a user cares about, not by its id. */
@@ -152,7 +152,7 @@ function linkInto(
   )
 }
 
-function serializedReroutes(state: ISerialisedGraph) {
+function serializedReroutes(state: ISerializedGraph) {
   return state.extra?.reroutes ?? []
 }
 

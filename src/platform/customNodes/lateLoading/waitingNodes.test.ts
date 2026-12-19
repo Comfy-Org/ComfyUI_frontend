@@ -6,7 +6,7 @@ import {
   createTestSubgraph,
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedGraph } from '@comfyorg/graph-model/serialisation'
 import { createUuidv4 } from '@/utils/uuid'
 
 import { showPlaceholdersAsWaiting } from './waitingNodes'
@@ -16,7 +16,7 @@ class KnownNode extends LGraphNode {
 }
 
 function graphWith(types: string[], title?: string): LGraph {
-  const serialized: ISerialisedGraph = {
+  const serialized: ISerializedGraph = {
     id: createUuidv4(),
     revision: 0,
     version: 0.4,

@@ -1,7 +1,7 @@
 import { PREFIX, SEPARATOR } from '@/constants/groupNodeConstants'
 import { t } from '@/i18n'
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import type {
   LGraph,
   LGraphNodeConstructor,
@@ -87,7 +87,7 @@ interface GroupNodeConfigEntry {
 
 interface GroupNodeData extends Partial<
   Pick<
-    ISerialisedNode,
+    ISerializedNode,
     'type' | 'title' | 'inputs' | 'outputs' | 'widgets_values'
   >
 > {

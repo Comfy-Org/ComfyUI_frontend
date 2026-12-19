@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import type { Locator } from '@playwright/test'
 
 import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
-import type { SerialisableLLink } from '@comfyorg/graph-model/serialisation'
+import type { SerializableLLink } from '@comfyorg/graph-model/serialisation'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 import type { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
@@ -169,7 +169,7 @@ class NodeSlotReference {
     )
   }
 
-  async getLink(): Promise<SerialisableLLink | null> {
+  async getLink(): Promise<SerializableLLink | null> {
     return await this.node.comfyPage.page.evaluate(
       ([type, id, index]) => {
         const graph = window.app!.canvas.graph!

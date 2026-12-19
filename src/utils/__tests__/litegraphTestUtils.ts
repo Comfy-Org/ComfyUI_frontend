@@ -7,11 +7,11 @@ import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEven
 import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
 import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
 import type {
-  ISerialisedGraph,
+  ISerializedGraph,
   LGraph,
   LGraphGroup,
   LinkNetwork,
-  SerialisableGraph
+  SerializableGraph
 } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphEventMode,
@@ -282,7 +282,7 @@ export function createMockLinks(links: LLink[]): LGraph['links'] {
   return Object.assign(map, record)
 }
 export function reloadSerializedGraph(
-  serialized: ISerialisedGraph | SerialisableGraph,
+  serialized: ISerializedGraph | SerializableGraph,
   graphFactory: () => LGraph
 ): LGraph {
   const payload = JSON.parse(JSON.stringify(serialized)) as typeof serialized

@@ -13,7 +13,7 @@ import { assert } from '@/base/assert'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedGraph } from '@comfyorg/graph-model/serialisation'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
@@ -157,7 +157,7 @@ function snapshot(graph: LGraph) {
 
 function bindAndCatchUp(
   graph: LGraph,
-  saved: ISerialisedGraph,
+  saved: ISerializedGraph,
   deps: ConstructorParameters<typeof AgentCrdtProjection>[1] = {}
 ) {
   const host = mint(toWorkflowJson(saved), CATALOG)

@@ -40,7 +40,7 @@ import {
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type {
-  ISerialisedNode,
+  ISerializedNode,
   LGraphCanvas
 } from '@/lib/litegraph/src/litegraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -161,7 +161,7 @@ class TestRecordRestore extends LGraphNode {
     this.serialize_widgets = true
   }
 
-  override onConfigure(info: ISerialisedNode): void {
+  override onConfigure(info: ISerializedNode): void {
     const record: unknown = info.widgets_values
     if (!isPlainObject(record)) return
     for (const widget of this.widgets ?? []) {
@@ -421,7 +421,7 @@ class TestDefinedSource extends LGraphNode {
     this.addOutput('image', 'IMAGE')
   }
 
-  override configure(info: ISerialisedNode): void {
+  override configure(info: ISerializedNode): void {
     super.configure({
       ...info,
       outputs: info.outputs?.map((output, index) => ({
@@ -3329,7 +3329,7 @@ describe('LiveGraphApplier', () => {
     const OUTER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
     const INNER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
     const UNRELATED = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
-    const interior = (type: string): ISerialisedNode => ({
+    const interior = (type: string): ISerializedNode => ({
       id: 1,
       type,
       pos: [0, 0],

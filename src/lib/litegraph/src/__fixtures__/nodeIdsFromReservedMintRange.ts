@@ -2,7 +2,7 @@ import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID
 } from '@/lib/litegraph/src/constants'
-import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+import type { SerializableGraph } from '@comfyorg/graph-model/serialisation'
 
 // Synthetic reproducer around two observed high-range ID values.
 export const nodeIdsFromReservedMintRange = {
@@ -176,4 +176,4 @@ export const nodeIdsFromReservedMintRange = {
       }
     ]
   }
-} as const satisfies SerialisableGraph
+} as const satisfies SerializableGraph

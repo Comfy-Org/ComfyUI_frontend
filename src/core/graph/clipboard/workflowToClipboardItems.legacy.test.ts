@@ -7,7 +7,7 @@ import {
 } from '@/lib/litegraph/src/constants'
 import type {
   ExportedSubgraph,
-  ISerialisedGraph
+  ISerializedGraph
 } from '@comfyorg/graph-model/serialisation'
 import { createUuidv4 } from '@/utils/uuid'
 
@@ -56,7 +56,7 @@ describe('workflowToClipboardItems with legacy saved workflows', () => {
         }
       ]
     })
-    const workflow = fromAny<ISerialisedGraph, unknown>({
+    const workflow = fromAny<ISerializedGraph, unknown>({
       id: createUuidv4(),
       version: 0.4,
       nodes: [legacyNode(1), legacyNode(2)],

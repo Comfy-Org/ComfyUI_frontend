@@ -1,4 +1,4 @@
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedGraph } from '@comfyorg/graph-model/serialisation'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
@@ -21,7 +21,7 @@ export function useWorkflowValidation() {
     // Collect all logs in an array
     const logs: string[] = []
     // Then validate and fix links if schema validation passed
-    const linkValidation = fixBadLinks(graphData as ISerialisedGraph, {
+    const linkValidation = fixBadLinks(graphData as ISerializedGraph, {
       fix: true,
       silent,
       logger: {

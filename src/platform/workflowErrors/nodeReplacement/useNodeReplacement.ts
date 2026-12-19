@@ -18,7 +18,7 @@ import {
   outputLinks
 } from '@/lib/litegraph/src/node/slotLinks'
 import type { LLink } from '@/lib/litegraph/src/LLink'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
 import { isNodeBindable } from '@/lib/litegraph/src/utils/type'
@@ -181,7 +181,7 @@ function planReplacementTopology(
 }
 
 function savedWidgetValues(
-  serialized: ISerialisedNode,
+  serialized: ISerializedNode,
   replacement: NodeReplacement
 ): Record<string, TWidgetValue> {
   if (serialized.widgets_values_named) return serialized.widgets_values_named
@@ -197,7 +197,7 @@ function savedWidgetValues(
 }
 
 function soleMappedWidgetName(
-  serialized: ISerialisedNode,
+  serialized: ISerializedNode,
   replacement: NodeReplacement,
   valueCount: number
 ): string[] {
@@ -254,7 +254,7 @@ function assignMappedInputs(
 
 /** Auto-generates identity mapping by name for same-structure replacements without backend mapping. */
 function generateDefaultMapping(
-  serialized: ISerialisedNode,
+  serialized: ISerializedNode,
   newNode: LGraphNode
 ): Pick<
   NodeReplacement,

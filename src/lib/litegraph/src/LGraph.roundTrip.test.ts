@@ -2,7 +2,7 @@ import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, test } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
+import type { ISerializedGraph } from '@/lib/litegraph/src/litegraph'
 
 import floatingLink from './__fixtures__/assets/floatingLink.json' with { type: 'json' }
 import linkedNodes from './__fixtures__/assets/linkedNodes.json' with { type: 'json' }
@@ -76,25 +76,25 @@ beforeEach(() => {
 
 interface RoundTripFixture {
   name: string
-  graph: ISerialisedGraph
+  graph: ISerializedGraph
 }
 
 const fixtures: RoundTripFixture[] = [
   {
     name: 'linked nodes',
-    graph: fromAny<ISerialisedGraph, unknown>(linkedNodes)
+    graph: fromAny<ISerializedGraph, unknown>(linkedNodes)
   },
   {
     name: 'floating link',
-    graph: fromAny<ISerialisedGraph, unknown>(floatingLink)
+    graph: fromAny<ISerializedGraph, unknown>(floatingLink)
   },
   {
     name: 'complex reroutes',
-    graph: fromAny<ISerialisedGraph, unknown>(reroutesComplex)
+    graph: fromAny<ISerializedGraph, unknown>(reroutesComplex)
   }
 ]
 
-function roundTrip(source: ISerialisedGraph) {
+function roundTrip(source: ISerializedGraph) {
   const loaded = new LGraph(structuredClone(source))
   expect(loaded.nodes.filter((n) => n.has_errors)).toEqual([])
   const serialized = loaded.serialize()
@@ -106,7 +106,7 @@ function roundTrip(source: ISerialisedGraph) {
  * Nodes compared whole. By id alone, a regression that drops every input,
  * output, widget value or title still passes.
  */
-function nodeKeys(graph: Pick<ISerialisedGraph, 'nodes'>) {
+function nodeKeys(graph: Pick<ISerializedGraph, 'nodes'>) {
   return graph.nodes
     .map((node) =>
       JSON.stringify({
@@ -137,7 +137,7 @@ function ascending(a: number | string, b: number | string) {
  * `parentId`, empties every `linkIds`, or resets every `pos` — which is most of
  * what the reroute fixture is for.
  */
-function rerouteKeys(graph: Pick<ISerialisedGraph, 'extra'>) {
+function rerouteKeys(graph: Pick<ISerializedGraph, 'extra'>) {
   return (graph.extra?.reroutes ?? [])
     .map((reroute) =>
       JSON.stringify({
@@ -155,7 +155,7 @@ function rerouteKeys(graph: Pick<ISerialisedGraph, 'extra'>) {
  * Reroute-to-link association is not on the link in schema 0.4 — `serialize()`
  * rebuilds it into `extra.linkExtensions`, so it needs its own assertion.
  */
-function linkExtensionKeys(graph: Pick<ISerialisedGraph, 'extra'>) {
+function linkExtensionKeys(graph: Pick<ISerializedGraph, 'extra'>) {
   return (graph.extra?.linkExtensions ?? [])
     .map((ext) =>
       JSON.stringify({ id: ext.id, parentId: ext.parentId ?? null })
@@ -173,15 +173,15 @@ function expectPreserved<T>(before: T[], after: T[]) {
   expect(after).toEqual(before)
 }
 
-function linkKeys(graph: Pick<ISerialisedGraph, 'links'>) {
+function linkKeys(graph: Pick<ISerializedGraph, 'links'>) {
   return graph.links.map((link) => JSON.stringify(link)).sort()
 }
 
-function floatingLinkKeys(graph: Pick<ISerialisedGraph, 'floatingLinks'>) {
+function floatingLinkKeys(graph: Pick<ISerializedGraph, 'floatingLinks'>) {
   return [...(graph.floatingLinks ?? [])].sort((a, b) => ascending(a.id, b.id))
 }
 
-function groupKeys(graph: Pick<ISerialisedGraph, 'groups'>) {
+function groupKeys(graph: Pick<ISerializedGraph, 'groups'>) {
   return graph.groups
     .map(({ id, title, bounding }) => JSON.stringify({ id, title, bounding }))
     .sort()
@@ -191,7 +191,7 @@ function groupKeys(graph: Pick<ISerialisedGraph, 'groups'>) {
  * Every fixture ships with `groups: []`, so a group assertion against them
  * unmodified compares nothing to nothing.
  */
-function withGroups(graph: ISerialisedGraph): ISerialisedGraph {
+function withGroups(graph: ISerializedGraph): ISerializedGraph {
   return {
     ...structuredClone(graph),
     groups: [

@@ -19,10 +19,10 @@ import {
 } from '@/lib/litegraph/src/litegraph'
 import type {
   ExportedSubgraph,
-  ISerialisedGraph,
-  SerialisableGraph,
-  SerialisableLLink,
-  SerialisableReroute
+  ISerializedGraph,
+  SerializableGraph,
+  SerializableLLink,
+  SerializableReroute
 } from '@comfyorg/graph-model/serialisation'
 import {
   isRootGraphDocBound,
@@ -959,7 +959,7 @@ describe('Link serialization goldens (ADR-ECS-0008 topology-store migration)', (
     'type'
   ]
 
-  function expectContractKeyOrder(link: SerialisableLLink) {
+  function expectContractKeyOrder(link: SerializableLLink) {
     const expectedKeys =
       link.parentId === undefined ? LINK_KEYS : [...LINK_KEYS, 'parentId']
     expect(Object.keys(link)).toEqual(expectedKeys)
@@ -1013,7 +1013,7 @@ describe('Link serialization goldens (ADR-ECS-0008 topology-store migration)', (
 
   const REROUTE_KEYS = ['id', 'parentId', 'pos', 'linkIds', 'floating'] as const
 
-  function expectRerouteContractKeyOrder(reroute: SerialisableReroute) {
+  function expectRerouteContractKeyOrder(reroute: SerializableReroute) {
     const serialized: Record<string, unknown> = JSON.parse(
       JSON.stringify(reroute)
     )
@@ -1167,7 +1167,7 @@ describe('Graph Clearing and Callbacks', () => {
     graph.events.addEventListener('configured', configured)
     const cyclic: Record<string, unknown> = {}
     cyclic.self = cyclic
-    const saved: ISerialisedGraph = {
+    const saved: ISerializedGraph = {
       id: createUuidv4(),
       revision: 0,
       last_node_id: 0,
@@ -2295,7 +2295,7 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
   const SUBGRAPH_A = '11111111-1111-4111-8111-111111111111' as UUID
   const SUBGRAPH_B = '22222222-2222-4222-8222-222222222222' as UUID
   const SHARED_NODE_IDS = [3, 8, 37]
-  function loadFixture(): SerialisableGraph {
+  function loadFixture(): SerializableGraph {
     return structuredClone(duplicateSubgraphNodeIds)
   }
 
@@ -2581,7 +2581,7 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
 
   describe('legacy proxyWidget warning', () => {
     let subgraph: Subgraph
-    let serialized: ISerialisedGraph
+    let serialized: ISerializedGraph
     let instanceData: ReturnType<SubgraphNode['serialize']>
 
     beforeEach(() => {

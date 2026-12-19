@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ISerialisedNode } from '@/lib/litegraph/src/litegraph'
+import type { ISerializedNode } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useTelemetry } from '@comfyorg/telemetry'
 
@@ -10,7 +10,7 @@ vi.mock(import('@/platform/workflowErrors/nodeReplacement/cnrIdUtil'), () => ({
   getCnrIdFromNode: () => undefined
 }))
 
-function mismatchInfo(): ISerialisedNode {
+function mismatchInfo(): ISerializedNode {
   return {
     id: 1,
     type: 'TestNode',

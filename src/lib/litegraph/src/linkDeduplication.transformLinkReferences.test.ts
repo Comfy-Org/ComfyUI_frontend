@@ -5,7 +5,7 @@ import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { normalizeConfiguredTopology } from './linkDeduplication'
 import type {
   ExportedSubgraph,
-  SerialisableGraph
+  SerializableGraph
 } from '@comfyorg/graph-model/serialisation'
 
 /**
@@ -28,7 +28,7 @@ import type {
  * corresponding case here.
  */
 
-type Graph = SerialisableGraph & Partial<ExportedSubgraph>
+type Graph = SerializableGraph & Partial<ExportedSubgraph>
 type Mode = 'replace' | 'remove'
 
 const SURVIVOR_ORIGIN_ID = 1

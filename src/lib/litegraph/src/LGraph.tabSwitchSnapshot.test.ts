@@ -17,7 +17,7 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type {
   ExportedSubgraph,
-  ISerialisedNode
+  ISerializedNode
 } from '@comfyorg/graph-model/serialisation'
 import { reloadSerializedGraph } from '@/utils/__tests__/litegraphTestUtils'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
@@ -97,7 +97,7 @@ function blueprintItems() {
     ],
     groups: []
   }
-  const host: ISerialisedNode = {
+  const host: ISerializedNode = {
     id: 2,
     type: definitionId,
     title: 'test blueprint',

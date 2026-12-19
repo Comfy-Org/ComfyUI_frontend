@@ -24,7 +24,7 @@ import type { WidgetValuesForm } from '@comfyorg/comfy-multi-player'
 import { assert } from '@/base/assert'
 import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -35,7 +35,7 @@ import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
 
 /** The post-hook halves of a serialized node this module reads. */
-type SerializedWidgetValues = Pick<ISerialisedNode, 'widgets_values_named'>
+type SerializedWidgetValues = Pick<ISerializedNode, 'widgets_values_named'>
 
 /**
  * Why no form was declared. The first four are invariant violations: the
@@ -423,7 +423,7 @@ export function widgetValuesFormVerdict(node: LGraphNode): WidgetFormVerdict {
     record(node.type, verdict.reason)
     return verdict
   }
-  let serialized: ISerialisedNode
+  let serialized: ISerializedNode
   try {
     serialized = node.serialize()
   } catch {

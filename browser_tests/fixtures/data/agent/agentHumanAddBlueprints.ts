@@ -1,6 +1,6 @@
 import type {
   ExportedSubgraph,
-  SerialisableLLink
+  SerializableLLink
 } from '@comfyorg/graph-model/serialisation'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
@@ -236,12 +236,12 @@ export function agentNestedSubgraphDefinition(): ExportedSubgraph {
 }
 
 type LinkTuple = [
-  SerialisableLLink['id'],
-  SerialisableLLink['origin_id'],
-  SerialisableLLink['origin_slot'],
-  SerialisableLLink['target_id'],
-  SerialisableLLink['target_slot'],
-  SerialisableLLink['type']
+  SerializableLLink['id'],
+  SerializableLLink['origin_id'],
+  SerializableLLink['origin_slot'],
+  SerializableLLink['target_id'],
+  SerializableLLink['target_slot'],
+  SerializableLLink['type']
 ]
 
 export type TupleLinkSubgraph = Omit<

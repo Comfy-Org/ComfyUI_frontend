@@ -1,8 +1,8 @@
 import type {
   ExportedSubgraph,
-  ISerialisedGraph,
-  ISerialisedNode,
-  SerialisableGraph
+  ISerializedGraph,
+  ISerializedNode,
+  SerializableGraph
 } from '@comfyorg/graph-model/serialisation'
 
 type JsonValue = null | boolean | number | string | JsonValue[] | JsonObject
@@ -131,7 +131,7 @@ const nodeCanonicalFields = {
   showAdvanced: true,
   widgets_values: true,
   widgets_values_named: true
-} satisfies Record<Exclude<keyof ISerialisedNode, 'extensions'>, true>
+} satisfies Record<Exclude<keyof ISerializedNode, 'extensions'>, true>
 
 export type NodeCanonicalField = keyof typeof nodeCanonicalFields
 
@@ -144,7 +144,7 @@ export function isNodeCanonicalField(key: string): key is NodeCanonicalField {
 }
 
 export type GraphCanonicalField = Exclude<
-  keyof SerialisableGraph | keyof ExportedSubgraph | keyof ISerialisedGraph,
+  keyof SerializableGraph | keyof ExportedSubgraph | keyof ISerializedGraph,
   'extensions'
 >
 

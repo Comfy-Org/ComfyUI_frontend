@@ -8,7 +8,7 @@ import {
   sanitizeSecrets
 } from '@/platform/telemetry/redact'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
+import type { ISerializedGraph } from '@/lib/litegraph/src/litegraph'
 import type { SystemStats } from '@comfyorg/api-client/types'
 
 import type { ErrorReportData } from './errorReportUtil'
@@ -30,7 +30,7 @@ const baseSystemStats: SystemStats = {
   devices: []
 }
 
-const baseWorkflow = { nodes: [], links: [] } as unknown as ISerialisedGraph
+const baseWorkflow = { nodes: [], links: [] } as unknown as ISerializedGraph
 
 function buildError(serverLogs: unknown): ErrorReportData {
   return {

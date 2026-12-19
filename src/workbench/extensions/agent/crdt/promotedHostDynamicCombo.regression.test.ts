@@ -32,7 +32,7 @@ import * as Y from 'yjs'
 
 import { mint } from '@comfyorg/comfy-multi-player'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { ISerializedGraph } from '@comfyorg/graph-model/serialisation'
 
 import { readDocPromotedWidgets } from './agentSubgraphDefinitions'
 import type { DocPromotedWidgets } from './agentSubgraphDefinitions'
@@ -145,7 +145,7 @@ function widget(node: LGraphNode, name: string) {
   return found
 }
 
-function toWorkflow({ nodes, ...serialized }: ISerialisedGraph): WorkflowJSON {
+function toWorkflow({ nodes, ...serialized }: ISerializedGraph): WorkflowJSON {
   return {
     ...serialized,
     nodes: nodes.map(({ flags, ...node }) => ({

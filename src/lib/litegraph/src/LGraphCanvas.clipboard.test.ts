@@ -32,7 +32,7 @@ import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   ClipboardItems,
   ExportedSubgraph,
-  ISerialisedNode
+  ISerializedNode
 } from '@comfyorg/graph-model/serialisation'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
@@ -55,7 +55,7 @@ function createSerializedNode(
   id: number,
   type: string,
   proxyWidgets?: Array<[string, string]>
-): ISerialisedNode {
+): ISerializedNode {
   return {
     id,
     type,
@@ -173,13 +173,13 @@ describe('clipboard ID allocation', () => {
     const workingType = 'test/clipboard-rollback-working'
     const throwingType = 'test/clipboard-rollback-throwing'
     class ProtectedClipboardNode extends LGraphNode {
-      override configure(info: ISerialisedNode): void {
+      override configure(info: ISerializedNode): void {
         super.configure(info)
         this.ignore_remove = true
       }
     }
     class ThrowingClipboardNode extends LGraphNode {
-      override configure(info: ISerialisedNode): void {
+      override configure(info: ISerializedNode): void {
         super.configure(info)
         throw new Error('configure failed')
       }
@@ -232,7 +232,7 @@ describe('clipboard ID allocation', () => {
     const nodeType = 'test/subgraph-partial-configuration'
     let removalRan = false
     class PartiallyConfiguredNode extends LGraphNode {
-      override configure(info: ISerialisedNode): void {
+      override configure(info: ISerializedNode): void {
         super.configure(info)
         throw new Error('subgraph configure failed')
       }
@@ -259,7 +259,7 @@ describe('clipboard ID allocation', () => {
     const configurationError = new Error('subgraph configure failed')
     const rollbackError = new Error('subgraph rollback failed')
     class FailedRollbackNode extends LGraphNode {
-      override configure(info: ISerialisedNode): void {
+      override configure(info: ISerializedNode): void {
         super.configure(info)
         throw configurationError
       }
@@ -720,7 +720,7 @@ describe('_deserializeItems paste-time migration & auto-expose', () => {
         this.addOutput('second', '*')
       }
 
-      override configure(info: ISerialisedNode): void {
+      override configure(info: ISerializedNode): void {
         super.configure({ ...info, inputs: undefined, outputs: undefined })
       }
     }
@@ -806,7 +806,7 @@ describe('_deserializeItems paste-time migration & auto-expose', () => {
       groups: []
     }
 
-    const hostInfo: ISerialisedNode = {
+    const hostInfo: ISerializedNode = {
       id: 99,
       type: subgraphId,
       pos: [0, 0],
@@ -882,7 +882,7 @@ describe('_deserializeItems paste-time migration & auto-expose', () => {
       groups: []
     }
 
-    const hostInfo: ISerialisedNode = {
+    const hostInfo: ISerializedNode = {
       id: 99,
       type: subgraphId,
       pos: [0, 0],

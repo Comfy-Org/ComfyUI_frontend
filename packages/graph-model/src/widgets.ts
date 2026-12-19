@@ -22,7 +22,7 @@ import type {
 import type { ColorFormat } from './color'
 import type { InputSpec } from '@comfyorg/object-info-parser'
 
-import type { CanvasColour, ColorStop, RequiredProps } from './interfaces'
+import type { CanvasColor, ColorStop, RequiredProps } from './interfaces'
 import type { CanvasPointerEvent } from './events'
 
 export type { NodeBindable } from './nodeBindable'
@@ -43,8 +43,8 @@ export interface IWidgetOptions<TValues = unknown> {
   off?: string
   max?: number
   min?: number
-  slider_color?: CanvasColour
-  marker_color?: CanvasColour
+  slider_color?: CanvasColor
+  marker_color?: CanvasColor
   precision?: number
   read_only?: boolean
   /**
@@ -115,8 +115,8 @@ interface IWidgetSliderOptions extends IWidgetOptions<number[]> {
   min: number
   max: number
   step2: number
-  slider_color?: CanvasColour
-  marker_color?: CanvasColour
+  slider_color?: CanvasColor
+  marker_color?: CanvasColor
 }
 
 export interface IWidgetGradientSliderOptions extends IWidgetOptions<number[]> {
@@ -130,8 +130,8 @@ interface IWidgetKnobOptions extends IWidgetOptions<number[]> {
   min: number
   max: number
   step2: number
-  slider_color?: CanvasColour // TODO: Replace with knob color
-  marker_color?: CanvasColour
+  slider_color?: CanvasColor
+  marker_color?: CanvasColor
   gradient_stops?: string
 }
 

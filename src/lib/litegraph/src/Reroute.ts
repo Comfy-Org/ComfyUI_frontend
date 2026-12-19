@@ -45,7 +45,7 @@ import { LLink } from './LLink'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { createMutationView } from './infrastructure/createMutationView'
 import type {
-  CanvasColour,
+  CanvasColor,
   LinkSegment,
   Positionable
 } from '@comfyorg/graph-model/interfaces'
@@ -61,7 +61,7 @@ import { litegraph } from './litegraphInstance'
 import { distance, isPointInRect } from './measure'
 import type {
   Serializable,
-  SerialisableReroute
+  SerializableReroute
 } from '@comfyorg/graph-model/serialisation'
 
 export type { FloatingRerouteSlot } from '@comfyorg/graph-model/rerouteChain'
@@ -75,7 +75,7 @@ export type { RerouteId } from '@comfyorg/graph-model/rerouteId'
  * and a `WeakRef` to a {@link LinkNetwork} to resolve them.
  */
 export class Reroute
-  implements Positionable, LinkSegment, Serializable<SerialisableReroute>
+  implements Positionable, LinkSegment, Serializable<SerializableReroute>
 {
   static radius: number = 10
   /** Maximum distance from reroutes to their bezier curve control points. */
@@ -263,10 +263,10 @@ export class Reroute
   _dragging?: boolean
 
   /** Color of the first link that rendered this reroute */
-  _colour?: CanvasColour
+  _colour?: CanvasColor
 
   /** Color of the first link that rendered this reroute */
-  get colour(): CanvasColour {
+  get colour(): CanvasColor {
     return this._colour ?? '#18184d'
   }
 
@@ -642,7 +642,7 @@ export class Reroute
     this.outputSlot.draw(ctx)
   }
 
-  drawHighlight(ctx: CanvasRenderingContext2D, color: CanvasColour): void {
+  drawHighlight(ctx: CanvasRenderingContext2D, color: CanvasColor): void {
     const { pos } = this
 
     const { strokeStyle, lineWidth } = ctx
@@ -708,7 +708,7 @@ export class Reroute
   }
 
   /** @inheritdoc */
-  asSerialisable(): SerialisableReroute {
+  asSerialisable(): SerializableReroute {
     const { id, parentId, pos, linkIds } = this
     return {
       id,

@@ -132,6 +132,7 @@ export type {
 } from '@/lib/litegraph/src/subgraph/ExecutableNodeDTO'
 
 export type {
+  CanvasColor,
   CanvasColour,
   ColorOption,
   IColorable,
@@ -221,9 +222,17 @@ export type {
   ISerialisedGraph,
   ISerialisedGroup,
   ISerialisedNode,
+  ISerializableNodeInput,
+  ISerializableNodeOutput,
+  ISerializedGraph,
+  ISerializedGroup,
+  ISerializedNode,
   SerialisableGraph,
   SerialisableLLink,
-  SerialisableReroute
+  SerialisableReroute,
+  SerializableGraph,
+  SerializableLLink,
+  SerializableReroute
 } from '@comfyorg/graph-model/serialisation'
 
 export type {

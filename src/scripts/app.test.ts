@@ -55,7 +55,7 @@ import {
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import * as keybindingServiceModule from '@/platform/keybindings/keybindingService'
-import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+import type { SerializableGraph } from '@comfyorg/graph-model/serialisation'
 import type {
   ComfyApiWorkflow,
   ComfyWorkflowJSON
@@ -8020,7 +8020,7 @@ describe('ComfyApp', () => {
     it('keeps the id and run errors of a second live copy it reloads in place', async () => {
       const serializedId = '6f1d3c2a-8b4e-4f7a-9c0d-1e2f3a4b5c6d'
       const data = { ...createWorkflowGraphData(), id: serializedId }
-      const configured: SerialisableGraph = {
+      const configured: SerializableGraph = {
         id: serializedId,
         revision: 0,
         version: 1,
