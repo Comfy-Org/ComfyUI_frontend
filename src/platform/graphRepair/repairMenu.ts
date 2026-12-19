@@ -13,6 +13,10 @@ import {
   nodeRerouteRepair
 } from '@/platform/graphRepair/rerouteNodeRepair'
 import { canvasSetGetRepair } from '@/platform/graphRepair/setGetRepair'
+import {
+  canvasTextFormatRepair,
+  nodeTextFormatRepair
+} from '@/platform/graphRepair/textFormatRepair'
 import { coreEquivalentRepair } from '@/platform/workflowErrors/nodeReplacement/coreEquivalentRepair'
 
 /** An eligible repair action for one menu invocation. */
@@ -39,7 +43,8 @@ export function getNodeRepairItems(
   return compact([
     coreEquivalentRepair(nodes),
     nodePrimitiveRepair(graph, nodes),
-    nodeRerouteRepair(graph, nodes)
+    nodeRerouteRepair(graph, nodes),
+    nodeTextFormatRepair(graph, nodes)
   ])
 }
 
@@ -50,7 +55,8 @@ export function getCanvasRepairItems(canvas: LGraphCanvas): RepairMenuItem[] {
   return compact([
     canvasPrimitiveRepair(graph),
     canvasRerouteRepair(graph),
-    canvasSetGetRepair(canvas, graph)
+    canvasSetGetRepair(canvas, graph),
+    canvasTextFormatRepair(graph)
   ])
 }
 
