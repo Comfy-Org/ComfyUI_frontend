@@ -10,6 +10,7 @@ import { nextFrame } from '@e2e/fixtures/utils/timing'
 
 type DragDropOptions = {
   dropPosition?: Position
+  altKey?: boolean
   waitForUpload?: boolean
   preserveNativePropagation?: boolean
 }
@@ -68,6 +69,7 @@ export class DragDropHelper {
       fileType,
       generatedFile,
       url,
+      altKey = false,
       waitForUpload = false,
       preserveNativePropagation = false
     } = options
@@ -82,8 +84,9 @@ export class DragDropHelper {
       buffer?: Uint8Array | number[]
       byteLength?: number
       url?: string
+      altKey: boolean
       preserveNativePropagation: boolean
-    } = { dropPosition, preserveNativePropagation }
+    } = { dropPosition, altKey, preserveNativePropagation }
 
     if (generatedFile) {
       evaluateParams.fileName = generatedFile.name
@@ -142,6 +145,7 @@ export class DragDropHelper {
       }
 
       const eventOptions = {
+        altKey: params.altKey,
         bubbles: true,
         cancelable: true,
         dataTransfer,

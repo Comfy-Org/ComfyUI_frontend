@@ -1,3 +1,4 @@
+import * as fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
 import {
   fetchDroppedFile,
@@ -79,6 +80,65 @@ describe('withHdrImageType', () => {
 })
 
 describe('getDroppedFiles', () => {
+  it.for(['', 'application/octet-stream', 'image/jxl'])(
+    'routes JPEG XL with type "%s" through the image path for Alt-drop',
+    (type) => {
+      const transfer = new DataTransfer()
+      transfer.items.add(
+        new File(['data'], 'sample.JXL', { type, lastModified: 123 })
+      )
+
+      const [file] = getDroppedFiles(transfer)
+      expect(file.type).toBe('image/jxl')
+      expect(file.lastModified).toBe(123)
+      expect(isMediaFile(file)).toBe(true)
+    }
+  )
+
+  it('keeps media membership and file order independent of JPEG XL MIME hints', () => {
+    const companion = fc.constantFrom(
+      ['png', 'image/png'],
+      ['webp', 'image/webp'],
+      ['json', 'application/json'],
+      ['mp4', 'video/mp4'],
+      ['wav', 'audio/wav']
+    )
+    fc.assert(
+      fc.property(
+        fc.array(companion, { maxLength: 8 }),
+        fc.array(companion, { maxLength: 8 }),
+        (before, after) => {
+          const files = [...before, ['JXL', 'image/jxl'], ...after]
+          for (const hint of ['', 'application/octet-stream', 'image/jxl']) {
+            const transfer = new DataTransfer()
+            for (const [index, [ext, mime]] of files.entries()) {
+              const type = ext === 'JXL' ? hint : mime
+              transfer.items.add(new File([], `${index}.${ext}`, { type }))
+            }
+            expect(
+              getDroppedFiles(transfer)
+                .filter(isMediaFile)
+                .map((file) => file.name)
+            ).toEqual(
+              files
+                .map(([ext], index) => `${index}.${ext}`)
+                .filter((name) => !name.endsWith('.json'))
+            )
+          }
+        }
+      )
+    )
+  })
+
+  it('preserves a conflicting MIME type on a .jxl drop', () => {
+    const transfer = new DataTransfer()
+    transfer.items.add(
+      new File([], 'renamed.jxl', { type: 'application/json' })
+    )
+    const [file] = getDroppedFiles(transfer)
+    expect(isMediaFile(file)).toBe(false)
+  })
+
   it('returns an untyped .exr drop as an image', () => {
     const dataTransfer = new DataTransfer()
     dataTransfer.items.add(new File(['data'], 'sky.exr'))
@@ -90,6 +150,16 @@ describe('getDroppedFiles', () => {
 })
 
 describe('fetchDroppedFile', () => {
+  it('infers JPEG XL for URI drops with a generic MIME type', async () => {
+    const uri = 'https://example.com/output.jxl'
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(new Blob(['data'], { type: 'application/octet-stream' }))
+    )
+    expect((await fetchDroppedFile({ name: 'output.jxl', uri }))?.type).toBe(
+      'image/jxl'
+    )
+  })
+
   function stubFetch(resolvedUrl: string) {
     const response = new Response(new Blob(['x'], { type: 'image/png' }))
     Object.defineProperty(response, 'url', { value: resolvedUrl })

@@ -5,8 +5,10 @@
 
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getAssetUrl } from '@/platform/assets/utils/assetUrlUtil'
+import { JxlReadError } from '@/scripts/metadata/jxl'
 import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
 import {
   getJobApiPrompt,
@@ -51,6 +53,13 @@ export async function extractWorkflowFromAsset(asset: AssetItem): Promise<{
     const file = new File([blob], asset.name, { type: blob.type })
 
     const workflowData = await getWorkflowDataFromFile(file)
+    if (workflowData instanceof JxlReadError) {
+      reportError(workflowData, {
+        errorType: 'error_reading_jxl_metadata',
+        surface: 'assets'
+      })
+      return { workflow: null, filename: baseFilename }
+    }
     if (workflowData?.workflow) {
       // Handle both string and object workflow data
       const workflow =
@@ -108,6 +117,7 @@ export function supportsWorkflowMetadata(filename: string): boolean {
   return (
     lower.endsWith('.png') ||
     lower.endsWith('.webp') ||
+    lower.endsWith('.jxl') ||
     lower.endsWith('.flac') ||
     lower.endsWith('.json')
   )

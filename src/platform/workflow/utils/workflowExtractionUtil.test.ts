@@ -4,6 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { assetItemSchema } from '@comfyorg/assets-core/schema'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { JxlReadError } from '@/scripts/metadata/jxl'
+
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: vi.fn()
+}))
 vi.mock(import('@/platform/queue/services/jobOutputCache'), () => ({
   getJobWorkflow: vi.fn(),
   getJobApiPrompt: vi.fn()
@@ -46,6 +52,22 @@ function mockFetchOk(blob: Blob): void {
 describe('extractWorkflowFromAsset', () => {
   beforeEach(() => {
     vi.mocked(getAssetUrl).mockReturnValue('http://test/asset.png')
+  })
+
+  it('reports an unreadable JPEG XL once and returns no workflow', async () => {
+    mockFetchOk(new Blob([], { type: 'image/jxl' }))
+    const error = new JxlReadError(new DOMException('read failed'))
+    vi.mocked(getWorkflowDataFromFile).mockResolvedValue(error)
+
+    const result = await extractWorkflowFromAsset(
+      makeAsset({ name: 'image.jxl' })
+    )
+
+    expect(result).toEqual({ workflow: null, filename: 'image.json' })
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
+      errorType: 'error_reading_jxl_metadata',
+      surface: 'assets'
+    })
   })
 
   it('routes output assets through the jobs API', async () => {
@@ -199,6 +221,7 @@ describe('supportsWorkflowMetadata', () => {
     ['image.png', true],
     ['image.PNG', true],
     ['image.webp', true],
+    ['image.JXL', true],
     ['audio.flac', true],
     ['workflow.json', true],
     ['image.jpg', false],

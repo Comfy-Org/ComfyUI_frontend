@@ -150,6 +150,7 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
+import { getDroppedFiles } from '@/utils/eventUtils'
 import { extractFilesFromDragEvent } from '@/platform/assets/integration/assetDrop'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
@@ -10133,19 +10134,32 @@ describe('ComfyApp', () => {
       })
     })
 
+    const png = ['output.png', 'image/png'] as const
+    const untypedJxl = ['output.jxl', ''] as const
+    const genericJxl = ['output.jxl', 'application/octet-stream'] as const
+
     it.for([
-      { altKey: false, loads: 'the embedded workflow' },
-      { altKey: true, loads: 'the media into a Load node' }
+      { inputs: [png], altKey: false, route: 'workflow' },
+      { inputs: [png], altKey: true, route: 'media' },
+      { inputs: [untypedJxl], altKey: false, route: 'workflow' },
+      { inputs: [genericJxl], altKey: true, route: 'media' },
+      { inputs: [png, untypedJxl], altKey: false, route: 'media' },
+      { inputs: [genericJxl, png], altKey: false, route: 'media' },
+      { inputs: [png, genericJxl], altKey: true, route: 'media' }
     ])(
-      'opens $loads when a ComfyUI output is dropped with altKey=$altKey',
-      async ({ altKey }) => {
+      'routes $inputs to $route with altKey=$altKey',
+      async ({ inputs, altKey, route }) => {
         app.canvas = fromPartial<LGraphCanvas>({
           ...createMockCanvas(),
           graph_mouse: [0, 0],
           adjustMouseEvent: vi.fn()
         })
-        const file = createTestFile('ComfyUI_00001_.png', 'image/png')
-        vi.mocked(extractFilesFromDragEvent).mockResolvedValue([file])
+        const transfer = new DataTransfer()
+        for (const [name, type] of inputs) {
+          transfer.items.add(createTestFile(name, type))
+        }
+        const files = getDroppedFiles(transfer)
+        vi.mocked(extractFilesFromDragEvent).mockResolvedValue(files)
         const handleFile = vi.spyOn(app, 'handleFile').mockResolvedValue()
         const handleFileList = vi
           .spyOn(app, 'handleFileList')
@@ -10154,15 +10168,18 @@ describe('ComfyApp', () => {
 
         document.dispatchEvent(createDropEvent({ altKey }))
 
-        if (altKey) {
+        if (route === 'media') {
           await vi.waitFor(() => {
-            expect(handleFileList).toHaveBeenCalledWith([file], 'file_drop_alt')
+            expect(handleFileList).toHaveBeenCalledExactlyOnceWith(
+              files,
+              altKey ? 'file_drop_alt' : 'file_drop'
+            )
           })
           expect(handleFile).not.toHaveBeenCalled()
         } else {
           await vi.waitFor(() => {
-            expect(handleFile).toHaveBeenCalledWith(
-              file,
+            expect(handleFile).toHaveBeenCalledExactlyOnceWith(
+              files[0],
               'file_drop',
               expect.anything()
             )
