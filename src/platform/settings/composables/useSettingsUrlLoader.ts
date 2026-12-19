@@ -19,25 +19,14 @@ const DEEP_LINKABLE_PANELS: Record<string, SettingPanelType> = {
 
 const BILLING_PANEL: SettingPanelType = 'workspace'
 
-/**
- * Opens the Settings dialog on a named panel from a `?settings=` deep link
- * (e.g. `?settings=plan-credits`), so external surfaces like platform.comfy.org
- * can land users directly on the tab where they complete billing actions.
- *
- * Only values in `DEEP_LINKABLE_PANELS` open a panel; any other value is a
- * silent no-op with the param stripped. Plans & Credits stays closed when the
- * link's `?workspace=` was refused, so billing never opens for a workspace the
- * link did not name. Survives the login redirect via the preserved-query
- * system, like the top-up URL loader.
- */
+/** Opens the Settings panel a `?settings=` deep link names, keeping Plans &
+ * Credits closed when the link's `?workspace=` was refused. */
 export function useSettingsUrlLoader() {
   const route = useRoute()
   const router = useRouter()
   const settingsDialog = useSettingsDialog()
 
-  /** Reads `?settings=`, strips it, and opens the mapped Settings panel.
-   * Resolves once the strip has landed, so the loader that runs next reads a
-   * query this one has already cleaned rather than restoring the param. */
+  /** Strips `?settings=` and resolves once the clean URL has landed. */
   async function loadSettingsFromUrl({ workspaceLinkRefused = false } = {}) {
     hydratePreservedQuery(NAMESPACE)
     const query =
