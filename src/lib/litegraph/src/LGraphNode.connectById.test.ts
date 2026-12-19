@@ -14,7 +14,7 @@ function sourceAndTarget() {
   return { graph, source, target }
 }
 
-describe('LGraphNode.connect by target node id', () => {
+describe('LGraphNode.connect', () => {
   it('rewires to the id remembered from a link after a disconnect', () => {
     const { source, target } = sourceAndTarget()
     const original = source.connect(0, target, 0)
@@ -74,7 +74,12 @@ describe('LGraphNode.connect by target node id', () => {
       expect(reportError).toHaveBeenCalledExactlyOnceWith(new Error(message), {
         errorType: 'error_connecting_node',
         surface: 'graph',
-        context: { sourceNodeId: source.id, targetNodeId: reportedTargetId }
+        context: {
+          graphId: graph.id,
+          sourceNodeId: source.id,
+          sourceNodeType: source.type,
+          targetNodeId: reportedTargetId
+        }
       })
     }
   )
@@ -243,5 +248,161 @@ describe('LGraphNode.connect by target node id', () => {
       expect(b.getInputLink(0)).toBe(replacement)
       expect(source.outputs[0].links).toEqual([replacement.id])
     })
+  })
+
+  it('reports a detached source once and allows connecting after reattachment', () => {
+    const { graph, source, target } = sourceAndTarget()
+    graph.remove(source)
+
+    expect(source.connect('output_0', target, 'input_0')).toBeNull()
+    expect(source.connect('output_0', target, 'input_0')).toBeNull()
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      new Error('Connect: source node does not belong to a graph'),
+      {
+        errorType: 'error_connecting_node',
+        surface: 'graph',
+        context: {
+          sourceNodeId: source.id,
+          sourceNodeType: source.type,
+          requestedOutputSlot: 'output_0',
+          targetNodeId: target.id,
+          requestedInputSlot: 'input_0'
+        }
+      }
+    )
+    expect(target.getInputLink(0)).toBeFalsy()
+
+    graph.add(source)
+    const link = source.connect(0, target, 0)
+    assert.exists(link)
+    expect(target.getInputLink(0)).toBe(link)
+    expect(reportError).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports distinct detached source instances with the same id', () => {
+    const first = sourceAndTarget()
+    const second = sourceAndTarget()
+    expect(first.source.id).toBe(second.source.id)
+    first.graph.remove(first.source)
+    second.graph.remove(second.source)
+
+    expect(first.source.connect(0, first.target, 0)).toBeNull()
+    expect(second.source.connect(0, second.target, 0)).toBeNull()
+
+    expect(reportError).toHaveBeenCalledTimes(2)
+    expect(first.target.getInputLink(0)).toBeFalsy()
+    expect(second.target.getInputLink(0)).toBeFalsy()
+  })
+
+  it.for([
+    { slot: 'missing_output', message: 'Connect: output slot name not found' },
+    { slot: 1, message: 'Connect: output slot index out of range' }
+  ])(
+    'reports the unavailable output $slot once per graph without changing links',
+    ({ slot, message }) => {
+      const { graph, source, target } = sourceAndTarget()
+      const saved = source.connect(0, target, 0)
+      assert.exists(saved)
+
+      expect(source.connect(slot, target, 0)).toBeNull()
+      expect(source.connect(slot, target, 0)).toBeNull()
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(new Error(message), {
+        errorType: 'error_connecting_node',
+        surface: 'graph',
+        context: expect.objectContaining({
+          graphId: graph.id,
+          sourceNodeId: source.id,
+          sourceNodeType: source.type,
+          requestedOutputSlot: slot,
+          outputCount: 1
+        })
+      })
+      expect(graph.getLink(saved.id)).toBe(saved)
+      expect(target.getInputLink(0)).toBe(saved)
+    }
+  )
+
+  it.for([
+    {
+      name: 'unknown name',
+      slot: 'missing_input',
+      redirect: undefined,
+      message: 'Connect: input slot name not found'
+    },
+    {
+      name: 'out-of-range index',
+      slot: 1,
+      redirect: undefined,
+      message: 'Connect: input slot unavailable'
+    },
+    {
+      name: 'redirected index',
+      slot: 'input_0',
+      redirect: (): number => 1,
+      message: 'Connect: input slot unavailable'
+    },
+    {
+      name: 'callback refusal',
+      slot: 0,
+      redirect: (): null => null,
+      message: 'Connect: input slot unavailable'
+    }
+  ])(
+    'reports an unavailable input ($name) once per graph without changing links',
+    ({ slot, redirect, message }) => {
+      const { graph, source, target } = sourceAndTarget()
+      const saved = source.connect(0, target, 0)
+      assert.exists(saved)
+      target.onBeforeConnectInput = redirect
+
+      expect(source.connect(0, target, slot)).toBeNull()
+      expect(source.connect(0, target, slot)).toBeNull()
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(new Error(message), {
+        errorType: 'error_connecting_node',
+        surface: 'graph',
+        context: expect.objectContaining({
+          graphId: graph.id,
+          targetNodeId: target.id,
+          targetNodeType: target.type,
+          requestedInputSlot: slot,
+          inputCount: 1
+        })
+      })
+      expect(graph.getLink(saved.id)).toBe(saved)
+      expect(target.getInputLink(0)).toBe(saved)
+    }
+  )
+
+  it('budgets each slot refusal separately in each graph', () => {
+    const first = sourceAndTarget()
+    const second = sourceAndTarget()
+
+    expect(first.source.connect('missing_output', first.target, 0)).toBeNull()
+    expect(first.source.connect('other_output', first.target, 0)).toBeNull()
+    expect(first.source.connect(0, first.target, 'missing_input')).toBeNull()
+    expect(second.source.connect('missing_output', second.target, 0)).toBeNull()
+
+    expect(reportError).toHaveBeenCalledTimes(3)
+    expect(reportError).toHaveBeenCalledWith(
+      new Error('Connect: output slot name not found'),
+      expect.objectContaining({
+        context: expect.objectContaining({ graphId: first.graph.id })
+      })
+    )
+    expect(reportError).toHaveBeenCalledWith(
+      new Error('Connect: input slot name not found'),
+      expect.objectContaining({
+        context: expect.objectContaining({ graphId: first.graph.id })
+      })
+    )
+    expect(reportError).toHaveBeenCalledWith(
+      new Error('Connect: output slot name not found'),
+      expect.objectContaining({
+        context: expect.objectContaining({ graphId: second.graph.id })
+      })
+    )
   })
 })

@@ -3,21 +3,15 @@ import type {
   LGraphNode,
   Reroute
 } from '@comfyorg/graph-model/entityRegistry'
-import {
-  LGraphEventMode,
-  NodeSlotType
-} from '@comfyorg/graph-model/globalEnums'
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type {
   INodeInputSlot,
   INodeOutputSlot
 } from '@comfyorg/graph-model/slots'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { SUBGRAPH_INPUT_ID, SUBGRAPH_OUTPUT_ID } from './constants'
 import { idMintModeFor } from './docBoundGraphs'
@@ -38,133 +32,9 @@ import { isSubgraph } from './subgraph/subgraphTypeGuards'
 import { legacyArrayItem } from './utils/collections'
 import { commonType } from './utils/type'
 
-const reportedMissingTargets = new WeakMap<LGraph, Set<string>>()
-
-function shouldReportMissingTarget(graph: LGraph, key: string): boolean {
-  let seen = reportedMissingTargets.get(graph)
-  if (!seen) reportedMissingTargets.set(graph, (seen = new Set()))
-  if (seen.has(key)) return false
-  seen.add(key)
-  return true
-}
-
 export interface ConnectSlotsOptions {
   requestedId?: LinkId
-  /** Runs once the connection is accepted, immediately before it commits. */
   beforeCommit?: () => void
-}
-
-export function connect(
-  node: LGraphNode,
-  slot: number | string,
-  target_node: LGraphNode | NodeId | number | null,
-  target_slot: number | string,
-  afterRerouteId?: RerouteId,
-  options?: { requestedId: LinkId }
-): LLink | null {
-  let targetIndex: number | null
-
-  const { graph, outputs } = node
-  if (!graph) {
-    console.error(
-      "Connect: Error, node doesn't belong to any graph. Nodes must be added first to a graph before connecting them."
-    )
-    return null
-  }
-
-  const outputIndex =
-    typeof slot === 'string' ? node.findOutputSlot(slot) : slot
-  if (typeof slot === 'string') {
-    if (outputIndex == -1) {
-      if (LiteGraph.debug)
-        console.error(`Connect: Error, no slot of name ${outputIndex}`)
-      return null
-    }
-  } else if (outputIndex >= outputs.length) {
-    if (LiteGraph.debug) console.error('Connect: Error, slot number not found')
-    return null
-  }
-
-  const targetId =
-    typeof target_node === 'number'
-      ? toNodeId(target_node)
-      : typeof target_node === 'string'
-        ? target_node
-        : null
-  const targetNode =
-    typeof target_node === 'object' ? target_node : graph.getNodeById(targetId)
-  if (!targetNode) {
-    if (!shouldReportMissingTarget(graph, String(targetId))) return null
-    reportError(
-      new Error(
-        targetId === null
-          ? 'Connect: target node is null'
-          : `Connect: no node with id ${targetId} in this graph`
-      ),
-      {
-        errorType: 'error_connecting_node',
-        surface: 'graph',
-        context: { sourceNodeId: node.id, targetNodeId: targetId }
-      }
-    )
-    return null
-  }
-
-  if (targetNode == node) return null
-
-  if (typeof target_slot === 'string') {
-    targetIndex = targetNode.findInputSlot(target_slot)
-    if (targetIndex == -1) {
-      if (LiteGraph.debug)
-        console.error(`Connect: Error, no slot of name ${targetIndex}`)
-      return null
-    }
-  } else if (target_slot === LiteGraph.EVENT) {
-    if (LiteGraph.do_add_triggers_slots) {
-      targetNode.changeMode(LGraphEventMode.ON_TRIGGER)
-      targetIndex = targetNode.findInputSlot('onTrigger')
-    } else {
-      return null
-    }
-  } else if (typeof target_slot === 'number') {
-    targetIndex = target_slot
-  } else {
-    targetIndex = 0
-  }
-
-  if (targetNode.onBeforeConnectInput) {
-    const requestedIndex = targetNode.onBeforeConnectInput(
-      targetIndex,
-      target_slot
-    )
-    targetIndex = typeof requestedIndex === 'number' ? requestedIndex : null
-  }
-
-  if (targetIndex === null || targetIndex >= targetNode.inputs.length) {
-    if (LiteGraph.debug) console.error('Connect: Error, slot number not found')
-    return null
-  }
-
-  const input = targetNode.inputs[targetIndex]
-  const output = legacyArrayItem(outputs, outputIndex)
-
-  if (!output) return null
-
-  const replacesEventLink =
-    output.type === LiteGraph.EVENT &&
-    !LiteGraph.allow_multi_output_for_events &&
-    outputHasLinks(graph, node.id, outputIndex)
-
-  const link = node.connectSlots(output, targetNode, input, afterRerouteId, {
-    ...options,
-    beforeCommit: replacesEventLink
-      ? () => {
-          graph.beforeChange()
-          node.disconnectOutput(outputIndex)
-        }
-      : undefined
-  })
-  return link ?? null
 }
 
 export function connectFloatingReroute(
@@ -275,8 +145,6 @@ export function connectSlots(
 
   if (options?.beforeCommit) {
     options.beforeCommit()
-    // The callback may have removed either endpoint or changed a slot's type
-    // in place, so re-check the live facts the earlier validation relied on.
     if (
       outputNode.graph !== graph ||
       inputNode.graph !== graph ||
