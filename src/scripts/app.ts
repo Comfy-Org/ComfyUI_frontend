@@ -1,5 +1,5 @@
 import { insertItems } from '@/core/graph/clipboard/graphTransfer'
-import { useEventListener, useResizeObserver } from '@vueuse/core'
+import { useEventListener } from '@vueuse/core'
 import _ from 'es-toolkit/compat'
 import { reactive, unref, shallowRef } from 'vue'
 
@@ -12,6 +12,7 @@ import {
   applyViewport,
   measureViewportFromElement
 } from '@/renderer/core/canvas/canvasViewport'
+import { useCanvasResize } from '@/renderer/core/canvas/useCanvasResize'
 import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
 import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 
@@ -1147,6 +1148,15 @@ export class ComfyApp implements IComfyApp {
     return isOwnedByWorkflow(current) ? this.createRootGraph() : current
   }
 
+  private canvasResize?: { canvas: HTMLCanvasElement; stop?: () => void }
+
+  /** Stops re-measuring `canvas`, unless a later setup already replaced it. */
+  disposeCanvasResize(canvas: HTMLCanvasElement) {
+    if (this.canvasResize?.canvas !== canvas) return
+    this.canvasResize.stop?.()
+    this.canvasResize = undefined
+  }
+
   /**
    * Set up the app on the page
    */
@@ -1157,6 +1167,9 @@ export class ComfyApp implements IComfyApp {
     this.bodyBottom = document.getElementById('comfyui-body-bottom')!
     this.canvasContainer = document.getElementById('graph-canvas-container')!
 
+    this.canvasResize?.stop?.()
+    const owner = { canvas: canvasEl }
+    this.canvasResize = owner
     this.canvasElRef.value = canvasEl
 
     const defaultWorkflowReady = initDefaultWorkflow()
@@ -1164,6 +1177,8 @@ export class ComfyApp implements IComfyApp {
     await bootstrapTracer.settle('bootstrap/sync-workflows', () =>
       useWorkspaceStore().workflow.syncWorkflows()
     )
+
+    if (this.canvasResize !== owner) return
 
     this.addProcessKeyHandler()
     this.addConfigureHandler()
@@ -1225,11 +1240,10 @@ export class ComfyApp implements IComfyApp {
       }
     )
 
-    useResizeObserver(this.canvasElRef, ([canvasEl]) => {
-      if (canvasEl.target instanceof HTMLCanvasElement) {
-        this.resizeCanvas(canvasEl.target)
-      }
-    })
+    if (this.canvasResize !== owner) return
+    this.canvasResize.stop = useCanvasResize(this.canvasElRef, (el) =>
+      this.resizeCanvas(el)
+    )
 
     await useSettingStore().activateExtensionSettingCallbacks()
 

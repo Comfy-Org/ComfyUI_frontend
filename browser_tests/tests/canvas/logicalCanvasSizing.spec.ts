@@ -62,5 +62,32 @@ test.describe(
 
       expectDevicePixelBackingStore(await readCanvasBox(comfyPage.page), DPR)
     })
+
+    test('re-measures the backing store when display scaling changes at the same CSS size', async ({
+      comfyPage
+    }) => {
+      const { page } = comfyPage
+      const nextDpr = 1.5
+      const before = await readCanvasBox(page)
+      const viewport = page.viewportSize()!
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: viewport.width,
+        height: viewport.height,
+        deviceScaleFactor: nextDpr,
+        mobile: false
+      })
+
+      await expect
+        .poll(() => page.evaluate(() => window.devicePixelRatio))
+        .toBe(nextDpr)
+      await expect(async () => {
+        expectDevicePixelBackingStore(await readCanvasBox(page), nextDpr)
+      }).toPass({ timeout: 5_000 })
+      const after = await readCanvasBox(page)
+      expect(after.layoutWidth).toBeCloseTo(before.layoutWidth, 0)
+      expect(after.layoutHeight).toBeCloseTo(before.layoutHeight, 0)
+      expect(await page.evaluate(() => window.app!.canvas.dpr)).toBe(nextDpr)
+    })
   }
 )
