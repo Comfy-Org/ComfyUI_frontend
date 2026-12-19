@@ -40,6 +40,7 @@ const MIME_TYPE_PATTERN =
   /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+\/[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
 const UPLOAD_ERROR_CODE_PATTERN = /^[a-z0-9_.-]{1,64}$/i
 const MAX_UPLOAD_ERROR_DETAIL_LENGTH = 120
+const ERROR_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]{0,63}$/
 const REDACTED_UPLOAD_ERROR_WORD = '<redacted>'
 
 interface UploadResult {
@@ -169,6 +170,13 @@ function uploadErrorDetail(
       isIdentifyingWord(word) ? REDACTED_UPLOAD_ERROR_WORD : word
     )
   return words.join(' ').slice(0, MAX_UPLOAD_ERROR_DETAIL_LENGTH) || undefined
+}
+
+/** Class name only, never the message: messages can carry file paths. */
+function uploadErrorName(cause: unknown): string {
+  if (!(cause instanceof Error) && !(cause instanceof DOMException))
+    return cause === null ? 'null' : typeof cause
+  return ERROR_NAME_PATTERN.test(cause.name) ? cause.name : 'unnamed'
 }
 
 function definedTags(
@@ -341,7 +349,10 @@ export function useAttachment(options: UseAttachmentOptions) {
     if (cause instanceof TimeoutError) return 'timeout'
     if (cause instanceof DOMException && cause.name === 'AbortError')
       return 'aborted'
-    if (cause instanceof DOMException && cause.name === 'NotReadableError')
+    if (
+      cause instanceof DOMException &&
+      (cause.name === 'NotReadableError' || cause.name === 'NotFoundError')
+    )
       return 'file_unreadable'
     if (cause instanceof TypeError) return 'network'
     return 'unknown'
@@ -380,6 +391,9 @@ export function useAttachment(options: UseAttachmentOptions) {
           feature_flag_state: 'enabled',
           project_context: 'agent_composer',
           upload_failure_cause: failureCause,
+          ...(failureCause === 'unknown' && {
+            upload_error_name: uploadErrorName(cause)
+          }),
           file_type: telemetryFileType(file.type),
           file_size_bytes: file.size ?? -1,
           ...definedTags({
