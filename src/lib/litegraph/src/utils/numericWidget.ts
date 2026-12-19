@@ -1,5 +1,6 @@
 import {
   decimalPlaces,
+  decimalUnit,
   roundToMultiple,
   significantFractionDigits
 } from '@/utils/mathUtil'
@@ -64,7 +65,14 @@ export function snapSteppedValue(
       ? 0
       : decimalPlaces(Number(stepSize.toPrecision(SIGNIFICANT_DIGITS)))
   if (declared === undefined && stepPlaces === 0) return value
-  return Number(value.toFixed(Math.max(declared ?? 0, stepPlaces)))
+  const places = Math.max(declared ?? 0, stepPlaces)
+  const fixed = Number(value.toFixed(places))
+  if (fixed === value || !Number.isFinite(value)) return fixed
+  // Match toFixed's ties away from zero, using the decimal step result.
+  return (
+    Math.sign(value) *
+    roundToMultiple(Math.abs(value), decimalUnit(places), places)
+  )
 }
 
 const numberFormats = new Map<string, Intl.NumberFormat>()
