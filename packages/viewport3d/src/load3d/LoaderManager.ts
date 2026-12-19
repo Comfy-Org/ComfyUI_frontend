@@ -212,8 +212,13 @@ export class LoaderManager implements LoaderManagerInterface {
     if (loadId !== this.currentLoadId) return 'cancelled'
     this.eventManager.emitEvent('modelLoadingEnd', null)
     if (options?.silent) throw error
+    if (isNotFoundError(error)) {
+      // A missing file is an expected outcome (deleted or stale output), not a bug.
+      console.warn('Model file not found:', error)
+      return 'not-found'
+    }
     console.error('Error loading model:', error)
-    return isNotFoundError(error) ? 'not-found' : 'failed'
+    return 'failed'
   }
 
   private disposeLoadResult(
