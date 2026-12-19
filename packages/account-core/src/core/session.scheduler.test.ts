@@ -19,6 +19,10 @@ import {
 import { createSessionClient } from './session'
 import { DEFAULT_BUFFER_MS } from './refreshScheduler'
 
+const ONE_RETRY_INTERVAL_MS = 5_000
+const THREE_RETRY_BACKOFFS_MS = ONE_RETRY_INTERVAL_MS * (1 + 2 + 4)
+const EXPIRES_INSIDE_REFRESH_BUFFER_MS = 60_000
+
 function makeClient(
   overrides: Partial<SessionClientOptions> = {},
   identity?: AccountIdentity
@@ -112,7 +116,7 @@ describe('opt-in refresh scheduler', () => {
     })
 
     await vi.advanceTimersByTimeAsync(NINETY_MINUTES_MS - DEFAULT_BUFFER_MS)
-    await vi.advanceTimersByTimeAsync(35_000 + 10)
+    await vi.advanceTimersByTimeAsync(THREE_RETRY_BACKOFFS_MS + 10)
     expect(
       fetchImpl,
       'one scheduled attempt plus three capped retries, then the chain must stop'
@@ -140,7 +144,9 @@ describe('opt-in refresh scheduler', () => {
           JSON.stringify({
             token: 'short-jwt',
             permissions: [],
-            expires_at: new Date(Date.now() + 60_000).toISOString(),
+            expires_at: new Date(
+              Date.now() + EXPIRES_INSIDE_REFRESH_BUFFER_MS
+            ).toISOString(),
             user_id: 'uid-1',
             workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
             role: 'owner'
@@ -804,7 +810,7 @@ describe('cross-tab refresh coordination', () => {
     const fetchImpl = vi.fn<typeof fetch>(async () =>
       mintResponse(`jwt-${(minted += 1)}`)
     )
-    const port: CrossTabRefreshPort = {
+    const uncontendedLockGrantingSynchronously: CrossTabRefreshPort = {
       requestLeadership: (_key, onAcquired) => {
         onAcquired()
         return vi.fn()
@@ -817,7 +823,7 @@ describe('cross-tab refresh coordination', () => {
       {
         fetchImpl,
         refreshScheduler: {
-          crossTab: { port },
+          crossTab: { port: uncontendedLockGrantingSynchronously },
           onScheduledOutcome: (report) => outcomes.push(report.outcome)
         }
       },
@@ -902,12 +908,15 @@ describe('cross-tab refresh coordination', () => {
       expect(client.getToken()).toBe('jwt-1')
     })
     await vi.advanceTimersByTimeAsync(NINETY_MINUTES_MS - DEFAULT_BUFFER_MS)
-    await vi.advanceTimersByTimeAsync(35_000 + 10)
-    expect(fetchImpl).toHaveBeenCalledTimes(5)
-    expect(client.getToken()).toBe('jwt-1')
+    await vi.advanceTimersByTimeAsync(THREE_RETRY_BACKOFFS_MS + 10)
+    expect(
+      fetchImpl,
+      'the refresh point plus three retries leave the chain dead'
+    ).toHaveBeenCalledTimes(5)
+    expect(client.getToken(), 'the token still has minutes on it').toBe('jwt-1')
 
     tab.grantLeadership()
-    await vi.advanceTimersByTimeAsync(5_000 + 10)
+    await vi.advanceTimersByTimeAsync(ONE_RETRY_INTERVAL_MS + 10)
 
     expect(
       client.getToken(),
@@ -946,7 +955,7 @@ describe('cross-tab refresh coordination', () => {
     })
     tab.grantLeadership()
     await vi.advanceTimersByTimeAsync(NINETY_MINUTES_MS - DEFAULT_BUFFER_MS)
-    await vi.advanceTimersByTimeAsync(35_000 + 10)
+    await vi.advanceTimersByTimeAsync(THREE_RETRY_BACKOFFS_MS + 10)
     expect(fetchImpl).toHaveBeenCalledTimes(5)
 
     expect(
@@ -974,7 +983,7 @@ describe('cross-tab refresh coordination', () => {
       .fn<typeof fetch>()
       .mockImplementationOnce(async () => mintResponse('jwt-1'))
       .mockImplementation(async () => new Response('{}', { status: 503 }))
-    const port: CrossTabRefreshPort = {
+    const singleTabRegrantedAtOnce: CrossTabRefreshPort = {
       requestLeadership: (_key, onAcquired) => {
         onAcquired()
         return () => undefined
@@ -987,7 +996,7 @@ describe('cross-tab refresh coordination', () => {
       {
         fetchImpl,
         refreshScheduler: {
-          crossTab: { port },
+          crossTab: { port: singleTabRegrantedAtOnce },
           onScheduledOutcome: (report) => outcomes.push(report.outcome)
         }
       },

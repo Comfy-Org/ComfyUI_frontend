@@ -42,7 +42,10 @@ describe('Assets browser recognizes every Load3D-uploadable format', () => {
   it.for([...SUPPORTED_EXTENSIONS])(
     'classifies %s uploads as 3D media',
     (ext) => {
-      expect(getMediaTypeFromFilename(`model${ext}`)).toBe('3D')
+      expect(
+        getMediaTypeFromFilename(`model${ext}`),
+        'a Load3D format the Assets browser tags as other gets no 3D preview'
+      ).toBe('3D')
     }
   )
 })

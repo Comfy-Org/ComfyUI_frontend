@@ -98,13 +98,13 @@ const gradientBackground = computed(() => {
 
   const midStop = effectiveHardness * 100
   const outerStop = 100
-  const fadeMidStop = midStop + (outerStop - midStop) * 0.5
+  const squaredFalloffMidStop = midStop + (outerStop - midStop) * 0.5
 
   return `radial-gradient(
     circle,
     rgba(255, 0, 0, 0.5) 0%,
     rgba(255, 0, 0, 0.5) ${midStop}%,
-    rgba(255, 0, 0, 0.125) ${fadeMidStop}%,
+    rgba(255, 0, 0, 0.125) ${squaredFalloffMidStop}%,
     rgba(255, 0, 0, 0) ${outerStop}%
   )`
 })

@@ -450,7 +450,7 @@ end_header
       expect(result!.positions[lastIdx + 2]).toBeCloseTo((vertexCount - 1) * 3)
     })
 
-    it('should handle partial color properties', () => {
+    it('should parse positions but no colors when only red is declared', () => {
       const ply = `ply
 format ascii 1.0
 element vertex 1
@@ -466,6 +466,10 @@ end_header
 
       expect(result).not.toBeNull()
       expect(result!.positions[0]).toBeCloseTo(1.0)
+      expect(
+        Array.from(result!.colors ?? []),
+        'green and blue indices are -1, so no color is parsed'
+      ).toEqual([0, 0, 0])
     })
 
     it('should handle double property type', () => {

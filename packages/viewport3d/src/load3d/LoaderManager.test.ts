@@ -465,13 +465,19 @@ describe('LoaderManager', () => {
 
       await lm.loadModel('api/view?filename=scan.ply')
 
-      expect(splatLoad).toHaveBeenCalledWith(
+      expect(
+        splatLoad,
+        'the adapter receives a memoized fetchBytes function, not the bytes'
+      ).toHaveBeenCalledWith(
         expect.anything(),
         expect.any(String),
         'scan.ply',
         expect.any(Function)
       )
-      expect(fetchModelData).toHaveBeenCalledTimes(1)
+      expect(
+        fetchModelData,
+        'matches() fetched once and load() reused the cached promise'
+      ).toHaveBeenCalledTimes(1)
     })
 
     it('forwards the caller signal to model data fetches', async () => {

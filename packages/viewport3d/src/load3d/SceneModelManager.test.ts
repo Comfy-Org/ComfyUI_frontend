@@ -401,7 +401,9 @@ describe('SceneModelManager', () => {
       expect(spy).toHaveBeenCalledWith('original')
       expect(spy).toHaveBeenCalledWith('wireframe')
       const mesh = model.children[0] as THREE.Mesh
-      expect(mesh.material).toBe(manager.occluderMaterial)
+      expect(mesh.material, 'the mesh ends up showing the wireframe mode').toBe(
+        manager.occluderMaterial
+      )
       expect(quadWireframeOf(mesh)).toBeDefined()
     })
 
@@ -414,10 +416,16 @@ describe('SceneModelManager', () => {
       manager.materialMode = 'wireframe'
       await manager.setupModel(model)
 
-      expect(manager.originalMaterials.get(mesh)).toBe(originalMat)
+      expect(
+        manager.originalMaterials.get(mesh),
+        'the snapshot holds the pre-mutation material'
+      ).toBe(originalMat)
 
       manager.setMaterialMode('original')
-      expect(mesh.material).toBe(originalMat)
+      expect(
+        mesh.material,
+        'restoring original gives back the true original, not wireframe'
+      ).toBe(originalMat)
     })
 
     it('applies current up direction if not original', async () => {
@@ -1033,7 +1041,10 @@ describe('SceneModelManager', () => {
 
       manager.fitToViewer()
 
-      expect(model.rotation.x).toBeCloseTo(-Math.PI / 2)
+      expect(
+        model.rotation.x,
+        '+z up is applied to the post-fit (0,0,0) base rotation'
+      ).toBeCloseTo(-Math.PI / 2)
       expect(eventManager.emitEvent).toHaveBeenCalledWith(
         'upDirectionChange',
         '+z'
@@ -1072,12 +1083,16 @@ describe('SceneModelManager', () => {
       await manager.setupModel(model)
 
       manager.setUpDirection('+x')
-      manager.originalRotation = new THREE.Euler(0.5, 0.3, 0.1)
+      const staleNonZeroPreFitRotation = new THREE.Euler(0.5, 0.3, 0.1)
+      manager.originalRotation = staleNonZeroPreFitRotation
 
       manager.fitToViewer()
 
       expect(model.rotation.x).toBeCloseTo(0)
-      expect(model.rotation.z).toBeCloseTo(-Math.PI / 2)
+      expect(
+        model.rotation.z,
+        '+x up is applied to the (0,0,0) post-fit base, not compounded with the stale pre-fit rotation'
+      ).toBeCloseTo(-Math.PI / 2)
     })
   })
 

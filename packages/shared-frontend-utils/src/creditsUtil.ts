@@ -120,7 +120,13 @@ export const formatUsdFromCents = ({
     numberOptions
   })
 
+const CREDIT_PURCHASE_MIN_USD = 1
+const CREDIT_PURCHASE_MAX_USD = 1000
+
 export const clampUsd = (value: number): number => {
   if (Number.isNaN(value)) return 0
-  return Math.min(1000, Math.max(1, value))
+  return Math.min(
+    CREDIT_PURCHASE_MAX_USD,
+    Math.max(CREDIT_PURCHASE_MIN_USD, value)
+  )
 }

@@ -21,7 +21,7 @@ export function catmullRomSpline(
 
   const tInterp = t1 + (t2 - t1) * t
 
-  const interp = (
+  const interpolateGuardingCoincidentKnots = (
     pA: Point,
     pB: Point,
     tA: number,
@@ -33,16 +33,22 @@ export function catmullRomSpline(
     return add(mul(pA, 1 - k), mul(pB, k))
   }
 
-  const A1 = interp(p0, p1, t0, t1, tInterp)
-  const A2 = interp(p1, p2, t1, t2, tInterp)
-  const A3 = interp(p2, p3, t2, t3, tInterp)
+  const A1 = interpolateGuardingCoincidentKnots(p0, p1, t0, t1, tInterp)
+  const A2 = interpolateGuardingCoincidentKnots(p1, p2, t1, t2, tInterp)
+  const A3 = interpolateGuardingCoincidentKnots(p2, p3, t2, t3, tInterp)
 
-  const B1 = interp(A1, A2, t0, t2, tInterp)
-  const B2 = interp(A2, A3, t1, t3, tInterp)
+  const B1 = interpolateGuardingCoincidentKnots(A1, A2, t0, t2, tInterp)
+  const B2 = interpolateGuardingCoincidentKnots(A2, A3, t1, t3, tInterp)
 
-  const C = interp(B1, B2, t1, t2, tInterp)
+  const barryGoldmanPyramidApex = interpolateGuardingCoincidentKnots(
+    B1,
+    B2,
+    t1,
+    t2,
+    tInterp
+  )
 
-  return C
+  return barryGoldmanPyramidApex
 }
 
 function add(p1: Point, p2: Point): Point {
@@ -56,13 +62,14 @@ function mul(p: Point, s: number): Point {
 export function resampleSegment(
   points: Point[],
   spacing: number,
-  startOffset: number
+  distanceBeforeFirstSample: number
 ): { points: Point[]; remainder: number } {
-  if (points.length === 0) return { points: [], remainder: startOffset }
+  if (points.length === 0)
+    return { points: [], remainder: distanceBeforeFirstSample }
 
   const result: Point[] = []
   let currentDist = 0
-  let nextSampleDist = startOffset
+  let nextSampleDist = distanceBeforeFirstSample
 
   for (let i = 0; i < points.length - 1; i++) {
     const p1 = points[i]

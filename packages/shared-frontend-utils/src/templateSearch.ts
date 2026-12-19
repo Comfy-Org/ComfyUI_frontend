@@ -43,11 +43,15 @@ function cjkGrams(word: string): string[] {
   return grams
 }
 
+function isPureCjkRun(word: string): boolean {
+  return CJK.test(word) && !/[a-z0-9]/.test(word)
+}
+
 export function tokenize(text: string): string[] {
   const tokens = new Set<string>()
   for (const word of text.toLowerCase().split(/\s+/).filter(Boolean)) {
     for (const gram of cjkGrams(word)) tokens.add(gram)
-    if (CJK.test(word) && !/[a-z0-9]/.test(word)) continue
+    if (isPureCjkRun(word)) continue
     tokens.add(word)
     for (const part of word.split(/[-_]/)) {
       if (part) tokens.add(part)

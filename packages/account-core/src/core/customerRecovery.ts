@@ -32,7 +32,7 @@ export interface CustomerRecoveryDeps {
   readonly identityUnchanged?: () => boolean
 }
 
-async function retryAfterCustomerRecovery(
+async function retryOnceAfterCustomerRecovery(
   response: Response,
   deps: CustomerRecoveryDeps
 ): Promise<Response> {
@@ -78,5 +78,5 @@ export async function fetchWithCustomerRecovery(
 ): Promise<Response> {
   const response = await deps.request()
   if (!isCustomerEndpoint(input, deps.base)) return response
-  return retryAfterCustomerRecovery(response, deps)
+  return retryOnceAfterCustomerRecovery(response, deps)
 }

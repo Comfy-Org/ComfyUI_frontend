@@ -12,9 +12,11 @@ import {
 const QUAD_VERTS = new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1])
 const QUAD_INDICES = new Uint16Array([0, 1, 2, 0, 2, 3])
 
-const UNIFORM_SIZE = 48
+const UNIFORM_BYTES_ALIGNED_TO_16 = 48
 const STROKE_STRIDE = d.sizeOf(StrokePoint)
 const MAX_STROKES = 10000
+const UNIFORM_PADDING_F32_SLOT = 5
+const READBACK_WORKGROUP_EDGE = 8
 
 const INSTANCE_POSITION_ATTRIBUTE: GPUVertexAttribute = {
   shaderLocation: 1,
@@ -95,7 +97,7 @@ export class GPUBrushRenderer {
     })
 
     this.uniformBuffer = device.createBuffer({
-      size: UNIFORM_SIZE,
+      size: UNIFORM_BYTES_ALIGNED_TO_16,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
     })
 
@@ -466,7 +468,7 @@ export class GPUBrushRenderer {
   ) {
     if (!this.currentStrokeTexture) return
 
-    const buffer = new ArrayBuffer(UNIFORM_SIZE)
+    const buffer = new ArrayBuffer(UNIFORM_BYTES_ALIGNED_TO_16)
     const f32 = new Float32Array(buffer)
     const u32 = new Uint32Array(buffer)
 
@@ -475,7 +477,7 @@ export class GPUBrushRenderer {
     f32[2] = settings.color[2]
     f32[3] = settings.opacity
     f32[4] = settings.hardness
-    f32[5] = 0
+    f32[UNIFORM_PADDING_F32_SLOT] = 0
     f32[6] = settings.screenSize[0]
     f32[7] = settings.screenSize[1]
     u32[8] = settings.brushShape
@@ -543,7 +545,7 @@ export class GPUBrushRenderer {
   ) {
     if (points.length === 0) return
 
-    const buffer = new ArrayBuffer(UNIFORM_SIZE)
+    const buffer = new ArrayBuffer(UNIFORM_BYTES_ALIGNED_TO_16)
     const f32 = new Float32Array(buffer)
     const u32 = new Uint32Array(buffer)
 
@@ -552,7 +554,7 @@ export class GPUBrushRenderer {
     f32[2] = settings.color[2]
     f32[3] = settings.opacity
     f32[4] = settings.hardness
-    f32[5] = 0
+    f32[UNIFORM_PADDING_F32_SLOT] = 0
     f32[6] = settings.width
     f32[7] = settings.height
     u32[8] = settings.brushShape
@@ -654,7 +656,7 @@ export class GPUBrushRenderer {
     }
 
     if (this.currentStrokeTexture) {
-      const buffer = new ArrayBuffer(UNIFORM_SIZE)
+      const buffer = new ArrayBuffer(UNIFORM_BYTES_ALIGNED_TO_16)
       const f32 = new Float32Array(buffer)
       const u32 = new Uint32Array(buffer)
 
@@ -663,7 +665,7 @@ export class GPUBrushRenderer {
       f32[2] = settings.color[2]
       f32[3] = settings.opacity
       f32[4] = settings.hardness
-      f32[5] = 0
+      f32[UNIFORM_PADDING_F32_SLOT] = 0
       f32[6] = settings.screenSize[0]
       f32[7] = settings.screenSize[1]
       u32[8] = settings.brushShape
@@ -741,7 +743,10 @@ export class GPUBrushRenderer {
 
     const width = texture.width
     const height = texture.height
-    pass.dispatchWorkgroups(Math.ceil(width / 8), Math.ceil(height / 8))
+    pass.dispatchWorkgroups(
+      Math.ceil(width / READBACK_WORKGROUP_EDGE),
+      Math.ceil(height / READBACK_WORKGROUP_EDGE)
+    )
     pass.end()
 
     this.device.queue.submit([encoder.finish()])

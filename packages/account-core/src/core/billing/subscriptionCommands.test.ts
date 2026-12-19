@@ -1529,7 +1529,10 @@ describe('createBillingCommands', () => {
 
         const result = await h.commands.subscribe(PLAN)
 
-        expect(result).toEqual({
+        expect(
+          result,
+          'the pending operation names no plan, so joining it would report a plan the caller never asked for as this success'
+        ).toEqual({
           status: 'error',
           code: 'OPERATION_ALREADY_PENDING'
         })

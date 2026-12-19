@@ -9,12 +9,15 @@ export interface CredentialStorage {
   clear: () => void
 }
 
+const TOKEN_THAT_CAN_AUTHORIZE = z.string().min(1)
+const EXPIRY_THAT_CAN_LAPSE = z.number().finite()
+
 const CachedCredentialSchema = CredentialResponseSchema.omit({
   expires_at: true,
   user_id: true
 }).extend({
-  token: z.string().min(1),
-  expiresAt: z.number().finite(),
+  token: TOKEN_THAT_CAN_AUTHORIZE,
+  expiresAt: EXPIRY_THAT_CAN_LAPSE,
   uid: z.string(),
   target: z.string().optional()
 })

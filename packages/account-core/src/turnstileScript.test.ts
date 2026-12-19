@@ -112,7 +112,7 @@ describe('loadTurnstile', () => {
     await vi.advanceTimersByTimeAsync(50)
 
     await expect(promise).resolves.toBe(api)
-    expect(scriptEl()).not.toBeNull()
+    expect(scriptEl(), 'the tag stays in place on success').not.toBeNull()
   })
 
   it('rejects and clears the cache when the global never appears after load (poll timeout)', async () => {
@@ -124,7 +124,10 @@ describe('loadTurnstile', () => {
     await vi.advanceTimersByTimeAsync(10_000)
 
     await expect(promise).rejects.toThrow(/timed out/i)
-    expect(scriptEl()).toBeNull()
+    expect(
+      scriptEl(),
+      'the dead tag is removed so a later retry starts clean'
+    ).toBeNull()
     const retry = loadTurnstile()
     expect(retry).not.toBe(promise)
     retry.catch(() => {})

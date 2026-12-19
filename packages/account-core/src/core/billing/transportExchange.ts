@@ -74,7 +74,7 @@ async function shapeResponse(
       status: 'ok',
       value: {
         httpStatus: response.status,
-        body: await readBody(response),
+        body: await readJsonBodyOrUndefined(response),
         header
       }
     }
@@ -89,7 +89,7 @@ async function shapeResponse(
   }
 }
 
-async function readBody(response: Response): Promise<unknown> {
+async function readJsonBodyOrUndefined(response: Response): Promise<unknown> {
   const text = await response.text()
   if (text === '') return undefined
   try {

@@ -29,7 +29,7 @@ describe('Button', () => {
     expect(onClick).toHaveBeenCalledTimes(1)
   })
 
-  it('marks the button busy and disabled while loading', () => {
+  it('marks the button busy and disabled while loading, still announced by its label', () => {
     render(Button, {
       props: { loading: true },
       slots: { default: 'Submit' }

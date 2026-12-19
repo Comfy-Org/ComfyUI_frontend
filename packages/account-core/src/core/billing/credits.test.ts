@@ -49,7 +49,7 @@ describe('createCreditsReader', () => {
     })
   })
 
-  it('keeps the balance in micros rather than converting it', async () => {
+  it('keeps the balance in micros, so no precision or currency minor unit is lost before the host formats it', async () => {
     const { scopeSource } = fakeSession()
     const { transport } = fakeTransport([httpOk(BALANCE)])
 

@@ -41,7 +41,7 @@ function closeTo(received: readonly number[], expected: readonly number[]) {
 }
 
 describe('computeCameraFromMatrices', () => {
-  it('places camera at origin when extrinsics are identity', () => {
+  it('places camera at origin looking down three.js -Z (OpenCV +Z after the 180° X rotation) when extrinsics are identity', () => {
     const result = computeCameraFromMatrices(
       extrinsics(IDENTITY_R, [0, 0, 0]),
       intrinsics(500, 500, 320, 240)
@@ -51,7 +51,7 @@ describe('computeCameraFromMatrices', () => {
     closeTo(result.target, [0, 0, -1])
   })
 
-  it('computes position as -R^T * t for a pure-translation extrinsic (Z flipped to three.js)', () => {
+  it('computes position as -R^T * t and the target one unit ahead for a pure-translation extrinsic (Z flipped to three.js)', () => {
     const result = computeCameraFromMatrices(
       extrinsics(IDENTITY_R, [0, 0, -5]),
       intrinsics(500, 500, 320, 240)
@@ -61,7 +61,7 @@ describe('computeCameraFromMatrices', () => {
     closeTo(result.target, [0, 0, -6])
   })
 
-  it('rotates forward direction using the third row of R', () => {
+  it('rotates forward direction using the third row of R, keeping +X unflipped', () => {
     const r = [
       [0, 0, -1],
       [0, 1, 0],
@@ -92,7 +92,10 @@ describe('computeCameraFromMatrices', () => {
       intrinsics(500, 500, 320, 250)
     )
 
-    expect(result.fovYDegrees).toBeCloseTo(53.1301023542, 6)
+    expect(result.fovYDegrees).toBeCloseTo(
+      (2 * Math.atan(250 / 500) * 180) / Math.PI,
+      6
+    )
   })
 
   it('throws when extrinsics is not 4x4', () => {

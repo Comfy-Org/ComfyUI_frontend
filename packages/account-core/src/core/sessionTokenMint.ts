@@ -148,7 +148,7 @@ export function createSessionTokenMint({
   timeoutMs
 }: SessionTokenMintOptions): SessionTokenMint {
   const tokenUrl = `${apiBaseUrl.replace(/\/+$/, '')}/auth/token`
-  const cache = new Map<
+  const cachedByWorkspace = new Map<
     string | undefined,
     { readonly credential: AccountCredential; readonly expiry: Deadline }
   >()
@@ -162,7 +162,7 @@ export function createSessionTokenMint({
     if (cacheOwner === userId) return
     cacheOwner = userId
     ownerGeneration += 1
-    cache.clear()
+    cachedByWorkspace.clear()
     inFlight.clear()
     rateLimit = undefined
   }
@@ -248,10 +248,13 @@ export function createSessionTokenMint({
     if (result.status === 'ok') {
       const expiry = expiries.get(result.credential)
       if (expiry)
-        cache.set(workspaceId, { credential: result.credential, expiry })
+        cachedByWorkspace.set(workspaceId, {
+          credential: result.credential,
+          expiry
+        })
       return
     }
-    if (result.httpStatus === 401) cache.clear()
+    if (result.httpStatus === 401) cachedByWorkspace.clear()
     if (result.retryAfterMs !== undefined) {
       rateLimit = {
         until: deadlineAfter(result.retryAfterMs, now()),
@@ -266,7 +269,7 @@ export function createSessionTokenMint({
     if (session === undefined) return failure('NO_SESSION')
     const userId = session.user.id
 
-    const cached = cache.get(workspaceId)
+    const cached = cachedByWorkspace.get(workspaceId)
     if (
       cached &&
       !clocksDivergedSince(cached.expiry, now()) &&
@@ -294,7 +297,7 @@ export function createSessionTokenMint({
   }
 
   function remint(workspaceId?: string): Promise<SessionTokenResult> {
-    if (!inFlight.has(workspaceId)) cache.delete(workspaceId)
+    if (!inFlight.has(workspaceId)) cachedByWorkspace.delete(workspaceId)
     return mint(workspaceId)
   }
 

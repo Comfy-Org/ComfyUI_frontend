@@ -131,7 +131,10 @@ describe('GPUBrushRenderer', () => {
 
   describe('constructor', () => {
     it('creates required GPU buffers', () => {
-      expect(device.createBuffer).toHaveBeenCalledTimes(4)
+      expect(
+        device.createBuffer,
+        'quad vertex, index, instance and uniform buffers'
+      ).toHaveBeenCalledTimes(4)
     })
 
     it('creates shader modules', () => {
@@ -143,8 +146,14 @@ describe('GPUBrushRenderer', () => {
     })
 
     it('creates all render and compute pipelines', () => {
-      expect(device.createRenderPipeline).toHaveBeenCalledTimes(7)
-      expect(device.createComputePipeline).toHaveBeenCalledTimes(1)
+      expect(
+        device.createRenderPipeline,
+        'render, accumulate, blit, composite, compositePreview, erase, erasePreview, in creation order'
+      ).toHaveBeenCalledTimes(7)
+      expect(
+        device.createComputePipeline,
+        'the readback pipeline'
+      ).toHaveBeenCalledTimes(1)
     })
 
     it('uses maximum blending for accumulated stroke coverage', () => {

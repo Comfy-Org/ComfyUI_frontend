@@ -233,7 +233,7 @@ describe('getCheckoutJourneyTelemetryEventName', () => {
   })
 
   it.for(Object.entries(CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE))(
-    'names %s after its own phase',
+    'names %s after its own phase, which the total Record cannot check for swapped values',
     ([phase, name]) => {
       expect(name).toBe(`billing.checkout.${phase}`)
 

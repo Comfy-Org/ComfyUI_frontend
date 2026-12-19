@@ -177,8 +177,14 @@ describe('runWatchedPopup', () => {
     popup.close()
     await vi.advanceTimersByTimeAsync(100)
 
-    expect(loaded.manager.onEvent(result('e1'))).toBe(true)
-    expect(firebaseOnEvent).not.toHaveBeenCalled()
+    expect(
+      loaded.manager.onEvent(result('e1')),
+      "acknowledged, so Firebase's handler page stops"
+    ).toBe(true)
+    expect(
+      firebaseOnEvent,
+      'never delivered, so no token exchange runs and no account is signed in'
+    ).not.toHaveBeenCalled()
     expect(onResumed).not.toHaveBeenCalled()
   })
 
@@ -467,7 +473,7 @@ describe('runWatchedPopup', () => {
     expect(onAbandoned).not.toHaveBeenCalled()
   })
 
-  it('watches nothing when the provider opens no window it can see', async () => {
+  it('watches nothing when the provider opens no window it can see, as an installed iOS web app opens it in a tab', async () => {
     const loaded = await load()
     const onAbandoned = vi.fn()
     const provider = {}

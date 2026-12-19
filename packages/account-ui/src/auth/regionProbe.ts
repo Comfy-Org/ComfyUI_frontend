@@ -4,7 +4,9 @@ const PROBE_TIMEOUT_MS = 2000
 
 const CHINA_LATENCY_MS = 150
 
-const UNRESOLVED_COUNTRIES = new Set(['XX', 'T1'])
+const UNKNOWN_COUNTRY = 'XX'
+const TOR_EXIT_COUNTRY = 'T1'
+const UNRESOLVED_COUNTRIES = new Set([UNKNOWN_COUNTRY, TOR_EXIT_COUNTRY])
 
 const parseTraceCountry = (body: string): string | undefined => {
   const country =

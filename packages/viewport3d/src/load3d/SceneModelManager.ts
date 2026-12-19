@@ -645,10 +645,7 @@ export class SceneModelManager implements ModelManagerInterface {
 
     model.position.set(-center.x, -scaledBox.min.y, -center.z)
 
-    this.originalRotation = null
-    if (this.currentUpDirection !== 'original') {
-      this.setUpDirection(this.currentUpDirection)
-    }
+    this.reapplyUpDirectionToFitResetRotation()
 
     const newBox = this.computeWorldBounds(model)
     const newSize = newBox.getSize(new THREE.Vector3())
@@ -656,6 +653,13 @@ export class SceneModelManager implements ModelManagerInterface {
 
     this.setupCamera(newSize, newCenter)
     this.setupGizmo(model)
+  }
+
+  private reapplyUpDirectionToFitResetRotation(): void {
+    this.originalRotation = null
+    if (this.currentUpDirection !== 'original') {
+      this.setUpDirection(this.currentUpDirection)
+    }
   }
 
   setOriginalModel(model: THREE.Object3D | THREE.BufferGeometry | GLTF): void {
