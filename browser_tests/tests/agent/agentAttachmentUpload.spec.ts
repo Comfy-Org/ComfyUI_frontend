@@ -1,4 +1,4 @@
-import { truncate, writeFile } from 'node:fs/promises'
+import { truncate, unlink, writeFile } from 'node:fs/promises'
 
 import { expect } from '@playwright/test'
 import type { Route } from '@playwright/test'
@@ -182,7 +182,7 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
   )
 
   test(
-    'an attachment gone since it was picked explains how to retry',
+    'an attachment deleted after it was picked explains how to retry',
     {
       annotation: {
         type: 'regression',
@@ -197,15 +197,23 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
       await agentPanel.open()
       await agentPanel.composer.fill(draft)
 
-      await comfyPage.page.evaluate((name) => {
-        const read = Blob.prototype.arrayBuffer
-        Blob.prototype.arrayBuffer = function (this: Blob) {
-          return this instanceof File && this.name === name
-            ? Promise.reject(new DOMException('gone', 'NotFoundError'))
-            : read.call(this)
-        }
-      }, fileName)
+      await agentPanel.fileInput.evaluate((input) => {
+        input.addEventListener(
+          'change',
+          (event) => event.stopImmediatePropagation(),
+          {
+            capture: true,
+            once: true
+          }
+        )
+      })
       await agentPanel.fileInput.setInputFiles(path)
+      const pickedSize = await agentPanel.fileInput.evaluate(
+        (input: HTMLInputElement) => input.files?.[0]?.size
+      )
+      expect(pickedSize).toBeGreaterThan(0)
+      await unlink(path)
+      await agentPanel.fileInput.dispatchEvent('change')
 
       await expect(
         comfyPage.toast.withText(
@@ -213,6 +221,22 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
         )
       ).toBeVisible()
       await expect(agentPanel.attachmentChip(fileName)).toHaveCount(0)
+      await expect(agentPanel.composer).toHaveText(draft)
+      await expect(agentPanel.sendButton).toBeEnabled()
+
+      const replacement = 'test_upload_image.png'
+      await comfyPage.page.route(
+        '**/api/upload/image',
+        (route) =>
+          route.fulfill({
+            json: { name: replacement, subfolder: '', type: 'input' }
+          }),
+        { times: 1 }
+      )
+      const uploaded = comfyPage.page.waitForResponse('**/api/upload/image')
+      await agentPanel.fileInput.setInputFiles(assetPath(replacement))
+      expect((await uploaded).ok()).toBe(true)
+      await expect(agentPanel.attachmentChip(replacement)).toBeVisible()
       await expect(agentPanel.composer).toHaveText(draft)
       await expect(agentPanel.sendButton).toBeEnabled()
     }

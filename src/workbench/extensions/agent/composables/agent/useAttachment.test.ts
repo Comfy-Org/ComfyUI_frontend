@@ -1306,6 +1306,16 @@ describe('useAttachment', () => {
       expectedName: 'string'
     },
     {
+      label: 'a customer identifier used as an error name',
+      cause: Object.assign(new Error('x'), { name: 'Customer_123' }),
+      expectedName: 'unnamed'
+    },
+    {
+      label: 'an error with a missing name',
+      cause: Object.assign(new Error('x'), { name: undefined }),
+      expectedName: 'unnamed'
+    },
+    {
       label: 'an error whose name is not a plain identifier',
       cause: Object.assign(new Error('x'), { name: '/Users/alice/x.png' }),
       expectedName: 'unnamed'
