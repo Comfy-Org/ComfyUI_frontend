@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest'
+import { assert, describe, expect, test, vi } from 'vitest'
 import { computed, effect, nextTick, stop, watch } from 'vue'
 
 import { LGraph, LGraphNode } from './litegraph'
@@ -109,7 +109,7 @@ describe('_setConcreteSlots', () => {
     node.arrange()
     const position = input.pos
     expect(position).toBeDefined()
-    if (!position) throw new Error('Expected widget-backed slot position')
+    assert.exists(position, 'Expected widget-backed slot position')
     expect(position[1]).toBe(widget.y + 10)
     expect(runs).toBe(2)
 
@@ -186,7 +186,7 @@ describe('widgets array reactivity', () => {
     expect(replacement.value).toBe(3)
     const replacementId = replacement.widgetId
     expect(replacementId).toBeDefined()
-    if (!replacementId) throw new Error('expected registered widget')
+    assert.exists(replacementId, 'expected registered widget')
     expect(useWidgetValueStore().getWidget(replacementId)?.value).toBe(3)
   })
 

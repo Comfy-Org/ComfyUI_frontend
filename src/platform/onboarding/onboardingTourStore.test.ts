@@ -767,7 +767,7 @@ describe('onboardingTourStore', () => {
     expect(shownCoachId(store.step)).toBe('inputs-list')
 
     const el = targets.get('inputs-list')
-    if (!el) throw new Error('no inputs target')
+    assert.exists(el, 'no inputs target')
     unregisterCoachmark('inputs-list', el)
     await nextTick()
 
@@ -791,7 +791,7 @@ describe('onboardingTourStore', () => {
     expect(shownCoachId(store.step)).toBe('inputs-list')
 
     const el = targets.get('inputs-list')
-    if (!el) throw new Error('no inputs target')
+    assert.exists(el, 'no inputs target')
     enterApp('graph', false)
     unregisterCoachmark('inputs-list', el)
     await nextTick()
@@ -895,9 +895,9 @@ describe('onboardingTourStore', () => {
     it('ends the tour when onEnter throws, rather than showing the step', async () => {
       registerAppModeTargets()
       const steps = tourDefinition('appMode')
-      if (!Array.isArray(steps)) throw new Error('appMode tour is not a list')
+      assert(Array.isArray(steps), 'appMode tour is not a list')
       const target = steps.find((s) => s.name === 'inputs')
-      if (!target) throw new Error('no inputs step')
+      assert.exists(target, 'no inputs step')
       const original = target.onEnter
       restoreOnEnter.push(() => {
         target.onEnter = original

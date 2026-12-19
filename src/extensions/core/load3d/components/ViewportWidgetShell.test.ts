@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 import { defineComponent, ref } from 'vue'
 
 import ViewportWidgetShell from '@comfyorg/design-system/common/ViewportWidgetShell'
@@ -52,7 +52,7 @@ describe('ViewportWidgetShell', () => {
     const { shellRef, events } = renderShell(true)
     const user = userEvent.setup()
     const container = shellRef.value?.container
-    if (!container) throw new Error('viewport container not mounted')
+    assert(container, 'viewport container not mounted')
 
     await user.pointer({ keys: '[MouseLeft>]', target: container })
     expect(container).toHaveFocus()

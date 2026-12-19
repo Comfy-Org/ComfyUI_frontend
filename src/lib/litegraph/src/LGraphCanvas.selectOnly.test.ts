@@ -1,5 +1,5 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -79,7 +79,7 @@ describe('LGraphCanvas selectOnly', () => {
     ({ selectOnly, nodeCount }) => {
       const { canvas, graph } = createHarness()
       const clonable = LiteGraph.createNode(CLONABLE_NODE_TYPE)
-      if (!clonable) throw new Error('clonable node type is not registered')
+      assert.exists(clonable, 'clonable node type is not registered')
       clonable.pos = [700, 100]
       graph.add(clonable)
       LiteGraph.alt_drag_do_clone_nodes = true
@@ -443,7 +443,7 @@ describe('LGraphCanvas selectOnly', () => {
       const { canvas, graph } = harness
       const link = createRenderedLink(harness)
       const reroute = graph.createReroute([300, 300], link)
-      if (!reroute) throw new Error('reroute was not created')
+      assert.exists(reroute, 'reroute was not created')
       canvas._visibleReroutes.add(reroute)
       const dragFromReroute = vi
         .spyOn(canvas.linkConnector, 'dragFromReroute')

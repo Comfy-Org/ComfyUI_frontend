@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
@@ -33,10 +34,10 @@ test.describe('Agent canvas primitives', { tag: '@agent' }, () => {
 
     await comfyPage.canvasOps.pan({ x: 400, y: 250 })
     const view = await comfyPage.canvas.boundingBox()
-    if (!view) throw new Error('Canvas bounding box not available')
+    assert(view, 'Canvas bounding box not available')
     const center = { x: view.x + view.width / 2, y: view.y + view.height / 2 }
     const offCenter = await comfyPage.canvasOps.getNodeCenterByTitle(nodeTitle)
-    if (!offCenter) throw new Error(`Node ${node.id} center not found`)
+    assert(offCenter, `Node ${node.id} center not found`)
     expect(
       Math.hypot(offCenter.x - center.x, offCenter.y - center.y),
       'node starts off-centre',
@@ -46,7 +47,7 @@ test.describe('Agent canvas primitives', { tag: '@agent' }, () => {
     await node.centerOnNode()
 
     const centered = await comfyPage.canvasOps.getNodeCenterByTitle(nodeTitle)
-    if (!centered) throw new Error(`Node ${node.id} center not found`)
+    assert(centered, `Node ${node.id} center not found`)
     expect(centered.x, 'node centred horizontally').toBeCloseTo(center.x, -1)
     expect(centered.y, 'node centred vertically').toBeCloseTo(center.y, -1)
     expect(await comfyPage.nodeOps.getSerializedGraphWithoutViewport()).toEqual(

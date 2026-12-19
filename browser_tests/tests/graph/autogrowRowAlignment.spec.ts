@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 import { comfyPageFixture as baseTest } from '@e2e/fixtures/ComfyPage'
 import {
@@ -188,8 +189,8 @@ test.describe(
       const source5Box = await comfyPage.vueNodes
         .getNodeLocator(String(image5Source.id))
         .boundingBox()
-      if (!source4Box || !source5Box)
-        throw new Error('reference source has no bounding box')
+      assert(source4Box, 'reference source has no bounding box')
+      assert(source5Box, 'reference source has no bounding box')
       expect(source4Box.x + source4Box.width).toBeLessThan(source5Box.x)
 
       await testInfo.attach('workflow-after-five-connects', {

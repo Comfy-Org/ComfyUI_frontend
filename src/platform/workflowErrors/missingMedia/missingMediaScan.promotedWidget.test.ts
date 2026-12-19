@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { assert, beforeEach, describe, expect, it } from 'vitest'
 
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -99,7 +99,7 @@ describe('scanAllMediaCandidates — promoted host widgets', () => {
     upstream.addOutput('image', 'COMBO')
     rootGraph.add(upstream)
     const link = upstream.connect(0, host, 0)
-    if (!link) throw new Error('Expected a link into the promoted host input')
+    assert.exists(link, 'Expected a link into the promoted host input')
 
     // Upstream owns the value now, so neither the host nor the interior
     // widget is editable and nothing should be reported.

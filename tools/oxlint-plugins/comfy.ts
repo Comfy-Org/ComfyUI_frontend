@@ -19,6 +19,7 @@ import { noDirectWebStorage } from './noDirectWebStorage.ts'
 import { noDirectErrorSinkCall } from './errorSinkCalls.ts'
 import { noNewErrorThrow } from './noNewErrorThrow.ts'
 import { noReexports } from './noReexports.ts'
+import { noConditionalTestLogic } from './conditionalTestLogic.ts'
 import { noThrowInExpectPoll } from './playwrightPoll.ts'
 import { noPositionalBooleanParams } from './positionalBoolean.ts'
 import {
@@ -58,6 +59,7 @@ export default {
     'no-app-singleton-import': noAppSingletonImport,
     'no-british-spelling': noBritishSpelling,
     'no-comfy-page-setup-call': noComfyPageSetupCall,
+    'no-conditional-test-logic': noConditionalTestLogic,
     'no-deprecated-api-schema': noDeprecatedApiSchema,
     'no-direct-error-sink-call': noDirectErrorSinkCall,
     'no-direct-selection-write': noDirectSelectionWrite,

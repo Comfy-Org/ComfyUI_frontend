@@ -1,6 +1,6 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { render, screen } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 import { watch } from 'vue'
 
 import DomWidgets from '@/components/graph/DomWidgets.vue'
@@ -91,7 +91,7 @@ describe('DomWidgets positioning', () => {
     drawFrame(canvas)
 
     const widgetState = domWidgetStore.widgetStates.get(widget.id)
-    if (!widgetState) throw new Error('Widget state not registered')
+    assert.exists(widgetState, 'Widget state not registered')
     expect(widgetState.visible).toBe(true)
     expect(widgetState.pos).toEqual([110, 224])
   })
@@ -117,7 +117,7 @@ describe('DomWidgets positioning', () => {
     drawFrame(canvas)
 
     const widgetState = domWidgetStore.widgetStates.get(widget.id)
-    if (!widgetState) throw new Error('Widget state not registered')
+    assert.exists(widgetState, 'Widget state not registered')
     expect(widgetState.visible).toBe(false)
   })
 
@@ -133,7 +133,7 @@ describe('DomWidgets positioning', () => {
     domWidgetStore.deactivateWidget(widget.id)
 
     const widgetState = domWidgetStore.widgetStates.get(widget.id)
-    if (!widgetState) throw new Error('Widget state not registered')
+    assert.exists(widgetState, 'Widget state not registered')
     widgetState.visible = true
 
     const canvas = createCanvas(graph)
@@ -166,7 +166,7 @@ describe('DomWidgets positioning', () => {
 
     drawFrame(canvas)
     const widgetState = domWidgetStore.widgetStates.get(widget.id)
-    if (!widgetState) throw new Error('Widget state not registered')
+    assert.exists(widgetState, 'Widget state not registered')
     const posAfterFirstFrame = widgetState.pos
     expect(posAfterFirstFrame).toEqual([110, 222])
 
@@ -197,7 +197,7 @@ describe('DomWidgets positioning', () => {
 
     drawFrame(canvas)
     const widgetState = domWidgetStore.widgetStates.get(widget.id)
-    if (!widgetState) throw new Error('Widget state not registered')
+    assert.exists(widgetState, 'Widget state not registered')
     const posAfterFirstFrame = widgetState.pos
 
     // No pan, no node movement — pos array identity must be preserved
@@ -228,7 +228,7 @@ describe('DomWidgets positioning', () => {
     movingNode.updateArea()
     drawFrame(canvas)
     const widgetState = domWidgetStore.widgetStates.get(widget.id)
-    if (!widgetState) throw new Error('Widget state not registered')
+    assert.exists(widgetState, 'Widget state not registered')
     const posAfterFirstFrame = widgetState.pos
 
     movingNode.flags.collapsed = true

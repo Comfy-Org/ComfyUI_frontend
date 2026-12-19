@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { assert, afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   LGraph,
@@ -132,9 +132,9 @@ describe('hit targets across renderer modes and state reloads (I2)', () => {
     LiteGraph.vueNodesMode = true
     const { graph, node, producer } = buildGraph()
     const link = producer.connect(0, node, 0)
-    if (!link) throw new Error('expected a link')
+    assert.exists(link, 'expected a link')
     const reroute = graph.createReroute([REROUTE_AT.x, REROUTE_AT.y], link)
-    if (!reroute) throw new Error('expected a reroute')
+    assert.exists(reroute, 'expected a reroute')
     const beforeEdit = graph.serialize()
 
     node.setPos(900, 900)
@@ -154,7 +154,7 @@ describe('hit targets across renderer modes and state reloads (I2)', () => {
     LiteGraph.vueNodesMode = false
     graph.configure(beforeEdit)
     const restored = graph.getNodeById(node.id)
-    if (!restored) throw new Error('node is missing after state reload')
+    assert.exists(restored, 'node is missing after state reload')
     restored.updateArea()
 
     expect(graph.getNodeOnPos(NODE_AT.x + 5, NODE_AT.y + 5)).toBe(restored)

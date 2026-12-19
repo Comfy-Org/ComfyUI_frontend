@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
@@ -92,7 +92,7 @@ describe('LGraphNode size reflow', () => {
     const { node, resizeCommits, rootGraphId } = setup()
 
     const size = node.size
-    if (!(size instanceof Float64Array)) throw new Error('not a Float64Array')
+    assert.instanceOf(size, Float64Array, 'not a Float64Array')
     size.set([260, 160])
 
     const layout = layoutStore.getNodeLayoutRef(rootGraphId, node.id)

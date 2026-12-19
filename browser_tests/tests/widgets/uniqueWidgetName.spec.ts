@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 
@@ -178,7 +179,7 @@ test.describe(
       })
       const workflow = await comfyPage.workflow.getExportedWorkflow()
       const savedNode = workflow.nodes.find(({ id }) => String(id) === nodeId)
-      if (!savedNode) throw new Error(`node ${nodeId} was not exported`)
+      assert(savedNode, `node ${nodeId} was not exported`)
       savedNode.widgets_values = ['saved-a', 'saved-duplicate', 'saved-b']
       savedNode.widgets_values_named = {
         a: 'saved-duplicate',

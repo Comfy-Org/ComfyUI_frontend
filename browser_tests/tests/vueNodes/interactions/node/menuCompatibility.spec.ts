@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { test } from '@e2e/fixtures/ecosystemSimulacraFixture'
 import { openContextMenu } from '@e2e/fixtures/utils/contextMenuTestHelpers'
@@ -65,7 +66,7 @@ test.describe('Explicit node menu compatibility', { tag: '@vue-nodes' }, () => {
       .getByRole('menuitem', { name: /^KSampler - #/ })
       .press('Enter')
     const canvas = await comfyPage.canvas.boundingBox()
-    if (!canvas) throw new Error('Expected the graph canvas')
+    assert(canvas, 'Expected the graph canvas')
     await expect
       .poll(async () => {
         const bounds = await sampler.getClientBounding()
