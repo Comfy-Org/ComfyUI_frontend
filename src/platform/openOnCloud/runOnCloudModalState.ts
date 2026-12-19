@@ -5,7 +5,6 @@ import type {
   CloudWorkflowGaps,
   UncheckedModelInput
 } from '@/platform/openOnCloud/cloudWorkflowCheck'
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 
 export type RunOnCloudModalState =
   | { kind: 'checking' }
@@ -18,17 +17,9 @@ export type RunOnCloudModalState =
   | { kind: 'deploySetup' }
   | { kind: 'missingModels'; models: CompatibilityModel[] }
 
-function isFileName(name: string): boolean {
-  return /\.[^./\\]+$/.test(name)
-}
-
 function needsDeployment({ nodePacks, models }: CloudWorkflowGaps): boolean {
   return (
-    nodePacks.length > 0 ||
-    pendingServerFact(
-      'BE-27119',
-      models.some((model) => !isFileName(model.name))
-    )
+    nodePacks.length > 0 || models.some((model) => model.requires_deployment)
   )
 }
 

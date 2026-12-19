@@ -523,6 +523,55 @@ describe('node id minting for a graph that shares its id space', () => {
     expect(graph.state.lastNodeId).toBe(0)
   })
 
+  it('mints a hand-drawn link id from the disjoint range while the root graph is doc-bound', () => {
+    const graph = new LGraph()
+    const source = new DummyNode()
+    const target = new DummyNode()
+    source.addOutput('value', 'number')
+    target.addInput('value', 'number')
+    graph.add(source)
+    graph.add(target)
+    const unbind = bindRootGraph(graph.id)
+
+    const link = source.connect(0, target, 0)
+    unbind()
+
+    const mintedId = BigInt(link!.id)
+    expect((mintedId >> 40n) & 1n).toBe(0n)
+    expect((mintedId >> 41n) & 1n).toBe(1n)
+    expect(graph.state.lastLinkId).toBe(0)
+  })
+
+  it('keeps two tabs minting links on one document from colliding', () => {
+    const makeTab = () => {
+      const graph = new LGraph()
+      const source = new DummyNode()
+      const target = new DummyNode()
+      source.addOutput('value', 'number')
+      target.addInput('value', 'number')
+      graph.add(source)
+      graph.add(target)
+      const unbind = bindRootGraph(graph.id)
+      const link = source.connect(0, target, 0)
+      unbind()
+      return link!.id
+    }
+
+    expect(makeTab()).not.toBe(makeTab())
+  })
+
+  it('mints a sequential link id when no collaborator shares the root graph', () => {
+    const graph = new LGraph()
+    const source = new DummyNode()
+    const target = new DummyNode()
+    source.addOutput('value', 'number')
+    target.addInput('value', 'number')
+    graph.add(source)
+    graph.add(target)
+
+    expect(source.connect(0, target, 0)!.id).toBe(1)
+  })
+
   it.for([
     {
       name: 'a node id',

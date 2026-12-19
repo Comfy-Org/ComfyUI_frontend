@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -6,14 +6,53 @@ import {
   createTestSubgraph,
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
-describe('reconcileNodeErrorFlags (via lastNodeErrors watcher)', () => {
-  function setupGraphWithStore() {
+function stepsTooBig(nodeId: string | number) {
+  return {
+    [String(nodeId)]: {
+      errors: [
+        {
+          type: 'value_bigger_than_max',
+          message: 'Too big',
+          details: '',
+          extra_info: { input_name: 'steps' }
+        }
+      ],
+      dependent_outputs: [],
+      class_type: 'KSampler'
+    }
+  }
+}
+
+function syncedSubgraphGraph() {
+  const subgraph = createTestSubgraph()
+  const interiorNode = new LGraphNode('InnerNode')
+  interiorNode.addInput('value', 'INT')
+  subgraph.add(interiorNode)
+
+  const subgraphNode = createTestSubgraphNode(subgraph, { id: 50 })
+  const graph = subgraph.rootGraph
+  graph.add(subgraphNode)
+
+  const store = useExecutionErrorStore()
+  store.syncLegacyErrorFlags(graph)
+  return {
+    graph,
+    id: toRootGraphId(graph.id),
+    interiorNode,
+    subgraphNode,
+    store
+  }
+}
+
+describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
+  function graphWithNodes() {
     const graph = new LGraph()
     const nodeA = new LGraphNode('KSampler')
     nodeA.addInput('model', 'MODEL')
@@ -24,19 +63,39 @@ describe('reconcileNodeErrorFlags (via lastNodeErrors watcher)', () => {
     nodeB.addInput('ckpt_name', 'STRING')
     graph.add(nodeB)
 
-    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(graph)
-
     const settingStore = useSettingStore()
     settingStore.settingValues['Comfy.RightSidePanel.ShowErrorsTab'] = true
 
-    const store = useExecutionErrorStore()
-    return { graph, nodeA, nodeB, store }
+    return {
+      graph,
+      id: toRootGraphId(graph.id),
+      nodeA,
+      nodeB,
+      store: useExecutionErrorStore()
+    }
   }
 
+  function setupGraphWithStore() {
+    const setup = graphWithNodes()
+    setup.store.syncLegacyErrorFlags(setup.graph)
+    return setup
+  }
+
+  it('flags errors recorded before the graph was first synced', async () => {
+    const { graph, id, nodeA, store } = graphWithNodes()
+    store.recordNodeErrors(id, stepsTooBig(nodeA.id))
+    await nextTick()
+
+    store.syncLegacyErrorFlags(graph)
+    await nextTick()
+
+    expect(nodeA.has_errors).toBe(true)
+  })
+
   it('follows the missing nodes warning for legacy has_errors flags', async () => {
-    const { nodeA, nodeB } = setupGraphWithStore()
+    const { id, nodeA, nodeB } = setupGraphWithStore()
     const settingStore = useSettingStore()
-    useMissingNodesErrorStore().setMissingNodeTypes([
+    useMissingNodesErrorStore().setMissingNodeTypes(id, [
       { type: 'GoneNode', nodeId: String(nodeA.id), isReplaceable: false }
     ])
     await nextTick()
@@ -56,23 +115,10 @@ describe('reconcileNodeErrorFlags (via lastNodeErrors watcher)', () => {
     expect(nodeA.has_errors).toBe(true)
   })
 
-  it('sets has_errors on nodes referenced in lastNodeErrors', async () => {
-    const { nodeA, nodeB, store } = setupGraphWithStore()
+  it('sets has_errors on nodes referenced in the graph node errors', async () => {
+    const { id, nodeA, nodeB, store } = setupGraphWithStore()
 
-    store.recordNodeErrors({
-      [String(nodeA.id)]: {
-        errors: [
-          {
-            type: 'value_bigger_than_max',
-            message: 'Too big',
-            details: '',
-            extra_info: { input_name: 'steps' }
-          }
-        ],
-        dependent_outputs: [],
-        class_type: 'KSampler'
-      }
-    })
+    store.recordNodeErrors(id, stepsTooBig(nodeA.id))
     await nextTick()
 
     expect(nodeA.has_errors).toBe(true)
@@ -80,9 +126,9 @@ describe('reconcileNodeErrorFlags (via lastNodeErrors watcher)', () => {
   })
 
   it('sets slot hasErrors for inputs matching error input_name', async () => {
-    const { nodeA, store } = setupGraphWithStore()
+    const { id, nodeA, store } = setupGraphWithStore()
 
-    store.recordNodeErrors({
+    store.recordNodeErrors(id, {
       [String(nodeA.id)]: {
         errors: [
           {
@@ -103,49 +149,45 @@ describe('reconcileNodeErrorFlags (via lastNodeErrors watcher)', () => {
   })
 
   it('clears has_errors and slot hasErrors when errors are removed', async () => {
-    const { nodeA, store } = setupGraphWithStore()
+    const { id, nodeA, store } = setupGraphWithStore()
 
-    store.recordNodeErrors({
-      [String(nodeA.id)]: {
-        errors: [
-          {
-            type: 'value_bigger_than_max',
-            message: 'Too big',
-            details: '',
-            extra_info: { input_name: 'steps' }
-          }
-        ],
-        dependent_outputs: [],
-        class_type: 'KSampler'
-      }
-    })
+    store.recordNodeErrors(id, stepsTooBig(nodeA.id))
     await nextTick()
     expect(nodeA.has_errors).toBe(true)
     expect(nodeA.inputs[1].hasErrors).toBe(true)
 
-    store.recordNodeErrors(null)
+    store.recordNodeErrors(id, null)
     await nextTick()
 
     expect(nodeA.has_errors).toBeFalsy()
     expect(nodeA.inputs[1].hasErrors).toBe(false)
   })
 
+  it('ignores errors recorded for another root graph with the same node id', async () => {
+    const { nodeA, store } = setupGraphWithStore()
+    const otherGraph = new LGraph()
+    const otherNode = new LGraphNode('KSampler')
+    otherNode.addInput('steps', 'INT')
+    otherNode.id = nodeA.id
+    otherGraph.add(otherNode)
+    store.syncLegacyErrorFlags(otherGraph)
+
+    store.recordNodeErrors(
+      toRootGraphId(otherGraph.id),
+      stepsTooBig(otherNode.id)
+    )
+    await nextTick()
+
+    expect(otherNode.has_errors).toBe(true)
+    expect(nodeA.has_errors).toBeFalsy()
+    expect(nodeA.inputs[1].hasErrors).toBeFalsy()
+  })
+
   it('propagates has_errors to parent subgraph node', async () => {
-    const subgraph = createTestSubgraph()
-    const interiorNode = new LGraphNode('InnerNode')
-    interiorNode.addInput('value', 'INT')
-    subgraph.add(interiorNode)
-
-    const subgraphNode = createTestSubgraphNode(subgraph, { id: 50 })
-    const graph = subgraphNode.graph as LGraph
-    graph.add(subgraphNode)
-
-    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(graph)
-
-    const store = useExecutionErrorStore()
+    const { id, interiorNode, subgraphNode, store } = syncedSubgraphGraph()
 
     const interiorExecId = `${subgraphNode.id}:${interiorNode.id}`
-    store.recordNodeErrors({
+    store.recordNodeErrors(id, {
       [interiorExecId]: {
         errors: [
           {
@@ -166,31 +208,54 @@ describe('reconcileNodeErrorFlags (via lastNodeErrors watcher)', () => {
     expect(subgraphNode.has_errors).toBe(true)
   })
 
-  it('sets has_errors on nodes with missing models', async () => {
-    const { nodeA, nodeB } = setupGraphWithStore()
-    const missingModelStore = useMissingModelStore()
+  it.for([
+    { kind: 'model', showsErrorsTab: true, flagged: true },
+    { kind: 'model', showsErrorsTab: false, flagged: false },
+    { kind: 'media', showsErrorsTab: true, flagged: true },
+    { kind: 'media', showsErrorsTab: false, flagged: false }
+  ] as const)(
+    'flags nodes with missing $kind: $flagged when the Errors tab shown is $showsErrorsTab',
+    async ({ kind, showsErrorsTab, flagged }) => {
+      const { id, nodeA, nodeB } = setupGraphWithStore()
+      useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
+        showsErrorsTab
+      const nodeId = String(nodeA.id)
 
-    missingModelStore.setMissingModels([
-      {
-        nodeId: String(nodeA.id),
-        nodeType: 'CheckpointLoader',
-        widgetName: 'ckpt_name',
-        isAssetSupported: false,
-        name: 'missing.safetensors',
-        isMissing: true
+      if (kind === 'model') {
+        useMissingModelStore().setMissingModels(id, [
+          {
+            nodeId,
+            nodeType: 'CheckpointLoader',
+            widgetName: 'ckpt_name',
+            isAssetSupported: false,
+            name: 'missing.safetensors',
+            isMissing: true
+          }
+        ])
+      } else {
+        useMissingMediaStore().setMissingMedia(id, [
+          {
+            nodeId,
+            nodeType: 'LoadImage',
+            widgetName: 'image',
+            mediaType: 'image',
+            name: 'photo.png',
+            isMissing: true
+          }
+        ])
       }
-    ])
-    await nextTick()
+      await nextTick()
 
-    expect(nodeA.has_errors).toBe(true)
-    expect(nodeB.has_errors).toBeFalsy()
-  })
+      expect(!!nodeA.has_errors).toBe(flagged)
+      expect(nodeB.has_errors).toBeFalsy()
+    }
+  )
 
   it('clears has_errors when missing models are removed', async () => {
-    const { nodeA } = setupGraphWithStore()
+    const { id, nodeA } = setupGraphWithStore()
     const missingModelStore = useMissingModelStore()
 
-    missingModelStore.setMissingModels([
+    missingModelStore.setMissingModels(id, [
       {
         nodeId: String(nodeA.id),
         nodeType: 'CheckpointLoader',
@@ -203,29 +268,16 @@ describe('reconcileNodeErrorFlags (via lastNodeErrors watcher)', () => {
     await nextTick()
     expect(nodeA.has_errors).toBe(true)
 
-    missingModelStore.clearMissingModels()
+    missingModelStore.clearMissingModels(id)
     await nextTick()
     expect(nodeA.has_errors).toBeFalsy()
   })
 
   it('flags parent subgraph node when interior node has missing model', async () => {
-    const subgraph = createTestSubgraph()
-    const interiorNode = new LGraphNode('CheckpointLoader')
-    subgraph.add(interiorNode)
+    useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] = true
+    const { id, interiorNode, subgraphNode } = syncedSubgraphGraph()
 
-    const subgraphNode = createTestSubgraphNode(subgraph, { id: 50 })
-    const graph = subgraphNode.graph as LGraph
-    graph.add(subgraphNode)
-
-    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(graph)
-
-    const settingStore = useSettingStore()
-    settingStore.settingValues['Comfy.RightSidePanel.ShowErrorsTab'] = true
-
-    useExecutionErrorStore()
-    const missingModelStore = useMissingModelStore()
-
-    missingModelStore.setMissingModels([
+    useMissingModelStore().setMissingModels(id, [
       {
         nodeId: `${subgraphNode.id}:${interiorNode.id}`,
         nodeType: 'CheckpointLoader',
@@ -239,32 +291,5 @@ describe('reconcileNodeErrorFlags (via lastNodeErrors watcher)', () => {
 
     expect(interiorNode.has_errors).toBe(true)
     expect(subgraphNode.has_errors).toBe(true)
-  })
-
-  it('reads the root graph once, so a stale isGraphReady cannot reach app.rootGraph', async () => {
-    vi.spyOn(app, 'isGraphReady', 'get').mockReturnValue(true)
-    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(undefined)
-    const rootGraphAccess = vi
-      .spyOn(app, 'rootGraph', 'get')
-      .mockReturnValue(new LGraph())
-    const store = useExecutionErrorStore()
-
-    store.recordNodeErrors({
-      '7': {
-        errors: [
-          {
-            type: 'value_bigger_than_max',
-            message: 'Too big',
-            details: '',
-            extra_info: { input_name: 'steps' }
-          }
-        ],
-        dependent_outputs: [],
-        class_type: 'KSampler'
-      }
-    })
-    await nextTick()
-
-    expect(rootGraphAccess).not.toHaveBeenCalled()
   })
 })

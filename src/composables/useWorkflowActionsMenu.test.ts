@@ -602,6 +602,32 @@ describe('useWorkflowActionsMenu', () => {
   )
 
   it.for([
+    ['hides', 'a named project', 'proj-studio', false],
+    ['offers', 'the default project', 'proj-default', true],
+    ['offers', 'Projects unavailable', null, true]
+  ] as const)('%s Share on Cloud in %s', async ([, , projectId, expected]) => {
+    try {
+      mockDistributionState.isCloud = true
+      if (projectId) {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+          listProjectsByRole.owner
+        )
+        const store = useProjectsStore()
+        await store.load()
+        store.select(projectId)
+      }
+      const { menuItems } = useWorkflowActionsMenu(vi.fn(), { isRoot: true })
+      const visibleIds = menuItems.value
+        .filter((item) => !('separator' in item) && item.visible !== false)
+        .map((item) => ('id' in item ? item.id : undefined))
+
+      expect(visibleIds.includes('share')).toBe(expected)
+    } finally {
+      setSelectedProjectId(undefined)
+    }
+  })
+
+  it.for([
     ['viewer (read)', listProjectsByRole.viewer, false],
     ['runner (read)', listProjectsByRole.runner, false],
     ['builder (write)', listProjectsByRole.builder, true],

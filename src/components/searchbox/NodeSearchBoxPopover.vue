@@ -90,7 +90,7 @@ import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { LinkReleaseTriggerAction } from '@comfyorg/settings-core/searchBoxTypes'
-import type { OptionFilterWithValue } from '@/utils/rankedSearch'
+import type { OptionFilterWithValue } from '@/platform/searchRanking/rankedSearch'
 
 import NodePreviewCard from '@/components/node/NodePreviewCard.vue'
 

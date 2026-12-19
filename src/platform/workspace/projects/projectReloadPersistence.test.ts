@@ -73,6 +73,7 @@ const DEPLOYMENT = {
 
 const LISTING: WorkspaceDeploymentList = {
   builds_visible: true,
+  pick_required: false,
   items: [DEPLOYMENT],
   picked_deployment_id: DEPLOYMENT.deployment_id,
   pick_source: 'browser'

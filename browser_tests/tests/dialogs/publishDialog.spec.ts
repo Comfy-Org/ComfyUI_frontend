@@ -4,6 +4,7 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { PublishDialog } from '@e2e/fixtures/components/PublishDialog'
 
 import { publishFixture as test } from '@e2e/fixtures/helpers/PublishApiHelper'
+import { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 const PUBLISH_FEATURE_FLAGS = {
@@ -244,6 +245,45 @@ test.describe('Publish dialog - unsaved workflow', () => {
     ).toBeVisible()
     // Nav should be hidden when save is required
     await expect(publishDialog.nav).toBeHidden()
+  })
+
+  test('asks before overwriting a name another session saved', async ({
+    comfyPage,
+    publishDialog
+  }) => {
+    const name = 'taken-elsewhere'
+    const file = `workflows/${name}.json`
+    const userData = new UserDataHelper(
+      comfyPage.request,
+      comfyPage.id,
+      comfyPage.apiUrl
+    )
+    await using _ = comfyPage.workflow.cleanupPersistedWorkflow(name)
+    await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
+    await publishDialog.open()
+    await userData.write(file, '{}')
+
+    const overwritePrompt = comfyPage.page.getByRole('dialog', {
+      name: 'Overwrite existing file?'
+    })
+
+    await test.step('declining keeps the save step and the other file', async () => {
+      await publishDialog.saveNameInput.fill(name)
+      await publishDialog.saveButton.click()
+      await overwritePrompt.getByRole('button', { name: 'Cancel' }).click()
+
+      await expect(overwritePrompt).toBeHidden()
+      await expect(publishDialog.saveNameInput).toHaveValue(name)
+      expect(await userData.readText(file)).toBe('{}')
+    })
+
+    await test.step('overwriting saves the workflow and opens the wizard', async () => {
+      await publishDialog.saveButton.click()
+      await overwritePrompt.getByRole('button', { name: 'Overwrite' }).click()
+
+      await expect(publishDialog.describeStep).toBeVisible()
+      expect(await userData.readText(file)).not.toBe('{}')
+    })
   })
 })
 

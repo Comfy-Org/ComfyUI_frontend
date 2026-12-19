@@ -15,7 +15,11 @@ export function reportLoadModelOutcome(
     useToast().warning(t('toastMessages.couldNotDetermineFileType'))
     return
   }
-  if (outcome === 'failed' || (outcome === 'not-found' && !silentOnNotFound)) {
+  if (
+    outcome === 'failed' ||
+    outcome === 'empty' ||
+    (outcome === 'not-found' && !silentOnNotFound)
+  ) {
     useToast().warning(t('toastMessages.errorLoadingModel'))
   }
 }

@@ -17,7 +17,12 @@ import { serializableLinkType } from '@/lib/litegraph/src/LLink'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkStore } from '@/stores/linkStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
+import {
+  subgraphInputOwner,
+  useSubgraphInputNameStore
+} from '@/stores/outputNameStore'
 import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
+import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import type {
   ExportedSubgraph,
   ISerializedGraph,
@@ -219,6 +224,16 @@ function writeLinkExtensions(
   }
 }
 
+function writeSubgraphInputNames(subgraph: Subgraph): LGraphExtra {
+  const names: Record<string, NodeProperty | undefined> = {}
+  useSubgraphInputNameStore().writeNode(
+    subgraph.rootGraph.id,
+    subgraphInputOwner(subgraph),
+    names
+  )
+  return { ...omit(subgraph.extra, ['outputNames']), ...names }
+}
+
 function writeLinkPresentation(
   extra: LGraphExtra,
   graph: LGraph,
@@ -353,6 +368,6 @@ export function serializeSubgraphDocument(
     groups: serializeStoredGroups(subgraph),
     ...topology,
     links: topology.links ?? [],
-    extra: subgraph.extra
+    extra: writeSubgraphInputNames(subgraph)
   }
 }

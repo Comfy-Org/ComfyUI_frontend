@@ -10,7 +10,10 @@ import type { ComponentProps } from 'vue-component-type-helpers'
 import type { ProcessedWidget } from '@/renderer/extensions/vueNodes/composables/useProcessedWidgets'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import NodeWidgets from '@/renderer/extensions/vueNodes/components/NodeWidgets.vue'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
+import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -275,7 +278,9 @@ describe('NodeWidgets', () => {
       nodeData: createMockNodeData('TestNode', nodeId),
       widgetIds: [id],
       setupStores: () => {
-        useExecutionErrorStore().recordNodeErrors({
+        const rootGraph = new LGraph()
+        vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(rootGraph)
+        useExecutionErrorStore().recordNodeErrors(toRootGraphId(rootGraph.id), {
           [createNodeExecutionId([nodeId])]: {
             errors: [
               {

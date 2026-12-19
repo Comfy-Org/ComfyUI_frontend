@@ -960,7 +960,8 @@ describe('useDeploymentCompatibility', () => {
     useDeploymentPickStore().state = { phase: 'idle' }
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       items: [deployment('dep-rgthree')],
-      builds_visible: true
+      builds_visible: true,
+      pick_required: false
     })
 
     setup()
@@ -980,7 +981,8 @@ describe('useDeploymentCompatibility', () => {
     useDeploymentPickStore().state = { phase: 'idle' }
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       items: [deployment('dep-rgthree')],
-      builds_visible: true
+      builds_visible: true,
+      pick_required: false
     })
 
     const booting = useDeploymentPickStore().loadOnce()

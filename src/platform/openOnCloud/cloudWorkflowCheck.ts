@@ -1,8 +1,8 @@
-import type { CompatibilityModel } from '@comfyorg/ingest-types'
+import type { MissingCompatibilityModel } from '@comfyorg/ingest-types'
 
 export interface CloudWorkflowGaps {
   nodePacks: string[]
-  models: CompatibilityModel[]
+  models: MissingCompatibilityModel[]
 }
 
 export interface UncheckedModelInput {

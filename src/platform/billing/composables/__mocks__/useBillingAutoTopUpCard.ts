@@ -34,9 +34,10 @@ const offSettings: AutoReloadSettings = {
 }
 
 export function loadedAutoTopUp(
-  status: AutoReloadSettings['status']
+  status: AutoReloadSettings['status'],
+  served: Record<string, unknown> = {}
 ): AutoTopUpCardState {
-  return { kind: 'loaded', settings: { ...offSettings, status } }
+  return { kind: 'loaded', settings: { ...offSettings, ...served, status } }
 }
 
 export function autoTopUpCard(

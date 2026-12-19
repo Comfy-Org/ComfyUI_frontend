@@ -2,6 +2,7 @@ import { nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
 import type * as Y from 'yjs'
 
+import { readSubgraphInteriorTypes } from './agentSubgraphDefinitions'
 import type { FrameChanges, NodeChange } from './liveGraphApplier'
 import { docLinksIncident, readDocLink } from './liveGraphApplier'
 
@@ -49,19 +50,23 @@ export function withoutOwnedInputs(
  * only its own link. A document link into an input that a newer local edit
  * owns is left alone. A node the document lacks is removed live along with
  * its links; one it holds is restored with the document links incident to it.
- * Interior (`path`) writes are skipped: a rejected op never reached the
- * document, so the live interior already holds the document value and there
- * is nothing to undo here.
+ * A rejected interior `set_widget` replays the interior node's widget from
+ * the document, since a person's own write leaves the rejected value live,
+ * unless a `newer` write still waiting on the host addresses the same widget.
+ * Other interior (`path`) ops are skipped: a rejected agent write echoed back
+ * leaves the live interior at the document value already.
  */
 export function changesForRejectedOps(
   doc: Y.Doc,
   ops: readonly Op[],
-  ownsInput: OwnsLinkInput = NO_OWNED_INPUTS
+  ownsInput: OwnsLinkInput = NO_OWNED_INPUTS,
+  interior: InteriorRejection = {}
 ): FrameChanges {
   const nodes = new Map<string, NodeChange>()
   const widgets = new Map<string, Set<string>>()
   const resyncNodes = new Map<string, Set<string>>()
   const links = new Set<string>()
+  const interiors = interiorChanges(doc, ops, interior)
   const docNodes = nodesMap(doc)
   const settleNode = (id: string): void => {
     if (!docNodes.has(id)) {
@@ -108,8 +113,116 @@ export function changesForRejectedOps(
     nodes,
     widgets,
     resyncNodes,
-    links: withoutOwnedInputs(doc, links, ownsInput)
+    links: withoutOwnedInputs(doc, links, ownsInput),
+    ...(interiors.size > 0 ? { interiors } : {})
   }
+}
+
+type InteriorTypes = ReturnType<typeof readSubgraphInteriorTypes>
+
+interface InteriorWidget {
+  definitionId: string
+  nodeId: string
+  widget: string
+}
+
+/**
+ * The document id of live interior node `liveId` in `definitionId`, or
+ * undefined when the document holds no node for it.
+ */
+export type DocInteriorId = (
+  definitionId: string,
+  liveId: string,
+  docTypes: ReadonlyMap<string, string | undefined> | undefined
+) => string | undefined
+
+const SAME_INTERIOR_ID: DocInteriorId = (_, liveId) => liveId
+
+export interface InteriorRejection {
+  /** Local ops still waiting on the host, newer than the rejected batch. */
+  newer?: readonly Op[]
+  docInteriorId?: DocInteriorId
+}
+
+function interiorChanges(
+  doc: Y.Doc,
+  ops: readonly Op[],
+  { newer = [], docInteriorId = SAME_INTERIOR_ID }: InteriorRejection
+): Map<string, Map<string, Set<string>>> {
+  const interiors = new Map<string, Map<string, Set<string>>>()
+  let interiorTypes: InteriorTypes | undefined
+  const readTypes = () => (interiorTypes ??= readSubgraphInteriorTypes(doc))
+  const resolve = (op: Op) => interiorWidget(doc, op, readTypes, docInteriorId)
+  const owned = new Set(
+    newer.flatMap((op) => {
+      const widget = resolve(op)
+      return widget ? [interiorWidgetKey(widget)] : []
+    })
+  )
+  for (const op of ops) {
+    const widget = resolve(op)
+    if (widget && !owned.has(interiorWidgetKey(widget)))
+      addInteriorWidget(widget, interiors)
+  }
+  return interiors
+}
+
+function interiorWidget(
+  doc: Y.Doc,
+  op: Op,
+  readTypes: () => InteriorTypes,
+  docInteriorId: DocInteriorId
+): InteriorWidget | null {
+  if (op.op !== 'set_widget' || op.path == null) return null
+  const [hostId, ...route] = op.path
+  const interiorId = route.pop()
+  if (interiorId === undefined) return null
+  const definitionId = routeDefinition(
+    nodesMap(doc).get(hostId)?.get('type'),
+    route,
+    readTypes,
+    docInteriorId
+  )
+  if (definitionId === undefined) return null
+  const types = readTypes().get(definitionId)
+  const nodeId = docInteriorId(definitionId, interiorId, types)
+  if (nodeId === undefined) return null
+  return { definitionId, nodeId, widget: op.inner_widget }
+}
+
+function routeDefinition(
+  rootType: unknown,
+  route: readonly string[],
+  readTypes: () => InteriorTypes,
+  docInteriorId: DocInteriorId
+): string | undefined {
+  let definitionId = typeof rootType === 'string' ? rootType : undefined
+  for (const liveId of route) {
+    if (definitionId === undefined) return undefined
+    const types = readTypes().get(definitionId)
+    const docId = docInteriorId(definitionId, liveId, types)
+    definitionId = docId === undefined ? undefined : types?.get(docId)
+  }
+  return definitionId
+}
+
+function interiorWidgetKey({
+  definitionId,
+  nodeId,
+  widget
+}: InteriorWidget): string {
+  return JSON.stringify([definitionId, nodeId, widget])
+}
+
+function addInteriorWidget(
+  { definitionId, nodeId, widget }: InteriorWidget,
+  interiors: Map<string, Map<string, Set<string>>>
+): void {
+  const nodes = interiors.get(definitionId) ?? new Map<string, Set<string>>()
+  const names = nodes.get(nodeId) ?? new Set<string>()
+  names.add(widget)
+  nodes.set(nodeId, names)
+  interiors.set(definitionId, nodes)
 }
 
 /** The `node:slot` document inputs the batch's link ops address. */

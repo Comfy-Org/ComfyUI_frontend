@@ -11,6 +11,7 @@
  * nothing, and neither do the links it was wired with in between; a widget
  * write on a node whose add is still pending is already in that snapshot.
  */
+import { toRaw } from 'vue'
 import type {
   NodeId as WireNodeId,
   PromotedHostWrite,
@@ -24,12 +25,20 @@ import {
   documentInputIndex,
   documentInputSlot
 } from '@/core/graph/widgets/documentSlots'
+import { isAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
 import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID
 } from '@/lib/litegraph/src/constants'
 import { registerDocBoundRootGraphProbe } from '@/lib/litegraph/src/docBoundGraphs'
-import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
+import {
+  getNodeWidgetValue,
+  setNodeWidgetValue
+} from '@/core/graph/widgets/nodeWidgetValues'
+import {
+  onGraphIntent,
+  withGraphIntentSource
+} from '@/lib/litegraph/src/graphIntents'
 import type {
   GraphIntentEvent,
   NodeFieldWrite
@@ -319,6 +328,8 @@ interface PendingGrownSlot {
   nodeId: NodeId
   inputName: string
   growLinkId: WireNodeId
+  /** The link's source; a document without it applies the grow as a no-op. */
+  sourceNodeId: NodeId
   since: number
   sent: boolean
   deferred: PendingLinkOp[]
@@ -846,6 +857,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const key = pendingSlotKey(state)
     pendingGrownSlots.delete(key)
     endDeferredLinkIntent(state)
+    // The host applies a grow whose source it lacks as a delete-wins no-op,
+    // so the slot never appears; that differs from a grow still in transit.
+    const sourceInDocument = deps.docInputNames(state.sourceNodeId) !== null
     reportOnce(
       `dynamic_slot_timeout:${key}`,
       `Grown input ${state.inputName} of node ${String(state.nodeId)} never reached the bound document; dropping its deferred link operations`,
@@ -853,10 +867,16 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       {
         nodeId: state.nodeId,
         input: state.inputName,
+        sourceNodeId: state.sourceNodeId,
+        sent: state.sent,
         operations: state.deferred.map(({ kind }) => kind)
       },
       reported,
-      { slot_divergence: 'grow_timeout' }
+      {
+        slot_divergence: 'grow_timeout',
+        grow_source: sourceInDocument ? 'in_document' : 'missing',
+        grow_followups: state.deferred.length > 0 ? 'dropped' : 'none'
+      }
     )
     return true
   }
@@ -1145,7 +1165,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return false
   }
 
-  function soleRootHost(graph: LGraph): LGraphNode | null {
+  function hostsOfDefinition(graph: LGraph): LGraphNode[] {
     const definitionId = graph.id
     const rootGraph = graph.rootGraph
     const hosts: LGraphNode[] = []
@@ -1156,8 +1176,91 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     }
     count(rootGraph)
     for (const subgraph of rootGraph.subgraphs.values()) count(subgraph)
-    const [host] = hosts
-    return hosts.length === 1 && host.graph === rootGraph ? host : null
+    return hosts
+  }
+
+  const pendingRefusedRestores = new Map<
+    string,
+    { previous: unknown; value: unknown; timer: ReturnType<typeof setTimeout> }
+  >()
+  let restoringIntents = false
+
+  function refusedRestoreKey(event: IntentOf<'set_widget'>): string {
+    return `${event.graphId}:${event.nodeId}:${event.name}`
+  }
+
+  function rebaseRefusedRestore(event: IntentOf<'set_widget'>): void {
+    const key = refusedRestoreKey(event)
+    const queued = pendingRefusedRestores.get(key)
+    if (!queued) return
+    if (isWidgetValue(event.value)) {
+      queued.previous = event.value
+      return
+    }
+    clearTimeout(queued.timer)
+    pendingRefusedRestores.delete(key)
+  }
+
+  function scheduleRefusedRestore(
+    owner: LGraphNode,
+    event: IntentOf<'set_widget'>
+  ): void {
+    const { name, value, previous } = event
+    if (previous === undefined || !isWidgetValue(previous)) return
+    const graph = owner.graph
+    const key = refusedRestoreKey(event)
+    const queued = pendingRefusedRestores.get(key)
+    if (queued) {
+      queued.value = value
+      return
+    }
+    const entry = {
+      previous,
+      value,
+      timer: setTimeout(() => {
+        pendingRefusedRestores.delete(key)
+        if (detached || !deps.isEnabled() || !deps.isDocBound()) return
+        if (owner.graph !== graph) return
+        if (
+          !Object.is(toRaw(getNodeWidgetValue(owner, name)), toRaw(entry.value))
+        )
+          return
+        try {
+          withGraphIntentSource('agent-remote', () =>
+            setNodeWidgetValue(owner, name, entry.previous)
+          )
+        } catch (error) {
+          reportError(error, {
+            surface: 'agent',
+            errorType: 'agent_crdt_refused_widget_restore_failed',
+            context: { nodeId: owner.id, name }
+          })
+        }
+      })
+    }
+    pendingRefusedRestores.set(key, entry)
+  }
+
+  function refusedSharedInteriorWrite(
+    routed: GraphOperation,
+    owner: LGraphNode | null,
+    event: IntentOf<'set_widget'>
+  ): boolean {
+    if (!('path' in routed) || !owner?.graph) return false
+    if (hostsOfDefinition(owner.graph).length < 2) return false
+    reportUnrepresentableInterior(owner.graph, 'set_widget', event.nodeId)
+    if (!isAutomaticWidgetWrite()) {
+      if (!restoringIntents) scheduleRefusedRestore(owner, event)
+      deps.onWidgetWriteRefused(event.nodeId, event.name)
+    }
+    return true
+  }
+
+  function soleRootHost(graph: LGraph): LGraphNode | null {
+    const hosts = hostsOfDefinition(graph)
+    return hosts.length === 1 && hosts[0].graph === graph.rootGraph
+      ? hosts[0]
+      : null
   }
 
   function soleInteriorRoute(
@@ -1395,6 +1498,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       holdOrRefuseWidgetWrite(rootGraphId, event, routed, held)
       return
     }
+    if (refusedSharedInteriorWrite(routed, owner, event)) return
     rememberPendingWidgetValue(routed, event)
     schedule(scheduledWidgetOperation(routed, owner, rootGraphId, event))
   }
@@ -1833,6 +1937,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         nodeId: target.nodeId,
         inputName: target.input.name,
         growLinkId: operation.link_id,
+        sourceNodeId: toNodeId(String(operation.from_node)),
         since: performance.now(),
         sent: false,
         deferred: []
@@ -2118,6 +2223,20 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     before: SerializedGraph,
     after: SerializedGraph
   ): void {
+    restoringIntents = true
+    try {
+      mintRestoredChangesUnflagged(graph, liveNodes, before, after)
+    } finally {
+      restoringIntents = false
+    }
+  }
+
+  function mintRestoredChangesUnflagged(
+    graph: LGraph,
+    liveNodes: ReadonlyMap<string, LGraphNode>,
+    before: SerializedGraph,
+    after: SerializedGraph
+  ): void {
     for (const [id, node] of liveNodes) {
       const prior = before.nodes.get(id)
       const restored = after.nodes.get(id)
@@ -2173,7 +2292,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   }
 
   function onIntent(event: GraphIntentEvent): void {
-    if (event.source !== 'local') return
+    if (event.source !== 'local') {
+      if (event.type === 'set_widget') rebaseRefusedRestore(event)
+      return
+    }
     if (deps.isEnabled() && deps.isDocBound()) {
       mintIntent(event)
       return
@@ -2249,6 +2371,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       pendingGrownSlots.clear()
       pendingWidgetValues.clear()
       heldPromotedWrites.clear()
+      for (const { timer } of pendingRefusedRestores.values())
+        clearTimeout(timer)
+      pendingRefusedRestores.clear()
       if (heldRetryTimer !== null) clearTimeout(heldRetryTimer)
       heldRetryTimer = null
       if (grownSlotRetryTimer !== null) clearTimeout(grownSlotRetryTimer)

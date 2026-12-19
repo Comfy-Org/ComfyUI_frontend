@@ -52,6 +52,10 @@ export interface FirebaseIdentityAppConfig {
   readonly appName?: string
   /** One persistence or an ordered hierarchy, handed to `initializeAuth` as is; Firebase's default when omitted. */
   readonly persistence?: Dependencies['persistence']
+  /** Picks the persistence from the resolved options, once, when `Auth` is first resolved; replaces `persistence`. */
+  readonly persistenceFor?: (
+    options: FirebaseOptions
+  ) => Dependencies['persistence']
   /**
    * Report a closed popup at once instead of after Firebase's 8-10s wait (see
    * `PopupSignInOptions`). Auth is then created with the dependencies `getAuth`
@@ -73,6 +77,7 @@ export interface FirebaseIdentityAuthConfig {
   readonly options?: never
   readonly appName?: never
   readonly persistence?: never
+  readonly persistenceFor?: never
 }
 
 export type FirebaseIdentityConfig =
@@ -251,12 +256,12 @@ function authResolver(config: FirebaseIdentityConfig): AuthResolver {
     const existing = getApps().find((app) => app.name === appName)
     if (existing) assertSameProject(existing.options, options, appName)
     const app = existing ?? initializeApp(options, appName)
-    const dependencies = authDependencies(
-      config.persistence,
-      config.watchPopupSignIn
-    )
+    const persistence = config.persistenceFor
+      ? config.persistenceFor(options)
+      : config.persistence
+    const dependencies = authDependencies(persistence, config.watchPopupSignIn)
     resolved = dependencies
-      ? initializeOrReuse(app, dependencies, !config.persistence)
+      ? initializeOrReuse(app, dependencies, !persistence)
       : getAuth(app)
     return resolved
   }

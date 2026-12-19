@@ -265,10 +265,6 @@ interface BackendApiCalls {
   'assets.seed.completed': AssetSeedCompletedWsMessage
 }
 
-function isAgentStreamMessageType(type: string): boolean {
-  return type.startsWith('agent_')
-}
-
 /** Dictionary of all api calls */
 interface ApiCalls extends BackendApiCalls, FrontendApiCalls {
   'cm-task-started': ManagerComponents['schemas']['MessageTaskStarted']
@@ -496,6 +492,25 @@ export interface ComfyApiPorts {
     | { readonly projectId: string; readonly signal: AbortSignal }
     | undefined
   readonly onProjectNotFound?: (projectId: string) => void
+  readonly socketPolicy?: ServerSocketPolicy
+}
+
+export interface ServerSocketPolicy {
+  /** Status frame type -> server feature its payload replaces. */
+  readonly statusFeatures: Readonly<Record<string, string>>
+  /** Server features dropped when the socket identity resets. */
+  readonly identityFeatures: readonly string[]
+  /** Frames the server mirrors to every socket; unlistened ones are not reported as unknown. */
+  readonly isMirroredFrame: (type: string) => boolean
+}
+
+async function bufferBody(response: Response): Promise<Response> {
+  const { status, statusText, headers } = response
+  return new Response(await response.arrayBuffer(), {
+    status,
+    statusText,
+    headers
+  })
 }
 
 function readLaunchContext(isCloud: boolean): LaunchContext {
@@ -1375,25 +1390,33 @@ export class ComfyApi extends EventTarget {
               this.serverFeatureFlagsSettled.value = true
               this.dispatchCustomEvent('feature_flags', msg.data)
               break
-            case 'agent_status':
-              this.serverFeatureFlags.value = {
-                ...this.serverFeatureFlags.value,
-                agent: msg.data
+            default: {
+              const policy = this.ports.socketPolicy
+              const statusFeature =
+                policy && Object.hasOwn(policy.statusFeatures, msg.type)
+                  ? policy.statusFeatures[msg.type]
+                  : undefined
+              if (statusFeature !== undefined) {
+                this.serverFeatureFlags.value = {
+                  ...this.serverFeatureFlags.value,
+                  [statusFeature]: msg.data
+                }
               }
-              this.dispatchCustomEvent('agent_status', msg.data)
-              break
-            default:
-              if (this._registered.has(msg.type)) {
+              if (
+                statusFeature !== undefined ||
+                this._registered.has(msg.type)
+              ) {
                 super.dispatchEvent(
                   new CustomEvent(msg.type, { detail: msg.data })
                 )
               } else if (
-                !isAgentStreamMessageType(msg.type) &&
+                !policy?.isMirroredFrame(msg.type) &&
                 !this.reportedUnknownMessageTypes.has(msg.type)
               ) {
                 this.reportedUnknownMessageTypes.add(msg.type)
                 console.error(`Unknown message type ${msg.type}`)
               }
+            }
           }
         }
       } catch (error) {
@@ -1419,8 +1442,12 @@ export class ComfyApi extends EventTarget {
     this.clientId = undefined
     window.name = ''
     withClientIdStorage((storage) => storage.removeItem(CLIENT_ID_STORAGE_KEY))
-    const { agent: _previousAgent, ...features } = this.serverFeatureFlags.value
-    this.serverFeatureFlags.value = features
+    const identityFeatures = new Set(this.ports.socketPolicy?.identityFeatures)
+    this.serverFeatureFlags.value = Object.fromEntries(
+      Object.entries(this.serverFeatureFlags.value).filter(
+        ([name]) => !identityFeatures.has(name)
+      )
+    )
     await this.replaceSocket()
   }
 
@@ -1442,9 +1469,6 @@ export class ComfyApi extends EventTarget {
 
   private async replaceSocket(): Promise<void> {
     const previous = this.socket
-    // serverFeatureFlags deliberately keeps the previous map (resetSocket drops
-    // only `agent`): clearing it would downgrade every serverSupportsFeature()
-    // caller until the next delivery.
     this.serverFeatureFlagsSettled.value = false
     this.consecutiveFailedConnects = 0
     this.lastServerCloseReason = undefined
@@ -1557,17 +1581,17 @@ export class ComfyApi extends EventTarget {
   prefetchNodeDefs(): void {
     this.nodeDefsPrefetch ??= this.fetchApi('/object_info', {
       cache: 'no-store'
-    })
+    }).then((response) => (response.ok ? bufferBody(response) : response))
     this.nodeDefsPrefetch.catch(() => undefined)
   }
 
-  /** The `/object_info` response, the prefetched one when there is one, whatever its HTTP status. */
+  /** The `/object_info` response: the prefetched one when its status and body both arrived, else a fresh one whatever its HTTP status. */
   async fetchNodeDefs(): Promise<Response> {
     const prefetched = this.nodeDefsPrefetch
     this.nodeDefsPrefetch = undefined
-    const fetchFresh = () =>
-      this.fetchApi('/object_info', { cache: 'no-store' })
-    return await (prefetched?.catch(fetchFresh) ?? fetchFresh())
+    const reused = await prefetched?.catch(() => undefined)
+    if (reused?.ok) return reused
+    return await this.fetchApi('/object_info', { cache: 'no-store' })
   }
 
   async getNodeDefs(): Promise<Record<string, ComfyNodeDef>> {

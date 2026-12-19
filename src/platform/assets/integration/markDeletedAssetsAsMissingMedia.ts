@@ -3,6 +3,7 @@ import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { scanNodeMediaCandidates } from '@/platform/workflowErrors/missingMedia/missingMediaScan'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 import {
   createDeletedValueMatcher,
@@ -38,6 +39,9 @@ export function markDeletedAssetsAsMissingMedia(
   }
 
   if (candidates.length) {
-    useMissingMediaStore().addMissingMedia(candidates)
+    useMissingMediaStore().addMissingMedia(
+      toRootGraphId(rootGraph.id),
+      candidates
+    )
   }
 }

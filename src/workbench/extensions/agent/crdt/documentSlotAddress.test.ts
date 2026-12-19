@@ -789,6 +789,79 @@ describe('a local link edit lands on the document slot that carries its input', 
     }
   )
 
+  it('a grow whose source the document lacks reports the missing source and no dropped edits at the deadline', async () => {
+    vi.useFakeTimers()
+    const withoutThirdSource = (workflow: WorkflowJSON): WorkflowJSON => {
+      const third = workflow.nodes.filter(
+        (node) => node.type === 'TestSource'
+      )[2]
+      return {
+        ...workflow,
+        nodes: workflow.nodes.filter((node) => node !== third)
+      }
+    }
+    const { sources, sink, echo, outcomes } = bind(
+      'TestAutogrowSink',
+      'TestSource',
+      firstImageWired,
+      withoutThirdSource
+    )
+
+    sources[1].connect(0, sink, 2)
+    await afterFlush()
+    echo()
+    sources[2].connect(0, sink, 3)
+    await afterFlush()
+    echo()
+    await vi.advanceTimersByTimeAsync(
+      PROMOTED_WRITE_CATCH_UP_DEADLINE_MS + PROMOTED_WRITE_RETRY_MS
+    )
+
+    expect(outcomes).toEqual(['applied', 'no-op'])
+    expect(reportedErrorTypes()).toEqual([
+      'agent_crdt_link_slot_not_in_doc:grow_timeout'
+    ])
+    const [[error, meta]] = vi.mocked(reportError).mock.calls
+    expect(meta.tags).toMatchObject({
+      grow_source: 'missing',
+      grow_followups: 'none'
+    })
+    expect(meta.context).toMatchObject({
+      sourceNodeId: sources[2].id,
+      operations: []
+    })
+    expect(String(error)).toContain('never reached the bound document')
+  })
+
+  it('a grow with dropped follow-up edits says so and that its source is in the document', async () => {
+    vi.useFakeTimers()
+    const { sources, sink, echo, unsent } = bind(
+      'TestAutogrowSink',
+      'TestSource',
+      firstImageWired
+    )
+
+    sources[1].connect(0, sink, 2)
+    await afterFlush()
+    echo()
+    sources[2].connect(0, sink, 3)
+    await afterFlush()
+    unsent.splice(0)
+    sink.disconnectInput(3)
+    await afterFlush()
+    await vi.advanceTimersByTimeAsync(
+      PROMOTED_WRITE_CATCH_UP_DEADLINE_MS + PROMOTED_WRITE_RETRY_MS
+    )
+
+    const [[error, meta]] = vi.mocked(reportError).mock.calls
+    expect(meta.tags).toMatchObject({
+      slot_divergence: 'grow_timeout',
+      grow_source: 'in_document',
+      grow_followups: 'dropped'
+    })
+    expect(String(error)).toContain('dropping its deferred link operations')
+  })
+
   it('a follower already live on the document grows a DynamicGroup row and keeps its link', async () => {
     const { sources, sink, doc, echo, outcomes } = bind(
       'TestDynamicGroup',

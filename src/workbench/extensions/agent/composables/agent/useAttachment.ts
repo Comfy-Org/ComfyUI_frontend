@@ -40,6 +40,23 @@ const MIME_TYPE_PATTERN =
   /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+\/[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
 const UPLOAD_ERROR_CODE_PATTERN = /^[a-z0-9_.-]{1,64}$/i
 const MAX_UPLOAD_ERROR_DETAIL_LENGTH = 120
+const UPLOAD_ERROR_NAMES = new Set([
+  'Error',
+  'RangeError',
+  'ReferenceError',
+  'SyntaxError',
+  'TypeError',
+  'EncodingError',
+  'InvalidStateError',
+  'NetworkError',
+  'NotAllowedError',
+  'NotSupportedError',
+  'OperationError',
+  'QuotaExceededError',
+  'SecurityError',
+  'TimeoutError',
+  'UnknownError'
+])
 const REDACTED_UPLOAD_ERROR_WORD = '<redacted>'
 
 interface UploadResult {
@@ -169,6 +186,13 @@ function uploadErrorDetail(
       isIdentifyingWord(word) ? REDACTED_UPLOAD_ERROR_WORD : word
     )
   return words.join(' ').slice(0, MAX_UPLOAD_ERROR_DETAIL_LENGTH) || undefined
+}
+
+function uploadErrorName(cause: unknown): string {
+  if (!(cause instanceof Error) && !(cause instanceof DOMException))
+    return cause === null ? 'null' : typeof cause
+  const { name } = cause
+  return UPLOAD_ERROR_NAMES.has(name) ? name : 'unnamed'
 }
 
 function definedTags(
@@ -341,7 +365,10 @@ export function useAttachment(options: UseAttachmentOptions) {
     if (cause instanceof TimeoutError) return 'timeout'
     if (cause instanceof DOMException && cause.name === 'AbortError')
       return 'aborted'
-    if (cause instanceof DOMException && cause.name === 'NotReadableError')
+    if (
+      cause instanceof DOMException &&
+      (cause.name === 'NotReadableError' || cause.name === 'NotFoundError')
+    )
       return 'file_unreadable'
     if (cause instanceof TypeError) return 'network'
     return 'unknown'
@@ -364,9 +391,11 @@ export function useAttachment(options: UseAttachmentOptions) {
   ) {
     return (): undefined => {
       const failureCause = uploadFailureCause(cause)
+      const unreadable = failureCause === 'file_unreadable'
       reportError(new Error('Agent attachment upload failed'), {
         surface: 'agent',
         errorType,
+        ...(unreadable && { level: 'warning' as const }),
         fingerprint: [errorType, failureCause],
         tags: {
           failure_kind: 'caught_unexpected',
@@ -378,6 +407,9 @@ export function useAttachment(options: UseAttachmentOptions) {
           feature_flag_state: 'enabled',
           project_context: 'agent_composer',
           upload_failure_cause: failureCause,
+          ...(failureCause === 'unknown' && {
+            upload_error_name: uploadErrorName(cause)
+          }),
           file_type: telemetryFileType(file.type),
           file_size_bytes: file.size ?? -1,
           ...definedTags({
@@ -388,7 +420,12 @@ export function useAttachment(options: UseAttachmentOptions) {
       })
       if (notify)
         options.onError?.(
-          i18n.global.t('agent.attachmentUploadFailed', { name: file.name })
+          i18n.global.t(
+            unreadable
+              ? 'agent.attachmentUnreadable'
+              : 'agent.attachmentUploadFailed',
+            { name: file.name }
+          )
         )
       options.remove(id)
       return undefined
@@ -413,10 +450,11 @@ export function useAttachment(options: UseAttachmentOptions) {
 
   async function resolveUpload(id: string, file: File): Promise<UploadResult> {
     const key = fileUploadKey(file)
-    const contentHash = contentHashFor(file)
+    const contentHash = contentHashFor(file).catch(() => undefined)
     if (uploaded.has(key)) {
       const hash = await contentHash
-      const cachedResult = uploaded.get(key)?.get(hash)
+      const cachedResult =
+        hash === undefined ? undefined : uploaded.get(key)?.get(hash)
       if (canceled.has(id)) throw new DOMException('Aborted', 'AbortError')
       if (cachedResult) return cachedResult
     }
@@ -434,7 +472,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     )
     const hash = await contentHash
     if (canceled.has(id)) throw new DOMException('Aborted', 'AbortError')
-    if (generation === uploadGeneration) {
+    if (hash !== undefined && generation === uploadGeneration) {
       const cachedResults = uploaded.get(key) ?? new Map<string, UploadResult>()
       cachedResults.set(hash, result)
       uploaded.set(key, cachedResults)

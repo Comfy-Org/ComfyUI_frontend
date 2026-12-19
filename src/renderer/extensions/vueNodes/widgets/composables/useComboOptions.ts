@@ -2,7 +2,7 @@ import { countBy } from 'es-toolkit'
 import { computed, ref, toRef } from 'vue'
 import type { Ref } from 'vue'
 
-import { createTermSearch } from '@/base/common/termSearch'
+import { createTermSearch } from '@/platform/searchRanking/termSearch'
 import { sortFilenamesCaseInsensitive } from '@/core/graph/widgets/comboValueOrder'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useComboStepping } from '@/renderer/extensions/vueNodes/widgets/composables/useComboStepping'
