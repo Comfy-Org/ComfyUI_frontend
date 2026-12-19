@@ -75,7 +75,10 @@ import { RootCategory } from '@/components/searchbox/v2/rootCategories'
 import type { RootCategoryId } from '@/components/searchbox/v2/rootCategories'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import type { OptionFilter, OptionFilterWithValue } from '@/utils/rankedSearch'
+import type {
+  OptionFilter,
+  OptionFilterWithValue
+} from '@/platform/searchRanking/rankedSearch'
 import { getLinkTypeColor } from '@/utils/litegraphUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 

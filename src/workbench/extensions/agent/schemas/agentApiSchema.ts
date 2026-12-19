@@ -161,6 +161,10 @@ export const zAttachmentRejection = zAgentAttachmentRejected.pick({
   type: true
 })
 
+export const zAgentErrorCode = zGeneratedAgentError
+  .pick({ code: true })
+  .required()
+
 export const zLoopbackOnlyRefusal = zGeneratedAgentError.extend({
   error: z.string().trim().min(1),
   code: z.literal('agent_loopback_only')

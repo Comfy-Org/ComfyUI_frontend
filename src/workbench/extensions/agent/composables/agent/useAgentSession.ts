@@ -48,6 +48,7 @@ import {
   isAgentEvent,
   parseAgentWsEvent,
   toTurnId,
+  zAgentErrorCode,
   zAttachmentRejection,
   zDisownedWorkflowError,
   zTurnInProgressError
@@ -456,6 +457,8 @@ export function trackAgentError(
     diagnostics?: AgentRequestFailureDiagnostics
     syncErrorCode?: AgentWorkflowSyncErrorCode
     syncRefusalCode?: AgentSyncRefusalCode
+    refusedClasses?: string[]
+    refusedTotal?: number
     chatOpenFailureReason?: AgentChatOpenFailureReason
   } = {}
 ): void {
@@ -466,6 +469,12 @@ export function trackAgentError(
     }),
     ...(overrides.syncRefusalCode !== undefined && {
       sync_refusal_code: overrides.syncRefusalCode
+    }),
+    ...(overrides.refusedClasses !== undefined && {
+      refused_classes: overrides.refusedClasses
+    }),
+    ...(overrides.refusedTotal !== undefined && {
+      refused_total: overrides.refusedTotal
     }),
     ...(overrides.chatOpenFailureReason !== undefined && {
       chat_open_failure_reason: overrides.chatOpenFailureReason
@@ -603,14 +612,44 @@ function isAttachmentTypeRejection(error: unknown): boolean {
   )
 }
 
+/**
+ * Response codes a failed send reports as they are; any other code is `other`.
+ * The backend text is uncontrolled and can carry identifiers, and an open value
+ * space would make the tag unbounded in cardinality.
+ */
+const KNOWN_SEND_RESPONSE_CODES = [
+  'model_unavailable',
+  'model_selection_disabled',
+  'credential_not_owner',
+  'agent_loopback_only',
+  'origin_not_allowed',
+  'schema_version_mismatch',
+  'catalog_mismatch',
+  'UNAUTHORIZED',
+  'FORBIDDEN'
+] as const
+
+function responseCodeOf(
+  error: AgentApiError
+): (typeof KNOWN_SEND_RESPONSE_CODES)[number] | 'other' | undefined {
+  const code = zAgentErrorCode.safeParse(error.body).data?.code
+  if (code === undefined) return undefined
+  return KNOWN_SEND_RESPONSE_CODES.find((known) => known === code) ?? 'other'
+}
+
 function reportSendFailure(error: unknown, reattached?: boolean): void {
   if (isAttachmentTypeRejection(error)) return
+  // Tags only, never the fingerprint: grouping of existing issues stays put.
+  const diagnostics = describeAgentRequestFailure(error)
+  const diagnosticTags =
+    Object.keys(diagnostics).length > 0 ? diagnostics : undefined
   if (error instanceof AgentResponseUnreadableError && error.htmlBody) {
     reportError(error, {
       surface: 'agent',
       errorType: 'agent_send_html_response',
       level: 'warning',
-      fingerprint: ['agent_send_html_response']
+      fingerprint: ['agent_send_html_response'],
+      ...(diagnosticTags && { tags: diagnosticTags })
     })
     return
   }
@@ -625,12 +664,14 @@ function reportSendFailure(error: unknown, reattached?: boolean): void {
     tags:
       error instanceof AgentApiError
         ? {
+            ...diagnosticTags,
             status: error.status,
+            response_code: responseCodeOf(error),
             operation: error.operation,
             retryAfterSeconds: error.retryAfterSeconds,
             reattached
           }
-        : undefined
+        : diagnosticTags
   })
 }
 
@@ -868,8 +909,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
   const supersededAnswerReports = new Set<string>()
   const acceptedUnconfirmedReports = new Set<string>()
   const conflictUnconfirmedReports = new Set<string>()
-  const approvalRecoveryAttempts = new Set<string>()
-  const approvalRecoveryOutcomes = new Set<string>()
+  const approvalRecoveryAttempts = new Map<
+    string,
+    { turnId: string; cause: RecoveryCause; settled: boolean }
+  >()
   const approvalRecoverySkips = new Set<string>()
   const lateAskReports = new Map<
     string,
@@ -877,10 +920,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
       threadId: string
       askId: string
       messageId: string
-      // Resolved when the wait starts: once the turn settles, a fresh lookup
-      // falls back to the wire id and the outcome no longer joins its attempt.
-      telemetryTurnId: string
-      cause: RecoveryCause
       trackRunApproval: boolean
       timer: ReturnType<typeof setTimeout>
     }
@@ -974,20 +1013,16 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return `${threadId}\u0000${askId}`
   }
 
-  function clearLateAskReports(threadId?: string): void {
+  function clearLateAskReports(
+    outcome: 'restored' | 'abandoned',
+    threadId?: string
+  ): void {
     for (const [key, scheduled] of lateAskReports) {
       if (threadId !== undefined && scheduled.threadId !== threadId) continue
       clearTimeout(scheduled.timer)
       lateAskReports.delete(key)
-      // The card was already redrawn; only the wait for a late frame is cut
-      // short, so the attempt still gets its outcome.
       if (scheduled.trackRunApproval)
-        trackApprovalRecoveryOutcome(
-          scheduled.askId,
-          scheduled.telemetryTurnId,
-          scheduled.cause,
-          'restored'
-        )
+        trackApprovalRecoveryOutcome(scheduled.askId, outcome)
     }
   }
 
@@ -1948,7 +1983,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     stopDeferredApprovalWatch = null
     recoveryWaitingForAnswerGrace.clear()
     recoveryPendingAskObservations.clear()
-    clearLateAskReports()
+    clearLateAskReports('restored')
     const stoppedGeneration = ownedGeneration
     queueMicrotask(() => {
       if (stoppedGeneration !== sessionGeneration) return
@@ -5563,24 +5598,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
     })
     if (!conversationStore.isAskShown(turn, pendingAsk.ask_id)) {
       if (trackRunApproval)
-        trackApprovalRecoveryOutcome(
-          pendingAsk.ask_id,
-          recoveryTelemetryTurnId(turn),
-          cause,
-          'not_found'
-        )
+        trackApprovalRecoveryOutcome(pendingAsk.ask_id, 'not_found')
       return
     }
     recordDeliveredAsk(pendingAsk.ask_id)
     if (!wasDeliveredBefore)
       reportRestoredApproval(turn, pendingAsk.ask_id, cause, trackRunApproval)
     else if (trackRunApproval)
-      trackApprovalRecoveryOutcome(
-        pendingAsk.ask_id,
-        recoveryTelemetryTurnId(turn),
-        cause,
-        'restored'
-      )
+      trackApprovalRecoveryOutcome(pendingAsk.ask_id, 'restored')
   }
 
   function trackApprovalRecoveryAttempted(
@@ -5588,26 +5613,31 @@ export function useAgentSession(deps: AgentSessionDeps) {
     turn: LiveTurn,
     cause: RecoveryCause
   ): void {
-    if (!recordAnswerReport(approvalRecoveryAttempts, askId)) return
+    if (approvalRecoveryAttempts.has(askId)) return
+    const turnId = recoveryTelemetryTurnId(turn)
+    approvalRecoveryAttempts.set(askId, { turnId, cause, settled: false })
+    if (approvalRecoveryAttempts.size > MAX_DELIVERED_ASKS)
+      approvalRecoveryAttempts.delete(
+        approvalRecoveryAttempts.keys().next().value!
+      )
     useTelemetry()?.trackAgentRunApprovalRecoveryAttempted({
       ask_id: askId,
-      turn_id: recoveryTelemetryTurnId(turn),
+      turn_id: turnId,
       cause
     })
   }
 
   function trackApprovalRecoveryOutcome(
     askId: string,
-    turnId: string,
-    cause: RecoveryCause,
     outcome: AgentRunApprovalRecoveryOutcome
   ): void {
-    if (!recordAnswerReport(approvalRecoveryOutcomes, `${askId}:${outcome}`))
-      return
+    const attempt = approvalRecoveryAttempts.get(askId)
+    if (!attempt || attempt.settled) return
+    approvalRecoveryAttempts.set(askId, { ...attempt, settled: true })
     useTelemetry()?.trackAgentRunApprovalRecoveryOutcome({
       ask_id: askId,
-      turn_id: turnId,
-      cause,
+      turn_id: attempt.turnId,
+      cause: attempt.cause,
       outcome
     })
   }
@@ -5662,23 +5692,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
   ): void {
     const key = lateAskReportKey(turn.threadId, askId)
     withdrawLateAskReport(turn.threadId, askId)
-    const telemetryTurnId = recoveryTelemetryTurnId(turn)
     lateAskReports.set(key, {
       threadId: turn.threadId,
       askId,
       messageId: turn.messageId,
-      telemetryTurnId,
-      cause,
       trackRunApproval,
       timer: setTimeout(() => {
         lateAskReports.delete(key)
-        sendRestoredApprovalReport(
-          turn,
-          telemetryTurnId,
-          askId,
-          cause,
-          trackRunApproval
-        )
+        sendRestoredApprovalReport(turn, askId, cause, trackRunApproval)
       }, LATE_ASK_FRAME_GRACE_MS)
     })
   }
@@ -5712,12 +5733,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const scheduled = lateAskReports.get(lateAskReportKey(threadId, askId))
     withdrawLateAskReport(threadId, askId)
     if (scheduled === undefined || !scheduled.trackRunApproval) return
-    trackApprovalRecoveryOutcome(
-      askId,
-      scheduled.telemetryTurnId,
-      scheduled.cause,
-      'superseded'
-    )
+    trackApprovalRecoveryOutcome(askId, 'superseded')
   }
 
   function withdrawLateAskReport(threadId: string, askId: string): void {
@@ -5730,13 +5746,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function sendRestoredApprovalReport(
     turn: LiveTurn,
-    telemetryTurnId: string,
     askId: string,
     cause: RecoveryCause,
     trackRunApproval: boolean
   ): void {
-    if (trackRunApproval)
-      trackApprovalRecoveryOutcome(askId, telemetryTurnId, cause, 'restored')
+    if (trackRunApproval) trackApprovalRecoveryOutcome(askId, 'restored')
     reportError(
       new Error('Agent approval ask was missing from the panel when polled'),
       {
@@ -5892,7 +5906,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       if (recoveryKeyThreadId(key) === targetThreadId)
         recoveryWaitingForAnswerGrace.delete(key)
     }
-    clearLateAskReports(targetThreadId)
+    clearLateAskReports('abandoned', targetThreadId)
     discardThreadAskWork(targetThreadId)
     const removedPendingSendIds =
       conversationStore.dropTurnsForThread(targetThreadId)
@@ -5906,7 +5920,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     skillTurnUsage.delete(recoveryKey(turn))
     recoveryPendingAskObservations.delete(recoveryKey(turn))
     recoveryThreadMissingCounts.delete(recoveryKey(turn))
-    clearLateAskReports(turn.threadId)
+    clearLateAskReports('abandoned', turn.threadId)
     discardThreadAskWork(turn.threadId)
     if (conversationStore.threadId !== turn.threadId) {
       conversationStore.discardAskState(turn.threadId)

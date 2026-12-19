@@ -187,12 +187,12 @@ describe('pruneDisconnected', () => {
     const keptWidgetId = subgraphNode.inputs.find(
       (input) => input.name === 'kept'
     )?.widgetId
-    if (!keptWidgetId) throw new Error('Missing kept widgetId')
+    assert.exists(keptWidgetId, 'Missing kept widgetId')
     for (const input of [missingWidgetInput, missingNodeInput]) {
       const hostInput = subgraphNode.inputs.find(
         (entry) => entry._subgraphSlot === input
       )
-      if (!hostInput) throw new Error(`Missing host input ${input.name}`)
+      assert.exists(hostInput, `Missing host input ${input.name}`)
       hostInput.widgetId = keptWidgetId
     }
 
@@ -875,7 +875,7 @@ describe('demoteWidget — axiomatic projection retraction', () => {
     expect(host.inputs[0]?._widget).toBeUndefined()
     expect(interiorNode.inputs[0]?.link).toBeNull()
     expect(host.widgets).toHaveLength(0)
-    if (!promotedInputId) throw new Error('Missing promoted input widgetId')
+    assert.exists(promotedInputId, 'Missing promoted input widgetId')
     expect(useWidgetValueStore().getWidget(promotedInputId)).toBeUndefined()
   })
 

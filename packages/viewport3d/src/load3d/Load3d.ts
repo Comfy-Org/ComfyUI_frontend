@@ -422,6 +422,7 @@ class Load3d extends Viewport3d {
     )
 
     if (outcome !== 'loaded') {
+      if (outcome !== 'cancelled') this.forceRender()
       return outcome
     }
 

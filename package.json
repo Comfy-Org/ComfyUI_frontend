@@ -1,6 +1,6 @@
 {
   "name": "@comfyorg/comfyui-frontend",
-  "version": "1.62.2",
+  "version": "1.62.3",
   "private": true,
   "description": "Official front-end implementation of ComfyUI",
   "homepage": "https://comfy.org",
@@ -67,6 +67,7 @@
     "prepare": "(pnpm exec husky || true) && (git config blame.ignoreRevsFile .git-blame-ignore-revs || true) && pnpm build:packages",
     "preview": "vite preview --config vite.config.mts",
     "preview:test": "vite preview --config vite.config.mts --outDir dist/test --port 5173 --strictPort",
+    "search-ranking:tune": "tsx tools/search-ranking/src/tune.ts",
     "storybook": "storybook dev -p 6006",
     "stylelint:fix": "stylelint --cache --cache-strategy content --fix '{apps,packages,src}/**/*.{css,vue}'",
     "stylelint": "stylelint --cache --cache-strategy content '{apps,packages,src}/**/*.{css,vue}'",

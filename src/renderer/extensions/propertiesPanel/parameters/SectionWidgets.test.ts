@@ -17,6 +17,7 @@ import {
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
@@ -24,6 +25,7 @@ import { app } from '@/scripts/app'
 import '@/scripts/changeTracker'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { getExecutionIdByNode } from '@/utils/graphTraversalUtil'
@@ -142,8 +144,23 @@ describe('SectionWidgets', () => {
       sourceExecutionId,
       hostExecutionId
     } = createHostWithPromotedModel()
-    const executionErrorStore = useExecutionErrorStore()
-    const clearSpy = vi.spyOn(executionErrorStore, 'clearWidgetRelatedErrors')
+    const rootGraphId = toRootGraphId(host.rootGraph.id)
+    useExecutionErrorStore().recordNodeErrors(rootGraphId, {
+      [sourceExecutionId]: nodeError(
+        [validationError('value_not_in_list', sourceWidget.name)],
+        'CheckpointLoaderSimple'
+      )
+    })
+    useMissingModelStore().setMissingModels(rootGraphId, [
+      {
+        nodeId: hostExecutionId,
+        nodeType: host.type,
+        widgetName: promotedWidget.name,
+        name: 'missing_model.safetensors',
+        isMissing: true,
+        isAssetSupported: false
+      }
+    ])
     const user = userEvent.setup()
 
     render(SectionWidgets, {
@@ -161,22 +178,11 @@ describe('SectionWidgets', () => {
 
     await user.click(screen.getByTestId('widget-edit'))
 
-    expect(clearSpy).toHaveBeenNthCalledWith(
-      1,
-      sourceExecutionId,
-      sourceWidget.name,
-      sourceWidget.name,
-      'real_model.safetensors',
-      { min: undefined, max: undefined }
-    )
-    expect(clearSpy).toHaveBeenNthCalledWith(
-      2,
-      hostExecutionId,
-      promotedWidget.name,
-      promotedWidget.name,
-      'real_model.safetensors',
-      { min: undefined, max: undefined }
-    )
+    expect({
+      nodeErrors: useExecutionErrorStore().nodeErrorsFor(rootGraphId),
+      missingModels:
+        useMissingModelStore().missingModelCandidatesFor(rootGraphId) ?? []
+    }).toEqual({ nodeErrors: null, missingModels: [] })
   })
 
   function createSimpleNodeWithWidget(): {
@@ -274,12 +280,15 @@ describe('SectionWidgets', () => {
           'Comfy.RightSidePanel.ShowErrorsTab': true
         }
       })
-      useExecutionErrorStore().recordNodeErrors({
-        '7': nodeError(
-          [validationError('value_not_in_list', 'ckpt_name')],
-          'CheckpointLoaderSimple'
-        )
-      })
+      useExecutionErrorStore().recordNodeErrors(
+        toRootGraphId(app.rootGraph.id),
+        {
+          '7': nodeError(
+            [validationError('value_not_in_list', 'ckpt_name')],
+            'CheckpointLoaderSimple'
+          )
+        }
+      )
       const user = userEvent.setup()
 
       render(SectionWidgets, {

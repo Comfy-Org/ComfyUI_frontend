@@ -31,6 +31,7 @@ const assetKind = inject(AssetKindKey)
 
 const isVideo = computed(() => assetKind?.value === 'video')
 const isMesh = computed(() => assetKind?.value === 'mesh')
+const isAudio = computed(() => assetKind?.value === 'audio')
 
 const mediaContainerRef = ref<HTMLElement>()
 const resolvedMeshPreview = ref<string | null>(null)
@@ -50,7 +51,7 @@ async function resolveMeshPreview() {
 
 useIntersectionObserver(mediaContainerRef, ([entry]) => {
   if (!entry.isIntersecting) return
-  if (!isMesh.value || meshPreviewAttempted.value) return
+  if (!isMesh.value || props.previewUrl || meshPreviewAttempted.value) return
   meshPreviewAttempted.value = true
   void resolveMeshPreview()
 })
@@ -84,7 +85,9 @@ watch(
 )
 
 const displayedPreviewUrl = computed(() =>
-  isMesh.value ? resolvedMeshPreview.value : props.previewUrl
+  isMesh.value
+    ? props.previewUrl || resolvedMeshPreview.value
+    : props.previewUrl
 )
 
 function handleClick() {
@@ -130,20 +133,18 @@ function handleVideoLoad(event: Event) {
     "
     @click="handleClick"
   >
-    <!-- Image -->
     <div
       v-if="layout !== 'list-small'"
       ref="mediaContainerRef"
       :class="
         cn(
           'relative',
-          'aspect-square w-full overflow-hidden outline-1 -outline-offset-1 outline-border',
+          'aspect-square w-full overflow-hidden',
           'transition-[transform,box-shadow] duration-150',
           {
             'w-16 shrink-0 rounded-l-lg': layout === 'list',
-            'rounded-sm group-hover/item:scale-108 group-active/item:scale-95':
+            'rounded-sm group-hover/item:z-10 group-hover/item:scale-108 group-active/item:scale-95':
               layout === 'grid',
-            // selection
             'ring-2 ring-muted-foreground':
               layout === 'grid' && (selected || candidate)
           }
@@ -171,6 +172,16 @@ function handleVideoLoad(event: Event) {
         muted
         @loadeddata="handleVideoLoad"
       />
+      <div
+        v-else-if="isAudio"
+        data-testid="dropdown-item-audio-placeholder"
+        class="flex size-full items-center justify-center bg-muted"
+      >
+        <i
+          class="icon-[lucide--music] size-8 text-muted-foreground"
+          aria-hidden="true"
+        />
+      </div>
       <img
         v-else-if="displayedPreviewUrl"
         :src="displayedPreviewUrl"
@@ -210,6 +221,7 @@ function handleVideoLoad(event: Event) {
               cn(
                 'line-clamp-2 text-xs wrap-break-word',
                 'transition-colors duration-150',
+                layout === 'grid' && 'min-h-[2lh]',
                 !!selected && 'text-foreground'
               )
             "
@@ -219,7 +231,7 @@ function handleVideoLoad(event: Event) {
         </TooltipTrigger>
         <TooltipContent>{{ label ?? name }}</TooltipContent>
       </Tooltip>
-      <span v-if="actualDimensions" class="block text-xs text-muted-foreground">
+      <span class="block min-h-lh truncate text-xs text-muted-foreground">
         {{ actualDimensions }}
       </span>
     </div>

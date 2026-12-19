@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 import { storeToRefs } from 'pinia'
 
-import { createTermSearch } from '@/base/common/termSearch'
+import { createTermSearch } from '@/platform/searchRanking/termSearch'
 import { t } from '@/i18n'
 import type {
   AssetFilterState,

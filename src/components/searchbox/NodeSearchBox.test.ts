@@ -10,7 +10,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
-import { OptionFilter } from '@/utils/rankedSearch'
+import { OptionFilter } from '@/platform/searchRanking/rankedSearch'
 import NodeSearchBox from './NodeSearchBox.vue'
 
 vi.mock(import('@comfyorg/telemetry'))

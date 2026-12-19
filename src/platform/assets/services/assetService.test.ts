@@ -4,7 +4,15 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
@@ -321,6 +329,29 @@ describe(assetService.uploadAssetFromUrl, () => {
 })
 
 describe(assetService.uploadAssetFromBase64, () => {
+  it.for([
+    { inDefaultProject: true, omitProject: true },
+    { inDefaultProject: undefined, omitProject: undefined }
+  ])(
+    'sets omitProject to $omitProject when inDefaultProject is $inDefaultProject',
+    async ({ inDefaultProject, omitProject }) => {
+      vi.mocked(fetch).mockResolvedValueOnce(new Response('hello'))
+      vi.mocked(api.fetchApi).mockResolvedValueOnce(
+        buildResponse({ ...validAsset(), created_new: true })
+      )
+
+      await assetService.uploadAssetFromBase64({
+        data: 'data:text/plain;base64,aGVsbG8=',
+        name: 'input.txt',
+        inDefaultProject
+      })
+
+      expect(vi.mocked(api.fetchApi).mock.calls[0][1]?.omitProject).toBe(
+        omitProject
+      )
+    }
+  )
+
   it('throws before calling the network when data is not a data URL', async () => {
     await expect(
       assetService.uploadAssetFromBase64({
@@ -1372,9 +1403,7 @@ describe(assetService.getAllAssetsByTag, () => {
     expect(api.fetchApi).toHaveBeenCalledTimes(2)
 
     const secondUrl = vi.mocked(api.fetchApi).mock.calls[1]?.[0]
-    if (typeof secondUrl !== 'string') {
-      throw new Error('Expected a second asset request URL')
-    }
+    assert(typeof secondUrl === 'string', 'Expected a second asset request URL')
     const secondParams = new URL(secondUrl, 'http://localhost').searchParams
     expect(secondParams.get('after')).toBe('cursor-next')
   })

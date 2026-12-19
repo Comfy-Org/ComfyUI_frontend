@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import axios from 'axios'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { NodeSearchService } from '@/services/nodeSearchService'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 
 const EXAMPLE_NODE_DEFS: ComfyNodeDefImpl[] = (
   [
@@ -55,11 +57,7 @@ const EXAMPLE_NODE_DEFS: ComfyNodeDefImpl[] = (
       output_node: false
     }
   ] as ComfyNodeDef[]
-).map((nodeDef: ComfyNodeDef) => {
-  const def = new ComfyNodeDefImpl(nodeDef)
-  def['postProcessSearchScores'] = (s) => s
-  return def
-})
+).map((nodeDef: ComfyNodeDef) => new ComfyNodeDefImpl(nodeDef))
 
 const NODE_DEFS_WITH_SEARCH_ALIASES: ComfyNodeDefImpl[] = (
   [
@@ -103,11 +101,7 @@ const NODE_DEFS_WITH_SEARCH_ALIASES: ComfyNodeDefImpl[] = (
       // No search_aliases
     }
   ] as ComfyNodeDef[]
-).map((nodeDef: ComfyNodeDef) => {
-  const def = new ComfyNodeDefImpl(nodeDef)
-  def['postProcessSearchScores'] = (s) => s
-  return def
-})
+).map((nodeDef: ComfyNodeDef) => new ComfyNodeDefImpl(nodeDef))
 
 describe('nodeSearchService', () => {
   it('searches with input filter', () => {
@@ -121,6 +115,19 @@ describe('nodeSearchService', () => {
       service.searchNode('L', [{ filterDef: inputFilter, value: '*' }])
     ).toHaveLength(2)
     expect(service.searchNode('L')).toHaveLength(2)
+  })
+
+  it('lists the more used of two equally matching nodes first', async () => {
+    vi.spyOn(axios, 'get').mockResolvedValue({
+      data: { CheckpointLoaderSimple: 10 }
+    })
+    await useNodeFrequencyStore().loadNodeFrequencies()
+    const service = new NodeSearchService(NODE_DEFS_WITH_SEARCH_ALIASES)
+
+    expect(service.searchNode('load').map(({ name }) => name)).toEqual([
+      'CheckpointLoaderSimple',
+      'LoadImage'
+    ])
   })
 
   describe('search_aliases', () => {
@@ -224,11 +231,7 @@ const DYNAMIC_COMBO_NODE_DEFS: ComfyNodeDefImpl[] = (
       output_node: false
     }
   ] as ComfyNodeDef[]
-).map((nodeDef: ComfyNodeDef) => {
-  const def = new ComfyNodeDefImpl(nodeDef)
-  def['postProcessSearchScores'] = (s) => s
-  return def
-})
+).map((nodeDef: ComfyNodeDef) => new ComfyNodeDefImpl(nodeDef))
 
 describe('input filtering for nested dynamic inputs', () => {
   const search = (value: string) => {

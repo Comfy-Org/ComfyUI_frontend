@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { nextTick } from 'vue'
 
@@ -120,7 +120,7 @@ describe('badge derivation subgraph credits aggregation', () => {
     subgraph.inputNode.slots[0].connect(apiInput, apiNode)
     wrapper._internalConfigureAfterSlots()
     const inputWidgetId = wrapper.inputs[0].widgetId
-    if (!inputWidgetId) throw new Error('Missing promoted input widgetId')
+    assert.exists(inputWidgetId, 'Missing promoted input widgetId')
     useWidgetValueStore().setValue(inputWidgetId, 'outer value')
 
     expect(wrapperCredits()).toEqual(['outer value'])
@@ -139,7 +139,7 @@ describe('badge derivation subgraph credits aggregation', () => {
     )
     addInner(apiNode, 11)
     const id = widget.widgetId
-    if (!id) throw new Error('Missing inner widget id')
+    assert.exists(id, 'Missing inner widget id')
     getNodeDisplayPrice.mockImplementation(() =>
       String(useWidgetValueStore().getWidget(id)?.value)
     )

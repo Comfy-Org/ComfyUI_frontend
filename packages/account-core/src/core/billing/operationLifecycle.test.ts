@@ -1496,7 +1496,13 @@ describe('createBillingOperationLifecycle', () => {
         retainSettled: true,
         answers: [
           httpOk(opStatus({ ...charged, auto_top_up_activation: 'pending' })),
-          httpOk(opStatus({ ...charged, auto_top_up_activation: 'failed' }))
+          httpOk(
+            opStatus({
+              ...charged,
+              auto_top_up_activation: 'failed',
+              auto_top_up_activation_reason: 'consent_changed'
+            })
+          )
         ]
       })
       await lifecycle.begin('topup', issued())
@@ -1511,7 +1517,11 @@ describe('createBillingOperationLifecycle', () => {
         status: 'ok',
         value: {
           phase: 'succeeded',
-          receipt: { creditsAdded: 6858, autoTopUpActivation: 'failed' }
+          receipt: {
+            creditsAdded: 6858,
+            autoTopUpActivation: 'failed',
+            autoTopUpActivationReason: 'consent_changed'
+          }
         }
       })
     })

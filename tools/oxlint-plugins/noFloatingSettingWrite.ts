@@ -29,7 +29,6 @@ function isSettingStoreSet(node: AnyNode | null | undefined): boolean {
   )
 }
 
-/** A set call, or a chain on one that still lets its rejection through. */
 function isUnhandledSettingStoreSet(node: AnyNode | null | undefined): boolean {
   if (isSettingStoreSet(node)) return true
   if (

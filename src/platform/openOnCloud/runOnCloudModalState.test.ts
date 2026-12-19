@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { CompatibilityModel } from '@comfyorg/ingest-types'
+import type { MissingCompatibilityModel } from '@comfyorg/ingest-types'
 import type {
   CloudWorkflowCheckState,
   CloudWorkflowGaps
@@ -8,21 +8,30 @@ import type {
 import type { RunOnCloudModalState } from '@/platform/openOnCloud/runOnCloudModalState'
 import { runOnCloudModalState } from '@/platform/openOnCloud/runOnCloudModalState'
 
-const lora: CompatibilityModel = {
+const lora: MissingCompatibilityModel = {
   name: 'add-detail-xl.safetensors',
-  folder: 'loras'
+  folder: 'loras',
+  requires_deployment: false
 }
-const checkpoint: CompatibilityModel = {
+const checkpoint: MissingCompatibilityModel = {
   name: 'juggernautXL_v9.safetensors',
-  folder: 'checkpoints'
+  folder: 'checkpoints',
+  requires_deployment: false
 }
-const pickleCheckpoint: CompatibilityModel = {
+const pickleCheckpoint: MissingCompatibilityModel = {
   name: 'legacy/model.pkl',
-  folder: 'checkpoints'
+  folder: 'checkpoints',
+  requires_deployment: false
 }
-const pixelSpace: CompatibilityModel = {
-  name: 'pixel_space',
-  folder: 'vae'
+const taesd: MissingCompatibilityModel = {
+  name: 'taesd',
+  folder: 'vae',
+  requires_deployment: true
+}
+const videoTae: MissingCompatibilityModel = {
+  name: 'taehv.safetensors',
+  folder: 'vae',
+  requires_deployment: true
 }
 
 const packsOnly: CloudWorkflowGaps = {
@@ -33,13 +42,13 @@ const packsAndModel: CloudWorkflowGaps = {
   nodePacks: ['rgthree-comfy'],
   models: [lora]
 }
-const pixelSpaceOnly: CloudWorkflowGaps = {
+const taesdOnly: CloudWorkflowGaps = {
   nodePacks: [],
-  models: [pixelSpace]
+  models: [taesd]
 }
-const modelFileAndPixelSpace: CloudWorkflowGaps = {
+const modelFileAndVideoTae: CloudWorkflowGaps = {
   nodePacks: [],
-  models: [checkpoint, pixelSpace]
+  models: [checkpoint, videoTae]
 }
 const modelsOnly: CloudWorkflowGaps = {
   nodePacks: [],
@@ -114,13 +123,13 @@ describe(runOnCloudModalState, () => {
     },
     {
       name: 'a missing model that is not a file: Deploy your setup',
-      check: answered({ kind: 'missing', gaps: pixelSpaceOnly }),
+      check: answered({ kind: 'missing', gaps: taesdOnly }),
       signedIn: { kind: 'deploySetup' },
       signedOut: { kind: 'deploySetup' }
     },
     {
-      name: 'a missing model file and one that is not a file: Deploy your setup',
-      check: answered({ kind: 'missing', gaps: modelFileAndPixelSpace }),
+      name: 'a missing model file and a video TAE that requires deployment: Deploy your setup',
+      check: answered({ kind: 'missing', gaps: modelFileAndVideoTae }),
       signedIn: { kind: 'deploySetup' },
       signedOut: { kind: 'deploySetup' }
     },

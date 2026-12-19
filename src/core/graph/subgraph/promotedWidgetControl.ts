@@ -1,5 +1,6 @@
 import { promotedInputSource } from '@/core/graph/subgraph/promotedInputWidget'
 import { resolveConcretePromotedWidget } from '@/core/graph/subgraph/resolveConcretePromotedWidget'
+import { asAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
 import {
   isValueControlWidget,
   nextValueForLinkedTarget
@@ -11,7 +12,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 /**
  * A promoted subgraph host widget whose interior source widget is driven by a
  * `control_after_generate` widget. The host owns the value (store-backed), while
- * the interior linked widgets supply the control mode and filter (ADR-SUBGRAPH-PROMOTION-0009).
+ * the interior linked widgets supply the control mode and filter (ADR-SUBGRAPH-PROMOTION-represent-promoted-widgets-as-linked-inputs).
  */
 interface PromotedControlTarget {
   hostWidget: IBaseWidget
@@ -62,8 +63,10 @@ function applyTarget(target: PromotedControlTarget, nodeId: unknown): void {
   })
   if (next === undefined) return
 
-  target.hostWidget.value = next
-  target.hostWidget.callback?.(next)
+  asAutomaticWidgetWrite(() => {
+    target.hostWidget.value = next
+    target.hostWidget.callback?.(next)
+  })
 }
 
 function controlValueRunBefore(): boolean {

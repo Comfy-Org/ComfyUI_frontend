@@ -165,7 +165,7 @@ describe('Dynamic Combos', () => {
       expect(graph.getLink(link.id)).toBeUndefined()
     }
     for (const source of removedSources) {
-      if (!source) throw new Error('Removed link source node not found')
+      assert.exists(source, 'Removed link source node not found')
       expect(source.isOutputConnected(0)).toBe(false)
     }
     const disconnectedLinks = onConnectionsChange.mock.calls
@@ -412,6 +412,47 @@ describe('Autogrow', () => {
     await nextTick()
     expect(node.inputs.length).toBe(6)
   })
+  const seedTemplate = {
+    input: { required: { seed: ['INT', { control_after_generate: true }] } },
+    prefix: 'seed'
+  }
+  function seedControls(node: LGraphNode) {
+    return node.widgets?.filter((w) =>
+      w.name.startsWith('control_after_generate')
+    )
+  }
+
+  test('shrinking a grown seed group removes the discarded row’s control', async () => {
+    const graph = new LGraph()
+    const node = testNode()
+    graph.add(node)
+    addAutogrow(node, seedTemplate)
+    connectInput(node, 1, graph)
+    connectInput(node, 2, graph)
+    expect(seedControls(node)).toHaveLength(3)
+
+    node.disconnectInput(2)
+    await nextTick()
+
+    expect(seedControls(node)).toHaveLength(2)
+  })
+
+  test('connecting the group input removes seed controls until the group returns', () => {
+    const subgraph = createTestSubgraph({
+      inputs: [{ name: 'seeds', type: 'COMFY_AUTOGROW_V3' }]
+    })
+    const node = testNode()
+    subgraph.add(node)
+    addAutogrow(node, { ...seedTemplate, min: 0 })
+    expect(seedControls(node)).toHaveLength(1)
+
+    assert.exists(subgraph.inputs[0].connect(node.inputs[0], node))
+    expect(seedControls(node)).toHaveLength(0)
+
+    subgraph.inputs[0].disconnect()
+    expect(seedControls(node)).toHaveLength(1)
+  })
+
   test('rejects a link to the group input from a node output', () => {
     const graph = new LGraph()
     const node = testNode()

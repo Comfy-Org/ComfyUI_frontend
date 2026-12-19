@@ -76,7 +76,7 @@
 </template>
 
 <script setup lang="ts">
-import { createTermMatcher } from '@/base/common/termSearch'
+import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, onScopeDispose, ref, useId, watch } from 'vue'
 

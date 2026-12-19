@@ -368,8 +368,7 @@ describe('BillingTab', () => {
     describe('with a served renewal invoice', () => {
       const renewalInvoice: RenewalInvoice = {
         amount_due: 66500,
-        currency: 'usd',
-        hosted_invoice_url: 'https://invoice.stripe.test/i'
+        currency: 'usd'
       }
 
       function bannerButtons() {

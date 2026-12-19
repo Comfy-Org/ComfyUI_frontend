@@ -1,3 +1,4 @@
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
 import { cleanup, fireEvent, render, screen } from '@testing-library/vue'
@@ -33,6 +34,10 @@ import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projec
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
+  forgetDeploymentSwitchProject,
+  writeDeploymentSwitchProject
+} from '@/platform/workspace/deploymentSwitchProject'
+import {
   DEPLOYMENT_LISTING_BACKSTOP_MS,
   DEPLOYMENT_LISTING_NO_HINT_WAIT_MS
 } from '@/platform/workspace/api/deploymentListingTimeouts'
@@ -51,6 +56,9 @@ import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
 import { app } from '@/scripts/app'
 import { useBootstrapStore } from '@/stores/bootstrapStore'
 import { useExecutionStore } from '@/stores/executionStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 
@@ -932,6 +940,32 @@ describe('deployment model options at startup', () => {
     })
     vi.mocked(readDeploymentHint).mockReturnValue('deployment')
     vi.mocked(hasDeploymentLink).mockReturnValue(false)
+  })
+
+  it('starts node definitions while the deployment listing is still pending', async () => {
+    vi.spyOn(api, 'prefetchNodeDefs').mockImplementation(() => {})
+    vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
+      new Promise(() => {})
+    )
+
+    await mountGraphCanvas()
+
+    expect(app.setup).not.toHaveBeenCalled()
+    expect(api.prefetchNodeDefs).toHaveBeenCalledOnce()
+  })
+
+  it('waits to start node definitions until a deployment switch reload restores its project', async () => {
+    vi.spyOn(api, 'prefetchNodeDefs').mockImplementation(() => {})
+    writeDeploymentSwitchProject({ workspaceId: 'ws-1', projectId: 'p-1' })
+    onTestFinished(forgetDeploymentSwitchProject)
+    vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
+      new Promise(() => {})
+    )
+
+    await mountGraphCanvas()
+
+    expect(app.setup).not.toHaveBeenCalled()
+    expect(api.prefetchNodeDefs).not.toHaveBeenCalled()
   })
 
   it.for([
@@ -2414,6 +2448,55 @@ describe('GraphCanvas project switcher placement', () => {
     expect(
       screen.queryByTestId('project-switcher-stub')
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('GraphCanvas run error diagnostics', () => {
+  it('flags the node errors recorded on the graph shown when it mounts', async () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('Errored node')
+    graph.add(node)
+    useExecutionErrorStore().recordNodeErrors(toRootGraphId(graph.id), {
+      [String(node.id)]: nodeError([validationError('required_input_missing')])
+    })
+    useCanvasStore().currentGraph = graph
+
+    await mountGraphCanvas()
+
+    expect(node.has_errors).toBe(true)
+  })
+
+  it('closes the error overlay when the canvas shows another root graph', async () => {
+    await mountGraphCanvas()
+    const errored = new LGraph()
+    useCanvasStore().currentGraph = errored
+    await nextTick()
+    useErrorOverlayStore().showErrorOverlay(toRootGraphId(errored.id))
+
+    useCanvasStore().currentGraph = new LGraph()
+    await nextTick()
+    useCanvasStore().currentGraph = errored
+    await nextTick()
+
+    expect(
+      useErrorOverlayStore().isErrorOverlayOpenFor(toRootGraphId(errored.id))
+    ).toBe(false)
+  })
+
+  it("keeps a background root graph's overlay open for when the user returns", async () => {
+    await mountGraphCanvas()
+    const background = new LGraph()
+    const viewed = new LGraph()
+    useCanvasStore().currentGraph = viewed
+    await nextTick()
+
+    useErrorOverlayStore().showErrorOverlay(toRootGraphId(background.id))
+    useCanvasStore().currentGraph = background
+    await nextTick()
+
+    expect(
+      useErrorOverlayStore().isErrorOverlayOpenFor(toRootGraphId(background.id))
+    ).toBe(true)
   })
 })
 
