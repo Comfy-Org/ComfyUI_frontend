@@ -19,6 +19,24 @@ test.describe(
   'A message sent over an open question whose response is lost',
   { tag: ['@cloud', '@agent'] },
   () => {
+    test('gives the question back without a click when the chat can be read', async ({
+      loseSendOverQuestion
+    }) => {
+      const { panel, card, answer, answers, posts } =
+        await loseSendOverQuestion({ ...lostSend, server: 'waiting' })
+
+      await expect(panel.getByTestId('pending-send-error')).toHaveText(
+        agent.sendNotReceived
+      )
+      await expect(card).not.toContainText(agent.askDismissed)
+
+      await answer(lostSend.question, 'Ink sketch')
+      await expect
+        .poll(() => answers().map(({ body }) => body))
+        .toEqual([expect.objectContaining({ selected: ['ink'] })])
+      expect(posts()).toBe(1)
+    })
+
     test('gives the question back once a check shows the agent still waits on it', async ({
       loseSendOverQuestion
     }) => {
@@ -26,15 +44,11 @@ test.describe(
         await loseSendOverQuestion(lostSend)
       const failure = panel.getByTestId('pending-send-error')
 
+      await expect(failure).toHaveText(agent.sendCheckFailed)
       await expect(card).toContainText(agent.askDismissed)
-      await expect(failure).toHaveText(agent.sendFailedUncertain)
       await expect(
         panel.getByRole('button', { name: enMessages.g.retry })
       ).toHaveCount(0)
-
-      await checkAgain.click()
-      await expect(failure).toHaveText(agent.sendCheckFailed)
-      await expect(card).toContainText(agent.askDismissed)
 
       serverIs('waiting')
       await checkAgain.click()
@@ -55,9 +69,8 @@ test.describe(
         await loseSendOverQuestion(lostSend)
       const failure = panel.getByTestId('pending-send-error')
 
-      await expect(card).toContainText(agent.askDismissed)
-      await checkAgain.click()
       await expect(failure).toHaveText(agent.sendCheckFailed)
+      await expect(card).toContainText(agent.askDismissed)
 
       serverIs('taken')
       await checkAgain.click()

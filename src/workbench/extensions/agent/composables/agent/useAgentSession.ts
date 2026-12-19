@@ -2926,6 +2926,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         )
     }
     reportRejectedSend(error, accepted, conflict?.reattached)
+    void checkUnconfirmedSend(sendId)
     return false
   }
 

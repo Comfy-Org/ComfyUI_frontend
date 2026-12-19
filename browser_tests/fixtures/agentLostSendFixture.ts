@@ -28,20 +28,22 @@ interface LostSendOptions {
   question: string
   replacement: string
   reply: string
+  server?: ServerState
 }
 
 export const agentLostSendTest = agentAskTest.extend<{
   loseSendOverQuestion: (options: LostSendOptions) => Promise<LostSend>
 }>({
   loseSendOverQuestion: async ({ page, startAskTurn }, use) => {
-    await use(async ({ prompt, askId, question, replacement, reply }) => {
+    await use(async (options) => {
+      const { prompt, askId, question, replacement, reply } = options
       const turn = await startAskTurn(prompt, 'auto')
       const ask = singleChoiceQuestionFrame(askId, question)
       turn.send(ask)
       const card = turn.questionCard(question)
       await card.waitFor()
 
-      let state: ServerState = 'unreachable'
+      let state = options.server ?? 'unreachable'
       let posts = 0
       await page.route('**/api/agent/threads/*/messages', (route) => {
         if (route.request().method() === 'POST') {
