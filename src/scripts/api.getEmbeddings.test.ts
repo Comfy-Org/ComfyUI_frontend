@@ -16,6 +16,14 @@ describe('api.getEmbeddings', () => {
     ])
   })
 
+  it('resolves an empty list when the backend has no embeddings route (404)', async () => {
+    vi.mocked(global.fetch).mockResolvedValue(
+      new Response(JSON.stringify({ error: 'Not Found' }), { status: 404 })
+    )
+
+    await expect(api.getEmbeddings()).resolves.toEqual([])
+  })
+
   it('rejects a non-OK response with the route and status', async () => {
     vi.mocked(global.fetch).mockResolvedValue(
       new Response(JSON.stringify({ error: 'Internal Server Error' }), {

@@ -41,7 +41,12 @@
         >
           <span class="size-5 shrink-0" aria-hidden="true" />
           <p
-            class="m-0 line-clamp-3 min-w-0 flex-1 text-sm/snug wrap-break-word whitespace-pre-wrap text-muted-foreground"
+            :class="
+              cn(
+                'm-0 min-w-0 flex-1 text-sm/snug wrap-break-word whitespace-pre-wrap text-muted-foreground',
+                !overlayUnclamped && 'line-clamp-3'
+              )
+            "
           >
             {{ message }}
           </p>
@@ -101,7 +106,8 @@ import { useI18n } from 'vue-i18n'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import Button from '@comfyorg/design-system/button/Button'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
 import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { isCloud } from '@/platform/distribution/types'
@@ -114,7 +120,7 @@ const { appMode = false } = defineProps<{ appMode?: boolean }>()
 const emit = defineEmits<{ viewErrors: [groupKeys: readonly string[]] }>()
 
 const { t } = useI18n()
-const executionErrorStore = useExecutionErrorStore()
+const errorOverlayStore = useErrorOverlayStore()
 const { canAskAgent, askAgentAboutIssues } = useAskAgentPort()
 
 const {
@@ -123,6 +129,7 @@ const {
   isVisible,
   overlayMessage,
   overlayTitle,
+  overlayUnclamped,
   overlayGroupKeys,
   askAgentContext
 } = useErrorOverlayState()
@@ -143,13 +150,13 @@ const message = computed(() =>
 )
 
 function dismiss() {
-  executionErrorStore.dismissErrorOverlay()
+  errorOverlayStore.dismissErrorOverlay(viewedRootGraphId())
 }
 
 function askAgent() {
   const context = askAgentContext.value
   if (!context) return
   askAgentAboutIssues(context)
-  executionErrorStore.dismissErrorOverlay()
+  errorOverlayStore.dismissErrorOverlay(viewedRootGraphId())
 }
 </script>

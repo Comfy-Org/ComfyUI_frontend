@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { assert, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -16,7 +16,7 @@ import { customWidgetsExtension } from './customWidgets'
 
 // Regression coverage for https://github.com/Comfy-Org/ComfyUI/issues/15060
 // (FE-1456): once a Custom Combo node's `choice` widget is promoted through
-// a subgraph boundary (ADR-SUBGRAPH-PROMOTION-0009 link-only promotion), the hidden `index`
+// a subgraph boundary (ADR-SUBGRAPH-PROMOTION-represent-promoted-widgets-as-linked-inputs link-only promotion), the hidden `index`
 // widget must resolve the current *host* value, not the frozen interior
 // widget value.
 const TEST_CUSTOM_COMBO_TYPE = 'test/CustomComboSubgraphPromotion'
@@ -120,7 +120,7 @@ describe('CustomCombo index widget after subgraph promotion', () => {
       const hostInput = host.inputs.find(
         (input) => input._subgraphSlot?.name === 'choice'
       )
-      if (!hostInput?.widgetId) throw new Error('Missing promoted host input')
+      assert.exists(hostInput?.widgetId, 'Missing promoted host input')
 
       // Change the value via the promoted host widget only -- the
       // interior `choice` widget's own value is intentionally left

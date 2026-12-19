@@ -1,7 +1,8 @@
 import { computed } from 'vue'
+import type { ComputedRef } from 'vue'
+import type { NodeError } from '@comfyorg/api-client/types'
 
-import { showNodeOptions } from '@/composables/graph/useMoreOptionsMenu'
-import { autogrowInputRole } from '@/core/graph/widgets/dynamicWidgets'
+import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
@@ -12,10 +13,7 @@ import type {
 import WidgetDOM from '@/renderer/extensions/vueNodes/widgets/components/WidgetDOM.vue'
 import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
 import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
-import {
-  buildSlotMetadata,
-  createSlotMetadata
-} from '@/renderer/extensions/vueNodes/widgets/widgetSlotMetadata'
+import { buildSlotMetadata } from '@/renderer/extensions/vueNodes/widgets/widgetSlotMetadata'
 import {
   setWidgetValue,
   widgetErrorTarget,
@@ -23,14 +21,14 @@ import {
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import type { WidgetErrorTarget } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { withTextareaFloor } from '@/renderer/extensions/vueNodes/widgets/textareaFloor'
-import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import {
   stripGraphPrefix,
   useWidgetValueStore
 } from '@/stores/widgetValueStore'
 import type { WidgetRenderState } from '@/stores/widgetValueStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -99,31 +97,43 @@ function isWidgetVisible(
 
 function hasWidgetError(
   widget: { name: string; errorTarget?: WidgetErrorTarget },
-  nodeExecId: NodeExecutionId | null,
-  nodeErrors:
-    | { errors: { extra_info?: { input_name?: string } }[] }
-    | undefined,
-  executionErrorStore: ReturnType<typeof useExecutionErrorStore>,
-  missingModelStore: ReturnType<typeof useMissingModelStore>,
-  missingMediaStore: ReturnType<typeof useMissingMediaStore>
+  {
+    nodeExecId,
+    rootGraphId,
+    nodeErrors: rootNodeErrors,
+    missingModelStore,
+    missingMediaStore
+  }: WidgetProcessingContext
 ): boolean {
+  if (!rootGraphId) return false
+  const nodeErrors = rootNodeErrors.value
+  const hostErrors = nodeExecId ? nodeErrors?.[nodeExecId] : undefined
   const hasHostError =
-    !!nodeErrors?.errors.some(
+    !!hostErrors?.errors.some(
       (e) => e.extra_info?.input_name === widget.name
     ) ||
     (nodeExecId !== null &&
-      (missingModelStore.isWidgetMissingModel(nodeExecId, widget.name) ||
-        missingMediaStore.isWidgetMissingMedia(nodeExecId, widget.name)))
+      (missingModelStore.isWidgetMissingModel(
+        rootGraphId,
+        nodeExecId,
+        widget.name
+      ) ||
+        missingMediaStore.isWidgetMissingMedia(
+          rootGraphId,
+          nodeExecId,
+          widget.name
+        )))
   const target = widget.errorTarget
   if (!target) return hasHostError
 
-  const sourceErrors = executionErrorStore.lastNodeErrors?.[target.executionId]
+  const sourceErrors = nodeErrors?.[target.executionId]
   return (
     hasHostError ||
     !!sourceErrors?.errors.some(
       (e) => e.extra_info?.input_name === target.widgetName
     ) ||
     missingModelStore.isWidgetMissingModel(
+      rootGraphId,
       target.executionId,
       target.widgetName
     )
@@ -148,9 +158,9 @@ interface WidgetProcessingContext {
   showAdvanced: boolean
   slotMetadata: Map<string, WidgetSlotMetadata>
   nodeExecId: NodeExecutionId | null
-  nodeErrors: Parameters<typeof hasWidgetError>[2]
+  rootGraphId: RootGraphId | undefined
+  nodeErrors: ComputedRef<Record<string, NodeError> | null>
   widgetValueStore: ReturnType<typeof useWidgetValueStore>
-  executionErrorStore: ReturnType<typeof useExecutionErrorStore>
   missingModelStore: ReturnType<typeof useMissingModelStore>
   missingMediaStore: ReturnType<typeof useMissingMediaStore>
   ui: WidgetUiCallbacks
@@ -207,16 +217,7 @@ function processWidget(
     )
   )
 
-  const error = computed(() =>
-    hasWidgetError(
-      { name, errorTarget },
-      ctx.nodeExecId,
-      ctx.nodeErrors,
-      ctx.executionErrorStore,
-      ctx.missingModelStore,
-      ctx.missingMediaStore
-    )
-  )
+  const error = computed(() => hasWidgetError({ name, errorTarget }, ctx))
 
   const vueComponent = resolveWidgetComponent(type, renderState)
   const rendersTextarea = vueComponent === getComponent('textarea')
@@ -281,6 +282,7 @@ export function computeProcessedWidgets({
       : createNodeExecutionId([nodeData.id])
 
   const hostNode = getHostNode(rootGraph, nodeData)
+  const rootGraphId = rootGraph ? toRootGraphId(rootGraph.id) : undefined
   const ids = resolveWidgetIds(
     graphId,
     nodeData.id,
@@ -298,11 +300,11 @@ export function computeProcessedWidgets({
     showAdvanced,
     slotMetadata,
     nodeExecId,
-    nodeErrors: nodeExecId
-      ? executionErrorStore.lastNodeErrors?.[nodeExecId]
-      : undefined,
+    rootGraphId,
+    nodeErrors: computed(() =>
+      rootGraphId ? executionErrorStore.nodeErrorsFor(rootGraphId) : null
+    ),
     widgetValueStore,
-    executionErrorStore,
     missingModelStore,
     missingMediaStore,
     ui
@@ -311,45 +313,4 @@ export function computeProcessedWidgets({
   return Array.from(new Set(ids))
     .map((id) => processWidget(id, ctx))
     .filter((widget): widget is ProcessedWidget => widget !== null)
-}
-
-export function computeInputRows(
-  nodeData: NodeState | undefined,
-  rootGraph: LGraph | null
-): WidgetGridItem[] {
-  const hostNode = nodeData && getHostNode(rootGraph, nodeData)
-  const graphRef = hostNode?.graph
-  if (!nodeData || !hostNode || !graphRef) return []
-  const linkStore = useLinkStore()
-  const scope = graphScopeOf(graphRef)
-  return nodeData.inputs.flatMap((input, index) => {
-    const role = autogrowInputRole(hostNode, input)
-    if (!role) return []
-    const link = linkStore.getInputSlotLink(scope, nodeData.id, index)
-    return [
-      {
-        inputRole: role === 'group' ? 'autogrowGroup' : 'socket',
-        renderKey: `input:${input.name}`,
-        name: input.name,
-        label: input.label ?? input.localized_name,
-        type: String(input.type),
-        value: undefined,
-        slotMetadata: createSlotMetadata(input, index, link, graphRef),
-        visible: role === 'child'
-      }
-    ]
-  })
-}
-
-export function withInputRows(
-  widgets: WidgetGridItem[],
-  inputRows: WidgetGridItem[]
-): WidgetGridItem[] {
-  const rows = [...widgets]
-  for (const row of inputRows) {
-    const index = row.slotMetadata?.index ?? -1
-    const next = rows.findIndex((r) => (r.slotMetadata?.index ?? -1) > index)
-    rows.splice(next === -1 ? rows.length : next, 0, row)
-  }
-  return rows
 }

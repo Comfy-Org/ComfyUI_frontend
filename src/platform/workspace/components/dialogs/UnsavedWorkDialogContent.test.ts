@@ -13,13 +13,14 @@ const i18n = createI18n({
   messages: { en: enMessages }
 })
 
-function renderDialog(hint?: string) {
+function renderDialog(hint?: string, secondaryMessage?: string) {
   const user = userEvent.setup()
   const onResult = vi.fn()
   render(UnsavedWorkDialogContent, {
     props: {
       title: 'Save your workflows before switching?',
       message: 'Switching to Studio reloads the tab.',
+      secondaryMessage,
       itemList: ['workflows/portrait.json', 'workflows/upscale.json'],
       hint,
       denyLabel: 'Switch without saving',
@@ -49,6 +50,15 @@ describe('UnsavedWorkDialogContent', () => {
   it('leaves the hint out when there is none', () => {
     renderDialog()
 
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('shows secondaryMessage above the list without a status hint', () => {
+    renderDialog(undefined, 'Open tabs stay with each project.')
+
+    expect(
+      screen.getByText('Open tabs stay with each project.')
+    ).toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 

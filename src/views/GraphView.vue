@@ -16,6 +16,7 @@
       </GraphCanvas>
     </div>
     <LinearView v-if="linearMode" />
+    <SignedOutPreviewBanner v-if="isGuestPreview && !linearMode" />
     <template v-if="isBuilderMode">
       <BuilderToolbar />
       <BuilderMenu />
@@ -101,6 +102,7 @@ import { useDeploymentPickAtBoot } from '@/platform/workspace/composables/useDep
 import { setMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import { noticeMissingNodes } from '@/platform/workspace/noticeMissingNodes'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useChromeZoomForwarding } from '@/renderer/core/canvas/useChromeZoomForwarding'
 import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
@@ -108,8 +110,10 @@ import { setupAutoQueueHandler } from '@/platform/queue/runtime/autoQueueService
 import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import { useAppMode } from '@/composables/useAppMode'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import SignedOutPreviewBanner from '@/platform/cloud/signedOutPreview/SignedOutPreviewBanner.vue'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useMenuItemStore } from '@/stores/menuItemStore'
 import { useModelStore } from '@/stores/modelStore'
@@ -139,11 +143,17 @@ useBrowserTabTitle()
 useDesktopCloudNotification()
 useSafeExtensionBootNotice()
 if (isCloud) {
-  const { markFor } = useDeploymentCompatibility()
+  const { markFor, failedCheckNodeTypes, retryPending } =
+    useDeploymentCompatibility()
+  const check = {
+    markFor,
+    failedCheckNodeTypes: () => failedCheckNodeTypes.value,
+    retryPending: () => retryPending.value
+  }
   onBeforeUnmount(
     setMissingNodesNotice(
-      (nodeTypes, opening) =>
-        void noticeMissingNodes(nodeTypes, markFor, opening)
+      (rootGraphId, nodeTypes, opening) =>
+        void noticeMissingNodes(rootGraphId, nodeTypes, check, opening)
     )
   )
 }
@@ -159,6 +169,7 @@ const legacyMenuContainerRef = ref<HTMLDivElement | null>(null)
 const graphReady = ref(false)
 const { isBuilderMode, mode, isAppMode } = useAppMode()
 const { linearMode } = storeToRefs(useCanvasStore())
+const isGuestPreview = computed(() => isSignedOutPreview())
 const templateInputDownloadStore = useTemplateInputDownloadStore()
 const templateInputGraphSync = startTemplateInputDownloadGraphSync({
   getReferencedInputNames: () =>
@@ -382,6 +393,7 @@ onBeforeUnmount(() => {
 })
 
 useEventListener(window, 'keydown', useKeybindingService().keybindHandler)
+useChromeZoomForwarding()
 
 const { wrapWithErrorHandling, wrapWithErrorHandlingAsync } = useErrorHandling()
 

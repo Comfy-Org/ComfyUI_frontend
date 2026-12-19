@@ -45,13 +45,18 @@ export type AddCreditsState =
       readonly step: 'auto_top_up_on'
       readonly settings: AutoTopUpActivation
     }
-  | { readonly step: 'auto_top_up_failed'; readonly setupUrl?: string }
+  | {
+      readonly step: 'auto_top_up_failed'
+      readonly setupUrl?: string
+      readonly consentChanged?: true
+    }
   | { readonly step: 'auto_top_up_unconfirmed' }
   | { readonly step: 'landed' }
 
 export type AutoTopUpActivationOutcome =
   | { readonly status: 'on'; readonly settings: AutoTopUpActivation }
   | { readonly status: 'failed' }
+  | { readonly status: 'consent_changed' }
   | { readonly status: 'unconfirmed' }
 
 export type AddCreditsEvent =
@@ -120,6 +125,9 @@ function landedState({
   }
   if (activation?.status === 'unconfirmed') {
     return { step: 'auto_top_up_unconfirmed' }
+  }
+  if (activation?.status === 'consent_changed') {
+    return { step: 'auto_top_up_failed', consentChanged: true }
   }
   if (activation?.status === 'failed') {
     return autoTopUpSetupUrl === undefined

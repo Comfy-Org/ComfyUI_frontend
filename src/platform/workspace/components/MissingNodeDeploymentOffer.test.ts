@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -30,7 +30,7 @@ import { showUnsavedWorkDialog } from '@/platform/workspace/showUnsavedWorkDialo
 import MissingNodeDeploymentOffer from './MissingNodeDeploymentOffer.vue'
 
 vi.mock(import('@/platform/workspace/api/workspaceApi'))
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/workspace/showUnsavedWorkDialog'))
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
@@ -95,6 +95,7 @@ function readyOn(
     pickSource: pickedDeploymentId === null ? null : 'browser',
     defaultDeploymentId: null,
     gonePickedDeploymentId: null,
+    pickRequired: false,
     goneDefaultDeploymentId: null,
     buildsVisible: true
   }

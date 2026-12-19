@@ -35,6 +35,22 @@ describe('preflightAgent', () => {
     )
   })
 
+  it('records a cloud target without a local ComfyUI server', async () => {
+    vi.mocked(fetch).mockClear()
+    const options = parseOptions([
+      '--record',
+      '--target',
+      'cloud',
+      '--catalog',
+      'conversation.json'
+    ])
+
+    await expect(
+      preflightAgent(options, [], { ANTHROPIC_API_KEY: 'test-key' })
+    ).resolves.toMatchObject({ agentUrl: 'http://127.0.0.1:6286' })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it('rejects a launch without model credentials', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 200 }))
     const options = parseOptions([])

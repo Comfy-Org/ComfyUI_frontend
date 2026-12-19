@@ -5,15 +5,22 @@
 >
 import { computedWithControl, useEventListener } from '@vueuse/core'
 import { partition } from 'es-toolkit'
-import { computed, nextTick, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import Menu from '@comfyorg/design-system/menu/Menu'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
+import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
 import { resolveInputValueSources } from '@/core/graph/subgraph/resolveInputValueSource'
 import type {
   EditableInputValueSource,
   InputValueSource
 } from '@/core/graph/subgraph/resolveInputValueSource'
+import type { SlotMenuTarget } from '@/lib/litegraph/src/canvas/slotMenuSource'
+import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
+import { isBreakLinkClick } from '@/lib/litegraph/src/canvas/breakLinkClick'
 import { SubgraphIONodeBase } from '@/lib/litegraph/src/subgraph/SubgraphIONodeBase'
 import type { SubgraphInputNode } from '@/lib/litegraph/src/subgraph/SubgraphInputNode'
 import type { SubgraphOutputNode } from '@/lib/litegraph/src/subgraph/SubgraphOutputNode'
@@ -25,10 +32,13 @@ import {
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
+import { toMenuItems } from '@/renderer/extensions/graphContextMenu/menuOption'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import NodeResizeHandle from '@/renderer/extensions/vueNodes/components/NodeResizeHandle.vue'
 import SlotConnectionDot from '@/renderer/extensions/vueNodes/components/SlotConnectionDot.vue'
 import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
+import { useDialogService } from '@/services/dialogService'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { getNodeByState } from '@/utils/graphTraversalUtil'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
@@ -218,6 +228,130 @@ function captureEdits() {
   useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
 }
 
+function editPort(edit: (node: SubgraphIONodeBase<Port>) => void) {
+  edit(ioNode)
+  ioNode.subgraph.setDirtyCanvas(true, true)
+  captureEdits()
+}
+
+async function renamePort(port: Port) {
+  const name = await useDialogService().prompt({
+    title: t('g.rename'),
+    message: t('g.enterNewNamePrompt'),
+    defaultValue: port.displayName
+  })
+  if (name) editPort((node) => node.renameSlot(port, name))
+}
+
+function isEditable(port: Port) {
+  return port !== ioNode.emptySlot && !canvasStore.isReadOnly
+}
+
+const { goToSocketLinkDestination } = useLinkDestinationNavigation()
+
+function portTarget(port: Port): SlotMenuTarget | undefined {
+  const { inputNode, outputNode } = ioNode.subgraph
+  const input = inputNode.slots.findIndex((slot) => slot === port)
+  if (input !== -1) return { node: inputNode, slot: input, direction: 'output' }
+  const output = outputNode.slots.findIndex((slot) => slot === port)
+  if (output !== -1)
+    return { node: outputNode, slot: output, direction: 'input' }
+}
+
+function portLinkItems(port: Port): MenuItem[] {
+  const { canvas } = canvasStore
+  const target = portTarget(port)
+  if (!canvas || !target) return []
+  return toMenuItems(
+    getSlotLinkOptions(canvas, ioNode.subgraph, target, {
+      goTo: goToSocketLinkDestination
+    })
+  )
+}
+
+function portMenu(port: Port): MenuItem[] {
+  if (!isEditable(port)) return []
+  return [
+    ...portLinkItems(port),
+    { separator: true },
+    { label: t('contextMenu.Rename Slot'), command: () => renamePort(port) },
+    { separator: true },
+    {
+      label: t('contextMenu.Remove Slot'),
+      variant: 'destructive',
+      command: () => editPort((node) => node.removeSlot(port))
+    }
+  ]
+}
+
+const menuPort = shallowRef<Port>()
+const portMenuItems = computed(() =>
+  menuPort.value ? portMenu(menuPort.value) : []
+)
+const { menuProps, show: showMenu } = usePointMenu()
+
+type PortPress = { port: Port; event: PointerEvent }
+let pressing: PortPress | undefined
+let lastClick: PortPress | undefined
+
+function drift(from: PointerEvent, to: PointerEvent) {
+  return Math.hypot(to.clientX - from.clientX, to.clientY - from.clientY)
+}
+
+useEventListener(
+  document,
+  'pointermove',
+  (event: PointerEvent) => {
+    if (pressing && drift(pressing.event, event) > CanvasPointer.maxClickDrift)
+      pressing = undefined
+  },
+  { capture: true }
+)
+useEventListener(
+  document,
+  ['pointerup', 'pointercancel'],
+  (event: PointerEvent) => {
+    lastClick = event.type === 'pointerup' ? pressing : undefined
+    pressing = undefined
+  },
+  { capture: true }
+)
+
+function completesDoubleClick(event: PointerEvent, port: Port) {
+  const previous = lastClick
+  lastClick = undefined
+  pressing = { port, event }
+  return (
+    previous?.port === port &&
+    event.timeStamp - previous.event.timeStamp <
+      CanvasPointer.doubleClickTime &&
+    drift(previous.event, event) <= CanvasPointer.maxClickDrift
+  )
+}
+
+async function renameOnDoubleClick(event: PointerEvent, port: Port) {
+  const onControl =
+    event.target instanceof Element &&
+    !!event.target.closest('.lg-node-widgets, button')
+  if (
+    event.button !== 0 ||
+    onControl ||
+    isBreakLinkClick(event) ||
+    !isEditable(port)
+  )
+    return
+  if (!completesDoubleClick(event, port)) return
+  pressing = undefined
+  event.stopPropagation()
+  await renamePort(port)
+}
+
+function openPortMenu(event: MouseEvent, port: Port) {
+  if (!isEditable(port)) return
+  menuPort.value = port
+  showMenu(event)
+}
+
 const { state: linkDrag } = useSlotLinkDragUIState()
 const linkDragSource = computed(() =>
   linkDrag.active
@@ -299,13 +433,12 @@ function stopUnmodifiedKeys(event: KeyboardEvent) {
   }
 }
 
-function forwardUnlessOnButton(event: PointerEvent) {
-  if (
+function forwardToCanvas(event: PointerEvent) {
+  const opensMenu = event.button === 2
+  const onButton =
     event.target instanceof Element &&
-    event.target.closest('button, [role="button"]')
-  )
-    return
-  forwardEventToCanvas(event)
+    !!event.target.closest('button, [role="button"]')
+  if (!opensMenu && !onButton) forwardEventToCanvas(event)
 }
 </script>
 
@@ -328,9 +461,9 @@ function forwardUnlessOnButton(event: PointerEvent) {
     @pointerdown.capture="handlePointerDown"
     @pointermove.capture="handlePointerMove"
     @pointerup.capture="handlePointerUp"
-    @pointerdown="forwardUnlessOnButton"
-    @pointermove="forwardUnlessOnButton"
-    @pointerup="forwardUnlessOnButton"
+    @pointerdown="forwardToCanvas"
+    @pointermove="forwardToCanvas"
+    @pointerup="forwardToCanvas"
     @keydown="stopUnmodifiedKeys"
   >
     <div
@@ -351,6 +484,8 @@ function forwardUnlessOnButton(event: PointerEvent) {
           )
         "
         :style="rowStyle(index)"
+        @contextmenu="openPortMenu($event, row.port)"
+        @pointerdown="renameOnDoubleClick($event, row.port)"
       >
         <button
           v-if="row.upstream"
@@ -439,5 +574,6 @@ function forwardUnlessOnButton(event: PointerEvent) {
       :handle="RESIZE_HANDLES[0]"
       @resize="startResize"
     />
+    <Menu v-bind="menuProps" :items="portMenuItems" />
   </div>
 </template>

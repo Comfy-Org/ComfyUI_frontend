@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  BUDGET_EXCEEDED_CATALOG_ID,
+  BUDGET_EXCEEDED_API_KEY_CATALOG_ID,
+  BUDGET_EXCEEDED_DEPLOYMENT_CATALOG_ID,
+  BUDGET_EXCEEDED_USER_CATALOG_ID,
+  BUDGET_EXCEEDED_WORKSPACE_CATALOG_ID,
   INSUFFICIENT_CREDITS_CATALOG_ID,
   PERSONAL_WALLET_INSUFFICIENT_CREDITS_CATALOG_ID,
   WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID
@@ -43,6 +48,31 @@ describe('resolveRuntimeCatalogMatch partner-node 402', () => {
       case: 'workspace submit sentence',
       message: 'Insufficient credits to queue workflows',
       expected: { catalogId: WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID }
+    },
+    {
+      case: 'workspace budget sentence',
+      message: 'Payment Required: a workspace budget has been reached.',
+      expected: { catalogId: BUDGET_EXCEEDED_WORKSPACE_CATALOG_ID }
+    },
+    {
+      case: 'Router budget sentence, which names no scope',
+      message: 'A workspace budget has been reached.',
+      expected: { catalogId: BUDGET_EXCEEDED_CATALOG_ID }
+    },
+    {
+      case: 'member budget sentence',
+      message: 'Payment Required: your member budget has been reached.',
+      expected: { catalogId: BUDGET_EXCEEDED_USER_CATALOG_ID }
+    },
+    {
+      case: 'API key budget sentence',
+      message: "Payment Required: this API key's budget has been reached.",
+      expected: { catalogId: BUDGET_EXCEEDED_API_KEY_CATALOG_ID }
+    },
+    {
+      case: 'deployment budget sentence',
+      message: "Payment Required: this deployment's budget has been reached.",
+      expected: { catalogId: BUDGET_EXCEEDED_DEPLOYMENT_CATALOG_ID }
     }
   ])('catalogs the $case', ({ message, expected }) => {
     expect(
@@ -82,6 +112,11 @@ describe('resolveRuntimeCatalogMatch partner-node 402', () => {
       case: 'lengthened workspace sentence',
       message:
         'Payment Required: Please add credits to your workspace to continue. (Node: FluxPro)'
+    },
+    {
+      case: 'lengthened budget sentence',
+      message:
+        'Payment Required: your member budget has been reached. (Node: IdeogramV4)'
     }
   ])('does not catalog the $case', ({ message }) => {
     expect(

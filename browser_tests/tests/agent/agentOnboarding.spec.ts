@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -80,6 +81,44 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
       .not.toBe('true')
   })
 
+  test('replays a tour requested in App Mode after App Mode ends', async ({
+    page,
+    agentFlagEnabled
+  }) => {
+    await bootAgentApp(page, agentFlagEnabled, {
+      onboardingCompleted: true
+    })
+    await new AgentPanel(page).open()
+    const toggleAppMode = () =>
+      page.evaluate(() =>
+        window.app!.extensionManager.command.execute('Comfy.ToggleLinear')
+      )
+    const firstCard = page.getByRole('dialog', {
+      name: enMessages.agent.coachTitle
+    })
+    const takeTour = page.getByRole('button', {
+      name: enMessages.agent.takeTour,
+      exact: true
+    })
+
+    await toggleAppMode()
+    await takeTour.click()
+
+    await expect(firstCard).toBeHidden()
+    await expect
+      .poll(() => page.evaluate((key) => localStorage.getItem(key), SCOPE_KEY))
+      .not.toBe('true')
+
+    await toggleAppMode()
+
+    await expect(firstCard).toBeVisible()
+    await expect(
+      firstCard.getByRole('button', {
+        name: enMessages.onboardingCoachmarks.back
+      })
+    ).toHaveCount(0)
+  })
+
   test(
     'walks every accessible card and persists completion',
     {
@@ -136,7 +175,7 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
       )
 
       const spotlightBox = await spotlight.boundingBox()
-      if (!spotlightBox) throw new Error('spotlight has no box')
+      assert(spotlightBox, 'spotlight has no box')
       await page.clock.install()
       await page.clock.pauseAt(Date.now() + 1_000)
       await page.mouse.click(
@@ -240,7 +279,7 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
         settledBox(spotlight, SETTLE_FRAMES),
         settledBox(card, SETTLE_FRAMES)
       ])
-      if (!panelBox) throw new Error('the Agent panel has no box')
+      assert(panelBox, 'the Agent panel has no box')
 
       await test.step(`card "${title}" spotlights inside the panel and stays beside it`, () => {
         expect({

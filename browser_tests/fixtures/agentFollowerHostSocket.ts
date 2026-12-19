@@ -21,6 +21,7 @@ import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApi
 import { parseAgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 import type { HostDoc, HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { isValidDocOpsBatch, parseWireOps } from '@e2e/fixtures/agentWireFrame'
 import type {
@@ -30,6 +31,12 @@ import type {
 import { isPlainObject } from 'es-toolkit'
 
 const SUBSCRIBE_TIMEOUT = 15_000
+
+declare global {
+  interface Window {
+    __agentFramesReceived?: number
+  }
+}
 /** The sid the fake ComfyUI reports on its first `status` frame. */
 export const COMFY_SOCKET_SID = '7d1f2e3a-4b5c-4d6e-8f90-1a2b3c4d5e6f'
 
@@ -153,6 +160,10 @@ export class AgentFollowerHostSocket {
   private comfyConnections = 0
   private connections = 0
   private unansweredHumanBatches = 0
+  private rejectedHumanBatches = 0
+  private holdRejections = false
+  private readonly heldRejections: HostFrame[] = []
+  private sentAgentFrames = 0
   private readonly subscribes = new Map<string, number>()
   private subscribeAnswer = (
     stateVector: string,
@@ -208,6 +219,21 @@ export class AgentFollowerHostSocket {
   }
 
   async install(): Promise<void> {
+    await this.page.addInitScript((source) => {
+      const pattern = new RegExp(source)
+      const NativeWebSocket = window.WebSocket
+      window.__agentFramesReceived = 0
+      window.WebSocket = class extends NativeWebSocket {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols)
+          if (!pattern.test(String(url))) return
+          this.addEventListener('message', () => {
+            window.__agentFramesReceived =
+              (window.__agentFramesReceived ?? 0) + 1
+          })
+        }
+      }
+    }, AGENT_SOCKET_URL.source)
     await this.page.routeWebSocket(/\/ws/, (socket) => {
       this.comfySocket = socket
       this.comfyConnections += 1
@@ -272,6 +298,16 @@ export class AgentFollowerHostSocket {
     if (!this.socket)
       throw new Error('the panel has not opened the agent socket yet')
     this.socket.send(JSON.stringify(frame))
+    this.sentAgentFrames += 1
+  }
+
+  /** Resolves once the page has handled every agent frame sent so far. */
+  async waitForDelivery(): Promise<void> {
+    const sent = this.sentAgentFrames
+    await this.page.waitForFunction(
+      (count) => (window.__agentFramesReceived ?? 0) >= count,
+      sent
+    )
   }
 
   sendExecution(frame: ExecutionHostFrame): void {
@@ -367,6 +403,20 @@ export class AgentFollowerHostSocket {
       this.unansweredHumanBatches -= 1
       return
     }
+    if (
+      this.rejectedHumanBatches > 0 &&
+      this.wouldAcceptHumanOps(frame, workflowId) &&
+      frame.opsResult.ok
+    ) {
+      this.rejectedHumanBatches -= 1
+      const rejection = this.rejectedBatchResult(
+        workflowId,
+        frame.opsResult.ops
+      )
+      if (this.holdRejections) this.heldRejections.push(rejection)
+      else this.send(rejection)
+      return
+    }
     if (this.humanOpsHost === 'apply') {
       this.judgeHumanOps(workflowId, frame.opsResult, frame.tab)
       return
@@ -395,6 +445,23 @@ export class AgentFollowerHostSocket {
       batch.tab
     )
     return batch.ops
+  }
+
+  /** Judges held batches then `later` as one step; returns the update and unsent acks. */
+  judgeHeldClientOpsWith(later: RecordedGraphOperation[]): {
+    update: HostFrame
+    results: HostFrame[]
+  } {
+    const batches = this.heldBatches.splice(0)
+    if (batches.length === 0) throw new Error('No held client batch to judge')
+    const host = this.hosts.get(batches[0].workflowId)!
+    const { value: results, update } = host.coalesce(() => {
+      const judged = batches.map(({ ops }) => host.applyWire(ops))
+      host.apply(later)
+      return judged
+    })
+    for (const { outcomes } of results) this.humanOutcomes.push(...outcomes)
+    return { update, results: results.map(({ result }) => result) }
   }
 
   refuseSubscribes(
@@ -448,6 +515,48 @@ export class AgentFollowerHostSocket {
   /** Records the next `count` well-formed human batches as lost in transit. */
   leaveHumanBatchesUnanswered(count = 1): void {
     this.unansweredHumanBatches += count
+  }
+
+  /**
+   * Refuses the next `count` well-formed human batches without applying them.
+   * With `held`, each refusal waits for {@link releaseRejections}.
+   */
+  rejectHumanBatches(count = 1, { held = false } = {}): void {
+    this.rejectedHumanBatches += count
+    this.holdRejections = held
+  }
+
+  /** Refusals {@link rejectHumanBatches} is holding back. */
+  heldRejectionCount(): number {
+    return this.heldRejections.length
+  }
+
+  /** Sends every held refusal, oldest first. */
+  releaseRejections(): void {
+    this.holdRejections = false
+    for (const rejection of this.heldRejections.splice(0)) this.send(rejection)
+  }
+
+  private rejectedBatchResult(
+    workflowId: string,
+    ops: WireOpEnvelope[]
+  ): HostFrame {
+    return {
+      type: 'doc_ops_result',
+      data: {
+        v: DOC_PROTOCOL_VERSION,
+        workflow_id: workflowId,
+        ok: false,
+        applied: [],
+        skipped: [],
+        failed: {
+          index: 0,
+          op_id: ops[0]?.op_id ?? '',
+          code: 'conflict',
+          message: 'the fake host refused this batch'
+        }
+      }
+    }
   }
 
   private wouldAcceptHumanOps(

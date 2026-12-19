@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { CoreManifestEntry } from '@e2e/fixtures/customNode/manifest'
 import {
   assertCloudManifestShape,
@@ -8,7 +8,9 @@ import {
   loadFullManifest,
   loadManifest,
   servesFrontendAssetsForPack,
-  shardOf
+  shardOf,
+  sliceHasPromptCombinator,
+  sliceHasVideoHelperSuite
 } from '@e2e/fixtures/customNode/manifest'
 
 function validEntry(): CoreManifestEntry {
@@ -293,7 +295,7 @@ describe('customNode manifest', () => {
 
   it('a pack keeps its shard when another pack is excluded', () => {
     // All packs in a shard share one Python environment, so a pack's
-    // neighbours decide which of its optional imports resolve and how many
+    // neighbors decide which of its optional imports resolve and how many
     // node classes it registers. Bin-packing the FILTERED list moved 26 of 81
     // packs when four left the quarantine, and every recorded node count moved
     // with them - calibration could never converge.
@@ -407,4 +409,41 @@ describe('customNode manifest', () => {
       else process.env.CUSTOM_NODES_SHARD = original
     }
   })
+})
+
+describe('scenario pack applicability', () => {
+  it.for([
+    {
+      manifest: 'core',
+      shard: undefined,
+      videoHelperSuite: true,
+      promptCombinator: false
+    },
+    {
+      manifest: 'cloud',
+      shard: undefined,
+      videoHelperSuite: true,
+      promptCombinator: true
+    },
+    {
+      manifest: 'cloud',
+      shard: '2/5',
+      videoHelperSuite: true,
+      promptCombinator: false
+    },
+    {
+      manifest: 'cloud',
+      shard: '3/5',
+      videoHelperSuite: false,
+      promptCombinator: true
+    }
+  ])(
+    'matches the $manifest manifest packs on shard $shard',
+    ({ manifest, shard, videoHelperSuite, promptCombinator }) => {
+      vi.stubEnv('CUSTOM_NODES_MANIFEST', manifest)
+      vi.stubEnv('CUSTOM_NODES_SHARD', shard)
+      expect(sliceHasVideoHelperSuite()).toBe(videoHelperSuite)
+      expect(sliceHasPromptCombinator()).toBe(promptCombinator)
+    }
+  )
 })

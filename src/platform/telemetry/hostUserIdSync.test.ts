@@ -2,7 +2,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 vi.mock(import('firebase/auth'), { spy: true })
 
@@ -11,7 +11,7 @@ beforeEach(() => {
 })
 
 import { syncHostUserIdWithFirebaseAuth } from './hostUserIdSync'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 const stopHandles: Array<() => void> = []
 

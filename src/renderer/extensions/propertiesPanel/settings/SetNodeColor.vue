@@ -6,19 +6,17 @@ import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import {
+  nodeColorChoiceName,
+  nodeColorChoices
+} from '@comfyorg/graph-model/nodeColorChoices'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ColorOption } from '@/lib/litegraph/src/litegraph'
 import { adjustColor } from '@comfyorg/shared-frontend-utils/colorUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import LayoutField from '@comfyorg/design-system/field/LayoutField'
 
-/**
- * Good design limits dependencies and simplifies the interface of the abstraction layer.
- * Here, we only care about the getColorOption and setColorOption methods,
- * and do not concern ourselves with other methods.
- */
 type PickedNode = Pick<LGraphNode, 'getColorOption' | 'setColorOption'>
 
 const { nodes } = defineProps<{ nodes: PickedNode[] }>()
@@ -26,18 +24,7 @@ const emit = defineEmits<{ (e: 'changed'): void }>()
 
 const { t } = useI18n()
 
-type NodeColorOption = {
-  name: string
-  localizedName: () => string
-  value: {
-    swatch: string
-    ring: string
-  }
-}
-
-const nodeColorEntries = Object.entries(LGraphCanvas.node_colors)
-
-function getColorValue(color: string): NodeColorOption['value'] {
+function getColorValue(color: string) {
   const adjusted = (lightness: number) => adjustColor(color, { lightness })
   return {
     swatch: `light-dark(${adjusted(0.4)}, ${adjusted(0.3)})`,
@@ -45,53 +32,27 @@ function getColorValue(color: string): NodeColorOption['value'] {
   }
 }
 
-const NO_COLOR_OPTION: NodeColorOption = {
-  name: 'noColor',
-  localizedName: () => t('color.noColor'),
-  value: getColorValue(LiteGraph.NODE_DEFAULT_BGCOLOR)
-}
-
-const colorOptions: NodeColorOption[] = [
-  NO_COLOR_OPTION,
-  ...nodeColorEntries.map(([name, color]) => ({
+const colorOptions = nodeColorChoices(LGraphCanvas.node_colors).map(
+  ({ name, option }) => ({
     name,
+    option,
     localizedName: () => t(`color.${name}`),
-    value: getColorValue(color.bgcolor)
-  }))
-]
+    value: getColorValue(option?.bgcolor ?? LiteGraph.NODE_DEFAULT_BGCOLOR)
+  })
+)
 
-const nodeColor = computed<NodeColorOption['name'] | null>({
+const nodeColor = computed<string | null>({
   get() {
     if (nodes.length === 0) return null
-    const theColorOptions = nodes.map((item) => item.getColorOption())
-
-    let colorOption: ColorOption | null | false = theColorOptions[0]
-    if (!theColorOptions.every((option) => option === colorOption)) {
-      colorOption = false
-    }
-
-    if (colorOption === false) return null
-    if (colorOption == null || (!colorOption.bgcolor && !colorOption.color))
-      return NO_COLOR_OPTION.name
-    return (
-      nodeColorEntries.find(
-        ([_, color]) =>
-          color.bgcolor === colorOption.bgcolor &&
-          color.color === colorOption.color
-      )?.[0] ?? null
-    )
+    const [first, ...rest] = nodes.map((item) => item.getColorOption())
+    if (rest.some((option) => option !== first)) return null
+    return nodeColorChoiceName(LGraphCanvas.node_colors, first)
   },
   set(colorName) {
-    if (colorName === null) return
+    const choice = colorOptions.find((option) => option.name === colorName)
+    if (!choice) return
 
-    const canvasColorOption =
-      colorName === NO_COLOR_OPTION.name
-        ? null
-        : LGraphCanvas.node_colors[colorName]
-
-    for (const item of nodes) {
-      item.setColorOption(canvasColorOption)
-    }
+    for (const item of nodes) item.setColorOption(choice.option)
 
     emit('changed')
   }

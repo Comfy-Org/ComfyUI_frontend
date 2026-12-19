@@ -1,5 +1,5 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   LGraph,
@@ -176,6 +176,58 @@ describe('PrimitiveNode', () => {
 
     expect(primitive.widgets).toHaveLength(1)
     expect(primitive.widgets?.[0].value).toBe(value)
+  })
+
+  function stringFixture() {
+    const graph = new LGraph()
+    const addTarget = (title: string) => {
+      const node = new LGraphNode(title)
+      graph.add(node)
+      node.addInput('text', 'STRING')
+      node.inputs[0].widget = {
+        name: 'text',
+        [GET_CONFIG]: () => ['STRING', {}]
+      }
+      node.addWidget('text', 'text', 'stale', () => {})
+      return node
+    }
+    const target = addTarget('Target')
+    const primitive = new PrimitiveNode('Primitive')
+    graph.add(primitive)
+    primitive.connect(0, target, 0)
+    return { addTarget, graph, primitive, target }
+  }
+
+  it.for([
+    { replace: true, expected: 'seed=42' },
+    { replace: false, expected: 'seed=%Source.seed%' }
+  ])(
+    'applies text replacements only when enabled (replace: $replace)',
+    ({ replace, expected }) => {
+      const { graph, primitive, target } = stringFixture()
+      const source = new LGraphNode('Source')
+      graph.add(source)
+      source.addWidget('number', 'seed', 42, () => {})
+      primitive.properties['Run widget replace on values'] = replace
+      primitive.widgets![0].value = 'seed=%Source.seed%'
+
+      primitive.applyToGraph()
+
+      expect(target.widgets?.[0].value).toBe(expected)
+    }
+  )
+
+  it('also applies its value to the targets of extra links', () => {
+    const { addTarget, primitive, target } = stringFixture()
+    const pending = addTarget('Pending')
+    primitive.widgets![0].value = 'shared'
+
+    primitive.applyToGraph([
+      fromPartial<LLink>({ target_id: pending.id, target_slot: 0 })
+    ])
+
+    expect(target.widgets?.[0].value).toBe('shared')
+    expect(pending.widgets?.[0].value).toBe('shared')
   })
 
   it('restores named main and control values when enabled', () => {
@@ -394,7 +446,7 @@ describe('PrimitiveNode', () => {
 
     const graph = new LGraph()
     const reroute = LiteGraph.createNode('Reroute')
-    if (!reroute) throw new Error('Reroute was not registered')
+    assert.exists(reroute, 'Reroute was not registered')
     graph.add(reroute)
     const target = new LGraphNode('Target')
     graph.add(target)
@@ -405,8 +457,11 @@ describe('PrimitiveNode', () => {
     }
     target.addWidget('number', 'seed', 111, () => {})
     const primitive = LiteGraph.createNode('PrimitiveNode')
-    if (!(primitive instanceof PrimitiveNode))
-      throw new Error('PrimitiveNode was not registered')
+    assert.instanceOf(
+      primitive,
+      PrimitiveNode,
+      'PrimitiveNode was not registered'
+    )
     graph.add(primitive)
     vi.mocked(app).configuringGraph = true
     const primitiveLinkId = toLinkId(1)
@@ -699,7 +754,7 @@ describe('setWidgetConfig', () => {
     }
 
     const primitive = LiteGraph.createNode('PrimitiveNode')
-    if (!(primitive instanceof PrimitiveNode)) throw new Error('not registered')
+    assert.instanceOf(primitive, PrimitiveNode, 'not registered')
     graph.add(primitive)
     primitive.connect(0, compatibleTarget, 0)
     primitive.connect(0, toBeHostBoundTarget, 0)

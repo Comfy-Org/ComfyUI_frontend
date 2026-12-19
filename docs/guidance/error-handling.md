@@ -18,7 +18,7 @@ undoing its work. Those three properties make `throw` the wrong tool for
 every failure a caller could handle.
 
 This document is the guidance half of
-[ADR-TELEMETRY-DIAGNOSTICS-0019](../adr/TELEMETRY-DIAGNOSTICS-0019-recoverable-event-diagnostics.md)
+[ADR-TELEMETRY-DIAGNOSTICS-recoverable-event-diagnostics](../adr/TELEMETRY-DIAGNOSTICS-recoverable-event-diagnostics.md)
 and of the principles recorded on
 [FE-1859](https://linear.app/comfyorg/issue/FE-1859/audit-and-replace-unsafe-throw-new-error-paths-with-fail-safe-handling).
 The lint rule `comfy/no-new-error-throw` enforces the mechanically checkable
@@ -197,7 +197,7 @@ the failure. A constructor name or a claim that the state is impossible is not
 an exception.
 
 The `useApp` boot-order exception and its handler are documented in
-[ADR-BOOTSTRAP-0044](../adr/BOOTSTRAP-0044-initialization-contracts.md).
+[ADR-BOOTSTRAP-initialization-contracts](../adr/BOOTSTRAP-initialization-contracts.md).
 
 Do not replace a throw with `assert` just to pass lint. `assert` throws only in
 development; its reporter does not stop production execution. A caller must

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -28,7 +29,7 @@ test.describe('Renderer toggle geometry', { tag: ['@vue-nodes'] }, () => {
 
     const { header } = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
     const headerBox = await header.boundingBox()
-    if (!headerBox) throw new Error('KSampler header not found')
+    assert(headerBox, 'KSampler header not found')
 
     const startX = headerBox.x + headerBox.width / 2
     const startY = headerBox.y + headerBox.height / 2
@@ -73,6 +74,30 @@ test.describe('Renderer toggle geometry', { tag: ['@vue-nodes'] }, () => {
       )
     }).toPass({ timeout: 5000 })
   })
+
+  test(
+    'keeps the subgraph IO nodes on their panels across a renderer toggle',
+    { tag: ['@subgraph'] },
+    async ({ comfyPage }) => {
+      await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
+      await fitToViewInstant(comfyPage)
+      await comfyPage.vueNodes.enterSubgraph('2')
+      const { subgraph } = comfyPage
+      await expect(subgraph.inputPanel).toBeVisible()
+      await expect(subgraph.outputPanel).toBeVisible()
+      await subgraph.expectIoNodesOnPanels('in Vue nodes')
+
+      await comfyPage.menu.topbar.setVueNodesEnabled(false)
+      await expect(comfyPage.vueNodes.nodes).toHaveCount(0)
+      await comfyPage.nextFrame()
+      await subgraph.expectIoNodesOnPanels('after switching to legacy')
+
+      await comfyPage.menu.topbar.setVueNodesEnabled(true)
+      await expect(comfyPage.vueNodes.nodes).not.toHaveCount(0)
+      await comfyPage.nextFrame()
+      await subgraph.expectIoNodesOnPanels('after switching back to Vue')
+    }
+  )
 
   test(
     'preserves frontmost order after a legacy drag',
@@ -142,7 +167,8 @@ test.describe('Renderer toggle geometry', { tag: ['@vue-nodes'] }, () => {
         await comfyPage.vueNodes.getFixtureByTitle('CLIP Text Encode')
       const headerBox = await header.boundingBox()
       const clipBox = await clipHeader.boundingBox()
-      if (!headerBox || !clipBox) throw new Error('Fixture nodes not found')
+      assert(headerBox, 'Fixture nodes not found')
+      assert(clipBox, 'Fixture nodes not found')
 
       await comfyPage.canvasOps.dragAndDrop(
         {
@@ -188,9 +214,8 @@ test.describe('Renderer toggle geometry', { tag: ['@vue-nodes'] }, () => {
         ),
         bottom: Math.min(ksamplerGeometry.pos[1], clipGeometry.pos[1])
       }
-      if (overlap.left >= overlap.right || overlap.top >= overlap.bottom) {
-        throw new Error('Fixture nodes do not overlap')
-      }
+      assert(overlap.left < overlap.right, 'Fixture nodes do not overlap')
+      assert(overlap.top < overlap.bottom, 'Fixture nodes do not overlap')
 
       const clickPosition = await comfyPage.canvasOps.convertOffsetToCanvas([
         (overlap.left + overlap.right) / 2,

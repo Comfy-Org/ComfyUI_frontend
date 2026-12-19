@@ -21,9 +21,13 @@ import { useDialogStore } from '@/stores/dialogStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
+import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   createTestCanvasElement,
   createTestDragAndScale
@@ -40,6 +44,7 @@ import type {
   LGraphCanvas,
   Subgraph
 } from '@/lib/litegraph/src/litegraph'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   nodeError,
@@ -55,7 +60,7 @@ import { createWorkflowErrorManager } from '@/platform/customNodes/manager/compo
 import ErrorGroupList from '@/platform/workflowErrors/panel/ErrorGroupList.vue'
 
 vi.mock(import('@/composables/useFeatureFlags'))
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock<unknown>(import('@/scripts/app'), () => {
   const rootGraph = {
@@ -127,6 +132,7 @@ const SUBGRAPH = fromPartial<Subgraph>({
   rootGraph: ROOT_GRAPH
 })
 app.rootGraph.subgraphs.set(SUBGRAPH.id, SUBGRAPH)
+const ROOT_ID = toRootGraphId(ROOT_GRAPH.id)
 const SAMPLER_BOUNDS = [10, 20, 30, 40] as const
 const LOADER_BOUNDS = [50, 60, 70, 80] as const
 
@@ -151,7 +157,7 @@ let LOADER_NODE: LGraphNode
 
 function seedTwoErrorGroups(pinia: Pinia) {
   const executionErrorStore = useExecutionErrorStore(pinia)
-  executionErrorStore.recordNodeErrors({
+  executionErrorStore.recordNodeErrors(ROOT_ID, {
     '1': {
       class_type: 'KSampler',
       dependent_outputs: [],
@@ -180,6 +186,10 @@ function seedTwoErrorGroups(pinia: Pinia) {
 
 function renderList(pinia: Pinia, askAgentPort?: AskAgentPort) {
   const user = userEvent.setup()
+  useWorkflowStore(pinia).activeWorkflow = createMockLoadedWorkflow({
+    graph: ROOT_GRAPH
+  })
+  useCanvasStore(pinia).currentGraph = ROOT_GRAPH
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/', component: { template: '<div />' } }]
@@ -268,7 +278,7 @@ describe('ErrorGroupList selection emphasis', () => {
   it('opens cloud deployment from a reported out-of-memory issue', async () => {
     const pinia = getActivePinia()!
     vi.mocked(useFeatureFlags().flags).openOnCloudEnabled = true
-    useExecutionErrorStore(pinia).recordExecutionError({
+    useExecutionErrorStore(pinia).recordExecutionError(ROOT_ID, {
       ...runtimeError('1'),
       exception_type: 'torch.OutOfMemoryError',
       exception_message: 'CUDA out of memory'
@@ -428,7 +438,7 @@ describe('ErrorGroupList selection emphasis', () => {
     })
     const pinia = getActivePinia()!
     useDeploymentPickStore(pinia).bootDeployment = bootDeployment
-    useMissingModelStore(pinia).setMissingModels([
+    useMissingModelStore(pinia).setMissingModels(ROOT_ID, [
       {
         nodeId: '1',
         nodeType: 'VAELoader',
@@ -530,6 +540,37 @@ describe('ErrorGroupList selection emphasis', () => {
     ).toBeInTheDocument()
   })
 
+  it.for([
+    {
+      build: 'has a name',
+      buildName: 'video-minimax-h3 copy',
+      summary: 'Add these models to video-minimax-h3 copy.'
+    },
+    {
+      build: 'has no name',
+      buildName: '  ',
+      summary: "Add these models to production's build."
+    }
+  ])(
+    'promises no new version when the frame installs the models and the Build $build',
+    ({ buildName, summary }) => {
+      vi.spyOn(
+        usePlatformFrameStore(getActivePinia()),
+        'isAvailable'
+      ).mockReturnValue(true)
+
+      const hero = showMissingModelOn({ ...production, build_name: buildName })
+
+      expect(within(hero).getByText(summary)).toBeInTheDocument()
+      expect(within(hero).queryByText(/deploy a new version/)).toBeNull()
+      expect(
+        within(hero).getByRole('button', {
+          name: 'Add the missing models to the build'
+        })
+      ).toBeInTheDocument()
+    }
+  )
+
   function showMissingCustomNodesOnComfyCloud() {
     distribution.isCloud = true
     onTestFinished(() => {
@@ -544,11 +585,12 @@ describe('ErrorGroupList selection emphasis', () => {
       pickSource: 'browser',
       defaultDeploymentId: null,
       gonePickedDeploymentId: null,
+      pickRequired: false,
       goneDefaultDeploymentId: null,
       buildsVisible: true
     }
     pickStore.bootDeployment = null
-    useMissingNodesErrorStore(pinia).setMissingNodeTypes([
+    useMissingNodesErrorStore(pinia).setMissingNodeTypes(ROOT_ID, [
       {
         type: 'VHS_VideoCombine',
         cnrId: 'comfyui-videohelpersuite',
@@ -594,7 +636,7 @@ describe('ErrorGroupList selection emphasis', () => {
 
   it('keeps the general setup line beside the offer when other setup is also missing', () => {
     const pinia = showMissingCustomNodesOnComfyCloud()
-    useMissingModelStore(pinia).setMissingModels([
+    useMissingModelStore(pinia).setMissingModels(ROOT_ID, [
       {
         nodeId: '1',
         nodeType: 'VAELoader',
@@ -616,6 +658,111 @@ describe('ErrorGroupList selection emphasis', () => {
     ).toBeInTheDocument()
   })
 
+  describe('while a first Custom Build runs from Comfy Cloud', () => {
+    const firstBuild = (): FollowedBuild => ({
+      kind: 'new',
+      buildId: 'build-9',
+      accountId: 'uid-ana',
+      workspaceId: 'ws-1',
+      deploymentId: 'dep-9',
+      deploymentName: 'qa-deployment',
+      releaseId: 'rel-1',
+      version: 1,
+      previousReleaseId: null,
+      previousVersion: null,
+      stage: 'building',
+      progress: { step: 3, of: 7 },
+      startedAt: Date.now()
+    })
+
+    it('shows the build progress and links to it on Platform in place of Set up a Custom Build', () => {
+      const pinia = showMissingCustomNodesOnComfyCloud()
+      usePlatformFrameStore(pinia).build = firstBuild()
+      renderList(pinia)
+
+      const actions = screen.getByTestId('errors-summary-custom-deployment')
+      const link = within(actions).getByRole('link', { name: /^Building v1/ })
+      expect(link).toHaveTextContent('~12 min left')
+      expect(new URL(link.getAttribute('href') ?? '').pathname).toBe(
+        '/profile/builds/build-9/releases/rel-1'
+      )
+      expect(
+        within(actions).queryByRole('button', {
+          name: 'Set up a Custom Build'
+        })
+      ).not.toBeInTheDocument()
+    })
+
+    it('shows the build progress once the new deployment is listed and the offer is gone', () => {
+      const pinia = showMissingCustomNodesOnComfyCloud()
+      useDeploymentPickStore(pinia).state = {
+        phase: 'ready',
+        deployments: [{ ...production, deployment_id: 'dep-9' }],
+        pickedDeploymentId: null,
+        pickSource: 'browser',
+        defaultDeploymentId: null,
+        gonePickedDeploymentId: null,
+        pickRequired: false,
+        goneDefaultDeploymentId: null,
+        buildsVisible: true
+      }
+      usePlatformFrameStore(pinia).build = firstBuild()
+      renderList(pinia)
+
+      expect(
+        screen.getByRole('link', { name: /^Building v1/ })
+      ).toBeInTheDocument()
+    })
+
+    it('keeps the first build row once the editor parked that build', () => {
+      const pinia = showMissingCustomNodesOnComfyCloud()
+      usePlatformFrameStore(pinia).parkedBuilds = [firstBuild()]
+      renderList(pinia)
+
+      expect(
+        screen.getByRole('link', { name: /^Building v1/ })
+      ).toHaveTextContent('~12 min left')
+    })
+
+    it('shows no first build row for a parked build with no deployment yet', () => {
+      const pinia = showMissingCustomNodesOnComfyCloud()
+      usePlatformFrameStore(pinia).parkedBuilds = [
+        { ...firstBuild(), deploymentId: '' }
+      ]
+      renderList(pinia)
+
+      expect(
+        screen.queryByTestId('deployment-build-running')
+      ).not.toBeInTheDocument()
+    })
+
+    it('shows no first build row for a build the editor adopted from the deployment list', () => {
+      const pinia = showMissingCustomNodesOnComfyCloud()
+      usePlatformFrameStore(pinia).build = { ...firstBuild(), adopted: true }
+      renderList(pinia)
+
+      expect(
+        screen.queryByTestId('deployment-build-running')
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Set up a Custom Build' })
+      ).toBeInTheDocument()
+    })
+
+    it('shows no first build row once the build finished', () => {
+      const pinia = showMissingCustomNodesOnComfyCloud()
+      usePlatformFrameStore(pinia).build = { ...firstBuild(), stage: 'failed' }
+      renderList(pinia)
+
+      expect(
+        screen.queryByTestId('deployment-build-running')
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Set up a Custom Build' })
+      ).toBeInTheDocument()
+    })
+  })
+
   it('offers no custom deployment while running on a deployment', () => {
     showMissingCustomNodesOnComfyCloud()
     useDeploymentPickStore(getActivePinia()).bootDeployment = production
@@ -628,7 +775,7 @@ describe('ErrorGroupList selection emphasis', () => {
 
   it('labels a missing-only selection as an issue', async () => {
     const pinia = getActivePinia()!
-    useMissingModelStore(pinia).setMissingModels([
+    useMissingModelStore(pinia).setMissingModels(ROOT_ID, [
       {
         nodeId: '1',
         nodeType: 'CheckpointLoaderSimple',
@@ -733,7 +880,7 @@ it.for([
   'blocked-run badge count is $badgeCount when $name',
   ({ nodeErrors, badgeCount }) => {
     const pinia = getActivePinia()!
-    useMissingModelStore(pinia).setMissingModels([
+    useMissingModelStore(pinia).setMissingModels(ROOT_ID, [
       {
         nodeId: '1',
         nodeType: 'CheckpointLoaderSimple',
@@ -744,7 +891,7 @@ it.for([
         isAssetSupported: false
       }
     ])
-    useExecutionErrorStore(pinia).recordNodeErrors(nodeErrors)
+    useExecutionErrorStore(pinia).recordNodeErrors(ROOT_ID, nodeErrors)
 
     renderList(pinia)
 

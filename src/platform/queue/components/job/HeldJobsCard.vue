@@ -18,6 +18,15 @@
             : $t('queue.held.cardDescriptionNoResume')
         }}
       </p>
+      <template v-else-if="result.stillHeld">
+        <p
+          v-for="reason in result.reasons"
+          :key="reason"
+          class="mt-1 text-sm text-muted-foreground"
+        >
+          {{ reason }}
+        </p>
+      </template>
       <div class="mt-3 flex flex-wrap justify-end gap-2">
         <Button size="md" variant="secondary" @click="dismiss">
           {{ $t('queue.held.dismiss') }}
@@ -45,7 +54,7 @@ import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 const { heldJobIds, canResumeAll, result } = defineProps<{
   heldJobIds: string[]
   canResumeAll: boolean
-  result: { resumed: number; stillHeld: number } | null
+  result: { resumed: number; stillHeld: number; reasons: string[] } | null
 }>()
 
 const emit = defineEmits<{

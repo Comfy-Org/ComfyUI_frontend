@@ -8,7 +8,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { assert, afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { Distribution } from '../devserver/distributions'
 import {
@@ -145,9 +145,10 @@ describe('recording template', () => {
     // declaration's `outputFile: string` field of the same name.
     const outputFileMatch = code.match(/outputFile:\s*("(?:[^"\\]|\\.)*")/)
     const outputFileLiteral = outputFileMatch?.[1]
-    if (outputFileLiteral === undefined) {
-      throw new Error('Generated template has no outputFile literal')
-    }
+    assert(
+      outputFileLiteral !== undefined,
+      'Generated template has no outputFile literal'
+    )
     const path: unknown = JSON.parse(outputFileLiteral)
     expect(path).toBe(recordedCodePath(browserTestsDir))
   })

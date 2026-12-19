@@ -27,6 +27,7 @@ import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
 import { ComfyWidgets, isValidWidgetType } from '@/scripts/widgets'
 import { CONFIG, GET_CONFIG } from '@comfyorg/graph-model/widgets'
+import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
 import { mergeInputSpec } from '@/utils/nodeDefUtil'
 import { applyTextReplacements } from '@/utils/searchAndReplace'
 
@@ -136,9 +137,9 @@ export class PrimitiveNode extends LGraphNode {
     return values
   }
 
-  override configure(serialisedNode: ISerialisedNode) {
-    const type = serialisedNode.outputs?.[0]?.type
-    super.configure(serialisedNode)
+  override configure(serializedNode: ISerialisedNode) {
+    const type = serializedNode.outputs?.[0]?.type
+    super.configure(serializedNode)
     if (
       !this.graph ||
       this.widgets?.length ||
@@ -150,7 +151,7 @@ export class PrimitiveNode extends LGraphNode {
     useWidgetValueStore().setNodeWidgetRestoration(
       this.graph.rootGraph.id,
       this.id,
-      createWidgetRestorationState(serialisedNode)
+      createWidgetRestorationState(serializedNode)
     )
   }
 
@@ -692,7 +693,7 @@ export const widgetInputsExtension: ComfyExtension = {
   },
   registerCustomNodes() {
     LiteGraph.registerNodeType(
-      'PrimitiveNode',
+      FrontendOnlyNodeType.PrimitiveNode,
       Object.assign(PrimitiveNode, {
         title: 'Primitive'
       })

@@ -257,7 +257,7 @@ describe('SubgraphNode Synchronization', () => {
     expect(inputWidgetId).toBeDefined()
     expect('sourceNodeId' in promotedInput).toBe(false)
     expect('sourceWidgetName' in promotedInput).toBe(false)
-    if (!inputWidgetId) throw new Error('Missing widgetId')
+    assert.exists(inputWidgetId, 'Missing widgetId')
 
     expect(useWidgetValueStore().getWidget(inputWidgetId)?.value).toBe(
       'initial'
@@ -291,7 +291,7 @@ describe('SubgraphNode Synchronization', () => {
 
     const nextId = promotedInput.widgetId
     expect(nextId).toBeDefined()
-    if (!nextId) throw new Error('Missing settled widgetId')
+    assert.exists(nextId, 'Missing settled widgetId')
     expect(useWidgetValueStore().getWidget(nextId)?.value).toBe('initial')
     expect(promotedInput.widget).toMatchObject({ name: 'text' })
     expect(subgraphNode.getWidgetFromSlot(promotedInput)).toBe(
@@ -310,13 +310,13 @@ describe('SubgraphNode Synchronization', () => {
     interiorNode.addWidget('text', 'value', 'initial', () => {})
     subgraph.add(interiorNode)
     const link = subgraph.inputNode.slots[0].connect(input, interiorNode)
-    if (!link) throw new Error('Missing promoted widget link')
+    assert.exists(link, 'Missing promoted widget link')
 
     const subgraphNode = createTestSubgraphNode(subgraph)
     const promotedInput = subgraphNode.inputs[0]
     const previousWidget = promotedInput._widget
     const previousWidgetId = promotedInput.widgetId
-    if (!previousWidgetId) throw new Error('Missing widgetId')
+    assert.exists(previousWidgetId, 'Missing widgetId')
     useWidgetValueStore().setValue(previousWidgetId, 'edited')
 
     subgraph.links.delete(link.id)
@@ -464,9 +464,9 @@ describe('SubgraphNode Synchronization', () => {
     const promotedInput = subgraphNode.inputs[0]
     const widget = subgraphNode.widgets[0]
     const id = promotedInput.widgetId
-    if (!id) throw new Error('Missing widgetId')
+    assert.exists(id, 'Missing widgetId')
     const state = useWidgetValueStore().getWidget(id)
-    if (!state) throw new Error('Missing widget state')
+    assert.exists(state, 'Missing widget state')
 
     state.label = 'Stored Label'
     state.y = 27
@@ -493,7 +493,7 @@ describe('SubgraphNode Synchronization', () => {
     const promotedInput = subgraphNode.inputs[0]
     const widget = subgraphNode.widgets[0]
     const id = promotedInput.widgetId
-    if (!id) throw new Error('Missing widgetId')
+    assert.exists(id, 'Missing widgetId')
 
     widget.label = 'Projected Label'
     widget.y = 31
@@ -538,7 +538,7 @@ describe('SubgraphNode Synchronization', () => {
       { name: 'text', label: 'my_custom_prompt' }
     ])
     expect(promotedInput.widgetId).toBeDefined()
-    if (!promotedInput.widgetId) throw new Error('Missing widgetId')
+    assert.exists(promotedInput.widgetId, 'Missing widgetId')
     expect(useWidgetValueStore().getWidget(promotedInput.widgetId)?.label).toBe(
       'my_custom_prompt'
     )
@@ -560,7 +560,7 @@ describe('SubgraphNode Synchronization', () => {
     const subgraphNode = createTestSubgraphNode(subgraph)
     const inputSlot = subgraphNode.inputs[0]
     expect(inputSlot.widgetId).toBeDefined()
-    if (!inputSlot.widgetId) throw new Error('Missing widgetId')
+    assert.exists(inputSlot.widgetId, 'Missing widgetId')
 
     subgraph.inputs[0].label = 'My Seed'
     subgraphNode.inputs[0].label = 'My Seed'
@@ -802,7 +802,7 @@ describe('SubgraphNode widget name collision on rename', () => {
 
     for (const input of subgraphNode.inputs) {
       expect(input.widgetId).toBeDefined()
-      if (!input.widgetId) throw new Error('Missing widgetId')
+      assert.exists(input.widgetId, 'Missing widgetId')
       expect(useWidgetValueStore().getWidget(input.widgetId)).toBeDefined()
     }
 
@@ -1340,7 +1340,7 @@ describe('SubgraphNode label propagation', () => {
     expect(promotedInput.label).toBeUndefined()
     expect(promotedInput._widget).toBe(subgraphNode.widgets[0])
     expect(promotedInput.widgetId).toBeDefined()
-    if (!promotedInput.widgetId) throw new Error('Missing widgetId')
+    assert.exists(promotedInput.widgetId, 'Missing widgetId')
 
     subgraph.renameInput(subgraph.inputs[0], 'Steps Count')
 

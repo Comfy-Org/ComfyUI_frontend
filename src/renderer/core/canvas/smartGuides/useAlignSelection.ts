@@ -1,13 +1,12 @@
 import { computed } from 'vue'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   arrangePlacements,
   boxesOf,
   lanesAlong
 } from '@comfyorg/graph-model/arrange/arrange'
 import type { AlignAction, Axis } from '@comfyorg/graph-model/arrange/arrange'
-import { placementsOf } from '@/lib/litegraph/src/utils/arrange'
+import { isResizable, placementsOf } from '@/lib/litegraph/src/utils/arrange'
 import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -22,10 +21,6 @@ const DISTRIBUTE_AXIS: Partial<Record<AlignAction, Axis>> = {
 
 function isMatchSize(action: AlignAction) {
   return action === 'matchWidth' || action === 'matchHeight'
-}
-
-function isResizable(node: LGraphNode) {
-  return !node.flags.collapsed && node.resizable !== false
 }
 
 export function useAlignSelection() {

@@ -7,7 +7,7 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { renameWidget } from '@/utils/widgetUtil'
 
-class LabelledWidgetNode extends LGraphNode {
+class LabeledWidgetNode extends LGraphNode {
   static override title = 'LabelledWidget'
   constructor() {
     super('LabelledWidget')
@@ -26,10 +26,10 @@ class LabelledWidgetNode extends LGraphNode {
  */
 describe('LGraph.configure clears graph-scoped stores for the incoming id', () => {
   beforeEach(() => {
-    LiteGraph.registerNodeType('test/LabelledWidget', LabelledWidgetNode)
+    LiteGraph.registerNodeType('test/LabelledWidget', LabeledWidgetNode)
   })
 
-  function addLabelledNode(graph: LGraph, label: string) {
+  function addLabeledNode(graph: LGraph, label: string) {
     const node = LiteGraph.createNode('test/LabelledWidget')!
     graph.add(node)
     renameWidget(node.widgets![0], node, label)
@@ -42,8 +42,8 @@ describe('LGraph.configure clears graph-scoped stores for the incoming id', () =
 
   test('a reloaded widget label is read from the payload, never inherited from the live store', () => {
     const graph = new LGraph()
-    const dropped = addLabelledNode(graph, 'Dropped Label')
-    const kept = addLabelledNode(graph, 'Kept Label')
+    const dropped = addLabeledNode(graph, 'Dropped Label')
+    const kept = addLabeledNode(graph, 'Kept Label')
     const incomingId = graph.id
 
     const payload = serializeToJson(graph)
@@ -71,7 +71,7 @@ describe('LGraph.configure clears graph-scoped stores for the incoming id', () =
 
   test('preview exposures held for the incoming id do not survive the reload', () => {
     const graph = new LGraph()
-    addLabelledNode(graph, 'Live Label')
+    addLabeledNode(graph, 'Live Label')
     const incomingId = graph.id
     const store = usePreviewExposureStore()
     const payload = serializeToJson(graph)

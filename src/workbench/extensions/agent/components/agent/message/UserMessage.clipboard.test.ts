@@ -17,7 +17,7 @@ import Composer from '@/workbench/extensions/agent/components/agent/Composer.vue
 import { setupInlinePromptEditorDom } from '@/workbench/extensions/agent/components/agent/composer/inlinePromptEditorTestSetup'
 import UserMessage from './UserMessage.vue'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
 vi.mock(import('./ReplyAssetGroup.vue'), () => ({
   default: defineComponent<{ assets: ReplyAsset[] }>({
@@ -134,7 +134,7 @@ describe('sent message workflow clipboard', () => {
     const label = document
       .createTreeWalker(screen.getByText('Reference B'), NodeFilter.SHOW_TEXT)
       .nextNode()
-    if (!label) throw new Error('Expected workflow label text')
+    assert.exists(label, 'Expected workflow label text')
     const range = document.createRange()
     range.setStart(label, 2)
     range.setEndBefore(screen.getByRole('button', { name: 'Open Reference C' }))

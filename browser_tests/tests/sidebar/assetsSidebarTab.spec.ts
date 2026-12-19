@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect, mergeTests } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
@@ -285,6 +286,29 @@ test.describe('FE-130 assets sidebar route mocks', () => {
     await expect(tab.downloadSelectedButton).toBeVisible()
   })
 
+  test('keeps selection actions inside the selection bar when translated', async ({
+    comfyPage
+  }) => {
+    const tab = comfyPage.menu.assetsTab
+    const deleteButtonOverhang = async () => {
+      const bar = await tab.selectionFooter.boundingBox()
+      const button = await tab.deleteSelectedButton.boundingBox()
+      if (!bar || !button) return Number.POSITIVE_INFINITY
+      return button.x + button.width - (bar.x + bar.width)
+    }
+    await tab.open()
+
+    await tab.getAssetCardByName('alpha').click()
+    await expect(tab.selectionCountButton).toHaveText(/\b1 selected\b/)
+    await expect.poll(deleteButtonOverhang).toBeLessThanOrEqual(0)
+
+    await comfyPage.settings.setSetting('Comfy.Locale', 'es')
+    await expect(tab.selectionFooter).toContainText('Recursos seleccionados: 1')
+    await expect(tab.deleteSelectedButton).toBeVisible()
+
+    await expect.poll(deleteButtonOverhang).toBeLessThanOrEqual(0)
+  })
+
   test.describe('full generated job outputs', () => {
     test.use({
       assetMocks: {
@@ -396,6 +420,7 @@ bulkInsertionTest.describe(
 
     bulkInsertionTest.beforeEach(async ({ comfyPage }) => {
       await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
+      await comfyPage.newTabStart.dismiss()
       await comfyPage.expectNodeCount(0)
       await comfyPage.toast.closeToasts()
       const panel = new PropertiesPanel(comfyPage.page)
@@ -482,7 +507,8 @@ largeLibraryTest(
 
     const header = await tab.panelHeader.boundingBox()
     const panel = await tab.panel.boundingBox()
-    if (!header || !panel) throw new Error('assets panel has no layout box')
+    assert(header, 'assets panel has no layout box')
+    assert(panel, 'assets panel has no layout box')
     const pointer = {
       x: panel.x + panel.width - 24,
       y: panel.y + panel.height / 2
@@ -571,9 +597,8 @@ test.describe('FE-910 marquee selection and select all', () => {
 
     const header = await tab.panelHeader.boundingBox()
     const beta = await tab.getAssetCardByName('beta').boundingBox()
-    if (!header || !beta) {
-      throw new Error('panel header or asset card has no layout box')
-    }
+    assert(header, 'panel header or asset card has no layout box')
+    assert(beta, 'panel header or asset card has no layout box')
 
     // Begin the rubber-band in the header (above the grid), then drag down
     // across both cards.
@@ -595,7 +620,7 @@ test.describe('FE-910 marquee selection and select all', () => {
     await expect(tab.assetCards).toHaveCount(2)
 
     const viewport = page.viewportSize()
-    if (!viewport) throw new Error('viewport size is unavailable')
+    assert(viewport, 'viewport size is unavailable')
 
     // Hover the canvas (not the panel); Ctrl/Cmd+A must yield to the canvas.
     await page.mouse.move(viewport.width - 100, viewport.height / 2)
@@ -616,7 +641,7 @@ test.describe('FE-910 marquee selection and select all', () => {
     await expect(tab.selectedCards).toHaveCount(1)
 
     const beta = await tab.getAssetCardByName('beta').boundingBox()
-    if (!beta) throw new Error('beta card has no layout box')
+    assert(beta, 'beta card has no layout box')
 
     // Hold a modifier so the marquee is additive, then rubber-band over beta.
     await page.keyboard.down('Control')
@@ -644,7 +669,7 @@ test.describe('FE-910 marquee selection and select all', () => {
     await expect(tab.selectedCards).toHaveCount(2)
 
     const beta = await tab.getAssetCardByName('beta').boundingBox()
-    if (!beta) throw new Error('beta card has no layout box')
+    assert(beta, 'beta card has no layout box')
 
     // Ctrl+Shift makes the marquee subtractive: rubber-band over beta only.
     await page.keyboard.down('Control')
@@ -676,7 +701,8 @@ test.describe('FE-910 marquee selection and select all', () => {
 
     const alpha = await tab.getAssetCardByName('alpha').boundingBox()
     const beta = await tab.getAssetCardByName('beta').boundingBox()
-    if (!alpha || !beta) throw new Error('asset cards have no layout box')
+    assert(alpha, 'asset cards have no layout box')
+    assert(beta, 'asset cards have no layout box')
 
     // Ctrl bypasses card drag, so a press that begins on a card rubber-bands.
     await page.keyboard.down('Control')
@@ -702,7 +728,7 @@ test.describe('FE-910 marquee selection and select all', () => {
 
     const alpha = tab.getAssetCardByName('alpha')
     const box = await alpha.boundingBox()
-    if (!box) throw new Error('alpha card has no layout box')
+    assert(box, 'alpha card has no layout box')
 
     const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
     await page.keyboard.down('Control')
@@ -748,8 +774,8 @@ test.describe('FE-910 marquee selection and select all', () => {
 
     const search = await tab.searchInput.boundingBox()
     const beta = await tab.getAssetCardByName('beta').boundingBox()
-    if (!search || !beta)
-      throw new Error('search box or card has no layout box')
+    assert(search, 'search box or card has no layout box')
+    assert(beta, 'search box or card has no layout box')
 
     await page.mouse.move(
       search.x + search.width / 2,

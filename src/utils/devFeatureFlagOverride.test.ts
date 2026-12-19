@@ -24,6 +24,11 @@ describe('getDevOverride', () => {
     expect(getDevOverride<boolean>('some_flag')).toBe(true)
   })
 
+  it('turns on the flag that an overridden flag requires', () => {
+    localStorage.setItem('ff:asset_search', 'true')
+    expect(getDevOverride<boolean>('asset_management')).toBe(true)
+  })
+
   it('returns parsed boolean false', () => {
     localStorage.setItem('ff:some_flag', 'false')
     expect(getDevOverride<boolean>('some_flag')).toBe(false)

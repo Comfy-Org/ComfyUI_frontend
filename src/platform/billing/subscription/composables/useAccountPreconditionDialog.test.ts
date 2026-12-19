@@ -1,16 +1,20 @@
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getPreservedQueryParam } from '@/platform/navigation/preservedQueryManager'
 import { useWorkspaceCreditsSource } from '@/platform/workspace/ports/workspaceCreditsSource'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingContext'
 
 import { useAccountPreconditionDialog } from './useAccountPreconditionDialog'
 
+vi.mock(import('firebase/auth'))
 vi.mock(import('@/services/dialogService'))
-vi.mock(import('@/composables/auth/useAuthDialogs'))
+vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
@@ -59,6 +63,53 @@ describe('useAccountPreconditionDialog', () => {
     await useAccountPreconditionDialog().open('sign_in')
 
     expect(useAuthDialogs().showApiNodesSignInDialog).toHaveBeenCalledWith([])
+  })
+
+  describe('when a signed-in user is refused for sign-in', () => {
+    const MINUTE = 60 * 1000
+    let clock = Date.UTC(2026, 0, 1)
+
+    beforeEach(() => {
+      clock += 24 * 60 * MINUTE
+      vi.useFakeTimers({ now: clock })
+      Object.assign(useAuthStore(), { isAuthenticated: true })
+    })
+
+    const refusedSignIn = () =>
+      useAccountPreconditionDialog().open('sign_in', { nodeType: 'ApiNode' })
+    const toastTitles = () => useToast().toasts.map((toast) => toast.title)
+
+    it('drops the cached partner-node tokens and asks to run again instead of opening sign-in', async () => {
+      const revokeAll = vi
+        .spyOn(partnerNodeTokens, 'revokeAll')
+        .mockResolvedValue()
+
+      await refusedSignIn()
+
+      expect(revokeAll).toHaveBeenCalledOnce()
+      expect(useAuthDialogs().showApiNodesSignInDialog).not.toHaveBeenCalled()
+      expect(toastTitles()).toEqual([
+        'Your sign-in was refreshed. Run the workflow again.'
+      ])
+    })
+
+    it.for([
+      { gapMinutes: 1, opensSignIn: true },
+      { gapMinutes: 11, opensSignIn: false }
+    ])(
+      'a second refusal $gapMinutes minutes later opens sign-in: $opensSignIn',
+      async ({ gapMinutes, opensSignIn }) => {
+        vi.spyOn(partnerNodeTokens, 'revokeAll').mockResolvedValue()
+
+        await refusedSignIn()
+        vi.advanceTimersByTime(gapMinutes * MINUTE)
+        await refusedSignIn()
+
+        expect(
+          vi.mocked(useAuthDialogs().showApiNodesSignInDialog).mock.calls
+        ).toEqual(opensSignIn ? [[['ApiNode']]] : [])
+      }
+    )
   })
 
   it('routes a subscription precondition to the subscription dialog', async () => {

@@ -14,14 +14,23 @@ import {
   isSubscriptionChangeInProgress,
   MAX_BUSY_REREADS
 } from '@/platform/billing/composables/autoTopUpReadBusy'
+import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 import type { AutoReloadSettings } from '@comfyorg/billing-core'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 
 interface ScopedRead {
   scope: string
   settings: AutoReloadSettings | null
+}
+
+function isAccessRevoked(error: unknown): boolean {
+  return (
+    error instanceof WorkspaceApiError &&
+    (error.status === 401 || error.status === 403)
+  )
 }
 
 function useBillingAutoTopUpCardInternal() {
@@ -81,12 +90,17 @@ function useBillingAutoTopUpCardInternal() {
       if (!busy) {
         reportError(error, {
           errorType: 'auto_top_up_read_failed',
-          surface: 'billing'
+          surface: 'billing',
+          ...transientReadReporting(error)
         })
       }
       if (serial !== refreshSerial) return committed
       if (busy) scheduleBusyReread(requestScope, error)
-      if (committed?.scope === requestScope && committed.settings) {
+      if (
+        !isAccessRevoked(error) &&
+        committed?.scope === requestScope &&
+        committed.settings
+      ) {
         return committed
       }
       const failed = { scope: requestScope, settings: null }

@@ -4,7 +4,15 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
@@ -22,6 +30,13 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 }))
 
 vi.mock(import('@/composables/useFeatureFlags'))
+
+const mockGuest = vi.hoisted(() => ({ admitted: false }))
+
+vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'), () => ({
+  isSignedOutPreview: () => mockGuest.admitted
+}))
+
 const mockInvalidateInputAssets = vi.hoisted(() => vi.fn())
 
 vi.mock(import('@/scripts/api'))
@@ -91,6 +106,25 @@ beforeEach(() => {
 describe(assetService.shouldUseWidgetAssetPicker, () => {
   beforeEach(() => {
     mockDistributionState.isCloud = false
+    mockGuest.admitted = false
+    vi.mocked(useFeatureFlags().flags).assetsEnabled = true
+  })
+
+  it.for([
+    { case: 'a signed-out preview guest', guest: true, want: false },
+    { case: 'a signed-in visitor', guest: false, want: true }
+  ])('is $want on cloud for $case', ({ guest, want }) => {
+    mockDistributionState.isCloud = true
+    mockGuest.admitted = guest
+    useDeploymentPickStore().bootDeployment = null
+
+    expect(assetService.isWidgetAssetPickerEnabled()).toBe(want)
+    expect(
+      assetService.shouldUseWidgetAssetPicker(
+        'CheckpointLoaderSimple',
+        'ckpt_name'
+      )
+    ).toBe(want)
   })
 
   it.for([
@@ -131,16 +165,20 @@ describe(assetService.shouldUseWidgetAssetPicker, () => {
     ).toBe(false)
   })
 
-  it('returns true when on cloud and node is eligible', () => {
-    mockDistributionState.isCloud = true
+  it.for([true, false])(
+    'uses the Cloud picker for eligible inputs when Assets is %s',
+    (assetsEnabled) => {
+      mockDistributionState.isCloud = true
+      vi.mocked(useFeatureFlags().flags).assetsEnabled = assetsEnabled
 
-    expect(
-      assetService.shouldUseWidgetAssetPicker(
-        'CheckpointLoaderSimple',
-        'ckpt_name'
-      )
-    ).toBe(true)
-  })
+      expect(
+        assetService.shouldUseWidgetAssetPicker(
+          'CheckpointLoaderSimple',
+          'ckpt_name'
+        )
+      ).toBe(assetsEnabled)
+    }
+  )
 
   it.for([
     ['LoadLoraModel', 'loras.0.lora_name'],
@@ -291,6 +329,29 @@ describe(assetService.uploadAssetFromUrl, () => {
 })
 
 describe(assetService.uploadAssetFromBase64, () => {
+  it.for([
+    { inDefaultProject: true, omitProject: true },
+    { inDefaultProject: undefined, omitProject: undefined }
+  ])(
+    'sets omitProject to $omitProject when inDefaultProject is $inDefaultProject',
+    async ({ inDefaultProject, omitProject }) => {
+      vi.mocked(fetch).mockResolvedValueOnce(new Response('hello'))
+      vi.mocked(api.fetchApi).mockResolvedValueOnce(
+        buildResponse({ ...validAsset(), created_new: true })
+      )
+
+      await assetService.uploadAssetFromBase64({
+        data: 'data:text/plain;base64,aGVsbG8=',
+        name: 'input.txt',
+        inDefaultProject
+      })
+
+      expect(vi.mocked(api.fetchApi).mock.calls[0][1]?.omitProject).toBe(
+        omitProject
+      )
+    }
+  )
+
   it('throws before calling the network when data is not a data URL', async () => {
     await expect(
       assetService.uploadAssetFromBase64({
@@ -1342,9 +1403,7 @@ describe(assetService.getAllAssetsByTag, () => {
     expect(api.fetchApi).toHaveBeenCalledTimes(2)
 
     const secondUrl = vi.mocked(api.fetchApi).mock.calls[1]?.[0]
-    if (typeof secondUrl !== 'string') {
-      throw new Error('Expected a second asset request URL')
-    }
+    assert(typeof secondUrl === 'string', 'Expected a second asset request URL')
     const secondParams = new URL(secondUrl, 'http://localhost').searchParams
     expect(secondParams.get('after')).toBe('cursor-next')
   })

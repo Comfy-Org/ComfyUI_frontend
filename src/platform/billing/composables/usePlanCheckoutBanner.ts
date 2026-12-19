@@ -13,15 +13,24 @@ import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdenti
 export function usePlanCheckoutBanner() {
   const { flags } = useFeatureFlags()
   const workspaceStore = useWorkspaceIdentity()
-  const operation = shallowRef<BillingOpStatusResponse | null>(null)
+  const checkout = shallowRef<{
+    operation: BillingOpStatusResponse
+    opId: string | undefined
+    signupOpId: string | undefined
+  } | null>(null)
   const dismissed = shallowRef<ReadonlySet<string>>(new Set())
   const shown = computed(() => isCloud && flags.unifiedBillingSettingsEnabled)
   let refreshGeneration = 0
 
   const banner = computed<PlanCheckoutBanner | null>(() => {
-    if (!shown.value || !operation.value) return null
-    const next = planCheckoutBannerFor(operation.value)
-    if (!next || dismissed.value.has(`${next.opId}:${next.kind}`)) return null
+    if (!shown.value || !checkout.value) return null
+    const next = planCheckoutBannerFor(checkout.value.operation)
+    if (
+      !next ||
+      next.opId !== checkout.value.opId ||
+      dismissed.value.has(`${next.opId}:${next.kind}`)
+    )
+      return null
     return next
   })
 
@@ -36,7 +45,7 @@ export function usePlanCheckoutBanner() {
     const launchedGeneration = workspaceStore.workspaceTransitionGeneration
     const refreshId = ++refreshGeneration
     if (!shown.value) {
-      operation.value = null
+      checkout.value = null
       return
     }
     try {
@@ -47,7 +56,13 @@ export function usePlanCheckoutBanner() {
         ? await billingApi.getBillingOpStatus(opId)
         : null
       if (!currentRefreshIs(refreshId, launchedGeneration)) return
-      operation.value = nextOperation
+      checkout.value = nextOperation
+        ? {
+            operation: nextOperation,
+            opId,
+            signupOpId: status.subscription_payment_recovery?.billing_op_id
+          }
+        : null
     } catch (error) {
       if (!currentRefreshIs(refreshId, launchedGeneration)) return
       reportError(error, {
@@ -70,7 +85,7 @@ export function usePlanCheckoutBanner() {
     () => workspaceStore.workspaceTransitionGeneration,
     () => {
       refreshGeneration++
-      operation.value = null
+      checkout.value = null
       dismissed.value = new Set()
       void refresh()
     }
@@ -82,5 +97,11 @@ export function usePlanCheckoutBanner() {
     void refresh()
   })
 
-  return { banner, dismiss }
+  const signupVerification = computed(
+    () =>
+      banner.value?.kind === 'verifyPayment' &&
+      banner.value.opId === checkout.value?.signupOpId
+  )
+
+  return { banner, signupVerification, dismiss }
 }

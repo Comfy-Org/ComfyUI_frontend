@@ -4,6 +4,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useMissingModelStore } from './missingModelStore'
 import '@/scripts/changeTracker'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { releaseRootGraph } from '@/core/graph/rootGraphRelease'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { api } from '@/scripts/api'
 
@@ -26,6 +27,8 @@ import {
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { t } from '@/i18n'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   createTestSubgraph,
@@ -65,7 +68,8 @@ const { mockHandles } = vi.hoisted(() => {
       verifyAssetSupportedCandidates: vi.fn(
         async (
           _candidates: readonly MissingModelCandidate[],
-          _signal: AbortSignal
+          _signal: AbortSignal,
+          _onCandidateVerified?: (candidate: MissingModelCandidate) => void
         ) => undefined
       ),
       assetService: {
@@ -114,8 +118,14 @@ vi.mock<unknown>(
     ) => mockHandles.enrichWithEmbeddedMetadata(candidates, graphData),
     verifyAssetSupportedCandidates: (
       candidates: readonly MissingModelCandidate[],
-      signal: AbortSignal
-    ) => mockHandles.verifyAssetSupportedCandidates(candidates, signal)
+      signal: AbortSignal,
+      onCandidateVerified?: (candidate: MissingModelCandidate) => void
+    ) =>
+      mockHandles.verifyAssetSupportedCandidates(
+        candidates,
+        signal,
+        onCandidateVerified
+      )
   })
 )
 
@@ -149,8 +159,16 @@ function createWorkflowGraphData(): ComfyWorkflowJSON {
   }
 }
 
+const GRAPH_ID = '6f4e2d1c-8b7a-4c9d-a1e2-3f4a5b6c7d8e'
+const ROOT = toRootGraphId(GRAPH_ID)
+
+function openOwningWorkflow(workflow: ComfyWorkflow) {
+  Object.assign(useWorkflowStore(), { openWorkflows: [workflow] })
+}
+
 function createGraph(graphData = createWorkflowGraphData()): LGraph {
   return {
+    id: GRAPH_ID,
     serialize: vi.fn(() => graphData)
   } as unknown as LGraph
 }
@@ -174,11 +192,7 @@ describe('missingModelPipeline', () => {
   beforeEach(() => {
     mockHandles.distribution.isCloud = false
     mockHandles.state.enrichedCandidates = []
-    useMissingModelStore().missingModelCandidates = null
     useWorkflowStore().activeWorkflow = null
-    vi.mocked(
-      useMissingModelStore().createVerificationAbortController
-    ).mockImplementation(() => new AbortController())
     vi.mocked(useModelToNodeStore().getCategoryForNodeType).mockReturnValue(
       undefined
     )
@@ -238,11 +252,7 @@ describe('missingModelPipeline', () => {
           candidate.isMissing = resolvedMissing
         }
       )
-      const controller = new AbortController()
       const missingModelStore = useMissingModelStore()
-      vi.mocked(
-        missingModelStore.createVerificationAbortController
-      ).mockReturnValue(controller)
       const onVerified = vi.fn()
 
       await runMissingModelPipeline({
@@ -252,7 +262,7 @@ describe('missingModelPipeline', () => {
         onVerified
       })
       expect(onVerified).not.toHaveBeenCalled()
-      if (outcome === 'aborted') controller.abort()
+      if (outcome === 'aborted') releaseRootGraph(ROOT)
       finishVerification()
       await vi.runAllTimersAsync()
 
@@ -298,7 +308,7 @@ describe('missingModelPipeline', () => {
       })
 
       const refreshPromise = refreshMissingModelPipeline({
-        graph,
+        resolveGraph: () => graph,
         reloadNodeDefs,
         missingModelStore: useMissingModelStore()
       })
@@ -312,14 +322,14 @@ describe('missingModelPipeline', () => {
 
     it('scans the current graph when node definition reload is omitted', async () => {
       await refreshMissingModelPipeline({
-        graph: createGraph(),
+        resolveGraph: () => createGraph(),
         missingModelStore: useMissingModelStore()
       })
 
       expect(mockHandles.scanAllModelCandidates).toHaveBeenCalled()
     })
 
-    it('reuses active workflow model metadata when refreshing the current graph', async () => {
+    it('reuses the owning workflow model metadata when refreshing its graph', async () => {
       const activeModels: ModelFile[] = [
         {
           name: 'embedded.safetensors',
@@ -327,11 +337,14 @@ describe('missingModelPipeline', () => {
           directory: 'checkpoints'
         }
       ]
-      useWorkflowStore().activeWorkflow = fromPartial({
-        activeState: { models: activeModels },
-        pendingWarnings: null
-      })
-      useMissingModelStore().missingModelCandidates = [
+      openOwningWorkflow(
+        fromPartial({
+          graph: { id: GRAPH_ID },
+          activeState: { models: activeModels },
+          pendingWarnings: null
+        })
+      )
+      useMissingModelStore().setMissingModels(ROOT, [
         {
           nodeId: '1',
           nodeType: 'CheckpointLoaderSimple',
@@ -342,10 +355,10 @@ describe('missingModelPipeline', () => {
           isMissing: true,
           isAssetSupported: true
         }
-      ]
+      ])
 
       await refreshMissingModelPipeline({
-        graph: createGraph(),
+        resolveGraph: () => createGraph(),
         reloadNodeDefs: vi.fn(),
         missingModelStore: useMissingModelStore(),
         silent: false
@@ -357,11 +370,11 @@ describe('missingModelPipeline', () => {
       )
       expect(
         useExecutionErrorStore().surfaceMissingModels
-      ).toHaveBeenCalledWith([], { silent: false })
+      ).toHaveBeenCalledWith(ROOT, [], { silent: false })
     })
 
     it('falls back to current missing model metadata when workflow state has no models', async () => {
-      useMissingModelStore().missingModelCandidates = [
+      useMissingModelStore().setMissingModels(ROOT, [
         {
           nodeId: '1',
           nodeType: 'CheckpointLoaderSimple',
@@ -383,10 +396,10 @@ describe('missingModelPipeline', () => {
           isMissing: true,
           isAssetSupported: true
         }
-      ]
+      ])
 
       await refreshMissingModelPipeline({
-        graph: createGraph(),
+        resolveGraph: () => createGraph(),
         reloadNodeDefs: vi.fn(),
         missingModelStore: useMissingModelStore()
       })
@@ -407,14 +420,14 @@ describe('missingModelPipeline', () => {
       )
       expect(
         useExecutionErrorStore().surfaceMissingModels
-      ).toHaveBeenCalledWith([], { silent: true })
+      ).toHaveBeenCalledWith(ROOT, [], { silent: true })
     })
 
     it('does not add model metadata when no active workflow or current candidate metadata exists', async () => {
       const graphData = createWorkflowGraphData()
 
       await refreshMissingModelPipeline({
-        graph: createGraph(graphData),
+        resolveGraph: () => createGraph(graphData),
         reloadNodeDefs: vi.fn(),
         missingModelStore: useMissingModelStore()
       })
@@ -430,7 +443,7 @@ describe('missingModelPipeline', () => {
 
       await expect(
         refreshMissingModelPipeline({
-          graph: createGraph(),
+          resolveGraph: () => createGraph(),
           reloadNodeDefs: vi.fn().mockRejectedValue(error),
           missingModelStore: useMissingModelStore()
         })
@@ -486,7 +499,7 @@ describe('missingModelPipeline', () => {
           expect(onVerified).toHaveBeenCalledWith([])
           expect(
             useExecutionErrorStore().surfaceMissingModels
-          ).toHaveBeenCalledWith([], { silent: false })
+          ).toHaveBeenCalledWith(ROOT, [], { silent: false })
         })
       }
     )
@@ -586,7 +599,11 @@ describe('missingModelPipeline', () => {
           expect(onVerified).toHaveBeenCalledWith(retained ? [candidate] : [])
           expect(
             useExecutionErrorStore().surfaceMissingModels
-          ).toHaveBeenCalledWith(retained ? [candidate] : [], { silent: false })
+          ).toHaveBeenCalledWith(
+            toRootGraphId(subgraph.rootGraph.id),
+            retained ? [candidate] : [],
+            { silent: false }
+          )
         })
       }
     )
@@ -639,7 +656,7 @@ describe('missingModelPipeline', () => {
       ).toHaveBeenCalledTimes(1)
       expect(
         useExecutionErrorStore().surfaceMissingModels
-      ).toHaveBeenCalledWith([remoteCandidate], { silent: false })
+      ).toHaveBeenCalledWith(ROOT, [remoteCandidate], { silent: false })
 
       finishMetadata()
       await vi.waitFor(() => {
@@ -685,7 +702,7 @@ describe('missingModelPipeline', () => {
       expect(surfacedBeforeFolderPaths).toBe(0)
       expect(
         useExecutionErrorStore().surfaceMissingModels
-      ).toHaveBeenLastCalledWith([confirmedCandidate], { silent: false })
+      ).toHaveBeenLastCalledWith(ROOT, [confirmedCandidate], { silent: false })
     })
 
     it('settles surfaced when the verification is aborted before the folder paths arrive', async () => {
@@ -699,18 +716,14 @@ describe('missingModelPipeline', () => {
         }
       ]
       vi.mocked(api.getFolderPaths).mockReturnValueOnce(new Promise(() => {}))
-      const controller = new AbortController()
       const missingModelStore = useMissingModelStore()
-      vi.mocked(
-        missingModelStore.createVerificationAbortController
-      ).mockReturnValue(controller)
 
       const { surfaced } = await runMissingModelPipeline({
         graph: createGraph(),
         graphData: createWorkflowGraphData(),
         missingModelStore
       })
-      controller.abort()
+      releaseRootGraph(ROOT)
 
       await expect(surfaced).resolves.toBeUndefined()
       expect(
@@ -751,7 +764,7 @@ describe('missingModelPipeline', () => {
 
       expect(
         useExecutionErrorStore().surfaceMissingModels
-      ).toHaveBeenLastCalledWith([], { silent: false })
+      ).toHaveBeenLastCalledWith(ROOT, [], { silent: false })
     })
 
     it('drops a candidate that became inactive while folder paths were loading', async () => {
@@ -782,7 +795,7 @@ describe('missingModelPipeline', () => {
 
       expect(
         useExecutionErrorStore().surfaceMissingModels
-      ).toHaveBeenLastCalledWith([], { silent: false })
+      ).toHaveBeenLastCalledWith(ROOT, [], { silent: false })
     })
 
     it('clears warnings without fetching folder paths when a deferred remote combo verifies present', async () => {
@@ -813,7 +826,7 @@ describe('missingModelPipeline', () => {
       expect(api.getFolderPaths).not.toHaveBeenCalled()
       expect(
         useExecutionErrorStore().surfaceMissingModels
-      ).toHaveBeenCalledWith([], { silent: false })
+      ).toHaveBeenCalledWith(ROOT, [], { silent: false })
     })
 
     it('surfaces static and deferred remote candidates together after verification', async () => {
@@ -854,7 +867,7 @@ describe('missingModelPipeline', () => {
       ).toHaveBeenCalledTimes(1)
       expect(
         useExecutionErrorStore().surfaceMissingModels
-      ).toHaveBeenCalledWith([staticCandidate, remoteCandidate], {
+      ).toHaveBeenCalledWith(ROOT, [staticCandidate, remoteCandidate], {
         silent: false
       })
     })
@@ -878,6 +891,378 @@ describe('missingModelPipeline', () => {
       )
     })
 
+    it.for([
+      { verification: 'immediate', pending: false },
+      { verification: 'deferred', pending: true }
+    ])(
+      'captures the workflow when $verification verification rewrote a model value',
+      async ({ pending }) => {
+        const candidate: MissingModelCandidate = {
+          nodeId: createNodeExecutionId([1]),
+          nodeType: 'CheckpointLoaderSimple',
+          widgetName: 'ckpt_name',
+          name: 'SDXL\\model.safetensors',
+          isAssetSupported: false,
+          isMissing: pending ? undefined : false,
+          ...(!pending && { rewrittenFrom: 'SDXL/model.safetensors' })
+        }
+        mockHandles.state.enrichedCandidates = [candidate]
+        mockHandles.hasPendingVerification.mockReturnValue(pending)
+        mockHandles.verifyAssetSupportedCandidates.mockImplementationOnce(
+          async () => {
+            Object.assign(candidate, {
+              isMissing: false,
+              rewrittenFrom: 'SDXL/model.safetensors'
+            })
+          }
+        )
+        const captureCanvasState = vi.fn()
+        openOwningWorkflow(
+          fromPartial({
+            graph: { id: GRAPH_ID },
+            activeState: createWorkflowGraphData(),
+            pendingWarnings: null,
+            changeTracker: { captureCanvasState }
+          })
+        )
+
+        const { surfaced } = await runMissingModelPipeline({
+          graph: createGraph(),
+          graphData: createWorkflowGraphData(),
+          missingModelStore: useMissingModelStore()
+        })
+        await surfaced
+
+        expect(captureCanvasState).toHaveBeenCalled()
+      }
+    )
+
+    it('captures a deferred rewrite before folder paths arrive', async () => {
+      const rewritten: MissingModelCandidate = {
+        nodeId: createNodeExecutionId([1]),
+        nodeType: 'CheckpointLoaderSimple',
+        widgetName: 'ckpt_name',
+        name: 'SDXL/model.safetensors',
+        isAssetSupported: false,
+        isMissing: undefined
+      }
+      const missing: MissingModelCandidate = {
+        nodeId: createNodeExecutionId([2]),
+        nodeType: 'CheckpointLoaderSimple',
+        widgetName: 'ckpt_name',
+        name: 'absent.safetensors',
+        isAssetSupported: false,
+        isMissing: true
+      }
+      mockHandles.state.enrichedCandidates = [rewritten, missing]
+      mockHandles.hasPendingVerification.mockReturnValue(true)
+      mockHandles.verifyAssetSupportedCandidates.mockImplementationOnce(
+        async () => {
+          Object.assign(rewritten, {
+            isMissing: false,
+            name: 'SDXL\\model.safetensors',
+            rewrittenFrom: 'SDXL/model.safetensors'
+          })
+        }
+      )
+      vi.mocked(api.getFolderPaths).mockReturnValue(new Promise(() => {}))
+      const captureCanvasState = vi.fn()
+      openOwningWorkflow(
+        fromPartial({
+          graph: { id: GRAPH_ID },
+          activeState: createWorkflowGraphData(),
+          pendingWarnings: null,
+          changeTracker: { captureCanvasState }
+        })
+      )
+
+      await runMissingModelPipeline({
+        graph: createGraph(),
+        graphData: createWorkflowGraphData(),
+        missingModelStore: useMissingModelStore()
+      })
+
+      await vi.waitFor(() => expect(captureCanvasState).toHaveBeenCalled())
+    })
+
+    it('announces a replacement once, before folder paths for another missing model arrive', async () => {
+      const replaced: MissingModelCandidate = {
+        nodeId: createNodeExecutionId([1]),
+        nodeType: 'UNETLoader',
+        widgetName: 'unet_name',
+        name: 'flux1-dev-fp8.safetensors',
+        isAssetSupported: false,
+        isMissing: undefined
+      }
+      const missing: MissingModelCandidate = {
+        nodeId: createNodeExecutionId([2]),
+        nodeType: 'CheckpointLoaderSimple',
+        widgetName: 'ckpt_name',
+        name: 'absent.safetensors',
+        isAssetSupported: false,
+        isMissing: true
+      }
+      mockHandles.state.enrichedCandidates = [replaced, missing]
+      mockHandles.hasPendingVerification.mockReturnValue(true)
+      mockHandles.verifyAssetSupportedCandidates.mockImplementationOnce(
+        async () => {
+          Object.assign(replaced, {
+            isMissing: false,
+            name: 'flux1-dev-bf16.safetensors',
+            rewrittenFrom: 'flux1-dev-fp8.safetensors',
+            replacedAutomatically: true
+          })
+        }
+      )
+      let resolveFolderPaths = (_paths: Record<string, string[]>) => {}
+      vi.mocked(api.getFolderPaths).mockReturnValue(
+        new Promise((resolve) => (resolveFolderPaths = resolve))
+      )
+
+      const { surfaced } = await runMissingModelPipeline({
+        graph: createGraph(),
+        graphData: createWorkflowGraphData(),
+        missingModelStore: useMissingModelStore()
+      })
+
+      await vi.waitFor(() =>
+        expect(useToast().info).toHaveBeenCalledWith(
+          t('toastMessages.missingModelsReplaced', 1),
+          {
+            description:
+              'flux1-dev-fp8.safetensors → flux1-dev-bf16.safetensors'
+          }
+        )
+      )
+      resolveFolderPaths({})
+      await surfaced
+      expect(useToast().info).toHaveBeenCalledOnce()
+    })
+
+    it('announces a deferred replacement while another deferred candidate is still pending', async () => {
+      const replaced: MissingModelCandidate = {
+        nodeId: createNodeExecutionId([1]),
+        nodeType: 'UNETLoader',
+        widgetName: 'unet_name',
+        name: 'flux1-dev-fp8.safetensors',
+        isAssetSupported: false,
+        isMissing: undefined
+      }
+      const pending: MissingModelCandidate = {
+        nodeId: createNodeExecutionId([2]),
+        nodeType: 'CheckpointLoaderSimple',
+        widgetName: 'ckpt_name',
+        name: 'slow.safetensors',
+        isAssetSupported: false,
+        isMissing: undefined
+      }
+      mockHandles.state.enrichedCandidates = [replaced, pending]
+      mockHandles.hasPendingVerification.mockReturnValue(true)
+      mockHandles.verifyAssetSupportedCandidates.mockImplementationOnce(
+        async (_candidates, _signal, onCandidateVerified) => {
+          Object.assign(replaced, {
+            isMissing: false,
+            name: 'flux1-dev-bf16.safetensors',
+            rewrittenFrom: 'flux1-dev-fp8.safetensors',
+            replacedAutomatically: true
+          })
+          onCandidateVerified?.(replaced)
+          await new Promise(() => {})
+        }
+      )
+
+      await runMissingModelPipeline({
+        graph: createGraph(),
+        graphData: createWorkflowGraphData(),
+        missingModelStore: useMissingModelStore()
+      })
+
+      await vi.waitFor(() =>
+        expect(useToast().info).toHaveBeenCalledWith(
+          t('toastMessages.missingModelsReplaced', 1),
+          {
+            description:
+              'flux1-dev-fp8.safetensors → flux1-dev-bf16.safetensors'
+          }
+        )
+      )
+    })
+
+    it('captures a rewritten value once while later deferred candidates finish verifying', async () => {
+      const rewritten: MissingModelCandidate = {
+        nodeId: createNodeExecutionId([1]),
+        nodeType: 'CheckpointLoaderSimple',
+        widgetName: 'ckpt_name',
+        name: 'SDXL/model.safetensors',
+        isAssetSupported: false,
+        isMissing: undefined
+      }
+      const others = [2, 3, 4].map((id): MissingModelCandidate => ({
+        nodeId: createNodeExecutionId([id]),
+        nodeType: 'CheckpointLoaderSimple',
+        widgetName: 'ckpt_name',
+        name: `other-${id}.safetensors`,
+        isAssetSupported: false,
+        isMissing: undefined
+      }))
+      mockHandles.state.enrichedCandidates = [rewritten, ...others]
+      mockHandles.hasPendingVerification.mockReturnValue(true)
+      mockHandles.verifyAssetSupportedCandidates.mockImplementationOnce(
+        async (_candidates, _signal, onCandidateVerified) => {
+          Object.assign(rewritten, {
+            isMissing: false,
+            name: 'SDXL\\model.safetensors',
+            rewrittenFrom: 'SDXL/model.safetensors'
+          })
+          onCandidateVerified?.(rewritten)
+          for (const other of others) {
+            other.isMissing = false
+            onCandidateVerified?.(other)
+          }
+          await new Promise(() => {})
+        }
+      )
+      const captureCanvasState = vi.fn()
+      openOwningWorkflow(
+        fromPartial({
+          graph: { id: GRAPH_ID },
+          activeState: createWorkflowGraphData(),
+          pendingWarnings: null,
+          changeTracker: { captureCanvasState }
+        })
+      )
+
+      await runMissingModelPipeline({
+        graph: createGraph(),
+        graphData: createWorkflowGraphData(),
+        missingModelStore: useMissingModelStore()
+      })
+
+      await vi.waitFor(() => expect(captureCanvasState).toHaveBeenCalled())
+      expect(captureCanvasState).toHaveBeenCalledOnce()
+    })
+
+    it('announces and captures deferred replacements that settle together as one change', async () => {
+      const candidates = (['unet_a', 'unet_b'] as const).map(
+        (widgetName, i): MissingModelCandidate => ({
+          nodeId: createNodeExecutionId([i + 1]),
+          nodeType: 'UNETLoader',
+          widgetName,
+          name: `${widgetName}-fp8.safetensors`,
+          isAssetSupported: false,
+          isMissing: undefined
+        })
+      )
+      mockHandles.state.enrichedCandidates = candidates
+      mockHandles.hasPendingVerification.mockReturnValue(true)
+      mockHandles.verifyAssetSupportedCandidates.mockImplementationOnce(
+        async (_candidates, _signal, onCandidateVerified) => {
+          for (const candidate of candidates) {
+            Object.assign(candidate, {
+              isMissing: false,
+              name: `${candidate.widgetName}-bf16.safetensors`,
+              rewrittenFrom: candidate.name,
+              replacedAutomatically: true
+            })
+            onCandidateVerified?.(candidate)
+          }
+          await new Promise(() => {})
+        }
+      )
+      const captureCanvasState = vi.fn()
+      openOwningWorkflow(
+        fromPartial({
+          graph: { id: GRAPH_ID },
+          activeState: createWorkflowGraphData(),
+          pendingWarnings: null,
+          changeTracker: { captureCanvasState }
+        })
+      )
+
+      await runMissingModelPipeline({
+        graph: createGraph(),
+        graphData: createWorkflowGraphData(),
+        missingModelStore: useMissingModelStore()
+      })
+
+      await vi.waitFor(() => expect(useToast().info).toHaveBeenCalled())
+      expect(useToast().info).toHaveBeenCalledExactlyOnceWith(
+        t('toastMessages.missingModelsReplaced', 2),
+        {
+          description:
+            'unet_a-fp8.safetensors → unet_a-bf16.safetensors\nunet_b-fp8.safetensors → unet_b-bf16.safetensors'
+        }
+      )
+      expect(captureCanvasState).toHaveBeenCalledOnce()
+    })
+
+    it('announces models that deferred verification replaced automatically', async () => {
+      const candidate: MissingModelCandidate = {
+        nodeId: createNodeExecutionId([1]),
+        nodeType: 'UNETLoader',
+        widgetName: 'unet_name',
+        name: 'flux1-dev-fp8.safetensors',
+        isAssetSupported: false,
+        isMissing: undefined
+      }
+      mockHandles.state.enrichedCandidates = [candidate]
+      mockHandles.hasPendingVerification.mockReturnValue(true)
+      mockHandles.verifyAssetSupportedCandidates.mockImplementationOnce(
+        async () => {
+          Object.assign(candidate, {
+            isMissing: false,
+            name: 'flux1-dev-bf16.safetensors',
+            rewrittenFrom: 'flux1-dev-fp8.safetensors',
+            replacedAutomatically: true
+          })
+        }
+      )
+
+      const { surfaced } = await runMissingModelPipeline({
+        graph: createGraph(),
+        graphData: createWorkflowGraphData(),
+        missingModelStore: useMissingModelStore()
+      })
+      await surfaced
+
+      expect(useToast().info).toHaveBeenCalledWith(
+        t('toastMessages.missingModelsReplaced', 1),
+        {
+          description: 'flux1-dev-fp8.safetensors → flux1-dev-bf16.safetensors'
+        }
+      )
+    })
+
+    it('announces a replacement in a bypassed scope when nothing else is active', async () => {
+      mockHandles.state.enrichedCandidates = [
+        {
+          nodeId: createNodeExecutionId([1]),
+          nodeType: 'UNETLoader',
+          widgetName: 'unet_name',
+          name: 'flux1-dev-bf16.safetensors',
+          isAssetSupported: false,
+          isMissing: false,
+          rewrittenFrom: 'flux1-dev-fp8.safetensors',
+          replacedAutomatically: true
+        }
+      ]
+      vi.mocked(graphTraversal.isCandidateScopeActive).mockReturnValue(false)
+
+      const { surfaced } = await runMissingModelPipeline({
+        graph: createGraph(),
+        graphData: createWorkflowGraphData(),
+        missingModelStore: useMissingModelStore()
+      })
+      await surfaced
+
+      expect(useToast().info).toHaveBeenCalledWith(
+        t('toastMessages.missingModelsReplaced', 1),
+        {
+          description: 'flux1-dev-fp8.safetensors → flux1-dev-bf16.safetensors'
+        }
+      )
+    })
+
     it('returns confirmed missing models and caches pending warning candidates', async () => {
       const confirmedCandidate = {
         nodeType: 'CheckpointLoaderSimple',
@@ -896,7 +1281,8 @@ describe('missingModelPipeline', () => {
         isMissing: false,
         isAssetSupported: true
       } satisfies MissingModelCandidate
-      const activeWorkflow = {
+      const owningWorkflow = {
+        graph: { id: GRAPH_ID },
         activeState: createWorkflowGraphData(),
         pendingWarnings: null
       }
@@ -904,7 +1290,7 @@ describe('missingModelPipeline', () => {
         confirmedCandidate,
         installedCandidate
       ]
-      useWorkflowStore().activeWorkflow = fromPartial(activeWorkflow)
+      openOwningWorkflow(fromPartial(owningWorkflow))
 
       const result = await runMissingModelPipeline({
         graph: createGraph(),
@@ -927,7 +1313,7 @@ describe('missingModelPipeline', () => {
         confirmedCandidates: [confirmedCandidate],
         surfaced: expect.any(Promise)
       })
-      expect(activeWorkflow.pendingWarnings).toEqual({
+      expect(owningWorkflow.pendingWarnings).toEqual({
         missingNodeTypes: ['MissingCustomNode'],
         missingModelCandidates: [confirmedCandidate],
         missingMediaCandidates: undefined
@@ -1033,7 +1419,6 @@ describe('missingModelPipeline', () => {
     })
 
     it('does not store gated repo URLs when verification is aborted during metadata retrieval', async () => {
-      const controller = new AbortController()
       const downloadableCandidate = {
         nodeType: 'CheckpointLoaderSimple',
         widgetName: 'ckpt_name',
@@ -1044,9 +1429,6 @@ describe('missingModelPipeline', () => {
         isAssetSupported: true
       } satisfies MissingModelCandidate
       mockHandles.state.enrichedCandidates = [downloadableCandidate]
-      vi.mocked(
-        useMissingModelStore().createVerificationAbortController
-      ).mockReturnValueOnce(controller)
       let finishMetadata = () => {}
       mockHandles.fetchModelMetadata.mockReturnValue(
         new Promise((resolve) => {
@@ -1068,7 +1450,7 @@ describe('missingModelPipeline', () => {
       expect(mockHandles.fetchModelMetadata).toHaveBeenCalledWith(
         'https://huggingface.co/bfl/FLUX.1/resolve/main/gated.safetensors'
       )
-      controller.abort()
+      releaseRootGraph(ROOT)
       finishMetadata()
       await vi.dynamicImportSettled()
 
@@ -1084,7 +1466,8 @@ describe('missingModelPipeline', () => {
         isMissing: false,
         isAssetSupported: true
       } satisfies MissingModelCandidate
-      const activeWorkflow = {
+      const owningWorkflow = {
+        graph: { id: GRAPH_ID },
         activeState: createWorkflowGraphData(),
         pendingWarnings: {
           missingModelCandidates: [
@@ -1102,7 +1485,7 @@ describe('missingModelPipeline', () => {
         }
       }
       mockHandles.state.enrichedCandidates = [installedCandidate]
-      useWorkflowStore().activeWorkflow = fromPartial(activeWorkflow)
+      openOwningWorkflow(fromPartial(owningWorkflow))
 
       await runMissingModelPipeline({
         graph: createGraph(),
@@ -1112,8 +1495,8 @@ describe('missingModelPipeline', () => {
 
       expect(
         useExecutionErrorStore().surfaceMissingModels
-      ).toHaveBeenCalledWith([], { silent: false })
-      expect(activeWorkflow.pendingWarnings).toBeNull()
+      ).toHaveBeenCalledWith(ROOT, [], { silent: false })
+      expect(owningWorkflow.pendingWarnings).toBeNull()
     })
 
     it('drops candidates whose ancestor path is inactive', async () => {
@@ -1135,7 +1518,8 @@ describe('missingModelPipeline', () => {
         isMissing: true,
         isAssetSupported: true
       } satisfies MissingModelCandidate
-      const activeWorkflow = {
+      const owningWorkflow = {
+        graph: { id: GRAPH_ID },
         activeState: createWorkflowGraphData(),
         pendingWarnings: null
       }
@@ -1144,7 +1528,7 @@ describe('missingModelPipeline', () => {
         activeCandidate,
         inactiveCandidate
       ]
-      useWorkflowStore().activeWorkflow = fromPartial(activeWorkflow)
+      openOwningWorkflow(fromPartial(owningWorkflow))
       vi.mocked(graphTraversal.isCandidateScopeActive).mockImplementation(
         (_graph, candidate) => candidate.nodeId !== '2'
       )
@@ -1156,7 +1540,7 @@ describe('missingModelPipeline', () => {
       })
 
       expect(result.confirmedCandidates).toEqual([activeCandidate])
-      expect(activeWorkflow.pendingWarnings).toEqual({
+      expect(owningWorkflow.pendingWarnings).toEqual({
         missingNodeTypes: undefined,
         missingModelCandidates: [activeCandidate],
         missingMediaCandidates: undefined
@@ -1164,7 +1548,6 @@ describe('missingModelPipeline', () => {
     })
 
     it('skips post-fetch surface when folder path refresh is aborted', async () => {
-      const controller = new AbortController()
       const confirmedCandidate = {
         nodeId: '1',
         nodeType: 'CheckpointLoaderSimple',
@@ -1181,9 +1564,6 @@ describe('missingModelPipeline', () => {
         }
       )
       mockHandles.state.enrichedCandidates = [confirmedCandidate]
-      vi.mocked(
-        useMissingModelStore().createVerificationAbortController
-      ).mockReturnValueOnce(controller)
       vi.mocked(api.getFolderPaths).mockReturnValueOnce(folderPathsPromise)
 
       await runMissingModelPipeline({
@@ -1192,7 +1572,7 @@ describe('missingModelPipeline', () => {
         missingModelStore: useMissingModelStore()
       })
 
-      controller.abort()
+      releaseRootGraph(ROOT)
       resolveFolderPaths({ checkpoints: ['/models/checkpoints'] })
       await folderPathsPromise
       // Settle both .then() and .finally() microtasks on getFolderPaths().
@@ -1206,7 +1586,6 @@ describe('missingModelPipeline', () => {
     })
 
     it('cancels the folder path request when the verification is aborted', async () => {
-      const controller = new AbortController()
       mockHandles.state.enrichedCandidates = [
         {
           nodeId: '1',
@@ -1218,9 +1597,6 @@ describe('missingModelPipeline', () => {
           isAssetSupported: false
         }
       ]
-      vi.mocked(
-        useMissingModelStore().createVerificationAbortController
-      ).mockReturnValueOnce(controller)
       const requestSignal = new Promise<AbortSignal | undefined>((resolve) => {
         vi.mocked(api.getFolderPaths).mockImplementationOnce(
           ({ signal } = {}) => {
@@ -1236,7 +1612,7 @@ describe('missingModelPipeline', () => {
         missingModelStore: useMissingModelStore()
       })
       const signal = await requestSignal
-      controller.abort()
+      releaseRootGraph(ROOT)
 
       expect(signal?.aborted).toBe(true)
     })

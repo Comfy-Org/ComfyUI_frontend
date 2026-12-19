@@ -26,6 +26,7 @@ import type { BillingScope, BillingScopeSource } from './billingScope'
 import { sameBillingScope } from './billingScope'
 import type { CapabilityDenials } from './capabilityDenials'
 import { decodeCapabilityDenials } from './capabilityDenials'
+import type { ScopedReadOptions } from './scopedReader'
 import { createScopedReader } from './scopedReader'
 import type { ValidatedBillingResponse } from './sharedRead'
 import { wireCents } from './wireCents'
@@ -71,7 +72,9 @@ const CapabilitiesBodySchema = z.object({
     .catch(undefined),
   auto_top_up_setup: zBillingCapabilitiesResponse.shape.auto_top_up_setup,
   billing_notice_audience:
-    zBillingCapabilitiesResponse.shape.billing_notice_audience,
+    zBillingCapabilitiesResponse.shape.billing_notice_audience
+      .optional()
+      .catch(undefined),
   billing_web_checkout_ui:
     zBillingCapabilitiesResponse.shape.billing_web_checkout_ui
       .optional()
@@ -88,6 +91,8 @@ const CapabilitiesBodySchema = z.object({
   expires_at: z.string(),
   has_parked_billing_operation:
     zBillingCapabilitiesResponse.shape.has_parked_billing_operation,
+  has_resumable_held_jobs:
+    zBillingCapabilitiesResponse.shape.has_resumable_held_jobs,
   payment_recovery_available:
     zBillingCapabilitiesResponse.shape.payment_recovery_available,
   plan_kind: zBillingCapabilitiesResponse.shape.plan_kind,
@@ -116,6 +121,7 @@ export interface CapabilitiesSnapshot {
   readonly autoTopUpSetup?: z.infer<
     typeof zBillingCapabilitiesResponse.shape.auto_top_up_setup
   >
+  /** As received. Absent when the server omits it or sends an unknown variant. */
   readonly billingNoticeAudience?: CapabilitiesBody['billing_notice_audience']
   /** As received. Absent when the server omits it or sends an unknown variant. */
   readonly billingWebCheckoutUi?: CapabilitiesBody['billing_web_checkout_ui']
@@ -124,6 +130,7 @@ export interface CapabilitiesSnapshot {
   readonly cancelTakesEffectImmediately?: boolean
   readonly endingNoticeStartsAt?: string
   readonly hasParkedBillingOperation?: boolean
+  readonly hasResumableHeldJobs?: boolean
   readonly paymentRecoveryAvailable?: boolean
   readonly planKind?: z.infer<
     typeof zBillingCapabilitiesResponse.shape.plan_kind
@@ -136,11 +143,7 @@ export interface CapabilitiesSnapshot {
   readonly freshUntil: number
 }
 
-export interface CapabilitiesReadOptions {
-  readonly signal?: AbortSignal
-  /** Bypasses a fresh cached snapshot; still joins an in-flight read. */
-  readonly forceRefresh?: boolean
-}
+export type CapabilitiesReadOptions = ScopedReadOptions
 
 export interface CapabilitiesReader {
   read: (
@@ -193,10 +196,9 @@ function freshUntilFrom(expiresAt: string, now: number): number {
 function freshSnapshot(
   snapshot: CapabilitiesSnapshot | undefined,
   scope: CapabilityScope,
-  forceRefresh: boolean,
   now: number
 ): CapabilitiesSnapshot | undefined {
-  if (forceRefresh || snapshot === undefined) return undefined
+  if (snapshot === undefined) return undefined
   if (!sameBillingScope(snapshot.scope, scope)) return undefined
   return snapshot.freshUntil > now ? snapshot : undefined
 }
@@ -241,6 +243,7 @@ export function createCapabilitiesReader(
         denials,
         endingNoticeStartsAt: data.ending_notice_starts_at,
         hasParkedBillingOperation: data.has_parked_billing_operation,
+        hasResumableHeldJobs: data.has_resumable_held_jobs,
         paymentRecoveryAvailable: data.payment_recovery_available,
         planKind: data.plan_kind,
         rolloutDefaultsApplied: data.rollout_defaults_applied,
@@ -261,14 +264,8 @@ export function createCapabilitiesReader(
     route: CAPABILITIES_ROUTE,
     parse: (body) => CapabilitiesBodySchema.safeParse(body),
     timeoutMs: () => CAPABILITIES_TIMEOUT_MS,
-    cached: (snapshot, scope, readOptions) =>
-      freshSnapshot(snapshot, scope, readOptions?.forceRefresh === true, now()),
+    cached: (snapshot, scope) => freshSnapshot(snapshot, scope, now()),
     project: projectCapabilities,
-    // A mutation committed while this read was in flight, and the revision the
-    // read returns cannot rule out having missed it: the server mints that
-    // number when it serializes, not when it read. The value is still the best
-    // available, so it is published — as already stale, so the next read
-    // refetches instead of serving it.
     publish: snapshotAfterInvalidation
   })
 

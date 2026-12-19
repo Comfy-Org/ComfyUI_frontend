@@ -7,7 +7,7 @@ import {
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 import { resetOnboardingState } from './onboardingReset'
 import { TOUR_SEEN_SETTING } from './onboardingTours'

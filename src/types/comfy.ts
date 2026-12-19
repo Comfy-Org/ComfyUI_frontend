@@ -26,6 +26,7 @@ import type {
 } from '@comfyorg/api-client/executionTypes'
 import type { NodeError } from '@comfyorg/api-client/types'
 import type {
+  DroppedFileKind,
   WorkflowOpenSource,
   WorkflowQueueIntent
 } from '@comfyorg/telemetry/types'
@@ -79,6 +80,7 @@ type Widgets = Record<string, CustomComfyWidgetConstructor>
 export interface QueuePromptOptions {
   queueNodeIds?: NodeExecutionId[]
   intent?: WorkflowQueueIntent
+  runImageClickedAt?: number
   submission?: {
     promptId: string
     prepare: (output: ComfyApiWorkflow) => ComfyApiWorkflow | undefined
@@ -97,11 +99,16 @@ export interface LoadGraphDataOptions {
   restoreHistory?: boolean
   workflowNavigationId?: number
   isCurrent?: () => boolean
+  beforeActivate?: () => void
+  onActivated?: (workflow: LoadedComfyWorkflow) => void
   /** Checked once when the load reaches the front of the queue; false skips it. */
   isReady?: () => boolean
   /** Graph to load, produced at the front of the queue; undefined skips the load. */
   resolveGraphData?: () => ComfyWorkflowJSON | undefined
   initiator?: 'user'
+  newWorkflow?: boolean
+  /** Telemetry detail for a workflow opened from a dropped file. */
+  fileDrop?: { fileKind: DroppedFileKind; altHeld: boolean }
 }
 
 /**
@@ -234,7 +241,10 @@ export interface ComfyApp {
   loadApiJson(
     apiData: ComfyApiWorkflow,
     fileName?: string,
-    options?: { deferWarnings?: boolean; initiator?: 'user' }
+    options?: Pick<
+      LoadGraphDataOptions,
+      'deferWarnings' | 'initiator' | 'newWorkflow'
+    >
   ): Promise<void | false>
   registerExtension(extension: ComfyExtension): void
   collectCanvasMenuItems(canvas: LGraphCanvas): IContextMenuValue[]
@@ -360,7 +370,7 @@ export interface ComfyExtension {
    */
   actionBarButtons?: ActionBarButton[]
   /**
-   * Allows any initialisation, e.g. loading resources. Called after the canvas is created but before nodes are added
+   * Allows any initialization, e.g. loading resources. Called after the canvas is created but before nodes are added
    */
   init?(app: ComfyApp): Promise<void> | void
   /**

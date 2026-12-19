@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 
@@ -307,19 +308,17 @@ for (const entry of manifestEntries) {
           ).toBeTruthy()
 
         const recordMode = process.env.RECORD_OUTPUT_HASHES
-        if (recordMode !== undefined && recordMode !== '1')
-          throw new Error(
-            `unrecognized RECORD_OUTPUT_HASHES value '${recordMode}' - the only mode is '1'`
-          )
-        const compareMode = process.env.CN_ENABLE_S15
-        if (
-          compareMode !== undefined &&
-          compareMode !== '0' &&
-          compareMode !== '1'
+        assert(
+          recordMode === undefined || recordMode === '1',
+          `unrecognized RECORD_OUTPUT_HASHES value '${recordMode}' - the only mode is '1'`
         )
-          throw new Error(
-            `unrecognized CN_ENABLE_S15 value '${compareMode}' - expected '0' or '1'`
-          )
+        const compareMode = process.env.CN_ENABLE_S15
+        assert(
+          compareMode === undefined ||
+            compareMode === '0' ||
+            compareMode === '1',
+          `unrecognized CN_ENABLE_S15 value '${compareMode}' - expected '0' or '1'`
+        )
         if (recordMode === '1' || compareMode === '1') {
           expect(
             customNodesManifest(),

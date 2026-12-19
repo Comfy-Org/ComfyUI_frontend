@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect, mergeTests } from '@playwright/test'
 
 import type { Asset } from '@comfyorg/ingest-types'
@@ -93,6 +94,7 @@ function makeCloudAsset(
     job_id: jobId,
     mime_type: 'image/png',
     tags: ['output'],
+    can_modify: true,
     preview_url: `/api/view?filename=${name}&type=output`,
     created_at: createdAt,
     updated_at: createdAt
@@ -1098,7 +1100,7 @@ test.describe('Assets sidebar - drag and drop', () => {
 
     const targetPosition =
       await comfyPage.canvasOps.getNodeCenterByTitle('Load Image')
-    if (!targetPosition) throw new Error('Load Image node center not found')
+    assert(targetPosition, 'Load Image node center not found')
 
     await assetsTab.assetCards.dragTo(comfyPage.canvas, { targetPosition })
 

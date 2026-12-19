@@ -1,5 +1,5 @@
 import { SCHEMA_VERSION } from '@comfyorg/comfy-multi-player'
-import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { assert, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import * as Y from 'yjs'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -56,7 +56,7 @@ describe('doc frame client', () => {
       }
     })
     expect(frame?.type).toBe('doc_update')
-    if (frame?.type !== 'doc_update') throw new Error('Expected doc_update')
+    assert(frame?.type === 'doc_update', 'Expected doc_update')
     expect(frame.data.actor).toBe('agent:thread-1:turn-1')
     expect(frame.data.lineageSeq).toBe(1)
     expect(frame.data.opIds).toEqual(['op-1', 'op-2'])
@@ -173,6 +173,69 @@ describe('doc frame client', () => {
     ).toHaveLength(3)
     expect(bridge.follower.doc.getMap('nodes').toJSON()).toEqual({ one: 1 })
   })
+
+  it('reads refused classes only from a catalog_mismatch refusal', () => {
+    const frame = (data: Record<string, unknown>) =>
+      parseServerDocFrame({
+        type: 'doc_subscribed',
+        data: { v: 1, workflow_id: 'wf-1', ok: false, ...data }
+      })
+
+    expect(
+      frame({
+        code: 'catalog_mismatch',
+        refused_classes: ['KSampler', 'LoraLoader'],
+        refused_total: 4
+      })
+    ).toEqual({
+      type: 'doc_subscribed',
+      data: {
+        workflowId: 'wf-1',
+        ok: false,
+        code: 'catalog_mismatch',
+        refusedClasses: ['KSampler', 'LoraLoader'],
+        refusedTotal: 4
+      }
+    })
+    expect(
+      frame({
+        code: 'schema_version_mismatch',
+        refused_classes: ['KSampler'],
+        refused_total: 1
+      })
+    ).toEqual({
+      type: 'doc_subscribed',
+      data: { workflowId: 'wf-1', ok: false, code: 'schema_version_mismatch' }
+    })
+  })
+
+  it.for([
+    ['too many', Array.from({ length: 9 }, (_, i) => `N${i}`)],
+    ['empty name', ['']],
+    ['over-long name', ['a'.repeat(257)]],
+    ['non-string', [42]],
+    ['not an array', 'KSampler']
+  ] as const)(
+    'drops a malformed refused_classes (%s) but keeps the refusal',
+    ([, refusedClasses]) => {
+      expect(
+        parseServerDocFrame({
+          type: 'doc_subscribed',
+          data: {
+            v: 1,
+            workflow_id: 'wf-1',
+            ok: false,
+            code: 'catalog_mismatch',
+            refused_classes: refusedClasses,
+            refused_total: -1
+          }
+        })
+      ).toEqual({
+        type: 'doc_subscribed',
+        data: { workflowId: 'wf-1', ok: false, code: 'catalog_mismatch' }
+      })
+    }
+  )
 
   it('parses subscription and operation result envelopes', () => {
     expect(

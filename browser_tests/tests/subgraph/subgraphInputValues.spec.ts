@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 import {
@@ -169,7 +170,7 @@ test.describe(
 
       await test.step('Dragging the clip label row moves the node, its port and its link together', async () => {
         const before = await inputPanel.boundingBox()
-        if (!before) throw new Error('Expected the input node')
+        assert(before, 'Expected the input node')
         const slot = await comfyPage.subgraph.getInputSlot('clip').getPosition()
         await comfyMouse.dragElementBy(
           inputPanel.getByText('clip', { exact: true }),
@@ -226,10 +227,11 @@ test.describe(
           await expect(addInputSocket).toHaveCount(1)
         })
 
-        await test.step('Ctrl+Alt clicking the port disconnects its link', async () => {
+        await test.step('Ctrl+Alt clicking the port right after a click disconnects its link', async () => {
           await expect
             .poll(() => comfyPage.vueNodes.isSlotConnected(samplerSteps))
             .toBe(true)
+          await steps.click()
           await steps.click({ modifiers: ['Control', 'Alt'] })
           await expect
             .poll(() => comfyPage.vueNodes.isSlotConnected(samplerSteps))
@@ -292,7 +294,7 @@ test.describe(
           await comfyPage.subgraph.fillInput('value', 'edited upstream source')
         })
 
-        await test.step('Right-clicking a boundary widget does not open the selected interior node menu', async () => {
+        await test.step('Right-clicking a boundary widget opens its port menu, not the selected interior node menu', async () => {
           const interior = await comfyPage.nodeOps.getNodeRefByType(
             'CLIPTextEncode',
             true
@@ -310,12 +312,15 @@ test.describe(
             panel.getByRole('spinbutton', { name: 'width', exact: true }),
             { button: 'right' }
           )
-          await comfyPage.nextFrame()
           const { ariaMenu, litegraphMenu, litegraphContextMenu } =
             comfyPage.contextMenu
+          await expect(ariaMenu).toHaveCount(1)
           await expect(
-            ariaMenu.or(litegraphMenu).or(litegraphContextMenu)
-          ).toBeHidden()
+            ariaMenu.getByRole('menuitem', { name: 'Rename Slot', exact: true })
+          ).toBeVisible()
+          await expect(litegraphMenu.or(litegraphContextMenu)).toBeHidden()
+          await comfyPage.page.keyboard.press('Escape')
+          await expect(ariaMenu).toBeHidden()
           expect(
             await comfyPage.nodeOps.getSerializedGraphWithoutViewport()
           ).toEqual(before)
@@ -392,9 +397,8 @@ test.describe(
         await comfyPage.subgraph.fillInput('text', 'resized instance text')
         const before = await panel.boundingBox()
         const textBefore = await input.boundingBox()
-        if (!before || !textBefore) {
-          throw new Error('Expected the input node and native textarea')
-        }
+        assert(before, 'Expected the input node and native textarea')
+        assert(textBefore, 'Expected the input node and native textarea')
 
         await test.step('Drag the native southeast resize handle', async () => {
           await new VueNodeFixture(panel).resizeFromCorner('SE', 120, 100)

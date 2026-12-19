@@ -7,7 +7,9 @@ import {
   getEntryByPath,
   getMostRecentKey,
   moveEntry,
+  selectRedundantDrafts,
   removeEntry,
+  removeKeys,
   removeOrphanedEntries,
   resolveDraftKey,
   touchOrder,
@@ -443,6 +445,36 @@ describe('draftCacheV2', () => {
       const cleaned = removeOrphanedEntries(index, existingKeys)
 
       expect(cleaned.order).toEqual([keyA, keyC])
+    })
+  })
+
+  it('selects only saved-identical drafts that are closed', () => {
+    const drafts = [
+      { key: 'unsaved', path: 'unsaved.json', data: '{}' },
+      { key: 'closed', path: 'closed.json', data: '{"saved":true}' },
+      { key: 'open', path: 'open.json', data: '{"saved":true}' }
+    ]
+
+    expect(
+      selectRedundantDrafts(drafts, {
+        matchesSaved: (_path, data) => data === '{"saved":true}',
+        isOpen: (path) => path === 'open.json'
+      })
+    ).toEqual([drafts[1]])
+  })
+
+  describe('removeKeys', () => {
+    it('drops the named keys from order and entries', () => {
+      const { index } = upsertEntry(createEmptyIndex(), 'a.json', {
+        name: 'a',
+        isTemporary: true,
+        updatedAt: 1
+      })
+
+      const result = removeKeys(index, [hashPath('a.json')])
+
+      expect(result.order).toEqual([])
+      expect(result.entries).toEqual({})
     })
   })
 })
