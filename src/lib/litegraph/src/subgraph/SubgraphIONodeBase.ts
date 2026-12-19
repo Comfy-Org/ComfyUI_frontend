@@ -186,6 +186,7 @@ export abstract class SubgraphIONodeBase<
       }
       return
     }
+    if (linkConnector.isConnecting) return
     pointer.onDragStart = () => this.dragNewLink(linkConnector, slot)
     bindLinkDrag(
       pointer,

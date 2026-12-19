@@ -2126,6 +2126,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   private _linkConnectorDrop(startDrag?: () => void): void {
     const { graph, linkConnector, pointer } = this
     if (!graph) throw new NullGraphError()
+    if (startDrag && linkConnector.isConnecting) return
 
     bindLinkDrag(
       pointer,
@@ -2535,6 +2536,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         if (
           e.shiftKey &&
           target.side === 'output' &&
+          !linkConnector.isConnecting &&
           moveBadgeLinks(linkConnector, graph, [link])
         )
           return this._linkConnectorDrop()
@@ -2551,6 +2553,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         if (
           e.shiftKey &&
           target.side === 'output' &&
+          !linkConnector.isConnecting &&
           moveBadgeLinks(linkConnector, graph, target.links)
         )
           return this._linkConnectorDrop()
@@ -2604,6 +2607,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
       case 'link': {
         if (e.shiftKey) {
+          if (linkConnector.isConnecting) return
           linkConnector.dragFromLinkSegment(graph, target.segment)
           this._linkConnectorDrop()
           return

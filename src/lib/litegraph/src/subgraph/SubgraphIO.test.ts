@@ -552,6 +552,27 @@ describe('SubgraphIO - Advanced Scenarios', () => {
     },
   )
 
+  it('preserves a pending link when a subgraph port press loses focus', () => {
+    const subgraph = createTestSubgraph({
+      inputs: [{ name: 'in', type: 'INT' }],
+    })
+    const port = subgraph.inputNode
+    port.arrange()
+    const [x, y, width, height] = port.slots[0].boundingRect
+    const pointer = new CanvasPointer(document.createElement('canvas'))
+    const connector = new LinkConnector(() => {})
+    const source = new LGraphNode('Source')
+    const output = source.addOutput('out', 'INT')
+    subgraph.add(source)
+    connector.dragNewFromOutput(subgraph, source, output)
+    const down = pointerEvent('pointerdown', x + width / 2, y + height / 2)
+    pointer.down(down)
+    port.onPointerDown(down, pointer, connector)
+    window.dispatchEvent(new Event('blur'))
+
+    expect(connector.isConnecting).toBe(true)
+  })
+
   it('shrinks the output node when outputs are removed', () => {
     const subgraph = createTestSubgraph()
     subgraph.addOutput('a', 'STRING')

@@ -155,7 +155,6 @@ export function isRerouteVisibleForLinkDrag(
   return false
 }
 
-// Slots share one connector, even before a press crosses the drag threshold.
 const pressedConnectors = new WeakSet<LinkConnectorAdapter['linkConnector']>()
 const retainedSlotLinks = new WeakSet<RenderLink>()
 
@@ -677,7 +676,6 @@ export function useSlotLinkInteraction({
       activeAdapter?.dropOnCanvas(canvasEvent)
     }
 
-    // Search can retain a completed drop while its touch popover opens.
     cleanupInteraction(hasConnected || isCanvasSurface ? 'drop' : 'cancel')
     useApp().canvas.setDirty(true, true)
     useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()

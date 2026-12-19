@@ -588,6 +588,35 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(callbackArgs.get('node.onMouseUp')).toBeUndefined()
     })
 
+    it('preserves a pending canvas drop when a second slot press loses focus', () => {
+      a.addOutput('value', 'number')
+      a.updateArea()
+      const [x, y] = a.getOutputPos(0)
+      const connector = canvas.linkConnector
+      connector.events.addEventListener(
+        'dropped-on-canvas',
+        (event) => {
+          event.preventDefault()
+          connector.events.addEventListener(
+            'reset',
+            (reset) => reset.preventDefault(),
+            { once: true },
+          )
+        },
+        { once: true },
+      )
+      gesture.press([x, y])
+      gesture.move(EMPTY)
+      gesture.release(EMPTY)
+      const pending = connector.renderLinks.at(0)
+      assert.exists(pending)
+
+      gesture.press([x, y])
+      window.dispatchEvent(new Event('blur'))
+
+      expect(connector.renderLinks.at(0)).toBe(pending)
+    })
+
     it('starts a link drag from an output slot only once the pointer moves past the click drift', () => {
       const output = a.addOutput('value', 'number')
       a.updateArea()
@@ -974,6 +1003,18 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(log).toEqual([])
       expect(canvas.ds.offset).toEqual(FAR)
       expect(canvas.dragging_canvas).toBe(false)
+    })
+
+    it('leaves a pending connection intact on a shift press and blur', () => {
+      const connector = canvas.linkConnector
+      connector.dragNewFromOutput(graph, a, a.outputs[0])
+      const pending = connector.renderLinks.at(0)
+      assert.exists(pending)
+
+      gesture.press(LINK_CENTER, { shiftKey: true })
+      window.dispatchEvent(new Event('blur'))
+
+      expect(connector.renderLinks.at(0)).toBe(pending)
     })
 
     it('starts a modified link drag when links are hidden', () => {
