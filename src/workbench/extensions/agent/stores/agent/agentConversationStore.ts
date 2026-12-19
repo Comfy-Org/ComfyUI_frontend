@@ -677,7 +677,6 @@ export const useAgentConversationStore = defineStore(
     const pendingSendsReconciled = createEventHook<readonly string[]>()
     const acceptedTurnIds = new Set<TurnId>()
     const stoppedTurns = new Map<string, PendingSendStop>()
-    let shownUserTurns: readonly HydratedUserTurn[] = []
     const transcriptHydrated = createEventHook<TranscriptHydratedEvent>()
     const blankChatFailuresBound =
       createEventHook<BlankChatFailuresBoundEvent>()
@@ -1739,8 +1738,10 @@ export const useAgentConversationStore = defineStore(
     }
 
     function wasSentOverActiveTurn(send: PendingSend): boolean {
-      const ids = [activeSlot.value?.turnId, activeServerTurnId()]
-      return ids.some((id) => !id || send.knownTurnIdsAtSend?.has(id))
+      const turnId = activeServerTurnId()
+      return [...(send.knownTurnIdsAtSend ?? [])].some(
+        (id) => (hydratedTurnIds.get(id) ?? id) === turnId
+      )
     }
 
     function markPendingSendStopped(
@@ -2953,7 +2954,6 @@ export const useAgentConversationStore = defineStore(
       forgetAllApprovals()
       hydratedMessageIds = new Set()
       hydratedTurnIds = new Map()
-      shownUserTurns = []
       hydratedAssistantTurnIds = new Set()
       demotedSnapshotByStash.clear()
       restoredBackgroundMessageIds.clear()
@@ -3033,18 +3033,19 @@ export const useAgentConversationStore = defineStore(
       )
     }
 
-    function matchFailedSendsToShownChat(): void {
-      const shownThreadId = threadId.value
-      if (shownThreadId === null) return
+    function reconcileFailedPendingSendsWithTranscript(
+      activeThreadId: string,
+      userTurns: readonly HydratedUserTurn[]
+    ): void {
       const claimedTurns = new Set<string>(
         [...acceptedTurnIds].map((id) => hydratedTurnIds.get(id) ?? id)
       )
       const reconciledIds: string[] = []
       for (const [id, send] of pendingSends) {
-        if (!isUncertainFailedThreadSend(send, shownThreadId)) continue
+        if (!isUncertainFailedThreadSend(send, activeThreadId)) continue
         const matchedTurnId = findMatchingPersistedTurnId(
           send,
-          shownUserTurns,
+          userTurns,
           claimedTurns
         )
         if (matchedTurnId === undefined) continue
@@ -3134,12 +3135,12 @@ export const useAgentConversationStore = defineStore(
           })
         ])
       )
-      shownUserTurns = extractHydratedUserTurns(transcript)
       if (threadId.value !== null) {
-        matchFailedSendsToShownChat()
+        const userTurns = extractHydratedUserTurns(transcript)
+        reconcileFailedPendingSendsWithTranscript(threadId.value, userTurns)
         void transcriptHydrated.trigger({
           threadId: threadId.value,
-          userTurns: shownUserTurns
+          userTurns
         })
       }
       const pending = unstashedLiveTurn(transcript)
@@ -4080,7 +4081,6 @@ export const useAgentConversationStore = defineStore(
       onTurnCompleted: turnCompleted.on,
       onSnapshotTurnSettled: snapshotTurnSettled.on,
       onPendingSendsReconciled: pendingSendsReconciled.on,
-      matchFailedSendsToShownChat,
       takeActiveTurnStop,
       wasSentOverActiveTurn,
       onTranscriptHydrated: transcriptHydrated.on,

@@ -1,7 +1,7 @@
 import { throwIfAborted } from '@comfyorg/api-client/abortSignal'
 import { zAgentAskConflict } from '@comfyorg/ingest-types/zod'
 import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
-import { useIntervalFn } from '@vueuse/core'
+import { until, useIntervalFn } from '@vueuse/core'
 import { delay, xor } from 'es-toolkit'
 import { computed, ref, shallowReactive, watch } from 'vue'
 import { ZodError } from 'zod'
@@ -2760,19 +2760,23 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return false
   }
 
+  const isHydrating = computed(isOpenChatLoading)
+
   function applySavedStop(): void {
     const stop = conversationStore.takeActiveTurnStop()
     if (stop) void stopActiveTurn(stop.method)
   }
 
   async function settleBeforeDelete(sendId: string): Promise<boolean> {
+    await until(isHydrating).toBe(false)
     const send = conversationStore.getPendingSend(sendId)
-    return (
-      send?.failure?.check === undefined ||
-      conversationStore.activeAskOpen ||
-      !conversationStore.wasSentOverActiveTurn(send) ||
-      (await checkUnconfirmedSend(sendId))
-    )
+    if (send?.failure?.check === undefined || conversationStore.activeAskOpen)
+      return true
+    const cardMayWait =
+      conversationStore.activeTurnId === null
+        ? readyThreadId.value !== conversationStore.threadId
+        : conversationStore.wasSentOverActiveTurn(send)
+    return !cardMayWait || (await checkUnconfirmedSend(sendId))
   }
 
   async function checkUnconfirmedSend(sendId: string): Promise<boolean> {
@@ -2943,7 +2947,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         generation,
         dismissedAskIds
       })
-      if (conflict === null) {
+      if (conflict === null)
         recordFailedPendingSend(
           sendId,
           origin,
@@ -2951,9 +2955,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
             ? unconfirmedSendOverCard()
             : classifySendFailure(error)
         )
-        conversationStore.matchFailedSendsToShownChat()
-        applySavedStop()
-      }
     }
     reportRejectedSend(error, accepted, conflict?.reattached)
     void checkUnconfirmedSend(sendId)
@@ -4393,6 +4394,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     try {
       const hydrated = conversationStore.hydrateKnownChat(threadId)
       if (hydrated) readyThreadId.value = threadId
+      if (hydrated) applySavedStop()
       return hydrated
     } finally {
       drainHydration(buffer)
@@ -6110,7 +6112,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     bindWorkflow,
     reportWorkflowBound,
     isSending,
-    isHydrating: computed(isOpenChatLoading),
+    isHydrating,
     isTranscriptReady: computed(
       () =>
         readyThreadId.value !== null &&

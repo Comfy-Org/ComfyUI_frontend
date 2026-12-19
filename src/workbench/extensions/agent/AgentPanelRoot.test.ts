@@ -13797,12 +13797,15 @@ describe('AgentPanelRoot sending while a run card waits', () => {
     await screen.findByText(
       'Could not check whether the server received your message.'
     )
+    const reads = () =>
+      fetchRequests({ method: 'GET', url: /\/threads\/th-1\/messages/ }).length
+    const readsBefore = reads()
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
-    expect(
-      await screen.findByText(
-        'Could not check whether the server received your message.'
-      )
-    ).toBeVisible()
+    await waitFor(() => expect(reads()).toBeGreaterThan(readsBefore))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled()
+    )
+    expect(screen.getByText('make it red instead')).toBeVisible()
 
     historyUp = true
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
