@@ -803,7 +803,10 @@ describe('attachUnifiedRemintInterceptor', () => {
 
     expect(a.status).toBe(200)
     expect(b.status).toBe(200)
-    expect(adapter).toHaveBeenCalledTimes(4)
+    expect(
+      adapter,
+      'each request is one 401 plus one retry'
+    ).toHaveBeenCalledTimes(4)
     expect(useWorkspaceAuthStore().remintUnifiedOnce).toHaveBeenCalledTimes(2)
   })
 })

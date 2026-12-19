@@ -41,7 +41,7 @@ describe('graphRenderTransform', () => {
   })
 
   describe('getGraphRenderAnchor', () => {
-    it('returns cached anchor on subsequent calls', () => {
+    it('keeps the cached anchor after node positions move', () => {
       const mockGraph = {
         nodes: [
           {

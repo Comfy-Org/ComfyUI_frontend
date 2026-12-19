@@ -19,12 +19,14 @@ const { onFloatValueChange } = floatWidgetInternals
 const { useIntWidget } =
   await import('@/renderer/extensions/vueNodes/widgets/composables/useIntWidget')
 
+const PYTHON_SYS_MAXSIZE_STAND_IN = Number.MAX_SAFE_INTEGER
+
 const PRIMITIVE_FLOAT_INPUT_SPEC: InputSpec = {
   type: 'FLOAT',
   name: 'value',
   default: 0,
-  min: -Number.MAX_SAFE_INTEGER,
-  max: Number.MAX_SAFE_INTEGER,
+  min: -PYTHON_SYS_MAXSIZE_STAND_IN,
+  max: PYTHON_SYS_MAXSIZE_STAND_IN,
   step: 0.1
 }
 
@@ -32,8 +34,8 @@ const PRIMITIVE_INT_INPUT_SPEC: InputSpec = {
   type: 'INT',
   name: 'value',
   default: 0,
-  min: -Number.MAX_SAFE_INTEGER,
-  max: Number.MAX_SAFE_INTEGER
+  min: -PYTHON_SYS_MAXSIZE_STAND_IN,
+  max: PYTHON_SYS_MAXSIZE_STAND_IN
 }
 
 const FLOAT_TYPES = {

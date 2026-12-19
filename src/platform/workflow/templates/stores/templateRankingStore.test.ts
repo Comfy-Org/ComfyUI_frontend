@@ -47,7 +47,8 @@ describe('templateRankingStore', () => {
         .toISOString()
         .split('T')[0]
       expect(
-        store.computeDefaultScore(threeYearsAgo, undefined, 0)
+        store.computeDefaultScore(threeYearsAgo, undefined, 0),
+        'no usage, neutral curation 0.5 x 0.3, floor freshness 0.1 x 0.2'
       ).toBeCloseTo(0.17, 2)
     })
 

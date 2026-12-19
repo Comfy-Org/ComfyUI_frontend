@@ -4,11 +4,11 @@ import mainMessages from './locales/en/main.json' with { type: 'json' }
 
 import { i18n, t, te } from './i18n'
 
-beforeEach(() => {
+beforeEach(function activateEnglishBecauseTeReadsOnlyTheActiveLocale() {
   i18n.global.locale.value = 'en'
 })
 
-describe('locale keys referenced from source', () => {
+describe('locale keys referenced from source, against the real unmocked catalog', () => {
   it.for([
     ['g.selected'],
     ['toastMessages.extraResourcesUploadFailed'],

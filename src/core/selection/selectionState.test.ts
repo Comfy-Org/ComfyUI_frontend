@@ -47,10 +47,16 @@ describe('selectable keys', () => {
     expectTypeOf(toSelectableKey).toBeCallableWith('io', toNodeId(-10))
     expectTypeOf(toSelectableKey).toBeCallableWith('group', toGroupId(2))
     expectTypeOf(toSelectableKey).toBeCallableWith('reroute', toRerouteId(3))
+  })
+
+  it('rejects a plain string where a GroupId or RerouteId is required', () => {
     // @ts-expect-error
     expectTypeOf(toSelectableKey).toBeCallableWith('group', 'invalid')
     // @ts-expect-error
     expectTypeOf(toSelectableKey).toBeCallableWith('reroute', 'invalid')
+  })
+
+  it('rejects one numeric entity ID brand where another kind is required', () => {
     // @ts-expect-error
     expectTypeOf(toSelectableKey).toBeCallableWith('group', toRerouteId(2))
     // @ts-expect-error

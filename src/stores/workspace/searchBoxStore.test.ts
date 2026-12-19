@@ -81,7 +81,10 @@ describe('useSearchBoxStore', () => {
 
       store.toggleVisible()
 
-      expect(store.visible).toBe(false)
+      expect(
+        store.visible,
+        'legacy mode opens the popover instead of the new search box'
+      ).toBe(false)
 
       expect(mockPopover.showSearchBox).toHaveBeenCalledWith(
         expect.objectContaining({

@@ -26,7 +26,10 @@ describe('minimapDecorationRegistry', () => {
     outgoing.replace([{ target: { ...scopeA, nodeId: toNodeId('1') } }])
 
     const incoming = registerMinimapDecorationLayer('test.takeover')
-    expect(reportError).toHaveBeenCalledWith(
+    expect(
+      reportError,
+      'a replacement registering before the outgoing layer tears down is reported as a duplicate'
+    ).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
         errorType: 'minimap_decoration_layer_duplicate'
@@ -38,7 +41,8 @@ describe('minimapDecorationRegistry', () => {
     outgoing.dispose()
     incoming.replace([{ target: { ...scopeA, nodeId: toNodeId('2') } }])
     expect(
-      getMinimapDecorations(scopeA).map(({ target }) => target.nodeId)
+      getMinimapDecorations(scopeA).map(({ target }) => target.nodeId),
+      "the replaced layer is inert, and disposing it keeps the replacement's rows"
     ).toEqual(['2'])
 
     incoming.dispose()

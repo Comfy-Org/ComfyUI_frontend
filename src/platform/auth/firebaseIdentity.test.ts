@@ -52,7 +52,10 @@ function expectPersistenceHierarchy(
     ?.persistence
   assert(Array.isArray(persistence))
   expect(persistence).toHaveLength(3)
-  expect(persistence[0]).toBe(sdk.browserLocalPersistence)
+  expect(
+    persistence[0],
+    'identity, not equality: the mock persistences are structurally alike'
+  ).toBe(sdk.browserLocalPersistence)
   expect(persistence[1]).toBe(sdk.indexedDBLocalPersistence)
   expect(persistence[2]).toBe(sdk.browserSessionPersistence)
 }

@@ -4,13 +4,13 @@ import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 
 import { getExecutionStatusMessage } from './getExecutionStatusMessage'
 
-const t = (key: string) => key
+const keyAsTranslation = (key: string) => key
 
 describe('getExecutionStatusMessage', () => {
   describe('custom messages', () => {
     it('returns custom message from properties when set', () => {
       expect(
-        getExecutionStatusMessage(t, 'KSampler', null, {
+        getExecutionStatusMessage(keyAsTranslation, 'KSampler', null, {
           'Execution Message': 'custom status'
         })
       ).toBe('custom status')
@@ -18,7 +18,7 @@ describe('getExecutionStatusMessage', () => {
 
     it('ignores empty or whitespace-only custom message', () => {
       expect(
-        getExecutionStatusMessage(t, 'KSampler', null, {
+        getExecutionStatusMessage(keyAsTranslation, 'KSampler', null, {
           'Execution Message': '  '
         })
       ).toBe('execution.generating')
@@ -28,33 +28,35 @@ describe('getExecutionStatusMessage', () => {
   describe('API nodes', () => {
     it('returns processing for API nodes', () => {
       const apiDef = { api_node: true } as ComfyNodeDefImpl
-      expect(getExecutionStatusMessage(t, 'SomeApiNode', apiDef)).toBe(
-        'execution.processing'
-      )
+      expect(
+        getExecutionStatusMessage(keyAsTranslation, 'SomeApiNode', apiDef)
+      ).toBe('execution.processing')
     })
 
     it('statusMap takes precedence over api_node flag', () => {
       const apiDef = { api_node: true } as ComfyNodeDefImpl
-      expect(getExecutionStatusMessage(t, 'KSampler', apiDef)).toBe(
-        'execution.generating'
-      )
+      expect(
+        getExecutionStatusMessage(keyAsTranslation, 'KSampler', apiDef)
+      ).toBe('execution.generating')
     })
   })
 
   describe('Node type matching', () => {
     it('does not match partial PascalCase words', () => {
-      expect(getExecutionStatusMessage(t, 'Loads')).toBeNull()
+      expect(getExecutionStatusMessage(keyAsTranslation, 'Loads')).toBeNull()
     })
 
     it('matches identifier mid-string at PascalCase boundary', () => {
-      expect(getExecutionStatusMessage(t, 'CompositeSaveImage')).toBe(
-        'execution.saving'
-      )
+      expect(
+        getExecutionStatusMessage(keyAsTranslation, 'CompositeSaveImage')
+      ).toBe('execution.saving')
     })
 
     it('matches identifier followed by non-letter characters', () => {
-      expect(getExecutionStatusMessage(t, 'Save_V2')).toBe('execution.saving')
-      expect(getExecutionStatusMessage(t, 'LoadImage🐍')).toBe(
+      expect(getExecutionStatusMessage(keyAsTranslation, 'Save_V2')).toBe(
+        'execution.saving'
+      )
+      expect(getExecutionStatusMessage(keyAsTranslation, 'LoadImage🐍')).toBe(
         'execution.loading'
       )
     })
@@ -89,11 +91,15 @@ describe('getExecutionStatusMessage', () => {
         nodes.map((node) => [status, node] as const)
       )
     )('%s ← %s', ([status, nodeType]) => {
-      expect(getExecutionStatusMessage(t, nodeType)).toBe(`execution.${status}`)
+      expect(getExecutionStatusMessage(keyAsTranslation, nodeType)).toBe(
+        `execution.${status}`
+      )
     })
   })
 
   it('returns null for nodes matching no pattern', () => {
-    expect(getExecutionStatusMessage(t, 'PrimitiveString')).toBeNull()
+    expect(
+      getExecutionStatusMessage(keyAsTranslation, 'PrimitiveString')
+    ).toBeNull()
   })
 })

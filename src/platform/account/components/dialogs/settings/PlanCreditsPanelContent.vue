@@ -91,9 +91,13 @@ const tabs = computed<{ key: View; label: string }[]>(() => [
 
 const activeView = ref<View>('overview')
 
-watch(canSeeInvoices, (allowed) => {
-  if (!allowed && activeView.value === 'invoices') activeView.value = 'overview'
-})
+watch(
+  canSeeInvoices,
+  function leaveInvoicesWhenAWorkspaceSwitchRevokesAccess(allowed) {
+    if (!allowed && activeView.value === 'invoices')
+      activeView.value = 'overview'
+  }
+)
 
 watch(activeView, resetHeaderCollapse)
 

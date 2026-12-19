@@ -608,11 +608,22 @@ export function traverseNodesDepthFirst<T = void>(
     const childContext = visitor(node, context)
 
     if (expandSubgraphs && isSubgraphNode(node)) {
-      const children = node.subgraph.nodes
-      for (let i = children.length - 1; i >= 0; i--) {
-        stack.push({ node: children[i], context: childContext })
-      }
+      pushChildrenSoFirstChildPopsFirst(
+        stack,
+        node.subgraph.nodes,
+        childContext
+      )
     }
+  }
+}
+
+function pushChildrenSoFirstChildPopsFirst<T>(
+  stack: { node: LGraphNode; context: T }[],
+  children: readonly LGraphNode[],
+  context: T
+): void {
+  for (let i = children.length - 1; i >= 0; i--) {
+    stack.push({ node: children[i], context })
   }
 }
 

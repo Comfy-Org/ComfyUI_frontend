@@ -6,6 +6,12 @@ import { readFileAsArrayBuffer } from '@/utils/fileUtil'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 
 const NULL = '\0'
+const MPEG_FRAME_SYNC = [0xff, 0xfb]
+const ID3V2_TAG = [0x49, 0x44, 0x33]
+
+function startsWithBytes(bytes: Uint8Array, prefix: number[]) {
+  return prefix.every((byte, i) => bytes[i] === byte)
+}
 
 function readNullTerminatedJson(header: string, key: string) {
   const frameStart = header.indexOf(`${key}${NULL}{`)
@@ -21,8 +27,8 @@ export async function getMp3Metadata(file: File) {
   if (!arrayBuffer) return { prompt: undefined, workflow: undefined }
   const sig_bytes = new Uint8Array(arrayBuffer, 0, 3)
   if (
-    (sig_bytes[0] != 0xff || sig_bytes[1] != 0xfb) &&
-    (sig_bytes[0] != 0x49 || sig_bytes[1] != 0x44 || sig_bytes[2] != 0x33)
+    !startsWithBytes(sig_bytes, MPEG_FRAME_SYNC) &&
+    !startsWithBytes(sig_bytes, ID3V2_TAG)
   )
     console.error('Invalid file signature.')
   let header = ''

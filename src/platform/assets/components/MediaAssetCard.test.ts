@@ -160,6 +160,11 @@ describe('MediaAssetCard', () => {
 
       const { event, add } = dispatchDragStart(container)
 
+      const fieldsTheAgentComposerResolvesAnAttachmentFrom = {
+        attachment_ref: 'a.png',
+        media_kind: 'image',
+        preview_url: 'http://localhost:3000/api/preview.png'
+      }
       expect(event.defaultPrevented).toBe(false)
       expect(add).toHaveBeenNthCalledWith(
         1,
@@ -168,9 +173,7 @@ describe('MediaAssetCard', () => {
           subfolder: '',
           type: 'output',
           display_name: 'Display A',
-          attachment_ref: 'a.png',
-          media_kind: 'image',
-          preview_url: 'http://localhost:3000/api/preview.png'
+          ...fieldsTheAgentComposerResolvesAnAttachmentFrom
         }),
         MIME_ASSET_INFO
       )

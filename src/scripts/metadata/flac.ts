@@ -1,5 +1,7 @@
 import { readFileAsArrayBuffer } from '@/utils/fileUtil'
 
+const VORBIS_COMMENT_BLOCK_TYPE = 4
+
 export function getFromFlacBuffer(buffer: ArrayBuffer): Record<string, string> {
   const dataView = new DataView(buffer)
 
@@ -17,7 +19,7 @@ export function getFromFlacBuffer(buffer: ArrayBuffer): Record<string, string> {
     const blockSize = dataView.getUint32(offset, false) & 0xffffff
     offset += 4
 
-    if (blockType === 4) {
+    if (blockType === VORBIS_COMMENT_BLOCK_TYPE) {
       vorbisComment = parseVorbisComment(
         new DataView(buffer, offset, blockSize)
       )

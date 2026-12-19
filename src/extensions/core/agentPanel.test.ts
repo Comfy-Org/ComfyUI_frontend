@@ -70,6 +70,10 @@ const activeTour = ref<EntryPath | null>(null)
 let startupDecision: Promise<boolean> = Promise.resolve(true)
 const ACTIVATION_VISITS_STORAGE_KEY = 'Comfy.AgentPanel.activationVisits'
 
+function keepHandledUntilExtensionAttachesItsCatch(promise: Promise<unknown>) {
+  promise.catch(() => {})
+}
+
 function showFirstRunScreen(): void {
   firstRunScreenState.value = 'visible'
 }
@@ -1861,7 +1865,7 @@ describe('AgentPanel extension flag gate', () => {
         stage: 'startup',
         arrange: () => {
           const rejected = Promise.reject<boolean>(new Error('startup blew up'))
-          rejected.catch(() => {})
+          keepHandledUntilExtensionAttachesItsCatch(rejected)
           startupDecision = rejected
         }
       }

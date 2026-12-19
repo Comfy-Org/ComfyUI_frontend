@@ -202,7 +202,10 @@ describe('useAudioService', () => {
       const uploadedFile = requestBody.get('image')
       assert.instanceOf(uploadedFile, File)
 
-      expect(uploadedFile.type).toBe('audio/wav')
+      expect(
+        uploadedFile.type,
+        'a blob without a type defaults to audio/wav'
+      ).toBe('audio/wav')
     })
 
     it('should handle upload failure with error status', async () => {

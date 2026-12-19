@@ -103,7 +103,8 @@ describe('canvas node media failure telemetry', () => {
     return created
   }
 
-  const flush = () => vi.advanceTimersByTimeAsync(1)
+  const drainMicrotasksWithoutFiringMediaTimeout = () =>
+    vi.advanceTimersByTimeAsync(1)
 
   it('reports one failure per url after retries are spent, not one per attempt', async () => {
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockReturnValue([
@@ -118,11 +119,11 @@ describe('canvas node media failure telemetry', () => {
     const { showPreview } = useNodeImage(node)
     showPreview()
 
-    await flush()
+    await drainMicrotasksWithoutFiringMediaTimeout()
     created[0].onerror?.(new Event('error'))
-    await flush()
+    await drainMicrotasksWithoutFiringMediaTimeout()
     created[1].onerror?.(new Event('error'))
-    await flush()
+    await drainMicrotasksWithoutFiringMediaTimeout()
 
     expect(created.length).toBe(2)
     expect(useTelemetry()?.trackImageLoadFailed).toHaveBeenCalledTimes(1)
@@ -166,9 +167,9 @@ describe('canvas node media failure telemetry', () => {
 
     const { showPreview } = useNodeImage(node)
     showPreview()
-    await flush()
+    await drainMicrotasksWithoutFiringMediaTimeout()
     created[0].onload?.(new Event('load'))
-    await flush()
+    await drainMicrotasksWithoutFiringMediaTimeout()
 
     expect(useTelemetry()?.trackImageLoadFailed).not.toHaveBeenCalled()
   })

@@ -492,7 +492,7 @@ describe('useDeploymentUrlLoader', () => {
     expect(useToast().error).toHaveBeenCalledWith(STAYED, { duration: 8000 })
   })
 
-  it('never switches twice for one link when the switch did not land', async () => {
+  it('never switches twice for one link when the switch did not land, so a boot that lands elsewhere cannot reload forever', async () => {
     mockRouteQuery.value = { workspace: 'ws-2', deployment: 'dep-1' }
     await useDeploymentUrlLoader().loadDeploymentFromUrl()
 

@@ -232,7 +232,7 @@ describe('useWidgetValueStore', () => {
       expect(second.disabled).toBe(true)
     })
 
-    it('replaces a stale entry when the widget type changes', () => {
+    it('replaces a stale entry when a key recycled by a subgraph conversion registers another widget type', () => {
       const store = useWidgetValueStore()
       const first = store.registerWidget(seedA, state('number', 5))!
       first.value = 42
@@ -837,14 +837,15 @@ describe('useWidgetValueStore', () => {
   })
 
   describe('un-keyable widget ids', () => {
-    const malformedIds = [
-      widgetId(graphA, toNodeId('node-1'), ''),
-      'no-colons' as WidgetId,
-      `${graphA}:node-1` as WidgetId,
-      `${graphA}:node-1:seed:extra` as WidgetId,
-      `:node-1:seed` as WidgetId,
-      `${graphA}::seed` as WidgetId
-    ]
+    const malformedIdsByDefect = {
+      emptyName: widgetId(graphA, toNodeId('node-1'), ''),
+      noColons: 'no-colons' as WidgetId,
+      missingNameSegment: `${graphA}:node-1` as WidgetId,
+      extraSegment: `${graphA}:node-1:seed:extra` as WidgetId,
+      emptyGraphId: `:node-1:seed` as WidgetId,
+      emptyNodeId: `${graphA}::seed` as WidgetId
+    }
+    const malformedIds = Object.values(malformedIdsByDefect)
 
     it('registerWidget declines every un-keyable id instead of throwing', () => {
       const store = useWidgetValueStore()
@@ -899,9 +900,12 @@ describe('stripGraphPrefix', () => {
     expect(stripGraphPrefix(`${uuidA}:${uuidB}:42`)).toBe('42')
   })
 
-  it('leaves a non-scoped id carrying colons for an unrelated reason intact', () => {
-    const derived = 'insert:insert-workflow-op-id-padded-to-32c:root:node:9'
-    expect(stripGraphPrefix(derived)).toBe(derived)
+  it('leaves an insert_workflow remapped node id intact although its colons are not subgraph scoping', () => {
+    const insertWorkflowRemappedNodeId =
+      'insert:insert-workflow-op-id-padded-to-32c:root:node:9'
+    expect(stripGraphPrefix(insertWorkflowRemappedNodeId)).toBe(
+      insertWorkflowRemappedNodeId
+    )
   })
 
   it('does not collapse two different non-scoped ids that share a trailing segment', () => {

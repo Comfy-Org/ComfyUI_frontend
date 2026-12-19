@@ -229,7 +229,7 @@ describe('nodeOutputStore preview lifecycle across workflow tab switches', () =>
     })
   })
 
-  it('restores previews when the same workflow is reloaded in place', () => {
+  it('restores previews when undo or redo reloads the same workflow in place', () => {
     const store = useNodeOutputStore()
     const node = createMockNode(5)
     const previewUrl = createBlobUrl()

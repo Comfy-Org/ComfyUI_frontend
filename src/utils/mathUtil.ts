@@ -28,11 +28,14 @@ export const gcd = (a: number, b: number): number => {
   if (x === 0) return y
   if (y === 0) return x
 
-  const epsilon = 1e-10
-  const maxIterations = 100
+  const floatingPointRemainderTolerance = 1e-10
+  const maxIterationsAgainstFloatingPointLoops = 100
 
   let iterations = 0
-  while (y > epsilon && iterations < maxIterations) {
+  while (
+    y > floatingPointRemainderTolerance &&
+    iterations < maxIterationsAgainstFloatingPointLoops
+  ) {
     ;[x, y] = [y, x % y]
     iterations++
   }

@@ -19,7 +19,7 @@ function mountHost(initial: CoachId | null) {
   return {
     ...render(Host),
     coachId,
-    rerender: () => {
+    rerenderWithSameId: () => {
       rev.value++
       return nextTick()
     }
@@ -51,9 +51,9 @@ describe('vCoachmark', () => {
   })
 
   it('ignores a re-render that leaves the id unchanged', async () => {
-    const { getByTestId, rerender } = mountHost('app-run-button')
+    const { getByTestId, rerenderWithSameId } = mountHost('app-run-button')
     const host = getByTestId('host')
-    await rerender()
+    await rerenderWithSameId()
     expect(coachmarkElements('app-run-button')).toEqual([host])
   })
 

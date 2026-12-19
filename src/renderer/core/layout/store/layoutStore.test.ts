@@ -166,7 +166,10 @@ describe('layoutStore CRDT operations', () => {
     }
 
     await vi.waitFor(() => {
-      expect(changes.length).toBe(2)
+      expect(
+        changes.length,
+        'onChange notifications arrive on a microtask'
+      ).toBe(2)
     })
 
     const [first, second] = changes
@@ -516,7 +519,10 @@ describe('layoutStore CRDT operations', () => {
     })
 
     await vi.waitFor(() => {
-      expect(changes.length).toBeGreaterThan(0)
+      expect(
+        changes.length,
+        'onChange notifications arrive on a microtask'
+      ).toBeGreaterThan(0)
       const lastChange = changes[changes.length - 1]
       expect(lastChange.operation.type).toBe('batchUpdateBounds')
     })

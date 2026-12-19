@@ -718,14 +718,20 @@ describe('useGLSLRenderer', () => {
       renderer = useGLSLRenderer(config)
       renderer.init(128, 128)
       renderer.compileFragment(validSource)
-      expect(mockGL.getUniformLocation).toHaveBeenCalledTimes(8)
+      expect(
+        mockGL.getUniformLocation,
+        '2 built-in (u_resolution, u_pass) + 2 inputs + 1 float + 1 int + 1 bool + 1 curve'
+      ).toHaveBeenCalledTimes(8)
     })
 
     it('uses default config when none provided', () => {
       renderer = useGLSLRenderer()
       renderer.init(128, 128)
       renderer.compileFragment(validSource)
-      expect(mockGL.getUniformLocation).toHaveBeenCalledTimes(61)
+      expect(
+        mockGL.getUniformLocation,
+        '2 built-in + 5 inputs + 20 floats + 20 ints + 10 bools + 4 curves'
+      ).toHaveBeenCalledTimes(61)
     })
   })
 })

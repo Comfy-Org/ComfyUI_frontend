@@ -222,7 +222,7 @@ describe('useNodePricing', () => {
       )
     })
 
-    it('should handle COMBO widget with string value', async () => {
+    it('should lowercase a COMBO widget string value before comparing it', async () => {
       const { getNodeDisplayPrice } = useNodePricing()
       const node = createMockNodeWithPriceBadge(
         'TestComboStringNode',
@@ -646,7 +646,10 @@ describe('useNodePricing', () => {
       await drainMicrotasks()
 
       expect(second).toBe(first)
-      expect(pricingRevision.value).toBe(tickAfterFirst)
+      expect(
+        pricingRevision.value,
+        'a cache hit must not schedule another evaluation'
+      ).toBe(tickAfterFirst)
     })
   })
 
@@ -883,7 +886,11 @@ describe('useNodePricing', () => {
       )
 
       await vi.waitFor(
-        () => expect(getNodeDisplayPrice(node)).toBe(creditsLabel(0.1)),
+        () =>
+          expect(
+            getNodeDisplayPrice(node),
+            'two connected videos inputs at 0.05 each make 0.10'
+          ).toBe(creditsLabel(0.1)),
         { interval: 1 }
       )
     })
@@ -920,15 +927,19 @@ describe('useNodePricing', () => {
     describe('credit value formatting', () => {
       it('should show decimal for USD values that result in fractional credits', () => {
         const value1 = creditValue(0.05)
-        expect(value1).toBe('10.6')
+        expect(value1, '$0.05 at 211 credits per USD is 10.55 credits').toBe(
+          '10.6'
+        )
 
         const value2 = creditValue(0.1)
-        expect(value2).toBe('21.1')
+        expect(value2, '$0.10 at 211 credits per USD is 21.1 credits').toBe(
+          '21.1'
+        )
       })
 
       it('should not show decimal for USD values that result in whole credits', () => {
         const value = creditValue(1.0)
-        expect(value).toBe('211')
+        expect(value, '$1.00 at 211 credits per USD is 211 credits').toBe('211')
       })
 
       it('should not show decimal when credits round to whole number', () => {
@@ -1215,7 +1226,9 @@ describe('evaluateNodeDefPricing', () => {
       }
     })
     const result = await evaluateNodeDefPricing(nodeDef)
-    expect(result).toBe('21.1')
+    expect(result, 'the default count 10 at $0.01 is $0.10, 21.1 credits').toBe(
+      '21.1'
+    )
   })
 
   it('should use first option for COMBO without default', async () => {
@@ -1237,7 +1250,10 @@ describe('evaluateNodeDefPricing', () => {
       }
     })
     const result = await evaluateNodeDefPricing(nodeDef)
-    expect(result).toBe('10.6')
+    expect(
+      result,
+      'the first option, standard, prices at $0.05, 10.6 credits'
+    ).toBe('10.6')
   })
 
   it('does not invent a default for dynamic COMBO without input', async () => {
@@ -1285,7 +1301,10 @@ describe('evaluateNodeDefPricing', () => {
       }
     })
     const result = await evaluateNodeDefPricing(nodeDef)
-    expect(result).toBe('10.6')
+    expect(
+      result,
+      'the first option key, model_a, prices at $0.05, 10.6 credits'
+    ).toBe('10.6')
   })
 
   it('should assume inputs disconnected in preview', async () => {
@@ -1319,7 +1338,10 @@ describe('evaluateNodeDefPricing', () => {
       }
     })
     const result = await evaluateNodeDefPricing(nodeDef)
-    expect(result).toBe('10.6')
+    expect(
+      result,
+      'a zero videos count leaves the $0.05 base, 10.6 credits'
+    ).toBe('10.6')
   })
 
   it('should return empty on JSONata error', async () => {

@@ -216,12 +216,12 @@ export function attachUnifiedRemintInterceptor(client: AxiosInstance): void {
       }
 
       const { config } = error
-      const headers = new AxiosHeaders(config.headers)
-      headers.set('Authorization', `Bearer ${token}`)
+      const clonedHeaders = new AxiosHeaders(config.headers)
+      clonedHeaders.set('Authorization', `Bearer ${token}`)
       try {
         const retryResponse = await client.request({
           ...config,
-          headers,
+          headers: clonedHeaders,
           __unifiedRetried: true
         })
         trackRetryResponse('axios', retryResponse.status)

@@ -156,7 +156,10 @@ describe('reduceDeploymentPick', () => {
       goneDefaultDeploymentId: null,
       buildsVisible: true
     })
-    expect(reduceDeploymentPick(landed, { type: 'switchFailed' })).toEqual({
+    expect(
+      reduceDeploymentPick(landed, { type: 'switchFailed' }),
+      'a refused switch returns to the newer listing, not the old one'
+    ).toEqual({
       ...ready,
       pickedDeploymentId: null,
       pickSource: null,
@@ -221,7 +224,8 @@ describe('reduceDeploymentPick', () => {
       reduceDeploymentPick(hidden, {
         type: 'defaultChanged',
         defaultDeploymentId: 'dep-1'
-      })
+      }),
+      'a refusal that landed meanwhile still hides the switcher'
     ).toBe(hidden)
   })
 

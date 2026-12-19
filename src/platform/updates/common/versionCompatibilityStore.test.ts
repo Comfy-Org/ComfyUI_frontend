@@ -68,7 +68,10 @@ describe('useVersionCompatibilityStore', () => {
 
       expect(store.isFrontendOutdated).toBe(false)
       expect(store.isFrontendNewer).toBe(false)
-      expect(store.hasVersionMismatch).toBe(false)
+      expect(
+        store.hasVersionMismatch,
+        'the mocked frontend 1.24.0 meets the required 1.23.0'
+      ).toBe(false)
     })
 
     it('should not detect mismatch when versions are compatible', async () => {
@@ -132,7 +135,10 @@ describe('useVersionCompatibilityStore', () => {
 
       expect(store.isFrontendOutdated).toBe(false)
       expect(store.isFrontendNewer).toBe(false)
-      expect(store.hasVersionMismatch).toBe(false)
+      expect(
+        store.hasVersionMismatch,
+        'the mocked frontend 1.24.0 meets the required 1.23.0, and a frontend newer than the backend never warns'
+      ).toBe(false)
     })
   })
 

@@ -29,8 +29,11 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
     buildBookmarkTree(bookmarks.value)
   )
 
-  const isBookmarked = (node: ComfyNodeDefImpl) =>
-    bookmarksSet.value.has(node.nodePath) || bookmarksSet.value.has(node.name)
+  const isBookmarked = (node: ComfyNodeDefImpl) => {
+    const isInCustomBookmarkFolder = bookmarksSet.value.has(node.nodePath)
+    const isBookmarkedAtTopLevel = bookmarksSet.value.has(node.name)
+    return isInCustomBookmarkFolder || isBookmarkedAtTopLevel
+  }
 
   let pendingBookmarkEdit: Promise<unknown> = Promise.resolve()
   let queuedBookmarkEdits = 0

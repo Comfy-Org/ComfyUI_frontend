@@ -478,7 +478,10 @@ describe('api.fetchApi', () => {
       await api.fetchApi('/test', { onAuthScheme, onAuthHeader })
 
       expect(onAuthScheme).toHaveBeenCalledExactlyOnceWith('none')
-      expect(onAuthHeader).toHaveBeenCalledExactlyOnceWith(false)
+      expect(
+        onAuthHeader,
+        'onAuthScheme agrees with the onAuthHeader boolean'
+      ).toHaveBeenCalledExactlyOnceWith(false)
       expect(
         vi.mocked(global.fetch).mock.calls[0][1]?.headers
       ).not.toHaveProperty('Authorization')

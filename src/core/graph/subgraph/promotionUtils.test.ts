@@ -1152,7 +1152,10 @@ describe('seedNestedPromotedInputState — rejected registration (#16013, #16251
     seedNestedPromotedInputState(host, '', { widgetId: sourceId })
 
     const rejectedId = widgetId(host.rootGraph.id, host.id, '')
-    expect(useWidgetValueStore().getWidget(rejectedId)).toBeUndefined()
+    expect(
+      useWidgetValueStore().getWidget(rejectedId),
+      'an empty input name derives the un-keyable WidgetId graphId:nodeId:'
+    ).toBeUndefined()
     expect(hostInput.widgetId).toBeUndefined()
     expect(hostInput.widget).toBeUndefined()
   })

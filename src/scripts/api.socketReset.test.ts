@@ -107,7 +107,10 @@ describe('ComfyApi realtime socket reset', () => {
     stale.handlers['close']?.(new Event('close'))
     await flush()
 
-    expect(FakeWebSocket.instances).toHaveLength(2)
+    expect(
+      FakeWebSocket.instances,
+      'a late close on the replaced socket must not reconnect'
+    ).toHaveLength(2)
   })
 
   it('supersedes an in-flight reset so the socket cannot settle on a stale identity', async () => {
@@ -117,19 +120,22 @@ describe('ComfyApi realtime socket reset', () => {
     deferTokenFetch = true
 
     currentToken = 'token-b'
-    const firstSwitch = api.resetSocket()
+    const supersededSwitchToB = api.resetSocket()
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     currentToken = 'token-c'
-    const secondSwitch = api.resetSocket()
+    const latestSwitchToC = api.resetSocket()
 
     await releaseNextToken()
     await releaseNextToken()
-    await Promise.all([firstSwitch, secondSwitch])
+    await Promise.all([supersededSwitchToB, latestSwitchToC])
 
     const last = FakeWebSocket.instances.at(-1)!
     expect(api.socket).toBe(last)
-    expect(FakeWebSocket.instances).toHaveLength(2)
+    expect(
+      FakeWebSocket.instances,
+      "B's token resolves after C bumped the connect generation, so B opens no socket"
+    ).toHaveLength(2)
     expect(last.url).toContain('token=token-c')
     expect(last.url).not.toContain('token=token-b')
   })

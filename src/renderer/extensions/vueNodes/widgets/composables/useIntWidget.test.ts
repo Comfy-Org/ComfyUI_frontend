@@ -72,7 +72,10 @@ describe('useIntWidget', () => {
       widget.options.step2 = 2
       widget.options.min = 1
       onValueChange.call(widget, 1.6)
-      expect(widget.value).toBe(1)
+      expect(
+        widget.value,
+        'the steps around 1.6 counted from min 1 are 1 and 3, and 1 is nearer'
+      ).toBe(1)
     })
 
     it('should handle undefined min by using default of 0', () => {

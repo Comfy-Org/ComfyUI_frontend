@@ -1,6 +1,6 @@
 <template>
   <div
-    v-if="imageUrls.length > 0"
+    v-if="videoUrls.length > 0"
     class="video-preview flex size-full min-h-55 min-w-16 flex-col px-2"
     @keydown="handleKeyDown"
   >
@@ -86,13 +86,13 @@
         class="absolute inset-x-2 bottom-2 flex justify-center gap-1"
       >
         <button
-          v-for="(_, index) in imageUrls"
+          v-for="(_, index) in videoUrls"
           :key="index"
           :class="getNavigationDotClass(index)"
           :aria-label="
             $t('g.viewVideoOfTotal', {
               index: index + 1,
-              total: imageUrls.length
+              total: videoUrls.length
             })
           "
           @click="setCurrentIndex(index)"
@@ -138,7 +138,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { cn } from '@comfyorg/tailwind-utils'
 
 interface VideoPreviewProps {
-  readonly imageUrls: readonly string[]
+  readonly videoUrls: readonly string[]
   readonly nodeId?: NodeId
 }
 
@@ -162,11 +162,11 @@ let stallReportedUrl: string | undefined
 const videoWrapperEl = ref<HTMLDivElement>()
 const videoEl = ref<HTMLVideoElement>()
 
-const currentVideoUrl = computed(() => props.imageUrls[currentIndex.value])
-const hasMultipleVideos = computed(() => props.imageUrls.length > 1)
+const currentVideoUrl = computed(() => props.videoUrls[currentIndex.value])
+const hasMultipleVideos = computed(() => props.videoUrls.length > 1)
 
 watch(
-  () => props.imageUrls,
+  () => props.videoUrls,
   (newUrls, oldUrls) => {
     const urlsChanged =
       !oldUrls ||
@@ -284,8 +284,8 @@ const handleRemove = () => {
 
 const setCurrentIndex = (index: number) => {
   if (currentIndex.value === index) return
-  if (index >= 0 && index < props.imageUrls.length) {
-    const urlChanged = props.imageUrls[index] !== currentVideoUrl.value
+  if (index >= 0 && index < props.videoUrls.length) {
+    const urlChanged = props.videoUrls[index] !== currentVideoUrl.value
     currentIndex.value = index
     videoError.value = false
     if (urlChanged) {
@@ -322,7 +322,7 @@ const getNavigationDotClass = (index: number) =>
   )
 
 const handleKeyDown = (event: KeyboardEvent) => {
-  if (props.imageUrls.length <= 1) return
+  if (props.videoUrls.length <= 1) return
 
   switch (event.key) {
     case 'ArrowLeft':
@@ -330,13 +330,13 @@ const handleKeyDown = (event: KeyboardEvent) => {
       setCurrentIndex(
         currentIndex.value > 0
           ? currentIndex.value - 1
-          : props.imageUrls.length - 1
+          : props.videoUrls.length - 1
       )
       break
     case 'ArrowRight':
       event.preventDefault()
       setCurrentIndex(
-        currentIndex.value < props.imageUrls.length - 1
+        currentIndex.value < props.videoUrls.length - 1
           ? currentIndex.value + 1
           : 0
       )
@@ -347,7 +347,7 @@ const handleKeyDown = (event: KeyboardEvent) => {
       break
     case 'End':
       event.preventDefault()
-      setCurrentIndex(props.imageUrls.length - 1)
+      setCurrentIndex(props.videoUrls.length - 1)
       break
   }
 }

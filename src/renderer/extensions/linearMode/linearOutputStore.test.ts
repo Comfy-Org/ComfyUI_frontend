@@ -253,7 +253,10 @@ describe('linearOutputStore', () => {
 
     store.onJobComplete('job-1')
 
-    expect(store.selectedId).toBeNull()
+    expect(
+      store.selectedId,
+      'a job that completes without images leaves its skeleton nothing to fall back to'
+    ).toBeNull()
   })
 
   it('creates skeleton on-demand when latent arrives after execute', () => {
@@ -278,7 +281,10 @@ describe('linearOutputStore', () => {
     store.onJobStart('job-1')
 
     store.onNodeExecuted('job-1', makeExecutedDetail('job-1'))
-    expect(store.inProgressItems).toHaveLength(1)
+    expect(
+      store.inProgressItems,
+      'the first execution turns the initial skeleton into its image'
+    ).toHaveLength(1)
 
     store.onNodeExecuted(
       'job-1',
@@ -291,7 +297,7 @@ describe('linearOutputStore', () => {
     expect(images).toHaveLength(2)
   })
 
-  it('does not fall back selection to stale items from other jobs', () => {
+  it('does not fall back selection to items of an earlier job that never completed', () => {
     const store = useLinearOutputStore()
 
     store.onJobStart('job-1')
@@ -303,7 +309,10 @@ describe('linearOutputStore', () => {
 
     store.resolveIfReady('job-2', true)
 
-    expect(store.selectedId).toBeNull()
+    expect(
+      store.selectedId,
+      'cleared for the history to take over, not fallen back to job-1'
+    ).toBeNull()
   })
 
   it('transitions to latent via previews watcher', async () => {
@@ -392,12 +401,17 @@ describe('linearOutputStore', () => {
 
     const run2Images = store.inProgressItems.filter((i) => i.state === 'image')
     expect(run2Images).toHaveLength(3)
-    expect(store.selectedId).toBe(`slot:${run2Images[0].id}`)
+    expect(store.selectedId, "run 2's latest output, not run 1's").toBe(
+      `slot:${run2Images[0].id}`
+    )
 
     store.onJobComplete('job-2')
     store.resolveIfReady('job-2', true)
 
-    expect(store.selectedId).toBeNull()
+    expect(
+      store.selectedId,
+      'cleared for the history to take over, not left on a stale item'
+    ).toBeNull()
     expect(store.inProgressItems).toHaveLength(0)
   })
 
@@ -685,7 +699,8 @@ describe('linearOutputStore', () => {
     store.onNodeExecuted('job-1', makeExecutedDetail('job-1', undefined, '1'))
 
     expect(
-      store.inProgressItems.filter((i) => i.state === 'image')
+      store.inProgressItems.filter((i) => i.state === 'image'),
+      'a node outside selectedOutputs does not consume the skeleton'
     ).toHaveLength(0)
 
     store.onNodeExecuted(
@@ -832,10 +847,12 @@ describe('linearOutputStore', () => {
       vi.advanceTimersByTime(16)
 
       expect(
-        store.inProgressItems.filter((i) => i.state === 'image')
+        store.inProgressItems.filter((i) => i.state === 'image'),
+        'only the image from before the switch: executed events are not heard while the listener is removed'
       ).toHaveLength(1)
       expect(
-        store.inProgressItems.filter((i) => i.state === 'latent')
+        store.inProgressItems.filter((i) => i.state === 'latent'),
+        'the latent preview sent while away is recovered on return'
       ).toHaveLength(1)
       expect(store.inProgressItems[0].latentPreviewUrl).toBe(
         'blob:node3-latent'
@@ -983,7 +1000,10 @@ describe('linearOutputStore', () => {
       isAppModeRef.value = false
       await nextTick()
 
-      expect(store.inProgressItems.some((i) => i.jobId === 'job-a')).toBe(true)
+      expect(
+        store.inProgressItems.some((i) => i.jobId === 'job-a'),
+        'leaving app mode keeps pending-resolve items for the history to absorb'
+      ).toBe(true)
     })
 
     it('evicts prior pendingResolve entries when a new job completes', () => {
@@ -1104,7 +1124,10 @@ describe('linearOutputStore', () => {
       vi.advanceTimersByTime(16)
 
       const tabAItems = store.activeWorkflowInProgressItems
-      expect(tabAItems.every((i) => i.jobId === 'job-cat')).toBe(true)
+      expect(
+        tabAItems.every((i) => i.jobId === 'job-cat'),
+        'job-dog events heard on tab A while it is still the active job stay scoped to tab B'
+      ).toBe(true)
       expect(tabAItems.some((i) => i.jobId === 'job-dog')).toBe(false)
 
       expect(store.selectedId?.includes('job-dog') ?? false).toBe(false)

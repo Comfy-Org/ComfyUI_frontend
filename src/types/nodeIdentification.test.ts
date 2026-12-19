@@ -30,20 +30,26 @@ describe('nodeIdentification', () => {
         expect(isNodeLocatorId(validNodeLocatorId)).toBe(true)
         expect(isNodeLocatorId(`${validUuid}:456`)).toBe(true)
         expect(isNodeLocatorId(`${validUuid}:node_1`)).toBe(true)
-        expect(isNodeLocatorId('123')).toBe(true)
-        expect(isNodeLocatorId('node_1')).toBe(true)
-        expect(isNodeLocatorId('5')).toBe(true)
+        expect(isNodeLocatorId('123'), 'a bare root-graph node id').toBe(true)
+        expect(isNodeLocatorId('node_1'), 'a bare root-graph node id').toBe(
+          true
+        )
+        expect(isNodeLocatorId('5'), 'a bare root-graph node id').toBe(true)
       })
 
       it('should return false for invalid formats', () => {
-        expect(isNodeLocatorId('123:456')).toBe(false)
+        expect(isNodeLocatorId('123:456'), 'no UUID in the first part').toBe(
+          false
+        )
         expect(isNodeLocatorId('not-a-uuid:123')).toBe(false)
-        expect(isNodeLocatorId('')).toBe(false)
-        expect(isNodeLocatorId(':123')).toBe(false)
-        expect(isNodeLocatorId(`${validUuid}:`)).toBe(false)
-        expect(isNodeLocatorId(`${validUuid}:123:456`)).toBe(false)
+        expect(isNodeLocatorId(''), 'empty string').toBe(false)
+        expect(isNodeLocatorId(':123'), 'empty UUID').toBe(false)
+        expect(isNodeLocatorId(`${validUuid}:`), 'empty node id').toBe(false)
+        expect(isNodeLocatorId(`${validUuid}:123:456`), 'too many parts').toBe(
+          false
+        )
         expect(isNodeLocatorId(`${validUuid}:node:1`)).toBe(false)
-        expect(isNodeLocatorId(123)).toBe(false)
+        expect(isNodeLocatorId(123), 'not a string').toBe(false)
         expect(isNodeLocatorId(null)).toBe(false)
         expect(isNodeLocatorId(undefined)).toBe(false)
       })
@@ -56,17 +62,21 @@ describe('nodeIdentification', () => {
           isNodeLocatorId('A1B2C3D4-E5F6-7890-ABCD-EF1234567890:123')
         ).toBe(true)
 
-        expect(isNodeLocatorId('00000000-0000-0000-0000-00000000000:123')).toBe(
-          false
-        )
         expect(
-          isNodeLocatorId('00000000-0000-0000-0000-0000000000000:123')
+          isNodeLocatorId('00000000-0000-0000-0000-00000000000:123'),
+          'UUID too short'
         ).toBe(false)
         expect(
-          isNodeLocatorId('00000000_0000_0000_0000_000000000000:123')
+          isNodeLocatorId('00000000-0000-0000-0000-0000000000000:123'),
+          'UUID too long'
         ).toBe(false)
         expect(
-          isNodeLocatorId('g0000000-0000-0000-0000-000000000000:123')
+          isNodeLocatorId('00000000_0000_0000_0000_000000000000:123'),
+          'UUID with the wrong separator'
+        ).toBe(false)
+        expect(
+          isNodeLocatorId('g0000000-0000-0000-0000-000000000000:123'),
+          'UUID with a non-hex digit'
         ).toBe(false)
       })
     })
@@ -107,7 +117,10 @@ describe('nodeIdentification', () => {
       })
 
       it('should return null for invalid formats', () => {
-        expect(parseNodeLocatorId('123:456')).toBeNull()
+        expect(
+          parseNodeLocatorId('123:456'),
+          'no UUID in the first part'
+        ).toBeNull()
         expect(parseNodeLocatorId(`${validUuid}:node:1`)).toBeNull()
         expect(parseNodeLocatorId('')).toBeNull()
       })

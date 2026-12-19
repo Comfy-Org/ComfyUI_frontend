@@ -889,13 +889,22 @@ describe('appModeStore', () => {
       await nextTick()
 
       expect(store.viewMode).toBe('app')
-      expect(store.displayViewMode).toBe('graph')
+      expect(
+        store.displayViewMode,
+        'a toggle mounted now renders the old order before animating'
+      ).toBe('graph')
 
       advanceFrame()
-      expect(store.displayViewMode).toBe('graph')
+      expect(
+        store.displayViewMode,
+        'the first frame only schedules the second'
+      ).toBe('graph')
 
       advanceFrame()
-      expect(store.displayViewMode).toBe('app')
+      expect(
+        store.displayViewMode,
+        'the second frame flips the displayed mode'
+      ).toBe('app')
     })
 
     it('cancels a stale frame chain so a rapid toggle has no transient flash', async () => {
@@ -908,7 +917,10 @@ describe('appModeStore', () => {
       await nextTick()
 
       advanceFrame()
-      expect(store.displayViewMode).toBe('graph')
+      expect(
+        store.displayViewMode,
+        "the first toggle's pending second frame was cancelled and cannot flip to app"
+      ).toBe('graph')
 
       advanceFrame()
       expect(store.displayViewMode).toBe('graph')

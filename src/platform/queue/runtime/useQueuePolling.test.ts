@@ -25,6 +25,13 @@ describe('useQueuePolling', () => {
     vi.mocked(store.update).mockResolvedValue(undefined)
   })
 
+  async function finishExternalUpdate() {
+    store.isLoading = true
+    await nextTick()
+    store.isLoading = false
+    await nextTick()
+  }
+
   it('does not call update on creation', () => {
     mountUseQueuePolling()
     expect(store.update).not.toHaveBeenCalled()
@@ -65,16 +72,16 @@ describe('useQueuePolling', () => {
     await vi.advanceTimersByTimeAsync(5_000)
     expect(store.update).not.toHaveBeenCalled()
 
-    store.isLoading = true
-    await nextTick()
-    store.isLoading = false
-    await nextTick()
+    await finishExternalUpdate()
 
     await vi.advanceTimersByTimeAsync(3_000)
-    expect(store.update).not.toHaveBeenCalled()
+    expect(
+      store.update,
+      'the reset timer does not fire at the original 8 s mark'
+    ).not.toHaveBeenCalled()
 
     await vi.advanceTimersByTimeAsync(5_000)
-    expect(store.update).toHaveBeenCalledOnce()
+    expect(store.update, 'fires 8 s after the reset').toHaveBeenCalledOnce()
   })
 
   it('applies exponential backoff on successive polls', async () => {
@@ -84,15 +91,15 @@ describe('useQueuePolling', () => {
     await vi.advanceTimersByTimeAsync(8_000)
     expect(store.update).toHaveBeenCalledTimes(1)
 
-    store.isLoading = true
-    await nextTick()
-    store.isLoading = false
-    await nextTick()
+    await finishExternalUpdate()
 
     await vi.advanceTimersByTimeAsync(11_000)
     expect(store.update).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(1_000)
-    expect(store.update).toHaveBeenCalledTimes(2)
+    expect(
+      store.update,
+      'the second poll comes 12 s (8 s x 1.5) after the first'
+    ).toHaveBeenCalledTimes(2)
   })
 
   it('skips poll when an update is already in-flight', async () => {
@@ -107,7 +114,10 @@ describe('useQueuePolling', () => {
     store.isLoading = false
 
     await vi.advanceTimersByTimeAsync(8_000)
-    expect(store.update).toHaveBeenCalledOnce()
+    expect(
+      store.update,
+      'polling resumes once the in-flight update completes'
+    ).toHaveBeenCalledOnce()
   })
 
   it('resets backoff when activeJobsCount changes', async () => {
@@ -117,10 +127,7 @@ describe('useQueuePolling', () => {
     await vi.advanceTimersByTimeAsync(8_000)
     expect(store.update).toHaveBeenCalledTimes(1)
 
-    store.isLoading = true
-    await nextTick()
-    store.isLoading = false
-    await nextTick()
+    await finishExternalUpdate()
 
     Object.assign(store, { activeJobsCount: 0 })
     await nextTick()
@@ -129,6 +136,9 @@ describe('useQueuePolling', () => {
 
     vi.mocked(store.update).mockClear()
     await vi.advanceTimersByTimeAsync(8_000)
-    expect(store.update).toHaveBeenCalledOnce()
+    expect(
+      store.update,
+      'the backoff is back to 8 s after the count changed'
+    ).toHaveBeenCalledOnce()
   })
 })

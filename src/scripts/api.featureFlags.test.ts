@@ -5,6 +5,8 @@ import { computed, nextTick } from 'vue'
 import { ComfyApi } from '@comfyorg/api-client/ComfyApi'
 import { api } from '@/scripts/api'
 
+const WEBSOCKET_OPEN = 1
+
 interface MockWebSocket {
   readyState: number
   send: Mock
@@ -20,7 +22,7 @@ describe('API Feature Flags', () => {
 
   beforeEach(() => {
     mockWebSocket = {
-      readyState: 1,
+      readyState: WEBSOCKET_OPEN,
       send: vi.fn(),
       close: vi.fn(),
       addEventListener: vi.fn(
@@ -416,6 +418,14 @@ describe('API Feature Flags', () => {
   })
 
   describe('progress_text binary message parsing', () => {
+    const PROGRESS_TEXT_EVENT_TYPE = 3
+
+    function advertiseClientSupportTheParserIgnores() {
+      vi.mocked(api.getClientFeatureFlags).mockReturnValue({
+        supports_progress_text_metadata: true
+      })
+    }
+
     function buildLegacyProgressText(
       nodeId: string,
       text: string
@@ -425,7 +435,7 @@ describe('API Feature Flags', () => {
       const textBytes = encoder.encode(text)
       const buf = new ArrayBuffer(4 + 4 + nodeIdBytes.length + textBytes.length)
       const view = new DataView(buf)
-      view.setUint32(0, 3)
+      view.setUint32(0, PROGRESS_TEXT_EVENT_TYPE)
       view.setUint32(4, nodeIdBytes.length)
       new Uint8Array(buf, 8, nodeIdBytes.length).set(nodeIdBytes)
       new Uint8Array(buf, 8 + nodeIdBytes.length, textBytes.length).set(
@@ -448,7 +458,7 @@ describe('API Feature Flags', () => {
       )
       const view = new DataView(buf)
       let offset = 0
-      view.setUint32(offset, 3)
+      view.setUint32(offset, PROGRESS_TEXT_EVENT_TYPE)
       offset += 4
       view.setUint32(offset, promptIdBytes.length)
       offset += 4
@@ -491,9 +501,7 @@ describe('API Feature Flags', () => {
     })
 
     it('should parse legacy format when server does not support progress_text_metadata', () => {
-      vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-        supports_progress_text_metadata: true
-      })
+      advertiseClientSupportTheParserIgnores()
       api.serverFeatureFlags.value = {}
 
       const msg = buildLegacyProgressText('42', 'Generating image...')
@@ -507,9 +515,7 @@ describe('API Feature Flags', () => {
     })
 
     it('should parse new format when server supports progress_text_metadata', () => {
-      vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-        supports_progress_text_metadata: true
-      })
+      advertiseClientSupportTheParserIgnores()
       api.serverFeatureFlags.value = {
         supports_progress_text_metadata: true
       }
@@ -526,9 +532,7 @@ describe('API Feature Flags', () => {
     })
 
     it('should not corrupt legacy messages when client advertises support but server does not', () => {
-      vi.mocked(api.getClientFeatureFlags).mockReturnValue({
-        supports_progress_text_metadata: true
-      })
+      advertiseClientSupportTheParserIgnores()
       api.serverFeatureFlags.value = {}
 
       const messages = [

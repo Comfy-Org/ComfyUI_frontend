@@ -78,7 +78,10 @@ describe('useFloatWidget', () => {
       widget.options.round = 0.1
 
       onFloatValueChange.call(widget, 1.35)
-      expect(widget.value).toBeCloseTo(1.4, 10)
+      expect(
+        widget.value,
+        'without Number.EPSILON, 1.35 / 0.1 is 13.499999999999998 and rounds to 1.3'
+      ).toBeCloseTo(1.4, 10)
 
       onFloatValueChange.call(widget, 2.95)
       expect(widget.value).toBeCloseTo(3, 10)

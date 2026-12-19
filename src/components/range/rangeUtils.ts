@@ -2,8 +2,15 @@ import { clamp } from 'es-toolkit'
 
 import type { RangeValue } from '@comfyorg/graph-model/widgets'
 
+const MIN_POSITION_WITH_FINITE_GAMMA = 0.001
+const MAX_POSITION_WITH_NONZERO_GAMMA = 0.999
+
 export function positionToGamma(position: number): number {
-  const clamped = clamp(position, 0.001, 0.999)
+  const clamped = clamp(
+    position,
+    MIN_POSITION_WITH_FINITE_GAMMA,
+    MAX_POSITION_WITH_NONZERO_GAMMA
+  )
   return -Math.log2(clamped)
 }
 

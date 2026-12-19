@@ -33,7 +33,7 @@ vi.mock<unknown>(import('./locales/en/main.json'), () => ({
 }))
 const enNodeDefsMock = vi.hoisted<Record<string, unknown>>(() => ({}))
 
-function restoreEnNodeDefsMock() {
+function undoI18nMergesIntoEnNodeDefsMock() {
   for (const key of Object.keys(enNodeDefsMock)) {
     delete enNodeDefsMock[key]
   }
@@ -82,7 +82,7 @@ vi.mock<unknown>(import('./locales/zh/settings.json'), () => ({
 
 describe('i18n', () => {
   beforeEach(async () => {
-    restoreEnNodeDefsMock()
+    undoI18nMergesIntoEnNodeDefsMock()
     vi.resetModules()
     await importI18nModule()
   })
@@ -190,7 +190,7 @@ describe('i18n', () => {
       expect(zhMessages.customPlugin).toEqual({ name: '简单使用' })
     })
 
-    it('should handle calling mergeCustomNodesI18n multiple times', async () => {
+    it('replaces earlier custom node data on each mergeCustomNodesI18n call', async () => {
       vi.resetModules()
       await importI18nModule()
 
@@ -520,7 +520,10 @@ describe('i18n', () => {
     it('resolves shipped variants and sets the active locale', async () => {
       expect(await setActiveLocale('pt-BR')).toBe('pt-BR')
       expect(i18n.global.locale.value).toBe('pt-BR')
-      expect(await setActiveLocale('pt')).toBe('en')
+      expect(
+        await setActiveLocale('pt'),
+        'pt is not shipped, and pt-BR must not be promoted as its base match'
+      ).toBe('en')
     })
 
     it('honors prioritized navigator.languages', async () => {

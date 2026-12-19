@@ -203,7 +203,10 @@ describe('getExecutionContext', () => {
 
       const context = getExecutionContext()
 
-      expect(context.is_template).toBe(true)
+      expect(
+        context.is_template,
+        'filename drops the whole ".app.json", so the template name must come from fullFilename'
+      ).toBe(true)
       expect(context.workflow_name).toBe('templates-qwen_multiangle.app')
     })
 

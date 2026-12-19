@@ -581,7 +581,10 @@ describe('executionErrorUtil', () => {
           extra_info: {}
         }
       ]
-      expect(isValueStillOutOfRange(15, errors, { min: 1, max: 10 })).toBe(true)
+      expect(
+        isValueStillOutOfRange(15, errors, { min: 1, max: 10 }),
+        'a value above max still violates the max error'
+      ).toBe(true)
     })
 
     it('should return false if both max and min errors exist but value is in range', () => {

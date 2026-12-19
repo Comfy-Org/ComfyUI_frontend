@@ -49,7 +49,10 @@ describe('unit test network guard', () => {
   it('delegates non-http schemes to the real fetch', async () => {
     const response = await fetch('data:text/plain,delegated')
 
-    expect(await response.text()).toBe('delegated')
+    expect(
+      await response.text(),
+      'the guard blocks only http(s); a data: URL round-trips its body only through the real fetch'
+    ).toBe('delegated')
   })
 
   it('restores the guard when the automatic reset clears a configured fetch', async () => {

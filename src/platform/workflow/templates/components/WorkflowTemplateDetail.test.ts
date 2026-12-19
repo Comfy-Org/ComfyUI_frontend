@@ -2,22 +2,14 @@ import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { defineComponent } from 'vue'
 import { describe, expect, it } from 'vitest'
-import { createI18n } from 'vue-i18n'
 
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type {
   TemplateDetailGroup,
   TemplateAssetSetup
 } from '@/platform/workflow/templates/types/templateDetail'
+import { testI18n } from '@/utils/__tests__/testI18n'
 
 import WorkflowTemplateDetail from './WorkflowTemplateDetail.vue'
-
-const i18n = createI18n({
-  legacy: false,
-  locale: 'en',
-  messages: { en: enMessages },
-  escapeParameter: true
-})
 
 const groups = [
   {
@@ -67,7 +59,7 @@ function renderDetail({
     slots: {
       preview: '<img src="/thumbnail.webp" alt="Wan 2.2 workflow preview" />'
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [testI18n] }
   })
 }
 
@@ -127,7 +119,7 @@ describe('WorkflowTemplateDetail', () => {
         />
       `
     })
-    render(FocusHarness, { global: { plugins: [i18n] } })
+    render(FocusHarness, { global: { plugins: [testI18n] } })
 
     await user.click(screen.getByRole('button', { name: 'Focus detail' }))
 

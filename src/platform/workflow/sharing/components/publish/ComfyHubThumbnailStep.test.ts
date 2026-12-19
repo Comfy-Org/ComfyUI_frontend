@@ -102,7 +102,10 @@ describe('ComfyHubThumbnailStep', () => {
 
     expect(onUpdateThumbnailType).toHaveBeenCalledWith('video')
     expect(onUpdateThumbnailFile).toHaveBeenCalledWith(null)
-    expect(onUpdateThumbnailUrl).not.toHaveBeenCalled()
+    expect(
+      onUpdateThumbnailUrl,
+      'the existing URL survives so toggling back restores the preview'
+    ).not.toHaveBeenCalled()
   })
 
   it('keeps restored comparison URLs when switching away from the comparison type', async () => {
@@ -133,8 +136,14 @@ describe('ComfyHubThumbnailStep', () => {
     expect(onUpdateThumbnailType).toHaveBeenCalledWith('image')
     expect(onUpdateComparisonBeforeFile).toHaveBeenCalledWith(null)
     expect(onUpdateComparisonAfterFile).toHaveBeenCalledWith(null)
-    expect(onUpdateThumbnailUrl).not.toHaveBeenCalled()
-    expect(onUpdateComparisonAfterUrl).not.toHaveBeenCalled()
+    expect(
+      onUpdateThumbnailUrl,
+      'the restored before URL survives so switching back restores it'
+    ).not.toHaveBeenCalled()
+    expect(
+      onUpdateComparisonAfterUrl,
+      'the restored after URL survives so switching back restores it'
+    ).not.toHaveBeenCalled()
   })
 
   it('renders a restored GIF thumbnail as an image, not a video', () => {

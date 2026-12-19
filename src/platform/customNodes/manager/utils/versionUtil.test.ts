@@ -166,7 +166,7 @@ describe('versionUtil', () => {
         expect(result).toBeNull()
       })
 
-      it('should handle versions with pre-release tags', () => {
+      it('lets a pre-release satisfy its own pre-release range but not the stable range', () => {
         const result = checkVersionCompatibility(
           'comfyui_version',
           '1.0.0-alpha',
@@ -179,11 +179,13 @@ describe('versionUtil', () => {
           '1.0.0-alpha',
           '>=1.0.0'
         )
-        expect(result2).toEqual({
-          type: 'comfyui_version',
-          current_value: '1.0.0-alpha',
-          required_value: '>=1.0.0'
-        })
+        expect(result2, 'a pre-release sorts below its stable release').toEqual(
+          {
+            type: 'comfyui_version',
+            current_value: '1.0.0-alpha',
+            required_value: '>=1.0.0'
+          }
+        )
       })
 
       it('should handle versions with build metadata', () => {

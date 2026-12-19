@@ -70,7 +70,8 @@ describe('waitForTarget', () => {
   }
 
   function pollScheduled() {
-    return vi.getTimerCount() > 1
+    const callerTimeoutTimers = 1
+    return vi.getTimerCount() > callerTimeoutTimers
   }
 
   it('resolves true immediately when a laid-out target is already mounted', async () => {

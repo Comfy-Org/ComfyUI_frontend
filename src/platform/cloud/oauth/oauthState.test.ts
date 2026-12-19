@@ -34,7 +34,7 @@ describe('oauthState', () => {
     expect(getOAuthRequestId()).toBeNull()
   })
 
-  it('preserves a stored id when the query has no oauth_request_id key', () => {
+  it('preserves a stored id when the query has no oauth_request_id key, as on the social-login return to /login', () => {
     sessionStorage.setItem(
       'Comfy.OAuthRequestId',
       '550e8400-e29b-41d4-a716-446655440000'

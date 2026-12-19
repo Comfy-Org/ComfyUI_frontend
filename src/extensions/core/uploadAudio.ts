@@ -39,6 +39,12 @@ function updateUIWidget(
   else audioUIWidget.element.classList.add('empty-audio-widget')
 }
 
+function stopRecorderThatMayNeverHaveStarted(recorder: MediaRecorder) {
+  try {
+    recorder.stop()
+  } catch {}
+}
+
 function appendWidgetValue(widget: IStringWidget, path: string) {
   const values = widget.options.values
   if (values && !values.includes(path)) values.push(path)
@@ -351,11 +357,7 @@ export const recordAudioExtension: ComfyExtension = {
           })
           useToast().warning(t('g.recordingFailedToStart'))
 
-          if (mediaRecorder) {
-            try {
-              mediaRecorder.stop()
-            } catch {}
-          }
+          if (mediaRecorder) stopRecorderThatMayNeverHaveStarted(mediaRecorder)
           mediaRecorder = null
           useAudioService().stopAllTracks(currentStream)
           currentStream = null

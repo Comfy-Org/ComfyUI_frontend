@@ -37,9 +37,11 @@ import NodeSlots from './NodeSlots.vue'
 
 const toVueNodeId = (id: string | number): VueNodeId => toNodeId(id)
 
+const ROOT_GRAPH_ID_WITH_NULL_SUBGRAPH = ''
+
 const makeNodeData = (overrides: Partial<NodeState> = {}): NodeState => ({
   id: toNodeId('123'),
-  graphId: '',
+  graphId: ROOT_GRAPH_ID_WITH_NULL_SUBGRAPH,
   title: 'Test Node',
   type: 'TestType',
   mode: 0,

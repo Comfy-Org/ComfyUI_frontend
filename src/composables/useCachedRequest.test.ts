@@ -140,7 +140,10 @@ describe('useCachedRequest', () => {
     expect(abortSpy).toHaveBeenCalled()
 
     const result = await promise
-    expect(result).toEqual({ data: 'Result for {"id":1}' })
+    expect(
+      result,
+      'the mocked AbortController does not abort, so the request still resolves'
+    ).toEqual({ data: 'Result for {"id":1}' })
   })
 
   it('should clear the cache when clear is called', async () => {

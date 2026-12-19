@@ -13,6 +13,18 @@ import type {
 import { readFileAsArrayBuffer } from '@/utils/fileUtil'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 
+const NULL_TERMINATOR_BYTES = 1
+const CONSTRUCTION_METHOD_BYTES = 2
+const FULL_BOX_VERSION_AND_FLAGS_BYTES = 4
+const EXIF_ASCII_TYPE = 2
+const BIG_ENDIAN_TIFF_HEADER = [0x4d, 0x4d, 0x00, 0x2a]
+const LITTLE_ENDIAN_TIFF_HEADER = [0x49, 0x49, 0x2a, 0x00]
+
+const isTiffHeaderAt = (data: Uint8Array, offset: number): boolean =>
+  [BIG_ENDIAN_TIFF_HEADER, LITTLE_ENDIAN_TIFF_HEADER].some((header) =>
+    header.every((byte, i) => data[offset + i] === byte)
+  )
+
 const readNullTerminatedString = (
   dataView: DataView,
   start: number,
@@ -25,7 +37,7 @@ const readNullTerminatedString = (
   const str = new TextDecoder('utf-8').decode(
     new Uint8Array(dataView.buffer, dataView.byteOffset + start, length)
   )
-  return { str, length: length + 1 }
+  return { str, length: length + NULL_TERMINATOR_BYTES }
 }
 
 const parseInfeBox = (dataView: DataView, start: number): AvifInfeBox => {
@@ -146,7 +158,7 @@ const parseIlocBox = (
     offset += version < 2 ? 2 : 4
 
     if (version === 1 || version === 2) {
-      offset += 2
+      offset += CONSTRUCTION_METHOD_BYTES
     }
 
     const data_reference_index = dataView.getUint16(offset)
@@ -231,7 +243,7 @@ function parseAvifMetadata(buffer: ArrayBuffer): ComfyMetadata {
   const metaBox = findBox(dataView, 0, dataView.byteLength, 'meta')
   if (!metaBox) return {}
 
-  const metaBoxContentStart = metaBox.start + 4
+  const metaBoxContentStart = metaBox.start + FULL_BOX_VERSION_AND_FLAGS_BYTES
 
   const iinfBoxRange = findBox(
     dataView,
@@ -264,16 +276,7 @@ function parseAvifMetadata(buffer: ArrayBuffer): ComfyMetadata {
 
   let tiffHeaderOffset = -1
   for (let i = 0; i < itemData.length - 4; i++) {
-    if (
-      (itemData[i] === 0x4d &&
-        itemData[i + 1] === 0x4d &&
-        itemData[i + 2] === 0x00 &&
-        itemData[i + 3] === 0x2a) ||
-      (itemData[i] === 0x49 &&
-        itemData[i + 1] === 0x49 &&
-        itemData[i + 2] === 0x2a &&
-        itemData[i + 3] === 0x00)
-    ) {
+    if (isTiffHeaderAt(itemData, i)) {
       tiffHeaderOffset = i
       break
     }
@@ -364,7 +367,7 @@ function parseExifData(exifData: Uint8Array) {
       const valueOffset = readInt(entryOffset + 8, isLittleEndian, 4)
 
       let value
-      if (type === 2) {
+      if (type === EXIF_ASCII_TYPE) {
         value = new TextDecoder('utf-8').decode(
           exifData.subarray(valueOffset, valueOffset + numValues - 1)
         )

@@ -531,7 +531,7 @@ describe('useModelStore', () => {
       expect(folder!.models['0/older.safetensors']).toBeUndefined()
     })
 
-    it('discards a refresh that raced a structure rebuild started earlier', async () => {
+    it('discards a refresh that raced a structure rebuild started earlier, which a request-id check alone misses', async () => {
       enableMocks()
       store = useModelStore()
       await store.loadModelFolders()
@@ -625,7 +625,10 @@ describe('useModelStore', () => {
       const folder = store.modelFolders.find(
         (f) => f.directory === 'checkpoints'
       )
-      expect(folder!.state).toBe(ResourceState.Loaded)
+      expect(
+        folder!.state,
+        'the rebuilt folder is re-loaded, not left uninitialized while the original request finishes into a detached folder'
+      ).toBe(ResourceState.Loaded)
 
       resolveEager([{ name: 'detached.safetensors', pathIndex: 0 }])
       await eagerLoad
@@ -674,8 +677,14 @@ describe('useModelStore', () => {
       await getScanCallback()()
       await flushScanReload()
 
-      expect(assetService.invalidateModelBuckets).toHaveBeenCalled()
-      expect(api.getModelFolders).not.toHaveBeenCalled()
+      expect(
+        assetService.invalidateModelBuckets,
+        'the bucket cache is still dropped so the first read is fresh'
+      ).toHaveBeenCalled()
+      expect(
+        api.getModelFolders,
+        'no background walk runs for an unopened library'
+      ).not.toHaveBeenCalled()
     })
 
     it('logs instead of rejecting when the post-scan reload fails', async () => {
@@ -872,7 +881,10 @@ describe('useModelStore', () => {
       expect(store.visibleModelFolders.map((f) => f.directory)).toEqual([
         'checkpoints'
       ])
-      expect(store.modelFolders).toHaveLength(2)
+      expect(
+        store.modelFolders,
+        'the full folder list stays untouched for consumers that need it'
+      ).toHaveLength(2)
     })
 
     it('keeps all registered folders visible on the legacy path', async () => {

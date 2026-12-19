@@ -17,16 +17,14 @@ export function useTerminal(element: Ref<HTMLElement | undefined>) {
   )
   terminal.loadAddon(fitAddon)
 
-  terminal.attachCustomKeyEventHandler((event) => {
-    if (
-      event.type === 'keydown' &&
-      (event.ctrlKey || event.metaKey) &&
-      ((event.key === 'c' && terminal.hasSelection()) || event.key === 'v')
-    ) {
-      return false
-    }
-    return true
-  })
+  const isCopyOrPasteLeftToBrowser = (event: KeyboardEvent) =>
+    event.type === 'keydown' &&
+    (event.ctrlKey || event.metaKey) &&
+    ((event.key === 'c' && terminal.hasSelection()) || event.key === 'v')
+
+  terminal.attachCustomKeyEventHandler(
+    (event) => !isCopyOrPasteLeftToBrowser(event)
+  )
 
   onMounted(async () => {
     if (element.value) {

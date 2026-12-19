@@ -20,29 +20,29 @@ describe('ServerFact', () => {
     const { invite, manage, local, cloud } = gateInputs(true, false)
 
     // @ts-expect-error
-    const orLocal: InviteGate = invite || local
+    const localFlagGrantsFact: InviteGate = invite || local
     // @ts-expect-error
-    const andFact: InviteGate = invite && manage
+    const otherFactDecidesToo: InviteGate = invite && manage
     // @ts-expect-error
-    const byBuild: InviteGate = cloud ? invite : local
+    const buildPicksAnswer: InviteGate = cloud ? invite : local
     // @ts-expect-error
-    const andLocal: InviteGate = invite && !local
+    const narrowedOutsideNarrowServerFact: InviteGate = invite && !local
     // @ts-expect-error
-    const negated: InviteGate = !invite
+    const negationAsksAnotherQuestion: InviteGate = !invite
     // @ts-expect-error
-    const plain: InviteGate = local
+    const plainBooleanIsNoFact: InviteGate = local
     // @ts-expect-error
-    const otherField: InviteGate = manage
+    const otherFieldAnswers: InviteGate = manage
 
-    expect([orLocal, andFact, byBuild, andLocal, negated, plain]).toEqual([
-      true,
-      false,
-      true,
-      false,
-      false,
-      true
-    ])
-    expect(otherField).toBe(false)
+    expect([
+      localFlagGrantsFact,
+      otherFactDecidesToo,
+      buildPicksAnswer,
+      narrowedOutsideNarrowServerFact,
+      negationAsksAnotherQuestion,
+      plainBooleanIsNoFact
+    ]).toEqual([true, false, true, false, false, true])
+    expect(otherFieldAnswers).toBe(false)
   })
 
   it.for([
@@ -67,10 +67,10 @@ describe('ServerFact', () => {
     const unplaced = pendingServerFact('BE-123', local)
 
     // @ts-expect-error
-    const late: InviteGate = unplaced
+    const gateFilledAfterTheBridge: InviteGate = unplaced
 
     expect(bridged).toBe(true)
-    expect(late).toBe(true)
+    expect(gateFilledAfterTheBridge).toBe(true)
   })
 
   it('reads as the value it carries', () => {

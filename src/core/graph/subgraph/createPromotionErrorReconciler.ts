@@ -34,7 +34,7 @@ export function createPromotionErrorReconciler({
   const subscriptions = new Map<Subgraph, Subscription>()
   const attachedHosts = new WeakSet<LGraphNode>()
 
-  const reconcile = (subgraphNode: SubgraphNode) => {
+  const reconcileOnceOwnershipSettles = (subgraphNode: SubgraphNode) => {
     queueMicrotask(() => {
       dropOutOfScope()
       rescanHost(subgraphNode)
@@ -47,12 +47,12 @@ export function createPromotionErrorReconciler({
     ) => {
       const { subgraphNode, widget } = event.detail
       removeHostWidgetCandidate(subgraphNode, widget.name)
-      reconcile(subgraphNode)
+      reconcileOnceOwnershipSettles(subgraphNode)
     }
     const onPromoted = (
       event: CustomEvent<SubgraphEventMap['widget-promoted']>
     ) => {
-      reconcile(event.detail.subgraphNode)
+      reconcileOnceOwnershipSettles(event.detail.subgraphNode)
     }
 
     subgraph.events.addEventListener('widget-demoted', onDemoted)

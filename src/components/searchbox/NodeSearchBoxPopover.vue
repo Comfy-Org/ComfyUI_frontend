@@ -113,12 +113,12 @@ const filterVisible = ref(false)
 const hoveredNodeDef = ref<ComfyNodeDefImpl | null>(null)
 const { width: windowWidth } = useWindowSize()
 const { x: pointerX, y: pointerY, pointerType } = usePointer()
-const MIN_WIDTH_FOR_PREVIEW = 1320
+const MIN_VIEWPORT_WIDTH_FOR_PREVIEW_BESIDE_DIALOG = 1320
 const enableNodePreview = computed(
   () =>
     useSearchBoxV2.value &&
     settingStore.get('Comfy.NodeSearchBoxImpl.NodePreview') &&
-    windowWidth.value >= MIN_WIDTH_FOR_PREVIEW
+    windowWidth.value >= MIN_VIEWPORT_WIDTH_FOR_PREVIEW_BESIDE_DIALOG
 )
 function getNewNodeLocation(): Point {
   return triggerEvent

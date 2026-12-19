@@ -85,7 +85,8 @@ export function bindMultilineTextareaWidget(
       const canScrollY = element.scrollHeight > element.clientHeight
       const isHorizontal = Math.abs(deltaX) > Math.abs(deltaY)
 
-      if (event.ctrlKey) {
+      const isPageZoomGesture = event.ctrlKey
+      if (isPageZoomGesture) {
         event.preventDefault()
         event.stopPropagation()
         useApp().canvas.processMouseWheel(event)

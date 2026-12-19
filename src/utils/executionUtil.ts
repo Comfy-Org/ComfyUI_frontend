@@ -48,16 +48,7 @@ export const graphToPrompt = async (
 ): Promise<{ workflow: ComfyWorkflowJSON; output: ComfyApiWorkflow }> => {
   const { sortNodes = false } = options
 
-  for (const node of graph.computeExecutionOrder(false)) {
-    const innerNodes = node.getInnerNodes
-      ? node.getInnerNodes(new Map())
-      : [node]
-    for (const innerNode of innerNodes) {
-      if (innerNode.isVirtualNode) {
-        innerNode.applyToGraph?.()
-      }
-    }
-  }
+  applyVirtualNodesToWidgetsBeforeQueueing(graph)
 
   const workflow = graph.serialize({ sortNodes })
 
@@ -159,6 +150,25 @@ export const graphToPrompt = async (
     }
   }
 
+  dropLinksFromOmittedNodes(output)
+
+  return { workflow: workflow as ComfyWorkflowJSON, output }
+}
+
+function applyVirtualNodesToWidgetsBeforeQueueing(graph: LGraph): void {
+  for (const node of graph.computeExecutionOrder(false)) {
+    const innerNodes = node.getInnerNodes
+      ? node.getInnerNodes(new Map())
+      : [node]
+    for (const innerNode of innerNodes) {
+      if (innerNode.isVirtualNode) {
+        innerNode.applyToGraph?.()
+      }
+    }
+  }
+}
+
+function dropLinksFromOmittedNodes(output: ComfyApiWorkflow): void {
   for (const { inputs } of Object.values(output)) {
     for (const [i, input] of Object.entries(inputs)) {
       if (
@@ -170,6 +180,4 @@ export const graphToPrompt = async (
       }
     }
   }
-
-  return { workflow: workflow as ComfyWorkflowJSON, output }
 }

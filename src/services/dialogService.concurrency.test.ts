@@ -10,7 +10,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
-function flushQueue() {
+function waitForAllPendingMicrotasks() {
   return new Promise((resolve) => setTimeout(resolve))
 }
 
@@ -34,7 +34,7 @@ describe('dialogService global prompt FIFO queue', { timeout: 30_000 }, () => {
     const first = service.confirm({ title: 'First', message: 'first?' })
     const second = service.confirm({ title: 'Second', message: 'second?' })
 
-    await flushQueue()
+    await waitForAllPendingMicrotasks()
 
     expect(
       dialogStore.dialogStack.filter((d) => d.key === 'global-prompt')
@@ -48,7 +48,7 @@ describe('dialogService global prompt FIFO queue', { timeout: 30_000 }, () => {
     dialogStore.closeDialog()
     await expect(first).resolves.toBe(true)
 
-    await flushQueue()
+    await waitForAllPendingMicrotasks()
 
     expect(dialogStore.dialogStack).toHaveLength(1)
     expect(dialogStore.dialogStack[0].title).toBe('Second')
@@ -75,14 +75,14 @@ describe('dialogService global prompt FIFO queue', { timeout: 30_000 }, () => {
       defaultValue: 'initial'
     })
 
-    await flushQueue()
+    await waitForAllPendingMicrotasks()
 
     expect(dialogStore.dialogStack[0].component).toBe(ConfirmationDialogContent)
 
     dialogStore.closeDialog()
     await expect(confirmResult).resolves.toBeNull()
 
-    await flushQueue()
+    await waitForAllPendingMicrotasks()
 
     expect(dialogStore.dialogStack).toHaveLength(1)
     const promptDialog = dialogStore.dialogStack[0]
@@ -104,12 +104,12 @@ describe('dialogService global prompt FIFO queue', { timeout: 30_000 }, () => {
     const first = service.confirm({ title: 'Escaped', message: 'close me' })
     const second = service.confirm({ title: 'Following', message: 'next up' })
 
-    await flushQueue()
+    await waitForAllPendingMicrotasks()
 
     dialogStore.closeDialog()
     await expect(first).resolves.toBeNull()
 
-    await flushQueue()
+    await waitForAllPendingMicrotasks()
 
     expect(dialogStore.dialogStack[0].title).toBe('Following')
 
@@ -128,21 +128,30 @@ describe('dialogService global prompt FIFO queue', { timeout: 30_000 }, () => {
     const first = service.confirm({ title: 'Evicted', message: 'gone?' })
     const second = service.confirm({ title: 'Following', message: 'next up' })
 
-    await flushQueue()
+    await waitForAllPendingMicrotasks()
 
     expect(dialogStore.dialogStack).toHaveLength(10)
-    expect(dialogStore.dialogStack[0].key).toBe('global-prompt')
+    expect(
+      dialogStore.dialogStack[0].key,
+      'equal priorities insert at the front, so the prompt shown after 9 fillers sits in the slot the 10-dialog cap evicts'
+    ).toBe('global-prompt')
 
     dialogStore.showDialog({ key: 'overflow', component: filler })
 
-    await expect(first).resolves.toBeNull()
+    await expect(
+      first,
+      'a prompt evicted by the cap settles as null instead of hanging'
+    ).resolves.toBeNull()
 
-    await flushQueue()
+    await waitForAllPendingMicrotasks()
 
     const promptDialog = dialogStore.dialogStack.find(
       (d) => d.key === 'global-prompt'
     )
-    expect(promptDialog?.title).toBe('Following')
+    expect(
+      promptDialog?.title,
+      'the eviction released the FIFO queue so the next confirm shows'
+    ).toBe('Following')
 
     dialogStore.closeDialog({ key: 'global-prompt' })
     await expect(second).resolves.toBeNull()

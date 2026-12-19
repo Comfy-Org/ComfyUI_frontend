@@ -51,9 +51,13 @@ function createMockGraph(nodes: MockNode[], extra: LGraphExtra = {}): LGraph {
   return graph
 }
 
+const TWO_NODE_LAYOUT_MIN_POS = 100
+const CREATE_BOUNDS_PADDING = 10
+const TWO_NODE_LAYOUT_ANCHOR = TWO_NODE_LAYOUT_MIN_POS - CREATE_BOUNDS_PADDING
+
 function twoNodeLayout(): MockNode[] {
   return [
-    createNode('1', 100, 100, 120, 80),
+    createNode('1', TWO_NODE_LAYOUT_MIN_POS, TWO_NODE_LAYOUT_MIN_POS, 120, 80),
     createNode('2', 320, 140, 100, 80)
   ]
 }
@@ -203,7 +207,7 @@ describe('ensureCorrectLayoutScale (legacy normalizer)', () => {
 
     ensureCorrectLayoutScale(undefined, graph)
 
-    const anchor = 90
+    const anchor = TWO_NODE_LAYOUT_ANCHOR
     const relative = 200 - anchor
     expect(reroute.pos[0]).toBeCloseTo(
       anchor + relative / RENDER_SCALE_FACTOR,
@@ -236,7 +240,7 @@ describe('ensureCorrectLayoutScale (legacy normalizer)', () => {
     )
     expect(boundsWrites).toHaveLength(1)
 
-    const anchor = 90
+    const anchor = TWO_NODE_LAYOUT_ANCHOR
     const relative = 150 - anchor
     const layout = layoutStore.getGroupLayout(graph.id, toGroupId(810))
     expect(layout?.position.x).toBeCloseTo(

@@ -31,13 +31,13 @@ import { mergeIfValid } from './widgetInputs'
 
 export type ConvertToNodesResult = ReturnType<typeof expandLegacyGroup>
 
-const GROUP = Symbol()
+const GROUP_NODE_MARKER = Symbol()
 
 function markGroupNodeType(typeName: string, config: GroupNodeConfig): void {
   const ctor = LiteGraph.registered_node_types[typeName] as
     | LGraphNodeConstructor
     | undefined
-  if (ctor?.nodeData) ctor.nodeData[GROUP] = config
+  if (ctor?.nodeData) ctor.nodeData[GROUP_NODE_MARKER] = config
 }
 
 export type GroupNodeLink = [
@@ -280,7 +280,9 @@ export class GroupNodeConfig {
       return def
     } else if (node.type === 'Reroute') {
       const linksTo = this.linksTo[nodeIndex]
-      if (linksTo && linksFrom && !this.externalFrom[nodeIndex]?.[0]) {
+      const usedOnlyInternally =
+        linksTo && linksFrom && !this.externalFrom[nodeIndex]?.[0]
+      if (usedOnlyInternally) {
         return null
       }
 
@@ -653,11 +655,11 @@ export class GroupNodeConfig {
     const defOutput = def.output ?? []
     for (let outputId = 0; outputId < defOutput.length; outputId++) {
       const linksFrom = this.linksFrom[nodeIndex]
-      const hasLink =
+      const linkedInternally =
         linksFrom?.[outputId] && !this.externalFrom[nodeIndex]?.[outputId]
       const outputConfig = this.nodeData.config?.[node.index ?? -1]
       const customConfig = outputConfig?.output?.[outputId]
-      const visible = customConfig?.visible ?? !hasLink
+      const visible = customConfig?.visible ?? !linkedInternally
       this.outputVisibility.push(visible)
       if (!visible) {
         continue
@@ -735,7 +737,7 @@ export class GroupNodeConfig {
         const registeredGroupType = LiteGraph.registered_node_types[
           groupType
         ] as LGraphNodeConstructor | undefined
-        if (registeredGroupType?.nodeData?.[GROUP]) {
+        if (registeredGroupType?.nodeData?.[GROUP_NODE_MARKER]) {
           LiteGraph.unregisterNodeType(groupType)
           useNodeDefStore().removeNodeDef(groupType)
         }
@@ -972,12 +974,16 @@ export class GroupNodeHandler {
   }
 
   static getHandler(node: LGraphNode): GroupNodeHandler | undefined {
-    const cached = (node as LGraphNode & { [GROUP]?: GroupNodeHandler })[GROUP]
+    const cached = (
+      node as LGraphNode & { [GROUP_NODE_MARKER]?: GroupNodeHandler }
+    )[GROUP_NODE_MARKER]
     if (cached) return cached
     const groupData = groupConfigOf(node)
     if (!groupData) return undefined
     const handler = new GroupNodeHandler(node, groupData)
-    ;(node as LGraphNode & { [GROUP]: GroupNodeHandler })[GROUP] = handler
+    ;(node as LGraphNode & { [GROUP_NODE_MARKER]: GroupNodeHandler })[
+      GROUP_NODE_MARKER
+    ] = handler
     return handler
   }
 
@@ -987,7 +993,7 @@ export class GroupNodeHandler {
 }
 
 function groupConfigOf(node: LGraphNode): GroupNodeConfig | undefined {
-  const config = node.constructor.nodeData?.[GROUP]
+  const config = node.constructor.nodeData?.[GROUP_NODE_MARKER]
   return config instanceof GroupNodeConfig ? config : undefined
 }
 

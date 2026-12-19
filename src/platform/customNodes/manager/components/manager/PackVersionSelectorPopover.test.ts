@@ -241,7 +241,8 @@ describe('PackVersionSelectorPopover', () => {
     expect(screen.getByText('0.9.0')).toBeInTheDocument()
     expect(screen.getByText('0.8.0')).toBeInTheDocument()
     expect(
-      screen.queryByRole('option', { name: `${VERIFIED} 1.0.0` })
+      screen.queryByRole('option', { name: `${VERIFIED} 1.0.0` }),
+      'the latest version appears only inside the Latest label, not as a duplicate option'
     ).not.toBeInTheDocument()
   })
 

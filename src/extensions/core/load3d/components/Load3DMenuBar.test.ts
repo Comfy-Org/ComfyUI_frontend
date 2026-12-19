@@ -192,8 +192,12 @@ describe('Load3DMenuBar', () => {
     const { user } = renderMenuBar({ onToggleGizmo, onSetGizmoMode })
 
     await selectCategory(user, 'Gizmo')
-    const gizmoButtons = screen.getAllByRole('button', { name: 'Gizmo' })
-    await user.click(gizmoButtons[gizmoButtons.length - 1])
+    const gizmoChipAndEnableToggle = screen.getAllByRole('button', {
+      name: 'Gizmo'
+    })
+    const gizmoEnableToggle =
+      gizmoChipAndEnableToggle[gizmoChipAndEnableToggle.length - 1]
+    await user.click(gizmoEnableToggle)
     expect(onToggleGizmo).toHaveBeenCalledWith(true)
 
     await user.click(screen.getByRole('button', { name: 'Rotate' }))

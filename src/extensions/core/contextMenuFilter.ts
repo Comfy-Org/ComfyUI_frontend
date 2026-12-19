@@ -17,7 +17,8 @@ function addFilter(
   values: readonly (string | IContextMenuValue | null)[],
   options: IContextMenuOptions = {}
 ): ContextMenu {
-  if (options.className === 'dark' && values.length > 4) {
+  const isComboMenu = options.className === 'dark'
+  if (isComboMenu && values.length > 4) {
     const filter = document.createElement('input')
     filter.classList.add('comfy-context-menu-filter')
     filter.placeholder = 'Filter list'

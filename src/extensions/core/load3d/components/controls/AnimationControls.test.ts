@@ -6,6 +6,8 @@ import { createI18n } from 'vue-i18n'
 
 import AnimationControls from '@/extensions/core/load3d/components/controls/AnimationControls.vue'
 
+const HALFWAY_PROGRESS_PERCENT = 50
+
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
@@ -145,7 +147,7 @@ describe('AnimationControls', () => {
     renderComponent({
       animations: [{ name: 'idle', index: 0 }],
       animationDuration: 30,
-      animationProgress: 50
+      animationProgress: HALFWAY_PROGRESS_PERCENT
     })
 
     expect(screen.getByText('15.0s / 30.0s')).toBeInTheDocument()
@@ -155,7 +157,7 @@ describe('AnimationControls', () => {
     renderComponent({
       animations: [{ name: 'idle', index: 0 }],
       animationDuration: 90,
-      animationProgress: 50
+      animationProgress: HALFWAY_PROGRESS_PERCENT
     })
 
     expect(screen.getByText('45.0s / 1:30.0')).toBeInTheDocument()

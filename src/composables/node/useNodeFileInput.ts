@@ -10,6 +10,10 @@ interface FileInputOptions {
   onSelect: (files: File[]) => void
 }
 
+function allowReselectingSameFile(input: HTMLInputElement) {
+  input.value = ''
+}
+
 export function useNodeFileInput(node: LGraphNode, options: FileInputOptions) {
   const {
     accept,
@@ -28,7 +32,7 @@ export function useNodeFileInput(node: LGraphNode, options: FileInputOptions) {
       ? Array.from(fileInput.files)
       : []
     const [files, rejectedFiles] = partition(selectedFiles, fileFilter)
-    if (fileInput) fileInput.value = ''
+    if (fileInput) allowReselectingSameFile(fileInput)
     if (rejectedFiles.length) options.onReject?.(rejectedFiles)
     if (files.length) onSelect(files)
   }

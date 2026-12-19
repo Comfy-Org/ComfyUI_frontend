@@ -129,7 +129,7 @@ describe('useReleaseStore', () => {
       expect(store.recentReleases).toEqual(releases.slice(0, 3))
     })
 
-    it('should show update button (shouldShowUpdateButton)', () => {
+    it('should show update button when a newer version is available', () => {
       const store = useReleaseStore()
       vi.mocked(compare).mockReturnValue(1)
 
@@ -137,7 +137,7 @@ describe('useReleaseStore', () => {
       expect(store.shouldShowUpdateButton).toBe(true)
     })
 
-    it('should not show update button when no new version', () => {
+    it('should not show update button when the current version is newer', () => {
       const store = useReleaseStore()
       vi.mocked(compare).mockReturnValue(-1)
 
@@ -672,7 +672,10 @@ describe('useReleaseStore', () => {
 
       await Promise.all([promise1, promise2])
 
-      expect(releaseService.getReleases).toHaveBeenCalledTimes(1)
+      expect(
+        releaseService.getReleases,
+        'the loading check skips the second call while the first is in flight'
+      ).toHaveBeenCalledTimes(1)
     })
   })
 

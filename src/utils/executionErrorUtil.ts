@@ -264,14 +264,20 @@ export function isNodeLevelValidationError(
 
 export function isValueStillOutOfRange(
   value: number,
-  errors: NodeError['errors'],
-  options: { min?: number; max?: number }
+  targetWidgetErrors: NodeError['errors'],
+  widgetBounds: { min?: number; max?: number }
 ): boolean {
-  const hasMaxError = errors.some((e) => e.type === 'value_bigger_than_max')
-  const hasMinError = errors.some((e) => e.type === 'value_smaller_than_min')
+  const hasMaxError = targetWidgetErrors.some(
+    (e) => e.type === 'value_bigger_than_max'
+  )
+  const hasMinError = targetWidgetErrors.some(
+    (e) => e.type === 'value_smaller_than_min'
+  )
 
   return (
-    (hasMaxError && (options.max === undefined || value > options.max)) ||
-    (hasMinError && (options.min === undefined || value < options.min))
+    (hasMaxError &&
+      (widgetBounds.max === undefined || value > widgetBounds.max)) ||
+    (hasMinError &&
+      (widgetBounds.min === undefined || value < widgetBounds.min))
   )
 }

@@ -77,7 +77,10 @@ describe('useAssetBrowser - filter tab switching perf (FE-229)', () => {
     const switchCalls = filenameSpy.mock.calls.length - baselineCalls
 
     const budget = ASSET_COUNT * 2
-    expect(switchCalls).toBeLessThanOrEqual(budget)
+    expect(
+      switchCalls,
+      'memoized per asset, no asset is transformed twice; re-transforming on every switch would cost about 4x ASSET_COUNT'
+    ).toBeLessThanOrEqual(budget)
   })
 
   it('returns identical display item references for unchanged assets across tab switches', async () => {
@@ -102,6 +105,9 @@ describe('useAssetBrowser - filter tab switching perf (FE-229)', () => {
       (item) => firstAllSnapshot.get(item.id) === item
     ).length
 
-    expect(reusedReferences).toBe(ASSET_COUNT)
+    expect(
+      reusedReferences,
+      'fresh display objects would make AssetGrid and AssetCard re-render every card'
+    ).toBe(ASSET_COUNT)
   })
 })

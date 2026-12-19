@@ -85,14 +85,18 @@ describe('WorkflowActionsDropdown', () => {
     renderDropdown()
 
     const active = screen.getByRole('button', { name: /workflow actions/ })
-    expect(active).toHaveAttribute('aria-label', 'Graph mode, workflow actions')
+    expect(
+      active,
+      'label-in-name: the visible "Graph" label must stay in the accessible name'
+    ).toHaveAttribute('aria-label', 'Graph mode, workflow actions')
   })
 
   it('labels the inactive segment with its switch action only', () => {
     renderDropdown()
 
     expect(
-      screen.getByRole('button', { name: 'Enter app mode' })
+      screen.getByRole('button', { name: 'Enter app mode' }),
+      'an exact name match rules out a "mode, workflow actions" suffix'
     ).toBeInTheDocument()
   })
 
@@ -143,7 +147,8 @@ describe('WorkflowActionsDropdown', () => {
       }
     )
     expect(
-      screen.getByRole('button', { name: /workflow actions/ })
+      screen.getByRole('button', { name: /workflow actions/ }),
+      'the switch must not also open the menu'
     ).toHaveAttribute('aria-expanded', 'false')
     expect(useTelemetry()?.trackUiButtonClicked).not.toHaveBeenCalled()
   })
@@ -207,7 +212,8 @@ describe('WorkflowActionsDropdown', () => {
       }
     )
     expect(
-      screen.getByRole('button', { name: /workflow actions/ })
+      screen.getByRole('button', { name: /workflow actions/ }),
+      'the keydown must not reach the trigger and open the menu'
     ).toHaveAttribute('aria-expanded', 'false')
     expect(useTelemetry()?.trackUiButtonClicked).not.toHaveBeenCalled()
   })
@@ -222,8 +228,14 @@ describe('WorkflowActionsDropdown', () => {
     await user.keyboard('r{Enter}')
     document.removeEventListener('keydown', recordKey)
 
-    expect(bubbledKeys).toContain('r')
-    expect(bubbledKeys).not.toContain('Enter')
+    expect(
+      bubbledKeys,
+      'app-level keybindings rely on keydowns bubbling'
+    ).toContain('r')
+    expect(
+      bubbledKeys,
+      'only the keys that would open the reka trigger may be stopped'
+    ).not.toContain('Enter')
   })
 
   it('opens the menu when the active segment is activated by keyboard', async () => {
@@ -253,7 +265,8 @@ describe('WorkflowActionsDropdown', () => {
     screen.getByRole('group', { name: 'Workflow actions' }).focus()
 
     expect(
-      screen.getByRole('button', { name: /workflow actions/ })
+      screen.getByRole('button', { name: /workflow actions/ }),
+      'reka returns focus to the group when the menu closes, so the group hands it to an interactive segment'
     ).toHaveFocus()
   })
 

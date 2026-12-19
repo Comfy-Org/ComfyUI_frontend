@@ -173,6 +173,8 @@ const popoverFocused = ref(false)
 const popoverClicked = ref(false)
 const workflowThumbnail = useWorkflowThumbnail()
 
+const AUTOSAVE_DELAY_TOO_LONG_TO_HIDE_UNSAVED_MS = 3000
+
 const autoSaveSetting = computed(() =>
   settingStore.get('Comfy.Workflow.AutoSave')
 )
@@ -191,7 +193,10 @@ const shouldShowUnsavedIndicator = computed(() => {
     if (autoSaveSetting.value === 'off') {
       return true
     }
-    if (autoSaveSetting.value === 'after delay' && autoSaveDelay.value > 3000) {
+    if (
+      autoSaveSetting.value === 'after delay' &&
+      autoSaveDelay.value > AUTOSAVE_DELAY_TOO_LONG_TO_HIDE_UNSAVED_MS
+    ) {
       return true
     }
     return false

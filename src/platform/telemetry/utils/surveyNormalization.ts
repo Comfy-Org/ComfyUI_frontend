@@ -7,13 +7,13 @@ import type {
 interface CategoryMapping {
   name: string
   keywords: string[]
-  userCount?: number
+  usersInSourceAnalysis?: number
 }
 
 const INDUSTRY_CATEGORIES: CategoryMapping[] = [
   {
     name: 'Film / TV / Animation',
-    userCount: 2885,
+    usersInSourceAnalysis: 2885,
     keywords: [
       'film',
       'tv',
@@ -44,7 +44,7 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
   },
   {
     name: 'Marketing / Advertising / Social Media',
-    userCount: 1340,
+    usersInSourceAnalysis: 1340,
     keywords: [
       'marketing',
       'advertising',
@@ -65,7 +65,7 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
   },
   {
     name: 'Software / IT / AI',
-    userCount: 1100,
+    usersInSourceAnalysis: 1100,
     keywords: [
       'software',
       'software development',
@@ -93,7 +93,7 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
   },
   {
     name: 'Product & Industrial Design',
-    userCount: 1050,
+    usersInSourceAnalysis: 1050,
     keywords: [
       'product design',
       'industrial',
@@ -110,7 +110,7 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
   },
   {
     name: 'Fine Art / Contemporary Art',
-    userCount: 780,
+    usersInSourceAnalysis: 780,
     keywords: [
       'fine art',
       'art',
@@ -130,7 +130,7 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
   },
   {
     name: 'Education / Research',
-    userCount: 640,
+    usersInSourceAnalysis: 640,
     keywords: [
       'education',
       'student',
@@ -153,7 +153,7 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
   },
   {
     name: 'Architecture / Engineering / Construction',
-    userCount: 420,
+    usersInSourceAnalysis: 420,
     keywords: [
       'architecture',
       'architecture firm',
@@ -174,7 +174,7 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
   },
   {
     name: 'Gaming / Interactive Media',
-    userCount: 410,
+    usersInSourceAnalysis: 410,
     keywords: [
       'gaming',
       'game dev',
@@ -197,7 +197,7 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
   },
   {
     name: 'Photography / Videography',
-    userCount: 70,
+    usersInSourceAnalysis: 70,
     keywords: [
       'photography',
       'photo',
@@ -214,7 +214,7 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
   },
   {
     name: 'Fashion / Beauty / Retail',
-    userCount: 25,
+    usersInSourceAnalysis: 25,
     keywords: [
       'fashion',
       'fashion design',
@@ -235,7 +235,7 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
   },
   {
     name: 'Music / Performing Arts',
-    userCount: 25,
+    usersInSourceAnalysis: 25,
     keywords: [
       'music',
       'music production',
@@ -253,7 +253,7 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
   },
   {
     name: 'Healthcare / Medical / Life Science',
-    userCount: 30,
+    usersInSourceAnalysis: 30,
     keywords: [
       'healthcare',
       'medical',
@@ -271,7 +271,7 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
   },
   {
     name: 'E-commerce / Print-on-Demand / Business',
-    userCount: 15,
+    usersInSourceAnalysis: 15,
     keywords: [
       'ecommerce',
       'e-commerce',
@@ -287,7 +287,7 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
   },
   {
     name: 'Nonprofit / Government / Public Sector',
-    userCount: 15,
+    usersInSourceAnalysis: 15,
     keywords: [
       '501c3',
       'ngo',
@@ -303,7 +303,7 @@ const INDUSTRY_CATEGORIES: CategoryMapping[] = [
   },
   {
     name: 'Adult / NSFW',
-    userCount: 10,
+    usersInSourceAnalysis: 10,
     keywords: [
       'nsfw',
       'nsfw content',

@@ -79,6 +79,8 @@ describe('useUpdateAvailableNodes', () => {
       latest_version: undefined
     } as components['schemas']['Node']
   ]
+  const [outdatedPack, upToDatePack, nightlyPack, noLatestVersionPack] =
+    mockInstalledPacks
 
   const mockStartFetchInstalled = vi.fn()
 
@@ -141,7 +143,7 @@ describe('useUpdateAvailableNodes', () => {
     it('excludes up-to-date packs', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[1]]),
+          installedPacks: ref([upToDatePack]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -154,7 +156,7 @@ describe('useUpdateAvailableNodes', () => {
     it('excludes nightly packs from updates', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[2]]),
+          installedPacks: ref([nightlyPack]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -167,7 +169,7 @@ describe('useUpdateAvailableNodes', () => {
     it('excludes packs with no latest version', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[3]]),
+          installedPacks: ref([noLatestVersionPack]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -202,7 +204,7 @@ describe('useUpdateAvailableNodes', () => {
     it('returns true when updates are available', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[0]]),
+          installedPacks: ref([outdatedPack]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -215,7 +217,7 @@ describe('useUpdateAvailableNodes', () => {
     it('returns false when no updates are available', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[1]]),
+          installedPacks: ref([upToDatePack]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -305,7 +307,7 @@ describe('useUpdateAvailableNodes', () => {
       expect(updateAvailableNodePacks.value).toEqual([])
       expect(hasUpdateAvailable.value).toBe(false)
 
-      installedPacksRef.value = [mockInstalledPacks[0]]
+      installedPacksRef.value = [outdatedPack]
       await nextTick()
 
       expect(updateAvailableNodePacks.value).toHaveLength(1)
@@ -323,7 +325,7 @@ describe('useUpdateAvailableNodes', () => {
 
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[0], mockInstalledPacks[1]]),
+          installedPacks: ref([outdatedPack, upToDatePack]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -340,7 +342,7 @@ describe('useUpdateAvailableNodes', () => {
     it('returns all packs when all are enabled', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[0]]),
+          installedPacks: ref([outdatedPack]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -364,7 +366,7 @@ describe('useUpdateAvailableNodes', () => {
 
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[0]]),
+          installedPacks: ref([outdatedPack]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -377,7 +379,7 @@ describe('useUpdateAvailableNodes', () => {
     it('returns false when all packs with updates are enabled', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[0]]),
+          installedPacks: ref([outdatedPack]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -390,7 +392,7 @@ describe('useUpdateAvailableNodes', () => {
     it('returns false when no packs have updates', () => {
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[1]]),
+          installedPacks: ref([upToDatePack]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -407,7 +409,7 @@ describe('useUpdateAvailableNodes', () => {
 
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[0]]),
+          installedPacks: ref([outdatedPack]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )
@@ -426,7 +428,7 @@ describe('useUpdateAvailableNodes', () => {
 
       mockUseInstalledPacks.mockReturnValue(
         createMockInstalledPacksReturn({
-          installedPacks: ref([mockInstalledPacks[0]]),
+          installedPacks: ref([outdatedPack]),
           startFetchInstalled: mockStartFetchInstalled
         })
       )

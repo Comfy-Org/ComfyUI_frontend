@@ -164,7 +164,10 @@ describe('draftCacheV2 properties', () => {
             if (evicted.length > 0) {
               const evictedSet = new Set(evicted)
               for (const key of evicted) {
-                expect(orderBefore).toContain(key)
+                expect(
+                  orderBefore,
+                  'an evicted key must come from the order before the upsert'
+                ).toContain(key)
               }
               const remaining = orderBefore.filter((k) => !evictedSet.has(k))
               const newOrderWithoutCurrent = newIndex.order.filter(
@@ -173,7 +176,10 @@ describe('draftCacheV2 properties', () => {
               const remainingWithoutCurrent = remaining.filter(
                 (k) => k !== currentKey
               )
-              expect(newOrderWithoutCurrent).toEqual(remainingWithoutCurrent)
+              expect(
+                newOrderWithoutCurrent,
+                'keys that were not evicted keep their relative order'
+              ).toEqual(remainingWithoutCurrent)
             }
 
             index = newIndex

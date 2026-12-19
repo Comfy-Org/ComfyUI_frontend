@@ -35,8 +35,10 @@ const STATUS_LABEL_KEYS = new Map([
   ['provisioning', 'deploymentSwitcher.status.provisioning']
 ])
 
+const DISTINGUISHING_ID_PREFIX_LENGTH = 'dep-f24d36bb'.length
+
 function shortId(deploymentId: string): string {
-  return deploymentId.slice(0, 12)
+  return deploymentId.slice(0, DISTINGUISHING_ID_PREFIX_LENGTH)
 }
 
 function labelMessage(

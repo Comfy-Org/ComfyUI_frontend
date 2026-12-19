@@ -620,7 +620,10 @@ describe('resolveOutputAssetItems', () => {
 
       const results = await resolveOutputAssetItems(metadata)
 
-      expect(results.map((asset) => asset.id)).toEqual([
+      expect(
+        results.map((asset) => asset.id),
+        'same filename and node_id on both sides leave nothing to pair on, so both keep their synthesized ids'
+      ).toEqual([
         `job-dup-${getOutputKey({
           nodeId: '1',
           subfolder: 'b',
