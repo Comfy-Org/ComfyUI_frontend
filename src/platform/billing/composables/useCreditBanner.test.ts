@@ -1,4 +1,5 @@
 import type { BillingTopUpDenial } from '@comfyorg/billing-core'
+import type { SkippedAutoReload } from '@comfyorg/ingest-types'
 import { fromPartial } from '@total-typescript/shoehorn'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
@@ -22,8 +23,6 @@ import { useBillingCapabilities } from '@/platform/billing/composables/useBillin
 import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatformHandoff'
 import { useAutoTopUpBannerKind } from '@/platform/billing/composables/useAutoTopUpBannerKind'
 import { useAutoTopUpTaxFacts } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
-import type { AutoTopUpSkippedReload } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
@@ -78,7 +77,7 @@ function arrange(options: {
   canManageBilling?: boolean
   canManageSubscription?: boolean
   autoTopUp?: 'autoTopUpFailed' | 'autoTopUpOff'
-  skippedReload?: AutoTopUpSkippedReload
+  skippedReload?: SkippedAutoReload
   addressEditorWorkspace?: string | null
   suppressed?: boolean
   linkPerDestination?: boolean
@@ -107,7 +106,9 @@ function arrange(options: {
   )
   const skippedReload = ref(options.skippedReload ?? null)
   vi.mocked(useAutoTopUpTaxFacts).mockReturnValue({
-    limitIncludesTax: computed(() => pendingServerFact('BE-29598', false)),
+    limitIncludesTax: computed(() =>
+      receiveServerFact('monthly_limit_includes_tax', false)
+    ),
     skippedReload: computed(() => skippedReload.value)
   })
   setBillingAddressEditorWorkspace(
@@ -812,7 +813,7 @@ describe('useCreditBanner', () => {
   })
 
   describe('skipped auto top-up', () => {
-    const OVER_LIMIT: AutoTopUpSkippedReload = {
+    const OVER_LIMIT: SkippedAutoReload = {
       id: 'skip_1',
       skipped_at: '2027-01-14T08:00:00Z',
       reason: 'monthly_limit',
@@ -820,7 +821,7 @@ describe('useCreditBanner', () => {
       remaining_limit_cents: 2172,
       action: 'change_monthly_limit'
     }
-    const NO_ADDRESS: AutoTopUpSkippedReload = {
+    const NO_ADDRESS: SkippedAutoReload = {
       id: 'skip_2',
       skipped_at: '2027-01-14T08:00:00Z',
       reason: 'billing_address_missing',
