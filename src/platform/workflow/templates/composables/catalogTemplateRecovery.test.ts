@@ -119,6 +119,7 @@ describe('catalog templates recovery after a fallback', () => {
   })
 
   beforeEach(() => {
+    vi.stubGlobal('__DISTRIBUTION__', 'cloud')
     mocks.flagOn = true
     mocks.onFeatureFlags.mockClear()
     vi.useFakeTimers()

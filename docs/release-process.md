@@ -222,7 +222,9 @@ on PyPI until that workflow runs for it.
 
 `release-weekly-comfyui.yaml` runs every Monday — if the next `core/`
 branch has unreleased commits, it triggers a patch bump and drafts a PR to
-`Comfy-Org/ComfyUI` updating `requirements.txt`.
+`Comfy-Org/ComfyUI` updating `requirements.txt`. If PyPI does not serve the
+new version within 15 minutes of publishing, the run fails and opens no PR;
+rerun it once the version is installable.
 
 Every run reuses one branch and PR (`automation/comfyui-frontend-bump`). If
 ComfyUI master, or that PR while it is still open, already pins a newer

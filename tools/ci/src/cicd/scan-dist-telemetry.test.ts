@@ -1,0 +1,103 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { describe, expect, it, onTestFinished } from 'vitest'
+
+import { scanDistDirectory } from './scan-dist-telemetry'
+
+function makeDistFixture(files: Record<string, string>) {
+  const dir = mkdtempSync(join(tmpdir(), 'scan-dist-'))
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
+  for (const [relPath, contents] of Object.entries(files)) {
+    const fullPath = join(dir, relPath)
+    mkdirSync(join(fullPath, '..'), { recursive: true })
+    writeFileSync(fullPath, contents)
+  }
+  return dir
+}
+
+describe('scanDistDirectory', () => {
+  it('passes on a clean OSS build directory', () => {
+    const dir = makeDistFixture({
+      'index.html': '<!doctype html><html><title>ComfyUI</title></html>',
+      'assets/app-123.js': 'export const ok = true;',
+      'assets/inter.woff2': 'font-bytes'
+    })
+
+    expect(scanDistDirectory(dir)).toEqual([])
+  })
+
+  it.for([
+    {
+      checkId: 'fonts',
+      file: 'assets/ABCROM-Regular.woff2',
+      content: 'binary'
+    },
+    {
+      checkId: 'fonts',
+      file: 'assets/PPFormula-Medium.otf',
+      content: 'binary'
+    },
+    {
+      checkId: 'gtm',
+      file: 'index.html',
+      content:
+        '<script src="https://www.googletagmanager.com/gtm.js?id=GTM-1"></script>'
+    },
+    {
+      checkId: 'mixpanel',
+      file: 'assets/chunk.js',
+      content: 'import("mixpanel-browser"); mixpanel.init("tok");'
+    },
+    {
+      checkId: 'posthog',
+      file: 'assets/chunk.js',
+      content: `const sdk = "posthog-js"; posthog.capture("ev");`
+    },
+    {
+      checkId: 'datadog',
+      file: 'assets/chunk.js',
+      content: 'const app = "@datadog/browser-rum";'
+    },
+    {
+      checkId: 'customerio',
+      file: 'assets/chunk.js',
+      content: 'const p = "CustomerIoTelemetryProvider";'
+    },
+    {
+      checkId: 'syft',
+      file: 'assets/chunk.js',
+      content: 'fetch("https://sy-d.io/collect");'
+    },
+    {
+      checkId: 'turnstile',
+      file: 'assets/chunk.js',
+      content: 'const key = "0x4AAAAAADnYZPVOpFCL_zeo";'
+    }
+  ])('flags $checkId violation in $file', ({ checkId, file, content }) => {
+    const dir = makeDistFixture({
+      'index.html': '<!doctype html><html></html>',
+      'assets/app.js': 'console.info("clean");',
+      [file]: content
+    })
+
+    const matches = scanDistDirectory(dir, [checkId])
+    expect(matches.length).toBeGreaterThan(0)
+    expect(matches[0]).toMatchObject({ checkId, file })
+  })
+
+  it('fails closed on missing or empty dist directories and unknown checks', () => {
+    expect(() => scanDistDirectory('/nonexistent-dist-dir')).toThrow(
+      /does not exist/
+    )
+
+    const empty = makeDistFixture({})
+    expect(() => scanDistDirectory(empty)).toThrow(/empty/)
+
+    const clean = makeDistFixture({ 'index.html': '<html></html>' })
+    expect(() => scanDistDirectory(clean, ['unknown-check'])).toThrow(
+      /Unknown dist check/
+    )
+  })
+})

@@ -56,12 +56,6 @@ describe('weekly ComfyUI release PR refresh', () => {
 })
 
 describe('weekly ComfyUI release bump PR leaves draft', () => {
-  it('marks the PR ready only once PyPI is confirmed and the bump was not skipped', () => {
-    expect(stepNamed('Mark the bump PR ready for review').if).toBe(
-      "steps.create-pr.outputs.skipped != 'true' && needs.publish-pypi.outputs.pypi_confirmed == 'true'"
-    )
-  })
-
   it('clears the draft flag through GraphQL, not REST or `gh pr ready`', () => {
     const { run } = stepNamed('Mark the bump PR ready for review')
 

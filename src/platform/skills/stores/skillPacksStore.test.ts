@@ -58,6 +58,7 @@ function deferredCatalog() {
 
 describe('skillPacksStore', () => {
   beforeEach(() => {
+    vi.stubGlobal('__DISTRIBUTION__', 'cloud')
     vi.mocked(listSkillPacks).mockResolvedValue([])
     mocks.isFeatureEnabled.mockReturnValue(true)
   })
@@ -388,6 +389,19 @@ describe('skillPacksStore', () => {
 
     await store.startFlagGate()
 
+    expect(store.enabled).toBe(true)
+    expect(listSkillPacks).toHaveBeenCalledOnce()
+  })
+
+  it('skips loading PostHog outside Cloud while still enabling a hosted agent', async () => {
+    vi.stubGlobal('__DISTRIBUTION__', 'localhost')
+    hostAgent('ready')
+    const store = useSkillPacksStore()
+
+    await store.startFlagGate()
+
+    expect(mocks.isFeatureEnabled).not.toHaveBeenCalled()
+    expect(mocks.onFeatureFlags).not.toHaveBeenCalled()
     expect(store.enabled).toBe(true)
     expect(listSkillPacks).toHaveBeenCalledOnce()
   })

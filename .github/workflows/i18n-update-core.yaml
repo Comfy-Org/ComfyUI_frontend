@@ -20,11 +20,13 @@ jobs:
     # Branch detection: Only run for manual dispatch or version-bump-* branches from main repo
     if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'version-bump-'))
     runs-on: ubuntu-latest
+    outputs:
+      locales-base: ${{ steps.locales.outputs.base }}
+      locales-artifact: ${{ steps.upload-locales.outputs.artifact-id }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ secrets.PR_GH_TOKEN }}
           # Keep generation and the eventual push on the same branch commit.
           # A moved remote then fails normally instead of merging stale output.
           ref: ${{ github.head_ref || github.ref_name }}
@@ -32,6 +34,7 @@ jobs:
           # English source blobs recorded in src/locales/.source-manifest.json
           fetch-depth: 0
           filter: blob:none
+          persist-credentials: false
 
       # Setup playwright environment
       - name: Setup ComfyUI Frontend
@@ -66,18 +69,58 @@ jobs:
         run: pnpm locale && pnpm format
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-      - name: Commit updated locales
-        env:
-          TARGET_BRANCH: ${{ github.head_ref || github.ref_name }}
+      - name: Save locale patch
+        id: locales
         run: |
+          set -euo pipefail
           git add src/locales/
           if git diff --cached --quiet; then exit 0; fi
           bash "$(git ls-files --error-unmatch -- tools/ci/src/cicd/check-json.sh 2>/dev/null || git ls-files -- scripts/cicd/check-json.sh)"
-          git -c user.name=github-actions -c user.email=github-actions@github.com \
-            commit -m 'Update locales'
-          git push origin "HEAD:refs/heads/$TARGET_BRANCH"
+          git diff --cached --binary > "$RUNNER_TEMP/locales.patch"
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Upload locale patch
+        id: upload-locales
+        if: steps.locales.outputs.base != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: locales-patch
+          path: ${{ runner.temp }}/locales.patch
+          retention-days: 1
       - name: Fail if translation did not complete
         if: steps.translate.outcome == 'failure'
         run: |
-          echo "::error::pnpm locale failed; completed entry files were committed, the rest retry on the next run"
+          echo "::error::pnpm locale failed; completed entry files were handed to push-locales, the rest retry on the next run"
           exit 1
+
+  push-locales:
+    needs: update-locales
+    if: ${{ !cancelled() && needs.update-locales.outputs.locales-artifact != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout translated commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.update-locales.outputs.locales-base }}
+          token: ${{ secrets.PR_GH_TOKEN }}
+
+      - name: Download locale patch
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.update-locales.outputs.locales-artifact }}
+          path: ${{ runner.temp }}
+
+      - name: Commit and push updated locales
+        env:
+          TARGET_BRANCH: ${{ github.head_ref || github.ref_name }}
+          BASE_SHA: ${{ needs.update-locales.outputs.locales-base }}
+        run: |
+          set -euo pipefail
+          git apply --index "$RUNNER_TEMP/locales.patch"
+          if ! git diff --cached --quiet --no-renames -- . ':(exclude)src/locales/'; then
+            echo "::error::Locale patch changes files outside src/locales/; refusing to push it." >&2
+            exit 1
+          fi
+          git -c user.name=github-actions -c user.email=github-actions@github.com \
+            commit -m 'Update locales'
+          git push --force-with-lease="refs/heads/$TARGET_BRANCH:$BASE_SHA" \
+            origin "HEAD:refs/heads/$TARGET_BRANCH"

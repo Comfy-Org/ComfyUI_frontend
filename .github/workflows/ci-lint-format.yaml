@@ -24,17 +24,20 @@ permissions:
 jobs:
   lint:
     permissions:
-      contents: write
+      contents: read
       pull-requests: write
     runs-on: ubuntu-latest
+    outputs:
+      autofix-base: ${{ steps.autofix.outputs.base }}
+      autofix-artifact: ${{ steps.upload-autofix.outputs.artifact-id }}
     steps:
       - name: Checkout PR
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ !github.event.pull_request.head.repo.fork && github.head_ref || github.ref }}
-          token: ${{ !github.event.pull_request.head.repo.fork && secrets.PR_GH_TOKEN || github.token }}
           fetch-depth: 0
           filter: blob:none
+          persist-credentials: false
 
       - name: Setup frontend
         id: setup
@@ -84,14 +87,23 @@ jobs:
             echo "changed=false" >> $GITHUB_OUTPUT
           fi
 
-      - name: Commit changes
+      - name: Save auto-fix patch
+        id: autofix
         if: steps.verify-changed-files.outputs.changed == 'true' && github.event.pull_request.head.repo.full_name == github.repository
         run: |
-          git config --local user.email "action@github.com"
-          git config --local user.name "GitHub Action"
-          git add .
-          git commit -m "[automated] Apply ESLint and Oxfmt fixes"
-          git push
+          set -euo pipefail
+          git add -A
+          git diff --cached --binary > "$RUNNER_TEMP/autofix.patch"
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload auto-fix patch
+        id: upload-autofix
+        if: steps.autofix.outcome == 'success'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: lint-autofix-patch
+          path: ${{ runner.temp }}/autofix.patch
+          retention-days: 1
 
       - name: Fail for fork PRs with unfixed lint/format issues
         if: steps.verify-changed-files.outputs.changed == 'true' && github.event.pull_request.head.repo.full_name != github.repository
@@ -108,19 +120,6 @@ jobs:
           echo ""
           echo "See CONTRIBUTING.md for more details."
           exit 1
-
-      - name: Comment on PR about auto-fix
-        if: steps.verify-changed-files.outputs.changed == 'true' && github.event.pull_request.head.repo.full_name == github.repository
-        continue-on-error: true
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: '## 🔧 Auto-fixes Applied\n\nThis PR has been automatically updated to fix linting and formatting issues.\n\n**⚠️ Important**: Your local branch is now behind. Run `git pull` before making additional changes to avoid conflicts.\n\n### Changes made:\n- ESLint auto-fixes\n- Oxfmt formatting'
-            })
 
       - name: Save lint caches
         if: always()
@@ -143,11 +142,61 @@ jobs:
           pr-number: ${{ github.event.pull_request.number }}
           token: ${{ github.token }}
 
+  push-autofix:
+    needs: lint
+    if: ${{ !cancelled() && needs.lint.outputs.autofix-artifact != '' }}
+    permissions:
+      contents: write
+      pull-requests: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout linted commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.lint.outputs.autofix-base }}
+          token: ${{ secrets.PR_GH_TOKEN || github.token }}
+
+      - name: Download auto-fix patch
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.lint.outputs.autofix-artifact }}
+          path: ${{ runner.temp }}
+
+      - name: Commit and push auto-fixes
+        env:
+          TARGET_BRANCH: ${{ github.head_ref }}
+          BASE_SHA: ${{ needs.lint.outputs.autofix-base }}
+        run: |
+          set -euo pipefail
+          git apply --index "$RUNNER_TEMP/autofix.patch"
+          if ! git diff --cached --quiet --no-renames -- .github/; then
+            echo "::error::Auto-fix patch changes .github/; refusing to push it." >&2
+            exit 1
+          fi
+          git -c user.name="GitHub Action" -c user.email=action@github.com \
+            commit -m "[automated] Apply ESLint and Oxfmt fixes"
+          git push --force-with-lease="refs/heads/$TARGET_BRANCH:$BASE_SHA" \
+            origin "HEAD:refs/heads/$TARGET_BRANCH"
+
+      - name: Comment on PR about auto-fix
+        continue-on-error: true
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: '## 🔧 Auto-fixes Applied\n\nThis PR has been automatically updated to fix linting and formatting issues.\n\n**⚠️ Important**: Your local branch is now behind. Run `git pull` before making additional changes to avoid conflicts.\n\n### Changes made:\n- ESLint auto-fixes\n- Oxfmt formatting'
+            })
+
   typecheck:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout PR
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup frontend
         uses: ./.github/actions/setup-frontend
@@ -174,6 +223,8 @@ jobs:
     steps:
       - name: Checkout PR
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup frontend
         uses: ./.github/actions/setup-frontend
@@ -205,6 +256,7 @@ jobs:
           # source blobs recorded in src/locales/.source-manifest.json
           fetch-depth: 0
           filter: blob:none
+          persist-credentials: false
 
       - name: Setup frontend
         uses: ./.github/actions/setup-frontend
