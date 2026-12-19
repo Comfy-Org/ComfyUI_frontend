@@ -54,12 +54,13 @@ interface Hunk {
   added: string[]
 }
 
-const STRING_LITERAL = /('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`)/
+const LITERAL =
+  /('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/[a-z]*)/
 
 function withoutFormatting(lines: string[]): string {
   return lines
     .join('\n')
-    .split(STRING_LITERAL)
+    .split(LITERAL)
     .map((part, index) => (index % 2 === 1 ? part : part.replace(/\s+/g, '')))
     .join('')
     .replace(/,(?=[)\]}>]|$)/g, '')

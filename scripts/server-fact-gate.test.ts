@@ -108,12 +108,16 @@ describe('changedRanges', () => {
       '@@ -20 +19 @@',
       "-  isAdmin: role === 'team admin'",
       "+  isAdmin: role === 'teamadmin',",
+      '@@ -25 +24 @@',
+      '-  isLead: /team lead/.test(role)',
+      '+  isLead: /teamlead/.test(role),',
     ].join('\n')
 
     expect(Object.fromEntries(changedRanges(diff))).toEqual({
       'src/a.ts': [
         { kind: 'added', start: 13, end: 13 },
         { kind: 'added', start: 19, end: 19 },
+        { kind: 'added', start: 24, end: 24 },
       ],
     })
   })
