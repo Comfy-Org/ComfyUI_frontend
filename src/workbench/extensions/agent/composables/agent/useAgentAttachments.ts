@@ -10,7 +10,6 @@ import type { DroppedAsset } from '@/platform/assets/integration/assetDrop'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { findServerPreviewUrl } from '@/platform/assets/utils/assetPreviewUtil'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { api } from '@/scripts/api'
 import { fetchDroppedFile } from '@/utils/eventUtils'
 import { createUuidv4 } from '@/utils/uuid'
 
@@ -22,6 +21,7 @@ import {
   isValidAgentAttachment
 } from '@/workbench/extensions/agent/utils/attachableFiles'
 import type { AgentAttachVerdict } from '@/workbench/extensions/agent/utils/attachableFiles'
+import { attachmentFileUrl } from '@/workbench/extensions/agent/utils/attachmentFileUrl'
 import { ownApiUrl } from '@/workbench/extensions/agent/utils/ownApiUrl'
 
 import {
@@ -81,9 +81,7 @@ export function useAgentAttachments({
         ref: filename,
         url: isHdrImageFilename(file.name)
           ? undefined
-          : api.apiURL(
-              `/view?filename=${encodeURIComponent(filename)}&type=input`
-            )
+          : attachmentFileUrl({ ref: filename })
       }
     },
     resolveStoredPreview: async (file, ref) =>
