@@ -117,4 +117,33 @@ describe('useSettingsUrlLoader with real preserved-query boundaries', () => {
     )
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
   })
+
+  describe('when the link workspace was refused', () => {
+    it('keeps Plans & Credits closed and consumes the stashed link', async () => {
+      await testRouter.push('/?settings=plan-credits')
+      await testRouter.push('/cloud/login')
+      await testRouter.push('/?keep=1')
+
+      const { loadSettingsFromUrl } = mountSettingsUrlLoader()
+      await loadSettingsFromUrl({ workspaceLinkRefused: true })
+
+      expect(useSettingsDialog().show).not.toHaveBeenCalled()
+      await vi.waitFor(() =>
+        expect(testRouter.currentRoute.value.fullPath).toBe('/?keep=1')
+      )
+      expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+
+      await mountSettingsUrlLoader().loadSettingsFromUrl()
+      expect(useSettingsDialog().show).not.toHaveBeenCalled()
+    })
+
+    it('still opens settings that are not workspace billing', async () => {
+      await testRouter.push('/?settings=account')
+
+      const { loadSettingsFromUrl } = mountSettingsUrlLoader()
+      await loadSettingsFromUrl({ workspaceLinkRefused: true })
+
+      expect(useSettingsDialog().show).toHaveBeenCalledExactlyOnceWith('user')
+    })
+  })
 })

@@ -17,14 +17,18 @@ const DEEP_LINKABLE_PANELS: Record<string, SettingPanelType> = {
   account: 'user'
 }
 
+const BILLING_PANEL: SettingPanelType = 'workspace'
+
 /**
  * Opens the Settings dialog on a named panel from a `?settings=` deep link
  * (e.g. `?settings=plan-credits`), so external surfaces like platform.comfy.org
  * can land users directly on the tab where they complete billing actions.
  *
  * Only values in `DEEP_LINKABLE_PANELS` open a panel; any other value is a
- * silent no-op with the param stripped. Survives the login redirect via the
- * preserved-query system, like the top-up URL loader.
+ * silent no-op with the param stripped. Plans & Credits stays closed when the
+ * link's `?workspace=` was refused, so billing never opens for a workspace the
+ * link did not name. Survives the login redirect via the preserved-query
+ * system, like the top-up URL loader.
  */
 export function useSettingsUrlLoader() {
   const route = useRoute()
@@ -34,16 +38,13 @@ export function useSettingsUrlLoader() {
   /** Reads `?settings=`, strips it, and opens the mapped Settings panel.
    * Resolves once the strip has landed, so the loader that runs next reads a
    * query this one has already cleaned rather than restoring the param. */
-  async function loadSettingsFromUrl() {
+  async function loadSettingsFromUrl({ workspaceLinkRefused = false } = {}) {
     hydratePreservedQuery(NAMESPACE)
     const query =
       mergePreservedQueryIntoQuery(NAMESPACE, route.query) ?? route.query
     const param = query.settings
     if (param === undefined) return
 
-    // Strip any present settings param (even unrecognized or malformed values)
-    // and write the clean URL in a single replace, so a clean URL is
-    // guaranteed even if the replace rejects or no panel matches.
     const cleanQuery = { ...query }
     delete cleanQuery.settings
     const stripped = router.replace({ query: cleanQuery }).catch((error) => {
@@ -51,13 +52,12 @@ export function useSettingsUrlLoader() {
     })
     clearPreservedQuery(NAMESPACE)
 
-    if (
-      typeof param === 'string' &&
-      param &&
-      Object.hasOwn(DEEP_LINKABLE_PANELS, param)
-    ) {
-      settingsDialog.show(DEEP_LINKABLE_PANELS[param])
-    }
+    const panel =
+      typeof param === 'string' && Object.hasOwn(DEEP_LINKABLE_PANELS, param)
+        ? DEEP_LINKABLE_PANELS[param]
+        : undefined
+    if (panel && !(workspaceLinkRefused && panel === BILLING_PANEL))
+      settingsDialog.show(panel)
 
     await stripped
   }

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createMemoryHistory, createRouter, useRouter } from 'vue-router'
 import {
   capturePreservedQuery,
+  clearPreservedQuery,
   getPreservedQueryParam
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
@@ -173,6 +174,9 @@ function expectPaymentLoadersCalledWith(workspaceLinkRefused: boolean) {
     workspaceLinkRefused
   })
   expect(mocks.loadPricingTable).toHaveBeenCalledExactlyOnceWith({
+    workspaceLinkRefused
+  })
+  expect(mocks.loadSettings).toHaveBeenCalledExactlyOnceWith({
     workspaceLinkRefused
   })
 }
@@ -1150,6 +1154,55 @@ describe('useUrlActionLoaders', () => {
       }
     )
 
+    it.for([
+      {
+        name: 'a workspace the viewer could not switch to',
+        workspace: 'workspace-a',
+        refused: true
+      },
+      { name: 'the active workspace', workspace: 'workspace-b', refused: false }
+    ])(
+      'passes workspaceLinkRefused $refused to a Plan & Credits link for $name',
+      async ({ workspace, refused }) => {
+        await router.replace({
+          query: { settings: 'plan-credits', workspace }
+        })
+        mocks.loadWorkspace.mockImplementationOnce(async () => {
+          await stripFromUrl('workspace')
+          return false
+        })
+
+        await useUrlActionLoaders().runUrlActionLoaders()
+
+        expect(mocks.loadSettings).toHaveBeenCalledExactlyOnceWith({
+          workspaceLinkRefused: refused
+        })
+      }
+    )
+
+    it('refuses a Plan & Credits link restored after sign-in when the switch was refused', async () => {
+      capturePreservedQuery(
+        PRESERVED_QUERY_NAMESPACES.WORKSPACE,
+        { workspace: 'workspace-a' },
+        ['workspace']
+      )
+      capturePreservedQuery(
+        PRESERVED_QUERY_NAMESPACES.SETTINGS,
+        { settings: 'plan-credits' },
+        ['settings']
+      )
+      onTestFinished(() => {
+        clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKSPACE)
+        clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.SETTINGS)
+      })
+
+      await useUrlActionLoaders().runUrlActionLoaders()
+
+      expect(mocks.loadSettings).toHaveBeenCalledExactlyOnceWith({
+        workspaceLinkRefused: true
+      })
+    })
+
     it('refuses payment when a deployment link consumed the workspace target', async () => {
       await router.replace({
         query: {
@@ -1225,6 +1278,7 @@ describe('useUrlActionLoaders', () => {
       await useUrlActionLoaders().runUrlActionLoaders()
       mocks.loadTopUp.mockClear()
       mocks.loadPricingTable.mockClear()
+      mocks.loadSettings.mockClear()
 
       await router.replace({ query: { topup: '1', pricing: '1' } })
       await useUrlActionLoaders().runUrlActionLoaders()
