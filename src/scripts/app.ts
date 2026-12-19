@@ -221,6 +221,7 @@ import {
 } from '@/utils/migration/migrateReroute'
 import { convertRerouteNodesOnLoad } from '@/platform/graphRepair/rerouteNodeRepair'
 import { deserializeAndCreate } from '@/core/graph/clipboard/vintageClipboard'
+import { migrateLegacyGroups } from '@/core/graph/migrateLegacyGroups'
 
 import type { ComfyApi } from '@comfyorg/api-client/ComfyApi'
 import { api } from './api'
@@ -1398,11 +1399,11 @@ export class ComfyApp implements IComfyApp {
 
   private async reportGraphLoadFailure(
     error: unknown,
-    options: { notifyExtensions?: boolean } = {}
+    options: { notifyExtensions?: boolean; userMessage?: string } = {}
   ): Promise<Error> {
-    const { notifyExtensions = true } = options
+    const { notifyExtensions = true, userMessage } = options
     const failure = markGraphLoadFailurePresented(error)
-    useDialogService().showErrorDialog(failure, {
+    useDialogService().showErrorDialog(userMessage ?? failure, {
       title: t('errorDialog.loadWorkflowTitle'),
       reportType: 'loadWorkflowError'
     })
@@ -1551,6 +1552,30 @@ export class ComfyApp implements IComfyApp {
           }
           graphData = resolved
         }
+        if (
+          !graphData ||
+          typeof graphData !== 'object' ||
+          Array.isArray(graphData)
+        ) {
+          graphData = getDefaultWorkflow()
+          reset_invalid_values = true
+        }
+        const migration = migrateLegacyGroups(
+          graphData,
+          useNodeDefStore().nodeDefsByName
+        )
+        if (migration.kind === 'refused') {
+          try {
+            await this.reportGraphLoadFailure(
+              new Error('Legacy group migration refused'),
+              { userMessage: migration.reason }
+            )
+          } finally {
+            endGraphLoad(graph)
+          }
+          return { loaded: false }
+        }
+        if (migration.kind === 'converted') graphData = migration.workflow
         if (!backgroundRestore) {
           const replaceCanvas = useWorkflowService().beforeLoadNewGraph(clean)
           replaceCanvas()
@@ -1568,15 +1593,6 @@ export class ComfyApp implements IComfyApp {
               keepResourceVerdicts: skipAssetScans
             })
           )
-        }
-
-        if (
-          !graphData ||
-          typeof graphData !== 'object' ||
-          Array.isArray(graphData)
-        ) {
-          graphData = getDefaultWorkflow()
-          reset_invalid_values = true
         }
 
         graphData = clone(graphData)
