@@ -1,7 +1,7 @@
 <template>
   <section
     v-if="!isAutoTopUpNotAvailable(setup)"
-    :class="cn('flex flex-col', classes?.root)"
+    :class="cn('@container flex flex-col', classes?.root)"
     data-testid="billing-auto-top-up-card"
   >
     <div
@@ -35,7 +35,7 @@
       v-else-if="view"
       :class="
         cn(
-          'flex items-center justify-between gap-4 rounded-xl border px-5 py-4',
+          'flex flex-col items-start gap-3 rounded-xl border px-5 py-4 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-4',
           tone.border,
           classes?.card
         )
@@ -155,6 +155,7 @@ const {
   locale,
   actionHref = null,
   actionHidden = false,
+  limitIncludesTax = false,
   variants,
   classes
 } = defineProps<{
@@ -165,6 +166,7 @@ const {
   locale: string
   actionHref?: string | null
   actionHidden?: boolean
+  limitIncludesTax?: boolean
   variants?: Partial<Record<AutoTopUpViewKey, ActionVariant>>
   classes?: Partial<
     Record<
@@ -181,7 +183,7 @@ const emit = defineEmits<{
 
 const view = computed(() =>
   state.kind === 'loaded'
-    ? autoTopUpCardView(state.settings, offView, copy, locale)
+    ? autoTopUpCardView(state.settings, offView, copy, locale, limitIncludesTax)
     : null
 )
 

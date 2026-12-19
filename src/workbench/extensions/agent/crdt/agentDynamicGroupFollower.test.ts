@@ -139,12 +139,16 @@ function dynamicGroupDefinitionWorkflow(
   return graph.serialize() as unknown as WorkflowJSON
 }
 
-function startFollower(instances: number, promoteFirstRow = false) {
+function startFollower(
+  instances: number,
+  promoteFirstRow = false,
+  catalog: WidgetCatalog = CATALOG
+) {
   const graph = new LGraph()
   onTestFinished(enableSubgraphNodeCreation(graph))
   const hostDoc = mint(
     dynamicGroupDefinitionWorkflow(instances, promoteFirstRow),
-    CATALOG
+    catalog
   )
   const follower = new FollowerDoc()
   const adapter = new AgentCrdtProjection(() => graph)
@@ -288,5 +292,28 @@ describe('agent CRDT follower on a DynamicGroup inside a subgraph', () => {
       })
     ])
     expect(Y.encodeStateAsUpdate(state.hostDoc)).toEqual(before)
+  })
+  it('restores a refused widget past a pending row insertion of a positional interior node', () => {
+    const { graph, adapter } = startFollower(1, false, { types: {} })
+    const instance = graph.getNodeById(toNodeId(1))
+    assert.instanceOf(instance, SubgraphNode)
+    const interior = instance.subgraph.getNodeById(toNodeId(INTERIOR_ID))
+    assert.exists(interior)
+    const widget = (name: string) =>
+      interior.widgets?.find((candidate) => candidate.name === name)
+    widget('after')!.value = 'refused'
+    widget('rows')!.value = 2
+    const write = (name: string, value: unknown) =>
+      ({
+        ...interiorWrite(2, name, value),
+        path: ['1', String(INTERIOR_ID)]
+      }) as Op
+
+    adapter.revertRejected('workflow', [write('after', 'refused')], undefined, [
+      write('rows', 2)
+    ])
+
+    expect(widget('after')?.value).toBe('tail')
+    expect(widget('rows')?.value).toBe(2)
   })
 })

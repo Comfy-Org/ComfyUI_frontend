@@ -634,7 +634,7 @@ describe('model import with a dropped storage connection', () => {
 })
 
 describe('UploadModelDialog file upload project availability helper', () => {
-  const HELPER_TEXT = enMessages.assetBrowser.modelAvailableInAllProjects
+  const HELPER_TEXT = enMessages.assetBrowser.modelPrivateToProject
 
   beforeEach(() => {
     vi.mocked(api.getModelFolders).mockResolvedValue([
@@ -647,7 +647,7 @@ describe('UploadModelDialog file upload project availability helper', () => {
     setSelectedProjectId(undefined)
   })
 
-  it('shows the workspace availability helper under the type label when a non-default project is selected', async () => {
+  it('shows the availability helper under the type label when a project is selected', async () => {
     vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
     const projectsStore = useProjectsStore()
     await projectsStore.load()
@@ -668,7 +668,7 @@ describe('UploadModelDialog file upload project availability helper', () => {
     ).toBeTruthy()
   })
 
-  it('hides the workspace availability helper when the default project is selected', async () => {
+  it('shows the availability helper when the default project is selected', async () => {
     vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
     const projectsStore = useProjectsStore()
     await projectsStore.load()
@@ -679,10 +679,10 @@ describe('UploadModelDialog file upload project availability helper', () => {
 
     await user.upload(screen.getByTestId('upload-model-file-input'), lora)
 
-    expect(screen.queryByText(HELPER_TEXT)).not.toBeInTheDocument()
+    expect(screen.getByText(HELPER_TEXT)).toBeInTheDocument()
   })
 
-  it('hides the workspace availability helper when projects are unavailable', async () => {
+  it('hides the availability helper when projects are unavailable', async () => {
     vi.spyOn(projectsApi, 'list').mockRejectedValue(
       new WorkspaceApiError(
         'projects not available',
@@ -702,7 +702,7 @@ describe('UploadModelDialog file upload project availability helper', () => {
     expect(screen.queryByText(HELPER_TEXT)).not.toBeInTheDocument()
   })
 
-  it('hides the workspace availability helper for a deployment upload and shows it when switched to the library', async () => {
+  it('hides the availability helper for a deployment upload and shows it when switched to the library', async () => {
     vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
     const projectsStore = useProjectsStore()
     await projectsStore.load()
@@ -734,7 +734,7 @@ describe('UploadModelDialog file upload project availability helper', () => {
     expect(screen.getByText(HELPER_TEXT)).toBeInTheDocument()
   })
 
-  it('hides the workspace availability helper for a deployment-only upload with no library folders', async () => {
+  it('hides the availability helper for a deployment-only upload with no library folders', async () => {
     vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
     const projectsStore = useProjectsStore()
     await projectsStore.load()

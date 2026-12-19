@@ -59,6 +59,7 @@ import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/work
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { showMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import {
@@ -93,6 +94,8 @@ import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 import type { AppMode } from '@comfyorg/graph-model/appMode'
 import { isValidUuid } from '@/utils/formatUtil'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { t } from '@/i18n'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
@@ -204,14 +207,21 @@ function createWorkflow(
 ): ComfyWorkflow {
   const wf = {
     pendingWarnings: warnings,
-    ...(options.loadable && {
-      path: options.path ?? 'workflows/test.json',
-      isLoaded: true,
-      activeState: { nodes: [], links: [] },
-      changeTracker: createMockChangeTracker()
-    })
+    ...(options.loadable
+      ? {
+          path: options.path ?? 'workflows/test.json',
+          isLoaded: true,
+          activeState: { nodes: [], links: [] },
+          changeTracker: createMockChangeTracker()
+        }
+      : { graph: new LGraph() })
   } as Partial<ComfyWorkflow>
   return wf as ComfyWorkflow
+}
+
+function rootGraphIdOf(workflow: ComfyWorkflow): RootGraphId {
+  assert.isNotNull(workflow.graph)
+  return toRootGraphId(workflow.graph.id)
 }
 
 function enableWarningSettings() {
@@ -389,8 +399,10 @@ describe('useWorkflowService', () => {
       useWorkflowService().showPendingWarnings(workflow)
 
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith([])
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow)
+        )
+      ).toBeNull()
     })
 
     it('shows nodes as waiting, not missing, while late custom node packs may still add the types', () => {
@@ -412,8 +424,10 @@ describe('useWorkflowService', () => {
       useWorkflowService().showPendingWarnings(workflow)
 
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith(missingNodeTypes)
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow)
+        )?.nodeTypes
+      ).toEqual(missingNodeTypes)
       expect(workflow.pendingWarnings).toEqual({
         missingNodeTypes,
         missingModelCandidates: undefined,
@@ -431,8 +445,10 @@ describe('useWorkflowService', () => {
       useWorkflowService().showPendingWarnings(workflow)
 
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith(['CustomNode1'])
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow)
+        )?.nodeTypes
+      ).toEqual(['CustomNode1'])
       expect(workflow.pendingWarnings).not.toBeNull()
     })
 
@@ -466,9 +482,11 @@ describe('useWorkflowService', () => {
       useWorkflowService().showPendingWarnings(workflow, { silent: true })
 
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith(['CustomNode1'])
-      expect(useExecutionErrorStore().showErrorOverlay).not.toHaveBeenCalled()
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow)
+        )?.nodeTypes
+      ).toEqual(['CustomNode1'])
+      expect(useErrorOverlayStore().showErrorOverlay).not.toHaveBeenCalled()
     })
 
     it('should call showErrorOverlay when silent is false and missing nodes exist', () => {
@@ -487,9 +505,11 @@ describe('useWorkflowService', () => {
       useWorkflowService().showPendingWarnings(workflow)
 
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith(['CustomNode1'])
-      expect(useExecutionErrorStore().showErrorOverlay).toHaveBeenCalled()
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow)
+        )?.nodeTypes
+      ).toEqual(['CustomNode1'])
+      expect(useErrorOverlayStore().showErrorOverlay).toHaveBeenCalled()
     })
   })
 
@@ -597,6 +617,8 @@ describe('useWorkflowService', () => {
         path: 'workflows/test.json'
       })
       workflowStore.activeWorkflow = activeWorkflow
+      const graph = new LGraph()
+      activeWorkflow.adoptGraph(graph)
 
       const modelCandidates = [
         {
@@ -619,12 +641,14 @@ describe('useWorkflowService', () => {
         }
       ]
 
-      Object.assign(useMissingModelStore(), {
-        missingModelCandidates: modelCandidates
-      })
-      Object.assign(useMissingMediaStore(), {
-        missingMediaCandidates: mediaCandidates
-      })
+      useMissingModelStore().setMissingModels(
+        toRootGraphId(graph.id),
+        modelCandidates
+      )
+      useMissingMediaStore().setMissingMedia(
+        toRootGraphId(graph.id),
+        mediaCandidates
+      )
 
       useWorkflowService().beforeLoadNewGraph()
 
@@ -919,6 +943,51 @@ describe('useWorkflowService', () => {
 
       expect(deactivationsBeforeHook).toBe(0)
       expect(deactivate).toHaveBeenCalledOnce()
+    })
+
+    it('keeps the owned graph diagnostics it already has', async () => {
+      const rootGraphId = rootGraphIdOf(next)
+      const missingModel = {
+        nodeId: '1',
+        nodeType: 'CheckpointLoaderSimple',
+        widgetName: 'ckpt_name',
+        name: 'model.safetensors',
+        isAssetSupported: false,
+        isMissing: true
+      }
+      useMissingNodesErrorStore().setMissingNodeTypes(rootGraphId, ['Absent'])
+      useMissingModelStore().setMissingModels(rootGraphId, [missingModel])
+      useExecutionErrorStore().recordPromptError(rootGraphId, {
+        type: 'missing_node_type',
+        message: 'Node Absent not found',
+        details: ''
+      })
+      next.pendingWarnings = {
+        missingNodeTypes: ['Absent'],
+        missingModelCandidates: [missingModel]
+      }
+
+      await useWorkflowService().openWorkflow(next)
+
+      expect(useExecutionErrorStore().promptErrorFor(rootGraphId)?.type).toBe(
+        'missing_node_type'
+      )
+      expect(
+        useMissingModelStore().missingModelCandidatesFor(rootGraphId)
+      ).toEqual([missingModel])
+    })
+
+    it('keeps verifying the resources of the workflow it returns to', async () => {
+      const rootGraphId = rootGraphIdOf(next)
+      const models = useMissingModelStore().restartVerification(rootGraphId)
+      const media = useMissingMediaStore().restartVerification(rootGraphId)
+
+      await useWorkflowService().openWorkflow(next)
+
+      expect([models.signal.aborted, media.signal.aborted]).toEqual([
+        false,
+        false
+      ])
     })
 
     it('still reconfigures when the open is forced', async () => {
@@ -3649,6 +3718,8 @@ describe('useWorkflowService', () => {
       workflowStore = useWorkflowStore()
       vi.mocked(app.loadGraphData).mockImplementation(
         async (_data, _clean, _restore, wf) => {
+          if (typeof wf === 'object' && wf && !wf.graph)
+            Object.assign(wf, { graph: new LGraph() })
           workflowStore.activeWorkflow = wf as LoadedComfyWorkflow
           return true
         }
@@ -3675,8 +3746,10 @@ describe('useWorkflowService', () => {
         expect.objectContaining({ deferWarnings: true })
       )
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith(['CustomNode1'])
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow)
+        )?.nodeTypes
+      ).toEqual(['CustomNode1'])
       expect(workflow.pendingWarnings).not.toBeNull()
     })
 
@@ -3693,6 +3766,7 @@ describe('useWorkflowService', () => {
       await useWorkflowService().openWorkflow(workflow, { force: true })
 
       expect(showMissingNodesNotice).toHaveBeenCalledWith(
+        rootGraphIdOf(workflow),
         ['CustomNode1'],
         'reopened'
       )
@@ -3714,6 +3788,7 @@ describe('useWorkflowService', () => {
       })
 
       expect(showMissingNodesNotice).toHaveBeenCalledWith(
+        rootGraphIdOf(workflow),
         ['CustomNode1'],
         'brought_in'
       )
@@ -3736,6 +3811,7 @@ describe('useWorkflowService', () => {
       await service.openWorkflow(workflow, { force: true })
 
       expect(showMissingNodesNotice).toHaveBeenLastCalledWith(
+        rootGraphIdOf(workflow),
         ['CustomNode1'],
         'brought_in'
       )
@@ -3755,6 +3831,7 @@ describe('useWorkflowService', () => {
       service.showPendingWarnings(workflow)
 
       expect(showMissingNodesNotice).toHaveBeenCalledExactlyOnceWith(
+        rootGraphIdOf(workflow),
         ['CustomNode1'],
         'reopened'
       )
@@ -3771,6 +3848,7 @@ describe('useWorkflowService', () => {
       service.showPendingWarnings(workflow, { defaultOpening: 'reopened' })
 
       expect(showMissingNodesNotice).toHaveBeenCalledExactlyOnceWith(
+        rootGraphIdOf(workflow),
         ['CustomNode1'],
         'reopened'
       )
@@ -3793,6 +3871,7 @@ describe('useWorkflowService', () => {
       await service.openWorkflow(workflow, { force: true })
 
       expect(showMissingNodesNotice).toHaveBeenCalledExactlyOnceWith(
+        rootGraphIdOf(workflow),
         ['CustomNode1'],
         'brought_in'
       )
@@ -3812,6 +3891,7 @@ describe('useWorkflowService', () => {
       service.showPendingWarnings(workflow)
 
       expect(showMissingNodesNotice).toHaveBeenLastCalledWith(
+        rootGraphIdOf(workflow),
         ['CustomNode1'],
         'reopened'
       )
@@ -3834,8 +3914,10 @@ describe('useWorkflowService', () => {
         useMissingNodesErrorStore().surfaceMissingNodes
       ).toHaveBeenCalledTimes(1)
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenCalledWith(['MissingNodeA'])
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow1)
+        )?.nodeTypes
+      ).toEqual(['MissingNodeA'])
       expect(workflow1.pendingWarnings).not.toBeNull()
       expect(workflow2.pendingWarnings).not.toBeNull()
 
@@ -3844,8 +3926,10 @@ describe('useWorkflowService', () => {
         useMissingNodesErrorStore().surfaceMissingNodes
       ).toHaveBeenCalledTimes(2)
       expect(
-        useMissingNodesErrorStore().surfaceMissingNodes
-      ).toHaveBeenLastCalledWith(['MissingNodeB'])
+        useMissingNodesErrorStore().missingNodesErrorFor(
+          rootGraphIdOf(workflow2)
+        )?.nodeTypes
+      ).toEqual(['MissingNodeB'])
       expect(workflow2.pendingWarnings).not.toBeNull()
     })
 
@@ -5593,10 +5677,7 @@ describe('useWorkflowService', () => {
         expect(app.rootGraph.id).not.toBe(zeroUuid)
         expect(isValidUuid(app.rootGraph.id)).toBe(true)
         expect(workflowData.id).toBe(app.rootGraph.id)
-        expect(useExecutionErrorStore().setActiveGraph).toHaveBeenCalledWith(
-          app.rootGraph.id,
-          existingWorkflow.path
-        )
+        expect(existingWorkflow.graph?.id).toBe(app.rootGraph.id)
       })
 
       it('leaves the incoming workflow id alone when the root graph already has one', async () => {
@@ -5611,10 +5692,7 @@ describe('useWorkflowService', () => {
 
         expect(workflowData.id).toBe(incomingId)
         expect(app.rootGraph.id).toBe(rootGraphId)
-        expect(useExecutionErrorStore().setActiveGraph).toHaveBeenCalledWith(
-          rootGraphId,
-          existingWorkflow.path
-        )
+        expect(existingWorkflow.graph?.id).toBe(rootGraphId)
       })
     })
   })
@@ -5908,20 +5986,21 @@ describe('useWorkflowService', () => {
       expect(useToast().error).toHaveBeenCalled()
     })
 
-    it('keeps run errors attached to a renamed workflow', async () => {
+    it('keeps run errors readable by the same root graph id after a rename', async () => {
       const workflowStore = useWorkflowStore()
       const service = useWorkflowService()
       const executionErrorStore = useExecutionErrorStore()
-      const graphId = '11111111-1111-4111-8111-111111111111'
-      const oldPath = 'workflows/original.json'
-      const newPath = 'workflows/renamed.json'
       const promptError = {
         type: 'execution',
         message: 'prompt failed',
         details: ''
       }
-      const workflow = createModeTestWorkflow({ path: oldPath })
-      workflow.changeTracker.activeState.id = graphId
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/original.json'
+      })
+      const graph = new LGraph()
+      workflow.adoptGraph(graph)
+      const rootGraphId = toRootGraphId(graph.id)
 
       vi.spyOn(workflowStore, 'renameWorkflow').mockImplementation(
         async (renamedWorkflow, path) => {
@@ -5929,18 +6008,14 @@ describe('useWorkflowService', () => {
           return true
         }
       )
-      executionErrorStore.setActiveGraph(graphId, oldPath)
-      executionErrorStore.recordPromptError(promptError)
+      executionErrorStore.recordPromptError(rootGraphId, promptError)
 
-      await service.renameWorkflow(workflow, newPath)
+      await service.renameWorkflow(workflow, 'workflows/renamed.json')
 
-      expect(executionErrorStore.captureRunErrorKey()).toBe(
-        executionErrorStore.runErrorKey(graphId, newPath)
+      expect(workflow.graph).toBe(graph)
+      expect(executionErrorStore.promptErrorFor(rootGraphId)).toEqual(
+        promptError
       )
-      executionErrorStore.setActiveGraph(graphId, newPath)
-      expect(executionErrorStore.lastPromptError).toEqual(promptError)
-      executionErrorStore.setActiveGraph(graphId, oldPath)
-      expect(executionErrorStore.lastPromptError).toBeNull()
     })
   })
 

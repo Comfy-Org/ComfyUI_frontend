@@ -87,6 +87,8 @@ import type {
   ShareLinkOpenedMetadata,
   SharedWorkflowRunMetadata,
   PaymentRecoveryClickedMetadata,
+  AutoTopUpSkipRecoveryClickedMetadata,
+  AutoTopUpSkipShownMetadata,
   PaymentRecoveryShownMetadata,
   ResubscribeClickMetadata,
   SubscriptionCancellationMetadata,
@@ -264,6 +266,16 @@ export class HostTelemetrySink implements TelemetryProvider {
 
   trackPaymentRecoveryClicked(metadata: PaymentRecoveryClickedMetadata): void {
     this.capture(TelemetryEvents.PAYMENT_RECOVERY_CLICKED, metadata)
+  }
+
+  trackAutoTopUpSkipShown(metadata: AutoTopUpSkipShownMetadata): void {
+    this.capture(TelemetryEvents.AUTO_TOP_UP_SKIP_SHOWN, metadata)
+  }
+
+  trackAutoTopUpSkipRecoveryClicked(
+    metadata: AutoTopUpSkipRecoveryClickedMetadata
+  ): void {
+    this.capture(TelemetryEvents.AUTO_TOP_UP_SKIP_RECOVERY_CLICKED, metadata)
   }
 
   trackAddApiCreditButtonClicked(metadata?: AddCreditsClickMetadata): void {

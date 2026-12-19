@@ -65,6 +65,31 @@ describe('addCreditsClientPorts', () => {
     expect(topup.returnUrls).toEqual(['https://cloud.comfy.org/?topup=return'])
   })
 
+  it.for([true, false])(
+    'passes the served hosted checkout fact %s through the quote',
+    async (hostedCheckoutRequired) => {
+      const topup = topupAnswering(
+        {
+          status: 'ok',
+          value: {
+            amountCents: 2000,
+            credits: 4220,
+            expiresAt: '2027-01-01',
+            hostedCheckoutRequired
+          }
+        },
+        { status: 'ok', url: 'https://checkout.example/cs_1' }
+      )
+      const ports = addCreditsClientPorts({ topup }, () => '')
+
+      expect(await ports.quote(2000, signal)).toStrictEqual({
+        status: 'ok',
+        credits: 4220,
+        hostedCheckoutRequired
+      })
+    }
+  )
+
   it('turns a 429 into the rate-limit refusal with its wait', async () => {
     const serverCode = readBillingErrorCode({
       code: 'TOPUP_RATE_LIMITED',
