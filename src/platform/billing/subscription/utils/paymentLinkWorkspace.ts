@@ -1,6 +1,6 @@
 import type { LocationQueryRaw } from 'vue-router'
 
-const PAYMENT_PARAMS = ['topup', 'pricing']
+const PAYMENT_PARAMS = ['topup', 'pricing', 'settings']
 const PAYMENT_WORKSPACE_KEY = 'paymentLinkWorkspace'
 
 function readPaymentLinkWorkspace(): unknown {
