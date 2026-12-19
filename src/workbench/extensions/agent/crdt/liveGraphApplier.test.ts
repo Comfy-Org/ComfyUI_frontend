@@ -849,6 +849,9 @@ describe('LiveGraphApplier', () => {
     ).toEqual([12, 20])
     expect(reportError).not.toHaveBeenCalled()
     expect(result.failureCount).toBe(1)
+    expect(result.failureKinds).toEqual({
+      widget_undeclared_by_node_definition: 1,
+    })
   })
 
   it('still reports a missing value control on a node whose definition has no inputs', () => {
@@ -971,6 +974,7 @@ describe('LiveGraphApplier', () => {
     })
 
     expect(result.failureCount).toBe(1)
+    expect(result.failureKinds).toEqual({ agent_graph_widget_missing: 1 })
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
         message: `Node 1 (TestPlainWidgets) has no widget '${missing}'`,
@@ -3656,7 +3660,11 @@ describe('LiveGraphApplier', () => {
       expect(graph._nodes).toHaveLength(1)
       expect(subgraph.getNodeById(toNodeId(1))).toBe(interiorSource)
       expect(subgraph.getNodeById(toNodeId(2))).toBe(interiorSink)
-      expect(result).toEqual({ createdNodeIds: [], failureCount: 0 })
+      expect(result).toEqual({
+        createdNodeIds: [],
+        failureCount: 0,
+        failureKinds: {},
+      })
       expect(reportError).not.toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ errorType: 'agent_graph_node_id_reminted' }),
@@ -3712,7 +3720,11 @@ describe('LiveGraphApplier', () => {
 
       expect(graph._nodes).toHaveLength(1)
       expect(subgraph.getNodeById(toNodeId(1))).toBe(interiorSource)
-      expect(result).toEqual({ createdNodeIds: [], failureCount: 0 })
+      expect(result).toEqual({
+        createdNodeIds: [],
+        failureCount: 0,
+        failureKinds: {},
+      })
       expect(reportError).not.toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ errorType: 'agent_graph_node_id_reminted' }),

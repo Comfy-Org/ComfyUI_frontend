@@ -26,6 +26,7 @@ import {
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'
+import { LiveGraphApplier } from './liveGraphApplier'
 import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
 import { toWorkflowJson } from './__fixtures__/workflowJson'
 
@@ -525,6 +526,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
       nodes: { added: ['1'], removed: [] },
       createdNodeIds: [],
       failureCount: 0,
+      failureKinds: {},
     })
     expect(graph._nodes).toEqual([source])
     expect(source.title).toBe('Reminted')
@@ -589,6 +591,116 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     })
     expect(graph.groups).toEqual([restored])
     expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(false)
+  })
+
+  it('retries later failed frames past one that keeps failing', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { host, hostEdit, projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const remove = graph.remove.bind(graph)
+    let noteFailures = 1
+    vi.spyOn(graph, 'remove').mockImplementation((item) => {
+      if (item === source) throw new Error('stuck remove')
+      if (item === note && noteFailures-- > 0) throw new Error('flaky remove')
+      remove(item)
+    })
+
+    hostEdit(() => nodesMap(host).delete(String(source.id)))
+    hostEdit(() => nodesMap(host).delete(String(note.id)))
+    expect(graph._nodes).toEqual([source, note])
+
+    expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
+      failureCount: 1,
+    })
+    expect(graph._nodes).toEqual([source])
+    expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(true)
+  })
+
+  it.for([1, 2])(
+    'keeps failed frames queued when retry %i throws',
+    (throwAt) => {
+      const { graph, source, note } = buildLiveGraph()
+      const { host, hostEdit, projection, destroy } = bindAndCatchUp(
+        graph,
+        structuredClone(graph.serialize()),
+      )
+      onTestFinished(destroy)
+      vi.spyOn(graph, 'remove').mockImplementation(() => {
+        throw new Error('remove failed')
+      })
+      hostEdit(() => nodesMap(host).delete(String(source.id)))
+      hostEdit(() => nodesMap(host).delete(String(note.id)))
+      expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(true)
+
+      const apply = LiveGraphApplier.prototype.applyChanges
+      let attempt = 0
+      vi.spyOn(LiveGraphApplier.prototype, 'applyChanges').mockImplementation(
+        function (this: LiveGraphApplier, ...args) {
+          if (++attempt === throwAt) throw new Error('retry threw')
+          return apply.apply(this, args)
+        },
+      )
+      expect(() => projection.retryFailed(WORKFLOW_ID)).toThrow('retry threw')
+      expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(true)
+
+      vi.mocked(graph.remove).mockRestore()
+      expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
+        failureCount: 0,
+      })
+      expect(graph._nodes).toEqual([])
+      expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(false)
+    },
+  )
+
+  it('reports nodes created by a retry that a later retry in the pass throws past', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const later = createRegisteredNode('TestNote', TestNote)
+    graph.add(later)
+    const { host, hostEdit, projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    vi.spyOn(graph, 'remove').mockImplementation(() => {
+      throw new Error('remove failed')
+    })
+    hostEdit(() => nodesMap(host).delete(String(source.id)))
+    hostEdit(() => nodesMap(host).delete(String(note.id)))
+
+    const apply = LiveGraphApplier.prototype.applyChanges
+    let attempt = 0
+    vi.spyOn(LiveGraphApplier.prototype, 'applyChanges').mockImplementation(
+      function (this: LiveGraphApplier, ...args) {
+        if (++attempt === 2) throw new Error('retry threw')
+        const result = apply.apply(this, args)
+        return attempt === 1
+          ? { ...result, createdNodeIds: [toNodeId(3)] }
+          : result
+      },
+    )
+    expect(() => projection.retryFailed(WORKFLOW_ID)).toThrow('retry threw')
+
+    vi.mocked(graph.remove).mockRestore()
+    expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
+      createdNodeIds: [toNodeId(3)],
+      failureCount: 0,
+    })
+
+    vi.spyOn(graph, 'remove').mockImplementationOnce(() => {
+      throw new Error('remove failed')
+    })
+    hostEdit(() => nodesMap(host).delete(String(later.id)))
+    expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(true)
+    expect(graph.getNodeById(later.id)).toBe(later)
+    expect(projection.retryFailed(WORKFLOW_ID)).toMatchObject({
+      createdNodeIds: [],
+      failureCount: 0,
+    })
+    expect(graph.getNodeById(later.id)).toBeFalsy()
+    expect(projection.retryFailed(WORKFLOW_ID)).toBeNull()
   })
 
   it('creates the groups an inserted workflow carries, placed with its nodes', () => {
