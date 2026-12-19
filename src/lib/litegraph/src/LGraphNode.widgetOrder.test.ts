@@ -59,9 +59,16 @@ describe('LGraphNode widget ordering', () => {
 
       node.configure(info)
 
-      expect(node.widgets![0].value).toBe(30)
-      expect(node.widgets![1].value).toBe(12345)
-      expect(node.widgets![2].value).toBe('test prompt')
+      expect(node.widgets![0].value, 'seed widget takes the steps value').toBe(
+        30
+      )
+      expect(node.widgets![1].value, 'prompt widget takes the seed value').toBe(
+        12345
+      )
+      expect(
+        node.widgets![2].value,
+        'steps widget takes the prompt value'
+      ).toBe('test prompt')
     })
 
     it('should skip widgets with serialize: false', () => {
@@ -345,7 +352,7 @@ describe('sortWidgetValuesByInputOrder', () => {
     expect(reordered).toEqual([12345, 'test prompt', 30])
   })
 
-  it('should handle mismatched array lengths', () => {
+  it('keeps values beyond the current widget order at the end', () => {
     const inputOrder = ['steps', 'seed', 'prompt']
     const currentWidgetOrder = ['seed', 'prompt']
     const widgetValues = [12345, 'test prompt', 30]

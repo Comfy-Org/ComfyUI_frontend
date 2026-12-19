@@ -76,7 +76,10 @@ const fixtures: RoundTripFixture[] = [
 
 function roundTrip(source: ISerialisedGraph) {
   const loaded = new LGraph(structuredClone(source))
-  expect(loaded.nodes.filter((n) => n.has_errors)).toEqual([])
+  expect(
+    loaded.nodes.filter((n) => n.has_errors),
+    'an unregistered node type makes serialize echo its input, so no node assertion could fail'
+  ).toEqual([])
   const serialized = loaded.serialize()
   loaded.clear()
   return serialized
@@ -131,7 +134,10 @@ function linkExtensionKeys(graph: Pick<ISerialisedGraph, 'extra'>) {
 }
 
 function expectPreserved<T>(before: T[], after: T[]) {
-  expect(before.length).toBeGreaterThan(0)
+  expect(
+    before.length,
+    'an empty fixture collection would pass whether or not the code works'
+  ).toBeGreaterThan(0)
   expect(after).toEqual(before)
 }
 
@@ -149,7 +155,9 @@ function groupKeys(graph: Pick<ISerialisedGraph, 'groups'>) {
     .sort()
 }
 
-function withGroups(graph: ISerialisedGraph): ISerialisedGraph {
+function addGroupsToGrouplessFixture(
+  graph: ISerialisedGraph
+): ISerialisedGraph {
   return {
     ...structuredClone(graph),
     groups: [
@@ -195,12 +203,15 @@ describe('LGraph round trip preserves the input', () => {
 
       test.skipIf(
         linkExtensionKeys(graph).length === 0 || rerouteKeys(graph).length === 0
-      )('keeps the reroute-to-link association in extra.linkExtensions', () => {
-        expectPreserved(
-          linkExtensionKeys(graph),
-          linkExtensionKeys(roundTrip(graph))
-        )
-      })
+      )(
+        'keeps the reroute-to-link association, which schema 0.4 rebuilds into extra.linkExtensions rather than the link',
+        () => {
+          expectPreserved(
+            linkExtensionKeys(graph),
+            linkExtensionKeys(roundTrip(graph))
+          )
+        }
+      )
 
       test('does not mutate the workflow it was given', () => {
         const untouched = structuredClone(graph)
@@ -219,7 +230,7 @@ describe('LGraph round trip preserves the input', () => {
       })
 
       test('keeps every group, by identity and bounds', () => {
-        const grouped = withGroups(graph)
+        const grouped = addGroupsToGrouplessFixture(graph)
 
         expectPreserved(groupKeys(grouped), groupKeys(roundTrip(grouped)))
       })

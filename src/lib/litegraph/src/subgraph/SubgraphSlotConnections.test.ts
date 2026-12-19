@@ -180,7 +180,10 @@ describe('Subgraph slot connections', () => {
 
       expect(connector.renderLinks).toHaveLength(1)
 
-      expect(connector.renderLinks[0]).toBeInstanceOf(ToInputFromIoNodeLink)
+      expect(
+        connector.renderLinks[0],
+        'a link from the subgraph input node drags as ToInputFromIoNodeLink, not MovingInputLink'
+      ).toBeInstanceOf(ToInputFromIoNodeLink)
 
       expect(connector.inputLinks).toHaveLength(1)
       expect(connector.inputLinks[0]).toBe(link)

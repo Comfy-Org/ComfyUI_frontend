@@ -18,7 +18,7 @@ const arrayMutationMethods = new Set<PropertyKey>([
   'unshift'
 ])
 
-const typedArrayReadMethods = new Set<PropertyKey>([
+const callbackFreeTypedArrayReads = new Set<PropertyKey>([
   Symbol.iterator,
   'at',
   'entries',
@@ -34,7 +34,7 @@ const typedArrayReadMethods = new Set<PropertyKey>([
 ])
 
 export function isTypedArrayMutationMethod(property: PropertyKey): boolean {
-  return !typedArrayReadMethods.has(property)
+  return !callbackFreeTypedArrayReads.has(property)
 }
 
 function snapshot(target: object): unknown[] {

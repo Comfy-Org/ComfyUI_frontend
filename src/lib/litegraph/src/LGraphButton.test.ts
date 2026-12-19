@@ -27,12 +27,12 @@ describe('LGraphButton', () => {
       expect(button.fgColor).toBe('#FF0000')
       expect(button.bgColor).toBe('#0000FF')
       expect(button.fontSize).toBe(16)
-      expect(button.visible).toBe(true)
+      expect(button.visible, 'visible derives from non-empty text').toBe(true)
     })
   })
 
   describe('draw', () => {
-    it('should not draw if not visible', () => {
+    it('should not draw when empty text makes it invisible', () => {
       const button = new LGraphButton({ text: '' })
       const ctx = {
         measureText: vi.fn().mockReturnValue({ width: 100 })
@@ -118,9 +118,9 @@ describe('LGraphButton', () => {
       button._last_area[2] = 80
       button._last_area[3] = 20
 
-      expect(button.isPointInside(100, 50)).toBe(true)
-      expect(button.isPointInside(179, 69)).toBe(true)
-      expect(button.isPointInside(140, 60)).toBe(true)
+      expect(button.isPointInside(100, 50), 'top-left corner').toBe(true)
+      expect(button.isPointInside(179, 69), 'bottom-right corner').toBe(true)
+      expect(button.isPointInside(140, 60), 'center').toBe(true)
     })
 
     it('should return false when point is outside button area', () => {
@@ -130,11 +130,11 @@ describe('LGraphButton', () => {
       button._last_area[2] = 80
       button._last_area[3] = 20
 
-      expect(button.isPointInside(99, 50)).toBe(false)
-      expect(button.isPointInside(181, 50)).toBe(false)
-      expect(button.isPointInside(100, 49)).toBe(false)
-      expect(button.isPointInside(100, 71)).toBe(false)
-      expect(button.isPointInside(0, 0)).toBe(false)
+      expect(button.isPointInside(99, 50), 'just left').toBe(false)
+      expect(button.isPointInside(181, 50), 'just right').toBe(false)
+      expect(button.isPointInside(100, 49), 'just above').toBe(false)
+      expect(button.isPointInside(100, 71), 'just below').toBe(false)
+      expect(button.isPointInside(0, 0), 'far away').toBe(false)
     })
 
     it('should work with buttons that have not been drawn yet', () => {
@@ -146,7 +146,7 @@ describe('LGraphButton', () => {
   })
 
   describe('Integration with LGraphBadge', () => {
-    it('should properly inherit and use badge functionality', () => {
+    it('draws only its text, without the badge background', () => {
       const button = new LGraphButton({
         text: '→',
         fontSize: 20,

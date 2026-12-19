@@ -121,6 +121,12 @@ function getNodeLayout(rootGraphId: UUID, nodeId: NodeId): NodeLayout {
   return layout
 }
 
+function createLayoutEntriesOnAddLikeVueRuntime(graph: LGraph) {
+  graph.onNodeAdded = (node: LGraphNode) => {
+    createLayoutEntry(graph.rootGraph.id, node, 0)
+  }
+}
+
 describe('cloned node z-index in Vue renderer', () => {
   let graph: LGraph
   let previousVueNodesMode: boolean
@@ -135,9 +141,7 @@ describe('cloned node z-index in Vue renderer', () => {
 
     layoutStore.resetForTests()
 
-    graph.onNodeAdded = (node: LGraphNode) => {
-      createLayoutEntry(graph.rootGraph.id, node, 0)
-    }
+    createLayoutEntriesOnAddLikeVueRuntime(graph)
   })
 
   afterEach(() => {

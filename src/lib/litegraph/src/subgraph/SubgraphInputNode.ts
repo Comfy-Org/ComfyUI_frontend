@@ -34,6 +34,8 @@ import { SubgraphIONodeBase } from './SubgraphIONodeBase'
 
 import { provideSubgraphInputGuard } from './subgraphTypeGuards'
 
+const EMPTY_SLOT_INDEX = -1
+
 export class SubgraphInputNode
   extends SubgraphIONodeBase<SubgraphInput>
   implements Positionable
@@ -118,7 +120,7 @@ export class SubgraphInputNode
     const inputSlot = target_node.findInputByType(target_slotType)
     if (!inputSlot) return
 
-    if (slot === -1) {
+    if (slot === EMPTY_SLOT_INDEX) {
       const existingNames = this.subgraph.inputs.map((input) => input.name)
       const uniqueName = nextUniqueName(inputSlot.slot.name, existingNames)
       const newSubgraphInput = this.subgraph.addInput(

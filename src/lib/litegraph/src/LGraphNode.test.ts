@@ -207,7 +207,10 @@ describe('LGraphNode', () => {
 
     node.configure(getMockISerialisedNode({ id: 1 }))
     expect(node.id).toEqual(toNodeId(1))
-    expect(node.inputs.length).toEqual(1)
+    expect(
+      node.inputs.length,
+      'configuring without inputs keeps the existing inputs'
+    ).toEqual(1)
   })
 
   test('should configure outputs correctly', () => {
@@ -221,12 +224,18 @@ describe('LGraphNode', () => {
     expect(node.outputs.length).toEqual(1)
     expect(node.outputs[0].name).toEqual('TestOutput')
     expect(node.outputs[0].type).toEqual('number')
-    expect(node.outputs[0].links).toEqual([])
+    expect(
+      node.outputs[0].links,
+      'an explicit serialised links: [] stays an array because legacy link writes only remove'
+    ).toEqual([])
     expect(node.outputs[0]).instanceOf(NodeOutputSlot)
 
     node.configure(getMockISerialisedNode({ id: 1 }))
     expect(node.id).toEqual(toNodeId(1))
-    expect(node.outputs.length).toEqual(1)
+    expect(
+      node.outputs.length,
+      'configuring without outputs keeps the existing outputs'
+    ).toEqual(1)
   })
   test('should not allow configuring id to -1', () => {
     const graph = new LGraph()
@@ -638,8 +647,8 @@ describe('LGraphNode', () => {
       const inputPos = node.getInputPos(0)
       const outputPos = node.getOutputPos(0)
 
-      expect(inputPos).toEqual([110, 120])
-      expect(outputPos).toEqual([150, 130])
+      expect(inputPos, 'slot.pos is relative to node.pos').toEqual([110, 120])
+      expect(outputPos, 'slot.pos is relative to node.pos').toEqual([150, 130])
     })
 
     test('should correctly position default vertical slots', () => {

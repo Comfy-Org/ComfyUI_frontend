@@ -266,7 +266,10 @@ describe('SubgraphNode Synchronization', () => {
 
     const subgraphNode = createTestSubgraphNode(subgraph, { id: -1 })
     const promotedInput = subgraphNode.inputs[0]
-    expect(promotedInput.widgetId).toBeUndefined()
+    expect(
+      promotedInput.widgetId,
+      'no widgetId is minted while the node id is UNASSIGNED_NODE_ID'
+    ).toBeUndefined()
     expect(
       useWidgetValueStore().getWidget(
         widgetId(subgraph.rootGraph.id, UNASSIGNED_NODE_ID, 'text')
@@ -665,7 +668,7 @@ describe('SubgraphNode widget name collision on rename', () => {
     const key1 = subgraphNode.inputs[1].widget?.name
     expect(key0).toBeDefined()
     expect(key1).toBeDefined()
-    expect(key0).not.toBe(key1)
+    expect(key0, 'widget.name is a per-node composite key').not.toBe(key1)
 
     subgraph.inputs[1].label = 'prompt_a'
     subgraph.events.dispatch('renaming-input', {
@@ -675,7 +678,10 @@ describe('SubgraphNode widget name collision on rename', () => {
       newName: 'prompt_a'
     })
 
-    expect(subgraphNode.inputs).toHaveLength(2)
+    expect(
+      subgraphNode.inputs,
+      'both inputs survive a duplicate label'
+    ).toHaveLength(2)
     expect(subgraphNode.inputs[0].widget?.name).toBe(key0)
     expect(subgraphNode.inputs[1].widget?.name).toBe(key1)
 
@@ -720,7 +726,7 @@ describe('SubgraphNode widget name collision on rename', () => {
 
     expect(key0).toBeDefined()
     expect(key1).toBeDefined()
-    expect(key0).not.toBe(key1)
+    expect(key0, 'widget.name is a per-node composite key').not.toBe(key1)
 
     subgraph.inputs[1].label = 'seed'
     subgraph.events.dispatch('renaming-input', {
@@ -730,7 +736,10 @@ describe('SubgraphNode widget name collision on rename', () => {
       newName: 'seed'
     })
 
-    expect(subgraphNode.inputs[0].widget?.name).toBe(key0)
+    expect(
+      subgraphNode.inputs[0].widget?.name,
+      'a rename changes only the display label'
+    ).toBe(key0)
     expect(subgraphNode.inputs[1].widget?.name).toBe(key1)
 
     expect(subgraphNode.inputs[0].widgetId).toBeDefined()
@@ -817,7 +826,7 @@ describe('SubgraphNode Lifecycle', () => {
     expect(subgraphNode.outputs).toHaveLength(2)
   })
 
-  it('should handle removal lifecycle', () => {
+  it('keeps its inputs after onRemoved, which does not detach it from the graph', () => {
     const subgraph = createTestSubgraph()
     const subgraphNode = createTestSubgraphNode(subgraph)
     const parentGraph = new LGraph()
@@ -936,7 +945,7 @@ describe('SubgraphNode Execution', () => {
     expect(resolved === undefined || typeof resolved === 'object').toBe(true)
   })
 
-  it('should resolve cross-boundary links', () => {
+  it('should expose boundary I/O and flatten unconnected inner nodes', () => {
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'external_input', type: 'number' }],
       outputs: [{ name: 'external_output', type: 'number' }],
@@ -957,7 +966,7 @@ describe('SubgraphNode Execution', () => {
 })
 
 describe('SubgraphNode Edge Cases', () => {
-  it('should handle deep nesting', () => {
+  it('should flatten several inner nodes of one level with path-based ids', () => {
     const subgraph = createTestSubgraph({
       name: 'Deep Test',
       nodeCount: 5
@@ -1066,7 +1075,7 @@ describe('SubgraphNode Cleanup', () => {
     subgraph.addInput('test', 'number')
 
     expect(node1.inputs.length).toBe(1)
-    expect(node2.inputs.length).toBe(0)
+    expect(node2.inputs.length, 'removed node ignores subgraph events').toBe(0)
   })
 
   it('should not accumulate handlers over multiple add/remove cycles', () => {
@@ -1088,7 +1097,10 @@ describe('SubgraphNode Cleanup', () => {
     subgraph.addInput('test', 'number')
 
     for (const node of removedNodes) {
-      expect(node.inputs.length).toBe(0)
+      expect(
+        node.inputs.length,
+        'a removed node that kept its listener would add an input'
+      ).toBe(0)
     }
   })
 
@@ -1208,7 +1220,10 @@ describe('Nested SubgraphNode duplicate input prevention', () => {
     const serialized = subgraph.asSerialisable()
     subgraph.configure(serialized)
 
-    expect(node.inputs).toHaveLength(2)
+    expect(
+      node.inputs,
+      'input-added for recreated SubgraphInputs matches existing inputs by id'
+    ).toHaveLength(2)
     expect(node.inputs.every((i) => i._subgraphSlot)).toBe(true)
   })
 

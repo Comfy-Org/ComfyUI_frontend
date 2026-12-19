@@ -982,9 +982,8 @@ export class LGraph
       }
     }
 
-    for (const i in pendingNodes) {
-      ordered.push(pendingNodes[i])
-    }
+    const nodesInCycles = Object.values(pendingNodes)
+    ordered.push(...nodesInCycles)
 
     if (ordered.length != this._nodes.length && LiteGraph.debug)
       console.warn('something went wrong, nodes missing')
@@ -1750,15 +1749,15 @@ export class LGraph
 
       const floatingReroutes = LLink.getReroutes(this, link)
       const lastReroute = floatingReroutes.at(-1)
-      const secondLastReroute = floatingReroutes.at(-2)
+      const parentReroute = floatingReroutes.at(-2)
 
       if (reroute !== lastReroute) {
         continue
-      } else if (secondLastReroute?.totalLinks !== 1) {
+      } else if (parentReroute?.totalLinks !== 1) {
         this.removeFloatingLink(link)
       } else if (link.parentId === id) {
         link.parentId = parentId
-        secondLastReroute.floating = reroute.floating
+        parentReroute.floating = reroute.floating
       }
     }
 
@@ -2028,10 +2027,8 @@ export class LGraph
       subgraphNode.size[1]
     )
     alignToContainer(centred, Alignment.Centre | Alignment.Middle, boundingRect)
-    subgraphNode.setPos(
-      centred[0],
-      centred[1] + LiteGraph.NODE_TITLE_HEIGHT / 2
-    )
+    const titleHeightInBoundsButNotPos = LiteGraph.NODE_TITLE_HEIGHT / 2
+    subgraphNode.setPos(centred[0], centred[1] + titleHeightInBoundsButNotPos)
 
     this.add(subgraphNode)
 
@@ -2441,11 +2438,9 @@ export class LGraph
         continue
       }
       transferLinkPresentation(scope, newLink, created.id)
-      const linkIds = linkIdMap.get(newLink.id) ?? []
-      linkIds.push(created.id)
-      if (!linkIdMap.has(newLink.id)) {
-        linkIdMap.set(newLink.id, linkIds)
-      }
+      const linkIds = linkIdMap.get(newLink.id)
+      if (linkIds) linkIds.push(created.id)
+      else linkIdMap.set(newLink.id, [created.id])
       newLink.id = created.id
     }
     const rerouteIdMap = new Map<RerouteId, RerouteId>()

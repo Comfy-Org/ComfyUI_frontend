@@ -168,7 +168,7 @@ export const duplicateLinksSlotShift: SerialisableGraph = {
       order: 1,
       mode: 0,
       inputs: [
-        { name: 'extra_widget', type: 'number', link: null },
+        { name: 'converted_widget_input', type: 'number', link: null },
         { name: 'input_0', type: 'number', link: 1 }
       ],
       outputs: [{ name: 'output_0', type: 'number', links: [] }],

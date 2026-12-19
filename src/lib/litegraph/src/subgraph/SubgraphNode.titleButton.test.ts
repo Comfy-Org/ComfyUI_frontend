@@ -62,7 +62,10 @@ describe('SubgraphNode Title Button', () => {
       subgraphNode.onTitleButtonClick(enterButton, canvas)
 
       expect(canvas.openSubgraph).toHaveBeenCalledWith(subgraph, subgraphNode)
-      expect(canvas.dispatch).not.toHaveBeenCalled()
+      expect(
+        canvas.dispatch,
+        'enter_subgraph does not fall through to the parent click handler'
+      ).not.toHaveBeenCalled()
     })
 
     it('should call parent implementation for other buttons', () => {
@@ -107,8 +110,10 @@ describe('SubgraphNode Title Button', () => {
       enterButton.getWidth = vi.fn().mockReturnValue(25)
       enterButton.height = 20
 
-      enterButton._last_area[0] = 170
-      enterButton._last_area[1] = -30
+      const buttonRightMargin = 5
+      const titleHeight = 30
+      enterButton._last_area[0] = subgraphNode.size[0] - buttonRightMargin - 25
+      enterButton._last_area[1] = -titleHeight
       enterButton._last_area[2] = 25
       enterButton._last_area[3] = 20
 

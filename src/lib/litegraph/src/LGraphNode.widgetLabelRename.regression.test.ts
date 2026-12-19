@@ -60,8 +60,11 @@ describe('renameWidget label persistence via input lookup (regression #13861)', 
     const widget = node.widgets![0]
     const input = node.inputs[0]
 
-    expect(widget.widgetId).toBeTruthy()
-    expect(input.widgetId).toBeUndefined()
+    expect(widget.widgetId, 'every in-graph widget has a widgetId').toBeTruthy()
+    expect(
+      input.widgetId,
+      'a normal-node input never gets a widgetId; only subgraph promotion inputs do'
+    ).toBeUndefined()
     expect(input.widget?.name).toBe('text')
 
     renameWidget(widget, node, 'Positive Prompt')

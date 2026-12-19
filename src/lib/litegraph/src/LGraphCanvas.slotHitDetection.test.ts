@@ -118,7 +118,10 @@ describe('LGraphCanvas slot hit detection', () => {
       const clickX = 255
       const clickY = 120
 
-      expect(node.isPointInside(clickX, clickY)).toBe(false)
+      expect(
+        node.isPointInside(clickX, clickY),
+        'x=255 is right of the node, which spans x 100-250'
+      ).toBe(false)
       expect(graph.getNodeOnPos(clickX, clickY)).toBeNull()
 
       vi.mocked(getSlotLayoutAtPoint).mockReturnValue({
@@ -191,7 +194,10 @@ describe('LGraphCanvas slot hit detection', () => {
       const clickX = 95
       const clickY = 140
 
-      expect(node.isPointInside(clickX, clickY)).toBe(false)
+      expect(
+        node.isPointInside(clickX, clickY),
+        'x=95 is left of the node, which starts at x=100'
+      ).toBe(false)
 
       vi.mocked(getSlotLayoutAtPoint).mockReturnValue({
         nodeId: node.id,

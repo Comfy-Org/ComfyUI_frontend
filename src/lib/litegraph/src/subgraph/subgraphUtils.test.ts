@@ -377,7 +377,10 @@ describe('subgraphUtils', () => {
       const result = findUsedSubgraphIds(rootGraph, registry)
       expect(result.size).toBe(2)
       expect(result.has(subgraph1.id)).toBe(true)
-      expect(result.has(subgraph2.id)).toBe(true)
+      expect(
+        result.has(subgraph2.id),
+        'an unregistered subgraph is still found, only not recursed into'
+      ).toBe(true)
     })
   })
 })

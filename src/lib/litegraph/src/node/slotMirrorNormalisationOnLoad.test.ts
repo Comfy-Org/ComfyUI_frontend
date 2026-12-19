@@ -113,7 +113,10 @@ describe('legacy slot mirrors are rebuilt from link records on load', () => {
   it('keeps an orphan link record whose endpoints do not exist', () => {
     const graph = load(CORRUPT_WORKFLOW)
 
-    expect(graph.links.has(toLinkId(99))).toBe(true)
+    expect(
+      graph.links.has(toLinkId(99)),
+      'an orphan record is the one corruption a repair tool can still find after load'
+    ).toBe(true)
   })
 
   it('persists the rebuilt mirrors through a save and reload', () => {

@@ -118,14 +118,15 @@ export class ToInputFromIoNodeLink implements RenderLink {
 
     const scope = graphScopeOf(this.node.subgraph)
 
-    const floatingTerminus = fromReroute?.floating?.slotType === 'output'
+    const wasFloatingTerminusBeforeConnect =
+      fromReroute?.floating?.slotType === 'output'
 
     reroute.parentId = fromReroute?.id
 
     const newLink = fromSlot.connect(input, inputNode, link.parentId)
     transferLinkPresentation(scope, this.presentation, newLink?.id)
 
-    if (floatingTerminus) fromReroute.removeAllFloatingLinks()
+    if (wasFloatingTerminusBeforeConnect) fromReroute.removeAllFloatingLinks()
 
     for (const reroute of originalReroutes) {
       if (reroute.id === fromReroute?.id) break

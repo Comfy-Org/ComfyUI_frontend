@@ -40,15 +40,15 @@ vi.mock(import('@/renderer/core/layout/store/layoutStore'))
 type Point = [number, number]
 
 const A_BODY: Point = [70, 70]
-const A_TITLE: Point = [90, 30]
+const A_TITLE_CLEAR_OF_COLLAPSE_BOX: Point = [90, 30]
 const B_BODY: Point = [340, 70]
 const G_TITLE: Point = [220, 10]
 const G_RESIZE: Point = [497, 297]
 const REROUTE: Point = [200, 200]
 const LINK_CENTRE: Point = [200, 250]
 const EMPTY: Point = [600, 500]
-const FAR: Point = [20, 30]
-const NEAR: Point = [1, 0]
+const FAR_PAST_CLICK_DRIFT: Point = [20, 30]
+const WITHIN_CLICK_DRIFT: Point = [1, 0]
 
 function shifted([x, y]: Point, [dx, dy]: Point): Point {
   return [x + dx, y + dy]
@@ -474,7 +474,7 @@ describe('LGraphCanvas pointer gestures', () => {
     })
 
     it('drag past the drift threshold selects and moves the node', () => {
-      gesture.drag(A_BODY, FAR)
+      gesture.drag(A_BODY, FAR_PAST_CLICK_DRIFT)
 
       expect(selectedTitles(canvas)).toEqual(['A'])
       expect(posOf(a)).toEqual([40, 70])
@@ -496,10 +496,10 @@ describe('LGraphCanvas pointer gestures', () => {
 
     it('shows the grabbing cursor only while dragging', () => {
       gesture.press(A_BODY)
-      gesture.move(FAR)
+      gesture.move(FAR_PAST_CLICK_DRIFT)
       expect(canvas.canvas.style.cursor).toBe('grabbing')
 
-      gesture.release(FAR)
+      gesture.release(FAR_PAST_CLICK_DRIFT)
       expect(canvas.canvas.style.cursor).not.toBe('grabbing')
     })
 
@@ -507,7 +507,7 @@ describe('LGraphCanvas pointer gestures', () => {
       gesture.click(B_BODY)
       gesture.click(A_BODY, { shiftKey: true })
 
-      gesture.drag(A_BODY, FAR)
+      gesture.drag(A_BODY, FAR_PAST_CLICK_DRIFT)
 
       expect(posOf(a)).toEqual([40, 70])
       expect(posOf(b)).toEqual([320, 70])
@@ -520,8 +520,8 @@ describe('LGraphCanvas pointer gestures', () => {
       '$speed movement within the drift threshold stays a click',
       ({ hold }) => {
         gesture.press(A_BODY)
-        gesture.move(shifted(A_BODY, NEAR), {}, hold)
-        gesture.release(shifted(A_BODY, NEAR))
+        gesture.move(shifted(A_BODY, WITHIN_CLICK_DRIFT), {}, hold)
+        gesture.release(shifted(A_BODY, WITHIN_CLICK_DRIFT))
 
         expect(selectedTitles(canvas)).toEqual(['A'])
         expect(posOf(a)).toEqual([20, 40])
@@ -531,7 +531,7 @@ describe('LGraphCanvas pointer gestures', () => {
 
     it('currently emits onNodeMoved for a far release that did not move the node', () => {
       gesture.press(A_BODY)
-      gesture.release(shifted(A_BODY, FAR))
+      gesture.release(shifted(A_BODY, FAR_PAST_CLICK_DRIFT))
 
       expect(selectedTitles(canvas)).toEqual(['A'])
       expect(posOf(a)).toEqual([20, 40])
@@ -589,9 +589,9 @@ describe('LGraphCanvas pointer gestures', () => {
     })
 
     it('two clicks inside the double-click window fire the double-click callbacks once', () => {
-      gesture.click(A_TITLE)
-      gesture.press(A_TITLE, {}, 50)
-      gesture.release(A_TITLE)
+      gesture.click(A_TITLE_CLEAR_OF_COLLAPSE_BOX)
+      gesture.press(A_TITLE_CLEAR_OF_COLLAPSE_BOX, {}, 50)
+      gesture.release(A_TITLE_CLEAR_OF_COLLAPSE_BOX)
 
       expect(selectedTitles(canvas)).toEqual(['A'])
       expect(log).toEqual([
@@ -610,9 +610,13 @@ describe('LGraphCanvas pointer gestures', () => {
     })
 
     it('two clicks outside the double-click window stay single clicks', () => {
-      gesture.click(A_TITLE)
-      gesture.press(A_TITLE, {}, CanvasPointer.doubleClickTime + 1)
-      gesture.release(A_TITLE)
+      gesture.click(A_TITLE_CLEAR_OF_COLLAPSE_BOX)
+      gesture.press(
+        A_TITLE_CLEAR_OF_COLLAPSE_BOX,
+        {},
+        CanvasPointer.doubleClickTime + 1
+      )
+      gesture.release(A_TITLE_CLEAR_OF_COLLAPSE_BOX)
 
       expect(log).not.toContain('node.onDblClick')
     })
@@ -647,7 +651,7 @@ describe('LGraphCanvas pointer gestures', () => {
 
     it('cancel while dragging keeps and finalizes the moved position', () => {
       gesture.press(A_BODY)
-      gesture.move(shifted(A_BODY, FAR))
+      gesture.move(shifted(A_BODY, FAR_PAST_CLICK_DRIFT))
       gesture.cancel()
 
       expect(posOf(a)).toEqual([40, 70])
@@ -658,11 +662,11 @@ describe('LGraphCanvas pointer gestures', () => {
     it('read-only press on a node pans instead of selecting or moving', () => {
       canvas.read_only = true
 
-      gesture.drag(A_BODY, FAR)
+      gesture.drag(A_BODY, FAR_PAST_CLICK_DRIFT)
 
       expect(selectedTitles(canvas)).toEqual([])
       expect(posOf(a)).toEqual([20, 40])
-      expect(canvas.ds.offset).toEqual(FAR)
+      expect(canvas.ds.offset).toEqual(FAR_PAST_CLICK_DRIFT)
       expect(canvas.dragging_canvas).toBe(false)
     })
   })
@@ -682,7 +686,7 @@ describe('LGraphCanvas pointer gestures', () => {
     })
 
     it('title drag moves the group with its children', () => {
-      gesture.drag(G_TITLE, FAR)
+      gesture.drag(G_TITLE, FAR_PAST_CLICK_DRIFT)
 
       expect(selectedTitles(canvas)).toEqual(['G'])
       expect(posOf(group)).toEqual([20, 30])
@@ -774,7 +778,7 @@ describe('LGraphCanvas pointer gestures', () => {
     })
 
     it('title drag clears selected_group on release', () => {
-      gesture.drag(G_TITLE, FAR)
+      gesture.drag(G_TITLE, FAR_PAST_CLICK_DRIFT)
 
       expect(canvas.selected_group).toBeNull()
     })
@@ -788,7 +792,7 @@ describe('LGraphCanvas pointer gestures', () => {
     })
 
     it('drag resizes the group without selecting or moving it', () => {
-      gesture.drag(G_RESIZE, FAR)
+      gesture.drag(G_RESIZE, FAR_PAST_CLICK_DRIFT)
 
       expect([...group.size]).toEqual([520, 330])
       expect(posOf(group)).toEqual([0, 0])
@@ -875,7 +879,7 @@ describe('LGraphCanvas pointer gestures', () => {
     it('dragging from an output selects no links', () => {
       connectTwoOutputLinks()
 
-      gesture.drag(a.getOutputPos(0), FAR)
+      gesture.drag(a.getOutputPos(0), FAR_PAST_CLICK_DRIFT)
 
       expect(getSelectedLinkIds(graph)).toEqual([])
     })
@@ -910,10 +914,10 @@ describe('LGraphCanvas pointer gestures', () => {
     })
 
     it('drag moves the reroute without a link drag', () => {
-      gesture.drag(REROUTE, FAR)
+      gesture.drag(REROUTE, FAR_PAST_CLICK_DRIFT)
 
       expect([...canvas.selectedItems]).toEqual([reroute])
-      expect([...reroute.pos]).toEqual(shifted(REROUTE, FAR))
+      expect([...reroute.pos]).toEqual(shifted(REROUTE, FAR_PAST_CLICK_DRIFT))
       expect(canvas.linkConnector.isConnecting).toBe(false)
     })
 
@@ -942,10 +946,10 @@ describe('LGraphCanvas pointer gestures', () => {
     })
 
     it('drag pans the canvas instead of opening the menu', () => {
-      gesture.drag(LINK_CENTRE, FAR)
+      gesture.drag(LINK_CENTRE, FAR_PAST_CLICK_DRIFT)
 
       expect(log).toEqual([])
-      expect(canvas.ds.offset).toEqual(FAR)
+      expect(canvas.ds.offset).toEqual(FAR_PAST_CLICK_DRIFT)
       expect(canvas.dragging_canvas).toBe(false)
     })
 
@@ -974,9 +978,9 @@ describe('LGraphCanvas pointer gestures', () => {
     it('drag pans the canvas and keeps the selection', () => {
       gesture.click(A_BODY)
 
-      gesture.drag(EMPTY, FAR)
+      gesture.drag(EMPTY, FAR_PAST_CLICK_DRIFT)
 
-      expect(canvas.ds.offset).toEqual(FAR)
+      expect(canvas.ds.offset).toEqual(FAR_PAST_CLICK_DRIFT)
       expect(selectedTitles(canvas)).toEqual(['A'])
       expect(canvas.dragging_canvas).toBe(false)
     })
@@ -991,11 +995,11 @@ describe('LGraphCanvas pointer gestures', () => {
 
     it('cancel while panning stops the pan', () => {
       gesture.press(EMPTY)
-      gesture.move(shifted(EMPTY, FAR))
+      gesture.move(shifted(EMPTY, FAR_PAST_CLICK_DRIFT))
       gesture.cancel()
 
       expect(canvas.dragging_canvas).toBe(false)
-      expect(canvas.ds.offset).toEqual(FAR)
+      expect(canvas.ds.offset).toEqual(FAR_PAST_CLICK_DRIFT)
     })
 
     describe('marquee', () => {
@@ -1101,7 +1105,7 @@ describe('LGraphCanvas pointer gestures', () => {
   describe('interrupted gestures', () => {
     it('lost pointer capture while dragging ends the drag where it was', () => {
       gesture.press(A_BODY)
-      gesture.move(shifted(A_BODY, FAR))
+      gesture.move(shifted(A_BODY, FAR_PAST_CLICK_DRIFT))
       expect(canvas.isDragging).toBe(true)
 
       loseCapture(canvas.canvas)
@@ -1146,7 +1150,7 @@ describe('LGraphCanvas pointer gestures', () => {
       const afterChange = vi.spyOn(graph, 'afterChange')
       const resizeHandle: Point = [119, 99]
       gesture.press(resizeHandle)
-      gesture.move(shifted(resizeHandle, FAR))
+      gesture.move(shifted(resizeHandle, FAR_PAST_CLICK_DRIFT))
 
       loseCapture(canvas.canvas)
 
@@ -1170,7 +1174,7 @@ describe('LGraphCanvas pointer gestures', () => {
         throw new Error('finalization failed')
       }
       gesture.press(A_BODY)
-      gesture.move(shifted(A_BODY, FAR))
+      gesture.move(shifted(A_BODY, FAR_PAST_CLICK_DRIFT))
       expect(canvas.canvas.hasPointerCapture(1)).toBe(true)
 
       expect(() => canvas.pointer.reset()).toThrow('finalization failed')
@@ -1183,7 +1187,7 @@ describe('LGraphCanvas pointer gestures', () => {
 
     it('unbinding events while dragging ends the drag', () => {
       gesture.press(A_BODY)
-      gesture.move(shifted(A_BODY, FAR))
+      gesture.move(shifted(A_BODY, FAR_PAST_CLICK_DRIFT))
 
       canvas.unbindEvents()
 
@@ -1196,7 +1200,7 @@ describe('LGraphCanvas pointer gestures', () => {
         throw new Error('finalization failed')
       }
       gesture.press(A_BODY)
-      gesture.move(shifted(A_BODY, FAR))
+      gesture.move(shifted(A_BODY, FAR_PAST_CLICK_DRIFT))
 
       expect(() => canvas.unbindEvents()).toThrow('finalization failed')
 

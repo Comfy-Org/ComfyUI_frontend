@@ -819,7 +819,7 @@ export class LinkConnector {
       return
     }
 
-    const drop = this._resolveOutputDrop(reroute)
+    const drop = this._resolveOutputDropBeforeReanchoring(reroute)
     if (!drop) return
 
     const { node, output, links } = drop
@@ -828,7 +828,7 @@ export class LinkConnector {
     }
   }
 
-  private _resolveOutputDrop(reroute: Reroute) {
+  private _resolveOutputDropBeforeReanchoring(reroute: Reroute) {
     const result = reroute.findSourceOutput()
     if (!result) return
 
@@ -861,7 +861,7 @@ export class LinkConnector {
       reroute.setFloatingLinkOrigin(node, fromSlotIndex)
     }
 
-    const filtered = results.filter(
+    const connectableBeforeReconnecting = results.filter(
       (result) =>
         renderLink.toType === 'input' &&
         canConnectInputLinkToReroute(
@@ -872,7 +872,7 @@ export class LinkConnector {
         )
     )
 
-    for (const result of filtered) {
+    for (const result of connectableBeforeReconnecting) {
       renderLink.connectToRerouteInput(
         reroute,
         result,
@@ -974,13 +974,17 @@ export class LinkConnector {
             scope,
             link.link.id
           )
-          const reconnected = link.outputNode.connectSlots(
+          const reconnectedWithoutReroutes = link.outputNode.connectSlots(
             link.outputSlot,
             link.inputNode,
             link.inputSlot,
             undefined
           )
-          transferLinkPresentation(scope, presentation, reconnected?.id)
+          transferLinkPresentation(
+            scope,
+            presentation,
+            reconnectedWithoutReroutes?.id
+          )
         }
         continue
       }
@@ -1029,7 +1033,7 @@ export class LinkConnector {
         }
       }
     } else {
-      return !!this._resolveOutputDrop(reroute)?.links.length
+      return !!this._resolveOutputDropBeforeReanchoring(reroute)?.links.length
     }
 
     return false
@@ -1130,23 +1134,37 @@ function canConnectInputLinkToReroute(
 ): boolean {
   const { fromReroute } = link
 
+  const isNoOpSameReroute = fromReroute?.id === reroute.id
   if (
     !link.canConnectToInput(inputNode, input) ||
-    fromReroute?.id === reroute.id ||
-    fromReroute?.getReroutes()?.includes(reroute)
+    isNoOpSameReroute ||
+    isUpstreamReroute(reroute, fromReroute)
   ) {
     return false
   }
 
-  if (link instanceof ToInputRenderLink) {
-    if (reroute.parentId == null) {
-      if (reroute.firstLink?.hasOrigin(link.node.id, link.fromSlotIndex))
-        return false
-    } else if (link.fromReroute?.id === reroute.parentId) {
-      return false
-    }
+  return !(
+    link instanceof ToInputRenderLink && isNoOpDropOnReroute(link, reroute)
+  )
+}
+
+function isUpstreamReroute(
+  candidate: Reroute,
+  downstream: Reroute | undefined
+): boolean {
+  return downstream?.getReroutes()?.includes(candidate) ?? false
+}
+
+function isNoOpDropOnReroute(
+  link: ToInputRenderLink,
+  reroute: Reroute
+): boolean {
+  if (reroute.parentId == null) {
+    return (
+      reroute.firstLink?.hasOrigin(link.node.id, link.fromSlotIndex) ?? false
+    )
   }
-  return true
+  return link.fromReroute?.id === reroute.parentId
 }
 
 type RegisteredLinkConnector = LinkConnector

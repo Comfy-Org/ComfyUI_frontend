@@ -458,7 +458,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     const boundingBox = createBounds(objects, padding)
     if (boundingBox === null) return
 
-    const fittedBounds: Rect = [
+    const unclampedFittedBounds: Rect = [
       boundingBox[0],
       boundingBox[1] - this.titleHeight,
       boundingBox[2],
@@ -468,9 +468,9 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     const snapTo = LiteGraph.alwaysSnapToGrid
       ? this.graph?.getSnapToGridSize()
       : undefined
-    if (snapTo) expandRectToGrid(fittedBounds, snapTo)
+    if (snapTo) expandRectToGrid(unclampedFittedBounds, snapTo)
 
-    const [x, y, width, height] = fittedBounds
+    const [x, y, width, height] = unclampedFittedBounds
     this.setBounds(x, y, width, height)
   }
 

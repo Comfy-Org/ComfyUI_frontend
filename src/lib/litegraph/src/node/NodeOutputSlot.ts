@@ -29,7 +29,10 @@ export class NodeOutputSlot extends NodeSlot implements INodeOutputSlot {
   private readonly legacyLinksView!: LinkId[]
   private legacyLinksPresent!: boolean
 
-  /** @deprecated */
+  /**
+   * @deprecated Reads return a stable store-derived view. Removing ids from the
+   * view disconnects them; additions are ignored.
+   */
   get links(): LinkId[] | null {
     warnDeprecated(
       'output.links is deprecated. Read connectivity via node.isOutputConnected(slot) / node.getOutputNodes(slot); mutate via node.connect() / node.disconnectOutput().'
@@ -94,8 +97,8 @@ export class NodeOutputSlot extends NodeSlot implements INodeOutputSlot {
     slot: OptionalProps<INodeOutputSlot, 'boundingRect'>,
     node: LGraphNode
   ) {
-    const { links: legacyLinks, ...rest } = slot
-    super(rest, node)
+    const { links: legacyLinks, ...slotWithoutLegacyLinksMirror } = slot
+    super(slotWithoutLegacyLinksMirror, node)
 
     const legacyLinkIds: LinkId[] = []
     Object.defineProperties(this, {

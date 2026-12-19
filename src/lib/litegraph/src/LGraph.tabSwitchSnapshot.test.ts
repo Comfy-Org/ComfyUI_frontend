@@ -43,7 +43,7 @@ function createCanvas(graph: LGraph): LGraphCanvas {
   return new LGraphCanvas(el, graph, { skip_render: true, skip_events: true })
 }
 
-function blueprintItems() {
+function blueprintAsSubgraphStoreReturnsIt() {
   const definitionId = createUuidv4()
   const definition: ExportedSubgraph = {
     id: definitionId,
@@ -119,9 +119,12 @@ describe('LGraph serialize as the workflow tab-switch snapshot', () => {
     onTestFinished(enableSubgraphNodeCreation(rootGraph))
     const canvas = createCanvas(rootGraph)
 
-    const results = canvas._deserializeItems(blueprintItems(), {
-      position: [300, 300]
-    })
+    const results = canvas._deserializeItems(
+      blueprintAsSubgraphStoreReturnsIt(),
+      {
+        position: [300, 300]
+      }
+    )
     const pasted = results?.nodes.values().next().value
     if (!pasted) throw new Error('the blueprint paste produced no node')
     const snapshot = rootGraph.serialize()
