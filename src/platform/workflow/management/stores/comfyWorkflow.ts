@@ -613,6 +613,7 @@ export class ComfyWorkflow extends UserFile {
       this.releaseGraph()
     } finally {
       this.changeTracker = null
+      this.isModified = false
       this.activeMode = null
       super.unload()
     }
