@@ -47,6 +47,7 @@ const defaultFlags: FeatureFlags = {
   billingNewUxEnabled: false,
   billingAutoTopUpAtCheckoutEnabled: false,
   billingAddressCorrectionEnabled: false,
+  taxExemptionUploadEnabled: false,
   billingSdkRailEnabled: false,
   unifiedBillingSettingsEnabled: false,
   autoTopUpTaxNoticeEnabled: false,

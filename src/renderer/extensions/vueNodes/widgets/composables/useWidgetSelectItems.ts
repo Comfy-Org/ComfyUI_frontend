@@ -27,6 +27,7 @@ import type { FormDropdownItem } from '@/renderer/extensions/vueNodes/widgets/co
 import type { useAssetWidgetData } from '@/platform/assets/composables/useAssetWidgetData'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { resolvePreviewUrl } from '@/platform/assets/utils/assetPreviewUtil'
 import type { AssetKind } from '@/types/widgetTypes'
 import {
   createAnnotatedPath,
@@ -193,7 +194,9 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
       label: getAssetDisplayName(asset),
       preview_url:
         kind === 'mesh'
-          ? ''
+          ? asset.preview_id
+            ? resolvePreviewUrl(asset)
+            : ''
           : isHdrImageFilename(asset.name)
             ? asset.preview_id
               ? hdrPreviewAssetUrl(asset.preview_id)

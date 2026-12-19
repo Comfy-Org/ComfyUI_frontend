@@ -33,7 +33,10 @@ import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import type { OptionFilter, OptionFilterWithValue } from '@/utils/rankedSearch'
+import type {
+  OptionFilter,
+  OptionFilterWithValue
+} from '@/platform/searchRanking/rankedSearch'
 
 const nodeDefStore = useNodeDefStore()
 const filters = computed(() => nodeDefStore.nodeSearchService.nodeFilters)

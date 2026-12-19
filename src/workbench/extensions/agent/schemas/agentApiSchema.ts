@@ -226,6 +226,11 @@ export const zAttachmentRejection = zAgentAttachmentRejected.pick({
   type: true
 })
 
+/** An agent error body that carries a machine-readable `code`. */
+export const zAgentErrorCode = zGeneratedAgentError
+  .pick({ code: true })
+  .required()
+
 export const zLoopbackOnlyRefusal = zGeneratedAgentError
   .extend({
     error: z.string().trim().min(1),

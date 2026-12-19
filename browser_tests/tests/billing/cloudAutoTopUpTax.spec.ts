@@ -1,5 +1,8 @@
 import { expect } from '@playwright/test'
-import type { AutoReloadSettings } from '@comfyorg/ingest-types'
+import type {
+  AutoReloadSettings,
+  SkippedAutoReload
+} from '@comfyorg/ingest-types'
 
 import { cloudAppFixture } from '@e2e/fixtures/cloudAppFixture'
 import { AUTO_TOP_UP_OFF } from '@e2e/fixtures/data/autoTopUpAtCheckout'
@@ -11,7 +14,6 @@ import {
 } from '@e2e/fixtures/data/cloudWorkspace'
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import type { AutoTopUpSkippedReload } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
 
 const TAX_TOOLTIP = /^Counts only auto top-up charges, including tax\./
 
@@ -28,7 +30,7 @@ const AUTO_TOP_UP_ON: AutoReloadSettings = {
   cycle_resets_at: '2027-01-28T00:00:00Z'
 }
 
-const SKIPPED_OVER_LIMIT: AutoTopUpSkippedReload = {
+const SKIPPED_OVER_LIMIT: SkippedAutoReload = {
   id: 'skip_over_limit',
   skipped_at: '2027-01-14T08:00:00Z',
   reason: 'monthly_limit',
@@ -37,21 +39,36 @@ const SKIPPED_OVER_LIMIT: AutoTopUpSkippedReload = {
   action: 'change_monthly_limit'
 }
 
-const SKIPPED_NO_ADDRESS: AutoTopUpSkippedReload = {
+const SKIPPED_NO_ADDRESS: SkippedAutoReload = {
   id: 'skip_no_address',
   skipped_at: '2027-01-14T08:00:00Z',
   reason: 'billing_address_missing',
   action: 'update_billing_address'
 }
 
+type AutoReloadAnswer = 'settings' | 'forbidden'
+
 const test = cloudAppFixture.extend<{
   taxNoticeEnabled: boolean
-  lastSkippedReload: AutoTopUpSkippedReload | null
+  lastSkippedReload: SkippedAutoReload | null
+  addressStatus: 'correction_required' | 'not_required' | null
+  autoReloadAnswers: AutoReloadAnswer[]
   billing: CloudWorkspaceMockHelper
 }>({
   taxNoticeEnabled: [true, { option: true }],
   lastSkippedReload: [null, { option: true }],
-  billing: async ({ page, taxNoticeEnabled, lastSkippedReload }, use) => {
+  addressStatus: ['correction_required', { option: true }],
+  autoReloadAnswers: [['settings'], { option: true }],
+  billing: async (
+    {
+      page,
+      taxNoticeEnabled,
+      lastSkippedReload,
+      addressStatus,
+      autoReloadAnswers
+    },
+    use
+  ) => {
     const billing = new CloudWorkspaceMockHelper(page)
     await billing.setup(DEFAULT_TEAM_MEMBERS, TEAM_WORKSPACE, {
       ...TEAM_BILLING_STATUS,
@@ -73,22 +90,36 @@ const test = cloudAppFixture.extend<{
         jsonRoute({
           billing_new_ux_enabled: true,
           unified_billing_settings: true,
-          auto_top_up_tax_notice_enabled: taxNoticeEnabled
+          auto_top_up_tax_notice_enabled: taxNoticeEnabled,
+          billing_address_correction_enabled: addressStatus !== null
         })
+      )
+    )
+    await page.route('**/api/billing/address-status', (route) =>
+      route.fulfill(
+        jsonRoute({ workspace_id: TEAM_WORKSPACE.id, status: addressStatus })
       )
     )
     await page.route('**/api/billing/payment-methods', (route) =>
       route.fulfill(jsonRoute([]))
     )
-    await page.route('**/api/billing/auto-reload', (route) =>
-      route.fulfill(
+    const answers = [...autoReloadAnswers]
+    await page.route('**/api/billing/auto-reload', (route) => {
+      const answer = answers.length > 1 ? answers.shift() : answers[0]
+      if (answer === 'forbidden')
+        return route.fulfill({
+          status: 403,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 'FORBIDDEN', message: 'Forbidden' })
+        })
+      return route.fulfill(
         jsonRoute({
           ...AUTO_TOP_UP_ON,
           monthly_limit_includes_tax: true,
           last_skipped_reload: lastSkippedReload
         })
       )
-    )
+    })
     await use(billing)
   }
 })
@@ -151,7 +182,7 @@ test.describe('Auto top-up tax notice', { tag: '@cloud' }, () => {
   test.describe('after a reload skipped for a missing address', () => {
     test.use({ lastSkippedReload: SKIPPED_NO_ADDRESS })
 
-    test('links to Cloud Billing for the workspace', async ({
+    test('links to Cloud Billing for the workspace while its address editor is offered', async ({
       billing,
       page
     }) => {
@@ -161,6 +192,9 @@ test.describe('Auto top-up tax notice', { tag: '@cloud' }, () => {
       cloudBilling.searchParams.set('settings', 'plan-credits')
       cloudBilling.searchParams.set('workspace', TEAM_WORKSPACE.id)
 
+      await expect(
+        content.getByTestId('billing-banner-billingAddress')
+      ).toBeVisible()
       await expect(banner).toContainText(
         'Auto top-up needs your billing address'
       )
@@ -168,6 +202,71 @@ test.describe('Auto top-up tax notice', { tag: '@cloud' }, () => {
       await expect(
         banner.getByRole('link', { name: 'Update billing address' })
       ).toHaveAttribute('href', cloudBilling.href)
+    })
+
+    for (const { name, addressStatus } of [
+      {
+        name: 'billing does not require a correction',
+        addressStatus: 'not_required'
+      },
+      { name: 'address correction is turned off', addressStatus: null }
+    ] as const) {
+      test.describe(`when ${name}`, () => {
+        test.use({ addressStatus })
+
+        test('explains the skip without a link', async ({ billing }) => {
+          const content = await billing.openPlanAndCreditsSettings('Billing')
+          const banner = content.getByTestId('billing-banner-autoTopUpSkipped')
+
+          await expect(banner).toContainText(
+            'Auto top-up needs your billing address'
+          )
+          await expect(
+            content.getByTestId('billing-banner-billingAddress')
+          ).toHaveCount(0)
+          await expect(banner.getByRole('link')).toHaveCount(0)
+          await expect(banner.getByRole('button')).toHaveCount(0)
+        })
+      })
+    }
+  })
+
+  test.describe('when access is revoked in the same workspace', () => {
+    test.use({
+      lastSkippedReload: SKIPPED_OVER_LIMIT,
+      autoReloadAnswers: ['settings', 'forbidden']
+    })
+
+    test('drops the previous amounts and the monthly limit action', async ({
+      billing,
+      page
+    }) => {
+      const content = await billing.openPlanAndCreditsSettings('Billing')
+      const banner = content.getByTestId('billing-banner-autoTopUpSkipped')
+      await expect(banner).toContainText('$21.73')
+
+      const refused = page.waitForResponse(
+        (response) =>
+          response.url().includes('/api/billing/auto-reload') &&
+          response.status() === 403
+      )
+      await page.evaluate(() => {
+        let visibility: DocumentVisibilityState = 'hidden'
+        Object.defineProperty(document, 'visibilityState', {
+          configurable: true,
+          get: () => visibility
+        })
+        document.dispatchEvent(new Event('visibilitychange'))
+        visibility = 'visible'
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      await refused
+
+      await expect(banner).toHaveCount(0)
+      await expect(content.getByText('$21.73')).toHaveCount(0)
+      await expect(
+        content.getByRole('link', { name: 'Change monthly limit' })
+      ).toHaveCount(0)
     })
   })
 

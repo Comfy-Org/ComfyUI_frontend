@@ -47,6 +47,7 @@ import {
   isAgentEvent,
   parseAgentWsEvent,
   toTurnId,
+  zAgentErrorCode,
   zAttachmentRejection,
   zDisownedWorkflowError,
   zTurnInProgressError
@@ -610,6 +611,31 @@ function isAttachmentTypeRejection(error: unknown): boolean {
   )
 }
 
+/**
+ * Response codes a failed send reports as they are; any other code is `other`.
+ * The backend text is uncontrolled and can carry identifiers, and an open value
+ * space would make the tag unbounded in cardinality.
+ */
+const KNOWN_SEND_RESPONSE_CODES = [
+  'model_unavailable',
+  'model_selection_disabled',
+  'credential_not_owner',
+  'agent_loopback_only',
+  'origin_not_allowed',
+  'schema_version_mismatch',
+  'catalog_mismatch',
+  'UNAUTHORIZED',
+  'FORBIDDEN'
+] as const
+
+function responseCodeOf(
+  error: AgentApiError
+): (typeof KNOWN_SEND_RESPONSE_CODES)[number] | 'other' | undefined {
+  const code = zAgentErrorCode.safeParse(error.body).data?.code
+  if (code === undefined) return undefined
+  return KNOWN_SEND_RESPONSE_CODES.find((known) => known === code) ?? 'other'
+}
+
 function reportSendFailure(error: unknown, reattached?: boolean): void {
   if (isAttachmentTypeRejection(error)) return
   // Tags only, never the fingerprint: grouping of existing issues stays put.
@@ -639,6 +665,7 @@ function reportSendFailure(error: unknown, reattached?: boolean): void {
         ? {
             ...diagnosticTags,
             status: error.status,
+            response_code: responseCodeOf(error),
             operation: error.operation,
             retryAfterSeconds: error.retryAfterSeconds,
             reattached

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -95,10 +96,10 @@ for (const entry of interactionProfileEntries) {
       ).toBe(true)
 
     const recordMode = process.env.CN_INTERACTION || undefined
-    if (recordMode !== undefined && recordMode !== 'record')
-      throw new Error(
-        `unrecognized CN_INTERACTION value '${recordMode}' - the only mode is 'record'`
-      )
+    assert(
+      recordMode === undefined || recordMode === 'record',
+      `unrecognized CN_INTERACTION value '${recordMode}' - the only mode is 'record'`
+    )
     if (recordMode === 'record') {
       recordPackProfiles(entry.pack, observed, {
         core: process.env.CN_INTERACTION_CORE ?? 'unpinned-local',

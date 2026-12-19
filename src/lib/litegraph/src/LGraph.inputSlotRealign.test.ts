@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { registerNodeState } from '@/core/graph/nodeShell/nodeShellState'
 import {
@@ -327,7 +327,8 @@ describe('normalizeConfiguredTopology', () => {
   it('keeps the competing link referenced by the target input', () => {
     const data = savedWorkflow()
     const target = data.nodes?.find((node) => node.id === 2)
-    if (!target?.inputs || !data.links) throw new Error('Invalid fixture')
+    assert.exists(target?.inputs, 'Invalid fixture')
+    assert.exists(data.links, 'Invalid fixture')
     target.inputs[0].link = 2
     data.links[1].origin_id = 99
     data.links[1].target_slot = 0
@@ -388,9 +389,10 @@ describe('LGraph.configure input slot realignment (#3348)', () => {
     graph.id = payload.id
     const incumbent = new ReorderTargetNode()
     incumbent.id = toNodeId(2)
-    if (!registerNodeState(graph, incumbent)) {
-      throw new Error('failed to register incumbent target')
-    }
+    assert(
+      registerNodeState(graph, incumbent),
+      'failed to register incumbent target'
+    )
     const contents = shiftedNodesAndLinks(10, 2, 10)
     payload.state = {
       lastNodeId: 10,
@@ -404,7 +406,7 @@ describe('LGraph.configure input slot realignment (#3348)', () => {
     graph.configure(payload, true)
 
     const remintedTargetId = graph.links.get(toLinkId(11))?.target_id
-    if (remintedTargetId === undefined) throw new Error('link 11 not found')
+    assert.exists(remintedTargetId, 'link 11 not found')
     expect(remintedTargetId).not.toBe(toNodeId(2))
     expect(
       [11, 12, 13].map(

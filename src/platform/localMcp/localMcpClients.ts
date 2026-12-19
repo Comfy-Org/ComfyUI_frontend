@@ -17,6 +17,12 @@ export function getLocalMcpAddress(
   return `http://${location.host}`
 }
 
+/** Absolute paths to the tools Desktop installed into its managed Python environment. */
+export interface LocalMcpTools {
+  readonly comfyMcp: string
+  readonly comfy: string
+}
+
 interface LocalMcpClientConfig {
   readonly id: LocalMcpClient
   readonly labelKey: string
@@ -25,22 +31,44 @@ interface LocalMcpClientConfig {
   readonly locationKey?: string
 }
 
-/** Per-client setup snippets, pointed at `address` when it is not the default. */
+function isWindowsPath(value: string): boolean {
+  return /^[A-Za-z]:[\\/]|^\\\\/.test(value)
+}
+
+/** POSIX shells escape `'` as `'\\''`; PowerShell, the Windows default, doubles it. */
+function shellQuote(value: string, windows: boolean): string {
+  const escaped = value.replaceAll("'", windows ? "''" : `'\\''`)
+  return `'${escaped}'`
+}
+
+/**
+ * Per-client setup snippets, pointed at `address` when it is not the default.
+ * With `tools`, the snippets run Desktop's own copies by absolute path, so the
+ * client needs nothing on its PATH.
+ */
 export function getLocalMcpClients(
-  address?: string
+  address?: string,
+  tools?: LocalMcpTools
 ): readonly LocalMcpClientConfig[] {
-  const server = {
-    command: 'comfy-mcp',
-    ...(address && { env: { COMFY_LOCAL_URL: address } })
+  const env: Record<string, string> = {
+    ...(tools && { COMFY_BIN: tools.comfy }),
+    ...(address && { COMFY_LOCAL_URL: address })
   }
+  const hasEnv = Object.keys(env).length > 0
+  const command = tools?.comfyMcp ?? 'comfy-mcp'
+  const server = { command, ...(hasEnv && { env }) }
   const json = JSON.stringify({ mcpServers: { 'comfy-mcp': server } }, null, 2)
-  const envFlag = address ? ` -e 'COMFY_LOCAL_URL=${address}'` : ''
+  const windows = tools !== undefined && isWindowsPath(command)
+  const envFlags = Object.entries(env)
+    .map(([key, value]) => ` -e ${shellQuote(`${key}=${value}`, windows)}`)
+    .join('')
+  const shellCommand = tools ? shellQuote(command, windows) : command
   return [
     {
       id: 'claude_code',
       labelKey: 'localMcp.clients.claudeCode',
       configFormat: 'shell',
-      config: `claude mcp add comfy-mcp${envFlag} -- comfy-mcp`
+      config: `claude mcp add comfy-mcp${envFlags} -- ${shellCommand}`
     },
     {
       id: 'claude_desktop',

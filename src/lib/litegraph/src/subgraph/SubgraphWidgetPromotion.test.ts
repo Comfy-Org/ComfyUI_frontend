@@ -175,7 +175,7 @@ describe('SubgraphWidgetPromotion', () => {
 
       const subgraphNode = setupPromotedWidget(subgraph, node)
       const input = promotedInputs(subgraphNode).at(0)
-      if (!input) throw new Error('Missing promoted input')
+      assert.exists(input, 'Missing promoted input')
 
       expect(widget.visibility.suppression.byConnection).toBe(true)
       expect(useWidgetValueStore().getWidgetVisibility(input.widgetId)).toEqual(
@@ -195,7 +195,7 @@ describe('SubgraphWidgetPromotion', () => {
 
       const subgraphNode = setupPromotedWidget(subgraph, node)
       const input = promotedInputs(subgraphNode).at(0)
-      if (!input) throw new Error('Missing promoted input')
+      assert.exists(input, 'Missing promoted input')
       const promotedWidget = promotedWidgetStateByName(subgraphNode, 'value')
 
       expect(widget.visibility.suppression.byConnection).toBe(true)
@@ -256,10 +256,10 @@ describe('SubgraphWidgetPromotion', () => {
       registerTestSubgraphNodeTypes(rootGraph)
 
       const source = LiteGraph.createNode(sourceType)
-      if (!source) throw new Error('Failed to create source node')
+      assert.exists(source, 'Failed to create source node')
       subgraph.add(source)
       const link = subgraph.inputNode.slots[0].connect(source.inputs[0], source)
-      if (!link) throw new Error('Failed to connect promoted input')
+      assert.exists(link, 'Failed to connect promoted input')
 
       const host = createTestSubgraphNode(subgraph)
       rootGraph.add(host)
@@ -1630,9 +1630,14 @@ describe('SubgraphWidgetPromotion', () => {
           firstHost.serialize().properties?.previewExposures
         const secondExposures =
           secondHost.serialize().properties?.previewExposures
-        if (!Array.isArray(firstExposures) || !Array.isArray(secondExposures)) {
-          throw new Error('Expected serialized previewExposures arrays')
-        }
+        assert(
+          Array.isArray(firstExposures),
+          'Expected serialized previewExposures arrays'
+        )
+        assert(
+          Array.isArray(secondExposures),
+          'Expected serialized previewExposures arrays'
+        )
 
         expect(firstExposures).toEqual([named12])
         expect(secondExposures).toEqual([named14])

@@ -113,7 +113,7 @@ import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSear
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
-import type { OptionFilterWithValue } from '@/utils/rankedSearch'
+import type { OptionFilterWithValue } from '@/platform/searchRanking/rankedSearch'
 
 import SearchFilterChip from '@/components/common/SearchFilterChip.vue'
 

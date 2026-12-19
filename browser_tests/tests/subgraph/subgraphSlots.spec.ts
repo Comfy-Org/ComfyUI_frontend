@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 import { readFileSync } from 'fs'
 import { resolve } from 'path'
@@ -291,11 +292,10 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
       await subgraphNode.navigateIntoSubgraph()
 
       const initialInputLabel = await comfyPage.subgraph.getSlotLabel('input')
-      if (initialInputLabel === null) {
-        throw new Error(
-          'Expected subgraph to have an input slot label for rightClickInputSlot'
-        )
-      }
+      assert(
+        initialInputLabel !== null,
+        'Expected subgraph to have an input slot label for rightClickInputSlot'
+      )
 
       await comfyPage.subgraph.rightClickInputSlot(initialInputLabel)
       await comfyPage.contextMenu.clickMenuItemExact('Rename Slot')
@@ -352,11 +352,10 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
       await subgraphNode.navigateIntoSubgraph()
 
       const initialOutputLabel = await comfyPage.subgraph.getSlotLabel('output')
-      if (initialOutputLabel === null) {
-        throw new Error(
-          'Expected subgraph to have an output slot label for rightClickOutputSlot'
-        )
-      }
+      assert(
+        initialOutputLabel !== null,
+        'Expected subgraph to have an output slot label for rightClickOutputSlot'
+      )
 
       await comfyPage.subgraph.rightClickOutputSlot(initialOutputLabel)
       await comfyPage.contextMenu.clickMenuItemExact('Rename Slot')
@@ -556,8 +555,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
         )
         return textInput?.label || textInput?.name || null
       })
-      if (!initialLabel)
-        throw new Error('Could not find STRING input in subgraph')
+      assert(initialLabel, 'Could not find STRING input in subgraph')
 
       await comfyPage.subgraph.rightClickInputSlot(initialLabel)
       await comfyPage.contextMenu.clickMenuItemExact('Rename Slot')

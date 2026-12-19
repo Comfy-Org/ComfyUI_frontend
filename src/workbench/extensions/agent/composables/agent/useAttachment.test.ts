@@ -1219,6 +1219,7 @@ describe('useAttachment', () => {
         feature_flag_state: 'enabled',
         project_context: 'agent_composer',
         upload_failure_cause: 'unknown',
+        upload_error_name: 'Error',
         file_type: 'image/png',
         file_size_bytes: 1024
       }
@@ -1256,6 +1257,11 @@ describe('useAttachment', () => {
       expectedCause: 'file_unreadable'
     },
     {
+      label: 'a picked file that is gone or changed since it was picked',
+      cause: new DOMException('gone', 'NotFoundError'),
+      expectedCause: 'file_unreadable'
+    },
+    {
       label: 'an upload error with a timeout-like message',
       cause: new Error('Timed out after an upstream timeout'),
       expectedCause: 'unknown'
@@ -1282,6 +1288,71 @@ describe('useAttachment', () => {
       )
     }
   )
+
+  it.for([
+    {
+      label: 'a DOMException',
+      cause: new DOMException('denied', 'SecurityError'),
+      expectedName: 'SecurityError'
+    },
+    {
+      label: 'an Error subclass',
+      cause: new RangeError('Array buffer allocation failed'),
+      expectedName: 'RangeError'
+    },
+    {
+      label: 'a thrown string',
+      cause: 'boom /Users/alice/private.png',
+      expectedName: 'string'
+    },
+    {
+      label: 'a customer identifier used as an error name',
+      cause: Object.assign(new Error('x'), { name: 'Customer_123' }),
+      expectedName: 'unnamed'
+    },
+    {
+      label: 'an error with a missing name',
+      cause: Object.assign(new Error('x'), { name: undefined }),
+      expectedName: 'unnamed'
+    },
+    {
+      label: 'an error whose name is not a plain identifier',
+      cause: Object.assign(new Error('x'), { name: '/Users/alice/x.png' }),
+      expectedName: 'unnamed'
+    }
+  ])(
+    'tags the original error name of an unclassified failure for $label',
+    async ({ cause, expectedName }) => {
+      const upload = vi.fn().mockRejectedValue(cause)
+      const registry = chipRegistry()
+      const { addFiles } = useAttachment({ upload, ...registry })
+
+      await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          fingerprint: ['agent_attachment_upload_failed', 'unknown'],
+          tags: expect.objectContaining({
+            upload_failure_cause: 'unknown',
+            upload_error_name: expectedName
+          })
+        })
+      )
+    }
+  )
+
+  it('omits the error name tag for classified failures', async () => {
+    const upload = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+    expect(vi.mocked(reportError).mock.calls[0][1].tags).not.toHaveProperty(
+      'upload_error_name'
+    )
+  })
 
   it('tells the user to save an unreadable file locally and reports it as a warning', async () => {
     const upload = vi
