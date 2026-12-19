@@ -70,6 +70,7 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
           const { header } =
             await comfyPage.vueNodes.getFixtureByTitle(/^JWString$/)
           await comfyPage.contextMenu.openFor(header)
+          await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
           await comfyPage.contextMenu.clickMenuItemExact(replaceOne)
         })
 
@@ -101,6 +102,7 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
 
         await test.step('Replace the eligible selection', async () => {
           await comfyPage.contextMenu.openFor(header)
+          await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
           await comfyPage.contextMenu.clickMenuItemExact(replaceSelection)
           const swapped = await comfyPage.workflow.getExportedWorkflow()
           expect(swapped.nodes).toEqual(
@@ -134,6 +136,7 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
             comfyPage.contextMenu.menuItem(replaceSelection)
           ).toBeHidden()
           await expect(comfyPage.contextMenu.menuItem(replaceOne)).toBeHidden()
+          await expect(comfyPage.contextMenu.menuItem('Repair')).toBeHidden()
         })
       })
     })
