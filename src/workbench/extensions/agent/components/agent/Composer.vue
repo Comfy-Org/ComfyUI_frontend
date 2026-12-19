@@ -280,7 +280,7 @@ const {
   editor: () => editorRef.value,
   selectionTags: () => selectionTags,
   workflows: () => eligibleWorkflows.value,
-  skills: () => skills.packs,
+  skills: () => builtinSkills.visibleUserPacks,
   comfySkills: () => builtinSkills.visibleSkills,
   skillsEnabled: () => skills.enabled,
   assets: () =>
@@ -464,7 +464,7 @@ const mentionMenuHeading = computed(() => {
 })
 const skillsMenuStatus = useSkillCatalogStatus()
 const skillsMenuStatusMessage = computed(() =>
-  skillsMenuStatus.value === 'failed' ? skills.loadFailureReason : undefined
+  skillsMenuStatus.value === 'refused' ? skills.loadFailureReason : undefined
 )
 const comfySkillsMenuStatusMessage = computed(() =>
   comfySkillsMenuStatus.value === 'refused'
@@ -476,11 +476,14 @@ const userSkillMentionStatus = computed(() => {
   if (skills.packs.length === 0 && skills.loading) {
     return { label: t('agent.skillsLoading'), retryable: false }
   }
-  if (skillsMenuStatus.value === 'failed') {
+  if (skillsMenuStatus.value === 'refused') {
     return {
       label: skills.loadFailureReason ?? t('agent.skillsLoadError'),
-      retryable: true
+      retryable: false
     }
+  }
+  if (skillsMenuStatus.value === 'failed') {
+    return { label: t('agent.skillsLoadError'), retryable: true }
   }
   return undefined
 })
@@ -891,7 +894,7 @@ defineExpose({
               :workflow-selecting
               :select-workflow="selectWorkflow"
               :skills-enabled="skills.enabled"
-              :skills="skills.packs"
+              :skills="builtinSkills.visibleUserPacks"
               :skills-status="skillsMenuStatus"
               :skills-status-message="skillsMenuStatusMessage"
               :comfy-skills="builtinSkills.visibleSkills"
@@ -910,7 +913,7 @@ defineExpose({
             />
             <ComposerSkillsMenu
               v-if="skills.enabled"
-              :skills="skills.packs"
+              :skills="builtinSkills.visibleUserPacks"
               :status="skillsMenuStatus"
               :status-message="skillsMenuStatusMessage"
               :comfy-skills="builtinSkills.visibleSkills"

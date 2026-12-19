@@ -35,9 +35,19 @@ const emit = defineEmits<{
 }>()
 const { t } = useI18n()
 const userSkillsLabelId = useId()
+const showUserGroup = computed(() => skills.length > 0 || status !== undefined)
 const showComfyGroup = computed(
   () => comfySkills.length > 0 || comfyStatus !== undefined
 )
+const userGroupAttrs = computed(() =>
+  showComfyGroup.value
+    ? { role: 'group', 'aria-labelledby': userSkillsLabelId }
+    : { class: 'contents' }
+)
+const resolvedStatusMessage = computed(() =>
+  status ? (statusMessage ?? t(SKILL_CATALOG_STATUS_LABELS[status])) : undefined
+)
+const showRetryItem = computed(() => status === 'failed')
 </script>
 
 <template>
@@ -46,11 +56,7 @@ const showComfyGroup = computed(
     class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-1"
   >
     <slot name="prepend" />
-    <div
-      :role="showComfyGroup ? 'group' : undefined"
-      :aria-labelledby="showComfyGroup ? userSkillsLabelId : undefined"
-      :class="showComfyGroup ? undefined : 'contents'"
-    >
+    <div v-if="showUserGroup" v-bind="userGroupAttrs">
       <MenuLabel v-if="showComfyGroup" :id="userSkillsLabelId">
         {{ t('agent.yourSkills') }}
       </MenuLabel>
@@ -73,14 +79,14 @@ const showComfyGroup = computed(
         </span>
       </MenuItem>
       <div
-        v-if="status"
+        v-if="resolvedStatusMessage"
         role="status"
         class="px-2 py-1 text-xs text-muted-foreground"
       >
-        {{ statusMessage ?? t(SKILL_CATALOG_STATUS_LABELS[status]) }}
+        {{ resolvedStatusMessage }}
       </div>
       <MenuItem
-        v-if="status === 'failed'"
+        v-if="showRetryItem"
         class="cursor-pointer"
         @select.prevent="emit('retry')"
       >
@@ -89,7 +95,7 @@ const showComfyGroup = computed(
       </MenuItem>
     </div>
     <template v-if="showComfyGroup">
-      <MenuSeparator />
+      <MenuSeparator v-if="showUserGroup" />
       <ComposerBuiltinSkillsGroup
         :skills="comfySkills"
         :status="comfyStatus"

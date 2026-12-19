@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
@@ -8,8 +8,19 @@ import {
   useSkillCatalogStatus
 } from './useSkillCatalogStatus'
 
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return distribution.isCloud
+  }
+}))
 vi.mock(import('@/scripts/api'))
+
+beforeEach(() => {
+  distribution.isCloud = false
+})
 
 describe('useSkillCatalogStatus', () => {
   it.for([
@@ -38,6 +49,20 @@ describe('useSkillCatalogStatus', () => {
       when: 'a refresh failed after a confirmed listing',
       state: { catalogConfirmed: true, loadFailed: true },
       status: 'failed'
+    },
+    {
+      when: 'refused with a reason by the loopback-only fence',
+      state: {
+        loadFailed: true,
+        loopbackRefused: true,
+        loadFailureReason: 'Open 127.0.0.1'
+      },
+      status: 'refused'
+    },
+    {
+      when: 'refused without a reason by the loopback-only fence',
+      state: { loadFailed: true, loopbackRefused: true },
+      status: 'refused'
     }
   ] as const)('is $status when $when', ({ state, status }) => {
     Object.assign(useSkillPacksStore(), state)
@@ -107,6 +132,7 @@ describe('useBuiltinSkillCatalogStatus', () => {
   it('omits Comfy refusal status when user skills already surface the loopback refusal, but keeps generic failures', () => {
     Object.assign(useSkillPacksStore(), {
       loadFailed: true,
+      loopbackRefused: true,
       loadFailureReason: 'Open 127.0.0.1'
     })
     const builtinSkills = useBuiltinSkillsStore()
@@ -122,7 +148,34 @@ describe('useBuiltinSkillCatalogStatus', () => {
     expect(useBuiltinSkillCatalogStatus().value).toBe('failed')
   })
 
-  it('has no status when visible built-in skills exist or all built-in skills are shadowed', () => {
+  it('keeps Comfy refusal status when user skills retain cached packs and hide the user refusal status', () => {
+    const skillPacks = useSkillPacksStore()
+    skillPacks.upsertPack({
+      id: 'pack-1',
+      name: 'portrait',
+      description: 'Compose a portrait',
+      body: 'Keep the subject sharp',
+      body_hash: 'abc',
+      created_at: '2026-08-22T00:00:00Z',
+      updated_at: '2026-08-22T00:00:00Z'
+    })
+    Object.assign(skillPacks, {
+      loadFailed: true,
+      loopbackRefused: true,
+      loadFailureReason: 'Open 127.0.0.1'
+    })
+    Object.assign(useBuiltinSkillsStore(), {
+      loadFailed: true,
+      loopbackRefused: true,
+      loadFailureReason: 'Open 127.0.0.1'
+    })
+
+    expect(useSkillCatalogStatus().value).toBeUndefined()
+    expect(useBuiltinSkillCatalogStatus().value).toBe('refused')
+  })
+
+  it('has no status when visible built-in skills exist or all built-in skills are shadowed on cloud', () => {
+    distribution.isCloud = true
     const builtinSkills = useBuiltinSkillsStore()
     builtinSkills.skills = [
       { name: 'product-ad', description: 'Built-in product ad' }

@@ -529,6 +529,7 @@ describe('skillPacksStore', () => {
     await store.refreshPacks()
 
     expect(store.loadFailed).toBe(true)
+    expect(store.loopbackRefused).toBe(true)
     expect(store.loadFailureReason).toBe(
       'Open http://127.0.0.1:8188 to use the agent.'
     )
@@ -540,10 +541,11 @@ describe('skillPacksStore', () => {
 
     vi.mocked(listSkillPacks).mockResolvedValueOnce([])
     await store.ensurePacks()
+    expect(store.loopbackRefused).toBe(false)
     expect(store.loadFailureReason).toBeUndefined()
   })
 
-  it('falls back to the generic error when the local refusal has no reason', async () => {
+  it('keeps loopbackRefused and falls back to the generic error when the local refusal has no reason', async () => {
     vi.mocked(listSkillPacks).mockRejectedValueOnce(
       new SkillPacksApiError('   ', 403, 'agent_loopback_only')
     )
@@ -553,6 +555,7 @@ describe('skillPacksStore', () => {
     await store.refreshPacks()
 
     expect(store.loadFailed).toBe(true)
+    expect(store.loopbackRefused).toBe(true)
     expect(store.loadFailureReason).toBeUndefined()
   })
 

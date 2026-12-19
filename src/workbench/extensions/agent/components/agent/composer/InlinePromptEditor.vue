@@ -164,24 +164,17 @@ function referenceClipboardText(node: Node): string {
     : assetReferenceText(name)
 }
 
-function findCatalogSkill(name: string): SkillReferenceMetadata | undefined {
-  if (!skillPacks.catalogConfirmed) return undefined
-  const pack = skillPacks.packs.find((item) => item.name === name)
-  if (pack) return pack
-  if (!builtinSkills.catalogConfirmed) return undefined
-  return builtinSkills.skills.find((item) => item.name === name)
-}
-
 function resolvePastedSkillDescription(): void {
-  if (!view || !skillPacks.enabled || !skillPacks.catalogConfirmed) return
+  if (!view || !skillPacks.enabled) return
   const transaction = view.state.tr
   view.state.doc.forEach((node, position) => {
     if (!node.attrs.resolvePastedName || node.attrs.scope !== skillPacks.scope)
       return
-    const skill = findCatalogSkill(node.attrs.name)
+    const skill = builtinSkills.resolveCatalogSkill(node.attrs.name)
     if (skill) {
       transaction.setNodeMarkup(position, undefined, {
         ...node.attrs,
+        name: skill.name,
         description: skill.description,
         resolvePastedName: false
       })
@@ -219,11 +212,11 @@ function insertPastedContent(
     const leading = pastedSkillCommand(state.doc, state.selection.from, text)
     if (leading && !hasSkill && skillPacks.enabled) {
       const { name, suffix } = leading
-      const skill = findCatalogSkill(name)
+      const skill = builtinSkills.resolveCatalogSkill(name)
       if (!skill) void builtinSkills.ensureSkills()
       const description = skill?.description ?? ''
       const node = inlinePromptSchema.nodes.skill.create({
-        name,
+        name: skill?.name ?? name,
         description,
         scope: skillScope,
         resolvePastedName: !skill
@@ -256,7 +249,6 @@ function insertPastedContent(
     )
       usedIds.add(node.attrs.id)
   })
-  // The default clipboard parser collapses whitespace in inline slices.
   const pasted = DOMParser.fromSchema(inlinePromptSchema).parseSlice(
     DOMPurify.sanitize(clipboard.getData('text/html'), {
       RETURN_DOM_FRAGMENT: true
@@ -754,6 +746,8 @@ watch(
     () => skillPacks.catalogConfirmed,
     () => skillPacks.packs,
     () => builtinSkills.catalogConfirmed,
+    () => builtinSkills.routesAvailable,
+    () => builtinSkills.loadFailed,
     () => builtinSkills.skills
   ],
   resolvePastedSkillDescription
