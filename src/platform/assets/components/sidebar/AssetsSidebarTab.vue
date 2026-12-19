@@ -372,7 +372,6 @@ const marqueePanelRef = computed(() => {
 
 const {
   downloadAssets,
-  deleteAssets,
   deleteAssetsWithOutcome,
   addWorkflow,
   openWorkflow,
@@ -409,7 +408,7 @@ const skeletonCount = computed(() =>
 )
 
 const {
-  state: folderAssets,
+  state: loadedFolderAssets,
   isLoading: folderLoading,
   error: folderError,
   execute: loadFolderAssets
@@ -419,6 +418,16 @@ const {
   [] as AssetItem[],
   { immediate: false, resetOnExecute: true }
 )
+
+// A folder load can finish after deletion and still contain the old children.
+const deletedFolderIds = ref(new Set<string>())
+const folderAssets = computed(() => {
+  if (!deletedFolderIds.value.size) return loadedFolderAssets.value
+  return loadedFolderAssets.value.filter((item) => {
+    const metadata = getOutputAssetMetadata(item.user_metadata)
+    return !deletedFolderIds.value.has(metadata?.assetId ?? item.id)
+  })
+})
 
 const currentFolderCanModify = computed(() => {
   if (!folderParentAssetId.value) return undefined
@@ -633,6 +642,19 @@ const canDeleteOpenAsset = computed(() => {
   return open !== undefined && canDeleteAsset(open)
 })
 
+async function deleteShownAssets(assets: AssetItem[]) {
+  const outcome = await deleteAssetsWithOutcome(assets, (deletedIds) => {
+    if (!isInFolderView.value) return
+    if (!flags.assetsEnabled) {
+      if (folderJobId.value && deletedIds.has(folderJobId.value))
+        exitFolderView()
+      return
+    }
+    for (const id of deletedIds) deletedFolderIds.value.add(id)
+  })
+  return outcome !== 'cancelled'
+}
+
 const deletingFromDetails = new Set<string>()
 
 async function deleteFromDetails(asset: AssetItem) {
@@ -645,7 +667,7 @@ async function deleteFromDetails(asset: AssetItem) {
     assetDetails.leave(asset)
     await currentAssets.value.invalidate([])
     if (isInFolderView.value) {
-      folderAssets.value = folderAssets.value.filter(
+      loadedFolderAssets.value = loadedFolderAssets.value.filter(
         (item) => item.id !== asset.id
       )
       return
@@ -783,7 +805,7 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
         command: async () => {
           const current = resolveCurrentAsset(assetId)
           if (!current || !canDeleteAsset(current)) return
-          if (await deleteAssets(current)) await refreshAssets()
+          if (await deleteShownAssets([current])) await refreshAssets()
         }
       }
     ]
@@ -797,7 +819,7 @@ const handleBulkDownload = (assets: AssetItem[]) => {
 }
 
 const handleBulkDelete = async (assets: AssetItem[]) => {
-  if (await deleteAssets(assets)) {
+  if (await deleteShownAssets(assets)) {
     clearSelection()
   }
 }
@@ -913,6 +935,7 @@ const enterFolderView = async (asset: AssetItem) => {
     return
   }
 
+  deletedFolderIds.value.clear()
   folderJobId.value = jobId
   folderParentAssetId.value = asset.id
   folderParentCanModify.value = asset.can_modify
@@ -937,7 +960,7 @@ const exitFolderView = () => {
   folderParentCanDelete.value = undefined
   folderExecutionTime.value = undefined
   expectedFolderCount.value = 0
-  folderAssets.value = []
+  loadedFolderAssets.value = []
   searchQuery.value = ''
 }
 
