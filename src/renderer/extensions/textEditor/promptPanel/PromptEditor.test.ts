@@ -149,6 +149,27 @@ describe('PromptEditor', () => {
     expect(recordInput).toHaveBeenCalledTimes(' at dusk'.length)
   })
 
+  it('reports typing to the node once, when the editor loses focus', async () => {
+    const { node, widget } = renderEditor()
+    const onWidgetChanged = vi.fn()
+    node.onWidgetChanged = onWidgetChanged
+
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'text' }),
+      ' at dusk',
+      { initialSelectionStart: 'a portrait'.length }
+    )
+    expect(onWidgetChanged).not.toHaveBeenCalled()
+    await userEvent.tab()
+
+    expect(onWidgetChanged).toHaveBeenCalledExactlyOnceWith(
+      'text',
+      'a portrait at dusk',
+      'a portrait',
+      widget
+    )
+  })
+
   it('shows edits made to the widget elsewhere', async () => {
     const { widget } = renderEditor()
 

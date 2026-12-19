@@ -1182,7 +1182,9 @@ describe('createWidgetUpdateHandler (via computeProcessedWidgets)', () => {
     expect(callback).toHaveBeenCalledWith(
       42,
       app.canvas,
-      expect.any(LGraphNode)
+      expect.any(LGraphNode),
+      undefined,
+      undefined
     )
   })
 
@@ -1205,7 +1207,9 @@ describe('createWidgetUpdateHandler (via computeProcessedWidgets)', () => {
     expect(callback).toHaveBeenCalledWith(
       42,
       app.canvas,
-      expect.any(LGraphNode)
+      expect.any(LGraphNode),
+      undefined,
+      undefined
     )
   })
 

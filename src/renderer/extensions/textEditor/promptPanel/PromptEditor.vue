@@ -13,7 +13,7 @@
       :readonly="isReadOnly"
       class="min-h-40 flex-1 resize-none p-3.5 font-inter leading-5.5 focus-visible:ring-0"
       data-testid="prompt-panel-textarea"
-      @focus="promptPanelStore.isEditorFocused = true"
+      @focus="startEditSession"
       @blur="endEditSession"
     />
   </div>
@@ -39,6 +39,8 @@ import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { PromptPanelTarget } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
+import { beginWidgetEdit } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { useWidgetEditSession } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetEditSession'
 
 const { target } = defineProps<{ target: PromptPanelTarget }>()
 
@@ -53,6 +55,10 @@ const widgetLabel = computed(
 const isReadOnly = computed(() => isWidgetReadOnly(target.node, target.widget))
 const textareaAttributes = computed(() =>
   getWidgetTextareaAttributes(target.node, target.widget)
+)
+
+const editSession = useWidgetEditSession(() =>
+  beginWidgetEdit(target.node, target.widget)
 )
 
 let isEdited = false
@@ -71,8 +77,14 @@ const text = computed({
   }
 })
 
+function startEditSession() {
+  promptPanelStore.isEditorFocused = true
+  editSession.start()
+}
+
 function endEditSession() {
   promptPanelStore.isEditorFocused = false
+  editSession.end()
   if (!isEdited) return
   isEdited = false
   const changeTracker = useWorkflowStore().activeWorkflow?.changeTracker

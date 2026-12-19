@@ -77,6 +77,8 @@
       @pointermove.capture.stop
       @pointerup.capture.stop
       @contextmenu.capture="handleContextMenu"
+      @focus="editSession.start"
+      @blur="editSession.end"
       @update:model-value="(value) => (modelValue = String(value))"
     />
   </div>
@@ -97,12 +99,14 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { usePromptEditorExperimentStore } from '@/renderer/extensions/textEditor/promptEditorExperimentStore'
 import { showTextEditor } from '@/renderer/extensions/textEditor/textEditorDialog'
 import {
+  beginWidgetValueEdit,
   useWidgetBorderStyle,
   widgetLabel,
   widgetLinkedUpstream,
   widgetName,
   widgetOptions
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { useWidgetEditSession } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetEditSession'
 import { textareaMinHeight } from '@/renderer/extensions/vueNodes/widgets/textareaFloor'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
@@ -137,6 +141,8 @@ const textAreaRef = useTemplateRef('textAreaRef')
 
 const modelValue = defineModel<string | number | null>({ default: '' })
 const text = computed(() => String(modelValue.value ?? ''))
+
+const editSession = useWidgetEditSession(() => beginWidgetValueEdit(widgetId))
 
 const isFocused = ref(false)
 function trackFocus() {
@@ -218,6 +224,7 @@ function openTextEditor() {
   const isPromptPanelArm = promptEditorExperiment.assignment === 'panel'
   if (canOpenPromptPanel.value && isPromptPanelArm && openPromptPanel()) return
   if (canOpenPromptPanel.value) promptEditorExperiment.expose('control')
+  const commitEdit = beginWidgetValueEdit(widgetId)
   closeTextEditor = showTextEditor({
     readText: () => text.value,
     widgetLabel: displayName.value,
@@ -225,6 +232,7 @@ function openTextEditor() {
     readOnly: () => isReadOnly.value,
     isInExperiment: canOpenPromptPanel.value,
     onEdit: (text) => (modelValue.value = text),
+    onClose: commitEdit,
     textareaAttributes: () => ({
       ...omit(filteredProps.value, ['disabled']),
       placeholder

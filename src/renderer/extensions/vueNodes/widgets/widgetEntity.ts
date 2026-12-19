@@ -1,3 +1,4 @@
+import { isEqual } from 'es-toolkit'
 import { getActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
 import { computed, hasInjectionContext, inject, toRaw, toValue } from 'vue'
@@ -13,6 +14,11 @@ import type { SafeControlWidget } from '@/core/graph/widgets/controlWidget'
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import type { LinkedUpstreamInfo } from '@/composables/useUpstreamValue'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  callNodeHook,
+  notifyWidgetEditCommitted,
+  notifyWidgetValueChanged
+} from '@/lib/litegraph/src/widgets/BaseWidget'
 import { useApp } from '@/scripts/appInstance'
 import { AdvancedWidgetRingKey } from '@/types/widgetTypes'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -242,7 +248,7 @@ export function widgetControl(id: WidgetId): SafeControlWidget | undefined {
     modes: Array.isArray(values)
       ? values.filter(isValueControlMode)
       : [...CONTROL_OPTIONS],
-    update: (value) => store.setValue(controlId, normalizeControlOption(value))
+    update: (value) => setWidgetValue(controlId, normalizeControlOption(value))
   }
 }
 
@@ -328,17 +334,94 @@ function normalizeWidgetValue(value: unknown): WidgetValue {
   return undefined
 }
 
-/** Writes a value from the UI: store, live widget callback, and stale errors. */
+interface EditSession {
+  startValue: unknown
+  editors: number
+  writtenTo: { node: LGraphNode; widget: IBaseWidget }
+}
+
+const editSessions = new Map<WidgetId | IBaseWidget, EditSession>()
+
+const editKey = (widget: IBaseWidget) => widget.widgetId ?? widget
+
+export type CommitWidgetEdit = (options?: { keepEditing?: boolean }) => void
+
+/**
+ * Starts one editor's text edit: until every editor commits, writes only fire
+ * the callback. The returned commit reports the edit once, if it changed the
+ * value, to the widget that took the latest write, and does nothing after the
+ * editor has finished.
+ */
+export function beginWidgetEdit(
+  node: LGraphNode,
+  widget: IBaseWidget
+): CommitWidgetEdit {
+  const key = editKey(widget)
+  const session = editSessions.get(key) ?? {
+    startValue: widget.value,
+    editors: 0,
+    writtenTo: { node, widget }
+  }
+  session.editors++
+  editSessions.set(key, session)
+  let isFinished = false
+  return ({ keepEditing = false } = {}) => {
+    if (isFinished) return
+    const { node: target, widget: written } = session.writtenTo
+    const oldValue = session.startValue
+    session.startValue = written.value
+    if (!keepEditing) {
+      isFinished = true
+      if (--session.editors === 0) editSessions.delete(key)
+    }
+    if (target.graph && !isEqual(written.value, oldValue))
+      notifyWidgetEditCommitted(written, written.value, oldValue, target)
+  }
+}
+
+export function beginWidgetValueEdit(id: WidgetId): CommitWidgetEdit {
+  const live = widgetLive(id)
+  return live ? beginWidgetEdit(live.node, live.widget) : () => {}
+}
+
+/** Reports a UI write; an unchanged or still-edited value only fires the callback. */
+export function reportWidgetWrite(
+  node: LGraphNode,
+  widget: IBaseWidget,
+  value: WidgetValue,
+  oldValue: unknown
+): void {
+  const canvas = useApp().canvas
+  const session = editSessions.get(editKey(widget))
+  if (session) session.writtenTo = { node, widget }
+  if (session || isEqual(value, oldValue)) {
+    callNodeHook('callback', node, () =>
+      widget.callback?.(widget.value, canvas, node, undefined, undefined)
+    )
+    return
+  }
+  notifyWidgetValueChanged(
+    widget,
+    value,
+    oldValue,
+    { node, canvas },
+    callNodeHook
+  )
+}
+
+/** Writes a value from the UI: store, live widget, and stale errors. */
 export function setWidgetValue(id: WidgetId, value: WidgetValue): void {
   const store = widgetStore()
   if (!store.getWidget(id)) return
-  store.setValue(id, value)
   const live = widgetLive(id)
+  const oldValue = live?.widget.value
+  store.setValue(id, value)
   if (live) {
+    const { node, widget } = live
     const normalized = normalizeWidgetValue(value)
-    live.widget.value = normalized
-    live.widget.callback?.(normalized, useApp().canvas, live.node)
-    live.node.widgets?.forEach((w) => w.triggerDraw?.())
+    widget.value = normalized
+    reportWidgetWrite(node, widget, normalized, oldValue)
+    node.widgets?.forEach((w) => w.triggerDraw?.())
   }
 
   const rootGraph = live?.node.graph?.rootGraph ?? liveRootGraph(id)

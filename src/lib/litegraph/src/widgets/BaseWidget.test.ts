@@ -1,12 +1,15 @@
 // oxlint-disable no-misused-spread -- spreading a widget is the compatibility contract under test
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget, INumericWidget } from '@comfyorg/graph-model/widgets'
 import {
   BaseWidget,
-  extensionValue
+  callNodeHook,
+  extensionValue,
+  notifyWidgetValueChanged
 } from '@/lib/litegraph/src/widgets/BaseWidget'
 import type {
   DrawWidgetOptions,
@@ -18,6 +21,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { isWidgetHidden } from '@/types/widgetVisibility'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 function createTestWidget(
   node: LGraphNode,
@@ -773,6 +777,89 @@ describe('BaseWidget.setValue', () => {
 
     expect(widget.value).toBe(7)
     expect(callbackValues).toEqual([7])
+  })
+
+  it('reports a change to the bound property, the callback, the node and the graph version', () => {
+    node.properties.bound = 42
+    const widget = createTestWidget(node, {
+      options: { min: 0, max: 100, property: 'bound' }
+    })
+    const callbackPositions: unknown[] = []
+    widget.callback = (_value, _canvas, _node, pos) =>
+      callbackPositions.push(pos)
+    const changes: unknown[][] = []
+    node.onWidgetChanged = (...args) => changes.push(args)
+    const versionBefore = node.graph!._version
+    const canvas = fromPartial<LGraphCanvas>({ graph_mouse: [3, 4] })
+
+    widget.setValue(7, { node, canvas })
+
+    expect(node.properties.bound).toBe(7)
+    expect(callbackPositions).toEqual([[3, 4]])
+    expect(changes).toEqual([['testWidget', 7, 42, widget]])
+    expect(node.graph!._version).toBeGreaterThan(versionBefore)
+  })
+
+  it.for(['onPropertyChanged', 'callback', 'onWidgetChanged'] as const)(
+    'lets a failing %s throw out of setValue before the rest of the change, so its caller can roll back',
+    (failing) => {
+      node.properties.bound = 42
+      const widget = createTestWidget(node, {
+        options: { min: 0, max: 100, property: 'bound' }
+      })
+      const calls: string[] = []
+      const hook = (name: typeof failing) => () => {
+        calls.push(name)
+        if (name === failing) throw new Error('pack hook failed')
+        return true
+      }
+      node.onPropertyChanged = vi.fn(hook('onPropertyChanged'))
+      widget.callback = vi.fn(hook('callback'))
+      node.onWidgetChanged = vi.fn(hook('onWidgetChanged'))
+      const versionBefore = node.graph!._version
+
+      expect(() => widget.setValue(7, { node })).toThrow('pack hook failed')
+      expect(calls.at(-1)).toBe(failing)
+      expect(node.graph!._version).toBe(versionBefore)
+      expect(reportError).not.toHaveBeenCalled()
+    }
+  )
+
+  it('reports each failing extension hook and still runs the rest of the change, when the hooks are contained', () => {
+    node.properties.bound = 42
+    const widget = createTestWidget(node, {
+      options: { min: 0, max: 100, property: 'bound' }
+    })
+    const fail = (hook: string) => () => {
+      throw new Error(hook)
+    }
+    node.onPropertyChanged = vi.fn(fail('onPropertyChanged'))
+    widget.callback = vi.fn(fail('callback'))
+    node.onWidgetChanged = vi.fn(fail('onWidgetChanged'))
+    const versionBefore = node.graph!._version
+
+    notifyWidgetValueChanged(widget, 7, 42, { node }, callNodeHook)
+
+    expect(node.properties.bound).toBe(7)
+    expect(node.onWidgetChanged).toHaveBeenCalledOnce()
+    expect(node.graph!._version).toBeGreaterThan(versionBefore)
+    expect(
+      vi
+        .mocked(reportError)
+        .mock.calls.map(([, options]) => options.context?.hook)
+    ).toEqual(['setProperty', 'callback', 'onWidgetChanged'])
+  })
+
+  it('reports a failing hook once per node, however often it fails', () => {
+    const widget = createTestWidget(node)
+    node.onWidgetChanged = () => {
+      throw new Error('pack hook failed')
+    }
+
+    notifyWidgetValueChanged(widget, 7, 42, { node }, callNodeHook)
+    notifyWidgetValueChanged(widget, 8, 7, { node }, callNodeHook)
+
+    expect(reportError).toHaveBeenCalledOnce()
   })
 
   it('keeps the value and skips the callback when a number widget receives NaN', () => {

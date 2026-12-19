@@ -30,6 +30,7 @@ interface TextEditorOptions {
   maximized?: boolean
   isInExperiment?: boolean
   onEdit: (text: string) => void
+  onClose?: () => void
   textareaAttributes?: () => TextareaHTMLAttributes
 }
 
@@ -42,6 +43,7 @@ export function showTextEditor({
   maximized = false,
   isInExperiment = true,
   onEdit,
+  onClose,
   textareaAttributes
 }: TextEditorOptions): () => void {
   const dialogStore = useDialogStore()
@@ -103,6 +105,7 @@ export function showTextEditor({
       maximized,
       onRemoved: () => {
         isOpen = false
+        onClose?.()
         stopPageHideReport()
         reportEnd('close')
         if (inputCount > 0) {

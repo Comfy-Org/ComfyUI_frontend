@@ -38,6 +38,9 @@
       :aria-label="widgetName(widgetId)"
       :aria-invalid="invalid || undefined"
       :readonly="isReadOnly"
+      @focus="editSession.start"
+      @blur="editSession.end"
+      @keydown.enter="editSession.commitAndContinue"
     />
   </WidgetLayoutField>
 </template>
@@ -47,7 +50,9 @@ import { computed, useId } from 'vue'
 
 import Loader from '@/components/loader/Loader.vue'
 import Input from '@comfyorg/design-system/input/Input'
+import { useWidgetEditSession } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetEditSession'
 import {
+  beginWidgetValueEdit,
   widgetName,
   widgetOptions
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
@@ -79,6 +84,8 @@ const options = computed(() => widgetOptions(widgetId))
 
 const modelValue = defineModel<string>({ default: '' })
 const inputId = useId()
+
+const editSession = useWidgetEditSession(() => beginWidgetValueEdit(widgetId))
 
 const filteredProps = computed(() =>
   filterWidgetProps(options.value, INPUT_EXCLUDED_PROPS)
