@@ -26,6 +26,9 @@ export interface WorkflowErrorManager {
     applyChanges(): Promise<void>
   }
   isPackInstalled(packId: string): boolean
+  getReservedActionLabel(packId: string): string | undefined
+  cancelReservation(packId: string): Promise<void>
+  hasReservedActions(): boolean
   openManager(options: {
     initialTab: 'missing' | 'all'
     initialPackId: string

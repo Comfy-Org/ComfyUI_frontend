@@ -13,6 +13,9 @@ import type { components } from '@/types/comfyRegistryTypes'
  */
 export type NodePackId = string
 
+/** The reserved-actions key of the update or the version switch of ComfyUI. */
+export const COMFYUI_RESERVED_KEY = '/comfyui'
+
 export type RegistryPack = components['schemas']['Node']
 export type MergedNodePack = RegistryPack & AlgoliaNodePack
 export const isMergedNodePack = (
@@ -37,6 +40,7 @@ export type TaskLog = {
   taskName: string
   taskId: string
   logs: string[]
+  packId?: NodePackId
 }
 
 export interface UseNodePacksOptions {

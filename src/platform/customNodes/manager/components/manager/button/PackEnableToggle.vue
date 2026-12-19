@@ -14,7 +14,7 @@
     <Switch
       v-if="!canToggleDirectly"
       :model-value="isEnabled"
-      :disabled="isLoading"
+      :disabled="isLoading || isReserved"
       :readonly="!canToggleDirectly"
       :aria-label="$t('g.enableOrDisablePack')"
       @focus="handleToggleInteraction"
@@ -22,7 +22,7 @@
     <Switch
       v-else
       :model-value="isEnabled"
-      :disabled="isLoading"
+      :disabled="isLoading || isReserved"
       :aria-label="$t('g.enableOrDisablePack')"
       @update:model-value="onToggle"
     />
@@ -50,8 +50,13 @@ const { nodePack } = defineProps<{
 }>()
 
 const { t } = useI18n()
-const { isPackEnabled, enablePack, disablePack, installedPacks } =
-  useComfyManagerStore()
+const {
+  isPackEnabled,
+  enablePack,
+  disablePack,
+  installedPacks,
+  getReservedAction
+} = useComfyManagerStore()
 const { getConflictsForPackageByID } = useConflictDetectionStore()
 const { show: showNodeConflictDialog } = useNodeConflictDialog()
 const { acknowledgmentState, markConflictsAsSeen } = useConflictAcknowledgment()
@@ -60,6 +65,7 @@ const { showImportFailedDialog } = useImportFailedDetection(nodePack.id || '')
 const isLoading = ref(false)
 
 const isEnabled = computed(() => isPackEnabled(nodePack.id))
+const isReserved = computed(() => !!getReservedAction(nodePack.id))
 const version = computed(() => {
   const id = nodePack.id
   if (!id) return 'nightly' as ManagerComponents['schemas']['SelectedVersion']

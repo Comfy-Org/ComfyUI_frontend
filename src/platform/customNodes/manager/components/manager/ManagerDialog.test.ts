@@ -16,6 +16,7 @@ import { useInstalledPacks } from '@/platform/customNodes/manager/composables/no
 import { useWorkflowPacks } from '@/platform/customNodes/manager/composables/nodePack/useWorkflowPacks'
 import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
 import { useComfyManagerService } from '@/platform/customNodes/manager/services/comfyManagerService'
+import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 
 type NodePack = SearchPacksResult['nodePacks'][number]
@@ -150,9 +151,25 @@ const LORA_MANAGER: NodePack = {
   name: 'LoRA Manager'
 }
 
+const PackInstallButtonStub = defineComponent({
+  props: {
+    nodePacks: { type: Array as PropType<NodePack[]>, required: true },
+    label: { type: String, required: true }
+  },
+  setup(props) {
+    return () =>
+      h(
+        'button',
+        { 'data-pack-ids': props.nodePacks.map((pack) => pack.id).join(',') },
+        props.label
+      )
+  }
+})
+
 function renderDialog(
   initialTab: ManagerTab = ManagerTab.All,
-  initialPackId?: string
+  initialPackId?: string,
+  stubs: Record<string, unknown> = {}
 ) {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
   const i18n = createI18n({
@@ -174,7 +191,8 @@ function renderDialog(
         GridSkeleton: true,
         PackInstallButton: true,
         PackUpdateButton: true,
-        UnresolvedNodesMessage: true
+        UnresolvedNodesMessage: true,
+        ...stubs
       }
     }
   })
@@ -809,4 +827,53 @@ describe('ManagerDialog search analytics tags', () => {
       ['comfyui-kjnodes', undefined]
     ])
   })
+})
+
+it('refetches the reservations when the dialog opens', () => {
+  vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
+    succeeded([], true)
+  )
+  const refresh = vi.mocked(useComfyManagerStore().refreshReservedActions)
+  refresh.mockResolvedValue()
+
+  renderDialog()
+
+  expect(refresh).toHaveBeenCalledOnce()
+})
+
+describe('ManagerDialog Missing tab', () => {
+  it.for([
+    { reserved: ['pack-a'], expectedPackIds: 'pack-b' },
+    { reserved: ['pack-a', 'pack-b'], expectedPackIds: undefined }
+  ])(
+    'offers Install All for the missing packs without a reservation ($reserved reserved)',
+    ({ reserved, expectedPackIds }) => {
+      useManagerState().isNewManagerUI = computed(() => true)
+      useWorkflowPacks().workflowPacks.value = [
+        { id: 'pack-a', name: 'Pack A' },
+        { id: 'pack-b', name: 'Pack B' }
+      ]
+      onTestFinished(() => {
+        useWorkflowPacks().workflowPacks.value = []
+      })
+      vi.mocked(useComfyManagerStore().getReservedAction).mockImplementation(
+        (id) =>
+          id && reserved.includes(id)
+            ? { kind: 'install', version: null }
+            : undefined
+      )
+      vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
+        succeeded([], true)
+      )
+
+      renderDialog(ManagerTab.Missing, undefined, {
+        PackInstallButton: PackInstallButtonStub
+      })
+
+      const installAll = screen.queryByRole('button', {
+        name: enMessages.manager.installAllMissingNodes
+      })
+      expect(installAll?.getAttribute('data-pack-ids')).toBe(expectedPackIds)
+    }
+  )
 })

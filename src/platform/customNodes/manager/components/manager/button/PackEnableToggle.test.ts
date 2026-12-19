@@ -125,6 +125,39 @@ describe('PackEnableToggle', () => {
     })
   }
 
+  it.for([
+    { name: 'once its conflict is acknowledged', modalDismissed: true },
+    { name: 'with a conflict not yet acknowledged', modalDismissed: false }
+  ])(
+    'locks the switch while the pack has a reserved action, $name',
+    ({ modalDismissed }) => {
+      acknowledgmentState.value.modal_dismissed = modalDismissed
+      mockGetConflictsForPackageByID.mockReturnValue({
+        package_id: 'test-pack',
+        package_name: 'Test Pack',
+        has_conflict: true,
+        conflicts: [
+          {
+            type: 'comfyui_version',
+            current_value: '1.0.0',
+            required_value: '2.0.0'
+          }
+        ],
+        is_compatible: false
+      })
+      vi.mocked(useComfyManagerStore().isPackEnabled).mockReturnValue(true)
+      vi.mocked(useComfyManagerStore().getReservedAction).mockReturnValue({
+        kind: 'disable',
+        version: null
+      })
+      renderComponent()
+
+      expect(
+        screen.getByRole('switch', { name: 'Enable or disable pack' })
+      ).toBeDisabled()
+    }
+  )
+
   it('renders a toggle switch', () => {
     vi.mocked(useComfyManagerStore().isPackEnabled).mockReturnValue(true)
     renderComponent()

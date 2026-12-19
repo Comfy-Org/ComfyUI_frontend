@@ -62,7 +62,10 @@ const {
 const manager = useComfyManagerStore()
 const { t } = useI18n()
 const enabledPacks = computed(() =>
-  nodePacks.filter((pack) => manager.isPackEnabled(pack.id))
+  nodePacks.filter(
+    (pack) =>
+      manager.isPackEnabled(pack.id) && !manager.getReservedAction(pack.id)
+  )
 )
 const isUpdating = computed(() =>
   enabledPacks.value.some((pack) => manager.isPackInstalling(pack.id))
