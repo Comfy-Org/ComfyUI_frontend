@@ -73,7 +73,11 @@ type Plan = {
   layouts: Layout[][]
   outerLayout: Layout[]
 }
-type Container = { nodes: ComfyNode[]; links?: ComfyWorkflowJSON['links'] }
+type Container = {
+  nodes: ComfyNode[]
+  links?: ComfyWorkflowJSON['links']
+  floatingLinks?: ComfyWorkflowJSON['floatingLinks']
+}
 type Subgraphs = NonNullable<ComfyWorkflowJSON['definitions']>['subgraphs']
 type Port = { id: string; name: string; type: string; linkIds: number[] }
 
@@ -499,9 +503,7 @@ function prepareInputMappings(
     .map(([name]) => name)
   for (const input of savedInputs.filter(
     (input) =>
-      input.link != null &&
-      input.widget &&
-      Object.hasOwn(plan.config.newToOldWidgetMap, input.name)
+      input.widget && Object.hasOwn(plan.config.newToOldWidgetMap, input.name)
   )) {
     const widget = plan.config.newToOldWidgetMap[input.name]
     const index = widget.node.index ?? -1
@@ -672,7 +674,7 @@ function removeUnlinkedGroupWidgetInputs(
 function remapGroupInputLinks(
   instance: ComfyNode,
   slots: number[],
-  parentLinks: NonNullable<Container['links']>
+  parentLinks: ReadonlyArray<NonNullable<Container['links']>[number]>
 ) {
   for (const link of parentLinks) {
     const targetId = Array.isArray(link) ? link[3] : link.target_id
@@ -688,7 +690,7 @@ function validateParentLinks(
   instance: ComfyNode,
   name: string,
   plan: Plan,
-  parentLinks: NonNullable<Container['links']>
+  parentLinks: ReadonlyArray<NonNullable<Container['links']>[number]>
 ): Failure | undefined {
   for (const link of parentLinks) {
     const { origin_id, origin_slot, target_id, target_slot } = Array.isArray(
@@ -729,10 +731,12 @@ function migrateContainers(
   const usedNodes = new Set(
     containers.flatMap(({ nodes }) => nodes.map(({ id }) => Number(id)))
   )
+  const allLinks = containers.flatMap(({ links = [], floatingLinks = [] }) => [
+    ...links,
+    ...floatingLinks
+  ])
   const usedLinks = new Set(
-    containers.flatMap(({ links }) =>
-      (links ?? []).map((link) => (Array.isArray(link) ? link[0] : link.id))
-    )
+    allLinks.map((link) => (Array.isArray(link) ? link[0] : link.id))
   )
   let nextNode = Math.max(
     0,
@@ -740,32 +744,30 @@ function migrateContainers(
       .flatMap((container) => container.nodes)
       .map(({ id }) => (typeof id === 'number' ? id : 0))
   )
-  let nextLink = Math.max(
-    0,
-    ...containers.flatMap((container) =>
-      (container.links ?? []).map((link) =>
-        Array.isArray(link) ? link[0] : link.id
-      )
-    )
-  )
+  let nextLink = Math.max(0, ...usedLinks)
   const definitions: NonNullable<
     ComfyWorkflowJSON['definitions']
   >['subgraphs'] = [...(workflow.definitions?.subgraphs ?? [])]
   function convert(
     instance: ComfyNode,
-    parentLinks: NonNullable<Container['links']>
+    parentLinks: NonNullable<Container['links']>,
+    floatingLinks: Container['floatingLinks'] = []
   ): ConvertedNode | Failure {
     const name = groupName(instance.type, nodeDefs)
     if (name === undefined) return { kind: 'node', node: instance }
     const plan = plans.get(name)
     if (!plan) return { kind: 'refused', reason: `Unprepared group: ${name}` }
-    const slots = removeUnlinkedGroupWidgetInputs(instance, plan)
-    remapGroupInputLinks(instance, slots, parentLinks)
+    const linkedSlots = floatingLinks.flatMap((link) =>
+      toNodeId(link.target_id) === toNodeId(instance.id)
+        ? [link.target_slot]
+        : []
+    )
+    const slots = removeUnlinkedGroupWidgetInputs(instance, plan, linkedSlots)
+    const links = [...parentLinks, ...floatingLinks]
+    remapGroupInputLinks(instance, slots, links)
     const converted = convertGroup(instance, name, plan)
     if (converted.kind === 'refused') return converted
-    return (
-      validateParentLinks(converted.node, name, plan, parentLinks) ?? converted
-    )
+    return validateParentLinks(converted.node, name, plan, links) ?? converted
   }
 
   function convertGroup(
@@ -891,7 +893,7 @@ function migrateContainers(
   }
   for (const container of containers) {
     const failure = convertNodes(container.nodes, (node) =>
-      convert(node, container.links ?? [])
+      convert(node, container.links ?? [], container.floatingLinks)
     )
     if (failure) return failure
   }

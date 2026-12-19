@@ -20,8 +20,13 @@ type WorkflowGraph = LegacyWorkflowGraph | SerialisableGraph | ComfyWorkflowJSON
 export function workflowToClipboardItems(
   workflow: WorkflowGraph
 ): ClipboardItems | undefined {
+  const normalized = structuredClone(workflow)
+  dropLegacyNulls(normalized.nodes ?? [])
+  flattenSubgraphs(normalized.definitions?.subgraphs ?? []).forEach(
+    dropLegacySubgraphNulls
+  )
   const migration = migrateLegacyGroups(
-    workflow,
+    normalized,
     useNodeDefStore().nodeDefsByName
   )
   if (migration.kind === 'refused') {
@@ -32,10 +37,7 @@ export function workflowToClipboardItems(
     useToast().warning(t('toastMessages.legacyGroupMigrationRefused'))
     return
   }
-  const graph =
-    migration.kind === 'converted'
-      ? migration.workflow
-      : structuredClone(workflow)
+  const graph = migration.kind === 'converted' ? migration.workflow : normalized
 
   return zClipboardItems.parse({
     nodes: dropLegacyNulls(graph.nodes ?? []),
@@ -48,7 +50,10 @@ export function workflowToClipboardItems(
           : [],
     links: getLinks(graph),
     subgraphs: flattenSubgraphs(graph.definitions?.subgraphs ?? []).map(
-      dropLegacySubgraphNulls
+      (subgraph) => {
+        delete subgraph.definitions
+        return dropLegacySubgraphNulls(subgraph)
+      }
     )
   })
 }
@@ -132,7 +137,6 @@ function flattenSubgraphs(definitions: NestedSubgraph[]): NestedSubgraph[] {
     visited.add(subgraph.id)
 
     const nested = subgraph.definitions?.subgraphs ?? []
-    delete subgraph.definitions
     result.push(subgraph)
     nested.forEach(visit)
   }

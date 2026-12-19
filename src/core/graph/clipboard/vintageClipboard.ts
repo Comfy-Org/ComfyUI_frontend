@@ -6,6 +6,8 @@ import {
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { ClipboardItems } from '@comfyorg/graph-model/serialisation'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { t } from '@/i18n'
 import type {
   LGraph,
   LGraphCanvas,
@@ -169,6 +171,7 @@ export function deserializeAndCreate(data: string, canvas: LGraphCanvas): void {
       surface: 'graph',
       errorType: 'failure_parsing_node_template'
     })
+    useToast().warning(t('toastMessages.legacyGroupMigrationRefused'))
     return
   }
   const targets = new Set<string>()
@@ -183,6 +186,7 @@ export function deserializeAndCreate(data: string, canvas: LGraphCanvas): void {
         surface: 'graph',
         errorType: 'failure_parsing_node_template'
       })
+      useToast().warning(t('toastMessages.legacyGroupMigrationRefused'))
       return
     }
     targets.add(targetKey)

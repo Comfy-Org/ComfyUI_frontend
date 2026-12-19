@@ -1,10 +1,103 @@
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
+import { zComfyNodeDef } from '@comfyorg/object-info-parser'
 import type { InputSpec } from '@comfyorg/object-info-parser'
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+
+import { migrateLegacyGroups } from '@/core/graph/migrateLegacyGroups'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 import { GroupNodeConfig } from './groupNode'
 import type { GroupNodeLink } from './groupNode'
 
 describe('legacy group schema mapping', () => {
+  it.for([
+    {
+      type: 'COMFY_DYNAMICCOMBO_V3',
+      inputName: 'choice',
+      values: ['first'],
+      expectedValues: { choice: 'first' },
+      expectedOptions: { options: [{ key: 'first', inputs: {} }] }
+    },
+    {
+      type: 'INT',
+      inputName: 'seed',
+      values: [987, 'fixed'],
+      expectedValues: { seed: 987, control_after_generate: 'fixed' },
+      expectedOptions: {
+        options: [{ key: 'first', inputs: {} }],
+        control_after_generate: 'control_after_generate'
+      }
+    }
+  ])(
+    'migrates $type store definitions without changing custom input options',
+    ({ type, inputName, values, expectedValues, expectedOptions }) => {
+      const store = useNodeDefStore()
+      store.addNodeDef(
+        zComfyNodeDef.parse({
+          name: 'CustomOptions',
+          display_name: 'Custom options',
+          description: '',
+          category: 'test',
+          python_module: 'nodes',
+          output_node: false,
+          input: {
+            required: {
+              [inputName]: [type, { options: [{ key: 'first', inputs: {} }] }]
+            }
+          },
+          output: []
+        })
+      )
+      const stored =
+        store.nodeDefsByName.CustomOptions.input.required?.[inputName]
+      assert.exists(stored)
+      const member = {
+        id: 1,
+        type: 'CustomOptions',
+        pos: [10, 20],
+        size: [200, 150],
+        flags: {},
+        order: 0,
+        mode: 0,
+        properties: {},
+        inputs: [],
+        outputs: [],
+        widgets_values: values
+      }
+      const result = migrateLegacyGroups(
+        {
+          version: 0.4,
+          last_node_id: 1,
+          last_link_id: 0,
+          nodes: [
+            { ...member, type: 'workflow>Custom', widgets_values: values }
+          ],
+          links: [],
+          extra: { groupNodes: { Custom: { nodes: [member], links: [] } } }
+        },
+        store.nodeDefsByName
+      )
+      assert(result.kind === 'converted', JSON.stringify(result))
+      const definitions = zComfyWorkflow.shape.definitions
+        .unwrap()
+        .parse(result.workflow.definitions)
+      expect(definitions.subgraphs[0].nodes[0].widgets_values_named).toEqual(
+        expectedValues
+      )
+      const parsed = zComfyNodeDef.parse(store.nodeDefsByName.CustomOptions)
+      const config = new GroupNodeConfig(
+        'Custom',
+        { nodes: [{ type: 'CustomOptions' }], links: [] },
+        { CustomOptions: parsed }
+      )
+      expect(config.build().input.required[inputName]).toEqual([
+        type,
+        expectedOptions
+      ])
+      expect(stored[1]).toEqual({ options: [{ key: 'first', inputs: {} }] })
+    }
+  )
+
   it('indexes internal fan-out and external visibility without treating outside links as internal', () => {
     const a: GroupNodeLink = [1, 1, 2, 0, 4, 'CLIP']
     const b: GroupNodeLink = [1, 1, 3, 0, 4, 'CLIP']

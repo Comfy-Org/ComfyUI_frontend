@@ -230,7 +230,7 @@ export class GroupNodeConfig {
         widget: this.oldToNewWidgetMap[node.index ?? -1]?.[widget] ?? 'image'
       }
     }
-    const updated = structuredClone(config)
+    const updated: InputSpec = [...config]
     if (extra) updated[1] = { ...config[1], ...extra }
     return { name, config: extra ? updated : config, customConfig }
   }

@@ -3,6 +3,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
@@ -437,6 +438,37 @@ it('preserves the destination when a vintage group lacks its definition', () => 
   })
 })
 
+it('warns when legacy template nodes lack required serialization without exposing their contents', () => {
+  const { graph, canvas, member } = setup()
+  const before = graph.serialize()
+
+  deserializeAndCreate(
+    JSON.stringify({
+      nodes: [
+        { ...member, id: undefined, type: 'workflow>private-template-marker' }
+      ],
+      links: []
+    }),
+    canvas
+  )
+
+  expect(graph.serialize()).toEqual(before)
+  expect(useToast().toasts).toEqual([
+    expect.objectContaining({
+      kind: 'warning',
+      title:
+        'These legacy group nodes could not be converted. Open the original workflow and recreate the affected groups as subgraphs.'
+    })
+  ])
+  expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+    surface: 'graph',
+    errorType: 'failure_parsing_node_template'
+  })
+  expect(JSON.stringify(vi.mocked(reportError).mock.calls)).not.toContain(
+    'private-template-marker'
+  )
+})
+
 it.for([
   { name: 'missing origin', links: [[99, 0, 0, 0]] },
   { name: 'missing target', links: [[0, 0, 99, 0]] },
@@ -475,6 +507,13 @@ it.for([
     surface: 'graph',
     errorType: 'failure_parsing_node_template'
   })
+  expect(useToast().toasts).toEqual([
+    expect.objectContaining({
+      kind: 'warning',
+      title:
+        'These legacy group nodes could not be converted. Open the original workflow and recreate the affected groups as subgraphs.'
+    })
+  ])
 })
 
 it('refuses a source group without definitions despite a matching destination definition', () => {

@@ -163,6 +163,131 @@ function expectMigratedValues(host: LGraphNode | undefined) {
 
 describe('serialized legacy migration', () => {
   it.for([
+    { place: 'host', host: '4', member: 0, ordinary: 0, expected: [4, 0, 0] },
+    { place: 'member', host: 0, member: '2', ordinary: 0, expected: [0, 2, 0] },
+    {
+      place: 'ordinary node',
+      host: 0,
+      member: 0,
+      ordinary: '1',
+      expected: [0, 0, 1]
+    }
+  ])('restores a saved string mode on a $place', async (modes) => {
+    const { workflow, defs, instance, member } = fixture()
+    useWidgetStore().registerCustomWidgets(ComfyWidgets)
+    await useLitegraphService().registerNodeDef('Pair', defs.Pair)
+    const saved = {
+      ...workflow,
+      nodes: [
+        { ...instance, mode: modes.host },
+        { ...node('Pair', 9), mode: modes.ordinary }
+      ],
+      extra: {
+        groupNodes: {
+          Pair: { nodes: [{ ...member, mode: modes.member }], links: [] }
+        }
+      }
+    }
+    const before = structuredClone(saved)
+    const result = converted(saved, defs)
+    const items = workflowToClipboardItems(result)
+    assert(items)
+    const graph = receivingGraph()
+    graph.configure({
+      ...graph.asSerialisable(),
+      nodes: items.nodes,
+      links: items.links,
+      definitions: { subgraphs: items.subgraphs }
+    })
+    const host = graph.nodes[0]
+    assert.instanceOf(host, SubgraphNode)
+    expect([
+      host.mode,
+      host.subgraph.nodes[0].mode,
+      graph.nodes[1].mode
+    ]).toEqual(modes.expected)
+    expect(saved).toEqual(before)
+  })
+
+  it('restores saved string modes inside existing subgraphs in a v1 workflow', () => {
+    const { workflow, defs } = fixture()
+    const existing = subgraphs(converted(workflow, defs))[0]
+    const saved = {
+      ...workflow,
+      version: 1,
+      state: {
+        lastNodeId: 99,
+        lastLinkId: 100,
+        lastGroupId: 0,
+        lastRerouteId: 0
+      },
+      definitions: {
+        subgraphs: [
+          {
+            ...existing,
+            nodes: existing.nodes.map((member) => ({ ...member, mode: '4' }))
+          }
+        ]
+      }
+    }
+    const result = converted(saved, defs)
+    expect(subgraphs(result)[0].nodes[0].mode).toBe(4)
+  })
+
+  it.for([
+    { targetSlot: 2, expectedSlot: 0, names: ['in'] },
+    { targetSlot: 0, expectedSlot: 0, names: ['first', 'in'] }
+  ])(
+    'retains a floating endpoint on saved input $targetSlot',
+    async ({ targetSlot, expectedSlot, names }) => {
+      const { workflow, defs, instance } = fixture()
+      useWidgetStore().registerCustomWidgets(ComfyWidgets)
+      await useLitegraphService().registerNodeDef('Pair', defs.Pair)
+      instance.inputs = [
+        {
+          name: 'first',
+          type: 'STRING',
+          link: null,
+          widget: { name: 'first' }
+        },
+        {
+          name: 'second',
+          type: 'STRING',
+          link: null,
+          widget: { name: 'second' }
+        },
+        { name: 'in', type: 'IMAGE', link: null }
+      ]
+      const floating = {
+        id: 1,
+        origin_id: -1,
+        origin_slot: -1,
+        target_id: instance.id,
+        target_slot: targetSlot,
+        type: instance.inputs[targetSlot].type
+      }
+      const saved = { ...workflow, floatingLinks: [floating] }
+      const before = structuredClone(saved)
+      const result = converted(saved, defs)
+      expect(result.nodes[0].inputs?.map(({ name }) => name)).toEqual(names)
+      const items = workflowToClipboardItems(result)
+      assert(items)
+      const graph = receivingGraph()
+      graph.configure({
+        ...graph.asSerialisable(),
+        nodes: items.nodes,
+        links: items.links,
+        floatingLinks: result.floatingLinks,
+        definitions: { subgraphs: items.subgraphs }
+      })
+      expect(
+        [...graph.floatingLinks.values()].map((link) => link.asSerialisable())
+      ).toEqual([{ ...floating, target_slot: expectedSlot }])
+      expect(saved).toEqual(before)
+    }
+  )
+
+  it.for([
     {
       named: true,
       positional: ['stale B', 'stale A'],
