@@ -7615,6 +7615,7 @@
     "workedNotConfirmedOnCanvas": "Changes not confirmed on your canvas",
     "toolNotConfirmedOnCanvas": "{tool} — not confirmed on your canvas",
     "toolOutcomeUnknown": "{tool} — outcome unknown",
+    "toolPartialScript": "Script edits partially applied. Applied {applied}, remaining {remaining}.",
     "toolRunApprovalBlocked": "Workflow run blocked because approval could not be verified",
     "toolFailed": "{tool} failed",
     "workedForSeconds": "Worked for {seconds} seconds",

@@ -285,8 +285,26 @@ const zAgentThinkingData = z
   })
   .passthrough()
 
+const zPartialEditOutcome = z
+  .object({
+    state: z.literal('partial'),
+    staged_count: z.number().int().min(2).max(256),
+    applied_count: z.number().int().min(1).max(255),
+    remaining_count: z.number().int().min(1).max(255),
+    failed_index: z.number().int().min(0).max(255),
+    failure_code: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
+    requires_canvas_refresh: z.literal(true)
+  })
+  .strict()
+  .refine(
+    (v) =>
+      v.applied_count <= v.failed_index &&
+      v.failed_index + v.remaining_count === v.staged_count
+  )
+
 const zAgentToolCallData = zGeneratedAgentToolCallData
   .extend({
+    edit_outcome: zPartialEditOutcome.optional().catch(undefined),
     skill: zSkillName,
     download: zDownloadName,
     download_bytes:

@@ -1,0 +1,51 @@
+import { expect, mergeTests } from '@playwright/test'
+
+import { webSocketFixture } from '@e2e/fixtures/ws'
+import {
+  MESSAGE_DONE_EVENT,
+  TOOL_CALL_EVENT,
+  agentTest,
+  pushAgentEvent
+} from '@e2e/tests/agent/agentPanelMocks'
+
+const test = mergeTests(agentTest, webSocketFixture)
+
+test.use({ connectWebSocketToServer: false, locale: 'en-US' })
+
+// https://github.com/Comfy-Org/cloud/pull/21802
+test(
+  'reports the accepted edit and refused remainder',
+  { tag: '@cloud' },
+  async ({ agentPanel, getAgentSocket, postedMessages }) => {
+    await agentPanel.open()
+    const socket = await getAgentSocket()
+    await agentPanel.sendMessage('Edit two widgets')
+    await expect.poll(() => postedMessages.length).toBe(1)
+    if (TOOL_CALL_EVENT.type !== 'agent_tool_call')
+      throw new Error('Expected tool call')
+    pushAgentEvent(socket, {
+      type: 'agent_tool_call',
+      data: {
+        ...TOOL_CALL_EVENT.data,
+        tool_name: 'run_script',
+        status: 'error',
+        error_code: 'edits_partial',
+        edit_outcome: {
+          state: 'partial',
+          staged_count: 2,
+          applied_count: 1,
+          remaining_count: 1,
+          failed_index: 1,
+          failure_code: 'unknown_widget',
+          requires_canvas_refresh: true
+        }
+      }
+    })
+    pushAgentEvent(socket, MESSAGE_DONE_EVENT)
+    await expect(agentPanel.sendButton).toBeVisible()
+    await agentPanel.openWorkSummary()
+    await expect(agentPanel.activityRows).toHaveText([
+      'Script edits partially applied. Applied 1, remaining 1.'
+    ])
+  }
+)

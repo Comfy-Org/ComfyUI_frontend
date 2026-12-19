@@ -382,6 +382,14 @@ export function createAgentEventTransport(
     if (part.state === 'done' && part.ok === (status === 'success'))
       return markedApprovalBlocked
     part.runApprovalBlocked = approvalBlocked || undefined
+    const outcome = data.edit_outcome
+    part.partialEdits =
+      status === 'error' &&
+      part.name === 'run_script' &&
+      data.error_code === 'edits_partial' &&
+      outcome
+        ? { applied: outcome.applied_count, remaining: outcome.remaining_count }
+        : undefined
     part.ok = status === 'success'
     part.durationMs = durationMs
     clearPendingCanvasSyncTimer(part)
