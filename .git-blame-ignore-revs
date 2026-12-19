@@ -82,3 +82,6 @@ ef59f46495f3d870356d910d9a82dda96fba649a
 
 # refactor(billing): move billing telemetry helpers into the billing home (#23447)
 a8c2fa695a152ec7e90c3a098c1417f403e23661
+
+# chore: require trailing commas in oxfmt (#25789)
+3ec2ca6bc5d63d4d88061cbd6854223f12c973ad
