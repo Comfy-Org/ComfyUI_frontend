@@ -33,8 +33,8 @@ Queue submission's existing `.catch` takes the entry for the rejection. It
 records one `virtual_node_failed` node error under the queued root graph ID
 only when the lookup finds an entry, the queueing graph still has that ID, and
 it has not been reloaded in place since the queue started. These are the
-guards the queue's other node-error writes use. The rejection then propagates as before, so the
-Run command's toast is unchanged.
+guards the queue's other node-error writes use. The rejection then propagates
+as before, so the Run command's toast is unchanged.
 
 Matching the latest build of the queued graph against the rejection marks the
 node only when the error that reaches the queue is the one its `applyToGraph`
@@ -45,7 +45,8 @@ threw in that graph's latest build:
   the first error, nothing is marked.
 - A wrapper that catches the failure and throws its own error marks nothing.
 - A build the queue did not run, such as Export API, leaves no entry the queue
-  reads, because the queue's own build clears it.
+  reads once the queue's own build of that graph starts, because that start
+  clears it.
 - A build of another graph records under that graph, so it cannot replace the
   queued graph's entry.
 
@@ -65,6 +66,8 @@ with a `.catch` on a wrapping promise instead would need an `await` before
 - `virtual_node_failed` is a frontend-produced catalog id
   (`ERROR-CATALOG-0078`). A thrown value without a message gets the
   cause-unknown copy.
+- A wrapper that swallows the rejection and resolves undefined gets today's
+  behavior: nothing is marked.
 - A thrown primitive, such as a string, is not recorded, because two throws of
   one string are indistinguishable. The queue fails with today's toast.
 - A build of the same graph that starts while a wrapper delays the queue's
