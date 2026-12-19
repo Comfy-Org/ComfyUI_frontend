@@ -129,7 +129,10 @@ describe('recording template', () => {
       ...code.matchAll(/^\s*await comfyPage\.page\.pause\(\)/gm)
     ]
     expect(enableAt).toBeGreaterThan(-1)
-    expect(pauseCalls.length).toBe(2)
+    expect(
+      pauseCalls.length,
+      'the fallback pause in the catch and the pause the recording blocks on are both statements, not comment mentions'
+    ).toBe(2)
     expect(enableAt).toBeLessThan(
       code.lastIndexOf('await comfyPage.page.pause()')
     )

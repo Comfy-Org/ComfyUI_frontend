@@ -50,13 +50,9 @@ export function displayWidth(text: string): number {
       (code >= 0x1f300 && code <= 0x1f64f) ||
       (code >= 0x1f900 && code <= 0x1f9ff) ||
       (code >= 0x1f680 && code <= 0x1f6ff)
-    if (
-      code === 0xfe0f ||
-      code === 0xfe0e ||
-      (code >= 0x300 && code <= 0x36f)
-    ) {
-      continue
-    }
+    const rendersIntoThePreviousCell =
+      code === 0xfe0f || code === 0xfe0e || (code >= 0x300 && code <= 0x36f)
+    if (rendersIntoThePreviousCell) continue
     width += wide ? 2 : 1
   }
   return width

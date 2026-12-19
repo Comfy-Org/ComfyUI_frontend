@@ -229,7 +229,10 @@ describe('fallow findings renderer', () => {
     expect(md).toContain('src/a\\|b.ts')
     expect(md).toContain('we\\`ird')
     const row = md.split('\n').find((l) => l.includes('Complexity'))!
-    expect(row.match(/(?<!\\)\|/g)).toHaveLength(5)
+    expect(
+      row.match(/(?<!\\)\|/g),
+      'one row has exactly 5 unescaped delimiters, no stray cell'
+    ).toHaveLength(5)
   })
 
   it('survives a section whose shape changed upstream', () => {

@@ -138,7 +138,7 @@ describe('resolveUnitBaseline', () => {
     expect(baseline).toEqual({ ancestor: 'oldest', runId: 71, spanned: true })
   })
 
-  it(`gives up past ${MAX_HOPS} commits, naming how far it got`, async () => {
+  it(`gives up past ${MAX_HOPS} commits, naming how far it got so a reader can tell a spent budget from exhausted history`, async () => {
     const baseline = await resolveUnitBaseline(
       historyWithGaps(MAX_HOPS),
       'head'

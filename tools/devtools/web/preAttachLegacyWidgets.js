@@ -2,7 +2,7 @@ import { app } from '../../scripts/app.js'
 
 const NODE_TYPE = 'DevToolsNodeWithPreAttachLegacyWidgets'
 
-const WIDGET_FILLS = [
+const DISTINCT_FILLS_REVEALING_RENDER_ORDER = [
   ['pre_attach_first', '#ff0000'],
   ['pre_attach_second', '#00ff00'],
   ['pre_attach_third', '#0000ff']
@@ -33,8 +33,9 @@ app.registerExtension({
     nodeType.prototype.onNodeCreated = function (...args) {
       onNodeCreated?.apply(this, args)
 
-      const created = WIDGET_FILLS.map(([name, fillStyle], index) =>
-        this.addCustomWidget(foreignLegacyWidget(name, index, fillStyle))
+      const created = DISTINCT_FILLS_REVEALING_RENDER_ORDER.map(
+        ([name, fillStyle], index) =>
+          this.addCustomWidget(foreignLegacyWidget(name, index, fillStyle))
       )
 
       const moved = created.at(-1)

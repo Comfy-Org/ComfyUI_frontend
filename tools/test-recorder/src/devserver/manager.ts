@@ -30,7 +30,7 @@ function unverifiableReuseInstructions(
   backendUrl: string | undefined
 ): string[] {
   const backend = backendUrl ?? 'the selected backend'
-  const alternatePort = port === 5174 ? 5175 : 5174
+  const unprobedAlternatePort = port === 5174 ? 5175 : 5174
   return [
     `A Vite dev server is already running on :${port}, but the recorder cannot`,
     'tell which backend it proxies to, or whether it carries a Cloudflare',
@@ -46,7 +46,7 @@ function unverifiableReuseInstructions(
     'here probes that port, so pick one you know is unused; under --strictPort',
     'a taken port fails the start immediately rather than moving elsewhere:',
     '',
-    `  COMFY_TEST_DEV_PORT=${alternatePort} pnpm comfy-test record --backend ${backend}`,
+    `  COMFY_TEST_DEV_PORT=${unprobedAlternatePort} pnpm comfy-test record --backend ${backend}`,
     '',
     'Export DEV_SERVER_CF_ACCESS_CLIENT_ID and',
     'DEV_SERVER_CF_ACCESS_CLIENT_SECRET in that terminal if the backend is',
@@ -103,8 +103,9 @@ export async function ensureDevServer(
     process.off('SIGINT', onSignal)
     process.off('SIGTERM', onSignal)
     if (child.pid === undefined) return
+    const processGroupLedByDetachedChildIncludingVite = -child.pid
     try {
-      process.kill(-child.pid, 'SIGTERM')
+      process.kill(processGroupLedByDetachedChildIncludingVite, 'SIGTERM')
     } catch {
       child.kill('SIGTERM')
     }

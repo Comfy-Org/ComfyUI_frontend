@@ -18,7 +18,7 @@ interface Workflow {
   jobs?: Record<string, WorkflowJob>
 }
 
-const ORG_SCOPED_FLAGS = [
+const PR_EDIT_FLAGS_NEEDING_READ_ORG = [
   '--add-assignee',
   '--remove-assignee',
   '--add-label',
@@ -122,13 +122,19 @@ describe('backport workflow token scopes', () => {
     )
   })
 
-  it.for(ORG_SCOPED_FLAGS)('never reaches for `gh pr edit %s`', (flag) => {
-    const offenders = runScripts(readWorkflow(WORKFLOW))
-      .filter(({ run }) => /\bgh pr edit\b/.test(run) && run.includes(flag))
-      .map(({ name }) => name)
+  it.for(PR_EDIT_FLAGS_NEEDING_READ_ORG)(
+    'never reaches for `gh pr edit %s`',
+    (flag) => {
+      const offenders = runScripts(readWorkflow(WORKFLOW))
+        .filter(({ run }) => /\bgh pr edit\b/.test(run) && run.includes(flag))
+        .map(({ name }) => name)
 
-    expect(offenders).toEqual([])
-  })
+      expect(
+        offenders,
+        'use the REST equivalent: gh api .../issues/{n}/assignees or .../labels/{name}'
+      ).toEqual([])
+    }
+  )
 
   it('assigns the backport PR through the REST assignees endpoint', () => {
     const step = runScripts(readWorkflow(WORKFLOW)).find(({ run }) =>
@@ -218,7 +224,10 @@ describe('backport workflow token scopes', () => {
       `set -euo pipefail\nLABELS=$(gh api "$R/labels" --jq '.[].name')\nif ! printf '%s\\n' "$OTHER" | grep -qx 'needs-backport'; then\n  exit 0\nfi\ngh api --silent --method DELETE "$R/labels/needs-backport"`,
       'does not check the fetched label list'
     ]
-  ])('rejects a cleanup step that %s', ([, script, expected]) => {
-    expect(labelStepViolations(script)).toContain(expected)
-  })
+  ])(
+    'rejects a cleanup step that %s, though substring assertions alone would pass it',
+    ([, script, expected]) => {
+      expect(labelStepViolations(script)).toContain(expected)
+    }
+  )
 })
