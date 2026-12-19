@@ -50,8 +50,6 @@ describe('resolveEssentialTileNodeDef', () => {
   })
 
   it('ignores a workflow subgraph that shares the blueprint display name', () => {
-    // Opening the matching template registers its own subgraph under the
-    // same display name; the tile must still add the blueprint.
     store.addNodeDef(
       nodeDef({
         name: 'f2fdebf6-5d3f-4b8e-9c1a-0a6a0b7d2c11',

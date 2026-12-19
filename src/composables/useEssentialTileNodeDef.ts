@@ -15,8 +15,6 @@ export function resolveEssentialTileNodeDef(
   if (!name.startsWith(BLUEPRINT_TYPE_PREFIX))
     return nodeDefStore.allNodeDefsByName[name]
 
-  // Match blueprints only: an open workflow's own subgraph can share the
-  // blueprint's display name, and placing it elsewhere is refused.
   const blueprints = nodeDefStore.blueprintNodeDefsByName
   const exact = blueprints.get(name)
   if (exact) return exact
