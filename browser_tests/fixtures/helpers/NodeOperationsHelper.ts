@@ -184,7 +184,7 @@ export class NodeOperationsHelper {
   }
 
   async selectNodes(nodeTitles: string[]): Promise<void> {
-    await this.page.keyboard.down('Control')
+    await this.page.keyboard.down('ControlOrMeta')
     try {
       for (const nodeTitle of nodeTitles) {
         const nodes = await this.getNodeRefsByTitle(nodeTitle)
@@ -193,7 +193,7 @@ export class NodeOperationsHelper {
         }
       }
     } finally {
-      await this.page.keyboard.up('Control')
+      await this.page.keyboard.up('ControlOrMeta')
       await this.comfyPage.nextFrame()
     }
   }
