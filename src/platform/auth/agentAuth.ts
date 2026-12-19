@@ -14,7 +14,7 @@ import {
   agentPartnerNodeToken
 } from './agentPartnerNodeToken'
 
-type AgentRequestInit = NonNullable<Parameters<typeof api.fetchApi>[1]>
+type AgentAuthRequestInit = NonNullable<Parameters<typeof api.fetchApi>[1]>
 
 function credentialValue(header: AuthHeader): string {
   return 'X-API-KEY' in header
@@ -83,8 +83,8 @@ export function agentSettingsCredentialRail(): AgentCredentialRail {
 }
 
 export async function withAgentAuth(
-  init: AgentRequestInit
-): Promise<AgentRequestInit> {
+  init: AgentAuthRequestInit
+): Promise<AgentAuthRequestInit> {
   if (isCloud) return init
   const header = await agentAuthHeader()
   if (!header) return init

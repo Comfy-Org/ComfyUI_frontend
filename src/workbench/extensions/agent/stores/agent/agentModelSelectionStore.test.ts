@@ -19,7 +19,7 @@ const region = vi.hoisted(() => ({
 vi.mock(import('@comfyorg/account-ui/auth/regionProbe'), () => ({
   isInChina: vi.fn(() => region.pending ?? Promise.resolve(region.inChina))
 }))
-vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
+vi.mock(import('@/platform/auth/agentAuth'))
 
 const fetchApi = vi.mocked(api.fetchApi)
 
