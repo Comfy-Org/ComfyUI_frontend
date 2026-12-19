@@ -68,7 +68,7 @@ must not do is assert that an internal helper was called on the way.
 ## Compatibility tests: proactive for public contracts, reactive for internal behavior
 
 The reactive rule ("add one only after an observed breakage") comes from
-[ADR-TESTING-E2E-0027](../adr/TESTING-E2E-0027-coverage-measurement-and-test-selection.md), where it governs
+[ADR-TESTING-E2E-coverage-measurement-and-test-selection](../adr/TESTING-E2E-coverage-measurement-and-test-selection.md), where it governs
 E2E pins under `legacyDoNotReplicate`. Those pins protect behavior nobody
 designed, so evidence of breakage is the only justification for one.
 

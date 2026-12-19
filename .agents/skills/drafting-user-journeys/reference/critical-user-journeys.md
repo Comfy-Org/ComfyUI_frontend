@@ -12,7 +12,7 @@ protect each CUJ with one `@smoke` spec that asserts the journey's end result.
 browser_tests/JOURNEYS.md is the list once it exists: each journey with the
 spec that proves it and the observable that spec asserts. Until then, the
 Behavior coverage section of
-`docs/adr/TESTING-E2E-0027-coverage-measurement-and-test-selection.md` says
+`docs/adr/TESTING-E2E-coverage-measurement-and-test-selection.md` says
 what the list must hold. Read whichever exists; the list changes, and a copy
 goes stale.
 
