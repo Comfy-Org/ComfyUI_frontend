@@ -326,7 +326,17 @@ function connectGetter(
     undefined
   )
   if (!link) return
-  useLinkPresentationStore().patch(graphScopeOf(graph), link.id, {
+  presentAsGetter(graph, output, link.id, label)
+}
+
+/** Hides the link from `output` as a getter labeled `label` and names the output with it. */
+export function presentAsGetter(
+  graph: LGraph,
+  output: SlotRef,
+  linkId: LinkId,
+  label: string
+): void {
+  useLinkPresentationStore().patch(graphScopeOf(graph), linkId, {
     hidden: true,
     label: (label && claimName(graph, output, label)) || undefined
   })
