@@ -71,6 +71,8 @@ import { useProactiveGreetingAssignment } from '@/workbench/extensions/agent/com
 
 const proactiveAssignment = useProactiveGreetingAssignment()
 
+import AgentPanelLoading from './AgentPanelLoading.vue'
+
 const AgentPanelLoadError = defineComponent({
   name: 'AgentPanelLoadError',
   props: {
@@ -111,6 +113,8 @@ const AgentPanelRoot = defineAsyncComponent({
     agentPanelRenderStore.reach('root_resolved_not_mounted')
     return panelRoot
   },
+  loadingComponent: AgentPanelLoading,
+  delay: 200,
   errorComponent: AgentPanelLoadError,
   onError: (error, _retry, fail) => {
     reportError(error, {
