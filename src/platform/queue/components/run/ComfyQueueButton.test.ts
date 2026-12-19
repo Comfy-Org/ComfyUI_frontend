@@ -1,11 +1,11 @@
 import userEvent from '@testing-library/user-event'
-import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
@@ -18,10 +18,12 @@ import {
   createWorkspaceRunEntry,
   workspaceRunEntry
 } from '@/platform/telemetry/workspaceRunEntry'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 import ComfyQueueButton from './ComfyQueueButton.vue'
 vi.mock(import('firebase/auth'))
@@ -149,6 +151,8 @@ it('runs normally without Workspace attribution before launch settles', async ()
   expect(runTarget()).toEqual({ workspace_target: 'workspace_web' })
 })
 
+const ROOT = toRootGraphId('7f6e5d4c-3b2a-4c1d-9e8f-7a6b5c4d3e2f')
+
 const missingModelCandidate: MissingModelCandidate = {
   nodeId: '1',
   nodeType: 'CheckpointLoaderSimple',
@@ -171,31 +175,28 @@ const missingResourceCases = [
   {
     label: 'nodes',
     setMissing: () => {
-      useMissingNodesErrorStore().missingNodesError = {
-        message: 'Missing nodes',
-        nodeTypes: ['MissingNode']
-      }
+      useMissingNodesErrorStore().setMissingNodeTypes(ROOT, ['MissingNode'])
     },
     clearMissing: () => {
-      useMissingNodesErrorStore().missingNodesError = null
+      useMissingNodesErrorStore().setMissingNodeTypes(ROOT, [])
     }
   },
   {
     label: 'models',
     setMissing: () => {
-      useMissingModelStore().missingModelCandidates = [missingModelCandidate]
+      useMissingModelStore().setMissingModels(ROOT, [missingModelCandidate])
     },
     clearMissing: () => {
-      useMissingModelStore().missingModelCandidates = null
+      useMissingModelStore().setMissingModels(ROOT, [])
     }
   },
   {
     label: 'media',
     setMissing: () => {
-      useMissingMediaStore().missingMediaCandidates = [missingMediaCandidate]
+      useMissingMediaStore().setMissingMedia(ROOT, [missingMediaCandidate])
     },
     clearMissing: () => {
-      useMissingMediaStore().missingMediaCandidates = null
+      useMissingMediaStore().setMissingMedia(ROOT, [])
     }
   }
 ]
@@ -208,6 +209,9 @@ function renderQueueButton(
   props: { paymentRecoveryLock?: 'owner' | 'member' } = {}
 ) {
   const pinia = getActivePinia()!
+  const root = new LGraph()
+  root.id = ROOT
+  showGraphOnCanvas(root)
   vi.mocked(useCommandStore().execute).mockResolvedValue(undefined)
   const user = userEvent.setup()
 
@@ -272,6 +276,19 @@ describe('ComfyQueueButton', () => {
       expect(getQueueButtonIcon()).toHaveClass('icon-[lucide--triangle-alert]')
 
       clearMissing()
+      await nextTick()
+
+      expect(getQueueButtonIcon()).toHaveClass('icon-[lucide--play]')
+    }
+  )
+
+  it.for(missingResourceCases)(
+    'keeps the play icon when missing $label are on a graph not on screen',
+    async ({ setMissing }) => {
+      renderQueueButton()
+      showGraphOnCanvas(new LGraph())
+
+      setMissing()
       await nextTick()
 
       expect(getQueueButtonIcon()).toHaveClass('icon-[lucide--play]')
@@ -344,7 +361,7 @@ describe('ComfyQueueButton', () => {
 
   it('keeps Run enabled with the missing-resource warning and tooltip', async () => {
     const { user } = renderQueueButton()
-    useMissingModelStore().missingModelCandidates = [missingModelCandidate]
+    useMissingModelStore().setMissingModels(ROOT, [missingModelCandidate])
     await nextTick()
 
     const queueButton = screen.getByTestId('queue-button')
@@ -359,7 +376,7 @@ describe('ComfyQueueButton', () => {
 
   it('keeps the play icon for non-missing errors', async () => {
     renderQueueButton()
-    useExecutionErrorStore().recordPromptError({
+    useExecutionErrorStore().recordPromptError(ROOT, {
       type: 'execution',
       message: 'Failed to queue',
       details: ''

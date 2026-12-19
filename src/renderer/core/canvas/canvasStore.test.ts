@@ -15,6 +15,7 @@ import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { selectableKeyOf } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { viewedRootGraph } from '@/platform/workflow/management/viewedRootGraph'
 import { app } from '@/scripts/app'
 import { useSelectionStore } from '@/core/selection/selectionStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
@@ -31,6 +32,15 @@ function createMockCanvas(readOnly = false): LGraphCanvas {
 }
 
 describe('useCanvasStore', () => {
+  it('supplies the root graph it shows to platform readers', () => {
+    const root = new LGraph()
+    const store = useCanvasStore()
+
+    store.currentGraph = root
+
+    expect(viewedRootGraph()).toBe(root)
+  })
+
   let store: ReturnType<typeof useCanvasStore>
 
   beforeEach(() => {
