@@ -10112,6 +10112,45 @@ describe('useAgentSession (v1 composition root)', () => {
     })
   })
 
+  it.for([
+    [
+      {
+        error: 'the requested model is not available',
+        code: 'model_unavailable'
+      },
+      'model_unavailable'
+    ],
+    [{ error: 'internal server error' }, undefined],
+    [{ error: 'x', code: 'Not A Code: free text' }, undefined]
+  ] as const)(
+    'tags a failed send with the response body code %j',
+    async ([body, expected]) => {
+      const postMessage = vi
+        .fn<
+          (
+            threadId: string,
+            req: PostMessageInput
+          ) => Promise<AgentTurnAccepted>
+        >()
+        .mockRejectedValue(new AgentApiError(body.error, 422, body))
+      const session = useAgentSession({
+        rest: fakeRest({ postMessage }),
+        events: fakeEvents().source
+      })
+      session.start()
+
+      expect(await session.sendMessage('boom')).toBe(false)
+
+      const call = vi
+        .mocked(reportError)
+        .mock.calls.find(
+          ([, options]) => options.errorType === 'agent_send_message_failed'
+        )
+      expect(call?.[1].tags).toMatchObject({ status: 422 })
+      expect(call?.[1].tags?.response_code).toBe(expected)
+    }
+  )
+
   it.for(['no_funds', 'budget_exceeded', 'manual_block'] as const)(
     'keeps a %s payment refusal out of Sentry and reports it to Datadog',
     async (reason) => {

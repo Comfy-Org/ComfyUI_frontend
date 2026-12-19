@@ -47,6 +47,7 @@ import {
   isAgentEvent,
   parseAgentWsEvent,
   toTurnId,
+  zAgentErrorCode,
   zAttachmentRejection,
   zDisownedWorkflowError,
   zTurnInProgressError
@@ -610,6 +611,11 @@ function isAttachmentTypeRejection(error: unknown): boolean {
   )
 }
 
+function responseCodeOf(error: AgentApiError): string | undefined {
+  const parsed = zAgentErrorCode.safeParse(error.body)
+  return parsed.success ? parsed.data.code : undefined
+}
+
 function reportSendFailure(error: unknown, reattached?: boolean): void {
   if (isAttachmentTypeRejection(error)) return
   // Tags only, never the fingerprint: grouping of existing issues stays put.
@@ -639,6 +645,7 @@ function reportSendFailure(error: unknown, reattached?: boolean): void {
         ? {
             ...diagnosticTags,
             status: error.status,
+            response_code: responseCodeOf(error),
             operation: error.operation,
             retryAfterSeconds: error.retryAfterSeconds,
             reattached
