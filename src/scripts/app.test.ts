@@ -150,6 +150,7 @@ import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { graphsAwaitingNodeTypes } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import type { importA1111 } from './pnginfo'
 import { markAltDropUsed, showAltDropHint } from './altDropHint'
+import * as promptPrefillModule from '@/platform/workflow/templates/utils/promptPrefill'
 
 type WorkflowService = ReturnType<typeof useWorkflowService>
 type WorkflowValidation = ReturnType<typeof useWorkflowValidation>
@@ -3133,6 +3134,57 @@ describe('ComfyApp', () => {
 
       expect(graph.getNodeById(toNodeId(6))?.widgets?.[0]?.value).toBe(
         'original template prompt'
+      )
+    })
+
+    it('invokes applyPromptPrefill and widget.callback exactly once during loadGraphData', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
+
+      const graphData = createWorkflowGraphData()
+      const widgetCallback = vi.fn()
+      const applySpy = vi.spyOn(promptPrefillModule, 'applyPromptPrefill')
+
+      vi.spyOn(graph, 'configure').mockImplementation(() => {
+        const node = new LGraphNode('CLIPTextEncode')
+        node.id = toNodeId(6)
+        node.type = 'CLIPTextEncode'
+        node.addWidget(
+          'text',
+          'text',
+          'original template prompt',
+          widgetCallback
+        )
+        graph.add(node)
+        return true
+      })
+
+      await app.loadGraphData(graphData, true, true, 'flux-dev', {
+        searchId: 'search-prefill-once',
+        promptPrefill: {
+          text: 'single callback prompt',
+          target: {
+            nodeId: 6,
+            nodeType: 'CLIPTextEncode',
+            widgetName: 'text',
+            widgetIndex: 0
+          }
+        }
+      })
+
+      expect(applySpy).toHaveBeenCalledTimes(1)
+      expect(widgetCallback).toHaveBeenCalledTimes(1)
+      expect(widgetCallback).toHaveBeenCalledWith(
+        'single callback prompt',
+        undefined,
+        graph.getNodeById(toNodeId(6)),
+        undefined,
+        undefined
+      )
+      expect(graph.getNodeById(toNodeId(6))?.widgets?.[0]?.value).toBe(
+        'single callback prompt'
       )
     })
 

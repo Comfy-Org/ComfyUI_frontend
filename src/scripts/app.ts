@@ -1843,11 +1843,6 @@ export class ComfyApp implements IComfyApp {
         const effectiveShareId =
           shareId ??
           (workflow instanceof ComfyWorkflow ? workflow.shareId : undefined)
-        if (options.promptPrefill) {
-          withGraphIntentSource('load', () =>
-            applyPromptPrefill(graph, options.promptPrefill)
-          )
-        }
         const normalizedSearch = normalizeSearchAttribution({
           searchId,
           searchSessionId
