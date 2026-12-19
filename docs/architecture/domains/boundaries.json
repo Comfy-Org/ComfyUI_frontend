@@ -1745,6 +1745,7 @@
           "src/renderer/extensions/vueNodes/widgets/composables/domWidgetTestUtils.ts",
           "src/renderer/extensions/vueNodes/widgets/composables/useBooleanWidget.ts",
           "src/renderer/extensions/vueNodes/widgets/composables/useBoundingBoxWidget.ts",
+          "src/renderer/extensions/vueNodes/widgets/composables/useBoundingBoxWidget.test.ts",
           "src/renderer/extensions/vueNodes/widgets/composables/useChartWidget.ts",
           "src/renderer/extensions/vueNodes/widgets/composables/useChartWidget.test.ts",
           "src/renderer/extensions/vueNodes/widgets/composables/useColorWidget.ts",
