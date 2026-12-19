@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { describe, expect } from 'vitest'
+import { assert, describe, expect } from 'vitest'
 
 import { GIT_ENV, it, write } from './adrGitTestFixture'
 
@@ -108,10 +108,9 @@ describe('check-adr-links', () => {
   it('passes on the real repository (every tracked docs/adr reference resolves)', () => {
     const repoRoot = path.resolve(import.meta.dirname, '../../../..')
     const result = runScript(repoRoot)
-    if (result.status !== 0) {
-      throw new Error(
-        `dangling ADR refs on the current tree:\n${result.stderr}`
-      )
-    }
+    assert(
+      result.status === 0,
+      `dangling ADR refs on the current tree:\n${result.stderr}`
+    )
   })
 })

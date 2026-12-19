@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import type {
   PromptResponse,
   UploadImageResponse
@@ -264,8 +265,7 @@ test.describe(
       await expect.poll(() => uploads.length).toBeGreaterThan(0)
       const form = await parseMultipartRequest(uploads[0])
       const uploaded = form.get('image')
-      if (!(uploaded instanceof Blob))
-        throw new Error('uploaded image is not a Blob')
+      assert(uploaded instanceof Blob, 'uploaded image is not a Blob')
       const uploadedBase64 = Buffer.from(await uploaded.arrayBuffer()).toString(
         'base64'
       )

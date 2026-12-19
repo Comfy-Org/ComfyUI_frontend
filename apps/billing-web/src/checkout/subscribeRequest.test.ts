@@ -36,7 +36,7 @@ describe('checkoutReturnUrl', () => {
     }
   ])('returns to the same request for $name', ({ arrival }) => {
     const url = checkoutReturnUrl(arrival, undefined, 'https://billing.test')
-    if (url === undefined) throw new Error('no return URL')
+    assert(url !== undefined, 'no return URL')
 
     expect(parseBillingEntry(url)).toEqual({ status: 'ok', entry: arrival })
   })

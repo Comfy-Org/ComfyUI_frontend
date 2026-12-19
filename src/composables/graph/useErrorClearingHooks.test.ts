@@ -1,6 +1,6 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
@@ -1517,9 +1517,7 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
     ])
     const errorStore = useExecutionErrorStore()
     const sourceExecutionId = createNodeExecutionId([host.id, sourceNode.id])
-    if (!sourceExecutionId) {
-      throw new Error('Expected a promoted source execution ID')
-    }
+    assert.exists(sourceExecutionId, 'Expected a promoted source execution ID')
     errorStore.recordNodeErrors(rootIdOf(rootGraph), {
       [sourceExecutionId]: nodeError([
         validationError('value_not_in_list', 'image', {

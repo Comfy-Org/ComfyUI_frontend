@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import {
   SUBGRAPH_INPUT_ID,
@@ -125,7 +125,7 @@ describe('LGraph serialize as the workflow tab-switch snapshot', () => {
       position: [300, 300]
     })
     const pasted = results?.nodes.values().next().value
-    if (!pasted) throw new Error('the blueprint paste produced no node')
+    assert.exists(pasted, 'the blueprint paste produced no node')
     const snapshot = rootGraph.serialize()
 
     expect(snapshot.definitions?.subgraphs?.map(({ id }) => id)).toEqual([

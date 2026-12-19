@@ -1,5 +1,5 @@
 import { createI18n } from 'vue-i18n'
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 
 import { escapeI18nMessage } from '@comfyorg/shared-frontend-utils/formatUtil'
 
@@ -87,24 +87,16 @@ describe('serializeNodeDefLocales', () => {
         }
       })
     const serializedNode = nodeDefinitions.Test_Node
-    if (
-      !serializedNode.inputs ||
-      !serializedNode.outputs ||
-      !serializedNode.description
-    ) {
-      throw new Error('Expected serialized node labels')
-    }
+    assert.exists(serializedNode.inputs, 'Expected serialized node labels')
+    assert.exists(serializedNode.outputs, 'Expected serialized node labels')
+    assert(serializedNode.description, 'Expected serialized node labels')
     const serializedInput =
       serializedNode.inputs['Input @ $ {value} | 50%{done}']
     const serializedOutput = serializedNode.outputs['0']
     const serializedWidget = serializedNode.inputs.Runtime_Widget
-    if (
-      !serializedInput.name ||
-      !serializedOutput.name ||
-      !serializedWidget.name
-    ) {
-      throw new Error('Expected serialized field names')
-    }
+    assert(serializedInput.name, 'Expected serialized field names')
+    assert(serializedOutput.name, 'Expected serialized field names')
+    assert(serializedWidget.name, 'Expected serialized field names')
 
     expect(render(serializedNode.display_name)).toBe(nodeDef.display_name)
     expect(render(serializedNode.description)).toBe(nodeDef.description)

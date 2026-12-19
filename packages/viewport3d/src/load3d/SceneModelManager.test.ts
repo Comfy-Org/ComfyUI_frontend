@@ -512,9 +512,8 @@ describe('SceneModelManager', () => {
       const { manager } = createManager()
       const model = createMeshModel()
       const mesh = model.children[0]
-      if (!(mesh instanceof THREE.Mesh) || Array.isArray(mesh.material)) {
-        throw new Error('Expected a mesh with one material')
-      }
+      assert.instanceOf(mesh, THREE.Mesh, 'Expected a mesh with one material')
+      assert(!Array.isArray(mesh.material), 'Expected a mesh with one material')
       const geoDispose = vi.spyOn(mesh.geometry, 'dispose')
       const matDispose = vi.spyOn(mesh.material, 'dispose')
 
@@ -558,9 +557,15 @@ describe('SceneModelManager', () => {
       const { manager } = createManager()
       const model = createPointsModel()
       const points = model.children[0]
-      if (!(points instanceof THREE.Points) || Array.isArray(points.material)) {
-        throw new Error('Expected points with one material')
-      }
+      assert.instanceOf(
+        points,
+        THREE.Points,
+        'Expected points with one material'
+      )
+      assert(
+        !Array.isArray(points.material),
+        'Expected points with one material'
+      )
       const geoDispose = vi.spyOn(points.geometry, 'dispose')
       const matDispose = vi.spyOn(points.material, 'dispose')
 
