@@ -154,6 +154,7 @@
     "TelemetryEvents.AGENT_MESSAGE_FEEDBACK": "app:agent_message_feedback",
     "TelemetryEvents.AGENT_COMPARE_SHOWN": "app:agent_compare_shown",
     "TelemetryEvents.AGENT_COMPARE_DRAGGED": "app:agent_compare_dragged",
+    "TelemetryEvents.AGENT_STARTER_PROMPT_PERSONALIZATION": "app:agent_starter_prompt_personalized",
     "TelemetryEvents.AGENT_COMPARE_INSPECTED": "app:agent_compare_inspected",
     "TelemetryEvents.AGENT_PANEL_OPENED": "app:agent_panel_opened",
     "TelemetryEvents.NEW_TAB_SCREEN_SHOWN": "app:new_tab_screen_shown",
