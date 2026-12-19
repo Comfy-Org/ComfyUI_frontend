@@ -128,9 +128,6 @@ function keepingLiveNodeHistoryValues(
   return withNodeHistoryValuesFrom(target, live, widgets, rootGraph.id)
 }
 
-// Undo and redo change the graph's contents, not which workflow it is. A
-// history entry can carry an older root id (a template's file id kept from
-// before the workflow got its own), and loading it would rename the live root.
 function keepingLiveRootGraphId(
   target: ComfyWorkflowJSON,
   rootGraph: LGraph | null
