@@ -29,11 +29,17 @@ const details = {
   },
   tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes']
 }
-async function openSharedSeed(
-  page: Page,
-  agentFlagEnabled: boolean,
-  scenario: 'single' | 'shared' | 'muted' | 'independent' | 'before' = 'shared'
-) {
+type OpenSharedSeedOptions = {
+  page: Page
+  agentFlagEnabled: boolean
+  scenario?: 'shared' | 'muted' | 'independent' | 'before'
+}
+
+async function openSharedSeed({
+  page,
+  agentFlagEnabled,
+  scenario = 'shared'
+}: OpenSharedSeedOptions) {
   const workflow = structuredClone(template)
   if (scenario === 'muted') {
     workflow.nodes[1].mode = 2
@@ -131,12 +137,35 @@ async function expectSavedSeedUnchanged(
   })
 }
 
-for (const scenario of [
-  'single',
-  'shared',
-  'muted',
-  'independent',
-  'before'
+for (const { scenario, initial, first, second, checkSharedSave } of [
+  {
+    scenario: 'shared',
+    initial: [5],
+    checkSharedSave: expectSavedSeedUnchanged,
+    first: [6],
+    second: [7]
+  },
+  {
+    scenario: 'muted',
+    initial: [5],
+    checkSharedSave: expectSavedSeedUnchanged,
+    first: [6],
+    second: [7]
+  },
+  {
+    scenario: 'independent',
+    initial: [5, 20],
+    checkSharedSave: undefined,
+    first: [6, 21],
+    second: [7, 22]
+  },
+  {
+    scenario: 'before',
+    initial: [5],
+    checkSharedSave: expectSavedSeedUnchanged,
+    first: [5],
+    second: [6]
+  }
 ] as const) {
   test(
     `Queue advances each seed once per Run (${scenario})`,
@@ -151,20 +180,27 @@ for (const scenario of [
       ]
     },
     async ({ page, agentFlagEnabled, toast }) => {
-      const { seeds, seed, execution, host, socket } = await openSharedSeed(
+      const { seeds, execution, host, socket } = await openSharedSeed({
         page,
         agentFlagEnabled,
         scenario
-      )
+      })
       const warning = toast.withText(rejection)
       await expect(warning).toHaveCount(0)
       const warned = warning.waitFor({ state: 'visible', timeout: 0 }).then(
         () => true,
         () => true
       )
-      if (scenario === 'independent')
-        await expect(seeds.nth(1)).toHaveValue('20')
-      for (const run of [1, 2]) {
+      async function expectSeeds(values: readonly number[]) {
+        await expect(seeds).toHaveCount(values.length)
+        await Promise.all(
+          values.map((value, index) =>
+            expect(seeds.nth(index)).toHaveValue(String(value))
+          )
+        )
+      }
+      await expectSeeds(initial)
+      async function runAndCheck(run: number, expected: readonly number[]) {
         const submission = page.waitForResponse(
           (response) =>
             response.url().endsWith('/api/prompt') &&
@@ -174,10 +210,6 @@ for (const scenario of [
           .getByRole('button', { name: messages.menu.run, exact: true })
           .click()
 
-        if (scenario !== 'before')
-          await expect(seed).toHaveValue(String(5 + run))
-        if (scenario === 'independent')
-          await expect(seeds.nth(1)).toHaveValue(String(20 + run))
         await (await submission).finished()
         await nextFrame(page)
         const jobId = execution.lastSubmittedJobId()
@@ -189,20 +221,18 @@ for (const scenario of [
         await expect(
           page.locator(`img[src*="/api/view"][src*="seed-${run}.png"]`)
         ).toBeVisible()
-        if (scenario === 'before')
-          await expect(seed).toHaveValue(String(4 + run))
+        await expectSeeds(expected)
         expect(
           await Promise.race([warned, warning.isVisible()]),
           rejection
         ).toBe(false)
 
-        if (
-          scenario === 'shared' ||
-          scenario === 'muted' ||
-          scenario === 'before'
-        )
-          await expectSavedSeedUnchanged(page, host, socket)
+        await checkSharedSave?.(page, host, socket)
       }
+
+      await test.step('First Run', () => runAndCheck(1, first))
+
+      await test.step('Second Run', () => runAndCheck(2, second))
     }
   )
 }
@@ -211,7 +241,10 @@ test(
   'Typing a shared seed warns and leaves the saved seed unchanged',
   details,
   async ({ page, agentFlagEnabled, toast }) => {
-    const { seed, host, socket } = await openSharedSeed(page, agentFlagEnabled)
+    const { seed, host, socket } = await openSharedSeed({
+      page,
+      agentFlagEnabled
+    })
     const warning = toast.withText(rejection)
     await expect(warning).toHaveCount(0)
     await seed.fill('42')
