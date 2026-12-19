@@ -6,6 +6,7 @@ import { createI18n } from 'vue-i18n'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
@@ -583,6 +584,117 @@ describe('WidgetSelectDefault', () => {
     await expectHighlightedOption('portrait.safetensors')
     await user.keyboard('{Enter}')
     expect(onUpdate).toHaveBeenCalledWith('studio/models/portrait.safetensors')
+  })
+
+  const studioFolders = [
+    'archive/old.png',
+    'studio/drafts/sketch.png',
+    'studio/models/portrait.safetensors',
+    'studio/cover.png'
+  ]
+
+  it('opens the highlighted folder with ArrowRight and returns to it with ArrowLeft', async () => {
+    const { user, onUpdate } = renderComponent(createWidget(studioFolders), '')
+    await openDropdown(user)
+    await user.keyboard('{End}{ArrowRight}')
+    await expectHighlightedOption('Folder: drafts')
+    await user.keyboard('{ArrowDown}')
+    await expectHighlightedOption('Folder: models')
+    await user.keyboard('{ArrowRight}')
+    await expectHighlightedOption('portrait.safetensors')
+
+    await user.keyboard('{ArrowLeft}')
+    await expectHighlightedOption('Folder: models')
+    await user.keyboard('{ArrowLeft}')
+    await expectHighlightedOption('Folder: studio')
+    expect(screen.getByRole('combobox', { name: 'Search' })).toHaveFocus()
+    expect(onUpdate).not.toHaveBeenCalled()
+  })
+
+  it('keeps ArrowRight on a file row from opening or selecting anything', async () => {
+    const { user, onUpdate } = renderComponent(
+      createWidget(studioFolders),
+      'studio/cover.png'
+    )
+    await openDropdown(user)
+    await user.keyboard('{End}')
+    await expectHighlightedOption('cover.png')
+    await user.keyboard('{ArrowRight}')
+    expect(optionLabels()).toEqual(['drafts', 'models', 'cover.png'])
+    expect(onUpdate).not.toHaveBeenCalled()
+  })
+
+  it.for([
+    { scenario: 'while searching', query: 'cov', modifiers: {} },
+    { scenario: 'with Shift', query: ' ', modifiers: { shiftKey: true } },
+    { scenario: 'with Alt', query: '{Home}', modifiers: { altKey: true } },
+    { scenario: 'with Ctrl', query: '{Home}', modifiers: { ctrlKey: true } }
+  ])(
+    'leaves arrow keys to the search input $scenario',
+    async ({ query, modifiers }) => {
+      const { user } = renderComponent(
+        createWidget(studioFolders),
+        'studio/cover.png'
+      )
+      await openDropdown(user)
+      const search = screen.getByRole('combobox', { name: 'Search' })
+      await user.type(search, query)
+      const labels = optionLabels()
+      const left = new KeyboardEvent('keydown', {
+        key: 'ArrowLeft',
+        bubbles: true,
+        cancelable: true,
+        ...modifiers
+      })
+      const right = new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        bubbles: true,
+        cancelable: true,
+        ...modifiers
+      })
+      search.dispatchEvent(left)
+      search.dispatchEvent(right)
+      await nextTick()
+      expect([left.defaultPrevented, right.defaultPrevented]).toEqual([
+        false,
+        false
+      ])
+      expect(optionLabels()).toEqual(labels)
+    }
+  )
+
+  it('opens the folder highlighted now after the options change while open', async () => {
+    const widgetId = createWidget(['alpha/x.png', 'beta/y.png'])
+    const { user } = renderComponent(widgetId, '')
+    await openDropdown(user)
+    await user.keyboard('{Home}')
+    await expectHighlightedOption('Folder: alpha')
+    useWidgetValueStore().setOptions(widgetId, {
+      values: ['gamma/z.png', 'beta/y.png']
+    })
+    await expectHighlightedOption('Folder: gamma')
+    await user.keyboard('{ArrowRight}')
+    await expectHighlightedOption('z.png')
+  })
+
+  it.for([
+    {
+      control: 'Back button',
+      name: 'Back: studio / models'
+    },
+    {
+      control: 'breadcrumb',
+      name: 'Go to folder: studio'
+    }
+  ])('highlights the folder just left after the $control', async ({ name }) => {
+    const { user } = renderComponent(
+      createWidget(studioFolders),
+      'studio/models/portrait.safetensors'
+    )
+    await openDropdown(user)
+    await user.click(screen.getByRole('button', { name }))
+    await expectHighlightedOption('Folder: models')
+    expect(optionLabels()).toEqual(['drafts', 'models', 'cover.png'])
   })
 
   it.for([
