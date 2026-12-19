@@ -117,6 +117,28 @@ function projectionAppliedCleanly(outcome: FrameOutcome): boolean {
   return outcome.applied && outcome.failureCount === 0
 }
 
+type FailureEntry = [string, number]
+
+function hasFailures([, count]: FailureEntry) {
+  return count > 0
+}
+
+function compareFailureKinds([a]: FailureEntry, [b]: FailureEntry) {
+  return a.localeCompare(b)
+}
+
+function formatFailureEntry([kind, count]: FailureEntry) {
+  return `${kind}:${count}`
+}
+
+function formatFailureKinds(
+  kinds: Readonly<Record<string, number>>
+): string | undefined {
+  const entries = Object.entries(kinds).filter(hasFailures)
+  if (entries.length === 0) return undefined
+  return entries.sort(compareFailureKinds).map(formatFailureEntry).join(',')
+}
+
 function reportAgentProjection(
   frame: ProjectionFrameId,
   stage: AgentGraphProjectionStage,
@@ -125,9 +147,17 @@ function reportAgentProjection(
   const opIds = frame.opIds?.filter((id) => id.length > 0) ?? []
   const addedCount = outcome.nodes.added.length
   const removedCount = outcome.nodes.removed.length
-  const applyFailureCount = outcome.applied ? outcome.failureCount : 0
-  if (outcome.applied && !outcome.hadChanges && applyFailureCount === 0) {
-    return
+  let applyFailureCount: number
+  let failureKinds: string | undefined
+  switch (outcome.applied) {
+    case false:
+      applyFailureCount = 0
+      break
+    case true:
+      applyFailureCount = outcome.failureCount
+      if (!outcome.hadChanges && applyFailureCount === 0) return
+      failureKinds = formatFailureKinds(outcome.failureKinds)
+      break
   }
   useTelemetry()?.trackAgentGraphProjection({
     op_id: opIds[0] ?? null,
@@ -136,7 +166,8 @@ function reportAgentProjection(
     stage,
     added_count: addedCount,
     removed_count: removedCount,
-    apply_failure_count: applyFailureCount
+    apply_failure_count: applyFailureCount,
+    ...(failureKinds === undefined ? {} : { apply_failure_kinds: failureKinds })
   })
 }
 

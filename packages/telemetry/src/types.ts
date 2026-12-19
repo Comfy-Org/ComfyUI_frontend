@@ -1786,6 +1786,7 @@ export interface AgentGraphProjectionMetadata extends Record<string, unknown> {
    * (an unresolved link, a subgraph definition that failed to register).
    */
   apply_failure_count: number
+  apply_failure_kinds?: string
 }
 export type AgentStopMethod = 'button' | 'escape'
 export interface AgentStopClickedMetadata extends Record<string, unknown> {
