@@ -665,11 +665,6 @@
       "count": 5
     }
   },
-  "src/platform/billing/composables/useTopupCheckoutBanner.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
   "src/platform/billing/composables/useTopupOperation.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
@@ -682,11 +677,6 @@
   },
   "src/platform/billing/customerAttention.ts": {
     "comfy/no-positional-boolean-params": {
-      "count": 1
-    }
-  },
-  "src/platform/billing/legacy160/platform/billing/composables/useTopupCheckoutBanner.ts": {
-    "comfy/no-new-error-throw": {
       "count": 1
     }
   },
