@@ -29,6 +29,7 @@ import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import '@/lib/litegraph/public/css/litegraph.css'
 import { createAppRouter } from '@/router'
 import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
+import { installCoreRouteFetch } from '@/platform/cloud/coreRouteFetch'
 import { isDesktop, isNightly } from '@/platform/distribution/types'
 import { stripPaymentReturnParams } from '@/platform/billing/subscription/utils/paymentReturnUrl'
 import { captureSignInHandoff } from '@/platform/auth/session/workspaceSignInHandoff'
@@ -204,6 +205,7 @@ async function bootstrap(pinia: Pinia): Promise<void> {
     stripPaymentReturnParams()
     captureSignInHandoff()
     installCloudApiAuth()
+    installCoreRouteFetch()
   }
   installWorkspaceApiAuth()
 
