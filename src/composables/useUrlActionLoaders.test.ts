@@ -6,7 +6,9 @@ import {
   clearPreservedQuery,
   getPreservedQueryParam
 } from '@/platform/navigation/preservedQueryManager'
+import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
+import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { forgetPaymentLinkWorkspace } from '@/platform/billing/subscription/utils/paymentLinkWorkspace'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -1202,6 +1204,40 @@ describe('useUrlActionLoaders', () => {
         workspaceLinkRefused: true
       })
     })
+
+    it.for([
+      {
+        name: 'an empty workspace',
+        link: '/?settings=plan-credits&workspace=',
+        refused: true
+      },
+      { name: 'no workspace', link: '/?settings=plan-credits', refused: false }
+    ])(
+      'passes workspaceLinkRefused $refused for $name after a query-dropping sign-in redirect',
+      async ({ link, refused }) => {
+        const trackedRouter = createRouter({
+          history: createMemoryHistory(),
+          routes: [
+            { path: '/:pathMatch(.*)*', component: { template: '<div />' } }
+          ]
+        })
+        installPreservedQueryTracker(trackedRouter, PRESERVED_QUERY_DEFINITIONS)
+        vi.mocked(useRouter).mockReturnValue(trackedRouter)
+        onTestFinished(() => {
+          clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKSPACE)
+          clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.SETTINGS)
+        })
+        await trackedRouter.push(link)
+        await trackedRouter.push('/cloud/login')
+        await trackedRouter.push('/')
+
+        await useUrlActionLoaders().runUrlActionLoaders()
+
+        expect(mocks.loadSettings).toHaveBeenCalledExactlyOnceWith({
+          workspaceLinkRefused: refused
+        })
+      }
+    )
 
     it('refuses payment when a deployment link consumed the workspace target', async () => {
       await router.replace({
