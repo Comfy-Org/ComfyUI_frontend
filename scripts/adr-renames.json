@@ -32,6 +32,7 @@
   "BILLING-0049": "BILLING-billing-and-workspace-ownership",
   "BILLING-0064": "BILLING-manual-top-up-max-is-served-per-workspace",
   "BILLING-CHECKOUT-0031": "BILLING-CHECKOUT-checkout-journey-instrumentation-contract",
+  "BILLING-CHECKOUT-0180": "BILLING-CHECKOUT-tax-quotes-and-payment-confirmation",
   "BILLING-WEB-0031": "BILLING-WEB-static-spa-boundary",
   "BILLING-WEB-0038": "BILLING-WEB-checkout-only-hosts-own-plan-selection",
   "BOOTSTRAP-0044": "BOOTSTRAP-initialization-contracts",
@@ -69,6 +70,7 @@
   "DEVEX-BUILD-0011": "DEVEX-BUILD-declaration-backed-workspace-leaves",
   "DEVEX-LINT-0015": "DEVEX-LINT-adopt-fallow-with-new-only-baselines",
   "DEVEX-MONOREPO-0002": "DEVEX-MONOREPO-adopt-a-pnpm-workspace-monorepo",
+  "DIAGNOSTICS-GRAPH-0177": "DIAGNOSTICS-GRAPH-diagnostics-are-addressed-by-root-graph",
   "DYNAMIC-GROUP-0047": "DYNAMIC-GROUP-row-count-enforcement-boundary",
   "ECS-0008": "ECS-entity-component-system",
   "ECS-0051": "ECS-entity-data-lives-in-dedicated-stores-as-plain-data",
@@ -108,6 +110,7 @@
   "NODE-MENU-0068": "NODE-MENU-render-canvas-and-link-menus-in-vue",
   "NODE-OUTPUTS-0007": "NODE-OUTPUTS-output-passthrough-for-extensible-nodes",
   "NODE-PREVIEW-0060": "NODE-PREVIEW-default-output-preview-ownership",
+  "NODE-PREVIEW-0081": "NODE-PREVIEW-live-previews-derive-from-named-slot-sources",
   "PACKAGES-ACCOUNT-UI-0034": "PACKAGES-ACCOUNT-UI-payment-ui-belongs-to-the-shared-account-ui-package",
   "PERF-BENCHMARKS-0022": "PERF-BENCHMARKS-performance-evidence-and-regression-framework",
   "PROPERTIESPANEL-0056": "PROPERTIESPANEL-renderer-home-and-hosted-domain-seams",
@@ -151,5 +154,6 @@
   "WIDGET-SERIALIZATION-0047": "WIDGET-SERIALIZATION-agent-wire-widget-form-is-proven-not-derived",
   "WORKFLOW-LINKS-0053": "WORKFLOW-LINKS-open-workflow-links-through-the-sidebar-file",
   "WORKFLOW-PERSISTENCE-0056": "WORKFLOW-PERSISTENCE-recoverability-based-unload-warning",
-  "WORKFLOW-PERSISTENCE-0062": "WORKFLOW-PERSISTENCE-recoverability-based-unload-warning"
+  "WORKFLOW-PERSISTENCE-0062": "WORKFLOW-PERSISTENCE-recoverability-based-unload-warning",
+  "WORKFLOW-PERSISTENCE-0179": "WORKFLOW-PERSISTENCE-draft-payloads-in-indexeddb"
 }

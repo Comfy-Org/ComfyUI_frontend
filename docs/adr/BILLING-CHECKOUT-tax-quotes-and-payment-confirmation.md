@@ -1,4 +1,4 @@
-# ADR-BILLING-CHECKOUT-0180: Tax quotes and payment confirmation
+# ADR-BILLING-CHECKOUT-tax-quotes-and-payment-confirmation: Tax quotes and payment confirmation
 
 Date: 2026-12-17
 

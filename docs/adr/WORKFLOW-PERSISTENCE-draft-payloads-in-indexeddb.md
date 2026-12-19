@@ -1,4 +1,4 @@
-# ADR-WORKFLOW-PERSISTENCE-0179: Draft payloads live in IndexedDB
+# ADR-WORKFLOW-PERSISTENCE-draft-payloads-in-indexeddb: Draft payloads live in IndexedDB
 
 Date: 2026-12-12
 
@@ -18,7 +18,7 @@ work, so the store correctly refuses and the user loses crash recovery for new
 edits instead.
 
 The draft store's eviction and save compare-and-swap read payloads
-synchronously, and the unload check (ADR-WORKFLOW-PERSISTENCE-0056) must decide
+synchronously, and the unload check (ADR-WORKFLOW-PERSISTENCE-recoverability-based-unload-warning) must decide
 synchronously whether recovery is certain.
 
 ## Decision

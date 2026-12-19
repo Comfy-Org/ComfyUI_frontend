@@ -1,4 +1,4 @@
-# ADR-DIAGNOSTICS-GRAPH-0177: Diagnostics Are Addressed by Root Graph
+# ADR-DIAGNOSTICS-GRAPH-diagnostics-are-addressed-by-root-graph: Diagnostics Are Addressed by Root Graph
 
 Date: 2026-12-11
 
@@ -16,12 +16,12 @@ it. A response for a job queued from workflow A could be filed against
 workflow B if B was on screen, and subgraph traversal read whichever root the
 application exposed.
 
-[ADR-ECS-0008](ECS-0008-entity-component-system.md) and the `selectionStore`,
+[ADR-ECS-entity-component-system](ECS-entity-component-system.md) and the `selectionStore`,
 `executionOrderStore`, and `nodeDataStore` precedents already key per-graph
 state by `RootGraphId` and resolve owner-local membership with
 `OwningGraphId`.
 
-[ADR-EXECUTION-ROUTING-0049](EXECUTION-ROUTING-0049-workflow-ownership-for-websocket-frames.md)
+[ADR-EXECUTION-ROUTING-workflow-ownership-for-websocket-frames](EXECUTION-ROUTING-workflow-ownership-for-websocket-frames.md)
 decides which workflow owns a job's websocket frames. This ADR decides
 where that workflow's diagnostics are filed once the owner is known.
 

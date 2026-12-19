@@ -1,4 +1,4 @@
-# ADR-NODE-PREVIEW-0081: Live previews derive from named slot sources
+# ADR-NODE-PREVIEW-live-previews-derive-from-named-slot-sources: Live previews derive from named slot sources
 
 Date: 2026-12-09
 
@@ -36,7 +36,7 @@ chain such as Load Image → Image Crop → Hue Adjust → Bounding Boxes shows 
 stale or empty background until the user runs the graph, because nothing can
 say what an intermediate node would produce.
 
-Which output feeds an input depends on the host: ADR-SUBGRAPH-IO-0057 already
+Which output feeds an input depends on the host: ADR-SUBGRAPH-IO-io-pseudo-nodes-are-queried-through-their-host already
 treats pseudo-node values as a query by host, and two hosts of one definition
 can be wired to different sources.
 
@@ -56,7 +56,7 @@ interface InstanceSlot {
 }
 ```
 
-A slot is addressed by name, the way ADR-CRDT-INPUTS-0030 resolves document
+A slot is addressed by name, the way ADR-CRDT-INPUTS-preserve-named-input-targets resolves document
 inputs onto live nodes: dynamic inputs reorder and insert slots, so an index
 names a different slot after growth while a name does not. The index is looked
 up from the name at the moment a link is read.
@@ -239,7 +239,7 @@ kind it needs.
   more previews mounted than the cache holds, each eviction forces another
   render that evicts the next entry.
 - **Declare preview behavior on `LGraphNode` subclasses.** Violates the
-  no-god-object rule in ADR-ECS-0008 and ties the behavior to class
+  no-god-object rule in ADR-ECS-entity-component-system and ties the behavior to class
   inheritance that extensions replace.
 
 ## Consequences
