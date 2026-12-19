@@ -444,6 +444,12 @@ export function useFeatureFlags() {
     get assetSearchEnabled(): boolean {
       return resolveStrictBooleanFlag(ServerFeatureFlag.ASSET_SEARCH, undefined)
     },
+    get lineageMaskEditSourceEnabled(): boolean {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.LINEAGE_MASK_EDIT_SOURCE_PLACEHOLDER,
+        undefined
+      )
+    },
     get agentCrdtDebugEnabled() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.AGENT_CRDT_DEBUG,

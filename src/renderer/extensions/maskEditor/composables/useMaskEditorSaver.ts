@@ -10,6 +10,7 @@ import type {
   EditorOutputLayer,
   ImageRef
 } from '@/renderer/extensions/maskEditor/stores/maskEditorDataStore'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { createImageOutput } from '@comfyorg/mask-editor/imageOutput'
@@ -23,6 +24,7 @@ export function useMaskEditorSaver() {
   const dataStore = useMaskEditorDataStore()
   const editorStore = useMaskEditorStore()
   const nodeOutputStore = useNodeOutputStore()
+  const { flags } = useFeatureFlags()
 
   const save = async (): Promise<void> => {
     const sourceNode = dataStore.sourceNode
@@ -87,7 +89,10 @@ export function useMaskEditorSaver() {
     const actualPaintRef = await uploadLayer(outputData.paintLayer)
     const actualPaintedRef = await uploadLayer(outputData.paintedImage)
     const actualPaintedMaskedRef = await uploadLayer(
-      outputData.paintedMaskedImage
+      outputData.paintedMaskedImage,
+      flags.lineageMaskEditSourceEnabled
+        ? dataStore.inputData?.sourceRef
+        : undefined
     )
 
     outputData.maskedImage.ref = actualMaskedRef
@@ -96,11 +101,17 @@ export function useMaskEditorSaver() {
     outputData.paintedMaskedImage.ref = actualPaintedMaskedRef
   }
 
-  async function uploadLayer(layer: EditorOutputLayer): Promise<ImageRef> {
+  async function uploadLayer(
+    layer: EditorOutputLayer,
+    originalRef?: ImageRef
+  ): Promise<ImageRef> {
     const formData = new FormData()
     formData.append('image', layer.blob, layer.ref.filename)
     formData.append('type', 'input')
     formData.append('subfolder', CLIPSPACE_SUBFOLDER)
+    if (originalRef) {
+      formData.append('original_ref', JSON.stringify(originalRef))
+    }
 
     const response = await api.fetchApi('/upload/image', {
       method: 'POST',

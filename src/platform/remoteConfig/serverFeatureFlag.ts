@@ -51,6 +51,7 @@ export enum ServerFeatureFlag {
   ASSET_MANAGEMENT = 'asset_management',
   ASSET_FOLDERS = 'asset_folders',
   ASSET_SEARCH = 'asset_search',
+  LINEAGE_MASK_EDIT_SOURCE_PLACEHOLDER = 'lineage_mask_edit_source_placeholder',
   AGENT_IN_APP_EXPERIENCE = 'agent-in-app-experience',
   AGENT_CRDT_DEBUG = 'Comfy.Agent.CrdtDebug',
   AGENT = 'agent'
