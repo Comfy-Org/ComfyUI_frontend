@@ -104,17 +104,17 @@ export const useManagerQueue = (
     updateProcessingState()
   }
 
-  // WebSocket event listener for task done
   const cleanupTaskDoneListener = useEventListener(
     useApp().api,
     MANAGER_WS_TASK_DONE_NAME,
     (event: CustomEvent<ManagerWsTaskDoneMsg>) => {
       if (event.type === MANAGER_WS_TASK_DONE_NAME) {
-        const { ui_id: taskId, state, status, result } = event.detail
+        const { ui_id: taskId, state, status, result, kind } = event.detail
         const wasCompleted = Object.hasOwn(taskHistory.value, taskId)
         const completedTask = state.history[taskId]
         updateTaskState(state)
         if (
+          kind !== 'update-comfyui' &&
           Object.hasOwn(state.history, taskId) &&
           (status ?? completedTask.status)?.status_str === 'error' &&
           isHistoryTaskFromThisClient(completedTask) &&
