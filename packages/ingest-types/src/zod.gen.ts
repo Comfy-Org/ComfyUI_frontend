@@ -1438,6 +1438,16 @@ export const zBillingAddress = z.object({
   state: z.string().optional()
 })
 
+export const zBillingAddressStatus = z.object({
+  status: z.enum([
+    'correction_required',
+    'verified',
+    'not_required',
+    'unconfirmed'
+  ]),
+  workspace_id: z.string()
+})
+
 /**
  * Conservative UI guidance. These values do not authorize billing writes;
  * each write endpoint independently enforces its permission policy.
@@ -1900,6 +1910,11 @@ export const zBillingOpCancelResponse = z.object({
  */
 export const zBillingOpOutcomeResponse = z.object({
   status: z.enum(['pending', 'succeeded', 'failed', 'reconciliation_needed'])
+})
+
+export const zBillingProfileSessionRequest = z.object({
+  return_url: z.string(),
+  workspace_id: z.string()
 })
 
 /**
@@ -2739,9 +2754,12 @@ export const zCccStaffPermissions = z.object({
   display_name: z.string().max(200).optional(),
   updated_at: z.iso.datetime(),
   updated_by: z.string(),
-  version: z.coerce.bigint().gte(BigInt(1)).max(BigInt('9223372036854775807'), {
-    error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-  })
+  version: z.coerce
+    .bigint()
+    .gte(BigInt(1))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
 })
 
 export const zCccStagingMediaUse = z.object({
@@ -6619,6 +6637,79 @@ export const zTasksListResponse = z.object({
   tasks: z.array(zTaskEntry)
 })
 
+export const zTaxExemptionApproved = z.object({
+  effective_from: z.iso.date(),
+  effective_to: z.iso.date(),
+  file_name: z.string().min(1),
+  status: z.enum(['approved'])
+})
+
+export const zTaxExemptionDeclined = z.object({
+  file_name: z.string().min(1),
+  status: z.enum(['declined'])
+})
+
+export const zTaxExemptionExpired = z.object({
+  effective_to: z.iso.date(),
+  file_name: z.string().min(1),
+  status: z.enum(['expired'])
+})
+
+export const zTaxExemptionNeedsChanges = z.object({
+  file_name: z.string().min(1),
+  reason: z.string().min(1),
+  status: z.enum(['needs_changes'])
+})
+
+export const zTaxExemptionNone = z.object({
+  status: z.enum(['none'])
+})
+
+export const zTaxExemptionNotEligible = z.object({
+  status: z.enum(['not_eligible'])
+})
+
+export const zTaxExemptionUnderReview = z.object({
+  file_name: z.string().min(1),
+  status: z.enum(['under_review']),
+  submitted_at: z.iso.datetime().regex(/Z$/)
+})
+
+export const zTaxExemptionState = z.discriminatedUnion('status', [
+  zTaxExemptionNotEligible.extend({ status: z.literal('not_eligible') }),
+  zTaxExemptionNone.extend({ status: z.literal('none') }),
+  zTaxExemptionUnderReview.extend({ status: z.literal('under_review') }),
+  zTaxExemptionNeedsChanges.extend({ status: z.literal('needs_changes') }),
+  zTaxExemptionDeclined.extend({ status: z.literal('declined') }),
+  zTaxExemptionApproved.extend({ status: z.literal('approved') }),
+  zTaxExemptionExpired.extend({ status: z.literal('expired') })
+])
+
+/**
+ * Workspace certificate review state. Receipt alone never changes the active Stripe tax treatment.
+ */
+export const zTaxExemption = zTaxExemptionState.and(
+  z.object({
+    can_upload: z.boolean(),
+    effective_from: z.iso.date().optional(),
+    effective_to: z.iso.date().optional(),
+    file_name: z.string().optional(),
+    legal_name: z.string().min(1).optional(),
+    reason: z.string().optional(),
+    status: z.enum([
+      'not_eligible',
+      'none',
+      'under_review',
+      'needs_changes',
+      'declined',
+      'approved',
+      'expired'
+    ]),
+    submitted_at: z.iso.datetime().regex(/Z$/).optional(),
+    workspace_id: z.string().min(1)
+  })
+)
+
 /**
  * Pre/post-discount price for a team credit stop, in cents.
  */
@@ -8937,6 +9028,11 @@ export const zExchangeTokenResponse2 = zExchangeTokenResponse
 export const zRevokePartnerNodeSessionsResponse = z.void()
 
 /**
+ * Workspace correction status
+ */
+export const zGetBillingAddressStatusResponse = zBillingAddressStatus
+
+/**
  * Success
  */
 export const zGetBillingAutoReloadResponse = zAutoReloadSettings
@@ -8985,6 +9081,13 @@ export const zGetBillingAutoReloadPreviewResponse = zAutoReloadPreview
  * Credit balance
  */
 export const zGetBillingBalanceResponse = zBillingBalanceResponse
+
+export const zCreateBillingProfileSessionBody = zBillingProfileSessionRequest
+
+/**
+ * Single-use redirect URL
+ */
+export const zCreateBillingProfileSessionResponse = zPaymentPortalResponse
 
 /**
  * Success
@@ -9181,6 +9284,25 @@ export const zRevertScheduledChangeBody = zRevertScheduledChangeRequest
  * Revert accepted
  */
 export const zRevertScheduledChangeResponse2 = zRevertScheduledChangeResponse
+
+export const zGetBillingTaxExemptionQuery = z.object({
+  workspace_id: z.string()
+})
+
+/**
+ * Current workspace certificate status
+ */
+export const zGetBillingTaxExemptionResponse = zTaxExemption
+
+export const zSubmitBillingTaxExemptionBody = z.object({
+  file: z.string(),
+  workspace_id: z.string()
+})
+
+/**
+ * Current workspace certificate status
+ */
+export const zSubmitBillingTaxExemptionResponse = zTaxExemption
 
 export const zCreateTopupBody = zCreateTopupRequest
 
@@ -11015,9 +11137,12 @@ export const zGetCccPublicCacheAuthorityResponse = z.object({
 })
 
 export const zGetCccRevisionItemPath = z.object({
-  rev: z.coerce.bigint().gte(BigInt(1)).max(BigInt('9223372036854775807'), {
-    error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-  }),
+  rev: z.coerce
+    .bigint()
+    .gte(BigInt(1))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    }),
   uid: z.uuid()
 })
 
