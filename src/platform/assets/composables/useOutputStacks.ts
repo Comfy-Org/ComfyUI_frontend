@@ -1,3 +1,4 @@
+import { mapValues } from 'es-toolkit'
 import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 
@@ -113,6 +114,14 @@ export function useOutputStacks({ assets }: UseOutputStacksOptions) {
     expandedStackJobIds.value = nextExpanded
   }
 
+  function removeStackChildren(removed: AssetItem[]) {
+    const removedIds = new Set(removed.map((asset) => asset.id))
+    stackChildrenByJobId.value = mapValues(
+      stackChildrenByJobId.value,
+      (children) => children.filter((child) => !removedIds.has(child.id))
+    )
+  }
+
   async function resolveStackChildren(asset: AssetItem): Promise<AssetItem[]> {
     const metadata = getOutputAssetMetadata(asset.user_metadata)
     if (!metadata) {
@@ -141,6 +150,7 @@ export function useOutputStacks({ assets }: UseOutputStacksOptions) {
     assetItems,
     selectableAssets,
     isStackExpanded,
-    toggleStack
+    toggleStack,
+    removeStackChildren
   }
 }
