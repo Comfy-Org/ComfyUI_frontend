@@ -527,6 +527,31 @@ describe('SubgraphIO - Advanced Scenarios', () => {
     }
   )
 
+  it.for(['inputNode', 'outputNode'] as const)(
+    'cancels a link drag from the %s when the window loses focus',
+    (ioNodeKey) => {
+      const subgraph = createTestSubgraph({
+        inputs: [{ name: 'in', type: 'INT' }],
+        outputs: [{ name: 'out', type: 'INT' }]
+      })
+      const ioNode = subgraph[ioNodeKey]
+      ioNode.arrange()
+      const [x, y, width, height] = ioNode.slots[0].boundingRect
+      const pointer = new CanvasPointer(document.createElement('canvas'))
+      const connector = new LinkConnector(() => {})
+      const down = pointerEvent('pointerdown', x + width / 2, y + height / 2)
+      pointer.down(down)
+      ioNode.onPointerDown(down, pointer, connector)
+      pointer.move(pointerEvent('pointermove', down.clientX + 50, down.clientY))
+      expect(connector.isConnecting).toBe(true)
+
+      window.dispatchEvent(new Event('blur'))
+
+      expect(connector.isConnecting).toBe(false)
+      expect(pointer.isDown).toBe(false)
+    }
+  )
+
   it('shrinks the output node when outputs are removed', () => {
     const subgraph = createTestSubgraph()
     subgraph.addOutput('a', 'STRING')

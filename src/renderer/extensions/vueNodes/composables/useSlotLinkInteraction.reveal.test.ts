@@ -157,6 +157,19 @@ describe('hidden link visibility during slot drags', () => {
     }
   )
 
+  it('cancels the slot drag and hides revealed links on window blur', async () => {
+    const f = createFixture()
+    f.slot(f.source).drag()
+    await nextTick()
+    expect(f.canvas.linkConnector.isConnecting).toBe(true)
+    expect(isLinkRevealed(f.graphScope.rootGraphId, f.link.id)).toBe(true)
+
+    window.dispatchEvent(new Event('blur'))
+
+    expect(f.canvas.linkConnector.isConnecting).toBe(false)
+    expect(isLinkRevealed(f.graphScope.rootGraphId, f.link.id)).toBe(false)
+  })
+
   it.for(['pointerup', 'pointercancel', 'dispose'] as const)(
     'releases the drag reveal on %s',
     async (ending) => {
@@ -251,6 +264,52 @@ describe('hidden link visibility during slot drags', () => {
     await Promise.resolve()
 
     expect(isLinkRevealed(f.graphScope.rootGraphId, f.link.id)).toBe(true)
+  })
+
+  it.for(['blur', 'pointerup', 'pointercancel'] as const)(
+    'starts a fresh drag after a reset veto on %s',
+    async (ending) => {
+      const f = createFixture()
+      const connector = f.canvas.linkConnector
+      f.slot(f.source).drag()
+      await nextTick()
+      connector.events.addEventListener(
+        'reset',
+        (event) => event.preventDefault(),
+        {
+          once: true
+        }
+      )
+
+      if (ending === 'blur') window.dispatchEvent(new Event('blur'))
+      else finish(ending)
+      expect(connector.isConnecting).toBe(true)
+      expect(useSlotLinkDragUIState().state.active).toBe(false)
+
+      f.slot(f.otherSource).drag()
+      expect(isLinkRevealed(f.graphScope.rootGraphId, f.otherLink.id)).toBe(
+        true
+      )
+    }
+  )
+
+  it('respects a repeated reset veto until the extension releases the link', async () => {
+    const f = createFixture()
+    const connector = f.canvas.linkConnector
+    f.slot(f.source).drag()
+    await nextTick()
+    const veto = (event: Event) => event.preventDefault()
+    connector.events.addEventListener('reset', veto)
+    window.dispatchEvent(new Event('blur'))
+
+    const next = f.slot(f.otherSource)
+    next.drag()
+    expect(connector.isConnecting).toBe(true)
+    expect(useSlotLinkDragUIState().state.active).toBe(false)
+
+    connector.events.removeEventListener('reset', veto)
+    next.drag()
+    expect(isLinkRevealed(f.graphScope.rootGraphId, f.otherLink.id)).toBe(true)
   })
 
   it('clears the drag reveal when the graph is reset', () => {

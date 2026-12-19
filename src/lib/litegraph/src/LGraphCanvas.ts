@@ -117,6 +117,7 @@ import { Reroute } from './Reroute'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { CanvasInteractionModeReader } from '@comfyorg/graph-model/CanvasInteractionMode'
 import { LinkConnector } from './canvas/LinkConnector'
+import { bindLinkDrag } from './canvas/bindLinkDrag'
 import { isBreakLinkClick } from './canvas/breakLinkClick'
 import {
   findRerouteAtPoint,
@@ -2126,12 +2127,15 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const { graph, linkConnector, pointer } = this
     if (!graph) throw new NullGraphError()
 
-    pointer.onDragEnd = (upEvent) => linkConnector.dropLinks(graph, upEvent)
-    pointer.finally = () => {
-      this._autoPan?.stop()
-      this._autoPan = null
-      this.linkConnector.reset(true)
-    }
+    bindLinkDrag(
+      pointer,
+      (upEvent) => linkConnector.dropLinks(graph, upEvent),
+      () => {
+        this._autoPan?.stop()
+        this._autoPan = null
+        linkConnector.reset(true)
+      }
+    )
 
     this._autoPan = new AutoPanController({
       canvas: this,

@@ -169,6 +169,36 @@ describe('LGraphCanvas link drag auto-pan', () => {
     )
   })
 
+  it('cancels the link and stops auto-pan when the window loses focus', () => {
+    dragLinkTo(5, 300)
+    expect(canvas.linkConnector.isConnecting).toBe(true)
+
+    window.dispatchEvent(new Event('blur'))
+    const offset = [...canvas.ds.offset]
+    vi.advanceTimersByTime(16)
+
+    expect(canvas.linkConnector.isConnecting).toBe(false)
+    expect([...canvas.ds.offset]).toEqual(offset)
+  })
+
+  it('leaves a subsequent canvas press alone after a link drag ends', () => {
+    dragLinkTo(5, 300)
+    canvas.pointer.reset()
+    canvas.processMouseDown(
+      new PointerEvent('pointerdown', {
+        button: 0,
+        buttons: 1,
+        clientX: 400,
+        clientY: 300,
+        isPrimary: true
+      })
+    )
+
+    window.dispatchEvent(new Event('blur'))
+
+    expect(canvas.pointer.isDown).toBe(true)
+  })
+
   it('pans the viewport when pointer is near edge', () => {
     dragLinkTo(5, 300)
 

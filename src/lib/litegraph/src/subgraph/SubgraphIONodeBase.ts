@@ -30,6 +30,7 @@ import type {
   INodeInputSlot,
   INodeOutputSlot
 } from '@comfyorg/graph-model/slots'
+import { bindLinkDrag } from '@/lib/litegraph/src/canvas/bindLinkDrag'
 import { isBreakLinkClick } from '@/lib/litegraph/src/canvas/breakLinkClick'
 import type { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import {
@@ -186,8 +187,11 @@ export abstract class SubgraphIONodeBase<
       return
     }
     pointer.onDragStart = () => this.dragNewLink(linkConnector, slot)
-    pointer.onDragEnd = (eUp) => linkConnector.dropLinks(this.subgraph, eUp)
-    pointer.finally = () => linkConnector.reset(true)
+    bindLinkDrag(
+      pointer,
+      (eUp) => linkConnector.dropLinks(this.subgraph, eUp),
+      () => linkConnector.reset(true)
+    )
   }
 
   // #region Hoverable
