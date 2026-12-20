@@ -11,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { isUnresolvedOutput } from '@/platform/assets/adapters/outputAssetResolver'
 import { MediaAssetKey } from '@/platform/assets/composables/mediaAssetContext'
 import {
   reconcileDeletedAssetReferences,
