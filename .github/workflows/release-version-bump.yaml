@@ -60,6 +60,7 @@ jobs:
           TARGET_BRANCH="$RAW_BRANCH"
           WEEKLY_CUT='false'
           LABELS='Release'
+          BRANCH_SUFFIX=''
 
           if [[ "$EVENT_NAME" == "schedule" && "$SCHEDULE" == '0 20 * * 1' ]]; then
             VERSION_TYPE='minor'
@@ -68,6 +69,7 @@ jobs:
             LABELS="$LABELS,weekly-release-cut"
           elif [[ "$EVENT_NAME" == "schedule" ]]; then
             LABELS="$LABELS,nightly-bump"
+            BRANCH_SUFFIX='-nightly'
           fi
 
           if [[ -z "$VERSION_TYPE" ]]; then
@@ -79,7 +81,7 @@ jobs:
           fi
 
           BRANCH_SLUG="${TARGET_BRANCH//[^a-zA-Z0-9]/-}"
-          BRANCH_SLUG="${BRANCH_SLUG,,}"
+          BRANCH_SLUG="${BRANCH_SLUG,,}$BRANCH_SUFFIX"
 
           {
             echo "version_type=$VERSION_TYPE"
