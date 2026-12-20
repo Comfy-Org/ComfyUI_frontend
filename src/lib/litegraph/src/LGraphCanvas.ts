@@ -1251,7 +1251,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   /** If true, enable drag zoom. Ctrl+Shift+Drag Up/Down: zoom canvas. */
   dragZoomEnabled: boolean = false
-  /** The start position and scale of the drag zoom. */
   private _dragZoomStart: {
     pos: Point
     scale: number

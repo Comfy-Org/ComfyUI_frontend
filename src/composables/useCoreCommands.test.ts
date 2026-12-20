@@ -912,6 +912,42 @@ describe('useCoreCommands', () => {
       expect(app.canvas.setDirty).toHaveBeenCalledWith(true, true)
     })
 
+    function installCanvas() {
+      const previous = app.canvas
+      const canvas = createCanvas(new LGraph())
+      app.canvas = canvas
+      onTestFinished(() => {
+        app.canvas = previous
+        canvas.unbindEvents()
+        canvas.canvas.remove()
+      })
+      return canvas
+    }
+
+    it.for([true, false])(
+      'preserves initial lock %s after two toggles during a project switch',
+      async (locked) => {
+        const canvas = installCanvas()
+        canvas.read_only = locked
+        const resume = canvas.editing.suspend()
+        const toggle = findCmd('Comfy.Canvas.ToggleLock')
+        await toggle.function()
+        expect(canvas.read_only).toBe(true)
+        await toggle.function()
+        expect(canvas.read_only).toBe(true)
+        resume()
+        expect(canvas.read_only).toBe(locked)
+      },
+    )
+
+    it('defers locking an editable canvas during a project switch', async () => {
+      const canvas = installCanvas()
+      const resume = canvas.editing.suspend()
+      await findCmd('Comfy.Canvas.ToggleLock').function()
+      resume()
+      expect(canvas.read_only).toBe(true)
+    })
+
     it.for([
       { id: 'Comfy.Canvas.Lock', from: false, to: true },
       { id: 'Comfy.Canvas.Unlock', from: true, to: false },
@@ -920,11 +956,12 @@ describe('useCoreCommands', () => {
     ] as const)(
       '$id changes read-only state from $from to $to',
       async ({ id, from, to }) => {
-        app.canvas.read_only = from
+        const canvas = installCanvas()
+        canvas.read_only = from
 
         await findCmd(id).function()
 
-        expect(app.canvas.read_only).toBe(to)
+        expect(canvas.read_only).toBe(to)
       },
     )
   })

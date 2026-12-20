@@ -421,7 +421,7 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Canvas Toggle Lock',
       category: 'view-controls' as const,
       function: () => {
-        useApp().canvas.read_only = !useApp().canvas.read_only
+        useApp().canvas.editing.toggle()
       },
     },
     {

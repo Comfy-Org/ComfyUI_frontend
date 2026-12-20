@@ -25,6 +25,14 @@ export function createCanvasEditing(
     setMode(readOnly)
   }
 
+  function toggle() {
+    const mode =
+      duringSuspension === undefined
+        ? canvas.read_only
+        : (beforeGesture ?? duringSuspension)
+    request(!mode)
+  }
+
   function beginGesture() {
     beforeGesture ??= duringSuspension ?? canvas.read_only
     setMode(true)
@@ -48,5 +56,5 @@ export function createCanvasEditing(
     }
   }
 
-  return { request, beginGesture, endGesture, suspend }
+  return { request, toggle, beginGesture, endGesture, suspend }
 }
