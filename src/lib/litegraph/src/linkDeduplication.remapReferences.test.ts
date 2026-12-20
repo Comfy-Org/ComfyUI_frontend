@@ -13,8 +13,8 @@ describe('remapLinkReferences', () => {
       outputs: [{ id: 'output', name: 'output', type: 'number', linkIds: [2] }],
       reroutes: [{ id: 1, pos: [0, 0] as [number, number], linkIds: [2] }],
       extra: {
-        linkExtensions: [{ id: toLinkId(2), parentId: undefined }]
-      }
+        linkExtensions: [{ id: toLinkId(2), parentId: undefined }],
+      },
     }
     const nodes = data.nodes
     expect(nodes).toBeDefined()
@@ -28,8 +28,8 @@ describe('remapLinkReferences', () => {
       data,
       new Map([
         [2, 1],
-        [3, 1]
-      ])
+        [3, 1],
+      ]),
     )
 
     expect(nodes[1].inputs?.[0].link).toBe(1)
@@ -83,8 +83,8 @@ describe('remapLinkReferences', () => {
       data,
       new Map([
         [2, 1],
-        [3, 1]
-      ])
+        [3, 1],
+      ]),
     )
 
     expect(output.links).toEqual([1])

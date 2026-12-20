@@ -8,14 +8,14 @@ import { workflowId } from '@e2e/fixtures/data/agent/miniMaxMissing'
 export function widget(page: Page, name: string) {
   return page.getByRole(
     name === 'a' || name === 'b' ? 'spinbutton' : 'textbox',
-    { name, exact: true }
+    { name, exact: true },
   )
 }
 export async function turn(
   page: Page,
   socket: AgentFollowerHostSocket,
   reopened: boolean,
-  beforeLoad = 0
+  beforeLoad = 0,
 ) {
   const message_id = reopened
     ? 'a7476100-0000-4000-8000-000000000004'
@@ -26,7 +26,7 @@ export async function turn(
   await mockAgentTurnApi(page, {
     message_id,
     thread_id,
-    workflow_id: workflowId
+    workflow_id: workflowId,
   })
   const panel = new AgentPanel(page)
   await panel.open()
@@ -38,7 +38,7 @@ export async function turn(
   const accepted = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' &&
-      response.url().endsWith('/messages')
+      response.url().endsWith('/messages'),
   )
   await panel.sendMessage(prompt)
   expect(await (await accepted).json()).toMatchObject({ thread_id, message_id })
@@ -50,7 +50,7 @@ export async function turn(
     : 'Initial workflow checked'
   socket.send({
     type: 'agent_message_delta',
-    data: { thread_id, message_id, delta }
+    data: { thread_id, message_id, delta },
   })
   await expect(panel.root.getByText(delta, { exact: true })).toBeVisible()
   socket.send({ type: 'agent_message_done', data: { message_id, thread_id } })

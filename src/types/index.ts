@@ -1,12 +1,12 @@
 import type {
   ComfyDesktop2Bridge,
-  ComfyDownloadProgress
+  ComfyDownloadProgress,
 } from '@comfyorg/comfyui-desktop-bridge-types'
 
 import type { DesktopHostAuthBridge } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import type {
   GetEmbeddingsResponse as EmbeddingsResponse,
-  GetExtensionsResponse as ExtensionsResponse
+  GetExtensionsResponse as ExtensionsResponse,
 } from '@comfyorg/ingest-types'
 import type {
   DeviceStats,
@@ -16,12 +16,12 @@ import type {
   SystemStats,
   UserConfigResponse,
   UserData,
-  UserDataFullInfo
+  UserDataFullInfo,
 } from '@comfyorg/api-client/types'
 import type {
   LogEntry,
   LogsRawResponse,
-  TerminalSize
+  TerminalSize,
 } from '@comfyorg/api-client/executionTypes'
 import type { Settings } from '@comfyorg/settings-core/types'
 import type { ComfyApp } from '@/types/comfy'
@@ -43,7 +43,7 @@ import type {
   ToastAction,
   ToastManager,
   ToastMessageOptions,
-  ToastOptions
+  ToastOptions,
 } from './extensionTypes'
 import type { ToastId } from './toastId'
 
@@ -56,13 +56,13 @@ export { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 export type {
   SlotDirection,
   SlotId,
-  SlotIndex
+  SlotIndex,
 } from '@comfyorg/graph-model/slotId'
 export { slotId } from '@comfyorg/graph-model/slotId'
 export type { ComfyExtension } from './comfy'
 export type {
   ComfyDesktop2Bridge,
-  ComfyDownloadProgress
+  ComfyDownloadProgress,
 } from '@comfyorg/comfyui-desktop-bridge-types'
 export type { ComfyApi } from '@comfyorg/api-client/ComfyApi'
 export type { ComfyApp } from '@/types/comfy'
@@ -76,7 +76,7 @@ export type {
   parseNodeLocatorId,
   createNodeLocatorId,
   parseNodeExecutionId,
-  createNodeExecutionId
+  createNodeExecutionId,
 } from '@comfyorg/graph-model/nodeIdentification'
 export type { DOMWidget, DOMWidgetOptions } from '@/types/domWidget'
 export type {
@@ -94,7 +94,7 @@ export type {
   TerminalSize,
   LogEntry,
   LogsRawResponse,
-  DesktopHostAuthBridge
+  DesktopHostAuthBridge,
 }
 export type {
   SidebarTabExtension,
@@ -105,7 +105,7 @@ export type {
   ToastAction,
   ToastId,
   ToastMessageOptions,
-  ToastOptions
+  ToastOptions,
 }
 
 export type {
@@ -117,7 +117,7 @@ export type {
   LGraphGroup,
   LGraphNode,
   LLink,
-  LiteGraphGlobal
+  LiteGraphGlobal,
 }
 export type { Subgraph, SubgraphId } from '@/lib/litegraph/src/LGraph'
 export type { Reroute } from '@/lib/litegraph/src/Reroute'
@@ -128,7 +128,7 @@ export type { SubgraphOutput } from '@/lib/litegraph/src/subgraph/SubgraphOutput
 
 export type {
   ExecutableLGraphNode,
-  ExecutionId
+  ExecutionId,
 } from '@/lib/litegraph/src/subgraph/ExecutableNodeDTO'
 
 export type {
@@ -137,27 +137,27 @@ export type {
   IColorable,
   INodeFlags,
   INodeSlot,
-  ISlotType
+  ISlotType,
 } from '@comfyorg/graph-model/interfaces'
 export type {
   PointTuple as Point,
   ReadOnlyRect,
   Rect,
-  SizeTuple as Size
+  SizeTuple as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
 export type { CreateNodeOptions } from '@/lib/litegraph/src/LiteGraphGlobal'
 export type {
   IContextMenuOptions,
-  IContextMenuValue
+  IContextMenuValue,
 } from '@/lib/litegraph/src/types/contextMenu'
 export type {
   LinkNetwork,
-  ReadonlyLinkNetwork
+  ReadonlyLinkNetwork,
 } from '@comfyorg/graph-model/linkNetwork'
 export type {
   ConnectingLink,
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 export type { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
 
@@ -209,7 +209,7 @@ export type {
   VideoEditFeature,
   VideoEditTrim,
   VideoEditValue,
-  WidgetCallbackOptions
+  WidgetCallbackOptions,
 } from '@comfyorg/graph-model/widgets'
 export type { WidgetTypeMap } from '@/lib/litegraph/src/widgets/widgetMap'
 
@@ -223,7 +223,7 @@ export type {
   ISerialisedNode,
   SerialisableGraph,
   SerialisableLLink,
-  SerialisableReroute
+  SerialisableReroute,
 } from '@comfyorg/graph-model/serialisation'
 
 export type {
@@ -234,7 +234,7 @@ export type {
   LinkRenderType,
   NodeSlotType,
   RenderShape,
-  TitleMode
+  TitleMode,
 } from '@comfyorg/graph-model/globalEnums'
 export type { SlotShape, SlotType } from '@/lib/litegraph/src/draw'
 
@@ -277,6 +277,15 @@ declare global {
       setAttentionNeeded?: (needed: boolean) => void
       /** Focuses the Desktop window showing Home, or opens one. Absent on Desktop builds predating it. */
       showHome?: () => void
+      /**
+       * Installs comfy-mcp and comfy-cli into the managed Python environment on first call and
+       * returns their absolute paths; `null` when this install cannot have them (remote, cloud,
+       * or the install failed). Absent on Desktop builds predating it.
+       */
+      getLocalMcpTools?: () => Promise<{
+        comfyMcp: string
+        comfy: string
+      } | null>
     }
   }
 }

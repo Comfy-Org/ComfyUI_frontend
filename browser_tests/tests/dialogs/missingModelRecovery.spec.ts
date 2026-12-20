@@ -1,11 +1,11 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import {
   cleanupFakeModel,
-  dismissErrorOverlay
+  dismissErrorOverlay,
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 
 test.describe(
@@ -15,7 +15,7 @@ test.describe(
     test.describe.configure({ timeout: 45_000 })
 
     test.use({
-      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true }
+      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
     })
 
     test.beforeEach(async ({ comfyPage }) => {
@@ -23,17 +23,17 @@ test.describe(
     })
 
     test('lists the filename, dismisses, and persists a drag in both renderers', async ({
-      comfyPage
+      comfyPage,
     }) => {
       test.slow()
       await comfyPage.page.route(
         'http://localhost:8188/api/devtools/**',
-        async (route) => await route.fulfill({ status: 404 })
+        async (route) => await route.fulfill({ status: 404 }),
       )
       for (const vueNodesEnabled of [false, true]) {
         await comfyPage.settings.setSetting(
           'Comfy.VueNodes.Enabled',
-          vueNodesEnabled
+          vueNodesEnabled,
         )
         await comfyPage.workflow.loadWorkflow('missing/missing_models')
 
@@ -49,7 +49,7 @@ test.describe(
         expect(draggedPosition).not.toEqual(oldPosition)
 
         await comfyPage.menu.topbar.saveWorkflow(
-          `missing-model-recovery-${vueNodesEnabled ? 'vue' : 'legacy'}`
+          `missing-model-recovery-${vueNodesEnabled ? 'vue' : 'legacy'}`,
         )
         await comfyPage.workflow.reloadAndWaitForApp()
         const reloadedNode = await comfyPage.nodeOps.getNodeRefById('1')
@@ -58,5 +58,5 @@ test.describe(
           .toEqual(draggedPosition)
       }
     })
-  }
+  },
 )

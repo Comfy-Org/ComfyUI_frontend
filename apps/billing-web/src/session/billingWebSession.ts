@@ -35,12 +35,12 @@ import { computed, shallowRef } from 'vue'
 
 import type {
   SessionClient,
-  SessionSnapshot
+  SessionSnapshot,
 } from '@comfyorg/account-core/session'
 import { createSessionClient } from '@comfyorg/account-core/session'
 import {
   createLazyIdentity,
-  createUnavailableIdentity
+  createUnavailableIdentity,
 } from '@comfyorg/account-core/lazyIdentity'
 
 import { CLOUD_BASE_URL } from '@/config/env'
@@ -77,7 +77,7 @@ const storage = {
     } catch {
       // Nothing to clear if storage is unavailable.
     }
-  }
+  },
 }
 
 /**
@@ -99,9 +99,9 @@ export function billingWebSessionClient(): SessionClient<User> {
     {
       exchangeUrl: `${CLOUD_BASE_URL}/api/auth/token`,
       storage,
-      autoMint: false
+      autoMint: false,
     },
-    billingWebSessionIdentity
+    billingWebSessionIdentity,
   )
   return client
 }
@@ -109,7 +109,7 @@ export function billingWebSessionClient(): SessionClient<User> {
 const PENDING: SessionSnapshot<User> = {
   phase: 'pending',
   user: null,
-  session: undefined
+  session: undefined,
 }
 
 const snapshot = shallowRef<SessionSnapshot<User>>(PENDING)
@@ -142,10 +142,10 @@ export function useBillingWebSession() {
     session: computed(() =>
       snapshot.value.phase === 'authenticated'
         ? snapshot.value.session
-        : undefined
+        : undefined,
     ),
     failure: computed(() =>
-      snapshot.value.phase === 'error' ? snapshot.value.failure : undefined
-    )
+      snapshot.value.phase === 'error' ? snapshot.value.failure : undefined,
+    ),
   }
 }

@@ -4,7 +4,7 @@ import type { IGradientSliderWidget } from '@comfyorg/graph-model/widgets'
 import {
   coerceNumericWidgetValue,
   formatNumericWidgetValue,
-  snapSteppedValue
+  snapSteppedValue,
 } from '@/lib/litegraph/src/utils/numericWidget'
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { getWidgetStep } from '@/lib/litegraph/src/utils/widget'
@@ -18,7 +18,7 @@ export class GradientSliderWidget
 {
   override drawWidget(
     ctx: CanvasRenderingContext2D,
-    { width, showText = true }: DrawWidgetOptions
+    { width, showText = true }: DrawWidgetOptions,
   ) {
     ctx.save()
 
@@ -48,13 +48,13 @@ export class GradientSliderWidget
         value,
         this.options.precision,
         {
-          trimZeros: litegraph().trimNumericTrailingZeros
-        }
+          trimZeros: litegraph().trimNumericTrailingZeros,
+        },
       )
       ctx.fillText(
         `${this.label || this.name}  ${fixedValue}`,
         width * 0.5,
-        y + height * 0.7
+        y + height * 0.7,
       )
     }
 
@@ -90,10 +90,10 @@ export class GradientSliderWidget
       snapSteppedValue(
         this.options.min + (this.options.max - this.options.min) * slideFactor,
         getWidgetStep(this.options),
-        this.options
+        this.options,
       ),
       this.options.min,
-      this.options.max
+      this.options.max,
     )
   }
 }

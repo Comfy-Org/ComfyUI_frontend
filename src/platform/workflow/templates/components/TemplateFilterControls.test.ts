@@ -19,21 +19,21 @@ const i18n = createI18n({
         singleSelectDropdown: 'Single-select dropdown',
         noResultsFound: 'No results found',
         search: 'Search',
-        clearAll: 'Clear all'
+        clearAll: 'Clear all',
       },
-      templateWorkflows: { sorting: 'Sort by' }
-    }
-  }
+      templateWorkflows: { sorting: 'Sort by' },
+    },
+  },
 })
 
 const modelOptions: SelectOption[] = [
   { name: 'Flux', value: 'flux' },
-  { name: 'SDXL', value: 'sdxl' }
+  { name: 'SDXL', value: 'sdxl' },
 ]
 
 const sortOptions: SelectOption[] = [
   { name: 'Popular', value: 'popular' },
-  { name: 'Newest', value: 'newest' }
+  { name: 'Newest', value: 'newest' },
 ]
 
 function renderControls() {
@@ -60,7 +60,7 @@ function renderControls() {
     `,
     setup() {
       return { selectedModels, sortSelection, modelOptions, sortOptions }
-    }
+    },
   }
 
   const { unmount } = render(Parent, { global: { plugins: [i18n] } })
@@ -72,12 +72,12 @@ describe('TemplateFilterControls', () => {
     const { unmount } = renderControls()
 
     expect(
-      screen.getByRole('button', { name: 'Model Filter' })
+      screen.getByRole('button', { name: 'Model Filter' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Use Case' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Runs On' })).toBeInTheDocument()
     expect(
-      screen.getByRole('combobox', { name: 'Sort by' })
+      screen.getByRole('combobox', { name: 'Sort by' }),
     ).toBeInTheDocument()
 
     unmount()

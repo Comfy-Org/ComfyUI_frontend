@@ -2,7 +2,7 @@ import type { AlgoliaNodePack } from '@/types/algoliaTypes'
 import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
 import type {
   components as RegistryComponents,
-  operations as RegistryOperations
+  operations as RegistryOperations,
 } from '@comfyorg/registry-types'
 
 import { algoliaHit } from '@e2e/fixtures/data/managerPackStatus'
@@ -16,7 +16,7 @@ export const MOCK_PACK_A: RegistryComponents['schemas']['Node'] = {
   publisher: { id: 'test-publisher', name: 'Test Publisher' },
   latest_version: { version: '1.0.0', status: 'NodeVersionStatusActive' },
   repository: 'https://github.com/test/pack-a',
-  tags: ['image', 'processing']
+  tags: ['image', 'processing'],
 }
 
 export const MOCK_PACK_B: RegistryComponents['schemas']['Node'] = {
@@ -28,7 +28,7 @@ export const MOCK_PACK_B: RegistryComponents['schemas']['Node'] = {
   publisher: { id: 'another-publisher', name: 'Another Publisher' },
   latest_version: { version: '2.1.0', status: 'NodeVersionStatusFlagged' },
   repository: 'https://github.com/test/pack-b',
-  tags: ['video', 'generation']
+  tags: ['video', 'generation'],
 }
 
 export const MOCK_PACK_C: RegistryComponents['schemas']['Node'] = {
@@ -39,7 +39,7 @@ export const MOCK_PACK_C: RegistryComponents['schemas']['Node'] = {
   status: 'NodeStatusActive',
   publisher: { id: 'test-publisher', name: 'Test Publisher' },
   latest_version: { version: '0.5.0', status: 'NodeVersionStatusActive' },
-  repository: 'https://github.com/test/pack-c'
+  repository: 'https://github.com/test/pack-c',
 }
 
 export const UNSAFE_PACK_ID = 'test-pack-unsafe-link'
@@ -54,7 +54,7 @@ export const MOCK_PACK_UNSAFE_LINK: RegistryComponents['schemas']['Node'] = {
   status: 'NodeStatusActive',
   publisher: { id: 'test-publisher', name: 'Test Publisher' },
   latest_version: { version: '1.0.0', status: 'NodeVersionStatusActive' },
-  repository: 'https://github.com/test/pack-unsafe-link'
+  repository: 'https://github.com/test/pack-unsafe-link',
 }
 
 export const MOCK_HIT_UNSAFE_LINK: Partial<AlgoliaNodePack> = {
@@ -63,7 +63,7 @@ export const MOCK_HIT_UNSAFE_LINK: Partial<AlgoliaNodePack> = {
   comfy_nodes: ['TestNodeUnsafe1'],
   create_time: '2024-01-01T00:00:00Z',
   update_time: '2024-06-01T00:00:00Z',
-  license: 'MIT'
+  license: 'MIT',
 }
 
 export const MOCK_INSTALLED_PACKS: ManagerComponents['schemas']['InstalledPacksResponse'] =
@@ -71,13 +71,13 @@ export const MOCK_INSTALLED_PACKS: ManagerComponents['schemas']['InstalledPacksR
     'test-pack-a': {
       ver: '1.0.0',
       cnr_id: 'test-pack-a',
-      enabled: true
+      enabled: true,
     },
     'test-pack-c': {
       ver: '0.5.0',
       cnr_id: 'test-pack-c',
-      enabled: false
-    }
+      enabled: false,
+    },
   }
 
 const MOCK_HIT_A: Partial<AlgoliaNodePack> = {
@@ -87,7 +87,7 @@ const MOCK_HIT_A: Partial<AlgoliaNodePack> = {
   create_time: '2024-01-01T00:00:00Z',
   update_time: '2024-06-01T00:00:00Z',
   license: 'MIT',
-  tags: ['image', 'processing']
+  tags: ['image', 'processing'],
 }
 
 const MOCK_HIT_B: Partial<AlgoliaNodePack> = {
@@ -97,7 +97,7 @@ const MOCK_HIT_B: Partial<AlgoliaNodePack> = {
   create_time: '2024-02-01T00:00:00Z',
   update_time: '2024-07-01T00:00:00Z',
   license: 'Apache-2.0',
-  tags: ['video', 'generation']
+  tags: ['video', 'generation'],
 }
 
 const MOCK_HIT_C: Partial<AlgoliaNodePack> = {
@@ -106,7 +106,7 @@ const MOCK_HIT_C: Partial<AlgoliaNodePack> = {
   comfy_nodes: ['TestNodeC1'],
   create_time: '2024-03-01T00:00:00Z',
   update_time: '2024-05-01T00:00:00Z',
-  license: 'MIT'
+  license: 'MIT',
 }
 
 export const MOCK_ALGOLIA_RESPONSE = {
@@ -116,9 +116,9 @@ export const MOCK_ALGOLIA_RESPONSE = {
       nbHits: 3,
       page: 0,
       nbPages: 1,
-      hitsPerPage: 20
-    }
-  ]
+      hitsPerPage: 20,
+    },
+  ],
 }
 
 export const MOCK_ALGOLIA_PACK_B_ONLY = {
@@ -128,9 +128,9 @@ export const MOCK_ALGOLIA_PACK_B_ONLY = {
       nbHits: 1,
       page: 0,
       nbPages: 1,
-      hitsPerPage: 20
-    }
-  ]
+      hitsPerPage: 20,
+    },
+  ],
 }
 
 export const MOCK_ALGOLIA_EMPTY = {
@@ -140,9 +140,9 @@ export const MOCK_ALGOLIA_EMPTY = {
       nbHits: 0,
       page: 0,
       nbPages: 0,
-      hitsPerPage: 20
-    }
-  ]
+      hitsPerPage: 20,
+    },
+  ],
 }
 
 export const SIZING_PACKS: RegistryComponents['schemas']['Node'][] = Array.from(
@@ -155,8 +155,8 @@ export const SIZING_PACKS: RegistryComponents['schemas']['Node'][] = Array.from(
     status: 'NodeStatusActive',
     publisher: { id: 'sizing-publisher', name: 'Sizing Publisher' },
     latest_version: { version: '1.0.0', status: 'NodeVersionStatusActive' },
-    repository: `https://github.com/test/sizing-pack-${index}`
-  })
+    repository: `https://github.com/test/sizing-pack-${index}`,
+  }),
 )
 
 export const SIZING_HITS: Partial<AlgoliaNodePack>[] = SIZING_PACKS.map(
@@ -166,8 +166,8 @@ export const SIZING_HITS: Partial<AlgoliaNodePack>[] = SIZING_PACKS.map(
     comfy_nodes: [`SizingNode${index}`],
     create_time: '2024-01-01T00:00:00Z',
     update_time: '2024-06-01T00:00:00Z',
-    license: 'MIT'
-  })
+    license: 'MIT',
+  }),
 )
 
 export const registryListResponse = {
@@ -175,6 +175,6 @@ export const registryListResponse = {
   nodes: [MOCK_PACK_A, MOCK_PACK_B, MOCK_PACK_C],
   page: 1,
   limit: 64,
-  totalPages: 1
+  totalPages: 1,
 } satisfies RegistryOperations['listAllNodes']['responses'][200]['content']['application/json'] &
   RegistryOperations['searchNodes']['responses'][200]['content']['application/json']

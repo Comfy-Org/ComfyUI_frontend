@@ -15,14 +15,14 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 const globalConfig = { plugins: [i18n] }
 
 function createVideoAsset(
   src: string,
-  mimeType: AssetMeta['mime_type'] = 'video/mp4'
+  mimeType: AssetMeta['mime_type'] = 'video/mp4',
 ): AssetMeta {
   return fromPartial({
     id: 'video-1',
@@ -30,7 +30,7 @@ function createVideoAsset(
     mime_type: mimeType,
     tags: [],
     kind: 'video',
-    src
+    src,
   })
 }
 
@@ -38,9 +38,9 @@ describe('MediaVideoTop', () => {
   it('renders playable video with darkened paused overlay and play icon', () => {
     const { container } = render(MediaVideoTop, {
       props: {
-        asset: createVideoAsset('https://example.com/thumb.jpg')
+        asset: createVideoAsset('https://example.com/thumb.jpg'),
       },
-      global: globalConfig
+      global: globalConfig,
     })
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
@@ -53,9 +53,9 @@ describe('MediaVideoTop', () => {
   it('renders no src when the asset has no source', () => {
     const { container } = render(MediaVideoTop, {
       props: {
-        asset: createVideoAsset('')
+        asset: createVideoAsset(''),
       },
-      global: globalConfig
+      global: globalConfig,
     })
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
@@ -67,9 +67,9 @@ describe('MediaVideoTop', () => {
   it('reloads the video after a load error', async () => {
     const { container } = render(MediaVideoTop, {
       props: {
-        asset: createVideoAsset('https://example.com/thumb.jpg')
+        asset: createVideoAsset('https://example.com/thumb.jpg'),
       },
-      global: globalConfig
+      global: globalConfig,
     })
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
@@ -86,9 +86,9 @@ describe('MediaVideoTop', () => {
   it('restores the play overlay when the video errors mid-playback', async () => {
     const { container } = render(MediaVideoTop, {
       props: {
-        asset: createVideoAsset('https://example.com/thumb.jpg')
+        asset: createVideoAsset('https://example.com/thumb.jpg'),
       },
-      global: globalConfig
+      global: globalConfig,
     })
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
@@ -106,9 +106,9 @@ describe('MediaVideoTop', () => {
   it('shows a failed state once the retries are exhausted', async () => {
     const { container } = render(MediaVideoTop, {
       props: {
-        asset: createVideoAsset('https://example.com/thumb.jpg')
+        asset: createVideoAsset('https://example.com/thumb.jpg'),
       },
-      global: globalConfig
+      global: globalConfig,
     })
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
@@ -121,7 +121,7 @@ describe('MediaVideoTop', () => {
     await nextTick()
 
     expect(
-      screen.getByRole('img', { name: 'g.videoFailedToLoad' })
+      screen.getByRole('img', { name: 'g.videoFailedToLoad' }),
     ).toBeVisible()
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
     expect(container.querySelector('video')).not.toBeInTheDocument()
@@ -133,9 +133,9 @@ describe('MediaVideoTop', () => {
     const user = userEvent.setup()
     const { container } = render(MediaVideoTop, {
       props: {
-        asset: createVideoAsset('https://example.com/thumb.jpg')
+        asset: createVideoAsset('https://example.com/thumb.jpg'),
       },
-      global: globalConfig
+      global: globalConfig,
     })
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
@@ -161,9 +161,9 @@ describe('MediaVideoTop', () => {
     const user = userEvent.setup()
     const { container } = render(MediaVideoTop, {
       props: {
-        asset: createVideoAsset('https://example.com/thumb.jpg')
+        asset: createVideoAsset('https://example.com/thumb.jpg'),
       },
-      global: globalConfig
+      global: globalConfig,
     })
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
@@ -174,7 +174,7 @@ describe('MediaVideoTop', () => {
 
     Object.defineProperty(video, 'paused', {
       value: true,
-      configurable: true
+      configurable: true,
     })
 
     await user.click(video)
@@ -185,16 +185,16 @@ describe('MediaVideoTop', () => {
   it.for([
     { modifier: 'Shift', keyDown: '{Shift>}', keyUp: '{/Shift}' },
     { modifier: 'Ctrl', keyDown: '{Control>}', keyUp: '{/Control}' },
-    { modifier: 'Meta', keyDown: '{Meta>}', keyUp: '{/Meta}' }
+    { modifier: 'Meta', keyDown: '{Meta>}', keyUp: '{/Meta}' },
   ])(
     'does not start playback from a $modifier-click',
     async ({ keyDown, keyUp }) => {
       const user = userEvent.setup()
       const { container } = render(MediaVideoTop, {
         props: {
-          asset: createVideoAsset('https://example.com/thumb.jpg')
+          asset: createVideoAsset('https://example.com/thumb.jpg'),
         },
-        global: globalConfig
+        global: globalConfig,
       })
 
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
@@ -205,7 +205,7 @@ describe('MediaVideoTop', () => {
 
       Object.defineProperty(video, 'paused', {
         value: true,
-        configurable: true
+        configurable: true,
       })
 
       await user.keyboard(keyDown)
@@ -213,7 +213,7 @@ describe('MediaVideoTop', () => {
       await user.keyboard(keyUp)
 
       expect(playSpy).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('pauses playback from a subsequent click when native controls are disabled', async () => {
@@ -221,9 +221,9 @@ describe('MediaVideoTop', () => {
     const { container } = render(MediaVideoTop, {
       props: {
         asset: createVideoAsset('https://example.com/thumb.jpg'),
-        showNativeControls: false
+        showNativeControls: false,
       },
-      global: globalConfig
+      global: globalConfig,
     })
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
@@ -232,7 +232,7 @@ describe('MediaVideoTop', () => {
 
     Object.defineProperty(video, 'paused', {
       value: false,
-      configurable: true
+      configurable: true,
     })
 
     await fireEvent.play(video)

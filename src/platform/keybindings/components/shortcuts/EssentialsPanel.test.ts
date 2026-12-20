@@ -16,9 +16,9 @@ vi.mock<unknown>(
       name: 'ShortcutsList',
       props: ['commands', 'subcategories', 'columns'],
       template:
-        '<div data-testid="shortcuts-list">{{ JSON.stringify(subcategories) }}</div>'
-    }
-  })
+        '<div data-testid="shortcuts-list">{{ JSON.stringify(subcategories) }}</div>',
+    },
+  }),
 )
 
 // Mock command store
@@ -26,17 +26,17 @@ const mockCommands: ComfyCommandImpl[] = [
   {
     id: 'Workflow.New',
     label: 'New Workflow',
-    category: 'essentials'
+    category: 'essentials',
   } as ComfyCommandImpl,
   {
     id: 'Node.Add',
     label: 'Add Node',
-    category: 'essentials'
+    category: 'essentials',
   } as ComfyCommandImpl,
   {
     id: 'Queue.Clear',
     label: 'Clear Queue',
-    category: 'essentials'
+    category: 'essentials',
   } as ComfyCommandImpl,
   {
     id: 'Other.Command',
@@ -46,8 +46,8 @@ const mockCommands: ComfyCommandImpl[] = [
     icon: 'pi pi-test',
     tooltip: 'Test tooltip',
     menubarLabel: 'Other Command',
-    keybinding: null
-  }
+    keybinding: null,
+  },
 ]
 
 describe('EssentialsPanel', () => {
@@ -72,13 +72,13 @@ describe('EssentialsPanel', () => {
     expect(subcategories).toHaveProperty('queue')
 
     expect(subcategories.workflow).toContainEqual(
-      expect.objectContaining({ id: 'Workflow.New' })
+      expect.objectContaining({ id: 'Workflow.New' }),
     )
     expect(subcategories.node).toContainEqual(
-      expect.objectContaining({ id: 'Node.Add' })
+      expect.objectContaining({ id: 'Node.Add' }),
     )
     expect(subcategories.queue).toContainEqual(
-      expect.objectContaining({ id: 'Queue.Clear' })
+      expect.objectContaining({ id: 'Queue.Clear' }),
     )
   })
 })

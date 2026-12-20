@@ -48,7 +48,7 @@ type PngChunk = {
 function readPngChunk(
   bytes: Uint8Array,
   view: DataView,
-  offset: number
+  offset: number,
 ): PngChunk | undefined {
   if (offset + 12 > bytes.length) return undefined
   const length = view.getUint32(offset)
@@ -59,7 +59,7 @@ function readPngChunk(
     type: String.fromCharCode(...bytes.subarray(offset + 4, offset + 8)),
     dataStart,
     dataEnd,
-    nextOffset: dataEnd + 4
+    nextOffset: dataEnd + 4,
   }
 }
 
@@ -99,7 +99,7 @@ async function hasBoundedPngMetadata(file: File): Promise<boolean> {
 }
 
 export async function deriveWorkflowFile(
-  file: File
+  file: File,
 ): Promise<File | undefined> {
   if (!canCarryEmbeddedWorkflow(file)) return undefined
 
@@ -107,7 +107,7 @@ export async function deriveWorkflowFile(
     file.type === '' || file.type === 'application/octet-stream'
       ? new File([file], file.name, {
           type: `image/${file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase()}`,
-          lastModified: file.lastModified
+          lastModified: file.lastModified,
         })
       : file
 
@@ -141,6 +141,6 @@ export async function deriveWorkflowFile(
   }
 
   return new File([serialized], derivedWorkflowName(file.name), {
-    type: 'application/json'
+    type: 'application/json',
   })
 }

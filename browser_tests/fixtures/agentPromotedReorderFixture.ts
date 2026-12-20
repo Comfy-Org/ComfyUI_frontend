@@ -8,7 +8,7 @@ import {
   agentTest,
   bootAgentApp,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { agentSubgraphNodeDefs } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
@@ -41,10 +41,10 @@ export const promotedReorderTest = agentTest.extend<{
         await mockAgentTurnApi(page, {
           thread_id: 'a4cd869f-13b4-4fc5-bae6-83676868766f',
           message_id: '665c4c38-f29f-4f84-9b78-b84228336a70',
-          workflow_id: workflowId
+          workflow_id: workflowId,
         })
         await mockWorkflowPersistence(page, workflowId)
-      }
+      },
     })
     await loadSeedIntoActiveTab(page, workflow)
     const nodes = new VueNodeHelpers(page)
@@ -70,11 +70,11 @@ export const promotedReorderTest = agentTest.extend<{
         await dragByIndex(
           page.getByTestId(TestIds.subgraphEditor.widgetItem),
           0,
-          1
+          1,
         )
         await nextFrame(page)
       },
-      sendRemoteValues
+      sendRemoteValues,
     })
-  }
+  },
 })

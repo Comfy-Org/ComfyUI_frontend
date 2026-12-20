@@ -4,7 +4,7 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import {
   parseAssetInfo,
-  getDroppedAsset
+  getDroppedAsset,
 } from '@/platform/assets/integration/assetDrop'
 import { api } from '@/scripts/api'
 import { createAnnotatedPath } from '@/utils/createAnnotatedPath'
@@ -13,7 +13,7 @@ import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultIte
 import {
   isDraggableResultItem,
   startAssetDrag,
-  startResultItemDrag
+  startResultItemDrag,
 } from './assetDragUtil'
 
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -37,7 +37,7 @@ describe('asset drag media sources', () => {
       preview_url: undefined,
       poster: 'http://localhost:8188/api/assets/poster-id/content',
       media:
-        'http://localhost:8188/api/assets/video-id/content?disposition=inline'
+        'http://localhost:8188/api/assets/video-id/content?disposition=inline',
     },
     {
       label: 'distinct thumbnail',
@@ -47,7 +47,7 @@ describe('asset drag media sources', () => {
       preview_url: '/view?filename=clip.mp4',
       poster: 'http://localhost:8188/api/view?filename=poster.png',
       media:
-        'http://localhost:8188/api/assets/video-id/content?disposition=inline'
+        'http://localhost:8188/api/assets/video-id/content?disposition=inline',
     },
     {
       label: 'absolute CDN thumbnail',
@@ -57,7 +57,7 @@ describe('asset drag media sources', () => {
       preview_url: '/view?filename=clip.mp4',
       poster: 'https://cdn.example/thumb.webp?signature=poster',
       media:
-        'http://localhost:8188/api/assets/video-id/content?disposition=inline'
+        'http://localhost:8188/api/assets/video-id/content?disposition=inline',
     },
     {
       label: 'protocol-relative CDN thumbnail',
@@ -67,7 +67,7 @@ describe('asset drag media sources', () => {
       preview_url: '/view?filename=clip.mp4',
       poster: 'http://cdn.example/thumb.webp',
       media:
-        'http://localhost:8188/api/assets/video-id/content?disposition=inline'
+        'http://localhost:8188/api/assets/video-id/content?disposition=inline',
     },
     {
       label: 'history video without a poster',
@@ -76,7 +76,7 @@ describe('asset drag media sources', () => {
       thumbnail_url: '/view?filename=clip.mp4',
       preview_url: '/view?filename=clip.mp4',
       poster: undefined,
-      media: 'http://localhost:3000/view?filename=clip.mp4'
+      media: 'http://localhost:3000/view?filename=clip.mp4',
     },
     {
       label: 'assets API video without a poster',
@@ -86,8 +86,8 @@ describe('asset drag media sources', () => {
       preview_url: undefined,
       poster: undefined,
       media:
-        'http://localhost:8188/api/assets/video-id/content?disposition=inline'
-    }
+        'http://localhost:8188/api/assets/video-id/content?disposition=inline',
+    },
   ])(
     'preserves distinct file/image sources for $label',
     ({
@@ -96,11 +96,11 @@ describe('asset drag media sources', () => {
       thumbnail_url,
       preview_url,
       poster,
-      media
+      media,
     }) => {
       vi.mocked(useFeatureFlags().flags).assetsEnabled = assetsEnabled
       vi.mocked(api.apiURL).mockImplementation(
-        (path) => `http://localhost:8188/api${path}`
+        (path) => `http://localhost:8188/api${path}`,
       )
       const asset = {
         id: 'video-id',
@@ -111,15 +111,15 @@ describe('asset drag media sources', () => {
         updated_at: '2026-10-05T00:00:00Z',
         preview_id,
         thumbnail_url,
-        preview_url
+        preview_url,
       } satisfies AssetItem
       expect(drag(asset)).toMatchObject({
         name: 'My clip',
         kind: 'video',
         mediaUrl: media,
-        previewUrl: poster
+        previewUrl: poster,
       })
-    }
+    },
   )
 })
 
@@ -127,7 +127,7 @@ describe('asset drag identity', () => {
   it.for([
     ['a subfolder', { subfolder: 'previews' }, 'previews/flat_temp.png [temp]'],
     ['no subfolder', undefined, 'flat_temp.png [temp]'],
-    ['a non-string subfolder', { subfolder: 7 }, 'flat_temp.png [temp]']
+    ['a non-string subfolder', { subfolder: 7 }, 'flat_temp.png [temp]'],
   ] as const)(
     'drops a temp asset with no job and metadata naming %s at its own root and folder',
     ([, user_metadata, written]) => {
@@ -141,13 +141,13 @@ describe('asset drag identity', () => {
         tags: ['output', 'temp'],
         created_at: '2026-10-21T00:00:00Z',
         updated_at: '2026-10-21T00:00:00Z',
-        user_metadata
+        user_metadata,
       } satisfies AssetItem)
       const dropped = parseAssetInfo(dataTransfer)
 
       assert.exists(dropped)
       expect(createAnnotatedPath(dropped)).toBe(written)
-    }
+    },
   )
 })
 
@@ -158,21 +158,21 @@ describe('asset drag root for non-output assets tagged temp', () => {
       'an input asset whose preview URL says input',
       ['input', 'temp'],
       '/api/view?filename=flat_temp.png&type=input',
-      'flat_temp.png'
+      'flat_temp.png',
     ],
     ['a model asset', ['models', 'temp'], undefined, 'flat_temp.png'],
     [
       'an output whose preview URL says input',
       ['output', 'temp'],
       '/api/view?filename=flat_temp.png&type=input',
-      'flat_temp.png [output]'
+      'flat_temp.png [output]',
     ],
     [
       'a generated output',
       ['output', 'temp'],
       undefined,
-      'flat_temp.png [temp]'
-    ]
+      'flat_temp.png [temp]',
+    ],
   ] as const)(
     'drops %s tagged temp at its prior root',
     ([, tags, preview_url, written]) => {
@@ -186,13 +186,13 @@ describe('asset drag root for non-output assets tagged temp', () => {
         tags: [...tags],
         preview_url,
         created_at: '2026-10-21T00:00:00Z',
-        updated_at: '2026-10-21T00:00:00Z'
+        updated_at: '2026-10-21T00:00:00Z',
       } satisfies AssetItem)
       const dropped = parseAssetInfo(dataTransfer)
 
       assert.exists(dropped)
       expect(createAnnotatedPath(dropped)).toBe(written)
-    }
+    },
   )
 })
 
@@ -200,14 +200,14 @@ describe('asset drag on browsers without URL.parse or URL.canParse', () => {
   it('still resolves the drag media sources', () => {
     vi.mocked(useFeatureFlags().flags).assetsEnabled = true
     vi.mocked(api.apiURL).mockImplementation(
-      (path) => `http://localhost:8188/api${path}`
+      (path) => `http://localhost:8188/api${path}`,
     )
     vi.stubGlobal(
       'URL',
       Object.assign(class extends URL {}, {
         parse: undefined,
-        canParse: undefined
-      })
+        canParse: undefined,
+      }),
     )
 
     expect(
@@ -219,14 +219,14 @@ describe('asset drag on browsers without URL.parse or URL.canParse', () => {
         created_at: '2026-10-05T00:00:00Z',
         updated_at: '2026-10-05T00:00:00Z',
         thumbnail_url: '/view?filename=poster.png',
-        preview_url: '/view?filename=clip.mp4'
-      })
+        preview_url: '/view?filename=clip.mp4',
+      }),
     ).toMatchObject({
       kind: 'video',
       uri: 'http://localhost:8188/api/assets/video-id/content',
       mediaUrl:
         'http://localhost:8188/api/assets/video-id/content?disposition=inline',
-      previewUrl: 'http://localhost:8188/api/view?filename=poster.png'
+      previewUrl: 'http://localhost:8188/api/view?filename=poster.png',
     })
   })
 })
@@ -234,12 +234,12 @@ describe('asset drag on browsers without URL.parse or URL.canParse', () => {
 describe('job output drag', () => {
   beforeEach(() => {
     vi.mocked(api.apiURL).mockImplementation(
-      (path) => `http://localhost:8188/api${path}`
+      (path) => `http://localhost:8188/api${path}`,
     )
   })
 
   function buildOutput(
-    overrides: Partial<AugmentedResultItem>
+    overrides: Partial<AugmentedResultItem>,
   ): AugmentedResultItem {
     return {
       filename: 'frame_00002_.png',
@@ -247,7 +247,7 @@ describe('job output drag', () => {
       type: 'output',
       mediaType: 'images',
       nodeId: '9',
-      ...overrides
+      ...overrides,
     }
   }
 
@@ -263,13 +263,13 @@ describe('job output drag', () => {
     [
       'a saved output at the output root',
       { filename: 'frame_00002_.png', subfolder: '', type: 'output' },
-      'frame_00002_.png [output]'
+      'frame_00002_.png [output]',
     ],
     [
       'a preview in a temp subfolder',
       { filename: 'ComfyUI_temp_x.png', subfolder: 'previews', type: 'temp' },
-      'previews/ComfyUI_temp_x.png [temp]'
-    ]
+      'previews/ComfyUI_temp_x.png [temp]',
+    ],
   ] as const)(
     'drops %s on a loader node as a reference to that same file',
     ([, location, written]) => {
@@ -277,7 +277,7 @@ describe('job output drag', () => {
 
       assert.exists(dropped)
       expect(createAnnotatedPath(dropped)).toBe(written)
-    }
+    },
   )
 
   it.for([
@@ -291,8 +291,8 @@ describe('job output drag', () => {
         uri: 'http://localhost:8188/api/view?filename=frame_00002_.png&type=output&subfolder=',
         previewUrl:
           'http://localhost:8188/api/view?filename=frame_00002_.png&type=output&subfolder=',
-        mediaUrl: undefined
-      }
+        mediaUrl: undefined,
+      },
     },
     {
       label: 'a hash-named video',
@@ -300,7 +300,7 @@ describe('job output drag', () => {
         filename: 'a1b2c3.mp4',
         hash: 'blake3:abcdef0123456789',
         display_name: 'clip_00001_.mp4',
-        mediaType: 'video'
+        mediaType: 'video',
       },
       expected: {
         name: 'clip_00001_.mp4',
@@ -309,8 +309,8 @@ describe('job output drag', () => {
         uri: 'http://localhost:8188/api/view?filename=a1b2c3.mp4&type=output&subfolder=',
         previewUrl: undefined,
         mediaUrl:
-          'http://localhost:8188/api/view?filename=a1b2c3.mp4&type=output&subfolder='
-      }
+          'http://localhost:8188/api/view?filename=a1b2c3.mp4&type=output&subfolder=',
+      },
     },
     {
       label: 'a video whose suffix only its media type identifies',
@@ -322,8 +322,8 @@ describe('job output drag', () => {
         uri: 'http://localhost:8188/api/view?filename=clip.mpeg&type=output&subfolder=',
         previewUrl: undefined,
         mediaUrl:
-          'http://localhost:8188/api/view?filename=clip.mpeg&type=output&subfolder='
-      }
+          'http://localhost:8188/api/view?filename=clip.mpeg&type=output&subfolder=',
+      },
     },
     {
       label: 'audio',
@@ -335,8 +335,8 @@ describe('job output drag', () => {
         uri: 'http://localhost:8188/api/view?filename=voice.wav&type=output&subfolder=',
         previewUrl: undefined,
         mediaUrl:
-          'http://localhost:8188/api/view?filename=voice.wav&type=output&subfolder='
-      }
+          'http://localhost:8188/api/view?filename=voice.wav&type=output&subfolder=',
+      },
     },
     {
       label: 'a 3D model',
@@ -347,8 +347,8 @@ describe('job output drag', () => {
         kind: '3D',
         uri: 'http://localhost:8188/api/view?filename=mesh.glb&type=output&subfolder=',
         previewUrl: undefined,
-        mediaUrl: undefined
-      }
+        mediaUrl: undefined,
+      },
     },
     {
       label: 'a saved text file',
@@ -359,23 +359,23 @@ describe('job output drag', () => {
         kind: 'text',
         uri: 'http://localhost:8188/api/view?filename=notes.txt&type=output&subfolder=',
         previewUrl: undefined,
-        mediaUrl: undefined
-      }
-    }
+        mediaUrl: undefined,
+      },
+    },
   ])(
     'hands the canvas and agent composer the file of $label',
     ({ output, expected }) => {
       expect(getDroppedAsset(dragOutput(buildOutput(output)))).toMatchObject(
-        expected
+        expected,
       )
-    }
+    },
   )
 
   it('leaves a text result with no stored file undraggable and carrying nothing', () => {
     const item = buildOutput({
       filename: '',
       mediaType: 'text',
-      content: 'hello'
+      content: 'hello',
     })
 
     expect(isDraggableResultItem(item)).toBe(false)

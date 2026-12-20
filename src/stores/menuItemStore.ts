@@ -3,7 +3,7 @@ import { ref } from 'vue'
 
 import type {
   MenuItem,
-  MenuItemAction
+  MenuItemAction,
 } from '@comfyorg/design-system/lib/menu/types'
 import { CORE_MENU_COMMANDS } from '@/constants/coreMenuCommands'
 import type { ComfyExtension } from '@/types/comfy'
@@ -15,12 +15,12 @@ import { useProjectPermissions } from '@/platform/workspace/projects/useProjectP
 
 const SELECTED_PROJECT_WORKFLOW_WRITE_COMMANDS = new Set([
   'Comfy.NewBlankWorkflow',
-  'Comfy.SaveWorkflowAs'
+  'Comfy.SaveWorkflowAs',
 ])
 
 const EXISTING_WORKFLOW_WRITE_COMMANDS = new Set([
   'Comfy.SaveWorkflow',
-  'Comfy.RenameWorkflow'
+  'Comfy.RenameWorkflow',
 ])
 
 export interface CommandMenuItem extends MenuItemAction {
@@ -36,7 +36,7 @@ function isMenuItemVisible(item: AppMenuItem): boolean {
 
 export function isSeparatorVisible(
   level: AppMenuItem[],
-  separator: AppMenuItem
+  separator: AppMenuItem,
 ): boolean {
   const index = level.indexOf(separator)
   if (index <= 0 || index >= level.length - 1) return false
@@ -73,7 +73,7 @@ export const useMenuItemStore = defineStore('menuItem', () => {
     for (let i = 0; i < path.length; i++) {
       const segment = path[i]
       const foundIndex = currentLevel.findIndex(
-        (item) => item.label === segment
+        (item) => item.label === segment,
       )
       let found = currentLevel[foundIndex]
 
@@ -82,7 +82,7 @@ export const useMenuItemStore = defineStore('menuItem', () => {
         found = {
           label: segment,
           key: segment,
-          items: []
+          items: [],
         }
         currentLevel.push(found)
       }
@@ -102,7 +102,7 @@ export const useMenuItemStore = defineStore('menuItem', () => {
         separator: true,
         visible: () =>
           !useProjectsStore().available ||
-          isSeparatorVisible(currentLevel, separator)
+          isSeparatorVisible(currentLevel, separator),
       }
       currentLevel.push(separator)
     }
@@ -133,7 +133,7 @@ export const useMenuItemStore = defineStore('menuItem', () => {
           ? 50
           : undefined,
       trailingIcon:
-        command.id === 'Comfy.NewBlankWorkflow' ? command.icon : undefined
+        command.id === 'Comfy.NewBlankWorkflow' ? command.icon : undefined,
     }
   }
 
@@ -148,11 +148,11 @@ export const useMenuItemStore = defineStore('menuItem', () => {
     }
 
     const extensionCommandIds = new Set(
-      extension.commands?.map((command) => command.id) ?? []
+      extension.commands?.map((command) => command.id) ?? [],
     )
     extension.menuCommands.forEach((menuCommand) => {
       const commands = menuCommand.commands.filter((command) =>
-        extensionCommandIds.has(command)
+        extensionCommandIds.has(command),
       )
       if (commands.length) {
         registerCommands(menuCommand.path, commands)
@@ -172,6 +172,6 @@ export const useMenuItemStore = defineStore('menuItem', () => {
     registerCommands,
     loadExtensionMenuCommands,
     registerCoreMenuCommands,
-    commandIdToMenuItem
+    commandIdToMenuItem,
   }
 })

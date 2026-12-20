@@ -13,7 +13,7 @@ import { api } from '@/scripts/api'
 
 import {
   getAssetType,
-  isGeneratedTempOutput
+  isGeneratedTempOutput,
 } from '@/platform/assets/adapters/outputAssetMappers'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { MediaKind } from '@comfyorg/assets-core/media'
@@ -27,7 +27,7 @@ import {
   isAudioResult,
   isImageResult,
   isTextResult,
-  isVideoResult
+  isVideoResult,
 } from '@comfyorg/api-client/results/resultItem'
 import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
 import { getAssetStoredFilename } from './assetStoragePolicy'
@@ -60,7 +60,7 @@ function assetMediaSources(asset: AssetItem) {
         : mediaKind === 'video'
           ? posterUrl?.toString()
           : undefined,
-    media_url: mediaUrl?.toString()
+    media_url: mediaUrl?.toString(),
   }
 }
 
@@ -76,7 +76,7 @@ function assetMediaSources(asset: AssetItem) {
  */
 export function startAssetDrag(
   event: DragEvent,
-  asset: AssetItem | undefined
+  asset: AssetItem | undefined,
 ): void {
   if (event.ctrlKey || event.metaKey) {
     event.preventDefault()
@@ -95,19 +95,19 @@ export function startAssetDrag(
     type: isGeneratedTempOutput(asset) ? 'temp' : getAssetType(asset.tags),
     display_name: asset.display_name || asset.name,
     attachment_ref: storedHash ?? asset.name,
-    ...assetMediaSources(asset)
+    ...assetMediaSources(asset),
   }
   writeAssetDrag(
     dataTransfer,
     assetInfo,
-    parseUrl(getAssetFileUrl(asset), location.href)
+    parseUrl(getAssetFileUrl(asset), location.href),
   )
 }
 
 function writeAssetDrag(
   dataTransfer: DataTransfer,
   info: DraggedAssetInfo,
-  fileUrl: URL | null
+  fileUrl: URL | null,
 ): void {
   dataTransfer.setData(MIME_ASSET_INFO, JSON.stringify(info))
   if (fileUrl) dataTransfer.setData('text/uri-list', fileUrl.toString())
@@ -132,7 +132,7 @@ export function isDraggableResultItem(item: AugmentedResultItem): boolean {
 
 export function startResultItemDrag(
   event: DragEvent,
-  item: AugmentedResultItem
+  item: AugmentedResultItem,
 ): void {
   const { dataTransfer } = event
   const fileUrl = parseUrl(resultItemUrl(item), location.href)
@@ -154,8 +154,8 @@ export function startResultItemDrag(
         mediaKind === 'image'
           ? parseUrl(resultItemPreviewUrl(item), location.href)?.toString()
           : undefined,
-      media_url: playable ? fileUrl.toString() : undefined
+      media_url: playable ? fileUrl.toString() : undefined,
     },
-    fileUrl
+    fileUrl,
   )
 }

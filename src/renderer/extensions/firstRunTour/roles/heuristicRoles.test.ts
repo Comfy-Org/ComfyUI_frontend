@@ -5,7 +5,7 @@ import type { LGraph, Subgraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 
@@ -28,7 +28,7 @@ function addNode(
     inputType?: string
     output?: boolean
     virtual?: boolean
-  } = {}
+  } = {},
 ) {
   const {
     title,
@@ -39,7 +39,7 @@ function addNode(
     inputs = [],
     inputType,
     output,
-    virtual
+    virtual,
   } = options
   const node = output ? new OutputNode(type, type) : new LGraphNode(type, type)
   if (title) node.title = title
@@ -51,8 +51,8 @@ function addNode(
     Object.assign(
       node.addWidget('text', name, '', () => {}),
       {
-        type: 'customtext'
-      }
+        type: 'customtext',
+      },
     )
   for (const slotType of outputs) node.addOutput(slotType, slotType)
   for (const name of inputs)
@@ -66,7 +66,7 @@ function addWiredSink(graph: LGraph | Subgraph, slotType = 'IMAGE') {
   const producer = addNode(graph, 'VAEDecode', { outputs: [slotType] })
   const sink = addNode(graph, `Save${slotType}`, {
     inputs: [slotType.toLowerCase()],
-    output: true
+    output: true,
   })
   producer.connect(0, sink, 0)
   return sink
@@ -75,14 +75,14 @@ function addWiredSink(graph: LGraph | Subgraph, slotType = 'IMAGE') {
 function addSampler(graph: LGraph | Subgraph) {
   return addNode(graph, 'KSampler', {
     inputs: ['positive', 'negative'],
-    inputType: 'CONDITIONING'
+    inputType: 'CONDITIONING',
   })
 }
 
 function addHostedSubgraph(root: LGraph, portName?: string) {
   const subgraph = createTestSubgraph({
     rootGraph: root,
-    ...(portName && { inputs: [{ name: portName, type: 'STRING' }] })
+    ...(portName && { inputs: [{ name: portName, type: 'STRING' }] }),
   })
   root.subgraphs.set(subgraph.id, subgraph)
   const host = createTestSubgraphNode(subgraph, { parentGraph: root })
@@ -106,18 +106,18 @@ describe('heuristicRoles', () => {
     const sampler = addSampler(graph)
     const negative = addNode(graph, 'CLIPTextEncode', {
       prompts: ['text'],
-      outputs: ['CONDITIONING']
+      outputs: ['CONDITIONING'],
     })
     const positive = addNode(graph, 'CLIPTextEncode', {
       prompts: ['text'],
-      outputs: ['CONDITIONING']
+      outputs: ['CONDITIONING'],
     })
     negative.connect(0, sampler, 1)
     positive.connect(0, sampler, 0)
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'the node feeding the sampler’s positive input, not the one added first'
+      'the node feeding the sampler’s positive input, not the one added first',
     ).toBe(positive)
   })
 
@@ -127,17 +127,17 @@ describe('heuristicRoles', () => {
     const sampler = addSampler(graph)
     addNode(graph, 'StringConstant', {
       title: 'Positive Prompt',
-      prompts: ['value']
+      prompts: ['value'],
     })
     const wired = addNode(graph, 'CLIPTextEncode', {
       prompts: ['text'],
-      outputs: ['CONDITIONING']
+      outputs: ['CONDITIONING'],
     })
     wired.connect(0, sampler, 0)
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'if a title could match wiring they would tie, and a tie teaches nobody where to type'
+      'if a title could match wiring they would tie, and a tie teaches nobody where to type',
     ).toBe(wired)
   })
 
@@ -147,17 +147,17 @@ describe('heuristicRoles', () => {
     const sampler = addSampler(graph)
     addNode(graph, 'StringConstant', {
       title: 'Style Reference',
-      prompts: ['value']
+      prompts: ['value'],
     })
     const positive = addNode(graph, 'CLIPTextEncode', {
       prompts: ['text'],
-      outputs: ['CONDITIONING']
+      outputs: ['CONDITIONING'],
     })
     positive.connect(0, sampler, 0)
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'wiring outranks a neutral text box, which would otherwise tie it'
+      'wiring outranks a neutral text box, which would otherwise tie it',
     ).toBe(positive)
   })
 
@@ -167,16 +167,16 @@ describe('heuristicRoles', () => {
     addNode(graph, 'StringConstant', { prompts: ['value'] })
     addNode(graph, 'StringConstant', {
       title: 'Style Prompt',
-      prompts: ['value']
+      prompts: ['value'],
     })
     const positive = addNode(graph, 'StringConstant', {
       title: 'Positive Prompt',
-      prompts: ['value']
+      prompts: ['value'],
     })
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'three candidates none of which are disqualified, ranked on labels alone'
+      'three candidates none of which are disqualified, ranked on labels alone',
     ).toBe(positive)
   })
 
@@ -188,7 +188,7 @@ describe('heuristicRoles', () => {
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'a named prompt box beats an anonymous one instead of tying it'
+      'a named prompt box beats an anonymous one instead of tying it',
     ).toBe(prompt)
   })
 
@@ -197,16 +197,16 @@ describe('heuristicRoles', () => {
     addWiredSink(graph)
     addNode(graph, 'PrimitiveStringMultiline', {
       title: 'Negative Prompt',
-      prompts: ['value']
+      prompts: ['value'],
     })
     const positive = addNode(graph, 'PrimitiveStringMultiline', {
       title: 'Positive Prompt',
-      prompts: ['value']
+      prompts: ['value'],
     })
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'ranked on titles once no positive/negative wiring exists'
+      'ranked on titles once no positive/negative wiring exists',
     ).toBe(positive)
   })
 
@@ -218,7 +218,7 @@ describe('heuristicRoles', () => {
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'the port name disambiguates two identically-titled interior nodes'
+      'the port name disambiguates two identically-titled interior nodes',
     ).toBe(positiveText)
   })
 
@@ -226,12 +226,12 @@ describe('heuristicRoles', () => {
     const graph = createTestRootGraph()
     addWiredSink(graph)
     const node = addNode(graph, 'WanTextToVideoApi', {
-      prompts: ['negative_prompt', 'prompt']
+      prompts: ['negative_prompt', 'prompt'],
     })
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'one API node owns both boxes, so widget order must not disqualify it'
+      'one API node owns both boxes, so widget order must not disqualify it',
     ).toBe(node)
   })
 
@@ -240,12 +240,12 @@ describe('heuristicRoles', () => {
     addWiredSink(graph)
     addNode(graph, 'CLIPTextEncode', {
       title: 'Negative Prompt',
-      prompts: ['text']
+      prompts: ['text'],
     })
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'skipping the step beats pointing at the negative prompt'
+      'skipping the step beats pointing at the negative prompt',
     ).toBeNull()
   })
 
@@ -257,7 +257,7 @@ describe('heuristicRoles', () => {
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'a tie is a coin flip, and a coin flip is a wrong spotlight'
+      'a tie is a coin flip, and a coin flip is a wrong spotlight',
     ).toBeNull()
   })
 
@@ -268,7 +268,7 @@ describe('heuristicRoles', () => {
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'production multiline widgets are customtext DOM widgets, not options.multiline'
+      'production multiline widgets are customtext DOM widgets, not options.multiline',
     ).toBe(node)
   })
 
@@ -280,7 +280,7 @@ describe('heuristicRoles', () => {
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'a seed is not a prompt, and counting it would tie the real one to null'
+      'a seed is not a prompt, and counting it would tie the real one to null',
     ).toBe(prompt)
   })
 
@@ -290,12 +290,12 @@ describe('heuristicRoles', () => {
     addNode(graph, 'MarkdownNote', {
       title: 'Prompt tips',
       prompts: ['text'],
-      virtual: true
+      virtual: true,
     })
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'a note carries a multiline text widget but never runs'
+      'a note carries a multiline text widget but never runs',
     ).toBeNull()
   })
 
@@ -304,19 +304,19 @@ describe('heuristicRoles', () => {
     addWiredSink(graph)
     const candidate = addNode(graph, 'PrimitiveStringMultiline', {
       prompts: ['value'],
-      outputs: ['STRING']
+      outputs: ['STRING'],
     })
     const virtualConsumer = addNode(graph, 'Reroute', {
       inputs: ['positive'],
       inputType: 'STRING',
-      virtual: true
+      virtual: true,
     })
     addNode(graph, 'PrimitiveStringMultiline', { prompts: ['value'] })
     candidate.connect(0, virtualConsumer, 0)
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'a virtual consumer cannot turn an otherwise ambiguous text node into the positive prompt'
+      'a virtual consumer cannot turn an otherwise ambiguous text node into the positive prompt',
     ).toBeNull()
   })
 
@@ -327,7 +327,7 @@ describe('heuristicRoles', () => {
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'a system prompt is the author’s, not the user’s'
+      'a system prompt is the author’s, not the user’s',
     ).toBeNull()
   })
 
@@ -338,7 +338,7 @@ describe('heuristicRoles', () => {
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'separator normalisation must not depend on snake_case'
+      'separator normalisation must not depend on snake_case',
     ).toBeNull()
   })
 
@@ -353,7 +353,7 @@ describe('heuristicRoles', () => {
     'anti prompt',
     'AntiPrompt',
     'ANTIPROMPT',
-    'anti_prompts'
+    'anti_prompts',
   ])('reads %s as a negative prompt rather than the prompt', (title) => {
     const graph = createTestRootGraph()
     addWiredSink(graph)
@@ -361,7 +361,7 @@ describe('heuristicRoles', () => {
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'spotlighting a negative box with "describe what you want" teaches the user the opposite of the truth'
+      'spotlighting a negative box with "describe what you want" teaches the user the opposite of the truth',
     ).toBeNull()
   })
 
@@ -372,7 +372,7 @@ describe('heuristicRoles', () => {
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'the widget name names the box just as the node title does'
+      'the widget name names the box just as the node title does',
     ).toBeNull()
   })
 
@@ -381,17 +381,17 @@ describe('heuristicRoles', () => {
     addWiredSink(graph)
     const text = addNode(graph, 'CLIPTextEncode', {
       prompts: ['text'],
-      outputs: ['CONDITIONING']
+      outputs: ['CONDITIONING'],
     })
     const sampler = addNode(graph, 'CustomSampler', {
       inputs: ['anti_prompt'],
-      inputType: 'CONDITIONING'
+      inputType: 'CONDITIONING',
     })
     text.connect(0, sampler, 0)
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'the input a box feeds names it, the same as its own title would'
+      'the input a box feeds names it, the same as its own title would',
     ).toBeNull()
   })
 
@@ -402,7 +402,7 @@ describe('heuristicRoles', () => {
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'the exposed port is the only label on an interior node titled nothing useful'
+      'the exposed port is the only label on an interior node titled nothing useful',
     ).toBeNull()
   })
 
@@ -411,7 +411,7 @@ describe('heuristicRoles', () => {
     'Negro',
     'negate mask',
     'anti_aliasing',
-    'antialiasing strength'
+    'antialiasing strength',
   ])(
     'still offers %s as the prompt, since only its spelling looks negative',
     (title) => {
@@ -421,9 +421,9 @@ describe('heuristicRoles', () => {
 
       expect(
         heuristicRoles(graph)?.prompt,
-        'a prefix match on "neg"/"anti" drops the prompt step for ordinary words, and localized titles put them on real nodes'
+        'a prefix match on "neg"/"anti" drops the prompt step for ordinary words, and localized titles put them on real nodes',
       ).toBe(box)
-    }
+    },
   )
 
   it('ignores an output node nothing is wired into', () => {
@@ -433,7 +433,7 @@ describe('heuristicRoles', () => {
 
     expect(
       heuristicRoles(graph)?.sink,
-      'an unwired sink shows nothing, so the result step must skip it'
+      'an unwired sink shows nothing, so the result step must skip it',
     ).toBe(wired)
   })
 
@@ -445,7 +445,7 @@ describe('heuristicRoles', () => {
 
     expect(
       heuristicRoles(graph),
-      'only a declared output node displays anything to the user'
+      'only a declared output node displays anything to the user',
     ).toBeNull()
   })
 
@@ -455,11 +455,11 @@ describe('heuristicRoles', () => {
     const decode = addNode(graph, 'VAEDecode', {
       inputs: ['samples'],
       inputType: 'LATENT',
-      outputs: ['IMAGE']
+      outputs: ['IMAGE'],
     })
     const sink = addNode(graph, 'SaveImage', {
       inputs: ['image'],
-      output: true
+      output: true,
     })
     latent.connect(0, decode, 0)
     decode.connect(0, sink, 0)
@@ -467,7 +467,7 @@ describe('heuristicRoles', () => {
 
     expect(
       heuristicRoles(graph)?.source,
-      'the decoder also emits an image, but it consumes one too, so it is no upload target'
+      'the decoder also emits an image, but it consumes one too, so it is no upload target',
     ).toBe(loaded)
   })
 
@@ -478,7 +478,7 @@ describe('heuristicRoles', () => {
 
     expect(
       heuristicRoles(graph),
-      'nowhere to show a result means nothing worth guiding anyone through'
+      'nowhere to show a result means nothing worth guiding anyone through',
     ).toBeNull()
   })
 
@@ -489,7 +489,7 @@ describe('heuristicRoles', () => {
 
     expect(
       heuristicRoles(graph),
-      'result copy names one medium and cannot describe both'
+      'result copy names one medium and cannot describe both',
     ).toBeNull()
   })
 
@@ -497,7 +497,7 @@ describe('heuristicRoles', () => {
     'SaveAnimatedWEBP',
     'SaveAnimatedPNG',
     'SaveWEBM',
-    'VHS_VideoCombine'
+    'VHS_VideoCombine',
   ])(
     'calls the result of %s a video though it is fed an image batch',
     (sinkType) => {
@@ -506,15 +506,15 @@ describe('heuristicRoles', () => {
       const sink = addNode(graph, sinkType, {
         inputs: ['images'],
         inputType: 'IMAGE',
-        output: true
+        output: true,
       })
       frames.connect(0, sink, 0)
 
       expect(
         heuristicRoles(graph)?.mediaKind,
-        'the whole AnimateDiff/WAN/SVD family ends in a video sink eating frames, and calling that an image mislabels the result step and picks the wrong tour shape'
+        'the whole AnimateDiff/WAN/SVD family ends in a video sink eating frames, and calling that an image mislabels the result step and picks the wrong tour shape',
       ).toBe('video')
-    }
+    },
   )
 
   it('shows the video, not the still preview kept beside it', () => {
@@ -523,19 +523,19 @@ describe('heuristicRoles', () => {
     const preview = addNode(graph, 'SaveImage', {
       inputs: ['images'],
       inputType: 'IMAGE',
-      output: true
+      output: true,
     })
     const video = addNode(graph, 'SaveWEBM', {
       inputs: ['images'],
       inputType: 'IMAGE',
-      output: true
+      output: true,
     })
     frames.connect(0, preview, 0)
     frames.connect(0, video, 0)
 
     expect(
       heuristicRoles(graph)?.sink,
-      'video graphs routinely keep a SaveImage beside the combine node, and letting that read as disagreement costs the tour entirely'
+      'video graphs routinely keep a SaveImage beside the combine node, and letting that read as disagreement costs the tour entirely',
     ).toBe(video)
   })
 
@@ -546,7 +546,7 @@ describe('heuristicRoles', () => {
 
     const roles = heuristicRoles(graph)
     expect(roles?.sink, 'any image sink can honestly show the result').toBe(
-      first
+      first,
     )
     expect(roles?.mediaKind).toBe('image')
   })
@@ -556,16 +556,16 @@ describe('heuristicRoles', () => {
     addWiredSink(graph)
     const bypassed = addNode(graph, 'CLIPTextEncode', {
       title: 'Positive Prompt',
-      prompts: ['text']
+      prompts: ['text'],
     })
     bypassed.mode = LGraphEventMode.BYPASS
     const live = addNode(graph, 'PrimitiveStringMultiline', {
-      prompts: ['value']
+      prompts: ['value'],
     })
 
     expect(
       heuristicRoles(graph)?.prompt,
-      'a bypassed node never runs, so it must never be spotlit'
+      'a bypassed node never runs, so it must never be spotlit',
     ).toBe(live)
   })
 
@@ -577,7 +577,7 @@ describe('heuristicRoles', () => {
 
     expect(
       heuristicRoles(graph)?.source,
-      'asking a user to replace the wrong image is worse than not asking'
+      'asking a user to replace the wrong image is worse than not asking',
     ).toBeNull()
   })
 
@@ -587,11 +587,11 @@ describe('heuristicRoles', () => {
     const decode = addNode(graph, 'VAEDecode', {
       inputs: ['samples'],
       inputType: 'LATENT',
-      outputs: ['IMAGE']
+      outputs: ['IMAGE'],
     })
     const sink = addNode(graph, 'SaveImage', {
       inputs: ['image'],
-      output: true
+      output: true,
     })
     latent.connect(0, decode, 0)
     decode.connect(0, sink, 0)
@@ -600,7 +600,7 @@ describe('heuristicRoles', () => {
 
     expect(
       heuristicRoles(graph)?.source,
-      'a reroute carries an image without ever holding one, so it must not tie out the node the user can actually upload into'
+      'a reroute carries an image without ever holding one, so it must not tie out the node the user can actually upload into',
     ).toBe(real)
   })
 
@@ -611,13 +611,13 @@ describe('heuristicRoles', () => {
     const sampler = addSampler(graph)
     const positive = addNode(graph, 'CLIPTextEncode', {
       prompts: ['text'],
-      outputs: ['CONDITIONING']
+      outputs: ['CONDITIONING'],
     })
     positive.connect(0, sampler, 0)
     for (let index = 0; index < 50; index++)
       addNode(graph, `LoraLoader${index}`, {
         inputs: ['model'],
-        outputs: ['MODEL']
+        outputs: ['MODEL'],
       })
     addHostedSubgraph(graph)
 
@@ -625,7 +625,7 @@ describe('heuristicRoles', () => {
       source,
       prompt: positive,
       sink,
-      mediaKind: 'video'
+      mediaKind: 'video',
     })
   })
 })

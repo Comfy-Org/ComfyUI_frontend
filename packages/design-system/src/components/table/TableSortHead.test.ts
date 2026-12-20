@@ -16,8 +16,8 @@ function renderHead(initial: TableSortDirection | null) {
         <table><thead><tr>
           <TableSortHead v-model:direction="direction">Name</TableSortHead>
         </tr></thead></table>
-      `
-    })
+      `,
+    }),
   )
   return direction
 }
@@ -25,7 +25,10 @@ function renderHead(initial: TableSortDirection | null) {
 describe('TableSortHead', () => {
   it.for([
     { initial: null, sequence: ['none', 'ascending', 'descending'] },
-    { initial: 'ascending', sequence: ['ascending', 'descending', 'ascending'] }
+    {
+      initial: 'ascending',
+      sequence: ['ascending', 'descending', 'ascending'],
+    },
   ] as const)(
     'cycles aria-sort from $initial by click and keyboard',
     async ({ initial, sequence }) => {
@@ -39,6 +42,6 @@ describe('TableSortHead', () => {
       await user.keyboard('{Enter}')
       expect(header).toHaveAttribute('aria-sort', sequence[2])
       expect(direction.value).toBe(sequence[2])
-    }
+    },
   )
 })

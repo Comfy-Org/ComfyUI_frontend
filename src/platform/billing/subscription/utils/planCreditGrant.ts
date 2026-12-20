@@ -1,10 +1,10 @@
 import {
   getTierCredits,
-  toTierKey
+  toTierKey,
 } from '@/platform/billing/subscription/constants/tierPricing'
 import type {
   SubscriptionDuration,
-  SubscriptionTier
+  SubscriptionTier,
 } from '@comfyorg/billing-core'
 
 export interface PlanCreditGrant {
@@ -15,7 +15,7 @@ export interface PlanCreditGrant {
 export function getPlanCreditGrant({
   tier,
   duration,
-  teamMonthlyCredits
+  teamMonthlyCredits,
 }: {
   tier: SubscriptionTier | null | undefined
   duration: SubscriptionDuration | null | undefined

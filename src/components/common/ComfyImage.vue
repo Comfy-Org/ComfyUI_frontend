@@ -15,7 +15,7 @@
         cn(
           'z-1 size-full object-cover object-center',
           contain && 'absolute object-contain backdrop-blur-[10px]',
-          classProp
+          classProp,
         )
       "
       :alt="alt"
@@ -40,7 +40,7 @@ const {
   src,
   class: classProp,
   contain = false,
-  alt = 'Image content'
+  alt = 'Image content',
 } = defineProps<{
   src: string
   class?:

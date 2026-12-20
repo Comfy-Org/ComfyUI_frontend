@@ -16,7 +16,7 @@ export const referenceNode: ComfyNodeDef = {
   python_module: 'tests.color_balance',
   output_node: false,
   input: { required: {} },
-  output: []
+  output: [],
 }
 
 export const referenceWorkflow: ComfyWorkflowJSON = {
@@ -32,10 +32,10 @@ export const referenceWorkflow: ComfyWorkflowJSON = {
       flags: {},
       order: 0,
       mode: 0,
-      properties: {}
-    }
+      properties: {},
+    },
   ],
-  links: []
+  links: [],
 }
 
 const base = mergeTests(agentTest, workflowSelectionTest, webSocketFixture)
@@ -49,7 +49,7 @@ export const inlineReferencesTest = base.extend<{
       void workflowSelection
       await use()
     },
-    { auto: true }
+    { auto: true },
   ],
   assetUpload: async ({ page }, use) => {
     let finish = () => {}
@@ -59,7 +59,7 @@ export const inlineReferencesTest = base.extend<{
     const response: UploadImageResponse = {
       name: 'reference.png',
       subfolder: '',
-      type: 'input'
+      type: 'input',
     }
     await page.route('**/api/upload/image', async (route) => {
       await pending
@@ -67,5 +67,5 @@ export const inlineReferencesTest = base.extend<{
     })
     await use({ finish })
     finish()
-  }
+  },
 })

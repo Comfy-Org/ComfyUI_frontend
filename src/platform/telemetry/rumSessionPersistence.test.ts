@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   COMFY_RUM_APPLICATION,
-  COMFY_RUM_SESSION_PERSISTENCE
+  COMFY_RUM_SESSION_PERSISTENCE,
 } from '@comfyorg/shared-frontend-utils/telemetry'
 
 describe('RUM session persistence with site data blocked', () => {
@@ -20,11 +20,11 @@ describe('RUM session persistence with site data blocked', () => {
       env: 'test-v2',
       sessionSampleRate: 100,
       sessionReplaySampleRate: 0,
-      sessionPersistence: COMFY_RUM_SESSION_PERSISTENCE
+      sessionPersistence: COMFY_RUM_SESSION_PERSISTENCE,
     })
 
     expect(datadogRum.getInternalContext()?.session_id).toEqual(
-      expect.any(String)
+      expect.any(String),
     )
   })
 })

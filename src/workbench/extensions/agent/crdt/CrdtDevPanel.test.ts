@@ -8,18 +8,18 @@ import { api } from '@/scripts/api'
 
 import {
   toTurnId,
-  zAgentWsEvent
+  zAgentWsEvent,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 
 vi.mock(import('@/scripts/api'))
 vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: { rootGraph: { serialize: () => ({ nodes: [], links: [] }) } }
+  app: { rootGraph: { serialize: () => ({ nodes: [], links: [] }) } },
 }))
 
 const { reportError } = vi.hoisted(() => ({ reportError: vi.fn() }))
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError
+  reportError,
 }))
 
 import CrdtDevPanel from './CrdtDevPanel.vue'
@@ -45,14 +45,14 @@ const STATUS: AgentCrdtStatus = {
     errored: 0,
     gap: 0,
     reset: 0,
-    dropped: 0
-  }
+    dropped: 0,
+  },
 }
 
 function renderPanel(overrides: Partial<AgentCrdtStatus> = {}) {
   return render(CrdtDevPanel, {
     props: { status: { ...STATUS, ...overrides } },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -71,7 +71,7 @@ describe('CrdtDevPanel', () => {
     localStorage.clear()
     useRemoteConfigStore().acceptConfig(
       { 'Comfy.Agent.CrdtDebug': true },
-      false
+      false,
     )
     clearDevEvents()
     reportError.mockClear()
@@ -91,7 +91,7 @@ describe('CrdtDevPanel', () => {
 
     await user.selectOptions(
       screen.getByTestId('crdt-dev-panel-verbosity'),
-      'trace'
+      'trace',
     )
 
     expect(emitted('update:level')).toEqual([['trace']])
@@ -113,9 +113,9 @@ describe('CrdtDevPanel', () => {
           nodeIds: ['node-1'],
           linkIds: ['link-1'],
           appliedOpIds: ['op-1'],
-          stamps: { 'node:node-1': [7, 'actor-1', 'op-1'] }
-        })
-      }
+          stamps: { 'node:node-1': [7, 'actor-1', 'op-1'] },
+        }),
+      },
     })
 
     await user.click(chip()!)
@@ -132,7 +132,7 @@ describe('CrdtDevPanel', () => {
     renderPanel({
       connected: false,
       workflowId: null,
-      lastFrameType: null
+      lastFrameType: null,
     })
 
     await user.click(screen.getByTestId('crdt-dev-panel-chip'))
@@ -199,7 +199,7 @@ describe('CrdtDevPanel', () => {
     expect(chip()).toBeTruthy()
     expect(restore()).toBeNull()
     expect(localStorage.getItem('Comfy.Agent.CrdtDevPanel.hidden')).toBe(
-      'false'
+      'false',
     )
     expect(useRemoteConfigStore().config['Comfy.Agent.CrdtDebug']).toBe(true)
   })
@@ -230,12 +230,12 @@ describe('CrdtDevPanel', () => {
     await user.click(chip()!)
     await user.click(screen.getByTestId('crdt-dev-panel-tab-log'))
     expect(screen.getByTestId('crdt-dev-panel-log').textContent).toContain(
-      'ws_out'
+      'ws_out',
     )
 
     await user.selectOptions(
       screen.getByTestId('crdt-dev-panel-scope-filter'),
-      'doc'
+      'doc',
     )
 
     const log = screen.getByTestId('crdt-dev-panel-log').textContent
@@ -249,7 +249,7 @@ describe('CrdtDevPanel', () => {
     recordDevEvent(
       'agent_node_adapters_materialized',
       { nodeCount: 2 },
-      { scope: 'doc' }
+      { scope: 'doc' },
     )
     renderPanel()
 
@@ -260,14 +260,14 @@ describe('CrdtDevPanel', () => {
     expect(
       within(kindFilter)
         .getAllByRole<HTMLOptionElement>('option')
-        .map((option) => option.value)
+        .map((option) => option.value),
     ).toContain('agent_node_adapters_materialized')
 
     await user.selectOptions(kindFilter, 'agent_node_adapters_materialized')
 
     const log = screen.getByTestId('crdt-dev-panel-log')
     expect(
-      within(log).getByText('agent_node_adapters_materialized')
+      within(log).getByText('agent_node_adapters_materialized'),
     ).toBeInTheDocument()
     expect(within(log).queryByText('doc_update')).not.toBeInTheDocument()
   })
@@ -283,7 +283,7 @@ describe('CrdtDevPanel', () => {
       expect(toggle).toBeChecked()
       await user.click(toggle)
       expect(toggle).not.toBeChecked()
-    }
+    },
   )
 
   it('explains a merge sequence without needing a backend', async () => {
@@ -294,7 +294,7 @@ describe('CrdtDevPanel', () => {
     await user.click(screen.getByTestId('crdt-dev-panel-tab-merge'))
 
     expect(
-      screen.getByTestId('crdt-dev-panel-simulation-label')
+      screen.getByTestId('crdt-dev-panel-simulation-label'),
     ).toHaveTextContent('Simulated — not this session')
 
     await user.click(screen.getByTestId('crdt-dev-panel-run'))
@@ -318,14 +318,14 @@ describe('CrdtDevPanel', () => {
 
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
-      errorType: 'crdt_dev_panel_report_copy_failed'
+      errorType: 'crdt_dev_panel_report_copy_failed',
     })
     expect(copyReportButton).toHaveTextContent('Retry copy report')
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Could not collect the report. Retry, or turn off optional sources and retry.'
+      'Could not collect the report. Retry, or turn off optional sources and retry.',
     )
     expect(
-      screen.queryByRole('textbox', { name: 'Report to copy' })
+      screen.queryByRole('textbox', { name: 'Report to copy' }),
     ).not.toBeInTheDocument()
 
     await user.click(copyReportButton)
@@ -352,8 +352,8 @@ describe('CrdtDevPanel', () => {
 
     expect(collectSpy).toHaveBeenCalledWith(
       expect.objectContaining({
-        sources: { serverLogs: false, settings: false, workflow: false }
-      })
+        sources: { serverLogs: false, settings: false, workflow: false },
+      }),
     )
     expect(collectSpy.mock.calls[0][0]).not.toHaveProperty('workflow')
     expect(collectSpy.mock.calls[0][0]).not.toHaveProperty('workflowError')
@@ -374,15 +374,15 @@ describe('CrdtDevPanel', () => {
           tool_call_id: 'call-from-event',
           tool_name: 'inspect_workflow',
           status: 'success',
-          duration_ms: 73
-        }
-      })
+          duration_ms: 73,
+        },
+      }),
     )
     conversation.ingest(
       zAgentWsEvent.parse({
         type: 'agent_message_done',
-        data: { thread_id: 'thread-tool-report', message_id: turnId }
-      })
+        data: { thread_id: 'thread-tool-report', message_id: turnId },
+      }),
     )
     const user = userEvent.setup()
     renderPanel()
@@ -417,9 +417,9 @@ describe('CrdtDevPanel', () => {
           crdtLamport: null,
           clientId: 'client-test-1',
           backendUrl: 'localhost:8188',
-          recentJobIds: []
-        })
-      })
+          recentJobIds: [],
+        }),
+      }),
     )
 
     collectSpy.mockRestore()

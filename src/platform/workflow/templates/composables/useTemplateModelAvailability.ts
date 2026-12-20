@@ -18,30 +18,30 @@ export function useTemplateModelAvailability() {
 
       const folderResults = await Promise.allSettled(
         directories.map((directory) =>
-          modelStore.getLoadedModelFolder(directory)
-        )
+          modelStore.getLoadedModelFolder(directory),
+        ),
       )
       const failure = folderResults.find(
         (result): result is PromiseRejectedResult =>
-          result.status === 'rejected'
+          result.status === 'rejected',
       )
       if (failure) {
         reportError(failure.reason, {
           surface: 'graph',
           errorType: 'workflow_template_model_inventory_failed',
-          level: 'warning'
+          level: 'warning',
         })
       }
       isComplete = folderResults.every(
         (result) =>
           result.status === 'fulfilled' &&
-          result.value?.state === ResourceState.Loaded
+          result.value?.state === ResourceState.Loaded,
       )
     } catch (error) {
       reportError(error, {
         surface: 'graph',
         errorType: 'workflow_template_model_inventory_failed',
-        level: 'warning'
+        level: 'warning',
       })
     }
 
@@ -51,10 +51,10 @@ export function useTemplateModelAvailability() {
         isComplete,
         models: modelStore.models.map((model) => ({
           directory: model.directory,
-          name: model.file_name
-        }))
+          name: model.file_name,
+        })),
       },
-      useSettingStore().get('Comfy.ErrorSystem.AutoReplaceMissingModels')
+      useSettingStore().get('Comfy.ErrorSystem.AutoReplaceMissingModels'),
     )
   }
 

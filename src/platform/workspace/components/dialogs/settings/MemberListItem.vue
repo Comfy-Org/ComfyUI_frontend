@@ -4,7 +4,7 @@
     :class="
       cn(
         'grid w-full items-center border-b border-border/30 p-2 last:border-0',
-        isSingleSeatPlan ? 'grid-cols-1' : gridCols
+        isSingleSeatPlan ? 'grid-cols-1' : gridCols,
       )
     "
   >
@@ -100,7 +100,7 @@ const {
   showCreditsColumn = false,
   canManageMembers = false,
   isSingleSeatPlan = false,
-  menuItems = []
+  menuItems = [],
 } = defineProps<{
   member: WorkspaceMember
   isCurrentUser: boolean
@@ -122,7 +122,7 @@ const roleLabel = computed(() => {
 const hasCreditLimit = computed(
   () =>
     member.monthlyCreditLimit !== null &&
-    member.monthlyCreditLimit !== undefined
+    member.monthlyCreditLimit !== undefined,
 )
 const hasCreditUsage = computed(() => member.creditsUsedThisMonth !== undefined)
 const creditsLabel = computed(() => {
@@ -143,11 +143,11 @@ const creditUsagePercent = computed(() => {
 const creditUsageValueText = computed(() =>
   t('subscription.monthlyUsageProgress', {
     used: n(member.creditsUsedThisMonth ?? 0),
-    total: n(member.monthlyCreditLimit ?? 0)
-  })
+    total: n(member.monthlyCreditLimit ?? 0),
+  }),
 )
 
 const memberInitial = computed(() =>
-  (member.name?.trim() || member.email).charAt(0).toUpperCase()
+  (member.name?.trim() || member.email).charAt(0).toUpperCase(),
 )
 </script>

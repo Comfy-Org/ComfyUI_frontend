@@ -17,11 +17,11 @@ export async function syncEntities<T>(
   createEntity: (file: UserDataFullInfo & { path: string }) => T,
   updateEntity: (entity: T, file: UserDataFullInfo & { path: string }) => void,
   exclude: (file: T) => boolean = () => false,
-  beforeDelete: (entity: T, path: string) => boolean = () => true
+  beforeDelete: (entity: T, path: string) => boolean = () => true,
 ) {
   const files = (await api.listUserDataFullInfo(dir)).map((file) => ({
     ...file,
-    path: dir ? `${dir}/${file.path}` : file.path
+    path: dir ? `${dir}/${file.path}` : file.path,
   }))
 
   for (const file of files) {

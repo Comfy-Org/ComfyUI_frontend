@@ -12,7 +12,7 @@ const LONG_TOKEN_FILL = /(\.fill\(\s*)(['"])([A-Za-z0-9+/_=-]{32,})(\2)/g
 function scrubLine(
   line: string,
   lineNumber: number,
-  findings: string[]
+  findings: string[],
 ): string {
   if (TYPING_CALL.test(line) && SENSITIVE_FIELD.test(line)) {
     findings.push(`Removed typing into a sensitive field (line ${lineNumber})`)
@@ -29,7 +29,7 @@ function scrubLine(
   scrubbed = scrubbed.replace(
     LONG_TOKEN_FILL,
     (_match, prefix: string, quote: string) =>
-      `${prefix}${quote}[REDACTED]${quote}`
+      `${prefix}${quote}[REDACTED]${quote}`,
   )
   if (scrubbed !== beforeFillScrub) {
     findings.push(`Redacted a credential-shaped value (line ${lineNumber})`)

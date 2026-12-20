@@ -9,7 +9,7 @@ import {
   fetchDroppedFile,
   fileNameFromUri,
   getDroppedFiles,
-  getDroppedUri
+  getDroppedUri,
 } from '@/utils/eventUtils'
 
 const zDraggedAssetInfo = zResultItem.and(
@@ -17,8 +17,8 @@ const zDraggedAssetInfo = zResultItem.and(
     attachment_ref: z.string().min(1).optional(),
     media_kind: zMediaKindSchema.optional(),
     preview_url: z.url().optional(),
-    media_url: z.url().optional()
-  })
+    media_url: z.url().optional(),
+  }),
 )
 
 export type DraggedAssetInfo = z.infer<typeof zDraggedAssetInfo>
@@ -39,7 +39,7 @@ export interface DroppedAsset extends DroppedFile {
 }
 
 export function getDroppedAsset(
-  dataTransfer: DataTransfer
+  dataTransfer: DataTransfer,
 ): DroppedAsset | undefined {
   const asset = parseAssetInfo(dataTransfer)
   const name = asset?.display_name ?? asset?.filename
@@ -54,7 +54,7 @@ export function getDroppedAsset(
     ref,
     kind: asset?.media_kind,
     previewUrl: asset?.preview_url,
-    mediaUrl: asset?.media_url
+    mediaUrl: asset?.media_url,
   }
 }
 
@@ -65,7 +65,7 @@ export function isUriOnlyDrop(file: File): boolean {
 }
 
 export async function extractFilesFromDragEvent(
-  event: DragEvent
+  event: DragEvent,
 ): Promise<File[]> {
   if (!event.dataTransfer) return []
 

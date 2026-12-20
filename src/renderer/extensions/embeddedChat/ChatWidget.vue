@@ -12,7 +12,7 @@ const canvas = useCanvasStore()
 const sessions = useChatSessionStore()
 const root = computed(() => canvas.currentGraph?.rootGraph)
 const session = computed(
-  () => root.value && sessions.getSession(root.value.id, nodeId)
+  () => root.value && sessions.getSession(root.value.id, nodeId),
 )
 </script>
 

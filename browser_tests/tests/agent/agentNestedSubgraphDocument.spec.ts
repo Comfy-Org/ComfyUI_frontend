@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 
 import {
   NESTED_INNER_ID,
-  NESTED_OUTER_ID
+  NESTED_OUTER_ID,
 } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 
@@ -16,7 +16,7 @@ test.describe(
 
     test('registers a subgraph nested inside a subgraph that the host put in the document', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
 
@@ -36,24 +36,24 @@ test.describe(
                     .app!.graph.subgraphs.get(outerId)
                     ?.nodes.map((node) => ({
                       type: node.type,
-                      hasErrors: Boolean(node.has_errors)
+                      hasErrors: Boolean(node.has_errors),
                     })) ?? null,
-                NESTED_OUTER_ID
+                NESTED_OUTER_ID,
               ),
-            { timeout: 15_000 }
+            { timeout: 15_000 },
           )
           .toEqual([{ type: NESTED_INNER_ID, hasErrors: false }])
 
         const nodeId = await agentConversation.addNodeOfType(
           NESTED_OUTER_ID,
-          [300, 300]
+          [300, 300],
         )
         const renderedNode = agentConversation.vueNodes.getNodeLocator(nodeId)
         await expect(renderedNode).toBeVisible()
         await expect(renderedNode.getByTestId('node-title')).toHaveText(
-          'nested definition'
+          'nested definition',
         )
       })
     })
-  }
+  },
 )

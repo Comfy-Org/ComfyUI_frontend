@@ -25,7 +25,7 @@ import type { PaymentRecoveryAction } from '@/platform/billing/utils/paymentReco
 const {
   surface,
   offersInvoice,
-  size = 'lg'
+  size = 'lg',
 } = defineProps<{
   surface: PaymentRecoverySurface
   offersInvoice: boolean
@@ -39,8 +39,8 @@ const chosenAction = shallowRef<PaymentRecoveryAction>('update_payment')
 const choices = computed(() =>
   paymentRecoveryChoices({
     offersInvoice,
-    updatePaymentLabelKey: 'workspacePanel.billingStatus.updatePayment'
-  })
+    updatePaymentLabelKey: 'workspacePanel.billingStatus.updatePayment',
+  }),
 )
 
 function isOpening(action: PaymentRecoveryAction) {

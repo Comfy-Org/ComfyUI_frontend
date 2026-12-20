@@ -4,7 +4,7 @@ import type { PromptResponse } from '@comfyorg/api-client/types'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
@@ -42,12 +42,12 @@ test.describe('Selection Toolbox - Button Actions', { tag: '@ui' }, () => {
     await selectNodeWithPan(comfyPage, nodeRef)
 
     const initialCount = await comfyPage.page.evaluate(
-      () => window.app!.graph._nodes.length
+      () => window.app!.graph._nodes.length,
     )
 
     const deleteButton = comfyPage.selectionToolbox.getByRole('button', {
       name: 'Delete Selected Items',
-      exact: true
+      exact: true,
     })
     await expect(deleteButton).toBeVisible()
     await deleteButton.click()
@@ -55,13 +55,13 @@ test.describe('Selection Toolbox - Button Actions', { tag: '@ui' }, () => {
 
     await expect
       .poll(() =>
-        comfyPage.page.evaluate(() => window.app!.graph._nodes.length)
+        comfyPage.page.evaluate(() => window.app!.graph._nodes.length),
       )
       .toBe(initialCount - 1)
   })
 
   test('info button opens the right-side info tab in new menu mode', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.settings.setSetting('Comfy.UseNewMenu', 'Top')
     await comfyPage.settings.setSetting('Comfy.NodeLibrary.NewDesign', true)
@@ -73,7 +73,7 @@ test.describe('Selection Toolbox - Button Actions', { tag: '@ui' }, () => {
 
     const infoButton = comfyPage.selectionToolbox.getByRole('button', {
       name: 'Node Info',
-      exact: true
+      exact: true,
     })
     await expect(infoButton).toBeVisible()
     await infoButton.click()
@@ -82,14 +82,14 @@ test.describe('Selection Toolbox - Button Actions', { tag: '@ui' }, () => {
     await expect(panel).toBeVisible()
     await expect(panel.getByTestId('panel-tab-info')).toHaveAttribute(
       'aria-selected',
-      'true'
+      'true',
     )
     await expect(panel).toContainText('KSampler')
     await expect(comfyPage.menu.nodeLibraryTab.selectedTabButton).toBeHidden()
   })
 
   test('info button is hidden when the new menu is disabled', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.settings.setSetting('Comfy.UseNewMenu', 'Disabled')
     await comfyPage.settings.setSetting('Comfy.NodeLibrary.NewDesign', false)
@@ -101,13 +101,13 @@ test.describe('Selection Toolbox - Button Actions', { tag: '@ui' }, () => {
     await expect(
       comfyPage.selectionToolbox.getByRole('button', {
         name: 'Node Info',
-        exact: true
-      })
+        exact: true,
+      }),
     ).toBeHidden()
   })
 
   test('convert-to-subgraph button visible with multi-select', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('default')
 
@@ -117,13 +117,13 @@ test.describe('Selection Toolbox - Button Actions', { tag: '@ui' }, () => {
     await expect(
       comfyPage.selectionToolbox.getByRole('button', {
         name: 'Convert Selection to Subgraph',
-        exact: true
-      })
+        exact: true,
+      }),
     ).toBeVisible()
   })
 
   test('delete button removes multiple selected nodes', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('default')
 
@@ -131,12 +131,12 @@ test.describe('Selection Toolbox - Button Actions', { tag: '@ui' }, () => {
     await comfyPage.nextFrame()
 
     const initialCount = await comfyPage.page.evaluate(
-      () => window.app!.graph._nodes.length
+      () => window.app!.graph._nodes.length,
     )
 
     const deleteButton = comfyPage.selectionToolbox.getByRole('button', {
       name: 'Delete Selected Items',
-      exact: true
+      exact: true,
     })
     await expect(deleteButton).toBeVisible()
     await deleteButton.click()
@@ -144,7 +144,7 @@ test.describe('Selection Toolbox - Button Actions', { tag: '@ui' }, () => {
 
     await expect
       .poll(() =>
-        comfyPage.page.evaluate(() => window.app!.graph._nodes.length)
+        comfyPage.page.evaluate(() => window.app!.graph._nodes.length),
       )
       .toBe(initialCount - 2)
   })
@@ -164,7 +164,7 @@ test.describe('Selection Toolbox - Button Actions', { tag: '@ui' }, () => {
 
       const bypassButton = comfyPage.selectionToolbox.getByRole('button', {
         name: 'Bypass/Unbypass Selected Nodes',
-        exact: true
+        exact: true,
       })
       await expect(bypassButton).toBeVisible()
       await bypassButton.click()
@@ -172,7 +172,7 @@ test.describe('Selection Toolbox - Button Actions', { tag: '@ui' }, () => {
 
       await expect.poll(() => nodeRef.isBypassed()).toBe(true)
       await expect(getNodeWrapper(comfyPage, 'KSampler')).toHaveClass(
-        BYPASS_CLASS
+        BYPASS_CLASS,
       )
 
       await bypassButton.click()
@@ -180,20 +180,20 @@ test.describe('Selection Toolbox - Button Actions', { tag: '@ui' }, () => {
 
       await expect.poll(() => nodeRef.isBypassed()).toBe(false)
       await expect(getNodeWrapper(comfyPage, 'KSampler')).not.toHaveClass(
-        BYPASS_CLASS
+        BYPASS_CLASS,
       )
-    }
+    },
   )
 
   test('convert-to-subgraph button converts node to subgraph', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const nodeRef = (await comfyPage.nodeOps.getNodeRefsByTitle('KSampler'))[0]
     await selectNodeWithPan(comfyPage, nodeRef)
 
     const convertButton = comfyPage.selectionToolbox.getByRole('button', {
       name: 'Convert Selection to Subgraph',
-      exact: true
+      exact: true,
     })
     await expect(convertButton).toBeVisible()
     await convertButton.click()
@@ -209,7 +209,7 @@ test.describe('Selection Toolbox - Button Actions', { tag: '@ui' }, () => {
   })
 
   test('convert-to-subgraph button converts multiple nodes', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('default')
 
@@ -220,7 +220,7 @@ test.describe('Selection Toolbox - Button Actions', { tag: '@ui' }, () => {
 
     const convertButton = comfyPage.selectionToolbox.getByRole('button', {
       name: 'Convert Selection to Subgraph',
-      exact: true
+      exact: true,
     })
     await expect(convertButton).toBeVisible()
     await convertButton.click()
@@ -234,12 +234,12 @@ test.describe('Selection Toolbox - Button Actions', { tag: '@ui' }, () => {
   })
 
   test('frame nodes button creates group from multiple selected nodes', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('default')
 
     const initialGroupCount = await comfyPage.page.evaluate(
-      () => window.app!.graph.groups.length
+      () => window.app!.graph.groups.length,
     )
 
     await comfyPage.nodeOps.selectNodes(['KSampler', 'Empty Latent Image'])
@@ -247,8 +247,8 @@ test.describe('Selection Toolbox - Button Actions', { tag: '@ui' }, () => {
 
     await expect(
       comfyPage.selectionToolbox.getByRole('button', {
-        name: /Frame Nodes/i
-      })
+        name: /Frame Nodes/i,
+      }),
     ).toBeVisible()
     await comfyPage.selectionToolbox
       .getByRole('button', { name: /Frame Nodes/i })
@@ -257,25 +257,25 @@ test.describe('Selection Toolbox - Button Actions', { tag: '@ui' }, () => {
 
     await expect
       .poll(() =>
-        comfyPage.page.evaluate(() => window.app!.graph.groups.length)
+        comfyPage.page.evaluate(() => window.app!.graph.groups.length),
       )
       .toBe(initialGroupCount + 1)
   })
 
   test('frame nodes button is not visible for single selection', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const nodeRef = (await comfyPage.nodeOps.getNodeRefsByTitle('KSampler'))[0]
     await selectNodeWithPan(comfyPage, nodeRef)
 
     const frameButton = comfyPage.page.getByRole('button', {
-      name: /Frame Nodes/i
+      name: /Frame Nodes/i,
     })
     await expect(frameButton).toBeHidden()
   })
 
   test('execute button visible when output node selected', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('default')
 
@@ -286,42 +286,42 @@ test.describe('Selection Toolbox - Button Actions', { tag: '@ui' }, () => {
     await selectNodeWithPan(comfyPage, saveImageRef)
 
     const executeButton = comfyPage.page.getByRole('button', {
-      name: /Execute to selected output nodes/i
+      name: /Execute to selected output nodes/i,
     })
     await expect(executeButton).toBeVisible()
   })
 
   test('execute button not visible when non-output node selected', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const nodeRef = (await comfyPage.nodeOps.getNodeRefsByTitle('KSampler'))[0]
     await selectNodeWithPan(comfyPage, nodeRef)
 
     const executeButton = comfyPage.page.getByRole('button', {
-      name: /Execute to selected output nodes/i
+      name: /Execute to selected output nodes/i,
     })
     await expect(executeButton).toBeHidden()
   })
 
   test('partial execution applies control_after_generate to seeds', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('default')
 
     const readSeed = () =>
       comfyPage.page.evaluate(() => {
         const sampler = window.app!.graph._nodes.find(
-          (node) => node.type === 'KSampler'
+          (node) => node.type === 'KSampler',
         )
         return sampler!.widgets!.find((widget) => widget.name === 'seed')!.value
       })
 
     await comfyPage.page.evaluate(() => {
       const sampler = window.app!.graph._nodes.find(
-        (node) => node.type === 'KSampler'
+        (node) => node.type === 'KSampler',
       )
       const control = sampler?.widgets?.find(
-        (widget) => widget.name === 'control_after_generate'
+        (widget) => widget.name === 'control_after_generate',
       )
       if (!control) throw new Error('seed control widget missing')
       control.value = 'randomize'
@@ -331,12 +331,12 @@ test.describe('Selection Toolbox - Button Actions', { tag: '@ui' }, () => {
     await comfyPage.page.route('**/api/prompt', async (route) => {
       const promptResponse: PromptResponse = {
         prompt_id: '1',
-        node_errors: {}
+        node_errors: {},
       }
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(promptResponse)
+        body: JSON.stringify(promptResponse),
       })
     })
 

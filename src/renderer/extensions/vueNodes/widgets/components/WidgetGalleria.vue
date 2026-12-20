@@ -12,7 +12,7 @@
           :alt="
             t('g.galleryImagePosition', {
               index: activeIndex + 1,
-              total: images.length
+              total: images.length,
             })
           "
           class="h-auto max-h-64 w-full object-contain"
@@ -60,13 +60,13 @@
               :class="
                 cn(
                   'size-12 shrink-0 overflow-hidden rounded-lg border-0 bg-transparent p-1 opacity-50 transition-opacity hover:opacity-100',
-                  index === activeIndex && 'opacity-100'
+                  index === activeIndex && 'opacity-100',
                 )
               "
               :aria-label="
                 t('g.galleryThumbnailPosition', {
                   index: index + 1,
-                  total: images.length
+                  total: images.length,
                 })
               "
               :aria-current="index === activeIndex ? 'true' : undefined"
@@ -101,9 +101,9 @@ const images = computed(() =>
   Array.isArray(modelValue.value)
     ? modelValue.value.filter(
         (image): image is string =>
-          typeof image === 'string' && image.length > 0
+          typeof image === 'string' && image.length > 0,
       )
-    : []
+    : [],
 )
 const activeIndex = ref(0)
 const { t } = useI18n()
@@ -112,6 +112,6 @@ watch(
   () => images.value.length,
   (length) => {
     activeIndex.value = Math.max(0, Math.min(activeIndex.value, length - 1))
-  }
+  },
 )
 </script>

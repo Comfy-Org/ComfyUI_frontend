@@ -1,7 +1,7 @@
 import type { DroppedFileInfo } from '@/composables/node/useNodeDragAndDrop'
 import {
   describeDroppedOutput,
-  useNodeDragAndDrop
+  useNodeDragAndDrop,
 } from '@/composables/node/useNodeDragAndDrop'
 import { useNodeFileInput } from '@/composables/node/useNodeFileInput'
 import { useNodePaste } from '@/composables/node/useNodePaste'
@@ -23,17 +23,17 @@ const BYTES_PER_MB = 1024 * 1024
 function buildUploadErrorMessage(resp: Response) {
   if (resp.status === 413) {
     const maxUploadSize = api.getServerFeature<number>(
-      ServerFeatureFlag.MAX_UPLOAD_SIZE
+      ServerFeatureFlag.MAX_UPLOAD_SIZE,
     )
     return typeof maxUploadSize === 'number' && maxUploadSize > 0
       ? t('g.uploadFileTooLargeWithLimit', {
-          limit: Math.round(maxUploadSize / BYTES_PER_MB)
+          limit: Math.round(maxUploadSize / BYTES_PER_MB),
         })
       : t('g.uploadFileTooLarge')
   }
 
   return t('g.uploadFailed', {
-    reason: resp.statusText || `HTTP ${resp.status}`
+    reason: resp.statusText || `HTTP ${resp.status}`,
   })
 }
 
@@ -48,7 +48,7 @@ interface ImageUploadFormFields {
 const uploadFile = async (
   file: File,
   timeoutMs: number,
-  formFields: Partial<ImageUploadFormFields> = {}
+  formFields: Partial<ImageUploadFormFields> = {},
 ) => {
   const body = new FormData()
   body.append('image', file)
@@ -57,7 +57,7 @@ const uploadFile = async (
   const resp = await api.fetchApi('/upload/image', {
     method: 'POST',
     body,
-    timeoutMs
+    timeoutMs,
   })
 
   if (resp.status !== 200) {
@@ -99,18 +99,18 @@ interface ImageUploadOptions {
  */
 export const useNodeImageUpload = (
   node: LGraphNode,
-  options: ImageUploadOptions
+  options: ImageUploadOptions,
 ) => {
   const { fileFilter, onUploadComplete, allow_batch, accept } = options
 
   const handleUpload = async (
     file: File,
-    timeoutMs = uploadTimeoutMs([file])
+    timeoutMs = uploadTimeoutMs([file]),
   ) => {
     if (blockForSignUp()) return
     try {
       const path = await uploadFile(file, timeoutMs, {
-        type: options.folder
+        type: options.folder,
       })
       if (!path) return
       return path
@@ -120,8 +120,8 @@ export const useNodeImageUpload = (
       } else {
         useToast().warning(
           t('g.uploadFailed', {
-            reason: getErrorMessage(error) ?? t('g.unknownError')
-          })
+            reason: getErrorMessage(error) ?? t('g.unknownError'),
+          }),
         )
       }
     }
@@ -142,7 +142,7 @@ export const useNodeImageUpload = (
 
       const timeoutMs = uploadTimeoutMs(files)
       const paths = await Promise.all(
-        files.map((file) => handleUpload(file, timeoutMs))
+        files.map((file) => handleUpload(file, timeoutMs)),
       )
       const validPaths = paths.filter((p): p is string => !!p)
       if (validPaths.length) {
@@ -170,7 +170,7 @@ export const useNodeImageUpload = (
         const query = new URLSearchParams({
           filename: item.filename,
           subfolder: item.subfolder ?? '',
-          type: item.type
+          type: item.type,
         })
         const response = await api
           .fetchApi(`/view?${query}`)
@@ -184,14 +184,14 @@ export const useNodeImageUpload = (
         }
       }
       onUploadComplete([item])
-    }
+    },
   })
 
   useNodePaste(node, {
     fileFilter,
     onReject: options.onReject,
     allow_batch,
-    onPaste: handleUploadBatch
+    onPaste: handleUploadBatch,
   })
 
   const { openFileSelection } = useNodeFileInput(node, {
@@ -199,7 +199,7 @@ export const useNodeImageUpload = (
     onReject: options.onReject,
     allow_batch,
     accept,
-    onSelect: handleUploadBatch
+    onSelect: handleUploadBatch,
   })
 
   return {
@@ -207,6 +207,6 @@ export const useNodeImageUpload = (
       if (blockForSignUp()) return
       openFileSelection()
     },
-    handleUpload
+    handleUpload,
   }
 }

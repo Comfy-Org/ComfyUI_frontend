@@ -4,15 +4,15 @@ import type { Page } from '@playwright/test'
 import type {
   Asset,
   AssetCreated,
-  ListAssetsResponse
+  ListAssetsResponse,
 } from '@comfyorg/ingest-types'
 import {
   countAssetRequestsByTag,
-  createCloudAssetsFixture
+  createCloudAssetsFixture,
 } from '@e2e/fixtures/assetApiFixture'
 import {
   cleanupFakeModel,
-  loadWorkflowAndOpenErrorsTab
+  loadWorkflowAndOpenErrorsTab,
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import {
   NESTED_PROMOTED_MISSING_MODEL_WORKFLOW,
@@ -20,7 +20,7 @@ import {
   loadPromotedMissingModelAndOpenErrorsTab,
   selectLegacyPromotedAssetModel,
   selectSectionAssetPromotedModel,
-  selectVueAssetPromotedModel
+  selectVueAssetPromotedModel,
 } from '@e2e/fixtures/utils/promotedMissingModel'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -49,7 +49,7 @@ const FAKE_MODEL_ASSET: Asset = {
   created_at: '2026-05-05T00:00:00Z',
   updated_at: '2026-05-05T00:00:00Z',
   last_access_time: '2026-05-05T00:00:00Z',
-  user_metadata: { filename: FAKE_MODEL_NAME }
+  user_metadata: { filename: FAKE_MODEL_NAME },
 }
 
 const LOTUS_DIFFUSION_MODEL: Asset & { hash?: string } = {
@@ -64,8 +64,8 @@ const LOTUS_DIFFUSION_MODEL: Asset & { hash?: string } = {
   updated_at: '2026-05-05T00:00:00Z',
   last_access_time: '2026-05-05T00:00:00Z',
   user_metadata: {
-    filename: LOTUS_MODEL_NAME
-  }
+    filename: LOTUS_MODEL_NAME,
+  },
 }
 
 const EXISTING_CLOUD_IMPORTABLE_MODEL: Asset & { hash?: string } = {
@@ -80,8 +80,8 @@ const EXISTING_CLOUD_IMPORTABLE_MODEL: Asset & { hash?: string } = {
   updated_at: '2026-05-05T00:00:00Z',
   last_access_time: '2026-05-05T00:00:00Z',
   user_metadata: {
-    filename: CLOUD_IMPORTED_CANONICAL_MODEL_NAME
-  }
+    filename: CLOUD_IMPORTED_CANONICAL_MODEL_NAME,
+  },
 }
 
 const RESOLVED_PROMOTED_MODEL_ASSET: Asset & { hash?: string } = {
@@ -96,13 +96,13 @@ const RESOLVED_PROMOTED_MODEL_ASSET: Asset & { hash?: string } = {
   updated_at: '2026-05-05T00:00:00Z',
   last_access_time: '2026-05-05T00:00:00Z',
   user_metadata: {
-    filename: RESOLVED_PROMOTED_MODEL_NAME
-  }
+    filename: RESOLVED_PROMOTED_MODEL_NAME,
+  },
 }
 
 const test = createCloudAssetsFixture([LOTUS_DIFFUSION_MODEL])
 const promotedModelTest = createCloudAssetsFixture([
-  RESOLVED_PROMOTED_MODEL_ASSET
+  RESOLVED_PROMOTED_MODEL_ASSET,
 ])
 
 function getRequestedIncludeTags(requestUrl: string): string[] {
@@ -117,12 +117,12 @@ function getRequestedIncludeTags(requestUrl: string): string[] {
 
 function filterAssetsByRequest(
   assets: ReadonlyArray<Asset>,
-  requestUrl: string
+  requestUrl: string,
 ): Asset[] {
   const includeTags = getRequestedIncludeTags(requestUrl)
   return includeTags.length
     ? assets.filter((asset) =>
-        includeTags.every((tag) => asset.tags?.includes(tag))
+        includeTags.every((tag) => asset.tags?.includes(tag)),
       )
     : [...assets]
 }
@@ -133,7 +133,7 @@ async function enableMissingModelImportFeatures(page: Page): Promise<void> {
     api.serverFeatureFlags.value = {
       ...api.serverFeatureFlags.value,
       model_upload_button_enabled: true,
-      private_models_enabled: true
+      private_models_enabled: true,
     }
   })
 }
@@ -143,7 +143,7 @@ test.describe(
   { tag: ['@cloud', '@vue-nodes'] },
   () => {
     test.use({
-      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true }
+      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
     })
 
     test.beforeEach(async ({ comfyPage }) => {
@@ -152,22 +152,22 @@ test.describe(
 
     test('keeps installed models resolved after returning from a nested subgraph', async ({
       cloudAssetRequests,
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(WORKFLOW)
 
       const panel = new PropertiesPanel(comfyPage.page)
       const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay
+        TestIds.dialogs.errorOverlay,
       )
       const errorsTab = panel.root.getByTestId(
-        TestIds.propertiesPanel.errorsTab
+        TestIds.propertiesPanel.errorsTab,
       )
 
       await expect
         .poll(
           () => countAssetRequestsByTag(cloudAssetRequests, 'diffusion_models'),
-          { timeout: 10_000 }
+          { timeout: 10_000 },
         )
         .toBeGreaterThan(0)
       await expect(errorOverlay).toBeHidden()
@@ -185,7 +185,7 @@ test.describe(
       await comfyPage.subgraph.exitViaBreadcrumb()
       await expect.poll(() => comfyPage.subgraph.isInSubgraph()).toBe(false)
       await expect(
-        comfyPage.vueNodes.getNodeLocator(OUTER_SUBGRAPH_NODE_ID)
+        comfyPage.vueNodes.getNodeLocator(OUTER_SUBGRAPH_NODE_ID),
       ).toBeVisible()
 
       await panel.open(comfyPage.actionbar.propertiesButton)
@@ -194,12 +194,12 @@ test.describe(
     })
 
     test('keeps Errors active through pasted-node verification and falls back when resolved', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_models')
       const panel = new PropertiesPanel(comfyPage.page)
       const missingModelsGroup = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingModelsGroup
+        TestIds.dialogs.missingModelsGroup,
       )
       let visibleAssets: Asset[] = []
       let markVerificationStarted: () => void = () => undefined
@@ -216,7 +216,7 @@ test.describe(
         const response: ListAssetsResponse = {
           assets: visibleAssets,
           total: visibleAssets.length,
-          has_more: false
+          has_more: false,
         }
         await route.fulfill({ json: response })
       })
@@ -232,8 +232,8 @@ test.describe(
       await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBe(2)
       await expect(
         missingModelsGroup.getByTestId(
-          TestIds.dialogs.missingModelReferenceCount
-        )
+          TestIds.dialogs.missingModelReferenceCount,
+        ),
       ).toHaveText('2')
       await expect(panel.errorsTab).toHaveAttribute('aria-selected', 'true')
 
@@ -247,66 +247,66 @@ test.describe(
       await expect(panel.errorsTab).toBeHidden()
       await expect(panel.getTab('Parameters')).toHaveAttribute(
         'aria-selected',
-        'true'
+        'true',
       )
     })
 
     test('separates importable cloud models from unsupported rows', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await loadWorkflowAndOpenErrorsTab(comfyPage, IMPORT_SECTIONS_WORKFLOW)
 
       const missingModelsGroup = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingModelsGroup
+        TestIds.dialogs.missingModelsGroup,
       )
       const importableRows = missingModelsGroup.getByTestId(
-        TestIds.dialogs.missingModelImportableRows
+        TestIds.dialogs.missingModelImportableRows,
       )
       const unsupportedSection = missingModelsGroup.getByTestId(
-        TestIds.dialogs.missingModelUnsupportedSection
+        TestIds.dialogs.missingModelUnsupportedSection,
       )
 
       await expect(
         importableRows.getByRole('button', {
           name: CLOUD_IMPORTABLE_MODEL_NAME,
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
       await expect(
-        importableRows.getByTestId(TestIds.dialogs.missingModelImport)
+        importableRows.getByTestId(TestIds.dialogs.missingModelImport),
       ).toBeVisible()
 
       await expect(unsupportedSection).toBeVisible()
       await expect(
-        unsupportedSection.getByText('Import Not Supported')
+        unsupportedSection.getByText('Import Not Supported'),
       ).toBeVisible()
       await expect(
         unsupportedSection.getByText(
-          /Nodes that reference the models below do not support imported models/
-        )
+          /Nodes that reference the models below do not support imported models/,
+        ),
       ).toBeVisible()
       await expect(
-        unsupportedSection.getByText(CLOUD_UNKNOWN_MODEL_NAME)
+        unsupportedSection.getByText(CLOUD_UNKNOWN_MODEL_NAME),
       ).toBeVisible()
       await expect(
-        unsupportedSection.getByText('Unknown', { exact: true })
+        unsupportedSection.getByText('Unknown', { exact: true }),
       ).toBeVisible()
       await expect(
         unsupportedSection.getByRole('button', {
           name: 'Load Image',
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
       await expect(
-        unsupportedSection.getByTestId(TestIds.dialogs.missingModelImport)
+        unsupportedSection.getByTestId(TestIds.dialogs.missingModelImport),
       ).toHaveCount(0)
     })
 
     test('opens cloud import with missing-model replacement context', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.modelLibrary.mockModelFolders([
-        { name: 'checkpoints', folders: [] }
+        { name: 'checkpoints', folders: [] },
       ])
       await comfyPage.page.route('**/assets/remote-metadata?**', (route) => {
         const response: AssetMetadata = {
@@ -315,54 +315,54 @@ test.describe(
             'https://huggingface.co/comfy/test/resolve/main/replacement.safetensors',
           content_type: 'application/octet-stream',
           filename: 'replacement.safetensors',
-          tags: ['loras']
+          tags: ['loras'],
         }
 
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(response)
+          body: JSON.stringify(response),
         })
       })
       await loadWorkflowAndOpenErrorsTab(comfyPage, IMPORT_SECTIONS_WORKFLOW)
 
       const missingModelsGroup = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingModelsGroup
+        TestIds.dialogs.missingModelsGroup,
       )
       await missingModelsGroup
         .getByTestId(TestIds.dialogs.missingModelImport)
         .click()
 
       const urlInput = comfyPage.page.locator(
-        '[data-attr="upload-model-step1-url-input"]'
+        '[data-attr="upload-model-step1-url-input"]',
       )
       await expect(urlInput).toBeVisible()
       await urlInput.fill(
-        'https://huggingface.co/comfy/test/resolve/main/replacement.safetensors'
+        'https://huggingface.co/comfy/test/resolve/main/replacement.safetensors',
       )
       await comfyPage.page
         .locator('[data-attr="upload-model-step1-continue-button"]')
         .click()
 
       const uploadDialog = comfyPage.page.getByRole('dialog', {
-        name: /Import a model/
+        name: /Import a model/,
       })
       await expect(
         uploadDialog.getByText(
-          `This import will replace ${CLOUD_IMPORTABLE_MODEL_NAME} in:`
-        )
+          `This import will replace ${CLOUD_IMPORTABLE_MODEL_NAME} in:`,
+        ),
       ).toBeVisible()
       await expect(uploadDialog.getByText('Load Checkpoint')).toBeVisible()
       await expect(uploadDialog.getByText('- ckpt_name')).toBeVisible()
       await expect(
         uploadDialog.getByText(
-          /Locked to (Checkpoints|checkpoints) for this missing model/
-        )
+          /Locked to (Checkpoints|checkpoints) for this missing model/,
+        ),
       ).toBeVisible()
     })
 
     test('uses the synced asset filename when applying an already imported cloud model', async ({
-      comfyPage
+      comfyPage,
     }) => {
       let isImportedAssetAvailable = false
       const visibleAssets = () =>
@@ -371,23 +371,23 @@ test.describe(
           : [LOTUS_DIFFUSION_MODEL]
 
       await comfyPage.modelLibrary.mockModelFolders([
-        { name: 'checkpoints', folders: [] }
+        { name: 'checkpoints', folders: [] },
       ])
       await comfyPage.page.route(/\/api\/assets(?:\?.*)?$/, (route) => {
         const assets = filterAssetsByRequest(
           visibleAssets(),
-          route.request().url()
+          route.request().url(),
         )
         const response: ListAssetsResponse = {
           assets,
           total: assets.length,
-          has_more: false
+          has_more: false,
         }
 
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(response)
+          body: JSON.stringify(response),
         })
       })
       await comfyPage.page.route('**/assets/remote-metadata?**', (route) => {
@@ -397,54 +397,54 @@ test.describe(
             'https://huggingface.co/comfy/test/resolve/main/cloud_importable_model.safetensors',
           content_type: 'application/octet-stream',
           filename: CLOUD_IMPORTABLE_MODEL_NAME,
-          tags: ['checkpoints']
+          tags: ['checkpoints'],
         }
 
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(response)
+          body: JSON.stringify(response),
         })
       })
       await comfyPage.page.route('**/assets/download', (route) => {
         isImportedAssetAvailable = true
         const response: AssetCreated = {
           ...EXISTING_CLOUD_IMPORTABLE_MODEL,
-          created_new: false
+          created_new: false,
         }
 
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(response)
+          body: JSON.stringify(response),
         })
       })
 
       await loadWorkflowAndOpenErrorsTab(comfyPage, IMPORT_SECTIONS_WORKFLOW)
 
       const missingModelsGroup = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingModelsGroup
+        TestIds.dialogs.missingModelsGroup,
       )
       await missingModelsGroup
         .getByTestId(TestIds.dialogs.missingModelImport)
         .click()
 
       const uploadDialog = comfyPage.page.getByRole('dialog', {
-        name: /Import a model/
+        name: /Import a model/,
       })
       const urlInput = uploadDialog.locator(
-        '[data-attr="upload-model-step1-url-input"]'
+        '[data-attr="upload-model-step1-url-input"]',
       )
       await urlInput.fill(
-        'https://huggingface.co/comfy/test/resolve/main/cloud_importable_model.safetensors'
+        'https://huggingface.co/comfy/test/resolve/main/cloud_importable_model.safetensors',
       )
       await uploadDialog
         .locator('[data-attr="upload-model-step1-continue-button"]')
         .click()
       await expect(
         uploadDialog.getByText(
-          `This import will replace ${CLOUD_IMPORTABLE_MODEL_NAME} in:`
-        )
+          `This import will replace ${CLOUD_IMPORTABLE_MODEL_NAME} in:`,
+        ),
       ).toBeVisible()
 
       await uploadDialog
@@ -457,11 +457,11 @@ test.describe(
             const node = window.app!.graph.getNodeById(nodeId)
             return node?.widgets?.find((widget) => widget.name === 'ckpt_name')
               ?.value
-          }, toNodeId(1))
+          }, toNodeId(1)),
         )
         .toBe(CLOUD_IMPORTED_CANONICAL_MODEL_NAME)
     })
-  }
+  },
 )
 
 promotedModelTest.describe(
@@ -469,7 +469,7 @@ promotedModelTest.describe(
   { tag: '@cloud' },
   () => {
     promotedModelTest.use({
-      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true }
+      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
     })
 
     promotedModelTest.beforeEach(async ({ comfyPage }) => {
@@ -487,18 +487,18 @@ promotedModelTest.describe(
         await loadPromotedMissingModelAndOpenErrorsTab(
           comfyPage,
           NESTED_PROMOTED_MISSING_MODEL_WORKFLOW,
-          FAKE_MODEL_NAME
+          FAKE_MODEL_NAME,
         )
 
         await selectVueAssetPromotedModel(
           comfyPage,
           NESTED_PROMOTED_MISSING_MODEL_WORKFLOW,
           FAKE_MODEL_NAME,
-          RESOLVED_PROMOTED_MODEL_NAME
+          RESOLVED_PROMOTED_MODEL_NAME,
         )
 
         await expectNoMissingModelUi(comfyPage)
-      }
+      },
     )
 
     promotedModelTest(
@@ -508,18 +508,18 @@ promotedModelTest.describe(
         await loadPromotedMissingModelAndOpenErrorsTab(
           comfyPage,
           NESTED_PROMOTED_MISSING_MODEL_WORKFLOW,
-          FAKE_MODEL_NAME
+          FAKE_MODEL_NAME,
         )
 
         await selectSectionAssetPromotedModel(
           comfyPage,
           NESTED_PROMOTED_MISSING_MODEL_WORKFLOW,
           FAKE_MODEL_NAME,
-          RESOLVED_PROMOTED_MODEL_NAME
+          RESOLVED_PROMOTED_MODEL_NAME,
         )
 
         await expectNoMissingModelUi(comfyPage)
-      }
+      },
     )
 
     promotedModelTest(
@@ -529,17 +529,17 @@ promotedModelTest.describe(
         await loadPromotedMissingModelAndOpenErrorsTab(
           comfyPage,
           NESTED_PROMOTED_MISSING_MODEL_WORKFLOW,
-          FAKE_MODEL_NAME
+          FAKE_MODEL_NAME,
         )
 
         await selectLegacyPromotedAssetModel(
           comfyPage,
           NESTED_PROMOTED_MISSING_MODEL_WORKFLOW,
-          RESOLVED_PROMOTED_MODEL_ASSET.id
+          RESOLVED_PROMOTED_MODEL_ASSET.id,
         )
 
         await expectNoMissingModelUi(comfyPage)
-      }
+      },
     )
-  }
+  },
 )

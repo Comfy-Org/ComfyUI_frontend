@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { isLocked } from '@/checkout/checkoutPage'
 import { endingOf } from '@/checkout/endingScreen'
 import { buildTopupLedger } from '@/checkout/topupLedger'
-import AutoTopUpCheckoutColumn from '@/components/fullPage/AutoTopUpCheckoutColumn.vue'
+import HostedTopupCheckoutColumn from '@/components/fullPage/HostedTopupCheckoutColumn.vue'
 import AutoTopUpConsentCard from '@/components/fullPage/AutoTopUpConsentCard.vue'
 import CheckoutEnding from '@/components/fullPage/CheckoutEnding.vue'
 import type { CheckoutCharge } from '@/components/fullPage/CheckoutPaymentColumn.vue'
@@ -26,7 +26,11 @@ const {
   quote,
   paysOnce,
   autoTopUpConsent,
+  enrollmentConfirmed,
+  activationUnconfirmed,
+  activationOutcome,
   autoTopUpPaysHosted,
+  hostedTax,
   savedMethods,
   canPay,
   returnLink,
@@ -46,7 +50,7 @@ const {
   retryElement,
   retrySaved,
   retryColumn,
-  selectTab
+  selectTab,
 } = useFullPageTopup()
 
 const charge = computed<CheckoutCharge | undefined>(() => {
@@ -56,7 +60,7 @@ const charge = computed<CheckoutCharge | undefined>(() => {
   return {
     amountCents: quote.value.amountCents,
     currency: 'usd',
-    paymentMethodConfigurationId: configurationId
+    paymentMethodConfigurationId: configurationId,
   }
 })
 
@@ -64,17 +68,23 @@ const ledger = computed(() => {
   const quoted = quote.value
   const shown = page.value.kind === 'capture' || page.value.kind === 'waiting'
   if (!quoted || !shown) return undefined
-  return buildTopupLedger(quoted, {
+  const summary = buildTopupLedger(quoted, {
     workspace: session.value?.workspace.name,
     t,
-    locale: locale.value
+    locale: locale.value,
   })
+  if (!hostedTax.value) return summary
+  return {
+    ...summary,
+    tax: t('checkout.fullPage.taxAtCheckout'),
+    total: t('checkout.fullPage.totalPlusTax', { amount: summary.total }),
+  }
 })
 
 const ending = computed(() => endingOf(page.value))
 
 const recoveryColumn = computed(() =>
-  offersCarriedBalanceCheckout.value ? CarriedBalanceCheckout : null
+  offersCarriedBalanceCheckout.value ? CarriedBalanceCheckout : null,
 )
 const carriedBalanceCheckoutError = computed(() => {
   if (page.value.kind !== 'capture') return undefined
@@ -92,23 +102,24 @@ const paymentPage = computed(() => {
     ? current
     : undefined
 })
-const autoTopUpPage = computed(() =>
+const hostedPage = computed(() =>
   !recoveryColumn.value &&
-  autoTopUpPaysHosted.value &&
+  (hostedTax.value || (autoTopUpPaysHosted.value && autoTopUpConsent.value)) &&
   page.value.kind === 'capture'
     ? page.value
-    : undefined
+    : undefined,
 )
 
 const publishableKey = computed(() => stripeKey.value ?? '')
 
 const savesCardOffSession = computed(
-  () => autoTopUpConsent.value?.card.kind === 'none'
+  () => autoTopUpConsent.value?.card.kind === 'none',
 )
 
 const endingWorkspace = computed(
   () =>
-    session.value?.workspace.name ?? t('checkout.fullPage.ending.thisWorkspace')
+    session.value?.workspace.name ??
+    t('checkout.fullPage.ending.thisWorkspace'),
 )
 
 const locked = computed(() => isLocked(page.value))
@@ -131,6 +142,8 @@ function openBillingSettings() {
   <CheckoutEnding
     v-if="ending"
     :screen="ending"
+    :activation-outcome
+    :activation-unconfirmed
     :workspace="endingWorkspace"
     :closes-itself="openedByScript"
     @close="close"
@@ -145,12 +158,15 @@ function openBillingSettings() {
       <component
         :is="recoveryColumn"
         :can-pay="canPayHosted"
+        :consent="autoTopUpConsent"
         :outcome="carriedBalanceCheckoutError"
         @pay="payCarriedBalanceCheckout"
       />
-      <AutoTopUpCheckoutColumn
-        v-if="autoTopUpConsent && autoTopUpPage"
-        :page="autoTopUpPage"
+      <HostedTopupCheckoutColumn
+        v-if="hostedPage"
+        v-model:confirmed="enrollmentConfirmed"
+        :page="hostedPage"
+        :hosted-tax
         :consent="autoTopUpConsent"
         :can-pay="canPay"
         @pay="pay(undefined)"

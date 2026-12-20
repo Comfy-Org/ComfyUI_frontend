@@ -9,7 +9,7 @@ const {
   mockIsInitialized,
   mockIsTeamPlan,
   mockMaxSeats,
-  mockSubscription
+  mockSubscription,
 } = vi.hoisted(() => {
   // oxlint-disable-next-line typescript/no-require-imports, typescript/consistent-type-imports
   const { ref } = require('vue') as typeof import('vue')
@@ -20,8 +20,8 @@ const {
     mockIsTeamPlan: ref(true),
     mockMaxSeats: ref<number | null>(30),
     mockSubscription: ref<Pick<SubscriptionInfo, 'isCancelled'> | null>({
-      isCancelled: false
-    })
+      isCancelled: false,
+    }),
   }
 })
 
@@ -36,7 +36,7 @@ describe('useTeamPlan', () => {
   beforeEach(() => {
     const billingContext = useBillingContext()
     billingContext.canAccessSubscriptionFeatures = computed(
-      () => mockIsActiveSubscription.value
+      () => mockIsActiveSubscription.value,
     )
     billingContext.isInitialized = mockIsInitialized
     billingContext.isTeamPlan = computed(() => mockIsTeamPlan.value)
@@ -53,9 +53,9 @@ describe('useTeamPlan', () => {
             endDate: null,
             hasFunds: true,
             agentHasFunds: true,
-            ...mockSubscription.value
+            ...mockSubscription.value,
           }
-        : null
+        : null,
     )
     vi.mocked(useBillingContext).mockReturnValue(billingContext)
     mockIsActiveSubscription.value = true

@@ -9,13 +9,13 @@ import {
   isVideoResult,
   resultItemHtmlAudioType,
   resultItemHtmlVideoType,
-  resultItemSupportsPreview
+  resultItemSupportsPreview,
 } from '@comfyorg/api-client/results/resultItem'
 function createJob(
   id: string,
   status: JobListItem['status'],
   createTime: number = Date.now(),
-  priority?: number
+  priority?: number,
 ): JobListItem {
   return {
     id,
@@ -23,7 +23,7 @@ function createJob(
     create_time: createTime,
     update_time: createTime,
     last_state_update: createTime,
-    priority: priority ?? createTime
+    priority: priority ?? createTime,
   }
 }
 function createHistoryJob(createTime: number, id: string): JobListItem {
@@ -43,8 +43,8 @@ describe('TaskItemImpl', () => {
     const taskItem = new TaskItemImpl(job, {
       'node-1': {
         images: [{ filename: 'test.png', type: 'output', subfolder: '' }],
-        animated: [false]
-      }
+        animated: [false],
+      },
     })
     expect(taskItem.flatOutputs).toHaveLength(1)
     expect(taskItem.flatOutputs[0].filename).toBe('test.png')
@@ -53,36 +53,36 @@ describe('TaskItemImpl', () => {
   it('leaves the input copies Image Compare saves out of previewable outputs', () => {
     const taskItem = new TaskItemImpl(createHistoryJob(0, 'job-id'), {
       'node-1': {
-        images: [{ filename: 'saved.png', type: 'output', subfolder: '' }]
+        images: [{ filename: 'saved.png', type: 'output', subfolder: '' }],
       },
       'node-2': {
         a_images: [
           {
             filename: 'comfy.compare.a_temp_x_.png',
             type: 'temp',
-            subfolder: ''
-          }
+            subfolder: '',
+          },
         ],
         b_images: [
           {
             filename: 'comfy.compare.b_temp_x_.png',
             type: 'temp',
-            subfolder: ''
-          }
-        ]
-      }
+            subfolder: '',
+          },
+        ],
+      },
     })
 
     expect(taskItem.previewableOutputs.map(({ filename }) => filename)).toEqual(
-      ['saved.png']
+      ['saved.png'],
     )
   })
   it('should handle outputs without animated property', () => {
     const job = createHistoryJob(0, 'job-id')
     const taskItem = new TaskItemImpl(job, {
       'node-1': {
-        images: [{ filename: 'test.png', type: 'output', subfolder: '' }]
-      }
+        images: [{ filename: 'test.png', type: 'output', subfolder: '' }],
+      },
     })
     expect(taskItem.outputs['node-1'].images).toBeDefined()
     expect(taskItem.outputs['node-1'].images?.[0]?.filename).toBe('test.png')
@@ -91,8 +91,8 @@ describe('TaskItemImpl', () => {
     const job = createHistoryJob(0, 'job-id')
     const taskItem = new TaskItemImpl(job, {
       'node-1': {
-        video: [{ filename: 'test.webm', type: 'output', subfolder: '' }]
-      }
+        video: [{ filename: 'test.webm', type: 'output', subfolder: '' }],
+      },
     })
     const output = taskItem.flatOutputs[0]
     expect(resultItemHtmlVideoType(output)).toBe('video/webm')
@@ -110,10 +110,10 @@ describe('TaskItemImpl', () => {
             type: 'output',
             subfolder: '',
             format: 'video/webm',
-            frame_rate: 30
-          }
-        ]
-      }
+            frame_rate: 30,
+          },
+        ],
+      },
     })
     const output = taskItem.flatOutputs[0]
     expect(resultItemHtmlVideoType(output)).toBe('video/webm')
@@ -129,11 +129,11 @@ describe('TaskItemImpl', () => {
           {
             filename: 'test.mp4',
             type: 'output',
-            subfolder: ''
-          }
+            subfolder: '',
+          },
         ],
-        animated: [true]
-      }
+        animated: [true],
+      },
     })
     const output = taskItem.flatOutputs[0]
     expect(resultItemHtmlVideoType(output)).toBe('video/mp4')
@@ -145,7 +145,7 @@ describe('TaskItemImpl', () => {
       { extension: 'mp3', mimeType: 'audio/mpeg' },
       { extension: 'wav', mimeType: 'audio/wav' },
       { extension: 'ogg', mimeType: 'audio/ogg' },
-      { extension: 'flac', mimeType: 'audio/flac' }
+      { extension: 'flac', mimeType: 'audio/flac' },
     ]
     audioFormats.forEach(({ extension, mimeType }) => {
       it(`should recognize ${extension} audio`, () => {
@@ -156,10 +156,10 @@ describe('TaskItemImpl', () => {
               {
                 filename: `test.${extension}`,
                 type: 'output',
-                subfolder: ''
-              }
-            ]
-          }
+                subfolder: '',
+              },
+            ],
+          },
         })
         const output = taskItem.flatOutputs[0]
         expect(resultItemHtmlAudioType(output)).toBe(mimeType)
@@ -178,10 +178,10 @@ describe('TaskItemImpl', () => {
           {
             filename: 'result.txt',
             type: 'output',
-            subfolder: ''
-          }
-        ]
-      }
+            subfolder: '',
+          },
+        ],
+      },
     })
     const output = taskItem.flatOutputs[0]
     expect(isTextResult(output)).toBe(true)
@@ -196,16 +196,16 @@ describe('TaskItemImpl', () => {
       preview_output: {
         nodeId: '5',
         mediaType: 'text',
-        content: 'test'
-      } satisfies JobListItem['preview_output']
+        content: 'test',
+      } satisfies JobListItem['preview_output'],
     }
     const task = new TaskItemImpl(job)
     expect(task.flatOutputs).toStrictEqual([
       expect.objectContaining({
         filename: '',
         content: 'test',
-        mediaType: 'text'
-      })
+        mediaType: 'text',
+      }),
     ])
     expect(task.previewableOutputs).toStrictEqual(task.flatOutputs)
   })
@@ -214,8 +214,8 @@ describe('TaskItemImpl', () => {
       ...createHistoryJob(0, 'image-job'),
       preview_output: {
         nodeId: '5',
-        mediaType: 'images'
-      } satisfies JobListItem['preview_output']
+        mediaType: 'images',
+      } satisfies JobListItem['preview_output'],
     }
     const task = new TaskItemImpl(job)
     expect(task.flatOutputs).toHaveLength(0)
@@ -223,7 +223,7 @@ describe('TaskItemImpl', () => {
   it('rejects text previews without a filename or content', () => {
     const task = new TaskItemImpl({
       ...createHistoryJob(0, 'empty-text-job'),
-      preview_output: { nodeId: '5', mediaType: 'text' }
+      preview_output: { nodeId: '5', mediaType: 'text' },
     })
 
     expect(task.previewableOutputs).toEqual([])
@@ -246,8 +246,8 @@ describe('TaskItemImpl', () => {
           exception_type: 'RuntimeError',
           traceback: ['line 1', 'line 2'],
           current_inputs: {},
-          current_outputs: {}
-        }
+          current_outputs: {},
+        },
       }
       const taskItem = new TaskItemImpl(job)
       expect(taskItem.errorMessage).toBe('GPU out of memory')
@@ -266,12 +266,12 @@ describe('TaskItemImpl', () => {
         exception_type: 'ValueError',
         traceback: ['traceback line'],
         current_inputs: { input1: 'value' },
-        current_outputs: {}
+        current_outputs: {},
       }
       const job: JobListItem = {
         ...createHistoryJob(0, 'job-id'),
         status: 'failed',
-        execution_error: errorDetail
+        execution_error: errorDetail,
       }
       const taskItem = new TaskItemImpl(job)
       expect(taskItem.executionError).toEqual(errorDetail)
@@ -286,7 +286,7 @@ describe('TaskItemImpl', () => {
     it('returns the server-provided previewable_outputs_count', () => {
       const job: JobListItem = {
         ...createHistoryJob(0, 'job-id'),
-        previewable_outputs_count: 2
+        previewable_outputs_count: 2,
       }
       const taskItem = new TaskItemImpl(job)
       expect(taskItem.previewableOutputsCount).toBe(2)
@@ -294,7 +294,7 @@ describe('TaskItemImpl', () => {
     it('returns 0 when previewable_outputs_count is 0', () => {
       const job: JobListItem = {
         ...createHistoryJob(0, 'job-id'),
-        previewable_outputs_count: 0
+        previewable_outputs_count: 0,
       }
       const taskItem = new TaskItemImpl(job)
       expect(taskItem.previewableOutputsCount).toBe(0)
@@ -302,7 +302,7 @@ describe('TaskItemImpl', () => {
     it('normalizes an explicit null previewable_outputs_count to undefined', () => {
       const job: JobListItem = {
         ...createHistoryJob(0, 'job-id'),
-        previewable_outputs_count: null
+        previewable_outputs_count: null,
       }
       const taskItem = new TaskItemImpl(job)
       expect(taskItem.previewableOutputsCount).toBeUndefined()

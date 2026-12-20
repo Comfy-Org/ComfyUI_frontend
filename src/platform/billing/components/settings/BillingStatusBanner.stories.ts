@@ -8,7 +8,7 @@ import {
   setBillingCapabilitiesMock,
   setCanSubscribeSelfServeMock,
   setCanTopUpMock,
-  setBillingNoticePlanMock
+  setBillingNoticePlanMock,
 } from '@/storybook/mocks/useBillingCapabilities'
 import type { WorkspaceUIMockState } from '@/storybook/mocks/useBillingUI'
 import { setWorkspaceUIMock } from '@/storybook/mocks/useBillingUI'
@@ -36,9 +36,9 @@ const meta: Meta<typeof BillingStatusBanner> = {
   argTypes: {
     section: {
       control: 'select',
-      options: ['planCredits', 'members', 'allowlist', 'billing']
-    }
-  }
+      options: ['planCredits', 'members', 'allowlist', 'billing'],
+    },
+  },
 }
 
 export default meta
@@ -57,7 +57,7 @@ const teamSubscription: SubscriptionInfo = {
   endDate: null,
   isCancelled: false,
   hasFunds: true,
-  agentHasFunds: true
+  agentHasFunds: true,
 }
 
 const funded = teamSubscription
@@ -65,13 +65,13 @@ const exhausted: SubscriptionInfo = { ...teamSubscription, hasFunds: false }
 const canceled: SubscriptionInfo = {
   ...teamSubscription,
   isCancelled: true,
-  endDate: PLAN_END_DATE
+  endDate: PLAN_END_DATE,
 }
 
 const owner: Partial<WorkspaceUIMockState> = {}
 const member: Partial<WorkspaceUIMockState> = {
   canManageSubscription: false,
-  canManageSubscriptionLifecycle: false
+  canManageSubscriptionLifecycle: false,
 }
 
 function story(
@@ -81,14 +81,14 @@ function story(
     canTopUp?: boolean
     canSubscribeSelfServe?: boolean
     canOpenPlans?: boolean
-  } = {}
+  } = {},
 ): Story {
   const canManageSubscription = workspace.canManageSubscription ?? true
   const served = {
     canTopUp: true,
     canSubscribeSelfServe: false,
     canOpenPlans: canManageSubscription,
-    ...capabilities
+    ...capabilities,
   }
   return {
     beforeEach() {
@@ -96,16 +96,16 @@ function story(
       setBillingContextMock({ isTeamPlan: true, ...billing })
       setBillingNoticePlanMock({
         isTeamPlan: billing.isTeamPlan ?? true,
-        ...billing.subscription
+        ...billing.subscription,
       })
       setWorkspaceUIMock(workspace)
       setBillingCapabilitiesMock({
         canManageSubscription,
-        canOpenPlans: served.canOpenPlans
+        canOpenPlans: served.canOpenPlans,
       })
       setCanTopUpMock(served.canTopUp)
       setCanSubscribeSelfServeMock(served.canSubscribeSelfServe)
-    }
+    },
   }
 }
 
@@ -119,9 +119,9 @@ export const PausedOwner: Story = story(
     subscription: funded,
     canAccessSubscriptionFeatures: false,
     billingStatus: 'paused',
-    subscriptionStatus: 'active'
+    subscriptionStatus: 'active',
   },
-  owner
+  owner,
 )
 
 /** Members get an admin-directed notice and no action. */
@@ -130,10 +130,10 @@ export const PausedMember: Story = story(
     subscription: funded,
     canAccessSubscriptionFeatures: false,
     billingStatus: 'paused',
-    subscriptionStatus: 'active'
+    subscriptionStatus: 'active',
   },
   member,
-  { canTopUp: false }
+  { canTopUp: false },
 )
 
 /**
@@ -146,9 +146,9 @@ export const PaymentDeclined: Story = story(
     canAccessSubscriptionFeatures: false,
     billingStatus: 'payment_failed',
     subscriptionStatus: 'active',
-    renewalDate: RENEWAL_DATE
+    renewalDate: RENEWAL_DATE,
   },
-  owner
+  owner,
 )
 
 /** Payment declined before a renewal date is known. */
@@ -157,9 +157,9 @@ export const PaymentDeclinedNoDate: Story = story(
     subscription: funded,
     canAccessSubscriptionFeatures: false,
     billingStatus: 'payment_failed',
-    subscriptionStatus: 'active'
+    subscriptionStatus: 'active',
   },
-  owner
+  owner,
 )
 
 /** Shared team credits exhausted. Session-dismissible. */
@@ -169,9 +169,9 @@ export const OutOfCreditsOwner: Story = story(
     canAccessSubscriptionFeatures: true,
     billingStatus: 'paid',
     subscriptionStatus: 'active',
-    renewalDate: RENEWAL_DATE
+    renewalDate: RENEWAL_DATE,
   },
-  owner
+  owner,
 )
 
 /** Members can't top up, so they get contact-admin copy and no Add credits. */
@@ -181,10 +181,10 @@ export const OutOfCreditsMember: Story = story(
     canAccessSubscriptionFeatures: true,
     billingStatus: 'paid',
     subscriptionStatus: 'active',
-    renewalDate: RENEWAL_DATE
+    renewalDate: RENEWAL_DATE,
   },
   member,
-  { canTopUp: false }
+  { canTopUp: false },
 )
 
 /** Canceled but still active until the period end. Informational. */
@@ -193,9 +193,9 @@ export const EndingOwner: Story = story(
     subscription: canceled,
     canAccessSubscriptionFeatures: true,
     billingStatus: 'paid',
-    subscriptionStatus: 'canceled'
+    subscriptionStatus: 'canceled',
   },
-  owner
+  owner,
 )
 
 /** Members see the end date without an action. */
@@ -204,10 +204,10 @@ export const EndingMember: Story = story(
     subscription: canceled,
     canAccessSubscriptionFeatures: true,
     billingStatus: 'paid',
-    subscriptionStatus: 'canceled'
+    subscriptionStatus: 'canceled',
   },
   member,
-  { canTopUp: false }
+  { canTopUp: false },
 )
 
 export const EndingPromotedOwner: Story = story(
@@ -215,9 +215,9 @@ export const EndingPromotedOwner: Story = story(
     subscription: canceled,
     canAccessSubscriptionFeatures: true,
     billingStatus: 'paid',
-    subscriptionStatus: 'canceled'
+    subscriptionStatus: 'canceled',
   },
-  { canManageSubscriptionLifecycle: true }
+  { canManageSubscriptionLifecycle: true },
 )
 
 /** A plan change is scheduled for the next period. Informational. */
@@ -228,14 +228,14 @@ export const PlanChangeOwner: Story = story(
       scheduledChange: {
         plan_slug: 'enterprise-monthly',
         effective_at: PLAN_END_DATE,
-        team_credit_stop: null
-      }
+        team_credit_stop: null,
+      },
     },
     canAccessSubscriptionFeatures: true,
     billingStatus: 'paid',
-    subscriptionStatus: 'active'
+    subscriptionStatus: 'active',
   },
-  owner
+  owner,
 )
 
 const TEN_DAYS_MS = 10 * 24 * 60 * 60 * 1000
@@ -245,12 +245,12 @@ const enterpriseEnding: Partial<BillingContextMockState> = {
   subscription: {
     ...canceled,
     tier: 'ENTERPRISE',
-    endDate: new Date(Date.now() + TEN_DAYS_MS).toISOString()
+    endDate: new Date(Date.now() + TEN_DAYS_MS).toISOString(),
   },
   isTeamPlan: false,
   canAccessSubscriptionFeatures: true,
   billingStatus: 'paid',
-  subscriptionStatus: 'canceled'
+  subscriptionStatus: 'canceled',
 }
 
 export const EndingEnterpriseOwner: Story = story(enterpriseEnding, owner)
@@ -262,24 +262,24 @@ const endedTeam: Partial<BillingContextMockState> = {
     ...canceled,
     tier: 'PRO',
     hasFunds: false,
-    endDate: '2026-09-12T12:00:00Z'
+    endDate: '2026-09-12T12:00:00Z',
   },
   canAccessSubscriptionFeatures: false,
   billingStatus: 'inactive',
-  subscriptionStatus: 'ended'
+  subscriptionStatus: 'ended',
 }
 
 /** The plan is over. Ships without the billing control flag. */
 export const PlanEndedOwner: Story = story(endedTeam, owner)
 
 export const PlanEndedMember: Story = story(endedTeam, member, {
-  canTopUp: false
+  canTopUp: false,
 })
 
 const endedEnterprise: Partial<BillingContextMockState> = {
   ...endedTeam,
   subscription: { ...endedTeam.subscription!, tier: 'ENTERPRISE' },
-  isTeamPlan: false
+  isTeamPlan: false,
 }
 
 export const PlanEndedEnterpriseOwner: Story = story(endedEnterprise, owner)
@@ -287,17 +287,17 @@ export const PlanEndedEnterpriseOwner: Story = story(endedEnterprise, owner)
 export const PlanEndedEnterpriseMember: Story = story(endedEnterprise, member)
 
 const personalOwner: Partial<WorkspaceUIMockState> = {
-  workspaceType: 'personal'
+  workspaceType: 'personal',
 }
 
 function personalPlan(
   subscription: SubscriptionInfo,
-  billing: Partial<BillingContextMockState>
+  billing: Partial<BillingContextMockState>,
 ): Partial<BillingContextMockState> {
   return {
     ...billing,
     subscription: { ...subscription, tier: 'PRO', planSlug: 'pro-monthly' },
-    isTeamPlan: false
+    isTeamPlan: false,
   }
 }
 
@@ -307,18 +307,18 @@ export const OutOfCreditsPersonal: Story = story(
     canAccessSubscriptionFeatures: true,
     billingStatus: 'paid',
     subscriptionStatus: 'active',
-    renewalDate: RENEWAL_DATE
+    renewalDate: RENEWAL_DATE,
   }),
-  personalOwner
+  personalOwner,
 )
 
 export const EndingPersonal: Story = story(
   personalPlan(canceled, {
     canAccessSubscriptionFeatures: true,
     billingStatus: 'paid',
-    subscriptionStatus: 'canceled'
+    subscriptionStatus: 'canceled',
   }),
-  personalOwner
+  personalOwner,
 )
 
 /** Resubscribe opens the pricing table on Personal plans. */
@@ -326,7 +326,7 @@ export const PlanEndedPersonal: Story = story(
   personalPlan(endedTeam.subscription!, {
     canAccessSubscriptionFeatures: false,
     billingStatus: 'inactive',
-    subscriptionStatus: 'ended'
+    subscriptionStatus: 'ended',
   }),
-  personalOwner
+  personalOwner,
 )

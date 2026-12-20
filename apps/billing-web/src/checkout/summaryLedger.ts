@@ -1,4 +1,5 @@
 import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
+import { requiresSubscriptionTax } from './subscriptionTax'
 import { formatQuoteMoney } from '@comfyorg/account-ui/billing/checkout'
 
 import { longDate, monthDay } from '@/checkout/longDate'
@@ -67,6 +68,7 @@ export interface SummaryLedger {
   readonly subtotal?: string
   /** Credit already on the account that the server applied to today's charge. */
   readonly balance?: DiscountRow
+  readonly tax?: string
   readonly chips: readonly PromoChip[]
   /** Codes apply to a charge made today, so only those families take one. */
   readonly acceptsPromo: boolean
@@ -84,7 +86,7 @@ type FamilyLedger = Omit<SummaryLedger, keyof DiscountSlots>
 type Translate = (
   key: string,
   named: Record<string, unknown>,
-  plural?: number
+  plural?: number,
 ) => string
 type Duration = SubscriptionPreview['new_plan']['duration']
 type Plan = SubscriptionPreview['new_plan']
@@ -108,7 +110,7 @@ const BY_DURATION = {
     perPeriod: `${S}.credits.perMonth`,
     refillAfter: `${S}.credits.refillMonthlyAfter`,
     refillsTo: `${S}.item.refillsMonthly`,
-    startsOn: `${S}.item.startsMonthly`
+    startsOn: `${S}.item.startsMonthly`,
   },
   ANNUAL: {
     cadence: `${S}.cadence.yearly`,
@@ -118,22 +120,22 @@ const BY_DURATION = {
     perPeriod: `${S}.credits.perYear`,
     refillAfter: `${S}.credits.refillYearlyAfter`,
     refillsTo: `${S}.item.refillsYearly`,
-    startsOn: `${S}.item.startsYearly`
-  }
+    startsOn: `${S}.item.startsYearly`,
+  },
 } as const satisfies Record<Duration, Record<string, string>>
 
 /** Drops `.00` from whole amounts and keeps real cents: $700, $32.50. */
 export function formatHeadlineMoney(
   cents: number,
   currency: string,
-  locale: string
+  locale: string,
 ): string {
   const digits = cents % 100 === 0 ? 0 : 2
   return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency: currency.toUpperCase(),
     minimumFractionDigits: digits,
-    maximumFractionDigits: digits
+    maximumFractionDigits: digits,
   }).format(cents / 100)
 }
 
@@ -147,7 +149,7 @@ function planLabeller({ t, tierName }: Pick<LedgerContext, 't' | 'tierName'>) {
     cadenceShown
       ? t(`${S}.planWithCadence`, {
           tier: tierName(plan.tier),
-          cadence: t(BY_DURATION[plan.duration].cadence, {})
+          cadence: t(BY_DURATION[plan.duration].cadence, {}),
         })
       : t('checkout.fullPage.planName', { tier: tierName(plan.tier) })
 }
@@ -178,6 +180,7 @@ function readQuote(quote: SubscriptionPreview, context: LedgerContext) {
       : new Intl.NumberFormat(locale).format(count)
 
   return {
+    automaticTax: requiresSubscriptionTax(quote),
     quote,
     t,
     tierName,
@@ -215,12 +218,12 @@ function readQuote(quote: SubscriptionPreview, context: LedgerContext) {
      * inside the item's amount, so it never does.
      */
     promotions: (quote.discounts ?? []).filter(
-      (discount) => discount.kind === 'promotion'
+      (discount) => discount.kind === 'promotion',
     ),
     shared: {
       eyebrow: eyebrowOf(action, context),
-      total: money(dueCents)
-    }
+      total: money(dueCents),
+    },
   } as const
 }
 
@@ -232,7 +235,7 @@ function renewalLine(r: QuoteReading): string {
     ? r.t(`${S}.trailing.renewsAtAmount`, { amount })
     : r.t(`${S}.trailing.renewsAt`, {
         amount,
-        date: r.date(r.quote.renewal_at)
+        date: r.date(r.quote.renewal_at),
       })
 }
 
@@ -252,10 +255,12 @@ function refillsToLine({ t, byNew, creditsNextPeriod }: QuoteReading) {
 function moneyItems(
   r: QuoteReading,
   netCents: number,
-  rows: readonly LedgerRow[]
+  rows: readonly LedgerRow[],
 ): readonly LedgerRow[] {
   const itemized =
-    r.promotions.length > 0 || r.quote.balance_applied_cents !== undefined
+    r.promotions.length > 0 ||
+    r.quote.balance_applied_cents !== undefined ||
+    r.automaticTax
   return netCents === r.dueCents || itemized ? rows : []
 }
 
@@ -268,23 +273,23 @@ function scheduledLedger(r: QuoteReading): FamilyLedger {
     headline: {
       amount: r.headlineMoney(r.recurringCents),
       currency: r.currency,
-      rate: r.t(r.byNew.rate, {})
+      rate: r.t(r.byNew.rate, {}),
     },
     credits:
       r.creditsNextPeriod === undefined
         ? undefined
         : {
             count: r.creditsNextPeriod,
-            qualifier: r.t(r.byNew.refillAfter, { date: startsAt })
+            qualifier: r.t(r.byNew.refillAfter, { date: startsAt }),
           },
     items: [
       {
         label: r.plan,
         amount: r.t(r.byNew.itemRate, { amount: r.money(r.recurringCents) }),
-        sublines: [r.t(r.byNew.startsOn, { date: startsAt })]
-      }
+        sublines: [r.t(r.byNew.startsOn, { date: startsAt })],
+      },
     ],
-    trailing: current === undefined ? [] : [keptPlanLine(r, current, startsAt)]
+    trailing: current === undefined ? [] : [keptPlanLine(r, current, startsAt)],
   }
 }
 
@@ -292,7 +297,7 @@ function scheduledLedger(r: QuoteReading): FamilyLedger {
 export function namedPlan(
   context: Pick<LedgerContext, 't' | 'tierName'>,
   plan: Pick<Plan, 'tier' | 'duration'>,
-  cadenceShown: boolean
+  cadenceShown: boolean,
 ): string {
   return cadenceShown
     ? planLabeller(context)(plan, true)
@@ -307,16 +312,16 @@ function keptPlanLine(r: QuoteReading, current: Plan, until: string): string {
   const plan = namedPlan(
     r,
     current,
-    r.cadenceChanges || current.duration === 'ANNUAL'
+    r.cadenceChanges || current.duration === 'ANNUAL',
   )
   if (!r.commitChange)
     return r.t(`${S}.trailing.keepUntil`, { plan, date: until })
   return r.t(`${S}.trailing.keepCommitmentUntil`, {
     plan,
     rate: r.t(BY_DURATION[current.duration].itemRate, {
-      amount: r.money(current.seat_summary.total_cost_cents)
+      amount: r.money(current.seat_summary.total_cost_cents),
     }),
-    date: until
+    date: until,
   })
 }
 
@@ -330,8 +335,8 @@ function grantedToday(r: QuoteReading): SummaryLedger['credits'] {
       expiresAt === undefined
         ? r.t(`${S}.credits.addedToday`, {})
         : r.t(`${S}.credits.addedTodayExpire`, {
-            date: r.monthDay(expiresAt)
-          })
+            date: r.monthDay(expiresAt),
+          }),
   }
 }
 
@@ -343,8 +348,8 @@ function commitmentNamed(r: QuoteReading, plan: Plan): string {
   return r.t(`${S}.planAtRate`, {
     tier: r.tierName(plan.tier),
     rate: r.t(BY_DURATION[plan.duration].itemRate, {
-      amount: r.headlineMoney(plan.seat_summary.total_cost_cents)
-    })
+      amount: r.headlineMoney(plan.seat_summary.total_cost_cents),
+    }),
   })
 }
 
@@ -361,7 +366,7 @@ function netProrationLine(r: QuoteReading): string {
     return r.t(`${S}.item.remainingTimeBetween`, prorationSides(r))
   return r.t(`${S}.item.remainingTime`, {
     plan: r.tierName(r.next.tier),
-    current: r.tierName(r.current?.tier ?? r.next.tier)
+    current: r.tierName(r.current?.tier ?? r.next.tier),
   })
 }
 
@@ -378,22 +383,22 @@ function proratedItems(r: QuoteReading): LedgerRow[] {
       {
         label: r.t(`${S}.item.prorated`, { plan: r.plan }),
         amount: r.money(r.itemCents),
-        sublines: [netProrationLine(r), ...refillsToLine(r)]
-      }
+        sublines: [netProrationLine(r), ...refillsToLine(r)],
+      },
     ]
   const sides = prorationSides(r)
   return [
     {
       label: r.t(`${S}.item.remainingTimeOn`, { plan: sides.plan }),
       amount: r.money(remainingCents),
-      sublines: refillsToLine(r)
+      sublines: refillsToLine(r),
     },
     {
       label: r.t(`${S}.item.unusedTimeOn`, { plan: sides.current }),
       amount: deduction(r, unusedCents),
       sublines: [],
-      credit: true
-    }
+      credit: true,
+    },
   ]
 }
 
@@ -407,8 +412,8 @@ function proratedLedger(r: QuoteReading): FamilyLedger {
     trailing: [
       r.t(`${S}.trailing.creditsKept`, {}),
       renewalLine(r),
-      ...zeroDueLine(r)
-    ]
+      ...zeroDueLine(r),
+    ],
   }
 }
 
@@ -424,8 +429,8 @@ function chargeNowCredits(r: QuoteReading): SummaryLedger['credits'] {
     count: r.creditsToday,
     qualifier: r.t(
       r.cadenceChanges ? `${S}.credits.bare` : r.byNew.perPeriod,
-      {}
-    )
+      {},
+    ),
   }
 }
 
@@ -448,10 +453,10 @@ function chargeNowTrailing(r: QuoteReading): string[] {
       ? []
       : [
           r.t(`${S}.trailing.creditsOverlap`, {
-            date: r.date(overlapUntil)
-          })
+            date: r.date(overlapUntil),
+          }),
         ]),
-    ...zeroDueLine(r)
+    ...zeroDueLine(r),
   ]
 }
 
@@ -463,7 +468,7 @@ function zeroDueLine(r: QuoteReading): string[] {
   return [
     renewsAt === undefined
       ? r.t(`${S}.trailing.zeroDueUndated`, { amount })
-      : r.t(`${S}.trailing.zeroDue`, { amount, date: r.date(renewsAt) })
+      : r.t(`${S}.trailing.zeroDue`, { amount, date: r.date(renewsAt) }),
   ]
 }
 
@@ -487,8 +492,8 @@ function rateLineOf(r: QuoteReading): RateLine {
           comparedRate: {
             keypath: `${S}.item.comparedYearlyMonthly`,
             amount,
-            listAmount: r.headlineMoney(listCents)
-          }
+            listAmount: r.headlineMoney(listCents),
+          },
         }
   }
   const listCents = r.next.list_price_cents
@@ -498,15 +503,15 @@ function rateLineOf(r: QuoteReading): RateLine {
         comparedRate: {
           keypath: r.byNew.comparedRate,
           amount: r.headlineMoney(r.next.price_cents),
-          listAmount: r.headlineMoney(listCents)
-        }
+          listAmount: r.headlineMoney(listCents),
+        },
       }
 }
 
 function cadenceLineOf(r: QuoteReading): string {
   return r.next.duration === 'MONTHLY'
     ? r.t(`${S}.item.billedMonthly`, {
-        amount: r.headlineMoney(r.next.seat_summary.total_cost_cents)
+        amount: r.headlineMoney(r.next.seat_summary.total_cost_cents),
       })
     : r.t(`${S}.item.billedYearly`, {})
 }
@@ -526,10 +531,10 @@ function chargeNowLedger(r: QuoteReading): FamilyLedger {
         amount: r.money(r.itemCents),
         ...('comparedRate' in rateLine
           ? { comparedRate: rateLine.comparedRate, sublines: refills }
-          : { sublines: [rateLine.subline, ...refills] })
-      }
+          : { sublines: [rateLine.subline, ...refills] }),
+      },
     ]),
-    trailing: chargeNowTrailing(r)
+    trailing: chargeNowTrailing(r),
   }
 }
 
@@ -542,11 +547,33 @@ function chargeNowLedger(r: QuoteReading): FamilyLedger {
  */
 export function buildSummaryLedger(
   quote: SubscriptionPreview,
-  context: LedgerContext
+  context: LedgerContext,
+  taxQuoteReady = true,
 ): SummaryLedger {
   const reading = readQuote(quote, context)
   const ledger = familyLedger(reading)
-  return { ...ledger, ...discountSlots(reading, ledger.items.length) }
+  const discounts = discountSlots(reading, ledger.items.length)
+  if (!reading.automaticTax) return { ...ledger, ...discounts }
+  const summary = {
+    ...ledger,
+    ...discounts,
+    headline: {
+      amount: reading.headlineMoney(reading.next.seat_summary.total_cost_cents),
+      currency: reading.currency,
+      rate: reading.t(reading.byNew.rate, {}),
+    },
+  }
+  if (taxQuoteReady && quote.tax_cents !== undefined)
+    return { ...summary, tax: reading.money(quote.tax_cents) }
+
+  const pending = context.t(`${S}.taxPending`, {})
+  const { balance: _balance, ...pendingSummary } = summary
+  return {
+    ...pendingSummary,
+    tax: pending,
+    total: pending,
+    trailing: [],
+  }
 }
 
 function familyLedger(r: QuoteReading): FamilyLedger {
@@ -599,7 +626,7 @@ const TERM_LINE = {
     months === undefined
       ? undefined
       : t(`${S}.discount.forMonths`, { count: months }, months),
-  ongoing: () => undefined
+  ongoing: () => undefined,
 } satisfies Record<
   DiscountTerm,
   (t: Translate, months: number | undefined) => string | undefined
@@ -608,7 +635,7 @@ const TERM_LINE = {
 export function discountRow(
   format: DeductionFormat,
   discount: Pick<Discount, 'name' | 'term' | 'duration_in_months'>,
-  amountCents: number | undefined
+  amountCents: number | undefined,
 ): DiscountRow {
   const subline =
     discount.term === undefined
@@ -619,18 +646,18 @@ export function discountRow(
     ...(amountCents === undefined
       ? {}
       : { amount: deduction(format, amountCents) }),
-    ...(subline === undefined ? {} : { subline })
+    ...(subline === undefined ? {} : { subline }),
   }
 }
 
 export function balanceRow(
   format: DeductionFormat,
-  cents: number
+  cents: number,
 ): DiscountRow {
   return {
     label: format.t(`${S}.balance.label`, {}),
     amount: deduction(format, cents),
-    subline: format.t(`${S}.balance.subline`, {})
+    subline: format.t(`${S}.balance.subline`, {}),
   }
 }
 
@@ -642,7 +669,7 @@ export function balanceRow(
 function subtotalOf(
   r: QuoteReading,
   moneyRows: number,
-  discountRows: number
+  discountRows: number,
 ): string | undefined {
   const cents = r.quote.subtotal_cents
   if (cents === undefined || moneyRows < 2 || discountRows === 0)
@@ -659,16 +686,26 @@ function subtotalOf(
 function discountSlots(r: QuoteReading, moneyRows: number): DiscountSlots {
   const enteredCode = r.quote.promotion_code?.toUpperCase()
   const held = r.promotions.filter(
-    (discount) => discount.code.toUpperCase() !== enteredCode
+    (discount) => discount.code.toUpperCase() !== enteredCode,
   )
-  const subtotal = subtotalOf(r, moneyRows, r.promotions.length)
+  const discounts = r.automaticTax ? (r.quote.discounts ?? []) : r.promotions
+  const subtotal =
+    r.automaticTax && r.quote.subtotal_cents !== undefined
+      ? r.money(r.quote.subtotal_cents)
+      : subtotalOf(r, moneyRows, discounts.length)
   const format = { t: r.t, money: r.money }
   const balanceCents = r.quote.balance_applied_cents
   const balance =
     balanceCents === undefined ? undefined : balanceRow(format, balanceCents)
   return {
-    discounts: r.promotions.map((discount) =>
-      discountRow(format, discount, discount.amount_off_cents)
+    discounts: discounts.map((discount) =>
+      discountRow(
+        format,
+        discount.kind === 'plan' && !discount.name
+          ? { ...discount, name: r.t('checkout.preview.discount.plan', {}) }
+          : discount,
+        discount.amount_off_cents,
+      ),
     ),
     ...(subtotal === undefined ? {} : { subtotal }),
     ...(balance === undefined ? {} : { balance }),
@@ -676,8 +713,8 @@ function discountSlots(r: QuoteReading, moneyRows: number): DiscountSlots {
       ...held.map(({ code }) => ({ code, removable: false })),
       ...(r.quote.promotion_code === undefined
         ? []
-        : [{ code: r.quote.promotion_code, removable: true }])
+        : [{ code: r.quote.promotion_code, removable: true }]),
     ],
-    acceptsPromo: acceptsPromoCode(r.quote)
+    acceptsPromo: acceptsPromoCode(r.quote),
   }
 }

@@ -230,7 +230,7 @@
                             nodeBookmarkStore.isBookmarked(node.data)
                               ? 'pi pi-bookmark-fill'
                               : 'pi pi-bookmark',
-                            'size-3.5'
+                            'size-3.5',
                           )
                         "
                       />
@@ -272,7 +272,7 @@ import {
   nextTick,
   onMounted,
   onUnmounted,
-  ref
+  ref,
 } from 'vue'
 
 import SearchFilterChip from '@/components/common/SearchFilterChip.vue'
@@ -297,7 +297,7 @@ import { useLitegraphService } from '@/services/litegraphService'
 import {
   DEFAULT_GROUPING_ID,
   DEFAULT_SORTING_ID,
-  nodeOrganizationService
+  nodeOrganizationService,
 } from '@/services/nodeOrganizationService'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
@@ -307,10 +307,10 @@ import { useSubgraphStore } from '@/stores/subgraphStore'
 import { useNodeHelpStore } from '@/stores/workspace/nodeHelpStore'
 import type {
   GroupingStrategyId,
-  SortingStrategyId
+  SortingStrategyId,
 } from '@/types/nodeOrganizationTypes'
 import type { TreeExplorerNode, TreeNode } from '@/types/treeExplorerTypes'
-import type { OptionFilterWithValue } from '@/utils/rankedSearch'
+import type { OptionFilterWithValue } from '@/platform/searchRanking/rankedSearch'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import NodeBookmarkTreeExplorer from './nodeLibrary/NodeBookmarkTreeExplorer.vue'
@@ -336,11 +336,11 @@ onMounted(() => {
 
 const selectedGroupingId = useSafeLocalStorage<GroupingStrategyId>(
   'Comfy.NodeLibrary.GroupBy',
-  DEFAULT_GROUPING_ID
+  DEFAULT_GROUPING_ID,
 )
 const selectedSortingId = useSafeLocalStorage<SortingStrategyId>(
   'Comfy.NodeLibrary.SortBy',
-  DEFAULT_SORTING_ID
+  DEFAULT_SORTING_ID,
 )
 
 const searchQuery = ref<string>('')
@@ -353,7 +353,7 @@ onUnmounted(closeHelp)
 function openNodeHelp(nodeDef: ComfyNodeDefImpl) {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'node_library_help_button',
-    element_group: 'node_library'
+    element_group: 'node_library',
   })
   openHelp(nodeDef)
 }
@@ -362,22 +362,22 @@ const groupingOptions = computed(() =>
   nodeOrganizationService.getGroupingStrategies().map((strategy) => ({
     id: strategy.id,
     label: strategy.label,
-    icon: strategy.icon
-  }))
+    icon: strategy.icon,
+  })),
 )
 const sortingOptions = computed(() =>
   nodeOrganizationService.getSortingStrategies().map((strategy) => ({
     id: strategy.id,
     label: strategy.label,
-    icon: strategy.icon
-  }))
+    icon: strategy.icon,
+  })),
 )
 
 const selectedGroupingIcon = computed(() =>
-  nodeOrganizationService.getGroupingIcon(selectedGroupingId.value)
+  nodeOrganizationService.getGroupingIcon(selectedGroupingId.value),
 )
 const selectedSortingIcon = computed(() =>
-  nodeOrganizationService.getSortingIcon(selectedSortingId.value)
+  nodeOrganizationService.getSortingIcon(selectedSortingId.value),
 )
 
 const selectGrouping = (groupingId: string) => {
@@ -402,13 +402,13 @@ const root = computed(() => {
   // Use the service to organize nodes
   return nodeOrganizationService.organizeNodes(nodes, {
     groupBy: selectedGroupingId.value,
-    sortBy: selectedSortingId.value
+    sortBy: selectedSortingId.value,
   })
 })
 
 const renderedRoot = computed<TreeExplorerNode<ComfyNodeDefImpl>>(() => {
   const fillNodeInfo = (
-    node: TreeNode<ComfyNodeDefImpl>
+    node: TreeNode<ComfyNodeDefImpl>,
   ): TreeExplorerNode<ComfyNodeDefImpl> => {
     const children = node.children?.map(fillNodeInfo)
 
@@ -432,7 +432,7 @@ const renderedRoot = computed<TreeExplorerNode<ComfyNodeDefImpl>>(() => {
         const nodeDef = this.data
         if (this.leaf && nodeDef) {
           withNodeAddSource('sidebar_drag', () =>
-            useLitegraphService().addNodeOnGraph(nodeDef)
+            useLitegraphService().addNodeOnGraph(nodeDef),
           )
         } else {
           toggleNodeOnEvent(e, this)
@@ -444,9 +444,9 @@ const renderedRoot = computed<TreeExplorerNode<ComfyNodeDefImpl>>(() => {
         ? {
             async handleDelete() {
               if (this.data) await subgraphStore.deleteBlueprint(this.data.name)
-            }
+            },
           }
-        : {})
+        : {}),
     }
   }
   return fillNodeInfo(root.value)
@@ -471,11 +471,11 @@ const handleSearch = async (query: string) => {
     query,
     f,
     {
-      limit: 64
+      limit: 64,
     },
     {
-      matchWildcards: false
-    }
+      matchWildcards: false,
+    },
   )
 
   await nextTick()
@@ -486,14 +486,14 @@ const handleSearch = async (query: string) => {
 }
 
 const onAddFilter = async (
-  filterAndValue: OptionFilterWithValue<ComfyNodeDefImpl, string>
+  filterAndValue: OptionFilterWithValue<ComfyNodeDefImpl, string>,
 ) => {
   filters.value.push({
     filter: filterAndValue,
     badge: filterAndValue.filterDef.invokeSequence.toUpperCase(),
     badgeClass: filterAndValue.filterDef.invokeSequence + '-badge',
     text: filterAndValue.value,
-    id: +new Date()
+    id: +new Date(),
   })
 
   await handleSearch(searchQuery.value)
@@ -502,7 +502,7 @@ const onAddFilter = async (
 const onRemoveFilter = async (
   filterAndValue: SearchFilter & {
     filter: OptionFilterWithValue<ComfyNodeDefImpl, string>
-  }
+  },
 ) => {
   const index = filters.value.findIndex((f) => f === filterAndValue)
   if (index !== -1) {

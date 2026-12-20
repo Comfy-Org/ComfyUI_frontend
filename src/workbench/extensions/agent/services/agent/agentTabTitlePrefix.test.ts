@@ -6,7 +6,7 @@ import { useBrowserTabTitleStore } from '@/stores/browserTabTitleStore'
 
 import {
   holdAgentTabTitlePrefixUntil,
-  setAgentTabTitlePrefix
+  setAgentTabTitlePrefix,
 } from './agentTabTitlePrefix'
 
 describe('agentTabTitlePrefix', () => {
@@ -135,7 +135,7 @@ describe('agentTabTitlePrefix', () => {
       expect(reportError).toHaveBeenCalledWith(failure, {
         surface: 'agent',
         errorType: 'failure_setting_desktop_attention',
-        level: 'warning'
+        level: 'warning',
       })
     })
   })

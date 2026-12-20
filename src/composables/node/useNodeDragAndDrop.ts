@@ -17,7 +17,7 @@ function getLowercaseSuffix(filename: string): string | undefined {
 
 function getFetchedAssetFileName({
   filename,
-  display_name
+  display_name,
 }: ResultItem): string | undefined {
   if (!filename || !display_name) return filename
   const label = getPathDetails(display_name).fullFilename
@@ -44,7 +44,7 @@ export function describeDroppedOutput(item: DraggedAssetInfo): DroppedFileInfo {
   return {
     name,
     type: '',
-    kind: item.media_kind ?? getMediaTypeFromFilename(name)
+    kind: item.media_kind ?? getMediaTypeFromFilename(name),
   }
 }
 
@@ -56,7 +56,7 @@ interface DragAndDropOptions<T> {
   onDrop: DropHandler<T>
   onResultItemDrop?: (
     item: DraggedAssetInfo,
-    uploadFromUri: () => Promise<boolean>
+    uploadFromUri: () => Promise<boolean>,
   ) => void | Promise<void>
   fileFilter?: (file: DroppedFileInfo) => boolean
   onReject?: (files: File[]) => boolean
@@ -68,7 +68,7 @@ interface DragAndDropOptions<T> {
  */
 export const useNodeDragAndDrop = <T>(
   node: LGraphNode,
-  options: DragAndDropOptions<T>
+  options: DragAndDropOptions<T>,
 ) => {
   const { onDragOver, onDrop, fileFilter = () => true } = options
 

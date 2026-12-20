@@ -1,21 +1,21 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import {
   mockDeprecatedNodeReplacements,
   mockDynamicInputReplacements,
   mockNodeReplacements,
-  mockNodeReplacementsSingle
+  mockNodeReplacementsSingle,
 } from '@e2e/fixtures/data/nodeReplacements'
 import {
   loadWorkflowAndOpenErrorsTab,
-  openErrorsTab
+  openErrorsTab,
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import {
   getDeprecatedNodesGroup,
   getSwapNodesGroup,
-  setupNodeReplacement
+  setupNodeReplacement,
 } from '@e2e/fixtures/helpers/NodeReplacementHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { getInputNames } from '@e2e/fixtures/utils/nodeInputLinks'
@@ -24,12 +24,12 @@ import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
 const renderModes = [
   { name: 'vue nodes', vueNodesEnabled: true },
-  { name: 'litegraph', vueNodesEnabled: false }
+  { name: 'litegraph', vueNodesEnabled: false },
 ] as const
 
 test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
   test.use({
-    initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true }
+    initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
   })
 
   test.describe('Core equivalents', { tag: ['@vue-nodes', '@oss'] }, () => {
@@ -49,7 +49,7 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
             output_node: false,
             python_module: 'custom_nodes.comfyui-various',
             input: { required: { text: ['STRING', { multiline }] } },
-            output: ['STRING']
+            output: ['STRING'],
           }
         })
         await comfyPage.page.evaluate(async (defs) => {
@@ -60,7 +60,7 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
       })
 
       test('Replaces one installed node outside the selection and keeps its text and connection', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await test.step('Select two other nodes', async () => {
           await comfyPage.vueNodes.selectNodes(['2', '3'])
@@ -80,17 +80,17 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
               expect.objectContaining({
                 id: 1,
                 type: 'PrimitiveString',
-                widgets_values: ['A quiet forest']
+                widgets_values: ['A quiet forest'],
               }),
-              expect.objectContaining({ id: 2, type: 'JWString' })
-            ])
+              expect.objectContaining({ id: 2, type: 'JWString' }),
+            ]),
           )
           expect(saved.links).toEqual([[1, 1, 0, 4, 0, 'STRING']])
         })
       })
 
       test('Replaces only eligible selected nodes and undoes the batch in one step', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const { header } =
           await comfyPage.vueNodes.getFixtureByTitle('Concatenate Text')
@@ -108,30 +108,30 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
               expect.objectContaining({
                 id: 1,
                 type: 'PrimitiveString',
-                widgets_values: ['A quiet forest']
+                widgets_values: ['A quiet forest'],
               }),
               expect.objectContaining({
                 id: 2,
                 type: 'PrimitiveString',
-                widgets_values: ['Warm afternoon light']
+                widgets_values: ['Warm afternoon light'],
               }),
               expect.objectContaining({ id: 3, type: 'JWStringMultiline' }),
-              expect.objectContaining({ id: 4, type: 'StringConcatenate' })
-            ])
+              expect.objectContaining({ id: 4, type: 'StringConcatenate' }),
+            ]),
           )
         })
 
         await test.step('Undo restores both nodes in one step', async () => {
           await comfyPage.keyboard.undo()
           await expect(
-            comfyPage.vueNodes.getNodeByTitle(/^JWString$/)
+            comfyPage.vueNodes.getNodeByTitle(/^JWString$/),
           ).toHaveCount(2)
         })
 
         await test.step('The menu no longer offers replacement', async () => {
           await comfyPage.contextMenu.openForVueNode(header)
           await expect(
-            comfyPage.contextMenu.menuItem(replaceSelection)
+            comfyPage.contextMenu.menuItem(replaceSelection),
           ).toBeHidden()
           await expect(comfyPage.contextMenu.menuItem(replaceOne)).toBeHidden()
         })
@@ -147,13 +147,13 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
         {
           title: 'Replaces one missing type without changing the other',
           action: 'Replace Node',
-          remainingType: 'JWStringMultiline'
+          remainingType: 'JWStringMultiline',
         },
         {
           title: 'Replaces all eligible missing types',
           action: 'Replace All',
-          remainingType: 'PrimitiveStringMultiline'
-        }
+          remainingType: 'PrimitiveStringMultiline',
+        },
       ]) {
         test(title, async ({ comfyPage }) => {
           const swapGroup = getSwapNodesGroup(comfyPage.page)
@@ -176,19 +176,19 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
                 expect.objectContaining({
                   id: 1,
                   type: 'PrimitiveString',
-                  widgets_values: ['A quiet forest']
+                  widgets_values: ['A quiet forest'],
                 }),
                 expect.objectContaining({
                   id: 2,
                   type: 'PrimitiveString',
-                  widgets_values: ['Warm afternoon light']
+                  widgets_values: ['Warm afternoon light'],
                 }),
                 expect.objectContaining({
                   id: 3,
                   type: remainingType,
-                  widgets_values: ['Layered hills\nSoft shadows']
-                })
-              ])
+                  widgets_values: ['Layered hills\nSoft shadows'],
+                }),
+              ]),
             )
             expect(saved.links).toEqual([[1, 1, 0, 4, 0, 'STRING']])
           })
@@ -202,12 +202,12 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
       await setupNodeReplacement(comfyPage, mockNodeReplacementsSingle)
       await loadWorkflowAndOpenErrorsTab(
         comfyPage,
-        'missing/node_replacement_api'
+        'missing/node_replacement_api',
       )
     })
 
     test('SaveImage filename substitutions survive replacing an API placeholder', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const swapGroup = getSwapNodesGroup(comfyPage.page)
       await swapGroup.getByRole('button', { name: /replace node/i }).click()
@@ -216,7 +216,7 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
       await expect
         .poll(async () => {
           const prompt = await comfyPage.workflow.getExportedWorkflow({
-            api: true
+            api: true,
           })
           return prompt['2'].inputs.filename_prefix
         })
@@ -229,12 +229,12 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
       await setupNodeReplacement(comfyPage, mockDynamicInputReplacements)
       await loadWorkflowAndOpenErrorsTab(
         comfyPage,
-        'missing/node_replacement_dynamic'
+        'missing/node_replacement_dynamic',
       )
     })
 
     test('Replacing into Autogrow and DynamicCombo inputs keeps links and values', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const swapGroup = getSwapNodesGroup(comfyPage.page)
       await swapGroup
@@ -245,11 +245,11 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
       const prompt = await comfyPage.workflow.getExportedWorkflow({ api: true })
       expect(prompt['2']).toMatchObject({
         class_type: 'BatchImagesNode',
-        inputs: { 'images.image0': ['1', 0], 'images.image1': ['6', 0] }
+        inputs: { 'images.image0': ['1', 0], 'images.image1': ['6', 0] },
       })
       await expect
         .poll(() => getInputNames(comfyPage, '2', 'images.'), {
-          message: 'Autogrow should offer an empty slot after the moved links'
+          message: 'Autogrow should offer an empty slot after the moved links',
         })
         .toEqual(['images.image0', 'images.image1', 'images.image2'])
       expect(prompt['3']).toMatchObject({
@@ -258,12 +258,12 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
           input: ['2', 0],
           resize_type: 'scale by multiplier',
           'resize_type.multiplier': 1.5,
-          scale_method: 'lanczos'
-        }
+          scale_method: 'lanczos',
+        },
       })
       expect(prompt['5']).toMatchObject({
         class_type: 'ControlNetLoader',
-        inputs: { control_net_name: 't2iadapter_model.safetensors' }
+        inputs: { control_net_name: 't2iadapter_model.safetensors' },
       })
     })
   })
@@ -275,10 +275,10 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
     })
 
     test('Offers installed deprecated nodes for replacement without reporting an error', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await expect(
-        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
       ).toBeHidden()
       await openErrorsTab(comfyPage)
 
@@ -292,11 +292,11 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
       const prompt = await comfyPage.workflow.getExportedWorkflow({ api: true })
       expect(prompt['2']).toMatchObject({
         class_type: 'BatchImagesNode',
-        inputs: { 'images.image0': ['1', 0], 'images.image1': ['6', 0] }
+        inputs: { 'images.image0': ['1', 0], 'images.image1': ['6', 0] },
       })
       expect(prompt['4']).toMatchObject({
         class_type: 'SaveImage',
-        inputs: { images: ['2', 0] }
+        inputs: { images: ['2', 0] },
       })
     })
   })
@@ -311,50 +311,50 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
             await setupNodeReplacement(comfyPage, mockNodeReplacementsSingle)
             await loadWorkflowAndOpenErrorsTab(
               comfyPage,
-              'missing/node_replacement_simple'
+              'missing/node_replacement_simple',
             )
           })
 
           test('Swap Nodes group appears in errors tab for replaceable nodes', async ({
-            comfyPage
+            comfyPage,
           }) => {
             const swapGroup = getSwapNodesGroup(comfyPage.page)
             await expect(swapGroup).toBeVisible()
             await expect(
-              swapGroup.getByTestId(TestIds.dialogs.errorGroupDisplayMessage)
+              swapGroup.getByTestId(TestIds.dialogs.errorGroupDisplayMessage),
             ).toHaveText(/\S/)
             await expect(swapGroup).toContainText('E2E_OldSampler')
             await expect(
               swapGroup.getByRole('button', {
                 name: 'Replace All',
-                exact: true
-              })
+                exact: true,
+              }),
             ).toBeVisible()
           })
 
           test('Shows direct row label and locate action for a single replacement group', async ({
-            comfyPage
+            comfyPage,
           }) => {
             const swapGroup = getSwapNodesGroup(comfyPage.page)
             const rowLabel = swapGroup.getByRole('button', {
               name: 'E2E_OldSampler',
-              exact: true
+              exact: true,
             })
 
             await expect(rowLabel).toBeVisible()
             await expect(
               swapGroup.getByRole('button', {
                 name: 'Locate node on canvas',
-                exact: true
-              })
+                exact: true,
+              }),
             ).toBeVisible()
             await expect(
-              swapGroup.getByTestId(TestIds.dialogs.swapNodeGroupCount)
+              swapGroup.getByTestId(TestIds.dialogs.swapNodeGroupCount),
             ).toHaveCount(0)
 
             await comfyPage.canvasOps.pan(
               { x: -800, y: -800 },
-              { x: 200, y: 500 }
+              { x: 200, y: 500 },
             )
             const offsetBeforeLocate = await comfyPage.canvasOps.getOffset()
 
@@ -366,10 +366,10 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
           })
 
           test('Replace Node replaces a single group in-place', async ({
-            comfyPage
+            comfyPage,
           }) => {
             const before = await comfyPage.canvasOps.getNodeGeometry(
-              toNodeId(1)
+              toNodeId(1),
             )
             const swapGroup = getSwapNodesGroup(comfyPage.page)
             await swapGroup
@@ -380,7 +380,7 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
             const workflow = await comfyPage.workflow.getExportedWorkflow()
             expect(
               workflow.nodes,
-              'Node count should be unchanged after in-place replacement'
+              'Node count should be unchanged after in-place replacement',
             ).toHaveLength(2)
 
             const nodeTypes = workflow.nodes.map((n) => n.type)
@@ -390,22 +390,22 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
             const ksampler = workflow.nodes.find((n) => n.type === 'KSampler')
             expect(
               ksampler?.id,
-              'Replaced node should keep the original id'
+              'Replaced node should keep the original id',
             ).toBe(1)
             expect(ksampler?.pos).toEqual(before.pos)
             expect(ksampler?.size).toEqual(before.size)
 
             const linkFromReplacedToDecode = workflow.links?.find(
-              (l) => l[1] === 1 && l[3] === 2
+              (l) => l[1] === 1 && l[3] === 2,
             )
             expect(
               linkFromReplacedToDecode,
-              'Output link from replaced node to VAEDecode should be preserved'
+              'Output link from replaced node to VAEDecode should be preserved',
             ).toBeDefined()
           })
 
           test('Widget values are preserved after replacement', async ({
-            comfyPage
+            comfyPage,
           }) => {
             await getSwapNodesGroup(comfyPage.page)
               .getByRole('button', { name: /replace node/i })
@@ -423,25 +423,25 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
               7,
               'euler',
               'normal',
-              1
+              1,
             ])
 
             if (mode.vueNodesEnabled) {
               await expect(
-                comfyPage.vueNodes.getWidgetByName('KSampler', 'denoise')
+                comfyPage.vueNodes.getWidgetByName('KSampler', 'denoise'),
               ).toHaveValue(/^1(?:\.0+)?$/)
             }
           })
 
           test('Success toast is shown after replacement', async ({
-            comfyPage
+            comfyPage,
           }) => {
             await getSwapNodesGroup(comfyPage.page)
               .getByRole('button', { name: /replace node/i })
               .click()
 
             await expect(comfyPage.toast.visibleToasts.first()).toContainText(
-              /replaced|swapped/i
+              /replaced|swapped/i,
             )
           })
         })
@@ -451,21 +451,21 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
             await setupNodeReplacement(comfyPage, mockNodeReplacementsSingle)
             await loadWorkflowAndOpenErrorsTab(
               comfyPage,
-              'missing/node_replacement_same_type'
+              'missing/node_replacement_same_type',
             )
           })
 
           test('Groups same-type replacement rows behind the title disclosure', async ({
-            comfyPage
+            comfyPage,
           }) => {
             const swapGroup = getSwapNodesGroup(comfyPage.page)
             const countBadge = swapGroup.getByTestId(
-              TestIds.dialogs.swapNodeGroupCount
+              TestIds.dialogs.swapNodeGroupCount,
             )
             const childRows = swapGroup.getByRole('listitem')
             const expandButton = swapGroup.getByRole('button', {
               name: 'Expand E2E_OldSampler',
-              exact: true
+              exact: true,
             })
 
             await expect(expandButton).toBeVisible()
@@ -477,14 +477,14 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
             await expect(
               swapGroup.getByRole('button', {
                 name: 'E2E_OldSampler',
-                exact: true
-              })
+                exact: true,
+              }),
             ).toHaveCount(2)
 
             await swapGroup
               .getByRole('button', {
                 name: 'Collapse E2E_OldSampler',
-                exact: true
+                exact: true,
               })
               .click()
             await expect(childRows).toHaveCount(0)
@@ -496,12 +496,12 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
             await setupNodeReplacement(comfyPage, mockNodeReplacements)
             await loadWorkflowAndOpenErrorsTab(
               comfyPage,
-              'missing/node_replacement_multi'
+              'missing/node_replacement_multi',
             )
           })
 
           test('Replace All replaces all groups across multiple types', async ({
-            comfyPage
+            comfyPage,
           }) => {
             const swapGroup = getSwapNodesGroup(comfyPage.page)
             await expect(swapGroup).toBeVisible()
@@ -522,7 +522,7 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
           })
 
           test('Output connections are preserved across replacement with output mapping', async ({
-            comfyPage
+            comfyPage,
           }) => {
             await getSwapNodesGroup(comfyPage.page)
               .getByRole('button', { name: 'Replace All', exact: true })
@@ -532,15 +532,15 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
               (nodeId) =>
                 window.app!.graph.getNodeById(nodeId)?.outputs[0]?.links
                   ?.length ?? 0,
-              toNodeId(2)
+              toNodeId(2),
             )
             expect(
               replacedNodeOutputLinkCount,
-              'Replaced upscaler should still drive its downstream consumer'
+              'Replaced upscaler should still drive its downstream consumer',
             ).toBeGreaterThan(0)
           })
         })
-      }
+      },
     )
   }
 
@@ -552,7 +552,7 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
       await setupNodeReplacement(comfyPage, mockNodeReplacementsSingle)
       await loadWorkflowAndOpenErrorsTab(
         comfyPage,
-        'missing/node_replacement_simple'
+        'missing/node_replacement_simple',
       )
       await comfyPage.menu.topbar.setVueNodesEnabled(false)
       await comfyPage.nextFrame()
@@ -575,10 +575,10 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
           if (!box) return Number.POSITIVE_INFINITY
           return Math.max(
             Math.abs(box.x + box.width / 2 - draggedTitlePosition.x),
-            Math.abs(box.y + box.height / 2 - draggedTitlePosition.y)
+            Math.abs(box.y + box.height / 2 - draggedTitlePosition.y),
           )
         })
         .toBeLessThanOrEqual(2)
-    }
+    },
   )
 })

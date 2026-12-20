@@ -10,7 +10,7 @@ import type { WorkflowJSON04 } from '@comfyorg/graph-model/workflowSchema'
 
 import {
   convertRerouteNodes,
-  planRerouteNodeConversion
+  planRerouteNodeConversion,
 } from './rerouteNodeConversion'
 import type { RerouteNodeSkipReason } from './rerouteNodeConversion'
 
@@ -26,10 +26,10 @@ function readFixture(name: string): Workflow {
       path.resolve(
         __dirname,
         '../../utils/migration/__fixtures__/reroute/legacy',
-        name
+        name,
       ),
-      'utf-8'
-    )
+      'utf-8',
+    ),
   )
 }
 
@@ -70,7 +70,7 @@ function sourcesByTarget(workflow: Workflow) {
     while (nodeById(workflow, origin.id)?.type === 'Reroute') {
       const upstream = linkById(
         workflow,
-        nodeById(workflow, origin.id)?.inputs?.[0]?.link
+        nodeById(workflow, origin.id)?.inputs?.[0]?.link,
       )
       if (!upstream) break
       origin = { id: upstream[1], slot: upstream[2] }
@@ -84,7 +84,7 @@ function rerouteChain(workflow: Workflow, linkId: number): Point[] {
   const reroutes = workflow.extra?.reroutes ?? []
   const chain: Point[] = []
   let parentId = workflow.extra?.linkExtensions?.find(
-    ({ id }) => id === linkId
+    ({ id }) => id === linkId,
   )?.parentId
   while (parentId !== undefined) {
     const reroute = reroutes.find(({ id }) => id === parentId)
@@ -106,7 +106,7 @@ interface TestNode {
 function workflowOf(
   nodes: TestNode[],
   links: [number, number, number, number, number, string][],
-  extra: Workflow['extra'] = {}
+  extra: Workflow['extra'] = {},
 ): Workflow {
   return {
     last_node_id: 100,
@@ -124,20 +124,20 @@ function workflowOf(
         inputs: inputs.map(([type, link], index) => ({
           name: `in${index}`,
           type,
-          link
+          link,
         })),
         outputs: outputs.map(([type, links], index) => ({
           name: `out${index}`,
           type,
-          links
-        }))
-      })
+          links,
+        })),
+      }),
     ),
     links,
     groups: [],
     config: {},
     extra,
-    version: 0.4
+    version: 0.4,
   }
 }
 
@@ -148,7 +148,7 @@ describe('Reroute node conversion', () => {
     {
       name: 'floating_branch.json',
       converted: 2,
-      skipped: [{ id: 34, reason: 'noOutput' }]
+      skipped: [{ id: 34, reason: 'noOutput' }],
     },
     {
       name: 'floating.json',
@@ -159,9 +159,9 @@ describe('Reroute node conversion', () => {
         { id: 28, reason: 'noOutput' },
         { id: 30, reason: 'noOutput' },
         { id: 29, reason: 'noOutput' },
-        { id: 31, reason: 'noInput' }
-      ]
-    }
+        { id: 31, reason: 'noInput' },
+      ],
+    },
   ])(
     'keeps every connection of $name and round-trips the result',
     ({ name, converted, skipped }) => {
@@ -175,19 +175,19 @@ describe('Reroute node conversion', () => {
       expect(
         result.plan.skipped.map(({ node, reason }) => ({
           id: Number(node.id),
-          reason
-        }))
+          reason,
+        })),
       ).toEqual(skipped)
       expect(sourcesByTarget(after)).toEqual(sourcesByTarget(before))
       const remaining = after.nodes
         .filter((node) => node.type === 'Reroute')
         .map((node) => Number(node.id))
       expect(remaining).toEqual(
-        expect.arrayContaining(skipped.map(({ id }) => id))
+        expect.arrayContaining(skipped.map(({ id }) => id)),
       )
       expect(remaining).toHaveLength(skipped.length)
       expect({ ...serialize(loadGraph(after)), id: after.id }).toEqual(after)
-    }
+    },
   )
 
   it('places link reroutes at the converted node centres in chain order', () => {
@@ -211,7 +211,7 @@ describe('Reroute node conversion', () => {
           intent.type,
           intent.link.id,
           intent.link.origin_id,
-          intent.link.target_id
+          intent.link.target_id,
         ])
       else if (intent.type === 'remove_node')
         intents.push([intent.type, intent.node.id])
@@ -227,14 +227,14 @@ describe('Reroute node conversion', () => {
       ['disconnect', 21, '4', '12'],
       ['connect', 21, '4', '12'],
       ['disconnect', 13, '4', '13'],
-      ['remove_node', '13']
+      ['remove_node', '13'],
     ])
   })
 
   it('notifies the target even when the source connection callback throws', () => {
     const graph = loadGraph(readFixture('single_connected.json'))
     const source = graph.nodes.find(
-      (node) => node.type === 'CheckpointLoaderSimple'
+      (node) => node.type === 'CheckpointLoaderSimple',
     )
     const target = graph.nodes.find((node) => node.type === 'VAEDecode')
     assert(source && target)
@@ -251,7 +251,7 @@ describe('Reroute node conversion', () => {
     expect(targetSlots).toEqual([1])
     expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
       surface: 'graph',
-      errorType: 'failure_notifying_reroute_conversion'
+      errorType: 'failure_notifying_reroute_conversion',
     })
   })
 
@@ -277,23 +277,23 @@ describe('Reroute node conversion', () => {
         [
           { id: 1, outputs: [['IMAGE', [1]]] },
           { id: 2, type: 'Reroute', inputs: [['*', 1]], outputs: [['*', [2]]] },
-          { id: 3, inputs: [['IMAGE', 2]] }
+          { id: 3, inputs: [['IMAGE', 2]] },
         ],
         [
           [1, 1, 0, 2, 0, '*'],
-          [2, 2, 0, 3, 0, 'IMAGE']
+          [2, 2, 0, 3, 0, 'IMAGE'],
         ],
         {
           reroutes: [
             { id: 1, pos: upstream, linkIds: [1] },
-            { id: 2, pos: downstream, linkIds: [2] }
+            { id: 2, pos: downstream, linkIds: [2] },
           ],
           linkExtensions: [
             { id: 1, parentId: 1 },
-            { id: 2, parentId: 2 }
-          ]
-        }
-      )
+            { id: 2, parentId: 2 },
+          ],
+        },
+      ),
     )
 
     expect(convertAll(graph).converted).toBe(1)
@@ -315,13 +315,13 @@ describe('Reroute node conversion', () => {
         [
           { id: 1, outputs: [['INT', [1]]] },
           { id: 2, type: 'Reroute', inputs: [['*', 1]], outputs: [['*', [2]]] },
-          { id: 3, inputs: [['STRING', 2]] }
+          { id: 3, inputs: [['STRING', 2]] },
         ],
         [
           [1, 1, 0, 2, 0, '*'],
-          [2, 2, 0, 3, 0, 'STRING']
-        ]
-      )
+          [2, 2, 0, 3, 0, 'STRING'],
+        ],
+      ),
     },
     {
       case: 'a bypassed reroute',
@@ -334,15 +334,15 @@ describe('Reroute node conversion', () => {
             type: 'Reroute',
             mode: 4,
             inputs: [['*', 1]],
-            outputs: [['*', [2]]]
+            outputs: [['*', [2]]],
           },
-          { id: 3, inputs: [['INT', 2]] }
+          { id: 3, inputs: [['INT', 2]] },
         ],
         [
           [1, 1, 0, 2, 0, '*'],
-          [2, 2, 0, 3, 0, 'INT']
-        ]
-      )
+          [2, 2, 0, 3, 0, 'INT'],
+        ],
+      ),
     },
     {
       case: 'reroutes that feed each other',
@@ -354,17 +354,17 @@ describe('Reroute node conversion', () => {
             id: 2,
             type: 'Reroute',
             inputs: [['*', 1]],
-            outputs: [['*', [2, 3]]]
+            outputs: [['*', [2, 3]]],
           },
-          { id: 3, inputs: [['INT', 3]] }
+          { id: 3, inputs: [['INT', 3]] },
         ],
         [
           [1, 1, 0, 2, 0, '*'],
           [2, 2, 0, 1, 0, '*'],
-          [3, 2, 0, 3, 0, 'INT']
-        ]
-      )
-    }
+          [3, 2, 0, 3, 0, 'INT'],
+        ],
+      ),
+    },
   ])('leaves the graph untouched for $case', ({ reason, workflow }) => {
     const graph = loadGraph(workflow)
     const before = serialize(graph)
@@ -382,7 +382,7 @@ describe('Reroute node conversion inside a subgraph', () => {
     graph: LGraph,
     type: string,
     inputs: string[],
-    outputs: string[]
+    outputs: string[],
   ) {
     const node = new LGraphNode(type)
     node.type = type
@@ -395,7 +395,7 @@ describe('Reroute node conversion inside a subgraph', () => {
   function subgraphWithReroutes() {
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'in', type: 'IMAGE' }],
-      outputs: [{ name: 'out', type: 'IMAGE' }]
+      outputs: [{ name: 'out', type: 'IMAGE' }],
     })
     const fromInput = addNode(subgraph, 'Reroute', ['*'], ['*'])
     const target = addNode(subgraph, 'Target', ['IMAGE'], [])

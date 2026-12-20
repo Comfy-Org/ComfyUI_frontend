@@ -7,18 +7,18 @@ import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { zAgentRunMode } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type {
   AgentRunModePreference,
-  AgentRunModeValue
+  AgentRunModeValue,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 export type { AgentRunModeValue } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   AgentApiError,
-  createAgentRestClient
+  createAgentRestClient,
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { useAgentSendGateStore } from './agentSendGateStore'
 
 const DEFAULT_PREFERENCE: AgentRunModePreference = {
   mode: 'ask_approval',
-  credit_limit: null
+  credit_limit: null,
 }
 const DEFAULT_CREDIT_LIMIT = 300
 const PREFERENCE_STORAGE_KEY = 'Comfy.Agent.RunModePreference'
@@ -29,7 +29,7 @@ function migrateLegacyPreference(): void {
   const storedPreference = safeLocalStorage.getItem(PREFERENCE_STORAGE_KEY)
   const legacyMode = safeLocalStorage.getItem(LEGACY_MODE_STORAGE_KEY)
   const legacyCreditLimit = safeLocalStorage.getItem(
-    LEGACY_CREDIT_LIMIT_STORAGE_KEY
+    LEGACY_CREDIT_LIMIT_STORAGE_KEY,
   )
   let canRemoveLegacy = storedPreference !== null
 
@@ -37,7 +37,7 @@ function migrateLegacyPreference(): void {
     const mode = {
       ask: 'ask_approval',
       auto: 'auto',
-      'auto-limit': 'auto_limited'
+      'auto-limit': 'auto_limited',
     }[legacyMode]
     const parsedCreditLimit = Number(legacyCreditLimit)
     const creditLimit =
@@ -49,13 +49,13 @@ function migrateLegacyPreference(): void {
         : DEFAULT_CREDIT_LIMIT
     const migrated = zAgentRunMode.safeParse({
       mode,
-      credit_limit: mode === 'auto_limited' ? creditLimit : null
+      credit_limit: mode === 'auto_limited' ? creditLimit : null,
     })
     if (migrated.success) {
       canRemoveLegacy =
         safeLocalStorage.setItem(
           PREFERENCE_STORAGE_KEY,
-          JSON.stringify(migrated.data)
+          JSON.stringify(migrated.data),
         ) === 'ok'
     }
   }
@@ -83,9 +83,9 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
             return DEFAULT_PREFERENCE
           }
         },
-        write: JSON.stringify
-      }
-    }
+        write: JSON.stringify,
+      },
+    },
   )
   const mode = computed(() => preference.value.mode)
   const creditLimit = computed(() => preference.value.credit_limit)
@@ -127,11 +127,11 @@ export const useAgentRunModeStore = defineStore('agentRunMode', () => {
 
   async function save(
     nextMode: AgentRunModeValue,
-    nextLimit: number | null
+    nextLimit: number | null,
   ): Promise<void> {
     const next = zAgentRunMode.parse({
       mode: nextMode,
-      credit_limit: nextLimit
+      credit_limit: nextLimit,
     })
     const revision = ++saveRevision
     const applySaved = (savedPreference: AgentRunModePreference) => {

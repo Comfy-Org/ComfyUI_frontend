@@ -17,7 +17,7 @@
               severity === 'error' && 'bg-destructive/90 text-white',
               (severity === 'missing' || severity === 'warning') &&
                 'bg-warning text-warning-foreground',
-              severity === 'notice' && 'bg-secondary text-foreground'
+              severity === 'notice' && 'bg-secondary text-foreground',
             )
           "
         >
@@ -44,7 +44,7 @@
           :class="
             cn(
               'icon-[lucide--chevron-up] text-muted-foreground transition-transform group-hover:text-foreground',
-              collapse && '-rotate-180'
+              collapse && '-rotate-180',
             )
           "
         />
@@ -70,7 +70,7 @@ const {
   title,
   count,
   severity,
-  class: className
+  class: className,
 } = defineProps<{
   title: string
   count: number

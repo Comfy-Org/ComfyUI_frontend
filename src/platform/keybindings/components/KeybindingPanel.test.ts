@@ -20,8 +20,8 @@ const editKeybinding = vi.hoisted(() => vi.fn())
 vi.mock(
   import('@/platform/keybindings/composables/useEditKeybindingDialog'),
   () => ({
-    useEditKeybindingDialog: () => ({ show: editKeybinding })
-  })
+    useEditKeybindingDialog: () => ({ show: editKeybinding }),
+  }),
 )
 
 vi.mock(import('@/platform/keybindings/presetService'), () => ({
@@ -29,15 +29,15 @@ vi.mock(import('@/platform/keybindings/presetService'), () => ({
     fromPartial({
       listPresets: async () => [],
       loadPreset: async () => null,
-      switchToDefaultPreset: async () => {}
-    })
+      switchToDefaultPreset: async () => {},
+    }),
 }))
 
 function registerCommand(id: string, label: string, keys: string[] = []) {
   useCommandStore().registerCommand({ id, label, function: vi.fn() })
   for (const key of keys) {
     useKeybindingStore().addDefaultKeybinding(
-      new KeybindingImpl({ commandId: id, combo: { key, ctrl: true } })
+      new KeybindingImpl({ commandId: id, combo: { key, ctrl: true } }),
     )
   }
 }
@@ -62,17 +62,17 @@ function renderPanel() {
       plugins: [testI18n],
       stubs: {
         Menu: true,
-        KeybindingPresetToolbar: true
-      }
-    }
+        KeybindingPresetToolbar: true,
+      },
+    },
   })
 }
 
 async function waitForSearchAutofocus() {
   await waitFor(() =>
     expect(
-      screen.getByRole('combobox', { name: 'Search Keybindings...' })
-    ).toHaveFocus()
+      screen.getByRole('combobox', { name: 'Search Keybindings...' }),
+    ).toHaveFocus(),
   )
 }
 
@@ -93,7 +93,7 @@ describe('KeybindingPanel', () => {
     renderPanel()
 
     expect(
-      screen.getByRole('row', { name: /Single binding/ })
+      screen.getByRole('row', { name: /Single binding/ }),
     ).not.toHaveAttribute('aria-expanded')
     const multiRow = screen.getByRole('row', { expanded: false })
     expect(multiRow).toHaveAccessibleName(/^Multiple bindings/)
@@ -103,7 +103,7 @@ describe('KeybindingPanel', () => {
     await user.keyboard('{Enter}')
 
     await waitFor(() =>
-      expect(multiRow).toHaveAttribute('data-state', 'selected')
+      expect(multiRow).toHaveAttribute('data-state', 'selected'),
     )
     expect(screen.getByRole('row', { expanded: true })).toBe(multiRow)
     expect(screen.getByTestId('keybinding-expansion-content')).toBeVisible()
@@ -112,7 +112,7 @@ describe('KeybindingPanel', () => {
     await user.keyboard(' ')
     expect(screen.getByRole('row', { expanded: false })).toBe(multiRow)
     expect(
-      screen.queryByTestId('keybinding-expansion-content')
+      screen.queryByTestId('keybinding-expansion-content'),
     ).not.toBeInTheDocument()
   })
 
@@ -153,14 +153,14 @@ describe('KeybindingPanel', () => {
 
     bravoRow.focus()
     bravoRow.addEventListener('keydown', (event) => event.preventDefault(), {
-      once: true
+      once: true,
     })
     await user.tab({ shift: true })
     await nextTick()
     sortButton.focus()
     await user.type(
       screen.getByPlaceholderText('Search Keybindings...'),
-      'Alpha'
+      'Alpha',
     )
     expect(bravoRow).not.toBeInTheDocument()
 
@@ -175,27 +175,27 @@ describe('KeybindingPanel', () => {
       change: 'sorting',
       act: (user: UserEvent) =>
         user.click(screen.getByRole('button', { name: 'Command' })),
-      expectedRows: 50
+      expectedRows: 50,
     },
     {
       change: 'changing the page size',
       act: async (user: UserEvent) => {
         await user.click(
-          screen.getByRole('combobox', { name: 'Items per page' })
+          screen.getByRole('combobox', { name: 'Items per page' }),
         )
         await user.click(await screen.findByRole('option', { name: '100' }))
       },
-      expectedRows: 100
+      expectedRows: 100,
     },
     {
       change: 'searching',
       act: (user: UserEvent) =>
         user.type(
           screen.getByPlaceholderText('Search Keybindings...'),
-          'command-00'
+          'command-00',
         ),
-      expectedRows: 10
-    }
+      expectedRows: 10,
+    },
   ])(
     'returns from the last page to the first after $change',
     async ({ act, expectedRows }) => {
@@ -204,16 +204,16 @@ describe('KeybindingPanel', () => {
       const { container } = renderPanel()
       await user.click(screen.getByRole('button', { name: 'Page 3' }))
       await waitFor(() =>
-        expect(getVisibleCommandIds(container)).toHaveLength(5)
+        expect(getVisibleCommandIds(container)).toHaveLength(5),
       )
 
       await act(user)
 
       await waitFor(() =>
-        expect(getVisibleCommandIds(container)).toHaveLength(expectedRows)
+        expect(getVisibleCommandIds(container)).toHaveLength(expectedRows),
       )
       expect(getVisibleCommandIds(container)[0]).toBe('command-000')
-    }
+    },
   )
 
   it('preserves insertion order until the command column is sorted', async () => {
@@ -224,26 +224,26 @@ describe('KeybindingPanel', () => {
     const { container } = renderPanel()
 
     expect(
-      screen.getByRole('columnheader', { name: 'Command' })
+      screen.getByRole('columnheader', { name: 'Command' }),
     ).toHaveAttribute('aria-sort', 'none')
     expect(getVisibleCommandIds(container)).toEqual([
       'command-zulu',
       'command-alpha',
-      'command-middle'
+      'command-middle',
     ])
 
     await user.click(screen.getByRole('button', { name: 'Command' }))
     expect(getVisibleCommandIds(container)).toEqual([
       'command-alpha',
       'command-middle',
-      'command-zulu'
+      'command-zulu',
     ])
 
     await user.click(screen.getByRole('button', { name: 'Command' }))
     expect(getVisibleCommandIds(container)).toEqual([
       'command-zulu',
       'command-middle',
-      'command-alpha'
+      'command-alpha',
     ])
   })
 
@@ -257,16 +257,16 @@ describe('KeybindingPanel', () => {
     await user.click(within(row).getByRole('button', { name: 'Edit' }))
     expect(editKeybinding).toHaveBeenCalledOnce()
     expect(editKeybinding).toHaveBeenCalledWith(
-      expect.objectContaining({ commandId: 'command-single', mode: 'edit' })
+      expect.objectContaining({ commandId: 'command-single', mode: 'edit' }),
     )
     expect(row).not.toHaveAttribute('data-state', 'selected')
 
     editKeybinding.mockClear()
     await user.dblClick(
-      within(row).getByRole('button', { name: 'Add new keybinding' })
+      within(row).getByRole('button', { name: 'Add new keybinding' }),
     )
     expect(editKeybinding).not.toHaveBeenCalledWith(
-      expect.objectContaining({ mode: 'edit' })
+      expect.objectContaining({ mode: 'edit' }),
     )
   })
 
@@ -284,10 +284,10 @@ describe('KeybindingPanel', () => {
 
       expect(editKeybinding).toHaveBeenCalledOnce()
       expect(editKeybinding).toHaveBeenCalledWith(
-        expect.objectContaining({ commandId: 'command-single', mode: 'add' })
+        expect.objectContaining({ commandId: 'command-single', mode: 'add' }),
       )
       expect(row).not.toHaveAttribute('data-state', 'selected')
-    }
+    },
   )
 
   it('opens a row context menu whose command fires once', async () => {
@@ -298,18 +298,18 @@ describe('KeybindingPanel', () => {
 
     await user.pointer({ keys: '[MouseRight]', target: row })
     expect(
-      await screen.findByRole('menuitem', { name: 'Change keybinding' })
+      await screen.findByRole('menuitem', { name: 'Change keybinding' }),
     ).toHaveAttribute('aria-disabled', 'true')
     await user.click(
-      screen.getByRole('menuitem', { name: 'Add new keybinding' })
+      screen.getByRole('menuitem', { name: 'Add new keybinding' }),
     )
 
     expect(editKeybinding).toHaveBeenCalledOnce()
     expect(editKeybinding).toHaveBeenCalledWith(
-      expect.objectContaining({ commandId: 'command-plain', mode: 'add' })
+      expect.objectContaining({ commandId: 'command-plain', mode: 'add' }),
     )
     await waitFor(() =>
-      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
     )
   })
 
@@ -321,12 +321,12 @@ describe('KeybindingPanel', () => {
 
     await user.pointer({
       keys: '[MouseRight]',
-      target: screen.getByRole('row', { name: /First command/ })
+      target: screen.getByRole('row', { name: /First command/ }),
     })
     await screen.findByRole('menu')
     await user.keyboard('{Escape}')
     await waitFor(() =>
-      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
     )
     vi.useFakeTimers()
     onTestFinished(() => {
@@ -334,7 +334,7 @@ describe('KeybindingPanel', () => {
     })
     await user.pointer({
       keys: '[TouchA>]',
-      target: screen.getByRole('row', { name: /Second command/ })
+      target: screen.getByRole('row', { name: /Second command/ }),
     })
     await vi.advanceTimersByTimeAsync(1000)
 
@@ -348,9 +348,9 @@ describe('KeybindingPanel', () => {
     useKeybindingStore().addUserKeybinding(
       new KeybindingImpl({
         commandId: 'command-holder',
-        combo: { key: 'R', ctrl: true }
+        combo: { key: 'R', ctrl: true },
       }),
-      { replaceConflicts: true }
+      { replaceConflicts: true },
     )
     renderPanel()
 
@@ -361,13 +361,13 @@ describe('KeybindingPanel', () => {
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           kind: 'error',
-          title: expect.stringContaining('Holder command')
-        })
-      ])
+          title: expect.stringContaining('Holder command'),
+        }),
+      ]),
     )
     expect(useSettingStore().setMany).not.toHaveBeenCalled()
     expect(
-      useKeybindingStore().getKeybindingsByCommandId('command-holder')
+      useKeybindingStore().getKeybindingsByCommandId('command-holder'),
     ).toHaveLength(1)
   })
 
@@ -378,7 +378,7 @@ describe('KeybindingPanel', () => {
     const errorHandler = vi.fn()
     renderPanel()
     render(GlobalDialog, {
-      global: { plugins: [testI18n], config: { errorHandler } }
+      global: { plugins: [testI18n], config: { errorHandler } },
     })
 
     await user.click(screen.getByRole('button', { name: 'Reset All' }))
@@ -386,12 +386,12 @@ describe('KeybindingPanel', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Reset All' }))
 
     await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     )
     expect(errorHandler).toHaveBeenCalledWith(
       saveError,
       expect.anything(),
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -410,6 +410,6 @@ describe('KeybindingPanel', () => {
       await user.keyboard('{Escape}')
 
       await waitFor(() => expect(row).toHaveFocus())
-    }
+    },
   )
 })

@@ -7,7 +7,7 @@ import {
   agentTest as test,
   bootAgentApp,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
@@ -18,16 +18,16 @@ import {
   demotedHostEditedText,
   demotedHostMessageId,
   demotedHostThreadId,
-  demotedHostWorkflowId
+  demotedHostWorkflowId,
 } from '@e2e/fixtures/data/agent/agentFollowerDemotedHostInput'
 import {
   AGENT_SUBGRAPH_HOST_ID,
-  agentSubgraphNodeDefs
+  agentSubgraphNodeDefs,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import {
   removeSubgraphInput,
-  subgraphHostWidgets
+  subgraphHostWidgets,
 } from '@e2e/fixtures/utils/subgraphHostInputs'
 
 test.describe(
@@ -36,8 +36,8 @@ test.describe(
     tag: ['@cloud', '@agent', '@subgraph', '@widget'],
     annotation: {
       type: 'source',
-      description: 'https://linear.app/comfyorg/issue/PM-2827'
-    }
+      description: 'https://linear.app/comfyorg/issue/PM-2827',
+    },
   },
   () => {
     let host: HostDoc
@@ -47,12 +47,12 @@ test.describe(
       host = new HostDoc(
         demotedHostWorkflowId,
         declaredHostSeed(),
-        demotedHostCatalog
+        demotedHostCatalog,
       )
       hostSocket = new AgentFollowerHostSocket(
         page,
         demotedHostWorkflowId,
-        host
+        host,
       )
       await hostSocket.install()
       await bootAgentApp(page, agentFlagEnabled, {
@@ -61,23 +61,23 @@ test.describe(
           await mockAgentTurnApi(page, {
             message_id: demotedHostMessageId,
             thread_id: demotedHostThreadId,
-            workflow_id: demotedHostWorkflowId
+            workflow_id: demotedHostWorkflowId,
           })
           await mockWorkflowPersistence(page, demotedHostWorkflowId)
-        }
+        },
       })
       await loadSeedIntoActiveTab(page, subgraphWorkflow)
     })
 
     test('a stale seed value is dropped quietly and the next turn still sends the canvas', async ({
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
       await removeSubgraphInput(page, AGENT_SUBGRAPH_HOST_ID, 'seed')
       expect(
         (await subgraphHostWidgets(page, AGENT_SUBGRAPH_HOST_ID)).map(
-          ([name]) => name
-        )
+          ([name]) => name,
+        ),
       ).toEqual(['text'])
 
       const missingWidgetReports: string[] = []
@@ -100,14 +100,14 @@ test.describe(
         await agentPanel.open()
         await agentPanel.sendMessage('Have a look at this workflow')
         await expect(
-          agentPanel.root.getByText('Have a look at this workflow').first()
+          agentPanel.root.getByText('Have a look at this workflow').first(),
         ).toBeVisible()
         hostSocket.send({
           type: 'agent_message_done',
           data: {
             message_id: demotedHostMessageId,
-            thread_id: demotedHostThreadId
-          }
+            thread_id: demotedHostThreadId,
+          },
         })
         await hostSocket.waitForSubscribe()
       })
@@ -117,8 +117,8 @@ test.describe(
           host.setDocumentWidget(
             AGENT_SUBGRAPH_HOST_ID,
             'text',
-            demotedHostEditedText
-          )
+            demotedHostEditedText,
+          ),
         )
         await expect
           .poll(() => subgraphHostWidgets(page, AGENT_SUBGRAPH_HOST_ID))
@@ -138,7 +138,7 @@ test.describe(
     })
 
     test('positive control: the document values land on an intact host', async ({
-      page
+      page,
     }) => {
       test.setTimeout(60_000)
       const agentPanel = new AgentPanel(page)
@@ -149,8 +149,8 @@ test.describe(
         .poll(() => subgraphHostWidgets(page, AGENT_SUBGRAPH_HOST_ID))
         .toEqual([
           ['text', demotedHostDocText],
-          ['seed', demotedHostDocSeed]
+          ['seed', demotedHostDocSeed],
         ])
     })
-  }
+  },
 )

@@ -6,7 +6,7 @@ import { computed, ref } from 'vue'
 
 import type {
   VersionUpdateSurface,
-  VersionUpdateSurfaceAction
+  VersionUpdateSurfaceAction,
 } from '@comfyorg/telemetry/types'
 
 import { isCloud, isDesktop } from '@/platform/distribution/types'
@@ -35,20 +35,20 @@ export const useReleaseStore = defineStore('release', () => {
   const onboardingOverlayStore = useOnboardingOverlayStore()
 
   const currentVersion = computed(
-    () => systemStatsStore.systemStats?.system.comfyui_version ?? ''
+    () => systemStatsStore.systemStats?.system.comfyui_version ?? '',
   )
 
   // Release data from settings
   const locale = computed(() => settingStore.get('Comfy.Locale'))
   const releaseVersion = computed(() =>
-    settingStore.get('Comfy.Release.Version')
+    settingStore.get('Comfy.Release.Version'),
   )
   const releaseStatus = computed(() => settingStore.get('Comfy.Release.Status'))
   const releaseTimestamp = computed(() =>
-    settingStore.get('Comfy.Release.Timestamp')
+    settingStore.get('Comfy.Release.Timestamp'),
   )
   const showVersionUpdates = computed(() =>
-    settingStore.get('Comfy.Notification.ShowVersionUpdates')
+    settingStore.get('Comfy.Notification.ShowVersionUpdates'),
   )
 
   // Most recent release
@@ -66,7 +66,7 @@ export const useReleaseStore = defineStore('release', () => {
 
   const compareVersions = (
     releaseVersion: string,
-    currentVer: string
+    currentVer: string,
   ): number => {
     if (valid(releaseVersion) && valid(currentVer)) {
       return compare(releaseVersion, currentVer)
@@ -81,8 +81,8 @@ export const useReleaseStore = defineStore('release', () => {
       !!recentRelease.value &&
       compareVersions(
         recentRelease.value.version,
-        currentVersion.value || '0.0.0'
-      ) > 0
+        currentVersion.value || '0.0.0',
+      ) > 0,
   )
 
   const isLatestVersion = computed(
@@ -90,8 +90,8 @@ export const useReleaseStore = defineStore('release', () => {
       !!recentRelease.value &&
       compareVersions(
         recentRelease.value.version,
-        currentVersion.value || '0.0.0'
-      ) === 0
+        currentVersion.value || '0.0.0',
+      ) === 0,
   )
 
   const versionsComparable = computed(() =>
@@ -99,8 +99,8 @@ export const useReleaseStore = defineStore('release', () => {
       'BE-27366',
       !!recentRelease.value &&
         !!valid(recentRelease.value.version) &&
-        !!valid(currentVersion.value)
-    )
+        !!valid(currentVersion.value),
+    ),
   )
 
   const hasMediumOrHighAttention = computed(() => {
@@ -224,7 +224,7 @@ export const useReleaseStore = defineStore('release', () => {
 
   function reportSurfaceShown(
     surface: VersionUpdateSurface,
-    version: string
+    version: string,
   ): void {
     const release = recentRelease.value
     if (release?.version !== version) return
@@ -237,14 +237,14 @@ export const useReleaseStore = defineStore('release', () => {
       surface,
       release_version: version,
       current_version: currentVersion.value,
-      attention: release.attention
+      attention: release.attention,
     })
   }
 
   function reportSurfaceResolved(
     surface: VersionUpdateSurface,
     version: string,
-    action: VersionUpdateSurfaceAction
+    action: VersionUpdateSurfaceAction,
   ): void {
     const key = surfaceKey(surface, version)
     if (!shownSurfaces.has(key) || resolvedSurfaces.has(key)) return
@@ -254,7 +254,7 @@ export const useReleaseStore = defineStore('release', () => {
     telemetry.trackVersionUpdateSurfaceResolved({
       surface,
       release_version: version,
-      action
+      action,
     })
   }
 
@@ -274,14 +274,14 @@ export const useReleaseStore = defineStore('release', () => {
     await settingStore.setMany({
       'Comfy.Release.Version': version,
       'Comfy.Release.Status': 'skipped',
-      'Comfy.Release.Timestamp': Date.now()
+      'Comfy.Release.Timestamp': Date.now(),
     })
     reportSurfaceResolved('release_toast', version, 'skipped')
   }
 
   async function handleShowChangelog(
     version: string,
-    surface: 'red_dot' | 'release_toast'
+    surface: 'red_dot' | 'release_toast',
   ): Promise<void> {
     if (version !== recentRelease.value?.version) {
       return
@@ -290,7 +290,7 @@ export const useReleaseStore = defineStore('release', () => {
     await settingStore.setMany({
       'Comfy.Release.Version': version,
       'Comfy.Release.Status': 'changelog seen',
-      'Comfy.Release.Timestamp': Date.now()
+      'Comfy.Release.Timestamp': Date.now(),
     })
     reportSurfaceResolved(surface, version, 'changelog_opened')
   }
@@ -303,7 +303,7 @@ export const useReleaseStore = defineStore('release', () => {
     await settingStore.setMany({
       'Comfy.Release.Version': version,
       'Comfy.Release.Status': "what's new seen",
-      'Comfy.Release.Timestamp': Date.now()
+      'Comfy.Release.Timestamp': Date.now(),
     })
     reportSurfaceResolved('whats_new_popup', version, 'whats_new_seen')
   }
@@ -338,12 +338,12 @@ export const useReleaseStore = defineStore('release', () => {
           project: isCloud ? 'cloud' : 'comfyui',
           current_version: currentVersion.value,
           form_factor: systemStatsStore.getFormFactor(),
-          locale: stringToLocale(locale.value)
+          locale: stringToLocale(locale.value),
         },
         {
           deployEnvironment:
-            systemStatsStore.systemStats?.system.deploy_environment
-        }
+            systemStatsStore.systemStats?.system.deploy_environment,
+        },
       )
 
       if (fetchedReleases) {
@@ -380,6 +380,6 @@ export const useReleaseStore = defineStore('release', () => {
     handleWhatsNewSeen,
     handleUpdateClicked,
     fetchReleases,
-    initialize
+    initialize,
   }
 })

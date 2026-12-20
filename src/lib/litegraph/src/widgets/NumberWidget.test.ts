@@ -2,7 +2,7 @@ import { describe, expect, it, onTestFinished } from 'vitest'
 
 import type {
   INumericWidget,
-  TWidgetValue
+  TWidgetValue,
 } from '@comfyorg/graph-model/widgets'
 
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -10,7 +10,7 @@ import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import { NumberWidget } from '@/lib/litegraph/src/widgets/NumberWidget'
 import {
   createMockCanvas,
-  createMockCanvasPointerEvent
+  createMockCanvasPointerEvent,
 } from '@/utils/__tests__/canvasTestUtils'
 
 function createWidget(): { node: LGraphNode; widget: NumberWidget } {
@@ -21,9 +21,9 @@ function createWidget(): { node: LGraphNode; widget: NumberWidget } {
       name: 'test',
       value: 1,
       options: { precision: 3 },
-      y: 0
+      y: 0,
     },
-    node
+    node,
   )
   node.addCustomWidget(widget)
   return { node, widget }
@@ -31,13 +31,13 @@ function createWidget(): { node: LGraphNode; widget: NumberWidget } {
 
 function createSteppedWidget(
   value: number,
-  options: INumericWidget['options']
+  options: INumericWidget['options'],
 ) {
   const node = new LGraphNode('TestNode')
   node.size = [200, 100]
   const widget = new NumberWidget(
     { type: 'number', name: 'test', value, options, y: 0 },
-    node
+    node,
   )
   node.addCustomWidget(widget)
   const prompts: ((typed: string) => void)[] = []
@@ -45,20 +45,20 @@ function createSteppedWidget(
     prompt: (_title: string, _value: number, callback: (v: string) => void) => {
       prompts.push(callback)
       return document.createElement('div')
-    }
+    },
   })
   const click = (canvasX: number) =>
     widget.onClick({
       e: createMockCanvasPointerEvent(canvasX, 0),
       node,
-      canvas
+      canvas,
     })
   const pointerDown = () => widget.onPointerDown()
   const drag = (deltaX: number) =>
     widget.onDrag({
       e: createMockCanvasPointerEvent(100, 0, { deltaX }),
       node,
-      canvas
+      canvas,
     })
   return { widget, click, drag, pointerDown, prompts }
 }
@@ -72,7 +72,7 @@ function persistedNode(value: TWidgetValue): ISerialisedNode {
     flags: {},
     order: 0,
     mode: 0,
-    widgets_values: [value]
+    widgets_values: [value],
   }
 }
 
@@ -81,7 +81,7 @@ describe('NumberWidget', () => {
     it.for<[TWidgetValue, string]>([
       ['both', 'NaN'],
       [true, '1.000'],
-      ['', '0.000']
+      ['', '0.000'],
     ])(
       'coerces persisted non-number value %j before formatting without mutating it',
       ([value, expected]) => {
@@ -90,7 +90,7 @@ describe('NumberWidget', () => {
 
         expect(widget._displayValue).toBe(expected)
         expect(widget.value).toBe(value)
-      }
+      },
     )
 
     it('preserves numeric formatting', () => {
@@ -117,7 +117,7 @@ describe('NumberWidget', () => {
 
     it.for([
       { name: 'right arrow', canvasX: 190, expected: 5.2 },
-      { name: 'left arrow', canvasX: 10, expected: 5 }
+      { name: 'left arrow', canvasX: 10, expected: 5 },
     ])(
       'snaps the $name step to the declared round',
       ({ canvasX, expected }) => {
@@ -126,7 +126,7 @@ describe('NumberWidget', () => {
         click(canvasX)
 
         expect(widget.value).toBe(expected)
-      }
+      },
     )
 
     it('keeps every digit of a typed value', () => {
@@ -142,7 +142,7 @@ describe('NumberWidget', () => {
     it('steps once sub-pixel drags add up to a whole step', () => {
       const { widget, drag } = createSteppedWidget(0.5, {
         step2: 0.1,
-        precision: 1
+        precision: 1,
       })
 
       drag(0.4)
@@ -155,7 +155,7 @@ describe('NumberWidget', () => {
     it('starts each drag gesture without leftover sub-step movement', () => {
       const { widget, drag, pointerDown } = createSteppedWidget(5, {
         step2: 0.1,
-        precision: 1
+        precision: 1,
       })
 
       pointerDown()

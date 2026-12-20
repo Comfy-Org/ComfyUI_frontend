@@ -10,14 +10,14 @@ import {
   zJobBudgetHold,
   zJobDetailResponse,
   zJobEntry,
-  zJobExecutionMetaEntry
+  zJobExecutionMetaEntry,
 } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
 import { resultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
 import {
   zRelayedNodeErrors,
-  zTaskOutput
+  zTaskOutput,
 } from '@comfyorg/api-client/executionTypes'
 
 export { zJobExecutionMetaEntry }
@@ -28,7 +28,7 @@ const zJobStatus = z.enum([
   'completed',
   'failed',
   'cancelled',
-  'held_budget'
+  'held_budget',
 ])
 
 const zPreviewOutput = z
@@ -39,7 +39,7 @@ const zPreviewOutput = z
     nodeId: z.string(),
     mediaType: z.string(),
     content: z.string().optional(),
-    display_name: z.string().optional()
+    display_name: z.string().optional(),
   })
   .passthrough()
 
@@ -60,7 +60,7 @@ const zExecutionError = z
     traceback: z.array(z.string()).nullish(),
     current_inputs: z.unknown().optional(),
     current_outputs: z.unknown().optional(),
-    node_errors: zRelayedNodeErrors.optional().catch(undefined)
+    node_errors: zRelayedNodeErrors.optional().catch(undefined),
   })
   .passthrough()
 
@@ -89,7 +89,7 @@ const zRawJobListItem = z
     priority: z.number().optional(),
     budget_hold: zJobBudgetHold.optional(),
     can_cancel: zJobEntry.shape.can_cancel,
-    can_delete: zJobEntry.shape.can_delete
+    can_delete: zJobEntry.shape.can_delete,
   })
   .passthrough()
 
@@ -106,7 +106,7 @@ export const zJobDetail = zRawJobListItem
       .nullable()
       .catch(undefined),
     execution_status: z.unknown().optional(),
-    execution_meta: z.unknown().optional()
+    execution_meta: z.unknown().optional(),
   })
   .passthrough()
 
@@ -114,12 +114,12 @@ const zPaginationInfo = z.object({
   offset: z.number(),
   limit: z.number(),
   total: z.number(),
-  has_more: z.boolean()
+  has_more: z.boolean(),
 })
 
 export const zJobsListResponse = z.object({
   jobs: z.array(zRawJobListItem),
-  pagination: zPaginationInfo
+  pagination: zPaginationInfo,
 })
 
 /**
@@ -140,7 +140,7 @@ const zJobOutputAsset = z
     node_id: z.string().nullable().optional(),
     output_key: z.string().nullable().optional(),
     output_index: z.number().nullable().optional(),
-    created_at: z.string().nullable().optional()
+    created_at: z.string().nullable().optional(),
   })
   .passthrough()
 
@@ -159,9 +159,9 @@ export const zJobAssetsResponse = z.object({
       offset: z.number().nullable().optional(),
       limit: z.number().nullable().optional(),
       total: z.number().nullable().optional(),
-      has_more: z.boolean().nullable().optional()
+      has_more: z.boolean().nullable().optional(),
     })
-    .optional()
+    .optional(),
 })
 
 /** Schema for workflow container structure in job detail responses */
@@ -171,11 +171,11 @@ export const zWorkflowContainer = z.object({
     .object({
       extra_pnginfo: z
         .object({
-          workflow: z.unknown().optional()
+          workflow: z.unknown().optional(),
         })
-        .nullish()
+        .nullish(),
     })
-    .nullish()
+    .nullish(),
 })
 
 export type JobStatus = z.infer<typeof zJobStatus>

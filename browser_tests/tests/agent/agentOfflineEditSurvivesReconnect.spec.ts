@@ -15,9 +15,9 @@ test.describe(
           {
             type: 'issue',
             description:
-              'https://linear.app/comfyorg/issue/PM-2118/local-manual-parameter-edits-revert-after-agent-turns-even-when-only'
-          }
-        ]
+              'https://linear.app/comfyorg/issue/PM-2118/local-manual-parameter-edits-revert-after-agent-turns-even-when-only',
+          },
+        ],
       },
       async ({ offlineEdit }) => {
         await test.step('the agent builds two prompt nodes', async () => {
@@ -33,7 +33,7 @@ test.describe(
           await offlineEdit.beginOutageAndRetype()
           await expect
             .poll(() => offlineEdit.refusedConnectionCount(), {
-              timeout: 90_000
+              timeout: 90_000,
             })
             .toBeGreaterThanOrEqual(4)
           offlineEdit.agentRewritesFirstPrompt()
@@ -47,14 +47,14 @@ test.describe(
           await expect
             .poll(() => offlineEdit.documentPromptValues(), {
               timeout: 60_000,
-              message: 'the held edit wins over the agent write it never saw'
+              message: 'the held edit wins over the agent write it never saw',
             })
             .toEqual(offlineEdit.humanPrompts)
           await expect
             .poll(() => offlineEdit.canvasPromptValues())
             .toEqual(offlineEdit.humanPrompts)
         })
-      }
+      },
     )
 
     test(
@@ -64,9 +64,9 @@ test.describe(
           {
             type: 'issue',
             description:
-              'https://linear.app/comfyorg/issue/PM-2392/agent-reconnect-overwrites-load-image-edits-saved-during-the-outage'
-          }
-        ]
+              'https://linear.app/comfyorg/issue/PM-2392/agent-reconnect-overwrites-load-image-edits-saved-during-the-outage',
+          },
+        ],
       },
       async ({ offlineEdit }) => {
         await test.step('the agent builds two prompt nodes', async () => {
@@ -83,7 +83,7 @@ test.describe(
           await expect
             .poll(() => offlineEdit.refusedConnectionCount(), {
               timeout: 90_000,
-              message: 'the page keeps trying while the agent is down'
+              message: 'the page keeps trying while the agent is down',
             })
             .toBeGreaterThanOrEqual(4)
           await expect
@@ -99,13 +99,13 @@ test.describe(
           await expect
             .poll(() => offlineEdit.canvasPromptValues(), {
               timeout: 60_000,
-              message: 'the reconnect must not overwrite the offline edit'
+              message: 'the reconnect must not overwrite the offline edit',
             })
             .toEqual(offlineEdit.humanPrompts)
           await expect
             .poll(() => offlineEdit.documentPromptValues(), {
               timeout: 60_000,
-              message: 'the held edit reaches the document on reconnect'
+              message: 'the held edit reaches the document on reconnect',
             })
             .toEqual(offlineEdit.humanPrompts)
         })
@@ -138,7 +138,7 @@ test.describe(
           expect(draft).not.toContain(offlineEdit.agentPrompts[0])
           expect(draft).not.toContain(offlineEdit.agentPrompts[1])
         })
-      }
+      },
     )
-  }
+  },
 )

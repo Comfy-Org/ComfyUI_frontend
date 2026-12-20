@@ -19,9 +19,9 @@ describe('CheckoutTitle', () => {
         plan: creatorPlan,
         copy: checkoutCopy,
         locale: 'en',
-        publishableKey: 'pk_test'
+        publishableKey: 'pk_test',
       },
-      name: checkoutCopy.confirmPayment
+      name: checkoutCopy.confirmPayment,
     },
     {
       step: 'transition confirmation',
@@ -30,22 +30,22 @@ describe('CheckoutTitle', () => {
         previewData: exactPreview({
           transition_type: 'upgrade',
           current_plan: plan('STANDARD', 'MONTHLY', 2000),
-          new_plan: plan('CREATOR', 'MONTHLY', 3500)
+          new_plan: plan('CREATOR', 'MONTHLY', 3500),
         }),
         plan: { name: 'Creator', monthlyCredits: 7400 },
         currentPlanName: 'Standard',
         copy: checkoutCopy,
         locale: 'en',
-        subscriptionLoaded: true
+        subscriptionLoaded: true,
       },
-      name: checkoutCopy.confirmUpgradeTitle
+      name: checkoutCopy.confirmUpgradeTitle,
     },
     {
       step: 'success',
       component: CheckoutSuccess,
       props: { plan: creatorPlan, copy: successCopy, locale: 'en' },
-      name: successCopy.allSet
-    }
+      name: successCopy.allSet,
+    },
   ])(
     'names the dialog hosting the $step step',
     ({ component, props, name }) => {
@@ -54,14 +54,14 @@ describe('CheckoutTitle', () => {
           setup: () => () =>
             h(DialogRoot, { open: true }, () =>
               h(DialogContent, { 'aria-describedby': undefined }, () =>
-                h(component, props)
-              )
-            )
+                h(component, props),
+              ),
+            ),
         }),
-        { global: { stubs: { CheckoutPaymentForm: true } } }
+        { global: { stubs: { CheckoutPaymentForm: true } } },
       )
 
       expect(screen.getByRole('dialog', { name })).toBeTruthy()
-    }
+    },
   )
 })

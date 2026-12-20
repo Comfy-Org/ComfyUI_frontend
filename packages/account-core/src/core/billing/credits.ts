@@ -18,7 +18,7 @@ import { wireCents } from './wireCents'
 export const CREDITS_ROUTE = '/billing/balance'
 
 const BillingBalanceSchema = zBillingBalanceResponse.extend({
-  suggested_topup_amount_cents: wireCents.nullish()
+  suggested_topup_amount_cents: wireCents.nullish(),
 })
 
 export type BillingBalance = z.infer<typeof BillingBalanceSchema>
@@ -48,7 +48,7 @@ export interface CreditsReader {
    * Concurrent callers for one scope still share a single request.
    */
   read: (
-    options?: CreditsReadOptions
+    options?: CreditsReadOptions,
   ) => Promise<BillingResult<CreditsSnapshot>>
   /** The last balance published for the current scope. */
   getSnapshot: () => CreditsSnapshot | undefined
@@ -63,7 +63,7 @@ export interface CreditsReaderOptions {
 }
 
 export function createCreditsReader(
-  options: CreditsReaderOptions
+  options: CreditsReaderOptions,
 ): CreditsReader {
   const { transport, scopeSource, now = Date.now } = options
 
@@ -78,9 +78,9 @@ export function createCreditsReader(
     parse: (body) => BillingBalanceSchema.safeParse(body),
     project: ({ data }, scope) => ({
       status: 'ok',
-      value: { balance: data, scope, readAt: now() }
+      value: { balance: data, scope, readAt: now() },
     }),
-    publish: (value, fenced) => (fenced ? undefined : value)
+    publish: (value, fenced) => (fenced ? undefined : value),
   })
 
   return {
@@ -89,6 +89,6 @@ export function createCreditsReader(
       return reader.read(readOptions)
     },
     getSnapshot: reader.getSnapshot,
-    dispose: reader.dispose
+    dispose: reader.dispose,
   }
 }

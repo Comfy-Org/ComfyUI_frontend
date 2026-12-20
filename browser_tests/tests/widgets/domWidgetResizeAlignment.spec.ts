@@ -5,7 +5,7 @@ import {
   expectDomWidgetAlignedAfterTransformChange,
   expectRelativeOffsetUnchanged,
   snapshotDomWidget,
-  snapshotRelativeOffset
+  snapshotRelativeOffset,
 } from '@e2e/fixtures/utils/domWidgetAlignment'
 
 const LARGE_VIEWPORT = { width: 1920, height: 1080 }
@@ -18,7 +18,7 @@ const RAPID_RESIZE_STEPS = [
   { width: 1600, height: 900 },
   { width: 1300, height: 800 },
   // Ends on LARGE_VIEWPORT to match the single-resize tests' final viewport.
-  { width: 1920, height: 1080 }
+  { width: 1920, height: 1080 },
 ]
 
 test.describe(
@@ -28,12 +28,12 @@ test.describe(
     annotation: {
       type: 'issue',
       description:
-        'DESK2-146: stale DOM widget overlay after an Electron window resize. Repros only in Electron, not a browser tab, so this suite is a regression guard for the underlying resize-sync code paths.'
-    }
+        'DESK2-146: stale DOM widget overlay after an Electron window resize. Repros only in Electron, not a browser tab, so this suite is a regression guard for the underlying resize-sync code paths.',
+    },
   },
   () => {
     test('single-node DOM widget stays aligned with its node after one viewport resize', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.setViewportSize(SMALL_VIEWPORT)
       await comfyPage.workflow.loadWorkflow('widgets/multiline_single_node')
@@ -49,16 +49,16 @@ test.describe(
       await expectDomWidgetAlignedAfterTransformChange(
         comfyPage.page,
         widget,
-        before
+        before,
       )
     })
 
     test('subgraph-promoted DOM widget stays aligned with its node after one viewport resize', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.setViewportSize(SMALL_VIEWPORT)
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-with-promoted-text-widget'
+        'subgraphs/subgraph-with-promoted-text-widget',
       )
 
       const widget = comfyPage.page
@@ -74,12 +74,12 @@ test.describe(
       await expectDomWidgetAlignedAfterTransformChange(
         comfyPage.page,
         widget,
-        before
+        before,
       )
     })
 
     test('DOM widget stays aligned through a rapid, discontinuous sequence of viewport resizes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       test.setTimeout(30_000)
       await comfyPage.page.setViewportSize(SMALL_VIEWPORT)
@@ -98,7 +98,7 @@ test.describe(
       await expectDomWidgetAlignedAfterTransformChange(
         comfyPage.page,
         widget,
-        before
+        before,
       )
     })
 
@@ -124,7 +124,7 @@ test.describe(
         await comfyPage.nextFrame()
 
         await expectRelativeOffsetUnchanged(node, widget, before)
-      }
+      },
     )
-  }
+  },
 )

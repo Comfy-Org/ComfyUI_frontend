@@ -16,17 +16,17 @@ const i18n = createI18n({
           memberTitle: "This workspace's subscription is inactive",
           memberDescription:
             "Ask your workspace owner to reactivate the workspace's subscription to run workflows.",
-          memberCta: 'Ok, got it'
-        }
-      }
-    }
-  }
+          memberCta: 'Ok, got it',
+        },
+      },
+    },
+  },
 })
 
 function renderComponent(onClose = vi.fn()) {
   render(SubscriptionInactiveMemberDialog, {
     props: { onClose },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return onClose
 }
@@ -35,15 +35,15 @@ describe('SubscriptionInactiveMemberDialog', () => {
   it('renders the inactive title, description and CTA', () => {
     renderComponent()
     expect(
-      screen.getByText("This workspace's subscription is inactive")
+      screen.getByText("This workspace's subscription is inactive"),
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        "Ask your workspace owner to reactivate the workspace's subscription to run workflows."
-      )
+        "Ask your workspace owner to reactivate the workspace's subscription to run workflows.",
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Ok, got it' })
+      screen.getByRole('button', { name: 'Ok, got it' }),
     ).toBeInTheDocument()
   })
 

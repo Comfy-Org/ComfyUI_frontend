@@ -11,7 +11,7 @@ test.describe('Properties panel - Search filtering', () => {
     await comfyPage.actionbar.propertiesButton.click()
     await comfyPage.nodeOps.selectNodes([
       'KSampler',
-      'CLIP Text Encode (Prompt)'
+      'CLIP Text Encode (Prompt)',
     ])
   })
 
@@ -19,7 +19,7 @@ test.describe('Properties panel - Search filtering', () => {
     await panel.searchWidgets('seed')
     await expect(panel.root.getByText('KSampler')).toHaveCount(1)
     await expect(panel.root.getByText('CLIP Text Encode (Prompt)')).toHaveCount(
-      0
+      0,
     )
   })
 
@@ -28,14 +28,14 @@ test.describe('Properties panel - Search filtering', () => {
     await panel.clearSearch()
     await expect(panel.root.getByText('KSampler')).toHaveCount(1)
     await expect(panel.root.getByText('CLIP Text Encode (Prompt)')).toHaveCount(
-      2
+      2,
     )
   })
 
   test('should show empty state for no matches', async () => {
     await panel.searchWidgets('nonexistent_widget_xyz')
     await expect(
-      panel.contentArea.getByText(/no .* match|no results|no items/i)
+      panel.contentArea.getByText(/no .* match|no results|no items/i),
     ).toBeVisible()
   })
 })

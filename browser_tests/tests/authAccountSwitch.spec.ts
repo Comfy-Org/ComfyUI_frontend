@@ -7,7 +7,7 @@ import type { Page, Request } from '@playwright/test'
 import type {
   CreateSessionResponse,
   DeleteSessionResponse,
-  WebSessionResponse
+  WebSessionResponse,
 } from '@comfyorg/ingest-types'
 
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
@@ -16,7 +16,7 @@ import { AssetsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import {
   CLOUD_REMOTE_CONFIG,
   DEFAULT_TEAM_MEMBERS,
-  TEAM_WORKSPACE
+  TEAM_WORKSPACE,
 } from '@e2e/fixtures/data/cloudWorkspace'
 import { NO_WEB_SESSION, WEB_SESSION } from '@e2e/fixtures/data/webSession'
 import { AssetsHelper } from '@e2e/fixtures/helpers/AssetsHelper'
@@ -33,7 +33,7 @@ const ACCOUNT_A = {
   email: 'e2e@test.comfy.org',
   displayName: 'E2E Test User',
   idToken: 'mock-firebase-id-token',
-  refreshToken: 'mock-refresh-token'
+  refreshToken: 'mock-refresh-token',
 } as const
 
 const ACCOUNT_B = {
@@ -42,7 +42,7 @@ const ACCOUNT_B = {
   email: 'account-b@test.comfy.org',
   displayName: 'Account B',
   idToken: 'firebase-id-token-b',
-  refreshToken: 'firebase-refresh-token-b'
+  refreshToken: 'firebase-refresh-token-b',
 } as const
 
 type MockAccount = typeof ACCOUNT_A | typeof ACCOUNT_B
@@ -106,7 +106,7 @@ function accountForToken(token: string | null): MockAccount {
 const SESSION_COOKIE = 'mock-cloud-session'
 
 async function cookieAccount(
-  request: Request
+  request: Request,
 ): Promise<MockAccount | undefined> {
   const cookie = await request.headerValue('cookie')
   if (cookie?.includes(`${SESSION_COOKIE}=${ACCOUNT_B.id}`)) return ACCOUNT_B
@@ -123,7 +123,7 @@ async function requestAccount(request: Request): Promise<MockAccount> {
 function webSessionFor(account: MockAccount): WebSessionResponse {
   return {
     ...WEB_SESSION,
-    user: { ...WEB_SESSION.user, id: account.uid, email: account.email }
+    user: { ...WEB_SESSION.user, id: account.uid, email: account.email },
   }
 }
 
@@ -141,20 +141,20 @@ function firebaseLookupResponse(account: MockAccount): FirebaseLookupResponse {
             providerId: 'password',
             rawId: account.uid,
             email: account.email,
-            displayName: account.displayName
-          }
+            displayName: account.displayName,
+          },
         ],
         validSince: '0',
         lastLoginAt: String(Date.now()),
-        createdAt: String(Date.now())
-      }
-    ]
+        createdAt: String(Date.now()),
+      },
+    ],
   }
 }
 
 test.describe('Cloud account switch', { tag: '@cloud' }, () => {
   test('keeps the workspace token and session cookie on the switched account', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
 
@@ -164,8 +164,8 @@ test.describe('Cloud account switch', { tag: '@cloud' }, () => {
         id: ACCOUNT_B.uid,
         name: ACCOUNT_B.displayName,
         email: ACCOUNT_B.email,
-        role: 'member'
-      })
+        role: 'member',
+      }),
     ])
 
     await page.unroute('**/api/features')
@@ -176,11 +176,11 @@ test.describe('Cloud account switch', { tag: '@cloud' }, () => {
 
     const features = {
       ...CLOUD_REMOTE_CONFIG,
-      onboarding_survey_enabled: false
+      onboarding_survey_enabled: false,
     } satisfies RemoteConfig
 
     await page.route('**/api/features', (route) =>
-      route.fulfill({ json: features })
+      route.fulfill({ json: features }),
     )
 
     await page.route('**/identitytoolkit.googleapis.com/**', async (route) => {
@@ -194,23 +194,23 @@ test.describe('Cloud account switch', { tag: '@cloud' }, () => {
           idToken: ACCOUNT_B.idToken,
           registered: true,
           refreshToken: ACCOUNT_B.refreshToken,
-          expiresIn: '3600'
+          expiresIn: '3600',
         } satisfies FirebasePasswordSignInResponse
         await route.fulfill({
-          json: response
+          json: response,
         })
         return
       }
 
       const body = request.postDataJSON() as { idToken?: string }
       await route.fulfill({
-        json: firebaseLookupResponse(accountForToken(body.idToken ?? null))
+        json: firebaseLookupResponse(accountForToken(body.idToken ?? null)),
       })
     })
 
     await page.route('**/securetoken.googleapis.com/**', async (route) => {
       const refreshToken = new URLSearchParams(
-        route.request().postData() ?? ''
+        route.request().postData() ?? '',
       ).get('refresh_token')
       const account = accountForToken(refreshToken)
       const response = {
@@ -220,10 +220,10 @@ test.describe('Cloud account switch', { tag: '@cloud' }, () => {
         refresh_token: account.refreshToken,
         id_token: account.idToken,
         user_id: account.uid,
-        project_id: 'dreamboothy-dev'
+        project_id: 'dreamboothy-dev',
       } satisfies FirebaseSecureTokenResponse
       await route.fulfill({
-        json: response
+        json: response,
       })
     })
 
@@ -240,10 +240,10 @@ test.describe('Cloud account switch', { tag: '@cloud' }, () => {
         workspace: {
           id: TEAM_WORKSPACE.id,
           name: TEAM_WORKSPACE.name,
-          type: TEAM_WORKSPACE.type
+          type: TEAM_WORKSPACE.type,
         },
         role: account === ACCOUNT_A ? 'owner' : 'member',
-        permissions: []
+        permissions: [],
       } satisfies WorkspaceTokenResponse
       await route.fulfill({ json: response })
     })
@@ -253,22 +253,22 @@ test.describe('Cloud account switch', { tag: '@cloud' }, () => {
       const request = route.request()
       if (request.method() === 'POST') {
         const account = accountForToken(
-          await request.headerValue('authorization')
+          await request.headerValue('authorization'),
         )
         sessionOwners.push(account.id)
         credentialEvents.push(`session:${account.id}`)
         await route.fulfill({
           headers: {
-            'set-cookie': `${SESSION_COOKIE}=${account.id}; Path=/; HttpOnly; SameSite=Lax`
+            'set-cookie': `${SESSION_COOKIE}=${account.id}; Path=/; HttpOnly; SameSite=Lax`,
           },
-          json: { success: true } satisfies CreateSessionResponse
+          json: { success: true } satisfies CreateSessionResponse,
         })
         return
       }
       if (request.method() === 'DELETE') {
         await route.fulfill({
           headers: { 'set-cookie': `${SESSION_COOKIE}=; Path=/; Max-Age=0` },
-          json: { success: true } satisfies DeleteSessionResponse
+          json: { success: true } satisfies DeleteSessionResponse,
         })
         return
       }
@@ -276,12 +276,12 @@ test.describe('Cloud account switch', { tag: '@cloud' }, () => {
       await route.fulfill(
         account
           ? { json: webSessionFor(account) }
-          : { status: 401, json: NO_WEB_SESSION }
+          : { status: 401, json: NO_WEB_SESSION },
       )
     })
 
     await page.route('**/customers', (route) =>
-      route.fulfill({ status: 201, json: { id: 'test-customer-id' } })
+      route.fulfill({ status: 201, json: { id: 'test-customer-id' } }),
     )
 
     const assets = new AssetsHelper(page)
@@ -295,11 +295,11 @@ test.describe('Cloud account switch', { tag: '@cloud' }, () => {
           can_modify: true,
           preview_url: '/api/view?filename=account-switch.webp&type=output',
           created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        }
+          updated_at: new Date().toISOString(),
+        },
       ],
       total: 1,
-      has_more: false
+      has_more: false,
     })
 
     let assetsOwner: string | null = null
@@ -313,7 +313,7 @@ test.describe('Cloud account switch', { tag: '@cloud' }, () => {
     await page.route('**/api/view?*', async (route) => {
       viewCookie = await route.request().headerValue('cookie')
       const cookieOwner = viewCookie?.includes(
-        `${SESSION_COOKIE}=${ACCOUNT_B.id}`
+        `${SESSION_COOKIE}=${ACCOUNT_B.id}`,
       )
         ? ACCOUNT_B.id
         : ACCOUNT_A.id
@@ -322,7 +322,7 @@ test.describe('Cloud account switch', { tag: '@cloud' }, () => {
         viewStatus = 404
         await route.fulfill({
           status: 404,
-          json: { code: 'FILE_NOT_FOUND' }
+          json: { code: 'FILE_NOT_FOUND' },
         })
         return
       }
@@ -331,7 +331,7 @@ test.describe('Cloud account switch', { tag: '@cloud' }, () => {
       await route.fulfill({
         status: 200,
         contentType: 'image/webp',
-        path: assetPath('image32x32.webp')
+        path: assetPath('image32x32.webp'),
       })
     })
 
@@ -349,7 +349,7 @@ test.describe('Cloud account switch', { tag: '@cloud' }, () => {
       await page.evaluate(() => {
         sessionStorage.setItem(
           'e2e-account-switch-route',
-          '/cloud/login?switchAccount=true'
+          '/cloud/login?switchAccount=true',
         )
       })
       await page.addInitScript(() => {
@@ -362,7 +362,7 @@ test.describe('Cloud account switch', { tag: '@cloud' }, () => {
 
         if (document.readyState === 'loading') {
           document.addEventListener('readystatechange', applyTargetRoute, {
-            once: true
+            once: true,
           })
           return
         }
@@ -381,7 +381,7 @@ test.describe('Cloud account switch', { tag: '@cloud' }, () => {
       await expect(popover.trigger).toBeVisible()
       await popover.open()
       await expect(
-        popover.root.getByText(ACCOUNT_B.email, { exact: true })
+        popover.root.getByText(ACCOUNT_B.email, { exact: true }),
       ).toBeVisible()
       await popover.close()
       await expect
@@ -391,13 +391,13 @@ test.describe('Cloud account switch', { tag: '@cloud' }, () => {
         .poll(() => sessionOwners, { timeout: 15_000 })
         .toContain(ACCOUNT_B.id)
       const firstAccountBCredential = credentialEvents.findIndex((event) =>
-        event.endsWith(`:${ACCOUNT_B.id}`)
+        event.endsWith(`:${ACCOUNT_B.id}`),
       )
       expect(
         credentialEvents
           .slice(firstAccountBCredential)
           .filter((event) => !event.endsWith(`:${ACCOUNT_B.id}`)),
-        'no account A credential is issued once account B signs in'
+        'no account A credential is issued once account B signs in',
       ).toEqual([])
     })
 
@@ -410,7 +410,7 @@ test.describe('Cloud account switch', { tag: '@cloud' }, () => {
       await expect(image).toBeVisible()
       await expect
         .poll(() =>
-          image.evaluate((element: HTMLImageElement) => element.naturalWidth)
+          image.evaluate((element: HTMLImageElement) => element.naturalWidth),
         )
         .toBeGreaterThan(0)
       expect(assetsOwner).toBe(ACCOUNT_B.id)
@@ -424,10 +424,10 @@ async function bootSignedIn(page: Page): Promise<void> {
   await new CloudWorkspaceMockHelper(page).setup()
   await page.goto(APP_URL)
   await page.waitForFunction(() => !!window.app?.extensionManager, null, {
-    timeout: 45_000
+    timeout: 45_000,
   })
   await expect(page.getByTestId(TestIds.user.currentUserButton)).toBeVisible({
-    timeout: 15_000
+    timeout: 15_000,
   })
 }
 
@@ -438,8 +438,8 @@ async function clickLogout(page: Page): Promise<void> {
     route.fulfill({
       status: 200,
       contentType: 'text/html',
-      body: '<!doctype html><html><body></body></html>'
-    })
+      body: '<!doctype html><html><body></body></html>',
+    }),
   )
   await page.getByTestId(TestIds.user.currentUserButton).click()
   await page.getByTestId('logout-menu-item').click()
@@ -450,7 +450,7 @@ async function expectSignedOut(page: Page, message: string): Promise<void> {
     expect(page.isClosed(), 'a torn-down page must fail this check').toBe(false)
     const url = page.url()
     expect(url.startsWith(APP_URL), `page is at "${url}": ${message}`).toBe(
-      true
+      true,
     )
     const atLogin = url.includes('/cloud/login')
     const loginButtonVisible = await page
@@ -479,7 +479,7 @@ test.describe('Cloud cross-tab sign-out', { tag: '@cloud' }, () => {
     await expectSignedOut(pageA, 'the signing-out tab must land signed out')
     await expectSignedOut(
       pageB,
-      'the sibling tab must not keep a working session after a sign-out elsewhere'
+      'the sibling tab must not keep a working session after a sign-out elsewhere',
     )
     await context.close()
   })

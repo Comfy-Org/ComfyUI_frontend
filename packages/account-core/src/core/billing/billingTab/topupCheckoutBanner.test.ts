@@ -8,7 +8,7 @@ import type { TopupCheckoutBanner } from './topupCheckoutBanner'
 function checkout(
   session_id: string,
   state: HostedTopupCheckout['state'],
-  payment_amount_cents: number | null = 2500
+  payment_amount_cents: number | null = 2500,
 ): HostedTopupCheckout {
   return { session_id, state, amount_cents: 2500, payment_amount_cents }
 }
@@ -16,11 +16,11 @@ function checkout(
 function select(
   checkouts: HostedTopupCheckout[],
   dismissed: string[] = [],
-  newestSessionId: string | null = checkouts[0]?.session_id ?? null
+  newestSessionId: string | null = checkouts[0]?.session_id ?? null,
 ) {
   return selectTopupCheckoutBanner(
     { newestSessionId, checkouts },
-    new Set(dismissed)
+    new Set(dismissed),
   )
 }
 
@@ -36,50 +36,50 @@ describe('selectTopupCheckoutBanner', () => {
       checkouts: [
         checkout('cs_open', 'open'),
         checkout('cs_expired', 'expired'),
-        checkout('cs_done', 'fulfilled')
+        checkout('cs_done', 'fulfilled'),
       ],
-      expected: null
+      expected: null,
     },
     {
       case: 'a payment processing behind a newer open checkout',
       checkouts: [
         checkout('cs_open', 'open'),
-        checkout('cs_bank', 'payment_processing')
+        checkout('cs_bank', 'payment_processing'),
       ],
-      expected: { kind: 'processing', sessionId: 'cs_bank' }
+      expected: { kind: 'processing', sessionId: 'cs_bank' },
     },
     {
       case: 'credits applying alongside a processing payment',
       checkouts: [
         checkout('cs_bank', 'payment_processing'),
-        checkout('cs_paid', 'credits_applying')
+        checkout('cs_paid', 'credits_applying'),
       ],
-      expected: { kind: 'creditsApplying', sessionId: 'cs_paid' }
+      expected: { kind: 'creditsApplying', sessionId: 'cs_paid' },
     },
     {
       case: 'the newest checkout failed while an older one applies credits',
       checkouts: [
         checkout('cs_failed', 'failed', 2500),
-        checkout('cs_paid', 'credits_applying')
+        checkout('cs_paid', 'credits_applying'),
       ],
       expected: {
         kind: 'failed',
         sessionId: 'cs_failed',
-        paymentAmountCents: 2500
-      }
+        paymentAmountCents: 2500,
+      },
     },
     {
       case: 'a failed checkout a newer checkout replaced',
       checkouts: [checkout('cs_new', 'open'), checkout('cs_failed', 'failed')],
-      expected: null
-    }
+      expected: null,
+    },
   ])('picks the banner for $case', ({ checkouts, expected }) => {
     expect(select(checkouts)).toEqual(expected)
   })
 
   it('keeps a failed checkout quiet when the newest summary was unreadable', () => {
     expect(
-      select([checkout('cs_failed', 'failed')], [], 'cs_unreadable')
+      select([checkout('cs_failed', 'failed')], [], 'cs_unreadable'),
     ).toBeNull()
   })
 
@@ -87,33 +87,33 @@ describe('selectTopupCheckoutBanner', () => {
     { served: null, expected: null },
     { served: 1250, expected: 1250 },
     { served: 12.5, expected: null },
-    { served: -100, expected: null }
+    { served: -100, expected: null },
   ])(
     'renders a served payment amount of $served as $expected',
     ({ served, expected }) => {
       expect(select([checkout('cs_failed', 'failed', served)])).toEqual({
         kind: 'failed',
         sessionId: 'cs_failed',
-        paymentAmountCents: expected
+        paymentAmountCents: expected,
       })
-    }
+    },
   )
 
   it('reveals the next banner once the top one is dismissed', () => {
     const checkouts = [
       checkout('cs_failed', 'failed'),
-      checkout('cs_bank', 'payment_processing')
+      checkout('cs_bank', 'payment_processing'),
     ]
 
     expect(select(checkouts, ['cs_failed:failed'])).toEqual({
       kind: 'processing',
-      sessionId: 'cs_bank'
+      sessionId: 'cs_bank',
     })
   })
 
   it('shows a dismissed processing payment again once its credits apply', () => {
     expect(
-      select([checkout('cs_bank', 'credits_applying')], ['cs_bank:processing'])
+      select([checkout('cs_bank', 'credits_applying')], ['cs_bank:processing']),
     ).toEqual({ kind: 'creditsApplying', sessionId: 'cs_bank' })
   })
 })

@@ -75,7 +75,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 import {
   actionClass,
-  formPanelClass
+  formPanelClass,
 } from '@/extensions/core/load3d/components/menubar/menuBarStyles'
 import { usePopoverExclusivity } from '@/extensions/core/load3d/components/menubar/usePopoverExclusivity'
 import Button from '@comfyorg/design-system/button/Button'
@@ -96,20 +96,20 @@ const fovOpen = usePopoverExclusivity()('camera-fov')
 const cameraType = computed(() => config.value?.cameraType)
 const isPerspective = computed(() => cameraType.value === 'perspective')
 const cameraTypeLabel = computed(() =>
-  cameraType.value ? t(`load3d.cameraType.${cameraType.value}`) : ''
+  cameraType.value ? t(`load3d.cameraType.${cameraType.value}`) : '',
 )
 const fov = computed(() => config.value?.fov ?? 0)
 const hasCustomUp = computed(() => config.value?.hasCustomUp === true)
 const useCustomUp = computed(
-  () => config.value?.hasCustomUp === true && config.value.useCustomUp
+  () => config.value?.hasCustomUp === true && config.value.useCustomUp,
 )
 const upActionLabel = computed(() =>
-  useCustomUp.value ? t('load3d.useNaturalUp') : t('load3d.useCustomUp')
+  useCustomUp.value ? t('load3d.useNaturalUp') : t('load3d.useCustomUp'),
 )
 const upLabel = computed(() =>
   useCustomUp.value
     ? t('load3d.menuBar.customUp')
-    : t('load3d.menuBar.naturalUp')
+    : t('load3d.menuBar.naturalUp'),
 )
 
 function toggleUp() {

@@ -2,11 +2,11 @@ import { mergeTests } from '@playwright/test'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import {
   jobOutputInsertionCases,
-  jobOutputInsertionJobs
+  jobOutputInsertionJobs,
 } from '@e2e/fixtures/data/jobOutputInsertion'
 import { jobsRouteFixture } from '@e2e/fixtures/jobsRouteFixture'
 import { assetPath } from '@e2e/fixtures/utils/paths'
@@ -16,7 +16,7 @@ const test = mergeTests(comfyPageFixture, jobsRouteFixture)
 
 function finishedOutput(mediaKind: 'image' | 'video') {
   const job = jobOutputInsertionCases.find(
-    (scenario) => scenario.mediaKind === mediaKind
+    (scenario) => scenario.mediaKind === mediaKind,
   )?.job
   const filename = job?.preview_output?.filename
   if (!job || !filename) throw new Error(`No finished ${mediaKind} job`)
@@ -30,14 +30,14 @@ test.describe('Job queue output drag', { tag: ['@ui', '@widget'] }, () => {
   test.use({
     initialSettings: {
       'Comfy.Minimap.Visible': false,
-      'Comfy.Queue.QPOV2': false
-    }
+      'Comfy.Queue.QPOV2': false,
+    },
   })
 
   test.beforeEach(async ({ page, jobsRoutes }) => {
     await jobsRoutes.mockJobsScenario({
       history: jobOutputInsertionJobs,
-      queue: []
+      queue: [],
     })
     await page.route(
       (url) =>
@@ -46,13 +46,13 @@ test.describe('Job queue output drag', { tag: ['@ui', '@widget'] }, () => {
       (route) =>
         route.fulfill({
           path: assetPath('test_upload_image.png'),
-          contentType: 'image/png'
-        })
+          contentType: 'image/png',
+        }),
     )
   })
 
   test('references a finished video dropped on the Load Video player', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { queuePanel } = comfyPage
 
@@ -65,8 +65,8 @@ test.describe('Job queue output drag', { tag: ['@ui', '@widget'] }, () => {
           (route) =>
             route.fulfill({
               path: assetPath('plain_video.mp4'),
-              contentType: 'video/mp4'
-            })
+              contentType: 'video/mp4',
+            }),
         )
         await comfyPage.workflow.loadWorkflow('widgets/load_video_widget')
         await queuePanel.open()
@@ -89,7 +89,7 @@ test.describe('Job queue output drag', { tag: ['@ui', '@widget'] }, () => {
 
   test('adds a Load Image node for a finished image dropped on empty canvas', async ({
     comfyPage,
-    comfyFiles
+    comfyFiles,
   }) => {
     const { queuePanel } = comfyPage
 
@@ -100,7 +100,7 @@ test.describe('Job queue output drag', { tag: ['@ui', '@widget'] }, () => {
       await queuePanel.open()
       comfyFiles.deleteAfterTest({
         filename: finishedImage.filename,
-        type: 'input'
+        type: 'input',
       })
     })
 
@@ -118,7 +118,7 @@ test.describe('Job queue output drag', { tag: ['@ui', '@widget'] }, () => {
 
   test.describe('in Nodes 2.0', { tag: '@vue-nodes' }, () => {
     test('references a finished image on Load Image and keeps it when a finished video is dropped', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { queuePanel } = comfyPage
       const loadImageNode = comfyPage.vueNodes.getNodeByTitle('Load Image')
@@ -147,8 +147,8 @@ test.describe('Job queue output drag', { tag: ['@ui', '@widget'] }, () => {
 
         await expect(
           comfyPage.toast.toastWarnings.filter({
-            hasText: enMessages.mediaAsset.unsupportedFileType
-          })
+            hasText: enMessages.mediaAsset.unsupportedFileType,
+          }),
         ).toHaveCount(1)
         expect(await image.getValue()).toBe(referencedImage)
       })

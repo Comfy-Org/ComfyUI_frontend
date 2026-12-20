@@ -12,7 +12,7 @@ const AppColorPickerStub = defineComponent({
   name: 'AppColorPicker',
   props: {
     modelValue: { type: String, default: '' },
-    alpha: { type: Boolean, default: true }
+    alpha: { type: Boolean, default: true },
   },
   emits: ['update:modelValue'],
   template: `<input
@@ -20,37 +20,37 @@ const AppColorPickerStub = defineComponent({
     :data-alpha="alpha"
     :value="modelValue"
     @input="$emit('update:modelValue', $event.target.value)"
-  />`
+  />`,
 })
 
 describe('WidgetColorPicker Value Binding', () => {
   const createColorWidget = (
     value: string | number = '#000000',
-    options: IColorWidgetOptions = {}
+    options: IColorWidgetOptions = {},
   ) =>
     registerTestWidget({
       value,
       name: 'test_color_picker',
       type: 'color',
-      options
+      options,
     })
 
   const renderComponent = (
     widgetId: WidgetId,
     modelValue: string | number,
-    extraProps: Record<string, unknown> = {}
+    extraProps: Record<string, unknown> = {},
   ) => {
     return render(WidgetColorPicker, {
       global: {
         stubs: {
-          AppColorPicker: AppColorPickerStub
-        }
+          AppColorPicker: AppColorPickerStub,
+        },
       },
       props: {
         widgetId,
         modelValue,
-        ...extraProps
-      }
+        ...extraProps,
+      },
     })
   }
 
@@ -59,7 +59,7 @@ describe('WidgetColorPicker Value Binding', () => {
       const onUpdateModelValue = vi.fn()
       const widget = createColorWidget('#ff0000')
       renderComponent(widget, '#ff0000', {
-        'onUpdate:modelValue': onUpdateModelValue
+        'onUpdate:modelValue': onUpdateModelValue,
       })
 
       const input = screen.getByTestId('color-picker-input')
@@ -72,7 +72,7 @@ describe('WidgetColorPicker Value Binding', () => {
       const onUpdateModelValue = vi.fn()
       const widget = createColorWidget(0, { format: 'int' })
       renderComponent(widget, 0, {
-        'onUpdate:modelValue': onUpdateModelValue
+        'onUpdate:modelValue': onUpdateModelValue,
       })
 
       const input = screen.getByTestId('color-picker-input')
@@ -93,7 +93,7 @@ describe('WidgetColorPicker Value Binding', () => {
       renderComponent(widget, '#ff0000')
 
       expect(screen.getByTestId('widget-layout-field-label')).toHaveTextContent(
-        'test_color_picker'
+        'test_color_picker',
       )
     })
   })
@@ -106,7 +106,7 @@ describe('WidgetColorPicker Value Binding', () => {
         const widget = createColorWidget(value, { format })
         const onUpdateModelValue = vi.fn()
         const { rerender } = renderComponent(widget, value, {
-          'onUpdate:modelValue': onUpdateModelValue
+          'onUpdate:modelValue': onUpdateModelValue,
         })
 
         const input = screen.getByTestId('color-picker-input')
@@ -117,7 +117,7 @@ describe('WidgetColorPicker Value Binding', () => {
 
         await rerender({ modelValue: '#ff0000' })
         expect(input).toHaveValue('#ff0000')
-      }
+      },
     )
 
     it('renders color picker with empty value', () => {

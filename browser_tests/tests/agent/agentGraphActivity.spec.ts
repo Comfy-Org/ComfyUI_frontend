@@ -17,7 +17,7 @@ test.describe(
 
     test(`recorded ${SEQUENTIAL_CASE} reports every added node and frames them only on request`, async ({
       agentConversation,
-      page
+      page,
     }) => {
       const added = agentConversation.addedNodeIds()
       expect(added).toHaveLength(3)
@@ -35,10 +35,10 @@ test.describe(
           await page.evaluate(() => {
             const { ds } = window.app!.canvas
             return { scale: ds.scale, offset: [...ds.offset] }
-          })
+          }),
         ).toEqual(before)
         expect(
-          await agentConversation.nodesOutsideVisibleCanvas(added)
+          await agentConversation.nodesOutsideVisibleCanvas(added),
         ).not.toEqual([])
 
         // The minimap is the passive locator while the camera remains under the
@@ -48,13 +48,13 @@ test.describe(
         await expect(minimap).toBeVisible()
         await expect(minimap).toHaveAttribute(
           'aria-label',
-          'Minimap. Highlighted nodes: 3'
+          'Minimap. Highlighted nodes: 3',
         )
 
         const report = page.getByTestId('agent-graph-added-toast')
         await expect(report).toBeVisible()
         await expect(report).toContainText(
-          'The agent added 3 nodes to the graph'
+          'The agent added 3 nodes to the graph',
         )
       })
 
@@ -69,7 +69,7 @@ test.describe(
 
     test(`recorded ${SEQUENTIAL_CASE} reports the same nodes again after the panel closes and reopens`, async ({
       agentConversation,
-      page
+      page,
     }) => {
       const added = agentConversation.addedNodeIds()
       await agentConversation.runTurns()
@@ -84,25 +84,25 @@ test.describe(
       const panel = new AgentPanel(page)
       await expect(minimap).toHaveAttribute(
         'aria-label',
-        `Minimap. Highlighted nodes: ${added.length}`
+        `Minimap. Highlighted nodes: ${added.length}`,
       )
 
       await panel.close()
       await expect(minimap).toHaveAttribute(
         'aria-label',
-        'Minimap. Highlighted nodes: 0'
+        'Minimap. Highlighted nodes: 0',
       )
 
       await panel.open()
       await expect(minimap).toHaveAttribute(
         'aria-label',
-        `Minimap. Highlighted nodes: ${added.length}`
+        `Minimap. Highlighted nodes: ${added.length}`,
       )
     })
 
     test(`recorded ${SEQUENTIAL_CASE} removes deleted nodes from the minimap activity`, async ({
       agentConversation,
-      page
+      page,
     }) => {
       const added = agentConversation.addedNodeIds()
       expect(added).toHaveLength(3)
@@ -111,7 +111,7 @@ test.describe(
       const minimap = page.getByTestId('minimap-container')
       await expect(minimap).toHaveAttribute(
         'aria-label',
-        `Minimap. Highlighted nodes: ${added.length}`
+        `Minimap. Highlighted nodes: ${added.length}`,
       )
 
       await page
@@ -126,12 +126,12 @@ test.describe(
       await agentConversation.vueNodes.deleteNode(removedNodeId)
 
       await expect(
-        agentConversation.vueNodes.getNodeLocator(removedNodeId)
+        agentConversation.vueNodes.getNodeLocator(removedNodeId),
       ).toHaveCount(0)
       await expect(minimap).toHaveAttribute(
         'aria-label',
-        `Minimap. Highlighted nodes: ${added.length - 1}`
+        `Minimap. Highlighted nodes: ${added.length - 1}`,
       )
     })
-  }
+  },
 )

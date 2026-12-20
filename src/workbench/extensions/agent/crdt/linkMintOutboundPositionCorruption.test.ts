@@ -55,22 +55,22 @@ for (const [name, type] of [
   ['ref_videos.ref_video_3', 'VIDEO'],
   ['prompt', 'STRING'],
   ['ref_videos.ref_video_1', 'VIDEO'],
-  ['ref_image_size', 'INT']
+  ['ref_image_size', 'INT'],
 ]) {
   liveNode2.addInput(name, type)
 }
 const rootGraph: LGraph = fromPartial<LGraph>({
   id: ROOT_GRAPH_ID,
   isRootGraph: true,
-  getNodeById: (id: unknown) => (String(id) === '2' ? liveNode2 : null)
+  getNodeById: (id: unknown) => (String(id) === '2' ? liveNode2 : null),
 })
 Object.assign(rootGraph, { rootGraph })
 
 const CATALOG: WidgetCatalog = {
   types: {
     VideoSource: { widget_order: [] },
-    MultiAutogrowReferenceNode: { widget_order: [] }
-  }
+    MultiAutogrowReferenceNode: { widget_order: [] },
+  },
 }
 
 /**
@@ -93,7 +93,7 @@ function buildDocOrderInputs(): { name: string; type: string; link: null }[] {
     { name: 'ref_videos.ref_video_3', type: 'VIDEO', link: null },
     { name: 'ref_videos.ref_video_1', type: 'VIDEO', link: null },
     { name: 'prompt', type: 'STRING', link: null },
-    { name: 'ref_image_size', type: 'INT', link: null }
+    { name: 'ref_image_size', type: 'INT', link: null },
   ]
 }
 
@@ -107,7 +107,7 @@ const PROMPT_DOC_INDEX = 6
  * whole bug this test documents.
  */
 const REF_VIDEO_1_LIVE_INDEX = liveNode2.inputs.findIndex(
-  ({ name }) => name === 'ref_videos.ref_video_1'
+  ({ name }) => name === 'ref_videos.ref_video_1',
 )
 
 function buildSeedWorkflow(): WorkflowJSON {
@@ -119,7 +119,7 @@ function buildSeedWorkflow(): WorkflowJSON {
         pos: [0, 0],
         widgets_values: [],
         inputs: [],
-        outputs: [{ name: 'video', type: 'VIDEO', links: [] }]
+        outputs: [{ name: 'video', type: 'VIDEO', links: [] }],
       },
       {
         id: 2,
@@ -127,10 +127,10 @@ function buildSeedWorkflow(): WorkflowJSON {
         pos: [400, 0],
         widgets_values: [],
         inputs: buildDocOrderInputs(),
-        outputs: []
-      }
+        outputs: [],
+      },
     ],
-    links: []
+    links: [],
   }
 }
 
@@ -161,7 +161,7 @@ function projectedNode(doc: ReturnType<typeof mint>, nodeId: number) {
 function requireInput(
   node: ProjectedNode,
   index: number,
-  nodeId: number
+  nodeId: number,
 ): ProjectedInput {
   const input = node.inputs.at(index)
   if (!input) throw new Error(`node ${nodeId} has no input at index ${index}`)
@@ -199,7 +199,7 @@ describe('agent CRDT outbound leg: link mint by live position vs. doc order', ()
         readDocPromotedWidgets(doc, String(nodeId)),
       mayWritePromotedHost: () => true,
       docHasSubgraphDefinition: () => true,
-      onWidgetWriteRefused: () => {}
+      onWidgetWriteRefused: () => {},
     })
     onTestFinished(() => port.detach())
 
@@ -212,8 +212,8 @@ describe('agent CRDT outbound leg: link mint by live position vs. doc order', ()
         origin_slot: 0,
         target_id: toNodeId(2),
         target_slot: REF_VIDEO_1_LIVE_INDEX,
-        type: 'VIDEO'
-      })
+        type: 'VIDEO',
+      }),
     })
     await new Promise<void>((resolve) => queueMicrotask(resolve))
 
@@ -225,8 +225,8 @@ describe('agent CRDT outbound leg: link mint by live position vs. doc order', ()
         from_slot: 0,
         to_node: toNodeId(2),
         to_slot: REF_VIDEO_1_DOC_INDEX,
-        link_type: 'VIDEO'
-      }
+        link_type: 'VIDEO',
+      },
     ])
 
     // The real transport step: wire identity, then the real pinned applier -
@@ -235,13 +235,13 @@ describe('agent CRDT outbound leg: link mint by live position vs. doc order', ()
     // for the slot bug this test targets.
     const [wireOp] = mintWireOps(minted, {
       actor: 'human:u1:tab',
-      baseVersion: 1
+      baseVersion: 1,
     })
     const result = applyOps(doc, [wireOp], CATALOG)
     port.detach()
 
     expect(result.outcomes).toEqual([
-      { op_id: wireOp.op_id, outcome: 'applied' }
+      { op_id: wireOp.op_id, outcome: 'applied' },
     ])
 
     const node1 = projectedNode(doc, 1)
@@ -266,7 +266,7 @@ describe('agent CRDT outbound leg: link mint by live position vs. doc order', ()
     expect(node1.outputs[0]?.links).toContain(204)
     const { links } = project(doc, CATALOG)
     expect(links.some((link) => Array.isArray(link) && link[0] === 204)).toBe(
-      true
+      true,
     )
   })
 })

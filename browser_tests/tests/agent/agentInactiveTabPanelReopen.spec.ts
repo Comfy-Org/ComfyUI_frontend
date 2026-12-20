@@ -4,7 +4,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import {
   SUBSCRIBE_ACK_MAX_TIMEOUTS,
   SUBSCRIBE_ACK_TIMEOUT_MS,
-  SUBSCRIBE_CATCHUP_GRACE_MS
+  SUBSCRIBE_CATCHUP_GRACE_MS,
 } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
 
 import { agentTest as test } from '@e2e/fixtures/agentPanelFixture'
@@ -26,7 +26,7 @@ test(
     const confirmationNode = 7_010_104
     const syncFailure = page.getByText(
       enMessages.agent.workflowSyncFailedTitle,
-      { exact: true }
+      { exact: true },
     )
 
     await agent.setUp()
@@ -35,12 +35,12 @@ test(
     await agent.hostSocket.waitForSubscribe()
     agent.applyAndBroadcast([
       addLoadImageNode(initialNode, 0),
-      addLoadImageNode(deletedNode, 1)
+      addLoadImageNode(deletedNode, 1),
     ])
     await expect(agent.node(initialNode)).toBeVisible()
     agent.finishTurn('I am watching this workflow.')
     await expect(
-      agent.panel.getByText('I am watching this workflow.', { exact: true })
+      agent.panel.getByText('I am watching this workflow.', { exact: true }),
     ).toBeVisible()
     await expect(agent.stopButton).toHaveCount(0)
 
@@ -66,7 +66,7 @@ test(
       await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
       await page.clock.runFor(
         SUBSCRIBE_ACK_MAX_TIMEOUTS * SUBSCRIBE_ACK_TIMEOUT_MS +
-          SUBSCRIBE_CATCHUP_GRACE_MS
+          SUBSCRIBE_CATCHUP_GRACE_MS,
       )
       await nextFrame(page)
       await expect(agent.agentPanel.composer).toBeEditable()
@@ -83,11 +83,13 @@ test(
       await expect(agent.node(missedNode)).toBeVisible()
       await expect(agent.node(deletedNode)).toHaveCount(0)
       expect(agent.hostSocket.releaseHeldClientOps()).toEqual(
-        expect.arrayContaining([expect.objectContaining({ op: 'delete_node' })])
+        expect.arrayContaining([
+          expect.objectContaining({ op: 'delete_node' }),
+        ]),
       )
       agent.applyAndBroadcast([addLoadImageNode(confirmationNode, 3)])
       await expect(agent.node(confirmationNode)).toBeVisible()
       await expect(agent.node(deletedNode)).toHaveCount(0)
     })
-  }
+  },
 )

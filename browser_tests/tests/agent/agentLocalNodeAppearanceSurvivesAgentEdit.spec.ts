@@ -7,14 +7,14 @@ import { NodeAppearanceEditor } from '@e2e/tests/agent/NodeAppearanceEditor'
 import {
   APPEARANCE_PIN,
   addLoadImageNode,
-  setNodeTitle
+  setNodeTitle,
 } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import { AgentRemoteApplyHarness } from '@e2e/fixtures/helpers/AgentRemoteApplyHarness'
 
 const {
   nodeId: NODE_ID,
   renamedTitle: RENAMED_TITLE,
-  issue: ISSUE
+  issue: ISSUE,
 } = APPEARANCE_PIN
 
 test.describe(
@@ -43,8 +43,8 @@ test.describe(
         agent.applyAndBroadcast([
           addLoadImageNode(NODE_ID, 0, {
             color: '#232',
-            bgcolor: '#353'
-          })
+            bgcolor: '#353',
+          }),
         ])
         await expect(agent.node(NODE_ID)).toBeVisible()
         const documentColor = await appearance.backgroundColor(NODE_ID)
@@ -62,9 +62,9 @@ test.describe(
 
         await expect(appearance.wrapper(NODE_ID)).toHaveCSS(
           'background-color',
-          userColor
+          userColor,
         )
-      }
+      },
     )
 
     test(
@@ -73,7 +73,7 @@ test.describe(
       async () => {
         agent.reportToolCall('add_node', 'call-add')
         agent.applyAndBroadcast([
-          addLoadImageNode(NODE_ID, 0, { shape: RenderShape.CARD })
+          addLoadImageNode(NODE_ID, 0, { shape: RenderShape.CARD }),
         ])
         await expect(agent.node(NODE_ID)).toBeVisible()
         const documentRadius = await appearance.borderRadius(NODE_ID)
@@ -91,9 +91,9 @@ test.describe(
 
         await expect(appearance.wrapper(NODE_ID)).toHaveCSS(
           'border-top-left-radius',
-          userRadius
+          userRadius,
         )
-      }
+      },
     )
-  }
+  },
 )

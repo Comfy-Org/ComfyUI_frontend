@@ -85,7 +85,7 @@ describe('alert', () => {
     const bordered = lines.filter((l) => l.includes('┃'))
     expect(bordered.length).toBeGreaterThan(1)
     expect(lines.some((l) => l.includes('Backend is not multi-user'))).toBe(
-      true
+      true,
     )
     expect(lines.some((l) => l.includes('fix it like this'))).toBe(true)
   })
