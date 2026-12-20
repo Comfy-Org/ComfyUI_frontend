@@ -561,7 +561,7 @@ class LayoutStoreImpl {
     ctx?: CanvasRenderingContext2D,
     dpr = readBrowserDpr(),
   ): { linkId: LinkId; rerouteId: RerouteId | null } | null {
-    const hitWidth = ctx?.lineWidth ?? MIN_LINK_SEARCH_HALF_SIZE
+    const hitWidth = ctx?.lineWidth ?? 0
     const halfSize = Math.max(MIN_LINK_SEARCH_HALF_SIZE, hitWidth)
 
     const searchArea = {
