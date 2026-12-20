@@ -252,7 +252,6 @@ function assignMappedInputs(
   return assigned
 }
 
-/** Auto-generates identity mapping by name for same-structure replacements without backend mapping. */
 function generateDefaultMapping(
   serialized: ISerializedNode,
   newNode: LGraphNode,

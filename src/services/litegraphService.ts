@@ -758,10 +758,6 @@ export const useLitegraphService = () => {
         extensionService.invokeNodeCreated(this)
       }
 
-      /**
-       * Configure the node from a serialized node. Keep 'name', 'type', 'shape',
-       * and 'localized_name' information from the original node definition.
-       */
       override configure(data: ISerializedNode): void {
         super.configure(withDefinedSlots(this, data, ComfyNode.nodeData.inputs))
       }

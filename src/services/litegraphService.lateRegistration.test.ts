@@ -73,11 +73,6 @@ function serializedNode(id: number, type: string): ISerializedNode {
   }
 }
 
-/**
- * Two nodes of a type that is registered before the load, and one of a type
- * that is not registered until afterwards. The third node is what makes this a
- * mid-session install rather than a bare registry mutation.
- */
 const workflow = (): SerializableGraph => ({
   id: GRAPH_ID,
   version: 1,

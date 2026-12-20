@@ -18,9 +18,7 @@ export function useWorkflowValidation() {
   ) {
     const { silent = false } = options
 
-    // Collect all logs in an array
     const logs: string[] = []
-    // Then validate and fix links if schema validation passed
     const linkValidation = fixBadLinks(graphData as ISerializedGraph, {
       fix: true,
       silent,
@@ -37,7 +35,6 @@ export function useWorkflowValidation() {
       })
     }
 
-    // If links were fixed, notify the user
     if (linkValidation.fixed) {
       if (!silent) {
         toast.success(t('toastMessages.workflowLinksFixedTitle'), {
