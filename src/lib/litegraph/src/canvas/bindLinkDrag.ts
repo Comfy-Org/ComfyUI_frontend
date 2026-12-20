@@ -1,4 +1,3 @@
-import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import type { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import type { LinkConnector } from './LinkConnector'
 import type { RenderLink } from './RenderLink'
@@ -18,13 +17,25 @@ export function canStartLinkDrag(connector: LinkConnector): boolean {
   return !connector.isConnecting
 }
 
+export function canDisconnectInput(connector: LinkConnector): boolean {
+  if (hasLinkPress(connector)) return connector.isConnecting
+  return canStartLinkDrag(connector)
+}
+
 export function trackLinkPress(connector: LinkConnector, reset: () => void) {
+  let canvasDrop: Event | undefined
+  connector.events.addEventListener('dropped-on-canvas', recordDrop)
   pressedConnectors.add(connector)
   return finish
 
-  function finish(outcome: 'drop' | 'cancel') {
+  function recordDrop(event: Event) {
+    canvasDrop = event
+  }
+
+  function finish() {
+    connector.events.removeEventListener('dropped-on-canvas', recordDrop)
     const interrupted =
-      outcome === 'cancel' && connector.isConnecting
+      !canvasDrop?.defaultPrevented && connector.isConnecting
         ? connector.renderLinks.at(0)
         : undefined
     try {
@@ -46,15 +57,9 @@ export function bindLinkDrag(
 ): void {
   const canvasWindow = pointer.element.ownerDocument.defaultView
   const finish = trackLinkPress(connector, () => connector.reset(true))
-  let outcome: 'drop' | 'cancel' = 'cancel'
   canvasWindow?.addEventListener('blur', cancelDrag)
-  pointer.onDragEnd = dropLink
+  pointer.onDragEnd = drop
   pointer.finally = finalize
-
-  function dropLink(event: CanvasPointerEvent) {
-    outcome = 'drop'
-    return drop(event)
-  }
 
   function cancelDrag() {
     pointer.reset()
@@ -63,6 +68,6 @@ export function bindLinkDrag(
   function finalize() {
     canvasWindow?.removeEventListener('blur', cancelDrag)
     cleanup?.()
-    finish(outcome)
+    finish()
   }
 }

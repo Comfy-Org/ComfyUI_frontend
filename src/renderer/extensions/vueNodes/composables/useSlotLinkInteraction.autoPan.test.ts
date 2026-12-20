@@ -21,7 +21,7 @@ const {
   const mockLinkConnector = {
     isConnecting: false,
     state: { snapLinksPos: null as [number, number] | null },
-    events: {},
+    events: new EventTarget(),
   }
   return {
     capturedOnPan: {

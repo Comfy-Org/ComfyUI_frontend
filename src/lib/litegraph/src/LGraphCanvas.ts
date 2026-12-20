@@ -119,6 +119,7 @@ import type { CanvasInteractionModeReader } from '@comfyorg/graph-model/CanvasIn
 import { LinkConnector } from './canvas/LinkConnector'
 import {
   bindLinkDrag,
+  canDisconnectInput,
   canStartLinkDrag,
   hasLinkPress,
 } from './canvas/bindLinkDrag'
@@ -762,10 +763,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   set read_only(value: boolean) {
-    if (this._spaceKeyHeld?.linkPanWindow) {
-      this._spaceKeyHeld.readOnly = value
-    }
-    if (this._dragZoomStart?.linkPan) this._dragZoomStart.readOnly = value
+    if (this._spaceKeyHeld) this._spaceKeyHeld.readOnly = value
+    if (this._dragZoomStart) this._dragZoomStart.readOnly = value
     this._setReadOnly(value)
   }
 
@@ -1270,7 +1269,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     pos: Point
     scale: number
     readOnly: boolean
-    linkPan?: boolean
   } | null = null
 
   /** If true, enable live selection during drag. Nodes are selected/deselected in real-time. */
@@ -2358,7 +2356,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       this._dragZoomStart = {
         pos: [e.x, e.y],
         scale: this.ds.scale,
-        readOnly: this.read_only,
+        readOnly: this._spaceKeyHeld?.readOnly ?? this.read_only,
       }
       this._setReadOnly(true)
       return
@@ -2894,7 +2892,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           const breaksLink =
             hasInputLink &&
             (isBreakLinkClick(e) || LiteGraph.click_do_break_link_to)
-          if (breaksLink) node.disconnectInput(i, true)
+          if (breaksLink) {
+            if (!canDisconnectInput(linkConnector)) return
+            node.disconnectInput(i, true)
+          }
           const movesLink =
             hasInputLink &&
             !breaksLink &&
@@ -3213,7 +3214,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const start = this._dragZoomStart
     if (!start) return
     this._dragZoomStart = null
-    if (!this._spaceKeyHeld?.linkPanWindow) this._setReadOnly(start.readOnly)
+    if (!this._spaceKeyHeld) this._setReadOnly(start.readOnly)
   }
 
   /**
@@ -3985,12 +3986,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (!held) return
     this._spaceKeyHeld = null
     held.linkPanWindow?.removeEventListener('blur', this._releaseLinkPan)
-    if (held.linkPanWindow && this._dragZoomStart) {
-      this._dragZoomStart.readOnly = held.readOnly
-      this._dragZoomStart.linkPan = true
-    } else {
-      this._setReadOnly(held.readOnly)
-    }
+    if (!this._dragZoomStart) this._setReadOnly(held.readOnly)
   }
 
   processKey(e: KeyboardEvent): void {
@@ -4023,15 +4019,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       if (e.key === ' ') {
         this._spaceKeyHeld ??= {
           draggingCanvas: this.dragging_canvas,
-          readOnly: this.read_only,
+          readOnly: this._dragZoomStart?.readOnly ?? this.read_only,
         }
         if (
           hasLinkPress(this.linkConnector) &&
           !this._spaceKeyHeld.linkPanWindow
         ) {
-          if (this._dragZoomStart) {
-            this._spaceKeyHeld.readOnly = this._dragZoomStart.readOnly
-          }
           const view = this.getCanvasWindow()
           this._spaceKeyHeld.linkPanWindow = view
           view.addEventListener('blur', this._releaseLinkPan)

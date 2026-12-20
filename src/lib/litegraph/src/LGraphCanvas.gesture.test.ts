@@ -37,6 +37,7 @@ import {
 } from '@/lib/litegraph/src/canvas/linkSelection'
 import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { trackLinkPress } from '@/lib/litegraph/src/canvas/bindLinkDrag'
 
 vi.mock(import('@/renderer/core/layout/store/layoutStore'))
 
@@ -69,6 +70,14 @@ function shifted([x, y]: Point, [dx, dy]: Point): Point {
 
 function posOf(item: LGraphNode | LGraphGroup): Point {
   return [item.pos[0], item.pos[1]]
+}
+
+function arrangeSlots(...nodes: LGraphNode[]) {
+  for (const node of nodes) {
+    node._setConcreteSlots()
+    node.arrange()
+    node.updateArea()
+  }
 }
 
 function connect(from: LGraphNode, to: LGraphNode) {
@@ -632,6 +641,30 @@ describe('LGraphCanvas pointer gestures', () => {
       },
     )
 
+    it('recovers after a direct connection whose reset was vetoed', () => {
+      a.addOutput('out', '*')
+      b.addInput('in', '*')
+      arrangeSlots(a, b)
+      const connector = canvas.linkConnector
+      gesture.press(a.getOutputPos(0))
+      gesture.move(b.getInputPos(0))
+      const previous = connector.renderLinks.at(0)
+      assert.exists(previous)
+      connector.events.addEventListener(
+        'reset',
+        (event) => event.preventDefault(),
+        { once: true },
+      )
+      gesture.release(b.getInputPos(0))
+      expect(graph.links.size).toBe(1)
+      expect(connector.renderLinks.at(0)).toBe(previous)
+      gesture.press(a.getOutputPos(0))
+      gesture.move(EMPTY)
+      expect(connector.isConnecting).toBe(true)
+      expect(connector.renderLinks.at(0)).not.toBe(previous)
+      gesture.cancel()
+    })
+
     it('preserves a pending canvas drop when a second slot press loses focus', () => {
       a.addOutput('value', 'number')
       a.updateArea()
@@ -902,16 +935,20 @@ describe('LGraphCanvas pointer gestures', () => {
       b.addInput('in', '*')
       c.addInput('in', '*')
       const links = [a.connect(0, b, 0), a.connect(0, c, 0)]
-      for (const node of [a, b, c]) {
-        node._setConcreteSlots()
-        node.arrange()
-        node.updateArea()
-      }
+      arrangeSlots(a, b, c)
       return links.map((link) => {
         assert(link)
         return link.id
       })
     }
+
+    it('refuses a replacement input press before disconnecting its link', () => {
+      const [id] = connectTwoOutputLinks()
+      const finish = trackLinkPress(canvas.linkConnector, vi.fn())
+      gesture.click(b.getInputPos(0), { ctrlKey: true, altKey: true })
+      finish()
+      expect(graph.getLink(id)).toBeDefined()
+    })
 
     it.for([
       { slot: 'output', point: () => a.getOutputPos(0), expected: [0, 1] },

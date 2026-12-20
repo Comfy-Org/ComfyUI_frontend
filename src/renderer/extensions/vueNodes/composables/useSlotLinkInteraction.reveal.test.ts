@@ -229,6 +229,13 @@ describe('hidden link visibility during slot drags', () => {
     },
   )
 
+  it('keeps an input connected when another press blocks its replacement', () => {
+    const f = createFixture()
+    f.slot(f.source).down(1)
+    f.slot(f.otherTarget, 'input').drag(2, { ctrlKey: true, altKey: true })
+    expect(f.graph.getLink(f.otherLink.id)).toBe(f.otherLink)
+  })
+
   it('does not retain a reveal when an extension cancels the drag start', () => {
     const f = createFixture()
     f.canvas.linkConnector.events.addEventListener(

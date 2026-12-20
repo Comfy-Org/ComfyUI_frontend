@@ -8,6 +8,7 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import {
+  canDisconnectInput,
   canStartLinkDrag,
   trackLinkPress,
 } from '@/lib/litegraph/src/canvas/bindLinkDrag'
@@ -362,11 +363,11 @@ export function useSlotLinkInteraction({
     return null
   }
 
-  function cleanupInteraction(outcome: 'cancel' | 'drop' = 'cancel') {
+  function cleanupInteraction() {
     autoPan?.stop()
     autoPan = null
     if (press) clearCanvasPointerHistory(press.pointerId)
-    finishLinkPress?.(outcome)
+    finishLinkPress?.()
     finishLinkPress = undefined
     pointerSession.clear()
     press = null
@@ -669,7 +670,7 @@ export function useSlotLinkInteraction({
       activeAdapter?.dropOnCanvas(canvasEvent)
     }
 
-    cleanupInteraction(hasConnected || isCanvasSurface ? 'drop' : 'cancel')
+    cleanupInteraction()
     useApp().canvas.setDirty(true, true)
     useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
   }
@@ -771,10 +772,6 @@ export function useSlotLinkInteraction({
       event.altKey &&
       !event.shiftKey
 
-    if (shouldBreakExistingInputLink && resolvedNode) {
-      resolvedNode.disconnectInput(index, true)
-    }
-
     if (shouldBatchDisconnectOutputLinks && resolvedNode) {
       resolvedNode.disconnectOutput(index)
       canvas.setDirty(true, true)
@@ -783,10 +780,13 @@ export function useSlotLinkInteraction({
       return
     }
 
-    if (!canStartLinkDrag(adapter.linkConnector)) return
-    finishLinkPress = trackLinkPress(adapter.linkConnector, () =>
-      adapter.reset(),
-    )
+    const { linkConnector } = adapter
+    if (shouldBreakExistingInputLink) {
+      if (!canDisconnectInput(linkConnector)) return
+      resolvedNode?.disconnectInput(index, true)
+    }
+    if (!canStartLinkDrag(linkConnector)) return
+    finishLinkPress = trackLinkPress(linkConnector, () => adapter.reset())
     activeAdapter = adapter
     raf.cancel()
     dragContext.reset()
