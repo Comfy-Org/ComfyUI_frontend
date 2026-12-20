@@ -1,8 +1,7 @@
-import type { ComponentProps } from 'vue-component-type-helpers'
-
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
+import type { ComponentProps } from 'vue-component-type-helpers'
 
 import UserAvatar from './UserAvatar.vue'
 

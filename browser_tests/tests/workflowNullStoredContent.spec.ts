@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import type { Page } from '@playwright/test'
 
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
@@ -7,9 +6,11 @@ import {
   comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { readPersistedDraftPayloads } from '@e2e/fixtures/utils/draftStorage'
+import type { WorkspaceStore } from '@e2e/types/globals'
+import type { Page } from '@playwright/test'
+
 import type { DraftEntryMeta } from '@/platform/workflow/persistence/base/draftTypes'
 import { isDraftIndexV2 } from '@/platform/workflow/persistence/base/draftTypes'
-import type { WorkspaceStore } from '@e2e/types/globals'
 
 /**
  * Production crashes CLOUD-FRONTEND-PROD-2Z2, -2Z3, -28Y and -233

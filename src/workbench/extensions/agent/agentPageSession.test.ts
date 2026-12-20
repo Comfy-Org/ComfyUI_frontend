@@ -1,8 +1,7 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, getCurrentScope, nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createFakeAgentSocket } from './crdt/__fixtures__/agentSocket'
 import type { SocketIdentity } from './agentPageSession'
 import {
   destroyAgentPageSession,
@@ -10,13 +9,14 @@ import {
   toSocketIdentity,
   useAgentPageSession,
 } from './agentPageSession'
+import { createFakeAgentSocket } from './crdt/__fixtures__/agentSocket'
 import { createAgentEventSource } from './services/agent/agentEventSource'
 import { resolveAgentIdentity } from './services/agent/agentIdentity'
-import { captureOutgoingCredentialForHandoff } from './services/agent/agentOwnerHandoff'
 import type {
   AgentIdentityState,
   ResolvedAgentIdentity,
 } from './services/agent/agentIdentity'
+import { captureOutgoingCredentialForHandoff } from './services/agent/agentOwnerHandoff'
 
 const isCloudMock = vi.hoisted(() => vi.fn(() => false))
 vi.mock(import('@/platform/distribution/types'), () => ({

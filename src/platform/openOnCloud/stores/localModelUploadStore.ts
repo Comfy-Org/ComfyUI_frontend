@@ -2,22 +2,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import { computed, shallowRef, watch } from 'vue'
 
-import {
-  cloudUploadRequest,
-  readCloudUploadFolders,
-  readLocalModelSizes,
-  waitForStoredModel,
-} from '@/platform/openOnCloud/localModelUploadApi'
-import { readCloudMissingModels } from '@/platform/openOnCloud/cloudCompatibilityApi'
-import {
-  bindLocalOpenOnCloudGrant,
-  UPLOAD_ROLLOUT_REFRESH_MS,
-} from '@/platform/openOnCloud/localOpenOnCloudRollout'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { desktopHostUser } from '@/platform/auth/desktopHost/desktopHostSession'
-import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
-import type { CloudWorkflowGaps } from '@/platform/openOnCloud/cloudWorkflowCheck'
 import {
   isSupportedModelFileName,
   modelFileUploadApi,
@@ -27,6 +12,21 @@ import type {
   StagedModelFile,
   UploadRouteRequest,
 } from '@/platform/assets/services/modelFileUploadApi'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { desktopHostUser } from '@/platform/auth/desktopHost/desktopHostSession'
+import { readCloudMissingModels } from '@/platform/openOnCloud/cloudCompatibilityApi'
+import type { CloudWorkflowGaps } from '@/platform/openOnCloud/cloudWorkflowCheck'
+import {
+  cloudUploadRequest,
+  readCloudUploadFolders,
+  readLocalModelSizes,
+  waitForStoredModel,
+} from '@/platform/openOnCloud/localModelUploadApi'
+import {
+  bindLocalOpenOnCloudGrant,
+  UPLOAD_ROLLOUT_REFRESH_MS,
+} from '@/platform/openOnCloud/localOpenOnCloudRollout'
+import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 /** A model Comfy Cloud lacks: its folder and name. */

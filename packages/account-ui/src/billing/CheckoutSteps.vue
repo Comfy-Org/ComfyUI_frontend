@@ -114,6 +114,10 @@ const DEFAULT_SUPPORT_URL = 'mailto:support@comfy.org'
 </script>
 
 <script setup lang="ts">
+import {
+  createPaymentCopy,
+  paymentCopyKeys,
+} from '@comfyorg/account-core/billing'
 /**
  * The eight payment states as one unstyled section: header, body, the coded
  * reason, the safety line only the projection may unlock, and the actions
@@ -124,11 +128,6 @@ const DEFAULT_SUPPORT_URL = 'mailto:support@comfy.org'
  * except the contact-support link, which leads to `supportUrl`.
  */
 import { computed, useId } from 'vue'
-
-import {
-  createPaymentCopy,
-  paymentCopyKeys,
-} from '@comfyorg/account-core/billing'
 
 const {
   projection,

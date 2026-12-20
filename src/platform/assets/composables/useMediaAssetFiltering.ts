@@ -1,14 +1,13 @@
+import { filterMediaAssets, sortMediaAssets } from '@comfyorg/assets-core/media'
+import type { MediaAssetSortOption } from '@comfyorg/assets-core/media'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { refDebounced } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, ref, toValue } from 'vue'
 import type { MaybeRef, MaybeRefOrGetter, Ref } from 'vue'
 
-import { filterMediaAssets, sortMediaAssets } from '@comfyorg/assets-core/media'
-import type { MediaAssetSortOption } from '@comfyorg/assets-core/media'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-
-import { createTermSearch } from '@/platform/searchRanking/termSearch'
 import { useMediaAssetFilterStore } from '@/platform/assets/stores/useMediaAssetFilterStore'
+import { createTermSearch } from '@/platform/searchRanking/termSearch'
 
 interface FilteringOptions {
   sortBy?: Ref<MediaAssetSortOption>

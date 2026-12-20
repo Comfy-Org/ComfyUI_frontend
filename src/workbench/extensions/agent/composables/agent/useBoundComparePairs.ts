@@ -1,7 +1,6 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type { InjectionKey, MaybeRefOrGetter } from 'vue'
 import { computed, onScopeDispose, reactive, toValue, watch } from 'vue'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { isCloud } from '@/platform/distribution/types'
 import { useWorkspaceSession } from '@/platform/workspace/ports/workspaceSession'

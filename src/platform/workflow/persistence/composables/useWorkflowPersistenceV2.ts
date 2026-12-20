@@ -7,38 +7,33 @@
  * - Adds 512ms debounce on graph change persistence
  */
 
-import { debounce } from 'es-toolkit'
 import { tryOnScopeDispose, until, whenever } from '@vueuse/core'
+import { debounce } from 'es-toolkit'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { isCloud } from '@/platform/distribution/types'
 import {
   hydratePreservedQuery,
   mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
-import { isCloud } from '@/platform/distribution/types'
 import { LOCAL_HANDOFF_PARAM } from '@/platform/openOnCloud/localHandoffProtocol'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useLinkedWorkflowUrlLoader } from '@/platform/workflow/management/composables/useLinkedWorkflowUrlLoader'
-import {
-  applyRecoveryMarks,
-  isProjectSwitching,
-  isUnrecoveredDraftPath,
-} from '@/platform/workspace/projects/projectSwitchState'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { stringifyWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
+import { useLinkedWorkflowUrlLoader } from '@/platform/workflow/management/composables/useLinkedWorkflowUrlLoader'
 import {
   ComfyWorkflow,
   useWorkflowStore,
 } from '@/platform/workflow/management/stores/workflowStore'
-import { PERSIST_DEBOUNCE_MS } from '@/platform/workflow/persistence/base/draftTypes'
 import {
   hydrateDraftPayloads,
   isDraftPayloadStoreReady,
 } from '@/platform/workflow/persistence/base/draftPayloadStore'
+import { PERSIST_DEBOUNCE_MS } from '@/platform/workflow/persistence/base/draftTypes'
 import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
 import {
   clearAllWorkspaceStorage,
@@ -52,24 +47,30 @@ import {
   releaseWorkflowStorageAuthFence,
   registerWorkflowPersistence,
 } from '@/platform/workflow/persistence/base/storageIO'
-import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
-import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
-import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
-import { stringifyWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
+import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
+import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import {
   pendingOrphanPaths,
   preservePendingDraftKeys,
   reconcileRememberedDraftKeys,
   restoreTemporaryWorkflowsFromDrafts,
 } from '@/platform/workflow/persistence/workflowRecovery'
-import { useWorkflowTabState } from './useWorkflowTabState'
 import { useSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
-import type { TemplateActivationOptions } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 import { useTemplateUrlLoader } from '@/platform/workflow/templates/composables/useTemplateUrlLoader'
+import type { TemplateActivationOptions } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
+import {
+  applyRecoveryMarks,
+  isProjectSwitching,
+  isUnrecoveredDraftPath,
+} from '@/platform/workspace/projects/projectSwitchState'
+import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
-import { useNewUserService } from '@/services/useNewUserService'
 import { useApp } from '@/scripts/appInstance'
+import { useNewUserService } from '@/services/useNewUserService'
+
+import { useWorkflowTabState } from './useWorkflowTabState'
 
 const PERSIST_RETRY_BACKOFF_MS = 5_000
 

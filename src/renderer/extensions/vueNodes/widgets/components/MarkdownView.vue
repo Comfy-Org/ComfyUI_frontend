@@ -10,9 +10,9 @@
 </template>
 
 <script setup lang="ts">
+import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
 import { computed } from 'vue'
 
-import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
 import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 
 const { markdown } = defineProps<{

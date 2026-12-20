@@ -4,8 +4,8 @@ import type {
   WorkflowVersionResponse,
 } from '@comfyorg/ingest-types'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -17,12 +17,12 @@ import { useWorkflowService } from '@/platform/workflow/core/services/workflowSe
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   clearProjectWorkflowMeta,
   getDeleteRestorableRevision,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { api } from '@/scripts/api'
 import { ChangeTracker } from '@/scripts/changeTracker'
 

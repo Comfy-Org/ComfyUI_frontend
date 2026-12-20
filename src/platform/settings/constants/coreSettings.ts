@@ -1,3 +1,9 @@
+import type { Keybinding } from '@comfyorg/keybindings/types'
+import { CANVAS_NAVIGATION_PRESETS } from '@comfyorg/settings-core/canvasNavigation'
+import { LinkReleaseTriggerAction } from '@comfyorg/settings-core/searchBoxTypes'
+import type { SettingParams } from '@comfyorg/settings-core/types'
+import { breakpointsTailwind } from '@vueuse/core'
+
 import { LinkMarkerShape, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   getDefaultLocale,
@@ -6,16 +12,11 @@ import {
 import { isCloud, isDesktop } from '@/platform/distribution/types'
 import { TOUR_SEEN_SETTING } from '@/platform/onboarding/onboardingTours'
 import { QUEUE_SETTINGS } from '@/platform/queue/settings/queueSettings'
-import { CANVAS_NAVIGATION_PRESETS } from '@comfyorg/settings-core/canvasNavigation'
 import { AGENT_ONBOARDED_SCOPES_SETTING_ID } from '@/platform/settings/constants/agent'
 import { TEMPLATES_DEFAULT_SORT } from '@/platform/settings/constants/templates'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { SettingParams } from '@comfyorg/settings-core/types'
 import { normalizeDisabledExtensionPaths } from '@/platform/settings/utils/extensionPath'
-import type { Keybinding } from '@comfyorg/keybindings/types'
 import { NodeBadgeMode } from '@/types/nodeSource'
-import { LinkReleaseTriggerAction } from '@comfyorg/settings-core/searchBoxTypes'
-import { breakpointsTailwind } from '@vueuse/core'
 
 /**
  * Core settings are essential configuration parameters required for ComfyUI's basic functionality.

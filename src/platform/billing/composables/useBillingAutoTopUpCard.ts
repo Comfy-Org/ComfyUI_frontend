@@ -1,3 +1,7 @@
+import { deriveAutoTopUpCard } from '@comfyorg/account-core/billing'
+import type { AutoTopUpCardState } from '@comfyorg/account-core/billing'
+import type { AutoReloadSettings } from '@comfyorg/billing-core'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   createSharedComposable,
   useAsyncState,
@@ -5,9 +9,8 @@ import {
 } from '@vueuse/core'
 import { computed, onScopeDispose, watch } from 'vue'
 
-import { deriveAutoTopUpCard } from '@comfyorg/account-core/billing'
-import type { AutoTopUpCardState } from '@comfyorg/account-core/billing'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import {
   busyRereadDelayMs,
@@ -15,11 +18,8 @@ import {
   MAX_BUSY_REREADS,
 } from '@/platform/billing/composables/autoTopUpReadBusy'
 import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
-import type { AutoReloadSettings } from '@comfyorg/billing-core'
-import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 interface ScopedRead {
   scope: string

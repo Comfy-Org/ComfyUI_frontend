@@ -1,13 +1,14 @@
-import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { authCredentialOf } from '@comfyorg/api-client/authCredential'
+import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 import { webSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { isDesktopHostSignedIn } from '@/platform/auth/desktopHost/desktopHostSession'
-import { isCloud } from '@/platform/distribution/types'
-import { api } from '@/scripts/api'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
-import type { AuthHeader } from '@comfyorg/api-client/authTypes'
+import { isCloud } from '@/platform/distribution/types'
+import { api } from '@/scripts/api'
 
 import {
   PARTNER_NODE_TOKEN_HEADER,

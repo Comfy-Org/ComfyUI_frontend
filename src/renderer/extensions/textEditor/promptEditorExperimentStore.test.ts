@@ -1,8 +1,7 @@
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
-
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { PromptEditorSurfaceVariant } from '@comfyorg/telemetry/types'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { usePromptEditorExperimentStore } from '@/renderer/extensions/textEditor/promptEditorExperimentStore'

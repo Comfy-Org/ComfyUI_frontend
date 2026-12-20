@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { agentCanvasRetryTest as test } from '@e2e/fixtures/agentCanvasRetryFixture'
+import { expect } from '@playwright/test'
 
 test.use({
   conversationCase: 'agent-rec-text-only-answer',

@@ -1,8 +1,7 @@
+import type { LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
-
-import type { LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
 
 import { createUuidv4 } from '@/utils/uuid'
 

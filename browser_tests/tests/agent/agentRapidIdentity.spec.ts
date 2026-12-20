@@ -1,17 +1,18 @@
-import { tabChatTransitionsTest as queued } from '@e2e/fixtures/agentTabChatTransitionsFixture'
 import {
   restoredTargetlessAgentThreadTest as drafts,
   agentTest as test,
 } from '@e2e/fixtures/agentPanelFixture'
+import { tabChatTransitionsTest as queued } from '@e2e/fixtures/agentTabChatTransitionsFixture'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
-import { assetPath } from '@e2e/fixtures/utils/paths'
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-import { WEB_SESSION } from '@e2e/fixtures/data/webSession'
 import { addLoadImageNode } from '@e2e/fixtures/data/agent/agentRemoteApply'
+import { WEB_SESSION } from '@e2e/fixtures/data/webSession'
 import { AgentRemoteApplyHarness } from '@e2e/fixtures/helpers/AgentRemoteApplyHarness'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { assetPath } from '@e2e/fixtures/utils/paths'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 function savedDrafts(page: Page) {
   return page.evaluate(() =>

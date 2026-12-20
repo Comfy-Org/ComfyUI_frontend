@@ -1,8 +1,8 @@
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { useEventListener } from '@vueuse/core'
 import { clamp } from 'es-toolkit'
 import type { ComputedRef, InjectionKey } from 'vue'
 
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import { fitImageGridHeight } from '@/renderer/extensions/vueNodes/components/imagePreviewLayout'
 import { useWidgetHeightStore } from '@/stores/widgetHeightStore'

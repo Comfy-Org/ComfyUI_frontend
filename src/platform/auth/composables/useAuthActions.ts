@@ -1,6 +1,3 @@
-import { FirebaseError } from 'firebase/app'
-import { ref } from 'vue'
-
 import {
   authErrorMessage,
   classifyAuthError,
@@ -10,29 +7,31 @@ import type {
   AuthErrorClassification,
   AuthErrorCopy,
 } from '@comfyorg/account-core/firebaseAuthError'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { AuthFlowAction } from '@comfyorg/telemetry/types'
+import { FirebaseError } from 'firebase/app'
+import { ref } from 'vue'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { st, t } from '@/i18n'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { cancelWorkspaceSignInHandoff } from '@/platform/auth/session/workspaceSignInHandoff'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
 import {
-  reloadPreservingSafeExtensionBoot,
-  withSafeExtensionBootPath,
-} from '@/platform/customNodes/safeExtensionBoot'
-import { isCloud } from '@/platform/distribution/types'
-import { useTelemetry } from '@comfyorg/telemetry'
-import type { AuthFlowAction } from '@comfyorg/telemetry/types'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { clearAllWorkspaceStorage } from '@/platform/workflow/persistence/base/storageIO'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useDialogService } from '@/services/dialogService'
-import {
   SsoRequiredAuthError,
   useAuthStore,
 } from '@/platform/auth/stores/authStore'
 import type { SocialSignInOptions } from '@/platform/auth/stores/authStore'
+import {
+  reloadPreservingSafeExtensionBoot,
+  withSafeExtensionBootPath,
+} from '@/platform/customNodes/safeExtensionBoot'
+import { isCloud } from '@/platform/distribution/types'
+import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { clearAllWorkspaceStorage } from '@/platform/workflow/persistence/base/storageIO'
+import { useDialogService } from '@/services/dialogService'
 
 /**
  * The app's own auth.errors table, read through vue-i18n at resolution time.

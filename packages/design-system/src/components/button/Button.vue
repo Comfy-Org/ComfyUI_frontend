@@ -1,14 +1,11 @@
 <script setup lang="ts">
+import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
+import { buttonVariants } from '@comfyorg/design-system/button.variants'
+import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip.vue'
+import { cn } from '@comfyorg/tailwind-utils'
 import type { PrimitiveProps, TooltipContentProps } from 'reka-ui'
 import { Primitive } from 'reka-ui'
 import type { FunctionalComponent, HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
-import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
-import { buttonVariants } from '@comfyorg/design-system/button.variants'
-
-import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip.vue'
 
 defineOptions({ inheritAttrs: false })
 

@@ -14,12 +14,12 @@ A subgraph in LiteGraph is a graph-within-a-graph that can be reused as a single
 ## Quick Start
 
 ```typescript
+import { subgraphTest } from './__fixtures__/subgraphFixtures'
 // Import what you need
 import {
   createTestSubgraph,
   assertSubgraphStructure,
 } from './__fixtures__/subgraphHelpers'
-import { subgraphTest } from './__fixtures__/subgraphFixtures'
 
 // Option 1: Create a subgraph manually
 it('should do something', () => {
@@ -100,6 +100,7 @@ Pre-defined subgraph configurations for consistent testing across different scen
 
 ```typescript
 import { describe, expect, it } from 'vitest'
+
 import {
   createTestSubgraph,
   assertSubgraphStructure,

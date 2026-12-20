@@ -1,9 +1,5 @@
-import { expect } from '@playwright/test'
-import type { Locator, Page, Route, WebSocketRoute } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
-
+import type { UserDataFullInfo } from '@comfyorg/api-client/types'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type {
   AgentRunMode,
   BillingBalanceResponse,
@@ -12,22 +8,11 @@ import type {
   ListAssetsResponse,
   WorkflowListResponse,
 } from '@comfyorg/ingest-types'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-import type { UserDataFullInfo } from '@comfyorg/api-client/types'
-import {
-  AGENT_CONSENT_SETTING_ID,
-  AGENT_ONBOARDED_SCOPES_SETTING_ID,
-} from '@/platform/settings/constants/agent'
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
+import type { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import { mockAgentIdentity } from '@e2e/fixtures/agentSocket'
 import { cloudAppFixture, waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { subscribeAgentWorkflow } from '@e2e/fixtures/utils/subscribeAgentWorkflow'
 import {
   AGENT_COMPOSER_THREAD_ID,
   agentComposerRunMode,
@@ -36,12 +21,24 @@ import {
 } from '@e2e/fixtures/data/agent/agentComposerPerformance'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { subscribeAgentWorkflow } from '@e2e/fixtures/utils/subscribeAgentWorkflow'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import type { WorkspaceStore } from '@e2e/types/globals'
-import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
+import { expect } from '@playwright/test'
+import type { Locator, Page, Route, WebSocketRoute } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
+import {
+  AGENT_CONSENT_SETTING_ID,
+  AGENT_ONBOARDED_SCOPES_SETTING_ID,
+} from '@/platform/settings/constants/agent'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 

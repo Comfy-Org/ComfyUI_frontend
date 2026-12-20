@@ -1,11 +1,9 @@
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 
-import { render, screen } from '@testing-library/vue'
-
 import type { ColorStop } from './gradients'
-
-import GradientSlider from './GradientSlider.vue'
 import { interpolateStops, stopsToGradient } from './gradients'
+import GradientSlider from './GradientSlider.vue'
 
 const TEST_STOPS: ColorStop[] = [
   { offset: 0, color: [0, 0, 0] },
