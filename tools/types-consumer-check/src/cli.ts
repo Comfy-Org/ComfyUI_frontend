@@ -49,7 +49,14 @@ import type {
 } from '@comfyorg/comfyui-frontend-types'
 
 type Check<T extends true> = T
-type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
+type IsAny<T> = 0 extends 1 & T ? true : false
+type Same<A, B> = true extends IsAny<A> | IsAny<B>
+  ? false
+  : [A] extends [B]
+    ? [B] extends [A]
+      ? true
+      : false
+    : false
 export type CanvasColorAlias = Check<Same<CanvasColour, CanvasColor>>
 export type NodeInputAlias = Check<Same<ISerialisableNodeInput, ISerializableNodeInput>>
 export type NodeOutputAlias = Check<Same<ISerialisableNodeOutput, ISerializableNodeOutput>>
