@@ -2,7 +2,7 @@ import type { MissingModelDownloadState } from '@/platform/workflowErrors/missin
 import { formatSize } from '@/utils/formatUtil'
 
 export function formatDownloadedBytes(
-  state: MissingModelDownloadState
+  state: MissingModelDownloadState,
 ): string | undefined {
   if (state.status !== 'downloading') return undefined
   const { receivedBytes, totalBytes } = state

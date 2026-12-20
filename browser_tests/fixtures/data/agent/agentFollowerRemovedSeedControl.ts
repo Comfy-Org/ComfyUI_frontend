@@ -45,14 +45,14 @@ const nodeDef: ComfyNodeDef = {
           default: 0,
           min: 0,
           max: 2147483647,
-          control_after_generate: true
-        }
+          control_after_generate: true,
+        },
       ],
       [labelWidget]: ['STRING', { default: 'definition default' }],
-      [absentWidget]: ['FLOAT', { default: 8, forceInput: true }]
-    }
+      [absentWidget]: ['FLOAT', { default: 8, forceInput: true }],
+    },
   },
-  input_order: { required: [seedWidget, labelWidget, absentWidget] }
+  input_order: { required: [seedWidget, labelWidget, absentWidget] },
 }
 
 const markerDef: ComfyNodeDef = {
@@ -66,21 +66,21 @@ const markerDef: ComfyNodeDef = {
   output_is_list: [false],
   output_name: ['STRING'],
   input: {},
-  input_order: {}
+  input_order: {},
 }
 
 export const removedSeedControlObjectInfo = {
   [packSeedNodeType]: nodeDef,
-  [markerType]: markerDef
+  [markerType]: markerDef,
 }
 
 export const removedSeedControlCatalog: WidgetCatalog = {
   types: {
     [packSeedNodeType]: {
-      widget_order: [seedWidget, controlWidget, labelWidget]
+      widget_order: [seedWidget, controlWidget, labelWidget],
     },
-    [markerType]: { widget_order: [] }
-  }
+    [markerType]: { widget_order: [] },
+  },
 }
 
 export const removedSeedControlSeed: WorkflowJSON = {
@@ -96,19 +96,19 @@ export const removedSeedControlSeed: WorkflowJSON = {
       inputs: [],
       outputs: [{ name: 'INT', type: 'INT', links: [] }],
       properties: {},
-      widgets_values: [Number(seedValue), controlMode, labelValue]
-    }
+      widgets_values: [Number(seedValue), controlMode, labelValue],
+    },
   ],
   links: [],
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 export function removeControlInOnNodeCreated({
   nodeTypeName,
-  controlName
+  controlName,
 }: {
   nodeTypeName: string
   controlName: string
@@ -125,7 +125,7 @@ export function removeControlInOnNodeCreated({
 }
 
 export function createDeliveryBarrierAdd(
-  nodeId: number
+  nodeId: number,
 ): RecordedGraphOperation {
   return {
     op: 'add_node',
@@ -143,7 +143,7 @@ export function createDeliveryBarrierAdd(
       inputs: [],
       outputs: [{ name: 'STRING', type: 'STRING', links: [] }],
       properties: {},
-      widgets_values: []
-    }
+      widgets_values: [],
+    },
   }
 }

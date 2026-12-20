@@ -26,7 +26,7 @@ watch(
   () => {
     showFullDescription.value = false
     void nextTick(measureDescriptionOverflow)
-  }
+  },
 )
 </script>
 
@@ -36,7 +36,7 @@ watch(
     :class="
       cn(
         'm-0 max-w-2xl overflow-hidden text-sm/relaxed wrap-break-word text-muted-foreground transition-[max-height] duration-200 ease-out [interpolate-size:allow-keywords] motion-reduce:transition-none',
-        showFullDescription ? 'max-h-max' : 'line-clamp-3 max-h-[3lh]'
+        showFullDescription ? 'max-h-max' : 'line-clamp-3 max-h-[3lh]',
       )
     "
   >
@@ -53,7 +53,7 @@ watch(
       t(
         showFullDescription
           ? 'templateWorkflows.detail.descriptionLess'
-          : 'templateWorkflows.detail.descriptionMore'
+          : 'templateWorkflows.detail.descriptionMore',
       )
     }}
     <i
@@ -61,7 +61,7 @@ watch(
       :class="
         cn(
           'icon-[lucide--chevron-down] size-3.5 transition-transform duration-200 motion-reduce:transition-none',
-          showFullDescription && 'rotate-180'
+          showFullDescription && 'rotate-180',
         )
       "
     />

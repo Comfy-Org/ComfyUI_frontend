@@ -91,7 +91,7 @@ const KNOWN_REASONS: Readonly<
   subscription_inactive: true,
   usage_attribution_unavailable: true,
   user_cap_exceeded: true,
-  workspace_cap_exceeded: true
+  workspace_cap_exceeded: true,
 }
 
 export type CapabilityDenials = Readonly<

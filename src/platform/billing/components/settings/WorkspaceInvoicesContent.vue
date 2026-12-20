@@ -75,7 +75,7 @@ const {
   isLoading,
   error,
   initialize,
-  manageSubscription
+  manageSubscription,
 } = useBillingContext()
 const { nextInvoice } = useNextInvoice()
 

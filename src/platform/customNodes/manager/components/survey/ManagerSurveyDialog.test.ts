@@ -18,8 +18,8 @@ function renderDialog(onClose = vi.fn()) {
   return render(ManagerSurveyDialog, {
     props: { onClose },
     global: {
-      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })]
-    }
+      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })],
+    },
   })
 }
 
@@ -27,14 +27,14 @@ describe('ManagerSurveyDialog', () => {
   it('embeds the configured survey URL with the logged-in user', () => {
     useRemoteConfigStore().acceptConfig(
       { manager_survey_url: SURVEY_URL },
-      false
+      false,
     )
     useCurrentUser().resolvedUserInfo = computed(() => ({ id: 'user-123' }))
 
     renderDialog()
 
     const src = new URL(
-      screen.getByTestId('manager-survey-iframe').getAttribute('src')!
+      screen.getByTestId('manager-survey-iframe').getAttribute('src')!,
     )
     expect(src.origin + src.pathname).toBe(SURVEY_URL)
     expect(src.searchParams.has('embed')).toBe(false)
@@ -44,13 +44,13 @@ describe('ManagerSurveyDialog', () => {
   it('omits distinct_id when there is no logged-in user', () => {
     useRemoteConfigStore().acceptConfig(
       { manager_survey_url: SURVEY_URL },
-      false
+      false,
     )
 
     renderDialog()
 
     const src = new URL(
-      screen.getByTestId('manager-survey-iframe').getAttribute('src')!
+      screen.getByTestId('manager-survey-iframe').getAttribute('src')!,
     )
     expect(src.searchParams.has('distinct_id')).toBe(false)
   })
@@ -65,7 +65,7 @@ describe('ManagerSurveyDialog', () => {
   it('shows the error state when the configured survey url is malformed', () => {
     useRemoteConfigStore().acceptConfig(
       { manager_survey_url: 'not a valid url' },
-      false
+      false,
     )
 
     renderDialog()
@@ -80,7 +80,7 @@ describe('ManagerSurveyDialog', () => {
 
     useRemoteConfigStore().acceptConfig(
       { manager_survey_url: SURVEY_URL },
-      false
+      false,
     )
     await nextTick()
 
@@ -91,7 +91,7 @@ describe('ManagerSurveyDialog', () => {
   it('clears the loading state once the iframe loads', async () => {
     useRemoteConfigStore().acceptConfig(
       { manager_survey_url: SURVEY_URL },
-      false
+      false,
     )
 
     renderDialog()
@@ -108,9 +108,9 @@ describe('ManagerSurveyDialog', () => {
     useRemoteConfigStore().acceptConfig(
       {
         manager_survey_url:
-          'https://us.posthog.com/external_surveys/survey-123/'
+          'https://us.posthog.com/external_surveys/survey-123/',
       },
-      false
+      false,
     )
 
     renderDialog()
@@ -122,9 +122,9 @@ describe('ManagerSurveyDialog', () => {
         data: {
           type: 'posthog:survey:height',
           surveyId: 'survey-123',
-          height: 800
-        }
-      })
+          height: 800,
+        },
+      }),
     )
     await nextTick()
 
@@ -134,7 +134,7 @@ describe('ManagerSurveyDialog', () => {
   it('removes the iframe and shows the error state when loading times out', async () => {
     useRemoteConfigStore().acceptConfig(
       { manager_survey_url: SURVEY_URL },
-      false
+      false,
     )
 
     renderDialog()
@@ -151,7 +151,7 @@ describe('ManagerSurveyDialog', () => {
     const onClose = vi.fn()
     useRemoteConfigStore().acceptConfig(
       { manager_survey_url: SURVEY_URL },
-      false
+      false,
     )
     renderDialog(onClose)
 

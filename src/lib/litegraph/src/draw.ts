@@ -10,7 +10,7 @@ const ONE_DOT_LEADER = '\u2024'
 
 export enum SlotType {
   Array = 'array',
-  Event = -1
+  Event = -1,
 }
 
 export enum SlotShape {
@@ -18,14 +18,14 @@ export enum SlotShape {
   Arrow = RenderShape.ARROW,
   Grid = RenderShape.GRID,
   Circle = RenderShape.CIRCLE,
-  HollowCircle = RenderShape.HollowCircle
+  HollowCircle = RenderShape.HollowCircle,
 }
 
 export enum SlotDirection {}
 
 export enum LabelPosition {
   Left = 'left',
-  Right = 'right'
+  Right = 'right',
 }
 
 export interface IDrawBoundingOptions {
@@ -64,8 +64,8 @@ export function strokeShape(
     color,
     padding = 6,
     collapsed = false,
-    lineWidth: thickness = 1
-  }: IDrawBoundingOptions = {}
+    lineWidth: thickness = 1,
+  }: IDrawBoundingOptions = {},
 ): void {
   round_radius ??= litegraph().ROUND_RADIUS
   color ??= litegraph().NODE_BOX_OUTLINE_COLOR
@@ -89,7 +89,7 @@ export function strokeShape(
         x - padding,
         y - padding,
         width + 2 * padding,
-        height + 2 * padding
+        height + 2 * padding,
       )
       break
     }
@@ -106,7 +106,7 @@ export function strokeShape(
         y - padding,
         width + 2 * padding,
         height + 2 * padding,
-        cornerRadii
+        cornerRadii,
       )
       break
     }
@@ -130,7 +130,7 @@ export function strokeShape(
 function truncateTextToWidth(
   ctx: CanvasRenderingContext2D,
   text: string,
-  maxWidth: number
+  maxWidth: number,
 ): string {
   if (!(maxWidth > 0)) return ''
 
@@ -177,14 +177,14 @@ export function drawTextInArea({
   ctx,
   text,
   area,
-  align = 'left'
+  align = 'left',
 }: IDrawTextInAreaOptions) {
-  const { left, right, bottom, width, centreX } = area
+  const { left, right, bottom, width, centreX: centerX } = area
 
   const fullWidth = cachedMeasureText(ctx, text)
   if (fullWidth <= width) {
     ctx.textAlign = align
-    const x = align === 'left' ? left : align === 'right' ? right : centreX
+    const x = align === 'left' ? left : align === 'right' ? right : centerX
     ctx.fillText(text, x, bottom)
     return
   }

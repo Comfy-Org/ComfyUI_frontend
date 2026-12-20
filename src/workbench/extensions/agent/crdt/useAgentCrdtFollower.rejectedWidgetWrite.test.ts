@@ -30,7 +30,7 @@ function samplerDef(): ComfyNodeDefV1 {
     output: [],
     output_name: [],
     output_is_list: [],
-    output_node: false
+    output_node: false,
   }
 }
 
@@ -42,12 +42,12 @@ const WIDGET_EDIT: GraphOperation = {
   op: 'set_widget',
   node_id: 3,
   widget: 'seed',
-  value: 222_222
+  value: 222_222,
 }
 
 const PUNCTUATED_WIDGET_EDIT: GraphOperation = {
   ...WIDGET_EDIT,
-  widget: "Width/Height & 'x'"
+  widget: "Width/Height & 'x'",
 }
 
 const NODE_ADD: GraphOperation = {
@@ -62,8 +62,8 @@ const NODE_ADD: GraphOperation = {
     size: [300, 200],
     inputs: [],
     outputs: [],
-    widgets_values: { text: 'keep me' }
-  }
+    widgets_values: { text: 'keep me' },
+  },
 }
 
 const WORKFLOW_CLEAR: GraphOperation = { op: 'clear', removed_nodes: [9] }
@@ -71,12 +71,12 @@ const WORKFLOW_CLEAR: GraphOperation = { op: 'clear', removed_nodes: [9] }
 const NODE_DELETE: GraphOperation = {
   op: 'delete_node',
   node_id: 9,
-  removed_links: []
+  removed_links: [],
 }
 
 const PUNCTUATED_NODE_DELETE: GraphOperation = {
   ...NODE_DELETE,
-  node_id: 'node & <nine>'
+  node_id: 'node & <nine>',
 }
 
 const PUNCTUATED_LINK_CONNECT: GraphOperation = {
@@ -86,7 +86,7 @@ const PUNCTUATED_LINK_CONNECT: GraphOperation = {
   from_slot: 0,
   to_node: 2,
   to_slot: 0,
-  link_type: '*'
+  link_type: '*',
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -116,7 +116,7 @@ function answerWithOpsResult(detail: Record<string, unknown>): void {
 
 function mountFollower(
   getGraph?: () => LGraph | null,
-  isTargetActive = ref(true)
+  isTargetActive = ref(true),
 ) {
   vi.mocked(reportError).mockClear()
   agentSocket = createFakeAgentSocket()
@@ -134,33 +134,33 @@ function mountFollower(
         follower = useAgentCrdtFollower(ref<string | null>(WORKFLOW_ID), {
           transport: agentSocket.transport,
           getGraph,
-          isTargetActive
+          isTargetActive,
         })
         return () => null
-      }
-    })
+      },
+    }),
   )
   onTestFinished(unmount)
   agentSocket.receive('doc_subscribed', {
     v: 1,
     workflow_id: WORKFLOW_ID,
     ok: true,
-    seq: 0
+    seq: 0,
   })
 
   async function submitBatch(
-    operations: GraphOperation[]
+    operations: GraphOperation[],
   ): Promise<string[][]> {
     const framesBefore = send.mock.calls.length
     follower.enqueueHumanOperations(operations)
     await vi.waitFor(() =>
       expect(
         send.mock.calls.length,
-        'the coalescer delivers at the end of the tick'
-      ).toBeGreaterThan(framesBefore)
+        'the coalescer delivers at the end of the tick',
+      ).toBeGreaterThan(framesBefore),
     )
     const frames = docOpsFrames(
-      send.mock.calls.slice(framesBefore).map(([frame]) => frame)
+      send.mock.calls.slice(framesBefore).map(([frame]) => frame),
     )
     if (frames.length === 0)
       throw new Error('the sender put no wire-shaped doc_ops frame on the wire')
@@ -186,8 +186,8 @@ function rejection(opId: string, code: string): Record<string, unknown> {
       index: 0,
       op_id: opId,
       code,
-      message: `node is absent from the pinned catalog (${code})`
-    }
+      message: `node is absent from the pinned catalog (${code})`,
+    },
   }
 }
 
@@ -203,7 +203,7 @@ function batchRefusal(code: string): Record<string, unknown> {
     applied: [],
     skipped: [],
     code,
-    message: `the host refused the batch (${code})`
+    message: `the host refused the batch (${code})`,
   }
 }
 
@@ -218,7 +218,7 @@ describe('a human edit the doc host rejects', () => {
     'opaque_widgets',
     'uncatalogued_widget_write',
     'unknown_widget',
-    'widget_out_of_range'
+    'widget_out_of_range',
   ])(
     'tells the user their widget edit was not saved when the host answers %s',
     async (code) => {
@@ -227,16 +227,16 @@ describe('a human edit the doc host rejects', () => {
       answerWithOpsResult(rejection(await submit(WIDGET_EDIT), code))
 
       expect(toastDescriptions()).toEqual([
-        expect.stringContaining(WIDGET_REJECTION_TEXT)
+        expect.stringContaining(WIDGET_REJECTION_TEXT),
       ])
       expect(reportError).toHaveBeenCalledExactlyOnceWith(
         expect.any(Error),
         expect.objectContaining({
           errorType: 'error_applying_agent_widget_edit',
-          tags: expect.objectContaining({ outcome: 'host_rejected' })
-        })
+          tags: expect.objectContaining({ outcome: 'host_rejected' }),
+        }),
       )
-    }
+    },
   )
 
   it('reports the rejected node id on the telemetry context', async () => {
@@ -247,8 +247,8 @@ describe('a human edit the doc host rejects', () => {
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.any(Error),
       expect.objectContaining({
-        context: expect.objectContaining({ nodeId: WIDGET_EDIT.node_id })
-      })
+        context: expect.objectContaining({ nodeId: WIDGET_EDIT.node_id }),
+      }),
     )
   })
 
@@ -264,9 +264,9 @@ describe('a human edit the doc host rejects', () => {
         context: expect.objectContaining({
           nodeId: WIDGET_EDIT.node_id,
           widget: WIDGET_EDIT.widget,
-          widgetCause: 'no_live_node'
-        })
-      })
+          widgetCause: 'no_live_node',
+        }),
+      }),
     )
   })
 
@@ -293,9 +293,9 @@ describe('a human edit the doc host rejects', () => {
         context: expect.objectContaining({
           classType: 'Sampler',
           widget: 'seed',
-          widgetCause: 'declared_input'
-        })
-      })
+          widgetCause: 'declared_input',
+        }),
+      }),
     )
   })
 
@@ -314,9 +314,9 @@ describe('a human edit the doc host rejects', () => {
         expect.any(Error),
         expect.objectContaining({
           tags: expect.objectContaining({ widget_cause: 'no_live_node' }),
-          context: expect.not.objectContaining({ classType: 'Sampler' })
-        })
-      )
+          context: expect.not.objectContaining({ classType: 'Sampler' }),
+        }),
+      ),
     )
   })
 
@@ -334,7 +334,7 @@ describe('a human edit the doc host rejects', () => {
     const { submit } = mountFollower()
 
     answerWithOpsResult(
-      rejection(await submit(NODE_ADD), 'uncatalogued_widget_write')
+      rejection(await submit(NODE_ADD), 'uncatalogued_widget_write'),
     )
 
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
@@ -342,9 +342,9 @@ describe('a human edit the doc host rejects', () => {
       expect.objectContaining({
         context: expect.objectContaining({
           nodeId: NODE_ADD.node_id,
-          classType: NODE_ADD.class_type
-        })
-      })
+          classType: NODE_ADD.class_type,
+        }),
+      }),
     )
   })
 
@@ -363,12 +363,12 @@ describe('a human edit the doc host rejects', () => {
       failed: {
         index: 1,
         code: 'opaque_widgets',
-        message: 'node is absent from the pinned catalog'
-      }
+        message: 'node is absent from the pinned catalog',
+      },
     })
 
     expect(toastDescriptions()).toEqual([
-      expect.stringContaining(WIDGET_REJECTION_TEXT)
+      expect.stringContaining(WIDGET_REJECTION_TEXT),
     ])
   })
 
@@ -389,12 +389,12 @@ describe('a human edit the doc host rejects', () => {
         index: 2,
         op_id: widgetOpId,
         code: 'opaque_widgets',
-        message: 'node is absent from the pinned catalog'
-      }
+        message: 'node is absent from the pinned catalog',
+      },
     })
 
     expect(toastDescriptions()).toEqual([
-      expect.stringContaining(WIDGET_REJECTION_TEXT)
+      expect.stringContaining(WIDGET_REJECTION_TEXT),
     ])
   })
 
@@ -408,8 +408,8 @@ describe('a human edit the doc host rejects', () => {
         kind: 'error',
         title: i18n.global.t('g.error'),
         description: expect.stringContaining(WIDGET_REJECTION_TEXT),
-        duration: expect.any(Number)
-      })
+        duration: expect.any(Number),
+      }),
     ])
   })
 
@@ -417,11 +417,11 @@ describe('a human edit the doc host rejects', () => {
     const { submit } = mountFollower()
 
     answerWithOpsResult(
-      rejection(await submit(NODE_ADD), 'uncatalogued_widget_write')
+      rejection(await submit(NODE_ADD), 'uncatalogued_widget_write'),
     )
 
     expect(toastDescriptions()).toEqual([
-      expect.stringContaining(GENERIC_REJECTION_TEXT_PINNED_BY_E2E)
+      expect.stringContaining(GENERIC_REJECTION_TEXT_PINNED_BY_E2E),
     ])
   })
 
@@ -430,37 +430,37 @@ describe('a human edit the doc host rejects', () => {
       label: 'widget write',
       operation: WIDGET_EDIT,
       code: 'unknown_widget',
-      reason: 'Rejected: node 3 seed (unknown_widget)'
+      reason: 'Rejected: node 3 seed (unknown_widget)',
     },
     {
       label: 'node add',
       operation: NODE_ADD,
       code: 'unknown_widget',
-      reason: 'Rejected: Note (unknown_widget)'
+      reason: 'Rejected: Note (unknown_widget)',
     },
     {
       label: 'widget write whose name carries punctuation',
       operation: PUNCTUATED_WIDGET_EDIT,
       code: 'unknown_widget',
-      reason: "Rejected: node 3 Width/Height & 'x' (unknown_widget)"
+      reason: "Rejected: node 3 Width/Height & 'x' (unknown_widget)",
     },
     {
       label: 'workflow clear',
       operation: WORKFLOW_CLEAR,
       code: 'malformed_op',
-      reason: 'Rejected: clearing the workflow (malformed_op)'
+      reason: 'Rejected: clearing the workflow (malformed_op)',
     },
     {
       label: 'node delete whose ID carries punctuation',
       operation: PUNCTUATED_NODE_DELETE,
       code: 'malformed_op',
-      reason: 'Rejected: node node & <nine> (malformed_op)'
+      reason: 'Rejected: node node & <nine> (malformed_op)',
     },
     {
       label: 'link connect whose ID carries punctuation',
       operation: PUNCTUATED_LINK_CONNECT,
       code: 'malformed_op',
-      reason: 'Rejected: link link & <nine> (malformed_op)'
+      reason: 'Rejected: link link & <nine> (malformed_op)',
     },
     {
       label: 'node field write',
@@ -468,11 +468,11 @@ describe('a human edit the doc host rejects', () => {
         op: 'set_node_field',
         node_id: 3,
         field: 'title',
-        value: 'renamed'
+        value: 'renamed',
       } satisfies GraphOperation,
       code: 'malformed_op',
-      reason: 'Rejected: node 3 title (malformed_op)'
-    }
+      reason: 'Rejected: node 3 title (malformed_op)',
+    },
   ])(
     'names what the host rejected and why for a $label',
     async ({ operation, code, reason }) => {
@@ -481,7 +481,7 @@ describe('a human edit the doc host rejects', () => {
       answerWithOpsResult(rejection(await submit(operation), code))
 
       expect(toastDescriptions()).toEqual([expect.stringContaining(reason)])
-    }
+    },
   )
 
   it('keeps the target but omits a blank rejection code', async () => {
@@ -492,9 +492,9 @@ describe('a human edit the doc host rejects', () => {
     expect(toastDescriptions()).toEqual([
       expect.stringMatching(
         new RegExp(
-          `${GENERIC_REJECTION_TEXT_PINNED_BY_E2E}.*Rejected: node 3 seed$`
-        )
-      )
+          `${GENERIC_REJECTION_TEXT_PINNED_BY_E2E}.*Rejected: node 3 seed$`,
+        ),
+      ),
     ])
   })
 
@@ -504,13 +504,13 @@ describe('a human edit the doc host rejects', () => {
     follower.notifyWidgetWriteRefused(3, 'seed')
     expect(toastDescriptions()).toEqual([
       expect.stringMatching(
-        new RegExp(`${WIDGET_REJECTION_TEXT}.*Rejected: node 3 seed$`)
-      )
+        new RegExp(`${WIDGET_REJECTION_TEXT}.*Rejected: node 3 seed$`),
+      ),
     ])
 
     answerWithOpsResult(rejection(await submit(WIDGET_EDIT), 'opaque_widgets'))
     expect(toastDescriptions()).toEqual([
-      expect.stringContaining(WIDGET_REJECTION_TEXT)
+      expect.stringContaining(WIDGET_REJECTION_TEXT),
     ])
   })
 
@@ -518,11 +518,11 @@ describe('a human edit the doc host rejects', () => {
     const { submit } = mountFollower()
 
     answerWithOpsResult(
-      rejection(await submit(WIDGET_EDIT), 'base_version_conflict')
+      rejection(await submit(WIDGET_EDIT), 'base_version_conflict'),
     )
 
     expect(toastDescriptions()).toEqual([
-      expect.stringContaining(GENERIC_REJECTION_TEXT_PINNED_BY_E2E)
+      expect.stringContaining(GENERIC_REJECTION_TEXT_PINNED_BY_E2E),
     ])
   })
 
@@ -533,7 +533,7 @@ describe('a human edit the doc host rejects', () => {
     answerWithOpsResult(rejection(await submit(WIDGET_EDIT), 'opaque_widgets'))
 
     expect(toastDescriptions()).toEqual([
-      expect.stringContaining(WIDGET_REJECTION_TEXT)
+      expect.stringContaining(WIDGET_REJECTION_TEXT),
     ])
   })
 
@@ -549,7 +549,7 @@ describe('a human edit the doc host rejects', () => {
     answerWithOpsResult(rejection(await submit(WIDGET_EDIT), 'opaque_widgets'))
 
     expect(toastDescriptions()).toEqual([
-      expect.stringContaining(WIDGET_REJECTION_TEXT)
+      expect.stringContaining(WIDGET_REJECTION_TEXT),
     ])
   })
 
@@ -559,11 +559,11 @@ describe('a human edit the doc host rejects', () => {
 
     answerWithOpsResult(rejection(await submit(WIDGET_EDIT), 'opaque_widgets'))
     answerWithOpsResult(
-      rejection(await submit(WIDGET_EDIT), 'base_version_conflict')
+      rejection(await submit(WIDGET_EDIT), 'base_version_conflict'),
     )
 
     expect(toastDescriptions()).toEqual([
-      expect.stringContaining(GENERIC_REJECTION_TEXT_PINNED_BY_E2E)
+      expect.stringContaining(GENERIC_REJECTION_TEXT_PINNED_BY_E2E),
     ])
     await nextTick()
     expect(screen.getAllByTestId('toast')).toHaveLength(1)
@@ -581,7 +581,7 @@ describe('a human edit the doc host rejects', () => {
       workflow_id: WORKFLOW_ID,
       ok: true,
       applied: [opId],
-      skipped: []
+      skipped: [],
     })
 
     expect(useToast().toasts).toEqual([])
@@ -596,17 +596,17 @@ describe('a human edit the doc host rejects', () => {
     expect(toastDescriptions()).toEqual([
       expect.stringMatching(
         new RegExp(
-          `^${GENERIC_REJECTION_TEXT_PINNED_BY_E2E}.*Reason: catalog_mismatch$`
-        )
-      )
+          `^${GENERIC_REJECTION_TEXT_PINNED_BY_E2E}.*Reason: catalog_mismatch$`,
+        ),
+      ),
     ])
     expect(reportedCodes()).toEqual(['catalog_mismatch'])
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.any(Error),
       expect.objectContaining({
         errorType: 'error_applying_agent_graph_edit',
-        tags: expect.objectContaining({ outcome: 'host_rejected' })
-      })
+        tags: expect.objectContaining({ outcome: 'host_rejected' }),
+      }),
     )
   })
 
@@ -625,7 +625,7 @@ describe('a human edit the doc host rejects', () => {
     expect(reportedCodes()).toEqual([
       'overloaded',
       'overloaded',
-      'catalog_mismatch'
+      'catalog_mismatch',
     ])
   })
 
@@ -635,15 +635,15 @@ describe('a human edit the doc host rejects', () => {
       ops: [NODE_ADD, WIDGET_EDIT],
       code: 'opaque_widgets',
       expected: WIDGET_REJECTION_TEXT,
-      errorType: 'error_applying_agent_widget_edit'
+      errorType: 'error_applying_agent_widget_edit',
     },
     {
       branch: 'generic',
       ops: [WIDGET_EDIT, NODE_ADD],
       code: 'uncatalogued_widget_write',
       expected: GENERIC_REJECTION_TEXT_PINNED_BY_E2E,
-      errorType: 'error_applying_agent_graph_edit'
-    }
+      errorType: 'error_applying_agent_graph_edit',
+    },
   ])(
     'does not claim nothing was saved when a batch applied a prefix ($branch)',
     async ({ ops, code, expected, errorType }) => {
@@ -663,8 +663,8 @@ describe('a human edit the doc host rejects', () => {
           index: 2,
           op_id: rejectedId,
           code,
-          message: 'node is absent from the pinned catalog'
-        }
+          message: 'node is absent from the pinned catalog',
+        },
       })
 
       expect(reportError).toHaveBeenCalledExactlyOnceWith(
@@ -672,11 +672,11 @@ describe('a human edit the doc host rejects', () => {
         expect.objectContaining({
           errorType,
           level: 'warning',
-          context: expect.objectContaining({ opIds: [rejectedId, tailId] })
-        })
+          context: expect.objectContaining({ opIds: [rejectedId, tailId] }),
+        }),
       )
       expect(toastDescriptions()).toEqual([expect.stringContaining(expected)])
       expect(toastDescriptions()[0]).toContain('some earlier edits were')
-    }
+    },
   )
 })

@@ -13,7 +13,7 @@ import WorkflowTemplateDetailGroup from './WorkflowTemplateDetailGroup.vue'
 function row(
   id: string,
   status: 'failed' | 'idle',
-  reason: 'error' | 'cancelled' = 'error'
+  reason: 'error' | 'cancelled' = 'error',
 ) {
   return {
     id,
@@ -26,8 +26,8 @@ function row(
       downloadState:
         status === 'failed'
           ? { status: 'failed' as const, attempt: 1, reason }
-          : { status: 'idle' as const, attempt: 0 as const }
-    }
+          : { status: 'idle' as const, attempt: 0 as const },
+    },
   }
 }
 
@@ -44,19 +44,19 @@ function renderGroup(rows: TemplateDetailGroup['rows'], total?: string) {
               id: 'models',
               label: 'Models',
               rows: currentRows.value,
-              total
+              total,
             },
             titleId: 'models-title',
-            onDownloadModel
-          })
-        )
+            onDownloadModel,
+          }),
+        ),
     }),
     {
       global: {
         plugins: [i18n],
-        provide: { [TemplateDownloadAgentKey]: agent }
-      }
-    }
+        provide: { [TemplateDownloadAgentKey]: agent },
+      },
+    },
   )
   return { agent, onDownloadModel, currentRows }
 }
@@ -67,7 +67,7 @@ describe('WorkflowTemplateDetailGroup with failed downloads', () => {
     const { onDownloadModel } = renderGroup([
       row('a', 'failed'),
       row('b', 'idle'),
-      row('c', 'failed')
+      row('c', 'failed'),
     ])
 
     await user.click(screen.getByRole('button', { name: '2 downloads failed' }))
@@ -83,13 +83,13 @@ describe('WorkflowTemplateDetailGroup with failed downloads', () => {
     await user.click(screen.getByRole('button', { name: '2 downloads failed' }))
     await user.click(
       await screen.findByRole('menuitem', {
-        name: 'Ask agent about these failures'
-      })
+        name: 'Ask agent about these failures',
+      }),
     )
 
     expect(agent.ask).toHaveBeenCalledWith([
       { id: 'a', name: 'a.safetensors', reason: 'error' },
-      { id: 'c', name: 'c.safetensors', reason: 'error' }
+      { id: 'c', name: 'c.safetensors', reason: 'error' },
     ])
   })
 
@@ -98,7 +98,7 @@ describe('WorkflowTemplateDetailGroup with failed downloads', () => {
     const { agent, onDownloadModel } = renderGroup([
       row('a', 'failed'),
       row('b', 'failed', 'cancelled'),
-      row('c', 'failed')
+      row('c', 'failed'),
     ])
 
     await user.click(screen.getByRole('button', { name: '2 downloads failed' }))
@@ -108,23 +108,23 @@ describe('WorkflowTemplateDetailGroup with failed downloads', () => {
     await user.click(screen.getByRole('button', { name: '2 downloads failed' }))
     await user.click(
       await screen.findByRole('menuitem', {
-        name: 'Ask agent about these failures'
-      })
+        name: 'Ask agent about these failures',
+      }),
     )
     expect(agent.ask).toHaveBeenCalledWith([
       { id: 'a', name: 'a.safetensors', reason: 'error' },
-      { id: 'c', name: 'c.safetensors', reason: 'error' }
+      { id: 'c', name: 'c.safetensors', reason: 'error' },
     ])
   })
 
   it('keeps the header plain when every download was cancelled', () => {
     renderGroup(
       [row('a', 'failed', 'cancelled'), row('b', 'failed', 'cancelled')],
-      '2 GB'
+      '2 GB',
     )
 
     expect(
-      screen.queryByRole('button', { name: /downloads? failed$/ })
+      screen.queryByRole('button', { name: /downloads? failed$/ }),
     ).toBeNull()
     expect(screen.getByText('2 GB')).toBeVisible()
   })
@@ -133,7 +133,7 @@ describe('WorkflowTemplateDetailGroup with failed downloads', () => {
     const user = userEvent.setup()
     const { agent, onDownloadModel } = renderGroup([
       row('a', 'failed'),
-      row('b', 'idle')
+      row('b', 'idle'),
     ])
 
     await user.click(screen.getByRole('button', { name: '1 download failed' }))
@@ -144,11 +144,11 @@ describe('WorkflowTemplateDetailGroup with failed downloads', () => {
     await user.click(screen.getByRole('button', { name: '1 download failed' }))
     await user.click(
       await screen.findByRole('menuitem', {
-        name: 'Ask agent about this failure'
-      })
+        name: 'Ask agent about this failure',
+      }),
     )
     expect(agent.ask).toHaveBeenCalledWith([
-      { id: 'a', name: 'a.safetensors', reason: 'error' }
+      { id: 'a', name: 'a.safetensors', reason: 'error' },
     ])
   })
 
@@ -156,7 +156,7 @@ describe('WorkflowTemplateDetailGroup with failed downloads', () => {
     renderGroup([row('a', 'failed'), row('c', 'failed')], '39.14 GB')
 
     expect(
-      screen.getByRole('button', { name: '2 downloads failed' })
+      screen.getByRole('button', { name: '2 downloads failed' }),
     ).toBeVisible()
     expect(screen.getByText('39.14 GB')).toBeVisible()
   })

@@ -11,15 +11,15 @@ test(
     await tab.open()
     await expect(tab.selectedTabButton).toBeVisible()
 
-    await comfyPage.page.mouse.move(0, 0)
+    await comfyPage.page.mouse.move(-1, -1)
     await expectElementScreenshot(
       tab.panelHeader,
-      'workflows-sidebar-header.png'
+      'workflows-sidebar-header.png',
     )
 
     await tab.closeButton.click()
 
     await expect(tab.closeButton).toBeHidden()
     await expect(tab.selectedTabButton).toBeHidden()
-  }
+  },
 )

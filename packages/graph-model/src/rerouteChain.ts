@@ -7,7 +7,7 @@ export interface FloatingRerouteSlot {
 }
 
 /**
- * A reroute's chain state: its upstream neighbour and, on the last reroute
+ * A reroute's chain state: its upstream neighbor and, on the last reroute
  * of a floating chain, which slot side the chain still faces. Link
  * membership is not stored — it is derived from the links' parentId chains.
  */

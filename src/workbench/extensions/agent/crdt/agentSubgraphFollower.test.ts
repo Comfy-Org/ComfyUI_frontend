@@ -3,12 +3,12 @@ import {
   applyOps,
   linksMap,
   mint,
-  nodesMap
+  nodesMap,
 } from '@comfyorg/comfy-multi-player'
 import type {
   Op,
   WidgetCatalog,
-  WorkflowJSON
+  WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
 import {
   assert,
@@ -17,7 +17,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import * as Y from 'yjs'
 
@@ -25,12 +25,12 @@ import {
   LGraph,
   LGraphNode,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  enableSubgraphNodeCreation
+  enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
@@ -66,8 +66,8 @@ const HOST_INITIAL_VALUE = 3
 const CATALOG: WidgetCatalog = {
   types: {
     'promoted-widget': { widget_order: ['value'] },
-    source: { widget_order: [] }
-  }
+    source: { widget_order: [] },
+  },
 }
 
 function operation(id: string, version: number, payload: GraphOperation): Op {
@@ -76,7 +76,7 @@ function operation(id: string, version: number, payload: GraphOperation): Op {
     actor: 'agent:test',
     base_version: version,
     stamp: [version, 'agent:test'],
-    ...payload
+    ...payload,
   }
 }
 
@@ -101,9 +101,9 @@ function promotedWorkflow(options: FixtureOptions = {}): WorkflowJSON {
     inputs: options.extraInput
       ? [
           { name: 'extra', type: 'NUMBER' },
-          { name: 'value', type: 'NUMBER' }
+          { name: 'value', type: 'NUMBER' },
         ]
-      : [{ name: 'value', type: 'NUMBER' }]
+      : [{ name: 'value', type: 'NUMBER' }],
   })
   graph.subgraphs.set(subgraph.id, subgraph)
   const valueSlot = subgraph.inputNode.slots[options.extraInput ? 1 : 0]
@@ -122,7 +122,7 @@ function promotedWorkflow(options: FixtureOptions = {}): WorkflowJSON {
   if (options.secondDefinition) {
     const second = createTestSubgraph({
       rootGraph: graph,
-      inputs: [{ name: 'value', type: 'NUMBER' }]
+      inputs: [{ name: 'value', type: 'NUMBER' }],
     })
     graph.subgraphs.set(second.id, second)
     const secondInterior = LiteGraph.createNode('promoted-widget')!
@@ -131,7 +131,7 @@ function promotedWorkflow(options: FixtureOptions = {}): WorkflowJSON {
     second.inputNode.slots[0].connect(secondInterior.inputs[0], secondInterior)
     const secondDefinitionHostSoMintKeepsTheDefinition = createTestSubgraphNode(
       second,
-      { id: 4 }
+      { id: 4 },
     )
     graph.add(secondDefinitionHostSoMintKeepsTheDefinition)
   }
@@ -157,7 +157,7 @@ type SerializedGraph = ReturnType<LGraph['serialize']>
 
 function reshapeHost(
   hostNode: SerializedGraph['nodes'][number],
-  options: FixtureOptions
+  options: FixtureOptions,
 ): void {
   if (options.stripHostInputs) hostNode.inputs = []
   if (options.emptyHostWidgets) hostNode.widgets_values = []
@@ -176,7 +176,7 @@ function stripDefinitionInteriors(serialized: SerializedGraph): void {
 
 function reshapeSerialized(
   serialized: SerializedGraph,
-  options: FixtureOptions
+  options: FixtureOptions,
 ): WorkflowJSON {
   const hostNode = serialized.nodes.find((n) => n.id === 1)
   if (hostNode) reshapeHost(hostNode, options)
@@ -197,7 +197,7 @@ function startFollower(options: FixtureOptions = {}) {
   const update = Y.encodeStateAsUpdate(hostDoc)
   follower.applyRemoteUpdate(update)
   expect(
-    adapter.applyFrame({ workflowId: 'workflow', seq: 1, update })
+    adapter.applyFrame({ workflowId: 'workflow', seq: 1, update }),
   ).toMatchObject({ applied: true })
   const instance = graph.getNodeById(toNodeId(1)) as SubgraphNode
   expect(instance).toBeInstanceOf(SubgraphNode)
@@ -206,7 +206,7 @@ function startFollower(options: FixtureOptions = {}) {
       ? ['value', 'extra']
       : options.extraInput
         ? ['extra', 'value']
-        : ['value']
+        : ['value'],
   )
   onTestFinished(disableSubgraphNodeCreation)
   return {
@@ -215,14 +215,14 @@ function startFollower(options: FixtureOptions = {}) {
     follower,
     adapter,
     instance,
-    disableSubgraphNodeCreation
+    disableSubgraphNodeCreation,
   }
 }
 
 function deliver(
   state: ReturnType<typeof startFollower>,
   payload: GraphOperation,
-  seq: number
+  seq: number,
 ) {
   const vector = Y.encodeStateVector(state.hostDoc)
   const id = `op-${seq}`
@@ -236,22 +236,22 @@ function deliver(
       seq: seq + 1,
       update,
       actor: 'agent:test',
-      opIds: [id]
-    })
+      opIds: [id],
+    }),
   ).toMatchObject({ applied: true })
 }
 
 function forwardRaw(
   state: ReturnType<typeof startFollower>,
   mutate: (nodes: ReturnType<typeof nodesMap>) => void,
-  seq: number
+  seq: number,
 ) {
   const vector = Y.encodeStateVector(state.hostDoc)
   state.hostDoc.transact(() => mutate(nodesMap(state.hostDoc)))
   const update = Y.encodeStateAsUpdate(state.hostDoc, vector)
   state.follower.applyRemoteUpdate(update)
   expect(
-    state.adapter.applyFrame({ workflowId: 'workflow', seq: seq + 1, update })
+    state.adapter.applyFrame({ workflowId: 'workflow', seq: seq + 1, update }),
   ).toMatchObject({ applied: true })
 }
 
@@ -263,7 +263,7 @@ beforeEach(() => {
 describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   it('keeps a definition interior off the ids the document owns at root', () => {
     const { graph, instance } = startFollower({
-      rootIdCollidesWithInterior: true
+      rootIdCollidesWithInterior: true,
     })
 
     expect(graph.getNodeById(toNodeId(7))?.type).toBe('source')
@@ -285,10 +285,10 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
         promoted: {
           instance_path: [1],
           value_index: 0,
-          host_widgets_values: [HOST_INITIAL_VALUE]
-        }
+          host_widgets_values: [HOST_INITIAL_VALUE],
+        },
       },
-      1
+      1,
     )
 
     const widgetId = state.instance.inputs[0]?.widgetId
@@ -296,7 +296,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     expect(state.instance.widgets[0]?.value).toBe(42)
     expect(
       useWidgetValueStore().getWidget(widgetId!)?.value,
-      'the host owns the promoted value: execution reads the widget value store, not the interior widget'
+      'the host owns the promoted value: execution reads the widget value store, not the interior widget',
     ).toBe(42)
   })
 
@@ -315,7 +315,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
       'value',
       42,
       HOST_INITIAL_VALUE,
-      widget
+      widget,
     )
     expect(reportError).not.toHaveBeenCalled()
   })
@@ -334,8 +334,8 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
       expect.objectContaining({ message: 'extension hook exploded' }),
       expect.objectContaining({
         surface: 'agent',
-        errorType: 'agent_graph_apply_failed'
-      })
+        errorType: 'agent_graph_apply_failed',
+      }),
     )
   })
 
@@ -351,10 +351,10 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
         promoted: {
           instance_path: [1],
           value_index: 0,
-          host_widgets_values: [INTERIOR_DEFAULT_VALUE]
-        }
+          host_widgets_values: [INTERIOR_DEFAULT_VALUE],
+        },
       },
-      1
+      1,
     )
 
     const widgetId = state.instance.inputs[0]?.widgetId
@@ -380,10 +380,10 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
           slot: 'value',
           name: 'value',
           type: 'NUMBER',
-          promoted: true
-        }
+          promoted: true,
+        },
       },
-      1
+      1,
     )
 
     expect(state.graph.links.has(toLinkId(9))).toBe(true)
@@ -407,10 +407,10 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
           slot: 'value',
           name: 'value',
           type: 'NUMBER',
-          promoted: true
-        }
+          promoted: true,
+        },
       },
-      1
+      1,
     )
 
     const valueInput = state.instance.inputs.find((i) => i.name === 'value')
@@ -419,11 +419,11 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     expect({
       target_slot: state.graph.links.get(toLinkId(9))?.target_slot,
       valueLink: valueInput?.link ?? null,
-      extraLink: extraInput?.link ?? null
+      extraLink: extraInput?.link ?? null,
     }).toEqual({
       target_slot: state.instance.inputs.indexOf(valueInput!),
       valueLink: 9,
-      extraLink: null
+      extraLink: null,
     })
   })
 
@@ -444,10 +444,10 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
         inputs.push([
           null,
           { name: 42 },
-          { name: 'value', type: 'NUMBER', link: null }
+          { name: 'value', type: 'NUMBER', link: null },
         ])
       },
-      1
+      1,
     )
 
     expect(state.instance.inputs.map((input) => input.name)).toEqual(['value'])
@@ -464,9 +464,9 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
         from_slot: 0,
         to_node: 1,
         to_slot: 0,
-        link_type: 'NUMBER'
+        link_type: 'NUMBER',
       },
-      1
+      1,
     )
     const extraInput = () =>
       state.instance.inputs.find((i) => i.name === 'extra')
@@ -484,17 +484,17 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
         }
         replacement.set(
           'inputs',
-          inputs.filter((i) => i.name !== 'extra')
+          inputs.filter((i) => i.name !== 'extra'),
         )
         nodes.set('1', replacement)
       },
-      2
+      2,
     )
 
     expect(state.graph.links.has(toLinkId(8))).toBe(true)
     expect(state.instance.inputs.map((i) => [i.name, i.link ?? null])).toEqual([
       ['extra', 8],
-      ['value', null]
+      ['value', null],
     ])
   })
 
@@ -514,33 +514,33 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
           slot: 'bogus',
           name: 'bogus',
           type: 'NUMBER',
-          promoted: true
-        }
+          promoted: true,
+        },
       },
-      1
+      1,
     )
 
     expect(state.graph.links.has(toLinkId(9))).toBe(false)
     expect(state.instance.inputs.map((i) => [i.name, i.link ?? null])).toEqual([
       ['extra', null],
-      ['value', null]
+      ['value', null],
     ])
     expect(
-      state.graph.getNodeById(toNodeId(2))?.outputs[0]?.links ?? []
+      state.graph.getNodeById(toNodeId(2))?.outputs[0]?.links ?? [],
     ).toEqual([])
     expect(
       reportError,
-      'the doc keeps link 9 while the live graph dropped it, so the drift is surfaced'
+      'the doc keeps link 9 while the live graph dropped it, so the drift is surfaced',
     ).toHaveBeenCalledTimes(1)
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: expect.stringContaining('Link 9')
+        message: expect.stringContaining('Link 9'),
       }),
       expect.objectContaining({
         surface: 'agent',
         errorType: 'agent_graph_link_unresolved',
-        context: expect.objectContaining({ target: '1', targetSlot: 0 })
-      })
+        context: expect.objectContaining({ target: '1', targetSlot: 0 }),
+      }),
     )
   })
 
@@ -560,10 +560,10 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
           slot: 'bogus',
           name: 'bogus',
           type: 'NUMBER',
-          promoted: true
-        }
+          promoted: true,
+        },
       },
-      1
+      1,
     )
     forwardRaw(
       state,
@@ -571,7 +571,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
         const links = linksMap(state.hostDoc)
         links.set('9', structuredClone(links.get('9')))
       },
-      2
+      2,
     )
 
     expect(state.graph.links.has(toLinkId(9))).toBe(false)
@@ -586,7 +586,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
       from_node: 2,
       from_slot: 0,
       to_node: 1,
-      link_type: 'NUMBER'
+      link_type: 'NUMBER',
     }
     deliver(
       state,
@@ -597,10 +597,10 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
           slot: 'value',
           name: 'value',
           type: 'NUMBER',
-          promoted: true
-        }
+          promoted: true,
+        },
       },
-      1
+      1,
     )
     expect(state.instance.inputs[0]?.link).toBe(9)
 
@@ -613,18 +613,18 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
           slot: 'bogus',
           name: 'bogus',
           type: 'NUMBER',
-          promoted: true
-        }
+          promoted: true,
+        },
       },
-      2
+      2,
     )
 
     expect(state.graph.links.has(toLinkId(9))).toBe(false)
     expect(state.instance.inputs.map((i) => [i.name, i.link ?? null])).toEqual([
-      ['value', null]
+      ['value', null],
     ])
     expect(
-      state.graph.getNodeById(toNodeId(2))?.outputs[0]?.links ?? []
+      state.graph.getNodeById(toNodeId(2))?.outputs[0]?.links ?? [],
     ).toEqual([])
   })
 
@@ -634,7 +634,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     forwardRaw(
       state,
       (nodes) => nodes.get('1')!.set(OPAQUE_WIDGETS_KEY, [42, 'extra']),
-      2
+      2,
     )
 
     const widgetId = state.instance.inputs[0]?.widgetId
@@ -646,13 +646,13 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     expect(reportError).toHaveBeenCalledTimes(1)
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: expect.stringContaining('carries 2 opaque widget values')
+        message: expect.stringContaining('carries 2 opaque widget values'),
       }),
       expect.objectContaining({
         surface: 'agent',
         errorType: 'agent_graph_host_widgets_mismatch',
-        context: expect.objectContaining({ expected: 1, actual: 2 })
-      })
+        context: expect.objectContaining({ expected: 1, actual: 2 }),
+      }),
     )
   })
 
@@ -669,7 +669,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
         node.delete('widgets')
         node.set(OPAQUE_WIDGETS_KEY, [9])
       },
-      1
+      1,
     )
 
     const after = state.graph.getNodeById(toNodeId(3))!
@@ -679,12 +679,12 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
       .map((w) => [w.name, w.value])
     expect(
       stored,
-      "a positional payload binds to the live node's serialized widgets in order"
+      "a positional payload binds to the live node's serialized widgets in order",
     ).toEqual([['value', 9]])
     expect(rootWidget.widgets?.[0]?.value).toBe(9)
     expect(
       state.instance.widgets[0]?.value,
-      'the fallback must not bleed into promoted host state'
+      'the fallback must not bleed into promoted host state',
     ).toBe(HOST_INITIAL_VALUE)
   })
 
@@ -696,13 +696,13 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     forwardRaw(
       state,
       (nodes) => nodes.get('1')!.set(OPAQUE_WIDGETS_KEY, 'bogus'),
-      1
+      1,
     )
 
     expect(state.instance.widgets.map((w) => w.name)).toEqual(['value'])
     expect(state.instance.widgets[0]?.value).toBe(HOST_INITIAL_VALUE)
     expect(useWidgetValueStore().getWidget(widgetId!)?.value).toBe(
-      HOST_INITIAL_VALUE
+      HOST_INITIAL_VALUE,
     )
   })
 
@@ -725,7 +725,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
 
     expect(
       storedHostWidgets(state),
-      'rebinding replaces the collector, and the next frame still lands as a widget update'
+      'rebinding replaces the collector, and the next frame still lands as a widget update',
     ).toEqual([['value', 43]])
     expect(state.instance.widgets.map((w) => w.name)).toEqual(['value'])
     expect(state.instance.widgets[0]?.value).toBe(43)
@@ -746,7 +746,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
         replacement.set('title', 'Replaced host')
         nodes.set('1', replacement)
       },
-      1
+      1,
     )
 
     expect(storedHostWidgets(state)).toEqual([['value', 44]])
@@ -754,7 +754,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     expect(state.instance.widgets[0]?.value).toBe(44)
     expect(
       state.instance.title,
-      'the replacement is not widget-only: non-widget fields land too'
+      'the replacement is not widget-only: non-widget fields land too',
     ).toBe('Replaced host')
   })
 
@@ -771,7 +771,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
         node.set('flags', { collapsed: true })
         node.set('properties', { note: 'kept' })
       },
-      2
+      2,
     )
 
     expect(state.instance.title).toBe('Renamed host')
@@ -783,7 +783,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     expect(storedHostWidgets(state)).toEqual([['value', 47]])
     expect(
       state.instance.inputs[0],
-      'the input slot carrying the _subgraphSlot and widgetId bindings is not replaced'
+      'the input slot carrying the _subgraphSlot and widgetId bindings is not replaced',
     ).toBe(inputBefore)
   })
 
@@ -806,7 +806,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
         nodes.get('1')!.set(OPAQUE_WIDGETS_KEY, arr)
         arr.push([45])
       },
-      1
+      1,
     )
     expect(state.instance.widgets[0]?.value).toBe(45)
 
@@ -817,7 +817,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
         arr.delete(0, 1)
         arr.insert(0, [46])
       },
-      2
+      2,
     )
 
     expect(state.instance.widgets[0]?.value).toBe(46)
@@ -833,7 +833,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
         node.delete(OPAQUE_WIDGETS_KEY)
         node.set('widgets', new Y.Map<unknown>([['value', 45]]))
       },
-      1
+      1,
     )
 
     expect(storedHostWidgets(state)).toEqual([['value', 45]])
@@ -857,9 +857,9 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
         context: expect.objectContaining({
           expected: 1,
           actual: 0,
-          mode: 'merge'
-        })
-      })
+          mode: 'merge',
+        }),
+      }),
     )
   })
 
@@ -876,7 +876,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   it('S1p rebuilds a plain node whose doc entry becomes a subgraph host', () => {
     const state = startFollower({ rootWidgetNode: true })
     expect(state.graph.getNodeById(toNodeId(3))).not.toBeInstanceOf(
-      SubgraphNode
+      SubgraphNode,
     )
     forwardRaw(state, retypeNode3AsHost, 1)
 
@@ -891,7 +891,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     expect(storedHostWidgets(state)).toEqual([])
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: expect.stringContaining('carries 1 opaque widget values')
+        message: expect.stringContaining('carries 1 opaque widget values'),
       }),
       expect.objectContaining({
         surface: 'agent',
@@ -899,9 +899,9 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
         context: expect.objectContaining({
           expected: 0,
           actual: 1,
-          mode: 'merge'
-        })
-      })
+          mode: 'merge',
+        }),
+      }),
     )
   })
 
@@ -912,7 +912,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     expect(state.instance.widgets[0]?.value).toBe(INTERIOR_DEFAULT_VALUE)
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: expect.stringContaining('carries 2 opaque widget values')
+        message: expect.stringContaining('carries 2 opaque widget values'),
       }),
       expect.objectContaining({
         surface: 'agent',
@@ -920,9 +920,9 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
         context: expect.objectContaining({
           expected: 1,
           actual: 2,
-          mode: 'merge'
-        })
-      })
+          mode: 'merge',
+        }),
+      }),
     )
   })
 
@@ -931,16 +931,16 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
       extraInput: true,
       promoteExtra: true,
       hostWidgetValues: [99, 77],
-      reverseHostInputs: true
+      reverseHostInputs: true,
     })
 
     expect(state.instance.inputs.map((input) => input.name)).toEqual([
       'value',
-      'extra'
+      'extra',
     ])
     expect(state.instance.widgets.map((widget) => widget.value)).toEqual([
       INTERIOR_DEFAULT_VALUE,
-      INTERIOR_DEFAULT_VALUE
+      INTERIOR_DEFAULT_VALUE,
     ])
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
@@ -949,9 +949,9 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
         context: expect.objectContaining({
           expected: 2,
           actual: 2,
-          mode: 'merge'
-        })
-      })
+          mode: 'merge',
+        }),
+      }),
     )
   })
 
@@ -960,28 +960,28 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
       extraInput: true,
       promoteExtra: true,
       hostWidgetValues: [99],
-      replaceOnFirstFrame: true
+      replaceOnFirstFrame: true,
     })
 
     expect(state.instance.widgets.map((widget) => widget.name)).toEqual([
       'extra',
-      'value'
+      'value',
     ])
     expect(state.instance.widgets.map((widget) => widget.value)).toEqual([
       INTERIOR_DEFAULT_VALUE,
-      INTERIOR_DEFAULT_VALUE
+      INTERIOR_DEFAULT_VALUE,
     ])
     expect(storedHostWidgets(state)).toEqual([
       ['extra', INTERIOR_DEFAULT_VALUE],
-      ['value', INTERIOR_DEFAULT_VALUE]
+      ['value', INTERIOR_DEFAULT_VALUE],
     ])
     const promotedIds = state.instance.inputs.map((input) => input.widgetId)
     expect(reportError).toHaveBeenCalledTimes(1)
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
         message: expect.stringContaining(
-          'carries 1 opaque widget values for 2 promoted widgets'
-        )
+          'carries 1 opaque widget values for 2 promoted widgets',
+        ),
       }),
       expect.objectContaining({
         surface: 'agent',
@@ -991,48 +991,48 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
           actual: 1,
           mode: 'replace',
           beforeConfigurePromotedIds: promotedIds,
-          afterConfigurePromotedIds: promotedIds
-        })
-      })
+          afterConfigurePromotedIds: promotedIds,
+        }),
+      }),
     )
   })
 
   it('S1w reports replace and merge drift once each', () => {
     const state = startFollower({
       hostWidgetValues: [99, 77],
-      replaceOnFirstFrame: true
+      replaceOnFirstFrame: true,
     })
 
     forwardRaw(
       state,
       (nodes) => nodes.get('1')!.set(OPAQUE_WIDGETS_KEY, [99, 77]),
-      1
+      1,
     )
     forwardRaw(
       state,
       (nodes) => nodes.get('1')!.set(OPAQUE_WIDGETS_KEY, [99, 77]),
-      2
+      2,
     )
 
     expect(reportError).toHaveBeenCalledTimes(2)
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
-        context: expect.objectContaining({ mode: 'replace' })
-      })
+        context: expect.objectContaining({ mode: 'replace' }),
+      }),
     )
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
-        context: expect.objectContaining({ mode: 'merge' })
-      })
+        context: expect.objectContaining({ mode: 'merge' }),
+      }),
     )
   })
 
   it('S1s rebuilds a retyped node through the reconcile path after a rebind', () => {
     const state = startFollower({ rootWidgetNode: true })
     expect(state.graph.getNodeById(toNodeId(3))).not.toBeInstanceOf(
-      SubgraphNode
+      SubgraphNode,
     )
 
     state.adapter.bind('workflow', state.follower)
@@ -1045,7 +1045,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
     forwardRaw(state, (nodes) => nodes.get('3')!.set('title', 'Host 3'), 3)
     expect(
       state.graph.getNodeById(toNodeId(3)),
-      'a second rebind keeps a host whose type already matches instead of rebuilding it'
+      'a second rebind keeps a host whose type already matches instead of rebuilding it',
     ).toBe(rebuilt)
     expect(rebuilt?.title).toBe('Host 3')
     expectNode3RebuiltAsHost(state)
@@ -1069,7 +1069,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
         replacement.set('outputs', [])
         nodes.set('1', replacement)
       },
-      1
+      1,
     )
 
     const rebuilt = state.graph.getNodeById(toNodeId(1))
@@ -1096,7 +1096,7 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
         replacement.set('type', secondId)
         nodes.set('1', replacement)
       },
-      1
+      1,
     )
 
     const rebuilt = state.graph.getNodeById(toNodeId(1))
@@ -1135,7 +1135,7 @@ function hostSetWidget(value: number): GraphOperation {
     promoted: {
       instance_path: [1],
       value_index: 0,
-      host_widgets_values: [HOST_INITIAL_VALUE]
-    }
+      host_widgets_values: [HOST_INITIAL_VALUE],
+    },
   }
 }

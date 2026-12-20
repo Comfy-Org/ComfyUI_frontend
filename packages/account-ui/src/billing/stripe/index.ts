@@ -3,6 +3,6 @@ export type {
   StripeElementPhase,
   StripePaymentCopy,
   StripePaymentPhase,
-  StripeSubmitPhase
+  StripeSubmitPhase,
 } from './stripePaymentPhase'
 export { default as StripePaymentForm } from './StripePaymentForm.vue'

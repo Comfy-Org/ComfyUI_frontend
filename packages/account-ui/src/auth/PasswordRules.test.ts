@@ -9,28 +9,28 @@ const copy = {
   uppercase: 'Must contain at least one uppercase letter',
   lowercase: 'Must contain at least one lowercase letter',
   number: 'Must contain at least one number',
-  special: 'Must contain at least one special character'
+  special: 'Must contain at least one special character',
 }
 
 describe('PasswordRules', () => {
   it("lists every rule and marks only the unmet ones with the host's class", () => {
     render(PasswordRules, {
-      props: { password: 'short', copy, unmetClass: 'unmet' }
+      props: { password: 'short', copy, unmetClass: 'unmet' },
     })
 
     expect(screen.getByText('Password requirements:')).toBeTruthy()
     expect(screen.getByText(copy.length).classList.contains('unmet')).toBe(true)
     expect(screen.getByText(copy.uppercase).classList.contains('unmet')).toBe(
-      true
+      true,
     )
     expect(screen.getByText(copy.lowercase).classList.contains('unmet')).toBe(
-      false
+      false,
     )
   })
 
   it('clears every mark once the password satisfies all rules', () => {
     render(PasswordRules, {
-      props: { password: 'Sup3r-secret', copy, unmetClass: 'unmet' }
+      props: { password: 'Sup3r-secret', copy, unmetClass: 'unmet' },
     })
 
     for (const item of screen.getAllByRole('listitem')) {

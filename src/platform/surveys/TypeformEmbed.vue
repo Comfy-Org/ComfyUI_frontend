@@ -8,7 +8,7 @@ const {
   typeformId,
   hiddenFields,
   autoResize = false,
-  redirectTarget
+  redirectTarget,
 } = defineProps<{
   typeformId: string
   hiddenFields?: string
@@ -21,7 +21,7 @@ const { t } = useI18n()
 const typeformRef = useTemplateRef<HTMLDivElement>('typeformRef')
 const { typeformError, isValidTypeformId } = useTypeformEmbed(
   typeformRef,
-  () => typeformId
+  () => typeformId,
 )
 </script>
 

@@ -3,7 +3,7 @@ import {
   isBinaryFbx,
   matchFbxPolygons,
   ngonEncodedFaceSizes,
-  readFbxPolygons
+  readFbxPolygons,
 } from '@comfyorg/quad-wireframe-three'
 import * as THREE from 'three'
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader'
@@ -17,7 +17,7 @@ import type {
   ModelAdapter,
   ModelAdapterCapabilities,
   ModelLoadContext,
-  ModelLoadResult
+  ModelLoadResult,
 } from './ModelAdapter'
 import { previewTexturesPlugin } from './previewTextures'
 import { registerFaceSizes } from './quadWireframe/faceSizesRegistry'
@@ -32,7 +32,7 @@ export class MeshModelAdapter implements ModelAdapter {
     lighting: true,
     exportable: true,
     materialModes: ['original', 'clay', 'normal', 'wireframe'],
-    fitTargetSize: 5
+    fitTargetSize: 5,
   }
 
   private readonly gltfLoader = new GLTFLoader().register(previewTexturesPlugin)
@@ -44,9 +44,9 @@ export class MeshModelAdapter implements ModelAdapter {
     ctx: ModelLoadContext,
     path: string,
     filename: string,
-    fetchBytes: () => Promise<ArrayBuffer>
+    fetchBytes: () => Promise<ArrayBuffer>,
+    extension: string,
   ): Promise<ModelLoadResult | null> {
-    const extension = filename.split('.').pop()?.toLowerCase()
     const object = await (extension === 'stl'
       ? this.loadSTL(ctx, path, fetchBytes)
       : extension === 'fbx'
@@ -62,7 +62,7 @@ export class MeshModelAdapter implements ModelAdapter {
   private async loadSTL(
     ctx: ModelLoadContext,
     path: string,
-    fetchBytes: () => Promise<ArrayBuffer>
+    fetchBytes: () => Promise<ArrayBuffer>,
   ): Promise<THREE.Object3D> {
     this.stlLoader.setPath(path)
     const geometry = this.stlLoader.parse(await fetchBytes())
@@ -78,7 +78,7 @@ export class MeshModelAdapter implements ModelAdapter {
   private async loadFBX(
     ctx: ModelLoadContext,
     path: string,
-    fetchBytes: () => Promise<ArrayBuffer>
+    fetchBytes: () => Promise<ArrayBuffer>,
   ): Promise<THREE.Object3D> {
     this.fbxLoader.setPath(path)
     const bytes = await fetchBytes()
@@ -104,7 +104,7 @@ export class MeshModelAdapter implements ModelAdapter {
     ctx: ModelLoadContext,
     path: string,
     filename: string,
-    fetchBytes: () => Promise<ArrayBuffer>
+    fetchBytes: () => Promise<ArrayBuffer>,
   ): Promise<THREE.Object3D> {
     const objLoader = new OBJLoader2Parallel()
     objLoader.setWorkerUrl(true, new URL(OBJLoader2WorkerUrl, import.meta.url))
@@ -122,7 +122,7 @@ export class MeshModelAdapter implements ModelAdapter {
         objLoader.setMaterials(materialsFromMtl)
       } catch {
         console.warn(
-          'No MTL file found or error loading it, continuing without materials'
+          'No MTL file found or error loading it, continuing without materials',
         )
       }
     }
@@ -140,7 +140,7 @@ export class MeshModelAdapter implements ModelAdapter {
 
   private parseOBJ(
     objLoader: OBJLoader2Parallel,
-    bytes: ArrayBuffer
+    bytes: ArrayBuffer,
   ): Promise<THREE.Object3D> {
     return new Promise((resolve, reject) => {
       objLoader.setCallbackOnLoad(resolve)
@@ -152,7 +152,7 @@ export class MeshModelAdapter implements ModelAdapter {
   private async loadGLTF(
     ctx: ModelLoadContext,
     path: string,
-    fetchBytes: () => Promise<ArrayBuffer>
+    fetchBytes: () => Promise<ArrayBuffer>,
   ): Promise<THREE.Object3D> {
     this.gltfLoader.setPath(path)
     const gltf = await this.gltfLoader.parseAsync(await fetchBytes(), path)
@@ -170,7 +170,7 @@ export class MeshModelAdapter implements ModelAdapter {
         if (hasNgonEncoding(child)) {
           registerFaceSizes(
             child.geometry,
-            ngonEncodedFaceSizes(child.geometry)
+            ngonEncodedFaceSizes(child.geometry),
           )
         }
       }
@@ -186,7 +186,7 @@ interface ObjLoaderInternals {
 
 function rejectOnWorkerFailure(
   objLoader: OBJLoader2Parallel,
-  reject: (reason: unknown) => void
+  reject: (reason: unknown) => void,
 ): void {
   const worker = (
     objLoader as unknown as ObjLoaderInternals
@@ -198,7 +198,7 @@ function rejectOnWorkerFailure(
     reject(reason)
   }
   worker.addEventListener('error', (event) =>
-    fail(event.error ?? new Error(event.message))
+    fail(event.error ?? new Error(event.message)),
   )
   const postMessage = worker.postMessage.bind(worker)
   worker.postMessage = ((message: unknown, transfer: Transferable[]) => {

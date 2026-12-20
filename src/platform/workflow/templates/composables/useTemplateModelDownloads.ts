@@ -10,7 +10,7 @@ import type { MissingModelDownloadState } from '@/platform/workflowErrors/missin
 type TemplateModelRowDownloads = ReturnType<typeof useTemplateModelRowDownloads>
 
 export function toTemplateModelDownloadState(
-  state: MissingModelDownloadState
+  state: MissingModelDownloadState,
 ): TemplateModelDownloadState {
   switch (state.status) {
     case 'idle':
@@ -26,7 +26,7 @@ export function toTemplateModelDownloadState(
         activity: state.paused ? 'paused' : 'active',
         receivedBytes: state.receivedBytes,
         totalBytes: state.totalBytes,
-        fraction: state.fraction
+        fraction: state.fraction,
       }
     case 'done':
       return { status: 'done', attempt: 1 }
@@ -37,7 +37,7 @@ export function toTemplateModelDownloadState(
 
 export function useTemplateModelDownloads(
   options: Parameters<typeof useTemplateModelRowDownloads>[0],
-  missingModels: readonly ModelFile[] = []
+  missingModels: readonly ModelFile[] = [],
 ): TemplateModelRowDownloads {
   const store = useMissingModelDownloadStore()
   if (!hostReportsModelDownloadProgress() || !store.tracksHostProgress()) {
@@ -72,6 +72,6 @@ export function useTemplateModelDownloads(
     dispose: () => {
       disposed = true
       fallback?.dispose()
-    }
+    },
   }
 }

@@ -11,12 +11,12 @@ export interface CredentialStorage {
 
 const CachedCredentialSchema = CredentialResponseSchema.omit({
   expires_at: true,
-  user_id: true
+  user_id: true,
 }).extend({
   token: z.string().min(1),
   expiresAt: z.number().finite(),
   uid: z.string(),
-  target: z.string().optional()
+  target: z.string().optional(),
 })
 
 interface CachedCredential {
@@ -25,7 +25,7 @@ interface CachedCredential {
 }
 
 function toCredential(
-  data: z.infer<typeof CachedCredentialSchema>
+  data: z.infer<typeof CachedCredentialSchema>,
 ): AccountCredential {
   return {
     token: data.token,
@@ -33,20 +33,20 @@ function toCredential(
     uid: data.uid,
     workspace: data.workspace,
     role: data.role,
-    permissions: data.permissions
+    permissions: data.permissions,
   }
 }
 
 export function encodeCached(
   session: AccountCredential,
-  target: string | undefined
+  target: string | undefined,
 ): string {
   return JSON.stringify({ ...session, target })
 }
 
 export function decodeCached(
   raw: string,
-  uid: string
+  uid: string,
 ): CachedCredential | undefined {
   let parsed: unknown
   try {
@@ -75,7 +75,7 @@ export const DEFAULT_FRESH_MARGIN_MS = 5 * 60 * 1000
 export function isCredentialFresh(
   session: AccountCredential,
   now: number,
-  freshMarginMs: number = DEFAULT_FRESH_MARGIN_MS
+  freshMarginMs: number = DEFAULT_FRESH_MARGIN_MS,
 ): boolean {
   return session.expiresAt - now > freshMarginMs
 }
@@ -90,7 +90,7 @@ export function selectFreshCredential(
   uid: string,
   target: string | undefined,
   now: number,
-  freshMarginMs: number
+  freshMarginMs: number,
 ): AccountCredential | undefined {
   for (const supply of candidates) {
     const candidate = supply()
@@ -106,7 +106,7 @@ export function selectFreshCredential(
 }
 
 export function createCredentialCache(
-  storage: CredentialStorage
+  storage: CredentialStorage,
 ): CredentialCache {
   return {
     read(uid) {
@@ -131,6 +131,6 @@ export function createCredentialCache(
       } catch {
         void 0
       }
-    }
+    },
   }
 }

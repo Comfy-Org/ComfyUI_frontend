@@ -4,7 +4,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 const mockReportError = vi.hoisted(() => vi.fn())
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mockReportError
+  reportError: mockReportError,
 }))
 
 async function loadReporter() {
@@ -15,7 +15,7 @@ async function loadReporter() {
 const context = {
   nodeId: toNodeId(7),
   nodeType: 'PreviewImage',
-  widgetName: 'preview'
+  widgetName: 'preview',
 }
 
 describe('reportDomWidgetMountFailure', () => {
@@ -28,8 +28,8 @@ describe('reportDomWidgetMountFailure', () => {
       expect.objectContaining({ message: 'appendChild failed' }),
       expect.objectContaining({
         errorType: 'canvas_dom_widget_mount_failed',
-        context
-      })
+        context,
+      }),
     )
   })
 
@@ -39,7 +39,7 @@ describe('reportDomWidgetMountFailure', () => {
     for (let nodeId = 0; nodeId < 50; nodeId++) {
       report(new Error('appendChild failed'), {
         ...context,
-        nodeId: toNodeId(nodeId)
+        nodeId: toNodeId(nodeId),
       })
     }
 

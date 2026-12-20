@@ -26,6 +26,8 @@ function setup(options: { requireLocalInstallation?: boolean } = {}) {
   const identity = ref({ userId: 'user-a', workspaceId: 'workspace-a' })
   const assignment = ref<AgentGreetingAssignment>()
   const active = ref(true)
+  const visible = ref(true)
+  const canvas = ref<'empty' | 'workflow'>('empty')
   const onEnrolled = vi.fn<
     (metadata: ProactiveGreetingEnrolledMetadata) => boolean | Promise<boolean>
   >(() => true)
@@ -39,21 +41,24 @@ function setup(options: { requireLocalInstallation?: boolean } = {}) {
       identity: () => identity.value,
       assignment: () => assignment.value,
       active: () => active.value,
-      canvas: () => 'empty',
+      visible: () => visible.value,
+      canvas: () => canvas.value,
       getUsageStatus,
       onEnrolled,
-      ...options
-    })
+      ...options,
+    }),
   )!
   cleanups.push(() => scope.stop())
   return {
     identity,
     assignment,
     active,
+    visible,
+    canvas,
     onEnrolled,
     getUsageStatus,
     dispose: () => scope.stop(),
-    ...result
+    ...result,
   }
 }
 
@@ -65,8 +70,8 @@ const assigned: AgentGreetingAssignment = {
     user_id: 'user-a',
     workspace_id: 'workspace-a',
     group_key: '["user-a","workspace-a"]',
-    variant: 'generic'
-  }
+    variant: 'generic',
+  },
 }
 
 describe('first-use qualification', () => {
@@ -110,7 +115,7 @@ describe('first-use qualification', () => {
     ['A', 'control'],
     ['B', 'generic'],
     ['C', 'canvas-prefill'],
-    ['D', 'canvas-only']
+    ['D', 'canvas-only'],
   ] as const)(
     'enrolls qualified %s with pair attribution, independently of rendering',
     async ([variant, arm]) => {
@@ -119,7 +124,7 @@ describe('first-use qualification', () => {
         user_id: assigned.userId,
         workspace_id: assigned.workspaceId,
         group_key: JSON.stringify([assigned.userId, assigned.workspaceId]),
-        variant: arm
+        variant: arm,
       }
       const pending = deferred<AgentUsageStatusResponse>()
       state.getUsageStatus.mockReturnValue(pending.promise)
@@ -131,9 +136,9 @@ describe('first-use qualification', () => {
       expect(state.onEnrolled).toHaveBeenCalledExactlyOnceWith(
         {
           ...telemetry,
-          canvas_state: 'empty'
+          canvas_state: 'empty',
         },
-        expect.any(AbortSignal)
+        expect.any(AbortSignal),
       )
       state.active.value = false
       expect(state.attribution.value).toEqual(telemetry)
@@ -149,10 +154,10 @@ describe('first-use qualification', () => {
       expect(state.onEnrolled).toHaveBeenCalledTimes(1)
       state.identity.value = {
         userId: 'another-user',
-        workspaceId: assigned.workspaceId
+        workspaceId: assigned.workspaceId,
       }
       expect(state.attribution.value).toBeUndefined()
-    }
+    },
   )
 
   it('does not enroll a used pair or a stale usage response', async () => {
@@ -161,7 +166,7 @@ describe('first-use qualification', () => {
       user_id: assigned.userId,
       workspace_id: assigned.workspaceId,
       group_key: JSON.stringify([assigned.userId, assigned.workspaceId]),
-      variant: 'generic' as const
+      variant: 'generic' as const,
     }
     state.getUsageStatus.mockResolvedValue({ has_used_agent: true })
     state.assignment.value = { ...assigned, telemetry }
@@ -171,7 +176,7 @@ describe('first-use qualification', () => {
     const pending = deferred<AgentUsageStatusResponse>()
     state.identity.value = {
       userId: assigned.userId,
-      workspaceId: 'workspace-b'
+      workspaceId: 'workspace-b',
     }
     state.getUsageStatus.mockReturnValue(pending.promise)
     state.assignment.value = {
@@ -180,8 +185,8 @@ describe('first-use qualification', () => {
       telemetry: {
         ...telemetry,
         workspace_id: 'workspace-b',
-        group_key: JSON.stringify([assigned.userId, 'workspace-b'])
-      }
+        group_key: JSON.stringify([assigned.userId, 'workspace-b']),
+      },
     }
     state.active.value = false
     pending.resolve({ has_used_agent: false })
@@ -194,7 +199,7 @@ describe('first-use qualification', () => {
       user_id: assigned.userId,
       workspace_id: assigned.workspaceId,
       group_key: JSON.stringify([assigned.userId, assigned.workspaceId]),
-      variant: 'generic' as const
+      variant: 'generic' as const,
     }
     state.getUsageStatus.mockResolvedValue({ has_used_agent: false })
     state.assignment.value = { ...assigned, telemetry }
@@ -203,7 +208,7 @@ describe('first-use qualification', () => {
     state.assignment.value = {
       ...assigned,
       variant: 'D',
-      telemetry: { ...telemetry, variant: 'canvas-only' }
+      telemetry: { ...telemetry, variant: 'canvas-only' },
     }
     expect(state.attribution.value).toBeUndefined()
     expect(state.onEnrolled).toHaveBeenCalledTimes(1)
@@ -219,7 +224,7 @@ describe('first-use qualification', () => {
     state.assignment.value = assigned
     expect(state.greeting.value).toBeUndefined()
     await vi.waitFor(() =>
-      expect(state.greeting.value).toEqual({ variant: 'B', canvas: 'empty' })
+      expect(state.greeting.value).toEqual({ variant: 'B', canvas: 'empty' }),
     )
   })
 
@@ -235,7 +240,7 @@ describe('first-use qualification', () => {
     state.assignment.value = { ...assigned, workspaceId: 'workspace-b' }
     current.resolve({ has_used_agent: false })
     await vi.waitFor(() =>
-      expect(state.greeting.value).toEqual({ variant: 'B', canvas: 'empty' })
+      expect(state.greeting.value).toEqual({ variant: 'B', canvas: 'empty' }),
     )
     old.resolve({ has_used_agent: true })
     await nextTick()
@@ -254,7 +259,7 @@ describe('first-use qualification', () => {
     expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
       surface: 'agent',
       errorType: 'failure_loading_agent_usage_status',
-      level: 'warning'
+      level: 'warning',
     })
     await state.refresh()
     expect(state.greeting.value).toEqual({ variant: 'B', canvas: 'empty' })
@@ -288,14 +293,14 @@ describe('first-use qualification', () => {
         closed: () => {
           state.active.value = false
         },
-        disposed: state.dispose
+        disposed: state.dispose,
       }
       finish[end]()
       pending.reject(new DOMException('Aborted', 'AbortError'))
       await nextTick()
       expect(state.greeting.value).toBeUndefined()
       expect(reportError).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('never lets a late negative overwrite an accepted message', async () => {
@@ -308,8 +313,8 @@ describe('first-use qualification', () => {
         user_id: assigned.userId,
         workspace_id: assigned.workspaceId,
         group_key: JSON.stringify([assigned.userId, assigned.workspaceId]),
-        variant: 'generic'
-      }
+        variant: 'generic',
+      },
     }
     state.accepted(state.scope.value)
     pending.resolve({ has_used_agent: false })
@@ -354,23 +359,104 @@ it('does not restart usage work when an outstanding send settles after disposal'
   expect(state.greeting.value).toBeUndefined()
 })
 
+describe('exposure only when the greeting can be seen', () => {
+  it('waits to enroll until the chat surface would show the greeting', async () => {
+    const state = setup()
+    state.getUsageStatus.mockResolvedValue({ has_used_agent: false })
+    state.visible.value = false
+    state.assignment.value = assigned
+    await state.refresh()
+
+    expect(state.onEnrolled).not.toHaveBeenCalled()
+    expect(state.greeting.value).toBeUndefined()
+    const queries = state.getUsageStatus.mock.calls.length
+
+    state.canvas.value = 'workflow'
+    state.visible.value = true
+    await vi.waitFor(() => expect(state.onEnrolled).toHaveBeenCalledOnce())
+    expect(state.onEnrolled.mock.calls[0][0]).toMatchObject({
+      canvas_state: 'workflow',
+    })
+    await vi.waitFor(() =>
+      expect(state.greeting.value).toEqual({
+        variant: 'B',
+        canvas: 'workflow',
+      }),
+    )
+    expect(state.getUsageStatus).toHaveBeenCalledTimes(queries)
+  })
+
+  it('reads the canvas after same-tick updates when the greeting becomes visible', async () => {
+    const state = setup()
+    state.getUsageStatus.mockResolvedValue({ has_used_agent: false })
+    state.visible.value = false
+    state.assignment.value = assigned
+    await state.refresh()
+
+    state.visible.value = true
+    state.canvas.value = 'workflow'
+    await vi.waitFor(() => expect(state.onEnrolled).toHaveBeenCalledOnce())
+    expect(state.onEnrolled.mock.calls[0][0]).toMatchObject({
+      canvas_state: 'workflow',
+    })
+  })
+
+  it('does not enroll a hidden greeting after the panel closes', async () => {
+    const state = setup()
+    state.getUsageStatus.mockResolvedValue({ has_used_agent: false })
+    state.visible.value = false
+    state.assignment.value = assigned
+    await state.refresh()
+    state.active.value = false
+    state.visible.value = true
+    await nextTick()
+
+    expect(state.onEnrolled).not.toHaveBeenCalled()
+    expect(state.greeting.value).toBeUndefined()
+  })
+
+  it('keeps the enrolled canvas state when the canvas changes afterwards', async () => {
+    const state = setup()
+    state.getUsageStatus.mockResolvedValue({ has_used_agent: false })
+    state.assignment.value = assigned
+    await state.refresh()
+    expect(state.greeting.value).toEqual({ variant: 'B', canvas: 'empty' })
+
+    state.canvas.value = 'workflow'
+    expect(state.greeting.value).toEqual({ variant: 'B', canvas: 'empty' })
+    expect(state.onEnrolled).toHaveBeenCalledOnce()
+  })
+
+  it('reports an enrollment failure once and stays without a greeting', async () => {
+    const state = setup()
+    state.getUsageStatus.mockResolvedValue({ has_used_agent: false })
+    state.onEnrolled.mockRejectedValue(new Error('enroll failed'))
+    state.visible.value = false
+    state.assignment.value = assigned
+    await state.refresh()
+    state.visible.value = true
+    await vi.waitFor(() => expect(reportError).toHaveBeenCalledOnce())
+    expect(state.greeting.value).toBeUndefined()
+  })
+})
+
 describe('Desktop local history qualification', () => {
   it.for([
     {
       caseName: 'unused unscoped history',
       response: { has_used_agent: false },
-      eligible: false
+      eligible: false,
     },
     {
       caseName: 'used installation-scoped history',
       response: { has_used_agent: true, scope: 'local_installation' as const },
-      eligible: false
+      eligible: false,
     },
     {
       caseName: 'unused installation-scoped history',
       response: { has_used_agent: false, scope: 'local_installation' as const },
-      eligible: true
-    }
+      eligible: true,
+    },
   ])(
     'requires unused installation-scoped history: $caseName',
     async ({ response, eligible }) => {
@@ -379,7 +465,7 @@ describe('Desktop local history qualification', () => {
       state.assignment.value = assigned
       await state.refresh()
       expect(state.greeting.value !== undefined).toBe(eligible)
-    }
+    },
   )
 
   it('ignores an exposure admission after the panel has closed', async () => {
@@ -388,7 +474,7 @@ describe('Desktop local history qualification', () => {
     state.onEnrolled.mockReturnValue(admission.promise)
     state.getUsageStatus.mockResolvedValue({
       has_used_agent: false,
-      scope: 'local_installation'
+      scope: 'local_installation',
     })
     state.assignment.value = assigned
     await vi.waitFor(() => expect(state.onEnrolled).toHaveBeenCalledOnce())

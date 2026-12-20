@@ -2,7 +2,7 @@ import { vi } from 'vitest'
 
 import type {
   setTelemetryRegistry as realSetTelemetryRegistry,
-  useTelemetry as realUseTelemetry
+  useTelemetry as realUseTelemetry,
 } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 

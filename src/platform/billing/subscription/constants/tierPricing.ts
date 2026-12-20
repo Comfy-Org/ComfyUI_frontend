@@ -19,7 +19,7 @@ const TIER_TO_KEY: Record<CatalogTier, TierKey> = {
   STANDARD: 'standard',
   CREATOR: 'creator',
   PRO: 'pro',
-  FOUNDERS_EDITION: 'founder'
+  FOUNDERS_EDITION: 'founder',
 }
 
 export const KEY_TO_TIER: Record<TierKey, RegistrySubscriptionTier> = {
@@ -27,7 +27,7 @@ export const KEY_TO_TIER: Record<TierKey, RegistrySubscriptionTier> = {
   standard: 'STANDARD',
   creator: 'CREATOR',
   pro: 'PRO',
-  founder: 'FOUNDERS_EDITION'
+  founder: 'FOUNDERS_EDITION',
 }
 
 export interface TierPricing {
@@ -43,14 +43,14 @@ export const TIER_PRICING: Record<
 > = {
   standard: { ...TIER_CATALOG.standard, videoEstimate: 380 },
   creator: { ...TIER_CATALOG.creator, videoEstimate: 670 },
-  pro: { ...TIER_CATALOG.pro, videoEstimate: 1915 }
+  pro: { ...TIER_CATALOG.pro, videoEstimate: 1915 },
 }
 
 const MONTHS_PER_YEAR = 12
 
 export function amountForBillingCycle(
   monthlyAmount: number,
-  isYearly: boolean
+  isYearly: boolean,
 ): number {
   return isYearly ? monthlyAmount * MONTHS_PER_YEAR : monthlyAmount
 }
@@ -65,7 +65,7 @@ const TIER_FEATURES: Record<TierKey, TierFeatures> = {
   standard: { customLoRAs: false, maxMembers: 1 },
   creator: { customLoRAs: true, maxMembers: 5 },
   pro: { customLoRAs: true, maxMembers: 20 },
-  founder: { customLoRAs: false, maxMembers: 1 }
+  founder: { customLoRAs: false, maxMembers: 1 },
 }
 
 export const DEFAULT_TIER_KEY: TierKey = 'standard'
@@ -86,7 +86,7 @@ export function isEnterprisePlanSlug(slug: string | null | undefined): boolean {
 }
 
 export function isUnknownTier(
-  tier: IngestSubscriptionTier | null | undefined
+  tier: IngestSubscriptionTier | null | undefined,
 ): boolean {
   if (tier == null || tier === 'TEAM' || tier === 'ENTERPRISE') return false
   return toTierKey(tier) === null
@@ -94,18 +94,18 @@ export function isUnknownTier(
 
 export const ENTERPRISE_URL = productLink(
   'https://comfy.org/cloud/enterprise/',
-  'contact_sales'
+  'contact_sales',
 )
 
 export function isSalesManagedTier(
-  tier: IngestSubscriptionTier | null | undefined
+  tier: IngestSubscriptionTier | null | undefined,
 ): boolean {
   return tier === 'ENTERPRISE' || isUnknownTier(tier)
 }
 
 export function hasEndingNoticeStarted(
   startsAt: string | null | undefined,
-  now: number = Date.now()
+  now: number = Date.now(),
 ): boolean {
   if (!startsAt) return false
   const start = Date.parse(startsAt)
@@ -114,7 +114,7 @@ export function hasEndingNoticeStarted(
 
 export function isWithinEnterpriseEndingNotice(
   endDate: string | null | undefined,
-  now: number = Date.now()
+  now: number = Date.now(),
 ): boolean {
   if (!endDate) return false
   const end = Date.parse(endDate)
@@ -122,7 +122,7 @@ export function isWithinEnterpriseEndingNotice(
 }
 
 export function hasActivePaidPlan(
-  tier: IngestSubscriptionTier | null | undefined
+  tier: IngestSubscriptionTier | null | undefined,
 ): boolean {
   return tier != null && tier !== 'FREE'
 }

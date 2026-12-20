@@ -4,6 +4,7 @@ import type { z } from 'zod'
 
 import type { BillingResult, BillingTransport } from './billingContracts'
 import type { BillingScope, BillingScopeSource } from './billingScope'
+import type { ScopedReadOptions } from './scopedReader'
 import { createScopedReader } from './scopedReader'
 
 export const PAYMENT_METHODS_ROUTE = '/billing/payment-methods'
@@ -18,14 +19,13 @@ export interface PaymentMethodsSnapshot {
   readonly readAt: number
 }
 
-export interface PaymentMethodsReadOptions {
-  readonly signal?: AbortSignal
+export interface PaymentMethodsReadOptions extends ScopedReadOptions {
   readonly timeoutMs?: number
 }
 
 export interface PaymentMethodsReader {
   read: (
-    options?: PaymentMethodsReadOptions
+    options?: PaymentMethodsReadOptions,
   ) => Promise<BillingResult<PaymentMethodsSnapshot>>
   getSnapshot: () => PaymentMethodsSnapshot | undefined
   invalidate: () => void
@@ -39,7 +39,7 @@ export interface PaymentMethodsReaderOptions {
 }
 
 export function createPaymentMethodsReader(
-  options: PaymentMethodsReaderOptions
+  options: PaymentMethodsReaderOptions,
 ): PaymentMethodsReader {
   const { transport, scopeSource, now = Date.now } = options
 
@@ -55,9 +55,9 @@ export function createPaymentMethodsReader(
     timeoutMs: (readOptions) => readOptions?.timeoutMs,
     project: ({ data }, scope) => ({
       status: 'ok',
-      value: { scope, methods: data, readAt: now() }
+      value: { scope, methods: data, readAt: now() },
     }),
-    publish: (value, fenced) => (fenced ? undefined : value)
+    publish: (value, fenced) => (fenced ? undefined : value),
   })
 
   return {
@@ -65,8 +65,8 @@ export function createPaymentMethodsReader(
     getSnapshot: reader.getSnapshot,
     invalidate: () => {
       reader.setSnapshot(undefined)
-      reader.fenceInFlight({ detach: true })
+      reader.fenceInFlight()
     },
-    dispose: reader.dispose
+    dispose: reader.dispose,
   }
 }

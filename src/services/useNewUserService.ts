@@ -15,7 +15,7 @@ function hasV2DraftHistory(raw: string | null): boolean {
       surface: 'graph',
       errorType: 'error_parsing_workflow_draft_index',
       level: 'warning',
-      context: { length: raw.length }
+      context: { length: raw.length },
     })
     return false
   }
@@ -32,8 +32,9 @@ function hasV2DraftHistoryInAnyWorkspace(): boolean {
     .keys()
     .some(
       (key) =>
-        key.startsWith(StorageKeys.prefixes.draftIndex) &&
-        hasV2DraftHistory(safeLocalStorage.getItem(key))
+        (key.startsWith(StorageKeys.prefixes.draftIndex) ||
+          key.startsWith(StorageKeys.prefixes.draftIndexV3)) &&
+        hasV2DraftHistory(safeLocalStorage.getItem(key)),
     )
 }
 
@@ -95,9 +96,9 @@ function _useNewUserService() {
       return
     }
 
-    await settingStore.set(
+    settingStore.setInBackground(
       'Comfy.InstalledVersion',
-      __COMFYUI_FRONTEND_VERSION__
+      __COMFYUI_FRONTEND_VERSION__,
     )
 
     for (const callback of pendingCallbacks.value) {
@@ -119,7 +120,7 @@ function _useNewUserService() {
     registerInitCallback,
     initializeIfNewUser,
     isNewUser,
-    reset
+    reset,
   }
 }
 

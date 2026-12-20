@@ -24,7 +24,7 @@ describe('the agentPanel store id is registered once, even when the dock mount i
 
     expect(
       store.width,
-      'a gate-only store under the same Pinia id had no width, so Fit View computed NaN'
+      'a gate-only store under the same Pinia id had no width, so Fit View computed NaN',
     ).toBeGreaterThan(widthBefore)
     expect(store.isMaximized).toBe(true)
   })

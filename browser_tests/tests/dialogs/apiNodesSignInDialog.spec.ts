@@ -7,17 +7,17 @@ test.describe('API Nodes sign-in dialog', { tag: '@ui' }, () => {
   test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
   test('lists the requested API nodes and resolves false on cancel', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const dialog = new ApiSignin(comfyPage.page)
     const { result: dialogResult } = await dialog.open([
       'FluxProGenerate',
-      'StableDiffusion3Generate'
+      'StableDiffusion3Generate',
     ])
 
     await expect(dialog.root.getByText('FluxProGenerate')).toBeVisible()
     await expect(
-      dialog.root.getByText('StableDiffusion3Generate')
+      dialog.root.getByText('StableDiffusion3Generate'),
     ).toBeVisible()
 
     await comfyPage.page.keyboard.press('Escape')

@@ -15,7 +15,7 @@ type Release = {
 
 function runReconcile(
   releases: Release[],
-  options: { repo?: string | null } = {}
+  options: { repo?: string | null } = {},
 ) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reconcile-latest-'))
   const binDir = path.join(dir, 'bin')
@@ -27,8 +27,8 @@ function runReconcile(
       tagName: r.tagName,
       isDraft: r.isDraft ?? false,
       isPrerelease: r.isPrerelease ?? false,
-      isLatest: r.isLatest ?? false
-    }))
+      isLatest: r.isLatest ?? false,
+    })),
   )
 
   const ghStub = [
@@ -43,7 +43,7 @@ function runReconcile(
     'fi',
     'echo "unexpected gh invocation: $*" >&2',
     'exit 99',
-    ''
+    '',
   ].join('\n')
   fs.writeFileSync(path.join(binDir, 'gh'), ghStub, { mode: 0o755 })
 
@@ -52,7 +52,7 @@ function runReconcile(
     PATH: `${binDir}:${process.env.PATH ?? ''}`,
     STUB_RELEASES_JSON: releasesJson,
     STUB_EDIT_LOG: editLog,
-    GITHUB_STEP_SUMMARY: ''
+    GITHUB_STEP_SUMMARY: '',
   }
   if (options.repo === null) {
     delete env.REPO
@@ -63,7 +63,7 @@ function runReconcile(
   const result = spawnSync('bash', [SCRIPT], {
     cwd: dir,
     encoding: 'utf8',
-    env
+    env,
   })
 
   const edits = fs.existsSync(editLog)
@@ -77,7 +77,7 @@ function runReconcile(
   return {
     status: result.status,
     output: `${result.stdout}${result.stderr}`,
-    edits
+    edits,
   }
 }
 
@@ -85,19 +85,19 @@ describe('reconcile-latest-release.sh', () => {
   it('reassigns latest to the highest stable semver when it lags', () => {
     const { status, edits } = runReconcile([
       { tagName: 'v1.47.9', isLatest: true },
-      { tagName: 'v1.48.0' }
+      { tagName: 'v1.48.0' },
     ])
 
     expect(status).toBe(0)
     expect(edits).toEqual([
-      'release edit v1.48.0 --repo Comfy-Org/ComfyUI_frontend --latest'
+      'release edit v1.48.0 --repo Comfy-Org/ComfyUI_frontend --latest',
     ])
   })
 
   it('is a no-op when latest already matches the highest release', () => {
     const { status, output, edits } = runReconcile([
       { tagName: 'v1.47.9' },
-      { tagName: 'v1.48.0', isLatest: true }
+      { tagName: 'v1.48.0', isLatest: true },
     ])
 
     expect(status).toBe(0)
@@ -108,12 +108,12 @@ describe('reconcile-latest-release.sh', () => {
   it('orders versions numerically, not lexically (v1.47.10 > v1.47.9)', () => {
     const { status, edits } = runReconcile([
       { tagName: 'v1.47.9', isLatest: true },
-      { tagName: 'v1.47.10' }
+      { tagName: 'v1.47.10' },
     ])
 
     expect(status).toBe(0)
     expect(edits).toEqual([
-      'release edit v1.47.10 --repo Comfy-Org/ComfyUI_frontend --latest'
+      'release edit v1.47.10 --repo Comfy-Org/ComfyUI_frontend --latest',
     ])
   })
 
@@ -125,19 +125,19 @@ describe('reconcile-latest-release.sh', () => {
       { tagName: 'design-system@3.1.0' },
       { tagName: 'desktop-ui@1.0.0' },
       { tagName: '1.99.0' },
-      { tagName: 'v1.48.1' }
+      { tagName: 'v1.48.1' },
     ])
 
     expect(status).toBe(0)
     expect(edits).toEqual([
-      'release edit v1.48.1 --repo Comfy-Org/ComfyUI_frontend --latest'
+      'release edit v1.48.1 --repo Comfy-Org/ComfyUI_frontend --latest',
     ])
   })
 
   it('exits cleanly with a warning when no stable semver release exists', () => {
     const { status, output, edits } = runReconcile([
       { tagName: 'v2.0.0', isDraft: true },
-      { tagName: 'design-system@3.1.0' }
+      { tagName: 'design-system@3.1.0' },
     ])
 
     expect(status).toBe(0)
@@ -147,7 +147,7 @@ describe('reconcile-latest-release.sh', () => {
 
   it('exits non-zero with a clear error when REPO is unset', () => {
     const { status, output, edits } = runReconcile([{ tagName: 'v1.48.0' }], {
-      repo: null
+      repo: null,
     })
 
     expect(status).not.toBe(0)

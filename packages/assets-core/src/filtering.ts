@@ -49,7 +49,7 @@ export function filterByOwnership(ownership: OwnershipOption) {
 export function filterItemByOwnership<
   T extends {
     is_immutable?: boolean
-  }
+  },
 >(items: T[], ownership: OwnershipOption): T[] {
   if (ownership === 'all') return items
   if (ownership === 'public-models') {
@@ -60,11 +60,11 @@ export function filterItemByOwnership<
 export function filterItemByBaseModels<
   T extends {
     base_models?: string[]
-  }
+  },
 >(items: T[], selectedModels: Set<string>): T[] {
   if (selectedModels.size === 0) return items
   return items.filter((item) =>
-    item.base_models?.some((model) => selectedModels.has(model))
+    item.base_models?.some((model) => selectedModels.has(model)),
   )
 }
 
@@ -78,7 +78,7 @@ function getDisplayName(item: SortableItem): string {
 }
 export function sortAssets<T extends SortableItem>(
   items: readonly T[],
-  sortBy: AssetSortOption
+  sortBy: AssetSortOption,
 ): T[] {
   if (sortBy === 'default') {
     return items.slice()
@@ -89,22 +89,22 @@ export function sortAssets<T extends SortableItem>(
       return sorted.sort((a, b) =>
         getDisplayName(b).localeCompare(getDisplayName(a), undefined, {
           numeric: true,
-          sensitivity: 'base'
-        })
+          sensitivity: 'base',
+        }),
       )
     case 'recent':
       return sorted.sort(
         (a, b) =>
           new Date(b.created_at ?? 0).getTime() -
-          new Date(a.created_at ?? 0).getTime()
+          new Date(a.created_at ?? 0).getTime(),
       )
     case 'name-asc':
     default:
       return sorted.sort((a, b) =>
         getDisplayName(a).localeCompare(getDisplayName(b), undefined, {
           numeric: true,
-          sensitivity: 'base'
-        })
+          sensitivity: 'base',
+        }),
       )
   }
 }

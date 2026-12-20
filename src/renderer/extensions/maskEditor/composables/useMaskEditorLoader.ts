@@ -3,7 +3,7 @@ import { getNodeWidgetValue } from '@/core/graph/widgets/nodeWidgetValues'
 import { useMaskEditorDataStore } from '@/renderer/extensions/maskEditor/stores/maskEditorDataStore'
 import type {
   ImageRef,
-  LoadedImageLayer
+  LoadedImageLayer,
 } from '@/renderer/extensions/maskEditor/stores/maskEditorDataStore'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -13,7 +13,7 @@ import { useApp } from '@/scripts/appInstance'
 import { fullResolutionSrc } from '@/utils/hdrFormatUtil'
 import {
   extractWidgetStringValue,
-  parseImageWidgetValue
+  parseImageWidgetValue,
 } from '@/utils/imageUtil'
 
 import { imageLayerFilenamesIfApplicable } from './layerFilenames'
@@ -29,7 +29,7 @@ function toRef(filename: string, subfolder: string): ImageRef {
   return {
     filename,
     subfolder,
-    type: 'input'
+    type: 'input',
   }
 }
 
@@ -47,7 +47,7 @@ function mkFileUrl(props: { ref: ImageRef; preview?: boolean }): string {
     '/view?' +
       params.toString() +
       useApp().getPreviewFormatParam() +
-      useApp().getRandParam()
+      useApp().getRandParam(),
   )
   const imageElement = new Image()
   imageElement.crossOrigin = 'anonymous'
@@ -61,7 +61,7 @@ export function useMaskEditorLoader() {
 
   const loadFromNode = async (
     node: LGraphNode,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<void> => {
     if (signal?.aborted) return
     dataStore.setLoading(true)
@@ -74,7 +74,7 @@ export function useMaskEditorLoader() {
       let nodeImageRef = parseImageRef(nodeImageUrl)
 
       const widgetFilename = extractWidgetStringValue(
-        getNodeWidgetValue(node, IMAGE_WIDGET)
+        getNodeWidgetValue(node, IMAGE_WIDGET),
       )
 
       if (widgetFilename && !widgetFilename.startsWith('$')) {
@@ -82,7 +82,7 @@ export function useMaskEditorLoader() {
         nodeImageRef = {
           filename: parsed.filename,
           type: parsed.type || 'input',
-          subfolder: parsed.subfolder || undefined
+          subfolder: parsed.subfolder || undefined,
         }
         nodeImageUrl = mkFileUrl({ ref: nodeImageRef })
       }
@@ -93,7 +93,7 @@ export function useMaskEditorLoader() {
       if (isCloud) {
         try {
           const response = await api.fetchApi(
-            `/files/mask-layers?filename=${fileToQuery}`
+            `/files/mask-layers?filename=${fileToQuery}`,
           )
           if (response.ok) {
             maskLayersFromApi = await response.json()
@@ -104,7 +104,7 @@ export function useMaskEditorLoader() {
       }
 
       let imageLayerFilenames = imageLayerFilenamesIfApplicable(
-        nodeImageRef.filename
+        nodeImageRef.filename,
       )
 
       if (maskLayersFromApi) {
@@ -116,7 +116,7 @@ export function useMaskEditorLoader() {
             maskedImage: baseFile,
             paint: maskLayersFromApi.paint || '',
             paintedImage: maskLayersFromApi.painted || '',
-            paintedMaskedImage: maskLayersFromApi.painted_masked || baseFile
+            paintedMaskedImage: maskLayersFromApi.painted_masked || baseFile,
           }
         }
       }
@@ -127,7 +127,7 @@ export function useMaskEditorLoader() {
 
       const layeredBaseUrl = imageLayerFilenames?.maskedImage
         ? mkFileUrl({
-            ref: toRef(imageLayerFilenames.maskedImage, layerSubfolder)
+            ref: toRef(imageLayerFilenames.maskedImage, layerSubfolder),
           })
         : undefined
       const baseImageUrl = layeredBaseUrl ?? nodeImageUrl
@@ -135,11 +135,11 @@ export function useMaskEditorLoader() {
       let paintLayerUrl: string | null = null
       if (maskLayersFromApi?.paint) {
         paintLayerUrl = mkFileUrl({
-          ref: toRef(maskLayersFromApi.paint, layerSubfolder)
+          ref: toRef(maskLayersFromApi.paint, layerSubfolder),
         })
       } else if (imageLayerFilenames?.paint) {
         paintLayerUrl = mkFileUrl({
-          ref: toRef(imageLayerFilenames.paint, layerSubfolder)
+          ref: toRef(imageLayerFilenames.paint, layerSubfolder),
         })
       }
 
@@ -147,14 +147,14 @@ export function useMaskEditorLoader() {
         Promise.all([
           loadImageLayer(baseUrl, 'rgb'),
           loadImageLayer(baseUrl, 'a'),
-          paintUrl ? loadImageLayer(paintUrl) : Promise.resolve(undefined)
+          paintUrl ? loadImageLayer(paintUrl) : Promise.resolve(undefined),
         ])
 
       const loadInputData = async () => {
         try {
           const [baseLayer, maskLayer, paintLayer] = await loadLayers(
             baseImageUrl,
-            paintLayerUrl
+            paintLayerUrl,
           )
           return {
             baseLayer,
@@ -162,20 +162,20 @@ export function useMaskEditorLoader() {
             paintLayer,
             sourceRef: layeredBaseUrl
               ? parseImageRef(baseImageUrl)
-              : nodeImageRef
+              : nodeImageRef,
           }
         } catch (error) {
           if (!layeredBaseUrl) throw error
           console.warn(
             '[MaskEditorLoader] Failed to load editor layer files, falling back to the node image',
-            error
+            error,
           )
           const [baseLayer, maskLayer] = await loadLayers(nodeImageUrl, null)
           return {
             baseLayer,
             maskLayer,
             paintLayer: undefined,
-            sourceRef: nodeImageRef
+            sourceRef: nodeImageRef,
           }
         }
       }
@@ -208,7 +208,7 @@ export function useMaskEditorLoader() {
       const params = new URLSearchParams({
         filename: nodeImage.filename,
         type: nodeImage.type || 'output',
-        subfolder: nodeImage.subfolder || ''
+        subfolder: nodeImage.subfolder || '',
       })
       return api.apiURL(`/view?${params.toString()}`)
     }
@@ -251,7 +251,7 @@ export function useMaskEditorLoader() {
       return {
         filename,
         subfolder: urlObj.searchParams.get('subfolder') || undefined,
-        type: urlObj.searchParams.get('type') || undefined
+        type: urlObj.searchParams.get('type') || undefined,
       }
     } catch (error) {
       try {
@@ -260,14 +260,14 @@ export function useMaskEditorLoader() {
 
         if (!filename) {
           throw new Error('Image URL missing filename parameter', {
-            cause: error
+            cause: error,
           })
         }
 
         return {
           filename,
           subfolder: urlObj.searchParams.get('subfolder') || undefined,
-          type: urlObj.searchParams.get('type') || undefined
+          type: urlObj.searchParams.get('type') || undefined,
         }
       } catch (e) {
         throw new Error(`Invalid image URL: ${url}`, { cause: e })
@@ -277,7 +277,7 @@ export function useMaskEditorLoader() {
 
   async function loadImageLayer(
     url: string,
-    channel?: 'rgb' | 'a'
+    channel?: 'rgb' | 'a',
   ): Promise<LoadedImageLayer> {
     let urlObj: URL
     try {
@@ -310,6 +310,6 @@ export function useMaskEditorLoader() {
   }
 
   return {
-    loadFromNode
+    loadFromNode,
   }
 }

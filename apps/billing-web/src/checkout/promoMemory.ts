@@ -8,13 +8,13 @@ export function checkoutIdentity(
   entry:
     | Pick<BillingEntry, 'product' | 'plan' | 'teamCreditStopId'>
     | undefined,
-  workspaceId: string | undefined
+  workspaceId: string | undefined,
 ): string {
   return JSON.stringify([
     workspaceId ?? null,
     entry?.product ?? null,
     entry?.plan ?? null,
-    entry?.teamCreditStopId ?? null
+    entry?.teamCreditStopId ?? null,
   ])
 }
 
@@ -57,7 +57,7 @@ export interface PromoMemory {
 
 function withStorage<T>(
   storage: () => Storage,
-  use: (store: Storage) => T
+  use: (store: Storage) => T,
 ): T | undefined {
   try {
     return use(storage())
@@ -68,14 +68,14 @@ function withStorage<T>(
 
 export function createPromoMemory(
   identity: () => string,
-  storage: () => Storage = () => globalThis.sessionStorage
+  storage: () => Storage = () => globalThis.sessionStorage,
 ): PromoMemory {
   const forget = () =>
     withStorage(storage, (store) => store.removeItem(STORAGE_KEY))
   return {
     recall: () => {
       const remembered = withStorage(storage, (store) =>
-        parseRemembered(store.getItem(STORAGE_KEY))
+        parseRemembered(store.getItem(STORAGE_KEY)),
       )
       if (remembered?.identity === identity()) return remembered.code
       if (remembered !== undefined) forget()
@@ -85,9 +85,9 @@ export function createPromoMemory(
       if (code === undefined) return forget()
       const record: Remembered = { identity: identity(), code }
       withStorage(storage, (store) =>
-        store.setItem(STORAGE_KEY, JSON.stringify(record))
+        store.setItem(STORAGE_KEY, JSON.stringify(record)),
       )
-    }
+    },
   }
 }
 
@@ -112,14 +112,14 @@ function removedPairs(raw: string | null): string[] {
 
 export function createPromoRemoval(
   identity: () => string,
-  storage: () => Storage = () => globalThis.sessionStorage
+  storage: () => Storage = () => globalThis.sessionStorage,
 ): PromoRemoval {
   const pairOf = (code: string) =>
     JSON.stringify([identity(), code.trim().toUpperCase()])
   return {
     removed: (code) =>
       withStorage(storage, (store) =>
-        removedPairs(store.getItem(REMOVED_KEY)).includes(pairOf(code))
+        removedPairs(store.getItem(REMOVED_KEY)).includes(pairOf(code)),
       ) ?? false,
     remember: (code) =>
       withStorage(storage, (store) => {
@@ -127,6 +127,6 @@ export function createPromoRemoval(
         const pair = pairOf(code)
         if (!removed.includes(pair))
           store.setItem(REMOVED_KEY, JSON.stringify([...removed, pair]))
-      })
+      }),
   }
 }

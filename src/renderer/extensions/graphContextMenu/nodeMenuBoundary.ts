@@ -3,7 +3,7 @@ import type {
   MenuItemCommandEvent,
   MenuItemFilter,
   MenuItemRadioGroup,
-  MenuItemSubmenu
+  MenuItemSubmenu,
 } from '@comfyorg/design-system/lib/menu/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
@@ -13,7 +13,7 @@ import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   ContextMenuDivElement,
   IContextMenuOptions,
-  IContextMenuValue
+  IContextMenuValue,
 } from '@/lib/litegraph/src/types/contextMenu'
 
 import type { MenuOption } from './menuOption'
@@ -23,6 +23,7 @@ interface Presentation {
   icon?: string
   trailingIcon?: string
   shortcut?: string
+  detail?: string
   swatch?: string
   shape?: string
 }
@@ -32,43 +33,45 @@ const filters = new WeakMap<IContextMenuValue, MenuItemFilter>()
 
 export function setLegacyMenuTrailingIcon(
   item: IContextMenuValue,
-  trailingIcon: string
+  trailingIcon: string,
 ) {
   presentation.set(item, { trailingIcon })
 }
 
 export function setLegacyMenuFilter(
   item: IContextMenuValue,
-  filter: MenuItemFilter
+  filter: MenuItemFilter,
 ) {
   filters.set(item, filter)
 }
 
 export function toLegacyNodeMenu(
   options: MenuOption[],
-  currentShape: string
+  currentShape: string,
 ): (IContextMenuValue | null)[] {
   return options.map((option) => {
     if (option.type === 'divider') return null
     const item: IContextMenuValue = {
       content: option.label,
-      disabled: option.disabled
+      disabled: option.disabled,
     }
     const metadata: Presentation = {
       icon: option.icon,
-      shortcut: option.shortcut
+      shortcut: option.shortcut,
     }
+    if ('detail' in option && typeof option.detail === 'string')
+      metadata.detail = option.detail
     if ('color' in option && typeof option.color === 'string')
       metadata.swatch = option.color
     if (option.submenu) {
       item.has_submenu = true
       item.submenu = {
-        options: toLegacyNodeMenu(option.submenu, currentShape)
+        options: toLegacyNodeMenu(option.submenu, currentShape),
       }
       if (option.isShapePicker)
         presentation.set(item, {
           ...metadata,
-          shape: currentShape
+          shape: currentShape,
         })
       else presentation.set(item, metadata)
     } else {
@@ -85,21 +88,21 @@ export function toLegacyNodeMenu(
 
 export function projectNodeMenu(
   items: LegacyItems,
-  node: LGraphNode | undefined
+  node: LGraphNode | undefined,
 ): MenuItem[] {
   return projectLegacyMenu(items, { extra: node })
 }
 
 export function projectLegacyMenu(
   items: LegacyItems,
-  menuOptions: IContextMenuOptions
+  menuOptions: IContextMenuOptions,
 ): MenuItem[] {
   return items.map((item) => projectItem(item, menuOptions))
 }
 
 function projectItem(
   item: LegacyItems[number],
-  menuOptions: IContextMenuOptions
+  menuOptions: IContextMenuOptions,
 ): MenuItem {
   if (item === null) return { separator: true }
   if (typeof item === 'string')
@@ -107,26 +110,26 @@ function projectItem(
       label: item,
       command: menuOptions.callback
         ? (event) => runLegacyCallbacks(item, menuOptions, event)
-        : undefined
+        : undefined,
     }
   const metadata = presentation.get(item)
   const base = {
     ...metadata,
     label: legacyLabel(item),
     disabled: item.disabled,
-    class: item.className
+    class: item.className,
   }
   if (item.submenu)
     return {
       ...base,
-      ...projectSubmenu(item.submenu, metadata, filters.get(item))
+      ...projectSubmenu(item.submenu, metadata, filters.get(item)),
     }
   return {
     ...base,
     command:
       item.callback || menuOptions.callback
         ? (event) => runLegacyCallbacks(item, menuOptions, event)
-        : undefined
+        : undefined,
   }
 }
 
@@ -139,7 +142,7 @@ function legacyLabel(item: IContextMenuValue): string {
 function projectSubmenu(
   submenu: NonNullable<IContextMenuValue['submenu']>,
   metadata: Presentation | undefined,
-  filter: MenuItemFilter | undefined
+  filter: MenuItemFilter | undefined,
 ): MenuItemSubmenu | MenuItemRadioGroup {
   const children = projectLegacyMenu(submenu.options, submenu)
   const shape = metadata?.shape
@@ -157,21 +160,21 @@ function projectSubmenu(
         command: () =>
           child.command?.({
             originalEvent: new MouseEvent('click'),
-            item: child
-          })
-      }))
-    }
+            item: child,
+          }),
+      })),
+    },
   }
 }
 
 function runLegacyCallbacks(
   item: IContextMenuValue | string,
   menuOptions: IContextMenuOptions,
-  { originalEvent }: MenuItemCommandEvent
+  { originalEvent }: MenuItemCommandEvent,
 ) {
   const receiver: ContextMenuDivElement = Object.assign(
     document.createElement('div'),
-    { value: item }
+    { value: item },
   )
   const event = legacyPointerEvent(originalEvent)
   const calls: (() => unknown)[] = []
@@ -183,8 +186,8 @@ function runLegacyCallbacks(
         menuOptions,
         event,
         undefined,
-        menuOptions.node
-      ])
+        menuOptions.node,
+      ]),
     )
   }
   if (
@@ -199,8 +202,8 @@ function runLegacyCallbacks(
         menuOptions,
         event,
         undefined,
-        menuOptions.extra
-      ])
+        menuOptions.extra,
+      ]),
     )
   }
   const keepOpen = calls
@@ -222,7 +225,7 @@ function runExtensionCallback(call: () => unknown): unknown {
 function reportCallbackError(error: unknown) {
   reportError(error, {
     surface: 'graph',
-    errorType: 'error_running_node_menu_callback'
+    errorType: 'error_running_node_menu_callback',
   })
 }
 
@@ -233,6 +236,6 @@ function legacyPointerEvent(event: Event): MouseEvent {
     bubbles: true,
     cancelable: true,
     clientX: row?.right ?? 0,
-    clientY: row?.top ?? 0
+    clientY: row?.top ?? 0,
   })
 }

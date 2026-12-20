@@ -2,7 +2,7 @@ import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type {
   Op,
   WidgetCatalog,
-  WorkflowJSON
+  WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import * as Y from 'yjs'
@@ -11,12 +11,12 @@ import {
   LGraph,
   LGraphNode,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  enableSubgraphNodeCreation
+  enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -45,15 +45,15 @@ const BLUEPRINT_VALUE = 7
 const CATALOG: WidgetCatalog = {
   types: {
     'promoted-widget': { widget_order: ['value'] },
-    source: { widget_order: [] }
-  }
+    source: { widget_order: [] },
+  },
 }
 
 function blueprint(): WorkflowJSON {
   const graph = new LGraph()
   const subgraph = createTestSubgraph({
     rootGraph: graph,
-    inputs: [{ name: 'value', type: 'NUMBER' }]
+    inputs: [{ name: 'value', type: 'NUMBER' }],
   })
   graph.subgraphs.set(subgraph.id, subgraph)
   const interior = LiteGraph.createNode('promoted-widget')!
@@ -66,7 +66,7 @@ function blueprint(): WorkflowJSON {
   host.widgets[0].value = BLUEPRINT_VALUE
 
   const wireJsonWithoutUndefinedFieldsTheOpLayerRejects = JSON.parse(
-    JSON.stringify(graph.serialize())
+    JSON.stringify(graph.serialize()),
   ) as WorkflowJSON
   return wireJsonWithoutUndefinedFieldsTheOpLayerRejects
 }
@@ -78,7 +78,7 @@ function insertOp(workflow: WorkflowJSON): Op {
     base_version: 1,
     stamp: [1, 'agent:test'],
     op: 'insert_workflow',
-    workflow
+    workflow,
   } as unknown as Op
 }
 
@@ -98,12 +98,12 @@ describe('pasting a subgraph blueprint through insert_workflow', () => {
           {
             id: 2,
             type: 'source',
-            outputs: [{ name: 'value', type: 'NUMBER', links: [] }]
-          }
+            outputs: [{ name: 'value', type: 'NUMBER', links: [] }],
+          },
         ],
-        links: []
+        links: [],
       },
-      CATALOG
+      CATALOG,
     )
     const follower = new FollowerDoc()
     const projection = new AgentCrdtProjection(() => graph)
@@ -117,13 +117,13 @@ describe('pasting a subgraph blueprint through insert_workflow', () => {
     const seed = Y.encodeStateAsUpdate(hostDoc)
     follower.applyRemoteUpdate(seed)
     expect(
-      projection.applyFrame({ workflowId: 'workflow', seq: 1, update: seed })
+      projection.applyFrame({ workflowId: 'workflow', seq: 1, update: seed }),
     ).toMatchObject({ applied: true })
 
     const op = insertOp(blueprint())
     const vector = Y.encodeStateVector(hostDoc)
     expect(applyOps(hostDoc, [op], CATALOG).outcomes).toEqual([
-      { op_id: op.op_id, outcome: 'applied' }
+      { op_id: op.op_id, outcome: 'applied' },
     ])
     const update = Y.encodeStateAsUpdate(hostDoc, vector)
     follower.applyRemoteUpdate(update)
@@ -133,12 +133,12 @@ describe('pasting a subgraph blueprint through insert_workflow', () => {
         seq: 2,
         update,
         actor: 'agent:test',
-        opIds: [op.op_id]
-      })
+        opIds: [op.op_id],
+      }),
     ).toMatchObject({ applied: true })
 
     const instance = graph.nodes.find(
-      (node): node is SubgraphNode => node instanceof SubgraphNode
+      (node): node is SubgraphNode => node instanceof SubgraphNode,
     )
     expect(instance).toBeDefined()
 

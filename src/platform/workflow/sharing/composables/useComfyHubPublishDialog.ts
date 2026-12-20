@@ -7,7 +7,7 @@ const DIALOG_KEY = 'global-comfyhub-publish'
 
 const ComfyHubPublishDialog = defineAsyncComponent(
   () =>
-    import('@/platform/workflow/sharing/components/publish/ComfyHubPublishDialog.vue')
+    import('@/platform/workflow/sharing/components/publish/ComfyHubPublishDialog.vue'),
 )
 
 export function useComfyHubPublishDialog() {
@@ -23,8 +23,8 @@ export function useComfyHubPublishDialog() {
       key: DIALOG_KEY,
       component: ComfyHubPublishDialog,
       props: {
-        onClose: hide
-      }
+        onClose: hide,
+      },
     })
   }
 
@@ -34,14 +34,14 @@ export function useComfyHubPublishDialog() {
       component: ComfyHubPublishDialog,
       props: {
         onClose: hide,
-        'data-testid': 'publish-dialog'
-      }
+        'data-testid': 'publish-dialog',
+      },
     })
   }
 
   return {
     show,
     hide,
-    showPublishDialog
+    showPublishDialog,
   }
 }

@@ -1,7 +1,7 @@
 import type { InjectionKey } from 'vue'
 
 import type { LGraphGroup, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { containsCentre, containsRect } from '@/lib/litegraph/src/measure'
+import { containsCenter, containsRect } from '@/lib/litegraph/src/measure'
 
 export const GetNodeParentGroupKey: InjectionKey<
   (node: LGraphNode) => LGraphGroup | null
@@ -9,13 +9,13 @@ export const GetNodeParentGroupKey: InjectionKey<
 
 export function findParentGroup(
   groups: readonly LGraphGroup[],
-  node: LGraphNode
+  node: LGraphNode,
 ): LGraphGroup | null {
   let parent: LGraphGroup | null = null
 
   for (const group of groups) {
     const groupRect = group.boundingRect
-    if (!containsCentre(groupRect, node.boundingRect)) continue
+    if (!containsCenter(groupRect, node.boundingRect)) continue
 
     if (!parent) {
       parent = group

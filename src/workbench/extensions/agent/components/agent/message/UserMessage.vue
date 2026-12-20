@@ -6,11 +6,11 @@ import Tag from '@comfyorg/design-system/chip/Tag'
 
 import type {
   PendingSendEntryState,
-  UserAttachment
+  UserAttachment,
 } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import type {
   PromptSnapshot,
-  WorkflowReference
+  WorkflowReference,
 } from '@/workbench/extensions/agent/types/workflowReference'
 import { agentMessageText } from '@/workbench/extensions/agent/utils/agentMessageText'
 import { promptReferenceParts } from '@/workbench/extensions/agent/utils/promptReferenceParts'
@@ -18,7 +18,7 @@ import type { SkillReference as SkillReferenceData } from '@/workbench/extension
 import { DEFAULT_AGENT_PAYWALL_PRESENTATION } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
 import type {
   AgentPaywallAction,
-  AgentPaywallPresentation
+  AgentPaywallPresentation,
 } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
 import PendingSendStatus from './PendingSendStatus.vue'
 import UserMessageActions from './UserMessageActions.vue'
@@ -35,7 +35,7 @@ const {
   pending,
   retryDisabled = false,
   paywallPresentation = DEFAULT_AGENT_PAYWALL_PRESENTATION,
-  editable = false
+  editable = false,
 } = defineProps<{
   text: string
   attachments?: UserAttachment[]
@@ -62,28 +62,28 @@ watch(
   (current, previous) => {
     if (previous === 'sending' && current === 'failed') justFailed.value = true
     else if (current !== 'failed') justFailed.value = false
-  }
+  },
 )
 const isSending = computed(() => pending?.status === 'sending')
 const failedPending = computed(() =>
   pending?.status === 'failed' && pending.failure
     ? { pending, failure: pending.failure }
-    : null
+    : null,
 )
 const hasBubbleContent = computed(() =>
-  Boolean(text || workflowReferences.length || skillReference)
+  Boolean(text || workflowReferences.length || skillReference),
 )
 const showBubbleRow = computed(() => hasBubbleContent.value || isSending.value)
 const canEdit = computed(() => editable && hasBubbleContent.value)
 
 function forwardPaywallAction(
   action: AgentPaywallAction,
-  surface: AgentPaywallSurface
+  surface: AgentPaywallSurface,
 ): void {
   emit('paywallAction', action, surface)
 }
 const promptParts = computed(() =>
-  promptReferenceParts(text, workflowReferences, skillReference)
+  promptReferenceParts(text, workflowReferences, skillReference),
 )
 const readableText = computed(() =>
   agentMessageText({
@@ -91,8 +91,8 @@ const readableText = computed(() =>
     workflowReferences,
     skillReference,
     tags,
-    attachments
-  })
+    attachments,
+  }),
 )
 const bubble = useTemplateRef<HTMLElement>('bubble')
 
@@ -100,7 +100,7 @@ function copySelection(event: ClipboardEvent): void {
   if (!bubble.value || !event.clipboardData) return
   const content = selectedUserMessageClipboard(
     bubble.value,
-    document.getSelection()
+    document.getSelection(),
   )
   if (!content) return
   event.clipboardData.setData('text/plain', content.text)

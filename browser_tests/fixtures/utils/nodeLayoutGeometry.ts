@@ -1,6 +1,6 @@
 import type {
   Bounds,
-  RectTuple
+  RectTuple,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { Locator, Page } from '@playwright/test'
 
@@ -23,9 +23,9 @@ async function readNodeBoxes(nodes: Locator): Promise<NodeBox[]> {
           element.getClientRects().length > 0 &&
           rect.width > 0 &&
           rect.height > 0 &&
-          getComputedStyle(element).visibility !== 'hidden'
+          getComputedStyle(element).visibility !== 'hidden',
       }
-    })
+    }),
   )
 }
 
@@ -62,7 +62,7 @@ function describeOverlap({
   a,
   b,
   width,
-  height
+  height,
 }: ReturnType<typeof overlappingBoxPairs>[number]): string {
   return `${a} and ${b} overlap by ${Math.round(width)}x${Math.round(height)}px`
 }
@@ -88,7 +88,7 @@ export async function nodesWithoutGeometry(nodes: Locator): Promise<string[]> {
 
 export async function nodesOutsideViewport(
   page: Page,
-  nodes: Locator
+  nodes: Locator,
 ): Promise<string[]> {
   const viewport = page.viewportSize()
   if (!viewport)
@@ -102,7 +102,7 @@ export async function nodesOutsideViewport(
         box.x < 0 ||
         box.y < 0 ||
         box.x + box.width > viewport.width ||
-        box.y + box.height > viewport.height
+        box.y + box.height > viewport.height,
     )
     .map((box) => box.id)
     .sort()

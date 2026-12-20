@@ -12,7 +12,7 @@ type MockInput = {
 function createWidget(name: string): IBaseWidget {
   return {
     name,
-    type: 'text'
+    type: 'text',
   } as IBaseWidget
 }
 
@@ -23,11 +23,11 @@ describe(matchPromotedInput, () => {
 
     const aliasInput: MockInput = {
       name: 'seed',
-      _widget: aliasWidget
+      _widget: aliasWidget,
     }
     const exactInput: MockInput = {
       name: 'seed',
-      _widget: targetWidget
+      _widget: targetWidget,
     }
 
     const matched = matchPromotedInput(
@@ -37,7 +37,7 @@ describe(matchPromotedInput, () => {
           _widget?: IBaseWidget
         }>
       >([aliasInput, exactInput]),
-      targetWidget
+      targetWidget,
     )
 
     expect(matched).toBe(exactInput)
@@ -46,12 +46,12 @@ describe(matchPromotedInput, () => {
   it('falls back to same-name matching when no exact widget match exists', () => {
     const targetWidget = createWidget('seed')
     const aliasInput: MockInput = {
-      name: 'seed'
+      name: 'seed',
     }
 
     const matched = matchPromotedInput(
       fromPartial<Array<{ name: string; _widget?: IBaseWidget }>>([aliasInput]),
-      targetWidget
+      targetWidget,
     )
 
     expect(matched).toBe(aliasInput)
@@ -60,10 +60,10 @@ describe(matchPromotedInput, () => {
   it('does not guess when multiple same-name inputs exist without an exact match', () => {
     const targetWidget = createWidget('seed')
     const firstAliasInput: MockInput = {
-      name: 'seed'
+      name: 'seed',
     }
     const secondAliasInput: MockInput = {
-      name: 'seed'
+      name: 'seed',
     }
 
     const matched = matchPromotedInput(
@@ -73,7 +73,7 @@ describe(matchPromotedInput, () => {
           _widget?: IBaseWidget
         }>
       >([firstAliasInput, secondAliasInput]),
-      targetWidget
+      targetWidget,
     )
 
     expect(matched).toBeUndefined()

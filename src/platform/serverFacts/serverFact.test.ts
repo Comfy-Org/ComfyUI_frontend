@@ -11,7 +11,7 @@ function gateInputs(local: boolean, cloud: boolean) {
     invite: receiveServerFact('can_invite_members', true),
     manage: receiveServerFact('can_manage_members', false),
     local,
-    cloud
+    cloud,
   }
 }
 
@@ -19,19 +19,19 @@ describe('ServerFact', () => {
   it('rejects a recombined fact at a gate typed as the fact', () => {
     const { invite, manage, local, cloud } = gateInputs(true, false)
 
-    // @ts-expect-error
+    // @ts-expect-error a local flag or-ed in can grant the fact
     const orLocal: InviteGate = invite || local
-    // @ts-expect-error
+    // @ts-expect-error another fact and-ed in decides the gate too
     const andFact: InviteGate = invite && manage
-    // @ts-expect-error
+    // @ts-expect-error the build chooses the provider, not the answer
     const byBuild: InviteGate = cloud ? invite : local
-    // @ts-expect-error
+    // @ts-expect-error narrowing goes through narrowServerFact
     const andLocal: InviteGate = invite && !local
-    // @ts-expect-error
+    // @ts-expect-error a negated fact is a different question
     const negated: InviteGate = !invite
-    // @ts-expect-error
+    // @ts-expect-error a plain boolean is not a fact
     const plain: InviteGate = local
-    // @ts-expect-error
+    // @ts-expect-error another field cannot answer this gate
     const otherField: InviteGate = manage
 
     expect([orLocal, andFact, byBuild, andLocal, negated, plain]).toEqual([
@@ -40,7 +40,7 @@ describe('ServerFact', () => {
       true,
       false,
       false,
-      true
+      true,
     ])
     expect(otherField).toBe(false)
   })
@@ -49,16 +49,16 @@ describe('ServerFact', () => {
     { fact: true, localAllows: true, rendered: true },
     { fact: true, localAllows: false, rendered: false },
     { fact: false, localAllows: true, rendered: false },
-    { fact: false, localAllows: false, rendered: false }
+    { fact: false, localAllows: false, rendered: false },
   ])(
     'lets local state withhold but never grant (fact $fact, local $localAllows)',
     ({ fact, localAllows, rendered }) => {
       const gate: InviteGate = narrowServerFact(
         receiveServerFact('can_invite_members', fact),
-        localAllows
+        localAllows,
       )
       expect(gate).toBe(rendered)
-    }
+    },
   )
 
   it('yields a fact from the pending bridge only for the gate it fills', () => {
@@ -66,7 +66,7 @@ describe('ServerFact', () => {
     const bridged: InviteGate = pendingServerFact('BE-123', local && cloud)
     const unplaced = pendingServerFact('BE-123', local)
 
-    // @ts-expect-error
+    // @ts-expect-error a bridge with no gate cannot later fill one
     const late: InviteGate = unplaced
 
     expect(bridged).toBe(true)

@@ -4,15 +4,15 @@ import { fileURLToPath } from 'node:url'
 
 const GENERATED_PACKAGE = '@comfyorg/ingest-types'
 const GENERATED_TYPES_PATH = fileURLToPath(
-  new URL('../../packages/ingest-types/src/types.gen.ts', import.meta.url)
+  new URL('../../packages/ingest-types/src/types.gen.ts', import.meta.url),
 )
 const GENERATED_AGENT_NAMES = new Set(
   [
     ...readFileSync(
       new URL('../../packages/ingest-types/src/index.ts', import.meta.url),
-      'utf8'
-    ).matchAll(/^\s+(Agent\w+),$/gm)
-  ].map((match) => match[1])
+      'utf8',
+    ).matchAll(/^\s+(Agent\w+),$/gm),
+  ].map((match) => match[1]),
 )
 
 interface Identifier {
@@ -90,19 +90,19 @@ interface RuleContext {
 function namesBinding(
   reference: Identifier | QualifiedName | MemberExpression | undefined,
   typeArguments: TypeArguments | undefined,
-  bindings: ReadonlySet<string>
+  bindings: ReadonlySet<string>,
 ): boolean {
   if (reference?.type === 'Identifier' && bindings.has(reference.name)) {
     return true
   }
   return (typeArguments?.params ?? []).some((param) =>
-    referencesBinding(param, bindings)
+    referencesBinding(param, bindings),
   )
 }
 
 function referencesBinding(
   node: TypeNode | undefined,
-  bindings: ReadonlySet<string>
+  bindings: ReadonlySet<string>,
 ): boolean {
   if (node?.type !== 'TSTypeReference') return false
   return namesBinding(node.typeName, node.typeArguments, bindings)
@@ -119,7 +119,7 @@ function compositeLeaves(annotation: TypeNode): readonly TypeNode[] {
 }
 
 function intersectionGroups(
-  annotation: TypeNode
+  annotation: TypeNode,
 ): readonly (readonly TypeNode[])[] {
   if (annotation.type === 'TSUnionType') {
     return (annotation.types ?? []).flatMap(intersectionGroups)
@@ -127,7 +127,7 @@ function intersectionGroups(
   return [
     annotation.type === 'TSIntersectionType'
       ? (annotation.types ?? [])
-      : [annotation]
+      : [annotation],
   ]
 }
 
@@ -136,14 +136,14 @@ function heritageAsTypeReference(clause: InterfaceHeritage): TypeNode {
     type: 'TSTypeReference',
     typeName:
       clause.expression?.type === 'Identifier' ? clause.expression : undefined,
-    typeArguments: clause.typeArguments
+    typeArguments: clause.typeArguments,
   }
 }
 
 function stringLiteralsIn(
   node: TypeNode | undefined,
   literalUnionAliases: ReadonlyMap<string, TypeNode>,
-  seen: Set<string> = new Set()
+  seen: Set<string> = new Set(),
 ): string[] {
   if (node === undefined) return []
   if (node.type === 'TSLiteralType') {
@@ -152,7 +152,7 @@ function stringLiteralsIn(
   }
   if (node.type === 'TSUnionType') {
     return (node.types ?? []).flatMap((member) =>
-      stringLiteralsIn(member, literalUnionAliases, seen)
+      stringLiteralsIn(member, literalUnionAliases, seen),
     )
   }
   if (node.type === 'TSTypeReference' && node.typeName?.type === 'Identifier') {
@@ -163,7 +163,7 @@ function stringLiteralsIn(
     return stringLiteralsIn(
       aliased,
       literalUnionAliases,
-      new Set([...seen, name])
+      new Set([...seen, name]),
     )
   }
   return []
@@ -172,7 +172,7 @@ function stringLiteralsIn(
 function keysOmittedFrom(
   member: TypeNode,
   bindings: ReadonlySet<string>,
-  literalUnionAliases: ReadonlyMap<string, TypeNode>
+  literalUnionAliases: ReadonlyMap<string, TypeNode>,
 ): string[] {
   if (member.type !== 'TSTypeReference') return []
   if (member.typeName?.type !== 'Identifier') return []
@@ -184,7 +184,7 @@ function keysOmittedFrom(
 }
 
 function propertyNamesIn(
-  members: readonly PropertySignature[] | undefined
+  members: readonly PropertySignature[] | undefined,
 ): string[] {
   const names: string[] = []
   for (const member of members ?? []) {
@@ -203,7 +203,7 @@ function keysOmittedThenRedeclared(
   members: readonly TypeNode[],
   ownProperties: readonly string[],
   bindings: ReadonlySet<string>,
-  literalUnionAliases: ReadonlyMap<string, TypeNode>
+  literalUnionAliases: ReadonlyMap<string, TypeNode>,
 ): string[] {
   const redeclared = new Set(ownProperties)
   for (const member of members) {
@@ -216,10 +216,10 @@ function keysOmittedThenRedeclared(
     ...new Set(
       members
         .flatMap((member) =>
-          keysOmittedFrom(member, bindings, literalUnionAliases)
+          keysOmittedFrom(member, bindings, literalUnionAliases),
         )
-        .filter((key) => redeclared.has(key))
-    )
+        .filter((key) => redeclared.has(key)),
+    ),
   ]
 }
 
@@ -256,25 +256,25 @@ export const noDuplicateIngestType = {
     const reportDuplicate = (node: NamedDeclaration) =>
       context.report({
         node: node.id,
-        message: duplicateMessage(node.id.name)
+        message: duplicateMessage(node.id.name),
       })
 
     const reportDriftIfAny = (
       node: NamedDeclaration,
       members: readonly TypeNode[],
       ownProperties: readonly string[],
-      bindings: ReadonlySet<string>
+      bindings: ReadonlySet<string>,
     ) => {
       const keys = keysOmittedThenRedeclared(
         members,
         ownProperties,
         bindings,
-        literalUnionAliases
+        literalUnionAliases,
       )
       if (keys.length === 0) return
       context.report({
         node: node.id,
-        message: driftMessage(node.id.name, keys)
+        message: driftMessage(node.id.name, keys),
       })
     }
 
@@ -284,7 +284,7 @@ export const noDuplicateIngestType = {
         if (GENERATED_AGENT_NAMES.has(node.id.name)) {
           context.report({
             node: node.id,
-            message: missingAgentImportMessage(node.id.name)
+            message: missingAgentImportMessage(node.id.name),
           })
         }
         return
@@ -299,7 +299,7 @@ export const noDuplicateIngestType = {
         node,
         heritage,
         propertyNamesIn(node.body?.body),
-        bindings
+        bindings,
       )
     }
 
@@ -309,7 +309,7 @@ export const noDuplicateIngestType = {
         if (GENERATED_AGENT_NAMES.has(node.id.name)) {
           context.report({
             node: node.id,
-            message: missingAgentImportMessage(node.id.name)
+            message: missingAgentImportMessage(node.id.name),
           })
         }
         return
@@ -358,7 +358,7 @@ export const noDuplicateIngestType = {
       'Program:exit'() {
         for (const node of interfaces) checkInterface(node)
         for (const node of aliases) checkAlias(node)
-      }
+      },
     }
-  }
+  },
 }

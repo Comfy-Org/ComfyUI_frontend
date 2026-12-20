@@ -14,7 +14,7 @@ const adapterByGraph = new WeakMap<LGraph, LinkConnectorAdapter>()
 export class LinkConnectorAdapter {
   constructor(
     readonly network: LGraph,
-    readonly linkConnector: LinkConnector
+    readonly linkConnector: LinkConnector,
   ) {}
 
   get renderLinks(): ReadonlyArray<RenderLink> {
@@ -24,7 +24,7 @@ export class LinkConnectorAdapter {
   beginFromOutput(
     nodeId: NodeId,
     outputIndex: number,
-    opts?: { moveExisting?: boolean; fromRerouteId?: RerouteId }
+    opts?: { moveExisting?: boolean; fromRerouteId?: RerouteId },
   ): void {
     const node = this.network.getNodeById(nodeId)
     const output = node?.outputs[outputIndex]
@@ -39,7 +39,7 @@ export class LinkConnectorAdapter {
         this.network,
         node,
         output,
-        fromReroute
+        fromReroute,
       )
     }
   }
@@ -51,7 +51,7 @@ export class LinkConnectorAdapter {
       fromRerouteId?: RerouteId
       layout?: SlotLayout
       moveExisting?: boolean
-    }
+    },
   ): void {
     const node = this.network.getNodeById(nodeId)
     const input = node?.inputs[inputIndex]
@@ -64,14 +64,14 @@ export class LinkConnectorAdapter {
         ? [opts.layout.position.x, opts.layout.position.y]
         : undefined
       this.linkConnector.moveInputLink(this.network, node, input, {
-        startPoint
+        startPoint,
       })
     } else {
       this.linkConnector.dragNewFromInput(
         this.network,
         node,
         input,
-        fromReroute
+        fromReroute,
       )
     }
   }
@@ -94,7 +94,7 @@ export class LinkConnectorAdapter {
     const output = node?.outputs[outputIndex]
     if (!node || !output) return false
     return this.linkConnector.renderLinks.some((link) =>
-      link.canConnectToOutput(node, output)
+      link.canConnectToOutput(node, output),
     )
   }
 

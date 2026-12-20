@@ -4,7 +4,7 @@ import type { Asset } from '@comfyorg/ingest-types'
 import { makeAssetsResponse } from '@e2e/fixtures/assetApiFixture'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
@@ -19,26 +19,26 @@ async function mockAssetListing(page: Page, assets: Asset[]): Promise<void> {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(makeAssetsResponse(route.request().url(), assets))
+      body: JSON.stringify(makeAssetsResponse(route.request().url(), assets)),
     })
   })
 }
 
 async function mockAssetListingFailure(
   page: Page,
-  status: number
+  status: number,
 ): Promise<void> {
   await page.route(ASSET_LISTING_URL, async (route) => {
     await route.fulfill({
       status,
       contentType: 'application/json',
-      body: JSON.stringify({ detail: `forced ${status}` })
+      body: JSON.stringify({ detail: `forced ${status}` }),
     })
   })
 }
 
 async function loadWorkflowAndWaitForAssetListing(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<void> {
   const assetListing = comfyPage.page.waitForResponse(ASSET_LISTING_URL)
   await comfyPage.workflow.loadWorkflow(WORKFLOW)
@@ -47,7 +47,7 @@ async function loadWorkflowAndWaitForAssetListing(
 }
 
 async function getCachedMissingMediaNames(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<string[] | null> {
   return await comfyPage.page.evaluate(() => {
     const workflow = (window.app!.extensionManager as WorkspaceStore).workflow
@@ -55,7 +55,7 @@ async function getCachedMissingMediaNames(
     if (!workflow) return null
     return (
       workflow.pendingWarnings?.missingMediaCandidates?.map(
-        (candidate) => candidate.name
+        (candidate) => candidate.name,
       ) ?? []
     )
   })
@@ -67,12 +67,12 @@ test.describe(
   () => {
     test.use({
       initialSettings: {
-        'Comfy.RightSidePanel.ShowErrorsTab': true
-      }
+        'Comfy.RightSidePanel.ShowErrorsTab': true,
+      },
     })
 
     test('does not surface missing media when an asset hash matches the widget value', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await mockAssetListing(comfyPage.page, [
         {
@@ -85,20 +85,20 @@ test.describe(
           can_modify: true,
           created_at: '2026-05-22T00:00:00Z',
           updated_at: '2026-05-22T00:00:00Z',
-          last_access_time: '2026-05-22T00:00:00Z'
-        }
+          last_access_time: '2026-05-22T00:00:00Z',
+        },
       ])
 
       await loadWorkflowAndWaitForAssetListing(comfyPage)
 
       await expect(
-        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
       ).toBeHidden()
       await expect.poll(() => getCachedMissingMediaNames(comfyPage)).toEqual([])
     })
 
     test('surfaces missing media when no asset in the listing covers the widget value', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await mockAssetListing(comfyPage.page, [
         {
@@ -111,8 +111,8 @@ test.describe(
           can_modify: true,
           created_at: '2026-05-22T00:00:00Z',
           updated_at: '2026-05-22T00:00:00Z',
-          last_access_time: '2026-05-22T00:00:00Z'
-        }
+          last_access_time: '2026-05-22T00:00:00Z',
+        },
       ])
 
       await comfyPage.workflow.loadWorkflow(WORKFLOW)
@@ -121,21 +121,21 @@ test.describe(
         .poll(() => getCachedMissingMediaNames(comfyPage))
         .toContain(WORKFLOW_WIDGET_VALUE)
       await expect(
-        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
       ).toBeVisible()
     })
 
     test('does not report media missing when the asset listing fails', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await mockAssetListingFailure(comfyPage.page, 500)
 
       await loadWorkflowAndWaitForAssetListing(comfyPage)
 
       await expect(
-        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
       ).toBeHidden()
       await expect.poll(() => getCachedMissingMediaNames(comfyPage)).toEqual([])
     })
-  }
+  },
 )

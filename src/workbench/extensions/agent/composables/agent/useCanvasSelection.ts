@@ -51,9 +51,9 @@ export function useCanvasSelection(options: UseCanvasSelectionOptions) {
       ...staged.value.filter(
         (node) =>
           options.retainStagedNode?.(node) &&
-          !selectedKeys.has(selectedNodeKey(node))
+          !selectedKeys.has(selectedNodeKey(node)),
       ),
-      ...nodes
+      ...nodes,
     ]
   }
 
@@ -83,7 +83,7 @@ export function useCanvasSelection(options: UseCanvasSelectionOptions) {
             toValue(options.isLive),
             toValue(options.isTracking ?? true),
             toValue(options.scope ?? null),
-            toValue(options.selection)
+            toValue(options.selection),
           ] as const,
         ([isLive, isTracking, scope, nodes]) => {
           if (!isLive) {
@@ -113,10 +113,10 @@ export function useCanvasSelection(options: UseCanvasSelectionOptions) {
           stagedSig.value = sig
           stageUserSelection(projectedNodes)
         },
-        { immediate: true, deep: true, flush: 'sync' }
+        { immediate: true, deep: true, flush: 'sync' },
       )
     },
-    { immediate: true, flush: 'sync' }
+    { immediate: true, flush: 'sync' },
   )
 
   if (getCurrentScope()) onScopeDispose(() => stopSelectionWatch?.())

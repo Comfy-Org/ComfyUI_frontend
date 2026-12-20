@@ -9,7 +9,7 @@ const PLATFORM = 'https://platform.comfy.org'
 const NONCE = 'b7b6a3a0-9f0e-4c58-8a51-2f4f6f0f6c11'
 const WORKFLOW: HandedWorkflow = {
   filename: 'portrait.json',
-  workflow: { nodes: [{ id: 1, type: 'BiRefNet' }] }
+  workflow: { nodes: [{ id: 1, type: 'BiRefNet' }] },
 }
 
 function framedWindow() {
@@ -46,8 +46,8 @@ function connect(options: {
       workflow: options.workflow ?? null,
       account: options.account,
       onMessage: options.onMessage ?? (() => {}),
-      onSignInHandoff: options.onSignInHandoff ?? (() => {})
-    })
+      onSignInHandoff: options.onSignInHandoff ?? (() => {}),
+    }),
   )
 }
 
@@ -64,23 +64,23 @@ describe('connectPlatformFrame', () => {
     {
       ready: { type: 'ready', signedIn: false },
       sendsToken: true,
-      label: 'the frame is signed out'
+      label: 'the frame is signed out',
     },
     {
       ready: { type: 'ready', signedIn: true, userId: 'uid-other' },
       sendsToken: true,
-      label: 'the frame is signed in as someone else'
+      label: 'the frame is signed in as someone else',
     },
     {
       ready: { type: 'ready', signedIn: true, userId: 'uid-ana' },
       sendsToken: false,
-      label: 'the frame is signed in as the same user'
+      label: 'the frame is signed in as the same user',
     },
     {
       ready: { type: 'ready', signedIn: true, userId: null },
       sendsToken: false,
-      label: 'the frame cannot say who is signed in'
-    }
+      label: 'the frame cannot say who is signed in',
+    },
   ])(
     'on ready, sends the token only when needed: $label',
     async ({ ready, sendsToken }) => {
@@ -93,9 +93,9 @@ describe('connectPlatformFrame', () => {
       expect(postMessage.mock.calls).toEqual(
         sendsToken
           ? [[{ type: 'sign-in-token', token: 'aaa.bbb.ccc' }, PLATFORM]]
-          : []
+          : [],
       )
-    }
+    },
   )
 
   it('sends no token when the editor has no signed-in user', async () => {
@@ -122,7 +122,7 @@ describe('connectPlatformFrame', () => {
     expect(workflowMessage).toEqual({
       type: 'workflow',
       nonce: NONCE,
-      ...WORKFLOW
+      ...WORKFLOW,
     })
     expect(workflowMessage.nonce).toMatch(/^[A-Za-z0-9_-]{16,64}$/)
   })
@@ -132,8 +132,8 @@ describe('connectPlatformFrame', () => {
       label: 'no token comes back',
       account: (): FrameAccount => ({
         uid: () => 'uid-ana',
-        idToken: async () => undefined
-      })
+        idToken: async () => undefined,
+      }),
     },
     {
       label: 'the token request fails',
@@ -141,8 +141,8 @@ describe('connectPlatformFrame', () => {
         uid: () => 'uid-ana',
         idToken: async () => {
           throw new Error('auth/network-request-failed')
-        }
-      })
+        },
+      }),
     },
     {
       label: 'the editor user changed while it was minted',
@@ -153,10 +153,10 @@ describe('connectPlatformFrame', () => {
           idToken: async () => {
             uid = 'uid-ben'
             return 'aaa.bbb.ccc'
-          }
+          },
         }
-      }
-    }
+      },
+    },
   ])(
     'withholds the workflow from a frame signed in as someone else when $label',
     async ({ account: makeAccount }) => {
@@ -166,7 +166,7 @@ describe('connectPlatformFrame', () => {
         frame,
         account: makeAccount(),
         workflow: WORKFLOW,
-        onSignInHandoff
+        onSignInHandoff,
       })
 
       receive({ type: 'ready', signedIn: true, userId: 'uid-ben' }, frame)
@@ -174,7 +174,7 @@ describe('connectPlatformFrame', () => {
 
       expect(postMessage).not.toHaveBeenCalled()
       expect(onSignInHandoff.mock.calls).toEqual([[false]])
-    }
+    },
   )
 
   it('withholds the workflow from a signed-out frame when no token comes back', async () => {
@@ -184,7 +184,7 @@ describe('connectPlatformFrame', () => {
       frame,
       account: { uid: () => 'uid-ana', idToken: async () => undefined },
       workflow: WORKFLOW,
-      onSignInHandoff
+      onSignInHandoff,
     })
 
     receive({ type: 'ready', signedIn: false }, frame)
@@ -205,7 +205,7 @@ describe('connectPlatformFrame', () => {
       frame,
       account: { uid: () => 'uid-ana', idToken },
       workflow: WORKFLOW,
-      onSignInHandoff
+      onSignInHandoff,
     })
 
     receive({ type: 'ready', signedIn: true, userId: 'uid-ben' }, frame)
@@ -228,7 +228,7 @@ describe('connectPlatformFrame', () => {
       frame,
       account: { uid: () => 'uid-ana', idToken },
       workflow: WORKFLOW,
-      onSignInHandoff
+      onSignInHandoff,
     })
 
     receive({ type: 'ready', signedIn: false }, frame)
@@ -241,7 +241,7 @@ describe('connectPlatformFrame', () => {
     expect(sentTypes(postMessage)).toEqual([
       'sign-in-token',
       'workflow',
-      'sign-in-token'
+      'sign-in-token',
     ])
     expect(onSignInHandoff.mock.calls).toEqual([[false], [true], [true]])
   })
@@ -254,10 +254,10 @@ describe('connectPlatformFrame', () => {
       frame,
       account: {
         uid: () => 'uid-ana',
-        idToken: () => new Promise((resolve) => mints.push(resolve))
+        idToken: () => new Promise((resolve) => mints.push(resolve)),
       },
       workflow: WORKFLOW,
-      onSignInHandoff
+      onSignInHandoff,
     })
 
     receive({ type: 'ready', signedIn: false }, frame)
@@ -274,7 +274,7 @@ describe('connectPlatformFrame', () => {
     expect(sentTypes(postMessage)).toEqual([
       'sign-in-token',
       'workflow',
-      'sign-in-token'
+      'sign-in-token',
     ])
     expect(onSignInHandoff.mock.calls).toEqual([[true], [true]])
   })
@@ -287,10 +287,10 @@ describe('connectPlatformFrame', () => {
       frame,
       account: {
         uid: () => 'uid-ana',
-        idToken: () => new Promise((resolve) => (mint = resolve))
+        idToken: () => new Promise((resolve) => (mint = resolve)),
       },
       workflow: WORKFLOW,
-      onSignInHandoff
+      onSignInHandoff,
     })
 
     receive({ type: 'ready', signedIn: false }, frame)
@@ -304,7 +304,7 @@ describe('connectPlatformFrame', () => {
 
   it.for([
     { asked: 'uid-ana', sendsToken: true },
-    { asked: 'uid-other', sendsToken: false }
+    { asked: 'uid-other', sendsToken: false },
   ])(
     'answers token-wanted for $asked only when that is still the editor user',
     async ({ asked, sendsToken }) => {
@@ -318,19 +318,19 @@ describe('connectPlatformFrame', () => {
       expect(postMessage.mock.calls).toEqual(
         sendsToken
           ? [[{ type: 'sign-in-token', token: 'new.token.here' }, PLATFORM]]
-          : []
+          : [],
       )
       expect(user.idToken).toHaveBeenCalledTimes(sendsToken ? 1 : 0)
-    }
+    },
   )
 
   it.for([
     {
       label: 'another origin',
       origin: 'https://evil.example',
-      fromFrame: true
+      fromFrame: true,
     },
-    { label: 'another window', origin: PLATFORM, fromFrame: false }
+    { label: 'another window', origin: PLATFORM, fromFrame: false },
   ])('ignores a message from $label', async ({ origin, fromFrame }) => {
     const { frame, postMessage } = framedWindow()
     const onMessage = vi.fn()
@@ -338,7 +338,7 @@ describe('connectPlatformFrame', () => {
       frame,
       account: account('uid-ana'),
       workflow: WORKFLOW,
-      onMessage
+      onMessage,
     })
     const source = fromFrame ? frame : framedWindow().frame
 
@@ -360,7 +360,7 @@ describe('connectPlatformFrame', () => {
       releaseId: 'r-1',
       version: 1,
       deploymentId: 'd-1',
-      deploymentName: 'portrait-upscale'
+      deploymentName: 'portrait-upscale',
     }
 
     receive(started, frame)
@@ -377,7 +377,7 @@ describe('connectPlatformFrame', () => {
       frame,
       account: account('uid-ana'),
       workflow: WORKFLOW,
-      onMessage
+      onMessage,
     })
     for (const stop of stops.splice(0)) stop()
 

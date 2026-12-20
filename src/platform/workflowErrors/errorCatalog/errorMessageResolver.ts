@@ -1,7 +1,7 @@
 import type {
   ResolvedCatalogErrorMessage,
   ResolvedErrorMessage,
-  RunErrorMessageSource
+  RunErrorMessageSource,
 } from './types'
 
 import { resolveExecutionErrorMessage } from './executionErrorResolver'
@@ -10,33 +10,33 @@ import { resolveNodeValidationErrorMessage } from './validationErrorResolver'
 
 export {
   resolveMissingErrorMessage,
-  resolveMissingMediaItemLabel
+  resolveMissingMediaItemLabel,
 } from './missingErrorResolver'
 
 export function resolveRunErrorMessage(
-  source: Extract<RunErrorMessageSource, { kind: 'node_validation' }>
+  source: Extract<RunErrorMessageSource, { kind: 'node_validation' }>,
 ): ResolvedCatalogErrorMessage
 export function resolveRunErrorMessage(
-  source: Extract<RunErrorMessageSource, { kind: 'execution' }>
+  source: Extract<RunErrorMessageSource, { kind: 'execution' }>,
 ): ResolvedCatalogErrorMessage
 export function resolveRunErrorMessage(
-  source: RunErrorMessageSource
+  source: RunErrorMessageSource,
 ): ResolvedErrorMessage
 export function resolveRunErrorMessage(
-  source: RunErrorMessageSource
+  source: RunErrorMessageSource,
 ): ResolvedErrorMessage {
   switch (source.kind) {
     case 'node_validation':
       return resolveNodeValidationErrorMessage(source.error, {
-        nodeDisplayName: source.nodeDisplayName
+        nodeDisplayName: source.nodeDisplayName,
       })
     case 'prompt':
       return resolvePromptErrorMessage(source.error, {
-        isCloud: source.isCloud
+        isCloud: source.isCloud,
       })
     case 'execution':
       return resolveExecutionErrorMessage(source.error, {
-        nodeDisplayName: source.nodeDisplayName
+        nodeDisplayName: source.nodeDisplayName,
       })
   }
 }

@@ -9,7 +9,7 @@ import { computed, defineComponent, h, nextTick } from 'vue'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   saveAskBeforeCloudCheck,
-  skipsCloudCheckQuestion
+  skipsCloudCheckQuestion,
 } from '@/platform/openOnCloud/cloudCheckConsent'
 import { checkCloudCompatibility } from '@/platform/openOnCloud/cloudCompatibilityApi'
 import type { CloudWorkflowVerdict } from '@/platform/openOnCloud/cloudWorkflowCheck'
@@ -37,7 +37,7 @@ describe('Run on Cloud dialog', () => {
     vi.spyOn(uploads, 'canFinish').mockReturnValue(true)
     const { emitted } = render(RunOnCloudDialog, {
       props: { uploadBatch: { models, owner: uploads.owner } },
-      global: { stubs: { MissingModelsCard: true } }
+      global: { stubs: { MissingModelsCard: true } },
     })
     expect(emitted().dismiss).toBeUndefined()
 
@@ -62,8 +62,8 @@ describe('Run on Cloud dialog', () => {
         source: 'cloud_button',
         correlation_id: expect.any(String),
         asks_to_sign_in: false,
-        unchecked_input_count: 0
-      }
+        unchecked_input_count: 0,
+      },
     },
     {
       name: 'Open on Comfy Cloud with a linked model it could not check',
@@ -71,16 +71,16 @@ describe('Run on Cloud dialog', () => {
       verdict: {
         kind: 'canOpen',
         uncheckedInputs: [
-          { nodeType: 'CheckpointLoaderSimple', input: 'ckpt_name' }
-        ]
+          { nodeType: 'CheckpointLoaderSimple', input: 'ckpt_name' },
+        ],
       },
       properties: {
         state: 'ready',
         source: 'cloud_button',
         correlation_id: expect.any(String),
         asks_to_sign_in: false,
-        unchecked_input_count: 1
-      }
+        unchecked_input_count: 1,
+      },
     },
     {
       name: 'Open on Comfy Cloud with its sign-in request',
@@ -91,8 +91,8 @@ describe('Run on Cloud dialog', () => {
         source: 'cloud_button',
         correlation_id: expect.any(String),
         asks_to_sign_in: true,
-        unchecked_input_count: 0
-      }
+        unchecked_input_count: 0,
+      },
     },
     {
       name: 'Deploy your setup for missing node packs',
@@ -101,14 +101,14 @@ describe('Run on Cloud dialog', () => {
         kind: 'missing',
         gaps: {
           nodePacks: ['rgthree-comfy'],
-          models: [{ name: 'add-detail-xl.safetensors', folder: 'loras' }]
-        }
+          models: [{ name: 'add-detail-xl.safetensors', folder: 'loras' }],
+        },
       },
       properties: {
         state: 'deploy_setup',
         source: 'cloud_button',
-        correlation_id: expect.any(String)
-      }
+        correlation_id: expect.any(String),
+      },
     },
     {
       name: 'the missing models',
@@ -119,17 +119,17 @@ describe('Run on Cloud dialog', () => {
           nodePacks: [],
           models: [
             { name: 'add-detail-xl.safetensors', folder: 'loras' },
-            { name: 'juggernautXL_v9.safetensors', folder: 'checkpoints' }
-          ]
-        }
+            { name: 'juggernautXL_v9.safetensors', folder: 'checkpoints' },
+          ],
+        },
       },
       properties: {
         state: 'missing_models',
         source: 'cloud_button',
         correlation_id: expect.any(String),
-        missing_model_count: 2
-      }
-    }
+        missing_model_count: 2,
+      },
+    },
   ])(
     'reports showing $name once',
     async ({ signedIn, verdict, properties }) => {
@@ -143,18 +143,18 @@ describe('Run on Cloud dialog', () => {
           stubs: {
             DeploySetupCard: true,
             MissingModelsCard: true,
-            RunOnCloudCard: true
-          }
-        }
+            RunOnCloudCard: true,
+          },
+        },
       })
 
       expect(
-        useTelemetry()?.trackRunOnCloudEvent
+        useTelemetry()?.trackRunOnCloudEvent,
       ).toHaveBeenCalledExactlyOnceWith({
         name: 'app:run_on_cloud_dialog_shown',
-        properties
+        properties,
       })
-    }
+    },
   )
 
   describe('when it closes', () => {
@@ -164,8 +164,8 @@ describe('Run on Cloud dialog', () => {
         (_, { emit }) =>
         () => [
           h('button', { onClick: () => emit('done') }, 'Open'),
-          h('button', { onClick: () => emit('dismiss') }, 'Close')
-        ]
+          h('button', { onClick: () => emit('dismiss') }, 'Close'),
+        ],
     })
 
     function closedEvent() {
@@ -182,8 +182,8 @@ describe('Run on Cloud dialog', () => {
       return render(RunOnCloudDialog, {
         global: {
           plugins: [testI18n],
-          stubs: { RunOnCloudCard: CardThatOpens }
-        }
+          stubs: { RunOnCloudCard: CardThatOpens },
+        },
       })
     }
 
@@ -202,9 +202,9 @@ describe('Run on Cloud dialog', () => {
             source: 'cloud_button',
             state: 'ready',
             outcome: 'done',
-            correlation_id: expect.any(String)
-          }
-        }
+            correlation_id: expect.any(String),
+          },
+        },
       ])
     })
 
@@ -220,9 +220,9 @@ describe('Run on Cloud dialog', () => {
             source: 'cloud_button',
             state: 'ready',
             outcome: 'closed',
-            correlation_id: expect.any(String)
-          }
-        }
+            correlation_id: expect.any(String),
+          },
+        },
       ])
     })
 
@@ -241,9 +241,9 @@ describe('Run on Cloud dialog', () => {
             source: 'cloud_button',
             state: 'ready',
             outcome: 'dismissed',
-            correlation_id: expect.any(String)
-          }
-        }
+            correlation_id: expect.any(String),
+          },
+        },
       ])
     })
 
@@ -261,16 +261,16 @@ describe('Run on Cloud dialog', () => {
             source: 'cloud_button',
             state: 'ready',
             outcome: 'closed',
-            correlation_id: expect.any(String)
-          }
-        }
+            correlation_id: expect.any(String),
+          },
+        },
       ])
     })
 
     it('reports a close on the question before the check', () => {
       const view = render(RunOnCloudDialog, {
         props: { requestCheck: () => false },
-        global: { plugins: [testI18n], stubs: { RunOnCloudCard: true } }
+        global: { plugins: [testI18n], stubs: { RunOnCloudCard: true } },
       })
 
       view.unmount()
@@ -282,9 +282,9 @@ describe('Run on Cloud dialog', () => {
             source: 'cloud_button',
             state: 'consent',
             outcome: 'closed',
-            correlation_id: expect.any(String)
-          }
-        }
+            correlation_id: expect.any(String),
+          },
+        },
       ])
     })
   })
@@ -296,8 +296,8 @@ describe('Run on Cloud dialog', () => {
         (_, { emit }) =>
         () => [
           h('button', { onClick: () => emit('check', false) }, 'Check'),
-          h('button', { onClick: () => emit('check', true) }, 'Check, no ask')
-        ]
+          h('button', { onClick: () => emit('check', true) }, 'Check, no ask'),
+        ],
     })
 
     function events() {
@@ -309,7 +309,7 @@ describe('Run on Cloud dialog', () => {
     function renderConsent(requestCheck = vi.fn(() => true)) {
       const view = render(RunOnCloudDialog, {
         props: { requestCheck },
-        global: { plugins: [testI18n], stubs: { RunOnCloudCard: ConsentCard } }
+        global: { plugins: [testI18n], stubs: { RunOnCloudCard: ConsentCard } },
       })
       return { view, requestCheck }
     }
@@ -325,15 +325,15 @@ describe('Run on Cloud dialog', () => {
           properties: {
             state: 'consent',
             source: 'cloud_button',
-            correlation_id: expect.any(String)
-          }
-        }
+            correlation_id: expect.any(String),
+          },
+        },
       ])
     })
 
     it.for([
       { button: 'Check', dontAskAgain: false },
-      { button: 'Check, no ask', dontAskAgain: true }
+      { button: 'Check, no ask', dontAskAgain: true },
     ])(
       "reports a $button click and whether Don't ask again was ticked",
       async ({ button, dontAskAgain }) => {
@@ -349,13 +349,13 @@ describe('Run on Cloud dialog', () => {
             source: 'cloud_button',
             trigger: 'button',
             dont_ask_again: dontAskAgain,
-            correlation_id: expect.any(String)
-          }
+            correlation_id: expect.any(String),
+          },
         })
         expect(vi.mocked(saveAskBeforeCloudCheck).mock.calls).toEqual(
-          dontAskAgain ? [[false]] : []
+          dontAskAgain ? [[false]] : [],
         )
-      }
+      },
     )
 
     it('reports one check for a second click', async () => {
@@ -366,7 +366,9 @@ describe('Run on Cloud dialog', () => {
       await user.click(screen.getByRole('button', { name: 'Check' }))
 
       expect(
-        events().filter(({ name }) => name === 'app:run_on_cloud_check_started')
+        events().filter(
+          ({ name }) => name === 'app:run_on_cloud_check_started',
+        ),
       ).toHaveLength(1)
     })
 
@@ -378,7 +380,7 @@ describe('Run on Cloud dialog', () => {
         .click(screen.getByRole('button', { name: 'Check' }))
 
       expect(events().map(({ name }) => name)).not.toContain(
-        'app:run_on_cloud_check_started'
+        'app:run_on_cloud_check_started',
       )
     })
 
@@ -394,9 +396,9 @@ describe('Run on Cloud dialog', () => {
             source: 'cloud_button',
             trigger: 'remembered',
             dont_ask_again: false,
-            correlation_id: expect.any(String)
-          }
-        }
+            correlation_id: expect.any(String),
+          },
+        },
       ])
     })
 
@@ -410,9 +412,9 @@ describe('Run on Cloud dialog', () => {
           properties: {
             state: 'consent',
             source: 'cloud_button',
-            correlation_id: expect.any(String)
-          }
-        }
+            correlation_id: expect.any(String),
+          },
+        },
       ])
     })
 
@@ -421,20 +423,20 @@ describe('Run on Cloud dialog', () => {
       const models = [{ name: 'model.safetensors', folder: 'loras' }]
       useLocalModelUploadStore().upload = fromAny({
         phase: 'uploading',
-        models
+        models,
       })
       render(RunOnCloudDialog, {
         props: { requestCheck: () => false },
         global: {
           plugins: [testI18n],
-          stubs: { RunOnCloudCard: ConsentCard, MissingModelsCard: true }
-        }
+          stubs: { RunOnCloudCard: ConsentCard, MissingModelsCard: true },
+        },
       })
 
       expect(
         events().map(({ properties }) =>
-          'state' in properties ? properties.state : undefined
-        )
+          'state' in properties ? properties.state : undefined,
+        ),
       ).toEqual(['missing_models'])
     })
 
@@ -448,13 +450,15 @@ describe('Run on Cloud dialog', () => {
 
       const ids = new Set(
         events().map(({ properties }) =>
-          'correlation_id' in properties ? properties.correlation_id : undefined
-        )
+          'correlation_id' in properties
+            ? properties.correlation_id
+            : undefined,
+        ),
       )
       expect(events().map(({ name }) => name)).toEqual([
         'app:run_on_cloud_dialog_shown',
         'app:run_on_cloud_check_started',
-        'app:run_on_cloud_dialog_closed'
+        'app:run_on_cloud_dialog_closed',
       ])
       expect(ids.size).toBe(1)
       expect([...ids][0]).toEqual(expect.any(String))
@@ -468,24 +472,24 @@ describe('Run on Cloud dialog', () => {
           (props, { emit }) =>
           () => [
             h('output', props.initialCorrelationId ?? 'none'),
-            h('button', { onClick: () => emit('platformClicked') }, 'Deploy')
-          ]
+            h('button', { onClick: () => emit('platformClicked') }, 'Deploy'),
+          ],
       })
       useCurrentUser().isLoggedIn = computed(() => true)
       vi.mocked(checkCloudCompatibility).mockResolvedValue({
         kind: 'missing',
-        gaps: { nodePacks: ['rgthree-comfy'], models: [] }
+        gaps: { nodePacks: ['rgthree-comfy'], models: [] },
       })
       await useCloudWorkflowCheckStore().check()
       render(RunOnCloudDialog, {
-        global: { plugins: [testI18n], stubs: { DeploySetupCard: CardWithId } }
+        global: { plugins: [testI18n], stubs: { DeploySetupCard: CardWithId } },
       })
 
       const [shown] = events()
       expect(shown.properties).toHaveProperty('state', 'deploy_setup')
       expect(shown.properties).toHaveProperty(
         'correlation_id',
-        screen.getByRole('status').textContent
+        screen.getByRole('status').textContent,
       )
 
       await userEvent

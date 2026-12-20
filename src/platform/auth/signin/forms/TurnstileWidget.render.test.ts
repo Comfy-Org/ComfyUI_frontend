@@ -10,18 +10,18 @@ import { useThemeStore } from '@/platform/theme/themeStore'
 import TurnstileWidget from './TurnstileWidget.vue'
 
 vi.mock(import('@/platform/auth/config/turnstile'), () => ({
-  getTurnstileSiteKey: () => 'site-key'
+  getTurnstileSiteKey: () => 'site-key',
 }))
 
 vi.mock<unknown>(import('@comfyorg/account-core/turnstileScript'), () => ({
-  loadTurnstile: vi.fn(() => new Promise(() => {}))
+  loadTurnstile: vi.fn(() => new Promise(() => {})),
 }))
 
 function i18n() {
   return createI18n({
     legacy: false,
     locale: 'en',
-    messages: { en: enMessages }
+    messages: { en: enMessages },
   })
 }
 
@@ -35,7 +35,7 @@ describe('TurnstileWidget, mounted through the real @comfyorg/account-core compo
 
     expect(
       loadTurnstile,
-      'only the shared component calls the loader; a stub or a broken import never would'
+      'only the shared component calls the loader; a stub or a broken import never would',
     ).toHaveBeenCalledOnce()
   })
 

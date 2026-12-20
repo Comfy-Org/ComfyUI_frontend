@@ -12,11 +12,11 @@ import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/p
 const telemetry = vi.hoisted(() => ({
   trackPromptEditorOpened: vi.fn(),
   trackPromptEditorClosed: vi.fn(),
-  trackNamedValuesShadowDiffSummary: vi.fn()
+  trackNamedValuesShadowDiffSummary: vi.fn(),
 }))
 
 vi.mock<unknown>(import('@comfyorg/telemetry'), () => ({
-  useTelemetry: () => telemetry
+  useTelemetry: () => telemetry,
 }))
 
 class PromptNode extends LGraphNode {
@@ -47,7 +47,7 @@ function addTextNode(graph = createTestRootGraph()) {
 beforeEach(() => {
   useRemoteConfigStore().acceptConfig(
     { 'prompt-editor-surface': 'panel' },
-    true
+    true,
   )
 })
 
@@ -64,7 +64,7 @@ describe('usePromptPanelStore', () => {
     expect(telemetry.trackPromptEditorOpened).toHaveBeenCalledWith({
       surface: 'panel',
       trigger: 'expand_button',
-      '$feature/prompt-editor-surface': 'panel'
+      '$feature/prompt-editor-surface': 'panel',
     })
   })
 
@@ -72,7 +72,7 @@ describe('usePromptPanelStore', () => {
     const settingStore = useSettingStore()
     const get = settingStore.get
     vi.spyOn(settingStore, 'get').mockImplementation((key) =>
-      key === 'Comfy.UseNewMenu' ? 'Disabled' : get(key)
+      key === 'Comfy.UseNewMenu' ? 'Disabled' : get(key),
     )
     const store = usePromptPanelStore()
 
@@ -100,7 +100,7 @@ describe('usePromptPanelStore', () => {
       end_reason: 'close',
       duration_ms: expect.any(Number),
       input_count: 2,
-      node_switch_count: 1
+      node_switch_count: 1,
     })
   })
 
@@ -114,7 +114,7 @@ describe('usePromptPanelStore', () => {
     store.close()
 
     expect(telemetry.trackPromptEditorClosed).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ end_reason: 'pagehide', input_count: 1 })
+      expect.objectContaining({ end_reason: 'pagehide', input_count: 1 }),
     )
   })
 
@@ -130,7 +130,7 @@ describe('usePromptPanelStore', () => {
     expect(store.target).toBeNull()
     expect(telemetry.trackPromptEditorOpened).toHaveBeenCalledOnce()
     expect(telemetry.trackPromptEditorClosed).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ node_switch_count: 1 })
+      expect.objectContaining({ node_switch_count: 1 }),
     )
   })
 
@@ -146,17 +146,17 @@ describe('usePromptPanelStore', () => {
     {
       event: 'the right side panel closes',
       act: (_graph: ReturnType<typeof createTestRootGraph>) =>
-        usePropertiesPanelStore().closePanel()
+        usePropertiesPanelStore().closePanel(),
     },
     {
       event: 'the workflow is cleared',
-      act: (graph: ReturnType<typeof createTestRootGraph>) => graph.clear()
+      act: (graph: ReturnType<typeof createTestRootGraph>) => graph.clear(),
     },
     {
       event: 'a reload drops its widget',
       act: (graph: ReturnType<typeof createTestRootGraph>) =>
-        graph.configure(graph.serialize())
-    }
+        graph.configure(graph.serialize()),
+    },
   ])('ends the session when $event', async ({ act }) => {
     const store = usePromptPanelStore()
     const { graph, target } = addTextNode()
@@ -185,13 +185,13 @@ describe('usePromptPanelStore', () => {
     {
       event: 'another workflow loads into the same graph',
       act: (graph: ReturnType<typeof createTestRootGraph>) =>
-        graph.configure({ ...graph.serialize(), id: crypto.randomUUID() })
+        graph.configure({ ...graph.serialize(), id: crypto.randomUUID() }),
     },
     {
       event: 'another workflow becomes active',
       act: () => {
         useWorkflowStore().activeWorkflow = fromPartial({ path: 'other.json' })
-      }
+      },
     },
     {
       event: 'a reload leaves a widget of another type under the same name',
@@ -204,8 +204,8 @@ describe('usePromptPanelStore', () => {
         }
         LiteGraph.registerNodeType('test/prompt-node', NumberNode)
         graph.configure(graph.serialize())
-      }
-    }
+      },
+    },
   ])(
     'ends the session when $event, even with the same node id',
     async ({ act }) => {
@@ -217,25 +217,25 @@ describe('usePromptPanelStore', () => {
 
       await vi.waitFor(() => expect(store.target).toBeNull())
       expect(telemetry.trackPromptEditorClosed).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it.for([
     {
       request: 'the errors tab',
       act: () => usePropertiesPanelStore().openPanel('errors'),
-      leaves: true
+      leaves: true,
     },
     {
       request: 'a section',
       act: () => usePropertiesPanelStore().focusSection('advanced-inputs'),
-      leaves: true
+      leaves: true,
     },
     {
       request: 'the panel without a tab',
       act: () => usePropertiesPanelStore().openPanel(),
-      leaves: false
-    }
+      leaves: false,
+    },
   ])(
     'leaves the prompt view when $request is requested: $leaves',
     ({ act, leaves }) => {
@@ -246,7 +246,7 @@ describe('usePromptPanelStore', () => {
 
       expect(store.isPromptViewShown).toBe(!leaves)
       expect(store.isActive).toBe(true)
-    }
+    },
   )
 
   it('does not open while the workspace hides its panels', () => {
@@ -259,7 +259,7 @@ describe('usePromptPanelStore', () => {
 
   it.for([
     { removed: 'the edited node', closes: true },
-    { removed: 'another node', closes: false }
+    { removed: 'another node', closes: false },
   ])(
     'closes when $removed is removed: $closes',
     async ({ removed, closes }) => {
@@ -272,7 +272,7 @@ describe('usePromptPanelStore', () => {
       await Promise.resolve()
 
       expect(store.target === null).toBe(closes)
-    }
+    },
   )
 
   it('stops watching a node once the panel follows another one', async () => {

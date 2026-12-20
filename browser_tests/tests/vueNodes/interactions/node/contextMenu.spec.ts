@@ -1,13 +1,14 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
 import {
   getNodeWrapper,
   openContextMenu,
-  openMultiNodeContextMenu
+  openMultiNodeContextMenu,
 } from '@e2e/fixtures/utils/contextMenuTestHelpers'
 
 const BYPASS_CLASS = /before:bg-bypass\/60/
@@ -32,7 +33,7 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
     })
 
     test('should open node info in the right side panel via context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting('Comfy.RightSidePanel.IsOpen', false)
       await expect(comfyPage.menu.propertiesPanel.root).toBeHidden()
@@ -44,13 +45,13 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
       await expect(panel).toBeVisible()
       await expect(panel.getByTestId('panel-tab-info')).toHaveAttribute(
         'aria-selected',
-        'true'
+        'true',
       )
       await expect(comfyPage.menu.nodeLibraryTab.selectedTabButton).toBeHidden()
     })
 
     test('should copy and paste node via context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const initialCount = await comfyPage.nodeOps.getGraphNodesCount()
 
@@ -75,7 +76,7 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
     })
 
     test('should pin and unpin node via context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const nodeTitle = 'Load Checkpoint'
       const nodeRef = await comfyPage.nodeOps.getNodeRefByTitle(nodeTitle)
@@ -89,10 +90,10 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
 
       const header = fixture.header
       const posBeforeDrag = await header.boundingBox()
-      if (!posBeforeDrag) throw new Error('Header not found')
+      assert(posBeforeDrag, 'Header not found')
       await comfyPage.canvasOps.dragAndDrop(
         { x: posBeforeDrag.x + 10, y: posBeforeDrag.y + 10 },
-        { x: posBeforeDrag.x + 256, y: posBeforeDrag.y + 256 }
+        { x: posBeforeDrag.x + 256, y: posBeforeDrag.y + 256 },
       )
       await expect
         .poll(async () => await header.boundingBox())
@@ -106,7 +107,7 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
     })
 
     test('should bypass node and remove bypass via context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const nodeTitle = 'Load Checkpoint'
       const nodeRef = await comfyPage.nodeOps.getNodeRefByTitle(nodeTitle)
@@ -116,7 +117,7 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
 
       await expect(nodeRef).toBeBypassed()
       await expect(getNodeWrapper(comfyPage, nodeTitle)).toHaveClass(
-        BYPASS_CLASS
+        BYPASS_CLASS,
       )
 
       await openContextMenu(comfyPage, nodeTitle)
@@ -124,12 +125,12 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
 
       await expect(nodeRef).not.toBeBypassed()
       await expect(getNodeWrapper(comfyPage, nodeTitle)).not.toHaveClass(
-        BYPASS_CLASS
+        BYPASS_CLASS,
       )
     })
 
     test('shows exactly one bypass menu item per state (FE-720 regression)', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const nodeTitle = 'Load Checkpoint'
       const nodeRef = await comfyPage.nodeOps.getNodeRefByTitle(nodeTitle)
@@ -150,7 +151,7 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
     })
 
     test('should minimize and expand node via context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const fixture = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
       await expect(fixture.body).toBeVisible()
@@ -165,7 +166,7 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
     })
 
     test('should convert node to subgraph via context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await openContextMenu(comfyPage, 'KSampler')
       await comfyPage.contextMenu.clickMenuItemExact('Convert to Subgraph')
@@ -197,14 +198,14 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
           comfyPage.page.evaluate(
             (nodeId) =>
               window.app!.graph.getNodeById(nodeId)?.imgs?.length ?? 0,
-            loadImageNode.id
-          )
+            loadImageNode.id,
+          ),
         )
         .toBeGreaterThan(0)
     })
 
     test('should copy image to clipboard via context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await openContextMenu(comfyPage, 'Load Image')
       await comfyPage.contextMenu.clickMenuItemExact('Copy Image')
@@ -214,7 +215,7 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
           return comfyPage.page.evaluate(async () => {
             const items = await navigator.clipboard.read()
             return items.some((item) =>
-              item.types.some((t) => t.startsWith('image/'))
+              item.types.some((t) => t.startsWith('image/')),
             )
           })
         })
@@ -222,7 +223,7 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
     })
 
     test('should paste image to LoadImage node via context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const imagePreview = comfyPage.vueNodes
         .getNodeByTitle('Load Image')
@@ -233,7 +234,7 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
         const resp = await fetch('/api/view?filename=example.png&type=input')
         const blob = await resp.blob()
         await navigator.clipboard.write([
-          new ClipboardItem({ [blob.type]: blob })
+          new ClipboardItem({ [blob.type]: blob }),
         ])
       })
 
@@ -244,7 +245,7 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
     })
 
     test('should open image in new tab via context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await openContextMenu(comfyPage, 'Load Image')
 
@@ -258,7 +259,7 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
     })
 
     test('should download image via Save Image context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await openContextMenu(comfyPage, 'Load Image')
 
@@ -272,7 +273,7 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
 
   test.describe('Subgraph Actions', () => {
     test('should convert to subgraph and unpack back', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await openContextMenu(comfyPage, 'KSampler')
       await comfyPage.contextMenu.clickMenuItemExact('Convert to Subgraph')
@@ -286,17 +287,17 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
 
       await expect(comfyPage.vueNodes.getNodeByTitle('KSampler')).toBeVisible()
       await expect(
-        comfyPage.vueNodes.getNodeByTitle('New Subgraph')
+        comfyPage.vueNodes.getNodeByTitle('New Subgraph'),
       ).toBeHidden()
     })
 
     test('should open properties panel via Edit Subgraph Widgets', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await openContextMenu(comfyPage, 'Empty Latent Image')
       await comfyPage.contextMenu.clickMenuItemExact('Convert to Subgraph')
       await expect(
-        comfyPage.vueNodes.getNodeByTitle('New Subgraph')
+        comfyPage.vueNodes.getNodeByTitle('New Subgraph'),
       ).toBeVisible()
 
       await openContextMenu(comfyPage, 'New Subgraph')
@@ -306,25 +307,25 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
     })
 
     test('should add subgraph to library and find in node library', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const blueprintName = `TestBlueprint-${Date.now()}`
       const userData = new UserDataHelper(
         comfyPage.request,
         comfyPage.id,
-        comfyPage.url
+        comfyPage.url,
       )
 
       try {
         await openContextMenu(comfyPage, 'KSampler')
         await comfyPage.contextMenu.clickMenuItemExact('Convert to Subgraph')
         await expect(
-          comfyPage.vueNodes.getNodeByTitle('New Subgraph')
+          comfyPage.vueNodes.getNodeByTitle('New Subgraph'),
         ).toBeVisible()
 
         await openContextMenu(comfyPage, 'New Subgraph')
         await comfyPage.contextMenu.clickMenuItemExact(
-          'Add Subgraph to Library'
+          'Add Subgraph to Library',
         )
 
         await comfyPage.nodeOps.promptDialogInput.waitFor({ state: 'visible' })
@@ -332,7 +333,7 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
 
         await comfyPage.menu.nodeLibraryTab.tabButton.click()
         const searchBox = comfyPage.page.getByRole('combobox', {
-          name: 'Search'
+          name: 'Search',
         })
         await searchBox.waitFor({ state: 'visible' })
         await searchBox.fill(blueprintName)
@@ -348,7 +349,7 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
     const nodeTitles = ['Load Checkpoint', 'KSampler']
 
     test('should batch rename selected nodes via context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await openMultiNodeContextMenu(comfyPage, nodeTitles)
       await comfyPage.contextMenu.clickMenuItemExact('Rename')
@@ -361,7 +362,7 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
     })
 
     test('should copy and paste selected nodes via context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const initialCount = await comfyPage.nodeOps.getGraphNodesCount()
 
@@ -377,7 +378,7 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
     })
 
     test('should duplicate selected nodes via context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const initialCount = await comfyPage.nodeOps.getGraphNodesCount()
 
@@ -388,7 +389,7 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
     })
 
     test('should pin and unpin selected nodes via context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await openMultiNodeContextMenu(comfyPage, nodeTitles)
       await comfyPage.contextMenu.clickMenuItemExact('Pin')
@@ -408,7 +409,7 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
     })
 
     test('should bypass and remove bypass on selected nodes via context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await openMultiNodeContextMenu(comfyPage, nodeTitles)
       await comfyPage.contextMenu.clickMenuItemExact('Bypass')
@@ -426,13 +427,13 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
         const nodeRef = await comfyPage.nodeOps.getNodeRefByTitle(title)
         await expect(nodeRef).not.toBeBypassed()
         await expect(getNodeWrapper(comfyPage, title)).not.toHaveClass(
-          BYPASS_CLASS
+          BYPASS_CLASS,
         )
       }
     })
 
     test('should minimize and expand selected nodes via context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const fixture1 =
         await comfyPage.vueNodes.getFixtureByTitle('Load Checkpoint')
@@ -455,10 +456,10 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
     })
 
     test('should frame selected nodes via context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const initialGroupCount = await comfyPage.page.evaluate(
-        () => window.app!.graph.groups.length
+        () => window.app!.graph.groups.length,
       )
 
       await openMultiNodeContextMenu(comfyPage, nodeTitles)
@@ -466,13 +467,13 @@ test.describe('Vue Node Context Menu', { tag: '@vue-nodes' }, () => {
 
       await expect
         .poll(() =>
-          comfyPage.page.evaluate(() => window.app!.graph.groups.length)
+          comfyPage.page.evaluate(() => window.app!.graph.groups.length),
         )
         .toBe(initialGroupCount + 1)
     })
 
     test('should convert selected nodes to subgraph via context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const initialCount = await comfyPage.nodeOps.getGraphNodesCount()
 

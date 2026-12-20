@@ -35,13 +35,13 @@ const emit = defineEmits<{
 
 const { state, error, isReady } = useImageQuiet({
   src: asset.src ?? '',
-  alt: getAssetDisplayName(asset)
+  alt: getAssetDisplayName(asset),
 })
 
 whenever(
   () =>
     isReady.value && state.value?.naturalWidth && state.value?.naturalHeight,
   () =>
-    emit('image-loaded', state.value!.naturalWidth, state.value!.naturalHeight)
+    emit('image-loaded', state.value!.naturalWidth, state.value!.naturalHeight),
 )
 </script>

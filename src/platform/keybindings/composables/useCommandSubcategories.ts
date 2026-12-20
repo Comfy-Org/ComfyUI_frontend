@@ -15,7 +15,7 @@ type SubcategoryConfig = {
 
 export function useCommandSubcategories(
   commands: ComputedRef<ComfyCommandImpl[]>,
-  config: SubcategoryConfig
+  config: SubcategoryConfig,
 ) {
   const subcategories = computed(() => {
     const result: Partial<Record<string, ComfyCommandImpl[]>> = {}
@@ -43,7 +43,7 @@ export function useCommandSubcategories(
   })
 
   return {
-    subcategories
+    subcategories,
   }
 }
 
@@ -53,8 +53,8 @@ export const VIEW_CONTROLS_CONFIG: SubcategoryConfig = {
     { pattern: 'Zoom', subcategory: 'view' },
     { pattern: 'Fit', subcategory: 'view' },
     { pattern: 'Panel', subcategory: 'panel-controls' },
-    { pattern: 'Sidebar', subcategory: 'panel-controls' }
-  ]
+    { pattern: 'Sidebar', subcategory: 'panel-controls' },
+  ],
 }
 
 export const ESSENTIALS_CONFIG: SubcategoryConfig = {
@@ -62,6 +62,6 @@ export const ESSENTIALS_CONFIG: SubcategoryConfig = {
   rules: [
     { pattern: 'Workflow', subcategory: 'workflow' },
     { pattern: 'Node', subcategory: 'node' },
-    { pattern: 'Queue', subcategory: 'queue' }
-  ]
+    { pattern: 'Queue', subcategory: 'queue' },
+  ],
 }

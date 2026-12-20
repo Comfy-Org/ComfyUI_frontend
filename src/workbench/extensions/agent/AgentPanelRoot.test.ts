@@ -2,7 +2,7 @@ import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
   startDesktopHostSession,
-  stopDesktopHostSession
+  stopDesktopHostSession,
 } from '@/platform/auth/desktopHost/desktopHostSession'
 import type { DesktopHostAuthState } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import { setImmediate } from 'node:timers/promises'
@@ -14,7 +14,7 @@ import type {
   GlobalSetting,
   PaginationInfo,
   SubscriptionState,
-  SubscriptionTier
+  SubscriptionTier,
 } from '@comfyorg/ingest-types'
 import type { User } from 'firebase/auth'
 import { getActivePinia } from 'pinia'
@@ -28,7 +28,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import type { Mocked } from 'vitest'
 import {
@@ -38,7 +38,7 @@ import {
   h,
   nextTick,
   reactive,
-  ref
+  ref,
 } from 'vue'
 import type { Ref } from 'vue'
 import { useClipboard } from '@vueuse/core'
@@ -75,12 +75,13 @@ import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import {
   emitGraphIntent,
-  withGraphIntentSource
+  withGraphIntentSource,
 } from '@/lib/litegraph/src/graphIntents'
 import {
   toOwningGraphId,
-  toRootGraphId
+  toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -120,22 +121,23 @@ import { registerTour } from '@/platform/onboarding/onboardingTours'
 import {
   saveSelection,
   savedSelectionKeys,
-  setCanvasSelection
+  setCanvasSelection,
 } from '@/utils/__tests__/canvasSelectionTestUtils'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import {
   createMockLoadedWorkflow,
   createMockChangeTracker,
-  createMockLGraphNode
+  createMockLGraphNode,
 } from '@/utils/__tests__/litegraphTestUtils'
 import {
   createMockCanvasRenderingContext2D,
-  createTestDragAndScale
+  createTestDragAndScale,
 } from '@/utils/__tests__/canvasTestUtils'
 
 const getServerFeature = vi.hoisted(() =>
-  vi.fn((_name: string, defaultValue?: unknown) => defaultValue)
+  vi.fn((_name: string, defaultValue?: unknown) => defaultValue),
 )
 const focusNodeInstance = vi.hoisted(() => vi.fn())
 const socketSend = vi.hoisted(() => vi.fn())
@@ -145,7 +147,7 @@ const withConsent = vi.fn<
   (
     trigger: AgentConsentTrigger,
     onAccept: () => void,
-    hooks?: ConsentOfferHooks
+    hooks?: ConsentOfferHooks,
   ) => Promise<void>
 >(async (_trigger, onAccept) => onAccept())
 
@@ -153,7 +155,7 @@ vi.mock(import('./composables/agent/useAgentConsent'), { spy: true })
 vi.mock(import('./composables/agent/useAgentSession'), { spy: true })
 
 vi.mock<unknown>(import('@/composables/canvas/useFocusNode'), () => ({
-  useFocusNode: () => ({ focusNodeInstance })
+  useFocusNode: () => ({ focusNodeInstance }),
 }))
 
 vi.mock(import('./experiments/freeUsePlacement'), { spy: true })
@@ -185,7 +187,7 @@ vi.mock<unknown>(import('@/scripts/api'), () => ({
     apiURL: vi.fn((route: string) => `/api${route}`),
     fetchApi: fetchApiWithDefaultSidebarFileResponse,
     storeSetting: vi.fn<typeof api.storeSetting>(
-      async () => new Response(null)
+      async () => new Response(null),
     ),
     getServerFeature,
     serverFeatureFlags: { value: {} },
@@ -196,8 +198,8 @@ vi.mock<unknown>(import('@/scripts/api'), () => ({
     addEventListener: ws.add,
     removeEventListener: ws.remove,
     addCustomEventListener: ws.add,
-    removeCustomEventListener: ws.remove
-  }
+    removeCustomEventListener: ws.remove,
+  },
 }))
 
 const appMock = vi.hoisted(() => {
@@ -216,8 +218,8 @@ const appMock = vi.hoisted(() => {
           typeof node === 'object' &&
           node !== null &&
           'id' in node &&
-          String(node.id) === String(id)
-      ) ?? null
+          String(node.id) === String(id),
+      ) ?? null,
   }
   Object.assign(graph, { rootGraph: graph })
   return {
@@ -239,19 +241,20 @@ const appMock = vi.hoisted(() => {
           deselect: (node: LGraphNode) => void
           canvas: HTMLCanvasElement
         }
-      | undefined
+      | undefined,
   }
 })
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({ app: appMock }))
 
 vi.mock(import('@comfyorg/graph-model/workflowSchema'), {
-  spy: true
+  spy: true,
 })
 
 let workflowStore: ReturnType<typeof useWorkflowStore>
 let canvasStore: ReturnType<typeof useCanvasStore>
 let executionErrors: Mocked<ReturnType<typeof useExecutionErrorStore>>
+let errorOverlay: Mocked<ReturnType<typeof useErrorOverlayStore>>
 
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
 
@@ -260,7 +263,7 @@ vi.mock<unknown>(import('@/utils/litegraphUtil'), async () => {
   return {
     isLGraphNode: (item: unknown): item is LGraphNode =>
       item instanceof LGraphNode ||
-      (item as { isNodeFake?: boolean } | null)?.isNodeFake === true
+      (item as { isNodeFake?: boolean } | null)?.isNodeFake === true,
   }
 })
 
@@ -285,19 +288,19 @@ const openAccountPrecondition = vi.hoisted(() => vi.fn())
 vi.mock(
   import('@/platform/billing/subscription/composables/useAccountPreconditionDialog'),
   () => ({
-    useAccountPreconditionDialog: () => ({ open: openAccountPrecondition })
-  })
+    useAccountPreconditionDialog: () => ({ open: openAccountPrecondition }),
+  }),
 )
 
 const paywallWorkspace = vi.hoisted(() => ({
-  role: 'owner' as 'owner' | 'member' | undefined
+  role: 'owner' as 'owner' | 'member' | undefined,
 }))
 const paywallCapabilities = reactive({
   canTopUp: true,
   canSubscribeSelfServe: true,
   isReady: true,
   hasResolvedCapabilities: true,
-  snapshotAuthoritative: true
+  snapshotAuthoritative: true,
 })
 const paywallBilling = vi.hoisted(() => ({
   tier: 'STANDARD' as SubscriptionTier | null,
@@ -307,7 +310,7 @@ const paywallBilling = vi.hoisted(() => ({
   subscriptionState: 'active' as SubscriptionState | null,
   fetchStatus: vi.fn<() => Promise<void>>(),
   fetchStatusFresh: vi.fn<() => Promise<boolean>>(),
-  fetchBalance: vi.fn<() => Promise<void>>()
+  fetchBalance: vi.fn<() => Promise<void>>(),
 }))
 const paywallAgentScopedBalanceCents = ref<number | undefined>()
 const paywallHasFunds = ref<boolean | null>(false)
@@ -316,16 +319,16 @@ const paywallAgentScopedHasFunds = ref<boolean | undefined>()
 const paywallAgentScopedHasFundsAuthoritative = ref(false)
 
 vi.mock(import('@/platform/workspace/composables/useWorkspaceUI'), {
-  spy: true
+  spy: true,
 })
 vi.mock(import('./services/agent/agentEventSource'), { spy: true })
 vi.mock(import('./services/agent/agentIdentity'), { spy: true })
 vi.mock(import('./crdt/crdtLog'), { spy: true })
 vi.mock(import('@/platform/billing/composables/useBillingContext'), {
-  spy: true
+  spy: true,
 })
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'), {
-  spy: true
+  spy: true,
 })
 
 import type { ComposerReference } from './types/composerPrompt'
@@ -335,7 +338,7 @@ import { pendingAssetOwnerKey } from './composables/agent/useAgentDraftSubmissio
 import { useAgentSession } from './composables/agent/useAgentSession'
 import {
   MAX_ATTACHMENT_BYTES,
-  MAX_TURN_ATTACHMENTS
+  MAX_TURN_ATTACHMENTS,
 } from './composables/agent/useAttachment'
 import { useBillingIdentity } from './composables/useBillingIdentity'
 import type { AgentChatEvent } from './services/agent/agentEventTransport'
@@ -356,17 +359,17 @@ import { resolveAgentIdentity } from './services/agent/agentIdentity'
 import type { AgentIdentityState } from './services/agent/agentIdentity'
 import {
   rememberPreviousCredentialForHandoff,
-  takePendingPreviousCredential
+  takePendingPreviousCredential,
 } from './services/agent/agentOwnerHandoff'
 import { attachDocOpMinter } from './crdt/docOpMinter'
 import {
   hasUnsyncedHumanOps,
-  recordUnsyncedHumanOps
+  recordUnsyncedHumanOps,
 } from './crdt/unsyncedHumanOps'
 import type { DocOpMinter, DocOpMinterDeps } from './crdt/docOpMinter'
 
 const docOpMinterDeps = vi.hoisted(() => ({
-  current: null as DocOpMinterDeps | null
+  current: null as DocOpMinterDeps | null,
 }))
 vi.mock(import('./crdt/docOpMinter'), { spy: true })
 
@@ -374,7 +377,7 @@ function stubAttachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   docOpMinterDeps.current = deps
   return fromPartial<DocOpMinter>({
     deliverHeldRestores: vi.fn(),
-    detach: vi.fn()
+    detach: vi.fn(),
   })
 }
 vi.mocked(attachDocOpMinter).mockImplementation(stubAttachDocOpMinter)
@@ -403,18 +406,18 @@ beforeEach(() => {
   vi.mocked(resolveAgentIdentity).mockReturnValue({
     state: ref<AgentIdentityState>({ status: 'resolved', userId: 'account-a' }),
     reset: vi.fn(),
-    stop: () => {}
+    stop: () => {},
   })
   useAuthStore().currentUser = fromPartial<User>({
     uid: 'account-a',
-    getIdToken: async () => 'id-token'
+    getIdToken: async () => 'id-token',
   })
   vi.spyOn(useAuthStore(), 'getUserAuthHeader').mockResolvedValue({
-    Authorization: 'Bearer id-token'
+    Authorization: 'Bearer id-token',
   })
   let clientMessageIds = 0
   nextClientMessageId.mockImplementation(
-    () => `client-message-${++clientMessageIds}`
+    () => `client-message-${++clientMessageIds}`,
   )
   useCurrentUser().isLoggedIn = computed(() => true)
   useCurrentUser().userDisplayName = computed(() => 'Jo Rivera')
@@ -426,21 +429,21 @@ beforeEach(() => {
   vi.mocked(useAgentConsent).mockReturnValue(consent)
   vi.mocked(validateComfyWorkflow).mockImplementation(async (content) =>
     fromPartial<ComfyWorkflowJSON>(
-      typeof content === 'object' && content !== null ? content : {}
-    )
+      typeof content === 'object' && content !== null ? content : {},
+    ),
   )
   vi.mocked(useClipboard).mockReturnValue(
     fromPartial({
       copy: clipboard.copy,
       copied: computed(() => false),
       isSupported: ref(true),
-      text: ref('')
-    })
+      text: ref(''),
+    }),
   )
   vi.mocked(useWorkspaceUI).mockReturnValue(
     fromPartial({
-      workspaceRole: computed(() => paywallWorkspace.role)
-    })
+      workspaceRole: computed(() => paywallWorkspace.role),
+    }),
   )
   vi.mocked(useBillingContext).mockReturnValue(
     fromPartial({
@@ -453,8 +456,8 @@ beforeEach(() => {
                 paywallAgentHasFunds.value ?? paywallHasFunds.value,
               agentScopedHasFunds: paywallAgentScopedHasFunds.value,
               agentScopedHasFundsAuthoritative:
-                paywallAgentScopedHasFundsAuthoritative.value
-            })
+                paywallAgentScopedHasFundsAuthoritative.value,
+            }),
       ),
       tier: computed(() => paywallBilling.tier),
       type: computed(() => paywallBilling.type),
@@ -464,28 +467,28 @@ beforeEach(() => {
       subscriptionState: computed(() => paywallBilling.subscriptionState),
       balance: computed(() =>
         fromPartial({
-          agentScopedBalanceCents: paywallAgentScopedBalanceCents.value
-        })
+          agentScopedBalanceCents: paywallAgentScopedBalanceCents.value,
+        }),
       ),
       fetchStatus: paywallBilling.fetchStatus,
       fetchStatusFresh: paywallBilling.fetchStatusFresh,
-      fetchBalance: paywallBilling.fetchBalance
-    })
+      fetchBalance: paywallBilling.fetchBalance,
+    }),
   )
   vi.mocked(useBillingCapabilities).mockReturnValue(
     fromPartial({
       canTopUp: computed(() => paywallCapabilities.canTopUp),
       canSubscribeSelfServe: computed(
-        () => paywallCapabilities.canSubscribeSelfServe
+        () => paywallCapabilities.canSubscribeSelfServe,
       ),
       isReady: computed(() => paywallCapabilities.isReady),
       hasResolvedCapabilities: computed(
-        () => paywallCapabilities.hasResolvedCapabilities
+        () => paywallCapabilities.hasResolvedCapabilities,
       ),
       snapshotAuthoritative: computed(
-        () => paywallCapabilities.snapshotAuthoritative
-      )
-    })
+        () => paywallCapabilities.snapshotAuthoritative,
+      ),
+    }),
   )
   workflowStore = useWorkflowStore()
   workflowStore.provideChangeTracker(ChangeTracker)
@@ -494,26 +497,26 @@ beforeEach(() => {
     async (tab) => {
       tab.isModified = false
       return true
-    }
+    },
   )
   vi.mocked(useWorkflowService()).saveWorkflowAs.mockImplementation(
     async (tab, options) => {
       if (options?.filename) {
         await workflowStore.renameWorkflow(
           tab,
-          `${tab.directory}/${options.filename}.json`
+          `${tab.directory}/${options.filename}.json`,
         )
       }
       Object.assign(tab, { isTemporary: false })
       tab.isModified = false
       return true
-    }
+    },
   )
   vi.mocked(useWorkflowService()).closeWorkflow.mockImplementation(
     async (tab, options) => {
       if (workflowStore.activeWorkflow?.path === tab.path) {
         const replacement = workflowStore.openWorkflows.find(
-          (candidate) => candidate.path !== tab.path
+          (candidate) => candidate.path !== tab.path,
         )
         workflowStore.activeWorkflow = replacement
           ? await replacement.load()
@@ -522,7 +525,7 @@ beforeEach(() => {
       }
       await workflowStore.closeWorkflow(tab)
       return true
-    }
+    },
   )
   vi.mocked(useWorkflowService()).openWorkflow.mockImplementation(
     async (tab, options) => {
@@ -534,10 +537,11 @@ beforeEach(() => {
           workflowStore.reportUserActivation(known)
       }
       return true
-    }
+    },
   )
   executionErrors = vi.mocked(useExecutionErrorStore())
-  executionErrors.showErrorOverlay.mockImplementation(() => {})
+  errorOverlay = vi.mocked(useErrorOverlayStore())
+  errorOverlay.showErrorOverlay.mockImplementation(() => {})
   vi.useRealTimers()
   Element.prototype.scrollIntoView = vi.fn()
   URL.createObjectURL = vi.fn(() => 'blob:mock-url')
@@ -547,7 +551,7 @@ beforeEach(() => {
   ws.clear()
   getServerFeature.mockReset()
   getServerFeature.mockImplementation(
-    (_name: string, defaultValue?: unknown) => defaultValue
+    (_name: string, defaultValue?: unknown) => defaultValue,
   )
 
   workflowStore.activeWorkflow = null
@@ -573,11 +577,11 @@ beforeEach(() => {
   vi.spyOn(
     useTeamWorkspaceStore(),
     'activeWorkspace',
-    'get'
+    'get',
   ).mockImplementation(() =>
     paywallWorkspace.role === undefined
       ? null
-      : fromPartial({ role: paywallWorkspace.role })
+      : fromPartial({ role: paywallWorkspace.role }),
   )
   paywallCapabilities.canTopUp = true
   paywallCapabilities.canSubscribeSelfServe = true
@@ -605,7 +609,7 @@ const zAgentWsEventForTest = (raw: unknown): AgentChatEvent =>
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 }
 
@@ -621,11 +625,11 @@ function defaultSidebarFileResponse(route: string): Response | undefined {
 
 async function fetchApiWithDefaultSidebarFileResponse(
   route: string,
-  options?: RequestInit
+  options?: RequestInit,
 ): Promise<Response> {
   const response = await fetch(
     route.startsWith('/api') ? route : `/api${route}`,
-    options
+    options,
   )
   const fallback = defaultSidebarFileResponse(route)
   if (!fallback || !response.ok) return response
@@ -658,7 +662,7 @@ function agentThread({
     title,
     updated_at: last_message_at,
     workflow_id: '',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -666,7 +670,7 @@ const threadListRoute = /\/api\/agent\/threads\?/
 
 function agentThreadList(
   threads: AgentThreadSummary[] = [],
-  pagination: Partial<PaginationInfo> = {}
+  pagination: Partial<PaginationInfo> = {},
 ): AgentThreadListResponse {
   return {
     threads,
@@ -675,13 +679,13 @@ function agentThreadList(
       limit: Math.max(threads.length, 1),
       offset: 0,
       total: threads.length,
-      ...pagination
-    }
+      ...pagination,
+    },
   }
 }
 
 function stubHistoryWithWorkflowListing(
-  listingStatus: number | Promise<number>
+  listingStatus: number | Promise<number>,
 ): void {
   vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
     const url = String(input)
@@ -696,8 +700,8 @@ function stubHistoryWithWorkflowListing(
           status: 'complete',
           turn_id: 'history-turn',
           workflow_id: 'wf-gone',
-          content: { text: 'Historical prompt' }
-        }
+          content: { text: 'Historical prompt' },
+        },
       ] satisfies AgentMessages)
     if (url.includes('/agent/threads'))
       return json(
@@ -706,14 +710,14 @@ function stubHistoryWithWorkflowListing(
           agentThread({
             id: 'th-history',
             title: 'Earlier chat',
-            last_message_at: '2026-09-01T00:00:00Z'
-          })
-        ])
+            last_message_at: '2026-09-01T00:00:00Z',
+          }),
+        ]),
       )
     if (url.includes('/workflows'))
       return json(await listingStatus, {
         data: [],
-        pagination: { offset: 0, limit: 100, total: 0, has_more: false }
+        pagination: { offset: 0, limit: 100, total: 0, has_more: false },
       })
     return json(200, {})
   })
@@ -726,14 +730,14 @@ function ack(workflowId: string, messageId = 'm-1') {
 function renderWithSelectedTarget() {
   const active = workflowStore.activeWorkflow
   useAgentPanelStore().setWorkflowTarget(
-    active ? fromPartial<ComfyWorkflow>(active) : null
+    active ? fromPartial<ComfyWorkflow>(active) : null,
   )
   return render(AgentPanelRoot, { global: { plugins: [i18n] } })
 }
 
 async function recentHistory() {
   return screen.findByRole('region', {
-    name: i18n.global.t('agent.historyRecent')
+    name: i18n.global.t('agent.historyRecent'),
   })
 }
 
@@ -751,7 +755,7 @@ function activateThread(): void {
     role: 'assistant',
     parts: [{ type: 'text', text: 'First reply', state: 'done' }],
     streaming: false,
-    thinking: false
+    thinking: false,
   })
 }
 
@@ -789,7 +793,7 @@ async function settleFollow(): Promise<void> {
 
 function addTab(
   path: string,
-  overrides: Partial<LoadedComfyWorkflow> = {}
+  overrides: Partial<LoadedComfyWorkflow> = {},
 ): LoadedComfyWorkflow {
   const slash = path.lastIndexOf('/')
   const { filename, suffix } = getFilenameDetails(path.slice(slash + 1))
@@ -803,13 +807,13 @@ function addTab(
     isModified: false,
     isLoaded: true,
     activeState: null,
-    ...overrides
+    ...overrides,
   })
   tab.load = vi.fn(async () => tab)
   tab.unload = vi.fn()
   tab.rename = vi.fn(async (newPath: string) => {
     const { filename, suffix } = getFilenameDetails(
-      newPath.slice(newPath.lastIndexOf('/') + 1)
+      newPath.slice(newPath.lastIndexOf('/') + 1),
     )
     Object.assign(tab, { path: newPath, filename, suffix })
     return tab
@@ -822,7 +826,7 @@ function addTab(
 describe('AgentPanelRoot first-use experience', () => {
   beforeEach(() => {
     vi.mocked(fetch).mockImplementation(async () =>
-      json(200, agentThreadList())
+      json(200, agentThreadList()),
     )
   })
 
@@ -833,7 +837,7 @@ describe('AgentPanelRoot first-use experience', () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
     expect(await screen.findByRole('textbox')).toHaveTextContent(
-      'Keep my draft Prepare this workflow on Cloud.'
+      'Keep my draft Prepare this workflow on Cloud.',
     )
     expect(screen.queryByTestId('user-message-bubble')).not.toBeInTheDocument()
     expect(useAgentPanelStore().pendingCloudHandoff).toBeNull()
@@ -847,8 +851,8 @@ describe('AgentPanelRoot first-use experience', () => {
 
     await waitFor(() =>
       expect(screen.getByRole('textbox')).toHaveTextContent(
-        'Prepare this workflow on Cloud.'
-      )
+        'Prepare this workflow on Cloud.',
+      ),
     )
     expect(screen.queryByTestId('user-message-bubble')).not.toBeInTheDocument()
   })
@@ -861,18 +865,18 @@ describe('AgentPanelRoot first-use experience', () => {
           requests.push({ url: String(input), body: String(init.body) })
           return json(202, {
             thread_id: `th-${requests.length}`,
-            message_id: `m-${requests.length}`
+            message_id: `m-${requests.length}`,
           })
         }
         return json(200, agentThreadList())
-      }
+      },
     )
     return requests
   }
 
   it.for([
     { name: 'after mount', setBeforeMount: false },
-    { name: 'before mount', setBeforeMount: true }
+    { name: 'before mount', setBeforeMount: true },
   ])(
     'sends a pending start screen prompt set $name as the first message',
     async ({ setBeforeMount }) => {
@@ -881,7 +885,7 @@ describe('AgentPanelRoot first-use experience', () => {
       const queue = () => {
         useAgentPanelStore().pendingSendPrompt = {
           text: 'A knitted octopus playing jazz',
-          tab: workflowStore.activeWorkflow
+          tab: workflowStore.activeWorkflow,
         }
       }
       if (setBeforeMount) queue()
@@ -894,10 +898,10 @@ describe('AgentPanelRoot first-use experience', () => {
       await screen.findByRole('button', { name: 'Stop' })
       await waitFor(() => expect(requests).toHaveLength(1))
       expect(
-        await screen.findByTestId('user-message-bubble')
+        await screen.findByTestId('user-message-bubble'),
       ).toHaveTextContent('A knitted octopus playing jazz')
       expect(useAgentPanelStore().pendingSendPrompt).toBeNull()
-    }
+    },
   )
 
   it('drops a start screen prompt once its tab is no longer active, instead of sending it on a later visit', async () => {
@@ -910,7 +914,7 @@ describe('AgentPanelRoot first-use experience', () => {
 
     useAgentPanelStore().pendingSendPrompt = {
       text: 'A knitted octopus playing jazz',
-      tab: asking
+      tab: asking,
     }
     await nextTick()
     expect(requests).toHaveLength(0)
@@ -946,7 +950,7 @@ describe('AgentPanelRoot first-use experience', () => {
     expect(await screen.findByRole('textbox')).toBeInTheDocument()
     await vi.waitFor(() => expect(history.replaceAll).toHaveBeenCalledWith([]))
 
-    expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+    expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
@@ -954,7 +958,7 @@ describe('AgentPanelRoot first-use experience', () => {
     useAgentPanelStore().enabled = true
     useRemoteConfigStore().acceptConfig(
       { 'Comfy.Agent.CrdtDebug': false },
-      false
+      false,
     )
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     expect(await screen.findByRole('textbox')).toBeInTheDocument()
@@ -962,13 +966,13 @@ describe('AgentPanelRoot first-use experience', () => {
 
     useRemoteConfigStore().acceptConfig(
       { 'Comfy.Agent.CrdtDebug': true },
-      false
+      false,
     )
     expect(await screen.findByTestId('crdt-dev-panel-chip')).toBeInTheDocument()
 
     useRemoteConfigStore().acceptConfig(
       { 'Comfy.Agent.CrdtDebug': false },
-      false
+      false,
     )
     await nextTick()
     expect(screen.queryByTestId('crdt-dev-panel-chip')).not.toBeInTheDocument()
@@ -979,7 +983,7 @@ describe('AgentPanelRoot first-use experience', () => {
     useAgentPanelStore().enabled = true
     useRemoteConfigStore().acceptConfig(
       { 'Comfy.Agent.CrdtDebug': true },
-      false
+      false,
     )
     localStorage.setItem('Comfy.Agent.CrdtDebug.level', 'warn')
     const { unmount } = render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -988,7 +992,7 @@ describe('AgentPanelRoot first-use experience', () => {
 
     await user.selectOptions(
       screen.getByTestId('crdt-dev-panel-verbosity'),
-      'trace'
+      'trace',
     )
     await waitFor(() => {
       expect(localStorage.getItem('Comfy.Agent.CrdtDebug.level')).toBe('trace')
@@ -997,7 +1001,7 @@ describe('AgentPanelRoot first-use experience', () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
     expect(await screen.findByTestId('crdt-dev-panel-verbosity')).toHaveValue(
-      'trace'
+      'trace',
     )
   })
 
@@ -1017,17 +1021,17 @@ describe('AgentPanelRoot first-use experience', () => {
     useAgentPanelStore().enabled = true
     useRemoteConfigStore().acceptConfig(
       { 'Comfy.Agent.CrdtDebug': true },
-      false
+      false,
     )
     const { unmount } = render(AgentPanelRoot, { global: { plugins: [i18n] } })
     await user.click(await screen.findByTestId('crdt-dev-panel-chip'))
     await user.selectOptions(
       screen.getByTestId('crdt-dev-panel-verbosity'),
-      'trace'
+      'trace',
     )
     await user.selectOptions(
       screen.getByTestId('crdt-dev-panel-verbosity'),
-      'warn'
+      'warn',
     )
 
     finishSecond()
@@ -1040,7 +1044,7 @@ describe('AgentPanelRoot first-use experience', () => {
     unmount()
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     expect(await screen.findByTestId('crdt-dev-panel-verbosity')).toHaveValue(
-      'warn'
+      'warn',
     )
   })
 
@@ -1051,28 +1055,28 @@ describe('AgentPanelRoot first-use experience', () => {
     useAgentPanelStore().enabled = true
     useRemoteConfigStore().acceptConfig(
       { 'Comfy.Agent.CrdtDebug': true },
-      false
+      false,
     )
     localStorage.setItem('Comfy.Agent.CrdtDebug.level', 'warn')
     const { unmount } = render(AgentPanelRoot, { global: { plugins: [i18n] } })
     await user.click(await screen.findByTestId('crdt-dev-panel-chip'))
     await user.selectOptions(
       screen.getByTestId('crdt-dev-panel-verbosity'),
-      'trace'
+      'trace',
     )
 
     await waitFor(() =>
       expect(reportError).toHaveBeenCalledWith(failure, {
         surface: 'agent',
         errorType: 'failure_saving_crdt_debug_level',
-        level: 'warning'
-      })
+        level: 'warning',
+      }),
     )
     expect(localStorage.getItem('Comfy.Agent.CrdtDebug.level')).toBe('trace')
     unmount()
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     expect(await screen.findByTestId('crdt-dev-panel-verbosity')).toHaveValue(
-      'trace'
+      'trace',
     )
   })
 
@@ -1085,8 +1089,8 @@ describe('AgentPanelRoot first-use experience', () => {
     vi.mocked(useFreeUsePlacement).mockReturnValueOnce(
       fromPartial({
         variant: ref('near-composer'),
-        reportNotice: reportFreeUseNotice
-      })
+        reportNotice: reportFreeUseNotice,
+      }),
     )
   }
 
@@ -1099,18 +1103,18 @@ describe('AgentPanelRoot first-use experience', () => {
 
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     await userEvent.click(
-      within(await freeUseNotice()).getByRole('button', { name: 'Dismiss' })
+      within(await freeUseNotice()).getByRole('button', { name: 'Dismiss' }),
     )
 
     expect(reportFreeUseNotice.mock.calls).toEqual([
       [{ action: 'shown', placement: 'near-composer' }],
-      [{ action: 'dismissed', placement: 'near-composer' }]
+      [{ action: 'dismissed', placement: 'near-composer' }],
     ])
   })
 
   it.for([
     { label: 'the grant is spent but paid credits remain', scoped: false },
-    { label: 'no scoped balance is reported at all', scoped: undefined }
+    { label: 'no scoped balance is reported at all', scoped: undefined },
   ])('says nothing about free turns when $label', async ({ scoped }) => {
     placeFundedFreeUseNotice()
     paywallAgentScopedHasFunds.value = scoped
@@ -1145,12 +1149,14 @@ describe('AgentPanelRoot first-use experience', () => {
     conversation.recordFailedSend(
       toTurnId('msg-failed'),
       'try again',
-      'Send failed'
+      'Send failed',
     )
     await screen.findByText('Send failed')
 
     await vi.waitFor(() =>
-      expect(screen.queryByRole('note', { name: 'Free use notice' })).toBeNull()
+      expect(
+        screen.queryByRole('note', { name: 'Free use notice' }),
+      ).toBeNull(),
     )
 
     conversation.resolvePaywalls()
@@ -1177,7 +1183,7 @@ describe('AgentPanelRoot onboarding', () => {
 
   beforeEach(() => {
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'workspace-a'
+      activeWorkspaceId: 'workspace-a',
     })
     localStorage.removeItem('Comfy.AgentPanel.onboarded')
     localStorage.removeItem(SCOPED_KEY)
@@ -1194,7 +1200,7 @@ describe('AgentPanelRoot onboarding', () => {
     Object.assign(consentStore, { accepted: true })
 
     expect(
-      await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' })
+      await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' }),
     ).toBeInTheDocument()
     expect(localStorage.getItem(SCOPED_KEY)).not.toBe('true')
   })
@@ -1212,18 +1218,18 @@ describe('AgentPanelRoot onboarding', () => {
     localStorage.setItem(SCOPED_KEY, 'true')
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     expect(
-      screen.queryByRole('dialog', { name: 'Meet your Comfy Agent' })
+      screen.queryByRole('dialog', { name: 'Meet your Comfy Agent' }),
     ).not.toBeInTheDocument()
     vi.mocked(useTelemetry()!.trackAgentOnboardingShown).mockClear()
 
     await userEvent.click(screen.getByRole('button', { name: 'Take the tour' }))
 
     expect(
-      await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' })
+      await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' }),
     ).toBeInTheDocument()
     expect(
       useTelemetry()!.trackAgentOnboardingShown,
-      'the mounted coach takes the transition; clearing storage would show the card without the shown event'
+      'the mounted coach takes the transition; clearing storage would show the card without the shown event',
     ).toHaveBeenCalledTimes(1)
   })
 
@@ -1232,39 +1238,39 @@ describe('AgentPanelRoot onboarding', () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.takeTour') })
+      screen.getByRole('button', { name: i18n.global.t('agent.takeTour') }),
     )
 
     const intro = await screen.findByRole('dialog', {
-      name: i18n.global.t('agent.coachTitle')
+      name: i18n.global.t('agent.coachTitle'),
     })
     await userEvent.click(
-      within(intro).getByRole('button', { name: i18n.global.t('g.next') })
+      within(intro).getByRole('button', { name: i18n.global.t('g.next') }),
     )
 
     const workflowStep = await screen.findByRole('dialog', {
-      name: i18n.global.t('agent.coachWorkflowTitle')
+      name: i18n.global.t('agent.coachWorkflowTitle'),
     })
     expect(workflowStep).toHaveTextContent(
-      i18n.global.t('agent.coachWorkflowBody')
+      i18n.global.t('agent.coachWorkflowBody'),
     )
     expect(screen.getByRole('textbox')).toBeInTheDocument()
     await userEvent.click(
       within(workflowStep).getByRole('button', {
-        name: i18n.global.t('g.next')
-      })
+        name: i18n.global.t('g.next'),
+      }),
     )
 
     const historyStep = await screen.findByRole('dialog', {
-      name: i18n.global.t('agent.coachHistoryTitle')
+      name: i18n.global.t('agent.coachHistoryTitle'),
     })
     expect(historyStep).toHaveTextContent(
-      i18n.global.t('agent.coachHistoryBody')
+      i18n.global.t('agent.coachHistoryBody'),
     )
     expect(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.showChatHistory')
-      })
+        name: i18n.global.t('agent.showChatHistory'),
+      }),
     ).toBeInTheDocument()
   })
 
@@ -1273,18 +1279,18 @@ describe('AgentPanelRoot onboarding', () => {
     canvasStore.linearMode = true
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     expect(
-      screen.queryByRole('dialog', { name: 'Meet your Comfy Agent' })
+      screen.queryByRole('dialog', { name: 'Meet your Comfy Agent' }),
     ).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Take the tour' }))
     expect(
       localStorage.getItem(SCOPED_KEY),
-      'no coach is mounted to take the transition, so the request persists'
+      'no coach is mounted to take the transition, so the request persists',
     ).not.toBe('true')
 
     canvasStore.linearMode = false
     expect(
-      await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' })
+      await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' }),
     ).toBeInTheDocument()
   })
 
@@ -1300,23 +1306,23 @@ describe('AgentPanelRoot onboarding', () => {
 
     canvasStore.linearMode = false
     expect(
-      await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' })
+      await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' }),
     ).toBeInTheDocument()
     expect(localStorage.getItem(SCOPED_KEY)).not.toBe('true')
   })
 
   it('reports a coach held back by another tour', async () => {
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'workspace-tour'
+      activeWorkspaceId: 'workspace-tour',
     })
     const firstRunHolds = ref(true)
     registerTour(
       'firstRun',
       () =>
         Promise.resolve([
-          { kind: 'spotlight', name: 'run', placement: 'center' }
+          { kind: 'spotlight', name: 'run', placement: 'center' },
         ]),
-      firstRunHolds
+      firstRunHolds,
     )
     const tourStore = useOnboardingTourStore()
     tourStore.replayTour('firstRun')
@@ -1325,10 +1331,10 @@ describe('AgentPanelRoot onboarding', () => {
       render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
       expect(
-        screen.queryByRole('dialog', { name: 'Meet your Comfy Agent' })
+        screen.queryByRole('dialog', { name: 'Meet your Comfy Agent' }),
       ).not.toBeInTheDocument()
       expect(
-        useTelemetry()!.trackAgentOnboardingNotShown
+        useTelemetry()!.trackAgentOnboardingNotShown,
       ).toHaveBeenCalledExactlyOnceWith({ reason: 'tour_active' })
     } finally {
       firstRunHolds.value = false
@@ -1337,42 +1343,42 @@ describe('AgentPanelRoot onboarding', () => {
 
   it('defers the coach while a global dialog is open, like the desktop sign-in confirm', async () => {
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'workspace-dialog'
+      activeWorkspaceId: 'workspace-dialog',
     })
     const dialogStore = useDialogStore()
     const dialog = dialogStore.showDialog({
-      component: defineComponent({})
+      component: defineComponent({}),
     })
 
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
     expect(
-      screen.queryByRole('dialog', { name: 'Meet your Comfy Agent' })
+      screen.queryByRole('dialog', { name: 'Meet your Comfy Agent' }),
     ).not.toBeInTheDocument()
     expect(
-      useTelemetry()!.trackAgentOnboardingNotShown
+      useTelemetry()!.trackAgentOnboardingNotShown,
     ).toHaveBeenCalledExactlyOnceWith({ reason: 'dialog_open' })
 
     dialogStore.closeDialog({ key: dialog.key })
     expect(
-      await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' })
+      await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' }),
     ).toBeInTheDocument()
   })
 
   it('stays quiet when App Mode pauses a coach that was already on screen', async () => {
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'workspace-interrupted'
+      activeWorkspaceId: 'workspace-interrupted',
     })
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     expect(
-      await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' })
+      await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' }),
     ).toBeInTheDocument()
 
     canvasStore.linearMode = true
     await vi.waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Meet your Comfy Agent' })
-      ).not.toBeInTheDocument()
+        screen.queryByRole('dialog', { name: 'Meet your Comfy Agent' }),
+      ).not.toBeInTheDocument(),
     )
 
     expect(useTelemetry()!.trackAgentOnboardingNotShown).not.toHaveBeenCalled()
@@ -1385,36 +1391,36 @@ describe('AgentPanelRoot onboarding', () => {
     expect(useTelemetry()!.trackAgentOnboardingNotShown).not.toHaveBeenCalled()
 
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'workspace-late'
+      activeWorkspaceId: 'workspace-late',
     })
 
     await vi.waitFor(() =>
       expect(
-        useTelemetry()!.trackAgentOnboardingNotShown
-      ).toHaveBeenCalledExactlyOnceWith({ reason: 'app_mode' })
+        useTelemetry()!.trackAgentOnboardingNotShown,
+      ).toHaveBeenCalledExactlyOnceWith({ reason: 'app_mode' }),
     )
   })
 
   it('reports a deferral once however often the panel remounts', async () => {
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'workspace-remount'
+      activeWorkspaceId: 'workspace-remount',
     })
     canvasStore.linearMode = true
     render(AgentPanelRoot, { global: { plugins: [i18n] } }).unmount()
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
     expect(
-      useTelemetry()!.trackAgentOnboardingNotShown
+      useTelemetry()!.trackAgentOnboardingNotShown,
     ).toHaveBeenCalledExactlyOnceWith({ reason: 'app_mode' })
   })
 
   it('says nothing about App Mode to a user who already finished the tour', async () => {
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'workspace-seen'
+      activeWorkspaceId: 'workspace-seen',
     })
     localStorage.setItem(
       'Comfy.AgentPanel.onboarded.account-a.workspace-seen',
-      'true'
+      'true',
     )
     canvasStore.linearMode = true
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -1429,28 +1435,28 @@ describe('AgentPanelRoot onboarding', () => {
       {
         title: 'Meet your Comfy Agent',
         description:
-          'Describe your ideas, ask it to build and run workflows. It sees your canvas and files.'
+          'Describe your ideas, ask it to build and run workflows. It sees your canvas and files.',
       },
       {
         title: 'The agent edits one workflow at a time',
         description:
-          "Each workflow tab has its own chats. Switching tabs switches to that tab's chat."
+          "Each workflow tab has its own chats. Switching tabs switches to that tab's chat.",
       },
       {
         title: 'Pick up where you left off',
         description:
-          'Previous chats are saved here. Open one to review it or continue working with the agent.'
-      }
+          'Previous chats are saved here. Open one to review it or continue working with the agent.',
+      },
     ].entries()) {
       const dialog = await screen.findByRole('dialog', { name: title })
       expect(dialog).toHaveAccessibleDescription(description)
       await waitFor(() =>
-        expect(within(dialog).getByText(`${index + 1} of 3`)).toBeVisible()
+        expect(within(dialog).getByText(`${index + 1} of 3`)).toBeVisible(),
       )
       await userEvent.click(
         within(dialog).getByRole('button', {
-          name: index === 2 ? 'Done' : 'Next'
-        })
+          name: index === 2 ? 'Done' : 'Next',
+        }),
       )
     }
 
@@ -1512,21 +1518,21 @@ describe('AgentPanelRoot paywall actions', () => {
       role: 'assistant',
       parts: [{ type: 'paywall' }],
       streaming: false,
-      thinking: false
+      thinking: false,
     })
 
     await userEvent.click(await findInlinePaywallButton('Upgrade plan'))
     expect(openAccountPrecondition).toHaveBeenCalledExactlyOnceWith(
       'subscription',
-      { source: 'agent_paywall' }
+      { source: 'agent_paywall' },
     )
 
     await userEvent.click(
-      inlinePaywall().getByRole('button', { name: 'Add credits' })
+      inlinePaywall().getByRole('button', { name: 'Add credits' }),
     )
     expect(openAccountPrecondition.mock.calls).toEqual([
       ['subscription', { source: 'agent_paywall' }],
-      ['credits', { source: 'agent_paywall' }]
+      ['credits', { source: 'agent_paywall' }],
     ])
   })
 
@@ -1538,14 +1544,14 @@ describe('AgentPanelRoot paywall actions', () => {
       role: 'assistant',
       parts: [{ type: 'paywall' }],
       streaming: false,
-      thinking: false
+      thinking: false,
     })
 
     await userEvent.click(await findInlinePaywallButton('Subscribe'))
 
     expect(openAccountPrecondition).toHaveBeenCalledExactlyOnceWith(
       'subscription',
-      { source: 'agent_paywall' }
+      { source: 'agent_paywall' },
     )
   })
 
@@ -1554,7 +1560,7 @@ describe('AgentPanelRoot paywall actions', () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     useAgentConversationStore().recordPaywall(
       toTurnId('msg-paywall'),
-      'continue'
+      'continue',
     )
 
     expect(await findInlinePaywallButton('Subscribe')).toBeInTheDocument()
@@ -1562,7 +1568,7 @@ describe('AgentPanelRoot paywall actions', () => {
     paywallHasFunds.value = true
 
     await vi.waitFor(() =>
-      expect(queryInlinePaywallText('Out of credits')).not.toBeInTheDocument()
+      expect(queryInlinePaywallText('Out of credits')).not.toBeInTheDocument(),
     )
   })
 
@@ -1571,7 +1577,7 @@ describe('AgentPanelRoot paywall actions', () => {
     const panel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
     useAgentConversationStore().recordPaywall(
       toTurnId('msg-paywall'),
-      'continue'
+      'continue',
     )
     expect(await findInlinePaywallButton('Subscribe')).toBeInTheDocument()
 
@@ -1580,7 +1586,7 @@ describe('AgentPanelRoot paywall actions', () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
     await vi.waitFor(() =>
-      expect(queryInlinePaywallText('Out of credits')).not.toBeInTheDocument()
+      expect(queryInlinePaywallText('Out of credits')).not.toBeInTheDocument(),
     )
   })
 
@@ -1592,7 +1598,7 @@ describe('AgentPanelRoot paywall actions', () => {
 
     useAgentConversationStore().recordPaywall(
       toTurnId('msg-paywall'),
-      'render one more frame'
+      'render one more frame',
     )
 
     expect(await findInlinePaywallButton('Subscribe')).toBeInTheDocument()
@@ -1603,13 +1609,13 @@ describe('AgentPanelRoot paywall actions', () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     useAgentConversationStore().recordPaywall(
       toTurnId('msg-paywall'),
-      'continue'
+      'continue',
     )
     expect(await findInlinePaywallButton('Subscribe')).toBeInTheDocument()
 
     paywallHasFunds.value = true
     await vi.waitFor(() =>
-      expect(queryInlinePaywallButton('Subscribe')).not.toBeInTheDocument()
+      expect(queryInlinePaywallButton('Subscribe')).not.toBeInTheDocument(),
     )
 
     paywallHasFunds.value = null
@@ -1622,13 +1628,13 @@ describe('AgentPanelRoot paywall actions', () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     useAgentConversationStore().recordPaywall(
       toTurnId('msg-paywall'),
-      'continue'
+      'continue',
     )
     expect(await findInlinePaywallButton('Subscribe')).toBeInTheDocument()
 
     paywallHasFunds.value = true
     await vi.waitFor(() =>
-      expect(queryInlinePaywallButton('Subscribe')).not.toBeInTheDocument()
+      expect(queryInlinePaywallButton('Subscribe')).not.toBeInTheDocument(),
     )
 
     paywallHasFunds.value = false
@@ -1637,12 +1643,12 @@ describe('AgentPanelRoot paywall actions', () => {
 
     useAgentConversationStore().recordPaywall(
       toTurnId('msg-paywall-2'),
-      'try again'
+      'try again',
     )
     await vi.waitFor(() =>
       expect(
-        inlinePaywall().getByRole('button', { name: 'Subscribe' })
-      ).toBeInTheDocument()
+        inlinePaywall().getByRole('button', { name: 'Subscribe' }),
+      ).toBeInTheDocument(),
     )
   })
 
@@ -1656,15 +1662,15 @@ describe('AgentPanelRoot paywall actions', () => {
       role: 'assistant',
       parts: [{ type: 'paywall' }],
       streaming: false,
-      thinking: false
+      thinking: false,
     })
 
     await screen.findByText(
-      'This workspace has used all its credits. Ask your workspace owner to add more.'
+      'This workspace has used all its credits. Ask your workspace owner to add more.',
     )
     expect(queryInlinePaywallButton('Add credits')).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: /upgrade|subscribe/i })
+      screen.queryByRole('button', { name: /upgrade|subscribe/i }),
     ).not.toBeInTheDocument()
   })
 
@@ -1678,14 +1684,14 @@ describe('AgentPanelRoot paywall actions', () => {
         role: 'assistant',
         parts: [{ type: 'paywall' }],
         streaming: false,
-        thinking: false
+        thinking: false,
       })
 
       expect(await findInlinePaywallButton('Add credits')).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: /upgrade|subscribe/i })
+        screen.queryByRole('button', { name: /upgrade|subscribe/i }),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('keeps Add credits but hides Upgrade when self-serve subscription is unavailable', async () => {
@@ -1696,12 +1702,12 @@ describe('AgentPanelRoot paywall actions', () => {
       role: 'assistant',
       parts: [{ type: 'paywall' }],
       streaming: false,
-      thinking: false
+      thinking: false,
     })
 
     expect(await findInlinePaywallButton('Add credits')).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: /upgrade|subscribe/i })
+      screen.queryByRole('button', { name: /upgrade|subscribe/i }),
     ).not.toBeInTheDocument()
   })
 
@@ -1715,12 +1721,12 @@ describe('AgentPanelRoot paywall actions', () => {
       role: 'assistant',
       parts: [{ type: 'paywall' }],
       streaming: false,
-      thinking: false
+      thinking: false,
     })
 
     expect(await findInlinePaywallButton('Add credits')).toBeInTheDocument()
     expect(
-      await screen.findByTestId('agent-paywall-plan-note')
+      await screen.findByTestId('agent-paywall-plan-note'),
     ).toHaveTextContent("Buying credits doesn't start a Cloud plan.")
   })
 
@@ -1731,7 +1737,7 @@ describe('AgentPanelRoot paywall actions', () => {
       role: 'assistant',
       parts: [{ type: 'paywall' }],
       streaming: false,
-      thinking: false
+      thinking: false,
     })
 
     expect(await findInlinePaywallButton('Add credits')).toBeInTheDocument()
@@ -1746,7 +1752,7 @@ describe('AgentPanelRoot paywall actions', () => {
       role: 'assistant',
       parts: [{ type: 'paywall' }],
       streaming: false,
-      thinking: false
+      thinking: false,
     })
 
     expect(await findInlinePaywallButton('Subscribe')).toBeInTheDocument()
@@ -1762,17 +1768,17 @@ describe('AgentPanelRoot paywall actions', () => {
       role: 'assistant',
       parts: [{ type: 'paywall' }],
       streaming: false,
-      thinking: false
+      thinking: false,
     })
 
     expect(
       await findInlinePaywallText(
-        'This workspace is billed through your Comfy account team. Contact them to add credits.'
-      )
+        'This workspace is billed through your Comfy account team. Contact them to add credits.',
+      ),
     ).toBeInTheDocument()
     expect(queryInlinePaywallButton('Add credits')).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: /upgrade|subscribe/i })
+      screen.queryByRole('button', { name: /upgrade|subscribe/i }),
     ).not.toBeInTheDocument()
   })
 
@@ -1783,15 +1789,15 @@ describe('AgentPanelRoot paywall actions', () => {
       role: 'assistant',
       parts: [{ type: 'paywall' }],
       streaming: false,
-      thinking: false
+      thinking: false,
     })
 
     expect(await screen.findByText('Out of credits')).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: /add credits|upgrade|subscribe/i })
+      screen.queryByRole('button', { name: /add credits|upgrade|subscribe/i }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByText(/billed through your Comfy account team/i)
+      screen.queryByText(/billed through your Comfy account team/i),
     ).not.toBeInTheDocument()
   }
 
@@ -1844,8 +1850,8 @@ describe('AgentPanelRoot paywall telemetry', () => {
         canSubscribeSelfServe,
         isReady: capabilityReadSettled,
         hasResolvedCapabilities,
-        snapshotAuthoritative
-      })
+        snapshotAuthoritative,
+      }),
     )
     vi.mocked(useWorkspaceUI).mockReturnValue(fromPartial({ workspaceRole }))
     vi.mocked(useBillingContext).mockReturnValue(
@@ -1857,8 +1863,8 @@ describe('AgentPanelRoot paywall telemetry', () => {
         isInitialized: computed(() => true),
         subscriptionState: computed(() => 'active' as const),
         balance: computed(() => null),
-        fetchStatus: vi.fn().mockResolvedValue(undefined)
-      })
+        fetchStatus: vi.fn().mockResolvedValue(undefined),
+      }),
     )
   })
 
@@ -1868,7 +1874,7 @@ describe('AgentPanelRoot paywall telemetry', () => {
       role: 'assistant',
       parts: [{ type: 'paywall' }],
       streaming: false,
-      thinking: false
+      thinking: false,
     })
   }
 
@@ -1878,29 +1884,29 @@ describe('AgentPanelRoot paywall telemetry', () => {
       topUp: true,
       selfServe: true,
       role: 'owner' as const,
-      reason: 'no_funds'
+      reason: 'no_funds',
     },
     {
       name: 'an owner who must subscribe first',
       topUp: false,
       selfServe: true,
       role: 'owner' as const,
-      reason: 'subscription_inactive'
+      reason: 'subscription_inactive',
     },
     {
       name: 'a member without billing permissions',
       topUp: false,
       selfServe: false,
       role: 'member' as const,
-      reason: 'member_cannot_pay'
+      reason: 'member_cannot_pay',
     },
     {
       name: 'a sales-managed workspace',
       topUp: false,
       selfServe: false,
       role: 'owner' as const,
-      reason: 'sales_managed'
-    }
+      reason: 'sales_managed',
+    },
   ])(
     'reports the paywall shown to $name as $reason',
     async ({ topUp, selfServe, role, reason }) => {
@@ -1914,10 +1920,10 @@ describe('AgentPanelRoot paywall telemetry', () => {
       await waitFor(() =>
         expect(useTelemetry()!.trackAgentPaywallShown).toHaveBeenCalledWith({
           reason,
-          surface: 'refused_send'
-        })
+          surface: 'refused_send',
+        }),
       )
-    }
+    },
   )
 
   it('does not report a paywall that was never shown', async () => {
@@ -1931,7 +1937,7 @@ describe('AgentPanelRoot paywall telemetry', () => {
     const panel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
     showPaywall()
     await waitFor(() =>
-      expect(useTelemetry()!.trackAgentPaywallShown).toHaveBeenCalledTimes(1)
+      expect(useTelemetry()!.trackAgentPaywallShown).toHaveBeenCalledTimes(1),
     )
 
     panel.unmount()
@@ -1946,7 +1952,7 @@ describe('AgentPanelRoot paywall telemetry', () => {
     const panel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
     showPaywall('msg-paywall-1')
     await waitFor(() =>
-      expect(useTelemetry()!.trackAgentPaywallShown).toHaveBeenCalledTimes(1)
+      expect(useTelemetry()!.trackAgentPaywallShown).toHaveBeenCalledTimes(1),
     )
 
     panel.unmount()
@@ -1955,7 +1961,7 @@ describe('AgentPanelRoot paywall telemetry', () => {
     showPaywall('msg-paywall-2')
 
     await waitFor(() =>
-      expect(useTelemetry()!.trackAgentPaywallShown).toHaveBeenCalledTimes(2)
+      expect(useTelemetry()!.trackAgentPaywallShown).toHaveBeenCalledTimes(2),
     )
   })
 
@@ -1963,7 +1969,7 @@ describe('AgentPanelRoot paywall telemetry', () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     showPaywall()
     await waitFor(() =>
-      expect(useTelemetry()!.trackAgentPaywallShown).toHaveBeenCalledTimes(1)
+      expect(useTelemetry()!.trackAgentPaywallShown).toHaveBeenCalledTimes(1),
     )
 
     tier.value = 'PRO'
@@ -1981,13 +1987,13 @@ describe('AgentPanelRoot paywall telemetry', () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     showPaywall('msg-paywall-1')
     await waitFor(() =>
-      expect(useTelemetry()!.trackAgentPaywallShown).toHaveBeenCalledTimes(1)
+      expect(useTelemetry()!.trackAgentPaywallShown).toHaveBeenCalledTimes(1),
     )
 
     showPaywall('msg-paywall-2')
 
     await waitFor(() =>
-      expect(useTelemetry()!.trackAgentPaywallShown).toHaveBeenCalledTimes(2)
+      expect(useTelemetry()!.trackAgentPaywallShown).toHaveBeenCalledTimes(2),
     )
   })
 
@@ -2009,11 +2015,11 @@ describe('AgentPanelRoot paywall telemetry', () => {
 
     await waitFor(() =>
       expect(
-        useTelemetry()!.trackAgentPaywallShown
+        useTelemetry()!.trackAgentPaywallShown,
       ).toHaveBeenCalledExactlyOnceWith({
         reason: 'subscription_inactive',
-        surface: 'refused_send'
-      })
+        surface: 'refused_send',
+      }),
     )
   })
 
@@ -2038,11 +2044,11 @@ describe('AgentPanelRoot paywall telemetry', () => {
 
     await waitFor(() =>
       expect(
-        useTelemetry()!.trackAgentPaywallShown
+        useTelemetry()!.trackAgentPaywallShown,
       ).toHaveBeenCalledExactlyOnceWith({
         reason: 'subscription_inactive',
-        surface: 'refused_send'
-      })
+        surface: 'refused_send',
+      }),
     )
   })
 
@@ -2058,11 +2064,11 @@ describe('AgentPanelRoot paywall telemetry', () => {
 
     await waitFor(() =>
       expect(
-        useTelemetry()!.trackAgentPaywallShown
+        useTelemetry()!.trackAgentPaywallShown,
       ).toHaveBeenCalledExactlyOnceWith({
         reason: 'unknown',
-        surface: 'refused_send'
-      })
+        surface: 'refused_send',
+      }),
     )
   })
 
@@ -2077,17 +2083,17 @@ describe('AgentPanelRoot paywall telemetry', () => {
 
     await waitFor(() =>
       expect(
-        useTelemetry()!.trackAgentPaywallShown
+        useTelemetry()!.trackAgentPaywallShown,
       ).toHaveBeenCalledExactlyOnceWith({
         reason: 'unknown',
-        surface: 'refused_send'
-      })
+        surface: 'refused_send',
+      }),
     )
   })
 
   it.for([
     { button: 'Add credits', cta: 'add_credits' },
-    { button: 'Upgrade plan', cta: 'upgrade' }
+    { button: 'Upgrade plan', cta: 'upgrade' },
   ])('reports the $button CTA as $cta', async ({ button, cta }) => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     showPaywall()
@@ -2095,7 +2101,7 @@ describe('AgentPanelRoot paywall telemetry', () => {
     await userEvent.click(await screen.findByRole('button', { name: button }))
 
     expect(
-      useTelemetry()!.trackAgentPaywallCtaClicked
+      useTelemetry()!.trackAgentPaywallCtaClicked,
     ).toHaveBeenCalledExactlyOnceWith({ cta, surface: 'refused_send' })
   })
 
@@ -2105,14 +2111,14 @@ describe('AgentPanelRoot paywall telemetry', () => {
     showPaywall()
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Subscribe' })
+      await screen.findByRole('button', { name: 'Subscribe' }),
     )
 
     expect(
-      useTelemetry()!.trackAgentPaywallCtaClicked
+      useTelemetry()!.trackAgentPaywallCtaClicked,
     ).toHaveBeenCalledExactlyOnceWith({
       cta: 'subscribe',
-      surface: 'refused_send'
+      surface: 'refused_send',
     })
   })
 
@@ -2121,11 +2127,11 @@ describe('AgentPanelRoot paywall telemetry', () => {
     showPaywall()
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Add credits' })
+      await screen.findByRole('button', { name: 'Add credits' }),
     )
 
     expect(
-      useTelemetry()!.trackAddApiCreditButtonClicked
+      useTelemetry()!.trackAddApiCreditButtonClicked,
     ).toHaveBeenCalledExactlyOnceWith({ source: 'agent_paywall' })
   })
 
@@ -2135,17 +2141,17 @@ describe('AgentPanelRoot paywall telemetry', () => {
     showPaywall()
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Subscribe' })
+      await screen.findByRole('button', { name: 'Subscribe' }),
     )
 
     expect(
-      useTelemetry()!.trackAddApiCreditButtonClicked
+      useTelemetry()!.trackAddApiCreditButtonClicked,
     ).not.toHaveBeenCalled()
   })
 
   it.for([
     { button: 'Subscribe', canSubscriberTopUp: false },
-    { button: 'Upgrade plan', canSubscriberTopUp: true }
+    { button: 'Upgrade plan', canSubscriberTopUp: true },
   ])(
     'carries agent_paywall to the subscribe event from the $button CTA',
     async ({ button, canSubscriberTopUp }) => {
@@ -2157,9 +2163,9 @@ describe('AgentPanelRoot paywall telemetry', () => {
 
       expect(useTelemetry()!.trackSubscription).toHaveBeenCalledExactlyOnceWith(
         'subscribe_clicked',
-        { current_tier: 'standard', reason: 'agent_paywall' }
+        { current_tier: 'standard', reason: 'agent_paywall' },
       )
-    }
+    },
   )
 
   it('does not report a subscribe click for the add-credits CTA', async () => {
@@ -2167,7 +2173,7 @@ describe('AgentPanelRoot paywall telemetry', () => {
     showPaywall()
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Add credits' })
+      await screen.findByRole('button', { name: 'Add credits' }),
     )
 
     expect(useTelemetry()!.trackSubscription).not.toHaveBeenCalled()
@@ -2182,7 +2188,7 @@ describe('AgentPanelRoot Agent credit transition notice', () => {
     if (scopedHasFunds === undefined) return
     useAgentPanelStore().observeAgentScopedFunds(
       useBillingIdentity().value,
-      scopedHasFunds
+      scopedHasFunds,
     )
   }
 
@@ -2199,29 +2205,29 @@ describe('AgentPanelRoot Agent credit transition notice', () => {
     observeAgentScopedFunds(false)
 
     expect(await screen.findByTestId(NOTICE)).toHaveTextContent(
-      i18n.global.t('agent.creditTransitionNotice')
+      i18n.global.t('agent.creditTransitionNotice'),
     )
     expect(
-      telemetry.trackAgentCreditTransitionNotice
+      telemetry.trackAgentCreditTransitionNotice,
     ).toHaveBeenCalledExactlyOnceWith({ action: 'shown' })
   })
 
   it('removes the first-chat offer when the scoped grant is exhausted', async () => {
     vi.mocked(useFreeUsePlacement).mockReturnValueOnce(
-      fromPartial({ variant: ref('near-composer') })
+      fromPartial({ variant: ref('near-composer') }),
     )
     paywallAgentScopedHasFundsAuthoritative.value = true
     observeAgentScopedFunds(true)
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     expect(
-      await screen.findByRole('note', { name: 'Free use notice' })
+      await screen.findByRole('note', { name: 'Free use notice' }),
     ).toBeInTheDocument()
 
     observeAgentScopedFunds(false)
     await screen.findByTestId(NOTICE)
 
     expect(
-      screen.queryByRole('note', { name: 'Free use notice' })
+      screen.queryByRole('note', { name: 'Free use notice' }),
     ).not.toBeInTheDocument()
   })
 
@@ -2237,7 +2243,7 @@ describe('AgentPanelRoot Agent credit transition notice', () => {
     await screen.findByTestId(NOTICE)
 
     expect(
-      telemetry.trackAgentCreditTransitionNotice
+      telemetry.trackAgentCreditTransitionNotice,
     ).toHaveBeenCalledExactlyOnceWith({ action: 'shown' })
   })
 
@@ -2255,13 +2261,13 @@ describe('AgentPanelRoot Agent credit transition notice', () => {
     await screen.findByTestId(NOTICE)
 
     expect(
-      telemetry.trackAgentCreditTransitionNotice
+      telemetry.trackAgentCreditTransitionNotice,
     ).toHaveBeenCalledExactlyOnceWith({ action: 'shown' })
   })
 
   it.for([
     { label: 'workspace credits remain', agentHasFunds: true },
-    { label: 'no workspace credits remain', agentHasFunds: false }
+    { label: 'no workspace credits remain', agentHasFunds: false },
   ])(
     'explains paid use without inferring a transition when the first scoped-balance read is false and $label',
     async ({ agentHasFunds }) => {
@@ -2280,15 +2286,15 @@ describe('AgentPanelRoot Agent credit transition notice', () => {
 
       expect(screen.queryByTestId(NOTICE)).not.toBeInTheDocument()
       expect(
-        screen.getByRole('note', { name: 'Agent cost notice' })
+        screen.getByRole('note', { name: 'Agent cost notice' }),
       ).toHaveTextContent('Comfy Agent uses your workspace credits')
-    }
+    },
   )
 
   it('preserves the last defined scoped balance across an omitted read and panel remount', async () => {
     observeAgentScopedFunds(true)
     const firstPanel = render(AgentPanelRoot, {
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     await screen.findByRole('textbox')
     firstPanel.unmount()
@@ -2352,7 +2358,7 @@ describe('AgentPanelRoot Agent credit transition notice', () => {
     paywallHasFunds.value = false
 
     expect(
-      await screen.findByTestId('agent-credits-exhausted-paywall')
+      await screen.findByTestId('agent-credits-exhausted-paywall'),
     ).toBeInTheDocument()
     expect(screen.queryByTestId(NOTICE)).not.toBeInTheDocument()
 
@@ -2375,7 +2381,7 @@ describe('AgentPanelRoot Agent credit transition notice', () => {
 
     expect(telemetry.trackAgentCreditTransitionNotice.mock.calls).toEqual([
       [{ action: 'shown' }],
-      [{ action: 'shown' }]
+      [{ action: 'shown' }],
     ])
   })
 
@@ -2388,8 +2394,8 @@ describe('AgentPanelRoot Agent credit transition notice', () => {
 
     await userEvent.click(
       within(notice).getByRole('button', {
-        name: i18n.global.t('agent.dismiss')
-      })
+        name: i18n.global.t('agent.dismiss'),
+      }),
     )
     expect(screen.queryByTestId(NOTICE)).not.toBeInTheDocument()
 
@@ -2401,7 +2407,7 @@ describe('AgentPanelRoot Agent credit transition notice', () => {
     expect(telemetry.trackAgentCreditTransitionNotice.mock.calls).toEqual([
       [{ action: 'shown' }],
       [{ action: 'dismissed' }],
-      [{ action: 'shown' }]
+      [{ action: 'shown' }],
     ])
   })
 })
@@ -2422,20 +2428,20 @@ describe('AgentPanelRoot low free allowance notice', () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
     expect(await screen.findByTestId(NOTICE)).toHaveTextContent(
-      i18n.global.t('agent.lowAllowanceNotice')
+      i18n.global.t('agent.lowAllowanceNotice'),
     )
   })
 
   it('replaces the first-chat offer while the warning shows', async () => {
     vi.mocked(useFreeUsePlacement).mockReturnValueOnce(
-      fromPartial({ variant: ref('near-composer') })
+      fromPartial({ variant: ref('near-composer') }),
     )
     holdFreeAllowance(12)
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     await screen.findByTestId(NOTICE)
 
     expect(
-      screen.queryByRole('note', { name: 'Free use notice' })
+      screen.queryByRole('note', { name: 'Free use notice' }),
     ).not.toBeInTheDocument()
   })
 
@@ -2444,9 +2450,9 @@ describe('AgentPanelRoot low free allowance notice', () => {
     {
       label: 'the amount is not reported',
       cents: undefined,
-      sharedFunds: false
+      sharedFunds: false,
     },
-    { label: 'shared credits back the Agent', cents: 12, sharedFunds: true }
+    { label: 'shared credits back the Agent', cents: 12, sharedFunds: true },
   ])('stays hidden when $label', async ({ cents, sharedFunds }) => {
     holdFreeAllowance(cents)
     paywallHasFunds.value = sharedFunds
@@ -2462,16 +2468,16 @@ describe('AgentPanelRoot low free allowance notice', () => {
 
     await userEvent.click(
       within(await screen.findByTestId(NOTICE)).getByRole('button', {
-        name: i18n.global.t('agent.paywall.addCredits')
-      })
+        name: i18n.global.t('agent.paywall.addCredits'),
+      }),
     )
 
     expect(openAccountPrecondition).toHaveBeenCalledWith('credits', {
-      source: 'agent_paywall'
+      source: 'agent_paywall',
     })
     expect(telemetry.trackAgentPaywallCtaClicked).toHaveBeenCalledWith({
       cta: 'add_credits',
-      surface: 'low_allowance'
+      surface: 'low_allowance',
     })
   })
 
@@ -2483,10 +2489,10 @@ describe('AgentPanelRoot low free allowance notice', () => {
 
     const notice = await screen.findByTestId(NOTICE)
     expect(notice).toHaveTextContent(
-      i18n.global.t('agent.lowAllowanceNoticeMember')
+      i18n.global.t('agent.lowAllowanceNoticeMember'),
     )
     expect(
-      within(notice).queryByRole('button', { name: 'Add credits' })
+      within(notice).queryByRole('button', { name: 'Add credits' }),
     ).toBeNull()
   })
 
@@ -2498,12 +2504,12 @@ describe('AgentPanelRoot low free allowance notice', () => {
 
     await userEvent.click(
       within(await screen.findByTestId(NOTICE)).getByRole('button', {
-        name: i18n.global.t('agent.paywall.subscribe')
-      })
+        name: i18n.global.t('agent.paywall.subscribe'),
+      }),
     )
 
     expect(openAccountPrecondition).toHaveBeenCalledWith('subscription', {
-      source: 'agent_paywall'
+      source: 'agent_paywall',
     })
   })
 
@@ -2512,8 +2518,8 @@ describe('AgentPanelRoot low free allowance notice', () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     await userEvent.click(
       within(await screen.findByTestId(NOTICE)).getByRole('button', {
-        name: 'Dismiss'
-      })
+        name: 'Dismiss',
+      }),
     )
 
     paywallAgentScopedBalanceCents.value = 60
@@ -2529,8 +2535,8 @@ describe('AgentPanelRoot low free allowance notice', () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     await userEvent.click(
       within(await screen.findByTestId(NOTICE)).getByRole('button', {
-        name: 'Dismiss'
-      })
+        name: 'Dismiss',
+      }),
     )
 
     expect(screen.queryByTestId(NOTICE)).toBeNull()
@@ -2541,8 +2547,8 @@ describe('AgentPanelRoot low free allowance notice', () => {
     const panel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
     await userEvent.click(
       within(await screen.findByTestId(NOTICE)).getByRole('button', {
-        name: 'Dismiss'
-      })
+        name: 'Dismiss',
+      }),
     )
 
     panel.unmount()
@@ -2557,7 +2563,7 @@ describe('AgentPanelRoot low free allowance notice', () => {
     async function dismissNotice() {
       const notice = await screen.findByTestId(NOTICE)
       await userEvent.click(
-        within(notice).getByRole('button', { name: 'Dismiss' })
+        within(notice).getByRole('button', { name: 'Dismiss' }),
       )
     }
 
@@ -2598,7 +2604,7 @@ describe('AgentPanelRoot low free allowance notice', () => {
 
     expect(telemetry.trackAgentPaywallShown.mock.calls).toEqual([
       [{ reason: 'no_funds', surface: 'low_allowance' }],
-      [{ reason: 'no_funds', surface: 'low_allowance' }]
+      [{ reason: 'no_funds', surface: 'low_allowance' }],
     ])
   })
 })
@@ -2616,12 +2622,12 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
   it.for([
     {
       subscription: null,
-      effectiveFunds: true
+      effectiveFunds: true,
     },
     {
       subscription: 'STANDARD' as const,
-      effectiveFunds: true
-    }
+      effectiveFunds: true,
+    },
   ])(
     'stays hidden for subscription=$subscription with effective funds',
     async ({ subscription, effectiveFunds }) => {
@@ -2632,20 +2638,20 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
       await screen.findByRole('textbox')
 
       expect(screen.queryByTestId(STANDING)).not.toBeInTheDocument()
-    }
+    },
   )
 
   it.for([
     {
       subscription: null,
       isActive: false,
-      effectiveFunds: false
+      effectiveFunds: false,
     },
     {
       subscription: 'STANDARD' as const,
       isActive: true,
-      effectiveFunds: false
-    }
+      effectiveFunds: false,
+    },
   ])(
     'shows for subscription=$subscription without effective funds',
     async ({ subscription, isActive, effectiveFunds }) => {
@@ -2656,7 +2662,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
       activateThread()
 
       expect(await screen.findByTestId(STANDING)).toBeInTheDocument()
-    }
+    },
   )
 
   it('shows an upgrade path when the workspace is out of credits, with no refusal first', async () => {
@@ -2667,7 +2673,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     const card = await screen.findByTestId(STANDING)
 
     expect(
-      within(card).getByRole('button', { name: 'Add credits' })
+      within(card).getByRole('button', { name: 'Add credits' }),
     ).toBeInTheDocument()
   })
 
@@ -2680,7 +2686,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
         if (threadListRoute.test(url)) return json(200, agentThreadList())
         messageBodies.push(JSON.parse(String(init?.body)))
         return json(202, { thread_id: 'th-1', message_id: 'm-1' })
-      }
+      },
     )
     paywallHasFunds.value = false
     workflowStore.activeWorkflow = addTab('workflows/current.json')
@@ -2723,14 +2729,14 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
   it('releases an admitted-turn funds recheck when billing identity changes', async () => {
     const accountId = ref('account-a')
     useCurrentUser().resolvedUserInfo = computed(() => ({
-      id: accountId.value
+      id: accountId.value,
     }))
     let releaseRefresh = () => {}
     paywallBilling.fetchStatus.mockImplementationOnce(
       () =>
         new Promise<void>((resolve) => {
           releaseRefresh = resolve
-        })
+        }),
     )
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
       if (threadListRoute.test(String(input)))
@@ -2743,7 +2749,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
 
     await sendFromComposer('continue anyway')
     await waitFor(() =>
-      expect(paywallBilling.fetchStatus).toHaveBeenCalledOnce()
+      expect(paywallBilling.fetchStatus).toHaveBeenCalledOnce(),
     )
     expect(screen.queryByTestId(STANDING)).not.toBeInTheDocument()
 
@@ -2771,7 +2777,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
 
     await sendFromComposer('continue anyway')
     await waitFor(() =>
-      expect(paywallBilling.fetchStatus).toHaveBeenCalledOnce()
+      expect(paywallBilling.fetchStatus).toHaveBeenCalledOnce(),
     )
     await setImmediate()
     expect(screen.queryByTestId(STANDING)).not.toBeInTheDocument()
@@ -2789,8 +2795,8 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     await waitFor(() =>
       expect(telemetry.trackAgentPaywallShown).toHaveBeenCalledExactlyOnceWith({
         reason: 'no_funds',
-        surface: 'credits_exhausted'
-      })
+        surface: 'credits_exhausted',
+      }),
     )
   })
 
@@ -2801,17 +2807,17 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     const card = await screen.findByTestId(STANDING)
 
     await userEvent.click(
-      within(card).getByRole('button', { name: 'Add credits' })
+      within(card).getByRole('button', { name: 'Add credits' }),
     )
 
     expect(
-      telemetry.trackAgentPaywallCtaClicked
+      telemetry.trackAgentPaywallCtaClicked,
     ).toHaveBeenCalledExactlyOnceWith({
       cta: 'add_credits',
-      surface: 'credits_exhausted'
+      surface: 'credits_exhausted',
     })
     expect(openAccountPrecondition).toHaveBeenCalledExactlyOnceWith('credits', {
-      source: 'agent_paywall'
+      source: 'agent_paywall',
     })
   })
 
@@ -2840,8 +2846,8 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     await waitFor(() =>
       expect(telemetry.trackAgentPaywallShown).toHaveBeenCalledExactlyOnceWith({
         reason: 'no_funds',
-        surface: 'credits_exhausted'
-      })
+        surface: 'credits_exhausted',
+      }),
     )
   })
 
@@ -2855,10 +2861,10 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
       id: toTurnId('msg-agent-opening'),
       role: 'assistant',
       parts: [
-        { type: 'text', text: 'Want me to wire that up?', state: 'done' }
+        { type: 'text', text: 'Want me to wire that up?', state: 'done' },
       ],
       streaming: false,
-      thinking: false
+      thinking: false,
     })
     await nextTick()
 
@@ -2885,7 +2891,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     useAgentConversationStore().recordFailedSend(
       toTurnId('msg-failed-first'),
       'Build a red fox workflow',
-      'Something went wrong'
+      'Something went wrong',
     )
 
     expect(await screen.findByTestId(STANDING)).toBeInTheDocument()
@@ -2948,7 +2954,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
       await screen.findByRole('textbox')
 
       expect(screen.queryByTestId(STANDING)).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('stays hidden while the billing read has not answered', async () => {
@@ -3004,11 +3010,11 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
 
     useAgentConversationStore().recordPaywall(
       toTurnId('msg-paywall'),
-      'continue'
+      'continue',
     )
 
     await waitFor(() =>
-      expect(screen.queryByTestId(STANDING)).not.toBeInTheDocument()
+      expect(screen.queryByTestId(STANDING)).not.toBeInTheDocument(),
     )
     expect(await findInlinePaywallButton('Add credits')).toBeInTheDocument()
   })
@@ -3020,7 +3026,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     const conversation = useAgentConversationStore()
     conversation.recordPaywall(toTurnId('msg-paywall'), 'continue')
     await waitFor(() =>
-      expect(screen.queryByTestId(STANDING)).not.toBeInTheDocument()
+      expect(screen.queryByTestId(STANDING)).not.toBeInTheDocument(),
     )
 
     conversation.messages.push({
@@ -3028,7 +3034,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
       role: 'assistant',
       parts: [{ type: 'text', text: 'Later reply', state: 'done' }],
       streaming: false,
-      thinking: false
+      thinking: false,
     })
 
     expect(await screen.findByTestId(STANDING)).toBeInTheDocument()
@@ -3042,15 +3048,15 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
 
     useAgentConversationStore().recordPaywall(
       toTurnId('msg-paywall'),
-      'continue'
+      'continue',
     )
     await waitFor(() =>
-      expect(screen.queryByTestId(STANDING)).not.toBeInTheDocument()
+      expect(screen.queryByTestId(STANDING)).not.toBeInTheDocument(),
     )
 
     paywallHasFunds.value = true
     await waitFor(() =>
-      expect(queryInlinePaywallButton('Add credits')).not.toBeInTheDocument()
+      expect(queryInlinePaywallButton('Add credits')).not.toBeInTheDocument(),
     )
     paywallHasFunds.value = false
 
@@ -3065,8 +3071,8 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.showChatHistory')
-      })
+        name: i18n.global.t('agent.showChatHistory'),
+      }),
     )
     await screen.findByRole('heading', { name: i18n.global.t('agent.history') })
 
@@ -3076,37 +3082,37 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.backToPreviousChat')
-      })
+        name: i18n.global.t('agent.backToPreviousChat'),
+      }),
     )
 
     await waitFor(() =>
       expect(telemetry.trackAgentPaywallShown).toHaveBeenCalledExactlyOnceWith({
         reason: 'no_funds',
-        surface: 'credits_exhausted'
-      })
+        surface: 'credits_exhausted',
+      }),
     )
   })
 
   it('reports a new identity only after its standing card is shown', async () => {
     const accountId = ref('account-a')
     useCurrentUser().resolvedUserInfo = computed(() => ({
-      id: accountId.value
+      id: accountId.value,
     }))
     paywallHasFunds.value = false
     const firstPanel = render(AgentPanelRoot, {
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     activateThread()
     await screen.findByTestId(STANDING)
     await waitFor(() =>
-      expect(telemetry.trackAgentPaywallShown).toHaveBeenCalledTimes(1)
+      expect(telemetry.trackAgentPaywallShown).toHaveBeenCalledTimes(1),
     )
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.showChatHistory')
-      })
+        name: i18n.global.t('agent.showChatHistory'),
+      }),
     )
     await screen.findByRole('heading', { name: i18n.global.t('agent.history') })
     accountId.value = 'account-b'
@@ -3116,11 +3122,11 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.backToPreviousChat')
-      })
+        name: i18n.global.t('agent.backToPreviousChat'),
+      }),
     )
     await waitFor(() =>
-      expect(telemetry.trackAgentPaywallShown).toHaveBeenCalledTimes(2)
+      expect(telemetry.trackAgentPaywallShown).toHaveBeenCalledTimes(2),
     )
 
     firstPanel.unmount()
@@ -3140,7 +3146,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     paywallHasFunds.value = true
 
     await waitFor(() =>
-      expect(screen.queryByTestId(STANDING)).not.toBeInTheDocument()
+      expect(screen.queryByTestId(STANDING)).not.toBeInTheDocument(),
     )
   })
 
@@ -3150,7 +3156,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     activateThread()
     await screen.findByTestId(STANDING)
     await waitFor(() =>
-      expect(telemetry.trackAgentPaywallShown).toHaveBeenCalledTimes(1)
+      expect(telemetry.trackAgentPaywallShown).toHaveBeenCalledTimes(1),
     )
 
     paywallCapabilities.canSubscribeSelfServe = false
@@ -3166,7 +3172,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     activateThread()
     await screen.findByTestId(STANDING)
     await waitFor(() =>
-      expect(telemetry.trackAgentPaywallShown).toHaveBeenCalledTimes(1)
+      expect(telemetry.trackAgentPaywallShown).toHaveBeenCalledTimes(1),
     )
 
     paywallCapabilities.isReady = false
@@ -3183,7 +3189,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     activateThread()
     await screen.findByTestId(STANDING)
     await waitFor(() =>
-      expect(telemetry.trackAgentPaywallShown).toHaveBeenCalledTimes(1)
+      expect(telemetry.trackAgentPaywallShown).toHaveBeenCalledTimes(1),
     )
 
     firstPanel.unmount()
@@ -3206,12 +3212,12 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     conversation.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_done',
-        data: { message_id: turnId, thread_id: 'th', usage: null }
-      })
+        data: { message_id: turnId, thread_id: 'th', usage: null },
+      }),
     )
 
     await waitFor(() =>
-      expect(paywallBilling.fetchStatusFresh).toHaveBeenCalledOnce()
+      expect(paywallBilling.fetchStatusFresh).toHaveBeenCalledOnce(),
     )
   })
 
@@ -3228,8 +3234,8 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     conversation.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_done',
-        data: { message_id: turnId, thread_id: 'th', usage: null }
-      })
+        data: { message_id: turnId, thread_id: 'th', usage: null },
+      }),
     )
     await nextTick()
 
@@ -3256,15 +3262,15 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     conversation.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_done',
-        data: { message_id: turnId, thread_id: 'th', usage: null }
-      })
+        data: { message_id: turnId, thread_id: 'th', usage: null },
+      }),
     )
 
     await waitFor(() =>
       expect(reportError).toHaveBeenCalledWith(refreshError, {
         surface: 'agent',
-        errorType: 'error_refreshing_agent_billing_status'
-      })
+        errorType: 'error_refreshing_agent_billing_status',
+      }),
     )
     expect(paywallBilling.fetchBalance).toHaveBeenCalledWith({ fresh: true })
   })
@@ -3272,13 +3278,14 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
 
 describe('AgentPanelRoot session notices', () => {
   it('surfaces a session error notice via the host error modal, not a toast', async () => {
-    executionErrors.showErrorOverlay.mockClear()
+    errorOverlay.showErrorOverlay.mockClear()
+    const rootGraphId = showRootGraphOnCanvas()
     vi.mocked(fetch).mockImplementation(
       async () =>
         new Response('{"threads":[]}', {
           status: 200,
-          headers: { 'Content-Type': 'application/json' }
-        })
+          headers: { 'Content-Type': 'application/json' },
+        }),
     )
     renderWithSelectedTarget()
     const toast = useToast()
@@ -3287,10 +3294,10 @@ describe('AgentPanelRoot session notices', () => {
     await nextTick()
 
     expect(toast.toasts).toHaveLength(0)
-    expect(executionErrors.showErrorOverlay).toHaveBeenCalledTimes(1)
-    expect(executionErrors.lastPromptError).toMatchObject({
+    expect(errorOverlay.showErrorOverlay).toHaveBeenCalledTimes(1)
+    expect(executionErrors.promptErrorFor(rootGraphId)).toMatchObject({
       type: 'agent_api_failed',
-      details: i18n.global.t('agent.malformedEvent')
+      details: i18n.global.t('agent.malformedEvent'),
     })
     expect(telemetry.trackAgentError).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -3298,8 +3305,8 @@ describe('AgentPanelRoot session notices', () => {
         failure_stage: 'pre_acceptance',
         retryable: false,
         turn_accepted: false,
-        ui_treatment: 'error_overlay'
-      })
+        ui_treatment: 'error_overlay',
+      }),
     )
   })
 })
@@ -3307,15 +3314,15 @@ describe('AgentPanelRoot session notices', () => {
 function dispatchDrag(
   target: Element,
   type: 'dragenter' | 'dragleave' | 'dragover' | 'drop',
-  data: { files?: File[]; types?: string[]; getData?: (t: string) => string }
+  data: { files?: File[]; types?: string[]; getData?: (t: string) => string },
 ): boolean {
   const event = new Event(type, { bubbles: true, cancelable: true })
   Object.defineProperty(event, 'dataTransfer', {
     value: {
       files: data.files ?? [],
       types: data.types ?? ['Files'],
-      getData: data.getData ?? (() => '')
-    }
+      getData: data.getData ?? (() => ''),
+    },
   })
   target.dispatchEvent(event)
   return event.defaultPrevented
@@ -3336,14 +3343,14 @@ function fileOfSize(name: string, size: number, type: string): File {
 async function clearTrayAsset(name: string): Promise<void> {
   await userEvent.click(
     await screen.findByRole('button', {
-      name: i18n.global.t('agent.removeAsset', { name })
-    })
+      name: i18n.global.t('agent.removeAsset', { name }),
+    }),
   )
 }
 
 function assetPanelDrag(
   displayName: string | null,
-  overrides: Partial<AssetItem> = {}
+  overrides: Partial<AssetItem> = {},
 ) {
   const asset = {
     id: 'library-source',
@@ -3353,7 +3360,7 @@ function assetPanelDrag(
     tags: ['input'],
     created_at: '2026-10-03T00:00:00Z',
     updated_at: '2026-10-03T00:00:00Z',
-    ...overrides
+    ...overrides,
   } satisfies AssetItem
   const dataTransfer = new DataTransfer()
   const event = new DragEvent('dragstart', { cancelable: true })
@@ -3361,13 +3368,13 @@ function assetPanelDrag(
   startAssetDrag(event, asset)
   return {
     types: Array.from(dataTransfer.types),
-    getData: (type: string) => dataTransfer.getData(type)
+    getData: (type: string) => dataTransfer.getData(type),
   }
 }
 
 async function openAddMenu(): Promise<void> {
   await userEvent.click(
-    screen.getByRole('button', { name: i18n.global.t('agent.addToPrompt') })
+    screen.getByRole('button', { name: i18n.global.t('agent.addToPrompt') }),
   )
 }
 
@@ -3385,14 +3392,14 @@ function setupNodeSelectionCanvas() {
       isNodeFake: true,
       id: 9,
       title: 'VAE Decode',
-      boundingRect: {}
+      boundingRect: {},
     }),
     createMockLGraphNode({
       isNodeFake: true,
       id: 12,
       title: 'KSampler',
-      boundingRect: {}
-    })
+      boundingRect: {},
+    }),
   ]
   const selectedItems = new Set<LGraphNode>()
   const selectItems = vi.fn((items: LGraphNode[], add = false) => {
@@ -3411,7 +3418,7 @@ function setupNodeSelectionCanvas() {
   const graph = {
     nodes,
     getNodeById: (id: string | number) =>
-      nodes.find((node) => String(node.id) === String(id)) ?? null
+      nodes.find((node) => String(node.id) === String(id)) ?? null,
   }
   appMock.graph.nodes = nodes
   const canvas = {
@@ -3423,7 +3430,7 @@ function setupNodeSelectionCanvas() {
     setDirty: vi.fn(),
     animateToBounds: vi.fn(),
     canvas: canvasElement,
-    ds: createTestDragAndScale(900, 700)
+    ds: createTestDragAndScale(900, 700),
   }
   appMock.canvas = canvas
   canvasStore.canvas = fromPartial(canvas)
@@ -3435,45 +3442,45 @@ function setupNodeSelectionCanvas() {
     selectedItems,
     selectItems,
     deselect,
-    deselectAll
+    deselectAll,
   }
 }
 
 const SUBGRAPH_UUID = '12345678-1234-1234-1234-123456789abc'
 
 function nestSelectionCanvasInSubgraph(
-  state: ReturnType<typeof setupNodeSelectionCanvas>
+  state: ReturnType<typeof setupNodeSelectionCanvas>,
 ) {
   Object.assign(state.canvas.graph, { id: SUBGRAPH_UUID, isRootGraph: false })
   Object.assign(useSubgraphNavigationStore(), {
-    currentHostPath: [toNodeId(1)]
+    currentHostPath: [toNodeId(1)],
   })
   for (const node of state.nodes)
     node.graph = fromPartial<Subgraph>({
       id: SUBGRAPH_UUID,
-      isRootGraph: false
+      isRootGraph: false,
     })
   const subgraphNode = {
     id: 1,
     title: 'Subgraph',
     isSubgraphNode: () => true,
-    subgraph: state.canvas.graph
+    subgraph: state.canvas.graph,
   }
   appMock.graph.nodes = [subgraphNode]
   Object.assign(appMock.rootGraph, {
-    subgraphs: new Map([[SUBGRAPH_UUID, state.canvas.graph]])
+    subgraphs: new Map([[SUBGRAPH_UUID, state.canvas.graph]]),
   })
   return subgraphNode
 }
 
 function showRootGraph(
   state: ReturnType<typeof setupNodeSelectionCanvas>,
-  nodes: LGraphNode[] = []
+  nodes: LGraphNode[] = [],
 ) {
   const graph = {
     nodes,
     getNodeById: (id: string | number) =>
-      nodes.find((node) => String(node.id) === String(id)) ?? null
+      nodes.find((node) => String(node.id) === String(id)) ?? null,
   }
   state.canvas.graph = graph
   canvasStore.currentGraph = fromPartial(graph)
@@ -3498,7 +3505,7 @@ function setupOwnedSelectionCanvas() {
     .fn()
     .mockReturnValue({ left: 0, top: 0, width: 800, height: 600 })
   const canvas = new LGraphCanvas(canvasElement, rootGraph, {
-    skip_render: true
+    skip_render: true,
   })
   onTestFinished(() => canvas.unbindEvents())
   canvas.onSelectionChange = () => syncFakeSelection()
@@ -3509,9 +3516,15 @@ function setupOwnedSelectionCanvas() {
   canvasStore.canvas = canvas
   viewGraph(canvas, subgraph)
   Object.assign(useSubgraphNavigationStore(), {
-    currentHostPath: [toNodeId(1)]
+    currentHostPath: [toNodeId(1)],
   })
   return { canvas, rootGraph, subgraph, rootNode, subgraphNode }
+}
+
+function showRootGraphOnCanvas(): RootGraphId {
+  const rootGraph = new LGraph()
+  canvasStore.currentGraph = rootGraph
+  return toRootGraphId(rootGraph.id)
 }
 
 function viewGraph(canvas: LGraphCanvas, graph: LGraph): void {
@@ -3521,7 +3534,7 @@ function viewGraph(canvas: LGraphCanvas, graph: LGraph): void {
 
 function renderCanvasNodeButtons(
   nodes: LGraphNode[],
-  onClick: (node: LGraphNode) => void
+  onClick: (node: LGraphNode) => void,
 ): void {
   const CanvasNodes = defineComponent({
     setup: () => () =>
@@ -3537,10 +3550,10 @@ function renderCanvasNodeButtons(
             onClick: (event: MouseEvent) => {
               event.stopPropagation()
               onClick(node)
-            }
-          })
-        )
-      )
+            },
+          }),
+        ),
+      ),
   })
   render(CanvasNodes)
 }
@@ -3549,8 +3562,8 @@ async function enterNodeSelectionMode(): Promise<void> {
   await openAddMenu()
   await userEvent.click(
     await screen.findByRole('menuitem', {
-      name: i18n.global.t('agent.nodes')
-    })
+      name: i18n.global.t('agent.nodes'),
+    }),
   )
 }
 
@@ -3568,7 +3581,7 @@ async function startVueNodeSelection() {
 
   await enterNodeSelectionMode()
   const buttons = state.nodes.map((node) =>
-    screen.getByRole('button', { name: `Canvas ${node.title}` })
+    screen.getByRole('button', { name: `Canvas ${node.title}` }),
   )
   await userEvent.click(buttons[0])
   await userEvent.click(buttons[1])
@@ -3579,7 +3592,7 @@ async function startVueNodeSelection() {
 }
 
 async function expectLaterClickCannotRestoreAccumulatedNodes(
-  state: Awaited<ReturnType<typeof startVueNodeSelection>>
+  state: Awaited<ReturnType<typeof startVueNodeSelection>>,
 ): Promise<void> {
   state.selectItems.mockClear()
   await userEvent.click(state.buttons[0])
@@ -3600,7 +3613,7 @@ function stubUploadFetch(uploaded: string[] = [], status = 200): string[] {
       return status === 200
         ? json(200, { name: 'uploaded', subfolder: '', type: 'input' })
         : json(status, {})
-    }
+    },
   )
   return uploaded
 }
@@ -3614,7 +3627,7 @@ describe('AgentPanelRoot attach flow', () => {
 
   it('reads changed developer upload limits without remounting the panel', async () => {
     vi.mocked(api.getServerFeature).mockImplementation(
-      (name, defaultValue) => getDevOverride(name) ?? defaultValue
+      (name, defaultValue) => getDevOverride(name) ?? defaultValue,
     )
     const uploaded = stubUploadFetch()
     localStorage.setItem('ff:max_upload_size', '4')
@@ -3623,29 +3636,29 @@ describe('AgentPanelRoot attach flow', () => {
 
     await userEvent.upload(
       input,
-      new File(['1234'], 'first.png', { type: 'image/png' })
+      new File(['1234'], 'first.png', { type: 'image/png' }),
     )
     await waitFor(() => expect(uploaded).toEqual(['first.png']))
 
     localStorage.setItem('ff:max_upload_size', '1')
     await userEvent.upload(
       input,
-      new File(['12'], 'second.png', { type: 'image/png' })
+      new File(['12'], 'second.png', { type: 'image/png' }),
     )
     await waitFor(() =>
       expect(useToast().toasts).toContainEqual(
         expect.objectContaining({
           kind: 'warning',
-          title: 'second.png is larger than 1 B'
-        })
-      )
+          title: 'second.png is larger than 1 B',
+        }),
+      ),
     )
     expect(uploaded).toEqual(['first.png'])
   })
 
   it.for([
     { displayName: null, label: 'library.png' },
-    { displayName: 'My library image', label: 'My library image' }
+    { displayName: 'My library image', label: 'My library image' },
   ])(
     'stages an assets-panel drop with display name $displayName from the real producer payload',
     async ({ displayName, label }) => {
@@ -3655,7 +3668,7 @@ describe('AgentPanelRoot attach flow', () => {
       store.setText('Keep this draft')
       await nextTick()
       const target = screen.getByRole('button', {
-        name: i18n.global.t('agent.close')
+        name: i18n.global.t('agent.close'),
       })
       const data = assetPanelDrag(displayName)
 
@@ -3664,19 +3677,19 @@ describe('AgentPanelRoot attach flow', () => {
       expect(
         within(await screen.findByTestId('composer-asset-section')).getByRole(
           'group',
-          { name: label }
-        )
+          { name: label },
+        ),
       ).toBeInTheDocument()
       expect(store.attachments).toEqual([
         expect.objectContaining({
           name: label,
           ref: 'stored-library.png',
-          previewUrl: 'http://localhost:3000/api/assets/library-source/content'
-        })
+          previewUrl: 'http://localhost:3000/api/assets/library-source/content',
+        }),
       ])
       expect(store.prompt).toEqual({ text: 'Keep this draft', references: [] })
       expect(uploaded).toEqual([])
-    }
+    },
   )
 
   it.for([
@@ -3687,7 +3700,7 @@ describe('AgentPanelRoot attach flow', () => {
       previewId: 'poster',
       previewUrl: 'http://localhost:3000/api/assets/poster/content',
       indicatorLabel: 'My clip',
-      indicatorSource: 'http://localhost:3000/api/assets/poster/content'
+      indicatorSource: 'http://localhost:3000/api/assets/poster/content',
     },
     {
       filename: 'song.mp3',
@@ -3696,8 +3709,8 @@ describe('AgentPanelRoot attach flow', () => {
       previewId: undefined,
       previewUrl: undefined,
       indicatorLabel: 'Audio',
-      indicatorSource: null
-    }
+      indicatorSource: null,
+    },
   ])(
     'preserves playable $kind metadata from the assets panel through the chat tray',
     async ({
@@ -3707,7 +3720,7 @@ describe('AgentPanelRoot attach flow', () => {
       previewId,
       previewUrl,
       indicatorLabel,
-      indicatorSource
+      indicatorSource,
     }) => {
       const uploaded = stubUploadFetch()
       renderWithSelectedTarget()
@@ -3717,7 +3730,7 @@ describe('AgentPanelRoot attach flow', () => {
       const data = assetPanelDrag(label, {
         name: filename,
         hash: `stored-${filename}`,
-        preview_id: previewId
+        preview_id: previewId,
       })
       expect(dispatchDrag(screen.getByRole('textbox'), 'drop', data)).toBe(true)
       const trayItem = await screen.findByRole('group', { name: label })
@@ -3727,35 +3740,35 @@ describe('AgentPanelRoot attach flow', () => {
           mediaKind: kind,
           previewUrl,
           mediaUrl:
-            'http://localhost:3000/api/assets/library-source/content?disposition=inline'
-        })
+            'http://localhost:3000/api/assets/library-source/content?disposition=inline',
+        }),
       ])
       expect(
         within(trayItem)
           .getByRole('img', { name: indicatorLabel })
-          .getAttribute('src')
+          .getAttribute('src'),
       ).toBe(indicatorSource)
       expect(store.prompt).toEqual({ text: 'Keep typing', references: [] })
       expect(uploaded).toEqual([])
-    }
+    },
   )
 
   it('deduplicates an assets-panel item that needs fetching to identify its media type', async () => {
     const data = assetPanelDrag('Recording.mp3', { name: 'recording' })
     expect(
-      JSON.parse(data.getData('application/x-comfy-asset-info'))
+      JSON.parse(data.getData('application/x-comfy-asset-info')),
     ).toMatchObject({ media_kind: 'other' })
     const source = data.getData('text/uri-list')
     respondToFetch({}, () => json(200, agentThreadList()))
     respondToFetch(/\/assets/, () =>
-      json(200, { assets: [], total: 0, has_more: false })
+      json(200, { assets: [], total: 0, has_more: false }),
     )
     respondToFetch({ method: 'POST' }, () =>
-      json(200, { name: 'recording.mp3' })
+      json(200, { name: 'recording.mp3' }),
     )
     respondToFetch(
       source,
-      () => new Response(new Blob(['audio'], { type: 'audio/mpeg' }))
+      () => new Response(new Blob(['audio'], { type: 'audio/mpeg' })),
     )
     renderWithSelectedTarget()
     await nextTick()
@@ -3770,8 +3783,47 @@ describe('AgentPanelRoot attach flow', () => {
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'info',
-        title: 'Recording.mp3 is already in the asset tray'
-      })
+        title: 'Recording.mp3 is already in the asset tray',
+      }),
+    ])
+  })
+
+  it('fetches and stages nothing from a forged asset drag pointing off the app', async () => {
+    const uploaded = stubUploadFetch()
+    renderWithSelectedTarget()
+    await nextTick()
+    const forgedUrl = 'https://evil.example/payload.png'
+    const store = useAgentComposerStore()
+    const target = screen.getByRole('textbox')
+    function info(extra: object) {
+      return JSON.stringify({ filename: 'forged.png', type: 'input', ...extra })
+    }
+
+    dispatchDrag(target, 'drop', {
+      types: ['application/x-comfy-asset-info', 'text/uri-list'],
+      getData: (type: string) =>
+        type === 'text/uri-list' ? forgedUrl : info({}),
+    })
+    dispatchDrag(target, 'drop', {
+      types: ['application/x-comfy-asset-info'],
+      getData: () =>
+        info({
+          attachment_ref: 'stored_forged.png',
+          media_kind: 'image',
+          preview_url: forgedUrl,
+          media_url: forgedUrl,
+        }),
+    })
+    await nextTick()
+
+    expect(fetchRequests(forgedUrl)).toEqual([])
+    expect(uploaded).toEqual([])
+    expect(store.attachments).toEqual([
+      expect.objectContaining({
+        ref: 'stored_forged.png',
+        previewUrl: undefined,
+        mediaUrl: undefined,
+      }),
     ])
   })
 
@@ -3787,18 +3839,57 @@ describe('AgentPanelRoot attach flow', () => {
         dispatchDrag(
           screen.getByRole('textbox'),
           'drop',
-          assetPanelDrag('library.png')
-        )
+          assetPanelDrag('library.png'),
+        ),
       ).toBe(true)
       await vi.waitFor(() =>
         expect(reportError).toHaveBeenCalledWith(failure, {
           surface: 'agent',
-          errorType: 'error_attaching_dropped_agent_asset'
-        })
+          errorType: 'error_attaching_dropped_agent_asset',
+        }),
       )
       expect(useAgentComposerStore().attachments).toEqual([])
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          kind: 'warning',
+          title: "Couldn't load library.png",
+        }),
+      ])
     } finally {
       randomUUID.mockRestore()
+    }
+  })
+
+  it('stages a library asset drop where crypto.randomUUID is unavailable', async () => {
+    renderWithSelectedTarget()
+    await nextTick()
+    const original = crypto.randomUUID
+    Object.defineProperty(crypto, 'randomUUID', {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    })
+    try {
+      expect(
+        dispatchDrag(
+          screen.getByRole('textbox'),
+          'drop',
+          assetPanelDrag('library.png'),
+        ),
+      ).toBe(true)
+      await vi.waitFor(() =>
+        expect(useAgentComposerStore().attachments).toHaveLength(1),
+      )
+      expect(useAgentComposerStore().attachments[0].id).toMatch(
+        /^asset:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      )
+      expect(reportError).not.toHaveBeenCalled()
+    } finally {
+      Object.defineProperty(crypto, 'randomUUID', {
+        value: original,
+        configurable: true,
+        writable: true,
+      })
     }
   })
 
@@ -3818,8 +3909,8 @@ describe('AgentPanelRoot attach flow', () => {
     await userEvent.hover(trayItem)
     await userEvent.click(
       within(trayItem).getByRole('button', {
-        name: i18n.global.t('agent.removeAsset', { name: 'library.png' })
-      })
+        name: i18n.global.t('agent.removeAsset', { name: 'library.png' }),
+      }),
     )
     expect(store.attachments).toEqual([])
 
@@ -3839,15 +3930,15 @@ describe('AgentPanelRoot attach flow', () => {
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'info',
-        title: 'library.png is already in the asset tray'
-      })
+        title: 'library.png is already in the asset tray',
+      }),
     ])
   })
 
   it('allows the same library asset to be dropped into a new draft after sending', async () => {
     respondToFetch({}, () => json(200, agentThreadList()))
     respondToFetch({ method: 'POST' }, () =>
-      json(202, { thread_id: 'th-1', message_id: 'm-1' })
+      json(202, { thread_id: 'th-1', message_id: 'm-1' }),
     )
     renderWithSelectedTarget()
     await nextTick()
@@ -3865,8 +3956,8 @@ describe('AgentPanelRoot attach flow', () => {
     expect(store.attachments).toEqual([
       expect.objectContaining({
         name: 'library.png',
-        ref: 'stored-library.png'
-      })
+        ref: 'stored-library.png',
+      }),
     ])
     expect(store.attachments[0]?.id).not.toBe(previousId)
     expect(store.prompt.references).toEqual([])
@@ -3883,14 +3974,14 @@ describe('AgentPanelRoot attach flow', () => {
             JSON.stringify({
               name: 'uploaded_cat.png',
               subfolder: '',
-              type: 'input'
+              type: 'input',
             }),
-            { status: 200, headers: { 'Content-Type': 'application/json' } }
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
           )
         }
         messageBodies.push(JSON.parse(String(init?.body)))
         return json(202, { thread_id: 'th-1', message_id: 'm-1' })
-      }
+      },
     )
 
     renderWithSelectedTarget()
@@ -3898,11 +3989,11 @@ describe('AgentPanelRoot attach flow', () => {
     await openAddMenu()
     await userEvent.click(
       await screen.findByRole('menuitem', {
-        name: i18n.global.t('agent.attachFiles')
-      })
+        name: i18n.global.t('agent.attachFiles'),
+      }),
     )
     expect(
-      telemetry.trackAgentAttachButtonClicked
+      telemetry.trackAgentAttachButtonClicked,
     ).toHaveBeenCalledExactlyOnceWith({ method: 'menu' })
 
     const file = new File(['x'], 'cat.png', { type: 'image/png' })
@@ -3912,8 +4003,8 @@ describe('AgentPanelRoot attach flow', () => {
     expect(
       within(await screen.findByTestId('composer-asset-section')).getByRole(
         'group',
-        { name: 'cat.png' }
-      )
+        { name: 'cat.png' },
+      ),
     ).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('textbox'))
@@ -3923,7 +4014,7 @@ describe('AgentPanelRoot attach flow', () => {
     expect(messageBodies).toHaveLength(1)
     expect(messageBodies[0]).toMatchObject({
       content: 'make it pop',
-      attachments: ['uploaded_cat.png']
+      attachments: ['uploaded_cat.png'],
     })
     expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenCalledWith({
       attachment_count: 1,
@@ -3938,7 +4029,7 @@ describe('AgentPanelRoot attach flow', () => {
       canvas_stale_cause: null,
       canvas_node_count: null,
       canvas_live_node_count: null,
-      canvas_cleared_since_last_send: false
+      canvas_cleared_since_last_send: false,
     })
 
     expect(screen.getByAltText('cat.png')).toBeInTheDocument()
@@ -3950,10 +4041,10 @@ describe('AgentPanelRoot attach flow', () => {
     vi.mocked(fetch).mockImplementation(
       async (_url: RequestInfo | URL, init?: RequestInit) => {
         messageBodies.push(
-          JSON.parse(String(init?.body)) as Record<string, unknown>
+          JSON.parse(String(init?.body)) as Record<string, unknown>,
         )
         return json(202, { thread_id: 'th-1', message_id: 'm-1' })
-      }
+      },
     )
 
     renderWithSelectedTarget()
@@ -3972,7 +4063,7 @@ describe('AgentPanelRoot attach flow', () => {
     expect(posted).toBeTypeOf('string')
     expect(posted).not.toBe('')
     expect(telemetry.trackAgentMessageSent).toHaveBeenCalledWith(
-      expect.objectContaining({ client_message_id: posted })
+      expect.objectContaining({ client_message_id: posted }),
     )
   })
 
@@ -3987,7 +4078,7 @@ describe('AgentPanelRoot attach flow', () => {
         }
         messageBodies.push(JSON.parse(String(init?.body)))
         return json(202, { thread_id: 'th-1', message_id: 'm-1' })
-      }
+      },
     )
 
     renderWithSelectedTarget()
@@ -3995,12 +4086,12 @@ describe('AgentPanelRoot attach flow', () => {
     await openAddMenu()
     await userEvent.click(
       await screen.findByRole('menuitem', {
-        name: i18n.global.t('agent.attachFiles')
-      })
+        name: i18n.global.t('agent.attachFiles'),
+      }),
     )
     await userEvent.upload(
       screen.getByTestId<HTMLInputElement>('agent-file-input'),
-      new File(['x'], 'cat.png', { type: 'image/png' })
+      new File(['x'], 'cat.png', { type: 'image/png' }),
     )
 
     await userEvent.click(screen.getByRole('textbox'))
@@ -4019,20 +4110,20 @@ describe('AgentPanelRoot attach flow', () => {
     await openAddMenu()
     await userEvent.click(
       await screen.findByRole('menuitem', {
-        name: i18n.global.t('agent.attachFiles')
-      })
+        name: i18n.global.t('agent.attachFiles'),
+      }),
     )
     const movie = fileOfSize('movie.mp4', MAX_ATTACHMENT_BYTES + 1, 'video/mp4')
     await userEvent.upload(
       screen.getByTestId<HTMLInputElement>('agent-file-input'),
-      movie
+      movie,
     )
 
     expect(
       within(await screen.findByTestId('composer-asset-section')).getByRole(
         'group',
-        { name: 'movie.mp4' }
-      )
+        { name: 'movie.mp4' },
+      ),
     ).toBeInTheDocument()
     await vi.waitFor(() => expect(uploaded).toEqual(['movie.mp4']))
   })
@@ -4047,8 +4138,8 @@ describe('AgentPanelRoot attach flow', () => {
     await openAddMenu()
     await userEvent.click(
       await screen.findByRole('menuitem', {
-        name: i18n.global.t('agent.addFromAssets')
-      })
+        name: i18n.global.t('agent.addFromAssets'),
+      }),
     )
 
     expect(sidebar.activeSidebarTabId).toBe('assets')
@@ -4064,8 +4155,8 @@ describe('AgentPanelRoot attach flow', () => {
     await openAddMenu()
     await userEvent.click(
       await screen.findByRole('menuitem', {
-        name: i18n.global.t('agent.addFromAssets')
-      })
+        name: i18n.global.t('agent.addFromAssets'),
+      }),
     )
 
     expect(sidebar.activeSidebarTabId).toBe('assets')
@@ -4074,7 +4165,7 @@ describe('AgentPanelRoot attach flow', () => {
   it('hides the assets entry in builder mode', async () => {
     stubUploadFetch()
     workflowStore.activeWorkflow = addTab('workflows/current.json', {
-      activeMode: 'builder:inputs'
+      activeMode: 'builder:inputs',
     })
 
     renderWithSelectedTarget()
@@ -4082,19 +4173,19 @@ describe('AgentPanelRoot attach flow', () => {
     await openAddMenu()
     expect(
       await screen.findByRole('menuitem', {
-        name: i18n.global.t('agent.nodes')
-      })
+        name: i18n.global.t('agent.nodes'),
+      }),
     ).toBeInTheDocument()
     expect(
       screen.queryByRole('menuitem', {
-        name: i18n.global.t('agent.addFromAssets')
-      })
+        name: i18n.global.t('agent.addFromAssets'),
+      }),
     ).toBeNull()
   })
 
   it('warns with the configured server limit when a video exceeds it', async () => {
     vi.mocked(api.getServerFeature).mockReturnValue(24 * 1024 * 1024)
-    executionErrors.showErrorOverlay.mockClear()
+    errorOverlay.showErrorOverlay.mockClear()
     stubUploadFetch()
     telemetry.trackAgentAttachButtonClicked.mockClear()
     renderWithSelectedTarget()
@@ -4104,15 +4195,15 @@ describe('AgentPanelRoot attach flow', () => {
     dispatchDrag(screen.getByRole('textbox'), 'drop', { files: [movie] })
     await nextTick()
 
-    expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+    expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
         kind: 'warning',
-        title: 'movie.mp4 is larger than 24 MB'
-      })
+        title: 'movie.mp4 is larger than 24 MB',
+      }),
     )
     expect(
-      screen.queryByRole('group', { name: 'movie.mp4' })
+      screen.queryByRole('group', { name: 'movie.mp4' }),
     ).not.toBeInTheDocument()
     expect(telemetry.trackAgentAttachButtonClicked).not.toHaveBeenCalled()
   })
@@ -4129,8 +4220,8 @@ describe('AgentPanelRoot attach flow', () => {
     expect(
       within(await screen.findByTestId('composer-asset-section')).getByRole(
         'group',
-        { name: 'huge.png' }
-      )
+        { name: 'huge.png' },
+      ),
     ).toBeInTheDocument()
     await vi.waitFor(() => expect(uploaded).toEqual(['huge.png']))
   })
@@ -4143,14 +4234,14 @@ describe('AgentPanelRoot attach flow', () => {
 
     const movie = fileOfSize('movie.mp4', MAX_ATTACHMENT_BYTES + 1, 'video/mp4')
     expect(
-      dispatchDrag(screen.getByRole('textbox'), 'drop', { files: [movie] })
+      dispatchDrag(screen.getByRole('textbox'), 'drop', { files: [movie] }),
     ).toBe(true)
 
     expect(
       within(await screen.findByTestId('composer-asset-section')).getByRole(
         'group',
-        { name: 'movie.mp4' }
-      )
+        { name: 'movie.mp4' },
+      ),
     ).toBeInTheDocument()
     await vi.waitFor(() => expect(uploaded).toEqual(['movie.mp4']))
   })
@@ -4163,7 +4254,7 @@ describe('AgentPanelRoot attach flow', () => {
     ['sound.wav', ''],
     ['mesh.glb', ''],
     ['notes.md', ''],
-    ['prompt.txt', 'text/plain']
+    ['prompt.txt', 'text/plain'],
   ])('attaches a dropped %s and uploads it', async ([name, type]) => {
     telemetry.trackAgentAttachButtonClicked.mockClear()
     const uploaded = stubUploadFetch()
@@ -4172,21 +4263,21 @@ describe('AgentPanelRoot attach flow', () => {
 
     expect(
       dispatchDrag(screen.getByRole('textbox'), 'drop', {
-        files: [new File([mp4Header], name, { type })]
-      })
+        files: [new File([mp4Header], name, { type })],
+      }),
     ).toBe(true)
 
     expect(
       within(await screen.findByTestId('composer-asset-section')).getByRole(
         'group',
-        { name: name }
-      )
+        { name: name },
+      ),
     ).toBeInTheDocument()
     await vi.waitFor(() => expect(uploaded).toEqual([name]))
     await vi.waitFor(() =>
       expect(
-        telemetry.trackAgentAttachButtonClicked
-      ).toHaveBeenCalledExactlyOnceWith({ method: 'drag_drop' })
+        telemetry.trackAgentAttachButtonClicked,
+      ).toHaveBeenCalledExactlyOnceWith({ method: 'drag_drop' }),
     )
   })
 
@@ -4203,8 +4294,8 @@ describe('AgentPanelRoot attach flow', () => {
     expect(
       within(await screen.findByTestId('composer-asset-section')).getByRole(
         'group',
-        { name: 'image.png' }
-      )
+        { name: 'image.png' },
+      ),
     ).toBeInTheDocument()
     await vi.waitFor(() => expect(uploaded).toEqual(['image.png']))
   })
@@ -4223,11 +4314,11 @@ describe('AgentPanelRoot attach flow', () => {
     expect(
       within(await screen.findByTestId('composer-asset-section')).getByRole(
         'group',
-        { name: 'image.png' }
-      )
+        { name: 'image.png' },
+      ),
     ).toBeInTheDocument()
     expect(screen.getByRole('textbox')).toHaveTextContent(
-      'Q3 revenue by region'
+      'Q3 revenue by region',
     )
     await vi.waitFor(() => expect(uploaded).toEqual(['image.png']))
   })
@@ -4264,8 +4355,8 @@ describe('AgentPanelRoot attach flow', () => {
     await vi.waitFor(() => expect(uploaded).toEqual(['image.png']))
     await vi.waitFor(() =>
       expect(
-        telemetry.trackAgentAttachButtonClicked
-      ).toHaveBeenCalledExactlyOnceWith({ method: 'paste' })
+        telemetry.trackAgentAttachButtonClicked,
+      ).toHaveBeenCalledExactlyOnceWith({ method: 'paste' }),
     )
   })
 
@@ -4278,9 +4369,9 @@ describe('AgentPanelRoot attach flow', () => {
       expect(useToast().toasts).toContainEqual(
         expect.objectContaining({
           kind: 'warning',
-          title: 'image.png could not be uploaded'
-        })
-      )
+          title: 'image.png could not be uploaded',
+        }),
+      ),
     )
     await nextTick()
     expect(telemetry.trackAgentAttachButtonClicked).not.toHaveBeenCalled()
@@ -4302,12 +4393,12 @@ describe('AgentPanelRoot attach flow', () => {
         await openAddMenu()
         await user.click(
           await screen.findByRole('menuitem', {
-            name: i18n.global.t('agent.attachFiles')
-          })
+            name: i18n.global.t('agent.attachFiles'),
+          }),
         )
         await user.upload(
           screen.getByTestId<HTMLInputElement>('agent-file-input'),
-          doc
+          doc,
         )
       }
       if (path === 'drop') dispatchDrag(target, 'drop', { files: [doc] })
@@ -4320,16 +4411,16 @@ describe('AgentPanelRoot attach flow', () => {
 
       expect(
         await screen.findByRole('status', {
-          name: unsupportedTypeMessage('doc.pdf')
-        })
+          name: unsupportedTypeMessage('doc.pdf'),
+        }),
       ).toBeVisible()
       expect(
-        screen.getByRole('button', { name: i18n.global.t('agent.send') })
+        screen.getByRole('button', { name: i18n.global.t('agent.send') }),
       ).toHaveAttribute('aria-disabled', 'true')
       expect(store.draft).toBe('Keep this draft')
       expect(uploaded).toEqual([])
       expect(useToast().toasts).toEqual([])
-    }
+    },
   )
 
   it('refuses a text file renamed to mp4 from the picker', async () => {
@@ -4339,20 +4430,20 @@ describe('AgentPanelRoot attach flow', () => {
     await openAddMenu()
     await userEvent.click(
       await screen.findByRole('menuitem', {
-        name: i18n.global.t('agent.attachFiles')
-      })
+        name: i18n.global.t('agent.attachFiles'),
+      }),
     )
     await userEvent.upload(
       screen.getByTestId<HTMLInputElement>('agent-file-input'),
-      new File(['plain text'], 'renamed.mp4', { type: 'video/mp4' })
+      new File(['plain text'], 'renamed.mp4', { type: 'video/mp4' }),
     )
 
     expect(
       await screen.findByRole('status', {
         name: i18n.global.t('agent.attachmentInvalidVideo', {
-          name: 'renamed.mp4'
-        })
-      })
+          name: 'renamed.mp4',
+        }),
+      }),
     ).toBeVisible()
     expect(uploaded).toEqual([])
     expect(screen.getByRole('group', { name: 'renamed.mp4' })).toBeVisible()
@@ -4363,19 +4454,19 @@ describe('AgentPanelRoot attach flow', () => {
     const uploaded = stubUploadFetch()
     renderWithSelectedTarget()
     const renamed = new File(['plain text'], 'renamed.mp4', {
-      type: 'video/mp4'
+      type: 'video/mp4',
     })
 
     expect(
-      dispatchDrag(screen.getByRole('textbox'), 'drop', { files: [renamed] })
+      dispatchDrag(screen.getByRole('textbox'), 'drop', { files: [renamed] }),
     ).toBe(true)
 
     expect(
       await screen.findByRole('status', {
         name: i18n.global.t('agent.attachmentInvalidVideo', {
-          name: 'renamed.mp4'
-        })
-      })
+          name: 'renamed.mp4',
+        }),
+      }),
     ).toBeVisible()
     expect(uploaded).toEqual([])
     expect(screen.getByRole('group', { name: 'renamed.mp4' })).toBeVisible()
@@ -4399,7 +4490,7 @@ describe('AgentPanelRoot attach flow', () => {
       '.wav',
       '.glb',
       '.md',
-      '.txt'
+      '.txt',
     ]) {
       expect(accept).toContain(extension)
     }
@@ -4414,7 +4505,7 @@ describe('AgentPanelRoot attach flow', () => {
       .mockResolvedValue(undefined)
 
     dispatchDrag(screen.getByRole('textbox'), 'drop', {
-      files: [new File(['x'], 'cat.png', { type: 'image/png' })]
+      files: [new File(['x'], 'cat.png', { type: 'image/png' })],
     })
 
     await vi.waitFor(() => expect(uploaded).toEqual(['cat.png']))
@@ -4433,8 +4524,8 @@ describe('AgentPanelRoot attach flow', () => {
       files: [
         new File(['x'], 'a.png', { type: 'image/png' }),
         new File(['x'], 'b.png', { type: 'image/png' }),
-        new File(['x'], 'c.png', { type: 'image/png' })
-      ]
+        new File(['x'], 'c.png', { type: 'image/png' }),
+      ],
     })
 
     await vi.waitFor(() => expect(uploaded).toHaveLength(3))
@@ -4453,25 +4544,25 @@ describe('AgentPanelRoot attach flow', () => {
         () =>
           new Promise<undefined>((resolve) => {
             releaseFirstRefresh = () => resolve(undefined)
-          })
+          }),
       )
       .mockResolvedValue(undefined)
 
     const textbox = screen.getByRole('textbox')
     dispatchDrag(textbox, 'drop', {
-      files: [new File(['x'], 'a.png', { type: 'image/png' })]
+      files: [new File(['x'], 'a.png', { type: 'image/png' })],
     })
     await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce())
 
     dispatchDrag(textbox, 'drop', {
-      files: [new File(['x'], 'b.png', { type: 'image/png' })]
+      files: [new File(['x'], 'b.png', { type: 'image/png' })],
     })
     await vi.waitFor(() => expect(uploaded).toEqual(['a.png', 'b.png']))
     await expect(
       vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(2), {
         timeout: 250,
-        interval: 10
-      })
+        interval: 10,
+      }),
     ).rejects.toThrow()
 
     releaseFirstRefresh()
@@ -4489,12 +4580,12 @@ describe('AgentPanelRoot attach flow', () => {
 
     const textbox = screen.getByRole('textbox')
     dispatchDrag(textbox, 'drop', {
-      files: [new File(['x'], 'a.png', { type: 'image/png' })]
+      files: [new File(['x'], 'a.png', { type: 'image/png' })],
     })
     await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce())
 
     dispatchDrag(textbox, 'drop', {
-      files: [new File(['x'], 'b.png', { type: 'image/png' })]
+      files: [new File(['x'], 'b.png', { type: 'image/png' })],
     })
     await vi.waitFor(() => expect(uploaded).toEqual(['a.png', 'b.png']))
     await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(2))
@@ -4528,16 +4619,16 @@ describe('AgentPanelRoot attach flow', () => {
 
   it.for([
     { change: 'account', account: 'account-b', workspace: 'workspace-a' },
-    { change: 'workspace', account: 'account-a', workspace: 'workspace-b' }
+    { change: 'workspace', account: 'account-a', workspace: 'workspace-b' },
   ])(
     'uploads a re-attached file again after the $change changes under a retained composer',
     async ({ account, workspace }) => {
       const accountId = ref('account-a')
       useCurrentUser().resolvedUserInfo = computed(() => ({
-        id: accountId.value
+        id: accountId.value,
       }))
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-a'
+        activeWorkspaceId: 'workspace-a',
       })
       const uploaded = stubUploadFetch()
       renderWithSelectedTarget()
@@ -4563,7 +4654,7 @@ describe('AgentPanelRoot attach flow', () => {
 
       await vi.waitFor(() => expect(uploaded).toEqual(['cat.png', 'cat.png']))
       expect(screen.getByRole('textbox')).toBe(textbox)
-    }
+    },
   )
 
   it('cancels a removed tray upload and keeps it retired after stale editor history', async () => {
@@ -4578,7 +4669,7 @@ describe('AgentPanelRoot attach flow', () => {
           return json(200, agentThreadList())
         if (init?.signal) signals.push(init.signal)
         return upload
-      }
+      },
     )
     renderWithSelectedTarget()
     await nextTick()
@@ -4587,7 +4678,7 @@ describe('AgentPanelRoot attach flow', () => {
       .mockResolvedValue(undefined)
 
     dispatchDrag(screen.getByRole('textbox'), 'drop', {
-      files: [new File(['x'], 'cat.png', { type: 'image/png' })]
+      files: [new File(['x'], 'cat.png', { type: 'image/png' })],
     })
     await vi.waitFor(() => expect(signals).toHaveLength(1))
     const composer = useAgentComposerStore()
@@ -4595,13 +4686,13 @@ describe('AgentPanelRoot attach flow', () => {
 
     await userEvent.click(
       await screen.findByRole('button', {
-        name: i18n.global.t('agent.removeAsset', { name: 'cat.png' })
-      })
+        name: i18n.global.t('agent.removeAsset', { name: 'cat.png' }),
+      }),
     )
 
     expect(signals[0].aborted).toBe(true)
     finishUpload(
-      json(200, { name: 'uploaded-cat.png', subfolder: '', type: 'input' })
+      json(200, { name: 'uploaded-cat.png', subfolder: '', type: 'input' }),
     )
     await setImmediate()
     expect(refresh).not.toHaveBeenCalled()
@@ -4624,8 +4715,8 @@ describe('AgentPanelRoot attach flow', () => {
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
         kind: 'warning',
-        title: 'big.mp3 is larger than 24 MB'
-      })
+        title: 'big.mp3 is larger than 24 MB',
+      }),
     )
   })
 
@@ -4637,7 +4728,7 @@ describe('AgentPanelRoot attach flow', () => {
 
     expect(dispatchDrag(target, 'dragover', { types: ['Files'] })).toBe(true)
     expect(dispatchDrag(target, 'dragover', { types: ['text/plain'] })).toBe(
-      false
+      false,
     )
   })
 
@@ -4645,8 +4736,8 @@ describe('AgentPanelRoot attach flow', () => {
     { tray: 'empty', attachments: [] },
     {
       tray: 'with an asset',
-      attachments: [{ id: 'kept', name: 'kept.png', ref: 'kept.png' }]
-    }
+      attachments: [{ id: 'kept', name: 'kept.png', ref: 'kept.png' }],
+    },
   ])(
     'shows panel-wide drop feedback across child transitions while preserving the composer (tray=$tray)',
     async ({ attachments }) => {
@@ -4656,16 +4747,16 @@ describe('AgentPanelRoot attach flow', () => {
       store.replaceDraft({
         text: 'Keep this draft',
         workflowReferences: [],
-        attachments
+        attachments,
       })
       await nextTick()
       const prompt = store.prompt
       const header = screen.getByRole('button', {
-        name: i18n.global.t('agent.close')
+        name: i18n.global.t('agent.close'),
       })
       const composer = screen.getByTestId('composer-input-box')
       const data = {
-        types: ['application/x-comfy-asset-info', 'text/uri-list']
+        types: ['application/x-comfy-asset-info', 'text/uri-list'],
       }
       expect(screen.queryByRole('status')).not.toBeInTheDocument()
 
@@ -4678,7 +4769,7 @@ describe('AgentPanelRoot attach flow', () => {
       expect(screen.getByRole('textbox')).toHaveTextContent('Keep this draft')
       expect(store.prompt).toEqual(prompt)
       expect(screen.queryAllByRole('group', { name: 'kept.png' })).toHaveLength(
-        attachments.length
+        attachments.length,
       )
 
       dispatchDrag(composer, 'dragenter', data)
@@ -4691,7 +4782,7 @@ describe('AgentPanelRoot attach flow', () => {
       expect(screen.queryByRole('status')).not.toBeInTheDocument()
       expect(store.prompt).toEqual(prompt)
       expect(store.attachments).toEqual(attachments)
-    }
+    },
   )
 
   it('rejects URI-only drags without showing or claiming the asset target', async () => {
@@ -4701,7 +4792,7 @@ describe('AgentPanelRoot attach flow', () => {
     const target = screen.getByRole('textbox')
     const data = {
       types: ['text/uri-list'],
-      getData: () => 'https://example.com/image.png'
+      getData: () => 'https://example.com/image.png',
     }
 
     expect(dispatchDrag(target, 'dragenter', data)).toBe(false)
@@ -4714,7 +4805,7 @@ describe('AgentPanelRoot attach flow', () => {
 
   it.for([
     { mime: 'image/png', filename: 'gen.png' },
-    { mime: 'video/mp4', filename: 'movie.mp4' }
+    { mime: 'video/mp4', filename: 'movie.mp4' },
   ])(
     'T-08 / PM-646 / FE-1314 attaches a Media-card $mime URI and forwards its uploaded ref',
     async ({ mime, filename }) => {
@@ -4724,16 +4815,16 @@ describe('AgentPanelRoot attach flow', () => {
           const url = String(input)
           if (url.includes('/api/view'))
             return new Response(new Blob([mp4Header]), {
-              headers: { 'Content-Type': mime }
+              headers: { 'Content-Type': mime },
             })
           if (url.endsWith('/api/upload/image'))
             return new Response(
               JSON.stringify({
                 name: `uploaded_${filename}`,
                 subfolder: '',
-                type: 'input'
+                type: 'input',
               }),
-              { status: 200, headers: { 'Content-Type': 'application/json' } }
+              { status: 200, headers: { 'Content-Type': 'application/json' } },
             )
           if (init?.method === 'POST' && url.includes('/messages')) {
             messageBodies.push(JSON.parse(String(init.body)))
@@ -4741,9 +4832,9 @@ describe('AgentPanelRoot attach flow', () => {
           }
           return new Response('{"threads":[]}', {
             status: 200,
-            headers: { 'Content-Type': 'application/json' }
+            headers: { 'Content-Type': 'application/json' },
           })
-        }
+        },
       )
       renderWithSelectedTarget()
       await nextTick()
@@ -4753,7 +4844,7 @@ describe('AgentPanelRoot attach flow', () => {
         getData: (type: string) =>
           type === 'application/x-comfy-asset-info'
             ? JSON.stringify({ filename, type: 'input' })
-            : `http://localhost/api/view?filename=${filename}`
+            : `${location.origin}/api/view?filename=${filename}`,
       }
 
       dispatchDrag(target, 'dragenter', dragData)
@@ -4771,8 +4862,8 @@ describe('AgentPanelRoot attach flow', () => {
       expect(
         within(await screen.findByTestId('composer-asset-section')).getByRole(
           'group',
-          { name: filename }
-        )
+          { name: filename },
+        ),
       ).toBeInTheDocument()
 
       await userEvent.click(screen.getByRole('textbox'))
@@ -4782,9 +4873,9 @@ describe('AgentPanelRoot attach flow', () => {
       expect(messageBodies).toHaveLength(1)
       expect(messageBodies[0]).toMatchObject({
         content: 'describe this',
-        attachments: [`uploaded_${filename}`]
+        attachments: [`uploaded_${filename}`],
       })
-    }
+    },
   )
 
   it('keeps an invalid URI-only asset visible and blocks Send until removal', async () => {
@@ -4793,8 +4884,8 @@ describe('AgentPanelRoot attach flow', () => {
       /\/api\/view/,
       () =>
         new Response(new Blob(['plain text']), {
-          headers: { 'Content-Type': 'video/mp4' }
-        })
+          headers: { 'Content-Type': 'video/mp4' },
+        }),
     )
     renderWithSelectedTarget()
     await nextTick()
@@ -4805,20 +4896,20 @@ describe('AgentPanelRoot attach flow', () => {
         getData: (type: string) =>
           type === 'application/x-comfy-asset-info'
             ? JSON.stringify({ filename: 'renamed.mp4', type: 'input' })
-            : 'http://localhost/api/view?filename=renamed.mp4'
-      })
+            : `${location.origin}/api/view?filename=renamed.mp4`,
+      }),
     ).toBe(true)
 
     expect(
       await screen.findByRole('status', {
-        name: 'renamed.mp4 isn’t a valid video file. Remove it and try another file.'
-      })
+        name: 'renamed.mp4 isn’t a valid video file. Remove it and try another file.',
+      }),
     ).toBeVisible()
     expect(screen.getByRole('group', { name: 'renamed.mp4' })).toBeVisible()
     await userEvent.type(screen.getByRole('textbox'), 'Describe these files')
     expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute(
       'aria-disabled',
-      'true'
+      'true',
     )
     await userEvent.keyboard('{Enter}')
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
@@ -4826,18 +4917,18 @@ describe('AgentPanelRoot attach flow', () => {
     expect(useToast().toasts).toEqual([])
     await userEvent.hover(screen.getByRole('group', { name: 'renamed.mp4' }))
     await userEvent.click(
-      screen.getByRole('button', { name: 'Remove renamed.mp4' })
+      screen.getByRole('button', { name: 'Remove renamed.mp4' }),
     )
     expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Send' })).not.toHaveAttribute(
-      'aria-disabled'
+      'aria-disabled',
     )
     expect(fetchRequests(/\/api\/upload\/image$/)).toEqual([])
   })
 
   it.for([
     { mime: 'image/png', filename: 'gen.png' },
-    { mime: 'video/mp4', filename: 'movie.mp4' }
+    { mime: 'video/mp4', filename: 'movie.mp4' },
   ])(
     'stages an existing Media-card $mime reference without uploading',
     async ({ mime, filename }) => {
@@ -4851,9 +4942,9 @@ describe('AgentPanelRoot attach flow', () => {
           }
           return new Response('{"threads":[]}', {
             status: 200,
-            headers: { 'Content-Type': 'application/json' }
+            headers: { 'Content-Type': 'application/json' },
           })
-        }
+        },
       )
       renderWithSelectedTarget()
       await nextTick()
@@ -4870,9 +4961,9 @@ describe('AgentPanelRoot attach flow', () => {
             media_kind: mime === 'image/png' ? 'image' : 'video',
             preview_url:
               mime === 'image/png'
-                ? `http://localhost/api/assets/${filename}/content`
-                : undefined
-          })
+                ? `${location.origin}/api/assets/${filename}/content`
+                : undefined,
+          }),
       }
 
       expect(dispatchDrag(target, 'drop', dragData)).toBe(true)
@@ -4880,22 +4971,22 @@ describe('AgentPanelRoot attach flow', () => {
       expect(
         within(await screen.findByTestId('composer-asset-section')).getByRole(
           'group',
-          { name: filename }
-        )
+          { name: filename },
+        ),
       ).toBeInTheDocument()
       expect(
         within(screen.getByTestId('composer-asset-section')).getAllByRole(
           'group',
-          { name: filename }
-        )
+          { name: filename },
+        ),
       ).toHaveLength(1)
       expect(
-        screen.queryByLabelText(i18n.global.t('agent.uploading'))
+        screen.queryByLabelText(i18n.global.t('agent.uploading')),
       ).not.toBeInTheDocument()
       await vi.waitFor(() =>
         expect(
-          telemetry.trackAgentAttachButtonClicked
-        ).toHaveBeenCalledExactlyOnceWith({ method: 'drag_drop' })
+          telemetry.trackAgentAttachButtonClicked,
+        ).toHaveBeenCalledExactlyOnceWith({ method: 'drag_drop' }),
       )
 
       await userEvent.click(screen.getByRole('button', { name: 'Send' }))
@@ -4903,7 +4994,7 @@ describe('AgentPanelRoot attach flow', () => {
       expect(messageBodies).toHaveLength(1)
       expect(messageBodies[0]).toMatchObject({ attachments: [ref] })
       expect(fetchRequests(/\/api\/(view|upload\/image)/)).toEqual([])
-    }
+    },
   )
 
   it('shows an uploading chip while a Media-card URI is still loading', async () => {
@@ -4918,14 +5009,14 @@ describe('AgentPanelRoot attach flow', () => {
         return Promise.resolve(
           new Response(JSON.stringify({ name: 'uploaded_gen.png' }), {
             status: 200,
-            headers: { 'Content-Type': 'application/json' }
-          })
+            headers: { 'Content-Type': 'application/json' },
+          }),
         )
       return Promise.resolve(
         new Response('{"threads":[]}', {
           status: 200,
-          headers: { 'Content-Type': 'application/json' }
-        })
+          headers: { 'Content-Type': 'application/json' },
+        }),
       )
     })
     renderWithSelectedTarget()
@@ -4936,25 +5027,25 @@ describe('AgentPanelRoot attach flow', () => {
       getData: (type: string) =>
         type === 'application/x-comfy-asset-info'
           ? JSON.stringify({ filename: 'gen.png', type: 'input' })
-          : 'http://localhost/api/view?filename=gen.png'
+          : `${location.origin}/api/view?filename=gen.png`,
     }
 
     expect(dispatchDrag(target, 'drop', dragData)).toBe(true)
     expect(
       within(await screen.findByTestId('composer-asset-section')).getByRole(
         'group',
-        { name: 'gen.png' }
-      )
+        { name: 'gen.png' },
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.getByLabelText(i18n.global.t('agent.uploading'))
+      screen.getByLabelText(i18n.global.t('agent.uploading')),
     ).toBeInTheDocument()
 
     resolveAsset(new Response(new Blob(['asset'], { type: 'image/png' })))
     await vi.waitFor(() =>
       expect(
-        screen.queryByLabelText(i18n.global.t('agent.uploading'))
-      ).not.toBeInTheDocument()
+        screen.queryByLabelText(i18n.global.t('agent.uploading')),
+      ).not.toBeInTheDocument(),
     )
   })
 
@@ -4974,7 +5065,7 @@ describe('AgentPanelRoot attach flow', () => {
           return json(200, { name: 'uploaded_gen.png' })
         }
         return json(200, agentThreadList())
-      }
+      },
     )
     renderWithSelectedTarget()
     await nextTick()
@@ -4984,7 +5075,7 @@ describe('AgentPanelRoot attach flow', () => {
       getData: (type: string) =>
         type === 'application/x-comfy-asset-info'
           ? JSON.stringify({ display_name: 'My renamed asset', type: 'input' })
-          : 'http://localhost/api/view?filename=gen.png'
+          : `${location.origin}/api/view?filename=gen.png`,
     })
 
     await vi.waitFor(() => expect(uploads).toHaveLength(1))
@@ -4997,11 +5088,11 @@ describe('AgentPanelRoot attach flow', () => {
       if (url.includes('/api/view')) return new Promise(() => {})
       if (url.includes('/assets'))
         return Promise.resolve(
-          json(200, { assets: [], total: 0, has_more: false })
+          json(200, { assets: [], total: 0, has_more: false }),
         )
       if (url.includes('/workflows'))
         return Promise.resolve(
-          json(200, { data: [], total: 0, has_more: false })
+          json(200, { data: [], total: 0, has_more: false }),
         )
       return Promise.resolve(json(200, agentThreadList()))
     })
@@ -5015,11 +5106,11 @@ describe('AgentPanelRoot attach flow', () => {
         getData: (type: string) =>
           type === 'application/x-comfy-asset-info'
             ? JSON.stringify({ filename: 'gen.png', type: 'input' })
-            : 'http://localhost/api/view?filename=gen.png'
+            : `${location.origin}/api/view?filename=gen.png`,
       })
       await nextTick()
       expect(
-        screen.getByLabelText(i18n.global.t('agent.uploading'))
+        screen.getByLabelText(i18n.global.t('agent.uploading')),
       ).toBeInTheDocument()
 
       unmount()
@@ -5041,11 +5132,11 @@ describe('AgentPanelRoot attach flow', () => {
       }
       if (url.includes('/assets'))
         return Promise.resolve(
-          json(200, { assets: [], total: 0, has_more: false })
+          json(200, { assets: [], total: 0, has_more: false }),
         )
       if (url.includes('/workflows'))
         return Promise.resolve(
-          json(200, { data: [], total: 0, has_more: false })
+          json(200, { data: [], total: 0, has_more: false }),
         )
       return Promise.resolve(json(200, agentThreadList()))
     })
@@ -5058,7 +5149,7 @@ describe('AgentPanelRoot attach flow', () => {
         getData: (type: string) =>
           type === 'application/x-comfy-asset-info'
             ? JSON.stringify({ filename: 'gen.png', type: 'input' })
-            : 'http://localhost/api/view?filename=gen.png'
+            : `${location.origin}/api/view?filename=gen.png`,
       })
       await nextTick()
       await vi.advanceTimersByTimeAsync(60_000)
@@ -5066,13 +5157,13 @@ describe('AgentPanelRoot attach flow', () => {
       expect(assetSignal?.aborted).toBe(true)
       expect(
         useToast().toasts.some(({ title }) =>
-          title.includes('gen.png could not be retrieved')
-        )
+          title.includes('gen.png could not be retrieved'),
+        ),
       ).toBe(true)
       expect(
         useToast().toasts.some(({ title }) =>
-          title.includes('could not be uploaded')
-        )
+          title.includes('could not be uploaded'),
+        ),
       ).toBe(false)
     } finally {
       vi.useRealTimers()
@@ -5093,27 +5184,27 @@ describe('AgentPanelRoot attach flow', () => {
               filename: 'scene.usdz',
               type: 'input',
               attachment_ref: 'stored_scene.usdz',
-              media_kind: '3D'
+              media_kind: '3D',
             })
-          : 'http://localhost/api/view?filename=stored_scene.usdz'
+          : `${location.origin}/api/view?filename=stored_scene.usdz`,
     })
 
     expect(
       await screen.findByRole('status', {
-        name: unsupportedTypeMessage('scene.usdz')
-      })
+        name: unsupportedTypeMessage('scene.usdz'),
+      }),
     ).toBeVisible()
     expect(store.attachments).toEqual([
       expect.objectContaining({
         name: 'scene.usdz',
         ref: '',
-        validationError: 'unsupported-type'
-      })
+        validationError: 'unsupported-type',
+      }),
     ])
     expect(
       vi
         .mocked(fetch)
-        .mock.calls.some(([input]) => String(input).includes('/api/view'))
+        .mock.calls.some(([input]) => String(input).includes('/api/view')),
     ).toBe(false)
     expect(uploaded).toEqual([])
     expect(useToast().toasts).toEqual([])
@@ -5134,7 +5225,7 @@ describe('AgentPanelRoot attach flow', () => {
           return json(200, { name: 'uploaded.png' })
         }
         return json(200, agentThreadList())
-      }
+      },
     )
     renderWithSelectedTarget()
     await nextTick()
@@ -5147,18 +5238,18 @@ describe('AgentPanelRoot attach flow', () => {
               filename: 'photo.png',
               type: 'input',
               attachment_ref: 'blake3:abcdef0123456789',
-              media_kind: 'image'
+              media_kind: 'image',
             })
-          : 'http://localhost/api/view?filename=real.png'
+          : `${location.origin}/api/view?filename=real.png`,
     })
 
     await vi.waitFor(() =>
       expect(useAgentComposerStore().attachments).toEqual([
         expect.objectContaining({
           name: 'photo.png',
-          ref: 'blake3:abcdef0123456789'
-        })
-      ])
+          ref: 'blake3:abcdef0123456789',
+        }),
+      ]),
     )
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(uploads).toHaveLength(0)
@@ -5177,14 +5268,14 @@ describe('AgentPanelRoot attach flow', () => {
           filename: 'scene.usdz',
           type: 'input',
           attachment_ref: 'blake3:abcdef0123456789',
-          media_kind: '3D'
-        })
+          media_kind: '3D',
+        }),
     })
 
     expect(
       await screen.findByRole('status', {
-        name: unsupportedTypeMessage('scene.usdz')
-      })
+        name: unsupportedTypeMessage('scene.usdz'),
+      }),
     ).toBeVisible()
     expect(useToast().toasts).toEqual([])
   })
@@ -5204,7 +5295,7 @@ describe('AgentPanelRoot attach flow', () => {
           return json(200, { name: 'uploaded.pdf' })
         }
         return json(200, agentThreadList())
-      }
+      },
     )
     renderWithSelectedTarget()
     await nextTick()
@@ -5215,15 +5306,15 @@ describe('AgentPanelRoot attach flow', () => {
         type === 'application/x-comfy-asset-info'
           ? JSON.stringify({
               filename: 'My scan',
-              type: 'input'
+              type: 'input',
             })
-          : 'http://localhost/api/view?filename=scan.pdf'
+          : `${location.origin}/api/view?filename=scan.pdf`,
     })
 
     expect(
       await screen.findByRole('status', {
-        name: unsupportedTypeMessage('scan.pdf')
-      })
+        name: unsupportedTypeMessage('scan.pdf'),
+      }),
     ).toBeVisible()
     expect(uploads).toEqual([])
     expect(useToast().toasts).toEqual([])
@@ -5241,8 +5332,8 @@ describe('AgentPanelRoot attach flow', () => {
           filename: `photo${index}.png`,
           type: 'input',
           attachment_ref: `stored_photo${index}.png`,
-          media_kind: 'image'
-        })
+          media_kind: 'image',
+        }),
     })
     const target = screen.getByRole('textbox')
     for (let index = 0; index < MAX_TURN_ATTACHMENTS; index++) {
@@ -5251,22 +5342,22 @@ describe('AgentPanelRoot attach flow', () => {
     await vi.waitFor(() =>
       expect(
         within(screen.getByTestId('composer-asset-section')).getAllByTestId(
-          'agent-attachment-chip'
-        )
-      ).toHaveLength(MAX_TURN_ATTACHMENTS)
+          'agent-attachment-chip',
+        ),
+      ).toHaveLength(MAX_TURN_ATTACHMENTS),
     )
 
     dispatchDrag(target, 'drop', card(MAX_TURN_ATTACHMENTS))
 
     await vi.waitFor(() =>
       expect(useToast().toasts.map(({ title }) => title)).toContain(
-        'Only 25 files can be attached to one message'
-      )
+        'Only 25 files can be attached to one message',
+      ),
     )
     expect(
       within(screen.getByTestId('composer-asset-section')).getAllByTestId(
-        'agent-attachment-chip'
-      )
+        'agent-attachment-chip',
+      ),
     ).toHaveLength(MAX_TURN_ATTACHMENTS)
   })
 
@@ -5282,15 +5373,15 @@ describe('AgentPanelRoot attach flow', () => {
           filename: 'renamed.usdz',
           type: 'input',
           attachment_ref: 'stored.png',
-          media_kind: 'image'
-        })
+          media_kind: 'image',
+        }),
     })
 
     expect(
       within(await screen.findByTestId('composer-asset-section')).getByRole(
         'group',
-        { name: 'renamed.usdz' }
-      )
+        { name: 'renamed.usdz' },
+      ),
     ).toBeInTheDocument()
     expect(useToast().toasts).toEqual([])
   })
@@ -5300,24 +5391,24 @@ describe('AgentPanelRoot attach flow', () => {
     renderWithSelectedTarget()
     await nextTick()
     const target = screen.getByRole('button', {
-      name: i18n.global.t('agent.close')
+      name: i18n.global.t('agent.close'),
     })
 
     const workflow = new File(['{}'], 'flow.json', {
-      type: 'application/json'
+      type: 'application/json',
     })
     expect(dispatchDrag(target, 'drop', { files: [workflow] })).toBe(true)
     expect(
       within(await screen.findByTestId('composer-asset-section')).getByRole(
         'group',
-        { name: 'flow.json' }
-      )
+        { name: 'flow.json' },
+      ),
     ).toBeInTheDocument()
   })
 
   it.for([
     { copies: 1, notice: 'cat.png is already in the asset tray' },
-    { copies: 2, notice: 'Skipped 2 duplicate assets' }
+    { copies: 2, notice: 'Skipped 2 duplicate assets' },
   ])('reports $copies skipped files once', async ({ copies, notice }) => {
     const uploaded = stubUploadFetch()
     renderWithSelectedTarget()
@@ -5328,8 +5419,8 @@ describe('AgentPanelRoot attach flow', () => {
     await userEvent.click(target)
     dispatchDrag(target, 'drop', {
       files: [
-        new File(['image'], 'cat.png', { type: 'image/png', lastModified: 1 })
-      ]
+        new File(['image'], 'cat.png', { type: 'image/png', lastModified: 1 }),
+      ],
     })
     await vi.waitFor(() => expect(store.attachments[0]?.uploading).toBe(false))
     expect(useToast().toasts).toEqual([])
@@ -5340,24 +5431,24 @@ describe('AgentPanelRoot attach flow', () => {
           () =>
             new File(['image'], 'cat.png', {
               type: 'image/png',
-              lastModified: 1
-            })
+              lastModified: 1,
+            }),
         ),
-        new File(['another image'], 'dog.png', { type: 'image/png' })
-      ]
+        new File(['another image'], 'dog.png', { type: 'image/png' }),
+      ],
     })
     await nextTick()
     expect(
       within(screen.getByTestId('composer-asset-section')).getAllByRole(
         'group',
         {
-          name: 'cat.png'
-        }
-      )
+          name: 'cat.png',
+        },
+      ),
     ).toHaveLength(1)
     await vi.waitFor(() => expect(uploaded).toEqual(['cat.png', 'dog.png']))
     expect(useToast().toasts).toEqual([
-      expect.objectContaining({ kind: 'info', title: notice })
+      expect.objectContaining({ kind: 'info', title: notice }),
     ])
     expect(screen.getByRole('group', { name: 'dog.png' })).toBeInTheDocument()
     expect(target).toHaveFocus()
@@ -5371,19 +5462,19 @@ describe('AgentPanelRoot attach flow', () => {
 
     const files = [
       new File(['x'], 'doc.pdf', { type: 'application/pdf' }),
-      new File(['x'], 'cat.png', { type: 'image/png' })
+      new File(['x'], 'cat.png', { type: 'image/png' }),
     ]
     dispatchDrag(screen.getByRole('textbox'), 'drop', { files })
 
     expect(
       within(await screen.findByTestId('composer-asset-section')).getByRole(
         'group',
-        { name: 'cat.png' }
-      )
+        { name: 'cat.png' },
+      ),
     ).toBeInTheDocument()
     await vi.waitFor(() => expect(uploaded).toEqual(['cat.png']))
     expect(
-      screen.getByRole('status', { name: unsupportedTypeMessage('doc.pdf') })
+      screen.getByRole('status', { name: unsupportedTypeMessage('doc.pdf') }),
     ).toBeVisible()
     expect(useToast().toasts).toEqual([])
   })
@@ -5405,8 +5496,8 @@ describe('AgentPanelRoot attach flow', () => {
             json(200, {
               name: 'uploaded_gen.png',
               subfolder: '',
-              type: 'input'
-            })
+              type: 'input',
+            }),
           )
         return Promise.resolve(json(200, agentThreadList()))
       })
@@ -5419,20 +5510,20 @@ describe('AgentPanelRoot attach flow', () => {
         getData: (type: string) =>
           type === 'application/x-comfy-asset-info'
             ? JSON.stringify({ filename: 'gen.png', type: 'input' })
-            : 'http://localhost/api/view?filename=gen.png'
+            : `${location.origin}/api/view?filename=gen.png`,
       }
       expect(dispatchDrag(screen.getByRole('textbox'), 'drop', dragData)).toBe(
-        true
+        true,
       )
       expect(
-        await screen.findByLabelText(i18n.global.t('agent.uploading'))
+        await screen.findByLabelText(i18n.global.t('agent.uploading')),
       ).toBeInTheDocument()
 
       if (outcome === 'cancelled') {
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.removeAsset', { name: 'gen.png' })
-          })
+            name: i18n.global.t('agent.removeAsset', { name: 'gen.png' }),
+          }),
         )
         resolveAsset(new Response(new Blob(['asset'], { type: 'image/png' })))
       } else {
@@ -5440,18 +5531,18 @@ describe('AgentPanelRoot attach flow', () => {
       }
       await vi.waitFor(() =>
         expect(
-          screen.queryByLabelText(i18n.global.t('agent.uploading'))
-        ).not.toBeInTheDocument()
+          screen.queryByLabelText(i18n.global.t('agent.uploading')),
+        ).not.toBeInTheDocument(),
       )
       await nextTick()
 
       expect(telemetry.trackAgentAttachButtonClicked).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for([
     { files: ['bad.png'], expectedEvents: 0 },
-    { files: ['bad.png', 'good.png'], expectedEvents: 1 }
+    { files: ['bad.png', 'good.png'], expectedEvents: 1 },
   ])(
     'emits $expectedEvents drop event(s) when uploads of $files are rejected except any good one',
     async ({ files, expectedEvents }) => {
@@ -5466,27 +5557,29 @@ describe('AgentPanelRoot attach flow', () => {
           return json(200, {
             name: `uploaded_${name}`,
             subfolder: '',
-            type: 'input'
+            type: 'input',
           })
-        }
+        },
       )
       renderWithSelectedTarget()
       await nextTick()
       telemetry.trackAgentAttachButtonClicked.mockClear()
 
       dispatchDrag(screen.getByRole('textbox'), 'drop', {
-        files: files.map((name) => new File(['x'], name, { type: 'image/png' }))
+        files: files.map(
+          (name) => new File(['x'], name, { type: 'image/png' }),
+        ),
       })
 
       await vi.waitFor(() =>
         expect(
-          screen.queryByRole('group', { name: 'bad.png' })
-        ).not.toBeInTheDocument()
+          screen.queryByRole('group', { name: 'bad.png' }),
+        ).not.toBeInTheDocument(),
       )
       await vi.waitFor(() =>
         expect(
-          screen.queryByLabelText(i18n.global.t('agent.uploading'))
-        ).not.toBeInTheDocument()
+          screen.queryByLabelText(i18n.global.t('agent.uploading')),
+        ).not.toBeInTheDocument(),
       )
       await nextTick()
 
@@ -5496,16 +5589,16 @@ describe('AgentPanelRoot attach flow', () => {
         expect(
           within(screen.getByTestId('composer-asset-section')).getByRole(
             'group',
-            { name: 'good.png' }
-          )
+            { name: 'good.png' },
+          ),
         ).toBeInTheDocument()
         await vi.waitFor(() =>
           expect(
-            telemetry.trackAgentAttachButtonClicked
-          ).toHaveBeenCalledExactlyOnceWith({ method: 'drag_drop' })
+            telemetry.trackAgentAttachButtonClicked,
+          ).toHaveBeenCalledExactlyOnceWith({ method: 'drag_drop' }),
         )
       }
-    }
+    },
   )
 
   it.for(['valid', 'invalid'] as const)(
@@ -5516,7 +5609,7 @@ describe('AgentPanelRoot attach flow', () => {
       const file = new File(
         [outcome === 'valid' ? mp4Header : 'plain text'],
         'clip.mp4',
-        { type: 'video/mp4' }
+        { type: 'video/mp4' },
       )
       const header = file.slice(0, 12)
       const bytes = await header.arrayBuffer()
@@ -5531,7 +5624,7 @@ describe('AgentPanelRoot attach flow', () => {
       await userEvent.click(screen.getByRole('textbox'))
       await userEvent.paste('Describe the clip')
       expect(
-        screen.getByRole('group', { name: 'clip.mp4' })
+        screen.getByRole('group', { name: 'clip.mp4' }),
       ).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
       await userEvent.keyboard('{Enter}')
@@ -5541,7 +5634,7 @@ describe('AgentPanelRoot attach flow', () => {
       expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
       await userEvent.upload(
         input,
-        new File([mp4Header], 'clip.mp4', { type: 'video/mp4' })
+        new File([mp4Header], 'clip.mp4', { type: 'video/mp4' }),
       )
       await vi.waitFor(() => expect(uploaded).toEqual(['clip.mp4']))
       finishValidation(bytes)
@@ -5549,15 +5642,15 @@ describe('AgentPanelRoot attach flow', () => {
 
       expect(uploaded).toEqual(['clip.mp4'])
       expect(
-        useToast().toasts.filter(({ kind }) => kind === 'warning')
+        useToast().toasts.filter(({ kind }) => kind === 'warning'),
       ).toEqual([])
       expect(
-        screen.getByRole('group', { name: 'clip.mp4' })
+        screen.getByRole('group', { name: 'clip.mp4' }),
       ).toBeInTheDocument()
       await vi.waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
+        expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled(),
       )
-    }
+    },
   )
 
   it('does not send a completed image until its embedded workflow is attached', async () => {
@@ -5566,11 +5659,11 @@ describe('AgentPanelRoot attach flow', () => {
       finishExtraction = resolve
     })
     vi.spyOn(derivedWorkflowAttachment, 'deriveWorkflowFile').mockReturnValue(
-      extraction
+      extraction,
     )
     respondToFetch({}, () => json(200, agentThreadList()))
     respondToFetch({ method: 'POST', url: /\/messages$/ }, () =>
-      json(202, { thread_id: 'th-1', message_id: 'm-1' })
+      json(202, { thread_id: 'th-1', message_id: 'm-1' }),
     )
     respondToFetch(/\/api\/upload\/image$/, (_input, init) => {
       const file =
@@ -5582,10 +5675,10 @@ describe('AgentPanelRoot attach flow', () => {
 
     await userEvent.upload(
       screen.getByTestId<HTMLInputElement>('agent-file-input'),
-      new File(['image'], 'photo.png', { type: 'image/png' })
+      new File(['image'], 'photo.png', { type: 'image/png' }),
     )
     await vi.waitFor(() =>
-      expect(useAgentComposerStore().attachments[0]?.uploading).toBe(false)
+      expect(useAgentComposerStore().attachments[0]?.uploading).toBe(false),
     )
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.paste('Edit the embedded workflow')
@@ -5593,28 +5686,28 @@ describe('AgentPanelRoot attach flow', () => {
 
     expect(fetchRequests({ method: 'POST', url: /\/messages$/ })).toEqual([])
     expect(screen.getByRole('textbox')).toHaveTextContent(
-      'Edit the embedded workflow'
+      'Edit the embedded workflow',
     )
 
     finishExtraction(
       new File(['{"nodes":[]}'], 'photo.workflow.json', {
-        type: 'application/json'
-      })
+        type: 'application/json',
+      }),
     )
     await vi.waitFor(() =>
       expect(
-        useAgentComposerStore().attachments.map((chip) => chip.ref)
-      ).toEqual(['photo.png', 'photo.workflow.json'])
+        useAgentComposerStore().attachments.map((chip) => chip.ref),
+      ).toEqual(['photo.png', 'photo.workflow.json']),
     )
     await userEvent.keyboard('{Enter}')
     await vi.waitFor(() =>
       expect(
-        fetchRequests({ method: 'POST', url: /\/messages$/ })
-      ).toHaveLength(1)
+        fetchRequests({ method: 'POST', url: /\/messages$/ }),
+      ).toHaveLength(1),
     )
     const [request] = fetchRequests({ method: 'POST', url: /\/messages$/ })
     expect(JSON.parse(String(request.body))).toMatchObject({
-      attachments: ['photo.png', 'photo.workflow.json']
+      attachments: ['photo.png', 'photo.workflow.json'],
     })
   })
 
@@ -5631,9 +5724,9 @@ describe('AgentPanelRoot attach flow', () => {
           JSON.stringify({
             name: 'uploaded_cat.png',
             subfolder: '',
-            type: 'input'
+            type: 'input',
           }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
         )
       }
       return json(202, { thread_id: 'th-1', message_id: 'm-1' })
@@ -5644,17 +5737,17 @@ describe('AgentPanelRoot attach flow', () => {
     const file = new File(['x'], 'cat.png', { type: 'image/png' })
     await userEvent.upload(
       screen.getByTestId<HTMLInputElement>('agent-file-input'),
-      file
+      file,
     )
 
     expect(
       within(await screen.findByTestId('composer-asset-section')).getByRole(
         'group',
-        { name: 'cat.png' }
-      )
+        { name: 'cat.png' },
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.getByLabelText(i18n.global.t('agent.uploading'))
+      screen.getByLabelText(i18n.global.t('agent.uploading')),
     ).toBeInTheDocument()
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.paste('make it pop')
@@ -5662,21 +5755,21 @@ describe('AgentPanelRoot attach flow', () => {
 
     settleUpload()
     await vi.waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled(),
     )
     expect(
-      screen.queryByLabelText(i18n.global.t('agent.uploading'))
+      screen.queryByLabelText(i18n.global.t('agent.uploading')),
     ).not.toBeInTheDocument()
   })
 
   async function attachExr(
-    assets: Pick<AssetItem, 'id' | 'name' | 'hash' | 'preview_id'>[]
+    assets: Pick<AssetItem, 'id' | 'name' | 'hash' | 'preview_id'>[],
   ) {
     respondToFetch({}, () =>
-      json(202, { thread_id: 'th-1', message_id: 'm-1' })
+      json(202, { thread_id: 'th-1', message_id: 'm-1' }),
     )
     respondToFetch(/\/api\/upload\/image$/, () =>
-      json(200, { name: 'a1b2c3', subfolder: '', type: 'input' })
+      json(200, { name: 'a1b2c3', subfolder: '', type: 'input' }),
     )
     respondToFetch(/\/api\/assets\?/, () => json(200, { assets }))
 
@@ -5684,30 +5777,30 @@ describe('AgentPanelRoot attach flow', () => {
 
     await userEvent.upload(
       screen.getByTestId<HTMLInputElement>('agent-file-input'),
-      new File(['x'], 'plate.exr', { type: '' })
+      new File(['x'], 'plate.exr', { type: '' }),
     )
 
     const chip = within(
-      await screen.findByTestId('composer-asset-section')
+      await screen.findByTestId('composer-asset-section'),
     ).getByRole('group', { name: 'plate.exr' })
     await vi.waitFor(() =>
       expect(
-        screen.queryByLabelText(i18n.global.t('agent.uploading'))
-      ).not.toBeInTheDocument()
+        screen.queryByLabelText(i18n.global.t('agent.uploading')),
+      ).not.toBeInTheDocument(),
     )
     return chip
   }
 
   it('shows the stored preview of an uploaded EXR stored under its content hash', async () => {
     const chip = await attachExr([
-      { id: 'a-1', name: 'plate.exr', hash: 'a1b2c3', preview_id: 'p-1' }
+      { id: 'a-1', name: 'plate.exr', hash: 'a1b2c3', preview_id: 'p-1' },
     ])
 
     await vi.waitFor(() =>
       expect(within(chip).getByAltText('plate.exr')).toHaveAttribute(
         'src',
-        expect.stringContaining('/assets/p-1/content')
-      )
+        expect.stringContaining('/assets/p-1/content'),
+      ),
     )
   })
 
@@ -5729,9 +5822,9 @@ describe('AgentPanelRoot attach flow', () => {
             JSON.stringify({
               name: 'uploaded_cat.png',
               subfolder: '',
-              type: 'input'
+              type: 'input',
             }),
-            { status: 200, headers: { 'Content-Type': 'application/json' } }
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
           )
         }
         if (init?.method === 'POST' && url.includes('/messages')) {
@@ -5739,24 +5832,24 @@ describe('AgentPanelRoot attach flow', () => {
           return json(202, { thread_id: 'th-1', message_id: `m-${acks}` })
         }
         return json(200, agentThreadList())
-      }
+      },
     )
 
     await renderAndSend('first message')
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await screen.findByRole('button', { name: 'Send' })
 
     const file = new File(['x'], 'cat.png', { type: 'image/png' })
     await userEvent.upload(
       screen.getByTestId<HTMLInputElement>('agent-file-input'),
-      file
+      file,
     )
     within(await screen.findByTestId('composer-asset-section')).getByRole(
       'group',
-      { name: 'cat.png' }
+      { name: 'cat.png' },
     )
     await sendFromComposer('second message')
 
@@ -5765,12 +5858,12 @@ describe('AgentPanelRoot attach flow', () => {
     const firstBubble = screen.getAllByText('first message').at(-1)!
     expect(
       firstBubble.compareDocumentPosition(thumbs[0]) &
-        Node.DOCUMENT_POSITION_FOLLOWING
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
   })
 
   it('attributes an upload failure, then visibly recovers when the flag turns off without leaking prompt or path', async () => {
-    executionErrors.showErrorOverlay.mockClear()
+    errorOverlay.showErrorOverlay.mockClear()
     const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
     let failUpload: () => void = () => {}
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
@@ -5779,13 +5872,13 @@ describe('AgentPanelRoot attach flow', () => {
       if (url.endsWith('/api/agent/run-mode')) {
         return new Response('{"error":"not found"}', {
           status: 404,
-          headers: { 'Content-Type': 'application/json' }
+          headers: { 'Content-Type': 'application/json' },
         })
       }
       if (url.includes('/api/workflows')) {
         return json(200, {
           data: [],
-          pagination: { offset: 0, limit: 100, total: 0, has_more: false }
+          pagination: { offset: 0, limit: 100, total: 0, has_more: false },
         })
       }
       if (url.includes('/api/assets')) {
@@ -5797,12 +5890,12 @@ describe('AgentPanelRoot attach flow', () => {
         })
         return new Response('{"error":"disk full"}', {
           status: 500,
-          headers: { 'Content-Type': 'application/json' }
+          headers: { 'Content-Type': 'application/json' },
         })
       }
       return new Response('{"threads":[]}', {
         status: 200,
-        headers: { 'Content-Type': 'application/json' }
+        headers: { 'Content-Type': 'application/json' },
       })
     })
 
@@ -5811,7 +5904,7 @@ describe('AgentPanelRoot attach flow', () => {
     agentPanelStore.consentAccepted = true
     agentPanelStore.isOpen = true
     agentPanelStore.setWorkflowTarget(
-      fromPartial<ComfyWorkflow>(workflowStore.activeWorkflow!)
+      fromPartial<ComfyWorkflow>(workflowStore.activeWorkflow!),
     )
     render(DockedAgentPanel, { global: { plugins: [i18n] } })
     await screen.findByTestId('docked-agent-panel')
@@ -5819,7 +5912,7 @@ describe('AgentPanelRoot attach flow', () => {
     const privatePrompt = 'Use the unreleased launch prompt'
     await userEvent.type(
       await screen.findByRole('textbox', undefined, { timeout: 5000 }),
-      privatePrompt
+      privatePrompt,
     )
 
     const file = new File(['x'], 'cat.png', { type: 'image/png' })
@@ -5827,30 +5920,30 @@ describe('AgentPanelRoot attach flow', () => {
     Object.defineProperty(file, 'webkitRelativePath', { value: privatePath })
     await userEvent.upload(
       screen.getByTestId<HTMLInputElement>('agent-file-input'),
-      file
+      file,
     )
     expect(
       within(await screen.findByTestId('composer-asset-section')).getByRole(
         'group',
-        { name: 'cat.png' }
-      )
+        { name: 'cat.png' },
+      ),
     ).toBeInTheDocument()
 
-    executionErrors.showErrorOverlay.mockClear()
+    errorOverlay.showErrorOverlay.mockClear()
     vi.mocked(reportError).mockClear()
     failUpload()
     await vi.waitFor(() =>
       expect(
-        screen.queryByRole('group', { name: 'cat.png' })
-      ).not.toBeInTheDocument()
+        screen.queryByRole('group', { name: 'cat.png' }),
+      ).not.toBeInTheDocument(),
     )
     expect(revoke).toHaveBeenCalledTimes(1)
-    expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+    expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
         kind: 'warning',
-        title: 'cat.png could not be uploaded'
-      })
+        title: 'cat.png could not be uploaded',
+      }),
     )
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
@@ -5868,8 +5961,8 @@ describe('AgentPanelRoot attach flow', () => {
         upload_failure_cause: 'http_500',
         file_type: 'image/png',
         file_size_bytes: 1,
-        upload_error_detail: 'disk full'
-      }
+        upload_error_detail: 'disk full',
+      },
     })
     const serializedReport = JSON.stringify(
       vi.mocked(reportError).mock.calls,
@@ -5878,9 +5971,9 @@ describe('AgentPanelRoot attach flow', () => {
           ? Object.assign({}, value, {
               message: value.message,
               stack: value.stack,
-              cause: value.cause
+              cause: value.cause,
             })
-          : value
+          : value,
     )
     expect(serializedReport).toContain('Agent attachment upload failed')
     expect(serializedReport).not.toContain('cat.png')
@@ -5906,14 +5999,14 @@ describe('AgentPanelRoot attach flow', () => {
           JSON.stringify({
             name: 'uploaded_cat.png',
             subfolder: '',
-            type: 'input'
+            type: 'input',
           }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
         )
       }
       return new Response('{"threads":[]}', {
         status: 200,
-        headers: { 'Content-Type': 'application/json' }
+        headers: { 'Content-Type': 'application/json' },
       })
     })
 
@@ -5922,16 +6015,19 @@ describe('AgentPanelRoot attach flow', () => {
     const file = new File(['x'], 'cat.png', { type: 'image/png' })
     await userEvent.upload(
       screen.getByTestId<HTMLInputElement>('agent-file-input'),
-      file
+      file,
     )
     const assetSection = await screen.findByTestId('composer-asset-section')
     expect(
-      within(assetSection).getByRole('group', { name: 'cat.png' })
+      within(assetSection).getByRole('group', { name: 'cat.png' }),
     ).toBeInTheDocument()
     await waitFor(() =>
       expect(
-        within(assetSection).getByRole('img', { name: 'cat.png' })
-      ).toHaveAttribute('src', '/api/view?filename=uploaded_cat.png&type=input')
+        within(assetSection).getByRole('img', { name: 'cat.png' }),
+      ).toHaveAttribute(
+        'src',
+        '/api/view?filename=uploaded_cat.png&type=input',
+      ),
     )
     expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:mock-url')
 
@@ -5943,19 +6039,19 @@ describe('AgentPanelRoot attach flow', () => {
     expect(screen.queryByTestId('asset-reference-chip')).not.toBeInTheDocument()
     expect(
       within(screen.getByTestId('composer-asset-section')).getByRole('group', {
-        name: 'cat.png'
-      })
+        name: 'cat.png',
+      }),
     ).toBeVisible()
     screen.getByRole('textbox').focus()
     await userEvent.keyboard('{Control>}z{/Control}')
     expect(
       within(await screen.findByTestId('composer-asset-section')).getByRole(
         'img',
-        { name: 'cat.png' }
-      )
+        { name: 'cat.png' },
+      ),
     ).toHaveAttribute('src', '/api/view?filename=uploaded_cat.png&type=input')
     expect(screen.getByTestId('asset-reference-chip')).toHaveTextContent(
-      'cat.png'
+      'cat.png',
     )
     expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:mock-url')
     view.unmount()
@@ -5971,7 +6067,7 @@ describe('AgentPanelRoot error context attach (FRONT-4380)', () => {
   })
 
   function allIssuesContext(
-    overrides: Partial<AgentErrorContext> = {}
+    overrides: Partial<AgentErrorContext> = {},
   ): AgentErrorContext {
     return {
       scope: 'card',
@@ -5980,9 +6076,9 @@ describe('AgentPanelRoot error context attach (FRONT-4380)', () => {
       severity: 'warning',
       problems: [
         { category: 'missing_media', message: 'image missing' },
-        { category: 'missing_media', message: 'video missing' }
+        { category: 'missing_media', message: 'video missing' },
       ],
-      ...overrides
+      ...overrides,
     }
   }
 
@@ -5999,14 +6095,14 @@ describe('AgentPanelRoot error context attach (FRONT-4380)', () => {
     await screen.findAllByTestId('error-reference-chip')
     await waitFor(() => expect(store.errorContext).toMatchObject({ count: 2 }))
     expect(
-      store.prompt.references.filter((r) => r.kind === 'error')
+      store.prompt.references.filter((r) => r.kind === 'error'),
     ).toHaveLength(1)
     const draftAfterFirstClick = store.draft
 
     await askAgentAboutIssues(allIssuesContext({ count: 3 }))
     await waitFor(() => expect(store.errorContext).toMatchObject({ count: 3 }))
     expect(
-      store.prompt.references.filter((r) => r.kind === 'error')
+      store.prompt.references.filter((r) => r.kind === 'error'),
     ).toHaveLength(1)
     expect(screen.getAllByTestId('error-reference-chip')).toHaveLength(1)
     expect(store.draft).toHaveLength(draftAfterFirstClick.length)
@@ -6014,7 +6110,7 @@ describe('AgentPanelRoot error context attach (FRONT-4380)', () => {
     await askAgentAboutIssues(allIssuesContext({ count: 4 }))
     await waitFor(() => expect(store.errorContext).toMatchObject({ count: 4 }))
     expect(
-      store.prompt.references.filter((r) => r.kind === 'error')
+      store.prompt.references.filter((r) => r.kind === 'error'),
     ).toHaveLength(1)
     expect(screen.getAllByTestId('error-reference-chip')).toHaveLength(1)
     expect(store.draft).toHaveLength(draftAfterFirstClick.length)
@@ -6037,36 +6133,36 @@ describe('AgentPanelRoot error context attach (FRONT-4380)', () => {
     assert(chip)
     store.setInsertionPoint({
       textOffset: chip.textOffset,
-      referenceIndex: store.prompt.references.indexOf(chip) + 1
+      referenceIndex: store.prompt.references.indexOf(chip) + 1,
     })
     store.addAttachment({
       id: 'att-1',
       name: 'cat.png',
-      ref: 'uploaded_cat.png'
+      ref: 'uploaded_cat.png',
     })
     store.referenceAttachment('att-1')
     await waitFor(() =>
       expect(store.prompt.references.map((r) => r.kind)).toEqual([
         'error',
-        'asset'
-      ])
+        'asset',
+      ]),
     )
-    const draftWithNeighbour = store.draft
+    const draftWithNeighbor = store.draft
 
     await askAgentAboutIssues(allIssuesContext({ count: 3 }))
     await waitFor(() => expect(store.errorContext).toMatchObject({ count: 3 }))
-    expect(store.draft).toBe(draftWithNeighbour)
+    expect(store.draft).toBe(draftWithNeighbor)
     expect(store.prompt.references.map((r) => r.kind)).toEqual([
       'error',
-      'asset'
+      'asset',
     ])
 
     await askAgentAboutIssues(allIssuesContext({ count: 4 }))
     await waitFor(() => expect(store.errorContext).toMatchObject({ count: 4 }))
-    expect(store.draft).toBe(draftWithNeighbour)
+    expect(store.draft).toBe(draftWithNeighbor)
     expect(store.prompt.references.map((r) => r.kind)).toEqual([
       'error',
-      'asset'
+      'asset',
     ])
     expect(screen.getAllByTestId('error-reference-chip')).toHaveLength(1)
   })
@@ -6082,19 +6178,19 @@ describe('AgentPanelRoot canvas draft on send', () => {
         if (threadListRoute.test(url)) return json(200, agentThreadList())
         messageBodies.push(JSON.parse(String(init?.body)))
         return json(202, { thread_id: 'th-1', message_id: 'm-1' })
-      }
+      },
     )
     const activeState = fromPartial<ComfyWorkflowJSON>({
       nodes: [
         { id: 1, type: 'LoadImage' },
-        { id: 2, type: 'MiniMaxH3I2V' }
+        { id: 2, type: 'MiniMaxH3I2V' },
       ],
-      links: []
+      links: [],
     })
     const prepareForSave = vi.fn()
     const activeWorkflow = addTab('workflows/video_minimax_h3_i2v.json', {
       activeState,
-      changeTracker: createMockChangeTracker({ prepareForSave })
+      changeTracker: createMockChangeTracker({ prepareForSave }),
     })
     workflowStore.activeWorkflow = activeWorkflow
 
@@ -6107,7 +6203,7 @@ describe('AgentPanelRoot canvas draft on send', () => {
     expect(messageBodies).toHaveLength(1)
     expect(messageBodies[0]).toMatchObject({
       content: "what's on my canvas",
-      draft: { content: activeState }
+      draft: { content: activeState },
     })
     expect(prepareForSave).toHaveBeenCalledOnce()
   })
@@ -6120,8 +6216,8 @@ describe('AgentPanelRoot canvas draft on send', () => {
         resolve(
           json(200, {
             data: [{ id: 'wf-portrait', name: 'portrait' }],
-            pagination: { offset: 0, limit: 100, total: 1, has_more: false }
-          })
+            pagination: { offset: 0, limit: 100, total: 1, has_more: false },
+          }),
         )
     })
     let listings = 0
@@ -6137,7 +6233,7 @@ describe('AgentPanelRoot canvas draft on send', () => {
         if (init?.method !== 'POST') return json(200, {})
         messageBodies.push(JSON.parse(String(init.body)))
         return json(202, { thread_id: 'th-1', message_id: 'm-1' })
-      }
+      },
     )
     workflowStore.activeWorkflow = addTab('workflows/portrait.json')
 
@@ -6149,7 +6245,7 @@ describe('AgentPanelRoot canvas draft on send', () => {
 
     const outlastsThePreSendWaitSoARestartedWalkSendsNoId = 4000
     await vi.waitFor(() => expect(messageBodies).toHaveLength(1), {
-      timeout: outlastsThePreSendWaitSoARestartedWalkSendsNoId
+      timeout: outlastsThePreSendWaitSoARestartedWalkSendsNoId,
     })
     expect(messageBodies[0]).toMatchObject({ workflow_id: 'wf-portrait' })
   })
@@ -6163,7 +6259,7 @@ describe('AgentPanelRoot canvas draft on send', () => {
         if (threadListRoute.test(url)) return json(200, agentThreadList())
         messageBodies.push(JSON.parse(String(init?.body)))
         return json(202, { thread_id: 'th-1', message_id: 'm-1' })
-      }
+      },
     )
     workflowStore.activeWorkflow = null
 
@@ -6187,11 +6283,11 @@ describe('AgentPanelRoot history', () => {
   async function openHistory(): Promise<void> {
     await userEvent.click(
       await screen.findByRole('button', {
-        name: i18n.global.t('agent.showChatHistory')
-      })
+        name: i18n.global.t('agent.showChatHistory'),
+      }),
     )
     await screen.findByRole('heading', {
-      name: i18n.global.t('agent.history')
+      name: i18n.global.t('agent.history'),
     })
   }
 
@@ -6205,21 +6301,21 @@ describe('AgentPanelRoot history', () => {
                 agentThread({
                   id: 'th-active',
                   title: 'build a duck',
-                  last_message_at: '2026-07-07T10:00:00Z'
-                })
-              ])
+                  last_message_at: '2026-07-07T10:00:00Z',
+                }),
+              ]),
             ),
-            { status: 200, headers: { 'Content-Type': 'application/json' } }
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
           )
         : new Response('[]', {
             status: 200,
-            headers: { 'Content-Type': 'application/json' }
+            headers: { 'Content-Type': 'application/json' },
           })
     })
     useAgentConversationStore().setThreadId('th-active')
     renderWithSelectedTarget()
     await vi.waitFor(() =>
-      expect(useAgentChatHistoryStore().activeId).toBe('th-active')
+      expect(useAgentChatHistoryStore().activeId).toBe('th-active'),
     )
   }
 
@@ -6233,18 +6329,18 @@ describe('AgentPanelRoot history', () => {
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) =>
       threadListRoute.test(String(input))
         ? json(200, agentThreadList())
-        : json(202, { thread_id: 'th-new', message_id: 'm-new' })
+        : json(202, { thread_id: 'th-new', message_id: 'm-new' }),
     )
     workflowStore.activeWorkflow = addTab('workflows/new-chat.json')
     renderWithSelectedTarget()
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.newChatTitle')
-      })
+        name: i18n.global.t('agent.newChatTitle'),
+      }),
     )
     const renameInput = await screen.findByRole<HTMLInputElement>('textbox', {
-      name: i18n.global.t('g.rename')
+      name: i18n.global.t('g.rename'),
     })
     await userEvent.type(renameInput, 'Duck storyboard{Enter}')
     expect(screen.getByText('Duck storyboard')).toBeInTheDocument()
@@ -6257,12 +6353,12 @@ describe('AgentPanelRoot history', () => {
     await vi.waitFor(() => {
       expect(useAgentConversationStore().threadId).toBe('th-new')
       expect(useAgentChatHistoryStore().titleFor('th-new')).toBe(
-        'Duck storyboard'
+        'Duck storyboard',
       )
     })
     expect(reportError).not.toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ errorType: 'agent_thread_list_load_failed' })
+      expect.objectContaining({ errorType: 'agent_thread_list_load_failed' }),
     )
   })
 
@@ -6278,13 +6374,13 @@ describe('AgentPanelRoot history', () => {
         return json(202, {
           thread_id: `th-${accepted}`,
           message_id: `message-${accepted}`,
-          workflow_id: 'wf-first'
+          workflow_id: 'wf-first',
         })
-      }
+      },
     )
     respondToFetch(
       { method: 'GET', url: '/api/agent/threads/th-1/messages' },
-      () => json(404, { error: 'gone' })
+      () => json(404, { error: 'gone' }),
     )
     renderWithSelectedTarget()
     agentSocket.open()
@@ -6295,15 +6391,15 @@ describe('AgentPanelRoot history', () => {
     agentSocket.open()
     await vi.advanceTimersByTimeAsync(1000)
     await vi.waitFor(() =>
-      expect(useAgentConversationStore().threadId).toBeNull()
+      expect(useAgentConversationStore().threadId).toBeNull(),
     )
     await userEvent.click(
       await screen.findByRole('button', {
-        name: i18n.global.t('agent.newChatTitle')
-      })
+        name: i18n.global.t('agent.newChatTitle'),
+      }),
     )
     const renameInput = await screen.findByRole('textbox', {
-      name: i18n.global.t('g.rename')
+      name: i18n.global.t('g.rename'),
     })
     await userEvent.type(renameInput, 'Recovered storyboard{Enter}')
 
@@ -6311,10 +6407,10 @@ describe('AgentPanelRoot history', () => {
 
     expect(useAgentConversationStore().threadId).toBe('th-2')
     expect(useAgentChatHistoryStore().titleFor('th-2')).toBe(
-      'Recovered storyboard'
+      'Recovered storyboard',
     )
     expect(
-      screen.getByRole('button', { name: 'Recovered storyboard' })
+      screen.getByRole('button', { name: 'Recovered storyboard' }),
     ).toBeVisible()
   })
 
@@ -6322,19 +6418,19 @@ describe('AgentPanelRoot history', () => {
     await renderWithActiveThread()
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.chatOptions') })
+      screen.getByRole('button', { name: i18n.global.t('agent.chatOptions') }),
     )
     const menu = await screen.findByRole('menu')
     expect(
       within(menu)
         .getAllByRole('menuitem')
-        .map((item) => item.textContent)
+        .map((item) => item.textContent),
     ).toEqual([i18n.global.t('g.rename'), i18n.global.t('g.delete')])
     await userEvent.click(
-      within(menu).getByRole('menuitem', { name: i18n.global.t('g.rename') })
+      within(menu).getByRole('menuitem', { name: i18n.global.t('g.rename') }),
     )
     const input = await screen.findByRole<HTMLInputElement>('textbox', {
-      name: i18n.global.t('g.rename')
+      name: i18n.global.t('g.rename'),
     })
     expect(input).toHaveFocus()
     expect(input.selectionStart).toBe(0)
@@ -6347,11 +6443,11 @@ describe('AgentPanelRoot history', () => {
     expect(useAgentChatHistoryStore().titledSessions).toContainEqual(
       expect.objectContaining({
         id: 'th-active',
-        title: 'my masterpiece'
-      })
+        title: 'my masterpiece',
+      }),
     )
     expect(
-      screen.getByRole('button', { name: 'my masterpiece' })
+      screen.getByRole('button', { name: 'my masterpiece' }),
     ).toBeInTheDocument()
   })
 
@@ -6359,13 +6455,13 @@ describe('AgentPanelRoot history', () => {
     await renderWithActiveThread()
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.chatOptions') })
+      screen.getByRole('button', { name: i18n.global.t('agent.chatOptions') }),
     )
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: i18n.global.t('g.rename') })
+      await screen.findByRole('menuitem', { name: i18n.global.t('g.rename') }),
     )
     const input = await screen.findByRole<HTMLInputElement>('textbox', {
-      name: i18n.global.t('g.rename')
+      name: i18n.global.t('g.rename'),
     })
     await userEvent.clear(input)
     await userEvent.type(input, 'renamed by blur')
@@ -6373,8 +6469,8 @@ describe('AgentPanelRoot history', () => {
 
     await vi.waitFor(() =>
       expect(useAgentChatHistoryStore().titleFor('th-active')).toBe(
-        'renamed by blur'
-      )
+        'renamed by blur',
+      ),
     )
   })
 
@@ -6384,13 +6480,13 @@ describe('AgentPanelRoot history', () => {
     await userEvent.click(screen.getByRole('button', { name: 'build a duck' }))
 
     const input = await screen.findByRole<HTMLInputElement>('textbox', {
-      name: i18n.global.t('g.rename')
+      name: i18n.global.t('g.rename'),
     })
     expect(input).toHaveFocus()
     expect(input.selectionStart).toBe(0)
     expect(input.selectionEnd).toBe(input.value.length)
     expect(
-      screen.queryByRole('button', { name: i18n.global.t('agent.history') })
+      screen.queryByRole('button', { name: i18n.global.t('agent.history') }),
     ).toBeNull()
   })
 
@@ -6399,22 +6495,22 @@ describe('AgentPanelRoot history', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.showChatHistory')
-      })
+        name: i18n.global.t('agent.showChatHistory'),
+      }),
     )
 
     expect(
       await screen.findByRole('heading', {
-        name: i18n.global.t('agent.history')
-      })
+        name: i18n.global.t('agent.history'),
+      }),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.backToPreviousChat')
-      })
+        name: i18n.global.t('agent.backToPreviousChat'),
+      }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('textbox', { name: i18n.global.t('g.rename') })
+      screen.queryByRole('textbox', { name: i18n.global.t('g.rename') }),
     ).toBeNull()
   })
 
@@ -6422,19 +6518,19 @@ describe('AgentPanelRoot history', () => {
     await renderWithActiveThread()
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.chatOptions') })
+      screen.getByRole('button', { name: i18n.global.t('agent.chatOptions') }),
     )
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: i18n.global.t('g.rename') })
+      await screen.findByRole('menuitem', { name: i18n.global.t('g.rename') }),
     )
     const input = await screen.findByRole('textbox', {
-      name: i18n.global.t('g.rename')
+      name: i18n.global.t('g.rename'),
     })
     await userEvent.clear(input)
     await userEvent.type(input, 'discarded{Escape}')
 
     expect(
-      screen.queryByRole('textbox', { name: i18n.global.t('g.rename') })
+      screen.queryByRole('textbox', { name: i18n.global.t('g.rename') }),
     ).toBeNull()
     expect(screen.queryByText('discarded')).toBeNull()
     expect(useAgentChatHistoryStore().titleFor('th-active')).toBeUndefined()
@@ -6445,54 +6541,54 @@ describe('AgentPanelRoot history', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.showChatHistory')
-      })
+        name: i18n.global.t('agent.showChatHistory'),
+      }),
     )
     const recent = within(await recentHistory())
     await userEvent.click(
       recent.getByRole('button', {
-        name: i18n.global.t('agent.chatOptions')
-      })
+        name: i18n.global.t('agent.chatOptions'),
+      }),
     )
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: i18n.global.t('g.rename') })
+      await screen.findByRole('menuitem', { name: i18n.global.t('g.rename') }),
     )
     const input = await screen.findByRole<HTMLInputElement>('textbox', {
-      name: i18n.global.t('g.rename')
+      name: i18n.global.t('g.rename'),
     })
     expect(input.value).toBe('build a duck')
     expect(input.selectionStart).toBe(0)
     expect(input.selectionEnd).toBe(input.value.length)
 
     await userEvent.type(input, 'Findable duck chat{Enter}', {
-      skipClick: true
+      skipClick: true,
     })
 
     expect(await recent.findByText('Findable duck chat')).toBeInTheDocument()
     expect(useAgentChatHistoryStore().titleFor('th-active')).toBe(
-      'Findable duck chat'
+      'Findable duck chat',
     )
   })
 
   it('deletes the current chat from the title menu and starts fresh', async () => {
     await renderWithActiveThread()
     await vi.waitFor(() =>
-      expect(useAgentChatHistoryStore().sessions).toHaveLength(1)
+      expect(useAgentChatHistoryStore().sessions).toHaveLength(1),
     )
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.chatOptions') })
+      screen.getByRole('button', { name: i18n.global.t('agent.chatOptions') }),
     )
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: i18n.global.t('g.delete') })
+      await screen.findByRole('menuitem', { name: i18n.global.t('g.delete') }),
     )
 
     expect(useAgentChatHistoryStore().sessions).toHaveLength(0)
     expect(
       screen.queryByRole('button', {
-        name: i18n.global.t('agent.chatOptions')
+        name: i18n.global.t('agent.chatOptions'),
       }),
-      'the fresh chat has no thread yet, so its menu disappears'
+      'the fresh chat has no thread yet, so its menu disappears',
     ).toBeNull()
 
     useAgentChatHistoryStore().replaceAll([
@@ -6500,8 +6596,8 @@ describe('AgentPanelRoot history', () => {
         id: 'th-active',
         title: 'build a duck',
         updatedAt: Date.now(),
-        titleSource: 'server'
-      }
+        titleSource: 'server',
+      },
     ])
     expect(useAgentChatHistoryStore().sessions).toHaveLength(0)
   })
@@ -6517,22 +6613,22 @@ describe('AgentPanelRoot history', () => {
               agentThread({
                 id: 'th-9',
                 title: 'build a text to image graph',
-                last_message_at: '2026-07-07T10:00:00Z'
+                last_message_at: '2026-07-07T10:00:00Z',
               }),
               agentThread({
                 id: 'th-10',
                 title: '',
                 preview: 'make a duck',
-                last_message_at: '2026-07-07T09:00:00Z'
-              })
-            ])
+                last_message_at: '2026-07-07T09:00:00Z',
+              }),
+            ]),
           ),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
         )
       }
       return new Response('[]', {
         status: 200,
-        headers: { 'Content-Type': 'application/json' }
+        headers: { 'Content-Type': 'application/json' },
       })
     })
 
@@ -6542,11 +6638,11 @@ describe('AgentPanelRoot history', () => {
     await vi.waitFor(() => expect(history.sessions).toHaveLength(2))
     expect(history.sessions[0]).toMatchObject({
       id: 'th-9',
-      title: 'build a text to image graph'
+      title: 'build a text to image graph',
     })
     expect(history.sessions[1]).toMatchObject({
       id: 'th-10',
-      title: 'make a duck'
+      title: 'make a duck',
     })
   })
 
@@ -6561,11 +6657,11 @@ describe('AgentPanelRoot history', () => {
                 title: 'Stampless chat',
                 last_message_at: '',
                 updated_at: 'unknown',
-                created_at: ''
-              })
-            ])
+                created_at: '',
+              }),
+            ]),
           )
-        : json(200, [])
+        : json(200, []),
     )
 
     renderWithSelectedTarget()
@@ -6573,8 +6669,8 @@ describe('AgentPanelRoot history', () => {
     const history = useAgentChatHistoryStore()
     await vi.waitFor(() =>
       expect(history.titledSessions.map(({ id }) => id)).toEqual([
-        'th-stampless'
-      ])
+        'th-stampless',
+      ]),
     )
   })
 
@@ -6598,24 +6694,24 @@ describe('AgentPanelRoot history', () => {
               id: 'th-first',
               title: 'First chat',
               last_message_at: '2026-09-22T10:00:00Z',
-              workflow_id: 'wf-first'
+              workflow_id: 'wf-first',
             }),
             agentThread({
               id: 'th-second',
               title: 'Second chat',
               last_message_at: '2026-09-22T09:00:00Z',
-              workflow_id: 'wf-second'
-            })
-          ])
+              workflow_id: 'wf-second',
+            }),
+          ]),
         )
       if (url.includes('/api/workflows')) {
         await workflowsListed
         return json(200, {
           data: [
             { id: 'wf-first', name: 'first' },
-            { id: 'wf-second', name: 'second' }
+            { id: 'wf-second', name: 'second' },
           ],
-          pagination: { offset: 0, limit: 100, total: 2, has_more: false }
+          pagination: { offset: 0, limit: 100, total: 2, has_more: false },
         })
       }
       const match = url.match(/\/api\/agent\/threads\/([^/]+)\/messages$/)
@@ -6628,7 +6724,7 @@ describe('AgentPanelRoot history', () => {
 
     renderWithSelectedTarget()
     await vi.waitFor(() =>
-      expect(useAgentChatHistoryStore().sessions).toHaveLength(2)
+      expect(useAgentChatHistoryStore().sessions).toHaveLength(2),
     )
     expect(useAgentConversationStore().threadId).toBeNull()
 
@@ -6639,15 +6735,25 @@ describe('AgentPanelRoot history', () => {
     resolveWorkflows()
 
     await vi.waitFor(() =>
-      expect(useAgentConversationStore().threadId).toBe('th-second')
+      expect(useAgentConversationStore().threadId).toBe('th-second'),
     )
 
     await activateTabAsUser(first)
 
     await vi.waitFor(() =>
-      expect(useAgentConversationStore().threadId).toBe('th-first')
+      expect(useAgentConversationStore().threadId).toBe('th-first'),
     )
     expect(loadedThreads).toEqual(['th-second', 'th-first'])
+    await vi.waitFor(() =>
+      expect(
+        telemetry.trackAgentThreadStarted.mock.calls.filter(
+          ([metadata]) => metadata.source === 'workflow_tab_follow',
+        ),
+      ).toHaveLength(2),
+    )
+    expect(telemetry.trackAgentThreadStarted).not.toHaveBeenCalledWith({
+      source: 'history_select',
+    })
   })
 
   describe('following the active workflow tab', () => {
@@ -6661,8 +6767,8 @@ describe('AgentPanelRoot history', () => {
           status: 'complete',
           turn_id: `${threadId}-turn`,
           workflow_id: workflowId,
-          content: { text: `Prompt in ${threadId}` }
-        }
+          content: { text: `Prompt in ${threadId}` },
+        },
       ] satisfies AgentMessages)
     }
 
@@ -6676,8 +6782,8 @@ describe('AgentPanelRoot history', () => {
       > = {},
       {
         post = async (threadId: string) =>
-          json(202, { thread_id: threadId, message_id: `${threadId}-sent` })
-      }: { post?: (threadId: string) => Promise<Response> } = {}
+          json(202, { thread_id: threadId, message_id: `${threadId}-sent` }),
+      }: { post?: (threadId: string) => Promise<Response> } = {},
     ): {
       loadedThreads: string[]
       listCalls: () => number
@@ -6686,7 +6792,7 @@ describe('AgentPanelRoot history', () => {
       let listCalls = 0
       function answerMessages(
         threadId: string,
-        method: string | undefined
+        method: string | undefined,
       ): Promise<Response> | Response {
         if (method === 'POST') return post(threadId)
         loadedThreads.push(threadId)
@@ -6707,21 +6813,21 @@ describe('AgentPanelRoot history', () => {
               data: [
                 { id: 'wf-first', name: 'first' },
                 { id: 'wf-second', name: 'second' },
-                { id: 'wf-third', name: 'third' }
+                { id: 'wf-third', name: 'third' },
               ],
-              pagination: { offset: 0, limit: 100, total: 3, has_more: false }
+              pagination: { offset: 0, limit: 100, total: 3, has_more: false },
             })
           const match = url.match(/\/api\/agent\/threads\/([^/]+)\/messages$/)
           if (match) return answerMessages(match[1], init?.method)
           return json(200, { data: [], pagination: { has_more: false } })
-        }
+        },
       )
       return { loadedThreads, listCalls: () => listCalls }
     }
 
     function userPrompts(): string[] {
       return useAgentConversationStore().entries.flatMap((entry) =>
-        entry.role === 'user' ? [entry.text] : []
+        entry.role === 'user' ? [entry.text] : [],
       )
     }
 
@@ -6751,23 +6857,23 @@ describe('AgentPanelRoot history', () => {
           id: 'th-first',
           title: 'First chat',
           last_message_at: '2026-09-22T10:00:00Z',
-          workflow_id: 'wf-first'
-        })
+          workflow_id: 'wf-first',
+        }),
       ])
 
       renderWithSelectedTarget()
       await activateTabAsUser(first)
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBe('th-first')
+        expect(useAgentConversationStore().threadId).toBe('th-first'),
       )
       await vi.waitFor(() =>
-        expect(userPrompts()).toEqual(['Prompt in th-first'])
+        expect(userPrompts()).toEqual(['Prompt in th-first']),
       )
 
       await activateTabAsUser(second)
 
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBeNull()
+        expect(useAgentConversationStore().threadId).toBeNull(),
       )
       expect(userPrompts()).toEqual([])
       expect(useAgentPanelStore().selectedWorkflow?.path).toBe(second.path)
@@ -6782,7 +6888,7 @@ describe('AgentPanelRoot history', () => {
       await activateTabAsUser(unlisted)
 
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBeNull()
+        expect(useAgentConversationStore().threadId).toBeNull(),
       )
       expect(userPrompts()).toEqual([])
       expect(useAgentPanelStore().selectedWorkflow?.path).toBe(unlisted.path)
@@ -6793,7 +6899,7 @@ describe('AgentPanelRoot history', () => {
     it('T1-01 T1-03: shows a blank chat for a new unsaved tab at once without a loading state and keeps the previous chat in history', async () => {
       const { loadedThreads } = await openFirstChatWithHistory([])
       const blank = addTab('workflows/Unsaved Workflow.json', {
-        isTemporary: true
+        isTemporary: true,
       })
 
       await activateTabAsUser(blank)
@@ -6804,14 +6910,14 @@ describe('AgentPanelRoot history', () => {
       expect(useAgentPanelStore().selectedWorkflow?.path).toBe(blank.path)
       expect(screen.queryByText(mismatchNotice())).toBeNull()
       expect(screen.getByTestId('agent-panel-footer')).not.toHaveAttribute(
-        'inert'
+        'inert',
       )
       expect(loadedThreads).toEqual(['th-first'])
 
       await userEvent.click(
         screen.getByRole('button', {
-          name: i18n.global.t('agent.showChatHistory')
-        })
+          name: i18n.global.t('agent.showChatHistory'),
+        }),
       )
       expect(await findRecentHistoryChat('First chat')).toBeVisible()
     })
@@ -6832,7 +6938,7 @@ describe('AgentPanelRoot history', () => {
       await activateTabAsUser(second)
 
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBeNull()
+        expect(useAgentConversationStore().threadId).toBeNull(),
       )
       expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
       expect(userPrompts()).toEqual([])
@@ -6842,14 +6948,18 @@ describe('AgentPanelRoot history', () => {
 
     it('T1-10 T1-17: forgets a deleted chat so returning to its tab does not bring it back', async () => {
       const { first, second, loadedThreads } = await openFirstChatWithHistory(
-        []
+        [],
       )
 
       await userEvent.click(
-        screen.getByRole('button', { name: i18n.global.t('agent.chatOptions') })
+        screen.getByRole('button', {
+          name: i18n.global.t('agent.chatOptions'),
+        }),
       )
       await userEvent.click(
-        await screen.findByRole('menuitem', { name: i18n.global.t('g.delete') })
+        await screen.findByRole('menuitem', {
+          name: i18n.global.t('g.delete'),
+        }),
       )
       await activateTabAsUser(second)
       await activateTabAsUser(first)
@@ -6869,34 +6979,34 @@ describe('AgentPanelRoot history', () => {
           id: 'th-first',
           title: 'First chat',
           last_message_at: '2026-09-22T10:00:00Z',
-          workflow_id: 'wf-first'
+          workflow_id: 'wf-first',
         }),
         agentThread({
           id: 'th-other',
           title: 'Other chat',
           last_message_at: '2026-09-22T09:00:00Z',
-          workflow_id: 'wf-second'
-        })
+          workflow_id: 'wf-second',
+        }),
       ])
 
       renderWithSelectedTarget()
       await activateTabAsUser(first)
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBe('th-first')
+        expect(useAgentConversationStore().threadId).toBe('th-first'),
       )
       const callsBeforeSelect = listCalls()
 
       await userEvent.click(
         screen.getByRole('button', {
-          name: i18n.global.t('agent.showChatHistory')
-        })
+          name: i18n.global.t('agent.showChatHistory'),
+        }),
       )
       await userEvent.click(await findRecentHistoryChat('Other chat'))
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBe('th-other')
+        expect(useAgentConversationStore().threadId).toBe('th-other'),
       )
       await vi.waitFor(() =>
-        expect(listCalls()).toBeGreaterThan(callsBeforeSelect)
+        expect(listCalls()).toBeGreaterThan(callsBeforeSelect),
       )
       await settleFollow()
 
@@ -6927,15 +7037,15 @@ describe('AgentPanelRoot history', () => {
                 id: 'th-first',
                 title: 'First chat',
                 last_message_at: '2026-09-22T10:00:00Z',
-                workflow_id: 'wf-first'
-              })
-            ])
+                workflow_id: 'wf-first',
+              }),
+            ]),
           )
         if (url.includes('/api/workflows')) {
           await workflowsListed
           return json(200, {
             data: [{ id: 'wf-first', name: 'first' }],
-            pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+            pagination: { offset: 0, limit: 100, total: 1, has_more: false },
           })
         }
         const match = url.match(/\/api\/agent\/threads\/([^/]+)\/messages$/)
@@ -6948,7 +7058,7 @@ describe('AgentPanelRoot history', () => {
 
       renderWithSelectedTarget()
       await vi.waitFor(() =>
-        expect(useAgentChatHistoryStore().sessions).toHaveLength(1)
+        expect(useAgentChatHistoryStore().sessions).toHaveLength(1),
       )
       await activateTabAsUser(first)
       await settleFollow()
@@ -6963,9 +7073,11 @@ describe('AgentPanelRoot history', () => {
         meanwhile: 'a new chat',
         act: () =>
           userEvent.click(
-            screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+            screen.getByRole('button', {
+              name: i18n.global.t('agent.newChat'),
+            }),
           ),
-        loads: []
+        loads: [],
       },
       {
         meanwhile: 'a draft typed and cleared',
@@ -6976,8 +7088,8 @@ describe('AgentPanelRoot history', () => {
           composer.setText('')
           await nextTick()
         },
-        loads: []
-      }
+        loads: [],
+      },
     ])(
       'after $meanwhile, a follow waiting on the tab id loads $loads',
       async ({ act, loads }) => {
@@ -6989,7 +7101,7 @@ describe('AgentPanelRoot history', () => {
         await settleFollow()
 
         expect(loadedThreads).toEqual(loads)
-      }
+      },
     )
 
     it("opens the newest of the tab's chats that is not deleted", async () => {
@@ -7000,20 +7112,20 @@ describe('AgentPanelRoot history', () => {
           id: 'th-older',
           title: 'Older chat',
           last_message_at: '2026-09-22T08:00:00Z',
-          workflow_id: 'wf-second'
+          workflow_id: 'wf-second',
         }),
         agentThread({
           id: 'th-newer',
           title: 'Newer chat',
           last_message_at: '2026-09-22T10:00:00Z',
-          workflow_id: 'wf-second'
+          workflow_id: 'wf-second',
         }),
         agentThread({
           id: 'th-deleted',
           title: 'Deleted chat',
           last_message_at: '2026-09-22T11:00:00Z',
-          workflow_id: 'wf-second'
-        })
+          workflow_id: 'wf-second',
+        }),
       ])
       useAgentChatHistoryStore().remove('th-deleted')
 
@@ -7021,7 +7133,7 @@ describe('AgentPanelRoot history', () => {
       await activateTabAsUser(second)
 
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBe('th-newer')
+        expect(useAgentConversationStore().threadId).toBe('th-newer'),
       )
       expect(useAgentPanelStore().selectedWorkflow?.path).toBe(second.path)
       expect(loadedThreads).toEqual(['th-newer'])
@@ -7033,16 +7145,16 @@ describe('AgentPanelRoot history', () => {
       {
         draft: 'text',
         fill: (composer: Composer) => composer.setText('make it blue'),
-        drafted: (composer: Composer) => composer.draft
+        drafted: (composer: Composer) => composer.draft,
       },
       {
         draft: 'a workflow reference',
         fill: (composer: Composer) =>
           composer.setWorkflowReferences([
-            { id: 'wf-third', name: 'third', textOffset: 0 }
+            { id: 'wf-third', name: 'third', textOffset: 0 },
           ]),
         drafted: (composer: Composer) =>
-          composer.workflowReferences.map(({ id }) => id)
+          composer.workflowReferences.map(({ id }) => id),
       },
       {
         draft: 'only a scoped skill reference',
@@ -7058,19 +7170,19 @@ describe('AgentPanelRoot history', () => {
                   location.origin,
                   api.apiURL('/agent/skills'),
                   useCurrentUser().resolvedUserInfo.value?.id ?? null,
-                  useTeamWorkspaceStore().workspaceId ?? null
+                  useTeamWorkspaceStore().workspaceId ?? null,
                 ]),
-                textOffset: 0
-              } satisfies ComposerReference
-            ]
+                textOffset: 0,
+              } satisfies ComposerReference,
+            ],
           }),
         drafted: (composer: Composer) => ({
           text: composer.prompt.text,
           references: composer.prompt.references.map((reference) => ({
-            ...reference
-          }))
-        })
-      }
+            ...reference,
+          })),
+        }),
+      },
     ])(
       'PD-01 PD-02: keeps a draft holding $draft with its chat while the user visits another tab',
       async ({ fill, drafted }) => {
@@ -7083,26 +7195,26 @@ describe('AgentPanelRoot history', () => {
               id: 'th-first',
               title: 'First chat',
               last_message_at: '2026-09-22T09:00:00Z',
-              workflow_id: 'wf-first'
+              workflow_id: 'wf-first',
             }),
             agentThread({
               id: 'th-second',
               title: 'Second chat',
               last_message_at: '2026-09-22T10:00:00Z',
-              workflow_id: 'wf-second'
-            })
+              workflow_id: 'wf-second',
+            }),
           ],
-          { 'th-first': { workflowId: 'wf-first' } }
+          { 'th-first': { workflowId: 'wf-first' } },
         )
         renderWithSelectedTarget()
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.showChatHistory')
-          })
+            name: i18n.global.t('agent.showChatHistory'),
+          }),
         )
         await userEvent.click(await findRecentHistoryChat('First chat'))
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['Prompt in th-first'])
+          expect(userPrompts()).toEqual(['Prompt in th-first']),
         )
         const composer = useAgentComposerStore()
         fill(composer)
@@ -7110,7 +7222,7 @@ describe('AgentPanelRoot history', () => {
 
         await activateTabAsUser(second)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-second')
+          expect(useAgentConversationStore().threadId).toBe('th-second'),
         )
         await settleFollow()
 
@@ -7119,26 +7231,26 @@ describe('AgentPanelRoot history', () => {
 
         await activateTabAsUser(first)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first')
+          expect(useAgentConversationStore().threadId).toBe('th-first'),
         )
         await settleFollow()
 
         expect(drafted(composer)).toEqual(before)
         expect(useAgentPanelStore().selectedWorkflow?.path).toBe(first.path)
-      }
+      },
     )
 
     it('sends a pinned draft to its original chat and workflow while the app has activated another tab', async () => {
       const firstState = fromPartial<ComfyWorkflowJSON>({
         nodes: [{ id: 17, type: 'FirstWorkflowNode' }],
-        links: []
+        links: [],
       })
       const first = addTab('workflows/first.json', { activeState: firstState })
       const second = addTab('workflows/second.json', {
         activeState: fromPartial<ComfyWorkflowJSON>({
           nodes: [{ id: 83, type: 'SecondWorkflowNode' }],
-          links: []
-        })
+          links: [],
+        }),
       })
       workflowStore.activeWorkflow = first
       stubWorkflowBoundHistory(
@@ -7147,29 +7259,29 @@ describe('AgentPanelRoot history', () => {
             id: 'th-first',
             title: 'First chat',
             last_message_at: '2026-09-22T09:00:00Z',
-            workflow_id: 'wf-first'
+            workflow_id: 'wf-first',
           }),
           agentThread({
             id: 'th-second',
             title: 'Second chat',
             last_message_at: '2026-09-22T10:00:00Z',
-            workflow_id: 'wf-second'
-          })
+            workflow_id: 'wf-second',
+          }),
         ],
-        { 'th-first': { workflowId: 'wf-first' } }
+        { 'th-first': { workflowId: 'wf-first' } },
       )
       respondToFetch(/\/assets(?:\?|$)/, () =>
-        json(200, { assets: [], total: 0, has_more: false })
+        json(200, { assets: [], total: 0, has_more: false }),
       )
       renderWithSelectedTarget()
       await userEvent.click(
         screen.getByRole('button', {
-          name: i18n.global.t('agent.showChatHistory')
-        })
+          name: i18n.global.t('agent.showChatHistory'),
+        }),
       )
       await userEvent.click(await findRecentHistoryChat('First chat'))
       await vi.waitFor(() =>
-        expect(userPrompts()).toEqual(['Prompt in th-first'])
+        expect(userPrompts()).toEqual(['Prompt in th-first']),
       )
       await userEvent.click(screen.getByRole('textbox'))
       await userEvent.paste('Keep this request on the first workflow')
@@ -7181,15 +7293,15 @@ describe('AgentPanelRoot history', () => {
 
       await vi.waitFor(() =>
         expect(
-          fetchRequests({ method: 'POST', url: /\/messages$/ })
-        ).toHaveLength(1)
+          fetchRequests({ method: 'POST', url: /\/messages$/ }),
+        ).toHaveLength(1),
       )
       const [request] = fetchRequests({ method: 'POST', url: /\/messages$/ })
       expect(request.url).toBe('/api/agent/threads/th-first/messages')
       expect(JSON.parse(String(request.body))).toMatchObject({
         content: 'Keep this request on the first workflow',
         workflow_id: 'wf-first',
-        draft: { content: firstState }
+        draft: { content: firstState },
       })
       expect(useAgentConversationStore().threadId).toBe('th-first')
       expect(workflowStore.activeWorkflow.path).toBe(second.path)
@@ -7204,8 +7316,8 @@ describe('AgentPanelRoot history', () => {
           id: 'th-second',
           title: 'Second chat',
           last_message_at: '2026-09-22T10:00:00Z',
-          workflow_id: 'wf-second'
-        })
+          workflow_id: 'wf-second',
+        }),
       ])
       renderWithSelectedTarget()
       const composer = useAgentComposerStore()
@@ -7214,7 +7326,7 @@ describe('AgentPanelRoot history', () => {
       await activateTabAsUser(second)
 
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBe('th-second')
+        expect(useAgentConversationStore().threadId).toBe('th-second'),
       )
       expect(composer.draft).toBe('')
     })
@@ -7227,15 +7339,15 @@ describe('AgentPanelRoot history', () => {
           id: 'th-second',
           title: 'Second chat',
           last_message_at: '2026-09-22T10:00:00Z',
-          workflow_id: 'wf-second'
-        })
+          workflow_id: 'wf-second',
+        }),
       ])
       render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
       await activateTabAsUser(second)
 
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBe('th-second')
+        expect(useAgentConversationStore().threadId).toBe('th-second'),
       )
       expect(useAgentPanelStore().selectedWorkflow?.path).toBe(second.path)
     })
@@ -7246,15 +7358,15 @@ describe('AgentPanelRoot history', () => {
         response: async () => transcriptFor('th-second', 'wf-second'),
         expectedThreadId: 'th-second',
         expectedTitle: 'Second chat',
-        showsFailure: false
+        showsFailure: false,
       },
       {
         outcome: 'fails',
         response: async () => json(500, { error: 'unavailable' }),
         expectedThreadId: null,
         expectedTitle: 'Untitled',
-        showsFailure: true
-      }
+        showsFailure: true,
+      },
     ])(
       'T1-04: clears the unsent chat title when following from a renamed unsent chat $outcome',
       async ({ response, expectedThreadId, expectedTitle, showsFailure }) => {
@@ -7266,26 +7378,26 @@ describe('AgentPanelRoot history', () => {
               id: 'th-second',
               title: 'Second chat',
               last_message_at: '2026-09-22T10:00:00Z',
-              workflow_id: 'wf-second'
-            })
+              workflow_id: 'wf-second',
+            }),
           ],
-          { 'th-second': { response } }
+          { 'th-second': { response } },
         )
         respondToFetch(/\/assets(?:\?|$)/, () =>
-          json(200, { assets: [], total: 0, has_more: false })
+          json(200, { assets: [], total: 0, has_more: false }),
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.newChatTitle')
-          })
+            name: i18n.global.t('agent.newChatTitle'),
+          }),
         )
         const renameInput = await screen.findByRole('textbox', {
-          name: i18n.global.t('g.rename')
+          name: i18n.global.t('g.rename'),
         })
         await userEvent.type(renameInput, 'Duck storyboard{Enter}')
         expect(
-          screen.getByRole('button', { name: 'Duck storyboard' })
+          screen.getByRole('button', { name: 'Duck storyboard' }),
         ).toBeVisible()
 
         await activateTabAsUser(second)
@@ -7293,16 +7405,16 @@ describe('AgentPanelRoot history', () => {
         await vi.waitFor(() => expect(loadedThreads).toEqual(['th-second']))
         await waitFor(() =>
           expect(screen.getByTestId('agent-panel-footer')).not.toHaveAttribute(
-            'inert'
-          )
+            'inert',
+          ),
         )
         expect(useAgentConversationStore().threadId).toBe(expectedThreadId)
         expect(useAgentChatHistoryStore().titleFor('th-second')).toBeUndefined()
         expect(
-          screen.getByRole('button', { name: expectedTitle })
+          screen.getByRole('button', { name: expectedTitle }),
         ).toBeVisible()
         expect(screen.queryByText(followFailure()) !== null).toBe(showsFailure)
-      }
+      },
     )
 
     it('PD-04: opens the only chat of the next tab with its own composer and leaves the draft of a chat that was never sent behind', async () => {
@@ -7314,19 +7426,19 @@ describe('AgentPanelRoot history', () => {
           id: 'th-second',
           title: 'Second chat',
           last_message_at: '2026-09-22T10:00:00Z',
-          workflow_id: 'wf-second'
-        })
+          workflow_id: 'wf-second',
+        }),
       ])
       render(AgentPanelRoot, { global: { plugins: [i18n] } })
       await vi.waitFor(() =>
-        expect(useAgentChatHistoryStore().sessions).toHaveLength(1)
+        expect(useAgentChatHistoryStore().sessions).toHaveLength(1),
       )
       useAgentComposerStore().setText('make it blue')
 
       await activateTabAsUser(second)
 
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBe('th-second')
+        expect(useAgentConversationStore().threadId).toBe('th-second'),
       )
       await settleFollow()
       expect(useAgentPanelStore().selectedWorkflow?.path).toBe(second.path)
@@ -7347,18 +7459,18 @@ describe('AgentPanelRoot history', () => {
           id: 'th-second',
           title: 'Second chat',
           last_message_at: '2026-09-22T10:00:00Z',
-          workflow_id: 'wf-second'
-        })
+          workflow_id: 'wf-second',
+        }),
       ])
       renderWithSelectedTarget()
       await vi.waitFor(() =>
-        expect(useAgentChatHistoryStore().sessions).toHaveLength(1)
+        expect(useAgentChatHistoryStore().sessions).toHaveLength(1),
       )
       await settleFollow()
       const listedBefore = listCalls()
       respondToFetch(
         /\/api\/workflows(?:\?|$)/,
-        () => new Promise<Response>(() => {})
+        () => new Promise<Response>(() => {}),
       )
 
       workflowStore.activeWorkflow = second
@@ -7376,12 +7488,12 @@ describe('AgentPanelRoot history', () => {
           id: 'th-first',
           title: 'First chat',
           last_message_at: '2026-09-22T10:00:00Z',
-          workflow_id: 'wf-first'
-        })
+          workflow_id: 'wf-first',
+        }),
       ])
       renderWithSelectedTarget()
       await vi.waitFor(() =>
-        expect(useAgentChatHistoryStore().sessions).toHaveLength(1)
+        expect(useAgentChatHistoryStore().sessions).toHaveLength(1),
       )
       const listedBefore = listCalls()
 
@@ -7402,32 +7514,32 @@ describe('AgentPanelRoot history', () => {
           id: 'th-first',
           title: 'First chat',
           last_message_at: '2026-09-22T08:00:00Z',
-          workflow_id: 'wf-first'
+          workflow_id: 'wf-first',
         }),
         agentThread({
           id: 'th-second',
           title: 'Second chat',
           last_message_at: '2026-09-22T09:00:00Z',
-          workflow_id: 'wf-second'
+          workflow_id: 'wf-second',
         }),
         agentThread({
           id: 'th-third',
           title: 'Third chat',
           last_message_at: '2026-09-22T10:00:00Z',
-          workflow_id: 'wf-third'
-        })
+          workflow_id: 'wf-third',
+        }),
       ])
       renderWithSelectedTarget()
       await activateTabAsUser(first)
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBe('th-first')
+        expect(useAgentConversationStore().threadId).toBe('th-first'),
       )
 
       await useWorkflowService().openWorkflow(second)
       await activateTabAsUser(third)
 
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBe('th-third')
+        expect(useAgentConversationStore().threadId).toBe('th-third'),
       )
       expect(loadedThreads).toEqual(['th-first', 'th-third'])
     })
@@ -7442,18 +7554,18 @@ describe('AgentPanelRoot history', () => {
           id: 'th-second',
           title: 'Second chat',
           last_message_at: '2026-09-22T10:00:00Z',
-          workflow_id: 'wf-second'
-        })
+          workflow_id: 'wf-second',
+        }),
       ])
       renderWithSelectedTarget()
       await vi.waitFor(() =>
-        expect(useAgentChatHistoryStore().sessions).toHaveLength(1)
+        expect(useAgentChatHistoryStore().sessions).toHaveLength(1),
       )
 
       await activateTabAsUser(scratch)
 
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBe('th-second')
+        expect(useAgentConversationStore().threadId).toBe('th-second'),
       )
       expect(loadedThreads).toEqual(['th-second'])
       expect(useAgentPanelStore().selectedWorkflow?.path).toBe(scratch.path)
@@ -7486,34 +7598,34 @@ describe('AgentPanelRoot history', () => {
             id: 'th-second',
             title: 'Second chat',
             last_message_at: '2026-09-22T09:00:00Z',
-            workflow_id: 'wf-second'
+            workflow_id: 'wf-second',
           }),
           agentThread({
             id: 'th-third',
             title: 'Third chat',
             last_message_at: '2026-09-22T10:00:00Z',
-            workflow_id: 'wf-third'
-          })
+            workflow_id: 'wf-third',
+          }),
         ],
         {
           'th-second': {
             response: () =>
               new Promise<Response>((resolve) => {
                 answerSecond = () => resolve(json(200, []))
-              })
+              }),
           },
           'th-third': {
             response: () =>
               new Promise<Response>((resolve) => {
                 answerThird = () =>
                   resolve(transcriptFor('th-third', 'wf-third'))
-              })
-          }
-        }
+              }),
+          },
+        },
       )
       renderWithSelectedTarget()
       await vi.waitFor(() =>
-        expect(useAgentChatHistoryStore().sessions).toHaveLength(2)
+        expect(useAgentChatHistoryStore().sessions).toHaveLength(2),
       )
 
       await activateTabAsUser(second)
@@ -7521,20 +7633,20 @@ describe('AgentPanelRoot history', () => {
       expect(
         await screen.findByRole('status', {
           name: i18n.global.t('agent.openingWorkflowChat', {
-            workflowName: 'second'
-          })
-        })
+            workflowName: 'second',
+          }),
+        }),
       ).toBeVisible()
       await activateTabAsUser(third)
       expect(
         await screen.findByRole('status', {
           name: i18n.global.t('agent.openingWorkflowChat', {
-            workflowName: 'third'
-          })
-        })
+            workflowName: 'third',
+          }),
+        }),
       ).toBeVisible()
       await vi.waitFor(() =>
-        expect(loadedThreads).toEqual(['th-second', 'th-third'])
+        expect(loadedThreads).toEqual(['th-second', 'th-third']),
       )
       answerSecond()
       await settleFollow()
@@ -7542,14 +7654,14 @@ describe('AgentPanelRoot history', () => {
       expect(
         screen.getByRole('status', {
           name: i18n.global.t('agent.openingWorkflowChat', {
-            workflowName: 'third'
-          })
-        })
+            workflowName: 'third',
+          }),
+        }),
       ).toBeVisible()
       expect(screen.getByTestId('agent-panel-footer')).toHaveAttribute('inert')
       answerThird()
       await vi.waitFor(() =>
-        expect(userPrompts()).toEqual(['Prompt in th-third'])
+        expect(userPrompts()).toEqual(['Prompt in th-third']),
       )
 
       expect(useAgentConversationStore().threadId).toBe('th-third')
@@ -7560,12 +7672,12 @@ describe('AgentPanelRoot history', () => {
     it.for([
       {
         outcome: 'succeeds',
-        answer: () => transcriptFor('th-second', 'wf-second')
+        answer: () => transcriptFor('th-second', 'wf-second'),
       },
       {
         outcome: 'fails',
-        answer: () => json(500, { error: 'unavailable' })
-      }
+        answer: () => json(500, { error: 'unavailable' }),
+      },
     ])(
       'T1-04 T1-10: resumes the original chat when pending second-tab messages $outcome after returning to first',
       async ({ answer }) => {
@@ -7582,50 +7694,50 @@ describe('AgentPanelRoot history', () => {
               id: 'th-first',
               title: 'First chat',
               last_message_at: '2026-09-22T09:00:00Z',
-              workflow_id: 'wf-first'
+              workflow_id: 'wf-first',
             }),
             agentThread({
               id: 'th-second',
               title: 'Second chat',
               last_message_at: '2026-09-22T10:00:00Z',
-              workflow_id: 'wf-second'
-            })
+              workflow_id: 'wf-second',
+            }),
           ],
           {
             'th-first': { workflowId: 'wf-first' },
-            'th-second': { response: () => secondMessages }
-          }
+            'th-second': { response: () => secondMessages },
+          },
         )
         renderWithSelectedTarget()
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.showChatHistory')
-          })
+            name: i18n.global.t('agent.showChatHistory'),
+          }),
         )
         await userEvent.click(await findRecentHistoryChat('First chat'))
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['Prompt in th-first'])
+          expect(userPrompts()).toEqual(['Prompt in th-first']),
         )
 
         await activateTabAsUser(second)
         await vi.waitFor(() =>
-          expect(loadedThreads).toEqual(['th-first', 'th-second'])
+          expect(loadedThreads).toEqual(['th-first', 'th-second']),
         )
         expect(
           await screen.findByRole('status', {
             name: i18n.global.t('agent.openingWorkflowChat', {
-              workflowName: 'second'
-            })
-          })
+              workflowName: 'second',
+            }),
+          }),
         ).toBeVisible()
         await activateTabAsUser(first)
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['Prompt in th-first'])
+          expect(userPrompts()).toEqual(['Prompt in th-first']),
         )
         await waitFor(() =>
           expect(screen.getByTestId('agent-panel-footer')).not.toHaveAttribute(
-            'inert'
-          )
+            'inert',
+          ),
         )
         expect(useAgentConversationStore().threadId).toBe('th-first')
         expect(useAgentPanelStore().selectedWorkflow?.path).toBe(first.path)
@@ -7639,12 +7751,12 @@ describe('AgentPanelRoot history', () => {
         expect(userPrompts()).toEqual(['Prompt in th-first'])
         expect(screen.queryByRole('status', { name: /Opening/ })).toBeNull()
         expect(screen.getByTestId('agent-panel-footer')).not.toHaveAttribute(
-          'inert'
+          'inert',
         )
         expect(screen.getByRole('textbox')).toHaveTextContent(/^$/)
         expect(screen.queryByText(followFailure())).toBeNull()
         expect(loadedThreads).toEqual(['th-first', 'th-second', 'th-first'])
-      }
+      },
     )
 
     async function openFirstChatThenLoseTranscripts(): Promise<{
@@ -7665,29 +7777,29 @@ describe('AgentPanelRoot history', () => {
             id: 'th-first',
             title: 'First chat',
             last_message_at: '2026-09-22T09:00:00Z',
-            workflow_id: 'wf-first'
+            workflow_id: 'wf-first',
           }),
           agentThread({
             id: 'th-second',
             title: 'Second chat',
             last_message_at: '2026-09-22T10:00:00Z',
-            workflow_id: 'wf-second'
-          })
+            workflow_id: 'wf-second',
+          }),
         ],
         {
           'th-first': { response: answer('th-first', 'wf-first') },
-          'th-second': { response: answer('th-second') }
-        }
+          'th-second': { response: answer('th-second') },
+        },
       )
       renderWithSelectedTarget()
       await userEvent.click(
         screen.getByRole('button', {
-          name: i18n.global.t('agent.showChatHistory')
-        })
+          name: i18n.global.t('agent.showChatHistory'),
+        }),
       )
       await userEvent.click(await findRecentHistoryChat('First chat'))
       await vi.waitFor(() =>
-        expect(userPrompts()).toEqual(['Prompt in th-first'])
+        expect(userPrompts()).toEqual(['Prompt in th-first']),
       )
       transcriptsUp = false
       return { loadedThreads, restoreTranscripts: () => (transcriptsUp = true) }
@@ -7700,7 +7812,7 @@ describe('AgentPanelRoot history', () => {
       id: 'th-second',
       title: 'Second chat',
       last_message_at: '2026-09-22T10:00:00Z',
-      workflow_id: 'wf-second'
+      workflow_id: 'wf-second',
     })
     const failedFollowListing = () => json(500, { error: 'unavailable' })
     const incompleteFollowListing = () =>
@@ -7716,21 +7828,21 @@ describe('AgentPanelRoot history', () => {
             id: 'th-first',
             title: 'First chat',
             last_message_at: '2026-09-22T09:00:00Z',
-            workflow_id: 'wf-first'
+            workflow_id: 'wf-first',
           }),
-          ...threads
+          ...threads,
         ],
-        { 'th-first': { workflowId: 'wf-first' } }
+        { 'th-first': { workflowId: 'wf-first' } },
       )
       const rendered = renderWithSelectedTarget()
       await userEvent.click(
         screen.getByRole('button', {
-          name: i18n.global.t('agent.showChatHistory')
-        })
+          name: i18n.global.t('agent.showChatHistory'),
+        }),
       )
       await userEvent.click(await findRecentHistoryChat('First chat'))
       await vi.waitFor(() =>
-        expect(userPrompts()).toEqual(['Prompt in th-first'])
+        expect(userPrompts()).toEqual(['Prompt in th-first']),
       )
       await settleFollow()
       return { first, second, loadedThreads, rendered }
@@ -7738,12 +7850,12 @@ describe('AgentPanelRoot history', () => {
 
     it.for([
       { listing: 'failed', answer: failedFollowListing },
-      { listing: 'incomplete', answer: incompleteFollowListing }
+      { listing: 'incomplete', answer: incompleteFollowListing },
     ])(
       'T1-05: opens the known chat when the $listing refresh behind it settles',
       async ({ answer }) => {
         const { second, loadedThreads } = await openFirstChatWithHistory([
-          cachedSecondThread
+          cachedSecondThread,
         ])
         respondToFetch(threadListRoute, answer)
 
@@ -7751,20 +7863,20 @@ describe('AgentPanelRoot history', () => {
         await settleFollow()
 
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-second')
+          expect(useAgentConversationStore().threadId).toBe('th-second'),
         )
         expect(userPrompts()).toEqual(['Prompt in th-second'])
         expect(useAgentPanelStore().selectedWorkflow?.path).toBe(second.path)
         expect(loadedThreads).toEqual(['th-first', 'th-second'])
         expect(screen.queryByText(followFailure())).toBeNull()
         expect(executionErrors.recordPromptError).not.toHaveBeenCalled()
-        expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
-      }
+        expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
+      },
     )
 
     it.for([
       { listing: 'failed', answer: failedFollowListing },
-      { listing: 'incomplete', answer: incompleteFollowListing }
+      { listing: 'incomplete', answer: incompleteFollowListing },
     ])(
       'T1-04 T1-09: clears the old chat and shows retry in the body after a $listing follow listing, then opens the newest chat on retry',
       async ({ answer }) => {
@@ -7783,10 +7895,10 @@ describe('AgentPanelRoot history', () => {
         expect(await screen.findByText(followFailure())).toBeVisible()
         expect(screen.queryByRole('status', { name: /Opening/ })).toBeNull()
         expect(screen.getByTestId('agent-panel-footer')).not.toHaveAttribute(
-          'inert'
+          'inert',
         )
         expect(executionErrors.recordPromptError).not.toHaveBeenCalled()
-        expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+        expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
 
         respondToFetch(threadListRoute, () =>
           json(
@@ -7797,28 +7909,28 @@ describe('AgentPanelRoot history', () => {
                 id: 'th-newest',
                 title: 'Newest chat',
                 last_message_at: '2026-09-22T11:00:00Z',
-                workflow_id: 'wf-second'
-              })
-            ])
-          )
+                workflow_id: 'wf-second',
+              }),
+            ]),
+          ),
         )
         await userEvent.click(
           screen.getByRole('button', {
             name: i18n.global.t('agent.retryFollowedChat', {
-              workflowName: 'second'
-            })
-          })
+              workflowName: 'second',
+            }),
+          }),
         )
 
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-newest')
+          expect(useAgentConversationStore().threadId).toBe('th-newest'),
         )
         expect(userPrompts()).toEqual(['Prompt in th-newest'])
         expect(useAgentPanelStore().selectedWorkflow?.path).toBe(second.path)
         expect(loadedThreads).toEqual(['th-first', 'th-newest'])
         expect(screen.queryByText(followFailure())).toBeNull()
         expect(startersShown()).toBe(false)
-      }
+      },
     )
 
     it('T1-02 T1-08: shows neither starter prompts nor failure while loading, then shows starter prompts when no chat exists', async () => {
@@ -7847,7 +7959,7 @@ describe('AgentPanelRoot history', () => {
       await openFirstChatWithHistory([])
       const unlisted = addTab('workflows/fourth.json')
       respondToFetch(/\/api\/workflows(?:\?|$)/, () =>
-        json(500, { error: 'unavailable' })
+        json(500, { error: 'unavailable' }),
       )
 
       await activateTabAsUser(unlisted)
@@ -7855,9 +7967,9 @@ describe('AgentPanelRoot history', () => {
       expect(
         await screen.findByText(
           i18n.global.t('agent.followedChatOpenFailed', {
-            workflowName: 'fourth'
-          })
-        )
+            workflowName: 'fourth',
+          }),
+        ),
       ).toBeVisible()
       expect(useAgentConversationStore().threadId).toBeNull()
       expect(userPrompts()).toEqual([])
@@ -7866,18 +7978,18 @@ describe('AgentPanelRoot history', () => {
     })
 
     function respondWithOffsetPagedWorkflows(
-      laterPage: { id: string; name: string }[]
+      laterPage: { id: string; name: string }[],
     ) {
       const first = { id: 'wf-first', name: 'first' }
       const page = (data: typeof laterPage, hasMore: boolean) =>
         json(200, {
           data,
-          pagination: { offset: 0, limit: 100, total: 2, has_more: hasMore }
+          pagination: { offset: 0, limit: 100, total: 2, has_more: hasMore },
         })
       const nextPageRereadingPreviousLastRow = [first, ...laterPage]
       respondToFetch(/\/api\/workflows\?limit=100$/, () => page([first], true))
       respondToFetch(/\/api\/workflows\?limit=100&offset=0$/, () =>
-        page(nextPageRereadingPreviousLastRow, false)
+        page(nextPageRereadingPreviousLastRow, false),
       )
     }
 
@@ -7892,9 +8004,9 @@ describe('AgentPanelRoot history', () => {
       expect(
         screen.queryByText(
           i18n.global.t('agent.followedChatOpenFailed', {
-            workflowName: 'fourth'
-          })
-        )
+            workflowName: 'fourth',
+          }),
+        ),
       ).toBeNull()
     })
 
@@ -7904,8 +8016,8 @@ describe('AgentPanelRoot history', () => {
           id: 'th-fourth',
           title: 'Fourth chat',
           last_message_at: '2026-09-22T10:00:00Z',
-          workflow_id: 'wf-fourth'
-        })
+          workflow_id: 'wf-fourth',
+        }),
       ])
       const later = addTab('workflows/fourth.json')
       respondWithOffsetPagedWorkflows([{ id: 'wf-fourth', name: 'fourth' }])
@@ -7913,7 +8025,7 @@ describe('AgentPanelRoot history', () => {
       await activateTabAsUser(later)
 
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBe('th-fourth')
+        expect(useAgentConversationStore().threadId).toBe('th-fourth'),
       )
       expect(loadedThreads).toEqual(['th-first', 'th-fourth'])
     })
@@ -7921,17 +8033,17 @@ describe('AgentPanelRoot history', () => {
     it.for([
       {
         listing: 'failed',
-        answer: failedFollowListing
+        answer: failedFollowListing,
       },
       {
         listing: 'complete',
-        answer: () => json(200, agentThreadList([cachedSecondThread]))
-      }
+        answer: () => json(200, agentThreadList([cachedSecondThread])),
+      },
     ])(
       'T1-10 T1-12: ignores a late $listing follow listing after returning to the original tab',
       async ({ answer }) => {
         const { first, second, loadedThreads } = await openFirstChatWithHistory(
-          []
+          [],
         )
         let answerList!: () => void
         const listing = new Promise<Response>((resolve) => {
@@ -7943,7 +8055,7 @@ describe('AgentPanelRoot history', () => {
         expect(await screen.findByTestId('workflow-chat-landing')).toBeVisible()
         await activateTabAsUser(first)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first')
+          expect(useAgentConversationStore().threadId).toBe('th-first'),
         )
         answerList()
         await settleFollow()
@@ -7955,10 +8067,10 @@ describe('AgentPanelRoot history', () => {
         expect(screen.queryByText(followFailure())).toBeNull()
         expect(screen.queryByRole('status', { name: /Opening/ })).toBeNull()
         expect(screen.getByTestId('agent-panel-footer')).not.toHaveAttribute(
-          'inert'
+          'inert',
         )
-        expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
-      }
+        expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
+      },
     )
 
     it('T1-11: stops a pending follow listing when the user starts typing and keeps the draft', async () => {
@@ -7999,10 +8111,10 @@ describe('AgentPanelRoot history', () => {
                   id: 'th-second',
                   title: 'Second chat',
                   last_message_at: '2026-09-22T10:00:00Z',
-                  workflow_id: 'wf-second'
-                })
-              ])
-            )
+                  workflow_id: 'wf-second',
+                }),
+              ]),
+            ),
           )
       })
       let answerMessages!: () => void
@@ -8027,7 +8139,7 @@ describe('AgentPanelRoot history', () => {
       expect(screen.queryByTestId('agent-conversation')).toBeNull()
       expect(screen.queryByText('Prompt in th-first')).toBeNull()
       expect(screen.getByTestId('agent-panel-footer')).not.toHaveAttribute(
-        'inert'
+        'inert',
       )
       expect(useAgentPanelStore().selectedWorkflow?.path).toBe(second.path)
 
@@ -8038,27 +8150,27 @@ describe('AgentPanelRoot history', () => {
       expect(
         await screen.findByRole('status', {
           name: i18n.global.t('agent.openingWorkflowChat', {
-            workflowName: 'second'
-          })
-        })
+            workflowName: 'second',
+          }),
+        }),
       ).toBeVisible()
 
       answerMessages()
       await within(await screen.findByTestId('agent-conversation')).findByText(
-        'Prompt in th-second'
+        'Prompt in th-second',
       )
 
       await vi.waitFor(() =>
         expect(
           screen.queryByRole('status', {
             name: i18n.global.t('agent.openingWorkflowChat', {
-              workflowName: 'second'
-            })
-          })
-        ).toBeNull()
+              workflowName: 'second',
+            }),
+          }),
+        ).toBeNull(),
       )
       expect(screen.getByTestId('agent-panel-footer')).not.toHaveAttribute(
-        'inert'
+        'inert',
       )
     })
 
@@ -8071,15 +8183,16 @@ describe('AgentPanelRoot history', () => {
 
       expect(await screen.findByText(followFailure())).toBeVisible()
       expect(executionErrors.recordPromptError).not.toHaveBeenCalled()
-      expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+      expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
     })
 
     it.for([
       { followList: 'still loading', overlays: 1 },
-      { followList: 'already shown', overlays: 0 }
+      { followList: 'already shown', overlays: 0 },
     ])(
       'shows $overlays overlay for a failed history load while the follow list is $followList',
       async ({ followList, overlays }) => {
+        showRootGraphOnCanvas()
         workflowStore.activeWorkflow = addTab('workflows/first.json')
         const second = addTab('workflows/second.json')
         let failMountList!: () => void
@@ -8095,8 +8208,8 @@ describe('AgentPanelRoot history', () => {
             id: 'th-second',
             title: 'Second chat',
             last_message_at: '2026-09-22T10:00:00Z',
-            workflow_id: 'wf-second'
-          })
+            workflow_id: 'wf-second',
+          }),
         ])
         const served = vi.mocked(fetch).getMockImplementation()
         assert(served)
@@ -8114,8 +8227,8 @@ describe('AgentPanelRoot history', () => {
         failMountList()
         await settleFollow()
 
-        expect(executionErrors.showErrorOverlay).toHaveBeenCalledTimes(overlays)
-      }
+        expect(errorOverlay.showErrorOverlay).toHaveBeenCalledTimes(overlays)
+      },
     )
 
     it('T1-04 T1-07: leaves the previous chat and shows retry in the body when the followed chat fails to open, and retries', async () => {
@@ -8132,7 +8245,7 @@ describe('AgentPanelRoot history', () => {
       expect(useAgentPanelStore().selectedWorkflow?.path).toBe(second.path)
       expect(workflowStore.activeWorkflow?.path).toBe(second.path)
       expect(screen.getByTestId('agent-panel-footer')).not.toHaveAttribute(
-        'inert'
+        'inert',
       )
       expect(loadedThreads).toEqual(['th-first', 'th-second'])
 
@@ -8140,13 +8253,13 @@ describe('AgentPanelRoot history', () => {
       await userEvent.click(
         screen.getByRole('button', {
           name: i18n.global.t('agent.retryFollowedChat', {
-            workflowName: 'second'
-          })
-        })
+            workflowName: 'second',
+          }),
+        }),
       )
 
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBe('th-second')
+        expect(useAgentConversationStore().threadId).toBe('th-second'),
       )
       expect(useAgentPanelStore().selectedWorkflow?.path).toBe(second.path)
       expect(screen.queryByText(followFailure())).toBeNull()
@@ -8174,23 +8287,23 @@ describe('AgentPanelRoot history', () => {
           id: 'th-second',
           title: 'Second chat',
           last_message_at: '2026-09-22T10:00:00Z',
-          workflow_id: 'wf-second'
-        })
+          workflow_id: 'wf-second',
+        }),
       ])
       renderWithSelectedTarget()
       await vi.waitFor(() =>
-        expect(useAgentChatHistoryStore().sessions).toHaveLength(1)
+        expect(useAgentChatHistoryStore().sessions).toHaveLength(1),
       )
       await sendFromComposer('make it blue')
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().hasSendingPendingSend).toBe(false)
+        expect(useAgentConversationStore().hasSendingPendingSend).toBe(false),
       )
       expect(screen.getByRole('button', { name: 'Stop' })).toBeVisible()
 
       await activateTabAsUser(second)
 
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBe('th-second')
+        expect(useAgentConversationStore().threadId).toBe('th-second'),
       )
     })
 
@@ -8204,14 +8317,14 @@ describe('AgentPanelRoot history', () => {
           id: 'th-second',
           title: 'Second chat',
           last_message_at: '2026-09-22T10:00:00Z',
-          workflow_id: 'wf-second'
-        })
+          workflow_id: 'wf-second',
+        }),
       ])
 
       render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBe('th-second')
+        expect(useAgentConversationStore().threadId).toBe('th-second'),
       )
       expect(useAgentPanelStore().selectedWorkflow?.path).toBe(second.path)
     })
@@ -8226,27 +8339,27 @@ describe('AgentPanelRoot history', () => {
             id: 'th-newest',
             title: 'Newest chat',
             last_message_at: '2026-09-22T10:00:00Z',
-            workflow_id: 'wf-second'
+            workflow_id: 'wf-second',
           }),
           agentThread({
             id: 'th-picked',
             title: 'Picked chat',
             last_message_at: '2026-09-22T09:00:00Z',
-            workflow_id: 'wf-second'
-          })
+            workflow_id: 'wf-second',
+          }),
         ],
-        { 'th-picked': { workflowId: 'wf-second' } }
+        { 'th-picked': { workflowId: 'wf-second' } },
       )
 
       renderWithSelectedTarget()
       await userEvent.click(
         screen.getByRole('button', {
-          name: i18n.global.t('agent.showChatHistory')
-        })
+          name: i18n.global.t('agent.showChatHistory'),
+        }),
       )
       await userEvent.click(await findRecentHistoryChat('Picked chat'))
       await vi.waitFor(() =>
-        expect(workflowStore.activeWorkflow?.path).toBe(second.path)
+        expect(workflowStore.activeWorkflow?.path).toBe(second.path),
       )
 
       await settleFollow()
@@ -8264,36 +8377,36 @@ describe('AgentPanelRoot history', () => {
             id: 'th-newest',
             title: 'Newest chat',
             last_message_at: '2026-09-22T10:00:00Z',
-            workflow_id: 'wf-first'
+            workflow_id: 'wf-first',
           }),
           agentThread({
             id: 'th-open',
             title: 'Open chat',
             last_message_at: '2026-09-22T09:00:00Z',
-            workflow_id: 'wf-first'
-          })
+            workflow_id: 'wf-first',
+          }),
         ],
-        { 'th-open': { workflowId: 'wf-first' } }
+        { 'th-open': { workflowId: 'wf-first' } },
       )
       renderWithSelectedTarget()
       await userEvent.click(
         screen.getByRole('button', {
-          name: i18n.global.t('agent.showChatHistory')
-        })
+          name: i18n.global.t('agent.showChatHistory'),
+        }),
       )
       await userEvent.click(await findRecentHistoryChat('Open chat'))
       await vi.waitFor(() =>
-        expect(userPrompts()).toEqual(['Prompt in th-open'])
+        expect(userPrompts()).toEqual(['Prompt in th-open']),
       )
       await useWorkflowService().openWorkflow(second)
 
       await userEvent.click(
         await screen.findByRole('button', {
-          name: 'Show target workflow: first'
-        })
+          name: 'Show target workflow: first',
+        }),
       )
       await vi.waitFor(() =>
-        expect(workflowStore.activeWorkflow?.path).toBe(first.path)
+        expect(workflowStore.activeWorkflow?.path).toBe(first.path),
       )
 
       await settleFollow()
@@ -8311,16 +8424,16 @@ describe('AgentPanelRoot history', () => {
             id: 'th-second',
             title: 'Second chat',
             last_message_at: '2026-09-22T10:00:00Z',
-            workflow_id: 'wf-second'
-          })
+            workflow_id: 'wf-second',
+          }),
         ],
-        { 'th-second': { workflowId: 'wf-first' } }
+        { 'th-second': { workflowId: 'wf-first' } },
       )
 
       renderWithSelectedTarget()
       await activateTabAsUser(second)
       await vi.waitFor(() =>
-        expect(userPrompts()).toEqual(['Prompt in th-second'])
+        expect(userPrompts()).toEqual(['Prompt in th-second']),
       )
       await settleFollow()
 
@@ -8337,27 +8450,27 @@ describe('AgentPanelRoot history', () => {
           id: 'th-old',
           title: 'Old chat',
           last_message_at: '2026-09-22T09:00:00Z',
-          workflow_id: 'wf-second'
-        })
+          workflow_id: 'wf-second',
+        }),
       ]
       const { loadedThreads } = stubWorkflowBoundHistory(threads)
       renderWithSelectedTarget()
       await vi.waitFor(() =>
-        expect(useAgentChatHistoryStore().sessions).toHaveLength(1)
+        expect(useAgentChatHistoryStore().sessions).toHaveLength(1),
       )
       threads.push(
         agentThread({
           id: 'th-new',
           title: 'New chat',
           last_message_at: '2026-09-22T11:00:00Z',
-          workflow_id: 'wf-second'
-        })
+          workflow_id: 'wf-second',
+        }),
       )
 
       await activateTabAsUser(second)
 
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBe('th-old')
+        expect(useAgentConversationStore().threadId).toBe('th-old'),
       )
       await settleFollow()
       expect(useAgentConversationStore().threadId).toBe('th-old')
@@ -8372,27 +8485,27 @@ describe('AgentPanelRoot history', () => {
           id: 'th-first',
           title: 'First chat',
           last_message_at: '2026-09-22T09:00:00Z',
-          workflow_id: 'wf-first'
-        })
+          workflow_id: 'wf-first',
+        }),
       ]
       const { loadedThreads } = stubWorkflowBoundHistory(threads)
       renderWithSelectedTarget()
       await vi.waitFor(() =>
-        expect(useAgentChatHistoryStore().sessions).toHaveLength(1)
+        expect(useAgentChatHistoryStore().sessions).toHaveLength(1),
       )
       threads.push(
         agentThread({
           id: 'th-new',
           title: 'New chat',
           last_message_at: '2026-09-22T11:00:00Z',
-          workflow_id: 'wf-second'
-        })
+          workflow_id: 'wf-second',
+        }),
       )
 
       await activateTabAsUser(second)
 
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBe('th-new')
+        expect(useAgentConversationStore().threadId).toBe('th-new'),
       )
       expect(loadedThreads).toEqual(['th-new'])
     })
@@ -8403,22 +8516,22 @@ describe('AgentPanelRoot history', () => {
         last_message_at: '',
         updated_at: '2026-09-22T11:00:00Z',
         created_at: '2026-09-01T09:00:00Z',
-        expectedThreadId: 'th-fallback'
+        expectedThreadId: 'th-fallback',
       },
       {
         stamps: 'no valid message or update time but a newer creation time',
         last_message_at: 'yesterday',
         updated_at: 'unknown',
         created_at: '2026-09-22T11:00:00Z',
-        expectedThreadId: 'th-fallback'
+        expectedThreadId: 'th-fallback',
       },
       {
         stamps: 'no valid time at all',
         last_message_at: '',
         updated_at: 'unknown',
         created_at: '',
-        expectedThreadId: 'th-recent'
-      }
+        expectedThreadId: 'th-recent',
+      },
     ])(
       'ranks a chat with $stamps by its next valid time',
       async ({ last_message_at, updated_at, created_at, expectedThreadId }) => {
@@ -8431,24 +8544,24 @@ describe('AgentPanelRoot history', () => {
             last_message_at,
             updated_at,
             created_at,
-            workflow_id: 'wf-second'
+            workflow_id: 'wf-second',
           }),
           agentThread({
             id: 'th-recent',
             title: 'Recent chat',
             last_message_at: '2026-09-22T10:00:00Z',
-            workflow_id: 'wf-second'
-          })
+            workflow_id: 'wf-second',
+          }),
         ])
         renderWithSelectedTarget()
 
         await activateTabAsUser(second)
 
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe(expectedThreadId)
+          expect(useAgentConversationStore().threadId).toBe(expectedThreadId),
         )
         expect(loadedThreads).toEqual([expectedThreadId])
-      }
+      },
     )
 
     it('keeps the open chat when the user returns to the tab it targets', async () => {
@@ -8462,32 +8575,32 @@ describe('AgentPanelRoot history', () => {
             id: 'th-newer',
             title: 'Newer chat',
             last_message_at: '2026-09-22T10:00:00Z',
-            workflow_id: 'wf-first'
+            workflow_id: 'wf-first',
           }),
           agentThread({
             id: 'th-older',
             title: 'Older chat',
             last_message_at: '2026-09-22T09:00:00Z',
-            workflow_id: 'wf-first'
+            workflow_id: 'wf-first',
           }),
           agentThread({
             id: 'th-third',
             title: 'Third chat',
             last_message_at: '2026-09-22T08:00:00Z',
-            workflow_id: 'wf-third'
-          })
+            workflow_id: 'wf-third',
+          }),
         ],
-        { 'th-older': { workflowId: 'wf-first' } }
+        { 'th-older': { workflowId: 'wf-first' } },
       )
       renderWithSelectedTarget()
       await userEvent.click(
         screen.getByRole('button', {
-          name: i18n.global.t('agent.showChatHistory')
-        })
+          name: i18n.global.t('agent.showChatHistory'),
+        }),
       )
       await userEvent.click(await findRecentHistoryChat('Older chat'))
       await vi.waitFor(() =>
-        expect(userPrompts()).toEqual(['Prompt in th-older'])
+        expect(userPrompts()).toEqual(['Prompt in th-older']),
       )
 
       await useWorkflowService().openWorkflow(second)
@@ -8500,7 +8613,7 @@ describe('AgentPanelRoot history', () => {
 
       await activateTabAsUser(third)
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBe('th-third')
+        expect(useAgentConversationStore().threadId).toBe('th-third'),
       )
       expect(loadedThreads).toEqual(['th-older', 'th-third'])
     })
@@ -8514,8 +8627,8 @@ describe('AgentPanelRoot history', () => {
           id: 'th-second',
           title: 'Second chat',
           last_message_at: '2026-09-22T10:00:00Z',
-          workflow_id: 'wf-second'
-        })
+          workflow_id: 'wf-second',
+        }),
       ])
       const firstMount = render(AgentPanelRoot, { global: { plugins: [i18n] } })
       expect(useAgentConversationStore().threadId).toBeNull()
@@ -8523,11 +8636,11 @@ describe('AgentPanelRoot history', () => {
 
       await activateTabAsUser(second)
       const secondMount = render(AgentPanelRoot, {
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBe('th-second')
+        expect(useAgentConversationStore().threadId).toBe('th-second'),
       )
       expect(useAgentPanelStore().selectedWorkflow?.path).toBe(second.path)
       secondMount.unmount()
@@ -8555,8 +8668,8 @@ describe('AgentPanelRoot history', () => {
       async function openFromHistory(title: string): Promise<void> {
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.showChatHistory')
-          })
+            name: i18n.global.t('agent.showChatHistory'),
+          }),
         )
         await userEvent.click(await findRecentHistoryChat(title))
       }
@@ -8564,13 +8677,13 @@ describe('AgentPanelRoot history', () => {
       it.for([
         {
           visited: 'a saved tab with no chat',
-          open: () => addTab('workflows/fourth.json')
+          open: () => addTab('workflows/fourth.json'),
         },
         {
           visited: 'a new unsaved tab',
           open: () =>
-            addTab('workflows/Unsaved Workflow.json', { isTemporary: true })
-        }
+            addTab('workflows/Unsaved Workflow.json', { isTemporary: true }),
+        },
       ])(
         "PD-03 PD-18: keeps what was typed on a tab's new-chat screen while the user visits $visited",
         async ({ open }) => {
@@ -8593,7 +8706,7 @@ describe('AgentPanelRoot history', () => {
           expect(screen.getByRole('textbox')).toHaveTextContent('make it blue')
           expect(useAgentConversationStore().threadId).toBeNull()
           expect(useAgentPanelStore().selectedWorkflow?.path).toBe(first.path)
-        }
+        },
       )
 
       it('PD-03 PD-17: keeps the draft on a tab new-chat screen instead of opening its remembered or existing chat over it', async () => {
@@ -8624,7 +8737,7 @@ describe('AgentPanelRoot history', () => {
 
         await activateTabAsUser(second)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-second')
+          expect(useAgentConversationStore().threadId).toBe('th-second'),
         )
         await settleFollow()
 
@@ -8643,20 +8756,20 @@ describe('AgentPanelRoot history', () => {
 
         await openFromHistory('Second chat')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-second')
+          expect(useAgentConversationStore().threadId).toBe('th-second'),
         )
         expect(screen.getByRole('textbox')).toHaveTextContent('')
 
         await typeInComposer('make it red')
         await openFromHistory('First chat')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first')
+          expect(useAgentConversationStore().threadId).toBe('th-first'),
         )
         expect(screen.getByRole('textbox')).toHaveTextContent('make it blue')
 
         await openFromHistory('Second chat')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-second')
+          expect(useAgentConversationStore().threadId).toBe('th-second'),
         )
         expect(screen.getByRole('textbox')).toHaveTextContent('make it red')
       })
@@ -8666,7 +8779,7 @@ describe('AgentPanelRoot history', () => {
         await typeInComposer('make it blue')
 
         await userEvent.click(
-          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
         )
 
         expect(useAgentConversationStore().threadId).toBeNull()
@@ -8674,7 +8787,7 @@ describe('AgentPanelRoot history', () => {
 
         await openFromHistory('First chat')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first')
+          expect(useAgentConversationStore().threadId).toBe('th-first'),
         )
         expect(screen.getByRole('textbox')).toHaveTextContent('make it blue')
       })
@@ -8687,18 +8800,18 @@ describe('AgentPanelRoot history', () => {
             id: 'th-first',
             title: 'First chat',
             last_message_at: '2026-09-22T09:00:00Z',
-            workflow_id: 'wf-first'
-          })
+            workflow_id: 'wf-first',
+          }),
         ])
         renderWithSelectedTarget()
         await typeInComposer('typed on the new-chat screen')
         await openFromHistory('First chat')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first')
+          expect(useAgentConversationStore().threadId).toBe('th-first'),
         )
 
         await userEvent.click(
-          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
         )
 
         expect(useAgentConversationStore().threadId).toBeNull()
@@ -8715,7 +8828,7 @@ describe('AgentPanelRoot history', () => {
 
         await activateTabAsUser(first)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first')
+          expect(useAgentConversationStore().threadId).toBe('th-first'),
         )
 
         expect(useAgentComposerStore().draft).toBe('')
@@ -8734,10 +8847,10 @@ describe('AgentPanelRoot history', () => {
               new Promise<Response>((resolve) => {
                 accept = () =>
                   resolve(
-                    json(202, { thread_id: threadId, message_id: 'm-first' })
+                    json(202, { thread_id: threadId, message_id: 'm-first' }),
                   )
-              })
-          }
+              }),
+          },
         )
         renderWithSelectedTarget()
         await sendFromComposer('make it blue')
@@ -8745,11 +8858,11 @@ describe('AgentPanelRoot history', () => {
 
         accept()
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).not.toBeNull()
+          expect(useAgentConversationStore().threadId).not.toBeNull(),
         )
 
         expect(screen.getByRole('textbox')).toHaveTextContent(
-          'and then make it green'
+          'and then make it green',
         )
       })
 
@@ -8764,18 +8877,18 @@ describe('AgentPanelRoot history', () => {
               id: 'th-first',
               title: 'First chat',
               last_message_at: '2026-09-22T09:00:00Z',
-              workflow_id: 'wf-first'
+              workflow_id: 'wf-first',
             }),
             agentThread({
               id: 'th-second',
               title: 'Second chat',
               last_message_at: '2026-09-22T10:00:00Z',
-              workflow_id: 'wf-second'
-            })
+              workflow_id: 'wf-second',
+            }),
           ],
           {
             'th-first': { workflowId: 'wf-first' },
-            'th-second': { workflowId: 'wf-second' }
+            'th-second': { workflowId: 'wf-second' },
           },
           {
             post: (threadId) =>
@@ -8786,37 +8899,37 @@ describe('AgentPanelRoot history', () => {
                         json(202, {
                           thread_id: 'th-first',
                           message_id: 'm-first-bg',
-                          workflow_id: 'wf-first'
-                        })
+                          workflow_id: 'wf-first',
+                        }),
                       )
                   })
                 : Promise.resolve(
                     json(202, {
                       thread_id: 'th-second',
                       message_id: 'm-second-fg',
-                      workflow_id: 'wf-second'
-                    })
-                  )
-          }
+                      workflow_id: 'wf-second',
+                    }),
+                  ),
+          },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await activateTabAsUser(first)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first')
+          expect(useAgentConversationStore().threadId).toBe('th-first'),
         )
 
         useAgentComposerStore().addAttachment({
           id: 'att-x',
           name: 'x.png',
           ref: 'assets/x.png',
-          uploading: false
+          uploading: false,
         })
         await sendFromComposer('pending on x')
         await typeInComposer('followup on x')
 
         await activateTabAsUser(second)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-second')
+          expect(useAgentConversationStore().threadId).toBe('th-second'),
         )
 
         expect(useAgentPanelStore().selectedWorkflow?.path).toBe(second.path)
@@ -8833,13 +8946,13 @@ describe('AgentPanelRoot history', () => {
           expect(
             useAgentConversationStore()
               .liveTurns()
-              .some((turn) => turn.threadId === 'th-first')
-          ).toBe(true)
+              .some((turn) => turn.threadId === 'th-first'),
+          ).toBe(true),
         )
 
         await activateTabAsUser(first)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first')
+          expect(useAgentConversationStore().threadId).toBe('th-first'),
         )
 
         expect(userPrompts()).toContain('pending on x')
@@ -8866,11 +8979,11 @@ describe('AgentPanelRoot history', () => {
                     json(202, {
                       thread_id: 'th-first-new',
                       message_id: 'm-first-new',
-                      workflow_id: 'wf-first'
-                    })
+                      workflow_id: 'wf-first',
+                    }),
                   )
-              })
-          }
+              }),
+          },
         )
         renderWithSelectedTarget()
         await sendFromComposer('first on a')
@@ -8889,8 +9002,8 @@ describe('AgentPanelRoot history', () => {
           expect(
             useAgentConversationStore()
               .liveTurns()
-              .some((turn) => turn.threadId === 'th-first-new')
-          ).toBe(true)
+              .some((turn) => turn.threadId === 'th-first-new'),
+          ).toBe(true),
         )
 
         vi.mocked(fetch).mockImplementation(
@@ -8906,7 +9019,7 @@ describe('AgentPanelRoot history', () => {
                   role: 'user',
                   status: 'complete',
                   workflow_id: 'wf-first',
-                  content: { text: 'first on a' }
+                  content: { text: 'first on a' },
                 },
                 {
                   id: 'm-first-new',
@@ -8916,30 +9029,35 @@ describe('AgentPanelRoot history', () => {
                   role: 'assistant',
                   status: 'streaming',
                   workflow_id: 'wf-first',
-                  content: { text: '' }
-                }
+                  content: { text: '' },
+                },
               ])
             if (threadListRoute.test(url)) return json(200, agentThreadList([]))
             if (url.includes('/api/workflows'))
               return json(200, {
                 data: [
                   { id: 'wf-first', name: 'first' },
-                  { id: 'wf-second', name: 'second' }
+                  { id: 'wf-second', name: 'second' },
                 ],
-                pagination: { offset: 0, limit: 100, total: 2, has_more: false }
+                pagination: {
+                  offset: 0,
+                  limit: 100,
+                  total: 2,
+                  has_more: false,
+                },
               })
             return json(200, { data: [], pagination: { has_more: false } })
-          }
+          },
         )
 
         await activateTabAsUser(first)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first-new')
+          expect(useAgentConversationStore().threadId).toBe('th-first-new'),
         )
 
         expect(userPrompts()).toEqual(['first on a'])
         expect(screen.getByRole('textbox')).toHaveTextContent(
-          'kept after first send'
+          'kept after first send',
         )
         expect(useAgentConversationStore().isStreaming).toBe(true)
         useAgentComposerStore().clearDraft()
@@ -8958,16 +9076,16 @@ describe('AgentPanelRoot history', () => {
               id: 'th-first-old',
               title: 'Older chat',
               last_message_at: '2026-09-22T08:00:00Z',
-              workflow_id: 'wf-first'
-            })
+              workflow_id: 'wf-first',
+            }),
           ],
           { 'th-first-old': { workflowId: 'wf-first' } },
           {
             post: () =>
               new Promise<Response>((_, reject) => {
                 failFirstPost = () => reject(new Error('network down'))
-              })
-          }
+              }),
+          },
         )
         renderWithSelectedTarget()
         await sendFromComposer('will fail on a')
@@ -8982,9 +9100,9 @@ describe('AgentPanelRoot history', () => {
           expect(
             useAgentConversationStore().hasPendingSendForOrigin({
               kind: 'blank',
-              blankChatId: `blank:${first.instanceId}`
-            })
-          ).toBe(true)
+              blankChatId: `blank:${first.instanceId}`,
+            }),
+          ).toBe(true),
         )
         expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
         expect(userPrompts()).toEqual([])
@@ -8995,7 +9113,7 @@ describe('AgentPanelRoot history', () => {
         expect(useAgentConversationStore().threadId).toBeNull()
         expect(userPrompts()).toEqual(['will fail on a'])
         expect(
-          await screen.findByRole('button', { name: 'Retry' })
+          await screen.findByRole('button', { name: 'Retry' }),
         ).toBeVisible()
       })
 
@@ -9010,16 +9128,16 @@ describe('AgentPanelRoot history', () => {
               id: 'th-first-old',
               title: 'Older chat',
               last_message_at: '2026-09-22T08:00:00Z',
-              workflow_id: 'wf-first'
-            })
+              workflow_id: 'wf-first',
+            }),
           ],
           { 'th-first-old': { workflowId: 'wf-first' } },
           {
             post: () =>
               new Promise<Response>((_, reject) => {
                 failFirstPost = () => reject(new TypeError('Failed to fetch'))
-              })
-          }
+              }),
+          },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await sendFromComposer('will fail on first')
@@ -9042,7 +9160,7 @@ describe('AgentPanelRoot history', () => {
         expect(useToast().toasts).toHaveLength(0)
         expect(useAgentPanelStore().selectedWorkflow?.path).toBe(first.path)
         expect(
-          await screen.findByRole('button', { name: 'Retry' })
+          await screen.findByRole('button', { name: 'Retry' }),
         ).toBeVisible()
       })
 
@@ -9058,14 +9176,14 @@ describe('AgentPanelRoot history', () => {
             post: () =>
               new Promise<Response>((_, reject) => {
                 failFirstPost = () => reject(new TypeError('Failed to fetch'))
-              })
-          }
+              }),
+          },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await sendFromComposer('advanced blank fail')
 
         await userEvent.click(
-          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
         )
         await activateTabAsUser(second)
         await settleFollow()
@@ -9079,7 +9197,7 @@ describe('AgentPanelRoot history', () => {
           expect(userPrompts()).toEqual(['advanced blank fail'])
         })
         expect(
-          await screen.findByRole('button', { name: 'Retry' })
+          await screen.findByRole('button', { name: 'Retry' }),
         ).toBeVisible()
       })
 
@@ -9095,8 +9213,8 @@ describe('AgentPanelRoot history', () => {
             post: () =>
               new Promise<Response>((_, reject) => {
                 failFirstPost = () => reject(new TypeError('Failed to fetch'))
-              })
-          }
+              }),
+          },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await sendFromComposer('closed tab fail')
@@ -9110,7 +9228,7 @@ describe('AgentPanelRoot history', () => {
         useToast().toasts[0].actions[0].onClick()
 
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['closed tab fail'])
+          expect(userPrompts()).toEqual(['closed tab fail']),
         )
         expect(workflowStore.activeWorkflow.path).toBe(second.path)
         expect(useToast().toasts).toHaveLength(0)
@@ -9128,25 +9246,25 @@ describe('AgentPanelRoot history', () => {
               id: 'th-first-old',
               title: 'Older chat',
               last_message_at: '2026-09-22T08:00:00Z',
-              workflow_id: 'wf-first'
-            })
+              workflow_id: 'wf-first',
+            }),
           ],
           { 'th-first-old': { workflowId: 'wf-first' } },
           {
             post: () =>
               new Promise<Response>((_, reject) => {
                 failFirstPost = () => reject(new TypeError('Failed to fetch'))
-              })
-          }
+              }),
+          },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await openFromHistory('Older chat')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first-old')
+          expect(useAgentConversationStore().threadId).toBe('th-first-old'),
         )
 
         await userEvent.click(
-          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
         )
         await sendFromComposer('failed blank over remembered')
 
@@ -9171,15 +9289,15 @@ describe('AgentPanelRoot history', () => {
           stubOpen: () =>
             vi
               .mocked(useWorkflowService().openWorkflow)
-              .mockResolvedValueOnce(false)
+              .mockResolvedValueOnce(false),
         },
         {
           name: 'rejects',
           stubOpen: () =>
             vi
               .mocked(useWorkflowService().openWorkflow)
-              .mockRejectedValueOnce(new Error('tab closing'))
-        }
+              .mockRejectedValueOnce(new Error('tab closing')),
+        },
       ])(
         'O0-14: Show falls back to reopening on the visible tab when openWorkflow $name',
         async ({ stubOpen }) => {
@@ -9194,8 +9312,8 @@ describe('AgentPanelRoot history', () => {
               post: () =>
                 new Promise<Response>((_, reject) => {
                   failFirstPost = () => reject(new TypeError('Failed to fetch'))
-                })
-            }
+                }),
+            },
           )
           render(AgentPanelRoot, { global: { plugins: [i18n] } })
           await sendFromComposer('activation failure fallback')
@@ -9209,20 +9327,20 @@ describe('AgentPanelRoot history', () => {
           useToast().toasts[0].actions[0].onClick()
 
           await vi.waitFor(() =>
-            expect(userPrompts()).toEqual(['activation failure fallback'])
+            expect(userPrompts()).toEqual(['activation failure fallback']),
           )
           expect(workflowStore.activeWorkflow.path).toBe(second.path)
           expect(useToast().toasts).toHaveLength(0)
-        }
+        },
       )
 
       it('does not retry a closed unsaved tab into a replacement tab that reuses its path, while still retrying a renamed open origin', async () => {
         const original = addTab('workflows/Unsaved Workflow.json', {
           instanceId: 'unsaved-orig',
-          isTemporary: true
+          isTemporary: true,
         })
         const second = addTab('workflows/second.json', {
-          instanceId: 'tab-second'
+          instanceId: 'tab-second',
         })
         workflowStore.activeWorkflow = original
         let failFirstPost!: () => void
@@ -9240,11 +9358,11 @@ describe('AgentPanelRoot history', () => {
               return Promise.resolve(
                 json(202, {
                   thread_id: 'th-retry-ok',
-                  message_id: 'msg-retry-ok'
-                })
+                  message_id: 'msg-retry-ok',
+                }),
               )
-            }
-          }
+            },
+          },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await sendFromComposer('closed unsaved retry')
@@ -9254,23 +9372,23 @@ describe('AgentPanelRoot history', () => {
         await workflowStore.closeWorkflow(original)
         addTab('workflows/Unsaved Workflow.json', {
           instanceId: 'unsaved-replacement',
-          isTemporary: true
+          isTemporary: true,
         })
 
         failFirstPost()
         await vi.waitFor(() => expect(useToast().toasts).toHaveLength(1))
         useToast().toasts[0].actions[0].onClick()
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['closed unsaved retry'])
+          expect(userPrompts()).toEqual(['closed unsaved retry']),
         )
 
         await userEvent.click(
-          await screen.findByRole('button', { name: 'Retry' })
+          await screen.findByRole('button', { name: 'Retry' }),
         )
         await vi.waitFor(() =>
           expect(screen.getByTestId('pending-send-error')).toHaveTextContent(
-            i18n.global.t('agent.targetNavigationUnavailable')
-          )
+            i18n.global.t('agent.targetNavigationUnavailable'),
+          ),
         )
         expect(postCalls).toHaveLength(1)
       })
@@ -9278,7 +9396,7 @@ describe('AgentPanelRoot history', () => {
       it('retries a failed send on a still-open origin tab even after its path changes', async () => {
         const original = addTab('workflows/Unsaved Workflow.json', {
           instanceId: 'unsaved-open',
-          isTemporary: true
+          isTemporary: true,
         })
         workflowStore.activeWorkflow = original
         let attempt = 0
@@ -9296,11 +9414,11 @@ describe('AgentPanelRoot history', () => {
               return Promise.resolve(
                 json(202, {
                   thread_id: 'th-renamed-retry',
-                  message_id: 'msg-renamed-retry'
-                })
+                  message_id: 'msg-renamed-retry',
+                }),
               )
-            }
-          }
+            },
+          },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await sendFromComposer('renamed open origin retry')
@@ -9312,13 +9430,13 @@ describe('AgentPanelRoot history', () => {
 
         await vi.waitFor(() => expect(attempt).toBe(2))
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-renamed-retry')
+          expect(useAgentConversationStore().threadId).toBe('th-renamed-retry'),
         )
       })
 
       it('continues the chat on a renamed saved tab when the backend assigns a new workflow id', async () => {
         const tab = addTab('workflows/alpha.json', {
-          instanceId: 'tab-rename-id-change'
+          instanceId: 'tab-rename-id-change',
         })
         workflowStore.activeWorkflow = tab
         let cloudWorkflows = [{ id: 'wf-alpha', name: 'alpha' }]
@@ -9332,8 +9450,8 @@ describe('AgentPanelRoot history', () => {
                 offset: 0,
                 limit: 100,
                 total: cloudWorkflows.length,
-                has_more: false
-              }
+                has_more: false,
+              },
             })
           if (url.includes('/messages') && init?.method === 'POST') {
             const body = JSON.parse(String(init.body)) as Record<
@@ -9344,7 +9462,7 @@ describe('AgentPanelRoot history', () => {
             return json(202, {
               thread_id: 'th-rename-id',
               message_id: `msg-${postedBodies.length}`,
-              workflow_id: body.workflow_id ?? 'wf-alpha'
+              workflow_id: body.workflow_id ?? 'wf-alpha',
             })
           }
           if (threadListRoute.test(url)) return json(200, agentThreadList([]))
@@ -9355,19 +9473,19 @@ describe('AgentPanelRoot history', () => {
         await sendFromComposer('first turn before rename')
         ws.emit('agent_message_done', {
           thread_id: 'th-rename-id',
-          message_id: 'msg-1'
+          message_id: 'msg-1',
         })
         await vi.waitFor(() =>
-          expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+          expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull(),
         )
         expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-alpha')).toBe(
-          'workflows/alpha.json'
+          'workflows/alpha.json',
         )
 
         await workflowStore.renameWorkflow(tab, 'workflows/beta.json')
         await nextTick()
         expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-alpha')).toBe(
-          'workflows/beta.json'
+          'workflows/beta.json',
         )
         cloudWorkflows = [{ id: 'wf-beta', name: 'beta' }]
 
@@ -9376,10 +9494,12 @@ describe('AgentPanelRoot history', () => {
         expect(postedBodies).toHaveLength(2)
         expect(postedBodies[1]).toMatchObject({ workflow_id: 'wf-beta' })
         expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-beta')).toBe(
-          'workflows/beta.json'
+          'workflows/beta.json',
         )
         expect(
-          useAgentWorkflowTabBindingStore().workflowIdFor('workflows/beta.json')
+          useAgentWorkflowTabBindingStore().workflowIdFor(
+            'workflows/beta.json',
+          ),
         ).toBe('wf-beta')
         expect(screen.queryByTestId('pending-send-error')).toBeNull()
       })
@@ -9387,7 +9507,7 @@ describe('AgentPanelRoot history', () => {
       it('continues the chat after Save As promotes a chatted unsaved tab to a new saved workflow id', async () => {
         const draft = addTab('workflows/Unsaved Workflow.json', {
           instanceId: 'tab-save-as-draft',
-          isTemporary: true
+          isTemporary: true,
         })
         workflowStore.activeWorkflow = draft
         let cloudWorkflows: Array<{ id: string; name: string }> = []
@@ -9401,8 +9521,8 @@ describe('AgentPanelRoot history', () => {
                 offset: 0,
                 limit: 100,
                 total: cloudWorkflows.length,
-                has_more: false
-              }
+                has_more: false,
+              },
             })
           if (url.includes('/messages') && init?.method === 'POST') {
             const body = JSON.parse(String(init.body)) as Record<
@@ -9413,7 +9533,7 @@ describe('AgentPanelRoot history', () => {
             return json(202, {
               thread_id: 'th-save-as',
               message_id: `msg-${postedBodies.length}`,
-              workflow_id: body.workflow_id ?? 'wf-minted-draft'
+              workflow_id: body.workflow_id ?? 'wf-minted-draft',
             })
           }
           if (threadListRoute.test(url)) return json(200, agentThreadList([]))
@@ -9424,14 +9544,14 @@ describe('AgentPanelRoot history', () => {
         await sendFromComposer('draft turn 1')
         ws.emit('agent_message_done', {
           thread_id: 'th-save-as',
-          message_id: 'msg-1'
+          message_id: 'msg-1',
         })
         await vi.waitFor(() =>
-          expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+          expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull(),
         )
 
         await useWorkflowService().saveWorkflowAs(draft, {
-          filename: 'My Flow'
+          filename: 'My Flow',
         })
         await nextTick()
         cloudWorkflows = [{ id: 'wf-saved-my-flow', name: 'My Flow' }]
@@ -9440,10 +9560,10 @@ describe('AgentPanelRoot history', () => {
 
         expect(postedBodies).toHaveLength(2)
         expect(postedBodies[1]).toMatchObject({
-          workflow_id: 'wf-saved-my-flow'
+          workflow_id: 'wf-saved-my-flow',
         })
         expect(
-          useAgentWorkflowTabBindingStore().tabPathFor('wf-saved-my-flow')
+          useAgentWorkflowTabBindingStore().tabPathFor('wf-saved-my-flow'),
         ).toBe('workflows/My Flow.json')
         expect(screen.queryByTestId('pending-send-error')).toBeNull()
       })
@@ -9451,10 +9571,10 @@ describe('AgentPanelRoot history', () => {
       it('keeps the chat attached when switching away and back after Save As before sending another turn', async () => {
         const draft = addTab('workflows/Unsaved Workflow.json', {
           instanceId: 'tab-save-as-switch',
-          isTemporary: true
+          isTemporary: true,
         })
         const other = addTab('workflows/second.json', {
-          instanceId: 'tab-second-switch'
+          instanceId: 'tab-second-switch',
         })
         workflowStore.activeWorkflow = draft
         let cloudWorkflows: Array<{ id: string; name: string }> = []
@@ -9468,8 +9588,8 @@ describe('AgentPanelRoot history', () => {
                 offset: 0,
                 limit: 100,
                 total: cloudWorkflows.length,
-                has_more: false
-              }
+                has_more: false,
+              },
             })
           if (url.includes('/messages') && init?.method === 'POST') {
             threads.push(
@@ -9477,13 +9597,13 @@ describe('AgentPanelRoot history', () => {
                 id: 'th-save-as-switch',
                 title: 'draft turn',
                 last_message_at: '2026-09-22T10:00:00Z',
-                workflow_id: 'wf-minted-switch'
-              })
+                workflow_id: 'wf-minted-switch',
+              }),
             )
             return json(202, {
               thread_id: 'th-save-as-switch',
               message_id: 'msg-1',
-              workflow_id: 'wf-minted-switch'
+              workflow_id: 'wf-minted-switch',
             })
           }
           if (url.includes('/api/agent/threads/th-save-as-switch/messages'))
@@ -9493,8 +9613,8 @@ describe('AgentPanelRoot history', () => {
                 role: 'user',
                 content: 'draft turn',
                 created_at: '2026-09-22T10:00:00Z',
-                workflow_id: 'wf-minted-switch'
-              }
+                workflow_id: 'wf-minted-switch',
+              },
             ])
           if (threadListRoute.test(url))
             return json(200, agentThreadList(threads))
@@ -9505,19 +9625,19 @@ describe('AgentPanelRoot history', () => {
         await sendFromComposer('draft turn')
         ws.emit('agent_message_done', {
           thread_id: 'th-save-as-switch',
-          message_id: 'msg-1'
+          message_id: 'msg-1',
         })
         await vi.waitFor(() =>
-          expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+          expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull(),
         )
 
         await useWorkflowService().saveWorkflowAs(draft, {
-          filename: 'My Saved Flow'
+          filename: 'My Saved Flow',
         })
         await nextTick()
         cloudWorkflows = [
           { id: 'wf-second', name: 'second' },
-          { id: 'wf-saved-flow', name: 'My Saved Flow' }
+          { id: 'wf-saved-flow', name: 'My Saved Flow' },
         ]
 
         await activateTabAsUser(other)
@@ -9526,17 +9646,19 @@ describe('AgentPanelRoot history', () => {
 
         await activateTabAsUser(draft)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-save-as-switch')
+          expect(useAgentConversationStore().threadId).toBe(
+            'th-save-as-switch',
+          ),
         )
         expect(useAgentPanelStore().selectedWorkflow?.path).toBe(
-          'workflows/My Saved Flow.json'
+          'workflows/My Saved Flow.json',
         )
       })
 
       it('binds the live renamed path when a tab is renamed while its first send POST is in flight', async () => {
         const tab = addTab('workflows/Unsaved Workflow.json', {
           instanceId: 'tab-inflight-rename',
-          isTemporary: true
+          isTemporary: true,
         })
         workflowStore.activeWorkflow = tab
         let resolvePost!: (response: Response) => void
@@ -9545,7 +9667,7 @@ describe('AgentPanelRoot history', () => {
           if (url.includes('/api/workflows'))
             return json(200, {
               data: [],
-              pagination: { offset: 0, limit: 100, total: 0, has_more: false }
+              pagination: { offset: 0, limit: 100, total: 0, has_more: false },
             })
           if (url.includes('/messages') && init?.method === 'POST') {
             return new Promise<Response>((resolve) => {
@@ -9562,7 +9684,7 @@ describe('AgentPanelRoot history', () => {
 
         await workflowStore.renameWorkflow(
           tab,
-          'workflows/Renamed In Flight.json'
+          'workflows/Renamed In Flight.json',
         )
         await nextTick()
 
@@ -9570,27 +9692,27 @@ describe('AgentPanelRoot history', () => {
           json(202, {
             thread_id: 'th-inflight-rename',
             message_id: 'msg-inflight-1',
-            workflow_id: 'wf-inflight-minted'
-          })
+            workflow_id: 'wf-inflight-minted',
+          }),
         )
 
         await vi.waitFor(() =>
           expect(useAgentConversationStore().threadId).toBe(
-            'th-inflight-rename'
-          )
+            'th-inflight-rename',
+          ),
         )
         expect(
-          useAgentWorkflowTabBindingStore().tabPathFor('wf-inflight-minted')
+          useAgentWorkflowTabBindingStore().tabPathFor('wf-inflight-minted'),
         ).toBe('workflows/Renamed In Flight.json')
         expect(
           useAgentWorkflowTabBindingStore().workflowIdFor(
-            'workflows/Renamed In Flight.json'
-          )
+            'workflows/Renamed In Flight.json',
+          ),
         ).toBe('wf-inflight-minted')
         expect(
           useAgentWorkflowTabBindingStore().workflowIdFor(
-            'workflows/Unsaved Workflow.json'
-          )
+            'workflows/Unsaved Workflow.json',
+          ),
         ).toBeUndefined()
       })
 
@@ -9598,19 +9720,19 @@ describe('AgentPanelRoot history', () => {
         const tabA = addTab('workflows/tab-a.json', { instanceId: 'tab-a-bg' })
         const tabB = addTab('workflows/Unsaved Workflow.json', {
           instanceId: 'tab-b-bg',
-          isTemporary: true
+          isTemporary: true,
         })
         workflowStore.activeWorkflow = tabA
         let cloudWorkflows: Array<{ id: string; name: string }> = [
-          { id: 'wf-tab-a', name: 'tab-a' }
+          { id: 'wf-tab-a', name: 'tab-a' },
         ]
         const threads: AgentThreadSummary[] = [
           agentThread({
             id: 'th-a',
             title: 'Tab A chat',
             last_message_at: '2026-12-03T19:30:00Z',
-            workflow_id: 'wf-tab-a'
-          })
+            workflow_id: 'wf-tab-a',
+          }),
         ]
         let resolveNewChatPost!: (response: Response) => void
         vi.mocked(fetch).mockImplementation(async (input, init) => {
@@ -9622,8 +9744,8 @@ describe('AgentPanelRoot history', () => {
                 offset: 0,
                 limit: 100,
                 total: cloudWorkflows.length,
-                has_more: false
-              }
+                has_more: false,
+              },
             })
           if (url.includes('/api/agent/threads/th-a/messages'))
             return transcriptFor('th-a', 'wf-tab-a')
@@ -9642,7 +9764,7 @@ describe('AgentPanelRoot history', () => {
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await openFromHistory('Tab A chat')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-a')
+          expect(useAgentConversationStore().threadId).toBe('th-a'),
         )
 
         await activateTabAsUser(tabB)
@@ -9651,17 +9773,17 @@ describe('AgentPanelRoot history', () => {
         await nextTick()
         cloudWorkflows = [
           { id: 'wf-tab-a', name: 'tab-a' },
-          { id: 'wf-tab-b', name: 'tab-b' }
+          { id: 'wf-tab-b', name: 'tab-b' },
         ]
 
         await sendFromComposer('build on saved tab B')
         await vi.waitFor(() =>
-          expect(resolveNewChatPost).toBeTypeOf('function')
+          expect(resolveNewChatPost).toBeTypeOf('function'),
         )
 
         await activateTabAsUser(tabA)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-a')
+          expect(useAgentConversationStore().threadId).toBe('th-a'),
         )
         const boundSpy = vi.mocked(useTelemetry()!.trackAgentWorkflowBound)
         boundSpy.mockClear()
@@ -9671,54 +9793,54 @@ describe('AgentPanelRoot history', () => {
             id: 'th-b',
             title: 'build on saved tab B',
             last_message_at: '2026-12-03T19:33:59Z',
-            workflow_id: 'wf-tab-b'
-          })
+            workflow_id: 'wf-tab-b',
+          }),
         )
         resolveNewChatPost(
           json(202, {
             thread_id: 'th-b',
             message_id: 'msg-b-1',
-            workflow_id: 'wf-tab-b'
-          })
+            workflow_id: 'wf-tab-b',
+          }),
         )
 
         await vi.waitFor(() =>
-          expect(useAgentOpenChatsStore().recall('wf-tab-b')).toBe('th-b')
+          expect(useAgentOpenChatsStore().recall('wf-tab-b')).toBe('th-b'),
         )
         expect(boundSpy).not.toHaveBeenCalledWith(
           expect.objectContaining({
             thread_id: 'th-a',
-            workflow_id: 'wf-tab-b'
-          })
+            workflow_id: 'wf-tab-b',
+          }),
         )
         expect(boundSpy).toHaveBeenCalledWith({
           thread_id: 'th-b',
           workflow_id: 'wf-tab-b',
           prev_workflow_id: null,
-          bind_source: 'active_tab'
+          bind_source: 'active_tab',
         })
         expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-tab-a')).toBe(
-          'workflows/tab-a.json'
+          'workflows/tab-a.json',
         )
         expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-tab-b')).toBe(
-          'workflows/tab-b.json'
+          'workflows/tab-b.json',
         )
 
         await activateTabAsUser(tabB)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-b')
+          expect(useAgentConversationStore().threadId).toBe('th-b'),
         )
       })
 
       it('refuses a poisoned remembered chat whose loaded workflow differs from the active saved tab', async () => {
         const first = addTab('workflows/first.json', {
-          instanceId: 'tab-a-pos'
+          instanceId: 'tab-a-pos',
         })
         const second = addTab('workflows/second.json', {
-          instanceId: 'tab-b-pos'
+          instanceId: 'tab-b-pos',
         })
         const third = addTab('workflows/third.json', {
-          instanceId: 'tab-c-pos'
+          instanceId: 'tab-c-pos',
         })
         workflowStore.activeWorkflow = first
         stubWorkflowBoundHistory(
@@ -9727,8 +9849,8 @@ describe('AgentPanelRoot history', () => {
               id: 'th-first',
               title: 'First tab chat',
               last_message_at: '2026-12-03T19:30:00Z',
-              workflow_id: 'wf-first'
-            })
+              workflow_id: 'wf-first',
+            }),
           ],
           { 'th-first': { workflowId: 'wf-first' } },
           {
@@ -9737,15 +9859,15 @@ describe('AgentPanelRoot history', () => {
                 json(202, {
                   thread_id: 'th-second-new',
                   message_id: 'msg-second-new',
-                  workflow_id: 'wf-second'
-                })
-              )
-          }
+                  workflow_id: 'wf-second',
+                }),
+              ),
+          },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await openFromHistory('First tab chat')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first')
+          expect(useAgentConversationStore().threadId).toBe('th-first'),
         )
 
         await activateTabAsUser(third)
@@ -9758,28 +9880,28 @@ describe('AgentPanelRoot history', () => {
         expect(useAgentConversationStore().threadId).toBeNull()
         expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
         expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-first')).toBe(
-          'workflows/first.json'
+          'workflows/first.json',
         )
 
         await sendFromComposer('fresh prompt on second tab')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-second-new')
+          expect(useAgentConversationStore().threadId).toBe('th-second-new'),
         )
         expect(useAgentOpenChatsStore().recall('wf-second')).toBe(
-          'th-second-new'
+          'th-second-new',
         )
       })
 
       it('rejects a poisoned remembered chat after loading its transcript when no workflow id was known beforehand', async () => {
         const first = addTab('workflows/first.json', {
-          instanceId: 'tab-a-tr'
+          instanceId: 'tab-a-tr',
         })
         const second = addTab('workflows/second.json', {
-          instanceId: 'tab-b-tr'
+          instanceId: 'tab-b-tr',
         })
         workflowStore.activeWorkflow = first
         const { loadedThreads } = stubWorkflowBoundHistory([], {
-          'th-unlisted': { workflowId: 'wf-first' }
+          'th-unlisted': { workflowId: 'wf-first' },
         })
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await settleFollow()
@@ -9793,16 +9915,16 @@ describe('AgentPanelRoot history', () => {
         expect(useAgentConversationStore().threadId).toBeNull()
         expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
         expect(
-          useAgentWorkflowTabBindingStore().tabPathFor('wf-first')
+          useAgentWorkflowTabBindingStore().tabPathFor('wf-first'),
         ).not.toBe('workflows/second.json')
       })
 
       it('does not confirm the current thread against its transport boundWorkflowId when History omits workflow_id', async () => {
         const first = addTab('workflows/first.json', {
-          instanceId: 'tab-a-rebind'
+          instanceId: 'tab-a-rebind',
         })
         const second = addTab('workflows/second.json', {
-          instanceId: 'tab-b-rebind'
+          instanceId: 'tab-b-rebind',
         })
         workflowStore.activeWorkflow = first
         stubWorkflowBoundHistory(
@@ -9810,8 +9932,8 @@ describe('AgentPanelRoot history', () => {
             agentThread({
               id: 'th-first',
               title: 'First tab chat',
-              last_message_at: '2026-12-03T19:30:00Z'
-            })
+              last_message_at: '2026-12-03T19:30:00Z',
+            }),
           ],
           { 'th-first': { workflowId: 'wf-first' } },
           {
@@ -9820,17 +9942,17 @@ describe('AgentPanelRoot history', () => {
                 json(202, {
                   thread_id: 'th-first',
                   message_id: 'msg-first',
-                  workflow_id: 'wf-first'
-                })
-              )
-          }
+                  workflow_id: 'wf-first',
+                }),
+              ),
+          },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await settleFollow()
 
         await sendFromComposer('start on first tab')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first')
+          expect(useAgentConversationStore().threadId).toBe('th-first'),
         )
 
         dispatchApiEvent('agent_ask', {
@@ -9842,17 +9964,19 @@ describe('AgentPanelRoot history', () => {
           prompt: 'Run it?',
           options: [
             { id: 'run', label: 'Run' },
-            { id: 'cancel', label: 'Cancel' }
+            { id: 'cancel', label: 'Cancel' },
           ],
           min_selections: 1,
           max_selections: 1,
-          allow_other: false
+          allow_other: false,
         })
         await userEvent.click(
-          await screen.findByRole('button', { name: 'second' })
+          await screen.findByRole('button', { name: 'second' }),
         )
         await vi.waitFor(() =>
-          expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(second)
+          expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
+            second,
+          ),
         )
         useAgentPanelStore().setWorkflowTarget(second)
         expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
@@ -9869,10 +9993,10 @@ describe('AgentPanelRoot history', () => {
 
       it('does not let a rebound transport poison openChats and pass as confirmed when the current thread has no workflow id', async () => {
         const first = addTab('workflows/first.json', {
-          instanceId: 'tab-a-legacy-rebind'
+          instanceId: 'tab-a-legacy-rebind',
         })
         const second = addTab('workflows/second.json', {
-          instanceId: 'tab-b-legacy-rebind'
+          instanceId: 'tab-b-legacy-rebind',
         })
         workflowStore.activeWorkflow = first
         stubWorkflowBoundHistory(
@@ -9880,10 +10004,10 @@ describe('AgentPanelRoot history', () => {
             agentThread({
               id: 'th-legacy',
               title: 'Legacy chat',
-              last_message_at: '2026-12-03T19:30:00Z'
-            })
+              last_message_at: '2026-12-03T19:30:00Z',
+            }),
           ],
-          { 'th-legacy': {} }
+          { 'th-legacy': {} },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await settleFollow()
@@ -9891,17 +10015,17 @@ describe('AgentPanelRoot history', () => {
         await openHistory()
         await userEvent.click(await findRecentHistoryChat(/Legacy chat/))
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-legacy')
+          expect(useAgentConversationStore().threadId).toBe('th-legacy'),
         )
         useAgentPanelStore().setWorkflowTarget(first)
 
         dispatchApiEvent('agent_active_tab', {
           thread_id: 'th-legacy',
           workflow_id: 'wf-second',
-          name: 'second'
+          name: 'second',
         })
         await vi.waitFor(() =>
-          expect(useAgentPanelStore().selectedWorkflow?.path).toBe(second.path)
+          expect(useAgentPanelStore().selectedWorkflow?.path).toBe(second.path),
         )
         expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
 
@@ -9918,7 +10042,7 @@ describe('AgentPanelRoot history', () => {
         useAgentPanelStore().enabled = true
         const unsaved = addTab('workflows/Unsaved Workflow.json', {
           instanceId: 'tab-unsaved-two-session',
-          isTemporary: true
+          isTemporary: true,
         })
         workflowStore.activeWorkflow = unsaved
         let postCount = 0
@@ -9926,17 +10050,17 @@ describe('AgentPanelRoot history', () => {
           [],
           {
             'thread-1': { response: async () => json(200, []) },
-            'thread-2': { response: async () => json(200, []) }
+            'thread-2': { response: async () => json(200, []) },
           },
           {
             post: async () => {
               postCount += 1
               return json(202, {
                 thread_id: `thread-${postCount}`,
-                message_id: `msg-${postCount}`
+                message_id: `msg-${postCount}`,
               })
-            }
-          }
+            },
+          },
         )
         const docSubscribeIds = () =>
           socketSend.mock.calls
@@ -9945,7 +10069,7 @@ describe('AgentPanelRoot history', () => {
                 JSON.parse(String(frame)) as {
                   type: string
                   data?: { workflow_id?: string }
-                }
+                },
             )
             .filter((frame) => frame.type === 'doc_subscribe')
             .map((frame) => frame.data?.workflow_id)
@@ -9955,56 +10079,56 @@ describe('AgentPanelRoot history', () => {
 
         await sendFromComposer('build in Alpha')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('thread-1')
+          expect(useAgentConversationStore().threadId).toBe('thread-1'),
         )
         dispatchApiEvent('agent_active_tab', {
           workflow_id: 'wf-alpha',
           name: 'Alpha',
           thread_id: 'thread-1',
-          message_id: 'msg-1'
+          message_id: 'msg-1',
         })
         await vi.waitFor(() =>
           expect(workflowStore.activeWorkflow?.path).toBe(
-            'workflows/Alpha.json'
-          )
+            'workflows/Alpha.json',
+          ),
         )
         const alpha = workflowStore.activeWorkflow
         await vi.waitFor(() => expect(docSubscribeIds()).toEqual(['wf-alpha']))
         dispatchApiEvent('agent_message_done', {
           message_id: 'msg-1',
-          thread_id: 'thread-1'
+          thread_id: 'thread-1',
         })
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().isStreaming).toBe(false)
+          expect(useAgentConversationStore().isStreaming).toBe(false),
         )
 
         await userEvent.click(
-          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
         )
         await sendFromComposer('build in Bravo')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('thread-2')
+          expect(useAgentConversationStore().threadId).toBe('thread-2'),
         )
         dispatchApiEvent('agent_active_tab', {
           workflow_id: 'wf-bravo',
           name: 'Bravo',
           thread_id: 'thread-2',
-          message_id: 'msg-2'
+          message_id: 'msg-2',
         })
         await vi.waitFor(() =>
           expect(workflowStore.activeWorkflow?.path).toBe(
-            'workflows/Bravo.json'
-          )
+            'workflows/Bravo.json',
+          ),
         )
         await vi.waitFor(() =>
-          expect(docSubscribeIds()).toEqual(['wf-alpha', 'wf-bravo'])
+          expect(docSubscribeIds()).toEqual(['wf-alpha', 'wf-bravo']),
         )
         dispatchApiEvent('agent_message_done', {
           message_id: 'msg-2',
-          thread_id: 'thread-2'
+          thread_id: 'thread-2',
         })
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().isStreaming).toBe(false)
+          expect(useAgentConversationStore().isStreaming).toBe(false),
         )
 
         expect(useAgentOpenChatsStore().recall('wf-alpha')).toBe('thread-1')
@@ -10014,20 +10138,20 @@ describe('AgentPanelRoot history', () => {
         await settleFollow()
 
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('thread-1')
+          expect(useAgentConversationStore().threadId).toBe('thread-1'),
         )
         await vi.waitFor(() =>
           expect(docSubscribeIds()).toEqual([
             'wf-alpha',
             'wf-bravo',
-            'wf-alpha'
-          ])
+            'wf-alpha',
+          ]),
         )
       })
 
       it('remembers the new workflow when a follow-up turn migrates an existing thread onto a saved workflow', async () => {
         const tab = addTab('workflows/first.json', {
-          instanceId: 'tab-migrate-saved'
+          instanceId: 'tab-migrate-saved',
         })
         workflowStore.activeWorkflow = tab
         let turn = 0
@@ -10037,8 +10161,8 @@ describe('AgentPanelRoot history', () => {
               id: 'th-migrate',
               title: 'Migrating chat',
               last_message_at: '2026-12-03T19:30:00Z',
-              workflow_id: 'wf-first'
-            })
+              workflow_id: 'wf-first',
+            }),
           ],
           { 'th-migrate': { workflowId: 'wf-first' } },
           {
@@ -10047,30 +10171,32 @@ describe('AgentPanelRoot history', () => {
               return json(202, {
                 thread_id: 'th-migrate',
                 message_id: `msg-${turn}`,
-                workflow_id: turn === 1 ? 'wf-first' : 'wf-saved'
+                workflow_id: turn === 1 ? 'wf-first' : 'wf-saved',
               })
-            }
-          }
+            },
+          },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await settleFollow()
 
         await sendFromComposer('first turn on draft')
         await vi.waitFor(() =>
-          expect(useAgentOpenChatsStore().recall('wf-first')).toBe('th-migrate')
+          expect(useAgentOpenChatsStore().recall('wf-first')).toBe(
+            'th-migrate',
+          ),
         )
         dispatchApiEvent('agent_message_done', {
           message_id: 'msg-1',
-          thread_id: 'th-migrate'
+          thread_id: 'th-migrate',
         })
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().isStreaming).toBe(false)
+          expect(useAgentConversationStore().isStreaming).toBe(false),
         )
 
         useAgentWorkflowTabBindingStore().bind('wf-saved', tab.path)
         await sendFromComposer('second turn after save as')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().latestWorkflowId).toBe('wf-saved')
+          expect(useAgentConversationStore().latestWorkflowId).toBe('wf-saved'),
         )
 
         expect(useAgentOpenChatsStore().recall('wf-saved')).toBe('th-migrate')
@@ -10078,26 +10204,26 @@ describe('AgentPanelRoot history', () => {
 
       it('preserves a blank chat provisional title when a tentative follow is rejected', async () => {
         const second = addTab('workflows/second.json', {
-          instanceId: 'tab-b-title'
+          instanceId: 'tab-b-title',
         })
         workflowStore.activeWorkflow = second
         const { loadedThreads } = stubWorkflowBoundHistory([], {
-          'th-unlisted': { workflowId: 'wf-first' }
+          'th-unlisted': { workflowId: 'wf-first' },
         })
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await settleFollow()
 
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.newChatTitle')
-          })
+            name: i18n.global.t('agent.newChatTitle'),
+          }),
         )
         const renameInput = await screen.findByRole('textbox', {
-          name: i18n.global.t('g.rename')
+          name: i18n.global.t('g.rename'),
         })
         await userEvent.type(renameInput, 'Planned second chat{Enter}')
         expect(
-          screen.getByRole('button', { name: 'Planned second chat' })
+          screen.getByRole('button', { name: 'Planned second chat' }),
         ).toBeVisible()
 
         useAgentOpenChatsStore().remember('wf-second', 'th-unlisted')
@@ -10109,7 +10235,7 @@ describe('AgentPanelRoot history', () => {
         expect(useAgentConversationStore().threadId).toBeNull()
         expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
         expect(
-          screen.getByRole('button', { name: 'Planned second chat' })
+          screen.getByRole('button', { name: 'Planned second chat' }),
         ).toBeVisible()
       })
 
@@ -10121,9 +10247,9 @@ describe('AgentPanelRoot history', () => {
             'wf-old': {
               tabPath: 'workflows/Imported Flow.json',
               graphId: importedGraphId,
-              confirmedAt: Date.now()
-            }
-          })
+              confirmedAt: Date.now(),
+            },
+          }),
         )
         const tabA = addTab('workflows/tab-a.json', { instanceId: 'tab-a-st' })
         const tabB = addTab('workflows/Unsaved Workflow.json', {
@@ -10132,12 +10258,12 @@ describe('AgentPanelRoot history', () => {
           originalContent: JSON.stringify({
             id: importedGraphId,
             nodes: [],
-            links: []
-          })
+            links: [],
+          }),
         })
         workflowStore.activeWorkflow = tabA
         let cloudWorkflows: Array<{ id: string; name: string }> = [
-          { id: 'wf-a', name: 'tab-a' }
+          { id: 'wf-a', name: 'tab-a' },
         ]
         const postedBodies: Record<string, unknown>[] = []
         vi.mocked(fetch).mockImplementation(async (input, init) => {
@@ -10149,8 +10275,8 @@ describe('AgentPanelRoot history', () => {
                 offset: 0,
                 limit: 100,
                 total: cloudWorkflows.length,
-                has_more: false
-              }
+                has_more: false,
+              },
             })
           if (url.includes('/api/agent/threads/th-old/messages'))
             return transcriptFor('th-old', 'wf-old')
@@ -10163,7 +10289,7 @@ describe('AgentPanelRoot history', () => {
             return json(202, {
               thread_id: 'th-b-fresh',
               message_id: 'msg-b-fresh',
-              workflow_id: 'wf-b-new'
+              workflow_id: 'wf-b-new',
             })
           }
           if (threadListRoute.test(url))
@@ -10174,9 +10300,9 @@ describe('AgentPanelRoot history', () => {
                   id: 'th-old',
                   title: 'Older chat',
                   last_message_at: '2026-12-03T19:00:00Z',
-                  workflow_id: 'wf-old'
-                })
-              ])
+                  workflow_id: 'wf-old',
+                }),
+              ]),
             )
           return json(200, { data: [], pagination: { has_more: false } })
         })
@@ -10187,12 +10313,12 @@ describe('AgentPanelRoot history', () => {
         await activateTabAsUser(tabB)
         await settleFollow()
         await useWorkflowService().saveWorkflowAs(tabB, {
-          filename: 'Imported Flow'
+          filename: 'Imported Flow',
         })
         await nextTick()
         cloudWorkflows = [
           { id: 'wf-a', name: 'tab-a' },
-          { id: 'wf-b-new', name: 'Imported Flow' }
+          { id: 'wf-b-new', name: 'Imported Flow' },
         ]
 
         await activateTabAsUser(tabA)
@@ -10203,7 +10329,7 @@ describe('AgentPanelRoot history', () => {
         expect(useAgentConversationStore().threadId).toBeNull()
         await sendFromComposer('new chat on saved import')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-b-fresh')
+          expect(useAgentConversationStore().threadId).toBe('th-b-fresh'),
         )
         expect(postedBodies[0]).toMatchObject({ workflow_id: 'wf-b-new' })
         expect(useAgentOpenChatsStore().recall('wf-b-new')).toBe('th-b-fresh')
@@ -10212,10 +10338,10 @@ describe('AgentPanelRoot history', () => {
       it('remembers a background-accepted new chat when Save As assigned a new workflow id during prepare', async () => {
         const draft = addTab('workflows/Unsaved Workflow.json', {
           instanceId: 'tab-save-bg-ver',
-          isTemporary: true
+          isTemporary: true,
         })
         const other = addTab('workflows/other.json', {
-          instanceId: 'tab-other-bg-ver'
+          instanceId: 'tab-other-bg-ver',
         })
         workflowStore.activeWorkflow = draft
         let cloudWorkflows: Array<{ id: string; name: string }> = []
@@ -10231,8 +10357,8 @@ describe('AgentPanelRoot history', () => {
                 offset: 0,
                 limit: 100,
                 total: cloudWorkflows.length,
-                has_more: false
-              }
+                has_more: false,
+              },
             })
           if (url.includes('/api/agent/threads/th-draft-old/messages'))
             return transcriptFor('th-draft-old', 'wf-draft-old')
@@ -10246,13 +10372,13 @@ describe('AgentPanelRoot history', () => {
                   id: 'th-draft-old',
                   title: 'Old draft chat',
                   last_message_at: '2026-12-03T19:00:00Z',
-                  workflow_id: 'wf-draft-old'
-                })
+                  workflow_id: 'wf-draft-old',
+                }),
               )
               return json(202, {
                 thread_id: 'th-draft-old',
                 message_id: 'msg-1',
-                workflow_id: 'wf-draft-old'
+                workflow_id: 'wf-draft-old',
               })
             }
             return new Promise<Response>((resolve) => {
@@ -10268,23 +10394,23 @@ describe('AgentPanelRoot history', () => {
         await sendFromComposer('first draft turn')
         ws.emit('agent_message_done', {
           thread_id: 'th-draft-old',
-          message_id: 'msg-1'
+          message_id: 'msg-1',
         })
         await vi.waitFor(() =>
-          expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+          expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull(),
         )
 
         await useWorkflowService().saveWorkflowAs(draft, {
-          filename: 'Fresh Saved Flow'
+          filename: 'Fresh Saved Flow',
         })
         await nextTick()
         cloudWorkflows = [
           { id: 'wf-other', name: 'other' },
-          { id: 'wf-saved-new', name: 'Fresh Saved Flow' }
+          { id: 'wf-saved-new', name: 'Fresh Saved Flow' },
         ]
 
         await userEvent.click(
-          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
         )
         await sendFromComposer('new chat after save')
         await vi.waitFor(() => expect(resolveSecondPost).toBeTypeOf('function'))
@@ -10297,25 +10423,25 @@ describe('AgentPanelRoot history', () => {
             id: 'th-saved-new',
             title: 'new chat after save',
             last_message_at: '2026-12-03T19:33:59Z',
-            workflow_id: 'wf-saved-new'
-          })
+            workflow_id: 'wf-saved-new',
+          }),
         )
         resolveSecondPost(
           json(202, {
             thread_id: 'th-saved-new',
             message_id: 'msg-2',
-            workflow_id: 'wf-saved-new'
-          })
+            workflow_id: 'wf-saved-new',
+          }),
         )
 
         await vi.waitFor(() =>
           expect(useAgentOpenChatsStore().recall('wf-saved-new')).toBe(
-            'th-saved-new'
-          )
+            'th-saved-new',
+          ),
         )
         await activateTabAsUser(draft)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-saved-new')
+          expect(useAgentConversationStore().threadId).toBe('th-saved-new'),
         )
       })
 
@@ -10331,8 +10457,8 @@ describe('AgentPanelRoot history', () => {
             post: () =>
               new Promise<Response>((_, reject) => {
                 failFirstPost = () => reject(new TypeError('Failed to fetch'))
-              })
-          }
+              }),
+          },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await sendFromComposer('pending show prompt')
@@ -10351,14 +10477,14 @@ describe('AgentPanelRoot history', () => {
             return new Promise<boolean>((resolve) => {
               resolveOpen = resolve
             })
-          }
+          },
         )
 
         useToast().toasts[0].actions[0].onClick()
         await vi.waitFor(() => expect(resolveOpen).toBeTypeOf('function'))
 
         await userEvent.click(
-          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
         )
         expect(capturedIsCurrent?.()).toBe(false)
 
@@ -10380,14 +10506,14 @@ describe('AgentPanelRoot history', () => {
             post: () =>
               new Promise<Response>((_, reject) => {
                 failFirstPost = () => reject(new TypeError('Failed to fetch'))
-              })
-          }
+              }),
+          },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await sendFromComposer('first blank send')
 
         await userEvent.click(
-          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
         )
         await typeInComposer('Draft in A2')
 
@@ -10402,14 +10528,14 @@ describe('AgentPanelRoot history', () => {
           () =>
             new Promise<boolean>((resolve) => {
               resolveOpen = resolve
-            })
+            }),
         )
 
         useToast().toasts[0].actions[0].onClick()
         await vi.waitFor(() => expect(resolveOpen).toBeTypeOf('function'))
 
         await userEvent.click(
-          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
         )
         resolveOpen(false)
         await settleFollow()
@@ -10433,16 +10559,16 @@ describe('AgentPanelRoot history', () => {
               id: 'th-a',
               title: 'Chat A',
               last_message_at: '2026-09-22T09:00:00Z',
-              workflow_id: 'wf-a'
-            })
+              workflow_id: 'wf-a',
+            }),
           ],
           { 'th-a': { workflowId: 'wf-a' } },
           {
             post: (body) => {
               postBodies.push(body)
               return new Promise<Response>(() => {})
-            }
-          }
+            },
+          },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await settleFollow()
@@ -10452,7 +10578,7 @@ describe('AgentPanelRoot history', () => {
 
         await activateTabAsUser(tabA)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-a')
+          expect(useAgentConversationStore().threadId).toBe('th-a'),
         )
 
         workflowStore.activeWorkflow = tabB
@@ -10460,20 +10586,20 @@ describe('AgentPanelRoot history', () => {
 
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.chatOptions')
-          })
+            name: i18n.global.t('agent.chatOptions'),
+          }),
         )
         await userEvent.click(
           await screen.findByRole('menuitem', {
-            name: i18n.global.t('g.delete')
-          })
+            name: i18n.global.t('g.delete'),
+          }),
         )
         await settleFollow()
 
         expect(useAgentConversationStore().threadId).toBeNull()
         expect(useAgentComposerStore().draft).toBe('Keep B draft')
         expect(
-          useAgentPromptQueueStore().items.map((item) => item.text)
+          useAgentPromptQueueStore().items.map((item) => item.text),
         ).toEqual(['Keep B queued'])
         expect(postBodies).toHaveLength(1)
       })
@@ -10489,18 +10615,18 @@ describe('AgentPanelRoot history', () => {
               id: 'th-first-1',
               title: 'First chat 1',
               last_message_at: '2026-09-22T09:00:00Z',
-              workflow_id: 'wf-first'
+              workflow_id: 'wf-first',
             }),
             agentThread({
               id: 'th-first-2',
               title: 'First chat 2',
               last_message_at: '2026-09-22T08:00:00Z',
-              workflow_id: 'wf-first'
-            })
+              workflow_id: 'wf-first',
+            }),
           ],
           {
             'th-first-1': { workflowId: 'wf-first' },
-            'th-first-2': { workflowId: 'wf-first' }
+            'th-first-2': { workflowId: 'wf-first' },
           },
           {
             post: (threadId) =>
@@ -10510,22 +10636,22 @@ describe('AgentPanelRoot history', () => {
                     json(202, {
                       thread_id: threadId,
                       message_id: 'm-late-ack',
-                      workflow_id: 'wf-first'
-                    })
+                      workflow_id: 'wf-first',
+                    }),
                   )
-              })
-          }
+              }),
+          },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await openFromHistory('First chat 1')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first-1')
+          expect(useAgentConversationStore().threadId).toBe('th-first-1'),
         )
 
         await sendFromComposer('late ack from first chat 1')
         await openFromHistory('First chat 2')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first-2')
+          expect(useAgentConversationStore().threadId).toBe('th-first-2'),
         )
 
         await activateTabAsUser(second)
@@ -10536,7 +10662,7 @@ describe('AgentPanelRoot history', () => {
 
         await activateTabAsUser(first)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first-2')
+          expect(useAgentConversationStore().threadId).toBe('th-first-2'),
         )
       })
 
@@ -10551,11 +10677,11 @@ describe('AgentPanelRoot history', () => {
               id: 'th-first-0',
               title: 'First chat 0',
               last_message_at: '2026-09-22T09:00:00Z',
-              workflow_id: 'wf-first'
-            })
+              workflow_id: 'wf-first',
+            }),
           ],
           {
-            'th-first-0': { workflowId: 'wf-first' }
+            'th-first-0': { workflowId: 'wf-first' },
           },
           {
             post: () =>
@@ -10565,26 +10691,26 @@ describe('AgentPanelRoot history', () => {
                     json(202, {
                       thread_id: 'th-late-blank',
                       message_id: 'm-late-blank',
-                      workflow_id: 'wf-first'
-                    })
+                      workflow_id: 'wf-first',
+                    }),
                   )
-              })
-          }
+              }),
+          },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await openFromHistory('First chat 0')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first-0')
+          expect(useAgentConversationStore().threadId).toBe('th-first-0'),
         )
 
         await userEvent.click(
-          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
         )
         await sendFromComposer('pending blank send')
 
         await openFromHistory('First chat 0')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first-0')
+          expect(useAgentConversationStore().threadId).toBe('th-first-0'),
         )
 
         await activateTabAsUser(second)
@@ -10595,7 +10721,7 @@ describe('AgentPanelRoot history', () => {
 
         await activateTabAsUser(first)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first-0')
+          expect(useAgentConversationStore().threadId).toBe('th-first-0'),
         )
       })
 
@@ -10609,9 +10735,9 @@ describe('AgentPanelRoot history', () => {
             return json(200, {
               data: [
                 { id: 'wf-first', name: 'first' },
-                { id: 'wf-portrait-other', name: 'portrait' }
+                { id: 'wf-portrait-other', name: 'portrait' },
               ],
-              pagination: { offset: 0, limit: 100, total: 200, has_more: true }
+              pagination: { offset: 0, limit: 100, total: 200, has_more: true },
             })
           if (url.includes('/api/agent/threads?'))
             return json(
@@ -10621,9 +10747,9 @@ describe('AgentPanelRoot history', () => {
                   id: 'th-portrait-other',
                   title: 'Other portrait chat',
                   workflow_id: 'wf-portrait-other',
-                  last_message_at: '2026-09-22T09:00:00Z'
-                })
-              ])
+                  last_message_at: '2026-09-22T09:00:00Z',
+                }),
+              ]),
             )
           if (url.includes('/api/agent/threads/th-portrait-other/messages'))
             return transcriptFor('th-portrait-other', 'wf-portrait-other')
@@ -10637,7 +10763,7 @@ describe('AgentPanelRoot history', () => {
 
         expect(useAgentConversationStore().threadId).toBeNull()
         expect(
-          useAgentWorkflowTabBindingStore().workflowIdFor(portrait.path)
+          useAgentWorkflowTabBindingStore().workflowIdFor(portrait.path),
         ).toBeUndefined()
       })
 
@@ -10651,39 +10777,39 @@ describe('AgentPanelRoot history', () => {
               id: 'th-first-existing',
               title: 'Existing first chat',
               workflow_id: 'wf-first',
-              last_message_at: '2026-06-15T10:00:00Z'
-            })
+              last_message_at: '2026-06-15T10:00:00Z',
+            }),
           ],
           { 'th-first-existing': { workflowId: 'wf-first' } },
           {
             post: () =>
               new Promise<Response>((_, reject) => {
                 failFirstPost = () => reject(new TypeError('Failed to fetch'))
-              })
-          }
+              }),
+          },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await sendFromComposer('blank send on first')
 
         await openHistory()
         await userEvent.click(
-          await findRecentHistoryChat(/Existing first chat/)
+          await findRecentHistoryChat(/Existing first chat/),
         )
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['Prompt in th-first-existing'])
+          expect(userPrompts()).toEqual(['Prompt in th-first-existing']),
         )
 
         failFirstPost()
         await vi.waitFor(() => expect(useToast().toasts).toHaveLength(1))
 
         await userEvent.click(
-          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
         )
         expect(userPrompts()).toEqual([])
 
         useToast().toasts[0].actions[0].onClick()
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['blank send on first'])
+          expect(userPrompts()).toEqual(['blank send on first']),
         )
         expect(await screen.findByTestId('pending-send-error')).toBeVisible()
       })
@@ -10708,26 +10834,26 @@ describe('AgentPanelRoot history', () => {
                         data: [
                           { id: 'wf-first', name: 'first' },
                           { id: 'wf-second', name: 'second' },
-                          { id: 'wf-scratch', name: 'scratch' }
+                          { id: 'wf-scratch', name: 'scratch' },
                         ],
                         pagination: {
                           offset: 0,
                           limit: 100,
                           total: 3,
-                          has_more: false
-                        }
+                          has_more: false,
+                        },
                       })
                     if (threadListRoute.test(url))
                       return json(200, agentThreadList([]))
                     return json(200, {
                       data: [],
-                      pagination: { has_more: false }
+                      pagination: { has_more: false },
                     })
-                  }
+                  },
                 )
                 resolve(true)
               }
-            })
+            }),
         )
         renderWithSelectedTarget()
 
@@ -10735,13 +10861,13 @@ describe('AgentPanelRoot history', () => {
         await userEvent.click(textbox)
         await userEvent.paste('Compare @')
         await userEvent.click(
-          screen.getByRole('menuitem', { name: 'Workflows' })
+          screen.getByRole('menuitem', { name: 'Workflows' }),
         )
         await userEvent.click(
-          await screen.findByRole('menuitem', { name: /scratch\s*Unsaved/ })
+          await screen.findByRole('menuitem', { name: /scratch\s*Unsaved/ }),
         )
         await vi.waitFor(() =>
-          expect(useWorkflowService().saveWorkflowAs).toHaveBeenCalledOnce()
+          expect(useWorkflowService().saveWorkflowAs).toHaveBeenCalledOnce(),
         )
 
         await activateTabAsUser(second)
@@ -10763,10 +10889,10 @@ describe('AgentPanelRoot history', () => {
         await settleFollow()
 
         expect(useAgentComposerStore().workflowReferences).toMatchObject([
-          { id: 'wf-scratch', name: 'scratch' }
+          { id: 'wf-scratch', name: 'scratch' },
         ])
         expect(screen.getByTestId('workflow-reference-chip')).toHaveTextContent(
-          'scratch'
+          'scratch',
         )
       })
 
@@ -10783,20 +10909,22 @@ describe('AgentPanelRoot history', () => {
                 json(202, {
                   thread_id: 'th-first-accepted',
                   message_id: 'm-first-accepted',
-                  workflow_id: 'wf-first'
-                })
-              )
-          }
+                  workflow_id: 'wf-first',
+                }),
+              ),
+          },
         )
         renderWithSelectedTarget()
 
         await sendFromComposer('first blank message')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first-accepted')
+          expect(useAgentConversationStore().threadId).toBe(
+            'th-first-accepted',
+          ),
         )
 
         await userEvent.click(
-          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
         )
         expect(useAgentConversationStore().threadId).toBeNull()
 
@@ -10804,19 +10932,19 @@ describe('AgentPanelRoot history', () => {
         await userEvent.click(textbox)
         await userEvent.paste('Compare @')
         await userEvent.click(
-          screen.getByRole('menuitem', { name: 'Workflows' })
+          screen.getByRole('menuitem', { name: 'Workflows' }),
         )
         await userEvent.click(
-          await screen.findByRole('menuitem', { name: /second/ })
+          await screen.findByRole('menuitem', { name: /second/ }),
         )
 
         await vi.waitFor(() =>
           expect(useAgentComposerStore().workflowReferences).toMatchObject([
-            { id: 'wf-second', name: 'second' }
-          ])
+            { id: 'wf-second', name: 'second' },
+          ]),
         )
         expect(screen.getByTestId('workflow-reference-chip')).toHaveTextContent(
-          'second'
+          'second',
         )
       })
 
@@ -10830,17 +10958,17 @@ describe('AgentPanelRoot history', () => {
           id: 'a-1',
           name: 'cat.png',
           ref: 'cat.png',
-          previewUrl: 'blob:cat'
+          previewUrl: 'blob:cat',
         })
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.chatOptions')
-          })
+            name: i18n.global.t('agent.chatOptions'),
+          }),
         )
         await userEvent.click(
           await screen.findByRole('menuitem', {
-            name: i18n.global.t('g.delete')
-          })
+            name: i18n.global.t('g.delete'),
+          }),
         )
         await settleFollow()
         expect(useAgentComposerStore().hasDraft).toBe(false)
@@ -10867,14 +10995,14 @@ describe('AgentPanelRoot history', () => {
               id: 'th-first',
               title: 'First chat',
               last_message_at: '2026-09-22T09:00:00Z',
-              workflow_id: 'wf-first'
+              workflow_id: 'wf-first',
             }),
             agentThread({
               id: 'th-second',
               title: 'Second chat',
               last_message_at: '2026-09-22T10:00:00Z',
-              workflow_id: 'wf-second'
-            })
+              workflow_id: 'wf-second',
+            }),
           ],
           {
             'th-first': {
@@ -10895,25 +11023,25 @@ describe('AgentPanelRoot history', () => {
                           role: 'user',
                           status: 'complete',
                           workflow_id: 'wf-first',
-                          content: { text: 'Updated in th-first' }
-                        }
-                      ])
+                          content: { text: 'Updated in th-first' },
+                        },
+                      ]),
                     )
                 })
-              }
+              },
             },
-            'th-second': { workflowId: 'wf-second' }
-          }
+            'th-second': { workflowId: 'wf-second' },
+          },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
         await activateTabAsUser(first)
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['Prompt in th-first'])
+          expect(userPrompts()).toEqual(['Prompt in th-first']),
         )
 
         await activateTabAsUser(second)
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['Prompt in th-second'])
+          expect(userPrompts()).toEqual(['Prompt in th-second']),
         )
 
         await activateTabAsUser(first)
@@ -10924,13 +11052,13 @@ describe('AgentPanelRoot history', () => {
         expect(screen.queryByRole('status')).toBeNull()
         expect(screen.getByRole('textbox')).toHaveAttribute(
           'contenteditable',
-          'true'
+          'true',
         )
         expect(useAgentPanelStore().selectedWorkflow?.path).toBe(first.path)
 
         releaseRecheck()
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['Updated in th-first'])
+          expect(userPrompts()).toEqual(['Updated in th-first']),
         )
       })
 
@@ -10949,9 +11077,14 @@ describe('AgentPanelRoot history', () => {
               return json(200, {
                 data: [
                   { id: 'wf-first', name: 'first' },
-                  { id: 'wf-second', name: 'second' }
+                  { id: 'wf-second', name: 'second' },
                 ],
-                pagination: { offset: 0, limit: 100, total: 2, has_more: false }
+                pagination: {
+                  offset: 0,
+                  limit: 100,
+                  total: 2,
+                  has_more: false,
+                },
               })
             if (url.includes('/messages') && init?.method === 'POST') {
               postCount += 1
@@ -10959,12 +11092,12 @@ describe('AgentPanelRoot history', () => {
                 ? json(202, {
                     thread_id: 'th-first-created',
                     message_id: 'm-first-created',
-                    workflow_id: 'wf-first'
+                    workflow_id: 'wf-first',
                   })
                 : json(202, {
                     thread_id: 'th-second-created',
                     message_id: 'm-second-created',
-                    workflow_id: 'wf-second'
+                    workflow_id: 'wf-second',
                   })
             }
             if (url.includes('/api/agent/threads/th-first-created/messages'))
@@ -10980,7 +11113,7 @@ describe('AgentPanelRoot history', () => {
                         role: 'user',
                         status: 'complete',
                         workflow_id: 'wf-first',
-                        content: { text: 'hi in a' }
+                        content: { text: 'hi in a' },
                       },
                       {
                         id: 'm-first-created',
@@ -10990,9 +11123,9 @@ describe('AgentPanelRoot history', () => {
                         role: 'assistant',
                         status: 'complete',
                         workflow_id: 'wf-first',
-                        content: { text: 'reply in a' }
-                      }
-                    ])
+                        content: { text: 'reply in a' },
+                      },
+                    ]),
                   )
               })
             if (url.includes('/api/agent/threads/th-second-created/messages'))
@@ -11008,7 +11141,7 @@ describe('AgentPanelRoot history', () => {
                         role: 'user',
                         status: 'complete',
                         workflow_id: 'wf-second',
-                        content: { text: 'hi in b' }
+                        content: { text: 'hi in b' },
                       },
                       {
                         id: 'm-second-created',
@@ -11018,36 +11151,38 @@ describe('AgentPanelRoot history', () => {
                         role: 'assistant',
                         status: 'complete',
                         workflow_id: 'wf-second',
-                        content: { text: 'reply in b' }
-                      }
-                    ])
+                        content: { text: 'reply in b' },
+                      },
+                    ]),
                   )
               })
             return json(200, [])
-          }
+          },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
         await sendFromComposer('hi in a')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first-created')
+          expect(useAgentConversationStore().threadId).toBe('th-first-created'),
         )
         dispatchApiEvent('agent_message_delta', {
           thread_id: 'th-first-created',
           message_id: 'm-first-created',
-          delta: 'reply in a'
+          delta: 'reply in a',
         })
 
         await activateTabAsUser(second)
         await settleFollow()
         await sendFromComposer('hi in b')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-second-created')
+          expect(useAgentConversationStore().threadId).toBe(
+            'th-second-created',
+          ),
         )
 
         await activateTabAsUser(first)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first-created')
+          expect(useAgentConversationStore().threadId).toBe('th-first-created'),
         )
         expect(userPrompts()).toEqual(['hi in a'])
         expect(screen.queryByRole('status')).toBeNull()
@@ -11056,7 +11191,9 @@ describe('AgentPanelRoot history', () => {
 
         await activateTabAsUser(second)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-second-created')
+          expect(useAgentConversationStore().threadId).toBe(
+            'th-second-created',
+          ),
         )
         expect(userPrompts()).toEqual(['hi in b'])
         expect(screen.queryByRole('status')).toBeNull()
@@ -11064,11 +11201,11 @@ describe('AgentPanelRoot history', () => {
 
         dispatchApiEvent('agent_message_done', {
           thread_id: 'th-first-created',
-          message_id: 'm-first-created'
+          message_id: 'm-first-created',
         })
         dispatchApiEvent('agent_message_done', {
           thread_id: 'th-second-created',
-          message_id: 'm-second-created'
+          message_id: 'm-second-created',
         })
         await vi.waitFor(() => {
           expect(releaseRecheckA).toBeDefined()
@@ -11081,10 +11218,10 @@ describe('AgentPanelRoot history', () => {
         expect(await screen.findByText('reply in b')).toBeVisible()
         expect(userPrompts()).toEqual(['hi in b'])
         expect(
-          useAgentConversationStore().isKnownChat('th-first-created')
+          useAgentConversationStore().isKnownChat('th-first-created'),
         ).toBe(true)
         expect(
-          useAgentConversationStore().isKnownChat('th-second-created')
+          useAgentConversationStore().isKnownChat('th-second-created'),
         ).toBe(true)
       })
 
@@ -11098,57 +11235,57 @@ describe('AgentPanelRoot history', () => {
               id: 'th-first',
               title: 'First chat',
               last_message_at: '2026-09-22T09:00:00Z',
-              workflow_id: 'wf-first'
+              workflow_id: 'wf-first',
             }),
             agentThread({
               id: 'th-second-newer',
               title: 'Second newer chat',
               last_message_at: '2026-09-22T11:00:00Z',
-              workflow_id: 'wf-second'
+              workflow_id: 'wf-second',
             }),
             agentThread({
               id: 'th-second-older',
               title: 'Second older chat',
               last_message_at: '2026-09-22T10:00:00Z',
-              workflow_id: 'wf-second'
-            })
+              workflow_id: 'wf-second',
+            }),
           ],
           {
             'th-first': { workflowId: 'wf-first' },
             'th-second-newer': { workflowId: 'wf-second' },
-            'th-second-older': { workflowId: 'wf-second' }
-          }
+            'th-second-older': { workflowId: 'wf-second' },
+          },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
         await activateTabAsUser(first)
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['Prompt in th-first'])
+          expect(userPrompts()).toEqual(['Prompt in th-first']),
         )
 
         await activateTabAsUser(second)
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['Prompt in th-second-newer'])
+          expect(userPrompts()).toEqual(['Prompt in th-second-newer']),
         )
 
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.showChatHistory')
-          })
+            name: i18n.global.t('agent.showChatHistory'),
+          }),
         )
         await userEvent.click(await findRecentHistoryChat('Second older chat'))
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['Prompt in th-second-older'])
+          expect(userPrompts()).toEqual(['Prompt in th-second-older']),
         )
 
         await activateTabAsUser(first)
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['Prompt in th-first'])
+          expect(userPrompts()).toEqual(['Prompt in th-first']),
         )
 
         await activateTabAsUser(second)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-second-older')
+          expect(useAgentConversationStore().threadId).toBe('th-second-older'),
         )
         expect(userPrompts()).toEqual(['Prompt in th-second-older'])
       })
@@ -11163,12 +11300,12 @@ describe('AgentPanelRoot history', () => {
               id: 'th-first',
               title: 'First chat',
               last_message_at: '2026-09-22T09:00:00Z',
-              workflow_id: 'wf-first'
-            })
+              workflow_id: 'wf-first',
+            }),
           ],
           {
-            'th-first': { workflowId: 'wf-first' }
-          }
+            'th-first': { workflowId: 'wf-first' },
+          },
         )
         const delegate = vi.mocked(fetch).getMockImplementation()!
         vi.mocked(fetch).mockImplementation(async (input, init) => {
@@ -11176,7 +11313,7 @@ describe('AgentPanelRoot history', () => {
           if (url.includes('/messages') && init?.method === 'POST') {
             return json(202, {
               thread_id: 'th-second-guessed',
-              message_id: 'm-second-guessed'
+              message_id: 'm-second-guessed',
             })
           }
           return delegate(input, init)
@@ -11185,25 +11322,27 @@ describe('AgentPanelRoot history', () => {
 
         await activateTabAsUser(first)
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['Prompt in th-first'])
+          expect(userPrompts()).toEqual(['Prompt in th-first']),
         )
 
         await activateTabAsUser(second)
         await settleFollow()
         await sendFromComposer('Work on tab B')
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-second-guessed')
+          expect(useAgentConversationStore().threadId).toBe(
+            'th-second-guessed',
+          ),
         )
         expect(useAgentConversationStore().turnTabs).toEqual([
-          { path: second.path, awaitingApproval: false }
+          { path: second.path, awaitingApproval: false },
         ])
 
         await activateTabAsUser(first)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first')
+          expect(useAgentConversationStore().threadId).toBe('th-first'),
         )
         expect(useAgentConversationStore().turnTabs).toEqual([
-          { path: second.path, awaitingApproval: false }
+          { path: second.path, awaitingApproval: false },
         ])
       })
 
@@ -11216,54 +11355,54 @@ describe('AgentPanelRoot history', () => {
             id: 'th-first',
             title: 'First chat',
             last_message_at: '2026-09-22T09:00:00Z',
-            workflow_id: 'wf-first'
+            workflow_id: 'wf-first',
           }),
           agentThread({
             id: 'th-second',
             title: 'Second chat',
             last_message_at: '2026-09-22T10:00:00Z',
-            workflow_id: 'wf-second'
-          })
+            workflow_id: 'wf-second',
+          }),
         ])
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
         await activateTabAsUser(first)
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['Prompt in th-first'])
+          expect(userPrompts()).toEqual(['Prompt in th-first']),
         )
         await activateTabAsUser(second)
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['Prompt in th-second'])
+          expect(userPrompts()).toEqual(['Prompt in th-second']),
         )
         expect(useAgentConversationStore().isKnownChat('th-first')).toBe(true)
 
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.showChatHistory')
-          })
+            name: i18n.global.t('agent.showChatHistory'),
+          }),
         )
         const recent = await recentHistory()
         const firstChatButton = await within(recent).findByRole('button', {
-          name: 'First chat'
+          name: 'First chat',
         })
         const historyButtons = within(recent)
           .getAllByRole('button')
           .filter((button) =>
             ['First chat', 'Second chat'].includes(
-              button.getAttribute('aria-label') ?? ''
-            )
+              button.getAttribute('aria-label') ?? '',
+            ),
           )
         const firstChatIndex = historyButtons.indexOf(firstChatButton)
         expect(firstChatIndex).toBeGreaterThanOrEqual(0)
         await userEvent.click(
           within(recent).getAllByRole('button', {
-            name: i18n.global.t('agent.chatOptions')
-          })[firstChatIndex]
+            name: i18n.global.t('agent.chatOptions'),
+          })[firstChatIndex],
         )
         await userEvent.click(
           await screen.findByRole('menuitem', {
-            name: i18n.global.t('g.delete')
-          })
+            name: i18n.global.t('g.delete'),
+          }),
         )
 
         expect(useAgentConversationStore().isKnownChat('th-first')).toBe(false)
@@ -11279,43 +11418,43 @@ describe('AgentPanelRoot history', () => {
               id: 'th-first',
               title: 'First chat',
               last_message_at: '2026-09-22T09:00:00Z',
-              workflow_id: 'wf-first'
+              workflow_id: 'wf-first',
             }),
             agentThread({
               id: 'th-second',
               title: 'Second chat',
               last_message_at: '2026-09-22T10:00:00Z',
-              workflow_id: 'wf-second'
-            })
+              workflow_id: 'wf-second',
+            }),
           ],
           {
             'th-first': { workflowId: 'wf-first' },
-            'th-second': { workflowId: 'wf-second' }
-          }
+            'th-second': { workflowId: 'wf-second' },
+          },
         )
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
         await activateTabAsUser(first)
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['Prompt in th-first'])
+          expect(userPrompts()).toEqual(['Prompt in th-first']),
         )
         await activateTabAsUser(second)
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['Prompt in th-second'])
+          expect(userPrompts()).toEqual(['Prompt in th-second']),
         )
         expect(useAgentConversationStore().isKnownChat('th-first')).toBe(true)
 
         vi.mocked(useWorkflowService().openWorkflow).mockResolvedValueOnce(
-          false
+          false,
         )
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.showChatHistory')
-          })
+            name: i18n.global.t('agent.showChatHistory'),
+          }),
         )
         const recent = await recentHistory()
         await userEvent.click(
-          await within(recent).findByRole('button', { name: 'First chat' })
+          await within(recent).findByRole('button', { name: 'First chat' }),
         )
 
         await within(recent).findByRole('alert')
@@ -11324,10 +11463,10 @@ describe('AgentPanelRoot history', () => {
         expect(useAgentConversationStore().isKnownChat('th-first')).toBe(false)
 
         await userEvent.click(
-          screen.getByRole('button', { name: 'Back to previous chat' })
+          screen.getByRole('button', { name: 'Back to previous chat' }),
         )
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['Prompt in th-second'])
+          expect(userPrompts()).toEqual(['Prompt in th-second']),
         )
         expect(useAgentConversationStore().threadId).toBe('th-second')
       })
@@ -11360,12 +11499,12 @@ describe('AgentPanelRoot history', () => {
           leave: async () => {
             await userEvent.click(
               screen.getByRole('button', {
-                name: i18n.global.t('agent.newChat')
-              })
+                name: i18n.global.t('agent.newChat'),
+              }),
             )
             expect(useAgentConversationStore().threadId).toBeNull()
           },
-          returnToFirst: async () => openFromHistory('First chat')
+          returnToFirst: async () => openFromHistory('First chat'),
         },
         {
           action: 'tab_switch',
@@ -11374,8 +11513,8 @@ describe('AgentPanelRoot history', () => {
             await settleFollow()
           },
           returnToFirst: async (first: ComfyWorkflow) =>
-            activateTabAsUser(first)
-        }
+            activateTabAsUser(first),
+        },
       ])(
         'T1-15 UQ-01 UQ-02: starts a new upload after $action while three uploads keep running in the left draft',
         async ({ leave, returnToFirst }) => {
@@ -11398,14 +11537,14 @@ describe('AgentPanelRoot history', () => {
                       JSON.stringify({
                         name: `uploaded-${file.name}`,
                         subfolder: '',
-                        type: 'input'
+                        type: 'input',
                       }),
                       {
                         status: 200,
-                        headers: { 'Content-Type': 'application/json' }
-                      }
-                    )
-                  )
+                        headers: { 'Content-Type': 'application/json' },
+                      },
+                    ),
+                  ),
                 )
               })
             }
@@ -11416,7 +11555,7 @@ describe('AgentPanelRoot history', () => {
           await userEvent.upload(input, [
             new File(['1'], 'old-1.png', { type: 'image/png' }),
             new File(['2'], 'old-2.png', { type: 'image/png' }),
-            new File(['3'], 'old-3.png', { type: 'image/png' })
+            new File(['3'], 'old-3.png', { type: 'image/png' }),
           ])
           await vi.waitFor(() => expect(startedUploads).toHaveLength(3))
 
@@ -11425,50 +11564,50 @@ describe('AgentPanelRoot history', () => {
 
           await userEvent.upload(
             input,
-            new File(['4'], 'next.png', { type: 'image/png' })
+            new File(['4'], 'next.png', { type: 'image/png' }),
           )
           await vi.waitFor(() =>
             expect(startedUploads).toEqual([
               'old-1.png',
               'old-2.png',
               'old-3.png',
-              'next.png'
-            ])
+              'next.png',
+            ]),
           )
 
           for (const finish of pendingUploads.values()) finish()
           await vi.waitFor(() =>
             expect(
               useAgentComposerStore().attachments.every(
-                (item) => !item.uploading
-              )
-            ).toBe(true)
+                (item) => !item.uploading,
+              ),
+            ).toBe(true),
           )
           expect(
-            useAgentComposerStore().attachments.map(({ ref }) => ref)
+            useAgentComposerStore().attachments.map(({ ref }) => ref),
           ).toEqual(['uploaded-next.png'])
 
           await returnToFirst(first)
 
           await vi.waitFor(() =>
-            expect(useAgentConversationStore().threadId).toBe('th-first')
+            expect(useAgentConversationStore().threadId).toBe('th-first'),
           )
           expect(
-            useAgentComposerStore().attachments.map(({ ref }) => ref)
+            useAgentComposerStore().attachments.map(({ ref }) => ref),
           ).toEqual([
             'uploaded-old-1.png',
             'uploaded-old-2.png',
-            'uploaded-old-3.png'
+            'uploaded-old-3.png',
           ])
-        }
+        },
       )
     })
     it.for([
       { outcome: 'opens', answer: () => json(200, []) },
       {
         outcome: 'fails',
-        answer: () => json(500, { error: 'unavailable' })
-      }
+        answer: () => json(500, { error: 'unavailable' }),
+      },
     ])(
       'leaves the user on a later tab when an earlier follow $outcome',
       async ({ answer }) => {
@@ -11482,17 +11621,17 @@ describe('AgentPanelRoot history', () => {
               id: 'th-second',
               title: 'Second chat',
               last_message_at: '2026-09-22T10:00:00Z',
-              workflow_id: 'wf-second'
-            })
+              workflow_id: 'wf-second',
+            }),
           ],
           {
             'th-second': {
               response: () =>
                 new Promise<Response>((resolve) => {
                   answerSecond = () => resolve(answer())
-                })
-            }
-          }
+                }),
+            },
+          },
         )
         renderWithSelectedTarget()
         await activateTabAsUser(second)
@@ -11507,11 +11646,11 @@ describe('AgentPanelRoot history', () => {
         expect(
           screen.queryByText(
             i18n.global.t('agent.followedChatOpenFailed', {
-              workflowName: 'second'
-            })
-          )
+              workflowName: 'second',
+            }),
+          ),
         ).toBeNull()
-      }
+      },
     )
 
     describe('an edit that is still unconfirmed when the panel unbinds while its tab is inactive', () => {
@@ -11534,7 +11673,7 @@ describe('AgentPanelRoot history', () => {
         return vi
           .mocked(reportError)
           .mock.calls.filter(([, options]) =>
-            options.errorType.startsWith('failure_syncing_agent_edit')
+            options.errorType.startsWith('failure_syncing_agent_edit'),
           )
       }
 
@@ -11544,10 +11683,10 @@ describe('AgentPanelRoot history', () => {
             string,
             { workflowId?: string; response?: () => Promise<Response> }
           >
-        > = { 'th-first': { workflowId: 'wf-first' } }
+        > = { 'th-first': { workflowId: 'wf-first' } },
       ) {
         const first = addTab('workflows/first.json', {
-          activeState: fromPartial<ComfyWorkflowJSON>({ id: 'graph-first' })
+          activeState: fromPartial<ComfyWorkflowJSON>({ id: 'graph-first' }),
         })
         const second = addTab('workflows/second.json')
         workflowStore.activeWorkflow = first
@@ -11557,33 +11696,33 @@ describe('AgentPanelRoot history', () => {
               id: 'th-first',
               title: 'First chat',
               last_message_at: '2026-09-22T09:00:00Z',
-              workflow_id: 'wf-first'
-            })
+              workflow_id: 'wf-first',
+            }),
           ],
-          transcripts
+          transcripts,
         )
         renderWithSelectedTarget()
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.showChatHistory')
-          })
+            name: i18n.global.t('agent.showChatHistory'),
+          }),
         )
         await userEvent.click(await findRecentHistoryChat('First chat'))
         await vi.waitFor(() =>
-          expect(userPrompts()).toEqual(['Prompt in th-first'])
+          expect(userPrompts()).toEqual(['Prompt in th-first']),
         )
         await settleFollow()
         await vi.waitFor(() =>
-          expect(sentFrames('doc_subscribe')).toHaveLength(1)
+          expect(sentFrames('doc_subscribe')).toHaveLength(1),
         )
         ws.emit('doc_subscribed', {
           v: 1,
           workflow_id: 'wf-first',
           ok: true,
-          seq: 0
+          seq: 0,
         })
         docOpMinterDeps.current?.enqueue([
-          { op: 'delete_node', node_id: '1', removed_links: [] }
+          { op: 'delete_node', node_id: '1', removed_links: [] },
         ])
         await vi.waitFor(() => expect(sentFrames('doc_ops')).toHaveLength(1))
         vi.mocked(reportError).mockClear()
@@ -11595,7 +11734,7 @@ describe('AgentPanelRoot history', () => {
 
         await activateTabAsUser(second)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBeNull()
+          expect(useAgentConversationStore().threadId).toBeNull(),
         )
         expect(hasUnsyncedHumanOps('wf-first')).toBe(true)
         expect(lostEditReports()).toEqual([])
@@ -11603,12 +11742,12 @@ describe('AgentPanelRoot history', () => {
         await activateTabAsUser(first)
 
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first')
+          expect(useAgentConversationStore().threadId).toBe('th-first'),
         )
         await vi.waitFor(() =>
           expect(
-            sentFrames('doc_subscribe').map(({ data }) => data.workflow_id)
-          ).toEqual(['wf-first', 'wf-first'])
+            sentFrames('doc_subscribe').map(({ data }) => data.workflow_id),
+          ).toEqual(['wf-first', 'wf-first']),
         )
         expect(hasUnsyncedHumanOps('wf-first')).toBe(true)
         ws.emit('doc_ops_result', {
@@ -11617,10 +11756,10 @@ describe('AgentPanelRoot history', () => {
           ok: true,
           seq: 2,
           applied: sentFrames('doc_ops')[0].data.ops?.map(({ op_id }) => op_id),
-          skipped: []
+          skipped: [],
         })
         await vi.waitFor(() =>
-          expect(hasUnsyncedHumanOps('wf-first')).toBe(false)
+          expect(hasUnsyncedHumanOps('wf-first')).toBe(false),
         )
         expect(lostEditReports()).toEqual([])
       })
@@ -11631,10 +11770,10 @@ describe('AgentPanelRoot history', () => {
         await activateTabAsUser(second)
         await settleFollow()
         await userEvent.click(
-          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
         )
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBeNull()
+          expect(useAgentConversationStore().threadId).toBeNull(),
         )
         expect(hasUnsyncedHumanOps('wf-first')).toBe(true)
         expect(lostEditReports()).toEqual([])
@@ -11642,12 +11781,12 @@ describe('AgentPanelRoot history', () => {
         await activateTabAsUser(first)
 
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first')
+          expect(useAgentConversationStore().threadId).toBe('th-first'),
         )
         await vi.waitFor(() =>
           expect(
-            sentFrames('doc_subscribe').map(({ data }) => data.workflow_id)
-          ).toEqual(['wf-first', 'wf-first'])
+            sentFrames('doc_subscribe').map(({ data }) => data.workflow_id),
+          ).toEqual(['wf-first', 'wf-first']),
         )
         expect(hasUnsyncedHumanOps('wf-first')).toBe(true)
         ws.emit('doc_ops_result', {
@@ -11656,10 +11795,10 @@ describe('AgentPanelRoot history', () => {
           ok: true,
           seq: 2,
           applied: sentFrames('doc_ops')[0].data.ops?.map(({ op_id }) => op_id),
-          skipped: []
+          skipped: [],
         })
         await vi.waitFor(() =>
-          expect(hasUnsyncedHumanOps('wf-first')).toBe(false)
+          expect(hasUnsyncedHumanOps('wf-first')).toBe(false),
         )
         expect(lostEditReports()).toEqual([])
       })
@@ -11677,22 +11816,22 @@ describe('AgentPanelRoot history', () => {
             response: async () =>
               ++messageLoads === 1
                 ? transcriptFor('th-first', 'wf-first')
-                : returnTranscript
-          }
+                : returnTranscript,
+          },
         })
 
         await activateTabAsUser(second)
         await settleFollow()
         await userEvent.click(
-          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
         )
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBeNull()
+          expect(useAgentConversationStore().threadId).toBeNull(),
         )
         dispatchApiEvent('agent_message_delta', {
           thread_id: 'th-first',
           message_id: 'm-other',
-          delta: 'x'
+          delta: 'x',
         })
 
         await activateTabAsUser(first)
@@ -11704,12 +11843,12 @@ describe('AgentPanelRoot history', () => {
         docOpMinterDeps.current?.onUnboundVisibleIntent?.(editedGraph)
         resolveReturnTranscript()
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first')
+          expect(useAgentConversationStore().threadId).toBe('th-first'),
         )
         await settleFollow()
 
         expect(
-          sentFrames('doc_subscribe').map(({ data }) => data.workflow_id)
+          sentFrames('doc_subscribe').map(({ data }) => data.workflow_id),
         ).toEqual(['wf-first'])
         expect(docOpMinterDeps.current?.boundRootGraphId()).toBeNull()
         expect(docOpMinterDeps.current?.isDocBound()).toBe(false)
@@ -11733,9 +11872,9 @@ describe('AgentPanelRoot history', () => {
             return json(200, {
               data: [
                 { id: 'wf-first', name: 'first' },
-                { id: 'wf-second', name: 'second' }
+                { id: 'wf-second', name: 'second' },
               ],
-              pagination: { offset: 0, limit: 100, total: 2, has_more: false }
+              pagination: { offset: 0, limit: 100, total: 2, has_more: false },
             })
           if (url.includes('workflow_id=wf-second')) {
             await secondListPending
@@ -11746,9 +11885,9 @@ describe('AgentPanelRoot history', () => {
                   id: 'th-second-old',
                   title: 'Older second chat',
                   last_message_at: '2026-09-22T08:00:00Z',
-                  workflow_id: 'wf-second'
-                })
-              ])
+                  workflow_id: 'wf-second',
+                }),
+              ]),
             )
           }
           if (threadListRoute.test(url)) return json(200, agentThreadList([]))
@@ -11757,7 +11896,7 @@ describe('AgentPanelRoot history', () => {
             return json(202, {
               thread_id: 'th-second-new',
               message_id: `msg-${postedUrls.length}`,
-              workflow_id: 'wf-second'
+              workflow_id: 'wf-second',
             })
           }
           const match = url.match(/\/api\/agent\/threads\/([^/]+)\/messages$/)
@@ -11766,17 +11905,17 @@ describe('AgentPanelRoot history', () => {
             return transcriptFor(match[1], 'wf-second')
           }
           return json(200, { data: [], pagination: { has_more: false } })
-        }
+        },
       )
 
       renderWithSelectedTarget()
       await vi.waitFor(() =>
-        expect(fetchRequests(/\/api\/workflows/)).toHaveLength(1)
+        expect(fetchRequests(/\/api\/workflows/)).toHaveLength(1),
       )
 
       await activateTabAsUser(second)
       await vi.waitFor(() =>
-        expect(fetchRequests(/workflow_id=wf-second/)).toHaveLength(1)
+        expect(fetchRequests(/workflow_id=wf-second/)).toHaveLength(1),
       )
 
       const composer = screen.getByRole('textbox')
@@ -11784,11 +11923,11 @@ describe('AgentPanelRoot history', () => {
       await userEvent.paste('First message on second')
       await userEvent.click(screen.getByRole('button', { name: 'Send' }))
       await vi.waitFor(() =>
-        expect(useAgentConversationStore().threadId).toBe('th-second-new')
+        expect(useAgentConversationStore().threadId).toBe('th-second-new'),
       )
       ws.emit('agent_message_done', {
         message_id: 'msg-1',
-        thread_id: 'th-second-new'
+        thread_id: 'th-second-new',
       })
       await screen.findByRole('button', { name: 'Send' })
 
@@ -11821,13 +11960,13 @@ describe('AgentPanelRoot history', () => {
 
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.chatOptions')
-          })
+            name: i18n.global.t('agent.chatOptions'),
+          }),
         )
         await userEvent.click(
           await screen.findByRole('menuitem', {
-            name: i18n.global.t('g.delete')
-          })
+            name: i18n.global.t('g.delete'),
+          }),
         )
 
         expect(useAgentChatHistoryStore().sessions).toEqual([])
@@ -11837,16 +11976,16 @@ describe('AgentPanelRoot history', () => {
           expect(
             fetchRequests({
               method: 'DELETE',
-              url: /\/api\/agent\/threads\/th-first$/
-            })
-          ).toHaveLength(1)
+              url: /\/api\/agent\/threads\/th-first$/,
+            }),
+          ).toHaveLength(1),
         )
         expect(
           JSON.parse(
             localStorage.getItem(
-              StorageKeys.agentDeletedThreads(ACCOUNT_STORAGE_SCOPE)
-            ) ?? '[]'
-          )
+              StorageKeys.agentDeletedThreads(ACCOUNT_STORAGE_SCOPE),
+            ) ?? '[]',
+          ),
         ).toEqual([])
         expect(useToast().toasts).toEqual([])
       })
@@ -11868,15 +12007,15 @@ describe('AgentPanelRoot history', () => {
                   JSON.stringify({
                     error: 'retry',
                     code: 'cancel_not_requested',
-                    retryable: true
+                    retryable: true,
                   }),
                   {
                     status: 503,
                     headers: {
                       'Content-Type': 'application/json',
-                      'Retry-After': '2'
-                    }
-                  }
+                      'Retry-After': '2',
+                    },
+                  },
                 )
               }
               return new Response(null, { status: 204 })
@@ -11886,13 +12025,13 @@ describe('AgentPanelRoot history', () => {
 
           await userEvent.click(
             screen.getByRole('button', {
-              name: i18n.global.t('agent.chatOptions')
-            })
+              name: i18n.global.t('agent.chatOptions'),
+            }),
           )
           await userEvent.click(
             await screen.findByRole('menuitem', {
-              name: i18n.global.t('g.delete')
-            })
+              name: i18n.global.t('g.delete'),
+            }),
           )
 
           await vi.waitFor(() => expect(attempts).toBe(1))
@@ -11923,44 +12062,44 @@ describe('AgentPanelRoot history', () => {
 
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.chatOptions')
-          })
+            name: i18n.global.t('agent.chatOptions'),
+          }),
         )
         await userEvent.click(
           await screen.findByRole('menuitem', {
-            name: i18n.global.t('g.delete')
-          })
+            name: i18n.global.t('g.delete'),
+          }),
         )
 
         await vi.waitFor(() =>
           expect(useToast().toasts).toContainEqual(
             expect.objectContaining({
               kind: 'error',
-              title: "Couldn't delete the chat"
-            })
-          )
+              title: "Couldn't delete the chat",
+            }),
+          ),
         )
         expect(useAgentChatHistoryStore().sessions.map(({ id }) => id)).toEqual(
-          ['th-first']
+          ['th-first'],
         )
         expect(useAgentConversationStore().threadId).toBeNull()
         expect(
           JSON.parse(
             localStorage.getItem(
-              StorageKeys.agentDeletedThreads(ACCOUNT_STORAGE_SCOPE)
-            ) ?? '[]'
-          )
+              StorageKeys.agentDeletedThreads(ACCOUNT_STORAGE_SCOPE),
+            ) ?? '[]',
+          ),
         ).toEqual([])
 
         shouldFail = false
         const failureToast = useToast().toasts.find(
-          (toast) => toast.title === "Couldn't delete the chat"
+          (toast) => toast.title === "Couldn't delete the chat",
         )!
         expect(failureToast.actions[0].label).toBe(i18n.global.t('g.retry'))
         failureToast.actions[0].onClick()
 
         await vi.waitFor(() =>
-          expect(useAgentChatHistoryStore().sessions).toEqual([])
+          expect(useAgentChatHistoryStore().sessions).toEqual([]),
         )
         expect(useToast().toasts).toEqual([])
       })
@@ -11982,26 +12121,26 @@ describe('AgentPanelRoot history', () => {
 
           await userEvent.click(
             screen.getByRole('button', {
-              name: i18n.global.t('agent.chatOptions')
-            })
+              name: i18n.global.t('agent.chatOptions'),
+            }),
           )
           await userEvent.click(
             await screen.findByRole('menuitem', {
-              name: i18n.global.t('g.delete')
-            })
+              name: i18n.global.t('g.delete'),
+            }),
           )
 
           await vi.waitFor(() =>
             expect(
               JSON.parse(
                 localStorage.getItem(
-                  StorageKeys.agentDeletedThreads(ACCOUNT_STORAGE_SCOPE)
-                ) ?? '[]'
-              )
-            ).toEqual(['th-first'])
+                  StorageKeys.agentDeletedThreads(ACCOUNT_STORAGE_SCOPE),
+                ) ?? '[]',
+              ),
+            ).toEqual(['th-first']),
           )
           expect(useToast().toasts).toEqual([])
-        }
+        },
       )
 
       it('P2-05: stops showing a running turn as live or spinning on its tab when its chat is deleted', async () => {
@@ -12016,8 +12155,8 @@ describe('AgentPanelRoot history', () => {
               id: 'th-first',
               title: 'First chat',
               last_message_at: '2026-09-22T10:00:00Z',
-              workflow_id: 'wf-first'
-            })
+              workflow_id: 'wf-first',
+            }),
           ],
           {},
           {
@@ -12025,61 +12164,61 @@ describe('AgentPanelRoot history', () => {
               json(202, {
                 thread_id: 'th-first',
                 message_id: 'msg-running',
-                workflow_id: 'wf-first'
-              })
-          }
+                workflow_id: 'wf-first',
+              }),
+          },
         )
         renderWithSelectedTarget()
         await activateTabAsUser(first)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first')
+          expect(useAgentConversationStore().threadId).toBe('th-first'),
         )
 
         await sendFromComposer('running turn')
         await screen.findByRole('button', { name: 'Stop' })
         expect(useAgentConversationStore().turnTabs).toEqual([
-          { path: first.path, awaitingApproval: false }
+          { path: first.path, awaitingApproval: false },
         ])
 
         await activateTabAsUser(second)
         await settleFollow()
         expect(useAgentConversationStore().turnTabs).toEqual([
-          { path: first.path, awaitingApproval: false }
+          { path: first.path, awaitingApproval: false },
         ])
 
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.showChatHistory')
-          })
+            name: i18n.global.t('agent.showChatHistory'),
+          }),
         )
         const recent = await recentHistory()
         await within(recent).findByRole('button', { name: 'First chat' })
         await userEvent.click(
           within(recent).getByRole('button', {
-            name: i18n.global.t('agent.chatOptions')
-          })
+            name: i18n.global.t('agent.chatOptions'),
+          }),
         )
         await userEvent.click(
           await screen.findByRole('menuitem', {
-            name: i18n.global.t('g.delete')
-          })
+            name: i18n.global.t('g.delete'),
+          }),
         )
 
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().liveTurns()).toEqual([])
+          expect(useAgentConversationStore().liveTurns()).toEqual([]),
         )
         expect(useAgentConversationStore().turnTabs).toEqual([])
         expect(
           fetchRequests({
             method: 'DELETE',
-            url: /\/api\/agent\/threads\/th-first$/
-          })
+            url: /\/api\/agent\/threads\/th-first$/,
+          }),
         ).toHaveLength(1)
       })
 
       it('P2-06: workflow delete removes its chats from History at once while open bound chat shows T1-21 notice', async () => {
         const target = addTab('workflows/current.json', {
-          delete: vi.fn(async () => {})
+          delete: vi.fn(async () => {}),
         })
         const other = addTab('workflows/other.json')
         workflowStore.activeWorkflow = other
@@ -12090,20 +12229,20 @@ describe('AgentPanelRoot history', () => {
             id: 'th-wf-1',
             title: 'Current chat on deleted wf',
             last_message_at: '2026-09-22T10:00:00Z',
-            workflow_id: 'wf-42'
+            workflow_id: 'wf-42',
           }),
           agentThread({
             id: 'th-wf-2',
             title: 'Second chat on deleted wf',
             last_message_at: '2026-09-22T09:00:00Z',
-            workflow_id: 'wf-42'
+            workflow_id: 'wf-42',
           }),
           agentThread({
             id: 'th-keep',
             title: 'Other workflow chat',
             last_message_at: '2026-09-22T08:00:00Z',
-            workflow_id: 'wf-other'
-          })
+            workflow_id: 'wf-other',
+          }),
         ])
         const delegate = vi.mocked(fetch).getMockImplementation()!
         vi.mocked(fetch).mockImplementation(async (input, init) => {
@@ -12111,9 +12250,9 @@ describe('AgentPanelRoot history', () => {
             return json(200, {
               data: [
                 { id: 'wf-42', name: 'current' },
-                { id: 'wf-other', name: 'other' }
+                { id: 'wf-other', name: 'other' },
               ],
-              pagination: { offset: 0, limit: 100, total: 2, has_more: false }
+              pagination: { offset: 0, limit: 100, total: 2, has_more: false },
             })
           }
           return delegate(input, init)
@@ -12122,32 +12261,32 @@ describe('AgentPanelRoot history', () => {
         renderWithSelectedTarget()
         await activateTabAsUser(target)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-wf-1')
+          expect(useAgentConversationStore().threadId).toBe('th-wf-1'),
         )
 
         await workflowStore.closeWorkflow(target)
         await workflowStore.deleteWorkflow(target)
 
         expect(useAgentChatHistoryStore().sessions.map(({ id }) => id)).toEqual(
-          ['th-keep']
+          ['th-keep'],
         )
         const notice = await screen.findByRole('note')
         expect(notice).toHaveTextContent(
-          i18n.global.t('agent.targetWorkflowUnavailable')
+          i18n.global.t('agent.targetWorkflowUnavailable'),
         )
         expect(
           within(notice).getByRole('button', {
-            name: i18n.global.t('agent.startNewChat')
-          })
+            name: i18n.global.t('agent.startNewChat'),
+          }),
         ).toBeVisible()
         expect(
-          fetchRequests({ method: 'DELETE', url: /\/api\/agent\/threads\// })
+          fetchRequests({ method: 'DELETE', url: /\/api\/agent\/threads\// }),
         ).toEqual([])
       })
 
       it('dismisses the delete-failure toast and ignores stale Retry after workflow deletion removes the chat', async () => {
         const target = addTab('workflows/target.json', {
-          delete: vi.fn(async () => {})
+          delete: vi.fn(async () => {}),
         })
         const other = addTab('workflows/other.json')
         workflowStore.activeWorkflow = other
@@ -12158,8 +12297,8 @@ describe('AgentPanelRoot history', () => {
             id: 'th-wf-1',
             title: 'Target chat',
             last_message_at: '2026-09-22T10:00:00Z',
-            workflow_id: 'wf-1'
-          })
+            workflow_id: 'wf-1',
+          }),
         ])
         const delegate = vi.mocked(fetch).getMockImplementation()!
         vi.mocked(fetch).mockImplementation(async (input, init) => {
@@ -12167,9 +12306,9 @@ describe('AgentPanelRoot history', () => {
             return json(200, {
               data: [
                 { id: 'wf-1', name: 'target' },
-                { id: 'wf-other', name: 'other' }
+                { id: 'wf-other', name: 'other' },
               ],
-              pagination: { offset: 0, limit: 100, total: 2, has_more: false }
+              pagination: { offset: 0, limit: 100, total: 2, has_more: false },
             })
           }
           if (
@@ -12184,36 +12323,36 @@ describe('AgentPanelRoot history', () => {
         renderWithSelectedTarget()
         await activateTabAsUser(target)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-wf-1')
+          expect(useAgentConversationStore().threadId).toBe('th-wf-1'),
         )
 
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.chatOptions')
-          })
+            name: i18n.global.t('agent.chatOptions'),
+          }),
         )
         await userEvent.click(
           await screen.findByRole('menuitem', {
-            name: i18n.global.t('g.delete')
-          })
+            name: i18n.global.t('g.delete'),
+          }),
         )
 
         await vi.waitFor(() =>
           expect(useToast().toasts).toContainEqual(
             expect.objectContaining({
               kind: 'error',
-              title: "Couldn't delete the chat"
-            })
-          )
+              title: "Couldn't delete the chat",
+            }),
+          ),
         )
         const failureToast = useToast().toasts.find(
-          (toast) => toast.title === "Couldn't delete the chat"
+          (toast) => toast.title === "Couldn't delete the chat",
         )!
         expect(
           fetchRequests({
             method: 'DELETE',
-            url: /\/api\/agent\/threads\/th-wf-1$/
-          })
+            url: /\/api\/agent\/threads\/th-wf-1$/,
+          }),
         ).toHaveLength(1)
 
         await workflowStore.closeWorkflow(target)
@@ -12221,8 +12360,8 @@ describe('AgentPanelRoot history', () => {
 
         expect(
           useToast().toasts.find(
-            (toast) => toast.title === "Couldn't delete the chat"
-          )
+            (toast) => toast.title === "Couldn't delete the chat",
+          ),
         ).toBeUndefined()
 
         failureToast.actions[0].onClick()
@@ -12230,15 +12369,15 @@ describe('AgentPanelRoot history', () => {
         expect(
           fetchRequests({
             method: 'DELETE',
-            url: /\/api\/agent\/threads\/th-wf-1$/
-          })
+            url: /\/api\/agent\/threads\/th-wf-1$/,
+          }),
         ).toHaveLength(1)
       })
 
       it('P2-07: keeps pre-existing tombstones hidden without sending DELETE requests', async () => {
         localStorage.setItem(
           StorageKeys.agentDeletedThreads(ACCOUNT_STORAGE_SCOPE),
-          JSON.stringify(['th-legacy-tombstone'])
+          JSON.stringify(['th-legacy-tombstone']),
         )
         const wf = addTab('workflows/current.json')
         workflowStore.activeWorkflow = wf
@@ -12248,24 +12387,24 @@ describe('AgentPanelRoot history', () => {
             id: 'th-legacy-tombstone',
             title: 'Old hidden chat',
             last_message_at: '2026-09-22T10:00:00Z',
-            workflow_id: 'wf-42'
+            workflow_id: 'wf-42',
           }),
           agentThread({
             id: 'th-visible',
             title: 'Visible chat',
             last_message_at: '2026-09-22T09:00:00Z',
-            workflow_id: 'wf-42'
-          })
+            workflow_id: 'wf-42',
+          }),
         ])
 
         renderWithSelectedTarget()
         await vi.waitFor(() =>
           expect(
-            useAgentChatHistoryStore().sessions.map(({ id }) => id)
-          ).toEqual(['th-visible'])
+            useAgentChatHistoryStore().sessions.map(({ id }) => id),
+          ).toEqual(['th-visible']),
         )
         expect(
-          fetchRequests({ method: 'DELETE', url: /\/api\/agent\/threads\// })
+          fetchRequests({ method: 'DELETE', url: /\/api\/agent\/threads\// }),
         ).toEqual([])
       })
 
@@ -12284,22 +12423,22 @@ describe('AgentPanelRoot history', () => {
 
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.chatOptions')
-          })
+            name: i18n.global.t('agent.chatOptions'),
+          }),
         )
         await userEvent.click(
           await screen.findByRole('menuitem', {
-            name: i18n.global.t('g.delete')
-          })
+            name: i18n.global.t('g.delete'),
+          }),
         )
 
         await vi.waitFor(() =>
           expect(useToast().toasts).toContainEqual(
             expect.objectContaining({
               kind: 'error',
-              title: "Couldn't delete the chat"
-            })
-          )
+              title: "Couldn't delete the chat",
+            }),
+          ),
         )
 
         rendered.unmount()
@@ -12312,8 +12451,8 @@ describe('AgentPanelRoot history', () => {
             id: 'th-failed',
             title: 'Failed chat',
             last_message_at: '2026-09-22T08:00:00Z',
-            workflow_id: 'wf-first'
-          })
+            workflow_id: 'wf-first',
+          }),
         ])
         const delegate = vi.mocked(fetch).getMockImplementation()!
         vi.mocked(fetch).mockImplementation(async (input, init) => {
@@ -12330,12 +12469,12 @@ describe('AgentPanelRoot history', () => {
 
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.showChatHistory')
-          })
+            name: i18n.global.t('agent.showChatHistory'),
+          }),
         )
         const recent = await recentHistory()
         await userEvent.click(
-          await within(recent).findByRole('button', { name: 'Failed chat' })
+          await within(recent).findByRole('button', { name: 'Failed chat' }),
         )
         await within(recent).findByRole('alert')
         expect(useAgentChatHistoryStore().activeId).toBe('th-first')
@@ -12343,13 +12482,13 @@ describe('AgentPanelRoot history', () => {
 
         await userEvent.click(
           within(recent).getAllByRole('button', {
-            name: i18n.global.t('agent.chatOptions')
-          })[0]
+            name: i18n.global.t('agent.chatOptions'),
+          })[0],
         )
         await userEvent.click(
           await screen.findByRole('menuitem', {
-            name: i18n.global.t('g.delete')
-          })
+            name: i18n.global.t('g.delete'),
+          }),
         )
 
         expect(useAgentConversationStore().threadId).toBeNull()
@@ -12371,8 +12510,8 @@ describe('AgentPanelRoot history', () => {
               id: 'th-first',
               title: 'First chat',
               last_message_at: '2026-09-22T10:00:00Z',
-              workflow_id: 'wf-first'
-            })
+              workflow_id: 'wf-first',
+            }),
           ],
           {},
           {
@@ -12380,9 +12519,9 @@ describe('AgentPanelRoot history', () => {
               json(202, {
                 thread_id: 'th-first',
                 message_id: 'msg-running',
-                workflow_id: 'wf-first'
-              })
-          }
+                workflow_id: 'wf-first',
+              }),
+          },
         )
         let resolveFirstDelete!: (response: Response) => void
         let deleteAttempt = 0
@@ -12406,7 +12545,7 @@ describe('AgentPanelRoot history', () => {
         renderWithSelectedTarget()
         await activateTabAsUser(first)
         await vi.waitFor(() =>
-          expect(useAgentConversationStore().threadId).toBe('th-first')
+          expect(useAgentConversationStore().threadId).toBe('th-first'),
         )
 
         await sendFromComposer('running turn')
@@ -12419,21 +12558,21 @@ describe('AgentPanelRoot history', () => {
         composer.replaceDraft({
           text: 'Keep this draft',
           workflowReferences: [],
-          attachments: []
+          attachments: [],
         })
         queue.enqueueFromComposer('Queued follow-up', [], [])
         composer.addAttachment({
           id: 'asset-thread',
           name: 'thread.png',
           ref: 'thread.png',
-          previewUrl: 'blob:thread-preview'
+          previewUrl: 'blob:thread-preview',
         })
         composer.retainAssets(pendingAssetOwnerKey('cm-thread'), [
-          'asset-thread'
+          'asset-thread',
         ])
         composer.removeAttachment('asset-thread')
         composer.holdPendingSendDraft('cm-thread', {
-          text: 'failed thread send'
+          text: 'failed thread send',
         })
         conversation.startPendingSend({
           clientMessageId: 'cm-thread',
@@ -12442,18 +12581,18 @@ describe('AgentPanelRoot history', () => {
           attachments: [],
           tags: [],
           workflowReferences: [],
-          assetIds: ['asset-thread']
+          assetIds: ['asset-thread'],
         })
         conversation.failPendingSend('cm-thread', {
           kind: 'request',
-          message: 'failed'
+          message: 'failed',
         })
 
         composer.addAttachment({
           id: 'asset-blank',
           name: 'blank.png',
           ref: 'blank.png',
-          previewUrl: 'blob:blank-preview'
+          previewUrl: 'blob:blank-preview',
         })
         composer.retainAssets(pendingAssetOwnerKey('cm-blank'), ['asset-blank'])
         composer.removeAttachment('asset-blank')
@@ -12461,28 +12600,28 @@ describe('AgentPanelRoot history', () => {
           clientMessageId: 'cm-blank',
           origin: {
             kind: 'blank',
-            blankChatId: conversation.activeBlankChatId
+            blankChatId: conversation.activeBlankChatId,
           },
           text: 'failed blank send',
           attachments: [],
           tags: [],
           workflowReferences: [],
-          assetIds: ['asset-blank']
+          assetIds: ['asset-blank'],
         })
         conversation.failPendingSend('cm-blank', {
           kind: 'request',
-          message: 'failed'
+          message: 'failed',
         })
 
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.chatOptions')
-          })
+            name: i18n.global.t('agent.chatOptions'),
+          }),
         )
         await userEvent.click(
           await screen.findByRole('menuitem', {
-            name: i18n.global.t('g.delete')
-          })
+            name: i18n.global.t('g.delete'),
+          }),
         )
 
         expect(useAgentChatHistoryStore().sessions).toEqual([])
@@ -12493,16 +12632,16 @@ describe('AgentPanelRoot history', () => {
           expect(useToast().toasts).toContainEqual(
             expect.objectContaining({
               kind: 'error',
-              title: "Couldn't delete the chat"
-            })
-          )
+              title: "Couldn't delete the chat",
+            }),
+          ),
         )
 
         expect(useAgentChatHistoryStore().sessions.map(({ id }) => id)).toEqual(
-          ['th-first']
+          ['th-first'],
         )
         expect(conversation.liveTurns()).toEqual([
-          { threadId: 'th-first', messageId: toTurnId('msg-running') }
+          { threadId: 'th-first', messageId: toTurnId('msg-running') },
         ])
         expect(conversation.getPendingSend('cm-thread')).toBeDefined()
         expect(revoke).not.toHaveBeenCalledWith('blob:thread-preview')
@@ -12510,13 +12649,13 @@ describe('AgentPanelRoot history', () => {
         ws.emit('agent_message_delta', {
           message_id: 'msg-running',
           thread_id: 'th-first',
-          delta: 'still streaming after 500'
+          delta: 'still streaming after 500',
         })
 
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.showChatHistory')
-          })
+            name: i18n.global.t('agent.showChatHistory'),
+          }),
         )
         await userEvent.click(await findRecentHistoryChat('First chat'))
         await vi.waitFor(() => expect(conversation.threadId).toBe('th-first'))
@@ -12524,17 +12663,17 @@ describe('AgentPanelRoot history', () => {
         expect(composer.draft).toBe('Keep this draft')
         expect(queue.items.map((item) => item.text)).toEqual([
           'running turn',
-          'Queued follow-up'
+          'Queued follow-up',
         ])
         expect(conversation.getPendingSend('cm-thread')).toBeDefined()
         expect(
-          await screen.findByText('still streaming after 500')
+          await screen.findByText('still streaming after 500'),
         ).toBeVisible()
         expect(conversation.isStreaming).toBe(true)
         expect(conversation.activeTurnId).toBe(toTurnId('msg-running'))
 
         const failureToast = useToast().toasts.find(
-          (item) => item.title === "Couldn't delete the chat"
+          (item) => item.title === "Couldn't delete the chat",
         )!
         failureToast.actions[0].onClick()
 
@@ -12546,8 +12685,8 @@ describe('AgentPanelRoot history', () => {
         expect(revoke).toHaveBeenCalledWith('blob:thread-preview')
         expect(
           localStorage.getItem(
-            StorageKeys.agentPendingSendDraft(ACCOUNT_STORAGE_SCOPE)
-          ) ?? '[]'
+            StorageKeys.agentPendingSendDraft(ACCOUNT_STORAGE_SCOPE),
+          ) ?? '[]',
         ).not.toContain('cm-thread')
         expect(conversation.getPendingSend('cm-blank')).toBeDefined()
         composer.releaseUnusedAssets()
@@ -12582,7 +12721,7 @@ describe('AgentPanelRoot history', () => {
         composer.replaceDraft({
           text: 'Draft to clear after unmount',
           workflowReferences: [],
-          attachments: []
+          attachments: [],
         })
         expect(composer.draft).toBe('Draft to clear after unmount')
         queue.enqueueFromComposer('Queued to clear', [], [])
@@ -12590,10 +12729,10 @@ describe('AgentPanelRoot history', () => {
           id: 'asset-unmount',
           name: 'unmount.png',
           ref: 'unmount.png',
-          previewUrl: 'blob:unmount-preview'
+          previewUrl: 'blob:unmount-preview',
         })
         composer.retainAssets(pendingAssetOwnerKey('cm-unmount'), [
-          'asset-unmount'
+          'asset-unmount',
         ])
         composer.removeAttachment('asset-unmount')
         conversation.startPendingSend({
@@ -12603,22 +12742,22 @@ describe('AgentPanelRoot history', () => {
           attachments: [],
           tags: [],
           workflowReferences: [],
-          assetIds: ['asset-unmount']
+          assetIds: ['asset-unmount'],
         })
         conversation.failPendingSend('cm-unmount', {
           kind: 'request',
-          message: 'failed'
+          message: 'failed',
         })
 
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.chatOptions')
-          })
+            name: i18n.global.t('agent.chatOptions'),
+          }),
         )
         await userEvent.click(
           await screen.findByRole('menuitem', {
-            name: i18n.global.t('g.delete')
-          })
+            name: i18n.global.t('g.delete'),
+          }),
         )
 
         rendered.unmount()
@@ -12627,7 +12766,7 @@ describe('AgentPanelRoot history', () => {
 
         resolveDelete(new Response(null, { status: 204 }))
         await vi.waitFor(() =>
-          expect(conversation.getPendingSend('cm-unmount')).toBeUndefined()
+          expect(conversation.getPendingSend('cm-unmount')).toBeUndefined(),
         )
         expect(useAgentChatHistoryStore().isDeleted('th-first')).toBe(true)
         expect(useAgentOpenChatsStore().recall('wf-first')).toBeUndefined()
@@ -12653,9 +12792,9 @@ describe('AgentPanelRoot history', () => {
                 id: 'th-active',
                 title: serverTitle,
                 preview: 'delete everything on this canvas',
-                last_message_at: '2026-07-07T10:00:00Z'
-              })
-            ])
+                last_message_at: '2026-07-07T10:00:00Z',
+              }),
+            ]),
           )
         if (url.includes('/messages'))
           return json(200, [
@@ -12666,8 +12805,8 @@ describe('AgentPanelRoot history', () => {
               role: 'user',
               status: 'complete',
               turn_id: 'active-turn',
-              content: { text: 'Clear entire canvas' }
-            }
+              content: { text: 'Clear entire canvas' },
+            },
           ])
         return json(200, [])
       })
@@ -12682,10 +12821,10 @@ describe('AgentPanelRoot history', () => {
       await openHistory()
 
       expect(
-        await findRecentHistoryChat('Clear entire canvas')
+        await findRecentHistoryChat('Clear entire canvas'),
       ).toBeInTheDocument()
       expect(
-        screen.queryByText('delete everything on this canvas')
+        screen.queryByText('delete everything on this canvas'),
       ).not.toBeInTheDocument()
     })
 
@@ -12698,25 +12837,26 @@ describe('AgentPanelRoot history', () => {
 
       expect(await findRecentHistoryChat('Canvas cleanup')).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Clear entire canvas' })
+        screen.queryByRole('button', { name: 'Clear entire canvas' }),
       ).not.toBeInTheDocument()
     })
   })
 
   it('surfaces a thread-list failure via the host error modal', async () => {
-    executionErrors.showErrorOverlay.mockClear()
+    errorOverlay.showErrorOverlay.mockClear()
+    const rootGraphId = showRootGraphOnCanvas()
     telemetry.trackAgentError.mockClear()
     vi.mocked(fetch).mockImplementation(
-      async () => new Response('{}', { status: 500 })
+      async () => new Response('{}', { status: 500 }),
     )
 
     renderWithSelectedTarget()
 
     await vi.waitFor(() =>
-      expect(executionErrors.showErrorOverlay).toHaveBeenCalledTimes(1)
+      expect(errorOverlay.showErrorOverlay).toHaveBeenCalledTimes(1),
     )
-    expect(executionErrors.lastPromptError).toMatchObject({
-      type: 'agent_api_failed'
+    expect(executionErrors.promptErrorFor(rootGraphId)).toMatchObject({
+      type: 'agent_api_failed',
     })
     expect(telemetry.trackAgentError).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -12724,14 +12864,14 @@ describe('AgentPanelRoot history', () => {
         failure_stage: 'pre_acceptance',
         retryable: true,
         turn_accepted: false,
-        ui_treatment: 'error_overlay'
-      })
+        ui_treatment: 'error_overlay',
+      }),
     )
     expect(useAgentChatHistoryStore().sessions).toHaveLength(0)
   })
 
   it('records the status and path of a thread-list failure on both sinks', async () => {
-    executionErrors.showErrorOverlay.mockClear()
+    errorOverlay.showErrorOverlay.mockClear()
     telemetry.trackAgentError.mockClear()
     vi.mocked(reportError).mockClear()
     respondToFetch(threadListRoute, () => json(401, {}))
@@ -12745,9 +12885,9 @@ describe('AgentPanelRoot history', () => {
           retryable: false,
           request_path: '/agent/threads',
           request_status: 401,
-          request_error: 'AgentApiError'
-        })
-      )
+          request_error: 'AgentApiError',
+        }),
+      ),
     )
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
@@ -12755,14 +12895,14 @@ describe('AgentPanelRoot history', () => {
       tags: {
         request_path: '/agent/threads',
         request_status: 401,
-        request_error: 'AgentApiError'
+        request_error: 'AgentApiError',
       },
       fingerprint: [
         'agent-request-failure',
         'agent_thread_list_load_failed',
         '/agent/threads',
-        'AgentApiError'
-      ]
+        'AgentApiError',
+      ],
     })
   })
 
@@ -12770,37 +12910,37 @@ describe('AgentPanelRoot history', () => {
     const refusal = {
       error:
         'The agent only works when ComfyUI is opened on the computer it runs on, by a local address. Open http://127.0.0.1:8188 in a browser on that computer to use the agent.',
-      code: 'agent_loopback_only'
+      code: 'agent_loopback_only',
     }
 
     it("shows the host's reason in the panel on open, not the run-error overlay", async () => {
-      executionErrors.showErrorOverlay.mockClear()
+      errorOverlay.showErrorOverlay.mockClear()
       respondToFetch(threadListRoute, () => json(403, refusal))
 
       const panel = renderWithSelectedTarget()
 
       expect(await screen.findByRole('alert')).toHaveTextContent(refusal.error)
       expect(screen.getByTestId('agent-panel-chat-controls')).toHaveAttribute(
-        'inert'
+        'inert',
       )
       expect(screen.getByTestId('agent-panel-footer')).toHaveAttribute('inert')
-      expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+      expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
       expect(executionErrors.recordPromptError).not.toHaveBeenCalled()
       expect(telemetry.trackAgentError).toHaveBeenCalledWith(
         expect.objectContaining({
           error_class: 'thread_list_load_failed',
-          ui_treatment: 'inline_notice'
-        })
+          ui_treatment: 'inline_notice',
+        }),
       )
 
       useAgentPanelStore().view = {
         screen: 'history',
         previousThreadId: null,
-        selection: { status: 'idle' }
+        selection: { status: 'idle' },
       }
       await nextTick()
       expect(
-        screen.queryByTestId('agent-panel-chat-controls')
+        screen.queryByTestId('agent-panel-chat-controls'),
       ).not.toBeInTheDocument()
       expect(screen.getByRole('alert')).toHaveTextContent(refusal.error)
 
@@ -12810,10 +12950,10 @@ describe('AgentPanelRoot history', () => {
       renderWithSelectedTarget()
 
       await vi.waitFor(() =>
-        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
       )
       expect(
-        screen.getByTestId('agent-panel-chat-controls')
+        screen.getByTestId('agent-panel-chat-controls'),
       ).not.toHaveAttribute('inert')
     })
 
@@ -12823,13 +12963,13 @@ describe('AgentPanelRoot history', () => {
       respondToFetch(/\/api\/workflows/, () =>
         json(200, {
           data: [{ id: 'wf-first', name: 'first' }],
-          pagination: { offset: 0, limit: 100, total: 1, has_more: false }
-        })
+          pagination: { offset: 0, limit: 100, total: 1, has_more: false },
+        }),
       )
       respondToFetch(threadListRoute, (input) =>
         String(input).includes('workflow_id=wf-first')
           ? json(200, agentThreadList([]))
-          : json(403, refusal)
+          : json(403, refusal),
       )
 
       renderWithSelectedTarget()
@@ -12839,16 +12979,16 @@ describe('AgentPanelRoot history', () => {
       await activateTabAsUser(first)
 
       await vi.waitFor(() =>
-        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
       )
       expect(
-        fetchRequests(/\/api\/agent\/threads\?.*workflow_id=wf-first/)
+        fetchRequests(/\/api\/agent\/threads\?.*workflow_id=wf-first/),
       ).toHaveLength(1)
       expect(
-        screen.getByTestId('agent-panel-chat-controls')
+        screen.getByTestId('agent-panel-chat-controls'),
       ).not.toHaveAttribute('inert')
       expect(screen.getByTestId('agent-panel-footer')).not.toHaveAttribute(
-        'inert'
+        'inert',
       )
     })
 
@@ -12869,8 +13009,8 @@ describe('AgentPanelRoot history', () => {
 
       await userEvent.click(
         screen.getByRole('button', {
-          name: i18n.global.t('agent.showChatHistory')
-        })
+          name: i18n.global.t('agent.showChatHistory'),
+        }),
       )
       expect(await screen.findByRole('alert')).toHaveTextContent(refusal.error)
 
@@ -12888,20 +13028,21 @@ describe('AgentPanelRoot history', () => {
     })
 
     it('leaves an ordinary auth refusal on the run-error overlay', async () => {
-      executionErrors.showErrorOverlay.mockClear()
+      errorOverlay.showErrorOverlay.mockClear()
+      showRootGraphOnCanvas()
       respondToFetch(threadListRoute, () => json(403, { error: 'no access' }))
 
       renderWithSelectedTarget()
 
       await vi.waitFor(() =>
-        expect(executionErrors.showErrorOverlay).toHaveBeenCalledTimes(1)
+        expect(errorOverlay.showErrorOverlay).toHaveBeenCalledTimes(1),
       )
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       expect(
-        screen.getByTestId('agent-panel-chat-controls')
+        screen.getByTestId('agent-panel-chat-controls'),
       ).not.toHaveAttribute('inert')
       expect(screen.getByTestId('agent-panel-footer')).not.toHaveAttribute(
-        'inert'
+        'inert',
       )
     })
   })
@@ -12910,7 +13051,7 @@ describe('AgentPanelRoot history', () => {
     telemetry.trackAgentError.mockClear()
     vi.mocked(reportError).mockClear()
     respondToFetch(threadListRoute, () =>
-      Promise.reject(new TypeError('Failed to fetch'))
+      Promise.reject(new TypeError('Failed to fetch')),
     )
 
     renderWithSelectedTarget()
@@ -12921,12 +13062,12 @@ describe('AgentPanelRoot history', () => {
           error_class: 'thread_list_load_failed',
           retryable: true,
           request_path: '/agent/threads',
-          request_error: 'TypeError'
-        })
-      )
+          request_error: 'TypeError',
+        }),
+      ),
     )
     expect(
-      vi.mocked(telemetry.trackAgentError).mock.calls.at(-1)?.[0]
+      vi.mocked(telemetry.trackAgentError).mock.calls.at(-1)?.[0],
     ).not.toHaveProperty('request_status')
   })
 
@@ -12938,15 +13079,15 @@ describe('AgentPanelRoot history', () => {
           agentThread({
             id: 'th-kept',
             title: 'Kept chat',
-            last_message_at: '2026-07-07T10:00:00Z'
-          })
-        ])
-      )
+            last_message_at: '2026-07-07T10:00:00Z',
+          }),
+        ]),
+      ),
     )
     renderWithSelectedTarget()
     const history = useAgentChatHistoryStore()
     await vi.waitFor(() =>
-      expect(history.sessions.map(({ id }) => id)).toEqual(['th-kept'])
+      expect(history.sessions.map(({ id }) => id)).toEqual(['th-kept']),
     )
     respondToFetch(threadListRoute, () =>
       json(
@@ -12956,12 +13097,12 @@ describe('AgentPanelRoot history', () => {
             agentThread({
               id: 'th-partial',
               title: 'Partial chat',
-              last_message_at: '2026-07-07T11:00:00Z'
-            })
+              last_message_at: '2026-07-07T11:00:00Z',
+            }),
           ],
-          { has_more: true }
-        )
-      )
+          { has_more: true },
+        ),
+      ),
     )
 
     await openHistory()
@@ -12970,27 +13111,27 @@ describe('AgentPanelRoot history', () => {
       expect(useToast().toasts).toContainEqual(
         expect.objectContaining({
           kind: 'warning',
-          title: i18n.global.t('agent.historyIncomplete')
-        })
-      )
+          title: i18n.global.t('agent.historyIncomplete'),
+        }),
+      ),
     )
-    expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+    expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
     expect(telemetry.trackAgentError).toHaveBeenCalledWith(
       expect.objectContaining({
         error_class: 'thread_list_load_failed',
         retryable: false,
-        ui_treatment: 'toast'
-      })
+        ui_treatment: 'toast',
+      }),
     )
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'Agent thread list ended before its last page'
+        message: 'Agent thread list ended before its last page',
       }),
-      expect.objectContaining({ tags: { reason: 'missing_cursor' } })
+      expect.objectContaining({ tags: { reason: 'missing_cursor' } }),
     )
     expect(history.sessions.map(({ id }) => id)).toEqual([
       'th-partial',
-      'th-kept'
+      'th-kept',
     ])
   })
 
@@ -13004,7 +13145,7 @@ describe('AgentPanelRoot history', () => {
         .mock.calls.filter(
           ([error]) =>
             error instanceof Error &&
-            error.message === 'Agent thread list ended before its last page'
+            error.message === 'Agent thread list ended before its last page',
         )
     respondToFetch(
       threadListRoute,
@@ -13016,13 +13157,13 @@ describe('AgentPanelRoot history', () => {
               agentThread({
                 id: 'th-partial',
                 title: 'Partial chat',
-                last_message_at: '2026-07-07T11:00:00Z'
-              })
+                last_message_at: '2026-07-07T11:00:00Z',
+              }),
             ],
-            { has_more: true }
-          )
+            { has_more: true },
+          ),
         ),
-      { times: 1 }
+      { times: 1 },
     )
     renderWithSelectedTarget()
     await vi.waitFor(() => expect(warnings()).toHaveLength(1))
@@ -13037,20 +13178,20 @@ describe('AgentPanelRoot history', () => {
               agentThread({
                 id: 'th-partial',
                 title: 'Partial chat refreshed',
-                last_message_at: '2026-07-07T12:00:00Z'
-              })
+                last_message_at: '2026-07-07T12:00:00Z',
+              }),
             ],
-            { has_more: true }
-          )
+            { has_more: true },
+          ),
         ),
-      { times: 1 }
+      { times: 1 },
     )
     await openHistory()
     await findRecentHistoryChat('Partial chat refreshed')
 
     expect(warnings()).toHaveLength(1)
     expect(truncationReports()).toHaveLength(1)
-    expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+    expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
   })
 
   const staleRefreshOutcomes = [
@@ -13063,12 +13204,12 @@ describe('AgentPanelRoot history', () => {
             agentThread({
               id: 'th-stale',
               title: 'Stale chat',
-              last_message_at: '2026-07-07T09:00:00Z'
-            })
-          ])
-        )
+              last_message_at: '2026-07-07T09:00:00Z',
+            }),
+          ]),
+        ),
     },
-    { outcome: 'a failure', staleResponse: () => json(500, {}) }
+    { outcome: 'a failure', staleResponse: () => json(500, {}) },
   ]
 
   it.for(staleRefreshOutcomes)(
@@ -13087,17 +13228,17 @@ describe('AgentPanelRoot history', () => {
               agentThread({
                 id: 'th-old',
                 title: 'Old chat',
-                last_message_at: '2026-07-07T08:00:00Z'
-              })
+                last_message_at: '2026-07-07T08:00:00Z',
+              }),
             ],
-            { has_more: true, next_cursor: 'page-2' }
-          )
-        )
+            { has_more: true, next_cursor: 'page-2' },
+          ),
+        ),
       )
       respondToFetch(secondPageRoute, () => staleSecondPage, { times: 1 })
       const closedPanel = renderWithSelectedTarget()
       await vi.waitFor(() =>
-        expect(fetchRequests(secondPageRoute)).toHaveLength(1)
+        expect(fetchRequests(secondPageRoute)).toHaveLength(1),
       )
       closedPanel.unmount()
       const secondPageInit = vi
@@ -13111,15 +13252,15 @@ describe('AgentPanelRoot history', () => {
             agentThread({
               id: 'th-new',
               title: 'New chat',
-              last_message_at: '2026-07-07T10:00:00Z'
-            })
-          ])
-        )
+              last_message_at: '2026-07-07T10:00:00Z',
+            }),
+          ]),
+        ),
       )
       renderWithSelectedTarget()
       const history = useAgentChatHistoryStore()
       await vi.waitFor(() =>
-        expect(history.sessions.map(({ id }) => id)).toEqual(['th-new'])
+        expect(history.sessions.map(({ id }) => id)).toEqual(['th-new']),
       )
 
       const stale = staleResponse()
@@ -13127,8 +13268,8 @@ describe('AgentPanelRoot history', () => {
       await vi.waitFor(() => expect(stale.bodyUsed).toBe(true))
 
       expect(history.sessions.map(({ id }) => id)).toEqual(['th-new'])
-      expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
-    }
+      expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
+    },
   )
 
   it('does not refresh chat history once the panel closes while a picked chat loads', async () => {
@@ -13144,17 +13285,17 @@ describe('AgentPanelRoot history', () => {
           agentThread({
             id: 'th-picked',
             title: 'Picked chat',
-            last_message_at: '2026-07-07T10:00:00Z'
-          })
-        ])
-      )
+            last_message_at: '2026-07-07T10:00:00Z',
+          }),
+        ]),
+      ),
     )
     respondToFetch(pickedMessagesRoute, () => pickedMessages, { times: 1 })
     const panel = renderWithSelectedTarget()
     await openHistory()
     await userEvent.click(await findRecentHistoryChat('Picked chat'))
     await vi.waitFor(() =>
-      expect(fetchRequests(pickedMessagesRoute)).toHaveLength(1)
+      expect(fetchRequests(pickedMessagesRoute)).toHaveLength(1),
     )
     const listRequestsBeforeClose = fetchRequests(threadListRoute).length
     panel.unmount()
@@ -13164,7 +13305,7 @@ describe('AgentPanelRoot history', () => {
     await vi.waitFor(() => expect(messages.bodyUsed).toBe(true))
 
     expect(fetchRequests(threadListRoute)).toHaveLength(listRequestsBeforeClose)
-    expect(executionErrors.showErrorOverlay).not.toHaveBeenCalled()
+    expect(errorOverlay.showErrorOverlay).not.toHaveBeenCalled()
   })
 
   it('marks the restored thread as the current session', async () => {
@@ -13173,11 +13314,11 @@ describe('AgentPanelRoot history', () => {
       return threadListRoute.test(url)
         ? new Response(JSON.stringify(agentThreadList()), {
             status: 200,
-            headers: { 'Content-Type': 'application/json' }
+            headers: { 'Content-Type': 'application/json' },
           })
         : new Response('[]', {
             status: 200,
-            headers: { 'Content-Type': 'application/json' }
+            headers: { 'Content-Type': 'application/json' },
           })
     })
     const convo = useAgentConversationStore()
@@ -13195,7 +13336,7 @@ describe('AgentPanelRoot history', () => {
         const url = String(input)
         return new Response(
           threadListRoute.test(url) ? JSON.stringify(agentThreadList()) : '[]',
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
         )
       })
       useAgentConversationStore().setThreadId('th-active')
@@ -13204,7 +13345,7 @@ describe('AgentPanelRoot history', () => {
 
       const history = useAgentChatHistoryStore()
       await vi.waitFor(() => expect(history.activeId).toBe('th-active'))
-    }
+    },
   )
 })
 
@@ -13225,11 +13366,11 @@ describe('AgentPanelRoot transcript copy', () => {
                   agentThread({
                     id: 'th-1',
                     title: 'make a cat',
-                    last_message_at: '2026-07-07T10:00:00Z'
-                  })
-                ])
+                    last_message_at: '2026-07-07T10:00:00Z',
+                  }),
+                ]),
               ),
-              { status: 200, headers: { 'Content-Type': 'application/json' } }
+              { status: 200, headers: { 'Content-Type': 'application/json' } },
             )
           : new Response('[]', { status: 200 })
       })
@@ -13244,14 +13385,14 @@ describe('AgentPanelRoot transcript copy', () => {
         'make a cat with ',
         [{ name: 'brief.txt', ref: 'brief.txt' }],
         ['KSampler #12'],
-        [{ id: 'reference', name: 'Portrait', textOffset: 16 }]
+        [{ id: 'reference', name: 'Portrait', textOffset: 16 }],
       )
       convo.startTurn(turnId)
       convo.ingest(
         zAgentWsEventForTest({
           type: 'agent_message_delta',
-          data: { delta: 'Here is ', message_id: 'turn-1', thread_id: 'th-1' }
-        })
+          data: { delta: 'Here is ', message_id: 'turn-1', thread_id: 'th-1' },
+        }),
       )
       convo.ingest(
         zAgentWsEventForTest({
@@ -13261,49 +13402,49 @@ describe('AgentPanelRoot transcript copy', () => {
             tool_name: 'add_node',
             status: 'success',
             message_id: 'turn-1',
-            thread_id: 'th-1'
-          }
-        })
+            thread_id: 'th-1',
+          },
+        }),
       )
       convo.ingest(
         zAgentWsEventForTest({
           type: 'agent_message_delta',
-          data: { delta: 'a cat.', message_id: 'turn-1', thread_id: 'th-1' }
-        })
+          data: { delta: 'a cat.', message_id: 'turn-1', thread_id: 'th-1' },
+        }),
       )
       convo.ingest(
         zAgentWsEventForTest({
           type: 'agent_message_done',
-          data: { message_id: 'turn-1', thread_id: 'th-1', usage: null }
-        })
+          data: { message_id: 'turn-1', thread_id: 'th-1', usage: null },
+        }),
       )
       await nextTick()
       if (loaded === 'pending') convo.setThreadId('th-pending')
 
       await userEvent.click(
         screen.getByRole('button', {
-          name: i18n.global.t('agent.showChatHistory')
-        })
+          name: i18n.global.t('agent.showChatHistory'),
+        }),
       )
       await userEvent.click(
         await within(await recentHistory()).findByRole('button', {
-          name: i18n.global.t('agent.copyMarkdown')
-        })
+          name: i18n.global.t('agent.copyMarkdown'),
+        }),
       )
 
       if (loaded === 'current') {
         expect(clipboard.copy).toHaveBeenCalledWith(
-          '**You:** make a cat with @[Workflow: Portrait]\n@[Node: KSampler #12]\n@[File: brief.txt]\n\n**Agent:** Here is a cat.'
+          '**You:** make a cat with @[Workflow: Portrait]\n@[Node: KSampler #12]\n@[File: brief.txt]\n\n**Agent:** Here is a cat.',
         )
       } else {
         expect(clipboard.copy).not.toHaveBeenCalled()
         expect(useToast().toasts).toContainEqual(
           expect.objectContaining({
-            title: i18n.global.t('agent.copyUnavailable')
-          })
+            title: i18n.global.t('agent.copyUnavailable'),
+          }),
         )
       }
-    }
+    },
   )
 })
 
@@ -13325,29 +13466,29 @@ describe('AgentPanelRoot feedback capture', () => {
         data: {
           workflow_id: 'wf-rated',
           message_id: 'turn-9',
-          thread_id: 'th'
-        }
-      })
+          thread_id: 'th',
+        },
+      }),
     )
     store.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_delta',
-        data: { delta: 'Here is a cat', message_id: 'turn-9', thread_id: 'th' }
-      })
+        data: { delta: 'Here is a cat', message_id: 'turn-9', thread_id: 'th' },
+      }),
     )
     store.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_done',
-        data: { message_id: 'turn-9', thread_id: 'th', usage: null }
-      })
+        data: { message_id: 'turn-9', thread_id: 'th', usage: null },
+      }),
     )
     await nextTick()
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Helpful' })
+      await screen.findByRole('button', { name: 'Helpful' }),
     )
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Helpful' })
+      await screen.findByRole('button', { name: 'Helpful' }),
     )
 
     expect(telemetry.trackAgentMessageFeedback.mock.calls).toEqual([
@@ -13356,17 +13497,17 @@ describe('AgentPanelRoot feedback capture', () => {
           message_id: 'turn-9',
           turn_id: 'turn-9',
           vote: 'up',
-          workflow_id: 'wf-rated'
-        }
+          workflow_id: 'wf-rated',
+        },
       ],
       [
         {
           message_id: 'turn-9',
           turn_id: 'turn-9',
           vote: null,
-          workflow_id: 'wf-rated'
-        }
-      ]
+          workflow_id: 'wf-rated',
+        },
+      ],
     ])
   })
 
@@ -13384,27 +13525,27 @@ describe('AgentPanelRoot feedback capture', () => {
           data: {
             workflow_id: workflowId,
             message_id: 'turn-10',
-            thread_id: 'th'
-          }
-        })
+            thread_id: 'th',
+          },
+        }),
       )
     }
     store.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_delta',
-        data: { delta: 'Two cats', message_id: 'turn-10', thread_id: 'th' }
-      })
+        data: { delta: 'Two cats', message_id: 'turn-10', thread_id: 'th' },
+      }),
     )
     store.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_done',
-        data: { message_id: 'turn-10', thread_id: 'th', usage: null }
-      })
+        data: { message_id: 'turn-10', thread_id: 'th', usage: null },
+      }),
     )
     await nextTick()
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Helpful' })
+      await screen.findByRole('button', { name: 'Helpful' }),
     )
 
     expect(telemetry.trackAgentMessageFeedback.mock.calls).toEqual([
@@ -13413,9 +13554,9 @@ describe('AgentPanelRoot feedback capture', () => {
           message_id: 'turn-10',
           turn_id: 'turn-10',
           vote: 'up',
-          workflow_id: 'wf-last'
-        }
-      ]
+          workflow_id: 'wf-last',
+        },
+      ],
     ])
   })
 
@@ -13431,7 +13572,7 @@ describe('AgentPanelRoot feedback capture', () => {
         role: 'user',
         status: 'complete',
         content: { text: 'make a cat' },
-        workflow_id: 'wf-restored'
+        workflow_id: 'wf-restored',
       },
       {
         id: 'row-assistant',
@@ -13441,13 +13582,13 @@ describe('AgentPanelRoot feedback capture', () => {
         role: 'assistant',
         status: 'complete',
         content: { text: 'Here is a cat' },
-        workflow_id: 'wf-restored'
-      }
+        workflow_id: 'wf-restored',
+      },
     ])
     await nextTick()
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Helpful' })
+      await screen.findByRole('button', { name: 'Helpful' }),
     )
 
     expect(telemetry.trackAgentMessageFeedback.mock.calls).toEqual([
@@ -13456,9 +13597,9 @@ describe('AgentPanelRoot feedback capture', () => {
           message_id: 'turn-12',
           turn_id: 'turn-12',
           vote: 'up',
-          workflow_id: 'wf-restored'
-        }
-      ]
+          workflow_id: 'wf-restored',
+        },
+      ],
     ])
   })
 
@@ -13472,19 +13613,19 @@ describe('AgentPanelRoot feedback capture', () => {
     store.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_delta',
-        data: { delta: 'Hi there', message_id: 'turn-11', thread_id: 'th' }
-      })
+        data: { delta: 'Hi there', message_id: 'turn-11', thread_id: 'th' },
+      }),
     )
     store.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_done',
-        data: { message_id: 'turn-11', thread_id: 'th', usage: null }
-      })
+        data: { message_id: 'turn-11', thread_id: 'th', usage: null },
+      }),
     )
     await nextTick()
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Helpful' })
+      await screen.findByRole('button', { name: 'Helpful' }),
     )
 
     expect(telemetry.trackAgentMessageFeedback.mock.calls).toEqual([
@@ -13493,9 +13634,9 @@ describe('AgentPanelRoot feedback capture', () => {
           message_id: 'turn-11',
           turn_id: 'turn-11',
           vote: 'up',
-          workflow_id: null
-        }
-      ]
+          workflow_id: null,
+        },
+      ],
     ])
   })
 })
@@ -13520,11 +13661,11 @@ describe('AgentPanelRoot run approval telemetry', () => {
               offset: 0,
               limit: 100,
               total: 0,
-              has_more: false
-            }
+              has_more: false,
+            },
           })
         return json(200, {})
-      }
+      },
     )
     telemetry.trackAgentRunApprovalShown.mockClear()
     telemetry.trackAgentRunApprovalResolved.mockClear()
@@ -13549,28 +13690,28 @@ describe('AgentPanelRoot run approval telemetry', () => {
           kind: 'run_approval',
           context: {
             workflow_id: 'workflow-1',
-            workflow_name: 'Portrait workflow'
+            workflow_name: 'Portrait workflow',
           },
           prompt: 'Run it?',
           options: [
             { id: 'run', label: 'Run' },
-            { id: 'cancel', label: 'Cancel' }
+            { id: 'cancel', label: 'Cancel' },
           ],
           min_selections: 1,
           max_selections: 1,
-          allow_other: false
-        }
-      })
+          allow_other: false,
+        },
+      }),
     )
 
     expect(await screen.findByRole('button', { name: 'Run' })).toBeVisible()
     await nextTick()
     expect(
-      telemetry.trackAgentRunApprovalShown
+      telemetry.trackAgentRunApprovalShown,
     ).toHaveBeenCalledExactlyOnceWith({
       ask_id: 'turn-approval:call-1',
       turn_id: 'turn-approval',
-      workflow_id: 'workflow-1'
+      workflow_id: 'workflow-1',
     })
 
     currentTime = 1_100
@@ -13582,28 +13723,30 @@ describe('AgentPanelRoot run approval telemetry', () => {
 
     currentTime = 1_150
     await userEvent.click(
-      screen.getByRole('button', { name: 'Portrait workflow' })
+      screen.getByRole('button', { name: 'Portrait workflow' }),
     )
     await vi.waitFor(() =>
       expect(telemetry.trackAgentRunApprovalResolved).toHaveBeenCalledWith({
         ask_id: 'turn-approval:call-1',
         turn_id: 'turn-approval',
         decision: 'open_workflow',
-        time_to_decide_ms: 150
-      })
+        time_to_decide_ms: 150,
+      }),
     )
 
     currentTime = 1_275
     await userEvent.click(screen.getByRole('button', { name: 'Run' }))
     await vi.waitFor(() =>
-      expect(fetchRequests({ method: 'POST', url: /\/asks\// })).toHaveLength(1)
+      expect(fetchRequests({ method: 'POST', url: /\/asks\// })).toHaveLength(
+        1,
+      ),
     )
     dispatchApiEvent('agent_ask_resolved', {
       thread_id: 'th-1',
       message_id: turnId,
       ask_id: 'turn-approval:call-1',
       status: 'answered',
-      selected: ['run']
+      selected: ['run'],
     })
     currentTime = 1_900
     resolveAnswer(json(200, { status: 'answered' }))
@@ -13614,18 +13757,18 @@ describe('AgentPanelRoot run approval telemetry', () => {
             ask_id: 'turn-approval:call-1',
             turn_id: 'turn-approval',
             decision: 'open_workflow',
-            time_to_decide_ms: 150
-          }
+            time_to_decide_ms: 150,
+          },
         ],
         [
           {
             ask_id: 'turn-approval:call-1',
             turn_id: 'turn-approval',
             decision: 'run',
-            time_to_decide_ms: 275
-          }
-        ]
-      ])
+            time_to_decide_ms: 275,
+          },
+        ],
+      ]),
     )
     expect(fetchRequests({ method: 'POST', url: /\/asks\// })).toHaveLength(1)
     now.mockRestore()
@@ -13636,15 +13779,15 @@ describe('AgentPanelRoot approval answer telemetry', () => {
   it('reports a failed auto-mode run approval answer', async () => {
     localStorage.setItem(
       'Comfy.Agent.RunModePreference',
-      JSON.stringify({ mode: 'auto', credit_limit: null })
+      JSON.stringify({ mode: 'auto', credit_limit: null }),
     )
     respondToFetch({}, () => json(200, {}))
     respondToFetch({ method: 'PUT', url: /\/agent\/run-mode/ }, () =>
-      json(200, { mode: 'auto', credit_limit: null })
+      json(200, { mode: 'auto', credit_limit: null }),
     )
     respondToFetch(/\/agent\/threads/, () => json(200, agentThreadList()))
     respondToFetch({ method: 'POST', url: /\/asks\// }, () =>
-      json(500, { detail: 'request failed' })
+      json(500, { detail: 'request failed' }),
     )
 
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -13666,22 +13809,22 @@ describe('AgentPanelRoot approval answer telemetry', () => {
           prompt: 'Run it?',
           options: [
             { id: 'run', label: 'Run' },
-            { id: 'cancel', label: 'Cancel' }
+            { id: 'cancel', label: 'Cancel' },
           ],
           min_selections: 1,
           max_selections: 1,
-          allow_other: false
-        }
-      })
+          allow_other: false,
+        },
+      }),
     )
 
     await vi.waitFor(() =>
       expect(
-        telemetry.trackAgentRunApprovalAnswerFailed
+        telemetry.trackAgentRunApprovalAnswerFailed,
       ).toHaveBeenCalledExactlyOnceWith({
         ask_id: 'turn-approval:call-1',
-        turn_id: null
-      })
+        turn_id: null,
+      }),
     )
   })
 
@@ -13689,7 +13832,7 @@ describe('AgentPanelRoot approval answer telemetry', () => {
     respondToFetch({}, () => json(200, {}))
     respondToFetch(/\/agent\/threads/, () => json(200, agentThreadList()))
     respondToFetch({ method: 'POST', url: /\/asks\// }, () =>
-      json(500, { detail: 'request failed' })
+      json(500, { detail: 'request failed' }),
     )
 
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -13710,16 +13853,16 @@ describe('AgentPanelRoot approval answer telemetry', () => {
           options: [{ id: 'first', label: 'First' }],
           min_selections: 1,
           max_selections: 1,
-          allow_other: false
-        }
-      })
+          allow_other: false,
+        },
+      }),
     )
 
     await userEvent.click(await screen.findByRole('radio', { name: 'First' }))
     await userEvent.click(screen.getByRole('button', { name: 'Submit' }))
     await vi.waitFor(() => {
       expect(
-        fetchRequests({ method: 'POST', url: /\/asks\// }).length
+        fetchRequests({ method: 'POST', url: /\/asks\// }).length,
       ).toBeGreaterThan(1)
       expect(store.answeringAskIds.has('turn-question:call-1')).toBe(false)
     })
@@ -13731,7 +13874,7 @@ describe('AgentPanelRoot approval answer telemetry', () => {
     respondToFetch({}, () => json(200, {}))
     respondToFetch(/\/agent\/threads/, () => json(200, agentThreadList()))
     respondToFetch({ method: 'POST', url: /\/asks\// }, () =>
-      json(200, { status: 'answered' })
+      json(200, { status: 'answered' }),
     )
 
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -13751,26 +13894,28 @@ describe('AgentPanelRoot approval answer telemetry', () => {
           prompt: 'Should I run it now?',
           options: [
             { id: 'run', label: 'Run now' },
-            { id: 'cancel', label: 'Not yet' }
+            { id: 'cancel', label: 'Not yet' },
           ],
           min_selections: 1,
           max_selections: 1,
-          allow_other: false
-        }
-      })
+          allow_other: false,
+        },
+      }),
     )
 
     await userEvent.click(await screen.findByRole('radio', { name: 'Run now' }))
     await userEvent.click(screen.getByRole('button', { name: 'Submit' }))
     await vi.waitFor(() =>
-      expect(fetchRequests({ method: 'POST', url: /\/asks\// })).toHaveLength(1)
+      expect(fetchRequests({ method: 'POST', url: /\/asks\// })).toHaveLength(
+        1,
+      ),
     )
     dispatchApiEvent('agent_ask_resolved', {
       thread_id: 'th-1',
       message_id: turnId,
       ask_id: 'turn-question:call-1',
       status: 'answered',
-      selected: ['run']
+      selected: ['run'],
     })
     expect(await screen.findByText('Answered')).toBeVisible()
 
@@ -13785,14 +13930,14 @@ describe('AgentPanelRoot lifecycle', () => {
     const selection = await startVueNodeSelection()
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.close') })
+      screen.getByRole('button', { name: i18n.global.t('agent.close') }),
     )
 
     expect(canvasStore.isPickingNodes).toBe(false)
     expect(useTelemetry()!.trackAgentCloseButtonClicked).toHaveBeenCalled()
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenCalledWith({
       source: 'close_button',
-      open_duration_ms: null
+      open_duration_ms: null,
     })
     expect(useAgentPanelStore().isOpen).toBe(false)
     await expectLaterClickCannotRestoreAccumulatedNodes(selection)
@@ -13813,7 +13958,7 @@ describe('AgentPanelRoot lifecycle', () => {
     workflowStore.activeWorkflow = tab
     useAgentWorkflowTabBindingStore().bind('wf-42', tab.path)
     respondToFetch({}, () =>
-      json(202, { thread_id: 'th-1', message_id: 'm-1' })
+      json(202, { thread_id: 'th-1', message_id: 'm-1' }),
     )
 
     const { unmount } = renderWithSelectedTarget()
@@ -13829,11 +13974,11 @@ describe('AgentPanelRoot lifecycle', () => {
   it('releases the minimap graph-activity layer even when another teardown step throws', () => {
     const errorHandler = vi.fn()
     const first = render(AgentPanelRoot, {
-      global: { plugins: [i18n], config: { errorHandler } }
+      global: { plugins: [i18n], config: { errorHandler } },
     })
     vi.spyOn(
       useWorkflowTabActivityStore(),
-      'setCreating'
+      'setCreating',
     ).mockImplementationOnce(() => {
       throw new Error('teardown failed')
     })
@@ -13843,8 +13988,8 @@ describe('AgentPanelRoot lifecycle', () => {
       expect.objectContaining({ message: 'teardown failed' }),
       expect.objectContaining({
         errorType: 'failure_tearing_down_agent_panel',
-        tags: { step: 'clearCreatingTab' }
-      })
+        tags: { step: 'clearCreatingTab' },
+      }),
     )
     expect(errorHandler).not.toHaveBeenCalled()
 
@@ -13853,8 +13998,8 @@ describe('AgentPanelRoot lifecycle', () => {
     expect(reportError).not.toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
-        errorType: 'minimap_decoration_layer_duplicate'
-      })
+        errorType: 'minimap_decoration_layer_duplicate',
+      }),
     )
   })
 
@@ -13864,11 +14009,11 @@ describe('AgentPanelRoot lifecycle', () => {
       throw new Error('detach failed')
     })
     const panel = render(AgentPanelRoot, {
-      global: { plugins: [i18n], config: { errorHandler } }
+      global: { plugins: [i18n], config: { errorHandler } },
     })
     const setCanvasSyncGate = vi.spyOn(
       useAgentConversationStore(),
-      'setCanvasSyncGate'
+      'setCanvasSyncGate',
     )
     setCanvasSyncGate.mockClear()
 
@@ -13876,7 +14021,7 @@ describe('AgentPanelRoot lifecycle', () => {
 
     expect(
       setCanvasSyncGate,
-      'only the teardown reset, not the gate registered while mounted'
+      'only the teardown reset, not the gate registered while mounted',
     ).toHaveBeenCalledOnce()
     const [gate] = setCanvasSyncGate.mock.lastCall ?? []
     expect(gate?.()).toBe('none')
@@ -13884,8 +14029,8 @@ describe('AgentPanelRoot lifecycle', () => {
       expect.objectContaining({ message: 'detach failed' }),
       expect.objectContaining({
         errorType: 'failure_tearing_down_agent_panel',
-        tags: { step: 'exitNodeSelectionMode' }
-      })
+        tags: { step: 'exitNodeSelectionMode' },
+      }),
     )
     expect(errorHandler).not.toHaveBeenCalled()
   })
@@ -13896,11 +14041,11 @@ describe('AgentPanelRoot lifecycle', () => {
       throw new Error('detach failed')
     })
     const panel = render(AgentPanelRoot, {
-      global: { plugins: [i18n], config: { errorHandler } }
+      global: { plugins: [i18n], config: { errorHandler } },
     })
     const setCanvasSyncGate = vi.spyOn(
       useAgentConversationStore(),
-      'setCanvasSyncGate'
+      'setCanvasSyncGate',
     )
     setCanvasSyncGate.mockClear()
     vi.mocked(reportError).mockImplementationOnce(() => {
@@ -13924,9 +14069,9 @@ describe('AgentPanelRoot lifecycle', () => {
     expect(
       () =>
         appWithoutTestingLibraryErrorHandler.mount(
-          document.createElement('div')
+          document.createElement('div'),
         ),
-      'Vue aborts the mount when no error handler lets a failed setup finish'
+      'Vue aborts the mount when no error handler lets a failed setup finish',
     ).toThrow('setup failed')
 
     renderWithSelectedTarget().unmount()
@@ -13934,8 +14079,8 @@ describe('AgentPanelRoot lifecycle', () => {
     expect(reportError).not.toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
-        errorType: 'minimap_decoration_layer_duplicate'
-      })
+        errorType: 'minimap_decoration_layer_duplicate',
+      }),
     )
   })
 
@@ -13947,22 +14092,22 @@ describe('AgentPanelRoot lifecycle', () => {
 
     useAgentGraphActivityStore().recordMaterialized(
       { workflowId: 'wf-42', rootGraphId: toRootGraphId('graph-1') },
-      [toNodeId(301)]
+      [toNodeId(301)],
     )
     await nextTick()
 
     expect(
       getMinimapDecorations({
         rootGraphId: toRootGraphId('graph-1'),
-        owningGraphId: toOwningGraphId('graph-1')
-      }).map(({ target }) => target.nodeId)
+        owningGraphId: toOwningGraphId('graph-1'),
+      }).map(({ target }) => target.nodeId),
     ).toEqual(['301'])
   })
 
   it('clears workflow activity when the panel unmounts', () => {
     const activity = useWorkflowTabActivityStore()
     activity.setAgentTurnTabs([
-      { path: 'workflows/active.json', awaitingApproval: false }
+      { path: 'workflows/active.json', awaitingApproval: false },
     ])
     activity.setCreating(true)
 
@@ -13982,7 +14127,7 @@ describe('AgentPanelRoot node definition refresh', () => {
     status: 'success',
     duration_ms: 900,
     thread_id: 'th-1',
-    message_id: 'm-1'
+    message_id: 'm-1',
   }
 
   beforeEach(() => {
@@ -13994,7 +14139,7 @@ describe('AgentPanelRoot node definition refresh', () => {
     const refreshNodeDefinitions = vi.fn()
     useCommandStore().registerCommand({
       id: 'Comfy.RefreshNodeDefinitions',
-      function: refreshNodeDefinitions
+      function: refreshNodeDefinitions,
     })
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
@@ -14012,7 +14157,7 @@ describe('AgentPanelRoot node definition refresh', () => {
     const refreshNodeDefinitions = vi.fn()
     useCommandStore().registerCommand({
       id: 'Comfy.RefreshNodeDefinitions',
-      function: refreshNodeDefinitions
+      function: refreshNodeDefinitions,
     })
     const { unmount } = render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
@@ -14041,7 +14186,7 @@ describe('AgentPanelRoot a11y id guard', () => {
     /* oxlint-disable testing-library/no-node-access */
     expect(
       document.querySelectorAll('#agent-panel-title'),
-      'counted document-wide so a second copy of the id fails here, not only in Playwright'
+      'counted document-wide so a second copy of the id fails here, not only in Playwright',
     ).toHaveLength(1)
     /* oxlint-enable testing-library/no-node-access */
   })
@@ -14052,7 +14197,7 @@ function mockMessagesEndpoint(
   cloudWorkflows:
     | { id: string; name: string }[]
     | (() => { id: string; name: string }[]) = [],
-  threads: AgentThreadSummary[] = []
+  threads: AgentThreadSummary[] = [],
 ): unknown[] {
   const bodies: unknown[] = []
   const resolveAckWorkflowId =
@@ -14083,12 +14228,12 @@ function mockMessagesEndpoint(
             offset: 0,
             limit: 100,
             total: workflows.length,
-            has_more: false
-          }
+            has_more: false,
+          },
         })
       }
       return new Response('{}', { status: 200 })
-    }
+    },
   )
   return bodies
 }
@@ -14100,7 +14245,7 @@ describe('AgentPanelRoot workflow binding', () => {
     vi.mocked(validateComfyWorkflow).mockClear()
     vi.mocked(useTelemetry())!.trackAgentNodeTagged.mockClear()
     vi.mocked(useTelemetry())!.trackAgentWorkflowApplied.mockClear()
-    executionErrors.showErrorOverlay.mockClear()
+    errorOverlay.showErrorOverlay.mockClear()
   })
 
   function makeTab(id?: string): LoadedComfyWorkflow {
@@ -14108,7 +14253,7 @@ describe('AgentPanelRoot workflow binding', () => {
       'workflows/current.json',
       id === undefined
         ? {}
-        : { activeState: fromPartial<ComfyWorkflowJSON>({ id }) }
+        : { activeState: fromPartial<ComfyWorkflowJSON>({ id }) },
     )
     workflowStore.activeWorkflow = tab
     if (id !== undefined) useAgentWorkflowTabBindingStore().bind(id, tab.path)
@@ -14117,7 +14262,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
   it.for([
     { existingThread: null, thread_id: null },
-    { existingThread: 'th-1', thread_id: 'th-1' }
+    { existingThread: 'th-1', thread_id: 'th-1' },
   ])(
     'sends the message with thread_id $thread_id and the targeted workflow',
     async ({ existingThread, thread_id }) => {
@@ -14131,7 +14276,7 @@ describe('AgentPanelRoot workflow binding', () => {
       await sendFromComposer('build me a workflow')
 
       expect(
-        vi.mocked(useTelemetry())!.trackAgentMessageSent.mock.calls
+        vi.mocked(useTelemetry())!.trackAgentMessageSent.mock.calls,
       ).toEqual([
         [
           {
@@ -14147,11 +14292,11 @@ describe('AgentPanelRoot workflow binding', () => {
             canvas_stale_cause: null,
             canvas_node_count: null,
             canvas_live_node_count: null,
-            canvas_cleared_since_last_send: false
-          }
-        ]
+            canvas_cleared_since_last_send: false,
+          },
+        ],
       ])
-    }
+    },
   )
 
   function seedPortraitSkill(): void {
@@ -14167,8 +14312,8 @@ describe('AgentPanelRoot workflow binding', () => {
         body: 'Private instructions',
         body_hash: 'hash',
         created_at: '2026-10-06T00:00:00Z',
-        updated_at: '2026-10-06T00:00:00Z'
-      }
+        updated_at: '2026-10-06T00:00:00Z',
+      },
     ]
     vi.spyOn(skills, 'startFlagGate').mockResolvedValue()
     vi.spyOn(skills, 'refreshPacks').mockResolvedValue()
@@ -14194,11 +14339,11 @@ describe('AgentPanelRoot workflow binding', () => {
         if (url.includes('/workflows')) {
           return json(200, {
             data: [],
-            pagination: { offset: 0, limit: 100, total: 0, has_more: false }
+            pagination: { offset: 0, limit: 100, total: 0, has_more: false },
           })
         }
         return new Response('{}', { status: 200 })
-      }
+      },
     )
     vi.mocked(useTelemetry())!.trackAgentMessageSent.mockClear()
     renderWithSelectedTarget()
@@ -14210,11 +14355,11 @@ describe('AgentPanelRoot workflow binding', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
 
     await waitFor(() =>
-      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenCalledTimes(1)
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenCalledTimes(1),
     )
     await userEvent.click(await screen.findByRole('button', { name: 'Retry' }))
     await waitFor(() =>
-      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenCalledTimes(2)
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenCalledTimes(2),
     )
 
     expect(vi.mocked(useTelemetry())!.trackAgentMessageSent.mock.calls).toEqual(
@@ -14233,8 +14378,8 @@ describe('AgentPanelRoot workflow binding', () => {
             canvas_stale_cause: null,
             canvas_node_count: null,
             canvas_live_node_count: null,
-            canvas_cleared_since_last_send: false
-          }
+            canvas_cleared_since_last_send: false,
+          },
         ],
         [
           {
@@ -14250,13 +14395,13 @@ describe('AgentPanelRoot workflow binding', () => {
             canvas_stale_cause: null,
             canvas_node_count: null,
             canvas_live_node_count: null,
-            canvas_cleared_since_last_send: false
-          }
-        ]
-      ]
+            canvas_cleared_since_last_send: false,
+          },
+        ],
+      ],
     )
     const serialized = JSON.stringify(
-      vi.mocked(useTelemetry())!.trackAgentMessageSent.mock.calls
+      vi.mocked(useTelemetry())!.trackAgentMessageSent.mock.calls,
     )
     expect(serialized).not.toContain('portrait')
     expect(serialized).not.toContain('Compose a portrait')
@@ -14282,16 +14427,16 @@ describe('AgentPanelRoot workflow binding', () => {
 
     ws.emit('agent_message_done', {
       thread_id: 'th-1',
-      message_id: 'm-1'
+      message_id: 'm-1',
     })
 
     await waitFor(() =>
-      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenCalledTimes(2)
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenCalledTimes(2),
     )
     expect(
-      vi.mocked(useTelemetry())!.trackAgentMessageSent.mock.calls[1][0]
+      vi.mocked(useTelemetry())!.trackAgentMessageSent.mock.calls[1][0],
     ).toMatchObject({
-      skill_count: 1
+      skill_count: 1,
     })
   })
 
@@ -14308,7 +14453,7 @@ describe('AgentPanelRoot workflow binding', () => {
             onAccept()
             resolve()
           }
-        })
+        }),
     )
     renderWithSelectedTarget()
 
@@ -14320,7 +14465,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(withConsent).toHaveBeenCalledExactlyOnceWith(
       'first_message',
       expect.any(Function),
-      { onExit: expect.any(Function) }
+      { onExit: expect.any(Function) },
     )
     expect(bodies).toHaveLength(0)
 
@@ -14338,7 +14483,7 @@ describe('AgentPanelRoot workflow binding', () => {
     let acceptQueued = () => {}
     withConsent
       .mockImplementationOnce(
-        () => new Promise<void>((resolve) => (declineFirst = resolve))
+        () => new Promise<void>((resolve) => (declineFirst = resolve)),
       )
       .mockImplementationOnce(
         (_trigger, onAccept) =>
@@ -14348,7 +14493,7 @@ describe('AgentPanelRoot workflow binding', () => {
               onAccept()
               resolve()
             }
-          })
+          }),
       )
     renderWithSelectedTarget()
 
@@ -14368,13 +14513,13 @@ describe('AgentPanelRoot workflow binding', () => {
     declineFirst()
     await vi.waitFor(() => expect(withConsent).toHaveBeenCalledTimes(2))
     useAgentPanelStore().setWorkflowTarget(
-      fromPartial<ComfyWorkflow>(addTab('workflows/other.json'))
+      fromPartial<ComfyWorkflow>(addTab('workflows/other.json')),
     )
     acceptQueued()
 
     await vi.waitFor(() => expect(bodies).toHaveLength(1))
     expect(bodies[0]).toMatchObject({
-      content: '@[Node: KSampler #12] explain this'
+      content: '@[Node: KSampler #12] explain this',
     })
     expect(bodies[0]).not.toHaveProperty('selection.node_ids')
   })
@@ -14401,8 +14546,8 @@ describe('AgentPanelRoot workflow binding', () => {
           client_message_id: 'client-message-1',
           held_ms: null,
           thread_id: null,
-          client_session_id: expect.any(String)
-        }
+          client_session_id: expect.any(String),
+        },
       ],
       [
         {
@@ -14412,12 +14557,12 @@ describe('AgentPanelRoot workflow binding', () => {
           client_message_id: 'client-message-1',
           held_ms: expect.any(Number),
           thread_id: null,
-          client_session_id: expect.any(String)
-        }
-      ]
+          client_session_id: expect.any(String),
+        },
+      ],
     ])
     expect(telemetry.trackAgentMessageSent).toHaveBeenCalledWith(
-      expect.objectContaining({ client_message_id: 'client-message-1' })
+      expect.objectContaining({ client_message_id: 'client-message-1' }),
     )
   })
 
@@ -14428,7 +14573,7 @@ describe('AgentPanelRoot workflow binding', () => {
       const bodies = mockMessagesEndpoint('wf-42')
       Object.assign(useAgentConsentStore(), { accepted: false })
       withConsent.mockImplementationOnce(async (_trigger, _onAccept, hooks) =>
-        hooks?.onExit?.(exit)
+        hooks?.onExit?.(exit),
       )
       renderWithSelectedTarget()
 
@@ -14446,11 +14591,11 @@ describe('AgentPanelRoot workflow binding', () => {
         client_message_id: 'client-message-1',
         held_ms: expect.any(Number),
         thread_id: null,
-        client_session_id: expect.any(String)
+        client_session_id: expect.any(String),
       })
       expect(telemetry.trackAgentSendGated).toHaveBeenCalledTimes(2)
       expect(bodies).toHaveLength(0)
-    }
+    },
   )
 
   it.for(['workspace', 'unknown'] as const)(
@@ -14473,12 +14618,12 @@ describe('AgentPanelRoot workflow binding', () => {
 
       expect(withConsent).toHaveBeenCalledOnce()
       expect(paywallBilling.fetchStatus).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for([
     { host: 'Desktop', desktop: true },
-    { host: 'a browser tab on a local Core', desktop: false }
+    { host: 'a browser tab on a local Core', desktop: false },
   ])(
     'asks signed-out users in $host for consent before opening sign-in and keeps their draft on Skip',
     async ({ desktop }) => {
@@ -14501,12 +14646,12 @@ describe('AgentPanelRoot workflow binding', () => {
       expect(withConsent).toHaveBeenCalledExactlyOnceWith(
         'first_message',
         expect.any(Function),
-        { onExit: expect.any(Function) }
+        { onExit: expect.any(Function) },
       )
       expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
       expect(bodies).toHaveLength(0)
       expect(useAgentComposerStore().draft).toBe('build me a workflow')
-    }
+    },
   )
 
   it.for([
@@ -14514,29 +14659,29 @@ describe('AgentPanelRoot workflow binding', () => {
       scenario: 'the pending submission is canceled',
       change: () => useAgentComposerStore().cancelGateHold(),
       sent: false,
-      messages: []
+      messages: [],
     },
     {
       scenario: 'consent is cleared',
       change: () => Object.assign(useAgentConsentStore(), { accepted: false }),
       sent: false,
-      messages: []
+      messages: [],
     },
     {
       scenario: 'the workspace changes',
       change: () =>
         Object.assign(useTeamWorkspaceStore(), {
-          activeWorkspaceId: 'workspace-b'
+          activeWorkspaceId: 'workspace-b',
         }),
       sent: false,
-      messages: []
+      messages: [],
     },
     {
       scenario: 'the submission and consent scope remain current',
       change: () => undefined,
       sent: true,
-      messages: [{ content: 'hold this Desktop submission during sign-in' }]
-    }
+      messages: [{ content: 'hold this Desktop submission during sign-in' }],
+    },
   ])(
     'checks the pending Desktop send after sign-in when $scenario',
     async ({ change, sent, messages }) => {
@@ -14544,7 +14689,7 @@ describe('AgentPanelRoot workflow binding', () => {
       distribution.isDesktop = true
       makeTab('wf-42')
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-a'
+        activeWorkspaceId: 'workspace-a',
       })
       useAuthStore().currentUser = null
       vi.mocked(useAuthStore().getUserAuthHeader).mockResolvedValue(null)
@@ -14562,7 +14707,7 @@ describe('AgentPanelRoot workflow binding', () => {
       await userEvent.paste('hold this Desktop submission during sign-in')
       await userEvent.click(screen.getByRole('button', { name: 'Send' }))
       await waitFor(() =>
-        expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledOnce()
+        expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledOnce(),
       )
       assert.exists(composer.gateHold)
       const gateId = composer.gateHold.id
@@ -14572,17 +14717,17 @@ describe('AgentPanelRoot workflow binding', () => {
       change()
       useAuthStore().currentUser = fromPartial<User>({ uid: 'account-a' })
       vi.mocked(useAuthStore().getUserAuthHeader).mockResolvedValue({
-        Authorization: 'Bearer renewed-id-token'
+        Authorization: 'Bearer renewed-id-token',
       })
       vi.mocked(useAuthStore().getWorkspaceAuthTokenOrThrow).mockResolvedValue(
-        'workspace-token'
+        'workspace-token',
       )
       finishSignIn(true)
 
       await waitFor(() => expect(releaseGateHold).toHaveBeenCalledWith(gateId))
       await waitFor(() => expect(bodies).toMatchObject(messages))
       expect(bodies.length > 0).toBe(sent)
-    }
+    },
   )
 
   it('sends the original Desktop submission once after sign-in and consent persistence succeed', async () => {
@@ -14597,7 +14742,7 @@ describe('AgentPanelRoot workflow binding', () => {
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-a' })
     localStorage.setItem(
       'Comfy.AgentPanel.onboarded.account-a.workspace-a',
-      'true'
+      'true',
     )
     let finishSignIn!: () => void
     const signIn = new Promise<void>((resolve) => {
@@ -14612,14 +14757,14 @@ describe('AgentPanelRoot workflow binding', () => {
         await signIn
         useAuthStore().currentUser = fromPartial<User>({ uid: 'account-a' })
         vi.mocked(useAuthStore().getUserAuthHeader).mockResolvedValue({
-          Authorization: 'Bearer id-token'
+          Authorization: 'Bearer id-token',
         })
         vi.mocked(
-          useAuthStore().getWorkspaceAuthTokenOrThrow
+          useAuthStore().getWorkspaceAuthTokenOrThrow,
         ).mockResolvedValue('workspace-token')
         currentUserInfo.value = { id: 'account-a' }
         return true
-      }
+      },
     )
     vi.mocked(useAgentConsent).mockReset()
     const bodies = mockMessagesEndpoint('wf-42')
@@ -14632,7 +14777,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await userEvent.paste('continue this submission')
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     const agree = await screen.findByRole('button', {
-      name: 'Agree and continue with sign in'
+      name: 'Agree and continue with sign in',
     })
     expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
     expect(fetchRequests(consentPost)).toHaveLength(0)
@@ -14640,7 +14785,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await userEvent.click(agree)
     await waitFor(() =>
-      expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledOnce()
+      expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledOnce(),
     )
     expect(fetchRequests(consentPost)).toHaveLength(0)
     expect(bodies).toHaveLength(0)
@@ -14654,15 +14799,15 @@ describe('AgentPanelRoot workflow binding', () => {
       json(200, {
         key: 'Comfy.AgentPanel.ConsentAccepted',
         value: true,
-        updated_at: '2026-10-21T00:00:00Z'
-      } satisfies GlobalSetting)
+        updated_at: '2026-10-21T00:00:00Z',
+      } satisfies GlobalSetting),
     )
     await screen.findByRole('button', { name: 'Stop' })
 
     await waitFor(() => expect(bodies).toHaveLength(1))
     expect(bodies[0]).toMatchObject({
       content: 'continue this submission',
-      workflow_id: 'wf-42'
+      workflow_id: 'wf-42',
     })
     expect(useAgentConsentStore().accepted).toBe(true)
     expect(fetchRequests(consentPost)).toHaveLength(1)
@@ -14674,17 +14819,17 @@ describe('AgentPanelRoot workflow binding', () => {
       scenario: 'the workspace changes',
       change: () =>
         Object.assign(useTeamWorkspaceStore(), {
-          activeWorkspaceId: 'workspace-b'
-        })
+          activeWorkspaceId: 'workspace-b',
+        }),
     },
     {
       scenario: 'consent is cleared',
-      change: () => Object.assign(useAgentConsentStore(), { accepted: false })
+      change: () => Object.assign(useAgentConsentStore(), { accepted: false }),
     },
     {
       scenario: 'the submission is cancelled',
-      change: () => useAgentComposerStore().cancelGateHold()
-    }
+      change: () => useAgentComposerStore().cancelGateHold(),
+    },
   ])(
     'restores a consent-held draft when $scenario before consent returns',
     async ({ change }) => {
@@ -14692,7 +14837,7 @@ describe('AgentPanelRoot workflow binding', () => {
       distribution.isDesktop = true
       makeTab('wf-42')
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-a'
+        activeWorkspaceId: 'workspace-a',
       })
       Object.assign(useAgentConsentStore(), { accepted: false })
       let finishDecision!: () => void
@@ -14716,13 +14861,13 @@ describe('AgentPanelRoot workflow binding', () => {
       finishDecision()
       await waitFor(() =>
         expect(useAgentComposerStore().draft).toBe(
-          'keep this draft in its original scope'
-        )
+          'keep this draft in its original scope',
+        ),
       )
       expect(useAgentComposerStore().gateHold).toBeNull()
       expect(useAgentConversationStore().entries).toEqual([])
       expect(bodies).toHaveLength(0)
-    }
+    },
   )
 
   it('does not resume a consent-held send after closing in App Mode', async () => {
@@ -14739,7 +14884,7 @@ describe('AgentPanelRoot workflow binding', () => {
             onAccept()
             resolve()
           }
-        })
+        }),
     )
     const { unmount } = renderWithSelectedTarget()
 
@@ -14760,7 +14905,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
   it('sends after consent while the onboarding tour is still open', async () => {
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'workspace-hold'
+      activeWorkspaceId: 'workspace-hold',
     })
     Object.assign(useAgentConsentStore(), { accepted: false })
     withConsent.mockImplementationOnce(async (_trigger, onAccept) => {
@@ -14775,7 +14920,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await userEvent.paste('build me a workflow')
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     const coach = await screen.findByRole('dialog', {
-      name: 'Meet your Comfy Agent'
+      name: 'Meet your Comfy Agent',
     })
 
     await waitFor(() => expect(bodies).toHaveLength(1))
@@ -14797,7 +14942,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     expect(
       vi.mocked(useTelemetry())!.trackAgentStarterPromptClicked.mock.calls,
-      'the click is reported when it happens, so it holds the first minted id and the send the second'
+      'the click is reported when it happens, so it holds the first minted id and the send the second',
     ).toEqual([
       [
         {
@@ -14808,9 +14953,9 @@ describe('AgentPanelRoot workflow binding', () => {
           prompt_text_hash: expect.stringMatching(/^[0-9a-f]{8}$/),
           locale: 'en',
           click_id: 'client-message-1',
-          draft_was_empty: true
-        }
-      ]
+          draft_was_empty: true,
+        },
+      ],
     ])
     expect(vi.mocked(useTelemetry())!.trackAgentMessageSent.mock.calls).toEqual(
       [
@@ -14828,17 +14973,17 @@ describe('AgentPanelRoot workflow binding', () => {
             canvas_stale_cause: null,
             canvas_node_count: null,
             canvas_live_node_count: null,
-            canvas_cleared_since_last_send: false
-          }
-        ]
-      ]
+            canvas_cleared_since_last_send: false,
+          },
+        ],
+      ],
     )
   })
 
   it('keeps the report on the turn’s own workflow when the target changes mid-send', async () => {
     makeTab('wf-42')
     const other = addTab('workflows/other.json', {
-      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-99' })
+      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-99' }),
     })
     useAgentWorkflowTabBindingStore().bind('wf-99', other.path)
     let sending = false
@@ -14847,11 +14992,11 @@ describe('AgentPanelRoot workflow binding', () => {
       listings++
       if (sending)
         useAgentPanelStore().setWorkflowTarget(
-          fromPartial<ComfyWorkflow>(other)
+          fromPartial<ComfyWorkflow>(other),
         )
       return [
         { id: 'wf-42', name: 'current' },
-        { id: 'wf-99', name: 'other' }
+        { id: 'wf-99', name: 'other' },
       ]
     })
     vi.mocked(useTelemetry())!.trackAgentMessageSent.mockClear()
@@ -14879,10 +15024,10 @@ describe('AgentPanelRoot workflow binding', () => {
             canvas_stale_cause: null,
             canvas_node_count: null,
             canvas_live_node_count: null,
-            canvas_cleared_since_last_send: false
-          }
-        ]
-      ]
+            canvas_cleared_since_last_send: false,
+          },
+        ],
+      ],
     )
   })
 
@@ -14890,7 +15035,7 @@ describe('AgentPanelRoot workflow binding', () => {
     makeTab()
     let listed = false
     const bodies = mockMessagesEndpoint('wf-77', () =>
-      listed ? [{ id: 'wf-77', name: 'current' }] : []
+      listed ? [{ id: 'wf-77', name: 'current' }] : [],
     )
     vi.mocked(useTelemetry())!.trackAgentMessageSent.mockClear()
     renderWithSelectedTarget()
@@ -14916,10 +15061,10 @@ describe('AgentPanelRoot workflow binding', () => {
             canvas_stale_cause: null,
             canvas_node_count: null,
             canvas_live_node_count: null,
-            canvas_cleared_since_last_send: false
-          }
-        ]
-      ]
+            canvas_cleared_since_last_send: false,
+          },
+        ],
+      ],
     )
   })
 
@@ -14945,13 +15090,13 @@ describe('AgentPanelRoot workflow binding', () => {
           }
           return json(200, {
             data: [],
-            pagination: { offset: 0, limit: 100, total: 0, has_more: false }
+            pagination: { offset: 0, limit: 100, total: 0, has_more: false },
           })
         }
         if (url.includes('/messages')) return json(200, [])
         if (url.includes('/agent/threads')) return json(200, agentThreadList())
         return new Response('{}', { status: 200 })
-      }
+      },
     )
 
     vi.mocked(useTelemetry())!.trackAgentMessageSent.mockClear()
@@ -14970,8 +15115,8 @@ describe('AgentPanelRoot workflow binding', () => {
     resolveLateListing(
       json(200, {
         data: [{ id: 'wf-77', name: 'current' }],
-        pagination: { offset: 0, limit: 100, total: 1, has_more: false }
-      })
+        pagination: { offset: 0, limit: 100, total: 1, has_more: false },
+      }),
     )
     await vi.advanceTimersByTimeAsync(0)
     expect(bodies).toHaveLength(0)
@@ -14990,7 +15135,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(bodies[0]).not.toHaveProperty('workflow_id')
     expect(bodies[0]).toMatchObject({ current_tab_unbound: true })
     expect(useAgentWorkflowTabBindingStore().workflowIdFor(tab.path)).toBe(
-      'wf-minted'
+      'wf-minted',
     )
     expect(vi.mocked(useTelemetry())!.trackAgentMessageSent.mock.calls).toEqual(
       [
@@ -15008,10 +15153,10 @@ describe('AgentPanelRoot workflow binding', () => {
             canvas_stale_cause: null,
             canvas_node_count: null,
             canvas_live_node_count: null,
-            canvas_cleared_since_last_send: false
-          }
-        ]
-      ]
+            canvas_cleared_since_last_send: false,
+          },
+        ],
+      ],
     )
   })
 
@@ -15031,13 +15176,13 @@ describe('AgentPanelRoot workflow binding', () => {
         if (url.includes('/workflows')) {
           return json(200, {
             data: [{ id: 'wf-42', name: 'current' }],
-            pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+            pagination: { offset: 0, limit: 100, total: 1, has_more: false },
           })
         }
         if (url.includes('/messages')) return json(200, [])
         if (url.includes('/agent/threads')) return json(200, agentThreadList())
         return new Response('{}', { status: 200 })
-      }
+      },
     )
 
     vi.mocked(useTelemetry())!.trackAgentMessageSent.mockClear()
@@ -15053,7 +15198,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     resolvePost(json(202, ack('wf-42')))
     await vi.waitFor(() =>
-      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenCalledTimes(1)
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenCalledTimes(1),
     )
 
     expect(bodies[0]).toMatchObject({ workflow_id: 'wf-42' })
@@ -15073,16 +15218,16 @@ describe('AgentPanelRoot workflow binding', () => {
             canvas_stale_cause: null,
             canvas_node_count: null,
             canvas_live_node_count: null,
-            canvas_cleared_since_last_send: false
-          }
-        ]
-      ]
+            canvas_cleared_since_last_send: false,
+          },
+        ],
+      ],
     )
   })
 
   function setupWorkflowContext({
     targetId,
-    references
+    references,
   }: {
     targetId: string
     references: { path: string; workflowId?: string }[]
@@ -15112,7 +15257,7 @@ describe('AgentPanelRoot workflow binding', () => {
         if (url.includes('/messages')) return delayedHistory
         if (url.includes('/agent/threads')) return json(200, agentThreadList())
         return new Response('{}', { status: 200 })
-      }
+      },
     )
 
     const first = renderWithSelectedTarget()
@@ -15120,23 +15265,23 @@ describe('AgentPanelRoot workflow binding', () => {
     const activity = useAgentGraphActivityStore()
     activity.recordMaterialized(
       { workflowId: 'wf-42', rootGraphId: toRootGraphId('graph-1') },
-      [toNodeId(301), toNodeId(302)]
+      [toNodeId(301), toNodeId(302)],
     )
 
     first.unmount()
     renderWithSelectedTarget()
     expect(activity.state).toMatchObject({
       phase: 'settling',
-      nodeIds: ['301', '302']
+      nodeIds: ['301', '302'],
     })
 
     resolveHistory(json(200, []))
     await vi.waitFor(() =>
-      expect(useAgentConversationStore().activeTurnId).toBe('m-1')
+      expect(useAgentConversationStore().activeTurnId).toBe('m-1'),
     )
     expect(activity.state).toMatchObject({
       phase: 'running',
-      nodeIds: ['301', '302']
+      nodeIds: ['301', '302'],
     })
   })
 
@@ -15149,23 +15294,23 @@ describe('AgentPanelRoot workflow binding', () => {
     await sendFromComposer('first turn')
     activity.recordMaterialized(
       { workflowId: 'wf-42', rootGraphId: toRootGraphId('graph-1') },
-      [toNodeId(401)]
+      [toNodeId(401)],
     )
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await screen.findByRole('button', { name: 'Send' })
 
     await sendFromComposer('second turn')
     activity.recordMaterialized(
       { workflowId: 'wf-42', rootGraphId: toRootGraphId('graph-1') },
-      [toNodeId(402)]
+      [toNodeId(402)],
     )
 
     expect(activity.state).toMatchObject({
       phase: 'running',
-      nodeIds: ['402']
+      nodeIds: ['402'],
     })
   })
 
@@ -15174,7 +15319,7 @@ describe('AgentPanelRoot workflow binding', () => {
     const bodies = mockMessagesEndpoint('wf-new')
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     expect(useAgentPanelStore().selectedWorkflow?.path).toBe(
-      workflowStore.activeWorkflow?.path
+      workflowStore.activeWorkflow?.path,
     )
     await sendFromComposer('build here')
     expect(bodies).toHaveLength(1)
@@ -15184,10 +15329,10 @@ describe('AgentPanelRoot workflow binding', () => {
 
   it('follows the visible workflow while preserving a typed draft before Send', async () => {
     const {
-      references: [other]
+      references: [other],
     } = setupWorkflowContext({
       targetId: 'wf-42',
-      references: [{ path: 'workflows/other.json', workflowId: 'wf-other' }]
+      references: [{ path: 'workflows/other.json', workflowId: 'wf-other' }],
     })
     const bodies = mockMessagesEndpoint('wf-other')
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -15209,10 +15354,10 @@ describe('AgentPanelRoot workflow binding', () => {
   it('retains the first Send target through failure, reopen and retry until New Chat', async () => {
     const {
       target,
-      references: [other]
+      references: [other],
     } = setupWorkflowContext({
       targetId: 'wf-42',
-      references: [{ path: 'workflows/other.json', workflowId: 'wf-other' }]
+      references: [{ path: 'workflows/other.json', workflowId: 'wf-other' }],
     })
     const bodies = mockMessagesEndpoint('wf-42')
     let finishSend = (_response: Response) => {}
@@ -15220,7 +15365,7 @@ describe('AgentPanelRoot workflow binding', () => {
       finishSend = resolve
     })
     respondToFetch({ method: 'POST', url: /\/messages/ }, () => firstSend, {
-      times: 1
+      times: 1,
     })
     const panel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
     await userEvent.click(screen.getByRole('textbox'))
@@ -15232,7 +15377,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(useAgentPanelStore().selectedWorkflow?.path).toBe(target.path)
     finishSend(json(503, { error: 'temporarily unavailable' }))
     await waitFor(() =>
-      expect(screen.getByTestId('pending-send-error')).toBeVisible()
+      expect(screen.getByTestId('pending-send-error')).toBeVisible(),
     )
     expect(useAgentComposerStore().draft).toBe('')
     expect(useAgentPanelStore().selectedWorkflow?.path).toBe(target.path)
@@ -15260,10 +15405,10 @@ describe('AgentPanelRoot workflow binding', () => {
   it('keeps the target after removing node references and Show target only changes the view', async () => {
     const {
       target,
-      references: [other]
+      references: [other],
     } = setupWorkflowContext({
       targetId: 'wf-42',
-      references: [{ path: 'workflows/other.json', workflowId: 'wf-other' }]
+      references: [{ path: 'workflows/other.json', workflowId: 'wf-other' }],
     })
     const bodies = mockMessagesEndpoint('wf-42')
     setupNodeSelectionCanvas()
@@ -15272,24 +15417,24 @@ describe('AgentPanelRoot workflow binding', () => {
     await openMentionPicker()
     await userEvent.click(await screen.findByText('KSampler'))
     await userEvent.click(
-      screen.getByRole('button', { name: 'Remove KSampler #12 reference' })
+      screen.getByRole('button', { name: 'Remove KSampler #12 reference' }),
     )
 
     workflowStore.activeWorkflow = other
     await nextTick()
     expect(useAgentPanelStore().selectedWorkflow?.path).toBe(target.path)
     expect(screen.getByRole('note')).toHaveTextContent(
-      i18n.global.t('agent.viewingDifferentWorkflow')
+      i18n.global.t('agent.viewingDifferentWorkflow'),
     )
     await userEvent.click(
-      screen.getByRole('button', { name: 'Show target workflow: current' })
+      screen.getByRole('button', { name: 'Show target workflow: current' }),
     )
     await waitFor(() =>
-      expect(workflowStore.activeWorkflow?.path).toBe(target.path)
+      expect(workflowStore.activeWorkflow?.path).toBe(target.path),
     )
     expect(useAgentPanelStore().selectedWorkflow?.path).toBe(target.path)
     expect(
-      screen.queryByText(i18n.global.t('agent.viewingDifferentWorkflow'))
+      screen.queryByText(i18n.global.t('agent.viewingDifferentWorkflow')),
     ).toBeNull()
     expect(bodies).toHaveLength(0)
   })
@@ -15297,15 +15442,15 @@ describe('AgentPanelRoot workflow binding', () => {
   it('keeps a persisted startup target unresolved until history hydration completes', async () => {
     const {
       target,
-      references: [other]
+      references: [other],
     } = setupWorkflowContext({
       targetId: 'wf-42',
-      references: [{ path: 'workflows/other.json', workflowId: 'wf-other' }]
+      references: [{ path: 'workflows/other.json', workflowId: 'wf-other' }],
     })
     mockMessagesEndpoint('wf-other', [{ id: 'wf-other', name: 'other' }])
     localStorage.setItem(
       StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
-      'th-restored'
+      'th-restored',
     )
     let finishHistory = (_response: Response) => {}
     const history = new Promise<Response>((resolve) => {
@@ -15331,9 +15476,9 @@ describe('AgentPanelRoot workflow binding', () => {
           status: 'complete',
           turn_id: 'turn',
           workflow_id: 'wf-other',
-          content: { text: 'Earlier request' }
-        }
-      ])
+          content: { text: 'Earlier request' },
+        },
+      ]),
     )
     await waitFor(() => expect(panel.selectedWorkflow?.path).toBe(other.path))
     expect(panel.canRestoreWorkflow).toBe(false)
@@ -15346,7 +15491,7 @@ describe('AgentPanelRoot workflow binding', () => {
     { targetVisible: true, restored: false },
     { targetVisible: false, restored: false },
     { targetVisible: true, restored: true },
-    { targetVisible: false, restored: true }
+    { targetVisible: false, restored: true },
   ])(
     'returns to Current without refetching (targetVisible=$targetVisible, restored=$restored)',
     async ({ targetVisible, restored }) => {
@@ -15358,9 +15503,9 @@ describe('AgentPanelRoot workflow binding', () => {
           agentThread({
             id: 'th-1',
             title: 'Current chat',
-            last_message_at: '2026-09-25T00:00:00Z'
-          })
-        ]
+            last_message_at: '2026-09-25T00:00:00Z',
+          }),
+        ],
       )
       if (restored) {
         useAgentConversationStore().setThreadId('th-1')
@@ -15373,8 +15518,8 @@ describe('AgentPanelRoot workflow binding', () => {
             status: 'complete',
             turn_id: 'earlier',
             workflow_id: 'wf-42',
-            content: { text: 'Keep working on this workflow' }
-          }
+            content: { text: 'Keep working on this workflow' },
+          },
         ]
         respondToFetch(/\/messages/, () => json(200, messages))
       }
@@ -15403,8 +15548,8 @@ describe('AgentPanelRoot workflow binding', () => {
         })
       await userEvent.click(
         screen.getByRole('button', {
-          name: i18n.global.t('agent.showChatHistory')
-        })
+          name: i18n.global.t('agent.showChatHistory'),
+        }),
       )
       const currentRow = await findRecentHistoryChat('Current chat')
       expect(currentRow).toBeEnabled()
@@ -15416,10 +15561,10 @@ describe('AgentPanelRoot workflow binding', () => {
       }
 
       expect(await screen.findByRole('textbox')).toHaveTextContent(
-        'Keep my unsent follow-up'
+        'Keep my unsent follow-up',
       )
       expect(screen.getByTestId('user-message-bubble')).toHaveTextContent(
-        'Keep working on this workflow'
+        'Keep working on this workflow',
       )
       if (restored)
         expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
@@ -15430,14 +15575,14 @@ describe('AgentPanelRoot workflow binding', () => {
       expect(useAgentChatHistoryStore().activeId).toBe('th-1')
       expect(useToast().toasts).toHaveLength(0)
       expect(fetchRequests(blockedRoute)).toHaveLength(requestsBeforeSwitch)
-    }
+    },
   )
 
   it.for([
     { failure: 'false', leaveHistory: false },
     { failure: 'throw', leaveHistory: false },
     { failure: 'false', leaveHistory: true },
-    { failure: 'throw', leaveHistory: true }
+    { failure: 'throw', leaveHistory: true },
   ])(
     'handles a $failure Current switch failure with leaveHistory=$leaveHistory',
     async ({ failure, leaveHistory }) => {
@@ -15449,9 +15594,9 @@ describe('AgentPanelRoot workflow binding', () => {
           agentThread({
             id: 'th-1',
             title: 'Current chat',
-            last_message_at: '2026-09-25T00:00:00Z'
-          })
-        ]
+            last_message_at: '2026-09-25T00:00:00Z',
+          }),
+        ],
       )
       renderWithSelectedTarget()
       await sendFromComposer('Keep working on this workflow')
@@ -15469,32 +15614,32 @@ describe('AgentPanelRoot workflow binding', () => {
       })
       await userEvent.click(
         screen.getByRole('button', {
-          name: i18n.global.t('agent.showChatHistory')
-        })
+          name: i18n.global.t('agent.showChatHistory'),
+        }),
       )
       const recent = await recentHistory()
       await userEvent.click(
-        await within(recent).findByRole('button', { name: 'Current chat' })
+        await within(recent).findByRole('button', { name: 'Current chat' }),
       )
       expect(
-        within(recent).getByRole('button', { name: 'Current chat' })
+        within(recent).getByRole('button', { name: 'Current chat' }),
       ).toHaveAttribute('aria-busy', 'true')
       if (leaveHistory)
         await userEvent.click(
-          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
         )
       finishOpening()
       await Promise.allSettled(
-        openWorkflow.mock.results.map(({ value }) => value)
+        openWorkflow.mock.results.map(({ value }) => value),
       )
       await nextTick()
 
       if (leaveHistory) {
         expect(
-          screen.queryByRole('heading', { name: 'Chat history' })
+          screen.queryByRole('heading', { name: 'Chat history' }),
         ).toBeNull()
         expect(
-          screen.queryByText(i18n.global.t('agent.historyOpenFailed'))
+          screen.queryByText(i18n.global.t('agent.historyOpenFailed')),
         ).toBeNull()
         expect(useToast().toasts).toHaveLength(0)
         expect(useAgentChatHistoryStore().activeId).toBeNull()
@@ -15502,23 +15647,23 @@ describe('AgentPanelRoot workflow binding', () => {
       } else {
         const recent = within(await recentHistory())
         expect(await recent.findByRole('alert')).toHaveTextContent(
-          i18n.global.t('agent.historyOpenFailed')
+          i18n.global.t('agent.historyOpenFailed'),
         )
         expect(useToast().toasts).not.toContainEqual(
-          expect.objectContaining({ kind: 'warning' })
+          expect.objectContaining({ kind: 'warning' }),
         )
         expect(useAgentChatHistoryStore().activeId).toBe('th-1')
         expect(useAgentPanelStore().selectedWorkflow?.path).toBe(target.path)
         await userEvent.click(
-          recent.getByRole('button', { name: 'Current chat' })
+          recent.getByRole('button', { name: 'Current chat' }),
         )
         expect(
-          await screen.findByTestId('user-message-bubble')
+          await screen.findByTestId('user-message-bubble'),
         ).toHaveTextContent('Keep working on this workflow')
         expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled()
         expect(workflowStore.activeWorkflow.path).toBe(target.path)
       }
-    }
+    },
   )
 
   it('returns to the intact Current chat on Back after its switch fails, without reopening', async () => {
@@ -15530,9 +15675,9 @@ describe('AgentPanelRoot workflow binding', () => {
         agentThread({
           id: 'th-1',
           title: 'Current chat',
-          last_message_at: '2026-09-25T00:00:00Z'
-        })
-      ]
+          last_message_at: '2026-09-25T00:00:00Z',
+        }),
+      ],
     )
     renderWithSelectedTarget()
     await sendFromComposer('Keep working on this workflow')
@@ -15542,23 +15687,23 @@ describe('AgentPanelRoot workflow binding', () => {
     openWorkflow.mockResolvedValueOnce(false)
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.showChatHistory')
-      })
+        name: i18n.global.t('agent.showChatHistory'),
+      }),
     )
     const recent = await recentHistory()
     await userEvent.click(
-      await within(recent).findByRole('button', { name: 'Current chat' })
+      await within(recent).findByRole('button', { name: 'Current chat' }),
     )
     await within(recent).findByRole('alert')
     const attempts = openWorkflow.mock.calls.length
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Back to previous chat' })
+      screen.getByRole('button', { name: 'Back to previous chat' }),
     )
 
     expect(screen.queryByRole('heading', { name: 'Chat history' })).toBeNull()
     expect(await screen.findByTestId('user-message-bubble')).toHaveTextContent(
-      'Keep working on this workflow'
+      'Keep working on this workflow',
     )
     expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled()
     expect(openWorkflow).toHaveBeenCalledTimes(attempts)
@@ -15575,33 +15720,33 @@ describe('AgentPanelRoot workflow binding', () => {
         agentThread({
           id: 'th-1',
           title: 'Previous chat',
-          last_message_at: '2026-09-25T00:00:00Z'
-        })
-      ]
+          last_message_at: '2026-09-25T00:00:00Z',
+        }),
+      ],
     )
     const request = vi.mocked(fetch).getMockImplementation()
     assert.exists(request)
     vi.mocked(fetch).mockImplementation((input, init) =>
       String(input).includes('/messages') && init?.method !== 'POST'
         ? Promise.resolve(json(500, {}))
-        : request(input, init)
+        : request(input, init),
     )
     renderWithSelectedTarget()
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.paste('Keep my new draft')
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.showChatHistory')
-      })
+        name: i18n.global.t('agent.showChatHistory'),
+      }),
     )
     const recent = await recentHistory()
     await userEvent.click(
-      await within(recent).findByRole('button', { name: 'Previous chat' })
+      await within(recent).findByRole('button', { name: 'Previous chat' }),
     )
     await within(recent).findByRole('alert')
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Back to previous chat' })
+      screen.getByRole('button', { name: 'Back to previous chat' }),
     )
 
     expect(screen.getByRole('textbox')).toHaveTextContent('Keep my new draft')
@@ -15616,9 +15761,9 @@ describe('AgentPanelRoot workflow binding', () => {
         agentThread({
           id: 'th-1',
           title: 'Current chat',
-          last_message_at: '2026-09-25T00:00:00Z'
-        })
-      ]
+          last_message_at: '2026-09-25T00:00:00Z',
+        }),
+      ],
     )
     const first = renderWithSelectedTarget()
     await sendFromComposer('Before closing the panel')
@@ -15626,12 +15771,12 @@ describe('AgentPanelRoot workflow binding', () => {
     vi.mocked(useWorkflowService().openWorkflow).mockResolvedValueOnce(false)
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.showChatHistory')
-      })
+        name: i18n.global.t('agent.showChatHistory'),
+      }),
     )
     const recent = await recentHistory()
     await userEvent.click(
-      await within(recent).findByRole('button', { name: 'Current chat' })
+      await within(recent).findByRole('button', { name: 'Current chat' }),
     )
     await within(recent).findByRole('alert')
     first.unmount()
@@ -15650,8 +15795,8 @@ describe('AgentPanelRoot workflow binding', () => {
         status: 'complete',
         turn_id: 'later',
         workflow_id: 'wf-42',
-        content: { text: 'Server update while panel closed' }
-      }
+        content: { text: 'Server update while panel closed' },
+      },
     ]
     respondToFetch(/\/messages/, async () => {
       await pendingHistory
@@ -15660,15 +15805,15 @@ describe('AgentPanelRoot workflow binding', () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     const remountedRecent = within(await recentHistory())
     await userEvent.click(
-      await remountedRecent.findByRole('button', { name: 'Current chat' })
+      await remountedRecent.findByRole('button', { name: 'Current chat' }),
     )
     expect(
-      remountedRecent.getByRole('button', { name: 'Current chat' })
+      remountedRecent.getByRole('button', { name: 'Current chat' }),
     ).toHaveAttribute('aria-busy', 'true')
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     finishHistory()
     expect(await screen.findByTestId('user-message-bubble')).toHaveTextContent(
-      'Server update while panel closed'
+      'Server update while panel closed',
     )
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
   })
@@ -15680,11 +15825,11 @@ describe('AgentPanelRoot workflow binding', () => {
       'wf-current',
       [
         { id: 'wf-current', name: 'current' },
-        { id: 'wf-other', name: 'other' }
+        { id: 'wf-other', name: 'other' },
       ],
       ['th-current', 'th-other'].map((id) =>
-        agentThread({ id, title: id, last_message_at: '2026-09-25T00:00:00Z' })
-      )
+        agentThread({ id, title: id, last_message_at: '2026-09-25T00:00:00Z' }),
+      ),
     )
     const originalFetch = vi.mocked(fetch).getMockImplementation()
     assert.exists(originalFetch)
@@ -15706,8 +15851,8 @@ describe('AgentPanelRoot workflow binding', () => {
             status: 'complete',
             turn_id: `turn-${threadId}`,
             workflow_id: threadId === 'th-other' ? 'wf-other' : 'wf-current',
-            content: { text: `Transcript of ${threadId}` }
-          }
+            content: { text: `Transcript of ${threadId}` },
+          },
         ]
         return Promise.resolve(json(200, messages))
       }
@@ -15717,12 +15862,12 @@ describe('AgentPanelRoot workflow binding', () => {
     for (const threadId of ['th-current', 'th-other']) {
       await userEvent.click(
         screen.getByRole('button', {
-          name: i18n.global.t('agent.showChatHistory')
-        })
+          name: i18n.global.t('agent.showChatHistory'),
+        }),
       )
       await userEvent.click(await findRecentHistoryChat(threadId))
       expect(
-        await screen.findByTestId('user-message-bubble')
+        await screen.findByTestId('user-message-bubble'),
       ).toHaveTextContent(`Transcript of ${threadId}`)
       expect(useAgentChatHistoryStore().activeId).toBe(threadId)
       expect(screen.getByRole('button', { name: threadId })).toBeInTheDocument()
@@ -15766,8 +15911,8 @@ describe('AgentPanelRoot workflow binding', () => {
           status: 'complete',
           turn_id: 'history-turn',
           workflow_id: 'wf-portrait',
-          content: { text: 'Earlier portrait request' }
-        }
+          content: { text: 'Earlier portrait request' },
+        },
       ]
       vi.mocked(fetch).mockImplementation(
         async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -15785,7 +15930,7 @@ describe('AgentPanelRoot workflow binding', () => {
           if (url.includes('/workflows'))
             return json(200, {
               data: [{ id: 'wf-portrait', name: 'portrait' }],
-              pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+              pagination: { offset: 0, limit: 100, total: 1, has_more: false },
             })
           return json(
             200,
@@ -15796,17 +15941,17 @@ describe('AgentPanelRoot workflow binding', () => {
                     agentThread({
                       id: previousThread,
                       title: 'Current chat',
-                      last_message_at: '2026-09-25T01:00:00Z'
-                    })
+                      last_message_at: '2026-09-25T01:00:00Z',
+                    }),
                   ]),
               agentThread({
                 id: 'th-history',
                 title: 'Portrait chat',
-                last_message_at: '2026-09-25T00:00:00Z'
-              })
-            ])
+                last_message_at: '2026-09-25T00:00:00Z',
+              }),
+            ]),
           )
-        }
+        },
       )
       useAgentConversationStore().setThreadId(previousThread)
       renderWithSelectedTarget()
@@ -15814,19 +15959,19 @@ describe('AgentPanelRoot workflow binding', () => {
       await vi.waitFor(() => expect(history.activeId).toBe(previousThread))
       await userEvent.click(
         screen.getByRole('button', {
-          name: i18n.global.t('agent.showChatHistory')
-        })
+          name: i18n.global.t('agent.showChatHistory'),
+        }),
       )
       const recent = await recentHistory()
       await userEvent.click(
-        await within(recent).findByRole('button', { name: 'Portrait chat' })
+        await within(recent).findByRole('button', { name: 'Portrait chat' }),
       )
 
       expect(
-        within(recent).getByRole('button', { name: 'Portrait chat' })
+        within(recent).getByRole('button', { name: 'Portrait chat' }),
       ).toHaveAttribute('aria-busy', 'true')
       expect(
-        screen.getByRole('heading', { name: 'Chat history' })
+        screen.getByRole('heading', { name: 'Chat history' }),
       ).toBeVisible()
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
       expect(history.activeId).toBe(previousThread)
@@ -15834,11 +15979,11 @@ describe('AgentPanelRoot workflow binding', () => {
       finishHistory()
       await vi.waitFor(() => expect(openWorkflow).toHaveBeenCalled())
       expect(
-        screen.getByRole('heading', { name: 'Chat history' })
+        screen.getByRole('heading', { name: 'Chat history' }),
       ).toBeVisible()
       expect(history.activeId).toBe(previousThread)
       expect(
-        screen.queryByText('Earlier portrait request')
+        screen.queryByText('Earlier portrait request'),
       ).not.toBeInTheDocument()
       expect(workflowStore.activeWorkflow?.path).toBe('workflows/current.json')
       finishOpening()
@@ -15850,20 +15995,20 @@ describe('AgentPanelRoot workflow binding', () => {
       })
       expect(workflowStore.openWorkflows.map(({ path }) => path)).toEqual([
         'workflows/current.json',
-        'workflows/portrait.json'
+        'workflows/portrait.json',
       ])
       expect(useToast().toasts).toHaveLength(0)
       await sendFromComposer('Continue the portrait')
       expect(bodies[0]).toMatchObject({ workflow_id: 'wf-portrait' })
       expect(useWorkflowService().saveWorkflowAs).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for([
     { previous: null, outcome: 'pending' },
     { previous: null, outcome: 'failed' },
     { previous: 'th-current', outcome: 'pending' },
-    { previous: 'th-current', outcome: 'failed' }
+    { previous: 'th-current', outcome: 'failed' },
   ])(
     'keeps an unfinished history selection hidden after remount: previous=$previous, outcome=$outcome',
     async ({ previous, outcome }) => {
@@ -15874,7 +16019,7 @@ describe('AgentPanelRoot workflow binding', () => {
       if (previous)
         localStorage.setItem(
           StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
-          previous
+          previous,
         )
       let finishOpening = () => {}
       const opening = new Promise<boolean>((resolve) => {
@@ -15896,13 +16041,13 @@ describe('AgentPanelRoot workflow binding', () => {
               status: 'complete',
               turn_id: 'history-turn',
               workflow_id: 'wf-portrait',
-              content: { text: 'Earlier portrait request' }
-            }
+              content: { text: 'Earlier portrait request' },
+            },
           ])
         if (url.includes('/workflows'))
           return json(200, {
             data: [{ id: 'wf-portrait', name: 'portrait' }],
-            pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+            pagination: { offset: 0, limit: 100, total: 1, has_more: false },
           })
         return json(
           200,
@@ -15910,18 +16055,18 @@ describe('AgentPanelRoot workflow binding', () => {
             agentThread({
               id: 'th-history',
               title: 'Portrait chat',
-              last_message_at: '2026-09-25T00:00:00Z'
-            })
-          ])
+              last_message_at: '2026-09-25T00:00:00Z',
+            }),
+          ]),
         )
       })
       const first = renderWithSelectedTarget()
       await userEvent.click(
-        screen.getByRole('button', { name: 'Show chat history' })
+        screen.getByRole('button', { name: 'Show chat history' }),
       )
       const recent = within(await recentHistory())
       await userEvent.click(
-        await recent.findByRole('button', { name: 'Portrait chat' })
+        await recent.findByRole('button', { name: 'Portrait chat' }),
       )
       await vi.waitFor(() => expect(openWorkflow).toHaveBeenCalledOnce())
       if (outcome === 'failed') {
@@ -15935,26 +16080,26 @@ describe('AgentPanelRoot workflow binding', () => {
       await nextTick()
 
       expect(
-        screen.getByRole('heading', { name: 'Chat history' })
+        screen.getByRole('heading', { name: 'Chat history' }),
       ).toBeVisible()
       expect(
-        screen.queryByText('Earlier portrait request')
+        screen.queryByText('Earlier portrait request'),
       ).not.toBeInTheDocument()
       expect(useAgentChatHistoryStore().activeId).toBe(previous)
       expect(
-        localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE))
+        localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE)),
       ).toBe(previous)
       if (outcome === 'pending') {
         await userEvent.click(
-          screen.getByRole('button', { name: 'Back to previous chat' })
+          screen.getByRole('button', { name: 'Back to previous chat' }),
         )
         await screen.findByRole('button', { name: 'Show chat history' })
         expect(useAgentChatHistoryStore().activeId).toBe(previous)
         expect(workflowStore.activeWorkflow?.path).toBe(
-          'workflows/current.json'
+          'workflows/current.json',
         )
         expect(
-          screen.queryByText('Earlier portrait request')
+          screen.queryByText('Earlier portrait request'),
         ).not.toBeInTheDocument()
         return
       }
@@ -15962,16 +16107,16 @@ describe('AgentPanelRoot workflow binding', () => {
       await screen.findAllByText('Earlier portrait request')
       expect(useAgentChatHistoryStore().activeId).toBe('th-history')
       expect(
-        localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE))
+        localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE)),
       ).toBe('th-history')
       expect(workflowStore.activeWorkflow?.path).toBe(saved.path)
-    }
+    },
   )
 
   it.for([
     { failure: 'missing messages', status: 404, listingStatus: 200 },
     { failure: 'message server error', status: 500, listingStatus: 200 },
-    { failure: 'failed workflow listing', status: 200, listingStatus: 500 }
+    { failure: 'failed workflow listing', status: 200, listingStatus: 500 },
   ])(
     'preserves Current after deleting a chat with $failure',
     async ({ status, listingStatus }) => {
@@ -15979,7 +16124,7 @@ describe('AgentPanelRoot workflow binding', () => {
       useAgentConversationStore().setThreadId('th-current')
       localStorage.setItem(
         StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
-        'th-current'
+        'th-current',
       )
       vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
         const url = String(input)
@@ -15994,8 +16139,8 @@ describe('AgentPanelRoot workflow binding', () => {
               status: 'complete',
               turn_id: 'failed-turn',
               workflow_id: 'wf-unavailable',
-              content: { text: 'Failed request' }
-            }
+              content: { text: 'Failed request' },
+            },
           ] satisfies AgentMessages)
         if (url.includes('/messages'))
           return json(200, [
@@ -16006,13 +16151,13 @@ describe('AgentPanelRoot workflow binding', () => {
               role: 'user',
               status: 'complete',
               turn_id: 'current-turn',
-              content: { text: 'Current request' }
-            }
+              content: { text: 'Current request' },
+            },
           ])
         if (url.includes('/workflows'))
           return json(listingStatus, {
             data: [],
-            pagination: { offset: 0, limit: 100, total: 0, has_more: false }
+            pagination: { offset: 0, limit: 100, total: 0, has_more: false },
           })
         return json(
           200,
@@ -16020,62 +16165,64 @@ describe('AgentPanelRoot workflow binding', () => {
             agentThread({
               id: 'th-current',
               title: 'Current chat',
-              last_message_at: '2026-09-25T01:00:00Z'
+              last_message_at: '2026-09-25T01:00:00Z',
             }),
             agentThread({
               id: 'th-failed',
               title: 'Failed chat',
-              last_message_at: '2026-09-25T00:00:00Z'
-            })
-          ])
+              last_message_at: '2026-09-25T00:00:00Z',
+            }),
+          ]),
         )
       })
       const first = renderWithSelectedTarget()
       await screen.findAllByText('Current request')
       await userEvent.click(
-        screen.getByRole('button', { name: 'Show chat history' })
+        screen.getByRole('button', { name: 'Show chat history' }),
       )
       const recent = within(await recentHistory())
       await userEvent.click(
-        await recent.findByRole('button', { name: 'Failed chat' })
+        await recent.findByRole('button', { name: 'Failed chat' }),
       )
       await recent.findByRole('alert')
       await userEvent.click(
         recent.getAllByRole('button', {
-          name: i18n.global.t('agent.chatOptions')
-        })[1]
+          name: i18n.global.t('agent.chatOptions'),
+        })[1],
       )
       await userEvent.click(
-        await screen.findByRole('menuitem', { name: i18n.global.t('g.delete') })
+        await screen.findByRole('menuitem', {
+          name: i18n.global.t('g.delete'),
+        }),
       )
       expect(useAgentChatHistoryStore().activeId).toBe('th-current')
       expect(
-        localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE))
+        localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE)),
       ).toBe('th-current')
       first.unmount()
       render(AgentPanelRoot, { global: { plugins: [i18n] } })
       await nextTick()
 
       expect(
-        screen.getByRole('heading', { name: 'Chat history' })
+        screen.getByRole('heading', { name: 'Chat history' }),
       ).toBeVisible()
       expect(useAgentChatHistoryStore().activeId).toBe('th-current')
       expect(
-        localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE))
+        localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE)),
       ).toBe('th-current')
       expect(
-        screen.queryByRole('button', { name: 'Failed chat' })
+        screen.queryByRole('button', { name: 'Failed chat' }),
       ).not.toBeInTheDocument()
       await userEvent.click(
-        screen.getByRole('button', { name: 'Back to previous chat' })
+        screen.getByRole('button', { name: 'Back to previous chat' }),
       )
       await screen.findAllByText('Current request')
       expect(useAgentChatHistoryStore().activeId).toBe('th-current')
       expect(
-        localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE))
+        localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE)),
       ).toBe('th-current')
       expect(screen.queryByText('Failed request')).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('restores an agent-minted draft target after reload and keeps its Cloud identity on send', async () => {
@@ -16086,13 +16233,13 @@ describe('AgentPanelRoot workflow binding', () => {
         'wf-minted': {
           tabPath: 'workflows/minted.json',
           graphId: draftGraphId,
-          confirmedAt: Date.now()
-        }
-      })
+          confirmedAt: Date.now(),
+        },
+      }),
     )
     const restored = addTab('workflows/minted.json', {
       isTemporary: true,
-      activeState: fromPartial<ComfyWorkflowJSON>({ id: draftGraphId })
+      activeState: fromPartial<ComfyWorkflowJSON>({ id: draftGraphId }),
     })
     useAgentConversationStore().setThreadId('th-1')
     const bodies: unknown[] = []
@@ -16105,8 +16252,8 @@ describe('AgentPanelRoot workflow binding', () => {
         status: 'complete',
         turn_id: 'turn',
         workflow_id: 'wf-minted',
-        content: { text: 'Earlier request' }
-      }
+        content: { text: 'Earlier request' },
+      },
     ]
     vi.mocked(fetch).mockImplementation(
       async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -16120,29 +16267,29 @@ describe('AgentPanelRoot workflow binding', () => {
         if (url.includes('/workflows'))
           return json(200, {
             data: [{ id: 'wf-minted', name: 'minted' }],
-            pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+            pagination: { offset: 0, limit: 100, total: 1, has_more: false },
           })
         return json(200, agentThreadList())
-      }
+      },
     )
 
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     await vi.waitFor(() =>
-      expect(useAgentPanelStore().selectedWorkflow).toEqual(restored)
+      expect(useAgentPanelStore().selectedWorkflow).toEqual(restored),
     )
     expect(useToast().toasts).toHaveLength(0)
     await sendFromComposer('continue editing')
 
     expect(bodies[0]).toMatchObject({
       workflow_id: 'wf-minted',
-      open_tabs: [{ workflow_id: 'wf-minted', name: 'minted' }]
+      open_tabs: [{ workflow_id: 'wf-minted', name: 'minted' }],
     })
     expect(useWorkflowService().saveWorkflowAs).not.toHaveBeenCalled()
   })
 
   it('binds the session to the workflow its transcript restored', async () => {
     const restored = addTab('workflows/restored.json', {
-      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'graph-restored' })
+      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'graph-restored' }),
     })
     useAgentConversationStore().setThreadId('th-1')
     const history: AgentMessages = [
@@ -16154,8 +16301,8 @@ describe('AgentPanelRoot workflow binding', () => {
         status: 'complete',
         turn_id: 'turn',
         workflow_id: 'wf-restored',
-        content: { text: 'Earlier request' }
-      }
+        content: { text: 'Earlier request' },
+      },
     ]
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
       const url = String(input)
@@ -16164,7 +16311,7 @@ describe('AgentPanelRoot workflow binding', () => {
       if (url.includes('/workflows'))
         return json(200, {
           data: [{ id: 'wf-restored', name: 'restored' }],
-          pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+          pagination: { offset: 0, limit: 100, total: 1, has_more: false },
         })
       return json(200, agentThreadList())
     })
@@ -16172,17 +16319,17 @@ describe('AgentPanelRoot workflow binding', () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
     await vi.waitFor(() =>
-      expect(useAgentPanelStore().selectedWorkflow).toEqual(restored)
+      expect(useAgentPanelStore().selectedWorkflow).toEqual(restored),
     )
     await vi.waitFor(() =>
-      expect(docOpMinterDeps.current?.isDocBound()).toBe(true)
+      expect(docOpMinterDeps.current?.isDocBound()).toBe(true),
     )
     expect(useToast().toasts).toHaveLength(0)
   })
 
   it('leaves the restored workflow unbound while its canvas holds edits the shared document may lack', async () => {
     const restored = addTab('workflows/unsynced.json', {
-      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'graph-unsynced' })
+      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'graph-unsynced' }),
     })
     useAgentConversationStore().setThreadId('th-1')
     const history: AgentMessages = [
@@ -16194,8 +16341,8 @@ describe('AgentPanelRoot workflow binding', () => {
         status: 'complete',
         turn_id: 'turn',
         workflow_id: 'wf-unsynced',
-        content: { text: 'Earlier request' }
-      }
+        content: { text: 'Earlier request' },
+      },
     ]
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
       const url = String(input)
@@ -16204,7 +16351,7 @@ describe('AgentPanelRoot workflow binding', () => {
       if (url.includes('/workflows'))
         return json(200, {
           data: [{ id: 'wf-unsynced', name: 'unsynced' }],
-          pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+          pagination: { offset: 0, limit: 100, total: 1, has_more: false },
         })
       return json(200, agentThreadList())
     })
@@ -16214,11 +16361,11 @@ describe('AgentPanelRoot workflow binding', () => {
       render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
       await vi.waitFor(() =>
-        expect(useAgentPanelStore().selectedWorkflow).toEqual(restored)
+        expect(useAgentPanelStore().selectedWorkflow).toEqual(restored),
       )
       await screen.findAllByText('Earlier request')
       await vi.waitFor(() =>
-        expect(useAgentChatHistoryStore().activeId).toBe('th-1')
+        expect(useAgentChatHistoryStore().activeId).toBe('th-1'),
       )
       expect(docOpMinterDeps.current?.boundRootGraphId()).toBeNull()
       expect(docOpMinterDeps.current?.isDocBound()).toBe(false)
@@ -16231,11 +16378,11 @@ describe('AgentPanelRoot workflow binding', () => {
     vi.mocked(resolveAgentIdentity).mockReturnValue({
       state: ref<AgentIdentityState>({ status: 'pending' }),
       reset: vi.fn(),
-      stop: () => {}
+      stop: () => {},
     })
     makeTab('wf-42')
     const target = addTab('workflows/target.json', {
-      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'graph-target' })
+      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'graph-target' }),
     })
     useAgentWorkflowTabBindingStore().bind('wf-target', target.path)
     const messagesFor = (threadId: string, text: string): AgentMessages => [
@@ -16247,8 +16394,8 @@ describe('AgentPanelRoot workflow binding', () => {
         status: 'complete',
         turn_id: 'turn',
         workflow_id: 'wf-target',
-        content: { text }
-      }
+        content: { text },
+      },
     ]
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
       const url = String(input)
@@ -16260,7 +16407,7 @@ describe('AgentPanelRoot workflow binding', () => {
       if (url.includes('/workflows'))
         return json(200, {
           data: [{ id: 'wf-target', name: 'target' }],
-          pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+          pagination: { offset: 0, limit: 100, total: 1, has_more: false },
         })
       return json(
         200,
@@ -16268,14 +16415,14 @@ describe('AgentPanelRoot workflow binding', () => {
           agentThread({
             id: 'th-first',
             title: 'First chat',
-            last_message_at: '2026-09-01T00:00:00Z'
+            last_message_at: '2026-09-01T00:00:00Z',
           }),
           agentThread({
             id: 'th-second',
             title: 'Second chat',
-            last_message_at: '2026-08-01T00:00:00Z'
-          })
-        ])
+            last_message_at: '2026-08-01T00:00:00Z',
+          }),
+        ]),
       )
     })
     renderWithSelectedTarget()
@@ -16283,29 +16430,29 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.showChatHistory')
-      })
+        name: i18n.global.t('agent.showChatHistory'),
+      }),
     )
     await userEvent.click(await findRecentHistoryChat('First chat'))
     await screen.findAllByText('First request')
     await vi.waitFor(() =>
-      expect(useAgentChatHistoryStore().activeId).toBe('th-first')
+      expect(useAgentChatHistoryStore().activeId).toBe('th-first'),
     )
     await vi.waitFor(() =>
-      expect(docOpMinterDeps.current?.boundRootGraphId()).not.toBeNull()
+      expect(docOpMinterDeps.current?.boundRootGraphId()).not.toBeNull(),
     )
     expect(docOpMinterDeps.current?.isDocBound()).toBe(false)
     docOpMinterDeps.current?.onUnboundLocalIntent?.()
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.showChatHistory')
-      })
+        name: i18n.global.t('agent.showChatHistory'),
+      }),
     )
     await userEvent.click(await findRecentHistoryChat('Second chat'))
     await screen.findAllByText('Second request')
     await vi.waitFor(() =>
-      expect(useAgentChatHistoryStore().activeId).toBe('th-second')
+      expect(useAgentChatHistoryStore().activeId).toBe('th-second'),
     )
     expect(docOpMinterDeps.current?.boundRootGraphId()).toBeNull()
     expect(docOpMinterDeps.current?.isDocBound()).toBe(false)
@@ -16314,7 +16461,7 @@ describe('AgentPanelRoot workflow binding', () => {
   it('binds the session to the workflow a history thread restored, not only a reload', async () => {
     makeTab('wf-42')
     const old = addTab('workflows/old.json', {
-      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'graph-old' })
+      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'graph-old' }),
     })
     useAgentWorkflowTabBindingStore().bind('wf-old', old.path)
     const history: AgentMessages = [
@@ -16326,8 +16473,8 @@ describe('AgentPanelRoot workflow binding', () => {
         status: 'complete',
         turn_id: 'turn',
         workflow_id: 'wf-old',
-        content: { text: 'Historical prompt' }
-      }
+        content: { text: 'Historical prompt' },
+      },
     ]
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
       const url = String(input)
@@ -16336,7 +16483,7 @@ describe('AgentPanelRoot workflow binding', () => {
       if (url.includes('/workflows'))
         return json(200, {
           data: [{ id: 'wf-old', name: 'old' }],
-          pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+          pagination: { offset: 0, limit: 100, total: 1, has_more: false },
         })
       return json(
         200,
@@ -16344,9 +16491,9 @@ describe('AgentPanelRoot workflow binding', () => {
           agentThread({
             id: 'th-history',
             title: 'Earlier chat',
-            last_message_at: '2026-09-01T00:00:00Z'
-          })
-        ])
+            last_message_at: '2026-09-01T00:00:00Z',
+          }),
+        ]),
       )
     })
     renderWithSelectedTarget()
@@ -16354,17 +16501,17 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.showChatHistory')
-      })
+        name: i18n.global.t('agent.showChatHistory'),
+      }),
     )
     await userEvent.click(await findRecentHistoryChat('Earlier chat'))
     await screen.findAllByText('Historical prompt')
 
     await vi.waitFor(() =>
-      expect(useAgentPanelStore().selectedWorkflow?.path).toBe(old.path)
+      expect(useAgentPanelStore().selectedWorkflow?.path).toBe(old.path),
     )
     await vi.waitFor(() =>
-      expect(docOpMinterDeps.current?.isDocBound()).toBe(true)
+      expect(docOpMinterDeps.current?.isDocBound()).toBe(true),
     )
     expect(workflowStore.activeWorkflow?.path).toBe(old.path)
     expect(useToast().toasts).toHaveLength(0)
@@ -16380,8 +16527,8 @@ describe('AgentPanelRoot workflow binding', () => {
         role: 'user',
         status: 'complete',
         turn_id: 'turn',
-        content: { text: 'Earlier request' }
-      }
+        content: { text: 'Earlier request' },
+      },
     ]
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
       const url = String(input)
@@ -16390,7 +16537,7 @@ describe('AgentPanelRoot workflow binding', () => {
       if (url.includes('/workflows'))
         return json(200, {
           data: [],
-          pagination: { offset: 0, limit: 100, total: 0, has_more: false }
+          pagination: { offset: 0, limit: 100, total: 0, has_more: false },
         })
       return json(200, agentThreadList())
     })
@@ -16423,13 +16570,13 @@ describe('AgentPanelRoot workflow binding', () => {
               status: 'complete',
               turn_id: 'turn',
               workflow_id: restoredId,
-              content: { text: 'Restored prompt' }
-            }
+              content: { text: 'Restored prompt' },
+            },
           ])
         if (url.includes('/workflows'))
           return json(200, {
             data: [],
-            pagination: { offset: 0, limit: 100, total: 0, has_more: false }
+            pagination: { offset: 0, limit: 100, total: 0, has_more: false },
           })
         return json(200, agentThreadList())
       })
@@ -16440,7 +16587,7 @@ describe('AgentPanelRoot workflow binding', () => {
       expect(workflowStore.activeWorkflow).toEqual(current)
       expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
       expect(useToast().toasts).toHaveLength(0)
-    }
+    },
   )
 
   it('opens a history chat whose workflow the Cloud no longer lists and marks its target unavailable', async () => {
@@ -16449,33 +16596,33 @@ describe('AgentPanelRoot workflow binding', () => {
     renderWithSelectedTarget()
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.showChatHistory')
-      })
+        name: i18n.global.t('agent.showChatHistory'),
+      }),
     )
     await userEvent.click(await findRecentHistoryChat('Earlier chat'))
 
     await screen.findAllByText('Historical prompt')
     expect(
-      screen.getByText(i18n.global.t('agent.targetWorkflowUnavailable'))
+      screen.getByText(i18n.global.t('agent.targetWorkflowUnavailable')),
     ).toBeVisible()
     expect(useAgentPanelStore().selectedWorkflow).toBeNull()
     expect(useAgentChatHistoryStore().activeId).toBe('th-history')
     expect(
-      localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE))
+      localStorage.getItem(StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE)),
     ).toBe('th-history')
     expect(useToast().toasts).not.toContainEqual(
-      expect.objectContaining({ kind: 'warning' })
+      expect.objectContaining({ kind: 'warning' }),
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
     expect(
-      screen.queryByText(i18n.global.t('agent.targetWorkflowUnavailable'))
+      screen.queryByText(i18n.global.t('agent.targetWorkflowUnavailable')),
     ).not.toBeInTheDocument()
   })
 
   it('says the target workflow is no longer available after the user deletes it', async () => {
     const target = addTab('workflows/current.json', {
-      delete: vi.fn(async () => {})
+      delete: vi.fn(async () => {}),
     })
     workflowStore.activeWorkflow = target
     useAgentWorkflowTabBindingStore().bind('wf-42', target.path)
@@ -16487,14 +16634,14 @@ describe('AgentPanelRoot workflow binding', () => {
     await workflowStore.deleteWorkflow(target)
 
     expect(
-      await screen.findByText(i18n.global.t('agent.targetWorkflowUnavailable'))
+      await screen.findByText(i18n.global.t('agent.targetWorkflowUnavailable')),
     ).toBeVisible()
     expect(useAgentPanelStore().selectedWorkflow).toBeNull()
   })
 
   it('T1-21: disables sending on a gone-workflow chat and starts a new chat for the visible tab from the notice', async () => {
     const target = addTab('workflows/current.json', {
-      delete: vi.fn(async () => {})
+      delete: vi.fn(async () => {}),
     })
     workflowStore.activeWorkflow = target
     useAgentWorkflowTabBindingStore().bind('wf-42', target.path)
@@ -16509,7 +16656,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     const notice = await screen.findByRole('note')
     expect(notice).toHaveTextContent(
-      i18n.global.t('agent.targetWorkflowUnavailable')
+      i18n.global.t('agent.targetWorkflowUnavailable'),
     )
     const textbox = screen.getByRole('textbox')
     await userEvent.click(textbox)
@@ -16520,12 +16667,12 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await userEvent.click(
       within(notice).getByRole('button', {
-        name: i18n.global.t('agent.startNewChat')
-      })
+        name: i18n.global.t('agent.startNewChat'),
+      }),
     )
 
     expect(
-      screen.queryByText(i18n.global.t('agent.targetWorkflowUnavailable'))
+      screen.queryByText(i18n.global.t('agent.targetWorkflowUnavailable')),
     ).not.toBeInTheDocument()
     expect(useAgentPanelStore().selectedWorkflow?.path).toBe(other.path)
     expect(useAgentPanelStore().followsVisibleWorkflow).toBe(true)
@@ -16539,18 +16686,18 @@ describe('AgentPanelRoot workflow binding', () => {
       listing: 'omits the workflow',
       listingStatus: 200,
       notices: [
-        `${i18n.global.t('agent.targetWorkflowUnavailable')} ${i18n.global.t('agent.newChat')}`
+        `${i18n.global.t('agent.targetWorkflowUnavailable')} ${i18n.global.t('agent.newChat')}`,
       ],
       toasts: [],
-      current: 'th-history'
+      current: 'th-history',
     },
     {
       listing: 'fails',
       listingStatus: 500,
       notices: [],
       toasts: [i18n.global.t('agent.targetWorkflowOpenFailed')],
-      current: null
-    }
+      current: null,
+    },
   ])(
     'restores a stored chat on startup when the workflow listing $listing',
     async ({ listingStatus, notices, toasts, current }) => {
@@ -16558,7 +16705,7 @@ describe('AgentPanelRoot workflow binding', () => {
       useAgentConversationStore().setThreadId('th-history')
       localStorage.setItem(
         StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
-        'th-history'
+        'th-history',
       )
       stubHistoryWithWorkflowListing(listingStatus)
       render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -16567,18 +16714,18 @@ describe('AgentPanelRoot workflow binding', () => {
       await vi.waitFor(() => {
         expect(
           useToast().toasts.flatMap((toast) =>
-            toast.kind === 'warning' ? [toast.title] : []
-          )
+            toast.kind === 'warning' ? [toast.title] : [],
+          ),
         ).toEqual(toasts)
         expect(
           screen
             .queryAllByText(i18n.global.t('agent.targetWorkflowUnavailable'))
-            .map((notice) => notice.textContent.trim())
+            .map((notice) => notice.textContent.trim()),
         ).toEqual(notices)
       })
       expect(useAgentPanelStore().selectedWorkflow).toBeNull()
       expect(useAgentChatHistoryStore().activeId).toBe(current)
-    }
+    },
   )
 
   it('does not mark a stored chat Current when its messages fail to load on startup', async () => {
@@ -16586,7 +16733,7 @@ describe('AgentPanelRoot workflow binding', () => {
     makeTab('wf-42')
     localStorage.setItem(
       StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
-      'th-history'
+      'th-history',
     )
     vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
       const url = String(input)
@@ -16599,9 +16746,9 @@ describe('AgentPanelRoot workflow binding', () => {
             agentThread({
               id: 'th-history',
               title: 'Earlier chat',
-              last_message_at: '2026-09-01T00:00:00Z'
-            })
-          ])
+              last_message_at: '2026-09-01T00:00:00Z',
+            }),
+          ]),
         )
       return json(200, {})
     })
@@ -16613,14 +16760,14 @@ describe('AgentPanelRoot workflow binding', () => {
           error_class: 'history_load_failed',
           request_path: '/agent/threads/{threadId}/messages',
           request_status: 500,
-          request_error: 'AgentApiError'
-        })
-      )
+          request_error: 'AgentApiError',
+        }),
+      ),
     )
     expect(useAgentChatHistoryStore().activeId).toBeNull()
     expect(
       JSON.stringify(vi.mocked(telemetry.trackAgentError).mock.calls),
-      'the stored thread id does not ride along into the reported route'
+      'the stored thread id does not ride along into the reported route',
     ).not.toContain('th-history')
   })
 
@@ -16633,15 +16780,15 @@ describe('AgentPanelRoot workflow binding', () => {
     useAgentConversationStore().setThreadId('th-history')
     localStorage.setItem(
       StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
-      'th-history'
+      'th-history',
     )
     stubHistoryWithWorkflowListing(listing)
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     await screen.findAllByText('Historical prompt')
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.showChatHistory')
-      })
+        name: i18n.global.t('agent.showChatHistory'),
+      }),
     )
     await screen.findByRole('heading', { name: 'Chat history' })
 
@@ -16651,9 +16798,9 @@ describe('AgentPanelRoot workflow binding', () => {
       expect(useToast().toasts).toContainEqual(
         expect.objectContaining({
           kind: 'warning',
-          title: i18n.global.t('agent.targetWorkflowOpenFailed')
-        })
-      )
+          title: i18n.global.t('agent.targetWorkflowOpenFailed'),
+        }),
+      ),
     )
     expect(screen.queryByRole('alert')).toBeNull()
   })
@@ -16679,8 +16826,8 @@ describe('AgentPanelRoot workflow binding', () => {
               ...(outcome === 'missing-id'
                 ? {}
                 : { workflow_id: 'wf-history' }),
-              content: { text: 'Historical prompt' }
-            }
+              content: { text: 'Historical prompt' },
+            },
           ])
         if (url.includes('/agent/threads'))
           return json(
@@ -16689,50 +16836,50 @@ describe('AgentPanelRoot workflow binding', () => {
               agentThread({
                 id: 'th-history',
                 title: 'Earlier chat',
-                last_message_at: '2026-09-01T00:00:00Z'
-              })
-            ])
+                last_message_at: '2026-09-01T00:00:00Z',
+              }),
+            ]),
           )
         if (url.includes('/workflows'))
           return json(200, {
             data: [{ id: 'wf-history', name: 'history-target' }],
-            pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+            pagination: { offset: 0, limit: 100, total: 1, has_more: false },
           })
         return json(200, {})
       })
       if (outcome === 'false')
         vi.mocked(useWorkflowService()).openWorkflow.mockResolvedValueOnce(
-          false
+          false,
         )
       if (outcome === 'throw')
         vi.mocked(useWorkflowService()).openWorkflow.mockRejectedValueOnce(
-          new Error('unavailable')
+          new Error('unavailable'),
         )
       renderWithSelectedTarget()
       await userEvent.click(
         screen.getByRole('button', {
-          name: i18n.global.t('agent.showChatHistory')
-        })
+          name: i18n.global.t('agent.showChatHistory'),
+        }),
       )
       const recent = await recentHistory()
       await userEvent.click(
-        await within(recent).findByRole('button', { name: 'Earlier chat' })
+        await within(recent).findByRole('button', { name: 'Earlier chat' }),
       )
       if (outcome !== 'missing-id') {
         expect(await within(recent).findByRole('alert')).toHaveTextContent(
-          i18n.global.t('agent.historyOpenFailed')
+          i18n.global.t('agent.historyOpenFailed'),
         )
         expect(
-          screen.getByRole('heading', { name: 'Chat history' })
+          screen.getByRole('heading', { name: 'Chat history' }),
         ).toBeVisible()
         expect(screen.queryByText('Historical prompt')).not.toBeInTheDocument()
         expect(useToast().toasts).not.toContainEqual(
-          expect.objectContaining({ kind: 'warning' })
+          expect.objectContaining({ kind: 'warning' }),
         )
         expect(useAgentPanelStore().selectedWorkflow).toBeNull()
         expect(useAgentChatHistoryStore().activeId).toBeNull()
         await userEvent.click(
-          within(recent).getByRole('button', { name: 'Earlier chat' })
+          within(recent).getByRole('button', { name: 'Earlier chat' }),
         )
         await screen.findAllByText('Historical prompt')
         expect(useAgentPanelStore().selectedWorkflow?.path).toBe(other.path)
@@ -16745,7 +16892,7 @@ describe('AgentPanelRoot workflow binding', () => {
         await userEvent.paste('draft without target')
         expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
       }
-    }
+    },
   )
 
   it('retargets New Chat to the tab now on screen instead of the old chat target', async () => {
@@ -16756,7 +16903,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await sendFromComposer('start on current')
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await screen.findByRole('button', { name: 'Send' })
 
@@ -16764,7 +16911,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await nextTick()
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
     )
 
     expect(useAgentPanelStore().selectedWorkflow?.path).toBe(other.path)
@@ -16780,7 +16927,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await nextTick()
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
     )
 
     expect(useAgentPanelStore().selectedWorkflow).toBeNull()
@@ -16796,18 +16943,18 @@ describe('AgentPanelRoot workflow binding', () => {
     await sendFromComposer('start on current')
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await screen.findByRole('button', { name: 'Send' })
 
     const newTab = addTab('workflows/new-tab.json', {
-      isTemporary: true
+      isTemporary: true,
     })
     workflowStore.activeWorkflow = newTab
     await nextTick()
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
     )
 
     expect(useAgentPanelStore().selectedWorkflow?.path).toBe(newTab.path)
@@ -16815,10 +16962,10 @@ describe('AgentPanelRoot workflow binding', () => {
 
   it('keeps the selected Agent target when the visible graph tab changes after Send', async () => {
     const {
-      references: [other]
+      references: [other],
     } = setupWorkflowContext({
       targetId: 'wf-42',
-      references: [{ path: 'workflows/other.json', workflowId: 'wf-other' }]
+      references: [{ path: 'workflows/other.json', workflowId: 'wf-other' }],
     })
     const bodies = mockMessagesEndpoint('wf-42')
 
@@ -16826,7 +16973,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await sendFromComposer('start editing current')
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await screen.findByRole('button', { name: 'Send' })
 
@@ -16834,10 +16981,10 @@ describe('AgentPanelRoot workflow binding', () => {
     await nextTick()
 
     expect(useAgentPanelStore().selectedWorkflow?.path).toBe(
-      'workflows/current.json'
+      'workflows/current.json',
     )
     expect(screen.getByRole('note')).toHaveTextContent(
-      i18n.global.t('agent.viewingDifferentWorkflow')
+      i18n.global.t('agent.viewingDifferentWorkflow'),
     )
 
     await sendFromComposer('keep editing current')
@@ -16846,18 +16993,18 @@ describe('AgentPanelRoot workflow binding', () => {
 
       open_tabs: [
         { workflow_id: 'wf-42', name: 'current' },
-        { workflow_id: 'wf-other', name: 'other' }
+        { workflow_id: 'wf-other', name: 'other' },
       ],
-      workflow_references: []
+      workflow_references: [],
     })
   })
 
   it('hides the mismatch notice in history and restores it on return', async () => {
     const {
-      references: [other]
+      references: [other],
     } = setupWorkflowContext({
       targetId: 'wf-42',
-      references: [{ path: 'workflows/other.json', workflowId: 'wf-other' }]
+      references: [{ path: 'workflows/other.json', workflowId: 'wf-other' }],
     })
     mockMessagesEndpoint('wf-42')
 
@@ -16866,35 +17013,35 @@ describe('AgentPanelRoot workflow binding', () => {
     workflowStore.activeWorkflow = other
     await nextTick()
     expect(screen.getByRole('note')).toHaveTextContent(
-      i18n.global.t('agent.viewingDifferentWorkflow')
+      i18n.global.t('agent.viewingDifferentWorkflow'),
     )
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.showChatHistory')
-      })
+        name: i18n.global.t('agent.showChatHistory'),
+      }),
     )
     expect(
-      await screen.findByText(i18n.global.t('agent.historyEmpty'))
+      await screen.findByText(i18n.global.t('agent.historyEmpty')),
     ).toBeInTheDocument()
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.backToPreviousChat')
-      })
+        name: i18n.global.t('agent.backToPreviousChat'),
+      }),
     )
     expect(await screen.findByRole('note')).toHaveTextContent(
-      i18n.global.t('agent.viewingDifferentWorkflow')
+      i18n.global.t('agent.viewingDifferentWorkflow'),
     )
   })
 
   it('T1-18: renders no workflow selector chip while @ workflow references still attach and send', async () => {
     const {
-      references: [other]
+      references: [other],
     } = setupWorkflowContext({
       targetId: 'wf-42',
-      references: [{ path: 'workflows/other.json', workflowId: 'wf-other' }]
+      references: [{ path: 'workflows/other.json', workflowId: 'wf-other' }],
     })
     const bodies = mockMessagesEndpoint('wf-42')
 
@@ -16902,14 +17049,14 @@ describe('AgentPanelRoot workflow binding', () => {
 
     expect(screen.queryByRole('button', { name: 'Switch workflow' })).toBeNull()
     expect(
-      screen.queryByText('Select a workflow for agent to work in')
+      screen.queryByText('Select a workflow for agent to work in'),
     ).toBeNull()
 
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.paste('Use @')
     await userEvent.click(screen.getByRole('menuitem', { name: 'Workflows' }))
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: other.filename })
+      await screen.findByRole('menuitem', { name: other.filename }),
     )
     await userEvent.paste('for reference')
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
@@ -16917,7 +17064,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await vi.waitFor(() => expect(bodies).toHaveLength(1))
     expect(bodies[0]).toMatchObject({
       workflow_id: 'wf-42',
-      workflow_references: [{ workflow_id: 'wf-other', name: 'other' }]
+      workflow_references: [{ workflow_id: 'wf-other', name: 'other' }],
     })
   })
 
@@ -16934,7 +17081,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(screen.queryByRole('note')).toBeNull()
     expect(screen.queryByText(/The agent can now edit/i)).toBeNull()
     expect(
-      localStorage.getItem('Comfy.AgentPanel.runNoticeDismissed')
+      localStorage.getItem('Comfy.AgentPanel.runNoticeDismissed'),
     ).toBeNull()
   })
 
@@ -16950,12 +17097,12 @@ describe('AgentPanelRoot workflow binding', () => {
     workflowStore.activeWorkflow = addTab('workflows/elsewhere.json')
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await screen.findByRole('button', { name: 'Send' })
     expect(activity.editingPaths.size).toBe(0)
     expect(activity.unseenModifiedPaths.has('workflows/current.json')).toBe(
-      true
+      true,
     )
   })
 
@@ -16967,14 +17114,14 @@ describe('AgentPanelRoot workflow binding', () => {
 
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await screen.findByRole('button', { name: 'Send' })
 
     expect(
       useWorkflowTabActivityStore().unseenModifiedPaths.has(
-        'workflows/current.json'
-      )
+        'workflows/current.json',
+      ),
     ).toBe(false)
   })
 
@@ -17021,7 +17168,7 @@ describe('AgentPanelRoot workflow binding', () => {
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-new',
       name: 'Fresh',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.advanceTimersByTimeAsync(0)
     expect(activity.creatingTab).toBe(true)
@@ -17035,7 +17182,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await vi.advanceTimersByTimeAsync(1)
     expect(activity.creatingTab).toBe(false)
     expect(
-      workflowStore.getWorkflowByPath('workflows/Fresh.json')
+      workflowStore.getWorkflowByPath('workflows/Fresh.json'),
     ).not.toBeNull()
   })
 
@@ -17077,7 +17224,7 @@ describe('AgentPanelRoot workflow binding', () => {
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-new',
       name: 'Fresh',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     const activity = useWorkflowTabActivityStore()
     await vi.advanceTimersByTimeAsync(0)
@@ -17085,12 +17232,12 @@ describe('AgentPanelRoot workflow binding', () => {
 
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-42',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     resolveLookup?.(json(404, { error: 'none' }))
 
     await vi.waitFor(() =>
-      expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(bound)
+      expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(bound),
     )
     expect(activity.creatingTab).toBe(false)
     expect(workflowStore.getWorkflowByPath('workflows/Fresh.json')).toBeNull()
@@ -17128,11 +17275,11 @@ describe('AgentPanelRoot workflow binding', () => {
       status: 'success',
       duration_ms: 90,
       thread_id: 'th-1',
-      message_id: 'm-1'
+      message_id: 'm-1',
     })
 
     expect(
-      await screen.findByText(i18n.global.t('agent.working'))
+      await screen.findByText(i18n.global.t('agent.working')),
     ).toBeInTheDocument()
   })
 
@@ -17141,7 +17288,7 @@ describe('AgentPanelRoot workflow binding', () => {
     mockMessagesEndpoint('wf-42')
     const setCanvasSyncGate = vi.spyOn(
       useAgentConversationStore(),
-      'setCanvasSyncGate'
+      'setCanvasSyncGate',
     )
 
     await renderAndSend('add a node')
@@ -17166,22 +17313,22 @@ describe('AgentPanelRoot workflow binding', () => {
       status: 'success',
       duration_ms: 90,
       thread_id: 'th-1',
-      message_id: 'm-1'
+      message_id: 'm-1',
     })
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
 
     expect(
-      await screen.findByText(i18n.global.t('agent.canvasIsEmptyAfterTurn'))
+      await screen.findByText(i18n.global.t('agent.canvasIsEmptyAfterTurn')),
     ).toBeVisible()
 
     useAgentConversationStore().setThreadId('th-next')
     await nextTick()
 
     expect(
-      screen.queryByText(i18n.global.t('agent.canvasIsEmptyAfterTurn'))
+      screen.queryByText(i18n.global.t('agent.canvasIsEmptyAfterTurn')),
     ).not.toBeInTheDocument()
   })
 
@@ -17195,7 +17342,7 @@ describe('AgentPanelRoot workflow binding', () => {
         status,
         duration_ms: 90,
         thread_id: 'th-1',
-        message_id: 'm-1'
+        message_id: 'm-1',
       })
     })
   }
@@ -17206,16 +17353,16 @@ describe('AgentPanelRoot workflow binding', () => {
       name: 'an inspect then clear',
       tools: [
         ['print_workflow', 'success'],
-        ['clear_canvas', 'success']
-      ]
+        ['clear_canvas', 'success'],
+      ],
     },
     {
       name: 'an add then clear',
       tools: [
         ['add_node', 'success'],
-        ['clear_canvas', 'success']
-      ]
-    }
+        ['clear_canvas', 'success'],
+      ],
+    },
   ] satisfies { name: string; tools: ToolOutcomes }[])(
     'does not contradict an empty canvas after $name',
     async ({ tools }) => {
@@ -17226,18 +17373,18 @@ describe('AgentPanelRoot workflow binding', () => {
       reportTools(tools)
       dispatchApiEvent('agent_message_done', {
         message_id: 'm-1',
-        thread_id: 'th-1'
+        thread_id: 'th-1',
       })
 
       expect(
         await screen.findByRole('button', {
-          name: i18n.global.t('agent.workedForSeconds', { seconds: 1 })
-        })
+          name: i18n.global.t('agent.workedForSeconds', { seconds: 1 }),
+        }),
       ).toBeVisible()
       expect(
-        screen.queryByText(i18n.global.t('agent.canvasIsEmptyAfterTurn'))
+        screen.queryByText(i18n.global.t('agent.canvasIsEmptyAfterTurn')),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 
   it.for([
@@ -17245,24 +17392,24 @@ describe('AgentPanelRoot workflow binding', () => {
       name: 'content was added after a clear',
       tools: [
         ['clear_canvas', 'success'],
-        ['add_node', 'success']
-      ]
+        ['add_node', 'success'],
+      ],
     },
     {
       name: 'a clear after an add failed',
       tools: [
         ['add_node', 'success'],
-        ['clear_canvas', 'error']
-      ]
+        ['clear_canvas', 'error'],
+      ],
     },
     {
       name: 'nodes were added and one was deleted',
       tools: [
         ['add_node', 'success'],
         ['add_node', 'success'],
-        ['delete_node', 'success']
-      ]
-    }
+        ['delete_node', 'success'],
+      ],
+    },
   ] satisfies { name: string; tools: ToolOutcomes }[])(
     'flags an empty canvas when $name',
     async ({ tools }) => {
@@ -17273,13 +17420,13 @@ describe('AgentPanelRoot workflow binding', () => {
       reportTools(tools)
       dispatchApiEvent('agent_message_done', {
         message_id: 'm-1',
-        thread_id: 'th-1'
+        thread_id: 'th-1',
       })
 
       expect(
-        await screen.findByText(i18n.global.t('agent.canvasIsEmptyAfterTurn'))
+        await screen.findByText(i18n.global.t('agent.canvasIsEmptyAfterTurn')),
       ).toBeVisible()
-    }
+    },
   )
 
   it('registers an Agent run job only when its workflow resolves', async () => {
@@ -17297,7 +17444,7 @@ describe('AgentPanelRoot workflow binding', () => {
       job_id: 'job-unknown-workflow',
       job_workflow_id: 'wf-unknown',
       thread_id: 'th-1',
-      message_id: 'm-1'
+      message_id: 'm-1',
     })
 
     expect(registerJobOwner).not.toHaveBeenCalled()
@@ -17310,12 +17457,12 @@ describe('AgentPanelRoot workflow binding', () => {
       job_id: 'job-known-workflow',
       job_workflow_id: 'wf-42',
       thread_id: 'th-1',
-      message_id: 'm-1'
+      message_id: 'm-1',
     })
 
     expect(registerJobOwner).toHaveBeenCalledExactlyOnceWith(
       'job-known-workflow',
-      tab
+      tab,
     )
   })
 
@@ -17330,7 +17477,7 @@ describe('AgentPanelRoot workflow binding', () => {
       workflow_id: 'wf-42',
       ok: false,
       code: 'schema_version_mismatch',
-      message: 'Expected schema 2, found 1'
+      message: 'Expected schema 2, found 1',
     })
 
     expect(useToast().toasts).toContainEqual(
@@ -17338,8 +17485,8 @@ describe('AgentPanelRoot workflow binding', () => {
         kind: 'error',
         title: i18n.global.t('agent.workflowSyncFailedTitle'),
         description: `${i18n.global.t('agent.workflowSyncFailedDetail')} (Expected schema 2, found 1)`,
-        duration: Number.POSITIVE_INFINITY
-      })
+        duration: Number.POSITIVE_INFINITY,
+      }),
     )
   })
 
@@ -17350,7 +17497,7 @@ describe('AgentPanelRoot workflow binding', () => {
         workflow_id: 'wf-42',
         ok: false,
         code: 'too_large',
-        message: 'the document catch-up exceeds this protocol frame size'
+        message: 'the document catch-up exceeds this protocol frame size',
       })
       await vi.advanceTimersByTimeAsync(20_000)
     }
@@ -17359,7 +17506,7 @@ describe('AgentPanelRoot workflow binding', () => {
   it.for([
     { isOpen: true, panelScreen: 'chat', uiTreatment: 'inline_notice' },
     { isOpen: true, panelScreen: 'skills', uiTreatment: 'none' },
-    { isOpen: false, panelScreen: 'chat', uiTreatment: 'none' }
+    { isOpen: false, panelScreen: 'chat', uiTreatment: 'none' },
   ] as const)(
     'reports sync exhaustion as $uiTreatment on $panelScreen (panel open: $isOpen)',
     async ({ isOpen, panelScreen, uiTreatment }) => {
@@ -17386,9 +17533,9 @@ describe('AgentPanelRoot workflow binding', () => {
         turn_accepted: true,
         ui_treatment: uiTreatment,
         sync_error_code: 'retry_exhausted',
-        sync_refusal_code: 'too_large'
+        sync_refusal_code: 'too_large',
       })
-    }
+    },
   )
 
   it('reports a refused subscribe as a workflow sync failure with its code, never the host message', async () => {
@@ -17403,7 +17550,7 @@ describe('AgentPanelRoot workflow binding', () => {
       workflow_id: 'wf-42',
       ok: false,
       code: 'schema_version_mismatch',
-      message: 'Expected schema 4, found 5'
+      message: 'Expected schema 4, found 5',
     })
 
     expect(telemetry.trackAgentError).toHaveBeenCalledExactlyOnceWith({
@@ -17412,7 +17559,7 @@ describe('AgentPanelRoot workflow binding', () => {
       retryable: false,
       turn_accepted: true,
       ui_treatment: 'toast',
-      sync_error_code: 'schema_version_mismatch'
+      sync_error_code: 'schema_version_mismatch',
     })
   })
 
@@ -17428,12 +17575,12 @@ describe('AgentPanelRoot workflow binding', () => {
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-77',
       name: 'Video test',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.advanceTimersByTimeAsync(500)
 
     await vi.waitFor(() =>
-      expect([...activity.editingPaths]).toEqual(['workflows/Video test.json'])
+      expect([...activity.editingPaths]).toEqual(['workflows/Video test.json']),
     )
   })
 
@@ -17463,12 +17610,12 @@ describe('AgentPanelRoot workflow binding', () => {
 
     renderWithSelectedTarget()
     await vi.waitFor(() =>
-      expect([...activity.editingPaths]).toEqual(['workflows/current.json'])
+      expect([...activity.editingPaths]).toEqual(['workflows/current.json']),
     )
 
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.waitFor(() => expect(activity.editingPaths.size).toBe(0))
   })
@@ -17490,12 +17637,12 @@ describe('AgentPanelRoot workflow binding', () => {
     await renderAndSend('first message')
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await screen.findByRole('button', { name: 'Send' })
 
     const scratch = addTab('workflows/scratch.json', {
-      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'local-scratch' })
+      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'local-scratch' }),
     })
     workflowStore.activeWorkflow = scratch
     await sendFromComposer('second message')
@@ -17513,7 +17660,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(bodies[0]).toHaveProperty('workflow_id', 'wf-42')
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await screen.findByRole('button', { name: 'Send' })
     useAgentPanelStore().setWorkflowTarget(null)
@@ -17532,11 +17679,11 @@ describe('AgentPanelRoot workflow binding', () => {
     renderWithSelectedTarget()
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
     )
 
     expect(useAgentPanelStore().selectedWorkflow?.path).toBe(
-      'workflows/current.json'
+      'workflows/current.json',
     )
 
     await sendFromComposer('fresh chat')
@@ -17544,7 +17691,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(bodies[0]).toMatchObject({
       workflow_id: 'wf-42',
 
-      open_tabs: [{ workflow_id: 'wf-42', name: 'current' }]
+      open_tabs: [{ workflow_id: 'wf-42', name: 'current' }],
     })
   })
 
@@ -17576,12 +17723,12 @@ describe('AgentPanelRoot workflow binding', () => {
 
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.waitFor(() => expect(activity.editingPaths.size).toBe(0))
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
     )
     await sendFromComposer('detached turn')
 
@@ -17596,22 +17743,22 @@ describe('AgentPanelRoot workflow binding', () => {
 
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-42',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.waitFor(() =>
-      expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(tab)
+      expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(tab),
     )
     expect(useWorkflowService().saveWorkflowAs).not.toHaveBeenCalled()
     expect(
-      await screen.findByRole('button', { name: /^Open / })
+      await screen.findByRole('button', { name: /^Open / }),
     ).toBeInTheDocument()
 
     expect(app.loadGraphData).not.toHaveBeenCalled()
     await vi.waitFor(() =>
       expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
         workflow_id: 'wf-42',
-        target: 'active_tab_switch'
-      })
+        target: 'active_tab_switch',
+      }),
     )
   })
 
@@ -17625,11 +17772,11 @@ describe('AgentPanelRoot workflow binding', () => {
 
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-other',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
 
     await vi.waitFor(() =>
-      expect(useAgentPanelStore().selectedWorkflow?.path).toBe(other.path)
+      expect(useAgentPanelStore().selectedWorkflow?.path).toBe(other.path),
     )
   })
 
@@ -17642,14 +17789,14 @@ describe('AgentPanelRoot workflow binding', () => {
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-new',
       name: 'Fresh',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.advanceTimersByTimeAsync(500)
 
     await vi.waitFor(() =>
       expect(useAgentPanelStore().selectedWorkflow?.path).toBe(
-        'workflows/Fresh.json'
-      )
+        'workflows/Fresh.json',
+      ),
     )
   })
 
@@ -17669,16 +17816,16 @@ describe('AgentPanelRoot workflow binding', () => {
       prompt: 'Run it?',
       options: [
         { id: 'run', label: 'Run' },
-        { id: 'cancel', label: 'Cancel' }
+        { id: 'cancel', label: 'Cancel' },
       ],
       min_selections: 1,
       max_selections: 1,
-      allow_other: false
+      allow_other: false,
     })
     await userEvent.click(await screen.findByRole('button', { name: 'Other' }))
 
     await vi.waitFor(() =>
-      expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(other)
+      expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(other),
     )
     await settleFollow()
     expect(useAgentPanelStore().selectedWorkflow?.path).toBe(first.path)
@@ -17694,7 +17841,7 @@ describe('AgentPanelRoot workflow binding', () => {
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-new',
       name: 'Fresh',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.advanceTimersByTimeAsync(100)
     await user.click(screen.getByRole('button', { name: 'New chat' }))
@@ -17703,8 +17850,8 @@ describe('AgentPanelRoot workflow binding', () => {
     await vi.waitFor(() =>
       expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
         workflow_id: 'wf-new',
-        target: 'active_tab_open'
-      })
+        target: 'active_tab_open',
+      }),
     )
     expect(useAgentPanelStore().followsVisibleWorkflow).toBe(true)
   })
@@ -17719,11 +17866,11 @@ describe('AgentPanelRoot workflow binding', () => {
 
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-other',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
 
     await vi.waitFor(() =>
-      expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(other)
+      expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(other),
     )
     await settleFollow()
     expect(useAgentPanelStore().canRestoreWorkflow).toBe(true)
@@ -17738,7 +17885,7 @@ describe('AgentPanelRoot workflow binding', () => {
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-new',
       name: 'Fresh',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.advanceTimersByTimeAsync(100)
     useAgentPanelStore().beginWorkflowRestoration()
@@ -17747,8 +17894,8 @@ describe('AgentPanelRoot workflow binding', () => {
     await vi.waitFor(() =>
       expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
         workflow_id: 'wf-new',
-        target: 'active_tab_open'
-      })
+        target: 'active_tab_open',
+      }),
     )
     expect(useAgentConversationStore().threadId).toBe('th-1')
     expect(useAgentPanelStore().canRestoreWorkflow).toBe(true)
@@ -17762,25 +17909,25 @@ describe('AgentPanelRoot workflow binding', () => {
     vi.useFakeTimers()
     const applied = {
       workflow_id: 'wf-new',
-      target: 'active_tab_open'
+      target: 'active_tab_open',
     }
 
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-new',
       name: 'Fresh',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.advanceTimersByTimeAsync(100)
     expect(useTelemetry()!.trackAgentWorkflowApplied).not.toHaveBeenCalledWith(
-      applied
+      applied,
     )
     useAgentPanelStore().setWorkflowTarget(other)
     await vi.advanceTimersByTimeAsync(400)
 
     await vi.waitFor(() =>
       expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith(
-        applied
-      )
+        applied,
+      ),
     )
     expect(useAgentPanelStore().selectedWorkflow?.path).toBe(other.path)
   })
@@ -17795,7 +17942,7 @@ describe('AgentPanelRoot workflow binding', () => {
     dispatchApiEvent('agent_active_tab', { workflow_id: 'wf-other' })
 
     await vi.waitFor(() =>
-      expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(other)
+      expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(other),
     )
     await settleFollow()
     expect(useAgentPanelStore().selectedWorkflow?.path).toBe(first.path)
@@ -17809,7 +17956,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await renderAndSend('work here')
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await screen.findByRole('button', { name: 'Send' })
     vi.useFakeTimers()
@@ -17817,7 +17964,7 @@ describe('AgentPanelRoot workflow binding', () => {
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-new',
       name: 'Fresh',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.advanceTimersByTimeAsync(100)
     await activateTabAsUser(other)
@@ -17826,8 +17973,8 @@ describe('AgentPanelRoot workflow binding', () => {
     await vi.waitFor(() =>
       expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
         workflow_id: 'wf-new',
-        target: 'active_tab_open'
-      })
+        target: 'active_tab_open',
+      }),
     )
     expect(useAgentConversationStore().threadId).toBeNull()
     expect(useAgentPanelStore().followsVisibleWorkflow).toBe(true)
@@ -17842,16 +17989,16 @@ describe('AgentPanelRoot workflow binding', () => {
 
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-42',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
 
     await vi.waitFor(() =>
       expect(telemetry.trackAgentError).toHaveBeenCalledWith(
         expect.objectContaining({
           error_class: 'workflow_open_failed',
-          ui_treatment: 'toast'
-        })
-      )
+          ui_treatment: 'toast',
+        }),
+      ),
     )
     expect(useTelemetry()!.trackAgentWorkflowApplied).not.toHaveBeenCalled()
   })
@@ -17865,19 +18012,19 @@ describe('AgentPanelRoot workflow binding', () => {
         [staleWorkflowId]: {
           tabPath: defaultPath,
           graphId: '3d4d7f1e-3c8b-4a0a-9a3c-1d2e3f4a5b6c',
-          confirmedAt: Date.now()
-        }
-      })
+          confirmedAt: Date.now(),
+        },
+      }),
     )
     localStorage.setItem(
       StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
-      'th-stale'
+      'th-stale',
     )
     const fresh = addTab(defaultPath, {
       isTemporary: true,
       activeState: fromPartial<ComfyWorkflowJSON>({
-        id: '5c1c3a7e-2a44-4c8e-9a44-0f1e2d3c4b5a'
-      })
+        id: '5c1c3a7e-2a44-4c8e-9a44-0f1e2d3c4b5a',
+      }),
     })
     workflowStore.activeWorkflow = fresh
     const history: AgentMessages = [
@@ -17889,8 +18036,8 @@ describe('AgentPanelRoot workflow binding', () => {
         status: 'complete',
         turn_id: 'turn',
         workflow_id: staleWorkflowId,
-        content: { text: 'Earlier request' }
-      }
+        content: { text: 'Earlier request' },
+      },
     ]
     const bodies: unknown[] = []
     vi.mocked(fetch).mockImplementation(
@@ -17905,29 +18052,29 @@ describe('AgentPanelRoot workflow binding', () => {
         if (url.includes('/workflows'))
           return json(200, {
             data: [],
-            pagination: { offset: 0, limit: 100, total: 0, has_more: false }
+            pagination: { offset: 0, limit: 100, total: 0, has_more: false },
           })
         return json(200, agentThreadList())
-      }
+      },
     )
 
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     await vi.waitFor(() =>
-      expect(useAgentPanelStore().canRestoreWorkflow).toBe(false)
+      expect(useAgentPanelStore().canRestoreWorkflow).toBe(false),
     )
 
     expect(useAgentPanelStore().selectedWorkflow).toBeNull()
     expect(
-      useAgentWorkflowTabBindingStore().tabPathFor(staleWorkflowId)
+      useAgentWorkflowTabBindingStore().tabPathFor(staleWorkflowId),
     ).toBeUndefined()
     expect(
-      useAgentWorkflowTabBindingStore().workflowIdFor(defaultPath)
+      useAgentWorkflowTabBindingStore().workflowIdFor(defaultPath),
     ).toBeUndefined()
 
     await userEvent.click(
       await screen.findByRole('button', {
-        name: i18n.global.t('agent.startNewChat')
-      })
+        name: i18n.global.t('agent.startNewChat'),
+      }),
     )
     await sendFromComposer('continue here')
 
@@ -17957,24 +18104,24 @@ describe('AgentPanelRoot workflow binding', () => {
         agentThread({
           id: 'th-1',
           title: 'build a duck',
-          last_message_at: '2026-07-07T10:00:00Z'
-        })
-      ]
+          last_message_at: '2026-07-07T10:00:00Z',
+        }),
+      ],
     )
     await renderAndSend('work here')
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
       thread_id: 'th-1',
-      usage: null
+      usage: null,
     })
     await screen.findByRole('button', { name: 'Send' })
     telemetry.trackAgentThreadStarted.mockClear()
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.chatOptions') })
+      screen.getByRole('button', { name: i18n.global.t('agent.chatOptions') }),
     )
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: i18n.global.t('g.delete') })
+      await screen.findByRole('menuitem', { name: i18n.global.t('g.delete') }),
     )
     expect(telemetry.trackAgentThreadStarted).not.toHaveBeenCalled()
 
@@ -17982,8 +18129,8 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await vi.waitFor(() =>
       expect(telemetry.trackAgentThreadStarted).toHaveBeenCalledExactlyOnceWith(
-        { source: 'history_delete' }
-      )
+        { source: 'history_delete' },
+      ),
     )
   })
 
@@ -17997,19 +18144,19 @@ describe('AgentPanelRoot workflow binding', () => {
     await vi.waitFor(
       () =>
         expect(
-          useAgentWorkflowTabBindingStore().tabPathFor('wf-imported')
+          useAgentWorkflowTabBindingStore().tabPathFor('wf-imported'),
         ).toBeDefined(),
-      { timeout: 3000 }
+      { timeout: 3000 },
     )
     expect(mint).toHaveBeenCalledOnce()
     const opened = useAgentWorkflowTabBindingStore().tabPathFor('wf-imported')
     expect(opened).not.toBe(current.path)
     expect(useAgentWorkflowTabBindingStore().workflowIdFor(current.path)).toBe(
-      'wf-42'
+      'wf-42',
     )
     expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
       workflow_id: 'wf-imported',
-      target: 'active_tab_open'
+      target: 'active_tab_open',
     })
   })
 
@@ -18021,25 +18168,25 @@ describe('AgentPanelRoot workflow binding', () => {
       async (workflow, path) => {
         await workflowStore.renameWorkflow(workflow, path)
         return true
-      }
+      },
     )
 
     await renderAndSend('edit the attached workflow')
     await vi.waitFor(
       () => expect(bindings.tabPathFor('wf-imported')).toBeDefined(),
-      { timeout: 3000 }
+      { timeout: 3000 },
     )
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-imported',
       name: 'portrait-workflow',
       thread_id: 'th-1',
-      message_id: 'm-1'
+      message_id: 'm-1',
     })
 
     await vi.waitFor(() =>
       expect(bindings.tabPathFor('wf-imported')).toBe(
-        'workflows/portrait-workflow.json'
-      )
+        'workflows/portrait-workflow.json',
+      ),
     )
   })
 
@@ -18050,7 +18197,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await renderAndSend('edit the attached workflow')
     await vi.waitFor(
       () => expect(bindings.tabPathFor('wf-imported')).toBeDefined(),
-      { timeout: 3000 }
+      { timeout: 3000 },
     )
     const path = bindings.tabPathFor('wf-imported')!
     return { bindings, path, tab: workflowStore.getWorkflowByPath(path)! }
@@ -18061,7 +18208,7 @@ describe('AgentPanelRoot workflow binding', () => {
       workflow_id: 'wf-imported',
       name: 'portrait-workflow',
       thread_id: 'th-1',
-      message_id: 'm-1'
+      message_id: 'm-1',
     })
   }
 
@@ -18069,8 +18216,8 @@ describe('AgentPanelRoot workflow binding', () => {
     return vi.waitFor(() =>
       expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
         workflow_id: 'wf-imported',
-        target: 'active_tab_switch'
-      })
+        target: 'active_tab_switch',
+      }),
     )
   }
 
@@ -18088,7 +18235,7 @@ describe('AgentPanelRoot workflow binding', () => {
   it('still shows the result tab when naming it fails', async () => {
     const { bindings, path } = await openUnnamedResultTab()
     vi.mocked(useWorkflowService().renameWorkflow).mockRejectedValueOnce(
-      new Error('move failed')
+      new Error('move failed'),
     )
 
     announceResultTabName()
@@ -18116,15 +18263,15 @@ describe('AgentPanelRoot workflow binding', () => {
         return json(202, {
           thread_id: `th-${post}`,
           message_id: `m-${post}`,
-          workflow_id: `wf-imported-${post}`
+          workflow_id: `wf-imported-${post}`,
         })
-      }
+      },
     )
     renderWithSelectedTarget()
     agentSocket.open()
     await sendFromComposer('edit the first attachment')
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
     )
     return { releaseFirstAck, current }
   }
@@ -18136,7 +18283,7 @@ describe('AgentPanelRoot workflow binding', () => {
           JSON.parse(String(frame)) as {
             type: string
             data: { workflow_id?: unknown }
-          }
+          },
       )
       .filter(({ type }) => type === 'doc_subscribe')
       .map(({ data }) => data.workflow_id)
@@ -18151,18 +18298,18 @@ describe('AgentPanelRoot workflow binding', () => {
       () =>
         expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
           workflow_id: 'wf-imported-1',
-          target: 'active_tab_open'
+          target: 'active_tab_open',
         }),
-      { timeout: 3000 }
+      { timeout: 3000 },
     )
     await settleFollow()
     expect(workflowStore.activeWorkflow?.path).toBe(current.path)
     expect(
-      workflowStore.openWorkflows.map((workflow) => workflow.path)
+      workflowStore.openWorkflows.map((workflow) => workflow.path),
     ).toContain(useAgentWorkflowTabBindingStore().tabPathFor('wf-imported-1'))
     expect(subscribedDocumentIds()).not.toContain('wf-imported-1')
     expect(useTelemetry()!.trackAgentWorkflowBound).not.toHaveBeenCalledWith(
-      expect.objectContaining({ workflow_id: 'wf-imported-1' })
+      expect.objectContaining({ workflow_id: 'wf-imported-1' }),
     )
   })
 
@@ -18172,11 +18319,11 @@ describe('AgentPanelRoot workflow binding', () => {
     const bindings = useAgentWorkflowTabBindingStore()
     await vi.waitFor(
       () => expect(bindings.tabPathFor('wf-imported-1')).toBeDefined(),
-      { timeout: 3000 }
+      { timeout: 3000 },
     )
     await settleFollow()
     const tab = workflowStore.getWorkflowByPath(
-      bindings.tabPathFor('wf-imported-1')!
+      bindings.tabPathFor('wf-imported-1')!,
     )!
 
     await useWorkflowService().openWorkflow(tab)
@@ -18210,11 +18357,11 @@ describe('AgentPanelRoot workflow binding', () => {
     const releaseOpen = holdNextOpen()
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-new',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
     )
     releaseOpen()
 
@@ -18222,9 +18369,9 @@ describe('AgentPanelRoot workflow binding', () => {
       () =>
         expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
           workflow_id: 'wf-new',
-          target: 'active_tab_open'
+          target: 'active_tab_open',
         }),
-      { timeout: 3000 }
+      { timeout: 3000 },
     )
     await settleFollow()
     expect(subscribedDocumentIds()).not.toContain('wf-new')
@@ -18235,7 +18382,7 @@ describe('AgentPanelRoot workflow binding', () => {
     const releaseOpen = holdNextOpen()
     await sendFromComposer('edit the second attachment')
     await vi.waitFor(() =>
-      expect(useAgentConversationStore().activeTurnId).toBe('m-2')
+      expect(useAgentConversationStore().activeTurnId).toBe('m-2'),
     )
 
     releaseFirstAck()
@@ -18248,7 +18395,7 @@ describe('AgentPanelRoot workflow binding', () => {
         expect(bindings.tabPathFor('wf-imported-2')).toBeDefined()
         expect(bindings.tabPathFor('wf-imported-1')).toBeDefined()
       },
-      { timeout: 4000 }
+      { timeout: 4000 },
     )
     await settleFollow()
     expect(subscribedDocumentIds()).not.toContain('wf-imported-1')
@@ -18267,11 +18414,11 @@ describe('AgentPanelRoot workflow binding', () => {
       await vi.waitFor(
         () =>
           expect(
-            useAgentWorkflowTabBindingStore().tabPathFor('wf-imported-1')
+            useAgentWorkflowTabBindingStore().tabPathFor('wf-imported-1'),
           ).toBeDefined(),
-        { timeout: 3000 }
+        { timeout: 3000 },
       )
-    }
+    },
   )
 
   it('leaves the session on a later turn that was accepted while an earlier result was opening', async () => {
@@ -18285,9 +18432,9 @@ describe('AgentPanelRoot workflow binding', () => {
         return json(202, {
           thread_id: 'th-1',
           message_id: `m-${post}`,
-          workflow_id: post === 1 ? 'wf-imported' : 'wf-42'
+          workflow_id: post === 1 ? 'wf-imported' : 'wf-42',
         })
-      }
+      },
     )
     const releaseOpen = holdNextOpen()
     renderWithSelectedTarget()
@@ -18295,29 +18442,29 @@ describe('AgentPanelRoot workflow binding', () => {
     await sendFromComposer('edit the attached workflow')
     await vi.waitFor(
       () => expect(useWorkflowService().openWorkflow).toHaveBeenCalled(),
-      { timeout: 3000 }
+      { timeout: 3000 },
     )
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
       thread_id: 'th-1',
-      usage: null
+      usage: null,
     })
     await screen.findByRole('button', { name: 'Send' })
     await sendFromComposer('now edit the current one')
     await vi.waitFor(() =>
-      expect(useAgentConversationStore().activeTurnId).toBe('m-2')
+      expect(useAgentConversationStore().activeTurnId).toBe('m-2'),
     )
 
     releaseOpen()
 
     await vi.waitFor(() =>
       expect(
-        useAgentWorkflowTabBindingStore().tabPathFor('wf-imported')
-      ).toBeDefined()
+        useAgentWorkflowTabBindingStore().tabPathFor('wf-imported'),
+      ).toBeDefined(),
     )
     await settleFollow()
     expect(useTelemetry()!.trackAgentWorkflowBound).not.toHaveBeenCalledWith(
-      expect.objectContaining({ workflow_id: 'wf-imported' })
+      expect.objectContaining({ workflow_id: 'wf-imported' }),
     )
     expect(subscribedDocumentIds().at(-1)).not.toBe('wf-imported')
   })
@@ -18330,7 +18477,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await renderAndSend('work here')
     await vi.waitFor(() =>
-      expect(useAgentConversationStore().activeTurnId).toBe('m-1')
+      expect(useAgentConversationStore().activeTurnId).toBe('m-1'),
     )
     await vi.advanceTimersByTimeAsync(1000)
 
@@ -18350,12 +18497,12 @@ describe('AgentPanelRoot workflow binding', () => {
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-77',
       name: 'Video test',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.advanceTimersByTimeAsync(500)
 
     await vi.waitFor(() =>
-      expect(useWorkflowService().openWorkflow).toHaveBeenCalled()
+      expect(useWorkflowService().openWorkflow).toHaveBeenCalled(),
     )
     const minted = workflowStore.getWorkflowByPath('workflows/Video test.json')
     expect(mint).toHaveBeenCalledOnce()
@@ -18363,22 +18510,22 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(JSON.parse(minted?.originalContent ?? 'null')).toMatchObject({
       nodes: [],
       links: [],
-      extra: { ds: { offset: [0, 0], scale: 1 } }
+      extra: { ds: { offset: [0, 0], scale: 1 } },
     })
     expect(useWorkflowService().saveWorkflowAs).not.toHaveBeenCalled()
     expect(app.loadGraphData).not.toHaveBeenCalled()
     expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-77')).toBe(
-      'workflows/Video test.json'
+      'workflows/Video test.json',
     )
     expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
       workflow_id: 'wf-77',
-      target: 'active_tab_open'
+      target: 'active_tab_open',
     })
     expect(telemetry.trackAgentWorkflowBound).toHaveBeenCalledExactlyOnceWith({
       thread_id: 'th-1',
       workflow_id: 'wf-77',
       prev_workflow_id: 'wf-42',
-      bind_source: 'active_tab'
+      bind_source: 'active_tab',
     })
   })
   it.for(['saved', 'new'] as const)(
@@ -18388,7 +18535,7 @@ describe('AgentPanelRoot workflow binding', () => {
       if (kind === 'saved') addTab('workflows/Other.json')
       mockMessagesEndpoint(
         'wf-42',
-        kind === 'saved' ? [{ id: 'wf-other', name: 'Other' }] : []
+        kind === 'saved' ? [{ id: 'wf-other', name: 'Other' }] : [],
       )
       await renderAndSend('work here')
       vi.mocked(useWorkflowService()).openWorkflow.mockResolvedValueOnce(false)
@@ -18398,7 +18545,7 @@ describe('AgentPanelRoot workflow binding', () => {
       dispatchApiEvent('agent_active_tab', {
         workflow_id: 'wf-other',
         name: 'Other',
-        thread_id: 'th-1'
+        thread_id: 'th-1',
       })
       await vi.advanceTimersByTimeAsync(500)
 
@@ -18406,24 +18553,24 @@ describe('AgentPanelRoot workflow binding', () => {
         expect(useToast().toasts).toContainEqual(
           expect.objectContaining({
             kind: 'warning',
-            title: i18n.global.t('agent.targetNavigationUnavailable')
-          })
-        )
+            title: i18n.global.t('agent.targetNavigationUnavailable'),
+          }),
+        ),
       )
       expect(workflowStore.activeWorkflow).toEqual(current)
       expect(useAgentPanelStore().selectedWorkflow).toEqual(current)
       expect(
-        useAgentWorkflowTabBindingStore().tabPathFor('wf-other')
+        useAgentWorkflowTabBindingStore().tabPathFor('wf-other'),
       ).toBeUndefined()
       expect(useTelemetry()!.trackAgentWorkflowApplied).not.toHaveBeenCalled()
       expect([...useWorkflowTabActivityStore().editingPaths]).toEqual([
-        current.path
+        current.path,
       ])
       expect(useWorkflowTabActivityStore().creatingTab).toBe(false)
       expect(
-        Boolean(workflowStore.getWorkflowByPath('workflows/Other.json'))
+        Boolean(workflowStore.getWorkflowByPath('workflows/Other.json')),
       ).toBe(kind === 'saved')
-    }
+    },
   )
 
   it('drops an activation unmounted during the tab creation delay', async () => {
@@ -18437,7 +18584,7 @@ describe('AgentPanelRoot workflow binding', () => {
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-late',
       name: 'Late',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.advanceTimersByTimeAsync(0)
     expect(useWorkflowTabActivityStore().creatingTab).toBe(true)
@@ -18448,7 +18595,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(workflowStore.getWorkflowByPath('workflows/Late.json')).toBeNull()
     expect(workflowStore.activeWorkflow).toEqual(current)
     expect(
-      useAgentWorkflowTabBindingStore().tabPathFor('wf-late')
+      useAgentWorkflowTabBindingStore().tabPathFor('wf-late'),
     ).toBeUndefined()
     expect(useTelemetry()!.trackAgentWorkflowApplied).not.toHaveBeenCalled()
     expect(useWorkflowTabActivityStore().creatingTab).toBe(false)
@@ -18461,7 +18608,7 @@ describe('AgentPanelRoot workflow binding', () => {
       if (kind === 'saved') addTab('workflows/Late.json')
       mockMessagesEndpoint(
         'wf-42',
-        kind === 'saved' ? [{ id: 'wf-late', name: 'Late' }] : []
+        kind === 'saved' ? [{ id: 'wf-late', name: 'Late' }] : [],
       )
       const { unmount } = renderWithSelectedTarget()
       await sendFromComposer('work here')
@@ -18476,13 +18623,13 @@ describe('AgentPanelRoot workflow binding', () => {
           const known = workflowStore.getWorkflowByPath(tab.path)
           if (opened && known) workflowStore.activeWorkflow = await known.load()
           return opened
-        }
+        },
       )
 
       dispatchApiEvent('agent_active_tab', {
         workflow_id: 'wf-late',
         name: 'Late',
-        thread_id: 'th-1'
+        thread_id: 'th-1',
       })
       await vi.advanceTimersByTimeAsync(500)
       expect(finishOpen).toBeDefined()
@@ -18491,15 +18638,15 @@ describe('AgentPanelRoot workflow binding', () => {
       await vi.advanceTimersByTimeAsync(0)
 
       expect(
-        useAgentWorkflowTabBindingStore().tabPathFor('wf-late')
+        useAgentWorkflowTabBindingStore().tabPathFor('wf-late'),
       ).toBeUndefined()
       expect(useTelemetry()!.trackAgentWorkflowApplied).not.toHaveBeenCalled()
       expect(useWorkflowTabActivityStore().editingPaths.size).toBe(0)
       if (kind === 'new') expect(workflowStore.activeWorkflow).toEqual(current)
       expect(
-        Boolean(workflowStore.getWorkflowByPath('workflows/Late.json'))
+        Boolean(workflowStore.getWorkflowByPath('workflows/Late.json')),
       ).toBe(kind === 'saved')
-    }
+    },
   )
 
   it('drops queued activations when an in-flight open outlives the panel', async () => {
@@ -18514,30 +18661,30 @@ describe('AgentPanelRoot workflow binding', () => {
       () =>
         new Promise<boolean>((resolve) => {
           finishOpen = resolve
-        })
+        }),
     )
 
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-42',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.advanceTimersByTimeAsync(0)
     expect(finishOpen).toBeDefined()
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-queued',
       name: 'Queued',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     unmount()
     finishOpen?.(true)
     await vi.advanceTimersByTimeAsync(500)
 
     expect(useWorkflowService().openWorkflow).toHaveBeenCalledExactlyOnceWith(
-      current
+      current,
     )
     expect(workflowStore.getWorkflowByPath('workflows/Queued.json')).toBeNull()
     expect(
-      useAgentWorkflowTabBindingStore().tabPathFor('wf-queued')
+      useAgentWorkflowTabBindingStore().tabPathFor('wf-queued'),
     ).toBeUndefined()
     expect(useTelemetry()!.trackAgentWorkflowApplied).not.toHaveBeenCalled()
     expect(useWorkflowTabActivityStore().creatingTab).toBe(false)
@@ -18553,25 +18700,25 @@ describe('AgentPanelRoot workflow binding', () => {
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-88',
       name: 'a/b',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.advanceTimersByTimeAsync(500)
     await vi.waitFor(() =>
       expect(
-        workflowStore.getWorkflowByPath('workflows/a-b.json')
-      ).not.toBeNull()
+        workflowStore.getWorkflowByPath('workflows/a-b.json'),
+      ).not.toBeNull(),
     )
 
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-89',
       name: '  ',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.advanceTimersByTimeAsync(500)
     await vi.waitFor(() =>
       expect(
-        workflowStore.getWorkflowByPath('workflows/Unsaved Workflow.json')
-      ).not.toBeNull()
+        workflowStore.getWorkflowByPath('workflows/Unsaved Workflow.json'),
+      ).not.toBeNull(),
     )
   })
 
@@ -18587,25 +18734,25 @@ describe('AgentPanelRoot workflow binding', () => {
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-77',
       name: 'Video test',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.advanceTimersByTimeAsync(500)
 
     await vi.waitFor(() =>
       expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
-        expect.objectContaining({ path: 'workflows/Video test.json' })
-      )
+        expect.objectContaining({ path: 'workflows/Video test.json' }),
+      ),
     )
     await vi.waitFor(() =>
       expect(
-        workflowStore.getWorkflowByPath('workflows/Video test.json')
-      ).toBeNull()
+        workflowStore.getWorkflowByPath('workflows/Video test.json'),
+      ).toBeNull(),
     )
     expect(telemetry.trackAgentError).toHaveBeenCalledWith(
       expect.objectContaining({
         error_class: 'workflow_open_failed',
-        ui_treatment: 'toast'
-      })
+        ui_treatment: 'toast',
+      }),
     )
   })
 
@@ -18616,29 +18763,29 @@ describe('AgentPanelRoot workflow binding', () => {
     await renderAndSend('work here')
     telemetry.trackAgentError.mockClear()
     vi.mocked(useWorkflowService()).openWorkflow.mockRejectedValueOnce(
-      new Error('open boom')
+      new Error('open boom'),
     )
     vi.useFakeTimers()
 
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-77',
       name: 'Video test',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.advanceTimersByTimeAsync(500)
 
     await vi.waitFor(() =>
       expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
-        expect.objectContaining({ path: 'workflows/Video test.json' })
-      )
+        expect.objectContaining({ path: 'workflows/Video test.json' }),
+      ),
     )
     await vi.waitFor(() =>
       expect(
-        workflowStore.getWorkflowByPath('workflows/Video test.json')
-      ).toBeNull()
+        workflowStore.getWorkflowByPath('workflows/Video test.json'),
+      ).toBeNull(),
     )
     expect(
-      useAgentWorkflowTabBindingStore().tabPathFor('wf-77')
+      useAgentWorkflowTabBindingStore().tabPathFor('wf-77'),
     ).toBeUndefined()
     expect(useTelemetry()!.trackAgentWorkflowApplied).not.toHaveBeenCalled()
     expect(telemetry.trackAgentError).toHaveBeenCalledWith(
@@ -18647,8 +18794,8 @@ describe('AgentPanelRoot workflow binding', () => {
         failure_stage: 'post_acceptance',
         retryable: false,
         turn_accepted: true,
-        ui_treatment: 'error_overlay'
-      })
+        ui_treatment: 'error_overlay',
+      }),
     )
   })
 
@@ -18662,13 +18809,13 @@ describe('AgentPanelRoot workflow binding', () => {
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-95',
       name: ' .hidden',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.advanceTimersByTimeAsync(500)
     await vi.waitFor(() =>
       expect(
-        workflowStore.getWorkflowByPath('workflows/hidden.json')
-      ).not.toBeNull()
+        workflowStore.getWorkflowByPath('workflows/hidden.json'),
+      ).not.toBeNull(),
     )
   })
 
@@ -18681,40 +18828,40 @@ describe('AgentPanelRoot workflow binding', () => {
 
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-a',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.advanceTimersByTimeAsync(500)
     await vi.waitFor(() =>
       expect(
-        workflowStore.getWorkflowByPath('workflows/Unsaved Workflow.json')
-      ).not.toBeNull()
+        workflowStore.getWorkflowByPath('workflows/Unsaved Workflow.json'),
+      ).not.toBeNull(),
     )
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-b',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.advanceTimersByTimeAsync(500)
     await vi.waitFor(() =>
       expect(
-        workflowStore.getWorkflowByPath('workflows/Unsaved Workflow (2).json')
-      ).not.toBeNull()
+        workflowStore.getWorkflowByPath('workflows/Unsaved Workflow (2).json'),
+      ).not.toBeNull(),
     )
     expect(useWorkflowService().saveWorkflowAs).not.toHaveBeenCalled()
 
     const activity = useWorkflowTabActivityStore()
     await vi.waitFor(() =>
       expect([...activity.editingPaths]).toEqual([
-        'workflows/Unsaved Workflow (2).json'
-      ])
+        'workflows/Unsaved Workflow (2).json',
+      ]),
     )
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-a',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.waitFor(() =>
       expect([...activity.editingPaths]).toEqual([
-        'workflows/Unsaved Workflow.json'
-      ])
+        'workflows/Unsaved Workflow.json',
+      ]),
     )
   })
 
@@ -18732,7 +18879,7 @@ describe('AgentPanelRoot workflow binding', () => {
         const known = workflowStore.getWorkflowByPath(slow.path)
         if (known) workflowStore.activeWorkflow = await known.load()
         return true
-      }
+      },
     )
 
     await renderAndSend('work here')
@@ -18740,27 +18887,27 @@ describe('AgentPanelRoot workflow binding', () => {
 
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-42',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.advanceTimersByTimeAsync(0)
     expect(resolveSlowOpen).toBeDefined()
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-quick',
       name: 'Quick tab',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
 
     await vi.advanceTimersByTimeAsync(0)
     expect(useWorkflowService().openWorkflow).toHaveBeenCalledTimes(1)
     expect(
-      workflowStore.getWorkflowByPath('workflows/Quick tab.json')
+      workflowStore.getWorkflowByPath('workflows/Quick tab.json'),
     ).toBeNull()
     resolveSlowOpen?.()
     await vi.advanceTimersByTimeAsync(500)
     await vi.waitFor(() =>
       expect(
-        workflowStore.getWorkflowByPath('workflows/Quick tab.json')
-      ).not.toBeNull()
+        workflowStore.getWorkflowByPath('workflows/Quick tab.json'),
+      ).not.toBeNull(),
     )
     await vi.advanceTimersByTimeAsync(0)
 
@@ -18780,40 +18927,40 @@ describe('AgentPanelRoot workflow binding', () => {
       () =>
         new Promise<boolean>((resolve) => {
           releaseSlowOpen = () => resolve(true)
-        })
+        }),
     )
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-slow',
       name: 'Slow tab',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.advanceTimersByTimeAsync(500)
     expect(releaseSlowOpen).toBeDefined()
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-fast',
       name: 'Fast tab',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     releaseSlowOpen?.()
     await vi.advanceTimersByTimeAsync(500)
 
     await vi.waitFor(() =>
       expect(
-        workflowStore.getWorkflowByPath('workflows/Fast tab.json')
-      ).not.toBeNull()
+        workflowStore.getWorkflowByPath('workflows/Fast tab.json'),
+      ).not.toBeNull(),
     )
     await vi.advanceTimersByTimeAsync(0)
 
     expect(
       workflowStore.getWorkflowByPath('workflows/Slow tab.json'),
-      'the superseded activation closes its own minted tab'
+      'the superseded activation closes its own minted tab',
     ).toBeNull()
     expect(
       useAgentWorkflowTabBindingStore().tabPathFor('wf-slow'),
-      'the superseded activation binds nothing'
+      'the superseded activation binds nothing',
     ).toBe(undefined)
     expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-fast')).toBe(
-      'workflows/Fast tab.json'
+      'workflows/Fast tab.json',
     )
   })
   it('an activation superseded before it starts does nothing at all', async () => {
@@ -18826,25 +18973,25 @@ describe('AgentPanelRoot workflow binding', () => {
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-a',
       name: 'A tab',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-b',
       name: 'B tab',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.advanceTimersByTimeAsync(500)
 
     await vi.waitFor(() =>
       expect(
-        workflowStore.getWorkflowByPath('workflows/B tab.json')
-      ).not.toBeNull()
+        workflowStore.getWorkflowByPath('workflows/B tab.json'),
+      ).not.toBeNull(),
     )
     await vi.advanceTimersByTimeAsync(0)
 
     expect(workflowStore.getWorkflowByPath('workflows/A tab.json')).toBeNull()
     expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-b')).toBe(
-      'workflows/B tab.json'
+      'workflows/B tab.json',
     )
   })
 
@@ -18852,15 +18999,15 @@ describe('AgentPanelRoot workflow binding', () => {
     makeTab('wf-42')
     addTab('workflows/scratch.json', {
       activeState: fromPartial<ComfyWorkflowJSON>({
-        id: 'graph-internal-id-not-a-cloud-id'
-      })
+        id: 'graph-internal-id-not-a-cloud-id',
+      }),
     })
     const bodies = mockMessagesEndpoint('wf-42')
 
     await renderAndSend('first message')
 
     expect(bodies[0]).toMatchObject({
-      open_tabs: [{ workflow_id: 'wf-42', name: 'current' }]
+      open_tabs: [{ workflow_id: 'wf-42', name: 'current' }],
     })
   })
 
@@ -18876,7 +19023,7 @@ describe('AgentPanelRoot workflow binding', () => {
           bodies.push(JSON.parse(String(init.body)))
           return new Response(JSON.stringify(ack('wf-cloud-current', 'm-1')), {
             status: 202,
-            headers: { 'Content-Type': 'application/json' }
+            headers: { 'Content-Type': 'application/json' },
           })
         }
         if (url.includes('/workflows')) {
@@ -18892,14 +19039,14 @@ describe('AgentPanelRoot workflow binding', () => {
                 offset: 0,
                 limit: 100,
                 total: data.length,
-                has_more: false
-              }
+                has_more: false,
+              },
             }),
-            { status: 200, headers: { 'Content-Type': 'application/json' } }
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
           )
         }
         return new Response('{}', { status: 200 })
-      }
+      },
     )
 
     await startVueNodeSelection()
@@ -18909,8 +19056,8 @@ describe('AgentPanelRoot workflow binding', () => {
       workflow_id: 'wf-cloud-current',
       selection: {
         node_ids: ['9', '12'],
-        workflow_id: 'wf-cloud-current'
-      }
+        workflow_id: 'wf-cloud-current',
+      },
     })
   })
 
@@ -18918,7 +19065,7 @@ describe('AgentPanelRoot workflow binding', () => {
     const current = makeTab()
     const archived = addTab('workflows/archive/current.json')
     const bodies = mockMessagesEndpoint('wf-fresh', [
-      { id: 'wf-cloud-current', name: 'current' }
+      { id: 'wf-cloud-current', name: 'current' },
     ])
 
     vi.mocked(useTelemetry()!.trackAgentMessageSent).mockClear()
@@ -18926,14 +19073,14 @@ describe('AgentPanelRoot workflow binding', () => {
 
     expect(bodies).toEqual([])
     expect(screen.getByTestId('user-message-bubble')).toHaveTextContent(
-      'first message'
+      'first message',
     )
     expect(useTelemetry()!.trackAgentMessageSent).not.toHaveBeenCalled()
     expect(
-      useAgentWorkflowTabBindingStore().workflowIdFor(current.path)
+      useAgentWorkflowTabBindingStore().workflowIdFor(current.path),
     ).toBeUndefined()
     expect(
-      useAgentWorkflowTabBindingStore().workflowIdFor(archived.path)
+      useAgentWorkflowTabBindingStore().workflowIdFor(archived.path),
     ).toBeUndefined()
   })
 
@@ -18953,14 +19100,14 @@ describe('AgentPanelRoot workflow binding', () => {
     const bodies = mockMessagesEndpoint('wf-fresh', [
       { id: 'wf-a', name: 'current' },
       { id: 'wf-b', name: 'current' },
-      { id: 'wf-nameless' } as { id: string; name: string }
+      { id: 'wf-nameless' } as { id: string; name: string },
     ])
 
     await renderAndRefuseAmbiguousTarget('first message')
 
     expect(bodies).toEqual([])
     expect(
-      useAgentWorkflowTabBindingStore().workflowIdFor(tab.path)
+      useAgentWorkflowTabBindingStore().workflowIdFor(tab.path),
     ).toBeUndefined()
   })
 
@@ -18975,9 +19122,9 @@ describe('AgentPanelRoot workflow binding', () => {
     const duplicateListing = {
       data: [
         { id: 'wf-a', name: 'current' },
-        { id: 'wf-b', name: 'current' }
+        { id: 'wf-b', name: 'current' },
       ],
-      pagination: { offset: 0, limit: 100, total: 2, has_more: false }
+      pagination: { offset: 0, limit: 100, total: 2, has_more: false },
     }
     vi.mocked(fetch).mockImplementation(
       async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -18995,7 +19142,7 @@ describe('AgentPanelRoot workflow binding', () => {
         }
         if (url.includes('/agent/threads')) return json(200, agentThreadList())
         return json(200, [])
-      }
+      },
     )
 
     renderWithSelectedTarget()
@@ -19022,21 +19169,21 @@ describe('AgentPanelRoot workflow binding', () => {
           bodies.push(JSON.parse(String(init.body)))
           return new Response(JSON.stringify(ack('wf-42', 'm-1')), {
             status: 202,
-            headers: { 'Content-Type': 'application/json' }
+            headers: { 'Content-Type': 'application/json' },
           })
         }
         if (url.includes('/workflows')) {
           return json(500, { error: 'internal server error' })
         }
         return new Response('{}', { status: 200 })
-      }
+      },
     )
 
     await renderAndSend('first message')
 
     expect(bodies[0]).toMatchObject({
       workflow_id: 'wf-42',
-      open_tabs: [{ workflow_id: 'wf-42', name: 'current' }]
+      open_tabs: [{ workflow_id: 'wf-42', name: 'current' }],
     })
   })
 
@@ -19054,7 +19201,7 @@ describe('AgentPanelRoot workflow binding', () => {
         if (url.includes('/workflows')) return json(500, { error: 'failed' })
         if (url.includes('/agent/threads')) return json(200, agentThreadList())
         return json(200, [])
-      }
+      },
     )
 
     await renderAndSend('first message')
@@ -19062,7 +19209,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(bodies).toHaveLength(1)
     expect(bodies[0]).not.toHaveProperty('workflow_id')
     expect(
-      useAgentWorkflowTabBindingStore().workflowIdFor(tab.path)
+      useAgentWorkflowTabBindingStore().workflowIdFor(tab.path),
     ).toBeUndefined()
   })
 
@@ -19085,12 +19232,12 @@ describe('AgentPanelRoot workflow binding', () => {
             return new Promise<Response>(() => undefined)
           return json(200, {
             data: [],
-            pagination: { offset: 0, limit: 100, total: 0, has_more: false }
+            pagination: { offset: 0, limit: 100, total: 0, has_more: false },
           })
         }
         if (url.includes('/agent/threads')) return json(200, agentThreadList())
         return json(200, [])
-      }
+      },
     )
 
     renderWithSelectedTarget()
@@ -19104,7 +19251,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await vi.waitFor(() => expect(bodies).toHaveLength(1))
     expect(bodies[0]).toMatchObject({ workflow_id: 'wf-42' })
     expect(useAgentWorkflowTabBindingStore().workflowIdFor(tab.path)).toBe(
-      'wf-42'
+      'wf-42',
     )
   })
 
@@ -19113,7 +19260,7 @@ describe('AgentPanelRoot workflow binding', () => {
     addTab('workflows/side.json')
     const bodies = mockMessagesEndpoint('wf-cloud-current', [
       { id: 'wf-cloud-current', name: 'current' },
-      { id: 'wf-cloud-side', name: 'side' }
+      { id: 'wf-cloud-side', name: 'side' },
     ])
 
     await renderAndSend('first message')
@@ -19122,9 +19269,9 @@ describe('AgentPanelRoot workflow binding', () => {
       workflow_id: 'wf-cloud-current',
       open_tabs: [
         { workflow_id: 'wf-cloud-current', name: 'current' },
-        { workflow_id: 'wf-cloud-side', name: 'side' }
+        { workflow_id: 'wf-cloud-side', name: 'side' },
       ],
-      workflow_references: []
+      workflow_references: [],
     })
   })
 
@@ -19132,17 +19279,17 @@ describe('AgentPanelRoot workflow binding', () => {
     const activeState = fromPartial<ComfyWorkflowJSON>({
       nodes: Array.from({ length: 19 }, (_, index) => ({
         id: index + 1,
-        type: index === 0 ? 'LoadImage' : `ImageEditNode${index}`
+        type: index === 0 ? 'LoadImage' : `ImageEditNode${index}`,
       })),
-      links: []
+      links: [],
     })
     const appTab = addTab('workflows/all-in-one-image-edit-models.app.json', {
-      activeState
+      activeState,
     })
     workflowStore.activeWorkflow = appTab
     useAgentConversationStore().setThreadId('th-two-node-workflow')
     const bodies = mockMessagesEndpoint('wf-all-in-one', [
-      { id: 'wf-all-in-one', name: 'all-in-one-image-edit-models.app' }
+      { id: 'wf-all-in-one', name: 'all-in-one-image-edit-models.app' },
     ])
 
     await renderAndSend('replace the image in the Load Image node')
@@ -19152,15 +19299,15 @@ describe('AgentPanelRoot workflow binding', () => {
       open_tabs: [
         {
           workflow_id: 'wf-all-in-one',
-          name: 'all-in-one-image-edit-models.app'
-        }
+          name: 'all-in-one-image-edit-models.app',
+        },
       ],
 
-      draft: { content: activeState }
+      draft: { content: activeState },
     })
     expect(
       (bodies[0] as { draft: { content: { nodes: unknown[] } } }).draft.content
-        .nodes
+        .nodes,
     ).toHaveLength(19)
   })
 
@@ -19168,7 +19315,7 @@ describe('AgentPanelRoot workflow binding', () => {
     const tab = makeTab()
     Object.assign(tab, { isTemporary: true })
     const bodies = mockMessagesEndpoint('wf-fresh', [
-      { id: 'wf-cloud-current', name: 'current' }
+      { id: 'wf-cloud-current', name: 'current' },
     ])
 
     await renderAndSend('first message')
@@ -19183,8 +19330,8 @@ describe('AgentPanelRoot workflow binding', () => {
       isTemporary: true,
       activeState: fromPartial<ComfyWorkflowJSON>({
         nodes: [{ id: 1, type: 'TextInput' }],
-        links: []
-      })
+        links: [],
+      }),
     })
     const bodies = mockMessagesEndpoint('wf-fresh')
 
@@ -19200,13 +19347,13 @@ describe('AgentPanelRoot workflow binding', () => {
       isTemporary: true,
       activeState: fromPartial<ComfyWorkflowJSON>({
         nodes: [{ id: 1, type: 'TextInput' }],
-        links: []
-      })
+        links: [],
+      }),
     })
     const bodies = mockMessagesEndpoint('wf-fresh')
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
     )
     useAgentConversationStore().setThreadId('th-existing')
 
@@ -19224,8 +19371,8 @@ describe('AgentPanelRoot workflow binding', () => {
       activeState: fromPartial<ComfyWorkflowJSON>({
         id: 'graph-abc',
         nodes: [{ id: 1, type: 'TextInput' }],
-        links: []
-      })
+        links: [],
+      }),
     })
     localStorage.setItem(
       StorageKeys.agentWorkflowTabBindings(ACCOUNT_STORAGE_SCOPE),
@@ -19233,14 +19380,14 @@ describe('AgentPanelRoot workflow binding', () => {
         'wf-from-before-reload': {
           tabPath: tab.path,
           graphId: 'graph-abc',
-          confirmedAt: Date.now()
-        }
-      })
+          confirmedAt: Date.now(),
+        },
+      }),
     )
     const bodies = mockMessagesEndpoint('wf-from-before-reload')
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
     )
     useAgentConversationStore().setThreadId('th-existing')
 
@@ -19257,19 +19404,19 @@ describe('AgentPanelRoot workflow binding', () => {
       isTemporary: true,
       activeState: fromPartial<ComfyWorkflowJSON>({
         nodes: [{ id: 1, type: 'TextInput' }],
-        links: []
-      })
+        links: [],
+      }),
     })
     expect(workflowStore.openWorkflows.map((w) => w.path)).toContain(saved.path)
     const bodies = mockMessagesEndpoint('wf-saved', [
-      { id: 'wf-saved', name: 'saved' }
+      { id: 'wf-saved', name: 'saved' },
     ])
     renderWithSelectedTarget()
 
     await sendFromComposer('turn one on unbound')
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await screen.findByRole('button', { name: 'Send' })
 
@@ -19289,27 +19436,27 @@ describe('AgentPanelRoot workflow binding', () => {
     const duck = addTab('workflows/duck.json')
     mockMessagesEndpoint('wf-cloud-current', [
       { id: 'wf-cloud-current', name: 'current' },
-      { id: 'wf-cloud-duck', name: 'duck' }
+      { id: 'wf-cloud-duck', name: 'duck' },
     ])
 
     await renderAndSend('first message')
 
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-cloud-duck',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.waitFor(() =>
-      expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(duck)
+      expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(duck),
     )
     expect(
-      workflowStore.getWorkflowByPath('workflows/duck (2).json')
+      workflowStore.getWorkflowByPath('workflows/duck (2).json'),
     ).toBeNull()
     expect(
       useAgentWorkflowTabBindingStore().tabPathFor('wf-cloud-duck'),
-      'resolving by cloud name leaves the binding, or the transcript link renders nothing for the tab'
+      'resolving by cloud name leaves the binding, or the transcript link renders nothing for the tab',
     ).toBe(duck.path)
     expect(
-      await screen.findByRole('button', { name: 'Open duck' })
+      await screen.findByRole('button', { name: 'Open duck' }),
     ).toBeInTheDocument()
   })
 
@@ -19318,28 +19465,28 @@ describe('AgentPanelRoot workflow binding', () => {
     async (identitySource) => {
       const {
         target: current,
-        references: [reference]
+        references: [reference],
       } = setupWorkflowContext({
         targetId: 'wf-cloud-current',
         references: [
           {
             path: 'workflows/reference.json',
             workflowId:
-              identitySource === 'binding' ? 'wf-reference' : undefined
-          }
-        ]
+              identitySource === 'binding' ? 'wf-reference' : undefined,
+          },
+        ],
       })
       const bodies = mockMessagesEndpoint(
         'wf-cloud-current',
         identitySource === 'index'
           ? [{ id: 'wf-reference', name: 'reference' }]
-          : []
+          : [],
       )
       renderWithSelectedTarget()
       await sendFromComposer('start editing current')
       dispatchApiEvent('agent_message_done', {
         message_id: 'm-1',
-        thread_id: 'th-1'
+        thread_id: 'th-1',
       })
       await screen.findByRole('button', { name: 'Send' })
       expect(bodies).toHaveLength(1)
@@ -19348,7 +19495,7 @@ describe('AgentPanelRoot workflow binding', () => {
       await userEvent.paste('@')
       await userEvent.click(screen.getByRole('menuitem', { name: 'Workflows' }))
       await userEvent.click(
-        await screen.findByRole('menuitem', { name: 'reference' })
+        await screen.findByRole('menuitem', { name: 'reference' }),
       )
       await userEvent.paste('Keep this draft')
       const workflowLookups = () =>
@@ -19359,16 +19506,16 @@ describe('AgentPanelRoot workflow binding', () => {
       const lookupsBeforeNavigation = workflowLookups()
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Open reference' })
+        screen.getByRole('button', { name: 'Open reference' }),
       )
       await vi.waitFor(() =>
-        expect(workflowStore.activeWorkflow?.path).toBe(reference.path)
+        expect(workflowStore.activeWorkflow?.path).toBe(reference.path),
       )
       expect(workflowStore.syncWorkflows).not.toHaveBeenCalled()
       expect(workflowLookups()).toBe(lookupsBeforeNavigation)
       expect(useAgentPanelStore().selectedWorkflow?.path).toBe(current.path)
       expect(useAgentComposerStore().draft).toBe(' Keep this draft')
-    }
+    },
   )
 
   it.for(['mention', 'plus'] as const)(
@@ -19376,7 +19523,7 @@ describe('AgentPanelRoot workflow binding', () => {
     async (picker) => {
       const target = makeTab('wf-current')
       const bodies = mockMessagesEndpoint('wf-current', [
-        { id: 'wf-closed', name: 'Closed workflow' }
+        { id: 'wf-closed', name: 'Closed workflow' },
       ])
       renderWithSelectedTarget()
       if (picker === 'mention') {
@@ -19384,15 +19531,15 @@ describe('AgentPanelRoot workflow binding', () => {
         await userEvent.paste('@')
       } else {
         await userEvent.click(
-          screen.getByRole('button', { name: 'Add to prompt' })
+          screen.getByRole('button', { name: 'Add to prompt' }),
         )
       }
       await userEvent.click(screen.getByRole('menuitem', { name: 'Workflows' }))
       await userEvent.click(
-        await screen.findByRole('menuitem', { name: 'Closed workflow' })
+        await screen.findByRole('menuitem', { name: 'Closed workflow' }),
       )
       expect(
-        await screen.findByRole('button', { name: 'Open Closed workflow' })
+        await screen.findByRole('button', { name: 'Open Closed workflow' }),
       ).toBeVisible()
       expect(workflowStore.activeWorkflow).toEqual(target)
       expect(useAgentPanelStore().selectedWorkflow).toEqual(target)
@@ -19402,10 +19549,10 @@ describe('AgentPanelRoot workflow binding', () => {
         workflow_id: 'wf-current',
         open_tabs: [{ workflow_id: 'wf-current', name: 'current' }],
         workflow_references: [
-          { workflow_id: 'wf-closed', name: 'Closed workflow' }
-        ]
+          { workflow_id: 'wf-closed', name: 'Closed workflow' },
+        ],
       })
-    }
+    },
   )
 
   it('saves an inactive scratch reference without changing the canvas or target', async () => {
@@ -19417,25 +19564,25 @@ describe('AgentPanelRoot workflow binding', () => {
       async (tab, options) => {
         await workflowStore.renameWorkflow(
           tab,
-          `workflows/${options?.filename}.json`
+          `workflows/${options?.filename}.json`,
         )
         Object.assign(tab, { isTemporary: false })
         cloudWorkflows.push({ id: 'wf-scratch', name: tab.filename })
         return true
-      }
+      },
     )
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.paste('Compare @')
     await userEvent.click(screen.getByRole('menuitem', { name: 'Workflows' }))
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: /scratch\s*Unsaved/ })
+      await screen.findByRole('menuitem', { name: /scratch\s*Unsaved/ }),
     )
     expect(
-      await screen.findByRole('button', { name: 'Open scratch (2)' })
+      await screen.findByRole('button', { name: 'Open scratch (2)' }),
     ).toBeVisible()
     expect(useWorkflowService().saveWorkflowAs).toHaveBeenCalledWith(scratch, {
-      filename: 'scratch (2)'
+      filename: 'scratch (2)',
     })
     expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
     expect(workflowStore.activeWorkflow).toEqual(target)
@@ -19446,7 +19593,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await nextTick()
     expect(useAgentPanelStore().selectedWorkflow?.path).toBe(other.path)
     expect(
-      screen.getByRole('button', { name: 'Open scratch (2)' })
+      screen.getByRole('button', { name: 'Open scratch (2)' }),
     ).toBeVisible()
     workflowStore.activeWorkflow = target
     await nextTick()
@@ -19455,7 +19602,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(bodies[0]).toMatchObject({
       workflow_id: 'wf-current',
       content: 'Compare [scratch (2)](workflow://wf-scratch)',
-      workflow_references: [{ workflow_id: 'wf-scratch', name: 'scratch (2)' }]
+      workflow_references: [{ workflow_id: 'wf-scratch', name: 'scratch (2)' }],
     })
   })
 
@@ -19467,14 +19614,14 @@ describe('AgentPanelRoot workflow binding', () => {
       const cloudWorkflows: { id: string; name: string }[] = []
       mockMessagesEndpoint('wf-current', cloudWorkflows)
       vi.mocked(useWorkflowService()).saveWorkflowAs.mockRejectedValueOnce(
-        new Error('Save unavailable')
+        new Error('Save unavailable'),
       )
       vi.mocked(useWorkflowService()).saveWorkflowAs.mockImplementationOnce(
         async () => {
           Object.assign(scratch, { isTemporary: false })
           cloudWorkflows.push({ id: 'wf-scratch', name: 'scratch' })
           return true
-        }
+        },
       )
       renderWithSelectedTarget()
       const textbox = screen.getByRole('textbox')
@@ -19482,34 +19629,34 @@ describe('AgentPanelRoot workflow binding', () => {
       await userEvent.paste(picker === 'mention' ? 'Compare @' : 'Compare')
       if (picker === 'plus')
         await userEvent.click(
-          screen.getByRole('button', { name: 'Add to prompt' })
+          screen.getByRole('button', { name: 'Add to prompt' }),
         )
       await userEvent.click(screen.getByRole('menuitem', { name: 'Workflows' }))
       await userEvent.click(
-        await screen.findByRole('menuitem', { name: /scratch\s*Unsaved/ })
+        await screen.findByRole('menuitem', { name: /scratch\s*Unsaved/ }),
       )
       await vi.waitFor(() =>
         expect(useToast().toasts).toEqual(
           expect.arrayContaining([
-            expect.objectContaining({ description: 'Save unavailable' })
-          ])
-        )
+            expect.objectContaining({ description: 'Save unavailable' }),
+          ]),
+        ),
       )
       expect(useAgentComposerStore().draft).toBe(
-        picker === 'mention' ? 'Compare @' : 'Compare'
+        picker === 'mention' ? 'Compare @' : 'Compare',
       )
       expect(screen.queryByRole('button', { name: 'Open scratch' })).toBeNull()
       await userEvent.click(
-        screen.getByRole('menuitem', { name: /scratch\s*Unsaved/ })
+        screen.getByRole('menuitem', { name: /scratch\s*Unsaved/ }),
       )
       expect(
-        await screen.findByRole('button', { name: 'Open scratch' })
+        await screen.findByRole('button', { name: 'Open scratch' }),
       ).toBeVisible()
       expect(useWorkflowService().saveWorkflowAs).toHaveBeenCalledTimes(2)
       expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
       expect(useAgentPanelStore().selectedWorkflow).toEqual(target)
       expect(workflowStore.activeWorkflow).toEqual(target)
-    }
+    },
   )
 
   it.for(['complete', 'new-chat', 'unmount', 'close-tab', 'history'] as const)(
@@ -19522,8 +19669,8 @@ describe('AgentPanelRoot workflow binding', () => {
         agentThread({
           id: 'th-earlier',
           title: 'Earlier chat',
-          last_message_at: '2026-09-01T00:00:00Z'
-        })
+          last_message_at: '2026-09-01T00:00:00Z',
+        }),
       ])
       let resolve = () => {}
       const promise = new Promise<void>((done) => {
@@ -19535,7 +19682,7 @@ describe('AgentPanelRoot workflow binding', () => {
           Object.assign(scratch, { isTemporary: false })
           cloudWorkflows.push({ id: 'wf-scratch', name: 'scratch' })
           return true
-        }
+        },
       )
       const view = renderWithSelectedTarget()
       const textbox = screen.getByRole('textbox')
@@ -19543,15 +19690,15 @@ describe('AgentPanelRoot workflow binding', () => {
       await userEvent.paste('Compare @')
       await userEvent.click(screen.getByRole('menuitem', { name: 'Workflows' }))
       await userEvent.click(
-        await screen.findByRole('menuitem', { name: /scratch\s*Unsaved/ })
+        await screen.findByRole('menuitem', { name: /scratch\s*Unsaved/ }),
       )
       await vi.waitFor(() =>
-        expect(useWorkflowService().saveWorkflowAs).toHaveBeenCalledOnce()
+        expect(useWorkflowService().saveWorkflowAs).toHaveBeenCalledOnce(),
       )
       expect(screen.getByRole('status')).toHaveTextContent('Saving workflow')
       expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
       expect(
-        screen.getByRole('menuitem', { name: /scratch\s*Unsaved/ })
+        screen.getByRole('menuitem', { name: /scratch\s*Unsaved/ }),
       ).toHaveAttribute('aria-disabled', 'true')
       await userEvent.keyboard('{Enter}')
       expect(bodies).toHaveLength(0)
@@ -19563,8 +19710,8 @@ describe('AgentPanelRoot workflow binding', () => {
       if (outcome === 'history') {
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.showChatHistory')
-          })
+            name: i18n.global.t('agent.showChatHistory'),
+          }),
         )
         await userEvent.click(await findRecentHistoryChat('Earlier chat'))
       }
@@ -19573,21 +19720,21 @@ describe('AgentPanelRoot workflow binding', () => {
       await promise
       if (outcome === 'unmount') {
         await vi.waitFor(() =>
-          expect(useWorkflowService().saveWorkflowAs).toHaveResolvedTimes(1)
+          expect(useWorkflowService().saveWorkflowAs).toHaveResolvedTimes(1),
         )
       } else {
         await vi.waitFor(() =>
-          expect(screen.queryByText('Saving workflow')).toBeNull()
+          expect(screen.queryByText('Saving workflow')).toBeNull(),
         )
       }
       expect(useAgentComposerStore().workflowReferences).toEqual(
         outcome === 'complete'
           ? [{ id: 'wf-scratch', name: 'scratch', textOffset: 8 }]
-          : []
+          : [],
       )
       expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
       expect(workflowStore.activeWorkflow).toEqual(target)
-    }
+    },
   )
 
   it.for(['saved', 'agent-draft'] as const)(
@@ -19596,7 +19743,7 @@ describe('AgentPanelRoot workflow binding', () => {
       makeTab('wf-current')
       const reference = addTab('workflows/reference.json', {
         isTemporary: kind === 'agent-draft',
-        isModified: true
+        isModified: true,
       })
       useAgentWorkflowTabBindingStore().bind('wf-reference', reference.path)
       mockMessagesEndpoint('wf-current')
@@ -19605,15 +19752,15 @@ describe('AgentPanelRoot workflow binding', () => {
       await userEvent.paste('@')
       await userEvent.click(screen.getByRole('menuitem', { name: 'Workflows' }))
       await userEvent.click(
-        await screen.findByRole('menuitem', { name: 'reference' })
+        await screen.findByRole('menuitem', { name: 'reference' }),
       )
       expect(
-        await screen.findByRole('button', { name: 'Open reference' })
+        await screen.findByRole('button', { name: 'Open reference' }),
       ).toBeVisible()
       expect(useWorkflowService().saveWorkflowAs).not.toHaveBeenCalled()
       expect(useWorkflowService().saveWorkflow).not.toHaveBeenCalled()
       expect(reference.isModified).toBe(true)
-    }
+    },
   )
 
   it.for(['send', 'new-chat'] as const)(
@@ -19622,11 +19769,11 @@ describe('AgentPanelRoot workflow binding', () => {
       const { target } = setupWorkflowContext({
         targetId: 'wf-current',
         references: [
-          { path: 'workflows/reference.json', workflowId: 'wf-reference' }
-        ]
+          { path: 'workflows/reference.json', workflowId: 'wf-reference' },
+        ],
       })
       const bodies = mockMessagesEndpoint('wf-current', [
-        { id: 'wf-reference', name: 'reference' }
+        { id: 'wf-reference', name: 'reference' },
       ])
       const first = renderWithSelectedTarget()
       useAgentPanelStore().isOpen = true
@@ -19634,11 +19781,11 @@ describe('AgentPanelRoot workflow binding', () => {
       await userEvent.paste('@')
       await userEvent.click(screen.getByRole('menuitem', { name: 'Workflows' }))
       await userEvent.click(
-        await screen.findByRole('menuitem', { name: 'reference' })
+        await screen.findByRole('menuitem', { name: 'reference' }),
       )
       await userEvent.paste('Keep this draft')
       expect(
-        screen.getByRole('button', { name: 'Open reference' })
+        screen.getByRole('button', { name: 'Open reference' }),
       ).toBeVisible()
 
       first.unmount()
@@ -19648,8 +19795,8 @@ describe('AgentPanelRoot workflow binding', () => {
       expect(
         within(screen.getByTestId('composer-inline-input')).getByRole(
           'button',
-          { name: 'Open reference' }
-        )
+          { name: 'Open reference' },
+        ),
       ).toBeVisible()
 
       if (action === 'send') {
@@ -19659,12 +19806,12 @@ describe('AgentPanelRoot workflow binding', () => {
           content: '[reference](workflow://wf-reference) Keep this draft',
           workflow_id: 'wf-current',
           workflow_references: [
-            { workflow_id: 'wf-reference', name: 'reference' }
-          ]
+            { workflow_id: 'wf-reference', name: 'reference' },
+          ],
         })
       } else {
         await userEvent.click(
-          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
         )
       }
 
@@ -19673,10 +19820,10 @@ describe('AgentPanelRoot workflow binding', () => {
       expect(
         within(screen.getByTestId('composer-inline-input')).queryByRole(
           'button',
-          { name: 'Open reference' }
-        )
+          { name: 'Open reference' },
+        ),
       ).toBeNull()
-    }
+    },
   )
 
   it.for(['open', 'closed'])(
@@ -19684,15 +19831,15 @@ describe('AgentPanelRoot workflow binding', () => {
     async (tabState) => {
       const {
         target: current,
-        references: [reference]
+        references: [reference],
       } = setupWorkflowContext({
         targetId: 'wf-cloud-current',
         references: [
-          { path: 'workflows/reference.json', workflowId: 'wf-reference' }
-        ]
+          { path: 'workflows/reference.json', workflowId: 'wf-reference' },
+        ],
       })
       const bodies = mockMessagesEndpoint('wf-cloud-current', [
-        { id: 'wf-reference', name: 'reference' }
+        { id: 'wf-reference', name: 'reference' },
       ])
       setupNodeSelectionCanvas()
       renderWithSelectedTarget()
@@ -19704,35 +19851,35 @@ describe('AgentPanelRoot workflow binding', () => {
       await userEvent.paste('@')
       await userEvent.click(screen.getByRole('menuitem', { name: 'Workflows' }))
       await userEvent.click(
-        await screen.findByRole('menuitem', { name: 'reference' })
+        await screen.findByRole('menuitem', { name: 'reference' }),
       )
       await userEvent.paste('Keep this draft')
       if (tabState === 'closed') await workflowStore.closeWorkflow(reference)
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Open reference' })
+        screen.getByRole('button', { name: 'Open reference' }),
       )
       await vi.waitFor(() =>
-        expect(workflowStore.activeWorkflow?.path).toBe(reference.path)
+        expect(workflowStore.activeWorkflow?.path).toBe(reference.path),
       )
       expect(
-        workflowStore.openWorkflows.some((tab) => tab.path === reference.path)
+        workflowStore.openWorkflows.some((tab) => tab.path === reference.path),
       ).toBe(true)
       expect(useAgentPanelStore().selectedWorkflow?.path).toBe(current.path)
       expect(useAgentComposerStore().draft).toBe('  Keep this draft')
       expect(
-        screen.getByRole('button', { name: 'Open reference' })
+        screen.getByRole('button', { name: 'Open reference' }),
       ).toBeVisible()
       expect(
-        screen.getByRole('button', { name: 'Remove KSampler #12 reference' })
+        screen.getByRole('button', { name: 'Remove KSampler #12 reference' }),
       ).toBeVisible()
       expect(bodies).toHaveLength(0)
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Remove reference reference' })
+        screen.getByRole('button', { name: 'Remove reference reference' }),
       )
       expect(
-        screen.queryByRole('button', { name: 'Open reference' })
+        screen.queryByRole('button', { name: 'Open reference' }),
       ).toBeNull()
       expect(workflowStore.activeWorkflow?.path).toBe(reference.path)
       expect(useWorkflowService().openWorkflow).toHaveBeenCalledOnce()
@@ -19742,9 +19889,9 @@ describe('AgentPanelRoot workflow binding', () => {
         content: '@[Node: KSampler #12] Keep this draft',
         workflow_id: 'wf-cloud-current',
         selection: { node_ids: ['12'], workflow_id: 'wf-cloud-current' },
-        workflow_references: []
+        workflow_references: [],
       })
-    }
+    },
   )
 
   it.for(['false', 'throw'])(
@@ -19753,11 +19900,11 @@ describe('AgentPanelRoot workflow binding', () => {
       const { target: current } = setupWorkflowContext({
         targetId: 'wf-cloud-current',
         references: [
-          { path: 'workflows/reference.json', workflowId: 'wf-reference' }
-        ]
+          { path: 'workflows/reference.json', workflowId: 'wf-reference' },
+        ],
       })
       const bodies = mockMessagesEndpoint('wf-cloud-current', [
-        { id: 'wf-reference', name: 'reference' }
+        { id: 'wf-reference', name: 'reference' },
       ])
       renderWithSelectedTarget()
       const textbox = screen.getByRole('textbox')
@@ -19765,43 +19912,43 @@ describe('AgentPanelRoot workflow binding', () => {
       await userEvent.paste('@')
       await userEvent.click(screen.getByRole('menuitem', { name: 'Workflows' }))
       await userEvent.click(
-        await screen.findByRole('menuitem', { name: 'reference' })
+        await screen.findByRole('menuitem', { name: 'reference' }),
       )
       await userEvent.paste('Keep this draft')
       if (failure === 'false')
         vi.mocked(useWorkflowService()).openWorkflow.mockResolvedValueOnce(
-          false
+          false,
         )
       else
         vi.mocked(useWorkflowService()).openWorkflow.mockRejectedValueOnce(
-          new Error('Cannot open')
+          new Error('Cannot open'),
         )
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Open reference' })
+        screen.getByRole('button', { name: 'Open reference' }),
       )
       await vi.waitFor(() =>
         expect(useToast().toasts).toEqual(
           expect.arrayContaining([
             expect.objectContaining({
-              title: i18n.global.t('agent.targetNavigationUnavailable')
-            })
-          ])
-        )
+              title: i18n.global.t('agent.targetNavigationUnavailable'),
+            }),
+          ]),
+        ),
       )
       expect(workflowStore.activeWorkflow?.path).toBe(current.path)
       expect(useAgentPanelStore().selectedWorkflow?.path).toBe(current.path)
       expect(useAgentComposerStore().draft).toBe(' Keep this draft')
       expect(
-        screen.getByRole('button', { name: 'Open reference' })
+        screen.getByRole('button', { name: 'Open reference' }),
       ).toBeVisible()
       expect(bodies).toHaveLength(0)
-    }
+    },
   )
 
   it.for([
     { binding: 'no', staleBinding: undefined },
-    { binding: 'an unlisted', staleBinding: 'wf-unlisted' }
+    { binding: 'an unlisted', staleBinding: 'wf-unlisted' },
   ])(
     'syncs and opens a closed workflow with $binding tab binding from a sent reference chip without changing the Agent target',
     async ({ staleBinding }) => {
@@ -19812,7 +19959,7 @@ describe('AgentPanelRoot workflow binding', () => {
       await workflowStore.closeWorkflow(reference)
       mockMessagesEndpoint('wf-cloud-current', [
         { id: 'wf-cloud-current', name: 'current' },
-        { id: 'wf-reference', name: 'reference' }
+        { id: 'wf-reference', name: 'reference' },
       ])
 
       renderWithSelectedTarget()
@@ -19825,28 +19972,28 @@ describe('AgentPanelRoot workflow binding', () => {
         'Compare these',
         undefined,
         undefined,
-        [{ id: 'wf-reference', name: 'reference', textOffset: 0 }]
+        [{ id: 'wf-reference', name: 'reference', textOffset: 0 }],
       )
       conversation.ingest({
         type: 'agent_message_done',
-        data: { message_id: 'history-message', thread_id: 'th-history' }
+        data: { message_id: 'history-message', thread_id: 'th-history' },
       })
 
       await userEvent.click(
-        await screen.findByRole('button', { name: 'Open reference' })
+        await screen.findByRole('button', { name: 'Open reference' }),
       )
 
       await vi.waitFor(() =>
         expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
-          reference
-        )
+          reference,
+        ),
       )
       expect(workflowStore.syncWorkflows).toHaveBeenCalledOnce()
       expect(useAgentPanelStore().selectedWorkflow?.path).toBe(current.path)
       expect(screen.getByRole('note')).toHaveTextContent(
-        i18n.global.t('agent.viewingDifferentWorkflow')
+        i18n.global.t('agent.viewingDifferentWorkflow'),
       )
-    }
+    },
   )
 
   it('sends every open tab that has a cloud id with the message', async () => {
@@ -19856,7 +20003,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await renderAndSend('first message')
 
     expect(bodies[0]).toMatchObject({
-      open_tabs: [{ workflow_id: 'wf-42', name: 'current' }]
+      open_tabs: [{ workflow_id: 'wf-42', name: 'current' }],
     })
   })
 
@@ -19867,9 +20014,9 @@ describe('AgentPanelRoot workflow binding', () => {
         'wf-old': {
           tabPath: 'workflows/mountain.json',
           graphId: null,
-          confirmedAt: Date.now()
-        }
-      })
+          confirmedAt: Date.now(),
+        },
+      }),
     )
     makeTab('wf-42')
     addTab('workflows/mountain.json')
@@ -19880,9 +20027,9 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(bodies[0]).toMatchObject({
       open_tabs: [
         { workflow_id: 'wf-42', name: 'current' },
-        { workflow_id: 'wf-old', name: 'mountain' }
+        { workflow_id: 'wf-old', name: 'mountain' },
       ],
-      workflow_references: []
+      workflow_references: [],
     })
   })
 
@@ -19900,7 +20047,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await userEvent.paste('@')
     await userEvent.click(screen.getByRole('menuitem', { name: 'Workflows' }))
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'reference' })
+      await screen.findByRole('menuitem', { name: 'reference' }),
     )
     await sendFromComposer('compare these')
 
@@ -19909,9 +20056,9 @@ describe('AgentPanelRoot workflow binding', () => {
       open_tabs: [
         { workflow_id: 'wf-reference', name: 'reference' },
         { workflow_id: 'wf-ordinary', name: 'ordinary' },
-        { workflow_id: 'wf-42', name: 'current' }
+        { workflow_id: 'wf-42', name: 'current' },
       ],
-      workflow_references: [{ workflow_id: 'wf-reference', name: 'reference' }]
+      workflow_references: [{ workflow_id: 'wf-reference', name: 'reference' }],
     })
     expect(bodies[0]).not.toHaveProperty('current_tab')
   })
@@ -19945,7 +20092,7 @@ describe('AgentPanelRoot workflow binding', () => {
             JSON.parse(String(frame)) as {
               type: string
               data: { workflow_id?: unknown }
-            }
+            },
         )
         .filter(({ type }) => type === 'doc_subscribe')
         .map(({ data }) => data.workflow_id)
@@ -19957,14 +20104,14 @@ describe('AgentPanelRoot workflow binding', () => {
         v: 1,
         workflow_id: 'wf-42',
         ok: false,
-        code: 'schema_version_mismatch'
+        code: 'schema_version_mismatch',
       })
 
       await sendFromComposer('second message')
 
       expect(bodies[1]).toMatchObject({
         workflow_id: 'wf-42',
-        draft: { content: { id: 'wf-42' } }
+        draft: { content: { id: 'wf-42' } },
       })
     })
 
@@ -19974,7 +20121,7 @@ describe('AgentPanelRoot workflow binding', () => {
         v: 1,
         workflow_id: 'wf-42',
         ok: true,
-        seq: 1
+        seq: 1,
       })
 
       agentSocket.open()
@@ -19991,7 +20138,7 @@ describe('AgentPanelRoot workflow binding', () => {
         v: 1,
         workflow_id: 'wf-42',
         ok: true,
-        seq: 1
+        seq: 1,
       })
 
       vi.mocked(reportError).mockClear()
@@ -20012,15 +20159,15 @@ describe('AgentPanelRoot workflow binding', () => {
           operation: 'send',
           stale_cause: 'socket_closed',
           stale_terminal: 'none',
-          outcome: 'withheld'
+          outcome: 'withheld',
         },
-        context: { workflowId: 'wf-42' }
+        context: { workflowId: 'wf-42' },
       })
       expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
         expect.objectContaining({
           workflow_id: 'wf-42',
-          canvas_stale_cause: 'socket_closed'
-        })
+          canvas_stale_cause: 'socket_closed',
+        }),
       )
     })
 
@@ -20030,7 +20177,7 @@ describe('AgentPanelRoot workflow binding', () => {
         v: 1,
         workflow_id: 'wf-42',
         ok: true,
-        seq: 1
+        seq: 1,
       })
       vi.mocked(reportError).mockClear()
 
@@ -20040,8 +20187,8 @@ describe('AgentPanelRoot workflow binding', () => {
       expect(reportError).not.toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({
-          errorType: 'agent_canvas_draft_withheld_stale'
-        })
+          errorType: 'agent_canvas_draft_withheld_stale',
+        }),
       )
       expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
         expect.objectContaining({
@@ -20049,8 +20196,8 @@ describe('AgentPanelRoot workflow binding', () => {
           canvas_stale_cause: null,
           canvas_node_count: null,
           canvas_live_node_count: null,
-          canvas_cleared_since_last_send: false
-        })
+          canvas_cleared_since_last_send: false,
+        }),
       )
     })
 
@@ -20064,10 +20211,10 @@ describe('AgentPanelRoot workflow binding', () => {
         v: 1,
         workflow_id: 'wf-42',
         ok: true,
-        seq: 1
+        seq: 1,
       })
       Object.assign(tab, {
-        activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-42', nodes: [] })
+        activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-42', nodes: [] }),
       })
       appMock.graph.nodes = [{ id: 1 }, { id: 2 }, { id: 3 }]
       appMock.isGraphReady = true
@@ -20081,8 +20228,8 @@ describe('AgentPanelRoot workflow binding', () => {
           canvas_stale_cause: null,
           canvas_node_count: 0,
           canvas_live_node_count: 3,
-          canvas_cleared_since_last_send: false
-        })
+          canvas_cleared_since_last_send: false,
+        }),
       )
     })
 
@@ -20091,28 +20238,28 @@ describe('AgentPanelRoot workflow binding', () => {
       {
         restoringHistory = false,
         graphId = 'root',
-        nodeIds = [toNodeId(1)]
+        nodeIds = [toNodeId(1)],
       }: {
         restoringHistory?: boolean
         graphId?: string
         nodeIds?: NodeId[]
-      } = {}
+      } = {},
     ): void {
       Object.assign(appMock.graph, { id: 'root' })
       const active = workflowStore.activeWorkflow!
       const tracker = active.changeTracker
       Object.assign(active, {
-        changeTracker: { ...tracker, _restoringState: restoringHistory }
+        changeTracker: { ...tracker, _restoringState: restoringHistory },
       })
       withGraphIntentSource(source, () =>
-        emitGraphIntent({ type: 'clear', graphId, nodeIds })
+        emitGraphIntent({ type: 'clear', graphId, nodeIds }),
       )
       Object.assign(active, { changeTracker: tracker })
     }
 
     function clearCanvas(
       source: 'local' | 'agent-remote' | 'load',
-      options: { restoringHistory?: boolean } = {}
+      options: { restoringHistory?: boolean } = {},
     ): void {
       emitClear(source, options)
       ws.emit('graphChanged', { nodes: [] })
@@ -20126,7 +20273,7 @@ describe('AgentPanelRoot workflow binding', () => {
       { source: 'local', restoringHistory: false, emptiedBy: 'local' },
       { source: 'agent-remote', restoringHistory: false, emptiedBy: 'agent' },
       { source: 'load', restoringHistory: true, emptiedBy: 'undo_redo' },
-      { source: 'load', restoringHistory: false, emptiedBy: 'load' }
+      { source: 'load', restoringHistory: false, emptiedBy: 'load' },
     ] as const)(
       'reports what emptied the tab ($emptiedBy)',
       async ({ source, restoringHistory, emptiedBy }) => {
@@ -20137,10 +20284,10 @@ describe('AgentPanelRoot workflow binding', () => {
         expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
           expect.objectContaining({
             canvas_cleared_since_last_send: emptiedBy === 'local',
-            canvas_emptied_by: emptiedBy
-          })
+            canvas_emptied_by: emptiedBy,
+          }),
         )
-      }
+      },
     )
 
     it('omits what emptied the tab once nodes were added back', async () => {
@@ -20190,7 +20337,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
       await sendFromComposer('second message')
       expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
-        expect.objectContaining({ canvas_cleared_since_last_send: false })
+        expect.objectContaining({ canvas_cleared_since_last_send: false }),
       )
     })
 
@@ -20200,7 +20347,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
       await sendFromComposer('second message')
       expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
-        expect.objectContaining({ canvas_cleared_since_last_send: false })
+        expect.objectContaining({ canvas_cleared_since_last_send: false }),
       )
     })
 
@@ -20210,14 +20357,14 @@ describe('AgentPanelRoot workflow binding', () => {
 
       await sendFromComposer('second message')
       expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
-        expect.objectContaining({ canvas_cleared_since_last_send: true })
+        expect.objectContaining({ canvas_cleared_since_last_send: true }),
       )
       ws.emit('agent_message_done', { message_id: 'm-2', thread_id: 'th-1' })
       await screen.findByRole('button', { name: 'Send' })
 
       await sendFromComposer('third message')
       expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
-        expect.objectContaining({ canvas_cleared_since_last_send: false })
+        expect.objectContaining({ canvas_cleared_since_last_send: false }),
       )
     })
 
@@ -20225,7 +20372,7 @@ describe('AgentPanelRoot workflow binding', () => {
       vi.mocked(resolveAgentIdentity).mockReturnValue({
         state: ref<AgentIdentityState>({ status: 'pending' }),
         reset: vi.fn(),
-        stop: () => {}
+        stop: () => {},
       })
       const bodies = await bindAndSettle()
 
@@ -20240,7 +20387,7 @@ describe('AgentPanelRoot workflow binding', () => {
       vi.mocked(resolveAgentIdentity).mockReturnValue({
         state,
         reset: vi.fn(),
-        stop: () => {}
+        stop: () => {},
       })
       const bodies = await bindAndSettle()
       await sendFromComposer('second message')
@@ -20254,7 +20401,7 @@ describe('AgentPanelRoot workflow binding', () => {
       await sendFromComposer('third message')
       expect(bodies.slice(1)).toEqual([
         expect.objectContaining({ draft: expect.anything() }),
-        expect.objectContaining({ draft: expect.anything() })
+        expect.objectContaining({ draft: expect.anything() }),
       ])
     })
 
@@ -20262,7 +20409,7 @@ describe('AgentPanelRoot workflow binding', () => {
       vi.mocked(resolveAgentIdentity).mockReturnValue({
         state: ref<AgentIdentityState>({ status: 'rejected' }),
         reset: vi.fn(),
-        stop: () => {}
+        stop: () => {},
       })
       const bodies = await bindAndSettle()
 
@@ -20270,7 +20417,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
       expect(bodies[1]).toMatchObject({
         workflow_id: 'wf-42',
-        draft: { content: { id: 'wf-42' } }
+        draft: { content: { id: 'wf-42' } },
       })
     })
   })
@@ -20282,7 +20429,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await renderAndSend('first message')
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await screen.findByRole('button', { name: 'Send' })
 
@@ -20292,7 +20439,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await sendFromComposer('second message')
 
     expect(bodies[1]).toMatchObject({
-      open_tabs: [{ workflow_id: 'wf-42', name: 'current' }]
+      open_tabs: [{ workflow_id: 'wf-42', name: 'current' }],
     })
     expect(bodies[1]).toHaveProperty('workflow_id', 'wf-42')
     expect(bodies[1]).not.toHaveProperty('current_tab')
@@ -20305,7 +20452,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await renderAndSend('first message')
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await screen.findByRole('button', { name: 'Send' })
 
@@ -20319,15 +20466,15 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(bodies[1]).toMatchObject({ workflow_id: 'wf-42' })
     expect(bodies[1]).toHaveProperty('draft')
     expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-42')).toBe(
-      origin.path
+      origin.path,
     )
     expect(
-      useAgentWorkflowTabBindingStore().workflowIdFor(scratch.path)
+      useAgentWorkflowTabBindingStore().workflowIdFor(scratch.path),
     ).toBeUndefined()
     expect(
       socketSend.mock.calls.some(([frame]) =>
-        String(frame).includes('doc_subscribe')
-      )
+        String(frame).includes('doc_subscribe'),
+      ),
     ).toBe(false)
   })
 
@@ -20335,7 +20482,7 @@ describe('AgentPanelRoot workflow binding', () => {
     const tab = makeTab('wf-42')
     tab.activeState = fromPartial<ComfyWorkflowJSON>({
       id: 'wf-42',
-      nodes: [{ id: 1, type: 'LoadImage' }]
+      nodes: [{ id: 1, type: 'LoadImage' }],
     })
     const posted: { threadId: string; body: Record<string, unknown> }[] = []
     vi.mocked(fetch).mockImplementation(
@@ -20345,7 +20492,7 @@ describe('AgentPanelRoot workflow binding', () => {
         if (url.includes('/messages') && init?.method === 'POST') {
           posted.push({
             threadId: url.split('/threads/')[1].split('/')[0],
-            body: JSON.parse(String(init.body))
+            body: JSON.parse(String(init.body)),
           })
           return json(202, ack('wf-42', `m-${posted.length}`))
         }
@@ -20355,29 +20502,32 @@ describe('AgentPanelRoot workflow binding', () => {
         if (url.includes('/workflows'))
           return json(200, {
             data: [{ id: 'wf-42', name: 'current' }],
-            pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+            pagination: { offset: 0, limit: 100, total: 1, has_more: false },
           })
         return new Response('{}', { status: 200 })
-      }
+      },
     )
 
     await renderAndSend('build a duck')
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await screen.findByRole('button', { name: 'Send' })
     expect(posted[0]).toMatchObject({
       threadId: 'new',
-      body: { workflow_id: 'wf-42', draft: { content: { nodes: [{ id: 1 }] } } }
+      body: {
+        workflow_id: 'wf-42',
+        draft: { content: { nodes: [{ id: 1 }] } },
+      },
     })
 
     tab.activeState = fromPartial<ComfyWorkflowJSON>({ id: 'wf-42', nodes: [] })
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.chatOptions') })
+      screen.getByRole('button', { name: i18n.global.t('agent.chatOptions') }),
     )
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: i18n.global.t('g.delete') })
+      await screen.findByRole('menuitem', { name: i18n.global.t('g.delete') }),
     )
     expect(useAgentConversationStore().threadId).toBeNull()
 
@@ -20385,7 +20535,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     expect(posted[1]).toMatchObject({
       threadId: 'new',
-      body: { workflow_id: 'wf-42', draft: { content: { nodes: [] } } }
+      body: { workflow_id: 'wf-42', draft: { content: { nodes: [] } } },
     })
     expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-42')).toBe(tab.path)
   })
@@ -20399,22 +20549,22 @@ describe('AgentPanelRoot workflow binding', () => {
     await renderAndSend('first message')
 
     expect(
-      useAgentWorkflowTabBindingStore().workflowIdFor(scratch.path)
+      useAgentWorkflowTabBindingStore().workflowIdFor(scratch.path),
     ).toBeUndefined()
     expect(
-      useAgentWorkflowTabBindingStore().tabPathFor('wf-42')
+      useAgentWorkflowTabBindingStore().tabPathFor('wf-42'),
     ).toBeUndefined()
     expect(
       socketSend.mock.calls.some(([frame]) =>
-        String(frame).includes('doc_subscribe')
-      )
+        String(frame).includes('doc_subscribe'),
+      ),
     ).toBe(false)
   })
 
   it('does not bind an unsaved tab to a workflow whose saved tab is closed', async () => {
     const saved = makeTab('wf-42')
     await workflowStore.closeWorkflow(
-      workflowStore.getWorkflowByPath(saved.path)!
+      workflowStore.getWorkflowByPath(saved.path)!,
     )
     const scratch = addTab('workflows/Scratch.json', { isTemporary: true })
     workflowStore.activeWorkflow = scratch
@@ -20423,10 +20573,10 @@ describe('AgentPanelRoot workflow binding', () => {
     await renderAndSend('first message')
 
     expect(
-      useAgentWorkflowTabBindingStore().tabPathFor('wf-42')
+      useAgentWorkflowTabBindingStore().tabPathFor('wf-42'),
     ).toBeUndefined()
     expect(
-      useAgentWorkflowTabBindingStore().workflowIdFor(scratch.path)
+      useAgentWorkflowTabBindingStore().workflowIdFor(scratch.path),
     ).toBeUndefined()
   })
 
@@ -20447,7 +20597,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(useTelemetry()!.trackAgentNodeTagged).toHaveBeenCalledTimes(1)
     expect(useTelemetry()!.trackAgentNodeTagged).toHaveBeenCalledWith({
       source: 'mention_picker',
-      node_count: 1
+      node_count: 1,
     })
   })
 
@@ -20456,7 +20606,7 @@ describe('AgentPanelRoot workflow binding', () => {
     const bodies = mockMessagesEndpoint('wf-42')
     appMock.graph.nodes = [
       { id: 5, title: 'KSampler' },
-      { id: 7, title: 'KSampler' }
+      { id: 7, title: 'KSampler' },
     ]
 
     renderWithSelectedTarget()
@@ -20477,7 +20627,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     expect(bodies[0]).toMatchObject({
       content: '@[Node: KSampler #7] tune it',
-      selection: { node_ids: ['7'] }
+      selection: { node_ids: ['7'] },
     })
   })
 
@@ -20500,7 +20650,7 @@ describe('AgentPanelRoot workflow binding', () => {
     const other = addTab('workflows/other.json')
     useAgentWorkflowTabBindingStore().bind('wf-other', other.path)
     mockMessagesEndpoint('wf-current', [
-      { id: 'wf-remote', name: 'Remote workflow' }
+      { id: 'wf-remote', name: 'Remote workflow' },
     ])
 
     renderWithSelectedTarget()
@@ -20510,14 +20660,14 @@ describe('AgentPanelRoot workflow binding', () => {
 
     expect(await screen.findByRole('menuitem', { name: 'other' })).toBeVisible()
     expect(
-      await screen.findByRole('menuitem', { name: 'Remote workflow' })
+      await screen.findByRole('menuitem', { name: 'Remote workflow' }),
     ).toBeVisible()
   })
 
   it('offers an open tab after it is saved while the panel remains mounted', async () => {
     makeTab('wf-current')
     const savedLater = addTab('workflows/video_minimax_h3_i2v.json', {
-      isTemporary: true
+      isTemporary: true,
     })
     const cloudWorkflows: { id: string; name: string }[] = []
     mockMessagesEndpoint('wf-current', cloudWorkflows)
@@ -20528,17 +20678,17 @@ describe('AgentPanelRoot workflow binding', () => {
     await userEvent.paste('@')
     await userEvent.click(screen.getByRole('menuitem', { name: 'Workflows' }))
     expect(
-      screen.getByRole('menuitem', { name: /video_minimax_h3_i2v\s*Unsaved/ })
+      screen.getByRole('menuitem', { name: /video_minimax_h3_i2v\s*Unsaved/ }),
     ).toBeVisible()
 
     await userEvent.keyboard('{Escape}')
     await userEvent.clear(textbox)
     Object.assign(workflowStore.getWorkflowByPath(savedLater.path)!, {
-      isTemporary: false
+      isTemporary: false,
     })
     cloudWorkflows.push({
       id: 'wf-video',
-      name: 'video_minimax_h3_i2v'
+      name: 'video_minimax_h3_i2v',
     })
 
     await userEvent.click(textbox)
@@ -20546,7 +20696,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Workflows' }))
 
     expect(
-      await screen.findByRole('menuitem', { name: 'video_minimax_h3_i2v' })
+      await screen.findByRole('menuitem', { name: 'video_minimax_h3_i2v' }),
     ).toBeVisible()
   })
 
@@ -20571,9 +20721,9 @@ describe('AgentPanelRoot workflow binding', () => {
               offset: 0,
               limit: 100,
               total: 1,
-              has_more: false
-            }
-          })
+              has_more: false,
+            },
+          }),
         )
       }
       if (url.includes('/agent/threads'))
@@ -20586,7 +20736,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await userEvent.paste('@')
     await userEvent.click(screen.getByRole('menuitem', { name: 'Workflows' }))
     expect(
-      await screen.findByRole('menuitem', { name: 'video_minimax_h3_i2v' })
+      await screen.findByRole('menuitem', { name: 'video_minimax_h3_i2v' }),
     ).toBeVisible()
 
     resolveInitial(
@@ -20596,22 +20746,22 @@ describe('AgentPanelRoot workflow binding', () => {
           offset: 0,
           limit: 100,
           total: 0,
-          has_more: false
-        }
-      })
+          has_more: false,
+        },
+      }),
     )
     await nextTick()
     await nextTick()
 
     expect(
-      screen.getByRole('menuitem', { name: 'video_minimax_h3_i2v' })
+      screen.getByRole('menuitem', { name: 'video_minimax_h3_i2v' }),
     ).toBeVisible()
   })
 
   it('sends no workflow id for an unbound tab and posts exactly once', async () => {
     const tab = makeTab()
     tab.activeState = fromPartial<ComfyWorkflowJSON>({
-      id: 'graph-internal-id-not-a-cloud-id'
+      id: 'graph-internal-id-not-a-cloud-id',
     })
     appMock.graph.nodes = [{ id: 1 }]
     const bodies: unknown[] = []
@@ -20628,9 +20778,9 @@ describe('AgentPanelRoot workflow binding', () => {
         }
         return new Response(JSON.stringify(ack('wf-fresh', 'm-1')), {
           status: 202,
-          headers: { 'Content-Type': 'application/json' }
+          headers: { 'Content-Type': 'application/json' },
         })
-      }
+      },
     )
 
     await renderAndSend('build a graph')
@@ -20653,23 +20803,23 @@ describe('AgentPanelRoot workflow binding', () => {
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-other',
       name: 'other',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await vi.waitFor(() =>
-      expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(other)
+      expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(other),
     )
     await vi.waitFor(() =>
-      expect(useAgentPanelStore().selectedWorkflow?.path).toBe(other.path)
+      expect(useAgentPanelStore().selectedWorkflow?.path).toBe(other.path),
     )
 
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await screen.findByRole('button', { name: 'Send' })
     await sendFromComposer('second turn')
     expect(bodies[1]).toMatchObject({
-      workflow_id: 'wf-other'
+      workflow_id: 'wf-other',
     })
   })
 
@@ -20681,24 +20831,24 @@ describe('AgentPanelRoot workflow binding', () => {
     await renderAndSend('build a graph')
 
     expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-fresh')).toBe(
-      tab.path
+      tab.path,
     )
     const subscribes = socketSend.mock.calls
       .map(
         ([frame]) =>
-          JSON.parse(String(frame)) as { type: string; data: unknown }
+          JSON.parse(String(frame)) as { type: string; data: unknown },
       )
       .filter(({ type }) => type === 'doc_subscribe')
     expect(subscribes).toEqual([
       expect.objectContaining({
-        data: expect.objectContaining({ workflow_id: 'wf-fresh' })
-      })
+        data: expect.objectContaining({ workflow_id: 'wf-fresh' }),
+      }),
     ])
   })
 
   function holdMintAck(
     workflowId = 'wf-fresh',
-    workflows: { id: string; name: string }[] = []
+    workflows: { id: string; name: string }[] = [],
   ): {
     posted: () => boolean
     release: () => void
@@ -20730,18 +20880,18 @@ describe('AgentPanelRoot workflow binding', () => {
               offset: 0,
               limit: 100,
               total: workflows.length,
-              has_more: false
-            }
+              has_more: false,
+            },
           })
         return new Response('{}', { status: 200 })
-      }
+      },
     )
     return { posted: () => posted, release: () => release(), bodies }
   }
 
   async function sendWhileMintAckIsHeld(
     workflowId?: string,
-    workflows?: { id: string; name: string }[]
+    workflows?: { id: string; name: string }[],
   ): Promise<() => void> {
     const ackHold = holdMintAck(workflowId, workflows)
     renderWithSelectedTarget()
@@ -20753,7 +20903,7 @@ describe('AgentPanelRoot workflow binding', () => {
   async function releaseAndAwaitAck(releaseAck: () => void): Promise<void> {
     releaseAck()
     await vi.waitFor(() =>
-      expect(useAgentConversationStore().threadId).toBe('th-1')
+      expect(useAgentConversationStore().threadId).toBe('th-1'),
     )
     await settleFollow()
   }
@@ -20766,21 +20916,21 @@ describe('AgentPanelRoot workflow binding', () => {
     await workflowStore.closeWorkflow(origin)
     const replacement = addTab(origin.path, {
       instanceId: 'replacement',
-      isTemporary: true
+      isTemporary: true,
     })
     workflowStore.activeWorkflow = replacement
     await releaseAndAwaitAck(releaseAck)
 
     expect(
-      useAgentWorkflowTabBindingStore().tabPathFor('wf-fresh')
+      useAgentWorkflowTabBindingStore().tabPathFor('wf-fresh'),
     ).toBeUndefined()
     expect(
-      useAgentWorkflowTabBindingStore().workflowIdFor(origin.path)
+      useAgentWorkflowTabBindingStore().workflowIdFor(origin.path),
     ).toBeUndefined()
     expect(
       socketSend.mock.calls.some(([frame]) =>
-        String(frame).includes('doc_subscribe')
-      )
+        String(frame).includes('doc_subscribe'),
+      ),
     ).toBe(false)
   })
 
@@ -20795,8 +20945,8 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await vi.waitFor(() =>
       expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-fresh')).toBe(
-        'workflows/saved.json'
-      )
+        'workflows/saved.json',
+      ),
     )
   })
 
@@ -20809,39 +20959,39 @@ describe('AgentPanelRoot workflow binding', () => {
     await releaseAndAwaitAck(releaseAck)
 
     expect(
-      useAgentWorkflowTabBindingStore().tabPathFor('wf-fresh')
+      useAgentWorkflowTabBindingStore().tabPathFor('wf-fresh'),
     ).toBeUndefined()
     expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-other')).toBe(
-      tab.path
+      tab.path,
     )
   })
 
   it('keeps a tab rebound while the message was in flight when a late ack names its previous workflow', async () => {
     const tab = makeTab('wf-42')
     const releaseAck = await sendWhileMintAckIsHeld('wf-42', [
-      { id: 'wf-42', name: 'current' }
+      { id: 'wf-42', name: 'current' },
     ])
 
     useAgentWorkflowTabBindingStore().bind('wf-other', tab.path)
     await releaseAndAwaitAck(releaseAck)
 
     expect(useAgentWorkflowTabBindingStore().workflowIdFor(tab.path)).toBe(
-      'wf-other'
+      'wf-other',
     )
   })
 
   it.for([
     {
       binding: 'unlisted',
-      workflows: [{ id: 'wf-42', name: 'current' }]
+      workflows: [{ id: 'wf-42', name: 'current' }],
     },
     {
       binding: 'stale',
       workflows: [
         { id: 'wf-42', name: 'current' },
-        { id: 'wf-old', name: 'elsewhere' }
-      ]
-    }
+        { id: 'wf-old', name: 'elsewhere' },
+      ],
+    },
   ])(
     'adopts the listed workflow over a tab binding that was $binding before the send',
     async ({ workflows }) => {
@@ -20851,7 +21001,7 @@ describe('AgentPanelRoot workflow binding', () => {
       await releaseAndAwaitAck(releaseAck)
 
       expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-42')).toBe(
-        tab.path
+        tab.path,
       )
       await vi.waitFor(() =>
         expect(
@@ -20862,17 +21012,17 @@ describe('AgentPanelRoot workflow binding', () => {
                 JSON.parse(String(frame)) as {
                   type: string
                   data: { workflow_id?: string }
-                }
+                },
             )
-            .map(({ type, data }) => [type, data.workflow_id])
-        ).toContainEqual(['doc_subscribe', 'wf-42'])
+            .map(({ type, data }) => [type, data.workflow_id]),
+        ).toContainEqual(['doc_subscribe', 'wf-42']),
       )
-    }
+    },
   )
 
   it.for([
     { listing: 'listed', workflows: [{ id: 'wf-42', name: 'current' }] },
-    { listing: 'unlisted', workflows: [] }
+    { listing: 'unlisted', workflows: [] },
   ])(
     'does not pair the late ack thread with the rebound workflow when the previous workflow is $listing',
     async ({ workflows }) => {
@@ -20883,7 +21033,7 @@ describe('AgentPanelRoot workflow binding', () => {
       await releaseAndAwaitAck(releaseAck)
 
       expect(useAgentOpenChatsStore().recall('wf-other')).not.toBe('th-1')
-    }
+    },
   )
 
   it('keeps the active tab in sync when a background late ack names the rebound origin tab previous workflow', async () => {
@@ -20902,8 +21052,8 @@ describe('AgentPanelRoot workflow binding', () => {
       expect(
         useAgentConversationStore()
           .liveTurns()
-          .some((turn) => turn.threadId === 'th-1')
-      ).toBe(true)
+          .some((turn) => turn.threadId === 'th-1'),
+      ).toBe(true),
     )
     await settleFollow()
 
@@ -20914,20 +21064,20 @@ describe('AgentPanelRoot workflow binding', () => {
           JSON.parse(String(frame)) as {
             type: string
             data: { workflow_id?: string }
-          }
+          },
       )
       .map(({ type, data }) => [type, data.workflow_id])
     expect(docFrames).not.toContainEqual(['doc_subscribe', 'wf-other'])
     expect(docFrames).not.toContainEqual(['doc_unsubscribe', 'wf-active'])
     expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-active')).toBe(
-      active.path
+      active.path,
     )
   })
 
   it('does not pair the late ack thread with the rebound workflow after the panel remounts', async () => {
     const tab = makeTab('wf-42')
     const releaseAck = await sendWhileMintAckIsHeld('wf-42', [
-      { id: 'wf-42', name: 'current' }
+      { id: 'wf-42', name: 'current' },
     ])
 
     useAgentWorkflowTabBindingStore().bind('wf-other', tab.path)
@@ -20942,7 +21092,7 @@ describe('AgentPanelRoot workflow binding', () => {
   it('does not follow a late ack for the previous workflow onto a rebound tab canvas', async () => {
     const tab = makeTab('wf-42')
     const releaseAck = await sendWhileMintAckIsHeld('wf-42', [
-      { id: 'wf-42', name: 'current' }
+      { id: 'wf-42', name: 'current' },
     ])
 
     useAgentWorkflowTabBindingStore().bind('wf-other', tab.path)
@@ -20956,7 +21106,7 @@ describe('AgentPanelRoot workflow binding', () => {
           JSON.parse(String(frame)) as {
             type: string
             data: { workflow_id?: string }
-          }
+          },
       )
       .filter(({ type }) => type === 'doc_subscribe')
       .map(({ data }) => data.workflow_id)
@@ -20973,7 +21123,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await releaseAndAwaitAck(releaseAck)
 
     expect(
-      useAgentWorkflowTabBindingStore().workflowIdFor(replacement.path)
+      useAgentWorkflowTabBindingStore().workflowIdFor(replacement.path),
     ).not.toBe('wf-42')
   })
 
@@ -20990,7 +21140,7 @@ describe('AgentPanelRoot workflow binding', () => {
     releaseAck()
 
     await vi.waitFor(() =>
-      expect(useAgentOpenChatsStore().recall('wf-fresh')).toBe('th-1')
+      expect(useAgentOpenChatsStore().recall('wf-fresh')).toBe('th-1'),
     )
   })
 
@@ -21014,22 +21164,22 @@ describe('AgentPanelRoot workflow binding', () => {
               offset: 0,
               limit: 100,
               total: 0,
-              has_more: false
-            }
+              has_more: false,
+            },
           })
         return new Response('{}', { status: 200 })
-      }
+      },
     )
 
     await renderAndSend('build a graph')
 
     expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-fresh')).toBe(
-      origin.path
+      origin.path,
     )
     expect(
       socketSend.mock.calls.some(([frame]) =>
-        String(frame).includes('doc_subscribe')
-      )
+        String(frame).includes('doc_subscribe'),
+      ),
     ).toBe(false)
   })
 
@@ -21038,7 +21188,7 @@ describe('AgentPanelRoot workflow binding', () => {
       {
         nextAction: 'untouched',
         expectedDraft: '',
-        act: () => Promise.resolve()
+        act: () => Promise.resolve(),
       },
       {
         nextAction: 'new-draft',
@@ -21046,7 +21196,7 @@ describe('AgentPanelRoot workflow binding', () => {
         act: async (textbox: HTMLElement) => {
           await userEvent.click(textbox)
           await userEvent.paste('New input')
-        }
+        },
       },
       {
         nextAction: 'cleared-draft',
@@ -21055,7 +21205,7 @@ describe('AgentPanelRoot workflow binding', () => {
           await userEvent.click(textbox)
           await userEvent.paste('New input')
           await userEvent.clear(textbox)
-        }
+        },
       },
       {
         nextAction: 'removed-reference',
@@ -21063,19 +21213,19 @@ describe('AgentPanelRoot workflow binding', () => {
         act: async () => {
           await userEvent.click(
             screen.getByRole('button', {
-              name: i18n.global.t('agent.addToPrompt')
-            })
+              name: i18n.global.t('agent.addToPrompt'),
+            }),
           )
           await userEvent.click(
-            screen.getByRole('menuitem', { name: 'Workflows' })
+            screen.getByRole('menuitem', { name: 'Workflows' }),
           )
           await userEvent.click(
-            await screen.findByRole('menuitem', { name: 'reference' })
+            await screen.findByRole('menuitem', { name: 'reference' }),
           )
           await userEvent.click(
-            screen.getByRole('button', { name: 'Remove reference reference' })
+            screen.getByRole('button', { name: 'Remove reference reference' }),
           )
-        }
+        },
       },
       {
         nextAction: 'removed-attachment',
@@ -21084,23 +21234,25 @@ describe('AgentPanelRoot workflow binding', () => {
           useAgentComposerStore().addAttachment({
             id: 'upload-2',
             name: 'new.png',
-            ref: 'new.png'
+            ref: 'new.png',
           })
           await userEvent.click(
             await screen.findByRole('button', {
-              name: i18n.global.t('agent.removeAsset', { name: 'new.png' })
-            })
+              name: i18n.global.t('agent.removeAsset', { name: 'new.png' }),
+            }),
           )
-        }
+        },
       },
       {
         nextAction: 'new-chat',
         expectedDraft: '',
         act: async () => {
           await userEvent.click(
-            screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+            screen.getByRole('button', {
+              name: i18n.global.t('agent.newChat'),
+            }),
           )
-        }
+        },
       },
       {
         nextAction: 'history',
@@ -21108,20 +21260,20 @@ describe('AgentPanelRoot workflow binding', () => {
         act: async () => {
           await userEvent.click(
             screen.getByRole('button', {
-              name: i18n.global.t('agent.showChatHistory')
-            })
+              name: i18n.global.t('agent.showChatHistory'),
+            }),
           )
           await userEvent.click(await findRecentHistoryChat('Earlier chat'))
-        }
-      }
+        },
+      },
     ].flatMap((scenario) =>
-      ['mounted', 'reopened'].map((panel) => ({ ...scenario, panel }))
+      ['mounted', 'reopened'].map((panel) => ({ ...scenario, panel })),
     ),
     {
       nextAction: 'untouched',
       panel: 'closed',
       expectedDraft: '',
-      act: () => Promise.resolve()
+      act: () => Promise.resolve(),
     },
     {
       nextAction: 'stop',
@@ -21129,16 +21281,16 @@ describe('AgentPanelRoot workflow binding', () => {
       expectedDraft: '',
       act: async () => {
         await userEvent.click(screen.getByRole('button', { name: 'Stop' }))
-      }
-    }
+      },
+    },
   ])(
     'settles a submission without losing composer intent: $nextAction ($panel)',
     async ({ nextAction, panel, expectedDraft, act }) => {
       setupWorkflowContext({
         targetId: 'wf-42',
         references: [
-          { path: 'workflows/reference.json', workflowId: 'wf-reference' }
-        ]
+          { path: 'workflows/reference.json', workflowId: 'wf-reference' },
+        ],
       })
       const bodies: Record<string, unknown>[] = []
       const cancellations: string[] = []
@@ -21156,7 +21308,7 @@ describe('AgentPanelRoot workflow binding', () => {
           }
           if (url.includes('/messages') && init?.method === 'POST') {
             bodies.push(
-              JSON.parse(String(init.body)) as Record<string, unknown>
+              JSON.parse(String(init.body)) as Record<string, unknown>,
             )
             return bodies.length === 1 ? response : json(202, ack('wf-42'))
           }
@@ -21168,17 +21320,17 @@ describe('AgentPanelRoot workflow binding', () => {
                 agentThread({
                   id: 'th-earlier',
                   title: 'Earlier chat',
-                  last_message_at: '2026-09-01T00:00:00Z'
-                })
-              ])
+                  last_message_at: '2026-09-01T00:00:00Z',
+                }),
+              ]),
             )
           if (url.includes('/workflows'))
             return json(200, {
               data: [],
-              pagination: { offset: 0, limit: 100, total: 0, has_more: false }
+              pagination: { offset: 0, limit: 100, total: 0, has_more: false },
             })
           return json(200, {})
-        }
+        },
       )
       setupNodeSelectionCanvas()
       const first = renderWithSelectedTarget()
@@ -21188,20 +21340,20 @@ describe('AgentPanelRoot workflow binding', () => {
       composer.replaceDraft({
         text: 'Compare  Keep this draft ',
         workflowReferences: [
-          { id: 'wf-reference', name: 'reference', textOffset: 8 }
+          { id: 'wf-reference', name: 'reference', textOffset: 8 },
         ],
         attachments: [
           {
             id: 'upload-1',
             name: 'cat.png',
-            ref: 'uploaded_cat.png'
-          }
-        ]
+            ref: 'uploaded_cat.png',
+          },
+        ],
       })
       composer.setNodes([{ id: '12', title: 'KSampler' }])
       composer.setInsertionPoint({
         textOffset: composer.draft.length,
-        referenceIndex: composer.prompt.references.length
+        referenceIndex: composer.prompt.references.length,
       })
       composer.referenceAttachment('upload-1')
       await userEvent.click(screen.getByRole('button', { name: 'Send' }))
@@ -21212,11 +21364,11 @@ describe('AgentPanelRoot workflow binding', () => {
       expect(composer.workflowReferences).toEqual([])
       expect(
         within(screen.getByTestId('agent-panel-footer')).queryByRole('button', {
-          name: 'Open reference'
-        })
+          name: 'Open reference',
+        }),
       ).toBeNull()
       expect(
-        screen.queryByRole('button', { name: 'Remove KSampler #12 reference' })
+        screen.queryByRole('button', { name: 'Remove KSampler #12 reference' }),
       ).toBeNull()
       if (panel !== 'mounted') first.unmount()
       if (panel === 'reopened') {
@@ -21229,7 +21381,7 @@ describe('AgentPanelRoot workflow binding', () => {
       finishSend(
         nextAction === 'stop'
           ? json(202, ack('wf-42', 'm-stopped'))
-          : json(500, { error: 'Unavailable' })
+          : json(500, { error: 'Unavailable' }),
       )
       if (nextAction === 'stop') {
         await vi.waitFor(() => expect(cancellations).toHaveLength(1))
@@ -21242,13 +21394,13 @@ describe('AgentPanelRoot workflow binding', () => {
         await vi.waitFor(() => {
           const entry = useAgentConversationStore().entries[0]
           expect(
-            entry.role === 'user' && entry.pending?.status === 'failed'
+            entry.role === 'user' && entry.pending?.status === 'failed',
           ).toBe(true)
         })
         render(AgentPanelRoot, { global: { plugins: [i18n] } })
       }
       await vi.waitFor(() =>
-        expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+        expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull(),
       )
       if (nextAction === 'untouched') {
         expect(useAgentComposerStore().draft).toBe('')
@@ -21261,20 +21413,20 @@ describe('AgentPanelRoot workflow binding', () => {
         expect(
           within(screen.getByTestId('agent-panel-footer')).queryByRole(
             'button',
-            { name: 'Open reference' }
-          )
+            { name: 'Open reference' },
+          ),
         ).toBeNull()
         if (nextAction === 'new-chat')
           expect(useAgentConversationStore().entries).toHaveLength(0)
       }
-    }
+    },
   )
 
   it('keeps the failed pending send in the origin chat without refilling the composer when its target closes during preparation', async () => {
     const origin = makeTab('wf-origin')
     origin.activeState = fromPartial<ComfyWorkflowJSON>({ id: 'origin-draft' })
     const replacement = addTab('workflows/replacement.json', {
-      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'replacement-draft' })
+      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'replacement-draft' }),
     })
     useAgentWorkflowTabBindingStore().bind('wf-replacement', replacement.path)
     const bodies: Record<string, unknown>[] = []
@@ -21298,11 +21450,11 @@ describe('AgentPanelRoot workflow binding', () => {
             })
           return json(200, {
             data: [],
-            pagination: { offset: 0, limit: 100, total: 0, has_more: false }
+            pagination: { offset: 0, limit: 100, total: 0, has_more: false },
           })
         }
         return new Response('{}', { status: 200 })
-      }
+      },
     )
 
     renderWithSelectedTarget()
@@ -21312,41 +21464,41 @@ describe('AgentPanelRoot workflow binding', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     await vi.waitFor(() => expect(workflowRequests).toBe(2))
     await workflowStore.closeWorkflow(
-      workflowStore.getWorkflowByPath(origin.path)!
+      workflowStore.getWorkflowByPath(origin.path)!,
     )
     workflowStore.activeWorkflow = replacement
     releasePreparation()
 
     await vi.waitFor(() =>
       expect(screen.getByTestId('pending-send-error')).toHaveTextContent(
-        i18n.global.t('agent.targetNavigationUnavailable')
-      )
+        i18n.global.t('agent.targetNavigationUnavailable'),
+      ),
     )
     expect(useAgentComposerStore().draft).toBe('')
     expect(bodies).toHaveLength(0)
     expect(useAgentPanelStore().selectedWorkflow).toBeNull()
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
     expect(
-      useAgentWorkflowTabBindingStore().tabPathFor('wf-fresh')
+      useAgentWorkflowTabBindingStore().tabPathFor('wf-fresh'),
     ).toBeUndefined()
     expect(
-      useAgentWorkflowTabBindingStore().workflowIdFor(replacement.path)
+      useAgentWorkflowTabBindingStore().workflowIdFor(replacement.path),
     ).toBe('wf-replacement')
     expect(
       socketSend.mock.calls.some(([frame]) =>
-        String(frame).includes('doc_subscribe')
-      )
+        String(frame).includes('doc_subscribe'),
+      ),
     ).toBe(false)
   })
 
   it('sends only the remaining chip after one is dismissed', async () => {
     makeTab()
     const bodies = mockMessagesEndpoint('wf-42', [
-      { id: 'wf-42', name: 'current' }
+      { id: 'wf-42', name: 'current' },
     ])
     appMock.graph.nodes = [
       { id: 5, title: 'KSampler' },
-      { id: 7, title: 'VAEDecode' }
+      { id: 7, title: 'VAEDecode' },
     ]
 
     renderWithSelectedTarget()
@@ -21360,7 +21512,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(screen.getByText('VAEDecode')).toBeInTheDocument()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Remove KSampler #5 reference' })
+      screen.getByRole('button', { name: 'Remove KSampler #5 reference' }),
     )
     expect(screen.queryByText('KSampler')).not.toBeInTheDocument()
 
@@ -21380,7 +21532,7 @@ describe('AgentPanelRoot workflow binding', () => {
       canvas_stale_cause: null,
       canvas_node_count: null,
       canvas_live_node_count: null,
-      canvas_cleared_since_last_send: false
+      canvas_cleared_since_last_send: false,
     })
     expect(screen.getByText('VAEDecode #7')).toBeInTheDocument()
     expect(screen.queryByText(/KSampler/)).not.toBeInTheDocument()
@@ -21402,7 +21554,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(screen.getByText('KSampler')).toBeInTheDocument()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Remove KSampler #12 reference' })
+      screen.getByRole('button', { name: 'Remove KSampler #12 reference' }),
     )
 
     expect(screen.queryByText('KSampler')).not.toBeInTheDocument()
@@ -21432,18 +21584,18 @@ describe('AgentPanelRoot workflow binding', () => {
       state.canvas.dirty_canvas = false
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Remove KSampler #1/12 reference' })
+        screen.getByRole('button', { name: 'Remove KSampler #1/12 reference' }),
       )
 
       expect(
         screen.queryByRole('button', {
-          name: 'Remove KSampler #1/12 reference'
-        })
+          name: 'Remove KSampler #1/12 reference',
+        }),
       ).toBeNull()
       expect([...state.canvas.selectedItems]).toEqual(selected.slice(1))
       expect(state.subgraphNode.selected).toBe(false)
       expect(state.canvas.dirty_canvas).toBe(true)
-    }
+    },
   )
 
   it('does not expose a canvas-focus action on a reference chip', async () => {
@@ -21457,7 +21609,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await userEvent.click(await screen.findByText('KSampler'))
 
     expect(
-      screen.queryByRole('button', { name: 'Show KSampler #12 on canvas' })
+      screen.queryByRole('button', { name: 'Show KSampler #12 on canvas' }),
     ).toBeNull()
     expect(focusNodeInstance).not.toHaveBeenCalled()
     expect(screen.getByText('KSampler')).toBeInTheDocument()
@@ -21474,7 +21626,7 @@ describe('AgentPanelRoot workflow binding', () => {
       isNodeFake: true,
       id: 'shared',
       title: 'Root twin',
-      boundingRect: {}
+      boundingRect: {},
     })
     appMock.graph.nodes = [subgraphNode, rootTwin]
 
@@ -21491,13 +21643,13 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await openMentionPicker()
     expect(
-      within(screen.getByRole('menu')).getByText('Root twin')
+      within(screen.getByRole('menu')).getByText('Root twin'),
     ).toBeInTheDocument()
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'Remove Subgraph twin #1/shared reference'
-      })
+        name: 'Remove Subgraph twin #1/shared reference',
+      }),
     )
     expect(state.deselect).not.toHaveBeenCalled()
     expect([...state.selectedItems]).toEqual([rootTwin])
@@ -21515,7 +21667,7 @@ describe('AgentPanelRoot workflow binding', () => {
     viewGraph(state.canvas, state.rootGraph)
 
     expect(
-      await screen.findByRole('menuitem', { name: 'Root node' })
+      await screen.findByRole('menuitem', { name: 'Root node' }),
     ).toBeVisible()
     expect(screen.queryByRole('menuitem', { name: 'KSampler' })).toBeNull()
     expect(useAgentComposerStore().prompt).toEqual(prompt)
@@ -21538,12 +21690,12 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(screen.getByRole('menuitem', { name: 'VAE Decode' })).toBeVisible()
     await userEvent.click(screen.getByRole('menuitem', { name: 'KSampler' }))
     expect(useAgentComposerStore().nodes).toEqual([
-      { id: '12', locatorId: '12', title: 'KSampler' }
+      { id: '12', locatorId: '12', title: 'KSampler' },
     ])
     await userEvent.paste('next')
     expect(useAgentComposerStore().draft).toBe('Use  next')
     expect(screen.getByTestId('node-reference-chip')).toHaveTextContent(
-      'KSampler'
+      'KSampler',
     )
   })
 
@@ -21629,7 +21781,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     expect(state.selectItems).toHaveBeenCalledWith([
       state.nodes[0],
-      state.nodes[1]
+      state.nodes[1],
     ])
     expect([...state.selectedItems]).toEqual([state.nodes[0], state.nodes[1]])
     expect(await screen.findByText('VAE Decode')).toBeInTheDocument()
@@ -21707,7 +21859,7 @@ describe('AgentPanelRoot workflow binding', () => {
       isNodeFake: true,
       id: 'shared',
       title: 'Root twin',
-      boundingRect: {}
+      boundingRect: {},
     })
     appMock.graph.nodes = [subgraphNode, rootTwin]
     const panelStore = useAgentPanelStore()
@@ -21730,8 +21882,8 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(screen.queryByText('Root twin')).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', {
-        name: 'Show Subgraph twin #shared on canvas'
-      })
+        name: 'Show Subgraph twin #shared on canvas',
+      }),
     ).toBeNull()
     expect(focusNodeInstance).not.toHaveBeenCalled()
   })
@@ -21752,7 +21904,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await nextTick()
     expect(useAgentPanelStore().selectedWorkflow?.path).toBe(target.path)
     expect(
-      screen.getByRole('button', { name: 'Remove KSampler #12 reference' })
+      screen.getByRole('button', { name: 'Remove KSampler #12 reference' }),
     ).toBeVisible()
     expect(canvasStore.isPickingNodes).toBe(false)
     await userEvent.click(screen.getByRole('textbox'))
@@ -21760,7 +21912,7 @@ describe('AgentPanelRoot workflow binding', () => {
     const nodesMenu = screen.getByRole('menuitem', { name: 'Nodes' })
     expect(nodesMenu).toHaveAttribute('aria-disabled', 'true')
     expect(nodesMenu).toHaveAccessibleDescription(
-      'Switch to current to add nodes.'
+      'Switch to current to add nodes.',
     )
     await userEvent.click(nodesMenu)
     expect(canvasStore.isPickingNodes).toBe(false)
@@ -21768,17 +21920,17 @@ describe('AgentPanelRoot workflow binding', () => {
     await nextTick()
     expect(screen.getByRole('menuitem', { name: 'Nodes' })).not.toHaveAttribute(
       'aria-disabled',
-      'true'
+      'true',
     )
   })
 
   it('resumes following on New Chat after all node references are removed', async () => {
     const {
       target,
-      references: [other]
+      references: [other],
     } = setupWorkflowContext({
       targetId: 'wf-42',
-      references: [{ path: 'workflows/other.json', workflowId: 'wf-other' }]
+      references: [{ path: 'workflows/other.json', workflowId: 'wf-other' }],
     })
     const bodies = mockMessagesEndpoint('wf-42')
     setupNodeSelectionCanvas()
@@ -21787,7 +21939,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await openMentionPicker()
     await userEvent.click(await screen.findByText('KSampler'))
     await userEvent.click(
-      screen.getByRole('button', { name: 'Remove KSampler #12 reference' })
+      screen.getByRole('button', { name: 'Remove KSampler #12 reference' }),
     )
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.paste('Keep this draft')
@@ -21808,7 +21960,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await vi.waitFor(() => expect(bodies).toHaveLength(1))
     expect(bodies[0]).toMatchObject({
       content: 'Fresh prompt',
-      workflow_id: 'wf-42'
+      workflow_id: 'wf-42',
     })
     expect(bodies[0]).not.toHaveProperty('selection')
   })
@@ -21818,7 +21970,7 @@ describe('AgentPanelRoot workflow binding', () => {
     async (visibleTab) => {
       const tabs = {
         current: makeTab('wf-42'),
-        other: addTab('workflows/other.json')
+        other: addTab('workflows/other.json'),
       }
       mockMessagesEndpoint('wf-42')
       setupNodeSelectionCanvas()
@@ -21833,13 +21985,13 @@ describe('AgentPanelRoot workflow binding', () => {
       await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
 
       expect(useAgentPanelStore().selectedWorkflow?.path).toBe(
-        tabs[visibleTab].path
+        tabs[visibleTab].path,
       )
       expect(screen.getByRole('textbox')).toHaveTextContent('')
       expect(
-        screen.queryByRole('button', { name: 'Remove KSampler #12 reference' })
+        screen.queryByRole('button', { name: 'Remove KSampler #12 reference' }),
       ).toBeNull()
-    }
+    },
   )
 
   it('restages the unchanged canvas selection in a new chat', async () => {
@@ -21855,15 +22007,15 @@ describe('AgentPanelRoot workflow binding', () => {
     await nextTick()
     expect(
       screen.getByRole('button', {
-        name: /Remove VAE Decode #\d+ reference/
-      })
+        name: /Remove VAE Decode #\d+ reference/,
+      }),
     ).toBeVisible()
 
     await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
     expect(
       screen.queryByRole('button', {
-        name: /Remove VAE Decode #\d+ reference/
-      })
+        name: /Remove VAE Decode #\d+ reference/,
+      }),
     ).toBeNull()
 
     state.selectedItems.add(state.nodes[0])
@@ -21871,8 +22023,8 @@ describe('AgentPanelRoot workflow binding', () => {
     await enterNodeSelectionMode()
     expect(
       screen.getByRole('button', {
-        name: /Remove VAE Decode #\d+ reference/
-      })
+        name: /Remove VAE Decode #\d+ reference/,
+      }),
     ).toBeVisible()
   })
 
@@ -21890,19 +22042,19 @@ describe('AgentPanelRoot workflow binding', () => {
     syncFakeSelection()
     await nextTick()
     expect(
-      screen.queryByRole('button', { name: 'Remove VAE Decode #9 reference' })
+      screen.queryByRole('button', { name: 'Remove VAE Decode #9 reference' }),
     ).toBeNull()
     await sendFromComposer('edit the selected workflow')
     expect(bodies[0]).toMatchObject({
       workflow_id: 'wf-42',
-      selection: { node_ids: ['12'], workflow_id: 'wf-42' }
+      selection: { node_ids: ['12'], workflow_id: 'wf-42' },
     })
   })
 
   it('does not resend a canvas selection after its chip was consumed', async () => {
     makeTab()
     const bodies = mockMessagesEndpoint('wf-42', [
-      { id: 'wf-42', name: 'current' }
+      { id: 'wf-42', name: 'current' },
     ])
     const state = setupNodeSelectionCanvas()
 
@@ -21918,7 +22070,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await screen.findByRole('button', { name: 'Send' })
 
@@ -21930,7 +22082,7 @@ describe('AgentPanelRoot workflow binding', () => {
   it('keeps normal graph selections out of the composer across a panel remount', async () => {
     makeTab()
     const bodies = mockMessagesEndpoint('wf-42', [
-      { id: 'wf-42', name: 'current' }
+      { id: 'wf-42', name: 'current' },
     ])
     appMock.graph.nodes = [{ id: 7, title: 'KSampler' }]
 
@@ -21943,7 +22095,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(await screen.findByText('KSampler')).toBeInTheDocument()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Remove KSampler #7 reference' })
+      screen.getByRole('button', { name: 'Remove KSampler #7 reference' }),
     )
     panelStore.isOpen = false
     await nextTick()
@@ -21959,13 +22111,13 @@ describe('AgentPanelRoot workflow binding', () => {
 
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-1',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await screen.findByRole('button', { name: 'Send' })
     setCanvasSelection(
       fromPartial([
-        createMockLGraphNode({ isNodeFake: true, id: 7, title: 'KSampler' })
-      ])
+        createMockLGraphNode({ isNodeFake: true, id: 7, title: 'KSampler' }),
+      ]),
     )
     await nextTick()
     expect(screen.queryByText('KSampler')).not.toBeInTheDocument()
@@ -21974,13 +22126,13 @@ describe('AgentPanelRoot workflow binding', () => {
 
     dispatchApiEvent('agent_message_done', {
       message_id: 'm-2',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
     await screen.findByRole('button', { name: 'Send' })
     setCanvasSelection(
       fromPartial([
-        createMockLGraphNode({ isNodeFake: true, id: 8, title: 'VAEDecode' })
-      ])
+        createMockLGraphNode({ isNodeFake: true, id: 8, title: 'VAEDecode' }),
+      ]),
     )
     await nextTick()
     expect(screen.queryByText('VAEDecode')).not.toBeInTheDocument()
@@ -21990,7 +22142,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
   it('stages the same node id in another unsaved workflow after a panel remount', async () => {
     workflowStore.activeWorkflow = addTab('workflows/Unsaved Workflow.json', {
-      isTemporary: true
+      isTemporary: true,
     })
     const bodies = mockMessagesEndpoint('wf-42')
     const panelStore = useAgentPanelStore()
@@ -22003,8 +22155,8 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(await screen.findByText('First KSampler')).toBeInTheDocument()
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'Remove First KSampler #7 reference'
-      })
+        name: 'Remove First KSampler #7 reference',
+      }),
     )
     panelStore.isOpen = false
     await nextTick()
@@ -22012,7 +22164,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     workflowStore.activeWorkflow = addTab(
       'workflows/Unsaved Workflow (2).json',
-      { isTemporary: true }
+      { isTemporary: true },
     )
     appMock.graph.nodes = [{ id: 7, title: 'Second KSampler' }]
     renderWithSelectedTarget()
@@ -22056,7 +22208,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(useTelemetry()!.trackAgentNodeTagged).toHaveBeenCalledTimes(1)
     expect(useTelemetry()!.trackAgentNodeTagged).toHaveBeenCalledWith({
       source: 'plus_menu',
-      node_count: 2
+      node_count: 2,
     })
   })
 
@@ -22077,7 +22229,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(useTelemetry()!.trackAgentNodeTagged).toHaveBeenCalledTimes(1)
     expect(useTelemetry()!.trackAgentNodeTagged).toHaveBeenCalledWith({
       source: 'plus_menu',
-      node_count: 2
+      node_count: 2,
     })
   })
 
@@ -22092,7 +22244,7 @@ describe('AgentPanelRoot workflow binding', () => {
     syncFakeSelection()
     await nextTick()
     expect(
-      screen.getByRole('button', { name: 'Remove VAE Decode #9 reference' })
+      screen.getByRole('button', { name: 'Remove VAE Decode #9 reference' }),
     ).toBeVisible()
     workflowStore.activeWorkflow = addTab('workflows/other.json')
     await nextTick()
@@ -22100,7 +22252,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await sendFromComposer('edit this node')
     expect(bodies[0]).toMatchObject({
       workflow_id: 'wf-42',
-      selection: { node_ids: ['9'], workflow_id: 'wf-42' }
+      selection: { node_ids: ['9'], workflow_id: 'wf-42' },
     })
   })
 
@@ -22119,7 +22271,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await enterNodeSelectionMode()
     const buttons = state.nodes.map((node) =>
-      screen.getByRole('button', { name: `Canvas ${node.title}` })
+      screen.getByRole('button', { name: `Canvas ${node.title}` }),
     )
     await userEvent.click(buttons[0])
     await userEvent.click(buttons[1])
@@ -22138,7 +22290,7 @@ describe('AgentPanelRoot workflow binding', () => {
       isNodeFake: true,
       id: 15,
       title: 'Save Image',
-      boundingRect: {}
+      boundingRect: {},
     })
     state.nodes.push(thirdNode)
     const toggleNode = (node: LGraphNode) => {
@@ -22152,7 +22304,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await enterNodeSelectionMode()
     const buttons = state.nodes.map((node) =>
-      screen.getByRole('button', { name: `Canvas ${node.title}` })
+      screen.getByRole('button', { name: `Canvas ${node.title}` }),
     )
     await userEvent.click(buttons[0])
     await userEvent.click(buttons[1])
@@ -22192,7 +22344,7 @@ describe('AgentPanelRoot workflow binding', () => {
   it('X-03 / PM-680 / FE-1311 keeps displayed node chips identical to every sent node id', async () => {
     makeTab()
     const bodies = mockMessagesEndpoint('wf-42', [
-      { id: 'wf-42', name: 'current' }
+      { id: 'wf-42', name: 'current' },
     ])
     const selection = await startVueNodeSelection()
 
@@ -22206,7 +22358,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     expect(canvasStore.isPickingNodes).toBe(false)
     expect(bodies[0]).toMatchObject({
-      selection: { node_ids: ['9', '12'] }
+      selection: { node_ids: ['9', '12'] },
     })
     await expectLaterClickCannotRestoreAccumulatedNodes(selection)
   })
@@ -22233,7 +22385,7 @@ describe('AgentPanelRoot workflow binding', () => {
     const selection = await startVueNodeSelection()
     const nextGraph = {
       nodes: [] as LGraphNode[],
-      getNodeById: () => null
+      getNodeById: () => null,
     }
 
     selection.canvas.graph = nextGraph
@@ -22261,7 +22413,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await startVueNodeSelection()
 
     const active = workflowStore.activeWorkflow
-    if (!active) throw new Error('expected an active workflow')
+    assert.exists(active, 'expected an active workflow')
     active.path = 'workflows/renamed.json'
     active.filename = 'renamed'
     await nextTick()
@@ -22275,7 +22427,7 @@ describe('AgentPanelRoot workflow binding', () => {
     const selection = await startVueNodeSelection()
 
     useAgentPanelStore().setWorkflowTarget(
-      fromPartial<ComfyWorkflow>(addTab('workflows/other.json'))
+      fromPartial<ComfyWorkflow>(addTab('workflows/other.json')),
     )
     await nextTick()
 
@@ -22307,12 +22459,12 @@ describe('AgentPanelRoot workflow binding', () => {
     appMock.canvas = {
       graph: {
         nodes: [{ id: 12, title: 'KSampler' }],
-        getNodeById: () => null
+        getNodeById: () => null,
       },
       selectedItems: new Set<LGraphNode>(),
       selectItems: vi.fn(),
       deselect: vi.fn(),
-      canvas: document.createElement('canvas')
+      canvas: document.createElement('canvas'),
     }
 
     renderWithSelectedTarget()
@@ -22323,7 +22475,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await sendFromComposer('explain this')
 
     expect(bodies[0]).toMatchObject({
-      selection: { node_ids: ['12'], workflow_id: 'wf-42' }
+      selection: { node_ids: ['12'], workflow_id: 'wf-42' },
     })
   })
 
@@ -22337,7 +22489,7 @@ describe('AgentPanelRoot workflow binding', () => {
       workflow_id: 'wf-42',
       base_version: 0,
       version: 1,
-      content: { version: 0.4, nodes: [] }
+      content: { version: 0.4, nodes: [] },
     })
     await nextTick()
     await nextTick()
@@ -22377,8 +22529,8 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await vi.waitFor(() =>
       expect(docOpMinterDeps.current?.boundRootGraphId()).toBe(
-        toRootGraphId('wf-42')
-      )
+        toRootGraphId('wf-42'),
+      ),
     )
   })
 
@@ -22391,7 +22543,7 @@ describe('AgentPanelRoot workflow binding', () => {
   it("reports the newly bound workflow's root graph id after an active-tab switch, even though the previously bound workflow stayed correct while its tab was inactive", async () => {
     makeTab('wf-a')
     const tabB = addTab('workflows/b.json', {
-      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-b' })
+      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-b' }),
     })
     useAgentWorkflowTabBindingStore().bind('wf-b', tabB.path)
     mockMessagesEndpoint('wf-a')
@@ -22400,26 +22552,26 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await vi.waitFor(() =>
       expect(docOpMinterDeps.current?.boundRootGraphId()).toBe(
-        toRootGraphId('wf-a')
-      )
+        toRootGraphId('wf-a'),
+      ),
     )
 
     workflowStore.activeWorkflow = addTab('workflows/elsewhere.json')
     await nextTick()
     expect(docOpMinterDeps.current?.boundRootGraphId()).toBe(
-      toRootGraphId('wf-a')
+      toRootGraphId('wf-a'),
     )
 
     dispatchApiEvent('agent_active_tab', {
       workflow_id: 'wf-b',
-      thread_id: 'th-1'
+      thread_id: 'th-1',
     })
 
     await vi.waitFor(() =>
-      expect(workflowStore.activeWorkflow?.path).toBe(tabB.path)
+      expect(workflowStore.activeWorkflow?.path).toBe(tabB.path),
     )
     expect(docOpMinterDeps.current?.boundRootGraphId()).toBe(
-      toRootGraphId('wf-b')
+      toRootGraphId('wf-b'),
     )
   })
 
@@ -22431,14 +22583,14 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await vi.waitFor(() =>
       expect(docOpMinterDeps.current?.boundRootGraphId()).toBe(
-        toRootGraphId('wf-42')
-      )
+        toRootGraphId('wf-42'),
+      ),
     )
 
     tab.activeState = fromPartial<ComfyWorkflowJSON>({ id: 'wf-42-rotated' })
 
     expect(docOpMinterDeps.current?.boundRootGraphId()).toBe(
-      toRootGraphId('wf-42-rotated')
+      toRootGraphId('wf-42-rotated'),
     )
   })
 })
@@ -22462,10 +22614,10 @@ describe('AgentPanelRoot sign-in and saved workflows', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
 
     await vi.waitFor(() =>
-      expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledOnce()
+      expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledOnce(),
     )
     await vi.waitFor(() =>
-      expect(useAgentComposerStore().draft).toBe('build here')
+      expect(useAgentComposerStore().draft).toBe('build here'),
     )
     expect(bodies).toHaveLength(0)
   })
@@ -22473,15 +22625,15 @@ describe('AgentPanelRoot sign-in and saved workflows', () => {
   it('sends a saved file under the id the workflow index gives it', async () => {
     const activeState = fromPartial<ComfyWorkflowJSON>({
       nodes: [{ id: 1, type: 'LoadImage' }],
-      links: []
+      links: [],
     })
     const tab = addTab('workflows/Portrait.json', {
       isTemporary: false,
-      activeState
+      activeState,
     })
     workflowStore.activeWorkflow = tab
     const bodies = mockMessagesEndpoint('wf-portrait', [
-      { id: 'wf-portrait', name: 'Portrait' }
+      { id: 'wf-portrait', name: 'Portrait' },
     ])
     renderWithSelectedTarget()
 
@@ -22493,7 +22645,7 @@ describe('AgentPanelRoot sign-in and saved workflows', () => {
     expect(bodies[0]).toMatchObject({
       content: 'build here',
       workflow_id: 'wf-portrait',
-      draft: { content: activeState }
+      draft: { content: activeState },
     })
     expect(useWorkflowService().saveWorkflowAs).not.toHaveBeenCalled()
   })
@@ -22506,7 +22658,7 @@ interface AgentAccount {
 
 const zSentFrame = z.object({
   type: z.string(),
-  data: z.object({ workflow_id: z.string().optional() }).optional()
+  data: z.object({ workflow_id: z.string().optional() }).optional(),
 })
 
 function signInAs({ firebase, apiKeyUser }: AgentAccount): void {
@@ -22521,7 +22673,7 @@ async function startDesktopHostSessionOn(initialWorkspaceId: string) {
     fromPartial<DesktopHostAuthState>({
       status: 'signed_in',
       userId: 'account-a',
-      workspaceId
+      workspaceId,
     })
   let notify: (state: DesktopHostAuthState) => void = () => {}
   await startDesktopHostSession({
@@ -22533,11 +22685,11 @@ async function startDesktopHostSessionOn(initialWorkspaceId: string) {
     onChanged: (listener) => {
       notify = listener
       return () => {}
-    }
+    },
   })
   return {
     hostOn,
-    notifyHostChanged: (state: DesktopHostAuthState) => notify(state)
+    notifyHostChanged: (state: DesktopHostAuthState) => notify(state),
   }
 }
 
@@ -22546,23 +22698,23 @@ describe('AgentPanelRoot agent socket', () => {
     {
       change: 'a Firebase account switch',
       before: { firebase: 'account-a', apiKeyUser: null },
-      after: { firebase: 'account-b', apiKeyUser: null }
+      after: { firebase: 'account-b', apiKeyUser: null },
     },
     {
       change: 'a Firebase sign-out',
       before: { firebase: 'account-a', apiKeyUser: null },
-      after: { firebase: null, apiKeyUser: null }
+      after: { firebase: null, apiKeyUser: null },
     },
     {
       change: "an API key replaced by another account's",
       before: { firebase: null, apiKeyUser: 'key-user-a' },
-      after: { firebase: null, apiKeyUser: 'key-user-b' }
+      after: { firebase: null, apiKeyUser: 'key-user-b' },
     },
     {
       change: 'an API key cleared',
       before: { firebase: null, apiKeyUser: 'key-user-a' },
-      after: { firebase: null, apiKeyUser: null }
-    }
+      after: { firebase: null, apiKeyUser: null },
+    },
   ])(
     'reconnects the socket and looks the identity up again on $change',
     async ({ before, after }) => {
@@ -22570,10 +22722,10 @@ describe('AgentPanelRoot agent socket', () => {
       vi.mocked(resolveAgentIdentity).mockReturnValue({
         state: ref<AgentIdentityState>({
           status: 'resolved',
-          userId: 'account-a'
+          userId: 'account-a',
         }),
         reset,
-        stop: () => {}
+        stop: () => {},
       })
       signInAs(before)
       render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -22584,7 +22736,7 @@ describe('AgentPanelRoot agent socket', () => {
 
       expect(agentSocket.reconnect).toHaveBeenCalledOnce()
       expect(reset).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it('reconnects the socket and looks the identity up again on a workspace switch', async () => {
@@ -22592,10 +22744,10 @@ describe('AgentPanelRoot agent socket', () => {
     vi.mocked(resolveAgentIdentity).mockReturnValue({
       state: ref<AgentIdentityState>({
         status: 'resolved',
-        userId: 'account-a'
+        userId: 'account-a',
       }),
       reset,
-      stop: () => {}
+      stop: () => {},
     })
     signInAs({ firebase: 'account-a', apiKeyUser: null })
     const workspaces = useTeamWorkspaceStore()
@@ -22616,10 +22768,10 @@ describe('AgentPanelRoot agent socket', () => {
     vi.mocked(resolveAgentIdentity).mockReturnValue({
       state: ref<AgentIdentityState>({
         status: 'resolved',
-        userId: 'account-a'
+        userId: 'account-a',
       }),
       reset,
-      stop
+      stop,
     })
     signInAs({ firebase: 'account-a', apiKeyUser: null })
     const panel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -22641,10 +22793,10 @@ describe('AgentPanelRoot agent socket', () => {
     vi.mocked(resolveAgentIdentity).mockReturnValue({
       state: ref<AgentIdentityState>({
         status: 'resolved',
-        userId: 'account-a'
+        userId: 'account-a',
       }),
       reset,
-      stop: () => {}
+      stop: () => {},
     })
     signInAs({ firebase: 'account-a', apiKeyUser: null })
     const workspaces = useTeamWorkspaceStore()
@@ -22669,10 +22821,10 @@ describe('AgentPanelRoot agent socket', () => {
     vi.mocked(resolveAgentIdentity).mockReturnValue({
       state: ref<AgentIdentityState>({
         status: 'resolved',
-        userId: 'account-a'
+        userId: 'account-a',
       }),
       reset,
-      stop: () => {}
+      stop: () => {},
     })
     await startDesktopHostSessionOn('ws-host')
     try {
@@ -22697,10 +22849,10 @@ describe('AgentPanelRoot agent socket', () => {
     vi.mocked(resolveAgentIdentity).mockReturnValue({
       state: ref<AgentIdentityState>({
         status: 'resolved',
-        userId: 'account-a'
+        userId: 'account-a',
       }),
       reset,
-      stop: () => {}
+      stop: () => {},
     })
     const { hostOn, notifyHostChanged } =
       await startDesktopHostSessionOn('ws-a')
@@ -22753,7 +22905,7 @@ describe('AgentPanelRoot agent socket', () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
     expect(createAgentEventSource).toHaveBeenCalledWith(
-      expect.objectContaining({ endpoint: '/comfy/api/agent/events' })
+      expect.objectContaining({ endpoint: '/comfy/api/agent/events' }),
     )
   })
 })
@@ -22770,7 +22922,7 @@ describe('AgentPanelRoot agent socket identity', () => {
 
   function bindActiveTab(id: string): LoadedComfyWorkflow {
     const tab = addTab('workflows/current.json', {
-      activeState: fromPartial<ComfyWorkflowJSON>({ id })
+      activeState: fromPartial<ComfyWorkflowJSON>({ id }),
     })
     workflowStore.activeWorkflow = tab
     useAgentWorkflowTabBindingStore().bind(id, tab.path)
@@ -22795,19 +22947,19 @@ describe('AgentPanelRoot agent socket identity', () => {
     apiKeyAuth.currentUser = fromPartial({ id: 'account-a' })
     let credential = 'credential-a'
     vi.spyOn(apiKeyAuth, 'getAuthHeader').mockImplementation(() => ({
-      'X-API-KEY': credential
+      'X-API-KEY': credential,
     }))
     rememberPreviousCredentialForHandoff(null)
     respondToFetch(/\/agent\/identity$/, (_input, init) => {
       const apiKey = new Headers(init?.headers).get('X-API-KEY')
       return json(200, {
         workspace_id: 'ws-local',
-        user_id: apiKey === 'credential-a' ? 'account-a' : 'account-b'
+        user_id: apiKey === 'credential-a' ? 'account-a' : 'account-b',
       })
     })
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     await vi.waitFor(() =>
-      expect(fetchRequests(/\/agent\/identity$/)).toHaveLength(1)
+      expect(fetchRequests(/\/agent\/identity$/)).toHaveLength(1),
     )
 
     credential = 'credential-b'
@@ -22815,14 +22967,14 @@ describe('AgentPanelRoot agent socket identity', () => {
     apiKeyAuth.currentUser = fromPartial({ id: 'account-b' })
     await authenticatingNewAccount
     await vi.waitFor(() =>
-      expect(fetchRequests(/\/agent\/identity$/)).toHaveLength(2)
+      expect(fetchRequests(/\/agent\/identity$/)).toHaveLength(2),
     )
     await nextTick()
 
     expect(
       fetchRequests(/\/agent\/identity$/).map(({ headers }) =>
-        headers.get('X-API-KEY')
-      )
+        headers.get('X-API-KEY'),
+      ),
     ).toEqual(['credential-a', 'credential-b'])
     expect(takePendingPreviousCredential()).toBe('credential-a')
   })
@@ -22847,8 +22999,8 @@ describe('AgentPanelRoot agent socket identity', () => {
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
-        errorType: 'failure_resolving_agent_identity'
-      })
+        errorType: 'failure_resolving_agent_identity',
+      }),
     )
     expect(subscribeAttempts()).toEqual([])
 
@@ -22860,7 +23012,7 @@ describe('AgentPanelRoot agent socket identity', () => {
 
   it.for([
     { reason: 'the backend rejects the credential', status: 401 },
-    { reason: 'the backend has no identity route', status: 404 }
+    { reason: 'the backend has no identity route', status: 404 },
   ])(
     'looks the identity up once and seeds the draft when $reason',
     async ({ status }) => {
@@ -22880,9 +23032,9 @@ describe('AgentPanelRoot agent socket identity', () => {
       expect(identity).toHaveBeenCalledOnce()
       expect(bodies[1]).toMatchObject({
         workflow_id: 'wf-42',
-        draft: { content: expect.anything() }
+        draft: { content: expect.anything() },
       })
-    }
+    },
   )
 
   it('does not mint a canvas edit until the identity resolves and the subscribe has gone out', async () => {
@@ -22894,7 +23046,7 @@ describe('AgentPanelRoot agent socket identity', () => {
       () =>
         new Promise<Response>((resolve) => {
           resolveIdentity = resolve
-        })
+        }),
     )
     agentSocket.send.mockReturnValue(false)
     bindActiveTab('wf-42')
@@ -22954,8 +23106,8 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
                 status: 'complete',
                 turn_id: 't-other',
                 workflow_id: 'wf-42',
-                content: { text: 'Other prompt' }
-              }
+                content: { text: 'Other prompt' },
+              },
             ] satisfies AgentMessages)
           if (url.includes('/threads/th-created/messages'))
             return json(200, [
@@ -22967,7 +23119,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
                 status: 'complete',
                 turn_id: 't-created',
                 workflow_id: 'wf-42',
-                content: { text: 'Build a cat workflow' }
+                content: { text: 'Build a cat workflow' },
               },
               {
                 id: 'r-created-2',
@@ -22977,13 +23129,13 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
                 status: 'streaming',
                 turn_id: 't-created',
                 workflow_id: 'wf-42',
-                content: {}
-              }
+                content: {},
+              },
             ] satisfies AgentMessages)
           if (url.includes('/workflows'))
             return json(200, {
               data: [{ id: 'wf-42', name: 'current' }],
-              pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+              pagination: { offset: 0, limit: 100, total: 1, has_more: false },
             })
           if (threadListRoute.test(url))
             return json(
@@ -22993,7 +23145,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
                   id: 'th-other',
                   title: 'Other chat',
                   last_message_at: '2026-09-22T09:00:00Z',
-                  workflow_id: 'wf-42'
+                  workflow_id: 'wf-42',
                 }),
                 ...(createdOnServer
                   ? [
@@ -23001,14 +23153,14 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
                         id: 'th-created',
                         title: 'Build a cat workflow',
                         last_message_at: '2026-09-22T10:00:00Z',
-                        workflow_id: 'wf-42'
-                      })
+                        workflow_id: 'wf-42',
+                      }),
                     ]
-                  : [])
-              ])
+                  : []),
+              ]),
             )
           return json(200, { data: [], pagination: { has_more: false } })
-        }
+        },
       )
 
       renderWithSelectedTarget()
@@ -23017,19 +23169,19 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Send' }))
       await vi.waitFor(() =>
         expect(
-          fetchRequests({ method: 'POST', url: /\/messages$/ })
-        ).toHaveLength(1)
+          fetchRequests({ method: 'POST', url: /\/messages$/ }),
+        ).toHaveLength(1),
       )
 
       if (chatChange === 'new_chat') {
         await userEvent.click(
-          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
         )
       } else {
         await userEvent.click(
           screen.getByRole('button', {
-            name: i18n.global.t('agent.showChatHistory')
-          })
+            name: i18n.global.t('agent.showChatHistory'),
+          }),
         )
         await userEvent.click(await findRecentHistoryChat('Other chat'))
         await screen.findByText('Other prompt')
@@ -23040,19 +23192,19 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
         json(202, {
           thread_id: 'th-created',
           message_id: 'msg-created',
-          workflow_id: 'wf-42'
-        })
+          workflow_id: 'wf-42',
+        }),
       )
 
       await vi.waitFor(() =>
         expect(
           useAgentChatHistoryStore().sessions.some(
-            ({ id }) => id === 'th-created'
-          )
-        ).toBe(true)
+            ({ id }) => id === 'th-created',
+          ),
+        ).toBe(true),
       )
       expect(useAgentConversationStore().liveTurns()).toEqual([
-        { threadId: 'th-created', messageId: toTurnId('msg-created') }
+        { threadId: 'th-created', messageId: toTurnId('msg-created') },
       ])
       expect(
         vi
@@ -23060,28 +23212,28 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
           .mock.calls.filter(
             ([, options]) =>
               options.errorType ===
-              'failure_tracking_agent_accepted_turn_generation_change'
-          )
+              'failure_tracking_agent_accepted_turn_generation_change',
+          ),
       ).toEqual([])
       expect(useAgentConversationStore().threadId).toBe(
-        chatChange === 'new_chat' ? null : 'th-other'
+        chatChange === 'new_chat' ? null : 'th-other',
       )
 
       ws.emit('agent_message_delta', {
         thread_id: 'th-created',
         message_id: 'msg-created',
-        delta: 'Background reply'
+        delta: 'Background reply',
       })
 
       await userEvent.click(
         screen.getByRole('button', {
-          name: i18n.global.t('agent.showChatHistory')
-        })
+          name: i18n.global.t('agent.showChatHistory'),
+        }),
       )
       await userEvent.click(await findRecentHistoryChat('Build a cat workflow'))
       await screen.findByText('Background reply')
       expect(useAgentConversationStore().threadId).toBe('th-created')
-    }
+    },
   )
 
   it('shows the optimistic message with a spinner at once and clears it on accept (O0-01, O0-02)', async () => {
@@ -23092,7 +23244,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
       () =>
         new Promise<Response>((resolve) => {
           resolvePost = resolve
-        })
+        }),
     )
     renderWithSelectedTarget()
 
@@ -23101,12 +23253,12 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
 
     expect(screen.getByTestId('user-message-bubble')).toHaveTextContent(
-      'Hello optimistic'
+      'Hello optimistic',
     )
     expect(
       screen.getByRole('status', {
-        name: i18n.global.t('agent.sendingMessage')
-      })
+        name: i18n.global.t('agent.sendingMessage'),
+      }),
     ).toBeVisible()
     expect(useAgentComposerStore().draft).toBe('')
 
@@ -23114,9 +23266,9 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     await vi.waitFor(() =>
       expect(
         screen.queryByRole('status', {
-          name: i18n.global.t('agent.sendingMessage')
-        })
-      ).toBeNull()
+          name: i18n.global.t('agent.sendingMessage'),
+        }),
+      ).toBeNull(),
     )
     expect(screen.getAllByTestId('user-message-bubble')).toHaveLength(1)
   })
@@ -23129,7 +23281,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
       async (_url, init) => {
         bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>)
         return json(202, ack('wf-42', 'm-consent'))
-      }
+      },
     )
     Object.assign(useAgentConsentStore(), { accepted: false })
     let rejectConsent = () => {}
@@ -23146,7 +23298,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
             onAccept()
             resolve()
           }
-        })
+        }),
     )
     renderWithSelectedTarget()
 
@@ -23155,25 +23307,25 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
 
     expect(screen.getByTestId('user-message-bubble')).toHaveTextContent(
-      'Draft during consent'
+      'Draft during consent',
     )
     expect(
       screen.getByRole('status', {
-        name: i18n.global.t('agent.sendingMessage')
-      })
+        name: i18n.global.t('agent.sendingMessage'),
+      }),
     ).toBeVisible()
     expect(useAgentComposerStore().draft).toBe('')
 
     rejectConsent()
     await vi.waitFor(() =>
-      expect(useAgentComposerStore().draft).toBe('Draft during consent')
+      expect(useAgentComposerStore().draft).toBe('Draft during consent'),
     )
     expect(screen.queryByTestId('user-message-bubble')).toBeNull()
     expect(bodies).toHaveLength(0)
 
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(screen.getByTestId('user-message-bubble')).toHaveTextContent(
-      'Draft during consent'
+      'Draft during consent',
     )
     expect(useAgentComposerStore().gateHold).not.toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Stop' }))
@@ -23188,7 +23340,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
   it('withdraws a node-tagged held send when selectedTarget changes during consent', async () => {
     bindTab('wf-42')
     const tabB = addTab('workflows/b.json', {
-      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-b', nodes: [] })
+      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-b', nodes: [] }),
     })
     useAgentWorkflowTabBindingStore().bind('wf-b', tabB.path)
 
@@ -23198,7 +23350,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
       async (_url, init) => {
         bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>)
         return json(202, ack('wf-42', 'm-node-hold'))
-      }
+      },
     )
     Object.assign(useAgentConsentStore(), { accepted: false })
     let acceptConsent = () => {}
@@ -23210,7 +23362,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
             onAccept()
             resolve()
           }
-        })
+        }),
     )
 
     renderWithSelectedTarget()
@@ -23222,7 +23374,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
 
     await vi.waitFor(() => expect(composer.gateHold).not.toBeNull())
     expect(screen.getByTestId('user-message-bubble')).toHaveTextContent(
-      'Explain this node'
+      'Explain this node',
     )
 
     useAgentPanelStore().setWorkflowTarget(tabB)
@@ -23259,7 +23411,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
             status: 'complete',
             turn_id: 'turn-1',
             workflow_id: 'wf-42',
-            content: { text: 'Existing prompt' }
+            content: { text: 'Existing prompt' },
           },
           {
             id: 'msg-existing',
@@ -23269,8 +23421,8 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
             status: 'complete',
             turn_id: 'turn-1',
             workflow_id: 'wf-42',
-            content: { text: 'Existing reply' }
-          }
+            content: { text: 'Existing reply' },
+          },
         ] satisfies AgentMessages)
       if (url.includes('/agent/threads/th-del') && init?.method === 'DELETE')
         return json(200, {})
@@ -23282,9 +23434,9 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
               id: 'th-del',
               title: 'Thread to delete',
               last_message_at: '2026-09-22T09:00:00Z',
-              workflow_id: 'wf-42'
-            })
-          ])
+              workflow_id: 'wf-42',
+            }),
+          ]),
         )
       return json(200, { data: [], pagination: { has_more: false } })
     })
@@ -23292,8 +23444,8 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     renderWithSelectedTarget()
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.showChatHistory')
-      })
+        name: i18n.global.t('agent.showChatHistory'),
+      }),
     )
     await userEvent.click(await findRecentHistoryChat('Thread to delete'))
     await screen.findByText('Existing prompt')
@@ -23303,7 +23455,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     await vi.waitFor(() => expect(postCall).toBe(1))
     const pendingEntry = useAgentConversationStore().entries.find(
-      (entry) => entry.role === 'user' && entry.pending !== undefined
+      (entry) => entry.role === 'user' && entry.pending !== undefined,
     )
     const pendingSendId =
       pendingEntry?.role === 'user'
@@ -23312,28 +23464,28 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     expect(pendingSendId).toBeDefined()
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.chatOptions') })
+      screen.getByRole('button', { name: i18n.global.t('agent.chatOptions') }),
     )
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: i18n.global.t('g.delete') })
+      await screen.findByRole('menuitem', { name: i18n.global.t('g.delete') }),
     )
 
     resolvePost(
       json(202, {
         thread_id: 'th-del',
         message_id: 'msg-late',
-        workflow_id: 'wf-42'
-      })
+        workflow_id: 'wf-42',
+      }),
     )
     await vi.waitFor(() =>
       expect(
-        useAgentConversationStore().getPendingSend(pendingSendId!)
-      ).toBeUndefined()
+        useAgentConversationStore().getPendingSend(pendingSendId!),
+      ).toBeUndefined(),
     )
     await settleFollow()
 
     expect(
-      useAgentChatHistoryStore().sessions.some(({ id }) => id === 'th-del')
+      useAgentChatHistoryStore().sessions.some(({ id }) => id === 'th-del'),
     ).toBe(false)
     expect(useAgentConversationStore().liveTurns()).toEqual([])
   })
@@ -23358,7 +23510,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
             status: 'complete',
             turn_id: 'turn-other',
             workflow_id: 'wf-42',
-            content: { text: 'Other prompt' }
+            content: { text: 'Other prompt' },
           },
           {
             id: 'msg-other',
@@ -23368,8 +23520,8 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
             status: 'complete',
             turn_id: 'turn-other',
             workflow_id: 'wf-42',
-            content: { text: 'Other reply' }
-          }
+            content: { text: 'Other reply' },
+          },
         ] satisfies AgentMessages)
       if (url.includes('/agent/threads'))
         return json(
@@ -23379,9 +23531,9 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
               id: 'th-second',
               title: 'Second chat',
               last_message_at: '2026-09-22T09:00:00Z',
-              workflow_id: 'wf-42'
-            })
-          ])
+              workflow_id: 'wf-42',
+            }),
+          ]),
         )
       return json(200, { data: [], pagination: { has_more: false } })
     })
@@ -23395,8 +23547,8 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.showChatHistory')
-      })
+        name: i18n.global.t('agent.showChatHistory'),
+      }),
     )
     await userEvent.click(await findRecentHistoryChat('Second chat'))
     await screen.findByText('Other prompt')
@@ -23413,19 +23565,19 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
       json(202, {
         thread_id: 'th-first',
         message_id: 'msg-first',
-        workflow_id: 'wf-42'
-      })
+        workflow_id: 'wf-42',
+      }),
     )
     resolvers[1](
       json(202, {
         thread_id: 'th-second',
         message_id: 'msg-second',
-        workflow_id: 'wf-42'
-      })
+        workflow_id: 'wf-42',
+      }),
     )
 
     await vi.waitFor(() =>
-      expect(useAgentConversationStore().liveTurns()).toHaveLength(2)
+      expect(useAgentConversationStore().liveTurns()).toHaveLength(2),
     )
   })
 
@@ -23443,8 +23595,8 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
               type: 'PAYMENT_REQUIRED',
               reason: 'no_funds',
               message:
-                "You're out of credits. Add credits to keep running the agent."
-            }
+                "You're out of credits. Add credits to keep running the agent.",
+            },
           })
         }
         return json(202, ack('wf-42', 'm-retried'))
@@ -23460,7 +23612,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
 
     expect(
-      await findInlinePaywallButton(i18n.global.t('agent.paywall.addCredits'))
+      await findInlinePaywallButton(i18n.global.t('agent.paywall.addCredits')),
     ).toBeVisible()
     expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Delete' })).toBeVisible()
@@ -23468,14 +23620,14 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     paywallHasFunds.value = true
     await vi.waitFor(() =>
       expect(
-        queryInlinePaywallButton(i18n.global.t('agent.paywall.addCredits'))
-      ).toBeNull()
+        queryInlinePaywallButton(i18n.global.t('agent.paywall.addCredits')),
+      ).toBeNull(),
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await vi.waitFor(() => expect(attempt).toBe(2))
     await vi.waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull(),
     )
     expect(screen.getAllByTestId('user-message-bubble')).toHaveLength(1)
   })
@@ -23504,7 +23656,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
       id: 'att-1',
       name: 'cat.png',
       ref: 'uploaded_cat.png',
-      previewUrl: 'blob:cat-preview'
+      previewUrl: 'blob:cat-preview',
     })
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.paste('First failed')
@@ -23515,27 +23667,27 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     await userEvent.paste('Second failed')
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     await vi.waitFor(() =>
-      expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(2)
+      expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(2),
     )
     expect(revoke).not.toHaveBeenCalled()
 
     await userEvent.click(screen.getAllByRole('button', { name: 'Delete' })[1])
     await vi.waitFor(() =>
-      expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1)
+      expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1),
     )
     expect(revoke).not.toHaveBeenCalledWith('blob:cat-preview')
 
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await vi.waitFor(() => expect(postBodies).toHaveLength(3))
     expect(postBodies[2].client_message_id).not.toBe(
-      postBodies[0].client_message_id
+      postBodies[0].client_message_id,
     )
     expect(postBodies[2]).toMatchObject({
       content: 'First failed',
-      attachments: ['uploaded_cat.png']
+      attachments: ['uploaded_cat.png'],
     })
     await vi.waitFor(() =>
-      expect(revoke).toHaveBeenCalledWith('blob:cat-preview')
+      expect(revoke).toHaveBeenCalledWith('blob:cat-preview'),
     )
     expect(screen.getAllByTestId('user-message-bubble')).toHaveLength(1)
   })
@@ -23557,35 +23709,39 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
 
     expect(
-      await screen.findByText(i18n.global.t('agent.sendFailedDisownedWorkflow'))
+      await screen.findByText(
+        i18n.global.t('agent.sendFailedDisownedWorkflow'),
+      ),
     ).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
     const conversation = within(screen.getByTestId('agent-conversation'))
     await userEvent.click(
-      conversation.getByRole('button', { name: i18n.global.t('agent.newChat') })
+      conversation.getByRole('button', {
+        name: i18n.global.t('agent.newChat'),
+      }),
     )
     await vi.waitFor(() =>
-      expect(screen.queryByTestId('user-message-bubble')).toBeNull()
+      expect(screen.queryByTestId('user-message-bubble')).toBeNull(),
     )
   })
 
   function guard7MessagesResponse(
     init: RequestInit | undefined,
     bodies: Record<string, unknown>[],
-    workflowId: string
+    workflowId: string,
   ): Response {
     if (init?.method !== 'POST') return json(200, [])
     bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>)
     return json(202, {
       thread_id: 'th-guard-7',
       message_id: 'msg-guard-7',
-      workflow_id: workflowId
+      workflow_id: workflowId,
     })
   }
 
   function guard7ThreadsResponse(
     bodies: Record<string, unknown>[],
-    workflowId: string
+    workflowId: string,
   ): Response {
     const threads =
       bodies.length > 0
@@ -23594,8 +23750,8 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
               id: 'th-guard-7',
               title: 'Guard prompt',
               last_message_at: '2026-11-18T00:00:00Z',
-              workflow_id: workflowId
-            })
+              workflow_id: workflowId,
+            }),
           ]
         : []
     return json(200, agentThreadList(threads))
@@ -23604,7 +23760,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
   function createGuard7FetchMock(
     workflowId: string,
     workflowsHeld: Promise<void>,
-    onWorkflowCall: (count: number) => void
+    onWorkflowCall: (count: number) => void,
   ) {
     const bodies: Record<string, unknown>[] = []
     let workflowCalls = 0
@@ -23622,15 +23778,15 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
         if (workflowCalls === 2) await workflowsHeld
         return json(200, {
           data: [],
-          pagination: { offset: 0, limit: 100, total: 0, has_more: false }
+          pagination: { offset: 0, limit: 100, total: 0, has_more: false },
         })
-      }
+      },
     }
   }
 
   it.for([
     { scenario: 'unbound temporary tab', boundId: null },
-    { scenario: 'previously bound temporary tab', boundId: 'wf-prev' }
+    { scenario: 'previously bound temporary tab', boundId: 'wf-prev' },
   ])(
     'guard (7): sends once with draft when New chat interrupts held /workflows preparation ($scenario)',
     async ({ boundId }) => {
@@ -23638,8 +23794,8 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
         isTemporary: true,
         activeState: fromPartial<ComfyWorkflowJSON>({
           id: 'temp-draft',
-          nodes: [{ id: 1 }]
-        })
+          nodes: [{ id: 1 }],
+        }),
       })
       workflowStore.activeWorkflow = tab
       if (boundId !== null)
@@ -23656,14 +23812,14 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
         workflowsHeld,
         (count) => {
           workflowCalls = count
-        }
+        },
       )
       vi.mocked(fetch).mockImplementation(fetchImpl)
 
       vi.mocked(reportError).mockClear()
       vi.useFakeTimers({ shouldAdvanceTime: false })
       const fakeTimerUser = userEvent.setup({
-        advanceTimers: (ms) => vi.advanceTimersByTimeAsync(ms)
+        advanceTimers: (ms) => vi.advanceTimersByTimeAsync(ms),
       })
       try {
         renderWithSelectedTarget()
@@ -23671,7 +23827,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
         expect(workflowCalls).toBe(1)
 
         await fakeTimerUser.click(
-          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
         )
         await fakeTimerUser.click(screen.getByRole('textbox'))
         await fakeTimerUser.paste('Guard prompt')
@@ -23683,7 +23839,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
         expect(bodies).toHaveLength(0)
 
         await fakeTimerUser.click(
-          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
         )
         await vi.advanceTimersByTimeAsync(1_000)
         expect(bodies).toHaveLength(0)
@@ -23694,24 +23850,24 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
         if (boundId === null) {
           expect(bodies[0]).toMatchObject({
             current_tab_unbound: true,
-            draft: { content: { id: 'temp-draft' } }
+            draft: { content: { id: 'temp-draft' } },
           })
         } else {
           expect(bodies[0]).toMatchObject({
             workflow_id: boundId,
-            draft: { content: { id: 'temp-draft' } }
+            draft: { content: { id: 'temp-draft' } },
           })
         }
         expect(
           useAgentChatHistoryStore().sessions.some(
-            ({ id }) => id === 'th-guard-7'
-          )
+            ({ id }) => id === 'th-guard-7',
+          ),
         ).toBe(true)
         expect(reportError).not.toHaveBeenCalled()
       } finally {
         vi.useRealTimers()
       }
-    }
+    },
   )
 
   function setupDeferredPostMock(onPost?: (url: string) => Response | null) {
@@ -23740,7 +23896,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     bindTab('wf-42')
     let allowRetry = false
     const pendingPosts = setupDeferredPostMock(() =>
-      allowRetry ? json(202, ack('wf-42', 'm-retried-offscreen')) : null
+      allowRetry ? json(202, ack('wf-42', 'm-retried-offscreen')) : null,
     )
 
     renderWithSelectedTarget()
@@ -23750,7 +23906,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     await vi.waitFor(() => expect(pendingPosts).toHaveLength(1))
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
     )
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.paste('Second offscreen prompt')
@@ -23758,7 +23914,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     await vi.waitFor(() => expect(pendingPosts).toHaveLength(2))
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
     )
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.paste('Draft in third chat')
@@ -23770,7 +23926,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     const toasts = useToast().toasts
     expect(toasts[0]).toMatchObject({
       title: "Your message couldn't be sent",
-      duration: Number.POSITIVE_INFINITY
+      duration: Number.POSITIVE_INFINITY,
     })
     expect(toasts[0].actions[0]?.label).toBe('Show')
     expect(toasts[1].actions[0]?.label).toBe('Show')
@@ -23780,7 +23936,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     toasts[0].actions[0].onClick()
     await vi.waitFor(() => expect(useToast().toasts).toHaveLength(1))
     expect(screen.getByTestId('user-message-bubble')).toHaveTextContent(
-      'First offscreen prompt'
+      'First offscreen prompt',
     )
     expect(screen.getByTestId('pending-send-error')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible()
@@ -23788,16 +23944,16 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     allowRetry = true
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await vi.waitFor(() =>
-      expect(useAgentConversationStore().threadId).toBe('th-1')
+      expect(useAgentConversationStore().threadId).toBe('th-1'),
     )
     await vi.waitFor(() =>
-      expect(screen.queryByTestId('pending-send-error')).toBeNull()
+      expect(screen.queryByTestId('pending-send-error')).toBeNull(),
     )
 
     useToast().toasts[0].actions[0].onClick()
     await vi.waitFor(() => expect(useToast().toasts).toHaveLength(0))
     expect(screen.getByTestId('user-message-bubble')).toHaveTextContent(
-      'Second offscreen prompt'
+      'Second offscreen prompt',
     )
   })
 
@@ -23823,8 +23979,8 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
             status: 'complete',
             turn_id: 'turn-other',
             workflow_id: 'wf-42',
-            content: { text: 'Other prompt' }
-          }
+            content: { text: 'Other prompt' },
+          },
         ] satisfies AgentMessages)
       if (url.includes('/agent/threads'))
         return json(
@@ -23834,9 +23990,9 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
               id: 'th-second',
               title: 'Second chat',
               last_message_at: '2026-09-22T09:00:00Z',
-              workflow_id: 'wf-42'
-            })
-          ])
+              workflow_id: 'wf-42',
+            }),
+          ]),
         )
       return json(200, { data: [], pagination: { has_more: false } })
     })
@@ -23858,8 +24014,8 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.showChatHistory')
-      })
+        name: i18n.global.t('agent.showChatHistory'),
+      }),
     )
     await userEvent.click(await findRecentHistoryChat('Second chat'))
     await screen.findByText('Other prompt')
@@ -23870,16 +24026,16 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     await vi.waitFor(() => expect(pendingPosts).toHaveLength(2))
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
     )
     pendingPosts[1].reject(new TypeError('Failed to fetch'))
     await vi.waitFor(() =>
-      expect(useAgentConversationStore().entries).toHaveLength(0)
+      expect(useAgentConversationStore().entries).toHaveLength(0),
     )
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.showChatHistory')
-      })
+        name: i18n.global.t('agent.showChatHistory'),
+      }),
     )
     await userEvent.click(await findRecentHistoryChat('Second chat'))
     await screen.findByText('Thread offscreen fail')
@@ -23887,7 +24043,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     expect(useToast().toasts).toHaveLength(0)
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
     )
 
     await userEvent.click(screen.getByRole('textbox'))
@@ -23895,7 +24051,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     await vi.waitFor(() => expect(pendingPosts).toHaveLength(3))
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
     )
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.paste('Current draft')
@@ -23939,21 +24095,21 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     await vi.waitFor(() => expect(pendingPosts).toHaveLength(1))
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Named before ack' })
+      screen.getByRole('button', { name: 'Named before ack' }),
     )
     const renameInput = screen.getByRole('textbox', {
-      name: i18n.global.t('g.rename')
+      name: i18n.global.t('g.rename'),
     })
     await userEvent.clear(renameInput)
     await userEvent.type(renameInput, 'Renamed before ack{Enter}')
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
     )
     pendingPosts[0].resolve(json(202, ack('wf-42', 'm-renamed')))
     await vi.waitFor(() =>
       expect(useAgentChatHistoryStore().titleFor('th-1')).toBe(
-        'Renamed before ack'
-      )
+        'Renamed before ack',
+      ),
     )
 
     await userEvent.click(screen.getByRole('textbox'))
@@ -23962,7 +24118,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     await vi.waitFor(() => expect(pendingPosts).toHaveLength(2))
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
     )
     useAgentPanelStore().close('close_button')
     pendingPosts[1].reject(new TypeError('Failed to fetch'))
@@ -23971,18 +24127,18 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     useToast().toasts[0].actions[0].onClick()
     await vi.waitFor(() => expect(useAgentPanelStore().isOpen).toBe(true))
     expect(screen.getByTestId('user-message-bubble')).toHaveTextContent(
-      'Closed panel offscreen fail'
+      'Closed panel offscreen fail',
     )
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
     )
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.paste('Workspace A only')
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     await vi.waitFor(() => expect(pendingPosts).toHaveLength(3))
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') }),
     )
     pendingPosts[2].reject(new TypeError('Failed to fetch'))
     await vi.waitFor(() => expect(useToast().toasts).toHaveLength(1))
@@ -24017,7 +24173,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     dispatchApiEvent('agent_message_done', {
       thread_id: 'th-1',
       message_id: 'm-seed',
-      usage: null
+      usage: null,
     })
 
     await userEvent.click(screen.getByRole('textbox'))
@@ -24031,7 +24187,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-b' })
     retryButton.click()
     await vi.waitFor(() =>
-      expect(screen.queryByTestId('pending-send-error')).toBeNull()
+      expect(screen.queryByTestId('pending-send-error')).toBeNull(),
     )
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
     expect(postCalls).toBe(2)
@@ -24055,8 +24211,8 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
 
     await waitFor(() =>
       expect(screen.getByTestId('pending-send-error')).toHaveTextContent(
-        i18n.global.t('agent.sendFailedUncertain')
-      )
+        i18n.global.t('agent.sendFailedUncertain'),
+      ),
     )
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
@@ -24068,14 +24224,14 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
       label: 'server accepted before reload',
       serverAccepted: true,
       expectedBubbles: ['Earlier prompt', 'In-flight prompt'],
-      expectedDraft: ''
+      expectedDraft: '',
     },
     {
       label: 'server never accepted before reload',
       serverAccepted: false,
       expectedBubbles: ['Earlier prompt'],
-      expectedDraft: 'In-flight prompt'
-    }
+      expectedDraft: 'In-flight prompt',
+    },
   ])(
     'reload during an in-flight send ($label) shows either the server row once or the restored draft, never both and never neither',
     async ({ serverAccepted, expectedBubbles, expectedDraft }) => {
@@ -24083,7 +24239,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
       bindTab('wf-42')
       localStorage.setItem(
         StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
-        threadId
+        threadId,
       )
       let sentToServer = false
       let postEntered = false
@@ -24104,7 +24260,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
               role: 'user',
               status: 'complete',
               workflow_id: 'wf-42',
-              content: { text: 'Earlier prompt' }
+              content: { text: 'Earlier prompt' },
             },
             ...(sentToServer
               ? [
@@ -24116,7 +24272,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
                     role: 'user',
                     status: 'complete',
                     workflow_id: 'wf-42',
-                    content: { text: 'In-flight prompt' }
+                    content: { text: 'In-flight prompt' },
                   },
                   {
                     id: 'turn-2',
@@ -24126,10 +24282,10 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
                     role: 'assistant',
                     status: 'complete',
                     workflow_id: 'wf-42',
-                    content: { text: 'Server completed reply' }
-                  }
+                    content: { text: 'Server completed reply' },
+                  },
                 ]
-              : [])
+              : []),
           ])
         }
         if (url.includes('/agent/threads')) return json(200, agentThreadList())
@@ -24138,7 +24294,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
 
       const firstPanel = renderWithSelectedTarget()
       await waitFor(() =>
-        expect(screen.getAllByTestId('user-message-bubble')).toHaveLength(1)
+        expect(screen.getAllByTestId('user-message-bubble')).toHaveLength(1),
       )
 
       await userEvent.click(screen.getByRole('textbox'))
@@ -24152,7 +24308,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
       const pinia = getActivePinia()
       for (const store of [
         useAgentComposerStore(),
-        useAgentConversationStore()
+        useAgentConversationStore(),
       ]) {
         store.$dispose()
         delete pinia?.state.value[store.$id]
@@ -24163,11 +24319,11 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
         expect(
           screen
             .getAllByTestId('user-message-bubble')
-            .map((node) => node.textContent.trim())
+            .map((node) => node.textContent.trim()),
         ).toEqual(expectedBubbles)
         expect(screen.getByRole('textbox')).toHaveTextContent(expectedDraft)
       })
-    }
+    },
   )
 
   it('does not restore a duplicate draft on reload when an accepted in-flight prompt started with an @workflow chip', async () => {
@@ -24175,7 +24331,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     bindTab('wf-42')
     localStorage.setItem(
       StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
-      threadId
+      threadId,
     )
     let postEntered = false
     let sentToServer = false
@@ -24197,7 +24353,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
             role: 'user',
             status: 'complete',
             workflow_id: 'wf-42',
-            content: { text: 'Earlier prompt' }
+            content: { text: 'Earlier prompt' },
           },
           ...(sentToServer
             ? [
@@ -24212,9 +24368,9 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
                   content: {
                     text: '[Other](workflow://wf-other) make it blue',
                     workflow_references: [
-                      { workflow_id: 'wf-other', name: 'Other' }
-                    ]
-                  }
+                      { workflow_id: 'wf-other', name: 'Other' },
+                    ],
+                  },
                 },
                 {
                   id: 'turn-2',
@@ -24224,10 +24380,10 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
                   role: 'assistant',
                   status: 'complete',
                   workflow_id: 'wf-42',
-                  content: { text: 'Done' }
-                }
+                  content: { text: 'Done' },
+                },
               ]
-            : [])
+            : []),
         ])
       }
       if (url.includes('/agent/threads')) return json(200, agentThreadList())
@@ -24236,13 +24392,13 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
 
     const firstPanel = renderWithSelectedTarget()
     await waitFor(() =>
-      expect(screen.getAllByTestId('user-message-bubble')).toHaveLength(1)
+      expect(screen.getAllByTestId('user-message-bubble')).toHaveLength(1),
     )
 
     const composer = useAgentComposerStore()
     composer.setText(' make it blue')
     composer.setWorkflowReferences([
-      { id: 'wf-other', name: 'Other', textOffset: 0 }
+      { id: 'wf-other', name: 'Other', textOffset: 0 },
     ])
     await userEvent.click(await screen.findByRole('button', { name: 'Send' }))
     await waitFor(() => expect(postEntered).toBe(true))
@@ -24251,7 +24407,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     const pinia = getActivePinia()
     for (const store of [
       useAgentComposerStore(),
-      useAgentConversationStore()
+      useAgentConversationStore(),
     ]) {
       store.$dispose()
       delete pinia?.state.value[store.$id]
@@ -24269,7 +24425,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     bindTab('wf-42')
     localStorage.setItem(
       StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
-      threadId
+      threadId,
     )
     const postedBodies: Array<Record<string, unknown>> = []
     let postAttempt = 0
@@ -24289,7 +24445,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
         return json(202, {
           thread_id: threadId,
           message_id: 'turn-queued-ok',
-          workflow_id: 'wf-42'
+          workflow_id: 'wf-42',
         })
       }
       if (url.includes(`/threads/${threadId}/messages`)) {
@@ -24302,8 +24458,8 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
             role: 'user',
             status: 'complete',
             workflow_id: 'wf-42',
-            content: { text: 'Earlier prompt' }
-          }
+            content: { text: 'Earlier prompt' },
+          },
         ])
       }
       if (url.includes('/agent/threads')) return json(200, agentThreadList())
@@ -24312,7 +24468,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
 
     renderWithSelectedTarget()
     await waitFor(() =>
-      expect(screen.getAllByTestId('user-message-bubble')).toHaveLength(1)
+      expect(screen.getAllByTestId('user-message-bubble')).toHaveLength(1),
     )
 
     await userEvent.click(screen.getByRole('textbox'))
@@ -24326,7 +24482,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
       id: 'queued-asset-1',
       name: 'cat.png',
       ref: 'asset://cat.png',
-      mediaKind: 'image'
+      mediaKind: 'image',
     })
     composer.setNodes([{ id: '7', title: 'KSampler' }])
     await userEvent.click(await screen.findByRole('button', { name: 'Send' }))
@@ -24336,22 +24492,22 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
       json(202, {
         thread_id: threadId,
         message_id: 'turn-first',
-        workflow_id: 'wf-42'
-      })
+        workflow_id: 'wf-42',
+      }),
     )
     await waitFor(() =>
-      expect(useAgentConversationStore().activeTurnId).toBe('turn-first')
+      expect(useAgentConversationStore().activeTurnId).toBe('turn-first'),
     )
     dispatchApiEvent('agent_message_done', {
       thread_id: threadId,
-      message_id: 'turn-first'
+      message_id: 'turn-first',
     })
 
     await screen.findByRole('button', { name: 'Retry' })
     expect(postedBodies[1]).toMatchObject({
       content: expect.stringContaining('Queued with attachment'),
       attachments: ['asset://cat.png'],
-      selection: { node_ids: ['7'] }
+      selection: { node_ids: ['7'] },
     })
 
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
@@ -24359,19 +24515,28 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     expect(postedBodies[2]).toMatchObject({
       content: expect.stringContaining('Queued with attachment'),
       attachments: ['asset://cat.png'],
-      selection: { node_ids: ['7'] }
+      selection: { node_ids: ['7'] },
     })
   })
 
   it('keeps a queued follow-up on its originating tab chat across tab switches and pumps it only after returning when idle', async () => {
     const tabA = addTab('workflows/tab-a.json', {
-      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-tab-a', nodes: [] })
+      activeState: fromPartial<ComfyWorkflowJSON>({
+        id: 'wf-tab-a',
+        nodes: [],
+      }),
     })
     const tabB = addTab('workflows/tab-b.json', {
-      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-tab-b', nodes: [] })
+      activeState: fromPartial<ComfyWorkflowJSON>({
+        id: 'wf-tab-b',
+        nodes: [],
+      }),
     })
     const blankTabC = addTab('workflows/tab-c.json', {
-      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-tab-c', nodes: [] })
+      activeState: fromPartial<ComfyWorkflowJSON>({
+        id: 'wf-tab-c',
+        nodes: [],
+      }),
     })
     workflowStore.activeWorkflow = tabA
     useAgentWorkflowTabBindingStore().bind('wf-tab-a', tabA.path)
@@ -24379,7 +24544,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     useAgentWorkflowTabBindingStore().bind('wf-tab-c', blankTabC.path)
     localStorage.setItem(
       StorageKeys.agentThread(ACCOUNT_STORAGE_SCOPE),
-      'thread-tab-a'
+      'thread-tab-a',
     )
 
     const posted: Array<{ url: string; content: string }> = []
@@ -24397,7 +24562,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
           thread_id: targetThreadId,
           message_id: messageId,
           workflow_id:
-            targetThreadId === 'thread-tab-a' ? 'wf-tab-a' : 'wf-tab-b'
+            targetThreadId === 'thread-tab-a' ? 'wf-tab-a' : 'wf-tab-b',
         })
       }
       if (url.includes('/threads/thread-tab-a/messages')) {
@@ -24410,7 +24575,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
             role: 'user',
             status: 'complete',
             workflow_id: 'wf-tab-a',
-            content: { text: 'Initial prompt on A' }
+            content: { text: 'Initial prompt on A' },
           },
           ...(tabARunDone
             ? [
@@ -24422,10 +24587,10 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
                   role: 'assistant',
                   status: 'complete',
                   workflow_id: 'wf-tab-a',
-                  content: { text: 'Done on A' }
-                }
+                  content: { text: 'Done on A' },
+                },
               ]
-            : [])
+            : []),
         ])
       }
       if (url.includes('/threads/thread-tab-b/messages')) {
@@ -24438,8 +24603,8 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
             role: 'user',
             status: 'complete',
             workflow_id: 'wf-tab-b',
-            content: { text: 'Remembered chat on B' }
-          }
+            content: { text: 'Remembered chat on B' },
+          },
         ])
       }
       if (url.includes('/agent/threads')) {
@@ -24450,15 +24615,15 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
               id: 'thread-tab-a',
               title: 'Chat A',
               workflow_id: 'wf-tab-a',
-              last_message_at: '2026-09-22T10:00:00Z'
+              last_message_at: '2026-09-22T10:00:00Z',
             }),
             agentThread({
               id: 'thread-tab-b',
               title: 'Chat B',
               workflow_id: 'wf-tab-b',
-              last_message_at: '2026-09-22T09:00:00Z'
-            })
-          ])
+              last_message_at: '2026-09-22T09:00:00Z',
+            }),
+          ]),
         )
       }
       return json(200, { data: [], pagination: { has_more: false } })
@@ -24467,15 +24632,15 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     await waitFor(() =>
       expect(screen.getAllByTestId('user-message-bubble')[0]).toHaveTextContent(
-        'Initial prompt on A'
-      )
+        'Initial prompt on A',
+      ),
     )
 
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.paste('First turn on A')
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     await waitFor(() =>
-      expect(useAgentConversationStore().activeTurnId).toBe('turn-post-1')
+      expect(useAgentConversationStore().activeTurnId).toBe('turn-post-1'),
     )
 
     await userEvent.click(screen.getByRole('textbox'))
@@ -24491,7 +24656,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
 
     await activateTabAsUser(tabB)
     await waitFor(() =>
-      expect(useAgentConversationStore().threadId).toBe('thread-tab-b')
+      expect(useAgentConversationStore().threadId).toBe('thread-tab-b'),
     )
     await settleFollow()
     expect(screen.queryByText('Queued follow-up for A')).not.toBeInTheDocument()
@@ -24499,7 +24664,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
 
     await activateTabAsUser(tabA)
     await waitFor(() =>
-      expect(useAgentConversationStore().threadId).toBe('thread-tab-a')
+      expect(useAgentConversationStore().threadId).toBe('thread-tab-a'),
     )
     await settleFollow()
     expect(useAgentConversationStore().isStreaming).toBe(true)
@@ -24508,12 +24673,12 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
 
     await activateTabAsUser(tabB)
     await waitFor(() =>
-      expect(useAgentConversationStore().threadId).toBe('thread-tab-b')
+      expect(useAgentConversationStore().threadId).toBe('thread-tab-b'),
     )
     tabARunDone = true
     dispatchApiEvent('agent_message_done', {
       thread_id: 'thread-tab-a',
-      message_id: 'turn-post-1'
+      message_id: 'turn-post-1',
     })
     await settleFollow()
     expect(posted).toHaveLength(1)
@@ -24522,16 +24687,22 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     await waitFor(() => expect(posted).toHaveLength(2))
     expect(posted[1]).toEqual({
       url: expect.stringContaining('/threads/thread-tab-a/messages'),
-      content: 'Queued follow-up for A'
+      content: 'Queued follow-up for A',
     })
   })
 
   it('restores a deferred blank-tab reload backup only after switching to that blank tab without touching the outgoing tab draft', async () => {
     const tabA = addTab('workflows/tab-a.json', {
-      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-tab-a', nodes: [] })
+      activeState: fromPartial<ComfyWorkflowJSON>({
+        id: 'wf-tab-a',
+        nodes: [],
+      }),
     })
     const tabB = addTab('workflows/tab-b.json', {
-      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-tab-b', nodes: [] })
+      activeState: fromPartial<ComfyWorkflowJSON>({
+        id: 'wf-tab-b',
+        nodes: [],
+      }),
     })
     workflowStore.activeWorkflow = tabA
     let postEntered = false
@@ -24565,13 +24736,13 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     firstPanel.unmount()
     settleFirstPost()
     await waitFor(() =>
-      expect(useAgentConversationStore().hasSendingPendingSend).toBe(false)
+      expect(useAgentConversationStore().hasSendingPendingSend).toBe(false),
     )
     localStorage.setItem(backupKey, savedBeforeTeardown!)
     const pinia = getActivePinia()
     for (const store of [
       useAgentComposerStore(),
-      useAgentConversationStore()
+      useAgentConversationStore(),
     ]) {
       store.$dispose()
       delete pinia?.state.value[store.$id]
@@ -24589,13 +24760,13 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     await activateTabAsUser(tabA)
     await waitFor(() =>
       expect(screen.getByRole('textbox')).toHaveTextContent(
-        'Recovered draft for A'
-      )
+        'Recovered draft for A',
+      ),
     )
 
     await activateTabAsUser(tabB)
     await waitFor(() =>
-      expect(screen.getByRole('textbox')).toHaveTextContent('Draft on B')
+      expect(screen.getByRole('textbox')).toHaveTextContent('Draft on B'),
     )
   })
 
@@ -24616,7 +24787,7 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     await userEvent.keyboard('{Enter}')
 
     expect(await screen.findByTestId('agent-prompt-queue')).toHaveTextContent(
-      'Queued with Enter'
+      'Queued with Enter',
     )
     expect(textbox).toHaveTextContent('')
     expect(postedBodies).toHaveLength(1)
@@ -24627,12 +24798,12 @@ describe('AgentPanelRoot optimistic and chat-owned sends (PR 0)', () => {
     expect(activeThreadId).toBeTruthy()
     dispatchApiEvent('agent_message_done', {
       thread_id: activeThreadId!,
-      message_id: activeTurnId!
+      message_id: activeTurnId!,
     })
 
     await waitFor(() => expect(postedBodies).toHaveLength(2))
     expect(postedBodies[1]).toMatchObject({
-      content: 'Queued with Enter'
+      content: 'Queued with Enter',
     })
   })
 })
@@ -24646,18 +24817,18 @@ describe('AgentPanelRoot proactive qualification', () => {
       user_id: 'account-a',
       workspace_id: 'workspace-proactive',
       group_key: '["account-a","workspace-proactive"]',
-      variant: 'generic' as const
-    }
+      variant: 'generic' as const,
+    },
   }
 
   beforeEach(() => {
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: assignment.workspaceId
+      activeWorkspaceId: assignment.workspaceId,
     })
     Object.assign(useAgentPanelStore(), { enabled: true, isOpen: true })
     localStorage.setItem(
       'Comfy.AgentPanel.onboarded.account-a.workspace-proactive',
-      'true'
+      'true',
     )
     telemetry.trackProactiveGreetingEnrolled.mockResolvedValue(true)
     mockMessagesEndpoint('wf-proactive')
@@ -24670,7 +24841,7 @@ describe('AgentPanelRoot proactive qualification', () => {
     expect(fetchRequests('/api/agent/usage-status')).toHaveLength(0)
     expect(telemetry.trackProactiveGreetingEnrolled).not.toHaveBeenCalled()
     expect(
-      screen.getByRole('heading', { name: 'What do you want to make?' })
+      screen.getByRole('heading', { name: 'What do you want to make?' }),
     ).toBeVisible()
   })
 
@@ -24678,13 +24849,13 @@ describe('AgentPanelRoot proactive qualification', () => {
     {
       scope: undefined,
       expectedHeading: 'What do you want to make?',
-      enrollments: 0
+      enrollments: 0,
     },
     {
       scope: 'local_installation',
       expectedHeading: 'A little help to get you started!',
-      enrollments: 1
-    }
+      enrollments: 1,
+    },
   ])(
     'Desktop uses only installation-scoped history: $scope',
     async ({ scope, expectedHeading, enrollments }) => {
@@ -24696,7 +24867,7 @@ describe('AgentPanelRoot proactive qualification', () => {
       })
       distribution.isCloud = false
       vi.mocked(useAuthStore().getWorkspaceAuthTokenOrThrow).mockResolvedValue(
-        'workspace-token'
+        'workspace-token',
       )
       const enrollProactiveGreeting = vi.fn(async () => true)
       window.__comfyDesktop2 = {
@@ -24707,9 +24878,9 @@ describe('AgentPanelRoot proactive qualification', () => {
             proactiveGreetingExperimentVersion: 2,
             getProactiveGreetingAdmission: vi.fn(async () => 'allowed'),
             enrollProactiveGreeting,
-            onProactiveGreetingAdmissionChanged: () => () => undefined
-          }
-        )
+            onProactiveGreetingAdmissionChanged: () => () => undefined,
+          },
+        ),
       }
       onTestFinished(() => {
         delete window.__comfyDesktop2
@@ -24718,22 +24889,22 @@ describe('AgentPanelRoot proactive qualification', () => {
       vi.mocked(fetch).mockImplementation((input, init) =>
         String(input).includes('/agent/usage-status')
           ? Promise.resolve(json(200, { has_used_agent: false, scope }))
-          : delegate(input, init)
+          : delegate(input, init),
       )
       render(AgentPanelRoot, {
         props: { proactiveAssignment: assignment },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
       await waitFor(() =>
-        expect(fetchRequests('/api/agent/usage-status')).toHaveLength(1)
+        expect(fetchRequests('/api/agent/usage-status')).toHaveLength(1),
       )
       await settleFollow()
       expect(
-        await screen.findByRole('heading', { name: expectedHeading })
+        await screen.findByRole('heading', { name: expectedHeading }),
       ).toBeVisible()
       expect(enrollProactiveGreeting).toHaveBeenCalledTimes(enrollments)
       expect(telemetry.trackProactiveGreetingEnrolled).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for([false, true])(
@@ -24742,28 +24913,28 @@ describe('AgentPanelRoot proactive qualification', () => {
       distribution.isCloud = cloud
       window.__comfyDesktop2 = {
         isRemote: () => false,
-        Telemetry: { capture: vi.fn() }
+        Telemetry: { capture: vi.fn() },
       }
       onTestFinished(() => {
         delete window.__comfyDesktop2
       })
       render(AgentPanelRoot, {
         props: { proactiveAssignment: assignment },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
       await screen.findByRole('textbox')
       await settleFollow()
       expect(fetchRequests('/api/agent/usage-status')).toHaveLength(0)
       expect(telemetry.trackProactiveGreetingEnrolled).not.toHaveBeenCalled()
       expect(
-        screen.getByRole('heading', { name: 'What do you want to make?' })
+        screen.getByRole('heading', { name: 'What do you want to make?' }),
       ).toBeVisible()
-    }
+    },
   )
 
   it.for([
     { admitted: false, heading: 'What do you want to make?' },
-    { admitted: true, heading: 'A little help to get you started!' }
+    { admitted: true, heading: 'A little help to get you started!' },
   ])(
     'uses the host capture decision for Cloud in Desktop: $admitted',
     async ({ admitted, heading }) => {
@@ -24779,9 +24950,9 @@ describe('AgentPanelRoot proactive qualification', () => {
             proactiveGreetingExperimentVersion: 2,
             getProactiveGreetingAdmission: vi.fn(async () => 'allowed'),
             enrollProactiveGreeting,
-            onProactiveGreetingAdmissionChanged: () => () => undefined
-          }
-        )
+            onProactiveGreetingAdmissionChanged: () => () => undefined,
+          },
+        ),
       }
       onTestFinished(() => {
         remoteConfigStore.acceptConfig(previousConfig, false)
@@ -24791,30 +24962,30 @@ describe('AgentPanelRoot proactive qualification', () => {
       vi.mocked(fetch).mockImplementation((input, init) =>
         String(input).includes('/agent/usage-status')
           ? Promise.resolve(json(200, { has_used_agent: false }))
-          : delegate(input, init)
+          : delegate(input, init),
       )
       render(AgentPanelRoot, {
         props: { proactiveAssignment: assignment },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
       await waitFor(() =>
-        expect(fetchRequests('/api/agent/usage-status')).toHaveLength(1)
+        expect(fetchRequests('/api/agent/usage-status')).toHaveLength(1),
       )
       await settleFollow()
       expect(
-        await screen.findByRole('heading', { name: heading })
+        await screen.findByRole('heading', { name: heading }),
       ).toBeVisible()
       expect(enrollProactiveGreeting).toHaveBeenCalledOnce()
       expect(telemetry.trackProactiveGreetingEnrolled).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('keeps the sending pair when identity changes during workflow preparation', async () => {
     const target = addTab('workflows/proactive.json', {
       activeState: fromPartial<ComfyWorkflowJSON>({
         id: 'wf-proactive',
-        nodes: []
-      })
+        nodes: [],
+      }),
     })
     workflowStore.activeWorkflow = target
     useAgentWorkflowTabBindingStore().bind('wf-proactive', target.path)
@@ -24835,10 +25006,10 @@ describe('AgentPanelRoot proactive qualification', () => {
     })
     render(AgentPanelRoot, {
       props: { proactiveAssignment: assignment },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     await screen.findByRole('heading', {
-      name: 'A little help to get you started!'
+      name: 'A little help to get you started!',
     })
     await settleFollow()
     holdPreparation = true
@@ -24849,7 +25020,7 @@ describe('AgentPanelRoot proactive qualification', () => {
     useAuthStore().currentUser = fromPartial<User>({ uid: 'account-b' })
     currentUserInfo.value = { id: 'account-b' }
     Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'workspace-other'
+      activeWorkspaceId: 'workspace-other',
     })
     await nextTick()
     useAgentWorkflowTabBindingStore().bind('wf-proactive', target.path)
@@ -24857,8 +25028,8 @@ describe('AgentPanelRoot proactive qualification', () => {
 
     await waitFor(() =>
       expect(telemetry.trackAgentMessageSent).toHaveBeenCalledWith(
-        expect.objectContaining({ proactive_greeting: assignment.telemetry })
-      )
+        expect.objectContaining({ proactive_greeting: assignment.telemetry }),
+      ),
     )
   })
 
@@ -24871,8 +25042,8 @@ describe('AgentPanelRoot proactive qualification', () => {
     const target = addTab('workflows/proactive.json', {
       activeState: fromPartial<ComfyWorkflowJSON>({
         id: 'wf-proactive',
-        nodes: []
-      })
+        nodes: [],
+      }),
     })
     workflowStore.activeWorkflow = target
     useAgentWorkflowTabBindingStore().bind('wf-proactive', target.path)
@@ -24881,39 +25052,39 @@ describe('AgentPanelRoot proactive qualification', () => {
     vi.mocked(fetch).mockImplementation((input, init) =>
       String(input).includes('/agent/usage-status')
         ? Promise.resolve(json(200, { has_used_agent: false }))
-        : delegate(input, init)
+        : delegate(input, init),
     )
     render(AgentPanelRoot, {
       props: { proactiveAssignment: assignment },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     expect(
       await screen.findByRole('heading', {
-        name: 'A little help to get you started!'
-      })
+        name: 'A little help to get you started!',
+      }),
     ).toBeVisible()
     expect(screen.getByRole('textbox')).toHaveTextContent(
-      'What can you help me with?'
+      'What can you help me with?',
     )
     expect(
-      telemetry.trackProactiveGreetingEnrolled
+      telemetry.trackProactiveGreetingEnrolled,
     ).toHaveBeenCalledExactlyOnceWith(
       {
         ...assignment.telemetry,
         canvas_state: 'empty',
-        copy_locale: 'en'
+        copy_locale: 'en',
       },
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
     )
     await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus())
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     await screen.findByRole('button', { name: 'Stop' })
     expect(telemetry.trackAgentMessageSent).toHaveBeenCalledWith(
-      expect.objectContaining({ proactive_greeting: assignment.telemetry })
+      expect.objectContaining({ proactive_greeting: assignment.telemetry }),
     )
     await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
     expect(
-      await screen.findByRole('heading', { name: 'What do you want to make?' })
+      await screen.findByRole('heading', { name: 'What do you want to make?' }),
     ).toBeVisible()
     expect(fetchRequests('/api/agent/usage-status')).toHaveLength(1)
   })
@@ -24922,8 +25093,8 @@ describe('AgentPanelRoot proactive qualification', () => {
     const target = addTab('workflows/proactive.json', {
       activeState: fromPartial<ComfyWorkflowJSON>({
         id: 'wf-proactive',
-        nodes: []
-      })
+        nodes: [],
+      }),
     })
     workflowStore.activeWorkflow = target
     useAgentWorkflowTabBindingStore().bind('wf-proactive', target.path)
@@ -24944,23 +25115,23 @@ describe('AgentPanelRoot proactive qualification', () => {
     })
     render(AgentPanelRoot, {
       props: { proactiveAssignment: assignment },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     await screen.findByRole('heading', {
-      name: 'A little help to get you started!'
+      name: 'A little help to get you started!',
     })
 
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     await waitFor(() =>
-      expect(telemetry.trackAgentMessageSent).toHaveBeenCalledTimes(1)
+      expect(telemetry.trackAgentMessageSent).toHaveBeenCalledTimes(1),
     )
     await userEvent.click(await screen.findByRole('button', { name: 'Retry' }))
     await waitFor(() =>
-      expect(telemetry.trackAgentMessageSent).toHaveBeenCalledTimes(2)
+      expect(telemetry.trackAgentMessageSent).toHaveBeenCalledTimes(2),
     )
 
     expect(telemetry.trackAgentMessageSent.mock.calls.at(-1)?.[0]).toEqual(
-      expect.objectContaining({ proactive_greeting: assignment.telemetry })
+      expect.objectContaining({ proactive_greeting: assignment.telemetry }),
     )
   })
 
@@ -24968,8 +25139,8 @@ describe('AgentPanelRoot proactive qualification', () => {
     const target = addTab('workflows/proactive.json', {
       activeState: fromPartial<ComfyWorkflowJSON>({
         id: 'wf-proactive',
-        nodes: []
-      })
+        nodes: [],
+      }),
     })
     workflowStore.activeWorkflow = target
     useAgentWorkflowTabBindingStore().bind('wf-proactive', target.path)
@@ -24978,7 +25149,7 @@ describe('AgentPanelRoot proactive qualification', () => {
     vi.mocked(fetch).mockImplementation((input, init) =>
       String(input).includes('/agent/usage-status')
         ? Promise.resolve(json(200, { has_used_agent: false }))
-        : delegate(input, init)
+        : delegate(input, init),
     )
     let finishExposure!: (admitted: boolean) => void
     const exposure = new Promise<boolean>((resolve) => {
@@ -24988,29 +25159,29 @@ describe('AgentPanelRoot proactive qualification', () => {
 
     render(AgentPanelRoot, {
       props: { proactiveAssignment: assignment },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     await waitFor(() =>
-      expect(telemetry.trackProactiveGreetingEnrolled).toHaveBeenCalledOnce()
+      expect(telemetry.trackProactiveGreetingEnrolled).toHaveBeenCalledOnce(),
     )
     expect(
-      screen.getByRole('heading', { name: 'What do you want to make?' })
+      screen.getByRole('heading', { name: 'What do you want to make?' }),
     ).toBeVisible()
     await userEvent.type(screen.getByRole('textbox'), 'Explain this app')
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     await screen.findByRole('button', { name: 'Stop' })
     expect(telemetry.trackAgentMessageSent).toHaveBeenCalledWith(
-      expect.objectContaining({ input_method: 'typed' })
+      expect.objectContaining({ input_method: 'typed' }),
     )
     expect(
-      telemetry.trackAgentMessageSent.mock.calls.at(-1)?.[0]
+      telemetry.trackAgentMessageSent.mock.calls.at(-1)?.[0],
     ).not.toHaveProperty('proactive_greeting')
 
     finishExposure(true)
     await exposure
     await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
     expect(
-      await screen.findByRole('heading', { name: 'What do you want to make?' })
+      await screen.findByRole('heading', { name: 'What do you want to make?' }),
     ).toBeVisible()
     expect(telemetry.trackProactiveGreetingEnrolled).toHaveBeenCalledOnce()
   })
@@ -25025,10 +25196,10 @@ describe('AgentPanelRoot node ask from the selection toolbox', () => {
 
   function makeBoundTab(
     path = 'workflows/current.json',
-    id = 'wf-42'
+    id = 'wf-42',
   ): LoadedComfyWorkflow {
     const tab = addTab(path, {
-      activeState: fromPartial<ComfyWorkflowJSON>({ id })
+      activeState: fromPartial<ComfyWorkflowJSON>({ id }),
     })
     workflowStore.activeWorkflow = tab
     useAgentWorkflowTabBindingStore().bind(id, tab.path)
@@ -25037,7 +25208,7 @@ describe('AgentPanelRoot node ask from the selection toolbox', () => {
 
   it.for([
     { inputMethod: 'selection_toolbox' as const },
-    { inputMethod: 'selection_toolbox_suggestion' as const }
+    { inputMethod: 'selection_toolbox_suggestion' as const },
   ])(
     'sends the question to the current chat with nodes and reports $inputMethod telemetry',
     async ({ inputMethod }) => {
@@ -25050,7 +25221,7 @@ describe('AgentPanelRoot node ask from the selection toolbox', () => {
         text: 'What does this node do?',
         nodes: [KSAMPLER],
         workflowPath: tab.path,
-        inputMethod
+        inputMethod,
       }
 
       await waitFor(() => expect(bodies).toHaveLength(1))
@@ -25058,20 +25229,20 @@ describe('AgentPanelRoot node ask from the selection toolbox', () => {
         vi
           .mocked(fetch)
           .mock.calls.filter(([, init]) => init?.method === 'POST')
-          .map(([url]) => String(url))
+          .map(([url]) => String(url)),
       ).toEqual(['/api/agent/threads/th-1/messages'])
       expect(bodies[0]).toMatchObject({
         content: 'What does this node do?',
-        selection: { node_ids: ['7'] }
+        selection: { node_ids: ['7'] },
       })
       expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenCalledWith(
         expect.objectContaining({
           input_method: inputMethod,
-          node_tag_count: 1
-        })
+          node_tag_count: 1,
+        }),
       )
       expect(useAgentPanelStore().pendingNodeAsk).toBeNull()
-    }
+    },
   )
 
   it('keeps the draft and its origin in the panel composer', async () => {
@@ -25081,14 +25252,14 @@ describe('AgentPanelRoot node ask from the selection toolbox', () => {
     useAgentComposerStore().setText('half-written thought')
     useAgentComposerStore().markSuggestedPrompt({
       id: 'slot_1',
-      clickId: 'click-1'
+      clickId: 'click-1',
     })
 
     useAgentPanelStore().pendingNodeAsk = {
       text: 'Explain these settings',
       nodes: [KSAMPLER],
       workflowPath: tab.path,
-      inputMethod: 'selection_toolbox_suggestion'
+      inputMethod: 'selection_toolbox_suggestion',
     }
 
     await waitFor(() => expect(bodies).toHaveLength(1))
@@ -25106,13 +25277,13 @@ describe('AgentPanelRoot node ask from the selection toolbox', () => {
       text: 'What does this node do?',
       nodes: [KSAMPLER],
       workflowPath: 'workflows/closed.json',
-      inputMethod: 'selection_toolbox'
+      inputMethod: 'selection_toolbox',
     }
 
     await waitFor(() =>
       expect(useToast().toasts.map((toast) => toast.title)).toContain(
-        'The workflow with these nodes is no longer open, so nothing was sent.'
-      )
+        'The workflow with these nodes is no longer open, so nothing was sent.',
+      ),
     )
     expect(bodies).toHaveLength(0)
   })
@@ -25120,7 +25291,7 @@ describe('AgentPanelRoot node ask from the selection toolbox', () => {
   it('follows the active tab when sending a node ask from another tab and preserves the previous tab draft', async () => {
     const tabA = makeBoundTab('workflows/a.json', 'wf-a')
     const tabB = addTab('workflows/b.json', {
-      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-b' })
+      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-b' }),
     })
     useAgentWorkflowTabBindingStore().bind('wf-b', tabB.path)
     const bodies = mockMessagesEndpoint('wf-b')
@@ -25134,13 +25305,13 @@ describe('AgentPanelRoot node ask from the selection toolbox', () => {
       text: 'What does this node do?',
       nodes: [KSAMPLER],
       workflowPath: tabB.path,
-      inputMethod: 'selection_toolbox'
+      inputMethod: 'selection_toolbox',
     }
 
     await waitFor(() => expect(bodies).toHaveLength(1))
     expect(bodies[0]).toMatchObject({
       content: 'What does this node do?',
-      selection: { node_ids: ['7'] }
+      selection: { node_ids: ['7'] },
     })
     expect(useAgentPanelStore().selectedWorkflow?.path).toBe(tabB.path)
 
@@ -25160,7 +25331,7 @@ describe('AgentPanelRoot node ask from the selection toolbox', () => {
       nodes: [KSAMPLER],
       workflowPath: tab.path,
       workflowInstanceId: tab.instanceId,
-      inputMethod: 'selection_toolbox'
+      inputMethod: 'selection_toolbox',
     }
 
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -25168,7 +25339,7 @@ describe('AgentPanelRoot node ask from the selection toolbox', () => {
     await waitFor(() => expect(bodies).toHaveLength(1))
     expect(bodies[0]).toMatchObject({
       content: 'What does this node do?',
-      selection: { node_ids: ['7'] }
+      selection: { node_ids: ['7'] },
     })
   })
 
@@ -25182,13 +25353,13 @@ describe('AgentPanelRoot node ask from the selection toolbox', () => {
       nodes: [KSAMPLER],
       workflowPath: tab.path,
       workflowInstanceId: 'replaced-instance-id',
-      inputMethod: 'selection_toolbox'
+      inputMethod: 'selection_toolbox',
     }
 
     await waitFor(() =>
       expect(useToast().toasts.map((toast) => toast.title)).toContain(
-        'The workflow with these nodes is no longer open, so nothing was sent.'
-      )
+        'The workflow with these nodes is no longer open, so nothing was sent.',
+      ),
     )
     expect(bodies).toHaveLength(0)
   })
@@ -25204,7 +25375,7 @@ describe('AgentPanelRoot node ask while the chat is busy', () => {
 
   function makeBoundTab(): LoadedComfyWorkflow {
     const tab = addTab('workflows/current.json', {
-      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-42' })
+      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-42' }),
     })
     workflowStore.activeWorkflow = tab
     useAgentWorkflowTabBindingStore().bind('wf-42', tab.path)
@@ -25225,9 +25396,9 @@ describe('AgentPanelRoot node ask while the chat is busy', () => {
         vi
           .mocked(fetch)
           .mock.calls.some(([url]) =>
-            String(url).includes('/api/agent/threads/th-1/messages')
-          )
-      ).toBe(true)
+            String(url).includes('/api/agent/threads/th-1/messages'),
+          ),
+      ).toBe(true),
     )
     await settleFollow()
   }
@@ -25244,17 +25415,17 @@ describe('AgentPanelRoot node ask while the chat is busy', () => {
       text: QUESTION,
       nodes: [KSAMPLER],
       workflowPath: tab.path,
-      inputMethod: 'selection_toolbox_suggestion'
+      inputMethod: 'selection_toolbox_suggestion',
     }
 
     await waitFor(() =>
-      expect(useAgentComposerStore().draft.trim()).toBe(QUESTION)
+      expect(useAgentComposerStore().draft.trim()).toBe(QUESTION),
     )
     expect(useAgentComposerStore().nodes).toEqual([
-      expect.objectContaining({ id: '7', title: 'KSampler' })
+      expect.objectContaining({ id: '7', title: 'KSampler' }),
     ])
     expect(useAgentComposerStore().promptOrigin).toBe(
-      'selection_toolbox_suggestion'
+      'selection_toolbox_suggestion',
     )
     expect(posts()).toEqual([])
   })
@@ -25272,13 +25443,13 @@ describe('AgentPanelRoot node ask while the chat is busy', () => {
       text: QUESTION,
       nodes: [KSAMPLER],
       workflowPath: tab.path,
-      inputMethod: 'selection_toolbox'
+      inputMethod: 'selection_toolbox',
     }
 
     await waitFor(() =>
       expect(useToast().toasts.map((toast) => toast.title)).toContain(
-        "Comfy Agent is still working. Send your question when it's done."
-      )
+        "Comfy Agent is still working. Send your question when it's done.",
+      ),
     )
     expect(useAgentComposerStore().draft).toBe('half-written thought')
     expect(useAgentComposerStore().nodes).toEqual([])
@@ -25304,29 +25475,29 @@ describe('AgentPanelRoot node ask while the chat is busy', () => {
       text: 'Explain these settings',
       nodes: [KSAMPLER],
       workflowPath: tab.path,
-      inputMethod: 'selection_toolbox_suggestion'
+      inputMethod: 'selection_toolbox_suggestion',
     }
     await waitFor(() => expect(posts()).toHaveLength(1))
     useAgentPanelStore().pendingNodeAsk = {
       text: QUESTION,
       nodes: [{ id: '8', title: 'VAE Decode' }],
       workflowPath: tab.path,
-      inputMethod: 'selection_toolbox'
+      inputMethod: 'selection_toolbox',
     }
 
     await waitFor(() =>
-      expect(useAgentComposerStore().draft.trim()).toBe(QUESTION)
+      expect(useAgentComposerStore().draft.trim()).toBe(QUESTION),
     )
     expect(posts()).toHaveLength(1)
 
     releaseFirstPost?.(
       new Response(JSON.stringify({ thread_id: 'th-1', message_id: 'm-1' }), {
         status: 202,
-        headers: { 'Content-Type': 'application/json' }
-      })
+        headers: { 'Content-Type': 'application/json' },
+      }),
     )
     await waitFor(() =>
-      expect(useAgentConversationStore().hasSendingPendingSend).toBe(false)
+      expect(useAgentConversationStore().hasSendingPendingSend).toBe(false),
     )
   })
 
@@ -25339,8 +25510,8 @@ describe('AgentPanelRoot node ask while the chat is busy', () => {
         return Promise.resolve(
           new Response(JSON.stringify({ error: 'server error' }), {
             status: 500,
-            headers: { 'Content-Type': 'application/json' }
-          })
+            headers: { 'Content-Type': 'application/json' },
+          }),
         )
       }
       return base(input, init)
@@ -25353,23 +25524,23 @@ describe('AgentPanelRoot node ask while the chat is busy', () => {
       text: QUESTION,
       nodes: [KSAMPLER],
       workflowPath: tab.path,
-      inputMethod: 'selection_toolbox'
+      inputMethod: 'selection_toolbox',
     }
 
     expect(await screen.findByRole('button', { name: 'Retry' })).toBeVisible()
     const failedEntry = useAgentConversationStore().entries.find(
-      (entry) => entry.role === 'user' && entry.pending?.status === 'failed'
+      (entry) => entry.role === 'user' && entry.pending?.status === 'failed',
     )
     const pendingSend =
       failedEntry?.role === 'user' && failedEntry.pending
         ? useAgentConversationStore().getPendingSend(
-            failedEntry.pending.clientMessageId
+            failedEntry.pending.clientMessageId,
           )
         : undefined
     expect(pendingSend).toMatchObject({
       rawText: QUESTION,
       sentTags: [KSAMPLER],
-      inputMethod: 'selection_toolbox'
+      inputMethod: 'selection_toolbox',
     })
     expect(useAgentComposerStore().draft).toBe('existing panel draft')
   })
@@ -25382,11 +25553,11 @@ describe('AgentPanelRoot node ask while the chat is busy', () => {
     useAgentPanelStore().pendingNodeAsk = {
       text: QUESTION,
       nodes: [KSAMPLER],
-      inputMethod: 'selection_toolbox'
+      inputMethod: 'selection_toolbox',
     }
 
     await waitFor(() =>
-      expect(useAgentComposerStore().draft.trim()).toBe(QUESTION)
+      expect(useAgentComposerStore().draft.trim()).toBe(QUESTION),
     )
     expect(posts()).toEqual([])
   })
@@ -25423,7 +25594,7 @@ describe('AgentPanelRoot node ask while the chat is busy', () => {
       nodes: [KSAMPLER],
       workflowPath: tab.path,
       workflowInstanceId: tab.instanceId,
-      inputMethod: 'selection_toolbox'
+      inputMethod: 'selection_toolbox',
     }
     await nextTick()
     useAgentPanelStore().pendingNodeAsk = {
@@ -25431,32 +25602,32 @@ describe('AgentPanelRoot node ask while the chat is busy', () => {
       nodes: [{ id: '8', title: 'VAE Decode' }],
       workflowPath: tab.path,
       workflowInstanceId: tab.instanceId,
-      inputMethod: 'selection_toolbox_suggestion'
+      inputMethod: 'selection_toolbox_suggestion',
     }
     await nextTick()
 
     releaseHydration!(
       new Response(JSON.stringify({ messages: [] }), {
         status: 200,
-        headers: { 'Content-Type': 'application/json' }
-      })
+        headers: { 'Content-Type': 'application/json' },
+      }),
     )
 
     await waitFor(() => expect(bodies).toHaveLength(1))
     expect(bodies[0]).toMatchObject({ content: 'First question' })
     await waitFor(() =>
-      expect(useAgentComposerStore().draft.trim()).toBe('Second question')
+      expect(useAgentComposerStore().draft.trim()).toBe('Second question'),
     )
     expect(bodies).toHaveLength(1)
 
     releaseFirstPost?.(
       new Response(JSON.stringify({ thread_id: 'th-1', message_id: 'm-1' }), {
         status: 202,
-        headers: { 'Content-Type': 'application/json' }
-      })
+        headers: { 'Content-Type': 'application/json' },
+      }),
     )
     await waitFor(() =>
-      expect(useAgentConversationStore().hasSendingPendingSend).toBe(false)
+      expect(useAgentConversationStore().hasSendingPendingSend).toBe(false),
     )
   })
 
@@ -25474,13 +25645,13 @@ describe('AgentPanelRoot node ask while the chat is busy', () => {
       nodes: [KSAMPLER],
       workflowPath: tab.path,
       workflowInstanceId: tab.instanceId,
-      inputMethod: 'selection_toolbox'
+      inputMethod: 'selection_toolbox',
     }
 
     await waitFor(() =>
       expect(useToast().toasts.map((toast) => toast.title)).toContain(
-        "Your question wasn't sent because you already have a draft in the chat."
-      )
+        "Your question wasn't sent because you already have a draft in the chat.",
+      ),
     )
     expect(useAgentComposerStore().draft).toBe('half-written thought')
     expect(posts()).toEqual([])
@@ -25497,7 +25668,7 @@ describe('AgentPanelRoot node ask while the chat is busy', () => {
       () =>
         new Promise<void>((resolve) => {
           releaseConsent = resolve
-        })
+        }),
     )
 
     useAgentPanelStore().pendingNodeAsk = {
@@ -25505,7 +25676,7 @@ describe('AgentPanelRoot node ask while the chat is busy', () => {
       nodes: [KSAMPLER],
       workflowPath: tab.path,
       workflowInstanceId: tab.instanceId,
-      inputMethod: 'selection_toolbox'
+      inputMethod: 'selection_toolbox',
     }
 
     await waitFor(() => expect(releaseConsent).toBeDefined())
@@ -25516,7 +25687,7 @@ describe('AgentPanelRoot node ask while the chat is busy', () => {
     expect(useAgentComposerStore().draft).toBe('')
     expect(useAgentComposerStore().nodes).toEqual([])
     expect(useToast().toasts.map((toast) => toast.title)).not.toContain(
-      "Your question wasn't sent because you already have a draft in the chat."
+      "Your question wasn't sent because you already have a draft in the chat.",
     )
     expect(posts()).toEqual([])
   })

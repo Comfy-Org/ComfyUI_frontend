@@ -7,7 +7,7 @@ import {
   rmSync,
   readFileSync,
   renameSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -21,7 +21,7 @@ import {
   pickInstall,
   withFrontendRoot,
   withLaunchArg,
-  withoutFrontendOverride
+  withoutFrontendOverride,
 } from './qa-desktop-frontend-args'
 
 const REPO = 'Comfy-Org/ComfyUI_frontend'
@@ -43,7 +43,7 @@ function resolveCommit(ref: string): { sha: string; label: string } {
       '--json',
       'headRefOid',
       '-q',
-      '.headRefOid'
+      '.headRefOid',
     ])
     return { sha, label: `pr-${ref}` }
   }
@@ -57,8 +57,8 @@ function hasLiveArtifact(runId: number): boolean {
       'api',
       `repos/${REPO}/actions/runs/${runId}/artifacts?name=${ARTIFACT}`,
       '-q',
-      '.artifacts'
-    ])
+      '.artifacts',
+    ]),
   )
   return artifacts.some((a) => !a.expired)
 }
@@ -77,13 +77,13 @@ function findBuild(sha: string): number {
       '--json',
       'databaseId,status',
       '--limit',
-      '10'
-    ])
+      '10',
+    ]),
   )
   return pickBuildRun(
     runs.map((r) => ({ ...r, hasArtifact: hasLiveArtifact(r.databaseId) })),
     sha,
-    (runId) => `gh run rerun ${runId} --repo ${REPO}`
+    (runId) => `gh run rerun ${runId} --repo ${REPO}`,
   )
 }
 
@@ -104,7 +104,7 @@ function download(runId: number, sha: string, label: string): string {
       '--name',
       ARTIFACT,
       '--dir',
-      dir
+      dir,
     ])
   }
   if (!existsSync(join(dir, 'index.html'))) {
@@ -117,7 +117,7 @@ function run(cmd: string, args: string[], cwd: string, env?: object): void {
   execFileSync(cmd, args, {
     cwd,
     stdio: 'inherit',
-    env: { ...process.env, ...env }
+    env: { ...process.env, ...env },
   })
 }
 
@@ -125,7 +125,7 @@ function buildForEnv(sha: string, label: string, env: QaEnv): string {
   const dir = frontendDir(`${label}-${sha.slice(0, 7)}-${env.name}`)
   if (existsSync(join(dir, 'index.html'))) return dir
   const repo = execFileSync('git', ['rev-parse', '--show-toplevel'], {
-    encoding: 'utf8'
+    encoding: 'utf8',
   }).trim()
   const src = mkdtempSync(join(tmpdir(), `comfy-qa-build-${sha.slice(0, 7)}-`))
   run('git', ['fetch', 'origin', sha], repo)
@@ -134,7 +134,7 @@ function buildForEnv(sha: string, label: string, env: QaEnv): string {
     run('pnpm', ['install', '--frozen-lockfile'], src)
     run('pnpm', ['exec', 'vite', 'build', '--config', 'vite.config.mts'], src, {
       VITE_USE_LEGACY_DEFAULT_GRAPH: 'true',
-      ...env.buildEnv
+      ...env.buildEnv,
     })
     const staged = `${dir}.qa-tmp`
     rmSync(staged, { recursive: true, force: true })
@@ -149,7 +149,7 @@ function buildForEnv(sha: string, label: string, env: QaEnv): string {
 function readInstallations(file: string): Installation[] {
   if (!existsSync(file)) {
     throw new Error(
-      `No Desktop installations found at ${file}. Is Comfy Desktop installed?`
+      `No Desktop installations found at ${file}. Is Comfy Desktop installed?`,
     )
   }
   return JSON.parse(readFileSync(file, 'utf8'))
@@ -165,7 +165,7 @@ function save(file: string, installs: Installation[]): void {
 function updateInstall(
   file: string,
   wanted: string | undefined,
-  change: (launchArgs: string) => string
+  change: (launchArgs: string) => string,
 ): Installation {
   const installs = readInstallations(file)
   const install = pickInstall(installs, wanted)
@@ -191,7 +191,7 @@ const COMMANDS: Partial<Record<string, (ctx: Context) => void>> = {
     const idFile = join(dirname(file), 'device-id.txt')
     if (!existsSync(idFile)) {
       throw new Error(
-        `No installation id at ${idFile}. Launch Comfy Desktop once first.`
+        `No installation id at ${idFile}. Launch Comfy Desktop once first.`,
       )
     }
     console.log(readFileSync(idFile, 'utf8').trim())
@@ -209,18 +209,18 @@ const COMMANDS: Partial<Record<string, (ctx: Context) => void>> = {
         : withRoot
     })
     console.log(
-      `"${changed.name}" now loads ${label} (${sha.slice(0, 7)}) from ${dir}.\nLaunch it in Comfy Desktop to test.`
+      `"${changed.name}" now loads ${label} (${sha.slice(0, 7)}) from ${dir}.\nLaunch it in Comfy Desktop to test.`,
     )
     if (env) {
       console.log(
-        `Start Desktop with COMFY_CLOUD_ISSUER=${env.issuer}, signed out of any other environment.`
+        `Start Desktop with COMFY_CLOUD_ISSUER=${env.issuer}, signed out of any other environment.`,
       )
     }
   },
   reset: ({ file, install }) => {
     const changed = updateInstall(file, install, withoutFrontendOverride)
     console.log(`"${changed.name}" is back on its bundled frontend.`)
-  }
+  },
 }
 
 function main(): void {
@@ -229,14 +229,14 @@ function main(): void {
     options: {
       install: { type: 'string' },
       env: { type: 'string' },
-      dev: { type: 'boolean', default: false }
-    }
+      dev: { type: 'boolean', default: false },
+    },
   })
   const [command, ref] = positionals
   const run = COMMANDS[command]
   if (!run) {
     console.log(
-      'Usage: pnpm qa:desktop-frontend use <pr|branch> [--env staging|testcloud] | reset | list | id  [--install <id|name>] [--dev]'
+      'Usage: pnpm qa:desktop-frontend use <pr|branch> [--env staging|testcloud] | reset | list | id  [--install <id|name>] [--dev]',
     )
     process.exitCode = 1
     return
@@ -245,7 +245,7 @@ function main(): void {
     file: installationsPath(process.platform, process.env, values.dev),
     ref,
     install: values.install,
-    env: values.env ? pickEnv(values.env) : undefined
+    env: values.env ? pickEnv(values.env) : undefined,
   })
 }
 

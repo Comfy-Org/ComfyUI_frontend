@@ -1,7 +1,7 @@
 import type {
   AutoReloadSettings,
   BillingStatus,
-  PeriodCreditGrant
+  PeriodCreditGrant,
 } from '@comfyorg/ingest-types'
 
 import type { PlanRowState } from './planRow'
@@ -51,7 +51,7 @@ const PLAN_USAGE_SHOWN: Record<BillingStatus, boolean> = {
   paid: true,
   payment_failed: true,
   paused: false,
-  inactive: true
+  inactive: true,
 }
 
 export function deriveCreditsCard(facts: CreditsCardFacts): CreditsCardState {
@@ -87,7 +87,7 @@ export function deriveCreditsCard(facts: CreditsCardFacts): CreditsCardState {
     showUsage: facts.billingStatus
       ? PLAN_USAGE_SHOWN[facts.billingStatus]
       : true,
-    planDate: planDateFor(facts)
+    planDate: planDateFor(facts),
   }
 }
 
@@ -99,7 +99,7 @@ export interface AddCreditsEmphasisFacts {
 }
 
 export function addCreditsEmphasis(
-  facts: AddCreditsEmphasisFacts
+  facts: AddCreditsEmphasisFacts,
 ): 'secondary' | 'inverted' {
   const outOfCredits =
     facts.availableCents !== null && facts.availableCents <= 0

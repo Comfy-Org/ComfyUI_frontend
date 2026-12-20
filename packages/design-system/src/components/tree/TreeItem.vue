@@ -22,7 +22,7 @@
         :class="
           cn(
             'icon-[lucide--chevron-right] transition-transform',
-            isExpanded && 'rotate-90'
+            isExpanded && 'rotate-90',
           )
         "
       />
@@ -65,7 +65,7 @@ const NAVIGATION_KEYS = new Set([
   'ArrowRight',
   'ArrowUp',
   'End',
-  'Home'
+  'Home',
 ])
 
 function isShortcut(event: KeyboardEvent) {

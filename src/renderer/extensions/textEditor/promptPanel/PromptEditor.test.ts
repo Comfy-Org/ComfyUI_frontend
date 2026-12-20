@@ -25,7 +25,7 @@ function createTarget(options: Record<string, unknown> = {}) {
     'text',
     'a portrait',
     () => {},
-    options
+    options,
   )
   return { node, widget }
 }
@@ -34,7 +34,7 @@ function renderEditor(options: Record<string, unknown> = {}) {
   const target = createTarget(options)
   render(PromptEditor, {
     props: { target },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return target
 }
@@ -44,9 +44,9 @@ async function mountEditorAfterRender(options: Record<string, unknown> = {}) {
   const isShown = ref(false)
   render(
     defineComponent(
-      () => () => (isShown.value ? h(PromptEditor, { target }) : null)
+      () => () => (isShown.value ? h(PromptEditor, { target }) : null),
     ),
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
   isShown.value = true
   await nextTick()
@@ -55,7 +55,7 @@ async function mountEditorAfterRender(options: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   useWorkflowStore().activeWorkflow = fromPartial({
-    changeTracker: { captureCanvasState, markModified, updateModified }
+    changeTracker: { captureCanvasState, markModified, updateModified },
   })
 })
 
@@ -71,7 +71,7 @@ describe('PromptEditor', () => {
     await mountEditorAfterRender()
 
     const editor = screen.getByRole<HTMLTextAreaElement>('textbox', {
-      name: 'text'
+      name: 'text',
     })
     await waitFor(() => expect(editor).toHaveFocus())
     expect([editor.selectionStart, editor.selectionEnd]).toEqual([0, 0])
@@ -81,7 +81,7 @@ describe('PromptEditor', () => {
     usePromptPanelStore().autofocus = true
     const isShown = await mountEditorAfterRender()
     await waitFor(() =>
-      expect(screen.getByRole('textbox', { name: 'text' })).toHaveFocus()
+      expect(screen.getByRole('textbox', { name: 'text' })).toHaveFocus(),
     )
 
     isShown.value = false
@@ -141,8 +141,8 @@ describe('PromptEditor', () => {
       screen.getByRole('textbox', { name: 'text' }),
       ' at dusk',
       {
-        initialSelectionStart: 'a portrait'.length
-      }
+        initialSelectionStart: 'a portrait'.length,
+      },
     )
 
     expect(widget.value).toBe('a portrait at dusk')
@@ -156,8 +156,8 @@ describe('PromptEditor', () => {
 
     await waitFor(() =>
       expect(screen.getByRole('textbox', { name: 'text' })).toHaveValue(
-        'a landscape'
-      )
+        'a landscape',
+      ),
     )
   })
 
@@ -179,9 +179,9 @@ describe('PromptEditor', () => {
       render(PromptEditor, { props: { target }, global: { plugins: [i18n] } })
 
       expect(screen.getByRole('textbox', { name: 'text' })).toHaveAttribute(
-        'readonly'
+        'readonly',
       )
-    }
+    },
   )
 
   it('keeps the native limits the widget sets on its textarea', () => {
@@ -189,7 +189,7 @@ describe('PromptEditor', () => {
 
     expect(screen.getByRole('textbox', { name: 'text' })).toHaveAttribute(
       'maxlength',
-      '12'
+      '12',
     )
   })
 
@@ -240,7 +240,7 @@ describe('PromptEditor', () => {
 
   it.for([
     { keys: 'x', captures: 1 },
-    { keys: '{Shift}', captures: 0 }
+    { keys: '{Shift}', captures: 0 },
   ])(
     'records $captures undo steps when focus leaves after pressing $keys',
     async ({ keys, captures }) => {
@@ -256,6 +256,6 @@ describe('PromptEditor', () => {
       expect(promptPanelStore.isEditorFocused).toBe(false)
       expect(captureCanvasState).toHaveBeenCalledTimes(captures)
       expect(updateModified).toHaveBeenCalledTimes(captures)
-    }
+    },
   )
 })

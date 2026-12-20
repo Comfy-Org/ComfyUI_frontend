@@ -1,13 +1,13 @@
 import {
   assetItemSchema,
-  assetFilenameSchema
+  assetFilenameSchema,
 } from '@comfyorg/assets-core/schema'
 import type { ModelBrowserAsset } from '@comfyorg/assets-core/schema'
 import {
   MISSING_TAG,
   MODELS_TAG,
   getAssetFilename,
-  getAssetNodeCategoryCandidates
+  getAssetNodeCategoryCandidates,
 } from '@comfyorg/assets-core/metadata'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
@@ -33,7 +33,7 @@ export function canCreateNodeForAsset(asset: ModelBrowserAsset): boolean {
   const { flags } = useFeatureFlags()
   const candidates = getAssetNodeCategoryCandidates(
     asset,
-    flags.supportsModelTypeTags
+    flags.supportsModelTypeTags,
   )
   const modelToNodeStore = useModelToNodeStore()
 
@@ -41,12 +41,12 @@ export function canCreateNodeForAsset(asset: ModelBrowserAsset): boolean {
   if (!modelToNodeStore.isReady) return true
 
   return candidates.some((category) =>
-    modelToNodeStore.hasNodeProvider(category)
+    modelToNodeStore.hasNodeProvider(category),
   )
 }
 
 export function resolveModelNodeFromAsset(
-  asset: ModelBrowserAsset
+  asset: ModelBrowserAsset,
 ): Result<ResolvedModelNode, ResolveModelNodeError> {
   const validatedAsset = assetItemSchema.safeParse(asset)
 
@@ -61,8 +61,8 @@ export function resolveModelNodeFromAsset(
         code: 'INVALID_ASSET',
         message: 'Asset schema validation failed',
         assetId: typeof asset.id === 'string' ? asset.id : 'unknown',
-        details: { validationErrors: errorMessage }
-      }
+        details: { validationErrors: errorMessage },
+      },
     }
   }
 
@@ -81,33 +81,33 @@ export function resolveModelNodeFromAsset(
         code: 'INVALID_ASSET',
         message:
           'Invalid filename (expected non-empty string and a safe relative loader path)',
-        assetId: validAsset.id
-      }
+        assetId: validAsset.id,
+      },
     }
   }
 
   if (validAsset.tags.length === 0) {
     console.error(
-      `Asset ${validAsset.id} has no tags defined (expected at least one category tag)`
+      `Asset ${validAsset.id} has no tags defined (expected at least one category tag)`,
     )
     return {
       success: false,
       error: {
         code: 'INVALID_ASSET',
         message: 'Asset has no tags defined',
-        assetId: validAsset.id
-      }
+        assetId: validAsset.id,
+      },
     }
   }
 
   const { flags } = useFeatureFlags()
   const candidates = getAssetNodeCategoryCandidates(
     { ...validAsset, browserCategories: asset.browserCategories },
-    flags.supportsModelTypeTags
+    flags.supportsModelTypeTags,
   )
   if (candidates.length === 0) {
     console.error(
-      `Asset ${validAsset.id} has no valid category tag. Available tags: ${validAsset.tags.join(', ')} (expected tag other than '${MODELS_TAG}' or '${MISSING_TAG}')`
+      `Asset ${validAsset.id} has no valid category tag. Available tags: ${validAsset.tags.join(', ')} (expected tag other than '${MODELS_TAG}' or '${MISSING_TAG}')`,
     )
     return {
       success: false,
@@ -115,8 +115,8 @@ export function resolveModelNodeFromAsset(
         code: 'INVALID_ASSET',
         message: 'Asset has no valid category tag',
         assetId: validAsset.id,
-        details: { availableTags: validAsset.tags }
-      }
+        details: { availableTags: validAsset.tags },
+      },
     }
   }
 
@@ -124,13 +124,13 @@ export function resolveModelNodeFromAsset(
   const resolved = candidates
     .map((category) => ({
       category,
-      provider: modelToNodeStore.getNodeProvider(category)
+      provider: modelToNodeStore.getNodeProvider(category),
     }))
     .find((candidate) => candidate.provider !== undefined)
 
   if (!resolved?.provider) {
     console.error(
-      `No node provider registered for category: ${candidates.join(', ')}`
+      `No node provider registered for category: ${candidates.join(', ')}`,
     )
     return {
       success: false,
@@ -138,8 +138,8 @@ export function resolveModelNodeFromAsset(
         code: 'NO_PROVIDER',
         message: `No node provider registered for category: ${candidates.join(', ')}`,
         assetId: validAsset.id,
-        details: { candidates }
-      }
+        details: { candidates },
+      },
     }
   }
 

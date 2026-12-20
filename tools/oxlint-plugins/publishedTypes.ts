@@ -25,7 +25,7 @@ function isRepoSource(fileName: string): boolean {
 
 function failToReadTypesConfig(diagnostic: ts.Diagnostic): never {
   throw new Error(
-    `Cannot read ${TYPES_TSCONFIG}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')}`
+    `Cannot read ${TYPES_TSCONFIG}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')}`,
   )
 }
 
@@ -34,7 +34,7 @@ const publishedTypeScopes = once(
     const config = ts.getParsedCommandLineOfConfigFile(
       TYPES_TSCONFIG,
       {},
-      { ...ts.sys, onUnRecoverableConfigFileDiagnostic: failToReadTypesConfig }
+      { ...ts.sys, onUnRecoverableConfigFileDiagnostic: failToReadTypesConfig },
     )
     if (!config) throw new Error(`Cannot read ${TYPES_TSCONFIG}`)
     const importClosure = ts
@@ -47,17 +47,17 @@ const publishedTypeScopes = once(
       .filter(
         (fileName) =>
           isRepoSource(fileName) &&
-          AMBIENT_DECLARATION.test(readFileSync(fileName, 'utf8'))
+          AMBIENT_DECLARATION.test(readFileSync(fileName, 'utf8')),
       )
     return new Map<string, PublishedTypeScope>([
       ...ambientFiles.map((fileName) => [fileName, 'ambient'] as const),
-      ...importClosure.map((fileName) => [fileName, 'exports'] as const)
+      ...importClosure.map((fileName) => [fileName, 'exports'] as const),
     ])
-  }
+  },
 )
 
 export function publishedTypeScope(
-  filename: string
+  filename: string,
 ): PublishedTypeScope | undefined {
   return publishedTypeScopes().get(path.resolve(repoRoot, filename))
 }

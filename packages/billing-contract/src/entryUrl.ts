@@ -3,7 +3,7 @@ import { billingIntentPath, isBillingSource } from './contract'
 import type {
   EntryAutoTopUp,
   InvalidIdentifierCode,
-  OptionalEntryValues
+  OptionalEntryValues,
 } from './entryFields'
 import {
   ENTRY_PARAM_AMOUNT,
@@ -13,7 +13,7 @@ import {
   OPTIONAL_ENTRY_FIELDS,
   isEntryAmountCents,
   isEntryAutoTopUp,
-  writeEntryAutoTopUp
+  writeEntryAutoTopUp,
 } from './entryFields'
 import { isContractIdentifier } from './identifiers'
 import { isReturnTarget } from './returnTargets'
@@ -52,7 +52,7 @@ function billingOriginHref(origin: string | URL): string | undefined {
 }
 
 function invalidIdentifierCode(
-  values: OptionalEntryValues
+  values: OptionalEntryValues,
 ): InvalidIdentifierCode | undefined {
   for (const field of OPTIONAL_ENTRY_FIELDS) {
     const value = values[field.key]
@@ -62,7 +62,7 @@ function invalidIdentifierCode(
 }
 
 export function buildBillingEntryUrl(
-  input: BillingEntryInput
+  input: BillingEntryInput,
 ): BillingEntryUrlResult {
   const origin = billingOriginHref(input.billingOrigin)
   if (origin === undefined) return { status: 'error', code: 'INVALID_ORIGIN' }

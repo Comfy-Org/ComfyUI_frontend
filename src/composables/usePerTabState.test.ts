@@ -11,7 +11,7 @@ describe('usePerTabState', () => {
     const stateByTab = ref<Record<TabId, string[]>>({
       a: [],
       b: [],
-      c: []
+      c: [],
     })
     const state = usePerTabState(selectedTab, stateByTab)
     return { selectedTab, stateByTab, state }

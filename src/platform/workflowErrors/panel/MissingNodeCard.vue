@@ -15,7 +15,7 @@
           {{
             currentComfyUIVersion
               ? t('loadWorkflowWarning.newerVersionRequired', {
-                  version: currentComfyUIVersion
+                  version: currentComfyUIVersion,
                 })
               : t('loadWorkflowWarning.newerVersionRequiredGeneric')
           }}
@@ -28,7 +28,7 @@
           <span class="font-medium">
             {{
               t('loadWorkflowWarning.coreNodesFromVersion', {
-                version: version || t('loadWorkflowWarning.unknownVersion')
+                version: version || t('loadWorkflowWarning.unknownVersion'),
               })
             }}
           </span>
@@ -120,7 +120,7 @@ const { missingCoreNodes } = manager.useMissingNodes()
 const systemStatsStore = useSystemStatsStore()
 
 const hasMissingCoreNodes = computed(
-  () => Object.keys(missingCoreNodes.value).length > 0
+  () => Object.keys(missingCoreNodes.value).length > 0,
 )
 
 const currentComfyUIVersion = computed<string | null>(() => {
@@ -136,7 +136,7 @@ const sortedMissingCoreNodes = computed(() =>
     if (!aValid) return 1
     if (!bValid) return -1
     return compare(b, a)
-  })
+  }),
 )
 
 function getUniqueNodeNames(nodes: { type: string }[]): string[] {
@@ -151,7 +151,7 @@ const showManagerHint = computed(() => !isCloud && !showInfoButton)
 
 const hasInstalledPacksPendingRestart = computed(() =>
   missingPackGroups.some(
-    (g) => g.packId !== null && manager.isPackInstalled(g.packId)
-  )
+    (g) => g.packId !== null && manager.isPackInstalled(g.packId),
+  ),
 )
 </script>

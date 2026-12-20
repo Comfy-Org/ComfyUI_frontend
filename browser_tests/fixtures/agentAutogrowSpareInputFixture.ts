@@ -9,7 +9,7 @@ import {
   agentTest as test,
   bootAgentApp,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -49,9 +49,9 @@ const imageSourceNodeDef: ComfyNodeDef = {
   output_is_list: [false],
   output_name: ['IMAGE'],
   input: {
-    required: { [MARKER_WIDGET]: ['STRING', { default: 'before tab switch' }] }
+    required: { [MARKER_WIDGET]: ['STRING', { default: 'before tab switch' }] },
   },
-  input_order: { required: [MARKER_WIDGET] }
+  input_order: { required: [MARKER_WIDGET] },
 }
 
 const gptImageNodeDef: ComfyNodeDef = {
@@ -73,20 +73,20 @@ const gptImageNodeDef: ComfyNodeDef = {
           template: {
             input: { required: { image: ['IMAGE', {}] } },
             names: ['image_1', 'image_2', 'image_3', 'image_4'],
-            min: 0
-          }
-        }
-      ]
-    }
+            min: 0,
+          },
+        },
+      ],
+    },
   },
-  input_order: { required: [IMAGES_GROUP] }
+  input_order: { required: [IMAGES_GROUP] },
 }
 
 const catalog: WidgetCatalog = {
   types: {
     [IMAGE_SOURCE_NODE_TYPE]: { widget_order: [MARKER_WIDGET] },
-    [GPT_IMAGE_NODE_TYPE]: { widget_order: [] }
-  }
+    [GPT_IMAGE_NODE_TYPE]: { widget_order: [] },
+  },
 }
 
 const seed: WorkflowJSON = {
@@ -102,7 +102,7 @@ const seed: WorkflowJSON = {
       inputs: [],
       outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [LINK_ID] }],
       properties: {},
-      widgets_values: ['before tab switch']
+      widgets_values: ['before tab switch'],
     },
     {
       id: GPT_NODE_ID,
@@ -115,14 +115,14 @@ const seed: WorkflowJSON = {
       inputs: [{ name: IMAGE_1_NAME, type: 'IMAGE', link: LINK_ID }],
       outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [] }],
       properties: {},
-      widgets_values: []
-    }
+      widgets_values: [],
+    },
   ],
   links: [[LINK_ID, SOURCE_NODE_ID, 0, GPT_NODE_ID, 0, 'IMAGE']],
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 async function wireAutogrowNodeAndSwitchTabs(page: Page) {
@@ -130,9 +130,9 @@ async function wireAutogrowNodeAndSwitchTabs(page: Page) {
     route.fulfill(
       jsonRoute({
         [IMAGE_SOURCE_NODE_TYPE]: imageSourceNodeDef,
-        [GPT_IMAGE_NODE_TYPE]: gptImageNodeDef
-      })
-    )
+        [GPT_IMAGE_NODE_TYPE]: gptImageNodeDef,
+      }),
+    ),
   )
 
   const host = new HostDoc(WORKFLOW_ID, seed, catalog)
@@ -142,16 +142,16 @@ async function wireAutogrowNodeAndSwitchTabs(page: Page) {
   await bootAgentApp(page, true, {
     objectInfo: 'server',
     settings: {
-      'Comfy.Graph.CanvasInfo': false
+      'Comfy.Graph.CanvasInfo': false,
     },
     beforeNavigate: async (page) => {
       await mockAgentTurnApi(page, {
         thread_id: THREAD_ID,
         message_id: MESSAGE_ID,
-        workflow_id: WORKFLOW_ID
+        workflow_id: WORKFLOW_ID,
       })
       await mockWorkflowPersistence(page, WORKFLOW_ID)
-    }
+    },
   })
 
   const topbar = new Topbar(page)
@@ -166,7 +166,7 @@ async function wireAutogrowNodeAndSwitchTabs(page: Page) {
       return (node?.inputs ?? [])
         .map((input, index) => ({
           name: input.name,
-          connected: node!.getInputLink(index) !== null
+          connected: node!.getInputLink(index) !== null,
         }))
         .filter(({ name }) => name.startsWith('model.images.'))
     }, toNodeId(GPT_NODE_ID))
@@ -181,7 +181,7 @@ async function wireAutogrowNodeAndSwitchTabs(page: Page) {
         window
           .app!.graph.getNodeById(id)
           ?.widgets?.find(({ name }) => name === widget)?.value,
-      { id: toNodeId(SOURCE_NODE_ID), widget: MARKER_WIDGET }
+      { id: toNodeId(SOURCE_NODE_ID), widget: MARKER_WIDGET },
     )
 
   await test.step('open the agent panel', async () => {
@@ -197,10 +197,10 @@ async function wireAutogrowNodeAndSwitchTabs(page: Page) {
     await hostSocket.waitForSubscribe()
     hostSocket.send({
       type: 'agent_message_done',
-      data: { message_id: MESSAGE_ID, thread_id: THREAD_ID }
+      data: { message_id: MESSAGE_ID, thread_id: THREAD_ID },
     })
     await expect(
-      panel.getByRole('button', { name: enMessages.agent.stop })
+      panel.getByRole('button', { name: enMessages.agent.stop }),
     ).toHaveCount(0)
   })
 
@@ -208,10 +208,10 @@ async function wireAutogrowNodeAndSwitchTabs(page: Page) {
     await expect(vueNodes.getNodeLocator(gptNodeId)).toBeVisible()
     await expect.poll(readImageSlots).toEqual([
       { name: IMAGE_1_NAME, connected: true },
-      { name: IMAGE_2_NAME, connected: false }
+      { name: IMAGE_2_NAME, connected: false },
     ])
     await expect(vueNodes.getInputSlotRow(gptNodeId, 2)).toContainText(
-      IMAGE_2_FRIENDLY_LABEL
+      IMAGE_2_FRIENDLY_LABEL,
     )
   })
 
@@ -229,14 +229,14 @@ async function wireAutogrowNodeAndSwitchTabs(page: Page) {
           op: 'set_widget',
           node_id: SOURCE_NODE_ID,
           widget: MARKER_WIDGET,
-          value: CATCH_UP_MARKER
-        }
-      ])
+          value: CATCH_UP_MARKER,
+        },
+      ]),
     )
     await expect.poll(readMarker).toBe(CATCH_UP_MARKER)
     await expect.poll(readImageSlots).toEqual([
       { name: IMAGE_1_NAME, connected: true },
-      { name: IMAGE_2_NAME, connected: false }
+      { name: IMAGE_2_NAME, connected: false },
     ])
   })
 
@@ -248,11 +248,11 @@ async function wireAutogrowNodeAndSwitchTabs(page: Page) {
   }, toNodeId(GPT_NODE_ID))
   await nextFrame(page)
   await expect(vueNodes.getNodeLocator(gptNodeId)).toBeInViewport({
-    ratio: 1
+    ratio: 1,
   })
   await test.info().attach('after-tab-switch', {
     body: await vueNodes.getNodeLocator(gptNodeId).screenshot(),
-    contentType: 'image/png'
+    contentType: 'image/png',
   })
   return { page, panel, vueNodes, gptNodeId, readImageSlots, readNodeColor }
 }
@@ -262,5 +262,5 @@ export const autogrowTest = test.extend<{
 }>({
   autogrow: async ({ page }, use) => {
     await use(await wireAutogrowNodeAndSwitchTabs(page))
-  }
+  },
 })

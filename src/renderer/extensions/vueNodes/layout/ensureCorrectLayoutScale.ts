@@ -6,14 +6,14 @@ import {
   RENDER_SCALE_FACTOR,
   getGraphRenderAnchor,
   unprojectBounds,
-  unprojectPoint
+  unprojectPoint,
 } from '@/renderer/core/layout/transform/graphRenderTransform'
 import type { SubgraphInputNode } from '@/lib/litegraph/src/subgraph/SubgraphInputNode'
 import type { SubgraphOutputNode } from '@/lib/litegraph/src/subgraph/SubgraphOutputNode'
 
 export function ensureCorrectLayoutScale(
   rendererVersion: LGraphExtra['workflowRendererVersion'],
-  graph: LGraph
+  graph: LGraph,
 ): boolean {
   const currentRenderer = graph.extra.workflowRendererVersion
   if (currentRenderer === 'Vue-corrected') return false
@@ -25,7 +25,7 @@ export function ensureCorrectLayoutScale(
 
   function applySnap(
     pos: [number, number],
-    method: 'round' | 'ceil' | 'floor' = 'round'
+    method: 'round' | 'ceil' | 'floor' = 'round',
   ) {
     if (LiteGraph.alwaysSnapToGrid) {
       const snapTo = graph.getSnapToGridSize()
@@ -36,17 +36,17 @@ export function ensureCorrectLayoutScale(
   }
 
   function normalizedBounds(
-    item: Positioned
+    item: Positioned,
   ): [x: number, y: number, width: number, height: number] {
     const c = unprojectBounds(
       {
         x: item.pos[0],
         y: item.pos[1],
         width: item.size[0],
-        height: item.size[1]
+        height: item.size[1],
       },
       anchor,
-      RENDER_SCALE_FACTOR
+      RENDER_SCALE_FACTOR,
     )
     const pos: [number, number] = [c.x, c.y]
     const size: [number, number] = [c.width, c.height]
@@ -70,7 +70,7 @@ export function ensureCorrectLayoutScale(
     const p = unprojectPoint(
       { x: reroute.pos[0], y: reroute.pos[1] },
       anchor,
-      RENDER_SCALE_FACTOR
+      RENDER_SCALE_FACTOR,
     )
     const pos: [number, number] = [p.x, p.y]
     applySnap(pos)
@@ -84,7 +84,7 @@ export function ensureCorrectLayoutScale(
   if ('inputNode' in graph && 'outputNode' in graph) {
     for (const ioNode of [
       graph.inputNode as SubgraphInputNode | null,
-      graph.outputNode as SubgraphOutputNode | null
+      graph.outputNode as SubgraphOutputNode | null,
     ]) {
       if (ioNode) normalize(ioNode)
     }

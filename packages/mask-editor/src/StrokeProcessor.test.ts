@@ -13,7 +13,7 @@ describe('StrokeProcessor', () => {
       { x: 5, y: 0 },
       { x: 25, y: 0 },
       { x: 30, y: 0 },
-      { x: 100, y: 0 }
+      { x: 100, y: 0 },
     ]
 
     for (const p of inputPoints) {
@@ -34,7 +34,7 @@ describe('StrokeProcessor', () => {
       const d = distances[i]
       if (Math.abs(d - spacing) > 0.5) {
         console.log(
-          `Distance mismatch at index ${i}: ${d} (expected ${spacing})`
+          `Distance mismatch at index ${i}: ${d} (expected ${spacing})`,
         )
         console.log(`Point ${i}:`, outputPoints[i])
         console.log(`Point ${i + 1}:`, outputPoints[i + 1])

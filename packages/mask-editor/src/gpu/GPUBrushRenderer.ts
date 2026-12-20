@@ -6,7 +6,7 @@ import {
   brushVertex,
   blitShader,
   compositeShader,
-  readbackShader
+  readbackShader,
 } from './brushShaders'
 
 const QUAD_VERTS = new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1])
@@ -19,17 +19,17 @@ const MAX_STROKES = 10000
 const INSTANCE_POSITION_ATTRIBUTE: GPUVertexAttribute = {
   shaderLocation: 1,
   offset: 0,
-  format: 'float32x2'
+  format: 'float32x2',
 }
 const INSTANCE_SIZE_ATTRIBUTE: GPUVertexAttribute = {
   shaderLocation: 2,
   offset: 8,
-  format: 'float32'
+  format: 'float32',
 }
 const INSTANCE_PRESSURE_ATTRIBUTE: GPUVertexAttribute = {
   shaderLocation: 3,
   offset: 12,
-  format: 'float32'
+  format: 'float32',
 }
 
 export class GPUBrushRenderer {
@@ -69,14 +69,14 @@ export class GPUBrushRenderer {
 
   constructor(
     device: GPUDevice,
-    presentationFormat: GPUTextureFormat = 'rgba8unorm'
+    presentationFormat: GPUTextureFormat = 'rgba8unorm',
   ) {
     this.device = device
 
     this.quadVertexBuffer = device.createBuffer({
       size: QUAD_VERTS.byteLength,
       usage: GPUBufferUsage.VERTEX,
-      mappedAtCreation: true
+      mappedAtCreation: true,
     })
     new Float32Array(this.quadVertexBuffer.getMappedRange()).set(QUAD_VERTS)
     this.quadVertexBuffer.unmap()
@@ -84,19 +84,19 @@ export class GPUBrushRenderer {
     this.indexBuffer = device.createBuffer({
       size: QUAD_INDICES.byteLength,
       usage: GPUBufferUsage.INDEX,
-      mappedAtCreation: true
+      mappedAtCreation: true,
     })
     new Uint16Array(this.indexBuffer.getMappedRange()).set(QUAD_INDICES)
     this.indexBuffer.unmap()
 
     this.instanceBuffer = device.createBuffer({
       size: MAX_STROKES * STROKE_STRIDE,
-      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
+      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     })
 
     this.uniformBuffer = device.createBuffer({
       size: UNIFORM_SIZE,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     })
 
     const brushModuleV = device.createShaderModule({ code: brushVertex })
@@ -107,9 +107,9 @@ export class GPUBrushRenderer {
         {
           binding: 0,
           visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
-          buffer: { type: 'uniform' }
-        }
-      ]
+          buffer: { type: 'uniform' },
+        },
+      ],
     })
 
     this.textureBindGroupLayout = device.createBindGroupLayout({
@@ -117,18 +117,18 @@ export class GPUBrushRenderer {
         {
           binding: 0,
           visibility: GPUShaderStage.FRAGMENT,
-          texture: {}
-        }
-      ]
+          texture: {},
+        },
+      ],
     })
 
     this.mainUniformBindGroup = device.createBindGroup({
       layout: this.uniformBindGroupLayout,
-      entries: [{ binding: 0, resource: { buffer: this.uniformBuffer } }]
+      entries: [{ binding: 0, resource: { buffer: this.uniformBuffer } }],
     })
 
     const renderPipelineLayout = device.createPipelineLayout({
-      bindGroupLayouts: [this.uniformBindGroupLayout]
+      bindGroupLayouts: [this.uniformBindGroupLayout],
     })
 
     this.renderPipeline = device.createRenderPipeline({
@@ -140,7 +140,7 @@ export class GPUBrushRenderer {
           {
             arrayStride: 8,
             stepMode: 'vertex',
-            attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }]
+            attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }],
           },
           {
             arrayStride: 16,
@@ -148,10 +148,10 @@ export class GPUBrushRenderer {
             attributes: [
               INSTANCE_POSITION_ATTRIBUTE,
               INSTANCE_SIZE_ATTRIBUTE,
-              INSTANCE_PRESSURE_ATTRIBUTE
-            ]
-          }
-        ]
+              INSTANCE_PRESSURE_ATTRIBUTE,
+            ],
+          },
+        ],
       },
       fragment: {
         module: brushModuleF,
@@ -163,18 +163,18 @@ export class GPUBrushRenderer {
               color: {
                 srcFactor: 'one',
                 dstFactor: 'one-minus-src-alpha',
-                operation: 'add'
+                operation: 'add',
               },
               alpha: {
                 srcFactor: 'one',
                 dstFactor: 'one-minus-src-alpha',
-                operation: 'add'
-              }
-            }
-          }
-        ]
+                operation: 'add',
+              },
+            },
+          },
+        ],
       },
-      primitive: { topology: 'triangle-list' }
+      primitive: { topology: 'triangle-list' },
     })
 
     this.accumulatePipeline = device.createRenderPipeline({
@@ -186,7 +186,7 @@ export class GPUBrushRenderer {
           {
             arrayStride: 8,
             stepMode: 'vertex',
-            attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }]
+            attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }],
           },
           {
             arrayStride: 16,
@@ -194,10 +194,10 @@ export class GPUBrushRenderer {
             attributes: [
               INSTANCE_POSITION_ATTRIBUTE,
               INSTANCE_SIZE_ATTRIBUTE,
-              INSTANCE_PRESSURE_ATTRIBUTE
-            ]
-          }
-        ]
+              INSTANCE_PRESSURE_ATTRIBUTE,
+            ],
+          },
+        ],
       },
       fragment: {
         module: brushModuleF,
@@ -209,29 +209,29 @@ export class GPUBrushRenderer {
               color: {
                 srcFactor: 'one',
                 dstFactor: 'one',
-                operation: 'max'
+                operation: 'max',
               },
               alpha: {
                 srcFactor: 'one',
                 dstFactor: 'one',
-                operation: 'max'
-              }
-            }
-          }
-        ]
+                operation: 'max',
+              },
+            },
+          },
+        ],
       },
-      primitive: { topology: 'triangle-list' }
+      primitive: { topology: 'triangle-list' },
     })
 
     const blitPipelineLayout = device.createPipelineLayout({
-      bindGroupLayouts: [this.textureBindGroupLayout]
+      bindGroupLayouts: [this.textureBindGroupLayout],
     })
 
     this.blitPipeline = device.createRenderPipeline({
       layout: blitPipelineLayout,
       vertex: {
         module: device.createShaderModule({ code: blitShader }),
-        entryPoint: 'vs'
+        entryPoint: 'vs',
       },
       fragment: {
         module: device.createShaderModule({ code: blitShader }),
@@ -243,32 +243,32 @@ export class GPUBrushRenderer {
               color: {
                 srcFactor: 'one',
                 dstFactor: 'one-minus-src-alpha',
-                operation: 'add'
+                operation: 'add',
               },
               alpha: {
                 srcFactor: 'one',
                 dstFactor: 'one-minus-src-alpha',
-                operation: 'add'
-              }
-            }
-          }
-        ]
+                operation: 'add',
+              },
+            },
+          },
+        ],
       },
-      primitive: { topology: 'triangle-list' }
+      primitive: { topology: 'triangle-list' },
     })
 
     const compositePipelineLayout = device.createPipelineLayout({
       bindGroupLayouts: [
         this.textureBindGroupLayout,
-        this.uniformBindGroupLayout
-      ]
+        this.uniformBindGroupLayout,
+      ],
     })
 
     this.compositePipeline = device.createRenderPipeline({
       layout: compositePipelineLayout,
       vertex: {
         module: device.createShaderModule({ code: compositeShader }),
-        entryPoint: 'vs'
+        entryPoint: 'vs',
       },
       fragment: {
         module: device.createShaderModule({ code: compositeShader }),
@@ -280,25 +280,25 @@ export class GPUBrushRenderer {
               color: {
                 srcFactor: 'one',
                 dstFactor: 'one-minus-src-alpha',
-                operation: 'add'
+                operation: 'add',
               },
               alpha: {
                 srcFactor: 'one',
                 dstFactor: 'one-minus-src-alpha',
-                operation: 'add'
-              }
-            }
-          }
-        ]
+                operation: 'add',
+              },
+            },
+          },
+        ],
       },
-      primitive: { topology: 'triangle-list' }
+      primitive: { topology: 'triangle-list' },
     })
 
     this.compositePipelinePreview = device.createRenderPipeline({
       layout: compositePipelineLayout,
       vertex: {
         module: device.createShaderModule({ code: compositeShader }),
-        entryPoint: 'vs'
+        entryPoint: 'vs',
       },
       fragment: {
         module: device.createShaderModule({ code: compositeShader }),
@@ -310,25 +310,25 @@ export class GPUBrushRenderer {
               color: {
                 srcFactor: 'one',
                 dstFactor: 'one-minus-src-alpha',
-                operation: 'add'
+                operation: 'add',
               },
               alpha: {
                 srcFactor: 'one',
                 dstFactor: 'one-minus-src-alpha',
-                operation: 'add'
-              }
-            }
-          }
-        ]
+                operation: 'add',
+              },
+            },
+          },
+        ],
       },
-      primitive: { topology: 'triangle-list' }
+      primitive: { topology: 'triangle-list' },
     })
 
     this.erasePipeline = device.createRenderPipeline({
       layout: compositePipelineLayout,
       vertex: {
         module: device.createShaderModule({ code: compositeShader }),
-        entryPoint: 'vs'
+        entryPoint: 'vs',
       },
       fragment: {
         module: device.createShaderModule({ code: compositeShader }),
@@ -340,25 +340,25 @@ export class GPUBrushRenderer {
               color: {
                 srcFactor: 'zero',
                 dstFactor: 'one-minus-src-alpha',
-                operation: 'add'
+                operation: 'add',
               },
               alpha: {
                 srcFactor: 'zero',
                 dstFactor: 'one-minus-src-alpha',
-                operation: 'add'
-              }
-            }
-          }
-        ]
+                operation: 'add',
+              },
+            },
+          },
+        ],
       },
-      primitive: { topology: 'triangle-list' }
+      primitive: { topology: 'triangle-list' },
     })
 
     this.erasePipelinePreview = device.createRenderPipeline({
       layout: compositePipelineLayout,
       vertex: {
         module: device.createShaderModule({ code: compositeShader }),
-        entryPoint: 'vs'
+        entryPoint: 'vs',
       },
       fragment: {
         module: device.createShaderModule({ code: compositeShader }),
@@ -370,26 +370,26 @@ export class GPUBrushRenderer {
               color: {
                 srcFactor: 'zero',
                 dstFactor: 'one-minus-src-alpha',
-                operation: 'add'
+                operation: 'add',
               },
               alpha: {
                 srcFactor: 'zero',
                 dstFactor: 'one-minus-src-alpha',
-                operation: 'add'
-              }
-            }
-          }
-        ]
+                operation: 'add',
+              },
+            },
+          },
+        ],
       },
-      primitive: { topology: 'triangle-list' }
+      primitive: { topology: 'triangle-list' },
     })
 
     this.readbackPipeline = device.createComputePipeline({
       layout: 'auto',
       compute: {
         module: device.createShaderModule({ code: readbackShader }),
-        entryPoint: 'main'
-      }
+        entryPoint: 'main',
+      },
     })
   }
 
@@ -406,7 +406,7 @@ export class GPUBrushRenderer {
         usage:
           GPUTextureUsage.RENDER_ATTACHMENT |
           GPUTextureUsage.TEXTURE_BINDING |
-          GPUTextureUsage.COPY_SRC
+          GPUTextureUsage.COPY_SRC,
       })
       this.currentStrokeView = this.currentStrokeTexture.createView()
 
@@ -425,9 +425,9 @@ export class GPUBrushRenderer {
           view: this.currentStrokeView!,
           loadOp: 'clear',
           clearValue: { r: 0, g: 0, b: 0, a: 0 },
-          storeOp: 'store'
-        }
-      ]
+          storeOp: 'store',
+        },
+      ],
     })
     pass.end()
     this.device.queue.submit([encoder.finish()])
@@ -441,7 +441,7 @@ export class GPUBrushRenderer {
       hardness: number
       color: [number, number, number]
       brushShape: number
-    }
+    },
   ) {
     if (!this.currentStrokeView) return
 
@@ -449,7 +449,7 @@ export class GPUBrushRenderer {
       this.currentStrokeView,
       this.accumulatePipeline,
       points,
-      { ...settings, opacity: settings.coverage }
+      { ...settings, opacity: settings.coverage },
     )
   }
 
@@ -462,7 +462,7 @@ export class GPUBrushRenderer {
       screenSize: [number, number]
       brushShape: number
       isErasing?: boolean
-    }
+    },
   ) {
     if (!this.currentStrokeTexture) return
 
@@ -491,8 +491,8 @@ export class GPUBrushRenderer {
       this.compositeTextureBindGroup = this.device.createBindGroup({
         layout: this.textureBindGroupLayout,
         entries: [
-          { binding: 0, resource: this.currentStrokeTexture.createView() }
-        ]
+          { binding: 0, resource: this.currentStrokeTexture.createView() },
+        ],
       })
     }
 
@@ -501,9 +501,9 @@ export class GPUBrushRenderer {
         {
           view: targetView,
           loadOp: 'load',
-          storeOp: 'store'
-        }
-      ]
+          storeOp: 'store',
+        },
+      ],
     })
 
     pass.setPipeline(pipeline)
@@ -524,7 +524,7 @@ export class GPUBrushRenderer {
       hardness: number
       color: [number, number, number]
       brushShape: number
-    }
+    },
   ) {
     this.renderStrokeInternal(targetView, this.renderPipeline, points, settings)
   }
@@ -539,7 +539,7 @@ export class GPUBrushRenderer {
       hardness: number
       color: [number, number, number]
       brushShape: number
-    }
+    },
   ) {
     if (points.length === 0) return
 
@@ -579,9 +579,9 @@ export class GPUBrushRenderer {
           {
             view: targetView,
             loadOp: 'load',
-            storeOp: 'store'
-          }
-        ]
+            storeOp: 'store',
+          },
+        ],
       })
 
       pass.setPipeline(pipeline)
@@ -608,7 +608,7 @@ export class GPUBrushRenderer {
       brushShape: number
       isErasing?: boolean
     },
-    backgroundTexture?: GPUTexture
+    backgroundTexture?: GPUTexture,
   ) {
     const encoder = this.device.createCommandEncoder()
     const destView = destinationCtx.getCurrentTexture().createView()
@@ -620,7 +620,7 @@ export class GPUBrushRenderer {
       ) {
         this.backgroundBindGroup = this.device.createBindGroup({
           layout: this.textureBindGroupLayout,
-          entries: [{ binding: 0, resource: backgroundTexture.createView() }]
+          entries: [{ binding: 0, resource: backgroundTexture.createView() }],
         })
         this.lastBackgroundTexture = backgroundTexture
       }
@@ -631,9 +631,9 @@ export class GPUBrushRenderer {
             view: destView,
             loadOp: 'clear',
             clearValue: { r: 0, g: 0, b: 0, a: 0 },
-            storeOp: 'store'
-          }
-        ]
+            storeOp: 'store',
+          },
+        ],
       })
       pass.setPipeline(this.blitPipeline)
       pass.setBindGroup(0, this.backgroundBindGroup)
@@ -646,9 +646,9 @@ export class GPUBrushRenderer {
             view: destView,
             loadOp: 'clear',
             clearValue: { r: 0, g: 0, b: 0, a: 0 },
-            storeOp: 'store'
-          }
-        ]
+            storeOp: 'store',
+          },
+        ],
       })
       clearPass.end()
     }
@@ -677,8 +677,8 @@ export class GPUBrushRenderer {
         this.previewTextureBindGroup = this.device.createBindGroup({
           layout: this.textureBindGroupLayout,
           entries: [
-            { binding: 0, resource: this.currentStrokeTexture.createView() }
-          ]
+            { binding: 0, resource: this.currentStrokeTexture.createView() },
+          ],
         })
       }
 
@@ -687,9 +687,9 @@ export class GPUBrushRenderer {
           {
             view: destView,
             loadOp: 'load',
-            storeOp: 'store'
-          }
-        ]
+            storeOp: 'store',
+          },
+        ],
       })
       passStroke.setPipeline(pipeline)
       passStroke.setBindGroup(0, this.previewTextureBindGroup)
@@ -709,9 +709,9 @@ export class GPUBrushRenderer {
           view: destinationCtx.getCurrentTexture().createView(),
           loadOp: 'clear',
           clearValue: { r: 0, g: 0, b: 0, a: 0 },
-          storeOp: 'store'
-        }
-      ]
+          storeOp: 'store',
+        },
+      ],
     })
     pass.end()
     this.device.queue.submit([encoder.finish()])
@@ -727,8 +727,8 @@ export class GPUBrushRenderer {
         layout: this.readbackPipeline.getBindGroupLayout(0),
         entries: [
           { binding: 0, resource: texture.createView() },
-          { binding: 1, resource: { buffer: outputBuffer } }
-        ]
+          { binding: 1, resource: { buffer: outputBuffer } },
+        ],
       })
       this.lastReadbackTexture = texture
       this.lastReadbackBuffer = outputBuffer

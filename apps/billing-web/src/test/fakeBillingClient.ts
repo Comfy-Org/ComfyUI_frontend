@@ -23,7 +23,7 @@ import type {
   TerminalBillingOperation,
   TopupQuoteResult,
   TopupResult,
-  WorkspaceInviteCommands
+  WorkspaceInviteCommands,
 } from '@comfyorg/account-core/billing'
 import type { BillingClient } from '@comfyorg/account-ui/billing'
 
@@ -36,7 +36,7 @@ function unusedByHostedSurfaces(member: string) {
 const SCOPE: PlansSnapshot['scope'] = {
   userId: 'uid-1',
   workspaceId: 'ws-1',
-  role: 'owner'
+  role: 'owner',
 }
 const READ_AT = 1_700_000_000_000
 
@@ -104,12 +104,12 @@ export interface FakeBillingClient {
 }
 
 export function createFakeBillingClient(
-  options: FakeBillingClientOptions = {}
+  options: FakeBillingClientOptions = {},
 ): FakeBillingClient {
   const {
     plans = {
       status: 'ok',
-      value: { current_plan_slug: undefined, plans: [] }
+      value: { current_plan_slug: undefined, plans: [] },
     },
     paymentMethods = { status: 'ok', value: [] },
     cachedPaymentMethods,
@@ -120,7 +120,7 @@ export function createFakeBillingClient(
     cancel: cancelOutcome = { status: 'error', code: 'REQUEST_FAILED' },
     resubscribe: resubscribeOutcome = {
       status: 'error',
-      code: 'REQUEST_FAILED'
+      code: 'REQUEST_FAILED',
     },
     recover: recoverOutcome = { status: 'ok', value: undefined },
     capabilities: granted = {},
@@ -132,11 +132,11 @@ export function createFakeBillingClient(
       occupied_seats: 1,
       scheduled_change: null,
       ended_at: null,
-      team_credit_stop: null
+      team_credit_stop: null,
     },
     topupQuote = { status: 'error', code: 'REQUEST_FAILED' },
     topup: topupOutcome = { status: 'error', code: 'REQUEST_FAILED' },
-    cancelOperation: cancelOperationOutcome = { status: 'canceled' }
+    cancelOperation: cancelOperationOutcome = { status: 'canceled' },
   } = options
 
   const operations = new Map<string, BillingOperationState>()
@@ -151,9 +151,9 @@ export function createFakeBillingClient(
     plans.status === 'ok'
       ? ({
           status: 'ok',
-          value: { scope: SCOPE, data: plans.value, readAt: READ_AT }
+          value: { scope: SCOPE, data: plans.value, readAt: READ_AT },
         } satisfies BillingResult<PlansSnapshot>)
-      : plans
+      : plans,
   )
   const readPaymentMethods: Mock<
     () => Promise<BillingResult<PaymentMethodsSnapshot>>
@@ -164,10 +164,10 @@ export function createFakeBillingClient(
           value: {
             scope: SCOPE,
             methods: paymentMethods.value,
-            readAt: READ_AT
-          }
+            readAt: READ_AT,
+          },
         } satisfies BillingResult<PaymentMethodsSnapshot>)
-      : paymentMethods
+      : paymentMethods,
   )
   const invalidatePaymentMethods = vi.fn(() => {})
   const reportChallengeStarted: Mock<
@@ -196,7 +196,7 @@ export function createFakeBillingClient(
     })
   }
   const quoteTopup: Mock<BillingClient['topup']['quoteTopup']> = vi.fn(
-    async () => topupQuote
+    async () => topupQuote,
   )
   const createTopupCheckout: Mock<
     BillingClient['topup']['createTopupCheckout']
@@ -243,21 +243,21 @@ export function createFakeBillingClient(
       can_subscribe_self_serve: false,
       can_top_up: false,
       can_upgrade: false,
-      ...granted
+      ...granted,
     },
     denials,
     rolloutDefaultsApplied: {
       can_downgrade_to_personal: false,
       can_subscribe_self_serve: false,
-      can_top_up: false
+      can_top_up: false,
     },
     revision: 1,
     scope: SCOPE,
-    freshUntil: READ_AT + 60_000
+    freshUntil: READ_AT + 60_000,
   }
   const readCapabilities = vi.fn(async () => ({
     status: 'ok' as const,
-    value: capabilitiesSnapshot
+    value: capabilitiesSnapshot,
   }))
   const invalidateCapabilities = vi.fn(() => {})
   const readStatus: Mock<BillingClient['status']['read']> = vi.fn(async () => ({
@@ -265,8 +265,8 @@ export function createFakeBillingClient(
     value: {
       status,
       scope: SCOPE,
-      readAt: READ_AT
-    } satisfies BillingStatusSnapshot
+      readAt: READ_AT,
+    } satisfies BillingStatusSnapshot,
   }))
   const recover: Mock<BillingClient['lifecycle']['recover']> = vi.fn(
     async () => {
@@ -274,7 +274,7 @@ export function createFakeBillingClient(
         publishOperation(recoverOutcome.value)
       }
       return recoverOutcome
-    }
+    },
   )
 
   const client: BillingClient = {
@@ -283,7 +283,7 @@ export function createFakeBillingClient(
       recover,
       wake: unusedByHostedSurfaces('lifecycle.wake'),
       switchPresentation: unusedByHostedSurfaces(
-        'lifecycle.switchPresentation'
+        'lifecycle.switchPresentation',
       ),
       reportHostedStepOpened,
       reportChallengeStarted,
@@ -295,28 +295,28 @@ export function createFakeBillingClient(
         return () => listeners.delete(listener)
       },
       settled: unusedByHostedSurfaces('lifecycle.settled'),
-      dispose: () => {}
+      dispose: () => {},
     },
     capabilities: {
       read: readCapabilities,
       getSnapshot: () => undefined,
       invalidate: invalidateCapabilities,
-      dispose: () => {}
+      dispose: () => {},
     },
     credits: {
       read: unusedByHostedSurfaces('credits.read'),
       getSnapshot: () => undefined,
-      dispose: () => {}
+      dispose: () => {},
     },
     status: {
       read: readStatus,
       getSnapshot: () => undefined,
-      dispose: () => {}
+      dispose: () => {},
     },
     plans: {
       read: readPlans,
       getSnapshot: () => undefined,
-      dispose: () => {}
+      dispose: () => {},
     },
     paymentMethods: {
       read: readPaymentMethods,
@@ -324,25 +324,25 @@ export function createFakeBillingClient(
         cachedPaymentMethods && {
           scope: SCOPE,
           methods: cachedPaymentMethods,
-          readAt: READ_AT
+          readAt: READ_AT,
         },
       invalidate: invalidatePaymentMethods,
-      dispose: () => {}
+      dispose: () => {},
     },
     events: {
       read: unusedByHostedSurfaces('events.read'),
       getSnapshot: () => undefined,
-      dispose: () => {}
+      dispose: () => {},
     },
     topup: {
       quoteTopup,
       createTopupCheckout,
       createInteractiveTopup,
       createHostedTopupCheckout: unusedByHostedSurfaces(
-        'topup.createHostedTopupCheckout'
+        'topup.createHostedTopupCheckout',
       ),
       createTopupPurchase: unusedByHostedSurfaces('topup.createTopupPurchase'),
-      readTopupPurchase: unusedByHostedSurfaces('topup.readTopupPurchase')
+      readTopupPurchase: unusedByHostedSurfaces('topup.readTopupPurchase'),
     },
     commands: {
       subscribe,
@@ -350,13 +350,13 @@ export function createFakeBillingClient(
       resubscribe,
       cancelSubscription,
       cancelOperation,
-      openPaymentPortal
-    }
+      openPaymentPortal,
+    },
   }
 
   const invites = {
     listPendingInvites: vi.fn<WorkspaceInviteCommands['listPendingInvites']>(
-      async () => ({ status: 'ok', value: [] })
+      async () => ({ status: 'ok', value: [] }),
     ),
     createInvite: vi.fn<WorkspaceInviteCommands['createInvite']>(
       async (email) => ({
@@ -365,10 +365,10 @@ export function createFakeBillingClient(
           id: `inv_${email}`,
           email,
           invited_at: '2026-09-27T00:00:00Z',
-          expires_at: '2026-10-04T00:00:00Z'
-        }
-      })
-    )
+          expires_at: '2026-10-04T00:00:00Z',
+        },
+      }),
+    ),
   }
 
   return {
@@ -393,12 +393,12 @@ export function createFakeBillingClient(
     readCapabilities,
     invalidateCapabilities,
     readStatus,
-    publishOperation
+    publishOperation,
   }
 }
 
 export function previewOf(
-  overrides: Partial<SubscriptionPreview> = {}
+  overrides: Partial<SubscriptionPreview> = {},
 ): SubscriptionPreview {
   return {
     allowed: true,
@@ -416,17 +416,17 @@ export function previewOf(
       seat_summary: {
         seat_count: 1,
         total_cost_cents: 2800,
-        total_credits_cents: 6900
+        total_credits_cents: 6900,
       },
       slug: 'creator_monthly',
-      tier: 'CREATOR'
+      tier: 'CREATOR',
     },
-    ...overrides
+    ...overrides,
   }
 }
 
 export function planOf(
-  overrides: Partial<BillingPlansData['plans'][number]> = {}
+  overrides: Partial<BillingPlansData['plans'][number]> = {},
 ): BillingPlansData['plans'][number] {
   return {
     action: 'subscribe',
@@ -438,11 +438,11 @@ export function planOf(
     seat_summary: {
       seat_count: 1,
       total_cost_cents: 2800n,
-      total_credits_cents: 6900n
+      total_credits_cents: 6900n,
     },
     slug: 'creator_monthly',
     tier: 'CREATOR',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -453,7 +453,7 @@ function operationIdentity(id: string) {
     scope: SCOPE,
     observedAt: READ_AT,
     attemptStartedAt: READ_AT,
-    presentation: 'embedded'
+    presentation: 'embedded',
   } as const
 }
 
@@ -463,7 +463,7 @@ export function succeededOperation(id = 'op_1'): TerminalBillingOperation {
 
 export function unresolvedOperation(
   phase: 'timed_out' | 'reconciliation_needed' | 'superseded',
-  id = 'op_1'
+  id = 'op_1',
 ): TerminalBillingOperation {
   return { ...operationIdentity(id), phase }
 }
@@ -472,25 +472,25 @@ export function pendingOperation(id = 'op_1'): PendingBillingOperation {
   return {
     ...operationIdentity(id),
     phase: 'pending',
-    customerActionSeen: false
+    customerActionSeen: false,
   }
 }
 
 export function serverPhasePendingOperation(
   serverPhase: BillingOperationServerPhase,
-  id = 'op_1'
+  id = 'op_1',
 ): PendingBillingOperation {
   return {
     ...operationIdentity(id),
     phase: 'pending',
     serverPhase,
-    customerActionSeen: false
+    customerActionSeen: false,
   }
 }
 
 export function hostedPendingOperation(
   actionUrl: string,
-  id = 'op_1'
+  id = 'op_1',
 ): PendingBillingOperation {
   return {
     id,
@@ -502,30 +502,30 @@ export function hostedPendingOperation(
     hostedDestination: 'stripe',
     phase: 'pending',
     actionUrl,
-    customerActionSeen: true
+    customerActionSeen: true,
   }
 }
 
 export function challengedPendingOperation(
   clientSecret: string,
-  id = 'op_1'
+  id = 'op_1',
 ): PendingBillingOperation {
   return {
     ...operationIdentity(id),
     phase: 'pending',
     challenge: { status: 'required', clientSecret },
-    customerActionSeen: true
+    customerActionSeen: true,
   }
 }
 
 export function failedOperation(
   declineReason: BillingDeclineReason,
-  id = 'op_1'
+  id = 'op_1',
 ): Extract<TerminalBillingOperation, { phase: 'failed' }> {
   return {
     ...operationIdentity(id),
     phase: 'failed',
     declineReason,
-    retryable: true
+    retryable: true,
   }
 }

@@ -31,7 +31,7 @@ function createHost(overrides: Partial<SetStatusHost> = {}): SetStatusHost {
     autoQueueMode: 'instant',
     graphHasChanged: false,
     setStatus: ComfyUI.prototype.setStatus,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -67,12 +67,12 @@ describe('ComfyUI.setStatus', () => {
       lastQueueSize: 2,
       batchCount: 4,
       autoQueueEnabled: true,
-      autoQueueMode: 'instant'
+      autoQueueMode: 'instant',
     })
     host.setStatus({ exec_info: { queue_remaining: 0 } })
 
     expect(app.queuePrompt).toHaveBeenCalledWith(0, 4, {
-      intent: { trigger_source: 'auto_queue' }
+      intent: { trigger_source: 'auto_queue' },
     })
     expect(host.lastQueueSize).toBe(4)
     expect(host.graphHasChanged).toBe(false)
@@ -84,29 +84,29 @@ describe('ComfyUI.setStatus', () => {
       previous: 0,
       changed: false,
       submissions: 0,
-      remaining: 0
+      remaining: 0,
     },
     {
       mode: 'change',
       previous: 2,
       changed: false,
       submissions: 0,
-      remaining: 0
+      remaining: 0,
     },
     {
       mode: 'change',
       previous: 2,
       changed: true,
       submissions: 1,
-      remaining: 3
+      remaining: 3,
     },
     {
       mode: 'instant-running',
       previous: 2,
       changed: false,
       submissions: 0,
-      remaining: 0
-    }
+      remaining: 0,
+    },
   ])(
     'retains legacy drain behavior for $mode with previous=$previous and changed=$changed',
     ({ mode, previous, changed, submissions, remaining }) => {
@@ -115,7 +115,7 @@ describe('ComfyUI.setStatus', () => {
         batchCount: 3,
         autoQueueEnabled: true,
         autoQueueMode: mode,
-        graphHasChanged: changed
+        graphHasChanged: changed,
       })
 
       host.setStatus({ exec_info: { queue_remaining: 0 } })
@@ -123,14 +123,14 @@ describe('ComfyUI.setStatus', () => {
       expect(app.queuePrompt).toHaveBeenCalledTimes(submissions)
       expect(host.lastQueueSize).toBe(remaining)
       expect(host.graphHasChanged).toBe(false)
-    }
+    },
   )
 
   it('defers a legacy graph change until a nonempty queue drains', () => {
     const host = createHost({
       lastQueueSize: 2,
       autoQueueEnabled: true,
-      autoQueueMode: 'change'
+      autoQueueMode: 'change',
     })
     const lifetime = new AbortController()
     onTestFinished(() => lifetime.abort())
@@ -143,7 +143,7 @@ describe('ComfyUI.setStatus', () => {
     host.setStatus({ exec_info: { queue_remaining: 0 } })
 
     expect(app.queuePrompt).toHaveBeenCalledExactlyOnceWith(0, 1, {
-      intent: { trigger_source: 'auto_queue' }
+      intent: { trigger_source: 'auto_queue' },
     })
     expect(host.graphHasChanged).toBe(false)
   })
@@ -151,7 +151,7 @@ describe('ComfyUI.setStatus', () => {
   it('keeps legacy graph changes immediately eligible until a status update', () => {
     const host = createHost({
       autoQueueEnabled: true,
-      autoQueueMode: 'change'
+      autoQueueMode: 'change',
     })
     const lifetime = new AbortController()
     onTestFinished(() => lifetime.abort())
@@ -175,13 +175,13 @@ describe('ComfyUI.setStatus', () => {
       traceback: [],
       current_inputs: {},
       current_outputs: {},
-      timestamp: 1
+      timestamp: 1,
     })
     const host = createHost({
       lastQueueSize: 2,
       autoQueueEnabled: true,
       autoQueueMode: 'change',
-      graphHasChanged: true
+      graphHasChanged: true,
     })
     const lifetime = new AbortController()
     onTestFinished(() => lifetime.abort())
@@ -194,7 +194,7 @@ describe('ComfyUI.setStatus', () => {
     api.dispatchCustomEvent('autoQueueGraphChanged')
 
     expect(app.queuePrompt).toHaveBeenCalledExactlyOnceWith(0, 1, {
-      intent: { trigger_source: 'auto_queue' }
+      intent: { trigger_source: 'auto_queue' },
     })
     expect(host.graphHasChanged).toBe(false)
   })
@@ -202,7 +202,7 @@ describe('ComfyUI.setStatus', () => {
   it('stops legacy graph-change submissions when its lifetime ends', () => {
     const host = createHost({
       autoQueueEnabled: true,
-      autoQueueMode: 'change'
+      autoQueueMode: 'change',
     })
     const lifetime = new AbortController()
     onTestFinished(() => lifetime.abort())

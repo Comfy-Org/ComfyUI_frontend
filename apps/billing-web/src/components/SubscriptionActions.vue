@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import type {
   BillingCapabilities,
-  SubscriptionCommandResult
+  SubscriptionCommandResult,
 } from '@comfyorg/account-core/billing'
 import { useBillingClient, useCheckout } from '@comfyorg/account-ui/billing'
 
@@ -13,11 +13,11 @@ import { awaitBillingWebStripeKey } from '@/config/stripeKey'
 import { useBillingEntry } from '@/entry/billingEntry'
 import { createDeferredStripeChallengePort } from '@/session/stripeChallengePort'
 import { createCancelFlowTelemetry } from '@/telemetry/cancelTelemetry'
-import type { CancelledPlan } from '@/telemetry/cancelTelemetry'
+import type { CanceledPlan } from '@/telemetry/cancelTelemetry'
 import { createResubscribeTelemetry } from '@/telemetry/resubscribeTelemetry'
 
 const { currentPlan } = defineProps<{
-  currentPlan?: CancelledPlan
+  currentPlan?: CanceledPlan
 }>()
 
 const emit = defineEmits<{
@@ -33,7 +33,7 @@ const { capabilities, commands } = useBillingClient<
 const checkout = useCheckout({
   openUrl: (url) => window.location.assign(url),
   navigationMode: 'redirect',
-  challengePort: createDeferredStripeChallengePort(awaitBillingWebStripeKey)
+  challengePort: createDeferredStripeChallengePort(awaitBillingWebStripeKey),
 })
 const { entry } = useBillingEntry()
 const resubscribeAttempts = createResubscribeTelemetry()
@@ -58,7 +58,7 @@ onMounted(() => void readCapabilities())
 
 async function settle(
   run: () => Promise<SubscriptionCommandResult>,
-  done: string
+  done: string,
 ) {
   busy.value = true
   notice.value = undefined
@@ -100,14 +100,14 @@ async function cancelSubscription() {
   confirmingCancel.value = false
   await settle(
     () => cancelFlow.confirm(() => commands.cancelSubscription()),
-    t('hosted.subscription.cancelled')
+    t('hosted.subscription.cancelled'),
   )
 }
 
 async function resubscribe() {
   await settle(
     () => resubscribeAttempts.run(entry.value, () => checkout.resubscribe()),
-    t('hosted.subscription.resubscribed')
+    t('hosted.subscription.resubscribed'),
   )
 }
 </script>

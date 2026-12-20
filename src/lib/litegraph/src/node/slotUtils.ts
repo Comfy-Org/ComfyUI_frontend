@@ -5,12 +5,12 @@ import type { SharedIntersection } from '@comfyorg/graph-model/interfaces'
 import type {
   IWidgetInputSlot,
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 import { inputLinkId, outputLinkIds } from '@/lib/litegraph/src/node/slotLinks'
 import type {
   ISerialisableNodeInput,
-  ISerialisableNodeOutput
+  ISerialisableNodeOutput,
 } from '@comfyorg/graph-model/serialisation'
 
 type CommonIoSlotProps = SharedIntersection<
@@ -18,8 +18,8 @@ type CommonIoSlotProps = SharedIntersection<
   ISerialisableNodeOutput
 >
 
-function serialisesLegacyLinkPresence(
-  slot: INodeOutputSlot
+function serializesLegacyLinkPresence(
+  slot: INodeOutputSlot,
 ): slot is INodeOutputSlot & {
   _serialiseLinkIds(ids: LinkId[]): LinkId[] | null
 } {
@@ -40,7 +40,7 @@ function shallowCloneCommonProps(slot: CommonIoSlotProps): CommonIoSlotProps {
     nameLocked,
     removable,
     shape,
-    type
+    type,
   } = slot
   return {
     color_off,
@@ -53,14 +53,14 @@ function shallowCloneCommonProps(slot: CommonIoSlotProps): CommonIoSlotProps {
     nameLocked,
     removable,
     shape,
-    type
+    type,
   }
 }
 
-export function inputAsSerialisable(
+export function inputAsSerializable(
   slot: INodeInputSlot,
   node: LGraphNode,
-  slotIndex: number
+  slotIndex: number,
 ): ISerialisableNodeInput {
   const widgetOrPos = slot.widget
     ? { widget: { name: slot.widget.name } }
@@ -72,25 +72,25 @@ export function inputAsSerialisable(
   return {
     ...shallowCloneCommonProps(slot),
     ...widgetOrPos,
-    link
+    link,
   }
 }
 
-export function outputAsSerialisable(
+export function outputAsSerializable(
   slot: INodeOutputSlot,
   node: LGraphNode,
-  slotIndex: number
+  slotIndex: number,
 ): ISerialisableNodeOutput {
   const { pos, slot_index, widget } = slot
   const outputWidget = widget ? { widget: { name: widget.name } } : null
   const ids = node.graph ? outputLinkIds(node.graph, node.id, slotIndex) : []
   const links = node.graph
-    ? serialisesLegacyLinkPresence(slot)
+    ? serializesLegacyLinkPresence(slot)
       ? slot._serialiseLinkIds(ids)
       : ids.length
         ? ids
         : null
-    : serialisesLegacyLinkPresence(slot)
+    : serializesLegacyLinkPresence(slot)
       ? slot._serialiseLinkIds([])
       : null
 
@@ -99,12 +99,12 @@ export function outputAsSerialisable(
     ...outputWidget,
     pos,
     slot_index,
-    links
+    links,
   }
 }
 
 export function isWidgetInputSlot(
-  slot: INodeInputSlot
+  slot: INodeInputSlot,
 ): slot is IWidgetInputSlot {
   return !!slot.widget
 }

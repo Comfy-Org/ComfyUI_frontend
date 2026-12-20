@@ -5,7 +5,7 @@ import type {
   CheckoutJourneyPhaseEvent,
   PreviewSubscribeResult,
   SubscriptionCommandFailure,
-  SubscriptionPreview
+  SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
 import { matchesServerCode } from '@comfyorg/account-core/billing'
 import type { BillingSource } from '@comfyorg/billing-contract'
@@ -27,18 +27,18 @@ type PreviewFailedPhase = Extract<
 const ENTRY_SOURCE_OF: Partial<Record<BillingSource, CheckoutEntrySource>> = {
   agent_paywall: 'agent_paywall',
   deep_link: 'deep_link',
-  settings_billing_panel: 'settings_billing'
+  settings_billing_panel: 'settings_billing',
 }
 
 export function entrySourceOf(
-  source: BillingSource | undefined
+  source: BillingSource | undefined,
 ): CheckoutEntrySource {
   if (source === undefined) return 'unknown'
   return ENTRY_SOURCE_OF[source] ?? 'other'
 }
 
 export function entryFlowOf(
-  quoted: Pick<SubscriptionPreview, 'transition_type'>
+  quoted: Pick<SubscriptionPreview, 'transition_type'>,
 ): CheckoutEntryFlow {
   return quoted.transition_type === 'new_subscription'
     ? 'initial_subscription'
@@ -46,49 +46,57 @@ export function entryFlowOf(
 }
 
 export function previewReadyPhase(
-  quoted: SubscriptionPreview
+  quoted: SubscriptionPreview,
 ): PreviewReadyPhase {
   const hasIdentity =
     Boolean(quoted.quote_id) && quoted.quote_version !== undefined
   return {
     phase: 'preview_ready',
     ...(hasIdentity && {
-      preview_revision: `${quoted.quote_id}:${quoted.quote_version}`
-    })
+      preview_revision: `${quoted.quote_id}:${quoted.quote_version}`,
+    }),
   }
 }
 
 const QUOTE_REFUSED: PreviewFailedPhase = {
   phase: 'preview_failed',
   failure_category: 'api_rejected',
-  error_code: 'quote_not_allowed'
+  error_code: 'quote_not_allowed',
 }
 
 export function previewFailureOfPageEvent(
-  event: CheckoutPageEvent
+  event: CheckoutPageEvent,
 ): PreviewFailedPhase | undefined {
   switch (event.type) {
+    case 'requoteStopped':
+      return previewFailureOfPageEvent(event.stop)
     case 'refused':
       return {
         phase: 'preview_failed',
         failure_category: 'api_rejected',
-        denial_reason: event.reason
+        denial_reason: event.reason,
       }
     case 'capabilitiesFailed':
     case 'unavailable':
       return {
         phase: 'preview_failed',
         failure_category: failureOfCode(event.code, event.httpStatus)
-          .failure_category
+          .failure_category,
       }
     case 'notAllowed':
       return QUOTE_REFUSED
+    case 'taxAddressUnavailable':
+      return {
+        phase: 'preview_failed',
+        failure_category: 'validation',
+        error_code: 'tax_address_form_unavailable',
+      }
     case 'planUnavailable':
       return {
         phase: 'preview_failed',
         failure_category:
           event.reason === 'retired' ? 'api_rejected' : 'validation',
-        error_code: 'plan_unavailable'
+        error_code: 'plan_unavailable',
       }
     default:
       return undefined
@@ -96,7 +104,7 @@ export function previewFailureOfPageEvent(
 }
 
 export function previewFailureOfResult(
-  result: PreviewSubscribeResult
+  result: PreviewSubscribeResult,
 ): PreviewFailedPhase | undefined {
   if (result.status === 'ok')
     return result.value.allowed ? undefined : QUOTE_REFUSED
@@ -105,13 +113,13 @@ export function previewFailureOfResult(
     phase: 'preview_failed',
     failure_category: failureOfCode(
       result.code,
-      'httpStatus' in result ? result.httpStatus : undefined
-    ).failure_category
+      'httpStatus' in result ? result.httpStatus : undefined,
+    ).failure_category,
   }
 }
 
 export function quoteFailureEndingOf(
-  failure: SubscriptionCommandFailure
+  failure: SubscriptionCommandFailure,
 ): CheckoutEndingKind {
   if (failure.code === 'ACCESS_DENIED') return 'refused'
   return 'serverCode' in failure && matchesServerCode(failure, 'INVALID_PLAN')
@@ -129,7 +137,7 @@ export type PaymentRail = MethodSelectedPhase['rail']
 export type PromoResult = PromoPhase['result']
 
 export function methodKindOf(
-  methodType: string | undefined
+  methodType: string | undefined,
 ): MethodSelectedPhase['method_kind'] {
   if (methodType === undefined || methodType === '') return undefined
   return methodType === 'card' || methodType === 'alipay' ? methodType : 'other'
@@ -137,19 +145,19 @@ export function methodKindOf(
 
 export function methodSelectedPhase(
   rail: PaymentRail,
-  methodType: string | undefined
+  methodType: string | undefined,
 ): MethodSelectedPhase {
   const kind = methodKindOf(methodType)
   return {
     phase: 'method_selected',
     rail,
-    ...(kind !== undefined && { method_kind: kind })
+    ...(kind !== undefined && { method_kind: kind }),
   }
 }
 
 export function promoSettlementOf(
   before: PromoEntry,
-  after: PromoEntry
+  after: PromoEntry,
 ): { readonly result: PromoResult; readonly code: string } | undefined {
   if (before.kind === 'applying' && after.kind === 'applied')
     return { result: 'applied', code: before.draft }
@@ -167,7 +175,7 @@ export function promoSettlementOf(
 }
 
 export function promoResultOfQuote(
-  result: PreviewSubscribeResult
+  result: PreviewSubscribeResult,
 ): 'applied' | 'rejected' | undefined {
   if (result.status === 'ok')
     return result.value.promotion_code ? 'applied' : 'rejected'

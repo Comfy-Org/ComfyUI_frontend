@@ -5,7 +5,7 @@ export interface TopUpBound {
 
 export function servedTopUpBound(
   fallback: TopUpBound,
-  served: { cents: number | undefined; credits: number | undefined }
+  served: { cents: number | undefined; credits: number | undefined },
 ): TopUpBound {
   return served.cents === undefined || served.credits === undefined
     ? fallback

@@ -16,7 +16,7 @@ export type RunCostEstimateState =
   | { status: 'unavailable' }
 
 export function useRunCostEstimate(
-  isEstimable: Readonly<Ref<boolean>>
+  isEstimable: Readonly<Ref<boolean>>,
 ): Readonly<Ref<RunCostEstimateState>> {
   const { estimateGraphRunCost } = useNodePricing()
   const state = ref<RunCostEstimateState>({ status: 'idle' })
@@ -37,7 +37,7 @@ export function useRunCostEstimate(
     } catch (cause) {
       reportError(cause, {
         surface: 'agent',
-        errorType: 'run_cost_estimate_failed'
+        errorType: 'run_cost_estimate_failed',
       })
       if (mine === generation) state.value = { status: 'unavailable' }
     }

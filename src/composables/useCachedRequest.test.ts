@@ -14,7 +14,7 @@ describe('useCachedRequest', () => {
       class MockAbortController {
         signal = { aborted: false }
         abort = abortSpy
-      }
+      },
     )
 
     mockRequestFn = vi.fn(async (params: unknown) => {
@@ -112,10 +112,10 @@ describe('useCachedRequest', () => {
           .reduce(
             (acc, key) => ({
               ...acc,
-              [key]: (params as Record<string, unknown>)[key]
+              [key]: (params as Record<string, unknown>)[key],
             }),
-            {}
-          )
+            {},
+          ),
       )
     }
 

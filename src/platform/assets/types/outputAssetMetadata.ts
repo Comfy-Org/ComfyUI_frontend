@@ -15,7 +15,7 @@ export interface OutputAssetMetadata extends Record<string, unknown> {
 }
 
 function isOutputAssetMetadata(
-  metadata: Record<string, unknown> | undefined
+  metadata: Record<string, unknown> | undefined,
 ): metadata is OutputAssetMetadata {
   return (
     !!metadata &&
@@ -25,7 +25,7 @@ function isOutputAssetMetadata(
 }
 
 export function getOutputAssetMetadata(
-  userMetadata: Record<string, unknown> | undefined
+  userMetadata: Record<string, unknown> | undefined,
 ): OutputAssetMetadata | null {
   if (isOutputAssetMetadata(userMetadata)) {
     return userMetadata

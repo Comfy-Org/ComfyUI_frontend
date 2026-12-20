@@ -16,28 +16,28 @@ import { LiveGraphApplier } from './liveGraphApplier'
 
 const SEED: InputSpec = [
   'INT',
-  { default: 0, min: 0, max: 2147483647, control_after_generate: true }
+  { default: 0, min: 0, max: 2147483647, control_after_generate: true },
 ]
 const PREFIXED_SEED: InputSpec = [
   'INT',
-  { ...SEED[1], control_after_generate: true, control_prefix: 'Sampler' }
+  { ...SEED[1], control_after_generate: true, control_prefix: 'Sampler' },
 ]
 const BLANK_SEED: InputSpec = [
   'INT',
-  { ...SEED[1], control_after_generate: '   ', control_prefix: '' }
+  { ...SEED[1], control_after_generate: '   ', control_prefix: '' },
 ]
 const SEED_WITH_CONTROL_IMPLIED_BY_NAME: InputSpec = [
   'INT',
-  { default: 0, min: 0, max: 2147483647 }
+  { default: 0, min: 0, max: 2147483647 },
 ]
 const FORCE_INPUT_CFG: InputSpec = ['FLOAT', { default: 8, forceInput: true }]
 const FORCE_INPUT_SEED: InputSpec = [
   'INT',
-  { default: 0, forceInput: true, control_after_generate: true }
+  { default: 0, forceInput: true, control_after_generate: true },
 ]
 const SUPPRESSED_SEED: InputSpec = [
   'INT',
-  { default: 0, control_after_generate: false }
+  { default: 0, control_after_generate: false },
 ]
 
 interface PackDef {
@@ -55,13 +55,13 @@ const PACKS: Record<string, PackDef> = {
     built: { seed: SEED },
     declared: { seed: SEED, cfg: FORCE_INPUT_CFG },
     dropControl: true,
-    order: ['seed', 'control_after_generate']
+    order: ['seed', 'control_after_generate'],
   },
   RenamedSeed: {
     type: 'RenamedSeed',
     built: { seed: PREFIXED_SEED },
     declared: { seed: PREFIXED_SEED },
-    order: ['seed', 'control_after_generate']
+    order: ['seed', 'control_after_generate'],
   },
   NoControlPack: { type: 'NoControlPack', order: ['control_after_generate'] },
   BlankOverrideSeed: {
@@ -69,44 +69,50 @@ const PACKS: Record<string, PackDef> = {
     built: { seed: BLANK_SEED },
     declared: { seed: BLANK_SEED },
     dropControl: true,
-    order: ['seed', 'control_after_generate']
+    order: ['seed', 'control_after_generate'],
   },
   ImplicitSeed: {
     type: 'ImplicitSeed',
     built: { seed: SEED_WITH_CONTROL_IMPLIED_BY_NAME },
     declared: { seed: SEED_WITH_CONTROL_IMPLIED_BY_NAME },
     dropControl: true,
-    order: ['seed', 'control_after_generate']
+    order: ['seed', 'control_after_generate'],
   },
   ImplicitNoiseSeed: {
     type: 'ImplicitNoiseSeed',
     built: { noise_seed: SEED_WITH_CONTROL_IMPLIED_BY_NAME },
     declared: { noise_seed: SEED_WITH_CONTROL_IMPLIED_BY_NAME },
     dropControl: true,
-    order: ['noise_seed', 'control_after_generate']
+    order: ['noise_seed', 'control_after_generate'],
   },
   EmptyWidgetTypeSeed: {
     type: 'EmptyWidgetTypeSeed',
     built: {
-      seed: ['INT', { ...SEED_WITH_CONTROL_IMPLIED_BY_NAME[1], widgetType: '' }]
+      seed: [
+        'INT',
+        { ...SEED_WITH_CONTROL_IMPLIED_BY_NAME[1], widgetType: '' },
+      ],
     },
     declared: {
-      seed: ['INT', { ...SEED_WITH_CONTROL_IMPLIED_BY_NAME[1], widgetType: '' }]
+      seed: [
+        'INT',
+        { ...SEED_WITH_CONTROL_IMPLIED_BY_NAME[1], widgetType: '' },
+      ],
     },
     dropControl: true,
-    order: ['seed', 'control_after_generate']
+    order: ['seed', 'control_after_generate'],
   },
   ForceInputSeed: {
     type: 'ForceInputSeed',
     declared: { seed: FORCE_INPUT_SEED },
     socket: 'seed',
-    order: ['control_after_generate']
+    order: ['control_after_generate'],
   },
   SuppressedSeed: {
     type: 'SuppressedSeed',
     built: { seed: SUPPRESSED_SEED },
     declared: { seed: SUPPRESSED_SEED },
-    order: ['seed', 'control_after_generate']
+    order: ['seed', 'control_after_generate'],
   },
   MixedControlPack: {
     type: 'MixedControlPack',
@@ -117,9 +123,9 @@ const PACKS: Record<string, PackDef> = {
       'seed',
       'control_after_generate',
       'noise_seed',
-      'Sampler control_after_generate'
-    ]
-  }
+      'Sampler control_after_generate',
+    ],
+  },
 }
 
 function dropControl(node: LGraphNode, name: string) {
@@ -151,17 +157,17 @@ function registerPack(def: PackDef) {
     inputs: Object.fromEntries(
       Object.entries(def.declared ?? {}).map(([name, spec]) => [
         name,
-        transformInputSpecV1ToV2(spec, { name })
-      ])
-    )
+        transformInputSpecV1ToV2(spec, { name }),
+      ]),
+    ),
   })
   LiteGraph.registerNodeType(def.type, Pack)
 }
 
 const CATALOG: WidgetCatalog = {
   types: Object.fromEntries(
-    Object.values(PACKS).map((def) => [def.type, { widget_order: def.order }])
-  )
+    Object.values(PACKS).map((def) => [def.type, { widget_order: def.order }]),
+  ),
 }
 const CONTEXT = { actor: 'agent:test', opIds: ['op-1'] }
 
@@ -174,10 +180,10 @@ function workflow(type: string): WorkflowJSON {
         pos: [0, 0],
         size: [210, 82],
         outputs: [{ name: 'INT', type: 'INT', links: [] }],
-        widgets_values: [5, 'increment']
-      }
+        widgets_values: [5, 'increment'],
+      },
     ],
-    links: []
+    links: [],
   }
 }
 
@@ -208,10 +214,10 @@ function setup(type: string) {
 
 const missing = (type: string, name = 'control_after_generate') =>
   expect.objectContaining({
-    message: `Node 7 (${type}) has no widget '${name}'`
+    message: `Node 7 (${type}) has no widget '${name}'`,
   })
 const WIDGET_MISSING = expect.objectContaining({
-  errorType: 'agent_graph_widget_missing'
+  errorType: 'agent_graph_widget_missing',
 })
 
 beforeEach(() => {
@@ -228,7 +234,7 @@ describe('a seed control the node removed on purpose', () => {
     expect(liveNode().widgets?.[0].value).toBe(5)
     expect(reportError).not.toHaveBeenCalledWith(
       missing('PackSeed'),
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -237,7 +243,7 @@ describe('a seed control the node removed on purpose', () => {
     ['ImplicitSeed', ['seed']],
     ['ImplicitNoiseSeed', ['noise_seed']],
     ['EmptyWidgetTypeSeed', ['seed']],
-    ['BlankOverrideSeed', ['seed']]
+    ['BlankOverrideSeed', ['seed']],
   ] as const)(
     'stays quiet about a later control_after_generate edit on %s',
     ([type, built]) => {
@@ -249,13 +255,13 @@ describe('a seed control the node removed on purpose', () => {
 
       expect(
         result.failureCount,
-        'a frame counted as failed stays eligible for retry'
+        'a frame counted as failed stays eligible for retry',
       ).toBe(0)
       expect(reportError).not.toHaveBeenCalledWith(
         missing(type),
-        expect.anything()
+        expect.anything(),
       )
-    }
+    },
   )
 
   it('is per control: a dropped one is quiet while a retained one is unaffected', () => {
@@ -265,24 +271,24 @@ describe('a seed control the node removed on purpose', () => {
     expect(widgetNames()).toEqual([
       'seed',
       'noise_seed',
-      'Sampler control_after_generate'
+      'Sampler control_after_generate',
     ])
 
     expect(setWidget('control_after_generate', 'randomize').failureCount).toBe(
-      0
+      0,
     )
     expect(reportError).not.toHaveBeenCalledWith(
       missing('MixedControlPack'),
-      expect.anything()
+      expect.anything(),
     )
 
     expect(
-      setWidget('Sampler control_after_generate', 'increment').failureCount
+      setWidget('Sampler control_after_generate', 'increment').failureCount,
     ).toBe(0)
     expect(
       liveNode().widgets?.find(
-        (w) => w.name === 'Sampler control_after_generate'
-      )?.value
+        (w) => w.name === 'Sampler control_after_generate',
+      )?.value,
     ).toBe('increment')
   })
 
@@ -290,7 +296,7 @@ describe('a seed control the node removed on purpose', () => {
     ['ForceInputSeed', []],
     ['SuppressedSeed', ['seed']],
     ['RenamedSeed', ['seed', 'Sampler control_after_generate']],
-    ['NoControlPack', []]
+    ['NoControlPack', []],
   ] as const)(
     'positive control: %s still reports a control_after_generate write',
     ([type, built]) => {
@@ -301,7 +307,7 @@ describe('a seed control the node removed on purpose', () => {
       setWidget('control_after_generate', 'randomize')
 
       expect(reportError).toHaveBeenCalledWith(missing(type), WIDGET_MISSING)
-    }
+    },
   )
 
   it('positive control: other widgets the node lacks are still reported', () => {
@@ -312,7 +318,7 @@ describe('a seed control the node removed on purpose', () => {
 
     expect(reportError).toHaveBeenCalledWith(
       missing('PackSeed', 'cfg'),
-      WIDGET_MISSING
+      WIDGET_MISSING,
     )
   })
 })

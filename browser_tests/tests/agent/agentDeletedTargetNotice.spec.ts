@@ -18,13 +18,13 @@ test.describe(
   () => {
     test('follows the replacement tab instead of reporting the target as gone', async ({
       page,
-      workflowSelection
+      workflowSelection,
     }) => {
       const agentPanel = new AgentPanel(page)
       const panel = await agentPanel.open()
       const topbar = new Topbar(page)
       const unavailable = panel.getByText(
-        enMessages.agent.targetWorkflowUnavailable
+        enMessages.agent.targetWorkflowUnavailable,
       )
 
       await test.step('save the active workflow', async () => {
@@ -44,18 +44,18 @@ test.describe(
         await new ContextMenu(page).clickMenuItem('Delete')
         await new ConfirmDialog(page).delete.click()
         await expect(
-          workflowsTab.getPersistedItem('Unsaved Workflow')
+          workflowsTab.getPersistedItem('Unsaved Workflow'),
         ).toHaveCount(0)
       })
 
       await test.step('follow the replacement tab without a notice', async () => {
         await expect(topbar.getActiveTab()).toContainText(
-          'Unsaved Workflow (2)'
+          'Unsaved Workflow (2)',
         )
         await expect(unavailable).toBeHidden()
         await agentPanel.composer.fill('Ask on replacement')
         await expect(agentPanel.sendButton).toBeEnabled()
       })
     })
-  }
+  },
 )

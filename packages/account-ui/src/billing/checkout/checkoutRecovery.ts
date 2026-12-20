@@ -9,13 +9,13 @@ export interface CheckoutRecoveryState {
 
 export function isVerificationOffered({
   actionUrl,
-  authenticationState
+  authenticationState,
 }: CheckoutRecoveryState): boolean {
   return Boolean(actionUrl) && authenticationState !== 'failed_retryable'
 }
 
 export function isVerificationRecoveryActive(
-  state: CheckoutRecoveryState
+  state: CheckoutRecoveryState,
 ): boolean {
   return (
     isVerificationOffered(state) ||

@@ -34,8 +34,8 @@ function addNodePayload(id: number): GraphOperation {
       pos: [0, 0],
       size: [100, 80],
       inputs: [],
-      outputs: []
-    }
+      outputs: [],
+    },
   }
 }
 
@@ -76,7 +76,7 @@ function setupRaceUntilReturn() {
     actor: () => 'human:test-user:tab-1',
     baseVersion: () => frameSeq,
     observedCounter: () => undefined,
-    onBatchSettled: (outcome) => settled.push(outcome)
+    onBatchSettled: (outcome) => settled.push(outcome),
   })
   const projection = new AgentCrdtProjection(() => graph)
   projection.bind(WORKFLOW, follower)
@@ -86,7 +86,7 @@ function setupRaceUntilReturn() {
   const applyToHost = (ops: Op[]) => {
     const result = applyOps(host, ops, CATALOG)
     expect(result.outcomes.map(({ outcome }) => outcome)).toEqual(
-      ops.map(() => 'applied')
+      ops.map(() => 'applied'),
     )
   }
   const deliverFromHost = (payload?: GraphOperation) => {
@@ -95,7 +95,7 @@ function setupRaceUntilReturn() {
     if (payload) {
       const ops = mintWireOps([payload], {
         actor: 'agent:test',
-        baseVersion: ++opSequence
+        baseVersion: ++opSequence,
       })
       opId = ops[0].op_id
       applyToHost(ops)
@@ -110,14 +110,14 @@ function setupRaceUntilReturn() {
       seq: ++frameSeq,
       update,
       actor: 'agent:test',
-      opIds: opId ? [opId] : []
+      opIds: opId ? [opId] : [],
     })
   }
   const acknowledge = (ops: Op[]) => {
     listenerBox.resultListener?.({
       ok: true,
       applied: ops.map((op) => op.op_id),
-      skipped: []
+      skipped: [],
     })
   }
 
@@ -130,7 +130,7 @@ function setupRaceUntilReturn() {
   sender.enqueue([deleteNodeOp(1)])
   expect(
     sent,
-    "the human's delete queues behind the unrelated edit already in flight"
+    "the human's delete queues behind the unrelated edit already in flight",
   ).toHaveLength(1)
 
   const node = graph.getNodeById(toNodeId(1))!
@@ -145,7 +145,7 @@ function setupRaceUntilReturn() {
   expect(settled.map((outcome) => outcome.state)).toEqual(['acknowledged'])
   expect(
     sender.pending(),
-    'queued delete is held while away, not dropped'
+    'queued delete is held while away, not dropped',
   ).toBe(1)
 
   boundWorkflow = WORKFLOW
@@ -170,7 +170,7 @@ function setupRaceUntilReturn() {
     applyToHost,
     deliverFromHost,
     acknowledge,
-    teardown
+    teardown,
   }
 }
 

@@ -16,7 +16,7 @@ const tooltipCopy = computed(() => {
   return {
     title,
     credits,
-    label: [title, credits].join(' ')
+    label: [title, credits].join(' '),
   }
 })
 </script>

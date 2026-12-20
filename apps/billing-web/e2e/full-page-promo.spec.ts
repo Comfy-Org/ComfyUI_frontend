@@ -11,12 +11,12 @@ const test = base.extend<{ fullPage: void }>({
       cloud.scenario.checkoutUi = 'full_page'
       cloud.scenario.preview = {
         ...cloud.scenario.preview,
-        payment_method_configuration_id: 'pmc_e2e'
+        payment_method_configuration_id: 'pmc_e2e',
       }
       await use(undefined)
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 const CHECKOUT = entryPath('checkout', { plan: 'pro_monthly' })
@@ -34,8 +34,8 @@ function quoteCodes(cloud: MockCloud, valid: () => boolean = () => true) {
         status: 400,
         body: {
           code: 'PROMOTION_CODE_INVALID',
-          message: 'promotion code is invalid, inactive, or not applicable'
-        }
+          message: 'promotion code is invalid, inactive, or not applicable',
+        },
       }
     return {
       body: {
@@ -46,9 +46,9 @@ function quoteCodes(cloud: MockCloud, valid: () => boolean = () => true) {
         amount_due_cents: 4000,
         promotion_code: 'LAUNCH20',
         discounts: [
-          { kind: 'promotion', code: 'LAUNCH20', amount_off_cents: 1000 }
-        ]
-      }
+          { kind: 'promotion', code: 'LAUNCH20', amount_off_cents: 1000 },
+        ],
+      },
     }
   })
 }
@@ -67,7 +67,7 @@ async function enterCode(page: Page, code: string) {
 test('applies a valid code: its row, its removable chip, and the new total', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   quoteCodes(cloud)
   await signIn(CHECKOUT)
@@ -76,30 +76,30 @@ test('applies a valid code: its row, its removable chip, and the new total', asy
   await enterCode(page, 'launch20')
 
   await expect(summary(page)).toContainText(
-    'Pro Plan$50.00$50 /mo, billed monthlyPromo code−$10.00'
+    'Pro Plan$50.00$50 /mo, billed monthlyPromo code−$10.00',
   )
   await expect(summary(page)).toContainText('Total due today$40.00')
   await expect(
-    page.getByRole('button', { name: 'Remove LAUNCH20' })
+    page.getByRole('button', { name: 'Remove LAUNCH20' }),
   ).toBeVisible()
   await expect(
-    page.getByRole('button', { name: 'Add promo code' })
+    page.getByRole('button', { name: 'Add promo code' }),
   ).toBeHidden()
 
   await page.getByRole('button', { name: 'Pay and subscribe' }).click()
   await expect
     .poll(() =>
-      cloud.requests.find((request) => request.path === '/billing/subscribe')
+      cloud.requests.find((request) => request.path === '/billing/subscribe'),
     )
     .toMatchObject({
-      body: { promotion_code: 'LAUNCH20', quote_id: 'quote_launch20' }
+      body: { promotion_code: 'LAUNCH20', quote_id: 'quote_launch20' },
     })
 })
 
 test('an invalid code says so under the field and leaves the total alone', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   quoteCodes(cloud)
   await signIn(CHECKOUT)
@@ -116,21 +116,21 @@ test('an invalid code says so under the field and leaves the total alone', async
 test('a code in the URL is prefilled and priced only on Apply', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   quoteCodes(cloud)
   await signIn(
-    entryPath('checkout', { plan: 'pro_monthly', promo: 'LAUNCH20' })
+    entryPath('checkout', { plan: 'pro_monthly', promo: 'LAUNCH20' }),
   )
   await expect(page.getByText(EYEBROW)).toBeVisible()
 
   await expect(promoField(page)).toHaveValue('LAUNCH20')
   await expect(summary(page)).toContainText('Total due today$50.00')
   const quotes = cloud.requests.filter(
-    (request) => request.path === '/billing/preview-subscribe'
+    (request) => request.path === '/billing/preview-subscribe',
   )
   expect(quotes.map((request) => request.body)).not.toContainEqual(
-    expect.objectContaining({ promotion_code: expect.anything() })
+    expect.objectContaining({ promotion_code: expect.anything() }),
   )
 
   await page.getByRole('button', { name: 'Apply' }).click()
@@ -141,11 +141,11 @@ test('a code in the URL is prefilled and priced only on Apply', async ({
 test('a Pay over the URL code prices it first, and the second Pay charges the new total', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   quoteCodes(cloud)
   await signIn(
-    entryPath('checkout', { plan: 'pro_monthly', promo: 'LAUNCH20' })
+    entryPath('checkout', { plan: 'pro_monthly', promo: 'LAUNCH20' }),
   )
   await expect(promoField(page)).toHaveValue('LAUNCH20')
   const pay = page.getByRole('button', { name: 'Pay and subscribe' })
@@ -154,27 +154,27 @@ test('a Pay over the URL code prices it first, and the second Pay charges the ne
 
   await expect(summary(page)).toContainText('Total due today$40.00')
   await expect(
-    page.getByRole('button', { name: 'Remove LAUNCH20' })
+    page.getByRole('button', { name: 'Remove LAUNCH20' }),
   ).toBeVisible()
   expect(
-    cloud.requests.some((request) => request.path === '/billing/subscribe')
+    cloud.requests.some((request) => request.path === '/billing/subscribe'),
   ).toBe(false)
 
   await pay.click()
 
   await expect
     .poll(() =>
-      cloud.requests.find((request) => request.path === '/billing/subscribe')
+      cloud.requests.find((request) => request.path === '/billing/subscribe'),
     )
     .toMatchObject({
-      body: { promotion_code: 'LAUNCH20', quote_id: 'quote_launch20' }
+      body: { promotion_code: 'LAUNCH20', quote_id: 'quote_launch20' },
     })
 })
 
 test('a URL code the link cannot carry loads the checkout with the code refused in the field', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   quoteCodes(cloud)
   await signIn(entryPath('checkout', { plan: 'pro_monthly', promo: 'SAVE 20' }))
@@ -188,7 +188,7 @@ test('a URL code the link cannot carry loads the checkout with the code refused 
 test('a code that lapses before Pay returns to capture with the expired card', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   let stillValid = true
   quoteCodes(cloud, () => stillValid)
@@ -196,8 +196,8 @@ test('a code that lapses before Pay returns to capture with the expired card', a
     status: 400,
     body: {
       code: 'SUBSCRIPTION_QUOTE_STALE',
-      message: 'subscription quote is stale or does not match this request'
-    }
+      message: 'subscription quote is stale or does not match this request',
+    },
   }))
   await signIn(CHECKOUT)
   await enterCode(page, 'LAUNCH20')
@@ -209,17 +209,17 @@ test('a code that lapses before Pay returns to capture with the expired card', a
   const card = page.getByRole('alert')
   await expect(card).toContainText('Your promo code expired')
   await expect(card).toContainText(
-    'The LAUNCH20 code expired, so the total was updated.'
+    'The LAUNCH20 code expired, so the total was updated.',
   )
   await expect(summary(page)).toContainText('Total due today$50.00')
   await expect(
-    page.getByRole('button', { name: 'Remove LAUNCH20' })
+    page.getByRole('button', { name: 'Remove LAUNCH20' }),
   ).toBeHidden()
   await expect(
-    page.getByRole('button', { name: 'Add promo code' })
+    page.getByRole('button', { name: 'Add promo code' }),
   ).toBeEnabled()
   await expect(
-    page.getByRole('button', { name: 'Pay and subscribe' })
+    page.getByRole('button', { name: 'Pay and subscribe' }),
   ).toBeEnabled()
   await expect(page.getByRole('link', { name: 'Contact support' })).toBeHidden()
 })
@@ -227,7 +227,7 @@ test('a code that lapses before Pay returns to capture with the expired card', a
 test('a code applied here survives a reload, still applied at the discounted price', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   quoteCodes(cloud)
   await signIn(CHECKOUT)
@@ -239,14 +239,14 @@ test('a code applied here survives a reload, still applied at the discounted pri
   await expect(summary(page)).toContainText('Promo code−$10.00')
   await expect(summary(page)).toContainText('Total due today$40.00')
   await expect(
-    page.getByRole('button', { name: 'Remove LAUNCH20' })
+    page.getByRole('button', { name: 'Remove LAUNCH20' }),
   ).toBeVisible()
 })
 
 test('a restored code the server now refuses shows the expired card at the full price', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   let stillValid = true
   quoteCodes(cloud, () => stillValid)
@@ -260,11 +260,11 @@ test('a restored code the server now refuses shows the expired card at the full 
   const card = page.getByRole('alert')
   await expect(card).toContainText('Your promo code expired')
   await expect(card).toContainText(
-    'The LAUNCH20 code expired, so the total was updated.'
+    'The LAUNCH20 code expired, so the total was updated.',
   )
   await expect(summary(page)).toContainText('Total due today$50.00')
   await expect(
-    page.getByRole('button', { name: 'Add promo code' })
+    page.getByRole('button', { name: 'Add promo code' }),
   ).toBeEnabled()
 })
 
@@ -272,7 +272,7 @@ test('a copied checkout URL carries no applied code', async ({
   page,
   context,
   cloud,
-  signIn
+  signIn,
 }) => {
   quoteCodes(cloud)
   await signIn(CHECKOUT)
@@ -287,14 +287,14 @@ test('a copied checkout URL carries no applied code', async ({
   await expect(pasted.getByText(EYEBROW)).toBeVisible()
   await expect(summary(pasted)).toContainText('Total due today$50.00')
   await expect(
-    pasted.getByRole('button', { name: 'Add promo code' })
+    pasted.getByRole('button', { name: 'Add promo code' }),
   ).toBeVisible()
 })
 
 test('discount rows follow the server order, the entered code first when it comes first', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.reply('POST', '/billing/preview-subscribe', ({ body }) => {
     const entered =
@@ -314,10 +314,10 @@ test('discount rows follow the server order, the entered code first when it come
             kind: 'promotion',
             code: 'COMFY-EDU',
             name: 'Education discount',
-            amount_off_cents: 1000
-          }
-        ]
-      }
+            amount_off_cents: 1000,
+          },
+        ],
+      },
     }
   })
   await signIn(CHECKOUT)
@@ -325,10 +325,10 @@ test('discount rows follow the server order, the entered code first when it come
   await enterCode(page, 'LAUNCH20')
 
   await expect(summary(page)).toContainText(
-    'Promo code−$10.00Education discount−$10.00'
+    'Promo code−$10.00Education discount−$10.00',
   )
   await expect(
-    page.getByRole('button', { name: 'Remove LAUNCH20' })
+    page.getByRole('button', { name: 'Remove LAUNCH20' }),
   ).toBeVisible()
 })
 
@@ -338,7 +338,7 @@ test.describe('below desktop width', () => {
   test('the promo controls grow to a finger-sized hit area', async ({
     page,
     cloud,
-    signIn
+    signIn,
   }) => {
     quoteCodes(cloud)
     await signIn(CHECKOUT)
@@ -356,7 +356,7 @@ test.describe('below desktop width', () => {
     await promoField(page).fill('launch20')
     await page.getByRole('button', { name: 'Apply' }).click()
     await expect(
-      page.getByRole('button', { name: 'Remove LAUNCH20' })
+      page.getByRole('button', { name: 'Remove LAUNCH20' }),
     ).toBeVisible()
     expect(await heightOf('Remove LAUNCH20')).toBe(32)
   })

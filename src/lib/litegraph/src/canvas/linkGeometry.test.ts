@@ -11,14 +11,14 @@ import { getLinkEnd } from './linkGeometry'
 describe('getLinkEnd', () => {
   it.for<{ side: SlotDirection; owner: 'source' | 'target' }>([
     { side: 'input', owner: 'target' },
-    { side: 'output', owner: 'source' }
+    { side: 'output', owner: 'source' },
   ])(
     'resolves the $side end only for a link that slot holds',
     ({ side, owner }) => {
       const graph = new LGraph()
       const nodes = {
         source: createTestNode(graph, [], ['number']),
-        target: createTestNode(graph, ['number'])
+        target: createTestNode(graph, ['number']),
       }
       const held = nodes.source.connect(0, nodes.target, 0)
       assert.exists(held)
@@ -28,11 +28,11 @@ describe('getLinkEnd', () => {
         nodes.source.id,
         0,
         nodes.target.id,
-        0
+        0,
       )
 
       expect(getLinkEnd(graph, held, side)?.node).toBe(nodes[owner])
       expect(getLinkEnd(graph, unheld, side)).toBeUndefined()
-    }
+    },
   )
 })

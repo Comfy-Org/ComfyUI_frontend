@@ -1,16 +1,16 @@
 import type {
   AccountIdentity,
-  AccountUser
+  AccountUser,
 } from '@comfyorg/account-core/session'
 import { respondToFetch } from '@comfyorg/test-utils/fetch'
 
 const h = vi.hoisted(() => ({
   identity: undefined as AccountIdentity | undefined,
-  deliver: undefined as ((user: AccountUser | null) => void) | undefined
+  deliver: undefined as ((user: AccountUser | null) => void) | undefined,
 }))
 
 vi.mock<unknown>(import('@/config/firebase'), () => ({
-  resolveBillingWebIdentity: () => Promise.resolve(h.identity)
+  resolveBillingWebIdentity: () => Promise.resolve(h.identity),
 }))
 
 const STORAGE_KEY = 'comfy.billing-web.session.v1'
@@ -27,7 +27,7 @@ function mintedResponse(): Response {
     expires_at: new Date(Date.now() + 90 * 60_000).toISOString(),
     user_id: 'uid-1',
     workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
-    role: 'owner'
+    role: 'owner',
   })
 }
 
@@ -43,7 +43,7 @@ async function freshSession({ configured = true } = {}) {
         onUserChanged: (callback) => {
           h.deliver = callback
           return () => undefined
-        }
+        },
       })
     : undefined
   const module = await import('@/session/billingWebSession')
@@ -56,8 +56,8 @@ async function freshSession({ configured = true } = {}) {
     projection: () => ({
       phase: session.phase.value,
       uid: session.user.value?.uid ?? null,
-      hasSession: session.session.value !== undefined
-    })
+      hasSession: session.session.value !== undefined,
+    }),
   }
 }
 
@@ -76,7 +76,7 @@ describe('useBillingWebSession', () => {
     expect(projection()).toEqual({
       phase: 'pending',
       uid: null,
-      hasSession: false
+      hasSession: false,
     })
   })
 
@@ -89,8 +89,8 @@ describe('useBillingWebSession', () => {
       expect(projection()).toEqual({
         phase: 'signed-out',
         uid: null,
-        hasSession: false
-      })
+        hasSession: false,
+      }),
     )
   })
 
@@ -99,20 +99,20 @@ describe('useBillingWebSession', () => {
       'nobody signed in',
       null,
       hungResponse,
-      { phase: 'signed-out', uid: null, hasSession: false }
+      { phase: 'signed-out', uid: null, hasSession: false },
     ],
     [
       'a mint still in flight',
       signedInUser(),
       hungResponse,
-      { phase: 'minting', uid: 'uid-1', hasSession: false }
+      { phase: 'minting', uid: 'uid-1', hasSession: false },
     ],
     [
       'a minted workspace session',
       signedInUser(),
       mintedResponse,
-      { phase: 'authenticated', uid: 'uid-1', hasSession: true }
-    ]
+      { phase: 'authenticated', uid: 'uid-1', hasSession: true },
+    ],
   ] as const)('projects %s', async ([, user, respond, expected]) => {
     respondToFetch(TOKEN_URL, respond)
     const { client, projection } = await freshSession()
@@ -139,7 +139,7 @@ describe('useBillingWebSession', () => {
 describe('a refused mint', () => {
   it('surfaces the failure instead of falling back to a personal session', async () => {
     respondToFetch(TOKEN_URL, () =>
-      Response.json({ error: 'not a member' }, { status: 403 })
+      Response.json({ error: 'not a member' }, { status: 403 }),
     )
     const { client, session } = await freshSession()
     const user = signedInUser()
@@ -166,13 +166,13 @@ describe('the credential cache', () => {
     expect(fetch).toHaveBeenCalledOnce()
     const secondFetch = vi.fn<typeof fetch>()
     const cached = await client.ensureFresh(signedInUser(), {
-      fetchImpl: secondFetch
+      fetchImpl: secondFetch,
     })
 
     expect(cached?.status).toBe('ok')
     expect(
       secondFetch,
-      'a fresh cache must satisfy the read'
+      'a fresh cache must satisfy the read',
     ).not.toHaveBeenCalled()
   })
 
@@ -186,7 +186,7 @@ describe('the credential cache', () => {
       },
       removeItem: () => {
         throw new Error('storage disabled')
-      }
+      },
     })
     respondToFetch(TOKEN_URL, mintedResponse)
     const { client } = await freshSession()
@@ -195,7 +195,7 @@ describe('the credential cache', () => {
 
     expect(
       result?.status,
-      'disabled storage must degrade to memory-only, never break sign-in'
+      'disabled storage must degrade to memory-only, never break sign-in',
     ).toBe('ok')
   })
 })

@@ -1,6 +1,7 @@
 import { createSharedComposable, useEventListener } from '@vueuse/core'
 import { computed, onUnmounted, ref } from 'vue'
 
+import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { useApp } from '@/scripts/appInstance'
@@ -45,7 +46,7 @@ const _useWorkflowPacks = () => {
     version.replace(/^v/, '').trim()
 
   const inferPack = async (
-    node: LGraphNode
+    node: LGraphNode,
   ): Promise<WorkflowPack | undefined> => {
     const nodeName = node.type
 
@@ -56,7 +57,7 @@ const _useWorkflowPacks = () => {
       return {
         id: CORE_NODES_PACK_NAME,
         version:
-          systemStatsStore.systemStats?.system.comfyui_version ?? 'nightly'
+          systemStatsStore.systemStats?.system.comfyui_version ?? 'nightly',
       }
     }
 
@@ -65,7 +66,7 @@ const _useWorkflowPacks = () => {
     if (pack) {
       return {
         id: pack.id,
-        version: pack.latest_version?.version ?? 'nightly'
+        version: pack.latest_version?.version ?? 'nightly',
       }
     }
 
@@ -73,7 +74,7 @@ const _useWorkflowPacks = () => {
   }
 
   const workflowNodeToPack = async (
-    node: LGraphNode
+    node: LGraphNode,
   ): Promise<WorkflowPack | undefined> => {
     const packId = getWorkflowNodePackId(node)
     if (!packId) return inferPack(node)
@@ -86,9 +87,13 @@ const _useWorkflowPacks = () => {
 
     return {
       id: packId,
-      version
+      version,
     }
   }
+
+  const isUnresolvedNode = (node: LGraphNode) =>
+    getWorkflowNodePackId(node) !== CORE_NODES_PACK_NAME &&
+    !Object.hasOwn(LiteGraph.registered_node_types, node.type)
 
   const getWorkflowPacks = async () => {
     const rootGraph = useApp().rootGraphOrUndefined
@@ -102,8 +107,10 @@ const _useWorkflowPacks = () => {
         const pack = await workflowNodeToPack(node)
         if (pack) {
           resolvedPacks.push(pack)
+        } else if (isUnresolvedNode(node)) {
+          unresolved.push(node.type)
         }
-      })
+      }),
     )
 
     return { resolvedPacks, unresolved }
@@ -116,7 +123,7 @@ const _useWorkflowPacks = () => {
     }, new Set<string>())
 
   const workflowPacksIds = computed(() =>
-    Array.from(packsToUniqueIds(workflowPacks.value))
+    Array.from(packsToUniqueIds(workflowPacks.value)),
   )
 
   const { startFetch, cleanup, error, isLoading, nodePacks, isReady } =
@@ -150,7 +157,7 @@ const _useWorkflowPacks = () => {
       startFetchWorkflowPacks().catch((err: unknown) => {
         error.value = err instanceof Error ? err : new Error(String(err))
       })
-    }
+    },
   )
 
   onUnmounted(() => {
@@ -164,7 +171,7 @@ const _useWorkflowPacks = () => {
     workflowPacks: nodePacks,
     unresolvedNodeNames,
     startFetchWorkflowPacks,
-    filterWorkflowPack
+    filterWorkflowPack,
   }
 }
 

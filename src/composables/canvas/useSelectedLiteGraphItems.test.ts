@@ -7,7 +7,7 @@ import type { Positionable } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphEventMode,
   LGraphNode,
-  Reroute
+  Reroute,
 } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { NodeId } from '@/renderer/core/layout/types'
@@ -26,14 +26,14 @@ const makeNode = (mode: LGraphEventMode, id = 1): LGraphNode => {
 
 const makeSubgraphNode = (
   children: LGraphNode[],
-  overrides: { id?: number; mode?: LGraphEventMode } = {}
+  overrides: { id?: number; mode?: LGraphEventMode } = {},
 ): LGraphNode =>
   Object.assign(
     makeNode(overrides.mode ?? LGraphEventMode.ALWAYS, overrides.id ?? 1),
     {
       isSubgraphNode: () => true,
-      subgraph: { nodes: children }
-    }
+      subgraph: { nodes: children },
+    },
   )
 
 class MockNode implements Positionable {
@@ -44,7 +44,7 @@ class MockNode implements Positionable {
 
   constructor(
     pos: [number, number] = [0, 0],
-    size: [number, number] = [100, 100]
+    size: [number, number] = [100, 100],
   ) {
     this.pos = pos
     this.size = size
@@ -60,14 +60,14 @@ class MockNode implements Positionable {
 
 function makeReroute(
   pos: [number, number] = [0, 0],
-  size: [number, number] = [20, 20]
+  size: [number, number] = [20, 20],
 ): Reroute & Positionable {
   const reroute = fromAny<Reroute & Positionable, unknown>(
-    Object.create(Reroute.prototype)
+    Object.create(Reroute.prototype),
   )
   Object.defineProperties(reroute, {
     pos: { value: pos, writable: true },
-    size: { value: size, writable: true }
+    size: { value: size, writable: true },
   })
   return reroute
 }
@@ -81,14 +81,14 @@ describe('useSelectedLiteGraphItems', () => {
     app.canvas.selected_nodes = {}
 
     mockCanvas = markRaw({
-      selectedItems: new Set<Positionable>()
+      selectedItems: new Set<Positionable>(),
     })
 
     vi.spyOn(canvasStore, 'getCanvas').mockReturnValue(
-      mockCanvas as ReturnType<typeof canvasStore.getCanvas>
+      mockCanvas as ReturnType<typeof canvasStore.getCanvas>,
     )
     vi.spyOn(canvasStore, 'canvas', 'get').mockReturnValue(
-      mockCanvas as ReturnType<typeof canvasStore.getCanvas>
+      mockCanvas as ReturnType<typeof canvasStore.getCanvas>,
     )
   })
 
@@ -324,7 +324,7 @@ describe('useSelectedLiteGraphItems', () => {
       const subNode2 = makeNode(LGraphEventMode.BYPASS, 12)
       const subgraphNode = makeSubgraphNode([subNode1, subNode2], {
         id: 1,
-        mode: LGraphEventMode.NEVER
+        mode: LGraphEventMode.NEVER,
       })
 
       mockCanvas.selectedItems = new Set([subgraphNode])
@@ -368,7 +368,7 @@ describe('useSelectedLiteGraphItems', () => {
       const {
         getSelectableItems,
         hasSelectableItems,
-        hasMultipleSelectableItems
+        hasMultipleSelectableItems,
       } = useSelectedLiteGraphItems()
       const node1 = new MockNode()
       const node2 = new MockNode()

@@ -9,13 +9,13 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 let mockDialogStore: ReturnType<typeof useDialogStore>
 
 const mockNewUserService = vi.hoisted(() => ({
-  isNewUser: vi.fn()
+  isNewUser: vi.fn(),
 }))
 
 vi.mock(import('@/services/dialogService'))
 
 vi.mock<unknown>(import('@/services/useNewUserService'), () => ({
-  useNewUserService: () => mockNewUserService
+  useNewUserService: () => mockNewUserService,
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -23,8 +23,8 @@ vi.mock(import('@comfyorg/telemetry'))
 vi.mock<unknown>(
   import('@/platform/workflow/templates/components/WorkflowTemplateSelectorDialog.vue'),
   () => ({
-    default: { name: 'MockWorkflowTemplateSelectorDialog' }
-  })
+    default: { name: 'MockWorkflowTemplateSelectorDialog' },
+  }),
 )
 
 import { useWorkflowTemplateSelectorDialog } from './useWorkflowTemplateSelectorDialog'
@@ -56,9 +56,9 @@ describe('useWorkflowTemplateSelectorDialog', () => {
       expect(useDialogService().showLayoutDialog).toHaveBeenCalledWith(
         expect.objectContaining({
           props: expect.objectContaining({
-            initialCategory: 'all'
-          })
-        })
+            initialCategory: 'all',
+          }),
+        }),
       )
     })
 
@@ -70,8 +70,8 @@ describe('useWorkflowTemplateSelectorDialog', () => {
 
       expect(useDialogService().showLayoutDialog).toHaveBeenCalledWith(
         expect.objectContaining({
-          props: expect.objectContaining({ initialCategory: 'popular' })
-        })
+          props: expect.objectContaining({ initialCategory: 'popular' }),
+        }),
       )
     })
 
@@ -89,7 +89,7 @@ describe('useWorkflowTemplateSelectorDialog', () => {
     it('opens All for a still-new user who opened the library in an earlier session', () => {
       mockNewUserService.isNewUser.mockReturnValue(true)
       useSettingStore().settingValues = {
-        'Comfy.Templates.HasOpenedLibrary': true
+        'Comfy.Templates.HasOpenedLibrary': true,
       }
 
       useWorkflowTemplateSelectorDialog().show()
@@ -113,7 +113,7 @@ describe('useWorkflowTemplateSelectorDialog', () => {
       useWorkflowTemplateSelectorDialog().show()
 
       expect(useSettingStore().get('Comfy.Templates.HasOpenedLibrary')).toBe(
-        true
+        true,
       )
     })
 
@@ -129,14 +129,14 @@ describe('useWorkflowTemplateSelectorDialog', () => {
         expect(reportError).toHaveBeenCalledWith(failure, {
           surface: 'platform',
           errorType: 'failure_writing_templates_opened_library_setting',
-          level: 'warning'
-        })
+          level: 'warning',
+        }),
       )
     })
 
     it('reports a first-open write the server answers with a 500', async () => {
       vi.mocked(api.storeSetting).mockResolvedValueOnce(
-        new Response(null, { status: 500 })
+        new Response(null, { status: 500 }),
       )
       mockNewUserService.isNewUser.mockReturnValue(true)
 
@@ -149,15 +149,15 @@ describe('useWorkflowTemplateSelectorDialog', () => {
           {
             surface: 'platform',
             errorType: 'failure_writing_templates_opened_library_setting',
-            level: 'warning'
-          }
-        )
+            level: 'warning',
+          },
+        ),
       )
     })
 
     it('reports a refused first-open write and retries it on the next open', async () => {
       vi.mocked(api.storeSetting).mockResolvedValueOnce(
-        new Response(null, { status: 422 })
+        new Response(null, { status: 422 }),
       )
       mockNewUserService.isNewUser.mockReturnValue(true)
       const dialog = useWorkflowTemplateSelectorDialog()
@@ -170,14 +170,14 @@ describe('useWorkflowTemplateSelectorDialog', () => {
           {
             surface: 'platform',
             errorType: 'failure_writing_templates_opened_library_setting',
-            level: 'warning'
-          }
-        )
+            level: 'warning',
+          },
+        ),
       )
       await vi.waitFor(() =>
         expect(
-          useSettingStore().get('Comfy.Templates.HasOpenedLibrary')
-        ).toBeFalsy()
+          useSettingStore().get('Comfy.Templates.HasOpenedLibrary'),
+        ).toBeFalsy(),
       )
 
       const writesBeforeRetry = vi.mocked(api.storeSetting).mock.calls.length
@@ -185,8 +185,8 @@ describe('useWorkflowTemplateSelectorDialog', () => {
       expect(lastInitialCategory()).toBe('popular')
       await vi.waitFor(() =>
         expect(vi.mocked(api.storeSetting).mock.calls.length).toBe(
-          writesBeforeRetry + 1
-        )
+          writesBeforeRetry + 1,
+        ),
       )
 
       dialog.show()
@@ -202,9 +202,9 @@ describe('useWorkflowTemplateSelectorDialog', () => {
       expect(useDialogService().showLayoutDialog).toHaveBeenCalledWith(
         expect.objectContaining({
           props: expect.objectContaining({
-            initialCategory: 'all'
-          })
-        })
+            initialCategory: 'all',
+          }),
+        }),
       )
     })
 
@@ -217,9 +217,9 @@ describe('useWorkflowTemplateSelectorDialog', () => {
       expect(useDialogService().showLayoutDialog).toHaveBeenCalledWith(
         expect.objectContaining({
           props: expect.objectContaining({
-            initialCategory: 'custom-category'
-          })
-        })
+            initialCategory: 'custom-category',
+          }),
+        }),
       )
     })
 
@@ -262,7 +262,7 @@ describe('useWorkflowTemplateSelectorDialog', () => {
       dialog.show('sidebar')
 
       expect(useTelemetry()?.trackTemplateLibraryOpened).toHaveBeenCalledWith({
-        source: 'sidebar'
+        source: 'sidebar',
       })
     })
   })
@@ -273,7 +273,7 @@ describe('useWorkflowTemplateSelectorDialog', () => {
       dialog.hide()
 
       expect(mockDialogStore.closeDialog).toHaveBeenCalledWith({
-        key: 'global-workflow-template-selector'
+        key: 'global-workflow-template-selector',
       })
     })
   })

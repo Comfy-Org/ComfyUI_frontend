@@ -9,7 +9,7 @@ function unloadCalls(calls: unknown[][]) {
 }
 
 const unloadListenersAddedAtImport = unloadCalls(
-  vi.mocked(window.addEventListener).mock.calls
+  vi.mocked(window.addEventListener).mock.calls,
 ).length
 
 describe('mediaCacheService', () => {
@@ -32,7 +32,7 @@ describe('mediaCacheService', () => {
 
       disposeMediaCache()
       expect(unloadCalls(removeListener.mock.calls)).toEqual([
-        ['beforeunload', unloadCalls(addListener.mock.calls)[0][1]]
+        ['beforeunload', unloadCalls(addListener.mock.calls)[0][1]],
       ])
       expect(vi.getTimerCount()).toBe(0)
     })

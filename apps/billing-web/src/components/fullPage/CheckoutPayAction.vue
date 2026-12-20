@@ -33,10 +33,10 @@ const {
   outcome,
   consent,
   termsBelow = false,
-  purchase = 'subscribe'
+  purchase = 'subscribe',
 } = defineProps<
   PayContext & {
-    purchase?: PlanPurchase | 'credits'
+    purchase?: PlanPurchase | 'credits' | 'hostedCredits' | 'reviewEnrollment'
     disabled: boolean
     loading?: boolean
     phase?: SubmitPhase
@@ -57,20 +57,28 @@ const { d, t, te } = useI18n()
 const PURCHASE_COPY = {
   subscribe: {
     pay: 'checkout.payAndSubscribe',
-    agreement: 'checkout.fullPage.terms.agreement'
+    agreement: 'checkout.fullPage.terms.agreement',
   },
   upgrade: {
     pay: 'checkout.fullPage.confirmUpgrade',
-    agreement: 'checkout.fullPage.terms.agreement'
+    agreement: 'checkout.fullPage.terms.agreement',
   },
   change: {
     pay: 'checkout.fullPage.confirmChange',
-    agreement: 'checkout.fullPage.terms.agreement'
+    agreement: 'checkout.fullPage.terms.agreement',
+  },
+  reviewEnrollment: {
+    pay: 'checkout.fullPage.autoTopUp.reviewTerms',
+    agreement: 'checkout.fullPage.terms.agreementOnce',
+  },
+  hostedCredits: {
+    pay: 'checkout.fullPage.carriedBalance.continue',
+    agreement: 'checkout.fullPage.terms.agreementOnce',
   },
   credits: {
     pay: 'checkout.fullPage.payForCredits',
-    agreement: 'checkout.fullPage.terms.agreementOnce'
-  }
+    agreement: 'checkout.fullPage.terms.agreementOnce',
+  },
 } as const
 
 const payLabel = computed(() => t(PURCHASE_COPY[purchase].pay))
@@ -84,7 +92,7 @@ const supportLink = computed(() =>
     ? supportLinkFor(outcome)
     : phase?.kind === 'unknown' && phase.operationId
       ? supportLinkWithCode(phase.operationId)
-      : undefined
+      : undefined,
 )
 
 function guardConsent(event: Event) {
@@ -99,7 +107,7 @@ function challengeFootnote(operation: PendingBillingOperation): string {
     return t('checkout.fullPage.phase.challenge')
   return t('checkout.fullPage.phase.challengeVerifyBy', {
     date: unbrokenDate(d(deadline, { month: 'long', day: 'numeric' })),
-    time: unbrokenDate(d(deadline, { hour: 'numeric', minute: '2-digit' }))
+    time: unbrokenDate(d(deadline, { hour: 'numeric', minute: '2-digit' })),
   })
 }
 
@@ -123,11 +131,11 @@ const footnote = computed(() => {
 const paymentAction = computed(() =>
   phase?.kind === 'challenge' || phase?.kind === 'payment_action'
     ? phase
-    : undefined
+    : undefined,
 )
 const challenge = computed(() => paymentAction.value?.operation)
 const cancel = computed(() =>
-  phase?.kind === 'processing' ? phase.cancel : paymentAction.value?.cancel
+  phase?.kind === 'processing' ? phase.cancel : paymentAction.value?.cancel,
 )
 
 const canceling = computed(() => cancel.value === 'canceling')
@@ -136,7 +144,7 @@ const reopenable = computed(
   () =>
     !reopening &&
     challenge.value !== undefined &&
-    isChallengeReopenable(challenge.value)
+    isChallengeReopenable(challenge.value),
 )
 
 const continueLabel = computed(() => {
@@ -144,7 +152,7 @@ const continueLabel = computed(() => {
   return t(
     operation?.actionUrl && operation.authenticationState !== 'requires_action'
       ? 'checkout.fullPage.phase.finishPayment'
-      : 'checkout.fullPage.phase.completeVerification'
+      : 'checkout.fullPage.phase.completeVerification',
   )
 })
 
@@ -173,7 +181,7 @@ const PRIMARY_BUTTON =
         :class="
           cn(
             'm-0 text-center text-xs/4 text-muted-foreground',
-            footnote === '' && 'sr-only'
+            footnote === '' && 'sr-only',
           )
         "
         data-testid="checkout-phase-footnote"
@@ -217,7 +225,7 @@ const PRIMARY_BUTTON =
         :class="
           cn(
             buttonVariants({ variant: 'tertiary', size: 'lg' }),
-            'w-full font-semibold no-underline'
+            'w-full font-semibold no-underline',
           )
         "
       >

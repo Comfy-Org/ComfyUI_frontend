@@ -29,7 +29,7 @@ const {
   type = 'button',
   class: customClass = '',
   loading = false,
-  disabled = false
+  disabled = false,
 } = defineProps<{
   type?: 'button' | 'submit'
   variant?: ButtonVariants['variant']

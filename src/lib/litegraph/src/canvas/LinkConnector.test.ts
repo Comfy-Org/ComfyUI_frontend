@@ -8,7 +8,7 @@ import {
   createMockLGraphNode,
   createMockLinkNetwork,
   createMockNodeInputSlot,
-  createMockNodeOutputSlot
+  createMockNodeOutputSlot,
 } from '@/utils/__tests__/litegraphTestUtils'
 
 const mockSetConnectingLinks = vi.fn()
@@ -24,8 +24,8 @@ function mockRenderLinkImpl(
   canConnect: boolean,
   {
     canConnectToOutput = false,
-    canConnectToReroute = false
-  }: MockRenderLinkOptions = {}
+    canConnectToReroute = false,
+  }: MockRenderLinkOptions = {},
 ): RenderLinkItem {
   const partial: Partial<RenderLinkItem> = {
     toType: 'output',
@@ -44,7 +44,7 @@ function mockRenderLinkImpl(
     connectToSubgraphInput: vi.fn(),
     connectToRerouteOutput: vi.fn(),
     connectToSubgraphOutput: vi.fn(),
-    connectToRerouteInput: vi.fn()
+    connectToRerouteInput: vi.fn(),
   }
   return partial as RenderLinkItem
 }
@@ -88,17 +88,17 @@ describe('LinkConnector', () => {
     test('skips render links that cannot connect to the reroute', () => {
       const valid = mockRenderLinkImpl(false, {
         canConnectToOutput: true,
-        canConnectToReroute: true
+        canConnectToReroute: true,
       })
       const invalid = mockRenderLinkImpl(false, {
         canConnectToOutput: true,
-        canConnectToReroute: false
+        canConnectToReroute: false,
       })
       connector.renderLinks.push(valid, invalid)
       connector.state.connectingTo = 'output'
       const output = createMockNodeOutputSlot()
       const reroute = fromPartial<Reroute>({
-        findSourceOutput: () => ({ node: mockNode, output })
+        findSourceOutput: () => ({ node: mockNode, output }),
       })
 
       connector.dropOnReroute(reroute, fromPartial<CanvasPointerEvent>({}))
@@ -107,7 +107,7 @@ describe('LinkConnector', () => {
         reroute,
         mockNode,
         output,
-        connector.events
+        connector.events,
       )
       expect(invalid.connectToRerouteOutput).not.toHaveBeenCalled()
     })

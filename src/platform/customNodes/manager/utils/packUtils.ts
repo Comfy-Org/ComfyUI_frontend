@@ -5,13 +5,13 @@ export function normalizePackId(packId: string): string {
 }
 
 export function normalizePackKeys<T>(
-  packs: Record<string, T>
+  packs: Record<string, T>,
 ): Record<string, T> {
   return mapKeys(packs, (_value, key) => normalizePackId(key))
 }
 
 export function extractCustomNodeName(
-  pythonModule: string | undefined
+  pythonModule: string | undefined,
 ): string | null {
   const modules = pythonModule?.split('.') || []
   if (modules.length >= 2 && modules[0] === 'custom_nodes') {

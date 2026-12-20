@@ -12,11 +12,12 @@ import type { ComponentWidget } from '@/types/domWidget'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { resolveNode } from '@/utils/litegraphUtil'
+import { viewportMinHeight } from '@/extensions/core/load3d/viewportMinHeight'
 
 const { load3dState } = vi.hoisted(() => ({
   load3dState: {
-    current: null as ReturnType<typeof buildLoad3dStub> | null
-  }
+    current: null as ReturnType<typeof buildLoad3dStub> | null,
+  },
 }))
 
 function buildLoad3dStub() {
@@ -59,15 +60,15 @@ function buildLoad3dStub() {
     handleSetGizmoMode: vi.fn(),
     handleResetGizmoTransform: vi.fn(),
     handleFitToViewer: vi.fn(),
-    cleanup: vi.fn()
+    cleanup: vi.fn(),
   }
 }
 
 vi.mock<unknown>(
   import('@/extensions/core/load3d/composables/useLoad3d'),
   () => ({
-    useLoad3d: () => load3dState.current
-  })
+    useLoad3d: () => load3dState.current,
+  }),
 )
 
 vi.mock(import('@/utils/litegraphUtil'))
@@ -78,12 +79,13 @@ const i18n = createI18n({
   messages: {
     en: {
       g: { play: 'Play' },
-      load3d: { fitToViewer: 'Fit to viewer' }
-    }
-  }
+      load3d: { fitToViewer: 'Fit to viewer' },
+    },
+  },
 })
 
 type RenderOptions = {
+  node?: LGraphNode
   nodeId?: NodeId
   stateOverrides?: Partial<ReturnType<typeof buildLoad3dStub>>
   enable3DViewer?: boolean
@@ -111,33 +113,35 @@ function renderLoad3D(options: RenderOptions = {}) {
       props: {
         widget:
           options.nodeId === undefined
-            ? fromPartial<ComponentWidget<string[]>>({ node: createMockNode() })
+            ? fromPartial<ComponentWidget<string[]>>({
+                node: options.node ?? createMockNode(),
+              })
             : undefined,
-        nodeId: options.nodeId
+        nodeId: options.nodeId,
       },
       global: {
         plugins: [i18n],
         stubs: {
           Load3DControls: {
             name: 'Load3DControls',
-            template: '<div data-testid="load3d-controls" />'
+            template: '<div data-testid="load3d-controls" />',
           },
           Load3DScene: {
             name: 'Load3DScene',
-            template: '<div data-testid="load3d-scene" />'
+            template: '<div data-testid="load3d-scene" />',
           },
           RecordMenuControl: {
             name: 'RecordMenuControl',
-            template: '<div data-testid="record-menu-control" />'
+            template: '<div data-testid="record-menu-control" />',
           },
           ViewerControls: {
             name: 'ViewerControls',
-            template: '<div data-testid="viewer-controls" />'
-          }
-        }
-      }
+            template: '<div data-testid="viewer-controls" />',
+          },
+        },
+      },
     }),
-    stub
+    stub,
   }
 }
 
@@ -176,14 +180,14 @@ describe('Load3D', () => {
     it('shows the fit-to-viewer button when canFitToViewer is true', () => {
       renderLoad3D({ stateOverrides: { canFitToViewer: ref(true) } })
       expect(
-        screen.getByRole('button', { name: 'Fit to viewer' })
+        screen.getByRole('button', { name: 'Fit to viewer' }),
       ).toBeInTheDocument()
     })
 
     it('hides the fit-to-viewer button when canFitToViewer is false', () => {
       renderLoad3D({ stateOverrides: { canFitToViewer: ref(false) } })
       expect(
-        screen.queryByRole('button', { name: 'Fit to viewer' })
+        screen.queryByRole('button', { name: 'Fit to viewer' }),
       ).not.toBeInTheDocument()
     })
 
@@ -224,7 +228,7 @@ describe('Load3D', () => {
     it('hides the record control in preview mode', () => {
       renderLoad3D({ stateOverrides: { isPreview: ref(true) } })
       expect(
-        screen.queryByTestId('record-menu-control')
+        screen.queryByTestId('record-menu-control'),
       ).not.toBeInTheDocument()
     })
   })
@@ -233,16 +237,29 @@ describe('Load3D', () => {
     it('renders the animation strip when animations are present', () => {
       renderLoad3D({
         stateOverrides: {
-          animations: ref([{ name: 'idle', index: 0 }])
-        }
+          animations: ref([{ name: 'idle', index: 0 }]),
+        },
       })
       expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
+    })
+
+    it('raises the viewport minimum height while the animation strip is shown', () => {
+      const node = createMockNode()
+
+      renderLoad3D({
+        node,
+        stateOverrides: {
+          animations: ref([{ name: 'idle', index: 0 }]),
+        },
+      })
+
+      expect(viewportMinHeight(node)).toBe(320)
     })
 
     it('hides the animation strip when the animation list is empty', () => {
       renderLoad3D()
       expect(
-        screen.queryByTestId('animation-menu-strip')
+        screen.queryByTestId('animation-menu-strip'),
       ).not.toBeInTheDocument()
     })
   })

@@ -1,6 +1,6 @@
 import type {
   Size2D as Viewport,
-  ReadOnlyRect
+  ReadOnlyRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { delay } from 'es-toolkit'
 
@@ -8,7 +8,7 @@ import {
   CARD_GLIDE_MS,
   CARD_WIDTH,
   CURSOR_GAP,
-  topSafeInset
+  topSafeInset,
 } from '@/platform/onboarding/coachmarkLayout'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -26,11 +26,11 @@ export function focusFill(bounds: ReadOnlyRect, viewport: Viewport): number {
   const scale = Math.min(
     usableWidth / Math.max(width, 1),
     usableHeight / Math.max(height, 1),
-    MAX_FOCUS_SCALE
+    MAX_FOCUS_SCALE,
   )
   return Math.max(
     (scale * Math.max(width, 300)) / viewport.width,
-    (scale * Math.max(height, 300)) / viewport.height
+    (scale * Math.max(height, 300)) / viewport.height,
   )
 }
 
@@ -53,28 +53,28 @@ function framedScale(bounds: ReadOnlyRect, viewport: Viewport): number {
   const zoom = focusFill(bounds, viewport)
   return Math.min(
     (zoom * viewport.width) / Math.max(bounds[2], 300),
-    (zoom * viewport.height) / Math.max(bounds[3], 300)
+    (zoom * viewport.height) / Math.max(bounds[3], 300),
   )
 }
 
 function alreadyFramed(
   bounds: ReadOnlyRect,
   ds: { offset: ArrayLike<number>; scale: number },
-  viewport: Viewport
+  viewport: Viewport,
 ): boolean {
-  const centreX = (bounds[0] + bounds[2] / 2 + ds.offset[0]) * ds.scale
-  const centreY = (bounds[1] + bounds[3] / 2 + ds.offset[1]) * ds.scale
+  const centerX = (bounds[0] + bounds[2] / 2 + ds.offset[0]) * ds.scale
+  const centerY = (bounds[1] + bounds[3] / 2 + ds.offset[1]) * ds.scale
   return (
     Math.abs(ds.scale - framedScale(bounds, viewport)) <= SETTLED_SCALE &&
-    Math.abs(centreX - viewport.width / 2) < SETTLED_PX &&
-    Math.abs(centreY - viewport.height / 2) < SETTLED_PX
+    Math.abs(centerX - viewport.width / 2) < SETTLED_PX &&
+    Math.abs(centerY - viewport.height / 2) < SETTLED_PX
   )
 }
 
 export async function frameNode(
   nodeId: NodeId,
   signal: AbortSignal,
-  { glide = true }: { glide?: boolean } = {}
+  { glide = true }: { glide?: boolean } = {},
 ): Promise<void> {
   const canvas = useCanvasStore().canvas
   const node = canvas?.graph?.getNodeById(nodeId)
@@ -91,7 +91,7 @@ export async function frameNode(
   if (glide) await delay(CARD_GLIDE_MS, { signal })
   canvas.animateToBounds(bounds, {
     zoom: focusFill(bounds, viewport),
-    duration: FOCUS_DURATION_MS
+    duration: FOCUS_DURATION_MS,
   })
   await delay(FOCUS_DURATION_MS, { signal })
 }

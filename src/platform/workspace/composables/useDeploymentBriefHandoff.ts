@@ -20,7 +20,7 @@ export function useDeploymentBriefHandoff(handoff: () => BriefHandoff) {
     const json = workflow.serialize()
     if (json === null) {
       reportHandoffFailure(
-        new Error('The workflow the brief names is no longer loaded')
+        new Error('The workflow the brief names is no longer loaded'),
       )
       return null
     }
@@ -31,10 +31,10 @@ export function useDeploymentBriefHandoff(handoff: () => BriefHandoff) {
   function reportHandoffFailure(error: unknown) {
     reportError(error, {
       errorType: 'error_preparing_custom_deployment_agent_prompt',
-      surface: 'platform'
+      surface: 'platform',
     })
     toast.error(t('g.error'), {
-      description: t('deployToComfyApi.briefFailed')
+      description: t('deployToComfyApi.briefFailed'),
     })
   }
 

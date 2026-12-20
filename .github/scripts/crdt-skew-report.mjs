@@ -6,7 +6,7 @@ import {
   appendFileSync,
   existsSync,
   readFileSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 
 /**
@@ -33,7 +33,7 @@ function readVitestReport(reportPath) {
   } catch (error) {
     return {
       parsed: false,
-      error: `vitest report parse failed: ${error.message}`
+      error: `vitest report parse failed: ${error.message}`,
     }
   }
   const failing = []
@@ -46,7 +46,7 @@ function readVitestReport(reportPath) {
       failing.push({
         name: assertion.fullName || assertion.title || '(unnamed test)',
         file: file.name ?? null,
-        message: firstLines(assertion.failureMessages ?? [])
+        message: firstLines(assertion.failureMessages ?? []),
       })
     }
     if (file.status === 'failed' && !fileHadFailedAssertion) {
@@ -55,7 +55,7 @@ function readVitestReport(reportPath) {
       failing.push({
         name: `${name} (failed to collect)`,
         file: file.name ?? null,
-        message: firstLines([file.message ?? ''])
+        message: firstLines([file.message ?? '']),
       })
     }
   }
@@ -68,7 +68,7 @@ function readVitestReport(reportPath) {
     suites_total: report.numTotalTestSuites ?? null,
     suites_failed: report.numFailedTestSuites ?? null,
     files_failed_to_collect: failedFiles,
-    failing_tests: failing
+    failing_tests: failing,
   }
 }
 
@@ -104,7 +104,7 @@ const result = {
   upstream_spec: process.env.CMP_SPEC ?? null,
   tests_outcome: process.env.TESTS_OUTCOME ?? null,
   tests,
-  verdict
+  verdict,
 }
 
 const json = `${JSON.stringify(result, null, 2)}\n`
@@ -126,7 +126,7 @@ const summary = [
   '',
   'This job is informational. It runs on a schedule and on manual dispatch only, so it',
   'never gates a pull request or the merge queue.',
-  ''
+  '',
 ]
 
 if (tests.failing_tests?.length) {
@@ -152,7 +152,7 @@ if (process.env.GITHUB_OUTPUT) {
       `passed=${tests.passed ?? ''}`,
       `failed=${tests.failed ?? ''}`,
       `files_failed_to_collect=${tests.files_failed_to_collect?.length ?? ''}`,
-      ''
-    ].join('\n')
+      '',
+    ].join('\n'),
   )
 }

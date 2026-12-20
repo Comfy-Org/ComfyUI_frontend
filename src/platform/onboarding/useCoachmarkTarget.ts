@@ -3,7 +3,7 @@ import type {
   Middleware,
   Placement,
   Rect,
-  ReferenceElement
+  ReferenceElement,
 } from '@floating-ui/vue'
 import { refDebounced, useEventListener } from '@vueuse/core'
 import { computed, ref, toValue, watchEffect } from 'vue'
@@ -13,12 +13,12 @@ import {
   CARD_GAP,
   CURSOR_GAP,
   VIEWPORT_MARGIN,
-  topSafeInset
+  topSafeInset,
 } from './coachmarkLayout'
 import {
   coachmarkElements,
   isRectTarget,
-  laidOutRect
+  laidOutRect,
 } from './coachmarkRegistry'
 import type { CoachTarget } from './coachmarkRegistry'
 import type { CoachPlacement, SpotlightStep } from './onboardingTours'
@@ -33,7 +33,7 @@ const PLACEMENT: Record<
   right: 'right-start',
   leftCenter: 'left',
   rightCenter: 'right',
-  bottom: 'bottom'
+  bottom: 'bottom',
 }
 
 function floatingPlacement(step: SpotlightStep | null): Placement {
@@ -45,12 +45,12 @@ function floatingPlacement(step: SpotlightStep | null): Placement {
 
 const captureReference: Middleware = {
   name: 'captureReference',
-  fn: (state) => ({ data: { rect: state.rects.reference } })
+  fn: (state) => ({ data: { rect: state.rects.reference } }),
 }
 
 function floatingMiddleware(
   step: SpotlightStep | null,
-  topInset: number
+  topInset: number,
 ): Middleware[] {
   const list: Middleware[] = [offset(step?.cursor ? CURSOR_GAP : CARD_GAP)]
   if (!step?.placement || step.placement === 'auto') list.push(flip())
@@ -61,10 +61,10 @@ function floatingMiddleware(
         top: topInset,
         left: VIEWPORT_MARGIN,
         right: VIEWPORT_MARGIN,
-        bottom: CARD_GAP
-      }
+        bottom: CARD_GAP,
+      },
     }),
-    captureReference
+    captureReference,
   )
   return list
 }
@@ -72,14 +72,14 @@ function floatingMiddleware(
 export function isSettling(
   step: SpotlightStep | null,
   rect: DOMRect | null,
-  settled: DOMRect | null
+  settled: DOMRect | null,
 ): boolean {
   return !!step?.deferTarget && rect !== settled
 }
 
 export function useCoachmarkTarget(
   step: MaybeRefOrGetter<SpotlightStep | null>,
-  cardRef: Ref<HTMLElement | null>
+  cardRef: Ref<HTMLElement | null>,
 ) {
   const candidates = computed<readonly CoachTarget[]>(() => {
     const id = toValue(step)?.coachId
@@ -87,11 +87,11 @@ export function useCoachmarkTarget(
   })
 
   const anchor = computed(
-    () => candidates.value.find((candidate) => laidOutRect(candidate)) ?? null
+    () => candidates.value.find((candidate) => laidOutRect(candidate)) ?? null,
   )
 
   const movingAnchor = computed(() =>
-    anchor.value && isRectTarget(anchor.value) ? anchor.value : null
+    anchor.value && isRectTarget(anchor.value) ? anchor.value : null,
   )
 
   const targetMoves = computed(() => !!movingAnchor.value)
@@ -101,7 +101,7 @@ export function useCoachmarkTarget(
     if (!candidate) return null
     if (!isRectTarget(candidate)) return candidate
     return {
-      getBoundingClientRect: () => candidate.getRect() ?? new DOMRect()
+      getBoundingClientRect: () => candidate.getRect() ?? new DOMRect(),
     }
   })
 
@@ -116,7 +116,7 @@ export function useCoachmarkTarget(
       strategy: 'fixed',
       transform: false,
       placement: () => floatingPlacement(toValue(step)),
-      middleware: () => floatingMiddleware(toValue(step), topInset.value)
+      middleware: () => floatingMiddleware(toValue(step), topInset.value),
     })
 
   watchEffect((onCleanup) => {
@@ -136,7 +136,7 @@ export function useCoachmarkTarget(
 
   const settledRect = refDebounced(targetRect, MOTION_SETTLE_MS)
   const trackMotion = computed(() =>
-    isSettling(toValue(step), targetRect.value, settledRect.value)
+    isSettling(toValue(step), targetRect.value, settledRect.value),
   )
 
   watchEffect((onCleanup) => {
@@ -145,8 +145,8 @@ export function useCoachmarkTarget(
     if (!element || isRectTarget(element) || !floating) return
     onCleanup(
       autoUpdate(element, floating, update, {
-        animationFrame: trackMotion.value
-      })
+        animationFrame: trackMotion.value,
+      }),
     )
   })
 
@@ -159,6 +159,6 @@ export function useCoachmarkTarget(
     targetMoves,
     floatingStyles,
     isPositioned,
-    placement
+    placement,
   }
 }

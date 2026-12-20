@@ -32,7 +32,7 @@ describe('useErrorHandling', () => {
 
       const wrapped = errorHandler.wrapWithErrorHandlingAsync(
         action,
-        customErrorHandler
+        customErrorHandler,
       )
 
       await wrapped()
@@ -47,7 +47,7 @@ describe('useErrorHandling', () => {
       const wrapped = errorHandler.wrapWithErrorHandlingAsync(
         action,
         undefined,
-        finallyHandler
+        finallyHandler,
       )
 
       await wrapped()
@@ -64,7 +64,7 @@ describe('useErrorHandling', () => {
       const wrapped = errorHandler.wrapWithErrorHandlingAsync(
         action,
         vi.fn(),
-        finallyHandler
+        finallyHandler,
       )
 
       await wrapped()
@@ -77,14 +77,14 @@ describe('useErrorHandling', () => {
         const action = vi.fn(async () => 'success')
         const recoveryStrategy: ErrorRecoveryStrategy = {
           shouldHandle: vi.fn(() => true),
-          recover: vi.fn()
+          recover: vi.fn(),
         }
 
         const wrapped = errorHandler.wrapWithErrorHandlingAsync(
           action,
           undefined,
           undefined,
-          [recoveryStrategy]
+          [recoveryStrategy],
         )
 
         await wrapped()
@@ -100,14 +100,14 @@ describe('useErrorHandling', () => {
         })
         const recoveryStrategy: ErrorRecoveryStrategy = {
           shouldHandle: vi.fn((error) => error === testError),
-          recover: vi.fn(async () => {})
+          recover: vi.fn(async () => {}),
         }
 
         const wrapped = errorHandler.wrapWithErrorHandlingAsync(
           action,
           vi.fn(),
           undefined,
-          [recoveryStrategy]
+          [recoveryStrategy],
         )
 
         await wrapped()
@@ -124,14 +124,14 @@ describe('useErrorHandling', () => {
         const recoveryStrategy: ErrorRecoveryStrategy<[string, number], void> =
           {
             shouldHandle: vi.fn(() => true),
-            recover: vi.fn()
+            recover: vi.fn(),
           }
 
         const wrapped = errorHandler.wrapWithErrorHandlingAsync(
           action,
           vi.fn(),
           undefined,
-          [recoveryStrategy]
+          [recoveryStrategy],
         )
 
         await wrapped('test', 123)
@@ -139,7 +139,7 @@ describe('useErrorHandling', () => {
         expect(recoveryStrategy.recover).toHaveBeenCalledWith(
           testError,
           action,
-          ['test', 123]
+          ['test', 123],
         )
       })
 
@@ -157,14 +157,14 @@ describe('useErrorHandling', () => {
           shouldHandle: vi.fn(() => true),
           recover: vi.fn(async (_error, retry, args) => {
             await retry(...args)
-          })
+          }),
         }
 
         const wrapped = errorHandler.wrapWithErrorHandlingAsync(
           action,
           vi.fn(),
           undefined,
-          [recoveryStrategy]
+          [recoveryStrategy],
         )
 
         await wrapped('test-value')
@@ -180,14 +180,14 @@ describe('useErrorHandling', () => {
         const customErrorHandler = vi.fn()
         const recoveryStrategy: ErrorRecoveryStrategy = {
           shouldHandle: vi.fn(() => true),
-          recover: vi.fn(async () => {})
+          recover: vi.fn(async () => {}),
         }
 
         const wrapped = errorHandler.wrapWithErrorHandlingAsync(
           action,
           customErrorHandler,
           undefined,
-          [recoveryStrategy]
+          [recoveryStrategy],
         )
 
         await wrapped()
@@ -206,14 +206,14 @@ describe('useErrorHandling', () => {
           shouldHandle: vi.fn(() => true),
           recover: vi.fn(async () => {
             throw recoveryError
-          })
+          }),
         }
 
         const wrapped = errorHandler.wrapWithErrorHandlingAsync(
           action,
           customErrorHandler,
           undefined,
-          [recoveryStrategy]
+          [recoveryStrategy],
         )
 
         await wrapped()
@@ -229,24 +229,24 @@ describe('useErrorHandling', () => {
 
         const strategy1: ErrorRecoveryStrategy = {
           shouldHandle: vi.fn(() => false),
-          recover: vi.fn()
+          recover: vi.fn(),
         }
 
         const strategy2: ErrorRecoveryStrategy = {
           shouldHandle: vi.fn(() => true),
-          recover: vi.fn(async () => {})
+          recover: vi.fn(async () => {}),
         }
 
         const strategy3: ErrorRecoveryStrategy = {
           shouldHandle: vi.fn(() => true),
-          recover: vi.fn()
+          recover: vi.fn(),
         }
 
         const wrapped = errorHandler.wrapWithErrorHandlingAsync(
           action,
           vi.fn(),
           undefined,
-          [strategy1, strategy2, strategy3]
+          [strategy1, strategy2, strategy3],
         )
 
         await wrapped()
@@ -270,14 +270,14 @@ describe('useErrorHandling', () => {
 
         const strategy: ErrorRecoveryStrategy = {
           shouldHandle: vi.fn(() => false),
-          recover: vi.fn()
+          recover: vi.fn(),
         }
 
         const wrapped = errorHandler.wrapWithErrorHandlingAsync(
           action,
           customErrorHandler,
           undefined,
-          [strategy]
+          [strategy],
         )
 
         await wrapped()
@@ -294,14 +294,14 @@ describe('useErrorHandling', () => {
         })
         const recoveryStrategy: ErrorRecoveryStrategy = {
           shouldHandle: vi.fn(() => true),
-          recover: vi.fn(async () => {})
+          recover: vi.fn(async () => {}),
         }
 
         const wrapped = errorHandler.wrapWithErrorHandlingAsync(
           action,
           vi.fn(),
           undefined,
-          [recoveryStrategy]
+          [recoveryStrategy],
         )
 
         await wrapped()
@@ -314,7 +314,7 @@ describe('useErrorHandling', () => {
       it.for([
         ['Failed to fetch', 'Chrome/Edge'],
         ['NetworkError when attempting to fetch resource.', 'Firefox'],
-        ['Load failed', 'Safari']
+        ['Load failed', 'Safari'],
       ])('should show disconnected toast for "%s" (%s)', async ([message]) => {
         const action = vi.fn(async () => {
           throw new TypeError(message)
@@ -324,7 +324,7 @@ describe('useErrorHandling', () => {
         await wrapped()
 
         expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {
-          description: t('g.disconnectedFromBackend')
+          description: t('g.disconnectedFromBackend'),
         })
       })
 
@@ -337,7 +337,7 @@ describe('useErrorHandling', () => {
         await wrapped()
 
         expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {
-          description: 'Failed to fetch'
+          description: 'Failed to fetch',
         })
       })
     })
@@ -354,7 +354,7 @@ describe('useErrorHandling', () => {
           action,
           customErrorHandler,
           undefined,
-          []
+          [],
         )
 
         await wrapped()

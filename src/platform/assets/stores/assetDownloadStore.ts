@@ -6,12 +6,12 @@ import type { TaskResponse, TaskStatus } from '@comfyorg/api-client/taskSchema'
 import type {
   DownloadFileResult,
   TaskId,
-  TaskResult
+  TaskResult,
 } from '@/platform/tasks/services/taskService'
 import {
   TaskNotFoundError,
   parseDownloadFileResult,
-  taskService
+  taskService,
 } from '@/platform/tasks/services/taskService'
 import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
@@ -27,32 +27,32 @@ const finishedStatuses = new Set<AssetDownloadStatus>([
   'completed',
   'failed',
   'cancelled',
-  'cancellation_unconfirmed'
+  'cancellation_unconfirmed',
 ])
 const recheckableStatuses = new Set<AssetDownloadStatus>([
   'created',
   'running',
   'failed',
-  'cancellation_pending'
+  'cancellation_pending',
 ])
 const reconcilableTaskStatuses = new Set<TaskStatus>([
   'completed',
   'failed',
-  'cancelled'
+  'cancelled',
 ])
 const wireTaskStatuses = new Set<string>([
   'created',
   'running',
   'completed',
   'failed',
-  'cancelled'
+  'cancelled',
 ])
 
 function isDownloadActive(status: AssetDownloadStatus) {
   return activeStatuses.has(status)
 }
 
-export function isDownloadCancelled(status: AssetDownloadStatus) {
+export function isDownloadCanceled(status: AssetDownloadStatus) {
   return (
     status === 'cancellation_pending' ||
     status === 'cancellation_unconfirmed' ||
@@ -115,7 +115,7 @@ function generateDownloadTrackingPlaceholder(
   taskId: TaskId,
   modelType: string,
   assetName: string,
-  source: AssetDownload['source']
+  source: AssetDownload['source'],
 ): AssetDownload {
   return {
     taskId,
@@ -126,19 +126,19 @@ function generateDownloadTrackingPlaceholder(
     bytesDownloaded: 0,
     progress: 0,
     status: 'created',
-    lastUpdate: Date.now()
+    lastUpdate: Date.now(),
   }
 }
 
 function trackedFields(
-  existing: AssetDownload | undefined
+  existing: AssetDownload | undefined,
 ): Pick<AssetDownload, 'modelType' | 'source'> {
   return { modelType: existing?.modelType, source: existing?.source }
 }
 
 function shouldIgnoreDownloadUpdate(
   currentStatus: AssetDownloadStatus | undefined,
-  nextStatus: TaskStatus
+  nextStatus: TaskStatus,
 ): boolean {
   if (currentStatus === 'completed') return true
   if (currentStatus === 'cancelled') return nextStatus !== 'completed'
@@ -178,18 +178,18 @@ function requiredResultValue<T>(value: T | undefined, fallback: T): T {
 
 function createReconciledDownloadMessage(
   download: AssetDownload,
-  task: TaskResponse
+  task: TaskResponse,
 ): AssetDownloadWsMessage | undefined {
   const result = parseDownloadFileResult(task.result)
   const reconciledResult: Partial<DownloadFileResult> = result ?? {}
   const assetId = resultValue(reconciledResult.asset_id, download.assetId)
   const assetName = requiredResultValue(
     reconciledResult.filename,
-    download.assetName
+    download.assetName,
   )
   const bytesDownloaded = requiredResultValue(
     reconciledResult.bytes_downloaded,
-    download.bytesDownloaded
+    download.bytesDownloaded,
   )
   const error = resultValue(task.error_message, reconciledResult.error)
   return {
@@ -200,15 +200,15 @@ function createReconciledDownloadMessage(
     bytes_downloaded: bytesDownloaded,
     progress: task.status === 'completed' ? 100 : download.progress,
     status: task.status,
-    error
+    error,
   }
 }
 
 function canCancelDownload(
   download: AssetDownload | undefined,
-  isCancelling: boolean
+  isCanceling: boolean,
 ) {
-  if (!download || isCancelling || download.source === 'build') return false
+  if (!download || isCanceling || download.source === 'build') return false
   return activeStatuses.has(download.status) || download.status === 'failed'
 }
 
@@ -229,7 +229,7 @@ function beginPendingCancellation(download: AssetDownload) {
 
 function settleUnknownDownloadStatus(
   existing: AssetDownload | undefined,
-  data: AssetDownloadWsMessage
+  data: AssetDownloadWsMessage,
 ) {
   if (
     !existing ||
@@ -245,7 +245,7 @@ function settleUnknownDownloadStatus(
 
 export const useAssetDownloadStore = defineStore('assetDownload', () => {
   const downloads = ref<Map<string, AssetDownload>>(new Map())
-  const cancellingTaskIds = ref(new Set<TaskId>())
+  const cancelingTaskIds = ref(new Set<TaskId>())
   const reconcilingTasks = new Map<TaskId, Promise<void>>()
   const dismissedPendingDownloads = new Map<TaskId, DismissedDownload>()
   const taskNotFoundAttempts = new Map<TaskId, number>()
@@ -256,25 +256,27 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
 
   const downloadList = computed(() => Array.from(downloads.value.values()))
   const activeDownloads = computed(() =>
-    downloadList.value.filter((download) => isDownloadActive(download.status))
+    downloadList.value.filter((download) => isDownloadActive(download.status)),
   )
   const finishedDownloads = computed(() =>
-    downloadList.value.filter((download) => isDownloadFinished(download.status))
+    downloadList.value.filter((download) =>
+      isDownloadFinished(download.status),
+    ),
   )
   const unacknowledgedDownloads = computed(() =>
     finishedDownloads.value.filter(
-      (d) => d.status === 'completed' && d.assetId && !d.acknowledged
-    )
+      (d) => d.status === 'completed' && d.assetId && !d.acknowledged,
+    ),
   )
   const sessionDownloadCount = computed(
-    () => unacknowledgedDownloads.value.length
+    () => unacknowledgedDownloads.value.length,
   )
   const hasActiveDownloads = computed(() => activeDownloads.value.length > 0)
   const hasDownloads = computed(() => downloads.value.size > 0)
   const hasPendingCancellation = computed(() =>
     downloadList.value.some(
-      (download) => download.status === 'cancellation_pending'
-    )
+      (download) => download.status === 'cancellation_pending',
+    ),
   )
   const recheckableDownloads = computed(() =>
     downloadList.value.filter(
@@ -282,11 +284,11 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
         download.source !== 'build' &&
         isDownloadRecheckable(download.status) &&
         !unavailableTaskIds.has(download.taskId) &&
-        !settledFailureTaskIds.has(download.taskId)
-    )
+        !settledFailureTaskIds.has(download.taskId),
+    ),
   )
   const hasRecheckableDownloads = computed(
-    () => recheckableDownloads.value.length > 0
+    () => recheckableDownloads.value.length > 0,
   )
 
   function isDownloadedThisSession(assetId: string): boolean {
@@ -305,7 +307,7 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
     taskId: TaskId,
     modelType: string,
     assetName: string,
-    { source }: Pick<AssetDownload, 'source'> = {}
+    { source }: Pick<AssetDownload, 'source'> = {},
   ) {
     const existing = downloads.value.get(taskId)
     if (existing) {
@@ -316,7 +318,7 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
         lastCompletedDownload.value = {
           taskId,
           modelType,
-          timestamp: Date.now()
+          timestamp: Date.now(),
         }
       }
       return
@@ -329,7 +331,7 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
     settledFailureTaskIds.delete(taskId)
     downloads.value.set(
       taskId,
-      generateDownloadTrackingPlaceholder(taskId, modelType, assetName, source)
+      generateDownloadTrackingPlaceholder(taskId, modelType, assetName, source),
     )
   }
 
@@ -337,7 +339,7 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
     dismissedPendingDownloads.delete(download.taskId)
     dismissedPendingDownloads.set(download.taskId, {
       modelType: download.modelType,
-      completionNotified: download.status === 'completed'
+      completionNotified: download.status === 'completed',
     })
     while (dismissedPendingDownloads.size > MAX_DISMISSED_DOWNLOADS) {
       const oldestTaskId = dismissedPendingDownloads.keys().next().value
@@ -358,7 +360,7 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
       lastCompletedDownload.value = {
         taskId: data.task_id,
         modelType: dismissed.modelType,
-        timestamp: Date.now()
+        timestamp: Date.now(),
       }
       dismissed.completionNotified = true
     }
@@ -394,7 +396,7 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
       status: data.status,
       error: data.error,
       lastUpdate: Date.now(),
-      ...trackedFields(existing)
+      ...trackedFields(existing),
     }
 
     downloads.value.set(data.task_id, download)
@@ -403,7 +405,7 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
       lastCompletedDownload.value = {
         taskId: data.task_id,
         modelType: download.modelType,
-        timestamp: Date.now()
+        timestamp: Date.now(),
       }
     }
   }
@@ -470,14 +472,14 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
     }
     handleAssetDownload(
       new CustomEvent('asset_download', {
-        detail: message
-      })
+        detail: message,
+      }),
     )
   }
 
   async function reconcileDownload(
     download: AssetDownload,
-    rereadAfterInFlight = false
+    rereadAfterInFlight = false,
   ) {
     const inFlight = reconcilingTasks.get(download.taskId)
     if (inFlight) {
@@ -502,20 +504,20 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
   async function pollStaleDownloads() {
     const now = Date.now()
     const staleDownloads = recheckableDownloads.value.filter(
-      (d) => now - d.lastUpdate >= STALE_THRESHOLD_MS
+      (d) => now - d.lastUpdate >= STALE_THRESHOLD_MS,
     )
 
     if (staleDownloads.length === 0) return
 
     await Promise.all(
-      staleDownloads.map((download) => reconcileDownload(download))
+      staleDownloads.map((download) => reconcileDownload(download)),
     )
   }
 
   const { pause, resume } = useIntervalFn(
     () => void pollStaleDownloads(),
     POLL_INTERVAL_MS,
-    { immediate: false }
+    { immediate: false },
   )
 
   watch(
@@ -524,7 +526,7 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
       if (hasRecheckable) resume()
       else pause()
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   api.addEventListener('asset_download', handleAssetDownload)
@@ -559,14 +561,14 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
   function buildModelsOf(releaseId: string) {
     return downloadList.value.filter(
       (download) =>
-        download.source === 'build' && download.releaseId === releaseId
+        download.source === 'build' && download.releaseId === releaseId,
     )
   }
 
   function trackBuildModels(
     releaseId: string,
     names: readonly string[],
-    buildStep: BuildModelStep = { kind: 'building' }
+    buildStep: BuildModelStep = { kind: 'building' },
   ) {
     for (const name of new Set(names)) {
       const taskId = `build:${releaseId}:${name}`
@@ -581,7 +583,7 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
         source: 'build',
         releaseId,
         buildStep,
-        lastUpdate: Date.now()
+        lastUpdate: Date.now(),
       })
     }
   }
@@ -615,10 +617,10 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
 
   async function cancelDownload(taskId: TaskId): Promise<TaskResult<boolean>> {
     const download = downloads.value.get(taskId)
-    if (!canCancelDownload(download, cancellingTaskIds.value.has(taskId))) {
+    if (!canCancelDownload(download, cancelingTaskIds.value.has(taskId))) {
       return { ok: true, value: false }
     }
-    cancellingTaskIds.value.add(taskId)
+    cancelingTaskIds.value.add(taskId)
     try {
       const result = await taskService.cancelTask(taskId)
       if (!result.ok) return result
@@ -649,7 +651,7 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
       beginPendingCancellation(current)
       return { ok: true, value: true }
     } finally {
-      cancellingTaskIds.value.delete(taskId)
+      cancelingTaskIds.value.delete(taskId)
     }
   }
 
@@ -667,11 +669,11 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
     lastCompletedDownload,
     sessionDownloadCount,
     trackDownload,
-    cancellingTaskIds,
+    cancellingTaskIds: cancelingTaskIds,
     cancelDownload,
     clearDismissibleDownloads,
     clearFinishedDownloads,
     isDownloadedThisSession,
-    acknowledgeAsset
+    acknowledgeAsset,
   }
 })

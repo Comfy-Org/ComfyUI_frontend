@@ -25,7 +25,7 @@ export interface ResolvedAgentIdentity {
 }
 
 export function resolveAgentIdentity(
-  deps: AgentIdentityDeps
+  deps: AgentIdentityDeps,
 ): ResolvedAgentIdentity {
   const state = ref<AgentIdentityState>({ status: 'pending' })
   let inFlight = false
@@ -47,7 +47,7 @@ export function resolveAgentIdentity(
   function retryDelay(): number {
     return Math.min(
       RETRY_BASE_MS * 2 ** (failuresSinceSocketOpen - 1),
-      RETRY_MAX_MS
+      RETRY_MAX_MS,
     )
   }
 
@@ -75,8 +75,8 @@ export function resolveAgentIdentity(
       deps.onFailure(
         new Error(
           `Agent identity lookup still failing after ${failuresSinceReset} attempts; further failure reports suppressed`,
-          { cause: error }
-        )
+          { cause: error },
+        ),
       )
     }
     if (failuresSinceSocketOpen >= MAX_ATTEMPTS_BEFORE_REJECTING) {
@@ -134,6 +134,6 @@ export function resolveAgentIdentity(
       generation += 1
       stopListening()
       cancelRetry()
-    }
+    },
   }
 }

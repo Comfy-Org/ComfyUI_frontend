@@ -28,7 +28,7 @@ describe('LLink', () => {
       id: toLinkId(1),
       origin_id: 5,
       target_slot: 4,
-      type: 'INT'
+      type: 'INT',
     })
   })
 })

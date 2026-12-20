@@ -3,13 +3,13 @@ import { describe, expect, it, vi } from 'vitest'
 import type {
   BillingTelemetryEvent,
   SubscriptionCommandResult,
-  SubscriptionPreview
+  SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
 
 import type { CheckoutAttempt } from '@/telemetry/subscriptionCheckoutTelemetry'
 import {
   checkoutAttemptOf,
-  createSubscriptionCheckoutTelemetry
+  createSubscriptionCheckoutTelemetry,
 } from '@/telemetry/subscriptionCheckoutTelemetry'
 import { previewOf, succeededOperation } from '@/test/fakeBillingClient'
 
@@ -17,7 +17,7 @@ const ATTEMPT: CheckoutAttempt = {
   tier: 'creator',
   cycle: 'monthly',
   checkoutType: 'new',
-  source: 'subscribe_now_button'
+  source: 'subscribe_now_button',
 }
 
 const SETTLED: SubscriptionCommandResult = {
@@ -25,18 +25,18 @@ const SETTLED: SubscriptionCommandResult = {
   value: {
     phase: 'succeeded',
     operation: succeededOperation('op_1'),
-    issuedStatus: 'subscribed'
-  }
+    issuedStatus: 'subscribed',
+  },
 }
 
 const NETWORK_FAILURE: SubscriptionCommandResult = {
   status: 'error',
-  code: 'REQUEST_FAILED'
+  code: 'REQUEST_FAILED',
 }
 
 const MUST_CONFIRM: SubscriptionCommandResult = {
   status: 'error',
-  code: 'REACTIVATION_CONFIRMATION_REQUIRED'
+  code: 'REACTIVATION_CONFIRMATION_REQUIRED',
 }
 
 function recorder() {
@@ -44,7 +44,7 @@ function recorder() {
   return {
     events,
     track: (event: BillingTelemetryEvent) => void events.push(event),
-    stages: () => events.map((event) => event.stage)
+    stages: () => events.map((event) => event.stage),
   }
 }
 
@@ -71,7 +71,7 @@ describe('checkoutAttemptOf', () => {
     {
       name: 'a first subscription to a monthly tier',
       quote: {},
-      expected: { tier: 'creator', cycle: 'monthly', checkoutType: 'new' }
+      expected: { tier: 'creator', cycle: 'monthly', checkoutType: 'new' },
     },
     {
       name: 'a yearly plan change',
@@ -80,43 +80,43 @@ describe('checkoutAttemptOf', () => {
         new_plan: {
           ...previewOf().new_plan,
           tier: 'PRO',
-          duration: 'ANNUAL'
-        }
+          duration: 'ANNUAL',
+        },
       },
-      expected: { tier: 'pro', cycle: 'yearly', checkoutType: 'change' }
+      expected: { tier: 'pro', cycle: 'yearly', checkoutType: 'change' },
     },
     {
       name: 'a downgrade',
       quote: { transition_type: 'downgrade' },
-      expected: { tier: 'creator', cycle: 'monthly', checkoutType: 'change' }
+      expected: { tier: 'creator', cycle: 'monthly', checkoutType: 'change' },
     },
     {
       name: 'a team plan',
       quote: { new_plan: { ...previewOf().new_plan, tier: 'TEAM' } },
-      expected: { tier: 'team', cycle: 'monthly', checkoutType: 'new' }
+      expected: { tier: 'team', cycle: 'monthly', checkoutType: 'new' },
     },
     {
       name: 'the founders tier',
       quote: {
-        new_plan: { ...previewOf().new_plan, tier: 'FOUNDERS_EDITION' }
+        new_plan: { ...previewOf().new_plan, tier: 'FOUNDERS_EDITION' },
       },
-      expected: { tier: 'founder', cycle: 'monthly', checkoutType: 'new' }
+      expected: { tier: 'founder', cycle: 'monthly', checkoutType: 'new' },
     },
     {
       name: 'a tier billing web has no name for, which claims none',
       quote: { new_plan: { ...previewOf().new_plan, tier: 'ENTERPRISE' } },
-      expected: { cycle: 'monthly', checkoutType: 'new' }
-    }
+      expected: { cycle: 'monthly', checkoutType: 'new' },
+    },
   ])('reads $name from the quote', ({ quote, expected }) => {
     expect(checkoutAttemptOf(previewOf(quote), undefined)).toEqual({
       ...expected,
-      source: undefined
+      source: undefined,
     })
   })
 
   it('carries the entry source through', () => {
     expect(checkoutAttemptOf(previewOf(), { source: 'deep_link' }).source).toBe(
-      'deep_link'
+      'deep_link',
     )
   })
 })
@@ -126,7 +126,7 @@ describe('createSubscriptionCheckoutTelemetry', () => {
     const { events, track } = recorder()
     const attempts = createSubscriptionCheckoutTelemetry({
       ui: 'embedded',
-      track
+      track,
     })
     let reportedBeforeCommand: string[] = []
 
@@ -139,7 +139,7 @@ describe('createSubscriptionCheckoutTelemetry', () => {
     expect(events.map((event) => event.stage)).toEqual([
       'intent',
       'started',
-      'succeeded'
+      'succeeded',
     ])
   })
 
@@ -148,7 +148,7 @@ describe('createSubscriptionCheckoutTelemetry', () => {
     const attempts = createSubscriptionCheckoutTelemetry({
       ui: 'full_page',
       track,
-      now: clock(1000, 4500)
+      now: clock(1000, 4500),
     })
 
     await attempts.run(ATTEMPT, async () => SETTLED)
@@ -163,7 +163,7 @@ describe('createSubscriptionCheckoutTelemetry', () => {
         tier: 'creator',
         cycle: 'monthly',
         checkout_type: 'new',
-        payment_intent_source: 'subscribe_now_button'
+        payment_intent_source: 'subscribe_now_button',
       },
       {
         operation: 'subscription_checkout',
@@ -174,7 +174,7 @@ describe('createSubscriptionCheckoutTelemetry', () => {
         tier: 'creator',
         cycle: 'monthly',
         checkout_type: 'new',
-        payment_intent_source: 'subscribe_now_button'
+        payment_intent_source: 'subscribe_now_button',
       },
       {
         operation: 'subscription_checkout',
@@ -187,8 +187,8 @@ describe('createSubscriptionCheckoutTelemetry', () => {
         checkout_type: 'new',
         payment_intent_source: 'subscribe_now_button',
         billing_op_id: 'op_1',
-        duration_ms: 3500
-      }
+        duration_ms: 3500,
+      },
     ])
   })
 
@@ -197,7 +197,7 @@ describe('createSubscriptionCheckoutTelemetry', () => {
     const attempts = createSubscriptionCheckoutTelemetry({
       ui: 'embedded',
       track,
-      now: clock(1000, 9000)
+      now: clock(1000, 9000),
     })
 
     await attempts.run(ATTEMPT, async () => MUST_CONFIRM)
@@ -214,7 +214,7 @@ describe('createSubscriptionCheckoutTelemetry', () => {
     const attempts = createSubscriptionCheckoutTelemetry({
       ui: 'embedded',
       track,
-      now: clock(1000, 1400, 5000, 5900)
+      now: clock(1000, 1400, 5000, 5900),
     })
 
     await attempts.run(ATTEMPT, async () => NETWORK_FAILURE)
@@ -226,11 +226,11 @@ describe('createSubscriptionCheckoutTelemetry', () => {
       'failed',
       'intent',
       'started',
-      'succeeded'
+      'succeeded',
     ])
     expect(events[2]).toMatchObject({
       failure_category: 'network',
-      duration_ms: 400
+      duration_ms: 400,
     })
     expect(events[5]).toMatchObject({ duration_ms: 900 })
   })
@@ -239,7 +239,7 @@ describe('createSubscriptionCheckoutTelemetry', () => {
     const { track, stages } = recorder()
     const attempts = createSubscriptionCheckoutTelemetry({
       ui: 'embedded',
-      track
+      track,
     })
     const first = deferred<SubscriptionCommandResult>()
 
@@ -255,11 +255,11 @@ describe('createSubscriptionCheckoutTelemetry', () => {
     const { events, track, stages } = recorder()
     const attempts = createSubscriptionCheckoutTelemetry({
       ui: 'embedded',
-      track
+      track,
     })
 
     await expect(
-      attempts.run(ATTEMPT, () => Promise.reject(new Error('boom')))
+      attempts.run(ATTEMPT, () => Promise.reject(new Error('boom'))),
     ).rejects.toThrow('boom')
     await attempts.run(ATTEMPT, async () => SETTLED)
 
@@ -269,7 +269,7 @@ describe('createSubscriptionCheckoutTelemetry', () => {
       'failed',
       'intent',
       'started',
-      'succeeded'
+      'succeeded',
     ])
     expect(events[2]).toMatchObject({ failure_category: 'unknown' })
   })
@@ -277,11 +277,11 @@ describe('createSubscriptionCheckoutTelemetry', () => {
   it('returns the command result untouched', async () => {
     const attempts = createSubscriptionCheckoutTelemetry({
       ui: 'embedded',
-      track: recorder().track
+      track: recorder().track,
     })
 
     await expect(
-      attempts.run(ATTEMPT, async () => NETWORK_FAILURE)
+      attempts.run(ATTEMPT, async () => NETWORK_FAILURE),
     ).resolves.toBe(NETWORK_FAILURE)
   })
 })

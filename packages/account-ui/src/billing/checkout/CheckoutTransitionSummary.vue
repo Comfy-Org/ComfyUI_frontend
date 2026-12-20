@@ -47,7 +47,7 @@ const {
   heading = '',
   refillLabel,
   refillCredits,
-  note = ''
+  note = '',
 } = defineProps<{
   planName: string
   heroPrice: string

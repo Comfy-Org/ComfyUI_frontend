@@ -10,7 +10,7 @@ function opStatusBody(overrides: Partial<OpStatusBody> = {}): OpStatusBody {
     id: 'op-1',
     started_at: '2024-06-15T12:00:00.000Z',
     status: 'pending',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -18,7 +18,7 @@ const REDUCED_STATUSES = [
   'pending',
   'succeeded',
   'failed',
-  'reconciliation_needed'
+  'reconciliation_needed',
 ] as const satisfies readonly OpStatus['status'][]
 
 const AUTHENTICATION_STATES = [
@@ -26,7 +26,7 @@ const AUTHENTICATION_STATES = [
   'processing',
   'failed_retryable',
   'succeeded',
-  'reconciliation_needed'
+  'reconciliation_needed',
 ] as const satisfies readonly NonNullable<OpStatus['authentication_state']>[]
 
 const DECLINE_REASONS = [
@@ -38,7 +38,7 @@ const DECLINE_REASONS = [
   'authentication_failed',
   'processing_error',
   'payment_not_completed',
-  'generic'
+  'generic',
 ] as const satisfies readonly NonNullable<OpStatus['decline_reason']>[]
 
 expectTypeOf<OpStatus['status']>().toEqualTypeOf<
@@ -73,21 +73,21 @@ expectTypeOf<OpStatus['retryable']>().toEqualTypeOf<boolean | undefined>()
 describe('billing operation status contract', () => {
   it('accepts a status carrying only the required fields', () => {
     expect(zBillingOpStatusResponse.safeParse(opStatusBody())).toMatchObject({
-      success: true
+      success: true,
     })
   })
 
   it('requires a datetime start time, so a malformed one fails the whole poll', () => {
     expect(
       zBillingOpStatusResponse.safeParse(
-        opStatusBody({ started_at: 'not-a-date' })
-      ).success
+        opStatusBody({ started_at: 'not-a-date' }),
+      ).success,
     ).toBe(false)
   })
 
   it.for(REDUCED_STATUSES)('accepts the %s status', (status) => {
     expect(
-      zBillingOpStatusResponse.safeParse(opStatusBody({ status }))
+      zBillingOpStatusResponse.safeParse(opStatusBody({ status })),
     ).toMatchObject({ success: true })
   })
 
@@ -96,10 +96,10 @@ describe('billing operation status contract', () => {
     (authentication_state) => {
       expect(
         zBillingOpStatusResponse.safeParse(
-          opStatusBody({ authentication_state })
-        )
+          opStatusBody({ authentication_state }),
+        ),
       ).toMatchObject({ success: true })
-    }
+    },
   )
 
   it.for(DECLINE_REASONS)(
@@ -107,15 +107,15 @@ describe('billing operation status contract', () => {
     (decline_reason) => {
       expect(
         zBillingOpStatusResponse.safeParse(
-          opStatusBody({ status: 'failed', decline_reason })
-        )
+          opStatusBody({ status: 'failed', decline_reason }),
+        ),
       ).toMatchObject({ success: true })
-    }
+    },
   )
 
   it('leaves retryable absent by default, so a decline is not retryable unless the server says so', () => {
     const parsed = zBillingOpStatusResponse.safeParse(
-      opStatusBody({ status: 'failed' })
+      opStatusBody({ status: 'failed' }),
     )
 
     expect(parsed.success && parsed.data.retryable).toBeUndefined()

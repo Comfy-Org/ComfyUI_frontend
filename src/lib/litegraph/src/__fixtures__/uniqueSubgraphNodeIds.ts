@@ -1,6 +1,6 @@
 import {
   SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
+  SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
 import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
 
@@ -12,7 +12,7 @@ export const uniqueSubgraphNodeIds = {
     lastNodeId: 100,
     lastLinkId: 10,
     lastGroupId: 0,
-    lastRerouteId: 0
+    lastRerouteId: 0,
   },
   nodes: [
     {
@@ -23,7 +23,7 @@ export const uniqueSubgraphNodeIds = {
       flags: {},
       order: 0,
       mode: 0,
-      properties: { proxyWidgets: [['10', 'seed']] }
+      properties: { proxyWidgets: [['10', 'seed']] },
     },
     {
       id: 103,
@@ -33,8 +33,8 @@ export const uniqueSubgraphNodeIds = {
       flags: {},
       order: 1,
       mode: 0,
-      properties: { proxyWidgets: [['21', 'prompt']] }
-    }
+      properties: { proxyWidgets: [['21', 'prompt']] },
+    },
   ],
   definitions: {
     subgraphs: [
@@ -46,7 +46,7 @@ export const uniqueSubgraphNodeIds = {
           lastNodeId: 0,
           lastLinkId: 0,
           lastGroupId: 0,
-          lastRerouteId: 0
+          lastRerouteId: 0,
         },
         name: 'SubgraphA',
         config: {},
@@ -63,7 +63,7 @@ export const uniqueSubgraphNodeIds = {
             size: [100, 50],
             flags: {},
             order: 0,
-            mode: 0
+            mode: 0,
           },
           {
             id: 11,
@@ -72,7 +72,7 @@ export const uniqueSubgraphNodeIds = {
             size: [100, 50],
             flags: {},
             order: 1,
-            mode: 0
+            mode: 0,
           },
           {
             id: 12,
@@ -81,8 +81,8 @@ export const uniqueSubgraphNodeIds = {
             size: [100, 50],
             flags: {},
             order: 2,
-            mode: 0
-          }
+            mode: 0,
+          },
         ],
         links: [
           {
@@ -91,10 +91,10 @@ export const uniqueSubgraphNodeIds = {
             origin_slot: 0,
             target_id: 11,
             target_slot: 0,
-            type: 'number'
-          }
+            type: 'number',
+          },
         ],
-        groups: []
+        groups: [],
       },
       {
         id: '22222222-2222-4222-8222-222222222222',
@@ -104,7 +104,7 @@ export const uniqueSubgraphNodeIds = {
           lastNodeId: 0,
           lastLinkId: 0,
           lastGroupId: 0,
-          lastRerouteId: 0
+          lastRerouteId: 0,
         },
         name: 'SubgraphB',
         config: {},
@@ -121,7 +121,7 @@ export const uniqueSubgraphNodeIds = {
             size: [100, 50],
             flags: {},
             order: 0,
-            mode: 0
+            mode: 0,
           },
           {
             id: 21,
@@ -130,7 +130,7 @@ export const uniqueSubgraphNodeIds = {
             size: [100, 50],
             flags: {},
             order: 1,
-            mode: 0
+            mode: 0,
           },
           {
             id: 22,
@@ -139,8 +139,8 @@ export const uniqueSubgraphNodeIds = {
             size: [100, 50],
             flags: {},
             order: 2,
-            mode: 0
-          }
+            mode: 0,
+          },
         ],
         links: [
           {
@@ -149,11 +149,11 @@ export const uniqueSubgraphNodeIds = {
             origin_slot: 0,
             target_id: 22,
             target_slot: 0,
-            type: 'string'
-          }
+            type: 'string',
+          },
         ],
-        groups: []
-      }
-    ]
-  }
+        groups: [],
+      },
+    ],
+  },
 } as const satisfies SerialisableGraph

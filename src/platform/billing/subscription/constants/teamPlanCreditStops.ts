@@ -31,7 +31,7 @@ export const TEAM_PLAN_CREDIT_STOPS: readonly CreditStop[] = [
   { usd: 400, credits: 84_400, discountPercentYearly: 5 },
   { usd: 700, credits: 147_700, discountPercentYearly: 10 },
   { usd: 1_400, credits: 295_400, discountPercentYearly: 15 },
-  { usd: 2_500, credits: 527_500, discountPercentYearly: 20 }
+  { usd: 2_500, credits: 527_500, discountPercentYearly: 20 },
 ] as const
 
 export const DEFAULT_TEAM_PLAN_STOP_INDEX = 2

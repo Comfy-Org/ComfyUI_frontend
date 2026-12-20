@@ -1,7 +1,7 @@
 import type {
   CredentialOption,
   SecretProvider as SecretProviderSchema,
-  SecretResponse
+  SecretResponse,
 } from '@comfyorg/ingest-types'
 
 export type SecretMetadata = SecretResponse
@@ -34,7 +34,7 @@ export const SECRET_ERROR_CODES = [
   'DUPLICATE_NAME',
   'DUPLICATE_PROVIDER',
   'FORBIDDEN',
-  'NOT_FOUND'
+  'NOT_FOUND',
 ] as const
 
 export type SecretErrorCode = (typeof SECRET_ERROR_CODES)[number]

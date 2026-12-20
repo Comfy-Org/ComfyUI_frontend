@@ -3,25 +3,25 @@ import { brandIdentity } from './identity'
 import type { AccountUser } from './sessionContracts'
 
 export interface LazyIdentity<
-  TUser extends AccountUser
+  TUser extends AccountUser,
 > extends AccountIdentity<TUser> {
   activate: () => Promise<void>
   deactivate: () => void
 }
 
 export function createUnavailableIdentity<
-  TUser extends AccountUser
+  TUser extends AccountUser,
 >(): AccountIdentity<TUser> {
   return brandIdentity<TUser>({
     onUserChanged: (callback) => {
       callback(null)
       return () => undefined
-    }
+    },
   })
 }
 
 export function createLazyIdentity<TUser extends AccountUser>(
-  load: () => Promise<AccountIdentity<TUser>>
+  load: () => Promise<AccountIdentity<TUser>>,
 ): LazyIdentity<TUser> {
   const listeners = new Set<(user: TUser | null) => void>()
   let generation = 0
@@ -59,7 +59,7 @@ export function createLazyIdentity<TUser extends AccountUser>(
         } catch (deliverError) {
           console.warn(
             'lazyIdentity: a listener threw delivering signed-out after a load failure',
-            deliverError
+            deliverError,
           )
         } finally {
           reject(error)
@@ -92,9 +92,9 @@ export function createLazyIdentity<TUser extends AccountUser>(
         return () => {
           listeners.delete(listener)
         }
-      }
+      },
     }),
     activate,
-    deactivate
+    deactivate,
   }
 }

@@ -3,7 +3,7 @@ import {
   render,
   screen,
   waitFor,
-  within
+  within,
 } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -39,20 +39,20 @@ assert.exists(telemetry)
 
 vi.mock(import('@/composables/useCopyToClipboard'), () => ({
   useCopyToClipboard: vi.fn(() => ({
-    copyToClipboard: mockCopyToClipboard
-  }))
+    copyToClipboard: mockCopyToClipboard,
+  })),
 }))
 
 vi.mock(
   import('@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'),
   () => ({
-    isNodeOptionsOpen: mockIsNodeOptionsOpen
-  })
+    isNodeOptionsOpen: mockIsNodeOptionsOpen,
+  }),
 )
 
 function createTextareaWidget(
   value: string = 'default text',
-  options: IWidgetOptions = {}
+  options: IWidgetOptions = {},
 ) {
   return registerTestWidget({ value, name: 'test_textarea', options })
 }
@@ -61,7 +61,7 @@ function renderComponent(
   widgetId: WidgetId,
   modelValue: string | number | null,
   placeholder?: string,
-  onUpdateModelValue?: (...args: unknown[]) => void
+  onUpdateModelValue?: (...args: unknown[]) => void,
 ) {
   return render(WidgetTextarea, {
     props: {
@@ -70,20 +70,20 @@ function renderComponent(
       placeholder,
       ...(onUpdateModelValue
         ? { 'onUpdate:modelValue': onUpdateModelValue }
-        : {})
+        : {}),
     },
     global: {
       plugins: [i18n],
       mocks: {
-        $t: (msg: string) => msg
-      }
-    }
+        $t: (msg: string) => msg,
+      },
+    },
   })
 }
 
 async function setTextareaValueAndTrigger(
   value: string,
-  trigger: 'blur' | 'input' = 'blur'
+  trigger: 'blur' | 'input' = 'blur',
 ) {
   const textarea = screen.getByRole('textbox')
   await fireEvent.update(textarea, value)
@@ -185,7 +185,7 @@ describe('WidgetTextarea Value Binding', () => {
       const widget = createTextareaWidget('initial content')
       renderComponent(widget, 'initial content')
 
-      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
       expect(textarea.value).toBe('initial content')
     })
 
@@ -209,17 +209,17 @@ describe('WidgetTextarea Value Binding', () => {
   describe('Copy Button Behavior', () => {
     it.for([
       { state: 'editable', options: {} },
-      { state: 'read-only', options: { read_only: true } }
+      { state: 'read-only', options: { read_only: true } },
     ])('copies the text from the rail when $state', async ({ options }) => {
       renderComponent(createTextareaWidget('test value', options), 'test value')
 
       const actions = screen.getByRole('group', { name: 'g.actions' })
       await userEvent.click(
-        within(actions).getByRole('button', { name: 'g.copyToClipboard' })
+        within(actions).getByRole('button', { name: 'g.copyToClipboard' }),
       )
 
       expect(mockCopyToClipboard).toHaveBeenLastCalledWith('test value', {
-        toastOnSuccess: false
+        toastOnSuccess: false,
       })
     })
 
@@ -229,7 +229,7 @@ describe('WidgetTextarea Value Binding', () => {
       renderComponent(createTextareaWidget('test value'), 'test value')
 
       await user.click(
-        screen.getByRole('button', { name: 'g.copyToClipboard' })
+        screen.getByRole('button', { name: 'g.copyToClipboard' }),
       )
       await vi.advanceTimersByTimeAsync(0)
 
@@ -238,7 +238,7 @@ describe('WidgetTextarea Value Binding', () => {
       await vi.advanceTimersByTimeAsync(2000)
 
       expect(
-        screen.getByRole('button', { name: 'g.copyToClipboard' })
+        screen.getByRole('button', { name: 'g.copyToClipboard' }),
       ).toBeVisible()
     })
 
@@ -247,12 +247,12 @@ describe('WidgetTextarea Value Binding', () => {
       renderComponent(createTextareaWidget('test value'), 'test value')
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'g.copyToClipboard' })
+        screen.getByRole('button', { name: 'g.copyToClipboard' }),
       )
 
       expect(mockCopyToClipboard).toHaveBeenCalled()
       expect(
-        screen.queryByRole('button', { name: 'g.copied' })
+        screen.queryByRole('button', { name: 'g.copied' }),
       ).not.toBeInTheDocument()
     })
   })
@@ -261,7 +261,7 @@ describe('WidgetTextarea Value Binding', () => {
     it.for([
       { value: '', count: '0 chars' },
       { value: 'a', count: '1 char' },
-      { value: 'a'.repeat(6644), count: '6,644 chars' }
+      { value: 'a'.repeat(6644), count: '6,644 chars' },
     ])('shows "$count" in the rail', ({ value, count }) => {
       renderComponent(createTextareaWidget(value), value)
 
@@ -290,7 +290,7 @@ describe('WidgetTextarea Value Binding', () => {
         createTextareaWidget('abc'),
         'abc',
         undefined,
-        (value) => rerender({ modelValue: value })
+        (value) => rerender({ modelValue: value }),
       )
 
       await userEvent.type(screen.getByRole('textbox'), 'de')
@@ -304,7 +304,7 @@ describe('WidgetTextarea Value Binding', () => {
 
     it('omits the generic hover background class from the wrapper when read-only', () => {
       const widget = createTextareaWidget('locked value', {
-        read_only: true
+        read_only: true,
       })
       const { container } = renderComponent(widget, 'locked value')
 
@@ -368,7 +368,7 @@ describe('WidgetTextarea contextmenu', () => {
 
     const event = new MouseEvent('contextmenu', {
       bubbles: true,
-      cancelable: true
+      cancelable: true,
     })
     const preventDefaultSpy = vi.spyOn(event, 'preventDefault')
     const stopPropagationSpy = vi.spyOn(event, 'stopPropagation')
@@ -387,7 +387,7 @@ describe('WidgetTextarea contextmenu', () => {
 
     const event = new MouseEvent('contextmenu', {
       bubbles: true,
-      cancelable: true
+      cancelable: true,
     })
     const preventDefaultSpy = vi.spyOn(event, 'preventDefault')
     const stopPropagationSpy = vi.spyOn(event, 'stopPropagation')
@@ -401,7 +401,7 @@ describe('WidgetTextarea contextmenu', () => {
 
 describe('WidgetTextarea expand to editor', () => {
   function registerTextWidget(
-    init: { label?: string; options?: IWidgetOptions } = {}
+    init: { label?: string; options?: IWidgetOptions } = {},
   ) {
     return registerTestWidget({ value: 'a portrait', name: 'text', ...init })
   }
@@ -422,7 +422,7 @@ describe('WidgetTextarea expand to editor', () => {
 
   function renderWithDialogHost(
     id: WidgetId = registerTextWidget(),
-    { inSidePanel = false }: { inSidePanel?: boolean } = {}
+    { inSidePanel = false }: { inSidePanel?: boolean } = {},
   ) {
     const graph = createTestRootGraph()
     const node = new LGraphNode('CLIP Text Encode')
@@ -437,20 +437,20 @@ describe('WidgetTextarea expand to editor', () => {
         nodeId: node.id,
         nodeTitle: 'CLIP Text Encode',
         modelValue: 'a portrait',
-        'onUpdate:modelValue': onUpdateModelValue
+        'onUpdate:modelValue': onUpdateModelValue,
       },
       global: {
         plugins: [i18n],
         mocks: { $t: (msg: string) => msg },
-        provide: { [HideLayoutFieldKey]: inSidePanel }
-      }
+        provide: { [HideLayoutFieldKey]: inSidePanel },
+      },
     })
     return { node, onUpdateModelValue, view }
   }
 
   async function openEditor() {
     await userEvent.click(
-      screen.getByRole('button', { name: 'textEditor.expand' })
+      screen.getByRole('button', { name: 'textEditor.expand' }),
     )
     const dialog = await screen.findByRole('dialog')
     return { dialog, editor: within(dialog).getByRole('textbox') }
@@ -465,9 +465,9 @@ describe('WidgetTextarea expand to editor', () => {
     {
       state: 'read-only',
       register: () => registerTextWidget({ options: { read_only: true } }),
-      shown: true
+      shown: true,
     },
-    { state: 'linked', register: registerLinkedTextWidget, shown: false }
+    { state: 'linked', register: registerLinkedTextWidget, shown: false },
   ])('shows the expand button when $state: $shown', ({ register, shown }) => {
     renderWithDialogHost(register())
 
@@ -475,8 +475,8 @@ describe('WidgetTextarea expand to editor', () => {
 
     expect(
       Boolean(
-        within(actions).queryByRole('button', { name: 'textEditor.expand' })
-      )
+        within(actions).queryByRole('button', { name: 'textEditor.expand' }),
+      ),
     ).toBe(shown)
   })
 
@@ -493,7 +493,7 @@ describe('WidgetTextarea expand to editor', () => {
     beforeEach(() => {
       useRemoteConfigStore().acceptConfig(
         { 'prompt-editor-surface': 'control' },
-        true
+        true,
       )
     })
 
@@ -503,7 +503,7 @@ describe('WidgetTextarea expand to editor', () => {
 
     it.for([
       { context: 'app mode', inSidePanel: false, appMode: true },
-      { context: 'the side panel', inSidePanel: true, appMode: false }
+      { context: 'the side panel', inSidePanel: true, appMode: false },
     ])(
       'leaves the session out of the experiment in $context, where the panel could not open',
       async ({ inSidePanel, appMode }) => {
@@ -515,9 +515,9 @@ describe('WidgetTextarea expand to editor', () => {
         expect(telemetry.trackPromptEditorExposure).not.toHaveBeenCalled()
         expect(telemetry.trackPromptEditorOpened).toHaveBeenCalledWith({
           surface: 'dialog',
-          trigger: 'expand_button'
+          trigger: 'expand_button',
         })
-      }
+      },
     )
   })
 
@@ -525,7 +525,7 @@ describe('WidgetTextarea expand to editor', () => {
     beforeEach(() => {
       useRemoteConfigStore().acceptConfig(
         { 'prompt-editor-surface': 'panel' },
-        true
+        true,
       )
     })
 
@@ -537,14 +537,14 @@ describe('WidgetTextarea expand to editor', () => {
       const { node } = renderWithDialogHost()
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'textEditor.expand' })
+        screen.getByRole('button', { name: 'textEditor.expand' }),
       )
 
       expect(usePromptPanelStore().target?.node).toBe(node)
       expect(screen.queryByRole('dialog')).toBeNull()
       expect(telemetry.trackPromptEditorExposure).toHaveBeenCalledWith({
         variant: 'panel',
-        '$feature/prompt-editor-surface': 'panel'
+        '$feature/prompt-editor-surface': 'panel',
       })
     })
 
@@ -555,19 +555,19 @@ describe('WidgetTextarea expand to editor', () => {
       await openEditor()
 
       expect(telemetry.trackPromptEditorExposure).not.toHaveBeenCalledWith(
-        expect.objectContaining({ variant: 'panel' })
+        expect.objectContaining({ variant: 'panel' }),
       )
     })
 
     it.for([
       {
         state: 'app mode',
-        hidePanel: () => (useCanvasStore().linearMode = true)
+        hidePanel: () => (useCanvasStore().linearMode = true),
       },
       {
         state: 'focus mode',
-        hidePanel: () => (usePromptPanelStore().isPanelHidden = true)
-      }
+        hidePanel: () => (usePromptPanelStore().isPanelHidden = true),
+      },
     ])(
       'falls back to the dialog in $state without reporting exposure',
       async ({ hidePanel }) => {
@@ -578,7 +578,7 @@ describe('WidgetTextarea expand to editor', () => {
 
         expect(usePromptPanelStore().isActive).toBe(false)
         expect(telemetry.trackPromptEditorExposure).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('opens the dialog from the side panel, which also lists widgets of nodes inside subgraphs', async () => {
@@ -592,7 +592,7 @@ describe('WidgetTextarea expand to editor', () => {
 
   it.for([
     { label: undefined, title: 'text · CLIP Text Encode' },
-    { label: 'Prompt', title: 'Prompt · CLIP Text Encode' }
+    { label: 'Prompt', title: 'Prompt · CLIP Text Encode' },
   ])('opens a dialog titled "$title"', async ({ label, title }) => {
     renderWithDialogHost(registerTextWidget({ label }))
 
@@ -613,7 +613,7 @@ describe('WidgetTextarea expand to editor', () => {
 
   it('opens a read-only widget in a read-only editor', async () => {
     const { onUpdateModelValue } = renderWithDialogHost(
-      registerTextWidget({ options: { read_only: true } })
+      registerTextWidget({ options: { read_only: true } }),
     )
 
     const { editor } = await openEditor()

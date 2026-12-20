@@ -2,7 +2,7 @@ import type {
   AgentAdmissionError,
   AgentAnswerRequest,
   AgentAskResolvedData,
-  UploadImageResponse
+  UploadImageResponse,
 } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -33,25 +33,28 @@ import type {
   AgentMessages,
   AgentRunModePreference,
   AgentTurnAccepted,
-  TurnId
+  TurnId,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   zAgentAdmissionError,
   zAgentTurnAccepted,
   zAgentWsEvent,
-  toTurnId
+  toTurnId,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   AgentApiError,
   AgentResponseUnreadableError,
-  createAgentRestClient
+  createAgentRestClient,
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
-import { rememberAgentRequestFailure } from '@/workbench/extensions/agent/services/agent/agentRequestFailure'
+import {
+  rememberAgentRequestFailure,
+  rememberSendAckTiming,
+} from '@/workbench/extensions/agent/services/agent/agentRequestFailure'
 import type {
   AgentRestClient,
   DraftSnapshot,
   OpenTabsSnapshot,
-  PostMessageInput
+  PostMessageInput,
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type { AskUserResolution } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
@@ -64,7 +67,7 @@ import type {
   AgentEventSource,
   AgentSessionDeps,
   TurnOrigin,
-  WorkflowTurnContext
+  WorkflowTurnContext,
 } from './useAgentSession'
 import { useAgentSession } from './useAgentSession'
 
@@ -82,80 +85,80 @@ function fakeRest(overrides: Partial<AgentRestClient> = {}): AgentRestClient {
     postMessage: vi.fn(async (): Promise<AgentTurnAccepted> => ({
       thread_id: 'th-1',
       message_id: 'msg-1',
-      workflow_id: 'wf-1'
+      workflow_id: 'wf-1',
     })),
     getIdentity: vi.fn(async () => ({ userId: 'user-test' })),
     getMessages: vi.fn(async (): Promise<AgentMessages> => []),
     listThreads: vi.fn<AgentRestClient['listThreads']>(async () => ({
       status: 'complete',
-      threads: []
+      threads: [],
     })),
     getRunMode: vi.fn(async (): Promise<AgentRunModePreference> => ({
       mode: 'auto',
-      credit_limit: null
+      credit_limit: null,
     })),
     putRunMode: vi.fn(
       async (
-        preference: AgentRunModePreference
-      ): Promise<AgentRunModePreference> => preference
+        preference: AgentRunModePreference,
+      ): Promise<AgentRunModePreference> => preference,
     ),
     getModelFeatures: vi.fn(async () => ({
       ok: true as const,
       value: {
         schema: 1 as const,
         enabled: false,
-        selections: []
-      }
+        selections: [],
+      },
     })),
     putModelPreference: vi.fn(async ({ option_id }) => ({
       ok: true as const,
-      value: { selection: option_id }
+      value: { selection: option_id },
     })),
     putThreadModelSelection: vi.fn(async (_threadId, { option_id }) => ({
       ok: true as const,
-      value: { selection: option_id }
+      value: { selection: option_id },
     })),
     listCloudWorkflows: vi.fn(async () => ({
       entries: [],
-      complete: true
+      complete: true,
     })),
     getCloudWorkflow: vi.fn(async (workflowId: string) => ({
       id: workflowId,
       latest_version: 1,
       created_by: 'user-1',
       created_at: '2026-09-11T10:00:00Z',
-      updated_at: '2026-09-11T10:00:00Z'
+      updated_at: '2026-09-11T10:00:00Z',
     })),
     getWorkflowDraft: vi.fn(async () => ({})),
     getWorkflowContent: vi.fn(async () => ({})),
     getWorkflowSidebarFile: vi.fn(async (workflowId: string) => ({
-      path: `workflows/${workflowId}.json`
+      path: `workflows/${workflowId}.json`,
     })),
     cancelMessage: vi.fn(async (): Promise<AgentCancelAccepted> => ({
-      status: 'cancelling'
+      status: 'cancelling',
     })),
     answerAsk: vi.fn(async (): Promise<AgentAnswerAccepted> => ({
       status: 'answered',
-      selected: []
+      selected: [],
     })),
     deleteThread: vi.fn(async () => undefined),
     refreshCredential: vi.fn(async () => {}),
     uploadImage: vi.fn(async (): Promise<UploadImageResponse> => ({
       name: 'n',
       subfolder: '',
-      type: 'input'
-    }))
+      type: 'input',
+    })),
   }
   return { ...base, ...overrides }
 }
 
 function hangingGetMessages(
   _threadId: string,
-  options: { signal?: AbortSignal } = {}
+  options: { signal?: AbortSignal } = {},
 ): Promise<AgentMessages> {
   return new Promise((_, reject) => {
     options.signal?.addEventListener('abort', () =>
-      reject(options.signal?.reason)
+      reject(options.signal?.reason),
     )
   })
 }
@@ -168,12 +171,12 @@ function wireSend() {
     .mockImplementation(async () =>
       Response.json(
         { thread_id: 'th-1', message_id: 'msg-1', workflow_id: 'wf-1' },
-        { status: 202 }
-      )
+        { status: 202 },
+      ),
     )
   const session = useAgentSession({
     rest: createAgentRestClient(),
-    events: fakeEvents().source
+    events: fakeEvents().source,
   })
   session.start()
   return {
@@ -181,11 +184,11 @@ function wireSend() {
     postedBody: (): unknown => {
       const posted = fetchApi.mock.calls.filter(
         ([route, init]) =>
-          route.endsWith('/messages') && init?.method === 'POST'
+          route.endsWith('/messages') && init?.method === 'POST',
       )
       assert(posted.length === 1)
       return JSON.parse(String(posted[0][1]?.body))
-    }
+    },
   }
 }
 
@@ -204,18 +207,18 @@ function fakeEvents() {
       return () => {
         statusListener = undefined
       }
-    }
+    },
   }
   return {
     source,
     emit: (raw: unknown) => listener?.(raw),
-    status: (live: boolean) => statusListener?.(live)
+    status: (live: boolean) => statusListener?.(live),
   }
 }
 
 const pathFor = (
   origin: TurnOrigin | undefined,
-  activePath: string | undefined
+  activePath: string | undefined,
 ): string | undefined =>
   origin === null ? undefined : (origin?.tabPath ?? activePath)
 
@@ -223,17 +226,17 @@ const wire = (raw: unknown): unknown => zAgentWsEvent.parse(raw)
 const thinking = (id: string, delta: string) =>
   wire({
     type: 'agent_thinking',
-    data: { delta, message_id: id, thread_id: 'th-1' }
+    data: { delta, message_id: id, thread_id: 'th-1' },
   })
 const delta = (id: string, text: string) =>
   wire({
     type: 'agent_message_delta',
-    data: { delta: text, message_id: id, thread_id: 'th-1' }
+    data: { delta: text, message_id: id, thread_id: 'th-1' },
   })
 const done = (id: string) =>
   wire({
     type: 'agent_message_done',
-    data: { message_id: id, thread_id: 'th-1', usage: null }
+    data: { message_id: id, thread_id: 'th-1', usage: null },
   })
 const runApproval = (id: string, askId = 'turn-1:call-1') =>
   wire({
@@ -245,23 +248,23 @@ const runApproval = (id: string, askId = 'turn-1:call-1') =>
       kind: 'run_approval',
       context: {
         workflow_id: 'workflow-1',
-        workflow_name: 'Portrait workflow'
+        workflow_name: 'Portrait workflow',
       },
       prompt: 'Run it?',
       options: [
         { id: 'run', label: 'Run' },
-        { id: 'cancel', label: 'Cancel' }
+        { id: 'cancel', label: 'Cancel' },
       ],
       min_selections: 1,
       max_selections: 1,
-      allow_other: false
-    }
+      allow_other: false,
+    },
   })
 const askResolved = (
   id: string,
   askId = 'turn-1:call-1',
   selected: AgentAskResolvedData['selected'] = ['run'],
-  status: AgentAskResolvedData['status'] = 'answered'
+  status: AgentAskResolvedData['status'] = 'answered',
 ) =>
   wire({
     type: 'agent_ask_resolved',
@@ -270,8 +273,8 @@ const askResolved = (
       message_id: id,
       ask_id: askId,
       status,
-      selected
-    }
+      selected,
+    },
   })
 const PAST_ANSWER_RETRY_BACKOFF_MS = 5_000
 const PAST_HYDRATION_HANDOFF_MS = 30_001
@@ -288,12 +291,12 @@ function deleteApproval(id: string, askId = 'turn-1:call-1') {
       prompt: 'Delete these nodes?',
       options: [
         { id: 'delete', label: 'Delete' },
-        { id: 'keep', label: 'Keep' }
+        { id: 'keep', label: 'Keep' },
       ],
       min_selections: 1,
       max_selections: 1,
-      allow_other: false
-    }
+      allow_other: false,
+    },
   })
 }
 const askUser = (id: string, askId = 'turn-1:call-1', minSelections = 1) =>
@@ -307,22 +310,22 @@ const askUser = (id: string, askId = 'turn-1:call-1', minSelections = 1) =>
       prompt: 'Which models?',
       options: [
         { id: 'sdxl', label: 'SDXL', description: 'Fast' },
-        { id: 'flux', label: 'Flux' }
+        { id: 'flux', label: 'Flux' },
       ],
       min_selections: minSelections,
       max_selections: 2,
-      allow_other: true
-    }
+      allow_other: true,
+    },
   })
 const deltaIn = (threadId: string, id: string, text: string) =>
   wire({
     type: 'agent_message_delta',
-    data: { delta: text, message_id: id, thread_id: threadId }
+    data: { delta: text, message_id: id, thread_id: threadId },
   })
 const doneIn = (threadId: string, id: string) =>
   wire({
     type: 'agent_message_done',
-    data: { message_id: id, thread_id: threadId, usage: null }
+    data: { message_id: id, thread_id: threadId, usage: null },
   })
 
 function emitDeltaBurst(emit: (raw: unknown) => void, count: number): void {
@@ -335,7 +338,7 @@ const historyRow = (
   turnId: string,
   text: string,
   id: string = `row-${seq}`,
-  threadId = 'th-1'
+  threadId = 'th-1',
 ): AgentMessages[number] => ({
   id,
   thread_id: threadId,
@@ -343,7 +346,7 @@ const historyRow = (
   role,
   status: 'complete',
   turn_id: turnId,
-  content: { text }
+  content: { text },
 })
 
 type AgentAdmissionReason = AgentAdmissionError['error']['reason']
@@ -351,21 +354,21 @@ type AgentAdmissionReason = AgentAdmissionError['error']['reason']
 function admissionError(
   reason: AgentAdmissionReason,
   message: string,
-  retryAfterSeconds?: number
+  retryAfterSeconds?: number,
 ): AgentApiError {
   const serviceUnavailable = reason === 'funds_unavailable'
   const body = zAgentAdmissionError.parse({
     error: {
       message,
       type: serviceUnavailable ? 'SERVICE_UNAVAILABLE' : 'PAYMENT_REQUIRED',
-      reason
-    }
+      reason,
+    },
   })
   return new AgentApiError(
     message,
     serviceUnavailable ? 503 : 402,
     body,
-    retryAfterSeconds
+    retryAfterSeconds,
   )
 }
 
@@ -376,7 +379,7 @@ const capMessage = (index: number) => `cap-message-${index}`
 
 async function armStoppedCapMailboxes(
   conversation: ReturnType<typeof useAgentConversationStore>,
-  count: number
+  count: number,
 ): Promise<SettleCapMailbox[]> {
   const settles: SettleCapMailbox[] = []
   for (let index = 0; index < count; index++) {
@@ -387,8 +390,8 @@ async function armStoppedCapMailboxes(
         () =>
           new Promise<AgentMessages>((resolve) => {
             resolveHistory = resolve
-          })
-      )
+          }),
+      ),
     })
     const { source, emit } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -411,7 +414,7 @@ async function settleCapMailboxes(settles: SettleCapMailbox[]): Promise<void> {
 
 async function restoredTurnStaysStreaming(
   conversation: ReturnType<typeof useAgentConversationStore>,
-  index: number
+  index: number,
 ): Promise<boolean> {
   const thread = capThread(index)
   conversation.setThreadId(thread)
@@ -420,7 +423,7 @@ async function restoredTurnStaysStreaming(
       getMessages: vi.fn(async (): Promise<AgentMessages> => [
         {
           ...historyRow(1, 'user', `cap-turn-${index}`, 'go'),
-          thread_id: thread
+          thread_id: thread,
         },
         {
           ...historyRow(
@@ -428,15 +431,15 @@ async function restoredTurnStaysStreaming(
             'assistant',
             `cap-turn-${index}`,
             '',
-            capMessage(index)
+            capMessage(index),
           ),
           thread_id: thread,
           content: {},
-          status: 'streaming'
-        }
-      ])
+          status: 'streaming',
+        },
+      ]),
     }),
-    events: fakeEvents().source
+    events: fakeEvents().source,
   })
   successor.start()
   await vi.advanceTimersByTimeAsync(0)
@@ -470,7 +473,7 @@ describe('useAgentSession (v1 composition root)', () => {
         '[Use the saved skill /portrait](skill://portrait?description=Original)',
       duringTurn: ({ emit }) => emitDeltaBurst(emit, 3),
       firstEndEvent: done('msg-1'),
-      listings: 2
+      listings: 2,
     },
     {
       kind: 'load_skill',
@@ -484,14 +487,14 @@ describe('useAgentSession (v1 composition root)', () => {
               tool_name: 'load_skill',
               status: 'running',
               message_id: 'msg-1',
-              thread_id: 'th-1'
-            }
-          })
+              thread_id: 'th-1',
+            },
+          }),
         )
         emitDeltaBurst(emit, 3)
       },
       firstEndEvent: done('msg-1'),
-      listings: 2
+      listings: 2,
     },
     {
       kind: 'cancelled',
@@ -502,7 +505,7 @@ describe('useAgentSession (v1 composition root)', () => {
         await session.stopTurn()
       },
       firstEndEvent: done('msg-1'),
-      listings: 2
+      listings: 2,
     },
     {
       kind: 'errored',
@@ -511,9 +514,9 @@ describe('useAgentSession (v1 composition root)', () => {
       duringTurn: ({ emit }) => emitDeltaBurst(emit, 3),
       firstEndEvent: {
         type: 'agent_message_done',
-        data: { message_id: 'msg-1' }
+        data: { message_id: 'msg-1' },
       },
-      listings: 2
+      listings: 2,
     },
     {
       kind: 'backgrounded',
@@ -524,15 +527,15 @@ describe('useAgentSession (v1 composition root)', () => {
         session.newChat()
       },
       firstEndEvent: done('msg-1'),
-      listings: 2
+      listings: 2,
     },
     {
       kind: 'unrelated',
       content: 'ordinary text',
       duringTurn: ({ emit }) => emitDeltaBurst(emit, 3),
       firstEndEvent: done('msg-1'),
-      listings: 1
-    }
+      listings: 1,
+    },
   ])(
     'lists saved skills $listings times in all around a live $kind turn, ignoring a duplicate end event',
     async ({ content, duringTurn, firstEndEvent, listings }) => {
@@ -553,7 +556,7 @@ describe('useAgentSession (v1 composition root)', () => {
       await Promise.resolve()
       expect(listSkillPacks).toHaveBeenCalledTimes(listings)
       session.stop()
-    }
+    },
   )
 
   it('refreshes a referenced turn recovered as failed only once', async () => {
@@ -568,9 +571,9 @@ describe('useAgentSession (v1 composition root)', () => {
         historyRow(1, 'user', 'msg-1', text),
         {
           ...historyRow(2, 'assistant', 'msg-1', '', 'msg-1'),
-          status: 'error'
-        }
-      ])
+          status: 'error',
+        },
+      ]),
     })
     const { source, status } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -596,8 +599,8 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(() =>
       useAgentSession({
         rest: fakeRest(),
-        events: fakeEvents().source
-      })
+        events: fakeEvents().source,
+      }),
     ).not.toThrow()
   })
 
@@ -613,7 +616,7 @@ describe('useAgentSession (v1 composition root)', () => {
       content: 'make me a cat',
       workflowReferences: [],
       selection: undefined,
-      attachments: undefined
+      attachments: undefined,
     })
     expect(session.threadId.value).toBe('th-1')
 
@@ -626,7 +629,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const assistant = session.entries.value[1]
     expect(assistant).toMatchObject({
       role: 'assistant',
-      streaming: false
+      streaming: false,
     })
     expect(session.isStreaming.value).toBe(false)
   })
@@ -637,7 +640,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const session = useAgentSession({
       rest: fakeRest(),
       events: source,
-      onThreadStarted
+      onThreadStarted,
     })
     session.start()
 
@@ -648,7 +651,7 @@ describe('useAgentSession (v1 composition root)', () => {
     await session.sendMessage('second')
     expect(onThreadStarted.mock.calls).toEqual([
       ['first_open'],
-      ['new_chat_button']
+      ['new_chat_button'],
     ])
   })
 
@@ -668,8 +671,8 @@ describe('useAgentSession (v1 composition root)', () => {
         status: 'success',
         duration_ms: 900,
         thread_id: 'th-1',
-        message_id: 'msg-1'
-      }
+        message_id: 'msg-1',
+      },
     })
 
     emit(restartSucceeded)
@@ -701,7 +704,7 @@ describe('useAgentSession (v1 composition root)', () => {
         onThreadActivated: (id) => {
           activeThreadId = id
         },
-        workflow: { current: () => undefined, adopted: vi.fn(), restored }
+        workflow: { current: () => undefined, adopted: vi.fn(), restored },
       })
       session.start()
       await session.sendMessage('First chat')
@@ -724,10 +727,10 @@ describe('useAgentSession (v1 composition root)', () => {
             ? null
             : outcome === 'newer-chat'
               ? 'th-newer'
-              : 'th-1'
+              : 'th-1',
       )
       session.stop()
-    }
+    },
   )
 
   it.for(['loads', 'fails'])(
@@ -740,17 +743,17 @@ describe('useAgentSession (v1 composition root)', () => {
               answer = (loaded) =>
                 loaded ? resolve([]) : reject(new Error('unavailable'))
             })
-          : Promise.resolve([])
+          : Promise.resolve([]),
       )
       const session = useAgentSession({
         rest: fakeRest({ getMessages }),
-        events: fakeEvents().source
+        events: fakeEvents().source,
       })
       session.start()
       await session.sendMessage('First chat')
 
       const opening = session.loadThread('th-next', () => true, {
-        keepOpenChatUntilLoaded: true
+        keepOpenChatUntilLoaded: true,
       })
       expect(session.threadId.value).toBe('th-1')
       expect(session.isTranscriptReady.value).toBe(true)
@@ -759,15 +762,15 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(await opening).toBe(outcome === 'loads')
       expect(session.threadId.value).toBe(
-        outcome === 'loads' ? 'th-next' : 'th-1'
+        outcome === 'loads' ? 'th-next' : 'th-1',
       )
       expect(session.notices.value).toEqual([])
       session.stop()
-    }
+    },
   )
 
   function keptOpenSession(
-    restored: (isCurrent: () => boolean) => Promise<boolean> | boolean
+    restored: (isCurrent: () => boolean) => Promise<boolean> | boolean,
   ) {
     const onThreadActivated = vi.fn()
     const session = useAgentSession({
@@ -777,8 +780,8 @@ describe('useAgentSession (v1 composition root)', () => {
       workflow: {
         current: () => undefined,
         adopted: vi.fn(),
-        restored: (_workflowId, isCurrent) => restored(isCurrent)
-      }
+        restored: (_workflowId, isCurrent) => restored(isCurrent),
+      },
     })
     session.start()
     return { session, onThreadActivated }
@@ -790,25 +793,25 @@ describe('useAgentSession (v1 composition root)', () => {
       restore: 'throws',
       restored: (): boolean => {
         throw new Error('restore failed')
-      }
-    }
+      },
+    },
   ])(
     'reports a kept-open switch whose workflow restore $restore as failed, without activating it',
     async ({ restored }) => {
       const { session, onThreadActivated } = keptOpenSession(restored)
 
       const opened = await session.loadThread('th-next', () => true, {
-        keepOpenChatUntilLoaded: true
+        keepOpenChatUntilLoaded: true,
       })
 
       expect(opened).toBe(false)
       expect(onThreadActivated).not.toHaveBeenCalledWith('th-next')
       expect(
-        localStorage.getItem(StorageKeys.agentThread('personal'))
+        localStorage.getItem(StorageKeys.agentThread('personal')),
       ).toBeNull()
       expect(session.notices.value).toEqual([])
       session.stop()
-    }
+    },
   )
 
   it('finishes, but no longer navigates for, a kept-open switch the user moved on from', async () => {
@@ -823,7 +826,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const opened = await session.loadThread(
       'th-next',
       () => navigationCurrent,
-      { keepOpenChatUntilLoaded: true }
+      { keepOpenChatUntilLoaded: true },
     )
 
     expect(restoreWasCurrent).toBe(false)
@@ -831,7 +834,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(session.threadId.value).toBe('th-next')
     expect(onThreadActivated).toHaveBeenLastCalledWith('th-next')
     expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-      'th-next'
+      'th-next',
     )
     session.stop()
   })
@@ -859,12 +862,12 @@ describe('useAgentSession (v1 composition root)', () => {
     const postMessage = vi
       .fn<AgentRestClient['postMessage']>()
       .mockRejectedValueOnce(
-        new AgentApiError('Server failed before accepting', 500, undefined)
+        new AgentApiError('Server failed before accepting', 500, undefined),
       )
       .mockResolvedValueOnce({ thread_id: 'th-9', message_id: 'msg-2' })
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -875,16 +878,16 @@ describe('useAgentSession (v1 composition root)', () => {
         undefined,
         undefined,
         undefined,
-        'cm-failed'
-      )
+        'cm-failed',
+      ),
     ).toBe(false)
     expect(session.entries.value).toContainEqual(
       expect.objectContaining({
         id: 'cm-failed',
         role: 'user',
         text: 'Failed first message',
-        pending: expect.objectContaining({ status: 'failed' })
-      })
+        pending: expect.objectContaining({ status: 'failed' }),
+      }),
     )
 
     expect(
@@ -894,8 +897,8 @@ describe('useAgentSession (v1 composition root)', () => {
         undefined,
         undefined,
         undefined,
-        'cm-accepted'
-      )
+        'cm-accepted',
+      ),
     ).toBe(true)
     expect(session.threadId.value).toBe('th-9')
     expect(session.entries.value).toMatchObject([
@@ -903,10 +906,10 @@ describe('useAgentSession (v1 composition root)', () => {
         id: 'cm-failed',
         role: 'user',
         text: 'Failed first message',
-        pending: { status: 'failed' }
+        pending: { status: 'failed' },
       },
       { id: 'msg-2', role: 'user', text: 'Accepted second message' },
-      { id: 'msg-2', role: 'assistant' }
+      { id: 'msg-2', role: 'assistant' },
     ])
   })
 
@@ -918,7 +921,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const postMessage = vi
       .fn<AgentRestClient['postMessage']>()
       .mockRejectedValueOnce(
-        new AgentApiError('Server failed before accepting', 500, undefined)
+        new AgentApiError('Server failed before accepting', 500, undefined),
       )
       .mockImplementationOnce(() => secondPost)
     const getMessages = vi
@@ -931,7 +934,7 @@ describe('useAgentSession (v1 composition root)', () => {
           seq: 1,
           role: 'user',
           status: 'complete',
-          content: { text: 'Accepted offscreen' }
+          content: { text: 'Accepted offscreen' },
         },
         {
           id: 'a-2',
@@ -940,12 +943,12 @@ describe('useAgentSession (v1 composition root)', () => {
           seq: 2,
           role: 'assistant',
           status: 'complete',
-          content: { text: 'Done' }
-        }
+          content: { text: 'Done' },
+        },
       ])
     const session = useAgentSession({
       rest: fakeRest({ postMessage, getMessages }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -956,8 +959,8 @@ describe('useAgentSession (v1 composition root)', () => {
         undefined,
         undefined,
         undefined,
-        'cm-failed-bg'
-      )
+        'cm-failed-bg',
+      ),
     ).toBe(false)
 
     const inFlight = session.sendMessage(
@@ -966,7 +969,7 @@ describe('useAgentSession (v1 composition root)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-accepted-bg'
+      'cm-accepted-bg',
     )
     session.newChat()
     resolveSecond({ thread_id: 'th-bg-adopted', message_id: 'msg-2' })
@@ -978,10 +981,10 @@ describe('useAgentSession (v1 composition root)', () => {
         id: 'cm-failed-bg',
         role: 'user',
         text: 'Failed first offscreen',
-        pending: { status: 'failed' }
+        pending: { status: 'failed' },
       },
       { id: 'msg-2', role: 'user', text: 'Accepted offscreen' },
-      { id: 'msg-2', role: 'assistant' }
+      { id: 'msg-2', role: 'assistant' },
     ])
   })
 
@@ -1030,7 +1033,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const conversation = useAgentConversationStore()
     const session = useAgentSession({
       rest: fakeRest(),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
     conversation.startTurn('turn-live' as TurnId)
@@ -1050,9 +1053,9 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
           content: {},
-          status: 'streaming'
-        }
-      ])
+          status: 'streaming',
+        },
+      ]),
     })
 
     const minimized = useAgentSession({ rest, events: fakeEvents().source })
@@ -1079,15 +1082,15 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
           content: {},
-          status: 'streaming'
-        }
+          status: 'streaming',
+        },
       ])
       .mockImplementationOnce(hangingGetMessages)
       .mockImplementationOnce(
         () =>
           new Promise<AgentMessages>((_resolve, reject) => {
             rejectSettledRead = reject
-          })
+          }),
       )
       .mockRejectedValue(readFailure)
     const conversation = useAgentConversationStore()
@@ -1095,7 +1098,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ getMessages }),
-      events: source
+      events: source,
     })
     session.start()
     await vi.waitFor(() => expect(getMessages).toHaveBeenCalledTimes(2))
@@ -1110,9 +1113,9 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           type: 'thinking',
           text: 'live after reload',
-          state: 'done'
-        }
-      ]
+          state: 'done',
+        },
+      ],
     })
     await vi.waitFor(() => expect(getMessages).toHaveBeenCalledTimes(3))
     assert.exists(rejectSettledRead)
@@ -1128,7 +1131,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(reportError).toHaveBeenCalledTimes(1)
     expect(reportError).toHaveBeenCalledWith(readFailure, {
       surface: 'agent',
-      errorType: 'failure_recovering_agent_turn'
+      errorType: 'failure_recovering_agent_turn',
     })
     expect(session.entries.value.at(-1)).toMatchObject({
       role: 'assistant',
@@ -1136,17 +1139,17 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           type: 'thinking',
           text: 'live after reload',
-          state: 'done'
-        }
-      ]
+          state: 'done',
+        },
+      ],
     })
 
     conversation.reconcileSettledTurn(
       { threadId: 'th-1', messageId: toTurnId('msg-1') },
-      [{ type: 'text', text: 'a later read', state: 'done' }]
+      [{ type: 'text', text: 'a later read', state: 'done' }],
     )
     expect(session.entries.value.at(-1)).toMatchObject({
-      parts: [{ type: 'thinking', text: 'live after reload' }]
+      parts: [{ type: 'thinking', text: 'live after reload' }],
     })
   })
 
@@ -1159,8 +1162,8 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
           content: {},
-          status: 'streaming'
-        }
+          status: 'streaming',
+        },
       ])
       .mockImplementationOnce(hangingGetMessages)
       .mockRejectedValue(refused)
@@ -1169,7 +1172,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ getMessages }),
-      events: source
+      events: source,
     })
     session.start()
     await vi.waitFor(() => expect(getMessages).toHaveBeenCalledTimes(2))
@@ -1187,7 +1190,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(reportError).toHaveBeenCalledTimes(1)
     expect(reportError).toHaveBeenCalledWith(refused, {
       surface: 'agent',
-      errorType: 'failure_recovering_agent_turn'
+      errorType: 'failure_recovering_agent_turn',
     })
   })
 
@@ -1200,22 +1203,22 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
           content: {},
-          status: 'streaming'
-        }
+          status: 'streaming',
+        },
       ])
       .mockImplementationOnce(hangingGetMessages)
       .mockImplementation(
         () =>
           new Promise<AgentMessages>((_resolve, reject) => {
             setTimeout(() => reject(slowFailure), 25_000)
-          })
+          }),
       )
     const conversation = useAgentConversationStore()
     conversation.setThreadId('th-1')
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ getMessages }),
-      events: source
+      events: source,
     })
     session.start()
     await vi.waitFor(() => expect(getMessages).toHaveBeenCalledTimes(2))
@@ -1232,7 +1235,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(reportError).toHaveBeenCalledTimes(1)
     expect(reportError).toHaveBeenCalledWith(slowFailure, {
       surface: 'agent',
-      errorType: 'failure_recovering_agent_turn'
+      errorType: 'failure_recovering_agent_turn',
     })
   })
 
@@ -1244,12 +1247,12 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
           content: {},
-          status: 'streaming'
-        }
+          status: 'streaming',
+        },
       ])
       .mockImplementationOnce(hangingGetMessages)
       .mockRejectedValueOnce(
-        new AgentApiError('history unavailable', 503, undefined)
+        new AgentApiError('history unavailable', 503, undefined),
       )
       .mockResolvedValueOnce([
         historyRow(1, 'user', 'turn-1', 'add an audio output node'),
@@ -1257,16 +1260,16 @@ describe('useAgentSession (v1 composition root)', () => {
           ...historyRow(2, 'assistant', 'turn-1', 'Added it.', 'msg-1'),
           content: {
             text: 'Added it.',
-            thinking: [{ text: 'before the reload' }]
-          }
-        }
+            thinking: [{ text: 'before the reload' }],
+          },
+        },
       ])
     const conversation = useAgentConversationStore()
     conversation.setThreadId('th-1')
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ getMessages }),
-      events: source
+      events: source,
     })
     session.start()
     await vi.waitFor(() => expect(getMessages).toHaveBeenCalledTimes(2))
@@ -1278,9 +1281,9 @@ describe('useAgentSession (v1 composition root)', () => {
       () =>
         expect(session.entries.value.at(-1)).toMatchObject({
           role: 'assistant',
-          parts: [{ type: 'thinking', text: 'before the reload' }, {}]
+          parts: [{ type: 'thinking', text: 'before the reload' }, {}],
         }),
-      { timeout: 5000 }
+      { timeout: 5000 },
     )
     expect(reportError).not.toHaveBeenCalled()
   })
@@ -1289,18 +1292,18 @@ describe('useAgentSession (v1 composition root)', () => {
     const streamingRow = {
       ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
       content: {},
-      status: 'streaming' as const
+      status: 'streaming' as const,
     }
     const getMessages = vi
       .fn<AgentRestClient['getMessages']>()
       .mockResolvedValueOnce([
         historyRow(1, 'user', 'turn-1', 'add an audio output node'),
-        streamingRow
+        streamingRow,
       ])
       .mockImplementationOnce(hangingGetMessages)
       .mockResolvedValueOnce([
         historyRow(1, 'user', 'turn-1', 'add an audio output node'),
-        streamingRow
+        streamingRow,
       ])
       .mockResolvedValueOnce([
         historyRow(1, 'user', 'turn-1', 'add an audio output node'),
@@ -1308,16 +1311,16 @@ describe('useAgentSession (v1 composition root)', () => {
           ...historyRow(2, 'assistant', 'turn-1', 'Added it.', 'msg-1'),
           content: {
             text: 'Added it.',
-            thinking: [{ text: 'before the reload' }]
-          }
-        }
+            thinking: [{ text: 'before the reload' }],
+          },
+        },
       ])
     const conversation = useAgentConversationStore()
     conversation.setThreadId('th-1')
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ getMessages }),
-      events: source
+      events: source,
     })
     session.start()
     await vi.waitFor(() => expect(getMessages).toHaveBeenCalledTimes(2))
@@ -1331,12 +1334,12 @@ describe('useAgentSession (v1 composition root)', () => {
         expect(
           last?.role === 'assistant'
             ? last.parts.flatMap((part) =>
-                part.type === 'thinking' ? [part.text] : []
+                part.type === 'thinking' ? [part.text] : [],
               )
-            : []
+            : [],
         ).toContain('before the reload')
       },
-      { timeout: 5000 }
+      { timeout: 5000 },
     )
   })
 
@@ -1346,8 +1349,8 @@ describe('useAgentSession (v1 composition root)', () => {
       {
         ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
         content: {},
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ]
     const finished: AgentMessages = [
       historyRow(1, 'user', 'turn-1', 'add an audio output node'),
@@ -1355,9 +1358,9 @@ describe('useAgentSession (v1 composition root)', () => {
         ...historyRow(2, 'assistant', 'turn-1', 'Added it.', 'msg-1'),
         content: {
           text: 'Added it.',
-          thinking: [{ text: 'before the reload' }]
-        }
-      }
+          thinking: [{ text: 'before the reload' }],
+        },
+      },
     ]
     let settleRead: ((history: AgentMessages) => void) | undefined
     const getMessages = vi
@@ -1368,7 +1371,7 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentMessages>((resolve) => {
             settleRead = resolve
-          })
+          }),
       )
       .mockResolvedValueOnce(restored)
       .mockResolvedValue(finished)
@@ -1377,7 +1380,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ getMessages }),
-      events: source
+      events: source,
     })
     session.start()
     await vi.waitFor(() => expect(getMessages).toHaveBeenCalledTimes(2))
@@ -1394,7 +1397,7 @@ describe('useAgentSession (v1 composition root)', () => {
     settleRead(finished)
 
     await vi.waitFor(() => expect(session.isStreaming.value).toBe(false), {
-      timeout: 2000
+      timeout: 2000,
     })
     expect(conversation.activeTurnId).toBeNull()
   })
@@ -1414,9 +1417,9 @@ describe('useAgentSession (v1 composition root)', () => {
             error: 'a turn is already in progress for this thread',
             type: 'TURN_IN_PROGRESS',
             active_message_id: 'msg-2',
-            turn_id: 'turn-2'
-          }
-        )
+            turn_id: 'turn-2',
+          },
+        ),
       )
     const rest = fakeRest({
       postMessage,
@@ -1427,9 +1430,9 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           ...historyRow(4, 'assistant', 'turn-2', '', 'msg-2'),
           content: {},
-          status: 'streaming'
-        }
-      ])
+          status: 'streaming',
+        },
+      ]),
     })
     const { source, emit } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -1438,7 +1441,7 @@ describe('useAgentSession (v1 composition root)', () => {
     await session.sendMessage('add an audio output node')
     emit({
       type: 'agent_message_done',
-      data: { message_id: 'msg-1', thread_id: 'th-1' }
+      data: { message_id: 'msg-1', thread_id: 'th-1' },
     })
     expect(session.isStreaming.value).toBe(false)
 
@@ -1454,14 +1457,14 @@ describe('useAgentSession (v1 composition root)', () => {
         failure: {
           kind: 'turn_in_progress',
           message:
-            'This chat still has a response running. Wait for it to finish, or stop it, then send again.'
-        }
-      }
+            'This chat still has a response running. Wait for it to finish, or stop it, then send again.',
+        },
+      },
     })
     expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
       surface: 'agent',
       errorType: 'agent_send_message_failed',
-      tags: expect.objectContaining({ status: 409, reattached: true })
+      tags: expect.objectContaining({ status: 409, reattached: true }),
     })
   })
 
@@ -1473,7 +1476,7 @@ describe('useAgentSession (v1 composition root)', () => {
         .fn<
           (
             threadId: string,
-            req: PostMessageInput
+            req: PostMessageInput,
           ) => Promise<AgentTurnAccepted>
         >()
         .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
@@ -1482,20 +1485,20 @@ describe('useAgentSession (v1 composition root)', () => {
             error: 'turn in progress',
             type: 'TURN_IN_PROGRESS',
             active_message_id: 'msg-2',
-            turn_id: 'turn-2'
-          })
+            turn_id: 'turn-2',
+          }),
         )
         .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-3' })
       const getMessages = vi.fn(
         () =>
           new Promise<AgentMessages>((resolve) => {
             resolveHistory = resolve
-          })
+          }),
       )
       const { source, emit } = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({ postMessage, getMessages }),
-        events: source
+        events: source,
       })
       session.start()
       await session.sendMessage('first')
@@ -1512,14 +1515,14 @@ describe('useAgentSession (v1 composition root)', () => {
           status: 'failed',
           failure: {
             kind: 'turn_in_progress',
-            message: 'A reply was still running in this chat.'
-          }
-        }
+            message: 'A reply was still running in this chat.',
+          },
+        },
       })
       expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
         surface: 'agent',
         errorType: 'agent_send_message_failed',
-        tags: expect.objectContaining({ status: 409, reattached: false })
+        tags: expect.objectContaining({ status: 409, reattached: false }),
       })
       await session.sendMessage('newer')
 
@@ -1528,8 +1531,8 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           ...historyRow(2, 'assistant', 'turn-2', '', 'msg-2'),
           content: {},
-          status: 'streaming'
-        }
+          status: 'streaming',
+        },
       ])
       await Promise.resolve()
 
@@ -1537,7 +1540,7 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(
         session.entries.value
           .filter((entry) => entry.role === 'user')
-          .map((entry) => entry.text)
+          .map((entry) => entry.text),
       ).toEqual(['first', 'newer', 'refused'])
     } finally {
       vi.useRealTimers()
@@ -1554,18 +1557,18 @@ describe('useAgentSession (v1 composition root)', () => {
         new AgentApiError('turn in progress', 409, {
           error: 'turn in progress',
           type: 'TURN_IN_PROGRESS',
-          active_message_id: 'msg-2'
-        })
+          active_message_id: 'msg-2',
+        }),
       )
     const getMessages = vi.fn(async (): Promise<AgentMessages> => {
       throw new AgentApiError('thread not found', 404, {
-        error: 'thread not found'
+        error: 'thread not found',
       })
     })
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ postMessage, getMessages }),
-      events: source
+      events: source,
     })
     session.start()
     await session.sendMessage('first')
@@ -1574,7 +1577,7 @@ describe('useAgentSession (v1 composition root)', () => {
     await session.sendMessage('refused')
 
     expect(
-      session.entries.value.filter((entry) => entry.role === 'user')
+      session.entries.value.filter((entry) => entry.role === 'user'),
     ).not.toContainEqual(expect.objectContaining({ text: 'refused' }))
   })
 
@@ -1585,7 +1588,7 @@ describe('useAgentSession (v1 composition root)', () => {
       >()
       .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
       .mockRejectedValue(
-        new AgentApiError('conflict', 409, { error: 'conflict' })
+        new AgentApiError('conflict', 409, { error: 'conflict' }),
       )
     const rest = fakeRest({ postMessage })
     const { source, emit } = fakeEvents()
@@ -1595,7 +1598,7 @@ describe('useAgentSession (v1 composition root)', () => {
     await session.sendMessage('make a cat')
     emit({
       type: 'agent_message_done',
-      data: { message_id: 'msg-1', thread_id: 'th-1' }
+      data: { message_id: 'msg-1', thread_id: 'th-1' },
     })
 
     await session.sendMessage('make it orange')
@@ -1609,9 +1612,9 @@ describe('useAgentSession (v1 composition root)', () => {
         status: 'failed',
         failure: {
           kind: 'request',
-          message: 'Message failed to send: conflict'
-        }
-      }
+          message: 'Message failed to send: conflict',
+        },
+      },
     })
   })
 
@@ -1623,8 +1626,8 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentMessages>((resolve) => {
             deliverHistory = resolve
-          })
-      )
+          }),
+      ),
     })
 
     const minimized = useAgentSession({ rest, events: fakeEvents().source })
@@ -1644,14 +1647,14 @@ describe('useAgentSession (v1 composition root)', () => {
       {
         ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
         content: {},
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ])
 
     await vi.waitFor(() =>
       expect(conversation.messages.map((message) => message.id)).toEqual([
-        'turn-1'
-      ])
+        'turn-1',
+      ]),
     )
     expect(reopened.isStreaming.value).toBe(false)
     expect(conversation.activeTurnId).toBeNull()
@@ -1691,7 +1694,7 @@ describe('useAgentSession (v1 composition root)', () => {
     emit(done('msg-1'))
 
     expect(conversation.liveTurns()).toEqual([
-      { threadId: 'th-1', messageId: 'msg-2' }
+      { threadId: 'th-1', messageId: 'msg-2' },
     ])
   })
 
@@ -1703,8 +1706,8 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentMessages>((resolve) => {
             deliverHistory = resolve
-          })
-      )
+          }),
+      ),
     })
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
@@ -1715,8 +1718,8 @@ describe('useAgentSession (v1 composition root)', () => {
         adopted: () => undefined,
         activeTab: () => {
           throw new Error('panel was torn down')
-        }
-      }
+        },
+      },
     })
     conversation.setThreadId('th-1')
     session.start()
@@ -1728,9 +1731,9 @@ describe('useAgentSession (v1 composition root)', () => {
         data: {
           thread_id: 'th-1',
           message_id: 'msg-1',
-          workflow_id: 'wf-1'
-        }
-      })
+          workflow_id: 'wf-1',
+        },
+      }),
     )
     emit(done('msg-1'))
     assert(deliverHistory !== undefined)
@@ -1739,8 +1742,8 @@ describe('useAgentSession (v1 composition root)', () => {
       {
         ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
         content: {},
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ])
 
     await vi.waitFor(() => expect(conversation.activeTurnId).toBeNull())
@@ -1750,12 +1753,12 @@ describe('useAgentSession (v1 composition root)', () => {
         .mocked(reportError)
         .mock.calls.filter(
           ([, metadata]) =>
-            metadata.errorType === 'agent_hydration_replay_failed'
-        )
+            metadata.errorType === 'agent_hydration_replay_failed',
+        ),
     ).toHaveLength(1)
     expect(reportError).not.toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ errorType: 'agent_history_load_failed' })
+      expect.objectContaining({ errorType: 'agent_history_load_failed' }),
     )
   })
 
@@ -1767,8 +1770,8 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentMessages>((resolve) => {
             deliverHistory = resolve
-          })
-      )
+          }),
+      ),
     })
     const { source, emit } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -1794,7 +1797,7 @@ describe('useAgentSession (v1 composition root)', () => {
   it('(b4d) hands a buffered done to the successor when the panel closes mid-fetch', async () => {
     const conversation = useAgentConversationStore()
     const rest = fakeRest({
-      getMessages: vi.fn(() => new Promise<AgentMessages>(() => {}))
+      getMessages: vi.fn(() => new Promise<AgentMessages>(() => {})),
     })
     const { source, emit } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -1815,17 +1818,17 @@ describe('useAgentSession (v1 composition root)', () => {
           {
             ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
             content: {},
-            status: 'streaming'
-          }
-        ])
+            status: 'streaming',
+          },
+        ]),
       }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     reopened.start()
 
     await vi.waitFor(() => {
       expect(conversation.messages.map((message) => message.id)).toEqual([
-        'turn-1'
+        'turn-1',
       ])
       expect(reopened.isStreaming.value).toBe(false)
       expect(conversation.activeTurnId).toBeNull()
@@ -1842,8 +1845,8 @@ describe('useAgentSession (v1 composition root)', () => {
           () =>
             new Promise<AgentMessages>((resolve) => {
               deliverHistory = resolve
-            })
-        )
+            }),
+        ),
       })
       const { source, emit } = fakeEvents()
       conversation.setThreadId('th-1')
@@ -1859,8 +1862,8 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
           content: {},
-          status: 'streaming'
-        }
+          status: 'streaming',
+        },
       ])
 
       await vi.waitFor(() => expect(conversation.activeTurnId).toBeNull())
@@ -1880,8 +1883,8 @@ describe('useAgentSession (v1 composition root)', () => {
           () =>
             new Promise<AgentMessages>((resolve) => {
               deliverHistory = resolve
-            })
-        )
+            }),
+        ),
       })
       const { source, emit } = fakeEvents()
       conversation.setThreadId('th-1')
@@ -1898,8 +1901,8 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
           content: {},
-          status: 'streaming'
-        }
+          status: 'streaming',
+        },
       ])
 
       await vi.waitFor(() => expect(conversation.activeTurnId).toBeNull())
@@ -1919,8 +1922,8 @@ describe('useAgentSession (v1 composition root)', () => {
           (threadId: string) =>
             new Promise<AgentMessages>((resolve) => {
               deliver.set(threadId, resolve)
-            })
-        )
+            }),
+        ),
       })
       const { source, emit } = fakeEvents()
       conversation.setThreadId('th-1')
@@ -1930,10 +1933,10 @@ describe('useAgentSession (v1 composition root)', () => {
 
       const fillerOnItsOwnLoadGeneration = useAgentSession({
         rest,
-        events: fakeEvents().source
+        events: fakeEvents().source,
       })
       const loads = Array.from({ length: 33 }, (_, i) =>
-        fillerOnItsOwnLoadGeneration.loadThread(`filler-${i}`)
+        fillerOnItsOwnLoadGeneration.loadThread(`filler-${i}`),
       )
       await vi.advanceTimersByTimeAsync(0)
       await vi.advanceTimersByTimeAsync(PAST_HYDRATION_HANDOFF_MS)
@@ -1950,8 +1953,8 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
           content: {},
-          status: 'streaming'
-        }
+          status: 'streaming',
+        },
       ])
 
       await vi.waitFor(() => expect(conversation.activeTurnId).toBeNull())
@@ -1971,8 +1974,8 @@ describe('useAgentSession (v1 composition root)', () => {
           () =>
             new Promise<AgentMessages>((resolve) => {
               deliverFirst = resolve
-            })
-        )
+            }),
+        ),
       })
       const { source, emit } = fakeEvents()
       conversation.setThreadId('th-1')
@@ -1994,14 +1997,14 @@ describe('useAgentSession (v1 composition root)', () => {
           {
             ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
             content: {},
-            status: 'streaming'
-          }
-        ])
+            status: 'streaming',
+          },
+        ]),
       })
       conversation.setThreadId('th-1')
       const successor = useAgentSession({
         rest: second,
-        events: fakeEvents().source
+        events: fakeEvents().source,
       })
       successor.start()
       await vi.waitFor(() => expect(second.getMessages).toHaveBeenCalledOnce())
@@ -2010,7 +2013,7 @@ describe('useAgentSession (v1 composition root)', () => {
       await vi.waitFor(() => expect(conversation.activeTurnId).toBeNull())
       expect(
         successor.isStreaming.value,
-        'the successor restores the same turn as streaming, so the captured done is owed to it'
+        'the successor restores the same turn as streaming, so the captured done is owed to it',
       ).toBe(false)
     } finally {
       vi.useRealTimers()
@@ -2027,8 +2030,8 @@ describe('useAgentSession (v1 composition root)', () => {
           () =>
             new Promise<AgentMessages>((resolve) => {
               deliverFirst = resolve
-            })
-        )
+            }),
+        ),
       })
       const { source, emit } = fakeEvents()
       conversation.setThreadId('th-1')
@@ -2050,14 +2053,14 @@ describe('useAgentSession (v1 composition root)', () => {
           {
             ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
             content: {},
-            status: 'streaming'
-          }
-        ])
+            status: 'streaming',
+          },
+        ]),
       })
       conversation.setThreadId('th-1')
       const successor = useAgentSession({
         rest: second,
-        events: fakeEvents().source
+        events: fakeEvents().source,
       })
       successor.start()
       await vi.waitFor(() => expect(second.getMessages).toHaveBeenCalledOnce())
@@ -2094,7 +2097,7 @@ describe('useAgentSession (v1 composition root)', () => {
         return [
           {
             ...historyRow(1, 'user', `turn-${suffix}`, 'go'),
-            thread_id: threadId
+            thread_id: threadId,
           },
           {
             ...historyRow(
@@ -2102,12 +2105,12 @@ describe('useAgentSession (v1 composition root)', () => {
               'assistant',
               `turn-${suffix}`,
               '',
-              `msg-${suffix}`
+              `msg-${suffix}`,
             ),
             thread_id: threadId,
             content: {},
-            status: 'streaming'
-          }
+            status: 'streaming',
+          },
         ]
       }
       let historyCalls = 0
@@ -2115,8 +2118,8 @@ describe('useAgentSession (v1 composition root)', () => {
         getMessages: vi.fn((threadId: string) =>
           threadId === 'thread-a' && ++historyCalls === 1
             ? new Promise<AgentMessages>(() => {})
-            : Promise.resolve(historyFor(threadId))
-        )
+            : Promise.resolve(historyFor(threadId)),
+        ),
       })
       const first = useAgentSession({ rest, events: fakeEvents().source })
       first.start()
@@ -2153,9 +2156,9 @@ describe('useAgentSession (v1 composition root)', () => {
             {
               ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
               content: {},
-              status: 'streaming'
-            }
-          ])
+              status: 'streaming',
+            },
+          ]),
       })
       const { source, emit } = fakeEvents()
       const first = useAgentSession({ rest, events: source })
@@ -2186,8 +2189,8 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentMessages>((resolve) => {
             deliverHistory = resolve
-          })
-      )
+          }),
+      ),
     })
     const { source, emit } = fakeEvents()
     conversation.setThreadId('th-1')
@@ -2203,8 +2206,8 @@ describe('useAgentSession (v1 composition root)', () => {
       {
         ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
         content: {},
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ])
 
     await vi.waitFor(() => expect(conversation.activeTurnId).toBeNull())
@@ -2219,8 +2222,8 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentMessages>((resolve) => {
             deliverHistory = resolve
-          })
-      )
+          }),
+      ),
     })
     const { source, emit } = fakeEvents()
     conversation.setThreadId('th-1')
@@ -2235,8 +2238,8 @@ describe('useAgentSession (v1 composition root)', () => {
       {
         ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
         content: {},
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ])
 
     await vi.waitFor(() => expect(session.isStreaming.value).toBe(true))
@@ -2246,10 +2249,10 @@ describe('useAgentSession (v1 composition root)', () => {
           type: 'text',
           text: Array.from(
             { length: 256 },
-            (_, index) => `chunk-${index + 44} `
-          ).join('')
-        }
-      ]
+            (_, index) => `chunk-${index + 44} `,
+          ).join(''),
+        },
+      ],
     })
   })
 
@@ -2261,8 +2264,8 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentMessages>((_, reject) => {
             rejectHistory = reject
-          })
-      )
+          }),
+      ),
     })
     const { source, emit } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -2290,8 +2293,8 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentMessages>((resolve) => {
             deliver.push(resolve)
-          })
-      )
+          }),
+      ),
     })
     const { source, emit } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -2302,7 +2305,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const reselects = [
       session.loadThread('th-1'),
       session.loadThread('th-1'),
-      session.loadThread('th-1')
+      session.loadThread('th-1'),
     ]
     emit(done('msg-1'))
 
@@ -2311,8 +2314,8 @@ describe('useAgentSession (v1 composition root)', () => {
       {
         ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
         content: {},
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ])
     await reselects[2]
 
@@ -2322,7 +2325,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
   it.for([
     ['superseded hydrate first', [0, 1]],
-    ['newer hydrate first', [1, 0]]
+    ['newer hydrate first', [1, 0]],
   ] as const)(
     '(b4e) replays both hydrates in arrival order, %s',
     async ([, [first, second]]) => {
@@ -2332,16 +2335,16 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
           content: {},
-          status: 'streaming'
-        }
+          status: 'streaming',
+        },
       ]
       const rest = fakeRest({
         getMessages: vi.fn(
           () =>
             new Promise<AgentMessages>((resolve) => {
               deliver.push(resolve)
-            })
-        )
+            }),
+        ),
       })
 
       const minimized = useAgentSession({ rest, events: fakeEvents().source })
@@ -2367,10 +2370,10 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(
         assistant.parts
           .flatMap((part) => (part.type === 'text' ? [part.text] : []))
-          .join('')
+          .join(''),
       ).toBe('first half')
       expect(session.isStreaming.value).toBe(false)
-    }
+    },
   )
 
   it('(b4g) does not replay a frame the superseding hydrate already took', async () => {
@@ -2380,16 +2383,16 @@ describe('useAgentSession (v1 composition root)', () => {
       {
         ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
         content: {},
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ]
     const rest = fakeRest({
       getMessages: vi.fn(
         () =>
           new Promise<AgentMessages>((resolve) => {
             deliver.push(resolve)
-          })
-      )
+          }),
+      ),
     })
 
     const { source, emit } = fakeEvents()
@@ -2411,7 +2414,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(
       assistant.parts
         .flatMap((part) => (part.type === 'text' ? [part.text] : []))
-        .join('')
+        .join(''),
     ).toBe('half ')
   })
 
@@ -2423,16 +2426,16 @@ describe('useAgentSession (v1 composition root)', () => {
       {
         ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
         content: {},
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ]
     const rest = fakeRest({
       getMessages: vi.fn(
         () =>
           new Promise<AgentMessages>((resolve) => {
             deliver.push(resolve)
-          })
-      )
+          }),
+      ),
     })
 
     const minimized = useAgentSession({ rest, events: fakeEvents().source })
@@ -2465,11 +2468,11 @@ describe('useAgentSession (v1 composition root)', () => {
       () =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvePost = resolve
-        })
+        }),
     )
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
     const onAccepted = vi.fn()
@@ -2481,7 +2484,7 @@ describe('useAgentSession (v1 composition root)', () => {
       undefined,
       undefined,
       undefined,
-      onAccepted
+      onAccepted,
     )
     await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
     session.stop()
@@ -2511,7 +2514,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
   it.for([
     ['stale hydrate resolves first', [0, 1]] as const,
-    ['current hydrate resolves first', [1, 0]] as const
+    ['current hydrate resolves first', [1, 0]] as const,
   ])(
     '(b6) a double toggle within one hydrate round trip keeps the live turn (%s)',
     async ([, resolutionOrder]) => {
@@ -2521,7 +2524,7 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<[]>((resolve) => {
             resolvers.push(resolve)
-          })
+          }),
       )
       const rest = fakeRest({ getMessages })
 
@@ -2544,9 +2547,9 @@ describe('useAgentSession (v1 composition root)', () => {
         await Promise.resolve()
       }
       await vi.waitFor(() =>
-        expect(conversation.activeTurnId).toBe('turn-live')
+        expect(conversation.activeTurnId).toBe('turn-live'),
       )
-    }
+    },
   )
 
   it('(b8) a stale boot hydrate cannot kill a turn started after a remount', async () => {
@@ -2557,7 +2560,7 @@ describe('useAgentSession (v1 composition root)', () => {
       () =>
         new Promise<[]>((resolve) => {
           resolvers.push(resolve)
-        })
+        }),
     )
     const rest = fakeRest({ getMessages })
 
@@ -2623,10 +2626,10 @@ describe('useAgentSession (v1 composition root)', () => {
           status: 'failed',
           failure: {
             kind: 'request',
-            message: 'Message failed to send: server exploded'
-          }
-        }
-      }
+            message: 'Message failed to send: server exploded',
+          },
+        },
+      },
     ])
     expect(session.isStreaming.value).toBe(false)
   })
@@ -2634,7 +2637,7 @@ describe('useAgentSession (v1 composition root)', () => {
   it('answers a run approval once and stays busy until its resolution event', async () => {
     const answerAsk = vi.fn(async (): Promise<AgentAnswerAccepted> => ({
       status: 'answered',
-      selected: ['run']
+      selected: ['run'],
     }))
     const rest = fakeRest({ answerAsk })
     const { source, emit } = fakeEvents()
@@ -2649,11 +2652,11 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(session.answeringAskIds.value.has('turn-1:call-1')).toBe(true)
     await expect(Promise.all([first, duplicate])).resolves.toEqual([
       true,
-      false
+      false,
     ])
     expect(answerAsk).toHaveBeenCalledTimes(1)
     expect(answerAsk).toHaveBeenCalledWith('th-1', 'turn-1:call-1', {
-      selected: ['run']
+      selected: ['run'],
     })
     expect(session.answeringAskIds.value.has('turn-1:call-1')).toBe(true)
 
@@ -2661,8 +2664,8 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(session.answeringAskIds.value.has('turn-1:call-1')).toBe(false)
     expect(
       useAgentConversationStore().messages[0].parts.some(
-        (part) => part.type === 'runApproval'
-      )
+        (part) => part.type === 'runApproval',
+      ),
     ).toBe(false)
   })
 
@@ -2670,16 +2673,16 @@ describe('useAgentSession (v1 composition root)', () => {
     async function parkedOn(
       frame: unknown,
       receipt: AgentAnswerReceipt | Promise<AgentAnswerReceipt> = {
-        status: 'answered'
-      }
+        status: 'answered',
+      },
     ) {
       const answerAsk = vi.fn<AgentRestClient['answerAsk']>(() =>
-        Promise.resolve(receipt)
+        Promise.resolve(receipt),
       )
       const { source, emit } = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({ answerAsk }),
-        events: source
+        events: source,
       })
       session.start()
       await session.sendMessage('go on')
@@ -2690,7 +2693,7 @@ describe('useAgentSession (v1 composition root)', () => {
     it.for([
       ['run_approval', runApproval('msg-1'), ['run'], ['cancel']],
       ['ask_user', askUser('msg-1'), ['sdxl'], ['flux']],
-      ['delete_approval', deleteApproval('msg-1'), ['keep'], ['delete']]
+      ['delete_approval', deleteApproval('msg-1'), ['keep'], ['delete']],
     ] as const)(
       'tags a lost %s answer with its kind',
       async ([kind, frame, sent, won]) => {
@@ -2703,16 +2706,16 @@ describe('useAgentSession (v1 composition root)', () => {
           expect.any(Error),
           expect.objectContaining({
             errorType: 'agent_ask_answer_superseded',
-            tags: expect.objectContaining({ ask_kind: kind })
-          })
+            tags: expect.objectContaining({ ask_kind: kind }),
+          }),
         )
-      }
+      },
     )
 
     it('tags an answer to an ask with no card on screen as unknown', async () => {
       const { session } = await parkedOn(askUser('msg-1'), {
         status: 'answered',
-        selected: ['flux']
+        selected: ['flux'],
       })
 
       await session.answerAsk('turn-1:call-9', { selected: ['sdxl'] })
@@ -2721,8 +2724,8 @@ describe('useAgentSession (v1 composition root)', () => {
         expect.any(Error),
         expect.objectContaining({
           errorType: 'agent_ask_answer_superseded',
-          tags: expect.objectContaining({ ask_kind: 'unknown' })
-        })
+          tags: expect.objectContaining({ ask_kind: 'unknown' }),
+        }),
       )
     })
 
@@ -2733,7 +2736,7 @@ describe('useAgentSession (v1 composition root)', () => {
       })
       const { session } = await parkedOn(askUser('msg-1'), promise)
       const answered = session.answerAsk('turn-1:call-1', {
-        selected: ['sdxl']
+        selected: ['sdxl'],
       })
 
       session.newChat()
@@ -2744,8 +2747,8 @@ describe('useAgentSession (v1 composition root)', () => {
         expect.any(Error),
         expect.objectContaining({
           errorType: 'agent_ask_answer_superseded',
-          tags: expect.objectContaining({ ask_kind: 'ask_user' })
-        })
+          tags: expect.objectContaining({ ask_kind: 'ask_user' }),
+        }),
       )
     })
   })
@@ -2753,13 +2756,13 @@ describe('useAgentSession (v1 composition root)', () => {
   describe('ask_user', () => {
     const parkedOnQuestion = async (
       receipt: AgentAnswerReceipt = { status: 'answered' },
-      minSelections = 1
+      minSelections = 1,
     ) => {
       const answerAsk = vi.fn<AgentRestClient['answerAsk']>(async () => receipt)
       const { source, emit, status } = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({ answerAsk }),
-        events: source
+        events: source,
       })
       session.start()
       await session.sendMessage('pick for me')
@@ -2768,11 +2771,11 @@ describe('useAgentSession (v1 composition root)', () => {
     }
     const card = () =>
       useAgentConversationStore().messages[0].parts.find(
-        (part) => part.type === 'askUser'
+        (part) => part.type === 'askUser',
       )
     const answerPastBackoff = async (
       session: ReturnType<typeof useAgentSession>,
-      answer: AgentAnswerRequest
+      answer: AgentAnswerRequest,
     ) => {
       const answered = session.answerAsk('turn-1:call-1', answer)
       await vi.advanceTimersByTimeAsync(PAST_ANSWER_RETRY_BACKOFF_MS)
@@ -2784,12 +2787,12 @@ describe('useAgentSession (v1 composition root)', () => {
 
       await session.answerAsk('turn-1:call-1', {
         selected: ['sdxl'],
-        other_text: 'a LoRA'
+        other_text: 'a LoRA',
       })
 
       expect(answerAsk).toHaveBeenCalledWith('th-1', 'turn-1:call-1', {
         selected: ['sdxl'],
-        other_text: 'a LoRA'
+        other_text: 'a LoRA',
       })
       expect(session.answeringAskIds.value.has('turn-1:call-1')).toBe(true)
 
@@ -2802,9 +2805,9 @@ describe('useAgentSession (v1 composition root)', () => {
             ask_id: 'turn-1:call-1',
             status: 'answered',
             selected: ['sdxl'],
-            other_text: 'a LoRA'
-          }
-        })
+            other_text: 'a LoRA',
+          },
+        }),
       )
 
       expect(session.answeringAskIds.value.has('turn-1:call-1')).toBe(false)
@@ -2812,8 +2815,8 @@ describe('useAgentSession (v1 composition root)', () => {
         resolution: {
           status: 'answered',
           selected: ['sdxl'],
-          otherText: 'a LoRA'
-        }
+          otherText: 'a LoRA',
+        },
       })
       expect(session.notices.value).toEqual([])
     })
@@ -2822,7 +2825,7 @@ describe('useAgentSession (v1 composition root)', () => {
       const { session, emit } = await parkedOnQuestion()
       await session.answerAsk('turn-1:call-1', {
         selected: [],
-        other_text: 'a LoRA'
+        other_text: 'a LoRA',
       })
 
       emit(
@@ -2834,17 +2837,17 @@ describe('useAgentSession (v1 composition root)', () => {
             ask_id: 'turn-1:call-1',
             status: 'answered',
             selected: [],
-            other_text: 'a ControlNet'
-          }
-        })
+            other_text: 'a ControlNet',
+          },
+        }),
       )
 
       expect(card()).toMatchObject({
         resolution: {
           status: 'answered',
           selected: [],
-          otherText: 'a ControlNet'
-        }
+          otherText: 'a ControlNet',
+        },
       })
     })
 
@@ -2852,12 +2855,12 @@ describe('useAgentSession (v1 composition root)', () => {
       const { session } = await parkedOnQuestion({
         status: 'answered',
         selected: ['sdxl'],
-        other_text: 'a LoRA'
+        other_text: 'a LoRA',
       })
 
       await session.answerAsk('turn-1:call-1', {
         selected: ['sdxl'],
-        other_text: 'a LoRA'
+        other_text: 'a LoRA',
       })
       await vi.advanceTimersByTimeAsync(60_000)
 
@@ -2865,8 +2868,8 @@ describe('useAgentSession (v1 composition root)', () => {
         resolution: {
           status: 'answered',
           selected: ['sdxl'],
-          otherText: 'a LoRA'
-        }
+          otherText: 'a LoRA',
+        },
       })
       expect(session.notices.value).toEqual([])
     })
@@ -2874,18 +2877,18 @@ describe('useAgentSession (v1 composition root)', () => {
     it('reports the answer the 202 committed when another one won', async () => {
       const { session, emit } = await parkedOnQuestion({
         status: 'answered',
-        selected: ['flux']
+        selected: ['flux'],
       })
       emit(done('msg-1'))
 
       await session.answerAsk('turn-1:call-1', { selected: ['sdxl'] })
 
       expect(card()).toMatchObject({
-        resolution: { status: 'answered', selected: ['flux'] }
+        resolution: { status: 'answered', selected: ['flux'] },
       })
       expect(reportError).toHaveBeenCalledWith(
         expect.objectContaining({
-          message: 'agent ask resolved with a different answer'
+          message: 'agent ask resolved with a different answer',
         }),
         expect.objectContaining({
           errorType: 'agent_ask_answer_superseded',
@@ -2895,16 +2898,16 @@ describe('useAgentSession (v1 composition root)', () => {
             selection_known: true,
             committed_selected_count: 1,
             submitted_selected_count: 1,
-            ask_kind: 'ask_user'
-          }
-        })
+            ask_kind: 'ask_user',
+          },
+        }),
       )
     })
 
     it('warns once when the 202 and the frame both name another answer', async () => {
       const { session, emit } = await parkedOnQuestion({
         status: 'answered',
-        selected: ['flux']
+        selected: ['flux'],
       })
       await session.answerAsk('turn-1:call-1', { selected: ['sdxl'] })
 
@@ -2913,8 +2916,8 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(session.notices.value).toEqual([
         {
           level: 'error',
-          text: enMessages.agent.runApproval.answerSuperseded
-        }
+          text: enMessages.agent.runApproval.answerSuperseded,
+        },
       ])
     })
 
@@ -2924,18 +2927,18 @@ describe('useAgentSession (v1 composition root)', () => {
         new AgentApiError('already answered', 409, {
           error: 'already answered',
           status: 'answered',
-          selected: ['flux']
-        })
+          selected: ['flux'],
+        }),
       )
 
       await session.answerAsk('turn-1:call-1', { selected: ['sdxl'] })
 
       expect(card()).toMatchObject({
-        resolution: { status: 'answered', selected: ['flux'] }
+        resolution: { status: 'answered', selected: ['flux'] },
       })
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
-        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' }),
       )
     })
 
@@ -2943,29 +2946,29 @@ describe('useAgentSession (v1 composition root)', () => {
       ['no selection', { error: 'already answered', status: 'answered' }],
       [
         'a null selection',
-        { error: 'already answered', status: 'answered', selected: null }
+        { error: 'already answered', status: 'answered', selected: null },
       ],
       [
         'a statusless selection',
-        { error: 'already answered', selected: ['flux'] }
-      ]
+        { error: 'already answered', selected: ['flux'] },
+      ],
     ] as const)(
       'does not report a 409 with %s as another answer winning',
       async ([, body]) => {
         const { session, answerAsk, status } = await parkedOnQuestion()
         status(true)
         answerAsk.mockRejectedValue(
-          new AgentApiError('already answered', 409, body)
+          new AgentApiError('already answered', 409, body),
         )
 
         await session.answerAsk('turn-1:call-1', { selected: ['sdxl'] })
 
         expect(reportError).not.toHaveBeenCalledWith(
           expect.any(Error),
-          expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+          expect.objectContaining({ errorType: 'agent_ask_answer_superseded' }),
         )
         expect(session.notices.value).toEqual([])
-      }
+      },
     )
 
     it.for([
@@ -2975,23 +2978,23 @@ describe('useAgentSession (v1 composition root)', () => {
           error: 'already answered',
           status: 'answered',
           selected: null,
-          other_text: 'someone else'
-        }
+          other_text: 'someone else',
+        },
       ],
       [
         'no selection',
         {
           error: 'already answered',
           status: 'answered',
-          other_text: 'someone else'
-        }
-      ]
+          other_text: 'someone else',
+        },
+      ],
     ] as const)(
       'reports a 409 whose free text alone shows another answer won (%s)',
       async ([, body]) => {
         const { session, answerAsk } = await parkedOnQuestion()
         answerAsk.mockRejectedValue(
-          new AgentApiError('already answered', 409, body)
+          new AgentApiError('already answered', 409, body),
         )
 
         await session.answerAsk('turn-1:call-1', { selected: ['sdxl'] })
@@ -3000,8 +3003,8 @@ describe('useAgentSession (v1 composition root)', () => {
           resolution: {
             status: 'answered',
             selected: [],
-            otherText: 'someone else'
-          }
+            otherText: 'someone else',
+          },
         })
         expect(reportError).toHaveBeenCalledWith(
           expect.any(Error),
@@ -3013,49 +3016,49 @@ describe('useAgentSession (v1 composition root)', () => {
               selection_known: false,
               committed_selected_count: undefined,
               submitted_selected_count: 1,
-              ask_kind: 'ask_user'
-            }
-          })
+              ask_kind: 'ask_user',
+            },
+          }),
         )
         expect(session.notices.value).toEqual([
           {
             level: 'error',
-            text: enMessages.agent.runApproval.answerSuperseded
-          }
+            text: enMessages.agent.runApproval.answerSuperseded,
+          },
         ])
-      }
+      },
     )
 
     it.for([
       ['reports', 'someone else', true],
-      ['does not report', 'a LoRA', false]
+      ['does not report', 'a LoRA', false],
     ] as const)(
       '%s a 202 that names only free text (%s)',
       async ([, otherText, superseded]) => {
         const { session } = await parkedOnQuestion({
           status: 'answered',
-          other_text: otherText
+          other_text: otherText,
         })
 
         await session.answerAsk('turn-1:call-1', {
           selected: [],
-          other_text: 'a LoRA'
+          other_text: 'a LoRA',
         })
 
         expect(session.notices.value).toHaveLength(superseded ? 1 : 0)
-      }
+      },
     )
 
     it.for([
       ['reports', 'someone else', true],
-      ['does not report', 'a LoRA', false]
+      ['does not report', 'a LoRA', false],
     ] as const)(
       '%s a free-text-only frame (%s)',
       async ([, otherText, superseded]) => {
         const { session, emit } = await parkedOnQuestion()
         await session.answerAsk('turn-1:call-1', {
           selected: [],
-          other_text: 'a LoRA'
+          other_text: 'a LoRA',
         })
 
         emit(
@@ -3067,13 +3070,13 @@ describe('useAgentSession (v1 composition root)', () => {
               ask_id: 'turn-1:call-1',
               status: 'answered',
               selected: [],
-              other_text: otherText
-            }
-          })
+              other_text: otherText,
+            },
+          }),
         )
 
         expect(session.notices.value).toHaveLength(superseded ? 1 : 0)
-      }
+      },
     )
 
     it('does not report a 409 naming only the same free text as another answer winning', async () => {
@@ -3082,13 +3085,13 @@ describe('useAgentSession (v1 composition root)', () => {
         new AgentApiError('already answered', 409, {
           error: 'already answered',
           status: 'answered',
-          other_text: 'a LoRA'
-        })
+          other_text: 'a LoRA',
+        }),
       )
 
       await session.answerAsk('turn-1:call-1', {
         selected: ['sdxl'],
-        other_text: 'a LoRA'
+        other_text: 'a LoRA',
       })
 
       expect(session.notices.value).toEqual([])
@@ -3102,7 +3105,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(reportError).not.toHaveBeenCalledWith(
         expect.any(Error),
-        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' }),
       )
       expect(session.notices.value).toEqual([])
     })
@@ -3112,7 +3115,7 @@ describe('useAgentSession (v1 composition root)', () => {
       const rejection = new AgentApiError(
         'selection is invalid',
         422,
-        undefined
+        undefined,
       )
       answerAsk
         .mockRejectedValueOnce(rejection)
@@ -3124,38 +3127,38 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(session.notices.value).toEqual([
         {
           level: 'error',
-          text: enMessages.agent.askUser.answerRejected
-        }
+          text: enMessages.agent.askUser.answerRejected,
+        },
       ])
 
       await session.answerAsk('turn-1:call-1', { selected: ['flux'] })
       expect(card()).not.toHaveProperty('resolution')
       expect(session.notices.value.map((notice) => notice.text)).toEqual([
         enMessages.agent.askUser.answerRejected,
-        enMessages.agent.askUser.answerRejected
+        enMessages.agent.askUser.answerRejected,
       ])
 
       await session.answerAsk('turn-1:call-1', { selected: ['flux'] })
       expect(answerAsk).toHaveBeenLastCalledWith('th-1', 'turn-1:call-1', {
-        selected: ['flux']
+        selected: ['flux'],
       })
     })
 
     it('does not report a rejected answer as superseded by a later one', async () => {
       const { session, answerAsk, emit } = await parkedOnQuestion()
       answerAsk.mockRejectedValueOnce(
-        new AgentApiError('selection is invalid', 422, undefined)
+        new AgentApiError('selection is invalid', 422, undefined),
       )
       await session.answerAsk('turn-1:call-1', { selected: ['sdxl'] })
 
       emit(askResolved('msg-1', 'turn-1:call-1', ['flux']))
 
       expect(card()).toMatchObject({
-        resolution: { status: 'answered', selected: ['flux'] }
+        resolution: { status: 'answered', selected: ['flux'] },
       })
       expect(reportError).not.toHaveBeenCalledWith(
         expect.any(Error),
-        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' }),
       )
     })
 
@@ -3168,7 +3171,7 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(card()?.resolution).toBeUndefined()
       expect(reportError).not.toHaveBeenCalledWith(
         expect.any(Error),
-        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' }),
       )
       expect(session.notices.value).toEqual([])
 
@@ -3176,13 +3179,13 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
-        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' }),
       )
       expect(session.notices.value).toEqual([
         {
           level: 'error',
-          text: enMessages.agent.runApproval.answerSuperseded
-        }
+          text: enMessages.agent.runApproval.answerSuperseded,
+        },
       ])
     })
 
@@ -3193,11 +3196,11 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentAnswerReceipt>((resolve) => {
             accept = resolve
-          })
+          }),
       )
       status(true)
       const answering = session.answerAsk('turn-1:call-1', {
-        selected: ['sdxl']
+        selected: ['sdxl'],
       })
 
       emit(askResolved('msg-1', 'turn-1:call-1', []))
@@ -3210,40 +3213,40 @@ describe('useAgentSession (v1 composition root)', () => {
     it('treats an empty required-answer receipt as status-only', async () => {
       const { session } = await parkedOnQuestion({
         status: 'answered',
-        selected: []
+        selected: [],
       })
 
       const committed = await session.answerAsk('turn-1:call-1', {
-        selected: []
+        selected: [],
       })
       await vi.advanceTimersByTimeAsync(15_000)
 
       expect(committed).toBe(true)
       expect(card()).toMatchObject({
-        resolution: { status: 'unconfirmed' }
+        resolution: { status: 'unconfirmed' },
       })
       expect(session.notices.value).toEqual([
         {
           level: 'error',
-          text: enMessages.agent.runApproval.answerAcceptedUnconfirmed
-        }
+          text: enMessages.agent.runApproval.answerAcceptedUnconfirmed,
+        },
       ])
     })
 
     it('accepts an explicitly empty answer when the ask allows it', async () => {
       const { session } = await parkedOnQuestion(
         { status: 'answered', selected: [] },
-        0
+        0,
       )
 
       const committed = await session.answerAsk('turn-1:call-1', {
-        selected: []
+        selected: [],
       })
       await vi.advanceTimersByTimeAsync(15_000)
 
       expect(committed).toBe(true)
       expect(card()).toMatchObject({
-        resolution: { status: 'answered', selected: [] }
+        resolution: { status: 'answered', selected: [] },
       })
       expect(session.notices.value).toEqual([])
     })
@@ -3251,42 +3254,42 @@ describe('useAgentSession (v1 composition root)', () => {
     it('treats an empty optional receipt as status-only after a nonempty answer', async () => {
       const { session } = await parkedOnQuestion(
         { status: 'answered', selected: [] },
-        0
+        0,
       )
 
       const committed = await session.answerAsk('turn-1:call-1', {
-        selected: ['sdxl']
+        selected: ['sdxl'],
       })
       await vi.advanceTimersByTimeAsync(15_000)
 
       expect(committed).toBe(true)
       expect(card()).toMatchObject({
-        resolution: { status: 'unconfirmed' }
+        resolution: { status: 'unconfirmed' },
       })
       expect(reportError).not.toHaveBeenCalledWith(
         expect.any(Error),
-        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' }),
       )
     })
 
     it('treats an empty optional receipt as status-only after free text', async () => {
       const { session } = await parkedOnQuestion(
         { status: 'answered', selected: [] },
-        0
+        0,
       )
 
       await session.answerAsk('turn-1:call-1', {
         selected: [],
-        other_text: 'A custom model'
+        other_text: 'A custom model',
       })
       await vi.advanceTimersByTimeAsync(15_000)
 
       expect(card()).toMatchObject({
-        resolution: { status: 'unconfirmed' }
+        resolution: { status: 'unconfirmed' },
       })
       expect(reportError).not.toHaveBeenCalledWith(
         expect.any(Error),
-        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' }),
       )
     })
 
@@ -3301,8 +3304,8 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(session.notices.value).toEqual([
         {
           level: 'error',
-          text: enMessages.agent.runApproval.answerSuperseded
-        }
+          text: enMessages.agent.runApproval.answerSuperseded,
+        },
       ])
     })
 
@@ -3316,8 +3319,8 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(session.notices.value).toEqual([
         {
           level: 'error',
-          text: enMessages.agent.runApproval.answerAcceptedUnconfirmed
-        }
+          text: enMessages.agent.runApproval.answerAcceptedUnconfirmed,
+        },
       ])
     })
 
@@ -3326,19 +3329,19 @@ describe('useAgentSession (v1 composition root)', () => {
       async (status) => {
         const { session, answerAsk } = await parkedOnQuestion()
         answerAsk.mockRejectedValue(
-          new AgentApiError('blip', status, undefined)
+          new AgentApiError('blip', status, undefined),
         )
 
         await answerPastBackoff(session, { selected: ['flux'] })
 
         expect(card()).toMatchObject({ resolution: { status: 'unconfirmed' } })
-      }
+      },
     )
 
     it('lets the server cancel replace an unconfirmed answer', async () => {
       const { session, answerAsk, emit } = await parkedOnQuestion()
       answerAsk.mockRejectedValue(
-        new AgentApiError('backend blip', 500, undefined)
+        new AgentApiError('backend blip', 500, undefined),
       )
       await answerPastBackoff(session, { selected: ['flux'] })
 
@@ -3346,7 +3349,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(card()).toMatchObject({ resolution: { status: 'closed' } })
       expect(
-        useAgentConversationStore().submittedAskAnswer('turn-1:call-1')
+        useAgentConversationStore().submittedAskAnswer('turn-1:call-1'),
       ).toBeUndefined()
     })
 
@@ -3360,7 +3363,7 @@ describe('useAgentSession (v1 composition root)', () => {
         name: 'a different option',
         changes: { selection_changed: true, other_text_changed: true },
         committed: { selected: ['flux'] },
-        expected: { status: 'answered', selected: ['flux'] }
+        expected: { status: 'answered', selected: ['flux'] },
       },
       {
         name: 'a superset of it',
@@ -3369,14 +3372,14 @@ describe('useAgentSession (v1 composition root)', () => {
         expected: {
           status: 'answered',
           selected: ['sdxl', 'flux'],
-          otherText: 'a LoRA'
-        }
+          otherText: 'a LoRA',
+        },
       },
       {
         name: 'a subset of it',
         changes: { selection_changed: true, other_text_changed: false },
         committed: { selected: [], other_text: 'a LoRA' },
-        expected: { status: 'answered', selected: [], otherText: 'a LoRA' }
+        expected: { status: 'answered', selected: [], otherText: 'a LoRA' },
       },
       {
         name: 'free text alone',
@@ -3385,8 +3388,8 @@ describe('useAgentSession (v1 composition root)', () => {
         expected: {
           status: 'answered',
           selected: [],
-          otherText: 'someone else'
-        }
+          otherText: 'someone else',
+        },
       },
       {
         name: 'the same option with other free text',
@@ -3395,16 +3398,16 @@ describe('useAgentSession (v1 composition root)', () => {
         expected: {
           status: 'answered',
           selected: ['sdxl'],
-          otherText: 'a VAE'
-        }
-      }
+          otherText: 'a VAE',
+        },
+      },
     ])(
       'shows the committed answer when $name won',
       async ({ committed, expected, changes }) => {
         const { session, emit } = await parkedOnQuestion()
         await session.answerAsk('turn-1:call-1', {
           selected: ['sdxl'],
-          other_text: 'a LoRA'
+          other_text: 'a LoRA',
         })
 
         emit(
@@ -3415,9 +3418,9 @@ describe('useAgentSession (v1 composition root)', () => {
               message_id: 'msg-1',
               ask_id: 'turn-1:call-1',
               status: 'answered',
-              ...committed
-            }
-          })
+              ...committed,
+            },
+          }),
         )
 
         const shown = card()
@@ -3427,10 +3430,10 @@ describe('useAgentSession (v1 composition root)', () => {
           expect.any(Error),
           expect.objectContaining({
             errorType: 'agent_ask_answer_superseded',
-            tags: expect.objectContaining(changes)
-          })
+            tags: expect.objectContaining(changes),
+          }),
         )
-      }
+      },
     )
 
     it.for([403, 404, 501])(
@@ -3438,14 +3441,14 @@ describe('useAgentSession (v1 composition root)', () => {
       async (status) => {
         const { session, answerAsk } = await parkedOnQuestion()
         answerAsk.mockRejectedValueOnce(
-          new AgentApiError('refused', status, undefined)
+          new AgentApiError('refused', status, undefined),
         )
 
         await session.answerAsk('turn-1:call-1', { selected: ['flux'] })
 
         expect(card()).toMatchObject({ resolution: { status: 'retired' } })
         expect(session.answeringAskIds.value.has('turn-1:call-1')).toBe(false)
-      }
+      },
     )
   })
 
@@ -3455,12 +3458,12 @@ describe('useAgentSession (v1 composition root)', () => {
       const answerAsk = vi
         .fn<AgentRestClient['answerAsk']>()
         .mockRejectedValue(
-          new AgentApiError('already answered', 409, undefined)
+          new AgentApiError('already answered', 409, undefined),
         )
       const { source, emit, status } = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({ answerAsk }),
-        events: source
+        events: source,
       })
       session.start()
       status(true)
@@ -3477,8 +3480,8 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(session.answeringAskIds.value.has('turn-1:call-1')).toBe(false)
       expect(
         useAgentConversationStore().messages[0].parts.some(
-          (part) => part.type === 'runApproval'
-        )
+          (part) => part.type === 'runApproval',
+        ),
       ).toBe(false)
     } finally {
       vi.useRealTimers()
@@ -3492,7 +3495,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const events = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ answerAsk }),
-      events: events.source
+      events: events.source,
     })
     session.start()
     events.status(true)
@@ -3504,13 +3507,13 @@ describe('useAgentSession (v1 composition root)', () => {
 
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
-      expect.objectContaining({ errorType: 'agent_ask_answer_unconfirmed' })
+      expect.objectContaining({ errorType: 'agent_ask_answer_unconfirmed' }),
     )
     expect(session.notices.value).toEqual([
       {
         level: 'error',
-        text: enMessages.agent.runApproval.answerUncertain
-      }
+        text: enMessages.agent.runApproval.answerUncertain,
+      },
     ])
   })
 
@@ -3521,7 +3524,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ answerAsk }),
-      events: source
+      events: source,
     })
     session.start()
     status(true)
@@ -3533,25 +3536,25 @@ describe('useAgentSession (v1 composition root)', () => {
 
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
-      expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+      expect.objectContaining({ errorType: 'agent_ask_answer_superseded' }),
     )
     expect(session.notices.value).toEqual([
       {
         level: 'error',
-        text: enMessages.agent.runApproval.answerSuperseded
-      }
+        text: enMessages.agent.runApproval.answerSuperseded,
+      },
     ])
   })
 
   it('shows the same resolution notice for two different approvals', async () => {
     const answerAsk = vi.fn<AgentRestClient['answerAsk']>().mockResolvedValue({
       status: 'answered',
-      selected: ['run']
+      selected: ['run'],
     })
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ answerAsk }),
-      events: source
+      events: source,
     })
     session.start()
     status(true)
@@ -3564,7 +3567,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
     expect(session.notices.value.map((notice) => notice.text)).toEqual([
       enMessages.agent.runApproval.answerSuperseded,
-      enMessages.agent.runApproval.answerSuperseded
+      enMessages.agent.runApproval.answerSuperseded,
     ])
   })
 
@@ -3574,26 +3577,26 @@ describe('useAgentSession (v1 composition root)', () => {
       () =>
         new Promise<AgentAnswerAccepted>((resolve) => {
           resolveAnswer = resolve
-        })
+        }),
     )
     const firstEvents = fakeEvents()
     const first = useAgentSession({
       rest: fakeRest({ answerAsk }),
-      events: firstEvents.source
+      events: firstEvents.source,
     })
     first.start()
     firstEvents.status(true)
     await first.sendMessage('build it')
     firstEvents.emit(runApproval('msg-1'))
     const answering = first.answerAsk('turn-1:call-1', {
-      selected: ['cancel']
+      selected: ['cancel'],
     })
     await vi.waitFor(() => expect(answerAsk).toHaveBeenCalledOnce())
 
     first.stop()
     const second = useAgentSession({
       rest: fakeRest(),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     second.start({ restore: false })
     resolveAnswer?.({ status: 'answered', selected: ['run'] })
@@ -3603,8 +3606,8 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(second.notices.value).toEqual([
       {
         level: 'error',
-        text: enMessages.agent.runApproval.answerSuperseded
-      }
+        text: enMessages.agent.runApproval.answerSuperseded,
+      },
     ])
   })
 
@@ -3614,12 +3617,12 @@ describe('useAgentSession (v1 composition root)', () => {
       () =>
         new Promise<AgentAnswerAccepted>((_resolve, rejectAnswer) => {
           reject = rejectAnswer
-        })
+        }),
     )
     const events = fakeEvents()
     const first = useAgentSession({
       rest: fakeRest({ answerAsk }),
-      events: events.source
+      events: events.source,
     })
     first.start()
     events.status(true)
@@ -3630,14 +3633,14 @@ describe('useAgentSession (v1 composition root)', () => {
     first.stop()
     const successor = useAgentSession({
       rest: fakeRest(),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     successor.start({ restore: false })
     reject(new AgentApiError('already answered', 409, undefined))
     await answering
 
     expect(successor.notices.value.map((notice) => notice.text)).toEqual([
-      enMessages.agent.runApproval.answerUncertain
+      enMessages.agent.runApproval.answerUncertain,
     ])
   })
 
@@ -3647,12 +3650,12 @@ describe('useAgentSession (v1 composition root)', () => {
       () =>
         new Promise<AgentAnswerAccepted>((resolve) => {
           accept = resolve
-        })
+        }),
     )
     const events = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ answerAsk }),
-      events: events.source
+      events: events.source,
     })
     const store = useAgentConversationStore()
     const askId = 'turn-1:call-1'
@@ -3677,9 +3680,9 @@ describe('useAgentSession (v1 composition root)', () => {
       const events = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({
-          answerAsk: vi.fn(async () => ({ status: 'answered' as const }))
+          answerAsk: vi.fn(async () => ({ status: 'answered' as const })),
         }),
-        events: events.source
+        events: events.source,
       })
       session.start()
       events.status(true)
@@ -3697,18 +3700,18 @@ describe('useAgentSession (v1 composition root)', () => {
             context: {
               message: 'Paused until credits are added.',
               reason: 'no_funds',
-              recheck_after_seconds: 60
+              recheck_after_seconds: 60,
             },
             min_selections: 1,
             max_selections: 1,
-            allow_other: false
-          }
-        })
+            allow_other: false,
+          },
+        }),
       )
       const store = useAgentConversationStore()
       const hasPausedCard = () =>
         store.messages.some((message) =>
-          message.parts.some((part) => part.type === 'paused')
+          message.parts.some((part) => part.type === 'paused'),
         )
       expect(hasPausedCard()).toBe(true)
 
@@ -3728,12 +3731,12 @@ describe('useAgentSession (v1 composition root)', () => {
         .fn<AgentRestClient['answerAsk']>()
         .mockRejectedValueOnce(new TypeError('connection reset'))
         .mockRejectedValueOnce(
-          new AgentApiError('already answered', 409, undefined)
+          new AgentApiError('already answered', 409, undefined),
         )
       const { source, emit, status } = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({ answerAsk }),
-        events: source
+        events: source,
       })
       session.start()
       status(true)
@@ -3741,7 +3744,7 @@ describe('useAgentSession (v1 composition root)', () => {
       emit(runApproval('msg-1'))
 
       const answering = session.answerAsk('turn-1:call-1', {
-        selected: ['cancel']
+        selected: ['cancel'],
       })
       await vi.advanceTimersByTimeAsync(PAST_ANSWER_RETRY_BACKOFF_MS)
       await answering
@@ -3749,7 +3752,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
-        expect.objectContaining({ errorType: 'agent_ask_answer_unconfirmed' })
+        expect.objectContaining({ errorType: 'agent_ask_answer_unconfirmed' }),
       )
     } finally {
       vi.useRealTimers()
@@ -3764,7 +3767,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ answerAsk }),
-      events: source
+      events: source,
     })
     session.start()
     status(true)
@@ -3774,14 +3777,14 @@ describe('useAgentSession (v1 composition root)', () => {
     await session.answerAsk('turn-1:call-1', { selected: ['cancel'] })
     expect(
       useAgentConversationStore().messages[0].parts.some(
-        (part) => part.type === 'runApproval'
-      )
+        (part) => part.type === 'runApproval',
+      ),
     ).toBe(false)
     emit(askResolved('msg-1', 'turn-1:call-1', ['run']))
 
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
-      expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+      expect.objectContaining({ errorType: 'agent_ask_answer_superseded' }),
     )
   })
 
@@ -3792,7 +3795,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ answerAsk }),
-      events: source
+      events: source,
     })
     session.start()
     await session.sendMessage('build it')
@@ -3802,16 +3805,16 @@ describe('useAgentSession (v1 composition root)', () => {
 
     expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
       surface: 'agent',
-      errorType: 'agent_ask_answer_failed'
+      errorType: 'agent_ask_answer_failed',
     })
     expect(session.notices.value).toEqual([
-      { level: 'error', text: expect.not.stringContaining('backend blip') }
+      { level: 'error', text: expect.not.stringContaining('backend blip') },
     ])
     expect(session.answeringAskIds.value.has('turn-1:call-1')).toBe(false)
     expect(
       useAgentConversationStore().messages[0].parts.some(
-        (part) => part.type === 'runApproval'
-      )
+        (part) => part.type === 'runApproval',
+      ),
     ).toBe(false)
   })
 
@@ -3821,7 +3824,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const parkedOnApproval = async () => {
       const answerAsk = vi.fn(async (): Promise<AgentAnswerAccepted> => ({
         status: 'answered',
-        selected: ['run']
+        selected: ['run'],
       }))
       const rest = fakeRest({ answerAsk })
       const events = fakeEvents()
@@ -3835,7 +3838,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
     const cardOnScreen = () =>
       useAgentConversationStore().messages.some((message) =>
-        message.parts.some((part) => part.type === 'runApproval')
+        message.parts.some((part) => part.type === 'runApproval'),
       )
 
     it.for(['run', 'cancel'] as const)(
@@ -3849,9 +3852,9 @@ describe('useAgentSession (v1 composition root)', () => {
         await session.answerAsk('turn-1:call-1', { selected: [selection] })
 
         expect(answerAsk).toHaveBeenCalledWith('th-1', 'turn-1:call-1', {
-          selected: [selection]
+          selected: [selection],
         })
-      }
+      },
     )
 
     it('sends the answer after the turn that raised the card completed', async () => {
@@ -3863,7 +3866,7 @@ describe('useAgentSession (v1 composition root)', () => {
       await session.answerAsk('turn-1:call-1', { selected: ['run'] })
 
       expect(answerAsk).toHaveBeenCalledWith('th-1', 'turn-1:call-1', {
-        selected: ['run']
+        selected: ['run'],
       })
       expect(cardOnScreen()).toBe(false)
     })
@@ -3883,12 +3886,12 @@ describe('useAgentSession (v1 composition root)', () => {
       const answerAsk = vi
         .fn<AgentRestClient['answerAsk']>()
         .mockRejectedValue(
-          new AgentApiError('ask already resolved', 409, undefined)
+          new AgentApiError('ask already resolved', 409, undefined),
         )
       const { source, emit, status } = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({ answerAsk }),
-        events: source
+        events: source,
       })
       session.start()
       status(true)
@@ -3904,14 +3907,14 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(session.notices.value).toEqual([
         {
           level: 'error',
-          text: enMessages.agent.runApproval.answerUncertain
-        }
+          text: enMessages.agent.runApproval.answerUncertain,
+        },
       ])
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'agent_ask_answer_unconfirmed'
-        })
+          errorType: 'agent_ask_answer_unconfirmed',
+        }),
       )
     })
 
@@ -3921,12 +3924,12 @@ describe('useAgentSession (v1 composition root)', () => {
         const answerAsk = vi
           .fn<AgentRestClient['answerAsk']>()
           .mockRejectedValue(
-            new AgentApiError('no longer yours', status, undefined)
+            new AgentApiError('no longer yours', status, undefined),
           )
         const events = fakeEvents()
         const session = useAgentSession({
           rest: fakeRest({ answerAsk }),
-          events: events.source
+          events: events.source,
         })
         session.start()
         events.status(true)
@@ -3939,9 +3942,9 @@ describe('useAgentSession (v1 composition root)', () => {
         expect(session.notices.value).toHaveLength(1)
         expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
           surface: 'agent',
-          errorType: 'agent_ask_answer_refused'
+          errorType: 'agent_ask_answer_refused',
         })
-      }
+      },
     )
 
     it('dismisses itself when a newer turn has taken over the transport', async () => {
@@ -3949,7 +3952,7 @@ describe('useAgentSession (v1 composition root)', () => {
         .fn<
           (
             threadId: string,
-            req: PostMessageInput
+            req: PostMessageInput,
           ) => Promise<AgentTurnAccepted>
         >()
         .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
@@ -3957,7 +3960,7 @@ describe('useAgentSession (v1 composition root)', () => {
       const { source, emit, status } = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({ postMessage }),
-        events: source
+        events: source,
       })
       session.start()
       status(true)
@@ -3978,13 +3981,13 @@ describe('useAgentSession (v1 composition root)', () => {
       const answerAsk = vi
         .fn<AgentRestClient['answerAsk']>()
         .mockRejectedValueOnce(
-          new AgentApiError('failed to wake the turn', 500, undefined)
+          new AgentApiError('failed to wake the turn', 500, undefined),
         )
         .mockResolvedValueOnce({ status: 'answered', selected: ['run'] })
       const events = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({ answerAsk }),
-        events: events.source
+        events: events.source,
       })
       session.start()
       events.status(true)
@@ -3994,7 +3997,7 @@ describe('useAgentSession (v1 composition root)', () => {
       vi.useFakeTimers()
       try {
         const answered = session.answerAsk('turn-1:call-1', {
-          selected: ['run']
+          selected: ['run'],
         })
         await vi.advanceTimersByTimeAsync(PAST_ANSWER_RETRY_BACKOFF_MS)
         await answered
@@ -4005,7 +4008,7 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(answerAsk).toHaveBeenCalledTimes(2)
       expect(answerAsk.mock.calls).toEqual([
         ['th-1', 'turn-1:call-1', { selected: ['run'] }],
-        ['th-1', 'turn-1:call-1', { selected: ['run'] }]
+        ['th-1', 'turn-1:call-1', { selected: ['run'] }],
       ])
       expect(session.notices.value).toEqual([])
       expect(reportError).not.toHaveBeenCalled()
@@ -4043,8 +4046,8 @@ describe('useAgentSession (v1 composition root)', () => {
           selection_known: true,
           committed_selected_count: 1,
           submitted_selected_count: 1,
-          ask_kind: 'run_approval'
-        }
+          ask_kind: 'run_approval',
+        },
       })
       expect(session.notices.value).toHaveLength(1)
       expect(cardOnScreen()).toBe(false)
@@ -4057,7 +4060,7 @@ describe('useAgentSession (v1 composition root)', () => {
       const events = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({ answerAsk }),
-        events: events.source
+        events: events.source,
       })
       session.start()
       events.status(true)
@@ -4065,7 +4068,7 @@ describe('useAgentSession (v1 composition root)', () => {
       events.emit(runApproval('msg-1'))
 
       const answered = await session.answerAsk('turn-1:call-1', {
-        selected: ['cancel']
+        selected: ['cancel'],
       })
 
       expect(answered).toBe(false)
@@ -4078,12 +4081,12 @@ describe('useAgentSession (v1 composition root)', () => {
           other_text_changed: false,
           selection_changed: true,
           selection_known: true,
-          submitted_selected_count: 1
-        }
+          submitted_selected_count: 1,
+        },
       })
       expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
         surface: 'agent',
-        errorType: 'agent_ask_answer_unconfirmed'
+        errorType: 'agent_ask_answer_unconfirmed',
       })
       expect(session.notices.value).toHaveLength(1)
     })
@@ -4094,12 +4097,12 @@ describe('useAgentSession (v1 composition root)', () => {
         .mockResolvedValue({
           status: 'answered',
           selected: [],
-          other_text: ''
+          other_text: '',
         })
       const events = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({ answerAsk }),
-        events: events.source
+        events: events.source,
       })
       session.start()
       events.status(true)
@@ -4107,13 +4110,13 @@ describe('useAgentSession (v1 composition root)', () => {
       events.emit(runApproval('msg-1'))
 
       const answered = await session.answerAsk('turn-1:call-1', {
-        selected: ['run']
+        selected: ['run'],
       })
 
       expect(answered).toBe(true)
       expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
         surface: 'agent',
-        errorType: 'agent_ask_answer_superseded'
+        errorType: 'agent_ask_answer_superseded',
       })
       expect(session.notices.value).toEqual([])
     })
@@ -4124,12 +4127,12 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentAnswerAccepted>((resolve) => {
             accept = resolve
-          })
+          }),
       )
       const events = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({ answerAsk }),
-        events: events.source
+        events: events.source,
       })
       session.start()
       events.status(true)
@@ -4137,7 +4140,7 @@ describe('useAgentSession (v1 composition root)', () => {
       events.emit(runApproval('msg-1'))
 
       const answering = session.answerAsk('turn-1:call-1', {
-        selected: ['run']
+        selected: ['run'],
       })
       events.emit(askResolved('msg-1'))
       accept({ status: 'answered', selected: [] })
@@ -4146,7 +4149,7 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(approvalParts(session)).toHaveLength(0)
       expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
         surface: 'agent',
-        errorType: 'agent_ask_answer_superseded'
+        errorType: 'agent_ask_answer_superseded',
       })
     })
 
@@ -4157,12 +4160,12 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentAnswerAccepted>((_resolve, rejectAnswer) => {
             reject = rejectAnswer
-          })
+          }),
       )
       const { source, emit, status } = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({ answerAsk }),
-        events: source
+        events: source,
       })
       session.start()
       status(true)
@@ -4171,7 +4174,7 @@ describe('useAgentSession (v1 composition root)', () => {
       const answered = session.answerAsk(
         'turn-1:call-1',
         { selected: ['run'] },
-        onRequestFailed
+        onRequestFailed,
       )
 
       emit(askResolved('msg-1'))
@@ -4180,7 +4183,7 @@ describe('useAgentSession (v1 composition root)', () => {
       const neitherTerminalNorRetryable = new AgentApiError(
         'bad request',
         400,
-        undefined
+        undefined,
       )
       reject?.(neitherTerminalNorRetryable)
 
@@ -4189,7 +4192,7 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(onRequestFailed).not.toHaveBeenCalled()
       expect(session.answeringAskIds.value.has('turn-1:call-1')).toBe(false)
       expect(
-        useAgentConversationStore().submittedAskAnswer('turn-1:call-1')
+        useAgentConversationStore().submittedAskAnswer('turn-1:call-1'),
       ).toBeUndefined()
       expect(session.notices.value).toEqual([])
     })
@@ -4200,24 +4203,24 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentAnswerAccepted>((_resolve, rejectAnswer) => {
             reject = rejectAnswer
-          })
+          }),
       )
       const firstEvents = fakeEvents()
       const first = useAgentSession({
         rest: fakeRest({ answerAsk }),
-        events: firstEvents.source
+        events: firstEvents.source,
       })
       first.start()
       firstEvents.status(true)
       await first.sendMessage('build it and run it')
       firstEvents.emit(runApproval('msg-1'))
       const answering = first.answerAsk('turn-1:call-1', {
-        selected: ['run']
+        selected: ['run'],
       })
 
       const second = useAgentSession({
         rest: fakeRest(),
-        events: fakeEvents().source
+        events: fakeEvents().source,
       })
       second.start({ restore: false })
       reject?.(new AgentApiError('bad request', 400, undefined))
@@ -4225,7 +4228,7 @@ describe('useAgentSession (v1 composition root)', () => {
       await expect(answering).resolves.toBe(false)
       expect(first.notices.value).toEqual([])
       expect(second.notices.value).toEqual([
-        { level: 'error', text: enMessages.agent.runApproval.answerUncertain }
+        { level: 'error', text: enMessages.agent.runApproval.answerUncertain },
       ])
     })
 
@@ -4245,12 +4248,12 @@ describe('useAgentSession (v1 composition root)', () => {
       const answerAsk = vi
         .fn<AgentRestClient['answerAsk']>()
         .mockRejectedValue(
-          new AgentApiError('ask already resolved', 409, undefined)
+          new AgentApiError('ask already resolved', 409, undefined),
         )
       const events = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({ answerAsk }),
-        events: events.source
+        events: events.source,
       })
       session.start()
       events.status(true)
@@ -4260,7 +4263,7 @@ describe('useAgentSession (v1 composition root)', () => {
       await session.answerAsk(
         'turn-1:call-1',
         { selected: ['run'] },
-        onRequestFailed
+        onRequestFailed,
       )
 
       expect(answerAsk).toHaveBeenCalledTimes(1)
@@ -4276,7 +4279,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
       const remounted = useAgentSession({
         rest: fakeRest(),
-        events: fakeEvents().source
+        events: fakeEvents().source,
       })
 
       expect(remounted.answeringAskIds.value.has('turn-1:call-1')).toBe(true)
@@ -4293,7 +4296,7 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(rest.answerAsk).not.toHaveBeenCalled()
       expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
         surface: 'agent',
-        errorType: 'agent_ask_answer_unroutable'
+        errorType: 'agent_ask_answer_unroutable',
       })
       expect(session.notices.value).toHaveLength(1)
     })
@@ -4307,12 +4310,12 @@ describe('useAgentSession (v1 composition root)', () => {
       .mockRejectedValue(
         admissionError(
           'no_funds',
-          "You're out of credits. Add credits to keep running the agent."
-        )
+          "You're out of credits. Add credits to keep running the agent.",
+        ),
       )
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -4326,10 +4329,10 @@ describe('useAgentSession (v1 composition root)', () => {
           failure: {
             kind: 'paywall',
             message:
-              "You're out of credits. Add credits to keep running the agent."
-          }
-        }
-      }
+              "You're out of credits. Add credits to keep running the agent.",
+          },
+        },
+      },
     ])
     expect(session.threadId.value).toBeNull()
     expect(session.isStreaming.value).toBe(false)
@@ -4345,7 +4348,7 @@ describe('useAgentSession (v1 composition root)', () => {
       const rest = fakeRest({
         postMessage: vi
           .fn<AgentRestClient['postMessage']>()
-          .mockRejectedValue(error)
+          .mockRejectedValue(error),
       })
       const first = useAgentSession({ rest, events: fakeEvents().source })
       first.start()
@@ -4362,18 +4365,18 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           role: 'user',
           text: 'first prompt',
-          pending: { status: 'failed', failure: { kind: failureKind } }
+          pending: { status: 'failed', failure: { kind: failureKind } },
         },
         {
           role: 'user',
           text: 'second prompt',
-          pending: { status: 'failed', failure: { kind: failureKind } }
-        }
+          pending: { status: 'failed', failure: { kind: failureKind } },
+        },
       ])
       expect(second.entries.value[1].id).not.toBe(firstId)
       second.stop()
       await Promise.resolve()
-    }
+    },
   )
 
   it('records manual_block as an admission failure rather than a paywall', async () => {
@@ -4386,7 +4389,7 @@ describe('useAgentSession (v1 composition root)', () => {
       .mockRejectedValue(admissionError('manual_block', message))
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -4396,8 +4399,8 @@ describe('useAgentSession (v1 composition root)', () => {
       text: 'make a cat',
       pending: {
         status: 'failed',
-        failure: { kind: 'admission', message }
-      }
+        failure: { kind: 'admission', message },
+      },
     })
   })
 
@@ -4414,8 +4417,8 @@ describe('useAgentSession (v1 composition root)', () => {
       workflow: {
         current: () => undefined,
         adopted: () => {},
-        draft: () => ({ content: { nodes: [] } })
-      }
+        draft: () => ({ content: { nodes: [] } }),
+      },
     })
     session.start()
 
@@ -4426,14 +4429,14 @@ describe('useAgentSession (v1 composition root)', () => {
       text: 'make a cat',
       pending: {
         status: 'failed',
-        failure: { kind: 'admission', message }
-      }
+        failure: { kind: 'admission', message },
+      },
     })
   })
 
   it.for([
     { reason: 'no_funds' as const, status: 500 },
-    { reason: 'funds_unavailable' as const, status: 402 }
+    { reason: 'funds_unavailable' as const, status: 402 },
   ])(
     'rejects a mismatched admission status for $reason',
     async ({ reason, status }) => {
@@ -4443,10 +4446,10 @@ describe('useAgentSession (v1 composition root)', () => {
           postMessage: vi
             .fn()
             .mockRejectedValue(
-              new AgentApiError(valid.message, status, valid.body)
-            )
+              new AgentApiError(valid.message, status, valid.body),
+            ),
         }),
-        events: fakeEvents().source
+        events: fakeEvents().source,
       })
       session.start()
       expect(await session.sendMessage('try again')).toBe(false)
@@ -4457,11 +4460,11 @@ describe('useAgentSession (v1 composition root)', () => {
           status: 'failed',
           failure: {
             kind: 'request',
-            message: 'Message failed to send: Server denial'
-          }
-        }
+            message: 'Message failed to send: Server denial',
+          },
+        },
       })
-    }
+    },
   )
 
   it('carries retryAfterSeconds through on a funds_unavailable denial so the UI can honour Retry-After', async () => {
@@ -4473,7 +4476,7 @@ describe('useAgentSession (v1 composition root)', () => {
       .mockRejectedValue(admissionError('funds_unavailable', message, 30))
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -4486,9 +4489,9 @@ describe('useAgentSession (v1 composition root)', () => {
         failure: {
           kind: 'retry_after',
           message,
-          retryAfterSeconds: 30
-        }
-      }
+          retryAfterSeconds: 30,
+        },
+      },
     })
   })
 
@@ -4502,7 +4505,7 @@ describe('useAgentSession (v1 composition root)', () => {
       .mockRejectedValue(admissionError('manual_block', message, 30))
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -4512,8 +4515,8 @@ describe('useAgentSession (v1 composition root)', () => {
       role: 'user',
       pending: {
         status: 'failed',
-        failure: { kind: 'admission', message }
-      }
+        failure: { kind: 'admission', message },
+      },
     })
     assert(entry?.role === 'user')
     expect(entry.pending?.failure?.retryAfterSeconds).toBeUndefined()
@@ -4526,12 +4529,12 @@ describe('useAgentSession (v1 composition root)', () => {
       >()
       .mockRejectedValue(
         new AgentApiError('payment required', 402, {
-          error: { message: 'payment required', type: 'PAYMENT_REQUIRED' }
-        })
+          error: { message: 'payment required', type: 'PAYMENT_REQUIRED' },
+        }),
       )
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -4542,9 +4545,9 @@ describe('useAgentSession (v1 composition root)', () => {
         status: 'failed',
         failure: {
           kind: 'request',
-          message: 'Message failed to send: payment required'
-        }
-      }
+          message: 'Message failed to send: payment required',
+        },
+      },
     })
   })
 
@@ -4590,7 +4593,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(
       session.entries.value
         .filter((entry) => entry.role === 'user')
-        .map((entry) => entry.text)
+        .map((entry) => entry.text),
     ).toEqual(['go', 'go revised'])
 
     session.newChat()
@@ -4601,12 +4604,12 @@ describe('useAgentSession (v1 composition root)', () => {
     let currentTime = 1_000
     const now = vi.spyOn(Date, 'now').mockImplementation(() => currentTime)
     const cancelMessage = vi.fn(async (): Promise<AgentCancelAccepted> => ({
-      status: 'cancelling'
+      status: 'cancelling',
     }))
     const { source } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ cancelMessage }),
-      events: source
+      events: source,
     })
     session.start()
 
@@ -4617,7 +4620,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(telemetry.trackAgentStopClicked).toHaveBeenCalledExactlyOnceWith({
       method: 'escape',
       turn_id: 'msg-1',
-      turn_elapsed_ms: 450
+      turn_elapsed_ms: 450,
     })
     now.mockRestore()
   })
@@ -4626,7 +4629,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const cancelMessage = vi
       .fn()
       .mockRejectedValue(
-        new AgentApiError('turn is no longer running', 404, undefined)
+        new AgentApiError('turn is no longer running', 404, undefined),
       )
     const rest = fakeRest({
       cancelMessage,
@@ -4635,9 +4638,9 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
           content: {},
-          status: 'streaming'
-        }
-      ])
+          status: 'streaming',
+        },
+      ]),
     })
     const conversation = useAgentConversationStore()
 
@@ -4662,13 +4665,13 @@ describe('useAgentSession (v1 composition root)', () => {
     const cancelMessage = vi
       .fn()
       .mockRejectedValue(
-        new AgentApiError('turn is no longer running', 404, undefined)
+        new AgentApiError('turn is no longer running', 404, undefined),
       )
     const conversation = useAgentConversationStore()
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ cancelMessage }),
-      events: source
+      events: source,
     })
     session.start()
     await session.sendMessage('go')
@@ -4685,7 +4688,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const cancelMessage = vi
       .fn()
       .mockRejectedValue(
-        new AgentApiError('turn is not running', 409, undefined)
+        new AgentApiError('turn is not running', 409, undefined),
       )
     const rest = fakeRest({
       cancelMessage,
@@ -4694,9 +4697,9 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
           content: {},
-          status: 'streaming'
-        }
-      ])
+          status: 'streaming',
+        },
+      ]),
     })
     const conversation = useAgentConversationStore()
 
@@ -4730,9 +4733,9 @@ describe('useAgentSession (v1 composition root)', () => {
           {
             ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
             content: {},
-            status: 'streaming'
-          }
-        ])
+            status: 'streaming',
+          },
+        ]),
       })
       const conversation = useAgentConversationStore()
 
@@ -4753,7 +4756,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(conversation.activeTurnId).toBe('msg-1')
       expect(reopened.isStreaming.value).toBe(true)
-    }
+    },
   )
 
   it.for([404, 409] as const)(
@@ -4764,12 +4767,12 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
           content: {},
-          status: 'streaming'
-        }
+          status: 'streaming',
+        },
       ]
       const getMessages = vi.fn(
         async (threadId: string): Promise<AgentMessages> =>
-          threadId === 'th-1' ? streamingHistory : []
+          threadId === 'th-1' ? streamingHistory : [],
       )
       const cancelMessage = vi
         .fn()
@@ -4797,20 +4800,20 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(conversation.activeTurnId).toBe('msg-1')
       expect(reopened.isStreaming.value).toBe(true)
-    }
+    },
   )
 
   it.for([
     [
       'not running',
-      new AgentApiError('turn is no longer running', 404, undefined)
+      new AgentApiError('turn is no longer running', 404, undefined),
     ],
     [
       'already finished',
-      new AgentApiError('turn is not running', 409, undefined)
+      new AgentApiError('turn is not running', 409, undefined),
     ],
     ['server error', new AgentApiError('boom', 500, undefined)],
-    ['network failure', new Error('network down')]
+    ['network failure', new Error('network down')],
   ] as const)(
     'leaves a newer turn alone when a stale stop reports %s',
     async ([, rejection]) => {
@@ -4819,13 +4822,13 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentCancelAccepted>((_resolve, reject) => {
             rejectCancel = reject
-          })
+          }),
       )
       const postMessage = vi
         .fn<
           (
             threadId: string,
-            req: PostMessageInput
+            req: PostMessageInput,
           ) => Promise<AgentTurnAccepted>
         >()
         .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
@@ -4834,7 +4837,7 @@ describe('useAgentSession (v1 composition root)', () => {
       const { source, emit } = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({ cancelMessage, postMessage }),
-        events: source
+        events: source,
       })
       session.start()
 
@@ -4855,9 +4858,9 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(session.notices.value).toEqual([])
       expect(reportError).not.toHaveBeenCalledWith(
         expect.anything(),
-        expect.objectContaining({ errorType: 'agent_cancel_turn_failed' })
+        expect.objectContaining({ errorType: 'agent_cancel_turn_failed' }),
       )
-    }
+    },
   )
 
   it('discards a reconciliation snapshot a newer turn has outrun', async () => {
@@ -4866,8 +4869,8 @@ describe('useAgentSession (v1 composition root)', () => {
       {
         ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
         content: {},
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ]
     let deliverReconcile: ((history: AgentMessages) => void) | undefined
     const getMessages = vi
@@ -4877,7 +4880,7 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentMessages>((resolve) => {
             deliverReconcile = resolve
-          })
+          }),
       )
     const postMessage = vi
       .fn<
@@ -4888,7 +4891,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const cancelMessage = vi
       .fn()
       .mockRejectedValue(
-        new AgentApiError('turn is no longer running', 404, undefined)
+        new AgentApiError('turn is no longer running', 404, undefined),
       )
     const rest = fakeRest({ getMessages, postMessage, cancelMessage })
     const conversation = useAgentConversationStore()
@@ -4928,8 +4931,8 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
           content: {},
-          status: 'streaming'
-        }
+          status: 'streaming',
+        },
       ]
       let deliverReconcile: ((history: AgentMessages) => void) | undefined
       const getMessages = vi
@@ -4939,21 +4942,21 @@ describe('useAgentSession (v1 composition root)', () => {
           () =>
             new Promise<AgentMessages>((resolve) => {
               deliverReconcile = resolve
-            })
+            }),
         )
       const rest = fakeRest({
         getMessages,
         cancelMessage: vi
           .fn()
           .mockRejectedValue(
-            new AgentApiError('turn is no longer running', 404, undefined)
-          )
+            new AgentApiError('turn is no longer running', 404, undefined),
+          ),
       })
       const conversation = useAgentConversationStore()
 
       const minimized = useAgentSession({
         rest,
-        events: fakeEvents().source
+        events: fakeEvents().source,
       })
       minimized.start()
       await minimized.sendMessage('go')
@@ -4962,7 +4965,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
       const reopened = useAgentSession({
         rest,
-        events: fakeEvents().source
+        events: fakeEvents().source,
       })
       reopened.start()
       await vi.waitFor(() => expect(conversation.activeTurnId).toBe('msg-1'))
@@ -4994,12 +4997,12 @@ describe('useAgentSession (v1 composition root)', () => {
       () =>
         new Promise<AgentCancelAccepted>((resolve) => {
           resolveCancellation = resolve
-        })
+        }),
     )
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ cancelMessage }),
-      events: source
+      events: source,
     })
     session.start()
     await session.sendMessage('go')
@@ -5014,7 +5017,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(telemetry.trackAgentStopClicked).toHaveBeenCalledExactlyOnceWith({
       method: 'button',
       turn_id: 'msg-1',
-      turn_elapsed_ms: 300
+      turn_elapsed_ms: 300,
     })
     now.mockRestore()
   })
@@ -5030,7 +5033,7 @@ describe('useAgentSession (v1 composition root)', () => {
             'assistant',
             'restored-turn',
             '',
-            'restored-approval'
+            'restored-approval',
           ),
           status: 'streaming',
           pending_ask: {
@@ -5041,13 +5044,13 @@ describe('useAgentSession (v1 composition root)', () => {
             prompt: 'Run it?',
             options: [
               { id: 'run', label: 'Run' },
-              { id: 'cancel', label: 'Cancel' }
+              { id: 'cancel', label: 'Cancel' },
             ],
             min_selections: 1,
             max_selections: 1,
-            allow_other: false
-          }
-        }
+            allow_other: false,
+          },
+        },
       ]
       const rest = fakeRest({ getMessages: vi.fn(async () => history) })
       const session = useAgentSession({ rest, events: fakeEvents().source })
@@ -5059,14 +5062,14 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(rest.cancelMessage).toHaveBeenCalledExactlyOnceWith(
         'th-1',
-        'restored-approval'
+        'restored-approval',
       )
       expect(telemetry.trackAgentStopClicked).toHaveBeenCalledExactlyOnceWith({
         method,
         turn_id: 'restored-turn',
-        turn_elapsed_ms: null
+        turn_elapsed_ms: null,
       })
-    }
+    },
   )
 
   it('tracks one stop while cancellation is already in flight', async () => {
@@ -5076,11 +5079,11 @@ describe('useAgentSession (v1 composition root)', () => {
       () =>
         new Promise<AgentCancelAccepted>((resolve) => {
           resolveCancellation = resolve
-        })
+        }),
     )
     const session = useAgentSession({
       rest: fakeRest({ cancelMessage }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
     await session.sendMessage('go')
@@ -5094,7 +5097,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(telemetry.trackAgentStopClicked).toHaveBeenCalledExactlyOnceWith({
       method: 'button',
       turn_id: 'msg-1',
-      turn_elapsed_ms: 0
+      turn_elapsed_ms: 0,
     })
     now.mockRestore()
   })
@@ -5129,7 +5132,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
     expect(cancelMessage).toHaveBeenCalledWith('th-1', 'msg-1')
     expect(session.notices.value).toEqual([
-      { level: 'error', text: 'fetch failed' }
+      { level: 'error', text: 'fetch failed' },
     ])
     expect(session.editableTurnId.value).toBeNull()
   })
@@ -5139,15 +5142,15 @@ describe('useAgentSession (v1 composition root)', () => {
     {
       method: 'button' as const,
       expectedStops: [
-        { method: 'button', turn_id: 'msg-1', turn_elapsed_ms: 0 }
-      ]
+        { method: 'button', turn_id: 'msg-1', turn_elapsed_ms: 0 },
+      ],
     },
     {
       method: 'escape' as const,
       expectedStops: [
-        { method: 'escape', turn_id: 'msg-1', turn_elapsed_ms: 0 }
-      ]
-    }
+        { method: 'escape', turn_id: 'msg-1', turn_elapsed_ms: 0 },
+      ],
+    },
   ])(
     '(d3) preserves a $method stop before the POST acknowledgement',
     async ({ method, expectedStops }) => {
@@ -5157,7 +5160,7 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentTurnAccepted>((resolve) => {
             resolvePost = resolve
-          })
+          }),
       )
       const cancelMessage = vi.fn<
         (threadId: string, messageId: string) => Promise<AgentCancelAccepted>
@@ -5176,9 +5179,11 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(cancelMessage).toHaveBeenCalledTimes(1)
       expect(cancelMessage).toHaveBeenCalledWith('th-1', 'msg-1')
       expect(
-        telemetry.trackAgentStopClicked.mock.calls.map(([metadata]) => metadata)
+        telemetry.trackAgentStopClicked.mock.calls.map(
+          ([metadata]) => metadata,
+        ),
       ).toEqual(expectedStops)
-    }
+    },
   )
 
   it('applies a pending stop to an active turn adopted after a refused send', async () => {
@@ -5192,10 +5197,10 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentTurnAccepted>((_resolve, reject) => {
             rejectPost = reject
-          })
+          }),
       )
     const cancelMessage = vi.fn(async (): Promise<AgentCancelAccepted> => ({
-      status: 'cancelling'
+      status: 'cancelling',
     }))
     const rest = fakeRest({
       postMessage,
@@ -5205,9 +5210,9 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           ...historyRow(2, 'assistant', 'turn-2', '', 'msg-2'),
           content: {},
-          status: 'streaming'
-        }
-      ])
+          status: 'streaming',
+        },
+      ]),
     })
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
@@ -5216,8 +5221,8 @@ describe('useAgentSession (v1 composition root)', () => {
       workflow: {
         current: () => undefined,
         adopted: vi.fn(),
-        restored: async () => false
-      }
+        restored: async () => false,
+      },
     })
     session.start()
     await session.sendMessage('first')
@@ -5230,8 +5235,8 @@ describe('useAgentSession (v1 composition root)', () => {
         error: 'turn in progress',
         type: 'TURN_IN_PROGRESS',
         active_message_id: 'msg-2',
-        turn_id: 'turn-2'
-      })
+        turn_id: 'turn-2',
+      }),
     )
     await refused
 
@@ -5244,9 +5249,9 @@ describe('useAgentSession (v1 composition root)', () => {
         failure: {
           kind: 'turn_in_progress',
           message:
-            'This chat still has a response running. Wait for it to finish, or stop it, then send again.'
-        }
-      }
+            'This chat still has a response running. Wait for it to finish, or stop it, then send again.',
+        },
+      },
     })
   })
 
@@ -5260,15 +5265,15 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentTurnAccepted>((_resolve, reject) => {
             rejectPost = reject
-          })
+          }),
       )
       .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-2' })
     const cancelMessage = vi.fn(async (): Promise<AgentCancelAccepted> => ({
-      status: 'cancelling'
+      status: 'cancelling',
     }))
     const session = useAgentSession({
       rest: fakeRest({ postMessage, cancelMessage }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -5299,7 +5304,9 @@ describe('useAgentSession (v1 composition root)', () => {
 
     status(true)
     await vi.waitFor(() =>
-      expect(vi.mocked(rest.getMessages).mock.calls.length).toBe(getsBefore + 1)
+      expect(vi.mocked(rest.getMessages).mock.calls.length).toBe(
+        getsBefore + 1,
+      ),
     )
     expect(vi.mocked(rest.getMessages).mock.calls.at(-1)?.[0]).toBe('th-1')
     expect(vi.mocked(rest.postMessage).mock.calls.length).toBe(postsBefore)
@@ -5312,8 +5319,8 @@ describe('useAgentSession (v1 composition root)', () => {
     const rest = fakeRest({
       getMessages: vi.fn(async (): Promise<AgentMessages> => [
         historyRow(1, 'user', 'msg-1', 'go'),
-        historyRow(2, 'assistant', 'msg-1', 'recovered', 'msg-1')
-      ])
+        historyRow(2, 'assistant', 'msg-1', 'recovered', 'msg-1'),
+      ]),
     })
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -5342,7 +5349,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
-      errorType: 'agent_ask_answer_winner_unconfirmed'
+      errorType: 'agent_ask_answer_winner_unconfirmed',
     })
   })
 
@@ -5353,9 +5360,9 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           ...historyRow(2, 'assistant', 'msg-1', '', 'msg-1'),
           content: {},
-          status: 'streaming'
-        }
-      ])
+          status: 'streaming',
+        },
+      ]),
     })
 
   it('(g3) a reconnect leaves the turn running instead of settling it', async () => {
@@ -5373,7 +5380,7 @@ describe('useAgentSession (v1 composition root)', () => {
     status(true)
 
     await vi.waitFor(() =>
-      expect(rest.getMessages).toHaveBeenCalledWith('th-1', expect.anything())
+      expect(rest.getMessages).toHaveBeenCalledWith('th-1', expect.anything()),
     )
     expect(session.isStreaming.value).toBe(true)
   })
@@ -5393,12 +5400,12 @@ describe('useAgentSession (v1 composition root)', () => {
     emit(delta('msg-1', ' and the rest'))
 
     await vi.waitFor(() =>
-      expect(rest.getMessages).toHaveBeenCalledWith('th-1', expect.anything())
+      expect(rest.getMessages).toHaveBeenCalledWith('th-1', expect.anything()),
     )
     const assistant = session.entries.value.at(-1)
     assert(assistant !== undefined && 'parts' in assistant)
     expect(assistant.parts).toEqual([
-      { type: 'text', text: 'partial and the rest', state: 'streaming' }
+      { type: 'text', text: 'partial and the rest', state: 'streaming' },
     ])
   })
 
@@ -5411,23 +5418,23 @@ describe('useAgentSession (v1 composition root)', () => {
           text: 'Added it.',
           thinking: [
             { text: 'round one', tool_call_id: 'tool-1' },
-            { text: 'round two' }
+            { text: 'round two' },
           ],
           tool_calls: [
             {
               id: 'tool-1',
               tool_call_id: 'tool-1',
               tool_name: 'add_node',
-              status: 'success'
-            }
-          ]
-        }
-      }
+              status: 'success',
+            },
+          ],
+        },
+      },
     ])
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ getMessages }),
-      events: source
+      events: source,
     })
     session.start()
     status(true)
@@ -5445,8 +5452,8 @@ describe('useAgentSession (v1 composition root)', () => {
       assert(assistant !== undefined && 'parts' in assistant)
       expect(
         assistant.parts.map((part) =>
-          part.type === 'thinking' ? part.text : part.type
-        )
+          part.type === 'thinking' ? part.text : part.type,
+        ),
       ).toEqual(['round one', 'tool', 'round two', 'text'])
     })
   })
@@ -5455,8 +5462,8 @@ describe('useAgentSession (v1 composition root)', () => {
     const rest = fakeRest({
       getMessages: vi.fn(async (): Promise<AgentMessages> => [
         historyRow(1, 'user', 'msg-1', 'go'),
-        historyRow(2, 'assistant', 'msg-1', 'final answer', 'msg-1')
-      ])
+        historyRow(2, 'assistant', 'msg-1', 'final answer', 'msg-1'),
+      ]),
     })
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -5476,12 +5483,12 @@ describe('useAgentSession (v1 composition root)', () => {
     assert(assistant?.role === 'assistant')
     expect(assistant.parts.map((part) => part.type)).toEqual([
       'thinking',
-      'text'
+      'text',
     ])
     expect(assistant.parts.at(-1)).toEqual({
       type: 'text',
       text: 'final answer',
-      state: 'done'
+      state: 'done',
     })
     expect(session.notices.value).toEqual([])
   })
@@ -5491,8 +5498,8 @@ describe('useAgentSession (v1 composition root)', () => {
       getMessages: vi.fn(async (): Promise<AgentMessages> => [
         historyRow(1, 'user', 'msg-1', 'go'),
         historyRow(2, 'assistant', 'msg-1', 'first ', 'msg-1'),
-        historyRow(3, 'assistant', 'msg-1', 'second')
-      ])
+        historyRow(3, 'assistant', 'msg-1', 'second'),
+      ]),
     })
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -5508,7 +5515,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const assistant = session.entries.value.at(-1)
     assert(assistant?.role === 'assistant')
     expect(assistant.parts).toEqual([
-      { type: 'text', text: 'first second', state: 'done' }
+      { type: 'text', text: 'first second', state: 'done' },
     ])
   })
 
@@ -5520,17 +5527,17 @@ describe('useAgentSession (v1 composition root)', () => {
           id: 'tool-1',
           tool_call_id: 'tool-1',
           tool_name: 'add_node',
-          status: 'success'
-        }
-      ]
+          status: 'success',
+        },
+      ],
     }
     const rest = fakeRest({
       getMessages: vi.fn(async (): Promise<AgentMessages> => [
         historyRow(1, 'user', 'msg-1', 'go'),
         historyRow(2, 'assistant', 'msg-1', 'before ', 'msg-1'),
         toolRow,
-        historyRow(4, 'assistant', 'msg-1', 'after')
-      ])
+        historyRow(4, 'assistant', 'msg-1', 'after'),
+      ]),
     })
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -5548,25 +5555,25 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(assistant.parts.map((part) => part.type)).toEqual([
       'text',
       'tool',
-      'text'
+      'text',
     ])
     expect(assistant.parts).toMatchObject([
       { type: 'text', text: 'before ' },
       { type: 'tool', callId: 'tool-1' },
-      { type: 'text', text: 'after' }
+      { type: 'text', text: 'after' },
     ])
   })
 
   it('an empty terminal row preserves the locally streamed reply', async () => {
     const terminalWithoutParts = {
       ...historyRow(2, 'assistant', 'msg-1', '', 'msg-1'),
-      content: {}
+      content: {},
     }
     const rest = fakeRest({
       getMessages: vi.fn(async (): Promise<AgentMessages> => [
         historyRow(1, 'user', 'msg-1', 'go'),
-        terminalWithoutParts
-      ])
+        terminalWithoutParts,
+      ]),
     })
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -5582,7 +5589,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const assistant = session.entries.value.at(-1)
     assert(assistant?.role === 'assistant')
     expect(assistant.parts).toEqual([
-      { type: 'text', text: 'locally streamed answer', state: 'done' }
+      { type: 'text', text: 'locally streamed answer', state: 'done' },
     ])
   })
 
@@ -5590,13 +5597,13 @@ describe('useAgentSession (v1 composition root)', () => {
     const failedWithoutParts = {
       ...historyRow(2, 'assistant', 'msg-1', '', 'msg-1'),
       content: {},
-      status: 'error' as const
+      status: 'error' as const,
     }
     const rest = fakeRest({
       getMessages: vi.fn(async (): Promise<AgentMessages> => [
         historyRow(1, 'user', 'msg-1', 'go'),
-        failedWithoutParts
-      ])
+        failedWithoutParts,
+      ]),
     })
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -5615,8 +5622,8 @@ describe('useAgentSession (v1 composition root)', () => {
       {
         type: 'notice',
         level: 'error',
-        text: 'The agent could not complete this response.'
-      }
+        text: 'The agent could not complete this response.',
+      },
     ])
   })
 
@@ -5625,7 +5632,7 @@ describe('useAgentSession (v1 composition root)', () => {
     { statuses: ['error'], completes: false },
     { statuses: ['interrupted'], completes: false },
     { statuses: ['interrupted', 'complete'], completes: true },
-    { statuses: ['complete', 'error'], completes: false }
+    { statuses: ['complete', 'error'], completes: false },
   ] as const)(
     'reports a turn recovered with rows $statuses as completed: $completes',
     async ({ statuses, completes }) => {
@@ -5638,23 +5645,23 @@ describe('useAgentSession (v1 composition root)', () => {
               'assistant',
               'msg-1',
               'answer',
-              index === 0 ? 'msg-1' : `msg-1-${index}`
+              index === 0 ? 'msg-1' : `msg-1-${index}`,
             ),
-            status: rowStatus
-          }))
-        ])
+            status: rowStatus,
+          })),
+        ]),
       })
       useWorkflowStore().attachWorkflow(
         fromPartial<LoadedComfyWorkflow>({
           path: 'workflows/a.json',
-          instanceId: 'tab-a'
+          instanceId: 'tab-a',
         }),
-        0
+        0,
       )
       const conversation = useAgentConversationStore()
       conversation.setTurnTabResolver(() => ({
         status: 'known',
-        workflowInstanceId: 'tab-a'
+        workflowInstanceId: 'tab-a',
       }))
       const completed: string[] = []
       conversation.onTurnCompleted((path) => completed.push(path))
@@ -5670,20 +5677,20 @@ describe('useAgentSession (v1 composition root)', () => {
 
       await vi.waitFor(() => expect(session.isStreaming.value).toBe(false))
       expect(completed).toEqual(completes ? ['workflows/a.json'] : [])
-    }
+    },
   )
 
   it('an empty interrupted row preserves the locally streamed reply', async () => {
     const interruptedWithoutParts = {
       ...historyRow(2, 'assistant', 'msg-1', '', 'msg-1'),
       content: {},
-      status: 'interrupted' as const
+      status: 'interrupted' as const,
     }
     const rest = fakeRest({
       getMessages: vi.fn(async (): Promise<AgentMessages> => [
         historyRow(1, 'user', 'msg-1', 'go'),
-        interruptedWithoutParts
-      ])
+        interruptedWithoutParts,
+      ]),
     })
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -5699,7 +5706,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const assistant = session.entries.value.at(-1)
     assert(assistant?.role === 'assistant')
     expect(assistant.parts).toEqual([
-      { type: 'text', text: 'partial local answer', state: 'done' }
+      { type: 'text', text: 'partial local answer', state: 'done' },
     ])
   })
 
@@ -5712,12 +5719,12 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           ...historyRow(2, 'assistant', 'msg-1', '', 'msg-1'),
           content: {},
-          status: 'streaming'
-        }
+          status: 'streaming',
+        },
       ])
       .mockResolvedValue([
         historyRow(1, 'user', 'msg-1', 'go'),
-        historyRow(2, 'assistant', 'msg-1', 'late answer', 'msg-1')
+        historyRow(2, 'assistant', 'msg-1', 'late answer', 'msg-1'),
       ])
     const rest = fakeRest({ getMessages })
     const { source, emit, status } = fakeEvents()
@@ -5751,9 +5758,9 @@ describe('useAgentSession (v1 composition root)', () => {
         historyRow(1, 'user', 'msg-1', 'go'),
         {
           ...historyRow(2, 'assistant', 'msg-1', 'interrupted', 'msg-1'),
-          status: 'interrupted'
-        }
-      ])
+          status: 'interrupted',
+        },
+      ]),
     })
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -5814,7 +5821,7 @@ describe('useAgentSession (v1 composition root)', () => {
         return new Promise<AgentMessages>((_, reject) => {
           signal.addEventListener('abort', () => reject(signal.reason))
         })
-      }
+      },
     )
     const rest = fakeRest({ getMessages })
     const events = fakeEvents()
@@ -5849,7 +5856,7 @@ describe('useAgentSession (v1 composition root)', () => {
       }).then((rows) => {
         deliveredResponses += 1
         return rows
-      })
+      }),
     )
     const rest = fakeRest({ getMessages })
     const { source, emit, status } = fakeEvents()
@@ -5867,7 +5874,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const successorEvents = fakeEvents()
     const successor = useAgentSession({
       rest,
-      events: successorEvents.source
+      events: successorEvents.source,
     })
     session.stop()
     successor.start()
@@ -5882,13 +5889,13 @@ describe('useAgentSession (v1 composition root)', () => {
 
     staleRecovery([
       historyRow(1, 'user', 'msg-1', 'go'),
-      historyRow(2, 'assistant', 'msg-1', 'stale', 'msg-1')
+      historyRow(2, 'assistant', 'msg-1', 'stale', 'msg-1'),
     ])
     await vi.waitFor(() => expect(deliveredResponses).toBe(2))
     const assistant = successor.entries.value.at(-1)
     assert(assistant?.role === 'assistant')
     expect(assistant.parts).toEqual([
-      { type: 'text', text: 'partial still going', state: 'streaming' }
+      { type: 'text', text: 'partial still going', state: 'streaming' },
     ])
   })
 
@@ -5922,8 +5929,8 @@ describe('useAgentSession (v1 composition root)', () => {
           .mocked(rest.getMessages)
           .mock.calls.slice(getsBefore)
           .map(([threadId]) => threadId)
-          .sort()
-      ).toEqual(['th-1', 'th-2'])
+          .sort(),
+      ).toEqual(['th-1', 'th-2']),
     )
   })
 
@@ -5938,7 +5945,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const firstEvents = fakeEvents()
     const first = useAgentSession({
       rest: fakeRest({ postMessage, getMessages }),
-      events: firstEvents.source
+      events: firstEvents.source,
     })
     first.start()
     firstEvents.status(true)
@@ -5953,16 +5960,16 @@ describe('useAgentSession (v1 composition root)', () => {
     const secondEvents = fakeEvents()
     const second = useAgentSession({
       rest: fakeRest({ getMessages }),
-      events: secondEvents.source
+      events: secondEvents.source,
     })
     second.start()
     await vi.waitFor(() =>
-      expect(getMessages).toHaveBeenCalledWith('th-2', expect.anything())
+      expect(getMessages).toHaveBeenCalledWith('th-2', expect.anything()),
     )
     secondEvents.status(true)
 
     await vi.waitFor(() =>
-      expect(getMessages).toHaveBeenCalledWith('th-1', expect.anything())
+      expect(getMessages).toHaveBeenCalledWith('th-1', expect.anything()),
     )
   })
 
@@ -5970,7 +5977,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const rest = fakeRest({
       getMessages: vi.fn(async (): Promise<AgentMessages> => {
         throw new TypeError('Failed to fetch')
-      })
+      }),
     })
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -5996,7 +6003,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const rest = fakeRest({
       getMessages: vi.fn(async (): Promise<AgentMessages> => {
         throw new AgentApiError('gone', 404, undefined)
-      })
+      }),
     })
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -6021,8 +6028,8 @@ describe('useAgentSession (v1 composition root)', () => {
       {
         ...historyRow(2, 'assistant', 'msg-1', '', 'msg-1'),
         content: {},
-        status: 'streaming' as const
-      }
+        status: 'streaming' as const,
+      },
     ] as AgentMessages
     const getMessages = vi
       .fn<AgentRestClient['getMessages']>()
@@ -6039,7 +6046,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const events = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ getMessages }),
-      events: events.source
+      events: events.source,
     })
     session.start()
     await vi.waitFor(() => expect(getMessages).toHaveBeenCalledTimes(2))
@@ -6058,14 +6065,14 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(session.entries.value).not.toEqual([])
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
-      errorType: 'failure_recovering_agent_turn'
+      errorType: 'failure_recovering_agent_turn',
     })
   })
 
   it('(g11a) a committed delete of visible history discards its ask recovery state', async () => {
     const session = useAgentSession({
       rest: fakeRest(),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
     await session.sendMessage('go')
@@ -6088,29 +6095,29 @@ describe('useAgentSession (v1 composition root)', () => {
       .mockResolvedValueOnce({
         thread_id: 'th-1',
         message_id: 'msg-1',
-        workflow_id: 'wf-bound'
+        workflow_id: 'wf-bound',
       })
       .mockImplementationOnce(
         () =>
           new Promise<AgentTurnAccepted>((resolve) => {
             resolvePost = resolve
-          })
+          }),
       )
       .mockResolvedValueOnce({
         thread_id: 'th-2',
         message_id: 'msg-3',
-        workflow_id: 'wf-fresh'
+        workflow_id: 'wf-fresh',
       })
     const rest = fakeRest({
       postMessage,
       getMessages: vi.fn(async (): Promise<AgentMessages> => {
         throw new AgentApiError('gone', 404, undefined)
-      })
+      }),
     })
     const { source, emit, status } = fakeEvents()
     let target: WorkflowTurnContext = {
       id: 'wf-bound',
-      tabPath: 'workflows/bound.json'
+      tabPath: 'workflows/bound.json',
     }
     const session = useAgentSession({
       rest,
@@ -6118,8 +6125,8 @@ describe('useAgentSession (v1 composition root)', () => {
       workflow: {
         current: () => target,
         adopted: vi.fn(),
-        draft: () => ({ content: { nodes: [{ id: 1 }], links: [] } })
-      }
+        draft: () => ({ content: { nodes: [{ id: 1 }], links: [] } }),
+      },
     })
     session.start()
     status(true)
@@ -6136,7 +6143,7 @@ describe('useAgentSession (v1 composition root)', () => {
     resolvePost?.({
       thread_id: 'th-1',
       message_id: 'msg-2',
-      workflow_id: 'wf-minted'
+      workflow_id: 'wf-minted',
     })
 
     await expect(staleSend).resolves.toBe(false)
@@ -6149,20 +6156,20 @@ describe('useAgentSession (v1 composition root)', () => {
   it('(g15) a deleted team-workspace thread is forgotten without touching another workspace', async () => {
     sessionStorage.setItem(
       'Comfy.Workspace.Current',
-      JSON.stringify({ type: 'team', id: 'workspace-b' })
+      JSON.stringify({ type: 'team', id: 'workspace-b' }),
     )
     localStorage.setItem(StorageKeys.agentThread('workspace-a'), 'th-a')
     const rest = fakeRest({
       getMessages: vi.fn(async (): Promise<AgentMessages> => {
         throw new AgentApiError('gone', 404, undefined)
-      })
+      }),
     })
     const { source, emit, status } = fakeEvents()
     const onThreadActivated = vi.fn()
     const session = useAgentSession({
       rest,
       events: source,
-      onThreadActivated
+      onThreadActivated,
     })
     session.start()
     status(true)
@@ -6171,7 +6178,7 @@ describe('useAgentSession (v1 composition root)', () => {
     await session.sendMessage('go')
     emit(delta('msg-1', 'partial'))
     expect(localStorage.getItem(StorageKeys.agentThread('workspace-b'))).toBe(
-      'th-1'
+      'th-1',
     )
 
     status(false)
@@ -6182,10 +6189,10 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(onThreadActivated).toHaveBeenLastCalledWith(null)
     expect(session.boundWorkflowId.value).toBeNull()
     expect(
-      localStorage.getItem(StorageKeys.agentThread('workspace-b'))
+      localStorage.getItem(StorageKeys.agentThread('workspace-b')),
     ).toBeNull()
     expect(localStorage.getItem(StorageKeys.agentThread('workspace-a'))).toBe(
-      'th-a'
+      'th-a',
     )
 
     await session.sendMessage('again')
@@ -6200,11 +6207,11 @@ describe('useAgentSession (v1 composition root)', () => {
       .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
       .mockResolvedValueOnce({ thread_id: 'th-2', message_id: 'msg-2' })
     const getMessages = vi.fn<(threadId: string) => Promise<AgentMessages>>(
-      async () => []
+      async () => [],
     )
     const rest = fakeRest({
       postMessage,
-      getMessages
+      getMessages,
     })
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -6228,23 +6235,23 @@ describe('useAgentSession (v1 composition root)', () => {
 
     await vi.waitFor(() =>
       expect(getMessages.mock.calls.map(([threadId]) => threadId)).toEqual([
-        'th-1'
-      ])
+        'th-1',
+      ]),
     )
     await vi.waitFor(() =>
       expect(
         useAgentConversationStore()
           .liveTurns()
-          .map((turn) => turn.threadId)
-      ).toEqual([])
+          .map((turn) => turn.threadId),
+      ).toEqual([]),
     )
     expect(session.threadId.value).toBe('th-2')
     expect(session.entries.value.at(-1)).toMatchObject({
       role: 'assistant',
-      parts: [{ type: 'text', text: 'two', state: 'done' }]
+      parts: [{ type: 'text', text: 'two', state: 'done' }],
     })
     expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-      'th-2'
+      'th-2',
     )
     expect(store.submittedAskAnswer('ask-1')).toBeUndefined()
     expect(store.isAskRetired('ask-2', 'th-1')).toBe(false)
@@ -6315,7 +6322,7 @@ describe('useAgentSession (v1 composition root)', () => {
       (threadId: string) =>
         new Promise<AgentMessages>((resolve) => {
           pendingHistory.set(threadId, resolve)
-        })
+        }),
     )
     const rest = fakeRest({ postMessage, getMessages })
     const { source, emit, status } = fakeEvents()
@@ -6337,23 +6344,23 @@ describe('useAgentSession (v1 composition root)', () => {
       await vi.waitFor(() =>
         expect(getMessages.mock.calls.map(([id]) => id).sort()).toEqual([
           'th',
-          'th/1'
-        ])
+          'th/1',
+        ]),
       )
 
       pendingHistory.get('th/1')?.([
         { ...historyRow(1, 'user', 'msg-1', 'first'), thread_id: 'th/1' },
         {
           ...historyRow(2, 'assistant', 'msg-1', 'one done', 'msg-1'),
-          thread_id: 'th/1'
-        }
+          thread_id: 'th/1',
+        },
       ])
       await vi.waitFor(() =>
         expect(
           useAgentConversationStore()
             .liveTurns()
-            .map((turn) => turn.threadId)
-        ).toEqual(['th'])
+            .map((turn) => turn.threadId),
+        ).toEqual(['th']),
       )
 
       status(false)
@@ -6373,7 +6380,7 @@ describe('useAgentSession (v1 composition root)', () => {
       }).then((rows) => {
         deliveredResponses += 1
         return rows
-      })
+      }),
     )
     const rest = fakeRest({ getMessages })
     const { source, emit, status } = fakeEvents()
@@ -6396,7 +6403,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
     recovery([
       historyRow(1, 'user', 'msg-1', 'go'),
-      historyRow(2, 'assistant', 'msg-1', 'rest wins', 'msg-1')
+      historyRow(2, 'assistant', 'msg-1', 'rest wins', 'msg-1'),
     ])
     await vi.waitFor(() => {
       expect(deliveredResponses).toBe(1)
@@ -6404,7 +6411,7 @@ describe('useAgentSession (v1 composition root)', () => {
       const assistant = session.entries.value.at(-1)
       assert(assistant?.role === 'assistant')
       expect(assistant.parts).toEqual([
-        { type: 'text', text: 'partial from socket', state: 'done' }
+        { type: 'text', text: 'partial from socket', state: 'done' },
       ])
     })
 
@@ -6412,13 +6419,13 @@ describe('useAgentSession (v1 composition root)', () => {
     assert.exists(settledRead)
     settledRead([
       historyRow(1, 'user', 'msg-1', 'go'),
-      historyRow(2, 'assistant', 'msg-1', 'stored final', 'msg-1')
+      historyRow(2, 'assistant', 'msg-1', 'stored final', 'msg-1'),
     ])
     await vi.waitFor(() => {
       const assistant = session.entries.value.at(-1)
       assert(assistant?.role === 'assistant')
       expect(assistant.parts).toEqual([
-        { type: 'text', text: 'stored final', state: 'done' }
+        { type: 'text', text: 'stored final', state: 'done' },
       ])
     })
   })
@@ -6428,7 +6435,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const rest = fakeRest({
       getMessages: vi.fn(async (): Promise<AgentMessages> => {
         throw new AgentApiError('gone', 404, undefined)
-      })
+      }),
     })
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -6451,8 +6458,8 @@ describe('useAgentSession (v1 composition root)', () => {
     await vi.waitFor(() =>
       expect(reportError).toHaveBeenCalledWith(storageFailure, {
         surface: 'agent',
-        errorType: 'failure_recovering_agent_turn'
-      })
+        errorType: 'failure_recovering_agent_turn',
+      }),
     )
     expect(conversationStore.liveTurns()).toHaveLength(1)
   })
@@ -6466,7 +6473,7 @@ describe('useAgentSession (v1 composition root)', () => {
       const { source, emit, status } = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({ getMessages }),
-        events: source
+        events: source,
       })
       session.start({ restore: false })
       status(true)
@@ -6493,37 +6500,37 @@ describe('useAgentSession (v1 composition root)', () => {
     kind: 'run_approval',
     context: {
       workflow_id: 'workflow-1',
-      workflow_name: 'Portrait workflow'
+      workflow_name: 'Portrait workflow',
     },
     prompt: 'Run it?',
     options: [
       { id: 'run', label: 'Run' },
-      { id: 'cancel', label: 'Cancel' }
+      { id: 'cancel', label: 'Cancel' },
     ],
     min_selections: 1,
     max_selections: 1,
-    allow_other: false
+    allow_other: false,
   }
 
   const parkedRow = (): AgentMessages[number] => ({
     ...historyRow(2, 'assistant', 'msg-1', '', 'msg-1'),
     content: {},
     status: 'streaming',
-    pending_ask: PARKED_ASK
+    pending_ask: PARKED_ASK,
   })
 
   const unparkedRow = (): AgentMessages[number] => ({
     ...historyRow(2, 'assistant', 'msg-1', '', 'msg-1'),
     content: {},
-    status: 'streaming'
+    status: 'streaming',
   })
 
   const parkedOnApprovalRest = () =>
     fakeRest({
       getMessages: vi.fn(async (): Promise<AgentMessages> => [
         historyRow(1, 'user', 'msg-1', 'go'),
-        parkedRow()
-      ])
+        parkedRow(),
+      ]),
     })
 
   const approvalParts = (session: ReturnType<typeof useAgentSession>) => {
@@ -6554,8 +6561,8 @@ describe('useAgentSession (v1 composition root)', () => {
           type: 'runApproval',
           askId: 'turn-1:call-1',
           workflowId: 'workflow-1',
-          workflowName: 'Portrait workflow'
-        }
+          workflowName: 'Portrait workflow',
+        },
       ])
       expect(session.isStreaming.value).toBe(true)
 
@@ -6570,28 +6577,28 @@ describe('useAgentSession (v1 composition root)', () => {
         tags: {
           feature_area: 'agent',
           operation: 'recovery',
-          recovery_cause: 'reconnect'
+          recovery_cause: 'reconnect',
         },
         context: {
           threadId: 'th-1',
           messageId: 'msg-1',
-          askId: 'turn-1:call-1'
-        }
+          askId: 'turn-1:call-1',
+        },
       })
       expect(
-        telemetry.trackAgentRunApprovalRecoveryAttempted
-      ).toHaveBeenCalledExactlyOnceWith({
-        ask_id: 'turn-1:call-1',
-        turn_id: 'msg-1',
-        cause: 'reconnect'
-      })
-      expect(
-        telemetry.trackAgentRunApprovalRecoveryOutcome
+        telemetry.trackAgentRunApprovalRecoveryAttempted,
       ).toHaveBeenCalledExactlyOnceWith({
         ask_id: 'turn-1:call-1',
         turn_id: 'msg-1',
         cause: 'reconnect',
-        outcome: 'restored'
+      })
+      expect(
+        telemetry.trackAgentRunApprovalRecoveryOutcome,
+      ).toHaveBeenCalledExactlyOnceWith({
+        ask_id: 'turn-1:call-1',
+        turn_id: 'msg-1',
+        cause: 'reconnect',
+        outcome: 'restored',
       })
     } finally {
       vi.useRealTimers()
@@ -6618,10 +6625,10 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(approvalParts(session)).toHaveLength(1)
       expect(reportError).not.toHaveBeenCalled()
       expect(
-        telemetry.trackAgentRunApprovalRecoveryAttempted
+        telemetry.trackAgentRunApprovalRecoveryAttempted,
       ).not.toHaveBeenCalled()
       expect(
-        telemetry.trackAgentRunApprovalRecoveryOutcome
+        telemetry.trackAgentRunApprovalRecoveryOutcome,
       ).not.toHaveBeenCalled()
     } finally {
       vi.useRealTimers()
@@ -6639,10 +6646,10 @@ describe('useAgentSession (v1 composition root)', () => {
             pending_ask: {
               ...PARKED_ASK,
               kind: 'ask_user',
-              context: undefined
-            }
-          }
-        ])
+              context: undefined,
+            },
+          },
+        ]),
       })
       const { source, status } = fakeEvents()
       const session = useAgentSession({ rest, events: source })
@@ -6655,13 +6662,13 @@ describe('useAgentSession (v1 composition root)', () => {
       await vi.advanceTimersByTimeAsync(31_000)
 
       expect(useAgentConversationStore().pendingAskIds).toContain(
-        'turn-1:call-1'
+        'turn-1:call-1',
       )
       expect(
-        telemetry.trackAgentRunApprovalRecoveryAttempted
+        telemetry.trackAgentRunApprovalRecoveryAttempted,
       ).not.toHaveBeenCalled()
       expect(
-        telemetry.trackAgentRunApprovalRecoveryOutcome
+        telemetry.trackAgentRunApprovalRecoveryOutcome,
       ).not.toHaveBeenCalled()
     } finally {
       vi.useRealTimers()
@@ -6711,11 +6718,11 @@ describe('useAgentSession (v1 composition root)', () => {
       await vi.advanceTimersByTimeAsync(0)
       expect(approvalParts(session)).toHaveLength(1)
       expect(
-        telemetry.trackAgentRunApprovalRecoveryAttempted
+        telemetry.trackAgentRunApprovalRecoveryAttempted,
       ).toHaveBeenCalledExactlyOnceWith({
         ask_id: 'turn-1:call-1',
         turn_id: 'msg-1',
-        cause: 'reconnect'
+        cause: 'reconnect',
       })
 
       emit(runApproval('msg-1'))
@@ -6724,12 +6731,12 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(approvalParts(session)).toHaveLength(1)
       expect(reportError).not.toHaveBeenCalled()
       expect(
-        telemetry.trackAgentRunApprovalRecoveryOutcome
+        telemetry.trackAgentRunApprovalRecoveryOutcome,
       ).toHaveBeenCalledExactlyOnceWith({
         ask_id: 'turn-1:call-1',
         turn_id: 'msg-1',
         cause: 'reconnect',
-        outcome: 'superseded'
+        outcome: 'superseded',
       })
     } finally {
       vi.useRealTimers()
@@ -6741,7 +6748,7 @@ describe('useAgentSession (v1 composition root)', () => {
     try {
       const rest = parkedOnApprovalRest()
       vi.mocked(rest.answerAsk).mockRejectedValue(
-        new AgentApiError('already answered', 409, undefined)
+        new AgentApiError('already answered', 409, undefined),
       )
       const { source, emit, status } = fakeEvents()
       const session = useAgentSession({ rest, events: source })
@@ -6760,7 +6767,7 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(approvalParts(session)).toHaveLength(0)
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
-        expect.objectContaining({ errorType: 'agent_ask_answer_unconfirmed' })
+        expect.objectContaining({ errorType: 'agent_ask_answer_unconfirmed' }),
       )
     } finally {
       vi.useRealTimers()
@@ -6774,8 +6781,8 @@ describe('useAgentSession (v1 composition root)', () => {
       const rest = fakeRest({
         getMessages: vi.fn(async (): Promise<AgentMessages> => [
           historyRow(1, 'user', 'msg-1', 'go'),
-          parked ? parkedRow() : unparkedRow()
-        ])
+          parked ? parkedRow() : unparkedRow(),
+        ]),
       })
       const { source, emit, status } = fakeEvents()
       const session = useAgentSession({ rest, events: source })
@@ -6796,15 +6803,15 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(approvalParts(session)).toHaveLength(1)
       expect(
-        telemetry.trackAgentRunApprovalRecoveryAttempted
+        telemetry.trackAgentRunApprovalRecoveryAttempted,
       ).toHaveBeenCalledOnce()
       expect(
-        telemetry.trackAgentRunApprovalRecoveryOutcome
+        telemetry.trackAgentRunApprovalRecoveryOutcome,
       ).toHaveBeenCalledExactlyOnceWith({
         ask_id: 'turn-1:call-1',
         turn_id: 'msg-1',
         cause: 'reconnect',
-        outcome: 'restored'
+        outcome: 'restored',
       })
       expect(reportError).not.toHaveBeenCalled()
     } finally {
@@ -6830,12 +6837,12 @@ describe('useAgentSession (v1 composition root)', () => {
       await vi.advanceTimersByTimeAsync(31_000)
 
       expect(
-        telemetry.trackAgentRunApprovalRecoveryOutcome
+        telemetry.trackAgentRunApprovalRecoveryOutcome,
       ).toHaveBeenCalledExactlyOnceWith({
         ask_id: 'turn-1:call-1',
         turn_id: 'msg-1',
         cause: 'reconnect',
-        outcome: 'restored'
+        outcome: 'restored',
       })
       expect(reportError).not.toHaveBeenCalled()
     } finally {
@@ -6843,63 +6850,139 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
+  const hydrateThenPark = async () => {
+    const userRow = historyRow(1, 'user', 'turn-h', 'go')
+    const assistantRow = {
+      ...historyRow(2, 'assistant', 'turn-h', '', 'row-h'),
+      content: {},
+      status: 'streaming' as const,
+    }
+    const getMessages = vi
+      .fn<() => Promise<AgentMessages>>()
+      .mockResolvedValueOnce([userRow, assistantRow])
+      .mockResolvedValue([
+        userRow,
+        {
+          ...assistantRow,
+          pending_ask: { ...PARKED_ASK, message_id: 'row-h' },
+        },
+      ])
+    const events = fakeEvents()
+    localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
+    const session = useAgentSession({
+      rest: fakeRest({ getMessages }),
+      events: events.source,
+    })
+    session.start()
+    events.status(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(
+      telemetry.trackAgentRunApprovalRecoveryAttempted,
+    ).toHaveBeenCalledExactlyOnceWith({
+      ask_id: 'turn-1:call-1',
+      turn_id: 'turn-h',
+      cause: 'hydrate',
+    })
+    return { session, getMessages, ...events }
+  }
+
   it.for(['grace elapses', 'panel closes'] as const)(
     'keeps the attempt turn id on a restored outcome when the turn settles before the %s',
     async (ending) => {
       vi.useFakeTimers()
       try {
-        const assistantRow = (
-          pendingAsk?: NonNullable<AgentMessages[number]['pending_ask']>
-        ): AgentMessages[number] => ({
-          ...historyRow(2, 'assistant', 'turn-h', '', 'row-h'),
-          content: {},
-          status: 'streaming',
-          ...(pendingAsk === undefined ? {} : { pending_ask: pendingAsk })
-        })
-        const getMessages = vi
-          .fn<() => Promise<AgentMessages>>()
-          .mockResolvedValueOnce([
-            historyRow(1, 'user', 'turn-h', 'go'),
-            assistantRow()
-          ])
-          .mockResolvedValue([
-            historyRow(1, 'user', 'turn-h', 'go'),
-            assistantRow({ ...PARKED_ASK, message_id: 'row-h' })
-          ])
-        const { source, emit, status } = fakeEvents()
-        localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
-        const session = useAgentSession({
-          rest: fakeRest({ getMessages }),
-          events: source
-        })
-        session.start()
-        status(true)
-        await vi.advanceTimersByTimeAsync(0)
+        const { session, emit } = await hydrateThenPark()
         expect(approvalParts(session)).toHaveLength(1)
-        expect(
-          telemetry.trackAgentRunApprovalRecoveryAttempted
-        ).toHaveBeenCalledExactlyOnceWith({
-          ask_id: 'turn-1:call-1',
-          turn_id: 'turn-h',
-          cause: 'hydrate'
-        })
 
         emit(done('row-h'))
         if (ending === 'panel closes') session.stop()
         await vi.advanceTimersByTimeAsync(2_001)
 
         expect(
-          telemetry.trackAgentRunApprovalRecoveryOutcome
+          telemetry.trackAgentRunApprovalRecoveryOutcome,
         ).toHaveBeenCalledExactlyOnceWith({
           ask_id: 'turn-1:call-1',
           turn_id: 'turn-h',
           cause: 'hydrate',
-          outcome: 'restored'
+          outcome: 'restored',
         })
       } finally {
         vi.useRealTimers()
       }
+    },
+  )
+
+  it('keeps one restored outcome under the attempt cause when a reconnect redraws the card before a late frame', async () => {
+    vi.useFakeTimers()
+    try {
+      const { session, emit, status } = await hydrateThenPark()
+      useAgentConversationStore().retireAsk(
+        'turn-1:call-1',
+        { status: 'retired' },
+        'th-1',
+        false,
+      )
+      expect(approvalParts(session)).toHaveLength(0)
+
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(approvalParts(session)).toHaveLength(1)
+      emit(runApproval('row-h'))
+      await vi.advanceTimersByTimeAsync(31_000)
+
+      expect(
+        telemetry.trackAgentRunApprovalRecoveryOutcome,
+      ).toHaveBeenCalledExactlyOnceWith({
+        ask_id: 'turn-1:call-1',
+        turn_id: 'turn-h',
+        cause: 'hydrate',
+        outcome: 'restored',
+      })
+    } finally {
+      vi.useRealTimers()
     }
+  })
+
+  it.for([
+    {
+      name: 'the user deletes the chat',
+      remove: ({ session }: Awaited<ReturnType<typeof hydrateThenPark>>) => {
+        session.discardThread('th-1')
+      },
+    },
+    {
+      name: 'the server no longer has the chat',
+      remove: ({
+        getMessages,
+        status,
+      }: Awaited<ReturnType<typeof hydrateThenPark>>) => {
+        getMessages.mockRejectedValue(new AgentApiError('gone', 404, undefined))
+        status(false)
+        status(true)
+      },
+    },
+  ])(
+    'records an abandoned outcome when $name before the delayed recovery report',
+    async ({ remove }) => {
+      vi.useFakeTimers()
+      try {
+        remove(await hydrateThenPark())
+        await vi.advanceTimersByTimeAsync(31_000)
+
+        expect(
+          telemetry.trackAgentRunApprovalRecoveryOutcome,
+        ).toHaveBeenCalledExactlyOnceWith({
+          ask_id: 'turn-1:call-1',
+          turn_id: 'turn-h',
+          cause: 'hydrate',
+          outcome: 'abandoned',
+        })
+        expect(reportError).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+      }
+    },
   )
 
   it('reports a skipped retired ask once, apart from attempts and outcomes', async () => {
@@ -6914,7 +6997,7 @@ describe('useAgentSession (v1 composition root)', () => {
       useAgentConversationStore().retireAsk(
         'turn-1:call-1',
         { status: 'retired' },
-        'th-1'
+        'th-1',
       )
 
       status(false)
@@ -6922,18 +7005,18 @@ describe('useAgentSession (v1 composition root)', () => {
       await vi.advanceTimersByTimeAsync(31_000)
 
       expect(
-        telemetry.trackAgentRunApprovalRecoverySkipped
+        telemetry.trackAgentRunApprovalRecoverySkipped,
       ).toHaveBeenCalledExactlyOnceWith({
         ask_id: 'turn-1:call-1',
         turn_id: 'msg-1',
         cause: 'reconnect',
-        reason: 'retired'
+        reason: 'retired',
       })
       expect(
-        telemetry.trackAgentRunApprovalRecoveryAttempted
+        telemetry.trackAgentRunApprovalRecoveryAttempted,
       ).not.toHaveBeenCalled()
       expect(
-        telemetry.trackAgentRunApprovalRecoveryOutcome
+        telemetry.trackAgentRunApprovalRecoveryOutcome,
       ).not.toHaveBeenCalled()
     } finally {
       vi.useRealTimers()
@@ -6953,7 +7036,7 @@ describe('useAgentSession (v1 composition root)', () => {
         'turn-1:call-1',
         { status: 'retired' },
         'th-1',
-        false
+        false,
       )
 
       status(false)
@@ -6962,7 +7045,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(approvalParts(session)).toHaveLength(0)
       expect(
-        telemetry.trackAgentRunApprovalRecoveryOutcome
+        telemetry.trackAgentRunApprovalRecoveryOutcome,
       ).not.toHaveBeenCalled()
     } finally {
       vi.useRealTimers()
@@ -6975,11 +7058,11 @@ describe('useAgentSession (v1 composition root)', () => {
       const rest = fakeRest({
         getMessages: vi.fn(async (): Promise<AgentMessages> => [
           historyRow(1, 'user', 'msg-1', 'go'),
-          parkedRow()
-        ])
+          parkedRow(),
+        ]),
       })
       vi.mocked(rest.answerAsk).mockRejectedValue(
-        new AgentApiError('already answered', 409, undefined)
+        new AgentApiError('already answered', 409, undefined),
       )
       const { source, status } = fakeEvents()
       localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
@@ -6998,7 +7081,7 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(approvalParts(session)).toHaveLength(0)
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
-        expect.objectContaining({ errorType: 'agent_ask_answer_unconfirmed' })
+        expect.objectContaining({ errorType: 'agent_ask_answer_unconfirmed' }),
       )
     } finally {
       vi.useRealTimers()
@@ -7014,17 +7097,17 @@ describe('useAgentSession (v1 composition root)', () => {
           .fn<AgentRestClient['getMessages']>()
           .mockResolvedValueOnce([
             historyRow(1, 'user', 'msg-1', 'go'),
-            parkedRow()
+            parkedRow(),
           ])
           .mockImplementationOnce(
             () =>
               new Promise<AgentMessages>((resolve) => {
                 resolveStalePoll = resolve
-              })
+              }),
           ),
         answerAsk: vi
           .fn<AgentRestClient['answerAsk']>()
-          .mockRejectedValue(new AgentApiError('backend blip', 500, undefined))
+          .mockRejectedValue(new AgentApiError('backend blip', 500, undefined)),
       })
       const { source, status } = fakeEvents()
       localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
@@ -7036,7 +7119,7 @@ describe('useAgentSession (v1 composition root)', () => {
       await vi.waitFor(() => expect(rest.getMessages).toHaveBeenCalledTimes(2))
 
       const answered = session.answerAsk('turn-1:call-1', {
-        selected: ['run']
+        selected: ['run'],
       })
       await vi.advanceTimersByTimeAsync(5_000)
       await answered
@@ -7059,8 +7142,8 @@ describe('useAgentSession (v1 composition root)', () => {
         const rest = fakeRest({
           getMessages: vi.fn(async (): Promise<AgentMessages> => [
             historyRow(1, 'user', 'msg-1', 'go'),
-            parkedRow()
-          ])
+            parkedRow(),
+          ]),
         })
         const { source, emit, status } = fakeEvents()
         const session = useAgentSession({ rest, events: source })
@@ -7084,7 +7167,7 @@ describe('useAgentSession (v1 composition root)', () => {
       } finally {
         vi.useRealTimers()
       }
-    }
+    },
   )
 
   it('(g39) a 202 cannot silently confirm which answer won for a recovered card', async () => {
@@ -7100,7 +7183,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
-      errorType: 'agent_ask_answer_winner_unconfirmed'
+      errorType: 'agent_ask_answer_winner_unconfirmed',
     })
     expect(session.notices.value).toHaveLength(1)
   })
@@ -7112,8 +7195,8 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentAnswerAccepted>((resolve) => {
             accept = resolve
-          })
-      )
+          }),
+      ),
     })
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -7130,13 +7213,13 @@ describe('useAgentSession (v1 composition root)', () => {
 
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
-      errorType: 'agent_ask_answer_winner_unconfirmed'
+      errorType: 'agent_ask_answer_winner_unconfirmed',
     })
     expect(session.notices.value).toEqual([
       {
         level: 'error',
-        text: enMessages.agent.runApproval.answerAcceptedUnconfirmed
-      }
+        text: enMessages.agent.runApproval.answerAcceptedUnconfirmed,
+      },
     ])
   })
 
@@ -7147,8 +7230,8 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentAnswerAccepted>((resolve) => {
             accept = resolve
-          })
-      )
+          }),
+      ),
     })
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -7168,8 +7251,8 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(session.notices.value).toEqual([
       {
         level: 'error',
-        text: enMessages.agent.runApproval.answerAcceptedUnconfirmed
-      }
+        text: enMessages.agent.runApproval.answerAcceptedUnconfirmed,
+      },
     ])
   })
 
@@ -7189,7 +7272,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
         surface: 'agent',
-        errorType: 'agent_ask_answer_winner_unconfirmed'
+        errorType: 'agent_ask_answer_winner_unconfirmed',
       })
     } finally {
       vi.useRealTimers()
@@ -7212,7 +7295,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
         surface: 'agent',
-        errorType: 'agent_ask_answer_winner_unconfirmed'
+        errorType: 'agent_ask_answer_winner_unconfirmed',
       })
       expect(session.notices.value).toEqual([])
     } finally {
@@ -7234,7 +7317,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
-      errorType: 'agent_ask_answer_winner_unconfirmed'
+      errorType: 'agent_ask_answer_winner_unconfirmed',
     })
     expect(session.notices.value).toEqual([])
   })
@@ -7246,8 +7329,8 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentAnswerAccepted>((resolve) => {
             accept = resolve
-          })
-      )
+          }),
+      ),
     })
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({ rest, events: source })
@@ -7257,7 +7340,7 @@ describe('useAgentSession (v1 composition root)', () => {
     emit(runApproval('msg-1'))
 
     const answering = session.answerAsk('turn-1:call-1', {
-      selected: ['run']
+      selected: ['run'],
     })
     status(false)
     session.newChat()
@@ -7266,7 +7349,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
-      errorType: 'agent_ask_answer_winner_unconfirmed'
+      errorType: 'agent_ask_answer_winner_unconfirmed',
     })
     expect(session.notices.value).toEqual([])
   })
@@ -7276,7 +7359,7 @@ describe('useAgentSession (v1 composition root)', () => {
     try {
       const rest = parkedOnApprovalRest()
       vi.mocked(rest.answerAsk).mockRejectedValue(
-        new AgentApiError('already answered', 409, undefined)
+        new AgentApiError('already answered', 409, undefined),
       )
       const firstEvents = fakeEvents()
       localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
@@ -7297,10 +7380,10 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(approvalParts(second)).toHaveLength(0)
       expect(
-        telemetry.trackAgentRunApprovalRecoveryAttempted
+        telemetry.trackAgentRunApprovalRecoveryAttempted,
       ).not.toHaveBeenCalled()
       expect(
-        telemetry.trackAgentRunApprovalRecoveryOutcome
+        telemetry.trackAgentRunApprovalRecoveryOutcome,
       ).not.toHaveBeenCalled()
     } finally {
       vi.useRealTimers()
@@ -7310,7 +7393,7 @@ describe('useAgentSession (v1 composition root)', () => {
   it('(g38a) an initially offline remount reports a deferred conflict', async () => {
     const rest = parkedOnApprovalRest()
     vi.mocked(rest.answerAsk).mockRejectedValue(
-      new AgentApiError('already answered', 409, undefined)
+      new AgentApiError('already answered', 409, undefined),
     )
     const firstEvents = fakeEvents()
     localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
@@ -7328,10 +7411,10 @@ describe('useAgentSession (v1 composition root)', () => {
 
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
-      errorType: 'agent_ask_answer_unconfirmed'
+      errorType: 'agent_ask_answer_unconfirmed',
     })
     expect(second.notices.value).toEqual([
-      { level: 'error', text: enMessages.agent.runApproval.answerUncertain }
+      { level: 'error', text: enMessages.agent.runApproval.answerUncertain },
     ])
     expect(second.answeringAskIds.value.has('turn-1:call-1')).toBe(false)
   })
@@ -7344,14 +7427,14 @@ describe('useAgentSession (v1 composition root)', () => {
           historyRow(1, 'user', 'msg-1', 'go'),
           {
             ...parkedRow(),
-            status: 'interrupted'
+            status: 'interrupted',
           },
           {
             ...historyRow(3, 'assistant', 'msg-1', '', 'row-3'),
             content: {},
-            status: 'streaming'
-          }
-        ])
+            status: 'streaming',
+          },
+        ]),
       })
       const { source, emit, status } = fakeEvents()
       const session = useAgentSession({ rest, events: source })
@@ -7391,14 +7474,14 @@ describe('useAgentSession (v1 composition root)', () => {
         answerAsk: vi
           .fn<AgentRestClient['answerAsk']>()
           .mockRejectedValue(
-            new AgentApiError('already answered', 409, undefined)
-          )
+            new AgentApiError('already answered', 409, undefined),
+          ),
       })
       const { source, status } = fakeEvents()
       localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
       const session = useAgentSession({ rest, events: source })
       useAgentConversationStore().ingest(
-        zAgentWsEvent.parse(runApproval('msg-1'))
+        zAgentWsEvent.parse(runApproval('msg-1')),
       )
       session.start()
       status(true)
@@ -7414,8 +7497,8 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(session.notices.value).toEqual([
         {
           level: 'error',
-          text: enMessages.agent.runApproval.answerUncertain
-        }
+          text: enMessages.agent.runApproval.answerUncertain,
+        },
       ])
     } finally {
       vi.useRealTimers()
@@ -7429,8 +7512,8 @@ describe('useAgentSession (v1 composition root)', () => {
       const rest = fakeRest({
         getMessages: vi.fn(async (): Promise<AgentMessages> => [
           historyRow(1, 'user', 'msg-1', 'go'),
-          parked ? parkedRow() : unparkedRow()
-        ])
+          parked ? parkedRow() : unparkedRow(),
+        ]),
       })
       const { source, status } = fakeEvents()
       localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
@@ -7450,8 +7533,8 @@ describe('useAgentSession (v1 composition root)', () => {
         expect.any(Error),
         expect.objectContaining({
           level: 'warning',
-          tags: expect.objectContaining({ recovery_cause: 'reconnect' })
-        })
+          tags: expect.objectContaining({ recovery_cause: 'reconnect' }),
+        }),
       )
     } finally {
       vi.useRealTimers()
@@ -7464,7 +7547,7 @@ describe('useAgentSession (v1 composition root)', () => {
       const newAskId = 'turn-1:call-2'
       const snapshot: AgentMessages = [
         historyRow(1, 'user', 'msg-1', 'go'),
-        { ...parkedRow(), pending_ask: { ...PARKED_ASK, ask_id: newAskId } }
+        { ...parkedRow(), pending_ask: { ...PARKED_ASK, ask_id: newAskId } },
       ]
       let finishFirstSuccessfulRead: (rows: AgentMessages) => void = () => {}
       const firstSuccessfulRead = new Promise<AgentMessages>((resolve) => {
@@ -7477,7 +7560,7 @@ describe('useAgentSession (v1 composition root)', () => {
       const { source, status, emit } = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({ getMessages }),
-        events: source
+        events: source,
       })
       session.start({ restore: false })
       status(true)
@@ -7492,7 +7575,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(getMessages.mock.calls.length).toBeGreaterThan(6)
       expect(approvalParts(session).map((part) => part.askId)).toEqual([
-        newAskId
+        newAskId,
       ])
     } finally {
       vi.useRealTimers()
@@ -7509,15 +7592,15 @@ describe('useAgentSession (v1 composition root)', () => {
           () =>
             new Promise<AgentAnswerReceipt>((resolve) => {
               finishAnswer = resolve
-            })
+            }),
         ),
         getMessages: vi.fn(async (): Promise<AgentMessages> => [
           historyRow(1, 'user', 'msg-1', 'go'),
           {
             ...parkedRow(),
-            pending_ask: { ...PARKED_ASK, ask_id: newAskId }
-          }
-        ])
+            pending_ask: { ...PARKED_ASK, ask_id: newAskId },
+          },
+        ]),
       })
       const { source, emit, status } = fakeEvents()
       const session = useAgentSession({ rest, events: source })
@@ -7527,7 +7610,7 @@ describe('useAgentSession (v1 composition root)', () => {
       emit(runApproval('msg-1'))
 
       const answering = session.answerAsk('turn-1:call-1', {
-        selected: ['run']
+        selected: ['run'],
       })
       status(false)
       status(true)
@@ -7537,17 +7620,17 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(rest.getMessages).toHaveBeenCalledTimes(readsBeforeAnswer)
 
       expect(approvalParts(session).map((part) => part.askId)).toEqual([
-        'turn-1:call-1'
+        'turn-1:call-1',
       ])
       finishAnswer({ status: 'answered', selected: ['run'] })
       await answering
       await vi.advanceTimersByTimeAsync(0)
       expect(vi.mocked(rest.getMessages).mock.calls.length).toBeGreaterThan(
-        readsBeforeAnswer
+        readsBeforeAnswer,
       )
       await vi.advanceTimersByTimeAsync(32_000)
       expect(approvalParts(session).map((part) => part.askId)).toContain(
-        newAskId
+        newAskId,
       )
     } finally {
       vi.useRealTimers()
@@ -7570,11 +7653,11 @@ describe('useAgentSession (v1 composition root)', () => {
               ...parkedRow(),
               pending_ask: {
                 ...PARKED_ASK,
-                ask_id: reads >= 12 ? newAskId : askId
-              }
-            }
+                ask_id: reads >= 12 ? newAskId : askId,
+              },
+            },
           ]
-        })
+        }),
       })
       const { source, emit, status } = fakeEvents()
       const session = useAgentSession({ rest, events: source })
@@ -7586,7 +7669,7 @@ describe('useAgentSession (v1 composition root)', () => {
       status(true)
       await vi.advanceTimersByTimeAsync(60_000)
       await expect(
-        session.answerAsk(askId, { selected: ['run'] })
+        session.answerAsk(askId, { selected: ['run'] }),
       ).resolves.toBe(true)
       await vi.advanceTimersByTimeAsync(2_001)
 
@@ -7596,7 +7679,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(reads).toBeGreaterThan(12)
       expect(approvalParts(session).map((part) => part.askId)).toEqual([
-        newAskId
+        newAskId,
       ])
     } finally {
       vi.useRealTimers()
@@ -7612,9 +7695,9 @@ describe('useAgentSession (v1 composition root)', () => {
           historyRow(1, 'user', 'msg-1', 'go'),
           {
             ...parkedRow(),
-            pending_ask: { ...PARKED_ASK, ask_id: currentAskId }
-          }
-        ])
+            pending_ask: { ...PARKED_ASK, ask_id: currentAskId },
+          },
+        ]),
       })
       const { source, emit, status } = fakeEvents()
       const session = useAgentSession({ rest, events: source })
@@ -7627,13 +7710,13 @@ describe('useAgentSession (v1 composition root)', () => {
       status(true)
       await vi.advanceTimersByTimeAsync(0)
       expect(approvalParts(session).map((part) => part.askId)).toEqual([
-        'turn-1:call-1'
+        'turn-1:call-1',
       ])
 
       await vi.advanceTimersByTimeAsync(3_000)
 
       expect(approvalParts(session).map((part) => part.askId)).toEqual([
-        currentAskId
+        currentAskId,
       ])
     } finally {
       vi.useRealTimers()
@@ -7646,8 +7729,8 @@ describe('useAgentSession (v1 composition root)', () => {
       const rest = fakeRest({
         getMessages: vi.fn(async (): Promise<AgentMessages> => [
           historyRow(1, 'user', 'msg-1', 'go'),
-          unparkedRow()
-        ])
+          unparkedRow(),
+        ]),
       })
       const { source, emit, status } = fakeEvents()
       const session = useAgentSession({ rest, events: source })
@@ -7673,16 +7756,16 @@ describe('useAgentSession (v1 composition root)', () => {
         .fn<() => Promise<AgentMessages>>()
         .mockResolvedValueOnce([
           historyRow(1, 'user', 'msg-1', 'go'),
-          parkedRow()
+          parkedRow(),
         ])
         .mockResolvedValue([
           historyRow(1, 'user', 'msg-1', 'go'),
-          unparkedRow()
+          unparkedRow(),
         ])
       const { source, status } = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({ getMessages }),
-        events: source
+        events: source,
       })
       session.start({ restore: false })
       status(true)
@@ -7706,8 +7789,8 @@ describe('useAgentSession (v1 composition root)', () => {
       const rest = fakeRest({
         getMessages: vi.fn(async (): Promise<AgentMessages> => [
           historyRow(1, 'user', 'msg-1', 'go'),
-          unparkedRow()
-        ])
+          unparkedRow(),
+        ]),
       })
       const { source, emit, status } = fakeEvents()
       const session = useAgentSession({ rest, events: source })
@@ -7734,8 +7817,8 @@ describe('useAgentSession (v1 composition root)', () => {
       const rest = fakeRest({
         getMessages: vi.fn(async (): Promise<AgentMessages> => [
           historyRow(1, 'user', 'msg-1', 'go'),
-          unparkedRow()
-        ])
+          unparkedRow(),
+        ]),
       })
       const { source, emit, status } = fakeEvents()
       const session = useAgentSession({ rest, events: source })
@@ -7749,13 +7832,13 @@ describe('useAgentSession (v1 composition root)', () => {
       await vi.advanceTimersByTimeAsync(3_001)
       expect(approvalParts(session)).toHaveLength(0)
       expect(
-        useAgentConversationStore().isAskRetired('turn-1:call-1', 'th-1')
+        useAgentConversationStore().isAskRetired('turn-1:call-1', 'th-1'),
       ).toBe(true)
       expect(
         useAgentConversationStore().isAskPermanentlyRetired(
           'turn-1:call-1',
-          'th-1'
-        )
+          'th-1',
+        ),
       ).toBe(false)
 
       emit(runApproval('msg-1'))
@@ -7770,8 +7853,8 @@ describe('useAgentSession (v1 composition root)', () => {
     try {
       const rest = fakeRest({
         getMessages: vi.fn(async (): Promise<AgentMessages> => [
-          historyRow(1, 'user', 'msg-1', 'go')
-        ])
+          historyRow(1, 'user', 'msg-1', 'go'),
+        ]),
       })
       const { source, emit, status } = fakeEvents()
       const session = useAgentSession({ rest, events: source })
@@ -7799,9 +7882,9 @@ describe('useAgentSession (v1 composition root)', () => {
           parkedRow(),
           {
             ...historyRow(3, 'assistant', 'msg-1', 'done', 'row-3'),
-            status: 'complete'
-          }
-        ])
+            status: 'complete',
+          },
+        ]),
       })
       const { source, emit, status } = fakeEvents()
       const session = useAgentSession({ rest, events: source })
@@ -7841,7 +7924,7 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(session.notices.value).toHaveLength(0)
       expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
         surface: 'agent',
-        errorType: 'agent_ask_answer_unconfirmed'
+        errorType: 'agent_ask_answer_unconfirmed',
       })
     } finally {
       vi.useRealTimers()
@@ -7865,7 +7948,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
         surface: 'agent',
-        errorType: 'agent_ask_answer_unconfirmed'
+        errorType: 'agent_ask_answer_unconfirmed',
       })
     } finally {
       vi.useRealTimers()
@@ -7876,7 +7959,7 @@ describe('useAgentSession (v1 composition root)', () => {
     { earlierStatus: 'streaming', restored: true },
     { earlierStatus: 'complete', restored: false },
     { earlierStatus: 'interrupted', restored: false },
-    { earlierStatus: 'error', restored: false }
+    { earlierStatus: 'error', restored: false },
   ] as const)(
     '(g45) recovery considers earlier approvals after a $earlierStatus row',
     async ({ earlierStatus, restored }) => {
@@ -7889,14 +7972,14 @@ describe('useAgentSession (v1 composition root)', () => {
             {
               ...historyRow(3, 'assistant', 'msg-1', '', 'row-3'),
               content: {},
-              status: earlierStatus
+              status: earlierStatus,
             },
             {
               ...historyRow(4, 'assistant', 'msg-1', '', 'row-4'),
               content: {},
-              status: 'streaming'
-            }
-          ])
+              status: 'streaming',
+            },
+          ]),
         })
         const { source, status } = fakeEvents()
         const session = useAgentSession({ rest, events: source })
@@ -7909,12 +7992,12 @@ describe('useAgentSession (v1 composition root)', () => {
         await vi.advanceTimersByTimeAsync(0)
 
         expect(approvalParts(session).map((part) => part.askId)).toEqual(
-          restored ? ['turn-1:call-1'] : []
+          restored ? ['turn-1:call-1'] : [],
         )
       } finally {
         vi.useRealTimers()
       }
-    }
+    },
   )
 
   it('(g31) an ask the server parks during a hydrate fetch is restored as a warning', async () => {
@@ -7924,7 +8007,7 @@ describe('useAgentSession (v1 composition root)', () => {
         .fn<() => Promise<AgentMessages>>()
         .mockResolvedValueOnce([
           historyRow(1, 'user', 'msg-1', 'go'),
-          unparkedRow()
+          unparkedRow(),
         ])
         .mockResolvedValue([historyRow(1, 'user', 'msg-1', 'go'), parkedRow()])
       const rest = fakeRest({ getMessages })
@@ -7938,7 +8021,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(
         approvalParts(session),
-        'hydrate and its first recovery poll share the 0ms head of the schedule, so the restore lands in the same tick'
+        'hydrate and its first recovery poll share the 0ms head of the schedule, so the restore lands in the same tick',
       ).toHaveLength(1)
       expect(reportError).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(2_001)
@@ -7947,23 +8030,23 @@ describe('useAgentSession (v1 composition root)', () => {
         expect.objectContaining({
           errorType: 'failure_delivering_agent_approval_ask',
           level: 'warning',
-          tags: expect.objectContaining({ recovery_cause: 'hydrate' })
-        })
+          tags: expect.objectContaining({ recovery_cause: 'hydrate' }),
+        }),
       )
       expect(
-        telemetry.trackAgentRunApprovalRecoveryAttempted
-      ).toHaveBeenCalledExactlyOnceWith({
-        ask_id: 'turn-1:call-1',
-        turn_id: 'msg-1',
-        cause: 'hydrate'
-      })
-      expect(
-        telemetry.trackAgentRunApprovalRecoveryOutcome
+        telemetry.trackAgentRunApprovalRecoveryAttempted,
       ).toHaveBeenCalledExactlyOnceWith({
         ask_id: 'turn-1:call-1',
         turn_id: 'msg-1',
         cause: 'hydrate',
-        outcome: 'restored'
+      })
+      expect(
+        telemetry.trackAgentRunApprovalRecoveryOutcome,
+      ).toHaveBeenCalledExactlyOnceWith({
+        ask_id: 'turn-1:call-1',
+        turn_id: 'msg-1',
+        cause: 'hydrate',
+        outcome: 'restored',
       })
     } finally {
       vi.useRealTimers()
@@ -7978,21 +8061,21 @@ describe('useAgentSession (v1 composition root)', () => {
 
     await session.sendMessage('with files', [
       { ref: 'upload_a.png', name: 'a.png', previewUrl: 'blob:a' },
-      { ref: 'upload_b.png', name: 'b.png' }
+      { ref: 'upload_b.png', name: 'b.png' },
     ])
 
     expect(rest.postMessage).toHaveBeenCalledWith('new', {
       content: 'with files',
       workflowReferences: [],
       selection: undefined,
-      attachments: ['upload_a.png', 'upload_b.png']
+      attachments: ['upload_a.png', 'upload_b.png'],
     })
   })
 
   it('keeps the media URL on the sent user entry', async () => {
     const session = useAgentSession({
       rest: fakeRest(),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -8000,20 +8083,20 @@ describe('useAgentSession (v1 composition root)', () => {
       {
         ref: 'clip.mp4',
         name: 'clip.mp4',
-        mediaUrl: '/api/view?filename=clip.mp4&type=input'
-      }
+        mediaUrl: '/api/view?filename=clip.mp4&type=input',
+      },
     ])
 
     expect(session.entries.value[0]).toMatchObject({
       role: 'user',
-      attachments: [{ mediaUrl: '/api/view?filename=clip.mp4&type=input' }]
+      attachments: [{ mediaUrl: '/api/view?filename=clip.mp4&type=input' }],
     })
   })
 
   it('keeps the kind and stored preview on a sent EXR', async () => {
     const session = useAgentSession({
       rest: fakeRest(),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -8022,13 +8105,13 @@ describe('useAgentSession (v1 composition root)', () => {
         ref: 'a1b2c3',
         name: 'plate.exr',
         mediaKind: 'image',
-        previewUrl: '/stored-preview.png'
-      }
+        previewUrl: '/stored-preview.png',
+      },
     ])
 
     expect(session.entries.value[0]).toMatchObject({
       role: 'user',
-      attachments: [{ kind: 'image', previewUrl: '/stored-preview.png' }]
+      attachments: [{ kind: 'image', previewUrl: '/stored-preview.png' }],
     })
   })
 
@@ -8036,13 +8119,13 @@ describe('useAgentSession (v1 composition root)', () => {
     const { postedBody, send } = wireSend()
 
     await send('upscale this', [
-      { ref: storedAttachmentRef, name: 'Beach photo.png' }
+      { ref: storedAttachmentRef, name: 'Beach photo.png' },
     ])
 
     const body = zAgentPostMessageRequest.parse(postedBody())
     expect(body).toMatchObject({
       content: 'upscale this',
-      attachments: [storedAttachmentRef]
+      attachments: [storedAttachmentRef],
     })
   })
 
@@ -8053,17 +8136,17 @@ describe('useAgentSession (v1 composition root)', () => {
       {
         id: '5',
         locatorId: createNodeLocatorId(null, toNodeId('5')),
-        title: 'K'
+        title: 'K',
       },
       {
         id: '6',
         locatorId: createNodeLocatorId(
           '00000000-0000-0000-0000-000000000001',
-          toNodeId('6')
+          toNodeId('6'),
         ),
         address: '70/6',
-        title: 'Decode'
-      }
+        title: 'Decode',
+      },
     ]
     session.start()
     await session.sendMessage('explain', undefined, tags)
@@ -8076,12 +8159,12 @@ describe('useAgentSession (v1 composition root)', () => {
     const session = useAgentSession({ rest, events: fakeEvents().source })
     const locatorId = createNodeLocatorId(
       '00000000-0000-0000-0000-000000000002',
-      toNodeId('1')
+      toNodeId('1'),
     )
     const tags: SelectedNode[] = [
       { id: '1', locatorId, address: '70/1', title: 'KSampler' },
       { id: '1', locatorId, address: '71/1', title: 'KSampler' },
-      { id: '7', address: '10/3/7', title: 'Nested' }
+      { id: '7', address: '10/3/7', title: 'Nested' },
     ]
     session.start()
     await session.sendMessage('explain', undefined, tags)
@@ -8097,21 +8180,21 @@ describe('useAgentSession (v1 composition root)', () => {
       {
         id: '3',
         locatorId: createNodeLocatorId(null, toNodeId('3')),
-        title: 'Root node'
+        title: 'Root node',
       },
       {
         id: '3',
         locatorId: createNodeLocatorId(
           '00000000-0000-0000-0000-000000000002',
-          toNodeId('3')
+          toNodeId('3'),
         ),
-        title: 'Subgraph node'
+        title: 'Subgraph node',
       },
       {
         id: remappedId,
         locatorId: createNodeLocatorId(null, toNodeId(remappedId)),
-        title: 'Inserted node'
-      }
+        title: 'Inserted node',
+      },
     ]
     session.start()
     await session.sendMessage('explain', undefined, tags)
@@ -8130,13 +8213,13 @@ describe('useAgentSession (v1 composition root)', () => {
       undefined,
       tags,
       undefined,
-      () => 'wf-selected'
+      () => 'wf-selected',
     )
 
     const body = vi.mocked(rest.postMessage).mock.calls[0][1]
     expect(body.selection).toEqual({
       node_ids: ['5'],
-      workflow_id: 'wf-selected'
+      workflow_id: 'wf-selected',
     })
   })
 
@@ -8148,8 +8231,8 @@ describe('useAgentSession (v1 composition root)', () => {
       workflow: {
         current: () => undefined,
         adopted: () => {},
-        canvasSelection: () => ['7']
-      }
+        canvasSelection: () => ['7'],
+      },
     })
     session.start()
 
@@ -8158,20 +8241,20 @@ describe('useAgentSession (v1 composition root)', () => {
       undefined,
       undefined,
       undefined,
-      () => 'wf-selected'
+      () => 'wf-selected',
     )
 
     const body = vi.mocked(rest.postMessage).mock.calls[0][1]
     expect(body.selection).toBeUndefined()
     expect(body.canvasSelection).toEqual({
       node_ids: ['7'],
-      workflow_id: 'wf-selected'
+      workflow_id: 'wf-selected',
     })
   })
 
   it.for([
     { tags: ['5'], expected: { node_ids: ['9'] } },
-    { tags: ['5', '9'], expected: undefined }
+    { tags: ['5', '9'], expected: undefined },
   ])(
     'leaves tagged nodes $tags out of the canvas selection',
     async ({ tags, expected }) => {
@@ -8182,21 +8265,21 @@ describe('useAgentSession (v1 composition root)', () => {
         workflow: {
           current: () => undefined,
           adopted: () => {},
-          canvasSelection: () => ['5', '9']
-        }
+          canvasSelection: () => ['5', '9'],
+        },
       })
       session.start()
 
       await session.sendMessage(
         'compare',
         undefined,
-        tags.map((id) => ({ id, title: `Node ${id}` }))
+        tags.map((id) => ({ id, title: `Node ${id}` })),
       )
 
       const body = vi.mocked(rest.postMessage).mock.calls[0][1]
       expect(body.selection).toEqual({ node_ids: tags })
       expect(body.canvasSelection).toEqual(expected)
-    }
+    },
   )
 
   it('excludes only the tagged instance from canvas context', async () => {
@@ -8207,12 +8290,12 @@ describe('useAgentSession (v1 composition root)', () => {
       workflow: {
         current: () => undefined,
         adopted: () => {},
-        canvasSelection: () => ['70/1', '71/1']
-      }
+        canvasSelection: () => ['70/1', '71/1'],
+      },
     })
     session.start()
     await session.sendMessage('compare', undefined, [
-      { id: '1', address: '70/1', title: 'KSampler' }
+      { id: '1', address: '70/1', title: 'KSampler' },
     ])
 
     const body = vi.mocked(rest.postMessage).mock.calls[0][1]
@@ -8228,8 +8311,8 @@ describe('useAgentSession (v1 composition root)', () => {
       workflow: {
         current: () => undefined,
         adopted: () => {},
-        canvasSelection: () => ids
-      }
+        canvasSelection: () => ids,
+      },
     })
     session.start()
 
@@ -8238,7 +8321,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const body = vi.mocked(rest.postMessage).mock.calls[0][1]
     expect(body.canvasSelection).toEqual({
       node_ids: ids.slice(0, 20),
-      total_selected: 25
+      total_selected: 25,
     })
   })
 
@@ -8253,7 +8336,7 @@ describe('useAgentSession (v1 composition root)', () => {
       content,
       workflowReferences: [],
       selection: undefined,
-      attachments: undefined
+      attachments: undefined,
     })
   })
 
@@ -8261,7 +8344,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const rest = fakeRest()
     const session = useAgentSession({ rest, events: fakeEvents().source })
     const references = [
-      { id: 'wf-context', name: 'Context workflow', textOffset: 0 }
+      { id: 'wf-context', name: 'Context workflow', textOffset: 0 },
     ]
     session.start()
 
@@ -8270,14 +8353,14 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(vi.mocked(rest.postMessage).mock.calls[0][1]).toEqual({
       content: '[Context workflow](workflow://wf-context)compare this',
       workflowReferences: [
-        { workflow_id: 'wf-context', name: 'Context workflow' }
+        { workflow_id: 'wf-context', name: 'Context workflow' },
       ],
       selection: undefined,
-      attachments: undefined
+      attachments: undefined,
     })
     expect(useAgentConversationStore().entries[0]).toMatchObject({
       role: 'user',
-      workflowReferences: references
+      workflowReferences: references,
     })
   })
 
@@ -8286,7 +8369,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const session = useAgentSession({ rest, events: fakeEvents().source })
     const references = [
       { id: 'wf-a', name: 'A', textOffset: 5 },
-      { id: 'wf-b', name: 'B', textOffset: 11 }
+      { id: 'wf-b', name: 'B', textOffset: 11 },
     ]
     session.start()
 
@@ -8298,14 +8381,14 @@ describe('useAgentSession (v1 composition root)', () => {
         content: 'Copy [A](workflow://wf-a) into [B](workflow://wf-b).',
         workflowReferences: [
           { workflow_id: 'wf-a', name: 'A' },
-          { workflow_id: 'wf-b', name: 'B' }
-        ]
-      })
+          { workflow_id: 'wf-b', name: 'B' },
+        ],
+      }),
     )
     expect(useAgentConversationStore().entries[0]).toMatchObject({
       role: 'user',
       text: 'Copy  into .',
-      workflowReferences: references
+      workflowReferences: references,
     })
   })
 
@@ -8313,7 +8396,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
       thread_id: 'th-1',
       message_id: 'msg-1',
-      workflow_id: 'wf-1'
+      workflow_id: 'wf-1',
     }))
     const rest = fakeRest({ postMessage })
     const { source } = fakeEvents()
@@ -8323,8 +8406,8 @@ describe('useAgentSession (v1 composition root)', () => {
       events: source,
       workflow: {
         current: () => undefined,
-        adopted
-      }
+        adopted,
+      },
     })
     session.start()
 
@@ -8336,7 +8419,7 @@ describe('useAgentSession (v1 composition root)', () => {
       undefined,
       null,
       undefined,
-      expect.any(String)
+      expect.any(String),
     )
     expect(session.boundWorkflowId.value).toBe('wf-1')
   })
@@ -8354,7 +8437,7 @@ describe('useAgentSession (v1 composition root)', () => {
       const session = useAgentSession({
         rest,
         events: source,
-        workflow: { current: () => undefined, adopted }
+        workflow: { current: () => undefined, adopted },
       })
       session.start()
 
@@ -8364,7 +8447,7 @@ describe('useAgentSession (v1 composition root)', () => {
       accept({
         thread_id: 'th-1',
         message_id: 'msg-1',
-        workflow_id: 'wf-1'
+        workflow_id: 'wf-1',
       })
       await sent
 
@@ -8373,22 +8456,22 @@ describe('useAgentSession (v1 composition root)', () => {
         undefined,
         null,
         placement === 'background' ? 'th-1' : undefined,
-        undefined
+        undefined,
       )
       session.stop()
-    }
+    },
   )
 
   it('(h5) a workflow.draft() snapshot is forwarded on the turn (PM-813/ecw-128)', async () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
       thread_id: 'th-1',
       message_id: 'msg-1',
-      workflow_id: 'wf-1'
+      workflow_id: 'wf-1',
     }))
     const rest = fakeRest({ postMessage })
     const { source } = fakeEvents()
     const draftSnapshot = {
-      content: { nodes: [{ id: 1, type: 'LoadImage' }], links: [] }
+      content: { nodes: [{ id: 1, type: 'LoadImage' }], links: [] },
     }
     const session = useAgentSession({
       rest,
@@ -8396,8 +8479,8 @@ describe('useAgentSession (v1 composition root)', () => {
       workflow: {
         current: () => undefined,
         adopted: vi.fn(),
-        draft: () => draftSnapshot
-      }
+        draft: () => draftSnapshot,
+      },
     })
     session.start()
 
@@ -8411,7 +8494,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
       thread_id: 'th-1',
       message_id: 'msg-1',
-      workflow_id: 'wf-1'
+      workflow_id: 'wf-1',
     }))
     const rest = fakeRest({ postMessage })
     const { source } = fakeEvents()
@@ -8421,8 +8504,8 @@ describe('useAgentSession (v1 composition root)', () => {
       workflow: {
         current: () => undefined,
         adopted: vi.fn(),
-        draft: () => undefined
-      }
+        draft: () => undefined,
+      },
     })
     session.start()
 
@@ -8435,13 +8518,13 @@ describe('useAgentSession (v1 composition root)', () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
       thread_id: 'th-9',
       message_id: 'msg-1',
-      workflow_id: 'wf-fresh'
+      workflow_id: 'wf-fresh',
     }))
     const rest = fakeRest({ postMessage })
     const { source } = fakeEvents()
     const conversation = useAgentConversationStore()
     const draftSnapshot = {
-      content: { nodes: [{ id: 1, type: 'TextInput' }], links: [] }
+      content: { nodes: [{ id: 1, type: 'TextInput' }], links: [] },
     }
     const session = useAgentSession({
       rest,
@@ -8449,8 +8532,8 @@ describe('useAgentSession (v1 composition root)', () => {
       workflow: {
         current: () => ({ tabPath: 'workflows/scratch.json' }),
         adopted: vi.fn(),
-        draft: () => draftSnapshot
-      }
+        draft: () => draftSnapshot,
+      },
     })
     session.start()
     conversation.setThreadId('th-9')
@@ -8464,7 +8547,7 @@ describe('useAgentSession (v1 composition root)', () => {
   })
 
   const OTHER_TAB_TABS: OpenTabsSnapshot = {
-    open_tabs: [{ workflow_id: 'wf-other-tab', name: 'other.json' }]
+    open_tabs: [{ workflow_id: 'wf-other-tab', name: 'other.json' }],
   }
 
   function unboundTabSession(options: {
@@ -8480,8 +8563,8 @@ describe('useAgentSession (v1 composition root)', () => {
       postMessage.mockResolvedValueOnce({
         thread_id: 'th-9',
         message_id: `msg-${index + 1}`,
-        workflow_id: workflowId
-      })
+        workflow_id: workflowId,
+      }),
     )
     const bindingStore = useAgentWorkflowTabBindingStore()
     bindingStore.bind('wf-other-tab', 'workflows/other.json')
@@ -8503,8 +8586,8 @@ describe('useAgentSession (v1 composition root)', () => {
             bindingStore.bind(workflowId, sent.tabPath)
         },
         draft: options.draft,
-        tabs: options.tabs ?? (() => OTHER_TAB_TABS)
-      }
+        tabs: options.tabs ?? (() => OTHER_TAB_TABS),
+      },
     })
     session.start()
     return { session, postMessage, bindingStore }
@@ -8515,7 +8598,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const draft = vi.fn(() => draftSnapshot)
     const { session, postMessage } = unboundTabSession({
       acks: ['wf-other-tab', 'wf-minted'],
-      draft
+      draft,
     })
 
     await session.sendMessage('add a text input node')
@@ -8530,11 +8613,11 @@ describe('useAgentSession (v1 composition root)', () => {
 
   it('(h10b) a continuing turn with no canvas is held instead of retargeting the remembered workflow', async () => {
     let draft: DraftSnapshot | undefined = {
-      content: { nodes: [], links: [] }
+      content: { nodes: [], links: [] },
     }
     const { session, postMessage } = unboundTabSession({
       acks: ['wf-other-tab'],
-      draft: () => draft
+      draft: () => draft,
     })
 
     await session.sendMessage('add a text input node')
@@ -8545,7 +8628,7 @@ describe('useAgentSession (v1 composition root)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-refused'
+      'cm-refused',
     )
 
     expect(sent).toBe(false)
@@ -8558,9 +8641,9 @@ describe('useAgentSession (v1 composition root)', () => {
         failure: {
           kind: 'target_unavailable',
           message:
-            "This tab's canvas isn't ready yet, so your message wasn't sent. Try again in a moment."
-        }
-      }
+            "This tab's canvas isn't ready yet, so your message wasn't sent. Try again in a moment.",
+        },
+      },
     })
     expect(telemetry.trackAgentSendGated).toHaveBeenCalledWith({
       gate: 'composer',
@@ -8569,14 +8652,14 @@ describe('useAgentSession (v1 composition root)', () => {
       client_message_id: 'cm-refused',
       held_ms: null,
       thread_id: expect.any(String),
-      client_session_id: expect.any(String)
+      client_session_id: expect.any(String),
     })
   })
 
   it('(h10b2) a workflow changed during preparation is refused with the target notice', async () => {
     let context: WorkflowTurnContext = {
       id: 'wf-a',
-      tabPath: 'workflows/a.json'
+      tabPath: 'workflows/a.json',
     }
     const postMessage = vi.fn<AgentRestClient['postMessage']>()
     const session = useAgentSession({
@@ -8587,8 +8670,8 @@ describe('useAgentSession (v1 composition root)', () => {
         adopted: vi.fn(),
         prepare: async () => {
           context = { id: 'wf-b', tabPath: 'workflows/a.json' }
-        }
-      }
+        },
+      },
     })
     session.start()
 
@@ -8598,7 +8681,7 @@ describe('useAgentSession (v1 composition root)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-target-changed'
+      'cm-target-changed',
     )
 
     expect(sent).toBe(false)
@@ -8610,9 +8693,9 @@ describe('useAgentSession (v1 composition root)', () => {
         status: 'failed',
         failure: {
           kind: 'target_unavailable',
-          message: 'This workflow target is no longer available.'
-        }
-      }
+          message: 'This workflow target is no longer available.',
+        },
+      },
     })
     expect(telemetry.trackAgentSendGated).toHaveBeenCalledExactlyOnceWith({
       gate: 'composer',
@@ -8621,7 +8704,7 @@ describe('useAgentSession (v1 composition root)', () => {
       client_message_id: 'cm-target-changed',
       held_ms: null,
       thread_id: null,
-      client_session_id: expect.any(String)
+      client_session_id: expect.any(String),
     })
   })
 
@@ -8629,12 +8712,12 @@ describe('useAgentSession (v1 composition root)', () => {
     let context: WorkflowTurnContext = {
       id: 'wf-old',
       tabPath: 'workflows/renamed.json',
-      tabInstanceId: 'tab-1'
+      tabInstanceId: 'tab-1',
     }
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
       thread_id: 't-1',
       message_id: 'm-1',
-      workflow_id: 'wf-new'
+      workflow_id: 'wf-new',
     }))
     const adopted = vi.fn()
     const session = useAgentSession({
@@ -8647,10 +8730,10 @@ describe('useAgentSession (v1 composition root)', () => {
           context = {
             id: 'wf-new',
             tabPath: 'workflows/renamed.json',
-            tabInstanceId: 'tab-1'
+            tabInstanceId: 'tab-1',
           }
-        }
-      }
+        },
+      },
     })
     session.start()
 
@@ -8660,24 +8743,24 @@ describe('useAgentSession (v1 composition root)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-same-tab-new-id'
+      'cm-same-tab-new-id',
     )
 
     expect(sent).toBe(true)
     expect(postMessage).toHaveBeenCalledOnce()
     expect(postMessage.mock.calls[0][1]).toMatchObject({
-      workflowId: 'wf-new'
+      workflowId: 'wf-new',
     })
     expect(adopted).toHaveBeenCalledWith(
       'wf-new',
       expect.objectContaining({
         id: 'wf-new',
         tabPath: 'workflows/renamed.json',
-        tabInstanceId: 'tab-1'
+        tabInstanceId: 'tab-1',
       }),
       null,
       undefined,
-      expect.any(String)
+      expect.any(String),
     )
   })
 
@@ -8685,7 +8768,7 @@ describe('useAgentSession (v1 composition root)', () => {
     let context: WorkflowTurnContext = {
       id: 'wf-old',
       tabPath: 'workflows/renamed.json',
-      tabInstanceId: 'tab-1'
+      tabInstanceId: 'tab-1',
     }
     const postMessage = vi.fn<AgentRestClient['postMessage']>()
     const session = useAgentSession({
@@ -8697,10 +8780,10 @@ describe('useAgentSession (v1 composition root)', () => {
         prepare: async () => {
           context = {
             tabPath: 'workflows/renamed.json',
-            tabInstanceId: 'tab-1'
+            tabInstanceId: 'tab-1',
           }
-        }
-      }
+        },
+      },
     })
     session.start()
 
@@ -8710,7 +8793,7 @@ describe('useAgentSession (v1 composition root)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-same-tab-lost-id'
+      'cm-same-tab-lost-id',
     )
 
     expect(sent).toBe(false)
@@ -8720,9 +8803,9 @@ describe('useAgentSession (v1 composition root)', () => {
         status: 'failed',
         failure: {
           kind: 'target_unavailable',
-          message: 'This workflow target is no longer available.'
-        }
-      }
+          message: 'This workflow target is no longer available.',
+        },
+      },
     })
   })
 
@@ -8737,8 +8820,8 @@ describe('useAgentSession (v1 composition root)', () => {
           () =>
             new Promise<AgentTurnAccepted>((resolve) => {
               resolvePost = resolve
-            })
-        )
+            }),
+        ),
       }),
       events: fakeEvents().source,
       onBackgroundTurnAccepted,
@@ -8746,14 +8829,14 @@ describe('useAgentSession (v1 composition root)', () => {
         current: () => ({
           tabPath: livePath,
           tabInstanceId: 'tab-rename-mid-post',
-          canMint: true
+          canMint: true,
         }),
         adopted: (workflowId) => {
           bindingStore.bind(workflowId, livePath)
         },
         liveTabPath: () => livePath,
-        hasTab: () => true
-      }
+        hasTab: () => true,
+      },
     })
     session.start()
 
@@ -8765,21 +8848,21 @@ describe('useAgentSession (v1 composition root)', () => {
     resolvePost({
       thread_id: 'th-bg-rename',
       message_id: 'msg-bg-rename',
-      workflow_id: 'wf-minted-bg'
+      workflow_id: 'wf-minted-bg',
     })
 
     await sending
     expect(bindingStore.tabPathFor('wf-minted-bg')).toBe(
-      'workflows/Renamed Mid Post.json'
+      'workflows/Renamed Mid Post.json',
     )
     expect(onBackgroundTurnAccepted).toHaveBeenCalledWith(
       expect.objectContaining({
         thread_id: 'th-bg-rename',
-        workflow_id: 'wf-minted-bg'
+        workflow_id: 'wf-minted-bg',
       }),
       'start on unsaved',
       'wf-minted-bg',
-      expect.any(String)
+      expect.any(String),
     )
   })
 
@@ -8787,7 +8870,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const { session, postMessage } = unboundTabSession({
       acks: ['wf-other-tab', 'wf-minted', 'wf-minted'],
       draft: () => ({ content: { nodes: [], links: [] } }),
-      adoptIntoStore: true
+      adoptIntoStore: true,
     })
 
     await session.sendMessage('add a text input node')
@@ -8804,7 +8887,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const { session, postMessage } = unboundTabSession({
       acks: ['wf-minted', 'wf-minted'],
       draft: () => ({ content: { nodes: [], links: [] } }),
-      tabs: () => ({ open_tabs: [] })
+      tabs: () => ({ open_tabs: [] }),
     })
 
     await session.sendMessage('add a text input node')
@@ -8820,20 +8903,20 @@ describe('useAgentSession (v1 composition root)', () => {
       acks: [],
       draft: () => ({ content: { nodes: [], links: [] } }),
       tabs: () => ({ open_tabs: [] }),
-      currentTabInstanceId: () => tabInstanceId
+      currentTabInstanceId: () => tabInstanceId,
     })
     postMessage.mockImplementationOnce(async () => {
       session.newChat()
       return {
         thread_id: 'th-9',
         message_id: 'msg-1',
-        workflow_id: 'wf-minted'
+        workflow_id: 'wf-minted',
       }
     })
     postMessage.mockResolvedValueOnce({
       thread_id: 'th-10',
       message_id: 'msg-2',
-      workflow_id: 'wf-second'
+      workflow_id: 'wf-second',
     })
 
     await session.sendMessage('add a text input node')
@@ -8848,7 +8931,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const { session, postMessage, bindingStore } = unboundTabSession({
       acks: ['wf-other-tab', 'wf-minted'],
       draft: () => draftSnapshot,
-      tabs: () => ({ open_tabs: [] })
+      tabs: () => ({ open_tabs: [] }),
     })
 
     await session.sendMessage('add a text input node')
@@ -8865,7 +8948,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const { session, postMessage, bindingStore } = unboundTabSession({
       acks: ['wf-other-tab', 'wf-other-tab'],
       draft: () => ({ content: { nodes: [], links: [] } }),
-      tabs: () => ({ open_tabs: [] })
+      tabs: () => ({ open_tabs: [] }),
     })
 
     await session.sendMessage('build a workflow')
@@ -8879,13 +8962,13 @@ describe('useAgentSession (v1 composition root)', () => {
   it('(h10e2b) a tab holding only a group is not blank', async () => {
     let currentTabPath = 'workflows/other.json'
     const draftSnapshot = {
-      content: { nodes: [], links: [], groups: [{ id: 1 }] }
+      content: { nodes: [], links: [], groups: [{ id: 1 }] },
     }
     const { session, postMessage, bindingStore } = unboundTabSession({
       acks: ['wf-other-tab', 'wf-minted'],
       draft: () => draftSnapshot,
       tabs: () => ({ open_tabs: [] }),
-      currentTabPath: () => currentTabPath
+      currentTabPath: () => currentTabPath,
     })
 
     await session.sendMessage('build a workflow')
@@ -8901,7 +8984,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const { session, postMessage, bindingStore } = unboundTabSession({
       acks: ['wf-minted', 'wf-minted', 'wf-reused'],
       draft: () => draftSnapshot,
-      adoptIntoStore: true
+      adoptIntoStore: true,
     })
 
     await session.sendMessage('add a text input node')
@@ -8917,7 +9000,7 @@ describe('useAgentSession (v1 composition root)', () => {
   it('(h10f) a reply without a workflow id does not mint again on every later turn', async () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
       thread_id: 'th-9',
-      message_id: 'msg-1'
+      message_id: 'msg-1',
     }))
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
@@ -8925,8 +9008,8 @@ describe('useAgentSession (v1 composition root)', () => {
       workflow: {
         current: () => ({ tabPath: 'workflows/Unsaved Workflow.json' }),
         adopted: vi.fn(),
-        draft: () => ({ content: { nodes: [], links: [] } })
-      }
+        draft: () => ({ content: { nodes: [], links: [] } }),
+      },
     })
     session.start()
 
@@ -8943,14 +9026,14 @@ describe('useAgentSession (v1 composition root)', () => {
       postMessage.mockResolvedValueOnce({
         thread_id: 'th-9',
         message_id: `msg-${index + 1}`,
-        ...(workflowId === undefined ? {} : { workflow_id: workflowId })
-      })
+        ...(workflowId === undefined ? {} : { workflow_id: workflowId }),
+      }),
     )
     const target: { context: WorkflowTurnContext } = {
-      context: { id: 'wf-a', tabPath: 'workflows/a.json' }
+      context: { id: 'wf-a', tabPath: 'workflows/a.json' },
     }
     const canvas: { draft: DraftSnapshot | undefined } = {
-      draft: { content: { nodes: [{ id: 1 }], links: [] } }
+      draft: { content: { nodes: [{ id: 1 }], links: [] } },
     }
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
@@ -8958,8 +9041,8 @@ describe('useAgentSession (v1 composition root)', () => {
       workflow: {
         current: () => target.context,
         adopted: vi.fn(),
-        draft: () => canvas.draft
-      }
+        draft: () => canvas.draft,
+      },
     })
     session.start()
     return { session, postMessage, target, canvas }
@@ -8970,7 +9053,7 @@ describe('useAgentSession (v1 composition root)', () => {
       'wf-a',
       undefined,
       'wf-b',
-      'wf-minted'
+      'wf-minted',
     ])
     const unsaved = { tabPath: 'workflows/Unsaved Workflow.json' }
 
@@ -8989,7 +9072,7 @@ describe('useAgentSession (v1 composition root)', () => {
   it('(h10f3) a tab with a recorded mint still holds a send with no canvas', async () => {
     const { session, postMessage, target, canvas } = movableTabSession([
       'wf-a',
-      undefined
+      undefined,
     ])
 
     await session.sendMessage('on a')
@@ -9006,16 +9089,16 @@ describe('useAgentSession (v1 composition root)', () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
       thread_id: 'th-9',
       message_id: 'msg-1',
-      workflow_id: 'wf-a'
+      workflow_id: 'wf-a',
     }))
     let context: WorkflowTurnContext = {
       id: 'wf-a',
-      tabPath: 'workflows/a.json'
+      tabPath: 'workflows/a.json',
     }
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
       events: fakeEvents().source,
-      workflow: { current: () => context, adopted: vi.fn() }
+      workflow: { current: () => context, adopted: vi.fn() },
     })
     session.start()
 
@@ -9028,7 +9111,7 @@ describe('useAgentSession (v1 composition root)', () => {
   it('(h10g) a new chat forgets the mint a tab already requested', async () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
       thread_id: 'th-9',
-      message_id: 'msg-1'
+      message_id: 'msg-1',
     }))
     const conversation = useAgentConversationStore()
     const session = useAgentSession({
@@ -9037,8 +9120,8 @@ describe('useAgentSession (v1 composition root)', () => {
       workflow: {
         current: () => ({ tabPath: 'workflows/Unsaved Workflow.json' }),
         adopted: vi.fn(),
-        draft: () => ({ content: { nodes: [], links: [] } })
-      }
+        draft: () => ({ content: { nodes: [], links: [] } }),
+      },
     })
     session.start()
 
@@ -9054,20 +9137,20 @@ describe('useAgentSession (v1 composition root)', () => {
     content: {
       nodes: [
         { id: 1, type: 'CheckpointLoaderSimple' },
-        { id: 2, type: 'CLIPTextEncode' }
+        { id: 2, type: 'CLIPTextEncode' },
       ],
-      links: [[1, 1, 1, 2, 1, 'CLIP']]
-    }
+      links: [[1, 1, 1, 2, 1, 'CLIP']],
+    },
   }
   const SEVERED_DRAFT: DraftSnapshot = {
-    content: { nodes: LINKED_DRAFT.content.nodes, links: [] }
+    content: { nodes: LINKED_DRAFT.content.nodes, links: [] },
   }
 
   it('(h11) a continuing turn on a still-unbound tab carries the connection the user severed (PM-1410)', async () => {
     let draft = LINKED_DRAFT
     const { session, postMessage } = unboundTabSession({
       acks: ['wf-other-tab', 'wf-minted'],
-      draft: () => draft
+      draft: () => draft,
     })
 
     await session.sendMessage('what is connected here?')
@@ -9088,7 +9171,7 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<void>((resolve) => {
             releasePrepare = resolve
-          })
+          }),
       )
       const adopted = vi.fn()
       const onBackgroundTurnAccepted = vi.fn()
@@ -9099,8 +9182,8 @@ describe('useAgentSession (v1 composition root)', () => {
         workflow: {
           current: () => ({ id: 'wf-a', tabPath: 'tab-a' }),
           prepare,
-          adopted
-        }
+          adopted,
+        },
       })
       session.start()
       const sending = session.sendMessage('Old draft')
@@ -9113,18 +9196,18 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(onBackgroundTurnAccepted).toHaveBeenCalledOnce()
       expect(session.entries.value).toEqual([])
       expect(session.threadId.value).toBe(
-        context === 'new-chat' ? null : 'th-history'
+        context === 'new-chat' ? null : 'th-history',
       )
       expect(session.isSending.value).toBe(false)
       session.stop()
-    }
+    },
   )
 
   it('(h7) a tab switch while prepare() is pending does not reattribute the send to the new tab', async () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
       thread_id: 'th-1',
       message_id: 'msg-1',
-      workflow_id: 'wf-1'
+      workflow_id: 'wf-1',
     }))
     const rest = fakeRest({ postMessage })
     const { source } = fakeEvents()
@@ -9134,7 +9217,7 @@ describe('useAgentSession (v1 composition root)', () => {
       () =>
         new Promise<void>((resolve) => {
           releasePrepare = resolve
-        })
+        }),
     )
     let activePath = 'tab-a'
     const idForPath = (path: string) => (path === 'tab-a' ? 'wf-a' : 'wf-b')
@@ -9154,10 +9237,10 @@ describe('useAgentSession (v1 composition root)', () => {
           const path = pathFor(origin, activePath)
           return {
             open_tabs: [{ workflow_id: 'wf-a', name: 'tab-a' }],
-            current_tab: path === undefined ? undefined : idForPath(path)
+            current_tab: path === undefined ? undefined : idForPath(path),
           }
-        }
-      }
+        },
+      },
     })
     session.start()
 
@@ -9170,15 +9253,15 @@ describe('useAgentSession (v1 composition root)', () => {
       'wf-1',
       {
         id: 'wf-a',
-        tabPath: 'tab-a'
+        tabPath: 'tab-a',
       },
       null,
       undefined,
-      expect.any(String)
+      expect.any(String),
     )
     expect(vi.mocked(postMessage).mock.calls[0][1]).toMatchObject({
       workflowId: 'wf-a',
-      tabs: { current_tab: 'wf-a' }
+      tabs: { current_tab: 'wf-a' },
     })
   })
 
@@ -9186,7 +9269,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
       thread_id: 'th-1',
       message_id: 'msg-1',
-      workflow_id: 'wf-1'
+      workflow_id: 'wf-1',
     }))
     const rest = fakeRest({ postMessage })
     const { source } = fakeEvents()
@@ -9195,7 +9278,7 @@ describe('useAgentSession (v1 composition root)', () => {
       () =>
         new Promise<void>((resolve) => {
           releasePrepare = resolve
-        })
+        }),
     )
     let activePath = 'tab-a'
     const idForPath = (path: string) => (path === 'tab-a' ? 'wf-a' : 'wf-b')
@@ -9216,8 +9299,8 @@ describe('useAgentSession (v1 composition root)', () => {
           return path === undefined
             ? undefined
             : { content: { nodes: [{ id: 1, type: path }], links: [] } }
-        }
-      }
+        },
+      },
     })
     session.start()
 
@@ -9228,7 +9311,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
     expect(vi.mocked(postMessage).mock.calls[0][1]).toMatchObject({
       workflowId: 'wf-a',
-      draft: { content: { nodes: [{ id: 1, type: 'tab-a' }], links: [] } }
+      draft: { content: { nodes: [{ id: 1, type: 'tab-a' }], links: [] } },
     })
   })
 
@@ -9236,7 +9319,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
       thread_id: 'th-1',
       message_id: 'msg-1',
-      workflow_id: 'wf-b'
+      workflow_id: 'wf-b',
     }))
     const rest = fakeRest({ postMessage })
     const { source } = fakeEvents()
@@ -9246,7 +9329,7 @@ describe('useAgentSession (v1 composition root)', () => {
       () =>
         new Promise<void>((resolve) => {
           releasePrepare = resolve
-        })
+        }),
     )
     let detached = true
     let activePath: string | undefined = undefined
@@ -9266,7 +9349,7 @@ describe('useAgentSession (v1 composition root)', () => {
           const path = resolve(origin)
           return {
             open_tabs: [{ workflow_id: 'wf-b', name: 'tab-b' }],
-            current_tab: path === undefined ? undefined : 'wf-b'
+            current_tab: path === undefined ? undefined : 'wf-b',
           }
         },
         draft: (origin) => {
@@ -9274,8 +9357,8 @@ describe('useAgentSession (v1 composition root)', () => {
           return path === undefined
             ? undefined
             : { content: { nodes: [{ id: 1, type: path }], links: [] } }
-        }
-      }
+        },
+      },
     })
     session.start()
 
@@ -9290,14 +9373,14 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(sent).not.toHaveProperty('draft')
     expect(sent.tabs?.current_tab).toBeUndefined()
     expect(sent.tabs?.open_tabs).toEqual([
-      { workflow_id: 'wf-b', name: 'tab-b' }
+      { workflow_id: 'wf-b', name: 'tab-b' },
     ])
     expect(adopted).toHaveBeenCalledWith(
       'wf-b',
       undefined,
       null,
       undefined,
-      expect.any(String)
+      expect.any(String),
     )
   })
 
@@ -9305,7 +9388,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
       thread_id: 'th-1',
       message_id: 'msg-1',
-      workflow_id: 'wf-a'
+      workflow_id: 'wf-a',
     }))
     const rest = fakeRest({ postMessage })
     const { source } = fakeEvents()
@@ -9318,7 +9401,7 @@ describe('useAgentSession (v1 composition root)', () => {
             prepared = true
             resolve()
           }
-        })
+        }),
     )
     let activePath = 'tab-a'
     const idForPath = (path: string) => (path === 'tab-a' ? 'wf-a' : 'wf-b')
@@ -9333,14 +9416,14 @@ describe('useAgentSession (v1 composition root)', () => {
             : { id: idForPath(path), tabPath: path }
         },
         adopted: vi.fn(),
-        prepare
-      }
+        prepare,
+      },
     })
     session.start()
 
     const stagedTarget = activePath
     const selectionWorkflowId = vi.fn(() =>
-      prepared ? idForPath(stagedTarget) : undefined
+      prepared ? idForPath(stagedTarget) : undefined,
     )
     const tags: SelectedNode[] = [{ id: '12', title: 'KSampler' }]
     const sendPromise = session.sendMessage(
@@ -9348,14 +9431,14 @@ describe('useAgentSession (v1 composition root)', () => {
       undefined,
       tags,
       undefined,
-      selectionWorkflowId
+      selectionWorkflowId,
     )
     expect(selectionWorkflowId).not.toHaveBeenCalled()
     activePath = 'tab-b'
     await Promise.resolve()
     expect(
       selectionWorkflowId,
-      'a resolver queued before prepare() settles would fire here with prepared still false'
+      'a resolver queued before prepare() settles would fire here with prepared still false',
     ).not.toHaveBeenCalled()
     releasePrepare()
     await sendPromise
@@ -9363,7 +9446,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(selectionWorkflowId).toHaveBeenCalledOnce()
     expect(vi.mocked(postMessage).mock.calls[0][1]).toMatchObject({
       workflowId: 'wf-a',
-      selection: { node_ids: ['12'], workflow_id: 'wf-a' }
+      selection: { node_ids: ['12'], workflow_id: 'wf-a' },
     })
   })
 
@@ -9374,9 +9457,9 @@ describe('useAgentSession (v1 composition root)', () => {
           resolve({
             thread_id: 'th-1',
             message_id: 'msg-1',
-            workflow_id: 'wf-x'
-          })
-        )
+            workflow_id: 'wf-x',
+          }),
+        ),
     )
     const rest = fakeRest({ postMessage })
     const { source } = fakeEvents()
@@ -9386,8 +9469,8 @@ describe('useAgentSession (v1 composition root)', () => {
       events: source,
       workflow: {
         current: () => undefined,
-        adopted
-      }
+        adopted,
+      },
     })
     session.start()
 
@@ -9397,7 +9480,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
     expect(
       adopted,
-      'an echo of the current binding is not a mint, so nothing is re-adopted'
+      'an echo of the current binding is not a mint, so nothing is re-adopted',
     ).not.toHaveBeenCalled()
     expect(session.boundWorkflowId.value).toBe('wf-x')
   })
@@ -9405,7 +9488,7 @@ describe('useAgentSession (v1 composition root)', () => {
   it('(h10) reload does not adopt a resumed thread workflow onto an unsaved tab', async () => {
     useAgentWorkflowTabBindingStore().bind(
       'wf-existing',
-      'workflows/existing.json'
+      'workflows/existing.json',
     )
     await nextTick()
     useAgentWorkflowTabBindingStore().$dispose()
@@ -9414,7 +9497,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
       thread_id: 'th-existing',
       message_id: 'msg-1',
-      workflow_id: 'wf-existing'
+      workflow_id: 'wf-existing',
     }))
     const getMessages = vi.fn<AgentRestClient['getMessages']>(async () => [])
     const adopted = vi.fn()
@@ -9423,12 +9506,12 @@ describe('useAgentSession (v1 composition root)', () => {
       events: fakeEvents().source,
       workflow: {
         current: () => ({ tabPath: 'workflows/scratch.json' }),
-        adopted
-      }
+        adopted,
+      },
     })
     session.start()
     await vi.waitFor(() =>
-      expect(getMessages).toHaveBeenCalledWith('th-existing')
+      expect(getMessages).toHaveBeenCalledWith('th-existing'),
     )
     await session.loadThread('th-existing')
 
@@ -9437,11 +9520,11 @@ describe('useAgentSession (v1 composition root)', () => {
 
     expect(postMessage).toHaveBeenCalledWith(
       'th-existing',
-      expect.not.objectContaining({ workflowId: expect.anything() })
+      expect.not.objectContaining({ workflowId: expect.anything() }),
     )
     expect(adopted).not.toHaveBeenCalled()
     expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-existing')).toBe(
-      'workflows/existing.json'
+      'workflows/existing.json',
     )
   })
 
@@ -9460,22 +9543,22 @@ describe('useAgentSession (v1 composition root)', () => {
 
   it.for([
     { refusal: 'workflow not found or access denied', released: true },
-    { refusal: 'thread not found or access denied', released: false }
+    { refusal: 'thread not found or access denied', released: false },
   ])('(k2) 403 $refusal releases the binding: $released', async (scenario) => {
     const tabPath = 'workflows/portrait.json'
     useAgentWorkflowTabBindingStore().bind('wf-dead', tabPath)
     const postMessage = vi
       .fn<AgentRestClient['postMessage']>()
       .mockRejectedValue(
-        new AgentApiError(scenario.refusal, 403, { error: scenario.refusal })
+        new AgentApiError(scenario.refusal, 403, { error: scenario.refusal }),
       )
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
       events: fakeEvents().source,
       workflow: {
         current: () => ({ id: 'wf-dead', tabPath }),
-        adopted: vi.fn()
-      }
+        adopted: vi.fn(),
+      },
     })
     session.start()
     session.bindWorkflow('wf-dead')
@@ -9483,10 +9566,10 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(await session.sendMessage('run it')).toBe(false)
 
     expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-dead')).toBe(
-      scenario.released ? undefined : tabPath
+      scenario.released ? undefined : tabPath,
     )
     expect(session.boundWorkflowId.value).toBe(
-      scenario.released ? null : 'wf-dead'
+      scenario.released ? null : 'wf-dead',
     )
     expect(session.entries.value.at(-1)).toMatchObject({
       role: 'user',
@@ -9497,9 +9580,9 @@ describe('useAgentSession (v1 composition root)', () => {
           kind: scenario.released ? 'disowned' : 'request',
           message: scenario.released
             ? 'This workflow is no longer available.'
-            : `Message failed to send: ${scenario.refusal}`
-        }
-      }
+            : `Message failed to send: ${scenario.refusal}`,
+        },
+      },
     })
   })
 
@@ -9510,7 +9593,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => {
       bindings.bind('wf-live', tabPath)
       throw new AgentApiError('workflow not found or access denied', 403, {
-        error: 'workflow not found or access denied'
+        error: 'workflow not found or access denied',
       })
     })
     const session = useAgentSession({
@@ -9518,8 +9601,8 @@ describe('useAgentSession (v1 composition root)', () => {
       events: fakeEvents().source,
       workflow: {
         current: () => ({ id: 'wf-dead', tabPath }),
-        adopted: vi.fn()
-      }
+        adopted: vi.fn(),
+      },
     })
     session.start()
     session.bindWorkflow('wf-dead')
@@ -9540,7 +9623,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => {
       abandon()
       throw new AgentApiError('workflow not found or access denied', 403, {
-        error: 'workflow not found or access denied'
+        error: 'workflow not found or access denied',
       })
     })
     const session = useAgentSession({
@@ -9549,8 +9632,8 @@ describe('useAgentSession (v1 composition root)', () => {
       workflow: {
         current: () => ({ id: 'wf-dead', tabPath }),
         adopted: vi.fn(),
-        disowned
-      }
+        disowned,
+      },
     })
     session.start()
     session.bindWorkflow('wf-dead')
@@ -9572,7 +9655,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
       events: fakeEvents().source,
-      onBackgroundTurnAccepted
+      onBackgroundTurnAccepted,
     })
     session.start()
     abandon = () => session.newChat()
@@ -9588,13 +9671,13 @@ describe('useAgentSession (v1 composition root)', () => {
     {
       name: 'follows a renamed origin tab to its new binding',
       livePath: 'workflows/saved.json',
-      expected: 'wf-fresh'
+      expected: 'wf-fresh',
     },
     {
       name: 'reports no tab workflow once the origin tab closed',
       livePath: undefined,
-      expected: undefined
-    }
+      expected: undefined,
+    },
   ])(
     'resolves a background mint ack against the live origin tab: $name',
     async ({ livePath, expected }) => {
@@ -9606,7 +9689,7 @@ describe('useAgentSession (v1 composition root)', () => {
         return {
           thread_id: 'th-1',
           message_id: 'msg-1',
-          workflow_id: 'wf-fresh'
+          workflow_id: 'wf-fresh',
         }
       })
       const onBackgroundTurnAccepted = vi.fn()
@@ -9617,8 +9700,8 @@ describe('useAgentSession (v1 composition root)', () => {
         workflow: {
           current: () => ({ tabPath: sendPath, tabInstanceId: 'origin' }),
           adopted: vi.fn(),
-          liveTabPath: () => livePath
-        }
+          liveTabPath: () => livePath,
+        },
       })
       session.start()
       abandon = () => session.newChat()
@@ -9629,9 +9712,9 @@ describe('useAgentSession (v1 composition root)', () => {
         expect.anything(),
         'run it',
         expected,
-        expect.anything()
+        expect.anything(),
       )
-    }
+    },
   )
 
   it('keeps the origin tab binding from before prepare() in the adopted send context', async () => {
@@ -9643,8 +9726,8 @@ describe('useAgentSession (v1 composition root)', () => {
         postMessage: async () => ({
           thread_id: 'th-1',
           message_id: 'msg-1',
-          workflow_id: 'wf-1'
-        })
+          workflow_id: 'wf-1',
+        }),
       }),
       events: fakeEvents().source,
       workflow: {
@@ -9653,8 +9736,8 @@ describe('useAgentSession (v1 composition root)', () => {
         prepare: () =>
           new Promise<void>((resolve) => {
             releasePrepare = resolve
-          })
-      }
+          }),
+      },
     })
     session.start()
 
@@ -9668,7 +9751,7 @@ describe('useAgentSession (v1 composition root)', () => {
       expect.objectContaining({ boundIdAtSend: 'wf-before' }),
       null,
       undefined,
-      expect.any(String)
+      expect.any(String),
     )
   })
 
@@ -9680,7 +9763,7 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentTurnAccepted>((resolve) => {
             resolvePost = resolve
-          })
+          }),
       )
       const getMessages = vi.fn<AgentRestClient['getMessages']>(
         async (threadId) =>
@@ -9692,8 +9775,8 @@ describe('useAgentSession (v1 composition root)', () => {
                   't-other',
                   'Other prompt',
                   'row-1',
-                  threadId
-                )
+                  threadId,
+                ),
               ]
             : [
                 historyRow(
@@ -9702,7 +9785,7 @@ describe('useAgentSession (v1 composition root)', () => {
                   't-created',
                   'Build a cat workflow',
                   'row-1',
-                  threadId
+                  threadId,
                 ),
                 {
                   ...historyRow(
@@ -9711,18 +9794,18 @@ describe('useAgentSession (v1 composition root)', () => {
                     't-created',
                     '',
                     'msg-created',
-                    threadId
+                    threadId,
                   ),
                   content: {},
-                  status: 'streaming'
-                }
-              ]
+                  status: 'streaming',
+                },
+              ],
       )
       const { source, emit } = fakeEvents()
       const conversation = useAgentConversationStore()
       const session = useAgentSession({
         rest: fakeRest({ postMessage, getMessages }),
-        events: source
+        events: source,
       })
       session.start()
 
@@ -9737,16 +9820,16 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(reportError).not.toHaveBeenCalled()
       expect(session.threadId.value).toBe(
-        chatChange === 'new-chat' ? null : 'th-other'
+        chatChange === 'new-chat' ? null : 'th-other',
       )
       expect(
         session.entries.value.some(
           (entry) =>
-            entry.role === 'user' && entry.text === 'Build a cat workflow'
-        )
+            entry.role === 'user' && entry.text === 'Build a cat workflow',
+        ),
       ).toBe(false)
       expect(conversation.liveTurns()).toEqual([
-        { threadId: 'th-created', messageId: toTurnId('msg-created') }
+        { threadId: 'th-created', messageId: toTurnId('msg-created') },
       ])
 
       emit({
@@ -9754,8 +9837,8 @@ describe('useAgentSession (v1 composition root)', () => {
         data: {
           thread_id: 'th-created',
           message_id: 'msg-created',
-          delta: 'Working on it'
-        }
+          delta: 'Working on it',
+        },
       })
 
       await session.loadThread('th-created')
@@ -9765,10 +9848,10 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           role: 'assistant',
           streaming: true,
-          parts: [{ type: 'text', text: 'Working on it' }]
-        }
+          parts: [{ type: 'text', text: 'Working on it' }],
+        },
       ])
-    }
+    },
   )
 
   it('(k) a failed POST records the user text plus a settled error reply and returns false', async () => {
@@ -9793,15 +9876,136 @@ describe('useAgentSession (v1 composition root)', () => {
         status: 'failed',
         failure: {
           kind: 'request',
-          message: 'Message failed to send: server exploded'
-        }
-      }
+          message: 'Message failed to send: server exploded',
+        },
+      },
     })
     expect(session.isStreaming.value).toBe(false)
     expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
       surface: 'agent',
       errorType: 'agent_send_message_failed',
-      tags: { status: 500, operation: undefined, retryAfterSeconds: undefined }
+      tags: { status: 500, operation: undefined, retryAfterSeconds: undefined },
+    })
+  })
+
+  it.for([
+    [
+      {
+        error: 'the requested model is not available',
+        code: 'model_unavailable',
+      },
+      'model_unavailable',
+    ],
+    [{ error: 'no credential', code: 'UNAUTHORIZED' }, 'UNAUTHORIZED'],
+    [{ error: 'internal server error' }, undefined],
+    [{ error: 'x', code: 'workspace_ab12cd' }, 'other'],
+  ] as const)(
+    'tags a failed send with the response body code %j',
+    async ([body, expected]) => {
+      const postMessage = vi
+        .fn<
+          (
+            threadId: string,
+            req: PostMessageInput,
+          ) => Promise<AgentTurnAccepted>
+        >()
+        .mockRejectedValue(new AgentApiError(body.error, 422, body))
+      const session = useAgentSession({
+        rest: fakeRest({ postMessage }),
+        events: fakeEvents().source,
+      })
+      session.start()
+
+      expect(await session.sendMessage('boom')).toBe(false)
+
+      const call = vi
+        .mocked(reportError)
+        .mock.calls.find(
+          ([, options]) => options.errorType === 'agent_send_message_failed',
+        )
+      expect(call?.[1].tags).toMatchObject({ status: 422 })
+      expect(call?.[1].tags?.response_code).toBe(expected)
+    },
+  )
+
+  it.for(['no_funds', 'budget_exceeded', 'manual_block'] as const)(
+    'keeps a %s payment refusal out of Sentry and reports it to Datadog',
+    async (reason) => {
+      const postMessage = vi
+        .fn<
+          (
+            threadId: string,
+            req: PostMessageInput,
+          ) => Promise<AgentTurnAccepted>
+        >()
+        .mockRejectedValue(admissionError(reason, 'Refused'))
+      const session = useAgentSession({
+        rest: fakeRest({ postMessage }),
+        events: fakeEvents().source,
+      })
+      session.start()
+
+      expect(await session.sendMessage('make a cat')).toBe(false)
+      expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
+        surface: 'agent',
+        errorType: 'agent_send_admission_refused',
+        level: 'warning',
+        sentryMode: 'never',
+        tags: {
+          status: 402,
+          operation: undefined,
+          reason,
+          reattached: undefined,
+        },
+      })
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ errorType: 'agent_send_message_failed' }),
+      )
+    },
+  )
+
+  it('keeps a funds_unavailable billing outage in Sentry', async () => {
+    const postMessage = vi
+      .fn<
+        (threadId: string, req: PostMessageInput) => Promise<AgentTurnAccepted>
+      >()
+      .mockRejectedValue(admissionError('funds_unavailable', 'Retry', 30))
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+    })
+    session.start()
+
+    expect(await session.sendMessage('make a cat')).toBe(false)
+    expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
+      surface: 'agent',
+      errorType: 'agent_send_message_failed',
+      tags: { status: 503, operation: undefined, retryAfterSeconds: 30 },
+    })
+  })
+
+  it('still sends a 402 without an admission body to Sentry', async () => {
+    const postMessage = vi
+      .fn<
+        (threadId: string, req: PostMessageInput) => Promise<AgentTurnAccepted>
+      >()
+      .mockRejectedValue(
+        new AgentApiError('payment required', 402, {
+          error: { message: 'payment required', type: 'PAYMENT_REQUIRED' },
+        }),
+      )
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+    })
+    session.start()
+
+    expect(await session.sendMessage('make a cat')).toBe(false)
+    expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
+      surface: 'agent',
+      errorType: 'agent_send_message_failed',
+      tags: { status: 402, operation: undefined, retryAfterSeconds: undefined },
     })
   })
 
@@ -9811,11 +10015,11 @@ describe('useAgentSession (v1 composition root)', () => {
         (threadId: string, req: PostMessageInput) => Promise<AgentTurnAccepted>
       >()
       .mockRejectedValue(
-        new AgentApiError('', 503, undefined, undefined, 'post_thread_message')
+        new AgentApiError('', 503, undefined, undefined, 'post_thread_message'),
       )
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -9826,8 +10030,8 @@ describe('useAgentSession (v1 composition root)', () => {
       tags: {
         status: 503,
         operation: 'post_thread_message',
-        retryAfterSeconds: undefined
-      }
+        retryAfterSeconds: undefined,
+      },
     })
   })
 
@@ -9842,12 +10046,12 @@ describe('useAgentSession (v1 composition root)', () => {
         new AgentApiError(message, 422, {
           type: 'ATTACHMENT_TYPE_NOT_ACCEPTED',
           rejected: ['private-client-name.pdf'],
-          rejected_count: 1
-        })
+          rejected_count: 1,
+        }),
       )
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -9859,9 +10063,9 @@ describe('useAgentSession (v1 composition root)', () => {
         status: 'failed',
         failure: {
           kind: 'request',
-          message: `Message failed to send: ${message}`
-        }
-      }
+          message: `Message failed to send: ${message}`,
+        },
+      },
     })
     expect(reportError).not.toHaveBeenCalled()
   })
@@ -9873,12 +10077,12 @@ describe('useAgentSession (v1 composition root)', () => {
       >()
       .mockRejectedValue(
         new AgentApiError('content too long', 422, {
-          type: 'VALIDATION_ERROR'
-        })
+          type: 'VALIDATION_ERROR',
+        }),
       )
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -9886,7 +10090,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
       surface: 'agent',
       errorType: 'agent_send_message_failed',
-      tags: { status: 422, operation: undefined, retryAfterSeconds: undefined }
+      tags: { status: 422, operation: undefined, retryAfterSeconds: undefined },
     })
   })
 
@@ -9896,7 +10100,7 @@ describe('useAgentSession (v1 composition root)', () => {
     >(async () => ({ status: 'cancelling' }))
     const getMessages = vi.fn(
       async (threadId: string): Promise<AgentMessages> =>
-        threadId === 'th-1' ? [historyRow(1, 'user', 'turn-A', 'go')] : []
+        threadId === 'th-1' ? [historyRow(1, 'user', 'turn-A', 'go')] : [],
     )
     const rest = fakeRest({ cancelMessage, getMessages })
     const { source, emit } = fakeEvents()
@@ -9922,7 +10126,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(assistant?.role).toBe('assistant')
     if (assistant?.role === 'assistant')
       expect(assistant.parts).toEqual([
-        { type: 'text', text: 'working', state: 'done' }
+        { type: 'text', text: 'working', state: 'done' },
       ])
     expect(session.isStreaming.value).toBe(false)
   })
@@ -9933,7 +10137,7 @@ describe('useAgentSession (v1 composition root)', () => {
     >(async () => ({ status: 'cancelling' }))
     const getMessages = vi.fn(
       async (threadId: string): Promise<AgentMessages> =>
-        threadId === 'th-1' ? [historyRow(1, 'user', 'turn-A', 'go')] : []
+        threadId === 'th-1' ? [historyRow(1, 'user', 'turn-A', 'go')] : [],
     )
     const rest = fakeRest({ cancelMessage, getMessages })
     const { source, emit } = fakeEvents()
@@ -9955,13 +10159,13 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(session.isStreaming.value).toBe(true)
     expect(session.entries.value.map((e) => e.role)).toEqual([
       'user',
-      'assistant'
+      'assistant',
     ])
     const resumed = session.entries.value.at(-1)
     expect(resumed?.role).toBe('assistant')
     if (resumed?.role === 'assistant')
       expect(resumed.parts).toEqual([
-        { type: 'text', text: 'working', state: 'streaming' }
+        { type: 'text', text: 'working', state: 'streaming' },
       ])
 
     emit(delta('msg-1', '!'))
@@ -9970,7 +10174,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(assistant?.role).toBe('assistant')
     if (assistant?.role === 'assistant')
       expect(assistant.parts).toEqual([
-        { type: 'text', text: 'working!', state: 'done' }
+        { type: 'text', text: 'working!', state: 'done' },
       ])
     expect(session.isStreaming.value).toBe(false)
   })
@@ -9981,9 +10185,9 @@ describe('useAgentSession (v1 composition root)', () => {
         threadId === 'th-1'
           ? [
               historyRow(1, 'user', 'turn-A', 'go'),
-              historyRow(2, 'assistant', 'turn-A', 'done deal', 'msg-1')
+              historyRow(2, 'assistant', 'turn-A', 'done deal', 'msg-1'),
             ]
-          : []
+          : [],
     )
     const rest = fakeRest({ getMessages })
     const { source, emit } = fakeEvents()
@@ -10000,13 +10204,13 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(session.isStreaming.value).toBe(false)
     expect(session.entries.value.map((e) => e.role)).toEqual([
       'user',
-      'assistant'
+      'assistant',
     ])
     const assistant = session.entries.value.at(-1)
     expect(assistant?.role).toBe('assistant')
     if (assistant?.role === 'assistant')
       expect(assistant.parts).toEqual([
-        { type: 'text', text: 'done deal', state: 'done' }
+        { type: 'text', text: 'done deal', state: 'done' },
       ])
   })
 
@@ -10036,7 +10240,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(assistant?.role).toBe('assistant')
     if (assistant?.role === 'assistant')
       expect(assistant.parts).toEqual([
-        { type: 'text', text: 'B', state: 'streaming' }
+        { type: 'text', text: 'B', state: 'streaming' },
       ])
   })
 
@@ -10047,7 +10251,7 @@ describe('useAgentSession (v1 composition root)', () => {
         ? new Promise((resolve) => {
             resolveHistory = resolve
           })
-        : Promise.resolve([])
+        : Promise.resolve([]),
     )
     const rest = fakeRest({ getMessages })
     const { source, emit } = fakeEvents()
@@ -10067,13 +10271,13 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(session.isStreaming.value).toBe(false)
     expect(session.entries.value.map((e) => e.role)).toEqual([
       'user',
-      'assistant'
+      'assistant',
     ])
     const assistant = session.entries.value.at(-1)
     expect(assistant?.role).toBe('assistant')
     if (assistant?.role === 'assistant')
       expect(assistant.parts).toEqual([
-        { type: 'text', text: 'the full reply', state: 'done' }
+        { type: 'text', text: 'the full reply', state: 'done' },
       ])
   })
 
@@ -10086,7 +10290,7 @@ describe('useAgentSession (v1 composition root)', () => {
       (threadId: string): Promise<AgentMessages> =>
         new Promise((resolve) => {
           pending.push({ threadId, resolve })
-        })
+        }),
     )
     const rest = fakeRest({ getMessages })
     const { source, emit } = fakeEvents()
@@ -10117,14 +10321,14 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(assistant?.role).toBe('assistant')
     if (assistant?.role === 'assistant')
       expect(assistant.parts).toEqual([
-        { type: 'text', text: 'working', state: 'done' }
+        { type: 'text', text: 'working', state: 'done' },
       ])
   })
 
   it('(l7) double-clicking the same history row keeps the turn attached', async () => {
     const getMessages = vi.fn(
       async (threadId: string): Promise<AgentMessages> =>
-        threadId === 'th-1' ? [historyRow(1, 'user', 'turn-A', 'go')] : []
+        threadId === 'th-1' ? [historyRow(1, 'user', 'turn-A', 'go')] : [],
     )
     const rest = fakeRest({ getMessages })
     const { source, emit } = fakeEvents()
@@ -10138,7 +10342,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(session.isStreaming.value).toBe(true)
     expect(session.entries.value.map((e) => e.role)).toEqual([
       'user',
-      'assistant'
+      'assistant',
     ])
 
     emit(delta('msg-1', 'ing'))
@@ -10147,7 +10351,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(assistant?.role).toBe('assistant')
     if (assistant?.role === 'assistant')
       expect(assistant.parts).toEqual([
-        { type: 'text', text: 'working', state: 'done' }
+        { type: 'text', text: 'working', state: 'done' },
       ])
   })
 
@@ -10157,9 +10361,9 @@ describe('useAgentSession (v1 composition root)', () => {
         threadId === 'th-1'
           ? [
               historyRow(1, 'user', 'msg-1', 'go'),
-              historyRow(2, 'assistant', 'msg-1', 'from server', 'msg-1')
+              historyRow(2, 'assistant', 'msg-1', 'from server', 'msg-1'),
             ]
-          : []
+          : [],
     )
     const rest = fakeRest({ getMessages })
     const { source, emit, status } = fakeEvents()
@@ -10176,20 +10380,20 @@ describe('useAgentSession (v1 composition root)', () => {
     status(true)
     await vi.waitFor(() =>
       expect(
-        getMessages.mock.calls.slice(getsBefore).map(([threadId]) => threadId)
-      ).toEqual(['th-1'])
+        getMessages.mock.calls.slice(getsBefore).map(([threadId]) => threadId),
+      ).toEqual(['th-1']),
     )
 
     await session.loadThread('th-1')
     expect(session.isStreaming.value).toBe(false)
     expect(session.entries.value.map((e) => e.role)).toEqual([
       'user',
-      'assistant'
+      'assistant',
     ])
     const assistant = session.entries.value.at(-1)
     assert(assistant?.role === 'assistant')
     expect(assistant.parts).toEqual([
-      { type: 'text', text: 'from server', state: 'done' }
+      { type: 'text', text: 'from server', state: 'done' },
     ])
   })
 
@@ -10222,7 +10426,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(assistant?.role).toBe('assistant')
     if (assistant?.role === 'assistant')
       expect(assistant.parts).toEqual([
-        { type: 'text', text: 'BB2', state: 'streaming' }
+        { type: 'text', text: 'BB2', state: 'streaming' },
       ])
   })
 
@@ -10234,7 +10438,7 @@ describe('useAgentSession (v1 composition root)', () => {
         return threadId === 'th-1'
           ? [historyRow(1, 'user', 'turn-A', 'go')]
           : []
-      }
+      },
     )
     const rest = fakeRest({ getMessages })
     const { source, emit } = fakeEvents()
@@ -10247,7 +10451,7 @@ describe('useAgentSession (v1 composition root)', () => {
     await session.loadThread('th-gone')
     expect(session.threadId.value).toBeNull()
     expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-      'th-1'
+      'th-1',
     )
 
     await session.loadThread('th-1')
@@ -10258,7 +10462,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(assistant?.role).toBe('assistant')
     if (assistant?.role === 'assistant')
       expect(assistant.parts).toEqual([
-        { type: 'text', text: 'working', state: 'done' }
+        { type: 'text', text: 'working', state: 'done' },
       ])
   })
 
@@ -10298,7 +10502,7 @@ describe('useAgentSession (v1 composition root)', () => {
         ? new Promise((resolve) => {
             resolvers.push(resolve)
           })
-        : Promise.resolve([])
+        : Promise.resolve([]),
     )
     const rest = fakeRest({ getMessages })
     const { source, emit } = fakeEvents()
@@ -10328,7 +10532,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(assistant?.role).toBe('assistant')
     if (assistant?.role === 'assistant')
       expect(assistant.parts).toEqual([
-        { type: 'text', text: 'working', state: 'done' }
+        { type: 'text', text: 'working', state: 'done' },
       ])
   })
 
@@ -10340,9 +10544,9 @@ describe('useAgentSession (v1 composition root)', () => {
               historyRow(1, 'user', 'turn-A', 'go'),
               historyRow(2, 'assistant', 'turn-A', 'the reply', 'msg-1'),
               historyRow(3, 'user', 'turn-B', 'newer question'),
-              historyRow(4, 'assistant', 'turn-B', 'newer reply')
+              historyRow(4, 'assistant', 'turn-B', 'newer reply'),
             ]
-          : []
+          : [],
     )
     const rest = fakeRest({ getMessages })
     const { source, emit } = fakeEvents()
@@ -10361,8 +10565,8 @@ describe('useAgentSession (v1 composition root)', () => {
         'user',
         'assistant',
         'user',
-        'assistant'
-      ])
+        'assistant',
+      ]),
     )
   })
 
@@ -10372,9 +10576,9 @@ describe('useAgentSession (v1 composition root)', () => {
         threadId === 'th-1'
           ? [
               historyRow(1, 'user', 'turn-A', 'go'),
-              historyRow(2, 'assistant', 'turn-A', 'from server')
+              historyRow(2, 'assistant', 'turn-A', 'from server'),
             ]
-          : []
+          : [],
     )
     const rest = fakeRest({ getMessages })
 
@@ -10394,7 +10598,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(assistant?.role).toBe('assistant')
     if (assistant?.role === 'assistant')
       expect(assistant.parts).toEqual([
-        { type: 'text', text: 'from server', state: 'done' }
+        { type: 'text', text: 'from server', state: 'done' },
       ])
   })
 
@@ -10404,9 +10608,9 @@ describe('useAgentSession (v1 composition root)', () => {
         threadId === 'th-1'
           ? [
               historyRow(1, 'user', 'turn-A', 'go'),
-              historyRow(2, 'assistant', 'turn-A', 'server truth')
+              historyRow(2, 'assistant', 'turn-A', 'server truth'),
             ]
-          : []
+          : [],
     )
     const rest = fakeRest({ getMessages })
     const { source, emit } = fakeEvents()
@@ -10426,7 +10630,7 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(assistant?.role).toBe('assistant')
     if (assistant?.role === 'assistant')
       expect(assistant.parts).toEqual([
-        { type: 'text', text: 'server truth', state: 'done' }
+        { type: 'text', text: 'server truth', state: 'done' },
       ])
   })
 
@@ -10436,9 +10640,9 @@ describe('useAgentSession (v1 composition root)', () => {
         threadId === 'th-1'
           ? [
               historyRow(1, 'user', 'go', 'go'),
-              historyRow(2, 'assistant', 'go', 'finished while closed')
+              historyRow(2, 'assistant', 'go', 'finished while closed'),
             ]
-          : []
+          : [],
     )
     const rest = fakeRest({ getMessages })
 
@@ -10456,7 +10660,7 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(assistant?.role).toBe('assistant')
       if (assistant?.role === 'assistant')
         expect(assistant.parts).toEqual([
-          { type: 'text', text: 'finished while closed', state: 'done' }
+          { type: 'text', text: 'finished while closed', state: 'done' },
         ])
     })
     expect(second.isStreaming.value).toBe(false)
@@ -10469,7 +10673,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const session = useAgentSession({
       rest,
       events: source,
-      workflow: { current: () => undefined, adopted: vi.fn(), activeTab }
+      workflow: { current: () => undefined, adopted: vi.fn(), activeTab },
     })
     session.start()
     await session.sendMessage('go')
@@ -10480,30 +10684,30 @@ describe('useAgentSession (v1 composition root)', () => {
         data: {
           workflow_id: 'wf-9',
           name: 'Video test',
-          thread_id: 'th-OTHER'
-        }
-      })
+          thread_id: 'th-OTHER',
+        },
+      }),
     )
     expect(activeTab).not.toHaveBeenCalled()
 
     emit(
       wire({
         type: 'agent_active_tab',
-        data: { workflow_id: 'wf-9', name: 'Video test', thread_id: 'th-1' }
-      })
+        data: { workflow_id: 'wf-9', name: 'Video test', thread_id: 'th-1' },
+      }),
     )
     expect(activeTab).toHaveBeenCalledWith(
-      expect.objectContaining({ workflow_id: 'wf-9', name: 'Video test' })
+      expect.objectContaining({ workflow_id: 'wf-9', name: 'Video test' }),
     )
 
     emit(
       wire({
         type: 'agent_active_tab',
-        data: { workflow_id: 'wf-10' }
-      })
+        data: { workflow_id: 'wf-10' },
+      }),
     )
     expect(activeTab).toHaveBeenCalledWith(
-      expect.objectContaining({ workflow_id: 'wf-10' })
+      expect.objectContaining({ workflow_id: 'wf-10' }),
     )
   })
 
@@ -10514,7 +10718,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const session = useAgentSession({
       rest,
       events: source,
-      workflow: { current: () => undefined, adopted: vi.fn(), activeTab }
+      workflow: { current: () => undefined, adopted: vi.fn(), activeTab },
     })
     session.start()
     await session.sendMessage('go')
@@ -10524,8 +10728,8 @@ describe('useAgentSession (v1 composition root)', () => {
     emit(
       wire({
         type: 'agent_active_tab',
-        data: { workflow_id: 'wf-9', message_id: 'msg-1', thread_id: 'th-1' }
-      })
+        data: { workflow_id: 'wf-9', message_id: 'msg-1', thread_id: 'th-1' },
+      }),
     )
     expect(activeTab).not.toHaveBeenCalled()
 
@@ -10536,7 +10740,7 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(assistant.parts).toContainEqual({
         type: 'tabLink',
         workflowId: 'wf-9',
-        name: undefined
+        name: undefined,
       })
   })
 
@@ -10550,7 +10754,7 @@ describe('useAgentSession (v1 composition root)', () => {
         () =>
           new Promise<AgentTurnAccepted>((resolve) => {
             resolvePost = resolve
-          })
+          }),
       )
     const rest = fakeRest({ postMessage })
     const session = useAgentSession({ rest, events: fakeEvents().source })
@@ -10563,7 +10767,7 @@ describe('useAgentSession (v1 composition root)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-second'
+      'cm-second',
     )
     expect(second).toBe(false)
     expect(postMessage).toHaveBeenCalledTimes(1)
@@ -10572,7 +10776,7 @@ describe('useAgentSession (v1 composition root)', () => {
       (e) =>
         e.role === 'user' &&
         e.pending?.status === 'failed' &&
-        e.pending.failure?.message === 'A message is already being sent'
+        e.pending.failure?.message === 'A message is already being sent',
     )
     expect(busyEntry).toBeDefined()
     expect(telemetry.trackAgentSendGated).toHaveBeenCalledWith({
@@ -10582,7 +10786,7 @@ describe('useAgentSession (v1 composition root)', () => {
       client_message_id: 'cm-second',
       held_ms: null,
       thread_id: null,
-      client_session_id: expect.any(String)
+      client_session_id: expect.any(String),
     })
 
     resolvePost?.({ thread_id: 'th-1', message_id: 'msg-1' })
@@ -10597,9 +10801,9 @@ describe('useAgentSession (v1 composition root)', () => {
         text: 'second',
         pending: {
           status: 'failed',
-          failure: { message: 'A message is already being sent' }
-        }
-      }
+          failure: { message: 'A message is already being sent' },
+        },
+      },
     ])
   })
 
@@ -10608,17 +10812,17 @@ describe('useAgentSession (v1 composition root)', () => {
     const postMessage = vi
       .fn<AgentRestClient['postMessage']>()
       .mockRejectedValueOnce(
-        new AgentApiError('Server failed before accepting', 500, undefined)
+        new AgentApiError('Server failed before accepting', 500, undefined),
       )
       .mockImplementationOnce(
         () =>
           new Promise<AgentTurnAccepted>((resolve) => {
             resolveStarter = resolve
-          })
+          }),
       )
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -10629,8 +10833,8 @@ describe('useAgentSession (v1 composition root)', () => {
         undefined,
         undefined,
         undefined,
-        'cm-earlier'
-      )
+        'cm-earlier',
+      ),
     ).toBe(false)
 
     const starter = session.sendMessage(
@@ -10639,7 +10843,7 @@ describe('useAgentSession (v1 composition root)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-starter'
+      'cm-starter',
     )
     expect(
       await session.sendMessage(
@@ -10648,8 +10852,8 @@ describe('useAgentSession (v1 composition root)', () => {
         undefined,
         undefined,
         undefined,
-        'cm-busy'
-      )
+        'cm-busy',
+      ),
     ).toBe(false)
 
     resolveStarter?.({ thread_id: 'th-mixed', message_id: 'msg-starter' })
@@ -10660,7 +10864,7 @@ describe('useAgentSession (v1 composition root)', () => {
         id: 'cm-earlier',
         role: 'user',
         text: 'earlier failure',
-        pending: { status: 'failed' }
+        pending: { status: 'failed' },
       },
       { id: 'msg-starter', role: 'user', text: 'starter' },
       { id: 'msg-starter', role: 'assistant' },
@@ -10670,9 +10874,9 @@ describe('useAgentSession (v1 composition root)', () => {
         text: 'busy while starter in flight',
         pending: {
           status: 'failed',
-          failure: { message: 'A message is already being sent' }
-        }
-      }
+          failure: { message: 'A message is already being sent' },
+        },
+      },
     ])
   })
 
@@ -10690,25 +10894,25 @@ describe('useAgentSession (v1 composition root)', () => {
         composer.rebindPendingSendDrafts(
           clientMessageIds,
           threadId,
-          acceptedTurnId
+          acceptedTurnId,
         )
-      }
+      },
     )
 
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
     for (const [id, text] of [
       ['cm-fail-1', 'Repeated prompt'],
-      ['cm-fail-2', 'Second failed prompt']
+      ['cm-fail-2', 'Second failed prompt'],
     ] as const) {
       composer.holdPendingSendDraft(id, {
         text,
         expectedText: text,
-        workflowReferences: []
+        workflowReferences: [],
       })
       expect(
         await session.sendMessage(
@@ -10717,8 +10921,8 @@ describe('useAgentSession (v1 composition root)', () => {
           undefined,
           undefined,
           undefined,
-          id
-        )
+          id,
+        ),
       ).toBe(false)
     }
 
@@ -10729,8 +10933,8 @@ describe('useAgentSession (v1 composition root)', () => {
         undefined,
         undefined,
         undefined,
-        'cm-accepted'
-      )
+        'cm-accepted',
+      ),
     ).toBe(true)
 
     expect(session.entries.value).toMatchObject([
@@ -10738,16 +10942,16 @@ describe('useAgentSession (v1 composition root)', () => {
         id: 'cm-fail-1',
         role: 'user',
         text: 'Repeated prompt',
-        pending: { status: 'failed' }
+        pending: { status: 'failed' },
       },
       {
         id: 'cm-fail-2',
         role: 'user',
         text: 'Second failed prompt',
-        pending: { status: 'failed' }
+        pending: { status: 'failed' },
       },
       { id: 'msg-3', role: 'user', text: 'Repeated prompt' },
-      { id: 'msg-3', role: 'assistant' }
+      { id: 'msg-3', role: 'assistant' },
     ])
 
     conversation.takePendingSend('cm-fail-2')
@@ -10757,10 +10961,10 @@ describe('useAgentSession (v1 composition root)', () => {
         id: 'cm-fail-1',
         role: 'user',
         text: 'Repeated prompt',
-        pending: { status: 'failed' }
+        pending: { status: 'failed' },
       },
       { id: 'msg-3', role: 'user', text: 'Repeated prompt' },
-      { id: 'msg-3', role: 'assistant' }
+      { id: 'msg-3', role: 'assistant' },
     ])
 
     await nextTick()
@@ -10769,7 +10973,7 @@ describe('useAgentSession (v1 composition root)', () => {
     const reloadedComposer = useAgentComposerStore()
     reloadedComposer.trackDraftThread('th-multi')
     reloadedComposer.reconcilePendingSendDraft('th-multi', [
-      { turnId: 'msg-3', text: 'Repeated prompt' }
+      { turnId: 'msg-3', text: 'Repeated prompt' },
     ])
     expect(reloadedComposer.draft).toBe('Repeated prompt')
   })
@@ -10807,14 +11011,14 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(session.isStreaming.value).toBe(true)
     expect(session.entries.value.map((e) => e.role)).toEqual([
       'user',
-      'assistant'
+      'assistant',
     ])
     expect(session.notices.value).toHaveLength(0)
   })
 
   it.for([
     ['resolves', (resolve: () => void) => resolve()],
-    ['rejects', (_resolve: () => void, reject: () => void) => reject()]
+    ['rejects', (_resolve: () => void, reject: () => void) => reject()],
   ] as const)(
     'holds the send gate from send until the POST %s, across New Chat',
     async ([, settlePost]) => {
@@ -10828,11 +11032,11 @@ describe('useAgentSession (v1 composition root)', () => {
                   resolve({
                     thread_id: 'th-1',
                     message_id: 'msg-1',
-                    workflow_id: 'wf-1'
+                    workflow_id: 'wf-1',
                   }),
-                () => reject(new Error('post failed'))
+                () => reject(new Error('post failed')),
               )
-          })
+          }),
       )
       const rest = fakeRest({ postMessage })
       const session = useAgentSession({ rest, events: fakeEvents().source })
@@ -10848,7 +11052,7 @@ describe('useAgentSession (v1 composition root)', () => {
       await sent
 
       expect(gate.isSending).toBe(false)
-    }
+    },
   )
 })
 
@@ -10861,7 +11065,7 @@ describe('thread resume (B17)', () => {
       role: 'user',
       status: 'complete',
       turn_id: 'turn-1',
-      content: { text: 'build a duck' }
+      content: { text: 'build a duck' },
     },
     {
       id: 'row-2',
@@ -10870,8 +11074,8 @@ describe('thread resume (B17)', () => {
       role: 'assistant',
       status: 'complete',
       turn_id: 'turn-1',
-      content: { text: 'Duck workflow ready.' }
-    }
+      content: { text: 'Duck workflow ready.' },
+    },
   ]
 
   beforeEach(() => {
@@ -10883,7 +11087,7 @@ describe('thread resume (B17)', () => {
     const getMessages = vi.fn(async (): Promise<AgentMessages> => HISTORY)
     const session = useAgentSession({
       rest: fakeRest({ getMessages }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
     await vi.waitFor(() => expect(getMessages).toHaveBeenCalledWith('th-9'))
@@ -10901,7 +11105,7 @@ describe('thread resume (B17)', () => {
     const streaming = HISTORY.map((row) =>
       row.role === 'assistant'
         ? { ...row, status: 'streaming' as const, content: {} }
-        : row
+        : row,
     )
     const getMessages = vi
       .fn<() => Promise<AgentMessages>>()
@@ -10909,7 +11113,7 @@ describe('thread resume (B17)', () => {
       .mockResolvedValueOnce(HISTORY)
     const session = useAgentSession({
       rest: fakeRest({ getMessages }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
 
     session.start()
@@ -10918,7 +11122,7 @@ describe('thread resume (B17)', () => {
     await vi.waitFor(() => expect(session.isStreaming.value).toBe(false))
     expect(session.entries.value.at(-1)).toMatchObject({
       role: 'assistant',
-      parts: [{ type: 'text', text: 'Duck workflow ready.' }]
+      parts: [{ type: 'text', text: 'Duck workflow ready.' }],
     })
   })
 
@@ -10931,31 +11135,31 @@ describe('thread resume (B17)', () => {
     const session = useAgentSession({
       rest: fakeRest({ getMessages }),
       events: fakeEvents().source,
-      onThreadActivated
+      onThreadActivated,
     })
     session.start()
     await vi.waitFor(() =>
       expect(
-        localStorage.getItem(StorageKeys.agentThread('personal'))
-      ).toBeNull()
+        localStorage.getItem(StorageKeys.agentThread('personal')),
+      ).toBeNull(),
     )
     expect(session.threadId.value).toBeNull()
     expect(session.entries.value).toHaveLength(0)
     expect(session.notices.value).toHaveLength(0)
     await vi.waitFor(() =>
-      expect(onThreadActivated).toHaveBeenLastCalledWith(null)
+      expect(onThreadActivated).toHaveBeenLastCalledWith(null),
     )
   })
 
   it('persists the thread on send and clears it on newChat', async () => {
     const session = useAgentSession({
       rest: fakeRest(),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
     await session.sendMessage('hello')
     expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-      'th-1'
+      'th-1',
     )
 
     session.newChat()
@@ -10966,7 +11170,7 @@ describe('thread resume (B17)', () => {
   it('panel reopen refreshes the surviving conversation without losing the sent message', async () => {
     const getMessages = vi.fn(async (): Promise<AgentMessages> => [
       historyRow(1, 'user', 'turn-A', 'live message'),
-      historyRow(2, 'assistant', 'turn-A', 'finished while closed')
+      historyRow(2, 'assistant', 'turn-A', 'finished while closed'),
     ])
     const rest = fakeRest({ getMessages })
     const first = useAgentSession({ rest, events: fakeEvents().source })
@@ -10979,8 +11183,8 @@ describe('thread resume (B17)', () => {
     second.start()
     expect(
       second.entries.value.some(
-        (entry) => entry.role === 'user' && entry.text === 'live message'
-      )
+        (entry) => entry.role === 'user' && entry.text === 'live message',
+      ),
     ).toBe(true)
     await vi.waitFor(() => {
       expect(getMessages).toHaveBeenCalledWith('th-1')
@@ -10988,7 +11192,7 @@ describe('thread resume (B17)', () => {
       expect(assistant?.role).toBe('assistant')
       if (assistant?.role === 'assistant')
         expect(assistant.parts).toEqual([
-          { type: 'text', text: 'finished while closed', state: 'done' }
+          { type: 'text', text: 'finished while closed', state: 'done' },
         ])
     })
   })
@@ -10997,7 +11201,7 @@ describe('thread resume (B17)', () => {
     const getMessages = vi.fn(async (): Promise<AgentMessages> => HISTORY)
     const session = useAgentSession({
       rest: fakeRest({ getMessages }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -11006,12 +11210,12 @@ describe('thread resume (B17)', () => {
     expect(getMessages).toHaveBeenCalledWith('th-9')
     expect(session.threadId.value).toBe('th-9')
     expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-      'th-9'
+      'th-9',
     )
     await vi.waitFor(() => expect(session.entries.value).toHaveLength(2))
     expect(session.entries.value[0]).toMatchObject({
       role: 'user',
-      text: 'build a duck'
+      text: 'build a duck',
     })
   })
 
@@ -11020,7 +11224,7 @@ describe('thread resume (B17)', () => {
     const getMessages = vi.fn(async (): Promise<AgentMessages> => HISTORY)
     const session = useAgentSession({
       rest: fakeRest({ getMessages }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
 
     session.start()
@@ -11033,14 +11237,14 @@ describe('thread resume (B17)', () => {
   it('restores only the active team workspace thread', async () => {
     sessionStorage.setItem(
       'Comfy.Workspace.Current',
-      JSON.stringify({ type: 'team', id: 'workspace-b' })
+      JSON.stringify({ type: 'team', id: 'workspace-b' }),
     )
     localStorage.setItem(StorageKeys.agentThread('workspace-a'), 'th-a')
     localStorage.setItem(StorageKeys.agentThread('workspace-b'), 'th-b')
     const getMessages = vi.fn(async (): Promise<AgentMessages> => HISTORY)
     const session = useAgentSession({
       rest: fakeRest({ getMessages }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
 
     session.start()
@@ -11048,7 +11252,7 @@ describe('thread resume (B17)', () => {
     await vi.waitFor(() => expect(getMessages).toHaveBeenCalledWith('th-b'))
     expect(session.threadId.value).toBe('th-b')
     expect(localStorage.getItem(StorageKeys.agentThread('workspace-a'))).toBe(
-      'th-a'
+      'th-a',
     )
   })
 
@@ -11062,16 +11266,16 @@ describe('thread resume (B17)', () => {
           finishRestore = resolve
         })
         return true
-      }
+      },
     )
     const session = useAgentSession({
       rest: fakeRest({
         getMessages: vi.fn(async () => [
-          historyRow(1, 'user', 'turn-a', 'Prompt')
-        ])
+          historyRow(1, 'user', 'turn-a', 'Prompt'),
+        ]),
       }),
       events: fakeEvents().source,
-      workflow: { current: () => undefined, adopted: vi.fn(), restored }
+      workflow: { current: () => undefined, adopted: vi.fn(), restored },
     })
     session.start()
     const first = session.loadThread('first')
@@ -11095,16 +11299,16 @@ describe('thread resume (B17)', () => {
             releaseFirst = resolve
           })
           return true
-        }
+        },
       )
     const session = useAgentSession({
       rest: fakeRest({
         getMessages: vi.fn(async () => [
-          historyRow(1, 'user', 'turn', 'Prompt')
-        ])
+          historyRow(1, 'user', 'turn', 'Prompt'),
+        ]),
       }),
       events: fakeEvents().source,
-      workflow: { current: () => undefined, adopted: vi.fn(), restored }
+      workflow: { current: () => undefined, adopted: vi.fn(), restored },
     })
     session.start()
     const first = session.loadThread('first')
@@ -11127,15 +11331,15 @@ describe('thread resume (B17)', () => {
         getMessages: vi.fn(async (): Promise<AgentMessages> => [
           latest,
           historyRow(2, 'assistant', 'turn-a', 'Done'),
-          older
-        ])
+          older,
+        ]),
       }),
       events: fakeEvents().source,
       workflow: {
         current: () => undefined,
         adopted: vi.fn(),
-        restored
-      }
+        restored,
+      },
     })
     session.start()
 
@@ -11148,15 +11352,15 @@ describe('thread resume (B17)', () => {
     const session = useAgentSession({
       rest: fakeRest({
         getMessages: vi.fn(async () => [
-          historyRow(1, 'user', 'turn', 'Prompt')
-        ])
+          historyRow(1, 'user', 'turn', 'Prompt'),
+        ]),
       }),
       events: fakeEvents().source,
       workflow: {
         current: () => undefined,
         adopted: vi.fn(),
-        restored: async () => false
-      }
+        restored: async () => false,
+      },
     })
     session.start()
 
@@ -11180,9 +11384,9 @@ describe('app:agent_error telemetry (TEL-8)', () => {
         }),
         cancelMessage: vi.fn(async () => {
           throw new AgentApiError('cancel boom', 500, null)
-        })
+        }),
       }),
-      events: source
+      events: source,
     })
     session.start()
     await session.loadThread('th-9')
@@ -11196,7 +11400,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     expect(errorTypes).toEqual([
       'agent_history_load_failed',
       'agent_cancel_turn_failed',
-      'agent_malformed_stream_event'
+      'agent_malformed_stream_event',
     ])
   })
 
@@ -11210,7 +11414,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: source
+      events: source,
     })
     session.start()
     await session.sendMessage('first')
@@ -11254,7 +11458,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     const rest = fakeRest({
       postMessage: vi.fn(async () => {
         throw new AgentApiError('boom', 500, null)
-      })
+      }),
     })
     const session = useAgentSession({ rest, events: fakeEvents().source })
     session.start()
@@ -11264,8 +11468,89 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
       surface: 'agent',
       errorType: 'agent_send_message_failed',
-      tags: { status: 500, operation: undefined, retryAfterSeconds: undefined }
+      tags: { status: 500, operation: undefined, retryAfterSeconds: undefined },
     })
+  })
+
+  it('tags a send-ack timeout with whether the deadline fired and how long the send ran', async () => {
+    const timedOut = rememberSendAckTiming(
+      rememberAgentRequestFailure(
+        new AgentResponseUnreadableError(
+          new DOMException('The user aborted a request.', 'AbortError'),
+        ),
+        '/agent/threads/new/messages',
+      ),
+      { timedOut: true, elapsedMs: 60_004 },
+    )
+    const rest = fakeRest({
+      postMessage: vi.fn(async () => {
+        throw timedOut
+      }),
+    })
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    session.start()
+
+    await session.sendMessage('make me a cat')
+
+    expect(reportError).toHaveBeenCalledWith(timedOut, {
+      surface: 'agent',
+      errorType: 'agent_send_message_failed',
+      tags: {
+        request_path: '/agent/threads/{threadId}/messages',
+        request_error: 'AgentResponseUnreadableError',
+        request_timed_out: true,
+        request_elapsed_s: 60,
+      },
+    })
+    expect(telemetry.trackAgentError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        request_timed_out: true,
+        request_elapsed_s: 60,
+      }),
+    )
+  })
+
+  it('treats an HTML page in place of the send ack as an uncertain send without Retry, reported as a warning', async () => {
+    const htmlPage = new AgentResponseUnreadableError(
+      new SyntaxError(
+        'Unexpected token \'<\', "<html><hea"... is not valid JSON',
+      ),
+      { htmlBody: true },
+    )
+    const rest = fakeRest({
+      postMessage: vi.fn(async () => {
+        throw htmlPage
+      }),
+    })
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    session.start()
+
+    expect(await session.sendMessage('make me a cat')).toBe(false)
+
+    expect(session.entries.value.at(-1)).toMatchObject({
+      role: 'user',
+      pending: {
+        status: 'failed',
+        failure: {
+          kind: 'request',
+          message: enMessages.agent.sendFailedUncertain,
+          retryable: false,
+          uncertain: true,
+        },
+      },
+    })
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(htmlPage, {
+      surface: 'agent',
+      errorType: 'agent_send_html_response',
+      level: 'warning',
+      fingerprint: ['agent_send_html_response'],
+    })
+    expect(telemetry.trackAgentError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        failure_stage: 'post_acceptance',
+        retryable: false,
+      }),
+    )
   })
 
   it('keeps the expected 404 history and 409 cancel races out of the sinks', async () => {
@@ -11276,9 +11561,9 @@ describe('app:agent_error telemetry (TEL-8)', () => {
         }),
         cancelMessage: vi.fn(async () => {
           throw new AgentApiError('already done', 409, null)
-        })
+        }),
       }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
     await session.loadThread('th-gone')
@@ -11292,7 +11577,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     const rest = fakeRest({
       postMessage: vi.fn(async () => {
         throw new AgentApiError('boom', 500, null)
-      })
+      }),
     })
     const session = useAgentSession({ rest, events: fakeEvents().source })
     session.start()
@@ -11305,7 +11590,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
       failure_stage: 'pre_acceptance',
       retryable: true,
       turn_accepted: false,
-      ui_treatment: 'inline_notice'
+      ui_treatment: 'inline_notice',
     })
   })
 
@@ -11314,9 +11599,9 @@ describe('app:agent_error telemetry (TEL-8)', () => {
       postMessage: vi.fn(async () => {
         throw rememberAgentRequestFailure(
           new AgentApiError('boom', 502, null),
-          '/agent/threads/th-1/messages'
+          '/agent/threads/th-1/messages',
         )
-      })
+      }),
     })
     const session = useAgentSession({ rest, events: fakeEvents().source })
     session.start()
@@ -11329,8 +11614,8 @@ describe('app:agent_error telemetry (TEL-8)', () => {
         failure_stage: 'pre_acceptance',
         request_path: '/agent/threads/{threadId}/messages',
         request_status: 502,
-        request_error: 'AgentApiError'
-      })
+        request_error: 'AgentApiError',
+      }),
     )
   })
 
@@ -11338,7 +11623,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     const rest = fakeRest({
       postMessage: vi.fn(async () => {
         throw new AgentApiError('unprocessable', 422, null)
-      })
+      }),
     })
     const session = useAgentSession({ rest, events: fakeEvents().source })
     session.start()
@@ -11350,7 +11635,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
       failure_stage: 'pre_acceptance',
       retryable: false,
       turn_accepted: false,
-      ui_treatment: 'inline_notice'
+      ui_treatment: 'inline_notice',
     })
   })
 
@@ -11375,19 +11660,19 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     expect(session.threadId.value).toBe('th-1')
     expect(session.entries.value.map(({ role }) => role)).toEqual([
       'user',
-      'assistant'
+      'assistant',
     ])
     expect(session.isStreaming.value).toBe(true)
     expect(reportError).toHaveBeenCalledWith(expect.any(DOMException), {
       surface: 'agent',
-      errorType: 'agent_thread_persistence_failed'
+      errorType: 'agent_thread_persistence_failed',
     })
     expect(telemetry.trackAgentError).toHaveBeenCalledWith({
       error_class: 'request_failed',
       failure_stage: 'post_acceptance',
       retryable: false,
       turn_accepted: true,
-      ui_treatment: 'none'
+      ui_treatment: 'none',
     })
   })
 
@@ -11401,8 +11686,8 @@ describe('app:agent_error telemetry (TEL-8)', () => {
         current: () => undefined,
         adopted: () => {
           throw adoptionError
-        }
-      }
+        },
+      },
     })
     session.start()
 
@@ -11411,12 +11696,12 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     expect(ok).toBe(true)
     expect(session.entries.value.map(({ role }) => role)).toEqual([
       'user',
-      'assistant'
+      'assistant',
     ])
     expect(session.isStreaming.value).toBe(true)
     expect(reportError).toHaveBeenCalledWith(adoptionError, {
       surface: 'agent',
-      errorType: 'agent_workflow_adoption_callback_failed'
+      errorType: 'agent_workflow_adoption_callback_failed',
     })
   })
 
@@ -11424,7 +11709,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     const rest = fakeRest({
       postMessage: vi.fn(async () => {
         return zAgentTurnAccepted.parse({ thread_id: 'th-1' })
-      })
+      }),
     })
     const session = useAgentSession({ rest, events: fakeEvents().source })
     session.start()
@@ -11436,7 +11721,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
       failure_stage: 'post_acceptance',
       retryable: false,
       turn_accepted: true,
-      ui_treatment: 'inline_notice'
+      ui_treatment: 'inline_notice',
     })
   })
 
@@ -11444,9 +11729,9 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     const rest = fakeRest({
       postMessage: vi.fn(async () => {
         throw new AgentResponseUnreadableError(
-          new SyntaxError('Unexpected end of JSON input')
+          new SyntaxError('Unexpected end of JSON input'),
         )
-      })
+      }),
     })
     const session = useAgentSession({ rest, events: fakeEvents().source })
     session.start()
@@ -11458,7 +11743,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
       failure_stage: 'post_acceptance',
       retryable: false,
       turn_accepted: true,
-      ui_treatment: 'inline_notice'
+      ui_treatment: 'inline_notice',
     })
   })
 
@@ -11468,7 +11753,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
       .mockRejectedValue(new Error('history boom'))
     const session = useAgentSession({
       rest: fakeRest({ getMessages }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
     await session.sendMessage('go')
@@ -11481,7 +11766,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
       failure_stage: 'pre_acceptance',
       retryable: true,
       turn_accepted: true,
-      ui_treatment: 'error_overlay'
+      ui_treatment: 'error_overlay',
     })
   })
 
@@ -11492,8 +11777,8 @@ describe('app:agent_error telemetry (TEL-8)', () => {
         () =>
           new Promise<AgentTurnAccepted>((resolve) => {
             resolvePost = resolve
-          })
-      )
+          }),
+      ),
     })
     const session = useAgentSession({ rest, events: fakeEvents().source })
     session.start()
@@ -11511,7 +11796,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     const rest = fakeRest({
       cancelMessage: vi.fn(async () => {
         throw new AgentApiError('cancel boom', 500, null)
-      })
+      }),
     })
     const session = useAgentSession({ rest, events: fakeEvents().source })
     session.start()
@@ -11524,7 +11809,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
       failure_stage: 'post_acceptance',
       retryable: true,
       turn_accepted: true,
-      ui_treatment: 'error_overlay'
+      ui_treatment: 'error_overlay',
     })
   })
 
@@ -11532,7 +11817,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     const rest = fakeRest({
       cancelMessage: vi.fn(async () => {
         throw new AgentApiError('already done', 409, null)
-      })
+      }),
     })
     const session = useAgentSession({ rest, events: fakeEvents().source })
     session.start()
@@ -11556,7 +11841,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
       failure_stage: 'post_acceptance',
       retryable: false,
       turn_accepted: true,
-      ui_treatment: 'error_overlay'
+      ui_treatment: 'error_overlay',
     })
   })
 
@@ -11572,7 +11857,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
       failure_stage: 'pre_acceptance',
       retryable: false,
       turn_accepted: false,
-      ui_treatment: 'error_overlay'
+      ui_treatment: 'error_overlay',
     })
   })
 
@@ -11601,7 +11886,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
       failure_stage: 'post_acceptance',
       retryable: false,
       turn_accepted: true,
-      ui_treatment: 'none'
+      ui_treatment: 'none',
     })
     expect(session.notices.value).toEqual([])
   })
@@ -11617,14 +11902,14 @@ describe('app:agent_error telemetry (TEL-8)', () => {
 
     expect(
       telemetry.trackAgentError,
-      'the aborted turn, then the idle session the later frames arrived into'
+      'the aborted turn, then the idle session the later frames arrived into',
     ).toHaveBeenCalledTimes(2)
     expect(telemetry.trackAgentError).toHaveBeenLastCalledWith({
       error_class: 'malformed_stream_event',
       failure_stage: 'post_acceptance',
       retryable: false,
       turn_accepted: true,
-      ui_treatment: 'error_overlay'
+      ui_treatment: 'error_overlay',
     })
   })
 
@@ -11632,7 +11917,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     const rest = fakeRest({
       getMessages: vi.fn(async () => {
         throw new Error('history boom')
-      })
+      }),
     })
     const session = useAgentSession({ rest, events: fakeEvents().source })
     session.start()
@@ -11644,7 +11929,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
       failure_stage: 'pre_acceptance',
       retryable: true,
       turn_accepted: false,
-      ui_treatment: 'error_overlay'
+      ui_treatment: 'error_overlay',
     })
   })
 
@@ -11655,7 +11940,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ answerAsk }),
-      events: source
+      events: source,
     })
     session.start()
     await session.sendMessage('build it')
@@ -11669,7 +11954,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
       failure_stage: 'post_acceptance',
       retryable: true,
       turn_accepted: true,
-      ui_treatment: 'error_overlay'
+      ui_treatment: 'error_overlay',
     })
   })
 
@@ -11680,7 +11965,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ answerAsk }),
-      events: source
+      events: source,
     })
     session.start()
     await session.sendMessage('build it')
@@ -11699,7 +11984,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ answerAsk }),
-      events: source
+      events: source,
     })
     session.start()
     await session.sendMessage('build it')
@@ -11713,7 +11998,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
       failure_stage: 'post_acceptance',
       retryable: false,
       turn_accepted: true,
-      ui_treatment: 'error_overlay'
+      ui_treatment: 'error_overlay',
     })
   })
 
@@ -11721,7 +12006,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     const rest = fakeRest({
       getMessages: vi.fn(async () => {
         throw new AgentApiError('access denied', 403, null)
-      })
+      }),
     })
     const session = useAgentSession({ rest, events: fakeEvents().source })
     session.start()
@@ -11733,7 +12018,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
       failure_stage: 'pre_acceptance',
       retryable: false,
       turn_accepted: false,
-      ui_treatment: 'error_overlay'
+      ui_treatment: 'error_overlay',
     })
   })
 
@@ -11741,7 +12026,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     const rest = fakeRest({
       getMessages: vi.fn(async () => {
         throw new AgentApiError('bad gateway', 502, null)
-      })
+      }),
     })
     const session = useAgentSession({ rest, events: fakeEvents().source })
     session.start()
@@ -11752,7 +12037,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
       surface: 'agent',
       errorType: 'agent_history_load_failed',
       tags: {},
-      fingerprint: undefined
+      fingerprint: undefined,
     })
     const reportedError = vi.mocked(reportError).mock.calls[0][0] as Error
     expect(reportedError.message).not.toContain('th-9')
@@ -11763,7 +12048,7 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     const rest = fakeRest({
       getMessages: vi.fn(async () => {
         throw new AgentApiError('gone', 404, null)
-      })
+      }),
     })
     const session = useAgentSession({ rest, events: fakeEvents().source })
     session.start()
@@ -11780,7 +12065,7 @@ describe('useAgentSession credential refresh', () => {
 
   function startSession(
     refreshCredential: AgentRestClient['refreshCredential'],
-    refreshCredentialDuringTurns = true
+    refreshCredentialDuringTurns = true,
   ) {
     const { source, emit } = fakeEvents()
     const scope = effectScope()
@@ -11788,8 +12073,8 @@ describe('useAgentSession credential refresh', () => {
       useAgentSession({
         rest: fakeRest({ refreshCredential }),
         events: source,
-        refreshCredentialDuringTurns
-      })
+        refreshCredentialDuringTurns,
+      }),
     )
     assert.exists(session)
     session.start()
@@ -11853,8 +12138,8 @@ describe('useAgentSession credential refresh', () => {
     expect(reportError).toHaveBeenCalledWith(
       failure,
       expect.objectContaining({
-        errorType: 'failure_refreshing_agent_credential'
-      })
+        errorType: 'failure_refreshing_agent_credential',
+      }),
     )
     scope.stop()
   })
@@ -11878,11 +12163,11 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       () =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvePost = resolve
-        })
+        }),
     )
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -11892,15 +12177,15 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-opt-1'
+      'cm-opt-1',
     )
     expect(session.entries.value).toMatchObject([
       {
         id: 'cm-opt-1',
         role: 'user',
         text: 'Optimistic prompt',
-        pending: { clientMessageId: 'cm-opt-1', status: 'sending' }
-      }
+        pending: { clientMessageId: 'cm-opt-1', status: 'sending' },
+      },
     ])
 
     await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
@@ -11908,12 +12193,12 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
     expect(await sendPromise).toBe(true)
 
     expect(
-      session.entries.value.filter((entry) => entry.role === 'user')
+      session.entries.value.filter((entry) => entry.role === 'user'),
     ).toHaveLength(1)
     expect(session.entries.value[0]).toMatchObject({
       id: 'msg-1',
       role: 'user',
-      text: 'Optimistic prompt'
+      text: 'Optimistic prompt',
     })
     expect('pending' in session.entries.value[0]).toBe(false)
   })
@@ -11929,13 +12214,13 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         () =>
           new Promise((_, reject) => {
             rejectPost = reject
-          })
+          }),
       )
     const getMessages = vi.fn<AgentRestClient['getMessages']>(async () => [])
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ postMessage, getMessages }),
-      events: source
+      events: source,
     })
     session.start()
     await session.sendMessage('seed')
@@ -11947,7 +12232,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-conflict'
+      'cm-conflict',
     )
     await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2))
     session.newChat()
@@ -11956,17 +12241,17 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       new AgentApiError('turn in progress', 409, {
         error: 'turn in progress',
         type: 'TURN_IN_PROGRESS',
-        active_message_id: 'msg-running'
-      })
+        active_message_id: 'msg-running',
+      }),
     )
     expect(await second).toBe(false)
     expect(getMessages).not.toHaveBeenCalled()
     expect(session.entries.value).toEqual([])
     expect(
-      useAgentConversationStore().getPendingSend('cm-conflict')
+      useAgentConversationStore().getPendingSend('cm-conflict'),
     ).toMatchObject({
       status: 'failed',
-      failure: { kind: 'turn_in_progress' }
+      failure: { kind: 'turn_in_progress' },
     })
   })
 
@@ -11981,13 +12266,13 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         () =>
           new Promise((resolve) => {
             resolveFirst = resolve
-          })
+          }),
       )
       .mockImplementationOnce(
         () =>
           new Promise((_, reject) => {
             rejectSecond = reject
-          })
+          }),
       )
     const deleted = new Set<string>()
     const onBackgroundTurnAccepted = vi.fn()
@@ -11996,7 +12281,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       rest: fakeRest({ postMessage }),
       events: fakeEvents().source,
       isDeletedThread: (id) => deleted.has(id),
-      onBackgroundTurnAccepted
+      onBackgroundTurnAccepted,
     })
     session.start()
 
@@ -12007,7 +12292,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-del-1'
+      'cm-del-1',
     )
     await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(1))
     deleted.add('th-del-ok')
@@ -12025,7 +12310,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-del-2'
+      'cm-del-2',
     )
     await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2))
     deleted.add('th-del-err')
@@ -12042,17 +12327,17 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       (threadId, input) =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvers.set(input.clientMessageId ?? threadId, resolve)
-        })
+        }),
     )
     const onBackgroundTurnAccepted = vi.fn()
     const conversation = useAgentConversationStore()
     const session = useAgentSession({
       rest: fakeRest({
         postMessage,
-        getMessages: vi.fn(async () => [])
+        getMessages: vi.fn(async () => []),
       }),
       events: fakeEvents().source,
-      onBackgroundTurnAccepted
+      onBackgroundTurnAccepted,
     })
     session.start()
 
@@ -12063,7 +12348,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-a'
+      'cm-a',
     )
     await vi.waitFor(() => expect(resolvers.has('cm-a')).toBe(true))
 
@@ -12073,7 +12358,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-a-2'
+      'cm-a-2',
     )
     expect(busyInA).toBe(false)
     expect(postMessage).toHaveBeenCalledTimes(1)
@@ -12086,7 +12371,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-b'
+      'cm-b',
     )
     await vi.waitFor(() => expect(resolvers.has('cm-b')).toBe(true))
     expect(session.isSending.value).toBe(true)
@@ -12098,8 +12383,8 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
     expect(conversation.liveTurns()).toEqual(
       expect.arrayContaining([
         { threadId: 'th-a', messageId: toTurnId('msg-a') },
-        { threadId: 'th-b', messageId: toTurnId('msg-b') }
-      ])
+        { threadId: 'th-b', messageId: toTurnId('msg-b') },
+      ]),
     )
   })
 
@@ -12107,11 +12392,11 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
     const postMessage = vi
       .fn<AgentRestClient['postMessage']>()
       .mockRejectedValue(
-        new AgentResponseUnreadableError(new SyntaxError('bad json'))
+        new AgentResponseUnreadableError(new SyntaxError('bad json')),
       )
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -12122,8 +12407,8 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         undefined,
         undefined,
         undefined,
-        'cm-unreadable'
-      )
+        'cm-unreadable',
+      ),
     ).toBe(false)
 
     expect(session.entries.value[0]).toMatchObject({
@@ -12134,9 +12419,9 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         failure: {
           kind: 'request',
           message: enMessages.agent.sendFailedUncertain,
-          retryable: false
-        }
-      }
+          retryable: false,
+        },
+      },
     })
   })
 
@@ -12146,14 +12431,14 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       () =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvePost = resolve
-        })
+        }),
     )
     const onBackgroundTurnAccepted = vi.fn()
     const conversation = useAgentConversationStore()
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
       events: fakeEvents().source,
-      onBackgroundTurnAccepted
+      onBackgroundTurnAccepted,
     })
     session.start()
 
@@ -12163,7 +12448,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-stopped'
+      'cm-stopped',
     )
     await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
     session.stop()
@@ -12176,7 +12461,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       { thread_id: 'th-stopped', message_id: 'msg-stopped' },
       'Late unmount reply',
       undefined,
-      'cm-stopped'
+      'cm-stopped',
     )
   })
 
@@ -12186,13 +12471,13 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       () =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvers.push(resolve)
-        })
+        }),
     )
     const onThreadStarted = vi.fn()
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
       events: fakeEvents().source,
-      onThreadStarted
+      onThreadStarted,
     })
     session.start()
 
@@ -12211,7 +12496,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
 
     expect(onThreadStarted.mock.calls).toEqual([
       ['new_chat_button'],
-      ['new_chat_button']
+      ['new_chat_button'],
     ])
   })
 
@@ -12221,7 +12506,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       () =>
         new Promise<void>((resolve) => {
           releasePrepare = resolve
-        })
+        }),
     )
     const rest = fakeRest()
     const onBackgroundTurnAccepted = vi.fn()
@@ -12232,8 +12517,8 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       workflow: {
         current: () => ({ id: 'wf-a', tabPath: 'workflows/a.json' }),
         adopted: vi.fn(),
-        prepare
-      }
+        prepare,
+      },
     })
     session.start()
 
@@ -12253,12 +12538,12 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       () =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvePost = resolve
-        })
+        }),
     )
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: source
+      events: source,
     })
     session.start()
 
@@ -12268,7 +12553,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-early-1'
+      'cm-early-1',
     )
     await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
 
@@ -12277,8 +12562,8 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       data: {
         thread_id: 'th-early-1',
         message_id: 'msg-early-1',
-        delta: 'Checking the workflow.'
-      }
+        delta: 'Checking the workflow.',
+      },
     })
     emit({
       type: 'agent_tool_call',
@@ -12288,24 +12573,24 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         tool_call_id: 'call-1',
         tool_name: 'add_node',
         status: 'success',
-        duration_ms: 42
-      }
+        duration_ms: 42,
+      },
     })
     emit({
       type: 'agent_message_delta',
       data: {
         thread_id: 'th-early-1',
         message_id: 'msg-early-1',
-        delta: 'Done.'
-      }
+        delta: 'Done.',
+      },
     })
     emit({
       type: 'agent_message_done',
       data: {
         thread_id: 'th-early-1',
         message_id: 'msg-early-1',
-        usage: null
-      }
+        usage: null,
+      },
     })
 
     resolvePost({ thread_id: 'th-early-1', message_id: 'msg-early-1' })
@@ -12323,10 +12608,10 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
           type: 'tool',
           callId: 'call-1',
           name: 'add_node',
-          ok: true
+          ok: true,
         },
-        { type: 'text', text: 'Done.' }
-      ]
+        { type: 'text', text: 'Done.' },
+      ],
     })
   })
 
@@ -12336,12 +12621,12 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       () =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvePost = resolve
-        })
+        }),
     )
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: source
+      events: source,
     })
     session.start()
 
@@ -12358,12 +12643,12 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         prompt: 'Run workflow?',
         options: [
           { id: 'run', label: 'Run' },
-          { id: 'cancel', label: 'Cancel' }
+          { id: 'cancel', label: 'Cancel' },
         ],
         min_selections: 1,
         max_selections: 1,
-        allow_other: false
-      }
+        allow_other: false,
+      },
     })
 
     resolvePost({ thread_id: 'th-ask-early', message_id: 'msg-ask-early' })
@@ -12375,9 +12660,9 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       parts: [
         {
           type: 'runApproval',
-          askId: 'ask-early-1'
-        }
-      ]
+          askId: 'ask-early-1',
+        },
+      ],
     })
   })
 
@@ -12387,13 +12672,13 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       () =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvePost = resolve
-        })
+        }),
     )
     const getMessages = vi.fn<AgentRestClient['getMessages']>(async () => [])
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ postMessage, getMessages }),
-      events: source
+      events: source,
     })
     session.start()
 
@@ -12406,16 +12691,16 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       data: {
         thread_id: 'th-bg-early',
         message_id: 'msg-bg-early',
-        delta: 'Background reply.'
-      }
+        delta: 'Background reply.',
+      },
     })
     emit({
       type: 'agent_message_done',
       data: {
         thread_id: 'th-bg-early',
         message_id: 'msg-bg-early',
-        usage: null
-      }
+        usage: null,
+      },
     })
 
     resolvePost({ thread_id: 'th-bg-early', message_id: 'msg-bg-early' })
@@ -12426,7 +12711,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
     expect(session.entries.value[1]).toMatchObject({
       role: 'assistant',
       streaming: false,
-      parts: [{ type: 'text', text: 'Background reply.' }]
+      parts: [{ type: 'text', text: 'Background reply.' }],
     })
   })
 
@@ -12436,12 +12721,12 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       () =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvers.push(resolve)
-        })
+        }),
     )
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: source
+      events: source,
     })
     session.start()
 
@@ -12451,7 +12736,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
     expect(await first).toBe(true)
     emit({
       type: 'agent_message_done',
-      data: { thread_id: 'th-reuse', message_id: 'msg-1', usage: null }
+      data: { thread_id: 'th-reuse', message_id: 'msg-1', usage: null },
     })
     expect(session.isStreaming.value).toBe(false)
 
@@ -12459,7 +12744,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
     await vi.waitFor(() => expect(resolvers).toHaveLength(2))
     emit({
       type: 'agent_message_done',
-      data: { thread_id: 'th-reuse', message_id: 'msg-2', usage: null }
+      data: { thread_id: 'th-reuse', message_id: 'msg-2', usage: null },
     })
     resolvers[1]({ thread_id: 'th-reuse', message_id: 'msg-2' })
     expect(await second).toBe(true)
@@ -12470,7 +12755,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       { id: 'msg-1', role: 'user', text: 'Turn 1' },
       { id: 'msg-1', role: 'assistant', streaming: false },
       { id: 'msg-2', role: 'user', text: 'Turn 2' },
-      { id: 'msg-2', role: 'assistant', streaming: false }
+      { id: 'msg-2', role: 'assistant', streaming: false },
     ])
   })
 
@@ -12480,18 +12765,18 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       () =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvePost = resolve
-        })
+        }),
     )
     const conversation = useAgentConversationStore()
     let outcomeCount = 0
     conversation.setCanvasSyncGate(
       () => 'awaiting',
-      () => outcomeCount
+      () => outcomeCount,
     )
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: source
+      events: source,
     })
     session.start()
 
@@ -12502,7 +12787,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
     conversation.notifyCanvasCaughtUp({
       workflowId: 'wf-early',
       opIds: ['op-early-1'],
-      isLive: true
+      isLive: true,
     })
     emit({
       type: 'agent_tool_call',
@@ -12514,21 +12799,21 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         status: 'success',
         duration_ms: 25,
         workflow_id: 'wf-early',
-        op_ids: ['op-early-1']
-      }
+        op_ids: ['op-early-1'],
+      },
     })
     emit({
       type: 'agent_message_done',
       data: {
         thread_id: 'th-canvas-early',
         message_id: 'msg-canvas-early',
-        usage: null
-      }
+        usage: null,
+      },
     })
 
     resolvePost({
       thread_id: 'th-canvas-early',
-      message_id: 'msg-canvas-early'
+      message_id: 'msg-canvas-early',
     })
     expect(await sending).toBe(true)
 
@@ -12540,9 +12825,9 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
           type: 'tool',
           callId: 'call-canvas-1',
           state: 'done',
-          canvasConfirmed: true
-        }
-      ]
+          canvasConfirmed: true,
+        },
+      ],
     })
   })
 
@@ -12555,14 +12840,14 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         () =>
           new Promise((_, reject) => {
             rejectSecond = reject
-          })
+          }),
       )
     const activeTab = vi.fn()
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
       events: source,
-      workflow: { current: () => undefined, adopted: vi.fn(), activeTab }
+      workflow: { current: () => undefined, adopted: vi.fn(), activeTab },
     })
     session.start()
 
@@ -12575,15 +12860,15 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
     emit(
       wire({
         type: 'agent_active_tab',
-        data: { workflow_id: 'wf-9', name: 'Video test', thread_id: 'th-1' }
-      })
+        data: { workflow_id: 'wf-9', name: 'Video test', thread_id: 'th-1' },
+      }),
     )
     expect(activeTab).not.toHaveBeenCalled()
 
     rejectSecond(new Error('network'))
     expect(await second).toBe(false)
     expect(activeTab).toHaveBeenCalledWith(
-      expect.objectContaining({ workflow_id: 'wf-9', name: 'Video test' })
+      expect.objectContaining({ workflow_id: 'wf-9', name: 'Video test' }),
     )
   })
 
@@ -12596,13 +12881,13 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       () =>
         new Promise<AgentTurnAccepted>((resolve, reject) => {
           deferredPosts.push({ resolve, reject })
-        })
+        }),
     )
     const onOffscreenBlankSendFailed = vi.fn()
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
       events: fakeEvents().source,
-      onOffscreenBlankSendFailed
+      onOffscreenBlankSendFailed,
     })
     session.start()
 
@@ -12612,7 +12897,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-b1'
+      'cm-b1',
     )
     await vi.waitFor(() => expect(deferredPosts).toHaveLength(1))
 
@@ -12623,7 +12908,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-b2'
+      'cm-b2',
     )
     await vi.waitFor(() => expect(deferredPosts).toHaveLength(2))
 
@@ -12634,7 +12919,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-b3'
+      'cm-b3',
     )
     await vi.waitFor(() => expect(deferredPosts).toHaveLength(3))
 
@@ -12660,8 +12945,8 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         id: 'cm-b1',
         role: 'user',
         text: 'Blank one',
-        pending: { status: 'failed' }
-      }
+        pending: { status: 'failed' },
+      },
     ])
 
     expect(session.openBlankChat(second.blankChatId)).toBe(true)
@@ -12670,8 +12955,8 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         id: 'cm-b2',
         role: 'user',
         text: 'Blank two',
-        pending: { status: 'failed' }
-      }
+        pending: { status: 'failed' },
+      },
     ])
 
     useAgentConversationStore().takePendingSend('cm-b1')
@@ -12684,12 +12969,12 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-th-1'
+      'cm-th-1',
     )
     await vi.waitFor(() => expect(deferredPosts).toHaveLength(4))
     deferredPosts[3].resolve({
       thread_id: 'th-existing',
-      message_id: 'msg-th-1'
+      message_id: 'msg-th-1',
     })
     expect(await threadSend).toBe(true)
 
@@ -12699,7 +12984,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-th-2'
+      'cm-th-2',
     )
     await vi.waitFor(() => expect(deferredPosts).toHaveLength(5))
     session.newChat('new_chat_button')
@@ -12718,10 +13003,10 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         getMessages,
         postMessage: vi.fn(async () => ({
           thread_id: 'th-reused',
-          message_id: 'msg-reused'
-        }))
+          message_id: 'msg-reused',
+        })),
       }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -12743,15 +13028,15 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         current: (origin) => {
           if (!tabPresent) return undefined
           return {
-            tabPath: origin?.tabPath ?? 'workflows/unsaved.json'
+            tabPath: origin?.tabPath ?? 'workflows/unsaved.json',
           }
         },
         adopted: vi.fn(),
         prepare: () =>
           new Promise<void>((resolve) => {
             resolvePrepare = resolve
-          })
-      }
+          }),
+      },
     })
     session.start()
 
@@ -12761,12 +13046,12 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-disappear'
+      'cm-disappear',
     )
     await vi.waitFor(() =>
       expect(
-        useAgentConversationStore().getPendingSend('cm-disappear')?.status
-      ).toBe('sending')
+        useAgentConversationStore().getPendingSend('cm-disappear')?.status,
+      ).toBe('sending'),
     )
     tabPresent = false
     resolvePrepare()
@@ -12774,10 +13059,10 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
     expect(await sending).toBe(false)
     expect(postMessage).not.toHaveBeenCalled()
     expect(
-      useAgentConversationStore().getPendingSend('cm-disappear')
+      useAgentConversationStore().getPendingSend('cm-disappear'),
     ).toMatchObject({
       status: 'failed',
-      failure: { kind: 'target_unavailable' }
+      failure: { kind: 'target_unavailable' },
     })
   })
 
@@ -12791,15 +13076,15 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
           () =>
             new Promise<AgentTurnAccepted>((resolve) => {
               resolvePost = resolve
-            })
-        )
+            }),
+        ),
       }),
       events: fakeEvents().source,
       isDeletedThread: (id) => deleted.has(id),
       workflow: {
         current: () => ({ id: 'wf-1', tabPath: 'workflows/a.json' }),
-        adopted
-      }
+        adopted,
+      },
     })
     session.start()
 
@@ -12811,7 +13096,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
     resolvePost({
       thread_id: 'th-del-bg',
       message_id: 'msg-del-bg',
-      workflow_id: 'wf-minted'
+      workflow_id: 'wf-minted',
     })
     expect(await sending).toBe(true)
     expect(adopted).not.toHaveBeenCalled()
@@ -12826,7 +13111,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
       events: sourceOrDefault(),
-      onThreadStarted
+      onThreadStarted,
     })
     function sourceOrDefault() {
       return fakeEvents().source
@@ -12841,14 +13126,14 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         undefined,
         undefined,
         undefined,
-        'cm-src-1'
-      )
+        'cm-src-1',
+      ),
     ).toBe(false)
     expect(onThreadStarted).not.toHaveBeenCalled()
 
     const retried = useAgentConversationStore().retryPendingSend(
       'cm-src-1',
-      'cm-src-2'
+      'cm-src-2',
     )
     expect(retried).toBeDefined()
     expect(
@@ -12858,8 +13143,8 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         undefined,
         undefined,
         undefined,
-        'cm-src-2'
-      )
+        'cm-src-2',
+      ),
     ).toBe(true)
     expect(onThreadStarted).toHaveBeenCalledExactlyOnceWith('new_chat_button')
   })
@@ -12870,10 +13155,10 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         postMessage: vi
           .fn()
           .mockRejectedValueOnce(
-            new DOMException('Agent post message timeout', 'TimeoutError')
-          )
+            new DOMException('Agent post message timeout', 'TimeoutError'),
+          ),
       }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -12884,19 +13169,19 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         undefined,
         undefined,
         undefined,
-        'cm-timeout'
-      )
+        'cm-timeout',
+      ),
     ).toBe(false)
 
     expect(
-      useAgentConversationStore().getPendingSend('cm-timeout')
+      useAgentConversationStore().getPendingSend('cm-timeout'),
     ).toMatchObject({
       status: 'failed',
       failure: {
         kind: 'request',
         message: enMessages.agent.sendFailedUncertain,
-        retryable: false
-      }
+        retryable: false,
+      },
     })
   })
 
@@ -12906,12 +13191,12 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       () =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvePost = resolve
-        })
+        }),
     )
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: source
+      events: source,
     })
     session.start()
 
@@ -12928,12 +13213,12 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         prompt: 'Approve?',
         options: [
           { id: 'run', label: 'Run' },
-          { id: 'cancel', label: 'Cancel' }
+          { id: 'cancel', label: 'Cancel' },
         ],
         min_selections: 1,
         max_selections: 1,
-        allow_other: false
-      }
+        allow_other: false,
+      },
     })
     for (let index = 0; index < 260; index++) {
       emit({
@@ -12941,8 +13226,8 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         data: {
           thread_id: 'th-burst',
           message_id: 'msg-burst',
-          delta: `d${index}`
-        }
+          delta: `d${index}`,
+        },
       })
     }
 
@@ -12951,8 +13236,8 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
     expect(session.entries.value[1]).toMatchObject({
       role: 'assistant',
       parts: expect.arrayContaining([
-        expect.objectContaining({ type: 'runApproval', askId: 'ask-burst' })
-      ])
+        expect.objectContaining({ type: 'runApproval', askId: 'ask-burst' }),
+      ]),
     })
   })
 
@@ -12962,7 +13247,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       () =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvePost = resolve
-        })
+        }),
     )
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
@@ -12973,8 +13258,8 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         adopted: vi.fn(),
         activeTab: () => {
           throw new Error('tab switch exploded')
-        }
-      }
+        },
+      },
     })
     session.start()
 
@@ -12987,12 +13272,12 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         thread_id: 'th-iso',
         message_id: 'msg-iso',
         workflow_id: 'wf-1',
-        tab_name: 'Broken'
-      }
+        tab_name: 'Broken',
+      },
     })
     emit({
       type: 'agent_message_done',
-      data: { thread_id: 'th-iso', message_id: 'msg-iso', usage: null }
+      data: { thread_id: 'th-iso', message_id: 'msg-iso', usage: null },
     })
 
     resolvePost({ thread_id: 'th-iso', message_id: 'msg-iso' })
@@ -13011,18 +13296,18 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         () =>
           new Promise<AgentTurnAccepted>((resolve) => {
             resolvePost = resolve
-          })
+          }),
       )
     const getMessages = vi.fn<AgentRestClient['getMessages']>(
       () =>
         new Promise<AgentMessages>((resolve) => {
           getResolvers.push(resolve)
-        })
+        }),
     )
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ postMessage, getMessages }),
-      events: source
+      events: source,
     })
     session.start()
     await session.sendMessage('seed')
@@ -13036,7 +13321,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
     await vi.waitFor(() => expect(getResolvers).toHaveLength(1))
     emit({
       type: 'agent_message_delta',
-      data: { thread_id: 'th-reopen', message_id: 'msg-late', delta: 'First ' }
+      data: { thread_id: 'th-reopen', message_id: 'msg-late', delta: 'First ' },
     })
 
     session.newChat('new_chat_button')
@@ -13045,15 +13330,15 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
 
     emit({
       type: 'agent_message_delta',
-      data: { thread_id: 'th-reopen', message_id: 'msg-late', delta: 'Second' }
+      data: { thread_id: 'th-reopen', message_id: 'msg-late', delta: 'Second' },
     })
     emit({
       type: 'agent_message_done',
-      data: { thread_id: 'th-reopen', message_id: 'msg-late', usage: null }
+      data: { thread_id: 'th-reopen', message_id: 'msg-late', usage: null },
     })
 
     getResolvers[0]([
-      historyRow(1, 'user', 'msg-0', 'seed', 'r-0', 'th-reopen')
+      historyRow(1, 'user', 'msg-0', 'seed', 'r-0', 'th-reopen'),
     ])
     await loading
 
@@ -13067,18 +13352,18 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         'msg-late',
         'Pending before leave',
         'r-1',
-        'th-reopen'
+        'th-reopen',
       ),
       {
         ...historyRow(3, 'assistant', 'msg-late', '', 'msg-late', 'th-reopen'),
         content: {},
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ])
     await reopen
     expect(session.entries.value.at(-1)).toMatchObject({
       role: 'assistant',
-      parts: [{ type: 'text', text: 'First Second', state: 'done' }]
+      parts: [{ type: 'text', text: 'First Second', state: 'done' }],
     })
   })
 
@@ -13089,18 +13374,18 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       () =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvePost = resolve
-        })
+        }),
     )
     const getMessages = vi.fn<AgentRestClient['getMessages']>(
       () =>
         new Promise<AgentMessages>((resolve) => {
           resolveHistory = resolve
-        })
+        }),
     )
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ postMessage, getMessages }),
-      events: source
+      events: source,
     })
     session.start()
 
@@ -13112,7 +13397,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
 
     emit({
       type: 'agent_message_delta',
-      data: { thread_id: 'th-y', message_id: 'msg-y', delta: 'A' }
+      data: { thread_id: 'th-y', message_id: 'msg-y', delta: 'A' },
     })
 
     resolveHistory([
@@ -13120,18 +13405,18 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       {
         ...historyRow(2, 'assistant', 'msg-y', '', 'msg-y', 'th-y'),
         content: {},
-        status: 'streaming'
-      }
+        status: 'streaming',
+      },
     ])
     await loading
 
     emit({
       type: 'agent_message_delta',
-      data: { thread_id: 'th-y', message_id: 'msg-y', delta: 'B' }
+      data: { thread_id: 'th-y', message_id: 'msg-y', delta: 'B' },
     })
     emit({
       type: 'agent_message_done',
-      data: { thread_id: 'th-y', message_id: 'msg-y', usage: null }
+      data: { thread_id: 'th-y', message_id: 'msg-y', usage: null },
     })
 
     resolvePost({ thread_id: 'th-blank', message_id: 'msg-blank' })
@@ -13139,21 +13424,21 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
 
     expect(session.entries.value.at(-1)).toMatchObject({
       role: 'assistant',
-      parts: [{ type: 'text', text: 'AB', state: 'done' }]
+      parts: [{ type: 'text', text: 'AB', state: 'done' }],
     })
   })
 
   it('marks postMessage TimeoutError as non-retryable in both UI failure and telemetry', async () => {
     const unreadableTimeout = new AgentResponseUnreadableError(
-      new DOMException('Agent post message timeout', 'TimeoutError')
+      new DOMException('Agent post message timeout', 'TimeoutError'),
     )
     const session = useAgentSession({
       rest: fakeRest({
         postMessage: vi.fn(async () => {
           throw unreadableTimeout
-        })
+        }),
       }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -13165,21 +13450,21 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         status: 'failed',
         failure: {
           kind: 'request',
-          retryable: false
-        }
-      }
+          retryable: false,
+        },
+      },
     })
     expect(telemetry.trackAgentError).toHaveBeenCalledWith(
       expect.objectContaining({
-        retryable: false
-      })
+        retryable: false,
+      }),
     )
   })
 
   it.for([
     { status: 409, reportsFailure: false },
     { status: 404, reportsFailure: true },
-    { status: 500, reportsFailure: true }
+    { status: 500, reportsFailure: true },
   ])(
     'cancelBackgroundTurn handles HTTP $status ($reportsFailure)',
     async ({ status, reportsFailure }) => {
@@ -13188,14 +13473,14 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         () =>
           new Promise<AgentTurnAccepted>((resolve) => {
             resolvePost = resolve
-          })
+          }),
       )
       const cancelMessage = vi.fn(async () => {
         throw new AgentApiError(`status ${status}`, status, null)
       })
       const session = useAgentSession({
         rest: fakeRest({ postMessage, cancelMessage }),
-        events: fakeEvents().source
+        events: fakeEvents().source,
       })
       session.start()
 
@@ -13207,20 +13492,20 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       await vi.waitFor(() =>
         expect(cancelMessage).toHaveBeenCalledExactlyOnceWith(
           'th-bg-cancel',
-          'msg-bg-cancel'
-        )
+          'msg-bg-cancel',
+        ),
       )
       await Promise.resolve()
 
       if (reportsFailure) {
         expect(reportError).toHaveBeenCalledWith(
           expect.objectContaining({ status }),
-          expect.objectContaining({ errorType: 'agent_cancel_turn_failed' })
+          expect.objectContaining({ errorType: 'agent_cancel_turn_failed' }),
         )
       } else {
         expect(reportError).not.toHaveBeenCalled()
       }
-    }
+    },
   )
 
   it('captures canvasOutcomeAtStart after workflow preparation and preserves evidence across stop()', async () => {
@@ -13230,13 +13515,13 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
     const conversation = useAgentConversationStore()
     conversation.setCanvasSyncGate(
       () => 'awaiting',
-      () => outcomeCount
+      () => outcomeCount,
     )
     const postMessage = vi.fn(
       () =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvePost = resolve
-        })
+        }),
     )
     const { source, emit } = fakeEvents()
     const session = useAgentSession({
@@ -13248,8 +13533,8 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         prepare: () =>
           new Promise<void>((resolve) => {
             resolvePrepare = resolve
-          })
-      }
+          }),
+      },
     })
     session.start()
 
@@ -13258,7 +13543,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       [],
       [],
       [],
-      () => undefined
+      () => undefined,
     )
     await vi.waitFor(() => expect(resolvePrepare).toBeTypeOf('function'))
 
@@ -13271,14 +13556,14 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
     assert(entry.pending)
     const { clientMessageId } = entry.pending
     expect(
-      conversation.getPendingSend(clientMessageId)?.canvasOutcomeAtStart
+      conversation.getPendingSend(clientMessageId)?.canvasOutcomeAtStart,
     ).toBe(5)
 
     outcomeCount = 6
     conversation.notifyCanvasCaughtUp({
       workflowId: 'wf-prep',
       opIds: ['op-during-prep'],
-      isLive: true
+      isLive: true,
     })
 
     emit({
@@ -13291,16 +13576,16 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         status: 'success',
         duration_ms: 15,
         workflow_id: 'wf-prep',
-        op_ids: ['op-during-prep']
-      }
+        op_ids: ['op-during-prep'],
+      },
     })
     emit({
       type: 'agent_message_done',
       data: {
         thread_id: 'th-prep-canvas',
         message_id: 'msg-prep-canvas',
-        usage: null
-      }
+        usage: null,
+      },
     })
     resolvePost({ thread_id: 'th-prep-canvas', message_id: 'msg-prep-canvas' })
     expect(await sending).toBe(true)
@@ -13310,9 +13595,9 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         {
           type: 'tool',
           callId: 'call-prep-1',
-          canvasConfirmed: true
-        }
-      ]
+          canvasConfirmed: true,
+        },
+      ],
     })
 
     conversation.startPendingSend({
@@ -13320,22 +13605,22 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       text: 'Still sending across stop',
       attachments: [],
       tags: [],
-      workflowReferences: []
+      workflowReferences: [],
     })
     conversation.capturePendingSendCanvasBaseline('cm-surviving-stop')
     conversation.notifyCanvasCaughtUp({
       workflowId: 'wf-prep',
       opIds: ['op-during-stop'],
-      isLive: true
+      isLive: true,
     })
     session.stop()
     expect(
-      conversation.getPendingSend('cm-surviving-stop')?.canvasOutcomeAtStart
+      conversation.getPendingSend('cm-surviving-stop')?.canvasOutcomeAtStart,
     ).toBe(6)
     expect(
-      conversation.getPendingSend('cm-surviving-stop')?.canvasEvidence
+      conversation.getPendingSend('cm-surviving-stop')?.canvasEvidence,
     ).toEqual([
-      { workflowId: 'wf-prep', opIds: ['op-during-stop'], isLive: true }
+      { workflowId: 'wf-prep', opIds: ['op-during-stop'], isLive: true },
     ])
   })
 
@@ -13343,22 +13628,22 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
     {
       label: 'timeout',
       makeError: () => new DOMException('request timed out', 'TimeoutError'),
-      expectedMessage: enMessages.agent.sendFailedUncertain
+      expectedMessage: enMessages.agent.sendFailedUncertain,
     },
     {
       label: 'unreadable ack',
       makeError: () =>
         new AgentResponseUnreadableError(new SyntaxError('truncated json')),
-      expectedMessage: enMessages.agent.sendFailedUncertain
+      expectedMessage: enMessages.agent.sendFailedUncertain,
     },
     {
       label: 'accepted ack body times out',
       makeError: () =>
         new AgentResponseUnreadableError(
-          new DOMException('Agent post message timeout', 'TimeoutError')
+          new DOMException('Agent post message timeout', 'TimeoutError'),
         ),
-      expectedMessage: enMessages.agent.sendFailedUncertain
-    }
+      expectedMessage: enMessages.agent.sendFailedUncertain,
+    },
   ])(
     'drops events for an unknown turn when ack is lost ($label) and deduplicates the failed row once history loads',
     async ({ makeError, expectedMessage }) => {
@@ -13369,7 +13654,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         () =>
           new Promise<AgentTurnAccepted>((_resolve, reject) => {
             rejectPost = reject
-          })
+          }),
       )
       const serverHistory: AgentMessages = [
         historyRow(1, 'user', 'turn-prev', 'Earlier prompt', 'u-1', 'th-lost'),
@@ -13379,13 +13664,13 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
           'turn-prev',
           'Earlier reply',
           'a-1',
-          'th-lost'
-        )
+          'th-lost',
+        ),
       ]
       const getMessages = vi.fn(async () => [...serverHistory])
       const session = useAgentSession({
         rest: fakeRest({ postMessage, getMessages }),
-        events: events.source
+        events: events.source,
       })
       session.start()
       events.status(true)
@@ -13397,7 +13682,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         [],
         [],
         () => undefined,
-        'cm-ack-lost'
+        'cm-ack-lost',
       )
       await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
 
@@ -13407,9 +13692,9 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
           data: {
             delta: 'Hidden reply from unacked turn',
             message_id: 'msg-server-2',
-            thread_id: 'th-lost'
-          }
-        })
+            thread_id: 'th-lost',
+          },
+        }),
       )
       events.emit(
         wire({
@@ -13417,9 +13702,9 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
           data: {
             message_id: 'msg-server-2',
             thread_id: 'th-lost',
-            usage: null
-          }
-        })
+            usage: null,
+          },
+        }),
       )
 
       rejectPost(makeError())
@@ -13434,9 +13719,9 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
           failure: {
             kind: 'request',
             message: expectedMessage,
-            retryable: false
-          }
-        }
+            retryable: false,
+          },
+        },
       })
       expect(
         session.entries.value.some(
@@ -13445,9 +13730,9 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
             entry.parts.some(
               (part) =>
                 part.type === 'text' &&
-                part.text.includes('Hidden reply from unacked turn')
-            )
-        )
+                part.text.includes('Hidden reply from unacked turn'),
+            ),
+        ),
       ).toBe(false)
 
       serverHistory.push(
@@ -13457,7 +13742,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
           'msg-server-2',
           'Ack lost prompt',
           'u-2',
-          'th-lost'
+          'th-lost',
         ),
         historyRow(
           4,
@@ -13465,28 +13750,28 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
           'msg-server-2',
           'Hidden reply from unacked turn',
           'msg-server-2',
-          'th-lost'
-        )
+          'th-lost',
+        ),
       )
       await session.loadThread('th-lost')
 
       const userEntries = session.entries.value.filter(
-        (entry) => entry.role === 'user'
+        (entry) => entry.role === 'user',
       )
       expect(userEntries.map((entry) => entry.text)).toEqual([
         'Earlier prompt',
-        'Ack lost prompt'
+        'Ack lost prompt',
       ])
       expect(userEntries.every((entry) => entry.pending === undefined)).toBe(
-        true
+        true,
       )
       expect(conversation.getPendingSend('cm-ack-lost')).toBeUndefined()
       expect(session.entries.value.at(-1)).toMatchObject({
         role: 'assistant',
         streaming: false,
-        parts: [{ type: 'text', text: 'Hidden reply from unacked turn' }]
+        parts: [{ type: 'text', text: 'Hidden reply from unacked turn' }],
       })
-    }
+    },
   )
 
   it('recovers and finishes a turn when the socket disconnects and reconnects while POST is in flight and frames are lost', async () => {
@@ -13496,7 +13781,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       () =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvePost = resolve
-        })
+        }),
     )
     const getMessages = vi.fn(async () => [
       historyRow(
@@ -13505,7 +13790,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         'msg-gap',
         'Dropped socket prompt',
         'u-gap',
-        'th-gap'
+        'th-gap',
       ),
       historyRow(
         2,
@@ -13513,12 +13798,12 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         'msg-gap',
         'Recovered reply after gap',
         'msg-gap',
-        'th-gap'
-      )
+        'th-gap',
+      ),
     ])
     const session = useAgentSession({
       rest: fakeRest({ postMessage, getMessages }),
-      events: events.source
+      events: events.source,
     })
     session.start()
     events.status(true)
@@ -13529,7 +13814,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       [],
       [],
       () => undefined,
-      'cm-gap'
+      'cm-gap',
     )
     await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
 
@@ -13544,15 +13829,15 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       expect(session.isStreaming.value).toBe(false)
     })
     expect(getMessages).toHaveBeenCalledWith('th-gap', {
-      signal: expect.any(AbortSignal)
+      signal: expect.any(AbortSignal),
     })
     expect(session.entries.value).toMatchObject([
       { role: 'user', text: 'Dropped socket prompt' },
       {
         role: 'assistant',
         streaming: false,
-        parts: [{ type: 'text', text: 'Recovered reply after gap' }]
-      }
+        parts: [{ type: 'text', text: 'Recovered reply after gap' }],
+      },
     ])
   })
 
@@ -13563,7 +13848,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       () =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvePost = resolve
-        })
+        }),
     )
     const getMessages = vi.fn(async () => [
       historyRow(1, 'user', 'msg-off', 'Offline ack prompt', 'u-off', 'th-off'),
@@ -13573,12 +13858,12 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         'msg-off',
         'Recovered on reconnect',
         'msg-off',
-        'th-off'
-      )
+        'th-off',
+      ),
     ])
     const session = useAgentSession({
       rest: fakeRest({ postMessage, getMessages }),
-      events: events.source
+      events: events.source,
     })
     session.start()
     events.status(true)
@@ -13589,7 +13874,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       [],
       [],
       () => undefined,
-      'cm-off'
+      'cm-off',
     )
     await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
 
@@ -13606,8 +13891,8 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       {
         role: 'assistant',
         streaming: false,
-        parts: [{ type: 'text', text: 'Recovered on reconnect' }]
-      }
+        parts: [{ type: 'text', text: 'Recovered on reconnect' }],
+      },
     ])
   })
 
@@ -13618,7 +13903,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       () =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvePost = resolve
-        })
+        }),
     )
     const getMessages = vi.fn(async () => [
       historyRow(1, 'user', 'msg-part', 'Partial gap', 'u-part', 'th-part'),
@@ -13628,12 +13913,12 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         'msg-part',
         'First part. Second part.',
         'msg-part',
-        'th-part'
-      )
+        'th-part',
+      ),
     ])
     const session = useAgentSession({
       rest: fakeRest({ postMessage, getMessages }),
-      events: events.source
+      events: events.source,
     })
     session.start()
     events.status(true)
@@ -13644,7 +13929,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       [],
       [],
       () => undefined,
-      'cm-part'
+      'cm-part',
     )
     await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
 
@@ -13656,15 +13941,15 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         data: {
           delta: 'Second part.',
           message_id: 'msg-part',
-          thread_id: 'th-part'
-        }
-      })
+          thread_id: 'th-part',
+        },
+      }),
     )
     events.emit(
       wire({
         type: 'agent_message_done',
-        data: { message_id: 'msg-part', thread_id: 'th-part', usage: null }
-      })
+        data: { message_id: 'msg-part', thread_id: 'th-part', usage: null },
+      }),
     )
 
     resolvePost({ thread_id: 'th-part', message_id: 'msg-part' })
@@ -13674,8 +13959,8 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       expect(session.entries.value[1]).toMatchObject({
         role: 'assistant',
         streaming: false,
-        parts: [{ type: 'text', text: 'First part. Second part.' }]
-      })
+        parts: [{ type: 'text', text: 'First part. Second part.' }],
+      }),
     )
   })
 
@@ -13687,7 +13972,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       () =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvePost = resolve
-        })
+        }),
     )
     const getMessages = vi.fn(async () => [
       historyRow(
@@ -13696,7 +13981,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         'msg-bg-gap',
         'Background gap prompt',
         'u-bg-gap',
-        'th-bg-gap'
+        'th-bg-gap',
       ),
       historyRow(
         2,
@@ -13704,12 +13989,12 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         'msg-bg-gap',
         'Recovered background reply',
         'msg-bg-gap',
-        'th-bg-gap'
-      )
+        'th-bg-gap',
+      ),
     ])
     const session = useAgentSession({
       rest: fakeRest({ postMessage, getMessages }),
-      events: events.source
+      events: events.source,
     })
     session.start()
     events.status(true)
@@ -13720,7 +14005,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       [],
       [],
       () => undefined,
-      'cm-bg-gap'
+      'cm-bg-gap',
     )
     await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
 
@@ -13733,7 +14018,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
 
     await vi.waitFor(() => expect(conversation.liveTurns()).toEqual([]))
     expect(getMessages).toHaveBeenCalledWith('th-bg-gap', {
-      signal: expect.any(AbortSignal)
+      signal: expect.any(AbortSignal),
     })
   })
 
@@ -13743,11 +14028,11 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       const postMessage = vi
         .fn()
         .mockRejectedValue(
-          new AgentApiError(`HTTP ${status}`, status, undefined)
+          new AgentApiError(`HTTP ${status}`, status, undefined),
         )
       const session = useAgentSession({
         rest: fakeRest({ postMessage }),
-        events: fakeEvents().source
+        events: fakeEvents().source,
       })
       session.start()
 
@@ -13758,8 +14043,8 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
           [],
           [],
           () => undefined,
-          `cm-${status}`
-        )
+          `cm-${status}`,
+        ),
       ).toBe(false)
 
       expect(session.entries.value).toMatchObject([
@@ -13771,12 +14056,12 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
             failure: {
               kind: 'request',
               message: enMessages.agent.sendFailedUncertain,
-              retryable: false
-            }
-          }
-        }
+              retryable: false,
+            },
+          },
+        },
       ])
-    }
+    },
   )
 
   it('keeps HTTP 503 with Retry-After retryable after the announced delay', async () => {
@@ -13785,7 +14070,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       .mockRejectedValue(new AgentApiError('overloaded', 503, undefined, 15))
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: fakeEvents().source
+      events: fakeEvents().source,
     })
     session.start()
 
@@ -13796,8 +14081,8 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         [],
         [],
         () => undefined,
-        'cm-503-ra'
-      )
+        'cm-503-ra',
+      ),
     ).toBe(false)
 
     expect(session.entries.value).toMatchObject([
@@ -13808,17 +14093,17 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
           status: 'failed',
           failure: {
             kind: 'retry_after',
-            retryAfterSeconds: 15
-          }
-        }
-      }
+            retryAfterSeconds: 15,
+          },
+        },
+      },
     ])
   })
 
   it.for([
     { status: 502, retryAfterSeconds: 10 },
     { status: 503, retryAfterSeconds: undefined },
-    { status: 504, retryAfterSeconds: 10 }
+    { status: 504, retryAfterSeconds: 10 },
   ])(
     'keeps HTTP $status uncertain and non-retryable in both UI failure and send telemetry',
     async ({ status, retryAfterSeconds }) => {
@@ -13827,12 +14112,12 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         `HTTP ${status}`,
         status,
         undefined,
-        retryAfterSeconds
+        retryAfterSeconds,
       )
       const postMessage = vi.fn().mockRejectedValue(error)
       const session = useAgentSession({
         rest: fakeRest({ postMessage }),
-        events: fakeEvents().source
+        events: fakeEvents().source,
       })
       session.start()
 
@@ -13843,8 +14128,8 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
           [],
           [],
           () => undefined,
-          `cm-${status}-ra`
-        )
+          `cm-${status}-ra`,
+        ),
       ).toBe(false)
 
       expect(session.entries.value).toMatchObject([
@@ -13857,19 +14142,19 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
               kind: 'request',
               message: enMessages.agent.sendFailedUncertain,
               retryable: false,
-              uncertain: true
-            }
-          }
-        }
+              uncertain: true,
+            },
+          },
+        },
       ])
       expect(telemetry.trackAgentError).toHaveBeenCalledWith({
         error_class: 'request_failed',
         failure_stage: 'pre_acceptance',
         retryable: false,
         turn_accepted: false,
-        ui_treatment: 'inline_notice'
+        ui_treatment: 'inline_notice',
       })
-    }
+    },
   )
 
   it('reconciles missed deltas when a send begins before the initial WS connects and finishes via a buffered done event', async () => {
@@ -13880,7 +14165,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       () =>
         new Promise<{ thread_id: string; message_id: string }>((resolve) => {
           resolvePost = resolve
-        })
+        }),
     )
     const getMessages = vi.fn().mockResolvedValue([
       {
@@ -13890,7 +14175,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         seq: 1,
         role: 'user',
         status: 'complete',
-        content: { text: 'Initial socket send' }
+        content: { text: 'Initial socket send' },
       },
       {
         id: 'msg-init',
@@ -13899,12 +14184,12 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         seq: 2,
         role: 'assistant',
         status: 'complete',
-        content: { text: 'Full reply recovered after initial connect' }
-      }
+        content: { text: 'Full reply recovered after initial connect' },
+      },
     ])
     const session = useAgentSession({
       rest: fakeRest({ postMessage, getMessages }),
-      events: events.source
+      events: events.source,
     })
     session.start()
 
@@ -13914,14 +14199,14 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       [],
       [],
       () => undefined,
-      'cm-init-gap'
+      'cm-init-gap',
     )
     await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
 
     events.status(true)
     events.emit({
       type: 'agent_message_done',
-      data: { thread_id: 'th-init', message_id: 'msg-init' }
+      data: { thread_id: 'th-init', message_id: 'msg-init' },
     })
     resolvePost({ thread_id: 'th-init', message_id: 'msg-init' })
     expect(await sending).toBe(true)
@@ -13934,10 +14219,10 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
             entry.parts.some(
               (part) =>
                 part.type === 'text' &&
-                part.text === 'Full reply recovered after initial connect'
-            )
-        )
-      ).toBe(true)
+                part.text === 'Full reply recovered after initial connect',
+            ),
+        ),
+      ).toBe(true),
     )
   })
 
@@ -13946,7 +14231,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
     const events = fakeEvents()
     const postMessage = vi.fn().mockResolvedValue({
       thread_id: 'th-blank-cb',
-      message_id: 'msg-blank-cb'
+      message_id: 'msg-blank-cb',
     })
     const onBlankSendAccepted = vi.fn(() => {
       throw new Error('blank callback failed')
@@ -13954,7 +14239,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
       events: events.source,
-      onBlankSendAccepted
+      onBlankSendAccepted,
     })
     session.start()
 
@@ -13964,14 +14249,14 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
       [],
       [],
       () => undefined,
-      'cm-blank-cb'
+      'cm-blank-cb',
     )
 
     expect(sent).toBe(true)
     expect(onBlankSendAccepted).toHaveBeenCalledOnce()
     expect(conversation.threadId).toBe('th-blank-cb')
     expect(conversation.messages.map((message) => message.id)).toContain(
-      'msg-blank-cb'
+      'msg-blank-cb',
     )
   })
 
@@ -13984,12 +14269,12 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         () =>
           new Promise<[]>((resolve) => {
             resolveStale = resolve
-          })
+          }),
       )
       .mockResolvedValueOnce([])
     const session = useAgentSession({
       rest: fakeRest({ getMessages }),
-      events: events.source
+      events: events.source,
     })
     session.start({ restore: false })
 
@@ -14015,7 +14300,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         () =>
           new Promise<[]>((resolve) => {
             resolveReattach = resolve
-          })
+          }),
       )
       const postMessage = vi.fn().mockRejectedValueOnce(
         new AgentApiError(
@@ -14025,13 +14310,13 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
             error: 'a turn is already in progress for this thread',
             type: 'TURN_IN_PROGRESS',
             active_message_id: 'turn-active',
-            turn_id: 'turn-active'
-          }
-        )
+            turn_id: 'turn-active',
+          },
+        ),
       )
       const session = useAgentSession({
         rest: fakeRest({ postMessage, getMessages }),
-        events: events.source
+        events: events.source,
       })
       session.start({ restore: false })
       conversation.setThreadId('th-reattach')
@@ -14042,7 +14327,7 @@ describe('useAgentSession optimistic and chat-owned sends (PR 0)', () => {
         [],
         [],
         () => undefined,
-        'cm-409-timeout'
+        'cm-409-timeout',
       )
       await vi.waitFor(() => expect(getMessages).toHaveBeenCalledOnce())
       expect(session.isHydrating.value).toBe(true)
@@ -14072,11 +14357,11 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     answer = `Answer in ${threadId}`,
     status: 'complete' | 'streaming' = 'complete',
     turnId = `${threadId}-turn`,
-    prompt = `Prompt in ${threadId}`
+    prompt = `Prompt in ${threadId}`,
   ): Rows => [
     {
       ...historyRow(1, 'user', turnId, prompt, `${threadId}-user`),
-      thread_id: threadId
+      thread_id: threadId,
     },
     {
       ...historyRow(
@@ -14084,11 +14369,11 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         'assistant',
         turnId,
         answer,
-        turnId === `${threadId}-turn` ? `${threadId}-assistant` : turnId
+        turnId === `${threadId}-turn` ? `${threadId}-assistant` : turnId,
       ),
       thread_id: threadId,
-      status
-    }
+      status,
+    },
   ]
 
   const ok =
@@ -14121,18 +14406,18 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     return vi.fn(
       async (
         threadId: string,
-        options: { signal?: AbortSignal } = {}
+        options: { signal?: AbortSignal } = {},
       ): Promise<Rows> =>
         options.signal
           ? hangingGetMessages(threadId, options)
-          : (queues[threadId]?.shift() ?? ok(rowsOf(threadId)))()
+          : (queues[threadId]?.shift() ?? ok(rowsOf(threadId)))(),
     )
   }
 
   function openSession(
     getMessages: ReturnType<typeof serve>,
     rest: Partial<AgentRestClient> = {},
-    extraDeps: Partial<AgentSessionDeps> = {}
+    extraDeps: Partial<AgentSessionDeps> = {},
   ) {
     const events = fakeEvents()
     const restored = vi.fn<() => Promise<boolean> | boolean>(() => true)
@@ -14147,12 +14432,12 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         while (backgroundReadWaiters.length > 0)
           backgroundReadWaiters.shift()?.()
       },
-      ...extraDeps
+      ...extraDeps,
     })
     session.start({ restore: false })
     async function afterBackgroundRead(
       action?: () => void | Promise<unknown>,
-      expected = 1
+      expected = 1,
     ): Promise<void> {
       const target = backgroundReadCount + expected
       await action?.()
@@ -14169,7 +14454,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
 
   const prompts = (session: Session): string[] =>
     session.entries.value.flatMap((entry) =>
-      entry.role === 'user' ? [entry.text] : []
+      entry.role === 'user' ? [entry.text] : [],
     )
 
   const answerShown = (session: Session): string =>
@@ -14180,16 +14465,16 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
 
   const fetchesExcludingPolls = (
     getMessages: ReturnType<typeof serve>,
-    threadId: string
+    threadId: string,
   ): number =>
     getMessages.mock.calls.filter(
-      ([id, options]) => id === threadId && options === undefined
+      ([id, options]) => id === threadId && options === undefined,
     ).length
 
   async function sessionThatLeftAForB(
     queues: Record<string, Answer[]> = {},
     rest: Partial<AgentRestClient> = {},
-    extraDeps: Partial<AgentSessionDeps> = {}
+    extraDeps: Partial<AgentSessionDeps> = {},
   ) {
     const opened = openSession(serve(queues), rest, extraDeps)
     await opened.session.loadThread('th-a')
@@ -14201,14 +14486,14 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     { via: 'a History row', options: undefined },
     {
       via: 'a tab returning to its chat',
-      options: { keepOpenChatUntilLoaded: true }
-    }
+      options: { keepOpenChatUntilLoaded: true },
+    },
   ])(
     'TC-01 shows a chat it fetched before in the same step as $via, without waiting for the server',
     async ({ options }) => {
       const recheck = held()
       const { session } = await sessionThatLeftAForB({
-        'th-a': [ok(rowsOf('th-a')), recheck.answer]
+        'th-a': [ok(rowsOf('th-a')), recheck.answer],
       })
 
       const returning = session.loadThread('th-a', () => true, options)
@@ -14218,21 +14503,21 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       expect(prompts(session)).toEqual(['Prompt in th-a'])
       expect(await returning).toBe(true)
       session.stop()
-    }
+    },
   )
 
   it('TC-02 leaves the rows alone when the re-check finds the same transcript', async () => {
     const recheck = held()
     const { session, getMessages, afterBackgroundRead } =
       await sessionThatLeftAForB({
-        'th-a': [ok(rowsOf('th-a')), recheck.answer]
+        'th-a': [ok(rowsOf('th-a')), recheck.answer],
       })
     const returning = session.loadThread('th-a')
     expect(prompts(session)).toEqual(['Prompt in th-a'])
     await returning
     const shown = session.entries.value
     await vi.waitFor(() =>
-      expect(fetchesExcludingPolls(getMessages, 'th-a')).toBe(2)
+      expect(fetchesExcludingPolls(getMessages, 'th-a')).toBe(2),
     )
 
     await afterBackgroundRead(() => recheck.release(rowsOf('th-a')))
@@ -14244,7 +14529,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
   it('TC-03 replaces the rows in place when the re-check finds the chat moved on, without restoring its workflow again', async () => {
     const recheck = held()
     const { session, restored } = await sessionThatLeftAForB({
-      'th-a': [ok(rowsOf('th-a')), recheck.answer]
+      'th-a': [ok(rowsOf('th-a')), recheck.answer],
     })
     const returning = session.loadThread('th-a')
     expect(answerShown(session)).toBe('Answer in th-a')
@@ -14254,7 +14539,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     recheck.release(rowsOf('th-a', 'An answer written elsewhere'))
 
     await vi.waitFor(() =>
-      expect(answerShown(session)).toBe('An answer written elsewhere')
+      expect(answerShown(session)).toBe('An answer written elsewhere'),
     )
     expect(session.threadId.value).toBe('th-a')
     expect(restored).toHaveBeenCalledTimes(3)
@@ -14266,7 +14551,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const post = heldPost()
     const { session, afterBackgroundRead } = await sessionThatLeftAForB(
       { 'th-a': [ok(rowsOf('th-a')), recheck.answer] },
-      { postMessage: vi.fn(() => post.response) }
+      { postMessage: vi.fn(() => post.response) },
     )
     const returning = session.loadThread('th-a')
     await returning
@@ -14275,7 +14560,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     expect(prompts(session)).toEqual(['Prompt in th-a', 'Optimistic follow-up'])
 
     await afterBackgroundRead(() =>
-      recheck.release(rowsOf('th-a', 'An answer written elsewhere'))
+      recheck.release(rowsOf('th-a', 'An answer written elsewhere')),
     )
 
     expect(prompts(session)).toEqual(['Prompt in th-a', 'Optimistic follow-up'])
@@ -14291,7 +14576,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const post = heldPost()
     const { session, afterBackgroundRead } = await sessionThatLeftAForB(
       { 'th-a': [ok(rowsOf('th-a')), recheck.answer] },
-      { postMessage: vi.fn(() => post.response) }
+      { postMessage: vi.fn(() => post.response) },
     )
     await session.loadThread('th-a')
 
@@ -14300,7 +14585,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     expect(await sending).toBe(false)
 
     await afterBackgroundRead(() =>
-      recheck.release(rowsOf('th-a', 'An answer written elsewhere'))
+      recheck.release(rowsOf('th-a', 'An answer written elsewhere')),
     )
 
     expect(prompts(session)).toEqual(['Prompt in th-a', 'Failed follow-up'])
@@ -14315,9 +14600,9 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       {
         postMessage: vi.fn(async (threadId: string) => ({
           thread_id: threadId,
-          message_id: 'msg-a'
-        }))
-      }
+          message_id: 'msg-a',
+        })),
+      },
     )
     const returning = session.loadThread('th-a')
     expect(prompts(session)).toEqual(['Prompt in th-a'])
@@ -14325,7 +14610,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
 
     await session.sendMessage('A follow-up')
     await afterBackgroundRead(() =>
-      recheck.release(rowsOf('th-a', 'An answer written elsewhere'))
+      recheck.release(rowsOf('th-a', 'An answer written elsewhere')),
     )
 
     expect(prompts(session)).toContain('A follow-up')
@@ -14340,16 +14625,16 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       {
         postMessage: vi.fn(async (threadId: string) => ({
           thread_id: threadId,
-          message_id: 'msg-a'
-        }))
-      }
+          message_id: 'msg-a',
+        })),
+      },
     )
     await session.loadThread('th-a')
 
     await session.sendMessage('A follow-up')
     events.emit(doneIn('th-a', 'msg-a'))
     await afterBackgroundRead(() =>
-      recheck.release(rowsOf('th-a', 'An answer written elsewhere'))
+      recheck.release(rowsOf('th-a', 'An answer written elsewhere')),
     )
 
     expect(prompts(session)).toContain('A follow-up')
@@ -14363,8 +14648,8 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       'th-a': [
         ok(rowsOf('th-a')),
         recheck.answer,
-        ok(rowsOf('th-a', 'An answer written elsewhere'))
-      ]
+        ok(rowsOf('th-a', 'An answer written elsewhere')),
+      ],
     })
     const returning = session.loadThread('th-a')
     expect(prompts(session)).toEqual(['Prompt in th-a'])
@@ -14372,7 +14657,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     await session.loadThread('th-b')
 
     await afterBackgroundRead(() =>
-      recheck.release(rowsOf('th-a', 'An answer written elsewhere'))
+      recheck.release(rowsOf('th-a', 'An answer written elsewhere')),
     )
     expect(prompts(session)).toEqual(['Prompt in th-b'])
 
@@ -14386,7 +14671,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const warm = held()
     const reload = held()
     const { session, events } = openSession(
-      serve({ 'th-a': [ok(rowsOf('th-a')), warm.answer, reload.answer] })
+      serve({ 'th-a': [ok(rowsOf('th-a')), warm.answer, reload.answer] }),
     )
     await session.loadThread('th-a')
     events.emit(deltaIn('th-a', 'th-a-turn', 'Typing'))
@@ -14408,9 +14693,9 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       {
         postMessage: vi.fn(async (threadId: string) => ({
           thread_id: threadId,
-          message_id: 'msg-a'
-        }))
-      }
+          message_id: 'msg-a',
+        })),
+      },
     )
     await session.loadThread('th-a')
     await session.sendMessage('A follow-up')
@@ -14436,10 +14721,10 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
           ok(rowsOf('th-a')),
           recheck1.answer,
           warm.answer,
-          recheck2.answer
-        ]
+          recheck2.answer,
+        ],
       }),
-      { postMessage: vi.fn(() => post.response) }
+      { postMessage: vi.fn(() => post.response) },
     )
     await session.loadThread('th-a')
 
@@ -14467,7 +14752,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         ...rowsOf('th-a'),
         {
           ...historyRow(3, 'user', 'msg-a-bg', 'In-flight follow-up', 'u-bg'),
-          thread_id: 'th-a'
+          thread_id: 'th-a',
         },
         {
           ...historyRow(
@@ -14475,11 +14760,11 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
             'assistant',
             'msg-a-bg',
             'Background reply',
-            'msg-a-bg'
+            'msg-a-bg',
           ),
-          thread_id: 'th-a'
-        }
-      ])
+          thread_id: 'th-a',
+        },
+      ]),
     )
 
     const returning = session.loadThread('th-a')
@@ -14495,7 +14780,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const reload = held()
     const { session, events } = openSession(
       serve({ 'th-a': [ok(rowsOf('th-a')), reload.answer] }),
-      { postMessage: vi.fn(() => postB.response) }
+      { postMessage: vi.fn(() => postB.response) },
     )
     await session.loadThread('th-a')
     await session.loadThread('th-b')
@@ -14516,13 +14801,13 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
   it('TC-06 does not count a tab notice as something that happened in the chat', async () => {
     const recheck = held()
     const { session, events } = await sessionThatLeftAForB({
-      'th-a': [ok(rowsOf('th-a')), recheck.answer]
+      'th-a': [ok(rowsOf('th-a')), recheck.answer],
     })
     events.emit(
       wire({
         type: 'agent_active_tab',
-        data: { thread_id: 'th-a', message_id: 'msg-a', workflow_id: 'wf-1' }
-      })
+        data: { thread_id: 'th-a', message_id: 'msg-a', workflow_id: 'wf-1' },
+      }),
     )
 
     const returning = session.loadThread('th-a')
@@ -14535,7 +14820,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
   it('TC-06 counts an extension change in the chat as something that happened in it', async () => {
     const reload = held()
     const { session, events } = await sessionThatLeftAForB({
-      'th-a': [ok(rowsOf('th-a')), reload.answer]
+      'th-a': [ok(rowsOf('th-a')), reload.answer],
     })
     events.emit(
       wire({
@@ -14546,9 +14831,9 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
           action: 'enabled',
           pack: 'pack-a',
           agent_created: false,
-          restart_required: false
-        }
-      })
+          restart_required: false,
+        },
+      }),
     )
 
     const returning = session.loadThread('th-a')
@@ -14565,11 +14850,11 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       serve({
         'th-1': [
           ok(
-            rowsOf('th-1', 'Server warmed reply', 'complete', 'msg-1', 'hello')
+            rowsOf('th-1', 'Server warmed reply', 'complete', 'msg-1', 'hello'),
           ),
-          recheck.answer
-        ]
-      })
+          recheck.answer,
+        ],
+      }),
     )
     await session.sendMessage('hello')
     events.emit(delta('msg-1', 'Hello there'))
@@ -14589,7 +14874,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const warm = held()
     const reload = held()
     const { session, events } = openSession(
-      serve({ 'th-1': [warm.answer, reload.answer] })
+      serve({ 'th-1': [warm.answer, reload.answer] }),
     )
     await session.sendMessage('hello')
     events.emit(delta('msg-1', 'Hello there'))
@@ -14603,12 +14888,12 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     reload.release([
       {
         ...historyRow(1, 'user', 'msg-1', 'hello', 'u-msg-1'),
-        thread_id: 'th-1'
+        thread_id: 'th-1',
       },
       {
         ...historyRow(2, 'assistant', 'msg-1', 'Hello there', 'msg-1'),
-        thread_id: 'th-1'
-      }
+        thread_id: 'th-1',
+      },
     ])
     expect(await returning).toBe(true)
     warm.release(rowsOf('th-1', 'Hello there'))
@@ -14621,17 +14906,17 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       serve({
         'th-1': [
           ok(
-            rowsOf('th-1', 'Server warmed reply', 'complete', 'msg-1', 'hello')
+            rowsOf('th-1', 'Server warmed reply', 'complete', 'msg-1', 'hello'),
           ),
-          recheck.answer
-        ]
-      })
+          recheck.answer,
+        ],
+      }),
     )
     await session.sendMessage('hello')
     events.emit(delta('msg-1', 'Hello there'))
     events.emit(done('msg-1'))
     await afterBackgroundRead(() =>
-      session.newChat('new_chat_button', 'blank:tab-b')
+      session.newChat('new_chat_button', 'blank:tab-b'),
     )
     expect(fetchesExcludingPolls(getMessages, 'th-1')).toBe(1)
 
@@ -14649,9 +14934,9 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       serve({
         'th-1': [
           ok(rowsOf('th-1', 'Hello there', 'complete', 'msg-1', 'hello')),
-          recheck.answer
-        ]
-      })
+          recheck.answer,
+        ],
+      }),
     )
     await session.sendMessage('hello')
     await session.loadThread('th-2')
@@ -14671,7 +14956,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
   it('TC-10 keeps nothing once the session stops', async () => {
     const reload = held()
     const { session } = openSession(
-      serve({ 'th-a': [ok(rowsOf('th-a')), reload.answer] })
+      serve({ 'th-a': [ok(rowsOf('th-a')), reload.answer] }),
     )
     await session.loadThread('th-a')
     session.stop()
@@ -14690,7 +14975,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const reload = held()
     const { session, getMessages, afterBackgroundRead } =
       await sessionThatLeftAForB({
-        'th-a': [ok(rowsOf('th-a')), failing(), warm.answer, reload.answer]
+        'th-a': [ok(rowsOf('th-a')), failing(), warm.answer, reload.answer],
       })
     await afterBackgroundRead(async () => {
       const returning = session.loadThread('th-a')
@@ -14725,7 +15010,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     let threadCount = 0
     const getMessages = serve({
       'th-a': [warmA.answer],
-      'th-b': [recheckB.answer]
+      'th-b': [recheckB.answer],
     })
     const { session, events } = openSession(getMessages, {
       postMessage: vi.fn(async () => {
@@ -14733,7 +15018,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         return threadCount === 1
           ? { thread_id: 'th-a', message_id: 'msg-a', workflow_id: 'wf-a' }
           : { thread_id: 'th-b', message_id: 'msg-b', workflow_id: 'wf-b' }
-      })
+      }),
     })
     const conversation = useAgentConversationStore()
 
@@ -14745,7 +15030,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     events.emit(deltaIn('th-b', 'msg-b', 'working in b '))
 
     const returnA = session.loadThread('th-a', () => true, {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
     expect(session.threadId.value).toBe('th-a')
     expect(session.isTranscriptReady.value).toBe(true)
@@ -14758,7 +15043,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     expect(answerShown(session)).toBe('working in a more in a')
 
     const returnB = session.loadThread('th-b', () => true, {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
     expect(session.threadId.value).toBe('th-b')
     expect(session.isTranscriptReady.value).toBe(true)
@@ -14775,16 +15060,16 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       {
         ...historyRow(2, 'assistant', 'msg-a', 'Server final A', 'msg-a'),
         thread_id: 'th-a',
-        status: 'complete'
-      }
+        status: 'complete',
+      },
     ])
     recheckB.release([
       { ...historyRow(1, 'user', 'msg-b', 'hi', 'u-b'), thread_id: 'th-b' },
       {
         ...historyRow(2, 'assistant', 'msg-b', 'Server final B', 'msg-b'),
         thread_id: 'th-b',
-        status: 'complete'
-      }
+        status: 'complete',
+      },
     ])
     await vi.waitFor(() => expect(answerShown(session)).toBe('Server final B'))
     expect(prompts(session)).toEqual(['hi'])
@@ -14793,7 +15078,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     expect(conversation.isKnownChat('th-b')).toBe(true)
 
     const backToA = session.loadThread('th-a', () => true, {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
     expect(session.isTranscriptReady.value).toBe(true)
     expect(prompts(session)).toEqual(['hi'])
@@ -14811,9 +15096,9 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       {
         postMessage: vi.fn(async () => ({
           thread_id: 'th-a',
-          message_id: 'msg-a'
-        }))
-      }
+          message_id: 'msg-a',
+        })),
+      },
     )
 
     await session.sendMessage('hi')
@@ -14822,7 +15107,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     events.emit(doneIn('th-a', 'msg-a'))
 
     const returning = session.loadThread('th-a', () => true, {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
 
     expect(session.threadId.value).toBe('th-a')
@@ -14835,12 +15120,12 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const finishedRows: Rows = [
       {
         ...historyRow(1, 'user', 'msg-a', 'hi', 'u-msg-a'),
-        thread_id: 'th-a'
+        thread_id: 'th-a',
       },
       {
         ...historyRow(2, 'assistant', 'msg-a', 'Finished off screen', 'msg-a'),
-        thread_id: 'th-a'
-      }
+        thread_id: 'th-a',
+      },
     ]
     await afterBackgroundRead(() => {
       warm.release(finishedRows)
@@ -14859,15 +15144,15 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         'th-a': [
           ok(rowsOf('th-a', 'First answer')),
           recheckOnDone.answer,
-          recheckDone.answer
-        ]
+          recheckDone.answer,
+        ],
       }),
       {
         postMessage: vi.fn(async () => ({
           thread_id: 'th-a',
-          message_id: 'msg-2'
-        }))
-      }
+          message_id: 'msg-2',
+        })),
+      },
     )
 
     await session.loadThread('th-a')
@@ -14877,7 +15162,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     await session.loadThread('th-b')
 
     const returnRunning = session.loadThread('th-a', () => true, {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
     expect(session.isTranscriptReady.value).toBe(true)
     expect(prompts(session)).toEqual(['Prompt in th-a', 'Second prompt'])
@@ -14897,21 +15182,21 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       ...rowsOf('th-a', 'First answer'),
       {
         ...historyRow(3, 'user', 'msg-2', 'Second prompt', 'u-srv-2'),
-        thread_id: 'th-a'
+        thread_id: 'th-a',
       },
       {
         ...historyRow(4, 'assistant', 'msg-2', 'Second settled', 'msg-2'),
         thread_id: 'th-a',
-        status: 'complete'
-      }
+        status: 'complete',
+      },
     ])
     await vi.waitFor(() =>
-      expect(answerShown(session)).toBe('First answerSecond settled')
+      expect(answerShown(session)).toBe('First answerSecond settled'),
     )
 
     await session.loadThread('th-b')
     const returnDone = session.loadThread('th-a', () => true, {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
     expect(session.isTranscriptReady.value).toBe(true)
     expect(prompts(session)).toEqual(['Prompt in th-a', 'Second prompt'])
@@ -14923,16 +15208,16 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       ...rowsOf('th-a', 'First answer'),
       {
         ...historyRow(3, 'user', 'msg-2', 'Second prompt', 'u-srv-2'),
-        thread_id: 'th-a'
+        thread_id: 'th-a',
       },
       {
         ...historyRow(4, 'assistant', 'msg-2', 'Second settled again', 'msg-2'),
         thread_id: 'th-a',
-        status: 'complete'
-      }
+        status: 'complete',
+      },
     ])
     await vi.waitFor(() =>
-      expect(answerShown(session)).toBe('First answerSecond settled again')
+      expect(answerShown(session)).toBe('First answerSecond settled again'),
     )
     expect(prompts(session)).toEqual(['Prompt in th-a', 'Second prompt'])
     session.stop()
@@ -14945,14 +15230,14 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     let seq = 0
     const { session, events, afterBackgroundRead } = openSession(
       serve({
-        'th-a': [warm.answer, recheck.answer, recheckWithNewer.answer]
+        'th-a': [warm.answer, recheck.answer, recheckWithNewer.answer],
       }),
       {
         postMessage: vi.fn(async () => {
           seq += 1
           return { thread_id: 'th-a', message_id: `msg-${seq}` }
-        })
-      }
+        }),
+      },
     )
 
     await session.sendMessage(
@@ -14961,7 +15246,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-created'
+      'cm-created',
     )
     events.emit(deltaIn('th-a', 'msg-1', 'Local reply'))
     events.emit(doneIn('th-a', 'msg-1'))
@@ -14974,7 +15259,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         role: 'user',
         status: 'complete',
         turn_id: 'msg-1',
-        content: { text: 'Created here', client_message_id: 'cm-created' }
+        content: { text: 'Created here', client_message_id: 'cm-created' },
       },
       {
         id: 'msg-1',
@@ -14983,12 +15268,12 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         role: 'assistant',
         status: 'complete',
         turn_id: 'msg-1',
-        content: { text: 'Local reply' }
-      }
+        content: { text: 'Local reply' },
+      },
     ])
 
     await session.loadThread('th-a', () => true, {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
     expect(prompts(session)).toEqual(['Created here'])
 
@@ -15000,7 +15285,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         role: 'user',
         status: 'complete',
         turn_id: 'msg-1',
-        content: { text: 'Created here', client_message_id: 'cm-created' }
+        content: { text: 'Created here', client_message_id: 'cm-created' },
       },
       {
         id: 'msg-1',
@@ -15009,7 +15294,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         role: 'assistant',
         status: 'complete',
         turn_id: 'msg-1',
-        content: { text: 'Persisted reply' }
+        content: { text: 'Persisted reply' },
       },
       {
         id: 'u-srv-other',
@@ -15018,7 +15303,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         role: 'user',
         status: 'complete',
         turn_id: 'msg-other',
-        content: { text: 'From other device' }
+        content: { text: 'From other device' },
       },
       {
         id: 'msg-other',
@@ -15027,11 +15312,11 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         role: 'assistant',
         status: 'complete',
         turn_id: 'msg-other',
-        content: { text: 'Other device reply' }
-      }
+        content: { text: 'Other device reply' },
+      },
     ])
     await vi.waitFor(() =>
-      expect(prompts(session)).toEqual(['Created here', 'From other device'])
+      expect(prompts(session)).toEqual(['Created here', 'From other device']),
     )
     expect(answerShown(session)).toBe('Persisted replyOther device reply')
 
@@ -15040,7 +15325,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     await session.sendMessage('Newer local send')
 
     await afterBackgroundRead(() =>
-      recheckWithNewer.release(rowsOf('th-a', 'Stale overwrite'))
+      recheckWithNewer.release(rowsOf('th-a', 'Stale overwrite')),
     )
 
     expect(prompts(session)).toContain('Newer local send')
@@ -15056,9 +15341,9 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       {
         postMessage: vi.fn(async () => ({
           thread_id: 'th-a',
-          message_id: 'msg-1'
-        }))
-      }
+          message_id: 'msg-1',
+        })),
+      },
     )
 
     await session.sendMessage('Local only so far')
@@ -15084,7 +15369,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     await session.loadThread('th-2')
 
     const returning = session.loadThread('th-1', () => true, {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
     await returning
 
@@ -15094,21 +15379,21 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         [
           {
             ...historyRow(1, 'user', 'srv-turn-1', 'Run multi-step', 'u-1'),
-            thread_id: 'th-1'
+            thread_id: 'th-1',
           },
           {
             ...historyRow(2, 'assistant', 'srv-turn-1', 'Step 1', 'msg-1'),
             thread_id: 'th-1',
-            status: 'complete'
+            status: 'complete',
           },
           {
             ...historyRow(3, 'assistant', 'srv-turn-1', '', 'row-stream-3'),
             thread_id: 'th-1',
-            status: 'streaming'
-          }
+            status: 'streaming',
+          },
         ],
-        true
-      )
+        true,
+      ),
     ).toEqual({ status: 'applied', settledLiveTurns: [] })
 
     expect(session.isStreaming.value).toBe(true)
@@ -15128,7 +15413,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const events = fakeEvents()
     const getMessages = serve({
       'th-a': [reloadAfterReconnect.answer],
-      'th-c': [ok(rowsOf('th-c')), reloadAfterRestoreFail.answer]
+      'th-c': [ok(rowsOf('th-c')), reloadAfterRestoreFail.answer],
     })
     const session = useAgentSession({
       rest: fakeRest({
@@ -15136,11 +15421,11 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         postMessage: vi.fn(async () => ({
           thread_id: 'th-a',
           message_id: 'msg-a',
-          workflow_id: 'wf-a'
-        }))
+          workflow_id: 'wf-a',
+        })),
       }),
       events: events.source,
-      workflow: { current: () => undefined, adopted: vi.fn(), restored }
+      workflow: { current: () => undefined, adopted: vi.fn(), restored },
     })
     session.start({ restore: false })
     events.status(true)
@@ -15151,7 +15436,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     events.status(true)
 
     const backAfterReconnect = session.loadThread('th-a', () => true, {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
     expect(session.isTranscriptReady.value).toBe(false)
     reloadAfterReconnect.release(rowsOf('th-a', 'Recovered from server'))
@@ -15174,16 +15459,16 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       {
         postMessage: vi.fn(async () => ({
           thread_id: 'th-a',
-          message_id: 'msg-a'
-        }))
-      }
+          message_id: 'msg-a',
+        })),
+      },
     )
 
     await session.sendMessage('Created here')
     events.emit(deltaIn('th-a', 'msg-a', 'Kept answer'))
     events.emit(doneIn('th-a', 'msg-a'))
     await afterBackgroundRead(() =>
-      session.newChat('new_chat_button', 'blank:tab-b')
+      session.newChat('new_chat_button', 'blank:tab-b'),
     )
 
     await afterBackgroundRead(() => session.loadThread('th-a'))
@@ -15201,7 +15486,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     recheckOk.release([
       {
         ...historyRow(1, 'user', 'msg-a', 'Created here', 'u-msg-a'),
-        thread_id: 'th-a'
+        thread_id: 'th-a',
       },
       {
         ...historyRow(
@@ -15209,13 +15494,13 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
           'assistant',
           'msg-a',
           'Fresh on second return',
-          'msg-a'
+          'msg-a',
         ),
-        thread_id: 'th-a'
-      }
+        thread_id: 'th-a',
+      },
     ])
     await vi.waitFor(() =>
-      expect(answerShown(session)).toBe('Fresh on second return')
+      expect(answerShown(session)).toBe('Fresh on second return'),
     )
     session.stop()
   })
@@ -15223,7 +15508,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
   it('TC-21: keeps an unaccepted pending first message on its blank new-chat screen without marking a thread known', async () => {
     const post = heldPost()
     const { session } = openSession(serve(), {
-      postMessage: vi.fn(() => post.response)
+      postMessage: vi.fn(() => post.response),
     })
     const conversation = useAgentConversationStore()
     const blankA = conversation.activeBlankChatId
@@ -15233,8 +15518,8 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     expect(
       conversation.hasPendingSendForOrigin({
         kind: 'blank',
-        blankChatId: blankA
-      })
+        blankChatId: blankA,
+      }),
     ).toBe(true)
 
     session.newChat('new_chat_button', 'blank:tab-b')
@@ -15252,7 +15537,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const warm = held()
     const recheck = held()
     const { session, events, afterBackgroundRead } = openSession(
-      serve({ 'th-1': [warm.answer, recheck.answer] })
+      serve({ 'th-1': [warm.answer, recheck.answer] }),
     )
     const conversation = useAgentConversationStore()
 
@@ -15273,8 +15558,8 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         {
           ...historyRow(2, 'assistant', 'msg-1', '', 'msg-1'),
           thread_id: 'th-1',
-          status: 'streaming'
-        }
+          status: 'streaming',
+        },
       ])
       warm.release([])
     }, 2)
@@ -15292,22 +15577,22 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const warm = held()
     const recheck = held()
     const { session, events, afterBackgroundRead } = openSession(
-      serve({ 'th-1': [warm.answer, recheck.answer] })
+      serve({ 'th-1': [warm.answer, recheck.answer] }),
     )
 
     await session.sendMessage('see image', [
       {
         name: 'photo.png',
         ref: 'photo-ref.png',
-        previewUrl: 'blob:http://localhost/preview-1'
-      }
+        previewUrl: 'blob:http://localhost/preview-1',
+      },
     ])
     events.emit(delta('msg-1', 'Got it'))
     events.emit(done('msg-1'))
 
     await session.loadThread('th-2')
     expect(revokeSpy).not.toHaveBeenCalledWith(
-      'blob:http://localhost/preview-1'
+      'blob:http://localhost/preview-1',
     )
 
     await session.loadThread('th-1')
@@ -15317,11 +15602,11 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     }, 2)
 
     expect(revokeSpy).not.toHaveBeenCalledWith(
-      'blob:http://localhost/preview-1'
+      'blob:http://localhost/preview-1',
     )
     const user = session.entries.value.find((e) => e.role === 'user')
     expect(user?.role === 'user' ? user.attachments?.[0]?.previewUrl : '').toBe(
-      'blob:http://localhost/preview-1'
+      'blob:http://localhost/preview-1',
     )
 
     await session.loadThread('th-2')
@@ -15340,8 +15625,8 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         postMessage: vi.fn(async () => {
           seq += 1
           return { thread_id: 'th-1', message_id: `msg-${seq}` }
-        })
-      }
+        }),
+      },
     )
 
     await session.sendMessage(
@@ -15350,7 +15635,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-1'
+      'cm-1',
     )
     events.emit(delta('msg-1', 'Reply 1'))
     events.emit(done('msg-1'))
@@ -15361,7 +15646,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-2'
+      'cm-2',
     )
     events.emit(delta('msg-2', 'Reply 2'))
     events.emit(done('msg-2'))
@@ -15375,12 +15660,12 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       {
         ...historyRow(1, 'user', 'srv-1', 'hi', 'u-1'),
         thread_id: 'th-1',
-        content: { text: 'hi', client_message_id: 'cm-1' }
+        content: { text: 'hi', client_message_id: 'cm-1' },
       },
       {
         ...historyRow(2, 'assistant', 'srv-1', 'Server 1', 'msg-1'),
-        thread_id: 'th-1'
-      }
+        thread_id: 'th-1',
+      },
     ])
     await vi.waitFor(() => expect(answerShown(session)).toBe('Server 1Reply 2'))
     expect(prompts(session)).toEqual(['hi', 'hi'])
@@ -15390,7 +15675,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const ambigWarm = held()
     const ambigRecheck = held()
     const ambig = openSession(
-      serve({ 'th-1': [ambigWarm.answer, ambigRecheck.answer] })
+      serve({ 'th-1': [ambigWarm.answer, ambigRecheck.answer] }),
     )
     await ambig.session.sendMessage('', [{ name: 'img.png', ref: 'ref.png' }])
     ambig.events.emit(delta('msg-1', 'Attachment reply'))
@@ -15403,14 +15688,14 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         {
           ...historyRow(1, 'user', 'srv-other', '', 'u-unkeyed'),
           thread_id: 'th-1',
-          content: { text: '', attachments: ['ref.png'] }
+          content: { text: '', attachments: ['ref.png'] },
         },
         {
           ...historyRow(2, 'assistant', 'srv-other', '', 'msg-other'),
           thread_id: 'th-1',
-          status: 'streaming'
-        }
-      ])
+          status: 'streaming',
+        },
+      ]),
     )
     expect(useAgentConversationStore().isKnownChat('th-1')).toBe(false)
     expect(answerShown(ambig.session)).toBe('Attachment reply')
@@ -15420,7 +15705,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const skillWarm = held()
     const skillRecheck = held()
     const skillSession = openSession(
-      serve({ 'th-1': [skillWarm.answer, skillRecheck.answer] })
+      serve({ 'th-1': [skillWarm.answer, skillRecheck.answer] }),
     )
     const serializedSkillPrompt = `${serializeSkillReference({ name: 'my-skill', description: 'Run skill' })} run`
     await skillSession.session.sendMessage(serializedSkillPrompt)
@@ -15437,11 +15722,11 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
             'user',
             'srv-skill',
             serializedSkillPrompt,
-            'u-skill'
+            'u-skill',
           ),
-          thread_id: 'th-1'
-        }
-      ])
+          thread_id: 'th-1',
+        },
+      ]),
     )
     expect(useAgentConversationStore().isKnownChat('th-1')).toBe(false)
     expect(prompts(skillSession.session)).toEqual([' run'])
@@ -15460,7 +15745,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         () =>
           new Promise<boolean>((resolve) => {
             resolveFailRestore = resolve
-          })
+          }),
       )
       .mockReturnValueOnce(true)
       .mockReturnValueOnce(true)
@@ -15471,7 +15756,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         () =>
           new Promise<boolean>((resolve) => {
             resolveReconnectRestore = resolve
-          })
+          }),
       )
     const fallbackFetch = held()
     const getMessages = serve({
@@ -15479,9 +15764,9 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         ok(rowsOf('th-a')),
         ok(rowsOf('th-a')),
         ok(rowsOf('th-a')),
-        fallbackFetch.answer
+        fallbackFetch.answer,
       ],
-      'th-b': [ok(rowsOf('th-b')), ok(rowsOf('th-b')), ok(rowsOf('th-b'))]
+      'th-b': [ok(rowsOf('th-b')), ok(rowsOf('th-b')), ok(rowsOf('th-b'))],
     })
     const events = fakeEvents()
     const onThreadActivated = vi.fn()
@@ -15489,7 +15774,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       rest: fakeRest({ getMessages }),
       events: events.source,
       onThreadActivated,
-      workflow: { current: () => undefined, adopted: vi.fn(), restored }
+      workflow: { current: () => undefined, adopted: vi.fn(), restored },
     })
     session.start({ restore: false })
     events.status(true)
@@ -15499,7 +15784,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     onThreadActivated.mockClear()
 
     const keepOpenReturn = session.loadThread('th-a', () => true, {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
     expect(session.isTranscriptReady.value).toBe(false)
     expect(prompts(session)).toEqual(['Prompt in th-b'])
@@ -15532,7 +15817,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
 
     resolveReconnectRestore(true)
     await vi.waitFor(() =>
-      expect(fetchesExcludingPolls(getMessages, 'th-a')).toBe(4)
+      expect(fetchesExcludingPolls(getMessages, 'th-a')).toBe(4),
     )
     fallbackFetch.release(rowsOf('th-a', 'Fetched after reconnect'))
     expect(await historyDuringReconnect).toBe(true)
@@ -15560,23 +15845,23 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         () =>
           new Promise<boolean>((_resolve, reject) => {
             rejectStaleRestore = reject
-          })
+          }),
       )
       .mockReturnValueOnce(true)
     const postMessage = vi.fn(async () => ({
       thread_id: 'th-fresh',
-      message_id: 'msg-fresh'
+      message_id: 'msg-fresh',
     }))
     const getMessages = serve({
       'th-a': [ok(rowsOf('th-a')), ok(rowsOf('th-a')), ok(rowsOf('th-a'))],
       'th-b': [ok(rowsOf('th-b')), ok(rowsOf('th-b')), ok(rowsOf('th-b'))],
-      'th-c': [ok(rowsOf('th-c'))]
+      'th-c': [ok(rowsOf('th-c'))],
     })
     const events = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ getMessages, postMessage }),
       events: events.source,
-      workflow: { current: () => undefined, adopted: vi.fn(), restored }
+      workflow: { current: () => undefined, adopted: vi.fn(), restored },
     })
     session.start({ restore: false })
     events.status(true)
@@ -15596,8 +15881,8 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     await session.loadThread('th-b')
     expect(
       await session.loadThread('th-a', () => true, {
-        keepOpenChatUntilLoaded: true
-      })
+        keepOpenChatUntilLoaded: true,
+      }),
     ).toBe(false)
     expect(session.threadId.value).toBeNull()
     expect(prompts(session)).toEqual([])
@@ -15619,14 +15904,14 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const recheck = held()
     const { session, events, afterBackgroundRead } = openSession(
       serve({
-        'th-1': [ok(rowsOf('th-1')), ok(rowsOf('th-1')), recheck.answer]
+        'th-1': [ok(rowsOf('th-1')), ok(rowsOf('th-1')), recheck.answer],
       }),
       {
         postMessage: vi.fn(async () => ({
           thread_id: 'th-1',
-          message_id: 'msg-2'
-        }))
-      }
+          message_id: 'msg-2',
+        })),
+      },
     )
     const conversation = useAgentConversationStore()
 
@@ -15644,28 +15929,28 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
           options: [{ id: 'a', label: 'A' }],
           min_selections: 1,
           max_selections: 1,
-          allow_other: false
-        }
-      })
+          allow_other: false,
+        },
+      }),
     )
     conversation.retireAsk(
       'ask-1',
       { status: 'answered', selected: ['a'] },
-      'th-1'
+      'th-1',
     )
     events.emit(done('msg-2'))
 
     await session.loadThread('th-2')
     await session.loadThread('th-1')
     const assistant = session.entries.value.find(
-      (e) => e.role === 'assistant' && e.id === 'msg-2'
+      (e) => e.role === 'assistant' && e.id === 'msg-2',
     )
     expect(
       assistant?.role === 'assistant'
         ? assistant.parts.some(
-            (p) => p.type === 'askUser' && p.resolution?.status === 'answered'
+            (p) => p.type === 'askUser' && p.resolution?.status === 'answered',
           )
-        : false
+        : false,
     ).toBe(true)
 
     await afterBackgroundRead(() =>
@@ -15673,14 +15958,14 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         ...rowsOf('th-1'),
         {
           ...historyRow(3, 'user', 'msg-other', 'Other device', 'u-other'),
-          thread_id: 'th-1'
+          thread_id: 'th-1',
         },
         {
           ...historyRow(4, 'assistant', 'msg-other', '', 'msg-other'),
           thread_id: 'th-1',
-          status: 'streaming'
-        }
-      ])
+          status: 'streaming',
+        },
+      ]),
     )
     expect(conversation.isKnownChat('th-1')).toBe(false)
     session.stop()
@@ -15691,8 +15976,8 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const retryAfterRemote = held()
     const { session, events, getMessages, afterBackgroundRead } = openSession(
       serve({
-        'th-1': [ok(rowsOf('th-1')), recheck.answer, retryAfterRemote.answer]
-      })
+        'th-1': [ok(rowsOf('th-1')), recheck.answer, retryAfterRemote.answer],
+      }),
     )
 
     await session.loadThread('th-1')
@@ -15702,12 +15987,12 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     await returning
     events.emit(deltaIn('th-1', 'msg-outdated', 'ws frame marks read outdated'))
     await afterBackgroundRead(() =>
-      recheck.release(rowsOf('th-1', 'Stale recheck'))
+      recheck.release(rowsOf('th-1', 'Stale recheck')),
     )
     expect(answerShown(session)).toBe('Answer in th-1')
     expect(fetchesExcludingPolls(getMessages, 'th-1')).toBe(3)
     await afterBackgroundRead(() =>
-      retryAfterRemote.release(rowsOf('th-1', 'Fresh after remote frame'))
+      retryAfterRemote.release(rowsOf('th-1', 'Fresh after remote frame')),
     )
     expect(answerShown(session)).toBe('Fresh after remote frame')
     session.stop()
@@ -15718,15 +16003,15 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       postMessage: vi.fn(async () => ({
         thread_id: 'th-1',
         message_id: 'msg-1',
-        workflow_id: 'wf-1'
-      }))
+        workflow_id: 'wf-1',
+      })),
     })
     const conversation = useAgentConversationStore()
     await live.session.sendMessage('run')
     live.events.emit(deltaIn('th-1', 'msg-1', 'partial'))
     await live.session.loadThread('th-2')
     const returningLive = live.session.loadThread('th-1', () => true, {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
     await returningLive
     expect(fetchesExcludingPolls(live.getMessages, 'th-1')).toBe(0)
@@ -15742,17 +16027,17 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       {
         ...historyRow(2, 'assistant', 'msg-1', 'Settled from server', 'msg-1'),
         thread_id: 'th-1',
-        status: 'complete'
-      }
+        status: 'complete',
+      },
     ])
     await vi.waitFor(() =>
-      expect(answerShown(live.session)).toBe('Settled from server')
+      expect(answerShown(live.session)).toBe('Settled from server'),
     )
     expect(conversation.isKnownChat('th-1')).toBe(true)
 
     await live.session.loadThread('th-2')
     const secondReturn = live.session.loadThread('th-1', () => true, {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
     expect(live.session.isTranscriptReady.value).toBe(true)
     expect(answerShown(live.session)).toBe('Settled from server')
@@ -15768,7 +16053,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     await session.loadThread('th-2')
 
     await session.loadThread('th-1', () => true, {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
     expect(
       conversation.reconcileKnownChat(
@@ -15776,16 +16061,16 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         [
           {
             ...historyRow(1, 'user', 'srv-turn', 'Run multi', 'u-srv'),
-            thread_id: 'th-1'
+            thread_id: 'th-1',
           },
           {
             ...historyRow(2, 'assistant', 'srv-turn', '', 'row-stream-only'),
             thread_id: 'th-1',
-            status: 'streaming'
-          }
+            status: 'streaming',
+          },
         ],
-        true
-      )
+        true,
+      ),
     ).toEqual({ status: 'ambiguous' })
 
     expect(prompts(session)).toEqual(['Run multi'])
@@ -15800,7 +16085,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       postMessage: vi.fn(async () => {
         created += 1
         return { thread_id: `th-c-${created}`, message_id: `msg-c-${created}` }
-      })
+      }),
     })
     const conversation = useAgentConversationStore()
 
@@ -15832,7 +16117,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         () =>
           new Promise<boolean>((resolve) => {
             resolveStaleServerRestore = resolve
-          })
+          }),
       )
       .mockReturnValueOnce(true)
       .mockReturnValueOnce(true)
@@ -15841,7 +16126,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         () =>
           new Promise<boolean>((resolve) => {
             resolveStaleKnownRestore = resolve
-          })
+          }),
       )
       .mockReturnValueOnce(true)
       .mockReturnValueOnce(true)
@@ -15850,7 +16135,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         () =>
           new Promise<boolean>((_resolve, reject) => {
             rejectStaleKnownRestore = reject
-          })
+          }),
       )
       .mockReturnValueOnce(true)
       .mockReturnValueOnce(true)
@@ -15858,14 +16143,14 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       serve(),
       {},
       {
-        workflow: { current: () => undefined, adopted: vi.fn(), restored }
-      }
+        workflow: { current: () => undefined, adopted: vi.fn(), restored },
+      },
     )
     const conversation = useAgentConversationStore()
 
     const staleServer = session.loadThread('th-a')
     await vi.waitFor(() =>
-      expect(resolveStaleServerRestore).toBeTypeOf('function')
+      expect(resolveStaleServerRestore).toBeTypeOf('function'),
     )
     await session.loadThread('th-b')
     expect(await session.loadThread('th-a')).toBe(true)
@@ -15907,20 +16192,20 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const freshRecheck = held()
     const { session, events, getMessages, afterBackgroundRead } =
       await sessionThatLeftAForB({
-        'th-a': [ok(rowsOf('th-a')), firstRecheck.answer, freshRecheck.answer]
+        'th-a': [ok(rowsOf('th-a')), firstRecheck.answer, freshRecheck.answer],
       })
 
     await session.loadThread('th-a')
     events.emit(doneIn('th-a', 'msg-remote'))
 
     await afterBackgroundRead(() =>
-      firstRecheck.release(rowsOf('th-a', 'Discarded response'))
+      firstRecheck.release(rowsOf('th-a', 'Discarded response')),
     )
     expect(answerShown(session)).toBe('Answer in th-a')
     expect(fetchesExcludingPolls(getMessages, 'th-a')).toBe(3)
 
     await afterBackgroundRead(() =>
-      freshRecheck.release(rowsOf('th-a', 'Completed on another device'))
+      freshRecheck.release(rowsOf('th-a', 'Completed on another device')),
     )
     expect(answerShown(session)).toBe('Completed on another device')
     session.stop()
@@ -15930,7 +16215,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const post = heldPost()
     const guarded = await sessionThatLeftAForB(
       { 'th-a': [ok(rowsOf('th-a')), guardedRecheck.answer] },
-      { postMessage: vi.fn(() => post.response) }
+      { postMessage: vi.fn(() => post.response) },
     )
     await guarded.session.loadThread('th-a')
     const sending = guarded.session.sendMessage('Local failed prompt')
@@ -15939,12 +16224,12 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     guarded.events.emit(doneIn('th-a', 'msg-remote'))
 
     await guarded.afterBackgroundRead(() =>
-      guardedRecheck.release(rowsOf('th-a', 'Remote overwrite'))
+      guardedRecheck.release(rowsOf('th-a', 'Remote overwrite')),
     )
     expect(fetchesExcludingPolls(guarded.getMessages, 'th-a')).toBe(2)
     expect(prompts(guarded.session)).toEqual([
       'Prompt in th-a',
-      'Local failed prompt'
+      'Local failed prompt',
     ])
     expect(answerShown(guarded.session)).toBe('Answer in th-a')
     guarded.session.stop()
@@ -15959,8 +16244,8 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         ok(rowsOf('th-a', 'Initial')),
         firstRecheck.answer,
         secondRecheck.answer,
-        thirdRecheck.answer
-      ]
+        thirdRecheck.answer,
+      ],
     })
     const conversation = useAgentConversationStore()
 
@@ -15969,12 +16254,12 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     await session.loadThread('th-a')
 
     await afterBackgroundRead(() =>
-      secondRecheck.release(rowsOf('th-a', 'Newer answer'))
+      secondRecheck.release(rowsOf('th-a', 'Newer answer')),
     )
     expect(answerShown(session)).toBe('Newer answer')
 
     await afterBackgroundRead(() =>
-      firstRecheck.release(rowsOf('th-a', 'Stale older answer'))
+      firstRecheck.release(rowsOf('th-a', 'Stale older answer')),
     )
     await session.loadThread('th-b')
     const back = session.loadThread('th-a')
@@ -15988,17 +16273,17 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       'th-a': [
         ok(rowsOf('th-a', 'Initial')),
         lateFailFirst.answer,
-        lateFailSecond.answer
-      ]
+        lateFailSecond.answer,
+      ],
     })
     await rejectionCase.session.loadThread('th-a')
     await rejectionCase.session.loadThread('th-b')
     await rejectionCase.session.loadThread('th-a')
     await rejectionCase.afterBackgroundRead(() =>
-      lateFailSecond.release(rowsOf('th-a', 'Fresh answer'))
+      lateFailSecond.release(rowsOf('th-a', 'Fresh answer')),
     )
     await rejectionCase.afterBackgroundRead(() =>
-      lateFailFirst.fail(new Error('network'))
+      lateFailFirst.fail(new Error('network')),
     )
     expect(useAgentConversationStore().isKnownChat('th-a')).toBe(true)
 
@@ -16017,7 +16302,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const { session, events, afterBackgroundRead } = openSession(
       serve({ 'th-gone': [warm.answer, recheck404.answer] }),
       { postMessage },
-      { onThreadActivated }
+      { onThreadActivated },
     )
     const conversation = useAgentConversationStore()
 
@@ -16029,11 +16314,11 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     await session.loadThread('th-gone')
     expect(session.threadId.value).toBe('th-gone')
     expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-      'th-gone'
+      'th-gone',
     )
 
     await afterBackgroundRead(() =>
-      recheck404.fail(new AgentApiError('not found', 404, null))
+      recheck404.fail(new AgentApiError('not found', 404, null)),
     )
 
     expect(conversation.isKnownChat('th-gone')).toBe(false)
@@ -16060,36 +16345,36 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         () =>
           new Promise<boolean>((resolve) => {
             resolveFirstRestore = resolve
-          })
+          }),
       )
       .mockReturnValueOnce(true)
     const rowsWithWorkflow = (
       threadId: string,
       workflowId: string,
-      answer: string
+      answer: string,
     ): Rows => [
       {
         ...historyRow(1, 'user', `${threadId}-turn`, `Prompt in ${threadId}`),
         thread_id: threadId,
-        workflow_id: workflowId
+        workflow_id: workflowId,
       },
       {
         ...historyRow(2, 'assistant', `${threadId}-turn`, answer),
         thread_id: threadId,
-        workflow_id: workflowId
-      }
+        workflow_id: workflowId,
+      },
     ]
     const fallbackReload = held()
     const { session, events } = openSession(
       serve({
         'th-a': [
           ok(rowsWithWorkflow('th-a', 'wf-old', 'Old reply')),
-          fallbackReload.answer
+          fallbackReload.answer,
         ],
-        'th-b': [ok(rowsWithWorkflow('th-b', 'wf-b', 'B reply'))]
+        'th-b': [ok(rowsWithWorkflow('th-b', 'wf-b', 'B reply'))],
       }),
       {},
-      { workflow: { current: () => undefined, adopted: vi.fn(), restored } }
+      { workflow: { current: () => undefined, adopted: vi.fn(), restored } },
     )
 
     await session.loadThread('th-a')
@@ -16118,7 +16403,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         () =>
           new Promise<boolean>((resolve) => {
             resolveCachedUpdateRestore = resolve
-          })
+          }),
       )
       .mockReturnValueOnce(true)
     const offscreenRecheck = held()
@@ -16127,18 +16412,18 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         'th-a': [
           ok(rowsWithWorkflow('th-a', 'wf-old', 'Old reply')),
           offscreenRecheck.answer,
-          ok(rowsWithWorkflow('th-a', 'wf-new', 'Updated reply'))
+          ok(rowsWithWorkflow('th-a', 'wf-new', 'Updated reply')),
         ],
-        'th-b': [ok(rowsWithWorkflow('th-b', 'wf-b', 'B reply'))]
+        'th-b': [ok(rowsWithWorkflow('th-b', 'wf-b', 'B reply'))],
       }),
       {},
       {
         workflow: {
           current: () => undefined,
           adopted: vi.fn(),
-          restored: restoredOnUpdate
-        }
-      }
+          restored: restoredOnUpdate,
+        },
+      },
     )
 
     await updated.session.loadThread('th-a')
@@ -16149,15 +16434,15 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const reopeningAfterUpdate = updated.session.loadThread('th-a')
     await updated.afterBackgroundRead(() =>
       offscreenRecheck.release(
-        rowsWithWorkflow('th-a', 'wf-new', 'Updated reply')
-      )
+        rowsWithWorkflow('th-a', 'wf-new', 'Updated reply'),
+      ),
     )
     resolveCachedUpdateRestore(true)
     expect(await reopeningAfterUpdate).toBe(true)
 
     expect(restoredOnUpdate).toHaveBeenLastCalledWith(
       'wf-new',
-      expect.any(Function)
+      expect.any(Function),
     )
     expect(answerShown(updated.session)).toBe('Updated reply')
     updated.session.stop()
@@ -16169,15 +16454,15 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       {
         ...historyRow(2, 'assistant', 'msg-1', 'Recovered reply', 'msg-1'),
         thread_id: 'th-1',
-        status: 'complete'
-      }
+        status: 'complete',
+      },
     ]
     const recheck = held()
     let pollCount = 0
     const getMessages = vi.fn(
       async (
         threadId: string,
-        options?: { signal?: AbortSignal }
+        options?: { signal?: AbortSignal },
       ): Promise<Rows> => {
         if (options?.signal) {
           pollCount += 1
@@ -16185,7 +16470,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         }
         if (threadId === 'th-1') return recheck.answer()
         return rowsOf(threadId)
-      }
+      },
     )
     const { session, events } = openSession(getMessages)
 
@@ -16197,8 +16482,8 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     await vi.waitFor(() => expect(pollCount).toBe(1))
     await vi.waitFor(() =>
       expect(
-        useAgentConversationStore().isKnownChatSettledFromServer('th-1')
-      ).toBe(true)
+        useAgentConversationStore().isKnownChatSettledFromServer('th-1'),
+      ).toBe(true),
     )
     expect(fetchesExcludingPolls(getMessages, 'th-1')).toBe(0)
 
@@ -16221,7 +16506,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         () =>
           new Promise<boolean>((resolve) => {
             resolveStaleRestore = resolve
-          })
+          }),
       )
       .mockReturnValueOnce(true)
       .mockReturnValueOnce(true)
@@ -16230,18 +16515,18 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         'th-a': [
           ok(rowsOf('th-a', 'A answer')),
           ok(rowsOf('th-a', 'A answer')),
-          ok(rowsOf('th-a', 'A answer'))
+          ok(rowsOf('th-a', 'A answer')),
         ],
         'th-b': [
           ok(rowsOf('th-b', 'B answer')),
           ok(rowsOf('th-b', 'B answer')),
-          ok(rowsOf('th-b', 'B answer'))
-        ]
+          ok(rowsOf('th-b', 'B answer')),
+        ],
       }),
       {},
       {
-        workflow: { current: () => undefined, adopted: vi.fn(), restored }
-      }
+        workflow: { current: () => undefined, adopted: vi.fn(), restored },
+      },
     )
 
     await session.loadThread('th-a')
@@ -16279,7 +16564,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         () =>
           new Promise<boolean>((resolve) => {
             resolveSupersededRestore = resolve
-          })
+          }),
       )
       .mockReturnValueOnce(true)
     const { session } = openSession(
@@ -16287,20 +16572,20 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         'th-fail': [ok(rowsOf('th-fail', 'Fail reply'))],
         'th-throw': [ok(rowsOf('th-throw', 'Throw reply'))],
         'th-stale': [ok(rowsOf('th-stale', 'Stale reply'))],
-        'th-other': [ok(rowsOf('th-other', 'Other reply'))]
+        'th-other': [ok(rowsOf('th-other', 'Other reply'))],
       }),
       {},
       {
-        workflow: { current: () => undefined, adopted: vi.fn(), restored }
-      }
+        workflow: { current: () => undefined, adopted: vi.fn(), restored },
+      },
     )
     const conversation = useAgentConversationStore()
 
     session.newChat('new_chat_button', 'blank:tab-fail')
     expect(
       await session.loadThread('th-fail', () => true, {
-        keepOpenChatUntilLoaded: true
-      })
+        keepOpenChatUntilLoaded: true,
+      }),
     ).toBe(false)
     expect(session.threadId.value).toBeNull()
     expect(conversation.activeBlankChatId).toBe('blank:tab-fail')
@@ -16311,8 +16596,8 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     session.newChat('new_chat_button', 'blank:tab-throw')
     expect(
       await session.loadThread('th-throw', () => true, {
-        keepOpenChatUntilLoaded: true
-      })
+        keepOpenChatUntilLoaded: true,
+      }),
     ).toBe(false)
     expect(session.threadId.value).toBeNull()
     expect(conversation.activeBlankChatId).toBe('blank:tab-throw')
@@ -16322,7 +16607,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
 
     session.newChat('new_chat_button', 'blank:tab-stale')
     const superseded = session.loadThread('th-stale', () => true, {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
     await vi.waitFor(() => expect(restored).toHaveBeenCalledTimes(3))
     expect(await session.loadThread('th-other')).toBe(true)
@@ -16344,7 +16629,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const { session, events, afterBackgroundRead } = openSession(
       serve({
         'th-cm': [cmWarm.answer, cmRecheck.answer],
-        'th-turn': [turnWarm.answer, turnRecheck.answer]
+        'th-turn': [turnWarm.answer, turnRecheck.answer],
       }),
       {
         postMessage: vi.fn(async () => {
@@ -16352,8 +16637,8 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
           return seq === 1
             ? { thread_id: 'th-cm', message_id: 'local-msg-1' }
             : { thread_id: 'th-turn', message_id: 'msg-turn-only' }
-        })
-      }
+        }),
+      },
     )
 
     await session.sendMessage(
@@ -16362,7 +16647,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       undefined,
       undefined,
       undefined,
-      'cm-only'
+      'cm-only',
     )
     events.emit(deltaIn('th-cm', 'local-msg-1', 'Local client reply'))
     events.emit(doneIn('th-cm', 'local-msg-1'))
@@ -16370,7 +16655,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     cmWarm.release([])
 
     await session.loadThread('th-cm', () => true, {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
     await afterBackgroundRead(() =>
       cmRecheck.release([
@@ -16381,7 +16666,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
           role: 'user',
           status: 'complete',
           turn_id: 'srv-turn-99',
-          content: { text: 'Via client id', client_message_id: 'cm-only' }
+          content: { text: 'Via client id', client_message_id: 'cm-only' },
         },
         {
           id: 'srv-asst-99',
@@ -16390,9 +16675,9 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
           role: 'assistant',
           status: 'complete',
           turn_id: 'srv-turn-99',
-          content: { text: 'Matched by client id' }
-        }
-      ])
+          content: { text: 'Matched by client id' },
+        },
+      ]),
     )
     expect(prompts(session)).toEqual(['Via client id'])
     expect(answerShown(session)).toBe('Matched by client id')
@@ -16405,7 +16690,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     turnWarm.release([])
 
     await session.loadThread('th-turn', () => true, {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
     await afterBackgroundRead(() =>
       turnRecheck.release([
@@ -16416,7 +16701,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
           role: 'user',
           status: 'complete',
           turn_id: 'msg-turn-only',
-          content: { text: 'Via turn id' }
+          content: { text: 'Via turn id' },
         },
         {
           id: 'msg-turn-only',
@@ -16425,9 +16710,9 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
           role: 'assistant',
           status: 'complete',
           turn_id: 'msg-turn-only',
-          content: { text: 'Matched by turn id' }
-        }
-      ])
+          content: { text: 'Matched by turn id' },
+        },
+      ]),
     )
     expect(prompts(session)).toEqual(['Via turn id'])
     expect(answerShown(session)).toBe('Matched by turn id')
@@ -16444,10 +16729,10 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
           ok(rowsOf('th-a', 'Initial A')),
           failedWithRemote.answer,
           retryAnswer.answer,
-          plainFail.answer
+          plainFail.answer,
         ],
-        'th-b': [ok(rowsOf('th-b', 'B'))]
-      })
+        'th-b': [ok(rowsOf('th-b', 'B'))],
+      }),
     )
 
     await session.loadThread('th-a')
@@ -16457,14 +16742,14 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     events.emit(doneIn('th-a', 'remote-msg-1'))
     failedWithRemote.fail(new AgentApiError('temporary failure', 503, null))
     await vi.waitFor(() =>
-      expect(fetchesExcludingPolls(getMessages, 'th-a')).toBe(3)
+      expect(fetchesExcludingPolls(getMessages, 'th-a')).toBe(3),
     )
     await afterBackgroundRead(() =>
       retryAnswer.release([
         ...rowsOf('th-a', 'Initial A'),
         {
           ...historyRow(3, 'user', 'remote-msg-1', 'Remote prompt', 'u-rem-1'),
-          thread_id: 'th-a'
+          thread_id: 'th-a',
         },
         {
           ...historyRow(
@@ -16472,11 +16757,11 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
             'assistant',
             'remote-msg-1',
             'Remote reply',
-            'remote-msg-1'
+            'remote-msg-1',
           ),
-          thread_id: 'th-a'
-        }
-      ])
+          thread_id: 'th-a',
+        },
+      ]),
     )
     expect(prompts(session)).toEqual(['Prompt in th-a', 'Remote prompt'])
     expect(answerShown(session)).toBe('Initial ARemote reply')
@@ -16484,7 +16769,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     await session.loadThread('th-b')
     await session.loadThread('th-a')
     await afterBackgroundRead(() =>
-      plainFail.fail(new AgentApiError('quiet error', 503, null))
+      plainFail.fail(new AgentApiError('quiet error', 503, null)),
     )
     expect(fetchesExcludingPolls(getMessages, 'th-a')).toBe(4)
     expect(session.notices.value).toEqual([])
@@ -16500,17 +16785,17 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         () =>
           new Promise<boolean>((resolve) => {
             resolveRestore = resolve
-          })
+          }),
       )
     const fallbackGet = held()
     const { session, events } = openSession(
       serve({
-        'th-a': [ok(rowsOf('th-a', 'Cached A')), fallbackGet.answer]
+        'th-a': [ok(rowsOf('th-a', 'Cached A')), fallbackGet.answer],
       }),
       {},
       {
-        workflow: { current: () => undefined, adopted: vi.fn(), restored }
-      }
+        workflow: { current: () => undefined, adopted: vi.fn(), restored },
+      },
     )
     events.status(true)
     const conversation = useAgentConversationStore()
@@ -16519,7 +16804,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     session.newChat('new_chat_button', 'blank:tab-a')
 
     const reopening = session.loadThread('th-a', () => true, {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
     events.status(false)
     events.status(true)
@@ -16545,15 +16830,15 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       serve({
         'th-prev': [ok(rowsOf('th-prev', 'Previous reply'))],
         'th-fail': [ok(rowsOf('th-fail', 'Failed reply'))],
-        'th-reject': [ok(rowsOf('th-reject', 'Rejected reply'))]
+        'th-reject': [ok(rowsOf('th-reject', 'Rejected reply'))],
       }),
       {},
       {
         onThreadActivated: (id) => {
           activeThreadId = id
         },
-        workflow: { current: () => undefined, adopted: vi.fn(), restored }
-      }
+        workflow: { current: () => undefined, adopted: vi.fn(), restored },
+      },
     )
     const conversation = useAgentConversationStore()
 
@@ -16566,7 +16851,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     expect(conversation.isKnownChat('th-fail')).toBe(false)
     expect(activeThreadId).toBe('th-prev')
     expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-      'th-prev'
+      'th-prev',
     )
 
     expect(await session.loadThread('th-reject')).toBe(false)
@@ -16575,7 +16860,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     expect(conversation.isKnownChat('th-reject')).toBe(false)
     expect(activeThreadId).toBe('th-prev')
     expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-      'th-prev'
+      'th-prev',
     )
     session.stop()
   })
@@ -16585,8 +16870,8 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const { session, events, getMessages, afterBackgroundRead } = openSession(
       serve({
         'th-multi': [finalRecheck.answer],
-        'th-other': [ok(rowsOf('th-other', 'Other'))]
-      })
+        'th-other': [ok(rowsOf('th-other', 'Other'))],
+      }),
     )
     const conversation = useAgentConversationStore()
     const turn1 = toTurnId('msg-m1')
@@ -16599,7 +16884,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       threadId: 'th-multi',
       turnId: turn1,
       createdHere: true,
-      text: 'First'
+      text: 'First',
     })
     conversation.stashActiveTurn()
 
@@ -16609,13 +16894,13 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       threadId: 'th-multi',
       turnId: turn2,
       createdHere: false,
-      text: 'Second'
+      text: 'Second',
     })
     conversation.stashActiveTurn()
 
     await session.loadThread('th-other')
     await session.loadThread('th-multi', () => true, {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
     expect(fetchesExcludingPolls(getMessages, 'th-multi')).toBe(0)
 
@@ -16629,21 +16914,21 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       finalRecheck.release([
         {
           ...historyRow(1, 'user', 'msg-m1', 'First', 'u-m1'),
-          thread_id: 'th-multi'
+          thread_id: 'th-multi',
         },
         {
           ...historyRow(2, 'assistant', 'msg-m1', 'Settled 1', 'msg-m1'),
-          thread_id: 'th-multi'
+          thread_id: 'th-multi',
         },
         {
           ...historyRow(3, 'user', 'msg-m2', 'Second', 'u-m2'),
-          thread_id: 'th-multi'
+          thread_id: 'th-multi',
         },
         {
           ...historyRow(4, 'assistant', 'msg-m2', 'Settled 2', 'msg-m2'),
-          thread_id: 'th-multi'
-        }
-      ])
+          thread_id: 'th-multi',
+        },
+      ]),
     )
     expect(answerShown(session)).toBe('Settled 1Settled 2')
     session.stop()
@@ -16655,8 +16940,8 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const { session, events, afterBackgroundRead } = openSession(
       serve({
         'th-1': [warm.answer, recheck.answer],
-        'th-2': [ok(rowsOf('th-2', 'Other'))]
-      })
+        'th-2': [ok(rowsOf('th-2', 'Other'))],
+      }),
     )
     const conversation = useAgentConversationStore()
 
@@ -16687,16 +16972,16 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         'th-1': [
           ok(rowsOf('th-1', 'Older reply')),
           ok(rowsOf('th-1', 'Older reply')),
-          recheckAfterReturn.answer
+          recheckAfterReturn.answer,
         ],
-        'th-2': [ok(rowsOf('th-2', 'B reply')), ok(rowsOf('th-2', 'B reply'))]
+        'th-2': [ok(rowsOf('th-2', 'B reply')), ok(rowsOf('th-2', 'B reply'))],
       }),
       {
         postMessage: vi.fn(async () => ({
           thread_id: 'th-1',
-          message_id: 'msg-live'
-        }))
-      }
+          message_id: 'msg-live',
+        })),
+      },
     )
     events.status(true)
 
@@ -16712,12 +16997,12 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     await session.loadThread('th-1')
     expect(session.isStreaming.value).toBe(true)
     expect(
-      useAgentConversationStore().isKnownChatSettledFromServer('th-1')
+      useAgentConversationStore().isKnownChatSettledFromServer('th-1'),
     ).toBe(false)
     events.emit(delta('msg-live', ' finished'))
     events.emit(done('msg-live'))
     expect(
-      useAgentConversationStore().isKnownChatSettledFromServer('th-1')
+      useAgentConversationStore().isKnownChatSettledFromServer('th-1'),
     ).toBe(false)
 
     await session.loadThread('th-2')
@@ -16729,7 +17014,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     await back
     expect(fetchesExcludingPolls(getMessages, 'th-1')).toBe(3)
     await afterBackgroundRead(() =>
-      recheckAfterReturn.release(rowsOf('th-1', 'Older reply'))
+      recheckAfterReturn.release(rowsOf('th-1', 'Older reply')),
     )
     session.stop()
 
@@ -16742,7 +17027,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
             ...rowsOf('th-3', 'Initial'),
             {
               ...historyRow(3, 'user', 'msg-done', 'Done prompt', 'u-done'),
-              thread_id: 'th-3'
+              thread_id: 'th-3',
             },
             {
               ...historyRow(
@@ -16750,21 +17035,21 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
                 'assistant',
                 'msg-done',
                 'Server done',
-                'msg-done'
+                'msg-done',
               ),
               thread_id: 'th-3',
-              status: 'complete'
-            }
-          ])
+              status: 'complete',
+            },
+          ]),
         ],
-        'th-4': [ok(rowsOf('th-4', 'Other'))]
+        'th-4': [ok(rowsOf('th-4', 'Other'))],
       }),
       {
         postMessage: vi.fn(async () => ({
           thread_id: 'th-3',
-          message_id: 'msg-done'
-        }))
-      }
+          message_id: 'msg-done',
+        })),
+      },
     )
     settled.events.status(true)
     await settled.session.loadThread('th-3')
@@ -16774,7 +17059,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     settled.events.status(true)
     await settled.session.loadThread('th-3')
     expect(
-      useAgentConversationStore().isKnownChatSettledFromServer('th-3')
+      useAgentConversationStore().isKnownChatSettledFromServer('th-3'),
     ).toBe(true)
     settled.session.stop()
   })
@@ -16784,8 +17069,8 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const { session, events, afterBackgroundRead } = openSession(
       serve({
         'th-a': [ok(rowsOf('th-a', 'Cached A')), outdated404.answer],
-        'th-b': [ok(rowsOf('th-b', 'Cached B'))]
-      })
+        'th-b': [ok(rowsOf('th-b', 'Cached B'))],
+      }),
     )
     const conversation = useAgentConversationStore()
 
@@ -16795,7 +17080,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
 
     events.emit(doneIn('th-a', 'remote-msg-before-delete'))
     await afterBackgroundRead(() =>
-      outdated404.fail(new AgentApiError('not found', 404, null))
+      outdated404.fail(new AgentApiError('not found', 404, null)),
     )
 
     expect(session.threadId.value).toBeNull()
@@ -16816,18 +17101,18 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         () =>
           new Promise<boolean>((resolve) => {
             resolveRestore = resolve
-          })
+          }),
       )
     const fallbackGet = held()
     const { session, events } = openSession(
       serve({
         'th-a': [ok(rowsOf('th-a', 'Answer A'))],
-        'th-b': [ok(rowsOf('th-b', 'Answer B')), fallbackGet.answer]
+        'th-b': [ok(rowsOf('th-b', 'Answer B')), fallbackGet.answer],
       }),
       {},
       {
-        workflow: { current: () => undefined, adopted: vi.fn(), restored }
-      }
+        workflow: { current: () => undefined, adopted: vi.fn(), restored },
+      },
     )
     events.status(true)
     const conversation = useAgentConversationStore()
@@ -16847,7 +17132,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     expect(session.threadId.value).toBeNull()
     expect(prompts(session)).toEqual([])
     expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-      'th-a'
+      'th-a',
     )
     session.stop()
   })
@@ -16855,19 +17140,19 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
   it('forwards modelSelection on postMessage and omits it when Default returns undefined', async () => {
     let selectedModel: { model_id: string; option_id: string } | undefined = {
       model_id: 'deepseek-v4.1-flash-v1',
-      option_id: 'fast'
+      option_id: 'fast',
     }
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
       thread_id: 'th-1',
       message_id: 'msg-1',
-      workflow_id: 'wf-1'
+      workflow_id: 'wf-1',
     }))
     const rest = fakeRest({ postMessage })
     const { source } = fakeEvents()
     const session = useAgentSession({
       rest,
       events: source,
-      modelSelection: () => selectedModel
+      modelSelection: () => selectedModel,
     })
 
     await session.sendMessage('run fast')
@@ -16875,8 +17160,8 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       content: 'run fast',
       modelSelection: {
         model_id: 'deepseek-v4.1-flash-v1',
-        option_id: 'fast'
-      }
+        option_id: 'fast',
+      },
     })
 
     selectedModel = undefined
@@ -16891,20 +17176,20 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       () =>
         new Promise<void>((resolve) => {
           resolveRefresh = resolve
-        })
+        }),
     )
     const postMessage = vi
       .fn<AgentRestClient['postMessage']>()
       .mockRejectedValueOnce(
         new AgentApiError('the requested model is not available', 422, {
           code: 'model_unavailable',
-          error: 'the requested model is not available'
-        })
+          error: 'the requested model is not available',
+        }),
       )
       .mockResolvedValueOnce({
         thread_id: 'th-1',
         message_id: 'msg-1',
-        workflow_id: 'wf-1'
+        workflow_id: 'wf-1',
       })
     const rest = fakeRest({ postMessage })
     const { source } = fakeEvents()
@@ -16914,9 +17199,9 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       workspaceId: () => 'ws-1',
       modelSelection: () => ({
         model_id: 'deepseek-v4.1-flash-v1',
-        option_id: 'fast'
+        option_id: 'fast',
       }),
-      onModelUnavailable
+      onModelUnavailable,
     })
 
     const sending = session.sendMessage('try removed model')
@@ -16926,8 +17211,8 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       content: 'try removed model',
       modelSelection: {
         model_id: 'deepseek-v4.1-flash-v1',
-        option_id: 'fast'
-      }
+        option_id: 'fast',
+      },
     })
 
     resolveRefresh()
@@ -16937,17 +17222,17 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       workspaceId: 'ws-1',
       modelSelection: {
         model_id: 'deepseek-v4.1-flash-v1',
-        option_id: 'fast'
-      }
+        option_id: 'fast',
+      },
     })
     expect(postMessage).toHaveBeenCalledTimes(2)
     expect(postMessage.mock.calls[1]?.[1]).toMatchObject({
-      content: 'try removed model'
+      content: 'try removed model',
     })
     expect(postMessage.mock.calls[1]?.[1]).not.toHaveProperty('modelSelection')
     expect(session.entries.value[0]).toMatchObject({
       role: 'user',
-      text: 'try removed model'
+      text: 'try removed model',
     })
     expect(session.entries.value[0]).not.toHaveProperty('pending.failure')
     session.stop()
@@ -16960,14 +17245,14 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       .mockRejectedValueOnce(
         new AgentApiError('the requested model is not available', 422, {
           code: 'model_unavailable',
-          error: 'the requested model is not available'
-        })
+          error: 'the requested model is not available',
+        }),
       )
       .mockRejectedValueOnce(
         new AgentApiError('default model temporarily unavailable', 422, {
           code: 'model_unavailable',
-          error: 'default model temporarily unavailable'
-        })
+          error: 'default model temporarily unavailable',
+        }),
       )
     const rest = fakeRest({ postMessage })
     const { source } = fakeEvents()
@@ -16977,9 +17262,9 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       workspaceId: () => 'ws-1',
       modelSelection: () => ({
         model_id: 'deepseek-v4.1-flash-v1',
-        option_id: 'fast'
+        option_id: 'fast',
       }),
-      onModelUnavailable
+      onModelUnavailable,
     })
 
     expect(await session.sendMessage('try removed model')).toBe(false)
@@ -16994,10 +17279,10 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
           status: 'failed',
           failure: {
             kind: 'request',
-            message: `${enMessages.agent.sendFailed}: default model temporarily unavailable`
-          }
-        }
-      }
+            message: `${enMessages.agent.sendFailed}: default model temporarily unavailable`,
+          },
+        },
+      },
     ])
     session.stop()
   })
@@ -17012,8 +17297,8 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       .mockRejectedValueOnce(
         new AgentApiError('the requested model is not available', 422, {
           code: 'model_unavailable',
-          error: 'the requested model is not available'
-        })
+          error: 'the requested model is not available',
+        }),
       )
     const rest = fakeRest({ postMessage })
     const { source } = fakeEvents()
@@ -17023,9 +17308,9 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       workspaceId: () => activeWorkspace,
       modelSelection: () => ({
         model_id: 'deepseek-v4.1-flash-v1',
-        option_id: 'fast'
+        option_id: 'fast',
       }),
-      onModelUnavailable
+      onModelUnavailable,
     })
 
     expect(await session.sendMessage('switch workspace mid-retry')).toBe(false)
@@ -17041,8 +17326,8 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       .mockRejectedValueOnce(
         new AgentApiError('default model temporarily unavailable', 422, {
           code: 'model_unavailable',
-          error: 'default model temporarily unavailable'
-        })
+          error: 'default model temporarily unavailable',
+        }),
       )
     const rest = fakeRest({ postMessage })
     const { source } = fakeEvents()
@@ -17051,14 +17336,14 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       events: source,
       workspaceId: () => 'ws-1',
       modelSelection: () => undefined,
-      onModelUnavailable
+      onModelUnavailable,
     })
 
     expect(await session.sendMessage('send with default')).toBe(false)
     expect(onModelUnavailable).toHaveBeenCalledExactlyOnceWith({
       threadId: null,
       workspaceId: 'ws-1',
-      modelSelection: undefined
+      modelSelection: undefined,
     })
     expect(postMessage).toHaveBeenCalledTimes(1)
     expect(postMessage.mock.calls[0]?.[1]).not.toHaveProperty('modelSelection')
@@ -17070,10 +17355,10 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
           status: 'failed',
           failure: {
             kind: 'request',
-            message: `${enMessages.agent.sendFailed}: default model temporarily unavailable`
-          }
-        }
-      }
+            message: `${enMessages.agent.sendFailed}: default model temporarily unavailable`,
+          },
+        },
+      },
     ])
     session.stop()
   })
@@ -17081,19 +17366,19 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
   it('captures modelSelection before awaiting prepareWorkflow so switching selection mid-prepare does not leak onto the send', async () => {
     let selectedModel: { model_id: string; option_id: string } | undefined = {
       model_id: 'deepseek-v4.1-flash-v1',
-      option_id: 'fast'
+      option_id: 'fast',
     }
     let resolvePrepare!: () => void
     const prepare = vi.fn(
       () =>
         new Promise<void>((resolve) => {
           resolvePrepare = resolve
-        })
+        }),
     )
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
       thread_id: 'th-1',
       message_id: 'msg-1',
-      workflow_id: 'wf-1'
+      workflow_id: 'wf-1',
     }))
     const rest = fakeRest({ postMessage })
     const { source } = fakeEvents()
@@ -17104,8 +17389,8 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       workflow: {
         current: () => undefined,
         adopted: vi.fn(),
-        prepare
-      }
+        prepare,
+      },
     })
 
     const sending = session.sendMessage('captured before prepare')
@@ -17113,7 +17398,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
 
     selectedModel = {
       model_id: 'sonnet-5-5-v1',
-      option_id: 'sonnet-5-5'
+      option_id: 'sonnet-5-5',
     }
     resolvePrepare()
     await sending
@@ -17122,8 +17407,8 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
       content: 'captured before prepare',
       modelSelection: {
         model_id: 'deepseek-v4.1-flash-v1',
-        option_id: 'fast'
-      }
+        option_id: 'fast',
+      },
     })
     session.stop()
   })
@@ -17132,7 +17417,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
 describe('useAgentSession onTurnDispatched', () => {
   it('passes the canvas draft carried on the request', async () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>(
-      () => new Promise<AgentTurnAccepted>(() => {})
+      () => new Promise<AgentTurnAccepted>(() => {}),
     )
     const onTurnDispatched = vi.fn()
     const content = { id: 'wf-42', nodes: [{ id: 1 }, { id: 2 }] }
@@ -17143,8 +17428,8 @@ describe('useAgentSession onTurnDispatched', () => {
       workflow: {
         current: () => ({ id: 'wf-42', tabPath: 'workflows/current.json' }),
         adopted: vi.fn(),
-        draft: () => ({ content })
-      }
+        draft: () => ({ content }),
+      },
     })
     session.start()
 
@@ -17154,17 +17439,17 @@ describe('useAgentSession onTurnDispatched', () => {
       undefined,
       undefined,
       undefined,
-      'cm-draft'
+      'cm-draft',
     )
     await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
 
     expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
-      draft: { content }
+      draft: { content },
     })
     expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith(
       'cm-draft',
       'wf-42',
-      { content }
+      { content },
     )
     session.stop()
   })
@@ -17175,7 +17460,7 @@ describe('useAgentSession onTurnDispatched', () => {
       () =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvePost = resolve
-        })
+        }),
     )
     const onTurnDispatched = vi.fn()
     const session = useAgentSession({
@@ -17184,8 +17469,8 @@ describe('useAgentSession onTurnDispatched', () => {
       onTurnDispatched,
       workflow: {
         current: () => ({ id: 'wf-42', tabPath: 'workflows/current.json' }),
-        adopted: vi.fn()
-      }
+        adopted: vi.fn(),
+      },
     })
     session.start()
 
@@ -17195,24 +17480,24 @@ describe('useAgentSession onTurnDispatched', () => {
       undefined,
       undefined,
       undefined,
-      'cm-bound'
+      'cm-bound',
     )
     await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
 
     expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
       workflowId: 'wf-42',
-      clientMessageId: 'cm-bound'
+      clientMessageId: 'cm-bound',
     })
     expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith(
       'cm-bound',
       'wf-42',
-      undefined
+      undefined,
     )
 
     resolvePost({
       thread_id: 'th-1',
       message_id: 'm-1',
-      workflow_id: 'wf-42'
+      workflow_id: 'wf-42',
     })
     expect(await sending).toBe(true)
     expect(onTurnDispatched).toHaveBeenCalledTimes(1)
@@ -17230,11 +17515,11 @@ describe('useAgentSession onTurnDispatched', () => {
       workflow: {
         current: () => ({
           tabPath: 'workflows/current.json',
-          canMint: false
+          canMint: false,
         }),
         adopted: vi.fn(),
-        prepare: () => new Promise<boolean>(() => {})
-      }
+        prepare: () => new Promise<boolean>(() => {}),
+      },
     })
     session.start()
 
@@ -17244,7 +17529,7 @@ describe('useAgentSession onTurnDispatched', () => {
       undefined,
       undefined,
       undefined,
-      'cm-timeout'
+      'cm-timeout',
     )
     await vi.advanceTimersByTimeAsync(3000)
 
@@ -17262,7 +17547,7 @@ describe('useAgentSession onTurnDispatched', () => {
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
       thread_id: 'th-1',
       message_id: 'm-1',
-      workflow_id: 'wf-minted'
+      workflow_id: 'wf-minted',
     }))
     const onTurnDispatched = vi.fn()
     const session = useAgentSession({
@@ -17273,10 +17558,10 @@ describe('useAgentSession onTurnDispatched', () => {
         current: () => ({
           id: resolvedId,
           tabPath: 'workflows/scratch.json',
-          canMint: true
+          canMint: true,
         }),
-        adopted
-      }
+        adopted,
+      },
     })
     session.start()
 
@@ -17287,8 +17572,8 @@ describe('useAgentSession onTurnDispatched', () => {
         undefined,
         undefined,
         undefined,
-        'cm-mint'
-      )
+        'cm-mint',
+      ),
     ).toBe(true)
 
     expect(postMessage.mock.calls[0]?.[1].workflowId).toBeUndefined()
@@ -17296,7 +17581,7 @@ describe('useAgentSession onTurnDispatched', () => {
     expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith(
       'cm-mint',
       null,
-      undefined
+      undefined,
     )
     session.stop()
   })
@@ -17308,7 +17593,7 @@ describe('useAgentSession onTurnDispatched', () => {
     })
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => {
       throw new AgentApiError('forbidden', 403, {
-        error: 'workflow not found or access denied'
+        error: 'workflow not found or access denied',
       })
     })
     const onTurnDispatched = vi.fn()
@@ -17319,11 +17604,11 @@ describe('useAgentSession onTurnDispatched', () => {
       workflow: {
         current: () => ({
           id: resolvedId,
-          tabPath: 'workflows/current.json'
+          tabPath: 'workflows/current.json',
         }),
         adopted: vi.fn(),
-        disowned
-      }
+        disowned,
+      },
     })
     session.start()
 
@@ -17334,15 +17619,15 @@ describe('useAgentSession onTurnDispatched', () => {
         undefined,
         undefined,
         undefined,
-        'cm-403'
-      )
+        'cm-403',
+      ),
     ).toBe(false)
 
     expect(disowned).toHaveBeenCalledExactlyOnceWith('wf-42')
     expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith(
       'cm-403',
       'wf-42',
-      undefined
+      undefined,
     )
     session.stop()
   })
@@ -17354,11 +17639,11 @@ describe('useAgentSession onTurnDispatched', () => {
       workflow: (): NonNullable<AgentSessionDeps['workflow']> => ({
         current: () => ({
           tabPath: 'workflows/current.json',
-          canMint: false
+          canMint: false,
         }),
         ambiguousTarget: () => true,
-        adopted: vi.fn()
-      })
+        adopted: vi.fn(),
+      }),
     },
     {
       name: 'lacksCanvasForRemint',
@@ -17367,20 +17652,20 @@ describe('useAgentSession onTurnDispatched', () => {
       workflow: (): NonNullable<AgentSessionDeps['workflow']> => ({
         current: () => ({
           tabPath: 'workflows/scratch.json',
-          canMint: true
+          canMint: true,
         }),
         draft: () => undefined,
-        adopted: vi.fn()
-      })
+        adopted: vi.fn(),
+      }),
     },
     {
       name: 'resolveOriginContext unavailable',
       targetTabPath: 'workflows/missing.json',
       workflow: (): NonNullable<AgentSessionDeps['workflow']> => ({
         current: () => undefined,
-        adopted: vi.fn()
-      })
-    }
+        adopted: vi.fn(),
+      }),
+    },
   ])(
     'does not fire when refused before POST ($name)',
     async ({ targetTabPath, boundWorkflowId, workflow }) => {
@@ -17390,7 +17675,7 @@ describe('useAgentSession onTurnDispatched', () => {
         rest: fakeRest({ postMessage }),
         events: fakeEvents().source,
         onTurnDispatched,
-        workflow: workflow()
+        workflow: workflow(),
       })
       session.start()
       if (boundWorkflowId !== undefined) session.bindWorkflow(boundWorkflowId)
@@ -17404,14 +17689,14 @@ describe('useAgentSession onTurnDispatched', () => {
           undefined,
           'cm-refused',
           undefined,
-          targetTabPath
-        )
+          targetTabPath,
+        ),
       ).toBe(false)
 
       expect(postMessage).not.toHaveBeenCalled()
       expect(onTurnDispatched).not.toHaveBeenCalled()
       session.stop()
-    }
+    },
   )
 
   it('does not fire when the originating tab closes during prepare', async () => {
@@ -17433,8 +17718,8 @@ describe('useAgentSession onTurnDispatched', () => {
         prepare: () =>
           new Promise<void>((resolve) => {
             resolvePrepare = resolve
-          })
-      }
+          }),
+      },
     })
     session.start()
 
@@ -17444,7 +17729,7 @@ describe('useAgentSession onTurnDispatched', () => {
       undefined,
       undefined,
       undefined,
-      'cm-closed'
+      'cm-closed',
     )
     await vi.waitFor(() => expect(resolvePrepare).toBeTypeOf('function'))
     tabPresent = false
@@ -17462,7 +17747,7 @@ describe('useAgentSession onTurnDispatched', () => {
       () =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvePost = resolve
-        })
+        }),
     )
     const onTurnDispatched = vi.fn()
     const session = useAgentSession({
@@ -17471,8 +17756,8 @@ describe('useAgentSession onTurnDispatched', () => {
       onTurnDispatched,
       workflow: {
         current: () => ({ id: 'wf-42', tabPath: 'workflows/current.json' }),
-        adopted: vi.fn()
-      }
+        adopted: vi.fn(),
+      },
     })
     session.start()
 
@@ -17482,7 +17767,7 @@ describe('useAgentSession onTurnDispatched', () => {
       undefined,
       undefined,
       undefined,
-      'cm-first'
+      'cm-first',
     )
     await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
 
@@ -17492,7 +17777,7 @@ describe('useAgentSession onTurnDispatched', () => {
       undefined,
       undefined,
       undefined,
-      'cm-busy'
+      'cm-busy',
     )
 
     expect(second).toBe(false)
@@ -17500,13 +17785,13 @@ describe('useAgentSession onTurnDispatched', () => {
     expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith(
       'cm-first',
       'wf-42',
-      undefined
+      undefined,
     )
 
     resolvePost({
       thread_id: 'th-1',
       message_id: 'm-1',
-      workflow_id: 'wf-42'
+      workflow_id: 'wf-42',
     })
     expect(await first).toBe(true)
     session.stop()
@@ -17523,8 +17808,8 @@ describe('useAgentSession discardThread', () => {
         {
           ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
           content: {},
-          status: 'streaming'
-        }
+          status: 'streaming',
+        },
       ])
       .mockImplementationOnce((threadId, options) => {
         recoverySignal = options?.signal
@@ -17535,7 +17820,7 @@ describe('useAgentSession discardThread', () => {
     const { source } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ getMessages }),
-      events: source
+      events: source,
     })
     session.start()
     await vi.waitFor(() => expect(getMessages).toHaveBeenCalledTimes(2))
@@ -17561,20 +17846,20 @@ describe('useAgentSession discardThread', () => {
       name: 'marked deleted in history',
       markDeleted: (
         deleted: Set<string>,
-        _session: ReturnType<typeof useAgentSession>
+        _session: ReturnType<typeof useAgentSession>,
       ) => {
         deleted.add('th-follow')
-      }
+      },
     },
     {
       name: 'discarded via discardThread',
       markDeleted: (
         _deleted: Set<string>,
-        session: ReturnType<typeof useAgentSession>
+        session: ReturnType<typeof useAgentSession>,
       ) => {
         session.discardThread('th-follow')
-      }
-    }
+      },
+    },
   ])(
     'refuses to activate or hydrate a pending workflow-follow load when the chat is $name before GET finishes',
     async ({ markDeleted }) => {
@@ -17583,7 +17868,7 @@ describe('useAgentSession discardThread', () => {
         () =>
           new Promise<AgentMessages>((resolve) => {
             resolveMessages = resolve
-          })
+          }),
       )
       const deleted = new Set<string>()
       const onThreadActivated = vi.fn()
@@ -17592,13 +17877,13 @@ describe('useAgentSession discardThread', () => {
         rest: fakeRest({ getMessages }),
         events: fakeEvents().source,
         isDeletedThread: (id) => deleted.has(id),
-        onThreadActivated
+        onThreadActivated,
       })
       session.start()
       onThreadActivated.mockClear()
 
       const loading = session.loadThread('th-follow', () => true, {
-        keepOpenChatUntilLoaded: true
+        keepOpenChatUntilLoaded: true,
       })
       await vi.waitFor(() => expect(getMessages).toHaveBeenCalledOnce())
       expect(conversation.threadId).toBeNull()
@@ -17607,7 +17892,7 @@ describe('useAgentSession discardThread', () => {
 
       resolveMessages([
         historyRow(1, 'user', 'turn-1', 'Deleted chat prompt'),
-        historyRow(2, 'assistant', 'turn-1', 'Deleted chat reply', 'msg-1')
+        historyRow(2, 'assistant', 'turn-1', 'Deleted chat reply', 'msg-1'),
       ])
 
       expect(await loading).toBe(false)
@@ -17615,10 +17900,10 @@ describe('useAgentSession discardThread', () => {
       expect(conversation.messages).toEqual([])
       expect(onThreadActivated).not.toHaveBeenCalled()
       expect(
-        localStorage.getItem(StorageKeys.agentThread('personal'))
+        localStorage.getItem(StorageKeys.agentThread('personal')),
       ).toBeNull()
       session.stop()
-    }
+    },
   )
 
   it('passes ack.thread_id on background workflow adoption and attributes reportWorkflowBound without clobbering the foreground thread', async () => {
@@ -17627,10 +17912,10 @@ describe('useAgentSession discardThread', () => {
       () =>
         new Promise<AgentTurnAccepted>((resolve) => {
           resolvePost = resolve
-        })
+        }),
     )
     const getMessages = vi.fn<AgentRestClient['getMessages']>(async () => [
-      historyRow(1, 'user', 'turn-fg', 'Foreground prompt', undefined, 'wf-fg')
+      historyRow(1, 'user', 'turn-fg', 'Foreground prompt', undefined, 'wf-fg'),
     ])
     const adopted = vi.fn()
     const session = useAgentSession({
@@ -17638,8 +17923,8 @@ describe('useAgentSession discardThread', () => {
       events: fakeEvents().source,
       workflow: {
         current: () => ({ id: 'wf-bg', tabPath: 'workflows/bg.json' }),
-        adopted
-      }
+        adopted,
+      },
     })
     session.start()
 
@@ -17650,7 +17935,7 @@ describe('useAgentSession discardThread', () => {
     expect(useAgentConversationStore().threadId).toBe('th-fg')
 
     const trackWorkflowBound = vi.mocked(
-      telemetryProvider.trackAgentWorkflowBound
+      telemetryProvider.trackAgentWorkflowBound,
     )
     trackWorkflowBound.mockClear()
 
@@ -17659,14 +17944,14 @@ describe('useAgentSession discardThread', () => {
       thread_id: 'th-fg',
       workflow_id: 'wf-fg',
       prev_workflow_id: null,
-      bind_source: 'restored'
+      bind_source: 'restored',
     })
     trackWorkflowBound.mockClear()
 
     resolvePost({
       thread_id: 'th-bg',
       message_id: 'msg-bg',
-      workflow_id: 'wf-bg'
+      workflow_id: 'wf-bg',
     })
     await sendPromise
 
@@ -17675,7 +17960,7 @@ describe('useAgentSession discardThread', () => {
       expect.objectContaining({ id: 'wf-bg', tabPath: 'workflows/bg.json' }),
       null,
       'th-bg',
-      expect.any(String)
+      expect.any(String),
     )
 
     session.reportWorkflowBound('wf-bg', null, 'active_tab', 'th-bg')
@@ -17683,7 +17968,7 @@ describe('useAgentSession discardThread', () => {
       thread_id: 'th-bg',
       workflow_id: 'wf-bg',
       prev_workflow_id: null,
-      bind_source: 'active_tab'
+      bind_source: 'active_tab',
     })
 
     trackWorkflowBound.mockClear()
@@ -17705,7 +17990,7 @@ describe('an approval ask that lands after the panel dropped its turn', () => {
     const assistant: AgentMessages[number] = {
       ...historyRow(2, 'assistant', 'turn-x', '', 'msg-1'),
       content: {},
-      status: 'streaming'
+      status: 'streaming',
     }
     if (withAsk)
       assistant.pending_ask = {
@@ -17716,11 +18001,11 @@ describe('an approval ask that lands after the panel dropped its turn', () => {
         prompt: 'Run it?',
         options: [
           { id: 'run', label: 'Run' },
-          { id: 'cancel', label: 'Cancel' }
+          { id: 'cancel', label: 'Cancel' },
         ],
         min_selections: 1,
         max_selections: 1,
-        allow_other: false
+        allow_other: false,
       }
     return [historyRow(1, 'user', 'turn-x', 'go'), assistant]
   }
@@ -17744,7 +18029,7 @@ describe('an approval ask that lands after the panel dropped its turn', () => {
 
   it.for([
     { saved: 'already names the ask', withAsk: true },
-    { saved: 'predates the ask', withAsk: false }
+    { saved: 'predates the ask', withAsk: false },
   ])(
     'shows one answerable card when the reply being loaded $saved',
     async ({ withAsk }) => {
@@ -17753,7 +18038,7 @@ describe('an approval ask that lands after the panel dropped its turn', () => {
         () =>
           new Promise<AgentMessages>((resolve) => {
             release = resolve
-          })
+          }),
       )
       const { events, session } = await remountPanel(fakeRest({ getMessages }))
       await vi.waitFor(() => expect(getMessages).toHaveBeenCalledOnce())
@@ -17763,7 +18048,7 @@ describe('an approval ask that lands after the panel dropped its turn', () => {
 
       await vi.waitFor(() => expect(approvalCards()).toHaveLength(1))
       session.stop()
-    }
+    },
   )
 
   it('restores a lost ask when its chat is reopened, then takes a follow-up', async () => {
@@ -17772,8 +18057,8 @@ describe('an approval ask that lands after the panel dropped its turn', () => {
       getMessages: vi.fn(async () => (parked ? askRows(true) : [])),
       answerAsk: vi.fn(async (): Promise<AgentAnswerAccepted> => ({
         status: 'answered',
-        selected: ['run']
-      }))
+        selected: ['run'],
+      })),
     })
     const events = fakeEvents()
     const first = useAgentSession({ rest, events: events.source })
@@ -17791,8 +18076,8 @@ describe('an approval ask that lands after the panel dropped its turn', () => {
       expect.any(Error),
       expect.objectContaining({
         errorType: 'failure_delivering_agent_approval_ask',
-        tags: expect.objectContaining({ departed_by: 'panel-teardown' })
-      })
+        tags: expect.objectContaining({ departed_by: 'panel-teardown' }),
+      }),
     )
 
     await session.loadThread('th-1')
@@ -17800,13 +18085,13 @@ describe('an approval ask that lands after the panel dropped its turn', () => {
     useAgentConversationStore().recordApprovalShown(
       'turn-1:call-1',
       'msg-1',
-      Date.now()
+      Date.now(),
     )
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
-        errorType: 'agent_undeliverable_approval_ask_shown'
-      })
+        errorType: 'agent_undeliverable_approval_ask_shown',
+      }),
     )
     await session.answerAsk('turn-1:call-1', { selected: ['run'] })
     events.emit(askResolved('msg-1'))
@@ -17830,7 +18115,7 @@ describe('useAgentSession send across a local agent restart', () => {
 
   async function sessionInThread(
     overrides: Partial<AgentRestClient> = {},
-    workspaceId?: () => string
+    workspaceId?: () => string,
   ): Promise<{
     session: ReturnType<typeof useAgentSession>
     status: (live: boolean) => void
@@ -17839,7 +18124,7 @@ describe('useAgentSession send across a local agent restart', () => {
     const session = useAgentSession({
       rest: fakeRest(overrides),
       events: source,
-      workspaceId
+      workspaceId,
     })
     session.start()
     status(true)
@@ -17855,7 +18140,7 @@ describe('useAgentSession send across a local agent restart', () => {
       undefined,
       undefined,
       undefined,
-      'cm-restart'
+      'cm-restart',
     )
 
   it('waits to post until the socket reconnects', async () => {
@@ -17875,7 +18160,7 @@ describe('useAgentSession send across a local agent restart', () => {
     expect(postMessage).toHaveBeenCalledTimes(2)
     expect(postMessage).toHaveBeenLastCalledWith(
       'th-1',
-      expect.objectContaining({ clientMessageId: 'cm-restart' })
+      expect.objectContaining({ clientMessageId: 'cm-restart' }),
     )
     expect(session.entries.value.at(-1)).not.toHaveProperty('pending.failure')
     session.stop()
@@ -17890,7 +18175,7 @@ describe('useAgentSession send across a local agent restart', () => {
         () =>
           new Promise((_resolve, reject) => {
             rejectPost = reject
-          })
+          }),
       )
     const { session, status } = await sessionInThread({ postMessage })
 
@@ -17922,7 +18207,7 @@ describe('useAgentSession send across a local agent restart', () => {
     expect(postMessage).toHaveBeenCalledOnce()
     expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
-      errorType: 'failure_sending_agent_turn_reconnect_timeout'
+      errorType: 'failure_sending_agent_turn_reconnect_timeout',
     })
     session.stop()
   })
@@ -17935,7 +18220,7 @@ describe('useAgentSession send across a local agent restart', () => {
     const workspace = ref('original')
     const { session, status } = await sessionInThread(
       { postMessage },
-      () => workspace.value
+      () => workspace.value,
     )
 
     status(false)
@@ -17948,11 +18233,11 @@ describe('useAgentSession send across a local agent restart', () => {
     expect(await sending).toBe(false)
     expect(postMessage).toHaveBeenCalledOnce()
     expect(
-      useAgentConversationStore().getPendingSend('cm-restart')
+      useAgentConversationStore().getPendingSend('cm-restart'),
     ).toBeUndefined()
     expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
-      errorType: 'failure_sending_agent_turn_reconnect_timeout'
+      errorType: 'failure_sending_agent_turn_reconnect_timeout',
     })
     session.stop()
   })
@@ -17972,18 +18257,18 @@ describe('useAgentSession send across a local agent restart', () => {
     expect(postMessage).toHaveBeenCalledOnce()
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
-      errorType: 'failure_sending_agent_turn_reconnect_timeout'
+      errorType: 'failure_sending_agent_turn_reconnect_timeout',
     })
     session.stop()
   })
 
   async function newChatDuringDrop(
-    postMessage: AgentRestClient['postMessage']
+    postMessage: AgentRestClient['postMessage'],
   ) {
     const { source, status } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: source
+      events: source,
     })
     session.start()
     status(true)
@@ -18005,7 +18290,7 @@ describe('useAgentSession send across a local agent restart', () => {
     expect(await sending).toBe(true)
     expect(postMessage).toHaveBeenCalledExactlyOnceWith(
       'new',
-      expect.objectContaining({ content: 'hello' })
+      expect.objectContaining({ content: 'hello' }),
     )
     expect(session.entries.value.at(-1)).not.toHaveProperty('pending.failure')
     session.stop()
@@ -18021,7 +18306,7 @@ describe('useAgentSession send across a local agent restart', () => {
       undefined,
       undefined,
       undefined,
-      'cm-closed'
+      'cm-closed',
     )
     await vi.advanceTimersByTimeAsync(0)
     session.stop()
@@ -18029,10 +18314,10 @@ describe('useAgentSession send across a local agent restart', () => {
     expect(await sending).toBe(false)
     expect(postMessage).not.toHaveBeenCalled()
     expect(
-      useAgentConversationStore().getPendingSend('cm-closed')
+      useAgentConversationStore().getPendingSend('cm-closed'),
     ).toMatchObject({
       status: 'failed',
-      failure: { kind: 'network', retryable: true }
+      failure: { kind: 'network', retryable: true },
     })
   })
 
@@ -18047,7 +18332,7 @@ describe('useAgentSession send across a local agent restart', () => {
     expect(postMessage).not.toHaveBeenCalled()
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
-      errorType: 'failure_sending_agent_turn_reconnect_timeout'
+      errorType: 'failure_sending_agent_turn_reconnect_timeout',
     })
     session.stop()
   })
@@ -18059,7 +18344,7 @@ describe('useAgentSession send across a local agent restart', () => {
     const { source, status } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: source
+      events: source,
     })
     session.start()
     status(false)
@@ -18080,7 +18365,7 @@ describe('useAgentSession send across a local agent restart', () => {
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
-      events: source
+      events: source,
     })
     session.start()
     status(false)
@@ -18094,10 +18379,10 @@ describe('useAgentSession send across a local agent restart', () => {
     expect(await sending).toBe(false)
     expect(postMessage).toHaveBeenCalledOnce()
     expect(
-      useAgentConversationStore().getPendingSend('cm-restart')
+      useAgentConversationStore().getPendingSend('cm-restart'),
     ).toMatchObject({
       status: 'failed',
-      failure: { kind: 'network', retryable: true }
+      failure: { kind: 'network', retryable: true },
     })
     session.stop()
   })

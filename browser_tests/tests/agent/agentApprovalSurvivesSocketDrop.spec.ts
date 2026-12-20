@@ -4,7 +4,7 @@ import {
   APPROVAL_RUN_OPTION_ID,
   RUN_APPROVAL_EVENT,
   TURN_IN_PROGRESS_MESSAGE,
-  agentTurnLockTest as test
+  agentTurnLockTest as test,
 } from '@e2e/fixtures/agentTurnLockFixture'
 
 test.describe.configure({ timeout: 120_000 })
@@ -22,7 +22,7 @@ test.describe(
     })
 
     test('restores and answers an earlier row’s approval after a socket drop', async ({
-      turnLock
+      turnLock,
     }) => {
       const nextPrompt = 'now raise the video length to 48 frames'
 
@@ -65,7 +65,7 @@ test.describe(
         await expect(
           turnLock.panel
             .getByRole('alert')
-            .filter({ hasText: TURN_IN_PROGRESS_MESSAGE })
+            .filter({ hasText: TURN_IN_PROGRESS_MESSAGE }),
         ).toHaveCount(0)
         expect(turnLock.rejectedPosts()).toBe(0)
       })
@@ -73,7 +73,7 @@ test.describe(
 
     test('waits to show the next recovered approval until the current answer settles', async ({
       turnLock,
-      page
+      page,
     }) => {
       let releaseAnswer = () => {}
       const answerResponse = new Promise<void>((resolve) => {
@@ -83,7 +83,7 @@ test.describe(
       await page.route(answerRoute, async (route) => {
         await answerResponse
         await route.fulfill({
-          json: { status: 'answered', selected: [APPROVAL_RUN_OPTION_ID] }
+          json: { status: 'answered', selected: [APPROVAL_RUN_OPTION_ID] },
         })
       })
 
@@ -98,7 +98,7 @@ test.describe(
         await expect(turnLock.runApprovalButton).toBeDisabled()
         turnLock.primePendingAsk({
           ...RUN_APPROVAL_EVENT,
-          data: { ...RUN_APPROVAL_EVENT.data, ask_id: 'next-run-approval' }
+          data: { ...RUN_APPROVAL_EVENT.data, ask_id: 'next-run-approval' },
         })
 
         let recoveryResponses = 0
@@ -106,7 +106,7 @@ test.describe(
           (response) =>
             response.request().method() === 'GET' &&
             new URL(response.url()).pathname.endsWith('/messages') &&
-            ++recoveryResponses === 3
+            ++recoveryResponses === 3,
         )
         turnLock.releaseHeldTranscript()
         await (await confirmedReplacement).finished()
@@ -114,9 +114,9 @@ test.describe(
           () =>
             new Promise<void>((resolve) =>
               requestAnimationFrame(() =>
-                requestAnimationFrame(() => resolve())
-              )
-            )
+                requestAnimationFrame(() => resolve()),
+              ),
+            ),
         )
         await expect(turnLock.approvalCard).toHaveCount(1)
         await expect(turnLock.runApprovalButton).toBeDisabled()
@@ -128,7 +128,7 @@ test.describe(
       turnLock.resolveApproval(reconnected)
       await expect(turnLock.runApprovalButton).toBeEnabled({ timeout: 20_000 })
       const nextAnswer = page.waitForRequest(
-        '**/api/agent/threads/*/asks/next-run-approval/answer'
+        '**/api/agent/threads/*/asks/next-run-approval/answer',
       )
       await turnLock.runApprovalButton.click()
       await nextAnswer
@@ -136,7 +136,7 @@ test.describe(
 
     test('does not redraw an approval the socket already delivered', async ({
       turnLock,
-      page
+      page,
     }) => {
       turnLock.parkOnApproval()
       turnLock.push(await turnLock.liveSocket(), RUN_APPROVAL_EVENT)
@@ -158,11 +158,11 @@ test.describe(
       await page.evaluate(
         () =>
           new Promise<void>((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-          )
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
       )
       await expect(turnLock.approvalCard).toHaveCount(1)
       await expect(turnLock.runApprovalButton).toHaveCount(1)
     })
-  }
+  },
 )

@@ -1,6 +1,6 @@
 import type {
   ResolvedCatalogErrorMessage,
-  RunErrorMessageSource
+  RunErrorMessageSource,
 } from './types'
 
 import { EXECUTION_FAILED_CATALOG_ID } from './catalogIds'
@@ -12,19 +12,19 @@ type ExecutionErrorResolveContext = Pick<ErrorResolveContext, 'nodeDisplayName'>
 
 export function resolveExecutionErrorMessage(
   error: Extract<RunErrorMessageSource, { kind: 'execution' }>['error'],
-  context: ExecutionErrorResolveContext
+  context: ExecutionErrorResolveContext,
 ): ResolvedCatalogErrorMessage {
   const exceptionMessage = error.exception_message.trim()
   const match = resolveRuntimeCatalogMatch({
     exceptionType: error.exception_type,
-    exceptionMessage
+    exceptionMessage,
   })
   if (!match) {
     return resolveRuntimeCatalogCopy(
       EXECUTION_FAILED_CATALOG_ID,
       error.exception_message,
       context,
-      { includeItemLabel: true }
+      { includeItemLabel: true },
     )
   }
 
@@ -35,7 +35,7 @@ export function resolveExecutionErrorMessage(
     {
       includeItemLabel: true,
       params: match.params,
-      detailsFallback: match.detailsFallback
-    }
+      detailsFallback: match.detailsFallback,
+    },
   )
 }

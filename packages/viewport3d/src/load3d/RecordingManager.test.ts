@@ -5,11 +5,11 @@ import type { EventManagerInterface } from './interfaces'
 import { RecordingManager } from './RecordingManager'
 
 const { downloadBlobMock } = vi.hoisted(() => ({
-  downloadBlobMock: vi.fn()
+  downloadBlobMock: vi.fn(),
 }))
 
 vi.mock(import('./downloadBlob'), () => ({
-  downloadBlob: downloadBlobMock
+  downloadBlob: downloadBlobMock,
 }))
 
 vi.mock(import('three'), { spy: true })
@@ -31,7 +31,7 @@ class MockMediaRecorder {
   state: 'inactive' | 'recording' | 'paused' = 'inactive'
   constructor(
     public stream: MediaStream,
-    public options?: MediaRecorderOptions
+    public options?: MediaRecorderOptions,
   ) {
     MockMediaRecorder.instances.push(this)
   }
@@ -51,14 +51,14 @@ function makeMockEventManager() {
   return {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
-    emitEvent: vi.fn()
+    emitEvent: vi.fn(),
   } satisfies EventManagerInterface
 }
 
 function makeStream(): MediaStream {
   const tracks: { stop: ReturnType<typeof vi.fn> }[] = [{ stop: vi.fn() }]
   return {
-    getTracks: () => tracks
+    getTracks: () => tracks,
   } as unknown as MediaStream
 }
 
@@ -82,16 +82,16 @@ describe('RecordingManager', () => {
     vi.stubGlobal('URL', {
       ...URL,
       createObjectURL: vi.fn(() => 'blob:mock'),
-      revokeObjectURL: vi.fn()
+      revokeObjectURL: vi.fn(),
     })
     vi.spyOn(
       HTMLCanvasElement.prototype as unknown as {
         captureStream: (fps?: number) => MediaStream
       },
-      'captureStream'
+      'captureStream',
     ).mockImplementation(makeStream)
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      drawImage: vi.fn()
+      drawImage: vi.fn(),
     } as unknown as ReturnType<HTMLCanvasElement['getContext']>)
     rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1)
     vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
@@ -125,7 +125,7 @@ describe('RecordingManager', () => {
 
     it('shows the recording indicator sprite', async () => {
       const sprite = scene.children.find(
-        (c) => c instanceof THREE.Sprite
+        (c) => c instanceof THREE.Sprite,
       ) as THREE.Sprite
 
       await manager.startRecording()
@@ -152,14 +152,14 @@ describe('RecordingManager', () => {
           constructor() {
             throw new Error('codec not supported')
           }
-        }
+        },
       )
 
       await manager.startRecording()
 
       expect(events.emitEvent).toHaveBeenCalledWith(
         'recordingError',
-        expect.any(Error)
+        expect.any(Error),
       )
       expect(manager.getIsRecording()).toBe(false)
     })
@@ -170,14 +170,14 @@ describe('RecordingManager', () => {
       manager.stopRecording()
       expect(events.emitEvent).not.toHaveBeenCalledWith(
         'recordingStopped',
-        expect.anything()
+        expect.anything(),
       )
     })
 
     it('hides the indicator, clears recording state, and emits recordingStopped', async () => {
       await manager.startRecording()
       const sprite = scene.children.find(
-        (c) => c instanceof THREE.Sprite
+        (c) => c instanceof THREE.Sprite,
       ) as THREE.Sprite
 
       manager.stopRecording()
@@ -186,7 +186,7 @@ describe('RecordingManager', () => {
       expect(manager.getIsRecording()).toBe(false)
       expect(events.emitEvent).toHaveBeenCalledWith(
         'recordingStopped',
-        expect.objectContaining({ hasRecording: false })
+        expect.objectContaining({ hasRecording: false }),
       )
     })
 
@@ -231,7 +231,7 @@ describe('RecordingManager', () => {
 
       expect(events.emitEvent).toHaveBeenCalledWith(
         'recordingError',
-        expect.any(Error)
+        expect.any(Error),
       )
       expect(downloadBlobMock).not.toHaveBeenCalled()
     })
@@ -244,7 +244,7 @@ describe('RecordingManager', () => {
 
       expect(downloadBlobMock).toHaveBeenCalledWith(
         'clip.webm',
-        expect.any(Blob)
+        expect.any(Blob),
       )
       expect(events.emitEvent).toHaveBeenCalledWith('exportingRecording', null)
       expect(events.emitEvent).toHaveBeenCalledWith('recordingExported', null)
@@ -258,7 +258,7 @@ describe('RecordingManager', () => {
 
       expect(downloadBlobMock).toHaveBeenCalledWith(
         'scene-recording.mp4',
-        expect.any(Blob)
+        expect.any(Blob),
       )
     })
   })
@@ -280,7 +280,7 @@ describe('RecordingManager', () => {
   describe('dispose', () => {
     it('removes the indicator sprite from the scene and disposes its material', async () => {
       const sprite = scene.children.find(
-        (c) => c instanceof THREE.Sprite
+        (c) => c instanceof THREE.Sprite,
       ) as THREE.Sprite
       const disposeSpy = vi.spyOn(sprite.material, 'dispose')
 

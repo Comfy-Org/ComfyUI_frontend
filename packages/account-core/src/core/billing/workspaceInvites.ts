@@ -1,10 +1,10 @@
 import {
   zCreateWorkspaceInviteResponse,
-  zListInvitesResponse
+  zListInvitesResponse,
 } from '@comfyorg/ingest-types/zod'
 import type {
   zCreateInviteRequest,
-  zPendingInvite
+  zPendingInvite,
 } from '@comfyorg/ingest-types/zod'
 import type { z } from 'zod'
 
@@ -20,7 +20,7 @@ export interface WorkspaceInviteCommands {
     BillingResult<readonly WorkspaceInvite[]>
   >
   readonly createInvite: (
-    email: string
+    email: string,
   ) => Promise<BillingResult<WorkspaceInvite>>
 }
 
@@ -35,7 +35,7 @@ export function createWorkspaceInviteCommands(options: {
     const response = await readValidatedBillingResponse(
       transport,
       { method: 'GET', route: WORKSPACE_INVITES_ROUTE },
-      (body) => zListInvitesResponse.safeParse(body)
+      (body) => zListInvitesResponse.safeParse(body),
     )
     return response.status === 'error'
       ? response
@@ -43,13 +43,13 @@ export function createWorkspaceInviteCommands(options: {
   }
 
   async function createInvite(
-    email: string
+    email: string,
   ): Promise<BillingResult<WorkspaceInvite>> {
     const body: z.infer<typeof zCreateInviteRequest> = { email }
     const response = await readValidatedBillingResponse(
       transport,
       { method: 'POST', route: WORKSPACE_INVITES_ROUTE, body },
-      (raw) => zCreateWorkspaceInviteResponse.safeParse(raw)
+      (raw) => zCreateWorkspaceInviteResponse.safeParse(raw),
     )
     return response.status === 'error'
       ? response

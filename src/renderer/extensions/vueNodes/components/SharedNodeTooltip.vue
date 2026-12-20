@@ -58,14 +58,14 @@ useMutationObserver(
       target.value = null
     }
   },
-  { childList: true, subtree: true }
+  { childList: true, subtree: true },
 )
 
 useMutationObserver(target, readTarget, {
   attributeFilter: [
     'data-node-tooltip',
     'data-node-tooltip-title',
-    'data-node-tooltip-side'
-  ]
+    'data-node-tooltip-side',
+  ],
 })
 </script>

@@ -1,6 +1,6 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { render, screen } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 import { watch } from 'vue'
 
 import DomWidgets from '@/components/graph/DomWidgets.vue'
@@ -28,7 +28,7 @@ function createNode(
   graph: LGraph,
   id: number,
   title: string,
-  pos: [number, number]
+  pos: [number, number],
 ) {
   const node = new LGraphNode(title)
   node.id = toNodeId(id)
@@ -50,7 +50,7 @@ function createWidget(id: string, node: LGraphNode, y = 12): TestWidget {
     width: 120,
     computedHeight: 40,
     margin: 10,
-    isVisible: () => true
+    isVisible: () => true,
   })
 }
 
@@ -62,7 +62,7 @@ function createCanvas(graph: LGraph): LGraphCanvas {
     isNodeVisible: vi.fn(() => true),
     ds: { offset: [0, 0], scale: 1 },
     selected_nodes: {},
-    selectedItems: new Set()
+    selectedItems: new Set(),
   })
 }
 
@@ -85,13 +85,13 @@ describe('DomWidgets positioning', () => {
     canvasStore.canvas = canvas
 
     render(DomWidgets, {
-      global: { stubs: { DomWidget: true } }
+      global: { stubs: { DomWidget: true } },
     })
 
     drawFrame(canvas)
 
     const widgetState = domWidgetStore.widgetStates.get(widget.id)
-    if (!widgetState) throw new Error('Widget state not registered')
+    assert.exists(widgetState, 'Widget state not registered')
     expect(widgetState.visible).toBe(true)
     expect(widgetState.pos).toEqual([110, 224])
   })
@@ -111,13 +111,13 @@ describe('DomWidgets positioning', () => {
     canvasStore.canvas = canvas
 
     render(DomWidgets, {
-      global: { stubs: { DomWidget: true } }
+      global: { stubs: { DomWidget: true } },
     })
 
     drawFrame(canvas)
 
     const widgetState = domWidgetStore.widgetStates.get(widget.id)
-    if (!widgetState) throw new Error('Widget state not registered')
+    assert.exists(widgetState, 'Widget state not registered')
     expect(widgetState.visible).toBe(false)
   })
 
@@ -133,14 +133,14 @@ describe('DomWidgets positioning', () => {
     domWidgetStore.deactivateWidget(widget.id)
 
     const widgetState = domWidgetStore.widgetStates.get(widget.id)
-    if (!widgetState) throw new Error('Widget state not registered')
+    assert.exists(widgetState, 'Widget state not registered')
     widgetState.visible = true
 
     const canvas = createCanvas(graph)
     canvasStore.canvas = canvas
 
     render(DomWidgets, {
-      global: { stubs: { DomWidget: true } }
+      global: { stubs: { DomWidget: true } },
     })
 
     drawFrame(canvas)
@@ -161,12 +161,12 @@ describe('DomWidgets positioning', () => {
     canvasStore.canvas = canvas
 
     render(DomWidgets, {
-      global: { stubs: { DomWidget: true } }
+      global: { stubs: { DomWidget: true } },
     })
 
     drawFrame(canvas)
     const widgetState = domWidgetStore.widgetStates.get(widget.id)
-    if (!widgetState) throw new Error('Widget state not registered')
+    assert.exists(widgetState, 'Widget state not registered')
     const posAfterFirstFrame = widgetState.pos
     expect(posAfterFirstFrame).toEqual([110, 222])
 
@@ -190,12 +190,12 @@ describe('DomWidgets positioning', () => {
     canvasStore.canvas = canvas
 
     render(DomWidgets, {
-      global: { stubs: { DomWidget: true } }
+      global: { stubs: { DomWidget: true } },
     })
 
     drawFrame(canvas)
     const widgetState = domWidgetStore.widgetStates.get(widget.id)
-    if (!widgetState) throw new Error('Widget state not registered')
+    assert.exists(widgetState, 'Widget state not registered')
     const posAfterFirstFrame = widgetState.pos
 
     drawFrame(canvas)
@@ -218,13 +218,13 @@ describe('DomWidgets positioning', () => {
     canvasStore.canvas = canvas
 
     render(DomWidgets, {
-      global: { stubs: { DomWidget: true } }
+      global: { stubs: { DomWidget: true } },
     })
 
     movingNode.updateArea()
     drawFrame(canvas)
     const widgetState = domWidgetStore.widgetStates.get(widget.id)
-    if (!widgetState) throw new Error('Widget state not registered')
+    assert.exists(widgetState, 'Widget state not registered')
     const posAfterFirstFrame = widgetState.pos
 
     movingNode.flags.collapsed = true
@@ -238,7 +238,7 @@ describe('DomWidgets positioning', () => {
 describe('DomWidgets while picking nodes for the agent', () => {
   it.for([
     { picking: false, inert: false },
-    { picking: true, inert: true }
+    { picking: true, inert: true },
   ])(
     'picking=$picking renders the widget layer inert=$inert',
     ({ picking, inert }) => {
@@ -247,9 +247,9 @@ describe('DomWidgets while picking nodes for the agent', () => {
       render(DomWidgets, { global: { stubs: { DomWidget: true } } })
 
       expect(screen.getByTestId('dom-widgets').hasAttribute('inert')).toBe(
-        inert
+        inert,
       )
-    }
+    },
   )
 })
 
@@ -259,7 +259,7 @@ describe('DomWidgets deterministic update matrix', () => {
   async function measureUpdate({
     count,
     update,
-    widgetsVisible
+    widgetsVisible,
   }: {
     count: number
     update: 'node-geometry' | 'node-layout' | 'steady' | 'zoom'
@@ -283,7 +283,7 @@ describe('DomWidgets deterministic update matrix', () => {
     canvasStore.canvas = canvas
 
     const rendered = render(DomWidgets, {
-      global: { stubs: { DomWidget: true } }
+      global: { stubs: { DomWidget: true } },
     })
     drawFrame(canvas)
 
@@ -291,29 +291,29 @@ describe('DomWidgets deterministic update matrix', () => {
       position: 0,
       size: 0,
       visible: 0,
-      zIndex: 0
+      zIndex: 0,
     }
     const stops = [...domWidgetStore.widgetStates.values()].flatMap((state) => [
       watch(
         () => state.pos,
         () => changes.position++,
-        { flush: 'sync' }
+        { flush: 'sync' },
       ),
       watch(
         () => state.size,
         () => changes.size++,
-        { flush: 'sync' }
+        { flush: 'sync' },
       ),
       watch(
         () => state.visible,
         () => changes.visible++,
-        { flush: 'sync' }
+        { flush: 'sync' },
       ),
       watch(
         () => state.zIndex,
         () => changes.zIndex++,
-        { flush: 'sync' }
-      )
+        { flush: 'sync' },
+      ),
     ])
 
     isVisible.mockClear()
@@ -339,7 +339,7 @@ describe('DomWidgets deterministic update matrix', () => {
       sizeChanges: changes.size,
       visibleChanges: changes.visible,
       zIndexChanges: changes.zIndex,
-      zIndexLookups: zIndexLookup.mock.calls.length
+      zIndexLookups: zIndexLookup.mock.calls.length,
     }
 
     for (const stop of stops) stop()
@@ -355,7 +355,7 @@ describe('DomWidgets deterministic update matrix', () => {
       const result = await measureUpdate({
         count,
         update: 'steady',
-        widgetsVisible: true
+        widgetsVisible: true,
       })
 
       expect(result).toEqual({
@@ -365,9 +365,9 @@ describe('DomWidgets deterministic update matrix', () => {
         sizeChanges: 0,
         visibleChanges: 0,
         zIndexChanges: 0,
-        zIndexLookups: count
+        zIndexLookups: count,
       })
-    }
+    },
   )
 
   it.for(widgetCounts)(
@@ -376,7 +376,7 @@ describe('DomWidgets deterministic update matrix', () => {
       const result = await measureUpdate({
         count,
         update: 'steady',
-        widgetsVisible: false
+        widgetsVisible: false,
       })
 
       expect(result).toEqual({
@@ -386,9 +386,9 @@ describe('DomWidgets deterministic update matrix', () => {
         sizeChanges: 0,
         visibleChanges: 0,
         zIndexChanges: 0,
-        zIndexLookups: 0
+        zIndexLookups: 0,
       })
-    }
+    },
   )
 
   it.for(widgetCounts)(
@@ -397,12 +397,12 @@ describe('DomWidgets deterministic update matrix', () => {
       const result = await measureUpdate({
         count,
         update: 'node-layout',
-        widgetsVisible: true
+        widgetsVisible: true,
       })
 
       expect(result.positionChanges).toBe(0)
       expect(result.sizeChanges).toBe(count)
-    }
+    },
   )
 
   it.for(widgetCounts)(
@@ -411,13 +411,13 @@ describe('DomWidgets deterministic update matrix', () => {
       const result = await measureUpdate({
         count,
         update: 'node-geometry',
-        widgetsVisible: true
+        widgetsVisible: true,
       })
 
       expect(result.positionChanges).toBe(count)
       expect(result.sizeChanges).toBe(0)
       expect(result.zIndexLookups).toBe(count)
-    }
+    },
   )
 
   it.for(widgetCounts)(
@@ -426,11 +426,11 @@ describe('DomWidgets deterministic update matrix', () => {
       const result = await measureUpdate({
         count,
         update: 'zoom',
-        widgetsVisible: true
+        widgetsVisible: true,
       })
 
       expect(result.positionChanges).toBe(count)
       expect(result.sizeChanges).toBe(0)
-    }
+    },
   )
 })

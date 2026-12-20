@@ -37,7 +37,7 @@ const nodeState = computed({
       node.mode = value
     })
     emit('changed')
-  }
+  },
 })
 </script>
 
@@ -49,16 +49,16 @@ const nodeState = computed({
       :options="[
         {
           label: t('rightSidePanel.normal'),
-          value: LGraphEventMode.ALWAYS
+          value: LGraphEventMode.ALWAYS,
         },
         {
           label: t('rightSidePanel.bypass'),
-          value: LGraphEventMode.BYPASS
+          value: LGraphEventMode.BYPASS,
         },
         {
           label: t('rightSidePanel.mute'),
-          value: LGraphEventMode.NEVER
-        }
+          value: LGraphEventMode.NEVER,
+        },
       ]"
     />
   </LayoutField>

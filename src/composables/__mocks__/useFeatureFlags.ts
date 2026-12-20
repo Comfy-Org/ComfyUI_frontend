@@ -46,8 +46,11 @@ const defaultFlags: FeatureFlags = {
   workspaceBudgetsHardCapsEnabled: false,
   billingNewUxEnabled: false,
   billingAutoTopUpAtCheckoutEnabled: false,
+  billingAddressCorrectionEnabled: false,
+  taxExemptionUploadEnabled: false,
   billingSdkRailEnabled: false,
   unifiedBillingSettingsEnabled: false,
+  autoTopUpTaxNoticeEnabled: false,
   oauthConsentSwitchAccountEnabled: false,
   v1PaymentRecovery: false,
   signupTurnstileMode: 'off',
@@ -57,12 +60,12 @@ const defaultFlags: FeatureFlags = {
   assetFoldersEnabled: false,
   assetSearchEnabled: false,
   agentCrdtDebugEnabled: false,
-  agentInAppExperienceEnabled: false
+  agentInAppExperienceEnabled: false,
 }
 
 const featureFlags: ReturnType<typeof realUseFeatureFlags> = {
   flags: reactive({ ...defaultFlags }),
-  featureFlag: vi.fn((_, defaultValue) => computed(() => defaultValue))
+  featureFlag: vi.fn((_, defaultValue) => computed(() => defaultValue)),
 }
 
 export const useFeatureFlags = vi.fn(() => {

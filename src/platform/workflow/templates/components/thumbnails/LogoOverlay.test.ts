@@ -15,10 +15,10 @@ describe('LogoOverlay', () => {
 
   function renderOverlay(
     logos: LogoInfo[],
-    props: Partial<LogoOverlayProps> = {}
+    props: Partial<LogoOverlayProps> = {},
   ) {
     return render(LogoOverlay, {
-      props: { logos, getLogoUrl: mockGetLogoUrl, ...props }
+      props: { logos, getLogoUrl: mockGetLogoUrl, ...props },
     })
   }
 
@@ -36,28 +36,28 @@ describe('LogoOverlay', () => {
     renderOverlay([{ provider: 'Google' }])
     expect(screen.getByRole('button', { name: 'Google' })).toBeInTheDocument()
     expect(screen.getByTestId('logo-icon')).toHaveClass(
-      'icon-mask-[comfy--gemini]'
+      'icon-mask-[comfy--gemini]',
     )
   })
 
   it('falls back to the raster logo when no comfy icon exists', () => {
     renderOverlay([{ provider: 'Unknown Brand' }])
     expect(
-      screen.getByRole('button', { name: 'Unknown Brand' })
+      screen.getByRole('button', { name: 'Unknown Brand' }),
     ).toBeInTheDocument()
     expect(screen.getByTestId('logo-img')).toHaveAttribute(
       'src',
-      '/logos/Unknown Brand.png'
+      '/logos/Unknown Brand.png',
     )
   })
 
   it('renders an icon-backed provider that has no logo url', () => {
     render(LogoOverlay, {
-      props: { logos: [{ provider: 'Google' }], getLogoUrl: () => '' }
+      props: { logos: [{ provider: 'Google' }], getLogoUrl: () => '' },
     })
     expect(screen.getByRole('button', { name: 'Google' })).toBeInTheDocument()
     expect(screen.getByTestId('logo-icon')).toHaveClass(
-      'icon-mask-[comfy--gemini]'
+      'icon-mask-[comfy--gemini]',
     )
   })
 
@@ -66,8 +66,8 @@ describe('LogoOverlay', () => {
       props: {
         logos: [{ provider: ['Google', 'Nothing'] }],
         getLogoUrl: (provider: string) =>
-          provider === 'Google' ? '/logos/Google.png' : ''
-      }
+          provider === 'Google' ? '/logos/Google.png' : '',
+      },
     })
     expect(screen.getAllByTestId('logo-badge')).toHaveLength(1)
   })
@@ -75,8 +75,16 @@ describe('LogoOverlay', () => {
   it('collapses providers beyond the visible limit into a +N chip', () => {
     renderOverlay([
       {
-        provider: ['Google', 'OpenAI', 'Kling', 'Luma', 'Runway', 'Veo', 'Vidu']
-      }
+        provider: [
+          'Google',
+          'OpenAI',
+          'Kling',
+          'Luma',
+          'Runway',
+          'Veo',
+          'Vidu',
+        ],
+      },
     ])
 
     expect(screen.getAllByTestId('logo-badge')).toHaveLength(5)
@@ -100,11 +108,11 @@ describe('LogoOverlay', () => {
             'Luma',
             'Runway',
             'Veo',
-            'Vidu'
-          ]
-        }
+            'Vidu',
+          ],
+        },
       ],
-      {}
+      {},
     )
 
     const extras = screen.getByTestId('logo-extra')
@@ -113,7 +121,7 @@ describe('LogoOverlay', () => {
 
     await user.pointer({ keys: '[TouchA]', target: extras })
     expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-      extraLabel
+      extraLabel,
     )
   })
 

@@ -9,7 +9,7 @@ interface LitegraphServiceAccess {
 export let useLitegraphServiceAccess: () => LitegraphServiceAccess
 
 export function provideLitegraphService(
-  useService: () => LitegraphServiceAccess
+  useService: () => LitegraphServiceAccess,
 ): void {
   useLitegraphServiceAccess = useService
 }

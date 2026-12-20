@@ -24,8 +24,8 @@ const dotColor = computed(() => {
 const label = computed(() =>
   t('actionbar.freeTierRuns', {
     available: available.value,
-    MAX_AVAILABLE: maxAvailable.value
-  })
+    MAX_AVAILABLE: maxAvailable.value,
+  }),
 )
 </script>
 <template>
@@ -50,7 +50,7 @@ const label = computed(() =>
           :class="
             cn(
               'size-1.5 rounded-full',
-              index > available ? 'bg-muted' : dotColor
+              index > available ? 'bg-muted' : dotColor,
             )
           "
         />

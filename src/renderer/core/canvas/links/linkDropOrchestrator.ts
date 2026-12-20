@@ -20,7 +20,7 @@ interface DropResolutionContext {
 
 function getCandidateSlotLayout(
   graph: LGraph,
-  rawKey: string
+  rawKey: string,
 ): { key: SlotId; layout: SlotLayout } | null {
   const identifier = parseSlotId(rawKey)
   if (!identifier) return null
@@ -28,7 +28,7 @@ function getCandidateSlotLayout(
     graph,
     identifier.nodeId,
     identifier.index,
-    identifier.direction === 'input'
+    identifier.direction === 'input',
   )
 
   return layout ? { key: identifier.key, layout } : null
@@ -36,7 +36,7 @@ function getCandidateSlotLayout(
 
 export const resolveSlotTargetCandidate = (
   target: EventTarget | null,
-  { adapter, graph }: DropResolutionContext
+  { adapter, graph }: DropResolutionContext,
 ): SlotDropCandidate | null => {
   const { state: dragState, setCompatibleForKey } = useSlotLinkDragUIState()
   if (!(target instanceof HTMLElement)) return null
@@ -75,7 +75,7 @@ export const resolveSlotTargetCandidate = (
 
 export const resolveNodeSurfaceSlotCandidate = (
   target: EventTarget | null,
-  { adapter, graph, session }: DropResolutionContext
+  { adapter, graph, session }: DropResolutionContext,
 ): SlotDropCandidate | null => {
   const { setCompatibleForKey } = useSlotLinkDragUIState()
   if (!(target instanceof HTMLElement)) return null
@@ -125,7 +125,7 @@ export const resolveNodeSurfaceSlotCandidate = (
       graph.rootGraph.id,
       nodeId,
       index,
-      isInput ? 'input' : 'output'
+      isInput ? 'input' : 'output',
     )
   const layout = rendered && getGraphSlotLayout(graph, nodeId, index, isInput)
   if (!layout) {
