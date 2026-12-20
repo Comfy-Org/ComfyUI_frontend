@@ -5,7 +5,7 @@ import type { MissingNodePack } from '@comfyorg/telemetry/types'
 const UNKNOWN_PACK_ID = 'unknown'
 
 export function groupMissingNodesByPack(
-  missingNodes: readonly MissingNodeType[]
+  missingNodes: readonly MissingNodeType[],
 ): MissingNodePack[] {
   const byPack = new Map<string, Set<string>>()
 
@@ -24,6 +24,6 @@ export function groupMissingNodesByPack(
 
   return Array.from(byPack, ([pack_id, types]) => ({
     pack_id,
-    node_types: Array.from(types)
+    node_types: Array.from(types),
   }))
 }

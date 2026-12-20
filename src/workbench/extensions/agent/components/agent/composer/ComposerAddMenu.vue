@@ -14,7 +14,7 @@ import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import type {
   BuiltinSkillCatalogStatus,
-  SkillCatalogStatus
+  SkillCatalogStatus,
 } from '@/platform/skills/composables/useSkillCatalogStatus'
 import type { SkillReferenceMetadata } from '@/workbench/extensions/agent/types/skillReference'
 import ComposerSkillsSubmenu from './ComposerSkillsSubmenu.vue'
@@ -33,7 +33,7 @@ const {
   skillsStatusMessage,
   comfySkills = [],
   comfySkillsStatus,
-  comfySkillsStatusMessage
+  comfySkillsStatusMessage,
 } = defineProps<{
   canAttach: boolean
   canOpenAssets: boolean

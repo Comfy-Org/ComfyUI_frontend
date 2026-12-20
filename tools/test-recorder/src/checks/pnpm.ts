@@ -8,7 +8,7 @@ const enableSteps = [
   '',
   '  corepack enable',
   '',
-  'Then re-run this command.'
+  'Then re-run this command.',
 ]
 
 export async function checkPnpm(): Promise<CheckResult> {
@@ -28,14 +28,14 @@ export async function checkPnpm(): Promise<CheckResult> {
     const instructions = [
       `pnpm ${version} is older than this repo requires (${required}).`,
       '',
-      ...enableSteps
+      ...enableSteps,
     ]
     info(instructions)
     return {
       name: 'pnpm',
       ok: false,
       version,
-      installInstructions: instructions
+      installInstructions: instructions,
     }
   }
 

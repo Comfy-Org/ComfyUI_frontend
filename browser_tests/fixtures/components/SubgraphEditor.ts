@@ -27,11 +27,11 @@ export class SubgraphEditor {
   constructor(protected readonly comfyPage: ComfyPageHost) {
     this.root = this.comfyPage.menu.propertiesPanel.root
     this.promotionItems = this.root.getByTestId(
-      TestIds.subgraphEditor.widgetItem
+      TestIds.subgraphEditor.widgetItem,
     )
     this.selectionToolboxButton = this.comfyPage.selectionToolbox.getByRole(
       'button',
-      { name: 'Edit Subgraph Widgets' }
+      { name: 'Edit Subgraph Widgets' },
     )
   }
 
@@ -61,14 +61,14 @@ export class SubgraphEditor {
           ? this.promotionItems.filter({
               has: this.comfyPage.page
                 .getByTestId(TestIds.subgraphEditor.nodeName)
-                .filter({ hasText: options.nodeName })
+                .filter({ hasText: options.nodeName }),
             })
           : this.promotionItems
 
     return nodeItems.filter({
       has: this.comfyPage.page
         .getByTestId(TestIds.subgraphEditor.widgetLabel)
-        .filter({ hasText: options.widgetName })
+        .filter({ hasText: options.widgetName }),
     })
   }
 
@@ -92,7 +92,7 @@ export class SubgraphEditor {
       nodeId?: string
       widgetName: string
       toState?: boolean
-    }
+    },
   ) {
     await this.ensureOpen(subgraphNode)
 
@@ -106,12 +106,12 @@ export class SubgraphEditor {
       nodeName?: string
       nodeId?: string
       widgetName: string
-    }
+    },
   ): Promise<void> {
     await fitToViewInstant(this.comfyPage, { zoom: 1 })
     if (this.comfyPage.isVueNodes) {
       await this.ensureOpen(
-        this.comfyPage.vueNodes.getNodeLocator(String(host.id))
+        this.comfyPage.vueNodes.getNodeLocator(String(host.id)),
       )
     } else {
       await host.clickContextMenuOption('Edit Subgraph Widgets')

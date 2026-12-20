@@ -23,14 +23,14 @@ export function useNodeConflictDialog() {
       dialogComponentProps?: DialogComponentProps
       onButtonClick?: () => void
       showAfterWhatsNew?: boolean
-    } = {}
+    } = {},
   ) {
     const {
       dialogComponentProps,
       buttonText,
       onButtonClick,
       showAfterWhatsNew,
-      conflictedPackages
+      conflictedPackages,
     } = options
 
     showSmallLayoutDialog({
@@ -41,12 +41,12 @@ export function useNodeConflictDialog() {
       dialogComponentProps,
       props: {
         showAfterWhatsNew,
-        conflictedPackages
+        conflictedPackages,
       },
       footerProps: {
         buttonText,
-        onButtonClick
-      }
+        onButtonClick,
+      },
     })
   }
 

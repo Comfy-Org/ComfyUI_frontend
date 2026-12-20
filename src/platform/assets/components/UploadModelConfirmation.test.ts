@@ -19,12 +19,12 @@ vi.mock(import('@/platform/assets/composables/useModelTypes'), () => ({
   useModelTypes: vi.fn(() => ({
     modelTypes: ref([
       { name: 'Bounding Box', value: 'Ultralytics/bbox' },
-      { name: 'LoRA', value: 'loras' }
+      { name: 'LoRA', value: 'loras' },
     ]),
     isLoading: ref(false),
     error: shallowRef<unknown>(),
-    fetchModelTypes: vi.fn(async () => {})
-  }))
+    fetchModelTypes: vi.fn(async () => {}),
+  })),
 }))
 
 const i18n = createI18n({
@@ -33,7 +33,7 @@ const i18n = createI18n({
   messages: { en: enMessages },
   missingWarn: false,
   fallbackWarn: false,
-  escapeParameter: true
+  escapeParameter: true,
 })
 
 describe('UploadModelConfirmation', () => {
@@ -48,9 +48,9 @@ describe('UploadModelConfirmation', () => {
         {
           nodeId: '1',
           nodeLabel: 'Checkpoint Loader',
-          widgetName: 'ckpt_name'
-        }
-      ]
+          widgetName: 'ckpt_name',
+        },
+      ],
     }
 
     render(UploadModelConfirmation, {
@@ -59,14 +59,14 @@ describe('UploadModelConfirmation', () => {
         metadata: {
           content_length: 100,
           final_url: 'https://civitai.com/models/123',
-          filename: 'replacement.safetensors'
+          filename: 'replacement.safetensors',
         },
         uploadContext,
-        'onUpdate:modelValue': onUpdate
+        'onUpdate:modelValue': onUpdate,
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     expect(screen.getByText('segm/person_yolov8m-seg.pt')).toBeInTheDocument()
@@ -76,7 +76,7 @@ describe('UploadModelConfirmation', () => {
 
     expect(modelTypeSelect).toBeDisabled()
     await waitFor(() =>
-      expect(modelTypeSelect).toHaveTextContent('Bounding Box')
+      expect(modelTypeSelect).toHaveTextContent('Bounding Box'),
     )
     await user.click(modelTypeSelect)
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
@@ -87,14 +87,14 @@ describe('UploadModelConfirmation', () => {
           element?.textContent ===
           'Locked to Bounding Box for this missing model'
         )
-      })
+      }),
     ).toBeInTheDocument()
   })
 
   it('shows the required model type when its display name is unavailable', () => {
     vi.mocked(useModelTypes).mockReturnValueOnce({
       ...useModelTypes(),
-      modelTypes: ref([])
+      modelTypes: ref([]),
     })
 
     render(UploadModelConfirmation, {
@@ -104,10 +104,10 @@ describe('UploadModelConfirmation', () => {
           kind: 'missing-model-resolution',
           missingModelName: 'segm/person_yolov8m-seg.pt',
           requiredModelType: 'Ultralytics/bbox',
-          replacementTargets: []
-        }
+          replacementTargets: [],
+        },
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(
@@ -116,7 +116,7 @@ describe('UploadModelConfirmation', () => {
           element?.textContent ===
           'Locked to Ultralytics/bbox for this missing model'
         )
-      })
+      }),
     ).toBeInTheDocument()
   })
 
@@ -126,9 +126,9 @@ describe('UploadModelConfirmation', () => {
     render(UploadModelConfirmation, {
       props: {
         modelValue: 'Ultralytics/bbox',
-        'onUpdate:modelValue': onUpdate
+        'onUpdate:modelValue': onUpdate,
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     await user.click(screen.getByRole('combobox'))
@@ -139,7 +139,7 @@ describe('UploadModelConfirmation', () => {
 })
 
 describe('UploadModelConfirmation project availability helper', () => {
-  const HELPER_TEXT = enMessages.assetBrowser.modelAvailableInAllProjects
+  const HELPER_TEXT = enMessages.assetBrowser.modelPrivateToProject
 
   afterEach(() => {
     setSelectedProjectId(undefined)
@@ -150,15 +150,15 @@ describe('UploadModelConfirmation project availability helper', () => {
       source: 'Hugging Face',
       finalUrl:
         'https://huggingface.co/owner/repo/resolve/main/model.safetensors',
-      filename: 'hf-model.safetensors'
+      filename: 'hf-model.safetensors',
     },
     {
       source: 'Civitai',
       finalUrl: 'https://civitai.com/models/123',
-      filename: 'civitai-model.safetensors'
-    }
+      filename: 'civitai-model.safetensors',
+    },
   ])(
-    'shows the workspace availability helper for $source when a non-default project is selected',
+    'shows the availability helper for $source when a project is selected',
     async ({ finalUrl, filename }) => {
       vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
       const projectsStore = useProjectsStore()
@@ -171,24 +171,25 @@ describe('UploadModelConfirmation project availability helper', () => {
           metadata: {
             content_length: 100,
             final_url: finalUrl,
-            filename
-          }
+            filename,
+          },
         },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       const label = screen.getByText(
-        enMessages.assetBrowser.modelTypeSelectorLabel
+        enMessages.assetBrowser.modelTypeSelectorLabel,
       )
       const helper = screen.getByText(HELPER_TEXT)
       expect(helper).toBeInTheDocument()
       expect(
-        label.compareDocumentPosition(helper) & Node.DOCUMENT_POSITION_FOLLOWING
+        label.compareDocumentPosition(helper) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy()
-    }
+    },
   )
 
-  it('hides the workspace availability helper when the default project is selected', async () => {
+  it('shows the availability helper when the default project is selected', async () => {
     vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
     const projectsStore = useProjectsStore()
     await projectsStore.load()
@@ -200,22 +201,22 @@ describe('UploadModelConfirmation project availability helper', () => {
         metadata: {
           content_length: 100,
           final_url: 'https://civitai.com/models/123',
-          filename: 'civitai-model.safetensors'
-        }
+          filename: 'civitai-model.safetensors',
+        },
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
-    expect(screen.queryByText(HELPER_TEXT)).not.toBeInTheDocument()
+    expect(screen.getByText(HELPER_TEXT)).toBeInTheDocument()
   })
 
-  it('hides the workspace availability helper when projects are unavailable', async () => {
+  it('hides the availability helper when projects are unavailable', async () => {
     vi.spyOn(projectsApi, 'list').mockRejectedValue(
       new WorkspaceApiError(
         'projects not available',
         403,
-        'projects_not_available'
-      )
+        'projects_not_available',
+      ),
     )
     const projectsStore = useProjectsStore()
     await projectsStore.load()
@@ -227,10 +228,10 @@ describe('UploadModelConfirmation project availability helper', () => {
           content_length: 100,
           final_url:
             'https://huggingface.co/owner/repo/resolve/main/model.safetensors',
-          filename: 'hf-model.safetensors'
-        }
+          filename: 'hf-model.safetensors',
+        },
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(projectsStore.available).toBe(false)

@@ -8,12 +8,12 @@ import defaultWorkflow from '@e2e/assets/default.json' with { type: 'json' }
 export const APP_MODE_TEMPLATE = 'viewport-app-template'
 
 export async function mockAppModeTemplate(
-  templates: TemplateHelper
+  templates: TemplateHelper,
 ): Promise<void> {
   templates.configure(
     withTemplates([
-      makeTemplate({ name: APP_MODE_TEMPLATE, title: 'App Template' })
-    ])
+      makeTemplate({ name: APP_MODE_TEMPLATE, title: 'App Template' }),
+    ]),
   )
   await templates.mock()
   const workflow = structuredClone(defaultWorkflow)
@@ -21,9 +21,9 @@ export async function mockAppModeTemplate(
     ...workflow,
     nodes: workflow.nodes.map((node) => ({
       ...node,
-      properties: omit(node.properties, ['models'])
+      properties: omit(node.properties, ['models']),
     })),
-    extra: { ...workflow.extra, linearMode: true }
+    extra: { ...workflow.extra, linearMode: true },
   }
   await templates.mockWorkflowData(APP_MODE_TEMPLATE, appModeWorkflow)
 }

@@ -11,7 +11,7 @@ type ManagerStateMock = Pick<
 function createDefaultManagerState(): ManagerStateMock {
   return {
     isNewManagerUI: computed(() => false),
-    shouldShowManagerButtons: computed(() => false)
+    shouldShowManagerButtons: computed(() => false),
   }
 }
 

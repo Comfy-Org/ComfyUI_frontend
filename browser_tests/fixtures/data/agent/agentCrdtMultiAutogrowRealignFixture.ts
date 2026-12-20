@@ -36,7 +36,7 @@ export const nodeDef: ComfyNodeDef = {
     required: {
       prompt: ['STRING', { multiline: true }],
       width: ['INT', { default: 640 }],
-      height: ['INT', { default: 480 }]
+      height: ['INT', { default: 480 }],
     },
     optional: {
       ref_images: [
@@ -46,9 +46,9 @@ export const nodeDef: ComfyNodeDef = {
             input: { required: { ref_image: ['IMAGE', {}] } },
             prefix: 'ref_image_',
             min: 0,
-            max: 4
-          }
-        }
+            max: 4,
+          },
+        },
       ],
       ref_videos: [
         'COMFY_AUTOGROW_V3',
@@ -57,16 +57,16 @@ export const nodeDef: ComfyNodeDef = {
             input: { required: { ref_video: ['VIDEO', {}] } },
             prefix: 'ref_video_',
             min: 0,
-            max: 4
-          }
-        }
-      ]
-    }
+            max: 4,
+          },
+        },
+      ],
+    },
   },
   input_order: {
     required: ['prompt', 'width', 'height'],
-    optional: ['ref_images', 'ref_videos']
-  }
+    optional: ['ref_images', 'ref_videos'],
+  },
 }
 
 export const sourceNodeDef: ComfyNodeDef = {
@@ -80,14 +80,14 @@ export const sourceNodeDef: ComfyNodeDef = {
   output_is_list: [false, false, false, false],
   output_name: ['ref_image_0', 'ref_image_1', 'ref_video_0', 'ref_video_1'],
   input: { required: {} },
-  input_order: { required: [] }
+  input_order: { required: [] },
 }
 
 export const catalog: WidgetCatalog = {
   types: {
     [SOURCE_NODE_TYPE]: { widget_order: [] },
-    [NODE_TYPE]: { widget_order: ['prompt', 'width', 'height'] }
-  }
+    [NODE_TYPE]: { widget_order: ['prompt', 'width', 'height'] },
+  },
 }
 
 export const seed: WorkflowJSON = {
@@ -105,10 +105,10 @@ export const seed: WorkflowJSON = {
         { name: 'ref_image_0', type: 'IMAGE', links: [IMG0_LINK] },
         { name: 'ref_image_1', type: 'IMAGE', links: [IMG1_LINK] },
         { name: 'ref_video_0', type: 'VIDEO', links: [VID0_LINK] },
-        { name: 'ref_video_1', type: 'VIDEO', links: [VID1_LINK] }
+        { name: 'ref_video_1', type: 'VIDEO', links: [VID1_LINK] },
       ],
       properties: {},
-      widgets_values: []
+      widgets_values: [],
     },
     {
       id: TARGET_NODE_ID,
@@ -127,23 +127,23 @@ export const seed: WorkflowJSON = {
         { name: 'ref_videos.ref_video_2', type: 'VIDEO', link: null },
         { name: 'prompt', type: 'STRING', widget: { name: 'prompt' } },
         { name: 'width', type: 'INT', widget: { name: 'width' } },
-        { name: 'height', type: 'INT', widget: { name: 'height' } }
+        { name: 'height', type: 'INT', widget: { name: 'height' } },
       ],
       outputs: [],
       properties: {},
-      widgets_values: ['', 640, 480]
-    }
+      widgets_values: ['', 640, 480],
+    },
   ],
   links: [
     [IMG0_LINK, SOURCE_NODE_ID, 0, TARGET_NODE_ID, 0, 'IMAGE'],
     [IMG1_LINK, SOURCE_NODE_ID, 1, TARGET_NODE_ID, 1, 'IMAGE'],
     [VID0_LINK, SOURCE_NODE_ID, 2, TARGET_NODE_ID, 3, 'VIDEO'],
-    [VID1_LINK, SOURCE_NODE_ID, 3, TARGET_NODE_ID, 4, 'VIDEO']
+    [VID1_LINK, SOURCE_NODE_ID, 3, TARGET_NODE_ID, 4, 'VIDEO'],
   ],
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 // Every saved link, and the input name it must still terminate on -- the
@@ -152,7 +152,7 @@ export const EXPECTED_TARGETS: readonly { linkId: number; name: string }[] = [
   { linkId: IMG0_LINK, name: 'ref_images.ref_image_0' },
   { linkId: IMG1_LINK, name: 'ref_images.ref_image_1' },
   { linkId: VID0_LINK, name: 'ref_videos.ref_video_0' },
-  { linkId: VID1_LINK, name: 'ref_videos.ref_video_1' }
+  { linkId: VID1_LINK, name: 'ref_videos.ref_video_1' },
 ]
 
 // Named rather than indexed: interleaved autogrow growth during
@@ -161,12 +161,12 @@ export const EXPECTED_TARGETS: readonly { linkId: number; name: string }[] = [
 // above -- only its name is stable.
 export const SPARE_SLOTS: readonly { name: string }[] = [
   { name: 'ref_images.ref_image_2' },
-  { name: 'ref_videos.ref_video_2' }
+  { name: 'ref_videos.ref_video_2' },
 ]
 
 export const CONNECTED_SOCKET_SLOTS: readonly { name: string }[] = [
   { name: 'ref_images.ref_image_0' },
   { name: 'ref_images.ref_image_1' },
   { name: 'ref_videos.ref_video_0' },
-  { name: 'ref_videos.ref_video_1' }
+  { name: 'ref_videos.ref_video_1' },
 ]

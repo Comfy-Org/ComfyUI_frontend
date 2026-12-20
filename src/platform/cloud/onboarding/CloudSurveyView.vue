@@ -20,18 +20,18 @@ import { useI18n } from 'vue-i18n'
 import {
   isNavigationFailure,
   NavigationFailureType,
-  useRouter
+  useRouter,
 } from 'vue-router'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   getSurveyCompletedStatus,
-  submitSurvey
+  submitSurvey,
 } from '@/platform/cloud/onboarding/auth'
 import {
   isSurveyReplayRequested,
-  restoreSurveyReplayRequest
+  restoreSurveyReplayRequest,
 } from '@/platform/onboarding/onboardingReplay'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -44,7 +44,7 @@ import { defaultOnboardingSurvey } from './survey/defaultSurveySchema'
 const router = useRouter()
 const userCheckRoute = () => ({
   name: 'cloud-user-check',
-  query: router.currentRoute.value.query
+  query: router.currentRoute.value.query,
 })
 const { t } = useI18n()
 const { flags } = useFeatureFlags()
@@ -52,7 +52,7 @@ const onboardingSurveyEnabled = computed(() => flags.onboardingSurveyEnabled)
 
 const remoteConfigStore = useRemoteConfigStore()
 const activeSurvey = computed(
-  () => remoteConfigStore.config.onboarding_survey ?? defaultOnboardingSurvey
+  () => remoteConfigStore.config.onboarding_survey ?? defaultOnboardingSurvey,
 )
 
 const isSubmitting = ref(false)
@@ -64,7 +64,7 @@ onMounted(async () => {
   }
   try {
     const surveyCompleted = await getSurveyCompletedStatus(
-      useAuthStore().userId
+      useAuthStore().userId,
     )
     if (surveyCompleted) {
       await router.replace(userCheckRoute())
@@ -88,7 +88,7 @@ const onSubmitSurvey = async (payload: Record<string, unknown>) => {
   const replaying = isSurveyReplayRequested(replayOwner)
   if (replayOwner === undefined) {
     reportSurveySubmissionFailure(
-      new Error('No signed-in account while submitting the survey')
+      new Error('No signed-in account while submitting the survey'),
     )
     isSubmitting.value = false
     return
@@ -113,18 +113,34 @@ const onSubmitSurvey = async (payload: Record<string, unknown>) => {
 async function advanceFromSurvey(replaying: boolean, replayOwner: string) {
   try {
     const failure = await router.push(userCheckRoute())
-    if (isNavigationFailure(failure, NavigationFailureType.cancelled)) return
+    if (
+      isNavigationFailure(
+        failure,
+        NavigationFailureType.cancelled | NavigationFailureType.duplicated,
+      )
+    )
+      return
     if (isNavigationFailure(failure)) throw failure
   } catch (error) {
     if (replaying && useAuthStore().userId === replayOwner)
       restoreSurveyReplayRequest(replayOwner)
     reportError(error, {
       surface: 'platform',
-      errorType: 'error_navigating_from_onboarding_survey'
+      errorType: 'error_navigating_from_onboarding_survey',
+      ...(isNavigationFailure(error) && {
+        tags: {
+          navigation_failure: isNavigationFailure(
+            error,
+            NavigationFailureType.aborted,
+          )
+            ? 'aborted'
+            : error.type,
+        },
+      }),
     })
     useToast().error(t('cloudOnboarding.survey.navigationFailed'), {
       description: t('cloudOnboarding.survey.navigationFailedDetail'),
-      duration: 5000
+      duration: 5000,
     })
   } finally {
     isSubmitting.value = false
@@ -134,11 +150,11 @@ async function advanceFromSurvey(replaying: boolean, replayOwner: string) {
 function reportSurveySubmissionFailure(cause: unknown) {
   reportError(cause, {
     surface: 'platform',
-    errorType: 'error_submitting_onboarding_survey'
+    errorType: 'error_submitting_onboarding_survey',
   })
   useToast().error(t('cloudOnboarding.survey.submitFailed'), {
     description: t('cloudOnboarding.survey.submitFailedDetail'),
-    duration: 5000
+    duration: 5000,
   })
 }
 </script>

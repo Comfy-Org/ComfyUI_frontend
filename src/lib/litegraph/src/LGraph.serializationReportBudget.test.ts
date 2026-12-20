@@ -15,7 +15,7 @@ function exhaustMismatchReportBudget(graph: LGraph) {
 }
 
 test('returns live nodes after the 200-report budget is exhausted', ({
-  expect
+  expect,
 }) => {
   const graph = new LGraph()
   graph.add(new LGraphNode('Registered'))
@@ -30,6 +30,6 @@ test('returns live nodes after the 200-report budget is exhausted', ({
   expect(mockReportError).toHaveBeenCalledTimes(200)
   expect(serialized.nodes.map(({ title }) => title)).toEqual([
     'Registered',
-    'Over budget'
+    'Over budget',
   ])
 })

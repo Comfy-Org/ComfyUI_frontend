@@ -4,7 +4,7 @@ import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultIte
 import { resultItemPreviewUrl } from '@/utils/resultItemUrl'
 
 function resultItem(
-  overrides: Partial<AugmentedResultItem>
+  overrides: Partial<AugmentedResultItem>,
 ): AugmentedResultItem {
   return {
     filename: 'out.png',
@@ -12,7 +12,7 @@ function resultItem(
     type: 'output',
     nodeId: '3',
     mediaType: 'images',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -21,14 +21,14 @@ describe('resultItemPreviewUrl', () => {
     const item = resultItem({
       url: '/api/view?filename=out.png&type=output&rand=second',
       previewUrl:
-        '/api/view?filename=out.png&type=output&preview=webp;75&rand=second'
+        '/api/view?filename=out.png&type=output&preview=webp;75&rand=second',
     })
     expect(resultItemPreviewUrl(item, { fullRes: true })).toBe(item.url)
     expect(
       resultItemPreviewUrl(item, {
         previewFormat: '&preview=webp;75',
-        rand: '&rand=ignored'
-      })
+        rand: '&rand=ignored',
+      }),
     ).toBe(item.previewUrl)
   })
 
@@ -36,9 +36,9 @@ describe('resultItemPreviewUrl', () => {
     const url = new URL(
       resultItemPreviewUrl(resultItem({ filename: 'out.png' }), {
         previewFormat: '&preview=webp;75',
-        rand: '&rand=revision-2'
+        rand: '&rand=revision-2',
       }),
-      window.location.origin
+      window.location.origin,
     )
 
     expect(Object.fromEntries(url.searchParams)).toMatchObject({
@@ -46,7 +46,7 @@ describe('resultItemPreviewUrl', () => {
       type: 'output',
       subfolder: '',
       preview: 'webp;75',
-      rand: 'revision-2'
+      rand: 'revision-2',
     })
   })
 
@@ -54,31 +54,31 @@ describe('resultItemPreviewUrl', () => {
     {
       filename: 'render.exr',
       preview_id: 'p1',
-      pathname: '/api/assets/p1/content'
+      pathname: '/api/assets/p1/content',
     },
     {
       filename: 'render.HDR',
       preview_id: 'p1',
-      pathname: '/api/assets/p1/content'
+      pathname: '/api/assets/p1/content',
     },
-    { filename: 'render.png', preview_id: 'p1', pathname: '/api/view' }
+    { filename: 'render.png', preview_id: 'p1', pathname: '/api/view' },
   ])(
     'resolves $filename with preview_id $preview_id to $pathname',
     ({ filename, preview_id, pathname }) => {
       const url = new URL(
         resultItemPreviewUrl(resultItem({ filename, preview_id })),
-        window.location.origin
+        window.location.origin,
       )
       expect(url.pathname).toBe(pathname)
-    }
+    },
   )
 
   it('resolves no preview for an HDR output without a stored preview', () => {
     expect(
       resultItemPreviewUrl(resultItem({ filename: 'render.exr' }), {
         previewFormat: '&preview=webp;75',
-        rand: '&rand=ignored'
-      })
+        rand: '&rand=ignored',
+      }),
     ).toBe('')
   })
 })

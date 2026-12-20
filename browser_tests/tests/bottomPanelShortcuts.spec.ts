@@ -21,20 +21,20 @@ test.describe('Bottom Panel Shortcuts', { tag: '@ui' }, () => {
     await expect(bottomPanel.shortcuts.essentialsTab).toBeVisible()
     await expect(bottomPanel.shortcuts.essentialsTab).toHaveAttribute(
       'aria-selected',
-      'true'
+      'true',
     )
 
     await expect(bottomPanel.shortcuts.subcategoryTitles.first()).toBeVisible()
     await expect(bottomPanel.shortcuts.keyBadges.first()).toBeVisible()
 
     await expect(
-      comfyPage.page.getByRole('heading', { name: 'Workflow' })
+      comfyPage.page.getByRole('heading', { name: 'Workflow' }),
     ).toBeVisible()
     await expect(
-      comfyPage.page.getByRole('heading', { name: 'Node' })
+      comfyPage.page.getByRole('heading', { name: 'Node' }),
     ).toBeVisible()
     await expect(
-      comfyPage.page.getByRole('heading', { name: 'Queue' })
+      comfyPage.page.getByRole('heading', { name: 'Queue' }),
     ).toBeVisible()
   })
 
@@ -46,16 +46,16 @@ test.describe('Bottom Panel Shortcuts', { tag: '@ui' }, () => {
 
     await expect(bottomPanel.shortcuts.viewControlsTab).toHaveAttribute(
       'aria-selected',
-      'true'
+      'true',
     )
 
     await expect(bottomPanel.shortcuts.keyBadges.first()).toBeVisible()
 
     await expect(
-      comfyPage.page.getByRole('heading', { name: 'View' })
+      comfyPage.page.getByRole('heading', { name: 'View' }),
     ).toBeVisible()
     await expect(
-      comfyPage.page.getByRole('heading', { name: 'Panel Controls' })
+      comfyPage.page.getByRole('heading', { name: 'Panel Controls' }),
     ).toBeVisible()
   })
 
@@ -66,29 +66,29 @@ test.describe('Bottom Panel Shortcuts', { tag: '@ui' }, () => {
 
     await expect(bottomPanel.shortcuts.essentialsTab).toHaveAttribute(
       'aria-selected',
-      'true'
+      'true',
     )
 
     await bottomPanel.shortcuts.viewControlsTab.click()
 
     await expect(bottomPanel.shortcuts.viewControlsTab).toHaveAttribute(
       'aria-selected',
-      'true'
+      'true',
     )
     await expect(bottomPanel.shortcuts.essentialsTab).not.toHaveAttribute(
       'aria-selected',
-      'true'
+      'true',
     )
 
     await bottomPanel.shortcuts.essentialsTab.click()
 
     await expect(bottomPanel.shortcuts.essentialsTab).toHaveAttribute(
       'aria-selected',
-      'true'
+      'true',
     )
     await expect(bottomPanel.shortcuts.viewControlsTab).not.toHaveAttribute(
       'aria-selected',
-      'true'
+      'true',
     )
   })
 
@@ -105,13 +105,13 @@ test.describe('Bottom Panel Shortcuts', { tag: '@ui' }, () => {
       .poll(() => keyBadges.allTextContents())
       .toEqual(
         expect.arrayContaining([
-          expect.stringMatching(/^(Ctrl|Cmd|Shift|Alt)$/)
-        ])
+          expect.stringMatching(/^(Ctrl|Cmd|Shift|Alt)$/),
+        ]),
       )
   })
 
   test('should maintain panel state when switching between panels', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { bottomPanel } = comfyPage
 
@@ -119,7 +119,7 @@ test.describe('Bottom Panel Shortcuts', { tag: '@ui' }, () => {
     await bottomPanel.keyboardShortcutsButton.click()
     await expect(bottomPanel.root).toBeVisible()
     await expect(
-      bottomPanel.root.getByRole('tab', { name: 'Essential', exact: true })
+      bottomPanel.root.getByRole('tab', { name: 'Essential', exact: true }),
     ).toBeVisible()
 
     // Try to open terminal panel - may show terminal OR close shortcuts
@@ -139,14 +139,14 @@ test.describe('Bottom Panel Shortcuts', { tag: '@ui' }, () => {
 
       // Should show shortcuts content again
       await expect(
-        bottomPanel.root.getByRole('tab', { name: 'Essential', exact: true })
+        bottomPanel.root.getByRole('tab', { name: 'Essential', exact: true }),
       ).toBeVisible()
     } else {
       // Terminal tabs not loaded - button toggled shortcuts off, reopen for verification
       await bottomPanel.keyboardShortcutsButton.click()
       await expect(bottomPanel.root).toBeVisible()
       await expect(
-        bottomPanel.root.getByRole('tab', { name: 'Essential', exact: true })
+        bottomPanel.root.getByRole('tab', { name: 'Essential', exact: true }),
       ).toBeVisible()
     }
   })
@@ -165,12 +165,12 @@ test.describe('Bottom Panel Shortcuts', { tag: '@ui' }, () => {
 
     await expect(bottomPanel.shortcuts.viewControlsTab).toHaveAttribute(
       'aria-selected',
-      'true'
+      'true',
     )
   })
 
   test('should close panel by clicking shortcuts button again', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { bottomPanel } = comfyPage
 
@@ -182,7 +182,7 @@ test.describe('Bottom Panel Shortcuts', { tag: '@ui' }, () => {
   })
 
   test('should display shortcuts in organized columns', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { bottomPanel } = comfyPage
 
@@ -195,7 +195,7 @@ test.describe('Bottom Panel Shortcuts', { tag: '@ui' }, () => {
   })
 
   test('should open shortcuts panel with Ctrl+Shift+K', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { bottomPanel } = comfyPage
 
@@ -206,12 +206,12 @@ test.describe('Bottom Panel Shortcuts', { tag: '@ui' }, () => {
     await expect(bottomPanel.root).toBeVisible()
     await expect(bottomPanel.shortcuts.essentialsTab).toHaveAttribute(
       'aria-selected',
-      'true'
+      'true',
     )
   })
 
   test('should open settings dialog when clicking manage shortcuts button', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { bottomPanel } = comfyPage
 
@@ -225,7 +225,7 @@ test.describe('Bottom Panel Shortcuts', { tag: '@ui' }, () => {
   })
 
   test('should focus keybindings search when opening manage shortcuts', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { bottomPanel } = comfyPage
 
@@ -236,10 +236,10 @@ test.describe('Bottom Panel Shortcuts', { tag: '@ui' }, () => {
     await expect(comfyPage.settingDialog.category('Keybinding')).toBeVisible()
 
     await expect(
-      comfyPage.page.getByPlaceholder('Search Keybindings...')
+      comfyPage.page.getByPlaceholder('Search Keybindings...'),
     ).toBeFocused()
     await expect(
-      comfyPage.page.getByPlaceholder('Search Settings...')
+      comfyPage.page.getByPlaceholder('Search Settings...'),
     ).not.toBeFocused()
   })
 })

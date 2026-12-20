@@ -1,7 +1,7 @@
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import {
   PROOF_NODE,
-  restartableServerTest as test
+  restartableServerTest as test,
 } from '@e2e/fixtures/restartableComfyServer'
 
 test.describe(
@@ -10,7 +10,7 @@ test.describe(
   () => {
     test('loads a node the restarted server now serves into the open workflow', async ({
       comfyPage,
-      server
+      server,
     }) => {
       await comfyPage.workflow.loadWorkflow('agent/restart_node_refresh')
       await expect
@@ -20,7 +20,7 @@ test.describe(
           hasErrors: true,
           hasStepsWidget: false,
           hasAddedInput: false,
-          seed: undefined
+          seed: undefined,
         })
 
       await test.step('restart ComfyUI with the node pack installed', () =>
@@ -33,7 +33,7 @@ test.describe(
           hasErrors: false,
           hasStepsWidget: true,
           hasAddedInput: false,
-          seed: 156680208700286
+          seed: 156680208700286,
         })
     })
 
@@ -42,7 +42,7 @@ test.describe(
 
       test('picks up an input a pack update adds to an existing node, once per restart', async ({
         comfyPage,
-        server
+        server,
       }) => {
         await comfyPage.workflow.loadWorkflow('agent/restart_node_refresh')
         await expect
@@ -52,7 +52,7 @@ test.describe(
             hasErrors: false,
             hasStepsWidget: true,
             hasAddedInput: false,
-            seed: 156680208700286
+            seed: 156680208700286,
           })
         server.resetObjectInfoReads()
 
@@ -61,7 +61,7 @@ test.describe(
           await server.reconnect()
           expect(server.objectInfoReads()).toBe(0)
           expect(await server.proofNode()).toMatchObject({
-            hasAddedInput: false
+            hasAddedInput: false,
           })
         })
 
@@ -75,13 +75,13 @@ test.describe(
             hasErrors: false,
             hasStepsWidget: true,
             hasAddedInput: true,
-            seed: 156680208700286
+            seed: 156680208700286,
           })
         expect(
           server.objectInfoReads(),
-          'only the restart reads /object_info, the same-server reconnect does not'
+          'only the restart reads /object_info, the same-server reconnect does not',
         ).toBe(1)
       })
     })
-  }
+  },
 )

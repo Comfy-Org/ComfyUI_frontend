@@ -12,7 +12,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import {
   OPEN_CLOUD_PARAM,
   OPEN_CLOUD_SWITCH_STARTED,
-  OPEN_CLOUD_SWITCH_TARGET_PARAM
+  OPEN_CLOUD_SWITCH_TARGET_PARAM,
 } from '@/platform/workspace/workspaceConstants'
 
 /** Resolves the Workspace launch after Cloud has authenticated and loaded its workspace list. */
@@ -24,7 +24,7 @@ export function useOpenCloudWorkspace() {
   const selectionFailed = ref(false)
 
   async function clearWorkspaceOpen(
-    isCurrent: () => boolean
+    isCurrent: () => boolean,
   ): Promise<boolean> {
     const query = { ...route.query }
     delete query[OPEN_CLOUD_PARAM]
@@ -39,15 +39,15 @@ export function useOpenCloudWorkspace() {
 
   async function switchForLaunch(
     id: string,
-    isCurrent: () => boolean
+    isCurrent: () => boolean,
   ): Promise<boolean> {
     await router.replace({
       hash: route.hash,
       query: {
         ...route.query,
         [OPEN_CLOUD_PARAM]: OPEN_CLOUD_SWITCH_STARTED,
-        [OPEN_CLOUD_SWITCH_TARGET_PARAM]: id
-      }
+        [OPEN_CLOUD_SWITCH_TARGET_PARAM]: id,
+      },
     })
     if (
       route.query[OPEN_CLOUD_PARAM] !== OPEN_CLOUD_SWITCH_STARTED ||
@@ -60,7 +60,7 @@ export function useOpenCloudWorkspace() {
 
   async function resolveWorkspaceOpen(
     onLaunch: (query: LocationQuery) => void,
-    isCurrent: () => boolean
+    isCurrent: () => boolean,
   ): Promise<'ready' | 'switching' | 'choose_workspace'> {
     const launch = readOpenCloudLaunch(route.fullPath)
     if (!launch) return 'ready'
@@ -85,7 +85,7 @@ export function useOpenCloudWorkspace() {
 
   async function chooseWorkspace(
     id: string,
-    isCurrent: () => boolean
+    isCurrent: () => boolean,
   ): Promise<boolean> {
     if (!isCurrent()) return false
     selectionFailed.value = false
@@ -110,6 +110,6 @@ export function useOpenCloudWorkspace() {
     resolveWorkspaceOpen,
     chooseWorkspace,
     selectionFailed,
-    getWorkspaceRetryPath
+    getWorkspaceRetryPath,
   }
 }

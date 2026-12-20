@@ -19,32 +19,32 @@
 
 import {
   BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT,
-  BILLING_OPERATION_TELEMETRY_EVENT
+  BILLING_OPERATION_TELEMETRY_EVENT,
 } from '#/telemetry'
 import type {
   BillingFailure,
   BillingResult,
-  BillingTransport
+  BillingTransport,
 } from './billingContracts'
 import type {
   BillingScope,
   BillingScopeContext,
-  BillingScopeSource
+  BillingScopeSource,
 } from './billingScope'
 import { createBillingScopeTracker } from './billingScope'
 import type {
   BillingOperationPointer,
   BillingOperationPointerStorage,
-  OperationPointerStore
+  OperationPointerStore,
 } from './operationPointer'
 import {
   NO_POINTER_STORE,
-  createOperationPointerStore
+  createOperationPointerStore,
 } from './operationPointer'
 import {
   hasExhaustedPollBudget,
   isWaitingOnCustomerWithoutAction,
-  nextPollDelayMs
+  nextPollDelayMs,
 } from './operationPolicy'
 import type {
   BillingDeclineReason,
@@ -55,7 +55,7 @@ import type {
   BillingPresentation,
   BillingPresentationState,
   HostedBillingDestination,
-  PendingBillingOperation
+  PendingBillingOperation,
 } from './operationState'
 import {
   BillingOpStatusSchema,
@@ -63,12 +63,12 @@ import {
   isGrantLanding,
   isTerminal,
   reduceBillingOperation,
-  validateActionUrl
+  validateActionUrl,
 } from './operationState'
 import type { PaymentFrictionSignal } from './paymentFriction'
 import type {
   CheckoutHostedStep,
-  CheckoutRedirectNavigation
+  CheckoutRedirectNavigation,
 } from './telemetry/checkoutRedirectEvent'
 import type { CheckoutMethodKind } from './telemetry/checkoutJourney'
 import { paymentFrictionBetween } from './paymentFriction'
@@ -201,8 +201,8 @@ export interface BillingOperationLifecycle {
   begin: (
     kind: BillingOperationKind,
     issue: (
-      scope: BillingScope
-    ) => Promise<BillingResult<IssuedBillingOperation>>
+      scope: BillingScope,
+    ) => Promise<BillingResult<IssuedBillingOperation>>,
   ) => Promise<BillingResult<BillingOperationState>>
   /**
    * Reattaches to whatever this scope is already waiting on: the backend's
@@ -210,14 +210,14 @@ export interface BillingOperationLifecycle {
    * when there is nothing to recover.
    */
   recover: (
-    options?: BillingRecoverOptions
+    options?: BillingRecoverOptions,
   ) => Promise<BillingResult<BillingOperationState | undefined>>
   /** The host became visible or focused: poll every pending operation now. */
   wake: () => void
   /** Moves the operation between presentations under the same id. */
   switchPresentation: (
     operationId: string,
-    presentation: BillingPresentation
+    presentation: BillingPresentation,
   ) => PresentationSwitchOutcome
   /**
    * The host opened the operation's hosted step. A redirect is remembered in
@@ -227,13 +227,13 @@ export interface BillingOperationLifecycle {
   reportHostedStepOpened: (
     operationId: string,
     navigation: CheckoutRedirectNavigation,
-    methodKind?: CheckoutMethodKind
+    methodKind?: CheckoutMethodKind,
   ) => void
   /** The host began driving the operation's challenge; polling pauses until it settles. */
   reportChallengeStarted: (operationId: string) => void
   reportChallengeSettled: (
     operationId: string,
-    outcome: 'completed' | 'failed'
+    outcome: 'completed' | 'failed',
   ) => void
   get: (operationId: string) => BillingOperationState | undefined
   getSnapshot: () => readonly BillingOperationState[]
@@ -245,17 +245,17 @@ export interface BillingOperationLifecycle {
 
 const NOT_AUTHENTICATED = {
   status: 'error',
-  code: 'NOT_AUTHENTICATED'
+  code: 'NOT_AUTHENTICATED',
 } as const satisfies BillingFailure
 
 const SUPERSEDED = {
   status: 'error',
-  code: 'SUPERSEDED'
+  code: 'SUPERSEDED',
 } as const satisfies BillingFailure
 
 const OPERATION_ALREADY_PENDING = {
   status: 'error',
-  code: 'OPERATION_ALREADY_PENDING'
+  code: 'OPERATION_ALREADY_PENDING',
 } as const satisfies BillingFailure
 
 /** A command attempt still settling, kept with the scope that issued it. */
@@ -318,7 +318,7 @@ function resumedFrom(pointer: BillingOperationPointer): ResumedAttempt {
     ...(pointer.settled === undefined ? {} : { reportedAs: pointer.settled }),
     ...(pointer.redirect === undefined
       ? {}
-      : { returnedFrom: pointer.redirect })
+      : { returnedFrom: pointer.redirect }),
   }
 }
 
@@ -337,7 +337,7 @@ function continuationOf(issued: {
     ...(issued.actionUrl === undefined ? {} : { actionUrl: issued.actionUrl }),
     ...(issued.clientSecret === undefined
       ? {}
-      : { clientSecret: issued.clientSecret })
+      : { clientSecret: issued.clientSecret }),
   }
 }
 
@@ -348,7 +348,7 @@ interface NamedRecovery {
 }
 
 function pendingFromStatus(
-  status: BillingStatusData
+  status: BillingStatusData,
 ): ServerPendingOperation | undefined {
   if (status.pending_billing_op_id === undefined) return undefined
   return {
@@ -356,15 +356,15 @@ function pendingFromStatus(
     kind: status.pending_billing_op_type === 'topup' ? 'topup' : 'subscription',
     ...continuationOf({
       actionUrl: status.action_url,
-      clientSecret: status.payment_intent_client_secret
-    })
+      clientSecret: status.payment_intent_client_secret,
+    }),
   }
 }
 
 function initialPendingState(
   input: AdoptInput,
   observedAt: number,
-  presentation: BillingPresentationState
+  presentation: BillingPresentationState,
 ): PendingBillingOperation {
   const actionUrl = validateActionUrl(input.actionUrl)
   const challenge =
@@ -383,12 +383,12 @@ function initialPendingState(
     ...(actionUrl === undefined ? {} : { actionUrl }),
     ...(challenge === undefined ? {} : { challenge }),
     customerActionSeen:
-      actionUrl !== undefined || input.clientSecret !== undefined
+      actionUrl !== undefined || input.clientSecret !== undefined,
   }
 }
 
 export function failureCategoryFor(
-  state: Exclude<BillingOperationState, PendingBillingOperation>
+  state: Exclude<BillingOperationState, PendingBillingOperation>,
 ): BillingOperationFailureCategory | undefined {
   switch (state.phase) {
     case 'succeeded':
@@ -409,7 +409,7 @@ const FRICTION_EVENT_NAME = {
     BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT.challengeRequired,
   challenge_completed:
     BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT.challengeCompleted,
-  challenge_failed: BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT.challengeFailed
+  challenge_failed: BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT.challengeFailed,
 } as const satisfies Record<PaymentFrictionSignal['stage'], string>
 
 /** What the hosted page asks of the customer, from what the server waits on. */
@@ -434,7 +434,7 @@ function isDrivingChallenge(state: PendingBillingOperation): boolean {
 }
 
 export function createBillingOperationLifecycle(
-  options: BillingOperationLifecycleOptions
+  options: BillingOperationLifecycleOptions,
 ): BillingOperationLifecycle {
   const {
     transport,
@@ -443,13 +443,13 @@ export function createBillingOperationLifecycle(
     embeddedCheckoutAvailable = () => false,
     hostedDestination = () => 'stripe',
     onTelemetry,
-    now = Date.now
+    now = Date.now,
   } = options
   const pointers: OperationPointerStore =
     options.pointerStorage === undefined
       ? NO_POINTER_STORE
       : createOperationPointerStore(options.pointerStorage, now, {
-          retainSettled: options.retainSettledPointer === true
+          retainSettled: options.retainSettledPointer === true,
         })
 
   const operations = new Map<string, OperationRecord>()
@@ -484,7 +484,7 @@ export function createBillingOperationLifecycle(
 
   function report(
     record: OperationRecord,
-    event: BillingOperationTelemetryEvent
+    event: BillingOperationTelemetryEvent,
   ) {
     if (record.reportedAs === undefined) onTelemetry?.(event)
   }
@@ -508,13 +508,13 @@ export function createBillingOperationLifecycle(
       ...(state.phase === 'failed'
         ? { decline_reason: state.declineReason }
         : {}),
-      duration_ms: now() - state.attemptStartedAt
+      duration_ms: now() - state.attemptStartedAt,
     })
   }
 
   function emitFrictionTelemetry(
     record: OperationRecord,
-    before: BillingOperationState | undefined
+    before: BillingOperationState | undefined,
   ) {
     const state = record.state
     for (const signal of paymentFrictionBetween(before, state)) {
@@ -526,7 +526,7 @@ export function createBillingOperationLifecycle(
         resumed: record.resumed,
         ...('declineReason' in signal && signal.declineReason !== undefined
           ? { decline_reason: signal.declineReason }
-          : {})
+          : {}),
       })
     }
   }
@@ -550,7 +550,7 @@ export function createBillingOperationLifecycle(
     if (record.state.phase !== 'pending') return
     stopTimer(record)
     record.waitingWithoutActionSince = isWaitingOnCustomerWithoutAction(
-      record.state
+      record.state,
     )
       ? (record.waitingWithoutActionSince ?? now())
       : undefined
@@ -559,7 +559,7 @@ export function createBillingOperationLifecycle(
       record.delayMs,
       record.waitingWithoutActionSince === undefined
         ? 0
-        : now() - record.waitingWithoutActionSince
+        : now() - record.waitingWithoutActionSince,
     )
     record.delayMs = delayMs
     record.timer = setTimeout(() => void poll(record), delayMs)
@@ -586,7 +586,7 @@ export function createBillingOperationLifecycle(
 
   function writePointer(
     record: OperationRecord,
-    redirect?: BillingOperationPointer['redirect']
+    redirect?: BillingOperationPointer['redirect'],
   ) {
     const { state, reportedAs } = record
     pointers.write(record.context.scope, {
@@ -596,14 +596,14 @@ export function createBillingOperationLifecycle(
       attemptStartedAt: state.attemptStartedAt,
       ...(state.awaitedHere ? { awaited: true } : {}),
       ...(redirect === undefined ? {} : { redirect }),
-      ...(reportedAs === undefined ? {} : { settled: reportedAs })
+      ...(reportedAs === undefined ? {} : { settled: reportedAs }),
     })
   }
 
   function emitHostedStepTelemetry(
     record: OperationRecord,
     name: HostedStepEventName,
-    visit: HostedStepVisit
+    visit: HostedStepVisit,
   ) {
     report(record, {
       name,
@@ -611,7 +611,7 @@ export function createBillingOperationLifecycle(
       operation_type: record.state.kind,
       presentation: record.state.presentation,
       resumed: record.resumed,
-      ...visit
+      ...visit,
     })
   }
 
@@ -619,7 +619,7 @@ export function createBillingOperationLifecycle(
     return readValidatedBillingResponse(
       transport,
       { method: 'GET', route: operationRoute(operationId), signal },
-      (body) => BillingOpStatusSchema.safeParse(body)
+      (body) => BillingOpStatusSchema.safeParse(body),
     )
   }
 
@@ -658,7 +658,7 @@ export function createBillingOperationLifecycle(
 
   function applyPollResponse(
     record: OperationRecord,
-    response: Awaited<ReturnType<typeof readOperation>>
+    response: Awaited<ReturnType<typeof readOperation>>,
   ) {
     if (response.status === 'ok') {
       dispatch(record, { type: 'status_polled', status: response.value.data })
@@ -680,7 +680,7 @@ export function createBillingOperationLifecycle(
 
   /** Read at every adoption, so an operation recovered from the pointer lands on today's destination. */
   function destinationFor(
-    presentation: BillingPresentation
+    presentation: BillingPresentation,
   ): BillingPresentationState {
     return presentation === 'hosted'
       ? { presentation, hostedDestination: hostedDestination() }
@@ -715,7 +715,7 @@ export function createBillingOperationLifecycle(
     const state = initialPendingState(
       input,
       now(),
-      destinationFor(input.presentation)
+      destinationFor(input.presentation),
     )
 
     let resolveSettled: (state: BillingOperationState) => void = () => {}
@@ -733,7 +733,7 @@ export function createBillingOperationLifecycle(
       inFlightPoll: undefined,
       awaitingReturn: undefined,
       settled,
-      resolveSettled
+      resolveSettled,
     }
     operations.set(input.id, record)
     writePointer(record)
@@ -742,7 +742,7 @@ export function createBillingOperationLifecycle(
       billing_op_id: input.id,
       operation_type: input.kind,
       presentation: input.presentation,
-      resumed: input.resumed
+      resumed: input.resumed,
     })
     emitFrictionTelemetry(record, undefined)
     if (input.returnedFrom !== undefined) {
@@ -751,8 +751,8 @@ export function createBillingOperationLifecycle(
         BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT.returned,
         {
           ...input.returnedFrom,
-          navigation: 'redirect'
-        }
+          navigation: 'redirect',
+        },
       )
     }
     startObserving(record, input, state)
@@ -766,7 +766,7 @@ export function createBillingOperationLifecycle(
   function startObserving(
     record: OperationRecord,
     input: AdoptInput,
-    state: PendingBillingOperation
+    state: PendingBillingOperation,
   ) {
     if (input.initialStatus !== undefined) {
       dispatch(record, { type: 'status_polled', status: input.initialStatus })
@@ -779,7 +779,7 @@ export function createBillingOperationLifecycle(
 
   function routeFor(
     rail: BillingStatusData['billing_rail'],
-    issued: { readonly actionUrl?: string; readonly clientSecret?: string }
+    issued: { readonly actionUrl?: string; readonly clientSecret?: string },
   ): BillingPresentation {
     return selectBillingPresentation({
       embeddedCheckoutAvailable: embeddedCheckoutAvailable(),
@@ -789,7 +789,7 @@ export function createBillingOperationLifecycle(
         : { hostedUrl: issued.actionUrl }),
       ...(issued.clientSecret === undefined
         ? {}
-        : { clientSecret: issued.clientSecret })
+        : { clientSecret: issued.clientSecret }),
     })
   }
 
@@ -797,8 +797,8 @@ export function createBillingOperationLifecycle(
     kind: BillingOperationKind,
     context: BillingScopeContext,
     issue: (
-      scope: BillingScope
-    ) => Promise<BillingResult<IssuedBillingOperation>>
+      scope: BillingScope,
+    ) => Promise<BillingResult<IssuedBillingOperation>>,
   ): Promise<BillingResult<BillingOperationState>> {
     // The backend's word on what is already pending comes first: a second
     // charge attempt is never issued over one the server is still settling.
@@ -810,7 +810,7 @@ export function createBillingOperationLifecycle(
     const rail = status.value.status.billing_rail
     const parked = await resubmitTarget(
       pendingFromStatus(status.value.status),
-      kind
+      kind,
     )
     if (!isLive(context)) return SUPERSEDED
     if (parked === 'refused') return OPERATION_ALREADY_PENDING
@@ -834,7 +834,7 @@ export function createBillingOperationLifecycle(
       ...continuationOf(issued.value),
       attemptStartedAt,
       resumed: false,
-      awaitedHere: true
+      awaitedHere: true,
     })
     return { status: 'ok', value: record.state }
   }
@@ -846,7 +846,7 @@ export function createBillingOperationLifecycle(
     kind: BillingOperationKind,
     rail: BillingStatusData['billing_rail'],
     issued: BillingResult<IssuedBillingOperation>,
-    attemptStartedAt: number
+    attemptStartedAt: number,
   ): typeof SUPERSEDED {
     if (issued.status === 'ok') {
       pointers.write(context.scope, {
@@ -854,7 +854,7 @@ export function createBillingOperationLifecycle(
         kind,
         presentation: routeFor(rail, issued.value),
         attemptStartedAt,
-        awaited: true
+        awaited: true,
       })
     }
     return SUPERSEDED
@@ -873,7 +873,7 @@ export function createBillingOperationLifecycle(
    */
   async function resubmitTarget(
     pending: ServerPendingOperation | undefined,
-    kind: BillingOperationKind
+    kind: BillingOperationKind,
   ): Promise<OperationRecord | 'refused' | undefined> {
     if (pending?.kind !== kind) return undefined
     const record = operations.get(pending.id)
@@ -898,7 +898,7 @@ export function createBillingOperationLifecycle(
    */
   function resumeParked(
     parked: OperationRecord,
-    issued: IssuedBillingOperation
+    issued: IssuedBillingOperation,
   ): BillingOperationState | undefined {
     if (parked.state.id !== issued.operationId) {
       dispatch(parked, { type: 'superseded' })
@@ -913,8 +913,8 @@ export function createBillingOperationLifecycle(
   function begin(
     kind: BillingOperationKind,
     issue: (
-      scope: BillingScope
-    ) => Promise<BillingResult<IssuedBillingOperation>>
+      scope: BillingScope,
+    ) => Promise<BillingResult<IssuedBillingOperation>>,
   ): Promise<BillingResult<BillingOperationState>> {
     if (lifetime.disposed) return Promise.resolve(SUPERSEDED)
     const context = scopeTracker.capture()
@@ -938,13 +938,13 @@ export function createBillingOperationLifecycle(
 
   function fromPointer(
     pointer: BillingOperationPointer,
-    context: BillingScopeContext
+    context: BillingScopeContext,
   ): AdoptInput {
     return {
       id: pointer.operationId,
       kind: pointer.kind,
       context,
-      ...resumedFrom(pointer)
+      ...resumedFrom(pointer),
     }
   }
 
@@ -954,7 +954,7 @@ export function createBillingOperationLifecycle(
     failure: BillingFailure,
     pointer: BillingOperationPointer | undefined,
     context: BillingScopeContext,
-    includeSettled: boolean
+    includeSettled: boolean,
   ): BillingResult<BillingOperationState | undefined> {
     if (failure.code !== 'REQUEST_FAILED' || pointer === undefined) {
       return failure
@@ -968,7 +968,7 @@ export function createBillingOperationLifecycle(
     rail: BillingStatusData['billing_rail'],
     pointer: BillingOperationPointer | undefined,
     context: BillingScopeContext,
-    includeSettled: boolean
+    includeSettled: boolean,
   ): BillingResult<BillingOperationState> {
     const known = pointer?.operationId === pending.id ? pointer : undefined
     const record = adopt(
@@ -980,11 +980,11 @@ export function createBillingOperationLifecycle(
               presentation: routeFor(rail, pending),
               attemptStartedAt: now(),
               resumed: true,
-              awaitedHere: false
+              awaitedHere: false,
             }
-          : resumedFrom(known))
+          : resumedFrom(known)),
       },
-      includeSettled
+      includeSettled,
     )
     return { status: 'ok', value: record.state }
   }
@@ -997,7 +997,7 @@ export function createBillingOperationLifecycle(
     pointer: BillingOperationPointer,
     context: BillingScopeContext,
     includeSettled: boolean,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<BillingResult<BillingOperationState | undefined>> {
     const probe = await readOperation(pointer.operationId, signal)
     if (signal?.aborted || !isLive(context)) return SUPERSEDED
@@ -1008,7 +1008,7 @@ export function createBillingOperationLifecycle(
     }
     const record = adopt(
       { ...fromPointer(pointer, context), initialStatus: probe.value.data },
-      includeSettled
+      includeSettled,
     )
     return { status: 'ok', value: record.state }
   }
@@ -1016,7 +1016,7 @@ export function createBillingOperationLifecycle(
   /** A settled pointer answers only a caller that asked for it. */
   function readPointer(
     scope: BillingScope,
-    includeSettled: boolean
+    includeSettled: boolean,
   ): BillingOperationPointer | undefined {
     const pointer = pointers.read(scope)
     return pointer?.settled === undefined || includeSettled
@@ -1031,7 +1031,7 @@ export function createBillingOperationLifecycle(
     context: BillingScopeContext,
     includeSettled: boolean,
     pending: ServerPendingOperation | undefined,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<BillingResult<BillingOperationState | undefined>> {
     const before = operations.get(named.id)?.state
     const read = await readOperation(named.id, signal)
@@ -1052,7 +1052,7 @@ export function createBillingOperationLifecycle(
           rail,
           pointer,
           context,
-          includeSettled
+          includeSettled,
         )
       return read.code === 'NOT_FOUND'
         ? { status: 'ok', value: undefined }
@@ -1060,7 +1060,7 @@ export function createBillingOperationLifecycle(
     }
     const served = continuationOf({
       actionUrl: read.value.data.action_url,
-      clientSecret: read.value.data.payment_intent_client_secret
+      clientSecret: read.value.data.payment_intent_client_secret,
     })
     const known = pointer?.operationId === named.id ? pointer : undefined
     const record = adopt(
@@ -1075,11 +1075,11 @@ export function createBillingOperationLifecycle(
               presentation: routeFor(rail, served),
               attemptStartedAt: now(),
               resumed: true,
-              awaitedHere: false
+              awaitedHere: false,
             }
-          : resumedFrom(known))
+          : resumedFrom(known)),
       },
-      includeSettled
+      includeSettled,
     )
     if (before?.phase === 'pending' && record.state === before) {
       dispatch(record, { type: 'status_polled', status: read.value.data })
@@ -1091,7 +1091,7 @@ export function createBillingOperationLifecycle(
     includeSettled = false,
     preferWorkspacePending = false,
     operation,
-    signal
+    signal,
   }: BillingRecoverOptions = {}): Promise<
     BillingResult<BillingOperationState | undefined>
   > {
@@ -1104,7 +1104,7 @@ export function createBillingOperationLifecycle(
         : { ...operation, commandsAtStart: commandsBegun }
 
     const status = await statusReader.read(
-      signal === undefined ? undefined : { signal }
+      signal === undefined ? undefined : { signal },
     )
     if (
       signal?.aborted ||
@@ -1124,7 +1124,7 @@ export function createBillingOperationLifecycle(
       context,
       includeSettled,
       preferWorkspacePending,
-      signal
+      signal,
     )
   }
 
@@ -1135,7 +1135,7 @@ export function createBillingOperationLifecycle(
     context: BillingScopeContext,
     includeSettled: boolean,
     preferWorkspacePending: boolean,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<BillingResult<BillingOperationState | undefined>> {
     const pending = pendingFromStatus(status)
     if (
@@ -1153,7 +1153,7 @@ export function createBillingOperationLifecycle(
         context,
         includeSettled,
         pending,
-        signal
+        signal,
       )
     }
     if (pending !== undefined) {
@@ -1163,8 +1163,8 @@ export function createBillingOperationLifecycle(
           status.billing_rail,
           pointer,
           context,
-          includeSettled
-        )
+          includeSettled,
+        ),
       )
     }
     if (pointer === undefined)
@@ -1183,7 +1183,7 @@ export function createBillingOperationLifecycle(
 
   function refusedSwitch(
     state: PendingBillingOperation,
-    presentation: BillingPresentation
+    presentation: BillingPresentation,
   ): PresentationSwitchOutcome | undefined {
     if (state.presentation === presentation) return 'unchanged'
     if (presentation === 'hosted') {
@@ -1195,20 +1195,20 @@ export function createBillingOperationLifecycle(
   }
 
   function switchEvent(
-    presentation: BillingPresentation
+    presentation: BillingPresentation,
   ): BillingOperationEvent {
     return presentation === 'hosted'
       ? {
           type: 'presentation_switched',
           presentation,
-          hostedDestination: hostedDestination()
+          hostedDestination: hostedDestination(),
         }
       : { type: 'presentation_switched', presentation }
   }
 
   function switchPresentation(
     operationId: string,
-    presentation: BillingPresentation
+    presentation: BillingPresentation,
   ): PresentationSwitchOutcome {
     const record = operations.get(operationId)
     if (record === undefined) return 'unknown_operation'
@@ -1230,14 +1230,14 @@ export function createBillingOperationLifecycle(
     emitHostedStepTelemetry(
       record,
       BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT.returned,
-      visit
+      visit,
     )
   }
 
   function reportHostedStepOpened(
     operationId: string,
     navigation: CheckoutRedirectNavigation,
-    methodKind?: CheckoutMethodKind
+    methodKind?: CheckoutMethodKind,
   ) {
     const record = operations.get(operationId)
     if (record === undefined || record.state.phase !== 'pending') return
@@ -1246,7 +1246,7 @@ export function createBillingOperationLifecycle(
       destination:
         state.presentation === 'hosted' ? state.hostedDestination : 'stripe',
       step: hostedStepOf(state),
-      ...(methodKind === undefined ? {} : { method_kind: methodKind })
+      ...(methodKind === undefined ? {} : { method_kind: methodKind }),
     } as const
     const visit = { ...redirect, navigation }
     if (navigation === 'redirect') {
@@ -1257,7 +1257,7 @@ export function createBillingOperationLifecycle(
     emitHostedStepTelemetry(
       record,
       BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT.redirectStarted,
-      visit
+      visit,
     )
   }
 
@@ -1272,7 +1272,7 @@ export function createBillingOperationLifecycle(
 
   function reportChallengeSettled(
     operationId: string,
-    outcome: 'completed' | 'failed'
+    outcome: 'completed' | 'failed',
   ) {
     const record = operations.get(operationId)
     if (record === undefined || record.state.phase !== 'pending') return
@@ -1307,7 +1307,7 @@ export function createBillingOperationLifecycle(
       for (const record of operations.values()) {
         stopTimer(record)
         const next = reduceBillingOperation(record.state, {
-          type: 'superseded'
+          type: 'superseded',
         })
         if (next === record.state) continue
         record.state = next
@@ -1317,6 +1317,6 @@ export function createBillingOperationLifecycle(
       inFlightCommands.clear()
       listeners.clear()
       scopeTracker.dispose()
-    }
+    },
   }
 }

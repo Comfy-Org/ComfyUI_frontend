@@ -9,7 +9,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import type { ToggleGroupVariants } from './toggleGroup.variants'
 import {
   toggleGroupVariantKey,
-  toggleGroupVariants
+  toggleGroupVariants,
 } from './toggleGroup.variants'
 
 interface Props extends ToggleGroupRootProps {
@@ -36,7 +36,7 @@ function updateModelValue(value: ToggleGroupRootEmits['update:modelValue'][0]) {
 
 provide(
   toggleGroupVariantKey,
-  toRef(() => variant)
+  toRef(() => variant),
 )
 </script>
 

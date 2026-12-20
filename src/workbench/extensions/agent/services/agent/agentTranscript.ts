@@ -1,11 +1,11 @@
 import type {
   AgentMessages,
-  TurnId
+  TurnId,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   toTurnId,
   zPersistedThinkingEntry,
-  zPersistedToolCallSummary
+  zPersistedToolCallSummary,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
 import type { SkillReference } from '@/workbench/extensions/agent/types/skillReference'
@@ -14,13 +14,13 @@ import { parseWorkflowReferences } from '@/workbench/extensions/agent/utils/work
 import type {
   AssistantMessage,
   ThinkingPart,
-  ToolPart
+  ToolPart,
 } from './agentMessageParts'
 import {
   askIdOf,
   createAssistantMessage,
   isOpenAskPart,
-  toAskOrNoticePart
+  toAskOrNoticePart,
 } from './agentMessageParts'
 import { findLast } from '@/utils/arrayUtil'
 
@@ -87,7 +87,7 @@ function attachmentKind(entry: object): Pick<UserAttachment, 'kind'> {
 }
 
 function attachmentDisplayName(
-  entry: object
+  entry: object,
 ): Pick<ParsedAttachmentRef, 'displayName'> {
   if (!('display_name' in entry) || !isNamedAttachment(entry.display_name))
     return {}
@@ -104,7 +104,7 @@ function parseAttachmentRef(entry: unknown): ParsedAttachmentRef | undefined {
     key: entry.name.trim(),
     ...attachmentId(entry),
     ...attachmentKind(entry),
-    ...attachmentDisplayName(entry)
+    ...attachmentDisplayName(entry),
   }
 }
 
@@ -122,7 +122,7 @@ export function isAttachmentKind(value: unknown): value is AttachmentKind {
 }
 
 function parseUserAttachments(
-  content: Record<string, unknown> | undefined
+  content: Record<string, unknown> | undefined,
 ): UserAttachment[] | undefined {
   const refs = parseAttachmentRefs(content?.attachment_refs)
   const resolved = new Map<string, ParsedAttachmentRef>()
@@ -143,7 +143,7 @@ function parseUserAttachments(
           name: match?.displayName ?? ref,
           ref,
           ...(match?.id ? { id: match.id } : {}),
-          ...(match?.kind ? { kind: match.kind } : {})
+          ...(match?.kind ? { kind: match.kind } : {}),
         }
       })
     : undefined
@@ -159,7 +159,7 @@ function parseUserAttachments(
  */
 function parseUserWorkflowReferences(
   text: string,
-  rawReferences: unknown
+  rawReferences: unknown,
 ): { text: string; references: WorkflowReference[] } | undefined {
   if (!Array.isArray(rawReferences)) return undefined
   const references = (rawReferences as unknown[]).flatMap((value) => {
@@ -178,8 +178,8 @@ function parseUserWorkflowReferences(
             name,
             ...('unavailable' in value && value.unavailable === true
               ? { unavailable: true }
-              : {})
-          }
+              : {}),
+          },
         ]
       : []
   })
@@ -201,7 +201,7 @@ function parseUserWorkflowReferences(
  */
 function toolCallPartState(
   status: unknown,
-  isLive: boolean
+  isLive: boolean,
 ): ToolPart['state'] {
   const inProgress = status === 'pending' || status === 'running'
   return inProgress && isLive ? 'streaming' : 'done'
@@ -222,7 +222,7 @@ function toolCallPartState(
  */
 function toolCallOk(
   status: unknown,
-  state: ToolPart['state']
+  state: ToolPart['state'],
 ): boolean | undefined {
   if (state === 'streaming') return undefined
   return status === 'success' || status === 'ok'
@@ -246,7 +246,7 @@ interface ParsedToolCall {
  * `streaming` forever — the caller drops the entry rather than seed it. */
 function isLiveEntryMissingToolCallId(
   isLive: boolean,
-  toolCallId: string | null | undefined
+  toolCallId: string | null | undefined,
 ): boolean {
   return isLive && !toolCallId
 }
@@ -254,7 +254,7 @@ function isLiveEntryMissingToolCallId(
 /** `rawDuration` restricted to a finite, non-negative number; `undefined`
  * for anything else (negative, `NaN`, `Infinity`, `null`). */
 function parseDurationMs(
-  rawDuration: number | null | undefined
+  rawDuration: number | null | undefined,
 ): number | undefined {
   return typeof rawDuration === 'number' &&
     Number.isFinite(rawDuration) &&
@@ -269,18 +269,18 @@ function parseDurationMs(
 function toolPartOptionalFields(
   ok: boolean | undefined,
   skill: string | null | undefined,
-  durationMs: number | undefined
+  durationMs: number | undefined,
 ): Pick<Partial<ToolPart>, 'ok' | 'skill' | 'durationMs'> {
   return {
     ...(ok !== undefined ? { ok } : {}),
     ...(skill ? { skill } : {}),
-    ...(durationMs !== undefined ? { durationMs } : {})
+    ...(durationMs !== undefined ? { durationMs } : {}),
   }
 }
 
 function parseToolCallEntry(
   entry: unknown,
-  isLive: boolean
+  isLive: boolean,
 ): ParsedToolCall | undefined {
   const parsed = zPersistedToolCallSummary
     .pick({
@@ -290,7 +290,7 @@ function parseToolCallEntry(
       status: true,
       duration_ms: true,
       skill: true,
-      compare_pairs: true
+      compare_pairs: true,
     })
     .safeParse(entry)
   if (!parsed.success) return undefined
@@ -301,7 +301,7 @@ function parseToolCallEntry(
     status,
     skill,
     duration_ms: rawDuration,
-    compare_pairs: comparePairs
+    compare_pairs: comparePairs,
   } = parsed.data
   if (isLiveEntryMissingToolCallId(isLive, toolCallId)) return undefined
   const state = toolCallPartState(status, isLive)
@@ -315,8 +315,8 @@ function parseToolCallEntry(
       name: toolName,
       state,
       ...toolPartOptionalFields(ok, skill, durationMs),
-      ...(comparePairs ? { comparePairs } : {})
-    }
+      ...(comparePairs ? { comparePairs } : {}),
+    },
   }
 }
 
@@ -328,7 +328,7 @@ function parseToolCallEntry(
  */
 function parseToolCalls(
   content: Record<string, unknown> | undefined,
-  isLive: boolean
+  isLive: boolean,
 ): ParsedToolCall[] | undefined {
   const raw = content?.tool_calls
   if (!Array.isArray(raw)) return undefined
@@ -346,7 +346,7 @@ function restoredThinkingPart(entry: unknown): ThinkingPart | undefined {
   const part: ThinkingPart = {
     type: 'thinking',
     text: parsed.data.text,
-    state: 'done'
+    state: 'done',
   }
   if (parsed.data.truncated) part.truncated = true
   if (parsed.data.tool_call_id) part.toolCallId = parsed.data.tool_call_id
@@ -355,7 +355,7 @@ function restoredThinkingPart(entry: unknown): ThinkingPart | undefined {
 
 function insertThinking(
   parts: AssistantMessage['parts'],
-  content: Record<string, unknown> | undefined
+  content: Record<string, unknown> | undefined,
 ): AssistantMessage['parts'] {
   const raw = content?.thinking
   if (!Array.isArray(raw)) return parts
@@ -368,7 +368,7 @@ function insertThinking(
     const anchor = part.toolCallId
     const index = anchor
       ? next.findIndex(
-          (existing) => existing.type === 'tool' && existing.callId === anchor
+          (existing) => existing.type === 'tool' && existing.callId === anchor,
         )
       : -1
     if (index === -1) continue
@@ -424,7 +424,7 @@ function appendAssistantContent(
   message: AssistantMessage,
   row: AgentMessages[number],
   text: string,
-  isLive: boolean
+  isLive: boolean,
 ): void {
   const toolCalls = parseToolCalls(row.content, isLive)
   if (toolCalls) {
@@ -438,7 +438,7 @@ function appendAssistantContent(
     for (const { part, status } of toolCalls) {
       const existingIndex = parts.findIndex(
         (existing) =>
-          existing.type === 'tool' && existing.callId === part.callId
+          existing.type === 'tool' && existing.callId === part.callId,
       )
       if (existingIndex === -1) {
         appended.push(part)
@@ -448,7 +448,7 @@ function appendAssistantContent(
       const existingStatus = statusByCallId.get(part.callId)
       if (!isTerminalStatus(existingStatus) && isTerminalStatus(status)) {
         parts = parts.map((existing, index) =>
-          index === existingIndex ? part : existing
+          index === existingIndex ? part : existing,
         )
         statusByCallId.set(part.callId, status)
       }
@@ -463,7 +463,7 @@ function appendAssistantContent(
 function applyAssistantRow(
   row: AgentMessages[number],
   message: AssistantMessage,
-  text: string
+  text: string,
 ): NormalizedAgentTranscript['pending'] {
   const isLive = row.status === 'streaming'
   message.streaming = isLive
@@ -492,18 +492,18 @@ interface UserRowUpdate {
 function applyUserRow(row: AgentMessages[number], text: string): UserRowUpdate {
   const referenceUpdate = parseUserWorkflowReferences(
     text,
-    row.content?.workflow_references
+    row.content?.workflow_references,
   )
   const prompt = parseSkillReferenceText(
     referenceUpdate?.text ?? text,
-    referenceUpdate?.references
+    referenceUpdate?.references,
   )
   return {
     text: prompt.text,
     attachments: parseUserAttachments(row.content),
     workflowReferences: referenceUpdate ? prompt.workflowReferences : undefined,
     skillReference: prompt.skillReference,
-    workflowId: row.workflow_id || undefined
+    workflowId: row.workflow_id || undefined,
   }
 }
 
@@ -511,7 +511,7 @@ function applyUserRow(row: AgentMessages[number], text: string): UserRowUpdate {
 function recordTurnOrder(
   turnId: TurnId,
   seenTurns: Set<TurnId>,
-  turnOrder: TurnId[]
+  turnOrder: TurnId[],
 ): void {
   if (seenTurns.has(turnId)) return
   seenTurns.add(turnId)
@@ -530,7 +530,7 @@ function recordUserRow(
   userTexts: Map<TurnId, string>,
   userAttachments: Map<TurnId, UserAttachment[]>,
   userWorkflowReferences: Map<TurnId, WorkflowReference[]>,
-  userSkillReferences: Map<TurnId, SkillReference>
+  userSkillReferences: Map<TurnId, SkillReference>,
 ): string | undefined {
   const update = applyUserRow(row, text)
   userTexts.set(turnId, update.text)
@@ -547,7 +547,7 @@ function recordAssistantRow(
   row: AgentMessages[number],
   turnId: TurnId,
   text: string,
-  assistants: Map<TurnId, AssistantMessage>
+  assistants: Map<TurnId, AssistantMessage>,
 ): NormalizedAgentTranscript['pending'] {
   const message = assistants.get(turnId) ?? createAssistantMessage(turnId)
   const rowPending = applyAssistantRow(row, message, text)
@@ -557,7 +557,7 @@ function recordAssistantRow(
 
 function keepAuthoritativeAsk(
   message: AssistantMessage,
-  row: AgentMessages[number]
+  row: AgentMessages[number],
 ): void {
   const previousAsk = findLast(message.parts, isOpenAskPart)
   const previousAskId = previousAsk ? askIdOf(previousAsk) : undefined
@@ -612,7 +612,7 @@ export function settleLiveMessage(message: AssistantMessage): void {
  */
 function liveTranscriptTurn(
   pendingByTurn: Map<TurnId, NormalizedAgentTranscript['pending']>,
-  assistants: Map<TurnId, AssistantMessage>
+  assistants: Map<TurnId, AssistantMessage>,
 ): NormalizedAgentTranscript['pending'] {
   const liveTurn = [...assistants.keys()].at(-1)
   return liveTurn === undefined ? undefined : pendingByTurn.get(liveTurn)
@@ -630,7 +630,7 @@ function recordTranscriptRow(
     userSkillReferences: Map<TurnId, SkillReference>
     assistants: Map<TurnId, AssistantMessage>
     pendingByTurn: Map<TurnId, NormalizedAgentTranscript['pending']>
-  }
+  },
 ): string | undefined {
   const turnId = row.turn_id as TurnId
   state.rowIds.add(row.id)
@@ -644,7 +644,7 @@ function recordTranscriptRow(
       state.userTexts,
       state.userAttachments,
       state.userWorkflowReferences,
-      state.userSkillReferences
+      state.userSkillReferences,
     )
   if (row.role !== 'assistant') return undefined
   const pending = recordAssistantRow(row, turnId, text, state.assistants)
@@ -655,7 +655,7 @@ function recordTranscriptRow(
 }
 
 export function normalizeAgentTranscript(
-  history: AgentMessages
+  history: AgentMessages,
 ): NormalizedAgentTranscript {
   let latestWorkflowId: string | undefined
 
@@ -668,7 +668,7 @@ export function normalizeAgentTranscript(
     userWorkflowReferences: new Map<TurnId, WorkflowReference[]>(),
     userSkillReferences: new Map<TurnId, SkillReference>(),
     assistants: new Map<TurnId, AssistantMessage>(),
-    pendingByTurn: new Map<TurnId, NormalizedAgentTranscript['pending']>()
+    pendingByTurn: new Map<TurnId, NormalizedAgentTranscript['pending']>(),
   }
 
   for (const row of [...history].sort((a, b) => a.seq - b.seq)) {
@@ -694,6 +694,6 @@ export function normalizeAgentTranscript(
     latestWorkflowId,
     rowIds: state.rowIds,
     assistantTurnIds: new Set(state.assistants.keys()),
-    pending: live
+    pending: live,
   }
 }

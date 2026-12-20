@@ -18,7 +18,7 @@ const { class: customClass = '', ...delegated } = defineProps<
     :class="
       cn(
         'fixed inset-0 bg-black/70 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0',
-        customClass
+        customClass,
       )
     "
   />

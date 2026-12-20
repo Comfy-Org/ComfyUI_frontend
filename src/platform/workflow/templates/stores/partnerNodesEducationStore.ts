@@ -19,7 +19,7 @@ export const usePartnerNodesEducationStore = defineStore(
     const requestedForWorkflowKey = ref<string | undefined>(undefined)
 
     const isCardRequested = computed(
-      () => requestedForWorkflowKey.value !== undefined
+      () => requestedForWorkflowKey.value !== undefined,
     )
 
     const requestCard = (workflowKey: string) => {
@@ -37,8 +37,8 @@ export const usePartnerNodesEducationStore = defineStore(
         reportError(error, {
           errorType: 'partner_nodes_education_dismiss_save_failed',
           surface: 'platform',
-          level: 'warning'
-        })
+          level: 'warning',
+        }),
       )
     }
 
@@ -47,7 +47,7 @@ export const usePartnerNodesEducationStore = defineStore(
       isCardRequested,
       requestCard,
       retireCard,
-      dismissCard
+      dismissCard,
     }
-  }
+  },
 )

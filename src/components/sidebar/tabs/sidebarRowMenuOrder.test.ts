@@ -25,22 +25,22 @@ vi.mock(import('@/platform/workflow/core/services/workflowService'))
 vi.mock(
   import('@/platform/telemetry/searchQuery/useSearchQueryTracking'),
   () => ({
-    useSearchQueryTracking: () => undefined
-  })
+    useSearchQueryTracking: () => undefined,
+  }),
 )
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
   missingWarn: false,
-  messages: { en: {} }
+  messages: { en: {} },
 })
 
 function readMenuEntries(menu: HTMLElement): string[] {
   const separators = new Set(within(menu).queryAllByRole('separator'))
   return [...within(menu).queryAllByRole('menuitem'), ...separators]
     .sort((a, b) =>
-      a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+      a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
     )
     .map((el) => (separators.has(el) ? '---' : el.textContent.trim()))
 }
@@ -49,7 +49,7 @@ async function openRowContextMenu(name: string): Promise<HTMLElement> {
   const user = userEvent.setup({ pointerEventsCheck: 0 })
   await user.pointer({
     keys: '[MouseRight]',
-    target: screen.getByRole('treeitem', { name })
+    target: screen.getByRole('treeitem', { name }),
   })
   return screen.findByRole('menu')
 }
@@ -63,7 +63,7 @@ function createWorkflow(path: string, suffix: string): ComfyWorkflow {
     isPersisted: true,
     isTemporary: false,
     suffix,
-    directory: 'workflows'
+    directory: 'workflows',
   })
 }
 
@@ -75,13 +75,13 @@ describe('Shared sidebar row menu order', () => {
     useSettingStore().settingValues['Comfy.NodeLibrary.Bookmarks.V2'] = []
     vi.mocked(useWorkflowStore().syncWorkflows).mockResolvedValue(undefined)
     vi.mocked(useWorkflowBookmarkStore().loadBookmarks).mockResolvedValue(
-      undefined
+      undefined,
     )
     Object.assign(useWorkflowStore(), {
       workflows: [],
       persistedWorkflows: [],
       bookmarkedWorkflows: [],
-      openWorkflows: []
+      openWorkflows: [],
     })
   })
 
@@ -89,11 +89,11 @@ describe('Shared sidebar row menu order', () => {
     const workflow = createWorkflow('workflows/sample.json', 'json')
     Object.assign(useWorkflowStore(), {
       workflows: [workflow],
-      persistedWorkflows: [workflow]
+      persistedWorkflows: [workflow],
     })
 
     render(WorkflowsSidebarTab, {
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     await nextTick()
 
@@ -104,7 +104,7 @@ describe('Shared sidebar row menu order', () => {
       'g.insert',
       'g.duplicate',
       '---',
-      'g.delete'
+      'g.delete',
     ])
   })
 
@@ -113,11 +113,11 @@ describe('Shared sidebar row menu order', () => {
     const appWorkflow = createWorkflow('workflows/my-app.app.json', 'app.json')
     Object.assign(useWorkflowStore(), {
       workflows: [appWorkflow],
-      persistedWorkflows: [appWorkflow]
+      persistedWorkflows: [appWorkflow],
     })
 
     render(AppsSidebarTab, {
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     await nextTick()
 
@@ -127,7 +127,7 @@ describe('Shared sidebar row menu order', () => {
       'g.rename',
       'g.duplicate',
       '---',
-      'g.delete'
+      'g.delete',
     ])
   })
 
@@ -137,7 +137,7 @@ describe('Shared sidebar row menu order', () => {
       category: '',
       nodePath: 'MyFolder/',
       isDummyFolder: true,
-      display_name: 'MyFolder'
+      display_name: 'MyFolder',
     })
     Object.assign(useNodeBookmarkStore(), {
       bookmarksCustomization: {},
@@ -151,15 +151,15 @@ describe('Shared sidebar row menu order', () => {
             label: 'MyFolder',
             leaf: false,
             data: folderDef,
-            children: []
-          }
-        ]
-      }
+            children: [],
+          },
+        ],
+      },
     })
 
     render(NodeBookmarkTreeExplorer, {
       props: { filteredNodeDefs: [], openNodeHelp: vi.fn() },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     await nextTick()
 
@@ -170,17 +170,17 @@ describe('Shared sidebar row menu order', () => {
       'g.rename',
       'g.customize',
       '---',
-      'g.delete'
+      'g.delete',
     ])
   })
 
   it('shows Delete without a leading separator on user blueprints in the node library', async () => {
     const blueprint = fromPartial<ComfyNodeDefImpl>({
       name: 'SubgraphBlueprint.Mine',
-      display_name: 'Mine'
+      display_name: 'Mine',
     })
     vi.mocked(useSubgraphStore().isUserBlueprint).mockImplementation(
-      (name) => name === blueprint.name
+      (name) => name === blueprint.name,
     )
     vi.spyOn(nodeOrganizationService, 'organizeNodes').mockReturnValue({
       key: 'root',
@@ -190,17 +190,17 @@ describe('Shared sidebar row menu order', () => {
           key: 'blueprint',
           label: 'Mine',
           leaf: true,
-          data: blueprint
-        }
-      ]
+          data: blueprint,
+        },
+      ],
     })
     Object.assign(useNodeBookmarkStore(), {
       bookmarksCustomization: {},
-      bookmarkedRoot: { key: 'root', label: 'Root', leaf: false, children: [] }
+      bookmarkedRoot: { key: 'root', label: 'Root', leaf: false, children: [] },
     })
 
     render(NodeLibrarySidebarTab, {
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     await nextTick()
 

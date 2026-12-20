@@ -1,17 +1,17 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import {
   captureCanvasTextGeometry,
-  expectDomTextGeometry
+  expectDomTextGeometry,
 } from '@e2e/fixtures/utils/localizedTextGeometry'
 import type { Locator, Page } from '@playwright/test'
 
 async function moveTextOntoTarget(
   text: Locator,
   target: Locator,
-  missingGeometryMessage: string
+  missingGeometryMessage: string,
 ) {
   const targetBounds = await target.boundingBox()
   await text.evaluate(
@@ -22,7 +22,7 @@ async function moveTextOntoTarget(
       const scale = bounds.width / element.offsetWidth
       element.style.transform = `translate(${(targetBounds.x - bounds.x) / scale}px, ${(targetBounds.y - bounds.y) / scale}px)`
     },
-    { targetBounds, missingGeometryMessage }
+    { targetBounds, missingGeometryMessage },
   )
 }
 
@@ -36,16 +36,16 @@ async function restoreStyle(element: Locator, style: string | null) {
 async function expectVueChineseGeometry(
   page: Page,
   labels: string[],
-  portLabels: string[]
+  portLabels: string[],
 ) {
   const root = page.locator('[data-node-id="3"]')
   const texts = labels.map((label) =>
-    root.getByText(label, { exact: true }).first()
+    root.getByText(label, { exact: true }).first(),
   )
   const portTexts = portLabels.map((label) =>
     root
       .locator('.lg-slot--input, .lg-slot--output')
-      .getByText(label, { exact: true })
+      .getByText(label, { exact: true }),
   )
   for (const text of [...texts, ...portTexts]) await expect(text).toBeVisible()
   await expectDomTextGeometry(texts)
@@ -56,7 +56,7 @@ async function expectVueChineseGeometry(
   await moveTextOntoTarget(texts[2], texts[1], 'Missing label geometry')
   try {
     await expect(expectDomTextGeometry(texts)).rejects.toThrow(
-      'rendered label bounds must not overlap'
+      'rendered label bounds must not overlap',
     )
   } finally {
     await restoreStyle(texts[2], originalStyle)
@@ -67,11 +67,11 @@ async function expectVueChineseGeometry(
   await moveTextOntoTarget(
     portTexts[2],
     portTexts[1],
-    'Missing port label geometry'
+    'Missing port label geometry',
   )
   try {
     await expect(expectDomTextGeometry(portTexts)).rejects.toThrow(
-      'rendered label bounds must not overlap'
+      'rendered label bounds must not overlap',
     )
   } finally {
     await restoreStyle(portTexts[2], originalPortStyle)
@@ -83,13 +83,13 @@ async function expectVueChineseGeometry(
   await moveTextOntoTarget(
     portRow,
     texts[1],
-    'Missing cross-family label geometry'
+    'Missing cross-family label geometry',
   )
   try {
     await expectDomTextGeometry(texts)
     await expectDomTextGeometry(portTexts)
     await expect(
-      expectDomTextGeometry([...texts, ...portTexts])
+      expectDomTextGeometry([...texts, ...portTexts]),
     ).rejects.toThrow('rendered label bounds must not overlap')
   } finally {
     await restoreStyle(portRow, originalPortRowStyle)
@@ -100,16 +100,16 @@ async function expectVueChineseGeometry(
 async function expectCanvasChineseGeometry(
   page: Page,
   labels: string[],
-  portLabels: string[]
+  portLabels: string[],
 ) {
   await captureCanvasTextGeometry(page, labels)
   await expect(captureCanvasTextGeometry(page, labels, true)).rejects.toThrow(
-    'rendered label bounds must not overlap'
+    'rendered label bounds must not overlap',
   )
   await captureCanvasTextGeometry(page, labels)
   await captureCanvasTextGeometry(page, portLabels, false, '3')
   await expect(
-    captureCanvasTextGeometry(page, portLabels, true, '3')
+    captureCanvasTextGeometry(page, portLabels, true, '3'),
   ).rejects.toThrow('rendered label bounds must not overlap')
   await captureCanvasTextGeometry(page, portLabels, false, '3')
   const combinedLabels = [
@@ -117,11 +117,11 @@ async function expectCanvasChineseGeometry(
     portLabels[0],
     labels[1],
     ...labels.slice(2),
-    ...portLabels.slice(1)
+    ...portLabels.slice(1),
   ]
   await captureCanvasTextGeometry(page, combinedLabels, false, '3')
   await expect(
-    captureCanvasTextGeometry(page, combinedLabels, true, '3')
+    captureCanvasTextGeometry(page, combinedLabels, true, '3'),
   ).rejects.toThrow('rendered label bounds must not overlap')
   await captureCanvasTextGeometry(page, combinedLabels, false, '3')
 }
@@ -134,7 +134,7 @@ test.describe(
     test.use({ actionTimeout: 15_000 })
 
     test('Chinese reload, edit, save, and English restore preserve geometry in both renderers', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const zhLabels = [
         'K采样器',
@@ -142,7 +142,7 @@ test.describe(
         '步数',
         '采样器名称',
         '调度器',
-        '降噪'
+        '降噪',
       ]
       const enLabels = [
         'KSampler',
@@ -150,21 +150,21 @@ test.describe(
         'steps',
         'sampler_name',
         'scheduler',
-        'denoise'
+        'denoise',
       ]
       const zhPortLabels = [
         '模型',
         '正面条件',
         '负面条件',
         'Latent图像',
-        'Latent'
+        'Latent',
       ]
       const enPortLabels = [
         'model',
         'positive',
         'negative',
         'latent_image',
-        'LATENT'
+        'LATENT',
       ]
       for (const vueNodesEnabled of [false, true]) {
         await test.step(
@@ -172,7 +172,7 @@ test.describe(
           async () => {
             await comfyPage.settings.setSetting(
               'Comfy.VueNodes.Enabled',
-              vueNodesEnabled
+              vueNodesEnabled,
             )
             await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
 
@@ -180,40 +180,40 @@ test.describe(
               window.app!.graph.nodes.map(({ id, pos, size }) => ({
                 id,
                 pos,
-                size
-              }))
+                size,
+              })),
             )
 
             await comfyPage.settingDialog.selectLocale('zh')
             await comfyPage.page.reload()
             await comfyPage.page.waitForFunction(
-              () => window.app?.graph !== undefined
+              () => window.app?.graph !== undefined,
             )
             await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBe(1)
             await (await comfyPage.nodeOps.getNodeRefById('3')).centerOnNode()
             await expect(
-              comfyPage.page.getByRole('button', { name: '运行', exact: true })
+              comfyPage.page.getByRole('button', { name: '运行', exact: true }),
             ).toBeVisible()
 
             if (vueNodesEnabled) {
               await expectVueChineseGeometry(
                 comfyPage.page,
                 zhLabels,
-                zhPortLabels
+                zhPortLabels,
               )
             } else {
               await expectCanvasChineseGeometry(
                 comfyPage.page,
                 zhLabels,
-                zhPortLabels
+                zhPortLabels,
               )
             }
             await comfyPage.page.screenshot({
               path: test
                 .info()
                 .outputPath(
-                  `locale-roundtrip-${vueNodesEnabled ? 'vue' : 'litegraph'}-zh.png`
-                )
+                  `locale-roundtrip-${vueNodesEnabled ? 'vue' : 'litegraph'}-zh.png`,
+                ),
             })
 
             const node = await comfyPage.nodeOps.getNodeRefById('3')
@@ -241,7 +241,7 @@ test.describe(
             await comfyPage.workflow.waitForWorkflowIdle()
             await comfyPage.page.reload()
             await comfyPage.page.waitForFunction(
-              () => window.app?.graph !== undefined
+              () => window.app?.graph !== undefined,
             )
             await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBe(1)
 
@@ -250,28 +250,28 @@ test.describe(
               .poll(async () => (await reloadedNode.getWidget(0)).getValue())
               .toBe(editedSeed)
             await expect(
-              comfyPage.page.getByRole('button', { name: '运行', exact: true })
+              comfyPage.page.getByRole('button', { name: '运行', exact: true }),
             ).toBeVisible()
 
             await comfyPage.settingDialog.selectLocale('en')
             await comfyPage.page.reload()
             await comfyPage.page.waitForFunction(
-              () => window.app?.graph !== undefined
+              () => window.app?.graph !== undefined,
             )
             await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBe(1)
             await (await comfyPage.nodeOps.getNodeRefById('3')).centerOnNode()
             await expect(
-              comfyPage.page.getByRole('button', { name: 'Run', exact: true })
+              comfyPage.page.getByRole('button', { name: 'Run', exact: true }),
             ).toBeVisible()
             if (vueNodesEnabled) {
               const root = comfyPage.page.locator('[data-node-id="3"]')
               const texts = enLabels.map((label) =>
-                root.getByText(label, { exact: true }).first()
+                root.getByText(label, { exact: true }).first(),
               )
               const portTexts = enPortLabels.map((label) =>
                 root
                   .locator('.lg-slot--input, .lg-slot--output')
-                  .getByText(label, { exact: true })
+                  .getByText(label, { exact: true }),
               )
               for (const text of texts) {
                 await expect(text).toBeVisible()
@@ -288,13 +288,13 @@ test.describe(
                 comfyPage.page,
                 enPortLabels,
                 false,
-                '3'
+                '3',
               )
               await captureCanvasTextGeometry(
                 comfyPage.page,
                 [...enLabels, ...enPortLabels],
                 false,
-                '3'
+                '3',
               )
             }
             await expect
@@ -303,14 +303,14 @@ test.describe(
                   window.app!.graph.nodes.map(({ id, pos, size }) => ({
                     id,
                     pos,
-                    size
-                  }))
-                )
+                    size,
+                  })),
+                ),
               )
               .toEqual(geometry)
-          }
+          },
         )
       }
     })
-  }
+  },
 )

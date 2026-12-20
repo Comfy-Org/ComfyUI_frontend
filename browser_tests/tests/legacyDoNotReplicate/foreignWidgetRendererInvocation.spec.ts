@@ -1,6 +1,6 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
@@ -14,7 +14,7 @@ for (const vueNodesEnabled of [false, true] as const) {
 
   test.describe(`Foreign legacy widget (${renderer})`, { tag }, () => {
     test('invokes prototype behavior from rendering and pointer input', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.nodeOps.clearGraph()
       const addForeignWidget = () => {
@@ -58,7 +58,7 @@ for (const vueNodesEnabled of [false, true] as const) {
           const widget = window
             .app!.graph.getNodeById(id)
             ?.widgets?.find(
-              (candidate) => candidate.name === 'foreign_legacy_widget'
+              (candidate) => candidate.name === 'foreign_legacy_widget',
             )
           return {
             draw:
@@ -78,7 +78,7 @@ for (const vueNodesEnabled of [false, true] as const) {
               'computeSizeCalls' in widget &&
               typeof widget.computeSizeCalls === 'number'
                 ? widget.computeSizeCalls
-                : 0
+                : 0,
           }
         }, nodeId)
 

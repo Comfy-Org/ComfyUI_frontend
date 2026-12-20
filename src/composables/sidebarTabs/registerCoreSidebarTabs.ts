@@ -17,11 +17,11 @@ export function registerCoreSidebarTabs() {
   const jobHistoryTabId = 'job-history'
   const syncJobHistoryTab = (enabled: boolean) => {
     const hasJobHistoryTab = sidebarTabStore.sidebarTabs.some(
-      (tab) => tab.id === jobHistoryTabId
+      (tab) => tab.id === jobHistoryTabId,
     )
     if (enabled && !hasJobHistoryTab) {
       sidebarTabStore.registerSidebarTab(useJobHistorySidebarTab(), {
-        prepend: true
+        prepend: true,
       })
     } else if (!enabled && hasJobHistoryTab) {
       sidebarTabStore.unregisterSidebarTab(jobHistoryTabId)
@@ -31,7 +31,7 @@ export function registerCoreSidebarTabs() {
   syncJobHistoryTab(settingStore.get('Comfy.Queue.QPOV2'))
   watch(
     () => settingStore.get('Comfy.Queue.QPOV2'),
-    (enabled) => syncJobHistoryTab(enabled)
+    (enabled) => syncJobHistoryTab(enabled),
   )
 
   sidebarTabStore.registerSidebarTab(useAssetsSidebarTab())
@@ -51,12 +51,12 @@ export function registerCoreSidebarTabs() {
       'Workspace.ToggleFocusMode',
       'Comfy.ToggleCanvasInfo',
       'Comfy.Canvas.ToggleMinimap',
-      'Comfy.Canvas.ToggleLinkVisibility'
-    ]
+      'Comfy.Canvas.ToggleLinkVisibility',
+    ],
   )
 
   menuStore.registerCommands(
     ['View'],
-    ['Comfy.Canvas.ZoomIn', 'Comfy.Canvas.ZoomOut', 'Comfy.Canvas.FitView']
+    ['Comfy.Canvas.ZoomIn', 'Comfy.Canvas.ZoomOut', 'Comfy.Canvas.FitView'],
   )
 }

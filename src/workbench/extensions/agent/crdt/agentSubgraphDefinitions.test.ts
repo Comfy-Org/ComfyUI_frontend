@@ -3,7 +3,7 @@ import {
   mint,
   NODE_INCARNATION_KEY,
   OPAQUE_WIDGETS_KEY,
-  WIDGET_FORM_KEY
+  WIDGET_FORM_KEY,
 } from '@comfyorg/comfy-multi-player'
 import type { WidgetCatalog, WorkflowNode } from '@comfyorg/comfy-multi-player'
 import { assert, describe, expect, it, vi } from 'vitest'
@@ -13,27 +13,30 @@ import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures_
 import type {
   ExportedSubgraph,
   ISerialisedNode,
-  SerialisableLLink
+  SerialisableLLink,
 } from '@comfyorg/graph-model/serialisation'
 
 import {
+  docAddsInteriorThroughHost,
+  docHoldsInteriorNode,
   docRoutesInteriorThroughHost,
+  readInteriorInputNames,
   readSubgraphDefinitionIds,
   readSubgraphDefinitions,
-  readSubgraphInteriorTypes
+  readSubgraphInteriorTypes,
 } from './agentSubgraphDefinitions'
 
 const CATALOG: WidgetCatalog = {
   types: {
     dummy: { widget_order: [] },
-    'widget-node': { widget_order: ['seed', 'steps'] }
-  }
+    'widget-node': { widget_order: ['seed', 'steps'] },
+  },
 }
 
 function interiorNode(
   id: number,
   type = 'dummy',
-  extra: Partial<ISerialisedNode> = {}
+  extra: Partial<ISerialisedNode> = {},
 ): ISerialisedNode {
   return {
     id,
@@ -45,14 +48,14 @@ function interiorNode(
     mode: 0,
     inputs: [],
     outputs: [],
-    ...extra
+    ...extra,
   }
 }
 
 function interiorLink(
   id: number,
   origin: number,
-  target: number
+  target: number,
 ): SerialisableLLink {
   return {
     id,
@@ -60,7 +63,7 @@ function interiorLink(
     origin_slot: 0,
     target_id: target,
     target_slot: 0,
-    type: 'IMAGE'
+    type: 'IMAGE',
   }
 }
 
@@ -69,9 +72,9 @@ function seed(...definitions: ExportedSubgraph[]): Y.Doc {
     {
       nodes: [],
       links: [],
-      definitions: { subgraphs: definitions }
+      definitions: { subgraphs: definitions },
     },
-    CATALOG
+    CATALOG,
   )
 }
 
@@ -94,7 +97,7 @@ function nestedDefinitionChain(depth: number): Record<string, unknown> {
   for (let index = depth - 1; index >= 0; index--) {
     current = {
       id: `nested-${index}`,
-      definitions: { subgraphs: [current] }
+      definitions: { subgraphs: [current] },
     }
   }
   return current
@@ -127,7 +130,7 @@ describe('readSubgraphDefinitions', () => {
   it('projects a definition back to the shape it was minted from', () => {
     const definition = createTestSubgraphData({
       nodes: [interiorNode(3), interiorNode(1)],
-      links: [interiorLink(9, 3, 1), interiorLink(4, 1, 3)]
+      links: [interiorLink(9, 3, 1), interiorLink(4, 1, 3)],
     })
 
     const [projected] = readSubgraphDefinitions(seed(definition)).definitions
@@ -138,14 +141,14 @@ describe('readSubgraphDefinitions', () => {
   it('does not copy a declared widget form onto a projected interior node', () => {
     const declared = Object.assign(interiorNode(1), {
       widgets_values: { output: '42' },
-      widgets_values_form: { order: ['output'] }
+      widgets_values_form: { order: ['output'] },
     })
     const definition = createTestSubgraphData({ nodes: [declared] })
 
     const [projected] = readSubgraphDefinitions(seed(definition)).definitions
 
     expect(projected.nodes).toEqual([
-      expect.objectContaining({ widgets_values_named: { output: '42' } })
+      expect.objectContaining({ widgets_values_named: { output: '42' } }),
     ])
     expect(projected.nodes?.[0]).not.toHaveProperty('__widgets_form')
   })
@@ -159,7 +162,7 @@ describe('readSubgraphDefinitions', () => {
     const toJSON = vi.spyOn(body, 'toJSON')
 
     expect(
-      readSubgraphDefinitions(doc, new Set([excluded.id])).definitions
+      readSubgraphDefinitions(doc, new Set([excluded.id])).definitions,
     ).toEqual([included])
     expect(toJSON).not.toHaveBeenCalled()
   })
@@ -168,7 +171,7 @@ describe('readSubgraphDefinitions', () => {
     const excluded = createTestSubgraphData({ nodes: [interiorNode(1)] })
     const included = createTestSubgraphData({ nodes: [interiorNode(2)] })
     const outer = createTestSubgraphData({
-      definitions: { subgraphs: [excluded, included] }
+      definitions: { subgraphs: [excluded, included] },
     })
     const doc = seed(outer)
     const nestedDefinitions = storedDefinition(doc, outer.id).get('definitions')
@@ -182,7 +185,7 @@ describe('readSubgraphDefinitions', () => {
     const toJSON = vi.spyOn(body, 'toJSON')
 
     expect(
-      readSubgraphDefinitions(doc, new Set([excluded.id])).definitions
+      readSubgraphDefinitions(doc, new Set([excluded.id])).definitions,
     ).toEqual([{ ...outer, definitions: { subgraphs: [included] } }])
     expect(toJSON).not.toHaveBeenCalled()
   })
@@ -193,8 +196,8 @@ describe('readSubgraphDefinitions', () => {
       links: [
         interiorLink(30, 10, 2),
         interiorLink(5, 2, 7),
-        interiorLink(12, 7, 10)
-      ]
+        interiorLink(12, 7, 10),
+      ],
     })
 
     const [projected] = readSubgraphDefinitions(seed(definition)).definitions
@@ -207,14 +210,14 @@ describe('readSubgraphDefinitions', () => {
     const definition = createTestSubgraphData({
       nodes: [
         interiorNode(1, 'widget-node', { widgets_values: [42, 20] }),
-        interiorNode(2, 'unknown-node', { widgets_values: ['a', 'b'] })
-      ]
+        interiorNode(2, 'unknown-node', { widgets_values: ['a', 'b'] }),
+      ],
     })
 
     const [projected] = readSubgraphDefinitions(seed(definition)).definitions
 
     expect(projected.nodes?.[0]).toMatchObject({
-      widgets_values_named: { seed: 42, steps: 20 }
+      widgets_values_named: { seed: 42, steps: 20 },
     })
     expect(projected.nodes?.[0]).not.toHaveProperty('widgets_values')
     expect(projected.nodes?.[1]).toMatchObject({ widgets_values: ['a', 'b'] })
@@ -223,7 +226,7 @@ describe('readSubgraphDefinitions', () => {
 
   it('sanitizes named widgets recursively without changing stored values', () => {
     const definition = createTestSubgraphData({
-      nodes: [interiorNode(1, 'widget-node', { widgets_values: [42, 20] })]
+      nodes: [interiorNode(1, 'widget-node', { widgets_values: [42, 20] })],
     })
     const doc = seed(definition)
     const stored = storedDefinition(doc, definition.id)
@@ -232,7 +235,7 @@ describe('readSubgraphDefinitions', () => {
     const nested: Record<string, unknown> = { safe: 'kept' }
     Object.defineProperty(nested, '__proto__', {
       value: { polluted: 'nested' },
-      enumerable: true
+      enumerable: true,
     })
     widgets.set('seed', { values: [nested] })
     widgets.set('__proto__', { polluted: 'named-widget' })
@@ -245,7 +248,7 @@ describe('readSubgraphDefinitions', () => {
     expect(named).toEqual({
       seed: { values: [{ safe: 'kept' }] },
       steps: 20,
-      __custom_widget: 'public-widget-value'
+      __custom_widget: 'public-widget-value',
     })
     expect(Object.getPrototypeOf(named)).toBe(Object.prototype)
     expect(named).not.toHaveProperty('polluted')
@@ -257,7 +260,7 @@ describe('readSubgraphDefinitions', () => {
 
   it('drops document bookkeeping from interior nodes while preserving opaque widget values', () => {
     const definition = createTestSubgraphData({
-      nodes: [interiorNode(1)]
+      nodes: [interiorNode(1)],
     })
     const doc = seed(definition)
     const node = storedNode(storedDefinition(doc, definition.id), 1)
@@ -275,7 +278,7 @@ describe('readSubgraphDefinitions', () => {
 
   it('drops define_subgraph bookkeeping from the projected definition', () => {
     const definition = createTestSubgraphData({
-      nodes: [interiorNode(1)]
+      nodes: [interiorNode(1)],
     })
     const doc = seed(definition)
     const stored = storedDefinition(doc, definition.id)
@@ -290,15 +293,15 @@ describe('readSubgraphDefinitions', () => {
 
   it('drops define_subgraph bookkeeping from nested definitions recursively', () => {
     const deepest = createTestSubgraphData({
-      nodes: [interiorNode(1)]
+      nodes: [interiorNode(1)],
     })
     const inner = createTestSubgraphData({
       nodes: [interiorNode(2, deepest.id)],
-      definitions: { subgraphs: [deepest] }
+      definitions: { subgraphs: [deepest] },
     })
     const outer = createTestSubgraphData({
       nodes: [interiorNode(3, inner.id)],
-      definitions: { subgraphs: [inner] }
+      definitions: { subgraphs: [inner] },
     })
     const doc = seed(outer)
     const stored = storedDefinition(doc, outer.id)
@@ -308,10 +311,10 @@ describe('readSubgraphDefinitions', () => {
           ...inner,
           __definition_digest: 'inner-digest',
           definitions: {
-            subgraphs: [{ ...deepest, __definition_digest: 'deepest-digest' }]
-          }
-        }
-      ]
+            subgraphs: [{ ...deepest, __definition_digest: 'deepest-digest' }],
+          },
+        },
+      ],
     }
     stored.set('definitions', sourceDefinitions)
 
@@ -319,10 +322,10 @@ describe('readSubgraphDefinitions', () => {
 
     expect(projected).toEqual(outer)
     expect(projected.definitions?.subgraphs?.[0]).not.toHaveProperty(
-      '__definition_digest'
+      '__definition_digest',
     )
     expect(
-      projected.definitions?.subgraphs?.[0]?.definitions?.subgraphs?.[0]
+      projected.definitions?.subgraphs?.[0]?.definitions?.subgraphs?.[0],
     ).not.toHaveProperty('__definition_digest')
     expect(stored.get('definitions')).toEqual(sourceDefinitions)
   })
@@ -331,20 +334,20 @@ describe('readSubgraphDefinitions', () => {
     const inner = createTestSubgraphData({ nodes: [interiorNode(1)] })
     const outer = createTestSubgraphData({
       nodes: [interiorNode(2, inner.id)],
-      definitions: { subgraphs: [inner] }
+      definitions: { subgraphs: [inner] },
     })
     const doc = seed(outer)
     const stored = storedDefinition(doc, outer.id)
     stored.set('__future_cmp_register', 'outer-private')
     stored.set('definitions', {
-      subgraphs: [{ ...inner, __future_cmp_register: 'inner-private' }]
+      subgraphs: [{ ...inner, __future_cmp_register: 'inner-private' }],
     })
 
     const [projected] = readSubgraphDefinitions(doc).definitions
 
     expect(projected).not.toHaveProperty('__future_cmp_register')
     expect(projected.definitions?.subgraphs?.[0]).not.toHaveProperty(
-      '__future_cmp_register'
+      '__future_cmp_register',
     )
   })
 
@@ -352,20 +355,20 @@ describe('readSubgraphDefinitions', () => {
     const inner = createTestSubgraphData({ nodes: [interiorNode(1)] })
     const outer = createTestSubgraphData({
       nodes: [interiorNode(2, inner.id)],
-      definitions: { subgraphs: [inner] }
+      definitions: { subgraphs: [inner] },
     })
     const properties: Record<string, unknown> = { safe: 'kept' }
     Object.defineProperty(properties, '__proto__', {
       value: { polluted: true },
-      enumerable: true
+      enumerable: true,
     })
     const sourceDefinitions = {
       subgraphs: [
         {
           ...inner,
-          nodes: [{ ...interiorNode(1), properties }]
-        }
-      ]
+          nodes: [{ ...interiorNode(1), properties }],
+        },
+      ],
     }
     const doc = seed(outer)
     const stored = storedDefinition(doc, outer.id)
@@ -384,7 +387,7 @@ describe('readSubgraphDefinitions', () => {
     const inner = createTestSubgraphData({ nodes: [interiorNode(1)] })
     const outer = createTestSubgraphData({
       nodes: [interiorNode(2, inner.id)],
-      definitions: { subgraphs: [inner] }
+      definitions: { subgraphs: [inner] },
     })
 
     const [projected] = readSubgraphDefinitions(seed(outer)).definitions
@@ -394,14 +397,14 @@ describe('readSubgraphDefinitions', () => {
 
   it('preserves nested order and sanitizes digests after snapshot decode without writing', () => {
     const first = createTestSubgraphData({
-      id: '00000000-0000-4000-8000-000000000002'
+      id: '00000000-0000-4000-8000-000000000002',
     })
     const second = createTestSubgraphData({
-      id: '00000000-0000-4000-8000-000000000001'
+      id: '00000000-0000-4000-8000-000000000001',
     })
     const outer = createTestSubgraphData({
       id: '00000000-0000-4000-8000-000000000003',
-      definitions: { subgraphs: [first, second] }
+      definitions: { subgraphs: [first, second] },
     })
     const doc = seed(outer)
     const storedOuter = storedDefinition(doc, outer.id)
@@ -415,8 +418,8 @@ describe('readSubgraphDefinitions', () => {
       'definitions',
       new Y.Map<unknown>([
         ['subgraphs', nested.clone()],
-        ['subgraph_order', [first.id, second.id]]
-      ])
+        ['subgraph_order', [first.id, second.id]],
+      ]),
     )
     const follower = new Y.Doc()
     Y.applyUpdate(follower, Y.encodeStateAsUpdate(doc))
@@ -426,7 +429,7 @@ describe('readSubgraphDefinitions', () => {
     expect(readSubgraphDefinitionIds(follower)).toEqual([
       outer.id,
       first.id,
-      second.id
+      second.id,
     ])
     expect(Y.encodeStateAsUpdate(follower)).toEqual(before)
   })
@@ -435,7 +438,7 @@ describe('readSubgraphDefinitions', () => {
     const inner = createTestSubgraphData({ nodes: [interiorNode(1)] })
     const outer = createTestSubgraphData({
       nodes: [interiorNode(2, inner.id)],
-      definitions: { subgraphs: [inner] }
+      definitions: { subgraphs: [inner] },
     })
 
     expect(readSubgraphDefinitionIds(seed(outer))).toEqual([outer.id, inner.id])
@@ -469,7 +472,7 @@ describe('readSubgraphDefinitions', () => {
     const doc = seed(definition)
     const stored = storedDefinition(doc, definition.id)
     stored.set('definitions', {
-      subgraphs: [nestedDefinitionChain(depth)]
+      subgraphs: [nestedDefinitionChain(depth)],
     })
 
     const ids = readSubgraphDefinitionIds(doc)
@@ -482,7 +485,7 @@ describe('readSubgraphDefinitions', () => {
 
   it('skips definition and node entries that are not records', () => {
     const definition = createTestSubgraphData({
-      nodes: [interiorNode(1)]
+      nodes: [interiorNode(1)],
     })
     const doc = seed(definition)
     doc.transact(() => {
@@ -511,7 +514,7 @@ describe('readSubgraphDefinitions', () => {
         const inputs = new Y.Array<unknown>()
         stored.set('inputs', inputs)
         inputs.push([null])
-      }
+      },
     ],
     ['nodes', (stored) => stored.set('nodes', 'invalid')],
     ['links', (stored) => stored.set('links', 'invalid')],
@@ -525,7 +528,7 @@ describe('readSubgraphDefinitions', () => {
         definitions.set('subgraphs', subgraphs)
         definitions.set('subgraph_order', ['invalid'])
         subgraphs.set('invalid', null)
-      }
+      },
     ],
     [
       'nested definition',
@@ -535,8 +538,8 @@ describe('readSubgraphDefinitions', () => {
         stored.set('definitions', definitions)
         definitions.set('subgraphs', subgraphs)
         subgraphs.push([null])
-      }
-    ]
+      },
+    ],
   ])(
     'returns a definition with invalid %s as malformed',
     ([_label, mutate]) => {
@@ -547,15 +550,102 @@ describe('readSubgraphDefinitions', () => {
 
       expect(readSubgraphDefinitions(doc)).toEqual({
         definitions: [],
-        malformed: [{ id: definition.id, issues: expect.any(String) }]
+        malformed: [{ id: definition.id, issues: expect.any(String) }],
       })
-    }
+    },
   )
+
+  describe('tuple-form definition links', () => {
+    function withStoredLinks(
+      definition: ExportedSubgraph,
+      links: Array<[string, unknown]>,
+    ): Y.Doc {
+      const doc = seed(definition)
+      doc.transact(() => {
+        const stored = storedDefinition(doc, definition.id)
+        const map = new Y.Map<unknown>()
+        for (const [id, link] of links) map.set(id, link)
+        stored.set('links', map)
+        stored.set(
+          'link_order',
+          links.map(([id]) => id),
+        )
+      })
+      return doc
+    }
+
+    it('reads a stored tuple link as the object form', () => {
+      const definition = createTestSubgraphData({
+        nodes: [interiorNode(1), interiorNode(2)],
+      })
+      const doc = withStoredLinks(definition, [['7', [7, 1, 0, 2, 0, 'IMAGE']]])
+
+      const { definitions, malformed } = readSubgraphDefinitions(doc)
+
+      expect(malformed).toEqual([])
+      expect(definitions[0]?.links).toEqual([interiorLink(7, 1, 2)])
+    })
+
+    it('reads tuple and object links side by side in mint order', () => {
+      const definition = createTestSubgraphData({
+        nodes: [interiorNode(1), interiorNode(2)],
+      })
+      const doc = withStoredLinks(definition, [
+        ['8', interiorLink(8, 2, 1)],
+        ['7', [7, 1, 0, 2, 0, 'IMAGE']],
+      ])
+
+      const { definitions, malformed } = readSubgraphDefinitions(doc)
+
+      expect(malformed).toEqual([])
+      expect(definitions[0]?.links).toEqual([
+        interiorLink(8, 2, 1),
+        interiorLink(7, 1, 2),
+      ])
+    })
+
+    it('reads tuple links inside a nested definition', () => {
+      const inner = createTestSubgraphData({
+        nodes: [interiorNode(1), interiorNode(2)],
+      })
+      const outer = createTestSubgraphData({
+        nodes: [interiorNode(3, inner.id)],
+      })
+      const doc = seed(outer)
+      doc.transact(() => {
+        storedDefinition(doc, outer.id).set('definitions', {
+          subgraphs: [{ ...inner, links: [[7, 1, 0, 2, 0, 'IMAGE']] }],
+        })
+      })
+
+      const { definitions, malformed } = readSubgraphDefinitions(doc)
+
+      expect(malformed).toEqual([])
+      expect(definitions[0]?.definitions?.subgraphs?.[0]?.links).toEqual([
+        interiorLink(7, 1, 2),
+      ])
+    })
+
+    it.for<[string, unknown[]]>([
+      ['too short', [7, 1, 0]],
+      ['missing its type', [7, 1, 0, 2, 0]],
+      ['carrying a non-numeric slot', [7, 1, 'out', 2, 0, 'IMAGE']],
+      ['too long', [7, 1, 0, 2, 0, 'IMAGE', 'extra']],
+    ])('still reports a link array %s as malformed', ([, link]) => {
+      const definition = createTestSubgraphData()
+      const doc = withStoredLinks(definition, [['7', link]])
+
+      expect(readSubgraphDefinitions(doc)).toEqual({
+        definitions: [],
+        malformed: [{ id: definition.id, issues: expect.any(String) }],
+      })
+    })
+  })
 
   it('reads a node named twice in the order register once', () => {
     const definition = createTestSubgraphData({
       nodes: [interiorNode(1), interiorNode(2)],
-      links: [interiorLink(5, 1, 2)]
+      links: [interiorLink(5, 1, 2)],
     })
     const doc = seed(definition)
     const stored = storedDefinition(doc, definition.id)
@@ -570,7 +660,7 @@ describe('readSubgraphDefinitions', () => {
 
   it('skips a node whose widgets entry is not a map, as the package does', () => {
     const definition = createTestSubgraphData({
-      nodes: [interiorNode(1), interiorNode(2)]
+      nodes: [interiorNode(1), interiorNode(2)],
     })
     const doc = seed(definition)
     doc.transact(() => {
@@ -588,7 +678,7 @@ describe('readSubgraphDefinitions', () => {
     // node on the canvas. `structuredClone` throws on any Y type; a doc host
     // folding in a raw update can put any of them into a value slot.
     const definition = createTestSubgraphData({
-      nodes: [interiorNode(1)]
+      nodes: [interiorNode(1)],
     })
     const doc = seed(definition)
     doc.transact(() => {
@@ -612,7 +702,7 @@ describe('readSubgraphDefinitions', () => {
 
   it('drops a `__proto__` key instead of assigning through it', () => {
     const definition = createTestSubgraphData({
-      nodes: [interiorNode(1)]
+      nodes: [interiorNode(1)],
     })
     const doc = seed(definition)
     doc.transact(() => {
@@ -633,28 +723,37 @@ describe('readSubgraphDefinitions', () => {
   })
 })
 
-describe('docRoutesInteriorThroughHost', () => {
-  function seedHosts(hostCount: number) {
-    const definition = createTestSubgraphData({
-      nodes: [interiorNode(1), interiorNode(2)],
-      links: [interiorLink(5, 1, 2)]
-    })
-    const hosts: WorkflowNode[] = Array.from(
-      { length: hostCount },
-      (_, index) => ({ id: 10 + index, type: definition.id })
-    )
-    const doc = mint(
-      { nodes: hosts, links: [], definitions: { subgraphs: [definition] } },
-      CATALOG
-    )
-    return { definition, doc }
-  }
+function seedHosts(hostCount: number) {
+  const definition = createTestSubgraphData({
+    nodes: [
+      interiorNode(1),
+      interiorNode(2, 'dummy', {
+        inputs: [{ name: 'image', type: 'IMAGE', link: 5 }],
+      }),
+    ],
+    links: [interiorLink(5, 1, 2)],
+  })
+  const hosts: WorkflowNode[] = Array.from(
+    { length: hostCount },
+    (_, index) => ({ id: 10 + index, type: definition.id }),
+  )
+  const doc = mint(
+    { nodes: hosts, links: [], definitions: { subgraphs: [definition] } },
+    CATALOG,
+  )
+  return { definition, doc }
+}
 
+function outcomesOf(result: ReturnType<typeof applyOps>) {
+  return result.outcomes.map((outcome) => outcome.outcome)
+}
+
+describe('docRoutesInteriorThroughHost', () => {
   it('routes through the sole legacy host, and the applier accepts that route', () => {
     const { definition, doc } = seedHosts(1)
 
     expect(
-      docRoutesInteriorThroughHost(doc, '10', definition.id, '2', ['5'])
+      docRoutesInteriorThroughHost(doc, '10', definition.id, '2', ['5']),
     ).toBe(true)
 
     const result = applyOps(
@@ -668,17 +767,15 @@ describe('docRoutesInteriorThroughHost', () => {
           op_id: 'a'.repeat(32),
           actor: 'human:test:tab',
           base_version: 1,
-          stamp: [1, 'human:test:tab']
-        }
+          stamp: [1, 'human:test:tab'],
+        },
       ],
-      CATALOG
+      CATALOG,
     )
 
-    expect(result.outcomes.map((outcome) => outcome.outcome)).toEqual([
-      'applied'
-    ])
+    expect(outcomesOf(result)).toEqual(['applied'])
     expect([
-      ...(readSubgraphInteriorTypes(doc).get(definition.id)?.keys() ?? [])
+      ...(readSubgraphInteriorTypes(doc).get(definition.id)?.keys() ?? []),
     ]).toEqual(['1'])
   })
 
@@ -686,7 +783,7 @@ describe('docRoutesInteriorThroughHost', () => {
     const { definition, doc } = seedHosts(2)
 
     expect(docRoutesInteriorThroughHost(doc, '10', definition.id, '2')).toBe(
-      false
+      false,
     )
   })
 
@@ -694,10 +791,10 @@ describe('docRoutesInteriorThroughHost', () => {
     const { definition, doc } = seedHosts(1)
 
     expect(docRoutesInteriorThroughHost(doc, '11', definition.id, '2')).toBe(
-      false
+      false,
     )
     expect(
-      docRoutesInteriorThroughHost(doc, '10', 'another-definition', '2')
+      docRoutesInteriorThroughHost(doc, '10', 'another-definition', '2'),
     ).toBe(false)
   })
 
@@ -709,7 +806,7 @@ describe('docRoutesInteriorThroughHost', () => {
     doc.getMap<unknown>('nodes').set('20', named)
 
     expect(docRoutesInteriorThroughHost(doc, '10', definition.id, '2')).toBe(
-      false
+      false,
     )
   })
 
@@ -717,7 +814,7 @@ describe('docRoutesInteriorThroughHost', () => {
     const { definition, doc } = seedHosts(1)
 
     expect(docRoutesInteriorThroughHost(doc, '10', definition.id, '7')).toBe(
-      false
+      false,
     )
   })
 
@@ -729,7 +826,7 @@ describe('docRoutesInteriorThroughHost', () => {
     doc.getMap<unknown>('nodes').set('2', clash)
 
     expect(docRoutesInteriorThroughHost(doc, '10', definition.id, '2')).toBe(
-      false
+      false,
     )
   })
 
@@ -738,15 +835,54 @@ describe('docRoutesInteriorThroughHost', () => {
     doc.getMap<unknown>('nodes').set('30', 'not-a-node')
 
     expect(docRoutesInteriorThroughHost(doc, '10', definition.id, '2')).toBe(
-      false
+      false,
     )
   })
 
-  it('refuses a link id outside the definition', () => {
+  it('routes a delete naming a link id the document never received, and the applier accepts it', () => {
     const { definition, doc } = seedHosts(1)
 
     expect(
-      docRoutesInteriorThroughHost(doc, '10', definition.id, '2', ['9'])
+      docRoutesInteriorThroughHost(doc, '10', definition.id, '2', ['5', '9']),
+    ).toBe(true)
+
+    const result = applyOps(
+      doc,
+      [
+        {
+          op: 'delete_node',
+          path: ['10'],
+          node_id: 2,
+          removed_links: [5, 9],
+          op_id: 'c'.repeat(32),
+          actor: 'human:test:tab',
+          base_version: 1,
+          stamp: [1, 'human:test:tab'],
+        },
+      ],
+      CATALOG,
+    )
+
+    expect(outcomesOf(result)).toEqual(['applied'])
+  })
+
+  it('refuses a link id another definition holds', () => {
+    const { definition } = seedHosts(1)
+    const other = createTestSubgraphData({
+      nodes: [interiorNode(3), interiorNode(4)],
+      links: [interiorLink(9, 3, 4)],
+    })
+    const doc = mint(
+      {
+        nodes: [{ id: 10, type: definition.id }],
+        links: [],
+        definitions: { subgraphs: [definition, other] },
+      },
+      CATALOG,
+    )
+
+    expect(
+      docRoutesInteriorThroughHost(doc, '10', definition.id, '2', ['9']),
     ).toBe(false)
   })
 
@@ -755,7 +891,7 @@ describe('docRoutesInteriorThroughHost', () => {
     doc.getMap<unknown>('links').set('5', new Y.Map<unknown>())
 
     expect(
-      docRoutesInteriorThroughHost(doc, '10', definition.id, '2', ['5'])
+      docRoutesInteriorThroughHost(doc, '10', definition.id, '2', ['5']),
     ).toBe(false)
   })
 
@@ -766,7 +902,209 @@ describe('docRoutesInteriorThroughHost', () => {
     host.set(NODE_INCARNATION_KEY, 'life-2')
 
     expect(docRoutesInteriorThroughHost(doc, '10', definition.id, '2')).toBe(
-      false
+      false,
     )
+  })
+})
+
+describe('docAddsInteriorThroughHost', () => {
+  it('adds through the sole legacy host, and the applier accepts that route', () => {
+    const { definition, doc } = seedHosts(1)
+
+    expect(
+      docAddsInteriorThroughHost(doc, {
+        hostId: '10',
+        definitionId: definition.id,
+        interiorNodeId: '7',
+      }),
+    ).toBe(true)
+
+    const result = applyOps(
+      doc,
+      [
+        {
+          op: 'add_node',
+          path: ['10'],
+          node_id: 7,
+          class_type: 'dummy',
+          pos: [0, 0],
+          node: { id: 7, type: 'dummy', pos: [0, 0], inputs: [], outputs: [] },
+          op_id: 'b'.repeat(32),
+          actor: 'human:test:tab',
+          base_version: 1,
+          stamp: [1, 'human:test:tab'],
+        },
+      ],
+      CATALOG,
+    )
+
+    expect(outcomesOf(result)).toEqual(['applied'])
+    expect([
+      ...(readSubgraphInteriorTypes(doc).get(definition.id)?.keys() ?? []),
+    ]).toEqual(['1', '2', '7'])
+    expect(doc.getMap<unknown>('nodes').has('7')).toBe(false)
+  })
+
+  it('refuses a definition instantiated more than once', () => {
+    const { definition, doc } = seedHosts(2)
+
+    expect(
+      docAddsInteriorThroughHost(doc, {
+        hostId: '10',
+        definitionId: definition.id,
+        interiorNodeId: '7',
+      }),
+    ).toBe(false)
+  })
+
+  it('refuses a host the document does not hold as that definition', () => {
+    const { definition, doc } = seedHosts(1)
+
+    expect(
+      docAddsInteriorThroughHost(doc, {
+        hostId: '11',
+        definitionId: definition.id,
+        interiorNodeId: '7',
+      }),
+    ).toBe(false)
+    expect(
+      docAddsInteriorThroughHost(doc, {
+        hostId: '10',
+        definitionId: 'another-definition',
+        interiorNodeId: '7',
+      }),
+    ).toBe(false)
+  })
+
+  it('refuses an id the definition already holds', () => {
+    const { definition, doc } = seedHosts(1)
+
+    expect(
+      docAddsInteriorThroughHost(doc, {
+        hostId: '10',
+        definitionId: definition.id,
+        interiorNodeId: '2',
+      }),
+    ).toBe(false)
+  })
+
+  it('refuses an id a root node already uses', () => {
+    const { definition, doc } = seedHosts(1)
+
+    expect(
+      docAddsInteriorThroughHost(doc, {
+        hostId: '10',
+        definitionId: definition.id,
+        interiorNodeId: '10',
+      }),
+    ).toBe(false)
+  })
+
+  it('refuses an id another definition already holds', () => {
+    const { definition, doc } = seedHosts(1)
+    const other = createTestSubgraphData({ nodes: [interiorNode(7)] })
+    const withOther = mint(
+      {
+        nodes: [{ id: 10, type: definition.id }],
+        links: [],
+        definitions: { subgraphs: [definition, other] },
+      },
+      CATALOG,
+    )
+
+    expect(
+      docAddsInteriorThroughHost(doc, {
+        hostId: '10',
+        definitionId: definition.id,
+        interiorNodeId: '7',
+      }),
+    ).toBe(true)
+    expect(
+      docAddsInteriorThroughHost(withOther, {
+        hostId: '10',
+        definitionId: definition.id,
+        interiorNodeId: '7',
+      }),
+    ).toBe(false)
+  })
+
+  it('refuses a host with a non-legacy incarnation', () => {
+    const { definition, doc } = seedHosts(1)
+    const host = doc.getMap<unknown>('nodes').get('10')
+    assert.instanceOf(host, Y.Map)
+    host.set(NODE_INCARNATION_KEY, 'life-2')
+
+    expect(
+      docAddsInteriorThroughHost(doc, {
+        hostId: '10',
+        definitionId: definition.id,
+        interiorNodeId: '7',
+      }),
+    ).toBe(false)
+  })
+})
+
+describe('interior node reads', () => {
+  it('reads an interior node and its input names from its definition only', () => {
+    const { definition, doc } = seedHosts(1)
+
+    expect(docHoldsInteriorNode(doc, definition.id, '2')).toBe(true)
+    expect(docHoldsInteriorNode(doc, definition.id, '10')).toBe(false)
+    expect(docHoldsInteriorNode(doc, 'another-definition', '2')).toBe(false)
+    expect(readInteriorInputNames(doc, definition.id, '2')).toEqual(['image'])
+    expect(readInteriorInputNames(doc, definition.id, '1')).toEqual([])
+    expect(readInteriorInputNames(doc, definition.id, '7')).toBeNull()
+  })
+
+  it('accepts an interior connect routed through the sole host at the document slot', () => {
+    const { definition, doc } = seedHosts(1)
+    const stamp = (n: number) => ({
+      actor: 'human:test:tab',
+      base_version: 1,
+      stamp: [n, 'human:test:tab'] as [number, string],
+    })
+
+    const result = applyOps(
+      doc,
+      [
+        {
+          op: 'add_node',
+          path: ['10'],
+          node_id: 7,
+          class_type: 'dummy',
+          pos: [0, 0],
+          node: {
+            id: 7,
+            type: 'dummy',
+            pos: [0, 0],
+            inputs: [],
+            outputs: [{ name: 'image', type: 'IMAGE', links: [] }],
+          },
+          op_id: 'd'.repeat(32),
+          ...stamp(1),
+        },
+        {
+          op: 'connect',
+          path: ['10'],
+          link_id: 8,
+          from_node: 7,
+          from_slot: 0,
+          to_node: 2,
+          to_slot: 0,
+          link_type: 'IMAGE',
+          op_id: 'e'.repeat(32),
+          ...stamp(2),
+        },
+      ],
+      CATALOG,
+    )
+
+    expect(outcomesOf(result)).toEqual(['applied', 'applied'])
+    const links = storedDefinition(doc, definition.id).get('links')
+    assert.instanceOf(links, Y.Map)
+    expect(links.get('8')).toEqual(
+      expect.objectContaining({ origin_id: 7, target_id: 2, target_slot: 0 }),
+    )
+    expect(doc.getMap<unknown>('links').has('8')).toBe(false)
   })
 })

@@ -4,7 +4,7 @@ import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultIte
 
 export function flattenNodeOutput([nodeId, nodeOutput]: [
   string | number,
-  NodeExecutionOutput | null | undefined
+  NodeExecutionOutput | null | undefined,
 ]): AugmentedResultItem[] {
   return parseNodeOutput(nodeId, nodeOutput)
 }

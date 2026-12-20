@@ -83,11 +83,11 @@
 <script setup lang="ts">
 import {
   addCreditsAvailability,
-  deriveCreditsFlyout
+  deriveCreditsFlyout,
 } from '@comfyorg/account-core/billing'
 import {
   BillingCreditsBreakdown,
-  PlanRequiredCallout
+  PlanRequiredCallout,
 } from '@comfyorg/account-ui/billing'
 import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -124,7 +124,7 @@ const {
   isLoading,
   billingStatus,
   periodCreditGrant,
-  nextCreditRefillAt
+  nextCreditRefillAt,
 } = useBillingContext()
 const { state: planRow } = useBillingPlanRow()
 const breakdownCopy = useCreditsBreakdownCopy()
@@ -138,14 +138,14 @@ const breakdown = computed(() =>
     billingStatus: billingStatus.value,
     periodCreditGrant: periodCreditGrant.value,
     nextCreditRefillAt: nextCreditRefillAt.value,
-    endDate: planRow.value.kind === 'ending' ? planRow.value.endsAt : null
-  })
+    endDate: planRow.value.kind === 'ending' ? planRow.value.endsAt : null,
+  }),
 )
 const {
   canTopUp,
   topUpDenial,
   hasResolvedCapabilities,
-  paymentRecoveryAvailable
+  paymentRecoveryAvailable,
 } = useBillingCapabilities()
 const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
 const { showTopUpCreditsDialog } = useBillingDialogs()
@@ -155,19 +155,19 @@ const addCredits = computed(() =>
   addCreditsAvailability({
     resolved: hasResolvedCapabilities.value,
     canTopUp: canTopUp.value,
-    denial: topUpDenial.value
-  })
+    denial: topUpDenial.value,
+  }),
 )
 const paymentPastDue = computed(
   () =>
     addCredits.value.kind === 'disabled' &&
-    topUpDenial.value === 'payment_past_due'
+    topUpDenial.value === 'payment_past_due',
 )
 const refusalReasonId = useId()
 const purchasesStopped = computed(
   () =>
     addCredits.value.kind === 'disabled' &&
-    topUpDenial.value === 'topup_purchases_paused'
+    topUpDenial.value === 'topup_purchases_paused',
 )
 const refusalReason = computed(() => {
   if (addCredits.value.kind !== 'disabled') return null
@@ -184,7 +184,7 @@ function handleChoosePlan() {
 function handleTopUp() {
   useTelemetry()?.trackAddApiCreditButtonClicked({ source: 'avatar_menu' })
   showTopUpCreditsDialog({
-    source: paymentIntentSourceForAddCreditsClick('avatar_menu')
+    source: paymentIntentSourceForAddCreditsClick('avatar_menu'),
   })
   emit('close')
 }

@@ -12,7 +12,7 @@ import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
  */
 export function getOrderedInputSpecs(
   nodeDefImpl: Pick<ComfyNodeDefImpl, 'input_order'>,
-  inputs: Partial<Record<string, InputSpec>>
+  inputs: Partial<Record<string, InputSpec>>,
 ): InputSpec[] {
   const orderedInputSpecs: InputSpec[] = []
 
@@ -66,7 +66,7 @@ export function getOrderedInputSpecs(
 export function sortWidgetValuesByInputOrder(
   widgetValues: TWidgetValue[],
   currentWidgetOrder: string[],
-  inputOrder: string[]
+  inputOrder: string[],
 ): TWidgetValue[] {
   if (inputOrder.length === 0) {
     return widgetValues

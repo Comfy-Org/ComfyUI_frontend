@@ -31,7 +31,7 @@
         >
           {{
             $t('credits.personalWallet.switchTo', {
-              workspaceName: workspace.name
+              workspaceName: workspace.name,
             })
           }}
         </Button>

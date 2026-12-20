@@ -21,7 +21,7 @@ function createMockNode(): {
         name,
         value,
         options: typeof options === 'string' ? { property: options } : options,
-        y: 0
+        y: 0,
       } as IBaseWidget
       node.widgets ??= []
       node.widgets.push(widget)
@@ -31,7 +31,7 @@ function createMockNode(): {
 }
 
 function createColorSpec(
-  overrides: Partial<ColorInputSpec> = {}
+  overrides: Partial<ColorInputSpec> = {},
 ): ColorInputSpec {
   return { type: 'COLOR', name: 'color', ...overrides }
 }
@@ -48,7 +48,7 @@ describe('useColorWidget', () => {
       'color',
       DECLARED_DEFAULT,
       expect.any(Function),
-      { serialize: true }
+      { serialize: true },
     )
     expect(widget.value).toBe(DECLARED_DEFAULT)
   })
@@ -56,7 +56,7 @@ describe('useColorWidget', () => {
   it('supports the legacy nested default', () => {
     const { node } = createMockNode()
     const inputSpec = createColorSpec({
-      options: { default: DECLARED_DEFAULT }
+      options: { default: DECLARED_DEFAULT },
     })
 
     const widget = useColorWidget()(node, inputSpec)
@@ -80,7 +80,7 @@ describe('useColorWidget', () => {
 
     useColorWidget()(
       node,
-      createColorSpec({ name: 'bg_color', default: DECLARED_DEFAULT })
+      createColorSpec({ name: 'bg_color', default: DECLARED_DEFAULT }),
     )
 
     expect(addWidget.mock.calls[0]![1]).toBe('bg_color')

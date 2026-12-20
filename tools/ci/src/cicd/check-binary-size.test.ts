@@ -14,7 +14,7 @@ const VALUE_OPTIONS = ['--base', '--head', '--max-bytes']
 // which a developer's global config can change. Keep fixtures hermetic.
 const GIT_ENV = {
   GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_SYSTEM: '/dev/null'
+  GIT_CONFIG_SYSTEM: '/dev/null',
 }
 
 async function tempGitRepo() {
@@ -51,12 +51,12 @@ async function tempGitRepo() {
             return
           }
           resolve({ status, output: stdout + stderr })
-        }
+        },
       )
     })
 
   const check = (
-    options: { maxBytes?: string; env?: Record<string, string> } = {}
+    options: { maxBytes?: string; env?: Record<string, string> } = {},
   ) => {
     const args = ['--base', 'HEAD~1', '--head', 'HEAD']
     if (options.maxBytes !== undefined) {
@@ -82,7 +82,7 @@ async function tempGitRepo() {
     check,
     [Symbol.dispose]() {
       fs.rmSync(dir, { recursive: true, force: true })
-    }
+    },
   }
 }
 
@@ -116,7 +116,7 @@ describe(
     })
 
     it('passes when an added binary is within the limit', async ({
-      expect
+      expect,
     }) => {
       using repo = await tempGitRepo()
       repo.writeBinary('src/assets/icon.png', LIMIT / 2)
@@ -134,7 +134,7 @@ describe(
     })
 
     it('fails when an existing binary grows past the limit', async ({
-      expect
+      expect,
     }) => {
       using repo = await tempGitRepo()
       repo.writeBinary('src/assets/clip.mp4', LIMIT / 2)
@@ -148,7 +148,7 @@ describe(
     })
 
     it('ignores an oversized binary that the range deletes', async ({
-      expect
+      expect,
     }) => {
       using repo = await tempGitRepo()
       repo.writeBinary('src/assets/clip.mp4', LIMIT * 2)
@@ -176,7 +176,7 @@ describe(
       await repo.git('mv', 'src/assets/clip.mp4', 'src/assets/renamed.mp4')
       fs.appendFileSync(
         path.join(repo.dir, 'src/assets/renamed.mp4'),
-        Buffer.alloc(LIMIT)
+        Buffer.alloc(LIMIT),
       )
       await repo.commit('rename and grow clip')
 
@@ -186,7 +186,7 @@ describe(
     })
 
     it('fails when a replacement shrinks but stays over the limit', async ({
-      expect
+      expect,
     }) => {
       using repo = await tempGitRepo()
       repo.writeBinary('src/assets/clip.mp4', LIMIT * 4)
@@ -200,7 +200,7 @@ describe(
     })
 
     it('ignores an oversized binary the range never touches', async ({
-      expect
+      expect,
     }) => {
       using repo = await tempGitRepo()
       repo.writeBinary('src/assets/clip.mp4', LIMIT * 2)
@@ -218,7 +218,7 @@ describe(
 
       expect(
         (await repo.check({ env: { MAX_BINARY_BYTES: String(LIMIT * 4) } }))
-          .status
+          .status,
       ).toBe(0)
     })
 
@@ -231,9 +231,9 @@ describe(
         (
           await repo.check({
             maxBytes: String(LIMIT * 4),
-            env: { MAX_BINARY_BYTES: String(LIMIT) }
+            env: { MAX_BINARY_BYTES: String(LIMIT) },
           })
-        ).status
+        ).status,
       ).toBe(0)
     })
 
@@ -256,8 +256,8 @@ describe(
     it.for(
       VALUE_OPTIONS.flatMap((option) => [
         { option, shape: 'at the end of the arguments', args: [option] },
-        { option, shape: 'followed by another flag', args: [option, '--base'] }
-      ])
+        { option, shape: 'followed by another flag', args: [option, '--base'] },
+      ]),
     )(
       'rejects $option with no value $shape',
       async ({ option, args }, { expect }) => {
@@ -266,7 +266,7 @@ describe(
         const { status, output } = await repo.run(args)
         expect(status).toBe(2)
         expect(output).toContain(`${option} requires a value`)
-      }
+      },
     )
-  }
+  },
 )

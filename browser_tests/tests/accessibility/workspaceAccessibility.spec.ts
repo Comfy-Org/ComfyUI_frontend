@@ -3,7 +3,7 @@ import { mergeTests } from '@playwright/test'
 import { accessibilityFixture } from '@e2e/fixtures/accessibilityFixture'
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 
@@ -16,7 +16,7 @@ test.describe('Workspace accessibility', { tag: '@a11y' }, () => {
     await accessibility.expectOnlyKnownViolations({
       'color-contrast': 1,
       'meta-viewport': 1,
-      tabindex: 1
+      tabindex: 1,
     })
   })
 
@@ -29,9 +29,9 @@ test.describe('Workspace accessibility', { tag: '@a11y' }, () => {
       await accessibility.expectOnlyKnownViolations({
         'color-contrast': 1,
         'meta-viewport': 1,
-        tabindex: 1
+        tabindex: 1,
       })
-    }
+    },
   )
 
   test('app mode', async ({ comfyPage, accessibility }) => {
@@ -40,7 +40,7 @@ test.describe('Workspace accessibility', { tag: '@a11y' }, () => {
 
     await accessibility.expectOnlyKnownViolations({
       'color-contrast': 4,
-      'meta-viewport': 1
+      'meta-viewport': 1,
     })
   })
 
@@ -53,9 +53,9 @@ test.describe('Workspace accessibility', { tag: '@a11y' }, () => {
       await accessibility.expectOnlyKnownViolations({
         'color-contrast': 1,
         'meta-viewport': 1,
-        tabindex: 1
+        tabindex: 1,
       })
-    }
+    },
   )
 
   test.describe('selection toolbox', () => {
@@ -68,29 +68,29 @@ test.describe('Workspace accessibility', { tag: '@a11y' }, () => {
       await accessibility.expectOnlyKnownViolations({
         'color-contrast': 1,
         'meta-viewport': 1,
-        tabindex: 1
+        tabindex: 1,
       })
     })
   })
 
   test.describe('error overlay', () => {
     test.use({
-      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true }
+      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
     })
 
     test('workflow with missing nodes', async ({
       comfyPage,
-      accessibility
+      accessibility,
     }) => {
       await comfyPage.workflow.loadWorkflow('missing/missing_nodes')
       await expect(
-        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
       ).toBeVisible()
 
       await accessibility.expectOnlyKnownViolations({
         'color-contrast': 1,
         'meta-viewport': 1,
-        tabindex: 1
+        tabindex: 1,
       })
     })
   })
@@ -103,7 +103,7 @@ test.describe('Workspace accessibility', { tag: '@a11y' }, () => {
 
       await accessibility.expectOnlyKnownViolations({
         'meta-viewport': 1,
-        tabindex: 1
+        tabindex: 1,
       })
     })
 
@@ -112,14 +112,14 @@ test.describe('Workspace accessibility', { tag: '@a11y' }, () => {
       { tag: '@vue-nodes' },
       async ({ comfyPage, accessibility }) => {
         await expect(
-          comfyPage.vueNodes.getNodeByTitle('KSampler')
+          comfyPage.vueNodes.getNodeByTitle('KSampler'),
         ).toBeVisible()
 
         await accessibility.expectOnlyKnownViolations({
           'meta-viewport': 1,
-          tabindex: 1
+          tabindex: 1,
         })
-      }
+      },
     )
   })
 })

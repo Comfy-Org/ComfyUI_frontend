@@ -11,7 +11,7 @@ import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApi
 
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
@@ -20,11 +20,11 @@ import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
   askIdFor,
   askResolved,
-  askUserQuestionFrame
+  askUserQuestionFrame,
 } from '@e2e/fixtures/data/agent/agentAskFrames'
 import {
   thinkingDraftFrame,
-  thinkingFrame
+  thinkingFrame,
 } from '@e2e/fixtures/data/agent/agentThinkingFrames'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -55,8 +55,8 @@ function toolCall(name: string, status: 'running' | 'success'): AgentWsEvent {
       tool_name: name,
       status,
       ...(status === 'success' && { duration_ms: 1200 }),
-      ...ids
-    }
+      ...ids,
+    },
   }
 }
 
@@ -66,8 +66,8 @@ function toolCallDraft(name: string): AgentWsEvent {
     data: {
       tool_call_id: `call-${name}`,
       tool_name: name,
-      ...ids
-    }
+      ...ids,
+    },
   }
 }
 
@@ -80,19 +80,19 @@ async function startTurn(page: Page, prompt: string): Promise<Turn> {
   const hostSocket = new AgentFollowerHostSocket(
     page,
     WORKFLOW_ID,
-    new HostDoc(WORKFLOW_ID, SEED, CATALOG)
+    new HostDoc(WORKFLOW_ID, SEED, CATALOG),
   )
   const send = (frame: AgentWsEvent | HostFrame): void => hostSocket.send(frame)
 
   await page.route('**/api/agent/threads?*', (route) =>
-    route.fulfill(jsonRoute(emptyAgentThreadList()))
+    route.fulfill(jsonRoute(emptyAgentThreadList())),
   )
   await page.route('**/api/agent/threads/*/messages', (route) => {
     if (route.request().method() === 'POST') {
       return route.fulfill({
         status: 202,
         contentType: 'application/json',
-        body: JSON.stringify({ ...ids, workflow_id: WORKFLOW_ID })
+        body: JSON.stringify({ ...ids, workflow_id: WORKFLOW_ID }),
       })
     }
     return route.fulfill(jsonRoute([]))
@@ -100,7 +100,7 @@ async function startTurn(page: Page, prompt: string): Promise<Turn> {
   await hostSocket.install()
 
   await bootAgentApp(page, true, {
-    settings: { 'Comfy.Graph.CanvasInfo': false }
+    settings: { 'Comfy.Graph.CanvasInfo': false },
   })
 
   const panel = page.locator('#agent-panel-root')
@@ -108,7 +108,7 @@ async function startTurn(page: Page, prompt: string): Promise<Turn> {
   await expect(topbarActions).toHaveAttribute(
     'data-agent-gate-settled',
     'true',
-    { timeout: 8_000 }
+    { timeout: 8_000 },
   )
   await new AgentPanel(page).open(30_000)
 
@@ -116,7 +116,7 @@ async function startTurn(page: Page, prompt: string): Promise<Turn> {
   await page.route('**/api/userdata/*', (route) => {
     const request = route.request()
     const path = decodeURIComponent(
-      new URL(request.url()).pathname.split('/userdata/')[1]
+      new URL(request.url()).pathname.split('/userdata/')[1],
     )
     if (request.method() !== 'POST' || !path.startsWith('workflows/'))
       return route.fallback()
@@ -124,7 +124,7 @@ async function startTurn(page: Page, prompt: string): Promise<Turn> {
     const saved: UserDataFullInfo = {
       path,
       modified: Date.now(),
-      size: request.postDataBuffer()?.length ?? 0
+      size: request.postDataBuffer()?.length ?? 0,
     }
     return route.fulfill(jsonRoute(saved))
   })
@@ -140,15 +140,15 @@ async function startTurn(page: Page, prompt: string): Promise<Turn> {
                 created_at: '2026-09-01T00:00:00Z',
                 updated_at: '2026-09-01T00:00:00Z',
                 created_by: 'test-user-e2e',
-                latest_version: 1
-              }
+                latest_version: 1,
+              },
             ],
       pagination: {
         has_more: false,
         limit: 100,
         offset: 0,
-        total: savedName === undefined ? 0 : 1
-      }
+        total: savedName === undefined ? 0 : 1,
+      },
     }
     return route.fulfill(jsonRoute(workflows))
   })
@@ -163,7 +163,7 @@ async function startTurn(page: Page, prompt: string): Promise<Turn> {
 
 test.describe('Agent reply drafts', { tag: ['@cloud', '@agent'] }, () => {
   test('a named tool appears while the model writes it and settles in place', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     const { panel, send } = await startTurn(page, 'Build a fox video.')
@@ -195,7 +195,7 @@ test.describe('Agent reply drafts', { tag: ['@cloud', '@agent'] }, () => {
   })
 
   test('a provisional tool row leaves no trace after withdrawal or turn end', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     const { panel, send } = await startTurn(page, 'Check the render script.')
@@ -209,7 +209,7 @@ test.describe('Agent reply drafts', { tag: ['@cloud', '@agent'] }, () => {
 
     send({
       type: 'agent_tool_call_draft',
-      data: { tool_call_id: '', tool_name: '', ...ids }
+      data: { tool_call_id: '', tool_name: '', ...ids },
     })
     await expect(toolRow).toHaveCount(0)
 
@@ -222,34 +222,34 @@ test.describe('Agent reply drafts', { tag: ['@cloud', '@agent'] }, () => {
   })
 
   test('thinking appears while the model writes it, and is shown once when the round ends', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     const { panel, send } = await startTurn(page, 'Think about a fox video.')
 
     send(thinkingDraftFrame(ids, 'The user wants'))
     await expect(
-      panel.getByText('The user wants', { exact: true })
+      panel.getByText('The user wants', { exact: true }),
     ).toBeVisible()
 
     send(thinkingDraftFrame(ids, 'The user wants a fox video'))
     await expect(
-      panel.getByText('The user wants a fox video', { exact: true })
+      panel.getByText('The user wants a fox video', { exact: true }),
     ).toBeVisible()
     await expect(
-      panel.getByText('The user wants', { exact: true })
+      panel.getByText('The user wants', { exact: true }),
     ).toHaveCount(0)
 
     send(
-      thinkingFrame(ids, 'The user wants a fox video, so I will render one.')
+      thinkingFrame(ids, 'The user wants a fox video, so I will render one.'),
     )
     await expect(
       panel.getByText('The user wants a fox video, so I will render one.', {
-        exact: true
-      })
+        exact: true,
+      }),
     ).toHaveCount(1)
     await expect(
-      panel.getByText('The user wants a fox video', { exact: true })
+      panel.getByText('The user wants a fox video', { exact: true }),
     ).toHaveCount(0)
   })
 
@@ -272,47 +272,47 @@ test.describe('Agent reply drafts', { tag: ['@cloud', '@agent'] }, () => {
           prompt: 'Keep this note for every chat?',
           options: [
             { id: 'allow', label: 'Allow' },
-            { id: 'deny', label: 'Deny' }
+            { id: 'deny', label: 'Deny' },
           ],
           min_selections: 1,
           max_selections: 1,
-          allow_other: false
-        })
+          allow_other: false,
+        }),
       )
       await expect(
-        panel.getByText('Keep this note for every chat?')
+        panel.getByText('Keep this note for every chat?'),
       ).toBeVisible()
       await expect(panel.getByText(answer, { exact: true })).toBeVisible()
       await expectElementScreenshot(
         panel,
-        'agent-answer-above-memory-approval-card.png'
+        'agent-answer-above-memory-approval-card.png',
       )
 
       send(askResolved(['deny'], askId))
       send(toolCall('remember', 'success'))
       await expect(panel.getByText(answer, { exact: true })).toBeVisible()
-    }
+    },
   )
 
   test('a retried round takes back what the failed attempt was thinking', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     const { panel, send } = await startTurn(page, 'Think about a fox video.')
 
     send(thinkingDraftFrame(ids, 'half a thought'))
     await expect(
-      panel.getByText('half a thought', { exact: true })
+      panel.getByText('half a thought', { exact: true }),
     ).toBeVisible()
 
     send(thinkingDraftFrame(ids, ''))
     await expect(
-      panel.getByText('half a thought', { exact: true })
+      panel.getByText('half a thought', { exact: true }),
     ).toHaveCount(0)
   })
 
   test('the answer appears while the model writes it, and the final answer replaces it', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     const { panel, send } = await startTurn(page, 'Make me a fox video.')
@@ -326,17 +326,17 @@ test.describe('Agent reply drafts', { tag: ['@cloud', '@agent'] }, () => {
     // The model's first words replace the spinner as it writes them.
     send(draft('Your fox video'))
     await expect(
-      panel.getByText('Your fox video', { exact: true })
+      panel.getByText('Your fox video', { exact: true }),
     ).toBeVisible()
     await expect(panel.getByText(WORKING_LABEL)).toHaveCount(0)
 
     // Each draft replaces the last rather than adding to it.
     send(draft('Your fox video is ready'))
     await expect(
-      panel.getByText('Your fox video is ready', { exact: true })
+      panel.getByText('Your fox video is ready', { exact: true }),
     ).toBeVisible()
     await expect(
-      panel.getByText('Your fox video', { exact: true })
+      panel.getByText('Your fox video', { exact: true }),
     ).toHaveCount(0)
 
     // The delivered answer takes the draft's place: the reply reads once.
@@ -356,14 +356,14 @@ test.describe('Agent reply drafts', { tag: ['@cloud', '@agent'] }, () => {
 
     send(draft('Checking it once more'))
     await expect(
-      panel.getByText('Checking it once more', { exact: true })
+      panel.getByText('Checking it once more', { exact: true }),
     ).toBeVisible()
 
     // The round was narration for a run that needs the user's approval: the
     // card arrives before the run's own tool call, which waits on the user.
     send({
       type: 'agent_thinking',
-      data: { delta: 'Validated. Running it now.', ...ids }
+      data: { delta: 'Validated. Running it now.', ...ids },
     })
     send({
       type: 'agent_ask',
@@ -373,36 +373,36 @@ test.describe('Agent reply drafts', { tag: ['@cloud', '@agent'] }, () => {
         kind: 'run_approval',
         context: {
           workflow_id: WORKFLOW_ID,
-          workflow_name: 'Unsaved Workflow'
+          workflow_name: 'Unsaved Workflow',
         },
         prompt: 'Run workflow “Unsaved Workflow”?',
         options: [
           { id: 'run', label: 'Run' },
-          { id: 'cancel', label: 'Cancel' }
+          { id: 'cancel', label: 'Cancel' },
         ],
         min_selections: 1,
         max_selections: 1,
-        allow_other: false
-      }
+        allow_other: false,
+      },
     })
 
     await expect(
-      panel.getByText(enMessages.agent.runApproval.leadBound)
+      panel.getByText(enMessages.agent.runApproval.leadBound),
     ).toBeVisible()
     await expect(
       panel.getByRole('button', {
         name: enMessages.agent.runApproval.run,
-        exact: true
-      })
+        exact: true,
+      }),
     ).toBeVisible()
     await expect(
-      panel.getByText('Checking it once more', { exact: true })
+      panel.getByText('Checking it once more', { exact: true }),
     ).toHaveCount(0)
   })
 
   for (const selection of ['run', 'cancel'] as const) {
     test(`a completed turn keeps its ${selection} approval action live`, async ({
-      page
+      page,
     }) => {
       test.setTimeout(60_000)
       const askId = `${MESSAGE_ID}:call-${selection}`
@@ -418,14 +418,14 @@ test.describe('Agent reply drafts', { tag: ['@cloud', '@agent'] }, () => {
           const body = zAgentAnswerRequest.parse(request.postDataJSON())
           answeredRequests.push({
             url: request.url(),
-            selected: body.selected
+            selected: body.selected,
           })
           await answerCanFinish
           await route.fulfill({
             ...jsonRoute({ status: 'answered' }),
-            status: 202
+            status: 202,
           })
-        }
+        },
       )
       const { panel, send } = await startTurn(page, 'Run it when ready.')
 
@@ -437,27 +437,27 @@ test.describe('Agent reply drafts', { tag: ['@cloud', '@agent'] }, () => {
           kind: 'run_approval',
           context: {
             workflow_id: WORKFLOW_ID,
-            workflow_name: 'Unsaved Workflow'
+            workflow_name: 'Unsaved Workflow',
           },
           prompt: 'Run workflow “Unsaved Workflow”?',
           options: [
             { id: 'run', label: 'Run' },
-            { id: 'cancel', label: 'Cancel' }
+            { id: 'cancel', label: 'Cancel' },
           ],
           min_selections: 1,
           max_selections: 1,
-          allow_other: false
-        }
+          allow_other: false,
+        },
       })
       const action = panel.getByRole('button', {
         name: enMessages.agent.runApproval[selection],
-        exact: true
+        exact: true,
       })
       await expect(action).toBeVisible()
 
       send({ type: 'agent_message_done', data: { ...ids, usage: null } })
       await expect(
-        panel.getByRole('button', { name: SEND_LABEL })
+        panel.getByRole('button', { name: SEND_LABEL }),
       ).toBeVisible()
       await expect(action).toBeVisible()
       await action.click()
@@ -467,10 +467,10 @@ test.describe('Agent reply drafts', { tag: ['@cloud', '@agent'] }, () => {
         .toEqual([
           {
             url: expect.stringContaining(
-              `/threads/${THREAD_ID}/asks/${encodeURIComponent(askId)}/answer`
+              `/threads/${THREAD_ID}/asks/${encodeURIComponent(askId)}/answer`,
             ),
-            selected: [selection]
-          }
+            selected: [selection],
+          },
         ])
       await expect(action).toHaveAttribute('aria-busy', 'true')
       releaseAnswer()

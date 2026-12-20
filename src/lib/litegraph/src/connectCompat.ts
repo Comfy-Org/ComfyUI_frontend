@@ -30,7 +30,7 @@ export function connect(
   target: LGraphNode | NodeId | number | null,
   inputSlot: number | string,
   afterRerouteId?: RerouteId,
-  options?: { requestedId: LinkId }
+  options?: { requestedId: LinkId },
 ): LLink | null {
   const { graph, outputs } = sourceNode
   if (!graph) {
@@ -65,9 +65,9 @@ export function connect(
         targetNodeType: targetNode.type,
         requestedInputSlot: inputSlot,
         resolvedInputIndex: targetIndex,
-        inputCount: targetNode.inputs.length
+        inputCount: targetNode.inputs.length,
       },
-      graph
+      graph,
     )
   }
 
@@ -93,8 +93,8 @@ export function connect(
             graph.beforeChange()
             sourceNode.disconnectOutput(outputIndex)
           }
-        : undefined
-    }
+        : undefined,
+    },
   )
   return link ?? null
 }
@@ -103,7 +103,7 @@ function refuseDetachedSource(
   sourceNode: LGraphNode,
   outputSlot: number | string,
   target: LGraphNode | NodeId | number | null,
-  inputSlot: number | string
+  inputSlot: number | string,
 ): null {
   if (reportedDetachedSources.has(sourceNode)) return null
   reportedDetachedSources.add(sourceNode)
@@ -112,7 +112,7 @@ function refuseDetachedSource(
     sourceNodeType: sourceNode.type,
     requestedOutputSlot: outputSlot,
     targetNodeId: typeof target === 'object' ? target?.id : target,
-    requestedInputSlot: inputSlot
+    requestedInputSlot: inputSlot,
   })
 }
 
@@ -120,7 +120,7 @@ function resolveOutputIndex(
   sourceNode: LGraphNode,
   outputSlot: number | string,
   outputs: LGraphNode['outputs'],
-  graph: LGraph
+  graph: LGraph,
 ): number | null {
   const outputIndex =
     typeof outputSlot === 'string'
@@ -135,9 +135,9 @@ function resolveOutputIndex(
         sourceNodeType: sourceNode.type,
         requestedOutputSlot: outputSlot,
         resolvedOutputIndex: outputIndex,
-        outputCount: outputs.length
+        outputCount: outputs.length,
       },
-      graph
+      graph,
     )
   }
   if (typeof outputSlot === 'number' && outputIndex >= outputs.length) {
@@ -148,9 +148,9 @@ function resolveOutputIndex(
         sourceNodeId: sourceNode.id,
         sourceNodeType: sourceNode.type,
         requestedOutputSlot: outputSlot,
-        outputCount: outputs.length
+        outputCount: outputs.length,
       },
-      graph
+      graph,
     )
   }
   return outputIndex
@@ -159,7 +159,7 @@ function resolveOutputIndex(
 function resolveTargetNode(
   graph: LGraph,
   sourceNode: LGraphNode,
-  target: LGraphNode | NodeId | number | null
+  target: LGraphNode | NodeId | number | null,
 ): LGraphNode | null {
   if (target !== null && typeof target === 'object') return target
 
@@ -176,15 +176,15 @@ function resolveTargetNode(
       graphId: graph.id,
       sourceNodeId: sourceNode.id,
       sourceNodeType: sourceNode.type,
-      targetNodeId: targetId
-    }
+      targetNodeId: targetId,
+    },
   )
 }
 
 function resolveInputIndex(
   targetNode: LGraphNode,
   inputSlot: number | string,
-  graph: LGraph
+  graph: LGraph,
 ): number | null {
   if (typeof inputSlot === 'string') {
     const inputIndex = targetNode.findInputSlot(inputSlot)
@@ -197,9 +197,9 @@ function resolveInputIndex(
           targetNodeType: targetNode.type,
           requestedInputSlot: inputSlot,
           resolvedInputIndex: inputIndex,
-          inputCount: targetNode.inputs.length
+          inputCount: targetNode.inputs.length,
         },
-        graph
+        graph,
       )
     }
     return inputIndex
@@ -217,7 +217,7 @@ function resolveInputIndex(
 function refuseConnection(
   message: string,
   context: NonNullable<ReportErrorOptions['context']>,
-  graph?: LGraph
+  graph?: LGraph,
 ): null {
   if (graph) {
     const seen = reportedSlotRefusals.get(graph) ?? new Set<string>()
@@ -228,7 +228,7 @@ function refuseConnection(
   reportError(new Error(message), {
     errorType: 'error_connecting_node',
     surface: 'graph',
-    context
+    context,
   })
   return null
 }

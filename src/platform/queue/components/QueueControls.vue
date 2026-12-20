@@ -77,15 +77,15 @@ const queueToggleLabel = computed(() =>
   t(
     isQueuePanelV2Enabled.value
       ? 'sideToolbar.queueProgressOverlay.viewJobHistory'
-      : 'sideToolbar.queueProgressOverlay.expandCollapsedQueue'
-  )
+      : 'sideToolbar.queueProgressOverlay.expandCollapsedQueue',
+  ),
 )
 const activeJobsLabel = computed(() => {
   const count = activeJobsCount.value
   return t(
     'sideToolbar.queueProgressOverlay.activeJobsShort',
     { count: n(count) },
-    count
+    count,
   )
 })
 const queueContextMenuItems = computed<MenuItem[]>(() => [
@@ -97,8 +97,8 @@ const queueContextMenuItems = computed<MenuItem[]>(() => [
     disabled: queueStore.pendingTasks.length === 0,
     command: () => {
       void commandStore.execute('Comfy.ClearPendingTasks')
-    }
-  }
+    },
+  },
 ])
 
 const cancelCurrentJob = async () => {

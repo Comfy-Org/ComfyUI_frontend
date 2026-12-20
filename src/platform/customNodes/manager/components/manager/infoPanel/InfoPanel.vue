@@ -129,11 +129,11 @@ import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comf
 import { useConflictDetectionStore } from '@/platform/customNodes/manager/stores/conflictDetectionStore'
 import {
   IsInstallingKey,
-  isMergedNodePack
+  isMergedNodePack,
 } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 import type {
   ConflictDetail,
-  ConflictDetectionResult
+  ConflictDetectionResult,
 } from '@/platform/customNodes/manager/types/conflictDetectionTypes'
 import { ImportFailedKey } from '@/platform/customNodes/manager/types/importFailedTypes'
 import { isVerifiedVersion } from '@/platform/customNodes/manager/utils/packStatusPresentation'
@@ -197,7 +197,7 @@ const conflictResult = computed((): ConflictDetectionResult | null => {
       package_name: nodePack.name || '',
       has_conflict: true,
       conflicts: compatibility.conflicts,
-      is_compatible: false
+      is_compatible: false,
     }
   }
 
@@ -248,7 +248,7 @@ const isShownVersionVerified = computed(() => {
   return isVerifiedVersion({
     packStatus: nodePack.status,
     versionStatus: record.status,
-    hasConflict: checkNodeCompatibility(record).hasConflict
+    hasConflict: checkNodeCompatibility(record).hasConflict,
   })
 })
 
@@ -258,7 +258,7 @@ const { importFailed, showImportFailedDialog } =
 
 provide(ImportFailedKey, {
   importFailed,
-  showImportFailedDialog
+  showImportFailedDialog,
 })
 
 const nodeNames = computed(() => {
@@ -269,22 +269,22 @@ const infoItems = computed<InfoItem[]>(() => [
   {
     key: 'publisher',
     label: t('manager.createdBy'),
-    value: nodePack.publisher?.name ?? nodePack.publisher?.id
+    value: nodePack.publisher?.name ?? nodePack.publisher?.id,
   },
   {
     key: 'downloads',
     label: t('manager.downloads'),
-    value: nodePack.downloads ? n(nodePack.downloads) : undefined
+    value: nodePack.downloads ? n(nodePack.downloads) : undefined,
   },
   {
     key: 'lastUpdated',
     label: t('manager.lastUpdated'),
     value: nodePack.latest_version?.createdAt
       ? d(nodePack.latest_version.createdAt, {
-          dateStyle: 'medium'
+          dateStyle: 'medium',
         })
-      : undefined
-  }
+      : undefined,
+  },
 ])
 
 whenever(
@@ -294,6 +294,6 @@ whenever(
       scrollContainer.value.scrollTop = 0
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 </script>

@@ -1,3 +1,5 @@
+import { truncate, unlink, writeFile } from 'node:fs/promises'
+
 import { expect } from '@playwright/test'
 import type { Route } from '@playwright/test'
 
@@ -14,8 +16,8 @@ test.describe('Agent attachment cancellation', { tag: '@cloud' }, () => {
       annotation: {
         type: 'regression',
         description:
-          'https://github.com/Comfy-Org/ComfyUI_frontend/pull/21588#discussion_r4378869451'
-      }
+          'https://github.com/Comfy-Org/ComfyUI_frontend/pull/21588#discussion_r4378869451',
+      },
     },
     async ({ comfyPage, agentPanel }) => {
       const page = comfyPage.page
@@ -39,8 +41,8 @@ test.describe('Agent attachment cancellation', { tag: '@cloud' }, () => {
           Array.from({ length: 3 }, (_, index) => ({
             name: `old-draft-${index}.png`,
             mimeType: 'image/png',
-            buffer: Buffer.from(`old draft ${index}`)
-          }))
+            buffer: Buffer.from(`old draft ${index}`),
+          })),
         )
         await expect.poll(() => uploadCount).toBe(3)
         await expect(agentPanel.attachmentChips).toHaveCount(3)
@@ -48,14 +50,14 @@ test.describe('Agent attachment cancellation', { tag: '@cloud' }, () => {
         await agentPanel.root
           .getByRole('button', {
             name: enMessages.agent.newChat,
-            exact: true
+            exact: true,
           })
           .click()
         await expect(agentPanel.attachmentChips).toHaveCount(0)
         await agentPanel.fileInput.setInputFiles({
           name: 'new-draft.png',
           mimeType: 'image/png',
-          buffer: Buffer.from('new draft')
+          buffer: Buffer.from('new draft'),
         })
 
         await expect(agentPanel.attachmentChip('new-draft.png')).toBeVisible()
@@ -65,12 +67,12 @@ test.describe('Agent attachment cancellation', { tag: '@cloud' }, () => {
         await Promise.all(uploadsSettled)
         await page.unroute('**/api/upload/image', holdUpload)
       }
-    }
+    },
   )
 
   test('closing the panel removes a pending upload and preserves a sendable draft', async ({
     comfyPage,
-    agentPanel
+    agentPanel,
   }) => {
     const page = comfyPage.page
     let releaseUpload = () => {}
@@ -87,7 +89,7 @@ test.describe('Agent attachment cancellation', { tag: '@cloud' }, () => {
     try {
       const openButton = page.getByRole('button', {
         name: enMessages.agent.entryButton,
-        exact: true
+        exact: true,
       })
       await agentPanel.open()
       const panel = page.locator('#agent-panel-root')
@@ -104,7 +106,7 @@ test.describe('Agent attachment cancellation', { tag: '@cloud' }, () => {
       await expect(
         panel
           .getByTestId('composer-asset-section')
-          .getByRole('group', { name: 'plain_video.mp4' })
+          .getByRole('group', { name: 'plain_video.mp4' }),
       ).toBeVisible()
       await expect(send).toBeDisabled()
 
@@ -116,7 +118,7 @@ test.describe('Agent attachment cancellation', { tag: '@cloud' }, () => {
 
       await expect(composer).toHaveText('Keep this draft')
       await expect(
-        panel.getByRole('group', { name: 'plain_video.mp4' })
+        panel.getByRole('group', { name: 'plain_video.mp4' }),
       ).toHaveCount(0)
       await expect(send).toBeEnabled()
     } finally {
@@ -129,12 +131,124 @@ test.describe('Agent attachment cancellation', { tag: '@cloud' }, () => {
 
 test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
   test(
+    'an unreadable attachment explains how to retry and preserves the draft',
+    {
+      annotation: {
+        type: 'regression',
+        description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25666',
+      },
+    },
+    async ({ comfyPage, agentPanel }, testInfo) => {
+      const fileName = 'picked.png'
+      const path = testInfo.outputPath(fileName)
+      const draft = 'Keep this draft'
+      await writeFile(path, 'image bytes')
+      await agentPanel.open()
+      await agentPanel.composer.fill(draft)
+
+      const readFailures = await comfyPage.page.evaluateHandle(() => {
+        const errors: string[] = []
+        window.addEventListener('unhandledrejection', (event) => {
+          if (event.reason instanceof DOMException)
+            errors.push(event.reason.name)
+        })
+        return errors
+      })
+
+      await agentPanel.fileInput.evaluate((input) => {
+        input.addEventListener(
+          'change',
+          (event) => event.stopImmediatePropagation(),
+          {
+            capture: true,
+            once: true,
+          },
+        )
+      })
+      await agentPanel.fileInput.setInputFiles(path)
+      await truncate(path, 1)
+      await agentPanel.fileInput.dispatchEvent('change')
+
+      await expect(
+        comfyPage.toast.withText(
+          enMessages.agent.attachmentUnreadable.replace('{name}', fileName),
+        ),
+      ).toBeVisible()
+      await expect(agentPanel.attachmentChip(fileName)).toHaveCount(0)
+      await expect(agentPanel.composer).toHaveText(draft)
+      await expect(agentPanel.sendButton).toBeEnabled()
+      expect(await readFailures.jsonValue()).not.toContain('NotReadableError')
+    },
+  )
+
+  test(
+    'an attachment deleted after it was picked explains how to retry',
+    {
+      annotation: {
+        type: 'regression',
+        description: 'https://comfy-org.sentry.io/issues/7907896481/',
+      },
+    },
+    async ({ comfyPage, agentPanel }, testInfo) => {
+      const fileName = 'vanished.png'
+      const path = testInfo.outputPath(fileName)
+      const draft = 'Keep this draft'
+      await writeFile(path, 'image bytes')
+      await agentPanel.open()
+      await agentPanel.composer.fill(draft)
+
+      await agentPanel.fileInput.evaluate((input) => {
+        input.addEventListener(
+          'change',
+          (event) => event.stopImmediatePropagation(),
+          {
+            capture: true,
+            once: true,
+          },
+        )
+      })
+      await agentPanel.fileInput.setInputFiles(path)
+      const pickedSize = await agentPanel.fileInput.evaluate(
+        (input: HTMLInputElement) => input.files?.[0]?.size,
+      )
+      expect(pickedSize).toBeGreaterThan(0)
+      await unlink(path)
+      await agentPanel.fileInput.dispatchEvent('change')
+
+      await expect(
+        comfyPage.toast.withText(
+          enMessages.agent.attachmentUnreadable.replace('{name}', fileName),
+        ),
+      ).toBeVisible()
+      await expect(agentPanel.attachmentChip(fileName)).toHaveCount(0)
+      await expect(agentPanel.composer).toHaveText(draft)
+      await expect(agentPanel.sendButton).toBeEnabled()
+
+      const replacement = 'test_upload_image.png'
+      await comfyPage.page.route(
+        '**/api/upload/image',
+        (route) =>
+          route.fulfill({
+            json: { name: replacement, subfolder: '', type: 'input' },
+          }),
+        { times: 1 },
+      )
+      const uploaded = comfyPage.page.waitForResponse('**/api/upload/image')
+      await agentPanel.fileInput.setInputFiles(assetPath(replacement))
+      expect((await uploaded).ok()).toBe(true)
+      await expect(agentPanel.attachmentChip(replacement)).toBeVisible()
+      await expect(agentPanel.composer).toHaveText(draft)
+      await expect(agentPanel.sendButton).toBeEnabled()
+    },
+  )
+
+  test(
     'a failed upload shows a filename warning and preserves the draft',
     {
       annotation: {
         type: 'regression',
-        description: 'https://linear.app/comfyorg/issue/FRONT-2515'
-      }
+        description: 'https://linear.app/comfyorg/issue/FRONT-2515',
+      },
     },
     async ({ comfyPage, agentPanel }) => {
       const fileName = 'failed-upload.png'
@@ -143,7 +257,7 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
       await comfyPage.page.route(
         '**/api/upload/image',
         (route) => route.fulfill({ status: 500, body: serverDetail }),
-        { times: 1 }
+        { times: 1 },
       )
 
       await agentPanel.open()
@@ -151,24 +265,24 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
       await agentPanel.fileInput.setInputFiles({
         name: fileName,
         mimeType: 'image/png',
-        buffer: Buffer.from('image bytes')
+        buffer: Buffer.from('image bytes'),
       })
 
       await expect(
         comfyPage.toast.withText(
-          enMessages.agent.attachmentUploadFailed.replace('{name}', fileName)
-        )
+          enMessages.agent.attachmentUploadFailed.replace('{name}', fileName),
+        ),
       ).toBeVisible()
       await expect(comfyPage.toast.withText(serverDetail)).toHaveCount(0)
       await expect(agentPanel.attachmentChip(fileName)).toHaveCount(0)
       await expect(agentPanel.composer).toHaveText(draft)
       await expect(agentPanel.sendButton).toBeEnabled()
-    }
+    },
   )
 
   test('retains an invalid video across reopening and blocks Send until removal', async ({
     comfyPage,
-    agentPanel
+    agentPanel,
   }) => {
     await agentPanel.open()
     await agentPanel.composer.fill('Describe this video')
@@ -176,16 +290,16 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
     await agentPanel.fileInput.setInputFiles({
       name: 'renamed.mp4',
       mimeType: 'video/mp4',
-      buffer: Buffer.from('plain text')
+      buffer: Buffer.from('plain text'),
     })
 
     await expect(
       agentPanel.attachmentChip('renamed.mp4').getByRole('status', {
         name: enMessages.agent.attachmentInvalidVideo.replace(
           '{name}',
-          'renamed.mp4'
-        )
-      })
+          'renamed.mp4',
+        ),
+      }),
     ).toBeVisible()
     await expect(agentPanel.sendButton).toBeDisabled()
     await agentPanel.sendButton.hover()
@@ -193,9 +307,9 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
       new Tooltip(comfyPage.page).named(
         enMessages.agent.sendBlockedByInvalidVideo.replace(
           '{name}',
-          'renamed.mp4'
-        )
-      )
+          'renamed.mp4',
+        ),
+      ),
     ).toBeVisible()
     await agentPanel.composer.press('Enter')
     await expect(agentPanel.composer).toHaveText('Describe this video')
@@ -204,31 +318,37 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
     await agentPanel.attachmentChip('renamed.mp4').getByRole('status').hover()
     await expect(
       new Tooltip(comfyPage.page).named(
-        enMessages.agent.attachmentInvalidVideo.replace('{name}', 'renamed.mp4')
-      )
+        enMessages.agent.attachmentInvalidVideo.replace(
+          '{name}',
+          'renamed.mp4',
+        ),
+      ),
     ).toBeVisible()
     await expect(agentPanel.sendButton).toBeDisabled()
     await expect(
       comfyPage.toast.withText(
-        enMessages.agent.attachmentInvalidVideo.replace('{name}', 'renamed.mp4')
-      )
+        enMessages.agent.attachmentInvalidVideo.replace(
+          '{name}',
+          'renamed.mp4',
+        ),
+      ),
     ).toHaveCount(0)
     await agentPanel.composer.press('End')
     await agentPanel.composer.pressSequentially(' @')
     await expect(
       agentPanel.root.getByRole('menuitem', {
         name: enMessages.agent.nodes,
-        exact: true
-      })
+        exact: true,
+      }),
     ).toBeVisible()
     await expect(
-      agentPanel.root.getByRole('menuitem', { name: 'renamed.mp4' })
+      agentPanel.root.getByRole('menuitem', { name: 'renamed.mp4' }),
     ).toHaveCount(0)
     await agentPanel.composer.press('Escape')
     const removeButton = agentPanel
       .attachmentChip('renamed.mp4')
       .getByRole('button', {
-        name: enMessages.agent.removeAsset.replace('{name}', 'renamed.mp4')
+        name: enMessages.agent.removeAsset.replace('{name}', 'renamed.mp4'),
       })
     await comfyPage.page.mouse.move(-1, -1)
     await expect(removeButton).toHaveCSS('opacity', '0')
@@ -241,14 +361,14 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
 
   test('shows an inline error for text renamed as video from drag and drop', async ({
     comfyPage,
-    agentPanel
+    agentPanel,
   }) => {
     const page = comfyPage.page
     await agentPanel.open()
     const dataTransfer = await page.evaluateHandle(() => {
       const transfer = new DataTransfer()
       transfer.items.add(
-        new File(['plain text'], 'renamed.mp4', { type: 'video/mp4' })
+        new File(['plain text'], 'renamed.mp4', { type: 'video/mp4' }),
       )
       return transfer
     })
@@ -262,15 +382,18 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
       agentPanel.attachmentChip('renamed.mp4').getByRole('status', {
         name: enMessages.agent.attachmentInvalidVideo.replace(
           '{name}',
-          'renamed.mp4'
-        )
-      })
+          'renamed.mp4',
+        ),
+      }),
     ).toBeVisible()
     await agentPanel.attachmentChip('renamed.mp4').getByRole('status').hover()
     await expect(
       new Tooltip(comfyPage.page).named(
-        enMessages.agent.attachmentInvalidVideo.replace('{name}', 'renamed.mp4')
-      )
+        enMessages.agent.attachmentInvalidVideo.replace(
+          '{name}',
+          'renamed.mp4',
+        ),
+      ),
     ).toBeVisible()
   })
 })

@@ -4,7 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -26,14 +26,14 @@ const suiteSchema = z.object({
               z.object({
                 retry: z.number().int().nonnegative(),
                 duration: z.number().finite().nonnegative(),
-                status: z.string()
-              })
-            )
-          })
-        )
-      })
+                status: z.string(),
+              }),
+            ),
+          }),
+        ),
+      }),
     )
-    .default([])
+    .default([]),
 })
 
 export function reportTimings(report: unknown, project: string) {
@@ -41,7 +41,7 @@ export function reportTimings(report: unknown, project: string) {
     .object({
       suites: z.array(z.unknown()),
       errors: z.array(z.unknown()).length(0),
-      stats: z.object({ unexpected: z.literal(0) })
+      stats: z.object({ unexpected: z.literal(0) }),
     })
     .parse(report)
   const files = new Map<string, number[]>()
@@ -65,8 +65,8 @@ export function reportTimings(report: unknown, project: string) {
     [...files].map(([file, durations]) => [
       file,
       durations.reduce((total, duration) => total + duration, 0) /
-        durations.length
-    ])
+        durations.length,
+    ]),
   )
 }
 
@@ -82,17 +82,17 @@ function downloadReports(runId: number, repository: string, directory: string) {
         repository,
         ...projects.flatMap((project) => [
           '--name',
-          `playwright-report-${project}`
+          `playwright-report-${project}`,
         ]),
         '--dir',
-        directory
+        directory,
       ],
-      { timeout: 240_000, stdio: ['ignore', 'ignore', 'pipe'] }
+      { timeout: 240_000, stdio: ['ignore', 'ignore', 'pipe'] },
     )
   } catch (error) {
     console.warn(
       'Prior E2E report download failed; checking downloaded reports',
-      error instanceof Error ? error.message : String(error)
+      error instanceof Error ? error.message : String(error),
     )
   }
 }
@@ -113,8 +113,8 @@ function main() {
   > = Object.fromEntries(
     projects.map((project) => [
       project,
-      { sourceRun: null, millisecondsPerTest: {} }
-    ])
+      { sourceRun: null, millisecondsPerTest: {} },
+    ]),
   )
   try {
     const response: unknown = JSON.parse(
@@ -122,14 +122,14 @@ function main() {
         'gh',
         [
           'api',
-          `repos/${repository}/actions/workflows/ci-tests-e2e.yaml/runs?branch=main&event=push&status=success&per_page=1`
+          `repos/${repository}/actions/workflows/ci-tests-e2e.yaml/runs?branch=main&event=push&status=success&per_page=1`,
         ],
-        { encoding: 'utf8', timeout: 60_000 }
-      )
+        { encoding: 'utf8', timeout: 60_000 },
+      ),
     )
     const runs = z
       .object({
-        workflow_runs: z.array(z.object({ id: z.number().int().positive() }))
+        workflow_runs: z.array(z.object({ id: z.number().int().positive() })),
       })
       .parse(response)
     const run = runs.workflow_runs.at(0)
@@ -142,20 +142,20 @@ function main() {
               path.join(
                 directory,
                 `playwright-report-${project}`,
-                'report.json'
+                'report.json',
               ),
-              'utf8'
-            )
+              'utf8',
+            ),
           )
           baselines[project] = {
             sourceRun: run.id,
-            millisecondsPerTest: reportTimings(report, project)
+            millisecondsPerTest: reportTimings(report, project),
           }
           console.log(`${project}: loaded timings from main run ${run.id}`)
         } catch (error) {
           console.warn(
             `${project}: prior report unavailable; using equal weights`,
-            error instanceof Error ? error.message : String(error)
+            error instanceof Error ? error.message : String(error),
           )
         }
       }
@@ -165,7 +165,7 @@ function main() {
   } catch (error) {
     console.warn(
       'Prior E2E reports unavailable; projects without timings use equal weights',
-      error instanceof Error ? error.message : String(error)
+      error instanceof Error ? error.message : String(error),
     )
   } finally {
     rmSync(directory, { recursive: true, force: true })
@@ -174,7 +174,7 @@ function main() {
   for (const project of projects) {
     writeFileSync(
       path.join(output, `${project}.json`),
-      JSON.stringify(baselines[project])
+      JSON.stringify(baselines[project]),
     )
   }
 }

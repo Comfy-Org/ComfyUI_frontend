@@ -12,7 +12,7 @@ import { checkCloudCompatibility } from '@/platform/openOnCloud/cloudCompatibili
 import type { ConfirmedWorkspaceModels } from '@/platform/openOnCloud/cloudCompatibilityApi'
 import type {
   CloudWorkflowCheckEvent,
-  CloudWorkflowCheckState
+  CloudWorkflowCheckState,
 } from '@/platform/openOnCloud/cloudWorkflowCheck'
 import { reduceCloudWorkflowCheck } from '@/platform/openOnCloud/cloudWorkflowCheck'
 import { bindLocalOpenOnCloudGrant } from '@/platform/openOnCloud/localOpenOnCloudRollout'
@@ -40,7 +40,7 @@ export const useCloudWorkflowCheckStore = defineStore(
     async function check({
       refreshUploadGrant = false,
       canRequest,
-      signal
+      signal,
     }: {
       refreshUploadGrant?: boolean
       canRequest?: () => boolean
@@ -70,7 +70,7 @@ export const useCloudWorkflowCheckStore = defineStore(
         }
         const result = await checkCloudCompatibility(
           confirmedUploads,
-          controller.signal
+          controller.signal,
         )
         if (controller.signal.aborted) return
         await settle(run, result)
@@ -82,7 +82,7 @@ export const useCloudWorkflowCheckStore = defineStore(
 
     async function settle(
       run: number,
-      result: Awaited<ReturnType<typeof checkCloudCompatibility>>
+      result: Awaited<ReturnType<typeof checkCloudCompatibility>>,
     ) {
       if (result?.kind === 'canOpen' || result?.kind === 'missing') {
         isSwitchedOffOnCloud.value = false
@@ -109,7 +109,7 @@ export const useCloudWorkflowCheckStore = defineStore(
 
     function rememberConfirmedUploads({
       workspaceId,
-      models
+      models,
     }: ConfirmedWorkspaceModels) {
       const existing =
         confirmedUploads?.workspaceId === workspaceId
@@ -118,8 +118,8 @@ export const useCloudWorkflowCheckStore = defineStore(
       const combined = new Map(
         [...existing, ...models].map((model) => [
           JSON.stringify([model.folder, model.name]),
-          model
-        ])
+          model,
+        ]),
       )
       confirmedUploads = { workspaceId, models: [...combined.values()] }
     }
@@ -137,18 +137,19 @@ export const useCloudWorkflowCheckStore = defineStore(
     const workflowStore = useWorkflowStore()
     useEventListener(api, 'graphChanged', invalidateWorkflow)
     watch(() => workflowStore.activeWorkflow, invalidateWorkflow, {
-      flush: 'sync'
+      flush: 'sync',
     })
 
     watch(
       [
         isLoggedIn,
         () => resolvedUserInfo.value?.id,
-        () => workspaces.activeWorkspaceId ?? desktopHostUser.value?.workspaceId
+        () =>
+          workspaces.activeWorkspaceId ?? desktopHostUser.value?.workspaceId,
       ],
       (
         [signedIn, userId, workspaceId],
-        [wasSignedIn, previousUser, previousWorkspace]
+        [wasSignedIn, previousUser, previousWorkspace],
       ) => {
         const identityChanged =
           signedIn !== wasSignedIn || userId !== previousUser
@@ -170,14 +171,14 @@ export const useCloudWorkflowCheckStore = defineStore(
 
         if (!initializingWorkspaceForCheck) invalidate()
       },
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
     watch(
       () => flags.openOnCloudModelUploadEnabled,
       () => {
         if (!activeCheck?.refreshingGrant) invalidate()
       },
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
 
     return {
@@ -186,7 +187,7 @@ export const useCloudWorkflowCheckStore = defineStore(
       check,
       invalidate,
       bindWorkflowRevision,
-      rememberConfirmedUploads
+      rememberConfirmedUploads,
     }
-  }
+  },
 )

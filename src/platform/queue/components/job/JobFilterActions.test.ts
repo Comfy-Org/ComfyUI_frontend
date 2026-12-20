@@ -11,8 +11,8 @@ const trackFeatureUsed = vi.hoisted(() => vi.fn())
 vi.mock(import('@/platform/surveys/useSurveyFeatureTracking'), () => ({
   useSurveyFeatureTracking: () => ({
     trackFeatureUsed,
-    useCount: computed(() => 0)
-  })
+    useCount: computed(() => 0),
+  }),
 }))
 
 const i18n = createI18n({
@@ -30,17 +30,17 @@ const i18n = createI18n({
           sortBy: 'Sort by',
           showAssetsPanel: 'Show assets panel',
           showAssets: 'Show assets',
-          searchJobs: 'Search jobs'
-        }
+          searchJobs: 'Search jobs',
+        },
       },
       queue: {
         jobList: {
           sortMostRecent: 'Most recent',
-          sortTotalGenerationTime: 'Generation time'
-        }
-      }
-    }
-  }
+          sortTotalGenerationTime: 'Generation time',
+        },
+      },
+    },
+  },
 })
 
 describe('JobFilterActions', () => {
@@ -50,12 +50,12 @@ describe('JobFilterActions', () => {
       props: {
         selectedWorkflowFilter: 'all',
         selectedSortMode: 'mostRecent',
-        showSearch: true
-      }
+        showSearch: true,
+      },
     })
 
     expect(
-      screen.getByRole('combobox', { name: 'Search jobs' })
+      screen.getByRole('combobox', { name: 'Search jobs' }),
     ).toBeInTheDocument()
   })
 
@@ -63,17 +63,17 @@ describe('JobFilterActions', () => {
     const user = userEvent.setup()
     render(JobFilterActions, {
       global: {
-        plugins: [i18n]
+        plugins: [i18n],
       },
       props: {
         selectedWorkflowFilter: 'all',
-        selectedSortMode: 'mostRecent'
-      }
+        selectedSortMode: 'mostRecent',
+      },
     })
 
     await user.click(screen.getByRole('button', { name: 'Filter jobs' }))
     await user.click(
-      screen.getByRole('menuitemradio', { name: 'All workflows' })
+      screen.getByRole('menuitemradio', { name: 'All workflows' }),
     )
 
     expect(trackFeatureUsed).toHaveBeenCalledOnce()

@@ -20,11 +20,11 @@ import LinearPreview from './LinearPreview.vue'
 import type { OutputSelection } from './linearModeTypes'
 
 const outputHistoryState = vi.hoisted(() => ({
-  isWorkflowActive: false
+  isWorkflowActive: false,
 }))
 
 const spies = vi.hoisted(() => ({
-  cancelActiveWorkflowJobs: vi.fn()
+  cancelActiveWorkflowJobs: vi.fn(),
 }))
 
 vi.mock(import('@/composables/useAppMode'))
@@ -37,16 +37,16 @@ vi.mock<unknown>(
       useOutputHistory: () => ({
         allOutputs: () => [],
         isWorkflowActive: computed(() => outputHistoryState.isWorkflowActive),
-        cancelActiveWorkflowJobs: spies.cancelActiveWorkflowJobs
-      })
+        cancelActiveWorkflowJobs: spies.cancelActiveWorkflowJobs,
+      }),
     }
-  }
+  },
 )
 
 vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
 
 vi.mock(import('@/platform/workflow/utils/workflowExtractionUtil'), () => ({
-  extractWorkflowFromAsset: vi.fn()
+  extractWorkflowFromAsset: vi.fn(),
 }))
 
 vi.mock(import('@/scripts/app'))
@@ -59,35 +59,35 @@ const i18n = createI18n({
       g: {
         delete: 'Delete',
         download: 'Download',
-        moreOptions: 'More Options'
+        moreOptions: 'More Options',
       },
       linearMode: {
         rerun: 'Rerun',
         reuseParameters: 'Reuse Parameters',
         cancelThisRun: 'Cancel this run',
-        downloadAll: 'Download all'
-      }
-    }
-  }
+        downloadAll: 'Download all',
+      },
+    },
+  },
 })
 
 function renderPreview(
   props: { mobile?: boolean } = {},
-  emitSelection?: OutputSelection
+  emitSelection?: OutputSelection,
 ) {
   // happy-dom focuses Reka's non-focusable wrapper: https://github.com/unovue/reka-ui/issues/2803
   const preventAutofocus = (event: Event) => event.preventDefault()
   document.addEventListener(
     'focusScope.autoFocusOnMount',
     preventAutofocus,
-    true
+    true,
   )
   onTestFinished(() =>
     document.removeEventListener(
       'focusScope.autoFocusOnMount',
       preventAutofocus,
-      true
-    )
+      true,
+    ),
   )
   const user = userEvent.setup()
   const outputHistoryStub = emitSelection
@@ -96,10 +96,10 @@ function renderPreview(
         mounted() {
           this.$emit('update-selection', emitSelection)
         },
-        template: '<div data-testid="output-history" />'
+        template: '<div data-testid="output-history" />',
       })
     : {
-        template: '<div data-testid="output-history" />'
+        template: '<div data-testid="output-history" />',
       }
   const result = render(LinearPreview, {
     props,
@@ -111,9 +111,9 @@ function renderPreview(
         LinearWelcome: { template: '<div data-testid="linear-welcome" />' },
         LinearArrange: { template: '<div data-testid="linear-arrange" />' },
         MediaOutputPreview: true,
-        OutputHistory: outputHistoryStub
-      }
-    }
+        OutputHistory: outputHistoryStub,
+      },
+    },
   })
   return { ...result, user }
 }
@@ -164,7 +164,7 @@ describe('LinearPreview', () => {
   it('hides cancel, rerun, and delete actions for a viewer in a non-default project', async () => {
     try {
       vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-        listProjectsByRole.viewer
+        listProjectsByRole.viewer,
       )
       const store = useProjectsStore()
       await store.load()
@@ -178,7 +178,7 @@ describe('LinearPreview', () => {
       const asset = fromPartial<AssetItem>({
         id: 'a1',
         name: 'out.png',
-        tags: []
+        tags: [],
       })
       renderPreview({}, { asset, canShowPreview: true })
       expect(await screen.findByText('Reuse Parameters')).toBeInTheDocument()
@@ -195,31 +195,31 @@ describe('LinearPreview', () => {
       listProjectsByRole.editor,
       'proj-default',
       undefined,
-      false
+      false,
     ],
     [
       'projects on with can_delete true',
       listProjectsByRole.editor,
       'proj-studio',
       true,
-      true
+      true,
     ],
     [
       'projects on with can_delete false',
       listProjectsByRole.editor,
       'proj-studio',
       false,
-      false
+      false,
     ],
     [
       'projects on with project admin and can_delete false',
       listProjectsByRole.projectAdmin,
       'proj-studio',
       false,
-      false
+      false,
     ],
     ['projects off with can_delete absent', null, null, undefined, true],
-    ['projects off with can_delete false', null, null, false, true]
+    ['projects off with can_delete false', null, null, false, true],
   ] as const)(
     'gates selected asset Delete menu by job can_delete for %s',
     async ([, response, projectId, canDelete, expected]) => {
@@ -238,8 +238,8 @@ describe('LinearPreview', () => {
           user_metadata: {
             jobId: 'job-1',
             subfolder: '',
-            ...(typeof canDelete === 'boolean' && { can_delete: canDelete })
-          }
+            ...(typeof canDelete === 'boolean' && { can_delete: canDelete }),
+          },
         })
         renderPreview({}, { asset, canShowPreview: true })
         await screen.findByText('Reuse Parameters')
@@ -248,19 +248,19 @@ describe('LinearPreview', () => {
       } finally {
         setSelectedProjectId(undefined)
       }
-    }
+    },
   )
 
   it('shows the selected asset actions and latent image when a selection is made', async () => {
     const asset = fromPartial<AssetItem>({
       id: 'a1',
       name: 'out.png',
-      tags: []
+      tags: [],
     })
     const selection: OutputSelection = {
       asset,
       canShowPreview: true,
-      latentPreviewUrl: 'blob:preview'
+      latentPreviewUrl: 'blob:preview',
     }
 
     renderPreview({}, selection)
@@ -271,7 +271,7 @@ describe('LinearPreview', () => {
       .setup()
       .click(screen.getByRole('button', { name: 'More Options' }))
     expect(
-      await screen.findByRole('menuitem', { name: 'Delete' })
+      await screen.findByRole('menuitem', { name: 'Delete' }),
     ).toBeInTheDocument()
     expect(screen.getByText('Rerun')).toBeInTheDocument()
     expect(screen.getByText('Reuse Parameters')).toBeInTheDocument()
@@ -280,36 +280,36 @@ describe('LinearPreview', () => {
   it.for([
     {
       name: 'loads a different workflow as a user activation on Reuse Parameters',
-      workflowId: 'other-workflow-id'
+      workflowId: 'other-workflow-id',
     },
     {
       name: 'loads the matching workflow as a user activation when no change tracker exists',
-      workflowId: 'current-workflow-id'
-    }
+      workflowId: 'current-workflow-id',
+    },
   ])('$name', async ({ workflowId }) => {
     app.rootGraph.id = 'current-workflow-id'
     const workflow = fromPartial<ComfyWorkflowJSON>({ id: workflowId })
     vi.mocked(extractWorkflowFromAsset).mockResolvedValue({
       workflow,
-      filename: 'out.json'
+      filename: 'out.json',
     })
     const asset = fromPartial<AssetItem>({
       id: 'a1',
       name: 'out.png',
-      tags: []
+      tags: [],
     })
     const selection: OutputSelection = {
       asset,
-      canShowPreview: true
+      canShowPreview: true,
     }
 
     const { user } = renderPreview({}, selection)
     await user.click(
-      await screen.findByRole('button', { name: 'Reuse Parameters' })
+      await screen.findByRole('button', { name: 'Reuse Parameters' }),
     )
 
     expect(app.loadGraphData).toHaveBeenCalledWith(workflow, true, true, null, {
-      initiator: 'user'
+      initiator: 'user',
     })
   })
 })

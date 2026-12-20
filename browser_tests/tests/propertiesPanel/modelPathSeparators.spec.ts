@@ -7,16 +7,16 @@ test.describe(
   { tag: ['@ui', '@widget'] },
   () => {
     test.use({
-      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true }
+      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
     })
 
     test('opens a forward-slash path on a backslash server without a missing-model warning', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('default', {
         nodes: {
-          4: { widgets_values: ['studio/portrait.safetensors'] }
-        }
+          4: { widgets_values: ['studio/portrait.safetensors'] },
+        },
       })
       const widget = await (
         await comfyPage.nodeOps.getNodeRefById(4)
@@ -29,22 +29,22 @@ test.describe(
         .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
         .toBe(true)
       await expect(
-        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
       ).toBeHidden()
     })
 
     test('still warns about a model the server does not list', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('default', {
         nodes: {
-          4: { widgets_values: ['studio/landscape.safetensors'] }
-        }
+          4: { widgets_values: ['studio/landscape.safetensors'] },
+        },
       })
 
       await expect(
-        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
       ).toBeVisible()
     })
-  }
+  },
 )

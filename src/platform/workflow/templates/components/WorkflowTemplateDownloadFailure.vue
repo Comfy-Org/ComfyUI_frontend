@@ -21,7 +21,7 @@ const { t } = useI18n()
 const agent = inject(TemplateDownloadAgentKey, null)
 
 const offersAgent = computed(
-  () => state.reason === 'error' && (agent?.canAsk.value ?? false)
+  () => state.reason === 'error' && (agent?.canAsk.value ?? false),
 )
 
 const menuItems = computed<MenuItem[]>(() => [
@@ -30,8 +30,8 @@ const menuItems = computed<MenuItem[]>(() => [
     label: t('templateWorkflows.detail.askAgentAboutFailure'),
     icon: 'icon-[lucide--astroid]',
     command: () =>
-      agent?.ask([{ id: rowId, name: rowName, reason: state.reason }])
-  }
+      agent?.ask([{ id: rowId, name: rowName, reason: state.reason }]),
+  },
 ])
 
 function named(key: string): string {

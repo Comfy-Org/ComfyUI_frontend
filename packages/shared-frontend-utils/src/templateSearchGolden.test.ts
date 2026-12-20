@@ -12,8 +12,8 @@ const english: IndexCategory[] = [
     title: 'Product & Ads',
     isEssential: true,
     templates: [
-      { name: 'ads', title: 'Ads', models: ['Flux'], tags: ['Image'] }
-    ]
+      { name: 'ads', title: 'Ads', models: ['Flux'], tags: ['Image'] },
+    ],
   },
   {
     moduleName: 'default',
@@ -26,9 +26,9 @@ const english: IndexCategory[] = [
         title: 'Gemini edit',
         models: ['Gemini'],
         tags: ['Image Edit'],
-        openSource: false
-      }
-    ]
+        openSource: false,
+      },
+    ],
   },
   {
     moduleName: 'default',
@@ -40,10 +40,10 @@ const english: IndexCategory[] = [
         name: 'local_only',
         title: 'Local',
         models: ['Wan'],
-        includeOnDistributions: ['local']
-      }
-    ]
-  }
+        includeOnDistributions: ['local'],
+      },
+    ],
+  },
 ]
 
 const japanese: IndexCategory[] = english.map((category) => ({
@@ -51,8 +51,8 @@ const japanese: IndexCategory[] = english.map((category) => ({
   title: `${category.title} (ja)`,
   templates: category.templates.map((template) => ({
     ...template,
-    title: `${template.title} (ja)`
-  }))
+    title: `${template.title} (ja)`,
+  })),
 }))
 
 const corpus = buildCorpus(english, english)
@@ -64,7 +64,7 @@ function query(changes: Partial<GoldenQuery>): GoldenQuery {
     tag: [],
     runs_on: [],
     sort: 'default',
-    ...changes
+    ...changes,
   }
 }
 
@@ -74,7 +74,7 @@ describe('buildCorpus', () => {
     expect(first).toMatchObject({
       title: 'Ads (ja)',
       category: 'Product & Ads',
-      categoryGroup: 'Applied'
+      categoryGroup: 'Applied',
     })
   })
 
@@ -85,9 +85,9 @@ describe('buildCorpus', () => {
       file: japanese.map((category, index) =>
         index === 1
           ? { ...category, templates: category.templates.slice(1) }
-          : category
-      )
-    }
+          : category,
+      ),
+    },
   ])('refuses a locale file with $name', ({ file }) => {
     expect(() => buildCorpus(english, file)).toThrow(/differs|has/)
   })
@@ -96,7 +96,7 @@ describe('buildCorpus', () => {
     const reordered = japanese.map((category, index) =>
       index === 1
         ? { ...category, templates: [...category.templates].reverse() }
-        : category
+        : category,
     )
     expect(() => buildCorpus(english, reordered)).toThrow(/order differs/)
   })
@@ -110,7 +110,7 @@ describe('sidebarKeys', () => {
       'basics-product-&-ads',
       'foundation-image',
       'foundation-video',
-      'partner-nodes'
+      'partner-nodes',
     ])
   })
 })
@@ -121,7 +121,7 @@ describe('goldenAnswer', () => {
       'ads',
       'flux',
       'gemini',
-      'wan'
+      'wan',
     ])
   })
 
@@ -130,18 +130,18 @@ describe('goldenAnswer', () => {
       corpus,
       english,
       query({ model: ['Flux'], tag: ['Image'] }),
-      NOW
+      NOW,
     )
     expect(names).toEqual(['ads', 'flux'])
     expect(facets.models).toEqual([
       { value: 'Flux', count: 2 },
       { value: 'Gemini', count: 0 },
-      { value: 'Wan', count: 0 }
+      { value: 'Wan', count: 0 },
     ])
     expect(facets.tags).toEqual([
       { value: 'Image', count: 2 },
       { value: 'Image Edit', count: 0 },
-      { value: 'Video', count: 0 }
+      { value: 'Video', count: 0 },
     ])
     expect(facets.categories).toEqual([
       { key: 'all', count: 2 },
@@ -149,11 +149,11 @@ describe('goldenAnswer', () => {
       { key: 'basics-product-&-ads', count: 1 },
       { key: 'foundation-image', count: 1 },
       { key: 'foundation-video', count: 1 },
-      { key: 'partner-nodes', count: 1 }
+      { key: 'partner-nodes', count: 1 },
     ])
     expect(facets.runs_on).toEqual([
       { value: 'ComfyUI', count: 2 },
-      { value: 'External or Remote API', count: 0 }
+      { value: 'External or Remote API', count: 0 },
     ])
   })
 
@@ -163,8 +163,8 @@ describe('goldenAnswer', () => {
         corpus,
         english,
         query({ category: 'foundation-video', model: ['Flux'] }),
-        NOW
-      ).names
+        NOW,
+      ).names,
     ).toEqual(['wan'])
   })
 })

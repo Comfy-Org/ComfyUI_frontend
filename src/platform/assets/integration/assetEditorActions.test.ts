@@ -9,7 +9,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { app } from '@/scripts/app'
 import {
   createMockChangeTracker,
-  createMockLoadedWorkflow
+  createMockLoadedWorkflow,
 } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@/scripts/app'))
@@ -21,7 +21,7 @@ function createAsset(name: string): AssetItem {
     name,
     size: 1024,
     created_at: '2025-01-01T00:00:00Z',
-    tags: ['output']
+    tags: ['output'],
   })
 }
 
@@ -50,7 +50,7 @@ function undoCapture() {
 function expectFileUnchanged({
   node,
   widget,
-  callback
+  callback,
 }: ReturnType<typeof createNodeWithFileWidget>) {
   expect(widget.value).toBe('previous.png')
   expect(callback).not.toHaveBeenCalled()
@@ -66,18 +66,18 @@ describe('loadAssetIntoSelectedNode', () => {
   it('sets the file on the single selected loader, then records an undo step', () => {
     const { node, widget, callback } = createNodeWithFileWidget(
       'LoadImage',
-      'image'
+      'image',
     )
     const fileAtUndoCapture = vi.fn()
     useWorkflowStore().activeWorkflow = createMockLoadedWorkflow({
       changeTracker: createMockChangeTracker({
-        captureCanvasState: () => fileAtUndoCapture(widget.value)
-      })
+        captureCanvasState: () => fileAtUndoCapture(widget.value),
+      }),
     })
     app.canvas.selectedItems.add(node)
 
     const result = useAssetEditorActions().loadAssetIntoSelectedNode(
-      createAsset('photo.png')
+      createAsset('photo.png'),
     )
 
     expect(result).toEqual({ kind: 'success', nodeType: 'LoadImage' })
@@ -87,10 +87,10 @@ describe('loadAssetIntoSelectedNode', () => {
       'image',
       'photo.png [output]',
       'previous.png',
-      widget
+      widget,
     )
     expect(fileAtUndoCapture).toHaveBeenCalledExactlyOnceWith(
-      'photo.png [output]'
+      'photo.png [output]',
     )
   })
 
@@ -99,14 +99,14 @@ describe('loadAssetIntoSelectedNode', () => {
       filename: 'clip.mp4',
       nodeType: 'LoadVideo',
       widgetName: 'file',
-      expected: 'clip.mp4 [output]'
+      expected: 'clip.mp4 [output]',
     },
     {
       filename: 'song.mp3',
       nodeType: 'LoadAudio',
       widgetName: 'audio',
-      expected: 'song.mp3 [output]'
-    }
+      expected: 'song.mp3 [output]',
+    },
   ])(
     'sets $filename on the $widgetName widget of a selected $nodeType node',
     ({ filename, nodeType, widgetName, expected }) => {
@@ -114,12 +114,12 @@ describe('loadAssetIntoSelectedNode', () => {
       app.canvas.selectedItems.add(node)
 
       const result = useAssetEditorActions().loadAssetIntoSelectedNode(
-        createAsset(filename)
+        createAsset(filename),
       )
 
       expect(result).toEqual({ kind: 'success', nodeType })
       expect(widget.value).toBe(expected)
-    }
+    },
   )
 
   it.for([
@@ -127,24 +127,24 @@ describe('loadAssetIntoSelectedNode', () => {
       listener: 'widget callback',
       failWith: (
         { callback }: ReturnType<typeof createNodeWithFileWidget>,
-        failure: Error
+        failure: Error,
       ) => {
         callback.mockImplementation(() => {
           throw failure
         })
-      }
+      },
     },
     {
       listener: 'onWidgetChanged handler',
       failWith: (
         { node }: ReturnType<typeof createNodeWithFileWidget>,
-        failure: Error
+        failure: Error,
       ) => {
         node.onWidgetChanged = () => {
           throw failure
         }
-      }
-    }
+      },
+    },
   ])(
     'keeps the file, the undo step and the success result when the $listener throws',
     ({ failWith }) => {
@@ -154,7 +154,7 @@ describe('loadAssetIntoSelectedNode', () => {
       app.canvas.selectedItems.add(loader.node)
 
       const result = useAssetEditorActions().loadAssetIntoSelectedNode(
-        createAsset('photo.png')
+        createAsset('photo.png'),
       )
 
       expect(result).toEqual({ kind: 'success', nodeType: 'LoadImage' })
@@ -162,9 +162,9 @@ describe('loadAssetIntoSelectedNode', () => {
       expect(undoCapture()).toHaveBeenCalledOnce()
       expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
         surface: 'assets',
-        errorType: 'error_notifying_loader_file_change'
+        errorType: 'error_notifying_loader_file_change',
       })
-    }
+    },
   )
 
   it('reports an unsupported asset when no loader handles the file type', () => {
@@ -172,7 +172,7 @@ describe('loadAssetIntoSelectedNode', () => {
     app.canvas.selectedItems.add(loader.node)
 
     const result = useAssetEditorActions().loadAssetIntoSelectedNode(
-      createAsset('notes.xyz')
+      createAsset('notes.xyz'),
     )
 
     expect(result).toEqual({ kind: 'unsupported' })
@@ -183,7 +183,7 @@ describe('loadAssetIntoSelectedNode', () => {
     const loader = createNodeWithFileWidget('LoadImage', 'image')
 
     const result = useAssetEditorActions().loadAssetIntoSelectedNode(
-      createAsset('photo.png')
+      createAsset('photo.png'),
     )
 
     expect(result).toEqual({ kind: 'noTarget', nodeType: 'LoadImage' })
@@ -195,7 +195,7 @@ describe('loadAssetIntoSelectedNode', () => {
     app.canvas.selectedItems.add(sampler.node)
 
     const result = useAssetEditorActions().loadAssetIntoSelectedNode(
-      createAsset('photo.png')
+      createAsset('photo.png'),
     )
 
     expect(result).toEqual({ kind: 'noTarget', nodeType: 'LoadImage' })
@@ -208,7 +208,7 @@ describe('loadAssetIntoSelectedNode', () => {
     app.canvas.selectedItems.add(new LGraphNode('KSampler', 'KSampler'))
 
     const result = useAssetEditorActions().loadAssetIntoSelectedNode(
-      createAsset('photo.png')
+      createAsset('photo.png'),
     )
 
     expect(result).toEqual({ kind: 'noTarget', nodeType: 'LoadImage' })
@@ -223,7 +223,7 @@ describe('loadAssetIntoSelectedNode', () => {
     app.canvas.selectedItems.add(linkedLoader.node)
 
     const result = useAssetEditorActions().loadAssetIntoSelectedNode(
-      createAsset('photo.png')
+      createAsset('photo.png'),
     )
 
     expect(result).toEqual({ kind: 'noTarget', nodeType: 'LoadImage' })
@@ -237,7 +237,7 @@ describe('loadAssetIntoSelectedNode', () => {
     app.canvas.selectedItems.add(loader.node)
 
     const result = useAssetEditorActions().loadAssetIntoSelectedNode(
-      createAsset('photo.png')
+      createAsset('photo.png'),
     )
 
     expect(result).toEqual({ kind: 'noTarget', nodeType: 'LoadImage' })
@@ -249,7 +249,7 @@ describe('loadAssetIntoSelectedNode', () => {
     app.canvas.selectedItems.add(loader.node)
 
     const result = useAssetEditorActions().loadAssetIntoSelectedNode(
-      createAsset('photo.png')
+      createAsset('photo.png'),
     )
 
     expect(result).toEqual({ kind: 'noTarget', nodeType: 'LoadImage' })
@@ -258,7 +258,7 @@ describe('loadAssetIntoSelectedNode', () => {
 
   it.for([
     { mode: 'read-only', read_only: true, selectOnly: false },
-    { mode: 'select-only', read_only: false, selectOnly: true }
+    { mode: 'select-only', read_only: false, selectOnly: true },
   ])(
     'finds no target when the canvas is $mode',
     ({ read_only, selectOnly }) => {
@@ -268,26 +268,26 @@ describe('loadAssetIntoSelectedNode', () => {
       app.canvas.selectOnly = selectOnly
 
       const result = useAssetEditorActions().loadAssetIntoSelectedNode(
-        createAsset('photo.png')
+        createAsset('photo.png'),
       )
 
       expect(result).toEqual({ kind: 'noTarget', nodeType: 'LoadImage' })
       expectFileUnchanged(loader)
-    }
+    },
   )
 })
 
 describe('findSelectedLoader', () => {
   it('returns nothing when two eligible loaders are selected', () => {
     app.canvas.selectedItems.add(
-      createNodeWithFileWidget('LoadImage', 'image').node
+      createNodeWithFileWidget('LoadImage', 'image').node,
     )
     app.canvas.selectedItems.add(
-      createNodeWithFileWidget('LoadImage', 'image').node
+      createNodeWithFileWidget('LoadImage', 'image').node,
     )
 
     expect(
-      useAssetEditorActions().findSelectedLoader(createAsset('photo.png'))
+      useAssetEditorActions().findSelectedLoader(createAsset('photo.png')),
     ).toBeUndefined()
   })
 })

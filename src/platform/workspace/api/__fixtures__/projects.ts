@@ -7,7 +7,7 @@ import type {
   ProjectMember,
   ProjectPermissions,
   ProjectQuota,
-  ProjectRole
+  ProjectRole,
 } from '@comfyorg/ingest-types'
 
 import { projectRoles } from '@/platform/workspace/api/projectRoles'
@@ -24,7 +24,7 @@ const viewerPermissions = {
   'project.members': 'read',
   'project.queue': 'read_own',
   'project.usage': 'read_own',
-  'project.workflow': 'read'
+  'project.workflow': 'read',
 } as const satisfies ProjectPermissions
 
 const editorPermissions = {
@@ -34,7 +34,7 @@ const editorPermissions = {
   'project.members': 'read',
   'project.queue': 'write_own',
   'project.usage': 'read_own',
-  'project.workflow': 'write'
+  'project.workflow': 'write',
 } as const satisfies ProjectPermissions
 
 const runnerPermissions = {
@@ -43,12 +43,12 @@ const runnerPermissions = {
   'project.members': 'read',
   'project.queue': 'write_own',
   'project.usage': 'read_own',
-  'project.workflow': 'read'
+  'project.workflow': 'read',
 } as const satisfies ProjectPermissions
 
 const builderPermissions = {
   ...runnerPermissions,
-  'project.workflow': 'write'
+  'project.workflow': 'write',
 } as const satisfies ProjectPermissions
 
 const adminPermissions = {
@@ -58,14 +58,14 @@ const adminPermissions = {
   'project.members': 'write',
   'project.queue': 'write_all',
   'project.usage': 'read_all',
-  'project.workflow': 'write'
+  'project.workflow': 'write',
 } as const satisfies ProjectPermissions
 
 function project(
   id: string,
   name: string,
   permissions: ProjectPermissions,
-  extras: Partial<Project> = {}
+  extras: Partial<Project> = {},
 ): Project {
   const editable =
     extras.writable !== false &&
@@ -85,17 +85,17 @@ function project(
     capabilities: {
       can_edit: editable,
       can_change_run_on:
-        editable && permissions['project.deployments'] === 'write'
+        editable && permissions['project.deployments'] === 'write',
     },
     ...(extras.is_default ? {} : { member_count: 3 }),
-    ...extras
+    ...extras,
   }
 }
 
 function member(
   userId: string,
   name: string,
-  role: ProjectRole
+  role: ProjectRole,
 ): ProjectMember {
   return {
     user_id: userId,
@@ -103,21 +103,21 @@ function member(
     email: `${userId}@example.com`,
     role,
     create_time: NOW,
-    capabilities: { can_change_role: true, can_remove: true }
+    capabilities: { can_change_role: true, can_remove: true },
   }
 }
 
 const quotaUnderLimit: ProjectQuota = {
   active: 1,
   max_active: 25,
-  can_create: true
+  can_create: true,
 }
 
 const quotaAtLimit: ProjectQuota = {
   active: 25,
   max_active: 25,
   can_create: false,
-  denied_reasons: { can_create: 'limit_reached' }
+  denied_reasons: { can_create: 'limit_reached' },
 }
 
 function defaultProject(extras: Partial<Project> = {}): Project {
@@ -131,40 +131,40 @@ function defaultProject(extras: Partial<Project> = {}): Project {
       'project.members': 'read',
       'project.queue': 'write_own',
       'project.usage': 'read_own',
-      'project.workflow': 'write_own'
+      'project.workflow': 'write_own',
     },
-    { is_default: true, ...extras }
+    { is_default: true, ...extras },
   )
 }
 
 const projectAsViewer = project('proj-studio', 'Studio', viewerPermissions, {
-  my_role: projectRoles.viewer
+  my_role: projectRoles.viewer,
 })
 
 const projectAsEditor = project('proj-studio', 'Studio', editorPermissions, {
-  my_role: projectRoles.editor
+  my_role: projectRoles.editor,
 })
 
 const projectAsRunner = project('proj-studio', 'Studio', runnerPermissions, {
   my_role: projectRoles.viewer,
-  can_cancel_runs: false
+  can_cancel_runs: false,
 })
 
 const projectAsBuilder = project('proj-studio', 'Studio', builderPermissions, {
-  my_role: projectRoles.editor
+  my_role: projectRoles.editor,
 })
 
 const projectAsProjectAdmin = project(
   'proj-studio',
   'Studio',
   adminPermissions,
-  { my_role: projectRoles.admin }
+  { my_role: projectRoles.admin },
 )
 
 const projectAsWorkspaceAdmin = project(
   'proj-studio',
   'Studio',
-  adminPermissions
+  adminPermissions,
 )
 
 export const projectAsOwner = project('proj-studio', 'Studio', adminPermissions)
@@ -176,36 +176,36 @@ const frozenAdminPermissions = {
   'project.members': 'read',
   'project.queue': 'read_all',
   'project.usage': 'read_all',
-  'project.workflow': 'read'
+  'project.workflow': 'read',
 } as const satisfies ProjectPermissions
 
 export const frozenProject = project(
   'proj-frozen',
   'Archived campaign',
   frozenAdminPermissions,
-  { writable: false, my_role: projectRoles.admin }
+  { writable: false, my_role: projectRoles.admin },
 )
 
 export const projectMembers: ListProjectMembersResponse = {
   members: [
     member('user-runner', 'Rina Runner', projectRoles.viewer),
     member('user-builder', 'Bea Builder', projectRoles.editor),
-    member('user-project-admin', 'Pat Admin', projectRoles.admin)
+    member('user-project-admin', 'Pat Admin', projectRoles.admin),
   ],
   workspace_access: [
     {
       user_id: 'user-owner',
       name: 'Olive Owner',
       email: 'user-owner@example.com',
-      access: 'workspace_owner'
+      access: 'workspace_owner',
     },
     {
       user_id: 'user-workspace-admin',
       name: 'Wes Admin',
       email: 'user-workspace-admin@example.com',
-      access: 'workspace_admin'
-    }
-  ]
+      access: 'workspace_admin',
+    },
+  ],
 }
 
 export const projectMemberCandidates: ListProjectMemberCandidatesResponse = {
@@ -214,29 +214,29 @@ export const projectMemberCandidates: ListProjectMemberCandidatesResponse = {
       user_id: 'user-member',
       name: 'Ada Member',
       email: 'ada@example.com',
-      roles: [projectRoles.viewer, projectRoles.editor, projectRoles.admin]
+      roles: [projectRoles.viewer, projectRoles.editor, projectRoles.admin],
     },
     {
       user_id: 'user-workspace-admin',
       name: 'Wes Admin',
       email: 'user-workspace-admin@example.com',
       roles: [projectRoles.viewer, projectRoles.editor, projectRoles.admin],
-      workspace_access: 'workspace_admin'
-    }
-  ]
+      workspace_access: 'workspace_admin',
+    },
+  ],
 }
 
 const quotaMemberCannotCreate: ProjectQuota = {
   ...quotaUnderLimit,
   can_create: false,
-  denied_reasons: { can_create: 'permission_denied' }
+  denied_reasons: { can_create: 'permission_denied' },
 }
 
 function listFor(viewed: Project, quota: ProjectQuota): ListProjectsResponse {
   return {
     projects: [defaultProject(), viewed],
     projects_in_use: true,
-    quota
+    quota,
   }
 }
 
@@ -247,13 +247,13 @@ export const listProjectsByRole = {
   builder: listFor(projectAsBuilder, quotaMemberCannotCreate),
   projectAdmin: listFor(projectAsProjectAdmin, quotaMemberCannotCreate),
   workspaceAdmin: listFor(projectAsWorkspaceAdmin, quotaUnderLimit),
-  owner: listFor(projectAsOwner, quotaUnderLimit)
+  owner: listFor(projectAsOwner, quotaUnderLimit),
 } as const
 
 export const listProjectsAtLimit: ListProjectsResponse = {
   projects: [defaultProject(), projectAsOwner, frozenProject],
   projects_in_use: true,
-  quota: quotaAtLimit
+  quota: quotaAtLimit,
 }
 
 export const workspaceMember: Member = {
@@ -263,10 +263,10 @@ export const workspaceMember: Member = {
   role: 'member',
   is_original_owner: false,
   joined_at: NOW,
-  workspace_admin: false
+  workspace_admin: false,
 }
 
 export const workspaceAdminMember: Member = {
   ...workspaceMember,
-  workspace_admin: true
+  workspace_admin: true,
 }

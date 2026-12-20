@@ -13,7 +13,7 @@ function setNodeMode(node: LGraphNode, mode: LGraphEventMode) {
 const MODE_MENU_ITEMS = [
   { content: 'Set Group Nodes to Always', mode: LGraphEventMode.ALWAYS },
   { content: 'Set Group Nodes to Never', mode: LGraphEventMode.NEVER },
-  { content: 'Bypass Group Nodes', mode: LGraphEventMode.BYPASS }
+  { content: 'Bypass Group Nodes', mode: LGraphEventMode.BYPASS },
 ] as const
 
 function addNodesToGroup(group: LGraphGroup, items: Iterable<Positionable>) {
@@ -31,7 +31,7 @@ export const groupOptionsExtension: ComfyExtension = {
 
     const group = graph.getGroupOnPos(
       canvas.graph_mouse[0],
-      canvas.graph_mouse[1]
+      canvas.graph_mouse[1],
     )
 
     if (!group) {
@@ -45,7 +45,7 @@ export const groupOptionsExtension: ComfyExtension = {
             graph.change()
 
             group.recomputeInsideNodes()
-          }
+          },
         })
       }
 
@@ -62,7 +62,7 @@ export const groupOptionsExtension: ComfyExtension = {
       callback: () => {
         addNodesToGroup(group, canvas.selectedItems)
         graph.change()
-      }
+      },
     })
 
     // No nodes in group, return default options
@@ -83,11 +83,11 @@ export const groupOptionsExtension: ComfyExtension = {
       callback: () => {
         group.recomputeInsideNodes()
         const padding = useSettingStore().get(
-          'Comfy.GroupSelectedNodes.Padding'
+          'Comfy.GroupSelectedNodes.Padding',
         )
         group.resizeTo(group.children, padding)
         graph.change()
-      }
+      },
     })
 
     items.push({
@@ -96,7 +96,7 @@ export const groupOptionsExtension: ComfyExtension = {
         canvas.selectNodes(nodesInGroup)
         graph.change()
         canvas.canvas.focus()
-      }
+      },
     })
 
     for (const { content, mode } of MODE_MENU_ITEMS) {
@@ -108,10 +108,10 @@ export const groupOptionsExtension: ComfyExtension = {
           for (const node of nodesInGroup) {
             setNodeMode(node, mode)
           }
-        }
+        },
       })
     }
 
     return items
-  }
+  },
 }

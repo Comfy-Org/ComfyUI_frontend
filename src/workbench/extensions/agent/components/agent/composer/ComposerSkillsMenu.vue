@@ -7,7 +7,7 @@ import MenuContent from '@comfyorg/design-system/menu/MenuContent'
 import { cn } from '@comfyorg/tailwind-utils'
 import type {
   BuiltinSkillCatalogStatus,
-  SkillCatalogStatus
+  SkillCatalogStatus,
 } from '@/platform/skills/composables/useSkillCatalogStatus'
 import type { SkillReferenceMetadata } from '@/workbench/extensions/agent/types/skillReference'
 import ComposerSkillsMenuBody from './ComposerSkillsMenuBody.vue'
@@ -18,7 +18,7 @@ const {
   statusMessage,
   comfySkills = [],
   comfyStatus,
-  comfyStatusMessage
+  comfyStatusMessage,
 } = defineProps<{
   skills: SkillReferenceMetadata[]
   status?: SkillCatalogStatus

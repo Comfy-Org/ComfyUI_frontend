@@ -46,20 +46,20 @@ describe('LGraphNode.connect', () => {
       name: 'unknown string id',
       targetId: toNodeId(999),
       reportedTargetId: '999',
-      message: 'Connect: no node with id 999 in this graph'
+      message: 'Connect: no node with id 999 in this graph',
     },
     {
       name: 'unknown numeric id',
       targetId: 999,
       reportedTargetId: '999',
-      message: 'Connect: no node with id 999 in this graph'
+      message: 'Connect: no node with id 999 in this graph',
     },
     {
       name: 'null target',
       targetId: null,
       reportedTargetId: null,
-      message: 'Connect: target node is null'
-    }
+      message: 'Connect: target node is null',
+    },
   ])(
     'reports and refuses $name, leaving links unchanged',
     ({ targetId, reportedTargetId, message }) => {
@@ -78,10 +78,10 @@ describe('LGraphNode.connect', () => {
           graphId: graph.id,
           sourceNodeId: source.id,
           sourceNodeType: source.type,
-          targetNodeId: reportedTargetId
-        }
+          targetNodeId: reportedTargetId,
+        },
       })
-    }
+    },
   )
   it('reports a repeated missing target once per graph', () => {
     const { source } = sourceAndTarget()
@@ -136,7 +136,7 @@ describe('LGraphNode.connect', () => {
       assert.exists(existing)
 
       expect(
-        source.connect(0, b.id, 0, undefined, { requestedId: existing.id })
+        source.connect(0, b.id, 0, undefined, { requestedId: existing.id }),
       ).toBeNull()
       expect(a.getInputLink(0)).toBe(existing)
     })
@@ -147,7 +147,7 @@ describe('LGraphNode.connect', () => {
       assert.exists(existing)
 
       expect(
-        source.connect(0, b.id, 0, undefined, { requestedId: toLinkId(-1) })
+        source.connect(0, b.id, 0, undefined, { requestedId: toLinkId(-1) }),
       ).toBeNull()
       expect(a.getInputLink(0)).toBe(existing)
       expect(source.outputs[0].links).toEqual([existing.id])
@@ -160,7 +160,7 @@ describe('LGraphNode.connect', () => {
         graph,
         [],
         [LiteGraph.EVENT, LiteGraph.EVENT],
-        'Source'
+        'Source',
       )
       const a = createTestNode(graph, [LiteGraph.ACTION], [], 'A')
       const b = createTestNode(graph, [LiteGraph.ACTION], [], 'B')
@@ -184,20 +184,20 @@ describe('LGraphNode.connect', () => {
         name: 'changes the proposed input to an incompatible type',
         mutate: ({ b }: ReturnType<typeof eventSetup>) => {
           b.inputs[0].type = 'CLIP'
-        }
+        },
       },
       {
         name: 'removes the source from the graph',
         mutate: ({ graph, source }: ReturnType<typeof eventSetup>) => {
           graph.remove(source)
-        }
+        },
       },
       {
         name: 'removes the proposed target from the graph',
         mutate: ({ graph, b }: ReturnType<typeof eventSetup>) => {
           graph.remove(b)
-        }
-      }
+        },
+      },
     ])(
       'refuses the replacement when the disconnect callback $name',
       ({ mutate }) => {
@@ -218,7 +218,7 @@ describe('LGraphNode.connect', () => {
         expect(source.outputs[0].links ?? []).toEqual([])
         expect(graph.links.size).toBe(0)
         if (b.graph) expect(b.getInputLink(0)).toBeFalsy()
-      }
+      },
     )
 
     it('notifies the replaced target when a valid replacement commits', () => {
@@ -267,9 +267,9 @@ describe('LGraphNode.connect', () => {
           sourceNodeType: source.type,
           requestedOutputSlot: 'output_0',
           targetNodeId: target.id,
-          requestedInputSlot: 'input_0'
-        }
-      }
+          requestedInputSlot: 'input_0',
+        },
+      },
     )
     expect(target.getInputLink(0)).toBeFalsy()
 
@@ -297,7 +297,7 @@ describe('LGraphNode.connect', () => {
 
   it.for([
     { slot: 'missing_output', message: 'Connect: output slot name not found' },
-    { slot: 1, message: 'Connect: output slot index out of range' }
+    { slot: 1, message: 'Connect: output slot index out of range' },
   ])(
     'reports the unavailable output $slot once per graph without changing links',
     ({ slot, message }) => {
@@ -316,12 +316,12 @@ describe('LGraphNode.connect', () => {
           sourceNodeId: source.id,
           sourceNodeType: source.type,
           requestedOutputSlot: slot,
-          outputCount: 1
-        })
+          outputCount: 1,
+        }),
       })
       expect(graph.getLink(saved.id)).toBe(saved)
       expect(target.getInputLink(0)).toBe(saved)
-    }
+    },
   )
 
   it.for([
@@ -329,26 +329,26 @@ describe('LGraphNode.connect', () => {
       name: 'unknown name',
       slot: 'missing_input',
       redirect: undefined,
-      message: 'Connect: input slot name not found'
+      message: 'Connect: input slot name not found',
     },
     {
       name: 'out-of-range index',
       slot: 1,
       redirect: undefined,
-      message: 'Connect: input slot unavailable'
+      message: 'Connect: input slot unavailable',
     },
     {
       name: 'redirected index',
       slot: 'input_0',
       redirect: (): number => 1,
-      message: 'Connect: input slot unavailable'
+      message: 'Connect: input slot unavailable',
     },
     {
       name: 'callback refusal',
       slot: 0,
       redirect: (): null => null,
-      message: 'Connect: input slot unavailable'
-    }
+      message: 'Connect: input slot unavailable',
+    },
   ])(
     'reports an unavailable input ($name) once per graph without changing links',
     ({ slot, redirect, message }) => {
@@ -368,12 +368,12 @@ describe('LGraphNode.connect', () => {
           targetNodeId: target.id,
           targetNodeType: target.type,
           requestedInputSlot: slot,
-          inputCount: 1
-        })
+          inputCount: 1,
+        }),
       })
       expect(graph.getLink(saved.id)).toBe(saved)
       expect(target.getInputLink(0)).toBe(saved)
-    }
+    },
   )
 
   it('budgets each slot refusal separately in each graph', () => {
@@ -389,20 +389,20 @@ describe('LGraphNode.connect', () => {
     expect(reportError).toHaveBeenCalledWith(
       new Error('Connect: output slot name not found'),
       expect.objectContaining({
-        context: expect.objectContaining({ graphId: first.graph.id })
-      })
+        context: expect.objectContaining({ graphId: first.graph.id }),
+      }),
     )
     expect(reportError).toHaveBeenCalledWith(
       new Error('Connect: input slot name not found'),
       expect.objectContaining({
-        context: expect.objectContaining({ graphId: first.graph.id })
-      })
+        context: expect.objectContaining({ graphId: first.graph.id }),
+      }),
     )
     expect(reportError).toHaveBeenCalledWith(
       new Error('Connect: output slot name not found'),
       expect.objectContaining({
-        context: expect.objectContaining({ graphId: second.graph.id })
-      })
+        context: expect.objectContaining({ graphId: second.graph.id }),
+      }),
     )
   })
 })

@@ -22,7 +22,7 @@ export function useDesktopCloudNotification(): void {
       | 'cloud_notification_state_reset_failed',
     operation: 'save' | 'render',
     cause: unknown,
-    platform: string
+    platform: string,
   ) {
     reportError(cause, {
       surface: 'platform',
@@ -32,10 +32,10 @@ export function useDesktopCloudNotification(): void {
         feature_area: 'cloud',
         operation,
         outcome: 'failed',
-        assert_mode: 'soft'
+        assert_mode: 'soft',
       },
       context: { platform, is_disposed: disposed },
-      level: 'error'
+      level: 'error',
     })
   }
 
@@ -47,7 +47,7 @@ export function useDesktopCloudNotification(): void {
         'cloud_notification_state_reset_failed',
         'save',
         error,
-        platform
+        platform,
       )
     }
   }
@@ -72,7 +72,7 @@ export function useDesktopCloudNotification(): void {
           'cloud_notification_state_save_failed',
           'save',
           error,
-          platform
+          platform,
         )
         await resetNotificationState(platform)
         return
@@ -90,7 +90,7 @@ export function useDesktopCloudNotification(): void {
           'cloud_notification_show_failed',
           'render',
           error,
-          platform
+          platform,
         )
         await resetNotificationState(platform)
       }

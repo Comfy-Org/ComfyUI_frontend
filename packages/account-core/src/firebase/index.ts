@@ -34,7 +34,7 @@ import {
   signInWithPopup,
   signOut,
   updateCurrentUser,
-  updatePassword
+  updatePassword,
 } from 'firebase/auth'
 
 import type { AccountIdentity } from '#/core/identity'
@@ -52,6 +52,10 @@ export interface FirebaseIdentityAppConfig {
   readonly appName?: string
   /** One persistence or an ordered hierarchy, handed to `initializeAuth` as is; Firebase's default when omitted. */
   readonly persistence?: Dependencies['persistence']
+  /** Picks the persistence from the resolved options, once, when `Auth` is first resolved; replaces `persistence`. */
+  readonly persistenceFor?: (
+    options: FirebaseOptions,
+  ) => Dependencies['persistence']
   /**
    * Report a closed popup at once instead of after Firebase's 8-10s wait (see
    * `PopupSignInOptions`). Auth is then created with the dependencies `getAuth`
@@ -73,6 +77,7 @@ export interface FirebaseIdentityAuthConfig {
   readonly options?: never
   readonly appName?: never
   readonly persistence?: never
+  readonly persistenceFor?: never
 }
 
 export type FirebaseIdentityConfig =
@@ -115,11 +120,11 @@ export interface FirebaseIdentity extends AccountIdentity<User> {
   signInWithCustomToken: (
     token: string,
     signal?: AbortSignal,
-    onPromoting?: () => void
+    onPromoting?: () => void,
   ) => Promise<UserCredential>
   createUserWithEmail: (
     email: string,
-    password: string
+    password: string,
   ) => Promise<UserCredential>
   sendPasswordReset: (email: string) => Promise<void>
   /** For the signed-in user; rejects when nobody is signed in. */
@@ -163,7 +168,7 @@ function getAuthPersistence(): Dependencies['persistence'] {
   return [
     indexedDBLocalPersistence,
     browserLocalPersistence,
-    browserSessionPersistence
+    browserSessionPersistence,
   ]
 }
 
@@ -177,14 +182,14 @@ function getAuthPersistence(): Dependencies['persistence'] {
 function assertSameProject(
   existing: FirebaseOptions,
   requested: FirebaseOptions,
-  appName: string
+  appName: string,
 ): void {
   const mismatch = (['projectId', 'apiKey', 'authDomain'] as const)
     .filter((key) => existing[key] !== requested[key])
     .join(', ')
   if (mismatch) {
     throw new Error(
-      `Firebase app "${appName}" already exists for a different project (${mismatch})`
+      `Firebase app "${appName}" already exists for a different project (${mismatch})`,
     )
   }
 }
@@ -192,14 +197,14 @@ function assertSameProject(
 /** What `initializeAuth` needs beyond `getAuth`'s defaults; none means `getAuth`. */
 function authDependencies(
   persistence: Dependencies['persistence'],
-  watchPopupSignIn: boolean | undefined
+  watchPopupSignIn: boolean | undefined,
 ): Dependencies | undefined {
   if (!persistence && !watchPopupSignIn) return undefined
   return {
     persistence: persistence ?? getAuthPersistence(),
     popupRedirectResolver: watchPopupSignIn
       ? watchedPopupRedirectResolver
-      : browserPopupRedirectResolver
+      : browserPopupRedirectResolver,
   }
 }
 
@@ -211,7 +216,7 @@ function authDependencies(
 function initializeOrReuse(
   app: FirebaseApp,
   dependencies: Dependencies,
-  mayReuse: boolean
+  mayReuse: boolean,
 ): Auth {
   try {
     return initializeAuth(app, dependencies)
@@ -251,12 +256,12 @@ function authResolver(config: FirebaseIdentityConfig): AuthResolver {
     const existing = getApps().find((app) => app.name === appName)
     if (existing) assertSameProject(existing.options, options, appName)
     const app = existing ?? initializeApp(options, appName)
-    const dependencies = authDependencies(
-      config.persistence,
-      config.watchPopupSignIn
-    )
+    const persistence = config.persistenceFor
+      ? config.persistenceFor(options)
+      : config.persistence
+    const dependencies = authDependencies(persistence, config.watchPopupSignIn)
     resolved = dependencies
-      ? initializeOrReuse(app, dependencies, !config.persistence)
+      ? initializeOrReuse(app, dependencies, !persistence)
       : getAuth(app)
     return resolved
   }
@@ -269,7 +274,7 @@ async function signInWithAbort(
   auth: Auth,
   token: string,
   signal: AbortSignal,
-  onPromoting?: () => void
+  onPromoting?: () => void,
 ): Promise<UserCredential> {
   const checkAbort = () => {
     if (signal.aborted) {
@@ -279,7 +284,7 @@ async function signInWithAbort(
   checkAbort()
   const app = initializeApp(
     auth.app.options,
-    `${auth.app.name}-custom-token-${++isolatedSignInId}`
+    `${auth.app.name}-custom-token-${++isolatedSignInId}`,
   )
   let cleanup: Promise<void> | undefined
   const dispose = () => (cleanup ??= deleteApp(app).catch(() => {}))
@@ -317,14 +322,14 @@ async function signInWithAbort(
 }
 
 export function createFirebaseIdentity(
-  config: FirebaseIdentityConfig
+  config: FirebaseIdentityConfig,
 ): FirebaseIdentity {
   const { resolve: auth, peek } = authResolver(config)
   let signInsStarted = 0
 
   function popupSignIn(
     createProvider: () => GoogleAuthProvider | GithubAuthProvider,
-    options: PopupSignInOptions | undefined
+    options: PopupSignInOptions | undefined,
   ): Promise<UserCredential> {
     const started = ++signInsStarted
     const provider = createProvider()
@@ -347,15 +352,15 @@ export function createFirebaseIdentity(
           reject(
             new FirebaseError(
               'auth/popup-closed-by-user',
-              'The popup has been closed by the user before finalizing the operation.'
-            )
+              'The popup has been closed by the user before finalizing the operation.',
+            ),
           ),
         discardLateResult: () =>
           !options?.onResumed ||
           signInsStarted !== started ||
           auth().currentUser?.uid !== userAtStart ||
           options.keepLateResult?.() === false,
-        onResumed: () => options?.onResumed?.(firebaseCall)
+        onResumed: () => options?.onResumed?.(firebaseCall),
       })
       firebaseCall.then(resolve, reject)
     })
@@ -363,7 +368,7 @@ export function createFirebaseIdentity(
 
   return {
     ...brandIdentity<User>({
-      onUserChanged: (callback) => onAuthStateChanged(auth(), callback)
+      onUserChanged: (callback) => onAuthStateChanged(auth(), callback),
     }),
     onTokenChanged: (callback) => onIdTokenChanged(auth(), callback),
     initialize: () => {
@@ -393,10 +398,10 @@ export function createFirebaseIdentity(
       return user
         ? updatePassword(user, newPassword)
         : Promise.reject(
-            new Error('No signed-in user to update the password for')
+            new Error('No signed-in user to update the password for'),
           )
     },
-    signOut: () => signOut(auth())
+    signOut: () => signOut(auth()),
   }
 }
 
@@ -428,7 +433,7 @@ const featureResolutions = new Map<string, Promise<CloudFeatures>>()
 
 function resolveCloudFeatures(
   cloudBaseUrl: string,
-  timeoutMs: number | undefined
+  timeoutMs: number | undefined,
 ): Promise<CloudFeatures> {
   const key = `${cloudBaseUrl} ${timeoutMs ?? ''}`
   let resolution = featureResolutions.get(key)
@@ -474,7 +479,7 @@ const identityResolutions = new Map<
 >()
 
 export function resolveFirebaseIdentity(
-  options: ResolveFirebaseIdentityOptions
+  options: ResolveFirebaseIdentityOptions,
 ): Promise<FirebaseIdentity | undefined> {
   const { cloudBaseUrl, appName, persistence, timeoutMs } = options
   const key = `${appName} ${cloudBaseUrl}`
@@ -487,14 +492,14 @@ export function resolveFirebaseIdentity(
           const identity = createFirebaseIdentity({
             options: firebaseConfig,
             appName,
-            persistence
+            persistence,
           })
           identity.initialize()
           return identity
         } catch {
           return undefined
         }
-      }
+      },
     )
     // Evict on an unsuccessful settle so a transient failure does not wedge
     // sign-in for the module's lifetime. Callers already hold this promise
@@ -523,10 +528,10 @@ export interface ResolveStripePublishableKeyOptions {
  * Settles `undefined` on any failure and never rejects.
  */
 export function resolveStripePublishableKey(
-  options: ResolveStripePublishableKeyOptions
+  options: ResolveStripePublishableKeyOptions,
 ): Promise<string | undefined> {
   return resolveCloudFeatures(options.cloudBaseUrl, options.timeoutMs).then(
-    ({ stripePublishableKey }) => stripePublishableKey
+    ({ stripePublishableKey }) => stripePublishableKey,
   )
 }
 
@@ -537,14 +542,14 @@ export type CloudTelemetryConfig = Pick<
 
 /** The Cloud app's PostHog settings from the same shared `/api/features` document. */
 export function resolveCloudTelemetryConfig(
-  options: Pick<ResolveFirebaseIdentityOptions, 'cloudBaseUrl' | 'timeoutMs'>
+  options: Pick<ResolveFirebaseIdentityOptions, 'cloudBaseUrl' | 'timeoutMs'>,
 ): Promise<CloudTelemetryConfig> {
   return resolveCloudFeatures(options.cloudBaseUrl, options.timeoutMs).then(
     ({ posthogProjectToken, posthogApiHost, telemetryDisabledEvents }) => ({
       posthogProjectToken,
       posthogApiHost,
-      telemetryDisabledEvents
-    })
+      telemetryDisabledEvents,
+    }),
   )
 }
 
@@ -553,10 +558,10 @@ export function resolveCloudTelemetryConfig(
  * host that already reads it for Firebase or Stripe pays no extra request.
  */
 export function resolveWebSessionProbe(
-  options: Pick<ResolveFirebaseIdentityOptions, 'cloudBaseUrl' | 'timeoutMs'>
+  options: Pick<ResolveFirebaseIdentityOptions, 'cloudBaseUrl' | 'timeoutMs'>,
 ): Promise<boolean> {
   return resolveCloudFeatures(options.cloudBaseUrl, options.timeoutMs).then(
-    ({ webSessionProbe }) => webSessionProbe === true
+    ({ webSessionProbe }) => webSessionProbe === true,
   )
 }
 
@@ -565,9 +570,9 @@ export function resolveWebSessionProbe(
  * already reads it for Firebase pays no extra request.
  */
 export function resolveSsoEnabled(
-  options: Pick<ResolveFirebaseIdentityOptions, 'cloudBaseUrl' | 'timeoutMs'>
+  options: Pick<ResolveFirebaseIdentityOptions, 'cloudBaseUrl' | 'timeoutMs'>,
 ): Promise<boolean> {
   return resolveCloudFeatures(options.cloudBaseUrl, options.timeoutMs).then(
-    ({ ssoEnabled }) => ssoEnabled === true
+    ({ ssoEnabled }) => ssoEnabled === true,
   )
 }

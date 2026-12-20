@@ -21,7 +21,7 @@ New features and improvements for better workflow management.
 - **Enhanced Node Editor**: Improved performance for large workflows with 100+ nodes
 - **Auto-save Feature**: Your work is now automatically saved every 30 seconds 
 - **New Model Support**: Added support for FLUX.1-dev and FLUX.1-schnell models
-- **Bug Fixes**: Resolved memory leak issues in the backend processing`
+- **Bug Fixes**: Resolved memory leak issues in the backend processing`,
   },
   {
     id: 2,
@@ -39,7 +39,7 @@ Revolutionary updates that change how you create with ComfyUI.
 - **Advanced Upscaling**: New ESRGAN and Real-ESRGAN models built-in
 - **Custom Node Store**: Browse and install community nodes directly from the interface
 - **Performance Boost**: 40% faster generation times for SDXL models
-- **Dark Mode**: Beautiful new dark interface theme`
+- **Dark Mode**: Beautiful new dark interface theme`,
   },
   {
     id: 3,
@@ -58,8 +58,8 @@ Introducing powerful new features that unlock creative possibilities.
 - **Advanced Queuing**: Batch process multiple generations with queue management
 - **Mobile Preview**: Preview your workflows on mobile devices
 - **API Improvements**: Enhanced REST API with better documentation
-- **Community Hub**: Share workflows and discover creations from other users`
-  }
+- **Community Hub**: Share workflows and discover creations from other users`,
+  },
 ]
 
 interface StoryArgs {
@@ -71,13 +71,13 @@ const meta: Meta<StoryArgs> = {
   component: ReleaseNotificationToast,
   parameters: {
     layout: 'fullscreen',
-    backgrounds: { default: 'dark' }
+    backgrounds: { default: 'dark' },
   },
   argTypes: {
     releaseData: {
       control: 'object',
-      description: 'Release data with version and markdown content'
-    }
+      description: 'Release data with version and markdown content',
+    },
   },
   decorators: [
     (_, context) => {
@@ -86,17 +86,17 @@ const meta: Meta<StoryArgs> = {
 
       // Patch store state directly for Storybook
       releaseStore.$patch({
-        releases: [context.args.releaseData]
+        releases: [context.args.releaseData],
       })
       // Override shouldShowToast getter for Storybook
       Object.defineProperty(releaseStore, 'shouldShowToast', {
         get: () => true,
-        configurable: true
+        configurable: true,
       })
       // Override recentRelease getter for Storybook
       Object.defineProperty(releaseStore, 'recentRelease', {
         get: () => context.args.releaseData,
-        configurable: true
+        configurable: true,
       })
 
       // Mock the store methods to prevent errors
@@ -112,10 +112,10 @@ const meta: Meta<StoryArgs> = {
           <div class="min-h-screen flex items-center justify-center bg-background p-8">
             <story />
           </div>
-        `
+        `,
       }
-    }
-  ]
+    },
+  ],
 }
 
 export default meta
@@ -123,20 +123,20 @@ type Story = StoryObj<typeof meta>
 
 export const Default: Story = {
   args: {
-    releaseData: mockReleases[0]
-  }
+    releaseData: mockReleases[0],
+  },
 }
 
 export const MajorRelease: Story = {
   args: {
-    releaseData: mockReleases[1]
-  }
+    releaseData: mockReleases[1],
+  },
 }
 
 export const ExtensiveFeatures: Story = {
   args: {
-    releaseData: mockReleases[2]
-  }
+    releaseData: mockReleases[2],
+  },
 }
 
 export const LongContent: Story = {
@@ -158,9 +158,9 @@ This is a comprehensive update with many new features and improvements. This rel
 - **Real-time Collaboration Suite**: Complete collaboration platform with user management, permissions, and shared workspaces
 - **Professional Animation Tools**: Timeline-based animation system with keyframes and interpolation
 - **Cloud Integration**: Seamless cloud storage integration with automatic backup and sync
-- **Advanced Debugging Tools**: Comprehensive debugging suite with step-through execution and variable inspection`
-    }
-  }
+- **Advanced Debugging Tools**: Comprehensive debugging suite with step-through execution and variable inspection`,
+    },
+  },
 }
 
 export const EmptyContent: Story = {
@@ -171,7 +171,7 @@ export const EmptyContent: Story = {
       version: '1.0.0',
       attention: 'low',
       published_at: '2024-01-01T00:00:00Z',
-      content: ''
-    }
-  }
+      content: '',
+    },
+  },
 }

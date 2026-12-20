@@ -22,10 +22,10 @@ export const useDomWidgetStore = defineStore('domWidget', () => {
   const widgetStates = ref<Map<string, DomWidgetState>>(new Map())
 
   const activeWidgetStates = computed(() =>
-    [...widgetStates.value.values()].filter((state) => state.active)
+    [...widgetStates.value.values()].filter((state) => state.active),
   )
   const inactiveWidgetStates = computed(() =>
-    [...widgetStates.value.values()].filter((state) => !state.active)
+    [...widgetStates.value.values()].filter((state) => !state.active),
   )
 
   function registerWidget<V extends object | string>(widget: BaseDOMWidget<V>) {
@@ -36,7 +36,7 @@ export const useDomWidgetStore = defineStore('domWidget', () => {
       zIndex: 0,
       pos: [0, 0],
       size: [0, 0],
-      active: true
+      active: true,
     })
   }
 
@@ -74,6 +74,6 @@ export const useDomWidgetStore = defineStore('domWidget', () => {
     activateWidget,
     deactivateWidget,
     setWidget,
-    clear
+    clear,
   }
 })

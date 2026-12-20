@@ -31,6 +31,6 @@ export function useAgentTargetNavigation() {
         ? (getNodeByLocatorId(rootGraph, locatorId) ?? undefined)
         : undefined
     },
-    focus: focusNodeInstance
+    focus: focusNodeInstance,
   })
 }

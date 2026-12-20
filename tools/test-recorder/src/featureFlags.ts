@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export function parseFeatureFlagSpecs(
-  specs: string[]
+  specs: string[],
 ): Record<string, unknown> {
   return Object.fromEntries(
     specs.flatMap((spec) => {
@@ -22,7 +22,7 @@ export function parseFeatureFlagSpecs(
       } catch {
         return [[name, rawValue]]
       }
-    })
+    }),
   )
 }
 
@@ -39,7 +39,7 @@ export function buildFfQuery(flags: Record<string, unknown>): string {
 
 export function extractEnumValues(source: string): string[] {
   const enumBody = source.match(
-    /export\s+enum\s+ServerFeatureFlag\s*\{([\s\S]*?)\}/
+    /export\s+enum\s+ServerFeatureFlag\s*\{([\s\S]*?)\}/,
   )?.[1]
   if (!enumBody) return []
 
@@ -54,9 +54,9 @@ export function discoverFlagKeys(projectRoot: string): string[] {
         'src',
         'platform',
         'remoteConfig',
-        'serverFeatureFlag.ts'
+        'serverFeatureFlag.ts',
       ),
-      'utf-8'
+      'utf-8',
     )
     return extractEnumValues(source)
   } catch {
@@ -79,7 +79,7 @@ function formatValue(value: unknown): string {
 }
 
 export function formatInitialFeatureFlags(
-  flags: Record<string, unknown>
+  flags: Record<string, unknown>,
 ): string {
   const entries = Object.entries(flags)
   if (entries.length === 0) return ''

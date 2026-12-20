@@ -11,7 +11,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import {
   clearCompositorLayers,
-  setCompositorLayers
+  setCompositorLayers,
 } from '@/renderer/extensions/layerEditor/compositor/useCompositorLayers'
 import WidgetCompositor from './WidgetCompositor.vue'
 
@@ -22,17 +22,17 @@ const openCompositorEditor = vi.hoisted(() => vi.fn())
 vi.mock(
   import('@/renderer/extensions/layerEditor/compositor/useCompositorEditor'),
   () => ({
-    useCompositorEditor: () => ({ openCompositorEditor })
-  })
+    useCompositorEditor: () => ({ openCompositorEditor }),
+  }),
 )
 vi.mock(
   import('@/renderer/extensions/layerEditor/compositor/useCompositorPsdDownload'),
   () => ({
     useCompositorPsdDownload: () => ({
       exporting: ref(false),
-      downloadPsd: vi.fn()
-    })
-  })
+      downloadPsd: vi.fn(),
+    }),
+  }),
 )
 const i18n = createI18n({
   legacy: false,
@@ -43,10 +43,10 @@ const i18n = createI18n({
         empty: 'Run the workflow to generate a composite',
         open: 'Open Compositor',
         runWorkflowFirst: 'Run the workflow once to load input images',
-        downloadPsd: 'Download PSD'
-      }
-    }
-  }
+        downloadPsd: 'Download PSD',
+      },
+    },
+  },
 })
 
 const nodeId = toNodeId(9)
@@ -62,8 +62,8 @@ function renderWidget() {
   return render(WidgetCompositor, {
     props: { nodeId },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 }
 
@@ -77,7 +77,7 @@ describe('WidgetCompositor', () => {
     renderWidget()
 
     expect(screen.getByTestId('compositor-empty').textContent).toContain(
-      'Run the workflow to generate a composite'
+      'Run the workflow to generate a composite',
     )
     const open = screen.getByTestId('compositor-open-button')
     expect(open.textContent).toContain('Open Compositor')
@@ -86,7 +86,7 @@ describe('WidgetCompositor', () => {
 
   it('enables opening once the graph node exists with cached layers', () => {
     setCompositorLayers(addCompositorNode(), [
-      { filename: 'a.png', subfolder: '', type: 'temp' }
+      { filename: 'a.png', subfolder: '', type: 'temp' },
     ])
 
     renderWidget()
@@ -98,7 +98,7 @@ describe('WidgetCompositor', () => {
   it('opens the editor for the node a reloaded graph holds', async () => {
     const staleNode = addCompositorNode()
     setCompositorLayers(staleNode, [
-      { filename: 'a.png', subfolder: '', type: 'temp' }
+      { filename: 'a.png', subfolder: '', type: 'temp' },
     ])
     renderWidget()
     app.rootGraph.remove(staleNode)

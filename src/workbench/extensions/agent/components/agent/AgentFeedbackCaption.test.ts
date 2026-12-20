@@ -8,7 +8,7 @@ import { openFeedbackDialog } from '@/workbench/extensions/agent/feedback'
 import AgentFeedbackCaption from './AgentFeedbackCaption.vue'
 
 vi.mock(import('@/workbench/extensions/agent/feedback'), () => ({
-  openFeedbackDialog: vi.fn()
+  openFeedbackDialog: vi.fn(),
 }))
 
 describe('AgentFeedbackCaption', () => {

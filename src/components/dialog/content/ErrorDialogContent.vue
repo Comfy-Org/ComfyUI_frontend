@@ -111,7 +111,7 @@ const reportOpen = ref(false)
 const showReport = () => {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'error_dialog_show_report_clicked',
-    element_group: 'error_dialog'
+    element_group: 'error_dialog',
   })
   reportOpen.value = true
 }
@@ -139,17 +139,17 @@ const resolvedErrors = computed(() =>
           ? resolved.displayItemLabel
           : undefined,
         resolved.displayMessage,
-        resolved.displayDetails ?? rawMessage
+        resolved.displayDetails ?? rawMessage,
       ]
         .filter(Boolean)
-        .join('\n')
+        .join('\n'),
     }
-  })
+  }),
 )
 const title = computed(() => {
   const displayTitle =
     [resolvedErrors.value[0]?.title, error.nodeType, error.exceptionType].find(
-      (candidate) => candidate?.trim()
+      (candidate) => candidate?.trim(),
     ) || t('errorDialog.defaultTitle')
 
   if (errorSources[0]?.kind !== 'execution') return displayTitle
@@ -162,14 +162,14 @@ const message = computed(
     resolvedErrors.value
       .map((resolved) => resolved.message)
       .filter(Boolean)
-      .join('\n\n') || error.exceptionMessage
+      .join('\n\n') || error.exceptionMessage,
 )
 
 const showContactSupport = () => {
   telemetry?.trackHelpResourceClicked({
     resource_type: 'help_feedback',
     is_external: true,
-    source: 'error_dialog'
+    source: 'error_dialog',
   })
   openSupportForm('bug')
 }
@@ -190,12 +190,12 @@ onMounted(async () => {
       exceptionMessage: error.exceptionMessage,
       traceback: error.traceback,
       nodeId: error.nodeId,
-      nodeType: error.nodeType
+      nodeType: error.nodeType,
     })
   } catch (error) {
     console.error('Error fetching logs:', error)
     toast.error(t('g.error'), {
-      description: t('toastMessages.failedToFetchLogs')
+      description: t('toastMessages.failedToFetchLogs'),
     })
   }
 })

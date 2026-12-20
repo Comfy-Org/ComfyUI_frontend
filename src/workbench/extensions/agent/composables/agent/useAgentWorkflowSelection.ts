@@ -9,13 +9,15 @@ import {
   validateComfyWorkflow,
   zComfyNode,
   zComfyWorkflow,
-  zComfyWorkflow1
+  zComfyWorkflow1,
+  zDeclaredModelFile,
+  zModelFile,
 } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   AgentTargetUnavailableCause,
-  AgentWorkflowBindSource
+  AgentWorkflowBindSource,
 } from '@comfyorg/telemetry/types'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
@@ -28,11 +30,11 @@ import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/ag
 import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 import type {
   WorkflowReferenceMetadata,
-  WorkflowReferenceOption
+  WorkflowReferenceOption,
 } from '@/workbench/extensions/agent/types/workflowReference'
 import type {
   CloudWorkflowRow,
-  useAgentWorkflowResolver
+  useAgentWorkflowResolver,
 } from './useAgentWorkflowResolver'
 
 type RebuildCause = Extract<
@@ -70,29 +72,29 @@ const STARTUP_TAB_RESTORE_TIMEOUT_MS = 15_000
 
 const NOT_RESTORED: WorkflowRestoration = {
   ready: true,
-  committedWorkflowId: null
+  committedWorkflowId: null,
 }
 const RESTORE_ABANDONED: WorkflowRestoration = {
   ready: false,
-  committedWorkflowId: null
+  committedWorkflowId: null,
 }
 
 function restorationOutcomeFor(
   row: CloudWorkflowRow,
   target: ComfyWorkflow | null,
-  startupTabRestoreSettled: boolean
+  startupTabRestoreSettled: boolean,
 ): RestorationOutcome {
   if (row === 'gone')
     return {
       outcome: 'deleted',
       cause: 'restore_gone',
-      startupTabRestoreSettled
+      startupTabRestoreSettled,
     }
   return {
     outcome: 'open',
     target,
     skipExactPath:
-      target !== null && typeof row !== 'string' && row.latest_version < 1
+      target !== null && typeof row !== 'string' && row.latest_version < 1,
   }
 }
 
@@ -103,7 +105,7 @@ interface WorkflowSelectionOptions {
   onTargetBound?: (
     workflowId: string,
     previousWorkflowId: string | null,
-    source: Extract<AgentWorkflowBindSource, 'restored'>
+    source: Extract<AgentWorkflowBindSource, 'restored'>,
   ) => void
 }
 
@@ -111,20 +113,106 @@ const zSparseAgentNode = zComfyNode.extend({
   flags: zComfyNode.shape.flags.default({}),
   order: zComfyNode.shape.order.default(0),
   mode: zComfyNode.shape.mode.default(0),
-  properties: zComfyNode.shape.properties.default({})
+  properties: zComfyNode.shape.properties.default({}),
 })
 const zSparseAgentWorkflow = zComfyWorkflow.extend({
-  nodes: z.array(zSparseAgentNode)
+  nodes: z.array(zSparseAgentNode),
 })
 const zSparseAgentWorkflow1 = zComfyWorkflow1.extend({
-  nodes: z.array(zSparseAgentNode)
+  nodes: z.array(zSparseAgentNode),
 })
+
+type DraftRecord = Record<string, unknown>
+
+function isDraftRecord(value: unknown): value is DraftRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function records(value: unknown): DraftRecord[] {
+  return Array.isArray(value) ? value.filter(isDraftRecord) : []
+}
+
+function draftGraphs(graph: unknown): DraftRecord[] {
+  if (!isDraftRecord(graph)) return []
+  const definitions = graph.definitions
+  const subgraphs = isDraftRecord(definitions) ? definitions.subgraphs : []
+  return [graph, ...records(subgraphs).flatMap(draftGraphs)]
+}
+
+function modelHolders(graph: unknown): DraftRecord[] {
+  return draftGraphs(graph).flatMap((g) => [
+    g,
+    ...records(g.nodes).flatMap((node) =>
+      isDraftRecord(node.properties) ? [node.properties] : [],
+    ),
+  ])
+}
+
+const zModelFiles = z.array(zModelFile)
+const zSparseModelFiles = z.array(
+  z.union([
+    zModelFile,
+    zDeclaredModelFile.passthrough().refine((model) => model.url === undefined),
+  ]),
+)
+const SPARSE_NODE_DEFAULTS = {
+  flags: () => ({}),
+  order: () => 0,
+  mode: () => 0,
+  properties: () => ({}),
+} as const
+
+function fillSparseNodes(draft: DraftRecord): void {
+  for (const graph of draftGraphs(draft)) {
+    const nodes = records(graph.nodes)
+    for (const node of nodes)
+      for (const [key, value] of Object.entries(SPARSE_NODE_DEFAULTS))
+        if (node[key] === undefined) node[key] = value()
+    const slots = [graph.inputs, graph.outputs]
+      .concat(
+        [...nodes, ...records(graph.subgraphs)].flatMap((holder) => [
+          holder.inputs,
+          holder.outputs,
+        ]),
+      )
+      .flatMap(records)
+    for (const slot of slots)
+      if (slot.slot_index === null) delete slot.slot_index
+  }
+}
+
+function setAsideDeclaredModels(draft: DraftRecord): Map<number, unknown[]> {
+  const declaredModels = new Map<number, unknown[]>()
+  modelHolders(draft).forEach((holder, index) => {
+    if (zModelFiles.safeParse(holder.models).success) return
+    const declared = zSparseModelFiles.safeParse(holder.models)
+    if (!declared.success) return
+    declaredModels.set(index, declared.data)
+    delete holder.models
+  })
+  return declaredModels
+}
+
+function parseSparseAgentDraft(content: DraftRecord): ComfyWorkflowJSON | null {
+  const draft = structuredClone(content)
+  fillSparseNodes(draft)
+  const declaredModels = setAsideDeclaredModels(draft)
+  const parsed = (
+    draft.version === 1 ? zSparseAgentWorkflow1 : zSparseAgentWorkflow
+  ).safeParse(draft)
+  if (!parsed.success) return null
+  modelHolders(parsed.data).forEach((holder, index) => {
+    const models = declaredModels.get(index)
+    if (models !== undefined) holder.models = models
+  })
+  return parsed.data
+}
 
 export function useAgentWorkflowSelection({
   resolver,
   warnWorkflowUnavailable,
   warnRestoreFailed,
-  onTargetBound
+  onTargetBound,
 }: WorkflowSelectionOptions) {
   const workflowStore = useWorkflowStore()
   const workflowService = useWorkflowService()
@@ -139,6 +227,7 @@ export function useAgentWorkflowSelection({
   const {
     refreshCloudWorkflowIds,
     cloudIdFor,
+    lookUpSavedCloudId,
     cloudWorkflowName,
     nextSaveFilename,
     boundOrOpenWorkflowFor,
@@ -148,10 +237,10 @@ export function useAgentWorkflowSelection({
     storedWorkflowByCloudPath,
     cloudListingOmits,
     cloudWorkflowRow,
-    serverWorkflowContent
+    serverWorkflowContent,
   } = resolver
   const editableWorkflowId = computed(() =>
-    selectedTarget.value ? cloudIdFor(selectedTarget.value) : undefined
+    selectedTarget.value ? cloudIdFor(selectedTarget.value) : undefined,
   )
   let composerContextGeneration = 0
 
@@ -162,7 +251,7 @@ export function useAgentWorkflowSelection({
     workflow: ComfyWorkflow,
     workflowId: string,
     source: Extract<AgentWorkflowBindSource, 'restored'>,
-    previousWorkflowId: string | null = editableWorkflowId.value ?? null
+    previousWorkflowId: string | null = editableWorkflowId.value ?? null,
   ): void {
     bindingStore.bind(workflowId, workflow.path)
     panelStore.setWorkflowTarget(workflow)
@@ -173,7 +262,7 @@ export function useAgentWorkflowSelection({
 
   async function prepareWorkflowSelection(
     tab: ComfyWorkflow,
-    isCurrent: () => boolean
+    isCurrent: () => boolean,
   ): Promise<string | undefined> {
     function fail(detail?: string): undefined {
       if (isCurrent()) warnWorkflowSelectionFailed(detail)
@@ -199,7 +288,8 @@ export function useAgentWorkflowSelection({
       if (workflowId === undefined) {
         if (!(await refreshCloudWorkflowIds())) return fail()
         if (!isCurrent()) return
-        workflowId = cloudIdFor(tab)
+        workflowId = cloudIdFor(tab) ?? (await lookUpSavedCloudId(tab))
+        if (!isCurrent()) return
       }
       if (workflowId === undefined) warnWorkflowUnavailable()
       return workflowId
@@ -209,7 +299,7 @@ export function useAgentWorkflowSelection({
   }
 
   function warnWorkflowSelectionFailed(
-    detail = t('shareWorkflow.saveFailedDescription')
+    detail = t('shareWorkflow.saveFailedDescription'),
   ): void {
     toast.warning(t('shareWorkflow.saveFailedTitle'), { description: detail })
   }
@@ -225,7 +315,7 @@ export function useAgentWorkflowSelection({
 
   async function onSelectWorkflowReference(
     option: WorkflowReferenceOption,
-    draftKey: string
+    draftKey: string,
   ): Promise<WorkflowReferenceMetadata | undefined> {
     if (option.id !== undefined) {
       if (
@@ -254,12 +344,12 @@ export function useAgentWorkflowSelection({
       bindingStore.bind(workflowId, tab.path)
       return {
         id: workflowId,
-        name: cloudWorkflowName(tab)
+        name: cloudWorkflowName(tab),
       }
     } catch (error) {
       if (isCurrent())
         warnWorkflowSelectionFailed(
-          error instanceof Error ? error.message : undefined
+          error instanceof Error ? error.message : undefined,
         )
       return undefined
     } finally {
@@ -273,7 +363,7 @@ export function useAgentWorkflowSelection({
 
   async function resolveRestorationTarget(
     workflowId: string,
-    isCurrent: () => boolean
+    isCurrent: () => boolean,
   ): Promise<RestorationOutcome> {
     const listed = await refreshCloudWorkflowIds()
     if (!isCurrent()) return { outcome: 'superseded' }
@@ -290,21 +380,21 @@ export function useAgentWorkflowSelection({
       return resolveUnownedTarget(
         workflowId,
         isCurrent,
-        startupTabRestoreSettled
+        startupTabRestoreSettled,
       )
     const row = await cloudWorkflowRow(workflowId)
     if (!isCurrent()) return { outcome: 'superseded' }
     return restorationOutcomeFor(
       row,
       localOwnerFor(workflowId),
-      startupTabRestoreSettled
+      startupTabRestoreSettled,
     )
   }
 
   async function resolveUnownedTarget(
     workflowId: string,
     isCurrent: () => boolean,
-    startupTabRestoreSettled: boolean
+    startupTabRestoreSettled: boolean,
   ): Promise<RestorationOutcome> {
     const row = await cloudWorkflowRow(workflowId)
     if (!isCurrent()) return { outcome: 'superseded' }
@@ -315,13 +405,13 @@ export function useAgentWorkflowSelection({
       return {
         outcome: 'deleted',
         cause: 'restore_not_listed',
-        startupTabRestoreSettled
+        startupTabRestoreSettled,
       }
     return {
       outcome: 'rebuild',
       row,
       cause: 'restore_not_listed',
-      startupTabRestoreSettled
+      startupTabRestoreSettled,
     }
   }
 
@@ -330,12 +420,12 @@ export function useAgentWorkflowSelection({
   }
 
   async function startupTabsRestored(
-    isCurrent: () => boolean
+    isCurrent: () => boolean,
   ): Promise<boolean> {
     if (!workflowStore.tabsRestored) {
       await until(() => workflowStore.tabsRestored).toBe(true, {
         timeout: STARTUP_TAB_RESTORE_TIMEOUT_MS,
-        throwOnTimeout: false
+        throwOnTimeout: false,
       })
       await nextTick()
     }
@@ -344,7 +434,7 @@ export function useAgentWorkflowSelection({
 
   async function onWorkflowRestored(
     workflowId: string | undefined,
-    isSessionCurrent: () => boolean
+    isSessionCurrent: () => boolean,
   ): Promise<WorkflowRestoration> {
     if (!isSessionCurrent()) return RESTORE_ABANDONED
     if (!canRestoreWorkflow.value) return NOT_RESTORED
@@ -364,7 +454,7 @@ export function useAgentWorkflowSelection({
       panelStore.markWorkflowTargetUnavailable({
         cause: resolved.cause,
         workflow_id: workflowId,
-        startup_tab_restore_settled: resolved.startupTabRestoreSettled
+        startup_tab_restore_settled: resolved.startupTabRestoreSettled,
       })
       return NOT_RESTORED
     }
@@ -373,14 +463,14 @@ export function useAgentWorkflowSelection({
         resolved.row,
         isCurrent,
         resolved.cause,
-        resolved.startupTabRestoreSettled
+        resolved.startupTabRestoreSettled,
       )
     return openRestoredWorkflow(
       resolved.target,
       workflowId,
       isCurrent,
       'resolved',
-      resolved.skipExactPath
+      resolved.skipExactPath,
     )
   }
 
@@ -389,7 +479,7 @@ export function useAgentWorkflowSelection({
     workflowId: string,
     isCurrent: () => boolean,
     source: RestorationSource,
-    skipExactPath = false
+    skipExactPath = false,
   ): Promise<WorkflowRestoration> {
     try {
       if (!skipExactPath && !target?.isTemporary) {
@@ -402,14 +492,14 @@ export function useAgentWorkflowSelection({
         failRestore(
           workflowId,
           new Error('No saved workflow resolves to the chat target'),
-          { source }
+          { source },
         )
         return RESTORE_ABANDONED
       }
       const failure: { reason?: OpenWorkflowFailure } = {}
       const opened = await workflowService.openWorkflow(target, {
         isCurrent,
-        failure
+        failure,
       })
       if (!isCurrent()) return RESTORE_ABANDONED
       if (!opened) {
@@ -418,7 +508,7 @@ export function useAgentWorkflowSelection({
         failRestore(
           workflowId,
           new Error('The chat target workflow did not open'),
-          { source, openFailure: failure.reason ?? 'unknown' }
+          { source, openFailure: failure.reason ?? 'unknown' },
         )
         return RESTORE_ABANDONED
       }
@@ -434,7 +524,7 @@ export function useAgentWorkflowSelection({
   async function exactPathRestoration(
     workflowId: string,
     isCurrent: () => boolean,
-    source: RestorationSource
+    source: RestorationSource,
   ): Promise<ExactPathRestoration> {
     const exact = await storedWorkflowByCloudPath(workflowId)
     if (!isCurrent())
@@ -443,14 +533,14 @@ export function useAgentWorkflowSelection({
       panelStore.markWorkflowTargetUnavailable({
         cause: 'restore_gone',
         workflow_id: workflowId,
-        startup_tab_restore_settled: workflowStore.tabsRestored
+        startup_tab_restore_settled: workflowStore.tabsRestored,
       })
       return { outcome: 'complete', restoration: NOT_RESTORED }
     }
     if (exact.outcome === 'out_of_sync')
       return {
         outcome: 'complete',
-        restoration: await restoreOutOfSync(workflowId, isCurrent)
+        restoration: await restoreOutOfSync(workflowId, isCurrent),
       }
     if (exact.outcome === 'failed') {
       panelStore.setWorkflowTarget(null)
@@ -464,13 +554,13 @@ export function useAgentWorkflowSelection({
       return { outcome: 'complete', restoration: RESTORE_ABANDONED }
     return {
       outcome: 'continue',
-      target: savedWorkflowAtPath(exact.path)
+      target: savedWorkflowAtPath(exact.path),
     }
   }
 
   async function restoreOutOfSync(
     workflowId: string,
-    isCurrent: () => boolean
+    isCurrent: () => boolean,
   ): Promise<WorkflowRestoration> {
     const startupTabRestoreSettled = workflowStore.tabsRestored
     const row = await cloudWorkflowRow(workflowId)
@@ -480,12 +570,12 @@ export function useAgentWorkflowSelection({
         row,
         isCurrent,
         'restore_out_of_sync',
-        startupTabRestoreSettled
+        startupTabRestoreSettled,
       )
     panelStore.markWorkflowTargetUnavailable({
       cause: row === 'gone' ? 'restore_gone' : 'restore_out_of_sync',
       workflow_id: workflowId,
-      startup_tab_restore_settled: startupTabRestoreSettled
+      startup_tab_restore_settled: startupTabRestoreSettled,
     })
     return NOT_RESTORED
   }
@@ -494,7 +584,7 @@ export function useAgentWorkflowSelection({
     row: CloudWorkflowRecord,
     isCurrent: () => boolean,
     cause: RebuildCause,
-    startupTabRestoreSettled: boolean
+    startupTabRestoreSettled: boolean,
   ): Promise<WorkflowRestoration> {
     const server = await serverWorkflowContent(row)
     if (!isCurrent()) return RESTORE_ABANDONED
@@ -505,7 +595,7 @@ export function useAgentWorkflowSelection({
         row.id,
         isCurrent,
         'resolved',
-        row.latest_version < 1
+        row.latest_version < 1,
       )
     if (server.outcome === 'failed') {
       panelStore.setWorkflowTarget(null)
@@ -521,20 +611,20 @@ export function useAgentWorkflowSelection({
       panelStore.markWorkflowTargetUnavailable({
         cause,
         workflow_id: row.id,
-        startup_tab_restore_settled: startupTabRestoreSettled
+        startup_tab_restore_settled: startupTabRestoreSettled,
       })
       return NOT_RESTORED
     }
     const known = new Set(workflowStore.workflows)
     const draft = workflowStore.createTemporary(
       row.name === undefined ? undefined : `${row.name}.json`,
-      graph
+      graph,
     )
     const restoration = await openRestoredWorkflow(
       draft,
       row.id,
       isCurrent,
-      'rebuilt'
+      'rebuilt',
     )
     if (restoration.committedWorkflowId === null && !known.has(draft))
       await workflowStore.closeWorkflow(draft)
@@ -543,21 +633,19 @@ export function useAgentWorkflowSelection({
 
   async function loadableServerWorkflow(
     content: Record<string, unknown>,
-    workflowId: string
+    workflowId: string,
   ): Promise<ComfyWorkflowJSON | null> {
     let schemaMismatch = ''
     const strict = await validateComfyWorkflow(content, (detail) => {
       schemaMismatch = detail
     })
     if (strict) return strict
-    const sparse = (
-      content.version === 1 ? zSparseAgentWorkflow1 : zSparseAgentWorkflow
-    ).safeParse(content)
-    if (sparse.success) return sparse.data
+    const sparse = parseSparseAgentDraft(content)
+    if (sparse) return sparse
     reportError(new Error('The server copy of the chat workflow is invalid'), {
       surface: 'agent',
       errorType: 'agent_workflow_rebuild_invalid',
-      context: { workflowId, validationError: schemaMismatch }
+      context: { workflowId, validationError: schemaMismatch },
     })
     return null
   }
@@ -568,13 +656,13 @@ export function useAgentWorkflowSelection({
     tags: {
       source: RestorationSource
       openFailure?: OpenWorkflowFailure | 'unknown'
-    }
+    },
   ): void {
     reportError(cause, {
       surface: 'agent',
       errorType: 'agent_workflow_restore_failed',
       tags,
-      context: { workflowId }
+      context: { workflowId },
     })
     warnRestoreFailed()
   }
@@ -596,6 +684,6 @@ export function useAgentWorkflowSelection({
     restoreTarget: onWorkflowRestored,
     adoptTarget,
     requestReferences: onRequestWorkflowReferences,
-    cancelSelection
+    cancelSelection,
   }
 }

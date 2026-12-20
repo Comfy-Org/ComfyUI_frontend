@@ -17,7 +17,7 @@
       size="sm"
       :class="
         cn('absolute top-2 right-8 transition-opacity', {
-          'pointer-events-none opacity-0 select-none': !isHovered
+          'pointer-events-none opacity-0 select-none': !isHovered,
         })
       "
       :aria-label="tooltipText"

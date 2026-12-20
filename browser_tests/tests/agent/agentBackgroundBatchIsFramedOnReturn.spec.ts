@@ -6,17 +6,17 @@ import {
   TEMPLATE_NODE_IDS,
   agentEmptyCanvasFramingTest as test,
   nodeVisibility,
-  renderedNodeVisibility
+  renderedNodeVisibility,
 } from '@e2e/fixtures/helpers/AgentEmptyCanvasFramingHarness'
 import { waitForCanvasViewToSettle } from '@e2e/fixtures/helpers/CanvasHelper'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 
 const ISSUE = 'https://github.com/Comfy-Org/cloud/issues/21455'
 const ALL_VISIBLE = Object.fromEntries(
-  TEMPLATE_NODE_IDS.map((id) => [String(id), true])
+  TEMPLATE_NODE_IDS.map((id) => [String(id), true]),
 )
 const OFF_SCREEN = Object.fromEntries(
-  TEMPLATE_NODE_IDS.map((id) => [String(id), false])
+  TEMPLATE_NODE_IDS.map((id) => [String(id), false]),
 )
 
 function camera(page: Page): Promise<number[]> {
@@ -43,7 +43,7 @@ async function returnToBatch(page: Page): Promise<void> {
   await returnToBoundTab(page)
   await expect
     .poll(() => page.evaluate(() => window.app!.graph.nodes.length), {
-      message: 'the background batch must reach the bound workflow'
+      message: 'the background batch must reach the bound workflow',
     })
     .toBeGreaterThanOrEqual(TEMPLATE_NODE_IDS.length)
 }
@@ -54,7 +54,7 @@ test.describe(
   () => {
     for (const { title, finishTurn } of [
       { title: 'after the turn finished', finishTurn: true },
-      { title: 'while the turn is still open', finishTurn: false }
+      { title: 'while the turn is still open', finishTurn: false },
     ]) {
       test(
         `is on screen when the user returns ${title}`,
@@ -63,7 +63,7 @@ test.describe(
           await agentEmptyCanvasFraming.sendPrompt('Upscale this image 2x.')
           await agentEmptyCanvasFraming.insertTemplateWhileAway(
             () => openAnotherTab(page),
-            { finishTurn }
+            { finishTurn },
           )
           if (finishTurn) await agentEmptyCanvasFraming.waitForTurnComplete()
 
@@ -74,7 +74,7 @@ test.describe(
               message:
                 'the agent built the workflow while the user was on another ' +
                 'tab; on return the camera must show it, not an empty-looking canvas',
-              timeout: 10_000
+              timeout: 10_000,
             })
             .toEqual(ALL_VISIBLE)
           await waitForCanvasViewToSettle(page)
@@ -84,15 +84,15 @@ test.describe(
 
           await testInfo.attach('returned-to-bound-tab.png', {
             body: await page.screenshot(),
-            contentType: 'image/png'
+            contentType: 'image/png',
           })
-        }
+        },
       )
     }
 
     test('keeps an intentionally panned view on a workflow that already had nodes', async ({
       page,
-      agentEmptyCanvasFraming
+      agentEmptyCanvasFraming,
     }) => {
       let pannedAway: number[] = []
 
@@ -117,7 +117,7 @@ test.describe(
       await returnToBoundTab(page)
       await expect
         .poll(() => nodeVisibility(page, TEMPLATE_NODE_IDS), {
-          message: 'the background batch must reach the panned workflow'
+          message: 'the background batch must reach the panned workflow',
         })
         .toEqual(OFF_SCREEN)
       await nextFrame(page)
@@ -127,13 +127,13 @@ test.describe(
       expect(
         await camera(page),
         'the user panned this workflow away from its nodes before leaving; ' +
-          'returning must not reframe it'
+          'returning must not reframe it',
       ).toEqual(pannedAway)
     })
 
     test('does not move the camera of the tab on screen', async ({
       page,
-      agentEmptyCanvasFraming
+      agentEmptyCanvasFraming,
     }) => {
       let otherTabCamera: number[] = []
 
@@ -148,8 +148,8 @@ test.describe(
 
       expect(
         await camera(page),
-        'a batch for a background tab must not move the camera of the tab on screen'
+        'a batch for a background tab must not move the camera of the tab on screen',
       ).toEqual(otherTabCamera)
     })
-  }
+  },
 )
