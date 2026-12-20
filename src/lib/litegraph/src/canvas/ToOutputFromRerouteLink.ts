@@ -1,7 +1,7 @@
 import type {
   LGraphNode,
   Reroute,
-  LinkConnector
+  LinkConnector,
 } from '@comfyorg/graph-model/entityRegistry'
 import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
@@ -9,7 +9,7 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 import type { LinkNetwork } from '@comfyorg/graph-model/linkNetwork'
 
@@ -25,7 +25,7 @@ export class ToOutputFromRerouteLink extends ToOutputRenderLink {
     node: LGraphNode,
     fromSlot: INodeInputSlot,
     override readonly fromReroute: Reroute,
-    readonly linkConnector: LinkConnector
+    readonly linkConnector: LinkConnector,
   ) {
     super(network, node, fromSlot, fromReroute)
   }
@@ -43,8 +43,8 @@ export class ToOutputFromRerouteLink extends ToOutputRenderLink {
       ({ input, link }) => ({
         input,
         linkId: link.id,
-        presentation: store.getPresentation(scope, link.id)
-      })
+        presentation: store.getPresentation(scope, link.id),
+      }),
     )
     const nuRenderLink = new ToInputRenderLink(this.network, node, output)
     this.linkConnector._connectOutputToReroute(this.fromReroute, nuRenderLink)

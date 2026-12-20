@@ -1,7 +1,7 @@
 import type {
   CheckoutExit,
   CheckoutJourneyPhase,
-  CheckoutJourneyPhaseEvent
+  CheckoutJourneyPhaseEvent,
 } from '@comfyorg/account-core/billing'
 import { useEventListener } from '@vueuse/core'
 import { onScopeDispose } from 'vue'
@@ -9,7 +9,7 @@ import { onScopeDispose } from 'vue'
 import { useTelemetry } from '@comfyorg/telemetry'
 import {
   getActiveCheckoutJourney,
-  toCheckoutJourneyContext
+  toCheckoutJourneyContext,
 } from '@/platform/billing/utils/checkoutJourney'
 import type { CheckoutJourneyRecord } from '@/platform/billing/utils/checkoutJourney'
 
@@ -27,18 +27,18 @@ let progress: {
 
 export function trackCheckoutJourneyPhase(
   record: CheckoutJourneyRecord,
-  phase: CheckoutJourneyPhaseEvent
+  phase: CheckoutJourneyPhaseEvent,
 ): void {
   if (phase.phase !== 'abandoned' && phase.phase !== 'ended') {
     progress = {
       journeyId: record.journey_id,
       lastPhase: phase.phase,
-      accounted: false
+      accounted: false,
     }
   }
   useTelemetry()?.trackCheckoutJourneyEvent({
     ...toCheckoutJourneyContext(record),
-    ...phase
+    ...phase,
   })
 }
 
@@ -68,14 +68,14 @@ export function reportCheckoutJourneyExit(exit: CloudCheckoutExit): void {
   trackCheckoutJourneyPhase(journey, {
     phase: 'abandoned',
     last_phase: open.lastPhase,
-    exit
+    exit,
   })
 }
 
 /** For a checkout dialog: its close, or the page going away while it is open, is an exit. */
 export function useCheckoutJourneyExit(): void {
   useEventListener(window, 'pagehide', () =>
-    reportCheckoutJourneyExit('page_exit')
+    reportCheckoutJourneyExit('page_exit'),
   )
   onScopeDispose(() => reportCheckoutJourneyExit('dialog_close'))
 }

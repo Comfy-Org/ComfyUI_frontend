@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   unpackSubgraph: vi.fn(),
   addSubgraphToLibrary: vi.fn(),
   frameNodes: vi.fn(),
-  canDistribute: { value: true }
+  canDistribute: { value: true },
 }))
 
 const i18n = createI18n({
@@ -19,7 +19,7 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 vi.mock<unknown>(
@@ -29,9 +29,9 @@ vi.mock<unknown>(
       copySelection: vi.fn(),
       duplicateSelection: vi.fn(),
       deleteSelection: vi.fn(),
-      renameSelection: vi.fn()
-    })
-  })
+      renameSelection: vi.fn(),
+    }),
+  }),
 )
 
 vi.mock<unknown>(
@@ -42,23 +42,23 @@ vi.mock<unknown>(
       distributeOptions: [{ localizedName: 'distribute', icon: 'distribute' }],
       applyAlign: vi.fn(),
       applyDistribute: vi.fn(),
-      canDistribute: mocks.canDistribute
-    })
-  })
+      canDistribute: mocks.canDistribute,
+    }),
+  }),
 )
 
 vi.mock<unknown>(import('@/composables/graph/useSubgraphOperations'), () => ({
   useSubgraphOperations: () => ({
     convertToSubgraph: mocks.convertToSubgraph,
     unpackSubgraph: mocks.unpackSubgraph,
-    addSubgraphToLibrary: mocks.addSubgraphToLibrary
-  })
+    addSubgraphToLibrary: mocks.addSubgraphToLibrary,
+  }),
 }))
 
 vi.mock<unknown>(import('@/composables/graph/useFrameNodes'), () => ({
   useFrameNodes: () => ({
-    frameNodes: mocks.frameNodes
-  })
+    frameNodes: mocks.frameNodes,
+  }),
 }))
 
 function setupComposable() {
@@ -67,7 +67,7 @@ function setupComposable() {
     setup() {
       composable = useSelectionMenuOptions()
       return () => null
-    }
+    },
   })
   render(Wrapper, { global: { plugins: [i18n] } })
   return composable
@@ -81,7 +81,7 @@ describe('useSelectionMenuOptions - multiple nodes options', () => {
     expect(menu.map((option) => option.label)).toEqual([
       'contextMenu.Align Selected To',
       'contextMenu.Distribute Nodes',
-      'g.tidyUp'
+      'g.tidyUp',
     ])
   })
 
@@ -95,11 +95,11 @@ describe('useSelectionMenuOptions - multiple nodes options', () => {
       const { getAlignmentOptions } = setupComposable()
 
       const distribute = getAlignmentOptions().find(
-        (option) => option.label === 'contextMenu.Distribute Nodes'
+        (option) => option.label === 'contextMenu.Distribute Nodes',
       )
 
       expect(distribute?.disabled).toBe(!canDistribute)
-    }
+    },
   )
 
   it('returns Frame Nodes option that invokes frameNodes when called', () => {
@@ -119,7 +119,7 @@ describe('useSelectionMenuOptions - multiple nodes options', () => {
     const options = getMultipleNodesOptions()
 
     const groupNodeOption = options.find(
-      (opt) => opt.label === 'contextMenu.Convert to Group Node'
+      (opt) => opt.label === 'contextMenu.Convert to Group Node',
     )
     expect(groupNodeOption).toBeUndefined()
   })
@@ -130,7 +130,7 @@ describe('useSelectionMenuOptions - subgraph options', () => {
     const { getSubgraphOptions } = setupComposable()
     const options = getSubgraphOptions({
       hasSubgraphs: false,
-      hasMultipleSelection: true
+      hasMultipleSelection: true,
     })
 
     expect(options).toHaveLength(1)
@@ -142,7 +142,7 @@ describe('useSelectionMenuOptions - subgraph options', () => {
     const { getSubgraphOptions } = setupComposable()
     const options = getSubgraphOptions({
       hasSubgraphs: true,
-      hasMultipleSelection: true
+      hasMultipleSelection: true,
     })
     const labels = options.map((option) => option.label)
 
@@ -155,18 +155,18 @@ describe('useSelectionMenuOptions - subgraph options', () => {
     const { getSubgraphOptions } = setupComposable()
     const options = getSubgraphOptions({
       hasSubgraphs: true,
-      hasMultipleSelection: false
+      hasMultipleSelection: false,
     })
 
     const labels = options.map((option) => option.label)
     expect(labels).toEqual([
       'contextMenu.Convert to Subgraph',
       'contextMenu.Add Subgraph to Library',
-      'contextMenu.Unpack Subgraph'
+      'contextMenu.Unpack Subgraph',
     ])
 
     const addToLibraryOption = options.find(
-      (option) => option.label === 'contextMenu.Add Subgraph to Library'
+      (option) => option.label === 'contextMenu.Add Subgraph to Library',
     )
     expect(addToLibraryOption?.action).toBe(mocks.addSubgraphToLibrary)
   })

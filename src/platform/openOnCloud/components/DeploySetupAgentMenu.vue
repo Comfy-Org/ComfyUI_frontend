@@ -15,7 +15,7 @@
         v-if="
           pendingServerFact(
             'BE-26598',
-            flags.openOnCloudUseLocalAgentEnabled && localAgentEnabled
+            flags.openOnCloudUseLocalAgentEnabled && localAgentEnabled,
           )
         "
         :disabled="isOpeningAgent"
@@ -45,7 +45,7 @@ const { flags } = useFeatureFlags()
 const {
   enabled: localAgentEnabled,
   isOpening: isOpeningAgent,
-  open: openLocalAgent
+  open: openLocalAgent,
 } = useLocalAgentPanelPort()
 
 const { prepareBrief, copyBrief, openBriefIn } = useRunOnCloudHandoff()
@@ -63,7 +63,7 @@ async function useLocalAgent() {
 function track(buttonId: string) {
   useTelemetry()?.trackUiButtonClicked({
     button_id: buttonId,
-    element_group: 'run_on_cloud'
+    element_group: 'run_on_cloud',
   })
 }
 
@@ -74,7 +74,7 @@ function pickLocalAgent() {
 
 const AGENT_APP_BUTTON_IDS: Record<AgentApp, string> = {
   claude: 'run_on_cloud_open_in_claude_clicked',
-  codex: 'run_on_cloud_open_in_codex_clicked'
+  codex: 'run_on_cloud_open_in_codex_clicked',
 }
 
 function pickAgentApp(app: AgentApp) {

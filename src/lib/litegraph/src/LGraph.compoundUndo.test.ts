@@ -117,7 +117,7 @@ function buildCompoundGraph(): CompoundGraph {
     sinkId: sink.id,
     inboundLinkId: inbound.id,
     outboundLinkId: outbound.id,
-    rerouteId: reroute.id
+    rerouteId: reroute.id,
   }
 }
 
@@ -138,17 +138,17 @@ function endpoints(link: LLink | undefined) {
     origin_id: link.origin_id,
     origin_slot: link.origin_slot,
     target_id: link.target_id,
-    target_slot: link.target_slot
+    target_slot: link.target_slot,
   }
 }
 
 function linkInto(
   graph: LGraph,
   targetId: NodeId,
-  targetSlot: number
+  targetSlot: number,
 ): LLink | undefined {
   return [...graph.links.values()].find(
-    (link) => link.target_id === targetId && link.target_slot === targetSlot
+    (link) => link.target_id === targetId && link.target_slot === targetSlot,
   )
 }
 
@@ -182,7 +182,7 @@ describe('compound undo', () => {
       // The reroute is *not* removed with the link it was on. It stays in the
       // graph, and the floating-link id it holds resolves to a real registered
       // floating link — the store migration made the preserved reroute chain
-      // authoritative instead of leaving a dangling id (see ADR-CRDT-LAYOUT-0003).
+      // authoritative instead of leaving a dangling id (see ADR-CRDT-LAYOUT-crdt-layout-intent-and-local-measurement).
       const orphan = graph.reroutes.get(rerouteId)!
       expect(orphan).toBeDefined()
       expect([...orphan.linkIds]).toEqual([])
@@ -218,13 +218,13 @@ describe('compound undo', () => {
         origin_id: sourceId,
         origin_slot: 0,
         target_id: middleId,
-        target_slot: 0
+        target_slot: 0,
       })
       expect(endpoints(linkInto(graph, sinkId, 0))).toEqual({
         origin_id: middleId,
         origin_slot: 0,
         target_id: sinkId,
-        target_slot: 0
+        target_slot: 0,
       })
       expect(graph.links.size).toBe(2)
       expect(graph.floatingLinks.size).toBe(0)
@@ -266,7 +266,9 @@ describe('compound undo', () => {
 
       const widgets = graph.getNodeById(middleId)!.widgets!
       expect(
-        Object.fromEntries(widgets.map((widget) => [widget.name, widget.value]))
+        Object.fromEntries(
+          widgets.map((widget) => [widget.name, widget.value]),
+        ),
       ).toEqual({ steps: STEPS_VALUE, prompt: PROMPT_VALUE })
     })
 
@@ -317,7 +319,7 @@ describe('compound undo', () => {
 
       // The post-removal snapshot still carries the orphan, with no links.
       expect(
-        serializedReroutes(redoState).map((reroute) => reroute.id)
+        serializedReroutes(redoState).map((reroute) => reroute.id),
       ).toEqual([rerouteId])
 
       restore(graph, redoState)
@@ -326,10 +328,10 @@ describe('compound undo', () => {
       // reroute survives validation on reload: redo and the original delete
       // now leave the same graph. (The dedicated stores made the preserved
       // chain a real floating link where it used to be a dangling id that
-      // reload validation discarded; see ADR-CRDT-LAYOUT-0003.)
+      // reload validation discarded; see ADR-CRDT-LAYOUT-crdt-layout-intent-and-local-measurement.)
       expect(graph.reroutes.size).toBe(1)
       expect(
-        serializedReroutes(snapshot(graph)).map((reroute) => reroute.id)
+        serializedReroutes(snapshot(graph)).map((reroute) => reroute.id),
       ).toEqual([rerouteId])
     })
 
@@ -417,13 +419,13 @@ describe('compound undo', () => {
         origin_id: sourceId,
         origin_slot: 0,
         target_id: middleId,
-        target_slot: 0
+        target_slot: 0,
       })
       expect(endpoints(linkInto(graph, sinkId, 0))).toEqual({
         origin_id: middleId,
         origin_slot: 0,
         target_id: sinkId,
-        target_slot: 0
+        target_slot: 0,
       })
 
       const reroute = graph.reroutes.get(rerouteId)!

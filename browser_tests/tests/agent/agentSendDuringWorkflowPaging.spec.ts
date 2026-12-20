@@ -16,7 +16,7 @@ sendDuringPagingTest(
     await expect(panel.userMessageBubbles).toHaveText([PROMPT])
     nextPage.release()
     await pagedSend.expectReplyOnlyOnTarget()
-  }
+  },
 )
 
 sendDuringPagingTest(
@@ -34,18 +34,18 @@ sendDuringPagingTest(
       .poll(
         async () =>
           postedWorkflowIds.length > 0 ||
-          (await panel.retryPendingButton.isVisible())
+          (await panel.retryPendingButton.isVisible()),
       )
       .toBe(true)
     expect(postedWorkflowIds).toHaveLength(0)
     await expect(panel.retryPendingButton).toBeEnabled()
     await expect(panel.pendingSendError).toContainText(
-      "ComfyUI couldn't identify this saved workflow"
+      "ComfyUI couldn't identify this saved workflow",
     )
     await expect(targetTab.and(new Topbar(page).getActiveTab())).toBeVisible()
     nextPage.release()
     releaseRestart.release()
     await panel.retryPendingButton.click()
     await pagedSend.expectReplyOnlyOnTarget()
-  }
+  },
 )

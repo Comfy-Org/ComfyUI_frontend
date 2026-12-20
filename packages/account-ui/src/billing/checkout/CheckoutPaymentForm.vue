@@ -1,6 +1,11 @@
 <template>
   <StripePaymentForm
     :publishable-key
+    :quote-id
+    :quote-version
+    :address-only
+    :billing-address-prefill
+    :locked
     :amount-cents
     :currency
     :copy
@@ -11,6 +16,7 @@
     :theme-key
     @confirm="(token, methodType) => emit('confirm', token, methodType)"
     @submitting-change="emit('submittingChange', $event)"
+    @billing-address-change="emit('billingAddressChange', $event)"
     @phase="emit('phase', $event)"
   >
     <template #submit="{ disabled, loading, verificationPending: pending }">
@@ -33,15 +39,23 @@
  * The payment form with the checkout's pay button: the card entry both the
  * cloud app and billing-web show when no saved method stands in for it.
  */
+import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
+
 import StripePaymentForm from '#/billing/stripe/StripePaymentForm.vue'
 import type {
+  BillingAddressChange,
   StripePaymentCopy,
-  StripePaymentPhase
+  StripePaymentPhase,
 } from '#/billing/stripe/stripePaymentPhase'
 import CheckoutButton from './CheckoutButton.vue'
 
 const {
   publishableKey,
+  quoteId,
+  quoteVersion,
+  billingAddressPrefill,
+  addressOnly = false,
+  locked = false,
   amountCents,
   currency,
   copy,
@@ -50,9 +64,14 @@ const {
   isLoading = false,
   verificationPending = false,
   canSubmit = true,
-  themeKey
+  themeKey,
 } = defineProps<{
   publishableKey: string
+  quoteId?: string
+  quoteVersion?: number
+  billingAddressPrefill?: SubscriptionPreview['billing_address_prefill']
+  addressOnly?: boolean
+  locked?: boolean
   amountCents: number
   currency: string
   copy: StripePaymentCopy
@@ -67,6 +86,7 @@ const {
 }>()
 
 const emit = defineEmits<{
+  billingAddressChange: [address: BillingAddressChange]
   confirm: [confirmationToken: string, paymentMethodType: string]
   submittingChange: [submitting: boolean]
   phase: [phase: StripePaymentPhase]

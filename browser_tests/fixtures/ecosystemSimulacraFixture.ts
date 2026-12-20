@@ -8,15 +8,15 @@ import { webSocketFixture } from '@e2e/fixtures/ws'
 
 const simulacraFixture = comfyPageFixture.extend<{ ecosystemSimulacra: void }>({
   initialLocalStorage: {
-    'Comfy.DevTools.EcosystemSimulacra': 'true'
+    'Comfy.DevTools.EcosystemSimulacra': 'true',
   },
   ecosystemSimulacra: [
     async ({ page }, use) => {
       await page.route('**/scripts/app.js', (route) =>
         route.fulfill({
           body: "export const app = window.comfyAPI?.app?.app ?? (await import('/src/scripts/appRegistry.ts')).useApp()",
-          contentType: 'text/javascript'
-        })
+          contentType: 'text/javascript',
+        }),
       )
       await page.route(
         '**/extensions/ComfyUI_devtools/ecosystemSimulacra.js*',
@@ -25,22 +25,22 @@ const simulacraFixture = comfyPageFixture.extend<{ ecosystemSimulacra: void }>({
             body: await readFile(
               resolve(
                 import.meta.dirname,
-                '../../tools/devtools/web/ecosystemSimulacra.js'
+                '../../tools/devtools/web/ecosystemSimulacra.js',
               ),
-              'utf8'
+              'utf8',
             ),
-            contentType: 'text/javascript'
-          })
+            contentType: 'text/javascript',
+          }),
       )
       await page.route('**/api/extensions', (route) =>
         route.fulfill({
-          json: ['/extensions/ComfyUI_devtools/ecosystemSimulacra.js']
-        })
+          json: ['/extensions/ComfyUI_devtools/ecosystemSimulacra.js'],
+        }),
       )
       await use()
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 export const test = mergeTests(simulacraFixture, webSocketFixture)

@@ -10,7 +10,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -23,12 +23,12 @@ import { useDialogStore } from '@/stores/dialogStore'
 import {
   attachUnifiedRemintInterceptor,
   cloudRetryPolicy,
-  fetchWithUnifiedRemint
+  fetchWithUnifiedRemint,
 } from '@/platform/auth/unified/remintRetry'
 import { attachRetryableStatusRetry } from '@/utils/axiosRetryableStatus'
 import {
   DEFAULT_RETRY_POLICY,
-  NO_RETRY_POLICY
+  NO_RETRY_POLICY,
 } from '@comfyorg/api-client/retryPolicy'
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -40,7 +40,7 @@ vi.mock(import('@/composables/useFeatureFlags'))
 // The axios interceptor gates on shouldRemintCloudRequest(), which is a no-op
 // off-cloud; the unit env is not a cloud build, so force it on.
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: true
+  isCloud: true,
 }))
 
 beforeEach(() => {
@@ -51,14 +51,14 @@ describe('cloudRetryPolicy', () => {
   it('opts a cloud request into the sign-in refusal resend', () => {
     expect(cloudRetryPolicy()).toEqual({
       ...DEFAULT_RETRY_POLICY,
-      retrySignInRefusal: true
+      retrySignInRefusal: true,
     })
   })
 
   it('keeps the attempts of the policy it was given', () => {
     expect(cloudRetryPolicy(NO_RETRY_POLICY)).toEqual({
       ...NO_RETRY_POLICY,
-      retrySignInRefusal: true
+      retrySignInRefusal: true,
     })
   })
 })
@@ -72,33 +72,36 @@ describe('fetchWithUnifiedRemint', () => {
       .mockResolvedValueOnce(unauthorized)
       .mockResolvedValueOnce(ok)
     vi.mocked(useWorkspaceAuthStore().remintUnifiedOnce).mockResolvedValue(
-      'tokenB'
+      'tokenB',
     )
 
     const result = await fetchWithUnifiedRemint(
       'https://cloud/x',
       {
-        headers: { Authorization: 'Bearer tokenA' as const, 'Comfy-User': 'u1' }
+        headers: {
+          Authorization: 'Bearer tokenA' as const,
+          'Comfy-User': 'u1',
+        },
       },
-      true
+      true,
     )
 
     expect(result).toBe(ok)
     expect(fetch).toHaveBeenCalledTimes(2)
     expect(useWorkspaceAuthStore().remintUnifiedOnce).toHaveBeenCalledTimes(1)
     expect(useWorkspaceAuthStore().remintUnifiedOnce).toHaveBeenCalledWith(
-      'tokenA'
+      'tokenA',
     )
 
     const retryHeaders = new Headers(vi.mocked(fetch).mock.calls[1][1]?.headers)
     expect(retryHeaders.get('Authorization')).toBe('Bearer tokenB')
     expect(retryHeaders.get('Comfy-User')).toBe('u1')
     expect(
-      useTelemetry()?.trackUnifiedAuthRetry
+      useTelemetry()?.trackUnifiedAuthRetry,
     ).toHaveBeenCalledExactlyOnceWith({
       transport: 'fetch',
       outcome: 'succeeded',
-      final_status: 200
+      final_status: 200,
     })
   })
 
@@ -108,25 +111,25 @@ describe('fetchWithUnifiedRemint', () => {
       .mockResolvedValueOnce(unauthorized)
       .mockResolvedValueOnce(secondUnauthorized)
     vi.mocked(useWorkspaceAuthStore().remintUnifiedOnce).mockResolvedValue(
-      'tokenB'
+      'tokenB',
     )
 
     const result = await fetchWithUnifiedRemint(
       'https://cloud/x',
       { headers: { Authorization: 'Bearer tokenA' as const } },
-      true
+      true,
     )
 
     expect(result).toBe(secondUnauthorized)
     expect(fetch).toHaveBeenCalledTimes(2)
     expect(useWorkspaceAuthStore().remintUnifiedOnce).toHaveBeenCalledTimes(1)
     expect(
-      useTelemetry()?.trackUnifiedAuthRetry
+      useTelemetry()?.trackUnifiedAuthRetry,
     ).toHaveBeenCalledExactlyOnceWith({
       transport: 'fetch',
       outcome: 'failed',
       final_status: 401,
-      failure_reason: 'retry_rejected'
+      failure_reason: 'retry_rejected',
     })
   })
 
@@ -136,7 +139,7 @@ describe('fetchWithUnifiedRemint', () => {
     const result = await fetchWithUnifiedRemint(
       'https://cloud/x',
       { headers: { Authorization: 'Bearer tokenA' as const } },
-      false
+      false,
     )
 
     expect(result).toBe(unauthorized)
@@ -161,7 +164,7 @@ describe('fetchWithUnifiedRemint', () => {
       const pending = fetchWithUnifiedRemint(
         'https://cloud/x',
         { headers: { Authorization: 'Bearer tokenA' as const } },
-        true
+        true,
       )
       await vi.advanceTimersByTimeAsync(1_000)
 
@@ -179,13 +182,13 @@ describe('fetchWithUnifiedRemint', () => {
         .mockResolvedValueOnce(unavailable())
         .mockResolvedValueOnce(ok)
       vi.mocked(useWorkspaceAuthStore().remintUnifiedOnce).mockResolvedValue(
-        'tokenB'
+        'tokenB',
       )
 
       const pending = fetchWithUnifiedRemint(
         'https://cloud/x',
         { headers: { Authorization: 'Bearer tokenA' as const } },
-        true
+        true,
       )
       await vi.advanceTimersByTimeAsync(10_000)
 
@@ -202,7 +205,7 @@ describe('fetchWithUnifiedRemint', () => {
         { headers: { Authorization: 'Bearer tokenA' as const } },
         true,
         undefined,
-        NO_RETRY_POLICY
+        NO_RETRY_POLICY,
       )
 
       expect(result.status).toBe(503)
@@ -215,7 +218,7 @@ describe('fetchWithUnifiedRemint', () => {
       const result = await fetchWithUnifiedRemint(
         'https://cloud/x',
         { method: 'POST', body: '{}' },
-        true
+        true,
       )
 
       expect(result.status).toBe(503)
@@ -226,9 +229,9 @@ describe('fetchWithUnifiedRemint', () => {
       new Response(
         JSON.stringify({
           code: 'unavailable',
-          message: 'authentication service unavailable'
+          message: 'authentication service unavailable',
         }),
-        { status: 503, headers: { 'Retry-After': '1' } }
+        { status: 503, headers: { 'Retry-After': '1' } },
       )
 
     it('sends a POST once more when the sign-in check answers 503', async () => {
@@ -241,9 +244,9 @@ describe('fetchWithUnifiedRemint', () => {
         {
           method: 'POST',
           body: '{}',
-          headers: { Authorization: 'Bearer tokenA' as const }
+          headers: { Authorization: 'Bearer tokenA' as const },
         },
-        true
+        true,
       )
       await vi.advanceTimersByTimeAsync(1_250)
 
@@ -258,7 +261,7 @@ describe('fetchWithUnifiedRemint', () => {
         .mockResolvedValueOnce(unauthorized)
         .mockResolvedValueOnce(ok)
       vi.mocked(useWorkspaceAuthStore().remintUnifiedOnce).mockResolvedValue(
-        'tokenB'
+        'tokenB',
       )
 
       const pending = fetchWithUnifiedRemint(
@@ -266,19 +269,19 @@ describe('fetchWithUnifiedRemint', () => {
         {
           method: 'POST',
           body: '{}',
-          headers: { Authorization: 'Bearer tokenA' as const }
+          headers: { Authorization: 'Bearer tokenA' as const },
         },
-        true
+        true,
       )
       await vi.advanceTimersByTimeAsync(1_250)
 
       expect(await pending).toBe(ok)
       expect(fetch).toHaveBeenCalledTimes(3)
       expect(useWorkspaceAuthStore().remintUnifiedOnce).toHaveBeenCalledWith(
-        'tokenA'
+        'tokenA',
       )
       const retryHeaders = new Headers(
-        vi.mocked(fetch).mock.calls[2][1]?.headers
+        vi.mocked(fetch).mock.calls[2][1]?.headers,
       )
       expect(retryHeaders.get('Authorization')).toBe('Bearer tokenB')
     })
@@ -291,7 +294,7 @@ describe('fetchWithUnifiedRemint', () => {
     const result = await fetchWithUnifiedRemint(
       'https://cloud/x',
       { headers: { Authorization: 'Bearer t' as const } },
-      true
+      true,
     )
 
     expect(result).toBe(serverError)
@@ -306,19 +309,19 @@ describe('fetchWithUnifiedRemint', () => {
     const result = await fetchWithUnifiedRemint(
       'https://cloud/x',
       { headers: { Authorization: 'Bearer t' as const } },
-      true
+      true,
     )
 
     expect(result).toBe(unauthorized)
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(useWorkspaceAuthStore().remintUnifiedOnce).toHaveBeenCalledTimes(1)
     expect(
-      useTelemetry()?.trackUnifiedAuthRetry
+      useTelemetry()?.trackUnifiedAuthRetry,
     ).toHaveBeenCalledExactlyOnceWith({
       transport: 'fetch',
       outcome: 'failed',
       final_status: 401,
-      failure_reason: 'remint_failed'
+      failure_reason: 'remint_failed',
     })
   })
 
@@ -327,17 +330,17 @@ describe('fetchWithUnifiedRemint', () => {
       .mockResolvedValueOnce(unauthorized)
       .mockResolvedValueOnce(ok)
     vi.mocked(useWorkspaceAuthStore().remintUnifiedOnce).mockResolvedValue(
-      'tokenB'
+      'tokenB',
     )
     const request = new Request('https://cloud/x', {
-      headers: { Authorization: 'Bearer tokenA' as const }
+      headers: { Authorization: 'Bearer tokenA' as const },
     })
 
     const result = await fetchWithUnifiedRemint(request, {}, true)
 
     expect(result).toBe(ok)
     expect(useWorkspaceAuthStore().remintUnifiedOnce).toHaveBeenCalledWith(
-      'tokenA'
+      'tokenA',
     )
     const retryHeaders = new Headers(vi.mocked(fetch).mock.calls[1][1]?.headers)
     expect(retryHeaders.get('Authorization')).toBe('Bearer tokenB')
@@ -348,7 +351,7 @@ describe('fetchWithUnifiedRemint', () => {
     const request = new Request('https://cloud/x', {
       method: 'POST',
       body,
-      headers: { Authorization: 'Bearer tokenA' as const }
+      headers: { Authorization: 'Bearer tokenA' as const },
     })
     vi.mocked(fetch)
       .mockImplementationOnce(async (input) => {
@@ -363,7 +366,7 @@ describe('fetchWithUnifiedRemint', () => {
         return ok
       })
     vi.mocked(useWorkspaceAuthStore().remintUnifiedOnce).mockResolvedValue(
-      'tokenB'
+      'tokenB',
     )
 
     const result = await fetchWithUnifiedRemint(request, {}, true)
@@ -383,25 +386,25 @@ describe('fetchWithUnifiedRemint', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(useWorkspaceAuthStore().remintUnifiedOnce).not.toHaveBeenCalled()
     expect(
-      useTelemetry()?.trackUnifiedAuthRetry
+      useTelemetry()?.trackUnifiedAuthRetry,
     ).toHaveBeenCalledExactlyOnceWith({
       transport: 'fetch',
       outcome: 'failed',
       final_status: 401,
-      failure_reason: 'missing_bearer'
+      failure_reason: 'missing_bearer',
     })
   })
 
   it('surfaces the original 401 when the re-mint throws a permanent auth error', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(unauthorized)
     vi.mocked(useWorkspaceAuthStore().remintUnifiedOnce).mockRejectedValue(
-      new Error('INVALID_FIREBASE_TOKEN')
+      new Error('INVALID_FIREBASE_TOKEN'),
     )
 
     const result = await fetchWithUnifiedRemint(
       'https://cloud/x',
       { headers: { Authorization: 'Bearer t' as const } },
-      true
+      true,
     )
 
     expect(result).toBe(unauthorized)
@@ -413,13 +416,13 @@ describe('fetchWithUnifiedRemint', () => {
     const thrown = new TypeError('Failed to fetch dynamically imported module')
     vi.mocked(fetch).mockResolvedValueOnce(unauthorized)
     vi.mocked(useWorkspaceAuthStore().remintUnifiedOnce).mockRejectedValue(
-      thrown
+      thrown,
     )
 
     const result = await fetchWithUnifiedRemint(
       'https://cloud/x',
       { headers: { Authorization: 'Bearer secret-token' as const } },
-      true
+      true,
     )
 
     expect(result).toBe(unauthorized)
@@ -430,21 +433,21 @@ describe('fetchWithUnifiedRemint', () => {
         failure_kind: 'caught_unexpected',
         feature_area: 'auth',
         operation: 'auth',
-        outcome: 'failed'
+        outcome: 'failed',
       },
-      level: 'error'
+      level: 'error',
     })
     expect(
-      JSON.stringify(vi.mocked(reportError).mock.calls[0][1])
+      JSON.stringify(vi.mocked(reportError).mock.calls[0][1]),
     ).not.toContain('secret-token')
     expect(console.warn).not.toHaveBeenCalled()
     expect(
-      useTelemetry()?.trackUnifiedAuthRetry
+      useTelemetry()?.trackUnifiedAuthRetry,
     ).toHaveBeenCalledExactlyOnceWith({
       transport: 'fetch',
       outcome: 'failed',
       final_status: 401,
-      failure_reason: 'remint_failed'
+      failure_reason: 'remint_failed',
     })
   })
 
@@ -455,7 +458,7 @@ describe('fetchWithUnifiedRemint', () => {
     await fetchWithUnifiedRemint(
       'https://cloud/x',
       { headers: { Authorization: 'Bearer t' as const } },
-      true
+      true,
     )
 
     expect(reportError).not.toHaveBeenCalled()
@@ -464,7 +467,7 @@ describe('fetchWithUnifiedRemint', () => {
   it('surfaces the original 401 without re-minting when the body is a non-replayable stream', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(unauthorized)
     vi.mocked(useWorkspaceAuthStore().remintUnifiedOnce).mockResolvedValue(
-      'tokenB'
+      'tokenB',
     )
 
     const result = await fetchWithUnifiedRemint(
@@ -472,21 +475,21 @@ describe('fetchWithUnifiedRemint', () => {
       {
         method: 'POST',
         body: new ReadableStream<Uint8Array>(),
-        headers: { Authorization: 'Bearer tokenA' as const }
+        headers: { Authorization: 'Bearer tokenA' as const },
       },
-      true
+      true,
     )
 
     expect(result).toBe(unauthorized)
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(useWorkspaceAuthStore().remintUnifiedOnce).not.toHaveBeenCalled()
     expect(
-      useTelemetry()?.trackUnifiedAuthRetry
+      useTelemetry()?.trackUnifiedAuthRetry,
     ).toHaveBeenCalledExactlyOnceWith({
       transport: 'fetch',
       outcome: 'failed',
       final_status: 401,
-      failure_reason: 'non_replayable_body'
+      failure_reason: 'non_replayable_body',
     })
   })
 
@@ -495,7 +498,7 @@ describe('fetchWithUnifiedRemint', () => {
       .mockResolvedValueOnce(unauthorized)
       .mockResolvedValueOnce(ok)
     vi.mocked(useWorkspaceAuthStore().remintUnifiedOnce).mockResolvedValue(
-      'tokenB'
+      'tokenB',
     )
     const originalController = new AbortController()
     const freshController = new AbortController()
@@ -506,10 +509,10 @@ describe('fetchWithUnifiedRemint', () => {
       'https://cloud/x',
       {
         headers: { Authorization: 'Bearer tokenA' as const },
-        signal: originalController.signal
+        signal: originalController.signal,
       },
       true,
-      { clearInitialTimeout, createSignal }
+      { clearInitialTimeout, createSignal },
     )
 
     expect(result).toBe(ok)
@@ -530,7 +533,7 @@ describe('fetchWithUnifiedRemint', () => {
       'https://cloud/x',
       { headers: { Authorization: 'Bearer tokenA' as const } },
       false,
-      { clearInitialTimeout, createSignal }
+      { clearInitialTimeout, createSignal },
     )
 
     expect(result).toBe(unauthorized)
@@ -541,22 +544,22 @@ describe('fetchWithUnifiedRemint', () => {
   it.for([
     {
       shape: 'object',
-      headers: { Authorization: 'Bearer tokenA' as const, 'Comfy-User': 'u1' }
+      headers: { Authorization: 'Bearer tokenA' as const, 'Comfy-User': 'u1' },
     },
     {
       shape: 'array of tuples',
       headers: [
         ['Authorization', 'Bearer tokenA'],
-        ['Comfy-User', 'u1']
-      ]
+        ['Comfy-User', 'u1'],
+      ],
     },
     {
       shape: 'Headers',
       headers: new Headers({
         Authorization: 'Bearer tokenA' as const,
-        'Comfy-User': 'u1'
-      })
-    }
+        'Comfy-User': 'u1',
+      }),
+    },
   ] as { shape: string; headers: HeadersInit }[])(
     'preserves method/body and replaces Authorization on a POST retry ($shape headers)',
     async ({ headers }) => {
@@ -564,14 +567,14 @@ describe('fetchWithUnifiedRemint', () => {
         .mockResolvedValueOnce(unauthorized)
         .mockResolvedValueOnce(ok)
       vi.mocked(useWorkspaceAuthStore().remintUnifiedOnce).mockResolvedValue(
-        'tokenB'
+        'tokenB',
       )
       const body = JSON.stringify({ amount: 5 })
 
       await fetchWithUnifiedRemint(
         'https://cloud/x',
         { method: 'POST', body, headers },
-        true
+        true,
       )
 
       const retryInit = vi.mocked(fetch).mock.calls[1][1]
@@ -581,7 +584,7 @@ describe('fetchWithUnifiedRemint', () => {
       const retryHeaders = new Headers(retryInit.headers)
       expect(retryHeaders.get('Authorization')).toBe('Bearer tokenB')
       expect(retryHeaders.get('Comfy-User')).toBe('u1')
-    }
+    },
   )
 })
 
@@ -599,7 +602,7 @@ describe('attachUnifiedRemintInterceptor', () => {
         status,
         statusText: String(status),
         headers: {},
-        config
+        config,
       }
       if (status >= 200 && status < 300) {
         return response
@@ -609,7 +612,7 @@ describe('attachUnifiedRemintInterceptor', () => {
         AxiosError.ERR_BAD_REQUEST,
         config,
         null,
-        response
+        response,
       )
     })
   }
@@ -624,52 +627,52 @@ describe('attachUnifiedRemintInterceptor', () => {
   it('re-mints once and retries the request with the fresh token (AC1)', async () => {
     const { client, adapter } = makeClient([401, 200])
     vi.mocked(useWorkspaceAuthStore().remintUnifiedOnce).mockResolvedValue(
-      'tokenB'
+      'tokenB',
     )
 
     const res = await client.get('https://cloud/x', {
-      headers: { Authorization: 'Bearer tokenA' as const }
+      headers: { Authorization: 'Bearer tokenA' as const },
     })
 
     expect(res.status).toBe(200)
     expect(adapter).toHaveBeenCalledTimes(2)
     expect(useWorkspaceAuthStore().remintUnifiedOnce).toHaveBeenCalledTimes(1)
     expect(useWorkspaceAuthStore().remintUnifiedOnce).toHaveBeenCalledWith(
-      'tokenA'
+      'tokenA',
     )
     expect(String(adapter.mock.calls[1][0].headers.Authorization)).toBe(
-      'Bearer tokenB'
+      'Bearer tokenB',
     )
     expect(
-      useTelemetry()?.trackUnifiedAuthRetry
+      useTelemetry()?.trackUnifiedAuthRetry,
     ).toHaveBeenCalledExactlyOnceWith({
       transport: 'axios',
       outcome: 'succeeded',
-      final_status: 200
+      final_status: 200,
     })
   })
 
   it('retries once then surfaces a persistent 401 (AC2)', async () => {
     const { client, adapter } = makeClient([401, 401])
     vi.mocked(useWorkspaceAuthStore().remintUnifiedOnce).mockResolvedValue(
-      'tokenB'
+      'tokenB',
     )
 
     await expect(
       client.get('https://cloud/x', {
-        headers: { Authorization: 'Bearer tokenA' as const }
-      })
+        headers: { Authorization: 'Bearer tokenA' as const },
+      }),
     ).rejects.toMatchObject({ response: { status: 401 } })
 
     expect(adapter).toHaveBeenCalledTimes(2)
     expect(useWorkspaceAuthStore().remintUnifiedOnce).toHaveBeenCalledTimes(1)
     expect(
-      useTelemetry()?.trackUnifiedAuthRetry
+      useTelemetry()?.trackUnifiedAuthRetry,
     ).toHaveBeenCalledExactlyOnceWith({
       transport: 'axios',
       outcome: 'failed',
       final_status: 401,
-      failure_reason: 'retry_rejected'
+      failure_reason: 'retry_rejected',
     })
   })
 
@@ -679,11 +682,11 @@ describe('attachUnifiedRemintInterceptor', () => {
     attachRetryableStatusRetry(client, { sleep: async () => {} })
     attachUnifiedRemintInterceptor(client)
     vi.mocked(useWorkspaceAuthStore().remintUnifiedOnce).mockResolvedValue(
-      'tokenB'
+      'tokenB',
     )
 
     const res = await client.get('https://cloud/x', {
-      headers: { Authorization: 'Bearer tokenA' as const }
+      headers: { Authorization: 'Bearer tokenA' as const },
     })
 
     expect(res.status).toBe(200)
@@ -700,8 +703,8 @@ describe('attachUnifiedRemintInterceptor', () => {
 
     await expect(
       client.get('https://cloud/x', {
-        headers: { Authorization: 'Bearer tokenA' as const }
-      })
+        headers: { Authorization: 'Bearer tokenA' as const },
+      }),
     ).rejects.toMatchObject({ response: { status: 401 } })
 
     expect(adapter).toHaveBeenCalledTimes(1)
@@ -712,14 +715,14 @@ describe('attachUnifiedRemintInterceptor', () => {
   it('does not re-mint a request flagged __skipUnifiedRemint (acceptInvite)', async () => {
     const { client, adapter } = makeClient([401])
     vi.mocked(useWorkspaceAuthStore().remintUnifiedOnce).mockResolvedValue(
-      'tokenB'
+      'tokenB',
     )
 
     await expect(
       client.post('https://cloud/invites/x/accept', null, {
         headers: { Authorization: 'Bearer firebase' as const },
-        __skipUnifiedRemint: true
-      })
+        __skipUnifiedRemint: true,
+      }),
     ).rejects.toMatchObject({ response: { status: 401 } })
 
     expect(adapter).toHaveBeenCalledTimes(1)
@@ -730,7 +733,7 @@ describe('attachUnifiedRemintInterceptor', () => {
     const { client, adapter } = makeClient([401])
 
     await expect(client.get('https://cloud/x')).rejects.toMatchObject({
-      response: { status: 401 }
+      response: { status: 401 },
     })
 
     expect(adapter).toHaveBeenCalledTimes(1)
@@ -742,8 +745,8 @@ describe('attachUnifiedRemintInterceptor', () => {
 
     await expect(
       client.get('https://cloud/x', {
-        headers: { Authorization: 'Bearer t' as const }
-      })
+        headers: { Authorization: 'Bearer t' as const },
+      }),
     ).rejects.toMatchObject({ response: { status: 500 } })
 
     expect(useWorkspaceAuthStore().remintUnifiedOnce).not.toHaveBeenCalled()
@@ -752,13 +755,13 @@ describe('attachUnifiedRemintInterceptor', () => {
   it('preserves the POST body and method on a retry, with the fresh token', async () => {
     const { client, adapter } = makeClient([401, 200])
     vi.mocked(useWorkspaceAuthStore().remintUnifiedOnce).mockResolvedValue(
-      'tokenB'
+      'tokenB',
     )
 
     const res = await client.post(
       'https://cloud/topup',
       { amount: 5 },
-      { headers: { Authorization: 'Bearer tokenA' as const } }
+      { headers: { Authorization: 'Bearer tokenA' as const } },
     )
 
     expect(res.status).toBe(200)
@@ -784,7 +787,7 @@ describe('attachUnifiedRemintInterceptor', () => {
         status: okStatus ? 200 : 401,
         statusText: okStatus ? '200' : '401',
         headers: {},
-        config
+        config,
       }
       if (okStatus) return response
       throw new AxiosError(
@@ -792,20 +795,20 @@ describe('attachUnifiedRemintInterceptor', () => {
         AxiosError.ERR_BAD_REQUEST,
         config,
         null,
-        response
+        response,
       )
     })
     const client = axios.create({ adapter })
     attachUnifiedRemintInterceptor(client)
     vi.mocked(useWorkspaceAuthStore().remintUnifiedOnce).mockResolvedValue(
-      'tokenB'
+      'tokenB',
     )
 
     const a = await client.get('https://cloud/a', {
-      headers: { Authorization: 'Bearer tokenA' as const }
+      headers: { Authorization: 'Bearer tokenA' as const },
     })
     const b = await client.get('https://cloud/b', {
-      headers: { Authorization: 'Bearer tokenA' as const }
+      headers: { Authorization: 'Bearer tokenA' as const },
     })
 
     expect(a.status).toBe(200)
@@ -830,14 +833,14 @@ describe('an SSO refusal at the cloud request seams', () => {
     {
       ssoEnabled: true,
       body: { code: 'FORBIDDEN', message: 'no' },
-      shown: false
-    }
+      shown: false,
+    },
   ])(
     'fetch returns the 403 $body.code as is; the SSO screen shows: $shown (sso_enabled $ssoEnabled)',
     async ({ ssoEnabled, body, shown }) => {
       vi.mocked(useFeatureFlags().flags).ssoEnabled = ssoEnabled
       vi.mocked(fetch).mockImplementation(async () =>
-        Response.json(body, { status: 403 })
+        Response.json(body, { status: 403 }),
       )
 
       const response = await fetchWithUnifiedRemint('https://cloud/x', {}, true)
@@ -845,12 +848,12 @@ describe('an SSO refusal at the cloud request seams', () => {
       expect(response.status).toBe(403)
       expect(await response.json()).toEqual(body)
       expect(await ssoScreenShown()).toBe(shown)
-    }
+    },
   )
 
   it.for([
     { ssoEnabled: true, shown: true },
-    { ssoEnabled: false, shown: false }
+    { ssoEnabled: false, shown: false },
   ])(
     'axios rejects a 403 sso_required as is; the SSO screen shows: $shown (sso_enabled $ssoEnabled)',
     async ({ ssoEnabled, shown }) => {
@@ -867,18 +870,18 @@ describe('an SSO refusal at the cloud request seams', () => {
               status: 403,
               statusText: '403',
               headers: {},
-              config
-            }
+              config,
+            },
           )
-        }
+        },
       })
       attachUnifiedRemintInterceptor(client)
 
       await expect(client.get('https://cloud/x')).rejects.toMatchObject({
-        response: { status: 403 }
+        response: { status: 403 },
       })
       expect(await ssoScreenShown()).toBe(shown)
-    }
+    },
   )
 
   describe('when presenting the SSO screen fails', () => {
@@ -889,7 +892,7 @@ describe('an SSO refusal at the cloud request seams', () => {
         configurable: true,
         get: () => {
           throw failure
-        }
+        },
       })
     })
 
@@ -897,13 +900,13 @@ describe('an SSO refusal at the cloud request seams', () => {
       Object.defineProperty(vi.mocked(useFeatureFlags().flags), 'ssoEnabled', {
         configurable: true,
         writable: true,
-        value: false
+        value: false,
       })
     })
 
     it('fetch still returns the 403 and reports the failure', async () => {
       vi.mocked(fetch).mockImplementation(async () =>
-        Response.json(SSO_REFUSAL, { status: 403 })
+        Response.json(SSO_REFUSAL, { status: 403 }),
       )
 
       const response = await fetchWithUnifiedRemint('https://cloud/x', {}, true)
@@ -911,7 +914,7 @@ describe('an SSO refusal at the cloud request seams', () => {
       expect(response.status).toBe(403)
       expect(reportError).toHaveBeenCalledWith(failure, {
         surface: 'auth',
-        errorType: 'failure_presenting_sso_required'
+        errorType: 'failure_presenting_sso_required',
       })
     })
 
@@ -928,19 +931,19 @@ describe('an SSO refusal at the cloud request seams', () => {
               status: 403,
               statusText: '403',
               headers: {},
-              config
-            }
+              config,
+            },
           )
-        }
+        },
       })
       attachUnifiedRemintInterceptor(client)
 
       await expect(client.get('https://cloud/x')).rejects.toMatchObject({
-        response: { status: 403 }
+        response: { status: 403 },
       })
       expect(reportError).toHaveBeenCalledWith(failure, {
         surface: 'auth',
-        errorType: 'failure_presenting_sso_required'
+        errorType: 'failure_presenting_sso_required',
       })
     })
   })

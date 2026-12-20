@@ -3,7 +3,7 @@ import {
   render,
   screen,
   waitFor,
-  within
+  within,
 } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import userEvent from '@testing-library/user-event'
@@ -17,15 +17,15 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import AudioPreviewPlayer from '@/renderer/extensions/vueNodes/widgets/components/audio/AudioPreviewPlayer.vue'
 
 vi.mock(import('@/base/common/downloadUtil'), () => ({
-  downloadFile: vi.fn()
+  downloadFile: vi.fn(),
 }))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
   messages: {
-    en: { g: { audioPlaybackFailed: enMessages.g.audioPlaybackFailed } }
-  }
+    en: { g: { audioPlaybackFailed: enMessages.g.audioPlaybackFailed } },
+  },
 })
 
 const notSupported = () =>
@@ -36,11 +36,11 @@ function renderPlayer(modelValue?: string) {
     props: {
       modelValue,
       hideWhenEmpty: false,
-      showOptionsButton: true
+      showOptionsButton: true,
     },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 }
 
@@ -51,14 +51,14 @@ describe('AudioPreviewPlayer', () => {
 
     await user.click(screen.getByRole('button', { name: 'g.moreOptions' }))
     const speedMenu = await screen.findByRole('menuitem', {
-      name: 'g.playbackSpeed'
+      name: 'g.playbackSpeed',
     })
     expect(
-      within(speedMenu).getByTestId('menu-item-submenu-indicator')
+      within(speedMenu).getByTestId('menu-item-submenu-indicator'),
     ).toBeVisible()
     await user.keyboard('{ArrowDown}{ArrowRight}{End}')
     const doubleSpeed = await screen.findByRole('menuitemradio', {
-      name: 'g.2x'
+      name: 'g.2x',
     })
     await waitFor(() => expect(doubleSpeed).toHaveFocus())
     await user.keyboard('{Enter}')
@@ -66,10 +66,10 @@ describe('AudioPreviewPlayer', () => {
     await user.click(screen.getByRole('button', { name: 'g.moreOptions' }))
     await user.keyboard('{ArrowDown}{ArrowRight}')
     expect(
-      await screen.findByRole('menuitemradio', { name: 'g.2x' })
+      await screen.findByRole('menuitemradio', { name: 'g.2x' }),
     ).toBeChecked()
     expect(
-      screen.getByRole('menuitemradio', { name: 'g.1x' })
+      screen.getByRole('menuitemradio', { name: 'g.1x' }),
     ).not.toBeChecked()
   })
 
@@ -95,14 +95,14 @@ describe('AudioPreviewPlayer', () => {
         expect.any(DOMException),
         expect.objectContaining({
           errorType: 'error_playing_audio',
-          level: 'warning'
-        })
+          level: 'warning',
+        }),
       )
       expect(useToast().toasts).toContainEqual(
         expect.objectContaining({
           kind: 'error',
-          description: enMessages.g.audioPlaybackFailed
-        })
+          description: enMessages.g.audioPlaybackFailed,
+        }),
       )
       expect(useToast().toasts).toHaveLength(1)
     })
@@ -118,14 +118,14 @@ describe('AudioPreviewPlayer', () => {
 
       renderPlayer('http://example.com/audio.ogg')
       vi.spyOn(HTMLMediaElement.prototype, 'error', 'get').mockReturnValue(
-        fromPartial<MediaError>({ code: 4 })
+        fromPartial<MediaError>({ code: 4 }),
       )
 
       await user.click(screen.getByRole('button', { name: 'g.playPause' }))
 
       expect(load).toHaveBeenCalledTimes(1)
       expect(load.mock.invocationCallOrder[0]).toBeLessThan(
-        play.mock.invocationCallOrder[0]
+        play.mock.invocationCallOrder[0],
       )
     })
 
@@ -134,17 +134,17 @@ describe('AudioPreviewPlayer', () => {
       let position = 42
       let mediaError: MediaError | null = fromPartial<MediaError>({ code: 2 })
       vi.spyOn(HTMLMediaElement.prototype, 'error', 'get').mockImplementation(
-        () => mediaError
+        () => mediaError,
       )
       vi.spyOn(
         HTMLMediaElement.prototype,
         'currentTime',
-        'get'
+        'get',
       ).mockImplementation(() => position)
       vi.spyOn(
         HTMLMediaElement.prototype,
         'currentTime',
-        'set'
+        'set',
       ).mockImplementation((value: number) => {
         position = value
       })
@@ -166,12 +166,12 @@ describe('AudioPreviewPlayer', () => {
       let position = 42
       let mediaError: MediaError | null = fromPartial<MediaError>({ code: 2 })
       vi.spyOn(HTMLMediaElement.prototype, 'error', 'get').mockImplementation(
-        () => mediaError
+        () => mediaError,
       )
       vi.spyOn(
         HTMLMediaElement.prototype,
         'currentTime',
-        'get'
+        'get',
       ).mockImplementation(() => position)
       const seek = vi
         .spyOn(HTMLMediaElement.prototype, 'currentTime', 'set')
@@ -195,7 +195,7 @@ describe('AudioPreviewPlayer', () => {
     it('follows a pause that came from outside the player', async () => {
       vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
       vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockReturnValue(
-        true
+        true,
       )
       const user = userEvent.setup()
 
@@ -211,7 +211,7 @@ describe('AudioPreviewPlayer', () => {
 
     it('follows playback that started from outside the player', async () => {
       vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockReturnValue(
-        false
+        false,
       )
 
       renderPlayer('http://example.com/audio.mp3')
@@ -226,7 +226,7 @@ describe('AudioPreviewPlayer', () => {
     it('does not reload the previous file when the source is replaced', async () => {
       const loadedSources: string[] = []
       vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(function (
-        this: HTMLMediaElement
+        this: HTMLMediaElement,
       ) {
         loadedSources.push(this.src)
       })
@@ -237,7 +237,7 @@ describe('AudioPreviewPlayer', () => {
 
       expect(screen.getByTestId('audio-preview')).toHaveAttribute(
         'src',
-        'http://example.com/b.mp3'
+        'http://example.com/b.mp3',
       )
       expect(loadedSources).not.toContain('http://example.com/a.mp3')
     })
@@ -245,7 +245,7 @@ describe('AudioPreviewPlayer', () => {
     it('stays silent when the source fails to load while paused', async () => {
       renderPlayer('http://example.com/audio.mp3')
       vi.spyOn(HTMLMediaElement.prototype, 'error', 'get').mockReturnValue(
-        fromPartial<MediaError>({ code: 4 })
+        fromPartial<MediaError>({ code: 4 }),
       )
 
       await fireEvent.error(screen.getByTestId('audio-preview'))
@@ -264,8 +264,8 @@ describe('AudioPreviewPlayer', () => {
       vi.spyOn(HTMLMediaElement.prototype, 'error', 'get').mockReturnValue(
         fromPartial<MediaError>({
           code: 4,
-          message: 'DEMUXER_ERROR_COULD_NOT_OPEN'
-        })
+          message: 'DEMUXER_ERROR_COULD_NOT_OPEN',
+        }),
       )
 
       await fireEvent.error(screen.getByTestId('audio-preview'))
@@ -277,12 +277,12 @@ describe('AudioPreviewPlayer', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.objectContaining({
           message:
-            'Audio playback failed (MediaError 4): DEMUXER_ERROR_COULD_NOT_OPEN'
+            'Audio playback failed (MediaError 4): DEMUXER_ERROR_COULD_NOT_OPEN',
         }),
         expect.objectContaining({
           errorType: 'error_playing_audio',
-          level: 'warning'
-        })
+          level: 'warning',
+        }),
       )
     })
 
@@ -308,12 +308,12 @@ describe('AudioPreviewPlayer', () => {
 
     it('resets the shown elapsed time when the source is cleared mid-playback', async () => {
       vi.spyOn(HTMLMediaElement.prototype, 'duration', 'get').mockReturnValue(
-        90
+        90,
       )
       vi.spyOn(
         HTMLMediaElement.prototype,
         'currentTime',
-        'get'
+        'get',
       ).mockReturnValue(27)
 
       const { rerender } = renderPlayer('http://example.com/audio.mp3')
@@ -328,12 +328,12 @@ describe('AudioPreviewPlayer', () => {
 
     it('does not show the previous file length after the source is replaced', async () => {
       vi.spyOn(HTMLMediaElement.prototype, 'duration', 'get').mockReturnValue(
-        90
+        90,
       )
       vi.spyOn(
         HTMLMediaElement.prototype,
         'currentTime',
-        'get'
+        'get',
       ).mockReturnValue(27)
       vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
 
@@ -349,7 +349,7 @@ describe('AudioPreviewPlayer', () => {
 
     it('dismisses the error toast when playback is resumed from outside the player', async () => {
       vi.spyOn(HTMLMediaElement.prototype, 'play').mockRejectedValue(
-        notSupported()
+        notSupported(),
       )
       const user = userEvent.setup()
 
@@ -358,7 +358,7 @@ describe('AudioPreviewPlayer', () => {
       expect(useToast().toasts).toHaveLength(1)
 
       vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockReturnValue(
-        false
+        false,
       )
       await fireEvent(screen.getByTestId('audio-preview'), new Event('play'))
 
@@ -368,12 +368,12 @@ describe('AudioPreviewPlayer', () => {
     it.for([
       ['the source is replaced', (r) => r.rerender({ modelValue: 'b.mp3' })],
       ['the source is cleared', (r) => r.rerender({ modelValue: undefined })],
-      ['the player unmounts', (r) => r.unmount()]
+      ['the player unmounts', (r) => r.unmount()],
     ] satisfies [string, (r: ReturnType<typeof renderPlayer>) => unknown][])(
       'dismisses only its own error toast when %s',
       async ([, transition]) => {
         vi.spyOn(HTMLMediaElement.prototype, 'play').mockRejectedValue(
-          notSupported()
+          notSupported(),
         )
         const user = userEvent.setup()
         const unrelatedId = useToast().info('Unrelated notice')
@@ -384,9 +384,9 @@ describe('AudioPreviewPlayer', () => {
         await transition(rendered)
 
         expect(useToast().toasts).toEqual([
-          expect.objectContaining({ id: unrelatedId })
+          expect.objectContaining({ id: unrelatedId }),
         ])
-      }
+      },
     )
 
     it('dismisses the playback error toast after a successful retry', async () => {
@@ -407,7 +407,7 @@ describe('AudioPreviewPlayer', () => {
 
     it.for([
       ['replaced', 'http://example.com/other.mp3'],
-      ['cleared', undefined]
+      ['cleared', undefined],
     ] as const)(
       'ignores a pending rejection after the source is %s',
       async ([, nextSource]) => {
@@ -416,7 +416,7 @@ describe('AudioPreviewPlayer', () => {
           () =>
             new Promise<void>((_resolve, reject) => {
               attempts.push(reject)
-            })
+            }),
         )
         const user = userEvent.setup()
 
@@ -428,9 +428,9 @@ describe('AudioPreviewPlayer', () => {
 
         expect(useToast().toasts).toEqual([])
         expect(
-          screen.getByRole('button', { name: 'g.playPause' })
+          screen.getByRole('button', { name: 'g.playPause' }),
         ).toHaveAttribute('aria-pressed', 'false')
-      }
+      },
     )
 
     it('pauses the element when the source is cleared mid-playback', async () => {
@@ -459,13 +459,13 @@ describe('AudioPreviewPlayer', () => {
       vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(
         function (this: HTMLMediaElement) {
           connectedAtPause.push(this.isConnected)
-        }
+        },
       )
       const user = userEvent.setup()
 
       const { rerender } = render(AudioPreviewPlayer, {
         props: { modelValue: 'http://example.com/audio.mp3' },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
       await user.click(screen.getByRole('button', { name: 'g.playPause' }))
       connectedAtPause.length = 0
@@ -474,7 +474,7 @@ describe('AudioPreviewPlayer', () => {
 
       expect(connectedAtPause).toEqual([true])
       expect(
-        screen.queryByRole('button', { name: 'g.playPause' })
+        screen.queryByRole('button', { name: 'g.playPause' }),
       ).not.toBeInTheDocument()
     })
 
@@ -484,7 +484,7 @@ describe('AudioPreviewPlayer', () => {
         () =>
           new Promise<void>((_resolve, reject) => {
             attempts.push(reject)
-          })
+          }),
       )
       const user = userEvent.setup()
 
@@ -499,7 +499,7 @@ describe('AudioPreviewPlayer', () => {
 
     it('reports once when the source fails while a play attempt is pending', async () => {
       vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (
-        this: HTMLMediaElement
+        this: HTMLMediaElement,
       ) {
         const rejection = Promise.reject(notSupported())
         this.dispatchEvent(new Event('error'))
@@ -519,7 +519,7 @@ describe('AudioPreviewPlayer', () => {
     it('reports once when the source error follows a handled rejection', async () => {
       const elements: HTMLMediaElement[] = []
       vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (
-        this: HTMLMediaElement
+        this: HTMLMediaElement,
       ) {
         elements.push(this)
         return Promise.reject(notSupported())
@@ -559,7 +559,7 @@ describe('AudioPreviewPlayer', () => {
           () =>
             new Promise<void>((_resolve, reject) => {
               attempts.push(reject)
-            })
+            }),
         )
       const pause = vi
         .spyOn(HTMLMediaElement.prototype, 'pause')
@@ -593,7 +593,7 @@ describe('AudioPreviewPlayer', () => {
       renderPlayer()
 
       expect(
-        screen.queryByRole('button', { name: 'g.downloadAudio' })
+        screen.queryByRole('button', { name: 'g.downloadAudio' }),
       ).not.toBeInTheDocument()
     })
 
@@ -607,7 +607,7 @@ describe('AudioPreviewPlayer', () => {
       expect(downloadFile).toHaveBeenCalledWith(
         'http://example.com/audio.mp3',
         undefined,
-        'node_preview'
+        'node_preview',
       )
     })
 
@@ -623,8 +623,8 @@ describe('AudioPreviewPlayer', () => {
 
       expect(useToast().toasts).toContainEqual(
         expect.objectContaining({
-          kind: 'error'
-        })
+          kind: 'error',
+        }),
       )
     })
   })

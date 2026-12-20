@@ -5,7 +5,7 @@ import {
   describe,
   expect,
   it,
-  vi
+  vi,
 } from 'vitest'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { PostHog } from 'posthog-js'
@@ -17,21 +17,21 @@ import type { EffectScope } from 'vue'
 type FlagCallback = (
   flags: string[],
   variants: Record<string, unknown>,
-  context?: { errorsLoading?: boolean }
+  context?: { errorsLoading?: boolean },
 ) => void
 
 const mocks = vi.hoisted(() => ({
   flagOn: true,
   onFeatureFlags: vi.fn<(callback: FlagCallback) => () => void>(),
-  trackCatalogTemplatesRecovered: vi.fn<() => void>()
+  trackCatalogTemplatesRecovered: vi.fn<() => void>(),
 }))
 
 vi.mock(import('@comfyorg/telemetry'), () => ({
   useTelemetry: () =>
     fromPartial<TelemetryRegistry>({
       trackCatalogTemplatesSessionStarted: () => {},
-      trackCatalogTemplatesRecovered: mocks.trackCatalogTemplatesRecovered
-    })
+      trackCatalogTemplatesRecovered: mocks.trackCatalogTemplatesRecovered,
+    }),
 }))
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
@@ -39,12 +39,12 @@ vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('posthog-js'), () => ({
   default: fromPartial<PostHog>({
     isFeatureEnabled: () => mocks.flagOn,
-    onFeatureFlags: mocks.onFeatureFlags
-  })
+    onFeatureFlags: mocks.onFeatureFlags,
+  }),
 }))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: true
+  isCloud: true,
 }))
 
 function item(name: string) {
@@ -59,7 +59,7 @@ function item(name: string) {
     thumbnailUrls: [],
     inputUrls: {},
     inputSha256: {},
-    category: { key: 'foundation-image', title: 'Image' }
+    category: { key: 'foundation-image', title: 'Image' },
   }
 }
 
@@ -67,7 +67,7 @@ const page = {
   snapshot_id: 's',
   total: 1,
   items: [item('a')],
-  facets: { categories: [], models: [], tags: [], runs_on: [] }
+  facets: { categories: [], models: [], tags: [], runs_on: [] },
 }
 
 const unavailable = () => new Response('', { status: 503 })
@@ -94,11 +94,11 @@ describe('catalog templates recovery after a fallback', () => {
             models: [],
             tags: [],
             runsOn: [],
-            sort: 'popular' as const
+            sort: 'popular' as const,
           }),
           searchText,
-          ref<'en'>('en')
-        )
+          ref<'en'>('en'),
+        ),
       )
       if (!query) throw new Error('useTemplateQuery returned nothing')
       return { ...query, searchText }
@@ -110,7 +110,7 @@ describe('catalog templates recovery after a fallback', () => {
     return vi
       .mocked(fetch)
       .mock.calls.filter(([input]) =>
-        String(input).includes('/api/v1/catalog/templates')
+        String(input).includes('/api/v1/catalog/templates'),
       )
   }
 
@@ -145,7 +145,7 @@ describe('catalog templates recovery after a fallback', () => {
 
     expect(second.state.value).toMatchObject({
       mode: 'server',
-      status: 'ready'
+      status: 'ready',
     })
     expect(mocks.trackCatalogTemplatesRecovered).toHaveBeenCalledOnce()
   })
@@ -186,7 +186,7 @@ describe('catalog templates recovery after a fallback', () => {
   it('waits for Retry-After on a 429 before it tries again', async () => {
     vi.mocked(fetch).mockImplementationOnce(
       async () =>
-        new Response('', { status: 429, headers: { 'Retry-After': '30' } })
+        new Response('', { status: 429, headers: { 'Retry-After': '30' } }),
     )
     vi.mocked(fetch).mockImplementation(async () => Response.json(page))
     const { open } = await startSession()
@@ -206,9 +206,9 @@ describe('catalog templates recovery after a fallback', () => {
       setTimeout(
         () =>
           controller.abort(
-            new DOMException('The operation timed out.', 'TimeoutError')
+            new DOMException('The operation timed out.', 'TimeoutError'),
           ),
-        milliseconds
+        milliseconds,
       )
       return controller.signal
     })
@@ -222,7 +222,7 @@ describe('catalog templates recovery after a fallback', () => {
               reject(init.signal?.reason)
             })
           })
-        : Promise.resolve(Response.json(page))
+        : Promise.resolve(Response.json(page)),
     )
     const { open } = await startSession()
     const dialog = open()
@@ -234,7 +234,7 @@ describe('catalog templates recovery after a fallback', () => {
     expect(dialog.state.value).toMatchObject({
       mode: 'server',
       status: 'ready',
-      query: { q: 'flux' }
+      query: { q: 'flux' },
     })
   })
 
@@ -248,7 +248,7 @@ describe('catalog templates recovery after a fallback', () => {
     source.fallBackToStatic({
       reason: 'http',
       status: 429,
-      retryAfterMs: 30_000
+      retryAfterMs: 30_000,
     })
     await vi.advanceTimersByTimeAsync(29_000)
     expect(catalogCalls()).toHaveLength(1)
@@ -260,7 +260,7 @@ describe('catalog templates recovery after a fallback', () => {
   it('keeps an existing longer retry when a later failure asks for a shorter wait', async () => {
     vi.mocked(fetch).mockImplementationOnce(
       async () =>
-        new Response('', { status: 429, headers: { 'Retry-After': '30' } })
+        new Response('', { status: 429, headers: { 'Retry-After': '30' } }),
     )
     vi.mocked(fetch).mockImplementation(async () => Response.json(page))
     const { open, source } = await startSession()
@@ -278,8 +278,8 @@ describe('catalog templates recovery after a fallback', () => {
       async () =>
         new Response('', {
           status: 429,
-          headers: { 'Retry-After': '2592000' }
-        })
+          headers: { 'Retry-After': '2592000' },
+        }),
     )
     const timers = vi.spyOn(globalThis, 'setTimeout')
     const { open } = await startSession()
@@ -287,7 +287,7 @@ describe('catalog templates recovery after a fallback', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(
-      timers.mock.calls.filter(([, delay]) => (delay ?? 0) > 2 ** 31 - 1)
+      timers.mock.calls.filter(([, delay]) => (delay ?? 0) > 2 ** 31 - 1),
     ).toEqual([])
   })
 
@@ -310,7 +310,7 @@ describe('catalog templates recovery after a fallback', () => {
     expect(dialog.state.value).toMatchObject({
       mode: 'server',
       status: 'ready',
-      query: { q: 'flux' }
+      query: { q: 'flux' },
     })
   })
 

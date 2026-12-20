@@ -10,7 +10,7 @@ describe('authCredentialOf', () => {
     [{ Authorization: 'Bearer t' }, 'bearer'],
     [{ 'X-API-KEY': 'k' }, 'api-key'],
     [{}, 'none'],
-    [{ authorization: 'Bearer t' }, 'none']
+    [{ authorization: 'Bearer t' }, 'none'],
   ] as const)('classifies %j as %s', ([header, credential]) => {
     expect(authCredentialOf(header as AuthHeader | null)).toBe(credential)
   })
@@ -33,7 +33,7 @@ describe('notifyAuthCredential', () => {
     expect(() =>
       notifyAuthCredential(() => {
         throw new Error('boom')
-      }, 'none')
+      }, 'none'),
     ).not.toThrow()
   })
 })

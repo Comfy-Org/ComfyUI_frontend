@@ -25,13 +25,13 @@ vi.mock<unknown>(
     const hasNodes = ref(true)
     return {
       usePartnerNodesInGraph: () => ({
-        hasPartnerNodes: computed(() => hasNodes.value)
+        hasPartnerNodes: computed(() => hasNodes.value),
       }),
       __setHasPartnerNodes: (value: boolean) => {
         hasNodes.value = value
-      }
+      },
     }
-  }
+  },
 )
 
 vi.mock(
@@ -43,14 +43,14 @@ vi.mock(
       usePartnerNodesRunGate: () => ({
         gate: computed(() => gate.value),
         partnerNodes: computed(() => [
-          { nodeName: 'KlingNode', displayName: 'Kling' }
-        ])
+          { nodeName: 'KlingNode', displayName: 'Kling' },
+        ]),
       }),
       __setGate: (value: 'sign-in' | 'none') => {
         gate.value = value
-      }
+      },
     }
-  }
+  },
 )
 
 vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
@@ -66,7 +66,7 @@ const { __setGate } = runGateModule as typeof runGateModule & {
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 const copy = enMessages.partnerNodesEducation
@@ -75,7 +75,7 @@ const CARD_TESTID = 'partner-nodes-education-card'
 
 function renderCard() {
   return render(PartnerNodesEducationCard, {
-    global: { plugins: [getActivePinia()!, i18n] }
+    global: { plugins: [getActivePinia()!, i18n] },
   })
 }
 
@@ -127,7 +127,7 @@ describe('PartnerNodesEducationCard', () => {
     await userEvent.click(screen.getByTestId('partner-nodes-education-dismiss'))
     expect(api.storeSetting).toHaveBeenCalledWith(
       'Comfy.PartnerNodesEducation.Dismissed',
-      true
+      true,
     )
     loadPaidTemplate('another-paid-wf')
     await nextTick()
@@ -148,9 +148,9 @@ describe('PartnerNodesEducationCard', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'partner_nodes_education_dismiss_save_failed'
-        })
-      )
+          errorType: 'partner_nodes_education_dismiss_save_failed',
+        }),
+      ),
     )
   })
 
@@ -175,7 +175,7 @@ describe('PartnerNodesEducationCard', () => {
     await nextTick()
     expect(
       screen.getByTestId(CARD_TESTID),
-      'only an explicit close may suppress the card for good'
+      'only an explicit close may suppress the card for good',
     ).toBeInTheDocument()
   })
 
@@ -213,7 +213,7 @@ describe('PartnerNodesEducationCard', () => {
     await nextTick()
     expect(
       screen.queryByTestId(CARD_TESTID),
-      'card must not describe a workflow the user has left'
+      'card must not describe a workflow the user has left',
     ).not.toBeInTheDocument()
   })
 
@@ -224,14 +224,14 @@ describe('PartnerNodesEducationCard', () => {
     await nextTick()
     expect(
       screen.queryByTestId(CARD_TESTID),
-      'a request for a workflow the user already left must never show'
+      'a request for a workflow the user already left must never show',
     ).not.toBeInTheDocument()
 
     setActiveWorkflow('paid-wf')
     await nextTick()
     expect(
       screen.queryByTestId(CARD_TESTID),
-      'a request stranded by a mid-load switch must not surface on returning'
+      'a request stranded by a mid-load switch must not surface on returning',
     ).not.toBeInTheDocument()
   })
 
@@ -249,7 +249,7 @@ describe('PartnerNodesEducationCard', () => {
     await nextTick()
     expect(
       screen.queryByTestId(CARD_TESTID),
-      'a one-off card must not reappear on returning to its workflow'
+      'a one-off card must not reappear on returning to its workflow',
     ).not.toBeInTheDocument()
   })
 
@@ -258,13 +258,13 @@ describe('PartnerNodesEducationCard', () => {
     loadPaidTemplate('paid-wf')
     await nextTick()
     expect(
-      screen.queryByTestId('partner-nodes-education-sign-in')
+      screen.queryByTestId('partner-nodes-education-sign-in'),
     ).not.toBeInTheDocument()
 
     __setGate('sign-in')
     await nextTick()
     expect(
-      screen.getByTestId('partner-nodes-education-sign-in')
+      screen.getByTestId('partner-nodes-education-sign-in'),
     ).toBeInTheDocument()
   })
 
@@ -276,7 +276,7 @@ describe('PartnerNodesEducationCard', () => {
 
     await userEvent.click(screen.getByTestId('partner-nodes-education-sign-in'))
     expect(useAuthDialogs().showApiNodesSignInDialog).toHaveBeenCalledWith([
-      'Kling'
+      'Kling',
     ])
   })
 
@@ -305,11 +305,11 @@ describe('PartnerNodesEducationCard', () => {
 
     await userEvent.pointer({
       keys: '[TouchA]',
-      target: screen.getByRole('button', { name: copy.tooltip })
+      target: screen.getByRole('button', { name: copy.tooltip }),
     })
 
     expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-      copy.tooltip
+      copy.tooltip,
     )
   })
 })

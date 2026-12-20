@@ -9,16 +9,16 @@ import { NodeSourceType } from '@/types/nodeSource'
 
 const hoisted = vi.hoisted(() => ({
   mockNodeDefsByName: {} as Partial<Record<string, Record<string, unknown>>>,
-  mockNodes: [] as Pick<LGraphNode, 'type' | 'isSubgraphNode'>[]
+  mockNodes: [] as Pick<LGraphNode, 'type' | 'isSubgraphNode'>[],
 }))
 
 function mockNode(
   type: string,
-  isSubgraph = false
+  isSubgraph = false,
 ): Pick<LGraphNode, 'type' | 'isSubgraphNode'> {
   return {
     type,
-    isSubgraphNode: (() => isSubgraph) as LGraphNode['isSubgraphNode']
+    isSubgraphNode: (() => isSubgraph) as LGraphNode['isSubgraphNode'],
   }
 }
 
@@ -29,7 +29,7 @@ vi.mock(import('@/utils/graphTraversalUtil'), () => ({
       result = reducer(result, node)
     }
     return result
-  })
+  }),
 }))
 
 vi.mock(import('@/scripts/app'))
@@ -43,19 +43,19 @@ beforeEach(() => {
       return nodeDef
         ? fromPartial({
             nodeSource: { type: NodeSourceType.Unknown },
-            ...nodeDef
+            ...nodeDef,
           })
         : null
-    }
+    },
   )
 })
 
 beforeEach(() => {
   vi.mocked(useWorkflowTemplatesStore().getTemplateByName).mockReturnValue(
-    fromPartial({ sourceModule: 'default' })
+    fromPartial({ sourceModule: 'default' }),
   )
   vi.mocked(useWorkflowTemplatesStore().getEnglishMetadata).mockImplementation(
-    () => null
+    () => null,
   )
 })
 
@@ -71,11 +71,11 @@ describe('getExecutionContext', () => {
     hoisted.mockNodes.push(mockNode('KSampler'), mockNode('LoadImage'))
     hoisted.mockNodeDefsByName['KSampler'] = {
       name: 'KSampler',
-      python_module: 'nodes'
+      python_module: 'nodes',
     }
     hoisted.mockNodeDefsByName['LoadImage'] = {
       name: 'LoadImage',
-      python_module: 'nodes'
+      python_module: 'nodes',
     }
 
     const context = getExecutionContext()
@@ -89,11 +89,11 @@ describe('getExecutionContext', () => {
     hoisted.mockNodes.push(mockNode('Canny'), mockNode('KSampler'))
     hoisted.mockNodeDefsByName['Canny'] = {
       name: 'Canny',
-      display_name: 'Canny'
+      display_name: 'Canny',
     }
     hoisted.mockNodeDefsByName['KSampler'] = {
       name: 'KSampler',
-      python_module: 'nodes'
+      python_module: 'nodes',
     }
 
     const context = getExecutionContext()
@@ -119,7 +119,7 @@ describe('getExecutionContext', () => {
     hoisted.mockNodes.push(mockNode('Canny'), mockNode('Canny'))
     hoisted.mockNodeDefsByName['Canny'] = {
       name: 'Canny',
-      python_module: 'comfy_extras.nodes_canny'
+      python_module: 'comfy_extras.nodes_canny',
     }
 
     const context = getExecutionContext()
@@ -133,7 +133,7 @@ describe('getExecutionContext', () => {
     hoisted.mockNodeDefsByName['RecraftRemoveBackgroundNode'] = {
       name: 'RecraftRemoveBackgroundNode',
       python_module: 'comfy_extras.nodes_api',
-      api_node: true
+      api_node: true,
     }
 
     const context = getExecutionContext()
@@ -158,7 +158,7 @@ describe('getExecutionContext', () => {
       useWorkflowTemplatesStore().knownTemplateNames = new Set(['flux-dev'])
       useWorkflowStore().activeWorkflow = fromPartial({
         filename: 'flux-dev',
-        fullFilename: 'flux-dev.json'
+        fullFilename: 'flux-dev.json',
       })
 
       const context = getExecutionContext()
@@ -181,12 +181,12 @@ describe('getExecutionContext', () => {
           thumbnailUrls: [],
           inputUrls: {},
           inputSha256: {},
-          category: { key: 'foundation-image', title: 'Image' }
-        }
+          category: { key: 'foundation-image', title: 'Image' },
+        },
       ])
       useWorkflowStore().activeWorkflow = fromPartial({
         filename: 'catalog-only',
-        fullFilename: 'catalog-only.json'
+        fullFilename: 'catalog-only.json',
       })
 
       expect(getExecutionContext().is_template).toBe(true)
@@ -194,13 +194,13 @@ describe('getExecutionContext', () => {
 
     it('detects an app mode template whose name ends with .app', () => {
       useWorkflowTemplatesStore().knownTemplateNames = new Set([
-        'templates-qwen_multiangle.app'
+        'templates-qwen_multiangle.app',
       ])
       // getFilenameDetails strips ".app.json" as a compound extension, yielding
       // filename = "templates-qwen_multiangle" — the previous code would fail here.
       useWorkflowStore().activeWorkflow = fromPartial({
         filename: 'templates-qwen_multiangle',
-        fullFilename: 'templates-qwen_multiangle.app.json'
+        fullFilename: 'templates-qwen_multiangle.app.json',
       })
 
       const context = getExecutionContext()
@@ -213,7 +213,7 @@ describe('getExecutionContext', () => {
       useWorkflowTemplatesStore().knownTemplateNames = new Set(['flux-dev'])
       useWorkflowStore().activeWorkflow = fromPartial({
         filename: 'my-custom-workflow',
-        fullFilename: 'my-custom-workflow.json'
+        fullFilename: 'my-custom-workflow.json',
       })
 
       const context = getExecutionContext()

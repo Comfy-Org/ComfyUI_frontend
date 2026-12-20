@@ -22,7 +22,7 @@ describe('scanDistDirectory', () => {
     const dir = makeDistFixture({
       'index.html': '<!doctype html><html><title>ComfyUI</title></html>',
       'assets/app-123.js': 'export const ok = true;',
-      'assets/inter.woff2': 'font-bytes'
+      'assets/inter.woff2': 'font-bytes',
     })
 
     expect(scanDistDirectory(dir)).toEqual([])
@@ -32,54 +32,54 @@ describe('scanDistDirectory', () => {
     {
       checkId: 'fonts',
       file: 'assets/ABCROM-Regular.woff2',
-      content: 'binary'
+      content: 'binary',
     },
     {
       checkId: 'fonts',
       file: 'assets/PPFormula-Medium.otf',
-      content: 'binary'
+      content: 'binary',
     },
     {
       checkId: 'gtm',
       file: 'index.html',
       content:
-        '<script src="https://www.googletagmanager.com/gtm.js?id=GTM-1"></script>'
+        '<script src="https://www.googletagmanager.com/gtm.js?id=GTM-1"></script>',
     },
     {
       checkId: 'mixpanel',
       file: 'assets/chunk.js',
-      content: 'import("mixpanel-browser"); mixpanel.init("tok");'
+      content: 'import("mixpanel-browser"); mixpanel.init("tok");',
     },
     {
       checkId: 'posthog',
       file: 'assets/chunk.js',
-      content: `const sdk = "posthog-js"; posthog.capture("ev");`
+      content: `const sdk = "posthog-js"; posthog.capture("ev");`,
     },
     {
       checkId: 'datadog',
       file: 'assets/chunk.js',
-      content: 'const app = "@datadog/browser-rum";'
+      content: 'const app = "@datadog/browser-rum";',
     },
     {
       checkId: 'customerio',
       file: 'assets/chunk.js',
-      content: 'const p = "CustomerIoTelemetryProvider";'
+      content: 'const p = "CustomerIoTelemetryProvider";',
     },
     {
       checkId: 'syft',
       file: 'assets/chunk.js',
-      content: 'fetch("https://sy-d.io/collect");'
+      content: 'fetch("https://sy-d.io/collect");',
     },
     {
       checkId: 'turnstile',
       file: 'assets/chunk.js',
-      content: 'const key = "0x4AAAAAADnYZPVOpFCL_zeo";'
-    }
+      content: 'const key = "0x4AAAAAADnYZPVOpFCL_zeo";',
+    },
   ])('flags $checkId violation in $file', ({ checkId, file, content }) => {
     const dir = makeDistFixture({
       'index.html': '<!doctype html><html></html>',
       'assets/app.js': 'console.info("clean");',
-      [file]: content
+      [file]: content,
     })
 
     const matches = scanDistDirectory(dir, [checkId])
@@ -89,7 +89,7 @@ describe('scanDistDirectory', () => {
 
   it('fails closed on missing or empty dist directories and unknown checks', () => {
     expect(() => scanDistDirectory('/nonexistent-dist-dir')).toThrow(
-      /does not exist/
+      /does not exist/,
     )
 
     const empty = makeDistFixture({})
@@ -97,7 +97,7 @@ describe('scanDistDirectory', () => {
 
     const clean = makeDistFixture({ 'index.html': '<html></html>' })
     expect(() => scanDistDirectory(clean, ['unknown-check'])).toThrow(
-      /Unknown dist check/
+      /Unknown dist check/,
     )
   })
 })

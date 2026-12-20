@@ -26,7 +26,7 @@ const {
   filename,
   send,
   stop,
-  reset
+  reset,
 } = session
 const transcript = useTemplateRef<HTMLElement>('transcript')
 const content = useTemplateRef<HTMLElement>('content')
@@ -57,8 +57,8 @@ function confirmReset() {
       promptText: t(
         'chat.resetMessage',
         { filename: name },
-        { escapeParameter: false }
-      )
+        { escapeParameter: false },
+      ),
     },
     footerProps: {
       cancelText: t('g.cancel'),
@@ -68,8 +68,8 @@ function confirmReset() {
       onConfirm: () => {
         dialogStore.closeDialog(dialog)
         if (name === filename()) void reset()
-      }
-    }
+      },
+    },
   })
 }
 

@@ -17,7 +17,7 @@ const SCANNED_ASSET_EXTENSIONS = new Set(['.html', '.js'])
 const TELEMETRY_GUIDANCE = [
   '1. Use the TelemetryProvider pattern (see src/platform/telemetry/)',
   '2. Call telemetry via useTelemetry() hook',
-  '3. Use conditional dynamic imports behind isCloud checks'
+  '3. Use conditional dynamic imports behind isCloud checks',
 ] as const
 
 export const DIST_CHECKS: readonly DistCheck[] = [
@@ -31,8 +31,8 @@ export const DIST_CHECKS: readonly DistCheck[] = [
       'ABCROM and PP Formula fonts are proprietary and should not ship to OSS builds.',
       '1. Use conditional font loading based on isCloud',
       '2. Ensure fonts are dynamically imported, not bundled',
-      '3. Check vite config for font handling'
-    ]
+      '3. Check vite config for font handling',
+    ],
   },
   {
     id: 'gtm',
@@ -42,10 +42,10 @@ export const DIST_CHECKS: readonly DistCheck[] = [
       /Google Tag Manager/,
       /\bgtm\.js\b/i,
       /googletagmanager\.com\/gtm\.js\?id=/i,
-      /googletagmanager\.com\/ns\.html\?id=/i
+      /googletagmanager\.com\/ns\.html\?id=/i,
     ],
     failureTitle: 'Google Tag Manager references found in dist assets!',
-    guidance: ['GTM must be properly tree-shaken from OSS builds.']
+    guidance: ['GTM must be properly tree-shaken from OSS builds.'],
   },
   {
     id: 'mixpanel',
@@ -57,13 +57,13 @@ export const DIST_CHECKS: readonly DistCheck[] = [
       /MixpanelTelemetryProvider/,
       /mp\.comfy\.org/,
       /mixpanel-browser/,
-      /mixpanel\.track\(/i
+      /mixpanel\.track\(/i,
     ],
     failureTitle: 'Mixpanel references found in dist assets!',
     guidance: [
       'Mixpanel must be properly tree-shaken from OSS builds.',
-      ...TELEMETRY_GUIDANCE
-    ]
+      ...TELEMETRY_GUIDANCE,
+    ],
   },
   {
     id: 'posthog',
@@ -74,10 +74,10 @@ export const DIST_CHECKS: readonly DistCheck[] = [
       /posthog\.capture/i,
       /PostHogTelemetryProvider/,
       /ph\.comfy\.org/,
-      /posthog-js/
+      /posthog-js/,
     ],
     failureTitle: 'PostHog references found in dist assets!',
-    guidance: ['PostHog must be properly tree-shaken from OSS builds.']
+    guidance: ['PostHog must be properly tree-shaken from OSS builds.'],
   },
   {
     id: 'datadog',
@@ -87,10 +87,10 @@ export const DIST_CHECKS: readonly DistCheck[] = [
       /@datadog\/browser-rum/,
       /041a9897-5516-4b1f-a245-1a9aa6895488/,
       /pub7704486e5b64eb4ff6f62891cda45559/,
-      /comfy-cloud-frontend/
+      /comfy-cloud-frontend/,
     ],
     failureTitle: 'Datadog RUM references found in dist assets!',
-    guidance: ['Datadog RUM must be properly tree-shaken from OSS builds.']
+    guidance: ['Datadog RUM must be properly tree-shaken from OSS builds.'],
   },
   {
     id: 'customerio',
@@ -101,13 +101,13 @@ export const DIST_CHECKS: readonly DistCheck[] = [
       /@customerio\/cdp-analytics-browser/,
       /customerio-gist-web/,
       /cdp\.customer\.io/i,
-      /Comfy\.CustomerIo/
+      /Comfy\.CustomerIo/,
     ],
     failureTitle: 'Customer.io references found in dist assets!',
     guidance: [
       'Customer.io must be properly tree-shaken from OSS builds.',
-      ...TELEMETRY_GUIDANCE
-    ]
+      ...TELEMETRY_GUIDANCE,
+    ],
   },
   {
     id: 'syft',
@@ -117,8 +117,8 @@ export const DIST_CHECKS: readonly DistCheck[] = [
     failureTitle: 'Syft references found in dist assets!',
     guidance: [
       'Syft must be properly tree-shaken from OSS builds.',
-      ...TELEMETRY_GUIDANCE
-    ]
+      ...TELEMETRY_GUIDANCE,
+    ],
   },
   {
     id: 'turnstile',
@@ -127,15 +127,15 @@ export const DIST_CHECKS: readonly DistCheck[] = [
     patterns: [
       /0x4AAAAAADnYZPVOpFCL_zeo/,
       /0x4AAAAAADnYY4_Q0qxHZ5a7/,
-      /1x00000000000000000000AA/
+      /1x00000000000000000000AA/,
     ],
     failureTitle: 'Cloudflare Turnstile sitekey found in dist assets!',
     guidance: [
       'The per-env Turnstile sitekeys are cloud-only and must be tree-shaken from OSS builds.',
       '1. Gate sitekey selection on the __DISTRIBUTION__ build define, not the runtime isCloud const',
-      '2. See getTurnstileSiteKey() in src/platform/auth/config/turnstile.ts'
-    ]
-  }
+      '2. See getTurnstileSiteKey() in src/platform/auth/config/turnstile.ts',
+    ],
+  },
 ]
 
 export interface CheckMatch {
@@ -154,7 +154,7 @@ function walkFiles(directory: string): string[] {
 function formatSnippet(
   content: string,
   index: number,
-  matchLength: number
+  matchLength: number,
 ): string {
   const line = content.slice(0, index).split('\n').length
   const start = Math.max(0, index - 40)
@@ -164,7 +164,7 @@ function formatSnippet(
 }
 
 function resolveSelectedChecks(
-  checkIds?: readonly string[]
+  checkIds?: readonly string[],
 ): readonly DistCheck[] {
   if (!checkIds || checkIds.length === 0) return DIST_CHECKS
   return checkIds.map((id) => {
@@ -179,7 +179,7 @@ function resolveSelectedChecks(
 function scanFontFiles(
   distDir: string,
   allFiles: readonly string[],
-  check: DistCheck
+  check: DistCheck,
 ): CheckMatch[] {
   const matches: CheckMatch[] = []
   for (const file of allFiles) {
@@ -194,7 +194,7 @@ function scanFontFiles(
 
 function scanTextPatterns(
   scannedAssets: readonly { file: string; content: string }[],
-  check: DistCheck
+  check: DistCheck,
 ): CheckMatch[] {
   const matches: CheckMatch[] = []
   for (const asset of scannedAssets) {
@@ -204,7 +204,7 @@ function scanTextPatterns(
       matches.push({
         checkId: check.id,
         file: asset.file,
-        detail: formatSnippet(asset.content, hit.index, hit[0].length)
+        detail: formatSnippet(asset.content, hit.index, hit[0].length),
       })
     }
   }
@@ -214,7 +214,7 @@ function scanTextPatterns(
 /** Runs one or all dist-inspection checks against a built output directory. */
 export function scanDistDirectory(
   distDir: string,
-  checkIds?: readonly string[]
+  checkIds?: readonly string[],
 ): CheckMatch[] {
   if (!existsSync(distDir)) {
     throw new Error(`Dist directory does not exist: ${distDir}`)
@@ -230,7 +230,7 @@ export function scanDistDirectory(
     .filter((file) => SCANNED_ASSET_EXTENSIONS.has(extname(file)))
     .map((file) => ({
       file: relative(distDir, file).replace(/\\/g, '/'),
-      content: readFileSync(file, 'utf8')
+      content: readFileSync(file, 'utf8'),
     }))
 
   if (
@@ -243,7 +243,7 @@ export function scanDistDirectory(
   return selectedChecks.flatMap((check) =>
     check.kind === 'font-files'
       ? scanFontFiles(distDir, allFiles, check)
-      : scanTextPatterns(scannedAssets, check)
+      : scanTextPatterns(scannedAssets, check),
   )
 }
 
@@ -264,7 +264,7 @@ function parseCliArgs(argv: readonly string[]): {
   }
   return {
     distDir: positional[0] ?? 'dist',
-    checkIds
+    checkIds,
   }
 }
 
@@ -273,7 +273,7 @@ function runCli(): void {
   const checks = resolveSelectedChecks(checkIds)
   const matches = scanDistDirectory(
     distDir,
-    checks.map((check) => check.id)
+    checks.map((check) => check.id),
   )
 
   for (const check of checks) {

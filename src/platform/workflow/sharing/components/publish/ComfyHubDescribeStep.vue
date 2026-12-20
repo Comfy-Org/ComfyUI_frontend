@@ -67,7 +67,7 @@
           $t(
             showAllSuggestions
               ? 'comfyHubPublish.showLessTags'
-              : 'comfyHubPublish.showMoreTags'
+              : 'comfyHubPublish.showMoreTags',
           )
         }}
       </Button>
@@ -116,23 +116,23 @@ onMounted(async () => {
 })
 
 const availableSuggestions = computed(() =>
-  tagOptions.value.filter((tag) => !tags.includes(tag))
+  tagOptions.value.filter((tag) => !tags.includes(tag)),
 )
 
 const displayedSuggestions = computed(() =>
   showAllSuggestions.value
     ? availableSuggestions.value
-    : availableSuggestions.value.slice(0, INITIAL_TAG_SUGGESTION_COUNT)
+    : availableSuggestions.value.slice(0, INITIAL_TAG_SUGGESTION_COUNT),
 )
 
 const hasHiddenSuggestions = computed(
   () =>
     !showAllSuggestions.value &&
-    availableSuggestions.value.length > INITIAL_TAG_SUGGESTION_COUNT
+    availableSuggestions.value.length > INITIAL_TAG_SUGGESTION_COUNT,
 )
 
 const shouldShowSuggestionToggle = computed(
-  () => showAllSuggestions.value || hasHiddenSuggestions.value
+  () => showAllSuggestions.value || hasHiddenSuggestions.value,
 )
 
 function addTag(tag: string) {

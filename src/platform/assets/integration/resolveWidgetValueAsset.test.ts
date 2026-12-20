@@ -12,7 +12,7 @@ const mockDistributionState = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockDistributionState.isCloud
-  }
+  },
 }))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/scripts/api'))
@@ -23,7 +23,7 @@ const templateHash =
 beforeEach(() => {
   vi.mocked(useFeatureFlags().flags).assetsEnabled = true
   vi.mocked(api.fetchApi).mockImplementation(async () =>
-    Response.json({ assets: [], total: 0, has_more: false })
+    Response.json({ assets: [], total: 0, has_more: false }),
   )
   const store = useAssetsStore()
   store.inputAssets = fromPartial({ items: [] })
@@ -33,7 +33,7 @@ beforeEach(() => {
 describe('resolveWidgetValueAsset', () => {
   it.for([
     { value: 'sky.exr [input]', expected: null },
-    { value: 'blake3:sky [input]', expected: 'output-sky' }
+    { value: 'blake3:sky [input]', expected: 'output-sky' },
   ])(
     'resolves $value across roots only by hash for a hashed asset',
     async ({ value, expected }) => {
@@ -43,15 +43,15 @@ describe('resolveWidgetValueAsset', () => {
             id: 'output-sky',
             name: 'sky.exr',
             loader_path: 'sky.exr',
-            hash: 'blake3:sky'
-          }
-        ]
+            hash: 'blake3:sky',
+          },
+        ],
       })
 
       const asset = await resolveWidgetValueAsset(value)
 
       expect(asset && asset.id).toBe(expected)
-    }
+    },
   )
 
   it('resolves a filesystem loader path even when the asset has a hash', async () => {
@@ -63,10 +63,10 @@ describe('resolveWidgetValueAsset', () => {
           name: 'sky.exr',
           loader_path: 'references/drafts/sky.exr',
           hash: 'blake3:sky',
-          preview_id: 'nested-preview'
+          preview_id: 'nested-preview',
         },
-        { id: 'root', name: 'sky.exr', preview_id: 'root-preview' }
-      ]
+        { id: 'root', name: 'sky.exr', preview_id: 'root-preview' },
+      ],
     })
 
     const asset = await resolveWidgetValueAsset('references/drafts/sky.exr')
@@ -84,7 +84,7 @@ describe('resolveWidgetValueAsset', () => {
             loader_path: 'other/sky.exr',
             tags: ['output'],
             created_at: '2026-01-01T00:00:00Z',
-            updated_at: '2026-01-01T00:00:00Z'
+            updated_at: '2026-01-01T00:00:00Z',
           },
           {
             id: 'nested',
@@ -92,16 +92,16 @@ describe('resolveWidgetValueAsset', () => {
             loader_path: 'renders/drafts/sky.exr',
             tags: ['output'],
             created_at: '2026-01-01T00:00:00Z',
-            updated_at: '2026-01-01T00:00:00Z'
-          }
+            updated_at: '2026-01-01T00:00:00Z',
+          },
         ],
         total: 2,
-        has_more: false
-      })
+        has_more: false,
+      }),
     )
 
     const asset = await resolveWidgetValueAsset(
-      'renders/drafts/sky.exr [output]'
+      'renders/drafts/sky.exr [output]',
     )
 
     expect(asset?.id).toBe('nested')
@@ -109,7 +109,7 @@ describe('resolveWidgetValueAsset', () => {
 
   it.for([
     { hasMore: false, expected: null },
-    { hasMore: true, expected: undefined }
+    { hasMore: true, expected: undefined },
   ])(
     'distinguishes a complete lookup from an inconclusive one when has_more is $hasMore',
     async ({ hasMore, expected }) => {
@@ -118,19 +118,21 @@ describe('resolveWidgetValueAsset', () => {
           assets: [],
           total: 0,
           has_more: hasMore,
-          next_cursor: 'next-page'
-        })
+          next_cursor: 'next-page',
+        }),
       )
 
       await expect(
-        resolveWidgetValueAsset('gone/photo.png [output]')
+        resolveWidgetValueAsset('gone/photo.png [output]'),
       ).resolves.toBe(expected)
       expect(
         vi
           .mocked(api.fetchApi)
-          .mock.calls.filter(([url]) => url.includes('name_contains=photo.png'))
+          .mock.calls.filter(([url]) =>
+            url.includes('name_contains=photo.png'),
+          ),
       ).toHaveLength(1)
-    }
+    },
   )
 
   it('uses the Cloud hash lookup for a folder-qualified filename', async () => {
@@ -149,15 +151,15 @@ describe('resolveWidgetValueAsset', () => {
                 hash: 'blake3:survivor',
                 tags: ['output'],
                 created_at: '2026-01-01T00:00:00Z',
-                updated_at: '2026-01-01T00:00:00Z'
-              }
+                updated_at: '2026-01-01T00:00:00Z',
+              },
             ]
           : []
       return Response.json({ assets, total: assets.length, has_more: false })
     })
 
     const asset = await resolveWidgetValueAsset(
-      'previews/flat_folder.png [output]'
+      'previews/flat_folder.png [output]',
     )
 
     expect(asset?.id).toBe('survivor')
@@ -177,7 +179,7 @@ describe('resolveWidgetValueAsset', () => {
 
   it.for([
     { runtime: 'cloud', isCloud: true, expected: 'true' },
-    { runtime: 'local', isCloud: false, expected: null }
+    { runtime: 'local', isCloud: false, expected: null },
   ])(
     'sends capped_total=$expected in the hash lookup on $runtime',
     async ({ isCloud, expected }) => {
@@ -191,39 +193,39 @@ describe('resolveWidgetValueAsset', () => {
       const hashLookups = vi
         .mocked(api.fetchApi)
         .mock.calls.map(
-          ([url]) => new URL(url, 'http://localhost').searchParams
+          ([url]) => new URL(url, 'http://localhost').searchParams,
         )
         .filter((params) => params.has('hash'))
       expect(hashLookups).toHaveLength(1)
       expect(hashLookups[0].get('capped_total')).toBe(expected)
-    }
+    },
   )
 
   it.for([
     { value: 'sky.exr', previewId: 'input-preview' },
     { value: 'sky.exr [output]', previewId: 'output-preview' },
-    { value: 'sky.exr [temp]', previewId: 'output-preview' }
+    { value: 'sky.exr [temp]', previewId: 'output-preview' },
   ])(
     'resolves $value from its own root when input and output share a name',
     async ({ value, previewId }) => {
       const store = useAssetsStore()
       store.inputAssets = fromPartial({
-        items: [{ name: 'sky.exr', preview_id: 'input-preview' }]
+        items: [{ name: 'sky.exr', preview_id: 'input-preview' }],
       })
       store.outputAssets = fromPartial({
-        items: [{ name: 'sky.exr', preview_id: 'output-preview' }]
+        items: [{ name: 'sky.exr', preview_id: 'output-preview' }],
       })
 
       const asset = await resolveWidgetValueAsset(value)
 
       expect(asset?.preview_id).toBe(previewId)
-    }
+    },
   )
 
   it.for([
     { value: 'sky.exr [output]', previewId: 'root-preview' },
     { value: 'renders/sky.exr [output]', previewId: 'renders-preview' },
-    { value: 'renders\\sky.exr [output]', previewId: 'renders-preview' }
+    { value: 'renders\\sky.exr [output]', previewId: 'renders-preview' },
   ])(
     'resolves unhashed $value by its subfolder',
     async ({ value, previewId }) => {
@@ -233,15 +235,15 @@ describe('resolveWidgetValueAsset', () => {
           {
             name: 'sky.exr',
             user_metadata: { subfolder: 'renders' },
-            preview_id: 'renders-preview'
+            preview_id: 'renders-preview',
           },
-          { name: 'sky.exr', preview_id: 'root-preview' }
-        ]
+          { name: 'sky.exr', preview_id: 'root-preview' },
+        ],
       })
 
       const asset = await resolveWidgetValueAsset(value)
 
       expect(asset?.preview_id).toBe(previewId)
-    }
+    },
   )
 })

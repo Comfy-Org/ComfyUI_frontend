@@ -23,8 +23,8 @@ export const useMediaAssetGalleryStore = defineStore(
           type: 'output',
           nodeId: '0',
           mediaType: asset.kind === 'image' ? 'images' : asset.kind,
-          url: asset.src || ''
-        }
+          url: asset.src || '',
+        },
       ]
       activeIndex.value = 0
     }
@@ -33,7 +33,7 @@ export const useMediaAssetGalleryStore = defineStore(
       activeIndex,
       items,
       close,
-      openSingle
+      openSingle,
     }
-  }
+  },
 )

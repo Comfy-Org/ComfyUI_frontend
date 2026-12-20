@@ -14,18 +14,18 @@ function onFloatValueChange(this: INumericWidget, v: number | null) {
   this.value = clamp(
     Number(v),
     this.options.min ?? -Infinity,
-    this.options.max ?? Infinity
+    this.options.max ?? Infinity,
   )
 }
 
 export const _for_testing = {
-  onFloatValueChange
+  onFloatValueChange,
 }
 
 export const useFloatWidget = () => {
   const widgetConstructor: ComfyWidgetConstructorV2 = (
     node: LGraphNode,
-    inputSpec: InputSpec
+    inputSpec: InputSpec,
   ) => {
     if (!isFloatInputSpec(inputSpec)) {
       throw new Error(`Invalid input data: ${inputSpec}`)
@@ -47,7 +47,7 @@ export const useFloatWidget = () => {
     const step = inputSpec.step ?? 0.5
     const precision = precisionFor({
       round: inputSpec.round,
-      step: inputSpec.step
+      step: inputSpec.step,
     })
 
     /** Assertion {@link inputSpec.default} */
@@ -67,8 +67,8 @@ export const useFloatWidget = () => {
         precision,
         ...(inputSpec.gradient_stops
           ? { gradient_stops: inputSpec.gradient_stops }
-          : {})
-      }
+          : {}),
+      },
     )
 
     if (inputSpec.control_after_generate) {
@@ -78,7 +78,7 @@ export const useFloatWidget = () => {
         'fixed',
         undefined,
         undefined,
-        transformInputSpecV2ToV1(inputSpec)
+        transformInputSpecV2ToV1(inputSpec),
       )
       widget.linkedWidgets = [controlWidget]
     }

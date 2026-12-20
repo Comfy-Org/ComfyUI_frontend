@@ -1,6 +1,6 @@
 import type {
   SubscriptionTier,
-  WorkspaceWithRole
+  WorkspaceWithRole,
 } from '@comfyorg/ingest-types'
 import { defineStore } from 'pinia'
 import { computed, shallowRef, watch } from 'vue'
@@ -22,31 +22,31 @@ export const useWorkspaceBillingStateStore = defineStore(
     >({})
 
     function getSummary(
-      workspace: Pick<WorkspaceWithRole, 'id' | 'type' | 'subscription_tier'>
+      workspace: Pick<WorkspaceWithRole, 'id' | 'type' | 'subscription_tier'>,
     ): WorkspaceBillingSummary {
       return {
         isSubscribed:
           workspace.type === 'personal' || !!workspace.subscription_tier,
         subscriptionPlan: null,
         subscriptionTier: workspace.subscription_tier ?? null,
-        ...summaries.value[workspace.id]
+        ...summaries.value[workspace.id],
       }
     }
 
     const activeSummary = computed(() =>
-      workspace.activeWorkspace ? getSummary(workspace.activeWorkspace) : null
+      workspace.activeWorkspace ? getSummary(workspace.activeWorkspace) : null,
     )
     const isWorkspaceSubscribed = computed(
-      () => activeSummary.value?.isSubscribed ?? false
+      () => activeSummary.value?.isSubscribed ?? false,
     )
 
     function updateSummary(
       id: string,
-      summary: Partial<WorkspaceBillingSummary>
+      summary: Partial<WorkspaceBillingSummary>,
     ): void {
       summaries.value = {
         ...summaries.value,
-        [id]: { ...summaries.value[id], ...summary }
+        [id]: { ...summaries.value[id], ...summary },
       }
     }
 
@@ -60,7 +60,7 @@ export const useWorkspaceBillingStateStore = defineStore(
       getSummary,
       activeSummary,
       isWorkspaceSubscribed,
-      updateSummary
+      updateSummary,
     }
-  }
+  },
 )

@@ -40,13 +40,13 @@ export const noThrowInExpectPoll: Rule = {
     type: 'problem',
     docs: {
       description:
-        'Return a retryable value from an expect.poll callback instead of throwing'
+        'Return a retryable value from an expect.poll callback instead of throwing',
     },
     schema: [],
     messages: {
       throwInPoll:
-        'A throw inside an expect.poll callback fails on the first tick instead of retrying. Return a sentinel value (for example undefined or null) and let the matcher retry.'
-    }
+        'A throw inside an expect.poll callback fails on the first tick instead of retrying. Return a sentinel value (for example undefined or null) and let the matcher retry.',
+    },
   },
   create(context) {
     return {
@@ -55,7 +55,7 @@ export const noThrowInExpectPoll: Rule = {
         if (fn && isPollCallback(fn)) {
           context.report({ node, messageId: 'throwInPoll' })
         }
-      }
+      },
     }
-  }
+  },
 }

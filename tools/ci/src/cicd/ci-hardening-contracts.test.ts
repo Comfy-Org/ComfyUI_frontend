@@ -31,19 +31,19 @@ function runsRepositoryCode(step: WorkflowStep): boolean {
 describe('PR_GH_TOKEN isolation from PR code', () => {
   it.for([
     '.github/workflows/ci-lint-format.yaml',
-    '.github/workflows/i18n-update-core.yaml'
+    '.github/workflows/i18n-update-core.yaml',
   ])(
     '%s exposes PR_GH_TOKEN only to jobs that run no repository code',
     (path) => {
       const jobs = Object.values(loadWorkflow(path).jobs)
       const tokenJobs = jobs.filter((job) =>
-        JSON.stringify(job).includes('PR_GH_TOKEN')
+        JSON.stringify(job).includes('PR_GH_TOKEN'),
       )
       const untrustedJobs = jobs.filter((job) => !tokenJobs.includes(job))
 
       expect(tokenJobs).not.toHaveLength(0)
       expect(
-        tokenJobs.flatMap((job) => job.steps).filter(runsRepositoryCode)
+        tokenJobs.flatMap((job) => job.steps).filter(runsRepositoryCode),
       ).toEqual([])
       expect(
         untrustedJobs
@@ -51,10 +51,10 @@ describe('PR_GH_TOKEN isolation from PR code', () => {
           .filter(
             (step) =>
               step.uses?.startsWith('actions/checkout@') &&
-              step.with?.['persist-credentials'] !== false
-          )
+              step.with?.['persist-credentials'] !== false,
+          ),
       ).toEqual([])
-    }
+    },
   )
 })
 
@@ -64,7 +64,7 @@ describe('release-version-bump stale PR closer', () => {
   it('closes only nightly-bump PRs from comfy-pr-bot or github-actions[bot] on main', async () => {
     const workflow = loadWorkflow('.github/workflows/release-version-bump.yaml')
     const closeStep = workflow.jobs['bump-version'].steps.find(
-      (step) => step.name === 'Close stale nightly version bump PRs'
+      (step) => step.name === 'Close stale nightly version bump PRs',
     )
     const script = closeStep?.with?.script
     if (typeof script !== 'string') {
@@ -77,57 +77,57 @@ describe('release-version-bump stale PR closer', () => {
         head: { ref: 'version-bump-main-20260401' },
         base: { ref: 'main' },
         user: { login: 'comfy-pr-bot' },
-        labels: [{ name: 'Release' }, { name: 'nightly-bump' }]
+        labels: [{ name: 'Release' }, { name: 'nightly-bump' }],
       },
       {
         number: 102,
         head: { ref: 'version-bump-main-20260402' },
         base: { ref: 'main' },
         user: { login: 'github-actions[bot]' },
-        labels: [{ name: 'nightly-bump' }]
+        labels: [{ name: 'nightly-bump' }],
       },
       {
         number: 103,
         head: { ref: 'version-bump-main-20260403' },
         base: { ref: 'main' },
         user: { login: 'comfy-pr-bot' },
-        labels: [{ name: 'weekly-release-cut' }]
+        labels: [{ name: 'weekly-release-cut' }],
       },
       {
         number: 107,
         head: { ref: 'version-bump-main-1.63.1' },
         base: { ref: 'main' },
         user: { login: 'comfy-pr-bot' },
-        labels: [{ name: 'Release' }]
+        labels: [{ name: 'Release' }],
       },
       {
         number: 108,
         head: { ref: 'version-bump-human-nightly' },
         base: { ref: 'main' },
         user: { login: 'human-dev' },
-        labels: [{ name: 'nightly-bump' }]
+        labels: [{ name: 'nightly-bump' }],
       },
       {
         number: 104,
         head: { ref: 'version-bump-core-1-60' },
         base: { ref: 'core/1.60' },
         user: { login: 'comfy-pr-bot' },
-        labels: []
+        labels: [],
       },
       {
         number: 105,
         head: { ref: 'version-bump-human' },
         base: { ref: 'main' },
         user: { login: 'human-dev' },
-        labels: []
+        labels: [],
       },
       {
         number: 106,
         head: { ref: 'feat/unrelated' },
         base: { ref: 'main' },
         user: { login: 'comfy-pr-bot' },
-        labels: []
-      }
+        labels: [],
+      },
     ]
 
     const closedPrs: number[] = []
@@ -138,15 +138,15 @@ describe('release-version-bump stale PR closer', () => {
           list: 'pulls.list',
           update: vi.fn(async ({ pull_number }: { pull_number: number }) => {
             closedPrs.push(pull_number)
-          })
+          }),
         },
         git: {
           deleteRef: vi.fn(async ({ ref }: { ref: string }) => {
             deletedRefs.push(ref)
-          })
-        }
+          }),
+        },
       },
-      paginate: vi.fn(async () => pulls)
+      paginate: vi.fn(async () => pulls),
     }
     const core = { info: vi.fn() }
     const context = { repo: { owner: 'Comfy-Org', repo: 'ComfyUI_frontend' } }
@@ -157,7 +157,7 @@ describe('release-version-bump stale PR closer', () => {
     expect(closedPrs).toEqual([101, 102])
     expect(deletedRefs).toEqual([
       'heads/version-bump-main-20260401',
-      'heads/version-bump-main-20260402'
+      'heads/version-bump-main-20260402',
     ])
     expect(core.info).toHaveBeenCalledWith('Closed 2 stale PR(s).')
   })

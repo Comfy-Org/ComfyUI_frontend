@@ -190,11 +190,11 @@ function showPlaybackError(error: unknown) {
   reportError(error, {
     errorType: 'error_playing_audio',
     surface: 'graph',
-    level: 'warning'
+    level: 'warning',
   })
   toast.error(t('g.error'), {
     id: playbackErrorToastId,
-    description: t('g.audioPlaybackFailed')
+    description: t('g.audioPlaybackFailed'),
   })
 }
 
@@ -251,7 +251,7 @@ const toPlaybackError = (error: MediaError | null | undefined) =>
   new Error(
     `Audio playback failed (MediaError ${error?.code ?? 'unknown'}): ${
       error?.message || 'no message'
-    }`
+    }`,
   )
 
 const handleError = () => {
@@ -294,25 +294,25 @@ const menuItems = computed(() => [
         {
           value: '0.5',
           label: t('g.halfSpeed'),
-          command: () => setPlaybackSpeed(0.5)
+          command: () => setPlaybackSpeed(0.5),
         },
         {
           value: '1',
           label: t('g.1x'),
-          command: () => setPlaybackSpeed(1)
+          command: () => setPlaybackSpeed(1),
         },
         {
           value: '2',
           label: t('g.2x'),
-          command: () => setPlaybackSpeed(2)
-        }
-      ]
-    }
+          command: () => setPlaybackSpeed(2),
+        },
+      ],
+    },
   },
   {
     label: t('g.volume'),
-    key: 'volume'
-  }
+    key: 'volume',
+  },
 ])
 
 watch(modelValue, () => {

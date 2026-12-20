@@ -2,13 +2,13 @@ import type {
   LGraphNode,
   LLink,
   Reroute,
-  SubgraphInput
+  SubgraphInput,
 } from '@comfyorg/graph-model/entityRegistry'
 
 import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
 import {
   canMoveLinkTo,
-  carryOutputName
+  carryOutputName,
 } from '@/core/graph/namedOutputs/namedOutputs'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
@@ -18,7 +18,7 @@ import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geomet
 import type { SlotIndex } from '@comfyorg/graph-model/interfaces'
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 import type { LinkNetwork } from '@comfyorg/graph-model/linkNetwork'
 
@@ -40,7 +40,7 @@ export class MovingOutputLink extends MovingLinkBase {
     network: LinkNetwork,
     link: LLink,
     fromReroute?: Reroute,
-    dragDirection: LinkDirection = LinkDirection.CENTER
+    dragDirection: LinkDirection = LinkDirection.CENTER,
   ) {
     super(network, link, 'output', fromReroute, dragDirection)
 
@@ -57,7 +57,7 @@ export class MovingOutputLink extends MovingLinkBase {
 
   canConnectToOutput(
     outputNode: LGraphNode,
-    output: INodeOutputSlot | SubgraphIO
+    output: INodeOutputSlot | SubgraphIO,
   ): boolean {
     return (
       canMoveLinkTo(outputNode, this.presentation) &&
@@ -80,7 +80,7 @@ export class MovingOutputLink extends MovingLinkBase {
   connectToOutput(
     outputNode: LGraphNode,
     output: INodeOutputSlot,
-    events: CustomEventTarget<LinkConnectorEventMap>
+    events: CustomEventTarget<LinkConnectorEventMap>,
   ): LLink | null | undefined {
     if (output === this.outputSlot) return
 
@@ -92,7 +92,7 @@ export class MovingOutputLink extends MovingLinkBase {
       output,
       this.inputNode,
       this.inputSlot,
-      this.link.parentId
+      this.link.parentId,
     )
     transferLinkPresentation(scope, this.presentation, link?.id)
     if (!link) return link
@@ -100,7 +100,7 @@ export class MovingOutputLink extends MovingLinkBase {
       graph,
       this.presentation,
       { node: this.outputNode, slot: this.outputIndex },
-      { node: outputNode, slot: outputNode.outputs.indexOf(output) }
+      { node: outputNode, slot: outputNode.outputs.indexOf(output) },
     )
     events.dispatch('output-moved', this)
     return link
@@ -108,7 +108,7 @@ export class MovingOutputLink extends MovingLinkBase {
 
   connectToSubgraphInput(
     input: SubgraphInput,
-    events?: CustomEventTarget<LinkConnectorEventMap>
+    events?: CustomEventTarget<LinkConnectorEventMap>,
   ): void {
     const graph = this.inputNode.graph
     if (!graph) return
@@ -117,7 +117,7 @@ export class MovingOutputLink extends MovingLinkBase {
     const newLink = input.connect(
       this.fromSlot,
       this.node,
-      this.fromReroute?.id
+      this.fromReroute?.id,
     )
     transferLinkPresentation(scope, this.presentation, newLink?.id)
     events?.dispatch('link-created', newLink)
@@ -135,7 +135,7 @@ export class MovingOutputLink extends MovingLinkBase {
     reroute: Reroute,
     outputNode: LGraphNode,
     output: INodeOutputSlot,
-    events: CustomEventTarget<LinkConnectorEventMap>
+    events: CustomEventTarget<LinkConnectorEventMap>,
   ): void {
     const { inputNode, inputSlot, fromReroute } = this
     const graph = this.inputNode.graph
@@ -152,7 +152,7 @@ export class MovingOutputLink extends MovingLinkBase {
       output,
       inputNode,
       inputSlot,
-      this.link.parentId
+      this.link.parentId,
     )
     transferLinkPresentation(scope, this.presentation, newLink?.id)
     if (newLink)
@@ -160,7 +160,7 @@ export class MovingOutputLink extends MovingLinkBase {
         graph,
         this.presentation,
         { node: this.outputNode, slot: this.outputIndex },
-        { node: outputNode, slot: outputNode.outputs.indexOf(output) }
+        { node: outputNode, slot: outputNode.outputs.indexOf(output) },
       )
     if (floatingTerminus) reroute.removeAllFloatingLinks()
 

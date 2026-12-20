@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 
@@ -15,7 +16,7 @@ const test = comfyPageFixture.extend<{ workflowName: string }>({
     const name = `unique-widget-name-${testInfo.parallelIndex}-${testInfo.retry}-${Date.now()}`
     await use(name)
     await comfyPage.workflow.deleteWorkflow(name)
-  }
+  },
 })
 
 async function addNodeWithWidgets(
@@ -25,7 +26,7 @@ async function addNodeWithWidgets(
     second: string
     third?: string
     pinSecondAs?: string
-  }
+  },
 ): Promise<{ node: Locator; nodeId: string }> {
   await comfyPage.nodeOps.clearGraph()
   await comfyPage.page.evaluate(
@@ -40,23 +41,23 @@ async function addNodeWithWidgets(
           'string',
           second,
           'second default',
-          () => {}
+          () => {},
         )
         if (pinSecondAs === undefined) return
         Object.defineProperty(added, 'name', {
           value: pinSecondAs,
           writable: false,
-          configurable: false
+          configurable: false,
         })
         if (third !== undefined) {
           this.addWidget('string', third, 'third default', () => {})
         }
       }
     },
-    { nodeTypeName: NODE_TYPE, ...widgets }
+    { nodeTypeName: NODE_TYPE, ...widgets },
   )
   const nodeId = await comfyPage.searchBoxV2.addNodeAndGetId(
-    'Node With Output List'
+    'Node With Output List',
   )
   return { node: comfyPage.vueNodes.getNodeLocator(nodeId), nodeId }
 }
@@ -64,29 +65,29 @@ async function addNodeWithWidgets(
 function widgetRowsNamed(
   comfyPage: ComfyPage,
   scope: Locator | Page,
-  name: string
+  name: string,
 ): Locator {
   return scope.getByTestId(TestIds.widgets.widget).filter({
     has: comfyPage.page
       .getByTestId(TestIds.widgets.layoutFieldLabel)
-      .and(comfyPage.page.getByText(name, { exact: true }))
+      .and(comfyPage.page.getByText(name, { exact: true })),
   })
 }
 
 async function saveWidgetValues(
   comfyPage: ComfyPage,
-  workflowName: string
+  workflowName: string,
 ): Promise<unknown> {
   const savedRequest = comfyPage.page.waitForRequest(
     (request) =>
       request.method() === 'POST' &&
       decodeURIComponent(new URL(request.url()).pathname).endsWith(
-        `/workflows/${workflowName}.json`
-      )
+        `/workflows/${workflowName}.json`,
+      ),
   )
   await comfyPage.menu.topbar.saveWorkflowAs(workflowName)
   const saved = zComfyWorkflow.parse(
-    JSON.parse((await savedRequest).postData() ?? '{}')
+    JSON.parse((await savedRequest).postData() ?? '{}'),
   )
   return saved.nodes.find(({ type }) => type === NODE_TYPE)?.widgets_values
 }
@@ -97,12 +98,12 @@ test.describe(
   () => {
     test('refuses the widget it cannot name uniquely and keeps the node usable', async ({
       comfyPage,
-      workflowName
+      workflowName,
     }) => {
       const { node } = await addNodeWithWidgets(comfyPage, {
         first: 'duplicate',
         second: 'second',
-        pinSecondAs: 'duplicate'
+        pinSecondAs: 'duplicate',
       })
       const duplicateRows = widgetRowsNamed(comfyPage, node, 'duplicate')
 
@@ -116,7 +117,7 @@ test.describe(
         await input.blur()
 
         expect(await saveWidgetValues(comfyPage, workflowName)).toEqual([
-          'typed by the user'
+          'typed by the user',
         ])
       })
 
@@ -133,18 +134,18 @@ test.describe(
 
     test('renames a duplicate formed while the node was detached when it rejoins', async ({
       comfyPage,
-      workflowName
+      workflowName,
     }) => {
       const { node, nodeId } = await addNodeWithWidgets(comfyPage, {
         first: 'alpha',
-        second: 'beta'
+        second: 'beta',
       })
       await expect(node.getByTestId(TestIds.widgets.widget)).toHaveCount(2)
 
       await comfyPage.page.evaluate((id) => {
         const graph = window.app!.graph
         const added = graph.nodes.find(
-          (candidate) => String(candidate.id) === id
+          (candidate) => String(candidate.id) === id,
         )
         const beta = added?.widgets?.find(({ name }) => name === 'beta')
         if (!added || !beta) throw new Error(`node ${id} has no beta widget`)
@@ -161,28 +162,28 @@ test.describe(
       await test.step('and the node saves both values', async () => {
         expect(await saveWidgetValues(comfyPage, workflowName)).toEqual([
           'first default',
-          'second default'
+          'second default',
         ])
       })
     })
 
     test('keeps a surviving sibling value through duplicate refusal and reload', async ({
       comfyPage,
-      workflowName
+      workflowName,
     }) => {
       const { nodeId } = await addNodeWithWidgets(comfyPage, {
         first: 'a',
         second: 'duplicate',
         third: 'b',
-        pinSecondAs: 'a'
+        pinSecondAs: 'a',
       })
       const workflow = await comfyPage.workflow.getExportedWorkflow()
       const savedNode = workflow.nodes.find(({ id }) => String(id) === nodeId)
-      if (!savedNode) throw new Error(`node ${nodeId} was not exported`)
+      assert(savedNode, `node ${nodeId} was not exported`)
       savedNode.widgets_values = ['saved-a', 'saved-duplicate', 'saved-b']
       savedNode.widgets_values_named = {
         a: 'saved-duplicate',
-        b: 'saved-b'
+        b: 'saved-b',
       }
 
       await comfyPage.page.evaluate(() => {
@@ -193,12 +194,12 @@ test.describe(
       const siblingInput = widgetRowsNamed(
         comfyPage,
         comfyPage.page,
-        'b'
+        'b',
       ).locator('input')
       await expect(siblingInput).toHaveValue('saved-b')
       expect(await saveWidgetValues(comfyPage, workflowName)).toEqual([
         'saved-a',
-        'saved-b'
+        'saved-b',
       ])
 
       await comfyPage.workflow.newBlankWorkflow()
@@ -206,8 +207,8 @@ test.describe(
       await openWorkflowFromSidebar(comfyPage, workflowName)
 
       await expect(
-        widgetRowsNamed(comfyPage, comfyPage.page, 'b').locator('input')
+        widgetRowsNamed(comfyPage, comfyPage.page, 'b').locator('input'),
       ).toHaveValue('saved-b')
     })
-  }
+  },
 )

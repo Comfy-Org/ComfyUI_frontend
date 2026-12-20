@@ -22,7 +22,7 @@ New features and improvements for better workflow management.
 - **Enhanced Node Editor**: Improved performance for large workflows with 100+ nodes
 - **Auto-save Feature**: Your work is now automatically saved every 30 seconds 
 - **New Model Support**: Added support for FLUX.1-dev and FLUX.1-schnell models
-- **Bug Fixes**: Resolved memory leak issues in the backend processing`
+- **Bug Fixes**: Resolved memory leak issues in the backend processing`,
   },
   {
     id: 2,
@@ -42,7 +42,7 @@ Revolutionary updates that change how you create with ComfyUI.
 - **Advanced Upscaling**: New ESRGAN and Real-ESRGAN models built-in
 - **Custom Node Store**: Browse and install community nodes directly from the interface
 - **Performance Boost**: 40% faster generation times for SDXL models
-- **Dark Mode**: Beautiful new dark interface theme`
+- **Dark Mode**: Beautiful new dark interface theme`,
   },
   {
     id: 3,
@@ -63,8 +63,8 @@ Introducing powerful new features that unlock creative possibilities.
 - **Advanced Queuing**: Batch process multiple generations with queue management
 - **Mobile Preview**: Preview your workflows on mobile devices
 - **API Improvements**: Enhanced REST API with better documentation
-- **Community Hub**: Share workflows and discover creations from other users`
-  }
+- **Community Hub**: Share workflows and discover creations from other users`,
+  },
 ]
 
 interface StoryArgs {
@@ -76,13 +76,13 @@ const meta: Meta<StoryArgs> = {
   component: WhatsNewPopup,
   parameters: {
     layout: 'fullscreen',
-    backgrounds: { default: 'dark' }
+    backgrounds: { default: 'dark' },
   },
   argTypes: {
     releaseData: {
       control: 'object',
-      description: 'Release data with version and markdown content'
-    }
+      description: 'Release data with version and markdown content',
+    },
   },
   decorators: [
     (_story, context) => {
@@ -96,11 +96,11 @@ const meta: Meta<StoryArgs> = {
       // Force the computed properties to return the values we want
       Object.defineProperty(releaseStore, 'recentRelease', {
         value: context.args.releaseData,
-        writable: true
+        writable: true,
       })
       Object.defineProperty(releaseStore, 'shouldShowPopup', {
         value: true,
-        writable: true
+        writable: true,
       })
 
       // Mock the store methods to prevent errors
@@ -113,10 +113,10 @@ const meta: Meta<StoryArgs> = {
           <div class="min-h-screen flex items-center justify-center bg-gray-900 p-8">
             <story />
           </div>
-        `
+        `,
       }
-    }
-  ]
+    },
+  ],
 }
 
 export default meta
@@ -124,20 +124,20 @@ type Story = StoryObj<typeof meta>
 
 export const Default: Story = {
   args: {
-    releaseData: mockReleases[0]
-  }
+    releaseData: mockReleases[0],
+  },
 }
 
 export const WithImage: Story = {
   args: {
-    releaseData: mockReleases[1]
-  }
+    releaseData: mockReleases[1],
+  },
 }
 
 export const MajorRelease: Story = {
   args: {
-    releaseData: mockReleases[2]
-  }
+    releaseData: mockReleases[2],
+  },
 }
 
 export const LongContent: Story = {
@@ -175,9 +175,9 @@ The most significant update in ComfyUI history with complete platform rewrite.
 - **Version Control Integration**: Native Git integration for workflow version control and collaboration
 - **Enterprise Security**: Advanced security features including end-to-end encryption and audit logging
 - **Scalable Architecture**: Designed to handle enterprise-scale deployments with thousands of concurrent users
-- **Plugin Ecosystem**: Robust plugin system with hot-loading and automatic dependency management`
-    }
-  }
+- **Plugin Ecosystem**: Robust plugin system with hot-loading and automatic dependency management`,
+    },
+  },
 }
 
 export const MinimalContent: Story = {
@@ -194,9 +194,9 @@ export const MinimalContent: Story = {
 
 Quick patch release.
 
-- **Bug Fix**: Fixed critical save issue`
-    }
-  }
+- **Bug Fix**: Fixed critical save issue`,
+    },
+  },
 }
 
 export const EmptyContent: Story = {
@@ -207,7 +207,7 @@ export const EmptyContent: Story = {
       version: '1.0.0',
       attention: 'low',
       published_at: '2024-01-01T00:00:00Z',
-      content: ''
-    }
-  }
+      content: '',
+    },
+  },
 }

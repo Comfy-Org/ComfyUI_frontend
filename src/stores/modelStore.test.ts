@@ -12,27 +12,27 @@ import {
   effectiveModelExtensions,
   getModelPreviewUrl,
   matchesModelExtension,
-  useModelStore
+  useModelStore,
 } from '@/stores/modelStore'
 
 const mockDistribution = vi.hoisted(
-  (): { isCloud: typeof DistributionTypes.isCloud } => ({ isCloud: false })
+  (): { isCloud: typeof DistributionTypes.isCloud } => ({ isCloud: false }),
 )
 
 vi.mock(import('@/platform/distribution/types'), () => mockDistribution)
 
 const featureState = {
-  serverFeatures: {} as Record<string, unknown>
+  serverFeatures: {} as Record<string, unknown>,
 }
 
 vi.mock(import('@/scripts/api'))
 
 beforeEach(() => {
   vi.mocked(api.getServerFeature).mockImplementation(
-    (path, defaultValue) => featureState.serverFeatures[path] ?? defaultValue
+    (path, defaultValue) => featureState.serverFeatures[path] ?? defaultValue,
   )
   vi.mocked(api.apiURL).mockImplementation(
-    (path) => `http://localhost:8188${path}`
+    (path) => `http://localhost:8188${path}`,
   )
 })
 
@@ -42,8 +42,8 @@ vi.mock<unknown>(import('@/platform/assets/services/assetService'), () => ({
     getAssetModels: vi.fn(),
     invalidateModelBuckets: vi.fn(),
     onModelsScanned: vi.fn(),
-    seedModelAssets: vi.fn()
-  }
+    seedModelAssets: vi.fn(),
+  },
 }))
 
 function enableMocks(assetsEnabled = false) {
@@ -54,11 +54,11 @@ function enableMocks(assetsEnabled = false) {
   vi.mocked(api.getModels).mockResolvedValue([
     { name: 'sdxl.safetensors', pathIndex: 0 },
     { name: 'sdv15.safetensors', pathIndex: 0 },
-    { name: 'noinfo.safetensors', pathIndex: 0 }
+    { name: 'noinfo.safetensors', pathIndex: 0 },
   ])
   vi.mocked(api.getModelFolders).mockResolvedValue([
     { name: 'checkpoints', folders: ['/path/to/checkpoints'] },
-    { name: 'vae', folders: ['/path/to/vae'] }
+    { name: 'vae', folders: ['/path/to/vae'] },
   ])
 
   // Asset API supplies only the per-folder model contents; folders come from
@@ -66,7 +66,7 @@ function enableMocks(assetsEnabled = false) {
   vi.mocked(assetService.getAssetModels).mockResolvedValue([
     { name: 'sdxl.safetensors', pathIndex: 0 },
     { name: 'sdv15.safetensors', pathIndex: 0 },
-    { name: 'noinfo.safetensors', pathIndex: 0 }
+    { name: 'noinfo.safetensors', pathIndex: 0 },
   ])
   vi.mocked(assetService.seedModelAssets).mockResolvedValue(undefined)
   vi.mocked(assetService.onModelsScanned).mockReturnValue(() => {})
@@ -84,7 +84,7 @@ function enableMocks(assetsEnabled = false) {
       'modelspec.resolution': '1024x1024',
       trigger_phrase: `Trigger phrase of ${model}`,
       usage_hint: `Usage hint of ${model}`,
-      tags: `tags,for,${model}`
+      tags: `tags,for,${model}`,
     })
   })
 }
@@ -105,24 +105,24 @@ describe('useModelStore', () => {
       release_id: 'release-1',
       status: 'ready',
       can_start: false,
-      created_at: '2026-10-01T00:00:00Z'
+      created_at: '2026-10-01T00:00:00Z',
     }
     vi.mocked(api.getModels).mockResolvedValue([
-      { name: 'release.gguf', pathIndex: 0 }
+      { name: 'release.gguf', pathIndex: 0 },
     ])
     store = useModelStore()
     await store.loadModels()
     expect(store.models.map((model) => model.file_name)).toEqual([
       'release.gguf',
-      'release.gguf'
+      'release.gguf',
     ])
     vi.mocked(api.getModels).mockResolvedValue([
-      { name: 'updated.gguf', pathIndex: 0 }
+      { name: 'updated.gguf', pathIndex: 0 },
     ])
     await store.refreshModelFolder('checkpoints')
     expect(store.models.map((model) => model.file_name)).toEqual([
       'updated.gguf',
-      'release.gguf'
+      'release.gguf',
     ])
     expect(assetService.getAssetModels).not.toHaveBeenCalled()
   })
@@ -134,19 +134,19 @@ describe('useModelStore', () => {
     await store.loadModels()
     expect(store.models[0].file_name).toBe('sdxl.safetensors')
     vi.mocked(api.getModels).mockResolvedValue([
-      { name: 'release.safetensors', pathIndex: 0 }
+      { name: 'release.safetensors', pathIndex: 0 },
     ])
     useDeploymentPickStore().bootDeployment = {
       deployment_id: 'dep-release',
       release_id: 'release-1',
       status: 'ready',
       can_start: false,
-      created_at: '2026-10-01T00:00:00Z'
+      created_at: '2026-10-01T00:00:00Z',
     }
     await vi.advanceTimersByTimeAsync(500)
     expect(store.models.map((model) => model.file_name)).toEqual([
       'release.safetensors',
-      'release.safetensors'
+      'release.safetensors',
     ])
   })
 
@@ -223,7 +223,7 @@ describe('useModelStore', () => {
         { name: 'sdxl.safetensors', pathIndex: 0 },
         { name: 'sdv15.safetensors', pathIndex: 0 },
         { name: 'noinfo.safetensors', pathIndex: 0 },
-        { name: 'new-upload.safetensors', pathIndex: 0 }
+        { name: 'new-upload.safetensors', pathIndex: 0 },
       ])
 
       await store.refreshModelFolder('checkpoints')
@@ -254,7 +254,7 @@ describe('useModelStore', () => {
       await store.loadModels()
       const models = store.models
       vi.mocked(assetService.getAssetModels).mockRejectedValue(
-        new Error('assets unavailable')
+        new Error('assets unavailable'),
       )
 
       await expect(store.refresh()).rejects.toThrow('assets unavailable')
@@ -297,7 +297,7 @@ describe('useModelStore', () => {
       vi.mocked(assetService.getAssetModels).mockReturnValueOnce(
         new Promise((resolve) => {
           resolveReload = resolve
-        })
+        }),
       )
       const reload = store.refresh()
       await vi.waitFor(() => {
@@ -306,7 +306,7 @@ describe('useModelStore', () => {
 
       // The in-flight reload has not blanked the visible folder.
       const visible = store.modelFolders.find(
-        (f) => f.directory === 'checkpoints'
+        (f) => f.directory === 'checkpoints',
       )!
       expect(visible.state).toBe(ResourceState.Loaded)
       expect(visible.models['0/sdxl.safetensors']).toBeDefined()
@@ -314,7 +314,7 @@ describe('useModelStore', () => {
       resolveReload([{ name: 'fresh.safetensors', pathIndex: 0 }])
       await expect(reload).resolves.toBe(true)
       const committed = store.modelFolders.find(
-        (f) => f.directory === 'checkpoints'
+        (f) => f.directory === 'checkpoints',
       )!
       expect(committed.models['0/fresh.safetensors']).toBeDefined()
       expect(committed.models['0/sdxl.safetensors']).toBeUndefined()
@@ -330,7 +330,7 @@ describe('useModelStore', () => {
       vi.mocked(assetService.getAssetModels).mockReturnValueOnce(
         new Promise((resolve) => {
           resolveSlow = resolve
-        })
+        }),
       )
       const slowReload = store.refresh()
       await vi.waitFor(() => {
@@ -339,14 +339,14 @@ describe('useModelStore', () => {
 
       // A newer structure load commits while the reload's contents load.
       vi.mocked(api.getModelFolders).mockResolvedValueOnce([
-        { name: 'fresh-folder', folders: ['/f'] }
+        { name: 'fresh-folder', folders: ['/f'] },
       ])
       await store.loadModelFolders()
 
       resolveSlow([{ name: 'stale.safetensors', pathIndex: 0 }])
       await expect(slowReload).resolves.toBe(false)
       expect(store.modelFolders.map((f) => f.directory)).toEqual([
-        'fresh-folder'
+        'fresh-folder',
       ])
     })
 
@@ -376,24 +376,24 @@ describe('useModelStore', () => {
       vi.mocked(api.getModelFolders).mockReturnValueOnce(
         new Promise((resolve) => {
           resolveStale = resolve
-        })
+        }),
       )
       store = useModelStore()
       const staleLoad = store.loadModelFolders()
 
       vi.mocked(api.getModelFolders).mockResolvedValueOnce([
-        { name: 'fresh-folder', folders: ['/fresh'] }
+        { name: 'fresh-folder', folders: ['/fresh'] },
       ])
       await store.loadModelFolders()
       expect(store.modelFolders.map((f) => f.directory)).toEqual([
-        'fresh-folder'
+        'fresh-folder',
       ])
 
       resolveStale([{ name: 'stale-folder', folders: ['/stale'] }])
       await staleLoad
 
       expect(store.modelFolders.map((f) => f.directory)).toEqual([
-        'fresh-folder'
+        'fresh-folder',
       ])
     })
   })
@@ -404,12 +404,12 @@ describe('useModelStore', () => {
 
     // First structure load is superseded before it resolves; the retry commits.
     let resolveSuperseded!: (
-      value: { name: string; folders: string[] }[]
+      value: { name: string; folders: string[] }[],
     ) => void
     vi.mocked(api.getModelFolders).mockReturnValueOnce(
       new Promise((resolve) => {
         resolveSuperseded = resolve
-      })
+      }),
     )
     const eagerLoad = store.loadModels()
     const supersedingLoad = store.loadModelFolders()
@@ -427,7 +427,7 @@ describe('useModelStore', () => {
     await store.loadModelFolders()
 
     const failing = store.modelFolders.find(
-      (f) => f.directory === 'checkpoints'
+      (f) => f.directory === 'checkpoints',
     )!
     await expect(failing.load()).rejects.toThrow('transient')
     expect(failing.state).toBe(ResourceState.Uninitialized)
@@ -452,26 +452,26 @@ describe('useModelStore', () => {
     store = useModelStore()
     await store.loadModelFolders()
     let resolveFolders!: (
-      folders: Awaited<ReturnType<typeof api.getModelFolders>>
+      folders: Awaited<ReturnType<typeof api.getModelFolders>>,
     ) => void
     vi.mocked(api.getModelFolders).mockReturnValueOnce(
       new Promise((resolve) => {
         resolveFolders = resolve
-      })
+      }),
     )
     const startupLoad = store.loadModelFolders()
 
     await store.getLoadedModelFolder('checkpoints')
     resolveFolders([
       { name: 'checkpoints', folders: ['/path/to/checkpoints'] },
-      { name: 'vae', folders: ['/path/to/vae'] }
+      { name: 'vae', folders: ['/path/to/vae'] },
     ])
     await startupLoad
 
     expect(store.models.map((model) => model.file_name)).toEqual([
       'sdxl.safetensors',
       'sdv15.safetensors',
-      'noinfo.safetensors'
+      'noinfo.safetensors',
     ])
   })
 
@@ -482,12 +482,12 @@ describe('useModelStore', () => {
     await store.getLoadedModelFolder('checkpoints')
 
     let resolveReplacement!: (
-      models: Awaited<ReturnType<typeof assetService.getAssetModels>>
+      models: Awaited<ReturnType<typeof assetService.getAssetModels>>,
     ) => void
     vi.mocked(assetService.getAssetModels).mockReturnValueOnce(
       new Promise((resolve) => {
         resolveReplacement = resolve
-      })
+      }),
     )
     const rebuild = store.loadModelFolders()
     await vi.waitFor(() => {
@@ -495,11 +495,11 @@ describe('useModelStore', () => {
     })
 
     vi.mocked(assetService.getAssetModels).mockResolvedValue([
-      { name: 'vae.safetensors', pathIndex: 0 }
+      { name: 'vae.safetensors', pathIndex: 0 },
     ])
     await store.getLoadedModelFolder('vae')
     expect(store.models.map((model) => model.key)).toContain(
-      'vae/vae.safetensors'
+      'vae/vae.safetensors',
     )
 
     resolveReplacement([{ name: 'fresh.safetensors', pathIndex: 0 }])
@@ -507,7 +507,7 @@ describe('useModelStore', () => {
 
     expect(store.models.map((model) => model.key)).toEqual([
       'checkpoints/fresh.safetensors',
-      'vae/vae.safetensors'
+      'vae/vae.safetensors',
     ])
   })
 
@@ -522,12 +522,12 @@ describe('useModelStore', () => {
       vi.mocked(api.getModels).mockReturnValueOnce(
         new Promise((resolve) => {
           resolveOld = resolve
-        })
+        }),
       )
       const oldRefresh = store.refreshModelFolder('checkpoints')
 
       vi.mocked(api.getModels).mockResolvedValueOnce([
-        { name: 'newer.safetensors', pathIndex: 0 }
+        { name: 'newer.safetensors', pathIndex: 0 },
       ])
       await store.refreshModelFolder('checkpoints')
 
@@ -548,22 +548,22 @@ describe('useModelStore', () => {
       // The rebuild starts (and bumps the request id) BEFORE the refresh
       // snapshots it, so an id check alone cannot catch this interleaving.
       let resolveRebuild!: (
-        value: { name: string; folders: string[] }[]
+        value: { name: string; folders: string[] }[],
       ) => void
       vi.mocked(api.getModelFolders).mockReturnValueOnce(
         new Promise((resolve) => {
           resolveRebuild = resolve
-        })
+        }),
       )
       const rebuild = store.loadModelFolders()
 
       let resolveContents!: (
-        value: { name: string; pathIndex: number }[]
+        value: { name: string; pathIndex: number }[],
       ) => void
       vi.mocked(api.getModels).mockReturnValueOnce(
         new Promise((resolve) => {
           resolveContents = resolve
-        })
+        }),
       )
       const refresh = store.refreshModelFolder('checkpoints')
 
@@ -575,7 +575,7 @@ describe('useModelStore', () => {
       expect(store.models.map((model) => model.file_name)).toEqual([
         'sdxl.safetensors',
         'sdv15.safetensors',
-        'noinfo.safetensors'
+        'noinfo.safetensors',
       ])
     })
 
@@ -586,12 +586,12 @@ describe('useModelStore', () => {
       await store.getLoadedModelFolder('checkpoints')
 
       let resolveStaleContents!: (
-        value: { name: string; pathIndex: number }[]
+        value: { name: string; pathIndex: number }[],
       ) => void
       vi.mocked(api.getModels).mockReturnValueOnce(
         new Promise((resolve) => {
           resolveStaleContents = resolve
-        })
+        }),
       )
       const staleRefresh = store.refreshModelFolder('checkpoints')
 
@@ -628,7 +628,7 @@ describe('useModelStore', () => {
       vi.mocked(assetService.getAssetModels).mockReturnValueOnce(
         new Promise((resolve) => {
           resolveEager = resolve
-        })
+        }),
       )
       const eagerLoad = store.getLoadedModelFolder('checkpoints')
 
@@ -638,7 +638,7 @@ describe('useModelStore', () => {
       // The rebuilt folder must have been re-loaded, not left uninitialized
       // while the original request finishes into a detached folder object.
       const folder = store.modelFolders.find(
-        (f) => f.directory === 'checkpoints'
+        (f) => f.directory === 'checkpoints',
       )
       expect(folder!.state).toBe(ResourceState.Loaded)
 
@@ -700,7 +700,7 @@ describe('useModelStore', () => {
       store = useModelStore()
       await store.loadModels()
       vi.mocked(api.getModelFolders).mockRejectedValue(
-        new Error('transient network failure')
+        new Error('transient network failure'),
       )
 
       await getScanCallback()()
@@ -708,7 +708,7 @@ describe('useModelStore', () => {
 
       expect(console.error).toHaveBeenCalledWith(
         expect.stringContaining('reload'),
-        expect.any(Error)
+        expect.any(Error),
       )
     })
   })
@@ -718,15 +718,15 @@ describe('useModelStore', () => {
       { name: 'empty', models: [] },
       {
         name: 'populated',
-        models: [{ name: 'legacy.safetensors', pathIndex: 0 }]
-      }
+        models: [{ name: 'legacy.safetensors', pathIndex: 0 }],
+      },
     ])(
       'keeps $name legacy folders retryable when switching to assets fails',
       async ({ models }) => {
         enableMocks(false)
         vi.mocked(api.getModels).mockResolvedValue(models)
         vi.mocked(assetService.getAssetModels).mockRejectedValue(
-          new Error('assets unavailable')
+          new Error('assets unavailable'),
         )
         store = useModelStore()
         await store.loadModels()
@@ -735,20 +735,20 @@ describe('useModelStore', () => {
         await vi.advanceTimersByTimeAsync(1000)
 
         expect(
-          store.visibleModelFolders.map((folder) => folder.directory)
+          store.visibleModelFolders.map((folder) => folder.directory),
         ).toEqual(['checkpoints', 'vae'])
         vi.mocked(assetService.getAssetModels).mockResolvedValue([
-          { name: 'recovered.safetensors', pathIndex: 0 }
+          { name: 'recovered.safetensors', pathIndex: 0 },
         ])
         const folder = await store.getLoadedModelFolder('checkpoints')
         expect(Object.keys(folder!.models)).toEqual(['0/recovered.safetensors'])
-      }
+      },
     )
 
     it('rebuilds the library when a late handshake turns the capability on', async () => {
       enableMocks(false)
       vi.mocked(assetService.getAssetModels).mockResolvedValue([
-        { name: 'asset-only.safetensors', pathIndex: 0 }
+        { name: 'asset-only.safetensors', pathIndex: 0 },
       ])
       store = useModelStore()
       await store.loadModelFolders()
@@ -777,7 +777,7 @@ describe('useModelStore', () => {
     it('serves folders built before the handshake from the asset API after it', async () => {
       enableMocks(false)
       vi.mocked(assetService.getAssetModels).mockResolvedValue([
-        { name: 'asset-only.safetensors', pathIndex: 0 }
+        { name: 'asset-only.safetensors', pathIndex: 0 },
       ])
       store = useModelStore()
       await store.loadModelFolders()
@@ -809,13 +809,13 @@ describe('useModelStore', () => {
         () => flags.assetsEnabled,
         (enabled) => {
           if (enabled) eagerLoads.push(store.loadModels())
-        }
+        },
       )
 
       featureState.serverFeatures.assets = true
       useRemoteConfigStore().acceptConfig(
         { supports_model_type_tags: true },
-        false
+        false,
       )
       await vi.advanceTimersByTimeAsync(1000)
       await Promise.all(eagerLoads)
@@ -823,7 +823,7 @@ describe('useModelStore', () => {
       expect(api.getModelFolders).toHaveBeenCalledTimes(2)
       expect(store.modelFolders.map((folder) => folder.state)).toStrictEqual([
         ResourceState.Loaded,
-        ResourceState.Loaded
+        ResourceState.Loaded,
       ])
       expect(assetService.getAssetModels).toHaveBeenCalledWith('checkpoints')
       expect(assetService.getAssetModels).toHaveBeenCalledWith('vae')
@@ -841,7 +841,7 @@ describe('useModelStore', () => {
 
       useRemoteConfigStore().acceptConfig(
         { supports_model_type_tags: true },
-        false
+        false,
       )
 
       await vi.waitFor(() => {
@@ -856,7 +856,7 @@ describe('useModelStore', () => {
       enableMocks(true)
       useRemoteConfigStore().acceptConfig(
         { supports_model_type_tags: true },
-        false
+        false,
       )
       store = useModelStore()
       await store.loadModelFolders()
@@ -866,7 +866,7 @@ describe('useModelStore', () => {
 
       useRemoteConfigStore().acceptConfig(
         { supports_model_type_tags: false },
-        false
+        false,
       )
 
       await vi.waitFor(() => {
@@ -884,13 +884,13 @@ describe('useModelStore', () => {
         async (folder: string) =>
           folder === 'checkpoints'
             ? [{ name: 'sdxl.safetensors', pathIndex: 0 }]
-            : []
+            : [],
       )
       store = useModelStore()
       await store.loadModels()
 
       expect(store.visibleModelFolders.map((f) => f.directory)).toEqual([
-        'checkpoints'
+        'checkpoints',
       ])
       // The full folder list is untouched for consumers that need it.
       expect(store.modelFolders).toHaveLength(2)
@@ -976,11 +976,11 @@ describe('useModelStore', () => {
     it('filters asset-path folder contents by the folder extensions', async () => {
       enableMocks(true)
       vi.mocked(api.getModelFolders).mockResolvedValue([
-        { name: 'checkpoints', folders: ['/p'], extensions: ['.safetensors'] }
+        { name: 'checkpoints', folders: ['/p'], extensions: ['.safetensors'] },
       ])
       vi.mocked(assetService.getAssetModels).mockResolvedValue([
         { name: 'keep.safetensors', pathIndex: 0 },
-        { name: 'notes.txt', pathIndex: 0 }
+        { name: 'notes.txt', pathIndex: 0 },
       ])
       store = useModelStore()
       await store.loadModelFolders()
@@ -993,11 +993,11 @@ describe('useModelStore', () => {
     it('hides non-model noise in match-all folders on the asset path', async () => {
       enableMocks(true)
       vi.mocked(api.getModelFolders).mockResolvedValue([
-        { name: 'LLM', folders: ['/p'], extensions: [] }
+        { name: 'LLM', folders: ['/p'], extensions: [] },
       ])
       vi.mocked(assetService.getAssetModels).mockResolvedValue([
         { name: 'model.safetensors', pathIndex: 0 },
-        { name: 'README.md', pathIndex: 0 }
+        { name: 'README.md', pathIndex: 0 },
       ])
       store = useModelStore()
       await store.loadModelFolders()
@@ -1010,11 +1010,11 @@ describe('useModelStore', () => {
     it('leaves the legacy listing unfiltered', async () => {
       enableMocks(false)
       vi.mocked(api.getModelFolders).mockResolvedValue([
-        { name: 'checkpoints', folders: ['/p'], extensions: ['.safetensors'] }
+        { name: 'checkpoints', folders: ['/p'], extensions: ['.safetensors'] },
       ])
       vi.mocked(api.getModels).mockResolvedValue([
         { name: 'keep.safetensors', pathIndex: 0 },
-        { name: 'legacy-visible.gguf', pathIndex: 0 }
+        { name: 'legacy-visible.gguf', pathIndex: 0 },
       ])
       store = useModelStore()
       await store.loadModelFolders()
@@ -1029,14 +1029,14 @@ describe('useModelStore', () => {
 describe(matchesModelExtension, () => {
   it('keeps files whose extension is in the folder list', () => {
     expect(
-      matchesModelExtension('a.safetensors', ['.safetensors', '.ckpt'])
+      matchesModelExtension('a.safetensors', ['.safetensors', '.ckpt']),
     ).toBe(true)
     expect(matchesModelExtension('a.txt', ['.safetensors'])).toBe(false)
   })
 
   it('matches case-insensitively and on subpaths', () => {
     expect(
-      matchesModelExtension('sub/dir/A.SAFETENSORS', ['.safetensors'])
+      matchesModelExtension('sub/dir/A.SAFETENSORS', ['.safetensors']),
     ).toBe(true)
   })
 
@@ -1061,7 +1061,7 @@ describe(effectiveModelExtensions, () => {
 
   it('treats an absent field (older backends) like match-all', () => {
     expect(effectiveModelExtensions(undefined)).toEqual(
-      effectiveModelExtensions([])
+      effectiveModelExtensions([]),
     )
   })
 
@@ -1069,11 +1069,11 @@ describe(effectiveModelExtensions, () => {
     // The `'folder'`/`''` sentinels are not real extensions; both helpers
     // must agree these lists mean match-all so noise stays filtered.
     expect(effectiveModelExtensions(['folder'])).toEqual(
-      effectiveModelExtensions([])
+      effectiveModelExtensions([]),
     )
     expect(effectiveModelExtensions([''])).toEqual(effectiveModelExtensions([]))
     expect(
-      matchesModelExtension('readme.md', effectiveModelExtensions(['folder']))
+      matchesModelExtension('readme.md', effectiveModelExtensions(['folder'])),
     ).toBe(false)
   })
 })

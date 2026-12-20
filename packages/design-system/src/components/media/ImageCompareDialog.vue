@@ -3,7 +3,7 @@ import {
   DialogDescription,
   DialogRoot,
   DialogTitle,
-  VisuallyHidden
+  VisuallyHidden,
 } from 'reka-ui'
 import { computed, ref, watch } from 'vue'
 
@@ -17,7 +17,7 @@ import ZoomPane from '@comfyorg/design-system/media/ZoomPane'
 import {
   fittedView,
   imageToViewportPercent,
-  viewportToImagePercent
+  viewportToImagePercent,
 } from '@comfyorg/shared-frontend-utils/imageViewport'
 import CompareImageLayers from './CompareImageLayers.vue'
 
@@ -57,7 +57,7 @@ watch(
   (zoom) => {
     maxZoom = Math.max(maxZoom, zoom)
   },
-  { flush: 'sync' }
+  { flush: 'sync' },
 )
 
 const fixedDivider = ref<number | null>(null)
@@ -70,12 +70,12 @@ const screenPosition = computed({
       position.value,
       fitted.value,
       natural.value,
-      viewport.value
+      viewport.value,
     ),
   set: (value) => {
     fixedDivider.value = value
     position.value = imagePosition.value
-  }
+  },
 })
 
 const imagePosition = computed(() =>
@@ -85,8 +85,8 @@ const imagePosition = computed(() =>
         fixedDivider.value,
         view.value,
         natural.value,
-        viewport.value
-      )
+        viewport.value,
+      ),
 )
 
 function pinDivider() {

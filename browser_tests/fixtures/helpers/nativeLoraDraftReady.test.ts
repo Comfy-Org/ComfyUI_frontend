@@ -22,12 +22,12 @@ function captureDraftReadiness(subject?: string) {
   vi.stubGlobal(
     'app',
     fromPartial<ComfyApp>({
-      api: { clientId: 'draft-readiness-test' }
-    })
+      api: { clientId: 'draft-readiness-test' },
+    }),
   )
   sessionStorage.setItem(
     pointerKey,
-    JSON.stringify({ path, workspaceId: 'personal' })
+    JSON.stringify({ path, workspaceId: 'personal' }),
   )
   return {
     expected,
@@ -36,8 +36,8 @@ function captureDraftReadiness(subject?: string) {
         path,
         draftKey: hashPath(path),
         expected,
-        subject
-      })
+        subject,
+      }),
   }
 }
 
@@ -54,7 +54,7 @@ describe('native LoRA draft widget readiness', () => {
     const { expected, isReady } = captureDraftReadiness('user-1')
     localStorage.setItem(
       subjectPayloadKey,
-      JSON.stringify({ data: JSON.stringify(expected), updatedAt: 1 })
+      JSON.stringify({ data: JSON.stringify(expected), updatedAt: 1 }),
     )
 
     expect(await isReady()).toBe(true)
@@ -64,7 +64,7 @@ describe('native LoRA draft widget readiness', () => {
     const { expected, isReady } = captureDraftReadiness('user-1')
     localStorage.setItem(
       otherSubjectPayloadKey,
-      JSON.stringify({ data: JSON.stringify(expected), updatedAt: 1 })
+      JSON.stringify({ data: JSON.stringify(expected), updatedAt: 1 }),
     )
 
     expect(await isReady()).toBe(false)
@@ -74,7 +74,7 @@ describe('native LoRA draft widget readiness', () => {
     const { expected, isReady } = captureDraftReadiness()
     localStorage.setItem(
       otherPayloadKey,
-      JSON.stringify({ data: JSON.stringify(expected), updatedAt: 100 })
+      JSON.stringify({ data: JSON.stringify(expected), updatedAt: 100 }),
     )
 
     expect(await isReady()).toBe(false)
@@ -88,7 +88,7 @@ describe('native LoRA draft widget readiness', () => {
     lora.widgets_values = [1, 'native-lora-e2e/A.safetensors', 1, true]
     localStorage.setItem(
       payloadKey,
-      JSON.stringify({ data: JSON.stringify(stale), updatedAt: 1000 })
+      JSON.stringify({ data: JSON.stringify(stale), updatedAt: 1000 }),
     )
 
     expect(await isReady()).toBe(false)
@@ -101,7 +101,7 @@ describe('native LoRA draft widget readiness', () => {
       localStorage.setItem(payloadKey, payload)
 
       expect(await isReady()).toBe(false)
-    }
+    },
   )
 
   it('accepts the same node values serialized in a different order', async () => {
@@ -110,7 +110,7 @@ describe('native LoRA draft widget readiness', () => {
     persisted.nodes.reverse()
     localStorage.setItem(
       payloadKey,
-      JSON.stringify({ data: JSON.stringify(persisted) })
+      JSON.stringify({ data: JSON.stringify(persisted) }),
     )
 
     expect(await isReady()).toBe(true)
@@ -123,7 +123,7 @@ describe('native LoRA draft widget readiness', () => {
     persisted.nodes[0].size = [450, 700]
     localStorage.setItem(
       payloadKey,
-      JSON.stringify({ data: JSON.stringify(persisted), updatedAt: 1 })
+      JSON.stringify({ data: JSON.stringify(persisted), updatedAt: 1 }),
     )
 
     expect(await isReady()).toBe(true)

@@ -1,11 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { assert, afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   LGraph,
   LGraphCanvas,
   LGraphGroup,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
 import { getNodeInputOnPos } from '@/lib/litegraph/src/canvas/measureSlots'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
@@ -53,7 +53,7 @@ function createCanvas(graph: LGraph): LGraphCanvas {
     .mockReturnValue(createMockCanvasRenderingContext2D())
   return new LGraphCanvas(element, graph, {
     skip_events: true,
-    skip_render: true
+    skip_render: true,
   })
 }
 
@@ -66,8 +66,8 @@ function dragGroup(canvas: LGraphCanvas, group: LGraphGroup) {
       buttons: 1,
       clientX: DRAG.x,
       clientY: DRAG.y,
-      isPrimary: true
-    })
+      isPrimary: true,
+    }),
   )
 }
 
@@ -78,12 +78,12 @@ function dragGroup(canvas: LGraphCanvas, group: LGraphGroup) {
  */
 function expectAuthoritiesAgree(graph: LGraph, node: LGraphNode) {
   expect(
-    layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value?.bounds
+    layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value?.bounds,
   ).toEqual({
     x: node.pos[0],
     y: node.pos[1],
     width: node.size[0],
-    height: node.size[1]
+    height: node.size[1],
   })
   expect(graph.getNodeOnPos(node.pos[0] + 5, node.pos[1] + 5)).toBe(node)
 }
@@ -107,7 +107,7 @@ describe('hit targets across renderer modes and state reloads (I2)', () => {
     expect(graph.getNodeOnPos(NODE_AT.x + 5, NODE_AT.y + 5)).toBeNull()
     expect(getNodeInputOnPos(node, moved.x + 10, moved.y + 10)?.index).toBe(0)
     expect(
-      getNodeInputOnPos(node, NODE_AT.x + 10, NODE_AT.y + 10)
+      getNodeInputOnPos(node, NODE_AT.x + 10, NODE_AT.y + 10),
     ).toBeUndefined()
   })
 
@@ -122,7 +122,7 @@ describe('hit targets across renderer modes and state reloads (I2)', () => {
 
     expect([...group.pos]).toEqual([GROUP_AT.x + DRAG.x, GROUP_AT.y + DRAG.y])
     expect(
-      graph.getNodeOnPos(NODE_AT.x + DRAG.x + 5, NODE_AT.y + DRAG.y + 5)
+      graph.getNodeOnPos(NODE_AT.x + DRAG.x + 5, NODE_AT.y + DRAG.y + 5),
     ).toBe(node)
     expect(graph.getNodeOnPos(NODE_AT.x + 5, NODE_AT.y + 5)).toBeNull()
     expectAuthoritiesAgree(graph, node)
@@ -132,9 +132,9 @@ describe('hit targets across renderer modes and state reloads (I2)', () => {
     LiteGraph.vueNodesMode = true
     const { graph, node, producer } = buildGraph()
     const link = producer.connect(0, node, 0)
-    if (!link) throw new Error('expected a link')
+    assert.exists(link, 'expected a link')
     const reroute = graph.createReroute([REROUTE_AT.x, REROUTE_AT.y], link)
-    if (!reroute) throw new Error('expected a reroute')
+    assert.exists(reroute, 'expected a reroute')
     const beforeEdit = graph.serialize()
 
     node.setPos(900, 900)
@@ -147,28 +147,32 @@ describe('hit targets across renderer modes and state reloads (I2)', () => {
       graph.getRerouteOnPos(
         REROUTE_AT.x,
         REROUTE_AT.y + 400,
-        graph.reroutes.values()
-      )
+        graph.reroutes.values(),
+      ),
     ).toBeDefined()
 
     LiteGraph.vueNodesMode = false
     graph.configure(beforeEdit)
     const restored = graph.getNodeById(node.id)
-    if (!restored) throw new Error('node is missing after state reload')
+    assert.exists(restored, 'node is missing after state reload')
     restored.updateArea()
 
     expect(graph.getNodeOnPos(NODE_AT.x + 5, NODE_AT.y + 5)).toBe(restored)
     expect(graph.getNodeOnPos(905, 905)).toBeNull()
     expectAuthoritiesAgree(graph, restored)
     expect(
-      graph.getRerouteOnPos(REROUTE_AT.x, REROUTE_AT.y, graph.reroutes.values())
+      graph.getRerouteOnPos(
+        REROUTE_AT.x,
+        REROUTE_AT.y,
+        graph.reroutes.values(),
+      ),
     ).toBeDefined()
     expect(
       graph.getRerouteOnPos(
         REROUTE_AT.x,
         REROUTE_AT.y + 400,
-        graph.reroutes.values()
-      )
+        graph.reroutes.values(),
+      ),
     ).toBeUndefined()
   })
 })

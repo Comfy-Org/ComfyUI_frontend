@@ -19,7 +19,7 @@ function objectInfoEntry(name: string, image: unknown): unknown {
     output_is_list: [],
     output_name: [],
     output_node: false,
-    input: { required: { image } }
+    input: { required: { image } },
   }
 }
 
@@ -40,43 +40,43 @@ describe('Comfy.SlotDefaults', () => {
     respondToFetch(/\/object_info$/, () =>
       Response.json({
         BrokenNode: objectInfoEntry('BrokenNode', null),
-        PreviewImage: objectInfoEntry('PreviewImage', ['IMAGE', {}])
-      })
+        PreviewImage: objectInfoEntry('PreviewImage', ['IMAGE', {}]),
+      }),
     )
     const defs = await app.getNodeDefs()
 
     await slotDefaultsExtension.beforeRegisterNodeDef?.(
       LGraphNode,
       defs.BrokenNode,
-      app
+      app,
     )
     await slotDefaultsExtension.beforeRegisterNodeDef?.(
       LGraphNode,
       defs.PreviewImage,
-      app
+      app,
     )
 
     expect(LiteGraph.slot_types_default_out.IMAGE).toEqual([
       'Reroute',
-      'PreviewImage'
+      'PreviewImage',
     ])
     expect(reportError).toHaveBeenCalledWith(
       expect.any(TypeError),
-      expect.objectContaining({ errorType: 'error_registering_slot_defaults' })
+      expect.objectContaining({ errorType: 'error_registering_slot_defaults' }),
     )
   })
 
   it('keeps a table an extension replaces after node defs were queued', async () => {
     respondToFetch(/\/object_info$/, () =>
       Response.json({
-        PreviewImage: objectInfoEntry('PreviewImage', ['IMAGE', {}])
-      })
+        PreviewImage: objectInfoEntry('PreviewImage', ['IMAGE', {}]),
+      }),
     )
     const defs = await app.getNodeDefs()
     await slotDefaultsExtension.beforeRegisterNodeDef?.(
       LGraphNode,
       defs.PreviewImage,
-      app
+      app,
     )
 
     LiteGraph.slot_types_default_out = { IMAGE: ['MyNode'] }
@@ -87,14 +87,14 @@ describe('Comfy.SlotDefaults', () => {
   it('includes queued node defs when defaults are set before the idle fill', async () => {
     respondToFetch(/\/object_info$/, () =>
       Response.json({
-        PreviewImage: objectInfoEntry('PreviewImage', ['IMAGE', {}])
-      })
+        PreviewImage: objectInfoEntry('PreviewImage', ['IMAGE', {}]),
+      }),
     )
     const defs = await app.getNodeDefs()
     await slotDefaultsExtension.beforeRegisterNodeDef?.(
       LGraphNode,
       defs.PreviewImage,
-      app
+      app,
     )
 
     slotDefaultsExtension.setDefaults()
@@ -105,14 +105,14 @@ describe('Comfy.SlotDefaults', () => {
   it('lists a node constructed before the deferred fill only once', async () => {
     respondToFetch(/\/object_info$/, () =>
       Response.json({
-        TestNode: objectInfoEntry('TestNode', ['image', {}])
-      })
+        TestNode: objectInfoEntry('TestNode', ['image', {}]),
+      }),
     )
     const defs = await app.getNodeDefs()
     await slotDefaultsExtension.beforeRegisterNodeDef?.(
       LGraphNode,
       defs.TestNode,
-      app
+      app,
     )
 
     class TestNode extends LGraphNode {
@@ -132,9 +132,9 @@ describe('Comfy.SlotDefaults', () => {
       Response.json({
         BadOutput: {
           ...(objectInfoEntry('BadOutput', ['IMAGE', {}]) as object),
-          output: 7
-        }
-      })
+          output: 7,
+        },
+      }),
     )
     const defs = await app.getNodeDefs()
 
@@ -142,8 +142,8 @@ describe('Comfy.SlotDefaults', () => {
       slotDefaultsExtension.beforeRegisterNodeDef?.(
         LGraphNode,
         defs.BadOutput,
-        app
-      )
+        app,
+      ),
     ).not.toThrow()
 
     LiteGraph.flushSlotTypeTables()
@@ -155,19 +155,19 @@ describe('Comfy.SlotDefaults', () => {
   it('reports a defaults failure without blocking a table replacement', async () => {
     respondToFetch(/\/object_info$/, () =>
       Response.json({
-        PreviewImage: objectInfoEntry('PreviewImage', ['IMAGE', {}])
-      })
+        PreviewImage: objectInfoEntry('PreviewImage', ['IMAGE', {}]),
+      }),
     )
     const defs = await app.getNodeDefs()
     LiteGraph.slot_types_default_in = { MASK: ['ExistingNode'] }
     await slotDefaultsExtension.beforeRegisterNodeDef?.(
       LGraphNode,
       defs.PreviewImage,
-      app
+      app,
     )
     Object.defineProperty(slotDefaultsExtension.slot_types_default_out, 'BAD', {
       value: null,
-      enumerable: true
+      enumerable: true,
     })
     const setDefaults = vi.spyOn(slotDefaultsExtension, 'setDefaults')
 
@@ -175,12 +175,12 @@ describe('Comfy.SlotDefaults', () => {
 
     expect(LiteGraph.slot_types_default_out).toEqual({ IMAGE: ['MyNode'] })
     expect(LiteGraph.slot_types_default_in).toEqual({
-      MASK: ['ExistingNode']
+      MASK: ['ExistingNode'],
     })
     expect(setDefaults).toHaveBeenCalledOnce()
     expect(reportError).toHaveBeenCalledWith(
       expect.any(TypeError),
-      expect.objectContaining({ errorType: 'error_setting_slot_defaults' })
+      expect.objectContaining({ errorType: 'error_setting_slot_defaults' }),
     )
   })
 
@@ -188,17 +188,17 @@ describe('Comfy.SlotDefaults', () => {
     LiteGraph.slot_types_default_out = { IMAGE: ['ExistingNode'] }
     Object.defineProperty(slotDefaultsExtension.slot_types_default_out, 'BAD', {
       value: null,
-      enumerable: true
+      enumerable: true,
     })
 
     expect(() => slotDefaultsExtension.setDefaults(5)).not.toThrow()
 
     expect(LiteGraph.slot_types_default_out).toEqual({
-      IMAGE: ['ExistingNode']
+      IMAGE: ['ExistingNode'],
     })
     expect(reportError).toHaveBeenCalledWith(
       expect.any(TypeError),
-      expect.objectContaining({ errorType: 'error_setting_slot_defaults' })
+      expect.objectContaining({ errorType: 'error_setting_slot_defaults' }),
     )
   })
 })

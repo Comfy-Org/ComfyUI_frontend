@@ -16,7 +16,7 @@ test.describe('Sign In dialog', { tag: '@ui' }, () => {
 
   test('Should open and show the sign-in form by default', async () => {
     await expect(
-      dialog.root.getByRole('heading', { name: 'Log in to your account' })
+      dialog.root.getByRole('heading', { name: 'Log in to your account' }),
     ).toBeVisible()
     await expect(dialog.emailInput).toBeVisible()
     await expect(dialog.passwordInput).toBeVisible()
@@ -27,7 +27,7 @@ test.describe('Sign In dialog', { tag: '@ui' }, () => {
     await dialog.signUpLink.click()
 
     await expect(
-      dialog.root.getByRole('heading', { name: 'Create an account' })
+      dialog.root.getByRole('heading', { name: 'Create an account' }),
     ).toBeVisible()
     await expect(dialog.signUpEmailInput).toBeVisible()
     await expect(dialog.signUpPasswordInput).toBeVisible()
@@ -38,12 +38,12 @@ test.describe('Sign In dialog', { tag: '@ui' }, () => {
   test('Should toggle back from sign-up to sign-in form', async () => {
     await dialog.signUpLink.click()
     await expect(
-      dialog.root.getByRole('heading', { name: 'Create an account' })
+      dialog.root.getByRole('heading', { name: 'Create an account' }),
     ).toBeVisible()
 
     await dialog.signInLink.click()
     await expect(
-      dialog.root.getByRole('heading', { name: 'Log in to your account' })
+      dialog.root.getByRole('heading', { name: 'Log in to your account' }),
     ).toBeVisible()
     await expect(dialog.emailInput).toBeVisible()
     await expect(dialog.passwordInput).toBeVisible()
@@ -57,7 +57,7 @@ test.describe('Sign In dialog', { tag: '@ui' }, () => {
 
     await dialog.backButton.click()
     await expect(
-      dialog.root.getByRole('heading', { name: 'Log in to your account' })
+      dialog.root.getByRole('heading', { name: 'Log in to your account' }),
     ).toBeVisible()
   })
 
@@ -65,13 +65,13 @@ test.describe('Sign In dialog', { tag: '@ui' }, () => {
     await expect(dialog.termsLink).toBeVisible()
     await expect(dialog.termsLink).toHaveAttribute(
       'href',
-      /^https:\/\/comfy\.org\/terms-of-service\/\?utm_source=\w+&utm_medium=product&utm_campaign=sign_in_dialog$/
+      /^https:\/\/comfy\.org\/terms-of-service\/\?utm_source=\w+&utm_medium=product&utm_campaign=sign_in_dialog$/,
     )
 
     await expect(dialog.privacyLink).toBeVisible()
     await expect(dialog.privacyLink).toHaveAttribute(
       'href',
-      /^https:\/\/comfy\.org\/privacy-policy\/\?utm_source=\w+&utm_medium=product&utm_campaign=sign_in_dialog$/
+      /^https:\/\/comfy\.org\/privacy-policy\/\?utm_source=\w+&utm_medium=product&utm_campaign=sign_in_dialog$/,
     )
   })
 
@@ -84,12 +84,12 @@ test.describe('Sign In dialog', { tag: '@ui' }, () => {
     await expect(dialog.forgotPasswordLink).toBeVisible()
     await expect(dialog.forgotPasswordLink).toHaveCSS(
       'background-color',
-      'rgba(0, 0, 0, 0)'
+      'rgba(0, 0, 0, 0)',
     )
     await expect(dialog.forgotPasswordLink).toHaveCSS('border-width', '0px')
     await expect(dialog.forgotPasswordLink).toHaveCSS('padding', '0px')
     const buttonFont = await dialog.signInButton.evaluate(
-      (button) => getComputedStyle(button).fontFamily
+      (button) => getComputedStyle(button).fontFamily,
     )
     await expect(dialog.forgotPasswordLink).toHaveCSS('font-family', buttonFont)
 
@@ -114,11 +114,11 @@ test.describe('Sign In dialog - resolution', { tag: '@ui' }, () => {
   test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
   test('Paste content to signin dialog should not paste node on canvas', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const nodeNum = await comfyPage.nodeOps.getNodeCount()
     await comfyPage.canvas.click({
-      position: DefaultGraphPositions.emptyLatentWidgetClick
+      position: DefaultGraphPositions.emptyLatentWidgetClick,
     })
     await comfyPage.page.mouse.move(10, 10)
     await comfyPage.nextFrame()
@@ -158,16 +158,19 @@ test.describe('Sign In dialog - resolution', { tag: '@ui' }, () => {
             idToken: 'mock-firebase-id-token',
             registered: true,
             refreshToken: 'mock-refresh-token',
-            expiresIn: '3600'
-          }
-        })
+            expiresIn: '3600',
+          },
+        }),
     )
     await comfyPage.page.route('**/customers', (route) =>
       route.fulfill({
         status: 201,
         contentType: 'application/json',
-        body: JSON.stringify({ id: 'test-user-e2e', email: 'test@example.com' })
-      })
+        body: JSON.stringify({
+          id: 'test-user-e2e',
+          email: 'test@example.com',
+        }),
+      }),
     )
     const dialog = new SignInDialog(comfyPage.page)
     const { result: dialogResult } = await dialog.openWithResult()
@@ -178,8 +181,8 @@ test.describe('Sign In dialog - resolution', { tag: '@ui' }, () => {
 
     const billingResponses = Promise.all(
       ['status', 'balance', 'plans'].map((endpoint) =>
-        comfyPage.page.waitForResponse(`**/api/billing/${endpoint}`)
-      )
+        comfyPage.page.waitForResponse(`**/api/billing/${endpoint}`),
+      ),
     )
     await dialog.signInButton.click()
     await expect(dialog.root).toBeHidden()
@@ -190,7 +193,7 @@ test.describe('Sign In dialog - resolution', { tag: '@ui' }, () => {
   })
 
   test('Sign-in dialog resolves false when closed without sign-in', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const dialog = new SignInDialog(comfyPage.page)
     const { result: dialogResult } = await dialog.openWithResult()

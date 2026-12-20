@@ -77,7 +77,7 @@
               :class="
                 cn(
                   'flex min-h-0 flex-1 flex-col overflow-auto',
-                  !item.dialogComponentProps.flush && 'px-4 py-2'
+                  !item.dialogComponentProps.flush && 'px-4 py-2',
                 )
               "
             >
@@ -119,7 +119,7 @@ import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import {
   onRekaCloseAutoFocus,
   onRekaEscapeKeyDown,
-  onRekaPointerDownOutside
+  onRekaPointerDownOutside,
 } from '@/components/dialog/dialogDismissGuards'
 import { trackInputModality } from '@/components/dialog/inputModality'
 import type { DialogInstance } from '@/stores/dialogStore'

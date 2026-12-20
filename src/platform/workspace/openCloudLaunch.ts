@@ -1,12 +1,12 @@
 import {
   isWorkspaceId,
-  readWorkspaceLink
+  readWorkspaceLink,
 } from '@comfyorg/account-core/workspaceLink'
 
 import {
   OPEN_CLOUD_PARAM,
   OPEN_CLOUD_SWITCH_STARTED,
-  OPEN_CLOUD_SWITCH_TARGET_PARAM
+  OPEN_CLOUD_SWITCH_TARGET_PARAM,
 } from './workspaceConstants'
 
 import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
@@ -22,7 +22,7 @@ function querySearchParams(pathOrUrl: string): URLSearchParams {
   const [beforeHash] = pathOrUrl.split('#', 1)
   const queryStart = beforeHash.indexOf('?')
   return new URLSearchParams(
-    queryStart === -1 ? '' : beforeHash.slice(queryStart)
+    queryStart === -1 ? '' : beforeHash.slice(queryStart),
   )
 }
 

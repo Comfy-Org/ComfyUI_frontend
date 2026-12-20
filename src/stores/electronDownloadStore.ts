@@ -23,14 +23,14 @@ function normalizeElectronDownloadState({
   filename,
   state,
   receivedBytes,
-  totalBytes
+  totalBytes,
 }: DownloadState): ElectronDownload {
   const download: ElectronDownload = {
     url,
     filename,
     status: state,
     receivedBytes,
-    totalBytes
+    totalBytes,
   }
 
   return Number.isFinite(receivedBytes) &&
@@ -61,7 +61,7 @@ export const useElectronDownloadStore = defineStore('downloads', () => {
       } catch (error) {
         reportError(error, {
           surface: 'platform',
-          errorType: 'error_notifying_download_progress_listener'
+          errorType: 'error_notifying_download_progress_listener',
         })
       }
     }
@@ -87,7 +87,7 @@ export const useElectronDownloadStore = defineStore('downloads', () => {
 
   /** `defer` may hold an event back; returning true means it took ownership. */
   function installProgressListener(
-    defer?: (download: ElectronDownload) => boolean
+    defer?: (download: ElectronDownload) => boolean,
   ) {
     if (!DownloadManager || isProgressListenerInstalled) return
 
@@ -134,7 +134,7 @@ export const useElectronDownloadStore = defineStore('downloads', () => {
   }
 
   function subscribeToDownloadProgress(
-    listener: (download: ElectronDownload) => void
+    listener: (download: ElectronDownload) => void,
   ) {
     progressListeners.add(listener)
 
@@ -146,7 +146,7 @@ export const useElectronDownloadStore = defineStore('downloads', () => {
   const start = ({
     url,
     savePath,
-    filename
+    filename,
   }: {
     url: string
     savePath: string
@@ -167,8 +167,8 @@ export const useElectronDownloadStore = defineStore('downloads', () => {
     subscribeToDownloadProgress,
     inProgressDownloads: computed(() =>
       downloads.value.filter(
-        ({ status }) => status !== DownloadStatus.COMPLETED
-      )
-    )
+        ({ status }) => status !== DownloadStatus.COMPLETED,
+      ),
+    ),
   }
 })

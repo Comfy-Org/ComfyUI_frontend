@@ -48,8 +48,8 @@ const slotClass = computed(() =>
     'border border-solid border-foreground/10',
     props.multi
       ? 'h-5 w-2'
-      : 'size-2 cursor-crosshair group-hover/slot:scale-125 group-hover/slot:border-foreground/50'
-  )
+      : 'size-2 cursor-crosshair group-hover/slot:scale-125 group-hover/slot:border-foreground/50',
+  ),
 )
 </script>
 
@@ -60,7 +60,7 @@ const slotClass = computed(() =>
     :class="
       cn(
         'group/slot relative flex size-6 items-center justify-center [--slot-fallback-color:#AAA] after:absolute after:inset-y-0 after:w-5/2',
-        props.class
+        props.class,
       )
     "
   >

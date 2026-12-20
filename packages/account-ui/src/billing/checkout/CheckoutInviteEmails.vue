@@ -10,7 +10,7 @@
         'group relative flex flex-wrap items-center gap-2 rounded-lg bg-transparent p-2 text-xs text-foreground',
         'focus-within:bg-muted hover:bg-muted',
         'max-h-48 overflow-y-auto',
-        inputClass
+        inputClass,
       )
     "
     @update:model-value="emit('update:emails', $event)"
@@ -30,7 +30,7 @@
             cn(
               buttonVariants({ variant: 'textonly', size: 'icon-sm' }),
               tagRemoveButtonVariants(),
-              'opacity-60'
+              'opacity-60',
             )
           "
         >
@@ -57,13 +57,13 @@ import {
   TagsInputItem,
   TagsInputItemDelete,
   TagsInputItemText,
-  TagsInputRoot
+  TagsInputRoot,
 } from 'reka-ui'
 
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import {
   tagRemoveButtonVariants,
-  tagVariants
+  tagVariants,
 } from '@comfyorg/design-system/tag.variants'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -85,7 +85,7 @@ const emit = defineEmits<{
 function itemClass(email: string): string {
   return cn(
     'rounded-full',
-    !isValidEmail(email) && 'bg-destructive/20 text-destructive'
+    !isValidEmail(email) && 'bg-destructive/20 text-destructive',
   )
 }
 </script>

@@ -30,10 +30,10 @@ export function useEmptyWorkflowDialog() {
             afterClose: () => {
               if (useApp().rootGraphOrUndefined?.nodes.length)
                 options.onEnterBuilder()
-            }
+            },
           })
-        }
-      }
+        },
+      },
     })
   }
 

@@ -144,7 +144,7 @@ const {
   currentQuery,
   showDescription = false,
   showSourceBadge = false,
-  hideBookmarkIcon = false
+  hideBookmarkIcon = false,
 } = defineProps<{
   nodeDef: ComfyNodeDefImpl
   currentQuery: string
@@ -158,26 +158,26 @@ const badgePillClass =
 
 const settingStore = useSettingStore()
 const showCategory = computed(() =>
-  settingStore.get('Comfy.NodeSearchBoxImpl.ShowCategory')
+  settingStore.get('Comfy.NodeSearchBoxImpl.ShowCategory'),
 )
 const showIdName = computed(
   () =>
     settingStore.get('Comfy.NodeSearchBoxImpl.ShowIdName') &&
-    nodeDef.nodeSource.type !== NodeSourceType.Blueprint
+    nodeDef.nodeSource.type !== NodeSourceType.Blueprint,
 )
 const showNodeFrequency = computed(() =>
-  settingStore.get('Comfy.NodeSearchBoxImpl.ShowNodeFrequency')
+  settingStore.get('Comfy.NodeSearchBoxImpl.ShowNodeFrequency'),
 )
 const nodeFrequencyStore = useNodeFrequencyStore()
 const nodeFrequency = computed(() =>
-  nodeFrequencyStore.getNodeFrequency(nodeDef)
+  nodeFrequencyStore.getNodeFrequency(nodeDef),
 )
 
 const nodeBookmarkStore = useNodeBookmarkStore()
 const isBookmarked = computed(() => nodeBookmarkStore.isBookmarked(nodeDef))
 const providerName = computed(() => getProviderName(nodeDef.category))
 const isCore = computed(() =>
-  CORE_NODE_MODULES.includes(nodeDef.python_module.split('.')[0])
+  CORE_NODE_MODULES.includes(nodeDef.python_module.split('.')[0]),
 )
 const isEssential = computed(() => !!NODE_TO_ESSENTIALS_CATEGORY[nodeDef.name])
 </script>

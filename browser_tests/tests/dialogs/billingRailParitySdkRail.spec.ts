@@ -9,7 +9,7 @@ import type {
   PaymentPortalResponse,
   PreviewSubscribeResponse,
   ResubscribeResponse,
-  SavedPaymentMethod
+  SavedPaymentMethod,
 } from '@comfyorg/ingest-types'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
@@ -17,7 +17,7 @@ import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import {
   cloudAppExpect,
   cloudAppFixture as test,
-  waitForCloudApp
+  waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
 import { CancelSubscriptionDialog } from '@e2e/fixtures/components/CancelSubscriptionDialog'
 import type { WorkspaceStore } from '@e2e/types/globals'
@@ -43,7 +43,7 @@ const SAVED_CARD = {
   type: 'card',
   brand: 'visa',
   last4: '4242',
-  is_default: true
+  is_default: true,
 } satisfies SavedPaymentMethod
 
 const STANDARD_ANNUAL_PLAN = createPlan({
@@ -51,19 +51,19 @@ const STANDARD_ANNUAL_PLAN = createPlan({
   tier: 'STANDARD',
   duration: 'ANNUAL',
   priceCents: 19_200,
-  monthlyCredits: 4_200
+  monthlyCredits: 4_200,
 })
 const CREATOR_ANNUAL_PLAN = createPlan({
   slug: 'creator-annual',
   tier: 'CREATOR',
   duration: 'ANNUAL',
   priceCents: 33_600,
-  monthlyCredits: 7_400
+  monthlyCredits: 7_400,
 })
 
 const PLAN_CATALOG = {
   current_plan_slug: 'standard-annual',
-  plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN]
+  plans: [STANDARD_ANNUAL_PLAN, CREATOR_ANNUAL_PLAN],
 } satisfies BillingPlansResponse
 
 const UPGRADE_QUOTE = {
@@ -75,7 +75,7 @@ const UPGRADE_QUOTE = {
   cost_next_period_cents: CREATOR_ANNUAL_PLAN.price_cents,
   credits_today_cents: CREATOR_ANNUAL_PLAN.credits_cents,
   credits_next_period_cents: CREATOR_ANNUAL_PLAN.credits_cents,
-  new_plan: CREATOR_ANNUAL_PLAN
+  new_plan: CREATOR_ANNUAL_PLAN,
 } satisfies PreviewSubscribeResponse
 
 const ACTIVE_STANDARD = {
@@ -93,26 +93,26 @@ const ACTIVE_STANDARD = {
   scheduled_change: null,
   next_charge: null,
   max_seats: 1,
-  occupied_seats: 1
+  occupied_seats: 1,
 } satisfies BillingStatusResponse
 
 const CANCELED_STANDARD = {
   ...ACTIVE_STANDARD,
   subscription_status: 'canceled',
-  cancel_at: '2099-02-20T00:00:00Z'
+  cancel_at: '2099-02-20T00:00:00Z',
 } satisfies BillingStatusResponse
 
 const ACTIVE_CREATOR = {
   ...ACTIVE_STANDARD,
   subscription_tier: 'CREATOR',
-  plan_slug: 'creator-annual'
+  plan_slug: 'creator-annual',
 } satisfies BillingStatusResponse
 
 const SETTLED_OPERATION = {
   id: OPERATION_ID,
   status: 'succeeded',
   started_at: '2026-09-21T00:00:00Z',
-  completed_at: '2026-09-21T00:00:05Z'
+  completed_at: '2026-09-21T00:00:05Z',
 } satisfies BillingOpStatusResponse
 
 /** The credits tile's shape, with every half carrying the one total. */
@@ -122,7 +122,7 @@ function balance(micros: number): BillingBalanceResponse {
     currency: 'usd',
     effective_balance_micros: micros,
     cloud_credit_balance_micros: 0,
-    prepaid_balance_micros: micros
+    prepaid_balance_micros: micros,
   }
 }
 
@@ -155,12 +155,12 @@ interface ParitySetup {
 
 async function setupParity(
   page: Page,
-  { status = ACTIVE_STANDARD, paymentMethods = [SAVED_CARD] }: ParitySetup
+  { status = ACTIVE_STANDARD, paymentMethods = [SAVED_CARD] }: ParitySetup,
 ): Promise<ParityRoutes> {
   const ws = workspace('personal', 'owner')
   const server: BillingServer = {
     status,
-    balanceMicros: OPENING_BALANCE_MICROS
+    balanceMicros: OPENING_BALANCE_MICROS,
   }
   const routes = {
     topupRequests: [] as Request[],
@@ -170,7 +170,7 @@ async function setupParity(
     cancelRequests: [] as Request[],
     portalRequests: [] as Request[],
     statusRequests: [] as Request[],
-    balanceRequests: [] as Request[]
+    balanceRequests: [] as Request[],
   }
 
   await page.addInitScript(() => {
@@ -182,10 +182,10 @@ async function setupParity(
           ? {
               set href(destination: string) {
                 opened.push(destination)
-              }
+              },
             }
           : Reflect.get(target, property),
-      set: () => true
+      set: () => true,
     })
     window.open = (url?: string | URL) => {
       if (url) opened.push(String(url))
@@ -199,17 +199,17 @@ async function setupParity(
       member({
         email: CLOUD_SELF_EMAIL,
         role: 'owner',
-        is_original_owner: true
-      })
+        is_original_owner: true,
+      }),
     ],
     features: {
-      billing_control_enabled: true
+      billing_control_enabled: true,
     } satisfies RemoteConfig,
-    billingCapabilities: createWorkspaceBillingCapabilities(ws)
+    billingCapabilities: createWorkspaceBillingCapabilities(ws),
   })
 
   await page.route('**/api/settings', (route) =>
-    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true }))
+    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true })),
   )
   await page.route('**/api/billing/status', (route) => {
     routes.statusRequests.push(route.request())
@@ -220,10 +220,10 @@ async function setupParity(
     return route.fulfill(jsonRoute(balance(server.balanceMicros)))
   })
   await page.route('**/api/billing/plans', (route) =>
-    route.fulfill(jsonRoute(PLAN_CATALOG))
+    route.fulfill(jsonRoute(PLAN_CATALOG)),
   )
   await page.route('**/api/billing/payment-methods', (route) =>
-    route.fulfill(jsonRoute(paymentMethods))
+    route.fulfill(jsonRoute(paymentMethods)),
   )
   await page.route('**/api/billing/preview-subscribe', (route) => {
     routes.previewRequests.push(route.request())
@@ -234,14 +234,14 @@ async function setupParity(
     server.status = ACTIVE_CREATOR
     server.balanceMicros += SUBSCRIPTION_GRANT_MICROS
     return route.fulfill(
-      jsonRoute({ billing_op_id: OPERATION_ID, status: 'subscribed' })
+      jsonRoute({ billing_op_id: OPERATION_ID, status: 'subscribed' }),
     )
   })
   await page.route('**/api/billing/subscription/cancel', (route) => {
     routes.cancelRequests.push(route.request())
     server.status = CANCELED_STANDARD
     return route.fulfill(
-      jsonRoute({ billing_op_id: OPERATION_ID, status: 'pending' })
+      jsonRoute({ billing_op_id: OPERATION_ID, status: 'pending' }),
     )
   })
   await page.route('**/api/billing/subscription/resubscribe', (route) => {
@@ -250,14 +250,14 @@ async function setupParity(
     return route.fulfill(
       jsonRoute({
         billing_op_id: OPERATION_ID,
-        status: 'pending'
-      } satisfies ResubscribeResponse)
+        status: 'pending',
+      } satisfies ResubscribeResponse),
     )
   })
   await page.route('**/api/billing/payment-portal', (route) => {
     routes.portalRequests.push(route.request())
     return route.fulfill(
-      jsonRoute({ url: PORTAL_URL } satisfies PaymentPortalResponse)
+      jsonRoute({ url: PORTAL_URL } satisfies PaymentPortalResponse),
     )
   })
   await page.route('**/api/billing/topup', (route) => {
@@ -269,12 +269,12 @@ async function setupParity(
         billing_op_id: OPERATION_ID,
         topup_id: 'topup-e2e',
         status: 'completed',
-        amount_cents: 5_000
-      } satisfies CreateTopupResponse)
+        amount_cents: 5_000,
+      } satisfies CreateTopupResponse),
     )
   })
   await page.route('**/api/billing/ops/**', (route) =>
-    route.fulfill(jsonRoute(SETTLED_OPERATION))
+    route.fulfill(jsonRoute(SETTLED_OPERATION)),
   )
 
   return {
@@ -282,8 +282,8 @@ async function setupParity(
     ...routes,
     openedUrls: () =>
       page.evaluate(
-        () => (window as unknown as { __openedUrls: string[] }).__openedUrls
-      )
+        () => (window as unknown as { __openedUrls: string[] }).__openedUrls,
+      ),
   }
 }
 
@@ -338,7 +338,7 @@ const successSummary = (page: Page) =>
 
 async function confirmCreatorUpgrade(page: Page) {
   await cloudAppExpect(
-    page.getByRole('heading', { name: 'Confirm your upgrade' })
+    page.getByRole('heading', { name: 'Confirm your upgrade' }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Confirm upgrade' }).click()
 }
@@ -376,7 +376,7 @@ async function expectPortalReturnRefresh(page: Page) {
   const readsOnReturn = routes.statusRequests.slice(readsBeforeReturn)
   expect(readsOnReturn.length).toBeGreaterThan(0)
   expect(new Set(readsOnReturn.map(billingClient))).toEqual(
-    new Set([expectedTransport])
+    new Set([expectedTransport]),
   )
 }
 
@@ -384,10 +384,10 @@ async function topUpThenUpgrade(page: Page): Promise<Locator> {
   await bootApp(page)
   const panel = await buyFiftyDollars(page)
   await expect(
-    panel.getByRole('heading', { name: 'Standard Yearly' })
+    panel.getByRole('heading', { name: 'Standard Yearly' }),
   ).toBeVisible()
   await expect(totalCredits(panel)).toContainText(
-    creditsLabel(OPENING_BALANCE_MICROS + TOPUP_MICROS)
+    creditsLabel(OPENING_BALANCE_MICROS + TOPUP_MICROS),
   )
   await panel.getByRole('button', { name: 'Upgrade Plan' }).click()
   await page
@@ -411,7 +411,7 @@ test.describe('Billing rail parity', { tag: '@cloud' }, () => {
 
   test.describe('on the SDK rail', () => {
     test('subscribes on the SDK transport and names the new plan', async ({
-      page
+      page,
     }) => {
       const routes = await setupParity(page, {})
       await page.goto(`${APP_URL}/?pricing=creator&cycle=yearly`)
@@ -427,7 +427,7 @@ test.describe('Billing rail parity', { tag: '@cloud' }, () => {
       expect(idempotencyKey(subscribe)).toBeTruthy()
       expect(subscribe.postDataJSON()).toMatchObject({
         plan_slug: 'creator-annual',
-        idempotency_key: idempotencyKey(subscribe)
+        idempotency_key: idempotencyKey(subscribe),
       })
       expect(routes.previewRequests.length).toBeGreaterThan(0)
       expect(routes.previewRequests.map(billingClient)).not.toContain('legacy')
@@ -435,7 +435,7 @@ test.describe('Billing rail parity', { tag: '@cloud' }, () => {
     })
 
     test('completes a top-up and then a subscribe in one session, and totals both', async ({
-      page
+      page,
     }) => {
       const routes = await setupParity(page, {})
       const panel = await topUpThenUpgrade(page)
@@ -443,26 +443,26 @@ test.describe('Billing rail parity', { tag: '@cloud' }, () => {
       expect(routes.topupRequests.map(billingClient)).toEqual(['sdk'])
       expect(routes.subscribeRequests.map(billingClient)).toEqual(['sdk'])
       await expect(
-        panel.getByRole('heading', { name: 'Creator Yearly' })
+        panel.getByRole('heading', { name: 'Creator Yearly' }),
       ).toBeVisible()
       await expect(totalCredits(panel)).toContainText(
         creditsLabel(
-          OPENING_BALANCE_MICROS + TOPUP_MICROS + SUBSCRIPTION_GRANT_MICROS
-        )
+          OPENING_BALANCE_MICROS + TOPUP_MICROS + SUBSCRIPTION_GRANT_MICROS,
+        ),
       )
     })
   })
 
   test.describe('returning from the billing portal', () => {
     test('re-reads the plan on the SDK transport and renders the same change', async ({
-      page
+      page,
     }) => {
       await expectPortalReturnRefresh(page)
     })
   })
 
   test('resumes a cancelled plan on the SDK transport without charging again', async ({
-    page
+    page,
   }) => {
     const routes = await setupParity(page, {})
     await bootApp(page)

@@ -19,7 +19,7 @@ const modelValue = defineModel<string | number>()
     :class="
       cn(
         'flex-1 rounded-none bg-transparent text-inherit focus-visible:ring-0 aria-invalid:ring-0',
-        className
+        className,
       )
     "
   />

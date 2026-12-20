@@ -17,7 +17,7 @@ function toRestRelease(release: Release) {
   return {
     tag_name: release.tagName,
     draft: release.isDraft ?? false,
-    prerelease: release.isPrerelease ?? false
+    prerelease: release.isPrerelease ?? false,
   }
 }
 
@@ -40,7 +40,7 @@ interface ReconcileOptions {
 
 function resolveLatestTag(
   releases: Release[],
-  options: ReconcileOptions
+  options: ReconcileOptions,
 ): string | null {
   if (options.latestTag !== undefined) return options.latestTag
   const fromReleases = releases.find((r) => r.isLatest)?.tagName
@@ -80,7 +80,7 @@ function writeGhStub(binDir: string): void {
     'fi',
     'echo "unexpected gh invocation: $*" >&2',
     'exit 99',
-    ''
+    '',
   ].join('\n')
   fs.writeFileSync(path.join(binDir, 'gh'), ghStub, { mode: 0o755 })
 }
@@ -93,7 +93,7 @@ function buildReconcileEnv(
     apiLog: string
   },
   latestTag: string | null,
-  options: ReconcileOptions
+  options: ReconcileOptions,
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
@@ -104,7 +104,7 @@ function buildReconcileEnv(
     STUB_LIST_ERROR: options.listError ?? '',
     STUB_EDIT_LOG: files.editLog,
     STUB_API_LOG: files.apiLog,
-    GITHUB_STEP_SUMMARY: ''
+    GITHUB_STEP_SUMMARY: '',
   }
   if (options.repo === null) {
     delete env.REPO
@@ -129,11 +129,11 @@ function runReconcile(releases: Release[], options: ReconcileOptions = {}) {
   const files = {
     pagesFile: path.join(dir, 'pages.json'),
     editLog: path.join(dir, 'edits.log'),
-    apiLog: path.join(dir, 'api.log')
+    apiLog: path.join(dir, 'api.log'),
   }
 
   const restPages = (options.pages ?? chunkPages(releases)).map((page) =>
-    page.map(toRestRelease)
+    page.map(toRestRelease),
   )
   fs.writeFileSync(files.pagesFile, JSON.stringify(restPages))
 
@@ -142,7 +142,7 @@ function runReconcile(releases: Release[], options: ReconcileOptions = {}) {
   const result = spawnSync('bash', [SCRIPT], {
     cwd: dir,
     encoding: 'utf8',
-    env: buildReconcileEnv(binDir, files, latestTag, options)
+    env: buildReconcileEnv(binDir, files, latestTag, options),
   })
 
   const edits = readLogLines(files.editLog)
@@ -152,7 +152,7 @@ function runReconcile(releases: Release[], options: ReconcileOptions = {}) {
     status: result.status,
     output: `${result.stdout}${result.stderr}`,
     edits,
-    apiCalls
+    apiCalls,
   }
 }
 
@@ -160,23 +160,23 @@ describe('reconcile-latest-release.sh', () => {
   it('reassigns latest to the highest stable semver when it lags', () => {
     const { status, edits, apiCalls } = runReconcile([
       { tagName: 'v1.47.9', isLatest: true },
-      { tagName: 'v1.48.0' }
+      { tagName: 'v1.48.0' },
     ])
 
     expect(status).toBe(0)
     expect(edits).toEqual([
-      'release edit v1.48.0 --repo Comfy-Org/ComfyUI_frontend --latest'
+      'release edit v1.48.0 --repo Comfy-Org/ComfyUI_frontend --latest',
     ])
     expect(apiCalls).toEqual([
       'api repos/Comfy-Org/ComfyUI_frontend/releases/latest',
-      'api --paginate --slurp repos/Comfy-Org/ComfyUI_frontend/releases?per_page=100'
+      'api --paginate --slurp repos/Comfy-Org/ComfyUI_frontend/releases?per_page=100',
     ])
   })
 
   it('is a no-op when latest already matches the highest release', () => {
     const { status, output, edits } = runReconcile([
       { tagName: 'v1.47.9' },
-      { tagName: 'v1.48.0', isLatest: true }
+      { tagName: 'v1.48.0', isLatest: true },
     ])
 
     expect(status).toBe(0)
@@ -188,12 +188,12 @@ describe('reconcile-latest-release.sh', () => {
     // A plain string sort would pick v1.47.9; sort -V must win here.
     const { status, edits } = runReconcile([
       { tagName: 'v1.47.9', isLatest: true },
-      { tagName: 'v1.47.10' }
+      { tagName: 'v1.47.10' },
     ])
 
     expect(status).toBe(0)
     expect(edits).toEqual([
-      'release edit v1.47.10 --repo Comfy-Org/ComfyUI_frontend --latest'
+      'release edit v1.47.10 --repo Comfy-Org/ComfyUI_frontend --latest',
     ])
   })
 
@@ -205,20 +205,20 @@ describe('reconcile-latest-release.sh', () => {
       { tagName: 'design-system@3.1.0' },
       { tagName: 'desktop-ui@1.0.0' },
       { tagName: '1.99.0' },
-      { tagName: 'v1.48.1' }
+      { tagName: 'v1.48.1' },
     ])
 
     expect(status).toBe(0)
     // Highest *stable frontend* semver is v1.48.1, not the draft v2.0.0.
     expect(edits).toEqual([
-      'release edit v1.48.1 --repo Comfy-Org/ComfyUI_frontend --latest'
+      'release edit v1.48.1 --repo Comfy-Org/ComfyUI_frontend --latest',
     ])
   })
 
   it('paginates across more than 1000 releases without truncating', () => {
     const earlyReleases = Array.from({ length: 1000 }, (_, index) => ({
       tagName: `v1.0.${index}`,
-      isLatest: index === 0
+      isLatest: index === 0,
     }))
     const pages = [...chunkPages(earlyReleases, 100), [{ tagName: 'v1.99.0' }]]
 
@@ -226,24 +226,24 @@ describe('reconcile-latest-release.sh', () => {
 
     expect(status).toBe(0)
     expect(edits).toEqual([
-      'release edit v1.99.0 --repo Comfy-Org/ComfyUI_frontend --latest'
+      'release edit v1.99.0 --repo Comfy-Org/ComfyUI_frontend --latest',
     ])
   })
 
   it('assigns latest when GitHub currently has no latest release (HTTP 404)', () => {
     const { status, edits } = runReconcile([{ tagName: 'v1.48.0' }], {
-      latestTag: null
+      latestTag: null,
     })
 
     expect(status).toBe(0)
     expect(edits).toEqual([
-      'release edit v1.48.0 --repo Comfy-Org/ComfyUI_frontend --latest'
+      'release edit v1.48.0 --repo Comfy-Org/ComfyUI_frontend --latest',
     ])
   })
 
   it('fails closed when GitHub latest lookup errors (non-404)', () => {
     const { status, output, edits } = runReconcile([{ tagName: 'v1.48.0' }], {
-      latestError: 'gh: Internal Server Error (HTTP 500)'
+      latestError: 'gh: Internal Server Error (HTTP 500)',
     })
 
     expect(status).not.toBe(0)
@@ -253,7 +253,7 @@ describe('reconcile-latest-release.sh', () => {
 
   it('fails closed when paginated release listing errors', () => {
     const { status, output, edits } = runReconcile([{ tagName: 'v1.48.0' }], {
-      listError: 'gh: API rate limit exceeded (HTTP 403)'
+      listError: 'gh: API rate limit exceeded (HTTP 403)',
     })
 
     expect(status).not.toBe(0)
@@ -264,7 +264,7 @@ describe('reconcile-latest-release.sh', () => {
   it('exits cleanly with a warning when no stable semver release exists', () => {
     const { status, output, edits } = runReconcile([
       { tagName: 'v2.0.0', isDraft: true },
-      { tagName: 'design-system@3.1.0' }
+      { tagName: 'design-system@3.1.0' },
     ])
 
     expect(status).toBe(0)
@@ -274,7 +274,7 @@ describe('reconcile-latest-release.sh', () => {
 
   it('exits non-zero with a clear error when REPO is unset', () => {
     const { status, output, edits } = runReconcile([{ tagName: 'v1.48.0' }], {
-      repo: null
+      repo: null,
     })
 
     expect(status).not.toBe(0)

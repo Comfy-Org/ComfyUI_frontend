@@ -132,7 +132,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 import {
   actionClass,
-  formPanelClass
+  formPanelClass,
 } from '@/extensions/core/load3d/components/menubar/menuBarStyles'
 import { usePopoverExclusivity } from '@/extensions/core/load3d/components/menubar/usePopoverExclusivity'
 import Button from '@comfyorg/design-system/button/Button'
@@ -143,7 +143,7 @@ import type { SceneConfig } from '@comfyorg/viewport3d/load3d/interfaces'
 const {
   compact = false,
   canUseBackgroundImage = true,
-  hdriActive = false
+  hdriActive = false,
 } = defineProps<{
   compact?: boolean
   canUseBackgroundImage?: boolean
@@ -162,10 +162,10 @@ const { t } = useI18n()
 const showGrid = computed(() => config.value?.showGrid ?? false)
 const bgColor = computed(() => config.value?.backgroundColor ?? '#000000')
 const hasImage = computed(
-  () => !!config.value?.backgroundImage && config.value.backgroundImage !== ''
+  () => !!config.value?.backgroundImage && config.value.backgroundImage !== '',
 )
 const isPanorama = computed(
-  () => config.value?.backgroundRenderMode === 'panorama'
+  () => config.value?.backgroundRenderMode === 'panorama',
 )
 const fovValue = computed(() => fov.value ?? 10)
 

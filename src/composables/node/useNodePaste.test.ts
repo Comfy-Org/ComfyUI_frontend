@@ -6,7 +6,7 @@ import { useNodePaste } from './useNodePaste'
 
 function createNode(overrides: Record<string, unknown> = {}): LGraphNode {
   return fromAny<LGraphNode, unknown>({
-    ...overrides
+    ...overrides,
   })
 }
 
@@ -24,7 +24,7 @@ describe('useNodePaste', () => {
     useNodePaste(node, {
       onPaste,
       fileFilter: (file) => file.type === 'image/png',
-      allow_batch: true
+      allow_batch: true,
     })
 
     node.pasteFiles?.([keep, skip])
@@ -38,7 +38,7 @@ describe('useNodePaste', () => {
 
     useNodePaste(node, {
       onPaste,
-      fileFilter: () => false
+      fileFilter: () => false,
     })
 
     node.pasteFiles?.([createFile('ignored.png')])
@@ -54,7 +54,7 @@ describe('useNodePaste', () => {
     useNodePaste(node, {
       onPaste: vi.fn().mockResolvedValue('ok'),
       fileFilter: () => false,
-      onReject
+      onReject,
     })
 
     node.pasteFiles?.([file])

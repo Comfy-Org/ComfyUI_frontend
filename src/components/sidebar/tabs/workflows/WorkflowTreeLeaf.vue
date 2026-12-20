@@ -11,7 +11,7 @@
           :class="
             cn(
               isBookmarked ? 'pi pi-bookmark-fill' : 'pi pi-bookmark',
-              'size-3.5'
+              'size-3.5',
             )
           "
         />
@@ -36,7 +36,7 @@ const { node } = defineProps<{
 
 const workflowBookmarkStore = useWorkflowBookmarkStore()
 const isBookmarked = computed(
-  () => node.data && workflowBookmarkStore.isBookmarked(node.data.path)
+  () => node.data && workflowBookmarkStore.isBookmarked(node.data.path),
 )
 
 const handleBookmarkClick = async () => {

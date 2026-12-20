@@ -3,7 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   clearPreservedQuery,
   hydratePreservedQuery,
-  mergePreservedQueryIntoQuery
+  mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
@@ -52,6 +52,6 @@ export function useAssetsUrlLoader() {
   }
 
   return {
-    loadAssetsFromUrl
+    loadAssetsFromUrl,
   }
 }

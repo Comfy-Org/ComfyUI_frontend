@@ -2,7 +2,7 @@ import { LAYER_EDITOR_DIALOG_KEY } from '@/renderer/extensions/layerEditor/layer
 import {
   LayerEditorDialogContent,
   LayerEditorDialogHeader,
-  layerEditorDialogProps
+  layerEditorDialogProps,
 } from '@/renderer/extensions/layerEditor/composables/layerEditorDialog'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
@@ -20,7 +20,7 @@ export function useLayerEditor() {
     const imageUrls = useNodeOutputStore().getNodeImageUrls(node)
     if (!imageUrls || imageUrls.length < 2) {
       useToast().info(t('layerEditor.title'), {
-        description: t('layerEditor.needsTwoImages')
+        description: t('layerEditor.needsTwoImages'),
       })
       return
     }
@@ -30,13 +30,13 @@ export function useLayerEditor() {
       headerComponent: LayerEditorDialogHeader,
       component: LayerEditorDialogContent,
       props: {
-        node
+        node,
       },
-      dialogComponentProps: layerEditorDialogProps
+      dialogComponentProps: layerEditorDialogProps,
     })
   }
 
   return {
-    openLayerEditor
+    openLayerEditor,
   }
 }

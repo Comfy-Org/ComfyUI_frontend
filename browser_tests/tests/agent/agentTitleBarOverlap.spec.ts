@@ -10,14 +10,14 @@ test.describe(
     annotation: {
       type: 'issue',
       description:
-        'https://linear.app/comfyorg/issue/PM-961/workflow-node-layout'
-    }
+        'https://linear.app/comfyorg/issue/PM-961/workflow-node-layout',
+    },
   },
   () => {
     test.use({ connectWebSocketToServer: false })
 
     test('does not leave an agent node drawn across the node above it', async ({
-      overlapTab
+      overlapTab,
     }) => {
       await overlapTab.addNodeBelow()
 
@@ -28,5 +28,5 @@ test.describe(
       expect(placement.bodyOverlaps).toEqual([])
       expect(placement.renderedOverlaps).toEqual([])
     })
-  }
+  },
 )

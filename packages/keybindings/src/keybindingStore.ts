@@ -35,12 +35,12 @@ interface SavedChoices {
 const EMPTY_USER_CHOICES: UserChoices = {
   user: {},
   unset: {},
-  pendingUnset: []
+  pendingUnset: [],
 }
 
 function keybindingValues(keybindings: KeybindingMap): KeybindingImpl[] {
   return Object.values(keybindings).filter(
-    (keybinding): keybinding is KeybindingImpl => keybinding !== undefined
+    (keybinding): keybinding is KeybindingImpl => keybinding !== undefined,
   )
 }
 
@@ -51,13 +51,13 @@ function withoutCombo(keybindings: KeybindingMap, serializedCombo: string) {
 
 function refuseConflict(
   existing: KeybindingImpl,
-  incoming: KeybindingImpl
+  incoming: KeybindingImpl,
 ): KeymapChange {
   return { ok: false, reason: 'conflict', conflict: { existing, incoming } }
 }
 
 export function findSavedChoiceConflicts(
-  bindings: KeybindingImpl[]
+  bindings: KeybindingImpl[],
 ): KeybindingConflict[] {
   const claimed = new Map<string, KeybindingImpl>()
   const conflicts: KeybindingConflict[] = []
@@ -137,13 +137,13 @@ export const useKeybindingStore = defineStore('keybinding', () => {
   function getUserUnsetKeybindingValues() {
     return [
       ...keybindingValues(userUnsetKeybindings.value),
-      ...pendingUnsetKeybindings.value
+      ...pendingUnsetKeybindings.value,
     ]
   }
 
   function effectiveKeymap(choices: UserChoices): KeybindingMap {
     const result: KeybindingMap = {
-      ...defaultKeybindings.value
+      ...defaultKeybindings.value,
     }
 
     for (const keybinding of keybindingValues(choices.unset)) {
@@ -155,7 +155,7 @@ export const useKeybindingStore = defineStore('keybinding', () => {
 
     return {
       ...result,
-      ...choices.user
+      ...choices.user,
     }
   }
 
@@ -163,7 +163,7 @@ export const useKeybindingStore = defineStore('keybinding', () => {
     return {
       user: userKeybindings.value,
       unset: userUnsetKeybindings.value,
-      pendingUnset: pendingUnsetKeybindings.value
+      pendingUnset: pendingUnsetKeybindings.value,
     }
   }
 
@@ -175,7 +175,7 @@ export const useKeybindingStore = defineStore('keybinding', () => {
 
   function withUnsetChoice(
     choices: UserChoices,
-    keybinding: KeybindingImpl
+    keybinding: KeybindingImpl,
   ): UserChoices {
     const serializedCombo = keybinding.combo.serialize()
     const registeredDefault = defaultKeybindings.value[serializedCombo]
@@ -183,7 +183,7 @@ export const useKeybindingStore = defineStore('keybinding', () => {
       return registeredDefault.equals(keybinding)
         ? {
             ...choices,
-            unset: { ...choices.unset, [serializedCombo]: keybinding }
+            unset: { ...choices.unset, [serializedCombo]: keybinding },
           }
         : choices
     }
@@ -194,7 +194,7 @@ export const useKeybindingStore = defineStore('keybinding', () => {
 
   function withUserBinding(
     choices: UserChoices,
-    keybinding: KeybindingImpl
+    keybinding: KeybindingImpl,
   ): UserChoices {
     const serializedCombo = keybinding.combo.serialize()
     const defaultKeybinding = defaultKeybindings.value[serializedCombo]
@@ -208,7 +208,7 @@ export const useKeybindingStore = defineStore('keybinding', () => {
         user: restoresDefault
           ? withoutCombo(choices.user, serializedCombo)
           : user,
-        unset: withoutCombo(choices.unset, serializedCombo)
+        unset: withoutCombo(choices.unset, serializedCombo),
       }
     }
 
@@ -218,26 +218,26 @@ export const useKeybindingStore = defineStore('keybinding', () => {
         ? { ...choices.unset, [serializedCombo]: defaultKeybinding }
         : choices.unset,
       pendingUnset: choices.pendingUnset.filter(
-        (unset) => !unset.equals(keybinding)
-      )
+        (unset) => !unset.equals(keybinding),
+      ),
     }
   }
 
   function withoutBinding(
     choices: UserChoices,
-    keybinding: KeybindingImpl
+    keybinding: KeybindingImpl,
   ): UserChoices {
     const serializedCombo = keybinding.combo.serialize()
     if (!effectiveKeymap(choices)[serializedCombo]?.equals(keybinding)) {
       console.warn(
-        `Trying to unset non-exist keybinding: ${JSON.stringify(keybinding)}`
+        `Trying to unset non-exist keybinding: ${JSON.stringify(keybinding)}`,
       )
       return choices
     }
 
     const remaining = {
       ...choices,
-      user: withoutCombo(choices.user, serializedCombo)
+      user: withoutCombo(choices.user, serializedCombo),
     }
     if (
       defaultKeybindings.value[serializedCombo]?.equals(keybinding) ||
@@ -250,7 +250,7 @@ export const useKeybindingStore = defineStore('keybinding', () => {
 
   function withoutBindings(
     choices: UserChoices,
-    keybindings: KeybindingImpl[]
+    keybindings: KeybindingImpl[],
   ): UserChoices {
     return keybindings.reduce(withoutBinding, choices)
   }
@@ -258,7 +258,7 @@ export const useKeybindingStore = defineStore('keybinding', () => {
   function writeUserBinding(
     base: UserChoices,
     keybinding: KeybindingImpl,
-    { replaceConflicts = false }: KeymapWriteOptions
+    { replaceConflicts = false }: KeymapWriteOptions,
   ): KeymapChange {
     const existing = effectiveKeymap(base)[keybinding.combo.serialize()]
     if (existing && !existing.equals(keybinding) && !replaceConflicts) {
@@ -269,11 +269,11 @@ export const useKeybindingStore = defineStore('keybinding', () => {
   }
 
   const keybindingByKeyCombo = computed<KeybindingMap>(() =>
-    effectiveKeymap(currentChoices())
+    effectiveKeymap(currentChoices()),
   )
 
   const keybindings = computed<KeybindingImpl[]>(() =>
-    keybindingValues(keybindingByKeyCombo.value)
+    keybindingValues(keybindingByKeyCombo.value),
   )
 
   function getKeybinding(combo: KeyComboImpl): KeybindingImpl | undefined {
@@ -310,18 +310,18 @@ export const useKeybindingStore = defineStore('keybinding', () => {
 
     defaultKeybindings.value = {
       ...defaultKeybindings.value,
-      [serializedCombo]: keybinding
+      [serializedCombo]: keybinding,
     }
     const pending = pendingUnsetKeybindings.value.find((unset) =>
-      unset.equals(keybinding)
+      unset.equals(keybinding),
     )
     if (pending) {
       pendingUnsetKeybindings.value = pendingUnsetKeybindings.value.filter(
-        (unset) => unset !== pending
+        (unset) => unset !== pending,
       )
       userUnsetKeybindings.value = {
         ...userUnsetKeybindings.value,
-        [serializedCombo]: keybinding
+        [serializedCombo]: keybinding,
       }
     }
     return { ok: true, changed: true }
@@ -329,24 +329,24 @@ export const useKeybindingStore = defineStore('keybinding', () => {
 
   function addUserKeybinding(
     keybinding: KeybindingImpl,
-    options: KeymapWriteOptions = {}
+    options: KeymapWriteOptions = {},
   ): KeymapChange {
     return writeUserBinding(currentChoices(), keybinding, options)
   }
 
   function userChoicesFromSaved({
     newBindings,
-    unsetBindings
+    unsetBindings,
   }: SavedChoices): UserChoices {
     return newBindings.reduce(
       withUserBinding,
-      unsetBindings.reduce(withUnsetChoice, EMPTY_USER_CHOICES)
+      unsetBindings.reduce(withUnsetChoice, EMPTY_USER_CHOICES),
     )
   }
 
   function applySavedChoices({
     newBindings,
-    unsetBindings
+    unsetBindings,
   }: SavedChoices): KeymapChange {
     const conflict = findSavedChoiceConflicts(newBindings).at(0)
     if (conflict) return refuseConflict(conflict.existing, conflict.incoming)
@@ -366,7 +366,7 @@ export const useKeybindingStore = defineStore('keybinding', () => {
 
   function updateKeybindingOnCommand(
     keybinding: KeybindingImpl,
-    options: KeymapWriteOptions = {}
+    options: KeymapWriteOptions = {},
   ): KeymapChange {
     const currentKeybinding = getKeybindingByCommandId(keybinding.commandId)
     if (currentKeybinding?.equals(keybinding)) {
@@ -392,12 +392,12 @@ export const useKeybindingStore = defineStore('keybinding', () => {
   function updateSpecificKeybinding(
     oldBinding: KeybindingImpl,
     newBinding: KeybindingImpl,
-    options: KeymapWriteOptions = {}
+    options: KeymapWriteOptions = {},
   ): KeymapChange {
     return writeUserBinding(
       withoutBinding(currentChoices(), oldBinding),
       newBinding,
-      options
+      options,
     )
   }
 
@@ -421,8 +421,8 @@ export const useKeybindingStore = defineStore('keybinding', () => {
       unset: defaultBindings.reduce(
         (unset, defaultBinding) =>
           withoutCombo(unset, defaultBinding.combo.serialize()),
-        withoutCurrent.unset
-      )
+        withoutCurrent.unset,
+      ),
     }
 
     const keymap = effectiveKeymap(candidate)
@@ -441,7 +441,7 @@ export const useKeybindingStore = defineStore('keybinding', () => {
     const result = new Set<string>()
     const allCommandIds = new Set([
       ...Object.keys(keybindingsByCommandId.value),
-      ...Object.keys(defaultKeybindingsByCommandId.value)
+      ...Object.keys(defaultKeybindingsByCommandId.value),
     ])
 
     for (const commandId of allCommandIds) {
@@ -496,6 +496,6 @@ export const useKeybindingStore = defineStore('keybinding', () => {
     savedPresetData,
     isCurrentPresetModified,
     removeAllKeybindingsForCommand,
-    updateSpecificKeybinding
+    updateSpecificKeybinding,
   }
 })

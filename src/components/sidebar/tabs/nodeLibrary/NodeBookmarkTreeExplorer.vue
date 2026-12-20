@@ -48,7 +48,7 @@
                     nodeBookmarkStore.isBookmarked(node.data)
                       ? 'pi pi-bookmark-fill'
                       : 'pi pi-bookmark',
-                    'size-3.5'
+                    'size-3.5',
                   )
                 "
               />
@@ -101,7 +101,7 @@ import type {
   RenderedTreeExplorerNode,
   TreeExplorerDragAndDropData,
   TreeExplorerNode,
-  TreeNode
+  TreeNode,
 } from '@/types/treeExplorerTypes'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -119,7 +119,7 @@ const nodeBookmarkStore = useNodeBookmarkStore()
 const subgraphStore = useSubgraphStore()
 const bookmarkedRoot = computed<TreeNode<ComfyNodeDefImpl>>(() => {
   const filterTree = (
-    node: TreeNode<ComfyNodeDefImpl>
+    node: TreeNode<ComfyNodeDefImpl>,
   ): TreeNode<ComfyNodeDefImpl> | null => {
     if (node.leaf) {
       if (!node.data) return null
@@ -137,7 +137,7 @@ const bookmarkedRoot = computed<TreeNode<ComfyNodeDefImpl>>(() => {
     if (filteredChildren && filteredChildren.length > 0) {
       return {
         ...node,
-        children: filteredChildren
+        children: filteredChildren,
       }
     }
 
@@ -148,7 +148,7 @@ const bookmarkedRoot = computed<TreeNode<ComfyNodeDefImpl>>(() => {
     ? filterTree(nodeBookmarkStore.bookmarkedRoot) || {
         key: 'root',
         label: 'Root',
-        children: []
+        children: [],
       }
     : nodeBookmarkStore.bookmarkedRoot
 })
@@ -159,12 +159,12 @@ watch(
       await nextTick()
       expandNode(bookmarkedRoot.value)
     }
-  }
+  },
 )
 
 const { t } = useI18n()
 const extraMenuItems = (
-  menuTargetNode: RenderedTreeExplorerNode<ComfyNodeDefImpl>
+  menuTargetNode: RenderedTreeExplorerNode<ComfyNodeDefImpl>,
 ) => [
   {
     label: t('g.customize'),
@@ -182,8 +182,8 @@ const extraMenuItems = (
       showCustomizationDialog.value = true
       customizationTargetNodePath.value = menuTargetNode.data.nodePath
     },
-    visible: !menuTargetNode?.leaf
-  }
+    visible: !menuTargetNode?.leaf,
+  },
 ]
 
 function getCustomization(node: TreeNode<ComfyNodeDefImpl>) {
@@ -195,7 +195,7 @@ function getCustomization(node: TreeNode<ComfyNodeDefImpl>) {
 const renderedBookmarkedRoot = computed<TreeExplorerNode<ComfyNodeDefImpl>>(
   () => {
     const fillNodeInfo = (
-      node: TreeNode<ComfyNodeDefImpl>
+      node: TreeNode<ComfyNodeDefImpl>,
     ): TreeExplorerNode<ComfyNodeDefImpl> => {
       const children = node.children?.map(fillNodeInfo)
 
@@ -251,7 +251,7 @@ const renderedBookmarkedRoot = computed<TreeExplorerNode<ComfyNodeDefImpl>>(
           const nodeDef = this.data
           if (this.leaf && nodeDef) {
             withNodeAddSource('sidebar_drag', () =>
-              useLitegraphService().addNodeOnGraph(nodeDef)
+              useLitegraphService().addNodeOnGraph(nodeDef),
             )
           } else {
             toggleNodeOnEvent(e, node)
@@ -265,7 +265,7 @@ const renderedBookmarkedRoot = computed<TreeExplorerNode<ComfyNodeDefImpl>>(
                   if (this.data) {
                     await subgraphStore.deleteBlueprint(this.data.name)
                   }
-                }
+                },
               }
             : {}
           : {
@@ -273,19 +273,19 @@ const renderedBookmarkedRoot = computed<TreeExplorerNode<ComfyNodeDefImpl>>(
                 if (this.data && this.data.isDummyFolder) {
                   await nodeBookmarkStore.renameBookmarkFolder(
                     this.data,
-                    newName
+                    newName,
                   )
                 }
               },
               async handleDelete() {
                 if (!this.data) return
                 await nodeBookmarkStore.deleteBookmarkFolder(this.data)
-              }
-            })
+              },
+            }),
       }
     }
     return fillNodeInfo(bookmarkedRoot.value)
-  }
+  },
 )
 
 interface TreeExplorerExposed {
@@ -294,7 +294,7 @@ interface TreeExplorerExposed {
 
 const treeExplorerRef = ref<TreeExplorerExposed | null>(null)
 defineExpose({
-  addNewBookmarkFolder: () => treeExplorerRef.value?.addFolderCommand('root')
+  addNewBookmarkFolder: () => treeExplorerRef.value?.addFolderCommand('root'),
 })
 
 const showCustomizationDialog = ref(false)
@@ -305,7 +305,7 @@ const updateCustomization = async (icon: string, color: string) => {
   if (customizationTargetNodePath.value) {
     await nodeBookmarkStore.updateBookmarkCustomization(
       customizationTargetNodePath.value,
-      { icon, color }
+      { icon, color },
     )
   }
 }

@@ -21,7 +21,7 @@ watch(
   (isVisible) => {
     if (isVisible) emit('shown')
   },
-  { immediate: true }
+  { immediate: true },
 )
 </script>
 
@@ -56,7 +56,7 @@ watch(
           $t(
             remediation === 'subscribe'
               ? 'agent.paywall.subscribe'
-              : 'agent.paywall.addCredits'
+              : 'agent.paywall.addCredits',
           )
         }}
       </Button>

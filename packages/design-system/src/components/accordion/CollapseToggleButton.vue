@@ -43,6 +43,6 @@ const { show, expandLabel, collapseLabel } = defineProps<{
 }>()
 
 const label = computed(() =>
-  isAllCollapsed.value ? expandLabel : collapseLabel
+  isAllCollapsed.value ? expandLabel : collapseLabel,
 )
 </script>

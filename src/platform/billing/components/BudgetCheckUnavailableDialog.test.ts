@@ -15,7 +15,7 @@ function renderDialog(retryAfterSeconds: number) {
   const onClose = vi.fn()
   const { rerender } = render(BudgetCheckUnavailableDialog, {
     props: { availableAt: deadlineIn(retryAfterSeconds), onTryAgain, onClose },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { onTryAgain, onClose, rerender }
 }
@@ -29,12 +29,12 @@ describe('BudgetCheckUnavailableDialog', () => {
     renderDialog(0)
 
     expect(
-      screen.getByRole('heading', { name: "Your workflow didn't run" })
+      screen.getByRole('heading', { name: "Your workflow didn't run" }),
     ).toBeVisible()
     expect(
       screen.getByText(
-        "We couldn't check budgets just now. This is a problem on our side, not your budget."
-      )
+        "We couldn't check budgets just now. This is a problem on our side, not your budget.",
+      ),
     ).toBeVisible()
     expect(screen.queryByText(/credits/)).toBeNull()
   })
@@ -43,12 +43,12 @@ describe('BudgetCheckUnavailableDialog', () => {
     renderDialog(2)
 
     expect(
-      screen.getByRole('button', { name: 'Try again in 2s' })
+      screen.getByRole('button', { name: 'Try again in 2s' }),
     ).toBeDisabled()
 
     await vi.advanceTimersByTimeAsync(1000)
     expect(
-      screen.getByRole('button', { name: 'Try again in 1s' })
+      screen.getByRole('button', { name: 'Try again in 1s' }),
     ).toBeDisabled()
 
     await vi.advanceTimersByTimeAsync(1000)
@@ -63,7 +63,7 @@ describe('BudgetCheckUnavailableDialog', () => {
     await rerender({ availableAt: deadlineIn(3) })
 
     expect(
-      screen.getByRole('button', { name: 'Try again in 3s' })
+      screen.getByRole('button', { name: 'Try again in 3s' }),
     ).toBeDisabled()
   })
 
@@ -78,7 +78,7 @@ describe('BudgetCheckUnavailableDialog', () => {
   it('closes and resubmits once when Try again is clicked', async () => {
     const { onTryAgain, onClose } = renderDialog(0)
     const user = userEvent.setup({
-      advanceTimers: (ms) => vi.advanceTimersByTime(ms)
+      advanceTimers: (ms) => vi.advanceTimersByTime(ms),
     })
 
     await user.click(screen.getByRole('button', { name: 'Try again' }))

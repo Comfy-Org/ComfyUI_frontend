@@ -36,13 +36,13 @@ function openWorkspaceTab(href: string, workspaceOrigin: string) {
 function showLinkedWorkspace(
   tab: Window,
   href: string,
-  workspaceOrigin: string
+  workspaceOrigin: string,
 ) {
   const link = readWorkspaceLink(href)
   if (link.status !== 'ok') return
   tab.postMessage(
     { type: SHOW_WORKSPACE_MESSAGE, workspace: link.workspaceId },
-    workspaceOrigin
+    workspaceOrigin,
   )
 }
 

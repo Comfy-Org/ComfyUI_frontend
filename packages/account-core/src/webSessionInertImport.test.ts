@@ -11,7 +11,7 @@ it.for([
   '@comfyorg/account-core/sessionTokenMint',
   '@comfyorg/account-core/webSessionIdentity',
   '@comfyorg/account-core/web',
-  '@comfyorg/account-core/testing'
+  '@comfyorg/account-core/testing',
 ])(
   'importing %s starts no timer, listener, channel, or request',
   async (specifier) => {
@@ -28,13 +28,13 @@ it.for([
       broadcastChannel: channelSpy.mock.calls.length,
       setTimeout: setTimeoutSpy.mock.calls.length,
       setInterval: setIntervalSpy.mock.calls.length,
-      addEventListener: listenerSpy.mock.calls.length
+      addEventListener: listenerSpy.mock.calls.length,
     }).toEqual({
       fetch: 0,
       broadcastChannel: 0,
       setTimeout: 0,
       setInterval: 0,
-      addEventListener: 0
+      addEventListener: 0,
     })
-  }
+  },
 )

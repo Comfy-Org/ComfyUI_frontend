@@ -41,6 +41,6 @@ defineProps<{
 const modelValue = defineModel<number>({ required: true })
 
 defineOptions({
-  inheritAttrs: false
+  inheritAttrs: false,
 })
 </script>

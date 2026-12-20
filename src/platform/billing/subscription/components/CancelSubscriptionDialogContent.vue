@@ -14,7 +14,7 @@
       <p class="m-0 text-sm/5">
         {{
           $t('subscription.cancelFlow.confirm.loseAccess', {
-            date: formattedEndDate
+            date: formattedEndDate,
           })
         }}
       </p>
@@ -82,7 +82,7 @@ import CancellationStepLayout from '@/platform/billing/subscription/components/C
 import { useCancellationPlan } from '@/platform/billing/subscription/composables/useCancellationPlan'
 import {
   createCancelFlowReporter,
-  getSubscriptionCancellationMetadata
+  getSubscriptionCancellationMetadata,
 } from '@/platform/billing/subscription/utils/subscriptionCancellationTelemetry'
 import { isCloud } from '@/platform/distribution/types'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -97,7 +97,7 @@ const {
   cancelAt,
   flowAlreadyOpened = false,
   flowAlreadyConfirmed = false,
-  isScopeCurrent = () => true
+  isScopeCurrent = () => true,
 } = defineProps<{
   cancelAt?: string
   flowAlreadyOpened?: boolean
@@ -118,7 +118,9 @@ const telemetry = useTelemetry()
 const { cancelProjectChange, catalogRevision, fetchPlans } = useBillingPlans()
 const revisionAtOpen = catalogRevision.value
 const freshProjectChange = computed(() =>
-  catalogRevision.value > revisionAtOpen ? cancelProjectChange.value : undefined
+  catalogRevision.value > revisionAtOpen
+    ? cancelProjectChange.value
+    : undefined,
 )
 
 const isLoading = ref(false)
@@ -128,9 +130,9 @@ const cancelReport = createCancelFlowReporter(
   telemetry,
   () => ({
     duration: subscription.value?.duration,
-    tier: tier.value
+    tier: tier.value,
   }),
-  { confirmed: flowAlreadyConfirmed }
+  { confirmed: flowAlreadyConfirmed },
 )
 
 function cancellationMetadata() {
@@ -138,7 +140,7 @@ function cancellationMetadata() {
     cancelAt,
     duration: subscription.value?.duration,
     endDate: subscription.value?.endDate,
-    tier: tier.value
+    tier: tier.value,
   })
 }
 
@@ -147,7 +149,7 @@ onMounted(() => {
   if (flowAlreadyOpened) return
   telemetry?.trackSubscriptionCancellation(
     'flow_opened',
-    cancellationMetadata()
+    cancellationMetadata(),
   )
   cancelReport.intent()
 })
@@ -164,21 +166,21 @@ onUnmounted(() => {
 
 const formattedEndDate = computed(() => {
   const date = parseIsoDateSafe(
-    cancelAt ?? subscription.value?.endDate ?? subscription.value?.renewalDate
+    cancelAt ?? subscription.value?.endDate ?? subscription.value?.renewalDate,
   )
   if (!date) return t('subscription.cancelDialog.endOfBillingPeriod')
   return date.toLocaleDateString('en-US', {
     month: 'long',
     day: 'numeric',
-    year: 'numeric'
+    year: 'numeric',
   })
 })
 
 const description = computed(() =>
   t('subscription.cancelFlow.confirm.description', {
     plan: planName.value,
-    date: formattedEndDate.value
-  })
+    date: formattedEndDate.value,
+  }),
 )
 
 function creditsTitle() {
@@ -198,38 +200,38 @@ const lostFeatures = computed(() => {
       icon: 'icon-[lucide--cpu]',
       title: t('subscription.cancelFlow.confirm.features.gpus.title'),
       description: t(
-        'subscription.cancelFlow.confirm.features.gpus.description'
-      )
+        'subscription.cancelFlow.confirm.features.gpus.description',
+      ),
     },
     {
       key: 'models',
       icon: 'icon-[lucide--layers]',
       title: t('subscription.cancelFlow.confirm.features.models.title'),
       description: t(
-        'subscription.cancelFlow.confirm.features.models.description'
-      )
+        'subscription.cancelFlow.confirm.features.models.description',
+      ),
     },
     {
       key: 'customNodes',
       icon: 'icon-[lucide--blocks]',
       title: t('subscription.cancelFlow.confirm.features.customNodes.title'),
       description: t(
-        'subscription.cancelFlow.confirm.features.customNodes.description'
-      )
+        'subscription.cancelFlow.confirm.features.customNodes.description',
+      ),
     },
     {
       key: 'credits',
       icon: 'icon-[lucide--coins]',
       title: creditsTitle(),
       description: t(
-        'subscription.cancelFlow.confirm.features.credits.description'
-      )
-    }
+        'subscription.cancelFlow.confirm.features.credits.description',
+      ),
+    },
   ]
 })
 
 const isClosingBlocked = computed(
-  () => isLoading.value && !didCancelSucceed.value
+  () => isLoading.value && !didCancelSucceed.value,
 )
 
 function onClose() {
@@ -259,7 +261,7 @@ function reportCancelFailure(error: unknown, confirmedBeforeCall: boolean) {
     cancelReport.failed(categorizeBillingApiError(error))
   }
   toast.error(t('subscription.cancelDialog.failed'), {
-    description: getErrorMessage(error) ?? t('g.unknownError')
+    description: getErrorMessage(error) ?? t('g.unknownError'),
   })
   isLoading.value = false
 }

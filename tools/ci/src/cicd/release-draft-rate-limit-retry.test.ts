@@ -4,7 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
@@ -32,7 +32,7 @@ interface Workflow {
 }
 
 const workflow = parse(
-  readFileSync('.github/workflows/release-draft-create.yaml', 'utf8')
+  readFileSync('.github/workflows/release-draft-create.yaml', 'utf8'),
 ) as Workflow
 const { steps } = workflow.jobs.draft_release
 const buildSteps = workflow.jobs.build.steps
@@ -67,10 +67,10 @@ const runWaitStep = (remaining: number, secondsUntilReset: number) => {
     writeStub(
       binDir,
       'gh',
-      `[[ "$1 $2 $3" == "api rate_limit --jq" && "$4" == '${coreQuotaFilter}' ]] || exit 1\necho ${remaining} ${now + secondsUntilReset}`
+      `[[ "$1 $2 $3" == "api rate_limit --jq" && "$4" == '${coreQuotaFilter}' ]] || exit 1\necho ${remaining} ${now + secondsUntilReset}`,
     )
     execFileSync('bash', ['-e', '-c', waitStep.run ?? ''], {
-      env: { ...process.env, PATH: `${binDir}${delimiter}${process.env.PATH}` }
+      env: { ...process.env, PATH: `${binDir}${delimiter}${process.env.PATH}` },
     })
     try {
       return readFileSync(sleepLog, 'utf8').trim()
@@ -100,11 +100,11 @@ describe('draft_release rate limit recovery', () => {
     expect(refreshToken.uses).toBe(releaseToken.uses)
     expect(refreshToken.with).toEqual(releaseToken.with)
     expect(refreshToken.if).toContain(
-      "steps.create_release.outcome == 'failure'"
+      "steps.create_release.outcome == 'failure'",
     )
     expect(refreshToken.if).toContain("vars.RELEASE_APP_CLIENT_ID != ''")
     expect(retry.with?.token).toMatch(
-      /^\$\{\{ steps\.retry_token\.outputs\.token \|\| steps\.release_token\.outputs\.token \|\| /
+      /^\$\{\{ steps\.retry_token\.outputs\.token \|\| steps\.release_token\.outputs\.token \|\| /,
     )
   })
 
@@ -122,19 +122,19 @@ describe('draft_release rate limit recovery', () => {
     { remaining: 0, secondsUntilReset: 600, slept: '605' },
     { remaining: 99, secondsUntilReset: 60, slept: '65' },
     { remaining: 100, secondsUntilReset: 600, slept: null },
-    { remaining: 0, secondsUntilReset: -60, slept: null }
+    { remaining: 0, secondsUntilReset: -60, slept: null },
   ])(
     'with $remaining calls left and reset in $secondsUntilReset s, sleeps $slept',
     ({ remaining, secondsUntilReset, slept }) => {
       expect(runWaitStep(remaining, secondsUntilReset)).toBe(slept)
-    }
+    },
   )
 })
 
 function runVersionChangeGuard(
   prevPackageJson: Record<string, unknown>,
   nextPackageJson: Record<string, unknown>,
-  extraFileContent?: string
+  extraFileContent?: string,
 ): string {
   const repoDir = mkdtempSync(join(tmpdir(), 'release-version-guard-'))
   const outputFile = join(repoDir, 'github_output.txt')
@@ -147,15 +147,15 @@ function runVersionChangeGuard(
           GIT_AUTHOR_NAME: 'Test',
           GIT_AUTHOR_EMAIL: 'test@example.com',
           GIT_COMMITTER_NAME: 'Test',
-          GIT_COMMITTER_EMAIL: 'test@example.com'
-        }
+          GIT_COMMITTER_EMAIL: 'test@example.com',
+        },
       })
 
     git(['init', '-q'])
     git(['config', 'commit.gpgsign', 'false'])
     writeFileSync(
       join(repoDir, 'package.json'),
-      JSON.stringify(prevPackageJson, null, 2)
+      JSON.stringify(prevPackageJson, null, 2),
     )
     writeFileSync(join(repoDir, 'README.md'), 'initial\n')
     git(['add', 'package.json', 'README.md'])
@@ -163,7 +163,7 @@ function runVersionChangeGuard(
 
     writeFileSync(
       join(repoDir, 'package.json'),
-      JSON.stringify(nextPackageJson, null, 2)
+      JSON.stringify(nextPackageJson, null, 2),
     )
     if (extraFileContent !== undefined) {
       writeFileSync(join(repoDir, 'README.md'), extraFileContent)
@@ -175,7 +175,7 @@ function runVersionChangeGuard(
     writeFileSync(outputFile, '')
     execFileSync('bash', ['-c', guardStep.run ?? ''], {
       cwd: repoDir,
-      env: { ...process.env, GITHUB_OUTPUT: outputFile }
+      env: { ...process.env, GITHUB_OUTPUT: outputFile },
     })
     return readFileSync(outputFile, 'utf8').trim()
   } finally {
@@ -198,14 +198,14 @@ describe('release-draft-create merge_commit_sha provenance & version guard', () 
 
     const publishStep = stepNamed(
       'Dispatch the trusted types publish workflow',
-      workflow.jobs.publish_types.steps
+      workflow.jobs.publish_types.steps,
     )
     expect(publishStep.env?.MERGE_SHA).toBe(mergeShaExpr)
     expect(publishStep.run).toContain('-f "inputs[ref]=$MERGE_SHA"')
 
     const summaryCheckout = stepNamed(
       'Checkout merge commit',
-      workflow.jobs.comment_release_summary.steps
+      workflow.jobs.comment_release_summary.steps,
     )
     expect(summaryCheckout.with?.ref).toBe(mergeShaExpr)
     expect(summaryCheckout.with?.['fetch-depth']).toBe(2)
@@ -217,25 +217,25 @@ describe('release-draft-create merge_commit_sha provenance & version guard', () 
       prev: { name: 'pkg', version: '1.62.1' },
       next: { name: 'pkg', version: '1.62.1' },
       readme: 'updated readme\n',
-      expected: 'changed=false'
+      expected: 'changed=false',
     },
     {
       label: 'package.json changed without .version changing',
       prev: { name: 'pkg', version: '1.62.1', description: 'before' },
       next: { name: 'pkg', version: '1.62.1', description: 'after' },
-      expected: 'changed=false'
+      expected: 'changed=false',
     },
     {
       label: 'package.json .version changed',
       prev: { name: 'pkg', version: '1.62.1' },
       next: { name: 'pkg', version: '1.62.2' },
-      expected: 'changed=true'
-    }
+      expected: 'changed=true',
+    },
   ])(
     'outputs $expected when $label',
     { timeout: 15_000 },
     ({ prev, next, readme, expected }) => {
       expect(runVersionChangeGuard(prev, next, readme)).toBe(expected)
-    }
+    },
   )
 })

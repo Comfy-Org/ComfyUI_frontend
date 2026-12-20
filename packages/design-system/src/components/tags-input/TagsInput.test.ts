@@ -16,9 +16,9 @@ describe('TagsInput', () => {
     const result = render(TagsInput, {
       props: {
         modelValue: [],
-        ...props
+        ...props,
       },
-      slots
+      slots,
     })
 
     return { ...result, user }
@@ -34,26 +34,26 @@ describe('TagsInput', () => {
 describe('TagsInput with child components', () => {
   function renderFullTagsInput(
     tags: string[] = ['tag1', 'tag2'],
-    extraProps: Record<string, unknown> = {}
+    extraProps: Record<string, unknown> = {},
   ) {
     const user = userEvent.setup()
 
     const result = render(TagsInput, {
       props: {
         modelValue: tags,
-        ...extraProps
+        ...extraProps,
       },
       slots: {
         default: () => [
           ...tags.map((tag) =>
             h(TagsInputItem, { key: tag, value: tag }, () => [
               h(TagsInputItemText),
-              h(TagsInputItemDelete, { 'aria-label': `Remove ${tag}` })
-            ])
+              h(TagsInputItemDelete, { 'aria-label': `Remove ${tag}` }),
+            ]),
           ),
-          h(TagsInputInput, { placeholder: 'Add tag...' })
-        ]
-      }
+          h(TagsInputInput, { placeholder: 'Add tag...' }),
+        ],
+      },
     })
 
     return { ...result, user }
@@ -67,7 +67,7 @@ describe('TagsInput with child components', () => {
     expect(screen.getByText('tag2')).toBeInTheDocument()
 
     const deleteButtons = tags.map((tag) =>
-      screen.getByRole('button', { name: `Remove ${tag}` })
+      screen.getByRole('button', { name: `Remove ${tag}` }),
     )
     expect(deleteButtons).toHaveLength(tags.length)
   })
@@ -75,7 +75,7 @@ describe('TagsInput with child components', () => {
   it('updates model value when deleting a tag', async () => {
     const onUpdate = vi.fn()
     const { user } = renderFullTagsInput(['first', 'second'], {
-      'onUpdate:modelValue': onUpdate
+      'onUpdate:modelValue': onUpdate,
     })
 
     await user.click(screen.getByText('first'))
@@ -92,11 +92,11 @@ describe('TagsInput with child components', () => {
     const { container } = render(TagsInput, {
       props: {
         modelValue: ['existing'],
-        'onUpdate:modelValue': onUpdate
+        'onUpdate:modelValue': onUpdate,
       },
       slots: {
-        default: () => h(TagsInputInput, { placeholder: 'Add tag...' })
-      }
+        default: () => h(TagsInputInput, { placeholder: 'Add tag...' }),
+      },
     })
 
     // Click the container to enter edit mode and show the input
@@ -116,11 +116,11 @@ describe('TagsInput with child components', () => {
     const { container } = render(TagsInput, {
       props: {
         modelValue: ['tag1'],
-        disabled: true
+        disabled: true,
       },
       slots: {
-        default: () => h(TagsInputInput, { placeholder: 'Add tag...' })
-      }
+        default: () => h(TagsInputInput, { placeholder: 'Add tag...' }),
+      },
     })
 
     expect(screen.queryByPlaceholderText('Add tag...')).not.toBeInTheDocument()
@@ -139,11 +139,11 @@ describe('TagsInput with child components', () => {
     const user = userEvent.setup()
     const { container } = render(TagsInput, {
       props: {
-        modelValue: ['tag1']
+        modelValue: ['tag1'],
       },
       slots: {
-        default: () => h(TagsInputInput, { placeholder: 'Add tag...' })
-      }
+        default: () => h(TagsInputInput, { placeholder: 'Add tag...' }),
+      },
     })
 
     // oxlint-disable-next-line testing-library/no-node-access -- TagsInput root element needs click; no role/label
@@ -162,12 +162,12 @@ describe('TagsInput with child components', () => {
   it('shows placeholder when modelValue is empty', async () => {
     render(TagsInput, {
       props: {
-        modelValue: []
+        modelValue: [],
       },
       slots: {
         default: ({ isEmpty }: { isEmpty: boolean }) =>
-          h(TagsInputInput, { placeholder: 'Add tag...', isEmpty })
-      }
+          h(TagsInputInput, { placeholder: 'Add tag...', isEmpty }),
+      },
     })
 
     await nextTick()

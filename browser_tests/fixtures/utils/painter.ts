@@ -1,23 +1,56 @@
-import type { Locator, Page } from '@playwright/test'
+import type { Locator, Page, Request } from '@playwright/test'
 import type { TestGraphAccess } from '@e2e/types/globals'
+
+async function uploadedImageBase64(upload: Request): Promise<string> {
+  const body = upload.postDataBuffer()
+  if (!body) throw new Error('Upload request has no body')
+  const form = await new Response(new Uint8Array(body), {
+    headers: { 'content-type': upload.headers()['content-type'] ?? '' },
+  }).formData()
+  const image = form.get('image')
+  if (!(image instanceof Blob)) throw new Error('Upload has no image file')
+  return Buffer.from(await image.arrayBuffer()).toString('base64')
+}
+
+export async function uploadHasPaintedPixels(
+  page: Page,
+  upload: Request,
+): Promise<boolean> {
+  const base64 = await uploadedImageBase64(upload)
+  return page.evaluate(async (png) => {
+    const bytes = Uint8Array.from(atob(png), (char) => char.charCodeAt(0))
+    const bitmap = await createImageBitmap(
+      new Blob([bytes], { type: 'image/png' }),
+    )
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return false
+    ctx.drawImage(bitmap, 0, 0)
+    const { data } = ctx.getImageData(0, 0, bitmap.width, bitmap.height)
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i] > 0) return true
+    }
+    return false
+  }, base64)
+}
 
 export async function drawStroke(
   page: Page,
   canvas: Locator,
-  opts: { startXPct?: number; endXPct?: number; yPct?: number } = {}
+  opts: { startXPct?: number; endXPct?: number; yPct?: number } = {},
 ): Promise<void> {
   const { startXPct = 0.3, endXPct = 0.7, yPct = 0.5 } = opts
   const box = await canvas.boundingBox()
   if (!box) throw new Error('Canvas bounding box not found')
   await page.mouse.move(
     box.x + box.width * startXPct,
-    box.y + box.height * yPct
+    box.y + box.height * yPct,
   )
   await page.mouse.down()
   await page.mouse.move(
     box.x + box.width * endXPct,
     box.y + box.height * yPct,
-    { steps: 10 }
+    { steps: 10 },
   )
   await page.mouse.up()
 }
@@ -46,14 +79,14 @@ export async function triggerSerialization(page: Page): Promise<void> {
     const graph = window.graph as TestGraphAccess | undefined
     if (!graph) {
       throw new Error(
-        'Global window.graph is absent. Ensure workflow fixture is loaded.'
+        'Global window.graph is absent. Ensure workflow fixture is loaded.',
       )
     }
 
     const node = graph._nodes_by_id['1']
     if (!node) {
       throw new Error(
-        'Target node with ID "1" not found in graph._nodes_by_id.'
+        'Target node with ID "1" not found in graph._nodes_by_id.',
       )
     }
 
@@ -69,7 +102,7 @@ export async function triggerSerialization(page: Page): Promise<void> {
 
     if (typeof widget.serializeValue !== 'function') {
       throw new Error(
-        'mask widget on node 1 does not have a serializeValue function.'
+        'mask widget on node 1 does not have a serializeValue function.',
       )
     }
 
