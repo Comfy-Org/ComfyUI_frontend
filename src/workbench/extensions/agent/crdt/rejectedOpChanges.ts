@@ -172,6 +172,7 @@ function interiorStructureChanges(
   if (routed.length === 0) return {}
   const resolve = interiorResolver(doc, docInteriorId)
   const docLinks = readSubgraphInteriorLinks(doc)
+  const linksInto = docLinksIntoIndex(docLinks)
   const owned = ownedInputs(resolve, newer)
   const deleted = deletedInteriors(resolve, ops)
   const out: InteriorStructure = {
@@ -187,6 +188,7 @@ function interiorStructureChanges(
     else
       revertInteriorConnect(resolve, docLinks.get(definitionId), op, {
         definitionId,
+        linksInto,
         owned,
         deleted,
         out,
@@ -248,11 +250,13 @@ function revertInteriorConnect(
   op: RoutedConnect,
   {
     definitionId,
+    linksInto,
     owned,
     deleted,
     out,
   }: {
     definitionId: string
+    linksInto: (input: InteriorInput) => readonly string[]
     owned: ReadonlySet<string>
     deleted: ReadonlySet<string>
     out: InteriorStructure
@@ -263,7 +267,7 @@ function revertInteriorConnect(
     addKeyed(out.interiorLinkDeletes, definitionId, linkKey)
   const input = resolve.inputOf(op)
   if (!input || owned.has(inputKey(input))) return
-  for (const key of docLinksInto(links, input)) {
+  for (const key of linksInto(input)) {
     const origin = links?.get(key)?.origin
     if (deleted.has(`${definitionId}:${origin}`)) continue
     addKeyed(out.interiorLinkAdds, definitionId, key)
@@ -284,16 +288,32 @@ function docHoldsLink(
   )
 }
 
-function docLinksInto(
-  links: ReadonlyMap<string, InteriorLink> | undefined,
-  input: InteriorInput,
-): string[] {
-  return [...(links ?? [])]
-    .filter(
-      ([, link]) =>
-        link.target === input.nodeId && link.targetSlot === input.slot,
-    )
-    .map(([key]) => key)
+/**
+ * Looks up the document links into an interior input, indexing each
+ * definition's links once per reconciliation instead of once per op.
+ */
+function docLinksIntoIndex(
+  docLinks: ReadonlyMap<string, ReadonlyMap<string, InteriorLink>>,
+): (input: InteriorInput) => readonly string[] {
+  const byDefinition = new Map<string, Map<string, string[]>>()
+  const indexOf = (definitionId: string): Map<string, string[]> => {
+    const cached = byDefinition.get(definitionId)
+    if (cached) return cached
+    const index = new Map<string, string[]>()
+    for (const [key, link] of docLinks.get(definitionId) ?? []) {
+      const at = inputKey({
+        definitionId,
+        nodeId: link.target,
+        slot: link.targetSlot,
+      })
+      const keys = index.get(at) ?? []
+      keys.push(key)
+      index.set(at, keys)
+    }
+    byDefinition.set(definitionId, index)
+    return index
+  }
+  return (input) => indexOf(input.definitionId).get(inputKey(input)) ?? []
 }
 
 function nonEmpty<K extends string>(
