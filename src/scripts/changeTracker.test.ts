@@ -1836,7 +1836,7 @@ describe('ChangeTracker', () => {
           ...createState(1),
           id: '00000000-0000-4000-8000-0000000000f1',
         }
-        const tracker = createTracker({ ...createState(2), id: liveId })
+        const tracker = createTracker({ ...createState(2), id: restored.id })
         const history = { undo: tracker.undoQueue, redo: tracker.redoQueue }
         history[direction].push(restored)
 
@@ -2978,12 +2978,15 @@ describe('ChangeTracker', () => {
       node.addWidget('number', 'width', 512, null)
       node.addWidget('boundingboxes', 'bboxes', [backgroundRegion], null)
       graph.add(node)
-      const initial = stateWith(id, { width: 512, bboxes: [] })
-      const current = stateWith(
-        id,
-        { width: 512, bboxes: [backgroundRegion] },
-        [50, 50],
-      )
+      const staleId = '00000000-0000-4000-8000-0000000000f2'
+      const initial = {
+        ...stateWith(id, { width: 512, bboxes: [] }),
+        id: staleId,
+      }
+      const current = {
+        ...stateWith(id, { width: 512, bboxes: [backgroundRegion] }, [50, 50]),
+        id: staleId,
+      }
       const tracker = new ChangeTracker(
         fromPartial({ path: '/test/background.json', graph }),
         current,
@@ -3011,9 +3014,10 @@ describe('ChangeTracker', () => {
 
       expect(dispatchedEventNames()).not.toContain('graphChanged')
       expectAutoQueueGraphChangedNotDispatched()
-      expect(tracker.activeState).toEqual(
-        stateWith(id, { width: 512, bboxes: [backgroundRegion] }),
-      )
+      expect(tracker.activeState).toEqual({
+        ...stateWith(id, { width: 512, bboxes: [backgroundRegion] }),
+        id: graph.id,
+      })
       expect([
         histories.canUndo(liveScope),
         histories.canUndo(removedScope),
