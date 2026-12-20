@@ -1,3 +1,5 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
@@ -6,8 +8,6 @@ import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import { useGrowableRegions } from '@/renderer/extensions/vueNodes/layout/useGrowableRegions'
 import { useWidgetHeightStore } from '@/stores/widgetHeightStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 const regionId = (name: string) => widgetId('graph', toNodeId('1'), name)
 

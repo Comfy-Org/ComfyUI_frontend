@@ -1,9 +1,10 @@
-import { ref, shallowRef } from 'vue'
-import { createSharedComposable } from '@vueuse/core'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { safeLocalStorage } from '@/base/storage/safeStorage'
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { createSharedComposable } from '@vueuse/core'
+import { ref, shallowRef } from 'vue'
+
+import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 function hasV2DraftHistory(raw: string | null): boolean {
   if (!raw) return false

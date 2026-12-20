@@ -1,5 +1,4 @@
-import { expect, mergeTests } from '@playwright/test'
-
+import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import {
   ADDED_PAGED_ASSET_ID,
   NEWEST_PAGED_ASSET_ID,
@@ -8,8 +7,8 @@ import {
   pagedAssetPosition,
   pagedAssetsFixture,
 } from '@e2e/fixtures/pagedAssetsFixture'
-import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(pagedAssetsFixture, webSocketFixture)
 

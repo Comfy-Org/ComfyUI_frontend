@@ -2,9 +2,9 @@ import { watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import type { ComfyExtension } from '@/types/comfy'
 
 import { useAgentExtensionActions } from './useAgentExtensionActions'

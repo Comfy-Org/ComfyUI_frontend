@@ -1,20 +1,19 @@
-import type { WebSocketRoute } from '@playwright/test'
-
+import type {
+  ExecutionErrorWsMessage,
+  NodeProgressState,
+} from '@comfyorg/api-client/executionTypes'
+import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import type {
   NodeError,
   PromptFailureResponse,
 } from '@comfyorg/api-client/types'
 import type {
-  ExecutionErrorWsMessage,
-  NodeProgressState,
-} from '@comfyorg/api-client/executionTypes'
-import type {
   PromptOutputsSkippedFrame,
   PromptOutputsSkippedNodeError,
 } from '@comfyorg/ingest-types'
-import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { createMockJob } from '@e2e/fixtures/helpers/AssetsHelper'
+import type { WebSocketRoute } from '@playwright/test'
 
 const PROMPT_ROUTE_PATTERN = /\/api\/prompt$/
 

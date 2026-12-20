@@ -1,12 +1,11 @@
-import { expect } from '@playwright/test'
-
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   NESTED_OUTER_ID,
   agentNestedSubgraphDefinition,
 } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import { expect } from '@playwright/test'
 
 const CASE = 'agent-rec-text-only-answer'
 const ROOT_TEXT_NODE_ID = '6'

@@ -1,8 +1,9 @@
-import type { JobDetail, JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import { ComfyApi } from '@comfyorg/api-client/ComfyApi'
 import { clearJobsAuthBackoff } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
+import type { JobDetail, JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { useJobOutputHistory } from '@/platform/assets/composables/useJobOutputHistory'
+import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
   beforeEach,
@@ -13,18 +14,16 @@ import {
   vi,
 } from 'vitest'
 import { effectScope, nextTick, toValue } from 'vue'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
-import { useOutputHistory } from '@/renderer/extensions/linearMode/useOutputHistory'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useJobOutputHistory } from '@/platform/assets/composables/useJobOutputHistory'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { getJobDetail } from '@/platform/queue/services/jobOutputCache'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useOutputHistory } from '@/renderer/extensions/linearMode/useOutputHistory'
+import { api } from '@/scripts/api'
 import { useAppModeStore } from '@/stores/appModeStore'
 import { useExecutionStore } from '@/stores/executionStore'
-
-import { getJobDetail } from '@/platform/queue/services/jobOutputCache'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { api } from '@/scripts/api'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/composables/useFeatureFlags'))

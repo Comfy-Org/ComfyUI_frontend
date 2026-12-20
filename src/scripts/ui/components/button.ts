@@ -1,10 +1,11 @@
 import type { Settings } from '@comfyorg/settings-core/types'
-import type { ComfySettingsDialog } from '@/scripts/ui/settings'
 
-import type { ComfyComponent } from '.'
-import { prop } from '@/scripts/utils'
+import type { ComfySettingsDialog } from '@/scripts/ui/settings'
 import { $el, applyClasses, toggleElement } from '@/scripts/ui/utils'
 import type { ClassList } from '@/scripts/ui/utils'
+import { prop } from '@/scripts/utils'
+
+import type { ComfyComponent } from '.'
 import type { ComfyPopup } from './popup'
 
 type ComfyButtonProps = {

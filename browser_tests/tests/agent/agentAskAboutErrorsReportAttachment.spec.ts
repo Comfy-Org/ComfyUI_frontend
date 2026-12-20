@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import {
   agentErrorReportTest as test,
   delayedStatsTest,
@@ -12,6 +10,7 @@ import {
 import { openErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { sentTurn } from '@e2e/tests/agent/agentPanelMocks'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Ask agent about errors: report attachment',

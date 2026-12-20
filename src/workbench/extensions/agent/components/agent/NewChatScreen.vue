@@ -1,17 +1,16 @@
 <script setup lang="ts">
-import { useTimeout } from '@vueuse/core'
-import { computed, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { useTimeout } from '@vueuse/core'
 import { v4 as uuidv4 } from 'uuid'
-import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
-
 import type { FollowLanding } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowChatFollow'
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import type { AgentGreeting } from '@/workbench/extensions/agent/types/proactiveGreeting'
 import type { AgentStarterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
 

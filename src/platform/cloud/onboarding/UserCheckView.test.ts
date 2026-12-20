@@ -1,11 +1,12 @@
-import { fromPartial } from '@total-typescript/shoehorn'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   getSurveyCompletedStatus,
   getUserCloudStatus,
@@ -15,7 +16,6 @@ import {
   captureSafeExtensionBoot,
   isSafeExtensionBoot,
 } from '@/platform/customNodes/safeExtensionBoot'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 import UserCheckView from './UserCheckView.vue'
 

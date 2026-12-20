@@ -1,4 +1,5 @@
 import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
+
 import type { SerializedLLinkArray as LinkTuple } from './serialisedLinkTuple'
 
 export interface LitegraphEntityRegistry {}

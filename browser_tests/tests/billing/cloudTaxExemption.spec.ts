@@ -1,6 +1,3 @@
-import { expect } from '@playwright/test'
-import type { Page, Route } from '@playwright/test'
-
 import { mockCloudComfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   DEFAULT_TEAM_MEMBERS,
@@ -9,6 +6,9 @@ import {
 } from '@e2e/fixtures/data/cloudWorkspace'
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
+
 import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
 
 const FILE_NAME = 'CA-exemption-certificate.pdf'
@@ -60,6 +60,7 @@ interface TaxExemptionScenario {
   flagEnabled?: boolean
   statuses: string[]
   served?: Record<string, unknown>
+  read?: (route: Route) => Promise<void>
   upload?: (route: Route) => Promise<void>
 }
 
@@ -69,6 +70,7 @@ async function openBillingTab({
   flagEnabled = true,
   statuses,
   served = {},
+  read,
   upload = (route) =>
     route.fulfill(jsonRoute(bodyFor(workspace.id, 'under_review'))),
 }: TaxExemptionScenario) {
@@ -89,12 +91,15 @@ async function openBillingTab({
   const queue = [...statuses]
   const reads: string[] = []
   const uploads: string[] = []
+  const uploadBytes: number[] = []
   await page.route('**/api/billing/tax-exemption**', (route) => {
     if (route.request().method() === 'POST') {
       uploads.push(route.request().headers()['content-type'] ?? '')
+      uploadBytes.push(route.request().postDataBuffer()?.length ?? 0)
       return upload(route)
     }
     reads.push(route.request().url())
+    if (read) return read(route)
     const status = queue.length > 1 ? queue.shift() : queue[0]
     return route.fulfill(jsonRoute(bodyFor(workspace.id, status ?? '', served)))
   })
@@ -104,22 +109,44 @@ async function openBillingTab({
     section: content.getByTestId('billing-tax-exemption-section'),
     reads,
     uploads,
+    uploadBytes,
   }
 }
 
-async function chooseCertificate(page: Page, action: string) {
+interface CertificateFile {
+  name: string
+  mimeType: string
+  buffer: Buffer
+}
+
+const PDF: CertificateFile = {
+  name: FILE_NAME,
+  mimeType: 'application/pdf',
+  buffer: Buffer.from('%PDF-1.7'),
+}
+
+const OVER_3_MB_PDF: CertificateFile = {
+  ...PDF,
+  buffer: Buffer.alloc(3_000_001, '%PDF-1.7\n'),
+}
+
+async function chooseCertificate(
+  page: Page,
+  action: string,
+  file: CertificateFile = PDF,
+) {
   await page.getByRole('button', { name: action }).click()
   const dialog = page.getByTestId('tax-exemption-upload-dialog')
-  await dialog.getByTestId('tax-exemption-file-input').setInputFiles({
-    name: FILE_NAME,
-    mimeType: 'application/pdf',
-    buffer: Buffer.from('%PDF-1.7'),
-  })
+  await dialog.getByTestId('tax-exemption-file-input').setInputFiles(file)
   return dialog
 }
 
-async function sendCertificate(page: Page, action: string) {
-  const dialog = await chooseCertificate(page, action)
+async function sendCertificate(
+  page: Page,
+  action: string,
+  file: CertificateFile = PDF,
+) {
+  const dialog = await chooseCertificate(page, action, file)
   await dialog.getByRole('button', { name: SEND }).click()
   return dialog
 }
@@ -308,6 +335,119 @@ test.describe('Tax exemption certificate', { tag: '@cloud' }, () => {
     await expect(section).toContainText(UNDER_REVIEW)
     expect(attempts).toBe(2)
   })
+
+  const fileRefusals = [
+    {
+      status: 413,
+      file: OVER_3_MB_PDF,
+      message: 'This file is too large. Choose a PDF under 3 MB.',
+    },
+    {
+      status: 415,
+      file: PDF,
+      message: 'This file isn’t a PDF. Choose a PDF instead.',
+    },
+    {
+      status: 422,
+      file: PDF,
+      message:
+        'We couldn’t read this PDF. It may be damaged or password protected. Try another file.',
+    },
+  ]
+  for (const { status, file, message } of fileRefusals) {
+    test(`asks for another file without a retry after HTTP ${status}`, async ({
+      comfyPage,
+    }) => {
+      const { page } = comfyPage
+      const { reads, uploadBytes } = await openBillingTab({
+        page,
+        statuses: ['none'],
+        upload: (route) => route.fulfill({ status, body: '' }),
+      })
+
+      const dialog = await sendCertificate(page, 'Upload certificate', file)
+
+      await expect(dialog.getByRole('alert')).toHaveText(message)
+      await expect(dialog.getByRole('button', { name: SEND })).toBeDisabled()
+      await expect(
+        dialog.getByRole('button', { name: 'Try again' }),
+      ).toHaveCount(0)
+      expect(uploadBytes).toHaveLength(1)
+      expect(uploadBytes[0]).toBeGreaterThan(file.buffer.length)
+      expect(reads).toHaveLength(1)
+    })
+  }
+
+  test('keeps Send disabled and uploads nothing when the chosen file is not a PDF', async ({
+    comfyPage,
+  }) => {
+    const { page } = comfyPage
+    const { uploads } = await openBillingTab({ page, statuses: ['none'] })
+
+    const dialog = await chooseCertificate(page, 'Upload certificate', {
+      name: 'certificate.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('png'),
+    })
+
+    await expect(dialog.getByText('certificate.png')).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: SEND })).toBeDisabled()
+    expect(uploads).toEqual([])
+  })
+
+  test('confirms an upload whose response was lost once the status read says it is under review', async ({
+    comfyPage,
+  }) => {
+    const { page } = comfyPage
+    const { section, reads, uploads } = await openBillingTab({
+      page,
+      statuses: ['none', 'under_review'],
+      upload: (route) => route.abort('connectionreset'),
+    })
+
+    const dialog = await sendCertificate(page, 'Upload certificate')
+
+    await expect(dialog).toHaveCount(0)
+    await expect(
+      page.getByTestId('toast').getByText('We received your certificate.', {
+        exact: false,
+      }),
+    ).toBeVisible()
+    await expect(section).toContainText(UNDER_REVIEW)
+    expect(reads).toHaveLength(2)
+    expect(uploads).toHaveLength(1)
+  })
+
+  const readFailures: {
+    name: string
+    read: (route: Route) => Promise<void>
+  }[] = [
+    {
+      name: 'HTTP 500',
+      read: (route) => route.fulfill({ status: 500, body: '' }),
+    },
+    { name: 'no response', read: (route) => route.abort('failed') },
+    {
+      name: 'a body for another workspace',
+      read: (route) =>
+        route.fulfill(jsonRoute(bodyFor('ws-someone-else', 'none'))),
+    },
+  ]
+  for (const { name, read } of readFailures) {
+    test(`hides the section when the status read fails with ${name}`, async ({
+      comfyPage,
+    }) => {
+      const { content, section, reads } = await openBillingTab({
+        page: comfyPage.page,
+        statuses: ['none'],
+        read,
+      })
+
+      await expect(content.getByTestId('billing-plan-section')).toBeVisible()
+      await expect.poll(() => reads.length).toBeGreaterThan(0)
+      await expect(section).toHaveCount(0)
+    })
+  }
 
   test('fits the section and dialog on a 390 px screen', async ({
     comfyPage,

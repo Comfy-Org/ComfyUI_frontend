@@ -1,10 +1,9 @@
-import { render, screen, within } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { ConfigProvider, PopoverRoot, PopoverTrigger } from 'reka-ui'
-import { describe, expect, it } from 'vitest'
-
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import ToastDock from '@comfyorg/design-system/toast/ToastDock'
+import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/vue'
+import { ConfigProvider, PopoverRoot, PopoverTrigger } from 'reka-ui'
+import { describe, expect, it } from 'vitest'
 
 describe('ToastDock', () => {
   it('keeps descendant popovers in the toast tier and inherits provider direction', async () => {

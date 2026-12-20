@@ -1,6 +1,3 @@
-import type { Request } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import { cloudAppFixture as test } from '@e2e/fixtures/cloudAppFixture'
 import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
 import {
@@ -10,6 +7,8 @@ import {
 } from '@e2e/fixtures/data/autoTopUpAtCheckout'
 import { mockAutoTopUpPurchase } from '@e2e/fixtures/utils/autoTopUpCheckoutMocks'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import type { Request } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 test.describe('Add credits auto top-up at checkout', { tag: '@cloud' }, () => {
   let checkoutRequests: Request[]

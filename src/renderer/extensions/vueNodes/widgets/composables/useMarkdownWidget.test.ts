@@ -1,16 +1,16 @@
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { reportError as reportErrorMock } from '@comfyorg/telemetry/reportError'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { reportError as reportErrorMock } from '@comfyorg/telemetry/reportError'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { app } from '@/scripts/app'
-import { isDOMWidget } from '@/scripts/domWidget'
-import { useMarkdownWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useMarkdownWidget'
 import {
   useDOMWidgetTestNodes,
   stubWidgetValueCallbacks,
 } from '@/renderer/extensions/vueNodes/widgets/composables/domWidgetTestUtils'
 import { createMarkdownEditor } from '@/renderer/extensions/vueNodes/widgets/composables/markdownEditor'
+import { useMarkdownWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useMarkdownWidget'
+import { app } from '@/scripts/app'
+import { isDOMWidget } from '@/scripts/domWidget'
 
 const createDOMWidgetNode = useDOMWidgetTestNodes()
 

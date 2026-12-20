@@ -1,8 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
-import type { AssetDownload } from '@/platform/assets/stores/assetDownloadStore'
-
 import ProgressToastItem from '@/platform/assets/components/ModelImportProgressItem.vue'
+import type { AssetDownload } from '@/platform/assets/stores/assetDownloadStore'
 
 const meta: Meta<typeof ProgressToastItem> = {
   title: 'Toast/ProgressToastItem',

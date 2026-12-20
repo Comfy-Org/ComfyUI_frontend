@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+
 import { describe, expect } from 'vitest'
 
 import { GIT_ENV, it, write } from './adrGitTestFixture'

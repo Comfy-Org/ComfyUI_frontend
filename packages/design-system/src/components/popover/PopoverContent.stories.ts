@@ -1,8 +1,7 @@
+import Button from '@comfyorg/design-system/button/Button'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { PopoverArrow, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-
-import Button from '@comfyorg/design-system/button/Button'
 
 import PopoverContent from './PopoverContent.vue'
 

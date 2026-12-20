@@ -1,8 +1,8 @@
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { onScopeDispose, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTemplateModelAvailability } from '@/platform/workflow/templates/composables/useTemplateModelAvailability'
 import { offersTemplateAssetChoice } from '@/platform/workflow/templates/utils/templateAssetSetup'
