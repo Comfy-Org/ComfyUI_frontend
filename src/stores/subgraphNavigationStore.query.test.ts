@@ -90,8 +90,9 @@ describe('graph navigation queries', () => {
     const cleanupResumed = new Promise<void>((resolve) => {
       resumeCleanup = resolve
     })
-    router.beforeEach(async (to) => {
-      if (!('assets' in to.query) && to.hash === '') {
+    const stopCleanupGuard = router.beforeEach(async (to, from) => {
+      if ('assets' in from.query && !('assets' in to.query)) {
+        stopCleanupGuard()
         markCleanupStarted?.()
         await cleanupResumed
       }
