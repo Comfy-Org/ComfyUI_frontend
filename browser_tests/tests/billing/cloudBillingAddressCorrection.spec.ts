@@ -152,6 +152,23 @@ test.describe('Billing address correction banner', { tag: '@cloud' }, () => {
     await expect(banner).toHaveCount(0)
   })
 
+  for (const status of ['verified', 'unconfirmed'] as const) {
+    test(`shows no banner to an owner when the server answers ${status}`, async ({
+      comfyPage,
+    }) => {
+      const { content, banner, statusReads } = await openBillingTab({
+        page: comfyPage.page,
+        statuses: [status],
+      })
+
+      await expect(
+        content.getByText('Plan', { exact: false }).first(),
+      ).toBeVisible()
+      await expect.poll(() => statusReads.length).toBeGreaterThan(0)
+      await expect(banner).toHaveCount(0)
+    })
+  }
+
   test('opens a fresh Stripe session and confirms the update once the return read is verified', async ({
     comfyPage,
   }) => {

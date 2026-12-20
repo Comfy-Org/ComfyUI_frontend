@@ -61,7 +61,9 @@ import { TelemetryEvents } from '@comfyorg/telemetry/types'
 
 import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
 import { isGraphLoading } from '@/core/graph/graphLoadState'
+import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import { addAutogrow } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpers'
+import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import { t } from '@/i18n'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
@@ -3925,6 +3927,97 @@ describe('ComfyApp', () => {
         }),
       ).resolves.toBe(false)
       expect(post).toHaveBeenCalledOnce()
+    })
+
+    it("applies a shared subgraph definition's before-queue control once per Run", async () => {
+      const root = new LGraph()
+      const shared = createTestSubgraph({ rootGraph: root })
+      const interior = new LGraphNode('KSampler')
+      interior.comfyClass = 'KSampler'
+      shared.add(interior)
+      const seed = interior.addWidget('number', 'seed', 5, () => {}, {
+        min: 0,
+        max: 100,
+        step2: 1,
+      })
+      useSettingStore().settingValues['Comfy.WidgetControlMode'] = 'before'
+      const control = addValueControlWidget(interior, seed, 'increment')
+      seed.linkedWidgets = [control]
+      const beforeQueued = vi.spyOn(control, 'beforeQueued')
+      const hosts = [1, 2].map(() => {
+        const host = createTestSubgraphNode(shared, { parentGraph: root })
+        root.add(host)
+        return createNodeExecutionId([host.id, interior.id])
+      })
+      prepareEmptyPromptQueue(app, root)
+      vi.mocked(app.graphToPrompt).mockRestore()
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job' })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      expect(beforeQueued).toHaveBeenCalledTimes(1)
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      expect(beforeQueued).toHaveBeenCalledTimes(2)
+      expect(
+        post.mock.calls.map(([, prompt]) =>
+          hosts.map((id) => prompt.output[id].inputs.seed),
+        ),
+      ).toEqual([
+        [5, 5],
+        [6, 6],
+      ])
+    })
+
+    it('advances both promoted seeds on hosts of a shared subgraph definition', async () => {
+      const root = new LGraph()
+      const shared = createTestSubgraph({ rootGraph: root })
+      const interior = new LGraphNode('KSampler')
+      interior.comfyClass = 'KSampler'
+      shared.add(interior)
+      interior.addInput('seed', 'INT').widget = { name: 'seed' }
+      const seed = interior.addWidget('number', 'seed', 5, () => {}, {
+        min: 0,
+        max: 100,
+        step2: 1,
+      })
+      seed.linkedWidgets = [addValueControlWidget(interior, seed, 'increment')]
+      useSettingStore().settingValues['Comfy.WidgetControlMode'] = 'after'
+      const first = createTestSubgraphNode(shared, { parentGraph: root })
+      const second = createTestSubgraphNode(shared, { parentGraph: root })
+      root.add(first)
+      root.add(second)
+      const result = promoteValueWidgetViaSubgraphInput(first, interior, seed)
+      expect(result.ok).toBe(true)
+      const hosts = [first, second]
+      const controls = hosts.map((host) => {
+        const widget = host.getWidgetFromSlot(host.inputs[0])
+        if (!widget) throw new Error('Missing promoted seed')
+        return widget
+      })
+      controls[1].value = 20
+      const paths = hosts.map((host) =>
+        createNodeExecutionId([host.id, interior.id]),
+      )
+      prepareEmptyPromptQueue(app, root)
+      vi.mocked(app.graphToPrompt).mockRestore()
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job' })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      expect(controls.map((widget) => widget.value)).toEqual([6, 21])
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      expect(controls.map((widget) => widget.value)).toEqual([7, 22])
+      expect(
+        post.mock.calls.map(([, prompt]) =>
+          paths.map((id) => prompt.output[id].inputs.seed),
+        ),
+      ).toEqual([
+        [5, 20],
+        [6, 21],
+      ])
     })
 
     it('sends no job when the workflow needs a Custom Build', async () => {
