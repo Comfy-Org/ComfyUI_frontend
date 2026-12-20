@@ -10,22 +10,28 @@ const STATUS_LINE_PATTERN =
 const STATUS_SECTION_PATTERN =
   /^## Status[ \t]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m
 const CITED_PROPOSALS_AWAITING_OWNER_STATUS = new Set([
+  'API-TYPES-core-request-types-are-generated-from-a-pinned-spec',
   'AUTH-BILLING-billing-attempt-context-and-workspace-scope',
   'AUTH-SESSION-shared-web-session-on-a-host-only-cookie',
   'BOOTSTRAP-initialization-contracts',
   'CRDT-AUTHORITY-human-canvas-authority-and-draft-reconciliation',
   'CRDT-LAYOUT-crdt-layout-intent-and-local-measurement',
+  'CRDT-MINT-merge-identity-for-node-transfers',
   'CRDT-RECONCILE-local-only-state-survives-authoritative-reconcile',
   'CRDT-REPLAY-retain-exhausted-operations-for-same-page-replay',
   'ECS-IDENTITY-entity-id-collision-policy-and-recovery',
+  'ECS-WIDGETS-widget-entities-with-a-legacy-layer',
   'GRAPH-DOCUMENT-frontend-document-model',
   'GRAPH-DOCUMENT-graph-activation-and-document-objects-for-in-app-agent-targets',
   'GRAPH-DOCUMENT-per-workflow-lgraph-instances',
+  'MINIMAP-LIFETIME-scope-owned-pull-rendering',
+  'MODULES-ACCESSORS-late-bound-accessors-break-import-cycles',
   'PACKAGES-ACCOUNT-UI-payment-ui-belongs-to-the-shared-account-ui-package',
   'PERF-BENCHMARKS-performance-evidence-and-regression-framework',
   'RELEASES-one-label-requests-core-backports',
   'RENDERING-DOM-keep-vue-node-markup-small',
   'TELEMETRY-DIAGNOSTICS-recoverable-event-diagnostics',
+  'TESTING-E2E-coverage-measurement-and-test-selection',
 ])
 const ADR_CITATION_PATTERN =
   /(?<![A-Za-z0-9-])ADR-(([A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*)(?:-(\d{4}))?(?:-[a-z][a-z0-9]*(?:-[a-z0-9]+)*)?)(?![0-9])/g
