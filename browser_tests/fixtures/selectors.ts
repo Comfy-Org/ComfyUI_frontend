@@ -5,12 +5,12 @@
 
 export const TestIds = {
   app: {
-    loadingOverlay: 'app-loading-overlay'
+    loadingOverlay: 'app-loading-overlay',
   },
   agent: {
     conversationScroll: 'agent-conversation-scroll',
     activityTrace: 'agent-activity-trace',
-    thinkingShortened: 'agent-thinking-shortened'
+    thinkingShortened: 'agent-thinking-shortened',
   },
   sidebar: {
     toolbar: 'side-toolbar',
@@ -25,11 +25,11 @@ export const TestIds = {
     workflowsRefreshButton: 'workflows-refresh-button',
     closeButton: 'sidebar-close-button',
     modeToggle: 'mode-toggle',
-    tabButton: (tabId: string) => `${tabId}-tab-button`
+    tabButton: (tabId: string) => `${tabId}-tab-button`,
   },
   tree: {
     itemPreview: 'tree-item-preview',
-    leafCount: 'tree-leaf-count'
+    leafCount: 'tree-leaf-count',
   },
   canvas: {
     main: 'graph-canvas',
@@ -45,7 +45,7 @@ export const TestIds = {
     zoomInAction: 'zoom-in-action',
     zoomOutAction: 'zoom-out-action',
     zoomToFitAction: 'zoom-to-fit-action',
-    zoomPercentageInput: 'zoom-percentage-input'
+    zoomPercentageInput: 'zoom-percentage-input',
   },
   dialogs: {
     creditsLockedNotice: 'credits-locked-notice',
@@ -104,13 +104,13 @@ export const TestIds = {
     openSharedWorkflowCancel: 'open-shared-workflow-cancel',
     openSharedWorkflowOpenWithoutImporting:
       'open-shared-workflow-open-without-importing',
-    openSharedWorkflowConfirm: 'open-shared-workflow-confirm'
+    openSharedWorkflowConfirm: 'open-shared-workflow-confirm',
   },
   keybindings: {
-    presetMenu: 'keybinding-preset-menu'
+    presetMenu: 'keybinding-preset-menu',
   },
   nodeTemplates: {
-    manageDialog: 'manage-node-templates-dialog'
+    manageDialog: 'manage-node-templates-dialog',
   },
   topbar: {
     queueButton: 'queue-button',
@@ -136,16 +136,16 @@ export const TestIds = {
     freeTierQuota: 'free-tier-quota',
     freeTierMaxDuration: 'free-tier-max-duration',
     queueInlineProgress: 'queue-inline-progress',
-    queueInlineProgressNodeFill: 'queue-inline-progress-node-fill'
+    queueInlineProgressNodeFill: 'queue-inline-progress-node-fill',
   },
   partnerNodes: {
     signInToRunButton: 'partner-sign-in-to-run-button',
     runGateCaption: 'partner-run-gate-caption',
     educationCard: 'partner-nodes-education-card',
-    educationCardDismiss: 'partner-nodes-education-dismiss'
+    educationCardDismiss: 'partner-nodes-education-dismiss',
   },
   nodeLibrary: {
-    bookmarksSection: 'node-library-bookmarks-section'
+    bookmarksSection: 'node-library-bookmarks-section',
   },
   propertiesPanel: {
     root: 'properties-panel',
@@ -154,15 +154,15 @@ export const TestIds = {
     selectionContextStrip: 'selection-context-strip',
     errorsSummaryHero: 'errors-summary-hero',
     errorsSummaryFilters: 'errors-summary-filters',
-    blockedLastRunIndicator: 'blocked-last-run-indicator'
+    blockedLastRunIndicator: 'blocked-last-run-indicator',
   },
   assets: {
     browserModal: 'asset-browser-modal',
     card: 'asset-card',
-    videoPreview: 'media-asset-video'
+    videoPreview: 'media-asset-video',
   },
   toast: {
-    panel: 'toast-panel'
+    panel: 'toast-panel',
   },
   subgraphEditor: {
     hiddenSection: 'subgraph-editor-hidden-section',
@@ -174,7 +174,7 @@ export const TestIds = {
     widgetActionsMenuButton: 'widget-actions-menu-button',
     widgetItem: 'subgraph-widget-item',
     widgetLabel: 'subgraph-widget-label',
-    widgetToggle: 'subgraph-widget-toggle'
+    widgetToggle: 'subgraph-widget-toggle',
   },
   subgraphIo: {
     inputPanel: 'subgraph-input-values',
@@ -182,7 +182,7 @@ export const TestIds = {
     inputPort: 'subgraph-input-port',
     outputPort: 'subgraph-output-port',
     addInput: 'subgraph-add-input',
-    addOutput: 'subgraph-add-output'
+    addOutput: 'subgraph-add-output',
   },
   node: {
     titleInput: 'node-title-input',
@@ -191,24 +191,24 @@ export const TestIds = {
     mainImage: 'main-image',
     slotConnectionDot: 'slot-connection-dot',
     imageGrid: 'image-grid',
-    progressFill: 'node-progress-fill'
+    progressFill: 'node-progress-fill',
   },
   selectionResize: {
     handle: 'selection-resize-handle',
-    mark: 'selection-resize-handle-mark'
+    mark: 'selection-resize-handle-mark',
   },
   selectionToolbox: {
     root: 'selection-toolbox',
     colorPickerCurrentColor: 'color-picker-current-color',
     colorBlue: 'blue',
-    colorRed: 'red'
+    colorRed: 'red',
   },
   helpCenter: {
     button: 'help-center-button',
     popup: 'help-center-popup',
     backdrop: 'help-center-backdrop',
     menuItem: (key: string) => `help-menu-item-${key}`,
-    releaseItem: (version: string) => `help-release-item-${version}`
+    releaseItem: (version: string) => `help-release-item-${version}`,
   },
   widgets: {
     container: 'node-widgets',
@@ -224,7 +224,7 @@ export const TestIds = {
     valueControl: 'value-control',
     subgraphEnterButton: 'subgraph-enter-button',
     selectDefaultSearchInput: 'widget-select-default-search-input',
-    selectDefaultViewport: 'widget-select-default-viewport'
+    selectDefaultViewport: 'widget-select-default-viewport',
   },
   linear: {
     centerPanel: 'linear-center-panel',
@@ -235,7 +235,7 @@ export const TestIds = {
     runButton: 'linear-run-button',
     validationWarning: 'linear-validation-warning',
     viewErrorsInGraph: 'linear-view-errors',
-    widgetContainer: 'linear-widgets'
+    widgetContainer: 'linear-widgets',
   },
   builder: {
     footerNav: 'builder-footer-nav',
@@ -255,7 +255,7 @@ export const TestIds = {
     connectOutputSwitch: 'builder-connect-output-switch',
     emptyWorkflowDialog: 'builder-empty-workflow-dialog',
     emptyWorkflowBack: 'builder-empty-workflow-back',
-    emptyWorkflowLoadTemplate: 'builder-empty-workflow-load-template'
+    emptyWorkflowLoadTemplate: 'builder-empty-workflow-load-template',
   },
   outputHistory: {
     outputs: 'linear-outputs',
@@ -273,7 +273,7 @@ export const TestIds = {
     headerProgressBar: 'linear-header-progress-bar',
     itemProgressBar: 'linear-item-progress-bar',
     progressOverall: 'linear-progress-overall',
-    progressNode: 'linear-progress-node'
+    progressNode: 'linear-progress-node',
   },
   appMode: {
     widgetItem: 'app-mode-widget-item',
@@ -288,7 +288,7 @@ export const TestIds = {
     arrangeSwitchToOutputs: 'linear-arrange-switch-to-outputs',
     vueNodeSwitchPopup: 'linear-vue-node-switch-popup',
     vueNodeSwitchDismiss: 'linear-vue-node-switch-dismiss',
-    vueNodeSwitchDontShowAgain: 'linear-vue-node-switch-dont-show-again'
+    vueNodeSwitchDontShowAgain: 'linear-vue-node-switch-dont-show-again',
   },
   breadcrumb: {
     subgraph: 'subgraph-breadcrumb',
@@ -297,10 +297,10 @@ export const TestIds = {
     blueprintTag: 'subgraph-breadcrumb-blueprint-tag',
     missingNodesIcon: 'subgraph-breadcrumb-missing-nodes-icon',
     renameInput: 'subgraph-breadcrumb-rename-input',
-    menu: (key: string) => `subgraph-breadcrumb-menu-${key}`
+    menu: (key: string) => `subgraph-breadcrumb-menu-${key}`,
   },
   workflowActions: {
-    viewModeToggle: 'view-mode-toggle'
+    viewModeToggle: 'view-mode-toggle',
   },
   newTabStart: {
     root: 'new-tab-start',
@@ -308,17 +308,17 @@ export const TestIds = {
     search: 'new-tab-start-search',
     results: 'new-tab-start-results',
     emptyWorkflow: 'new-tab-start-empty-workflow',
-    recentList: 'new-tab-start-recent-list'
+    recentList: 'new-tab-start-recent-list',
   },
   templates: {
     content: 'template-workflows-content',
     detail: 'template-workflow-detail',
-    workflowCard: (id: string) => `template-workflow-${id}`
+    workflowCard: (id: string) => `template-workflow-${id}`,
   },
   user: {
     currentUserButton: 'current-user-button',
     currentUserIndicator: 'current-user-indicator',
-    currentUserPopover: 'current-user-popover'
+    currentUserPopover: 'current-user-popover',
   },
   queue: {
     jobHistorySidebar: 'job-history-sidebar',
@@ -327,11 +327,11 @@ export const TestIds = {
     overlayToggle: 'queue-overlay-toggle',
     jobDetailsPopover: 'queue-job-details-popover',
     jobAssetsList: 'job-assets-list',
-    notificationBanner: 'queue-notification-banner'
+    notificationBanner: 'queue-notification-banner',
   },
   errors: {
     imageLoadError: 'error-loading-image',
-    videoLoadError: 'error-loading-video'
+    videoLoadError: 'error-loading-video',
   },
   publish: {
     dialog: 'publish-dialog',
@@ -343,25 +343,25 @@ export const TestIds = {
     nav: 'publish-nav',
     gateFlow: 'publish-gate-flow',
     nameInput: 'publish-name-input',
-    tagsInput: 'publish-tags-input'
+    tagsInput: 'publish-tags-input',
   },
   loading: {
-    overlay: 'loading-overlay'
+    overlay: 'loading-overlay',
   },
   load3d: {
     categoryMenu: 'load3d-category-menu',
     gizmoModeMenu: 'gizmo-mode-menu',
-    recordingDuration: 'load3d-recording-duration'
+    recordingDuration: 'load3d-recording-duration',
   },
   load3dViewer: {
-    sidebar: 'load3d-viewer-sidebar'
+    sidebar: 'load3d-viewer-sidebar',
   },
   terminal: {
     root: 'terminal-root',
     host: 'terminal-host',
     copyButton: 'terminal-copy-button',
     errorMessage: 'terminal-error-message',
-    loadingSpinner: 'terminal-loading-spinner'
+    loadingSpinner: 'terminal-loading-spinner',
   },
   imageCompare: {
     viewport: 'image-compare-viewport',
@@ -371,7 +371,7 @@ export const TestIds = {
     afterBatch: 'after-batch',
     batchCounter: 'batch-counter',
     batchNext: 'batch-next',
-    batchPrev: 'batch-prev'
+    batchPrev: 'batch-prev',
   },
   searchBoxV2: {
     resultItem: 'result-item',
@@ -386,6 +386,6 @@ export const TestIds = {
     filterChipsScroll: 'filter-chips-scroll',
     category: (id: string) => `category-${id}`,
     rootCategory: (id: string) => `search-category-${id}`,
-    typeFilter: (key: 'input' | 'output') => `search-filter-${key}`
-  }
+    typeFilter: (key: 'input' | 'output') => `search-filter-${key}`,
+  },
 } as const

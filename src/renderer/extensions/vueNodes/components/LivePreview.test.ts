@@ -15,15 +15,15 @@ const i18n = createI18n({
         liveSamplingPreview: 'Live sampling preview',
         imageFailedToLoad: 'Image failed to load',
         errorLoadingImage: 'Error loading image',
-        calculatingDimensions: 'Calculating dimensions'
-      }
-    }
-  }
+        calculatingDimensions: 'Calculating dimensions',
+      },
+    },
+  },
 })
 
 describe('LivePreview', () => {
   const defaultProps = {
-    imageUrl: '/api/view?filename=test_sample.png&type=temp'
+    imageUrl: '/api/view?filename=test_sample.png&type=temp',
   }
 
   function renderLivePreview(props = {}) {
@@ -32,9 +32,9 @@ describe('LivePreview', () => {
       global: {
         plugins: [getActivePinia()!, i18n],
         stubs: {
-          'i-lucide:image-off': true
-        }
-      }
+          'i-lucide:image-off': true,
+        },
+      },
     })
   }
 
@@ -63,7 +63,7 @@ describe('LivePreview', () => {
 
     expect(screen.getByRole('img')).toHaveAttribute(
       'alt',
-      'Live sampling preview'
+      'Live sampling preview',
     )
   })
 
@@ -73,11 +73,11 @@ describe('LivePreview', () => {
 
     Object.defineProperty(img, 'naturalWidth', {
       writable: false,
-      value: 512
+      value: 512,
     })
     Object.defineProperty(img, 'naturalHeight', {
       writable: false,
-      value: 512
+      value: 512,
     })
 
     await fireEvent.load(img)

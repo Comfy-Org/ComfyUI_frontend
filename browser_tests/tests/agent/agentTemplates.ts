@@ -7,7 +7,7 @@ import { TestIds } from '@e2e/fixtures/selectors'
 import { zComfyNode } from '@comfyorg/graph-model/workflowSchema'
 
 const zTemplateRootNodes = z.object({
-  nodes: z.array(zComfyNode.pick({ id: true, type: true })).min(1)
+  nodes: z.array(zComfyNode.pick({ id: true, type: true })).min(1),
 })
 
 interface OpenedTemplate {
@@ -26,10 +26,10 @@ export class AgentTemplates extends ComfyTemplates {
   }
 
   async clickFirstTemplate(
-    holdResponseUntil?: Promise<void>
+    holdResponseUntil?: Promise<void>,
   ): Promise<ClickedTemplate> {
     await this.page.evaluate(() =>
-      window.app!.extensionManager.command.execute('Comfy.BrowseTemplates')
+      window.app!.extensionManager.command.execute('Comfy.BrowseTemplates'),
     )
     await expect(this.content).toBeVisible()
     const first = this.allTemplateCards.first()
@@ -47,13 +47,13 @@ export class AgentTemplates extends ComfyTemplates {
         async (route) => {
           await holdResponseUntil
           await route.fallback()
-        }
+        },
       )
     const requested = this.page.waitForRequest((request) =>
-      isTemplateFile(request.url())
+      isTemplateFile(request.url()),
     )
     const fetched = this.page.waitForResponse((response) =>
-      isTemplateFile(response.url())
+      isTemplateFile(response.url()),
     )
     await this.content.getByTestId(testId).click()
     await requested
@@ -88,8 +88,8 @@ export class AgentTemplates extends ComfyTemplates {
     await expect
       .poll(() =>
         this.page.evaluate(() =>
-          window.app!.graph.nodes.map(({ id, type }) => `${id}:${type}`).sort()
-        )
+          window.app!.graph.nodes.map(({ id, type }) => `${id}:${type}`).sort(),
+        ),
       )
       .toEqual(rootNodes)
   }

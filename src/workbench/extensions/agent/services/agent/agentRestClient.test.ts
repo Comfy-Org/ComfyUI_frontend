@@ -1,6 +1,6 @@
 import type {
   AgentThreadListResponse,
-  PaginationInfo
+  PaginationInfo,
 } from '@comfyorg/ingest-types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -15,7 +15,7 @@ import { describeAgentRequestFailure } from './agentRequestFailure'
 
 import type {
   AgentThreadSummary,
-  CloudWorkflowEntry
+  CloudWorkflowEntry,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 vi.mock(import('@/scripts/api'))
@@ -27,18 +27,18 @@ import {
   AgentResponseUnreadableError,
   createAgentRestClient,
   isCredentialNotOwnerRefusal,
-  isLoopbackOnlyRefusal
+  isLoopbackOnlyRefusal,
 } from './agentRestClient'
 import type { AgentRestClient } from './agentRestClient'
 
 function jsonResponse(
   status: number,
   body: unknown,
-  headers?: Record<string, string>
+  headers?: Record<string, string>,
 ): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json', ...headers }
+    headers: { 'Content-Type': 'application/json', ...headers },
   })
 }
 
@@ -49,7 +49,7 @@ function respond(response: Response) {
 function respondWithAuthScheme(
   response: Response,
   scheme: AuthScheme,
-  credential?: AuthCredential
+  credential?: AuthCredential,
 ) {
   vi.mocked(api.fetchApi).mockImplementationOnce(async (_route, init) => {
     init?.onAuthScheme?.(scheme)
@@ -80,7 +80,7 @@ function agentApiDiagnostics(requestPath: string, requestStatus: number) {
   return {
     request_path: requestPath,
     request_status: requestStatus,
-    request_error: 'AgentApiError'
+    request_error: 'AgentApiError',
   }
 }
 
@@ -89,7 +89,7 @@ function agentApiFingerprint(requestPath: string) {
     'agent-request-failure',
     'agent_api_auth_rejected',
     requestPath,
-    'AgentApiError'
+    'AgentApiError',
   ]
 }
 
@@ -100,14 +100,14 @@ function contentType(init: RequestInit): string | undefined {
 const makeClient = createAgentRestClient
 
 async function retryAfterSeconds(
-  header: string | null
+  header: string | null,
 ): Promise<number | undefined> {
   respond(
     jsonResponse(
       503,
       { error: 'unavailable' },
-      header === null ? undefined : { 'Retry-After': header }
-    )
+      header === null ? undefined : { 'Retry-After': header },
+    ),
   )
 
   try {
@@ -122,7 +122,7 @@ async function retryAfterSeconds(
 const turnAccepted = {
   message_id: 'm1',
   thread_id: 't1',
-  workflow_id: 'w1'
+  workflow_id: 'w1',
 }
 
 // `mockReset` does not touch plain fields, so a socket id set by one test would
@@ -151,12 +151,12 @@ describe('agentRestClient route + method', () => {
   it.for<
     [
       string,
-      Parameters<AgentRestClient['postMessage']>[1]['workflowReferences']
+      Parameters<AgentRestClient['postMessage']>[1]['workflowReferences'],
     ]
   >([
     ['omitted references', undefined],
     ['an empty reference list', []],
-    ['one reference', [{ workflow_id: 'ref', name: 'Reference' }]]
+    ['one reference', [{ workflow_id: 'ref', name: 'Reference' }]],
   ])(
     'serializes explicit workflow references independently of open tabs: %s',
     async ([, workflowReferences]) => {
@@ -165,7 +165,7 @@ describe('agentRestClient route + method', () => {
         content: 'compare',
         workflowId: 'target',
         tabs: { open_tabs: [{ workflow_id: 'ordinary', name: 'Ordinary' }] },
-        workflowReferences
+        workflowReferences,
       }
       await makeClient().postMessage('new', input)
       const body = JSON.parse(lastCall().init.body as string)
@@ -174,7 +174,7 @@ describe('agentRestClient route + method', () => {
       if (workflowReferences === undefined)
         expect(body).not.toHaveProperty('workflow_references')
       else expect(body.workflow_references).toEqual(workflowReferences)
-    }
+    },
   )
 
   it('getMessages GETs the thread messages path', async () => {
@@ -202,7 +202,7 @@ describe('agentRestClient route + method', () => {
     await expect(client.getRunMode()).resolves.toEqual(preference)
     expect(lastCall()).toMatchObject({
       route: '/agent/run-mode',
-      init: { method: 'GET' }
+      init: { method: 'GET' },
     })
 
     respond(jsonResponse(200, preference))
@@ -218,7 +218,7 @@ describe('agentRestClient route + method', () => {
     respond(jsonResponse(200, preference))
 
     await expect(createAgentRestClient().getRunMode()).resolves.toEqual(
-      preference
+      preference,
     )
   })
 
@@ -240,16 +240,16 @@ describe('agentRestClient route + method', () => {
           id: 'default',
           kind: 'option',
           label: 'Default',
-          send: { model_id: 'opus-5-5-v1', option_id: 'default' }
+          send: { model_id: 'opus-5-5-v1', option_id: 'default' },
         },
         {
           id: 'fast',
           kind: 'option',
           label: 'Fast',
-          send: { model_id: 'deepseek-v4.1-flash-v1', option_id: 'fast' }
-        }
+          send: { model_id: 'deepseek-v4.1-flash-v1', option_id: 'fast' },
+        },
       ],
-      unknown_server_field: true
+      unknown_server_field: true,
     }
     const client = createAgentRestClient()
 
@@ -258,29 +258,29 @@ describe('agentRestClient route + method', () => {
       ok: true,
       value: {
         enabled: true,
-        default_selection: 'default'
-      }
+        default_selection: 'default',
+      },
     })
     expect(lastCall()).toMatchObject({
       route: '/agent/features',
-      init: { method: 'GET' }
+      init: { method: 'GET' },
     })
 
     respond(jsonResponse(200, features))
     await client.getModelFeatures({ threadId: 't1/x' })
     expect(lastCall()).toMatchObject({
       route: '/agent/features?thread_id=t1%2Fx',
-      init: { method: 'GET' }
+      init: { method: 'GET' },
     })
 
     const sendPayload = {
       model_id: 'deepseek-v4.1-flash-v1',
-      option_id: 'fast'
+      option_id: 'fast',
     }
     respond(jsonResponse(200, { selection: 'fast' }))
     await expect(client.putModelPreference(sendPayload)).resolves.toEqual({
       ok: true,
-      value: { selection: 'fast' }
+      value: { selection: 'fast' },
     })
     expect(lastCall().route).toBe('/agent/model-preference')
     expect(lastCall().init.method).toBe('PUT')
@@ -288,7 +288,7 @@ describe('agentRestClient route + method', () => {
 
     respond(jsonResponse(200, { selection: 'fast' }))
     await expect(
-      client.putThreadModelSelection('t1/x', sendPayload)
+      client.putThreadModelSelection('t1/x', sendPayload),
     ).resolves.toEqual({ ok: true, value: { selection: 'fast' } })
     expect(lastCall().route).toBe('/agent/threads/t1%2Fx/model-selection')
     expect(lastCall().init.method).toBe('PUT')
@@ -297,57 +297,57 @@ describe('agentRestClient route + method', () => {
     respond(jsonResponse(503, { error: 'unavailable' }))
     await expect(client.getModelFeatures()).resolves.toMatchObject({
       ok: false,
-      cause: expect.objectContaining({ status: 503 })
+      cause: expect.objectContaining({ status: 503 }),
     })
 
     const broken503 = new Response(null, {
       status: 503,
-      headers: { 'Retry-After': '12' }
+      headers: { 'Retry-After': '12' },
     })
     vi.spyOn(broken503, 'text').mockRejectedValueOnce(
-      new TypeError('stream interrupted')
+      new TypeError('stream interrupted'),
     )
     respond(broken503)
     await expect(client.getModelFeatures()).resolves.toMatchObject({
       ok: false,
-      cause: expect.objectContaining({ status: 503, retryAfterSeconds: 12 })
+      cause: expect.objectContaining({ status: 503, retryAfterSeconds: 12 }),
     })
 
     respond(
       jsonResponse(422, {
         code: 'model_unavailable',
-        error: 'model not available'
-      })
+        error: 'model not available',
+      }),
     )
     await expect(client.putModelPreference(sendPayload)).resolves.toMatchObject(
       {
         ok: false,
-        cause: expect.objectContaining({ status: 422 })
-      }
+        cause: expect.objectContaining({ status: 422 }),
+      },
     )
 
     respond(jsonResponse(404, { error: 'not found' }))
     await expect(
-      client.putThreadModelSelection('t1', sendPayload)
+      client.putThreadModelSelection('t1', sendPayload),
     ).resolves.toMatchObject({
       ok: false,
-      cause: expect.objectContaining({ status: 404 })
+      cause: expect.objectContaining({ status: 404 }),
     })
 
     const callsBeforeInvalid = vi.mocked(api.fetchApi).mock.calls.length
     await expect(
-      client.putModelPreference({ model_id: '' })
+      client.putModelPreference({ model_id: '' }),
     ).resolves.toMatchObject({
       ok: false,
-      cause: expect.objectContaining({ name: 'ZodError' })
+      cause: expect.objectContaining({ name: 'ZodError' }),
     })
     await expect(
       client.putThreadModelSelection('t1', {
-        model_id: ''
-      })
+        model_id: '',
+      }),
     ).resolves.toMatchObject({
       ok: false,
-      cause: expect.objectContaining({ name: 'ZodError' })
+      cause: expect.objectContaining({ name: 'ZodError' }),
     })
     expect(vi.mocked(api.fetchApi).mock.calls.length).toBe(callsBeforeInvalid)
   })
@@ -358,7 +358,7 @@ describe('agentRestClient route + method', () => {
     respond(jsonResponse(200, { enabled: false, future_flag: 'v2' }))
     await expect(client.getModelFeatures()).resolves.toMatchObject({
       ok: true,
-      value: { enabled: false }
+      value: { enabled: false },
     })
 
     respond(
@@ -368,7 +368,7 @@ describe('agentRestClient route + method', () => {
         selected: {
           selection: 'default',
           source: 'workspace_default',
-          extra_selected: true
+          extra_selected: true,
         },
         selections: [
           {
@@ -376,11 +376,11 @@ describe('agentRestClient route + method', () => {
             label: 'Default',
             cost_tier: 4,
             extra_selection: 'ignored',
-            send: { model_id: 'opus-5-5-v1' }
-          }
+            send: { model_id: 'opus-5-5-v1' },
+          },
         ],
-        unknown_root: { nested: true }
-      })
+        unknown_root: { nested: true },
+      }),
     )
     await expect(client.getModelFeatures()).resolves.toMatchObject({
       ok: true,
@@ -392,18 +392,18 @@ describe('agentRestClient route + method', () => {
             id: 'default',
             label: 'Default',
             cost_tier: 4,
-            send: { model_id: 'opus-5-5-v1' }
-          }
-        ]
-      }
+            send: { model_id: 'opus-5-5-v1' },
+          },
+        ],
+      },
     })
 
     respond(jsonResponse(200, { selection: 'default' }))
     await expect(
-      client.putModelPreference({ model_id: 'opus-5-5-v1' })
+      client.putModelPreference({ model_id: 'opus-5-5-v1' }),
     ).resolves.toEqual({
       ok: true,
-      value: { selection: 'default' }
+      value: { selection: 'default' },
     })
   })
 
@@ -431,29 +431,29 @@ describe('agentRestClient route + method', () => {
     respond(jsonResponse(202, { status: 'answered' }))
     await makeClient().answerAsk('t7', 'ask-1', {
       selected: ['a'],
-      other_text: 'something else'
+      other_text: 'something else',
     })
 
     expect(JSON.parse(String(lastCall().init.body))).toEqual({
       selected: ['a'],
-      other_text: 'something else'
+      other_text: 'something else',
     })
   })
 
   it.for([
     {
       name: 'a status-only 202 from an older backend',
-      body: { status: 'answered' }
+      body: { status: 'answered' },
     },
     {
       name: 'a 202 that reports the committed answer',
-      body: { status: 'answered', selected: ['run'] }
-    }
+      body: { status: 'answered', selected: ['run'] },
+    },
   ])('answerAsk accepts $name', async ({ body }) => {
     respond(jsonResponse(202, body))
 
     await expect(
-      makeClient().answerAsk('t7', 'ask-1', { selected: ['run'] })
+      makeClient().answerAsk('t7', 'ask-1', { selected: ['run'] }),
     ).resolves.toEqual(body)
   })
 
@@ -462,7 +462,7 @@ describe('agentRestClient route + method', () => {
       offset: number,
       data: CloudWorkflowEntry[],
       hasMore: boolean,
-      nextCursor?: string
+      nextCursor?: string,
     ) =>
       jsonResponse(200, {
         data,
@@ -471,8 +471,8 @@ describe('agentRestClient route + method', () => {
           limit: 100,
           total: data.length,
           has_more: hasMore,
-          next_cursor: nextCursor
-        }
+          next_cursor: nextCursor,
+        },
       })
     respond(page(0, [{ id: 'wf-1', name: 'one' }], true, 'next page'))
     respond(page(1, [{ id: 'wf-2', name: 'two' }], false))
@@ -480,10 +480,10 @@ describe('agentRestClient route + method', () => {
     const listing = await makeClient().listCloudWorkflows()
 
     expect(vi.mocked(api.fetchApi).mock.calls[0][0]).toBe(
-      '/workflows?limit=100'
+      '/workflows?limit=100',
     )
     expect(vi.mocked(api.fetchApi).mock.calls[1][0]).toBe(
-      '/workflows?limit=100&after=next%20page'
+      '/workflows?limit=100&after=next%20page',
     )
     expect(listing.entries.map((w) => w.id)).toEqual(['wf-1', 'wf-2'])
     // The walk reached a page that said so, which is the only thing that lets a
@@ -491,16 +491,37 @@ describe('agentRestClient route + method', () => {
     expect(listing.complete).toBe(true)
   })
 
+  it('listCloudWorkflows narrows the listing to a name when given one', async () => {
+    respond(
+      jsonResponse(200, {
+        data: [{ id: 'wf-1', name: 'Portrait & Co' }],
+        pagination: { offset: 0, limit: 100, total: 1, has_more: false },
+      }),
+    )
+
+    const listing = await makeClient().listCloudWorkflows({
+      name: 'Portrait & Co',
+    })
+
+    expect(vi.mocked(api.fetchApi).mock.calls[0][0]).toBe(
+      '/workflows?name=Portrait%20%26%20Co&limit=100',
+    )
+    expect(listing).toEqual({
+      entries: [{ id: 'wf-1', name: 'Portrait & Co' }],
+      complete: true,
+    })
+  })
+
   describe('listCloudWorkflows offset paging (Cloud sends no cursor)', () => {
     const offsetPage = (
       offset: number,
       ids: string[],
       hasMore: boolean,
-      total = 3
+      total = 3,
     ) =>
       jsonResponse(200, {
         data: ids.map((id) => ({ id, name: id })),
-        pagination: { offset, limit: 100, total, has_more: hasMore }
+        pagination: { offset, limit: 100, total, has_more: hasMore },
       })
 
     it('re-reads the last row of each page so a shift cannot go unseen', async () => {
@@ -510,12 +531,12 @@ describe('agentRestClient route + method', () => {
       const listing = await makeClient().listCloudWorkflows()
 
       expect(
-        vi.mocked(api.fetchApi).mock.calls.map(([route]) => route)
+        vi.mocked(api.fetchApi).mock.calls.map(([route]) => route),
       ).toEqual(['/workflows?limit=100', '/workflows?limit=100&offset=1'])
       expect(listing.entries.map(({ id }) => id)).toEqual([
         'wf-1',
         'wf-2',
-        'wf-3'
+        'wf-3',
       ])
       expect(listing.complete).toBe(true)
     })
@@ -527,26 +548,26 @@ describe('agentRestClient route + method', () => {
     it.for([
       {
         name: 'a row deleted before the boundary',
-        next: offsetPage(1, ['wf-3'], false, 2)
+        next: offsetPage(1, ['wf-3'], false, 2),
       },
       {
         name: 'a row deleted with the total unchanged',
-        next: offsetPage(1, ['wf-3', 'wf-4'], false)
+        next: offsetPage(1, ['wf-3', 'wf-4'], false),
       },
       {
         name: 'a row inserted before the boundary',
-        next: offsetPage(1, ['wf-1', 'wf-2', 'wf-3'], false, 4)
+        next: offsetPage(1, ['wf-1', 'wf-2', 'wf-3'], false, 4),
       },
       {
         name: 'a changed total',
-        next: offsetPage(1, ['wf-2', 'wf-3'], false, 4)
+        next: offsetPage(1, ['wf-2', 'wf-3'], false, 4),
       },
       {
         name: 'a repeated row',
-        next: offsetPage(1, ['wf-2', 'wf-1', 'wf-3'], false)
+        next: offsetPage(1, ['wf-2', 'wf-1', 'wf-3'], false),
       },
       { name: 'a page with no new rows', next: offsetPage(1, ['wf-2'], true) },
-      { name: 'an empty page', next: offsetPage(1, [], true) }
+      { name: 'an empty page', next: offsetPage(1, [], true) },
     ])('reports $name as incomplete', async ({ next }) => {
       respond(offsetPage(0, ['wf-1', 'wf-2'], true))
       respond(next)
@@ -570,7 +591,7 @@ describe('agentRestClient route + method', () => {
             if (!signal) return
             signals.set(route, signal)
             signal.addEventListener('abort', () => reject(signal.reason))
-          })
+          }),
       )
       return {
         signalFor: (offset: number) =>
@@ -583,7 +604,7 @@ describe('agentRestClient route + method', () => {
               : `/workflows?limit=100&offset=${offset}`
           await vi.waitFor(() => expect(held.has(route)).toBe(true))
           held.get(route)!(response)
-        }
+        },
       }
     }
     const pageAt = (offset: number, total: number) =>
@@ -591,7 +612,7 @@ describe('agentRestClient route + method', () => {
         offset,
         [0, 1, 2].map((i) => `wf-${offset + i}`),
         offset + 3 < total,
-        total
+        total,
       )
 
     it('requests four later pages at a time and lists them in order', async () => {
@@ -606,7 +627,7 @@ describe('agentRestClient route + method', () => {
 
       const { entries, complete } = await listing
       expect(entries.map(({ id }) => id)).toEqual(
-        Array.from({ length: 13 }, (_, i) => `wf-${i}`)
+        Array.from({ length: 13 }, (_, i) => `wf-${i}`),
       )
       expect(complete).toBe(true)
       expect(pages.requested()).toHaveLength(6)
@@ -642,8 +663,8 @@ describe('agentRestClient route + method', () => {
             offset,
             [`wf-${offset}`, `wf-${offset + 1}`],
             offset < 11,
-            13
-          )
+            13,
+          ),
         )
 
       await expect(listing).resolves.toMatchObject({ complete: true })
@@ -656,14 +677,14 @@ describe('agentRestClient route + method', () => {
     it('never reads ahead past the page limit after replanning', async () => {
       vi.mocked(api.fetchApi).mockImplementation(async (route) => {
         const offset = Number(
-          new URL(route, 'http://test').searchParams.get('offset') ?? 0
+          new URL(route, 'http://test').searchParams.get('offset') ?? 0,
         )
         const length = offset < 98 ? 3 : 2
         return offsetPage(
           offset,
           Array.from({ length }, (_, i) => `wf-${offset + i}`),
           true,
-          1_000_000
+          1_000_000,
         )
       })
 
@@ -674,7 +695,7 @@ describe('agentRestClient route + method', () => {
       const offsets = vi
         .mocked(api.fetchApi)
         .mock.calls.map(([route]) =>
-          Number(new URL(route, 'http://test').searchParams.get('offset') ?? 0)
+          Number(new URL(route, 'http://test').searchParams.get('offset') ?? 0),
         )
       expect(Math.max(...offsets)).toBe(148)
     })
@@ -691,14 +712,14 @@ describe('agentRestClient route + method', () => {
           2,
           [2, 3, 4, 5, 6].map((i) => `wf-${i}`),
           true,
-          13
-        )
+          13,
+        ),
       )
 
       await vi.waitFor(() => expect(pages.signalFor(4).aborted).toBe(true))
       expect(pages.signalFor(6).aborted).toBe(false)
       await vi.waitFor(() =>
-        expect(pages.requested()).toContain('/workflows?limit=100&offset=10')
+        expect(pages.requested()).toContain('/workflows?limit=100&offset=10'),
       )
       for (const offset of [6, 8, 10])
         await pages.answer(offset, pageAt(offset, 13))
@@ -718,12 +739,12 @@ describe('agentRestClient route + method', () => {
           3,
           [3, 4, 5, 6].map((i) => `wf-${i}`),
           true,
-          13
-        )
+          13,
+        ),
       )
 
       await vi.waitFor(() =>
-        expect(pages.requested()).toContain('/workflows?limit=100&offset=7')
+        expect(pages.requested()).toContain('/workflows?limit=100&offset=7'),
       )
       expect(pages.requested()).not.toContain('/workflows?limit=100&offset=5')
       for (const offset of [6, 8, 10])
@@ -748,7 +769,7 @@ describe('agentRestClient route + method', () => {
       const pages = holdPages()
       const controller = new AbortController()
       const listing = makeClient().listCloudWorkflows({
-        signal: controller.signal
+        signal: controller.signal,
       })
 
       await pages.answer(0, pageAt(0, 13))
@@ -770,7 +791,7 @@ describe('agentRestClient route + method', () => {
 
       const { entries, complete } = await listing
       expect(entries.map(({ id }) => id)).toEqual(
-        Array.from({ length: 5 }, (_, i) => `wf-${i}`)
+        Array.from({ length: 5 }, (_, i) => `wf-${i}`),
       )
       expect(complete).toBe(false)
     })
@@ -778,13 +799,13 @@ describe('agentRestClient route + method', () => {
     it('stops an endless walk at the page limit', async () => {
       vi.mocked(api.fetchApi).mockImplementation(async (route) => {
         const offset = Number(
-          new URL(route, 'http://test').searchParams.get('offset') ?? 0
+          new URL(route, 'http://test').searchParams.get('offset') ?? 0,
         )
         return offsetPage(
           offset,
           [`wf-${offset}`, `wf-${offset + 1}`],
           true,
-          1_000_000
+          1_000_000,
         )
       })
 
@@ -802,7 +823,7 @@ describe('agentRestClient route + method', () => {
       })
 
       await expect(
-        makeClient().listCloudWorkflows({ signal: controller.signal })
+        makeClient().listCloudWorkflows({ signal: controller.signal }),
       ).rejects.toBeDefined()
       expect(api.fetchApi).toHaveBeenCalledTimes(1)
     })
@@ -810,12 +831,12 @@ describe('agentRestClient route + method', () => {
     it.for([
       {
         name: 'a network failure',
-        cause: () => new TypeError('Failed to fetch')
+        cause: () => new TypeError('Failed to fetch'),
       },
       {
         name: 'a server error',
-        cause: () => jsonResponse(503, { message: 'unavailable' })
-      }
+        cause: () => jsonResponse(503, { message: 'unavailable' }),
+      },
     ])(
       'keeps the pages already read when a later page hits $name',
       async ({ cause }) => {
@@ -830,9 +851,9 @@ describe('agentRestClient route + method', () => {
         expect(listing.complete).toBe(false)
         expect(reportError).toHaveBeenCalledWith(expect.anything(), {
           surface: 'agent',
-          errorType: 'agent_cloud_workflow_later_page_failed'
+          errorType: 'agent_cloud_workflow_later_page_failed',
         })
-      }
+      },
     )
 
     // An expired token or a malformed page is not a partial success: the
@@ -842,8 +863,8 @@ describe('agentRestClient route + method', () => {
       { name: 'a rate limit', response: () => jsonResponse(429, {}) },
       {
         name: 'an unreadable page',
-        response: () => jsonResponse(200, { data: 'not a list' })
-      }
+        response: () => jsonResponse(200, { data: 'not a list' }),
+      },
     ])(
       'fails the listing when a later page hits $name',
       async ({ response }) => {
@@ -853,9 +874,9 @@ describe('agentRestClient route + method', () => {
         await expect(makeClient().listCloudWorkflows()).rejects.toBeDefined()
         expect(reportError).not.toHaveBeenCalledWith(expect.anything(), {
           surface: 'agent',
-          errorType: 'agent_cloud_workflow_later_page_failed'
+          errorType: 'agent_cloud_workflow_later_page_failed',
         })
-      }
+      },
     )
   })
 
@@ -869,9 +890,9 @@ describe('agentRestClient route + method', () => {
             limit: 100,
             total: 0,
             has_more: true,
-            next_cursor: cursor
-          }
-        })
+            next_cursor: cursor,
+          },
+        }),
       )
     }
     const listing = await makeClient().listCloudWorkflows()
@@ -888,9 +909,9 @@ describe('agentRestClient route + method', () => {
           limit: 100,
           total: 2,
           has_more: true,
-          next_cursor: 'page-2'
-        }
-      })
+          next_cursor: 'page-2',
+        },
+      }),
     )
     const cause = new TypeError('Failed to fetch')
     vi.mocked(api.fetchApi).mockRejectedValueOnce(cause)
@@ -908,9 +929,9 @@ describe('agentRestClient route + method', () => {
             limit: 100,
             total: 6,
             has_more: page < 5,
-            next_cursor: `page-${page + 1}`
-          }
-        })
+            next_cursor: `page-${page + 1}`,
+          },
+        }),
       )
     }
     const listing = await makeClient().listCloudWorkflows()
@@ -920,7 +941,7 @@ describe('agentRestClient route + method', () => {
       'wf-2',
       'wf-3',
       'wf-4',
-      'wf-5'
+      'wf-5',
     ])
     expect(listing.complete).toBe(true)
   })
@@ -929,7 +950,7 @@ describe('agentRestClient route + method', () => {
 describe('listThreads pagination', () => {
   function threadPage(
     ids: string[],
-    { has_more, next_cursor }: Pick<PaginationInfo, 'has_more' | 'next_cursor'>
+    { has_more, next_cursor }: Pick<PaginationInfo, 'has_more' | 'next_cursor'>,
   ): Response {
     const threads: AgentThreadSummary[] = ids.map((id) => ({
       id,
@@ -940,17 +961,20 @@ describe('listThreads pagination', () => {
       message_count: 1,
       created_at: '2026-10-01T00:00:00Z',
       updated_at: '2026-10-01T00:00:00Z',
-      last_message_at: '2026-10-01T00:00:00Z'
+      last_message_at: '2026-10-01T00:00:00Z',
     }))
     return jsonResponse(200, {
       threads,
-      pagination: { offset: 0, limit: 100, total: 0, has_more, next_cursor }
+      pagination: { offset: 0, limit: 100, total: 0, has_more, next_cursor },
     } satisfies AgentThreadListResponse)
   }
 
   it('follows next_cursor at the maximum page size until has_more is false', async () => {
     respond(
-      threadPage(['th-1', 'th-2'], { has_more: true, next_cursor: 'next page' })
+      threadPage(['th-1', 'th-2'], {
+        has_more: true,
+        next_cursor: 'next page',
+      }),
     )
     respond(threadPage(['th-3'], { has_more: false }))
 
@@ -958,17 +982,17 @@ describe('listThreads pagination', () => {
 
     expect(vi.mocked(api.fetchApi).mock.calls.map(([route]) => route)).toEqual([
       '/agent/threads?limit=100',
-      '/agent/threads?limit=100&after=next%20page'
+      '/agent/threads?limit=100&after=next%20page',
     ])
     expect(result).toMatchObject({
       status: 'complete',
-      threads: [{ id: 'th-1' }, { id: 'th-2' }, { id: 'th-3' }]
+      threads: [{ id: 'th-1' }, { id: 'th-2' }, { id: 'th-3' }],
     })
   })
 
   it('filters every page by workflow id', async () => {
     respond(
-      threadPage(['th-new'], { has_more: true, next_cursor: 'older page' })
+      threadPage(['th-new'], { has_more: true, next_cursor: 'older page' }),
     )
     respond(threadPage(['th-old'], { has_more: false }))
 
@@ -976,11 +1000,11 @@ describe('listThreads pagination', () => {
 
     expect(vi.mocked(api.fetchApi).mock.calls.map(([route]) => route)).toEqual([
       '/agent/threads?workflow_id=wf%2Fone&limit=100',
-      '/agent/threads?workflow_id=wf%2Fone&limit=100&after=older%20page'
+      '/agent/threads?workflow_id=wf%2Fone&limit=100&after=older%20page',
     ])
     expect(result).toMatchObject({
       status: 'complete',
-      threads: [{ id: 'th-new' }, { id: 'th-old' }]
+      threads: [{ id: 'th-new' }, { id: 'th-old' }],
     })
   })
 
@@ -988,16 +1012,16 @@ describe('listThreads pagination', () => {
     {
       reason: 'missing_cursor',
       ids: ['th-1'],
-      pages: () => [threadPage(['th-1'], { has_more: true })]
+      pages: () => [threadPage(['th-1'], { has_more: true })],
     },
     {
       reason: 'repeated_cursor',
       ids: ['th-1', 'th-2'],
       pages: () => [
         threadPage(['th-1'], { has_more: true, next_cursor: 'a' }),
-        threadPage(['th-2'], { has_more: true, next_cursor: 'a' })
-      ]
-    }
+        threadPage(['th-2'], { has_more: true, next_cursor: 'a' }),
+      ],
+    },
   ])(
     'returns $reason with the threads it did fetch when paging stops before the last page',
     async ({ reason, ids, pages }) => {
@@ -1006,16 +1030,16 @@ describe('listThreads pagination', () => {
       await expect(makeClient().listThreads()).resolves.toMatchObject({
         status: 'incomplete',
         reason,
-        threads: ids.map((id) => ({ id }))
+        threads: ids.map((id) => ({ id })),
       })
-    }
+    },
   )
 
   it('lists a repeated page once when every cursor answers with page 1', async () => {
     const page1 = () =>
       threadPage(['th-1', 'th-2'], {
         has_more: true,
-        next_cursor: 'a'
+        next_cursor: 'a',
       })
     respond(page1())
     respond(page1())
@@ -1025,8 +1049,8 @@ describe('listThreads pagination', () => {
       reason: 'repeated_cursor',
       threads: [
         expect.objectContaining({ id: 'th-1' }),
-        expect.objectContaining({ id: 'th-2' })
-      ]
+        expect.objectContaining({ id: 'th-2' }),
+      ],
     })
   })
 
@@ -1038,7 +1062,7 @@ describe('listThreads pagination', () => {
     await makeClient().listThreads({ signal })
 
     expect(
-      vi.mocked(api.fetchApi).mock.calls.map(([, init]) => init?.signal)
+      vi.mocked(api.fetchApi).mock.calls.map(([, init]) => init?.signal),
     ).toEqual([signal, signal])
   })
 
@@ -1049,26 +1073,26 @@ describe('listThreads pagination', () => {
     await expect(makeClient().listThreads()).resolves.toEqual({
       status: 'incomplete',
       reason: 'request_failed',
-      threads: [expect.objectContaining({ id: 'th-1' })]
+      threads: [expect.objectContaining({ id: 'th-1' })],
     })
   })
   it.for([
     {
       name: 'invalid JSON',
       response: () => new Response('{'),
-      error: 'AgentResponseUnreadableError'
+      error: 'AgentResponseUnreadableError',
     },
     {
       name: 'invalid schema',
       response: () => jsonResponse(200, {}),
-      error: 'ZodError'
-    }
+      error: 'ZodError',
+    },
   ])('returns a failure for $name', async ({ response, error }) => {
     respond(response())
 
     await expect(makeClient().listThreads()).resolves.toEqual({
       status: 'failed',
-      cause: expect.objectContaining({ name: error })
+      cause: expect.objectContaining({ name: error }),
     })
   })
 
@@ -1078,7 +1102,7 @@ describe('listThreads pagination', () => {
 
     await expect(makeClient().listThreads()).resolves.toEqual({
       status: 'failed',
-      cause
+      cause,
     })
   })
 
@@ -1088,9 +1112,9 @@ describe('listThreads pagination', () => {
     respond(threadPage([], { has_more: false }))
 
     await expect(
-      makeClient().listThreads({ signal: controller.signal })
+      makeClient().listThreads({ signal: controller.signal }),
     ).resolves.toEqual({
-      status: 'aborted'
+      status: 'aborted',
     })
     expect(api.fetchApi).not.toHaveBeenCalled()
   })
@@ -1104,9 +1128,9 @@ describe('listThreads pagination', () => {
     respond(threadPage([], { has_more: false }))
 
     await expect(
-      makeClient().listThreads({ signal: controller.signal })
+      makeClient().listThreads({ signal: controller.signal }),
     ).resolves.toEqual({
-      status: 'aborted'
+      status: 'aborted',
     })
     expect(api.fetchApi).toHaveBeenCalledTimes(1)
   })
@@ -1115,7 +1139,7 @@ describe('listThreads pagination', () => {
 describe('getIdentity', () => {
   it('reads the identity the agent authenticated this client as', async () => {
     respond(
-      jsonResponse(200, { workspace_id: 'w-local', user_id: 'local-user' })
+      jsonResponse(200, { workspace_id: 'w-local', user_id: 'local-user' }),
     )
 
     const identity = await makeClient().getIdentity()
@@ -1142,8 +1166,8 @@ describe('getCloudWorkflow', () => {
         latest_version: 0,
         created_by: 'user-1',
         created_at: '2026-09-11T10:00:00Z',
-        updated_at: '2026-09-11T10:00:00Z'
-      })
+        updated_at: '2026-09-11T10:00:00Z',
+      }),
     )
 
     const row = await makeClient().getCloudWorkflow('wf/1')
@@ -1163,10 +1187,10 @@ describe('getCloudWorkflow', () => {
       await expect(makeClient().getCloudWorkflow('wf-1')).rejects.toMatchObject(
         {
           name: 'AgentApiError',
-          status
-        }
+          status,
+        },
       )
-    }
+    },
   )
 })
 
@@ -1176,12 +1200,12 @@ describe('getWorkflowSidebarFile', () => {
       jsonResponse(200, {
         path: 'workflows/projects/saved.json',
         modified: 1_793_000_000_000,
-        size: 456
-      })
+        size: 456,
+      }),
     )
 
     await expect(makeClient().getWorkflowSidebarFile('wf/1')).resolves.toEqual({
-      path: 'workflows/projects/saved.json'
+      path: 'workflows/projects/saved.json',
     })
 
     const { route, init } = lastCall()
@@ -1195,9 +1219,9 @@ describe('getWorkflowSidebarFile', () => {
       respond(jsonResponse(status, { error: 'nope' }))
 
       await expect(
-        makeClient().getWorkflowSidebarFile('wf-1')
+        makeClient().getWorkflowSidebarFile('wf-1'),
       ).rejects.toMatchObject({ name: 'AgentApiError', status })
-    }
+    },
   )
 })
 
@@ -1207,7 +1231,7 @@ describe('getWorkflowDraft', () => {
     respond(jsonResponse(200, { content, version: 7 }))
 
     await expect(makeClient().getWorkflowDraft('wf/1')).resolves.toEqual(
-      content
+      content,
     )
 
     const { route, init } = lastCall()
@@ -1220,7 +1244,7 @@ describe('getWorkflowDraft', () => {
 
     await expect(makeClient().getWorkflowDraft('wf-1')).rejects.toMatchObject({
       name: 'AgentApiError',
-      status: 404
+      status: 404,
     })
   })
 })
@@ -1234,12 +1258,12 @@ describe('getWorkflowContent', () => {
         version: 2,
         created_by: 'user-1',
         created_at: '2026-09-11T10:00:00Z',
-        workflow_json: workflowJson
-      })
+        workflow_json: workflowJson,
+      }),
     )
 
     await expect(makeClient().getWorkflowContent('wf/1')).resolves.toEqual(
-      workflowJson
+      workflowJson,
     )
 
     const { route, init } = lastCall()
@@ -1257,7 +1281,7 @@ describe('postMessage wire body', () => {
       content: 'build it',
       workflowId: 'wf-9',
       selection: { nodeId: 3 },
-      attachments: ['a1']
+      attachments: ['a1'],
     })
 
     const { init } = lastCall()
@@ -1268,7 +1292,7 @@ describe('postMessage wire body', () => {
       workflow_id: 'wf-9',
       selection: { nodeId: 3 },
       attachments: ['a1'],
-      client_version: buildVersion
+      client_version: buildVersion,
     })
     expect(contentType(init)).toBe('application/json')
   })
@@ -1277,7 +1301,7 @@ describe('postMessage wire body', () => {
     respond(jsonResponse(202, turnAccepted))
     await makeClient().postMessage('t1', {
       content: 'what is this',
-      canvasSelection: { node_ids: ['7'], workflow_id: 'wf-9' }
+      canvasSelection: { node_ids: ['7'], workflow_id: 'wf-9' },
     })
 
     const parsed = JSON.parse(String(lastCall().init.body)) as Record<
@@ -1286,7 +1310,7 @@ describe('postMessage wire body', () => {
     >
     expect(parsed.canvas_selection).toEqual({
       node_ids: ['7'],
-      workflow_id: 'wf-9'
+      workflow_id: 'wf-9',
     })
     expect(parsed).not.toHaveProperty('selection')
   })
@@ -1295,14 +1319,14 @@ describe('postMessage wire body', () => {
     respond(jsonResponse(202, turnAccepted))
     await makeClient().postMessage('t1', {
       content: 'add a node',
-      currentTabUnbound: true
+      currentTabUnbound: true,
     })
 
     expect(JSON.parse(String(lastCall().init.body))).toEqual({
       content: 'add a node',
       ask_kinds: ['run_approval', 'ask_user', 'delete_approval', 'paused'],
       current_tab_unbound: true,
-      client_version: buildVersion
+      client_version: buildVersion,
     })
   })
 
@@ -1313,7 +1337,7 @@ describe('postMessage wire body', () => {
     expect(JSON.parse(String(lastCall().init.body))).toEqual({
       content: 'just text',
       ask_kinds: ['run_approval', 'ask_user', 'delete_approval', 'paused'],
-      client_version: buildVersion
+      client_version: buildVersion,
     })
   })
 
@@ -1325,14 +1349,14 @@ describe('postMessage wire body', () => {
     respond(jsonResponse(202, turnAccepted))
     await makeClient().postMessage('t1', {
       content: 'build it',
-      clientMessageId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301'
+      clientMessageId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
     })
 
     expect(JSON.parse(String(lastCall().init.body))).toEqual({
       content: 'build it',
       ask_kinds: ['run_approval', 'ask_user', 'delete_approval', 'paused'],
       client_message_id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
-      client_version: buildVersion
+      client_version: buildVersion,
     })
   })
 
@@ -1341,7 +1365,7 @@ describe('postMessage wire body', () => {
     await makeClient().postMessage('t1', { content: 'build it' })
 
     expect(
-      Object.keys(JSON.parse(String(lastCall().init.body)) as object)
+      Object.keys(JSON.parse(String(lastCall().init.body)) as object),
     ).not.toContain('client_message_id')
   })
 
@@ -1351,20 +1375,20 @@ describe('postMessage wire body', () => {
       content: 'build it',
       modelSelection: {
         model_id: 'deepseek-v4.1-flash-v1',
-        option_id: 'fast'
-      }
+        option_id: 'fast',
+      },
     })
     expect(JSON.parse(String(lastCall().init.body))).toMatchObject({
       model_selection: {
         model_id: 'deepseek-v4.1-flash-v1',
-        option_id: 'fast'
-      }
+        option_id: 'fast',
+      },
     })
 
     respond(jsonResponse(202, turnAccepted))
     await makeClient().postMessage('t1', { content: 'build it' })
     expect(
-      Object.keys(JSON.parse(String(lastCall().init.body)) as object)
+      Object.keys(JSON.parse(String(lastCall().init.body)) as object),
     ).not.toContain('model_selection')
   })
 
@@ -1381,7 +1405,7 @@ describe('postMessage wire body', () => {
       content: 'run it',
       ask_kinds: ['run_approval', 'ask_user', 'delete_approval', 'paused'],
       client_id: 'tab-socket-id',
-      client_version: buildVersion
+      client_version: buildVersion,
     })
   })
 
@@ -1390,7 +1414,7 @@ describe('postMessage wire body', () => {
     await makeClient().postMessage('t1', { content: 'run it' })
 
     expect(
-      Object.keys(JSON.parse(String(lastCall().init.body)) as object)
+      Object.keys(JSON.parse(String(lastCall().init.body)) as object),
     ).not.toContain('client_id')
   })
 
@@ -1398,14 +1422,14 @@ describe('postMessage wire body', () => {
     respond(jsonResponse(202, turnAccepted))
     await makeClient().postMessage('t1', {
       content: "what's on my canvas",
-      draft: { content: { nodes: [{ id: 1, type: 'LoadImage' }], links: [] } }
+      draft: { content: { nodes: [{ id: 1, type: 'LoadImage' }], links: [] } },
     })
 
     expect(JSON.parse(String(lastCall().init.body))).toEqual({
       content: "what's on my canvas",
       ask_kinds: ['run_approval', 'ask_user', 'delete_approval', 'paused'],
       draft: { content: { nodes: [{ id: 1, type: 'LoadImage' }], links: [] } },
-      client_version: buildVersion
+      client_version: buildVersion,
     })
   })
 
@@ -1413,18 +1437,18 @@ describe('postMessage wire body', () => {
     respond(jsonResponse(202, turnAccepted))
     const snapshotWithVersion = {
       content: { nodes: [{ id: 1, type: 'LoadImage' }], links: [] },
-      version: 4
+      version: 4,
     }
     await makeClient().postMessage('t1', {
       content: "what's on my canvas",
-      draft: snapshotWithVersion
+      draft: snapshotWithVersion,
     })
 
     const parsed = JSON.parse(String(lastCall().init.body)) as {
       draft: unknown
     }
     expect(parsed.draft).toEqual({
-      content: { nodes: [{ id: 1, type: 'LoadImage' }], links: [] }
+      content: { nodes: [{ id: 1, type: 'LoadImage' }], links: [] },
     })
   })
 
@@ -1438,7 +1462,7 @@ describe('postMessage wire body', () => {
     expect(client_version).toMatch(/^[A-Za-z0-9.+-]{1,64}$/)
     expect(client_version?.split('+')).toEqual([
       __COMFYUI_FRONTEND_VERSION__,
-      __COMFYUI_FRONTEND_COMMIT__
+      __COMFYUI_FRONTEND_COMMIT__,
     ])
   })
 })
@@ -1456,9 +1480,72 @@ describe('uploadImage multipart', () => {
     expect(init.method).toBe('POST')
     expect(init.body).toBeInstanceOf(FormData)
     expect(init.signal).toBe(controller.signal)
-    expect(appendSpy).toHaveBeenCalledWith('image', blob, 'x.png')
+    const [field, sent, name] = appendSpy.mock.calls.at(-1)!
+    expect([field, name]).toEqual(['image', 'x.png'])
+    expect(sent).toBeInstanceOf(Blob)
+    expect(sent.type).toBe('image/png')
+    expect(await sent.text()).toBe('bytes')
     expect(contentType(init)).toBeUndefined()
     appendSpy.mockRestore()
+  })
+
+  it('sends bytes read up front, not the picked file, so the body cannot be cut short while streaming', async () => {
+    respond(jsonResponse(200, { name: 'x.heic', subfolder: '', type: 'input' }))
+    const appendSpy = vi.spyOn(FormData.prototype, 'append')
+    const file = new File(['photo-bytes'], 'x.heic', { type: 'image/heic' })
+    const readSpy = vi.spyOn(file, 'arrayBuffer')
+
+    await makeClient().uploadImage(file, 'x.heic')
+
+    expect(readSpy).toHaveBeenCalledOnce()
+    const sent = appendSpy.mock.calls.at(-1)![1]
+    expect(sent).not.toBe(file)
+    expect(sent.type).toBe('image/heic')
+    expect(await sent.text()).toBe('photo-bytes')
+    appendSpy.mockRestore()
+  })
+
+  it('sends nothing when the upload is cancelled while the file is read', async () => {
+    const file = new File(['x'], 'a.jpg', { type: 'image/jpeg' })
+    const controller = new AbortController()
+    const read = file.arrayBuffer.bind(file)
+    vi.spyOn(file, 'arrayBuffer').mockImplementation(async () => {
+      controller.abort()
+      return read()
+    })
+    const callsBefore = vi.mocked(api.fetchApi).mock.calls.length
+
+    await expect(
+      makeClient().uploadImage(file, 'a.jpg', controller.signal),
+    ).rejects.toMatchObject({ name: 'AbortError' })
+    expect(vi.mocked(api.fetchApi).mock.calls.length).toBe(callsBefore)
+  })
+
+  it('streams a file above the in-memory cap as is', async () => {
+    respond(jsonResponse(200, { name: 'v.mp4', subfolder: '', type: 'input' }))
+    const appendSpy = vi.spyOn(FormData.prototype, 'append')
+    const big = new Blob(['x'], { type: 'video/mp4' })
+    Object.defineProperty(big, 'size', { value: 25 * 1024 * 1024 + 1 })
+    const readSpy = vi.spyOn(big, 'arrayBuffer')
+
+    await makeClient().uploadImage(big, 'v.mp4')
+
+    expect(readSpy).not.toHaveBeenCalled()
+    expect(appendSpy).toHaveBeenCalledWith('image', big, 'v.mp4')
+    appendSpy.mockRestore()
+  })
+
+  it('fails before sending when the picked file cannot be read', async () => {
+    const file = new File(['x'], 'gone.jpg', { type: 'image/jpeg' })
+    vi.spyOn(file, 'arrayBuffer').mockRejectedValue(
+      new DOMException('unreadable', 'NotReadableError'),
+    )
+    const callsBefore = vi.mocked(api.fetchApi).mock.calls.length
+
+    await expect(makeClient().uploadImage(file, 'gone.jpg')).rejects.toThrow(
+      'unreadable',
+    )
+    expect(vi.mocked(api.fetchApi).mock.calls.length).toBe(callsBefore)
   })
 })
 
@@ -1482,9 +1569,9 @@ describe('success response parsing', () => {
           model_id: 'gpt-6.1-sol-v1',
           source: 'thread_selection',
           strategy: 'openai',
-          wire: 'future_wire'
-        }
-      })
+          wire: 'future_wire',
+        },
+      }),
     )
 
     const result = await makeClient().postMessage('t1', { content: 'hi' })
@@ -1494,7 +1581,7 @@ describe('success response parsing', () => {
       model_id: 'gpt-6.1-sol-v1',
       source: 'thread_selection',
       strategy: 'openai',
-      wire: 'future_wire'
+      wire: 'future_wire',
     })
   })
 
@@ -1502,8 +1589,8 @@ describe('success response parsing', () => {
     respond(
       jsonResponse(202, {
         ...turnAccepted,
-        model_selection: 'unexpected-receipt-shape'
-      })
+        model_selection: 'unexpected-receipt-shape',
+      }),
     )
 
     const result = await makeClient().postMessage('t1', { content: 'hi' })
@@ -1517,18 +1604,18 @@ describe('success response parsing', () => {
       name: 'an incomplete thread row',
       response: {
         threads: [{ id: 'th-1', title: 'Thread' }],
-        pagination: { has_more: false, limit: 20, offset: 0, total: 1 }
+        pagination: { has_more: false, limit: 20, offset: 0, total: 1 },
       },
-      path: ['threads', 0, 'created_at']
+      path: ['threads', 0, 'created_at'],
     },
     {
       name: 'incomplete pagination',
       response: {
         threads: [],
-        pagination: { has_more: false }
+        pagination: { has_more: false },
       },
-      path: ['pagination', 'limit']
-    }
+      path: ['pagination', 'limit'],
+    },
   ])(
     'returns a schema failure for $name from the agent service',
     async ({ response, path }) => {
@@ -1538,10 +1625,10 @@ describe('success response parsing', () => {
         status: 'failed',
         cause: expect.objectContaining({
           name: 'ZodError',
-          issues: expect.arrayContaining([expect.objectContaining({ path })])
-        })
+          issues: expect.arrayContaining([expect.objectContaining({ path })]),
+        }),
       })
-    }
+    },
   )
 })
 
@@ -1552,13 +1639,13 @@ describe('error mapping', () => {
         accepted: {
           image: ['.png', '.future-image-format'],
           text: [],
-          video: []
+          video: [],
         },
         error: 'server fallback',
         rejected: ['draft.future-image-format'],
         rejected_count: 1,
-        type: 'ATTACHMENT_TYPE_NOT_ACCEPTED'
-      })
+        type: 'ATTACHMENT_TYPE_NOT_ACCEPTED',
+      }),
     )
 
     const error = await makeClient()
@@ -1567,7 +1654,7 @@ describe('error mapping', () => {
 
     expect(error).toBeInstanceOf(AgentApiError)
     expect((error as AgentApiError).message).toContain(
-      'draft.future-image-format is not a file type the agent accepts'
+      'draft.future-image-format is not a file type the agent accepts',
     )
   })
 
@@ -1577,8 +1664,8 @@ describe('error mapping', () => {
         error: 'another route failed',
         rejected: ['private.pdf'],
         rejected_count: 1,
-        type: 'OTHER_ERROR'
-      })
+        type: 'OTHER_ERROR',
+      }),
     )
 
     const error = await makeClient()
@@ -1592,9 +1679,9 @@ describe('error mapping', () => {
     'gives a status-bearing message when the supplied message is %j',
     (message) => {
       expect(new AgentApiError(message, 500, undefined).message).toBe(
-        'Agent request failed (HTTP 500)'
+        'Agent request failed (HTTP 500)',
       )
-    }
+    },
   )
 
   it('maps a plain-string error body to its message with the status and parsed body', async () => {
@@ -1614,8 +1701,8 @@ describe('error mapping', () => {
   it('reads the ingest-shaped {error:{message,type}} nested message', async () => {
     respond(
       jsonResponse(403, {
-        error: { message: 'access denied', type: 'forbidden' }
-      })
+        error: { message: 'access denied', type: 'forbidden' },
+      }),
     )
 
     const error = await makeClient()
@@ -1631,8 +1718,8 @@ describe('error mapping', () => {
       error: {
         message: 'Billing status is temporarily unavailable; please retry.',
         type: 'SERVICE_UNAVAILABLE',
-        reason: 'funds_unavailable'
-      }
+        reason: 'funds_unavailable',
+      },
     }
     respond(jsonResponse(503, body, { 'Retry-After': '5' }))
 
@@ -1651,8 +1738,8 @@ describe('error mapping', () => {
     respond(
       new Response('gateway boom', {
         status: 502,
-        statusText: 'No error message'
-      })
+        statusText: 'No error message',
+      }),
     )
 
     const error = await makeClient()
@@ -1661,7 +1748,7 @@ describe('error mapping', () => {
 
     if (!(error instanceof AgentApiError)) throw error
     expect(error.message).toBe(
-      'Agent request failed (HTTP 502, get_thread_messages)'
+      'Agent request failed (HTTP 502, get_thread_messages)',
     )
     expect(error.status).toBe(502)
     expect(error.body).toBeUndefined()
@@ -1671,8 +1758,8 @@ describe('error mapping', () => {
     respond(
       new Response('gateway boom', {
         status: 502,
-        statusText: 'Bad Gateway'
-      })
+        statusText: 'Bad Gateway',
+      }),
     )
 
     const error = await makeClient()
@@ -1681,7 +1768,7 @@ describe('error mapping', () => {
 
     expect(error).toBeInstanceOf(AgentApiError)
     expect((error as AgentApiError).message).toBe(
-      'Agent request failed (HTTP 502 Bad Gateway, get_thread_messages)'
+      'Agent request failed (HTTP 502 Bad Gateway, get_thread_messages)',
     )
   })
 
@@ -1695,7 +1782,7 @@ describe('error mapping', () => {
 
     expect(error).toBeInstanceOf(AgentApiError)
     expect((error as AgentApiError).message).toBe(
-      `Agent request failed (HTTP 502 ${'x'.repeat(80)}, get_thread_messages)`
+      `Agent request failed (HTTP 502 ${'x'.repeat(80)}, get_thread_messages)`,
     )
   })
 
@@ -1708,7 +1795,7 @@ describe('error mapping', () => {
 
     expect(error).toBeInstanceOf(AgentApiError)
     expect((error as AgentApiError).message).toBe(
-      'Agent request failed (HTTP 503, get_thread_messages)'
+      'Agent request failed (HTTP 503, get_thread_messages)',
     )
   })
 
@@ -1721,7 +1808,7 @@ describe('error mapping', () => {
 
     expect(error).toBeInstanceOf(AgentApiError)
     expect((error as AgentApiError).message).toBe(
-      'Agent request failed (HTTP 503, get_thread_messages)'
+      'Agent request failed (HTTP 503, get_thread_messages)',
     )
   })
 
@@ -1751,9 +1838,9 @@ describe('error mapping', () => {
   it('reports the operation, status and auth scheme on a 401 (PM-1802)', async () => {
     respondWithAuthScheme(
       jsonResponse(401, {
-        error: 'Authentication method not allowed for this endpoint'
+        error: 'Authentication method not allowed for this endpoint',
       }),
-      'web-session'
+      'web-session',
     )
 
     await makeClient()
@@ -1772,17 +1859,17 @@ describe('error mapping', () => {
         authScheme: 'web-session',
         credential: 'unreported',
         backendReason: 'auth_method_not_allowed',
-        ...agentApiDiagnostics('/agent/threads/{threadId}/messages', 401)
+        ...agentApiDiagnostics('/agent/threads/{threadId}/messages', 401),
       },
       fingerprint: agentApiFingerprint('/agent/threads/{threadId}/messages'),
-      level: 'warning'
+      level: 'warning',
     })
   })
 
   it('reports cloud-auth-header as the scheme when that path was taken (PM-1802)', async () => {
     respondWithAuthScheme(
       jsonResponse(403, { error: 'access denied' }),
-      'cloud-auth-header'
+      'cloud-auth-header',
     )
 
     await makeClient()
@@ -1795,7 +1882,7 @@ describe('error mapping', () => {
       authScheme: 'cloud-auth-header',
       credential: 'unreported',
       backendReason: 'other',
-      ...agentApiDiagnostics('/agent/threads/{threadId}/messages', 403)
+      ...agentApiDiagnostics('/agent/threads/{threadId}/messages', 403),
     })
   })
 
@@ -1812,7 +1899,7 @@ describe('error mapping', () => {
       authScheme: 'none',
       credential: 'unreported',
       backendReason: 'other',
-      ...agentApiDiagnostics('/agent/threads/{threadId}/messages', 401)
+      ...agentApiDiagnostics('/agent/threads/{threadId}/messages', 401),
     })
   })
 
@@ -1829,7 +1916,7 @@ describe('error mapping', () => {
       authScheme: 'unreported',
       credential: 'unreported',
       backendReason: 'other',
-      ...agentApiDiagnostics('/agent/threads/{threadId}/messages', 401)
+      ...agentApiDiagnostics('/agent/threads/{threadId}/messages', 401),
     })
   })
 
@@ -1845,7 +1932,7 @@ describe('error mapping', () => {
       status: 401,
       authScheme: 'web-session',
       credential: 'unreported',
-      ...agentApiDiagnostics('/agent/threads/{threadId}/messages', 401)
+      ...agentApiDiagnostics('/agent/threads/{threadId}/messages', 401),
     })
   })
 
@@ -1856,11 +1943,11 @@ describe('error mapping', () => {
         error: {
           type: 'auth_type_not_allowed',
           message:
-            'Authentication method not allowed for this endpoint. Accepted: bearer_jwt, x_api_key'
-        }
+            'Authentication method not allowed for this endpoint. Accepted: bearer_jwt, x_api_key',
+        },
       }),
       'web-session',
-      'session-cookie'
+      'session-cookie',
     )
 
     const error = await makeClient()
@@ -1878,13 +1965,13 @@ describe('error mapping', () => {
         backendReason: 'auth_method_not_allowed',
         backendErrorType: 'auth_type_not_allowed',
         acceptedMethods: 'bearer_jwt,x_api_key',
-        ...agentApiDiagnostics('/agent/run-mode', 403)
+        ...agentApiDiagnostics('/agent/run-mode', 403),
       },
       fingerprint: agentApiFingerprint('/agent/run-mode'),
-      level: 'warning'
+      level: 'warning',
     })
     expect(reportedError().message).toBe(
-      'Agent API request rejected by authentication'
+      'Agent API request rejected by authentication',
     )
     expect(error).toBeInstanceOf(AgentApiError)
   })
@@ -1893,14 +1980,14 @@ describe('error mapping', () => {
     ['session-cookie', 'web-session'],
     ['bearer', 'cloud-auth-header'],
     ['api-key', 'cloud-auth-header'],
-    ['none', 'none']
+    ['none', 'none'],
   ] as const)(
     'tags the %s credential so cookie-only, missing and wrong tokens stay distinguishable',
     async ([credential, scheme]) => {
       respondWithAuthScheme(
         jsonResponse(401, { code: 'UNAUTHORIZED', message: 'no credential' }),
         scheme,
-        credential
+        credential,
       )
 
       await makeClient()
@@ -1911,19 +1998,19 @@ describe('error mapping', () => {
         authScheme: scheme,
         credential,
         backendReason: 'other',
-        backendErrorCode: 'UNAUTHORIZED'
+        backendErrorCode: 'UNAUTHORIZED',
       })
-    }
+    },
   )
 
   it('classifies the ingest { code, message } shape from its message field', async () => {
     respondWithAuthScheme(
       jsonResponse(401, {
         code: 'UNAUTHORIZED',
-        message: 'Authentication method not allowed for this endpoint'
+        message: 'Authentication method not allowed for this endpoint',
       }),
       'web-session',
-      'session-cookie'
+      'session-cookie',
     )
 
     await makeClient()
@@ -1937,7 +2024,7 @@ describe('error mapping', () => {
       credential: 'session-cookie',
       backendReason: 'auth_method_not_allowed',
       backendErrorCode: 'UNAUTHORIZED',
-      ...agentApiDiagnostics('/agent/run-mode', 401)
+      ...agentApiDiagnostics('/agent/run-mode', 401),
     })
   })
 
@@ -1946,12 +2033,12 @@ describe('error mapping', () => {
     'invalid key 9f86d081884c7d659a2feaa0c55ad015',
     'token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc rejected',
     'denied for someone@example.com',
-    'x '.repeat(5000)
+    'x '.repeat(5000),
   ])('reports no part of free-form backend text: %s', async (text) => {
     respondWithAuthScheme(
       jsonResponse(403, { error: text }),
       'cloud-auth-header',
-      'bearer'
+      'bearer',
     )
 
     await makeClient()
@@ -1964,13 +2051,13 @@ describe('error mapping', () => {
       authScheme: 'cloud-auth-header',
       credential: 'bearer',
       backendReason: 'other',
-      ...agentApiDiagnostics('/agent/run-mode', 403)
+      ...agentApiDiagnostics('/agent/run-mode', 403),
     })
     expect(vi.mocked(reportError).mock.calls.at(-1)?.[1].context).toBe(
-      undefined
+      undefined,
     )
     expect(JSON.stringify(vi.mocked(reportError).mock.calls)).not.toMatch(
-      /[0-9a-f]{12,}|eyJ|example\.com/
+      /[0-9a-f]{12,}|eyJ|example\.com/,
     )
   })
 
@@ -1981,7 +2068,7 @@ describe('error mapping', () => {
     respondWithAuthScheme(
       jsonResponse(403, { error: 'access denied' }),
       'cloud-auth-header',
-      'bearer'
+      'bearer',
     )
 
     const error = await makeClient()
@@ -2002,7 +2089,7 @@ describe('error mapping', () => {
     respondWithAuthScheme(
       jsonResponse(403, { error: 'access denied' }),
       'cloud-auth-header',
-      'bearer'
+      'bearer',
     )
 
     const error = await makeClient()
@@ -2016,7 +2103,7 @@ describe('error mapping', () => {
       status: 403,
       authScheme: 'cloud-auth-header',
       credential: 'bearer',
-      ...agentApiDiagnostics('/agent/run-mode', 403)
+      ...agentApiDiagnostics('/agent/run-mode', 403),
     })
   })
 
@@ -2024,7 +2111,7 @@ describe('error mapping', () => {
     const identifiers = ['t-secret', 'm-secret', 'ask-secret']
     respondWithAuthScheme(
       jsonResponse(403, { error: 'access denied' }),
-      'cloud-auth-header'
+      'cloud-auth-header',
     )
     await makeClient()
       .answerAsk('t-secret', 'ask-secret', { selected: ['run'] })
@@ -2038,22 +2125,22 @@ describe('error mapping', () => {
       backendReason: 'other',
       ...agentApiDiagnostics(
         '/agent/threads/{threadId}/asks/{askId}/answer',
-        403
-      )
+        403,
+      ),
     })
     const serialized = JSON.stringify([
       reportedError().message,
-      vi.mocked(reportError).mock.calls.at(-1)?.[1]
+      vi.mocked(reportError).mock.calls.at(-1)?.[1],
     ])
     expect(
-      identifiers.map((identifier) => serialized.includes(identifier))
+      identifiers.map((identifier) => serialized.includes(identifier)),
     ).toEqual([false, false, false])
   })
 
   it('never reports a message id from a failed cancel path (PM-1802)', async () => {
     respondWithAuthScheme(
       jsonResponse(403, { error: 'access denied' }),
-      'cloud-auth-header'
+      'cloud-auth-header',
     )
 
     await makeClient()
@@ -2068,17 +2155,17 @@ describe('error mapping', () => {
       backendReason: 'other',
       ...agentApiDiagnostics(
         '/agent/threads/{threadId}/messages/{messageId}/cancel',
-        403
-      )
+        403,
+      ),
     })
     const serialized = JSON.stringify([
       reportedError().message,
-      vi.mocked(reportError).mock.calls.at(-1)?.[1]
+      vi.mocked(reportError).mock.calls.at(-1)?.[1],
     ])
     expect(
       ['t-secret', 'm-secret'].map((identifier) =>
-        serialized.includes(identifier)
-      )
+        serialized.includes(identifier),
+      ),
     ).toEqual([false, false])
   })
 
@@ -2091,13 +2178,13 @@ describe('error mapping', () => {
           limit: 100,
           total: 0,
           has_more: true,
-          next_cursor: nextCursor
-        }
+          next_cursor: nextCursor,
+        },
       })
     respond(page('cursor-secret'))
     respondWithAuthScheme(
       jsonResponse(401, { error: 'unauthorized' }),
-      'cloud-auth-header'
+      'cloud-auth-header',
     )
 
     await makeClient()
@@ -2111,7 +2198,7 @@ describe('error mapping', () => {
       authScheme: 'cloud-auth-header',
       credential: 'unreported',
       backendReason: 'other',
-      ...agentApiDiagnostics('/workflows', 401)
+      ...agentApiDiagnostics('/workflows', 401),
     })
   })
 
@@ -2119,9 +2206,9 @@ describe('error mapping', () => {
     respondWithAuthScheme(
       jsonResponse(401, {
         error:
-          'Authentication method not allowed for this endpoint. Accepted: bearer_jwt, x_api_key'
+          'Authentication method not allowed for this endpoint. Accepted: bearer_jwt, x_api_key',
       }),
-      'web-session'
+      'web-session',
     )
 
     const error = await makeClient()
@@ -2131,12 +2218,12 @@ describe('error mapping', () => {
     // Grouping identity must not move with the backend's wording, but the
     // caller-facing error still carries it for the UI.
     expect(reportedError().message).toBe(
-      'Agent API request rejected by authentication'
+      'Agent API request rejected by authentication',
     )
     expect(error).toBeInstanceOf(AgentApiError)
     expect(error).toHaveProperty(
       'message',
-      'Authentication method not allowed for this endpoint. Accepted: bearer_jwt, x_api_key'
+      'Authentication method not allowed for this endpoint. Accepted: bearer_jwt, x_api_key',
     )
     expect(markErrorReported).toHaveBeenCalledExactlyOnceWith(error)
   })
@@ -2145,7 +2232,7 @@ describe('error mapping', () => {
     const refusal = {
       error:
         'The agent only works when ComfyUI is opened on the computer it runs on, by a local address. Open http://127.0.0.1:8188 in a browser on that computer to use the agent.',
-      code: 'agent_loopback_only'
+      code: 'agent_loopback_only',
     }
 
     it('does not report it as an auth rejection', async () => {
@@ -2178,8 +2265,8 @@ describe('error mapping', () => {
       [
         'the code with no message',
         403,
-        { error: '', code: 'agent_loopback_only' }
-      ]
+        { error: '', code: 'agent_loopback_only' },
+      ],
     ] as const)(
       'still reports %s as an auth rejection',
       async ([, status, body]) => {
@@ -2191,10 +2278,10 @@ describe('error mapping', () => {
 
         expect(reportedTags()).toMatchObject({
           operation: 'get_run_mode',
-          status
+          status,
         })
         expect(isLoopbackOnlyRefusal(error)).toBe(false)
-      }
+      },
     )
 
     it.for([
@@ -2202,7 +2289,7 @@ describe('error mapping', () => {
       ['null', null],
       ['the bare code string', 'agent_loopback_only'],
       ['a number', 42],
-      ['an empty object', {}]
+      ['an empty object', {}],
     ] as const)('is false for %s rather than throwing', ([, value]) => {
       expect(isLoopbackOnlyRefusal(value)).toBe(false)
     })
@@ -2251,7 +2338,7 @@ describe('error mapping', () => {
       expect(handoffRoute).toBe('/agent/owner')
       expect(handoffInit?.method).toBe('POST')
       expect(JSON.parse(handoffInit?.body as string)).toEqual({
-        previous_credential: 'previous-cred'
+        previous_credential: 'previous-cred',
       })
     })
 
@@ -2300,17 +2387,17 @@ describe('error mapping', () => {
     it.for([
       ['a 403 with no code at all', 403, { error: 'access denied' }],
       ['another 403 code', 403, { error: 'nope', code: 'origin_not_allowed' }],
-      ['the same code on a 401', 401, refusal]
+      ['the same code on a 401', 401, refusal],
     ] as const)('is false for %s', async ([, status, body]) => {
       expect(
-        isCredentialNotOwnerRefusal(new AgentApiError('x', status, body))
+        isCredentialNotOwnerRefusal(new AgentApiError('x', status, body)),
       ).toBe(false)
     })
 
     it.for([
       ['undefined', undefined],
       ['null', null],
-      ['the bare code string', 'credential_not_owner']
+      ['the bare code string', 'credential_not_owner'],
     ] as const)('is false for %s rather than throwing', ([, value]) => {
       expect(isCredentialNotOwnerRefusal(value)).toBe(false)
     })
@@ -2320,8 +2407,8 @@ describe('error mapping', () => {
     respond(
       new Response('{"message_id":"m1","thread_', {
         status: 202,
-        headers: { 'Content-Type': 'application/json' }
-      })
+        headers: { 'Content-Type': 'application/json' },
+      }),
     )
 
     const error = await makeClient()
@@ -2336,15 +2423,15 @@ describe('error mapping', () => {
   it.for([
     { contentType: 'Text/HTML; charset=utf-8', htmlBody: true },
     { contentType: 'application/json; sample=text/html', htmlBody: false },
-    { contentType: 'application/json', htmlBody: false }
+    { contentType: 'application/json', htmlBody: false },
   ])(
     'marks an unreadable 2xx send ack as an HTML page only when it is served as $contentType',
     async ({ contentType, htmlBody }) => {
       respond(
         new Response('<html><head><title>Blocked</title></head></html>', {
           status: 200,
-          headers: { 'Content-Type': contentType }
-        })
+          headers: { 'Content-Type': contentType },
+        }),
       )
 
       const error = await makeClient()
@@ -2353,25 +2440,25 @@ describe('error mapping', () => {
 
       expect(error).toBeInstanceOf(AgentResponseUnreadableError)
       expect((error as AgentResponseUnreadableError).htmlBody).toBe(htmlBody)
-    }
+    },
   )
 
   it('keeps unreadable transcript HTML in the ordinary read failure path', async () => {
     respond(
       new Response('<html><title>Blocked</title></html>', {
-        headers: { 'Content-Type': 'text/html' }
-      })
+        headers: { 'Content-Type': 'text/html' },
+      }),
     )
 
     await expect(makeClient().getMessages('t1')).rejects.toMatchObject({
       name: 'AgentResponseUnreadableError',
-      htmlBody: false
+      htmlBody: false,
     })
   })
 
   it.for([
     new TypeError('Failed to fetch'),
-    new DOMException('The operation was aborted', 'AbortError')
+    new DOMException('The operation was aborted', 'AbortError'),
   ])(
     'preserves $name transport failure identity after response headers',
     async (cause) => {
@@ -2381,18 +2468,18 @@ describe('error mapping', () => {
 
       await expect(makeClient().listThreads()).resolves.toEqual({
         status: 'failed',
-        cause
+        cause,
       })
-    }
+    },
   )
 
   it('treats a non-SyntaxError body read failure after 202 headers on postMessage as unreadable', async () => {
     const response = jsonResponse(202, {
       thread_id: 't1',
-      message_id: 'm1'
+      message_id: 'm1',
     })
     vi.spyOn(response, 'json').mockRejectedValueOnce(
-      new TypeError('network stream dropped')
+      new TypeError('network stream dropped'),
     )
     respond(response)
 
@@ -2413,7 +2500,7 @@ describe('Retry-After contract', () => {
     {
       label: 'HTTP-date shaped but unparseable',
       header: 'Wed, 99 Foo 2026 07:28:00 GMT',
-      expected: undefined
+      expected: undefined,
     },
     { label: 'empty header', header: '', expected: undefined },
     { label: 'fractional delta-seconds', header: '1.5', expected: undefined },
@@ -2421,20 +2508,20 @@ describe('Retry-After contract', () => {
     {
       label: 'unsafe-integer delta-seconds',
       header: '9007199254740993',
-      expected: undefined
+      expected: undefined,
     },
     {
       label: 'overflowing delta-seconds',
       header: '9'.repeat(400),
-      expected: undefined
-    }
+      expected: undefined,
+    },
   ])('returns $expected for a $label', async ({ header, expected }) => {
     expect(await retryAfterSeconds(header)).toBe(expected)
   })
 
   it.for([
     { header: 'Wed, 21 Oct 2026 07:28:00 GMT', expected: 30 },
-    { header: 'Wed, 21 Oct 2026 07:27:00 GMT', expected: 0 }
+    { header: 'Wed, 21 Oct 2026 07:27:00 GMT', expected: 0 },
   ])('reads the HTTP-date $header as a delay', async ({ header, expected }) => {
     vi.setSystemTime(new Date('2026-10-21T07:27:30Z'))
 
@@ -2443,7 +2530,7 @@ describe('Retry-After contract', () => {
 
   it.for([
     { label: 'RFC 850', header: 'Wednesday, 21-Oct-26 07:28:00 GMT' },
-    { label: 'asctime', header: 'Wed Oct 21 07:28:00 2026' }
+    { label: 'asctime', header: 'Wed Oct 21 07:28:00 2026' },
   ])('accepts the obsolete $label form of HTTP-date', async ({ header }) => {
     vi.setSystemTime(new Date('2026-10-21T07:27:30Z'))
 
@@ -2463,51 +2550,51 @@ describe('Retry-After contract', () => {
     { label: 'US-style date', header: 'December 31, 2099' },
     {
       label: 'IMF-fixdate missing its zone',
-      header: 'Wed, 21 Oct 2026 07:28:00'
+      header: 'Wed, 21 Oct 2026 07:28:00',
     },
     {
       label: 'IMF-fixdate with an out-of-range day',
-      header: 'Wed, 32 Oct 2026 07:28:00 GMT'
-    }
+      header: 'Wed, 32 Oct 2026 07:28:00 GMT',
+    },
   ])(
     'returns undefined for a $label, which is not an HTTP-date',
     async ({ header }) => {
       vi.setSystemTime(new Date('2026-10-21T07:27:30Z'))
 
       expect(await retryAfterSeconds(header)).toBeUndefined()
-    }
+    },
   )
 
   it.for([
     {
       label: 'February 29 outside a leap year',
-      header: 'Wed, 29 Feb 2023 07:28:00 GMT'
+      header: 'Wed, 29 Feb 2023 07:28:00 GMT',
     },
     {
       label: 'a day past the end of the month',
-      header: 'Wed, 31 Nov 2026 07:28:00 GMT'
+      header: 'Wed, 31 Nov 2026 07:28:00 GMT',
     },
     { label: 'an hour past midnight', header: 'Wed, 21 Oct 2026 24:00:00 GMT' },
     {
       label: 'a minute past the hour',
-      header: 'Wed, 21 Oct 2026 07:60:00 GMT'
+      header: 'Wed, 21 Oct 2026 07:60:00 GMT',
     },
     {
       label: 'an out-of-range RFC 850 day',
-      header: 'Wednesday, 29-Feb-23 07:28:00 GMT'
+      header: 'Wednesday, 29-Feb-23 07:28:00 GMT',
     },
     {
       label: 'an out-of-range asctime day',
-      header: 'Sun Nov 31 07:28:00 2026'
+      header: 'Sun Nov 31 07:28:00 2026',
     },
     {
       label: 'an IMF-fixdate year before 1900',
-      header: 'Mon, 06 Nov 1899 08:49:37 GMT'
+      header: 'Mon, 06 Nov 1899 08:49:37 GMT',
     },
     {
       label: 'an asctime year before 1900',
-      header: 'Mon Nov  6 08:49:37 1899'
-    }
+      header: 'Mon Nov  6 08:49:37 1899',
+    },
   ])('returns undefined for $label', async ({ header }) => {
     vi.setSystemTime(new Date('2026-10-21T07:27:30Z'))
 
@@ -2536,10 +2623,10 @@ describe('Retry-After contract', () => {
     vi.setSystemTime(new Date('2026-10-21T07:27:30Z'))
 
     const expected = Math.ceil(
-      (Date.UTC(2060, 9, 21, 7, 28, 0) - Date.now()) / 1000
+      (Date.UTC(2060, 9, 21, 7, 28, 0) - Date.now()) / 1000,
     )
     expect(await retryAfterSeconds('Thursday, 21-Oct-60 07:28:00 GMT')).toBe(
-      expected
+      expected,
     )
   })
 
@@ -2559,17 +2646,17 @@ describe('Retry-After contract', () => {
     vi.setSystemTime(new Date('2076-01-01T00:00:00Z'))
 
     const expected = Math.ceil(
-      (Date.UTC(2100, 11, 31, 0, 0, 0) - Date.now()) / 1000
+      (Date.UTC(2100, 11, 31, 0, 0, 0) - Date.now()) / 1000,
     )
     expect(await retryAfterSeconds('Friday, 31-Dec-00 00:00:00 GMT')).toBe(
-      expected
+      expected,
     )
   })
 })
 
 const emptyThreadPage = {
   threads: [],
-  pagination: { offset: 0, limit: 1, total: 0, has_more: false }
+  pagination: { offset: 0, limit: 1, total: 0, has_more: false },
 }
 
 describe('user auth on agent requests', () => {
@@ -2590,10 +2677,10 @@ describe('user auth on agent requests', () => {
     const [authorizing] = vi.mocked(withAgentAuth).mock.calls[0]
     expect(authorizing.method).toBe('POST')
     expect(new Headers(authorizing.headers).get('Content-Type')).toBe(
-      'application/json'
+      'application/json',
     )
     expect(JSON.parse(String(authorizing.body))).toMatchObject({
-      content: 'hi'
+      content: 'hi',
     })
   })
 
@@ -2603,10 +2690,10 @@ describe('user auth on agent requests', () => {
     await makeClient().getMessages('t1')
 
     expect(lastCall().init).toBe(
-      await vi.mocked(withAgentAuth).mock.results[0].value
+      await vi.mocked(withAgentAuth).mock.results[0].value,
     )
     expect(new Headers(lastCall().init.headers).get('Authorization')).toBe(
-      'Bearer id-token'
+      'Bearer id-token',
     )
   })
 
@@ -2619,7 +2706,7 @@ describe('user auth on agent requests', () => {
     expect(route).toBe('/agent/threads?limit=1')
     expect(init.method).toBe('GET')
     expect(new Headers(init.headers).get('Authorization')).toBe(
-      'Bearer id-token'
+      'Bearer id-token',
     )
   })
 
@@ -2630,7 +2717,7 @@ describe('user auth on agent requests', () => {
     await makeClient().getMessages('t1')
 
     expect(new Headers(lastCall().init.headers).has('Authorization')).toBe(
-      false
+      false,
     )
   })
 })
@@ -2640,7 +2727,7 @@ describe('usage status', () => {
     respond(jsonResponse(200, { has_used_agent: false }))
 
     await expect(makeClient().getUsageStatus()).resolves.toEqual({
-      has_used_agent: false
+      has_used_agent: false,
     })
     expect(lastCall().route).toBe('/agent/usage-status')
   })
@@ -2651,8 +2738,8 @@ describe('usage status', () => {
     await expect(makeClient().getUsageStatus()).rejects.toMatchObject({
       name: 'ZodError',
       issues: expect.arrayContaining([
-        expect.objectContaining({ path: ['has_used_agent'] })
-      ])
+        expect.objectContaining({ path: ['has_used_agent'] }),
+      ]),
     })
   })
 
@@ -2661,7 +2748,7 @@ describe('usage status', () => {
 
     await expect(makeClient().getUsageStatus()).rejects.toMatchObject({
       name: 'AgentApiError',
-      status: 500
+      status: 500,
     })
   })
 })
@@ -2678,9 +2765,9 @@ describe('postMessage request timeout', () => {
           json: () =>
             new Promise((_resolve, reject) => {
               signal?.addEventListener('abort', () => reject(signal.reason), {
-                once: true
+                once: true,
               })
-            })
+            }),
         } as Response
       })
 
@@ -2692,12 +2779,41 @@ describe('postMessage request timeout', () => {
       const failure = await caught
       expect(failure).toBeInstanceOf(AgentResponseUnreadableError)
       expect((failure as Error).cause).toMatchObject({
-        name: 'TimeoutError'
+        name: 'TimeoutError',
       })
       expect(lastCall().init.signal?.aborted).toBe(true)
       expect(describeAgentRequestFailure(failure)).toEqual({
         request_path: '/agent/threads/{threadId}/messages',
-        request_error: 'AgentResponseUnreadableError'
+        request_error: 'AgentResponseUnreadableError',
+        request_timed_out: true,
+        request_elapsed_s: 60,
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('records a send that failed before its deadline as not timed out, with its elapsed seconds', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.mocked(api.fetchApi).mockImplementationOnce(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 2_400))
+        return jsonResponse(500, { error: 'boom' })
+      })
+
+      const caught = makeClient()
+        .postMessage('t1', { content: 'slow fail' })
+        .catch((error: unknown) => error)
+      await vi.advanceTimersByTimeAsync(2_400)
+
+      const failure = await caught
+      expect(failure).toBeInstanceOf(AgentApiError)
+      expect(describeAgentRequestFailure(failure)).toEqual({
+        request_path: '/agent/threads/{threadId}/messages',
+        request_status: 500,
+        request_error: 'AgentApiError',
+        request_timed_out: false,
+        request_elapsed_s: 2,
       })
     } finally {
       vi.useRealTimers()
@@ -2724,17 +2840,17 @@ describe('deleteThread', () => {
         {
           error: 'cancellation was not confirmed; retry delete',
           code: 'cancel_not_requested',
-          retryable: true
+          retryable: true,
         },
-        { 'Retry-After': '2' }
-      )
+        { 'Retry-After': '2' },
+      ),
     )
 
     await expect(makeClient().deleteThread('t7')).rejects.toMatchObject({
       name: 'AgentApiError',
       status: 503,
       retryAfterSeconds: 2,
-      operation: 'delete_thread'
+      operation: 'delete_thread',
     })
   })
 
@@ -2746,8 +2862,8 @@ describe('deleteThread', () => {
       await expect(makeClient().deleteThread('t7')).rejects.toMatchObject({
         name: 'AgentApiError',
         status,
-        operation: 'delete_thread'
+        operation: 'delete_thread',
       })
-    }
+    },
   )
 })

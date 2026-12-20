@@ -117,7 +117,7 @@ import { computed, ref, watch } from 'vue'
 
 import type {
   BillingAuthenticationState,
-  SubscriptionPreview
+  SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
 
 import CheckoutButton from './CheckoutButton.vue'
@@ -137,11 +137,11 @@ import {
   formatRenewalAmount,
   formatUsdFromCents,
   isAnnualDuration,
-  resolveRenewalDate
+  resolveRenewalDate,
 } from './checkoutQuote'
 import {
   isVerificationOffered,
-  isVerificationRecoveryActive
+  isVerificationRecoveryActive,
 } from './checkoutRecovery'
 
 const {
@@ -162,7 +162,7 @@ const {
   summaryReplaced = false,
   paymentCancelable = false,
   cancelingPayment = false,
-  cancelPaymentError = null
+  cancelPaymentError = null,
 } = defineProps<{
   previewData: SubscriptionPreview
   /** The plan switched to: its name and the credits one month refills. All
@@ -204,13 +204,13 @@ const recoveryState = computed(() => ({
   actionUrl,
   authenticationState,
   reconciliationOperationId,
-  embeddedCheckoutEnabled
+  embeddedCheckoutEnabled,
 }))
 const verificationUrl = computed(() =>
-  isVerificationOffered(recoveryState.value) ? actionUrl : null
+  isVerificationOffered(recoveryState.value) ? actionUrl : null,
 )
 const verificationRecoveryActive = computed(() =>
-  isVerificationRecoveryActive(recoveryState.value)
+  isVerificationRecoveryActive(recoveryState.value),
 )
 const quoteIsUsable = computed(() => !embeddedCheckoutEnabled || quoteIsCurrent)
 const interactionLocked = computed(() => isLoading || isApplyingPromotionCode)
@@ -220,13 +220,13 @@ function formatDate(date: string | Date): string {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
-    timeZone: 'UTC'
+    timeZone: 'UTC',
   }).format(typeof date === 'string' ? new Date(date) : date)
 }
 
 const isImmediate = computed(() => previewData.is_immediate)
 const newIsYearly = computed(() =>
-  isAnnualDuration(previewData.new_plan.duration)
+  isAnnualDuration(previewData.new_plan.duration),
 )
 
 const reactivationVariant = computed<
@@ -247,17 +247,17 @@ const reactivationVariant = computed<
 const cancelAt = computed(() => previewData.cancel_at)
 
 const isReactivating = computed(
-  () => reactivationVariant.value !== null && !!cancelAt.value
+  () => reactivationVariant.value !== null && !!cancelAt.value,
 )
 
 const chargeCents = computed(
-  () => previewData.amount_due_cents ?? previewData.cost_today_cents
+  () => previewData.amount_due_cents ?? previewData.cost_today_cents,
 )
 const requiresChargeConsent = computed(
-  () => previewData.requires_reactivation_charge_confirmation === true
+  () => previewData.requires_reactivation_charge_confirmation === true,
 )
 const chargeDisplay = computed(
-  () => `$${formatUsdFromCents(chargeCents.value)}`
+  () => `$${formatUsdFromCents(chargeCents.value)}`,
 )
 
 const reactivationConfirmed = ref(false)
@@ -267,30 +267,30 @@ watch(
   () => previewData,
   () => {
     reactivationConfirmed.value = false
-  }
+  },
 )
 
 const confirmDisabled = computed(
   () =>
     !subscriptionLoaded ||
-    (requiresChargeConsent.value && !reactivationConfirmed.value)
+    (requiresChargeConsent.value && !reactivationConfirmed.value),
 )
 const confirmBlocked = computed(
   () =>
     confirmDisabled.value ||
     !quoteIsUsable.value ||
-    verificationRecoveryActive.value
+    verificationRecoveryActive.value,
 )
 const confirmReactivation = computed(
   () =>
     isReactivating.value &&
-    (!requiresChargeConsent.value || reactivationConfirmed.value)
+    (!requiresChargeConsent.value || reactivationConfirmed.value),
 )
 
 const bannerTitle = computed(() =>
   reactivationVariant.value === 'duration_change' && newIsYearly.value
     ? copy.reactivation.titleAnnual
-    : copy.reactivation.title
+    : copy.reactivation.title,
 )
 const bannerBody = computed(() => {
   const bodies =
@@ -316,14 +316,14 @@ const bannerSegments = computed(() =>
     'date',
     'newPlan',
     'nextDate',
-    'amount'
+    'amount',
   ] as const).map((segment) => {
     if (segment.kind === 'text') return { text: segment.text, emphasis: false }
     if (segment.key === 'amount') {
       return { text: chargeDisplay.value, emphasis: true }
     }
     return { text: bannerValues.value[segment.key], emphasis: false }
-  })
+  }),
 )
 
 const newMonthlyUsd = computed(() => {
@@ -333,14 +333,14 @@ const newMonthlyUsd = computed(() => {
 const heroPrice = computed(() => newMonthlyUsd.value.toFixed(0))
 
 const annualTotalFormatted = computed(
-  () => `$${formatNumber(previewData.new_plan.price_cents / 100, locale)}`
+  () => `$${formatNumber(previewData.new_plan.price_cents / 100, locale)}`,
 )
 
 const refillCredits = computed(() =>
   formatNumber(
     newIsYearly.value ? plan.monthlyCredits * 12 : plan.monthlyCredits,
-    locale
-  )
+    locale,
+  ),
 )
 const refillLabel = computed(() => {
   if (isImmediate.value) {
@@ -356,13 +356,13 @@ const refillLabel = computed(() => {
 const billedLabel = computed(() =>
   newIsYearly.value
     ? copy.billedYearly(annualTotalFormatted.value)
-    : copy.billedMonthly
+    : copy.billedMonthly,
 )
 
 const planDetails = computed(() =>
   isImmediate.value
     ? [billedLabel.value, copy.switchesToday]
-    : [copy.startsOn(effectiveDateLabel.value)]
+    : [copy.startsOn(effectiveDateLabel.value)],
 )
 
 const refillNote = computed(() => {
@@ -380,9 +380,9 @@ const discounts = computed(() =>
         name: discount.name || discount.code,
         amount: discount.amount_off_cents
           ? `$${formatUsdFromCents(discount.amount_off_cents)}`
-          : ''
+          : '',
       }))
-    : []
+    : [],
 )
 
 const effectiveDateLabel = computed(() => formatDate(previewData.effective_at))
@@ -397,11 +397,11 @@ const bannerValues = computed(() => ({
   plan: currentPlanName,
   date: cancelAt.value ? formatDate(cancelAt.value) : '',
   newPlan: plan.name,
-  nextDate: nextPaymentDate.value ?? ''
+  nextDate: nextPaymentDate.value ?? '',
 }))
 
 const confirmTitle = computed(() =>
-  isImmediate.value ? copy.confirmUpgradeTitle : copy.confirmChangeTitle
+  isImmediate.value ? copy.confirmUpgradeTitle : copy.confirmChangeTitle,
 )
 const confirmCta = computed(() => {
   // Gated on isReactivating, like the banner and the emitted consent, so the
@@ -415,7 +415,7 @@ const confirmCta = computed(() => {
   return copy.reactivation.confirmButtonWithCharge(chargeDisplay.value)
 })
 const amountDueToday = computed(
-  () => formatAmountDueToday(previewData, locale) || copy.quoteUnavailable
+  () => formatAmountDueToday(previewData, locale) || copy.quoteUnavailable,
 )
 const renewalTerms = computed(() => {
   const amount = formatRenewalAmount(previewData, locale)

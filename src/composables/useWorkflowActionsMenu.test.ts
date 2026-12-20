@@ -15,7 +15,7 @@ import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projec
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import {
   clearProjectWorkflowMeta,
-  setProjectWorkflowMeta
+  setProjectWorkflowMeta,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useWorkflowActionsMenu as useWorkflowActionsMenuComposable } from '@/composables/useWorkflowActionsMenu'
@@ -30,7 +30,7 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 let mockBookmarkStore: ReturnType<typeof useWorkflowBookmarkStore>
@@ -51,14 +51,14 @@ vi.mock(import('@/components/builder/useEnterBuilder'), () => {
 })
 
 vi.mock(
-  import('@/platform/workflow/deploy/composables/lazyDeployToComfyApiDialog')
+  import('@/platform/workflow/deploy/composables/lazyDeployToComfyApiDialog'),
 )
 
 const mockDistributionState = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockDistributionState.isCloud
-  }
+  },
 }))
 
 function useWorkflowActionsMenu(
@@ -69,7 +69,7 @@ function useWorkflowActionsMenu(
     setup() {
       composable = useWorkflowActionsMenuComposable(...args)
       return () => null
-    }
+    },
   })
   render(Wrapper, { global: { plugins: [i18n] } })
   return composable
@@ -79,7 +79,7 @@ type MenuItems = ReturnType<typeof useWorkflowActionsMenu>['menuItems']['value']
 
 function actionItems(items: MenuItems): WorkflowMenuAction[] {
   return items.filter(
-    (i): i is WorkflowMenuAction => !i.separator && i.visible !== false
+    (i): i is WorkflowMenuAction => !i.separator && i.visible !== false,
   )
 }
 
@@ -105,7 +105,7 @@ describe('useWorkflowActionsMenu', () => {
     vi.mocked(mockBookmarkStore.isBookmarked).mockReturnValue(false)
     vi.mocked(mockSubgraphStore.isSubgraphBlueprint).mockReturnValue(false)
     vi.mocked(
-      lazyDeployToComfyApiDialog.openDeployToComfyApiDialog
+      lazyDeployToComfyApiDialog.openDeployToComfyApiDialog,
     ).mockResolvedValue(undefined)
     mockDistributionState.isCloud = false
     mockAppModeStore.selectedInputs.length = 0
@@ -114,7 +114,7 @@ describe('useWorkflowActionsMenu', () => {
       NonNullable<typeof mockWorkflowStore.activeWorkflow>
     >({
       path: 'test.json',
-      isPersisted: true
+      isPersisted: true,
     })
   })
 
@@ -146,7 +146,7 @@ describe('useWorkflowActionsMenu', () => {
   it('hides delete item when includeDelete is false', () => {
     const { menuItems } = useWorkflowActionsMenu(vi.fn(), {
       isRoot: true,
-      includeDelete: false
+      includeDelete: false,
     })
     const labels = menuLabels(menuItems.value)
 
@@ -173,7 +173,7 @@ describe('useWorkflowActionsMenu', () => {
     >({
       path: 'test.json',
       isPersisted: true,
-      activeMode: 'app'
+      activeMode: 'app',
     })
 
     const { menuItems } = useWorkflowActionsMenu(vi.fn(), { isRoot: true })
@@ -197,7 +197,7 @@ describe('useWorkflowActionsMenu', () => {
     const { menuItems } = useWorkflowActionsMenu(vi.fn(), { isRoot: true })
     const appModeItem = findItem(
       menuItems.value,
-      'breadcrumbsMenu.enterAppMode'
+      'breadcrumbsMenu.enterAppMode',
     )
 
     expect(appModeItem.badge).toBeDefined()
@@ -206,7 +206,7 @@ describe('useWorkflowActionsMenu', () => {
   it('calls startRename when rename command is invoked', async () => {
     const startRename = vi.fn()
     const { menuItems } = useWorkflowActionsMenu(startRename, {
-      isRoot: true
+      isRoot: true,
     })
 
     await findItem(menuItems.value, 'g.rename').command?.()
@@ -218,14 +218,14 @@ describe('useWorkflowActionsMenu', () => {
     const customWorkflow = ref({
       path: 'custom.json',
       isPersisted: true,
-      isTemporary: false
+      isTemporary: false,
     } as ComfyWorkflow)
 
     vi.mocked(mockBookmarkStore.isBookmarked).mockReturnValue(false)
 
     const { menuItems } = useWorkflowActionsMenu(vi.fn(), {
       isRoot: true,
-      workflow: customWorkflow
+      workflow: customWorkflow,
     })
 
     expect(menuItems.value.length).toBeGreaterThan(0)
@@ -249,7 +249,7 @@ describe('useWorkflowActionsMenu', () => {
 
     expect(useWorkflowService().duplicateWorkflow).toHaveBeenCalledWith(
       mockWorkflowStore.activeWorkflow,
-      { initiator: 'user' }
+      { initiator: 'user' },
     )
   })
 
@@ -264,11 +264,11 @@ describe('useWorkflowActionsMenu', () => {
     const { menuItems } = useWorkflowActionsMenu(vi.fn(), { isRoot: true })
     await findItem(
       menuItems.value,
-      'breadcrumbsMenu.deleteWorkflow'
+      'breadcrumbsMenu.deleteWorkflow',
     ).command?.()
 
     expect(useWorkflowService().deleteWorkflow).toHaveBeenCalledWith(
-      mockWorkflowStore.activeWorkflow
+      mockWorkflowStore.activeWorkflow,
     )
   })
 
@@ -283,7 +283,7 @@ describe('useWorkflowActionsMenu', () => {
     const { menuItems } = useWorkflowActionsMenu(vi.fn(), { isRoot: true })
     await findItem(
       menuItems.value,
-      'breadcrumbsMenu.enterBuilderMode'
+      'breadcrumbsMenu.enterBuilderMode',
     ).command?.()
 
     expect(useEnterBuilder().enterBuilder).toHaveBeenCalled()
@@ -294,7 +294,7 @@ describe('useWorkflowActionsMenu', () => {
       NonNullable<typeof mockWorkflowStore.activeWorkflow>
     >({
       path: 'test.json',
-      isPersisted: true
+      isPersisted: true,
     })
     mockAppModeStore.selectedInputs.push([1, 'widget'])
     mockAppModeStore.selectedOutputs.push(toNodeId(2))
@@ -312,7 +312,7 @@ describe('useWorkflowActionsMenu', () => {
 
     expect(mockCommandStore.execute).toHaveBeenCalledWith(
       'Comfy.ToggleLinear',
-      { metadata: { source: 'breadcrumb_menu' } }
+      { metadata: { source: 'breadcrumb_menu' } },
     )
   })
 
@@ -321,7 +321,7 @@ describe('useWorkflowActionsMenu', () => {
       NonNullable<typeof mockWorkflowStore.activeWorkflow>
     >({
       path: 'test.json',
-      isPersisted: false
+      isPersisted: false,
     })
 
     const { menuItems } = useWorkflowActionsMenu(vi.fn(), { isRoot: true })
@@ -336,7 +336,7 @@ describe('useWorkflowActionsMenu', () => {
     >({
       path: 'test.json',
       isPersisted: true,
-      isTemporary: true
+      isTemporary: true,
     })
 
     const { menuItems } = useWorkflowActionsMenu(vi.fn(), { isRoot: true })
@@ -353,7 +353,7 @@ describe('useWorkflowActionsMenu', () => {
 
     const nested = useWorkflowActionsMenu(vi.fn(), { isRoot: false })
     expect(menuLabels(nested.menuItems.value)).not.toContain(
-      'deployToComfyApi.buttonLabel'
+      'deployToComfyApi.buttonLabel',
     )
   })
 
@@ -363,7 +363,7 @@ describe('useWorkflowActionsMenu', () => {
     const { menuItems } = useWorkflowActionsMenu(vi.fn(), { isRoot: true })
 
     expect(menuLabels(menuItems.value)).not.toContain(
-      'deployToComfyApi.buttonLabel'
+      'deployToComfyApi.buttonLabel',
     )
   })
 
@@ -374,80 +374,80 @@ describe('useWorkflowActionsMenu', () => {
     await deploy.command?.()
 
     expect(
-      lazyDeployToComfyApiDialog.openDeployToComfyApiDialog
+      lazyDeployToComfyApiDialog.openDeployToComfyApiDialog,
     ).toHaveBeenCalledOnce()
   })
 
   it('does not deploy a workflow that fails to activate', async () => {
     const customWorkflow = ref(
-      fromPartial<ComfyWorkflow>({ path: 'other.json', isPersisted: true })
+      fromPartial<ComfyWorkflow>({ path: 'other.json', isPersisted: true }),
     )
     vi.mocked(useWorkflowService().openWorkflow).mockResolvedValueOnce(false)
     const { menuItems } = useWorkflowActionsMenu(vi.fn(), {
       isRoot: true,
-      workflow: customWorkflow
+      workflow: customWorkflow,
     })
 
     await findItem(menuItems.value, 'deployToComfyApi.buttonLabel').command?.()
 
     expect(
-      lazyDeployToComfyApiDialog.openDeployToComfyApiDialog
+      lazyDeployToComfyApiDialog.openDeployToComfyApiDialog,
     ).not.toHaveBeenCalled()
   })
 
   it('switches to custom workflow before executing rename', async () => {
     const customWorkflow = ref({
       path: 'other.json',
-      isPersisted: true
+      isPersisted: true,
     } as ComfyWorkflow)
     const startRename = vi.fn()
 
     const { menuItems } = useWorkflowActionsMenu(startRename, {
       isRoot: true,
-      workflow: customWorkflow
+      workflow: customWorkflow,
     })
     await findItem(menuItems.value, 'g.rename').command?.()
 
     expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
       customWorkflow.value,
-      { initiator: 'user' }
+      { initiator: 'user' },
     )
     expect(startRename).toHaveBeenCalled()
   })
 
   it('switches to the right-clicked workflow before opening the deploy dialog', async () => {
     const customWorkflow = ref(
-      fromPartial<ComfyWorkflow>({ path: 'other.json', isPersisted: true })
+      fromPartial<ComfyWorkflow>({ path: 'other.json', isPersisted: true }),
     )
 
     const { menuItems } = useWorkflowActionsMenu(vi.fn(), {
       isRoot: true,
-      workflow: customWorkflow
+      workflow: customWorkflow,
     })
     const activation: { finish?: () => void } = {}
     vi.mocked(useWorkflowService().openWorkflow).mockReturnValueOnce(
       new Promise<boolean>((resolve) => {
         activation.finish = () => resolve(true)
-      })
+      }),
     )
 
     const deploying = findItem(
       menuItems.value,
-      'deployToComfyApi.buttonLabel'
+      'deployToComfyApi.buttonLabel',
     ).command?.()
 
     expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
       customWorkflow.value,
-      { initiator: 'user' }
+      { initiator: 'user' },
     )
     expect(
-      lazyDeployToComfyApiDialog.openDeployToComfyApiDialog
+      lazyDeployToComfyApiDialog.openDeployToComfyApiDialog,
     ).not.toHaveBeenCalled()
     expect(activation.finish).toBeTypeOf('function')
     activation.finish?.()
     await deploying
     expect(
-      lazyDeployToComfyApiDialog.openDeployToComfyApiDialog
+      lazyDeployToComfyApiDialog.openDeployToComfyApiDialog,
     ).toHaveBeenCalledOnce()
   })
 
@@ -458,22 +458,22 @@ describe('useWorkflowActionsMenu', () => {
       'project_admin in project',
       listProjectsByRole.projectAdmin,
       'proj-studio',
-      true
+      true,
     ],
     [
       'workspace_admin in project',
       listProjectsByRole.workspaceAdmin,
       'proj-studio',
-      true
+      true,
     ],
     ['owner in project', listProjectsByRole.owner, 'proj-studio', true],
     [
       'viewer in default project',
       listProjectsByRole.viewer,
       'proj-default',
-      true
+      true,
     ],
-    ['projects off', null, null, true]
+    ['projects off', null, null, true],
   ] as const)(
     'gates workflow write menu items by project.workflow permission for %s',
     async ([, response, projectId, expected]) => {
@@ -489,8 +489,8 @@ describe('useWorkflowActionsMenu', () => {
               {
                 id: 'wf-studio',
                 projectId: 'proj-studio',
-                latestVersion: 1
-              }
+                latestVersion: 1,
+              },
             )
           }
         }
@@ -507,7 +507,7 @@ describe('useWorkflowActionsMenu', () => {
         clearProjectWorkflowMeta()
         setSelectedProjectId(undefined)
       }
-    }
+    },
   )
 
   it.for([
@@ -517,7 +517,7 @@ describe('useWorkflowActionsMenu', () => {
       'proj-readonly',
       false,
       ['rename', 'save', 'delete', 'duplicate'],
-      ['save-as']
+      ['save-as'],
     ],
     [
       'modified workflow from writable project with read-only selected',
@@ -525,7 +525,7 @@ describe('useWorkflowActionsMenu', () => {
       'proj-readonly',
       true,
       ['rename', 'save', 'delete'],
-      ['duplicate', 'save-as']
+      ['duplicate', 'save-as'],
     ],
     [
       'unmodified saved workflow from read-only project with writable selected',
@@ -533,8 +533,8 @@ describe('useWorkflowActionsMenu', () => {
       'proj-writable',
       false,
       ['save-as'],
-      ['rename', 'save', 'delete', 'duplicate']
-    ]
+      ['rename', 'save', 'delete', 'duplicate'],
+    ],
   ] as const)(
     'gates retained-workflow actions for %s',
     async ([
@@ -543,26 +543,26 @@ describe('useWorkflowActionsMenu', () => {
       selectedProjectId,
       isModified,
       expectedVisible,
-      expectedHidden
+      expectedHidden,
     ]) => {
       try {
         const writableProject = {
           ...listProjectsByRole.editor.projects[1],
           id: 'proj-writable',
-          name: 'Writable'
+          name: 'Writable',
         }
         const readOnlyProject = {
           ...listProjectsByRole.viewer.projects[1],
           id: 'proj-readonly',
-          name: 'ReadOnly'
+          name: 'ReadOnly',
         }
         vi.spyOn(projectsApi, 'list').mockResolvedValueOnce({
           ...listProjectsByRole.editor,
           projects: [
             listProjectsByRole.editor.projects[0],
             writableProject,
-            readOnlyProject
-          ]
+            readOnlyProject,
+          ],
         })
         const store = useProjectsStore()
         await store.load()
@@ -575,12 +575,12 @@ describe('useWorkflowActionsMenu', () => {
           path: 'retained.json',
           isPersisted: true,
           isTemporary: false,
-          isModified
+          isModified,
         })
         setProjectWorkflowMeta('wf-retained', {
           id: 'wf-remote',
           projectId: sourceProjectId,
-          latestVersion: 1
+          latestVersion: 1,
         })
 
         const { menuItems } = useWorkflowActionsMenu(vi.fn(), { isRoot: true })
@@ -598,15 +598,41 @@ describe('useWorkflowActionsMenu', () => {
         clearProjectWorkflowMeta()
         setSelectedProjectId(undefined)
       }
-    }
+    },
   )
+
+  it.for([
+    ['hides', 'a named project', 'proj-studio', false],
+    ['offers', 'the default project', 'proj-default', true],
+    ['offers', 'Projects unavailable', null, true],
+  ] as const)('%s Share on Cloud in %s', async ([, , projectId, expected]) => {
+    try {
+      mockDistributionState.isCloud = true
+      if (projectId) {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+          listProjectsByRole.owner,
+        )
+        const store = useProjectsStore()
+        await store.load()
+        store.select(projectId)
+      }
+      const { menuItems } = useWorkflowActionsMenu(vi.fn(), { isRoot: true })
+      const visibleIds = menuItems.value
+        .filter((item) => !('separator' in item) && item.visible !== false)
+        .map((item) => ('id' in item ? item.id : undefined))
+
+      expect(visibleIds.includes('share')).toBe(expected)
+    } finally {
+      setSelectedProjectId(undefined)
+    }
+  })
 
   it.for([
     ['viewer (read)', listProjectsByRole.viewer, false],
     ['runner (read)', listProjectsByRole.runner, false],
     ['builder (write)', listProjectsByRole.builder, true],
     ['editor (write)', listProjectsByRole.editor, true],
-    ['project admin (write)', listProjectsByRole.projectAdmin, true]
+    ['project admin (write)', listProjectsByRole.projectAdmin, true],
   ] as const)(
     'gates Delete on another member workflow in a non-default project for %s',
     async ([, response, expected]) => {
@@ -620,7 +646,7 @@ describe('useWorkflowActionsMenu', () => {
             id: 'wf-other',
             projectId: 'proj-studio',
             delete_restorable: true,
-            latestVersion: 1
+            latestVersion: 1,
           })
         }
         const { menuItems } = useWorkflowActionsMenu(vi.fn(), { isRoot: true })
@@ -632,6 +658,6 @@ describe('useWorkflowActionsMenu', () => {
         clearProjectWorkflowMeta()
         setSelectedProjectId(undefined)
       }
-    }
+    },
   )
 })

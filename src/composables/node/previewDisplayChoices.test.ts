@@ -14,7 +14,7 @@ vi.mock(import('@/scripts/app'))
 describe(previewDisplayChoices, () => {
   it.for<{ chosen: PreviewDisplay; choices: string[] }>([
     { chosen: 'auto', choices: [] },
-    { chosen: 'shown', choices: ['previewHidden', 'previewAuto'] }
+    { chosen: 'shown', choices: ['previewHidden', 'previewAuto'] },
   ])(
     'offers $choices on a node without previews whose saved display is $chosen',
     ({ chosen, choices }) => {
@@ -25,7 +25,7 @@ describe(previewDisplayChoices, () => {
       setPreviewDisplay(node, chosen)
 
       expect(previewDisplayChoices(node).map(({ id }) => id)).toEqual(choices)
-    }
+    },
   )
 
   it('offers to reserve or hide the preview of a SaveVideo node before it runs', () => {
@@ -39,7 +39,7 @@ describe(previewDisplayChoices, () => {
       output: ['VIDEO'],
       output_is_list: [false],
       output_name: ['video'],
-      output_node: true
+      output_node: true,
     })
     const rootGraph = createTestRootGraph()
     const node = new LGraphNode('SaveVideo', 'SaveVideo')
@@ -48,7 +48,7 @@ describe(previewDisplayChoices, () => {
 
     expect(previewDisplayChoices(node).map(({ id }) => id)).toEqual([
       'previewShown',
-      'previewHidden'
+      'previewHidden',
     ])
   })
 })

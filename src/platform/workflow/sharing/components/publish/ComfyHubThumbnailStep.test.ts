@@ -29,16 +29,16 @@ function createTestI18n() {
           uploadPromptDropVideo: 'drop a video here',
           uploadComparisonBeforePrompt: 'Before',
           uploadComparisonAfterPrompt: 'After',
-          uploadThumbnailHint: '1:1 preferred, 1080p max'
-        }
-      }
-    }
+          uploadThumbnailHint: '1:1 preferred, 1080p max',
+        },
+      },
+    },
   })
 }
 
 function renderStep(
   props: Record<string, unknown> = {},
-  callbacks: Record<string, ReturnType<typeof vi.fn>> = {}
+  callbacks: Record<string, ReturnType<typeof vi.fn>> = {},
 ) {
   return render(ComfyHubThumbnailStep, {
     props: { thumbnailType: 'image' as ThumbnailType, ...props, ...callbacks },
@@ -47,11 +47,11 @@ function renderStep(
       stubs: {
         ToggleGroup: {
           template:
-            '<div><button data-testid="type-image" @click="$emit(\'update:modelValue\', \'image\')" /><button data-testid="type-video" @click="$emit(\'update:modelValue\', \'video\')" /><button data-testid="type-comparison" @click="$emit(\'update:modelValue\', \'imageComparison\')" /><slot /></div>'
+            '<div><button data-testid="type-image" @click="$emit(\'update:modelValue\', \'image\')" /><button data-testid="type-video" @click="$emit(\'update:modelValue\', \'video\')" /><button data-testid="type-comparison" @click="$emit(\'update:modelValue\', \'imageComparison\')" /><slot /></div>',
         },
-        ToggleGroupItem: { template: '<div><slot /></div>', props: ['value'] }
-      }
-    }
+        ToggleGroupItem: { template: '<div><slot /></div>', props: ['value'] },
+      },
+    },
   })
 }
 
@@ -60,12 +60,12 @@ describe('ComfyHubThumbnailStep', () => {
     renderStep({
       thumbnailType: 'image',
       thumbnailUrl: 'https://cdn.example.com/thumb.png',
-      existingThumbnailType: 'image'
+      existingThumbnailType: 'image',
     })
 
     expect(screen.getByRole('img')).toHaveAttribute(
       'src',
-      'https://cdn.example.com/thumb.png'
+      'https://cdn.example.com/thumb.png',
     )
   })
 
@@ -73,7 +73,7 @@ describe('ComfyHubThumbnailStep', () => {
     renderStep({
       thumbnailType: 'video',
       thumbnailUrl: 'https://cdn.example.com/thumb.png',
-      existingThumbnailType: 'image'
+      existingThumbnailType: 'image',
     })
 
     // The image must not leak into the video tab as a preview; the upload
@@ -91,13 +91,13 @@ describe('ComfyHubThumbnailStep', () => {
       {
         thumbnailType: 'image',
         thumbnailUrl: 'https://cdn.example.com/thumb.png',
-        existingThumbnailType: 'image'
+        existingThumbnailType: 'image',
       },
       {
         'onUpdate:thumbnailUrl': onUpdateThumbnailUrl,
         'onUpdate:thumbnailFile': onUpdateThumbnailFile,
-        'onUpdate:thumbnailType': onUpdateThumbnailType
-      }
+        'onUpdate:thumbnailType': onUpdateThumbnailType,
+      },
     )
 
     await user.click(screen.getByTestId('type-video'))
@@ -121,15 +121,15 @@ describe('ComfyHubThumbnailStep', () => {
         thumbnailType: 'imageComparison',
         thumbnailUrl: 'https://cdn.example.com/before.png',
         comparisonAfterUrl: 'https://cdn.example.com/after.png',
-        existingThumbnailType: 'imageComparison'
+        existingThumbnailType: 'imageComparison',
       },
       {
         'onUpdate:thumbnailUrl': onUpdateThumbnailUrl,
         'onUpdate:comparisonAfterUrl': onUpdateComparisonAfterUrl,
         'onUpdate:comparisonBeforeFile': onUpdateComparisonBeforeFile,
         'onUpdate:comparisonAfterFile': onUpdateComparisonAfterFile,
-        'onUpdate:thumbnailType': onUpdateThumbnailType
-      }
+        'onUpdate:thumbnailType': onUpdateThumbnailType,
+      },
     )
 
     await user.click(screen.getByTestId('type-image'))
@@ -147,12 +147,12 @@ describe('ComfyHubThumbnailStep', () => {
     const { container } = renderStep({
       thumbnailType: 'video',
       thumbnailUrl: 'https://cdn.example.com/anim.gif',
-      existingThumbnailType: 'video'
+      existingThumbnailType: 'video',
     })
 
     expect(screen.getByRole('img')).toHaveAttribute(
       'src',
-      'https://cdn.example.com/anim.gif'
+      'https://cdn.example.com/anim.gif',
     )
     // oxlint-disable-next-line testing-library/no-node-access, testing-library/no-container
     expect(container.querySelector('video')).toBeNull()
@@ -162,7 +162,7 @@ describe('ComfyHubThumbnailStep', () => {
     const { container } = renderStep({
       thumbnailType: 'video',
       thumbnailUrl: 'https://cdn.example.com/clip.mp4',
-      existingThumbnailType: 'video'
+      existingThumbnailType: 'video',
     })
 
     // oxlint-disable-next-line testing-library/no-node-access, testing-library/no-container
@@ -175,7 +175,7 @@ describe('ComfyHubThumbnailStep', () => {
     const { container } = renderStep({
       thumbnailType: 'video',
       thumbnailUrl: 'https://cdn.example.com/assets/object-key',
-      existingThumbnailType: 'video'
+      existingThumbnailType: 'video',
     })
 
     // oxlint-disable-next-line testing-library/no-node-access, testing-library/no-container
@@ -187,7 +187,7 @@ describe('ComfyHubThumbnailStep', () => {
     const { container } = renderStep({
       thumbnailType: 'video',
       thumbnailUrl: 'https://cdn.example.com/clip?token=abc123',
-      existingThumbnailType: 'video'
+      existingThumbnailType: 'video',
     })
 
     // oxlint-disable-next-line testing-library/no-node-access, testing-library/no-container
@@ -200,12 +200,12 @@ describe('ComfyHubThumbnailStep', () => {
       thumbnailType: 'imageComparison',
       thumbnailUrl: 'https://cdn.example.com/before.png',
       comparisonAfterUrl: 'https://cdn.example.com/after.png',
-      existingThumbnailType: 'imageComparison'
+      existingThumbnailType: 'imageComparison',
     })
 
     // oxlint-disable-next-line testing-library/no-node-access, testing-library/no-container
     const srcs = Array.from(container.querySelectorAll('img')).map((el) =>
-      el.getAttribute('src')
+      el.getAttribute('src'),
     )
     expect(srcs).toContain('https://cdn.example.com/before.png')
     expect(srcs).toContain('https://cdn.example.com/after.png')
@@ -219,12 +219,12 @@ describe('ComfyHubThumbnailStep', () => {
       {
         thumbnailType: 'image',
         thumbnailUrl: 'https://cdn.example.com/thumb.png',
-        existingThumbnailType: 'image'
+        existingThumbnailType: 'image',
       },
       {
         'onUpdate:thumbnailFile': onUpdateThumbnailFile,
-        'onUpdate:thumbnailUrl': onUpdateThumbnailUrl
-      }
+        'onUpdate:thumbnailUrl': onUpdateThumbnailUrl,
+      },
     )
 
     await user.click(screen.getByRole('button', { name: 'Clear' }))
@@ -244,14 +244,14 @@ describe('ComfyHubThumbnailStep', () => {
         thumbnailType: 'imageComparison',
         thumbnailUrl: 'https://cdn.example.com/before.png',
         comparisonAfterUrl: 'https://cdn.example.com/after.png',
-        existingThumbnailType: 'imageComparison'
+        existingThumbnailType: 'imageComparison',
       },
       {
         'onUpdate:thumbnailUrl': onUpdateThumbnailUrl,
         'onUpdate:comparisonAfterUrl': onUpdateComparisonAfterUrl,
         'onUpdate:comparisonBeforeFile': onUpdateComparisonBeforeFile,
-        'onUpdate:comparisonAfterFile': onUpdateComparisonAfterFile
-      }
+        'onUpdate:comparisonAfterFile': onUpdateComparisonAfterFile,
+      },
     )
 
     await user.click(screen.getByRole('button', { name: 'Clear' }))

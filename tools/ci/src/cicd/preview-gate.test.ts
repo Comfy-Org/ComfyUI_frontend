@@ -22,7 +22,7 @@ const FAKE_CURL = [
   'echo "url ${!#}" >> "$FAKE_LOG"',
   'printf "%s" "$FAKE_BODY" > "$body"',
   'printf "%s" "$FAKE_STATUS"',
-  'exit "$FAKE_EXIT"'
+  'exit "$FAKE_EXIT"',
 ].join('\n')
 
 interface Scenario {
@@ -40,41 +40,41 @@ const scenarios: Scenario[] = [
     fake: { status: '204' },
     allowed: 'true',
     requested: MEMBERS_URL,
-    token: 'app-token'
+    token: 'app-token',
   },
   {
     name: 'a non-member of the org',
     fake: { status: '404' },
     allowed: 'false',
-    requested: MEMBERS_URL
+    requested: MEMBERS_URL,
   },
   {
     name: 'an org membership lookup that errors',
     fake: { status: '500' },
     allowed: 'false',
-    requested: MEMBERS_URL
+    requested: MEMBERS_URL,
   },
   {
     name: 'an org membership lookup that cannot connect',
     fake: { status: '000', exit: '7' },
     allowed: 'false',
-    requested: MEMBERS_URL
+    requested: MEMBERS_URL,
   },
   {
     name: 'an org membership lookup whose transfer fails after a 204',
     fake: { status: '204', exit: '18' },
     allowed: 'false',
-    requested: MEMBERS_URL
+    requested: MEMBERS_URL,
   },
   {
     name: 'the App configured without a minted token',
     env: { MEMBERSHIP_TOKEN: '' },
-    allowed: 'false'
+    allowed: 'false',
   },
   {
     name: 'a half-configured App',
     env: { GATE_MODE: 'misconfigured' },
-    allowed: 'false'
+    allowed: 'false',
   },
   ...['write', 'admin'].map((permission): Scenario => ({
     name: `a ${permission} collaborator without the App`,
@@ -82,21 +82,21 @@ const scenarios: Scenario[] = [
     fake: { status: '200', body: JSON.stringify({ permission }) },
     allowed: 'true',
     requested: PERMISSION_URL,
-    token: 'repo-token'
+    token: 'repo-token',
   })),
   ...['read', 'none'].map((permission): Scenario => ({
     name: `a ${permission} collaborator without the App`,
     env: { GATE_MODE: 'repo-writer' },
     fake: { status: '200', body: JSON.stringify({ permission }) },
     allowed: 'false',
-    requested: PERMISSION_URL
+    requested: PERMISSION_URL,
   })),
   {
     name: 'a permission lookup with an unreadable body',
     env: { GATE_MODE: 'repo-writer' },
     fake: { status: '200', body: '<html>' },
     allowed: 'false',
-    requested: PERMISSION_URL
+    requested: PERMISSION_URL,
   },
   {
     name: 'a permission lookup whose transfer fails after a 200 write',
@@ -104,71 +104,71 @@ const scenarios: Scenario[] = [
     fake: {
       status: '200',
       body: JSON.stringify({ permission: 'write' }),
-      exit: '18'
+      exit: '18',
     },
     allowed: 'false',
-    requested: PERMISSION_URL
+    requested: PERMISSION_URL,
   },
   {
     name: 'a non-collaborator without the App',
     env: { GATE_MODE: 'repo-writer' },
     fake: { status: '404' },
     allowed: 'false',
-    requested: PERMISSION_URL
+    requested: PERMISSION_URL,
   },
   {
     name: 'a permission lookup that errors',
     env: { GATE_MODE: 'repo-writer' },
     fake: { status: '502' },
     allowed: 'false',
-    requested: PERMISSION_URL
+    requested: PERMISSION_URL,
   },
   {
     name: 'a fork head repository',
     env: { HEAD_REPO: 'someone/ComfyUI_frontend' },
-    allowed: 'false'
+    allowed: 'false',
   },
   {
     name: 'a deleted fork head repository',
     env: { HEAD_REPO: '' },
-    allowed: 'false'
+    allowed: 'false',
   },
   {
     name: 'a bot outside the allowlist',
     env: { SENDER_LOGIN: 'some-app[bot]', SENDER_TYPE: 'Bot' },
-    allowed: 'false'
+    allowed: 'false',
   },
   {
     name: 'a bot sender type with a plain login',
     env: { SENDER_LOGIN: 'machine-user', SENDER_TYPE: 'Bot' },
-    allowed: 'false'
+    allowed: 'false',
   },
   ...[
     { mode: 'org-member', allowed: 'true' as const },
     { mode: 'repo-writer', allowed: 'true' as const },
     { mode: 'misconfigured', allowed: 'false' as const },
     { mode: '', allowed: 'false' as const },
-    { mode: 'something-else', allowed: 'false' as const }
+    { mode: 'something-else', allowed: 'false' as const },
   ].map(({ mode, allowed }): Scenario => ({
     name: `gate mode '${mode}' with a bot in the allowlist`,
     env: {
       SENDER_LOGIN: 'trusted[bot]',
       SENDER_TYPE: 'Bot',
       BOT_ALLOWLIST: 'other[bot], trusted[bot]',
-      GATE_MODE: mode
+      GATE_MODE: mode,
     },
-    allowed
+    allowed,
   })),
   {
     name: 'a login that could escape the API path',
     env: { SENDER_LOGIN: '../../x' },
-    allowed: 'false'
+    allowed: 'false',
   },
   {
     name: 'a missing sender',
     env: { SENDER_LOGIN: '' },
-    allowed: 'false'
-  }
+    allowed: 'false',
+  },
 ]
 
 describe('preview gate sender check', () => {
@@ -200,8 +200,8 @@ describe('preview gate sender check', () => {
         FAKE_STATUS: scenario.fake?.status ?? '',
         FAKE_BODY: scenario.fake?.body ?? '',
         FAKE_EXIT: scenario.fake?.exit ?? '0',
-        ...scenario.env
-      }
+        ...scenario.env,
+      },
     })
 
     expect(result.stderr).toBe('')
@@ -210,7 +210,7 @@ describe('preview gate sender check', () => {
       readFileSync(output, 'utf8')
         .trim()
         .split('\n')
-        .map((line) => line.split(/=(.*)/s, 2))
+        .map((line) => line.split(/=(.*)/s, 2)),
     )
     expect(outputs.allowed).toBe(scenario.allowed)
     expect(outputs.reason).not.toBe('')

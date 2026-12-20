@@ -5,7 +5,7 @@ import {
   LGraph,
   LGraphCanvas,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
 import { useLitegraphSettings } from '@/platform/settings/composables/useLitegraphSettings'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -54,7 +54,7 @@ function createMockCtx(owner: HTMLCanvasElement): CanvasRenderingContext2D {
     shadowBlur: 0,
     shadowOffsetX: 0,
     shadowOffsetY: 0,
-    imageSmoothingEnabled: true
+    imageSmoothingEnabled: true,
   })
 }
 
@@ -88,7 +88,7 @@ describe('canvas redraw budget while progress events stream in', () => {
       left: 0,
       top: 0,
       width: 1200,
-      height: 800
+      height: 800,
     })
 
     graph = new LGraph()

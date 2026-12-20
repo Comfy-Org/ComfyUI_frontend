@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
@@ -20,7 +20,7 @@ async function addGhostAtCenter(comfyPage: ComfyPage) {
   const nodeRef = await comfyPage.nodeOps.addNode(
     'VAEDecode',
     { ghost: true },
-    { x: centerX, y: centerY }
+    { x: centerX, y: centerY },
   )
   await comfyPage.nextFrame()
 
@@ -66,10 +66,10 @@ for (const mode of ['litegraph', 'vue'] as const) {
 
             return {
               diffX: node.pos[0] + node.size[0] / 2 - cursorCanvasX,
-              diffY: node.pos[1] - 10 - cursorCanvasY
+              diffY: node.pos[1] - 10 - cursorCanvasY,
             }
           },
-          [centerX, centerY] as const
+          [centerX, centerY] as const,
         )
 
         expect(Math.abs(result.diffX)).toBeLessThan(5)
@@ -145,7 +145,7 @@ for (const mode of ['litegraph', 'vue'] as const) {
       })
 
       test('moving ghost onto existing node and clicking places correctly', async ({
-        comfyPage
+        comfyPage,
       }) => {
         // Get existing KSampler node from the default workflow
         const [ksamplerRef] =
@@ -164,7 +164,7 @@ for (const mode of ['litegraph', 'vue'] as const) {
         const ghostRef = await comfyPage.nodeOps.addNode(
           'VAEDecode',
           { ghost: true },
-          { x: startX, y: startY }
+          { x: startX, y: startY },
         )
         await comfyPage.nextFrame()
 
@@ -185,7 +185,7 @@ for (const mode of ['litegraph', 'vue'] as const) {
         const ghostPos = await ghostRef.getPosition()
         expect(
           Math.abs(ghostPos.x - startX) > 20 ||
-            Math.abs(ghostPos.y - startY) > 20
+            Math.abs(ghostPos.y - startY) > 20,
         ).toBe(true)
 
         // Existing node should NOT be selected
@@ -199,7 +199,7 @@ for (const mode of ['litegraph', 'vue'] as const) {
         async ({ comfyPage }) => {
           await comfyPage.settings.setSetting(
             'Comfy.NodeSearchBoxImpl',
-            'default'
+            'default',
           )
 
           // Convert a node to a subgraph and publish it as a blueprint
@@ -207,7 +207,7 @@ for (const mode of ['litegraph', 'vue'] as const) {
           await nodeRef.click('title')
           await comfyPage.nextFrame()
           await comfyPage.command.executeCommand(
-            'Comfy.Graph.ConvertToSubgraph'
+            'Comfy.Graph.ConvertToSubgraph',
           )
           await comfyPage.nextFrame()
           await comfyPage.nextFrame()
@@ -219,10 +219,10 @@ for (const mode of ['litegraph', 'vue'] as const) {
           const blueprintName = `ghost-test-${Date.now()}`
           await subgraphNode.click('title')
           await comfyPage.command.executeCommand('Comfy.PublishSubgraph', {
-            name: blueprintName
+            name: blueprintName,
           })
           await expect(comfyPage.toast.visibleToasts).toHaveCount(1, {
-            timeout: 5000
+            timeout: 5000,
           })
           await comfyPage.toast.closeToasts(1)
 
@@ -258,14 +258,14 @@ for (const mode of ['litegraph', 'vue'] as const) {
           const viewport = comfyPage.page.viewportSize()!
           await comfyPage.page.mouse.click(
             Math.round(viewport.width / 2),
-            Math.round(viewport.height / 2)
+            Math.round(viewport.height / 2),
           )
           await comfyPage.nextFrame()
 
           const afterPlace = await getNodeById(comfyPage, ghostNodeId!)
           expect(afterPlace).not.toBeNull()
           expect(afterPlace!.ghost).toBe(false)
-        }
+        },
       )
 
       test(
@@ -295,8 +295,8 @@ for (const mode of ['litegraph', 'vue'] as const) {
           await expect
             .poll(() =>
               comfyPage.page.evaluate(
-                () => window.app!.canvas.state.ghostNodeId != null
-              )
+                () => window.app!.canvas.state.ghostNodeId != null,
+              ),
             )
             .toBe(true)
 
@@ -305,7 +305,7 @@ for (const mode of ['litegraph', 'vue'] as const) {
           await expect
             .poll(() => comfyPage.subgraph.isInSubgraph(), {
               message:
-                'Escape during ghost placement should cancel the ghost, not exit the subgraph'
+                'Escape during ghost placement should cancel the ghost, not exit the subgraph',
             })
             .toBe(true)
           await expect
@@ -314,15 +314,15 @@ for (const mode of ['litegraph', 'vue'] as const) {
           await expect
             .poll(() =>
               comfyPage.page.evaluate(
-                () => window.app!.canvas.state.ghostNodeId
-              )
+                () => window.app!.canvas.state.ghostNodeId,
+              ),
             )
             .toBeNull()
           await expect
             .poll(() => comfyPage.subgraph.getNodeCount())
             .toBe(initialNodeCount)
-        }
+        },
       )
-    }
+    },
   )
 }

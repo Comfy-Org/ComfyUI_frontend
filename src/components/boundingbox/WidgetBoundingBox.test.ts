@@ -16,9 +16,9 @@ const i18n = createI18n({
   messages: {
     en: {
       boundingBox: { x: 'X', y: 'Y', width: 'Width', height: 'Height' },
-      widgetHistory: { undo: 'Undo', redo: 'Redo' }
-    }
-  }
+      widgetHistory: { undo: 'Undo', redo: 'Redo' },
+    },
+  },
 })
 
 vi.mock(import('@/scripts/app'))
@@ -29,7 +29,7 @@ const ScrubableNumberInputStub = defineComponent({
     modelValue: { type: Number, default: 0 },
     min: { type: Number, default: 0 },
     step: { type: Number, default: 1 },
-    disabled: { type: Boolean, default: false }
+    disabled: { type: Boolean, default: false },
   },
 
   emits: ['update:modelValue'],
@@ -42,7 +42,7 @@ const ScrubableNumberInputStub = defineComponent({
       :data-step="step"
       @input="$emit('update:modelValue', Number(($event.target).value))"
     />
-  `
+  `,
 })
 
 function renderBox(initial: Bounds, disabled = false, widgetId?: WidgetId) {
@@ -53,13 +53,13 @@ function renderBox(initial: Bounds, disabled = false, widgetId?: WidgetId) {
     components: { WidgetBoundingBox },
     setup: () => ({ value, disabled, widgetId, onEditEnd }),
     template:
-      '<WidgetBoundingBox v-model="value" :disabled="disabled" :widget-id="widgetId" @edit-end="onEditEnd" />'
+      '<WidgetBoundingBox v-model="value" :disabled="disabled" :widget-id="widgetId" @edit-end="onEditEnd" />',
   })
   const utils = render(Harness, {
     global: {
       plugins: [i18n],
-      stubs: { ScrubableNumberInput: ScrubableNumberInputStub }
-    }
+      stubs: { ScrubableNumberInput: ScrubableNumberInputStub },
+    },
   })
   return { ...utils, value, editEnds }
 }
@@ -78,7 +78,7 @@ describe('WidgetBoundingBox', () => {
   describe('Initial values', () => {
     it('displays the initial bounds across four inputs', () => {
       renderBox({ x: 10, y: 20, width: 300, height: 400 })
-      const inputs = screen.getAllByRole('spinbutton') as HTMLInputElement[]
+      const inputs = screen.getAllByRole<HTMLInputElement>('spinbutton')
       expect(inputs.map((i) => i.value)).toEqual(['10', '20', '300', '400'])
     })
   })
@@ -97,7 +97,7 @@ describe('WidgetBoundingBox', () => {
   describe('v-model updates', () => {
     it('updates x immutably, preserving y/width/height', async () => {
       const { value } = renderBox({ x: 10, y: 20, width: 100, height: 200 })
-      const inputs = screen.getAllByRole('spinbutton') as HTMLInputElement[]
+      const inputs = screen.getAllByRole<HTMLInputElement>('spinbutton')
       const user = userEvent.setup()
       await user.clear(inputs[0])
       await user.type(inputs[0], '55')
@@ -105,14 +105,14 @@ describe('WidgetBoundingBox', () => {
         x: 55,
         y: 20,
         width: 100,
-        height: 200
+        height: 200,
       })
     })
 
     it('updates height immutably without mutating the original bounds', async () => {
       const initial = { x: 10, y: 20, width: 100, height: 200 }
       const { value } = renderBox(initial)
-      const inputs = screen.getAllByRole('spinbutton') as HTMLInputElement[]
+      const inputs = screen.getAllByRole<HTMLInputElement>('spinbutton')
       const user = userEvent.setup()
       await user.clear(inputs[3])
       await user.type(inputs[3], '500')

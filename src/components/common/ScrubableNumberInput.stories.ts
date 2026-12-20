@@ -1,7 +1,7 @@
 import type {
   ComponentPropsAndSlots,
   Meta,
-  StoryObj
+  StoryObj,
 } from '@storybook/vue3-vite'
 import { ref, toRefs } from 'vue'
 
@@ -23,21 +23,21 @@ const meta: Meta<StoryArgs> = {
     max: { control: 'number' },
     step: { control: 'number' },
     disabled: { control: 'boolean' },
-    hideButtons: { control: 'boolean' }
+    hideButtons: { control: 'boolean' },
   },
   args: {
     min: 0,
     max: 100,
     step: 1,
     disabled: false,
-    hideButtons: false
+    hideButtons: false,
   },
   decorators: [
     (story) => ({
       components: { story },
-      template: '<div class="w-60"><story /></div>'
-    })
-  ]
+      template: '<div class="w-60"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -52,8 +52,8 @@ export const Default: Story = {
       return { value, min, max, step, disabled, hideButtons }
     },
     template:
-      '<ScrubableNumberInput v-model="value" :min :max :step :disabled :hideButtons />'
-  })
+      '<ScrubableNumberInput v-model="value" :min :max :step :disabled :hideButtons />',
+  }),
 }
 
 export const Disabled: Story = {
@@ -66,8 +66,8 @@ export const Disabled: Story = {
       return { value, disabled }
     },
     template:
-      '<ScrubableNumberInput v-model="value" :min="0" :max="100" :step="1" :disabled />'
-  })
+      '<ScrubableNumberInput v-model="value" :min="0" :max="100" :step="1" :disabled />',
+  }),
 }
 
 export const AtMinimum: Story = {
@@ -78,8 +78,8 @@ export const AtMinimum: Story = {
       return { value }
     },
     template:
-      '<ScrubableNumberInput v-model="value" :min="0" :max="100" :step="1" />'
-  })
+      '<ScrubableNumberInput v-model="value" :min="0" :max="100" :step="1" />',
+  }),
 }
 
 export const AtMaximum: Story = {
@@ -90,8 +90,8 @@ export const AtMaximum: Story = {
       return { value }
     },
     template:
-      '<ScrubableNumberInput v-model="value" :min="0" :max="100" :step="1" />'
-  })
+      '<ScrubableNumberInput v-model="value" :min="0" :max="100" :step="1" />',
+  }),
 }
 
 export const FloatPrecision: Story = {
@@ -104,8 +104,8 @@ export const FloatPrecision: Story = {
       return { value, min, max, step }
     },
     template:
-      '<ScrubableNumberInput v-model="value" :min :max :step display-value="0.75" />'
-  })
+      '<ScrubableNumberInput v-model="value" :min :max :step display-value="0.75" />',
+  }),
 }
 
 export const LargeNumber: Story = {
@@ -116,8 +116,8 @@ export const LargeNumber: Story = {
       return { value }
     },
     template:
-      '<ScrubableNumberInput v-model="value" :min="0" :max="Number.MAX_SAFE_INTEGER" :step="1" />'
-  })
+      '<ScrubableNumberInput v-model="value" :min="0" :max="Number.MAX_SAFE_INTEGER" :step="1" />',
+  }),
 }
 
 export const HiddenButtons: Story = {
@@ -130,8 +130,8 @@ export const HiddenButtons: Story = {
       return { value, hideButtons }
     },
     template:
-      '<ScrubableNumberInput v-model="value" :min="0" :max="100" :step="1" :hideButtons />'
-  })
+      '<ScrubableNumberInput v-model="value" :min="0" :max="100" :step="1" :hideButtons />',
+  }),
 }
 
 export const WithControlButton: Story = {
@@ -141,7 +141,7 @@ export const WithControlButton: Story = {
       Button,
       PopoverContent,
       PopoverRoot,
-      PopoverTrigger
+      PopoverTrigger,
     },
     setup() {
       const value = ref(1809000312992)
@@ -164,6 +164,6 @@ export const WithControlButton: Story = {
           </PopoverContent>
         </PopoverRoot>
       </ScrubableNumberInput>
-    `
-  })
+    `,
+  }),
 }

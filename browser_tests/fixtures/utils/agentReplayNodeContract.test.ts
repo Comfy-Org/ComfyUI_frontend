@@ -7,8 +7,8 @@ describe('assertAgentReplayNodeContract', () => {
     expect(
       assertAgentReplayNodeContract({ type: 'DriftedNode' }, undefined, {
         type: 'DriftedNode',
-        hasErrors: false
-      })
+        hasErrors: false,
+      }),
     ).toBe('DriftedNode')
   })
 
@@ -16,8 +16,8 @@ describe('assertAgentReplayNodeContract', () => {
     expect(() =>
       assertAgentReplayNodeContract({ type: 'DriftedNode' }, 'Drifted Node', {
         type: 'DriftedNode',
-        hasErrors: true
-      })
+        hasErrors: true,
+      }),
     ).toThrow('materialized DriftedNode as a missing-node placeholder')
   })
 
@@ -26,8 +26,8 @@ describe('assertAgentReplayNodeContract', () => {
       assertAgentReplayNodeContract(
         { type: 'CLIPTextEncode', title: 'Negative prompt' },
         'CLIP Text Encode',
-        { type: 'CLIPTextEncode', hasErrors: false }
-      )
+        { type: 'CLIPTextEncode', hasErrors: false },
+      ),
     ).toBe('Negative prompt')
   })
 })

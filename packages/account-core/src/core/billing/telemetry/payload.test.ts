@@ -5,7 +5,7 @@ import {
   BILLING_PAYLOAD_FIELD_HANDLING,
   getBillingTelemetryEventPayload,
   getBillingWebTelemetryEventPayload,
-  getCloudAppBillingTelemetryEventPayload
+  getCloudAppBillingTelemetryEventPayload,
 } from './payload'
 import type { BillingPayloadFieldHandling } from './payload'
 import { toBillingTelemetryEvent } from './operationLifecycleEvent'
@@ -15,14 +15,14 @@ const SURFACES = [
     name: 'cloud app',
     build: getCloudAppBillingTelemetryEventPayload,
     surface: 'cloud_app',
-    otherSurface: 'billing_web'
+    otherSurface: 'billing_web',
   },
   {
     name: 'billing web',
     build: getBillingWebTelemetryEventPayload,
     surface: 'billing_web',
-    otherSurface: 'cloud_app'
-  }
+    otherSurface: 'cloud_app',
+  },
 ] as const
 
 describe('the billing event payload for a surface', () => {
@@ -34,7 +34,7 @@ describe('the billing event payload for a surface', () => {
         stage: 'started',
         outcome: 'pending',
         source: 'settings_billing_panel',
-        billing_surface: otherSurface
+        billing_surface: otherSurface,
       } satisfies BillingTelemetryEvent & { billing_surface: string }
 
       expect(build(event)).toStrictEqual({
@@ -42,9 +42,9 @@ describe('the billing event payload for a surface', () => {
         stage: 'started',
         outcome: 'pending',
         source: 'settings_billing_panel',
-        billing_surface: surface
+        billing_surface: surface,
       })
-    }
+    },
   )
 
   it.for(SURFACES)(
@@ -63,7 +63,7 @@ describe('the billing event payload for a surface', () => {
         user_id: 'user-1',
         client_secret: 'pi_1_secret_2',
         return_url: 'https://billing.comfy.org/v1/result?promo=SPRING',
-        promo_code: 'SPRING'
+        promo_code: 'SPRING',
       } satisfies BillingTelemetryEvent & Record<string, string | number>
 
       expect(build(event)).toStrictEqual({
@@ -75,9 +75,9 @@ describe('the billing event payload for a surface', () => {
         failure_category: 'provider_decline',
         decline_reason: 'card_declined',
         duration_ms: 2300,
-        billing_surface: surface
+        billing_surface: surface,
       })
-    }
+    },
   )
 })
 
@@ -98,7 +98,7 @@ describe('the billing web checkout failure payload', () => {
       error_code: 'quote_stale',
       billing_op_id: 'op_1',
       duration_ms: 1800,
-      server_message: 'Stripe: card_declined for cus_123'
+      server_message: 'Stripe: card_declined for cus_123',
     } satisfies BillingTelemetryEvent & Record<string, string | number>
 
     expect(getBillingWebTelemetryEventPayload(event)).toStrictEqual({
@@ -116,7 +116,7 @@ describe('the billing web checkout failure payload', () => {
       error_code: 'quote_stale',
       billing_op_id: 'op_1',
       duration_ms: 1800,
-      billing_surface: 'billing_web'
+      billing_surface: 'billing_web',
     })
   })
 })
@@ -159,9 +159,9 @@ describe('getBillingTelemetryEventPayload', () => {
         billing_op_id: 'op-subscribe',
         operation_type: 'subscription',
         presentation: 'hosted',
-        resumed: false
+        resumed: false,
       }),
-      claim: { billing_client: 'sdk' }
+      claim: { billing_client: 'sdk' },
     },
     {
       name: 'the SDK lifecycle settles a top-up operation',
@@ -171,9 +171,9 @@ describe('getBillingTelemetryEventPayload', () => {
         operation_type: 'topup',
         presentation: 'embedded',
         resumed: true,
-        duration_ms: 1200
+        duration_ms: 1200,
       }),
-      claim: { billing_client: 'sdk' }
+      claim: { billing_client: 'sdk' },
     },
     {
       name: 'the SDK lifecycle times out a cancel operation',
@@ -184,9 +184,9 @@ describe('getBillingTelemetryEventPayload', () => {
         presentation: 'hosted',
         resumed: false,
         failure_category: 'poll_timeout',
-        duration_ms: 600_000
+        duration_ms: 600_000,
       }),
-      claim: { billing_client: 'sdk' }
+      claim: { billing_client: 'sdk' },
     },
     {
       name: 'the legacy poller fails a subscription operation',
@@ -197,9 +197,9 @@ describe('getBillingTelemetryEventPayload', () => {
         operation_type: 'subscription',
         billing_op_id: 'op-polled',
         failure_category: 'provider_decline',
-        billing_client: 'legacy'
+        billing_client: 'legacy',
       },
-      claim: { billing_client: 'legacy' }
+      claim: { billing_client: 'legacy' },
     },
     {
       name: 'shared workspace code starts a cancel before choosing a rail',
@@ -207,9 +207,9 @@ describe('getBillingTelemetryEventPayload', () => {
         operation: 'operation',
         stage: 'started',
         outcome: 'pending',
-        operation_type: 'cancel'
+        operation_type: 'cancel',
       },
-      claim: {}
+      claim: {},
     },
     {
       name: 'shared workspace code reports a subscription checkout intent',
@@ -218,18 +218,18 @@ describe('getBillingTelemetryEventPayload', () => {
         stage: 'intent',
         outcome: 'pending',
         tier: 'pro',
-        cycle: 'monthly'
+        cycle: 'monthly',
       },
-      claim: {}
+      claim: {},
     },
     {
       name: 'shared workspace code starts a top-up',
       event: {
         operation: 'topup',
         stage: 'started',
-        outcome: 'pending'
+        outcome: 'pending',
       },
-      claim: {}
+      claim: {},
     },
     {
       name: 'shared workspace code fails a resubscribe',
@@ -238,9 +238,9 @@ describe('getBillingTelemetryEventPayload', () => {
         stage: 'failed',
         outcome: 'failure',
         source: 'settings_billing_panel',
-        failure_category: 'network'
+        failure_category: 'network',
       },
-      claim: {}
+      claim: {},
     },
     {
       name: 'shared workspace code starts a downgrade to personal',
@@ -249,29 +249,29 @@ describe('getBillingTelemetryEventPayload', () => {
         stage: 'started',
         outcome: 'pending',
         member_removal_count: 1,
-        member_removal_failures: 0
+        member_removal_failures: 0,
       },
-      claim: {}
+      claim: {},
     },
     {
       name: 'shared workspace code fails a capability read',
       event: {
         operation: 'capability_read',
         stage: 'failed',
-        outcome: 'failure'
+        outcome: 'failure',
       },
-      claim: {}
-    }
+      claim: {},
+    },
   ])(
     'carries only the client the emitter knows when $name',
     ({ event, claim }) => {
       const payload = getBillingTelemetryEventPayload(event)
       expect(
         Object.fromEntries(
-          Object.entries(payload).filter(([key]) => key === 'billing_client')
-        )
+          Object.entries(payload).filter(([key]) => key === 'billing_client'),
+        ),
       ).toStrictEqual(claim)
-    }
+    },
   )
 
   it("keeps every field of the SDK lifecycle's event", () => {
@@ -283,7 +283,7 @@ describe('getBillingTelemetryEventPayload', () => {
       resumed: false,
       failure_category: 'provider_decline',
       decline_reason: 'card_declined',
-      duration_ms: 2300
+      duration_ms: 2300,
     })
 
     expect(getBillingTelemetryEventPayload(sdkFailure)).toStrictEqual({
@@ -297,7 +297,7 @@ describe('getBillingTelemetryEventPayload', () => {
       failure_category: 'provider_decline',
       decline_reason: 'card_declined',
       duration_ms: 2300,
-      billing_client: 'sdk'
+      billing_client: 'sdk',
     })
   })
 
@@ -315,8 +315,8 @@ describe('getBillingTelemetryEventPayload', () => {
         payment_intent_source: 'subscribe_now_button',
         failure_category: 'provider_decline',
         duration_ms: 4200,
-        billing_client: 'legacy'
-      })
+        billing_client: 'legacy',
+      }),
     ).toStrictEqual({
       operation: 'operation',
       stage: 'failed',
@@ -329,7 +329,7 @@ describe('getBillingTelemetryEventPayload', () => {
       payment_intent_source: 'subscribe_now_button',
       failure_category: 'provider_decline',
       duration_ms: 4200,
-      billing_client: 'legacy'
+      billing_client: 'legacy',
     })
   })
 
@@ -341,7 +341,7 @@ describe('getBillingTelemetryEventPayload', () => {
       billing_op_id: 'opaque-op-id',
       failure_category: 'unknown',
       email: 'user@example.com',
-      billing_surface: 'billing_web'
+      billing_surface: 'billing_web',
     } satisfies BillingTelemetryEvent & {
       email: string
       billing_surface: string
@@ -352,7 +352,7 @@ describe('getBillingTelemetryEventPayload', () => {
       stage: 'failed',
       outcome: 'failure',
       billing_op_id: 'opaque-op-id',
-      failure_category: 'unknown'
+      failure_category: 'unknown',
     })
   })
 })

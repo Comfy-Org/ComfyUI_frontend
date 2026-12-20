@@ -37,7 +37,7 @@ const {
   icon = 'icon-[lucide--expand]',
   min = 10,
   max = 150,
-  step = 1
+  step = 1,
 } = defineProps<{
   icon?: string
   tooltipText: string

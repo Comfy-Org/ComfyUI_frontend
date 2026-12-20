@@ -8,24 +8,24 @@ import { useAgentComposerStore } from './agentComposerStore'
 
 const ASKS = {
   job_failure: 'Why did this fail?',
-  node_search: 'Find the node pack for this and install it.'
+  node_search: 'Find the node pack for this and install it.',
 } as const
 
 function askFor(
   entryPoint: keyof typeof ASKS,
-  label: string
+  label: string,
 ): [AgentErrorContext, string] {
   return [
     buildEntryPointContext(entryPoint, {
       label,
-      problems: [{ message: label }]
+      problems: [{ message: label }],
     }),
-    ASKS[entryPoint]
+    ASKS[entryPoint],
   ]
 }
 
 function errorContext(
-  overrides: Partial<AgentErrorContext> = {}
+  overrides: Partial<AgentErrorContext> = {},
 ): AgentErrorContext {
   return {
     scope: 'card',
@@ -34,9 +34,9 @@ function errorContext(
     severity: 'warning',
     problems: [
       { category: 'missing_media', message: 'image missing' },
-      { category: 'missing_media', message: 'video missing' }
+      { category: 'missing_media', message: 'video missing' },
     ],
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -48,8 +48,8 @@ describe('agentComposerStore error context', () => {
       text: ' Can you fix this',
       references: [
         ...store.prompt.references,
-        { kind: 'workflow', id: 'wf-ref', name: 'other', textOffset: 17 }
-      ]
+        { kind: 'workflow', id: 'wf-ref', name: 'other', textOffset: 17 },
+      ],
     })
     store.setInsertionPoint({ textOffset: 4, referenceIndex: 1 })
 
@@ -58,7 +58,7 @@ describe('agentComposerStore error context', () => {
     expect(store.prompt.text).toBe(' Can you fix this')
     expect(store.prompt.references).toMatchObject([
       { kind: 'error', context: { label: 'Second' }, textOffset: 0 },
-      { kind: 'workflow', id: 'wf-ref', name: 'other', textOffset: 17 }
+      { kind: 'workflow', id: 'wf-ref', name: 'other', textOffset: 17 },
     ])
   })
 
@@ -71,7 +71,7 @@ describe('agentComposerStore error context', () => {
 
     expect(store.prompt.text).toBe(' my own words')
     expect(store.prompt.references).toMatchObject([
-      { kind: 'error', textOffset: 0 }
+      { kind: 'error', textOffset: 0 },
     ])
     expect(store.pendingCaret).toEqual({ textOffset: 13, referenceIndex: 1 })
   })
@@ -80,7 +80,7 @@ describe('agentComposerStore error context', () => {
     const store = useAgentComposerStore()
     store.applyEditorPrompt({
       text: 'use  here',
-      references: [{ kind: 'workflow', id: 'wf-a', name: 'a', textOffset: 4 }]
+      references: [{ kind: 'workflow', id: 'wf-a', name: 'a', textOffset: 4 }],
     })
     store.setInsertionPoint({ textOffset: 9, referenceIndex: 1 })
 
@@ -89,7 +89,7 @@ describe('agentComposerStore error context', () => {
     expect(store.prompt.text).toBe(' use  here')
     expect(store.prompt.references).toMatchObject([
       { kind: 'error', textOffset: 0 },
-      { kind: 'workflow', id: 'wf-a', textOffset: 5 }
+      { kind: 'workflow', id: 'wf-a', textOffset: 5 },
     ])
   })
 
@@ -104,7 +104,7 @@ describe('agentComposerStore error context', () => {
 
     expect(store.prompt.text).toBe(' ab')
     expect(store.prompt.references).toMatchObject([
-      { kind: 'error', context: { label: 'Third' }, textOffset: 0 }
+      { kind: 'error', context: { label: 'Third' }, textOffset: 0 },
     ])
   })
 
@@ -115,7 +115,7 @@ describe('agentComposerStore error context', () => {
 
     expect(store.errorContext).toEqual(errorContext())
     expect(
-      store.prompt.references.filter((r) => r.kind === 'error')
+      store.prompt.references.filter((r) => r.kind === 'error'),
     ).toHaveLength(1)
     expect(store.promptOrigin).toBe('error_context')
   })
@@ -179,11 +179,11 @@ describe('agentComposerStore error context', () => {
 
     expect(store.prompt.text).toBe(` ${ask}`)
     expect(store.prompt.references).toMatchObject([
-      { kind: 'error', textOffset: 0 }
+      { kind: 'error', textOffset: 0 },
     ])
     expect(store.pendingCaret).toEqual({
       textOffset: ` ${ask}`.length,
-      referenceIndex: 1
+      referenceIndex: 1,
     })
   })
 
@@ -198,8 +198,8 @@ describe('agentComposerStore error context', () => {
       {
         kind: 'error',
         textOffset: 0,
-        context: { entryPoint: 'node_search', label: 'ipadapter' }
-      }
+        context: { entryPoint: 'node_search', label: 'ipadapter' },
+      },
     ])
   })
 
@@ -209,14 +209,14 @@ describe('agentComposerStore error context', () => {
     const [chip] = store.prompt.references
     store.applyEditorPrompt({
       text: ' Why did my upscale fail?',
-      references: [chip]
+      references: [chip],
     })
 
     store.setErrorContext(...askFor('node_search', 'ipadapter'))
 
     expect(store.prompt.text).toBe(' Why did my upscale fail?')
     expect(store.prompt.references).toMatchObject([
-      { kind: 'error', context: { entryPoint: 'node_search' } }
+      { kind: 'error', context: { entryPoint: 'node_search' } },
     ])
   })
 
@@ -239,7 +239,7 @@ describe('agentComposerStore error context', () => {
 
     expect(store.prompt.text).toBe(` ${ASKS.job_failure}`)
     expect(store.prompt.references).toMatchObject([
-      { kind: 'error', textOffset: 0 }
+      { kind: 'error', textOffset: 0 },
     ])
   })
 
@@ -247,7 +247,7 @@ describe('agentComposerStore error context', () => {
     const store = useAgentComposerStore()
     store.applyEditorPrompt({
       text: '  ',
-      references: [{ kind: 'workflow', id: 'wf-a', name: 'a', textOffset: 1 }]
+      references: [{ kind: 'workflow', id: 'wf-a', name: 'a', textOffset: 1 }],
     })
 
     store.setErrorContext(...askFor('job_failure', 'Failed job'))
@@ -256,10 +256,10 @@ describe('agentComposerStore error context', () => {
     expect(text.endsWith(ASKS.job_failure)).toBe(true)
     expect(references).toMatchObject([
       { kind: 'error', textOffset: 0 },
-      { kind: 'workflow', id: 'wf-a' }
+      { kind: 'workflow', id: 'wf-a' },
     ])
     expect(references[1].textOffset).toBeLessThan(
-      text.length - ASKS.job_failure.length
+      text.length - ASKS.job_failure.length,
     )
   })
 
@@ -293,7 +293,7 @@ describe('agentComposerStore error context', () => {
     const store = useAgentComposerStore()
     store.applyEditorPrompt({
       text: '',
-      references: [{ kind: 'workflow', id: 'wf-a', name: 'a', textOffset: 0 }]
+      references: [{ kind: 'workflow', id: 'wf-a', name: 'a', textOffset: 0 }],
     })
     store.setErrorContext(...askFor('job_failure', 'Failed job'))
 
@@ -303,7 +303,7 @@ describe('agentComposerStore error context', () => {
     expect(store.prompt.text).not.toContain(ASKS.job_failure)
     expect(store.prompt.references).toMatchObject([
       { kind: 'error', context: { entryPoint: 'node_search' } },
-      { kind: 'workflow', id: 'wf-a' }
+      { kind: 'workflow', id: 'wf-a' },
     ])
   })
 
@@ -315,8 +315,8 @@ describe('agentComposerStore error context', () => {
       text,
       references: [
         ...references,
-        { kind: 'workflow', id: 'wf-a', name: 'a', textOffset: text.length }
-      ]
+        { kind: 'workflow', id: 'wf-a', name: 'a', textOffset: text.length },
+      ],
     })
 
     store.setErrorContext(errorContext({ label: 'Second' }))

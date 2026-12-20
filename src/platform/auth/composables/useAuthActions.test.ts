@@ -2,7 +2,7 @@ import { useDialogService } from '@/services/dialogService'
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
   SsoRequiredAuthError,
-  useAuthStore
+  useAuthStore,
 } from '@/platform/auth/stores/authStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { FirebaseError } from 'firebase/app'
@@ -19,6 +19,7 @@ import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBo
 import { st, t } from '@/i18n'
 import enLocale from '@/locales/en/main.json'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import type { clearAllWorkspaceStorage } from '@/platform/workflow/persistence/base/storageIO'
 import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
@@ -35,30 +36,32 @@ const mockToastErrorHandler = vi.hoisted(() => vi.fn())
 
 const mockDistributionState = vi.hoisted(() => ({
   isCloud: false,
-  isDesktop: false
+  isDesktop: false,
 }))
-const mockClearAllWorkspaceStorage = vi.hoisted(() => vi.fn())
+const mockClearAllWorkspaceStorage = vi.hoisted(() =>
+  vi.fn<typeof clearAllWorkspaceStorage>(async () => true),
+)
 
 const authErrorMessages: Record<string, string> = enLocale.auth.errors
 
 const firebaseCodesWithOwnMessage = Object.keys(authErrorMessages).filter(
-  (key) => key.startsWith('auth/')
+  (key) => key.startsWith('auth/'),
 )
 
 const popupPermissionCodes: readonly string[] = [
   AuthErrorCodes.POPUP_CLOSED_BY_USER,
   AuthErrorCodes.EXPIRED_POPUP_REQUEST,
-  AuthErrorCodes.POPUP_BLOCKED
+  AuthErrorCodes.POPUP_BLOCKED,
 ]
 
 const errorCodesWithOwnMessage = firebaseCodesWithOwnMessage.filter(
-  (code) => !popupPermissionCodes.includes(code)
+  (code) => !popupPermissionCodes.includes(code),
 )
 
 const accessErrorCodes = [
   'auth/unauthorized-domain',
   'auth/invalid-dynamic-link-domain',
-  'auth/unauthorized-continue-uri'
+  'auth/unauthorized-continue-uri',
 ]
 
 vi.mock(import('@/i18n'))
@@ -70,13 +73,13 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   },
   get isDesktop() {
     return mockDistributionState.isDesktop
-  }
+  },
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@/platform/workflow/persistence/base/storageIO'), () => ({
-  clearAllWorkspaceStorage: mockClearAllWorkspaceStorage
+  clearAllWorkspaceStorage: mockClearAllWorkspaceStorage,
 }))
 
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
@@ -93,7 +96,7 @@ beforeEach(() => {
   useErrorHandling().wrapWithErrorHandlingAsync =
     <TArgs extends unknown[], TReturn>(
       action: (...args: TArgs) => Promise<TReturn> | TReturn,
-      errorHandler?: (error: unknown) => void
+      errorHandler?: (error: unknown) => void,
     ) =>
     async (...args: TArgs) => {
       try {
@@ -107,7 +110,7 @@ beforeEach(() => {
   vi.mocked(t).mockImplementation((key: unknown, values?: unknown) =>
     typeof values === 'object' && values !== null
       ? `${String(key)}:${Object.values(values).join(':')}`
-      : String(key)
+      : String(key),
   )
   vi.mocked(st).mockImplementation((key: unknown, fallback: unknown) => {
     const translationKey = String(key)
@@ -136,7 +139,7 @@ describe('useAuthActions.logout', () => {
   it('logs out on non-cloud distributions without prompting when workflows are modified', async () => {
     mockDistributionState.isCloud = false
     Object.assign(mockWorkflowStore, {
-      modifiedWorkflows: [makeWorkflow('a.json')]
+      modifiedWorkflows: [makeWorkflow('a.json')],
     })
     const { logout } = useAuthActions()
 
@@ -158,29 +161,63 @@ describe('useAuthActions.logout', () => {
     expect(mockAuthStore.logout).toHaveBeenCalledTimes(1)
   })
 
-  it('clears persisted workflows after cloud logout and before navigation', async () => {
-    const navigationSpy = vi
+  it('waits for local cleanup before confirming cloud logout', async () => {
+    const navigation = vi
       .spyOn(window.location, 'href', 'set')
       .mockImplementation(() => {})
+    let finishCleanup = (_cleared: boolean) => {}
+    const cleanup = new Promise<boolean>((resolve) => {
+      finishCleanup = resolve
+    })
+    mockClearAllWorkspaceStorage.mockReturnValueOnce(cleanup)
     const { logout } = useAuthActions()
 
-    await logout()
+    const signingOut = logout()
+    await vi.waitFor(() =>
+      expect(mockClearAllWorkspaceStorage).toHaveBeenCalled(),
+    )
+    expect(useToast().success).not.toHaveBeenCalled()
+    expect(navigation).not.toHaveBeenCalled()
+    finishCleanup(true)
+    await signingOut
 
-    expect(mockClearAllWorkspaceStorage).toHaveBeenCalledExactlyOnceWith()
-    expect(
-      vi.mocked(mockAuthStore.logout).mock.invocationCallOrder[0]
-    ).toBeLessThan(mockClearAllWorkspaceStorage.mock.invocationCallOrder[0])
-    expect(
-      mockClearAllWorkspaceStorage.mock.invocationCallOrder[0]
-    ).toBeLessThan(navigationSpy.mock.invocationCallOrder[0])
+    expect(useToast().success).toHaveBeenCalledWith(
+      'auth.signOut.success',
+      expect.any(Object),
+    )
+    expect(navigation).toHaveBeenCalledWith('/cloud/login')
+  })
+
+  it('keeps a cleanup warning and lets the signed-out user continue to the requested sign-in page', async () => {
+    const navigation = vi
+      .spyOn(window.location, 'href', 'set')
+      .mockImplementation(() => {})
+    mockClearAllWorkspaceStorage.mockResolvedValueOnce(false)
+    const { logout } = useAuthActions()
+
+    const result = await logout({
+      signInPath: '/cloud/login?switchAccount=true',
+    })
+
+    expect(result).toBe(false)
+    expect(useToast().success).not.toHaveBeenCalled()
+    const warning = vi.mocked(useToast().warning).mock.calls.at(-1)?.[1]
+    expect(warning?.description).toBe('auth.signOut.cleanupFailed')
+    expect(warning?.closable).toBe(false)
+    expect(navigation).not.toHaveBeenCalled()
+    expect(warning?.action?.label).toBe('auth.signOut.continueToSignIn')
+    warning?.action?.onClick()
+    expect(navigation).toHaveBeenCalledExactlyOnceWith(
+      '/cloud/login?switchAccount=true',
+    )
   })
 
   it.for([
     { case: 'the cloud login page by default', signInPath: undefined },
     {
       case: 'the requested sign-in page',
-      signInPath: '/cloud/login?switchAccount=true'
-    }
+      signInPath: '/cloud/login?switchAccount=true',
+    },
   ])('lands on $case after cloud logout', async ({ signInPath }) => {
     const navigationSpy = vi
       .spyOn(window.location, 'href', 'set')
@@ -190,13 +227,13 @@ describe('useAuthActions.logout', () => {
     await logout({ signInPath })
 
     expect(navigationSpy).toHaveBeenCalledExactlyOnceWith(
-      signInPath ?? '/cloud/login'
+      signInPath ?? '/cloud/login',
     )
   })
 
   it('does not clear cloud workflows when logout fails', async () => {
     vi.mocked(mockAuthStore.logout).mockRejectedValueOnce(
-      new Error('network failed')
+      new Error('network failed'),
     )
     const { logout } = useAuthActions()
 
@@ -208,13 +245,13 @@ describe('useAuthActions.logout', () => {
   it.for([
     {
       boot: '/cloud/auth-timeout',
-      expected: '/cloud/login?switchAccount=true&previousFullPath=%252F#resume'
+      expected: '/cloud/login?switchAccount=true&previousFullPath=%252F#resume',
     },
     {
       boot: '/cloud/auth-timeout?safe=1',
       expected:
-        '/cloud/login?switchAccount=true&previousFullPath=%252F&safe=1#resume'
-    }
+        '/cloud/login?switchAccount=true&previousFullPath=%252F&safe=1#resume',
+    },
   ])(
     'opens the recovery sign-in after a failed Cloud sign-out from $boot',
     async ({ boot, expected }, { onTestFinished }) => {
@@ -240,12 +277,12 @@ describe('useAuthActions.logout', () => {
       expect(mockToastErrorHandler).toHaveBeenCalledExactlyOnceWith(error)
       expect(mockClearAllWorkspaceStorage).not.toHaveBeenCalled()
       expect(navigation).toHaveBeenCalledExactlyOnceWith(expected)
-    }
+    },
   )
 
   it('cancels sign-out when the dialog is dismissed (null)', async () => {
     Object.assign(mockWorkflowStore, {
-      modifiedWorkflows: [makeWorkflow('a.json')]
+      modifiedWorkflows: [makeWorkflow('a.json')],
     })
     vi.mocked(useDialogService().confirm).mockResolvedValueOnce(null)
     const { logout } = useAuthActions()
@@ -256,7 +293,7 @@ describe('useAuthActions.logout', () => {
 
     await logout({
       signInPath: '/cloud/login?switchAccount=true',
-      continueToSignInOnError: true
+      continueToSignInOnError: true,
     })
 
     expect(navigation).not.toHaveBeenCalled()
@@ -268,7 +305,7 @@ describe('useAuthActions.logout', () => {
 
   it('signs out without saving when the user picks "Sign out anyway" (false)', async () => {
     Object.assign(mockWorkflowStore, {
-      modifiedWorkflows: [makeWorkflow('a.json')]
+      modifiedWorkflows: [makeWorkflow('a.json')],
     })
     vi.mocked(useDialogService().confirm).mockResolvedValueOnce(false)
     const { logout } = useAuthActions()
@@ -282,7 +319,7 @@ describe('useAuthActions.logout', () => {
 
   it('cancels sign-out when saving a workflow is cancelled', async () => {
     Object.assign(mockWorkflowStore, {
-      modifiedWorkflows: [makeWorkflow('a.json')]
+      modifiedWorkflows: [makeWorkflow('a.json')],
     })
     vi.mocked(useDialogService().confirm).mockResolvedValueOnce(true)
     vi.mocked(useWorkflowService().saveWorkflow).mockResolvedValueOnce(false)
@@ -296,11 +333,11 @@ describe('useAuthActions.logout', () => {
 
   it('does not log out if a workflow save fails', async () => {
     Object.assign(mockWorkflowStore, {
-      modifiedWorkflows: [makeWorkflow('a.json'), makeWorkflow('b.json')]
+      modifiedWorkflows: [makeWorkflow('a.json'), makeWorkflow('b.json')],
     })
     vi.mocked(useDialogService().confirm).mockResolvedValueOnce(true)
     vi.mocked(useWorkflowService().saveWorkflow).mockRejectedValueOnce(
-      new Error('disk full')
+      new Error('disk full'),
     )
     const { logout } = useAuthActions()
 
@@ -310,7 +347,7 @@ describe('useAuthActions.logout', () => {
 
     await logout({
       signInPath: '/cloud/login?switchAccount=true',
-      continueToSignInOnError: true
+      continueToSignInOnError: true,
     })
 
     expect(navigation).not.toHaveBeenCalled()
@@ -318,7 +355,7 @@ describe('useAuthActions.logout', () => {
     expect(useWorkflowService().saveWorkflow).toHaveBeenCalledTimes(1)
     expect(mockAuthStore.logout).not.toHaveBeenCalled()
     expect(mockToastErrorHandler).toHaveBeenCalledExactlyOnceWith(
-      new Error('auth.signOut.saveFailed:a.json')
+      new Error('auth.signOut.saveFailed:a.json'),
     )
   })
 
@@ -333,32 +370,32 @@ describe('useAuthActions.logout', () => {
     expect(useWorkflowService().saveWorkflow).toHaveBeenCalledTimes(2)
     expect(useWorkflowService().saveWorkflow).toHaveBeenNthCalledWith(
       1,
-      workflows[0]
+      workflows[0],
     )
     expect(useWorkflowService().saveWorkflow).toHaveBeenNthCalledWith(
       2,
-      workflows[1]
+      workflows[1],
     )
     expect(mockAuthStore.logout).toHaveBeenCalledTimes(1)
     expect(
-      vi.mocked(useWorkflowService().saveWorkflow).mock.invocationCallOrder[1]
+      vi.mocked(useWorkflowService().saveWorkflow).mock.invocationCallOrder[1],
     ).toBeLessThan(vi.mocked(mockAuthStore.logout).mock.invocationCallOrder[0])
     expect(
-      vi.mocked(useWorkflowService().saveWorkflow).mock.invocationCallOrder[0]
+      vi.mocked(useWorkflowService().saveWorkflow).mock.invocationCallOrder[0],
     ).toBeLessThan(
-      vi.mocked(useWorkflowService().saveWorkflow).mock.invocationCallOrder[1]
+      vi.mocked(useWorkflowService().saveWorkflow).mock.invocationCallOrder[1],
     )
   })
 
   it.for([
     { name: 'the prompt is dismissed', answer: null, runsHook: false },
     { name: 'a workflow save is cancelled', answer: true, runsHook: false },
-    { name: 'the user signs out anyway', answer: false, runsHook: true }
+    { name: 'the user signs out anyway', answer: false, runsHook: true },
   ])(
     'beforeSignOut runs only once unsaved work is settled: $name',
     async ({ answer, runsHook }) => {
       Object.assign(mockWorkflowStore, {
-        modifiedWorkflows: [makeWorkflow('a.json')]
+        modifiedWorkflows: [makeWorkflow('a.json')],
       })
       vi.mocked(useDialogService().confirm).mockResolvedValueOnce(answer)
       vi.mocked(useWorkflowService().saveWorkflow).mockResolvedValueOnce(false)
@@ -369,7 +406,7 @@ describe('useAuthActions.logout', () => {
 
       expect(beforeSignOut).toHaveBeenCalledTimes(runsHook ? 1 : 0)
       expect(mockAuthStore.logout).toHaveBeenCalledTimes(runsHook ? 1 : 0)
-    }
+    },
   )
 
   it('signs out after beforeSignOut allows it', async () => {
@@ -380,7 +417,7 @@ describe('useAuthActions.logout', () => {
 
     expect(mockAuthStore.logout).toHaveBeenCalledOnce()
     expect(beforeSignOut.mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(mockAuthStore.logout).mock.invocationCallOrder[0]
+      vi.mocked(mockAuthStore.logout).mock.invocationCallOrder[0],
     )
   })
 
@@ -396,7 +433,7 @@ describe('useAuthActions.logout', () => {
 
   it('passes denyLabel "Sign out anyway" to the dialog', async () => {
     Object.assign(mockWorkflowStore, {
-      modifiedWorkflows: [makeWorkflow('a.json')]
+      modifiedWorkflows: [makeWorkflow('a.json')],
     })
     vi.mocked(useDialogService().confirm).mockResolvedValueOnce(null)
     const { logout } = useAuthActions()
@@ -408,8 +445,8 @@ describe('useAuthActions.logout', () => {
         type: 'dirtyClose',
         title: 'auth.signOut.unsavedChangesTitle',
         message: 'auth.signOut.unsavedChangesMessage',
-        denyLabel: 'auth.signOut.signOutAnyway'
-      })
+        denyLabel: 'auth.signOut.signOutAnyway',
+      }),
     )
   })
 })
@@ -425,15 +462,15 @@ describe('useAuthActions auth flow error telemetry', () => {
     const { signInWithEmail } = useAuthActions()
 
     await expect(
-      signInWithEmail('user@example.com', 'password')
+      signInWithEmail('user@example.com', 'password'),
     ).resolves.toBeUndefined()
 
     expect(useTelemetry()?.trackAuthFailed).toHaveBeenCalledExactlyOnceWith({
       error_code: 'auth/user-not-found',
-      auth_action: 'email_sign_in'
+      auth_action: 'email_sign_in',
     })
     expect(useToast().error).toHaveBeenCalledWith('g.error', {
-      description: 'auth.errors.auth/invalid-credential'
+      description: 'auth.errors.auth/invalid-credential',
     })
   })
 
@@ -443,12 +480,12 @@ describe('useAuthActions auth flow error telemetry', () => {
     const { signUpWithEmail } = useAuthActions()
 
     await expect(
-      signUpWithEmail('user@example.com', 'password')
+      signUpWithEmail('user@example.com', 'password'),
     ).resolves.toBeUndefined()
 
     expect(useTelemetry()?.trackAuthFailed).toHaveBeenCalledExactlyOnceWith({
       error_code: 'unknown',
-      auth_action: 'email_sign_up'
+      auth_action: 'email_sign_up',
     })
   })
 
@@ -456,7 +493,7 @@ describe('useAuthActions auth flow error telemetry', () => {
     it('opens the SSO dialog and signs out instead of a failure toast', async () => {
       vi.mocked(presentSsoRequired).mockReturnValueOnce(true)
       vi.mocked(mockAuthStore.loginWithGoogle).mockRejectedValueOnce(
-        new SsoRequiredAuthError('org_1')
+        new SsoRequiredAuthError('org_1'),
       )
       const { signInWithGoogle } = useAuthActions()
 
@@ -464,7 +501,7 @@ describe('useAuthActions auth flow error telemetry', () => {
 
       expect(presentSsoRequired).toHaveBeenCalledWith(
         'customer_create',
-        expect.objectContaining({ organizationId: 'org_1' })
+        expect.objectContaining({ organizationId: 'org_1' }),
       )
       expect(mockAuthStore.logout).toHaveBeenCalledOnce()
       expect(mockToastErrorHandler).not.toHaveBeenCalled()
@@ -493,7 +530,7 @@ describe('useAuthActions auth flow error telemetry', () => {
 
     expect(useTelemetry()?.trackAuthFailed).toHaveBeenCalledExactlyOnceWith({
       error_code: 'auth/popup-closed-by-user',
-      auth_action: 'google_sign_up'
+      auth_action: 'google_sign_up',
     })
   })
 
@@ -506,7 +543,7 @@ describe('useAuthActions auth flow error telemetry', () => {
 
     expect(useTelemetry()?.trackAuthFailed).toHaveBeenCalledExactlyOnceWith({
       error_code: 'auth/popup-closed-by-user',
-      auth_action: 'github_sign_up'
+      auth_action: 'github_sign_up',
     })
   })
 
@@ -533,11 +570,11 @@ describe('useAuthActions.reportError', () => {
         expect.objectContaining({
           description: `auth.errors.${code}`,
           kind: 'error',
-          title: 'g.error'
-        })
+          title: 'g.error',
+        }),
       ])
       expect(mockToastErrorHandler).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for(['auth/user-not-found', 'auth/wrong-password'] as const)(
@@ -550,16 +587,16 @@ describe('useAuthActions.reportError', () => {
       expect(useToast().error).toHaveBeenCalledWith(
         'g.error',
         expect.objectContaining({
-          description: 'auth.errors.auth/invalid-credential'
-        })
+          description: 'auth.errors.auth/invalid-credential',
+        }),
       )
-    }
+    },
   )
 
   it('gives every Firebase code a message distinct from the generic one', () => {
     const generic = authErrorMessages['generic']
     const collisions = firebaseCodesWithOwnMessage.filter(
-      (code) => authErrorMessages[code] === generic
+      (code) => authErrorMessages[code] === generic,
     )
 
     expect(collisions).toEqual([])
@@ -567,7 +604,7 @@ describe('useAuthActions.reportError', () => {
 
   it('covers every popup-permission code with its own message', () => {
     expect(firebaseCodesWithOwnMessage).toEqual(
-      expect.arrayContaining([...popupPermissionCodes])
+      expect.arrayContaining([...popupPermissionCodes]),
     )
   })
 
@@ -579,12 +616,12 @@ describe('useAuthActions.reportError', () => {
     reportError(
       new FirebaseError(
         'auth/internal-error',
-        'Account creation is temporarily unavailable. (ref: signup_blocked)'
-      )
+        'Account creation is temporarily unavailable. (ref: signup_blocked)',
+      ),
     )
 
     expect(useToast().error).toHaveBeenCalledWith('g.error', {
-      description: 'auth.errors.signupBlocked'
+      description: 'auth.errors.signupBlocked',
     })
     expect(mockToastErrorHandler).not.toHaveBeenCalled()
   })
@@ -593,11 +630,11 @@ describe('useAuthActions.reportError', () => {
     const { reportError } = useAuthActions()
 
     reportError(
-      new FirebaseError('auth/internal-error', 'rejected: SIGNUP_BLOCKED')
+      new FirebaseError('auth/internal-error', 'rejected: SIGNUP_BLOCKED'),
     )
 
     expect(useToast().error).toHaveBeenCalledWith('g.error', {
-      description: 'auth.errors.signupBlocked'
+      description: 'auth.errors.signupBlocked',
     })
   })
 
@@ -607,7 +644,7 @@ describe('useAuthActions.reportError', () => {
     reportError(new FirebaseError('auth/some-new-code', 'raw firebase'))
 
     expect(useToast().error).toHaveBeenCalledWith('g.error', {
-      description: 'auth.errors.generic'
+      description: 'auth.errors.generic',
     })
     expect(mockToastErrorHandler).not.toHaveBeenCalled()
   })
@@ -616,15 +653,15 @@ describe('useAuthActions.reportError', () => {
     const { reportError } = useAuthActions()
 
     reportError(
-      new FirebaseError('app/no-app', 'Firebase: Error (app/no-app).')
+      new FirebaseError('app/no-app', 'Firebase: Error (app/no-app).'),
     )
 
     expect(useToast().error).toHaveBeenCalledWith('g.error', {
-      description: 'auth.errors.generic'
+      description: 'auth.errors.generic',
     })
     expect(
       mockToastErrorHandler,
-      'a FirebaseError outside the auth/ namespace still deserves the localized copy, not the raw SDK message'
+      'a FirebaseError outside the auth/ namespace still deserves the localized copy, not the raw SDK message',
     ).not.toHaveBeenCalled()
   })
 
@@ -646,10 +683,10 @@ describe('useAuthActions.reportError', () => {
       reportError(new FirebaseError(code, 'raw firebase'))
 
       expect(useToast().warning).toHaveBeenCalledWith('g.warning', {
-        description: `auth.errors.${code}`
+        description: `auth.errors.${code}`,
       })
       expect(mockToastErrorHandler).not.toHaveBeenCalled()
-    }
+    },
   )
 
   describe('inside Comfy Desktop, which takes over the sign-in popup', () => {
@@ -669,20 +706,20 @@ describe('useAuthActions.reportError', () => {
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           kind: 'info',
-          title: 'auth.desktopHost.continueInBrowser'
-        })
+          title: 'auth.desktopHost.continueInBrowser',
+        }),
       ])
     })
 
     it.for(
-      popupPermissionCodes.filter((code) => code !== 'auth/popup-blocked')
+      popupPermissionCodes.filter((code) => code !== 'auth/popup-blocked'),
     )('still warns for %s, which the user caused', (code) => {
       const { reportError } = useAuthActions()
 
       reportError(new FirebaseError(code, 'raw firebase'))
 
       expect(useToast().warning).toHaveBeenCalledWith('g.warning', {
-        description: `auth.errors.${code}`
+        description: `auth.errors.${code}`,
       })
     })
   })
@@ -691,11 +728,11 @@ describe('useAuthActions.reportError', () => {
     const { reportError, accessError } = useAuthActions()
 
     reportError(
-      new FirebaseError('auth/account-exists-with-different-credential', 'raw')
+      new FirebaseError('auth/account-exists-with-different-credential', 'raw'),
     )
 
     expect(useToast().error).toHaveBeenCalledWith('g.error', {
-      description: 'auth.errors.auth/account-exists-with-different-credential'
+      description: 'auth.errors.auth/account-exists-with-different-credential',
     })
     expect(accessError.value).toBe(false)
   })
@@ -709,9 +746,9 @@ describe('useAuthActions.reportError', () => {
 
       expect(accessError.value).toBe(true)
       expect(useToast().error).toHaveBeenCalledWith('g.error', {
-        description: `toastMessages.unauthorizedDomain:${window.location.hostname}:support@comfy.org`
+        description: `toastMessages.unauthorizedDomain:${window.location.hostname}:support@comfy.org`,
       })
-    }
+    },
   )
 
   it('leaves accessError false for auth codes outside the domain group', () => {
@@ -730,13 +767,13 @@ describe('useAuthActions.sendPasswordReset', () => {
 
     await expect(
       sendPasswordReset('never-registered@example.com'),
-      'an unknown email must resolve like a known one, or CloudForgotPasswordView shows the error copy and leaks that the address is unregistered'
+      'an unknown email must resolve like a known one, or CloudForgotPasswordView shows the error copy and leaks that the address is unregistered',
     ).resolves.toBe(true)
   })
 
   it('resolves undefined when the reset genuinely fails, so the caller can show its error', async () => {
     vi.mocked(mockAuthStore.sendPasswordReset).mockRejectedValueOnce(
-      new FirebaseError('auth/network-request-failed', 'msg')
+      new FirebaseError('auth/network-request-failed', 'msg'),
     )
     const { sendPasswordReset } = useAuthActions()
 

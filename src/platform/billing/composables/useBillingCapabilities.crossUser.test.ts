@@ -15,16 +15,16 @@ import { useBillingCapabilities } from './useBillingCapabilities'
 vi.mock(import('firebase/auth'), { spy: true })
 vi.mock(import('@/platform/billing/api/billingApi'))
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
 const railState = vi.hoisted((): { rail: BillingReadRail | null } => ({
-  rail: null
+  rail: null,
 }))
 vi.mock(import('@/platform/billing/composables/useBillingReadRail'), () => ({
   useBillingReadRail: () => railState.rail,
-  provideBillingSdkStore: () => {}
+  provideBillingSdkStore: () => {},
 }))
 
 const TEAM_WORKSPACE_ID = 'workspace-team'
@@ -33,14 +33,14 @@ const MEMBER = { firebaseUid: 'firebase-member', canonicalId: 'comfy-member' }
 
 function capabilitiesFor(
   canonicalUserId: string,
-  isOwner: boolean
+  isOwner: boolean,
 ): BillingCapabilitiesResponse {
   return {
     auto_top_up_enabled: false,
     billing_web_checkout_ui: 'full_page',
     resolved_for: {
       user_id: canonicalUserId,
-      workspace_id: TEAM_WORKSPACE_ID
+      workspace_id: TEAM_WORKSPACE_ID,
     },
     capabilities: {
       can_subscribe_self_serve: isOwner,
@@ -69,15 +69,15 @@ function capabilitiesFor(
       can_run_workflows: isOwner,
       can_set_budgets: false,
       can_set_hard_caps: false,
-      can_upgrade: isOwner
+      can_upgrade: isOwner,
     },
     rollout_defaults_applied: {
       can_downgrade_to_personal: false,
       can_subscribe_self_serve: false,
-      can_top_up: false
+      can_top_up: false,
     },
     revision: 1,
-    expires_at: '2099-01-01T00:00:00Z'
+    expires_at: '2099-01-01T00:00:00Z',
   }
 }
 
@@ -88,7 +88,7 @@ function notReadHere(): Promise<never> {
 }
 
 function capabilityOnlyRail(
-  readCapabilities: BillingReadRail['readCapabilities']
+  readCapabilities: BillingReadRail['readCapabilities'],
 ): BillingReadRail {
   return {
     readStatus: vi.fn(notReadHere),
@@ -96,7 +96,7 @@ function capabilityOnlyRail(
     readPlans: vi.fn(notReadHere),
     readCapabilities: vi.fn(readCapabilities),
     readPaymentMethods: vi.fn(notReadHere),
-    readEvents: vi.fn(notReadHere)
+    readEvents: vi.fn(notReadHere),
   }
 }
 
@@ -114,7 +114,7 @@ function heldCapabilityReads(rail: 'legacy' | 'sdk') {
     vi.mocked(billingApi.getBillingCapabilities).mockImplementation(() =>
       nextRead().catch(() => {
         throw new Error('capabilities outage')
-      })
+      }),
     )
   } else {
     railState.rail = capabilityOnlyRail(() =>
@@ -123,8 +123,8 @@ function heldCapabilityReads(rail: 'legacy' | 'sdk') {
         (outcome: ReadOutcome) =>
           outcome === 'superseded'
             ? { status: 'error', code: 'SUPERSEDED' }
-            : { status: 'error', code: 'REQUEST_FAILED', httpStatus: 503 }
-      )
+            : { status: 'error', code: 'REQUEST_FAILED', httpStatus: 503 },
+      ),
     )
   }
 
@@ -141,24 +141,24 @@ function heldCapabilityReads(rail: 'legacy' | 'sdk') {
     async fail(index: number, outcome: ReadOutcome) {
       held[index].reject(outcome)
       await settle()
-    }
+    },
   }
 }
 
 function signIn(firebaseUid: string, role: 'owner' | 'member') {
   Object.assign(useAuthStore(), {
     userId: firebaseUid,
-    currentUser: { uid: firebaseUid }
+    currentUser: { uid: firebaseUid },
   })
   Object.assign(useTeamWorkspaceStore(), {
     activeWorkspaceId: TEAM_WORKSPACE_ID,
-    activeWorkspace: { id: TEAM_WORKSPACE_ID, role }
+    activeWorkspace: { id: TEAM_WORKSPACE_ID, role },
   })
 }
 
 function signInWithApiKey(ownerId: string | null) {
   Object.assign(useApiKeyAuthStore(), {
-    currentUser: ownerId === null ? null : { id: ownerId }
+    currentUser: ownerId === null ? null : { id: ownerId },
   })
 }
 
@@ -195,7 +195,7 @@ describe('useBillingCapabilities across an account switch in one workspace', () 
       expect(billing.isReady.value).toBe(true)
       expect(billing.canManageMembers.value).toBe(true)
       expect(billing.canCancel.value).toBe(true)
-    }
+    },
   )
 
   it.for([
@@ -204,19 +204,19 @@ describe('useBillingCapabilities across an account switch in one workspace', () 
     { rail: 'legacy', switchedRole: 'owner', answerOrder: [0, 1] },
     { rail: 'sdk', switchedRole: 'owner', answerOrder: [0, 1] },
     { rail: 'legacy', switchedRole: 'member', answerOrder: [1, 0] },
-    { rail: 'sdk', switchedRole: 'member', answerOrder: [1, 0] }
+    { rail: 'sdk', switchedRole: 'member', answerOrder: [1, 0] },
   ] as const)(
     'keeps the next account on its own answer when the owner answer lands late ($rail rail, next account is $switchedRole, answers $answerOrder)',
     async ({
       rail,
       switchedRole,
-      answerOrder: [firstAnswer, secondAnswer]
+      answerOrder: [firstAnswer, secondAnswer],
     }) => {
       const reads = heldCapabilityReads(rail)
       const billing = mountCapabilities()
       const answers = [
         capabilitiesFor(OWNER.canonicalId, true),
-        capabilitiesFor(MEMBER.canonicalId, false)
+        capabilitiesFor(MEMBER.canonicalId, false),
       ]
 
       const initialized = billing.initialize()
@@ -233,7 +233,7 @@ describe('useBillingCapabilities across an account switch in one workspace', () 
       expect(billing.canManageMembers.value).toBe(false)
       expect(billing.canCancel.value).toBe(false)
       expect(billing.canInviteMembers.value).toBe(false)
-    }
+    },
   )
 
   it.for(['legacy', 'sdk'] as const)(
@@ -254,7 +254,7 @@ describe('useBillingCapabilities across an account switch in one workspace', () 
       expect(billing.canInviteMembers.value).toBe(false)
 
       await reads.answer(1, capabilitiesFor(MEMBER.canonicalId, false))
-    }
+    },
   )
 
   it.for(['legacy', 'sdk'] as const)(
@@ -274,7 +274,7 @@ describe('useBillingCapabilities across an account switch in one workspace', () 
       expect(billing.isReady.value).toBe(false)
       expect(billing.canManageMembers.value).toBe(false)
       expect(billing.canCancel.value).toBe(false)
-    }
+    },
   )
 
   it.for(['legacy', 'sdk'] as const)(
@@ -294,7 +294,7 @@ describe('useBillingCapabilities across an account switch in one workspace', () 
 
       expect(billing.isReady.value).toBe(true)
       expect(billing.canManageMembers.value).toBe(false)
-    }
+    },
   )
 
   it.for(['legacy', 'sdk'] as const)(
@@ -324,13 +324,13 @@ describe('useBillingCapabilities across an account switch in one workspace', () 
       expect(billing.hasResolvedCapabilities.value).toBe(true)
       expect(billing.canManageMembers.value).toBe(false)
       expect(billing.canCancel.value).toBe(false)
-    }
+    },
   )
 
   it.for([
     { rail: 'legacy', outcome: 'outage' },
     { rail: 'sdk', outcome: 'outage' },
-    { rail: 'sdk', outcome: 'superseded' }
+    { rail: 'sdk', outcome: 'superseded' },
   ] as const)(
     'keeps the next account on its own answer when the owner refresh fails after the switch ($rail rail, $outcome)',
     async ({ rail, outcome }) => {
@@ -355,6 +355,6 @@ describe('useBillingCapabilities across an account switch in one workspace', () 
       expect(billing.hasResolvedCapabilities.value).toBe(true)
       expect(billing.canManageMembers.value).toBe(false)
       expect(billing.canCancel.value).toBe(false)
-    }
+    },
   )
 })

@@ -7,28 +7,44 @@ import { activityInside, previewDisplay } from '@/systems/nodePreviewSystem'
 const FRAME_INSET = 4
 const NOTHING_SHOWN_ELSEWHERE: ReadonlySet<string> = new Set()
 
-const liveFrames = new WeakMap<LGraphNode, Map<string, HTMLImageElement>>()
+interface LiveFrame {
+  url: string
+  shown?: HTMLImageElement
+}
 
-function loadFrame(node: LGraphNode, url: string): HTMLImageElement {
-  const frame = new Image()
-  frame.onload = () => node.setDirtyCanvas(true)
-  frame.src = url
+const liveFrames = new WeakMap<LGraphNode, Map<string, LiveFrame>>()
+
+function loadFrame(
+  node: LGraphNode,
+  url: string,
+  shown: HTMLImageElement | undefined,
+): LiveFrame {
+  const frame: LiveFrame = { url, shown }
+  const next = new Image()
+  next.onload = () => {
+    frame.shown = next
+    node.setDirtyCanvas(true)
+  }
+  next.src = url
   return frame
 }
 
 function currentLiveFrames(
   node: LGraphNode,
-  parts: ReadonlyArray<{ source: string; url: string }>
+  parts: ReadonlyArray<{ source: string; url: string }>,
 ): HTMLImageElement[] {
   const previous = liveFrames.get(node)
   const frames = new Map(
     parts.map(({ source, url }) => {
       const current = previous?.get(source)
-      return [source, current?.src === url ? current : loadFrame(node, url)]
-    })
+      return [
+        source,
+        current?.url === url ? current : loadFrame(node, url, current?.shown),
+      ]
+    }),
   )
   liveFrames.set(node, frames)
-  return [...frames.values()]
+  return [...frames.values()].flatMap(({ shown }) => (shown ? [shown] : []))
 }
 
 function contentBottom(node: LGraphNode): number {
@@ -37,7 +53,7 @@ function contentBottom(node: LGraphNode): number {
     .getLayoutWidgets()
     .map(
       (widget) =>
-        widget.y + (widget.computedHeight ?? LiteGraph.NODE_WIDGET_HEIGHT)
+        widget.y + (widget.computedHeight ?? LiteGraph.NODE_WIDGET_HEIGHT),
     )
   return Math.max(slotRows * LiteGraph.NODE_SLOT_HEIGHT, ...widgetBottoms)
 }
@@ -45,12 +61,12 @@ function contentBottom(node: LGraphNode): number {
 function drawFitted(
   ctx: CanvasRenderingContext2D,
   frame: HTMLImageElement,
-  [x, y, width, height]: readonly [number, number, number, number]
+  [x, y, width, height]: readonly [number, number, number, number],
 ) {
   if (!frame.naturalWidth || !frame.naturalHeight) return
   const scale = Math.min(
     width / frame.naturalWidth,
-    height / frame.naturalHeight
+    height / frame.naturalHeight,
   )
   const drawnWidth = frame.naturalWidth * scale
   const drawnHeight = frame.naturalHeight * scale
@@ -59,14 +75,14 @@ function drawFitted(
     x + (width - drawnWidth) / 2,
     y + (height - drawnHeight) / 2,
     drawnWidth,
-    drawnHeight
+    drawnHeight,
   )
 }
 
 function drawEmptyZone(
   ctx: CanvasRenderingContext2D,
   node: LGraphNode,
-  top: number
+  top: number,
 ) {
   ctx.save()
   ctx.setLineDash([4, 4])
@@ -75,7 +91,7 @@ function drawEmptyZone(
     FRAME_INSET,
     top,
     node.size[0] - FRAME_INSET * 2,
-    node.size[1] - top - FRAME_INSET
+    node.size[1] - top - FRAME_INSET,
   )
   ctx.restore()
 }
@@ -95,13 +111,13 @@ export function fitCanvasPreviewZone(node: LGraphNode): void {
  */
 export function drawSubgraphActivityPreview(
   node: LGraphNode,
-  ctx: CanvasRenderingContext2D
+  ctx: CanvasRenderingContext2D,
 ): void {
   const display = previewDisplay(node)
   if (node.flags.collapsed || display === 'hidden') return
   const frames = currentLiveFrames(
     node,
-    activityInside(node, NOTHING_SHOWN_ELSEWHERE)
+    activityInside(node, NOTHING_SHOWN_ELSEWHERE),
   )
   const top = contentBottom(node) + FRAME_INSET
   if (!frames.length) {
@@ -119,7 +135,7 @@ export function drawSubgraphActivityPreview(
       FRAME_INSET,
       top + row * (rowHeight + FRAME_INSET),
       width,
-      rowHeight
+      rowHeight,
     ])
   }
 }

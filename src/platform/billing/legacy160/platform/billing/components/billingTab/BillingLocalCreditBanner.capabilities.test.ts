@@ -28,7 +28,7 @@ vi.mock(import('firebase/auth'), { spy: true })
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(
-  import('@/platform/billing/legacy160/platform/billing/composables/useAutoTopUpBannerKind')
+  import('@/platform/billing/legacy160/platform/billing/composables/useAutoTopUpBannerKind'),
 )
 vi.mock(import('@/platform/billing/composables/usePlatformHandoff'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
@@ -38,14 +38,14 @@ vi.mock<unknown>(
   import('@/platform/billing/composables/useBillingReadRail'),
   () => ({
     useBillingReadRail: () => ({ readCapabilities: readCapabilitiesFromWire }),
-    provideBillingSdkStore: () => {}
-  })
+    provideBillingSdkStore: () => {},
+  }),
 )
 
 async function readCapabilitiesFromWire() {
   const transport: BillingTransport = async () => ({
     status: 'ok',
-    value: { httpStatus: 200, body: wire.body, header: () => null }
+    value: { httpStatus: 200, body: wire.body, header: () => null },
   })
   const result = await createCapabilitiesReader({
     transport,
@@ -53,10 +53,10 @@ async function readCapabilitiesFromWire() {
       getScope: () => ({
         userId: 'canonical-user-1',
         workspaceId: 'workspace-1',
-        role: 'owner'
+        role: 'owner',
       }),
-      subscribe: () => () => {}
-    }
+      subscribe: () => () => {},
+    },
   }).read()
   return result.status === 'ok'
     ? { status: 'ok' as const, value: projectBillingCapabilities(result.value) }
@@ -65,7 +65,7 @@ async function readCapabilitiesFromWire() {
 
 function capabilitiesBody(
   deniedReasons: Record<string, string>,
-  { canManageBilling = true } = {}
+  { canManageBilling = true } = {},
 ) {
   return {
     capabilities: {
@@ -95,7 +95,7 @@ function capabilitiesBody(
       can_view_pending_invites: false,
       can_view_team_usage: false,
       can_view_workspace_usage: false,
-      can_view_unallocated_usage: false
+      can_view_unallocated_usage: false,
     },
     denied_reasons: deniedReasons,
     expires_at: '2099-01-01T00:00:00Z',
@@ -104,8 +104,8 @@ function capabilitiesBody(
     rollout_defaults_applied: {
       can_downgrade_to_personal: false,
       can_subscribe_self_serve: false,
-      can_top_up: false
-    }
+      can_top_up: false,
+    },
   }
 }
 
@@ -119,7 +119,7 @@ const exhaustedSubscription: SubscriptionInfo = {
   endDate: null,
   isCancelled: false,
   hasFunds: false,
-  agentHasFunds: false
+  agentHasFunds: false,
 }
 
 beforeEach(() => {
@@ -127,17 +127,17 @@ beforeEach(() => {
   vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = true
   Object.assign(useTeamWorkspaceStore(), {
     activeWorkspaceId: 'workspace-1',
-    activeWorkspace: { id: 'workspace-1', role: 'owner' }
+    activeWorkspace: { id: 'workspace-1', role: 'owner' },
   })
   Object.assign(useAuthStore(), {
     userId: 'firebase-user-1',
-    currentUser: { uid: 'firebase-user-1' }
+    currentUser: { uid: 'firebase-user-1' },
   })
   vi.mocked(useAutoTopUpBannerKind).mockReturnValue(computed(() => null))
   vi.mocked(usePlatformBillingLink).mockReturnValue({
     href: computed(() => 'https://platform.test/profile/billing'),
     button: computed(() => ({ as: 'button' })),
-    open: vi.fn()
+    open: vi.fn(),
   })
   vi.mocked(useBillingContext).mockReturnValue(
     fromPartial({
@@ -145,14 +145,14 @@ beforeEach(() => {
       balance: computed(() => null),
       isTeamPlan: computed(() => true),
       nextCreditRefillAt: computed(() => null),
-      billingStatus: computed(() => 'paid' as const)
-    })
+      billingStatus: computed(() => 'paid' as const),
+    }),
   )
   const workspace = useBillingUI()
   const permissions = workspace.permissions.value
   workspace.permissions = computed(() => ({
     ...permissions,
-    canManageSubscription: receiveServerFact('can_manage_subscription', true)
+    canManageSubscription: receiveServerFact('can_manage_subscription', true),
   }))
   workspace.workspaceType = computed(() => 'team')
 })
@@ -164,10 +164,10 @@ function renderBanner() {
         createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en: enMessages }
-        })
-      ]
-    }
+          messages: { en: enMessages },
+        }),
+      ],
+    },
   })
 }
 
@@ -176,9 +176,9 @@ describe('BillingLocalCreditBanner from a served capabilities read', () => {
     wire.body = capabilitiesBody(
       {
         can_top_up: 'not_workspace_owner',
-        can_run_workflows: 'payment_past_due'
+        can_run_workflows: 'payment_past_due',
       },
-      { canManageBilling: false }
+      { canManageBilling: false },
     )
     await useBillingCapabilities().refresh()
 
@@ -186,10 +186,10 @@ describe('BillingLocalCreditBanner from a served capabilities read', () => {
 
     const banner = await screen.findByTestId('billing-local-credit-banner')
     expect(banner).toHaveTextContent(
-      'Your team has used all its credits. Ask your workspace owner to update the payment method.'
+      'Your team has used all its credits. Ask your workspace owner to update the payment method.',
     )
     expect(
-      screen.queryByRole('button', { name: 'Update payment' })
+      screen.queryByRole('button', { name: 'Update payment' }),
     ).not.toBeInTheDocument()
   })
 
@@ -201,10 +201,10 @@ describe('BillingLocalCreditBanner from a served capabilities read', () => {
 
     const banner = await screen.findByTestId('billing-local-credit-banner')
     expect(banner).toHaveTextContent(
-      "Your team has used all its credits. Buying credits isn't available right now. Try again later, or message support."
+      "Your team has used all its credits. Buying credits isn't available right now. Try again later, or message support.",
     )
     expect(
-      screen.queryByRole('button', { name: 'Add credits' })
+      screen.queryByRole('button', { name: 'Add credits' }),
     ).not.toBeInTheDocument()
   })
 })

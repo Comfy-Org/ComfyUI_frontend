@@ -34,7 +34,7 @@ export function useDOMWidgetTestNodes() {
 
 class SilentValueDOMWidget<
   T extends HTMLElement,
-  V extends object | string
+  V extends object | string,
 > extends DOMWidgetImpl<T, V> {
   override get value(): V {
     return super.value
@@ -52,7 +52,7 @@ export function stubWidgetValueCallbacks(node: LGraphNode) {
       name,
       type,
       element,
-      options
+      options,
     })
     node.addCustomWidget(widget)
     return widget

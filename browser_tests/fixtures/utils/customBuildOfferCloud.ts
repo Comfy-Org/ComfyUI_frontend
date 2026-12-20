@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 import type {
   BillingCapabilitiesResponse,
   DeploymentCompatibility,
-  WorkspaceDeploymentList
+  WorkspaceDeploymentList,
 } from '@comfyorg/ingest-types'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
@@ -16,20 +16,24 @@ import { workspace } from '@e2e/fixtures/utils/workspaceMocks'
 const PLATFORM_ORIGIN = 'https://platform.e2e.test'
 
 export const MISSING_PACK_WORKFLOW = assetPath(
-  'missing/missing_nodes_same_pack.json'
+  'missing/missing_nodes_same_pack.json',
 )
 
 const NO_BUILDS: WorkspaceDeploymentList = {
   builds_visible: true,
+  pick_required: false,
   pick_source: 'browser',
-  items: []
+  items: [],
 }
 
 const CLOUD_LACKS_THE_PACK: DeploymentCompatibility = {
   cloud: {
-    missing_node_types: ['TEST_MISSING_PACK_NODE_A', 'TEST_MISSING_PACK_NODE_B']
+    missing_node_types: [
+      'TEST_MISSING_PACK_NODE_A',
+      'TEST_MISSING_PACK_NODE_B',
+    ],
   },
-  deployments: []
+  deployments: [],
 }
 
 /** Boots the Cloud editor with no Custom Builds, where Cloud lacks the pack in {@link MISSING_PACK_WORKFLOW}. */
@@ -44,11 +48,11 @@ export async function bootCloudWithBuilds(
   compatibility: DeploymentCompatibility,
   {
     features,
-    billingCapabilities
+    billingCapabilities,
   }: {
     features?: RemoteConfig
     billingCapabilities?: BillingCapabilitiesResponse
-  } = {}
+  } = {},
 ) {
   await setupCloudApp(page, {
     workspace: workspace('personal', 'owner'),
@@ -56,44 +60,44 @@ export async function bootCloudWithBuilds(
       comfy_platform_base_url: PLATFORM_ORIGIN,
       custom_deployments_editor_enabled: true,
       deployment_compatibility_marks_enabled: true,
-      ...features
+      ...features,
     },
-    billingCapabilities
+    billingCapabilities,
   })
   await page.route('**/api/settings', (route) =>
     route.fulfill(
       jsonRoute({
         'Comfy.DeploymentSwitcher.Seen': true,
         'Comfy.Minimap.Visible': false,
-        'Comfy.TutorialCompleted': true
-      })
-    )
+        'Comfy.TutorialCompleted': true,
+      }),
+    ),
   )
   await page.route('**/templates/index*.json', (route) =>
-    route.fulfill(jsonRoute([]))
+    route.fulfill(jsonRoute([])),
   )
   await page.route('**/api/experiment/models', (route) =>
-    route.fulfill(jsonRoute([]))
+    route.fulfill(jsonRoute([])),
   )
   await page.route('**/api/default_workflow', (route) =>
-    route.fulfill(jsonRoute({}))
+    route.fulfill(jsonRoute({})),
   )
   await page.route('**/api/internal/cloud_analytics', (route) =>
-    route.fulfill(jsonRoute({}))
+    route.fulfill(jsonRoute({})),
   )
   await page.route('https://api.comfy.org/**', (route) => route.abort())
   await page.route('**/api/workspaces/*/deployments', (route) =>
-    route.fulfill(jsonRoute(listing))
+    route.fulfill(jsonRoute(listing)),
   )
   await page.route('**/api/workspaces/*/deployments/compatibility', (route) =>
-    route.fulfill(jsonRoute(compatibility))
+    route.fulfill(jsonRoute(compatibility)),
   )
   await page.route(`${PLATFORM_ORIGIN}/**`, (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<html></html>' })
+    route.fulfill({ contentType: 'text/html', body: '<html></html>' }),
   )
   await page.goto(APP_URL)
   await expect(page.getByTestId('deployment-switcher-trigger')).toBeVisible({
-    timeout: 45_000
+    timeout: 45_000,
   })
   await page.waitForFunction(() => window.app?.isGraphReady)
 }

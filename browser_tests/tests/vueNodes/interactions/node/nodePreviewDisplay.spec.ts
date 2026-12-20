@@ -3,7 +3,7 @@ import { mergeTests } from '@playwright/test'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { canvasVideo, output } from '@e2e/fixtures/helpers/nodeOutputPreview'
@@ -27,7 +27,7 @@ async function addPreviewImage(comfyPage: ComfyPage) {
 async function choose(
   comfyPage: ComfyPage,
   node: VueNodeFixture,
-  label: string
+  label: string,
 ) {
   await comfyPage.contextMenu.openForVueNode(node.header)
   await comfyPage.contextMenu.clickMenuItemExact(label)
@@ -36,14 +36,14 @@ async function choose(
 function outputReceived(comfyPage: ComfyPage, locatorId: string) {
   return comfyPage.page.evaluate(
     (id) => !!window.app!.nodeOutputs[id],
-    locatorId
+    locatorId,
   )
 }
 
 test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
   test('Show Preview Zone reserves an empty preview before the first run, and the first output fills it at the size the user chose without the node resizing', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const node = await addPreviewImage(comfyPage)
     const zone = node.root.getByTestId('node-preview-region')
@@ -79,12 +79,12 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
 
   test('Hide Preview keeps a node’s outputs and live frames from showing, and Show Preview Automatically brings back the latest output right away', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const node = await addPreviewImage(comfyPage)
     const gallery = node.root.getByRole('region', { name: /Image preview/ })
     const liveFrame = node.root.getByRole('img', {
-      name: 'Live sampling preview'
+      name: 'Live sampling preview',
     })
     const execution = new ExecutionHelper(comfyPage, await getWebSocket())
 
@@ -104,11 +104,11 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
 
   test('A Save Video node reserves a preview zone before its first run, and its video fills the zone the user made shorter without it growing back', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const video = 'video-preview-wide.webm'
     await mockViewFiles(comfyPage.page, {
-      [video]: { path: assetPath(`video/${video}`), contentType: 'video/webm' }
+      [video]: { path: assetPath(`video/${video}`), contentType: 'video/webm' },
     })
     await comfyPage.nodeOps.clearGraph()
     await comfyPage.searchBoxV2.addNode('Save Video')
@@ -124,7 +124,7 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
 
     const videoRun = await execution.run()
     execution.executed(videoRun, '1', {
-      images: [{ filename: video, subfolder: '', type: 'output' }]
+      images: [{ filename: video, subfolder: '', type: 'output' }],
     })
     await expect
       .poll(() =>
@@ -132,15 +132,15 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
           .getByTestId('main-video')
           .evaluate(
             (element: HTMLVideoElement) =>
-              element.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
-          )
+              element.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA,
+          ),
       )
       .toBe(true)
     expect(await heightOf(zone)).toBeCloseTo(shortHeight, 0)
   })
 
   test('A resized preview zone survives saving and reopening the workflow, and undo and redo', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const node = await addPreviewImage(comfyPage)
     const zone = node.root.getByTestId('node-preview-region')
@@ -176,7 +176,7 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
 
   test('A hidden preview stays hidden after saving and reopening the workflow, and undo and redo switch it', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const node = await addPreviewImage(comfyPage)
     const gallery = node.root.getByRole('region', { name: /Image preview/ })
@@ -204,7 +204,7 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
       await expect(
         comfyPage.vueNodes
           .getNodeByTitle('Preview Image')
-          .getByRole('region', { name: /Image preview/ })
+          .getByRole('region', { name: /Image preview/ }),
       ).toBeHidden()
     })
   })
@@ -224,16 +224,16 @@ test.describe('Canvas node preview display', { tag: ['@node'] }, () => {
       return {
         size: [...node.size],
         drawsPreview: !!node.widgets?.some(
-          (widget) => widget.name === '$$canvas-image-preview'
+          (widget) => widget.name === '$$canvas-image-preview',
         ),
-        images: node.imgs?.length ?? 0
+        images: node.imgs?.length ?? 0,
       }
     }, id)
   }
 
   test('Show Preview Zone on a canvas node reserves room before the first run, and the first output fills it without the node resizing', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const node = await addCanvasPreviewImage(comfyPage)
     const execution = new ExecutionHelper(comfyPage, await getWebSocket())
@@ -252,13 +252,13 @@ test.describe('Canvas node preview display', { tag: ['@node'] }, () => {
       .poll(async () => (await canvasNodeState(comfyPage, node.id)).images)
       .toBe(1)
     expect((await canvasNodeState(comfyPage, node.id)).size).toEqual(
-      reserved.size
+      reserved.size,
     )
   })
 
   test('Hide Preview keeps a canvas node from drawing its outputs, and automatic draws the latest output right away', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const node = await addCanvasPreviewImage(comfyPage)
     const execution = new ExecutionHelper(comfyPage, await getWebSocket())
@@ -283,37 +283,37 @@ test.describe('Canvas node preview display', { tag: ['@node'] }, () => {
   })
 
   test('Show Preview Automatically drops the empty preview zone a canvas node reserved', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const node = await addCanvasPreviewImage(comfyPage)
 
     await node.clickContextMenuOption('Show Preview Zone')
     await expect
       .poll(
-        async () => (await canvasNodeState(comfyPage, node.id)).drawsPreview
+        async () => (await canvasNodeState(comfyPage, node.id)).drawsPreview,
       )
       .toBe(true)
 
     await node.clickContextMenuOption('Show Preview Automatically')
     await expect
       .poll(
-        async () => (await canvasNodeState(comfyPage, node.id)).drawsPreview
+        async () => (await canvasNodeState(comfyPage, node.id)).drawsPreview,
       )
       .toBe(false)
   })
 
   test('Show Preview Automatically brings back a canvas node’s hidden video', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const video = 'video-preview-wide.webm'
     await mockViewFiles(comfyPage.page, {
-      [video]: { path: assetPath(`video/${video}`), contentType: 'video/webm' }
+      [video]: { path: assetPath(`video/${video}`), contentType: 'video/webm' },
     })
     const execution = new ExecutionHelper(comfyPage, await getWebSocket())
     const node = await comfyPage.nodeOps.addNode('SaveVideo', undefined, {
       x: 300,
-      y: 150
+      y: 150,
     })
     const shown = { decoded: true, portrait: false }
 

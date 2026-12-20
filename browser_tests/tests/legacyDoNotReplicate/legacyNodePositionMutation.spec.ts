@@ -32,5 +32,5 @@ test(
         window.app!.extensionManager as WorkspaceStore
       ).workflow.activeWorkflow?.delete()
     })
-  }
+  },
 )

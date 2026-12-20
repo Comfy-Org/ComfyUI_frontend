@@ -29,34 +29,34 @@ describe('flattenInputSpecs', () => {
                     required: {
                       sync_mode: [
                         'COMBO',
-                        { options: ['bounce', 'cut_off'], default: 'bounce' }
-                      ]
+                        { options: ['bounce', 'cut_off'], default: 'bounce' },
+                      ],
                     },
                     optional: {
                       speaker_frame: [
                         'INT',
                         {
                           advanced: true,
-                          tooltip: 'Video frame used to locate the speaker.'
-                        }
+                          tooltip: 'Video frame used to locate the speaker.',
+                        },
                       ],
                       speaker_x: [
                         'INT',
-                        { advanced: true, tooltip: 'X pixel coordinate.' }
-                      ]
-                    }
-                  }
-                }
-              ]
-            }
-          ]
+                        { advanced: true, tooltip: 'X pixel coordinate.' },
+                      ],
+                    },
+                  },
+                },
+              ],
+            },
+          ],
         },
-        optional: {}
+        optional: {},
       },
       output: ['VIDEO'],
       output_is_list: [false],
       output_name: ['video'],
-      output_node: false
+      output_node: false,
     }
 
     const nodeDefV2 = transformNodeDefV1ToV2(nodeDef)
@@ -69,11 +69,11 @@ describe('flattenInputSpecs', () => {
       'model',
       'sync_mode',
       'speaker_frame',
-      'speaker_x'
+      'speaker_x',
     ])
     expect(byName.speaker_frame.advanced).toBe(true)
     expect(byName.speaker_frame.tooltip).toBe(
-      'Video frame used to locate the speaker.'
+      'Video frame used to locate the speaker.',
     )
     expect(byName.speaker_x.isOptional).toBe(true)
   })
@@ -87,12 +87,12 @@ describe('flattenInputSpecs', () => {
       description: 'A node with no dynamic combo',
       input: {
         required: { seed: ['INT', { default: 0 }] },
-        optional: {}
+        optional: {},
       },
       output: [],
       output_is_list: [],
       output_name: [],
-      output_node: false
+      output_node: false,
     })
 
     const result = flattenInputSpecs(nodeDefV2.inputs)
@@ -119,10 +119,10 @@ describe('flattenInputSpecs', () => {
                     optional: {
                       threshold: [
                         'FLOAT',
-                        { tooltip: 'From option A', default: 0.1 }
-                      ]
-                    }
-                  }
+                        { tooltip: 'From option A', default: 0.1 },
+                      ],
+                    },
+                  },
                 },
                 {
                   key: 'option-b',
@@ -130,21 +130,21 @@ describe('flattenInputSpecs', () => {
                     optional: {
                       threshold: [
                         'INT',
-                        { tooltip: 'From option B', default: 5 }
-                      ]
-                    }
-                  }
-                }
-              ]
-            }
-          ]
+                        { tooltip: 'From option B', default: 5 },
+                      ],
+                    },
+                  },
+                },
+              ],
+            },
+          ],
         },
-        optional: {}
+        optional: {},
       },
       output: [],
       output_is_list: [],
       output_name: [],
-      output_node: false
+      output_node: false,
     }
 
     const nodeDefV2 = transformNodeDefV1ToV2(nodeDef)
@@ -165,14 +165,14 @@ describe('flattenInputSpecs', () => {
       description: 'A node with a dynamic combo that has no options',
       input: {
         required: {
-          model: ['COMFY_DYNAMICCOMBO_V3', { options: [] }]
+          model: ['COMFY_DYNAMICCOMBO_V3', { options: [] }],
         },
-        optional: {}
+        optional: {},
       },
       output: [],
       output_is_list: [],
       output_name: [],
-      output_node: false
+      output_node: false,
     }
 
     const nodeDefV2 = transformNodeDefV1ToV2(nodeDef)
@@ -191,14 +191,14 @@ describe('flattenInputSpecs', () => {
       description: 'A node with a dynamic combo missing an options array',
       input: {
         required: {
-          model: ['COMFY_DYNAMICCOMBO_V3', {}]
+          model: ['COMFY_DYNAMICCOMBO_V3', {}],
         },
-        optional: {}
+        optional: {},
       },
       output: [],
       output_is_list: [],
       output_name: [],
-      output_node: false
+      output_node: false,
     }
 
     const nodeDefV2 = transformNodeDefV1ToV2(nodeDef)
@@ -221,17 +221,17 @@ describe('flattenInputSpecs', () => {
             {
               options: [
                 { key: 'good', inputs: { required: { image: ['IMAGE', {}] } } },
-                { key: 'bad' }
-              ]
-            }
-          ]
+                { key: 'bad' },
+              ],
+            },
+          ],
         },
-        optional: {}
+        optional: {},
       },
       output: [],
       output_is_list: [],
       output_name: [],
-      output_node: false
+      output_node: false,
     }
 
     const nodeDefV2 = transformNodeDefV1ToV2(nodeDef)

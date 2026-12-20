@@ -1,7 +1,7 @@
 import { AudioPreview, getWav } from '@e2e/fixtures/components/AudioPreview'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test('@vue-nodes Audio Widget', async ({ comfyPage, comfyFiles }) => {

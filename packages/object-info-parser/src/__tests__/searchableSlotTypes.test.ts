@@ -9,7 +9,7 @@ const { collectSearchableInputTypes, collectSearchableOutputTypes } =
   createInputSpecInterpreter(() => {})
 
 function dynamicCombo(
-  options: { key: string; inputs: ComfyInputsSpec }[]
+  options: { key: string; inputs: ComfyInputsSpec }[],
 ): InputSpec {
   return ['COMFY_DYNAMICCOMBO_V3', { options }]
 }
@@ -21,7 +21,7 @@ function autogrow(input: ComfyInputsSpec): InputSpec {
 function matchType(allowedTypes: string, templateId = 't'): InputSpec {
   return [
     'COMFY_MATCHTYPE_V3',
-    { template: { allowed_types: allowedTypes, template_id: templateId } }
+    { template: { allowed_types: allowedTypes, template_id: templateId } },
   ]
 }
 
@@ -45,10 +45,10 @@ describe('collectSearchableInputTypes', () => {
         {
           template: {
             required: { name: ['COMBO', { options: ['A', 'B'] }] },
-            optional: { strength: ['FLOAT', { default: 1 }] }
-          }
-        }
-      ])
+            optional: { strength: ['FLOAT', { default: 1 }] },
+          },
+        },
+      ]),
     ).toEqual(['COMBO', 'FLOAT'])
   })
 
@@ -58,9 +58,9 @@ describe('collectSearchableInputTypes', () => {
         resolve(
           dynamicCombo([
             { key: 'image', inputs: { required: { image: ['IMAGE', {}] } } },
-            { key: 'text', inputs: { required: { prompt: ['STRING', {}] } } }
-          ])
-        )
+            { key: 'text', inputs: { required: { prompt: ['STRING', {}] } } },
+          ]),
+        ),
       ).toEqual(['IMAGE', 'STRING'])
     })
 
@@ -69,9 +69,9 @@ describe('collectSearchableInputTypes', () => {
         resolve(
           dynamicCombo([
             { key: 'a', inputs: { required: { value: ['IMAGE', {}] } } },
-            { key: 'b', inputs: { required: { value: ['STRING', {}] } } }
-          ])
-        )
+            { key: 'b', inputs: { required: { value: ['STRING', {}] } } },
+          ]),
+        ),
       ).toEqual(['IMAGE', 'STRING'])
     })
 
@@ -83,11 +83,11 @@ describe('collectSearchableInputTypes', () => {
               key: 'edit',
               inputs: {
                 required: { image: ['IMAGE', {}] },
-                optional: { mask: ['MASK', {}] }
-              }
-            }
-          ])
-        )
+                optional: { mask: ['MASK', {}] },
+              },
+            },
+          ]),
+        ),
       ).toEqual(['IMAGE', 'MASK'])
     })
 
@@ -97,10 +97,10 @@ describe('collectSearchableInputTypes', () => {
           dynamicCombo([
             {
               key: 'preset',
-              inputs: { required: { suboption: [['1x', '2x'], {}] } }
-            }
-          ])
-        )
+              inputs: { required: { suboption: [['1x', '2x'], {}] } },
+            },
+          ]),
+        ),
       ).toEqual(['COMBO'])
     })
 
@@ -110,9 +110,9 @@ describe('collectSearchableInputTypes', () => {
         {
           options: [
             { key: 'good', inputs: { required: { image: ['IMAGE', {}] } } },
-            { key: 'bad' }
-          ]
-        }
+            { key: 'bad' },
+          ],
+        },
       ]
 
       expect(collectSearchableInputTypes(toV2(spec))).toEqual(['IMAGE'])
@@ -120,7 +120,7 @@ describe('collectSearchableInputTypes', () => {
 
     it('yields nothing for a spec with no options array', () => {
       expect(
-        collectSearchableInputTypes(toV2(['COMFY_DYNAMICCOMBO_V3', {}]))
+        collectSearchableInputTypes(toV2(['COMFY_DYNAMICCOMBO_V3', {}])),
       ).toEqual([])
     })
   })
@@ -134,12 +134,12 @@ describe('collectSearchableInputTypes', () => {
               key: 'images',
               inputs: {
                 required: {
-                  images: autogrow({ required: { image: ['IMAGE', {}] } })
-                }
-              }
-            }
-          ])
-        )
+                  images: autogrow({ required: { image: ['IMAGE', {}] } }),
+                },
+              },
+            },
+          ]),
+        ),
       ).toEqual(['IMAGE'])
     })
 
@@ -151,22 +151,22 @@ describe('collectSearchableInputTypes', () => {
               entry: dynamicCombo([
                 {
                   key: 'latent',
-                  inputs: { required: { latent: ['LATENT', {}] } }
-                }
-              ])
-            }
-          })
-        )
+                  inputs: { required: { latent: ['LATENT', {}] } },
+                },
+              ]),
+            },
+          }),
+        ),
       ).toEqual(['LATENT'])
     })
 
     it('resolves a DynamicCombo nested three levels deep', () => {
       const innermost = dynamicCombo([
-        { key: 'opt2', inputs: { optional: { mask1: ['MASK', {}] } } }
+        { key: 'opt2', inputs: { optional: { mask1: ['MASK', {}] } } },
       ])
       const middle = autogrow({ required: { subcombo: innermost } })
       const outer = dynamicCombo([
-        { key: 'option4', inputs: { required: { grow: middle } } }
+        { key: 'option4', inputs: { required: { grow: middle } } },
       ])
 
       expect(resolve(outer)).toEqual(['MASK'])
@@ -178,10 +178,10 @@ describe('collectSearchableInputTypes', () => {
           dynamicCombo([
             {
               key: 'match',
-              inputs: { required: { value: matchType('LATENT,MASK') } }
-            }
-          ])
-        )
+              inputs: { required: { value: matchType('LATENT,MASK') } },
+            },
+          ]),
+        ),
       ).toEqual(['LATENT', 'MASK'])
     })
   })
@@ -190,8 +190,8 @@ describe('collectSearchableInputTypes', () => {
     it('yields nothing when the template is malformed', () => {
       expect(
         collectSearchableInputTypes(
-          toV2(['COMFY_AUTOGROW_V3', { template: {} }])
-        )
+          toV2(['COMFY_AUTOGROW_V3', { template: {} }]),
+        ),
       ).toEqual([])
     })
   })
@@ -204,7 +204,7 @@ describe('collectSearchableInputTypes', () => {
     it('yields nothing when template_id is missing', () => {
       const spec: InputSpec = [
         'COMFY_MATCHTYPE_V3',
-        { template: { allowed_types: 'IMAGE' } }
+        { template: { allowed_types: 'IMAGE' } },
       ]
 
       expect(collectSearchableInputTypes(toV2(spec))).toEqual([])
@@ -214,12 +214,12 @@ describe('collectSearchableInputTypes', () => {
 
 describe('collectSearchableOutputTypes', () => {
   const outputs = (type: string): OutputSpecV2[] => [
-    { index: 0, name: 'out', type, is_list: false }
+    { index: 0, name: 'out', type, is_list: false },
   ]
 
   it('splits a comma separated output type', () => {
     expect(
-      collectSearchableOutputTypes(outputs('IMAGE,MASK'), {}, undefined)
+      collectSearchableOutputTypes(outputs('IMAGE,MASK'), {}, undefined),
     ).toEqual(['IMAGE', 'MASK'])
   })
 
@@ -228,8 +228,8 @@ describe('collectSearchableOutputTypes', () => {
 
     expect(
       collectSearchableOutputTypes(outputs('COMFY_MATCHTYPE_V3'), inputs, [
-        'group-a'
-      ])
+        'group-a',
+      ]),
     ).toEqual(['LATENT', 'MASK'])
   })
 
@@ -237,13 +237,13 @@ describe('collectSearchableOutputTypes', () => {
     const inputs = {
       image: toV2(['IMAGE', {}], 'image'),
       first: toV2(matchType('LATENT,MASK', 'group-a'), 'first'),
-      second: toV2(matchType('MASK,AUDIO', 'group-a'), 'second')
+      second: toV2(matchType('MASK,AUDIO', 'group-a'), 'second'),
     }
 
     expect(
       collectSearchableOutputTypes(outputs('COMFY_MATCHTYPE_V3'), inputs, [
-        'group-a'
-      ])
+        'group-a',
+      ]),
     ).toEqual(['LATENT', 'MASK', 'AUDIO'])
   })
 
@@ -251,11 +251,14 @@ describe('collectSearchableOutputTypes', () => {
     const inputs = { value: toV2(matchType('LATENT', 'group-a'), 'value') }
     const mixedOutputs: OutputSpecV2[] = [
       { index: 0, name: 'image', type: 'IMAGE,MASK', is_list: false },
-      { index: 1, name: 'out', type: 'COMFY_MATCHTYPE_V3', is_list: false }
+      { index: 1, name: 'out', type: 'COMFY_MATCHTYPE_V3', is_list: false },
     ]
 
     expect(
-      collectSearchableOutputTypes(mixedOutputs, inputs, [undefined, 'group-a'])
+      collectSearchableOutputTypes(mixedOutputs, inputs, [
+        undefined,
+        'group-a',
+      ]),
     ).toEqual(['IMAGE', 'MASK', 'LATENT'])
   })
 
@@ -266,16 +269,16 @@ describe('collectSearchableOutputTypes', () => {
       collectSearchableOutputTypes(
         outputs('COMFY_MATCHTYPE_V3'),
         inputs,
-        undefined
-      )
+        undefined,
+      ),
     ).toEqual([])
   })
 
   it('does not leak the placeholder when the template is unknown', () => {
     expect(
       collectSearchableOutputTypes(outputs('COMFY_MATCHTYPE_V3'), {}, [
-        'missing-group'
-      ])
+        'missing-group',
+      ]),
     ).toEqual([])
   })
 })

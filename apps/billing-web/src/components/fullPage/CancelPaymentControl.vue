@@ -28,7 +28,7 @@ const { t } = useI18n()
     :class="
       cn(
         buttonVariants({ variant: 'tertiary', size: 'lg' }),
-        'w-full font-semibold'
+        'w-full font-semibold',
       )
     "
     @click="emit('cancel')"

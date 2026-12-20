@@ -5,7 +5,7 @@ import { nextTick } from 'vue'
 import {
   getWorkspaceId,
   setStorageAccountSubject,
-  StorageKeys
+  StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
 
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
@@ -23,18 +23,18 @@ describe('composer reference ownership', () => {
       description: '',
       scope: 'scope',
       textOffset: 0,
-      resolvePastedName: true as const
+      resolvePastedName: true as const,
     }
     store.restorePrompt({ text: ' colors', references: [reference] })
     const snapshot = {
       prompt: store.prompt,
-      attachments: []
+      attachments: [],
     }
     const resolved = {
       text: ' colors',
       references: [
-        { ...reference, description: 'Resolved', resolvePastedName: undefined }
-      ]
+        { ...reference, description: 'Resolved', resolvePastedName: undefined },
+      ],
     }
     const id = store.startGateHold('cm-1')
     store.resolveSkillMetadata(resolved)
@@ -44,7 +44,7 @@ describe('composer reference ownership', () => {
     store.restorePrompt(snapshot.prompt, snapshot.attachments)
     store.resolveSkillMetadata(resolved)
     expect(store.prompt.references[0]).toMatchObject({
-      description: 'Resolved'
+      description: 'Resolved',
     })
   })
 
@@ -56,13 +56,13 @@ describe('composer reference ownership', () => {
       name: 'portrait',
       description: 'Use defaults',
       scope: 'workspace-a',
-      textOffset: 0
+      textOffset: 0,
     }
     const workflow = {
       kind: 'workflow' as const,
       id: 'workflow',
       name: 'Reference',
-      textOffset: 0
+      textOffset: 0,
     }
     store.restorePrompt({ text: 'Keep this', references: [skill, workflow] })
     const previous = store.prompt
@@ -81,7 +81,7 @@ describe('composer reference ownership', () => {
       id: 'held',
       name: 'held.png',
       ref: 'held.png',
-      previewUrl: 'blob:held'
+      previewUrl: 'blob:held',
     }
     store.addAttachment(held)
     store.holdAssets(['held'])
@@ -99,13 +99,13 @@ describe('composer reference ownership', () => {
       id: 'retained',
       name: 'retained.png',
       ref: 'retained.png',
-      previewUrl: 'blob:retained'
+      previewUrl: 'blob:retained',
     }
     store.addAttachment({
       id: 'old',
       name: 'old.png',
       ref: 'old.png',
-      previewUrl: 'blob:old'
+      previewUrl: 'blob:old',
     })
     store.addAttachment(retained)
     store.retainAssets('pending:cm-1', ['old', 'retained'])
@@ -129,7 +129,7 @@ describe('composer reference ownership', () => {
       id: 'image',
       name: 'source.png',
       ref: '',
-      uploading: true
+      uploading: true,
     })
     store.referenceAttachment('image')
     store.referenceAttachment('image')
@@ -145,9 +145,9 @@ describe('composer reference ownership', () => {
           id: 'image',
           name: 'source.png',
           ref: 'uploaded.png',
-          uploading: false
-        }
-      }))
+          uploading: false,
+        },
+      })),
     )
     expect(store.attachments).toHaveLength(1)
   })
@@ -158,7 +158,7 @@ describe('composer reference ownership', () => {
       id: 'image',
       name: 'source.png',
       ref: '',
-      uploading: true
+      uploading: true,
     })
     store.referenceAttachment('image')
     const snapshot = store.prompt
@@ -166,11 +166,21 @@ describe('composer reference ownership', () => {
     store.updateAttachment('image', { ref: 'uploaded.png', uploading: false })
     expect(store.prompt.references).toEqual([])
     expect(store.attachments).toEqual([
-      { id: 'image', name: 'source.png', ref: 'uploaded.png', uploading: false }
+      {
+        id: 'image',
+        name: 'source.png',
+        ref: 'uploaded.png',
+        uploading: false,
+      },
     ])
     store.applyEditorPrompt(snapshot)
     expect(store.attachments).toEqual([
-      { id: 'image', name: 'source.png', ref: 'uploaded.png', uploading: false }
+      {
+        id: 'image',
+        name: 'source.png',
+        ref: 'uploaded.png',
+        uploading: false,
+      },
     ])
     expect(store.prompt.references).toHaveLength(1)
   })
@@ -183,7 +193,7 @@ describe('composer reference ownership', () => {
       name: 'source.png',
       ref: '',
       uploading: true,
-      previewUrl: 'blob:source'
+      previewUrl: 'blob:source',
     })
     store.referenceAttachment('image')
     const snapshot = store.prompt
@@ -201,13 +211,13 @@ describe('composer reference ownership', () => {
       id: 'first',
       name: 'first.png',
       ref: 'first.png',
-      previewUrl: 'blob:first'
+      previewUrl: 'blob:first',
     })
     store.addAttachment({
       id: 'second',
       name: 'second.png',
       ref: 'second.png',
-      previewUrl: 'blob:second'
+      previewUrl: 'blob:second',
     })
     store.referenceAttachment('first')
     store.removeReference('asset:first')
@@ -226,7 +236,7 @@ describe('composer reference ownership', () => {
       id: 'old',
       name: 'old.png',
       ref: 'old.png',
-      previewUrl: 'blob:old'
+      previewUrl: 'blob:old',
     })
     store.referenceAttachment('old')
     const oldPrompt = store.prompt
@@ -234,8 +244,8 @@ describe('composer reference ownership', () => {
       text: 'New draft',
       workflowReferences: [],
       attachments: [
-        { id: 'new', name: 'new.png', ref: 'new.png', previewUrl: 'blob:new' }
-      ]
+        { id: 'new', name: 'new.png', ref: 'new.png', previewUrl: 'blob:new' },
+      ],
     })
     expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:old')
     store.updateAttachment('old', { previewUrl: 'blob:late' })
@@ -253,7 +263,7 @@ describe('composer reference ownership', () => {
       id: 'video',
       name: 'clip.mp4',
       ref: '',
-      mediaUrl: 'blob:video'
+      mediaUrl: 'blob:video',
     })
     store.referenceAttachment('video')
     store.removeReference('asset:video')
@@ -267,7 +277,7 @@ describe('composer reference ownership', () => {
     expect(revoke.mock.calls).toEqual([
       ['blob:video'],
       ['blob:replacement'],
-      ['blob:late']
+      ['blob:late'],
     ])
     expect(store.attachments).toEqual([])
   })
@@ -280,7 +290,7 @@ describe('composer reference ownership', () => {
       name: 'clip.mp4',
       ref: '',
       previewUrl: 'blob:shared',
-      mediaUrl: 'blob:shared'
+      mediaUrl: 'blob:shared',
     })
     store.updateAttachment('video', { previewUrl: undefined })
     expect(revoke).not.toHaveBeenCalled()
@@ -308,8 +318,8 @@ describe('composer reference ownership', () => {
       text: 'Before  between  after',
       workflowReferences: [
         { id: 'wf-1', name: 'Unsaved Workflow', textOffset: 7 },
-        { id: 'wf-2', name: 'Unsaved Workflow (2)', textOffset: 16 }
-      ]
+        { id: 'wf-2', name: 'Unsaved Workflow (2)', textOffset: 16 },
+      ],
     })
     const epoch = store.promptEpoch
     const draft = store.prompt
@@ -345,18 +355,18 @@ describe('composer draft presence', () => {
     {
       draft: 'whitespace only',
       fill: (store: ComposerStore) => store.setText('  \n '),
-      expected: false
+      expected: false,
     },
     {
       draft: 'text',
       fill: (store: ComposerStore) => store.setText('make it blue'),
-      expected: true
+      expected: true,
     },
     {
       draft: 'an attachment',
       fill: (store: ComposerStore) =>
         store.addAttachment({ id: 'a-1', name: 'cat.png', ref: 'cat.png' }),
-      expected: true
+      expected: true,
     },
     {
       draft: 'a node reference',
@@ -364,15 +374,15 @@ describe('composer draft presence', () => {
         store.setNodeScope('workflow-A')
         store.setNodes([{ id: '1', title: 'KSampler' }])
       },
-      expected: true
+      expected: true,
     },
     {
       draft: 'a workflow reference',
       fill: (store: ComposerStore) =>
         store.setWorkflowReferences([
-          { id: 'wf-portrait', name: 'portrait', textOffset: 0 }
+          { id: 'wf-portrait', name: 'portrait', textOffset: 0 },
         ]),
-      expected: true
+      expected: true,
     },
     {
       draft: 'a skill reference',
@@ -386,13 +396,13 @@ describe('composer draft presence', () => {
               name: 'portrait',
               description: '',
               scope: 'workspace-a',
-              textOffset: 0
-            }
-          ]
+              textOffset: 0,
+            },
+          ],
         })
       },
-      expected: true
-    }
+      expected: true,
+    },
   ])('reports $draft as a draft: $expected', ({ fill, expected }) => {
     const store = useAgentComposerStore()
     fill(store)
@@ -405,7 +415,7 @@ describe('composer drafts per chat', () => {
     id: 'a-1',
     name: 'cat.png',
     ref: 'cat.png',
-    previewUrl: 'blob:cat'
+    previewUrl: 'blob:cat',
   }
 
   it('PD-01 PD-02: keeps the draft of the chat it leaves and gives it back when that chat is active again', () => {
@@ -447,7 +457,7 @@ describe('composer drafts per chat', () => {
     store.activateDraft('thread:a')
     store.setText('Use  as the style')
     store.setWorkflowReferences([
-      { id: 'wf-portrait', name: 'portrait', textOffset: 4 }
+      { id: 'wf-portrait', name: 'portrait', textOffset: 4 },
     ])
 
     store.activateDraft('thread:b')
@@ -456,8 +466,13 @@ describe('composer drafts per chat', () => {
     expect(store.prompt).toEqual({
       text: 'Use  as the style',
       references: [
-        { kind: 'workflow', id: 'wf-portrait', name: 'portrait', textOffset: 4 }
-      ]
+        {
+          kind: 'workflow',
+          id: 'wf-portrait',
+          name: 'portrait',
+          textOffset: 4,
+        },
+      ],
     })
   })
 
@@ -469,7 +484,7 @@ describe('composer drafts per chat', () => {
       count: 1,
       label: 'Execution failed',
       severity: 'error',
-      problems: [{ category: 'execution_failure', message: 'boom' }]
+      problems: [{ category: 'execution_failure', message: 'boom' }],
     })
 
     store.activateDraft('thread:b')
@@ -531,7 +546,7 @@ describe('composer drafts per chat', () => {
       id: 'a-1',
       name: 'cat.png',
       ref: '',
-      uploading: true
+      uploading: true,
     })
 
     store.activateDraft('thread:b')
@@ -540,7 +555,7 @@ describe('composer drafts per chat', () => {
     store.activateDraft('thread:a')
 
     expect(store.attachments).toEqual([
-      { id: 'a-1', name: 'cat.png', ref: 'uploaded.png', uploading: false }
+      { id: 'a-1', name: 'cat.png', ref: 'uploaded.png', uploading: false },
     ])
   })
 
@@ -552,7 +567,7 @@ describe('composer drafts per chat', () => {
       id: 'a-1',
       name: 'cat.png',
       ref: '',
-      uploading: true
+      uploading: true,
     })
 
     store.activateDraft('thread:b')
@@ -605,7 +620,7 @@ describe('composer drafts per chat', () => {
 
   function seedDrafts(
     store: ReturnType<typeof useAgentComposerStore>,
-    keys: readonly string[]
+    keys: readonly string[],
   ): void {
     for (const key of keys) {
       store.activateDraft(key)
@@ -617,7 +632,7 @@ describe('composer drafts per chat', () => {
     const store = useAgentComposerStore()
     seedDrafts(
       store,
-      Array.from({ length: 21 }, (_, chat) => `thread:${chat}`)
+      Array.from({ length: 21 }, (_, chat) => `thread:${chat}`),
     )
     store.activateDraft('thread:other')
 
@@ -638,11 +653,11 @@ describe('composer drafts per chat', () => {
       id: 'att-oldest',
       name: 'oldest.png',
       ref: 'oldest.png',
-      previewUrl: 'blob:oldest'
+      previewUrl: 'blob:oldest',
     })
     seedDrafts(
       store,
-      Array.from({ length: 20 }, (_, offset) => `thread:${offset + 1}`)
+      Array.from({ length: 20 }, (_, offset) => `thread:${offset + 1}`),
     )
 
     store.activateDraft('thread:0')
@@ -668,7 +683,7 @@ describe('composer drafts per chat', () => {
       nodes: [],
       targetInstanceId: null,
       promptOrigin: 'typed',
-      starterPrompt: null
+      starterPrompt: null,
     })
 
     store.activateDraft('thread:a')
@@ -685,7 +700,7 @@ describe('composer drafts per chat', () => {
       nodes: [],
       targetInstanceId: 'inst-target',
       promptOrigin: 'typed',
-      starterPrompt: null
+      starterPrompt: null,
     })
     store.releaseGateHold(id)
 
@@ -708,7 +723,7 @@ describe('composer drafts per chat', () => {
 
     store.insertWorkflowReferenceInDraft(captured, {
       id: 'wf-ref',
-      name: 'Ref workflow'
+      name: 'Ref workflow',
     })
     expect(store.draft).toBe('on b')
     expect(store.workflowReferences).toEqual([])
@@ -717,7 +732,7 @@ describe('composer drafts per chat', () => {
     store.activateDraft('thread:a')
     expect(store.draft).toBe('Use  after')
     expect(store.workflowReferences).toEqual([
-      { id: 'wf-ref', name: 'Ref workflow', textOffset: 4 }
+      { id: 'wf-ref', name: 'Ref workflow', textOffset: 4 },
     ])
   })
 
@@ -733,10 +748,10 @@ describe('composer drafts per chat', () => {
 
     store.insertWorkflowReferenceInDraft(captured, {
       id: 'wf-roundtrip',
-      name: 'Roundtrip'
+      name: 'Roundtrip',
     })
     expect(store.workflowReferences).toEqual([
-      { id: 'wf-roundtrip', name: 'Roundtrip', textOffset: 4 }
+      { id: 'wf-roundtrip', name: 'Roundtrip', textOffset: 4 },
     ])
   })
 
@@ -752,13 +767,13 @@ describe('composer drafts per chat', () => {
     store.activateDraft('thread:b')
     store.insertWorkflowReferenceInDraft(captured, {
       id: 'wf-rekeyed',
-      name: 'Rekeyed'
+      name: 'Rekeyed',
     })
     expect(store.workflowReferences).toEqual([])
 
     store.activateDraft('thread:a')
     expect(store.workflowReferences).toEqual([
-      { id: 'wf-rekeyed', name: 'Rekeyed', textOffset: 4 }
+      { id: 'wf-rekeyed', name: 'Rekeyed', textOffset: 4 },
     ])
   })
 
@@ -776,10 +791,10 @@ describe('composer drafts per chat', () => {
 
     store.insertWorkflowReferenceInDraft(captured, {
       id: 'wf-fresh',
-      name: 'Fresh workflow'
+      name: 'Fresh workflow',
     })
     expect(store.workflowReferences).toEqual([
-      { id: 'wf-fresh', name: 'Fresh workflow', textOffset: 4 }
+      { id: 'wf-fresh', name: 'Fresh workflow', textOffset: 4 },
     ])
 
     store.activateDraft('thread:a')
@@ -795,12 +810,12 @@ describe('composer drafts per chat', () => {
       id: 'att-evicted',
       name: 'evicted.png',
       ref: 'evicted.png',
-      previewUrl: 'blob:evicted'
+      previewUrl: 'blob:evicted',
     })
 
     seedDrafts(
       store,
-      Array.from({ length: 21 }, (_, offset) => `thread:${offset + 1}`)
+      Array.from({ length: 21 }, (_, offset) => `thread:${offset + 1}`),
     )
     store.activateDraft('thread:22')
 
@@ -961,7 +976,7 @@ describe('composer draft persistence (PM-2002)', () => {
     store.trackDraftThread('b')
     store.insertWorkflowReferenceInDraft(captured, {
       id: 'wf-ref',
-      name: 'Ref workflow'
+      name: 'Ref workflow',
     })
     store.activateDraft('thread:c')
     store.trackDraftThread('c')
@@ -973,7 +988,7 @@ describe('composer draft persistence (PM-2002)', () => {
       nodes: [],
       targetInstanceId: null,
       promptOrigin: 'typed',
-      starterPrompt: null
+      starterPrompt: null,
     })
 
     const reloaded = await reloadPage()
@@ -981,7 +996,7 @@ describe('composer draft persistence (PM-2002)', () => {
     reloaded.trackDraftThread('a')
     expect(reloaded.draft).toBe('Use  after')
     expect(reloaded.workflowReferences).toEqual([
-      { id: 'wf-ref', name: 'Ref workflow', textOffset: 4 }
+      { id: 'wf-ref', name: 'Ref workflow', textOffset: 4 },
     ])
     reloaded.activateDraft('thread:c')
     reloaded.trackDraftThread('c')
@@ -994,8 +1009,8 @@ describe('composer draft persistence (PM-2002)', () => {
       JSON.stringify({
         threadId: 'th-legacy',
         text: 'saved by an older build',
-        workflowReferences: []
-      })
+        workflowReferences: [],
+      }),
     )
     const store = useAgentComposerStore()
     store.activateDraft('thread:th-legacy')
@@ -1057,14 +1072,14 @@ describe('composer draft persistence (PM-2002)', () => {
     const chipId = store.setErrorContext(
       buildEntryPointContext('job_failure', {
         label: 'Failed job',
-        problems: [{ message: 'boom' }]
+        problems: [{ message: 'boom' }],
       }),
-      'Why did this fail?'
+      'Why did this fail?',
     )
     store.addAttachment({
       id: 'report',
       name: 'report.md',
-      ref: 'report.md'
+      ref: 'report.md',
     })
     expect(store.errorReportAttached).toBe(false)
 
@@ -1081,24 +1096,24 @@ describe('composer draft persistence (PM-2002)', () => {
     const chipId = store.setErrorContext(
       buildEntryPointContext('job_failure', {
         label: 'Failed job',
-        problems: [{ message: 'first failure' }]
+        problems: [{ message: 'first failure' }],
       }),
-      'Why did this fail?'
+      'Why did this fail?',
     )
     store.addAttachment({
       id: 'report',
       name: 'report.md',
       ref: 'report.md',
-      errorReportChipId: chipId
+      errorReportChipId: chipId,
     })
     expect(store.errorReportAttached).toBe(true)
 
     store.setErrorContext(
       buildEntryPointContext('job_failure', {
         label: 'Failed job',
-        problems: [{ message: 'second failure' }]
+        problems: [{ message: 'second failure' }],
       }),
-      'Why did this fail again?'
+      'Why did this fail again?',
     )
     expect(store.attachments).toHaveLength(1)
     expect(store.errorReportAttached).toBe(false)
@@ -1110,9 +1125,9 @@ describe('composer draft persistence (PM-2002)', () => {
     store.setErrorContext(
       buildEntryPointContext('job_failure', {
         label: 'Failed job',
-        problems: [{ message: 'boom' }]
+        problems: [{ message: 'boom' }],
       }),
-      'Why did this fail?'
+      'Why did this fail?',
     )
 
     const reloaded = await reloadPage()
@@ -1128,9 +1143,9 @@ describe('composer draft persistence (PM-2002)', () => {
     store.setErrorContext(
       buildEntryPointContext('job_failure', {
         label: 'Failed job',
-        problems: [{ message: 'boom' }]
+        problems: [{ message: 'boom' }],
       }),
-      'Why did this fail?'
+      'Why did this fail?',
     )
     await nextTick()
     store.activateDraft('thread:b')
@@ -1150,15 +1165,20 @@ describe('composer draft persistence (PM-2002)', () => {
     store.applyEditorPrompt({
       text: '',
       references: [
-        { kind: 'workflow', id: 'wf-portrait', name: 'portrait', textOffset: 0 }
-      ]
+        {
+          kind: 'workflow',
+          id: 'wf-portrait',
+          name: 'portrait',
+          textOffset: 0,
+        },
+      ],
     })
     store.setErrorContext(
       buildEntryPointContext('job_failure', {
         label: 'Failed job',
-        problems: [{ message: 'boom' }]
+        problems: [{ message: 'boom' }],
       }),
-      'Why did this fail?'
+      'Why did this fail?',
     )
 
     const reloaded = await reloadPage()
@@ -1166,7 +1186,7 @@ describe('composer draft persistence (PM-2002)', () => {
 
     expect(reloaded.draft).not.toContain('Why did this fail?')
     expect(reloaded.prompt.references).toMatchObject([
-      { kind: 'workflow', id: 'wf-portrait' }
+      { kind: 'workflow', id: 'wf-portrait' },
     ])
   })
 
@@ -1185,7 +1205,7 @@ describe('composer draft persistence (PM-2002)', () => {
     store.trackDraftThread('thread-a')
     store.setText('Use  as the style')
     store.setWorkflowReferences([
-      { id: 'wf-portrait', name: 'portrait', textOffset: 4 }
+      { id: 'wf-portrait', name: 'portrait', textOffset: 4 },
     ])
     store.setNodeScope('tab-1')
     store.setNodes([{ id: '7', title: 'KSampler' }])
@@ -1197,8 +1217,13 @@ describe('composer draft persistence (PM-2002)', () => {
     expect(restored.prompt).toEqual({
       text,
       references: [
-        { kind: 'workflow', id: 'wf-portrait', name: 'portrait', textOffset: 4 }
-      ]
+        {
+          kind: 'workflow',
+          id: 'wf-portrait',
+          name: 'portrait',
+          textOffset: 4,
+        },
+      ],
     })
     expect(restored.attachments).toEqual([])
   })
@@ -1207,7 +1232,7 @@ describe('composer draft persistence (PM-2002)', () => {
     { threadId: null, text: null, workflowReferences: [] },
     { threadId: null, text: 'Hi', workflowReferences: null },
     { threadId: null, text: 'Hi', workflowReferences: [{ id: 'wf' }] },
-    { threadId: null, text: 'Hi', workflowReferences: ['wf'] }
+    { threadId: null, text: 'Hi', workflowReferences: ['wf'] },
   ])(
     'discards a malformed saved draft %j and keeps the composer usable',
     async (saved) => {
@@ -1222,7 +1247,7 @@ describe('composer draft persistence (PM-2002)', () => {
 
       store.setText('Make it blue')
       expect(store.prompt).toEqual({ text: 'Make it blue', references: [] })
-    }
+    },
   )
 
   it('restores an in-flight blank-chat send across reload and forgets it once accepted or cleared', async () => {
@@ -1258,7 +1283,7 @@ describe('composer draft persistence (PM-2002)', () => {
     sender.setText('Repeat prompt')
     const gateId = sender.startGateHold('cm-1', undefined, {
       expectedText: 'Repeat prompt',
-      knownTurnIds: ['turn-1']
+      knownTurnIds: ['turn-1'],
     })
     sender.releaseGateHold(gateId)
     expect(sender.hasDraft).toBe(false)
@@ -1268,7 +1293,7 @@ describe('composer draft persistence (PM-2002)', () => {
     expect(acceptedReload.hasDraft).toBe(false)
     acceptedReload.reconcilePendingSendDraft('thread-a', [
       { turnId: 'turn-1', text: 'Repeat prompt' },
-      { turnId: 'turn-2', text: 'Repeat prompt' }
+      { turnId: 'turn-2', text: 'Repeat prompt' },
     ])
     expect(acceptedReload.hasDraft).toBe(false)
 
@@ -1277,14 +1302,14 @@ describe('composer draft persistence (PM-2002)', () => {
     senderDropped.setText('Repeat prompt')
     senderDropped.startGateHold('cm-2', undefined, {
       expectedText: 'Repeat prompt',
-      knownTurnIds: ['turn-1']
+      knownTurnIds: ['turn-1'],
     })
 
     const droppedReload = await reloadPage()
     droppedReload.trackDraftThread('thread-a')
     expect(droppedReload.hasDraft).toBe(false)
     droppedReload.reconcilePendingSendDraft('thread-a', [
-      { turnId: 'turn-1', text: 'Repeat prompt' }
+      { turnId: 'turn-1', text: 'Repeat prompt' },
     ])
     expect(droppedReload.draft).toBe('Repeat prompt')
   })
@@ -1296,7 +1321,7 @@ describe('composer draft persistence (PM-2002)', () => {
     sender.setWorkflowReferences([{ id: 'wf-1', name: 'Hero', textOffset: 0 }])
     const gateId = sender.startGateHold('cm-chip', undefined, {
       expectedText: ' make it blue',
-      knownTurnIds: ['turn-1']
+      knownTurnIds: ['turn-1'],
     })
     sender.releaseGateHold(gateId)
 
@@ -1308,22 +1333,22 @@ describe('composer draft persistence (PM-2002)', () => {
     const reloadedUnmatched = await reloadPage()
     reloadedUnmatched.trackDraftThread('thread-a')
     reloadedUnmatched.reconcilePendingSendDraft('thread-a', [
-      { turnId: 'turn-1', text: 'Earlier' }
+      { turnId: 'turn-1', text: 'Earlier' },
     ])
     expect(reloadedUnmatched.draft).toBe(' make it blue')
     expect(reloadedUnmatched.workflowReferences).toEqual([
-      { id: 'wf-1', name: 'Hero', textOffset: 0 }
+      { id: 'wf-1', name: 'Hero', textOffset: 0 },
     ])
 
     const senderMatched = await reloadPage()
     senderMatched.trackDraftThread('thread-a')
     senderMatched.setText(' make it blue')
     senderMatched.setWorkflowReferences([
-      { id: 'wf-1', name: 'Hero', textOffset: 0 }
+      { id: 'wf-1', name: 'Hero', textOffset: 0 },
     ])
     const matchedGateId = senderMatched.startGateHold('cm-chip', undefined, {
       expectedText: ' make it blue',
-      knownTurnIds: ['turn-1']
+      knownTurnIds: ['turn-1'],
     })
     senderMatched.releaseGateHold(matchedGateId)
     senderMatched.setText('Follow-up draft')
@@ -1335,7 +1360,7 @@ describe('composer draft persistence (PM-2002)', () => {
     reloaded.trackDraftThread('thread-a')
     reloaded.reconcilePendingSendDraft('thread-a', [
       { turnId: 'turn-1', text: 'Earlier' },
-      { turnId: 'turn-2', text: '[Hero](workflow://wf-1) make it blue' }
+      { turnId: 'turn-2', text: '[Hero](workflow://wf-1) make it blue' },
     ])
     expect(reloaded.hasDraft).toBe(false)
   })
@@ -1347,7 +1372,7 @@ describe('composer draft persistence (PM-2002)', () => {
     sender.startGateHold('cm-bg-a', undefined, {
       tabPath: 'workflows/a.json',
       expectedText: 'Dropped on thread A',
-      knownTurnIds: ['turn-1']
+      knownTurnIds: ['turn-1'],
     })
 
     const reloadedOnB = await reloadPage()
@@ -1357,7 +1382,7 @@ describe('composer draft persistence (PM-2002)', () => {
     reloadedOnB.activateDraft('thread:thread-a')
     reloadedOnB.trackDraftThread('thread-a', 'workflows/a.json')
     reloadedOnB.reconcilePendingSendDraft('thread-a', [
-      { turnId: 'turn-1', text: 'Earlier' }
+      { turnId: 'turn-1', text: 'Earlier' },
     ])
     expect(reloadedOnB.draft).toBe('Dropped on thread A')
   })
@@ -1369,7 +1394,7 @@ describe('composer draft persistence (PM-2002)', () => {
     sender.startGateHold('cm-blank-a', undefined, {
       tabPath: 'workflows/a.json',
       expectedText: 'Unsent on blank A',
-      knownTurnIds: []
+      knownTurnIds: [],
     })
 
     const reloadedBeforeTabs = await reloadPage()
@@ -1392,7 +1417,7 @@ describe('composer draft persistence (PM-2002)', () => {
       tabPath: 'workflows/a.json',
       text: 'Failed before thread creation',
       expectedText: 'Failed before thread creation',
-      workflowReferences: []
+      workflowReferences: [],
     })
 
     first.rebindPendingSendDrafts(['cm-failed'], 'th-adopted', 'turn-accepted')
@@ -1404,7 +1429,7 @@ describe('composer draft persistence (PM-2002)', () => {
     reloaded.activateDraft('thread:th-adopted')
     reloaded.trackDraftThread('th-adopted', 'workflows/a.json')
     reloaded.reconcilePendingSendDraft('th-adopted', [
-      { turnId: 'turn-accepted', text: 'Accepted thread starter' }
+      { turnId: 'turn-accepted', text: 'Accepted thread starter' },
     ])
 
     expect(reloaded.draft).toBe('Failed before thread creation')
@@ -1416,7 +1441,7 @@ describe('composer draft persistence (PM-2002)', () => {
     first.holdPendingSendDraft('cm-unmatched', {
       text: 'Recover me later',
       expectedText: 'Recover me later',
-      workflowReferences: []
+      workflowReferences: [],
     })
 
     const reloaded = await reloadPage()
@@ -1442,29 +1467,29 @@ describe('composer draft persistence (PM-2002)', () => {
     first.holdPendingSendDraft('cm-other-thread', {
       text: 'Other thread prompt',
       expectedText: 'Other thread prompt',
-      workflowReferences: []
+      workflowReferences: [],
     })
     first.trackDraftThread('thread-a')
     first.holdPendingSendDraft('cm-matched', {
       text: 'Persisted prompt',
       expectedText: 'Persisted prompt',
-      workflowReferences: []
+      workflowReferences: [],
     })
     first.holdPendingSendDraft('cm-older-unmatched', {
       text: 'Older failed prompt',
       expectedText: 'Older failed prompt',
-      workflowReferences: []
+      workflowReferences: [],
     })
     first.holdPendingSendDraft('cm-latest-unmatched', {
       text: 'Latest failed prompt',
       expectedText: 'Latest failed prompt',
-      workflowReferences: []
+      workflowReferences: [],
     })
 
     const reloaded = await reloadPage()
     reloaded.trackDraftThread('thread-a')
     reloaded.reconcilePendingSendDraft('thread-a', [
-      { turnId: 'turn-1', text: 'Persisted prompt' }
+      { turnId: 'turn-1', text: 'Persisted prompt' },
     ])
     expect(reloaded.draft).toBe('Latest failed prompt')
 
@@ -1474,7 +1499,7 @@ describe('composer draft persistence (PM-2002)', () => {
     const reloadedAgain = await reloadPage()
     reloadedAgain.trackDraftThread('thread-a')
     reloadedAgain.reconcilePendingSendDraft('thread-a', [
-      { turnId: 'turn-1', text: 'Persisted prompt' }
+      { turnId: 'turn-1', text: 'Persisted prompt' },
     ])
     expect(reloadedAgain.draft).toBe('Older failed prompt')
 
@@ -1498,12 +1523,12 @@ describe('composer draft persistence (PM-2002)', () => {
     first.holdPendingSendDraft('cm-blank-1', {
       text: 'Earlier blank prompt',
       expectedText: 'Earlier blank prompt',
-      workflowReferences: []
+      workflowReferences: [],
     })
     first.holdPendingSendDraft('cm-blank-2', {
       text: 'Latest blank prompt',
       expectedText: 'Latest blank prompt',
-      workflowReferences: []
+      workflowReferences: [],
     })
     first.setText('Typed draft')
 
@@ -1532,24 +1557,24 @@ describe('composer draft persistence (PM-2002)', () => {
     first.holdPendingSendDraft('cm-fail-1', {
       text: 'Accepted thread starter',
       expectedText: 'Accepted thread starter',
-      workflowReferences: []
+      workflowReferences: [],
     })
     first.holdPendingSendDraft('cm-fail-2', {
       text: 'Second failed prompt',
       expectedText: 'Second failed prompt',
-      workflowReferences: []
+      workflowReferences: [],
     })
 
     first.rebindPendingSendDrafts(
       ['cm-fail-1', 'cm-fail-2'],
       'th-adopted',
-      'turn-accepted'
+      'turn-accepted',
     )
 
     const reloaded = await reloadPage()
     reloaded.trackDraftThread('th-adopted')
     reloaded.reconcilePendingSendDraft('th-adopted', [
-      { turnId: 'turn-accepted', text: 'Accepted thread starter' }
+      { turnId: 'turn-accepted', text: 'Accepted thread starter' },
     ])
     expect(reloaded.draft).toBe('Second failed prompt')
 
@@ -1559,7 +1584,7 @@ describe('composer draft persistence (PM-2002)', () => {
     const reloadedSecond = await reloadPage()
     reloadedSecond.trackDraftThread('th-adopted')
     reloadedSecond.reconcilePendingSendDraft('th-adopted', [
-      { turnId: 'turn-accepted', text: 'Accepted thread starter' }
+      { turnId: 'turn-accepted', text: 'Accepted thread starter' },
     ])
     expect(reloadedSecond.draft).toBe('Accepted thread starter')
   })
@@ -1570,7 +1595,7 @@ describe('composer draft persistence (PM-2002)', () => {
     first.holdPendingSendDraft('cm-old', {
       text: 'Retried message',
       expectedText: 'Retried message',
-      workflowReferences: []
+      workflowReferences: [],
     })
 
     first.transferPendingSendDraft('cm-old', 'cm-new', 'th-retried')
@@ -1607,8 +1632,8 @@ describe('composer draft persistence (PM-2002)', () => {
       JSON.stringify({
         threadId: null,
         text: 'Legacy draft without tab',
-        workflowReferences: []
-      })
+        workflowReferences: [],
+      }),
     )
     const reloadedLegacy = await reloadPage()
     reloadedLegacy.trackDraftThread(null, 'workflows/b.json')
@@ -1668,14 +1693,14 @@ describe('composer prompt origin (PM-1474 F11)', () => {
     store.markSuggestedPrompt({ id: 'slot_3', clickId: 'click-1' })
     expect(store.starterPrompt).toEqual({
       id: 'slot_3',
-      clickId: 'click-1'
+      clickId: 'click-1',
     })
 
     // A reword is still that chip's message.
     store.setText('find me an upscaler, but for hands')
     expect(store.starterPrompt).toEqual({
       id: 'slot_3',
-      clickId: 'click-1'
+      clickId: 'click-1',
     })
 
     store.startGateHold('cm-1')
@@ -1702,13 +1727,13 @@ describe('composer prompt origin (PM-1474 F11)', () => {
 
     store.applyEditorPrompt({
       text: 'Find an upscaling workflow for portraits',
-      references: []
+      references: [],
     })
 
     expect(store.promptOrigin).toBe('suggestion')
     expect(store.starterPrompt).toEqual({
       id: 'slot_3',
-      clickId: 'click-1'
+      clickId: 'click-1',
     })
   })
 
@@ -1744,11 +1769,11 @@ describe('composer prompt origin (PM-1474 F11)', () => {
 
     store.insertWorkflowReferenceInDraft(discardedCapture, {
       id: 'wf-dead',
-      name: 'Dead'
+      name: 'Dead',
     })
     store.insertWorkflowReferenceInDraft(liveCapture, {
       id: 'wf-live',
-      name: 'Live'
+      name: 'Live',
     })
 
     store.activateDraft('thread:a')
@@ -1757,7 +1782,7 @@ describe('composer prompt origin (PM-1474 F11)', () => {
 
     store.activateDraft('thread:live')
     expect(store.workflowReferences).toEqual([
-      { id: 'wf-live', name: 'Live', textOffset: 0 }
+      { id: 'wf-live', name: 'Live', textOffset: 0 },
     ])
   })
 
@@ -1767,7 +1792,7 @@ describe('composer prompt origin (PM-1474 F11)', () => {
     store.setText('use @')
     const captured = store.captureReferenceInsertion(4, 5, {
       textOffset: 4,
-      referenceIndex: 0
+      referenceIndex: 0,
     })
 
     store.activateDraft('thread:b')
@@ -1776,12 +1801,12 @@ describe('composer prompt origin (PM-1474 F11)', () => {
 
     store.insertWorkflowReferenceInDraft(captured, {
       id: 'wf-hero',
-      name: 'Hero'
+      name: 'Hero',
     })
 
     expect(store.draft).toBe('use  safe words')
     expect(store.workflowReferences).toEqual([
-      { id: 'wf-hero', name: 'Hero', textOffset: 4 }
+      { id: 'wf-hero', name: 'Hero', textOffset: 4 },
     ])
   })
 })
@@ -1802,7 +1827,9 @@ describe('composer account switch', () => {
 
     expect(store.prompt.text).toBe('')
     expect(
-      localStorage.getItem(StorageKeys.agentComposerDraft('account-b:personal'))
+      localStorage.getItem(
+        StorageKeys.agentComposerDraft('account-b:personal'),
+      ),
     ).toBeNull()
     expect(localStorage.getItem(keyA)).toContain('draft for account A')
   })
@@ -1823,7 +1850,9 @@ describe('composer account switch', () => {
     const keyB = StorageKeys.agentComposerDraft('account-b:personal')
     expect(localStorage.getItem(keyB)).toContain('draft for account B')
     expect(
-      localStorage.getItem(StorageKeys.agentComposerDraft('account-a:personal'))
+      localStorage.getItem(
+        StorageKeys.agentComposerDraft('account-a:personal'),
+      ),
     ).not.toContain('draft for account B')
 
     store.$dispose()
@@ -1850,7 +1879,7 @@ describe('composer account switch', () => {
 
     expect(store.prompt.text).toBe('')
     expect(localStorage.getItem(keyB) ?? '').not.toContain(
-      'draft for account A'
+      'draft for account A',
     )
   })
 })

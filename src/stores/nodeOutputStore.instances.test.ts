@@ -5,7 +5,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import {
   createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -16,7 +16,7 @@ import { writeExecutedOutput } from '@/utils/nodeOutputLayers'
 import {
   createNodeExecutionId,
   createNodeLocatorId,
-  tryNormalizeNodeExecutionId
+  tryNormalizeNodeExecutionId,
 } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -43,7 +43,7 @@ function arrangeTwoInstances() {
     second,
     locator: createNodeLocatorId(definition.id, interior.id),
     firstRun: createNodeExecutionId([first.id, interior.id]),
-    secondRun: createNodeExecutionId([second.id, interior.id])
+    secondRun: createNodeExecutionId([second.id, interior.id]),
   }
 }
 
@@ -64,10 +64,10 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
     store.setNodeOutputsByExecutionId(secondRun, images('hostB.png'))
 
     expect(filenames(store.getNodeOutputByExecutionId(firstRun))).toEqual([
-      'hostA.png'
+      'hostA.png',
     ])
     expect(filenames(store.getNodeOutputByExecutionId(secondRun))).toEqual([
-      'hostB.png'
+      'hostB.png',
     ])
   })
 
@@ -77,11 +77,11 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
 
     store.setNodeOutputsByExecutionId(firstRun, images('hostA.png'))
     store.setNodeOutputsByExecutionId(secondRun, images('hostB.png'), {
-      merge: true
+      merge: true,
     })
 
     expect(filenames(store.getNodeOutputByExecutionId(secondRun))).toEqual([
-      'hostB.png'
+      'hostB.png',
     ])
   })
 
@@ -105,10 +105,10 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
     store.setNodeOutputs(interior, 'upload.png')
 
     expect(filenames(store.getNodeOutputByExecutionId(firstRun))).toEqual([
-      'upload.png'
+      'upload.png',
     ])
     expect(filenames(store.getNodeOutputByExecutionId(secondRun))).toEqual([
-      'upload.png'
+      'upload.png',
     ])
   })
 
@@ -121,10 +121,10 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
     store.setNodePreviewsByLocatorId(locator, ['blob:glsl'])
 
     expect(store.getNodePreviewImagesByExecutionId(firstRun)).toEqual([
-      'blob:glsl'
+      'blob:glsl',
     ])
     expect(store.getNodePreviewImagesByExecutionId(secondRun)).toEqual([
-      'blob:glsl'
+      'blob:glsl',
     ])
   })
 
@@ -139,9 +139,9 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
 
       expect(store.getNodeOutputByExecutionId(firstRun)).toMatchObject({
         text: ['done'],
-        images: [expect.objectContaining({ filename: 'upload.png' })]
+        images: [expect.objectContaining({ filename: 'upload.png' })],
       })
-    }
+    },
   )
 
   it('keeps one instance live preview when the other instance starts', () => {
@@ -154,7 +154,7 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
     vi.runAllTimers()
 
     expect(store.getNodePreviewImagesByExecutionId(firstRun)).toEqual([
-      'blob:hostA'
+      'blob:hostA',
     ])
     expect(store.getNodePreviewImagesByExecutionId(secondRun)).toBeUndefined()
   })
@@ -171,7 +171,7 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
     expect(store.nodePreviewImages[locator]).toEqual(['blob:hostB'])
     expect(app.nodePreviewImages[locator]).toEqual(['blob:hostB'])
     expect(store.getNodePreviewImagesByExecutionId(secondRun)).toEqual([
-      'blob:hostB'
+      'blob:hostB',
     ])
     expect(store.getNodePreviewImagesByExecutionId(firstRun)).toBeUndefined()
   })
@@ -187,17 +187,17 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
     store.restorePreviewsForWorkflow('a.json')
 
     expect(store.getNodePreviewImagesByExecutionId(firstRun)).toEqual([
-      'blob:roundTripA'
+      'blob:roundTripA',
     ])
     expect(store.getNodePreviewImagesByExecutionId(secondRun)).toEqual([
-      'blob:roundTripB'
+      'blob:roundTripB',
     ])
   })
 
   it('keeps the restored workflow instance preview when a revoke scheduled before the switch fires', () => {
     const { firstRun } = arrangeTwoInstances()
     Object.assign(useWorkflowStore(), {
-      openWorkflows: [{ path: 'a.json' }, { path: 'b.json' }]
+      openWorkflows: [{ path: 'a.json' }, { path: 'b.json' }],
     })
     const store = useNodeOutputStore()
     store.setNodePreviewsByExecutionId(firstRun, ['blob:workflowB'])
@@ -210,7 +210,7 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
     vi.runAllTimers()
 
     expect(store.getNodePreviewImagesByExecutionId(firstRun)).toEqual([
-      'blob:workflowB'
+      'blob:workflowB',
     ])
   })
 
@@ -225,10 +225,10 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
     store.restoreOutputs(snapshot)
 
     expect(filenames(store.getNodeOutputByExecutionId(firstRun))).toEqual([
-      'hostA.png'
+      'hostA.png',
     ])
     expect(filenames(store.getNodeOutputByExecutionId(secondRun))).toEqual([
-      'hostB.png'
+      'hostB.png',
     ])
     expect(Object.keys(app.nodeOutputs)).toEqual([locator])
   })
@@ -252,14 +252,14 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
 
     store.restoreJobOutputs({
       [firstRun]: images('hostA.png'),
-      [secondRun]: images('hostB.png')
+      [secondRun]: images('hostB.png'),
     })
 
     expect(filenames(store.getNodeOutputByExecutionId(firstRun))).toEqual([
-      'hostA.png'
+      'hostA.png',
     ])
     expect(filenames(store.getNodeOutputByExecutionId(secondRun))).toEqual([
-      'hostB.png'
+      'hostB.png',
     ])
   })
 
@@ -275,7 +275,7 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
       firstRun,
       images('run2.png'),
       {},
-      () => []
+      () => [],
     )
     store.resetAllOutputsAndPreviews()
     store.restoreOutputs(snapshot)
@@ -283,11 +283,11 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
     expect({
       instance: filenames(store.getNodeOutputByExecutionId(firstRun)),
       shared: filenames(store.nodeOutputs[locator]),
-      app: filenames(app.nodeOutputs[locator])
+      app: filenames(app.nodeOutputs[locator]),
     }).toEqual({
       instance: ['run2.png'],
       shared: ['run2.png'],
-      app: ['run2.png']
+      app: ['run2.png'],
     })
   })
 
@@ -338,7 +338,7 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
     innerDefinition.add(leaf)
     const innerHost = createTestSubgraphNode(innerDefinition, {
       id: 20,
-      parentGraph: outerDefinition
+      parentGraph: outerDefinition,
     })
     outerDefinition.add(innerHost)
     const outerHost = createTestSubgraphNode(outerDefinition, { id: 5 })
@@ -352,7 +352,7 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
 
     const locator = createNodeLocatorId(innerDefinition.id, leaf.id)
     expect(
-      store.snapshotOutputs().instances[locator]?.[leafRun]
+      store.snapshotOutputs().instances[locator]?.[leafRun],
     ).toBeUndefined()
   })
 
@@ -385,7 +385,7 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
 
     expect({
       first: store.getNodePreviewImagesByExecutionId(firstRun),
-      second: store.getNodePreviewImagesByExecutionId(secondRun)
+      second: store.getNodePreviewImagesByExecutionId(secondRun),
     }).toEqual({ first: ['blob:glsl'], second: ['blob:glsl'] })
   })
 
@@ -402,7 +402,7 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
 
     expect({
       first: store.getNodePreviewImagesByExecutionId(firstRun),
-      second: store.getNodePreviewImagesByExecutionId(secondRun)
+      second: store.getNodePreviewImagesByExecutionId(secondRun),
     }).toEqual({ first: ['blob:glsl'], second: ['blob:glsl'] })
   })
 
@@ -419,7 +419,7 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
 
     expect({
       frame: store.getNodePreviewImagesByExecutionId(firstRun),
-      redrawRequested: vi.mocked(canvas.setDirty).mock.calls.length > 0
+      redrawRequested: vi.mocked(canvas.setDirty).mock.calls.length > 0,
     }).toEqual({ frame: undefined, redrawRequested: true })
   })
 
@@ -430,8 +430,12 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
     const interior = new LGraphNode('SaveImage')
     interior.id = toNodeId(10)
     definition.add(interior)
-    for (const id of [toNodeId(5), toNodeId('insert:op:root:node:6')])
-      rootGraph.add(createTestSubgraphNode(definition, { id }))
+    rootGraph.add(createTestSubgraphNode(definition, { id: toNodeId(5) }))
+    rootGraph.add(
+      createTestSubgraphNode(definition, {
+        id: toNodeId('insert:op:root:node:6'),
+      }),
+    )
     Object.assign(app, { rootGraph })
     const idleRun = tryNormalizeNodeExecutionId('insert:op:root:node:6:10')
     assert(idleRun)
@@ -440,17 +444,17 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
 
     store.setNodeOutputsByExecutionId(
       createNodeExecutionId([toNodeId(5), interior.id]),
-      images('result.png')
+      images('result.png'),
     )
 
     expect(filenames(store.getNodeOutputByExecutionId(idleRun))).toEqual([
-      'upload.png'
+      'upload.png',
     ])
   })
 
   it.for([
     { ran: 'text', output: { text: ['done'] } },
-    { ran: 'an image', output: images('result.png') }
+    { ran: 'an image', output: images('result.png') },
   ])(
     'keeps the uploaded input preview on an instance that has not run after another instance outputs $ran',
     ({ output }) => {
@@ -461,8 +465,8 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
       store.setNodeOutputsByExecutionId(firstRun, output)
 
       expect(filenames(store.getNodeOutputByExecutionId(secondRun))).toEqual([
-        'upload.png'
+        'upload.png',
       ])
-    }
+    },
   )
 })

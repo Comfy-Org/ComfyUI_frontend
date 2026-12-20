@@ -19,8 +19,8 @@
           'overflow-hidden border-r border-border/50 shadow-md': isConnected,
           'pointer-events-none overflow-hidden opacity-0': isHidden,
           '-translate-x-8': isHidden && sidebarLocation === 'left',
-          'translate-x-8': isHidden && sidebarLocation === 'right'
-        }
+          'translate-x-8': isHidden && sidebarLocation === 'right',
+        },
       )
     "
     :style="{ maxWidth: isHidden ? '0px' : 'var(--sidebar-width)' }"
@@ -89,7 +89,7 @@ import {
   onBeforeUnmount,
   onMounted,
   ref,
-  watch
+  watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -122,7 +122,7 @@ const {
   visibleTabIds,
   forceConnected = false,
   hideWorkspaceToggles = false,
-  hideMenuButton = false
+  hideMenuButton = false,
 } = defineProps<{
   visibleTabIds?: string[]
   forceConnected?: boolean
@@ -133,7 +133,7 @@ const {
 const NightlySurveyController =
   isNightly && !isCloud && !isDesktop
     ? defineAsyncComponent(
-        () => import('@/platform/surveys/NightlySurveyController.vue')
+        () => import('@/platform/surveys/NightlySurveyController.vue'),
       )
     : undefined
 
@@ -144,10 +144,10 @@ const userStore = useUserStore()
 const { isLoggedIn } = useCurrentUser()
 const { flags } = useFeatureFlags()
 const showProfileButton = computed(
-  () => flags.billingNewUxEnabled && isLoggedIn.value
+  () => flags.billingNewUxEnabled && isLoggedIn.value,
 )
 const showLoginButton = computed(
-  () => flags.billingNewUxEnabled && !isLoggedIn.value && !isCloud
+  () => flags.billingNewUxEnabled && !isLoggedIn.value && !isCloud,
 )
 const commandStore = useCommandStore()
 const canvasStore = useCanvasStore()
@@ -156,13 +156,13 @@ const topToolbarRef = ref<HTMLElement>()
 const bottomToolbarRef = ref<HTMLElement>()
 
 const isSmall = computed(
-  () => settingStore.get('Comfy.Sidebar.Size') === 'small'
+  () => settingStore.get('Comfy.Sidebar.Size') === 'small',
 )
 const sidebarLocation = computed<'left' | 'right'>(() =>
-  settingStore.get('Comfy.Sidebar.Location')
+  settingStore.get('Comfy.Sidebar.Location'),
 )
 const profileSide = computed(() =>
-  sidebarLocation.value === 'left' ? 'right' : 'left'
+  sidebarLocation.value === 'left' ? 'right' : 'left',
 )
 const sidebarStyle = computed(() => settingStore.get('Comfy.Sidebar.Style'))
 const isConnected = computed(
@@ -170,7 +170,7 @@ const isConnected = computed(
     forceConnected ||
     selectedTab.value ||
     isOverflowing.value ||
-    sidebarStyle.value === 'connected'
+    sidebarStyle.value === 'connected',
 )
 
 const tabs = computed(() => {
@@ -198,22 +198,22 @@ const onTabClick = async (item: SidebarTabExtension) => {
   if (isNodeLibraryTab)
     telemetry?.trackUiButtonClicked({
       button_id: 'sidebar_tab_node_library_selected',
-      element_group: 'sidebar'
+      element_group: 'sidebar',
     })
   else if (isModelLibraryTab)
     telemetry?.trackUiButtonClicked({
       button_id: 'sidebar_tab_model_library_selected',
-      element_group: 'sidebar'
+      element_group: 'sidebar',
     })
   else if (isWorkflowsTab)
     telemetry?.trackUiButtonClicked({
       button_id: 'sidebar_tab_workflows_selected',
-      element_group: 'sidebar'
+      element_group: 'sidebar',
     })
   else if (isAssetsTab)
     telemetry?.trackUiButtonClicked({
       button_id: 'sidebar_tab_assets_media_selected',
-      element_group: 'sidebar'
+      element_group: 'sidebar',
     })
 
   await commandStore.commands
@@ -235,8 +235,8 @@ const groupClasses = computed(() =>
     'sidebar-item-group flex shrink-0 flex-col items-center overflow-hidden',
     isConnected.value
       ? 'border border-transparent'
-      : 'pointer-events-auto floating-panel p-0'
-  )
+      : 'pointer-events-auto floating-panel p-0',
+  ),
 )
 
 const CANVAS_GUTTER_VAR = '--comfy-canvas-gutter'
@@ -282,7 +282,7 @@ onMounted(() => {
 
   const overflowObserver = useResizeObserver(
     sideToolbarRef.value,
-    checkOverflow
+    checkOverflow,
   )
 
   checkOverflow()
@@ -292,7 +292,7 @@ onMounted(() => {
     async () => {
       await nextTick()
       checkOverflow()
-    }
+    },
   )
 
   onBeforeUnmount(() => {
@@ -311,7 +311,7 @@ onMounted(() => {
             sidebarRight === undefined
               ? undefined
               : sidebarRight + canvasGutter(),
-            null
+            null,
           ]
         } else {
           canvasStore.canvas.fpsInfoLocation = null
@@ -319,7 +319,7 @@ onMounted(() => {
         canvasStore.canvas.setDirty(false, true)
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 })
 </script>

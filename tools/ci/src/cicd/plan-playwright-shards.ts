@@ -7,7 +7,7 @@ import type {
   FullResult,
   Reporter,
   Suite,
-  TestCase
+  TestCase,
 } from '@playwright/test/reporter'
 import { z } from 'zod'
 
@@ -16,7 +16,7 @@ type CollectedTest = Pick<TestCase, 'id'> & { file: string; group?: string }
 export function planShards(
   tests: CollectedTest[],
   millisecondsPerTest: Record<string, number>,
-  shardCount: number
+  shardCount: number,
 ) {
   const timings = z
     .record(z.string(), z.number().finite().positive())
@@ -32,7 +32,7 @@ export function planShards(
       test.file.trim() === test.file &&
         !/[\r\n>›:]/u.test(test.file) &&
         !test.file.startsWith('['),
-      `File cannot be represented in a Playwright test list: ${test.file}`
+      `File cannot be represented in a Playwright test list: ${test.file}`,
     )
     const group = test.group ?? test.file
     const groupTests = groups.get(group) ?? []
@@ -45,23 +45,23 @@ export function planShards(
     tests: groupTests,
     estimatedMs: groupTests.reduce(
       (total, test) => total + (timings[test.file] ?? fallback),
-      0
-    )
+      0,
+    ),
   }))
   weightedGroups.sort(
     (a, b) =>
-      b.estimatedMs - a.estimatedMs || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+      b.estimatedMs - a.estimatedMs || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   )
 
   const shards: { files: string[]; testIds: string[]; estimatedMs: number }[] =
     Array.from({ length: shardCount }, () => ({
       files: [],
       testIds: [],
-      estimatedMs: 0
+      estimatedMs: 0,
     }))
   for (const group of weightedGroups) {
     const shard = shards.reduce((least, candidate) =>
-      candidate.estimatedMs < least.estimatedMs ? candidate : least
+      candidate.estimatedMs < least.estimatedMs ? candidate : least,
     )
     shard.files.push(...group.tests.map((test) => test.file))
     shard.testIds.push(...group.tests.map((test) => test.id))
@@ -70,11 +70,11 @@ export function planShards(
   assert.deepEqual(
     shards.flatMap((shard) => shard.testIds).sort(),
     tests.map((test) => test.id).sort(),
-    'Shards must cover every collected test exactly once'
+    'Shards must cover every collected test exactly once',
   )
   return shards.map((shard) => ({
     ...shard,
-    files: [...new Set(shard.files)].sort()
+    files: [...new Set(shard.files)].sort(),
   }))
 }
 
@@ -109,15 +109,15 @@ function collectGroups(config: FullConfig, tests: TestCase[], project: string) {
     const titles = test.titlePath().slice(3)
     assert(
       titles.every(
-        (title) => title.trim() === title && !/[\r\n›]/u.test(title)
+        (title) => title.trim() === title && !/[\r\n›]/u.test(title),
       ),
-      `Test title cannot be represented in a Playwright test list: ${test.title}`
+      `Test title cannot be represented in a Playwright test list: ${test.title}`,
     )
     return {
       id: test.id,
       group: groups.get(group),
       file,
-      selector: `[${project}] › ${file} › ${titles.join(' › ')}`
+      selector: `[${project}] › ${file} › ${titles.join(' › ')}`,
     }
   })
   const selectors = new Set(collected.map((test) => test.selector))
@@ -128,7 +128,7 @@ function collectGroups(config: FullConfig, tests: TestCase[], project: string) {
       const prefix = tokens.slice(0, length).join(' › ')
       assert(
         !selectors.has(prefix),
-        `Ambiguous Playwright test list selector: ${prefix}`
+        `Ambiguous Playwright test list selector: ${prefix}`,
       )
     }
   }
@@ -150,15 +150,15 @@ export default class ShardPlanner implements Reporter {
       assert(!config.shard, 'Collect the full project without --shard')
       const tests = suite.allTests()
       const projects = [
-        ...new Set(tests.map((test) => test.parent.project()?.name))
+        ...new Set(tests.map((test) => test.parent.project()?.name)),
       ]
       assert.equal(projects.length, 1, 'Collect exactly one project')
       const project = z.enum(['cloud', 'chromium']).parse(projects[0])
       assert(
         config.projects.every(
-          (candidate) => !candidate.dependencies.length && !candidate.teardown
+          (candidate) => !candidate.dependencies.length && !candidate.teardown,
         ),
-        'Group balancing requires projects without dependencies or teardown'
+        'Group balancing requires projects without dependencies or teardown',
       )
       const timingsDirectory = z
         .string()
@@ -168,13 +168,16 @@ export default class ShardPlanner implements Reporter {
         .object({
           millisecondsPerTest: z.record(
             z.string(),
-            z.number().finite().positive()
-          )
+            z.number().finite().positive(),
+          ),
         })
         .parse(
           JSON.parse(
-            readFileSync(path.join(timingsDirectory, `${project}.json`), 'utf8')
-          )
+            readFileSync(
+              path.join(timingsDirectory, `${project}.json`),
+              'utf8',
+            ),
+          ),
         )
       const directory = z
         .string()
@@ -182,26 +185,26 @@ export default class ShardPlanner implements Reporter {
         .parse(process.env.PLAYWRIGHT_SHARD_PLAN_DIR)
       const collected = collectGroups(config, tests, project)
       const selectors = new Map(
-        collected.map((test) => [test.id, test.selector])
+        collected.map((test) => [test.id, test.selector]),
       )
       const shards = planShards(
         collected,
         baseline.millisecondsPerTest,
-        Number(process.env.PLAYWRIGHT_SHARD_TOTAL)
+        Number(process.env.PLAYWRIGHT_SHARD_TOTAL),
       )
       mkdirSync(directory, { recursive: true })
       shards.forEach((shard, index) => {
         writeFileSync(
           path.join(directory, `${index + 1}.txt`),
-          shard.testIds.map((id) => `${selectors.get(id)}\n`).join('')
+          shard.testIds.map((id) => `${selectors.get(id)}\n`).join(''),
         )
         console.log(
-          `Shard ${index + 1}: ${shard.files.length} files, ${shard.testIds.length} tests, estimated ${(shard.estimatedMs / 1000).toFixed(1)} worker-seconds`
+          `Shard ${index + 1}: ${shard.files.length} files, ${shard.testIds.length} tests, estimated ${(shard.estimatedMs / 1000).toFixed(1)} worker-seconds`,
         )
       })
       writeFileSync(
         path.join(directory, 'plan.json'),
-        JSON.stringify(shards, null, 2)
+        JSON.stringify(shards, null, 2),
       )
       return { status: 'passed' }
     } catch (error) {

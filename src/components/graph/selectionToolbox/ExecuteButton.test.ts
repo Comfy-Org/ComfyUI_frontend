@@ -11,19 +11,19 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 
 vi.mock<unknown>(import('@/utils/litegraphUtil'), () => ({
-  isLGraphNode: vi.fn((node) => !!node?.type)
+  isLGraphNode: vi.fn((node) => !!node?.type),
 }))
 
 vi.mock(import('@/utils/nodeFilterUtil'), () => ({
-  isOutputNode: vi.fn((node) => !!node?.constructor?.nodeData?.output_node)
+  isOutputNode: vi.fn((node) => !!node?.constructor?.nodeData?.output_node),
 }))
 
 vi.mock<unknown>(import('@/composables/graph/useSelectionState'), () => ({
   useSelectionState: vi.fn(() => ({
     selectedNodes: {
-      value: []
-    }
-  }))
+      value: [],
+    },
+  })),
 }))
 
 describe('ExecuteButton', () => {
@@ -37,16 +37,16 @@ describe('ExecuteButton', () => {
       en: {
         selectionToolbox: {
           executeButton: {
-            tooltip: 'Execute selected nodes'
-          }
-        }
-      }
-    }
+            tooltip: 'Execute selected nodes',
+          },
+        },
+      },
+    },
   })
 
   beforeEach(() => {
     mockCanvas = fromPartial<LGraphCanvas>({
-      setDirty: vi.fn()
+      setDirty: vi.fn(),
     })
 
     mockSelectedNodes = []
@@ -60,17 +60,17 @@ describe('ExecuteButton', () => {
     vi.mocked(useSelectionState).mockReturnValue(
       fromPartial<ReturnType<typeof useSelectionState>>({
         selectedNodes: {
-          value: mockSelectedNodes
-        }
-      })
+          value: mockSelectedNodes,
+        },
+      }),
     )
   })
 
   const renderComponent = () => {
     return render(ExecuteButton, {
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
   }
 
@@ -78,7 +78,7 @@ describe('ExecuteButton', () => {
     it('should be able to render', () => {
       renderComponent()
       expect(
-        screen.getByRole('button', { name: 'Execute selected nodes' })
+        screen.getByRole('button', { name: 'Execute selected nodes' }),
       ).toBeTruthy()
     })
   })
@@ -90,11 +90,11 @@ describe('ExecuteButton', () => {
       renderComponent()
 
       await user.click(
-        screen.getByRole('button', { name: 'Execute selected nodes' })
+        screen.getByRole('button', { name: 'Execute selected nodes' }),
       )
 
       expect(commandStore.execute).toHaveBeenCalledWith(
-        'Comfy.QueueSelectedOutputNodes'
+        'Comfy.QueueSelectedOutputNodes',
       )
       expect(commandStore.execute).toHaveBeenCalledTimes(1)
     })

@@ -107,7 +107,7 @@ import { useAskAgentAboutJob } from './useAskAgentAboutJob'
 import { useJobErrorReporting } from '@/platform/queue/composables/useJobErrorReporting'
 import {
   formatElapsedTime,
-  useQueueEstimates
+  useQueueEstimates,
 } from '@/platform/queue/composables/useQueueEstimates'
 
 const props = defineProps<{
@@ -164,7 +164,7 @@ const firstSeenTs = computed<number | undefined>(() => {
 const queuedAtValue = computed(() =>
   firstSeenTs.value !== undefined
     ? formatClockTime(firstSeenTs.value, locale.value)
-    : ''
+    : '',
 )
 
 const currentJobPriority = computed<number | null>(() => {
@@ -176,7 +176,7 @@ const jobsAhead = computed<number | null>(() => {
   const idx = currentJobPriority.value
   if (idx == null) return null
   const ahead = queueStore.pendingTasks.filter(
-    (t: TaskItemImpl) => Number(t.job.priority) < idx
+    (t: TaskItemImpl) => Number(t.job.priority) < idx,
   )
   return ahead.length
 })
@@ -205,7 +205,7 @@ const {
   showParallelQueuedStats,
   estimateRangeSeconds,
   estimateRemainingRangeSeconds,
-  timeElapsedValue
+  timeElapsedValue,
 } = useQueueEstimates({
   queueStore,
   executionStore,
@@ -213,7 +213,7 @@ const {
   jobState,
   firstSeenTs,
   jobsAhead,
-  nowTs
+  nowTs,
 })
 
 const formatEta = (lo: number, hi: number): string => {
@@ -253,29 +253,33 @@ type DetailRow = { label: string; value: string; canCopy?: boolean }
 
 const baseRows = computed<DetailRow[]>(() => [
   { label: t('queue.jobDetails.workflow'), value: workflowValue.value },
-  { label: t('queue.jobDetails.jobId'), value: jobIdValue.value, canCopy: true }
+  {
+    label: t('queue.jobDetails.jobId'),
+    value: jobIdValue.value,
+    canCopy: true,
+  },
 ])
 
 const extraRows = computed<DetailRow[]>(() => {
   if (jobState.value === 'pending') {
     if (!firstSeenTs.value) return []
     const rows: DetailRow[] = [
-      { label: t('queue.jobDetails.queuedAt'), value: queuedAtValue.value }
+      { label: t('queue.jobDetails.queuedAt'), value: queuedAtValue.value },
     ]
     if (showParallelQueuedStats.value) {
       rows.push(
         {
           label: t('queue.jobDetails.queuePosition'),
-          value: queuePositionValue.value
+          value: queuePositionValue.value,
         },
         {
           label: t('queue.jobDetails.timeElapsed'),
-          value: timeElapsedValue.value
+          value: timeElapsedValue.value,
         },
         {
           label: t('queue.jobDetails.estimatedStartIn'),
-          value: estimatedStartInValue.value
-        }
+          value: estimatedStartInValue.value,
+        },
       )
     }
     return rows
@@ -286,12 +290,12 @@ const extraRows = computed<DetailRow[]>(() => {
       { label: t('queue.jobDetails.queuedAt'), value: queuedAtValue.value },
       {
         label: t('queue.jobDetails.timeElapsed'),
-        value: timeElapsedValue.value
+        value: timeElapsedValue.value,
       },
       {
         label: t('queue.jobDetails.estimatedFinishIn'),
-        value: estimatedFinishInValue.value
-      }
+        value: estimatedFinishInValue.value,
+      },
     ]
   }
   if (jobState.value === 'completed') {
@@ -308,20 +312,20 @@ const extraRows = computed<DetailRow[]>(() => {
       { label: t('queue.jobDetails.generatedOn'), value: generatedOnValue },
       {
         label: t('queue.jobDetails.totalGenerationTime'),
-        value: totalGenTimeValue
-      }
+        value: totalGenTimeValue,
+      },
     ]
     if (isCloud) {
       rows.push({
         label: t('queue.jobDetails.computeHoursUsed'),
-        value: computeHoursValue
+        value: computeHoursValue,
       })
     }
     return rows
   }
   if (jobState.value === 'cancelled') {
     return [
-      { label: t('queue.jobDetails.queuedAt'), value: queuedAtValue.value }
+      { label: t('queue.jobDetails.queuedAt'), value: queuedAtValue.value },
     ]
   }
   if (jobState.value === 'failed') {
@@ -333,12 +337,12 @@ const extraRows = computed<DetailRow[]>(() => {
       execMs !== undefined ? (execMs / 3600000).toFixed(3) + ' hours' : ''
     const rows: DetailRow[] = [
       { label: t('queue.jobDetails.queuedAt'), value: queuedAtValue.value },
-      { label: t('queue.jobDetails.failedAfter'), value: failedAfterValue }
+      { label: t('queue.jobDetails.failedAfter'), value: failedAfterValue },
     ]
     if (isCloud) {
       rows.push({
         label: t('queue.jobDetails.computeHoursUsed'),
-        value: computeHoursValue
+        value: computeHoursValue,
       })
     }
     return rows
@@ -350,7 +354,7 @@ const { errorMessageValue, copyErrorMessage, reportJobError } =
   useJobErrorReporting({
     taskForJob,
     copyToClipboard,
-    dialog
+    dialog,
   })
 
 const askAgentAboutJob = useAskAgentAboutJob()

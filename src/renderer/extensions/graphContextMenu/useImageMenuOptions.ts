@@ -20,7 +20,7 @@ type ImageMenuAvailability = { input: boolean; preview: boolean }
 
 const DEFAULT_IMAGE_MENU_AVAILABILITY: ImageMenuAvailability = {
   input: true,
-  preview: true
+  preview: true,
 }
 
 function canPasteImage(node?: LGraphNode): boolean {
@@ -37,7 +37,7 @@ async function pasteClipboardImageToNode(node: LGraphNode): Promise<void> {
       const blob = await item.getType(imageType)
       const ext = imageType.split('/')[1] ?? 'png'
       const file = new File([blob], `pasted-image.${ext}`, {
-        type: imageType
+        type: imageType,
       })
       node.pasteFile?.(file)
       node.pasteFiles?.([file])
@@ -100,7 +100,7 @@ export function useImageMenuOptions() {
 
   const getImageMenuOptions = (
     node: LGraphNode,
-    availability: ImageMenuAvailability = DEFAULT_IMAGE_MENU_AVAILABILITY
+    availability: ImageMenuAvailability = DEFAULT_IMAGE_MENU_AVAILABILITY,
   ): MenuOption[] => {
     const hasPreview = availability.preview && !!node.imgs?.length
     const canEdit =
@@ -116,8 +116,8 @@ export function useImageMenuOptions() {
           id: 'openImage',
           label: t('contextMenu.Open Image'),
           icon: 'icon-[lucide--external-link]',
-          action: () => openImage(node)
-        }
+          action: () => openImage(node),
+        },
       ],
       [
         canEdit,
@@ -125,8 +125,8 @@ export function useImageMenuOptions() {
           id: 'maskEditor',
           label: t('contextMenu.Open in Mask Editor'),
           icon: 'icon-[comfy--mask]',
-          action: () => openMaskEditor()
-        }
+          action: () => openMaskEditor(),
+        },
       ],
       [
         hasPreview,
@@ -134,8 +134,8 @@ export function useImageMenuOptions() {
           id: 'copyImage',
           label: t('contextMenu.Copy Image'),
           icon: 'icon-[lucide--copy]',
-          action: () => copyImage(node)
-        }
+          action: () => copyImage(node),
+        },
       ],
       [
         canPaste && availability.input,
@@ -143,8 +143,8 @@ export function useImageMenuOptions() {
           id: 'pasteImage',
           label: t('contextMenu.Paste Image'),
           icon: 'icon-[lucide--clipboard-paste]',
-          action: () => pasteClipboardImageToNode(node)
-        }
+          action: () => pasteClipboardImageToNode(node),
+        },
       ],
       [
         hasPreview,
@@ -152,8 +152,8 @@ export function useImageMenuOptions() {
           id: 'saveImage',
           label: t('contextMenu.Save Image'),
           icon: 'icon-[lucide--download]',
-          action: () => saveImage(node)
-        }
+          action: () => saveImage(node),
+        },
       ],
       [
         canExportOutputs,
@@ -161,16 +161,16 @@ export function useImageMenuOptions() {
           id: 'downloadImages',
           label: t('contextMenu.Download Images'),
           icon: 'icon-[lucide--folder-down]',
-          action: () => showOutputsExportDialog(node)
-        }
-      ]
+          action: () => showOutputsExportDialog(node),
+        },
+      ],
     ]
 
     return options.flatMap(([available, option]) => (available ? [option] : []))
   }
 
   const getPreviewResolutionOption = (
-    node: LGraphNode
+    node: LGraphNode,
   ): MenuOption | undefined => {
     if (
       !LiteGraph.vueNodesMode ||
@@ -183,13 +183,13 @@ export function useImageMenuOptions() {
           id: 'previewResolution',
           label: t('contextMenu.Use Automatic Preview'),
           icon: 'icon-[lucide--image]',
-          action: () => toggleFullResolutionPreview(node)
+          action: () => toggleFullResolutionPreview(node),
         }
       : {
           id: 'previewResolution',
           label: t('contextMenu.Show Full Resolution'),
           icon: 'icon-[lucide--image-upscale]',
-          action: () => toggleFullResolutionPreview(node)
+          action: () => toggleFullResolutionPreview(node),
         }
   }
 
@@ -198,12 +198,12 @@ export function useImageMenuOptions() {
       id,
       label,
       icon,
-      action: choose
+      action: choose,
     }))
 
   return {
     getImageMenuOptions,
     getPreviewResolutionOption,
-    getPreviewDisplayOptions
+    getPreviewDisplayOptions,
   }
 }

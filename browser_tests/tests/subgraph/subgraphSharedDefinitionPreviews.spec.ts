@@ -3,11 +3,11 @@ import { mergeTests } from '@playwright/test'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import {
   BLUE_PIXEL_PNG,
-  ExecutionHelper
+  ExecutionHelper,
 } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 
@@ -16,7 +16,7 @@ const test = mergeTests(comfyPageFixture, webSocketFixture)
 const HOST_A = '5'
 const HOST_B = '6'
 
-function dominantColourOfBodyImages(comfyPage: ComfyPage, nodeIds: string[]) {
+function dominantColorOfBodyImages(comfyPage: ComfyPage, nodeIds: string[]) {
   return comfyPage.page.evaluate(
     (ids) =>
       Object.fromEntries(
@@ -24,7 +24,7 @@ function dominantColourOfBodyImages(comfyPage: ComfyPage, nodeIds: string[]) {
           id,
           Array.from(
             document.querySelectorAll<HTMLImageElement>(
-              `[data-testid="node-body-${id}"] img`
+              `[data-testid="node-body-${id}"] img`,
             ),
             (image) => {
               if (!image.complete || !image.naturalWidth) return 'loading'
@@ -34,11 +34,11 @@ function dominantColourOfBodyImages(comfyPage: ComfyPage, nodeIds: string[]) {
               context.drawImage(image, 0, 0, 1, 1)
               const [red, , blue] = context.getImageData(0, 0, 1, 1).data
               return red > blue ? 'red' : 'blue'
-            }
-          )
-        ])
+            },
+          ),
+        ]),
       ),
-    nodeIds
+    nodeIds,
   )
 }
 
@@ -47,30 +47,30 @@ test.describe(
   { tag: ['@subgraph', '@vue-nodes'] },
   () => {
     test('Running two copies of one subgraph shows each copy the image it saved', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/shared-definition-two-hosts-save-image'
+        'subgraphs/shared-definition-two-hosts-save-image',
       )
 
       await comfyPage.runButton.click()
 
       await expect
         .poll(() => comfyPage.vueNodes.getBodyImageSources([HOST_A, HOST_B]), {
-          timeout: 30_000
+          timeout: 30_000,
         })
         .toEqual({
           [HOST_A]: [expect.stringMatching(/hostA_\d+_/)],
-          [HOST_B]: [expect.stringMatching(/hostB_\d+_/)]
+          [HOST_B]: [expect.stringMatching(/hostB_\d+_/)],
         })
     })
 
     test('Each copy of a subgraph shows its own live preview while it runs', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/shared-definition-two-hosts-save-image'
+        'subgraphs/shared-definition-two-hosts-save-image',
       )
       const execution = new ExecutionHelper(comfyPage, await getWebSocket())
 
@@ -79,24 +79,24 @@ test.describe(
       execution.latentPreview(jobId, `${HOST_B}:10`, BLUE_PIXEL_PNG)
 
       await expect
-        .poll(() => dominantColourOfBodyImages(comfyPage, [HOST_A, HOST_B]))
+        .poll(() => dominantColorOfBodyImages(comfyPage, [HOST_A, HOST_B]))
         .toEqual({ [HOST_A]: ['red'], [HOST_B]: ['blue'] })
     })
 
     test('A deleted copy of a subgraph brought back with undo shows no image until it runs again', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/shared-definition-two-hosts-save-image'
+        'subgraphs/shared-definition-two-hosts-save-image',
       )
       await comfyPage.runButton.click()
       await expect
         .poll(() => comfyPage.vueNodes.getBodyImageSources([HOST_A, HOST_B]), {
-          timeout: 30_000
+          timeout: 30_000,
         })
         .toEqual({
           [HOST_A]: [expect.stringMatching(/hostA_\d+_/)],
-          [HOST_B]: [expect.stringMatching(/hostB_\d+_/)]
+          [HOST_B]: [expect.stringMatching(/hostB_\d+_/)],
         })
 
       await comfyPage.vueNodes.deleteNode(HOST_B)
@@ -114,7 +114,7 @@ test.describe(
         .poll(() => comfyPage.vueNodes.getBodyImageSources([HOST_A, HOST_B]))
         .toEqual({
           [HOST_A]: [expect.stringMatching(/hostA_\d+_/)],
-          [HOST_B]: []
+          [HOST_B]: [],
         })
 
       await comfyPage.runButton.click()
@@ -122,9 +122,9 @@ test.describe(
         .poll(
           async () =>
             (await comfyPage.vueNodes.getBodyImageSources([HOST_B]))[HOST_B],
-          { timeout: 30_000 }
+          { timeout: 30_000 },
         )
         .toEqual([expect.stringMatching(/hostB_\d+_/)])
     })
-  }
+  },
 )

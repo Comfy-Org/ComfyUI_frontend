@@ -21,7 +21,7 @@
             :class="
               cn(
                 'icon-[lucide--chevron-right] text-muted-foreground transition-transform',
-                isWarningExpanded && 'rotate-90'
+                isWarningExpanded && 'rotate-90',
               )
             "
           />
@@ -52,7 +52,7 @@
 import {
   CollapsibleContent,
   CollapsibleRoot,
-  CollapsibleTrigger
+  CollapsibleTrigger,
 } from 'reka-ui'
 import { ref } from 'vue'
 

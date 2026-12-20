@@ -14,7 +14,7 @@ function groupUnderBareCursor(canvas: LGraphCanvas, x: number, y: number) {
   const { reroute, link, stack, group } = getCanvasContextMenuTarget(
     canvas,
     x,
-    y
+    y,
   )
   return reroute || link || stack ? undefined : group
 }
@@ -22,11 +22,11 @@ function groupUnderBareCursor(canvas: LGraphCanvas, x: number, y: number) {
 function openNodeMenu(
   _canvas: LGraphCanvas,
   node: LGraphNode,
-  event: CanvasPointerEvent
+  event: CanvasPointerEvent,
 ) {
   showNodeOptions(event, {
     nodeId: node.id,
-    widgetName: node.getWidgetOnPos(event.canvasX, event.canvasY, true)?.name
+    widgetName: node.getWidgetOnPos(event.canvasX, event.canvasY, true)?.name,
   })
 }
 
@@ -46,8 +46,8 @@ function openGroupMenu(canvas: LGraphCanvas, event: CanvasPointerEvent) {
       Object.fromEntries(
         [...canvas.selectedItems]
           .filter((item) => item instanceof LGraphNode)
-          .map((node) => [node.id, node])
-      )
+          .map((node) => [node.id, node]),
+      ),
     )
     canvas.setDirty(true)
   }
@@ -58,7 +58,7 @@ function openGroupMenu(canvas: LGraphCanvas, event: CanvasPointerEvent) {
 function openContextMenu(
   canvas: LGraphCanvas,
   node: LGraphNode | undefined,
-  event: CanvasPointerEvent
+  event: CanvasPointerEvent,
 ): boolean {
   return !node && openGroupMenu(canvas, event)
 }

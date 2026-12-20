@@ -10,7 +10,7 @@ import { SUBSCRIBE_ACK_TIMEOUT_MS } from '@/workbench/extensions/agent/crdt/life
 import {
   agentTest as test,
   bootAgentApp,
-  sendUnsavedWorkflowPromptAndWaitForSubscribe
+  sendUnsavedWorkflowPromptAndWaitForSubscribe,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import type { ClientDocFrame } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -44,7 +44,7 @@ const ADDED_NODE_ID = 9001
 const NODE_TEXT = 'created while disconnected'
 
 const CATALOG: WidgetCatalog = {
-  types: { MarkdownNote: { widget_order: ['text'] } }
+  types: { MarkdownNote: { widget_order: ['text'] } },
 }
 const SEED: WorkflowJSON = { nodes: [], links: [] }
 
@@ -56,7 +56,7 @@ test.describe(
   { tag: ['@cloud', '@agent'] },
   () => {
     test('a node the agent adds while the doc connection drops still appears on the live canvas', async ({
-      page
+      page,
     }) => {
       test.setTimeout(60_000)
       const host = new HostDoc(WORKFLOW_ID, SEED, CATALOG)
@@ -70,7 +70,7 @@ test.describe(
             ({ type, workflowId, connection }) =>
               connection > 1 &&
               workflowId === WORKFLOW_ID &&
-              (type === 'doc_subscribe' || type === 'doc_unsubscribe')
+              (type === 'doc_subscribe' || type === 'doc_unsubscribe'),
           )
       const postReconnectSubscribes = (): ClientDocFrame[] =>
         postReconnectDocFrames().filter(({ type }) => type === 'doc_subscribe')
@@ -78,11 +78,11 @@ test.describe(
         hostSocket.connectionCount() > 1 &&
         postReconnectSubscribes().length === 1
           ? []
-          : [host.subscribed(), host.catchUp(stateVector)]
+          : [host.subscribed(), host.catchUp(stateVector)],
       )
 
       await page.route('**/api/agent/threads?*', (route) =>
-        route.fulfill(jsonRoute(emptyAgentThreadList()))
+        route.fulfill(jsonRoute(emptyAgentThreadList())),
       )
       await page.route('**/api/agent/threads/*/messages', (route) => {
         if (route.request().method() === 'POST') {
@@ -92,8 +92,8 @@ test.describe(
             body: JSON.stringify({
               thread_id: THREAD_ID,
               message_id: MESSAGE_ID,
-              workflow_id: WORKFLOW_ID
-            })
+              workflow_id: WORKFLOW_ID,
+            }),
           })
         }
         return route.fulfill(jsonRoute([]))
@@ -103,8 +103,8 @@ test.describe(
       await bootAgentApp(page, true, {
         settings: {
           'Comfy.VueNodes.Enabled': true,
-          'Comfy.Graph.CanvasInfo': false
-        }
+          'Comfy.Graph.CanvasInfo': false,
+        },
       })
 
       const panel = page.locator('#agent-panel-root')
@@ -114,7 +114,7 @@ test.describe(
       await page.route('**/api/userdata/*', (route) => {
         const request = route.request()
         const path = decodeURIComponent(
-          new URL(request.url()).pathname.split('/userdata/')[1]
+          new URL(request.url()).pathname.split('/userdata/')[1],
         )
         if (request.method() !== 'POST' || !path.startsWith('workflows/'))
           return route.fallback()
@@ -122,7 +122,7 @@ test.describe(
         const saved: UserDataFullInfo = {
           path,
           modified: Date.now(),
-          size: request.postDataBuffer()?.length ?? 0
+          size: request.postDataBuffer()?.length ?? 0,
         }
         return route.fulfill(jsonRoute(saved))
       })
@@ -138,15 +138,15 @@ test.describe(
                     created_at: '2026-09-01T00:00:00Z',
                     updated_at: '2026-09-01T00:00:00Z',
                     created_by: 'test-user-e2e',
-                    latest_version: 1
-                  }
+                    latest_version: 1,
+                  },
                 ],
           pagination: {
             has_more: false,
             limit: 100,
             offset: 0,
-            total: savedName === undefined ? 0 : 1
-          }
+            total: savedName === undefined ? 0 : 1,
+          },
         }
         return route.fulfill(jsonRoute(workflows))
       })
@@ -155,7 +155,7 @@ test.describe(
         panel,
         hostSocket,
         'Add a note to the canvas.',
-        { expectedConnections: 1 }
+        { expectedConnections: 1 },
       )
 
       hostSocket.send({
@@ -164,8 +164,8 @@ test.describe(
           workflow_id: WORKFLOW_ID,
           name: 'Unsaved Workflow',
           thread_id: THREAD_ID,
-          message_id: MESSAGE_ID
-        }
+          message_id: MESSAGE_ID,
+        },
       })
       hostSocket.send({
         type: 'agent_tool_call',
@@ -175,8 +175,8 @@ test.describe(
           status: 'success',
           duration_ms: 120,
           thread_id: THREAD_ID,
-          message_id: MESSAGE_ID
-        }
+          message_id: MESSAGE_ID,
+        },
       })
 
       const update = host.apply([
@@ -194,11 +194,11 @@ test.describe(
             inputs: [],
             outputs: [],
             properties: {},
-            widgets_values: [NODE_TEXT]
+            widgets_values: [NODE_TEXT],
           },
           node_id: ADDED_NODE_ID,
-          class_type: 'MarkdownNote'
-        }
+          class_type: 'MarkdownNote',
+        },
       ])
       expect(Object.keys(host.graph().nodes)).toContain(String(ADDED_NODE_ID))
 
@@ -208,7 +208,7 @@ test.describe(
       await expect.poll(() => hostSocket.connectionCount()).toBe(2)
       await expect.poll(() => postReconnectDocFrames().length).toBe(1)
       expect(postReconnectDocFrames().map(({ type }) => type)).toEqual([
-        'doc_subscribe'
+        'doc_subscribe',
       ])
 
       hostSocket.send({
@@ -216,45 +216,45 @@ test.describe(
         data: {
           delta: 'Added a note to the canvas.',
           thread_id: THREAD_ID,
-          message_id: MESSAGE_ID
-        }
+          message_id: MESSAGE_ID,
+        },
       })
       hostSocket.send({
         type: 'agent_message_done',
-        data: { thread_id: THREAD_ID, message_id: MESSAGE_ID, usage: null }
+        data: { thread_id: THREAD_ID, message_id: MESSAGE_ID, usage: null },
       })
 
       await expect(
-        panel.getByRole('button', { name: SEND_LABEL })
+        panel.getByRole('button', { name: SEND_LABEL }),
       ).toBeVisible()
       await expect(panel.getByRole('button', { name: STOP_LABEL })).toHaveCount(
-        0
+        0,
       )
       await expect(
         panel.getByRole('button', {
           name: enMessages.agent.workedNotConfirmedOnCanvas,
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
 
       await expect(vueNodes.getNodeLocator(String(ADDED_NODE_ID))).toBeVisible({
-        timeout: SUBSCRIBE_ACK_TIMEOUT_MS + 10_000
+        timeout: SUBSCRIBE_ACK_TIMEOUT_MS + 10_000,
       })
 
       await expect
         .poll(() => postReconnectSubscribes().length, {
-          message: 'the follower never retried the unanswered doc_subscribe'
+          message: 'the follower never retried the unanswered doc_subscribe',
         })
         .toBe(2)
       expect(postReconnectDocFrames().map(({ type }) => type)).toEqual([
         'doc_subscribe',
-        'doc_subscribe'
+        'doc_subscribe',
       ])
       const [silenced, retried] = postReconnectSubscribes()
       expect(retried.stateVector).toBe(silenced.stateVector)
       expect(retried.atMs - silenced.atMs).toBeGreaterThanOrEqual(
-        SUBSCRIBE_ACK_TIMEOUT_MS - 500
+        SUBSCRIBE_ACK_TIMEOUT_MS - 500,
       )
     })
-  }
+  },
 )

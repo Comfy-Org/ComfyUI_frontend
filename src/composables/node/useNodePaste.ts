@@ -16,7 +16,7 @@ interface NodePasteOptions<T> {
  */
 export const useNodePaste = <T>(
   node: LGraphNode,
-  options: NodePasteOptions<T>
+  options: NodePasteOptions<T>,
 ) => {
   const { onPaste, fileFilter = () => true, allow_batch = false } = options
 

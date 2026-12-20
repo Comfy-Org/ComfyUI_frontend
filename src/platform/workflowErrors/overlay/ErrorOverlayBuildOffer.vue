@@ -10,7 +10,7 @@
         ? t(
             'errorOverlay.switchBuildTo',
             { build: offer.buildName },
-            { escapeParameter: false }
+            { escapeParameter: false },
           )
         : undefined
     "
@@ -49,7 +49,7 @@ function shown(): BuildOfferShown | null {
   return {
     surface: 'issues_toast',
     offer: offer.kind,
-    basis: offer.kind === 'create' ? offer.basis : 'check'
+    basis: offer.kind === 'create' ? offer.basis : 'check',
   }
 }
 

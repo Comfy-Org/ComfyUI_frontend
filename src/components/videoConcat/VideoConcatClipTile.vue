@@ -13,7 +13,7 @@
             : 'border-transparent',
         dragging
           ? 'cursor-grabbing border-dashed border-foreground opacity-40'
-          : 'cursor-grab'
+          : 'cursor-grab',
       )
     "
   >
@@ -68,7 +68,7 @@ const {
   position,
   active = false,
   dragging = false,
-  mismatchedSize = false
+  mismatchedSize = false,
 } = defineProps<{
   name: string
   url?: string
@@ -84,7 +84,7 @@ const emit = defineEmits<{
 
 const { formatTimecode } = useVideoEditFormats()
 const { thumbnail, duration, width, height, loading } = useVideoFilmstrip(
-  toRef(() => url)
+  toRef(() => url),
 )
 
 watch([duration, width, height, thumbnail], () => {
@@ -93,7 +93,7 @@ watch([duration, width, height, thumbnail], () => {
     duration: duration.value,
     width: width.value,
     height: height.value,
-    thumbnail: thumbnail.value
+    thumbnail: thumbnail.value,
   })
 })
 </script>

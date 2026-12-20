@@ -4,7 +4,7 @@ import type { ISliderWidget } from '@comfyorg/graph-model/widgets'
 import {
   coerceNumericWidgetValue,
   formatNumericWidgetValue,
-  snapSteppedValue
+  snapSteppedValue,
 } from '@/lib/litegraph/src/utils/numericWidget'
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { getWidgetStep } from '@/lib/litegraph/src/utils/widget'
@@ -25,7 +25,7 @@ export class SliderWidget
    */
   override drawWidget(
     ctx: CanvasRenderingContext2D,
-    { width, showText = true }: DrawWidgetOptions
+    { width, showText = true }: DrawWidgetOptions,
   ) {
     // Store original context attributes
     const { fillStyle, strokeStyle, textAlign } = ctx
@@ -69,13 +69,13 @@ export class SliderWidget
         value,
         this.options.precision,
         {
-          trimZeros: litegraph().trimNumericTrailingZeros
-        }
+          trimZeros: litegraph().trimNumericTrailingZeros,
+        },
       )
       ctx.fillText(
         `${this.label || this.name}  ${fixedValue}`,
         width * 0.5,
-        y + height * 0.7
+        y + height * 0.7,
       )
     }
 
@@ -111,10 +111,10 @@ export class SliderWidget
       snapSteppedValue(
         this.options.min + (this.options.max - this.options.min) * slideFactor,
         getWidgetStep(this.options),
-        this.options
+        this.options,
       ),
       this.options.min,
-      this.options.max
+      this.options.max,
     )
   }
 }

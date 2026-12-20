@@ -10,7 +10,7 @@ import type {
   LGraph,
   Subgraph,
   SubgraphEventMap,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 
 import { test as baseTest } from '@/lib/litegraph/src/__fixtures__/testExtensions'
@@ -21,8 +21,8 @@ const test = baseTest.extend({
       resetSubgraphFixtureState()
       await use(undefined)
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 import {
   createTestRootGraph,
@@ -30,7 +30,7 @@ import {
   createNestedSubgraphs,
   resetSubgraphFixtureState,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from './subgraphHelpers'
 import type { EventCapture } from './subgraphHelpers'
 
@@ -80,7 +80,7 @@ export const subgraphTest = test.extend<SubgraphFixtures>({
       name: 'Empty Test Subgraph',
       inputCount: 0,
       outputCount: 0,
-      nodeCount: 0
+      nodeCount: 0,
     })
 
     await use(subgraph)
@@ -91,7 +91,7 @@ export const subgraphTest = test.extend<SubgraphFixtures>({
       name: 'Simple Test Subgraph',
       inputs: [{ name: 'input', type: 'number' }],
       outputs: [{ name: 'output', type: 'number' }],
-      nodeCount: 2
+      nodeCount: 2,
     })
 
     await use(subgraph)
@@ -103,13 +103,13 @@ export const subgraphTest = test.extend<SubgraphFixtures>({
       inputs: [
         { name: 'data', type: 'number' },
         { name: 'control', type: 'boolean' },
-        { name: 'text', type: 'string' }
+        { name: 'text', type: 'string' },
       ],
       outputs: [
         { name: 'result', type: 'number' },
-        { name: 'status', type: 'boolean' }
+        { name: 'status', type: 'boolean' },
       ],
-      nodeCount: 5
+      nodeCount: 5,
     })
 
     await use(subgraph)
@@ -120,7 +120,7 @@ export const subgraphTest = test.extend<SubgraphFixtures>({
       depth: 3,
       nodesPerLevel: 2,
       inputsPerSubgraph: 1,
-      outputsPerSubgraph: 1
+      outputsPerSubgraph: 1,
     })
 
     await use(nested)
@@ -131,14 +131,14 @@ export const subgraphTest = test.extend<SubgraphFixtures>({
       name: 'Subgraph With Node',
       inputs: [{ name: 'input', type: '*' }],
       outputs: [{ name: 'output', type: '*' }],
-      nodeCount: 1
+      nodeCount: 1,
     })
 
     const parentGraph = createTestRootGraph()
     const subgraphNode = createTestSubgraphNode(subgraph, {
       parentGraph,
       pos: [200, 200],
-      size: [180, 80]
+      size: [180, 80],
     })
 
     parentGraph.add(subgraphNode)
@@ -146,13 +146,13 @@ export const subgraphTest = test.extend<SubgraphFixtures>({
     await use({
       subgraph,
       subgraphNode,
-      parentGraph
+      parentGraph,
     })
   },
 
   eventCapture: async ({}, use) => {
     const subgraph = createTestSubgraph({
-      name: 'Event Test Subgraph'
+      name: 'Event Test Subgraph',
     })
 
     const capture = createEventCapture<SubgraphEventMap>(subgraph.events, [
@@ -163,11 +163,11 @@ export const subgraphTest = test.extend<SubgraphFixtures>({
       'adding-output',
       'output-added',
       'removing-output',
-      'renaming-output'
+      'renaming-output',
     ])
 
     await use({ subgraph, capture })
 
     capture.cleanup()
-  }
+  },
 })

@@ -2,13 +2,13 @@ import {
   applyOps,
   mint,
   observedDocCounter,
-  readGraph
+  readGraph,
 } from '@comfyorg/comfy-multi-player'
 import type {
   Op,
   Stamp,
   WidgetCatalog,
-  WorkflowJSON
+  WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -21,13 +21,13 @@ const WORKFLOW = 'wf-1'
 const HUMAN = 'human:u1:tab'
 const AGENT = 'agent:t:1'
 const CATALOG: WidgetCatalog = {
-  types: { KSampler: { widget_order: ['cfg'] } }
+  types: { KSampler: { widget_order: ['cfg'] } },
 }
 const SEED: WorkflowJSON = {
   nodes: [
-    { id: 1, type: 'KSampler', pos: [0, 0], widgets_values: [8], inputs: [] }
+    { id: 1, type: 'KSampler', pos: [0, 0], widgets_values: [8], inputs: [] },
   ],
-  links: []
+  links: [],
 }
 
 function setCfg(value: number): GraphOperation {
@@ -40,7 +40,7 @@ function agentSetCfg(value: number, counter: number): Op {
     op_id: `a${counter}`.padEnd(32, '0'),
     actor: AGENT,
     base_version: counter,
-    stamp: [counter, AGENT]
+    stamp: [counter, AGENT],
   }
 }
 
@@ -66,11 +66,11 @@ function parseWireOps(ops: readonly DocOp[]): Op[] {
       )
         throw new Error(
           `the sender put an op the host would refuse on the wire: ${JSON.stringify(
-            { op, node_id, widget, base_version, stamp }
-          )}`
+            { op, node_id, widget, base_version, stamp },
+          )}`,
         )
       return { op, node_id, widget, value, op_id, actor, base_version, stamp }
-    }
+    },
   )
 }
 
@@ -99,8 +99,8 @@ describe('a human edit across a reconnect, against the real applier', () => {
               .map((outcome) => outcome.op_id),
             skipped: result.outcomes
               .filter((outcome) => outcome.outcome !== 'applied')
-              .map((outcome) => outcome.op_id)
-          })
+              .map((outcome) => outcome.op_id),
+          }),
         )
         return true
       },
@@ -115,7 +115,7 @@ describe('a human edit across a reconnect, against the real applier', () => {
       actor: () => HUMAN,
       baseVersion: () => sequence,
       observedCounter: () => observedDocCounter(doc),
-      onBatchSettled: () => {}
+      onBatchSettled: () => {},
     })
   })
 

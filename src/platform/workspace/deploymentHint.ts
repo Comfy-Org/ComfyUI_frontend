@@ -23,13 +23,13 @@ function unconfirmedCloudKey(workspaceId: string, projectId?: string): string {
 /** Reads this browser's deployment hint for the workspace (and optional non-default project); `unknown` when none is recorded or storage is unreadable. */
 export function readDeploymentHint(
   workspaceId: string | null,
-  projectId?: string
+  projectId?: string,
 ): DeploymentHint {
   if (workspaceId === null) return 'unknown'
   const hint = safeLocalStorage.getItem(hintKey(workspaceId, projectId))
   if (hint !== null) return hint === COMFY_CLOUD ? 'cloud' : 'deployment'
   return safeLocalStorage.getItem(
-    unconfirmedCloudKey(workspaceId, projectId)
+    unconfirmedCloudKey(workspaceId, projectId),
   ) === null
     ? 'unknown'
     : 'unconfirmed'
@@ -39,11 +39,11 @@ export function readDeploymentHint(
 export function setDeploymentHint(
   workspaceId: string,
   deploymentId: string | null,
-  projectId?: string
+  projectId?: string,
 ): void {
   const result = safeLocalStorage.setItem(
     hintKey(workspaceId, projectId),
-    deploymentId ?? COMFY_CLOUD
+    deploymentId ?? COMFY_CLOUD,
   )
   if (result !== 'ok') {
     console.warn('Failed to persist the deployment hint')
@@ -55,11 +55,11 @@ export function setDeploymentHint(
 /** Records Comfy Cloud as the workspace's next boot target until a listing says otherwise. */
 export function setUnconfirmedCloudHint(
   workspaceId: string,
-  projectId?: string
+  projectId?: string,
 ): void {
   const result = safeLocalStorage.setItem(
     unconfirmedCloudKey(workspaceId, projectId),
-    '1'
+    '1',
   )
   if (result !== 'ok') {
     console.warn('Failed to persist the deployment hint')
@@ -72,7 +72,7 @@ export function hasDeploymentLink(): boolean {
     new URLSearchParams(window.location.search).has('deployment') ||
     getPreservedQueryParam(
       PRESERVED_QUERY_NAMESPACES.DEPLOYMENT,
-      'deployment'
+      'deployment',
     ) !== undefined
   )
 }

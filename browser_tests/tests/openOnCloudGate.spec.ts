@@ -6,7 +6,7 @@ import { CLOUD_SELF_EMAIL } from '@e2e/fixtures/helpers/CloudAuthHelper'
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import {
   DESKTOP_RELAY_NONCE,
-  recordOpenOnCloudTraffic
+  recordOpenOnCloudTraffic,
 } from '@e2e/fixtures/helpers/openOnCloudTraffic'
 import { localSignedOutFixture as authTest } from '@e2e/fixtures/localSignedOutFixture'
 
@@ -15,8 +15,8 @@ const test = comfyPageFixture.extend<{ traffic: string[] }>({
     async ({ page }, use) => {
       await use(recordOpenOnCloudTraffic(page))
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 test.describe('Open on Cloud gate', { tag: ['@ui'] }, () => {
@@ -27,14 +27,14 @@ test.describe('Open on Cloud gate', { tag: ['@ui'] }, () => {
         (route) =>
           route.fulfill({
             headers: { 'access-control-allow-origin': '*' },
-            json: { open_on_cloud_enabled: false }
-          })
+            json: { open_on_cloud_enabled: false },
+          }),
       )
     })
 
     test('boots, loads and hovers the top menu without a Cloud button or handoff traffic when Cloud disables it', async ({
       comfyPage,
-      traffic
+      traffic,
     }) => {
       await comfyPage.workflow.loadWorkflow('openOnCloud/01-runnable-on-cloud')
       await comfyPage.page.getByTestId('top-menu-actionbars').hover()
@@ -47,39 +47,39 @@ test.describe('Open on Cloud gate', { tag: ['@ui'] }, () => {
   test('shows a disabled message and leaves a staged Desktop transfer unread', async ({
     page,
     request,
-    traffic
+    traffic,
   }) => {
     const comfyPage = new ComfyPage(page, request)
     await comfyPage.featureFlags.mergeServerFeatures({
-      open_on_cloud_enabled: false
+      open_on_cloud_enabled: false,
     })
 
     await comfyPage.goto({
-      url: `/?desktop_workflow=${DESKTOP_RELAY_NONCE}&user=e2e-relay-user`
+      url: `/?desktop_workflow=${DESKTOP_RELAY_NONCE}&user=e2e-relay-user`,
     })
 
     await expect(
       page.getByRole('status', {
-        name: 'Open on Comfy Cloud is currently unavailable for this editor.'
-      })
+        name: 'Open on Comfy Cloud is currently unavailable for this editor.',
+      }),
     ).toBeVisible()
     expect(traffic).toEqual([])
   })
 
   test.describe('invalid relay link when Cloud is disabled', () => {
     test.use({
-      initialUrl: '/?desktop_workflow=not-a-uuid&user=e2e-relay-user'
+      initialUrl: '/?desktop_workflow=not-a-uuid&user=e2e-relay-user',
     })
 
     test.beforeEach(async ({ page }) => {
       await new FeatureFlagHelper(page).mergeServerFeatures({
-        open_on_cloud_enabled: false
+        open_on_cloud_enabled: false,
       })
     })
 
     test('boots the editor without requesting a transfer', async ({
       comfyPage,
-      traffic
+      traffic,
     }) => {
       await comfyPage.waitForAppReady()
       expect(traffic).toEqual([])
@@ -89,21 +89,21 @@ test.describe('Open on Cloud gate', { tag: ['@ui'] }, () => {
   test('reads the staged transfer from a Desktop relay link while the gate is on, proving the gate-off check watches the right request', async ({
     page,
     request,
-    traffic
+    traffic,
   }) => {
     const comfyPage = new ComfyPage(page, request)
     await comfyPage.featureFlags.mergeServerFeatures({
-      open_on_cloud_enabled: true
+      open_on_cloud_enabled: true,
     })
 
     await comfyPage.goto({
-      url: `/?desktop_workflow=${DESKTOP_RELAY_NONCE}&user=e2e-relay-user`
+      url: `/?desktop_workflow=${DESKTOP_RELAY_NONCE}&user=e2e-relay-user`,
     })
 
     await expect
       .poll(() => traffic)
       .toContainEqual(
-        expect.stringContaining(`open-on-cloud/${DESKTOP_RELAY_NONCE}`)
+        expect.stringContaining(`open-on-cloud/${DESKTOP_RELAY_NONCE}`),
       )
   })
 
@@ -115,14 +115,14 @@ test.describe('Open on Cloud gate', { tag: ['@ui'] }, () => {
           expect(route.request().headers().authorization).toBeUndefined()
           return route.fulfill({
             headers: { 'access-control-allow-origin': '*' },
-            json: { open_on_cloud_enabled: true }
+            json: { open_on_cloud_enabled: true },
           })
-        }
+        },
       )
     })
 
     test('shows the Cloud button before sign-in when Cloud returns the existing flag', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await expect(comfyPage.page.getByTestId('cloud-button')).toBeVisible()
     })
@@ -143,9 +143,9 @@ for (const granted of [true, false]) {
             .headerValue('authorization')
           await route.fulfill({
             headers: { 'access-control-allow-origin': '*' },
-            json: { open_on_cloud_enabled: Boolean(authenticated) && granted }
+            json: { open_on_cloud_enabled: Boolean(authenticated) && granted },
           })
-        }
+        },
       )
       const served = page.waitForResponse(async (response) => {
         const url = new URL(response.url())
@@ -168,6 +168,6 @@ for (const granted of [true, false]) {
       } else {
         await expect(page.getByTestId('cloud-button')).toHaveCount(0)
       }
-    }
+    },
   )
 }

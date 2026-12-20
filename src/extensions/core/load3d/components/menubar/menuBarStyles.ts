@@ -10,7 +10,7 @@ export const formPanelClass =
 
 export const menuPanelClass = cn(
   menuContentClass,
-  'flex max-h-80 w-48 flex-col'
+  'flex max-h-80 w-48 flex-col',
 )
 
 export function actionClass(active: boolean) {

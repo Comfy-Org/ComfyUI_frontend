@@ -11,7 +11,7 @@ describe('materialTextures', () => {
 
     expect(materialTextures(material)).toEqual([
       ['map', map],
-      ['normalMap', normalMap]
+      ['normalMap', normalMap],
     ])
   })
 })
@@ -31,7 +31,7 @@ describe('setMaterialTexture', () => {
     Object.defineProperty(material, 'map', { value: null, writable: false })
 
     expect(() =>
-      setMaterialTexture(material, 'map', new THREE.Texture())
+      setMaterialTexture(material, 'map', new THREE.Texture()),
     ).toThrow(TypeError)
   })
 })

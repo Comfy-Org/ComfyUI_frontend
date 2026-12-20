@@ -61,8 +61,8 @@ function usd(cents: number) {
     numberOptions: {
       style: 'currency',
       currency: 'USD',
-      minimumFractionDigits: cents % 100 === 0 ? 0 : 2
-    }
+      minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+    },
   })
 }
 
@@ -77,22 +77,22 @@ function bannerCopy(shown: TopupCheckoutBanner) {
     case 'failed':
       return {
         title: failedTitle(shown.paymentAmountCents),
-        body: t(`${prefix}.failed.body`)
+        body: t(`${prefix}.failed.body`),
       }
     case 'creditsApplying':
       return {
         title: t(`${prefix}.creditsApplying.title`),
-        body: t(`${prefix}.creditsApplying.body`)
+        body: t(`${prefix}.creditsApplying.body`),
       }
     case 'processing':
       return {
         title: t(`${prefix}.processing.title`),
-        body: t(`${prefix}.processing.body`)
+        body: t(`${prefix}.processing.body`),
       }
   }
 }
 
 const copy = computed(() =>
-  banner ? bannerCopy(banner) : { title: '', body: '' }
+  banner ? bannerCopy(banner) : { title: '', body: '' },
 )
 </script>

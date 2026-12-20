@@ -23,12 +23,12 @@ vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: { rootGraph: undefined, isGraphReady: false }
+  app: { rootGraph: undefined, isGraphReady: false },
 }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true,
   isDesktop: false,
-  isNightly: false
+  isNightly: false,
 }))
 vi.mock(
   import('@/components/actionbar/ComfyRunButton/ComfyRunButton.vue'),
@@ -36,10 +36,10 @@ vi.mock(
     const { defineComponent } = await import('vue')
     return {
       default: defineComponent({
-        template: '<button type="button">Run</button>'
-      })
+        template: '<button type="button">Run</button>',
+      }),
     }
-  }
+  },
 )
 
 const STOPPED = 'dep-a1a1a1a1-0000-4000-8000-000000000001'
@@ -47,6 +47,7 @@ const BUDGET_MESSAGE = "This deployment's budget has been reached."
 
 const listing: WorkspaceDeploymentList = {
   builds_visible: true,
+  pick_required: false,
   items: [
     {
       deployment_id: 'dep-a2a2a2a2-0000-4000-8000-000000000002',
@@ -57,7 +58,7 @@ const listing: WorkspaceDeploymentList = {
       release_version: 2,
       status: 'ready',
       can_start: false,
-      created_at: '2026-10-01T00:00:00Z'
+      created_at: '2026-10-01T00:00:00Z',
     },
     {
       deployment_id: STOPPED,
@@ -68,9 +69,9 @@ const listing: WorkspaceDeploymentList = {
       release_version: 1,
       status: 'stopped',
       can_start: true,
-      created_at: '2026-09-20T00:00:00Z'
-    }
-  ]
+      created_at: '2026-09-20T00:00:00Z',
+    },
+  ],
 }
 
 const ownerBudget = {
@@ -78,7 +79,7 @@ const ownerBudget = {
   resets_at: '2027-01-15T12:00:00Z',
   set_by: 'user-owner',
   limit_credits: 1000,
-  spent_credits: 1250
+  spent_credits: 1250,
 }
 
 const ownerRefusal = new WorkspaceApiError(
@@ -97,11 +98,11 @@ const ownerRefusal = new WorkspaceApiError(
     error: {
       message: BUDGET_MESSAGE,
       type: 'PAYMENT_REQUIRED',
-      reason: 'budget_exceeded'
+      reason: 'budget_exceeded',
     },
     budget: ownerBudget,
-    blocking_budgets: [ownerBudget]
-  }
+    blocking_budgets: [ownerBudget],
+  },
 )
 
 function renderActionbar() {
@@ -116,9 +117,9 @@ function renderActionbar() {
       stubs: {
         QueueInlineProgress: true,
         FreeTierQuota: true,
-        PartnerNodesRunCaption: true
-      }
-    }
+        PartnerNodesRunCaption: true,
+      },
+    },
   })
   return userEvent.setup({ pointerEventsCheck: 0 })
 }
@@ -132,13 +133,13 @@ describe('ComfyActionbar, a Start refused by a budget', () => {
     i18n.global.locale.value = 'en'
     useSettingStore().settingValues = {
       'Comfy.UseNewMenu': 'Top',
-      'Comfy.DeploymentSwitcher.Seen': true
+      'Comfy.DeploymentSwitcher.Seen': true,
     }
     Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
     Object.assign(useFeatureFlags().flags, {
       deploymentStartEnabled: true,
       workspaceBudgetsHardCapsEnabled: true,
-      billingNewUxEnabled: true
+      billingNewUxEnabled: true,
     })
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue(listing)
   })
@@ -148,14 +149,14 @@ describe('ComfyActionbar, a Start refused by a budget', () => {
     vi.mocked(workspaceApi.startDeployment).mockReturnValue(
       new Promise((_resolve, reject) => {
         refuse = reject
-      })
+      }),
     )
     const user = renderActionbar()
     await user.click(await screen.findByTestId('deployment-switcher-trigger'))
     await user.click(
       await screen.findByRole('menuitemradio', {
-        name: 'Start Studio Build · staging'
-      })
+        name: 'Start Studio Build · staging',
+      }),
     )
 
     await user.keyboard('{Escape}')
@@ -164,14 +165,14 @@ describe('ComfyActionbar, a Start refused by a budget', () => {
 
     await waitFor(() =>
       expect(
-        shownBudgetRefusals().map((dialog) => dialog.contentProps.refusal)
+        shownBudgetRefusals().map((dialog) => dialog.contentProps.refusal),
       ).toEqual([
         expect.objectContaining({
           cap: 'deployment',
           spentCredits: 1250,
-          limitCredits: 1000
-        })
-      ])
+          limitCredits: 1000,
+        }),
+      ]),
     )
   })
 
@@ -180,15 +181,15 @@ describe('ComfyActionbar, a Start refused by a budget', () => {
     vi.mocked(workspaceApi.startDeployment).mockReturnValue(
       new Promise((_resolve, reject) => {
         refuse = reject
-      })
+      }),
     )
     const user = renderActionbar()
     const start = vi.spyOn(useDeploymentStartStore(), 'start')
     await user.click(await screen.findByTestId('deployment-switcher-trigger'))
     await user.click(
       await screen.findByRole('menuitemradio', {
-        name: 'Start Studio Build · staging'
-      })
+        name: 'Start Studio Build · staging',
+      }),
     )
 
     useTeamWorkspaceStore().resetForIdentityChange()
@@ -204,8 +205,8 @@ describe('ComfyActionbar, a Start refused by a budget', () => {
     await user.click(await screen.findByTestId('deployment-switcher-trigger'))
     await user.click(
       await screen.findByRole('menuitemradio', {
-        name: 'Start Studio Build · staging'
-      })
+        name: 'Start Studio Build · staging',
+      }),
     )
     await waitFor(() => expect(shownBudgetRefusals()).toHaveLength(1))
 

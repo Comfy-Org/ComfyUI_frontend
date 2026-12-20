@@ -3,16 +3,16 @@ import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ICurveWidget } from '@comfyorg/graph-model/widgets'
 import type {
   CurveInputSpec,
-  InputSpec as InputSpecV2
+  InputSpec as InputSpecV2,
 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 
 const DEFAULT_CURVE_DATA: CurveData = {
   points: [
     [0, 0],
-    [1, 1]
+    [1, 1],
   ],
-  interpolation: 'monotone_cubic'
+  interpolation: 'monotone_cubic',
 }
 
 export const useCurveWidget = (): ComfyWidgetConstructorV2 => {
@@ -27,7 +27,7 @@ export const useCurveWidget = (): ComfyWidgetConstructorV2 => {
       spec.name,
       defaultValue,
       () => {},
-      { hideInPanel: true }
+      { hideInPanel: true },
     )
 
     if (rawWidget.type !== 'curve') {
