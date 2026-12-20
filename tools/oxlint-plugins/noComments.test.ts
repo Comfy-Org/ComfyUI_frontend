@@ -1,8 +1,9 @@
 import path from 'node:path'
 
 import { RuleTester } from 'oxlint/plugins-dev'
-import { beforeAll, describe, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 
+import type { Rule } from './astTypes'
 import { noComments } from './noComments'
 import { publishedTypeScope } from './publishedTypes.ts'
 
@@ -304,4 +305,43 @@ const a = 1
       errors: [{ messageId: 'line' }],
     },
   ],
+})
+
+const reportsInAmbientBlockOutsidePublishedTypes: Rule = {
+  meta: noComments.meta,
+  create(context) {
+    const reported: unknown[] = []
+    const recordingContext: typeof context = Object.create(context, {
+      report: {
+        value: (descriptor: { messageId?: string }) =>
+          reported.push(descriptor.messageId),
+      },
+    })
+    const visitors = noComments.create!(recordingContext)
+    return {
+      Program(node) {
+        visitors.Program?.(node)
+        expect(reported).toEqual(['exportedJsdoc'])
+      },
+    }
+  },
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: 'ts' } },
+}).run('no-comments-ambient', reportsInAmbientBlockOutsidePublishedTypes, {
+  valid: [
+    {
+      name: 'JSDoc in an ambient block of a file outside the published types is reported',
+      filename: repoFile('src/utils/linkFixer.ts'),
+      code: `declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** Sends once, skipping the shared retry. */
+    __skipStatusRetry?: boolean
+  }
+}
+`,
+    },
+  ],
+  invalid: [],
 })
