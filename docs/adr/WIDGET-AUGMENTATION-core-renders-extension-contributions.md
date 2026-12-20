@@ -1,4 +1,4 @@
-# ADR-WIDGET-AUGMENTATION-0057: Core renders extension contributions
+# ADR-WIDGET-AUGMENTATION-core-renders-extension-contributions: Core renders extension contributions
 
 Date: 2026-11-14
 
@@ -25,14 +25,14 @@ multiline widget, leaving its neighboring notes field alone.
 
 Registration supplies behavior without handing the extension an input element.
 
-![Core resolves and renders targeted contributions](./WIDGET-AUGMENTATION-0057-core-renders-extension-contributions/registration.svg)
+![Core resolves and renders targeted contributions](./WIDGET-AUGMENTATION-core-renders-extension-contributions/registration.svg)
 
 An accepted suggestion or transformation goes through core's guarded native
 editing operation, then the input's existing value pipeline. There is no second
 widget-value writer. The node editor and expanded editor share contributions,
 not selection or browser undo history. Refusing an edit leaves the value intact.
 
-![Guarded insertion rejoins the existing widget update path](./WIDGET-AUGMENTATION-0057-core-renders-extension-contributions/editing.svg)
+![Guarded insertion rejoins the existing widget update path](./WIDGET-AUGMENTATION-core-renders-extension-contributions/editing.svg)
 
 ## Migration stories
 
