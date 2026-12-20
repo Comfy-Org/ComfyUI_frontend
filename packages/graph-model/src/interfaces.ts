@@ -4,13 +4,13 @@ import type {
   SizeTuple as Size,
   ReadOnlyRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
+
+import type { LinkDirection, RenderShape } from './globalEnums'
 import type { GroupId } from './groupId'
 import type { LinkId } from './linkId'
 import type { NodeId } from './nodeId'
 import type { RerouteId } from './rerouteId'
 import type { SlotIndex } from './slotId'
-
-import type { LinkDirection, RenderShape } from './globalEnums'
 
 export type Dictionary<T> = { [key: string]: T }
 

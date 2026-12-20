@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+
 import {
   applyOps,
   mint,
@@ -9,6 +10,17 @@ import {
   WIDGET_FORM_KEY,
 } from '@comfyorg/comfy-multi-player'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -25,29 +37,20 @@ import {
   LGraphNode,
   LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
-import type { ISerializedNode } from '@comfyorg/graph-model/serialisation'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { emitGraphRestored } from '@/scripts/graphRestore'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
-import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { emitGraphRestored } from '@/scripts/graphRestore'
 import { useLitegraphService } from '@/services/litegraphService'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { createUuidv4 } from '@/utils/uuid'
 
+import { followedDoc } from './__fixtures__/followedDoc'
+import { readDocPromotedWidgets } from './agentSubgraphDefinitions'
 import {
   PROMOTED_WRITE_CATCH_UP_DEADLINE_MS,
   PROMOTED_WRITE_RETRY_MS,
@@ -60,8 +63,6 @@ import type {
   DocOpMinterDeps,
 } from './docOpMinter'
 import type { GraphOperation } from './graphOperations'
-import { readDocPromotedWidgets } from './agentSubgraphDefinitions'
-import { followedDoc } from './__fixtures__/followedDoc'
 import {
   LiveGraphApplier,
   readDocSlotNames,

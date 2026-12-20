@@ -21,14 +21,13 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import {
   useResizeObserver,
   usePreferredReducedMotion,
   useTimeoutFn,
 } from '@vueuse/core'
 import { nextTick, ref, useTemplateRef } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const SETTLE_FALLBACK_MS = 300
 

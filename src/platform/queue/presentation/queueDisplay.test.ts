@@ -1,7 +1,8 @@
+import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import type {
   JobState,
   BuildJobDisplayCtx,
@@ -12,7 +13,6 @@ import {
   jobStateFromTask,
   withDeploymentBuildName,
 } from '@/platform/queue/presentation/queueDisplay'
-import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 
 type QueueDisplayTask = Parameters<typeof buildJobDisplay>[0]
 type PreviewOutput = NonNullable<QueueDisplayTask['previewOutput']>

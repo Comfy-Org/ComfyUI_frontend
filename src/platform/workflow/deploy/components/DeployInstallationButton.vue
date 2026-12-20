@@ -31,6 +31,7 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import { useTelemetry } from '@comfyorg/telemetry'
+
 import { createJourneyId } from '@/platform/billing/utils/checkoutJourney'
 import { useInstallationDeploy } from '@/platform/workflow/deploy/composables/useInstallationDeploy'
 import { platformLinkRel } from '@/platform/workspace/utils/platformLink'

@@ -1,11 +1,9 @@
-import type { Locator, TestInfo } from '@playwright/test'
-import { mergeTests } from '@playwright/test'
-
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
-
-import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import type { Locator, TestInfo } from '@playwright/test'
+import { mergeTests } from '@playwright/test'
 
 const NODE_TYPE = 'DevToolsNodeWithUnresolvedDuplicateWidgets'
 

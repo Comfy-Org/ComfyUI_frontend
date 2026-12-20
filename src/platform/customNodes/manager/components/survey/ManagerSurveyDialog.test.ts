@@ -1,11 +1,11 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { computed, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import en from '@/locales/en/main.json'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))

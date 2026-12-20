@@ -1,14 +1,13 @@
-import type { ISerializedGraph } from '@/lib/litegraph/src/litegraph'
 import type { SystemStats } from '@comfyorg/api-client/types'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
+import type { ISerializedGraph } from '@/lib/litegraph/src/litegraph'
 import {
   sanitizeArgv,
   sanitizeDiagnosticText,
   sanitizeSecrets,
 } from '@/platform/telemetry/redact'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { fence, truncate } from './diagnosticReportFormat'
 

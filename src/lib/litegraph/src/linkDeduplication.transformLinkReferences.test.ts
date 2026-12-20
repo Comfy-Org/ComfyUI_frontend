@@ -1,12 +1,11 @@
-import { describe, expect, it } from 'vitest'
-
 import { toLinkId } from '@comfyorg/graph-model/linkId'
-
-import { normalizeConfiguredTopology } from './linkDeduplication'
 import type {
   ExportedSubgraph,
   SerializableGraph,
 } from '@comfyorg/graph-model/serialisation'
+import { describe, expect, it } from 'vitest'
+
+import { normalizeConfiguredTopology } from './linkDeduplication'
 
 /**
  * Parametrized coverage for the id-rewrite that `normalizeConfiguredTopology`

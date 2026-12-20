@@ -1,4 +1,5 @@
 import type { CanvasColor, ISlotType } from '@comfyorg/graph-model/interfaces'
+
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 
 /**

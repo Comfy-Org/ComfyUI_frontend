@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { ComfyApi } from './ComfyApi'
-import type { ComfyApiPorts } from './ComfyApi'
 import { anonymousApiAuthProvider } from './apiAuthProvider'
 import type { AuthTokenRequest } from './apiAuthProvider'
+import { ComfyApi } from './ComfyApi'
+import type { ComfyApiPorts } from './ComfyApi'
 import { provideWebSessionRequests } from './webSessionFetch'
 import type { WebSessionRequests } from './webSessionFetch'
 

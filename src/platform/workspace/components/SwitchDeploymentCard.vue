@@ -115,6 +115,12 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import Select from '@comfyorg/design-system/select/Select'
+import SelectContent from '@comfyorg/design-system/select/SelectContent'
+import SelectItem from '@comfyorg/design-system/select/SelectItem'
+import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
 import { cn } from '@comfyorg/tailwind-utils'
 import { createReusableTemplate } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
@@ -122,21 +128,16 @@ import type { AcceptableValue } from 'reka-ui'
 import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
-import Select from '@comfyorg/design-system/select/Select'
-import SelectContent from '@comfyorg/design-system/select/SelectContent'
-import SelectItem from '@comfyorg/design-system/select/SelectItem'
-import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
 import { useToast } from '@/components/ui/toast/toastStore'
 import DeploymentDialogFrame from '@/platform/workspace/components/DeploymentDialogFrame.vue'
 import DeploymentDocsLink from '@/platform/workspace/components/DeploymentDocsLink.vue'
 import MissingItemsTable from '@/platform/workspace/components/MissingItemsTable.vue'
 import { useDeploymentLabels } from '@/platform/workspace/composables/useDeploymentLabels'
+import { useDeploymentSwitchGuard } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
+import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { customDeploymentCreateUrl } from '@/platform/workspace/customDeploymentPitch'
 import type { MissingItemsRow } from '@/platform/workspace/customDeploymentPitch'
-import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
-import { useDeploymentSwitchGuard } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
+import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import {
   NEW_DEPLOYMENT_FOR_WORKFLOW,
   openPlatformFrameOnClick,
@@ -146,10 +147,9 @@ import {
   DEPLOYMENT_SWITCH_CANCELED,
   useDeploymentPickStore,
 } from '@/platform/workspace/stores/deploymentPickStore'
-import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
+import { platformLinkRel } from '@/platform/workspace/utils/platformLink'
 import { canSwitchTo } from '@/platform/workspace/workflowDeploymentOffer'
 import type { DeploymentChoice } from '@/platform/workspace/workflowDeploymentOffer'
-import { platformLinkRel } from '@/platform/workspace/utils/platformLink'
 
 const { choices, missing } = defineProps<{
   choices: readonly DeploymentChoice[]

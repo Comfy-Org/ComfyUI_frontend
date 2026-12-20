@@ -1,5 +1,3 @@
-import type { AutocompleteOptions } from '@clack/prompts'
-import { confirm } from '@clack/prompts'
 import type { SpawnSyncReturns } from 'node:child_process'
 import {
   existsSync,
@@ -13,6 +11,9 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
+
+import type { AutocompleteOptions } from '@clack/prompts'
+import { confirm } from '@clack/prompts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { runAgentRefactor } from '../agent/refactor'

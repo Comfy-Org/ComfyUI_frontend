@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
-
 import {
   COMBO_NODE_ID,
   hostMintWidgetFormsTest as test,
   PREVIEW_NODE_ID,
 } from '@e2e/tests/agent/agentHostMintWidgetFormsFixture'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Agent host-minted widget forms',

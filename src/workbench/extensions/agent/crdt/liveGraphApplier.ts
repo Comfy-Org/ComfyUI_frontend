@@ -5,10 +5,46 @@ import {
   readStamps,
   WIDGET_FORM_KEY,
 } from '@comfyorg/comfy-multi-player'
+import type { INodeFlags } from '@comfyorg/graph-model/interfaces'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import { parseLinkId, toLinkId } from '@comfyorg/graph-model/linkId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { toNodeId, UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
+import type {
+  ExportedSubgraph,
+  ISerializableNodeInput,
+  ISerializableNodeOutput,
+  ISerializedGroup,
+  ISerializedNode,
+} from '@comfyorg/graph-model/serialisation'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { isWidgetValue } from '@comfyorg/graph-model/widgets'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { zComfyNode, zGroup } from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyInputsSpec } from '@comfyorg/object-info-parser'
+import {
+  zDynamicComboOption,
+  zDynamicComboSpecV2,
+} from '@comfyorg/object-info-parser'
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import type {
+  Bounds as PlacementRect,
+  ReadOnlyRect,
+  Rect,
+} from '@comfyorg/shared-frontend-utils/geometry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { isEqual, isPlainObject, omit } from 'es-toolkit'
 import * as Y from 'yjs'
 import { z } from 'zod'
 
+import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
+import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
+import {
+  liveOutputSlot,
+  resolveLiveInputSlot,
+} from '@/core/graph/widgets/documentSlots'
 import {
   applyRemoteDynamicGroupRowCount,
   dynamicGroupRowAllocationBound,
@@ -16,25 +52,13 @@ import {
   reachesDynamicGroupRowCount,
   reportRemoteDynamicGroupRowMismatch,
 } from '@/core/graph/widgets/dynamicGroupDiagnostics'
-import {
-  liveOutputSlot,
-  resolveLiveInputSlot,
-} from '@/core/graph/widgets/documentSlots'
-import type { INodeFlags } from '@comfyorg/graph-model/interfaces'
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
 import { isValueControlWidget } from '@/core/graph/widgets/valueControl'
 import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
-import { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
-import {
-  nodeDefinition,
-  prepareNodeConstruction,
-} from '@/lib/litegraph/src/nodeConstruction'
-import type { NodeConstructionResult } from '@/lib/litegraph/src/nodeConstruction'
 import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
+import { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import { detachSerializedLinks } from '@/lib/litegraph/src/linkDeduplication'
 import {
   LGraphGroup,
@@ -43,32 +67,13 @@ import {
 } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, LLink } from '@/lib/litegraph/src/litegraph'
 import { containsCenter } from '@/lib/litegraph/src/measure'
-import { topologicalSortSubgraphs } from '@/lib/litegraph/src/subgraph/subgraphDeduplication'
-import type {
-  ExportedSubgraph,
-  ISerializableNodeInput,
-  ISerializableNodeOutput,
-  ISerializedGroup,
-  ISerializedNode,
-} from '@comfyorg/graph-model/serialisation'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { isWidgetValue } from '@comfyorg/graph-model/widgets'
-import type { ComfyInputsSpec } from '@comfyorg/object-info-parser'
 import {
-  zDynamicComboOption,
-  zDynamicComboSpecV2,
-} from '@comfyorg/object-info-parser'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
-import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { zComfyNode, zGroup } from '@comfyorg/graph-model/workflowSchema'
+  nodeDefinition,
+  prepareNodeConstruction,
+} from '@/lib/litegraph/src/nodeConstruction'
+import type { NodeConstructionResult } from '@/lib/litegraph/src/nodeConstruction'
+import { topologicalSortSubgraphs } from '@/lib/litegraph/src/subgraph/subgraphDeduplication'
 import { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
-import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
-import type { LinkId } from '@comfyorg/graph-model/linkId'
-import { parseLinkId, toLinkId } from '@comfyorg/graph-model/linkId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { toNodeId, UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 import { withLiveAgentTurnWrites } from './agentRemoteProvenance'
 import {
@@ -86,11 +91,6 @@ import type {
   InteriorLink,
   InteriorSlotNames,
 } from './agentSubgraphDefinitions'
-import type {
-  Bounds as PlacementRect,
-  ReadOnlyRect,
-  Rect,
-} from '@comfyorg/shared-frontend-utils/geometry'
 import {
   MAX_SEPARATED_BATCH,
   placementOffset,
@@ -133,6 +133,12 @@ export interface FrameChanges {
 
   /** Interior link keys each definition's document `links` map gained. */
   interiorLinkAdds?: ReadonlyMap<string, ReadonlySet<string>>
+
+  /** Interior link keys to drop from the canvas unless the document holds them on the same nodes. */
+  interiorLinkDeletes?: ReadonlyMap<string, ReadonlySet<string>>
+
+  /** Live interior node ids to drop when no document node is paired to them. */
+  interiorUnpairedDeletes?: ReadonlyMap<string, ReadonlySet<string>>
 
   /** Root group ids that `meta.groups` gained or lost. */
   groups?: ReadonlySet<string>
@@ -1348,6 +1354,18 @@ export class LiveGraphApplier {
         const created: NodeId[] = []
         const touchedNodes = new Set<string>()
         this.applyInteriorDeletes(graph, doc, changes.interiorDeletes, context)
+        this.applyInteriorLinkDeletes(
+          graph,
+          doc,
+          changes.interiorLinkDeletes,
+          context,
+        )
+        this.applyInteriorUnpairedDeletes(
+          graph,
+          doc,
+          changes.interiorUnpairedDeletes,
+          context,
+        )
         this.registerDefinitions(graph, doc)
 
         for (const [id, change] of changes.nodes) {
@@ -2084,7 +2102,88 @@ export class LiveGraphApplier {
       for (const nodeId of nodeIds) {
         if (kept?.has(nodeId)) continue
         const live = this.takeInteriorNode(subgraph, definitionId, nodeId)
-        if (live) this.try(context, () => subgraph?.remove(live))
+        if (live)
+          this.try(context, () => subgraph?.remove(live, { force: true }))
+      }
+    }
+  }
+
+  private applyInteriorLinkDeletes(
+    graph: LGraph,
+    doc: Y.Doc,
+    deletes: FrameChanges['interiorLinkDeletes'],
+    context: RemoteApplyContext,
+  ): void {
+    if (!deletes || deletes.size === 0) return
+    const docLinks = readSubgraphInteriorLinks(doc)
+    const slotNames = readSubgraphInteriorSlotNames(doc)
+    for (const [definitionId, linkKeys] of deletes) {
+      const subgraph = graph.rootGraph.subgraphs.get(definitionId)
+      if (!subgraph) continue
+      const kept = docLinks.get(definitionId)
+      const names = slotNames.get(definitionId)
+      for (const key of linkKeys) {
+        const linkId = parseLinkId(key)
+        const live =
+          linkId === undefined ? undefined : subgraph.links.get(linkId)
+        if (
+          !live ||
+          this.joinsDocLink(subgraph, definitionId, live, kept?.get(key), names)
+        )
+          continue
+        this.try(context, () => subgraph.removeLink(live.id))
+      }
+    }
+  }
+
+  /** Whether `live` joins the same nodes and slots as document `link`. */
+  private joinsDocLink(
+    subgraph: LGraph,
+    definitionId: string,
+    live: LLink,
+    link: InteriorLink | undefined,
+    slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined,
+  ): boolean {
+    if (!link || isInteriorIoEndpoint(link)) return false
+    const origin = this.liveInteriorNode(subgraph, definitionId, link.origin)
+    const target = this.liveInteriorNode(subgraph, definitionId, link.target)
+    if (!origin || !target) return false
+    return (
+      live.origin_id === origin.id &&
+      live.target_id === target.id &&
+      live.origin_slot ===
+        liveOutputSlot(
+          origin,
+          slotNames?.get(link.origin)?.outputs,
+          link.originSlot,
+        ) &&
+      live.target_slot ===
+        resolveLiveInputSlot(
+          target,
+          slotNames?.get(link.target)?.inputs,
+          link.targetSlot,
+        )
+    )
+  }
+
+  private applyInteriorUnpairedDeletes(
+    graph: LGraph,
+    doc: Y.Doc,
+    deletes: FrameChanges['interiorUnpairedDeletes'],
+    context: RemoteApplyContext,
+  ): void {
+    if (!deletes || deletes.size === 0) return
+    const docTypes = readSubgraphInteriorTypes(doc)
+    for (const [definitionId, liveIds] of deletes) {
+      const subgraph = graph.rootGraph.subgraphs.get(definitionId)
+      if (!subgraph) continue
+      const types = docTypes.get(definitionId)
+      for (const liveId of liveIds) {
+        if (this.docInteriorId(definitionId, liveId, types) !== undefined)
+          continue
+        const live = subgraph.getNodeById(toNodeId(liveId))
+        if (live)
+          this.try(context, () => subgraph.remove(live, { force: true }))
       }
     }
   }

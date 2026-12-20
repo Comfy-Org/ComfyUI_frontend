@@ -2,6 +2,8 @@ import type {
   ComfyApiWorkflow,
   ComfyWorkflowJSON,
 } from '@comfyorg/graph-model/workflowSchema'
+
+import { withLegacyCommentFallback } from '@/scripts/metadata/legacyComment'
 import { ComfyMetadataTags } from '@/types/metadataTypes'
 import type {
   ComfyMetadata,
@@ -11,7 +13,6 @@ import type {
   VInt,
 } from '@/types/metadataTypes'
 import { readFileAsArrayBuffer } from '@/utils/fileUtil'
-import { withLegacyCommentFallback } from '@/scripts/metadata/legacyComment'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 
 const WEBM_SIGNATURE = [0x1a, 0x45, 0xdf, 0xa3]

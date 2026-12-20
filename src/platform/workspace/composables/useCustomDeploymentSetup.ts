@@ -3,13 +3,13 @@ import { computed } from 'vue'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
 import { useMissingNodeDeploymentOffer } from '@/platform/workspace/composables/useMissingNodeDeploymentOffer'
-import { openWorkflowNeedsDeploymentDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 import { nodesNeedingDeployment } from '@/platform/workspace/missingForDeployment'
-import { viewedMissingNodeTypes } from '@/platform/workspace/viewedMissingNodeTypes'
+import { openWorkflowNeedsDeploymentDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useCustomDeploymentOfferStore } from '@/platform/workspace/stores/customDeploymentOfferStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { viewedMissingNodeTypes } from '@/platform/workspace/viewedMissingNodeTypes'
 
 function hasPackId(nodeType: MissingNodeType): boolean {
   return typeof nodeType !== 'string' && Boolean(nodeType.cnrId)

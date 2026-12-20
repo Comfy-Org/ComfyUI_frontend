@@ -4,6 +4,7 @@ import { defineStore } from 'pinia'
 import { ref, shallowReactive, watch } from 'vue'
 
 import { getModelFileKey } from '@/platform/workflow/core/utils/modelRequirements'
+import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
 import {
   dispatchModelDownload,
   downloadModel,
@@ -12,7 +13,6 @@ import {
 import type { ModelWithUrl } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
-import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
 
 export type MissingModelDownloadState =
   | { status: 'idle' }

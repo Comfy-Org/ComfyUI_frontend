@@ -96,12 +96,11 @@
 </template>
 
 <script setup lang="ts">
+import MenuRadioItem from '@comfyorg/design-system/menu/MenuRadioItem'
+import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useResizeObserver } from '@vueuse/core'
 import { computed, onMounted, onUpdated, ref, useId, useTemplateRef } from 'vue'
-
-import MenuRadioItem from '@comfyorg/design-system/menu/MenuRadioItem'
-import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
 import { useI18n } from 'vue-i18n'
 
 import DeploymentStatusIcon from '@/platform/workspace/components/DeploymentStatusIcon.vue'

@@ -1,10 +1,9 @@
-import { datadogRum } from '@datadog/browser-rum'
-import { describe, expect, it, vi } from 'vitest'
-
 import {
   COMFY_RUM_APPLICATION,
   COMFY_RUM_SESSION_PERSISTENCE,
 } from '@comfyorg/shared-frontend-utils/telemetry'
+import { datadogRum } from '@datadog/browser-rum'
+import { describe, expect, it, vi } from 'vitest'
 
 describe('RUM session persistence with site data blocked', () => {
   it('still starts a session through the in-memory fallback', () => {

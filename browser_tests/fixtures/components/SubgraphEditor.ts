@@ -1,15 +1,14 @@
-import type { Locator } from '@playwright/test'
-
-import { comfyExpect as expect } from '@e2e/fixtures/utils/customMatchers'
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 import type { ComfyMenu } from '@e2e/fixtures/components/ComfyMenu'
 import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
-import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { comfyExpect as expect } from '@e2e/fixtures/utils/customMatchers'
 import { dragByIndex } from '@e2e/fixtures/utils/dragAndDrop'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
+import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { Locator } from '@playwright/test'
 
 type ComfyPageHost = ComfyPageCore & {
   readonly selectionToolbox: Locator
