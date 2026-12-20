@@ -19,7 +19,7 @@ import { resolveNodeDefSlotText, resolveNodeDefText } from '@/i18n'
 import {
   LiteGraph,
   isOverNodeInput,
-  isOverNodeOutput
+  isOverNodeOutput,
 } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useApp } from '@/scripts/appInstance'
@@ -39,7 +39,7 @@ const { start: startIdle, stop: stopIdle } = useTimeoutFn(
     touchOrigin
       ? appTooltipProviderDefaults.delayDuration
       : settingStore.get('LiteGraph.Node.TooltipDelay'),
-  { immediate: false }
+  { immediate: false },
 )
 
 function hideTooltip() {
@@ -87,7 +87,7 @@ function onIdle() {
     canvas.graph_mouse[1] < node.pos[1]
   ) {
     return showTooltip(
-      resolveNodeDefText('description', nodeType, nodeDef?.description)
+      resolveNodeDefText('description', nodeType, nodeDef?.description),
     )
   }
 
@@ -97,7 +97,7 @@ function onIdle() {
     node,
     canvas.graph_mouse[0],
     canvas.graph_mouse[1],
-    [0, 0]
+    [0, 0],
   )
   if (inputSlot !== -1) {
     const inputName = node.inputs[inputSlot].name
@@ -106,8 +106,8 @@ function onIdle() {
         'tooltip',
         nodeType,
         inputName,
-        nodeDef?.inputs[inputName]?.tooltip
-      )
+        nodeDef?.inputs[inputName]?.tooltip,
+      ),
     )
   }
 
@@ -115,7 +115,7 @@ function onIdle() {
     node,
     canvas.graph_mouse[0],
     canvas.graph_mouse[1],
-    [0, 0]
+    [0, 0],
   )
   if (outputSlot !== -1) {
     return showTooltip(
@@ -123,8 +123,8 @@ function onIdle() {
         'tooltip',
         nodeType,
         outputSlot,
-        nodeDef?.outputs[outputSlot]?.tooltip
-      )
+        nodeDef?.outputs[outputSlot]?.tooltip,
+      ),
     )
   }
 
@@ -134,7 +134,7 @@ function onIdle() {
       'tooltip',
       nodeType,
       widget.name,
-      nodeDef?.inputs[widget.name]?.tooltip
+      nodeDef?.inputs[widget.name]?.tooltip,
     )
     return showTooltip(widget.tooltip ?? translatedTooltip)
   }
@@ -177,10 +177,10 @@ useEventListener(
   (event) => {
     if (event.pointerType === 'touch') hideTooltip()
   },
-  { capture: true }
+  { capture: true },
 )
 useEventListener(window, ['click', 'wheel'], hideTooltip, {
-  capture: true
+  capture: true,
 })
 </script>
 

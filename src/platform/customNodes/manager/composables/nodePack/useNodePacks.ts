@@ -6,7 +6,7 @@ import type { UseNodePacksOptions } from '@/platform/customNodes/manager/types/c
 
 export const useNodePacks = (
   packsIds: string[] | Ref<string[]>,
-  options: UseNodePacksOptions = {}
+  options: UseNodePacksOptions = {},
 ) => {
   const { immediate = false } = options
   const { getPacksByIds } = useComfyRegistryStore()
@@ -18,9 +18,9 @@ export const useNodePacks = (
     isLoading,
     error,
     execute,
-    state: nodePacks
+    state: nodePacks,
   } = useAsyncState(fetchPacks, [], {
-    immediate
+    immediate,
   })
 
   const cleanup = () => {
@@ -35,6 +35,6 @@ export const useNodePacks = (
     isReady,
     nodePacks,
     startFetch: execute,
-    cleanup
+    cleanup,
   }
 }

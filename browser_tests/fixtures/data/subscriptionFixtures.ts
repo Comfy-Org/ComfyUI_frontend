@@ -6,7 +6,7 @@ export type BalanceResponse =
   operations['GetCustomerBalance']['responses']['200']['content']['application/json']
 
 export function createSubscriptionStatus(
-  overrides: Partial<BillingStatusResponse> = {}
+  overrides: Partial<BillingStatusResponse> = {},
 ): BillingStatusResponse {
   return {
     is_active: false,
@@ -19,12 +19,12 @@ export function createSubscriptionStatus(
     team_credit_stop: null,
     scheduled_change: null,
     next_charge: null,
-    ...overrides
+    ...overrides,
   }
 }
 
 export function createBalance(
-  overrides: Partial<BalanceResponse> = {}
+  overrides: Partial<BalanceResponse> = {},
 ): BalanceResponse {
   return {
     amount_micros: 0,
@@ -33,16 +33,16 @@ export function createBalance(
     pending_charges_micros: 0,
     effective_balance_micros: 0,
     currency: 'USD',
-    ...overrides
+    ...overrides,
   }
 }
 
 export const UNSUBSCRIBED: BillingStatusResponse = createSubscriptionStatus({
   is_active: false,
-  subscription_tier: 'FREE'
+  subscription_tier: 'FREE',
 })
 
 export const ZERO_BALANCE: BalanceResponse = createBalance({
   amount_micros: 0,
-  effective_balance_micros: 0
+  effective_balance_micros: 0,
 })

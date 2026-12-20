@@ -7,7 +7,7 @@ export interface PerfSpan {
 
 const NOOP_PERF_SPAN: PerfSpan = {
   startMs: 0,
-  stop: () => 0
+  stop: () => 0,
 }
 
 export function perfMark(name: string): PerfSpan {
@@ -32,7 +32,7 @@ export function perfMark(name: string): PerfSpan {
           durationMs = 0
           return 0
         }
-      }
+      },
     }
   } catch {
     return NOOP_PERF_SPAN
@@ -63,7 +63,7 @@ function _measure(
   name: string,
   startName: string,
   endName: string,
-  fallbackStart: number
+  fallbackStart: number,
 ): number {
   try {
     return performance.measure(name, startName, endName).duration
@@ -78,7 +78,7 @@ function _emitToSentry(name: string, durationMs: number): void {
       category: 'perf',
       message: name,
       level: 'info',
-      data: { duration_ms: durationMs }
+      data: { duration_ms: durationMs },
     })
   } catch {
     return

@@ -10,7 +10,7 @@ export function resolveSetupApiUrl(env: E2EEnvironment = process.env): string {
 }
 
 export function resolveLocalSetupApiUrl(
-  env: E2EEnvironment = process.env
+  env: E2EEnvironment = process.env,
 ): string | undefined {
   const setupApiUrl = resolveSetupApiUrl(env)
   return localHostname.test(new URL(setupApiUrl).hostname)

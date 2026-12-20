@@ -9,7 +9,7 @@ function entryAutoTopUpOf(activation: AutoTopUpActivation): EntryAutoTopUp {
     targetCredits: activation.target_credits,
     ...(activation.monthly_budget_cents === null
       ? {}
-      : { monthlyBudgetCents: activation.monthly_budget_cents })
+      : { monthlyBudgetCents: activation.monthly_budget_cents }),
   }
 }
 
@@ -17,7 +17,7 @@ export function billingWebTopupUrl(
   amountCents: number,
   autoTopUp: AutoTopUpActivation | undefined,
   workspaceId: string | undefined,
-  purchaseId: string
+  purchaseId: string,
 ): string | undefined {
   const route = hostedBillingRoute('billing_web', 'top-up', {
     amountCents,
@@ -25,7 +25,7 @@ export function billingWebTopupUrl(
     ...(workspaceId === undefined ? {} : { workspaceId }),
     ...(autoTopUp === undefined
       ? {}
-      : { autoTopUp: entryAutoTopUpOf(autoTopUp) })
+      : { autoTopUp: entryAutoTopUpOf(autoTopUp) }),
   })
   return route.kind === 'billing_web' ? route.url.href : undefined
 }

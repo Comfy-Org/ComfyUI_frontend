@@ -10,13 +10,13 @@ export const useOverflowObserver = (
     useMutationObserver?: boolean
     useResizeObserver?: boolean
     onCheck?: (isOverflowing: boolean) => void
-  }
+  },
 ) => {
   options = {
     debounceTime: 25,
     useMutationObserver: true,
     useResizeObserver: true,
-    ...options
+    ...options,
   }
 
   const isOverflowing = ref(false)
@@ -39,8 +39,8 @@ export const useOverflowObserver = (
     disposeFns.push(
       useMutationObserver(element, checkOverflow, {
         subtree: true,
-        childList: true
-      }).stop
+        childList: true,
+      }).stop,
     )
   }
   if (options.useResizeObserver) {
@@ -54,6 +54,6 @@ export const useOverflowObserver = (
     dispose: () => {
       disposed.value = true
       disposeFns.forEach((fn) => fn())
-    }
+    },
   }
 }

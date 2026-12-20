@@ -17,7 +17,7 @@ const Harness = defineComponent({
       <RadioGroupItem value="first" aria-label="First" />
       <RadioGroupItem value="second" aria-label="Second" />
     </RadioGroup>
-  `
+  `,
 })
 
 describe('RadioGroup', () => {

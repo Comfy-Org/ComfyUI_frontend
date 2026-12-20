@@ -3,7 +3,7 @@ import type { SessionTokenResult } from '@comfyorg/account-core/sessionTokenMint
 import { SessionTokenError } from '@comfyorg/account-core/sessionTokenMint'
 import type {
   WebSession,
-  WebSessionErrorCode
+  WebSessionErrorCode,
 } from '@comfyorg/account-core/webSession'
 import { classifyWebSessionFailure } from '@comfyorg/account-core/webSession'
 
@@ -28,7 +28,7 @@ export interface WebSessionRequestScope {
 
 export interface WebSessionFetchPorts {
   readonly refresh: (
-    scope: WebSessionRequestScope
+    scope: WebSessionRequestScope,
   ) => Promise<WebSessionRequestScope | undefined>
   readonly workspaceDenied: (workspaceId: string) => void
   readonly ssoRequired: (scope: WebSessionRequestScope) => void
@@ -37,7 +37,7 @@ export interface WebSessionFetchPorts {
 }
 
 async function refusalCode(
-  response: Response
+  response: Response,
 ): Promise<WebSessionErrorCode | undefined> {
   if (response.status !== 403) return undefined
   const body: unknown = await response
@@ -51,7 +51,7 @@ export async function fetchOnWebSession(
   url: string,
   init: RequestInit,
   scope: WebSessionRequestScope,
-  ports: WebSessionFetchPorts
+  ports: WebSessionFetchPorts,
 ): Promise<Response> {
   const send = async (current: WebSessionRequestScope) => {
     const { headers, credentials } = await ports.authorize(
@@ -59,8 +59,8 @@ export async function fetchOnWebSession(
       {
         target: 'ingest',
         method: init.method ?? 'GET',
-        workspaceId: current.workspaceId
-      }
+        workspaceId: current.workspaceId,
+      },
     )
     const merged = new Headers(init.headers)
     for (const [name, value] of Object.entries(headers)) merged.set(name, value)
@@ -70,7 +70,7 @@ export async function fetchOnWebSession(
       credentials:
         new URL(url, location.href).origin === location.origin
           ? 'same-origin'
-          : credentials
+          : credentials,
     })
   }
 
@@ -111,27 +111,27 @@ export interface WebSessionRequests {
   readonly send: (
     url: string,
     init: RequestInit,
-    scope: WebSessionRequestScope
+    scope: WebSessionRequestScope,
   ) => Promise<Response>
   readonly ingestHeaders: (
     scope: WebSessionRequestScope,
-    method: string
+    method: string,
   ) => Promise<Readonly<Record<string, string>>>
   readonly workspaceToken: (
-    scope: WebSessionRequestScope
+    scope: WebSessionRequestScope,
   ) => Promise<SessionTokenResult>
   readonly remintWorkspaceToken: (
-    scope: WebSessionRequestScope
+    scope: WebSessionRequestScope,
   ) => Promise<SessionTokenResult>
   readonly authorizeResource: (
-    scope: WebSessionRequestScope
+    scope: WebSessionRequestScope,
   ) => Promise<Readonly<Record<string, string>>>
 }
 
 let provided: WebSessionRequests | undefined
 
 export function provideWebSessionRequests(
-  requests: WebSessionRequests
+  requests: WebSessionRequests,
 ): () => void {
   provided = requests
   return () => {
@@ -149,7 +149,7 @@ export async function signedInOnWebSession(): Promise<boolean> {
 
 export type WebSessionSend = (
   url: string,
-  init: RequestInit
+  init: RequestInit,
 ) => Promise<Response>
 
 export async function webSessionSend(): Promise<WebSessionSend | undefined> {

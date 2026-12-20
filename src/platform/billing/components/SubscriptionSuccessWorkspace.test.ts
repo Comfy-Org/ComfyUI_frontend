@@ -24,18 +24,18 @@ vi.mock<unknown>(
         'occupiedSeats',
         'source',
         'submitLabel',
-        'placeholder'
+        'placeholder',
       ],
       emits: ['submitted'],
       setup(
         _: unknown,
         {
           emit,
-          expose
+          expose,
         }: {
           emit: (event: string, emails: string[]) => void
           expose: (exposed: Record<string, unknown>) => void
-        }
+        },
       ) {
         mockInviteSubmit.mockImplementation(async () => {
           emit('submitted', ['a@b.com'])
@@ -43,14 +43,14 @@ vi.mock<unknown>(
         expose({ canSubmit: true, loading: false, submit: mockInviteSubmit })
       },
       template:
-        '<div data-testid="invite-form">max:{{ maxSeats }} occupied:{{ occupiedSeats }}<button data-testid="stub-submit" @click="$emit(\'submitted\', [\'a@b.com\'])">submit</button></div>'
-    }
-  })
+        '<div data-testid="invite-form">max:{{ maxSeats }} occupied:{{ occupiedSeats }}<button data-testid="stub-submit" @click="$emit(\'submitted\', [\'a@b.com\'])">submit</button></div>',
+    },
+  }),
 )
 
 function makePreviewData(
   priceCents: number,
-  duration: 'MONTHLY' | 'ANNUAL' = 'MONTHLY'
+  duration: 'MONTHLY' | 'ANNUAL' = 'MONTHLY',
 ): PreviewSubscribeResponse {
   return {
     allowed: true,
@@ -70,9 +70,9 @@ function makePreviewData(
       seat_summary: {
         seat_count: 1,
         total_cost_cents: priceCents,
-        total_credits_cents: 0
-      }
-    }
+        total_credits_cents: 0,
+      },
+    },
   }
 }
 
@@ -80,7 +80,7 @@ const TEAM_STOP = {
   id: 'team_700',
   usd: 700,
   credits: 147_700,
-  discountedUsd: 630
+  discountedUsd: 630,
 }
 
 function createTestI18n() {
@@ -92,13 +92,13 @@ function renderCard(props: Record<string, unknown> = {}) {
     props: {
       tierKey: 'creator',
       previewData: {
-        new_plan: { price_cents: 1600 }
+        new_plan: { price_cents: 1600 },
       } as unknown as PreviewSubscribeResponse,
-      ...props
+      ...props,
     },
     global: {
-      plugins: [createTestI18n()]
-    }
+      plugins: [createTestI18n()],
+    },
   })
 }
 
@@ -107,7 +107,7 @@ function renderTeamCard(props: Record<string, unknown> = {}) {
     tierKey: null,
     teamPlan: TEAM_STOP,
     previewData: null,
-    ...props
+    ...props,
   })
 }
 
@@ -116,7 +116,7 @@ describe('SubscriptionSuccessWorkspace', () => {
     const billing = useBillingContext()
     Object.assign(billing, {
       maxSeats: computed(() => mockMaxSeats.value),
-      occupiedSeats: computed(() => mockOccupiedSeats.value)
+      occupiedSeats: computed(() => mockOccupiedSeats.value),
     })
     vi.mocked(useBillingContext).mockReturnValue(billing)
 
@@ -149,11 +149,11 @@ describe('SubscriptionSuccessWorkspace', () => {
     render(SubscriptionSuccessWorkspace, {
       props: {
         tierKey: 'creator',
-        previewData: makePreviewData(33_600, 'ANNUAL')
+        previewData: makePreviewData(33_600, 'ANNUAL'),
       },
       global: {
-        plugins: [createTestI18n()]
-      }
+        plugins: [createTestI18n()],
+      },
     })
     expect(screen.getByText('$336')).toBeTruthy()
     expect(screen.queryByText('$28')).toBeNull()
@@ -165,11 +165,11 @@ describe('SubscriptionSuccessWorkspace', () => {
     render(SubscriptionSuccessWorkspace, {
       props: {
         tierKey: 'creator',
-        previewData: makePreviewData(3_500, 'MONTHLY')
+        previewData: makePreviewData(3_500, 'MONTHLY'),
       },
       global: {
-        plugins: [createTestI18n()]
-      }
+        plugins: [createTestI18n()],
+      },
     })
     expect(screen.getByText('$35')).toBeTruthy()
     expect(screen.getByText('subscription.usdPerMonth')).toBeTruthy()
@@ -187,7 +187,7 @@ describe('SubscriptionSuccessWorkspace', () => {
   it('prefers the fetched preview price over the client-computed team total for a team plan change', () => {
     renderTeamCard({
       billingCycle: 'yearly',
-      previewData: makePreviewData(7_580 * 100, 'ANNUAL')
+      previewData: makePreviewData(7_580 * 100, 'ANNUAL'),
     })
     expect(screen.getByText('$7580')).toBeTruthy()
     expect(screen.queryByText('$7560')).toBeNull()
@@ -204,7 +204,7 @@ describe('SubscriptionSuccessWorkspace', () => {
     renderTeamCard()
     expect(screen.getByText('subscription.success.inviteTitle')).toBeTruthy()
     expect(screen.getByTestId('invite-form')).toHaveTextContent(
-      'max:73 occupied:1'
+      'max:73 occupied:1',
     )
   })
 
@@ -218,14 +218,14 @@ describe('SubscriptionSuccessWorkspace', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'subscription.success.sendInvites'
-      })
+        name: 'subscription.success.sendInvites',
+      }),
     )
 
     expect(mockInviteSubmit).toHaveBeenCalledOnce()
     expect(screen.queryByTestId('invite-form')).toBeNull()
     expect(
-      screen.getByText('workspacePanel.inviteMemberDialog.invitedMessage')
+      screen.getByText('workspacePanel.inviteMemberDialog.invitedMessage'),
     ).toBeTruthy()
   })
 
@@ -246,7 +246,7 @@ describe('SubscriptionSuccessWorkspace', () => {
     mockMaxSeats.value = 5
     renderCard()
     expect(screen.getByTestId('invite-form')).toHaveTextContent(
-      'max:5 occupied:1'
+      'max:5 occupied:1',
     )
   })
 
@@ -254,7 +254,7 @@ describe('SubscriptionSuccessWorkspace', () => {
     mockOccupiedSeats.value = 10
     renderTeamCard()
     expect(screen.getByTestId('invite-form')).toHaveTextContent(
-      'max:73 occupied:10'
+      'max:73 occupied:10',
     )
   })
 
@@ -266,7 +266,7 @@ describe('SubscriptionSuccessWorkspace', () => {
 
     expect(screen.queryByTestId('invite-form')).toBeNull()
     expect(
-      screen.getByText('workspacePanel.inviteMemberDialog.invitedMessage')
+      screen.getByText('workspacePanel.inviteMemberDialog.invitedMessage'),
     ).toBeTruthy()
     expect(screen.queryByText('subscription.success.sendInvites')).toBeNull()
   })

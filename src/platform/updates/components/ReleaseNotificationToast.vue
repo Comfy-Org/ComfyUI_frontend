@@ -61,7 +61,7 @@ import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { isDesktop } from '@/platform/distribution/types'
 import {
   defaultUpdateToastDeliveryDeps,
-  gateUpdateToastDelivery
+  gateUpdateToastDelivery,
 } from '@/platform/messaging/updateToastDelivery'
 import { formatVersionAnchor } from '@/utils/formatUtil'
 import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
@@ -88,12 +88,12 @@ const latestRelease = computed<ReleaseNote | null>(() => {
 const wantedVersion = computed(() =>
   releaseStore.shouldShowToast && !isDismissed.value
     ? (latestRelease.value?.version ?? null)
-    : null
+    : null,
 )
 
 const delivery = gateUpdateToastDelivery(
   wantedVersion,
-  defaultUpdateToastDeliveryDeps()
+  defaultUpdateToastDeliveryDeps(),
 )
 onScopeDispose(delivery.stop)
 
@@ -101,7 +101,7 @@ const shouldShow = computed(
   () =>
     wantedVersion.value !== null &&
     delivery.allowed.value === wantedVersion.value &&
-    isVisible
+    isVisible,
 )
 
 watch(
@@ -111,13 +111,13 @@ watch(
     await nextTick()
     delivery.confirmShown()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const changelogUrl = computed(() => {
   const changelogBaseUrl = buildDocsUrl('/changelog', {
     campaign: 'release_notification',
-    includeLocale: true
+    includeLocale: true,
   })
   if (latestRelease.value?.version) {
     const versionAnchor = formatVersionAnchor(latestRelease.value.version)
@@ -136,7 +136,7 @@ const formattedContent = computed(() => {
     const contentWithoutTitle = markdown.replace(/^# .+$/m, '')
     const contentWithoutImages = contentWithoutTitle.replace(
       /!\[.*?\]\(.*?\)/g,
-      ''
+      '',
     )
 
     const trimmedContent = contentWithoutImages.trim()
@@ -191,7 +191,7 @@ const handleLearnMore = () => {
   if (latestRelease.value) {
     void releaseStore.handleShowChangelog(
       latestRelease.value.version,
-      'release_toast'
+      'release_toast',
     )
   }
   dismissToast()
@@ -201,10 +201,10 @@ const handleUpdate = async () => {
   if (latestRelease.value) {
     releaseStore.handleUpdateClicked(latestRelease.value.version)
   }
+  dismissToast()
   if (isDesktop) {
     try {
       await useCommandStore().execute('Comfy-Desktop.CheckForUpdates')
-      dismissToast()
     } catch (error) {
       toastErrorHandler(error)
     }
@@ -214,11 +214,10 @@ const handleUpdate = async () => {
   window.open(
     buildDocsUrl('/installation/update_comfyui', {
       campaign: 'release_notification',
-      includeLocale: true
+      includeLocale: true,
     }),
-    '_blank'
+    '_blank',
   )
-  dismissToast()
 }
 
 watch(
@@ -231,7 +230,7 @@ watch(
       clearAutoHide()
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 onMounted(async () => {
@@ -243,6 +242,6 @@ onMounted(async () => {
 defineExpose({
   handleSkip,
   handleLearnMore,
-  handleUpdate
+  handleUpdate,
 })
 </script>

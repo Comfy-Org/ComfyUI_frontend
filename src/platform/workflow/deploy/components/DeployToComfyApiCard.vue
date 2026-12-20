@@ -135,13 +135,13 @@ import { useAgentHandoff } from '@/platform/workflow/deploy/composables/useAgent
 import { useBriefCopy } from '@/platform/workspace/composables/useBriefCopy'
 import {
   platformSurfaceLink,
-  platformLinkRel
+  platformLinkRel,
 } from '@/platform/workspace/utils/platformLink'
 
 const {
   videoSources = [],
   posterSrc = '',
-  deploysInstallation = false
+  deploysInstallation = false,
 } = defineProps<{
   videoSources?: ComponentProps<typeof Video>['sources']
   posterSrc?: string
@@ -164,28 +164,28 @@ const { isCopying, copied, copyWith } = useBriefCopy()
 function copyAgentBrief() {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'deploy_to_comfy_api_agent_clicked',
-    element_group: 'deploy_to_comfy_api'
+    element_group: 'deploy_to_comfy_api',
   })
   return copyWith(copyBrief)
 }
 
 const docsUrl = buildDocsUrl('/development/overview', {
   campaign: 'deploy_card',
-  includeLocale: true
+  includeLocale: true,
 })
 const inputs = captureInputs()
 const platformUrl = computed(() =>
   platformSurfaceLink(
     '/profile/deploy?onboarding=comfy_api',
-    'deploy-to-comfy-api-card'
-  )
+    'deploy-to-comfy-api-card',
+  ),
 )
 
 const summary = computed(() =>
   [
     t('deployToComfyApi.summaryPacks', inputs.nodePacks.length),
     t('deployToComfyApi.summaryModels', inputs.models.length),
-    t('deployToComfyApi.summaryClasses', inputs.nodeClasses.length)
-  ].join(' · ')
+    t('deployToComfyApi.summaryClasses', inputs.nodeClasses.length),
+  ].join(' · '),
 )
 </script>

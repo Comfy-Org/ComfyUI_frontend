@@ -28,13 +28,13 @@ export function useHelpCenter() {
   })
 
   const sidebarLocation = computed(() =>
-    settingStore.get('Comfy.Sidebar.Location')
+    settingStore.get('Comfy.Sidebar.Location'),
   )
 
   const toggleHelpCenter = () => {
     useTelemetry()?.trackUiButtonClicked({
       button_id: 'sidebar_help_center_toggled',
-      element_group: 'sidebar'
+      element_group: 'sidebar',
     })
     helpCenterStore.toggle()
   }
@@ -61,8 +61,8 @@ export function useHelpCenter() {
       dialogComponentProps: {
         onClose: () => {
           markConflictsAsSeen()
-        }
-      }
+        },
+      },
     })
   }
 
@@ -76,6 +76,6 @@ export function useHelpCenter() {
     sidebarLocation,
     toggleHelpCenter,
     closeHelpCenter,
-    handleWhatsNewDismissed
+    handleWhatsNewDismissed,
   }
 }

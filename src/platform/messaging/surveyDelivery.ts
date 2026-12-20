@@ -3,7 +3,7 @@ import type { WatchSource } from 'vue'
 import type { MessageEnvelope } from './messageArbiter'
 import {
   defaultPushedMessageDeps,
-  gatePushedMessage
+  gatePushedMessage,
 } from './pushedMessageGate'
 import type { PushedMessageDeps, PushedMessageGate } from './pushedMessageGate'
 
@@ -20,18 +20,18 @@ function surveyMessage(featureId: string): MessageEnvelope {
     form: 'card',
     switchedOff: false,
     forUser: true,
-    testerFeedback: true
+    testerFeedback: true,
   }
 }
 
 export function gateSurveyDelivery(
   wanted: WatchSource<string | null>,
-  deps: PushedMessageDeps
+  deps: PushedMessageDeps,
 ): PushedMessageGate {
   return gatePushedMessage(
     wanted,
     { message: surveyMessage, budget: 'tester' },
-    deps
+    deps,
   )
 }
 

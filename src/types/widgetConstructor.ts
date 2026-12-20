@@ -4,5 +4,5 @@ import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/sche
 
 export type ComfyWidgetConstructorV2 = (
   node: LGraphNode,
-  inputSpec: InputSpecV2
+  inputSpec: InputSpecV2,
 ) => IBaseWidget

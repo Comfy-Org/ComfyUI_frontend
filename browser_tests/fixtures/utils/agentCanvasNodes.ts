@@ -4,7 +4,7 @@ import { nextFrame } from '@e2e/fixtures/utils/timing'
 
 export async function addCanvasNodes(
   page: Page,
-  types: string[]
+  types: string[],
 ): Promise<void> {
   await page.evaluate((nodeTypes) => {
     nodeTypes.forEach((nodeType, index) => {

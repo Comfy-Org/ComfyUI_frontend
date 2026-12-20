@@ -14,7 +14,7 @@ vi.mock(import('@/platform/billing/refreshOnReturn'), { spy: true })
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: { g: { close: 'Close' } } }
+  messages: { en: { g: { close: 'Close' } } },
 })
 
 function renderDialog(onClose = vi.fn()) {
@@ -23,9 +23,9 @@ function renderDialog(onClose = vi.fn()) {
       title: "Plans page didn't open",
       body: 'Your browser blocked the new tab.',
       linkLabel: 'Open Plans page',
-      onClose
+      onClose,
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return onClose
 }
@@ -36,7 +36,7 @@ describe('PlatformPlansLinkDialog', () => {
 
     const link = screen.getByRole('link', { name: 'Open Plans page' })
     expect(new URL(link.getAttribute('href') ?? '').pathname).toBe(
-      '/profile/billing/plans'
+      '/profile/billing/plans',
     )
     expect(link).toHaveAttribute('target', '_blank')
   })
@@ -53,9 +53,9 @@ describe('PlatformPlansLinkDialog', () => {
         operation: 'platform_handoff',
         target: 'plans',
         correlation_id: new URL(
-          link.getAttribute('href') ?? ''
-        ).searchParams.get('correlation_id')
-      })
+          link.getAttribute('href') ?? '',
+        ).searchParams.get('correlation_id'),
+      }),
     )
     expect(registerRefreshOnReturn).toHaveBeenCalledOnce()
     expect(onClose).toHaveBeenCalledOnce()

@@ -11,13 +11,13 @@ import MissingMediaCard from './MissingMediaCard.vue'
 vi.mock(import('@/scripts/app'))
 
 vi.mock(import('@/utils/graphTraversalUtil'), () => ({
-  getNodeByExecutionId: vi.fn()
+  getNodeByExecutionId: vi.fn(),
 }))
 
 describe('MissingMediaCard', () => {
   it('preserves special characters in the locate button accessible name', () => {
     vi.mocked(getNodeByExecutionId).mockReturnValue(
-      createMockLGraphNode({ title: 'A & B <C>' })
+      createMockLGraphNode({ title: 'A & B <C>' }),
     )
     const missingMediaGroups: MissingMediaGroup[] = [
       {
@@ -32,27 +32,27 @@ describe('MissingMediaCard', () => {
               widgetName: 'image',
               mediaType: 'image',
               name: 'image.png',
-              isMissing: true
+              isMissing: true,
             },
             referencingNodes: [
               {
                 nodeId: '1',
                 nodeType: 'LoadImage',
-                widgetName: 'image'
-              }
-            ]
-          }
-        ]
-      }
+                widgetName: 'image',
+              },
+            ],
+          },
+        ],
+      },
     ]
 
     render(MissingMediaCard, {
       props: { missingMediaGroups },
-      global: { plugins: [testI18n] }
+      global: { plugins: [testI18n] },
     })
 
     expect(
-      screen.getByRole('button', { name: 'Locate A & B <C> - image' })
+      screen.getByRole('button', { name: 'Locate A & B <C> - image' }),
     ).toBeInTheDocument()
     expect(screen.queryAllByLabelText(/&(?:amp|lt|gt);/)).toHaveLength(0)
   })

@@ -6,7 +6,7 @@ import {
   arrangeClips,
   dropIndex,
   moveItem,
-  translateOrder
+  translateOrder,
 } from './videoConcatOrder'
 import type { ConcatClipSlot } from './videoConcatOrder'
 
@@ -21,10 +21,10 @@ describe('arrangeClips', () => {
     { order: [], expected: ['video0', 'video1', 'video2'] },
     { order: ['video2', 'video0'], expected: ['video2', 'video0', 'video1'] },
     { order: ['gone', 'video1'], expected: ['video1', 'video0', 'video2'] },
-    { order: ['video1', 'video1'], expected: ['video1', 'video0', 'video2'] }
+    { order: ['video1', 'video1'], expected: ['video1', 'video0', 'video2'] },
   ])('arranges $order as $expected', ({ order, expected }) => {
     expect(arrangeClips(order, clips).map((clip) => clip.name)).toEqual(
-      expected
+      expected,
     )
   })
 })
@@ -35,13 +35,13 @@ describe('translateOrder', () => {
     const current = slots(['video0', 2], ['video1', 3])
 
     expect(
-      translateOrder(['video2', 'video0', 'video1'], previous, current)
+      translateOrder(['video2', 'video0', 'video1'], previous, current),
     ).toEqual(['video1', 'video0'])
   })
 
   it('keeps names it has no previous link for', () => {
     expect(
-      translateOrder(['video1', 'video0'], [], slots(['video0', 5]))
+      translateOrder(['video1', 'video0'], [], slots(['video0', 5])),
     ).toEqual(['video1', 'video0'])
   })
 
@@ -50,8 +50,8 @@ describe('translateOrder', () => {
       translateOrder(
         ['video1', 'video0'],
         slots(['video0', 1], ['video1', 2]),
-        slots(['video0', 1], ['video1', 9])
-      )
+        slots(['video0', 1], ['video1', 9]),
+      ),
     ).toEqual(['video0'])
   })
 })
@@ -64,12 +64,12 @@ describe('dropIndex', () => {
     { pointerX: 160, dragged: 0, expected: 1 },
     { pointerX: 300, dragged: 0, expected: 2 },
     { pointerX: 400, dragged: 1, expected: 3 },
-    { pointerX: 260, dragged: 2, expected: 2 }
+    { pointerX: 260, dragged: 2, expected: 2 },
   ])(
     'drops tile $dragged at $expected when the pointer is at $pointerX',
     ({ pointerX, dragged, expected }) => {
       expect(dropIndex(pointerX, centers, dragged)).toBe(expected)
-    }
+    },
   )
 })
 

@@ -3,12 +3,12 @@ import { reactive, toRaw } from 'vue'
 
 import {
   toOwningGraphId,
-  toRootGraphId
+  toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import type {
   GraphScope,
   OwningGraphId,
-  RootGraphId
+  RootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -28,7 +28,7 @@ export const useNodeDataStore = defineStore('nodeData', () => {
     if (existing) return existing
     const created = reactive<RootNodeBucket>({
       byId: new Map(),
-      idsByOwner: new Map()
+      idsByOwner: new Map(),
     })
     roots.set(rootGraphId, created)
     return created
@@ -37,13 +37,13 @@ export const useNodeDataStore = defineStore('nodeData', () => {
   function scope(rootGraphId: UUID, owningGraphId: UUID) {
     return {
       rootGraphId: toRootGraphId(rootGraphId),
-      owningGraphId: toOwningGraphId(owningGraphId)
+      owningGraphId: toOwningGraphId(owningGraphId),
     }
   }
 
   function registerNode(
     graphScope: GraphScope,
-    state: NodeState
+    state: NodeState,
   ): NodeState | undefined {
     const existingBucket = roots.get(graphScope.rootGraphId)
     const incumbent = existingBucket?.byId.get(state.id)
@@ -56,7 +56,7 @@ export const useNodeDataStore = defineStore('nodeData', () => {
     if (incumbent) return undefined
     const bucket = existingBucket ?? rootBucket(graphScope.rootGraphId)
     const registered: NodeState = reactive(
-      Object.assign(state, { graphId: graphScope.owningGraphId })
+      Object.assign(state, { graphId: graphScope.owningGraphId }),
     )
     bucket.byId.set(registered.id, registered)
     const ownerIds = bucket.idsByOwner.get(graphScope.owningGraphId)
@@ -64,14 +64,14 @@ export const useNodeDataStore = defineStore('nodeData', () => {
     else
       bucket.idsByOwner.set(
         graphScope.owningGraphId,
-        reactive(new Set([registered.id]))
+        reactive(new Set([registered.id])),
       )
     return registered
   }
 
   function getGraphNodesFor(
     rootGraphId: UUID,
-    owningGraphId: UUID
+    owningGraphId: UUID,
   ): NodeState[] {
     const graphScope = scope(rootGraphId, owningGraphId)
     const bucket = roots.get(graphScope.rootGraphId)
@@ -132,6 +132,6 @@ export const useNodeDataStore = defineStore('nodeData', () => {
     getGraphNodesFor,
     getNode: pureRead(getNode),
     ownsNode,
-    registerNode
+    registerNode,
   }
 })

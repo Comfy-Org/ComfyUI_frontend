@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 const workflow = 'reroute/legacy_reroute_nodes'
@@ -17,7 +17,7 @@ test.describe(
       })
 
       test('Converts one Reroute node from its menu and undoes it', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const reroute = comfyPage.vueNodes.getNodeLocator('3')
 
@@ -32,7 +32,7 @@ test.describe(
           await expect(reroute).toHaveCount(0)
           const converted = await comfyPage.workflow.getExportedWorkflow()
           expect(converted.links).toEqual(
-            expect.arrayContaining([[4, 2, 0, 4, 1, 'VAE']])
+            expect.arrayContaining([[4, 2, 0, 4, 1, 'VAE']]),
           )
           expect(converted.extra?.reroutes).toHaveLength(1)
         })
@@ -42,13 +42,13 @@ test.describe(
           await expect(reroute).toBeVisible()
           const restored = await comfyPage.workflow.getExportedWorkflow()
           expect(restored.links).toEqual(
-            expect.arrayContaining([[4, 3, 0, 4, 1, 'VAE']])
+            expect.arrayContaining([[4, 3, 0, 4, 1, 'VAE']]),
           )
         })
       })
 
       test('Converts every supported Reroute node from the canvas menu in one undo step', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await test.step('Right-click the canvas', async () => {
           await comfyPage.canvasOps.rightClick(1150, 250)
@@ -59,19 +59,19 @@ test.describe(
           await comfyPage.contextMenu.clickMenuEntry(convertAll)
           await expect(
             comfyPage.toast.withText(
-              'Converted 2 Reroute nodes to link reroutes'
-            )
+              'Converted 2 Reroute nodes to link reroutes',
+            ),
           ).toBeVisible()
           const converted = await comfyPage.workflow.getExportedWorkflow()
           expect(converted.nodes.map((node) => node.id)).toEqual(
-            expect.arrayContaining([1, 4, 5, 6])
+            expect.arrayContaining([1, 4, 5, 6]),
           )
           expect(converted.nodes).toHaveLength(4)
           expect(converted.links).toEqual(
             expect.arrayContaining([
               [3, 1, 2, 5, 1, 'VAE'],
-              [4, 1, 2, 4, 1, 'VAE']
-            ])
+              [4, 1, 2, 4, 1, 'VAE'],
+            ]),
           )
           expect(converted.links).toHaveLength(2)
           expect(converted.extra?.reroutes).toHaveLength(2)
@@ -85,7 +85,7 @@ test.describe(
       })
 
       test('Omits the Repair section when nothing is eligible', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await test.step('Open the menu of a VAE Decode node', async () => {
           const { header } =
@@ -109,7 +109,7 @@ test.describe(
 
     test.describe('Preferring link reroutes', () => {
       test.use({
-        initialSettings: { 'LiteGraph.Reroute.PreferLinkReroutes': true }
+        initialSettings: { 'LiteGraph.Reroute.PreferLinkReroutes': true },
       })
 
       test.beforeEach(async ({ comfyPage }) => {
@@ -117,7 +117,7 @@ test.describe(
       })
 
       test('Converts supported Reroute nodes on load and leaves the rest', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await test.step('Open the workflow with link reroutes preferred', async () => {
           await expect(comfyPage.vueNodes.getNodeLocator('2')).toHaveCount(0)
@@ -132,7 +132,7 @@ test.describe(
         await test.step('Right-click the canvas: no Repair section', async () => {
           await comfyPage.canvasOps.rightClick(1150, 250)
           await expect(
-            comfyPage.contextMenu.menuItem('Add Group')
+            comfyPage.contextMenu.menuItem('Add Group'),
           ).toBeVisible()
           await expect(comfyPage.contextMenu.menuItem('Repair')).toBeHidden()
         })
@@ -143,10 +143,10 @@ test.describe(
           await comfyPage.searchBoxV2.open()
           await comfyPage.searchBoxV2.input.fill('Reroute')
           await expect(
-            comfyPage.searchBoxV2.results.getByText('Reroute', { exact: true })
+            comfyPage.searchBoxV2.results.getByText('Reroute', { exact: true }),
           ).toHaveCount(0)
         })
       })
     })
-  }
+  },
 )

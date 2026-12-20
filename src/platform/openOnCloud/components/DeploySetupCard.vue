@@ -33,7 +33,7 @@
       :class="
         cn(
           'flex flex-col gap-7 px-6 pt-5 pb-6 @xl:px-9 @xl:pb-8',
-          missing?.length && 'pt-9'
+          missing?.length && 'pt-9',
         )
       "
     >
@@ -129,7 +129,7 @@ import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHa
 import {
   platformSurfaceLink,
   platformLinkRel,
-  platformLinkWindowFeatures
+  platformLinkWindowFeatures,
 } from '@/platform/workspace/utils/platformLink'
 
 const {
@@ -140,7 +140,7 @@ const {
   body,
   points,
   note,
-  initialCorrelationId
+  initialCorrelationId,
 } = defineProps<{
   videoSources?: ComponentProps<typeof Video>['sources']
   posterSrc?: string
@@ -163,14 +163,14 @@ const dialogRoot = injectDialogRootContext(null)
 const buildPoints = [
   t('openOnCloud.deploySetupDialog.pointNodes'),
   t('openOnCloud.deploySetupDialog.pointGpu'),
-  t('openOnCloud.deploySetupDialog.pointPricing')
+  t('openOnCloud.deploySetupDialog.pointPricing'),
 ]
 const correlationId = ref(initialCorrelationId ?? createJourneyId())
 function platformUrlFor(id: string): string {
   return platformSurfaceLink(
     '/profile/deploy?onboarding=custom_comfy_cloud',
     'deploy-setup-card',
-    id
+    id,
   )
 }
 const platformUrl = computed(() => platformUrlFor(correlationId.value))
@@ -179,7 +179,7 @@ function trackPlatformClick(id: string) {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'run_on_cloud_platform_clicked',
     element_group: 'run_on_cloud',
-    correlation_id: id
+    correlation_id: id,
   })
   emit('platformClicked')
 }
@@ -247,7 +247,7 @@ async function openPlatform(event: MouseEvent, closes = true) {
   if (!opened) {
     useTelemetry()?.trackRunOnCloudEvent({
       name: 'app:run_on_cloud_platform_tab_blocked',
-      properties: { correlation_id: id }
+      properties: { correlation_id: id },
     })
     toast.info(t('openOnCloud.deploySetupDialog.platformTabBlocked'))
     return

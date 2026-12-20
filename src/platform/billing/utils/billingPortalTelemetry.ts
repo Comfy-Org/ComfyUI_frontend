@@ -1,7 +1,7 @@
 import type {
   BillingClient,
   BillingPortalTarget,
-  BillingTelemetryFailure
+  BillingTelemetryFailure,
 } from '@comfyorg/account-core/billing'
 
 import type { TelemetryDispatcher } from '@comfyorg/telemetry/types'
@@ -10,21 +10,21 @@ import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
 
 const PORTAL_TAB_BLOCKED: BillingTelemetryFailure = {
   failure_category: 'redirect',
-  error_code: 'payment_popup_blocked'
+  error_code: 'payment_popup_blocked',
 }
 
 let stopWatchingForReturn: (() => void) | undefined
 
 export function createBillingPortalReporter(
   telemetry: TelemetryDispatcher | null,
-  target: BillingPortalTarget
+  target: BillingPortalTarget,
 ) {
   const client = (billingClient?: BillingClient) =>
     billingClient ? { billing_client: billingClient } : {}
 
   function failed(
     failure: BillingTelemetryFailure,
-    billingClient?: BillingClient
+    billingClient?: BillingClient,
   ) {
     telemetry?.trackBillingEvent({
       operation: 'portal',
@@ -32,7 +32,7 @@ export function createBillingPortalReporter(
       outcome: 'failure',
       target,
       ...client(billingClient),
-      ...failure
+      ...failure,
     })
   }
 
@@ -43,7 +43,7 @@ export function createBillingPortalReporter(
         stage: 'opened',
         outcome: 'pending',
         target,
-        ...client(billingClient)
+        ...client(billingClient),
       })
       stopWatchingForReturn?.()
       const stopWatching = registerRefreshOnReturn(async () => {
@@ -53,7 +53,7 @@ export function createBillingPortalReporter(
           stage: 'returned',
           outcome: 'pending',
           target,
-          ...client(billingClient)
+          ...client(billingClient),
         })
       })
       stopWatchingForReturn = stopWatching
@@ -63,6 +63,6 @@ export function createBillingPortalReporter(
     },
     failed(error: unknown, billingClient?: BillingClient) {
       failed(describeBillingFailure(error), billingClient)
-    }
+    },
   }
 }

@@ -39,7 +39,7 @@ watch(
     restoreFocus.value = false
     await nextTick()
     statusRegion.value?.focus()
-  }
+  },
 )
 
 type DownloadingState = Extract<
@@ -48,7 +48,7 @@ type DownloadingState = Extract<
 >
 
 function getPassiveDownloadLabel(
-  state: TemplateModelDownloadState | undefined
+  state: TemplateModelDownloadState | undefined,
 ): string | undefined {
   if (state?.status === 'queued') {
     return t('templateWorkflows.detail.downloadQueued')
@@ -80,7 +80,7 @@ function getProgressText(state: DownloadingState): string {
     ? t(
         'templateWorkflows.detail.downloadPausedProgress',
         { progress: knownProgress },
-        { escapeParameter: false }
+        { escapeParameter: false },
       )
     : t('templateWorkflows.detail.downloadPaused')
 }
@@ -136,7 +136,7 @@ function namedLabel(key: string): string {
         namedLabel(
           status.downloadState.activity === 'paused'
             ? 'templateWorkflows.detail.downloadPausedModel'
-            : 'templateWorkflows.detail.downloadingModel'
+            : 'templateWorkflows.detail.downloadingModel',
         )
       "
       aria-valuemin="0"
@@ -154,14 +154,14 @@ function namedLabel(key: string): string {
               : 'bg-primary',
             status.downloadState.fraction === null &&
               status.downloadState.activity === 'active' &&
-              'indeterminate-stripe--drifting'
+              'indeterminate-stripe--drifting',
           )
         "
         :style="
           getProgressPercent(status.downloadState) === undefined
             ? undefined
             : {
-                width: `${getProgressPercent(status.downloadState)}%`
+                width: `${getProgressPercent(status.downloadState)}%`,
               }
         "
       />

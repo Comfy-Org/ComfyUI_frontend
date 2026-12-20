@@ -12,12 +12,12 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function renderComponent() {
   return render(InviteLinkInvalidDialogContent, {
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -27,12 +27,12 @@ describe('InviteLinkInvalidDialogContent', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'workspacePanel.inviteLinks.invalidDismiss'
-      })
+        name: 'workspacePanel.inviteLinks.invalidDismiss',
+      }),
     )
 
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: 'invite-link-invalid'
+      key: 'invite-link-invalid',
     })
   })
 
@@ -42,7 +42,7 @@ describe('InviteLinkInvalidDialogContent', () => {
     await userEvent.click(screen.getByRole('button', { name: 'g.close' }))
 
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: 'invite-link-invalid'
+      key: 'invite-link-invalid',
     })
   })
 })

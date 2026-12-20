@@ -57,7 +57,7 @@ const emit = defineEmits<{
 }>()
 
 const selectedMethodId = defineModel<string | null>('selectedMethodId', {
-  default: null
+  default: null,
 })
 
 function methodLabel(method: SavedPaymentMethod): string {
@@ -68,9 +68,9 @@ function methodLabel(method: SavedPaymentMethod): string {
 const options = computed(() => [
   ...methods.map((method) => ({
     name: methodLabel(method),
-    value: method.id
+    value: method.id,
   })),
-  { name: copy.addNewPaymentMethod, value: ADD_NEW }
+  { name: copy.addNewPaymentMethod, value: ADD_NEW },
 ])
 
 const selectedMethod = computed({
@@ -82,6 +82,6 @@ const selectedMethod = computed({
       return
     }
     selectedMethodId.value = value
-  }
+  },
 })
 </script>

@@ -1,6 +1,6 @@
 import type {
   SubscribeInput,
-  SubscriptionPreview
+  SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
 import type { BillingEntry } from '@comfyorg/billing-contract'
 import { buildBillingEntryUrl } from '@comfyorg/billing-contract'
@@ -8,7 +8,7 @@ import { buildBillingEntryUrl } from '@comfyorg/billing-contract'
 export function checkoutReturnUrl(
   arrival: BillingEntry,
   workspaceId: string | undefined,
-  billingOrigin: string
+  billingOrigin: string,
 ): string | undefined {
   const built = buildBillingEntryUrl({
     billingOrigin,
@@ -22,7 +22,7 @@ export function checkoutReturnUrl(
     ...(arrival.promotionCode === undefined
       ? {}
       : { promotionCode: arrival.promotionCode }),
-    ...(workspaceId === undefined ? {} : { workspaceId })
+    ...(workspaceId === undefined ? {} : { workspaceId }),
   })
   return built.status === 'ok' ? built.url.href : undefined
 }
@@ -34,7 +34,7 @@ export function buildSubscribeRequest({
   confirmationToken,
   savedPaymentMethodId,
   confirmReactivation,
-  returnUrl
+  returnUrl,
 }: {
   arrival: BillingEntry
   plan: string
@@ -66,6 +66,6 @@ export function buildSubscribeRequest({
       ? { proration_at: quoted.proration_at }
       : {}),
     ...(returnUrl === undefined ? {} : { return_url: returnUrl }),
-    ...(confirmReactivation ? { confirm_reactivation: true } : {})
+    ...(confirmReactivation ? { confirm_reactivation: true } : {}),
   }
 }

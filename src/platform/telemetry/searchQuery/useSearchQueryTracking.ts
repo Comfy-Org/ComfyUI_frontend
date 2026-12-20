@@ -11,7 +11,7 @@ const MAX_QUERY_CHARS = 100
 export function trackSearchQuery(
   surface: SearchSurface,
   query: string,
-  resultCount: number
+  resultCount: number,
 ): void {
   const trimmed = query.trim()
   if (!trimmed) return
@@ -20,7 +20,7 @@ export function trackSearchQuery(
     query: trimmed.slice(0, MAX_QUERY_CHARS),
     query_length: trimmed.length,
     result_count: resultCount,
-    has_results: resultCount > 0
+    has_results: resultCount > 0,
   })
 }
 
@@ -28,7 +28,7 @@ export function useSearchQueryTracking(
   surface: SearchSurface,
   query: Ref<string>,
   results: Ref<{ length: number }>,
-  enabled: () => boolean = () => true
+  enabled: () => boolean = () => true,
 ): void {
   const fire = debounce((value: string) => {
     if (enabled()) trackSearchQuery(surface, value, results.value.length)

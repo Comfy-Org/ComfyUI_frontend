@@ -13,7 +13,7 @@ test.describe(
 
     test('keeps an undone agent widget edit after the document settles', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
 
@@ -35,5 +35,5 @@ test.describe(
 
       await expect(steps).toHaveValue('20')
     })
-  }
+  },
 )

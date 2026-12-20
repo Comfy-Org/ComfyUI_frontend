@@ -19,7 +19,7 @@ let emitTurnstileUnavailable: ((unavailable: boolean) => void) | undefined
 
 vi.mock<unknown>(import('@/platform/auth/composables/useTurnstile'), () => ({
   useTurnstile: () => ({
-    enabled: mockTurnstileEnabled
+    enabled: mockTurnstileEnabled,
   }),
   useTurnstileGate: () => ({
     token: mockTurnstileToken,
@@ -28,9 +28,9 @@ vi.mock<unknown>(import('@/platform/auth/composables/useTurnstile'), () => ({
       () =>
         mockTurnstileEnabled.value &&
         !mockTurnstileToken.value &&
-        !mockTurnstileUnavailable.value
-    )
-  })
+        !mockTurnstileUnavailable.value,
+    ),
+  }),
 }))
 
 vi.mock<unknown>(import('./TurnstileWidget.vue'), async () => {
@@ -45,8 +45,8 @@ vi.mock<unknown>(import('./TurnstileWidget.vue'), async () => {
         emitTurnstileUnavailable = (unavailable: boolean) =>
           emit('update:unavailable', unavailable)
         return () => null
-      }
-    })
+      },
+    }),
   }
 })
 
@@ -56,7 +56,7 @@ function globalOptions() {
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
-    messages: { en: enMessages }
+    messages: { en: enMessages },
   })
   return { plugins: [i18n] }
 }
@@ -83,7 +83,7 @@ describe('SignUpForm', () => {
     const Host = defineComponent({
       setup() {
         return () => h(SignUpForm, { ref: formRef })
-      }
+      },
     })
     const utils = render(Host, { global: globalOptions() })
     return {
@@ -91,30 +91,30 @@ describe('SignUpForm', () => {
       form: () => {
         if (!formRef.value) throw new Error('form not mounted')
         return formRef.value
-      }
+      },
     }
   }
 
   const expectedValues = {
     email: 'new@example.com',
     password: 'Password1!',
-    confirmPassword: 'Password1!'
+    confirmPassword: 'Password1!',
   }
 
   async function fillValidSignup(user: ReturnType<typeof userEvent.setup>) {
     await user.type(
       screen.getByPlaceholderText(enMessages.auth.signup.emailPlaceholder),
-      expectedValues.email
+      expectedValues.email,
     )
     await user.type(
       screen.getByPlaceholderText(enMessages.auth.signup.passwordPlaceholder),
-      expectedValues.password
+      expectedValues.password,
     )
     await user.type(
       screen.getByPlaceholderText(
-        enMessages.auth.login.confirmPasswordPlaceholder
+        enMessages.auth.login.confirmPasswordPlaceholder,
       ),
-      expectedValues.confirmPassword
+      expectedValues.confirmPassword,
     )
   }
 
@@ -123,7 +123,7 @@ describe('SignUpForm', () => {
       renderComponent()
 
       const emailInput = screen.getByPlaceholderText(
-        enMessages.auth.signup.emailPlaceholder
+        enMessages.auth.signup.emailPlaceholder,
       )
       expect(emailInput).toHaveAttribute('id', 'comfy-org-sign-up-email')
       expect(emailInput).toHaveAttribute('name', 'email')
@@ -135,7 +135,7 @@ describe('SignUpForm', () => {
       renderComponent()
 
       const passwordInput = screen.getByPlaceholderText(
-        enMessages.auth.signup.passwordPlaceholder
+        enMessages.auth.signup.passwordPlaceholder,
       )
       expect(passwordInput).toHaveAttribute('id', 'comfy-org-sign-up-password')
       expect(passwordInput).toHaveAttribute('name', 'password')
@@ -146,16 +146,16 @@ describe('SignUpForm', () => {
     it('toggles password visibility without changing the confirmation field', async () => {
       const { user } = renderComponent()
       const passwordInput = screen.getByPlaceholderText(
-        enMessages.auth.signup.passwordPlaceholder
+        enMessages.auth.signup.passwordPlaceholder,
       )
       const confirmPasswordInput = screen.getByPlaceholderText(
-        enMessages.auth.login.confirmPasswordPlaceholder
+        enMessages.auth.login.confirmPasswordPlaceholder,
       )
 
       await user.click(
         screen.getAllByRole('button', {
-          name: enMessages.auth.showPassword
-        })[0]
+          name: enMessages.auth.showPassword,
+        })[0],
       )
 
       expect(passwordInput).toHaveAttribute('type', 'text')
@@ -166,16 +166,16 @@ describe('SignUpForm', () => {
       renderComponent()
 
       const confirmPasswordInput = screen.getByPlaceholderText(
-        enMessages.auth.login.confirmPasswordPlaceholder
+        enMessages.auth.login.confirmPasswordPlaceholder,
       )
       expect(confirmPasswordInput).toHaveAttribute(
         'id',
-        'comfy-org-sign-up-confirm-password'
+        'comfy-org-sign-up-confirm-password',
       )
       expect(confirmPasswordInput).toHaveAttribute('name', 'confirmPassword')
       expect(confirmPasswordInput).toHaveAttribute(
         'autocomplete',
-        'new-password'
+        'new-password',
       )
     })
   })
@@ -184,31 +184,31 @@ describe('SignUpForm', () => {
     const { user } = renderComponent()
     await user.type(
       screen.getByLabelText(enMessages.auth.signup.passwordLabel),
-      'short'
+      'short',
     )
 
     expect(screen.getAllByRole('listitem')).toHaveLength(5)
     expect(
-      screen.getByText(enMessages.validation.password.minLength)
+      screen.getByText(enMessages.validation.password.minLength),
     ).toHaveClass('text-destructive')
     expect(
-      screen.getByText(enMessages.validation.password.uppercase)
+      screen.getByText(enMessages.validation.password.uppercase),
     ).toHaveClass('text-destructive')
     expect(
-      screen.getByText(enMessages.validation.password.lowercase)
+      screen.getByText(enMessages.validation.password.lowercase),
     ).not.toHaveClass('text-destructive')
     expect(screen.getByText(enMessages.validation.password.number)).toHaveClass(
-      'text-destructive'
+      'text-destructive',
     )
     expect(
-      screen.getByText(enMessages.validation.password.special)
+      screen.getByText(enMessages.validation.password.special),
     ).toHaveClass('text-destructive')
   })
 
   it('shows the primary password schema error after blur', async () => {
     const { user } = renderComponent()
     const passwordInput = screen.getByLabelText(
-      enMessages.auth.signup.passwordLabel
+      enMessages.auth.signup.passwordLabel,
     )
 
     await user.type(passwordInput, 'short')
@@ -217,17 +217,17 @@ describe('SignUpForm', () => {
 
     expect(passwordInput).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Must be at least 8 characters'
+      'Must be at least 8 characters',
     )
   })
 
   it('hides password requirements when the field loses focus', async () => {
     const { user } = renderComponent()
     const passwordInput = screen.getByLabelText(
-      enMessages.auth.signup.passwordLabel
+      enMessages.auth.signup.passwordLabel,
     )
     const confirmPasswordInput = screen.getByLabelText(
-      enMessages.auth.login.confirmPasswordLabel
+      enMessages.auth.login.confirmPasswordLabel,
     )
     const requirementsText = `${enMessages.validation.password.requirements}:`
 
@@ -309,7 +309,7 @@ describe('SignUpForm', () => {
 
       expect(
         onSubmit,
-        'gating on enabled (not enforce) is what stops a shadow-mode signup racing ahead with an empty token'
+        'gating on enabled (not enforce) is what stops a shadow-mode signup racing ahead with an empty token',
       ).not.toHaveBeenCalled()
     })
 
@@ -355,7 +355,7 @@ describe('SignUpForm', () => {
       const hint = screen.getByRole('status')
       expect(
         hint,
-        'the hint is the only thing telling a screen-reader user why submit is unavailable'
+        'the hint is the only thing telling a screen-reader user why submit is unavailable',
       ).toHaveTextContent(enMessages.auth.turnstile.submitBlockedHint)
       expect(hint).toHaveAttribute('aria-live', 'polite')
     })
@@ -369,11 +369,11 @@ describe('SignUpForm', () => {
       const submit = screen.getByRole('button', { name: signUpButton })
       expect(
         submit,
-        'an otherwise-valid form must stay disabled while the challenge is pending'
+        'an otherwise-valid form must stay disabled while the challenge is pending',
       ).toBeDisabled()
       expect(submit).toHaveAttribute(
         'aria-describedby',
-        screen.getByRole('status').id
+        screen.getByRole('status').id,
       )
     })
 
@@ -386,7 +386,7 @@ describe('SignUpForm', () => {
       await nextTick()
 
       expect(
-        screen.getByRole('button', { name: signUpButton })
+        screen.getByRole('button', { name: signUpButton }),
       ).not.toHaveAttribute('aria-describedby')
     })
   })
@@ -405,7 +405,7 @@ describe('SignUpForm', () => {
       await waitFor(() => expect(onSubmit).toHaveBeenCalled())
       expect(
         onSubmit,
-        'an impatient double-click would otherwise create the account twice'
+        'an impatient double-click would otherwise create the account twice',
       ).toHaveBeenCalledOnce()
     })
   })

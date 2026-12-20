@@ -19,7 +19,7 @@ export type CreditsFlyoutState =
   | CreditsFlyoutPlan
 
 export function deriveCreditsFlyout(
-  facts: CreditsFlyoutFacts
+  facts: CreditsFlyoutFacts,
 ): CreditsFlyoutState {
   if (facts.loading && !facts.balance) return { kind: 'loading' }
   const card = deriveCreditsCard({ ...facts, planPoolCredits: null })
@@ -31,18 +31,18 @@ export function deriveCreditsFlyout(
       topUpCents: overdrawn ? 0 : (facts.balance?.prepaidBalanceMicros ?? 0),
       pendingChargesCents: overdrawn
         ? undefined
-        : facts.balance?.pendingChargesCents
+        : facts.balance?.pendingChargesCents,
     }
   }
   return {
     ...card,
     showUsage: true,
-    cadence: cadenceOf(facts.periodCreditGrant?.period)
+    cadence: cadenceOf(facts.periodCreditGrant?.period),
   }
 }
 
 function cadenceOf(
-  period: NonNullable<CreditsCardFacts['periodCreditGrant']>['period']
+  period: NonNullable<CreditsCardFacts['periodCreditGrant']>['period'],
 ): CreditsFlyoutPlan['cadence'] {
   if (period === 'MONTHLY') return 'monthly'
   if (period === 'ANNUAL') return 'yearly'

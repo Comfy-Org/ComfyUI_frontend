@@ -6,7 +6,7 @@ import {
   readdirSync,
   rmSync,
   statSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -20,7 +20,7 @@ import type {
   LocaleLeafEntry,
   LocaleObject,
   LocaleTrackedLeaf,
-  LocaleValue
+  LocaleValue,
 } from './locale-tree'
 import {
   collectLeaves,
@@ -29,13 +29,13 @@ import {
   parseLocale,
   pathKey,
   rebuildLocale,
-  serializeLocale
+  serializeLocale,
 } from './locale-tree'
 import {
   auditLocaleTokens,
   formatTokenViolation,
   leafTokensDiffer,
-  protectedTokens
+  protectedTokens,
 } from './protected-tokens'
 import type { SourceManifest } from './source-manifest'
 import { loadManifest, serializeManifest } from './source-manifest'
@@ -45,7 +45,7 @@ import {
   createOpenAiTranslator,
   createRequestCounter,
   mapWithConcurrency,
-  translateLocaleItems
+  translateLocaleItems,
 } from './translate'
 import { isMainModule } from '@comfyorg/ci/isMainModule'
 
@@ -84,14 +84,14 @@ interface TranslationPlan {
 export function buildTranslationItems(
   filename: string,
   pendingLeaves: readonly LocaleLeafEntry[],
-  { strict = false }: { strict?: boolean } = {}
+  { strict = false }: { strict?: boolean } = {},
 ): TranslationPlan {
   const items: TranslationItem[] = []
   const refs = new Map<string, ItemRef>()
   function addItem(
     leaf: LocaleLeafEntry,
     source: string,
-    indices: number[]
+    indices: number[],
   ): void {
     const id = String(items.length + 1)
     const indexSuffix = indices.map((index) => `[${index}]`).join('')
@@ -99,14 +99,14 @@ export function buildTranslationItems(
       id,
       context: `${filename}: ${leaf.path.join('.')}${indexSuffix}`,
       source,
-      preserve: protectedTokens(source, { strict })
+      preserve: protectedTokens(source, { strict }),
     })
     refs.set(id, { leafKey: pathKey(leaf.path), indices })
   }
   function addArrayItems(
     leaf: LocaleLeafEntry,
     elements: readonly LocaleValue[],
-    indices: number[]
+    indices: number[],
   ): void {
     for (const [index, element] of elements.entries()) {
       if (typeof element === 'string' && element.trim().length > 0)
@@ -125,13 +125,13 @@ export function buildTranslationItems(
 export function assembleLeafTranslations(
   pendingLeaves: readonly LocaleLeafEntry[],
   plan: TranslationPlan,
-  translations: ReadonlyMap<string, string>
+  translations: ReadonlyMap<string, string>,
 ): Map<string, LocaleTrackedLeaf> {
   const assembled = new Map(
     pendingLeaves.map((leaf) => [
       pathKey(leaf.path),
-      structuredClone(leaf.value)
-    ])
+      structuredClone(leaf.value),
+    ]),
   )
   for (const item of plan.items) {
     const ref = plan.refs.get(item.id)
@@ -161,7 +161,7 @@ export function assembleLeafTranslations(
 export function formatPruneSummary(
   filename: string,
   deletedCount: number,
-  previousLeafCount: number
+  previousLeafCount: number,
 ): string | undefined {
   if (deletedCount === 0) return
   return `WARNING: ${filename}: ${deletedCount} of ${previousLeafCount} English keys deleted; matching locale keys will be pruned.`
@@ -169,7 +169,7 @@ export function formatPruneSummary(
 
 export function formatUsageSummary(
   usages: ReadonlyArray<Partial<ResponseUsage> | undefined>,
-  requestCount: number
+  requestCount: number,
 ): string {
   let inputTokens = 0
   let outputTokens = 0
@@ -192,14 +192,14 @@ function print(line: string): void {
 function readManifestSource(
   repoRoot: string,
   filename: string,
-  hash: string
+  hash: string,
 ): LocaleObject | undefined {
   let content: string
   try {
     content = execFileSync('git', ['cat-file', 'blob', hash], {
       cwd: repoRoot,
       encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024
+      maxBuffer: 64 * 1024 * 1024,
     })
   } catch {
     return undefined
@@ -213,13 +213,13 @@ function loadPlans(
   manifest: SourceManifest,
   config: TranslationPipelineConfig,
   check: boolean,
-  readCatalog: (file: string, required?: boolean) => LocaleObject
+  readCatalog: (file: string, required?: boolean) => LocaleObject,
 ): SourcePlan[] {
   const entryDir = join(outputDir, 'en')
   return readdirSync(entryDir)
     .filter(
       (file) =>
-        file.endsWith('.json') && statSync(join(entryDir, file)).isFile()
+        file.endsWith('.json') && statSync(join(entryDir, file)).isFile(),
     )
     .sort()
     .map((filename) => {
@@ -231,10 +231,10 @@ function loadPlans(
       if (recorded === undefined) {
         if (!check)
           throw new Error(
-            `Cannot read the recorded English source for ${filename} (${hash}). Run from a clone with full history (fetch-depth: 0 with filter: blob:none).`
+            `Cannot read the recorded English source for ${filename} (${hash}). Run from a clone with full history (fetch-depth: 0 with filter: blob:none).`,
           )
         print(
-          `WARNING: ${filename}: the recorded English source (${hash}) is unavailable in this clone; changed-string detection is skipped for this check.`
+          `WARNING: ${filename}: the recorded English source (${hash}) is unavailable in this clone; changed-string detection is skipped for this check.`,
         )
       }
       const previous = recorded ?? source
@@ -248,16 +248,16 @@ function loadPlans(
               policy.excludedKeyPrefixes.some(
                 (prefix) =>
                   leaf.path.join('.') === prefix ||
-                  leaf.path.join('.').startsWith(`${prefix}.`)
-              )
+                  leaf.path.join('.').startsWith(`${prefix}.`),
+              ),
           )
-          .map(([key]) => key)
+          .map(([key]) => key),
       )
       const changes = diffLocaleSources(previous, source)
       const summary = formatPruneSummary(
         filename,
         changes.deleted.length,
-        collectLeaves(previous).size
+        collectLeaves(previous).size,
       )
       if (summary) print(summary)
       return {
@@ -268,10 +268,10 @@ function loadPlans(
         degraded: recorded === undefined,
         knownViolationKeys: new Set(manifest.knownViolations?.[filename] ?? []),
         invalidated: new Set(
-          [...changes.added, ...changes.modified].map(pathKey)
+          [...changes.added, ...changes.modified].map(pathKey),
         ),
         modified: new Set(changes.modified.map(pathKey)),
-        excluded
+        excluded,
       }
     })
 }
@@ -280,7 +280,7 @@ function loadStates(
   outputDir: string,
   plans: readonly SourcePlan[],
   config: TranslationPipelineConfig,
-  readCatalog: (file: string, required?: boolean) => LocaleObject
+  readCatalog: (file: string, required?: boolean) => LocaleObject,
 ): LocaleFileState[] {
   return config.outputLocales.flatMap((locale) =>
     plans.map((plan) => {
@@ -288,11 +288,11 @@ function loadStates(
       const existing = readCatalog(outputFile)
       const leafCorrupted = (
         source: LocaleTrackedLeaf,
-        target: LocaleTrackedLeaf
+        target: LocaleTrackedLeaf,
       ) =>
         leafTokensDiffer(source, target, {
           strict: config.strictProtectedTokens,
-          localeCode: locale.code
+          localeCode: locale.code,
         })
       const retention = partitionLocale({
         sourceLeaves: plan.sourceLeaves,
@@ -302,21 +302,21 @@ function loadStates(
         policy: config.existingCopy,
         excludedKeys: plan.excluded,
         pluralFormCount: locale.pluralFormCount,
-        leafCorrupted
+        leafCorrupted,
       })
       const pendingLeaves = collectPendingLeaves(
         plan.source,
         existing,
         plan.invalidated,
-        leafCorrupted
+        leafCorrupted,
       ).filter(
         (leaf) =>
           !retention.retained.has(pathKey(leaf.path)) &&
-          !retention.omitted.has(pathKey(leaf.path))
+          !retention.omitted.has(pathKey(leaf.path)),
       )
       const strayPaths = [...collectLeaves(existing)]
         .filter(
-          ([key]) => !plan.sourceLeaves.has(key) || retention.omitted.has(key)
+          ([key]) => !plan.sourceLeaves.has(key) || retention.omitted.has(key),
         )
         .map(([, leaf]) => leaf.path)
       return {
@@ -327,9 +327,9 @@ function loadStates(
         existing,
         ...retention,
         pendingLeaves,
-        strayPaths
+        strayPaths,
       }
-    })
+    }),
   )
 }
 
@@ -337,10 +337,10 @@ function auditState(
   state: LocaleFileState,
   output: LocaleObject,
   config: TranslationPipelineConfig,
-  phase: 'check' | 'preflight' | 'output'
+  phase: 'check' | 'preflight' | 'output',
 ) {
   const replaced = [...state.plan.invalidated].filter(
-    (key) => !state.retained.has(key)
+    (key) => !state.retained.has(key),
   )
   if (phase === 'preflight')
     replaced.push(...state.pendingLeaves.map(({ path }) => pathKey(path)))
@@ -350,11 +350,11 @@ function auditState(
     ...[...state.retained]
       .filter(([, value]) => value === '')
       .map(([key]) => key),
-    ...(phase === 'output' ? [] : replaced)
+    ...(phase === 'output' ? [] : replaced),
   ])
   const actual = auditLocaleTokens(state.plan.source, output, skipped, {
     strict: config.strictProtectedTokens,
-    localeCode: state.locale.code
+    localeCode: state.locale.code,
   })
   const known = new Set<string>()
   const unexpected: typeof actual = []
@@ -364,7 +364,7 @@ function auditState(
       .find(
         (path) =>
           state.plan.sourceLeaves.has(path) &&
-          state.plan.knownViolationKeys.has(path)
+          state.plan.knownViolationKeys.has(path),
       )
     if (key) known.add(key)
     else unexpected.push(violation)
@@ -374,7 +374,7 @@ function auditState(
 
 function reportCheck(
   states: readonly LocaleFileState[],
-  config: TranslationPipelineConfig
+  config: TranslationPipelineConfig,
 ): number {
   let pending = 0
   let stray = 0
@@ -388,11 +388,11 @@ function reportCheck(
         `${label}: ${state.pendingLeaves.length} strings need translation (${state.pendingLeaves
           .slice(0, 5)
           .map(({ path }) => path.join('.'))
-          .join(', ')})`
+          .join(', ')})`,
       )
     if (state.strayPaths.length)
       print(
-        `${label}: ${state.strayPaths.length} keys will be pruned or use English fallback`
+        `${label}: ${state.strayPaths.length} keys will be pruned or use English fallback`,
       )
     if (state.plan.degraded) continue
     const audit = auditState(state, state.existing, config, 'check')
@@ -404,7 +404,7 @@ function reportCheck(
     print('All locales are up to date with the English sources.')
   else
     print(
-      `Pending: ${pending} translations, ${stray} prunable keys, ${violations} protected-token violations.`
+      `Pending: ${pending} translations, ${stray} prunable keys, ${violations} protected-token violations.`,
     )
   return violations ? 1 : 0
 }
@@ -414,8 +414,8 @@ export function parseOptions(argv: readonly string[]) {
     args: [...argv],
     options: {
       target: { type: 'string', default: 'app' },
-      check: { type: 'boolean', default: false }
-    }
+      check: { type: 'boolean', default: false },
+    },
   })
   const name = values.target
   if (name !== 'app')
@@ -427,7 +427,7 @@ export async function updateLocales({
   repoRoot,
   config,
   check,
-  translateBatch
+  translateBatch,
 }: {
   repoRoot: string
   config: TranslationPipelineConfig
@@ -447,7 +447,7 @@ export async function updateLocales({
     if (contents === null) {
       if (required)
         throw new Error(
-          `Missing catalog ${file}. Restore it from version control.`
+          `Missing catalog ${file}. Restore it from version control.`,
         )
       return {}
     }
@@ -456,7 +456,7 @@ export async function updateLocales({
   const manifestBytes = readInput(manifestFile)
   if (manifestBytes === null)
     throw new Error(
-      `Missing source manifest ${manifestFile}. Restore it from version control.`
+      `Missing source manifest ${manifestFile}. Restore it from version control.`,
     )
   const manifest = loadManifest(manifestFile, manifestBytes)
   const plans = loadPlans(
@@ -465,12 +465,12 @@ export async function updateLocales({
     manifest,
     config,
     check,
-    readCatalog
+    readCatalog,
   )
   const states = loadStates(outputDir, plans, config, readCatalog)
   const filenames = new Set(plans.map(({ filename }) => filename))
   const directories = config.outputLocales.map(({ code }) =>
-    join(outputDir, code)
+    join(outputDir, code),
   )
   const orphans = directories.flatMap((directory) => {
     return existsSync(directory)
@@ -482,7 +482,7 @@ export async function updateLocales({
   if (check) {
     for (const orphan of orphans)
       print(
-        `${relative(repoRoot, orphan)}: the English source file was removed; this locale file will be deleted`
+        `${relative(repoRoot, orphan)}: the English source file was removed; this locale file will be deleted`,
       )
     return reportCheck(states, config)
   }
@@ -491,7 +491,7 @@ export async function updateLocales({
   const { outcomes, pending } = await translateStates(
     states,
     config,
-    translateBatch
+    translateBatch,
   )
   const written = writeOutcomes({
     repoRoot,
@@ -500,10 +500,10 @@ export async function updateLocales({
     plans,
     outcomes,
     orphans,
-    inputs
+    inputs,
   })
   print(
-    `Translated ${pending} strings; updated ${written} files across ${config.outputLocales.length} locales.`
+    `Translated ${pending} strings; updated ${written} files across ${config.outputLocales.length} locales.`,
   )
   print(`Source provenance: ${relative(repoRoot, manifestFile)}`)
   return 0
@@ -516,28 +516,28 @@ type TranslationOutcome =
 async function translateStates(
   states: readonly LocaleFileState[],
   config: TranslationPipelineConfig,
-  translateBatch?: TranslateBatch
+  translateBatch?: TranslateBatch,
 ): Promise<{ outcomes: TranslationOutcome[]; pending: number }> {
   const preflight = states.flatMap((state) =>
     auditState(state, state.existing, config, 'preflight').unexpected.map(
-      (error) => `${state.label}: ${formatTokenViolation(error)}`
-    )
+      (error) => `${state.label}: ${formatTokenViolation(error)}`,
+    ),
   )
   if (preflight.length)
     throw new Error(
-      `Fix retained copy before generation:\n${preflight.join('\n')}`
+      `Fix retained copy before generation:\n${preflight.join('\n')}`,
     )
   const tasks = states.map((state) => ({
     state,
     translation: buildTranslationItems(
       state.plan.filename,
       state.pendingLeaves,
-      { strict: config.strictProtectedTokens }
-    )
+      { strict: config.strictProtectedTokens },
+    ),
   }))
   const pending = tasks.reduce(
     (total, { translation }) => total + translation.items.length,
-    0
+    0,
   )
   const batches = tasks.reduce(
     (total, { translation }) =>
@@ -545,17 +545,17 @@ async function translateStates(
       chunkItems(
         translation.items,
         config.maxItemsPerRequest,
-        config.maxSourceCharsPerRequest
+        config.maxSourceCharsPerRequest,
       ).length,
-    0
+    0,
   )
   print(
-    `Translation preflight: ${pending} strings in ${batches} initial batches; retries and truncation splits can add requests.`
+    `Translation preflight: ${pending} strings in ${batches} initial batches; retries and truncation splits can add requests.`,
   )
   const apiKey = process.env.OPENAI_API_KEY
   if (pending && !translateBatch && !apiKey)
     throw new Error(
-      `${pending} strings need translation but OPENAI_API_KEY is not set.`
+      `${pending} strings need translation but OPENAI_API_KEY is not set.`,
     )
   const usages: (ResponseUsage | undefined)[] = []
   const counter = createRequestCounter()
@@ -571,7 +571,7 @@ async function translateStates(
           glossary: config.glossary,
           strictProtectedTokens: config.strictProtectedTokens,
           maxTruncationSplitDepth: config.maxTruncationSplitDepth,
-          onUsage: (usage) => usages.push(usage)
+          onUsage: (usage) => usages.push(usage),
         })
       : async () => {
           throw new Error('No translator available')
@@ -586,7 +586,7 @@ async function translateStates(
               state.locale,
               translation.items,
               translator,
-              config
+              config,
             )
           : new Map<string, string>()
         const values = new Map([
@@ -594,15 +594,15 @@ async function translateStates(
           ...assembleLeafTranslations(
             state.pendingLeaves,
             translation,
-            translated
-          )
+            translated,
+          ),
         ])
         const output = rebuildLocale(
           state.plan.source,
           state.existing,
           state.plan.invalidated,
           values,
-          state.omitted
+          state.omitted,
         )
         const audit = auditState(state, output, config, 'output')
         if (audit.unexpected.length)
@@ -611,10 +611,10 @@ async function translateStates(
       } catch (error) {
         return {
           state,
-          failure: error instanceof Error ? error.message : String(error)
+          failure: error instanceof Error ? error.message : String(error),
         }
       }
-    }
+    },
   )
   if (counter.requestCount())
     print(formatUsageSummary(usages, counter.requestCount()))
@@ -628,7 +628,7 @@ function writeOutcomes({
   plans,
   outcomes,
   orphans,
-  inputs
+  inputs,
 }: {
   repoRoot: string
   outputDir: string
@@ -645,15 +645,15 @@ function writeOutcomes({
   const completed = outcomes.filter((outcome) => 'output' in outcome)
   const updates = new Map<string, string | null>()
   const files = Object.fromEntries(
-    Object.entries(manifest.files).filter(([name]) => failedFiles.has(name))
+    Object.entries(manifest.files).filter(([name]) => failedFiles.has(name)),
   )
   const knownViolations = Object.fromEntries(
     Object.entries(manifest.knownViolations ?? {}).filter(([name]) =>
-      failedFiles.has(name)
-    )
+      failedFiles.has(name),
+    ),
   )
   for (const plan of plans.filter(
-    ({ filename }) => !failedFiles.has(filename)
+    ({ filename }) => !failedFiles.has(filename),
   )) {
     const sourceBytes = serializeLocale(plan.source)
     files[plan.filename] = execFileSync(
@@ -662,13 +662,13 @@ function writeOutcomes({
       {
         cwd: repoRoot,
         input: sourceBytes,
-        encoding: 'utf8'
-      }
+        encoding: 'utf8',
+      },
     ).trim()
     updates.set(join(entryDir, plan.filename), sourceBytes)
     const remaining = new Set<string>()
     for (const { state, output, known } of completed.filter(
-      ({ state }) => state.plan === plan
+      ({ state }) => state.plan === plan,
     )) {
       const bytes = serializeLocale(output)
       updates.set(state.outputFile, bytes)
@@ -679,25 +679,25 @@ function writeOutcomes({
   for (const orphan of orphans) updates.set(orphan, null)
   updates.set(
     manifestFile,
-    serializeManifest({ version: 1, files, knownViolations })
+    serializeManifest({ version: 1, files, knownViolations }),
   )
   const written = writeCatalogUpdates(updates, inputs)
   if (failures.length)
     throw new Error(
-      `Translation failed for ${failures.length} locale files:\n${failures.map(({ state, failure }) => `${state.label}: ${failure}`).join('\n')}\nAll locale results for ${[...failedFiles].join(', ')} were discarded together. Other entry files were written and recorded in the manifest.`
+      `Translation failed for ${failures.length} locale files:\n${failures.map(({ state, failure }) => `${state.label}: ${failure}`).join('\n')}\nAll locale results for ${[...failedFiles].join(', ')} were discarded together. Other entry files were written and recorded in the manifest.`,
     )
   return written
 }
 
 function writeCatalogUpdates(
   updates: ReadonlyMap<string, string | null>,
-  inputs: ReadonlyMap<string, string | null>
+  inputs: ReadonlyMap<string, string | null>,
 ): number {
   for (const [file, original] of inputs) {
     const current = existsSync(file) ? readFileSync(file, 'utf8') : null
     if (current !== original)
       throw new Error(
-        `${file} changed during translation. No files were written; rerun against the edited catalogs.`
+        `${file} changed during translation. No files were written; rerun against the edited catalogs.`,
       )
   }
   let written = 0
@@ -718,7 +718,7 @@ if (isMainModule(import.meta.url)) {
     const options = parseOptions(process.argv.slice(2))
     process.exitCode = await updateLocales({
       repoRoot: resolve(import.meta.dirname, '../..'),
-      ...options
+      ...options,
     })
   }
   run().catch((error: unknown) => {

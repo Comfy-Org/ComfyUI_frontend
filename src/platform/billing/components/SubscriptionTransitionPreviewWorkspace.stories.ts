@@ -18,9 +18,9 @@ const meta: Meta<typeof SubscriptionTransitionPreviewWorkspace> = {
     (story) => ({
       components: { story },
       template:
-        '<div class="mx-auto flex h-[680px] w-[460px] flex-col rounded-2xl border border-border bg-secondary p-12"><story /></div>'
-    })
-  ]
+        '<div class="mx-auto flex h-[680px] w-[460px] flex-col rounded-2xl border border-border bg-secondary p-12"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -36,7 +36,7 @@ function plan(
   tier: PreviewPlanInfo['tier'],
   duration: PreviewPlanInfo['duration'],
   priceCents: number,
-  periodEnd: string
+  periodEnd: string,
 ): PreviewPlanInfo {
   return {
     slug: `${tier.toLowerCase()}-${duration.toLowerCase()}`,
@@ -47,15 +47,15 @@ function plan(
     seat_summary: {
       seat_count: 1,
       total_cost_cents: priceCents,
-      total_credits_cents: 0
+      total_credits_cents: 0,
     },
-    period_end: periodEnd
+    period_end: periodEnd,
   }
 }
 
-function cancelledSubscription(
+function canceledSubscription(
   tier: NonNullable<SubscriptionInfo['tier']>,
-  duration: NonNullable<SubscriptionInfo['duration']> = 'MONTHLY'
+  duration: NonNullable<SubscriptionInfo['duration']> = 'MONTHLY',
 ): SubscriptionInfo {
   return {
     isActive: true,
@@ -67,11 +67,11 @@ function cancelledSubscription(
     endDate: CANCEL_DATE,
     isCancelled: true,
     hasFunds: true,
-    agentHasFunds: true
+    agentHasFunds: true,
   }
 }
 
-const notCancelledSubscription: SubscriptionInfo = {
+const notCanceledSubscription: SubscriptionInfo = {
   isActive: true,
   tier: 'STANDARD',
   duration: 'MONTHLY',
@@ -81,23 +81,23 @@ const notCancelledSubscription: SubscriptionInfo = {
   endDate: null,
   isCancelled: false,
   hasFunds: true,
-  agentHasFunds: true
+  agentHasFunds: true,
 }
 
 function story(
   previewData: PreviewSubscribeResponse,
-  subscription: SubscriptionInfo
+  subscription: SubscriptionInfo,
 ): Story {
   return {
     args: { previewData },
     beforeEach() {
       i18n.global.locale.value = 'en'
       setBillingContextMock({ subscription })
-    }
+    },
   }
 }
 
-export const NotCancelled: Story = story(
+export const NotCanceled: Story = story(
   {
     allowed: true,
     transition_type: 'upgrade',
@@ -108,9 +108,9 @@ export const NotCancelled: Story = story(
     credits_today_cents: 0,
     credits_next_period_cents: 0,
     current_plan: plan('STANDARD', 'MONTHLY', 2000, NEXT_MONTHLY_RENEWAL),
-    new_plan: plan('CREATOR', 'MONTHLY', 3500, NEXT_MONTHLY_RENEWAL)
+    new_plan: plan('CREATOR', 'MONTHLY', 3500, NEXT_MONTHLY_RENEWAL),
   } satisfies PreviewSubscribeResponse,
-  notCancelledSubscription
+  notCanceledSubscription,
 )
 
 export const ReactivatingUpgrade: Story = story(
@@ -124,9 +124,9 @@ export const ReactivatingUpgrade: Story = story(
     credits_today_cents: 0,
     credits_next_period_cents: 0,
     current_plan: plan('CREATOR', 'MONTHLY', 3500, CANCEL_DATE),
-    new_plan: plan('PRO', 'MONTHLY', 10_000, NEXT_MONTHLY_RENEWAL)
+    new_plan: plan('PRO', 'MONTHLY', 10_000, NEXT_MONTHLY_RENEWAL),
   } satisfies PreviewSubscribeResponse,
-  cancelledSubscription('CREATOR')
+  canceledSubscription('CREATOR'),
 )
 
 export const ReactivatingDowngrade: Story = story(
@@ -140,9 +140,9 @@ export const ReactivatingDowngrade: Story = story(
     credits_today_cents: 0,
     credits_next_period_cents: 0,
     current_plan: plan('PRO', 'MONTHLY', 10_000, CANCEL_DATE),
-    new_plan: plan('CREATOR', 'MONTHLY', 3500, NEXT_MONTHLY_AFTER_CANCEL)
+    new_plan: plan('CREATOR', 'MONTHLY', 3500, NEXT_MONTHLY_AFTER_CANCEL),
   } satisfies PreviewSubscribeResponse,
-  cancelledSubscription('PRO')
+  canceledSubscription('PRO'),
 )
 
 export const ReactivatingMonthlyToAnnual: Story = story(
@@ -156,9 +156,9 @@ export const ReactivatingMonthlyToAnnual: Story = story(
     credits_today_cents: 0,
     credits_next_period_cents: 0,
     current_plan: plan('CREATOR', 'MONTHLY', 3500, CANCEL_DATE),
-    new_plan: plan('CREATOR', 'ANNUAL', 33_600, NEXT_ANNUAL_RENEWAL)
+    new_plan: plan('CREATOR', 'ANNUAL', 33_600, NEXT_ANNUAL_RENEWAL),
   } satisfies PreviewSubscribeResponse,
-  cancelledSubscription('CREATOR')
+  canceledSubscription('CREATOR'),
 )
 
 export const ReactivatingAnnualToMonthly: Story = story(
@@ -172,9 +172,9 @@ export const ReactivatingAnnualToMonthly: Story = story(
     credits_today_cents: 0,
     credits_next_period_cents: 0,
     current_plan: plan('CREATOR', 'ANNUAL', 33_600, CANCEL_DATE),
-    new_plan: plan('CREATOR', 'MONTHLY', 3500, NEXT_MONTHLY_RENEWAL)
+    new_plan: plan('CREATOR', 'MONTHLY', 3500, NEXT_MONTHLY_RENEWAL),
   } satisfies PreviewSubscribeResponse,
-  cancelledSubscription('CREATOR', 'ANNUAL')
+  canceledSubscription('CREATOR', 'ANNUAL'),
 )
 
 export const ReactivatingAboveThreshold: Story = story(
@@ -188,7 +188,7 @@ export const ReactivatingAboveThreshold: Story = story(
     credits_today_cents: 0,
     credits_next_period_cents: 0,
     current_plan: plan('STANDARD', 'MONTHLY', 2000, CANCEL_DATE),
-    new_plan: plan('PRO', 'MONTHLY', 10_000, NEXT_MONTHLY_RENEWAL)
+    new_plan: plan('PRO', 'MONTHLY', 10_000, NEXT_MONTHLY_RENEWAL),
   } satisfies PreviewSubscribeResponse,
-  cancelledSubscription('STANDARD')
+  canceledSubscription('STANDARD'),
 )

@@ -1,7 +1,7 @@
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
 import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
@@ -11,12 +11,12 @@ import type {
   LGraph,
   LGraphGroup,
   LinkNetwork,
-  SerialisableGraph
+  SerialisableGraph,
 } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphEventMode,
   LGraphNode,
-  LLink
+  LLink,
 } from '@/lib/litegraph/src/litegraph'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { vi } from 'vitest'
@@ -43,12 +43,12 @@ export function createNodeState(overrides: Partial<NodeState> = {}): NodeState {
     title: 'Test Node',
     type: 'TestNode',
     ...overrides,
-    properties: overrides.properties ?? {}
+    properties: overrides.properties ?? {},
   }
 }
 
 export function createMockLGraphNode(
-  overrides: Partial<LGraphNode> | Record<string, unknown> = {}
+  overrides: Partial<LGraphNode> | Record<string, unknown> = {},
 ): LGraphNode {
   const nodeOverrides = overrides as Partial<LGraphNode>
   const size = nodeOverrides.size ?? [100, 100]
@@ -61,44 +61,31 @@ export function createMockLGraphNode(
     mode: LGraphEventMode.ALWAYS,
     flags: {},
     title_buttons: [],
-    ...nodeOverrides
+    ...nodeOverrides,
   })
 }
 
 export function createMockPositionable(
-  overrides: Partial<Positionable> = {}
+  overrides: Partial<Positionable> = {},
 ): Positionable {
   const partial: Partial<Positionable> = {
     id: toGroupId(1),
     pos: [0, 0],
-    ...overrides
+    ...overrides,
   }
   return partial as Positionable
 }
 
 export function createMockLGraphGroup(
-  overrides: Partial<LGraphGroup> = {}
+  overrides: Partial<LGraphGroup> = {},
 ): LGraphGroup {
   const partial: Partial<LGraphGroup> = {
     id: toGroupId(1),
     pos: [0, 0],
     boundingRect: new Rectangle(0, 0, 100, 100),
-    ...overrides
+    ...overrides,
   }
   return partial as LGraphGroup
-}
-
-export function createMockSubgraphNode(
-  subNodes: LGraphNode[],
-  overrides: Partial<LGraphNode> | Record<string, unknown> = {}
-): LGraphNode {
-  const baseNode = createMockLGraphNode(overrides)
-  return Object.assign(baseNode, {
-    isSubgraphNode: () => true,
-    subgraph: {
-      nodes: subNodes
-    }
-  })
 }
 
 export function createMockLGraph(overrides: Partial<LGraph> = {}): LGraph {
@@ -111,45 +98,45 @@ export function createMockLGraph(overrides: Partial<LGraph> = {}): LGraph {
     _groups: [],
     links: createMockLinks([]),
     getNodeById: (id: NodeId) => byId.get(String(id)) ?? null,
-    ...overrides
+    ...overrides,
   })
   return Object.assign(graph, { rootGraph: overrides.rootGraph ?? graph })
 }
 
 export function createMockLinkNetwork(
-  overrides: Partial<LinkNetwork> = {}
+  overrides: Partial<LinkNetwork> = {},
 ): LinkNetwork {
   return {
-    ...overrides
+    ...overrides,
   } as LinkNetwork
 }
 
 export function createMockNodeInputSlot(
-  overrides: Partial<INodeInputSlot> = {}
+  overrides: Partial<INodeInputSlot> = {},
 ): INodeInputSlot {
   return {
     name: 'input',
     type: '*',
     boundingRect: [0, 0, 0, 0],
     link: null,
-    ...overrides
+    ...overrides,
   }
 }
 
 export function createMockNodeOutputSlot(
-  overrides: Partial<INodeOutputSlot> = {}
+  overrides: Partial<INodeOutputSlot> = {},
 ): INodeOutputSlot {
   return {
     name: 'output',
     type: '*',
     boundingRect: [0, 0, 0, 0],
     links: null,
-    ...overrides
+    ...overrides,
   }
 }
 
 export function createMockLGraphNodeWithArrayBoundingRect(
-  name: string
+  name: string,
 ): LGraphNode {
   const node = new LGraphNode(name)
   return node
@@ -162,15 +149,15 @@ export function createMockFileList(files: File[]): FileList {
       item: (index: number) => files[index] ?? null,
       [Symbol.iterator]: function* () {
         yield* files
-      }
+      },
     },
-    files
+    files,
   )
   return fileList
 }
 
 export function createMockChangeTracker(
-  overrides: Partial<ChangeTracker> = {}
+  overrides: Partial<ChangeTracker> = {},
 ): ChangeTracker {
   const partial = {
     initialState: {
@@ -180,7 +167,7 @@ export function createMockChangeTracker(
       links: [],
       groups: [],
       config: {},
-      version: 0.4
+      version: 0.4,
     },
     activeState: {
       last_node_id: 0,
@@ -189,7 +176,7 @@ export function createMockChangeTracker(
       links: [],
       groups: [],
       config: {},
-      version: 0.4
+      version: 0.4,
     },
     undoQueue: [],
     redoQueue: [],
@@ -203,20 +190,20 @@ export function createMockChangeTracker(
     reset: vi.fn(),
     restore: vi.fn(),
     store: vi.fn(),
-    ...overrides
+    ...overrides,
   }
   return partial as Partial<ChangeTracker> as ChangeTracker
 }
 
 export function createMockLoadedWorkflow(
-  overrides: Partial<LoadedComfyWorkflow> | Record<string, unknown> = {}
+  overrides: Partial<LoadedComfyWorkflow> | Record<string, unknown> = {},
 ): LoadedComfyWorkflow {
   return fromPartial<LoadedComfyWorkflow>({
     changeTracker: createMockChangeTracker(),
     graph: null,
     adoptGraph: vi.fn(),
     releaseGraph: vi.fn(),
-    ...overrides
+    ...overrides,
   })
 }
 
@@ -229,7 +216,7 @@ export function createMockLLink(overrides: Partial<LLink> = {}): LLink {
     target_id: toNodeId(2),
     target_slot: 0,
     _pos: [0, 0],
-    ...overrides
+    ...overrides,
   }
   return partial as LLink
 }
@@ -245,7 +232,7 @@ export function createMockLinks(links: LLink[]): LGraph['links'] {
 }
 export function reloadSerializedGraph(
   serialized: ISerialisedGraph | SerialisableGraph,
-  graphFactory: () => LGraph
+  graphFactory: () => LGraph,
 ): LGraph {
   const payload = JSON.parse(JSON.stringify(serialized)) as typeof serialized
   const reloaded = graphFactory()
@@ -261,7 +248,7 @@ export function createTestLink(
   sourceNode: LGraphNode,
   outputSlot: number,
   targetNode: LGraphNode,
-  inputSlot: number
+  inputSlot: number,
 ): LLink {
   const linkId = toLinkId(Number(graph.state.lastLinkId) + 1)
   graph.state.lastLinkId = linkId
@@ -271,7 +258,7 @@ export function createTestLink(
     sourceNode.id,
     outputSlot,
     targetNode.id,
-    inputSlot
+    inputSlot,
   )
   if (!graph._addLink(link)) {
     throw new Error('Failed to add test link')

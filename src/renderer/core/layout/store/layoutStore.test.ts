@@ -14,13 +14,13 @@ import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
 import type {
   LayoutChange,
-  LayoutOperation
+  LayoutOperation,
 } from '@/renderer/core/layout/types'
 import type { NodeLayout } from '@comfyorg/graph-model/layout'
 
 const mockReportError = vi.hoisted(() => vi.fn())
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mockReportError
+  reportError: mockReportError,
 }))
 
 const GRAPH = createUuidv4()
@@ -35,7 +35,7 @@ describe('layoutStore CRDT operations', () => {
     size: { width: 200, height: 100 },
     zIndex: 0,
     visible: true,
-    bounds: { x: 100, y: 100, width: 200, height: 100 }
+    bounds: { x: 100, y: 100, width: 200, height: 100 },
   })
 
   it('should create and retrieve nodes', () => {
@@ -49,7 +49,7 @@ describe('layoutStore CRDT operations', () => {
       layout,
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     const nodeRef = layoutStore.getNodeLayoutRef(GRAPH, nodeId)
@@ -74,7 +74,7 @@ describe('layoutStore CRDT operations', () => {
       layout,
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     const newPosition = { x: 200, y: 300 }
@@ -85,7 +85,7 @@ describe('layoutStore CRDT operations', () => {
       position: newPosition,
       timestamp: Date.now(),
       source: LayoutSource.Vue,
-      actor: 'test'
+      actor: 'test',
     })
 
     const nodeRef = layoutStore.getNodeLayoutRef(GRAPH, nodeId)
@@ -103,7 +103,7 @@ describe('layoutStore CRDT operations', () => {
       layout,
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     const newSize = { width: 300, height: 150 }
@@ -114,7 +114,7 @@ describe('layoutStore CRDT operations', () => {
       size: newSize,
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     const nodeRef = layoutStore.getNodeLayoutRef(GRAPH, nodeId)
@@ -132,7 +132,7 @@ describe('layoutStore CRDT operations', () => {
       layout,
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     layoutStore.applyOperation({
@@ -141,7 +141,7 @@ describe('layoutStore CRDT operations', () => {
       nodeId,
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     const nodeRef = layoutStore.getNodeLayoutRef(GRAPH, nodeId)
@@ -161,7 +161,7 @@ describe('layoutStore CRDT operations', () => {
         nodeId,
         layout: createTestNode(nodeId),
         timestamp: Date.now(),
-        source: LayoutSource.Vue
+        source: LayoutSource.Vue,
       })
     }
 
@@ -190,7 +190,7 @@ describe('layoutStore CRDT operations', () => {
       layout: layoutA,
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     layoutStore.applyOperation({
@@ -200,7 +200,7 @@ describe('layoutStore CRDT operations', () => {
       layout: layoutB,
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     const scopedChanges: LayoutChange[] = []
@@ -209,7 +209,7 @@ describe('layoutStore CRDT operations', () => {
       nodeA,
       (change) => {
         scopedChanges.push(change)
-      }
+      },
     )
 
     layoutStore.applyOperation({
@@ -219,7 +219,7 @@ describe('layoutStore CRDT operations', () => {
       position: { x: 400, y: 400 },
       timestamp: Date.now(),
       source: LayoutSource.Vue,
-      actor: 'test'
+      actor: 'test',
     })
 
     await vi.waitFor(() => {
@@ -233,7 +233,7 @@ describe('layoutStore CRDT operations', () => {
       position: { x: 200, y: 250 },
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     await vi.waitFor(() => {
@@ -255,7 +255,7 @@ describe('layoutStore CRDT operations', () => {
       layout,
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     const callOrder: string[] = []
@@ -273,7 +273,7 @@ describe('layoutStore CRDT operations', () => {
       position: { x: 320, y: 180 },
       timestamp: Date.now(),
       source: LayoutSource.Vue,
-      actor: 'test'
+      actor: 'test',
     })
 
     expect(callOrder).toEqual([])
@@ -297,32 +297,32 @@ describe('layoutStore CRDT operations', () => {
       layout,
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     const errors = {
       geometry: new Error('geometry listener failed'),
       global: new Error('global listener failed'),
-      node: new Error('node listener failed')
+      node: new Error('node listener failed'),
     }
     const listenersBefore = {
       geometry: vi.fn(),
       global: vi.fn(),
-      node: vi.fn()
+      node: vi.fn(),
     }
     const listenersAfter = {
       geometry: vi.fn(),
       global: vi.fn(),
-      node: vi.fn()
+      node: vi.fn(),
     }
     const stopBeforeGeometry = layoutStore.onGeometryChange(
-      listenersBefore.geometry
+      listenersBefore.geometry,
     )
     const stopFailingGeometry = layoutStore.onGeometryChange(() => {
       throw errors.geometry
     })
     const stopAfterGeometry = layoutStore.onGeometryChange(
-      listenersAfter.geometry
+      listenersAfter.geometry,
     )
     const stopBeforeGlobal = layoutStore.onChange(listenersBefore.global)
     const stopFailingGlobal = layoutStore.onChange(() => {
@@ -332,7 +332,7 @@ describe('layoutStore CRDT operations', () => {
     const stopBeforeNode = layoutStore.onNodeChange(
       GRAPH,
       nodeId,
-      listenersBefore.node
+      listenersBefore.node,
     )
     const stopFailingNode = layoutStore.onNodeChange(GRAPH, nodeId, () => {
       throw errors.node
@@ -340,7 +340,7 @@ describe('layoutStore CRDT operations', () => {
     const stopAfterNode = layoutStore.onNodeChange(
       GRAPH,
       nodeId,
-      listenersAfter.node
+      listenersAfter.node,
     )
     onTestFinished(() => {
       stopBeforeGeometry()
@@ -361,7 +361,7 @@ describe('layoutStore CRDT operations', () => {
       position: { x: 300, y: 200 },
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     await vi.waitFor(() => {
@@ -383,9 +383,9 @@ describe('layoutStore CRDT operations', () => {
           feature_area: 'canvas',
           operation: 'sync',
           outcome: 'failed',
-          listener_scope: scope
+          listener_scope: scope,
         },
-        level: 'error'
+        level: 'error',
       })
     }
 
@@ -396,7 +396,7 @@ describe('layoutStore CRDT operations', () => {
       position: { x: 400, y: 300 },
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     await vi.waitFor(() => {
@@ -424,7 +424,7 @@ describe('layoutStore CRDT operations', () => {
       nodeId,
       layout: createTestNode(nodeId),
       timestamp: Date.now(),
-      source: LayoutSource.Canvas
+      source: LayoutSource.Canvas,
     })
 
     layoutStore.applyOperation({
@@ -434,7 +434,7 @@ describe('layoutStore CRDT operations', () => {
       position: { x: 10, y: 20 },
       timestamp: Date.now(),
       source: LayoutSource.Vue,
-      actor: 'test'
+      actor: 'test',
     })
 
     expect(staleListener).not.toHaveBeenCalled()
@@ -451,7 +451,7 @@ describe('layoutStore CRDT operations', () => {
       layout,
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     const globalChanges: LayoutChange[] = []
@@ -466,7 +466,7 @@ describe('layoutStore CRDT operations', () => {
       position: { x: 120, y: 110 },
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
     layoutStore.applyOperation({
       type: 'moveNode',
@@ -475,7 +475,7 @@ describe('layoutStore CRDT operations', () => {
       position: { x: 150, y: 140 },
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     expect(globalChanges).toHaveLength(0)
@@ -485,7 +485,7 @@ describe('layoutStore CRDT operations', () => {
     expect(globalChanges).toHaveLength(2)
     expect(globalChanges.map((change) => change.operation.type)).toEqual([
       'moveNode',
-      'moveNode'
+      'moveNode',
     ])
 
     unsubscribe()
@@ -502,7 +502,7 @@ describe('layoutStore CRDT operations', () => {
       layout,
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     const changes: LayoutChange[] = []
@@ -512,7 +512,7 @@ describe('layoutStore CRDT operations', () => {
 
     const newBounds = { x: 40, y: 60, width: 220, height: 120 }
     layoutStore.batchUpdateNodeBounds(GRAPH, [{ nodeId, bounds: newBounds }], {
-      source: LayoutSource.Vue
+      source: LayoutSource.Vue,
     })
 
     await vi.waitFor(() => {
@@ -545,7 +545,7 @@ describe('layoutStore CRDT operations', () => {
       layout,
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     layoutStore.batchUpdateNodeBounds(
@@ -557,11 +557,11 @@ describe('layoutStore CRDT operations', () => {
             x: layout.bounds.x,
             y: layout.bounds.y,
             width: layout.size.width,
-            height: layout.size.height + LiteGraph.NODE_TITLE_HEIGHT
-          }
-        }
+            height: layout.size.height + LiteGraph.NODE_TITLE_HEIGHT,
+          },
+        },
       ],
-      { source: LayoutSource.Vue, boundsIncludeTitleHeight: true }
+      { source: LayoutSource.Vue, boundsIncludeTitleHeight: true },
     )
 
     const nodeRef = layoutStore.getNodeLayoutRef(GRAPH, nodeId)
@@ -582,7 +582,7 @@ describe('layoutStore CRDT operations', () => {
       layout,
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     layoutStore.batchUpdateNodeBounds(
@@ -594,11 +594,11 @@ describe('layoutStore CRDT operations', () => {
             x: layout.bounds.x,
             y: layout.bounds.y,
             width: layout.size.width,
-            height: layout.size.height + LiteGraph.NODE_TITLE_HEIGHT
-          }
-        }
+            height: layout.size.height + LiteGraph.NODE_TITLE_HEIGHT,
+          },
+        },
       ],
-      { source: LayoutSource.Vue, boundsIncludeTitleHeight: true }
+      { source: LayoutSource.Vue, boundsIncludeTitleHeight: true },
     )
 
     const nodeRef = layoutStore.getNodeLayoutRef(GRAPH, nodeId)
@@ -616,17 +616,17 @@ describe('layoutStore CRDT operations', () => {
       layout,
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     const originalTitleHeightDescriptor = Object.getOwnPropertyDescriptor(
       LiteGraph,
-      'NODE_TITLE_HEIGHT'
+      'NODE_TITLE_HEIGHT',
     )
     Object.defineProperty(LiteGraph, 'NODE_TITLE_HEIGHT', {
       configurable: true,
       value: undefined,
-      writable: true
+      writable: true,
     })
 
     try {
@@ -639,11 +639,11 @@ describe('layoutStore CRDT operations', () => {
               x: layout.bounds.x,
               y: layout.bounds.y,
               width: layout.size.width,
-              height: layout.size.height
-            }
-          }
+              height: layout.size.height,
+            },
+          },
         ],
-        { source: LayoutSource.Vue, boundsIncludeTitleHeight: true }
+        { source: LayoutSource.Vue, boundsIncludeTitleHeight: true },
       )
 
       const nodeRef = layoutStore.getNodeLayoutRef(GRAPH, nodeId)
@@ -653,7 +653,7 @@ describe('layoutStore CRDT operations', () => {
         Object.defineProperty(
           LiteGraph,
           'NODE_TITLE_HEIGHT',
-          originalTitleHeightDescriptor
+          originalTitleHeightDescriptor,
         )
       }
     }
@@ -673,7 +673,7 @@ describe('reroute layouts outlive an active-graph reseed', () => {
       position: POSITION,
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
   }
 
@@ -683,10 +683,10 @@ describe('reroute layouts outlive an active-graph reseed', () => {
     layoutStore.clearViewGeometry()
 
     expect(layoutStore.getRerouteLayout(GRAPH_ID, REROUTE)?.position).toEqual(
-      POSITION
+      POSITION,
     )
     expect(layoutStore.queryRerouteAtPoint(GRAPH_ID, POSITION)?.id).toBe(
-      REROUTE
+      REROUTE,
     )
   })
 
@@ -699,7 +699,7 @@ describe('reroute layouts outlive an active-graph reseed', () => {
       rerouteId: REROUTE,
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     expect(layoutStore.getRerouteLayout(GRAPH_ID, REROUTE)).toBeNull()
@@ -721,14 +721,14 @@ describe('root-scoped group and reroute layouts', () => {
     return {
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     } as const
   }
 
   it('isolates colliding local IDs across reads, moves, queries, deletes, and clears', () => {
     for (const [graphId, offset] of [
       [FIRST_GRAPH, 10],
-      [SECOND_GRAPH, 100]
+      [SECOND_GRAPH, 100],
     ] as const) {
       apply({
         ...metadata(),
@@ -738,15 +738,15 @@ describe('root-scoped group and reroute layouts', () => {
         layout: {
           id: GROUP_ID,
           position: { x: offset, y: offset },
-          size: { width: 40, height: 40 }
-        }
+          size: { width: 40, height: 40 },
+        },
       })
       apply({
         ...metadata(),
         type: 'createReroute',
         graphId,
         rerouteId: REROUTE_ID,
-        position: { x: offset + 5, y: offset + 5 }
+        position: { x: offset + 5, y: offset + 5 },
       })
     }
 
@@ -756,54 +756,54 @@ describe('root-scoped group and reroute layouts', () => {
       graphId: FIRST_GRAPH,
       groupId: GROUP_ID,
       position: { x: 20, y: 30 },
-      size: { width: 50, height: 60 }
+      size: { width: 50, height: 60 },
     })
     apply({
       ...metadata(),
       type: 'moveReroute',
       graphId: FIRST_GRAPH,
       rerouteId: REROUTE_ID,
-      position: { x: 25, y: 35 }
+      position: { x: 25, y: 35 },
     })
 
     expect(layoutStore.getGroupLayout(FIRST_GRAPH, GROUP_ID)?.position).toEqual(
-      { x: 20, y: 30 }
+      { x: 20, y: 30 },
     )
     expect(
-      layoutStore.getGroupLayout(SECOND_GRAPH, GROUP_ID)?.position
+      layoutStore.getGroupLayout(SECOND_GRAPH, GROUP_ID)?.position,
     ).toEqual({ x: 100, y: 100 })
     expect(layoutStore.getAllGroups(FIRST_GRAPH).value.size).toBe(1)
     expect(layoutStore.getAllGroups(SECOND_GRAPH).value.size).toBe(1)
     expect(
-      layoutStore.getRerouteLayout(FIRST_GRAPH, REROUTE_ID)?.position
+      layoutStore.getRerouteLayout(FIRST_GRAPH, REROUTE_ID)?.position,
     ).toEqual({ x: 25, y: 35 })
     expect(
-      layoutStore.getRerouteLayout(SECOND_GRAPH, REROUTE_ID)?.position
+      layoutStore.getRerouteLayout(SECOND_GRAPH, REROUTE_ID)?.position,
     ).toEqual({ x: 105, y: 105 })
     expect(
-      layoutStore.queryRerouteAtPoint(FIRST_GRAPH, { x: 25, y: 35 })?.id
+      layoutStore.queryRerouteAtPoint(FIRST_GRAPH, { x: 25, y: 35 })?.id,
     ).toBe(REROUTE_ID)
     expect(
-      layoutStore.queryRerouteAtPoint(SECOND_GRAPH, { x: 25, y: 35 })
+      layoutStore.queryRerouteAtPoint(SECOND_GRAPH, { x: 25, y: 35 }),
     ).toBeNull()
 
     apply({
       ...metadata(),
       type: 'deleteGroup',
       graphId: FIRST_GRAPH,
-      groupId: GROUP_ID
+      groupId: GROUP_ID,
     })
     apply({
       ...metadata(),
       type: 'deleteReroute',
       graphId: FIRST_GRAPH,
-      rerouteId: REROUTE_ID
+      rerouteId: REROUTE_ID,
     })
     expect(layoutStore.getGroupLayout(FIRST_GRAPH, GROUP_ID)).toBeNull()
     expect(layoutStore.getRerouteLayout(FIRST_GRAPH, REROUTE_ID)).toBeNull()
     expect(layoutStore.getGroupLayout(SECOND_GRAPH, GROUP_ID)).not.toBeNull()
     expect(
-      layoutStore.getRerouteLayout(SECOND_GRAPH, REROUTE_ID)
+      layoutStore.getRerouteLayout(SECOND_GRAPH, REROUTE_ID),
     ).not.toBeNull()
   })
 })
@@ -828,11 +828,11 @@ describe('root-scoped node layouts', () => {
         size: { width: 10, height: 10 },
         zIndex: 0,
         visible: true,
-        bounds: { x, y: 0, width: 10, height: 10 }
+        bounds: { x, y: 0, width: 10, height: 10 },
       },
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
   }
 
@@ -842,11 +842,11 @@ describe('root-scoped node layouts', () => {
     seedNode(SECOND_GRAPH, nodeId, 100)
     layoutStore.reportContentSize(FIRST_GRAPH, nodeId, {
       width: 20,
-      height: 20
+      height: 20,
     })
     layoutStore.reportContentSize(SECOND_GRAPH, nodeId, {
       width: 30,
-      height: 30
+      height: 30,
     })
 
     layoutStore.applyOperation({
@@ -855,13 +855,13 @@ describe('root-scoped node layouts', () => {
       nodeId,
       timestamp: Date.now(),
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
 
     expect(layoutStore.getNodeLayoutRef(FIRST_GRAPH, nodeId).value).toBeNull()
     expect(layoutStore.contentSizeOf(FIRST_GRAPH, nodeId)).toBeUndefined()
     expect(
-      layoutStore.getNodeLayoutRef(SECOND_GRAPH, nodeId).value?.position
+      layoutStore.getNodeLayoutRef(SECOND_GRAPH, nodeId).value?.position,
     ).toEqual({ x: 100, y: 0 })
     expect(layoutStore.contentSizeOf(SECOND_GRAPH, nodeId)?.width).toBe(30)
   })
@@ -871,7 +871,7 @@ describe('root-scoped node layouts', () => {
     seedNode(FIRST_GRAPH, nodeId, 42)
 
     expect(
-      layoutStore.getNodeLayoutRef(FIRST_GRAPH, nodeId).value?.position
+      layoutStore.getNodeLayoutRef(FIRST_GRAPH, nodeId).value?.position,
     ).toEqual({ x: 42, y: 0 })
     expect(layoutStore.getNodeLayoutRef(SECOND_GRAPH, nodeId).value).toBeNull()
   })
@@ -882,23 +882,23 @@ describe('root-scoped node layouts', () => {
     seedNode(SECOND_GRAPH, nodeId, 100)
     layoutStore.reportContentSize(FIRST_GRAPH, nodeId, {
       width: 20,
-      height: 20
+      height: 20,
     })
     layoutStore.reportContentSize(SECOND_GRAPH, nodeId, {
       width: 30,
-      height: 30
+      height: 30,
     })
     for (const graphId of [FIRST_GRAPH, SECOND_GRAPH]) {
       layoutStore.updateNodeSlotOffsets(graphId, nodeId, [
         {
           index: 0,
           type: 'input',
-          bounds: { x: -5, y: 5, width: 10, height: 10 }
-        }
+          bounds: { x: -5, y: 5, width: 10, height: 10 },
+        },
       ])
       layoutStore.setDerivedSlotAnchors(graphId, nodeId, {
         input: new Map([[0, { x: -6, y: 14 }]]),
-        output: new Map()
+        output: new Map(),
       })
     }
 
@@ -910,11 +910,11 @@ describe('root-scoped node layouts', () => {
         layout: {
           id: GROUP_ID,
           position: { x: 0, y: 0 },
-          size: { width: 5, height: 5 }
+          size: { width: 5, height: 5 },
         },
         timestamp: Date.now(),
         source: LayoutSource.Canvas,
-        actor: 'test'
+        actor: 'test',
       })
       layoutStore.applyOperation({
         type: 'createReroute',
@@ -923,7 +923,7 @@ describe('root-scoped node layouts', () => {
         position: { x: 0, y: 0 },
         timestamp: Date.now(),
         source: LayoutSource.Canvas,
-        actor: 'test'
+        actor: 'test',
       })
     }
 
@@ -932,28 +932,28 @@ describe('root-scoped node layouts', () => {
     expect(layoutStore.getNodeLayoutRef(FIRST_GRAPH, nodeId).value).toBeNull()
     expect(layoutStore.contentSizeOf(FIRST_GRAPH, nodeId)).toBeUndefined()
     expect(
-      layoutStore.getSlotBounds(FIRST_GRAPH, nodeId, 0, 'input')
+      layoutStore.getSlotBounds(FIRST_GRAPH, nodeId, 0, 'input'),
     ).toBeNull()
     expect(
       layoutStore.derivedSlotAnchorOf(FIRST_GRAPH, nodeId, 0, 'input'),
-      'a still-mounted node keeps its anchors through an undo clear'
+      'a still-mounted node keeps its anchors through an undo clear',
     ).toEqual({ x: -6, y: 14 })
     expect(layoutStore.getGroupLayout(FIRST_GRAPH, GROUP_ID)).toBeNull()
     expect(layoutStore.getRerouteLayout(FIRST_GRAPH, REROUTE_ID)).toBeNull()
 
     expect(
-      layoutStore.getNodeLayoutRef(SECOND_GRAPH, nodeId).value
+      layoutStore.getNodeLayoutRef(SECOND_GRAPH, nodeId).value,
     ).not.toBeNull()
     expect(layoutStore.contentSizeOf(SECOND_GRAPH, nodeId)?.width).toBe(30)
     expect(layoutStore.getSlotBounds(SECOND_GRAPH, nodeId, 0, 'input')).toEqual(
-      { x: -5, y: 5, width: 10, height: 10 }
+      { x: -5, y: 5, width: 10, height: 10 },
     )
     expect(
-      layoutStore.derivedSlotAnchorOf(SECOND_GRAPH, nodeId, 0, 'input')
+      layoutStore.derivedSlotAnchorOf(SECOND_GRAPH, nodeId, 0, 'input'),
     ).toEqual({ x: -6, y: 14 })
     expect(layoutStore.getGroupLayout(SECOND_GRAPH, GROUP_ID)).not.toBeNull()
     expect(
-      layoutStore.getRerouteLayout(SECOND_GRAPH, REROUTE_ID)
+      layoutStore.getRerouteLayout(SECOND_GRAPH, REROUTE_ID),
     ).not.toBeNull()
   })
 })
@@ -972,7 +972,7 @@ describe('layoutStore link layout updates', () => {
     sourceNodeId: toNodeId('a'),
     targetNodeId: toNodeId('b'),
     sourceSlot: 0,
-    targetSlot: 0
+    targetSlot: 0,
   })
 
   it('updateLinkLayout short-circuits when bounds and centerPos are unchanged', () => {
@@ -988,7 +988,7 @@ describe('layoutStore link layout updates', () => {
     layoutStore.updateLinkLayout(toLinkId(1), baseLink())
     const moved = {
       ...baseLink(),
-      bounds: { x: 10, y: 10, width: 50, height: 50 }
+      bounds: { x: 10, y: 10, width: 50, height: 50 },
     }
 
     layoutStore.updateLinkLayout(toLinkId(1), moved)
@@ -1001,12 +1001,12 @@ describe('layoutStore link layout updates', () => {
     layoutStore.updateLinkSegmentLayout(toLinkId(1), null, {
       path: stubPath(),
       bounds: { x: 0, y: 0, width: 5, height: 5 },
-      centerPos: { x: 1, y: 1 }
+      centerPos: { x: 1, y: 1 },
     })
 
     expect(layoutStore.queryLinkSegmentAtPoint({ x: 1, y: 1 })).toEqual({
       linkId: toLinkId(1),
-      rerouteId: null
+      rerouteId: null,
     })
 
     layoutStore.deleteLinkLayout(toLinkId(1))
@@ -1033,15 +1033,15 @@ describe('layoutStore content-size performance contract', () => {
         const nodeId = toNodeId(`content-size-${count}-${index}`)
         layoutStore.reportContentSize(GRAPH, nodeId, {
           width: 240,
-          height: 150
+          height: 150,
         })
         layoutStore.reportContentSize(GRAPH, nodeId, {
           width: 240,
-          height: 150
+          height: 150,
         })
         layoutStore.reportContentSize(GRAPH, nodeId, {
           width: 241,
-          height: 151
+          height: 151,
         })
       }
 
@@ -1051,11 +1051,11 @@ describe('layoutStore content-size performance contract', () => {
       expect(
         layoutStore.contentSizeOf(
           GRAPH,
-          toNodeId(`content-size-${count}-${count - 1}`)
-        )
+          toNodeId(`content-size-${count}-${count - 1}`),
+        ),
       ).toEqual({ width: 241, height: 151 })
       stop()
-    }
+    },
   )
 })
 
@@ -1065,7 +1065,7 @@ describe('layoutStore queryLinkSegmentAtPoint DPR threading', () => {
     layoutStore.updateLinkSegmentLayout(toLinkId(1), null, {
       path: new Path2D(),
       bounds: { x: 0, y: 0, width: 100, height: 100 },
-      centerPos: { x: 50, y: 50 }
+      centerPos: { x: 50, y: 50 },
     })
   })
 
@@ -1073,7 +1073,7 @@ describe('layoutStore queryLinkSegmentAtPoint DPR threading', () => {
     return fromPartial<CanvasRenderingContext2D>({
       lineWidth: 17,
       isPointInStroke: (_path: Path2D, hitX: number, hitY: number) =>
-        hitX === x && hitY === y
+        hitX === x && hitY === y,
     })
   }
 
@@ -1082,8 +1082,8 @@ describe('layoutStore queryLinkSegmentAtPoint DPR threading', () => {
       layoutStore.queryLinkSegmentAtPoint(
         { x: 50, y: 50 },
         strokeHitOnlyAt(25, 25),
-        0.5
-      )
+        0.5,
+      ),
     ).toEqual({ linkId: toLinkId(1), rerouteId: null })
   })
 
@@ -1092,28 +1092,28 @@ describe('layoutStore queryLinkSegmentAtPoint DPR threading', () => {
       name: 'the browser DPR',
       global: 'devicePixelRatio',
       value: 2,
-      hitAt: 100
+      hitAt: 100,
     },
     {
       name: 'a sub-1 browser DPR clamped to 1',
       global: 'devicePixelRatio',
       value: 0.5,
-      hitAt: 50
+      hitAt: 50,
     },
     {
       name: 'DPR 1 without a window',
       global: 'window',
       value: undefined,
-      hitAt: 50
-    }
+      hitAt: 50,
+    },
   ])('falls back to $name when dpr is omitted', ({ global, value, hitAt }) => {
     vi.stubGlobal(global, value)
 
     expect(
       layoutStore.queryLinkSegmentAtPoint(
         { x: 50, y: 50 },
-        strokeHitOnlyAt(hitAt, hitAt)
-      )
+        strokeHitOnlyAt(hitAt, hitAt),
+      ),
     ).toEqual({ linkId: toLinkId(1), rerouteId: null })
   })
 })

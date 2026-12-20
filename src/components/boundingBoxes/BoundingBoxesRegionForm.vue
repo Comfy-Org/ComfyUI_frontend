@@ -13,7 +13,7 @@
             'flex-1 self-stretch px-2 text-xs',
             region.type === option.value
               ? 'rounded-sm bg-muted'
-              : 'text-muted-foreground hover:text-foreground'
+              : 'text-muted-foreground hover:text-foreground',
           )
         "
         @click="emit('update:type', option.value)"
@@ -97,6 +97,6 @@ const { t } = useI18n()
 
 const typeOptions = computed(() => [
   { value: 'obj' as const, label: t('boundingBoxes.typeObj') },
-  { value: 'text' as const, label: t('boundingBoxes.typeText') }
+  { value: 'text' as const, label: t('boundingBoxes.typeText') },
 ])
 </script>

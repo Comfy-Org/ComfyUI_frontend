@@ -7,7 +7,7 @@ export function useTelemetry(): TelemetryDispatcher | null {
 }
 
 export function setTelemetryRegistry(
-  registry: TelemetryDispatcher | null
+  registry: TelemetryDispatcher | null,
 ): void {
   _telemetryRegistry = registry
 }

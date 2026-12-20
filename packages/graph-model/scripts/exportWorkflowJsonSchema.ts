@@ -3,17 +3,17 @@ import {
   readFileSync,
   renameSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import {
   nextWorkflowJsonSchema,
-  workflowJsonSchemaVersion
+  workflowJsonSchemaVersion,
 } from '../src/workflowJsonSchema'
 
 const exportPath = fileURLToPath(
-  new URL('../src/workflowJsonSchema.json', import.meta.url)
+  new URL('../src/workflowJsonSchema.json', import.meta.url),
 )
 
 const committed: unknown = existsSync(exportPath)
@@ -30,5 +30,5 @@ try {
   throw error
 }
 process.stdout.write(
-  `Wrote workflow JSON Schema v${workflowJsonSchemaVersion(next)} to ${exportPath}\n`
+  `Wrote workflow JSON Schema v${workflowJsonSchemaVersion(next)} to ${exportPath}\n`,
 )

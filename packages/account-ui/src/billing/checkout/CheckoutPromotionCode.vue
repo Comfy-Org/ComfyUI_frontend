@@ -28,7 +28,7 @@ import type { CheckoutCopy } from './checkoutCopy'
 const {
   appliedCode,
   disabled = false,
-  copy
+  copy,
 } = defineProps<{
   appliedCode: string | undefined
   disabled?: boolean
@@ -45,7 +45,7 @@ watch(
   () => appliedCode,
   (applied) => {
     code.value = applied ?? ''
-  }
+  },
 )
 
 function invalidateEditedCode() {

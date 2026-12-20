@@ -17,7 +17,7 @@ import type { SpotlightStep } from './onboardingTours'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function canvasNode() {
@@ -40,15 +40,15 @@ const baseProps = {
   countedStepIdx: 0,
   countedStepsTotal: 1,
   waitingForTarget: false,
-  stepSettled: true
+  stepSettled: true,
 }
 
 function renderSpotlight(
-  props: Partial<ComponentProps<typeof TourSpotlight>> = {}
+  props: Partial<ComponentProps<typeof TourSpotlight>> = {},
 ) {
   return render(TourSpotlight, {
     props: { step: spotlightStep(), ...baseProps, ...props },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -75,7 +75,7 @@ describe('TourSpotlight interactive and masked steps', () => {
 
     expect(
       screen.getByTestId('coach-hit-region').getAttribute('fill-rule'),
-      'without evenodd the second subpath adds to the region instead of cutting it'
+      'without evenodd the second subpath adds to the region instead of cutting it',
     ).toBe('evenodd')
   })
 
@@ -84,7 +84,7 @@ describe('TourSpotlight interactive and masked steps', () => {
 
     expect(
       screen.getByRole('dialog').getAttribute('aria-modal'),
-      'keybindingService drops every keybinding while an aria-modal dialog is up'
+      'keybindingService drops every keybinding while an aria-modal dialog is up',
     ).toBe('false')
   })
 
@@ -97,7 +97,7 @@ describe('TourSpotlight interactive and masked steps', () => {
   it('still skips on Escape during an interactive step', async () => {
     const user = userEvent.setup()
     const { emitted } = renderSpotlight({
-      step: spotlightStep({ interactive: true })
+      step: spotlightStep({ interactive: true }),
     })
     await user.keyboard('{Escape}')
     expect(emitted().skip).toHaveLength(1)
@@ -109,11 +109,11 @@ describe('TourSpotlight interactive and masked steps', () => {
     registerCoachmark(COACH_IDS.inputsList, el)
 
     renderSpotlight({
-      step: spotlightStep({ coachId: COACH_IDS.inputsList })
+      step: spotlightStep({ coachId: COACH_IDS.inputsList }),
     })
 
     expect(screen.getByTestId('coach-spotlight').className).toContain(
-      'motion-safe:transition-[left,top,width,height,opacity]'
+      'motion-safe:transition-[left,top,width,height,opacity]',
     )
   })
 
@@ -121,12 +121,12 @@ describe('TourSpotlight interactive and masked steps', () => {
     registerCoachmark(COACH_IDS.inputsList, canvasNode())
 
     renderSpotlight({
-      step: spotlightStep({ coachId: COACH_IDS.inputsList })
+      step: spotlightStep({ coachId: COACH_IDS.inputsList }),
     })
 
     expect(
       screen.getByTestId('coach-spotlight').className,
-      'a transition makes the ring lag a target that moves every frame'
+      'a transition makes the ring lag a target that moves every frame',
     ).not.toContain('transition-[left,top,width,height,opacity]')
   })
 
@@ -137,11 +137,11 @@ describe('TourSpotlight interactive and masked steps', () => {
 
     expect(
       card.style.opacity,
-      'a card shown before it is placed appears in the wrong spot, then jumps'
+      'a card shown before it is placed appears in the wrong spot, then jumps',
     ).toBe('0')
     expect(
       card.className,
-      'a hidden card must not swallow clicks meant for the app'
+      'a hidden card must not swallow clicks meant for the app',
     ).toContain('pointer-events-none')
   })
 
@@ -155,45 +155,45 @@ describe('TourSpotlight interactive and masked steps', () => {
     registerCoachmark(FIRST_RUN_COACH_IDS.prompt, canvasNode())
 
     renderSpotlight({
-      step: spotlightStep({ coachId: FIRST_RUN_COACH_IDS.prompt })
+      step: spotlightStep({ coachId: FIRST_RUN_COACH_IDS.prompt }),
     })
 
     expect(
       screen.getByRole('dialog', { hidden: true }).className,
-      'Floating UI sites a card from the viewport origin, so travelling to the first one slides it in from the corner'
+      'Floating UI sites a card from the viewport origin, so travelling to the first one slides it in from the corner',
     ).not.toContain('transition-[left,top,opacity]')
   })
 
   it('glides to the next step’s target, then rides it', async () => {
     registerCoachmark(FIRST_RUN_COACH_IDS.prompt, canvasNode())
     const { rerender } = renderSpotlight({
-      step: spotlightStep({ coachId: FIRST_RUN_COACH_IDS.prompt })
+      step: spotlightStep({ coachId: FIRST_RUN_COACH_IDS.prompt }),
     })
     const card = () => screen.getByRole('dialog', { hidden: true }).className
 
     await rerender({
       step: spotlightStep({
         name: 'later',
-        coachId: FIRST_RUN_COACH_IDS.prompt
-      })
+        coachId: FIRST_RUN_COACH_IDS.prompt,
+      }),
     })
 
     expect(
       card(),
-      'a card that jumps to the next node leaves the user hunting for it'
+      'a card that jumps to the next node leaves the user hunting for it',
     ).toContain('motion-safe:transition-[left,top,opacity]')
 
     vi.advanceTimersByTime(CARD_GLIDE_MS)
     await nextTick()
     expect(
       card(),
-      'transitioning after a camera that moves every frame leaves the card lagging it'
+      'transitioning after a camera that moves every frame leaves the card lagging it',
     ).not.toContain('transition-[left,top,opacity]')
   })
 
   it('rides a canvas target that arrives after its step opened', async () => {
     renderSpotlight({
-      step: spotlightStep({ coachId: FIRST_RUN_COACH_IDS.prompt })
+      step: spotlightStep({ coachId: FIRST_RUN_COACH_IDS.prompt }),
     })
     const card = () => screen.getByRole('dialog', { hidden: true }).className
 
@@ -202,31 +202,31 @@ describe('TourSpotlight interactive and masked steps', () => {
 
     expect(
       card(),
-      'the card has to travel to the node that just arrived, not jump to it'
+      'the card has to travel to the node that just arrived, not jump to it',
     ).toContain('motion-safe:transition-[left,top,opacity]')
 
     vi.advanceTimersByTime(CARD_GLIDE_MS)
     await nextTick()
     expect(
       card(),
-      'a card that never stops transitioning trails the node it is riding'
+      'a card that never stops transitioning trails the node it is riding',
     ).not.toContain('transition-[left,top,opacity]')
   })
 
   it('keeps focus inside the card on a step with no primary button', async () => {
     renderSpotlight({
-      step: spotlightStep({ selfAdvancing: true, interactive: true })
+      step: spotlightStep({ selfAdvancing: true, interactive: true }),
     })
     await nextTick()
     await nextTick()
 
     expect(
       screen.queryByRole('button', { name: 'Next' }),
-      'a self-advancing step is passed by doing the thing, so it offers no Next'
+      'a self-advancing step is passed by doing the thing, so it offers no Next',
     ).toBeNull()
     expect(
       screen.getByRole('button', { name: 'Skip' }),
-      'focus on <body> makes a keyboard user tab from the top of the document'
+      'focus on <body> makes a keyboard user tab from the top of the document',
     ).toHaveFocus()
   })
 
@@ -234,19 +234,22 @@ describe('TourSpotlight interactive and masked steps', () => {
     registerCoachmark(FIRST_RUN_COACH_IDS.prompt, canvasNode())
 
     const { rerender } = renderSpotlight({
-      step: spotlightStep({ coachId: FIRST_RUN_COACH_IDS.prompt, cursor: true })
+      step: spotlightStep({
+        coachId: FIRST_RUN_COACH_IDS.prompt,
+        cursor: true,
+      }),
     })
     expect(
       screen.getByTestId('coach-cursor').className,
-      'the card sits right of the target, so the cursor must ride its left edge'
+      'the card sits right of the target, so the cursor must ride its left edge',
     ).toContain('-left-7')
 
     await rerender({
-      step: spotlightStep({ coachId: FIRST_RUN_COACH_IDS.prompt })
+      step: spotlightStep({ coachId: FIRST_RUN_COACH_IDS.prompt }),
     })
     expect(
       screen.queryByTestId('coach-cursor'),
-      'a step that did not ask for a cursor must not grow one'
+      'a step that did not ask for a cursor must not grow one',
     ).toBeNull()
   })
 })

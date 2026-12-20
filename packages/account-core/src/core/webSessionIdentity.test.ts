@@ -8,11 +8,11 @@ import type {
   ScheduleRetry,
   WebSessionBootstrapEvent,
   WebSessionIdentity,
-  WebSessionIdentityState
+  WebSessionIdentityState,
 } from './webSessionIdentity'
 import {
   createWebSessionIdentity,
-  transitionWebSessionIdentity
+  transitionWebSessionIdentity,
 } from './webSessionIdentity'
 
 const API = 'https://cloud.example/api'
@@ -31,18 +31,18 @@ function createFakeScheduler() {
   return {
     schedule,
     delays: () => pending.map(({ delayMs }) => delayMs),
-    fireNext: () => pending.shift()?.run()
+    fireNext: () => pending.shift()?.run(),
   }
 }
 
 function fakeRememberedLogin(
   userId: string | null,
-  getProof: () => Promise<string | null> = async () => 'remembered-proof'
+  getProof: () => Promise<string | null> = async () => 'remembered-proof',
 ) {
   return {
     currentUserId: vi.fn(async () => userId),
     getProof: vi.fn(getProof),
-    signOutLocally: vi.fn(async () => undefined)
+    signOutLocally: vi.fn(async () => undefined),
   } satisfies RememberedLogin
 }
 
@@ -50,7 +50,7 @@ function bootIdentity({
   state,
   login,
   fetchImpl,
-  signInUser = SESSION_USER
+  signInUser = SESSION_USER,
 }: {
   state: FakeWebSessionState
   login: RememberedLogin
@@ -63,12 +63,12 @@ function bootIdentity({
   const identity = createWebSessionIdentity({
     session: {
       apiBaseUrl: API,
-      fetchImpl: fetchImpl ? fetchImpl(endpoint.fetch) : endpoint.fetch
+      fetchImpl: fetchImpl ? fetchImpl(endpoint.fetch) : endpoint.fetch,
     },
     principal: { kind: 'account', rememberedLogin: login },
     origin: ORIGIN,
     onBootstrap: (event) => reports.push(event),
-    schedule: scheduler.schedule
+    schedule: scheduler.schedule,
   })
   identity.boot()
   return { endpoint, scheduler, reports, identity }
@@ -77,11 +77,11 @@ function bootIdentity({
 const RESTING_PHASES: ReadonlySet<WebSessionIdentityState['phase']> = new Set([
   'signed_in',
   'signed_out',
-  'retry_wait'
+  'retry_wait',
 ])
 
 function nextRest(
-  identity: WebSessionIdentity
+  identity: WebSessionIdentity,
 ): Promise<WebSessionIdentityState> {
   return new Promise((resolve) => {
     const unsubscribe = identity.subscribe((state) => {
@@ -111,7 +111,7 @@ describe('how a site boots', () => {
       expected: 'signed_in:user-1',
       localSignOuts: 0,
       requests: ['GET'],
-      outcomes: ['signed_in']
+      outcomes: ['signed_in'],
     },
     {
       name: '200 with a different remembered user signs in and signs that login out',
@@ -120,7 +120,7 @@ describe('how a site boots', () => {
       expected: 'signed_in:user-1',
       localSignOuts: 1,
       requests: ['GET'],
-      outcomes: ['signed_in']
+      outcomes: ['signed_in'],
     },
     {
       name: '401 session_revoked signs out locally and never restores',
@@ -129,7 +129,7 @@ describe('how a site boots', () => {
       expected: 'signed_out:revoked',
       localSignOuts: 1,
       requests: ['GET'],
-      outcomes: ['revoked']
+      outcomes: ['revoked'],
     },
     {
       name: '401 no_session with a remembered login restores once',
@@ -138,7 +138,7 @@ describe('how a site boots', () => {
       expected: 'signed_in:user-1',
       localSignOuts: 0,
       requests: ['GET', 'POST', 'GET'],
-      outcomes: ['restored']
+      outcomes: ['restored'],
     },
     {
       name: '401 session_expired with a remembered login restores once',
@@ -147,7 +147,7 @@ describe('how a site boots', () => {
       expected: 'signed_in:user-1',
       localSignOuts: 0,
       requests: ['GET', 'POST', 'GET'],
-      outcomes: ['restored']
+      outcomes: ['restored'],
     },
     {
       name: '401 no_session without a remembered login is signed out',
@@ -156,7 +156,7 @@ describe('how a site boots', () => {
       expected: 'signed_out:signed_out',
       localSignOuts: 0,
       requests: ['GET'],
-      outcomes: ['signed_out']
+      outcomes: ['signed_out'],
     },
     {
       name: 'a network error stays pending and never signs out',
@@ -165,8 +165,8 @@ describe('how a site boots', () => {
       expected: 'retry_wait',
       localSignOuts: 0,
       requests: ['GET'],
-      outcomes: []
-    }
+      outcomes: [],
+    },
   ] satisfies {
     name: string
     state: FakeWebSessionState
@@ -183,7 +183,7 @@ describe('how a site boots', () => {
       expected,
       localSignOuts,
       requests,
-      outcomes
+      outcomes,
     }) => {
       const login = fakeRememberedLogin(remembered)
       const { endpoint, reports, identity } = bootIdentity({ state, login })
@@ -194,9 +194,9 @@ describe('how a site boots', () => {
       expect(login.signOutLocally).toHaveBeenCalledTimes(localSignOuts)
       expect(requestLog(endpoint)).toEqual(requests)
       expect(reports).toEqual(
-        outcomes.map((outcome) => ({ outcome, origin: ORIGIN }))
+        outcomes.map((outcome) => ({ outcome, origin: ORIGIN })),
       )
-    }
+    },
   )
 })
 
@@ -206,7 +206,7 @@ describe('network errors', () => {
     login.currentUserId.mockRejectedValueOnce(new Error('identity unavailable'))
     const { identity } = bootIdentity({
       state: { kind: 'live', user: SESSION_USER },
-      login
+      login,
     })
 
     expect(summarize(await nextRest(identity))).toBe('signed_in:user-1')
@@ -220,7 +220,7 @@ describe('network errors', () => {
     const login = fakeRememberedLogin('user-1')
     const { endpoint, scheduler, identity } = bootIdentity({
       state: { kind: 'network_error' },
-      login
+      login,
     })
     await nextRest(identity)
     expect(scheduler.delays()).toEqual([1000])
@@ -241,7 +241,7 @@ describe('network errors', () => {
     login.currentUserId.mockRejectedValueOnce(new Error('provider offline'))
     const { endpoint, scheduler, identity } = bootIdentity({
       state: { kind: 'dead', code: 'no_session' },
-      login
+      login,
     })
     expect(summarize(await nextRest(identity))).toBe('retry_wait')
 
@@ -257,7 +257,7 @@ describe('network errors', () => {
     login.currentUserId.mockRejectedValueOnce(new Error('provider offline'))
     const { endpoint, scheduler, identity } = bootIdentity({
       state: { kind: 'live', user: SESSION_USER },
-      login
+      login,
     })
 
     expect(summarize(await nextRest(identity))).toBe('signed_in:user-1')
@@ -268,7 +268,7 @@ describe('network errors', () => {
 
   it.for([
     { name: 'a pending session read', pending: 'read' },
-    { name: 'a pending identity proof', pending: 'proof' }
+    { name: 'a pending identity proof', pending: 'proof' },
   ] as const)('dispose ignores the answer to $name', async ({ pending }) => {
     let release: () => void = () => {}
     const gate = new Promise<void>((resolve) => {
@@ -284,7 +284,7 @@ describe('network errors', () => {
       fetchImpl: (endpointFetch) => async (input, init) => {
         if (pending === 'read') await gate
         return endpointFetch(input, init)
-      }
+      },
     })
     if (pending === 'proof') {
       await vi.waitFor(() => expect(login.getProof).toHaveBeenCalled())
@@ -303,7 +303,7 @@ describe('network errors', () => {
   it('dispose cancels the pending retry', async () => {
     const { scheduler, identity } = bootIdentity({
       state: { kind: 'network_error' },
-      login: fakeRememberedLogin('user-1')
+      login: fakeRememberedLogin('user-1'),
     })
     await nextRest(identity)
 
@@ -334,7 +334,7 @@ describe('silent restore', () => {
     const { scheduler, reports, identity } = bootIdentity({
       state: { kind: 'dead', code: 'no_session' },
       login,
-      fetchImpl: failingPosts(2, log)
+      fetchImpl: failingPosts(2, log),
     })
     expect(summarize(await nextRest(identity))).toBe('retry_wait')
     expect(scheduler.delays()).toEqual([1000])
@@ -361,7 +361,7 @@ describe('silent restore', () => {
         const response = await endpointFetch(input, init)
         if (init?.method === 'POST') throw new TypeError('Failed to fetch')
         return response
-      }
+      },
     })
     expect(summarize(await nextRest(identity))).toBe('retry_wait')
 
@@ -371,16 +371,43 @@ describe('silent restore', () => {
     expect(log).toEqual(['GET', 'POST', 'GET'])
   })
 
+  it('signs out locally when POST /api/auth/session rejects the proof with 401 SESSION_REVOKED', async () => {
+    const log: string[] = []
+    const login = fakeRememberedLogin('user-1')
+    const { reports, identity } = bootIdentity({
+      state: { kind: 'dead', code: 'no_session' },
+      login,
+      fetchImpl: (endpointFetch) => async (input, init) => {
+        log.push(init?.method ?? 'GET')
+        if (init?.method === 'POST') {
+          return new Response(
+            JSON.stringify({
+              code: 'SESSION_REVOKED',
+              message: 'Session revoked',
+            }),
+            { status: 401 },
+          )
+        }
+        return endpointFetch(input, init)
+      },
+    })
+
+    expect(summarize(await nextRest(identity))).toBe('signed_out:revoked')
+    expect(log).toEqual(['GET', 'POST'])
+    expect(login.signOutLocally).toHaveBeenCalledTimes(1)
+    expect(reports).toEqual([{ outcome: 'revoked', origin: ORIGIN }])
+  })
+
   it('fails the restore when the created session belongs to another user', async () => {
     const login = fakeRememberedLogin('user-1')
     const { endpoint, reports, identity } = bootIdentity({
       state: { kind: 'dead', code: 'no_session' },
       login,
-      signInUser: fakeWebSessionUser({ id: 'someone-else' })
+      signInUser: fakeWebSessionUser({ id: 'someone-else' }),
     })
 
     expect(summarize(await nextRest(identity))).toBe(
-      'signed_out:restore_failed'
+      'signed_out:restore_failed',
     )
     expect(requestLog(endpoint)).toEqual(['GET', 'POST', 'GET'])
     expect(reports).toEqual([{ outcome: 'restore_failed', origin: ORIGIN }])
@@ -391,11 +418,11 @@ describe('silent restore', () => {
     const login = fakeRememberedLogin('user-1', async () => null)
     const { endpoint, reports, identity } = bootIdentity({
       state: { kind: 'dead', code: 'no_session' },
-      login
+      login,
     })
 
     expect(summarize(await nextRest(identity))).toBe(
-      'signed_out:restore_failed'
+      'signed_out:restore_failed',
     )
     expect(requestLog(endpoint)).toEqual(['GET'])
     expect(reports).toEqual([{ outcome: 'restore_failed', origin: ORIGIN }])
@@ -407,7 +434,7 @@ describe('silent restore', () => {
     login.getProof.mockRejectedValueOnce(new Error('provider offline'))
     const { endpoint, scheduler, identity } = bootIdentity({
       state: { kind: 'dead', code: 'no_session' },
-      login
+      login,
     })
     expect(summarize(await nextRest(identity))).toBe('retry_wait')
     expect(requestLog(endpoint)).toEqual(['GET'])
@@ -424,13 +451,13 @@ describe('silent restore', () => {
       code: 'IDENTITY_CHANGED',
       retryable: false,
       state: { phase: 'signed_out', outcome: 'restore_failed' },
-      effects: [{ type: 'report', outcome: 'restore_failed' }]
+      effects: [{ type: 'report', outcome: 'restore_failed' }],
     },
     {
       code: 'NO_SESSION',
       retryable: false,
       state: { phase: 'signed_out', outcome: 'restore_failed' },
-      effects: [{ type: 'report', outcome: 'restore_failed' }]
+      effects: [{ type: 'report', outcome: 'restore_failed' }],
     },
     {
       code: 'SESSION_REVOKED',
@@ -438,15 +465,15 @@ describe('silent restore', () => {
       state: { phase: 'signed_out', outcome: 'revoked' },
       effects: [
         { type: 'sign_out_locally' },
-        { type: 'report', outcome: 'revoked' }
-      ]
+        { type: 'report', outcome: 'revoked' },
+      ],
     },
     {
       code: 'SESSION_UNAVAILABLE',
       retryable: true,
       state: { phase: 'retry_wait', failures: 1 },
-      effects: [{ type: 'schedule_retry', failures: 1 }]
-    }
+      effects: [{ type: 'schedule_retry', failures: 1 }],
+    },
   ] satisfies (Pick<WebSessionFailure, 'code' | 'retryable'> &
     ReturnType<typeof transitionWebSessionIdentity>)[])(
     'a restore answered $code settles or waits, never restoring in place',
@@ -457,23 +484,23 @@ describe('silent restore', () => {
           {
             type: 'restore_answered',
             result: { status: 'error', code, retryable },
-            rememberedUserId: 'user-1'
-          }
-        )
+            rememberedUserId: 'user-1',
+          },
+        ),
       ).toEqual({ state, effects })
-    }
+    },
   )
 })
 
 describe('api-key principal', () => {
   it('never reads or creates a session', () => {
     const endpoint = createFakeWebSessionEndpoint({
-      state: { kind: 'dead', code: 'no_session' }
+      state: { kind: 'dead', code: 'no_session' },
     })
     const identity = createWebSessionIdentity({
       session: { apiBaseUrl: API, fetchImpl: endpoint.fetch },
       principal: { kind: 'api_key' },
-      origin: ORIGIN
+      origin: ORIGIN,
     })
 
     identity.boot()

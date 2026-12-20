@@ -11,7 +11,7 @@ interface TransformSettlingOptions {
 
 export function useTransformSettling(
   target: MaybeRefOrGetter<HTMLElement | null | undefined>,
-  options: TransformSettlingOptions = {}
+  options: TransformSettlingOptions = {},
 ) {
   const { settleDelay = 256, passive = true } = options
 
@@ -32,14 +32,14 @@ export function useTransformSettling(
   usePointerDrag(target, markInteracting, eventOptions)
 
   return {
-    isTransforming
+    isTransforming,
   }
 }
 
 function usePointerDrag(
   target: MaybeRefOrGetter<HTMLElement | null | undefined>,
   onDrag: () => void,
-  eventOptions: AddEventListenerOptions
+  eventOptions: AddEventListenerOptions,
 ) {
   const pointerCount = ref(0)
 
@@ -49,7 +49,7 @@ function usePointerDrag(
     (e: PointerEvent) => {
       if (e.button === 0 || isMiddleButtonEvent(e)) pointerCount.value++
     },
-    eventOptions
+    eventOptions,
   )
 
   useEventListener(
@@ -58,7 +58,7 @@ function usePointerDrag(
     () => {
       if (pointerCount.value > 0) onDrag()
     },
-    eventOptions
+    eventOptions,
   )
 
   useEventListener(
@@ -67,7 +67,7 @@ function usePointerDrag(
     () => {
       if (pointerCount.value > 0) pointerCount.value--
     },
-    eventOptions
+    eventOptions,
   )
 
   useEventListener(
@@ -76,6 +76,6 @@ function usePointerDrag(
     () => {
       if (pointerCount.value > 0) pointerCount.value--
     },
-    eventOptions
+    eventOptions,
   )
 }

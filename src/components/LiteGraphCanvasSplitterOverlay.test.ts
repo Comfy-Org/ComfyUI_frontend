@@ -24,20 +24,20 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     })
     const sidebarTabStore = useSidebarTabStore()
     sidebarTabStore.sidebarTabs = [
-      { id: 'probe', title: 'Probe', type: 'custom', render: () => {} }
+      { id: 'probe', title: 'Probe', type: 'custom', render: () => {} },
     ]
     sidebarTabStore.activeSidebarTabId = 'probe'
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } }
+      messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } },
     })
     render(LiteGraphCanvasSplitterOverlay, {
       slots: {
         'side-bar-panel': '<input aria-label="Sidebar draft" />',
-        'right-side-panel': '<input aria-label="Properties draft" />'
+        'right-side-panel': '<input aria-label="Properties draft" />',
       },
-      global: { plugins: [getActivePinia()!, i18n] }
+      global: { plugins: [getActivePinia()!, i18n] },
     })
   }
 
@@ -45,11 +45,11 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     renderStatefulSidePanels()
     await fireEvent.update(
       screen.getByRole('textbox', { name: 'Sidebar draft' }),
-      'sidebar value'
+      'sidebar value',
     )
     await fireEvent.update(
       screen.getByRole('textbox', { name: 'Properties draft' }),
-      'properties value'
+      'properties value',
     )
 
     useWorkspaceStore().focusMode = true
@@ -58,10 +58,10 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     await nextTick()
 
     expect(screen.getByRole('textbox', { name: 'Sidebar draft' })).toHaveValue(
-      'sidebar value'
+      'sidebar value',
     )
     expect(
-      screen.getByRole('textbox', { name: 'Properties draft' })
+      screen.getByRole('textbox', { name: 'Properties draft' }),
     ).toHaveValue('properties value')
   })
 
@@ -69,11 +69,11 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     renderStatefulSidePanels()
     await fireEvent.update(
       screen.getByRole('textbox', { name: 'Sidebar draft' }),
-      'sidebar value'
+      'sidebar value',
     )
     await fireEvent.update(
       screen.getByRole('textbox', { name: 'Properties draft' }),
-      'properties value'
+      'properties value',
     )
 
     useCanvasStore().isPickingNodes = true
@@ -82,10 +82,10 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     await nextTick()
 
     expect(screen.getByRole('textbox', { name: 'Sidebar draft' })).toHaveValue(
-      'sidebar value'
+      'sidebar value',
     )
     expect(
-      screen.getByRole('textbox', { name: 'Properties draft' })
+      screen.getByRole('textbox', { name: 'Properties draft' }),
     ).toHaveValue('properties value')
   })
 
@@ -94,14 +94,14 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: {} }
+      messages: { en: {} },
     })
     render(LiteGraphCanvasSplitterOverlay, { global: { plugins: [i18n] } })
     await nextTick()
 
     expect(screen.getByRole('separator', { hidden: true })).not.toHaveAttribute(
       'tabindex',
-      '0'
+      '0',
     )
   })
 
@@ -112,7 +112,7 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: {} }
+      messages: { en: {} },
     })
     render(LiteGraphCanvasSplitterOverlay, { global: { plugins: [i18n] } })
     await nextTick()
@@ -124,7 +124,7 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
 
     await user.keyboard('{ArrowUp>2}')
     expect(localStorage.getItem('bottom-panel-splitter')).toBe(
-      savedBeforeResize
+      savedBeforeResize,
     )
 
     await user.keyboard('{/ArrowUp}')
@@ -135,16 +135,17 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } }
+      messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } },
     })
 
     render(LiteGraphCanvasSplitterOverlay, {
       slots: {
-        'agent-panel': '<div data-testid="agent-panel-probe">docked panel</div>'
+        'agent-panel':
+          '<div data-testid="agent-panel-probe">docked panel</div>',
       },
       global: {
-        plugins: [getActivePinia()!, i18n]
-      }
+        plugins: [getActivePinia()!, i18n],
+      },
     })
 
     const probe = screen.getByTestId('agent-panel-probe')
@@ -164,7 +165,7 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } }
+      messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } },
     })
 
     render(LiteGraphCanvasSplitterOverlay, {
@@ -175,11 +176,11 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
         'right-side-panel': '<div data-testid="right-panel">right</div>',
         'bottom-panel': '<div data-testid="bottom-panel">bottom</div>',
         'graph-canvas-panel': '<div data-testid="graph">graph</div>',
-        'agent-panel': '<div data-testid="agent-panel">agent</div>'
+        'agent-panel': '<div data-testid="agent-panel">agent</div>',
       },
       global: {
-        plugins: [pinia, i18n]
-      }
+        plugins: [pinia, i18n],
+      },
     })
 
     expect(screen.getByTestId('workflow-tabs')).toBeInTheDocument()
@@ -210,13 +211,13 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } }
+      messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } },
     })
 
     render(LiteGraphCanvasSplitterOverlay, {
       global: {
-        plugins: [getActivePinia()!, i18n]
-      }
+        plugins: [getActivePinia()!, i18n],
+      },
     })
 
     window.innerWidth = 1200
@@ -226,7 +227,7 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     const widthWithoutSidebar = agentPanelStore.width
 
     sidebarTabStore.sidebarTabs = [
-      { id: 'probe', title: 'Probe' } as SidebarTabExtension
+      { id: 'probe', title: 'Probe' } as SidebarTabExtension,
     ]
     sidebarTabStore.activeSidebarTabId = 'probe'
     await nextTick()
@@ -248,20 +249,20 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } }
+      messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } },
     })
 
     render(LiteGraphCanvasSplitterOverlay, {
       slots: {
-        'bottom-panel': '<input aria-label="Extension state" />'
+        'bottom-panel': '<input aria-label="Extension state" />',
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
     await fireEvent.update(
       screen.getByRole('textbox', { hidden: true }),
-      'draft'
+      'draft',
     )
 
     agentPanelStore.isOpen = true

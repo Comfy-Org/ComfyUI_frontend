@@ -4,7 +4,7 @@ import { useAppMode } from '@/composables/useAppMode'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type {
   WorkflowOpening,
-  MissingNodeType
+  MissingNodeType,
 } from '@/platform/workflowErrors/nodeReplacement/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -15,7 +15,7 @@ import { waitForDeploymentListing } from '@/platform/workspace/composables/waitF
 import { nodesNeedingDeployment } from '@/platform/workspace/missingForDeployment'
 import {
   openWorkflowNeedsDeploymentDialog,
-  preloadWorkflowNeedsDeploymentDialog
+  preloadWorkflowNeedsDeploymentDialog,
 } from '@/platform/workspace/openCustomDeploymentDialog'
 import { openWorkflowForCheck } from '@/platform/workspace/openWorkflowForCheck'
 import { useCustomDeploymentOfferStore } from '@/platform/workspace/stores/customDeploymentOfferStore'
@@ -24,14 +24,16 @@ import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPi
 import {
   answersForWorkflow,
   offersFromEditorList,
-  workflowDeploymentOffer
+  workflowDeploymentOffer,
 } from '@/platform/workspace/workflowDeploymentOffer'
 import type {
   CheckedWorkflow,
   CheckOutcome,
-  CompatibilityCheck
+  CompatibilityCheck,
 } from '@/platform/workspace/workflowDeploymentOffer'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 export const COMPATIBILITY_WAIT_MS = 8000
 
@@ -41,7 +43,7 @@ function checkOutcome(check: CompatibilityCheck): CheckOutcome {
 
 function offerSettled(
   check: CompatibilityCheck,
-  workflow: CheckedWorkflow
+  workflow: CheckedWorkflow,
 ): boolean {
   if (
     !check.retryPending() &&
@@ -58,14 +60,14 @@ function offerSettled(
 
 async function compatibilityAnswered(
   check: CompatibilityCheck,
-  workflow: CheckedWorkflow
+  workflow: CheckedWorkflow,
 ): Promise<void> {
   const asks =
     useFeatureFlags().flags.deploymentCompatibilityMarksEnabled &&
     useDeploymentPickStore().deployments.length > 0
   if (!asks) return
   await until(() => offerSettled(check, workflow)).toBe(true, {
-    timeout: COMPATIBILITY_WAIT_MS
+    timeout: COMPATIBILITY_WAIT_MS,
   })
 }
 
@@ -74,13 +76,13 @@ function offerFor(check: CompatibilityCheck, workflow: CheckedWorkflow) {
     useDeploymentPickStore().deployments,
     check.markFor,
     workflow,
-    checkOutcome(check)
+    checkOutcome(check),
   )
 }
 
 function offersSwitch(
   check: CompatibilityCheck,
-  workflow: CheckedWorkflow
+  workflow: CheckedWorkflow,
 ): boolean {
   return (
     useDeploymentPickStore().deployments.length > 0 &&
@@ -90,7 +92,7 @@ function offersSwitch(
 
 function knowsWhatToOffer(
   check: CompatibilityCheck,
-  workflow: CheckedWorkflow
+  workflow: CheckedWorkflow,
 ): boolean {
   return (
     useDeploymentPickStore().deployments.length === 0 ||
@@ -99,9 +101,10 @@ function knowsWhatToOffer(
 }
 
 async function offerCustomDeployment(
+  rootGraphId: RootGraphId,
   missingNodes: readonly MissingNodeType[],
   check: CompatibilityCheck,
-  opening: WorkflowOpening
+  opening: WorkflowOpening,
 ): Promise<void> {
   const workflowStore = useWorkflowStore()
   const noticedWorkflow = workflowStore.activeWorkflow
@@ -113,7 +116,7 @@ async function offerCustomDeployment(
   if (!(await cardLoaded)) return
   const stillNoticed =
     workflowStore.activeWorkflow === noticedWorkflow &&
-    useExecutionErrorStore().isErrorOverlayOpen &&
+    useExecutionErrorStore().isErrorOverlayOpenFor(rootGraphId) &&
     !useAppMode().isAppMode.value &&
     !usePlatformFrameStore().isShown
   if (
@@ -135,19 +138,20 @@ async function offerCustomDeployment(
 }
 
 export async function noticeMissingNodes(
+  rootGraphId: RootGraphId,
   nodeTypes: readonly MissingNodeType[],
   check: CompatibilityCheck,
-  opening: WorkflowOpening = 'brought_in'
+  opening: WorkflowOpening = 'brought_in',
 ): Promise<void> {
-  useExecutionErrorStore().showErrorOverlay()
+  useErrorOverlayStore().showErrorOverlay(rootGraphId)
   const missingNodes = nodesNeedingDeployment(nodeTypes)
   if (!useDeploymentSwitcherOffered().value || missingNodes.length === 0) return
-  await offerCustomDeployment(missingNodes, check, opening).catch(
+  await offerCustomDeployment(rootGraphId, missingNodes, check, opening).catch(
     (error: unknown) => {
       reportError(error, {
         errorType: 'error_offering_custom_deployment',
-        surface: 'platform'
+        surface: 'platform',
       })
-    }
+    },
   )
 }

@@ -7,7 +7,7 @@ describe('getPageVisibilityMetadata', () => {
   it('reports the panel as closed when it is not visible', () => {
     expect(getPageVisibilityMetadata('visible')).toEqual({
       visibility_state: 'visible',
-      agent_panel_open: false
+      agent_panel_open: false,
     })
   })
 
@@ -19,7 +19,7 @@ describe('getPageVisibilityMetadata', () => {
 
     expect(getPageVisibilityMetadata('hidden')).toEqual({
       visibility_state: 'hidden',
-      agent_panel_open: true
+      agent_panel_open: true,
     })
   })
 })

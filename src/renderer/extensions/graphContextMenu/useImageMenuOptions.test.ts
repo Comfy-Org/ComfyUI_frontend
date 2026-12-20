@@ -7,7 +7,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -31,10 +31,10 @@ const i18n = createI18n({
         'Save Image': 'Save Image',
         'Download Images': 'Download Images',
         'Show Full Resolution': 'Always Show Full Resolution',
-        'Use Automatic Preview': 'Use Automatic Preview'
-      }
-    }
-  }
+        'Use Automatic Preview': 'Use Automatic Preview',
+      },
+    },
+  },
 })
 
 function mountComposable(): ReturnType<typeof useImageMenuOptions> {
@@ -44,9 +44,9 @@ function mountComposable(): ReturnType<typeof useImageMenuOptions> {
       setup() {
         composable = useImageMenuOptions()
         return () => null
-      }
+      },
     },
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
   return composable
 }
@@ -55,12 +55,12 @@ function mockClipboard(clipboard: Partial<Clipboard> | undefined) {
   Object.defineProperty(navigator, 'clipboard', {
     value: clipboard,
     writable: true,
-    configurable: true
+    configurable: true,
   })
 }
 
 function createImageNode(
-  overrides: Partial<LGraphNode> | Record<string, unknown> = {}
+  overrides: Partial<LGraphNode> | Record<string, unknown> = {},
 ): LGraphNode {
   const img = new Image()
   img.src = 'http://localhost/test.png'
@@ -72,7 +72,7 @@ function createImageNode(
     imageIndex: 0,
     pasteFile: vi.fn(),
     pasteFiles: vi.fn(),
-    ...overrides
+    ...overrides,
   })
 }
 
@@ -83,7 +83,7 @@ describe('useImageMenuOptions', () => {
       const { getImageMenuOptions } = mountComposable()
 
       expect(getImageMenuOptions(node).map((option) => option.id)).toContain(
-        'maskEditor'
+        'maskEditor',
       )
     })
 
@@ -116,17 +116,17 @@ describe('useImageMenuOptions', () => {
       {
         name: 'several outputs that never loaded as <img> (e.g. EXR)',
         images: [{ filename: 'f1.exr' }, { filename: 'f2.exr' }],
-        expected: ['Download Images']
+        expected: ['Download Images'],
       },
       {
         name: 'a single output',
         images: [{ filename: 'f1.exr' }],
-        expected: []
-      }
+        expected: [],
+      },
     ])('offers exporting outputs for $name', ({ images, expected }) => {
       const node = createMockLGraphNode({ imgs: [] })
       vi.spyOn(useNodeOutputStore(), 'getNodeOutputs').mockReturnValue({
-        images
+        images,
       })
       const { getImageMenuOptions } = mountComposable()
 
@@ -137,7 +137,7 @@ describe('useImageMenuOptions', () => {
       const node = createMockLGraphNode({
         imgs: [],
         pasteFile: vi.fn(),
-        pasteFiles: vi.fn()
+        pasteFiles: vi.fn(),
       })
       const { getImageMenuOptions } = mountComposable()
       const options = getImageMenuOptions(node)
@@ -182,7 +182,7 @@ describe('useImageMenuOptions', () => {
       const { getImageMenuOptions } = mountComposable()
       const labels = getImageMenuOptions(node, {
         input: false,
-        preview: true
+        preview: true,
       }).map((option) => option.label)
 
       expect(labels).toContain('Open Image')
@@ -199,7 +199,7 @@ describe('useImageMenuOptions', () => {
       const node = createMockLGraphNode({ imgs: [display], imageIndex: 0 })
       const { getImageMenuOptions } = mountComposable()
       const copy = getImageMenuOptions(node).find(
-        (option) => option.label === 'Copy Image'
+        (option) => option.label === 'Copy Image',
       )
       assert.exists(copy?.action)
 
@@ -211,7 +211,7 @@ describe('useImageMenuOptions', () => {
       vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(() => {
         throw new DOMException(
           'Tainted canvases may not be exported.',
-          'SecurityError'
+          'SecurityError',
         )
       })
       const png = new Blob(['original pixels'], { type: 'image/png' })
@@ -225,7 +225,7 @@ describe('useImageMenuOptions', () => {
       await copying
 
       expect(fetch).toHaveBeenCalledWith(
-        new URL('https://app.example/api/view?filename=output.png')
+        new URL('https://app.example/api/view?filename=output.png'),
       )
       const copied = await write.mock.calls[0][0][0].getType('image/png')
       expect(await copied.text()).toBe('original pixels')
@@ -237,13 +237,13 @@ describe('useImageMenuOptions', () => {
       vi.spyOn(navigator.clipboard, 'write').mockImplementation(
         async ([item]) => {
           await item.getType('image/png')
-        }
+        },
       )
 
       await copy()
 
       expect(useToast().toasts).toEqual([
-        expect.objectContaining({ kind: 'warning' })
+        expect.objectContaining({ kind: 'warning' }),
       ])
     })
   })
@@ -254,13 +254,13 @@ describe('useImageMenuOptions', () => {
       const mockBlob = new Blob(['fake'], { type: 'image/png' })
       const mockClipboardItem = {
         types: ['image/png'],
-        getType: vi.fn().mockResolvedValue(mockBlob)
+        getType: vi.fn().mockResolvedValue(mockBlob),
       }
 
       mockClipboard(
         fromPartial<Clipboard>({
-          read: vi.fn().mockResolvedValue([mockClipboardItem])
-        })
+          read: vi.fn().mockResolvedValue([mockClipboardItem]),
+        }),
       )
 
       const { getImageMenuOptions } = mountComposable()
@@ -272,7 +272,7 @@ describe('useImageMenuOptions', () => {
       expect(navigator.clipboard.read).toHaveBeenCalled()
       expect(node.pasteFile).toHaveBeenCalledWith(expect.any(File))
       expect(node.pasteFiles).toHaveBeenCalledWith(
-        expect.arrayContaining([expect.any(File)])
+        expect.arrayContaining([expect.any(File)]),
       )
     })
 
@@ -292,13 +292,13 @@ describe('useImageMenuOptions', () => {
       const node = createImageNode()
       const mockClipboardItem = {
         types: ['text/plain'],
-        getType: vi.fn()
+        getType: vi.fn(),
       }
 
       mockClipboard(
         fromPartial<Clipboard>({
-          read: vi.fn().mockResolvedValue([mockClipboardItem])
-        })
+          read: vi.fn().mockResolvedValue([mockClipboardItem]),
+        }),
       )
 
       const { getImageMenuOptions } = mountComposable()
@@ -323,8 +323,8 @@ describe('useImageMenuOptions', () => {
       vi.spyOn(useNodeOutputStore(), 'getNodeOutputs').mockReturnValue({
         images: Array.from({ length: count }, (_, i) => ({
           filename: `image${i}.png`,
-          type: 'output' as const
-        }))
+          type: 'output' as const,
+        })),
       })
     }
 
@@ -339,28 +339,28 @@ describe('useImageMenuOptions', () => {
         vueNodes: true,
         images: 1,
         flags: {},
-        label: 'Always Show Full Resolution'
+        label: 'Always Show Full Resolution',
       },
       {
         name: 'offers automatic previews once full resolution is pinned',
         vueNodes: true,
         images: 1,
         flags: { fullResolutionPreview: true },
-        label: 'Use Automatic Preview'
+        label: 'Use Automatic Preview',
       },
       {
         name: 'is absent for a grid of images',
         vueNodes: true,
         images: 2,
         flags: {},
-        label: undefined
+        label: undefined,
       },
       {
         name: 'is absent on the classic canvas, which never downscales',
         vueNodes: false,
         images: 1,
         flags: {},
-        label: undefined
+        label: undefined,
       },
       {
         name: 'is absent when downscaling is turned off globally',
@@ -368,8 +368,8 @@ describe('useImageMenuOptions', () => {
         images: 1,
         flags: {},
         downscale: false,
-        label: undefined
-      }
+        label: undefined,
+      },
     ])('$name', ({ vueNodes, images, flags, downscale = true, label }) => {
       useVueNodes(vueNodes)
       useSettingStore().settingValues['Comfy.Node.DownscaleImagePreviews'] =
@@ -378,7 +378,7 @@ describe('useImageMenuOptions', () => {
       const { getPreviewResolutionOption } = mountComposable()
 
       expect(
-        getPreviewResolutionOption(createImageNode({ flags }))?.label
+        getPreviewResolutionOption(createImageNode({ flags }))?.label,
       ).toBe(label)
     })
 
@@ -395,11 +395,11 @@ describe('useImageMenuOptions', () => {
       restored.configure(node.serialize())
 
       expect(getPreviewResolutionOption(restored)?.label).toBe(
-        'Use Automatic Preview'
+        'Use Automatic Preview',
       )
       getPreviewResolutionOption(restored)?.action?.()
       expect(restored.serialize().flags).not.toHaveProperty(
-        'fullResolutionPreview'
+        'fullResolutionPreview',
       )
     })
   })

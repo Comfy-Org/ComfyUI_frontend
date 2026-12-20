@@ -38,7 +38,7 @@ export function createCanvasScheduler(): CanvasScheduler {
     if (operation.isCurrent?.() === false) return true
     const { element } = operation
     return Boolean(
-      element && element !== canvasStore.canvas?.canvas && !element.isConnected
+      element && element !== canvasStore.canvas?.canvas && !element.isConnected,
     )
   }
 
@@ -48,7 +48,7 @@ export function createCanvasScheduler(): CanvasScheduler {
     } catch (error) {
       reportError(error, {
         errorType: 'canvas_scheduled_operation_failed',
-        surface: 'graph'
+        surface: 'graph',
       })
     }
   }

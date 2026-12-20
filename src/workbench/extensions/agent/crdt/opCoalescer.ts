@@ -7,7 +7,7 @@ interface OpCoalescer {
 
 export function createOpCoalescer(
   admit: (operations: GraphOperation[]) => void,
-  flush: () => void
+  flush: () => void,
 ): OpCoalescer {
   let flushScheduled = false
   let detached = false
@@ -27,6 +27,6 @@ export function createOpCoalescer(
     },
     detach() {
       detached = true
-    }
+    },
   }
 }

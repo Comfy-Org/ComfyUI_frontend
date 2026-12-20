@@ -9,7 +9,7 @@ test.describe('Assets list view drag', { tag: '@cloud' }, () => {
     await comfyPage.assets.mockCloudAssets({
       assets: [AGENT_VIDEO_ASSET],
       total: 1,
-      has_more: false
+      has_more: false,
     })
 
     await comfyPage.page.route(
@@ -20,22 +20,22 @@ test.describe('Assets list view drag', { tag: '@cloud' }, () => {
           contentType: 'application/json',
           body: JSON.stringify({
             code: 'ASSET_NOT_FOUND',
-            message: 'Asset not found'
-          })
-        })
+            message: 'Asset not found',
+          }),
+        }),
     )
     await comfyPage.page.route(
       new RegExp(`/api/assets/${AGENT_VIDEO_ASSET.id}/content(\\?.*)?$`),
       async (route) =>
         await route.fulfill({
           path: assetPath('workflowInMedia/workflow.mp4'),
-          contentType: 'video/mp4'
-        })
+          contentType: 'video/mp4',
+        }),
     )
   })
 
   test('dragging a list row carries the asset, as dragging a grid card does', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -47,7 +47,7 @@ test.describe('Assets list view drag', { tag: '@cloud' }, () => {
     await expect(row).toBeVisible()
 
     await row.dragTo(comfyPage.canvas, {
-      targetPosition: { x: 400, y: 100 }
+      targetPosition: { x: 400, y: 100 },
     })
 
     await expect

@@ -5,7 +5,7 @@ import { sessionBillingScopeSource } from './billingScope'
 import type {
   BillingHttpResponse,
   BillingResult,
-  BillingTransport
+  BillingTransport,
 } from './billingContracts'
 import { createPaymentMethodsReader } from './paymentMethods'
 import {
@@ -13,14 +13,14 @@ import {
   credential,
   fakeTransport,
   httpOk,
-  httpStatus
+  httpStatus,
 } from './__fixtures__/billingTestFixtures'
 import type { SessionFake } from './__fixtures__/billingTestFixtures'
 
 function fakeSession(snapshot: SessionSnapshot = authenticated(credential())) {
   const fake: SessionFake = {
     getSnapshot: () => snapshot,
-    subscribe: () => () => {}
+    subscribe: () => () => {},
   }
   return { scopeSource: sessionBillingScopeSource(fake) }
 }
@@ -30,7 +30,7 @@ const CARD = {
   id: 'pm_1',
   is_default: true,
   last4: '4242',
-  type: 'card'
+  type: 'card',
 }
 
 const METHODS = [CARD]
@@ -38,7 +38,7 @@ const METHODS = [CARD]
 const REPLACEMENT_CARD = { ...CARD, id: 'pm_2', last4: '1881' }
 
 function transportWithSlowFirstAnswer(
-  first: BillingResult<BillingHttpResponse>
+  first: BillingResult<BillingHttpResponse>,
 ) {
   let release = () => {}
   const gate = new Promise<void>((resolve) => {
@@ -62,7 +62,7 @@ describe('createPaymentMethodsReader', () => {
     const result = await createPaymentMethodsReader({
       transport,
       scopeSource,
-      now: () => 1_700
+      now: () => 1_700,
     }).read()
 
     expect(calls).toHaveLength(1)
@@ -75,7 +75,7 @@ describe('createPaymentMethodsReader', () => {
     expect(result.value.scope).toEqual({
       userId: 'uid-1',
       workspaceId: 'ws-1',
-      role: 'owner'
+      role: 'owner',
     })
   })
 
@@ -85,7 +85,7 @@ describe('createPaymentMethodsReader', () => {
 
     const result = await createPaymentMethodsReader({
       transport,
-      scopeSource
+      scopeSource,
     }).read()
 
     expect(result.status).toBe('ok')
@@ -98,7 +98,7 @@ describe('createPaymentMethodsReader', () => {
     const { transport, calls } = fakeTransport([httpOk(METHODS)])
 
     await createPaymentMethodsReader({ transport, scopeSource }).read({
-      timeoutMs: 5_000
+      timeoutMs: 5_000,
     })
 
     expect(calls[0].timeoutMs).toBe(5_000)
@@ -108,7 +108,7 @@ describe('createPaymentMethodsReader', () => {
     const { scopeSource } = fakeSession()
     const { transport } = fakeTransport([
       httpOk(METHODS),
-      httpOk([REPLACEMENT_CARD])
+      httpOk([REPLACEMENT_CARD]),
     ])
     const reader = createPaymentMethodsReader({ transport, scopeSource })
 

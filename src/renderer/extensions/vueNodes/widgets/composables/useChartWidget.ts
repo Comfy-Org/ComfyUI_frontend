@@ -21,7 +21,7 @@ export const useChartWidget = (): ComfyWidgetConstructorV2 => {
       name,
       data,
       () => {},
-      widgetOptions
+      widgetOptions,
     ) as IChartWidget
 
     return widget

@@ -10,7 +10,7 @@ import {
   createAssetWithSpecificExtension,
   createAssetWithoutBaseModel,
   createAssetWithoutExtension,
-  createAssetWithoutUserMetadata
+  createAssetWithoutUserMetadata,
 } from '@/platform/assets/fixtures/ui-mock-assets'
 
 const apps: App<Element>[] = []
@@ -24,8 +24,8 @@ function useAssetFilterOptions(
       setup() {
         result = createAssetFilterOptions(...args)
         return () => null
-      }
-    })
+      },
+    }),
   )
   app.use(i18n)
   app.mount(document.createElement('div'))
@@ -42,7 +42,7 @@ describe('useAssetFilterOptions', () => {
       const assets = [
         createAssetWithSpecificExtension('safetensors'),
         createAssetWithSpecificExtension('ckpt'),
-        createAssetWithSpecificExtension('pt')
+        createAssetWithSpecificExtension('pt'),
       ]
 
       const { availableFileFormats } = useAssetFilterOptions(() => assets)
@@ -50,7 +50,7 @@ describe('useAssetFilterOptions', () => {
       expect(availableFileFormats.value).toEqual([
         { name: '.ckpt', value: 'ckpt' },
         { name: '.pt', value: 'pt' },
-        { name: '.safetensors', value: 'safetensors' }
+        { name: '.safetensors', value: 'safetensors' },
       ])
     })
 
@@ -58,27 +58,27 @@ describe('useAssetFilterOptions', () => {
       const assets = [
         createAssetWithSpecificExtension('safetensors'),
         createAssetWithSpecificExtension('safetensors'),
-        createAssetWithSpecificExtension('ckpt')
+        createAssetWithSpecificExtension('ckpt'),
       ]
 
       const { availableFileFormats } = useAssetFilterOptions(() => assets)
 
       expect(availableFileFormats.value).toEqual([
         { name: '.ckpt', value: 'ckpt' },
-        { name: '.safetensors', value: 'safetensors' }
+        { name: '.safetensors', value: 'safetensors' },
       ])
     })
 
     it('handles assets with no file extension', () => {
       const assets = [
         createAssetWithoutExtension(),
-        createAssetWithSpecificExtension('safetensors')
+        createAssetWithSpecificExtension('safetensors'),
       ]
 
       const { availableFileFormats } = useAssetFilterOptions(() => assets)
 
       expect(availableFileFormats.value).toEqual([
-        { name: '.safetensors', value: 'safetensors' }
+        { name: '.safetensors', value: 'safetensors' },
       ])
     })
 
@@ -94,7 +94,7 @@ describe('useAssetFilterOptions', () => {
       const assets = [
         createAssetWithSpecificBaseModel('sd15'),
         createAssetWithSpecificBaseModel('sdxl'),
-        createAssetWithSpecificBaseModel('sd35')
+        createAssetWithSpecificBaseModel('sd35'),
       ]
 
       const { availableBaseModels } = useAssetFilterOptions(() => assets)
@@ -102,7 +102,7 @@ describe('useAssetFilterOptions', () => {
       expect(availableBaseModels.value).toEqual([
         { name: 'sd15', value: 'sd15' },
         { name: 'sd35', value: 'sd35' },
-        { name: 'sdxl', value: 'sdxl' }
+        { name: 'sdxl', value: 'sdxl' },
       ])
     })
 
@@ -110,40 +110,40 @@ describe('useAssetFilterOptions', () => {
       const assets = [
         createAssetWithSpecificBaseModel('sd15'),
         createAssetWithSpecificBaseModel('sd15'),
-        createAssetWithSpecificBaseModel('sdxl')
+        createAssetWithSpecificBaseModel('sdxl'),
       ]
 
       const { availableBaseModels } = useAssetFilterOptions(() => assets)
 
       expect(availableBaseModels.value).toEqual([
         { name: 'sd15', value: 'sd15' },
-        { name: 'sdxl', value: 'sdxl' }
+        { name: 'sdxl', value: 'sdxl' },
       ])
     })
 
     it('handles assets with missing user_metadata', () => {
       const assets = [
         createAssetWithoutUserMetadata(),
-        createAssetWithSpecificBaseModel('sd15')
+        createAssetWithSpecificBaseModel('sd15'),
       ]
 
       const { availableBaseModels } = useAssetFilterOptions(() => assets)
 
       expect(availableBaseModels.value).toEqual([
-        { name: 'sd15', value: 'sd15' }
+        { name: 'sd15', value: 'sd15' },
       ])
     })
 
     it('handles assets with missing base_model field', () => {
       const assets = [
         createAssetWithoutBaseModel(),
-        createAssetWithSpecificBaseModel('sdxl')
+        createAssetWithSpecificBaseModel('sdxl'),
       ]
 
       const { availableBaseModels } = useAssetFilterOptions(() => assets)
 
       expect(availableBaseModels.value).toEqual([
-        { name: 'sdxl', value: 'sdxl' }
+        { name: 'sdxl', value: 'sdxl' },
       ])
     })
 

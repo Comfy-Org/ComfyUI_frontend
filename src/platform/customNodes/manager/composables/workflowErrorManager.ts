@@ -21,7 +21,7 @@ export function createWorkflowErrorManager(): WorkflowErrorManager {
       openManager({
         initialTab:
           initialTab === 'missing' ? ManagerTab.Missing : ManagerTab.All,
-        initialPackId
-      })
+        initialPackId,
+      }),
   }
 }

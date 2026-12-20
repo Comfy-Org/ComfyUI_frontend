@@ -12,8 +12,8 @@ export class FollowerDoc extends EventTarget {
     this.updatesApplied++
     this.dispatchEvent(
       new CustomEvent('update', {
-        detail: { update, updatesApplied: this.updatesApplied }
-      })
+        detail: { update, updatesApplied: this.updatesApplied },
+      }),
     )
   }
 

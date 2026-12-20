@@ -6,11 +6,15 @@ import { assert } from '@/base/assert'
 export class FollowerSchemaError extends Error {
   constructor(
     readonly found: unknown,
-    message: string
+    message: string,
   ) {
     super(message)
     this.name = 'FollowerSchemaError'
   }
+}
+
+export function hasReadableSchema(doc: Y.Doc): boolean {
+  return readSchemaVersion(doc) === SCHEMA_VERSION
 }
 
 export function assertReadableSchema(doc: Y.Doc): void {
@@ -26,7 +30,7 @@ export function assertReadableSchema(doc: Y.Doc): void {
     assert(
       false,
       'CRDT follower: doc meta.schema_version is not the layout this build reads — refusing to project it (fail-closed, keep-alive invariant KA-11)',
-      { found }
+      { found },
     )
   } catch {}
   throw new FollowerSchemaError(found, message)

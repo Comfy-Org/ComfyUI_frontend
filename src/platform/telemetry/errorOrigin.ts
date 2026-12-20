@@ -6,7 +6,7 @@ export type TelemetryErrorOrigin =
   | { origin: 'third_party' }
 
 export function classifyTelemetryErrorOrigin(
-  stack?: string
+  stack?: string,
 ): TelemetryErrorOrigin {
   if (!stack) return { origin: 'third_party' }
 

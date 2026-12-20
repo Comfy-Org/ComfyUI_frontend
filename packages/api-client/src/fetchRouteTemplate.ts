@@ -1,4 +1,5 @@
 const TELEMETRY_SAFE_ROUTE_GROUPS = new Set([
+  'agent',
   'assets',
   'billing',
   'customers',
@@ -36,7 +37,7 @@ const TELEMETRY_SAFE_ROUTE_GROUPS = new Set([
   'workflow_templates',
   'workflows',
   'workspace',
-  'workspaces'
+  'workspaces',
 ])
 
 export function getFetchRouteTemplate(route: string): string {

@@ -21,7 +21,7 @@ watch(
     viewer.value.cleanup()
     await viewer.value.initializeStandaloneViewer(containerRef.value, modelUrl)
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 onUnmounted(() => {

@@ -9,7 +9,7 @@ import {
   shouldRequestDispatch,
   newestStableVersion,
   parsePinnedVersion,
-  releaseBranchFor
+  releaseBranchFor,
 } from './check-stranded-release-commits'
 
 describe('minorLineOf', () => {
@@ -35,11 +35,11 @@ describe('classifyCommits', () => {
     const { fixes, others } = classifyCommits([
       {
         sha: 'a1',
-        subject: 'fix(select): lift Reka dropdowns above modal stack'
+        subject: 'fix(select): lift Reka dropdowns above modal stack',
       },
       { sha: 'b2', subject: 'feat: add workflow context to RUM events' },
       { sha: 'c3', subject: '[backport core/1.47] fix: preserve image pixels' },
-      { sha: 'd4', subject: 'docs: tidy the runbook' }
+      { sha: 'd4', subject: 'docs: tidy the runbook' },
     ])
 
     expect(fixes.map((c) => c.sha)).toEqual(['a1', 'c3'])
@@ -48,7 +48,7 @@ describe('classifyCommits', () => {
 
   it('does not treat an unrelated word containing "fix" as a fix commit', () => {
     const { fixes } = classifyCommits([
-      { sha: 'e5', subject: 'refactor: rename prefix helper' }
+      { sha: 'e5', subject: 'refactor: rename prefix helper' },
     ])
     expect(fixes).toHaveLength(0)
   })
@@ -58,9 +58,9 @@ describe('classifyCommits', () => {
       {
         sha: 'f6',
         subject:
-          '[backport core/1.47] Fix migration of legacy reordered linked subgraph widgets (#14116)'
+          '[backport core/1.47] Fix migration of legacy reordered linked subgraph widgets (#14116)',
       },
-      { sha: 'g7', subject: 'Fixes flaky subgraph test' }
+      { sha: 'g7', subject: 'Fixes flaky subgraph test' },
     ])
     expect(fixes.map((c) => c.sha)).toEqual(['f6', 'g7'])
   })
@@ -70,7 +70,7 @@ describe('evaluateLine', () => {
   const line = {
     branch: 'core/1.47',
     latestTag: 'v1.47.10',
-    publishedVersion: '1.47.10'
+    publishedVersion: '1.47.10',
   }
 
   it('reports no findings when nothing is stranded', () => {
@@ -83,9 +83,9 @@ describe('evaluateLine', () => {
       commits: [
         {
           sha: 'a1',
-          subject: 'fix(select): lift Reka dropdowns above modal stack'
-        }
-      ]
+          subject: 'fix(select): lift Reka dropdowns above modal stack',
+        },
+      ],
     })
 
     expect(failed).toBe(true)
@@ -93,20 +93,20 @@ describe('evaluateLine', () => {
     expect(findings[0]).toMatchObject({
       branch: 'core/1.47',
       severity: 'failure',
-      strandedFixCount: 1
+      strandedFixCount: 1,
     })
   })
 
   it('does not fail the build for stranded non-fix commits alone', () => {
     const { findings, failed } = evaluateLine({
       ...line,
-      commits: [{ sha: 'b2', subject: 'feat: add workflow context' }]
+      commits: [{ sha: 'b2', subject: 'feat: add workflow context' }],
     })
 
     expect(failed).toBe(false)
     expect(findings[0]).toMatchObject({
       severity: 'notice',
-      strandedFixCount: 0
+      strandedFixCount: 0,
     })
   })
 
@@ -114,7 +114,7 @@ describe('evaluateLine', () => {
     const { findings, failed } = evaluateLine({
       ...line,
       publishedVersion: '1.47.9',
-      commits: []
+      commits: [],
     })
 
     expect(failed).toBe(true)
@@ -126,14 +126,14 @@ describe('evaluateLine', () => {
       ...line,
       publishedVersion: '1.47.9',
       commits: [],
-      justPublishedTag: 'v1.47.10'
+      justPublishedTag: 'v1.47.10',
     })
 
     expect(failed).toBe(false)
     expect(findings).toHaveLength(1)
     expect(findings[0]).toMatchObject({
       kind: 'published-version-lag',
-      severity: 'notice'
+      severity: 'notice',
     })
   })
 
@@ -142,7 +142,7 @@ describe('evaluateLine', () => {
       ...line,
       publishedVersion: '1.47.9',
       commits: [],
-      justPublishedTag: 'v1.48.2'
+      justPublishedTag: 'v1.48.2',
     })
 
     expect(failed).toBe(true)
@@ -153,7 +153,7 @@ describe('evaluateLine', () => {
       ...line,
       publishedVersion: '1.47.9',
       commits: [{ sha: 'c3', subject: 'fix: keep the draft' }],
-      justPublishedTag: 'v1.47.10'
+      justPublishedTag: 'v1.47.10',
     })
 
     expect(failed).toBe(true)
@@ -164,13 +164,13 @@ describe('evaluateLine', () => {
       ...line,
       publishedVersion: null,
       commits: [],
-      justPublishedTag: 'v1.47.10'
+      justPublishedTag: 'v1.47.10',
     })
 
     expect(failed).toBe(false)
     expect(findings[0]).toMatchObject({
       kind: 'published-version-missing',
-      severity: 'notice'
+      severity: 'notice',
     })
   })
 
@@ -178,7 +178,7 @@ describe('evaluateLine', () => {
     const { failed } = evaluateLine({
       ...line,
       publishedVersion: null,
-      commits: []
+      commits: [],
     })
 
     expect(failed).toBe(true)
@@ -189,8 +189,8 @@ describe('parsePinnedVersion', () => {
   it('reads the pinned frontend version out of requirements.txt', () => {
     expect(
       parsePinnedVersion(
-        'torch\ncomfyui-frontend-package==1.47.11\nnumpy>=1.25.0'
-      )
+        'torch\ncomfyui-frontend-package==1.47.11\nnumpy>=1.25.0',
+      ),
     ).toBe('1.47.11')
   })
 
@@ -204,7 +204,7 @@ describe('parsePinnedVersion', () => {
 
   it('does not match a similarly named package', () => {
     expect(
-      parsePinnedVersion('comfyui-frontend-package-nightly==1.47.11')
+      parsePinnedVersion('comfyui-frontend-package-nightly==1.47.11'),
     ).toBeNull()
   })
 })
@@ -217,7 +217,7 @@ describe('newestStableVersion', () => {
 
   it('ignores pre-release formats', () => {
     expect(newestStableVersion(['1.47.10', '1.48.0a1', '1.22.3a6'])).toBe(
-      '1.47.10'
+      '1.47.10',
     )
   })
 
@@ -230,14 +230,14 @@ describe('evaluatePin', () => {
   it('fails when the pin lags a newer patch on the same line', () => {
     const finding = evaluatePin({
       pinned: '1.47.10',
-      newestOnPinnedLine: '1.47.11'
+      newestOnPinnedLine: '1.47.11',
     })
     expect(finding).toMatchObject({ kind: 'pin-lag', severity: 'failure' })
   })
 
   it('passes when the pin is current for its line', () => {
     expect(
-      evaluatePin({ pinned: '1.47.11', newestOnPinnedLine: '1.47.11' })
+      evaluatePin({ pinned: '1.47.11', newestOnPinnedLine: '1.47.11' }),
     ).toBeNull()
   })
 })
@@ -245,19 +245,19 @@ describe('evaluatePin', () => {
 describe('hasPendingBump', () => {
   it('detects a bump that landed but was never tagged', () => {
     expect(
-      hasPendingBump({ branchVersion: '1.48.8', latestTag: 'v1.48.7' })
+      hasPendingBump({ branchVersion: '1.48.8', latestTag: 'v1.48.7' }),
     ).toBe(true)
   })
 
   it('is false when the branch matches its latest tag', () => {
     expect(
-      hasPendingBump({ branchVersion: '1.48.7', latestTag: 'v1.48.7' })
+      hasPendingBump({ branchVersion: '1.48.7', latestTag: 'v1.48.7' }),
     ).toBe(false)
   })
 
   it('tolerates a tag without the v prefix', () => {
     expect(
-      hasPendingBump({ branchVersion: '1.48.7', latestTag: '1.48.7' })
+      hasPendingBump({ branchVersion: '1.48.7', latestTag: '1.48.7' }),
     ).toBe(false)
   })
 })
@@ -265,25 +265,25 @@ describe('hasPendingBump', () => {
 describe('shouldRequestDispatch', () => {
   it('requests a dispatch when the branch matches its tag', () => {
     expect(
-      shouldRequestDispatch({ latestTag: 'v1.48.7', branchVersion: '1.48.7' })
+      shouldRequestDispatch({ latestTag: 'v1.48.7', branchVersion: '1.48.7' }),
     ).toBe(true)
   })
 
   it('declines when a bump already landed unreleased', () => {
     expect(
-      shouldRequestDispatch({ latestTag: 'v1.48.7', branchVersion: '1.48.8' })
+      shouldRequestDispatch({ latestTag: 'v1.48.7', branchVersion: '1.48.8' }),
     ).toBe(false)
   })
 
   it('fails closed when either value is unavailable', () => {
     expect(
-      shouldRequestDispatch({ latestTag: 'v1.48.7', branchVersion: null })
+      shouldRequestDispatch({ latestTag: 'v1.48.7', branchVersion: null }),
     ).toBe(false)
     expect(
-      shouldRequestDispatch({ latestTag: null, branchVersion: '1.48.7' })
+      shouldRequestDispatch({ latestTag: null, branchVersion: '1.48.7' }),
     ).toBe(false)
     expect(
-      shouldRequestDispatch({ latestTag: null, branchVersion: null })
+      shouldRequestDispatch({ latestTag: null, branchVersion: null }),
     ).toBe(false)
   })
 })

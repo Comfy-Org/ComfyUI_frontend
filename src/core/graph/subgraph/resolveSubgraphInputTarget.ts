@@ -11,7 +11,7 @@ type ResolvedSubgraphInputTarget = {
 
 export function resolveSubgraphInputTarget(
   node: LGraphNode,
-  inputName: string
+  inputName: string,
 ): ResolvedSubgraphInputTarget | undefined {
   return resolveSubgraphInputLink(
     node,
@@ -20,7 +20,7 @@ export function resolveSubgraphInputTarget(
       if (inputNode.isSubgraphNode()) {
         return {
           nodeId: inputNode.id,
-          widgetName: targetInput.name
+          widgetName: targetInput.name,
         }
       }
 
@@ -29,8 +29,8 @@ export function resolveSubgraphInputTarget(
 
       return {
         nodeId: inputNode.id,
-        widgetName: targetWidget.name
+        widgetName: targetWidget.name,
       }
-    }
+    },
   )
 }

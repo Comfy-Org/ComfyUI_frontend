@@ -23,12 +23,12 @@ interface UseNodePreviewAndDragReturn {
 export function useNodePreviewAndDrag(
   nodeDef: Ref<ComfyNodeDefImpl | undefined>,
   previewRef: Ref<HTMLElement | null>,
-  panelRef?: MaybeRefOrGetter<HTMLElement | null>
+  panelRef?: MaybeRefOrGetter<HTMLElement | null>,
 ): UseNodePreviewAndDragReturn {
   const { startDrag, handleNativeDrop } = useNodeDragToCanvas()
   const settingStore = useSettingStore()
   const sidebarLocation = computed<'left' | 'right'>(() =>
-    settingStore.get('Comfy.Sidebar.Location')
+    settingStore.get('Comfy.Sidebar.Location'),
   )
 
   const isHovered = ref(false)
@@ -40,7 +40,7 @@ export function useNodePreviewAndDrag(
     top: '0px',
     left: '0px',
     pointerEvents: 'none',
-    zIndex: 'var(--z-index-panel)'
+    zIndex: 'var(--z-index-panel)',
   })
 
   function calculatePreviewPosition(rect: DOMRect) {
@@ -79,7 +79,7 @@ export function useNodePreviewAndDrag(
       left: `${left}px`,
       pointerEvents: 'none',
       zIndex: 'var(--z-index-panel)',
-      opacity: 0
+      opacity: 0,
     }
     isHovered.value = true
 
@@ -98,7 +98,7 @@ export function useNodePreviewAndDrag(
         nodePreviewStyle.value = {
           ...nodePreviewStyle.value,
           top: `${top}px`,
-          opacity: 1
+          opacity: 1,
         }
       }
     })
@@ -154,6 +154,6 @@ export function useNodePreviewAndDrag(
     handleMouseEnter,
     handleMouseLeave,
     handleDragStart,
-    handleDragEnd
+    handleDragEnd,
   }
 }

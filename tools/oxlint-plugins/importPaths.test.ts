@@ -9,7 +9,7 @@ import {
   noRelativePackages,
   noRelativeParentPaths,
   noRestrictedPaths,
-  noUselessPathSegments
+  noUselessPathSegments,
 } from './importPaths'
 
 RuleTester.describe = describe
@@ -28,7 +28,7 @@ const files: Record<string, string> = {
   'src/renderer/canvas.ts': '',
   'packages/shared/package.json': '{ "name": "@comfyorg/shared" }',
   'packages/shared/src/index.ts': '',
-  'packages/shared/src/format.ts': ''
+  'packages/shared/src/format.ts': '',
 }
 for (const [relative, content] of Object.entries(files)) {
   mkdirSync(path.dirname(file(relative)), { recursive: true })
@@ -37,7 +37,7 @@ for (const [relative, content] of Object.entries(files)) {
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 const ruleTester = new RuleTester({
-  languageOptions: { parserOptions: { lang: 'ts' } }
+  languageOptions: { parserOptions: { lang: 'ts' } },
 })
 
 type RuleOptions = Parameters<
@@ -50,11 +50,11 @@ const zones: RuleOptions = [
       {
         target: file('src/base'),
         from: [file('src/platform'), file('src/renderer')],
-        message: 'base cannot import upper layers'
+        message: 'base cannot import upper layers',
       },
-      { target: file('src/platform'), from: file('src/renderer') }
-    ]
-  }
+      { target: file('src/platform'), from: file('src/renderer') },
+    ],
+  },
 ]
 
 ruleTester.run('no-restricted-paths', noRestrictedPaths, {
@@ -63,26 +63,26 @@ ruleTester.run('no-restricted-paths', noRestrictedPaths, {
       name: 'a lower layer',
       filename: file('src/platform/store.ts'),
       options: zones,
-      code: `import { util } from '../base/util'`
+      code: `import { util } from '../base/util'`,
     },
     {
       name: 'a file outside every zone',
       filename: file('src/renderer/canvas.ts'),
       options: zones,
-      code: `import { store } from '@/platform/store'`
+      code: `import { store } from '@/platform/store'`,
     },
     {
       name: 'a package specifier',
       filename: file('src/base/util.ts'),
       options: zones,
-      code: `import { platform } from 'platform'`
+      code: `import { platform } from 'platform'`,
     },
     {
       name: 'a sibling whose name starts like a restricted directory',
       filename: file('src/base/util.ts'),
       options: zones,
-      code: `import { x } from '../platformUtils/x'`
-    }
+      code: `import { x } from '../platformUtils/x'`,
+    },
   ],
   invalid: [
     {
@@ -90,7 +90,9 @@ ruleTester.run('no-restricted-paths', noRestrictedPaths, {
       filename: file('src/base/util.ts'),
       options: zones,
       code: `import { store } from '../platform/store'`,
-      errors: [{ message: /restricted zone\. base cannot import upper layers/ }]
+      errors: [
+        { message: /restricted zone\. base cannot import upper layers/ },
+      ],
     },
     {
       name: 'a re-export and a dynamic import into a restricted layer',
@@ -100,10 +102,10 @@ ruleTester.run('no-restricted-paths', noRestrictedPaths, {
 const canvas = () => import('../renderer/canvas')`,
       errors: [
         { message: /Unexpected path "\.\.\/renderer\/canvas"/ },
-        { message: /Unexpected path "\.\.\/renderer\/canvas"/ }
-      ]
-    }
-  ]
+        { message: /Unexpected path "\.\.\/renderer\/canvas"/ },
+      ],
+    },
+  ],
 })
 
 ruleTester.run('no-useless-path-segments', noUselessPathSegments, {
@@ -111,18 +113,18 @@ ruleTester.run('no-useless-path-segments', noUselessPathSegments, {
     {
       name: 'the shortest relative path',
       filename: file('src/scripts/ui/dialog.ts'),
-      code: `import './components/button'`
+      code: `import './components/button'`,
     },
     {
       name: 'a parent file that shares its name with the current directory',
       filename: file('src/scripts/ui/dialog.ts'),
-      code: `import '../ui'`
+      code: `import '../ui'`,
     },
     {
       name: 'a package specifier',
       filename: file('src/scripts/ui/dialog.ts'),
-      code: `import 'vue/../vue'`
-    }
+      code: `import 'vue/../vue'`,
+    },
   ],
   invalid: [
     {
@@ -130,23 +132,23 @@ ruleTester.run('no-useless-path-segments', noUselessPathSegments, {
       filename: file('src/scripts/ui/components/button.ts'),
       code: `import '../../ui/dialog'`,
       output: `import '../dialog'`,
-      errors: [{ message: /should be "\.\.\/dialog"/ }]
+      errors: [{ message: /should be "\.\.\/dialog"/ }],
     },
     {
       name: 'a redundant ./.. prefix',
       filename: file('src/scripts/ui/dialog.ts'),
       code: `import "./../utils"`,
       output: `import "../utils"`,
-      errors: [{ message: /should be "\.\.\/utils"/ }]
+      errors: [{ message: /should be "\.\.\/utils"/ }],
     },
     {
       name: 'an inner ../ segment',
       filename: file('src/scripts/ui/dialog.ts'),
       code: `export { x } from './components/../components/button'`,
       output: `export { x } from './components/button'`,
-      errors: [{ message: /should be "\.\/components\/button"/ }]
-    }
-  ]
+      errors: [{ message: /should be "\.\/components\/button"/ }],
+    },
+  ],
 })
 
 ruleTester.run('no-relative-packages', noRelativePackages, {
@@ -154,154 +156,154 @@ ruleTester.run('no-relative-packages', noRelativePackages, {
     {
       name: 'a relative import inside the same package',
       filename: file('packages/shared/src/index.ts'),
-      code: `import { format } from './format'`
+      code: `import { format } from './format'`,
     },
     {
       name: 'a bare package specifier',
       filename: file('src/base/util.ts'),
-      code: `import { format } from '@comfyorg/shared/src/format'`
-    }
+      code: `import { format } from '@comfyorg/shared/src/format'`,
+    },
   ],
   invalid: [
     {
       name: 'a relative import into a workspace package',
       filename: file('src/base/util.ts'),
       code: `import { format } from '../../packages/shared/src/format'`,
-      errors: [{ message: /Use `@comfyorg\/shared\/src\/format` instead/ }]
+      errors: [{ message: /Use `@comfyorg\/shared\/src\/format` instead/ }],
     },
     {
       name: 'a relative import of a package directory',
       filename: file('src/base/util.ts'),
       code: `import shared from '../../packages/shared'`,
-      errors: [{ message: /Use `@comfyorg\/shared` instead/ }]
+      errors: [{ message: /Use `@comfyorg\/shared` instead/ }],
     },
     {
       name: 'a relative import out of a package into the root',
       filename: file('packages/shared/src/index.ts'),
       code: `import { util } from '../../../src/base/util'`,
-      errors: [{ message: /Use `root\/src\/base\/util` instead/ }]
-    }
-  ]
+      errors: [{ message: /Use `root\/src\/base\/util` instead/ }],
+    },
+  ],
 })
 
 ruleTester.run('no-js-extension-imports', noJsExtensionImports, {
   valid: [
     {
       name: 'a package whose name ends in .js',
-      code: `import Fuse from 'fuse.js'`
+      code: `import Fuse from 'fuse.js'`,
     },
     {
       name: 'a scoped package whose name ends in .js',
-      code: `import chart from '@scope/chart.js'`
+      code: `import chart from '@scope/chart.js'`,
     },
     {
       name: 'an extensionless package subpath',
-      code: `import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls'`
+      code: `import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls'`,
     },
     {
       name: 'a non-JavaScript asset',
-      code: `import data from './data.json'`
-    }
+      code: `import data from './data.json'`,
+    },
   ],
   invalid: [
     {
       name: 'a relative import',
       code: `import { a } from './a.js'`,
-      errors: [{ message: /Drop the "\.js" extension from "\.\/a\.js"/ }]
+      errors: [{ message: /Drop the "\.js" extension from "\.\/a\.js"/ }],
     },
     {
       name: 'a package subpath',
       code: `import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'`,
-      errors: [{ message: /OrbitControls\.js/ }]
+      errors: [{ message: /OrbitControls\.js/ }],
     },
     {
       name: 'a scoped package subpath',
       code: `import { load } from '@iconify/tailwind4/lib/loader.js'`,
-      errors: [{ message: /loader\.js/ }]
+      errors: [{ message: /loader\.js/ }],
     },
     {
       name: 'a re-export',
       code: `export { a } from '../a.js'`,
-      errors: [{ message: /\.\.\/a\.js/ }]
+      errors: [{ message: /\.\.\/a\.js/ }],
     },
     {
       name: 'a dynamic import',
       code: `vi.mock(import('three/addons/loaders/SVGLoader.js'))`,
-      errors: [{ message: /SVGLoader\.js/ }]
-    }
-  ]
+      errors: [{ message: /SVGLoader\.js/ }],
+    },
+  ],
 })
 
 ruleTester.run('no-relative-parent-paths', noRelativeParentPaths, {
   valid: [
     {
       name: 'a path joined from a named root',
-      code: `import { join } from 'node:path'\njoin(websiteRoot, 'src/data')`
+      code: `import { join } from 'node:path'\njoin(websiteRoot, 'src/data')`,
     },
     {
       name: 'a same-directory URL',
-      code: `new URL('./fixture.json', import.meta.url)`
+      code: `new URL('./fixture.json', import.meta.url)`,
     },
     {
       name: 'traversal text that is test data, not a path',
-      code: `parseRunId('../other')`
+      code: `parseRunId('../other')`,
     },
     {
       name: 'a parent segment after a computed prefix',
-      code: `import { join } from 'node:path'\njoin(root, \`\${name}/../x\`)`
+      code: `import { join } from 'node:path'\njoin(root, \`\${name}/../x\`)`,
     },
     {
       name: 'methods that share a path builder name',
-      code: `['a', 'b'].join('../')\nvoid Promise.resolve('../value')`
+      code: `['a', 'b'].join('../')\nvoid Promise.resolve('../value')`,
     },
     {
       name: 'a local function named resolve',
-      code: `function resolve(value: string) {}\nresolve('../value')`
+      code: `function resolve(value: string) {}\nresolve('../value')`,
     },
     {
       name: 'a join imported from another module',
-      code: `import { join } from './strings'\njoin('../value')`
+      code: `import { join } from './strings'\njoin('../value')`,
     },
     {
       name: 'a shadowed URL class',
-      code: `class URL { constructor(value: string) {} }\nnew URL('../value')`
-    }
+      code: `class URL { constructor(value: string) {} }\nnew URL('../value')`,
+    },
   ],
   invalid: [
     {
       name: 'a parent-relative URL',
       code: `new URL('../src/data/x.json', import.meta.url)`,
-      errors: [{ message: /Parent-relative path "\.\.\/src\/data\/x\.json"/ }]
+      errors: [{ message: /Parent-relative path "\.\.\/src\/data\/x\.json"/ }],
     },
     {
       name: 'a parent-relative template URL',
       code: 'new URL(`../routes/${name}`, import.meta.url)',
-      errors: [{ message: /Parent-relative path "\.\.\/routes\/"/ }]
+      errors: [{ message: /Parent-relative path "\.\.\/routes\/"/ }],
     },
     {
       name: 'a URL constructor imported from node:url',
       code: `import { URL as NodeUrl } from 'node:url'\nnew NodeUrl('../x', base)`,
-      errors: [{ message: /Parent-relative path "\.\.\/x"/ }]
+      errors: [{ message: /Parent-relative path "\.\.\/x"/ }],
     },
     {
       name: 'a bare parent segment passed to join',
       code: `import { join } from 'node:path'\njoin(import.meta.dirname, '..', 'src')`,
-      errors: [{ message: /Parent-relative path "\.\."/ }]
+      errors: [{ message: /Parent-relative path "\.\."/ }],
     },
     {
       name: 'an aliased path builder',
       code: `import { join as pathJoin } from 'node:path'\npathJoin('../public')`,
-      errors: [{ message: /Parent-relative path "\.\.\/public"/ }]
+      errors: [{ message: /Parent-relative path "\.\.\/public"/ }],
     },
     {
       name: 'a default-imported path module',
       code: `import path from 'node:path'\npath.resolve(import.meta.dirname, '../public')`,
-      errors: [{ message: /Parent-relative path "\.\.\/public"/ }]
+      errors: [{ message: /Parent-relative path "\.\.\/public"/ }],
     },
     {
       name: 'a namespace-imported path module',
       code: `import * as path from 'path'\npath.join(dir, '../public')`,
-      errors: [{ message: /Parent-relative path "\.\.\/public"/ }]
-    }
-  ]
+      errors: [{ message: /Parent-relative path "\.\.\/public"/ }],
+    },
+  ],
 })

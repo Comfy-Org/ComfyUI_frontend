@@ -25,17 +25,17 @@ const command = commandStore.getCommand('Workspace.ToggleBottomPanel.Shortcuts')
 const { formatKeySequence } = commandStore
 
 const isShortcutsPanelVisible = computed(
-  () => bottomPanelStore.activePanel === 'shortcuts'
+  () => bottomPanelStore.activePanel === 'shortcuts',
 )
 
 const tooltipText = computed(
-  () => `${t('shortcuts.keyboardShortcuts')} (${formatKeySequence(command)})`
+  () => `${t('shortcuts.keyboardShortcuts')} (${formatKeySequence(command)})`,
 )
 
 const toggleShortcutsPanel = () => {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'sidebar_shortcuts_panel_toggled',
-    element_group: 'sidebar'
+    element_group: 'sidebar',
   })
   bottomPanelStore.togglePanel('shortcuts')
 }

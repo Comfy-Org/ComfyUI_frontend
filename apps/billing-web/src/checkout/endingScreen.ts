@@ -1,7 +1,7 @@
 import type {
   BillingOperationReceipt,
   CapabilityDenialReason,
-  SubscriptionPreview
+  SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
 import { isGrantLanding } from '@comfyorg/account-core/billing'
 
@@ -9,7 +9,7 @@ import type {
   CheckoutPage,
   LoadFailure,
   PlanUnavailableReason,
-  ScheduledChange
+  ScheduledChange,
 } from '@/checkout/checkoutPage'
 import { waitingOn } from '@/checkout/checkoutPage'
 
@@ -17,7 +17,7 @@ const PLAN_UNAVAILABLE_CODE: Readonly<Record<PlanUnavailableReason, string>> = {
   retired: 'PLAN_NOT_FOUND',
   team_stop_missing: 'CHECKOUT_LINK_INVALID',
   amount_invalid: 'CHECKOUT_LINK_INVALID',
-  unreadable: 'CHECKOUT_LINK_INVALID'
+  unreadable: 'CHECKOUT_LINK_INVALID',
 }
 
 type RefusalCopy =
@@ -32,7 +32,7 @@ const ENDED_PURCHASE_CODES: ReadonlySet<string> = new Set([
   'PURCHASE_SUPERSEDED',
   'PURCHASE_EXPIRED',
   'PURCHASE_NOT_FOUND',
-  'PURCHASE_NOT_PAYABLE_HERE'
+  'PURCHASE_NOT_PAYABLE_HERE',
 ])
 
 const REFUSAL_COPY: Readonly<Record<CapabilityDenialReason, RefusalCopy>> = {
@@ -79,7 +79,7 @@ const REFUSAL_COPY: Readonly<Record<CapabilityDenialReason, RefusalCopy>> = {
   usage_attribution_unavailable: 'unknown',
   user_cap_exceeded: 'unknown',
   workspace_cap_exceeded: 'unknown',
-  unspecified: 'unknown'
+  unspecified: 'unknown',
 }
 
 export type EndingScreen =
@@ -109,7 +109,11 @@ export type EndingScreen =
       readonly code: string
       readonly receipt?: BillingOperationReceipt
     }
-  | { readonly kind: 'unconfirmed'; readonly code?: string }
+  | {
+      readonly kind: 'unconfirmed'
+      readonly code?: string
+      readonly creditSupport?: true
+    }
   | {
       readonly kind: 'refused'
       readonly code: string
@@ -145,9 +149,15 @@ export function endingOf(page: CheckoutPage): EndingScreen | undefined {
           page.reason === 'amount_invalid'
             ? 'link_invalid'
             : 'plan_unavailable',
-        code: PLAN_UNAVAILABLE_CODE[page.reason]
+        code: PLAN_UNAVAILABLE_CODE[page.reason],
       }
     case 'unconfirmed':
+      if (page.topupSupportReference !== undefined)
+        return {
+          kind: 'unconfirmed',
+          code: page.topupSupportReference,
+          creditSupport: true,
+        }
       return page.operationId === undefined
         ? { kind: 'unconfirmed' }
         : { kind: 'unconfirmed', code: page.operationId }
@@ -161,7 +171,7 @@ export function endingOf(page: CheckoutPage): EndingScreen | undefined {
 }
 
 function refusedEnding(
-  page: Extract<CheckoutPage, { kind: 'refused' }>
+  page: Extract<CheckoutPage, { kind: 'refused' }>,
 ): EndingScreen {
   if ('server' in page) {
     if (
@@ -174,7 +184,7 @@ function refusedEnding(
       kind: 'refused',
       code,
       copy: ENDED_PURCHASE_CODES.has(code) ? 'purchase_ended' : 'unknown',
-      ...(message === undefined ? {} : { serverMessage: message })
+      ...(message === undefined ? {} : { serverMessage: message }),
     }
   }
   const code = page.reason.toUpperCase()
@@ -184,12 +194,12 @@ function refusedEnding(
         kind: 'refused',
         code,
         copy: 'change_scheduled',
-        scheduled: page.scheduled
+        scheduled: page.scheduled,
       }
 }
 
 function waitingEnding(
-  page: Extract<CheckoutPage, { kind: 'waiting' }>
+  page: Extract<CheckoutPage, { kind: 'waiting' }>,
 ): EndingScreen | undefined {
   const code = page.operation.id
   switch (waitingOn(page.operation)) {
@@ -204,7 +214,7 @@ function waitingEnding(
 
 const TERMINAL_KIND = {
   followed: 'completed',
-  settled: 'already_completed'
+  settled: 'already_completed',
 } as const
 
 type SettledOperation = NonNullable<
@@ -221,20 +231,20 @@ function successEnding(operation: SettledOperation | undefined): EndingScreen {
   return {
     kind: 'success',
     ...(operation?.kind === 'topup' ? { purchase: 'credits' } : {}),
-    ...receiptOf(operation)
+    ...receiptOf(operation),
   }
 }
 
 const tierAndDuration = ({
   tier,
-  duration
+  duration,
 }: SubscriptionPreview['new_plan']): ScheduledChange['plan'] => ({
   tier,
-  duration
+  duration,
 })
 
 function scheduledEnding(
-  quoted: SubscriptionPreview | undefined
+  quoted: SubscriptionPreview | undefined,
 ): EndingScreen | undefined {
   const kept = quoted?.current_plan
   if (quoted === undefined || quoted.is_immediate || kept === undefined)
@@ -243,14 +253,14 @@ function scheduledEnding(
     kind: 'scheduled',
     change: {
       plan: tierAndDuration(quoted.new_plan),
-      effectiveAt: quoted.effective_at
+      effectiveAt: quoted.effective_at,
     },
-    kept: tierAndDuration(kept)
+    kept: tierAndDuration(kept),
   }
 }
 
 function terminalEnding(
-  page: Extract<CheckoutPage, { kind: 'terminal' }>
+  page: Extract<CheckoutPage, { kind: 'terminal' }>,
 ): EndingScreen {
   const { operation } = page
   if (operation !== undefined && isGrantLanding(operation))
@@ -282,7 +292,7 @@ function settledRows(receipt: BillingOperationReceipt): ReceiptRow[] {
       : [{ kind: 'added', credits: receipt.creditsAdded } as const]),
     ...(receipt.amountChargedCents === undefined
       ? []
-      : [{ kind: 'amount_paid', cents: receipt.amountChargedCents } as const])
+      : [{ kind: 'amount_paid', cents: receipt.amountChargedCents } as const]),
   ]
 }
 
@@ -291,7 +301,7 @@ function landingRows(receipt: BillingOperationReceipt): ReceiptRow[] {
   return [
     { kind: 'payment', cents: receipt.amountChargedCents },
     { kind: 'adding' },
-    ...(receipt.plan === undefined ? [] : [{ kind: 'plan' } as const])
+    ...(receipt.plan === undefined ? [] : [{ kind: 'plan' } as const]),
   ]
 }
 
@@ -303,7 +313,7 @@ export function endingReceipt(screen: EndingScreen): EndingReceipt {
             namesPlan: false,
             rows:
               screen.receipt === undefined ? [] : settledRows(screen.receipt),
-            rowsReplaceCode: false
+            rowsReplaceCode: false,
           }
         : { namesPlan: true, rows: [], rowsReplaceCode: false }
     case 'completed':
@@ -320,7 +330,7 @@ export function endingReceipt(screen: EndingScreen): EndingReceipt {
       return {
         namesPlan: false,
         rows: screen.receipt === undefined ? [] : landingRows(screen.receipt),
-        rowsReplaceCode: false
+        rowsReplaceCode: false,
       }
     default:
       return { namesPlan: false, rows: [], rowsReplaceCode: false }

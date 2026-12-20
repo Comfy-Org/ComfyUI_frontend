@@ -7,14 +7,14 @@ import { createI18n } from 'vue-i18n'
 import LightControls from '@/extensions/core/load3d/components/controls/LightControls.vue'
 import type {
   HDRIConfig,
-  MaterialMode
+  MaterialMode,
 } from '@comfyorg/viewport3d/load3d/interfaces'
 import { useSettingStore } from '@/platform/settings/settingStore'
 
 const settingValues: Record<string, unknown> = {
   'Comfy.Load3D.LightIntensityMaximum': 10,
   'Comfy.Load3D.LightIntensityMinimum': 1,
-  'Comfy.Load3D.LightAdjustmentIncrement': 0.5
+  'Comfy.Load3D.LightAdjustmentIncrement': 0.5,
 }
 
 beforeEach(() => {
@@ -22,13 +22,13 @@ beforeEach(() => {
 })
 
 vi.mock(import('@/composables/useDismissableOverlay'), () => ({
-  useDismissableOverlay: vi.fn()
+  useDismissableOverlay: vi.fn(),
 }))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: { load3d: { lightIntensity: 'Light intensity' } } }
+  messages: { en: { load3d: { lightIntensity: 'Light intensity' } } },
 })
 
 type RenderOpts = {
@@ -59,21 +59,21 @@ function renderComponent(opts: RenderOpts = {}) {
           'onUpdate:hdriConfig': (v: HDRIConfig | undefined) => {
             hdriConfig.value = v
           },
-          embedded: opts.embedded ?? false
-        })
+          embedded: opts.embedded ?? false,
+        }),
     }),
     {
       global: {
-        plugins: [i18n]
-      }
-    }
+        plugins: [i18n],
+      },
+    },
   )
 
   return {
     ...utils,
     lightIntensity,
     hdriConfig,
-    user: userEvent.setup()
+    user: userEvent.setup(),
   }
 }
 
@@ -83,7 +83,7 @@ describe('LightControls', () => {
       renderComponent({ materialMode: 'original' })
 
       expect(
-        screen.getByRole('button', { name: 'Light intensity' })
+        screen.getByRole('button', { name: 'Light intensity' }),
       ).toBeInTheDocument()
     })
 
@@ -93,9 +93,9 @@ describe('LightControls', () => {
         renderComponent({ materialMode: mode })
 
         expect(
-          screen.queryByRole('button', { name: 'Light intensity' })
+          screen.queryByRole('button', { name: 'Light intensity' }),
         ).not.toBeInTheDocument()
-      }
+      },
     )
   })
 
@@ -129,7 +129,7 @@ describe('LightControls', () => {
       enabled: true,
       hdriPath: '/api/hdri/test.hdr',
       showAsBackground: false,
-      intensity: 2
+      intensity: 2,
     }
 
     it('reads the slider min / max / step from the HDRI range (0..5 step 0.1)', async () => {
@@ -148,10 +148,10 @@ describe('LightControls', () => {
       const {
         user,
         lightIntensity,
-        hdriConfig: cfg
+        hdriConfig: cfg,
       } = renderComponent({
         lightIntensity: 5,
-        hdriConfig
+        hdriConfig,
       })
       await user.click(screen.getByRole('button', { name: 'Light intensity' }))
 
@@ -169,7 +169,7 @@ describe('LightControls', () => {
       renderComponent({ embedded: true })
 
       expect(
-        screen.queryByRole('button', { name: 'Light intensity' })
+        screen.queryByRole('button', { name: 'Light intensity' }),
       ).not.toBeInTheDocument()
       expect(await screen.findByRole('slider')).toBeInTheDocument()
     })

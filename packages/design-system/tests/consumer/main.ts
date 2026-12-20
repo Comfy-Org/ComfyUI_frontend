@@ -14,7 +14,7 @@ createApp({
       h(ZoomPane, {
         natural: { width: 320, height: 180 },
         viewport: { width: 640, height: 480 },
-        view: { x: 10, y: 20, zoom: 2 }
-      })
-    ])
+        view: { x: 10, y: 20, zoom: 2 },
+      }),
+    ]),
 }).mount('#app')

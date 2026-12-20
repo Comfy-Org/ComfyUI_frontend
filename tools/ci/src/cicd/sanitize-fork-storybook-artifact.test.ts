@@ -5,7 +5,7 @@ import {
   mkdtempSync,
   rmSync,
   symlinkSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -14,7 +14,7 @@ import { describe, expect, it, onTestFinished } from 'vitest'
 
 const SCRIPT = path.join(
   import.meta.dirname,
-  'sanitize-fork-storybook-artifact.sh'
+  'sanitize-fork-storybook-artifact.sh',
 )
 
 function artifactDir() {
@@ -40,7 +40,7 @@ describe('sanitize-fork-storybook-artifact.sh', () => {
     ['_routes.json', 'file'],
     ['functions', 'directory'],
     ['_headers', 'file'],
-    ['_redirects', 'file']
+    ['_redirects', 'file'],
   ] as const)('strips a root %s %s', ([entry, kind]) => {
     const { root } = artifactDir()
     const target = path.join(root, entry)
@@ -68,7 +68,7 @@ describe('sanitize-fork-storybook-artifact.sh', () => {
   it.for([
     ['an absolute path', '/etc/passwd'],
     ['a file beside the artifact', '../../outside.txt'],
-    ['the artifact root itself', '..']
+    ['the artifact root itself', '..'],
   ] as const)('fails on a symlink to %s', ([, linkTarget]) => {
     const { sandbox, root } = artifactDir()
     writeFileSync(path.join(sandbox, 'outside.txt'), 'secret')

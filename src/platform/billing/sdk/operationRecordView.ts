@@ -3,7 +3,7 @@ import { validateActionUrl } from '@comfyorg/account-core/billing'
 
 import type {
   BillingAuthenticationState,
-  BillingOperationPhase
+  BillingOperationPhase,
 } from '@comfyorg/billing-core'
 
 import { declineDetail } from './topupOperationView'
@@ -32,14 +32,14 @@ export interface BillingOperationRecordView {
 }
 
 export function projectOperationRecord(
-  state: BillingOperationState
+  state: BillingOperationState,
 ): BillingOperationRecordView | undefined {
   if (state.phase === 'superseded') return undefined
 
   const identity = {
     opId: state.id,
     kind: state.kind,
-    workspaceId: state.scope.workspaceId
+    workspaceId: state.scope.workspaceId,
   } as const
 
   if (state.phase !== 'pending') {
@@ -55,7 +55,7 @@ export function projectOperationRecord(
       isAuthenticating: false,
       canRetryAuthentication: false,
       errorMessage: null,
-      cancelable: false
+      cancelable: false,
     }
   }
 
@@ -71,6 +71,6 @@ export function projectOperationRecord(
       state.authenticationState === 'failed_retryable'
         ? declineDetail(state.declineReason ?? 'authentication_failed')
         : null,
-    cancelable: state.cancelable === true
+    cancelable: state.cancelable === true,
   }
 }

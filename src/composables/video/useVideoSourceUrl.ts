@@ -47,7 +47,7 @@ export function useVideoSourceResolver() {
 
   function resolveSourceOutput(
     node: LGraphNode,
-    inputName: string
+    inputName: string,
   ): { node: LGraphNode; slot?: number } | undefined {
     const slot = node.inputs.findIndex((input) => input.name === inputName)
     if (slot < 0) return { node }
@@ -83,7 +83,7 @@ export function useVideoSourceResolver() {
 
   function resolveVideoUrl(
     node: LGraphNode,
-    inputName: string
+    inputName: string,
   ): string | undefined {
     const source = resolveSourceNode(node, inputName)
     if (!source) return undefined
@@ -102,7 +102,7 @@ export function useVideoSourceResolver() {
     return [
       nodeOutputStore.nodeOutputs[locatorId],
       nodeOutputStore.nodePreviewImages[locatorId],
-      sourceFileWidgetValue(source)
+      sourceFileWidgetValue(source),
     ]
   }
 
@@ -111,7 +111,7 @@ export function useVideoSourceResolver() {
 
 export function useVideoSourceUrl(
   node: ComputedRef<LGraphNode | null | undefined>,
-  inputName = 'video'
+  inputName = 'video',
 ) {
   const { resolveVideoUrl, sourceDependencies } = useVideoSourceResolver()
 
@@ -174,7 +174,7 @@ export function useVideoSourceUrl(
       const outputs = newDeps[0]
       const reExecuted = outputs !== undefined && outputs !== oldDeps[0]
       updateVideoUrl(reExecuted)
-    }
+    },
   )
 
   onMounted(() => {
@@ -186,7 +186,7 @@ export function useVideoSourceUrl(
     src: videoUrl,
     status,
     onError,
-    retry
+    retry,
   } = useRetryableMediaSrc(resolvedUrl)
 
   return { videoUrl, status, onError, retry }

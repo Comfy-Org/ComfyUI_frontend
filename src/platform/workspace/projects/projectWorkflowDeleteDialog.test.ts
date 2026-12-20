@@ -1,7 +1,7 @@
 import type {
   WorkflowResponse,
   WorkflowVersionContentResponse,
-  WorkflowVersionResponse
+  WorkflowVersionResponse,
 } from '@comfyorg/ingest-types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { render, screen, waitFor, within } from '@testing-library/vue'
@@ -19,7 +19,7 @@ import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projec
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import {
   clearProjectWorkflowMeta,
-  getDeleteRestorableRevision
+  getDeleteRestorableRevision,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
@@ -30,7 +30,7 @@ vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@/platform/workspace/projects/projectWorkflowsApi'), {
-  spy: true
+  spy: true,
 })
 
 const i18n = createI18n({
@@ -38,13 +38,13 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: enMessages },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function row(
   id: string,
   name: string,
-  deleteRestorable?: boolean
+  deleteRestorable?: boolean,
 ): WorkflowResponse {
   return {
     id,
@@ -56,13 +56,13 @@ function row(
     updated_at: '2026-01-01T00:00:00Z',
     ...(deleteRestorable !== undefined
       ? { delete_restorable: deleteRestorable }
-      : {})
+      : {}),
   }
 }
 
 async function enableProjectsAndSelect(projectId?: string) {
   vi.mocked(projectsApi.list).mockResolvedValueOnce(
-    structuredClone(listProjectsByRole.owner)
+    structuredClone(listProjectsByRole.owner),
   )
   const projectsStore = useProjectsStore()
   await projectsStore.load()
@@ -71,7 +71,7 @@ async function enableProjectsAndSelect(projectId?: string) {
 
 function mountDialogHost() {
   return render(GlobalDialog, {
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -82,10 +82,10 @@ beforeEach(() => {
   useSettingStore().settingValues['Comfy.Workflow.ConfirmDelete'] = true
   vi.mocked(api.listUserDataFullInfo).mockResolvedValue([])
   vi.mocked(api.getUserData).mockResolvedValue(
-    new Response(null, { status: 404 })
+    new Response(null, { status: 404 }),
   )
   vi.mocked(api.deleteUserData).mockResolvedValue(
-    new Response(null, { status: 204 })
+    new Response(null, { status: 204 }),
   )
   vi.mocked(projectWorkflowsApi.list).mockResolvedValue([])
   vi.mocked(projectWorkflowsApi.remove).mockResolvedValue(undefined)
@@ -102,7 +102,7 @@ describe('project workflow delete confirmation dialog', () => {
     mountDialogHost()
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-hero', 'hero-banner', true)
+      row('wf-hero', 'hero-banner', true),
     ])
 
     const workflowStore = useWorkflowStore()
@@ -111,28 +111,30 @@ describe('project workflow delete confirmation dialog', () => {
 
     const cancelPromise = useWorkflowService().deleteWorkflow(workflow)
     const dialog = await screen.findByRole('dialog', {
-      name: 'Delete workflow?'
+      name: 'Delete workflow?',
     })
 
     expect(
-      within(dialog).getByText('Are you sure you want to delete this workflow?')
+      within(dialog).getByText(
+        'Are you sure you want to delete this workflow?',
+      ),
     ).toBeInTheDocument()
     expect(within(dialog).getByRole('listitem')).toHaveTextContent(
-      'hero-banner'
+      'hero-banner',
     )
     expect(
       within(dialog).getByText(
-        "You can contact support to restore it within 30 days. After that, it's permanently deleted."
-      )
+        "You can contact support to restore it within 30 days. After that, it's permanently deleted.",
+      ),
     ).toBeInTheDocument()
     expect(
-      within(dialog).getByRole('button', { name: 'Cancel' })
+      within(dialog).getByRole('button', { name: 'Cancel' }),
     ).toBeInTheDocument()
     expect(
-      within(dialog).getByRole('button', { name: 'Delete workflow' })
+      within(dialog).getByRole('button', { name: 'Delete workflow' }),
     ).toBeInTheDocument()
     expect(
-      within(dialog).getByRole('button', { name: 'Close' })
+      within(dialog).getByRole('button', { name: 'Close' }),
     ).toBeInTheDocument()
 
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
@@ -141,26 +143,26 @@ describe('project workflow delete confirmation dialog', () => {
 
     const closePromise = useWorkflowService().deleteWorkflow(workflow)
     const dialogForClose = await screen.findByRole('dialog', {
-      name: 'Delete workflow?'
+      name: 'Delete workflow?',
     })
     await user.click(
-      within(dialogForClose).getByRole('button', { name: 'Close' })
+      within(dialogForClose).getByRole('button', { name: 'Close' }),
     )
     expect(await closePromise).toBe(false)
     expect(projectWorkflowsApi.remove).not.toHaveBeenCalled()
 
     const confirmPromise = useWorkflowService().deleteWorkflow(workflow)
     const dialogForConfirm = await screen.findByRole('dialog', {
-      name: 'Delete workflow?'
+      name: 'Delete workflow?',
     })
     await user.click(
-      within(dialogForConfirm).getByRole('button', { name: 'Delete workflow' })
+      within(dialogForConfirm).getByRole('button', { name: 'Delete workflow' }),
     )
     expect(await confirmPromise).toBe(true)
     expect(projectWorkflowsApi.remove).toHaveBeenCalledWith('wf-hero')
     expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
       name: 'projects:workflow_deleted',
-      properties: { restorable: true }
+      properties: { restorable: true },
     })
   })
 
@@ -169,7 +171,7 @@ describe('project workflow delete confirmation dialog', () => {
     mountDialogHost()
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-own', 'own-banner', false)
+      row('wf-own', 'own-banner', false),
     ])
 
     const workflowStore = useWorkflowStore()
@@ -178,31 +180,33 @@ describe('project workflow delete confirmation dialog', () => {
 
     const confirmPromise = useWorkflowService().deleteWorkflow(workflow)
     const dialog = await screen.findByRole('dialog', {
-      name: 'Delete workflow?'
+      name: 'Delete workflow?',
     })
 
     expect(
-      within(dialog).getByText('Are you sure you want to delete this workflow?')
+      within(dialog).getByText(
+        'Are you sure you want to delete this workflow?',
+      ),
     ).toBeInTheDocument()
     expect(within(dialog).getByRole('listitem')).toHaveTextContent('own-banner')
     expect(
-      within(dialog).queryByText(/restore it within 30 days/i)
+      within(dialog).queryByText(/restore it within 30 days/i),
     ).not.toBeInTheDocument()
     expect(
-      within(dialog).getByRole('button', { name: 'Cancel' })
+      within(dialog).getByRole('button', { name: 'Cancel' }),
     ).toBeInTheDocument()
     expect(
-      within(dialog).getByRole('button', { name: 'Delete workflow' })
+      within(dialog).getByRole('button', { name: 'Delete workflow' }),
     ).toBeInTheDocument()
 
     await user.click(
-      within(dialog).getByRole('button', { name: 'Delete workflow' })
+      within(dialog).getByRole('button', { name: 'Delete workflow' }),
     )
     expect(await confirmPromise).toBe(true)
     expect(projectWorkflowsApi.remove).toHaveBeenCalledWith('wf-own')
     expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
       name: 'projects:workflow_deleted',
-      properties: { restorable: false }
+      properties: { restorable: false },
     })
   })
 
@@ -211,7 +215,7 @@ describe('project workflow delete confirmation dialog', () => {
     mountDialogHost()
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-unknown', 'mystery-banner')
+      row('wf-unknown', 'mystery-banner'),
     ])
 
     const workflowStore = useWorkflowStore()
@@ -220,20 +224,22 @@ describe('project workflow delete confirmation dialog', () => {
 
     const cancelPromise = useWorkflowService().deleteWorkflow(workflow)
     const dialog = await screen.findByRole('dialog', {
-      name: 'Delete workflow?'
+      name: 'Delete workflow?',
     })
 
     expect(
-      within(dialog).getByText('Are you sure you want to delete this workflow?')
+      within(dialog).getByText(
+        'Are you sure you want to delete this workflow?',
+      ),
     ).toBeInTheDocument()
     expect(within(dialog).getByRole('listitem')).toHaveTextContent(
-      'mystery-banner'
+      'mystery-banner',
     )
     expect(
-      within(dialog).queryByText(/restore it within 30 days/i)
+      within(dialog).queryByText(/restore it within 30 days/i),
     ).not.toBeInTheDocument()
     expect(
-      within(dialog).getByRole('button', { name: 'Delete workflow' })
+      within(dialog).getByRole('button', { name: 'Delete workflow' }),
     ).toBeInTheDocument()
 
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
@@ -247,10 +253,10 @@ describe('project workflow delete confirmation dialog', () => {
     mountDialogHost()
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-hero', 'hero-banner', true)
+      row('wf-hero', 'hero-banner', true),
     ])
     vi.mocked(projectWorkflowsApi.rename).mockResolvedValueOnce(
-      row('wf-hero', 'renamed-banner')
+      row('wf-hero', 'renamed-banner'),
     )
 
     const workflowStore = useWorkflowStore()
@@ -258,22 +264,22 @@ describe('project workflow delete confirmation dialog', () => {
     const workflow = workflowStore.persistedWorkflows[0]
     await workflowStore.renameWorkflow(
       workflow,
-      'workflows/renamed-banner.json'
+      'workflows/renamed-banner.json',
     )
 
     const cancelPromise = useWorkflowService().deleteWorkflow(workflow)
     const dialog = await screen.findByRole('dialog', {
-      name: 'Delete workflow?'
+      name: 'Delete workflow?',
     })
 
     expect(within(dialog).getByRole('listitem')).toHaveTextContent(
-      'renamed-banner'
+      'renamed-banner',
     )
     expect(
-      within(dialog).queryByText(/restore it within 30 days/i)
+      within(dialog).queryByText(/restore it within 30 days/i),
     ).not.toBeInTheDocument()
     expect(
-      within(dialog).getByRole('button', { name: 'Delete workflow' })
+      within(dialog).getByRole('button', { name: 'Delete workflow' }),
     ).toBeInTheDocument()
 
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
@@ -287,13 +293,13 @@ describe('project workflow delete confirmation dialog', () => {
     mountDialogHost()
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-hero', 'hero-banner', true)
+      row('wf-hero', 'hero-banner', true),
     ])
     let resolveGet!: (value: WorkflowResponse) => void
     vi.mocked(projectWorkflowsApi.get).mockReturnValueOnce(
       new Promise<WorkflowResponse>((resolve) => {
         resolveGet = resolve
-      })
+      }),
     )
     const contentResponse: WorkflowVersionContentResponse = {
       id: 'ver-1',
@@ -310,14 +316,14 @@ describe('project workflow delete confirmation dialog', () => {
         groups: [],
         config: {},
         extra: {},
-        version: 0.4
-      }
+        version: 0.4,
+      },
     }
     vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce(
-      contentResponse
+      contentResponse,
     )
     vi.mocked(projectWorkflowsApi.rename).mockResolvedValueOnce(
-      row('wf-hero', 'renamed-banner')
+      row('wf-hero', 'renamed-banner'),
     )
 
     const workflowStore = useWorkflowStore()
@@ -327,21 +333,21 @@ describe('project workflow delete confirmation dialog', () => {
     const loadPromise = workflow.load()
     await workflowStore.renameWorkflow(
       workflow,
-      'workflows/renamed-banner.json'
+      'workflows/renamed-banner.json',
     )
     resolveGet(row('wf-hero', 'hero-banner', true))
     await loadPromise
 
     const cancelPromise = useWorkflowService().deleteWorkflow(workflow)
     const dialog = await screen.findByRole('dialog', {
-      name: 'Delete workflow?'
+      name: 'Delete workflow?',
     })
 
     expect(
-      within(dialog).queryByText(/restore it within 30 days/i)
+      within(dialog).queryByText(/restore it within 30 days/i),
     ).not.toBeInTheDocument()
     expect(
-      within(dialog).getByRole('button', { name: 'Delete workflow' })
+      within(dialog).getByRole('button', { name: 'Delete workflow' }),
     ).toBeInTheDocument()
 
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
@@ -355,7 +361,7 @@ describe('project workflow delete confirmation dialog', () => {
     mountDialogHost()
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-hero', 'hero-banner', true)
+      row('wf-hero', 'hero-banner', true),
     ])
     const contentResponse: WorkflowVersionContentResponse = {
       id: 'ver-1',
@@ -372,23 +378,23 @@ describe('project workflow delete confirmation dialog', () => {
         groups: [],
         config: {},
         extra: {},
-        version: 0.4
-      }
+        version: 0.4,
+      },
     }
     vi.mocked(projectWorkflowsApi.get).mockResolvedValueOnce(
-      row('wf-hero', 'hero-banner', true)
+      row('wf-hero', 'hero-banner', true),
     )
     vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce(
-      contentResponse
+      contentResponse,
     )
     let resolveSave!: (value: WorkflowVersionResponse) => void
     vi.mocked(projectWorkflowsApi.saveVersion).mockReturnValueOnce(
       new Promise<WorkflowVersionResponse>((resolve) => {
         resolveSave = resolve
-      })
+      }),
     )
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-hero', 'hero-banner', false)
+      row('wf-hero', 'hero-banner', false),
     ])
 
     const workflowStore = useWorkflowStore()
@@ -403,20 +409,20 @@ describe('project workflow delete confirmation dialog', () => {
       version: 2,
       latest_version: 2,
       created_at: '2026-01-02T00:00:00Z',
-      created_by: 'u-alice'
+      created_by: 'u-alice',
     })
     await savePromise
 
     const cancelPromise = useWorkflowService().deleteWorkflow(workflow)
     const dialog = await screen.findByRole('dialog', {
-      name: 'Delete workflow?'
+      name: 'Delete workflow?',
     })
 
     expect(
-      within(dialog).queryByText(/restore it within 30 days/i)
+      within(dialog).queryByText(/restore it within 30 days/i),
     ).not.toBeInTheDocument()
     expect(
-      within(dialog).getByRole('button', { name: 'Delete workflow' })
+      within(dialog).getByRole('button', { name: 'Delete workflow' }),
     ).toBeInTheDocument()
 
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
@@ -430,7 +436,7 @@ describe('project workflow delete confirmation dialog', () => {
     mountDialogHost()
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-hero', 'hero-banner', true)
+      row('wf-hero', 'hero-banner', true),
     ])
     const contentResponse: WorkflowVersionContentResponse = {
       id: 'ver-1',
@@ -447,29 +453,29 @@ describe('project workflow delete confirmation dialog', () => {
         groups: [],
         config: {},
         extra: {},
-        version: 0.4
-      }
+        version: 0.4,
+      },
     }
     vi.mocked(projectWorkflowsApi.get).mockResolvedValueOnce(
-      row('wf-hero', 'hero-banner', true)
+      row('wf-hero', 'hero-banner', true),
     )
     vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce(
-      contentResponse
+      contentResponse,
     )
     let resolveSave!: (value: WorkflowVersionResponse) => void
     vi.mocked(projectWorkflowsApi.saveVersion).mockReturnValueOnce(
       new Promise<WorkflowVersionResponse>((resolve) => {
         resolveSave = resolve
-      })
+      }),
     )
     let resolveReloadGet!: (value: WorkflowResponse) => void
     vi.mocked(projectWorkflowsApi.get).mockReturnValueOnce(
       new Promise<WorkflowResponse>((resolve) => {
         resolveReloadGet = resolve
-      })
+      }),
     )
     vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce(
-      contentResponse
+      contentResponse,
     )
 
     const workflowStore = useWorkflowStore()
@@ -486,7 +492,7 @@ describe('project workflow delete confirmation dialog', () => {
       version: 2,
       latest_version: 2,
       created_at: '2026-01-02T00:00:00Z',
-      created_by: 'u-alice'
+      created_by: 'u-alice',
     })
     await savePromise
 
@@ -495,14 +501,14 @@ describe('project workflow delete confirmation dialog', () => {
 
     const cancelPromise = useWorkflowService().deleteWorkflow(workflow)
     const dialog = await screen.findByRole('dialog', {
-      name: 'Delete workflow?'
+      name: 'Delete workflow?',
     })
 
     expect(
-      within(dialog).queryByText(/restore it within 30 days/i)
+      within(dialog).queryByText(/restore it within 30 days/i),
     ).not.toBeInTheDocument()
     expect(
-      within(dialog).getByRole('button', { name: 'Delete workflow' })
+      within(dialog).getByRole('button', { name: 'Delete workflow' }),
     ).toBeInTheDocument()
 
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
@@ -515,7 +521,7 @@ describe('project workflow delete confirmation dialog', () => {
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
       row('wf-delete', 'to-delete', true),
-      row('wf-prune', 'to-prune', true)
+      row('wf-prune', 'to-prune', true),
     ])
 
     const workflowStore = useWorkflowStore()
@@ -538,7 +544,7 @@ describe('project workflow delete confirmation dialog', () => {
     mountDialogHost()
     await enableProjectsAndSelect()
     vi.mocked(api.listUserDataFullInfo).mockResolvedValueOnce([
-      { path: 'default-flow.json', modified: 1000, size: 42 }
+      { path: 'default-flow.json', modified: 1000, size: 42 },
     ])
 
     const workflowStore = useWorkflowStore()
@@ -547,20 +553,20 @@ describe('project workflow delete confirmation dialog', () => {
 
     const deletePromise = useWorkflowService().deleteWorkflow(workflow)
     const dialog = await screen.findByRole('dialog', {
-      name: 'Delete workflow?'
+      name: 'Delete workflow?',
     })
 
     expect(
-      within(dialog).getByText('workflows/default-flow.json')
+      within(dialog).getByText('workflows/default-flow.json'),
     ).toBeInTheDocument()
     expect(
-      within(dialog).queryByText(/restore it within 30 days/i)
+      within(dialog).queryByText(/restore it within 30 days/i),
     ).not.toBeInTheDocument()
     expect(
-      within(dialog).queryByRole('button', { name: 'Delete workflow' })
+      within(dialog).queryByRole('button', { name: 'Delete workflow' }),
     ).not.toBeInTheDocument()
     expect(
-      within(dialog).getByRole('button', { name: 'Delete' })
+      within(dialog).getByRole('button', { name: 'Delete' }),
     ).toBeInTheDocument()
 
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
@@ -573,7 +579,7 @@ describe('project workflow delete confirmation dialog', () => {
     const user = userEvent.setup()
     mountDialogHost()
     vi.mocked(api.listUserDataFullInfo).mockResolvedValueOnce([
-      { path: 'legacy-flow.json', modified: 1000, size: 42 }
+      { path: 'legacy-flow.json', modified: 1000, size: 42 },
     ])
 
     const workflowStore = useWorkflowStore()
@@ -584,20 +590,20 @@ describe('project workflow delete confirmation dialog', () => {
 
     const deletePromise = useWorkflowService().deleteWorkflow(workflow)
     const dialog = await screen.findByRole('dialog', {
-      name: 'Delete workflow?'
+      name: 'Delete workflow?',
     })
 
     expect(
-      within(dialog).getByText('workflows/legacy-flow.json')
+      within(dialog).getByText('workflows/legacy-flow.json'),
     ).toBeInTheDocument()
     expect(
-      within(dialog).queryByText(/restore it within 30 days/i)
+      within(dialog).queryByText(/restore it within 30 days/i),
     ).not.toBeInTheDocument()
     expect(
-      within(dialog).queryByRole('button', { name: 'Delete workflow' })
+      within(dialog).queryByRole('button', { name: 'Delete workflow' }),
     ).not.toBeInTheDocument()
     expect(
-      within(dialog).getByRole('button', { name: 'Delete' })
+      within(dialog).getByRole('button', { name: 'Delete' }),
     ).toBeInTheDocument()
 
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
@@ -610,7 +616,7 @@ describe('project workflow delete confirmation dialog', () => {
   it('does not track projects:workflow_deleted for silent deletes', async () => {
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-overwrite', 'overwrite-banner', true)
+      row('wf-overwrite', 'overwrite-banner', true),
     ])
 
     const workflowStore = useWorkflowStore()

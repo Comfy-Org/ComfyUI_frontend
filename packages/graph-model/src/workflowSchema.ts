@@ -3,7 +3,7 @@ import { fromZodError } from 'zod-validation-error'
 import type {
   ClipboardItems,
   ExportedSubgraph,
-  RendererType
+  RendererType,
 } from './serialisation'
 import { isWidgetValue } from './widgets'
 import type { TWidgetValue } from './widgets'
@@ -15,7 +15,7 @@ import { toRerouteId } from './rerouteId'
 const zRendererType = z.enum([
   'LG',
   'Vue',
-  'Vue-corrected'
+  'Vue-corrected',
 ]) satisfies z.ZodType<RendererType>
 
 export const zNodeId = z.union([z.number().int(), z.string()])
@@ -24,13 +24,14 @@ const zNodeInputName = z.string()
 export type WorkflowId = string
 const PARSE_INT_SPACES = [
   0x09, 0x0b, 0x0c, 0x20, 0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004,
-  0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a, 0x202f, 0x205f, 0x3000, 0xfeff
+  0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a, 0x202f, 0x205f, 0x3000,
+  0xfeff,
 ]
   .map((codePoint) => String.fromCodePoint(codePoint))
   .join('')
 
 const parseIntPrefixPattern = new RegExp(
-  `^[\\n\\r${PARSE_INT_SPACES}]*[+-]?(?:0[xX][0-9a-fA-F]|0(?:[^xX]|$)|[1-9])`
+  `^[\\n\\r${PARSE_INT_SPACES}]*[+-]?(?:0[xX][0-9a-fA-F]|0(?:[^xX]|$)|[1-9])`,
 )
 
 const zSlotIndex = z.union([
@@ -40,8 +41,8 @@ const zSlotIndex = z.union([
     .regex(parseIntPrefixPattern, 'Invalid number')
     .transform((val) => parseInt(val))
     .refine((val) => !isNaN(val), {
-      message: 'Invalid number'
-    })
+      message: 'Invalid number',
+    }),
 ])
 
 const zDataType = z.union([z.string(), z.array(z.string()), z.number()])
@@ -51,7 +52,7 @@ const zVector2 = z.union([
     .object({ 0: z.number(), 1: z.number() })
     .passthrough()
     .transform((v) => [v[0], v[1]] as [number, number]),
-  z.tuple([z.number(), z.number()])
+  z.tuple([z.number(), z.number()]),
 ])
 
 export const zModelFile = z.object({
@@ -59,7 +60,7 @@ export const zModelFile = z.object({
   url: z.string().url(),
   hash: z.string().optional(),
   hash_type: z.string().optional(),
-  directory: z.string()
+  directory: z.string(),
 })
 
 export const zDeclaredModelFile = z.object({
@@ -67,7 +68,7 @@ export const zDeclaredModelFile = z.object({
   url: z.string().optional(),
   hash: z.string().optional(),
   hash_type: z.string().optional(),
-  directory: z.string().optional()
+  directory: z.string().optional(),
 })
 
 const zGraphState = z
@@ -75,29 +76,29 @@ const zGraphState = z
     lastGroupId: z.number(),
     lastNodeId: z.number(),
     lastLinkId: z.number(),
-    lastRerouteId: z.number()
+    lastRerouteId: z.number(),
   })
   .passthrough()
 
-const zComfyLink = z.tuple([
+export const zComfyLink = z.tuple([
   z.number(),
   zNodeId,
   zSlotIndex,
   zNodeId,
   zSlotIndex,
-  zDataType
+  zDataType,
 ])
 
 const zComfyLinkExtension = z
   .object({
     id: z.number(),
-    parentId: z.number()
+    parentId: z.number(),
   })
   .passthrough()
 
 const zLinkPresentationFields = {
   hidden: z.boolean().optional(),
-  label: z.string().optional()
+  label: z.string().optional(),
 } satisfies { [K in keyof LinkPresentation]-?: z.ZodType<LinkPresentation[K]> }
 
 const zComfyLinkPresentation = z.object(zLinkPresentationFields).passthrough()
@@ -111,7 +112,7 @@ const zComfyLinkObject = z
     target_slot: zSlotIndex,
     type: zDataType,
     parentId: z.number().optional(),
-    ...zLinkPresentationFields
+    ...zLinkPresentationFields,
   })
   .passthrough()
 
@@ -123,9 +124,9 @@ const zReroute = z
     linkIds: z.array(z.number()).nullish(),
     floating: z
       .object({
-        slotType: z.enum(['input', 'output'])
+        slotType: z.enum(['input', 'output']),
       })
-      .optional()
+      .optional(),
   })
   .passthrough()
 
@@ -134,7 +135,7 @@ const zNodeOutput = z
     name: z.string(),
     type: zDataType,
     links: z.array(z.number()).nullable().optional(),
-    slot_index: zSlotIndex.optional()
+    slot_index: zSlotIndex.optional(),
   })
   .passthrough()
 
@@ -143,7 +144,7 @@ const zNodeInput = z
     name: zNodeInputName,
     type: zDataType,
     link: z.number().nullable().optional(),
-    slot_index: zSlotIndex.optional()
+    slot_index: zSlotIndex.optional(),
   })
   .passthrough()
 
@@ -154,7 +155,7 @@ const zFlags = z
     allow_interaction: z.boolean().optional(),
     horizontal: z.boolean().optional(),
     skip_repeated_outputs: z.boolean().optional(),
-    fullResolutionPreview: z.boolean().optional()
+    fullResolutionPreview: z.boolean().optional(),
   })
   .passthrough()
 
@@ -169,10 +170,10 @@ const zRepoLikeId = z
   .min(1)
   .max(100)
   .regex(repoLikeIdPattern, {
-    message: "ID can only contain ASCII letters, digits, '_', '-', and '.'"
+    message: "ID can only contain ASCII letters, digits, '_', '-', and '.'",
   })
   .refine((id) => !/^[_\-.]|[_\-.]$/.test(id), {
-    message: "ID must not start or end with '_', '-', or '.'"
+    message: "ID must not start or end with '_', '-', or '.'",
   })
 
 const zCnrId = zRepoLikeId
@@ -189,14 +190,14 @@ const zAuxId = z
   .regex(/^[^/]{1,39}\/[^/]{1,100}$/, 'Invalid aux_id length')
   .regex(
     /^[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*\/[a-zA-Z0-9](?:[a-zA-Z0-9._-]*[a-zA-Z0-9])?$/,
-    "Invalid format. Must be 'github-user/repo-name'"
+    "Invalid format. Must be 'github-user/repo-name'",
   )
   .transform((id) => id.split('/'))
   .refine(
     ([username, repo]) =>
       zGithubUsername.safeParse(username).success &&
       zGithubRepoName.safeParse(repo).success,
-    "Invalid aux_id: Must be valid 'github-username/github-repo-name'"
+    "Invalid aux_id: Must be valid 'github-username/github-repo-name'",
   )
   .transform(([username, repo]) => `${username}/${repo}`)
 
@@ -204,7 +205,7 @@ const zGitHash = z.string().superRefine((val: string, ctx) => {
   if (!gitHashPattern.test(val)) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: `Node pack version has invalid Git commit hash: "${val}"`
+      message: `Node pack version has invalid Git commit hash: "${val}"`,
     })
   }
 })
@@ -212,12 +213,12 @@ const zSemVer = z.string().superRefine((val: string, ctx) => {
   if (!semverPattern.test(val)) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: `Node pack version has invalid semantic version: "${val}"`
+      message: `Node pack version has invalid semantic version: "${val}"`,
     })
   }
 })
 const versionInputPattern = new RegExp(
-  `^v?(?:${semverPattern.source.slice(1, -1)}|${gitHashPattern.source.slice(1, -1)})$`
+  `^v?(?:${semverPattern.source.slice(1, -1)}|${gitHashPattern.source.slice(1, -1)})$`,
 )
 const zVersion = z.union([
   z
@@ -225,7 +226,7 @@ const zVersion = z.union([
     .regex(versionInputPattern, 'Invalid node pack version')
     .transform((ver) => ver.replace(/^v/, ''))
     .pipe(z.union([zSemVer, zGitHash])),
-  z.literal('unknown')
+  z.literal('unknown'),
 ])
 
 const zNodeProperty = z.union([
@@ -234,7 +235,7 @@ const zNodeProperty = z.union([
   z.boolean(),
   z.null(),
   z.record(z.string(), z.unknown()),
-  z.array(z.unknown())
+  z.array(z.unknown()),
 ]) satisfies z.ZodType<NodeProperty>
 
 const zProperties = z
@@ -243,7 +244,7 @@ const zProperties = z
     cnr_id: zCnrId.optional(),
     aux_id: zAuxId.optional(),
     ver: zVersion.optional(),
-    models: z.array(zModelFile).optional()
+    models: z.array(zModelFile).optional(),
   })
   .catchall(zNodeProperty.optional())
 
@@ -253,7 +254,7 @@ const zWidgetValues: z.ZodType<TWidgetValue[] | Record<string, TWidgetValue>> =
 const MAX_CLIPBOARD_WIDGET_VALUES = 10_000
 
 function hasSupportedClipboardWidgetValuesLength(
-  values: z.output<typeof zWidgetValues> | undefined
+  values: z.output<typeof zWidgetValues> | undefined,
 ): boolean {
   if (!values || Array.isArray(values)) return true
   return (
@@ -267,7 +268,7 @@ function isArrayLikeLength(value: TWidgetValue): value is number {
 }
 
 function normalizeClipboardWidgetValues(
-  values: z.output<typeof zWidgetValues> | undefined
+  values: z.output<typeof zWidgetValues> | undefined,
 ): TWidgetValue[] | undefined {
   if (!values || Array.isArray(values)) return values
   const length = values.length
@@ -283,14 +284,14 @@ function normalizeClipboardWidgetValues(
 }
 
 function normalizeClipboardNodeWidgets<
-  T extends { widgets_values?: z.output<typeof zWidgetValues> }
+  T extends { widgets_values?: z.output<typeof zWidgetValues> },
 >(node: T) {
   const values = node.widgets_values
   if (values && !Array.isArray(values) && typeof values.length !== 'number') {
     return {
       ...node,
       widgets_values: values as unknown as TWidgetValue[],
-      widgets_values_named: { ...values }
+      widgets_values_named: { ...values },
     }
   }
   return { ...node, widgets_values: normalizeClipboardWidgetValues(values) }
@@ -310,14 +311,14 @@ export const zComfyNode = z
     properties: zProperties,
     widgets_values: zWidgetValues.optional(),
     color: z.string().optional(),
-    bgcolor: z.string().optional()
+    bgcolor: z.string().optional(),
   })
   .passthrough()
 
 const zSubgraphIO = zNodeInput.extend({
   id: z.guid(),
   type: z.string(),
-  linkIds: z.array(z.number()).optional()
+  linkIds: z.array(z.number()).optional(),
 })
 
 const zSubgraphInstance = z
@@ -333,7 +334,7 @@ const zSubgraphInstance = z
     outputs: z.array(zSubgraphIO).optional(),
     widgets_values: zWidgetValues.optional(),
     color: z.string().optional(),
-    bgcolor: z.string().optional()
+    bgcolor: z.string().optional(),
   })
   .passthrough()
 
@@ -344,21 +345,21 @@ export const zGroup = z
     bounding: z.tuple([z.number(), z.number(), z.number(), z.number()]),
     color: z.string().optional(),
     font_size: z.number().optional(),
-    locked: z.boolean().optional()
+    locked: z.boolean().optional(),
   })
   .passthrough()
 
 const zDS = z
   .object({
     scale: z.number(),
-    offset: zVector2
+    offset: zVector2,
   })
   .passthrough()
 
 const zConfig = z
   .object({
     links_ontop: z.boolean().optional(),
-    align_to_grid: z.boolean().optional()
+    align_to_grid: z.boolean().optional(),
   })
   .passthrough()
 
@@ -373,11 +374,12 @@ const zExtra = z
           .string()
           .regex(canonicalLinkIdPattern)
           .refine((value) => parseLinkId(value) !== undefined, {
-            message: 'Expected a canonical integer link ID'
+            message: 'Expected a canonical integer link ID',
           }),
-        zComfyLinkPresentation
+        zComfyLinkPresentation,
       )
       .optional(),
+    outputNamesVersion: z.number().int().optional(),
     reroutes: z.array(zReroute).optional(),
     workflowRendererVersion: zRendererType.optional(),
     BlueprintDescription: z.string().optional(),
@@ -391,27 +393,27 @@ const zExtra = z
               z.tuple([
                 zNodeId,
                 z.string(),
-                z.object({ height: z.number().optional() }).passthrough()
+                z.object({ height: z.number().optional() }).passthrough(),
               ]),
-              z.tuple([zNodeId, z.string()])
-            ])
+              z.tuple([zNodeId, z.string()]),
+            ]),
           )
           .optional(),
-        outputs: z.array(zNodeId).optional()
+        outputs: z.array(zNodeId).optional(),
       })
-      .optional()
+      .optional(),
   })
   .passthrough()
 
 const zGraphDefinitions = z.object({
-  subgraphs: z.lazy(() => z.array(zSubgraphDefinition))
+  subgraphs: z.lazy(() => z.array(zSubgraphDefinition)),
 })
 
 const zBaseExportableGraph = z.object({
   id: z.guid().optional(),
   revision: z.number().optional(),
   config: zConfig.optional().nullable(),
-  subgraphs: z.array(zSubgraphInstance).optional()
+  subgraphs: z.array(zSubgraphInstance).optional(),
 })
 
 /** Schema version 0.4 */
@@ -429,7 +431,7 @@ export const zComfyWorkflow = zBaseExportableGraph
     extra: zExtra.optional().nullable(),
     version: z.number(),
     models: z.array(zModelFile).optional(),
-    definitions: zGraphDefinitions.optional()
+    definitions: zGraphDefinitions.optional(),
   })
   .passthrough()
 
@@ -485,26 +487,26 @@ export const zComfyWorkflow1 = zBaseExportableGraph
               SubgraphDefinitionBase<ComfyWorkflow1BaseOutput>,
               SubgraphDefinitionBase<ComfyWorkflow1BaseInput>
             >
-          > => z.array(zSubgraphDefinition)
-        )
+          > => z.array(zSubgraphDefinition),
+        ),
       })
-      .optional()
+      .optional(),
   })
   .passthrough()
 
 const zExportedSubgraphIONode = z.object({
   id: zNodeId,
   bounding: z.tuple([z.number(), z.number(), z.number(), z.number()]),
-  pinned: z.boolean().optional()
+  pinned: z.boolean().optional(),
 })
 
 const zExposedWidget = z.object({
   id: z.string(),
-  name: z.string()
+  name: z.string(),
 })
 
 interface SubgraphDefinitionBase<
-  T extends ComfyWorkflow1BaseInput | ComfyWorkflow1BaseOutput
+  T extends ComfyWorkflow1BaseInput | ComfyWorkflow1BaseOutput,
 > {
   id: string
   revision: number
@@ -558,10 +560,10 @@ const zSubgraphDefinition = zComfyWorkflow1
               SubgraphDefinitionBase<ComfyWorkflow1BaseInput>,
               SubgraphDefinitionBase<ComfyWorkflow1BaseInput>
             >
-          > => zSubgraphDefinition.array()
-        )
+          > => zSubgraphDefinition.array(),
+        ),
       })
-      .optional()
+      .optional(),
   })
   .passthrough()
 
@@ -589,20 +591,20 @@ export const zSparseSubgraphDefinition = z
         .object({ subgraphs: z.array(zSparseSubgraphDefinition).optional() })
         .passthrough()
         .optional()
-    }
+    },
   })
   .passthrough()
 
 const zClipboardNode = zComfyNode
   .extend({
-    properties: z.record(z.string(), zNodeProperty.optional()).default({})
+    properties: z.record(z.string(), zNodeProperty.optional()).default({}),
   })
   .refine(
     (node) => hasSupportedClipboardWidgetValuesLength(node.widgets_values),
     {
       path: ['widgets_values'],
-      message: 'Clipboard widget values length is too large'
-    }
+      message: 'Clipboard widget values length is too large',
+    },
   )
   .transform(normalizeClipboardNodeWidgets)
 
@@ -611,18 +613,18 @@ const zClipboardSubgraphInstance = zSubgraphInstance
     (node) => hasSupportedClipboardWidgetValuesLength(node.widgets_values),
     {
       path: ['widgets_values'],
-      message: 'Clipboard widget values length is too large'
-    }
+      message: 'Clipboard widget values length is too large',
+    },
   )
   .transform(normalizeClipboardNodeWidgets)
 
 const zClipboardGroup = zGroup.transform((group) => ({
   ...group,
-  id: group.id ?? -1
+  id: group.id ?? -1,
 }))
 const zClipboardReroute = zReroute.transform((reroute) => ({
   ...reroute,
-  linkIds: reroute.linkIds ?? []
+  linkIds: reroute.linkIds ?? [],
 }))
 
 interface ClipboardSubgraphInput extends Omit<
@@ -647,9 +649,9 @@ const zClipboardSubgraphDefinition: z.ZodType<
     subgraphs: z.array(zClipboardSubgraphInstance).optional(),
     definitions: z
       .object({
-        subgraphs: z.lazy(() => z.array(zClipboardSubgraphDefinition))
+        subgraphs: z.lazy(() => z.array(zClipboardSubgraphDefinition)),
       })
-      .optional()
+      .optional(),
   })
   .transform(({ config, extra, ...subgraph }) => {
     const normalizedExtra = extra
@@ -657,19 +659,19 @@ const zClipboardSubgraphDefinition: z.ZodType<
           ...extra,
           reroutes: extra.reroutes?.map((reroute) => ({
             ...reroute,
-            linkIds: reroute.linkIds ?? []
+            linkIds: reroute.linkIds ?? [],
           })),
           linkExtensions: extra.linkExtensions?.map((link) => ({
             ...link,
             id: toLinkId(link.id),
-            parentId: toRerouteId(link.parentId)
-          }))
+            parentId: toRerouteId(link.parentId),
+          })),
         }
       : undefined
     return {
       ...subgraph,
       config: config ?? undefined,
-      extra: normalizedExtra
+      extra: normalizedExtra,
     }
   })
 
@@ -679,7 +681,7 @@ const zClipboardItemsSchema = z
     groups: z.array(zClipboardGroup).optional(),
     reroutes: z.array(zClipboardReroute).optional(),
     links: z.array(zComfyLinkObject).optional(),
-    subgraphs: z.array(zClipboardSubgraphDefinition).optional()
+    subgraphs: z.array(zClipboardSubgraphDefinition).optional(),
   })
   .refine(
     (items) =>
@@ -687,7 +689,7 @@ const zClipboardItemsSchema = z
       items.groups !== undefined ||
       items.reroutes !== undefined ||
       items.links !== undefined ||
-      items.subgraphs !== undefined
+      items.subgraphs !== undefined,
   )
 
 export const zClipboardItems: z.ZodType<
@@ -708,7 +710,7 @@ export type ComfyWorkflowJSON = z.infer<
 const zLegacyLoadableNode = z
   .object({
     id: zNodeId,
-    type: z.string()
+    type: z.string(),
   })
   .passthrough()
 
@@ -718,18 +720,18 @@ export const zLegacyLoadableWorkflow = z
     nodes: z.array(zLegacyLoadableNode),
     links: z.array(z.unknown()).optional(),
     last_node_id: zNodeId.optional(),
-    last_link_id: z.number().optional()
+    last_link_id: z.number().optional(),
   })
   .passthrough()
 export type LegacyLoadableWorkflow = z.infer<typeof zLegacyLoadableWorkflow>
 
 const zWorkflowVersion = z.object({
-  version: z.number()
+  version: z.number(),
 })
 
 export async function validateComfyWorkflow(
   data: unknown,
-  onError: (error: string) => void = console.warn
+  onError: (error: string) => void = console.warn,
 ): Promise<ComfyWorkflowJSON | null> {
   const versionResult = zWorkflowVersion.safeParse(data)
 
@@ -759,7 +761,7 @@ export const zNodePackMetadata = zProperties
 const zNodeData = z.object({
   inputs: z.record(zNodeInputName, zNodeInputValue),
   class_type: z.string(),
-  _meta: zNodePackMetadata.extend({ title: z.string() }).optional()
+  _meta: zNodePackMetadata.extend({ title: z.string() }).optional(),
 })
 
 export const zComfyApiWorkflow = z.record(zNodeId, zNodeData)

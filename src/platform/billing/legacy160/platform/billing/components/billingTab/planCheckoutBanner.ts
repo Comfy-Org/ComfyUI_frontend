@@ -5,14 +5,14 @@ export type PlanCheckoutBanner =
   | { kind: 'paymentReceived'; opId: string }
 
 export function planCheckoutBannerFor(
-  operation: BillingOpStatusResponse
+  operation: BillingOpStatusResponse,
 ): PlanCheckoutBanner | null {
   switch (operation.checkout_state) {
     case 'verify_payment':
       return {
         kind: 'verifyPayment',
         opId: operation.id,
-        actionUrl: operation.action_url ?? null
+        actionUrl: operation.action_url ?? null,
       }
     case 'payment_received':
       return { kind: 'paymentReceived', opId: operation.id }

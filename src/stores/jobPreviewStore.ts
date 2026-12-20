@@ -5,7 +5,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import type { JobId } from '@comfyorg/api-client/executionTypes'
 import {
   releaseSharedObjectUrl,
-  retainSharedObjectUrl
+  retainSharedObjectUrl,
 } from '@/utils/objectUrlUtil'
 
 type PromptPreviewMap = Record<JobId, string>
@@ -19,7 +19,7 @@ export const useJobPreviewStore = defineStore('jobPreview', () => {
   const nodePreviewsByPromptId = ref<Record<JobId, NodePromptPreview>>({})
 
   const previewMethod = computed(() =>
-    settingStore.get('Comfy.Execution.PreviewMethod')
+    settingStore.get('Comfy.Execution.PreviewMethod'),
   )
   const isPreviewEnabled = computed(() => previewMethod.value !== 'none')
 
@@ -34,7 +34,7 @@ export const useJobPreviewStore = defineStore('jobPreview', () => {
   function setPreviewUrl(
     promptId: JobId | undefined,
     url: string,
-    nodeId?: string
+    nodeId?: string,
   ) {
     if (!promptId || !isPreviewEnabled.value) return
     const current = nodePreviewsByPromptId.value[promptId]
@@ -45,7 +45,7 @@ export const useJobPreviewStore = defineStore('jobPreview', () => {
     retainSharedObjectUrl(url)
     nodePreviewsByPromptId.value = {
       ...nodePreviewsByPromptId.value,
-      [promptId]: { url, nodeId }
+      [promptId]: { url, nodeId },
     }
   }
 
@@ -76,6 +76,6 @@ export const useJobPreviewStore = defineStore('jobPreview', () => {
     isPreviewEnabled,
     setPreviewUrl,
     clearPreview,
-    clearAllPreviews
+    clearAllPreviews,
   }
 })

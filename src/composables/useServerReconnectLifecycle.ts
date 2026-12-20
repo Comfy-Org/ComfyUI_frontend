@@ -23,7 +23,7 @@ export function useServerReconnectLifecycle(): void {
       reportError(error, {
         surface: 'graph',
         errorType: 'failure_refreshing_queue_after_reconnect',
-        level: 'warning'
+        level: 'warning',
       })
     }
   })

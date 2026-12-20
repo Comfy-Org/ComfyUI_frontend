@@ -4,7 +4,7 @@ import { clean, satisfies } from 'semver'
 import config from '@/config'
 import type {
   ConflictDetail,
-  ConflictType
+  ConflictType,
 } from '@/platform/customNodes/manager/types/conflictDetectionTypes'
 
 function cleanVersion(version: string): string {
@@ -14,7 +14,7 @@ function cleanVersion(version: string): string {
 export function checkVersionCompatibility(
   type: ConflictType,
   currentVersion?: string,
-  supportedVersion?: string
+  supportedVersion?: string,
 ): ConflictDetail | null {
   if (isNil(currentVersion) || isEmpty(currentVersion)) {
     return null
@@ -33,7 +33,7 @@ export function checkVersionCompatibility(
     return {
       type,
       current_value: currentVersion,
-      required_value: supportedVersion
+      required_value: supportedVersion,
     }
   }
 
@@ -42,7 +42,7 @@ export function checkVersionCompatibility(
   return {
     type,
     current_value: currentVersion,
-    required_value: supportedVersion
+    required_value: supportedVersion,
   }
 }
 

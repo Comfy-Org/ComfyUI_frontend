@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 
@@ -14,7 +14,7 @@ test.describe(
   { tag: ['@slow', '@subgraph', '@vue-nodes'] },
   () => {
     test('Duplicated subgraphs maintain independent widget values', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const clipNodeTitle = 'CLIP Text Encode (Prompt)'
 
@@ -33,7 +33,7 @@ test.describe(
       const nodeIds = await subgraphNodes.evaluateAll((nodes) =>
         nodes
           .map((n) => n.getAttribute('data-node-id'))
-          .filter((id): id is string => id !== null)
+          .filter((id): id is string => id !== null),
       )
       const [nodeId1, nodeId2] = nodeIds
 
@@ -51,5 +51,5 @@ test.describe(
       await expect(promotedTextarea(nodeId1)).toHaveValue('subgraph1_value')
       await expect(promotedTextarea(nodeId2)).toHaveValue('subgraph2_value')
     })
-  }
+  },
 )

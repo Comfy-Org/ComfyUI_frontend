@@ -7,10 +7,10 @@ test.describe(
   { tag: ['@vue-nodes', '@widget', '@subgraph'] },
   () => {
     test('replacing options on a promoted subgraph widget succeeds', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-with-promoted-text-widget'
+        'subgraphs/subgraph-with-promoted-text-widget',
       )
 
       const promotedTextarea = comfyPage.vueNodes
@@ -21,7 +21,7 @@ test.describe(
       const errorMessage = await comfyPage.page.evaluate(() => {
         'use strict'
         const node = window.app!.rootGraph.nodes.find(
-          (candidate) => String(candidate.id) === '11'
+          (candidate) => String(candidate.id) === '11',
         )
         const widget = node?.widgets?.[0]
         if (!widget) return 'promoted widget not found'
@@ -39,5 +39,5 @@ test.describe(
 
       expect(errorMessage).toBeNull()
     })
-  }
+  },
 )

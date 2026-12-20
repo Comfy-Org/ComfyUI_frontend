@@ -3,13 +3,13 @@ import {
   BILLING_CONTRACT_VERSION,
   isBillingIntent,
   isBillingProduct,
-  isBillingSource
+  isBillingSource,
 } from './contract'
 import type {
   EntryAutoTopUp,
   InvalidIdentifierCode,
   OptionalEntryKey,
-  OptionalEntryValues
+  OptionalEntryValues,
 } from './entryFields'
 import {
   ENTRY_PARAM_AMOUNT,
@@ -18,7 +18,7 @@ import {
   ENTRY_PARAM_SOURCE,
   OPTIONAL_ENTRY_FIELDS,
   readEntryAmountCents,
-  readEntryAutoTopUp
+  readEntryAutoTopUp,
 } from './entryFields'
 import { isContractIdentifier } from './identifiers'
 import type { ReturnTarget } from './returnTargets'
@@ -88,8 +88,8 @@ function parseOptionalFields(params: URLSearchParams): OptionalFieldsResult {
       ...values,
       ...(unreadablePromotionCode === undefined
         ? {}
-        : { unreadablePromotionCode })
-    }
+        : { unreadablePromotionCode }),
+    },
   }
 }
 
@@ -133,7 +133,7 @@ export function parseBillingEntry(url: string | URL): BillingEntryResult {
       ...optional.values,
       ...(isBillingSource(source) ? { source } : {}),
       ...(amountCents === undefined ? {} : { amountCents }),
-      ...(autoTopUp.status === 'ok' ? { autoTopUp: autoTopUp.value } : {})
-    }
+      ...(autoTopUp.status === 'ok' ? { autoTopUp: autoTopUp.value } : {}),
+    },
   }
 }

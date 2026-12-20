@@ -15,14 +15,14 @@ test.describe('Release Notifications', () => {
             version: 'v0.3.44',
             published_at: '2026-01-01T00:00:00Z',
             content:
-              '## New Features\n\n- Added awesome feature\n- Fixed important bug'
-          })
-        ]
-      }
+              '## New Features\n\n- Added awesome feature\n- Fixed important bug',
+          }),
+        ],
+      },
     })
 
     test('should show help center with release information', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const helpCenterButton = comfyPage.page.locator('.comfy-help-center-btn')
       await helpCenterButton.waitFor({ state: 'visible' })
@@ -32,12 +32,12 @@ test.describe('Release Notifications', () => {
       await expect(helpMenu).toBeVisible()
 
       const whatsNewSection = comfyPage.page.getByTestId(
-        TestIds.dialogs.whatsNewSection
+        TestIds.dialogs.whatsNewSection,
       )
       await expect(whatsNewSection).toBeVisible()
 
       await expect(
-        whatsNewSection.locator('text=Comfy v0.3.44 Release')
+        whatsNewSection.locator('text=Comfy v0.3.44 Release'),
       ).toBeVisible()
 
       await comfyPage.page.locator('.help-center-backdrop').click()
@@ -56,31 +56,31 @@ test.describe('Release Notifications', () => {
       await expect(helpMenu).toBeVisible()
 
       const whatsNewSection = comfyPage.page.getByTestId(
-        TestIds.dialogs.whatsNewSection
+        TestIds.dialogs.whatsNewSection,
       )
       await expect(whatsNewSection).toBeVisible()
 
       await expect(
-        whatsNewSection.locator('text=No recent releases')
+        whatsNewSection.locator('text=No recent releases'),
       ).toBeVisible()
 
       await expect(comfyPage.page.locator('.whats-new-popup')).toBeHidden()
       await expect(
-        comfyPage.page.locator('.release-notification-toast')
+        comfyPage.page.locator('.release-notification-toast'),
       ).toBeHidden()
-    }
+    },
   )
 
   test.describe('API error', () => {
     test.use({
       releaseResponse: {
         status: 500,
-        body: { error: 'Server error', message: 'Server error' }
-      }
+        body: { error: 'Server error', message: 'Server error' },
+      },
     })
 
     test('should handle release API errors gracefully', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const helpCenterButton = comfyPage.page.locator('.comfy-help-center-btn')
       await helpCenterButton.waitFor({ state: 'visible' })
@@ -90,10 +90,10 @@ test.describe('Release Notifications', () => {
       await expect(helpMenu).toBeVisible()
 
       const whatsNewSection = comfyPage.page.getByTestId(
-        TestIds.dialogs.whatsNewSection
+        TestIds.dialogs.whatsNewSection,
       )
       await expect(
-        whatsNewSection.locator('text=No recent releases')
+        whatsNewSection.locator('text=No recent releases'),
       ).toBeVisible()
     })
   })
@@ -107,14 +107,14 @@ test.describe('Release Notifications', () => {
           createMockRelease({
             version: 'v0.3.44',
             published_at: '2026-01-01T00:00:00Z',
-            attention: 'high'
-          })
-        ]
-      }
+            attention: 'high',
+          }),
+        ],
+      },
     })
 
     test('should hide "What\'s New" section when notifications are disabled', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const helpCenterButton = comfyPage.page.locator('.comfy-help-center-btn')
       await helpCenterButton.waitFor({ state: 'visible' })
@@ -124,25 +124,25 @@ test.describe('Release Notifications', () => {
       await expect(helpMenu).toBeVisible()
 
       const whatsNewSection = comfyPage.page.getByTestId(
-        TestIds.dialogs.whatsNewSection
+        TestIds.dialogs.whatsNewSection,
       )
       await expect(whatsNewSection).toBeHidden()
 
       await expect(comfyPage.page.locator('.whats-new-popup')).toBeHidden()
       await expect(
-        comfyPage.page.locator('.release-notification-toast')
+        comfyPage.page.locator('.release-notification-toast'),
       ).toBeHidden()
     })
   })
 
   test.describe('Disabled API requests', () => {
     test.use({
-      initialSettings: { 'Comfy.Notification.ShowVersionUpdates': false }
+      initialSettings: { 'Comfy.Notification.ShowVersionUpdates': false },
     })
 
     test('should not make API calls when notifications are disabled', async ({
       comfyPage,
-      releaseRequests
+      releaseRequests,
     }) => {
       await expect(comfyPage.canvas).toBeVisible()
       expect(releaseRequests).toHaveLength(0)
@@ -157,14 +157,14 @@ test.describe('Release Notifications', () => {
         body: [
           createMockRelease({
             version: 'v0.3.44',
-            published_at: '2026-01-01T00:00:00Z'
-          })
-        ]
-      }
+            published_at: '2026-01-01T00:00:00Z',
+          }),
+        ],
+      },
     })
 
     test('should show "What\'s New" section when notifications are enabled', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const helpCenterButton = comfyPage.page.locator('.comfy-help-center-btn')
       await helpCenterButton.waitFor({ state: 'visible' })
@@ -174,12 +174,12 @@ test.describe('Release Notifications', () => {
       await expect(helpMenu).toBeVisible()
 
       const whatsNewSection = comfyPage.page.getByTestId(
-        TestIds.dialogs.whatsNewSection
+        TestIds.dialogs.whatsNewSection,
       )
       await expect(whatsNewSection).toBeVisible()
 
       await expect(
-        whatsNewSection.locator('text=Comfy v0.3.44 Release')
+        whatsNewSection.locator('text=Comfy v0.3.44 Release'),
       ).toBeVisible()
     })
   })
@@ -194,21 +194,21 @@ test.describe('Release Notifications', () => {
             version: 'v0.3.44',
             published_at: '2026-01-01T00:00:00Z',
             attention: 'low',
-            content: '## Bug Fixes\n\n- Fixed minor issue'
-          })
-        ]
-      }
+            content: '## Bug Fixes\n\n- Fixed minor issue',
+          }),
+        ],
+      },
     })
 
     test('should toggle "What\'s New" section when setting changes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const helpCenterButton = comfyPage.page.locator('.comfy-help-center-btn')
       await helpCenterButton.waitFor({ state: 'visible' })
       await helpCenterButton.click()
 
       const whatsNewSection = comfyPage.page.getByTestId(
-        TestIds.dialogs.whatsNewSection
+        TestIds.dialogs.whatsNewSection,
       )
       await expect(whatsNewSection).toBeVisible()
 
@@ -216,7 +216,7 @@ test.describe('Release Notifications', () => {
 
       await comfyPage.settings.setSetting(
         'Comfy.Notification.ShowVersionUpdates',
-        false
+        false,
       )
 
       await helpCenterButton.click()
@@ -227,11 +227,11 @@ test.describe('Release Notifications', () => {
 
   test.describe('Disabled with empty releases', () => {
     test.use({
-      initialSettings: { 'Comfy.Notification.ShowVersionUpdates': false }
+      initialSettings: { 'Comfy.Notification.ShowVersionUpdates': false },
     })
 
     test('should handle edge case with empty releases and disabled notifications', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const helpCenterButton = comfyPage.page.locator('.comfy-help-center-btn')
       await helpCenterButton.waitFor({ state: 'visible' })
@@ -241,7 +241,7 @@ test.describe('Release Notifications', () => {
       await expect(helpMenu).toBeVisible()
 
       const whatsNewSection = comfyPage.page.getByTestId(
-        TestIds.dialogs.whatsNewSection
+        TestIds.dialogs.whatsNewSection,
       )
       await expect(whatsNewSection).toBeHidden()
     })

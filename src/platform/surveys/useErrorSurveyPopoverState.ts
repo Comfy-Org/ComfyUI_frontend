@@ -13,6 +13,6 @@ export function useErrorSurveyPopoverState(): {
 
   return {
     isPopoverOpen,
-    open
+    open,
   }
 }

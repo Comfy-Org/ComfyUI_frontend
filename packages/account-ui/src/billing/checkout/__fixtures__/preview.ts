@@ -6,7 +6,7 @@ export function plan(
   tier: PlanInfo['tier'],
   duration: PlanInfo['duration'],
   priceCents: number,
-  periodEnd?: string
+  periodEnd?: string,
 ): PlanInfo {
   return {
     slug: `${tier.toLowerCase()}-${duration.toLowerCase()}`,
@@ -17,14 +17,14 @@ export function plan(
     seat_summary: {
       seat_count: 1,
       total_cost_cents: priceCents,
-      total_credits_cents: 0
+      total_credits_cents: 0,
     },
-    ...(periodEnd && { period_end: periodEnd })
+    ...(periodEnd && { period_end: periodEnd }),
   }
 }
 
 export function legacyPreview(
-  overrides: Partial<SubscriptionPreview> = {}
+  overrides: Partial<SubscriptionPreview> = {},
 ): SubscriptionPreview {
   return {
     allowed: true,
@@ -36,12 +36,12 @@ export function legacyPreview(
     credits_today_cents: 0,
     credits_next_period_cents: 0,
     new_plan: plan('CREATOR', 'MONTHLY', 2000),
-    ...overrides
+    ...overrides,
   }
 }
 
 export function exactPreview(
-  overrides: Partial<SubscriptionPreview> = {}
+  overrides: Partial<SubscriptionPreview> = {},
 ): SubscriptionPreview {
   return legacyPreview({
     quote_id: 'quote_123',
@@ -50,6 +50,6 @@ export function exactPreview(
     currency: 'usd',
     renewal_amount_cents: 2500,
     renewal_at: '2026-07-19T00:00:00Z',
-    ...overrides
+    ...overrides,
   })
 }

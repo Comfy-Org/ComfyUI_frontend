@@ -1,21 +1,21 @@
 import type {
   AxiosError,
   AxiosInstance,
-  InternalAxiosRequestConfig
+  InternalAxiosRequestConfig,
 } from 'axios'
 import axios, { AxiosHeaders } from 'axios'
 
 import type { RetrySignalLifecycle } from '@comfyorg/api-client/apiAuthProvider'
 import {
   presentForRefusal,
-  presentForResponse
+  presentForResponse,
 } from '@/platform/auth/sso/ssoRequired'
 import { isCloud } from '@/platform/distribution/types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   UnifiedAuthRetryFailureReason,
-  UnifiedAuthRetryMetadata
+  UnifiedAuthRetryMetadata,
 } from '@comfyorg/telemetry/types'
 import { fetchWithRetry } from '@comfyorg/api-client/fetchWithRetry'
 import type { RetryPolicy } from '@comfyorg/api-client/retryPolicy'
@@ -34,7 +34,7 @@ export async function shouldRemintCloudRequest(): Promise<boolean> {
 }
 
 export function cloudRetryPolicy(
-  policy?: RetryPolicy
+  policy?: RetryPolicy,
 ): RetryPolicy | undefined {
   return isCloud ? withSignInRefusalRetry(policy) : policy
 }
@@ -50,9 +50,9 @@ async function tryRemintToken(expectedToken: string): Promise<string | null> {
         failure_kind: 'caught_unexpected',
         feature_area: 'auth',
         operation: 'auth',
-        outcome: 'failed'
+        outcome: 'failed',
       },
-      level: 'error'
+      level: 'error',
     })
     return null
   }
@@ -62,25 +62,25 @@ function trackRetry(
   transport: UnifiedAuthRetryMetadata['transport'],
   outcome: UnifiedAuthRetryMetadata['outcome'],
   finalStatus?: number,
-  failureReason?: UnifiedAuthRetryFailureReason
+  failureReason?: UnifiedAuthRetryFailureReason,
 ): void {
   useTelemetry()?.trackUnifiedAuthRetry({
     transport,
     outcome,
     ...(finalStatus !== undefined && { final_status: finalStatus }),
-    ...(failureReason !== undefined && { failure_reason: failureReason })
+    ...(failureReason !== undefined && { failure_reason: failureReason }),
   })
 }
 
 function trackRetryResponse(
   transport: UnifiedAuthRetryMetadata['transport'],
-  status: number
+  status: number,
 ): void {
   trackRetry(
     transport,
     status < 400 ? 'succeeded' : 'failed',
     status,
-    status < 400 ? undefined : 'retry_rejected'
+    status < 400 ? undefined : 'retry_rejected',
   )
 }
 
@@ -93,7 +93,7 @@ function bearerToken(authorization: unknown): string | undefined {
 
 function fetchRequestHeaders(
   input: RequestInfo | URL,
-  init: RequestInit
+  init: RequestInit,
 ): Headers {
   if (init.headers !== undefined) return new Headers(init.headers)
   return input instanceof Request ? new Headers(input.headers) : new Headers()
@@ -105,7 +105,7 @@ async function presentSsoRequired(present: () => unknown): Promise<void> {
   } catch (error) {
     reportError(error, {
       surface: 'auth',
-      errorType: 'failure_presenting_sso_required'
+      errorType: 'failure_presenting_sso_required',
     })
   }
 }
@@ -115,7 +115,7 @@ export async function fetchWithUnifiedRemint(
   init: RequestInit,
   shouldRetryOn401: boolean,
   retrySignalLifecycle?: RetrySignalLifecycle,
-  retryPolicy?: RetryPolicy
+  retryPolicy?: RetryPolicy,
 ): Promise<Response> {
   const policy = cloudRetryPolicy(retryPolicy)
   const retryInput =
@@ -132,7 +132,7 @@ export async function fetchWithUnifiedRemint(
 
   if (init.body instanceof ReadableStream) {
     console.warn(
-      'fetchWithUnifiedRemint: a ReadableStream body is not replayable; surfacing the original 401'
+      'fetchWithUnifiedRemint: a ReadableStream body is not replayable; surfacing the original 401',
     )
     trackRetry('fetch', 'failed', response.status, 'non_replayable_body')
     return response
@@ -159,7 +159,7 @@ export async function fetchWithUnifiedRemint(
     : { ...init, headers }
   try {
     const retryResponse = await fetchWithRetry(retryInput, retryInit, {
-      policy
+      policy,
     })
     trackRetryResponse('fetch', retryResponse.status)
     return retryResponse
@@ -170,7 +170,7 @@ export async function fetchWithUnifiedRemint(
 }
 
 function isRetriableUnauthorized(
-  error: unknown
+  error: unknown,
 ): error is AxiosError & { config: InternalAxiosRequestConfig } {
   if (!axios.isAxiosError(error)) return false
   const config = error.config
@@ -185,7 +185,7 @@ async function presentSsoRefusal(error: unknown): Promise<void> {
   const response = error.response
   if (response?.status !== 403) return
   await presentSsoRequired(() =>
-    presentForRefusal(response.status, response.data)
+    presentForRefusal(response.status, response.data),
   )
 }
 
@@ -202,7 +202,7 @@ export function attachUnifiedRemintInterceptor(client: AxiosInstance): void {
       }
 
       const expectedToken = bearerToken(
-        new AxiosHeaders(error.config.headers).get('Authorization')
+        new AxiosHeaders(error.config.headers).get('Authorization'),
       )
       if (!expectedToken) {
         trackRetry('axios', 'failed', 401, 'missing_bearer')
@@ -222,7 +222,7 @@ export function attachUnifiedRemintInterceptor(client: AxiosInstance): void {
         const retryResponse = await client.request({
           ...config,
           headers,
-          __unifiedRetried: true
+          __unifiedRetried: true,
         })
         trackRetryResponse('axios', retryResponse.status)
         return retryResponse
@@ -234,10 +234,10 @@ export function attachUnifiedRemintInterceptor(client: AxiosInstance): void {
           'axios',
           'failed',
           finalStatus,
-          finalStatus !== undefined ? 'retry_rejected' : 'retry_request_failed'
+          finalStatus !== undefined ? 'retry_rejected' : 'retry_request_failed',
         )
         throw retryError
       }
-    }
+    },
   )
 }

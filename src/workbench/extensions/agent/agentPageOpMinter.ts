@@ -24,11 +24,16 @@ export interface AgentPanelOpMinterInputs {
   visibleWorkflowIdFor(rootGraph: LGraph): string | null
   openWorkflowsHoldingNode?(
     graphId: string,
-    nodeId: NodeId
+    nodeId: NodeId,
   ): readonly ComfyWorkflow[]
   tabPathForWorkflow?(workflowId: string): string | undefined
   showWaitingEdits?(tabPaths: readonly string[]): void
 }
+
+type PageOpMinterHandle = Pick<
+  DocOpMinter,
+  'deliverHeldRestores' | 'defersLinkIntent'
+>
 
 const NO_WAITING_EDITS: ReadonlySet<string> = new Set()
 
@@ -44,20 +49,22 @@ const liveMinters = new Set<PageOpMinter>()
 
 export function retainDocOpMinterForPage(
   transport: AgentDocFrameTransport,
-  inputs: AgentPanelOpMinterInputs
-): { deliverHeldRestores(): void } {
+  inputs: AgentPanelOpMinterInputs,
+): PageOpMinterHandle {
   const existing = minters.get(transport)
   if (existing !== undefined) {
     existing.inputs = inputs
     return {
-      deliverHeldRestores: () => existing.minter?.deliverHeldRestores()
+      deliverHeldRestores: () => existing.minter?.deliverHeldRestores(),
+      defersLinkIntent: (graphId, nodeId, inputName) =>
+        existing.minter?.defersLinkIntent(graphId, nodeId, inputName) ?? false,
     }
   }
   const owner: PageOpMinter = {
     transport,
     inputs,
     minter: null,
-    scope: effectScope(true)
+    scope: effectScope(true),
   }
   const pageHeldSession = retainedAgentFollowerSessionRef(transport)
   const session = () => pageHeldSession.value
@@ -76,7 +83,7 @@ export function retainDocOpMinterForPage(
       const current = session()
       if (current === null) {
         reportLostEdit('undeliverable', operations, {
-          code: 'no_page_session'
+          code: 'no_page_session',
         })
         return
       }
@@ -87,7 +94,7 @@ export function retainDocOpMinterForPage(
     boundGraph: () => owner.inputs.boundGraph?.() ?? null,
     isHeldByUnboundTab: (graphId: string, nodeId: NodeId) =>
       (owner.inputs.openWorkflowsHoldingNode?.(graphId, nodeId) ?? []).some(
-        (workflow) => !owner.inputs.isBoundWorkflow(workflow)
+        (workflow) => !owner.inputs.isBoundWorkflow(workflow),
       ),
     isBackgroundWorkflowWrite: (graphId: string, nodeId: NodeId) => {
       const visible = owner.inputs.getGraph()?.rootGraph
@@ -114,16 +121,17 @@ export function retainDocOpMinterForPage(
       hostId: NodeId,
       definitionId: string,
       interiorNodeId: NodeId | string,
-      interiorLinkIds?: readonly (NodeId | string)[]
+      interiorLinkIds?: readonly (NodeId | string)[],
     ) =>
       session()?.docRoutesInteriorThroughHost(
         hostId,
         definitionId,
         interiorNodeId,
-        interiorLinkIds
+        interiorLinkIds,
       ) ?? false,
     onWidgetWriteRefused: (nodeId: NodeId, widgetName: string) =>
-      session()?.notifyWidgetWriteRefused(nodeId, widgetName)
+      session()?.notifyWidgetWriteRefused(nodeId, widgetName),
+    onDeferredLinkIntentEnded: (input) => session()?.replayHeldLinks(input),
   })
   owner.minter = attached
   minters.set(transport, owner)
@@ -132,9 +140,9 @@ export function retainDocOpMinterForPage(
     watch(
       [
         pageHeldSession,
-        () => pageHeldSession.value?.status.value.connected ?? false
+        () => pageHeldSession.value?.status.value.connected ?? false,
       ],
-      () => attached.deliverHeldRestores()
+      () => attached.deliverHeldRestores(),
     )
     watch(
       () => {
@@ -152,15 +160,19 @@ export function retainDocOpMinterForPage(
         if (isEqual(previous, tabPaths)) return
         owner.inputs.showWaitingEdits?.(tabPaths)
       },
-      { immediate: true }
+      { immediate: true },
     )
   })
-  return { deliverHeldRestores: () => attached.deliverHeldRestores() }
+  return {
+    deliverHeldRestores: () => attached.deliverHeldRestores(),
+    defersLinkIntent: (graphId, nodeId, inputName) =>
+      attached.defersLinkIntent(graphId, nodeId, inputName),
+  }
 }
 
 function releaseWithoutPropagating(
   step: 'scope' | 'detach',
-  dispose: () => void
+  dispose: () => void,
 ): void {
   try {
     dispose()
@@ -169,7 +181,7 @@ function releaseWithoutPropagating(
       reportError(error, {
         surface: 'agent',
         errorType: 'failure_detaching_agent_page_op_minter',
-        tags: { step }
+        tags: { step },
       })
     } catch {
       void 0

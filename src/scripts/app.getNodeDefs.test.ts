@@ -17,7 +17,7 @@ function nodeDef(overrides: Partial<ComfyNodeDefV1>): ComfyNodeDefV1 {
     output: [],
     output_node: false,
     python_module: 'test.module',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -59,7 +59,7 @@ describe('ComfyApp.getNodeDefs', () => {
 
   test('hands the store raw text rather than a translation', async () => {
     mergeCustomNodesI18n({
-      en: { nodeDefs: { TestNode: { display_name: 'Translated Name' } } }
+      en: { nodeDefs: { TestNode: { display_name: 'Translated Name' } } },
     })
     mockDefs(nodeDef({ display_name: 'Object Info Display Name' }))
 
@@ -70,13 +70,16 @@ describe('ComfyApp.getNodeDefs', () => {
 
   test('publishes backend text for consumers that only know the node name', async () => {
     mockDefs(
-      nodeDef({ display_name: 'Published Name', description: 'Published desc' })
+      nodeDef({
+        display_name: 'Published Name',
+        description: 'Published desc',
+      }),
     )
 
     await comfyApp.getNodeDefs()
 
     expect(resolveNodeDefText('display_name', 'TestNode')).toBe(
-      'Published Name'
+      'Published Name',
     )
     expect(resolveNodeDefText('description', 'TestNode')).toBe('Published desc')
   })
@@ -85,11 +88,11 @@ describe('ComfyApp.getNodeDefs', () => {
     'tolerates a node-def response of %j',
     async ([response]) => {
       vi.mocked(api.getNodeDefs).mockResolvedValue(
-        response as unknown as Record<string, ComfyNodeDefV1>
+        response as unknown as Record<string, ComfyNodeDefV1>,
       )
 
       await expect(comfyApp.getNodeDefs()).resolves.toEqual({})
-    }
+    },
   )
 
   test('does not substitute the bundled snapshot for an omitted field', async () => {
@@ -97,8 +100,8 @@ describe('ComfyApp.getNodeDefs', () => {
       nodeDef({
         name: 'CLIPTextEncode',
         display_name: undefined,
-        description: ''
-      })
+        description: '',
+      }),
     )
 
     const result = await comfyApp.getNodeDefs()
@@ -121,7 +124,7 @@ describe('ComfyApp.getNodeDefs', () => {
       NullEntry: null,
       NumericCategory: { name: 'NumericCategory', category: 1 },
       NamelessEntry: { category: 'test' },
-      StringEntry: 'nope'
+      StringEntry: 'nope',
     } as unknown as Record<string, ComfyNodeDefV1>)
 
     const result = await comfyApp.getNodeDefs()

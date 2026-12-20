@@ -6,7 +6,7 @@ import { fetchWithRetry } from './fetchWithRetry'
 import {
   DEFAULT_RETRY_POLICY,
   NO_RETRY_POLICY,
-  withSignInRefusalRetry
+  withSignInRefusalRetry,
 } from './retryPolicy'
 import { clearStatusRetryBudget } from './statusRetryTelemetry'
 
@@ -36,7 +36,7 @@ describe('fetchWithRetry', () => {
     const result = await fetchWithRetry(
       'https://api/x',
       {},
-      { fetchImpl, sleep, random }
+      { fetchImpl, sleep, random },
     )
 
     expect(result).toBe(final)
@@ -50,7 +50,7 @@ describe('fetchWithRetry', () => {
     const result = await fetchWithRetry(
       'https://api/x',
       {},
-      { fetchImpl, sleep, random }
+      { fetchImpl, sleep, random },
     )
 
     expect(result).toBe(last)
@@ -63,7 +63,7 @@ describe('fetchWithRetry', () => {
     const result = await fetchWithRetry(
       'https://api/x',
       {},
-      { fetchImpl, sleep, random }
+      { fetchImpl, sleep, random },
     )
 
     expect(result.status).toBe(status)
@@ -78,12 +78,12 @@ describe('fetchWithRetry', () => {
       const result = await fetchWithRetry(
         'https://api/x',
         { method },
-        { fetchImpl, sleep, random }
+        { fetchImpl, sleep, random },
       )
 
       expect(result.status).toBe(503)
       expect(fetchImpl).toHaveBeenCalledTimes(1)
-    }
+    },
   )
 
   it('does not retry a Request whose method is not idempotent', async () => {
@@ -92,7 +92,7 @@ describe('fetchWithRetry', () => {
     await fetchWithRetry(
       new Request('https://api/x', { method: 'POST', body: '{}' }),
       {},
-      { fetchImpl, sleep, random }
+      { fetchImpl, sleep, random },
     )
 
     expect(fetchImpl).toHaveBeenCalledTimes(1)
@@ -120,7 +120,7 @@ describe('fetchWithRetry', () => {
       const result = await fetchWithRetry(
         new Request('https://api/x', { method: 'POST', body: 'payload' }),
         {},
-        { fetchImpl, sleep, random, policy: optedIn }
+        { fetchImpl, sleep, random, policy: optedIn },
       )
 
       expect(result.status).toBe(200)
@@ -133,7 +133,7 @@ describe('fetchWithRetry', () => {
       await fetchWithRetry(
         'https://api/x',
         { method: 'POST', body: 'payload' },
-        { fetchImpl, sleep, random, policy: optedIn }
+        { fetchImpl, sleep, random, policy: optedIn },
       )
 
       expect(bodies).toEqual(['payload', 'payload'])
@@ -143,13 +143,13 @@ describe('fetchWithRetry', () => {
       const { fetchImpl } = consumingFetch(respond(503), respond(200))
       const request = new Request('https://api/x', {
         method: 'POST',
-        body: 'payload'
+        body: 'payload',
       })
 
       await fetchWithRetry(
         request,
         {},
-        { fetchImpl, sleep, random, policy: optedIn }
+        { fetchImpl, sleep, random, policy: optedIn },
       )
 
       expect(request.bodyUsed).toBe(false)
@@ -162,7 +162,7 @@ describe('fetchWithRetry', () => {
       const result = await fetchWithRetry(
         'https://api/x',
         { method: 'POST', body, duplex: 'half' } as RequestInit,
-        { fetchImpl, sleep, random, policy: optedIn }
+        { fetchImpl, sleep, random, policy: optedIn },
       )
 
       expect(result.status).toBe(503)
@@ -180,8 +180,8 @@ describe('fetchWithRetry', () => {
         fetchImpl,
         sleep,
         random,
-        policy: { ...DEFAULT_RETRY_POLICY, retryNonIdempotent: true }
-      }
+        policy: { ...DEFAULT_RETRY_POLICY, retryNonIdempotent: true },
+      },
     )
 
     expect(result.status).toBe(200)
@@ -197,11 +197,11 @@ describe('fetchWithRetry', () => {
 
     function refusal(
       message = AUTH_UNAVAILABLE,
-      headers: Record<string, string> = { 'Retry-After': '5' }
+      headers: Record<string, string> = { 'Retry-After': '5' },
     ) {
       return new Response(JSON.stringify({ code: 'unavailable', message }), {
         status: 503,
-        headers: { 'Content-Type': 'application/json', ...headers }
+        headers: { 'Content-Type': 'application/json', ...headers },
       })
     }
 
@@ -212,7 +212,7 @@ describe('fetchWithRetry', () => {
       const result = await fetchWithRetry(
         'https://api/x',
         { method: 'POST', body: '{}' },
-        { fetchImpl, sleep, random }
+        { fetchImpl, sleep, random },
       )
 
       expect(result).toBe(answer)
@@ -225,7 +225,7 @@ describe('fetchWithRetry', () => {
       const fetchImpl = scriptedFetch(final)
       const request = new Request('https://api.comfy.org/x', {
         method: 'POST',
-        body: '{}'
+        body: '{}',
       })
       const init = {}
 
@@ -233,7 +233,7 @@ describe('fetchWithRetry', () => {
         fetchImpl,
         sleep,
         random,
-        policy
+        policy,
       })
 
       expect(result).toBe(final)
@@ -252,13 +252,13 @@ describe('fetchWithRetry', () => {
         const result = await fetchWithRetry(
           'https://api/x',
           { method, body: '{}' },
-          { fetchImpl, sleep, random, policy }
+          { fetchImpl, sleep, random, policy },
         )
 
         expect(result).toBe(final)
         expect(fetchImpl).toHaveBeenCalledTimes(2)
         expect(sleep).toHaveBeenCalledExactlyOnceWith(5_250, undefined)
-      }
+      },
     )
 
     it('records the write it sent twice', async () => {
@@ -267,7 +267,7 @@ describe('fetchWithRetry', () => {
       await fetchWithRetry(
         'https://api.comfy.org/customers/balance',
         { method: 'POST', body: '{}' },
-        { fetchImpl, sleep, random, policy }
+        { fetchImpl, sleep, random, policy },
       )
 
       expect(tracked()).toHaveBeenCalledExactlyOnceWith(
@@ -275,8 +275,8 @@ describe('fetchWithRetry', () => {
           method: 'POST',
           attempts: 2,
           final_status: 200,
-          outcome: 'recovered'
-        })
+          outcome: 'recovered',
+        }),
       )
     })
 
@@ -287,14 +287,14 @@ describe('fetchWithRetry', () => {
       const result = await fetchWithRetry(
         'https://api/x',
         { method: 'POST', body: '{}' },
-        { fetchImpl, sleep, random, policy }
+        { fetchImpl, sleep, random, policy },
       )
 
       expect(result).toBe(last)
       expect(fetchImpl).toHaveBeenCalledTimes(2)
       expect(await result.json()).toEqual({
         code: 'unavailable',
-        message: AUTH_UNAVAILABLE
+        message: AUTH_UNAVAILABLE,
       })
     })
 
@@ -306,18 +306,18 @@ describe('fetchWithRetry', () => {
         () =>
           new Response('Service Unavailable', {
             status: 503,
-            headers: { 'Retry-After': '5' }
-          })
+            headers: { 'Retry-After': '5' },
+          }),
       ],
       [
         'has no body',
         () =>
-          new Response(null, { status: 503, headers: { 'Retry-After': '5' } })
+          new Response(null, { status: 503, headers: { 'Retry-After': '5' } }),
       ],
       [
         'asks for a Retry-After past the cap',
-        () => refusal(AUTH_UNAVAILABLE, { 'Retry-After': '3600' })
-      ]
+        () => refusal(AUTH_UNAVAILABLE, { 'Retry-After': '3600' }),
+      ],
     ])('does not send a POST again when the 503 %s', async ([_name, make]) => {
       const answer = make()
       const fetchImpl = scriptedFetch(answer)
@@ -325,7 +325,7 @@ describe('fetchWithRetry', () => {
       const result = await fetchWithRetry(
         'https://api/x',
         { method: 'POST', body: '{}' },
-        { fetchImpl, sleep, random, policy }
+        { fetchImpl, sleep, random, policy },
       )
 
       expect(result).toBe(answer)
@@ -348,7 +348,7 @@ describe('fetchWithRetry', () => {
       const result = await fetchWithRetry(
         new Request('https://api/x', { method: 'POST', body: 'payload' }),
         {},
-        { fetchImpl, sleep, random, policy }
+        { fetchImpl, sleep, random, policy },
       )
 
       expect(result.status).toBe(200)
@@ -362,7 +362,7 @@ describe('fetchWithRetry', () => {
       const result = await fetchWithRetry(
         'https://api/x',
         { method: 'POST', body, duplex: 'half' } as RequestInit,
-        { fetchImpl, sleep, random, policy }
+        { fetchImpl, sleep, random, policy },
       )
 
       expect(result.status).toBe(503)
@@ -375,7 +375,7 @@ describe('fetchWithRetry', () => {
       await fetchWithRetry(
         'https://api/x',
         {},
-        { fetchImpl, sleep, random, policy }
+        { fetchImpl, sleep, random, policy },
       )
 
       expect(fetchImpl).toHaveBeenCalledTimes(DEFAULT_RETRY_POLICY.maxAttempts)
@@ -385,9 +385,9 @@ describe('fetchWithRetry', () => {
       const partial = new TextEncoder().encode('{"message":')
       return new Response(
         new ReadableStream<Uint8Array>({
-          start: (controller) => controller.enqueue(partial)
+          start: (controller) => controller.enqueue(partial),
         }),
-        { status: 503, headers: { 'Retry-After': retryAfter } }
+        { status: 503, headers: { 'Retry-After': retryAfter } },
       )
     }
 
@@ -400,7 +400,7 @@ describe('fetchWithRetry', () => {
       void fetchWithRetry(
         'https://api/x',
         { method: 'POST', body: '{}' },
-        { fetchImpl, sleep, random, policy }
+        { fetchImpl, sleep, random, policy },
       ).then(settled)
       await vi.advanceTimersByTimeAsync(0)
 
@@ -417,7 +417,7 @@ describe('fetchWithRetry', () => {
       void fetchWithRetry(
         'https://api/x',
         { method: 'POST', body: '{}' },
-        { fetchImpl, sleep, random, policy }
+        { fetchImpl, sleep, random, policy },
       ).then(settled)
       await vi.advanceTimersByTimeAsync(1_000)
 
@@ -435,16 +435,16 @@ describe('fetchWithRetry', () => {
             source = controller
             controller.enqueue(encoder.encode('{"message":'))
           },
-          cancel
+          cancel,
         }),
-        { status: 503, headers: { 'Retry-After': '5' } }
+        { status: 503, headers: { 'Retry-After': '5' } },
       )
       return {
         answer,
         finish: (text: string) => {
           source.enqueue(encoder.encode(text))
           source.close()
-        }
+        },
       }
     }
 
@@ -456,7 +456,7 @@ describe('fetchWithRetry', () => {
       const pending = fetchWithRetry(
         'https://api/x',
         { method: 'POST', body: '{}' },
-        { fetchImpl: scriptedFetch(answer), sleep, random, policy }
+        { fetchImpl: scriptedFetch(answer), sleep, random, policy },
       )
       await vi.advanceTimersByTimeAsync(1_000)
       const response = await pending
@@ -474,7 +474,7 @@ describe('fetchWithRetry', () => {
       const pending = fetchWithRetry(
         'https://api/x',
         { method: 'POST', body: '{}' },
-        { fetchImpl: scriptedFetch(answer), sleep, random, policy }
+        { fetchImpl: scriptedFetch(answer), sleep, random, policy },
       )
       await vi.advanceTimersByTimeAsync(1_000)
       const response = await pending
@@ -492,7 +492,7 @@ describe('fetchWithRetry', () => {
       const outcome = fetchWithRetry(
         'https://api/x',
         { method: 'POST', body: '{}', signal: controller.signal },
-        { fetchImpl, random, policy }
+        { fetchImpl, random, policy },
       ).catch((error: unknown) => error)
       await vi.advanceTimersByTimeAsync(1_000)
       controller.abort(timeout)
@@ -515,8 +515,8 @@ describe('fetchWithRetry', () => {
         fetchWithRetry(
           'https://api.comfy.org/customers/balance',
           { method: 'POST', body: '{}', signal: controller.signal },
-          { fetchImpl, sleep: sleepUntilTimeout, random, policy }
-        )
+          { fetchImpl, sleep: sleepUntilTimeout, random, policy },
+        ),
       ).rejects.toBe(timeout)
 
       expect(fetchImpl).toHaveBeenCalledOnce()
@@ -525,8 +525,8 @@ describe('fetchWithRetry', () => {
           method: 'POST',
           attempts: 1,
           final_status: 503,
-          outcome: 'timeout_budget'
-        })
+          outcome: 'timeout_budget',
+        }),
       )
     })
 
@@ -537,7 +537,7 @@ describe('fetchWithRetry', () => {
       const pending = fetchWithRetry(
         'https://api/x',
         { method: 'POST', body: '{}' },
-        { fetchImpl, random, policy }
+        { fetchImpl, random, policy },
       )
 
       await vi.advanceTimersByTimeAsync(5_249)
@@ -551,7 +551,7 @@ describe('fetchWithRetry', () => {
   it('waits the Retry-After the server sent', async () => {
     const fetchImpl = scriptedFetch(
       respond(503, { 'Retry-After': '4' }),
-      respond(200)
+      respond(200),
     )
 
     await fetchWithRetry('https://api/x', {}, { fetchImpl, sleep, random })
@@ -565,7 +565,7 @@ describe('fetchWithRetry', () => {
     const result = await fetchWithRetry(
       'https://api/x',
       {},
-      { fetchImpl, sleep, random }
+      { fetchImpl, sleep, random },
     )
 
     expect(result.status).toBe(503)
@@ -581,7 +581,7 @@ describe('fetchWithRetry', () => {
     it('holds the retry back until Retry-After has elapsed', async () => {
       const fetchImpl = scriptedFetch(
         respond(503, { 'Retry-After': '3' }),
-        respond(200)
+        respond(200),
       )
 
       const pending = fetchWithRetry('https://api/x', {}, { fetchImpl, random })
@@ -601,7 +601,7 @@ describe('fetchWithRetry', () => {
       const pending = fetchWithRetry(
         'https://api/x',
         { signal: controller.signal },
-        { fetchImpl }
+        { fetchImpl },
       )
       const outcome = pending.catch((reason: unknown) => reason)
       await vi.advanceTimersByTimeAsync(1_000)
@@ -622,8 +622,8 @@ describe('fetchWithRetry', () => {
         fetchWithRetry(
           'https://api/x',
           { signal: controller.signal },
-          { fetchImpl }
-        )
+          { fetchImpl },
+        ),
       ).rejects.toBe('gone')
       expect(fetchImpl).toHaveBeenCalledTimes(1)
     })
@@ -635,7 +635,7 @@ describe('fetchWithRetry', () => {
       const pending = fetchWithRetry(
         'https://api/x',
         { signal: controller.signal },
-        { fetchImpl }
+        { fetchImpl },
       )
       const outcome = pending.catch((reason: unknown) => reason)
       await vi.advanceTimersByTimeAsync(1_000)
@@ -667,7 +667,7 @@ describe('fetchWithRetry status retry telemetry', () => {
       route: '/customers/:resource',
       attempts: 2,
       final_status: 200,
-      outcome: 'recovered'
+      outcome: 'recovered',
     })
   })
 
@@ -675,25 +675,25 @@ describe('fetchWithRetry status retry telemetry', () => {
     [
       'spent its attempts',
       [respond(503), respond(502), respond(503)],
-      { attempts: 3, final_status: 503, outcome: 'exhausted' }
+      { attempts: 3, final_status: 503, outcome: 'exhausted' },
     ],
     [
       'gave up because Retry-After was too long',
       [respond(503, { 'Retry-After': '30' })],
-      { attempts: 1, final_status: 503, outcome: 'retry_after_too_long' }
+      { attempts: 1, final_status: 503, outcome: 'retry_after_too_long' },
     ],
     [
       'got a non-retryable error after a retry',
       [respond(503), respond(500)],
-      { attempts: 2, final_status: 500, outcome: 'failed' }
-    ]
+      { attempts: 2, final_status: 500, outcome: 'failed' },
+    ],
   ])('records a request that %s', async ([_name, responses, expected]) => {
     const fetchImpl = scriptedFetch(...responses)
 
     await fetchWithRetry(balanceUrl, {}, { fetchImpl, sleep, random })
 
     expect(tracked()).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining(expected)
+      expect.objectContaining(expected),
     )
   })
 
@@ -705,15 +705,15 @@ describe('fetchWithRetry status retry telemetry', () => {
       .mockRejectedValueOnce(failure)
 
     await expect(
-      fetchWithRetry(balanceUrl, {}, { fetchImpl, sleep, random })
+      fetchWithRetry(balanceUrl, {}, { fetchImpl, sleep, random }),
     ).rejects.toBe(failure)
 
     expect(tracked()).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         attempts: 2,
         final_status: 503,
-        outcome: 'failed'
-      })
+        outcome: 'failed',
+      }),
     )
   })
 
@@ -730,16 +730,16 @@ describe('fetchWithRetry status retry telemetry', () => {
       fetchWithRetry(
         balanceUrl,
         { signal: controller.signal },
-        { fetchImpl, sleep: sleepUntilTimeout, random }
-      )
+        { fetchImpl, sleep: sleepUntilTimeout, random },
+      ),
     ).rejects.toBe(timeout)
 
     expect(tracked()).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         attempts: 1,
         final_status: 503,
-        outcome: 'timeout_budget'
-      })
+        outcome: 'timeout_budget',
+      }),
     )
   })
 
@@ -755,8 +755,8 @@ describe('fetchWithRetry status retry telemetry', () => {
       fetchWithRetry(
         balanceUrl,
         { signal: controller.signal },
-        { fetchImpl, sleep: sleepUntilCancel, random }
-      )
+        { fetchImpl, sleep: sleepUntilCancel, random },
+      ),
     ).rejects.toBe('route changed')
 
     expect(tracked()).not.toHaveBeenCalled()
@@ -765,20 +765,24 @@ describe('fetchWithRetry status retry telemetry', () => {
   it.for([
     [
       'https://cloud.comfy.org/api/workspaces/ws_8f2a91/members?token=secret',
-      '/workspaces/:resource'
+      '/workspaces/:resource',
     ],
     [
       'https://cloud.comfy.org/api/userdata/my-secret-project',
-      '/userdata/:resource'
+      '/userdata/:resource',
     ],
-    ['https://cloud.comfy.org/api/someone/alice', '/other']
+    [
+      'https://cloud.comfy.org/api/agent/threads/thr_8f2a91/messages',
+      '/agent/:resource',
+    ],
+    ['https://cloud.comfy.org/api/someone/alice', '/other'],
   ])('reports %s only by its route group', async ([url, route]) => {
     const fetchImpl = scriptedFetch(respond(503), respond(200))
 
     await fetchWithRetry(url, {}, { fetchImpl, sleep, random })
 
     expect(tracked()).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ host: 'cloud.comfy.org', route })
+      expect.objectContaining({ host: 'cloud.comfy.org', route }),
     )
   })
 
@@ -788,7 +792,7 @@ describe('fetchWithRetry status retry telemetry', () => {
       fetchWithRetry(
         'https://cloud.comfy.org/api/queue',
         {},
-        { fetchImpl: scriptedFetch(respond(503), respond(200)), sleep, random }
+        { fetchImpl: scriptedFetch(respond(503), respond(200)), sleep, random },
       )
 
     await Promise.all(Array.from({ length: 25 }, recoverOnce))
@@ -805,13 +809,13 @@ describe('fetchWithRetry status retry telemetry', () => {
     await fetchWithRetry(
       balanceUrl,
       {},
-      { fetchImpl: scriptedFetch(respond(503), respond(200)), sleep, random }
+      { fetchImpl: scriptedFetch(respond(503), respond(200)), sleep, random },
     )
 
     await fetchWithRetry(
       balanceUrl,
       {},
-      { fetchImpl: scriptedFetch(respond(503), respond(200)), sleep, random }
+      { fetchImpl: scriptedFetch(respond(503), respond(200)), sleep, random },
     )
 
     expect(tracked()).toHaveBeenCalledOnce()
@@ -823,32 +827,32 @@ describe('fetchWithRetry status retry telemetry', () => {
     await fetchWithRetry(
       'https://10.0.0.7:8443/api/queue',
       {},
-      { fetchImpl, sleep, random }
+      { fetchImpl, sleep, random },
     )
 
     expect(tracked()).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ host: 'other', route: '/queue' })
+      expect.objectContaining({ host: 'other', route: '/queue' }),
     )
   })
 
   it('still retries when discarding the retryable body fails', async () => {
     const broken = new Response(
       new ReadableStream({
-        cancel: () => Promise.reject(new Error('stream errored'))
+        cancel: () => Promise.reject(new Error('stream errored')),
       }),
-      { status: 503 }
+      { status: 503 },
     )
     const fetchImpl = scriptedFetch(broken, respond(200))
 
     const result = await fetchWithRetry(
       balanceUrl,
       {},
-      { fetchImpl, sleep, random }
+      { fetchImpl, sleep, random },
     )
 
     expect(result.status).toBe(200)
     expect(tracked()).toHaveBeenCalledWith(
-      expect.objectContaining({ outcome: 'recovered' })
+      expect.objectContaining({ outcome: 'recovered' }),
     )
   })
 
@@ -866,7 +870,7 @@ describe('fetchWithRetry status retry telemetry', () => {
     await fetchWithRetry(
       balanceUrl,
       {},
-      { policy: NO_RETRY_POLICY, fetchImpl, sleep, random }
+      { policy: NO_RETRY_POLICY, fetchImpl, sleep, random },
     )
 
     expect(tracked()).not.toHaveBeenCalled()

@@ -11,7 +11,7 @@ import {
   isImageNode,
   isLGraphGroup,
   isLGraphNode,
-  isLoad3dNode
+  isLoad3dNode,
 } from '@/utils/litegraphUtil'
 import { filterOutputNodes } from '@/utils/nodeFilterUtil'
 
@@ -42,12 +42,12 @@ export function useSelectionState() {
   const hasMultipleSelection = computed(() => selectedItems.value.length > 1)
   const hasGroupedNodesSelection = computed(() =>
     selectedItems.value.some(
-      (item) => isLGraphGroup(item) && [...item.children].some(isLGraphNode)
-    )
+      (item) => isLGraphGroup(item) && [...item.children].some(isLGraphNode),
+    ),
   )
 
   const isSingleNode = computed(
-    () => hasSingleSelection.value && isLGraphNode(selectedItems.value[0])
+    () => hasSingleSelection.value && isLGraphNode(selectedItems.value[0]),
   )
   const isSingleSubgraph = computed(() => {
     const predicate: (() => boolean) | undefined =
@@ -56,11 +56,11 @@ export function useSelectionState() {
   })
   const isSingleImageNode = computed(
     () =>
-      isSingleNode.value && isImageNode(selectedItems.value[0] as LGraphNode)
+      isSingleNode.value && isImageNode(selectedItems.value[0] as LGraphNode),
   )
 
   const hasSubgraphs = computed(() =>
-    selectedItems.value.some((i: unknown) => i instanceof SubgraphNode)
+    selectedItems.value.some((i: unknown) => i instanceof SubgraphNode),
   )
 
   const hasAny3DNodeSelected = computed(() => {
@@ -74,28 +74,28 @@ export function useSelectionState() {
 
   const hasImageNode = computed(() => isSingleImageNode.value)
   const hasOutputNodesSelected = computed(
-    () => filterOutputNodes(selectedNodes.value).length > 0
+    () => filterOutputNodes(selectedNodes.value).length > 0,
   )
 
   const computeSelectionStatesFromNodes = (
-    nodes: LGraphNode[]
+    nodes: LGraphNode[],
   ): NodeSelectionState => {
     if (!nodes.length) return { collapsed: false, pinned: false }
     return {
       collapsed: nodes.some((n) => n.flags.collapsed),
-      pinned: nodes.some((n) => n.pinned)
+      pinned: nodes.some((n) => n.pinned),
     }
   }
 
   const selectedNodesStates = computed<NodeSelectionState>(() =>
-    computeSelectionStatesFromNodes(selectedNodes.value)
+    computeSelectionStatesFromNodes(selectedNodes.value),
   )
 
   const computeSelectionFlags = (): NodeSelectionState =>
     computeSelectionStatesFromNodes(selectedNodes.value)
 
   const canOpenNodeInfo = computed(
-    () => Boolean(nodeDef.value) && propertiesPanelStore.isAvailable
+    () => Boolean(nodeDef.value) && propertiesPanelStore.isAvailable,
   )
 
   const openNodeInfo = () => {
@@ -122,6 +122,6 @@ export function useSelectionState() {
     hasImageNode,
     hasOutputNodesSelected,
     selectedNodesStates,
-    computeSelectionFlags
+    computeSelectionFlags,
   }
 }

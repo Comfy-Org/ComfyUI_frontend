@@ -17,6 +17,6 @@ export const assetsStartupFixture = base.extend<{
       await use(assets)
       await assets.clearMocks()
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })

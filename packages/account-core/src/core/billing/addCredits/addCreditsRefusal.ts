@@ -19,7 +19,7 @@ const PURCHASES_PAUSED_DENIAL: CapabilityDenialReason = 'topup_purchases_paused'
 const ABOVE_MAX_REASON = 'above_max'
 
 export function addCreditsRefusalFor(
-  failure: HostedTopupCheckoutFailure
+  failure: HostedTopupCheckoutFailure,
 ): AddCreditsRefusal {
   if (
     (failure.code === 'INVALID_AMOUNT' ||
@@ -40,14 +40,14 @@ export function addCreditsRefusalFor(
   }
   if (failure.code === 'ACCESS_DENIED') {
     return addCreditsRefusalForDenial(
-      'denial' in failure ? failure.denial : undefined
+      'denial' in failure ? failure.denial : undefined,
     )
   }
   return { kind: 'checkout_failed' }
 }
 
 export function addCreditsRefusalForDenial(
-  denial: CapabilityDenialReason | undefined
+  denial: CapabilityDenialReason | undefined,
 ): AddCreditsRefusal {
   return denial === PURCHASES_PAUSED_DENIAL
     ? { kind: 'purchases_paused' }

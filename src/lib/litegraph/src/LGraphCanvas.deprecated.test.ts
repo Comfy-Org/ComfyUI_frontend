@@ -17,7 +17,7 @@ describe('LGraphCanvas deprecated aliases', () => {
     const applyNodePositions = vi.fn()
     const canvas: LGraphCanvas = Object.assign(
       Object.create(LGraphCanvas.prototype),
-      { applyNodePositions }
+      { applyNodePositions },
     )
     const positions: NewNodePosition[] = []
 

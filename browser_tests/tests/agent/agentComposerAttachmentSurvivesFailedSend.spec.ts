@@ -17,7 +17,7 @@ test.describe(
     test('keeps an attached image sendable when the send fails, and retries it', async ({
       agentPanel,
       comfyPage,
-      postedMessages
+      postedMessages,
     }) => {
       const page = comfyPage.page
       const prompt = 'Describe this reference image'
@@ -27,12 +27,12 @@ test.describe(
           jsonRoute({
             name: ATTACHMENT,
             subfolder: '',
-            type: 'input'
-          } satisfies UploadImageResponse)
-        )
+            type: 'input',
+          } satisfies UploadImageResponse),
+        ),
       )
       await page.route(`**/view?filename=${ATTACHMENT}&type=input*`, (route) =>
-        route.fulfill({ path: assetPath(ATTACHMENT) })
+        route.fulfill({ path: assetPath(ATTACHMENT) }),
       )
 
       let failNextSend = true
@@ -42,7 +42,7 @@ test.describe(
         failNextSend = false
         await route.fulfill({
           status: 500,
-          body: 'Agent temporarily unavailable'
+          body: 'Agent temporarily unavailable',
         })
       })
 
@@ -50,7 +50,7 @@ test.describe(
 
       const chip = agentPanel.attachmentChip(ATTACHMENT)
       const messagePreview = agentPanel.conversation.getByRole('img', {
-        name: ATTACHMENT
+        name: ATTACHMENT,
       })
 
       await test.step('compose a prompt carrying an uploaded image', async () => {
@@ -63,7 +63,7 @@ test.describe(
       await test.step('fail the send', async () => {
         await agentPanel.sendButton.click()
         await expect(agentPanel.pendingSendError).toContainText(
-          enMessages.agent.sendFailed
+          enMessages.agent.sendFailed,
         )
       })
 
@@ -77,7 +77,7 @@ test.describe(
       await test.step('the attached preview still resolves', async () => {
         await expect(messagePreview).toBeVisible()
         await messagePreview.evaluate((image: HTMLImageElement) =>
-          image.decode()
+          image.decode(),
         )
         await expect(messagePreview).toHaveJSProperty('naturalWidth', 32)
       })
@@ -86,11 +86,11 @@ test.describe(
         await agentPanel.retryPendingButton.click()
         await expect.poll(() => postedMessages.length).toBe(1)
         expect(
-          zAgentPostMessageRequest.parse(JSON.parse(postedMessages[0]))
+          zAgentPostMessageRequest.parse(JSON.parse(postedMessages[0])),
         ).toMatchObject({ attachments: [ATTACHMENT] })
         await expect(agentPanel.pendingSendError).toHaveCount(0)
         await expect(agentPanel.userMessageBubbles).toHaveText([prompt])
       })
     })
-  }
+  },
 )

@@ -8,7 +8,7 @@
             : tone === undefined
               ? 'icon-[lucide--cloud]'
               : 'icon-[lucide--server]',
-          iconClass
+          iconClass,
         )
       "
       :data-testid="warning ? 'deployment-switcher-warning' : undefined"
@@ -20,7 +20,7 @@
         cn(
           'absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full',
           TONE_CLASS[tone],
-          ringClass
+          ringClass,
         )
       "
       :data-tone="tone"
@@ -38,7 +38,7 @@ const {
   tone,
   warning = false,
   iconClass,
-  ringClass
+  ringClass,
 } = defineProps<{
   tone?: DeploymentStatusTone
   warning?: boolean
@@ -50,6 +50,6 @@ const TONE_CLASS: Record<DeploymentStatusTone, string> = {
   ready: 'bg-success',
   pending: 'bg-primary',
   failed: 'bg-warning',
-  stopped: 'bg-muted-foreground'
+  stopped: 'bg-muted-foreground',
 }
 </script>

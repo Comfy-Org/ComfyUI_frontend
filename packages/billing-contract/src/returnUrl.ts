@@ -52,6 +52,6 @@ export function parseReturnResult(url: string | URL): BillingReturn {
     ...(isBillingOutcome(result) ? { result } : {}),
     ...(reference !== null && isContractIdentifier(reference)
       ? { reference }
-      : {})
+      : {}),
   }
 }

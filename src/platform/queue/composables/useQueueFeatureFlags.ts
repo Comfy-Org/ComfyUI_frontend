@@ -6,14 +6,14 @@ export function useQueueFeatureFlags() {
   const settingStore = useSettingStore()
 
   const isQueuePanelV2Enabled = computed(() =>
-    settingStore.get('Comfy.Queue.QPOV2')
+    settingStore.get('Comfy.Queue.QPOV2'),
   )
   const isRunProgressBarEnabled = computed(() =>
-    settingStore.get('Comfy.Queue.ShowRunProgressBar')
+    settingStore.get('Comfy.Queue.ShowRunProgressBar'),
   )
 
   return {
     isQueuePanelV2Enabled,
-    isRunProgressBarEnabled
+    isRunProgressBarEnabled,
   }
 }

@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import type {
   WebSessionBootstrapEvent,
-  WebSessionIdentityOptions
+  WebSessionIdentityOptions,
 } from './core/webSessionIdentity'
 import type { SsoErrorCode } from './sso'
 
@@ -10,7 +10,7 @@ export const SESSION_TELEMETRY_EVENT = {
   refreshSucceeded: 'auth.unified.refresh.succeeded',
   refreshFailed: 'auth.unified.refresh.failed',
   bootstrap: 'session_bootstrap',
-  signedOutRemotely: 'session_signed_out_remotely'
+  signedOutRemotely: 'session_signed_out_remotely',
 } as const
 
 export type WebSessionTelemetryEvent =
@@ -24,19 +24,19 @@ export type WebSessionTelemetryEvent =
     }
 
 export function webSessionTelemetryHooks(
-  track: (event: WebSessionTelemetryEvent) => void
+  track: (event: WebSessionTelemetryEvent) => void,
 ): Pick<WebSessionIdentityOptions, 'onBootstrap' | 'onSignedOutRemotely'> {
   return {
     onBootstrap: ({ outcome, origin }) =>
       track({
         name: SESSION_TELEMETRY_EVENT.bootstrap,
-        properties: { outcome, origin }
+        properties: { outcome, origin },
       }),
     onSignedOutRemotely: ({ origin }) =>
       track({
         name: SESSION_TELEMETRY_EVENT.signedOutRemotely,
-        properties: { origin }
-      })
+        properties: { origin },
+      }),
   }
 }
 
@@ -44,7 +44,7 @@ export const BILLING_OPERATION_TELEMETRY_EVENT = {
   started: 'billing.operation.started',
   succeeded: 'billing.operation.succeeded',
   failed: 'billing.operation.failed',
-  timeout: 'billing.operation.timeout'
+  timeout: 'billing.operation.timeout',
 } as const
 
 export const BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT = {
@@ -52,13 +52,13 @@ export const BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT = {
   challengeCompleted: 'billing.checkout.challenge_completed',
   challengeFailed: 'billing.checkout.challenge_failed',
   redirectStarted: 'billing.checkout.redirect_started',
-  returned: 'billing.checkout.returned'
+  returned: 'billing.checkout.returned',
 } as const
 
 export const AUTH_TELEMETRY_EVENT = {
   signUpOpened: 'app:user_sign_up_opened',
   authCompleted: 'app:user_auth_completed',
-  authFailed: 'app:user_auth_failed'
+  authFailed: 'app:user_auth_failed',
 } as const
 
 export type AuthMethod = 'email' | 'google' | 'github'
@@ -89,7 +89,7 @@ export const SSO_TELEMETRY_EVENT = {
   continueClicked: 'app:sso_continue_clicked',
   signInFailed: 'app:sso_sign_in_failed',
   signInCompleted: 'app:sso_sign_in_completed',
-  workspaceLanded: 'app:sso_workspace_landed'
+  workspaceLanded: 'app:sso_workspace_landed',
 } as const
 
 const SSO_SURFACES = [
@@ -100,7 +100,7 @@ const SSO_SURFACES = [
   'billing_web',
   'platform',
   'desktop',
-  'local_web'
+  'local_web',
 ] as const
 
 export type SsoSurface = (typeof SSO_SURFACES)[number]
@@ -164,7 +164,7 @@ const SSO_FAILURE_REASON: Partial<
   SSO_CONFIRM_EXPIRED: 'state_mismatch',
   SSO_ORG_NOT_ATTACHED: 'org_not_attached',
   SSO_ORG_MISMATCH: 'org_not_attached',
-  SSO_SEAT_LIMIT_REACHED: 'seat_limit_reached'
+  SSO_SEAT_LIMIT_REACHED: 'seat_limit_reached',
 }
 
 export function ssoFailureReason(code: SsoErrorCode): SsoSignInFailureReason {
@@ -182,7 +182,7 @@ const SSO_FLOW_STORAGE_KEY = 'Comfy.Sso.TelemetryFlow'
 const zSsoFlow = z.object({
   flowId: z.string().min(1),
   surface: z.enum(SSO_SURFACES),
-  continued: z.boolean().optional()
+  continued: z.boolean().optional(),
 })
 
 function randomBytes(): Uint8Array {
@@ -196,7 +196,7 @@ function randomBytes(): Uint8Array {
 
 function newFlowId(): string {
   return Array.from(randomBytes(), (byte) =>
-    byte.toString(16).padStart(2, '0')
+    byte.toString(16).padStart(2, '0'),
   ).join('')
 }
 

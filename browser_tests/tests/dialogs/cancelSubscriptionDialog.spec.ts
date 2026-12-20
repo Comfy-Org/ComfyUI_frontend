@@ -32,7 +32,7 @@ test.describe('CancelSubscription dialog', { tag: '@ui' }, () => {
   })
 
   test('"Cancel my plan" button fails without claiming success when billing is unavailable', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.setTimeout(45_000)
     await dialog.open()
@@ -42,13 +42,13 @@ test.describe('CancelSubscription dialog', { tag: '@ui' }, () => {
     await dialog.confirmCancelButton.click()
 
     await expect(comfyPage.toast.toastErrors).toHaveCount(1, {
-      timeout: 20_000
+      timeout: 20_000,
     })
     await expect(comfyPage.toast.toastErrors).toContainText(
-      'Failed to cancel subscription'
+      'Failed to cancel subscription',
     )
     await expect(comfyPage.toast.toastErrors).toContainText(
-      "We couldn't reach your account. Try again in a moment."
+      "We couldn't reach your account. Try again in a moment.",
     )
     await expect(comfyPage.toast.toastSuccesses).toHaveCount(0)
     await expect(dialog.cancelledHeading).toBeHidden()

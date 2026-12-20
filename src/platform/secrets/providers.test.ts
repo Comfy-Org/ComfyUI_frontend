@@ -4,7 +4,7 @@ import {
   DEFAULT_PROVIDER_IDS,
   getProviderHelpKey,
   getProviderLabel,
-  getProviderLogo
+  getProviderLogo,
 } from './providers'
 
 describe('secret provider registry', () => {

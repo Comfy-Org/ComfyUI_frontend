@@ -4,7 +4,7 @@ import type {
   CompleteModelUploadResponse,
   GetFeaturesResponse,
   GetTaskResponse,
-  StartModelUploadResponse
+  StartModelUploadResponse,
 } from '@comfyorg/ingest-types'
 import type { Page, Request } from '@playwright/test'
 
@@ -14,7 +14,7 @@ import { localSignedOutFixture } from '@e2e/fixtures/localSignedOutFixture'
 export const LOCAL_MODEL_FILE = {
   name: 'e2e_local_only_lora.safetensors',
   mimeType: 'application/octet-stream',
-  buffer: Buffer.from('local lora bytes for comfy cloud')
+  buffer: Buffer.from('local lora bytes for comfy cloud'),
 }
 const UPLOAD_ID = '2f4b8c1e-6a0d-4e7b-9c3a-1d5e8f7a9b20'
 const TASK_ID = '8c2d4e6f-1a3b-4c5d-9e7f-0a1b2c3d4e5f'
@@ -34,7 +34,7 @@ function onCloud(page: Page, path: string) {
 
 async function mockComfyCloud(
   page: Page,
-  modelUploadEnabled: boolean
+  modelUploadEnabled: boolean,
 ): Promise<CloudTraffic> {
   const traffic: CloudTraffic = { starts: [], stored: [], completes: [] }
   let stored = false
@@ -47,9 +47,9 @@ async function mockComfyCloud(
       json: {
         open_on_cloud_enabled: true,
         ...(modelUploadEnabled && { open_on_cloud_model_upload_enabled: true }),
-        model_upload_folders: ['loras', 'checkpoints']
-      } satisfies GetFeaturesResponse
-    })
+        model_upload_folders: ['loras', 'checkpoints'],
+      } satisfies GetFeaturesResponse,
+    }),
   )
   await page.route(onCloud(page, '/api/cloud/compatibility'), (route) =>
     route.fulfill({
@@ -60,10 +60,16 @@ async function mockComfyCloud(
           missing_models:
             stored && ++checksAfterStorage > 1
               ? []
-              : [{ folder: 'loras', name: LOCAL_MODEL_FILE.name }]
-        }
-      } satisfies CheckCloudCompatibilityResponse
-    })
+              : [
+                  {
+                    folder: 'loras',
+                    name: LOCAL_MODEL_FILE.name,
+                    requires_deployment: false,
+                  },
+                ],
+        },
+      } satisfies CheckCloudCompatibilityResponse,
+    }),
   )
   await page.route(onCloud(page, '/api/assets/uploads'), (route) => {
     traffic.starts.push(route.request())
@@ -78,15 +84,15 @@ async function mockComfyCloud(
         expires_at: '2030-01-01T00:00:00Z',
         max_size_bytes: 26843545600,
         upload_mode: 'resumable',
-        chunk_size_bytes: 67108864
-      } satisfies StartModelUploadResponse
+        chunk_size_bytes: 67108864,
+      } satisfies StartModelUploadResponse,
     })
   })
   await page.route(STORAGE_URL, (route) => {
     const headers = {
       ...CORS,
       'access-control-allow-methods': 'PUT, OPTIONS',
-      'access-control-allow-headers': 'content-range'
+      'access-control-allow-headers': 'content-range',
     }
     if (route.request().method() === 'OPTIONS')
       return route.fulfill({ status: 204, headers })
@@ -102,10 +108,10 @@ async function mockComfyCloud(
         headers: CORS,
         json: {
           task_id: TASK_ID,
-          status: 'created'
-        } satisfies CompleteModelUploadResponse
+          status: 'created',
+        } satisfies CompleteModelUploadResponse,
       })
-    }
+    },
   )
   await page.route(onCloud(page, `/api/tasks/${TASK_ID}`), (route) => {
     stored = true
@@ -118,8 +124,8 @@ async function mockComfyCloud(
         status: 'completed',
         payload: {},
         create_time: '2026-11-18T00:00:00Z',
-        update_time: '2026-11-18T00:00:01Z'
-      } satisfies GetTaskResponse
+        update_time: '2026-11-18T00:00:01Z',
+      } satisfies GetTaskResponse,
     })
   })
   return traffic
@@ -135,10 +141,10 @@ export const openOnCloudModelUploadFixture = localSignedOutFixture.extend<{
     const localModel = {
       name: LOCAL_MODEL_FILE.name,
       pathIndex: 0,
-      size: LOCAL_MODEL_FILE.buffer.length
+      size: LOCAL_MODEL_FILE.buffer.length,
     }
     await page.route('**/api/experiment/models/loras', (route) =>
-      route.fulfill({ json: [localModel] satisfies GetModelsInFolderResponse })
+      route.fulfill({ json: [localModel] satisfies GetModelsInFolderResponse }),
     )
     await comfyPage.cloudAuth.mockLiveEmailSignIn()
     const cloudTraffic = await mockComfyCloud(page, modelUploadEnabled)
@@ -146,5 +152,5 @@ export const openOnCloudModelUploadFixture = localSignedOutFixture.extend<{
     await comfyPage.waitForAppReady()
 
     await use(cloudTraffic)
-  }
+  },
 })

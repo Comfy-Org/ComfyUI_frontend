@@ -7,7 +7,7 @@ export interface ModelLoadContext {
   setOriginalModel(model: THREE.Object3D | THREE.BufferGeometry | GLTF): void
   registerOriginalMaterial(
     mesh: THREE.Mesh,
-    material: THREE.Material | THREE.Material[]
+    material: THREE.Material | THREE.Material[],
   ): void
   readonly standardMaterial: THREE.MeshStandardMaterial
   readonly materialMode: MaterialMode
@@ -32,7 +32,7 @@ export const DEFAULT_MODEL_CAPABILITIES: ModelAdapterCapabilities = {
   lighting: true,
   exportable: true,
   materialModes: ['original', 'clay', 'normal', 'wireframe'],
-  fitTargetSize: 5
+  fitTargetSize: 5,
 }
 
 export type ModelLoadResult = {
@@ -47,7 +47,7 @@ export type AdapterRef = {
 
 export const createAdapterRef = (): AdapterRef => ({
   current: null,
-  capabilities: null
+  capabilities: null,
 })
 
 export interface ModelAdapter {
@@ -56,17 +56,24 @@ export interface ModelAdapter {
   readonly capabilities: ModelAdapterCapabilities
   matches?(
     extension: string,
-    fetchBytes: () => Promise<ArrayBuffer>
+    fetchBytes: () => Promise<ArrayBuffer>,
   ): Promise<boolean>
   load(
     ctx: ModelLoadContext,
     path: string,
     filename: string,
-    fetchBytes: () => Promise<ArrayBuffer>
+    fetchBytes: () => Promise<ArrayBuffer>,
+    extension: string,
   ): Promise<ModelLoadResult | null>
   computeBounds?(model: THREE.Object3D): THREE.Box3 | null
   disposeModel?(model: THREE.Object3D): void
   defaultCameraPose?(): { size: THREE.Vector3; center: THREE.Vector3 }
+}
+
+export function fileExtensionOf(name: string): string | undefined {
+  const baseName = name.slice(name.lastIndexOf('/') + 1)
+  const dot = baseName.lastIndexOf('.')
+  return dot === -1 ? undefined : baseName.slice(dot + 1).toLowerCase()
 }
 
 export function isNotFoundError(error: unknown): boolean {
@@ -87,7 +94,7 @@ export async function fetchModelData(
   fetchApi: Load3dHost['fetchApi'],
   path: string,
   filename: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<ArrayBuffer> {
   const route = '/' + path.replace(/^api\//, '') + encodeURIComponent(filename)
   const response = await fetchApi(route, { signal })

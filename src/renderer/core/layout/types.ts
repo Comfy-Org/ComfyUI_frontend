@@ -2,7 +2,7 @@ import type {
   Size2D,
   Point2D as Point,
   Size2D as Size,
-  Bounds
+  Bounds,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { NodeLayout, GroupLayout } from '@comfyorg/graph-model/layout'
 import type { GroupId } from '@comfyorg/graph-model/groupId'
@@ -13,7 +13,7 @@ import type { UUID } from '@/utils/uuid'
 
 export enum LayoutSource {
   Canvas = 'canvas',
-  Vue = 'vue'
+  Vue = 'vue',
 }
 
 export type { NodeId } from '@comfyorg/graph-model/nodeId'

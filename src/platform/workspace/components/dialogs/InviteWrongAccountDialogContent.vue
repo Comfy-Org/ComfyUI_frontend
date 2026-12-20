@@ -8,7 +8,7 @@
       {{
         authStore.userEmail
           ? $t('workspacePanel.inviteLinks.wrongAccountBody', {
-              email: authStore.userEmail
+              email: authStore.userEmail,
             })
           : $t('workspacePanel.inviteLinks.wrongAccountBodyGeneric')
       }}
@@ -55,7 +55,7 @@ async function onSwitchAccount() {
     capturePreservedQuery(
       PRESERVED_QUERY_NAMESPACES.INVITE,
       { invite: inviteToken },
-      ['invite']
+      ['invite'],
     )
     await authActions.logout()
   } finally {

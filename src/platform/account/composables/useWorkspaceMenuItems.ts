@@ -25,7 +25,7 @@ function gatedItem(status: 'enabled' | 'disabled', item: GatedItem): MenuItem {
   return {
     ...item,
     disabled: status === 'disabled',
-    focusableWhenDisabled: true
+    focusableWhenDisabled: true,
   }
 }
 
@@ -37,7 +37,7 @@ export function useWorkspaceActionMenuItems() {
   const {
     showEditWorkspaceDialog,
     showDeleteWorkspaceDialog,
-    showLeaveWorkspaceDialog
+    showLeaveWorkspaceDialog,
   } = useWorkspaceDialogs()
 
   function leaveWorkspace() {
@@ -55,7 +55,7 @@ export function useWorkspaceActionMenuItems() {
     if (canEditWorkspace.value) {
       items.push({
         label: t('workspacePanel.menu.editWorkspace'),
-        command: () => void showEditWorkspaceDialog()
+        command: () => void showEditWorkspaceDialog(),
       })
     }
     const leave = leaveGate.value
@@ -64,8 +64,8 @@ export function useWorkspaceActionMenuItems() {
         gatedItem(leave.status, {
           label: t('workspacePanel.menu.leaveWorkspace'),
           tooltip: leaveTooltip.value,
-          command: leaveWorkspace
-        })
+          command: leaveWorkspace,
+        }),
       )
     }
     const remove = deleteGate.value
@@ -75,8 +75,8 @@ export function useWorkspaceActionMenuItems() {
           label: t('workspacePanel.menu.deleteWorkspace'),
           tooltip: deleteTooltip.value,
           command: deleteWorkspace,
-          variant: 'destructive'
-        })
+          variant: 'destructive',
+        }),
       )
     }
     return items
@@ -91,7 +91,7 @@ export function useWorkspaceMenuItems() {
   const {
     permissions,
     canAccessSubscriptionFeatures,
-    isSubscriptionCancelled
+    isSubscriptionCancelled: isSubscriptionCanceled,
   } = useAccountUI()
   const workspaceActionItems = useWorkspaceActionMenuItems()
   const { showCancelSubscriptionFlow } = useBillingDialogs()
@@ -111,7 +111,7 @@ export function useWorkspaceMenuItems() {
         ((billingStatus.value === 'payment_failed' ||
           billingStatus.value === 'paused') &&
           Boolean(subscription.value?.planSlug))) &&
-      !isSubscriptionCancelled.value &&
+      !isSubscriptionCanceled.value &&
       !isFreeTier.value &&
       !isSalesManagedTier(subscription.value?.tier)
     )
@@ -121,13 +121,13 @@ export function useWorkspaceMenuItems() {
     ...(canCancelPlan.value
       ? [{ label: t('subscription.cancelPlan'), command: cancelSubscription }]
       : []),
-    ...workspaceActionItems.value
+    ...workspaceActionItems.value,
   ])
 
   const menuEntries = computed<MenuItem[]>(() =>
     menuItems.value.flatMap((item, index) =>
-      index === 0 ? [item] : [{ separator: true }, item]
-    )
+      index === 0 ? [item] : [{ separator: true }, item],
+    ),
   )
 
   return { menuItems, menuEntries }

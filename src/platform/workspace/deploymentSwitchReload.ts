@@ -29,19 +29,19 @@ function onNextInteraction(callback: () => void) {
   for (const type of ['pointerdown', 'keydown']) {
     window.addEventListener(type, run, {
       capture: true,
-      signal: controller.signal
+      signal: controller.signal,
     })
   }
 }
 
 export function prepareDeploymentSwitchReload(
-  project: ReloadProjectSelection | null = currentReloadProjectSelection()
+  project: ReloadProjectSelection | null = currentReloadProjectSelection(),
 ): boolean {
   if (writeDeploymentSwitchProject(project) === 'ok') return true
   forgetSwitchLanding()
   takeLeavePromptSkip()
   useToast().error(t('deploymentSwitcher.failedToSwitch'), {
-    duration: 8000
+    duration: 8000,
   })
   return false
 }
@@ -57,7 +57,7 @@ export function reloadPreparedDeploymentSwitch(onStay: () => void): void {
 
 export function reloadForDeploymentSwitch(
   onStay: () => void,
-  project: ReloadProjectSelection | null = currentReloadProjectSelection()
+  project: ReloadProjectSelection | null = currentReloadProjectSelection(),
 ): void {
   if (!prepareDeploymentSwitchReload(project)) {
     onStay()

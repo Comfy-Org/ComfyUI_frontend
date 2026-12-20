@@ -7,7 +7,7 @@ const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]'])
 export type { HostedBillingDestination }
 
 export function normalizeHostedBillingDestination(
-  value: unknown
+  value: unknown,
 ): HostedBillingDestination {
   return value === 'billing_web' ? 'billing_web' : 'stripe'
 }

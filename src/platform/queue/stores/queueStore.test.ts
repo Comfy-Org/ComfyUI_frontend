@@ -15,13 +15,13 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   useQueuePendingTaskCountStore,
   useQueueStore,
-  useQueueUIStore
+  useQueueUIStore,
 } from '@/platform/queue/stores/queueStore'
 function createJob(
   id: string,
   status: JobListItem['status'],
   createTime: number = Date.now(),
-  priority?: number
+  priority?: number,
 ): JobListItem {
   return {
     id,
@@ -29,7 +29,7 @@ function createJob(
     create_time: createTime,
     update_time: createTime,
     last_state_update: createTime,
-    priority: priority ?? createTime
+    priority: priority ?? createTime,
   }
 }
 
@@ -51,11 +51,11 @@ const createTaskOutput = (
     type?: 'output' | 'input' | 'temp'
     filename?: string
     subfolder?: string
-  }[] = []
+  }[] = [],
 ): TaskOutput => ({
   [nodeId]: {
-    images
-  }
+    images,
+  },
 })
 
 type QueueResponse = { Running: JobListItem[]; Pending: JobListItem[] }
@@ -73,7 +73,7 @@ describe('useQueuePendingTaskCountStore', () => {
   it.for([
     { name: 'null status', status: null },
     { name: 'missing execution info', status: {} },
-    { name: 'missing queue count', status: { exec_info: {} } }
+    { name: 'missing queue count', status: { exec_info: {} } },
   ])('preserves the count for $name', ({ status }) => {
     const store = useQueuePendingTaskCountStore()
     store.count = 3
@@ -98,8 +98,8 @@ describe('useQueueUIStore', () => {
       timeout,
       expect.objectContaining({
         errorType: 'failure_writing_setting',
-        level: 'warning'
-      })
+        level: 'warning',
+      }),
     )
     expect(store.isOverlayExpanded).toBe(!initial)
   })
@@ -137,7 +137,7 @@ describe('useQueueStore', () => {
 
       vi.mocked(api.getQueue).mockResolvedValue({
         Running: [runningJob],
-        Pending: [pendingJob2, pendingJob1]
+        Pending: [pendingJob2, pendingJob1],
       })
       vi.mocked(api.getHistory).mockResolvedValue([])
 
@@ -160,19 +160,19 @@ describe('useQueueStore', () => {
         count: 1,
         bytes_downloaded: 1,
         bytes_total: 2,
-        progress: 0.5
+        progress: 0.5,
       } as const
       api.dispatchCustomEvent('model_download', {
         ...download,
-        prompt_id: 'run-1'
+        prompt_id: 'run-1',
       })
       api.dispatchCustomEvent('model_download', {
         ...download,
-        prompt_id: 'gone'
+        prompt_id: 'gone',
       })
       vi.mocked(api.getQueue).mockResolvedValue({
         Running: [createRunningJob(1, 'run-1')],
-        Pending: []
+        Pending: [],
       })
       vi.mocked(api.getHistory).mockResolvedValue([])
 
@@ -211,7 +211,7 @@ describe('useQueueStore', () => {
 
     it.for([
       { hardCaps: true, heldIds: ['held-1'], heldReads: 1 },
-      { hardCaps: false, heldIds: [], heldReads: 0 }
+      { hardCaps: false, heldIds: [], heldReads: 0 },
     ])(
       'requests held jobs only when hard caps are on ($hardCaps)',
       async ({ hardCaps, heldIds, heldReads }) => {
@@ -219,7 +219,7 @@ describe('useQueueStore', () => {
           hardCaps
         vi.mocked(api.getQueue).mockResolvedValue({ Running: [], Pending: [] })
         vi.mocked(api.getHeldJobs).mockResolvedValue([
-          createJob('held-1', 'held_budget')
+          createJob('held-1', 'held_budget'),
         ])
         vi.mocked(api.getHistory).mockResolvedValue([])
 
@@ -230,7 +230,7 @@ describe('useQueueStore', () => {
         expect(api.getHeldJobs).toHaveBeenCalledTimes(heldReads)
         expect(store.heldTasks.map((task) => task.jobId)).toEqual(heldIds)
         expect(store.pendingTasks).toHaveLength(0)
-      }
+      },
     )
 
     it('applies live jobs while a held read is still pending', async () => {
@@ -238,7 +238,7 @@ describe('useQueueStore', () => {
       vi.mocked(api.getHeldJobs).mockReturnValue(new Promise(() => {}))
       vi.mocked(api.getQueue).mockResolvedValue({
         Running: [],
-        Pending: [createJob('live-1', 'pending')]
+        Pending: [createJob('live-1', 'pending')],
       })
       vi.mocked(api.getHistory).mockResolvedValue([])
 
@@ -252,11 +252,11 @@ describe('useQueueStore', () => {
       vi.mocked(api.getHistory).mockResolvedValue([])
       vi.mocked(api.getQueue).mockResolvedValue({
         Running: [],
-        Pending: [createJob('resumed', 'pending')]
+        Pending: [createJob('resumed', 'pending')],
       })
       vi.mocked(api.getHeldJobs).mockResolvedValue([
         createJob('resumed', 'held_budget'),
-        createJob('still-held', 'held_budget')
+        createJob('still-held', 'held_budget'),
       ])
 
       await store.update()
@@ -271,17 +271,17 @@ describe('useQueueStore', () => {
       vi.mocked(api.getHistory).mockResolvedValue([])
       vi.mocked(api.getQueue).mockResolvedValueOnce({
         Running: [],
-        Pending: []
+        Pending: [],
       })
       vi.mocked(api.getHeldJobs).mockResolvedValueOnce([
         createJob('resumed', 'held_budget'),
-        createJob('still-held', 'held_budget')
+        createJob('still-held', 'held_budget'),
       ])
       await store.update()
       await settle()
       vi.mocked(api.getQueue).mockResolvedValueOnce({
         Running: [],
-        Pending: [createJob('resumed', 'pending')]
+        Pending: [createJob('resumed', 'pending')],
       })
       vi.mocked(api.getHeldJobs).mockRejectedValueOnce(new Error('held down'))
 
@@ -298,12 +298,12 @@ describe('useQueueStore', () => {
       vi.mocked(api.getHistory).mockResolvedValueOnce([])
       vi.mocked(api.getHeldJobs).mockResolvedValueOnce([
         createJob('cancelled', 'held_budget'),
-        createJob('still-held', 'held_budget')
+        createJob('still-held', 'held_budget'),
       ])
       await store.update()
       await settle()
       vi.mocked(api.getHistory).mockResolvedValueOnce([
-        createJob('cancelled', 'cancelled')
+        createJob('cancelled', 'cancelled'),
       ])
       vi.mocked(api.getHeldJobs).mockRejectedValueOnce(new Error('held down'))
 
@@ -322,7 +322,7 @@ describe('useQueueStore', () => {
         .mockReturnValueOnce(
           new Promise((resolve) => {
             finishFirstRead = resolve
-          })
+          }),
         )
         .mockResolvedValueOnce([])
       await store.update()
@@ -340,13 +340,13 @@ describe('useQueueStore', () => {
       vi.mocked(api.getHistory).mockResolvedValue([])
       vi.mocked(api.getQueue).mockResolvedValueOnce({
         Running: [],
-        Pending: [createJob('job-1', 'pending')]
+        Pending: [createJob('job-1', 'pending')],
       })
       vi.mocked(api.getHeldJobs).mockResolvedValueOnce([])
       await store.update()
       await settle()
       vi.mocked(api.getHeldJobs).mockResolvedValueOnce([
-        createJob('job-1', 'held_budget')
+        createJob('job-1', 'held_budget'),
       ])
       let finishQueue: (queue: {
         Running: JobListItem[]
@@ -355,7 +355,7 @@ describe('useQueueStore', () => {
       vi.mocked(api.getQueue).mockReturnValueOnce(
         new Promise((resolve) => {
           finishQueue = resolve
-        })
+        }),
       )
 
       const update = store.update()
@@ -380,8 +380,8 @@ describe('useQueueStore', () => {
       {
         reason: 'an auth-backoff suppression',
         error: new JobsAuthSuppressedError(),
-        logs: 0
-      }
+        logs: 0,
+      },
     ])(
       'keeps every list and logs $logs times on $reason',
       async ({ error, logs }) => {
@@ -389,13 +389,13 @@ describe('useQueueStore', () => {
           true
         vi.mocked(api.getQueue).mockResolvedValueOnce({
           Running: [createRunningJob(1, 'run-1')],
-          Pending: []
+          Pending: [],
         })
         vi.mocked(api.getHistory).mockResolvedValueOnce([
-          createHistoryJob(1, 'done-1')
+          createHistoryJob(1, 'done-1'),
         ])
         vi.mocked(api.getHeldJobs).mockResolvedValueOnce([
-          createJob('held-1', 'held_budget')
+          createJob('held-1', 'held_budget'),
         ])
         await store.update()
         await settle()
@@ -410,7 +410,7 @@ describe('useQueueStore', () => {
         expect(store.historyTasks.map((task) => task.jobId)).toEqual(['done-1'])
         expect(store.heldTasks.map((task) => task.jobId)).toEqual(['held-1'])
         expect(console.error).toHaveBeenCalledTimes(logs)
-      }
+      },
     )
   })
 
@@ -421,7 +421,7 @@ describe('useQueueStore', () => {
         () =>
           new Promise<QueueResponse>((resolve) => {
             resolveQueue = resolve
-          })
+          }),
       )
       vi.mocked(api.getHistory).mockResolvedValue([])
 
@@ -449,7 +449,7 @@ describe('useQueueStore', () => {
         () =>
           new Promise<QueueResponse>((resolve) => {
             resolveQueue = resolve
-          })
+          }),
       )
       vi.mocked(api.getHistory).mockResolvedValue([])
 
@@ -486,7 +486,7 @@ describe('useQueueStore', () => {
         () =>
           new Promise<QueueResponse>((resolve) => {
             resolveQueue = resolve
-          })
+          }),
       )
       vi.mocked(api.getHistory).mockResolvedValue([])
 
@@ -523,7 +523,7 @@ describe('useQueueStore', () => {
         () =>
           new Promise<QueueResponse>((resolve) => {
             resolvers.push(resolve)
-          })
+          }),
       )
       vi.mocked(api.getHistory).mockResolvedValue([])
       const stale = store.update()
@@ -567,7 +567,7 @@ describe('useQueueStore', () => {
 
       vi.mocked(api.getQueue).mockResolvedValue({
         Running: [],
-        Pending: [pend2, pend3, pend1]
+        Pending: [pend2, pend3, pend1],
       })
       vi.mocked(api.getHistory).mockResolvedValue([])
 
@@ -718,7 +718,7 @@ describe('useQueueStore', () => {
 
       const jobWithOutputsCount = {
         ...createHistoryJob(10, 'job-1'),
-        outputs_count: 2
+        outputs_count: 2,
       }
       vi.mocked(api.getHistory).mockResolvedValue([jobWithOutputsCount])
 
@@ -734,7 +734,7 @@ describe('useQueueStore', () => {
       const deployment = {
         deployment_id: 'dep-flux',
         release_id: 'rel-flux-3',
-        build_name: 'Flux Studio'
+        build_name: 'Flux Studio',
       }
       const job = { ...createHistoryJob(10, 'job-1'), deployment }
 
@@ -743,19 +743,19 @@ describe('useQueueStore', () => {
       await store.update()
 
       vi.mocked(api.getHistory).mockResolvedValue([
-        { ...job, deployment: { ...deployment, build_name: 'Flux Pro' } }
+        { ...job, deployment: { ...deployment, build_name: 'Flux Pro' } },
       ])
       await store.update()
 
       expect(store.historyTasks[0].job.deployment).toEqual({
         ...deployment,
-        build_name: 'Flux Pro'
+        build_name: 'Flux Pro',
       })
     })
 
     it.for([
       ['can_cancel', { can_cancel: true }, { can_cancel: false }],
-      ['can_delete', { can_delete: true }, { can_delete: false }]
+      ['can_delete', { can_delete: true }, { can_delete: false }],
     ] as const)(
       'replaces a reused history task when %s changes',
       async ([field, initialFlags, updatedFlags]) => {
@@ -767,19 +767,19 @@ describe('useQueueStore', () => {
         const initialTask = store.historyTasks[0]
 
         vi.mocked(api.getHistory).mockResolvedValue([
-          { ...job, ...updatedFlags }
+          { ...job, ...updatedFlags },
         ])
         await store.update()
 
         expect(store.historyTasks[0]).not.toBe(initialTask)
         expect(store.historyTasks[0].job[field]).toBe(false)
-      }
+      },
     )
 
     it('should reuse TaskItemImpl when outputs_count unchanged', async () => {
       const job = {
         ...createHistoryJob(10, 'job-1'),
-        outputs_count: 2
+        outputs_count: 2,
       }
 
       vi.mocked(api.getQueue).mockResolvedValue({ Running: [], Pending: [] })
@@ -803,7 +803,7 @@ describe('useQueueStore', () => {
       store.maxHistoryItems = 3
 
       const jobs = Array.from({ length: 5 }, (_, i) =>
-        createHistoryJob(10 - i, `hist-${i}`)
+        createHistoryJob(10 - i, `hist-${i}`),
       )
 
       vi.mocked(api.getQueue).mockResolvedValue({ Running: [], Pending: [] })
@@ -821,7 +821,7 @@ describe('useQueueStore', () => {
       store.maxHistoryItems = 5
 
       const initial = Array.from({ length: 3 }, (_, i) =>
-        createHistoryJob(10 + i, `existing-${i}`)
+        createHistoryJob(10 + i, `existing-${i}`),
       )
 
       vi.mocked(api.getQueue).mockResolvedValue({ Running: [], Pending: [] })
@@ -831,7 +831,7 @@ describe('useQueueStore', () => {
       expect(store.historyTasks).toHaveLength(3)
 
       const newJobs = Array.from({ length: 4 }, (_, i) =>
-        createHistoryJob(20 + i, `new-${i}`)
+        createHistoryJob(20 + i, `new-${i}`),
       )
       vi.mocked(api.getHistory).mockResolvedValue([...newJobs, ...initial])
 
@@ -859,7 +859,7 @@ describe('useQueueStore', () => {
 
       const jobs = [
         createHistoryJob(10, 'hist-1'),
-        createHistoryJob(9, 'hist-2')
+        createHistoryJob(9, 'hist-2'),
       ]
 
       vi.mocked(api.getQueue).mockResolvedValue({ Running: [], Pending: [] })
@@ -875,7 +875,7 @@ describe('useQueueStore', () => {
       store.maxHistoryItems = 10
 
       const jobs = Array.from({ length: 15 }, (_, i) =>
-        createHistoryJob(20 - i, `hist-${i}`)
+        createHistoryJob(20 - i, `hist-${i}`),
       )
 
       vi.mocked(api.getQueue).mockResolvedValue({ Running: [], Pending: [] })
@@ -902,7 +902,7 @@ describe('useQueueStore', () => {
 
       vi.mocked(api.getQueue).mockResolvedValue({
         Running: [running],
-        Pending: [pending1, pending2]
+        Pending: [pending1, pending2],
       })
       vi.mocked(api.getHistory).mockResolvedValue([hist2, hist1])
 
@@ -919,7 +919,7 @@ describe('useQueueStore', () => {
     it('hasPendingTasks should be true when pending tasks exist', async () => {
       vi.mocked(api.getQueue).mockResolvedValue({
         Running: [],
-        Pending: [createPendingJob(1, 'pend-1')]
+        Pending: [createPendingJob(1, 'pend-1')],
       })
       vi.mocked(api.getHistory).mockResolvedValue([])
 
@@ -960,10 +960,10 @@ describe('useQueueStore', () => {
     beforeEach(async () => {
       vi.mocked(api.getQueue).mockResolvedValue({
         Running: [createRunningJob(1, 'run-1')],
-        Pending: [createPendingJob(2, 'pend-1')]
+        Pending: [createPendingJob(2, 'pend-1')],
       })
       vi.mocked(api.getHistory).mockResolvedValue([
-        createHistoryJob(3, 'hist-1')
+        createHistoryJob(3, 'hist-1'),
       ])
       await store.update()
     })
@@ -977,26 +977,26 @@ describe('useQueueStore', () => {
           {
             phase: 'resolved',
             outcome: 'queue_status_unknown',
-            duration_ms: 120_000
-          }
-        ]
+            duration_ms: 120_000,
+          },
+        ],
       },
       {
         name: 'started during clear',
         detail: () => Response.json(createJob('pend-1', 'in_progress', 2)),
-        resolved: []
+        resolved: [],
       },
       {
         name: 'confirmed Cloud cancellation',
         detail: () => Response.json(createJob('pend-1', 'cancelled', 2)),
         isCloud: true,
-        resolved: [{ phase: 'resolved', outcome: 'queue_status_unknown' }]
+        resolved: [{ phase: 'resolved', outcome: 'queue_status_unknown' }],
       },
       {
         name: 'Cloud 404',
         detail: () => new Response(null, { status: 404 }),
         isCloud: true,
-        resolved: []
+        resolved: [],
       },
       {
         name: 'failed lookup',
@@ -1006,10 +1006,10 @@ describe('useQueueStore', () => {
           {
             phase: 'resolved',
             outcome: 'queue_status_unknown',
-            duration_ms: 120_000
-          }
-        ]
-      }
+            duration_ms: 120_000,
+          },
+        ],
+      },
     ])(
       'records the expected Run outcome after a queue clear for $name',
       async ({ detail, isCloud = false, elapsed = 0, resolved }) => {
@@ -1022,35 +1022,35 @@ describe('useQueueStore', () => {
         attempt.beginSubmission(['save-image'])
         attempt.accept('pend-1')
         onTestFinished(() =>
-          runImageOutput.observeFailure('pend-1', 'cancelled')
+          runImageOutput.observeFailure('pend-1', 'cancelled'),
         )
 
         const client = new ComfyApi({
           isCloud,
           featureFlagOverride: () => undefined,
-          onFreeMemory: () => {}
+          onFreeMemory: () => {},
         })
         const detailFetch = vi
           .spyOn(client, 'fetchApi')
           .mockResolvedValue(detail())
         vi.mocked(api.getJobStatus).mockImplementation(
-          client.getJobStatus.bind(client)
+          client.getJobStatus.bind(client),
         )
         vi.mocked(api.clearItems).mockResolvedValue(true)
 
         expect(await store.clear(['queue'])).toBe(true)
         expect(detailFetch).toHaveBeenCalledWith(
           '/jobs/pend-1',
-          expect.objectContaining({ signal: expect.any(AbortSignal) })
+          expect.objectContaining({ signal: expect.any(AbortSignal) }),
         )
         await settle()
         await vi.advanceTimersByTimeAsync(elapsed)
 
         expect(emit.mock.calls.map(([event]) => event)).toEqual([
           expect.objectContaining({ phase: 'started' }),
-          ...resolved.map((event) => expect.objectContaining(event))
+          ...resolved.map((event) => expect.objectContaining(event)),
         ])
-      }
+      },
     )
 
     it('leaves Run timing active without looking up jobs when the clear fails', async () => {
@@ -1067,7 +1067,7 @@ describe('useQueueStore', () => {
       await settle()
 
       expect(emit.mock.calls.map(([event]) => event)).toEqual([
-        expect.objectContaining({ phase: 'started' })
+        expect.objectContaining({ phase: 'started' }),
       ])
     })
 
@@ -1086,7 +1086,7 @@ describe('useQueueStore', () => {
         () =>
           new Promise((resolve) => {
             resolveQueue = resolve
-          })
+          }),
       )
       const refresh = store.update()
       try {
@@ -1094,13 +1094,13 @@ describe('useQueueStore', () => {
         expect(await store.clear(['queue'])).toBe(true)
         expect(api.getJobStatus).toHaveBeenCalledWith(
           promptId,
-          expect.any(AbortSignal)
+          expect.any(AbortSignal),
         )
         expect(emit).toHaveBeenLastCalledWith(
           expect.objectContaining({
             phase: 'resolved',
-            outcome: 'queue_status_unknown'
-          })
+            outcome: 'queue_status_unknown',
+          }),
         )
       } finally {
         resolveQueue({ Running: [], Pending: [] })
@@ -1123,7 +1123,7 @@ describe('useQueueStore', () => {
       laterRun.beginSubmission(['save-image'])
       laterRun.accept('after-clear')
       onTestFinished(() =>
-        runImageOutput.observeFailure('after-clear', 'cancelled')
+        runImageOutput.observeFailure('after-clear', 'cancelled'),
       )
       attempt.accept(promptId)
 
@@ -1131,14 +1131,14 @@ describe('useQueueStore', () => {
         expect(emit).toHaveBeenLastCalledWith(
           expect.objectContaining({
             phase: 'resolved',
-            outcome: 'queue_status_unknown'
-          })
-        )
+            outcome: 'queue_status_unknown',
+          }),
+        ),
       )
       expect(api.getJobStatus).toHaveBeenCalledOnce()
       expect(api.getJobStatus).toHaveBeenCalledWith(
         promptId,
-        expect.any(AbortSignal)
+        expect.any(AbortSignal),
       )
     })
 
@@ -1160,8 +1160,8 @@ describe('useQueueStore', () => {
       expect(emit).toHaveBeenLastCalledWith(
         expect.objectContaining({
           phase: 'resolved',
-          outcome: 'queue_status_unknown'
-        })
+          outcome: 'queue_status_unknown',
+        }),
       )
       expect(api.getJobStatus).toHaveBeenCalledOnce()
     })
@@ -1175,7 +1175,7 @@ describe('useQueueStore', () => {
       vi.mocked(api.clearItems).mockReturnValueOnce(
         new Promise<boolean>((resolve) => {
           finishClear = resolve
-        })
+        }),
       )
       vi.mocked(api.getJobStatus).mockResolvedValue('cancelled')
 
@@ -1189,8 +1189,8 @@ describe('useQueueStore', () => {
       expect(emit).toHaveBeenLastCalledWith(
         expect.objectContaining({
           phase: 'resolved',
-          outcome: 'queue_status_unknown'
-        })
+          outcome: 'queue_status_unknown',
+        }),
       )
     })
 
@@ -1223,8 +1223,8 @@ describe('useQueueStore', () => {
         expect.objectContaining({
           phase: 'resolved',
           outcome: 'queue_status_unknown',
-          duration_ms: 120_000
-        })
+          duration_ms: 120_000,
+        }),
       )
       expect(emit).toHaveBeenCalledTimes(2)
     })
@@ -1263,8 +1263,8 @@ describe('useQueueStore', () => {
         expect.objectContaining({
           phase: 'resolved',
           outcome: 'queue_status_unknown',
-          duration_ms: 120_000
-        })
+          duration_ms: 120_000,
+        }),
       )
       expect(emit).toHaveBeenCalledTimes(2)
     })
@@ -1280,7 +1280,7 @@ describe('useQueueStore', () => {
       vi.mocked(api.clearItems).mockReturnValueOnce(
         new Promise<boolean>((resolve) => {
           finishClear = resolve
-        })
+        }),
       )
       vi.mocked(api.getJobStatus).mockResolvedValue('cancelled')
 
@@ -1292,14 +1292,14 @@ describe('useQueueStore', () => {
 
       expect(await result).toBe(true)
       expect(eventsBeforeClearResponse).toEqual([
-        expect.objectContaining({ phase: 'started' })
+        expect.objectContaining({ phase: 'started' }),
       ])
       expect(emit).toHaveBeenLastCalledWith(
         expect.objectContaining({
           phase: 'resolved',
           outcome: 'queue_status_unknown',
-          duration_ms: 120_000
-        })
+          duration_ms: 120_000,
+        }),
       )
     })
 
@@ -1330,15 +1330,15 @@ describe('useQueueStore', () => {
       expect(api.clearItems).toHaveBeenNthCalledWith(2, 'history')
       expect(api.getJobStatus).toHaveBeenCalledWith(
         'pend-1',
-        expect.any(AbortSignal)
+        expect.any(AbortSignal),
       )
       expect(emit).toHaveBeenCalledTimes(2)
       expect(outcomeBeforeHistory).toEqual(
         expect.objectContaining({
           phase: 'resolved',
           outcome: 'queue_status_unknown',
-          duration_ms: 120_000
-        })
+          duration_ms: 120_000,
+        }),
       )
     })
 
@@ -1355,7 +1355,7 @@ describe('useQueueStore', () => {
       expect(await store.clear(['queue'])).toBe(true)
       expect(api.getJobStatus).toHaveBeenCalledWith(
         promptId,
-        expect.any(AbortSignal)
+        expect.any(AbortSignal),
       )
       await settle()
       expect(emit).toHaveBeenCalledTimes(1)
@@ -1363,7 +1363,7 @@ describe('useQueueStore', () => {
       runImageOutput.recordCachedNodes(promptId, ['save-image'])
 
       expect(emit).toHaveBeenLastCalledWith(
-        expect.objectContaining({ phase: 'resolved', outcome: 'cache_only' })
+        expect.objectContaining({ phase: 'resolved', outcome: 'cache_only' }),
       )
     })
 
@@ -1386,7 +1386,7 @@ describe('useQueueStore', () => {
       vi.mocked(api.clearItems).mockReturnValueOnce(
         new Promise<boolean>((resolve) => {
           finishClear = resolve
-        })
+        }),
       )
       vi.advanceTimersByTime(119_999)
       const result = store.clear(['queue'])
@@ -1398,8 +1398,8 @@ describe('useQueueStore', () => {
       expect(outcomeBeforeConfirmation).toEqual(
         expect.objectContaining({
           outcome: 'queue_status_unknown',
-          duration_ms: 120_000
-        })
+          duration_ms: 120_000,
+        }),
       )
       expect(api.getJobStatus).not.toHaveBeenCalled()
     })
@@ -1431,8 +1431,8 @@ describe('useQueueStore', () => {
       expect(emit).toHaveBeenLastCalledWith(
         expect.objectContaining({
           outcome: 'queue_status_unknown',
-          duration_ms: 120_000
-        })
+          duration_ms: 120_000,
+        }),
       )
     })
 
@@ -1441,64 +1441,64 @@ describe('useQueueStore', () => {
         name: 'HTTP failure',
         fetch: async () => new Response(null, { status: 503 }),
         cleared: false,
-        ids: ['pend-1', 'run-1', 'new-job']
+        ids: ['pend-1', 'run-1', 'new-job'],
       },
       {
         name: 'network failure',
         fetch: async () => Promise.reject(new TypeError('Failed to fetch')),
         cleared: false,
-        ids: ['pend-1', 'run-1', 'new-job']
+        ids: ['pend-1', 'run-1', 'new-job'],
       },
       {
         name: 'success',
         fetch: async () => new Response(null, { status: 200 }),
         cleared: true,
-        ids: ['run-1', 'new-job']
-      }
+        ids: ['run-1', 'new-job'],
+      },
     ])(
       'preserves unrelated initialization and cleans captured IDs only on $name',
       async ({ fetch, cleared, ids }) => {
         const client = new ComfyApi({
           isCloud: false,
           featureFlagOverride: () => undefined,
-          onFreeMemory: () => {}
+          onFreeMemory: () => {},
         })
         const executionStore = useExecutionStore()
         executionStore.initializingJobIds = new Set(['pend-1', 'run-1'])
         vi.spyOn(client, 'fetchApi').mockImplementation(async () => {
           store.pendingTasks = [
-            new TaskItemImpl(createPendingJob(4, 'new-job'))
+            new TaskItemImpl(createPendingJob(4, 'new-job')),
           ]
           executionStore.initializingJobIds.add('new-job')
           return fetch()
         })
         vi.mocked(api.clearItems).mockImplementation(
-          client.clearItems.bind(client)
+          client.clearItems.bind(client),
         )
         vi.mocked(api.getQueue).mockRejectedValue(
-          new Error('refresh unavailable')
+          new Error('refresh unavailable'),
         )
 
         expect(await store.clear(['queue'])).toBe(cleared)
         expect(executionStore.initializingJobIds).toEqual(new Set(ids))
-      }
+      },
     )
 
     it.for([
       { queueCleared: true, historyCleared: false, ids: [] },
-      { queueCleared: false, historyCleared: true, ids: ['pend-1'] }
+      { queueCleared: false, historyCleared: true, ids: ['pend-1'] },
     ])(
       'cleans initialization only for the successful list: %j',
       async ({ queueCleared, historyCleared, ids }) => {
         const executionStore = useExecutionStore()
         executionStore.initializingJobIds = new Set(['pend-1'])
         vi.mocked(api.clearItems).mockImplementation(async (type) =>
-          type === 'queue' ? queueCleared : historyCleared
+          type === 'queue' ? queueCleared : historyCleared,
         )
 
         expect(await store.clear()).toBe(false)
         expect(executionStore.initializingJobIds).toEqual(new Set(ids))
-      }
+      },
     )
 
     it('should clear both queue and history by default', async () => {
@@ -1520,7 +1520,7 @@ describe('useQueueStore', () => {
       vi.mocked(api.clearItems).mockResolvedValue(true)
       vi.mocked(api.getQueue).mockResolvedValue({ Running: [], Pending: [] })
       vi.mocked(api.getHistory).mockResolvedValue([
-        createHistoryJob(3, 'hist-1')
+        createHistoryJob(3, 'hist-1'),
       ])
 
       await store.clear(['queue'])
@@ -1534,7 +1534,7 @@ describe('useQueueStore', () => {
       vi.mocked(api.clearItems).mockResolvedValue(true)
       vi.mocked(api.getQueue).mockResolvedValue({
         Running: [createRunningJob(1, 'run-1')],
-        Pending: [createPendingJob(2, 'pend-1')]
+        Pending: [createPendingJob(2, 'pend-1')],
       })
       vi.mocked(api.getHistory).mockResolvedValue([])
 
@@ -1603,7 +1603,7 @@ describe('useQueueStore', () => {
         () =>
           new Promise<QueueResponse>((resolve) => {
             resolveQueue = resolve
-          })
+          }),
       )
       vi.mocked(api.getHistory).mockResolvedValue([])
 
@@ -1630,7 +1630,7 @@ describe('useQueueStore', () => {
         () =>
           new Promise<QueueResponse>((resolve) => {
             resolveQueue = resolve
-          })
+          }),
       )
       vi.mocked(api.getHistory).mockResolvedValue([])
 
@@ -1696,7 +1696,7 @@ describe('useQueueStore', () => {
       vi.mocked(api.getQueue)
         .mockResolvedValueOnce({
           Running: [createRunningJob(0, 'run-1')],
-          Pending: []
+          Pending: [],
         })
         .mockRejectedValueOnce(new Error('network down'))
       vi.mocked(api.getHistory).mockResolvedValue([])
@@ -1715,7 +1715,7 @@ describe('useQueueStore', () => {
     it('still updates history when only the queue fetch fails', async () => {
       vi.mocked(api.getQueue).mockRejectedValue(new Error('queue down'))
       vi.mocked(api.getHistory).mockResolvedValue([
-        createHistoryJob(0, 'hist-1')
+        createHistoryJob(0, 'hist-1'),
       ])
 
       await store.update()
@@ -1728,18 +1728,18 @@ describe('useQueueStore', () => {
       const client = new ComfyApi({
         isCloud: false,
         featureFlagOverride: () => undefined,
-        onFreeMemory: () => {}
+        onFreeMemory: () => {},
       })
       vi.spyOn(client, 'fetchApi')
         .mockResolvedValueOnce(new Response(null, { status: 503 }))
         .mockResolvedValueOnce(
           Response.json({
             jobs: [],
-            pagination: { total: 0, offset: 0, limit: 64, has_more: false }
-          })
+            pagination: { total: 0, offset: 0, limit: 64, has_more: false },
+          }),
         )
       vi.mocked(api.getHistory).mockImplementation(
-        client.getHistory.bind(client)
+        client.getHistory.bind(client),
       )
       vi.mocked(api.getQueue).mockResolvedValue({ Running: [], Pending: [] })
       store.historyTasks = [new TaskItemImpl(createHistoryJob(3, 'saved-job'))]
@@ -1747,7 +1747,7 @@ describe('useQueueStore', () => {
       await store.update()
 
       expect(store.historyTasks.map((task) => task.jobId)).toEqual([
-        'saved-job'
+        'saved-job',
       ])
       expect(store.hasFetchedHistorySnapshot).toBe(false)
 
@@ -1760,7 +1760,7 @@ describe('useQueueStore', () => {
     it('still updates queue when only the history fetch fails', async () => {
       vi.mocked(api.getQueue).mockResolvedValue({
         Running: [createRunningJob(0, 'run-1')],
-        Pending: []
+        Pending: [],
       })
       vi.mocked(api.getHistory).mockRejectedValue(new Error('history down'))
 
@@ -1774,7 +1774,7 @@ describe('useQueueStore', () => {
       vi.mocked(api.getQueue)
         .mockResolvedValueOnce({
           Running: [createRunningJob(0, 'run-1')],
-          Pending: []
+          Pending: [],
         })
         .mockRejectedValueOnce(new Error('queue down'))
       vi.mocked(api.getHistory)

@@ -14,16 +14,16 @@ function sources(overrides: Partial<BadgeSources> = {}): BadgeSources {
     nodeDef: {
       isCoreNode: false,
       lifecycleText: '[BETA]',
-      sourceText: 'my-pack'
+      sourceText: 'my-pack',
     },
     badgeModes: {
       id: NodeBadgeMode.ShowAll,
       lifecycle: NodeBadgeMode.ShowAll,
-      source: NodeBadgeMode.ShowAll
+      source: NodeBadgeMode.ShowAll,
     },
     colors: { fgColor: '#fff', bgColor: '#0b8', creditsBgColor: '#8D6932' },
     pricing: { kind: 'none' },
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -35,22 +35,22 @@ describe('computeBadges', () => {
         part: 'id',
         text: '#5',
         fgColor: '#fff',
-        bgColor: '#0b8'
+        bgColor: '#0b8',
       },
       {
         kind: 'core',
         part: 'lifecycle',
         text: '[BETA]',
         fgColor: '#fff',
-        bgColor: '#0b8'
+        bgColor: '#0b8',
       },
       {
         kind: 'core',
         part: 'source',
         text: 'my-pack',
         fgColor: '#fff',
-        bgColor: '#0b8'
-      }
+        bgColor: '#0b8',
+      },
     ])
   })
 
@@ -58,7 +58,7 @@ describe('computeBadges', () => {
     const hideAll = {
       id: NodeBadgeMode.HideBuiltIn,
       lifecycle: NodeBadgeMode.HideBuiltIn,
-      source: NodeBadgeMode.HideBuiltIn
+      source: NodeBadgeMode.HideBuiltIn,
     }
     const coreNode = sources({ badgeModes: hideAll })
     coreNode.nodeDef!.isCoreNode = true
@@ -73,9 +73,9 @@ describe('computeBadges', () => {
         badgeModes: {
           id: NodeBadgeMode.None,
           lifecycle: NodeBadgeMode.ShowAll,
-          source: NodeBadgeMode.None
-        }
-      })
+          source: NodeBadgeMode.None,
+        },
+      }),
     )
 
     expect(rows.map((b) => b.text)).toEqual(['[BETA]'])
@@ -97,26 +97,26 @@ describe('computeBadges', () => {
 
   it('projects a credits row for a priced api node', () => {
     const rows = computeBadges(
-      sources({ pricing: { kind: 'api-node', label: '$0.04' } })
+      sources({ pricing: { kind: 'api-node', label: '$0.04' } }),
     )
 
     expect(rows.at(-1)).toEqual({
       kind: 'credits',
       text: '$0.04',
       fgColor: '#fff',
-      bgColor: '#8D6932'
+      bgColor: '#8D6932',
     })
   })
 
   it.for([
     {
       name: 'pricing does not apply',
-      pricing: { kind: 'none' } as const
+      pricing: { kind: 'none' } as const,
     },
     {
       name: 'no price label yet',
-      pricing: { kind: 'api-node', label: '' } as const
-    }
+      pricing: { kind: 'api-node', label: '' } as const,
+    },
   ])('projects no credits row when $name', ({ pricing }) => {
     const rows = computeBadges(sources({ pricing }))
 
@@ -132,13 +132,13 @@ describe('computeBadges', () => {
 
     expect(rows.at(-1)).toMatchObject({
       kind: 'credits',
-      text: 'Partner Nodes x 5'
+      text: 'Partner Nodes x 5',
     })
   })
 
   it('passes a single inner api node label through to the wrapper', () => {
     const rows = computeBadges(
-      sources({ pricing: subgraphPricing(1, '$0.05/Run') })
+      sources({ pricing: subgraphPricing(1, '$0.05/Run') }),
     )
 
     expect(rows.at(-1)).toMatchObject({ kind: 'credits', text: '$0.05/Run' })
@@ -146,7 +146,7 @@ describe('computeBadges', () => {
 
   it.for([
     { name: 'no inner api nodes', pricing: subgraphPricing(0) },
-    { name: 'a single empty label', pricing: subgraphPricing(1, '') }
+    { name: 'a single empty label', pricing: subgraphPricing(1, '') },
   ])('projects no wrapper credits row given $name', ({ pricing }) => {
     const rows = computeBadges(sources({ pricing }))
 
@@ -173,7 +173,7 @@ describe('nodeBadges', () => {
       output_is_list: [],
       output_name: [],
       output_node: false,
-      experimental: true
+      experimental: true,
     })
   }
 
@@ -187,7 +187,7 @@ describe('nodeBadges', () => {
     expect(nodeBadges(node).map((b) => b.text)).toEqual([
       '#7',
       '[BETA]',
-      'my_pack'
+      'my_pack',
     ])
   })
 

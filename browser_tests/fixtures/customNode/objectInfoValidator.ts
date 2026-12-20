@@ -5,7 +5,7 @@ export type ObjectInfo = Record<string, ObjectInfoNode>
 
 export function missingExpectedNodes(
   objectInfo: ObjectInfo,
-  expectedNodes: string[]
+  expectedNodes: string[],
 ): string[] {
   return expectedNodes.filter((name) => !(name in objectInfo))
 }

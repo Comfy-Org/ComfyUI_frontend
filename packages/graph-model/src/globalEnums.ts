@@ -1,6 +1,6 @@
 export enum NodeSlotType {
   INPUT = 1,
-  OUTPUT = 2
+  OUTPUT = 2,
 }
 
 export enum RenderShape {
@@ -14,7 +14,7 @@ export enum RenderShape {
   /** Slot shape: Grid */
   GRID = 6,
   /** Slot shape: Hollow circle  */
-  HollowCircle = 7
+  HollowCircle = 7,
 }
 
 /** Bit flags used to indicate what the pointer is currently hovering over. */
@@ -28,7 +28,7 @@ export enum CanvasItem {
   Link = 1 << 3,
   RerouteSlot = 1 << 5,
   SubgraphIoNode = 1 << 6,
-  SubgraphIoSlot = 1 << 7
+  SubgraphIoSlot = 1 << 7,
 }
 
 /** The direction that a link point will flow towards - e.g. horizontal outputs are right by default */
@@ -38,7 +38,7 @@ export enum LinkDirection {
   DOWN = 2,
   LEFT = 3,
   RIGHT = 4,
-  CENTER = 5
+  CENTER = 5,
 }
 
 export enum LinkRenderType {
@@ -48,7 +48,7 @@ export enum LinkRenderType {
   /** 90° angles, clean and box-like */
   LINEAR_LINK = 1,
   /** Smooth curved links - default */
-  SPLINE_LINK = 2
+  SPLINE_LINK = 2,
 }
 
 /** The marker in the middle of a link */
@@ -56,14 +56,14 @@ export enum LinkMarkerShape {
   None = 0,
   /** Circles (default) */
   Circle = 1,
-  Arrow = 2
+  Arrow = 2,
 }
 
 export enum TitleMode {
   NORMAL_TITLE = 0,
   NO_TITLE = 1,
   TRANSPARENT_TITLE = 2,
-  AUTOHIDE_TITLE = 3
+  AUTOHIDE_TITLE = 3,
 }
 
 export enum LGraphEventMode {
@@ -71,11 +71,11 @@ export enum LGraphEventMode {
   ON_EVENT = 1,
   NEVER = 2,
   ON_TRIGGER = 3,
-  BYPASS = 4
+  BYPASS = 4,
 }
 
 export enum EaseFunction {
-  EASE_IN_OUT_QUAD = 'easeInOutQuad'
+  EASE_IN_OUT_QUAD = 'easeInOutQuad',
 }
 
 export enum Alignment {
@@ -85,16 +85,16 @@ export enum Alignment {
   Middle = 1 << 2,
   Left = 1 << 3,
   Right = 1 << 4,
-  Centre = 1 << 5,
+  Center = 1 << 5,
   TopLeft = Top | Left,
-  TopCentre = Top | Centre,
+  TopCenter = Top | Center,
   TopRight = Top | Right,
   MidLeft = Left | Middle,
-  MidCentre = Middle | Centre,
+  MidCenter = Middle | Center,
   MidRight = Right | Middle,
   BottomLeft = Bottom | Left,
-  BottomCentre = Bottom | Centre,
-  BottomRight = Bottom | Right
+  BottomCenter = Bottom | Center,
+  BottomRight = Bottom | Right,
 }
 
 export function hasFlag(flagSet: number, flag: number): boolean {

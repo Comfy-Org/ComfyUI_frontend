@@ -48,7 +48,7 @@ const formattedText = computed(() => {
     (_m, label, url) => {
       tokens.push({ label: String(label), url: String(url) })
       return `__LNK${tokens.length - 1}__`
-    }
+    },
   )
 
   let html = nl2br(linkifyHtml(escapeHtml(holed)))
@@ -64,7 +64,7 @@ const formattedText = computed(() => {
 
   return DOMPurify.sanitize(html, {
     ALLOWED_TAGS: ['a', 'br'],
-    ALLOWED_ATTR: ['href', 'target', 'rel']
+    ALLOWED_ATTR: ['href', 'target', 'rel'],
   })
 })
 </script>

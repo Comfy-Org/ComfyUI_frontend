@@ -5,7 +5,7 @@ export interface SpaceRequest {
 
 export function distributeSpace(
   totalSpace: number,
-  requests: SpaceRequest[]
+  requests: SpaceRequest[],
 ): number[] {
   if (requests.length === 0) return []
 
@@ -18,7 +18,7 @@ export function distributeSpace(
   let allocations = requests.map((req) => ({
     computedSize: req.minSize,
     maxSize: req.maxSize ?? Infinity,
-    remaining: (req.maxSize ?? Infinity) - req.minSize
+    remaining: (req.maxSize ?? Infinity) - req.minSize,
   }))
 
   let remainingSpace = totalSpace - totalMinSize
@@ -28,7 +28,7 @@ export function distributeSpace(
     allocations.some((alloc) => alloc.remaining > 0)
   ) {
     const growableItems = allocations.filter(
-      (alloc) => alloc.remaining > 0
+      (alloc) => alloc.remaining > 0,
     ).length
 
     if (growableItems === 0) break
@@ -46,7 +46,7 @@ export function distributeSpace(
       return {
         ...alloc,
         computedSize: alloc.computedSize + growth,
-        remaining: alloc.remaining - growth
+        remaining: alloc.remaining - growth,
       }
     })
 

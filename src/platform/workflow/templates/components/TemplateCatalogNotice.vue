@@ -43,8 +43,8 @@ const message = computed(() => {
     ? t('templateWorkflows.catalogNotice.cache', {
         date: d(new Date(origin.fetchedAt * 1000), {
           dateStyle: 'medium',
-          timeStyle: 'short'
-        })
+          timeStyle: 'short',
+        }),
       })
     : t('templateWorkflows.catalogNotice.cacheUndated')
 })
@@ -52,6 +52,6 @@ const message = computed(() => {
 const { isLoading: isRetrying, execute: retry } = useAsyncState(
   () => store.retryCatalog(),
   undefined,
-  { immediate: false }
+  { immediate: false },
 )
 </script>

@@ -7,7 +7,7 @@ test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
 test.describe('LOD Threshold', { tag: ['@screenshot', '@canvas'] }, () => {
   test('Should switch to low quality mode at correct zoom threshold', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('default')
 
@@ -23,7 +23,7 @@ test.describe('LOD Threshold', { tag: ['@screenshot', '@canvas'] }, () => {
       return {
         lowQuality: canvas.low_quality,
         scale: canvas.ds.scale,
-        minFontSize: canvas.min_font_size_for_lod
+        minFontSize: canvas.min_font_size_for_lod,
       }
     })
 
@@ -37,7 +37,7 @@ test.describe('LOD Threshold', { tag: ['@screenshot', '@canvas'] }, () => {
         comfyPage.page.evaluate(() => {
           const canvas = window.app!.canvas
           return { lowQuality: canvas.low_quality, scale: canvas.ds.scale }
-        })
+        }),
       )
       .toMatchObject({ lowQuality: false })
 
@@ -49,7 +49,7 @@ test.describe('LOD Threshold', { tag: ['@screenshot', '@canvas'] }, () => {
         comfyPage.page.evaluate(() => {
           const canvas = window.app!.canvas
           return { lowQuality: canvas.low_quality, scale: canvas.ds.scale }
-        })
+        }),
       )
       .toMatchObject({ lowQuality: true })
 
@@ -65,7 +65,7 @@ test.describe('LOD Threshold', { tag: ['@screenshot', '@canvas'] }, () => {
         comfyPage.page.evaluate(() => {
           const canvas = window.app!.canvas
           return { lowQuality: canvas.low_quality, scale: canvas.ds.scale }
-        })
+        }),
       )
       .toMatchObject({ lowQuality: false })
 
@@ -75,18 +75,18 @@ test.describe('LOD Threshold', { tag: ['@screenshot', '@canvas'] }, () => {
   })
 
   test('Should update threshold when font size setting changes', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('default')
 
     await comfyPage.settings.setSetting(
       'LiteGraph.Canvas.MinFontSizeForLOD',
-      14
+      14,
     )
 
     await expect
       .poll(() =>
-        comfyPage.page.evaluate(() => window.app!.canvas.min_font_size_for_lod)
+        comfyPage.page.evaluate(() => window.app!.canvas.min_font_size_for_lod),
       )
       .toBe(14)
 
@@ -107,7 +107,7 @@ test.describe('LOD Threshold', { tag: ['@screenshot', '@canvas'] }, () => {
   })
 
   test('Should disable LOD when font size is set to 0', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('default')
 
@@ -118,7 +118,7 @@ test.describe('LOD Threshold', { tag: ['@screenshot', '@canvas'] }, () => {
 
     await expect
       .poll(() =>
-        comfyPage.page.evaluate(() => window.app!.canvas.min_font_size_for_lod)
+        comfyPage.page.evaluate(() => window.app!.canvas.min_font_size_for_lod),
       )
       .toBe(0)
 
@@ -147,24 +147,24 @@ test.describe('LOD Threshold', { tag: ['@screenshot', '@canvas'] }, () => {
 
       await expect
         .poll(() =>
-          comfyPage.page.evaluate(() => window.app!.canvas.low_quality)
+          comfyPage.page.evaluate(() => window.app!.canvas.low_quality),
         )
         .toBe(true)
 
       const region = await screenshotRegion(
         comfyPage.page,
-        await comfyPage.nodeOps.getAllNodeRefs()
+        await comfyPage.nodeOps.getAllNodeRefs(),
       )
       await region.expectScreenshot('lod-comparison-low-quality.png')
 
       await comfyPage.settings.setSetting(
         'LiteGraph.Canvas.MinFontSizeForLOD',
-        0
+        0,
       )
 
       await expect
         .poll(() =>
-          comfyPage.page.evaluate(() => window.app!.canvas.low_quality)
+          comfyPage.page.evaluate(() => window.app!.canvas.low_quality),
         )
         .toBe(false)
 
@@ -173,6 +173,6 @@ test.describe('LOD Threshold', { tag: ['@screenshot', '@canvas'] }, () => {
       await expect
         .poll(() => comfyPage.page.evaluate(() => window.app!.canvas.ds.scale))
         .toBeCloseTo(targetZoom, 2)
-    }
+    },
   )
 })

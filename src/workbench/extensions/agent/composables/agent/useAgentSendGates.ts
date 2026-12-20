@@ -3,7 +3,7 @@ import type {
   AgentCoachDropReason,
   AgentCoachReleaseReason,
   AgentComposerDropReason,
-  AgentConsentDropReason
+  AgentConsentDropReason,
 } from '@comfyorg/telemetry/types'
 
 import { agentClientSessionId } from '@/workbench/extensions/agent/agentClientSession'
@@ -28,7 +28,7 @@ interface Hold {
 
 export function useAgentSendGates(
   threadId: () => string | null,
-  onHeldGateChange?: (gate: HeldGate | null) => void
+  onHeldGateChange?: (gate: HeldGate | null) => void,
 ) {
   const holds = new Set<Hold>()
 
@@ -41,7 +41,7 @@ export function useAgentSendGates(
       gate,
       clientMessageId,
       threadId: threadId(),
-      since: performance.now()
+      since: performance.now(),
     }
     holds.add(held)
     syncHeldGate()
@@ -52,7 +52,7 @@ export function useAgentSendGates(
       client_message_id: clientMessageId,
       held_ms: null,
       thread_id: held.threadId,
-      client_session_id: agentClientSessionId()
+      client_session_id: agentClientSessionId(),
     })
   }
 
@@ -67,7 +67,7 @@ export function useAgentSendGates(
         client_message_id: held.clientMessageId,
         held_ms: Math.round(performance.now() - held.since),
         thread_id: held.threadId,
-        client_session_id: agentClientSessionId()
+        client_session_id: agentClientSessionId(),
       })
     }
   }
@@ -80,7 +80,7 @@ export function useAgentSendGates(
       client_message_id: null,
       held_ms: null,
       thread_id: threadId(),
-      client_session_id: agentClientSessionId()
+      client_session_id: agentClientSessionId(),
     })
   }
 

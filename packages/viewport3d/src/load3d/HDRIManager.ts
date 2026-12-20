@@ -49,7 +49,7 @@ export class HDRIManager {
     scene: THREE.Scene,
     renderer: THREE.WebGLRenderer,
     viewState: RendererViewState,
-    eventManager: EventManagerInterface
+    eventManager: EventManagerInterface,
   ) {
     this.scene = scene
     this.viewState = viewState
@@ -121,7 +121,7 @@ export class HDRIManager {
     this.viewState.toneMappingExposure = 1.0
     this.eventManager.emitEvent('hdriChange', {
       enabled: this._isEnabled,
-      showAsBackground: this._showAsBackground
+      showAsBackground: this._showAsBackground,
     })
   }
 
@@ -134,7 +134,7 @@ export class HDRIManager {
     this.viewState.toneMappingExposure = 1.0
     this.eventManager.emitEvent('hdriChange', {
       enabled: false,
-      showAsBackground: this._showAsBackground
+      showAsBackground: this._showAsBackground,
     })
   }
 

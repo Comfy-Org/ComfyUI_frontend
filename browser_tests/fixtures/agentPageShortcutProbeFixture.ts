@@ -23,14 +23,14 @@ export class PageShortcutProbe {
         const chord = [
           event.ctrlKey && 'Control',
           event.shiftKey && 'Shift',
-          'Enter'
+          'Enter',
         ]
           .filter(Boolean)
           .join('+')
         const onCanvas =
           event.target instanceof Element && event.target.id === 'graph-canvas'
         state.entersAtPage.push(
-          `${chord} ${onCanvas ? 'on canvas' : 'elsewhere'}`
+          `${chord} ${onCanvas ? 'on canvas' : 'elsewhere'}`,
         )
       })
       window.app!.api.addEventListener('promptQueueing', () => {
@@ -41,13 +41,13 @@ export class PageShortcutProbe {
 
   entersAtPage(): Promise<string[]> {
     return this.page.evaluate(
-      () => (window as unknown as ProbeWindow).pageShortcutProbe.entersAtPage
+      () => (window as unknown as ProbeWindow).pageShortcutProbe.entersAtPage,
     )
   }
 
   runRequests(): Promise<number> {
     return this.page.evaluate(
-      () => (window as unknown as ProbeWindow).pageShortcutProbe.runRequests
+      () => (window as unknown as ProbeWindow).pageShortcutProbe.runRequests,
     )
   }
 
@@ -63,5 +63,5 @@ export const agentPageShortcutProbeFixture = base.extend<{
 }>({
   pageShortcuts: async ({ page }, use) => {
     await use(new PageShortcutProbe(page))
-  }
+  },
 })

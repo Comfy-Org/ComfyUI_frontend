@@ -28,7 +28,7 @@
               $t(
                 'workspacePanel.inviteMemberDialog.invitedMessage',
                 { emails: invitedEmails.join(', ') },
-                invitedEmails.length
+                invitedEmails.length,
               )
             }}
           </p>
@@ -84,7 +84,7 @@ const {
   previewData = null,
   teamPlan = null,
   billingCycle = 'monthly',
-  promoApplied = null
+  promoApplied = null,
 } = defineProps<{
   tierKey?: Exclude<TierKey, 'free' | 'founder'> | null
   previewData?: PreviewSubscribeResponse | null
@@ -108,7 +108,7 @@ const { maxSeats, occupiedSeats } = useBillingContext()
 const inviteFormMaxSeats = computed(() => maxSeats.value)
 const inviteFormOccupiedSeats = computed(() => occupiedSeats.value)
 const showInviteBlock = computed(
-  () => maxSeats.value === 0 || (maxSeats.value ?? 0) > 1
+  () => maxSeats.value === 0 || (maxSeats.value ?? 0) > 1,
 )
 
 const invitedEmails = ref<string[]>([])
@@ -119,7 +119,7 @@ const canSendInvites = computed(
   () =>
     maxSeats.value !== null &&
     occupiedSeats.value !== null &&
-    (inviteForm.value?.canSubmit ?? false)
+    (inviteForm.value?.canSubmit ?? false),
 )
 const isSendingInvites = computed(() => inviteForm.value?.loading ?? false)
 

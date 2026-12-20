@@ -1,12 +1,12 @@
 import {
   isWorkspaceId,
-  readWorkspaceLink
+  readWorkspaceLink,
 } from '@comfyorg/account-core/workspaceLink'
 
 import {
   OPEN_CLOUD_PARAM,
   OPEN_CLOUD_SWITCH_STARTED,
-  OPEN_CLOUD_SWITCH_TARGET_PARAM
+  OPEN_CLOUD_SWITCH_TARGET_PARAM,
 } from './workspaceConstants'
 
 import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
@@ -18,8 +18,16 @@ export class OpenCloudSsoChoiceRequired extends NoWorkspaceAccessError {
   }
 }
 
+function querySearchParams(pathOrUrl: string): URLSearchParams {
+  const [beforeHash] = pathOrUrl.split('#', 1)
+  const queryStart = beforeHash.indexOf('?')
+  return new URLSearchParams(
+    queryStart === -1 ? '' : beforeHash.slice(queryStart),
+  )
+}
+
 export function readOpenCloudLaunch(path: string) {
-  const { searchParams } = new URL(path, globalThis.location.href)
+  const searchParams = querySearchParams(path)
   const [phase, ...repeated] = searchParams.getAll(OPEN_CLOUD_PARAM)
   if (repeated.length || (phase !== '1' && phase !== OPEN_CLOUD_SWITCH_STARTED))
     return null

@@ -10,7 +10,7 @@ import {
   bootAgentApp,
   loadIntoBootWorkflow,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { subscribeAgentWorkflow } from '@e2e/fixtures/utils/subscribeAgentWorkflow'
@@ -34,12 +34,12 @@ const nodeDef: ComfyNodeDef = {
   input: {
     required: {
       sampler: [[], { forceInput: true }],
-      steps: ['INT', { default: 20, min: 1, max: 100 }]
-    }
+      steps: ['INT', { default: 20, min: 1, max: 100 }],
+    },
   },
   output: [],
   output_is_list: [],
-  output_name: []
+  output_name: [],
 }
 
 const savedWorkflow: WorkflowJSON = {
@@ -55,14 +55,14 @@ const savedWorkflow: WorkflowJSON = {
       inputs: [{ name: 'sampler', type: [], link: null }],
       outputs: [],
       properties: {},
-      widgets_values: [37]
-    }
+      widgets_values: [37],
+    },
   ],
   links: [],
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 test(
@@ -81,10 +81,10 @@ test(
         await mockAgentTurnApi(page, {
           workflow_id: WORKFLOW_ID,
           thread_id: '24862000-0000-4000-8000-000000000002',
-          message_id: '24862000-0000-4000-8000-000000000003'
+          message_id: '24862000-0000-4000-8000-000000000003',
         })
         await mockWorkflowPersistence(page, WORKFLOW_ID)
-      }
+      },
     })
     await loadIntoBootWorkflow(page, BLANK_WORKFLOW)
 
@@ -95,20 +95,20 @@ test(
       agentPanel,
       socket,
       workflowId: WORKFLOW_ID,
-      prompt: 'Open my saved sampler workflow.'
+      prompt: 'Open my saved sampler workflow.',
     })
     const host = new HostDoc(WORKFLOW_ID, savedWorkflow, {
-      types: { [NODE_TYPE]: { widget_order: ['steps'] } }
+      types: { [NODE_TYPE]: { widget_order: ['steps'] } },
     })
     for (const frame of host.initialSync()) socket.send(JSON.stringify(frame))
 
     const node = new VueNodeHelpers(page).getNodeLocator(String(NODE_ID))
     await expect(
-      node.getByText(nodeDef.display_name, { exact: true })
+      node.getByText(nodeDef.display_name, { exact: true }),
     ).toBeVisible()
     await expect(node.getByText('sampler', { exact: true })).toBeVisible()
     await expect(node.getByRole('spinbutton', { name: 'steps' })).toHaveValue(
-      '37'
+      '37',
     )
-  }
+  },
 )

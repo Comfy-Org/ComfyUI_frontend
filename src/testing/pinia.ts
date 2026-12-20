@@ -2,7 +2,7 @@ import {
   createPinia,
   disposePinia,
   getActivePinia,
-  setActivePinia
+  setActivePinia,
 } from 'pinia'
 import type { Pinia } from 'pinia'
 import { test as base } from 'vitest'
@@ -14,7 +14,7 @@ export function createDisposablePinia() {
     [Symbol.dispose]() {
       disposePinia(pinia)
       if (getActivePinia() === pinia) setActivePinia(undefined)
-    }
+    },
   }
 }
 
@@ -23,5 +23,5 @@ export const test = base.extend<{ pinia: Pinia }>({
   pinia: async ({}, use) => {
     using owner = createDisposablePinia()
     await use(owner.pinia)
-  }
+  },
 })

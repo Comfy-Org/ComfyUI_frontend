@@ -13,7 +13,7 @@ export function usePlanEnded() {
     () =>
       subscriptionStatus.value === 'ended' ||
       (subscriptionStatus.value === 'canceled' &&
-        !canAccessSubscriptionFeatures.value)
+        !canAccessSubscriptionFeatures.value),
   )
   const isPlanEnded = computed(() => {
     if (!isPlanTerminal.value) return false
@@ -26,7 +26,7 @@ export function usePlanEnded() {
     return tier == null ? true : isSalesManagedTier(tier)
   })
   const isEnterprisePlan = computed(
-    () => subscription.value?.tier === 'ENTERPRISE'
+    () => subscription.value?.tier === 'ENTERPRISE',
   )
 
   return { isPlanEnded, isPlanTerminal, isSalesManagedPlan, isEnterprisePlan }

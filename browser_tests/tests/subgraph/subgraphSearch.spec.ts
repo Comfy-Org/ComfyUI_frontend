@@ -13,13 +13,13 @@ async function createSubgraphAndNavigateInto(comfyPage: ComfyPage) {
 async function exitSubgraphAndPublish(
   comfyPage: ComfyPage,
   subgraphNode: Awaited<ReturnType<typeof createSubgraphAndNavigateInto>>,
-  blueprintName: string
+  blueprintName: string,
 ) {
   await comfyPage.keyboard.press('Escape')
 
   await subgraphNode.click('title')
   await comfyPage.command.executeCommand('Comfy.PublishSubgraph', {
-    name: blueprintName
+    name: blueprintName,
   })
 
   await expect(comfyPage.toast.visibleToasts).toHaveCount(1)
@@ -33,7 +33,7 @@ test.describe('Subgraph Search Aliases', { tag: ['@subgraph'] }, () => {
     await createSubgraphAndNavigateInto(comfyPage)
 
     await comfyPage.command.executeCommand('Comfy.Subgraph.SetDescription', {
-      description: 'This is a test description'
+      description: 'This is a test description',
     })
     await expect
       .poll(() =>
@@ -42,29 +42,29 @@ test.describe('Subgraph Search Aliases', { tag: ['@subgraph'] }, () => {
           if (!subgraph) return undefined
           return (subgraph.extra as Record<string, unknown>)
             .BlueprintDescription
-        })
+        }),
       )
       .toBe('This is a test description')
   })
 
   test('Published search aliases remain searchable after reload', async ({
     comfyPage,
-    publishedBlueprint
+    publishedBlueprint,
   }) => {
     const subgraphNode = await createSubgraphAndNavigateInto(comfyPage)
     await comfyPage.command.executeCommand('Comfy.Subgraph.SetSearchAliases', {
-      aliases: 'dragon, fire breather'
+      aliases: 'dragon, fire breather',
     })
     await exitSubgraphAndPublish(
       comfyPage,
       subgraphNode,
-      publishedBlueprint.name
+      publishedBlueprint.name,
     )
 
     await publishedBlueprint.holdLoads()
     await comfyPage.page.reload()
     await comfyPage.page.waitForFunction(
-      () => window.app && window.app.extensionManager
+      () => window.app && window.app.extensionManager,
     )
     await comfyPage.nextFrame()
     await publishedBlueprint.loadHeld
@@ -73,7 +73,7 @@ test.describe('Subgraph Search Aliases', { tag: ['@subgraph'] }, () => {
       await comfyPage.command.executeCommand('Workspace.SearchBox.Toggle')
       await comfyPage.searchBox.input.fill('KSampler')
       await expect(
-        comfyPage.searchBox.findResult('KSampler').first()
+        comfyPage.searchBox.findResult('KSampler').first(),
       ).toBeVisible()
       await comfyPage.searchBox.input.fill('dragon')
       await expect(comfyPage.searchBox.resultOptions).toHaveCount(0)
@@ -82,7 +82,7 @@ test.describe('Subgraph Search Aliases', { tag: ['@subgraph'] }, () => {
     publishedBlueprint.releaseLoads()
 
     await expect(
-      comfyPage.searchBox.findResult(publishedBlueprint.name)
+      comfyPage.searchBox.findResult(publishedBlueprint.name),
     ).toBeVisible()
   })
 })

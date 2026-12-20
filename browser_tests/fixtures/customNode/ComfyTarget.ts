@@ -4,13 +4,13 @@ import type { ObjectInfo } from '@e2e/fixtures/customNode/objectInfoValidator'
 import type { RawPromptEvent } from '@e2e/fixtures/customNode/promptEventScope'
 import {
   eventsForPrompt,
-  toPromptEvent
+  toPromptEvent,
 } from '@e2e/fixtures/customNode/promptEventScope'
 import type { PromptCapture } from '@e2e/fixtures/customNode/promptSubmission'
 import {
   capturePromptResponse,
   describePromptRejection,
-  serverSideFault
+  serverSideFault,
 } from '@e2e/fixtures/customNode/promptSubmission'
 import type { RunResult } from '@e2e/fixtures/customNode/runResult'
 import { classifyRun } from '@e2e/fixtures/customNode/runResult'
@@ -21,7 +21,7 @@ export { isServerSideFault } from '@e2e/fixtures/customNode/promptSubmission'
 const TERMINAL = [
   'execution_success',
   'execution_error',
-  'execution_interrupted'
+  'execution_interrupted',
 ]
 
 export class LocalDesktopTarget {
@@ -49,7 +49,7 @@ export class LocalDesktopTarget {
       graphNodeIds?: string[]
       proofOutputNodeByExpectedNode?: Record<string, string>
       timeoutMs: number
-    }
+    },
   ): Promise<RunResult> {
     await page.evaluate(
       (types) => {
@@ -68,9 +68,9 @@ export class LocalDesktopTarget {
               sink.__cnEvents.push(
                 detail !== null && typeof detail === 'object'
                   ? { type, ...(detail as Record<string, unknown>) }
-                  : { type, node: (detail as string | undefined) ?? null }
+                  : { type, node: (detail as string | undefined) ?? null },
               )
-            }
+            },
           )
       },
       [
@@ -78,8 +78,8 @@ export class LocalDesktopTarget {
         ...TERMINAL,
         'executing',
         'execution_cached',
-        'executed'
-      ]
+        'executed',
+      ],
     )
 
     let capture: PromptCapture = { sequence: 0 }
@@ -90,9 +90,9 @@ export class LocalDesktopTarget {
           sequence,
           status,
           body,
-          promptId
+          promptId,
         })
-      }
+      },
     )
 
     const queued = await page.evaluate(async () => {
@@ -103,7 +103,7 @@ export class LocalDesktopTarget {
       }
     })
     const refused = (
-      result: unknown
+      result: unknown,
     ): result is false | { __cnThrew: string } =>
       result === false ||
       (typeof result === 'object' && result !== null && '__cnThrew' in result)
@@ -118,7 +118,7 @@ export class LocalDesktopTarget {
         outputsByNode: {},
         clientError:
           (typeof queued === 'object' ? queued.__cnThrew : undefined) ??
-          (capture.rejection && describePromptRejection(capture.rejection))
+          (capture.rejection && describePromptRejection(capture.rejection)),
       }
     }
 
@@ -140,13 +140,13 @@ export class LocalDesktopTarget {
         outcome: 'VALIDATION_FAIL',
         executedNodes: [],
         outputsByNode: {},
-        clientError: describePromptRejection(capture.rejection)
+        clientError: describePromptRejection(capture.rejection),
       }
     }
     if (capture.promptId === undefined) {
       stopCapture()
       throw new Error(
-        'failed to capture the /prompt response id; backend events cannot be attributed safely'
+        'failed to capture the /prompt response id; backend events cannot be attributed safely',
       )
     }
     const promptId = capture.promptId
@@ -167,11 +167,11 @@ export class LocalDesktopTarget {
           return events.some(
             (event) =>
               terminal.includes(event.type) &&
-              event.prompt_id === activePromptId
+              event.prompt_id === activePromptId,
           )
         },
         [TERMINAL, promptId] as const,
-        { timeout: opts.timeoutMs }
+        { timeout: opts.timeoutMs },
       )
       .catch((error: unknown) => {
         if (error instanceof Error && error.name === 'TimeoutError') return
@@ -183,7 +183,7 @@ export class LocalDesktopTarget {
     const captured = await page.evaluate(
       () =>
         (window as unknown as { __cnEvents?: RawPromptEvent[] }).__cnEvents ??
-        []
+        [],
     )
     const raw = eventsForPrompt(captured, promptId)
     const timedOut = !raw.some((event) => TERMINAL.includes(event.type))
@@ -192,7 +192,7 @@ export class LocalDesktopTarget {
       expectedNodeIds: opts.expectedNodeIds,
       proofOutputNodeByExpectedNode: opts.proofOutputNodeByExpectedNode,
       graphNodeIds: opts.graphNodeIds,
-      timedOut
+      timedOut,
     })
   }
 }

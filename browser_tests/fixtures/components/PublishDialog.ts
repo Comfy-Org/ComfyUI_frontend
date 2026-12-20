@@ -7,6 +7,8 @@ export class PublishDialog extends BaseDialog {
   readonly nav: Locator
   readonly footer: Locator
   readonly savePrompt: Locator
+  readonly saveNameInput: Locator
+  readonly saveButton: Locator
   readonly describeStep: Locator
   readonly finishStep: Locator
   readonly profilePrompt: Locator
@@ -23,6 +25,12 @@ export class PublishDialog extends BaseDialog {
     this.nav = this.root.getByTestId(TestIds.publish.nav)
     this.footer = this.root.getByTestId(TestIds.publish.footer)
     this.savePrompt = this.root.getByTestId(TestIds.publish.savePrompt)
+    this.saveNameInput = this.savePrompt.getByRole('textbox', {
+      name: 'Workflow name',
+    })
+    this.saveButton = this.savePrompt.getByRole('button', {
+      name: 'Save workflow',
+    })
     this.describeStep = this.root.getByTestId(TestIds.publish.describeStep)
     this.finishStep = this.root.getByTestId(TestIds.publish.finishStep)
     this.profilePrompt = this.root.getByTestId(TestIds.publish.profilePrompt)
@@ -33,7 +41,7 @@ export class PublishDialog extends BaseDialog {
     this.backButton = this.footer.getByRole('button', { name: 'Back' })
     this.nextButton = this.footer.getByRole('button', { name: 'Next' })
     this.publishButton = this.footer.getByRole('button', {
-      name: 'Publish to Comfy Workflows'
+      name: 'Publish to Comfy Workflows',
     })
   }
 

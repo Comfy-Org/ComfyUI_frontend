@@ -4,19 +4,19 @@ import type { MaybeRefOrGetter, Ref } from 'vue'
 import {
   DEFAULT_PAGE_SIZE,
   PACK_SEARCHABLE_ATTRIBUTES,
-  USER_SEARCH_ANALYTICS_TAG
+  USER_SEARCH_ANALYTICS_TAG,
 } from '@/constants/searchConstants'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useRegistrySearchGateway } from '@/services/gateway/registrySearchGateway'
 import type {
   SearchAttribute,
-  SearchNodePacksParams
+  SearchNodePacksParams,
 } from '@/types/algoliaTypes'
 import type { components } from '@/types/comfyRegistryTypes'
 import type {
   QuerySuggestion,
   SearchMode,
-  SearchPacksResult
+  SearchPacksResult,
 } from '@/types/searchServiceTypes'
 import { usePreemptableQueue } from '@/utils/pagedList'
 import type { PagedList } from '@/utils/pagedList'
@@ -61,7 +61,7 @@ export function useRegistrySearch(inputs: {
     searchMode === 'nodes' ? ['comfy_nodes'] : [...PACK_SEARCHABLE_ATTRIBUTES]
 
   function analyticsParams(
-    query: string
+    query: string,
   ): Pick<SearchNodePacksParams, 'analyticsTags'> {
     const isTypedSearch =
       pageNumber === 0 &&
@@ -79,7 +79,7 @@ export function useRegistrySearch(inputs: {
       errorType: 'error_searching_registry_packs',
       surface: 'platform',
       level: 'warning',
-      tags: { outcome: 'degraded' }
+      tags: { outcome: 'degraded' },
     })
   }
 
@@ -90,7 +90,7 @@ export function useRegistrySearch(inputs: {
       firstPage.value = {
         status: 'loaded',
         query,
-        rawResultsEmpty: result.rawResultsEmpty ?? nodePacks.length === 0
+        rawResultsEmpty: result.rawResultsEmpty ?? nodePacks.length === 0,
       }
     }
     items.value.push(...nodePacks)
@@ -117,9 +117,9 @@ export function useRegistrySearch(inputs: {
       pageSize: DEFAULT_PAGE_SIZE,
       pageNumber,
       restrictSearchableAttributes: searchableAttributes(
-        toValue(inputs.searchMode)
+        toValue(inputs.searchMode),
       ),
-      ...analyticsParams(query)
+      ...analyticsParams(query),
     })
     if (outcome.ok) failureReportedSinceSuccess = false
     if (isDisposed || requestGeneration !== generation) return 'stale'
@@ -172,8 +172,8 @@ export function useRegistrySearch(inputs: {
     [searchedQuery, () => toValue(inputs.searchMode)],
     () => void reload(),
     {
-      immediate: true
-    }
+      immediate: true,
+    },
   )
 
   return {
@@ -186,6 +186,6 @@ export function useRegistrySearch(inputs: {
     suggestions,
     firstPage,
     isNextPageFailed,
-    retryNextPage
+    retryNextPage,
   }
 }

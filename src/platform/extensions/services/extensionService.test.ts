@@ -5,7 +5,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import type { WatchHandle } from 'vue'
 
@@ -44,18 +44,18 @@ it('keeps a core shortcut and registers the rest of a late extension without an 
     commands: [{ id: 'Test.Pack.Run', function: run }],
     keybindings: [
       { commandId: 'Test.Pack.Run', combo: { key: 'b', ctrl: true } },
-      { commandId: 'Test.Pack.Run', combo: { key: '8', ctrl: true } }
-    ]
+      { commandId: 'Test.Pack.Run', combo: { key: '8', ctrl: true } },
+    ],
   })
 
   expect(useToast().toasts).toEqual([])
   expect(
     useKeybindingStore().getKeybindingByCommandId(
-      'Comfy.Canvas.ToggleSelectedNodes.Bypass'
-    )?.combo.key
+      'Comfy.Canvas.ToggleSelectedNodes.Bypass',
+    )?.combo.key,
   ).toBe('b')
   await shortcuts.keybindHandler(
-    new KeyboardEvent('keydown', { key: '8', ctrlKey: true })
+    new KeyboardEvent('keydown', { key: '8', ctrlKey: true }),
   )
   expect(run).toHaveBeenCalledOnce()
 })
@@ -71,14 +71,14 @@ describe('extension setting initialization', () => {
       register: (setting: ValidationSetting) =>
         useExtensionService().registerExtension({
           name: 'test.settings',
-          settings: [setting]
-        })
+          settings: [setting],
+        }),
     },
     {
       api: 'legacy',
       register: (setting: ValidationSetting) =>
-        new ComfySettingsDialog().addSetting(setting)
-    }
+        new ComfySettingsDialog().addSetting(setting),
+    },
   ])(
     'defers $api callbacks until the editor is ready',
     async ({ register }) => {
@@ -91,7 +91,7 @@ describe('extension setting initialization', () => {
         name: 'Validate workflows',
         type: 'boolean',
         defaultValue: false,
-        onChange
+        onChange,
       })
 
       expect(store.get('Comfy.Validation.Workflows')).toBe(false)
@@ -100,7 +100,7 @@ describe('extension setting initialization', () => {
       await store.activateExtensionSettingCallbacks()
 
       expect(onChange).toHaveBeenCalledExactlyOnceWith(false, undefined)
-    }
+    },
   )
 })
 
@@ -122,7 +122,7 @@ describe('invokeExtensionsAsync', () => {
     register(
       { name: 'a', [HOOK]: () => void calls.push('a') },
       { name: 'none' },
-      { name: 'b', [HOOK]: () => void calls.push('b') }
+      { name: 'b', [HOOK]: () => void calls.push('b') },
     )
 
     await invoke()
@@ -135,7 +135,7 @@ describe('invokeExtensionsAsync', () => {
     register(
       { name: 'sync', [HOOK]: () => void calls.push('sync') },
       { name: 'async', [HOOK]: async () => void calls.push('async') },
-      { name: 'sync2', [HOOK]: () => void calls.push('sync2') }
+      { name: 'sync2', [HOOK]: () => void calls.push('sync2') },
     )
 
     void invoke()
@@ -153,9 +153,9 @@ describe('invokeExtensionsAsync', () => {
           events.push('slow:start')
           await new Promise<void>((resolve) => (releaseFirst = resolve))
           events.push('slow:end')
-        }
+        },
       },
-      { name: 'fast', [HOOK]: () => void events.push('fast:start') }
+      { name: 'fast', [HOOK]: () => void events.push('fast:start') },
     )
 
     const done = invoke()
@@ -172,7 +172,7 @@ describe('invokeExtensionsAsync', () => {
       { name: 'sync', [HOOK]: () => widgets },
       { name: 'a', [HOOK]: async () => 'a-result' },
       { name: 'none-last' },
-      { name: 'b', [HOOK]: () => Promise.resolve('b-result') }
+      { name: 'b', [HOOK]: () => Promise.resolve('b-result') },
     )
 
     const results = await invoke()
@@ -187,7 +187,7 @@ describe('invokeExtensionsAsync', () => {
       { name: 'false', [HOOK]: () => false },
       { name: 'empty', [HOOK]: () => '' },
       { name: 'null', [HOOK]: () => null },
-      { name: 'async-zero', [HOOK]: async () => 0 }
+      { name: 'async-zero', [HOOK]: async () => 0 },
     )
 
     expect(await invoke()).toEqual([0, false, '', null, 0])
@@ -203,8 +203,8 @@ describe('invokeExtensionsAsync', () => {
             order.push('thenable')
             resolve('done')
           }, 0)
-        }
-      })
+        },
+      }),
     })
 
     const results = await invoke()
@@ -253,7 +253,7 @@ describe('invokeExtensionsAsync', () => {
     await useExtensionService().invokeExtensionsAsync(
       'afterConfigureGraph',
       [],
-      context
+      context,
     )
 
     const [missingNodeTypes, app, received] = hook.mock.calls[0]
@@ -267,12 +267,12 @@ describe('invokeExtensionsAsync', () => {
   const nestedEntrypoints = [
     {
       entrypoint: 'loadGraphData',
-      call: (app: HookApp) => app.loadGraphData()
+      call: (app: HookApp) => app.loadGraphData(),
     },
     {
       entrypoint: 'loadApiJson',
-      call: (app: HookApp) => app.loadApiJson({}, 'nested.json')
-    }
+      call: (app: HookApp) => app.loadApiJson({}, 'nested.json'),
+    },
   ]
 
   it.for(nestedEntrypoints)(
@@ -284,13 +284,13 @@ describe('invokeExtensionsAsync', () => {
         beforeLoadGraph: async (app: HookApp) => {
           nested = call(app)
           await nested
-        }
+        },
       })
 
       await useExtensionService().invokeExtensionsAsync('beforeLoadGraph')
 
       await expect(nested).resolves.toBe(false)
-    }
+    },
   )
 
   it.for(nestedEntrypoints)(
@@ -303,19 +303,19 @@ describe('invokeExtensionsAsync', () => {
           await Promise.resolve()
           nested = call(app)
           await nested
-        }
+        },
       })
 
       await useExtensionService().invokeExtensionsAsync('beforeLoadGraph')
 
       await expect(nested).resolves.toBe(false)
-    }
+    },
   )
 
   it.for([
     {
       variant: 'directly',
-      wrap: (handleFile: HookApp['handleFile']) => handleFile
+      wrap: (handleFile: HookApp['handleFile']) => handleFile,
     },
     {
       variant: 'through an async forwarding wrapper',
@@ -324,24 +324,24 @@ describe('invokeExtensionsAsync', () => {
         async (...args: Parameters<HookApp['handleFile']>) => {
           await Promise.resolve()
           return handleFile(...args)
-        }
-    }
+        },
+    },
   ])(
     'marks a graph-bearing file started $variant through the hook app as hook-originated',
     async ({ wrap }) => {
       const file = new File(
         [JSON.stringify({ version: 0.4, nodes: [], links: [] })],
         'nested.json',
-        { type: 'application/json' }
+        { type: 'application/json' },
       )
       const app = useApp()
       const handleFile = vi.fn(
         async (
           _handled: File,
           _openSource?: unknown,
-          options?: unknown
+          options?: unknown,
         ): Promise<false | undefined> =>
-          isGraphLoadHookOrigin(options) ? false : void 0
+          isGraphLoadHookOrigin(options) ? false : void 0,
       )
       vi.spyOn(app, 'handleFile').mockImplementation(wrap(handleFile))
       let nested: Promise<unknown> | undefined
@@ -351,14 +351,14 @@ describe('invokeExtensionsAsync', () => {
           await Promise.resolve()
           nested = hookApp.handleFile(file)
           await nested
-        }
+        },
       })
 
       await useExtensionService().invokeExtensionsAsync('beforeLoadGraph')
 
       await expect(nested).resolves.toBe(false)
       expect(handleFile.mock.calls[0][0]).toBe(file)
-    }
+    },
   )
 
   it('keeps the options a hook passed to handleFile', async () => {
@@ -371,8 +371,8 @@ describe('invokeExtensionsAsync', () => {
       beforeLoadGraph: (hookApp: HookApp) =>
         hookApp.handleFile(file, 'file_drop', {
           deferWarnings: true,
-          onNodeCreated
-        })
+          onNodeCreated,
+        }),
     })
 
     await useExtensionService().invokeExtensionsAsync('beforeLoadGraph')
@@ -380,13 +380,13 @@ describe('invokeExtensionsAsync', () => {
     expect(handleFile.mock.calls[0][1]).toBe('file_drop')
     expect(handleFile.mock.calls[0][2]).toMatchObject({
       deferWarnings: true,
-      onNodeCreated
+      onNodeCreated,
     })
   })
 
   it.for([
     { variant: 'a distinct file', shared: false },
-    { variant: 'the same file object', shared: true }
+    { variant: 'the same file object', shared: true },
   ])(
     'gives each overlapping call its own origin for $variant',
     async ({ shared }) => {
@@ -408,11 +408,11 @@ describe('invokeExtensionsAsync', () => {
         async (file: File, _openSource?: unknown, options?: unknown) => {
           await heldForwarding
           entry('hook', file, options)
-        }
+        },
       )
       register({
         name: 'awaiting-extension',
-        beforeLoadGraph: (hookApp: HookApp) => hookApp.handleFile(hookFile)
+        beforeLoadGraph: (hookApp: HookApp) => hookApp.handleFile(hookFile),
       })
 
       const dispatch =
@@ -423,7 +423,7 @@ describe('invokeExtensionsAsync', () => {
       await dispatch
 
       expect(origins).toEqual({ independent: false, hook: true })
-    }
+    },
   )
 
   it('lets a retained hook app load once the hook dispatch has finished', async () => {
@@ -435,7 +435,7 @@ describe('invokeExtensionsAsync', () => {
       name: 'retaining-extension',
       afterLoadGraph: (app: HookApp) => {
         retained = app
-      }
+      },
     })
     await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
     const file = new File([], 'later.png')
@@ -458,7 +458,7 @@ describe('invokeExtensionsAsync', () => {
           await retained.apply(this, args)
           return false
         }
-      }
+      },
     })
 
     await useExtensionService().invokeExtensionsAsync('beforeLoadGraph')
@@ -471,7 +471,7 @@ describe('invokeExtensionsAsync', () => {
     const after = vi.fn()
     register(
       { name: 'not-fn', [HOOK]: 'nope' },
-      { name: 'after', [HOOK]: after }
+      { name: 'after', [HOOK]: after },
     )
 
     await invoke()
@@ -489,9 +489,9 @@ describe('invokeExtensionsAsync', () => {
         name: 'sync-throw',
         [HOOK]: () => {
           throw new Error('sync boom')
-        }
+        },
       },
-      { name: 'after', [HOOK]: after }
+      { name: 'after', [HOOK]: after },
     )
 
     await invoke()
@@ -500,7 +500,7 @@ describe('invokeExtensionsAsync', () => {
     expect(after).toHaveBeenCalledOnce()
     expect(console.error).toHaveBeenCalledOnce()
     expect(vi.mocked(console.error).mock.calls[0][0]).toBe(
-      `Error calling extension 'sync-throw' method '${HOOK}'`
+      `Error calling extension 'sync-throw' method '${HOOK}'`,
     )
   })
 
@@ -508,7 +508,7 @@ describe('invokeExtensionsAsync', () => {
     const after = vi.fn(async () => 'ok')
     register(
       { name: 'async-reject', [HOOK]: () => Promise.reject(new Error('nope')) },
-      { name: 'after', [HOOK]: after }
+      { name: 'after', [HOOK]: after },
     )
 
     const results = await invoke()
@@ -517,7 +517,7 @@ describe('invokeExtensionsAsync', () => {
     expect(results).toEqual([undefined, 'ok'])
     expect(console.error).toHaveBeenCalledOnce()
     expect(vi.mocked(console.error).mock.calls[0][0]).toBe(
-      `Error calling extension 'async-reject' method '${HOOK}'`
+      `Error calling extension 'async-reject' method '${HOOK}'`,
     )
   })
 
@@ -525,7 +525,7 @@ describe('invokeExtensionsAsync', () => {
     const then = vi.fn((resolve: (value: string) => void) => resolve('done'))
     register(
       { name: 'thenable', [HOOK]: () => ({ then }) },
-      { name: 'async-reject', [HOOK]: () => Promise.reject(new Error('nope')) }
+      { name: 'async-reject', [HOOK]: () => Promise.reject(new Error('nope')) },
     )
 
     const results = await invoke()
@@ -539,7 +539,7 @@ describe('invokeExtensionsAsync', () => {
     const callableThenable = Object.assign(() => {}, { then })
     register(
       { name: 'callable', [HOOK]: () => callableThenable },
-      { name: 'async-reject', [HOOK]: () => Promise.reject(new Error('nope')) }
+      { name: 'async-reject', [HOOK]: () => Promise.reject(new Error('nope')) },
     )
 
     const results = await invoke()
@@ -556,10 +556,10 @@ describe('invokeExtensionsAsync', () => {
         [HOOK]: () =>
           new Promise<void>((resolve) => {
             release = resolve
-          })
+          }),
       },
       { name: 'first-reject', [HOOK]: () => Promise.reject(new Error('one')) },
-      { name: 'second-reject', [HOOK]: () => Promise.reject(new Error('two')) }
+      { name: 'second-reject', [HOOK]: () => Promise.reject(new Error('two')) },
     )
 
     const results = invoke()
@@ -568,10 +568,10 @@ describe('invokeExtensionsAsync', () => {
 
     expect(await results).toEqual([undefined, undefined, undefined])
     expect(
-      vi.mocked(console.error).mock.calls.map(([message]) => message)
+      vi.mocked(console.error).mock.calls.map(([message]) => message),
     ).toEqual([
       `Error calling extension 'first-reject' method '${HOOK}'`,
-      `Error calling extension 'second-reject' method '${HOOK}'`
+      `Error calling extension 'second-reject' method '${HOOK}'`,
     ])
   })
 
@@ -580,20 +580,20 @@ describe('invokeExtensionsAsync', () => {
     Object.defineProperty(throwingThen, 'then', {
       get() {
         throw new Error('then getter')
-      }
+      },
     })
     register(
       { name: 'bad-then', [HOOK]: () => throwingThen },
-      { name: 'async-reject', [HOOK]: () => Promise.reject(new Error('nope')) }
+      { name: 'async-reject', [HOOK]: () => Promise.reject(new Error('nope')) },
     )
 
     await invoke()
 
     expect(
-      vi.mocked(console.error).mock.calls.map(([message]) => message)
+      vi.mocked(console.error).mock.calls.map(([message]) => message),
     ).toEqual([
       `Error calling extension 'bad-then' method '${HOOK}'`,
-      `Error calling extension 'async-reject' method '${HOOK}'`
+      `Error calling extension 'async-reject' method '${HOOK}'`,
     ])
   })
 
@@ -604,7 +604,7 @@ describe('invokeExtensionsAsync', () => {
       enumerable: true,
       get() {
         throw new Error('getter boom')
-      }
+      },
     })
     register(getterExt, { name: 'after', [HOOK]: after })
 
@@ -613,7 +613,7 @@ describe('invokeExtensionsAsync', () => {
     expect(after).toHaveBeenCalledOnce()
     expect(console.error).toHaveBeenCalledOnce()
     expect(vi.mocked(console.error).mock.calls[0][0]).toBe(
-      `Error calling extension 'getter' method '${HOOK}'`
+      `Error calling extension 'getter' method '${HOOK}'`,
     )
   })
 
@@ -625,8 +625,8 @@ describe('invokeExtensionsAsync', () => {
         get(target, key) {
           if (key === HOOK) throw new Error('get boom')
           return Reflect.get(target, key)
-        }
-      }
+        },
+      },
     )
     register(proxied, { name: 'after', [HOOK]: after })
 
@@ -644,9 +644,9 @@ describe('invokeExtensionsAsync', () => {
         name: 'installer',
         [HOOK]: () => {
           lateExt[HOOK] = late
-        }
+        },
       },
-      lateExt
+      lateExt,
     )
 
     await invoke()
@@ -659,7 +659,7 @@ describe('invokeExtensionsAsync', () => {
     register({
       name: 'registrar',
       [HOOK]: () =>
-        useExtensionStore().registerExtension({ name: 'added', [HOOK]: added })
+        useExtensionStore().registerExtension({ name: 'added', [HOOK]: added }),
     })
 
     await invoke()
@@ -689,11 +689,11 @@ describe('invokeExtensionsAsync', () => {
     it('sets the current extension while setup runs and clears it afterwards', async () => {
       const events: string[] = []
       vi.spyOn(legacyMenuCompat, 'setCurrentExtension').mockImplementation(
-        (name) => void events.push(`current:${name}`)
+        (name) => void events.push(`current:${name}`),
       )
       register(
         { name: 'a', setup: () => void events.push('setup:a') },
-        { name: 'none' }
+        { name: 'none' },
       )
 
       await useExtensionService().invokeExtensionsAsync('setup')
@@ -707,7 +707,7 @@ describe('invokeExtensionsAsync', () => {
         name: 'bad',
         setup: () => {
           throw new Error('boom')
-        }
+        },
       })
 
       await useExtensionService().invokeExtensionsAsync('setup')
@@ -721,7 +721,7 @@ describe('invokeExtensionsAsync', () => {
       const after = vi.fn()
       register(
         { name: 'bad', setup: () => Promise.reject(new Error('nope')) },
-        { name: 'after', setup: after }
+        { name: 'after', setup: after },
       )
 
       await useExtensionService().invokeExtensionsAsync('setup')
@@ -751,7 +751,7 @@ describe('sidebar tab attribution during setup', () => {
     id,
     title: id,
     type: 'vue' as const,
-    component: {}
+    component: {},
   })
   const viaSetupArgument: TabRegistrar = (setupApp, id) =>
     setupApp.extensionManager.registerSidebarTab(tab(id))
@@ -764,7 +764,7 @@ describe('sidebar tab attribution during setup', () => {
     const original = Object.getOwnPropertyDescriptor(app, 'extensionManager')
     Object.defineProperty(app, 'extensionManager', {
       configurable: true,
-      value: useWorkspaceStore()
+      value: useWorkspaceStore(),
     })
     restoreManager = () => {
       if (original) Object.defineProperty(app, 'extensionManager', original)
@@ -780,13 +780,13 @@ describe('sidebar tab attribution during setup', () => {
     { via: 'setup argument', register: viaSetupArgument, late: false },
     { via: 'imported app', register: viaImportedApp, late: false },
     { via: 'setup argument', register: viaSetupArgument, late: true },
-    { via: 'imported app', register: viaImportedApp, late: true }
+    { via: 'imported app', register: viaImportedApp, late: true },
   ])(
     'attributes a tab registered through the $via (late-loaded: $late)',
     async ({ register, late }) => {
       const extension: ComfyExtension = {
         name: 'agent.tools.sidebar',
-        setup: (setupApp: SetupApp) => register(setupApp, 'agent-tab')
+        setup: (setupApp: SetupApp) => register(setupApp, 'agent-tab'),
       }
       useExtensionStore().registerExtension(extension)
 
@@ -795,7 +795,7 @@ describe('sidebar tab attribution during setup', () => {
       else await useExtensionService().invokeExtensionsAsync('setup')
 
       expect(sourceOf('agent-tab')).toBe('agent.tools.sidebar')
-    }
+    },
   )
 
   it('does not attribute an imported-app tab registered after an await to a concurrent setup', async () => {
@@ -804,11 +804,11 @@ describe('sidebar tab attribution during setup', () => {
       setup: async (setupApp: SetupApp) => {
         await Promise.resolve()
         viaImportedApp(setupApp, 'manual-tab')
-      }
+      },
     })
     useExtensionStore().registerExtension({
       name: 'agent.tools.sidebar',
-      setup: (setupApp: SetupApp) => viaImportedApp(setupApp, 'agent-tab')
+      setup: (setupApp: SetupApp) => viaImportedApp(setupApp, 'agent-tab'),
     })
 
     await useExtensionService().invokeExtensionsAsync('setup')
@@ -834,7 +834,7 @@ describe('graph patches from late-loaded startup hooks', () => {
         name: `late.${hook}.patcher`,
         [hook]: () => {
           useApp().rootGraph.onNodeAdded = added
-        }
+        },
       }
       useExtensionStore().registerExtension(extension)
 
@@ -846,7 +846,7 @@ describe('graph patches from late-loaded startup hooks', () => {
       nextGraph.onNodeAdded?.(node)
 
       expect(added).toHaveBeenCalledWith(node)
-    }
+    },
   )
 })
 
@@ -863,7 +863,7 @@ describe('holding new extensions', () => {
     expect(
       useExtensionStore()
         .stopHoldingCustomNodes()
-        .map(({ name }) => name)
+        .map(({ name }) => name),
     ).toEqual(['a', 'b'])
     expect(init).not.toHaveBeenCalled()
   })
@@ -880,7 +880,7 @@ describe('holding new extensions', () => {
     expect(
       useExtensionStore()
         .stopHoldingCustomNodes()
-        .map(({ name }) => name)
+        .map(({ name }) => name),
     ).toEqual(['second'])
   })
 
@@ -921,7 +921,7 @@ describe('invokeStartupHook', () => {
       init: async () => {
         await Promise.resolve()
         events.push('a')
-      }
+      },
     }
     const b = { name: 'b', init: vi.fn(() => void events.push('b')) }
     const other = { name: 'other', init: vi.fn() }
@@ -940,7 +940,7 @@ describe('invokeStartupHook', () => {
 
     await useExtensionService().invokeStartupHook(
       [{ name: 'off', setup }],
-      'setup'
+      'setup',
     )
 
     expect(setup).not.toHaveBeenCalled()
@@ -953,12 +953,12 @@ describe('invokeStartupHook', () => {
       name: 'bad',
       setup: () => {
         throw error
-      }
+      },
     }
 
     const failures = await useExtensionService().invokeStartupHook(
       [bad, { name: 'after', setup: after }],
-      'setup'
+      'setup',
     )
 
     expect(after).toHaveBeenCalledOnce()
@@ -972,12 +972,12 @@ describe('invokeStartupHook', () => {
       name: 'bad',
       get init(): never {
         throw error
-      }
+      },
     }
 
     const failures = await useExtensionService().invokeStartupHook(
       [bad, { name: 'after', init: after }],
-      'init'
+      'init',
     )
 
     expect(after).toHaveBeenCalledOnce()
@@ -991,7 +991,7 @@ describe('invokeStartupHook', () => {
     await useExtensionService().invokeStartupHook(
       [{ name: 'a', addCustomNodeDefs }],
       'addCustomNodeDefs',
-      defs
+      defs,
     )
 
     expect(addCustomNodeDefs).toHaveBeenCalledWith(defs, useApp())
@@ -1003,7 +1003,7 @@ describe('registerExtension auth hooks', () => {
     const listeners = {
       resolved: new Set<(user: { id: string }) => void>(),
       refreshed: new Set<() => void>(),
-      logout: new Set<() => void>()
+      logout: new Set<() => void>(),
     }
     function subscribe<T>(set: Set<T>, callback: T): WatchHandle {
       set.add(callback)
@@ -1012,20 +1012,20 @@ describe('registerExtension auth hooks', () => {
     }
     const currentUser = useCurrentUser()
     vi.mocked(currentUser.onUserResolved).mockImplementation((callback) =>
-      subscribe(listeners.resolved, callback)
+      subscribe(listeners.resolved, callback),
     )
     vi.mocked(currentUser.onTokenRefreshed).mockImplementation((callback) =>
-      subscribe(listeners.refreshed, callback)
+      subscribe(listeners.refreshed, callback),
     )
     vi.mocked(currentUser.onUserLogout).mockImplementation((callback) =>
-      subscribe(listeners.logout, callback)
+      subscribe(listeners.logout, callback),
     )
     return {
       emit() {
         listeners.resolved.forEach((callback) => callback({ id: 'user-1' }))
         listeners.refreshed.forEach((callback) => callback())
         listeners.logout.forEach((callback) => callback())
-      }
+      },
     }
   }
 
@@ -1035,7 +1035,7 @@ describe('registerExtension auth hooks', () => {
       name: 'auth-hooks',
       onAuthUserResolved: vi.fn(),
       onAuthTokenRefreshed: vi.fn(),
-      onAuthUserLogout: vi.fn()
+      onAuthUserLogout: vi.fn(),
     }
     const service = useExtensionService()
 
@@ -1059,7 +1059,7 @@ describe('a disabled extension', () => {
     const tab: NonNullable<ComfyExtension['bottomPanelTabs']>[number] = {
       id: `${name}.tab`,
       type: 'custom',
-      render: () => {}
+      render: () => {},
     }
     const topbarBadge = { text: `${name} topbar` }
     const aboutBadge = { label: `${name} about`, url: 'https://x', icon: 'i' }
@@ -1073,15 +1073,15 @@ describe('a disabled extension', () => {
           id: 'Comfy.Validation.Workflows',
           name: 'A setting',
           type: 'boolean',
-          defaultValue: false
-        }
+          defaultValue: false,
+        },
       ],
       bottomPanelTabs: [tab],
       actionBarButtons: [{ icon: 'icon', onClick: vi.fn() }],
       topbarBadges: [topbarBadge],
       aboutPageBadges: [aboutBadge],
       getCustomWidgets,
-      onAuthUserResolved
+      onAuthUserResolved,
     }
     return { ext, tab, topbarBadge, aboutBadge, onAuthUserResolved }
   }
@@ -1107,7 +1107,7 @@ describe('a disabled extension', () => {
     expect(useExtensionStore().isExtensionInstalled('off')).toBe(true)
     expect(useCommandStore().isRegistered('off.cmd')).toBe(false)
     expect(useKeybindingStore().getKeybindingByCommandId('off.cmd')).toBe(
-      undefined
+      undefined,
     )
     expect(useMenuItemStore().menuItems).toEqual([])
     expect(useBottomPanelStore().panels.terminal.tabs).toEqual([])
@@ -1123,15 +1123,15 @@ describe('a disabled extension', () => {
 
     useExtensionService().registerExtension({
       ...extension('off').ext,
-      getCustomWidgets: async () => ({ DISABLED_EXTENSION_WIDGET: widget })
+      getCustomWidgets: async () => ({ DISABLED_EXTENSION_WIDGET: widget }),
     })
     await Promise.resolve()
 
     expect(
-      useSettingStore().settingsById['Comfy.Validation.Workflows']
+      useSettingStore().settingsById['Comfy.Validation.Workflows'],
     ).toBeDefined()
     expect(useWidgetStore().widgets.get('DISABLED_EXTENSION_WIDGET')).toBe(
-      widget
+      widget,
     )
   })
 
@@ -1159,7 +1159,7 @@ describe('a disabled extension', () => {
 
     expect(useCommandStore().isRegistered('on.cmd')).toBe(true)
     expect(
-      useKeybindingStore().getKeybindingByCommandId('on.cmd')
+      useKeybindingStore().getKeybindingByCommandId('on.cmd'),
     ).toBeDefined()
     expect(useMenuItemStore().menuItems).not.toEqual([])
     expect(useBottomPanelStore().panels.terminal.tabs).toEqual([on.tab])
@@ -1185,13 +1185,13 @@ describe('a disabled extension', () => {
           name: 'A setting',
           type: 'boolean',
           defaultValue: false,
-          onChange: execute
-        }
+          onChange: execute,
+        },
       ],
       getCustomWidgets: async () => {
         await execute()
         return {}
-      }
+      },
     })
     await Promise.resolve()
 
@@ -1201,7 +1201,7 @@ describe('a disabled extension', () => {
   it('unregisters on dispose like any other extension', () => {
     afterCore(['off'])
     const dispose = useExtensionService().registerExtension(
-      extension('off').ext
+      extension('off').ext,
     )
 
     dispose()
@@ -1221,11 +1221,11 @@ describe('nodeCreated', () => {
       async nodeCreated() {
         calls++
         if (calls === nodeCount) throw failure
-      }
+      },
     })
     useExtensionStore().registerExtension({
       name: 'records',
-      nodeCreated: () => void events.push('nodeCreated')
+      nodeCreated: () => void events.push('nodeCreated'),
     })
     const service = useExtensionService()
     const node = new LGraphNode('test')
@@ -1240,8 +1240,8 @@ describe('nodeCreated', () => {
         "Error calling extension 'rejects-last' method 'nodeCreated'",
         { error: failure },
         expect.anything(),
-        expect.anything()
-      )
+        expect.anything(),
+      ),
     )
   })
 })

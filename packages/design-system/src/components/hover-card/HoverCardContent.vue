@@ -3,12 +3,12 @@ import {
   HoverCardContent,
   injectHoverCardRootContext,
   useForwardPropsEmits,
-  HoverCardPortal
+  HoverCardPortal,
 } from 'reka-ui'
 import type {
   FocusOutsideEvent,
   HoverCardContentProps,
-  PointerDownOutsideEvent
+  PointerDownOutsideEvent,
 } from 'reka-ui'
 import { computed } from 'vue'
 import type { HTMLAttributes } from 'vue'
@@ -31,7 +31,7 @@ const emits = defineEmits<{
 
 const forwarded = useForwardPropsEmits(
   computed(() => rest),
-  emits
+  emits,
 )
 
 const { open } = injectHoverCardRootContext()
@@ -46,7 +46,7 @@ const { open } = injectHoverCardRootContext()
       :class="
         cn(
           'z-overlay rounded-lg border border-border/50 bg-secondary p-2.5 shadow-md outline-none',
-          className
+          className,
         )
       "
     >

@@ -7,7 +7,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   AgentErrorMetadata,
-  AgentWorkflowBindSource
+  AgentWorkflowBindSource,
 } from '@comfyorg/telemetry/types'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
@@ -19,7 +19,7 @@ import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { hasUnsyncedHumanOps } from '@/workbench/extensions/agent/crdt/unsyncedHumanOps'
 import type {
   AgentActiveTabData,
-  TurnId
+  TurnId,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
@@ -35,7 +35,7 @@ import type { useAgentWorkflowSelection } from './useAgentWorkflowSelection'
 const CREATING_TAB_MIN_DURATION_MS = 500
 const agentTabGraph: ComfyWorkflowJSON = {
   ...blankGraph,
-  extra: { ds: { offset: [0, 0], scale: 1 } }
+  extra: { ds: { offset: [0, 0], scale: 1 } },
 }
 
 export function useAgentWorkflowOpenNotices() {
@@ -54,17 +54,17 @@ export function useAgentWorkflowOpenNotices() {
   }
 
   function trackWorkflowOpenFailure(
-    uiTreatment: AgentErrorMetadata['ui_treatment']
+    uiTreatment: AgentErrorMetadata['ui_treatment'],
   ): void {
     trackAgentError('workflow_open_failed', 'post_acceptance', uiTreatment, {
-      retryable: false
+      retryable: false,
     })
   }
 
   return {
     warnWorkflowUnavailable,
     warnRestoreFailed,
-    trackWorkflowOpenFailure
+    trackWorkflowOpenFailure,
   }
 }
 
@@ -90,7 +90,7 @@ interface WorkflowNavigationSession {
     workflowId: string,
     previousWorkflowId: string | null,
     source: AgentWorkflowBindSource,
-    targetThreadId?: string
+    targetThreadId?: string,
   ) => void
 }
 
@@ -117,7 +117,7 @@ function agentTabFilename(name: string | undefined): string | undefined {
       .replace(/[/\\\p{Cc}]/gu, '-')
       .replace(/\.json$/i, '')
       .trim()
-      .replace(/^\.+/, '')
+      .replace(/^\.+/, ''),
   )
     .slice(0, 80)
     .join('')
@@ -133,7 +133,7 @@ export function useAgentWorkflowNavigation({
   session,
   originWorkflow,
   canResumeHeldWorkflow,
-  surfaceError
+  surfaceError,
 }: AgentWorkflowNavigationOptions) {
   const agentPanelStore = useAgentPanelStore()
   const conversationStore = useAgentConversationStore()
@@ -149,7 +149,7 @@ export function useAgentWorkflowNavigation({
     storedWorkflowFor,
     openWorkflowFor,
     boundOrOpenWorkflowFor,
-    refreshCloudWorkflowIds
+    refreshCloudWorkflowIds,
   } = resolver
   const { warnWorkflowUnavailable, trackWorkflowOpenFailure } = notices
   const { bindWorkflow, reportWorkflowBound } = session
@@ -159,7 +159,7 @@ export function useAgentWorkflowNavigation({
     sent: WorkflowTurnContext | undefined,
     previousWorkflowId: string | null,
     adoptedThreadId?: string,
-    turnId?: TurnId
+    turnId?: TurnId,
   ): void {
     if (sent === undefined) return
     if (isUnshownResultWorkflow(workflowId, sent)) {
@@ -190,7 +190,7 @@ export function useAgentWorkflowNavigation({
         workflowId,
         previousWorkflowId,
         sent.id === undefined ? 'minted' : 'active_tab',
-        adoptedThreadId
+        adoptedThreadId,
       )
     }
   }
@@ -198,19 +198,19 @@ export function useAgentWorkflowNavigation({
   function openResultTab(
     workflowId: string,
     turnId: TurnId | undefined,
-    sendingThreadId: string | null
+    sendingThreadId: string | null,
   ): void {
     if (turnId === undefined) return
     void enqueueResultTab({
       workflow_id: workflowId,
       thread_id: sendingThreadId ?? undefined,
-      message_id: turnId
+      message_id: turnId,
     })
   }
 
   function isUnshownResultWorkflow(
     workflowId: string,
-    sent: WorkflowTurnContext
+    sent: WorkflowTurnContext,
   ): boolean {
     return (
       sent.id !== undefined &&
@@ -222,11 +222,11 @@ export function useAgentWorkflowNavigation({
 
   async function restoreAndBind(
     workflowId: string | undefined,
-    isCurrent: () => boolean
+    isCurrent: () => boolean,
   ): Promise<boolean> {
     const { ready, committedWorkflowId } = await selection.restoreTarget(
       workflowId,
-      isCurrent
+      isCurrent,
     )
     if (committedWorkflowId === null || !isCurrent()) return ready
     bindRestoredWorkflow(committedWorkflowId)
@@ -241,7 +241,7 @@ export function useAgentWorkflowNavigation({
 
   function adoptFollowedWorkflow(
     workflow: ComfyWorkflow,
-    workflowId: string
+    workflowId: string,
   ): void {
     selection.adoptTarget(workflow, workflowId)
     bindRestoredWorkflow(workflowId)
@@ -262,7 +262,7 @@ export function useAgentWorkflowNavigation({
 
   async function restoreThreadWorkflow(
     workflowId: string | undefined,
-    isCurrent: () => boolean
+    isCurrent: () => boolean,
   ): Promise<boolean> {
     const restoring = agentPanelStore.canRestoreWorkflow
     const ready = await restoreAndBind(workflowId, isCurrent)
@@ -280,7 +280,7 @@ export function useAgentWorkflowNavigation({
     const chat = data.thread_id ?? session.threadId()
     return chainActiveTab(data, {
       stale: () => generation !== activeTabGeneration,
-      ownsSession: () => session.threadId() === chat
+      ownsSession: () => session.threadId() === chat,
     })
   }
 
@@ -291,13 +291,13 @@ export function useAgentWorkflowNavigation({
       ownsSession: () =>
         data.thread_id === session.threadId() &&
         (session.boundWorkflowId() === boundAtEnqueue ||
-          session.boundWorkflowId() === data.workflow_id)
+          session.boundWorkflowId() === data.workflow_id),
     })
   }
 
   function chainActiveTab(
     data: AgentActiveTabData,
-    lifetime: Pick<ActiveTabActivation, 'stale' | 'ownsSession'>
+    lifetime: Pick<ActiveTabActivation, 'stale' | 'ownsSession'>,
   ): Promise<boolean> {
     const turnId =
       data.message_id === undefined
@@ -314,7 +314,7 @@ export function useAgentWorkflowNavigation({
         if (turnId !== null)
           conversationStore.recordThreadWorkflow(
             data.thread_id,
-            data.workflow_id
+            data.workflow_id,
           )
       }
     }
@@ -325,8 +325,8 @@ export function useAgentWorkflowNavigation({
           if (turnId !== null)
             conversationStore.moveTurnToTab(turnId, tab.instanceId)
         },
-        takeTarget
-      })
+        takeTarget,
+      }),
     )
     activeTabChain = result.then(() => undefined)
     return result
@@ -338,14 +338,14 @@ export function useAgentWorkflowNavigation({
   }
 
   async function navigateToReferenceWorkflow(
-    workflowId: string
+    workflowId: string,
   ): Promise<void> {
     try {
       let target = openWorkflowFor(workflowId)
       if (target === null) {
         await Promise.all([
           refreshCloudWorkflowIds(),
-          workflowStore.syncWorkflows()
+          workflowStore.syncWorkflows(),
         ])
         target = storedWorkflowFor(workflowId)
       }
@@ -361,7 +361,7 @@ export function useAgentWorkflowNavigation({
 
   async function showTarget(
     isNavigationCurrent: () => boolean = () => true,
-    warnOpenFailed: () => void = warnWorkflowUnavailable
+    warnOpenFailed: () => void = warnWorkflowUnavailable,
   ): Promise<boolean> {
     const target = selectedTarget.value
     if (target === null) return false
@@ -382,7 +382,7 @@ export function useAgentWorkflowNavigation({
 
   async function applyAnnouncedTabName(
     tab: ComfyWorkflow,
-    name: string | undefined
+    name: string | undefined,
   ): Promise<void> {
     const filename = agentTabFilename(name)
     if (filename === undefined || unnamedAgentTabs.get(toRaw(tab)) !== tab.path)
@@ -395,14 +395,14 @@ export function useAgentWorkflowNavigation({
     } catch (error) {
       reportError(error, {
         surface: 'agent',
-        errorType: 'agent_workflow_tab_rename_failed'
+        errorType: 'agent_workflow_tab_rename_failed',
       })
     }
   }
 
   function showAgentTab(
     tab: ComfyWorkflow,
-    activate: boolean
+    activate: boolean,
   ): Promise<boolean> {
     if (activate) return workflowService.openWorkflow(tab)
     workflowStore.openWorkflowsInBackground({ right: [tab.path] })
@@ -411,7 +411,7 @@ export function useAgentWorkflowNavigation({
 
   async function activateAgentTab(
     data: AgentActiveTabData,
-    activation: ActiveTabActivation
+    activation: ActiveTabActivation,
   ): Promise<boolean> {
     const previousWorkflowId = session.boundWorkflowId()
     if (activation.stale()) return false
@@ -422,7 +422,7 @@ export function useAgentWorkflowNavigation({
             data,
             bound,
             previousWorkflowId,
-            activation
+            activation,
           )
         : await createAndActivateAgentTab(data, previousWorkflowId, activation)
     } catch (error) {
@@ -435,13 +435,13 @@ export function useAgentWorkflowNavigation({
   function failActivation(
     error: unknown,
     data: AgentActiveTabData,
-    { stale, ownsSession }: ActiveTabActivation
+    { stale, ownsSession }: ActiveTabActivation,
   ): false {
     if (stale()) return false
     if (ownsSession()) bindWorkflow(data.workflow_id)
     reportError(error, {
       surface: 'agent',
-      errorType: 'agent_workflow_open_failed'
+      errorType: 'agent_workflow_open_failed',
     })
     surfaceError(error instanceof Error ? error.message : String(error))
     trackWorkflowOpenFailure('error_overlay')
@@ -450,7 +450,7 @@ export function useAgentWorkflowNavigation({
 
   async function tryShowAgentTab(
     tab: ComfyWorkflow,
-    activate: boolean
+    activate: boolean,
   ): Promise<{ opened: boolean } | { error: unknown }> {
     try {
       return { opened: await showAgentTab(tab, activate) }
@@ -463,7 +463,7 @@ export function useAgentWorkflowNavigation({
     data: AgentActiveTabData,
     bound: ComfyWorkflow,
     previousWorkflowId: string | null,
-    { stale, ownsSession, showTurnOn, takeTarget }: ActiveTabActivation
+    { stale, ownsSession, showTurnOn, takeTarget }: ActiveTabActivation,
   ): Promise<boolean> {
     const opened = await showAgentTab(bound, ownsSession())
     if (stale()) return false
@@ -483,7 +483,7 @@ export function useAgentWorkflowNavigation({
     }
     useTelemetry()?.trackAgentWorkflowApplied({
       workflow_id: data.workflow_id,
-      target: 'active_tab_switch'
+      target: 'active_tab_switch',
     })
     return true
   }
@@ -491,7 +491,7 @@ export function useAgentWorkflowNavigation({
   async function createAndActivateAgentTab(
     data: AgentActiveTabData,
     previousWorkflowId: string | null,
-    activation: ActiveTabActivation
+    activation: ActiveTabActivation,
   ): Promise<boolean> {
     const { stale, ownsSession, showTurnOn, takeTarget } = activation
     const creatingStartedAt = Date.now()
@@ -503,7 +503,7 @@ export function useAgentWorkflowNavigation({
     if (stale()) return false
     const tab = workflowStore.createNewTemporary(
       agentTabFilename(data.name),
-      agentTabGraph
+      agentTabGraph,
     )
     tabActivity.setCreating(false)
     const shown = await tryShowAgentTab(tab, ownsSession())
@@ -530,7 +530,7 @@ export function useAgentWorkflowNavigation({
     }
     useTelemetry()?.trackAgentWorkflowApplied({
       workflow_id: data.workflow_id,
-      target: 'active_tab_open'
+      target: 'active_tab_open',
     })
     return true
   }
@@ -543,6 +543,6 @@ export function useAgentWorkflowNavigation({
     enqueueActiveTab,
     navigateToReferenceWorkflow,
     showTarget,
-    dispose
+    dispose,
   }
 }

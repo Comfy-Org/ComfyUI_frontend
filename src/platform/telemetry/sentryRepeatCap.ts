@@ -19,7 +19,7 @@ function signatureOf(event: ErrorEvent): string | undefined {
 }
 
 export function capRepeatedSentryEvent(
-  event: ErrorEvent
+  event: ErrorEvent,
 ): ErrorEvent | undefined {
   const signature = signatureOf(event)
   if (signature === undefined) return event

@@ -7,7 +7,7 @@ import { subgraphTest } from './__fixtures__/subgraphFixtures'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from './__fixtures__/subgraphHelpers'
 
 beforeEach(() => {
@@ -43,25 +43,25 @@ describe('SubgraphNode Memory Management', () => {
 
     it('should clean up input listeners on removal', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'input1', type: 'number' }]
+        inputs: [{ name: 'input1', type: 'number' }],
       })
       const subgraphNode = createTestSubgraphNode(subgraph)
 
       expect(subgraphNode.inputs[0]._listenerController).toBeDefined()
       expect(subgraphNode.inputs[0]._listenerController?.signal.aborted).toBe(
-        false
+        false,
       )
 
       subgraphNode.onRemoved()
 
       expect(subgraphNode.inputs[0]._listenerController?.signal.aborted).toBe(
-        true
+        true,
       )
     })
 
     it('should not accumulate listeners during reconfiguration', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'input1', type: 'number' }]
+        inputs: [{ name: 'input1', type: 'number' }],
       })
       const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -79,7 +79,7 @@ describe('SubgraphNode Memory Management', () => {
           properties: {},
           flags: {},
           mode: 0,
-          order: 0
+          order: 0,
         })
       }
 
@@ -91,7 +91,7 @@ describe('SubgraphNode Memory Management', () => {
   describe('Widget Promotion Memory Management', () => {
     it('should not leak widgets during reconfiguration', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'input1', type: 'number' }]
+        inputs: [{ name: 'input1', type: 'number' }],
       })
       const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -108,7 +108,7 @@ describe('SubgraphNode Memory Management', () => {
           properties: {},
           flags: {},
           mode: 0,
-          order: 0
+          order: 0,
         })
       }
 
@@ -133,10 +133,10 @@ describe('SubgraphMemory - Event Listener Management', () => {
       expect(handler).toHaveBeenCalledTimes(1)
       expect(handler).toHaveBeenCalledWith(
         expect.objectContaining({
-          type: 'input-added'
-        })
+          type: 'input-added',
+        }),
       )
-    }
+    },
   )
 
   subgraphTest(
@@ -158,7 +158,7 @@ describe('SubgraphMemory - Event Listener Management', () => {
       }
 
       expect(rootGraph.nodes.length).toBe(0)
-    }
+    },
   )
 
   subgraphTest(
@@ -178,7 +178,7 @@ describe('SubgraphMemory - Event Listener Management', () => {
 
       emptySubgraph.addInput('test2', 'number')
       expect(handler).toHaveBeenCalledTimes(1)
-    }
+    },
   )
 
   subgraphTest(
@@ -203,7 +203,7 @@ describe('SubgraphMemory - Event Listener Management', () => {
 
         expect(rootGraph.nodes.length).toBe(0)
       }
-    }
+    },
   )
 })
 
@@ -212,7 +212,7 @@ describe('SubgraphMemory - Reference Management', () => {
     const rootGraph = new LGraph()
     const subgraph = createTestSubgraph()
     const subgraphNode = createTestSubgraphNode(subgraph, {
-      parentGraph: rootGraph
+      parentGraph: rootGraph,
     })
 
     rootGraph.add(subgraphNode)
@@ -242,7 +242,7 @@ describe('SubgraphMemory - Widget Reference Management', () => {
       const mockReferences = {
         widget: { type: 'number', value: 42, name: 'mock_widget' },
         connection: { id: 1, type: 'number' },
-        listener: vi.fn()
+        listener: vi.fn(),
       }
 
       ;(input as InputWithWidget)._widget = mockReferences.widget
@@ -251,17 +251,17 @@ describe('SubgraphMemory - Widget Reference Management', () => {
 
       expect((input as InputWithWidget)._widget).toBe(mockReferences.widget)
       expect((input as InputWithWidget)._connection).toBe(
-        mockReferences.connection
+        mockReferences.connection,
       )
 
       subgraphNode.onRemoved()
 
       if ('_listenerController' in input) {
         expect(
-          (input as InputWithWidget)._listenerController?.signal.aborted
+          (input as InputWithWidget)._listenerController?.signal.aborted,
         ).toBe(true)
       }
-    }
+    },
   )
 })
 
@@ -287,13 +287,13 @@ describe('SubgraphMemory - Performance and Scale', () => {
       parentGraph.remove(nodeB)
 
       expect(parentGraph.nodes.length).toBe(1)
-    }
+    },
   )
 
   it('handles many instances without issues', () => {
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'stress_input', type: 'number' }],
-      outputs: [{ name: 'stress_output', type: 'number' }]
+      outputs: [{ name: 'stress_output', type: 'number' }],
     })
 
     const rootGraph = new LGraph()

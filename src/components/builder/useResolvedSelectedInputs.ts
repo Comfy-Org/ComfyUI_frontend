@@ -36,17 +36,17 @@ export function useResolvedSelectedInputs() {
   useEventListener(
     () => app.rootGraph.events,
     'convert-to-subgraph',
-    refreshGraphNodes
+    refreshGraphNodes,
   )
   useEventListener(
     () => app.rootGraph.events,
     'subgraph-created',
-    refreshGraphNodes
+    refreshGraphNodes,
   )
   useEventListener(
     () => app.rootGraph.events,
     'node:slot-label:changed',
-    () => triggerRef(graphNodes)
+    () => triggerRef(graphNodes),
   )
 
   return computed<ResolvedSelection[]>(() => {
@@ -66,9 +66,9 @@ export function useResolvedSelectedInputs() {
           return [{ status: 'unknown', widgetId, displayName, config }]
         }
         return [
-          { status: 'resolved', widgetId, node, widget, displayName, config }
+          { status: 'resolved', widgetId, node, widget, displayName, config },
         ]
-      }
+      },
     )
   })
 }

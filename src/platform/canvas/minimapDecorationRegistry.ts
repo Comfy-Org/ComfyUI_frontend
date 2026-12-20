@@ -36,12 +36,12 @@ function targetKey(target: MinimapDecorationTarget): string {
 
 function copyDecoration(
   row: MinimapNodeDecoration,
-  enteredAt?: number
+  enteredAt?: number,
 ): ResolvedMinimapNodeDecoration {
   return {
     target: { ...row.target },
     enter: row.enter,
-    enteredAt
+    enteredAt,
   }
 }
 
@@ -50,13 +50,13 @@ function invalidate(): void {
 }
 
 export function registerMinimapDecorationLayer(
-  id: string
+  id: string,
 ): MinimapDecorationLayer {
   const stale = layers.get(id)
   if (stale) {
     reportError(new Error(`Minimap decoration layer exists: ${id}`), {
       surface: 'graph',
-      errorType: 'minimap_decoration_layer_duplicate'
+      errorType: 'minimap_decoration_layer_duplicate',
     })
     stale.disposed = true
   }
@@ -88,14 +88,14 @@ export function registerMinimapDecorationLayer(
       layer.disposed = true
       layers.delete(id)
       invalidate()
-    }
+    },
   }
 }
 
 export const minimapDecorationRevision = readonly(revision)
 
 export function getMinimapDecorations(
-  scope: GraphScope
+  scope: GraphScope,
 ): readonly ResolvedMinimapNodeDecoration[] {
   return [...layers.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
@@ -103,7 +103,7 @@ export function getMinimapDecorations(
     .filter(
       ({ target }) =>
         target.rootGraphId === scope.rootGraphId &&
-        target.owningGraphId === scope.owningGraphId
+        target.owningGraphId === scope.owningGraphId,
     )
     .map((row) => copyDecoration(row, row.enteredAt))
 }

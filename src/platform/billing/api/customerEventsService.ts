@@ -1,12 +1,12 @@
 import {
   formatCredits,
   isSubCreditCharge,
-  microUsdToCredits
+  microUsdToCredits,
 } from '@/base/credits/comfyCredits'
 import {
   hasParamsBeyondDetailsColumn,
   presentTooltipParamKeys,
-  toFiniteNumber
+  toFiniteNumber,
 } from '@/platform/billing/api/customerEventParams'
 import { d, i18n, t } from '@/i18n'
 import type { components } from '@/types/comfyRegistryTypes'
@@ -15,7 +15,7 @@ export enum EventType {
   CREDIT_ADDED = 'credit_added',
   ACCOUNT_CREATED = 'account_created',
   API_USAGE_STARTED = 'api_usage_started',
-  API_USAGE_COMPLETED = 'api_usage_completed'
+  API_USAGE_COMPLETED = 'api_usage_completed',
 }
 
 export type AuditLog = components['schemas']['AuditLog']
@@ -50,7 +50,7 @@ export const useCustomerEventsService = () => {
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
-      minute: '2-digit'
+      minute: '2-digit',
     })
   }
 
@@ -100,7 +100,7 @@ export const useCustomerEventsService = () => {
     const amount = formatCredits({
       value: credits,
       locale: i18n.global.locale.value,
-      numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 }
+      numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 },
     })
     return `${amount} ${t('credits.creditUnit', Math.round(credits))}`
   }
@@ -135,6 +135,6 @@ export const useCustomerEventsService = () => {
     formatDate,
     formatJsonKey,
     formatJsonValue,
-    getTooltipContent
+    getTooltipContent,
   }
 }

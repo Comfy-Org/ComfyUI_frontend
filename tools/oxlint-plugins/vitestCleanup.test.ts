@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 const pluginPath = fileURLToPath(new URL('./comfy.ts', import.meta.url))
 const oxlintEntry = fileURLToPath(
-  new URL('../../node_modules/oxlint/bin/oxlint', import.meta.url)
+  new URL('../../node_modules/oxlint/bin/oxlint', import.meta.url),
 )
 
 const invalidFixture = `import {
@@ -476,7 +476,7 @@ it('passes each subject to expect without vi.mocked', () => {
 function expectReportsAt(
   output: string,
   lines: readonly number[],
-  file = 'invalid.test.ts'
+  file = 'invalid.test.ts',
 ) {
   const plainOutput = stripVTControlCharacters(output)
   for (const line of lines) {
@@ -495,17 +495,17 @@ describe('Vitest cleanup rules', () => {
     writeFileSync(path.join(workDir, 'console.test.ts'), consoleFixture)
     writeFileSync(
       path.join(workDir, 'mocked-in-expect.test.ts'),
-      mockedInExpectFixture
+      mockedInExpectFixture,
     )
     writeFileSync(path.join(workDir, 'fetch.test.ts'), fetchFixture)
     writeFileSync(
       path.join(workDir, 'mocked-in-expect-autofix.test.ts'),
-      mockedInExpectAutofixFixture
+      mockedInExpectAutofixFixture,
     )
     writeFileSync(path.join(workDir, 'litegraph.test.ts'), liteGraphFixture)
     writeFileSync(
       path.join(workDir, 'mock-instance.test.ts'),
-      mockInstanceFixture
+      mockInstanceFixture,
     )
     writeFileSync(path.join(workDir, 'unrelated.test.ts'), unrelatedFixture)
     writeFileSync(path.join(workDir, 'playwright.spec.ts'), invalidFixture)
@@ -523,11 +523,11 @@ describe('Vitest cleanup rules', () => {
               'comfy/no-redundant-console-spy': 'warn',
               'comfy/no-redundant-fetch-stub': 'warn',
               'comfy/no-redundant-litegraph-cleanup': 'warn',
-              'comfy/no-redundant-vitest-cleanup': 'warn'
-            }
-          }
-        ]
-      })
+              'comfy/no-redundant-vitest-cleanup': 'warn',
+            },
+          },
+        ],
+      }),
     )
 
     output = execFileSync(
@@ -543,14 +543,14 @@ describe('Vitest cleanup rules', () => {
         'litegraph.test.ts',
         'mock-instance.test.ts',
         'unrelated.test.ts',
-        'playwright.spec.ts'
+        'playwright.spec.ts',
       ],
       {
         cwd: workDir,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
-        timeout: 30_000
-      }
+        timeout: 30_000,
+      },
     )
 
     execFileSync(
@@ -560,13 +560,13 @@ describe('Vitest cleanup rules', () => {
         '--config',
         path.join(workDir, '.oxlintrc.json'),
         '--fix',
-        'mocked-in-expect-autofix.test.ts'
+        'mocked-in-expect-autofix.test.ts',
       ],
-      { cwd: workDir, stdio: 'ignore', timeout: 30_000 }
+      { cwd: workDir, stdio: 'ignore', timeout: 30_000 },
     )
     autofixed = readFileSync(
       path.join(workDir, 'mocked-in-expect-autofix.test.ts'),
-      'utf8'
+      'utf8',
     )
   })
 
@@ -580,10 +580,10 @@ describe('Vitest cleanup rules', () => {
       'resetAllMocks',
       'restoreAllMocks',
       'unstubAllEnvs',
-      'unstubAllGlobals'
+      'unstubAllGlobals',
     ]) {
       const reports = output.match(
-        new RegExp(`vi\\.${method}\\(\\) is redundant`, 'g')
+        new RegExp(`vi\\.${method}\\(\\) is redundant`, 'g'),
       )
       expect(reports?.length).toBeGreaterThanOrEqual(2)
     }
@@ -603,8 +603,8 @@ describe('Vitest cleanup rules', () => {
       output,
       [
         13, 14, 15, 16, 17, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 36, 40,
-        43, 47, 51, 52, 130, 134, 135
-      ]
+        43, 47, 51, 52, 130, 134, 135,
+      ],
     )
   })
 
@@ -617,40 +617,42 @@ describe('Vitest cleanup rules', () => {
     expectReportsAt(
       output,
       [6, 8, 10, 13, 14, 20, 23, 56],
-      'mock-instance.test.ts'
+      'mock-instance.test.ts',
     )
   })
 
   it('reports persistent LiteGraph registrations and redundant cleanup', () => {
     expect(
-      output.match(/Register LiteGraph node types in beforeEach or a test/g)
+      output.match(/Register LiteGraph node types in beforeEach or a test/g),
     ).toHaveLength(15)
     expect(
-      output.match(/LiteGraph\.unregisterNodeType\(\) is redundant/g)
+      output.match(/LiteGraph\.unregisterNodeType\(\) is redundant/g),
     ).toHaveLength(2)
     expect(
-      output.match(/LiteGraph\.clearRegisteredTypes\(\) is redundant/g)
+      output.match(/LiteGraph\.clearRegisteredTypes\(\) is redundant/g),
     ).toHaveLength(1)
   })
 
   it('reports re-spying globally spied console methods anywhere in a test file', () => {
     expectReportsAt(output, [5, 6, 10, 11, 12, 13, 14], 'console.test.ts')
     expect(
-      stripVTControlCharacters(output).match(/console\.test\.ts:\d+:/g)
+      stripVTControlCharacters(output).match(/console\.test\.ts:\d+:/g),
     ).toHaveLength(7)
   })
 
   it('reports replacing the shared fetch mock anywhere in a test file', () => {
     expectReportsAt(output, [5, 6, 10, 11, 12, 13, 14, 15], 'fetch.test.ts')
     expect(
-      stripVTControlCharacters(output).match(/fetch\.test\.ts:\d+:/g)
+      stripVTControlCharacters(output).match(/fetch\.test\.ts:\d+:/g),
     ).toHaveLength(8)
   })
 
   it('reports vi.mocked only as the direct subject of expect', () => {
     expectReportsAt(output, [7, 8, 9, 10, 22], 'mocked-in-expect.test.ts')
     expect(
-      stripVTControlCharacters(output).match(/mocked-in-expect\.test\.ts:\d+:/g)
+      stripVTControlCharacters(output).match(
+        /mocked-in-expect\.test\.ts:\d+:/g,
+      ),
     ).toHaveLength(5)
   })
 

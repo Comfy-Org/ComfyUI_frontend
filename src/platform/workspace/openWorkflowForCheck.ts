@@ -16,19 +16,19 @@ function graphNodeTypes(): string[] {
     reportError(error, {
       errorType: 'error_reading_workflow_node_types',
       surface: 'workspace',
-      level: 'warning'
+      level: 'warning',
     })
     return []
   }
 }
 
 export function openWorkflowForCheck(
-  missingNodes: readonly MissingNodeType[]
+  missingNodes: readonly MissingNodeType[],
 ): CheckedWorkflow {
   return {
     nodeTypes: graphNodeTypes(),
     missingNodeTypes: missingNodes.map((node) =>
-      stripUnsafeNodeNameCharacters(missingNodeTypeName(node))
-    )
+      stripUnsafeNodeNameCharacters(missingNodeTypeName(node)),
+    ),
   }
 }

@@ -60,7 +60,7 @@ const hasNoLabel = computed(
   () =>
     !props.slotData.label &&
     !props.slotData.localized_name &&
-    props.slotData.name === ''
+    props.slotData.name === '',
 )
 const effectiveDotOnly = computed(() => props.dotOnly || hasNoLabel.value)
 const renderError = ref<string | null>(null)
@@ -69,19 +69,19 @@ const { toastErrorHandler } = useErrorHandling()
 
 const { getOutputSlotTooltip } = useNodeTooltips(() => props.nodeType || '')
 const tooltipText = computed(() =>
-  getOutputSlotTooltip(props.slotData, props.index)
+  getOutputSlotTooltip(props.slotData, props.index),
 )
 
 const { onContextMenu } = useSlotContextMenu({
   nodeId: props.nodeId,
   index: props.index,
-  direction: 'output'
+  direction: 'output',
 })
 
 const { revealLinks, unrevealLinks } = useSlotLinkReveal({
   nodeId: props.nodeId,
   index: props.index,
-  type: 'output'
+  type: 'output',
 })
 
 onErrorCaptured((error) => {
@@ -93,7 +93,7 @@ onErrorCaptured((error) => {
 
 const { state: dragState } = useSlotLinkDragUIState()
 const slotKey = computed(() =>
-  props.nodeId ? getSlotKey(props.nodeId, props.index, false) : undefined
+  props.nodeId ? getSlotKey(props.nodeId, props.index, false) : undefined,
 )
 const shouldDim = computed(() => {
   if (!dragState.active) return false
@@ -108,14 +108,14 @@ const slotWrapperClass = computed(() =>
     {
       'lg-slot--connected': props.connected,
       'lg-slot--compatible': props.compatible,
-      'opacity-40': shouldDim.value
-    }
-  )
+      'opacity-40': shouldDim.value,
+    },
+  ),
 )
 
 const { onPointerDown } = useSlotLinkInteraction({
   nodeId: props.nodeId,
   index: props.index,
-  type: 'output'
+  type: 'output',
 })
 </script>

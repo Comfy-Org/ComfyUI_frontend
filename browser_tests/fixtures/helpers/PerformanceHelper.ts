@@ -81,7 +81,7 @@ export class PerformanceHelper {
       Nodes: get('Nodes'),
       JSHeapTotalSize: get('JSHeapTotalSize'),
       ScriptDuration: get('ScriptDuration'),
-      JSEventListeners: get('JSEventListeners')
+      JSEventListeners: get('JSEventListeners'),
     }
   }
 
@@ -104,7 +104,7 @@ export class PerformanceHelper {
       const state: NonNullable<Window['__perfFrameState']> = {
         frameRequestId: 0,
         lastTimestamp: null,
-        durationsMs: []
+        durationsMs: [],
       }
 
       function tick(timestamp: number) {
@@ -166,7 +166,7 @@ export class PerformanceHelper {
   async startMeasuring(): Promise<void> {
     if (this.snapshot) {
       throw new Error(
-        'Measurement already in progress — call stopMeasuring() first'
+        'Measurement already in progress — call stopMeasuring() first',
       )
     }
     await this.page.evaluate(() => {
@@ -179,7 +179,7 @@ export class PerformanceHelper {
               if (entry.duration > 50) self.tbtMs += entry.duration - 50
             }
           }),
-          tbtMs: 0
+          tbtMs: 0,
         }
         state.observer.observe({ type: 'longtask', buffered: true })
         window.__perfLongtaskState = state
@@ -201,7 +201,7 @@ export class PerformanceHelper {
     if (!this.snapshot) throw new Error('Call startMeasuring() first')
     const [after, allFrameDurationsMs] = await Promise.all([
       this.getSnapshot(),
-      this.stopFrameMeasurement()
+      this.stopFrameMeasurement(),
     ])
     const before = this.snapshot
     this.snapshot = null
@@ -239,7 +239,7 @@ export class PerformanceHelper {
       totalBlockingTimeMs,
       frameDurationMs,
       p95FrameDurationMs,
-      allFrameDurationsMs
+      allFrameDurationsMs,
     }
   }
 }

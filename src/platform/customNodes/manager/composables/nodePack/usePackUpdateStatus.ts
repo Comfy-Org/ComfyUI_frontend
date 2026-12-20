@@ -6,19 +6,19 @@ import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comf
 import { getPackUpdateStatus } from '@/platform/customNodes/manager/composables/nodePack/packUpdateStatus'
 
 export const usePackUpdateStatus = (
-  nodePackSource: MaybeRefOrGetter<components['schemas']['Node']>
+  nodePackSource: MaybeRefOrGetter<components['schemas']['Node']>,
 ) => {
   const managerStore = useComfyManagerStore()
 
   const nodePack = computed(() => toValue(nodePackSource))
 
   const status = computed(() =>
-    getPackUpdateStatus(nodePack.value, managerStore)
+    getPackUpdateStatus(nodePack.value, managerStore),
   )
 
   const isInstalled = computed(() => status.value.isInstalled)
   const isEnabled = computed(() =>
-    managerStore.isPackEnabled(nodePack.value.id)
+    managerStore.isPackEnabled(nodePack.value.id),
   )
   const installedVersion = computed(() => status.value.installedVersion)
   const latestVersion = computed(() => status.value.latestVersion)
@@ -26,7 +26,7 @@ export const usePackUpdateStatus = (
   const isUpdateAvailable = computed(() => status.value.isUpdateAvailable)
 
   const canTryNightlyUpdate = computed(
-    () => isInstalled.value && isEnabled.value && isNightlyPack.value
+    () => isInstalled.value && isEnabled.value && isNightlyPack.value,
   )
 
   return {
@@ -34,6 +34,6 @@ export const usePackUpdateStatus = (
     isNightlyPack,
     canTryNightlyUpdate,
     installedVersion,
-    latestVersion
+    latestVersion,
   }
 }

@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import type {
   CheckoutCopy,
   CheckoutInviteCopy,
-  CheckoutSuccessCopy
+  CheckoutSuccessCopy,
 } from '@comfyorg/account-ui/billing/checkout'
 
 export function useCheckoutCopy() {
@@ -17,7 +17,7 @@ export function useCheckoutCopy() {
     'date',
     'newPlan',
     'nextDate',
-    'amount'
+    'amount',
   ])
   const preview = (key: string, params: Record<string, string> = {}) =>
     t(`checkout.preview.${key}`, params)
@@ -34,14 +34,14 @@ export function useCheckoutCopy() {
     renewsAtAmount: (amount) => preview('renewsAtAmount', { amount }),
     discount: {
       plan: preview('discount.plan'),
-      promotion: preview('discount.promotion')
+      promotion: preview('discount.promotion'),
     },
     promoCodePlaceholder: preview('promoCodePlaceholder'),
     applyPromoCode: preview('applyPromoCode'),
     reconciliationTitle: t('checkout.operation.reconciliationTitle'),
     reconciliationDetail: t('checkout.operation.reconciliationDetail'),
     authenticationFailedDetail: t(
-      'checkout.operation.authenticationFailedDetail'
+      'checkout.operation.authenticationFailedDetail',
     ),
     pendingVerificationDetail: preview('pendingVerificationDetail'),
     completeVerification: preview('completeVerification'),
@@ -72,56 +72,57 @@ export function useCheckoutCopy() {
       downgradeBody: preview('reactivation.downgradeBody', reactivationTokens),
       durationChangeBody: preview(
         'reactivation.durationChangeBody',
-        reactivationTokens
+        reactivationTokens,
       ),
       durationChangeBodyMonthly: preview(
         'reactivation.durationChangeBodyMonthly',
-        reactivationTokens
+        reactivationTokens,
       ),
       withoutRenewalDate: {
         upgradeBody: preview(
           'reactivation.withoutRenewalDate.upgradeBody',
-          reactivationTokens
+          reactivationTokens,
         ),
         downgradeBody: preview(
           'reactivation.withoutRenewalDate.downgradeBody',
-          reactivationTokens
+          reactivationTokens,
         ),
         durationChangeBody: preview(
           'reactivation.withoutRenewalDate.durationChangeBody',
-          reactivationTokens
+          reactivationTokens,
         ),
         durationChangeBodyMonthly: preview(
           'reactivation.withoutRenewalDate.durationChangeBodyMonthly',
-          reactivationTokens
-        )
+          reactivationTokens,
+        ),
       },
       confirmButton: preview('reactivation.confirmButton'),
       confirmButtonWithCharge: (amount) =>
         preview('reactivation.confirmButtonWithCharge', { amount }),
       checkboxLabel: (amount) =>
-        preview('reactivation.checkboxLabel', { amount })
+        preview('reactivation.checkboxLabel', { amount }),
     },
     savedMethod: {
       savedPaymentMethod: preview('savedPaymentMethod'),
       changePaymentMethod: preview('changePaymentMethod'),
       addNewPaymentMethod: preview('addNewPaymentMethod'),
       alipay: preview('alipay'),
-      selectLabel: t('checkout.singleSelectDropdown')
+      selectLabel: t('checkout.singleSelectDropdown'),
     },
     terms: {
       agreement: preview('termsAgreement', keepTokens(['terms', 'privacy'])),
       terms: preview('terms'),
-      privacyPolicy: preview('privacyPolicy')
+      privacyPolicy: preview('privacyPolicy'),
     },
     payment: {
       paymentMethod: preview('paymentMethod'),
       methodChoice: preview('stripeMethodChoice'),
       billingAddress: preview('billingAddress'),
+      updateAddress: t('checkout.updateAddress'),
       alipayRenewalNote: preview('alipayRenewalNote'),
       unavailable: preview('stripeUnavailable'),
-      genericError: t('checkout.genericError')
-    }
+      genericError: t('checkout.genericError'),
+    },
   }))
 
   const successCopy = computed<CheckoutSuccessCopy>(() => ({
@@ -135,7 +136,7 @@ export function useCheckoutCopy() {
     promoApplied: (code) => t('checkout.success.promoApplied', { code }),
     promoRenews: (amount, date) =>
       t('checkout.success.promoRenews', { amount, date }),
-    close: t('checkout.close')
+    close: t('checkout.close'),
   }))
 
   const inviteCopy = computed<CheckoutInviteCopy>(() => ({
@@ -152,7 +153,9 @@ export function useCheckoutCopy() {
       t('checkout.invite.seatLimitExceeded', { max, overage }),
     invitedMessage: (emails, count) =>
       t('checkout.invite.invitedMessage', { emails }, count),
-    failedCount: (count) => t('checkout.invite.failedCount', count)
+    alreadyInvitedOrMember: (emails, count) =>
+      t('checkout.invite.alreadyInvitedOrMember', { emails }, count),
+    failedCount: (count) => t('checkout.invite.failedCount', count),
   }))
 
   function tierName(tier: string): string {
