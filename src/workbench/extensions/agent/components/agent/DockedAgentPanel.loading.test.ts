@@ -75,7 +75,10 @@ it('shows localized loading feedback only while an opened panel waits for its ro
     screen.getByRole('complementary', { name: 'Comfy Agent' }),
   ).toBeVisible()
 
-  await vi.advanceTimersByTimeAsync(200)
+  await vi.advanceTimersByTimeAsync(199)
+  expect(screen.queryByRole('progressbar', { name: 'Loading' })).toBeNull()
+
+  await vi.advanceTimersByTimeAsync(1)
   expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeVisible()
   expect(screen.getByText('Loading')).toBeVisible()
   expect(
